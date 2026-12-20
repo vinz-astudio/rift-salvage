@@ -80,7 +80,7 @@
       return parsed;
     } catch { return defaultState(); }
   }
-  function saveState() { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+  function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {} }
   const $ = id => document.getElementById(id);
   function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch {} } }
   function toast(txt) {

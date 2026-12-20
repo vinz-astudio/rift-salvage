@@ -4,7 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>废土次元餐厅 · AR 探索与经营 v5</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=5.3" />
+  <script>
+    window.addEventListener('error', function (e) {
+      var b = document.createElement('div');
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#7f1d1d;color:#fff;padding:8px 12px;font-size:12px;';
+      b.textContent = 'JS Error: ' + (e.message || 'unknown');
+      document.documentElement.appendChild(b);
+    });
+  </script>
 </head>
 <body>
   <div class="app" id="app">
@@ -124,7 +132,7 @@
     </div>
   </div>
 
-  <script src="./data.js"></script>
-  <script src="./app.js"></script>
+  <script src="./data.js?v=5.3"></script>
+  <script src="./app.js?v=5.3"></script>
 </body>
 </html>
