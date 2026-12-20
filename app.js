@@ -41,7 +41,8 @@
   let activeShopTab = 'utensils';
   let heatTimer = null;
 
-  let lab = resetLabState();
+  let lab = null;
+  lab = resetLabState();
 
   function resetLabState() {
     stopHeating();
