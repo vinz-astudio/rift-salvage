@@ -427,3 +427,49 @@ html, body {
   50% { transform: translate(4px, -2px); }
   75% { transform: translate(-3px, -1px); }
 }
+
+/* ---- v6 PWA, UR, Patience, Upgrades & Merchant ---- */
+.ur-badge {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px;
+  font-size: 11px; font-weight: 900; letter-spacing: 0.04em;
+  background: linear-gradient(135deg, #ffb648, #b08cff); color: #120d1a;
+}
+.card-row.ur {
+  border: 1.5px solid #ffb648;
+  background: linear-gradient(135deg, rgba(255,182,72,0.12), rgba(176,140,255,0.1));
+}
+.ur-banner {
+  padding: 9px 10px; border-radius: 12px; border: 1.5px solid #ffb648;
+  background: linear-gradient(135deg, rgba(255,182,72,0.22), rgba(176,140,255,0.2));
+  font-size: 13px; color: #fff3d6; font-weight: 800;
+}
+
+.rep-box {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,0.05);
+  border: 1px solid var(--line); font-size: 13px; margin-bottom: 8px;
+}
+
+.patience-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.patience-bar { flex: 1; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.patience-bar > i { display: block; height: 100%; border-radius: 999px; transition: width 0.3s linear; }
+.patience-bar > i.low { animation: pulseLow 0.7s ease-in-out infinite alternate; }
+@keyframes pulseLow { from { opacity: 1; } to { opacity: 0.45; } }
+
+.ticker {
+  display: flex; flex-direction: column; gap: 4px; margin-top: 8px;
+  padding: 8px; border-radius: 12px; background: rgba(0,0,0,0.28); border: 1px solid var(--line);
+  font-size: 12px; color: #d4e0ed;
+}
+
+/* Traveling Merchant Modal */
+.merchant-modal {
+  position: absolute; inset: 0; z-index: 55; display: none; align-items: center; justify-content: center;
+  background: rgba(4, 7, 12, 0.78); padding: 14px;
+}
+.merchant-modal.open { display: flex; }
+.merchant-sheet {
+  width: 100%; max-height: 84dvh; background: #101624; border: 1.5px solid var(--amber);
+  border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.merchant-scroll { overflow-y: auto; max-height: 58dvh; display: flex; flex-direction: column; gap: 7px; }

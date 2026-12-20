@@ -9,13 +9,39 @@
 
   const BOX_TELEPORT_COST = 4;
 
-  const CUSTOMER_TYPES = [
-    { id: 'scavenger', name: '拾荒老兵', ico: '🪖' },
-    { id: 'courier',   name: '废土信使', ico: '🧥' },
-    { id: 'mutant',    name: '荧光旅人', ico: '🧪' },
-    { id: 'mechanic',  name: '机甲技师', ico: '🔧' },
-    { id: 'hermit',    name: '荒原隐士', ico: '🕯️' },
+  const DARK_CUSTOMER_TYPES = [
+    { id: 'dark_gourmet', name: '暗黑老饕',   ico: '☠️', isDarkLover: true },
+    { id: 'toxin_critic', name: '剧毒鉴赏家', ico: '🧪', isDarkLover: true },
+    { id: 'abyss_guest',  name: '渊底食客',   ico: '🦇', isDarkLover: true },
   ];
+
+  const UPGRADES = {
+    chef: {
+      name: '厨师厨艺', ico: '👨‍🍳', max: 10,
+      baseCost: 50, mult: 1.55,
+      desc: lv => `每级缩短 8% 烹饪耗时（当前耗时 ${Math.round(Math.max(0.4, 1 - (lv - 1) * 0.08) * 100)}%）`
+    },
+    seats: {
+      name: '餐厅座位', ico: '🪑', max: 4,
+      baseCost: 120, mult: 2.0,
+      desc: lv => `同时接待上限：${2 + lv} 位客人（仍受仓库器皿数制约）`
+    },
+    decor: {
+      name: '餐厅装潢', ico: '🛋️', max: 6,
+      baseCost: 80, mult: 1.65,
+      desc: lv => `降低 ${Math.min(65, lv * 12)}% 客人耐心消耗速度，每单额外 +1 名声`
+    },
+    gatherSpeed: {
+      name: '自采频率', ico: '⚡', max: 6,
+      baseCost: 70, mult: 1.6,
+      desc: lv => `缺料时自动采集间隔：${Math.max(4, 12 - (lv - 1) * 1.6).toFixed(1)} 秒/次`
+    },
+    gatherQty: {
+      name: '自采数量', ico: '📦', max: 5,
+      baseCost: 95, mult: 1.75,
+      desc: lv => `每次自动采集带回 ${lv} 份紧缺素材`
+    }
+  };
 
   // 42 Wasteland Materials: Meat, Seafood, Fungi/Plants, Seasonings (Liquid/Powder), Junk/Vessels/Utensil Raw Parts
   // Note: pollution (0..100) and edibleRange [minChar, maxChar] are HIDDEN from the player during gameplay!
@@ -208,6 +234,37 @@
     { id: 'bright_sun',  name: '强光白墙', bg: ['#dce2e8', '#b8c0c8', '#89929c'], mode: 'bright_glare' }
   ];
 
+  const CUSTOMER_TYPES = [
+    { id: 'scavenger', name: '拾荒老兵', ico: '🪖' },
+    { id: 'courier',   name: '废土信使', ico: '🧥' },
+    { id: 'mutant',    name: '荧光旅人', ico: '🧪' },
+    { id: 'mechanic',  name: '机甲技师', ico: '🔧' },
+    { id: 'hermit',    name: '荒原隐士', ico: '🕯️' },
+  ];
+
+  function getItemBasePrice(id) {
+    const def = ITEMS[id];
+    if (!def) return 10;
+    const tierBase = [12, 28, 65, 150][def.tier] || 12;
+    const catMult = def.cat === 'junk' ? 0.85 : (def.cat === 'season' ? 0.9 : 1.1);
+    return Math.round(tierBase * catMult);
+  }
+
+  function calcSuggestedPrice(edibleStars, steps, isUR) {
+    return 15 + edibleStars * 22 + edibleStars * edibleStars * 8 + steps * 4 + (isUR ? 60 : 0);
+  }
+
+  function getMaxAcceptablePrice(rep) {
+    return 35 + Math.round(rep * 2.5);
+  }
+
+  function getRepTitle(rep) {
+    if (rep >= 160) return '末日米其林';
+    if (rep >= 110) return '次元名厨馆';
+    if (rep >= 70)  return '裂隙人气店';
+    if (rep >= 35)  return '废土小馆';
+    return '荒原路边摊';
+  }
   function getStackCap(itemId) {
     const def = ITEMS[itemId];
     if (!def) return 1;
@@ -219,7 +276,7 @@
   function isVessel(itemId) {
     const def = ITEMS[itemId];
     if (!def) return false;
-    return !!def.holdsLiquid || itemId === 'guitar_case' || itemId === 'banana_leaf' || itemId === 'old_cloth' || itemId === 'oil_drum_lid' || itemId === 'porcelain_plate';
+    return !!def.holdsLiquid || !!def.isDryVessel || itemId === 'guitar_case' || itemId === 'banana_leaf' || itemId === 'old_cloth' || itemId === 'oil_drum_lid' || itemId === 'porcelain_plate';
   }
 
   function normalizeShape(cells) {
@@ -328,8 +385,10 @@
   }
 
   global.RIFT_DATA = {
-    TIERS, ITEMS, UTENSILS, SIM_SCENES, CUSTOMER_TYPES, BOX_TELEPORT_COST,
-    getStackCap, isVessel, normalizeShape, rotateShape, flipShape, shapeBounds,
+    TIERS, ITEMS, UTENSILS, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    UR_RECIPES: [], BOX_TELEPORT_COST,
+    getStackCap, isVessel, getItemBasePrice, calcSuggestedPrice, getMaxAcceptablePrice, getRepTitle,
+    normalizeShape, rotateShape, flipShape, shapeBounds,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);

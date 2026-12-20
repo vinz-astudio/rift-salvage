@@ -1,27 +1,36 @@
-// Wasteland Rift Bistro v5 — Engine & UI
+// Wasteland Rift Bistro v6 — PWA + 312 Items + 32 UR Recipes + Merchant + Patience/Reputation/Upgrades
 (function () {
   const D = window.RIFT_DATA;
-  const SAVE_KEY = 'rift_bistro_v5';
+  const SAVE_KEY = 'rift_bistro_v6';
   const GRID = 6;
   const MAX_ENERGY = 12;
   const REGEN_SEC = 45;
-  const AUTO_GATHER_SEC = 12;
   const BOX_UNLOCK_COSTS = [0, 0, 80, 160];
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
 
   const defaultState = () => ({
     nextUid: 1,
     boxes: [[], []],
     activeBox: 0,
-    staging: [], // [{ uid, id, count, shape }] overflow outside boxes
+    staging: [],
     vault: {
       rotten_beef: 2, rad_fish: 2, deer_mushroom: 2, rotten_boot: 1,
       cracked_bowl: 2, rust_plate: 1, char_wood: 1, ash_salt: 3, acid_rain: 2
     },
     unlockedUtensils: ['torch', 'hands'],
-    dishes: [], // [{ id, name, steps, reqLevel, utensils, materials, vesselId, vesselName, isLiquid, edibleStars, darkStars }]
-    menu: {},   // { [dishId]: { active: bool, price: number } }
-    gold: 0,
-    seats: [null, null, null],
+    dishes: [],
+    urUnlocked: [],
+    menu: {},
+    gold: 100,
+    rep: 20,
+    upgrades: { chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 },
+    seats: [null, null, null, null, null, null],
+    events: [], // last 3 restaurant feedback events
     autoGatherSec: 0,
     energy: MAX_ENERGY,
     regenLeft: REGEN_SEC
@@ -35,11 +44,15 @@
   let capAngle = 0, capDir = 1, capTargetDeg = 0, capHits = 0, capStab = 100, capCombo = 0, capRaf = null;
 
   let selectedUid = null;
-  let holdingItem = null; // { mode: 'new'|'move'|'staging', uid?, sid?, id, count, shape, x, y }
+  let holdingItem = null;
   let activeMainTab = 'bag';
   let activeRestTab = 'live';
   let activeShopTab = 'utensils';
   let heatTimer = null;
+
+  // Merchant state
+  let merchantOffer = null; // [{ id, price, stock }]
+  let activeMerchantTab = 'buy';
 
   let lab = null;
   lab = resetLabState();
@@ -47,18 +60,13 @@
   function resetLabState() {
     stopHeating();
     return {
-      phase: 'setup', // setup | step | serve | result
+      phase: 'setup',
       totalSteps: 3,
       currentStep: 1,
       stepDraft: {
-        main: null,
-        aux: [],
-        seasonings: [],
+        main: null, aux: [], seasonings: [],
         methodKey: 'torch:flame',
-        cooked: false,
-        heating: false,
-        charVal: 0,
-        targetChar: 260
+        cooked: false, heating: false, charVal: 0, targetChar: 260
       },
       products: [],
       allMaterialsUsed: [],
@@ -75,8 +83,11 @@
       if (!raw) return defaultState();
       const parsed = Object.assign(defaultState(), JSON.parse(raw));
       if (!Array.isArray(parsed.boxes) || parsed.boxes.length < 2) parsed.boxes = [[], []];
-      if (!Array.isArray(parsed.seats) || parsed.seats.length !== 3) parsed.seats = [null, null, null];
+      if (!Array.isArray(parsed.seats) || parsed.seats.length < 6) parsed.seats = [null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
+      if (!Array.isArray(parsed.urUnlocked)) parsed.urUnlocked = [];
+      if (!Array.isArray(parsed.events)) parsed.events = [];
+      parsed.upgrades = Object.assign({ chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 }, parsed.upgrades || {});
       return parsed;
     } catch { return defaultState(); }
   }
@@ -85,14 +96,17 @@
   function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch {} } }
   function toast(txt) {
     const el = $('toast'); el.textContent = txt; el.classList.add('show');
-    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2100);
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+  function pushEvent(txt) {
+    state.events.unshift(txt);
+    if (state.events.length > 3) state.events.length = 3;
   }
   function activeItems() { return state.boxes[state.activeBox] || []; }
   function setActiveItems(arr) { state.boxes[state.activeBox] = arr; }
 
   // ---- Colored Star Badges (Orange Tangerines & Green Skulls) ----
   const SKULL_SVG = `<svg class="skull-svg" viewBox="0 0 24 24" fill="#3ee864" aria-hidden="true"><path d="M12 2C7.03 2 3 5.8 3 10.5c0 2.77 1.4 5.23 3.57 6.76V20c0 1.1.9 2 2 2h6.86c1.1 0 2-.9 2-2v-2.74C19.6 15.73 21 13.27 21 10.5 21 5.8 16.97 2 12 2zm-3.2 10.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm6.4 0a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm-4.2 5.5v-2h2v2h-2z"/></svg>`;
-
   function renderEdibleStars(n) {
     if (n <= 0) return `<span class="star-edible">不可食 (0/5)</span>`;
     return `<span class="star-edible">${'🍊'.repeat(n)} (${n}/5)</span>`;
@@ -203,7 +217,6 @@
     pool.sort((a, b) => Math.abs(a[1].tier - wantTier) - Math.abs(b[1].tier - wantTier));
     return pool[seed % Math.min(2, pool.length)][0];
   }
-
   function setScanPadVisible(visible) {
     $('mainScanPad').classList.toggle('hidden', !visible);
   }
@@ -399,32 +412,26 @@
   }
   function usedCells(boxItems) { return boxItems.reduce((sum, it) => sum + it.shape.length, 0); }
 
-  // Try stacking into existing identical stacks up to cap (99/32/1), then find empty spot, else push to staging!
   function addLootToBoxOrStaging(boxIndex, id, qty) {
     const cap = D.getStackCap(id);
     const box = state.boxes[boxIndex];
     let left = qty;
     let placedIntoBox = 0;
-
     if (cap > 1) {
       for (const it of box) {
         if (it.id === id && it.count < cap && left > 0) {
           const add = Math.min(left, cap - it.count);
-          it.count += add;
-          left -= add;
-          placedIntoBox += add;
+          it.count += add; left -= add; placedIntoBox += add;
         }
       }
     }
-
     const baseShape = D.normalizeShape(D.ITEMS[id].shape);
     while (left > 0) {
       const batch = Math.min(left, cap);
       const fit = findFirstFitInBox(box, baseShape);
       if (fit) {
         box.push({ uid: state.nextUid++, id, count: batch, x: fit.x, y: fit.y, shape: fit.shape });
-        left -= batch;
-        placedIntoBox += batch;
+        left -= batch; placedIntoBox += batch;
       } else {
         state.staging.push({ uid: state.nextUid++, id, count: left, shape: baseShape });
         left = 0;
@@ -433,13 +440,51 @@
     return { placedIntoBox, overflowed: qty - placedIntoBox };
   }
 
+  // ---- UR Recipe Ultra-Rare Roll (0.8%) & Traveling Merchant (18%) ----
+  function rollURRecipe() {
+    if (Math.random() > 0.008) return null;
+    const locked = D.UR_RECIPES.filter(r => !state.urUnlocked.includes(r.id));
+    if (!locked.length) return null;
+    const ur = locked[Math.floor(Math.random() * locked.length)];
+    state.urUnlocked.push(ur.id);
+    const dish = {
+      id: ur.id,
+      name: ur.name,
+      isUR: true,
+      steps: ur.steps,
+      reqLevel: ur.reqLevel,
+      utensils: ur.utensils,
+      materials: ur.materials,
+      vesselId: ur.vesselId,
+      vesselName: ur.vesselName,
+      isLiquid: ur.isLiquid,
+      edibleStars: ur.edibleStars,
+      darkStars: ur.darkStars
+    };
+    state.dishes.unshift(dish);
+    state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(ur.edibleStars, ur.steps, true) };
+    return ur;
+  }
+
+  function generateMerchantOffer() {
+    const keys = Object.keys(D.ITEMS);
+    // Fisher-Yates partial shuffle for 15 distinct items
+    for (let i = keys.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [keys[i], keys[j]] = [keys[j], keys[i]];
+    }
+    return keys.slice(0, 15).map(id => ({
+      id,
+      price: D.getItemBasePrice(id),
+      stock: 1 + Math.floor(Math.random() * 8)
+    }));
+  }
+
   function onCaptureSuccess(target) {
     const def = target.def, t = target.tInfo;
     vibrate([30, 35, 65]);
 
-    // Main reward quantity: food 1..3, seasoning 1..2, junk 1
     const mainQty = def.cat === 'junk' ? 1 : (def.isSeasoning ? (1 + Math.floor(Math.random() * 2)) : (1 + Math.floor(Math.random() * 3)));
-    // Bonus seasoning on EVERY capture (1..3)
     const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning);
     const bonusId = seasKeys[Math.floor(Math.random() * seasKeys.length)];
     const bonusQty = 1 + Math.floor(Math.random() * 3);
@@ -447,12 +492,15 @@
     const r1 = addLootToBoxOrStaging(state.activeBox, target.itemId, mainQty);
     const r2 = addLootToBoxOrStaging(state.activeBox, bonusId, bonusQty);
 
+    const foundUR = rollURRecipe();
+    const metMerchant = Math.random() < 0.18;
+    if (metMerchant) merchantOffer = generateMerchantOffer();
+
     saveState(); updateHUD();
     mode = 'loot';
     setScanPadVisible(true);
 
-    const overflowTotal = r1.overflowed + r2.overflowed;
-    if (overflowTotal > 0) toast('收纳箱已满！多余素材已暂存到箱外临时空间');
+    if (r1.overflowed + r2.overflowed > 0) toast('收纳箱已满！多余素材已暂存到箱外临时空间');
 
     const bonusDef = D.ITEMS[bonusId];
     $('stageBox').innerHTML = `
@@ -461,6 +509,7 @@
           <div class="loot-title">${t.name} · 捕获成功！</div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
+        ${foundUR ? `<div class="ur-banner">🌟 极低概率奇迹！领悟传说菜谱：${foundUR.name}</div>` : ''}
         <div class="loot-row">
           <div class="ico">${def.ico}</div>
           <div class="info">
@@ -475,28 +524,122 @@
             <div class="sub">调味料可叠至 99 个 ${r2.overflowed ? '· 已入临时区' : '· 已入箱'}</div>
           </div>
         </div>
+        ${metMerchant ? `<button class="pill-btn amber" id="btnOpenMerchant" style="width:100%;padding:9px;">🧳 遇到旅游商人！点此进入交易</button>` : ''}
         <div class="loot-actions">
           <button class="pill-btn on" id="openBagFromLoot">🎒 打开收纳箱</button>
           <button class="pill-btn" id="btnDismissLoot">继续扫描</button>
         </div>
       </div>
     `;
-    const closeLoot = () => {
+    $('btnCloseLoot').onclick = () => {
       mode = 'idle';
       $('stageBox').innerHTML = `<div class="scan-hint">对准任意物体或切换模拟场景，点下方「SCAN」</div>`;
     };
-    $('btnCloseLoot').onclick = closeLoot;
     $('btnDismissLoot').onclick = runScan;
     $('openBagFromLoot').onclick = () => openDrawer('bag');
+    if ($('btnOpenMerchant')) $('btnOpenMerchant').onclick = openMerchant;
   }
 
-  // ---- Auto-Sort Box (Merge Stacks + Greedy Pack) ----
+  // ---- Traveling Merchant Modal ----
+  function openMerchant() {
+    if (!merchantOffer) merchantOffer = generateMerchantOffer();
+    $('merchantModal').classList.add('open');
+    renderMerchant();
+  }
+  function renderMerchant() {
+    $('merchantGoldBar').textContent = `当前持有金币：🪙 ${state.gold}`;
+    const body = $('merchantBody');
+    if (activeMerchantTab === 'buy') {
+      body.innerHTML = merchantOffer.map((m, idx) => {
+        const def = D.ITEMS[m.id], ti = D.TIERS[def.tier];
+        const can1 = m.stock > 0 && state.gold >= m.price;
+        return `
+          <div class="card-row">
+            <div class="rec-ico">${def.ico}</div>
+            <div class="rec-info">
+              <div class="rec-title" style="color:${ti.color}">${def.name} <span style="font-size:12px;color:var(--muted);">(${ti.name})</span></div>
+              <div class="rec-desc">单价 ${m.price}🪙 · 限购余量 ${m.stock}</div>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="craft-btn" data-mbuy="${idx}" data-qty="1" ${can1?'':'disabled'}>买1</button>
+              <button class="pill-btn amber" data-mbuy="${idx}" data-qty="all" ${can1?'':'disabled'}>全买</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      body.querySelectorAll('[data-mbuy]').forEach(b => {
+        b.onclick = () => {
+          const idx = Number(b.dataset.mbuy), item = merchantOffer[idx];
+          const maxAfford = Math.floor(state.gold / item.price);
+          const want = b.dataset.qty === 'all' ? Math.min(item.stock, maxAfford) : 1;
+          if (want <= 0) { toast('金币或库存不足'); return; }
+          state.gold -= want * item.price;
+          item.stock -= want;
+          state.vault[item.id] = (state.vault[item.id] || 0) + want;
+          saveState(); updateHUD(); renderMerchant();
+          toast(`购买 ${D.ITEMS[item.id].name} ×${want}（入仓库）`);
+        };
+      });
+    } else {
+      // Sell from all storage boxes
+      const rows = [];
+      state.boxes.forEach((bx, bIdx) => {
+        bx.forEach(it => rows.push({ bIdx, it }));
+      });
+      if (!rows.length) {
+        body.innerHTML = `<div style="font-size:14px;color:var(--muted);padding:12px 0;">收纳箱里暂无可出售的素材。</div>`;
+        return;
+      }
+      body.innerHTML = rows.map((r, idx) => {
+        const def = D.ITEMS[r.it.id];
+        const sellPrice = Math.max(4, Math.round(D.getItemBasePrice(r.it.id) * 0.7));
+        const cnt = r.it.count || 1;
+        return `
+          <div class="card-row">
+            <div class="rec-ico">${def.ico}</div>
+            <div class="rec-info">
+              <div class="rec-title">${def.name} ×${cnt} <span style="font-size:12px;color:var(--muted);">(箱#${r.bIdx+1})</span></div>
+              <div class="rec-desc">收购价 ${sellPrice}🪙/个</div>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="craft-btn" data-msell="${idx}" data-qty="1">卖1</button>
+              ${cnt > 1 ? `<button class="pill-btn amber" data-msell="${idx}" data-qty="all">全卖</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      body.querySelectorAll('[data-msell]').forEach(b => {
+        b.onclick = () => {
+          const r = rows[Number(b.dataset.msell)];
+          const sellPrice = Math.max(4, Math.round(D.getItemBasePrice(r.it.id) * 0.7));
+          const cnt = r.it.count || 1;
+          const qty = b.dataset.qty === 'all' ? cnt : 1;
+          state.gold += qty * sellPrice;
+          if (qty >= cnt) state.boxes[r.bIdx] = state.boxes[r.bIdx].filter(x => x.uid !== r.it.uid);
+          else r.it.count -= qty;
+          saveState(); updateHUD(); renderMerchant();
+          if (activeMainTab === 'bag') renderBag();
+          toast(`卖出获得 +${qty * sellPrice}🪙`);
+        };
+      });
+    }
+  }
+
+  $('closeMerchant').onclick = () => $('merchantModal').classList.remove('open');
+  document.querySelectorAll('[data-mtab]').forEach(b => {
+    b.onclick = () => {
+      activeMerchantTab = b.dataset.mtab;
+      document.querySelectorAll('[data-mtab]').forEach(x => x.classList.toggle('active', x.dataset.mtab === activeMerchantTab));
+      renderMerchant();
+    };
+  });
+
+  // ---- Auto-Sort & Multi-Box ----
   function autoSortBox() {
     const items = activeItems();
     if (!items.length) return;
     const totals = {};
     for (const it of items) totals[it.id] = (totals[it.id] || 0) + (it.count || 1);
-
     const batches = [];
     for (const [id, total] of Object.entries(totals)) {
       const cap = D.getStackCap(id);
@@ -508,16 +651,12 @@
       }
     }
     batches.sort((a, b) => b.area - a.area || b.tier - a.tier);
-
     const newBox = [];
     let overflowed = 0;
     for (const b of batches) {
       const fit = findFirstFitInBox(newBox, b.shape);
       if (fit) newBox.push({ uid: state.nextUid++, id: b.id, count: b.count, x: fit.x, y: fit.y, shape: fit.shape });
-      else {
-        state.staging.push({ uid: state.nextUid++, id: b.id, count: b.count, shape: b.shape });
-        overflowed++;
-      }
+      else { state.staging.push({ uid: state.nextUid++, id: b.id, count: b.count, shape: b.shape }); overflowed++; }
     }
     setActiveItems(newBox);
     selectedUid = null; holdingItem = null;
@@ -525,9 +664,7 @@
     toast(overflowed ? `已自动整理，${overflowed} 件移入临时区` : '已完成合并叠放与自动整理');
   }
 
-  // ---- Multi-Box + Staging + Grid Rendering ----
   function renderBag() {
-    // Box Bar
     const bb = $('boxBar');
     let barHtml = state.boxes.map((bx, i) => `
       <button class="pill-btn ${i === state.activeBox ? 'on' : ''}" data-box="${i}">箱 #${i + 1} (${usedCells(bx)}/36)</button>
@@ -544,19 +681,16 @@
       $('btnAddBox').onclick = () => {
         const cost = BOX_UNLOCK_COSTS[state.boxes.length];
         if (state.gold < cost) { toast(`金币不足（需 ${cost}🪙）`); return; }
-        state.gold -= cost;
-        state.boxes.push([]);
-        state.activeBox = state.boxes.length - 1;
+        state.gold -= cost; state.boxes.push([]); state.activeBox = state.boxes.length - 1;
         saveState(); updateHUD(); renderBag(); toast(`已解锁箱 #${state.boxes.length}！`);
       };
     }
 
-    // Temp Overflow Staging Area
     const sa = $('stagingArea');
     if (state.staging.length) {
       sa.innerHTML = `
         <div class="staging-box">
-          <div style="font-size:14px;font-weight:800;color:var(--amber);">📦 箱外临时空间（请整理箱子后放入，或放弃）</div>
+          <div style="font-size:14px;font-weight:800;color:var(--amber);">📦 箱外临时空间（整理好箱子后放入，或放弃）</div>
           ${state.staging.map((st, idx) => {
             const def = D.ITEMS[st.id];
             return `
@@ -573,26 +707,18 @@
       `;
       sa.querySelectorAll('[data-put]').forEach(b => {
         b.onclick = () => {
-          const idx = Number(b.dataset.put);
-          const st = state.staging[idx];
+          const idx = Number(b.dataset.put), st = state.staging[idx];
           state.staging.splice(idx, 1);
           const res = addLootToBoxOrStaging(state.activeBox, st.id, st.count);
-          if (res.overflowed > 0) toast('当前箱子还是放不下，可切箱/整理/传送');
-          else toast(`已放入箱 #${state.activeBox + 1}`);
+          toast(res.overflowed > 0 ? '当前箱子还是放不下' : `已放入箱 #${state.activeBox + 1}`);
           saveState(); updateHUD(); renderBag();
         };
       });
       sa.querySelectorAll('[data-dropst]').forEach(b => {
-        b.onclick = () => {
-          state.staging.splice(Number(b.dataset.dropst), 1);
-          saveState(); updateHUD(); renderBag();
-        };
+        b.onclick = () => { state.staging.splice(Number(b.dataset.dropst), 1); saveState(); updateHUD(); renderBag(); };
       });
-    } else {
-      sa.innerHTML = '';
-    }
+    } else sa.innerHTML = '';
 
-    // Grid
     const box = activeItems();
     const bg = $('gridBg'), layer = $('itemLayer');
     bg.innerHTML = ''; layer.innerHTML = '';
@@ -640,8 +766,7 @@
         if (it.y + dy < minY) minY = it.y + dy;
       }
       const ico = document.createElement('div');
-      ico.className = 'item-icon-center';
-      ico.textContent = def.ico;
+      ico.className = 'item-icon-center'; ico.textContent = def.ico;
       ico.style.left = `${(sumX / it.shape.length) * cellPct}%`;
       ico.style.top = `${(sumY / it.shape.length) * cellPct}%`;
       ico.style.transform = 'translate(-50%, -50%)';
@@ -650,8 +775,7 @@
 
       if ((it.count || 1) > 1) {
         const bdg = document.createElement('div');
-        bdg.className = 'item-count-badge';
-        bdg.style.setProperty('--rc', ti.color);
+        bdg.className = 'item-count-badge'; bdg.style.setProperty('--rc', ti.color);
         bdg.style.left = `calc(${(maxX + 1) * cellPct}% - 2px)`;
         bdg.style.top = `calc(${minY * cellPct}% + 2px)`;
         bdg.textContent = `×${it.count}`;
@@ -670,8 +794,7 @@
     }
     const target = box.find(i => i.uid === holdingItem.uid);
     if (target) { target.x = holdingItem.x; target.y = holdingItem.y; target.shape = holdingItem.shape; }
-    selectedUid = holdingItem.uid;
-    holdingItem = null;
+    selectedUid = holdingItem.uid; holdingItem = null;
     saveState(); updateHUD(); renderBag(); toast('已确定摆放');
   }
 
@@ -709,7 +832,7 @@
         <div class="tray-left">
           ${miniTrayShape(sel.shape, ti.color)}
           <div class="tray-info">
-            <b>${def.ico} ${def.name} ×${sel.count || 1}</b> · <span style="color:${ti.color}">${ti.name}</span> (${sel.shape.length}格 · 叠放上限${D.getStackCap(sel.id)})<br/>
+            <b>${def.ico} ${def.name} ×${sel.count || 1}</b> · <span style="color:${ti.color}">${ti.name}</span> (${sel.shape.length}格 · 上限${D.getStackCap(sel.id)})<br/>
             ${def.desc}
           </div>
         </div>
@@ -739,8 +862,7 @@
     else {
       const near = findNearestValidInBox(box, next, sel.x, sel.y, sel.uid);
       holdingItem = { mode: 'move', uid: sel.uid, id: sel.id, count: sel.count || 1, shape: next, x: near ? near.x : sel.x, y: near ? near.y : sel.y };
-      toast('已找附近空位，点「✓ 确定」完成摆放');
-      renderBag();
+      toast('已找附近空位，点「✓ 确定」完成摆放'); renderBag();
     }
   }
 
@@ -755,24 +877,16 @@
     if (state.energy < D.BOX_TELEPORT_COST) { toast(`能源不足（整箱传送需 ${D.BOX_TELEPORT_COST}⚡）`); return; }
     state.energy -= D.BOX_TELEPORT_COST;
     let totalCount = 0;
-    for (const it of box) {
-      const c = it.count || 1;
-      state.vault[it.id] = (state.vault[it.id] || 0) + c;
-      totalCount += c;
-    }
-    setActiveItems([]);
-    selectedUid = null; holdingItem = null;
+    for (const it of box) { const c = it.count || 1; state.vault[it.id] = (state.vault[it.id] || 0) + c; totalCount += c; }
+    setActiveItems([]); selectedUid = null; holdingItem = null;
     saveState(); updateHUD(); renderBag();
-    toast(`已传送整箱 ${totalCount} 份素材至餐厅仓库（-${D.BOX_TELEPORT_COST}⚡）`);
+    toast(`已传送整箱 ${totalCount} 份素材至仓库（-${D.BOX_TELEPORT_COST}⚡）`);
   };
-
   $('btnDropSel').onclick = () => {
-    const box = activeItems();
     if (!selectedUid) { toast('先点选要丢弃的物品'); return; }
-    setActiveItems(box.filter(i => i.uid !== selectedUid));
+    setActiveItems(activeItems().filter(i => i.uid !== selectedUid));
     selectedUid = null; saveState(); updateHUD(); renderBag();
   };
-
   $('btnClearAll').onclick = () => {
     const box = activeItems();
     if (!box.length || !confirm('确认清空当前收纳箱？')) return;
@@ -821,7 +935,7 @@
       : `<span style="color:var(--muted);font-size:14px;">仓库空空，去扫描采集或点击「补充试玩素材」。</span>`;
   }
 
-  // ---- Cooking Lab (No End Action, No Mode Toggle, Fixed Heating Toggle, No Plating) ----
+  // ---- Cooking Lab ----
   function getUnlockedMethods() {
     const out = [];
     for (const u of D.UTENSILS) {
@@ -830,36 +944,22 @@
     }
     return out;
   }
-  function findMethodByKey(key) {
-    return getUnlockedMethods().find(x => x.key === key) || getUnlockedMethods()[0];
-  }
+  function findMethodByKey(key) { return getUnlockedMethods().find(x => x.key === key) || getUnlockedMethods()[0]; }
   function charStateLabel(charVal, limit) {
     if (charVal >= limit) return '完全烧焦';
     const r = charVal / limit;
-    if (r < 0.15) return '生鲜';
-    if (r < 0.42) return '微熟';
-    if (r < 0.68) return '香熟';
-    if (r < 0.86) return '微焦';
+    if (r < 0.15) return '生鲜'; if (r < 0.42) return '微熟'; if (r < 0.68) return '香熟'; if (r < 0.86) return '微焦';
     return '焦黑';
   }
-
   function stopHeating() {
     if (heatTimer) { clearInterval(heatTimer); heatTimer = null; }
-    if (typeof lab !== 'undefined' && lab && lab.stepDraft) {
-      lab.stepDraft.heating = false;
-    }
+    if (typeof lab !== 'undefined' && lab && lab.stepDraft) lab.stepDraft.heating = false;
   }
-
   function resetStepDraft() {
     stopHeating();
     const methods = getUnlockedMethods();
-    lab.stepDraft = {
-      main: null, aux: [], seasonings: [],
-      methodKey: methods[0].key,
-      cooked: false, heating: false, charVal: 0, targetChar: 260
-    };
+    lab.stepDraft = { main: null, aux: [], seasonings: [], methodKey: methods[0].key, cooked: false, heating: false, charVal: 0, targetChar: 260 };
   }
-
   function getAvailableWarehousePool() {
     return Object.entries(state.vault).filter(([, c]) => c > 0).map(([id, count]) => ({ id, count, def: D.ITEMS[id] }));
   }
@@ -903,7 +1003,6 @@
       };
       return;
     }
-
     if (lab.phase === 'step') { renderLabStep(root); return; }
     if (lab.phase === 'serve') { renderLabServe(root); return; }
     if (lab.phase === 'result') { renderLabResult(root); }
@@ -1014,13 +1113,11 @@
       b.onclick = () => {
         stopHeating();
         d.methodKey = b.dataset.mkey;
-        // Selecting a utensil/method NEVER marks cooked = true!
         d.cooked = false;
         renderLab();
       };
     });
 
-    // Cooking operation zone
     const oz = $('cookOpZone');
     if (!d.main) {
       oz.innerHTML = `<div style="font-size:14px;color:var(--muted);">请先在上方选择 1 个主材料。</div>`;
@@ -1038,20 +1135,12 @@
         </button>
       `;
       $('btnToggleHeat').onclick = () => {
-        if (d.heating) {
-          stopHeating();
-          d.cooked = true;
-          renderLab();
-          return;
-        }
-        // Start controlled heating loop
+        if (d.heating) { stopHeating(); d.cooked = true; renderLab(); return; }
         stopHeating();
         d.heating = true;
-        const stepMs = 50;
-        const delta = activeM.method.rate * (stepMs / 1000);
+        const stepMs = 50, delta = activeM.method.rate * (stepMs / 1000);
         const btn = $('btnToggleHeat');
-        btn.classList.add('running');
-        btn.textContent = '⏹️ 停止加热（再点一次停）';
+        btn.classList.add('running'); btn.textContent = '⏹️ 停止加热（再点一次停）';
         $('btnFinishStep').disabled = true;
 
         heatTimer = setInterval(() => {
@@ -1061,11 +1150,7 @@
           const hf = $('heatFill'), cr = $('charReadout');
           if (hf) hf.style.width = p + '%';
           if (cr) cr.textContent = `${Math.round(d.charVal)} / ${effLimit} (${charStateLabel(d.charVal, effLimit)})`;
-          if (d.charVal >= effLimit + 80) {
-            stopHeating();
-            d.cooked = true;
-            renderLab();
-          }
+          if (d.charVal >= effLimit + 80) { stopHeating(); d.cooked = true; renderLab(); }
         }, stepMs);
       };
     } else if (activeM.method.kind === 'target_heat') {
@@ -1081,11 +1166,7 @@
       $('btnAutoBake').onclick = () => { d.charVal = d.targetChar; d.cooked = true; renderLab(); };
     } else {
       oz.innerHTML = `<button class="heat-btn" id="btnInstantOp">${activeM.utensil.ico} ${d.cooked ? '✓ 已处理完成' : `执行「${activeM.method.name}」`}</button>`;
-      $('btnInstantOp').onclick = () => {
-        d.charVal = Math.max(0, d.charVal + (activeM.method.charDelta || 0));
-        d.cooked = true;
-        renderLab();
-      };
+      $('btnInstantOp').onclick = () => { d.charVal = Math.max(0, d.charVal + (activeM.method.charDelta || 0)); d.cooked = true; renderLab(); };
     }
 
     $('btnFinishStep').onclick = finalizeCurrentStep;
@@ -1093,10 +1174,7 @@
 
   function consumeMaterialRef(ref) {
     if (ref.source === 'vault') {
-      if ((state.vault[ref.id] || 0) > 0) {
-        state.vault[ref.id]--;
-        lab.allMaterialsUsed.push(ref.id);
-      }
+      if ((state.vault[ref.id] || 0) > 0) { state.vault[ref.id]--; lab.allMaterialsUsed.push(ref.id); }
     } else {
       lab.products = lab.products.filter(p => p.uid !== ref.uid);
     }
@@ -1127,25 +1205,17 @@
 
     const isLiquid = mainInfo.isLiquid || !!activeM.method.setsLiquid || auxInfos.some(x => x && x.isLiquid) || seasInfos.some(x => x && x.isLiquid);
     const isSeasoning = mainInfo.isSeasoning || !!activeM.method.makesSeasoning;
-    const prod = {
+    lab.products.push({
       uid: Date.now() + Math.floor(Math.random() * 10000),
-      baseId: mainInfo.baseId,
-      ico: mainInfo.ico,
+      baseId: mainInfo.baseId, ico: mainInfo.ico,
       name: `${charStateLabel(finalChar, finalLimit)}的${mainInfo.name}`,
-      char: finalChar,
-      charLimit: finalLimit,
-      pollution: Math.round(finalPoll),
-      widen: finalWiden,
-      isLiquid,
-      isSeasoning
-    };
-    lab.products.push(prod);
+      char: finalChar, charLimit: finalLimit, pollution: Math.round(finalPoll),
+      widen: finalWiden, isLiquid, isSeasoning
+    });
     saveState();
 
     if (lab.currentStep < lab.totalSteps) {
-      lab.currentStep++;
-      resetStepDraft();
-      renderLab();
+      lab.currentStep++; resetStepDraft(); renderLab();
     } else {
       lab.phase = 'serve';
       const availVessels = Object.keys(state.vault).filter(k => state.vault[k] > 0 && D.isVessel(k));
@@ -1186,21 +1256,18 @@
       for (const id of lab.allMaterialsUsed) counts[id] = (counts[id] || 0) + 1;
 
       const dish = {
-        id: Date.now(),
-        name,
-        steps: lab.totalSteps,
-        reqLevel,
+        id: Date.now(), name, isUR: false,
+        steps: lab.totalSteps, reqLevel,
         utensils: Array.from(lab.utensilsUsed),
         materials: counts,
-        vesselId: lab.vesselId,
-        vesselName: vDef.name,
+        vesselId: lab.vesselId, vesselName: vDef.name,
         isLiquid: finalIsLiquid,
         edibleStars: evalRes.edibleStars,
         darkStars: evalRes.darkStars
       };
       state.dishes.unshift(dish);
-      // Auto-register on menu (default off or ready with suggested price)
-      state.menu[dish.id] = { active: true, price: 15 + dish.edibleStars * 8 + dish.steps * 3 };
+      const autoPrice = D.calcSuggestedPrice(dish.edibleStars, dish.steps, false);
+      state.menu[dish.id] = { active: true, price: autoPrice };
       lab.lastResult = dish;
       lab.phase = 'result';
       saveState(); updateHUD(); renderLab();
@@ -1216,11 +1283,11 @@
         <div style="font-size:14px;line-height:1.8;">
           <div><b>可食星级：</b>${renderEdibleStars(r.edibleStars)}</div>
           <div><b>暗黑星级：</b>${renderDarkStars(r.darkStars)}</div>
+          <div><b>自动定价：</b><b style="color:var(--amber);">${(state.menu[r.id]||{}).price || 30} 🪙</b>（可食星级越高越值钱）</div>
           <div><b>再现需求：</b>厨艺 Lv.${r.reqLevel} (${r.steps} Steps)</div>
           <div><b>所需器材：</b>${r.utensils.join('、') || '徒手'}</div>
           <div><b>器皿与形态：</b>${r.vesselName}（${r.isLiquid ? '含液汤菜' : '无液干菜'}）</div>
           <div><b>消耗素材：</b>${matTxt}</div>
-          <div style="color:var(--green);margin-top:4px;">✓ 已自动加入「餐厅 → 菜单与图鉴」上架售卖</div>
         </div>
         <button class="heat-btn" id="btnNewCook" style="margin-top:12px;">再做一道新料理</button>
       </div>
@@ -1228,12 +1295,10 @@
     $('btnNewCook').onclick = () => { lab = resetLabState(); renderLab(); };
   }
 
-  // ---- Restaurant Simulation (3 Seats, Vessel Concurrency, Slow Auto-Gather) ----
+  // ---- Restaurant Simulation (Patience, Rep, Tips <=15%, Poison 2x, Dark Gourmand, Upgrades, Auto-Gather) ----
   function getTotalVesselsInVault() {
     let n = 0;
-    for (const [id, cnt] of Object.entries(state.vault)) {
-      if (cnt > 0 && D.isVessel(id)) n += cnt;
-    }
+    for (const [id, cnt] of Object.entries(state.vault)) if (cnt > 0 && D.isVessel(id)) n += cnt;
     return n;
   }
   function canCookDishFromVault(dish) {
@@ -1247,60 +1312,108 @@
   function getActiveMenuDishes() {
     return state.dishes.filter(d => state.menu[d.id] && state.menu[d.id].active);
   }
+  function getGatherIntervalSec() {
+    return Math.max(4, Math.round(12 - (state.upgrades.gatherSpeed - 1) * 1.6));
+  }
 
   function stepRestaurantTick() {
     let changed = false;
     const activeDishes = getActiveMenuDishes();
+    const maxAcceptPrice = D.getMaxAcceptablePrice(state.rep);
+    const affordableDishes = activeDishes.filter(d => ((state.menu[d.id] || {}).price || 20) <= maxAcceptPrice);
+    const maxSeats = 2 + state.upgrades.seats;
     const vesselCount = getTotalVesselsInVault();
-    const maxConcurrent = vesselCount > 0 ? Math.min(3, vesselCount) : 0;
+    const maxConcurrent = vesselCount > 0 ? Math.min(maxSeats, vesselCount) : 0;
 
-    // 1. Advance existing seats
-    for (let i = 0; i < 3; i++) {
+    // 1. Advance existing seats (including Patience drain during cooking!)
+    const patienceDrainPerSec = 5.5 * Math.max(0.35, 1 - state.upgrades.decor * 0.12);
+    for (let i = 0; i < maxSeats; i++) {
       const s = state.seats[i];
       if (!s) continue;
       changed = true;
       s.elapsed += 1;
-      if (s.phase === 'cooking' && s.elapsed >= s.cookDuration) {
-        s.phase = 'eating';
-        s.elapsed = 0;
+      if (s.phase === 'cooking') {
+        s.patience = Math.max(0, s.patience - patienceDrainPerSec);
+        if (s.patience <= 0) {
+          state.rep = Math.max(0, state.rep - 6);
+          pushEvent(`😠 ${s.custName} 等不及「${s.dishName}」气走了！（损失食材，名声 -6）`);
+          state.seats[i] = null;
+          continue;
+        }
+        if (s.elapsed >= s.cookDuration) {
+          s.phase = 'eating';
+          s.elapsed = 0;
+        }
       } else if (s.phase === 'eating' && s.elapsed >= s.eatDuration) {
-        state.gold += s.price;
+        // Checkout resolution
+        if (s.isDarkLover && s.darkStars >= 1) {
+          const pay = s.price * s.darkStars;
+          state.gold += pay;
+          state.rep += 5;
+          pushEvent(`☠️ ${s.custName} 狂喜「${s.dishName}」(${s.darkStars}💀)，豪付 ${s.darkStars}倍 → +${pay}🪙！`);
+        } else if (!s.isDarkLover && s.darkStars >= 2 && Math.random() < s.darkStars * 0.10) {
+          const penalty = s.price * 2;
+          state.gold = Math.max(0, state.gold - penalty);
+          state.rep = Math.max(0, state.rep - 8);
+          pushEvent(`🤢 ${s.custName} 吃「${s.dishName}」中毒了！赔双倍医药费 -${penalty}🪙，名声 -8`);
+        } else {
+          let mult = 1;
+          const tipProb = s.edibleStars >= 3 ? Math.min(0.15, (s.edibleStars - 2) * 0.05) : 0;
+          if (tipProb > 0 && Math.random() < tipProb) {
+            mult = Number((1.5 + Math.random() * 1.0).toFixed(2)); // up to 2.5x
+          }
+          const pay = Math.round(s.price * mult);
+          state.gold += pay;
+          state.rep += 1 + s.edibleStars + (state.upgrades.decor > 0 ? 1 : 0);
+          if (mult > 1) pushEvent(`🍊 ${s.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay}🪙！`);
+          else pushEvent(`🪙 ${s.custName} 享用「${s.dishName}」结账 +${pay}🪙`);
+        }
         state.seats[i] = null;
       }
     }
 
-    // 2. Fill empty seats up to vessel concurrency limit
-    if (activeDishes.length > 0 && maxConcurrent > 0) {
-      let occupied = state.seats.filter(Boolean).length;
-      for (let i = 0; i < 3 && occupied < maxConcurrent; i++) {
+    // 2. Fill empty seats up to vessel concurrency & reputation price gate
+    if (affordableDishes.length > 0 && maxConcurrent > 0) {
+      let occupied = state.seats.slice(0, maxSeats).filter(Boolean).length;
+      for (let i = 0; i < maxSeats && occupied < maxConcurrent; i++) {
         if (state.seats[i]) continue;
-        const cookable = activeDishes.filter(canCookDishFromVault);
+        const cookable = affordableDishes.filter(canCookDishFromVault);
         if (!cookable.length) break;
         const dish = cookable[Math.floor(Math.random() * cookable.length)];
         deductDishMaterials(dish);
-        const cust = D.CUSTOMER_TYPES[Math.floor(Math.random() * D.CUSTOMER_TYPES.length)];
+
+        const isDarkLover = Math.random() < 0.12;
+        const cust = isDarkLover
+          ? D.DARK_CUSTOMER_TYPES[Math.floor(Math.random() * D.DARK_CUSTOMER_TYPES.length)]
+          : D.CUSTOMER_TYPES[Math.floor(Math.random() * D.CUSTOMER_TYPES.length)];
         const price = Math.max(1, Number((state.menu[dish.id] || {}).price) || 20);
+        const speedMult = Math.max(0.4, 1 - (state.upgrades.chef - 1) * 0.08);
+
         state.seats[i] = {
-          custName: cust.name, custIco: cust.ico,
+          custName: cust.name, custIco: cust.ico, isDarkLover: !!cust.isDarkLover,
           dishName: dish.name, price,
+          edibleStars: dish.edibleStars || 0,
+          darkStars: dish.darkStars || 0,
           phase: 'cooking',
           elapsed: 0,
-          cookDuration: Math.max(3, dish.steps * 3),
-          eatDuration: 4 + Math.floor(Math.random() * 7) // 4..10s (unified max 10s)
+          patience: 100,
+          cookDuration: Math.max(2, Math.round(dish.steps * 3 * speedMult)),
+          eatDuration: 4 + Math.floor(Math.random() * 7) // max 10s
         };
         occupied++;
         changed = true;
       }
     }
 
-    // 3. Slow Auto-Gather when NO active menu dish has materials and NO seat is cooking
-    const anyCookable = activeDishes.some(canCookDishFromVault);
+    // 3. Upgraded Slow Auto-Gather
+    const anyCookable = affordableDishes.some(canCookDishFromVault);
     const anyCooking = state.seats.some(s => s && s.phase === 'cooking');
     const sourceDishes = activeDishes.length ? activeDishes : state.dishes;
+    const gInterval = getGatherIntervalSec();
 
     if (sourceDishes.length > 0 && !anyCookable && !anyCooking) {
       state.autoGatherSec = (state.autoGatherSec || 0) + 1;
-      if (state.autoGatherSec >= AUTO_GATHER_SEC) {
+      if (state.autoGatherSec >= gInterval) {
         state.autoGatherSec = 0;
         const missingIds = [];
         for (const d of sourceDishes) {
@@ -1309,8 +1422,11 @@
           }
         }
         if (missingIds.length) {
-          const pick = missingIds[Math.floor(Math.random() * missingIds.length)];
-          state.vault[pick] = (state.vault[pick] || 0) + 1;
+          const qty = state.upgrades.gatherQty || 1;
+          for (let q = 0; q < qty; q++) {
+            const pick = missingIds[Math.floor(Math.random() * missingIds.length)];
+            state.vault[pick] = (state.vault[pick] || 0) + 1;
+          }
         }
       }
       changed = true;
@@ -1333,73 +1449,93 @@
   function renderRestaurant() {
     $('restLivePane').style.display = activeRestTab === 'live' ? 'block' : 'none';
     $('restMenuPane').style.display = activeRestTab === 'menu' ? 'block' : 'none';
+    $('restUpgPane').style.display = activeRestTab === 'upg' ? 'block' : 'none';
     if (activeRestTab === 'live') renderRestaurantLive();
-    else renderRestaurantMenu();
+    else if (activeRestTab === 'menu') renderRestaurantMenu();
+    else renderRestaurantUpgrades();
   }
 
   function renderRestaurantLive() {
+    const maxSeats = 2 + state.upgrades.seats;
     const vesselCount = getTotalVesselsInVault();
-    const maxConcurrent = vesselCount > 0 ? Math.min(3, vesselCount) : 0;
+    const maxConcurrent = vesselCount > 0 ? Math.min(maxSeats, vesselCount) : 0;
     const activeDishes = getActiveMenuDishes();
-    const anyCookable = activeDishes.some(canCookDishFromVault);
+    const maxAccept = D.getMaxAcceptablePrice(state.rep);
+    const affordable = activeDishes.filter(d => ((state.menu[d.id] || {}).price || 20) <= maxAccept);
+    const anyCookable = affordable.some(canCookDishFromVault);
+    const gInterval = getGatherIntervalSec();
     const gathering = (activeDishes.length || state.dishes.length) && !anyCookable && !state.seats.some(s => s && s.phase === 'cooking');
 
     $('restLivePane').innerHTML = `
+      <div class="rep-box">
+        <span>⭐ 名声：<b>${state.rep}</b> (${D.getRepTitle(state.rep)})</span>
+        <span>客单上限：<b>${maxAccept}🪙</b></span>
+      </div>
       <div class="lab-box" style="margin-bottom:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:15px;">
-          <span>💰 营收：<b>${state.gold} 金币</b></span>
-          <span>🥣 器皿并发上限：<b>${maxConcurrent}/3</b></span>
+          <span>🪙 金币：<b>${state.gold}</b></span>
+          <span>🪑 并发：<b>${maxConcurrent}/${maxSeats}</b> (器皿${vesselCount})</span>
         </div>
         <div style="font-size:13px;color:var(--muted);margin-top:4px;">
-          ${vesselCount === 0 ? '⚠️ 仓库暂无器皿，请先传送碗/碟/靴子等器皿' : (activeDishes.length === 0 ? '去「菜单与图鉴」勾选购销菜品即可开始营业' : (gathering ? `🐢 材料不足，慢速自动采集中 (${state.autoGatherSec}/${AUTO_GATHER_SEC}s)…` : '🔥 次元餐厅自动营业中'))}
+          ${vesselCount === 0 ? '⚠️ 仓库暂无器皿' : (activeDishes.length === 0 ? '去「菜单图鉴」勾选上架菜品' : (affordable.length === 0 ? `⚠️ 在售菜价高于当前名声上限(${maxAccept}🪙)，无人光顾！` : (gathering ? `🐢 缺料慢速自采中 (${state.autoGatherSec}/${gInterval}s · 每次+${state.upgrades.gatherQty})…` : '🔥 次元餐厅自动营业中')))}
         </div>
       </div>
       <div class="seat-grid">
-        ${state.seats.map((s, idx) => {
-          if (!s) {
-            return `<div class="seat-card"><div class="seat-top"><span style="color:var(--muted);">席位 #${idx + 1} · 空座等待客</span><span>—</span></div></div>`;
-          }
+        ${state.seats.slice(0, maxSeats).map((s, idx) => {
+          if (!s) return `<div class="seat-card"><div class="seat-top"><span style="color:var(--muted);">席位 #${idx + 1} · 空座等待客</span><span>—</span></div></div>`;
           const isCook = s.phase === 'cooking';
           const total = isCook ? s.cookDuration : s.eatDuration;
           const pct = Math.min(100, Math.round((s.elapsed / total) * 100));
+          const patColor = s.patience > 60 ? 'var(--green)' : (s.patience > 30 ? 'var(--amber)' : 'var(--rose)');
           return `
             <div class="seat-card">
               <div class="seat-top">
                 <span>${s.custIco} ${s.custName} · 点「${s.dishName}」</span>
-                <span style="color:${isCook ? 'var(--amber)' : 'var(--green)'};">${isCook ? '🍳 烹饪中' : '😋 享用中'} (+${s.price}🪙)</span>
+                <span style="color:${isCook ? 'var(--amber)' : 'var(--green)'};">${isCook ? '🍳 烹饪中' : '😋 用餐中'} (${s.price}🪙)</span>
               </div>
               <div class="seat-bar"><i style="width:${pct}%;background:${isCook ? 'var(--amber)' : 'var(--green)'};"></i></div>
+              ${isCook ? `<div class="patience-row"><span>耐心 ${Math.round(s.patience)}%</span><div class="patience-bar"><i class="${s.patience<=30?'low':''}" style="width:${Math.round(s.patience)}%;background:${patColor};"></i></div></div>` : ''}
             </div>
           `;
         }).join('')}
       </div>
+      ${state.events.length ? `<div class="ticker">${state.events.map(e => `<div>${e}</div>`).join('')}</div>` : ''}
     `;
   }
 
   function renderRestaurantMenu() {
+    const maxAccept = D.getMaxAcceptablePrice(state.rep);
+    let html = `
+      <div class="rep-box">
+        <span><span class="ur-badge">UR 菜谱收集</span> <b>${state.urUnlocked.length}/32</b></span>
+        <span>当前名声可接受 ≤ <b>${maxAccept}🪙</b></span>
+      </div>
+    `;
     if (!state.dishes.length) {
-      $('restMenuPane').innerHTML = `<div style="font-size:14px;color:var(--muted);">尚无已研发菜品，请先去「🧪 实验」做出第一道菜！</div>`;
+      $('restMenuPane').innerHTML = html + `<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「🧪 实验」做菜或「SCAN」概率发现 UR 菜谱！</div>`;
       return;
     }
-    $('restMenuPane').innerHTML = `
+    html += `
       <div class="card-list">
         ${state.dishes.map(d => {
           const m = state.menu[d.id] || { active: false, price: 20 };
           const hasMat = canCookDishFromVault(d);
+          const tooExpensive = m.price > maxAccept;
           const mats = Object.entries(d.materials || {}).map(([k, n]) => `${D.ITEMS[k].ico}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ');
           return `
-            <div class="card-row ${m.active ? 'done' : ''}">
+            <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
-                <div class="rec-title">${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel} · 烹饪${d.steps*3}s)</span></div>
+                <div class="rec-title">${d.isUR ? '<span class="ur-badge">UR</span> ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})</span></div>
                 <div style="display:flex;gap:10px;margin:4px 0;flex-wrap:wrap;">
                   ${renderEdibleStars(d.edibleStars)}
                   ${renderDarkStars(d.darkStars)}
                 </div>
                 <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div>
+                ${tooExpensive && m.active ? `<div style="font-size:12px;color:var(--rose);margin-top:3px;">⚠️ 定价超过名声上限 (${maxAccept}🪙)，客人不会点</div>` : ''}
                 <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
                   <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? '✓ 贩卖中' : '暂停贩卖'}</button>
                   <span style="font-size:13px;">卖价</span>
-                  <input class="price-input" type="number" min="1" max="999" value="${m.price}" data-price-dish="${d.id}" />
+                  <input class="price-input" type="number" min="1" max="9999" value="${m.price}" data-price-dish="${d.id}" />
                   <span style="font-size:13px;">🪙</span>
                 </div>
               </div>
@@ -1408,6 +1544,7 @@
         }).join('')}
       </div>
     `;
+    $('restMenuPane').innerHTML = html;
     $('restMenuPane').querySelectorAll('[data-toggle-dish]').forEach(b => {
       b.onclick = () => {
         const id = b.dataset.toggleDish;
@@ -1421,15 +1558,51 @@
         const id = inp.dataset.priceDish;
         if (!state.menu[id]) state.menu[id] = { active: true, price: 20 };
         state.menu[id].price = Math.max(1, Number(inp.value) || 1);
-        saveState();
+        saveState(); renderRestaurantMenu();
+      };
+    });
+  }
+
+  function renderRestaurantUpgrades() {
+    const pane = $('restUpgPane');
+    pane.innerHTML = `<div class="card-list">` + Object.entries(D.UPGRADES).map(([key, u]) => {
+      const lv = state.upgrades[key];
+      const isMax = lv >= u.max;
+      const exp = key === 'decor' ? lv : (lv - 1);
+      const cost = Math.round(u.baseCost * Math.pow(u.mult, exp));
+      const can = !isMax && state.gold >= cost;
+      return `
+        <div class="card-row ${isMax ? 'done' : ''}">
+          <div class="rec-ico">${u.ico}</div>
+          <div class="rec-info">
+            <div class="rec-title">${u.name} <span style="color:var(--amber);">Lv.${lv}/${u.max}</span></div>
+            <div class="rec-desc">${u.desc(lv)}</div>
+          </div>
+          <button class="craft-btn ${isMax ? 'built' : ''}" data-upg="${key}" ${can ? '' : 'disabled'}>
+            ${isMax ? '已满级' : `${cost}🪙 升级`}
+          </button>
+        </div>
+      `;
+    }).join('') + `</div>`;
+
+    pane.querySelectorAll('[data-upg]').forEach(b => {
+      b.onclick = () => {
+        const key = b.dataset.upg, u = D.UPGRADES[key], lv = state.upgrades[key];
+        if (lv >= u.max) return;
+        const exp = key === 'decor' ? lv : (lv - 1);
+        const cost = Math.round(u.baseCost * Math.pow(u.mult, exp));
+        if (state.gold < cost) { toast('金币不足'); return; }
+        state.gold -= cost;
+        state.upgrades[key] = lv + 1;
+        saveState(); updateHUD(); renderRestaurantUpgrades();
+        toast(`${u.name} 升至 Lv.${lv + 1}！`);
       };
     });
   }
 
   // ---- Global Timers & HUD ----
   function updateHUD() {
-    const box = activeItems();
-    $('bagBadge').textContent = `${usedCells(box)}/36`;
+    $('bagBadge').textContent = `${usedCells(activeItems())}/36`;
     $('energyTop').textContent = `⚡ ${state.energy}/${MAX_ENERGY}`;
     $('goldTop').textContent = `🪙 ${state.gold}`;
   }

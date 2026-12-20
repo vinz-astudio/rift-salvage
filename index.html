@@ -3,8 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>废土次元餐厅 · AR 探索与经营 v5</title>
-  <link rel="stylesheet" href="./styles.css?v=5.6" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="次元餐厅" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>废土次元餐厅 · PWA v6</title>
+  <link rel="stylesheet" href="./styles.css?v=6.0" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -30,7 +36,7 @@
           <div class="hud-title">
             <span id="zoneLabel">待扫描</span>
             <span class="energy-chip" id="energyTop">⚡ 12/12</span>
-            <span class="energy-chip" id="goldTop" style="border-color:rgba(114,207,130,0.5);color:#bdf2c5;">🪙 0</span>
+            <span class="energy-chip" id="goldTop" style="border-color:rgba(114,207,130,0.5);color:#bdf2c5;">🪙 100</span>
           </div>
           <div class="hud-sub" id="energyTimer">⚡ 能源已满</div>
         </div>
@@ -100,10 +106,12 @@
         <div class="drawer-scroll" id="tabRest" style="display:none;">
           <div class="subtabs">
             <button class="subtab-btn active" data-rtab="live">营业实况</button>
-            <button class="subtab-btn" data-rtab="menu">菜单与图鉴</button>
+            <button class="subtab-btn" data-rtab="menu">菜单图鉴</button>
+            <button class="subtab-btn" data-rtab="upg">餐厅升级</button>
           </div>
           <div id="restLivePane"></div>
           <div id="restMenuPane" style="display:none;"></div>
+          <div id="restUpgPane" style="display:none;"></div>
         </div>
 
         <!-- TAB 3: Utensil Workshop & Warehouse -->
@@ -130,9 +138,27 @@
         </div>
       </div>
     </div>
+
+    <!-- Traveling Merchant Modal -->
+    <div class="merchant-modal" id="merchantModal">
+      <div class="merchant-sheet">
+        <div class="drawer-head">
+          <div style="font-size:16px;font-weight:900;color:var(--amber);">🧳 次元旅游商人</div>
+          <button class="pill-btn" id="closeMerchant">离开</button>
+        </div>
+        <div class="subtabs" style="margin-bottom:0;">
+          <button class="subtab-btn active" data-mtab="buy">🛒 购买 (15种随机)</button>
+          <button class="subtab-btn" data-mtab="sell">💰 出售收纳箱</button>
+        </div>
+        <div id="merchantGoldBar" style="font-size:14px;font-weight:800;color:#bdf2c5;"></div>
+        <div class="merchant-scroll" id="merchantBody"></div>
+      </div>
+    </div>
   </div>
 
-  <script src="./data.js?v=5.6"></script>
-  <script src="./app.js?v=5.6"></script>
+  <script src="./data.js?v=6.0"></script>
+  <script src="./items-extra.js?v=6.0"></script>
+  <script src="./recipes-ur.js?v=6.0"></script>
+  <script src="./app.js?v=6.0"></script>
 </body>
 </html>

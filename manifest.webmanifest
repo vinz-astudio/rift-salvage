@@ -1,0 +1,25 @@
+{
+  "name": "废土次元餐厅 · AR 探索与经营",
+  "short_name": "次元餐厅",
+  "description": "末日废土 AR 特征扫描拾荒、Diablo 空间整理、多步骤烹饪实验室与次元餐厅经营",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
