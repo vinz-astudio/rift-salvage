@@ -27,6 +27,19 @@
     monster_loin:  { name: '未知怪物里脊', ico: '🍖', cat: 'meat', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 680, edibleRange: [280, 560], ediblePeak: 420, pollution: 38, desc: '带着紫色筋膜的厚切异兽肉，火候刚好时鲜美惊人。' },
     mutant_wagyu:  { name: '霜降突变和牛', ico: '🥩', cat: 'meat', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 640, edibleRange: [180, 480], ediblePeak: 320, pollution: 14, desc: '辐射催生出大理石纹脂肪的珍稀牛肉。' },
     pure_wagyu:    { name: '纯净旧时代和牛', ico: '🥩', cat: 'meat', tier: 3, shape: [[0,0],[1,0]], charLimit: 720, edibleRange: [80, 620], ediblePeak: 300, pollution: 2, desc: '封存于冷库胶囊的旧世界顶级和牛，几乎零污染。' },
+    // +12 肉类
+    roach_skewer:  { name: '烤巨蟑肉串',   ico: '🪳', cat: 'meat', tier: 0, shape: [[0,0],[1,0],[2,0]], charLimit: 390, edibleRange: [210, 360], ediblePeak: 280, pollution: 54, desc: '3×1 串烤甲虫肉，嘎嘣脆但别想来源。' },
+    canned_spam:   { name: '过期午餐肉块', ico: '🥫', cat: 'meat', tier: 0, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 520, edibleRange: [90, 460], ediblePeak: 260, pollution: 28, desc: '保质期写着 2019 年的方罐头肉。' },
+    dog_rib:       { name: '废土野犬排',   ico: '🦴', cat: 'meat', tier: 1, shape: [[0,0],[1,0],[1,1]], charLimit: 560, edibleRange: [180, 480], ediblePeak: 330, pollution: 25, desc: 'L型带骨肋排，啃起来很有韧劲。' },
+    boar_belly:    { name: '辐射野猪腩',   ico: '🥓', cat: 'meat', tier: 1, shape: [[0,0],[1,0],[2,0]], charLimit: 610, edibleRange: [170, 520], ediblePeak: 340, pollution: 21, desc: '三层肥瘦相间的长条五花腩。' },
+    deer_tongue:   { name: '奇异鹿舌',     ico: '👅', cat: 'meat', tier: 1, shape: [[0,0],[1,0]], charLimit: 490, edibleRange: [150, 410], ediblePeak: 270, pollution: 16, desc: '软嫩滑弹，切片煎烤极佳。' },
+    crow_wing:     { name: '双头鸦翅尖',   ico: '🍗', cat: 'meat', tier: 0, shape: [[0,0],[0,1]], charLimit: 440, edibleRange: [190, 380], ediblePeak: 290, pollution: 37, desc: '小巧 1×2 翅尖，容易烤焦。' },
+    sludge_liver:  { name: '浊泥兽肝',     ico: '🫀', cat: 'meat', tier: 1, shape: [[0,0],[0,1],[1,1]], charLimit: 470, edibleRange: [160, 360], ediblePeak: 250, pollution: 46, desc: '粉嫩但毒素较高，建议配黑蒜汁或腌制。' },
+    chitin_wing:   { name: '甲壳虫翅肉',   ico: '🦗', cat: 'meat', tier: 1, shape: [[0,0],[1,0],[2,0],[1,1]], charLimit: 530, edibleRange: [220, 450], ediblePeak: 330, pollution: 29, desc: 'T型带翼肌腱，油炸后像薯片。' },
+    titan_bone:    { name: '巨兽骨髓段',   ico: '🦴', cat: 'meat', tier: 2, shape: [[0,0],[0,1],[0,2]], charLimit: 740, edibleRange: [260, 620], ediblePeak: 430, pollution: 19, desc: '1×3 粗壮骨段，烤化骨髓满屋飘香。' },
+    cyber_bacon:   { name: '合成培根片',   ico: '🥓', cat: 'meat', tier: 2, shape: [[0,0],[1,0]], charLimit: 550, edibleRange: [110, 460], ediblePeak: 280, pollution: 9, desc: '旧时代细胞培养培根，低污染。' },
+    frost_venison: { name: '极地奇鹿排',   ico: '🥩', cat: 'meat', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 650, edibleRange: [140, 500], ediblePeak: 310, pollution: 11, desc: '零下冰层冻存的鹿肉排。' },
+    phoenix_egg:   { name: '双黄变异巨蛋', ico: '🥚', cat: 'meat', tier: 3, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 580, edibleRange: [60, 480], ediblePeak: 220, pollution: 4, desc: '传说级 2×2 巨蛋，几乎零污染且极香。' },
 
     // ---- 2. 水产多阶谱系 (6) ----
     rad_fish:      { name: '辐射烂鱼',   ico: '🐟', cat: 'sea', tier: 0, shape: [[0,0],[1,0],[2,0]], charLimit: 420, edibleRange: [240, 390], ediblePeak: 310, pollution: 68, desc: '眼珠发绿的腐败鱼，直接吃极危险。' },
@@ -35,6 +48,19 @@
     mutant_squid:  { name: '变异深海鱿', ico: '🦑', cat: 'sea', tier: 2, shape: [[0,0],[0,1],[0,2]], charLimit: 560, edibleRange: [190, 460], ediblePeak: 310, pollution: 26, desc: '弹牙的 1×3 长鱿鱼。' },
     crystal_crab:  { name: '结晶帝王蟹', ico: '🦀', cat: 'sea', tier: 2, shape: [[0,0],[2,0],[0,1],[1,1],[2,1]], charLimit: 660, edibleRange: [240, 540], ediblePeak: 380, pollution: 20, desc: 'U 型 5 格大蟹，甲壳含矿物质但蟹肉甘甜。' },
     pure_salmon:   { name: '净水白银鲑', ico: '🐟', cat: 'sea', tier: 3, shape: [[0,0],[1,0]], charLimit: 620, edibleRange: [40, 520], ediblePeak: 240, pollution: 3, desc: '极地地下水脉幸存的纯净鲑鱼。' },
+    // +12 水产
+    acid_jelly:    { name: '酸液水母',     ico: '🪼', cat: 'sea', tier: 0, shape: [[0,0],[1,0],[1,1]], isLiquid: true, charLimit: 360, edibleRange: [170, 310], ediblePeak: 240, pollution: 58, desc: 'L型半透明水母，化开自带汁水。' },
+    oil_clam:      { name: '油污河蚬',     ico: '🐚', cat: 'sea', tier: 0, shape: [[0,0]], charLimit: 430, edibleRange: [200, 370], ediblePeak: 280, pollution: 49, desc: '1×1 河蚬，开口才算熟。' },
+    rust_snail:    { name: '铁壳田螺',     ico: '🐌', cat: 'sea', tier: 0, shape: [[0,0]], charLimit: 480, edibleRange: [220, 420], ediblePeak: 320, pollution: 41, desc: '1×1 硬壳螺，耐烤。' },
+    neon_eel:      { name: '荧光鳗鱼',     ico: '🐍', cat: 'sea', tier: 1, shape: [[0,0],[1,0],[2,0],[3,0]], charLimit: 540, edibleRange: [180, 450], ediblePeak: 310, pollution: 24, desc: '4×1 超长鳗鱼，十分考验收纳箱排布。' },
+    wire_octopus:  { name: '电线章鱼须',   ico: '🐙', cat: 'sea', tier: 1, shape: [[0,0],[1,0],[2,0],[1,1]], charLimit: 520, edibleRange: [160, 430], ediblePeak: 290, pollution: 27, desc: 'T型弹牙触须，烤焦前都很脆。' },
+    mud_frog:      { name: '废水牛蛙腿',   ico: '🐸', cat: 'sea', tier: 1, shape: [[0,0],[0,1],[1,1]], charLimit: 500, edibleRange: [170, 430], ediblePeak: 300, pollution: 29, desc: '肉质紧实的 L 型蛙腿。' },
+    salt_kelp:     { name: '盐沼海带结',   ico: '🌿', cat: 'sea', tier: 0, shape: [[0,0],[0,1]], charLimit: 410, edibleRange: [80, 340], ediblePeak: 200, pollution: 17, desc: '1×2 咸海带，炖汤鲜度极佳。' },
+    glass_prawn:   { name: '琉璃盲虾',     ico: '🦐', cat: 'sea', tier: 2, shape: [[0,0],[1,0]], charLimit: 490, edibleRange: [120, 390], ediblePeak: 240, pollution: 12, desc: '地下暗河的 2×1 晶莹虾。' },
+    steel_turtle:  { name: '铁甲泥龟肉',   ico: '🐢', cat: 'sea', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 690, edibleRange: [260, 580], ediblePeak: 420, pollution: 23, desc: '2×2 厚实龟肉，适合炖煮。' },
+    abyss_scallop: { name: '深渊巨扇贝',   ico: '🦪', cat: 'sea', tier: 2, shape: [[0,0],[1,0],[0,1]], charLimit: 530, edibleRange: [130, 410], ediblePeak: 260, pollution: 14, desc: '三角贝柱，鲜甜弹嫩。' },
+    amber_caviar:  { name: '琥珀鱼子酱',   ico: '🟠', cat: 'sea', tier: 3, shape: [[0,0]], charLimit: 420, edibleRange: [0, 260], ediblePeak: 90, pollution: 2, desc: '传说 1×1 珍馐，轻涂或低温极鲜。' },
+    glacier_uni:   { name: '冰川海胆黄',   ico: '🦔', cat: 'sea', tier: 3, shape: [[0,0]], charLimit: 400, edibleRange: [0, 240], ediblePeak: 80, pollution: 3, desc: '入口即化的 1×1 顶级海胆。' },
 
     // ---- 3. 菌植多阶谱系 (6) ----
     mold_moss:     { name: '发霉苔藓',   ico: '🦠', cat: 'plant', tier: 0, shape: [[0,0]], charLimit: 320, edibleRange: [180, 290], ediblePeak: 230, pollution: 52, desc: '潮湿墙角刮下的绿苔，不烤透会拉肚子。' },
@@ -43,6 +69,19 @@
     glow_spore_cap:{ name: '荧光孢子伞', ico: '🍄', cat: 'plant', tier: 2, shape: [[0,0],[0,1]], charLimit: 480, edibleRange: [160, 380], ediblePeak: 260, pollution: 44, desc: '致幻又鲜美的高毒菌类，需要精准火候。' },
     sweet_tuber:   { name: '突变甜根薯', ico: '🍠', cat: 'plant', tier: 1, shape: [[0,0],[1,0]], charLimit: 600, edibleRange: [180, 540], ediblePeak: 350, pollution: 8, desc: '地下生长的低污染块茎，烤熟极甜。' },
     ruin_truffle:  { name: '废墟白松露', ico: '🧄', cat: 'plant', tier: 3, shape: [[0,0]], charLimit: 540, edibleRange: [20, 400], ediblePeak: 180, pollution: 1, desc: '占 1 格的传说级芳香菌。' },
+    // +12 菌植
+    rad_turnip:    { name: '辐射大萝卜',   ico: '🥕', cat: 'plant', tier: 0, shape: [[0,0],[0,1],[0,2]], charLimit: 510, edibleRange: [130, 440], ediblePeak: 280, pollution: 22, desc: '1×3 粗萝卜，煮汤抗饿。' },
+    thorn_cactus:  { name: '刺梨仙人掌',   ico: '🌵', cat: 'plant', tier: 0, shape: [[0,0],[0,1],[1,1]], charLimit: 460, edibleRange: [150, 390], ediblePeak: 260, pollution: 19, desc: 'L型多汁仙人掌，火烤去刺后微酸。' },
+    ash_bamboo:    { name: '灰烬竹笋',     ico: '🎋', cat: 'plant', tier: 1, shape: [[0,0],[0,1]], charLimit: 540, edibleRange: [160, 470], ediblePeak: 310, pollution: 13, desc: '1×2 脆笋，切片炒肉一绝。' },
+    smog_onion:    { name: '毒雾洋葱',     ico: '🧅', cat: 'plant', tier: 0, shape: [[0,0]], charLimit: 430, edibleRange: [110, 360], ediblePeak: 230, pollution: 28, desc: '1×1 呛鼻洋葱，能压住腐肉味。' },
+    rust_potato:   { name: '铁皮土豆',     ico: '🥔', cat: 'plant', tier: 0, shape: [[0,0],[1,0]], charLimit: 580, edibleRange: [190, 510], ediblePeak: 350, pollution: 14, desc: '2×1 耐烤块茎，烤熟绵密。' },
+    blue_corn:     { name: '荧光玉米棒',   ico: '🌽', cat: 'plant', tier: 1, shape: [[0,0],[1,0],[2,0]], charLimit: 520, edibleRange: [140, 440], ediblePeak: 290, pollution: 16, desc: '3×1 玉米棒，烤至金黄甜香。' },
+    spore_lotus:   { name: '废池莲藕',     ico: '🪷', cat: 'plant', tier: 1, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 560, edibleRange: [170, 470], ediblePeak: 310, pollution: 20, desc: '2×2 多孔莲藕，炖炸皆宜。' },
+    ember_pepper:  { name: '余烬灯笼椒',   ico: '🫑', cat: 'plant', tier: 1, shape: [[0,0]], charLimit: 450, edibleRange: [90, 370], ediblePeak: 220, pollution: 12, desc: '1×1 甜脆彩椒。' },
+    velvet_ear:    { name: '黑木绒耳',     ico: '🍄', cat: 'plant', tier: 2, shape: [[0,0],[1,0],[1,1]], charLimit: 490, edibleRange: [120, 400], ediblePeak: 250, pollution: 15, desc: 'L型胶质菌耳，滑嫩爽口。' },
+    crystal_melon: { name: '水晶冰瓜',     ico: '🍈', cat: 'plant', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], isLiquid: true, charLimit: 410, edibleRange: [0, 310], ediblePeak: 120, pollution: 7, desc: '2×2 清甜多汁瓜，切开自带果露。' },
+    star_berry:    { name: '星尘莓果串',   ico: '🍇', cat: 'plant', tier: 2, shape: [[0,0],[0,1]], isLiquid: true, charLimit: 380, edibleRange: [0, 290], ediblePeak: 110, pollution: 5, desc: '1×2 紫晶莓果，微甜低毒。' },
+    golden_matsutake:{ name: '旧世金松茸', ico: '🍄', cat: 'plant', tier: 3, shape: [[0,0],[0,1]], charLimit: 550, edibleRange: [40, 420], ediblePeak: 200, pollution: 1, desc: '传说级 1×2 芳香松茸，几近零污染。' },
 
     // ---- 4. 液体 & 粉粒调味素材 (10, isSeasoning: true) ----
     acid_rain:     { name: '浑浊酸雨水', ico: '💧', cat: 'season', tier: 0, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 300, edibleRange: [120, 260], ediblePeak: 200, pollution: 48, desc: '带酸度的末日雨水，能去腥但有污染。' },
@@ -55,6 +94,19 @@
     wild_honey:    { name: '野花蜜露',   ico: '🍯', cat: 'season', tier: 2, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 480, edibleRange: [0, 380], ediblePeak: 160, pollution: 3, desc: '末日蜂巢产出的甘甜蜜露。' },
     monster_broth: { name: '浓缩怪物高汤', ico: '🥣', cat: 'season', tier: 2, shape: [[0,0],[1,0]], isSeasoning: true, isLiquid: true, charLimit: 680, edibleRange: [120, 580], ediblePeak: 340, pollution: 24, desc: '浓稠鲜汤，入锅即成汤菜。' },
     stardust_sugar:{ name: '星尘糖霜',   ico: '✨', cat: 'season', tier: 3, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 500, edibleRange: [0, 420], ediblePeak: 150, pollution: 0, desc: '纯净甜味结晶粉，几乎无污染。' },
+    // +12 调味 (液体 & 粉粒)
+    vinegar_dregs: { name: '工业醋精液',   ico: '🧪', cat: 'season', tier: 0, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 420, edibleRange: [60, 340], ediblePeak: 190, pollution: 44, desc: '刺鼻酸醋液，能勉强压制腐臭。' },
+    coal_ash:      { name: '草木黑灰粉',   ico: '⬛', cat: 'season', tier: 0, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 999, edibleRange: [150, 700], ediblePeak: 350, pollution: 34, desc: '烤炉刮下的灰粉，吸附少许异味。' },
+    rust_brine:    { name: '锈水卤汁',     ico: '🪣', cat: 'season', tier: 0, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 500, edibleRange: [120, 420], ediblePeak: 260, pollution: 52, desc: '偏咸带铁锈的废卤水。' },
+    spore_oil:     { name: '荧光菇油',     ico: '🫒', cat: 'season', tier: 1, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 620, edibleRange: [80, 520], ediblePeak: 280, pollution: 20, desc: '菌伞榨出的香油，煎烤增香。' },
+    smoked_paprika:{ name: '烟熏红椒粉',   ico: '🌶️', cat: 'season', tier: 1, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 580, edibleRange: [40, 480], ediblePeak: 240, pollution: 11, desc: '烟熏干椒研磨的红粉。' },
+    cheese_dust:   { name: '陈年奶酪粉',   ico: '🧀', cat: 'season', tier: 1, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 520, edibleRange: [20, 420], ediblePeak: 200, pollution: 8, desc: '咸香浓郁的芝士粉末。' },
+    rice_wine:     { name: '地窖浑米酒',   ico: '🍶', cat: 'season', tier: 1, shape: [[0,0],[0,1]], isSeasoning: true, isLiquid: true, charLimit: 460, edibleRange: [40, 380], ediblePeak: 190, pollution: 9, desc: '1×2 瓶装米酒，去腥提鲜。' },
+    wasabi_paste:  { name: '变异山葵泥',   ico: '🟢', cat: 'season', tier: 2, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 440, edibleRange: [0, 320], ediblePeak: 130, pollution: 14, desc: '冲鼻辛辣泥，配海鲜极佳。' },
+    truffle_oil:   { name: '黑松露油',     ico: '🍾', cat: 'season', tier: 2, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 560, edibleRange: [0, 440], ediblePeak: 180, pollution: 3, desc: '1×1 高级香油，点滴提魂。' },
+    bone_marrow_oil:{ name: '精炼骨髓膏',  ico: '🧈', cat: 'season', tier: 2, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 600, edibleRange: [60, 500], ediblePeak: 260, pollution: 7, desc: '浓香动物油脂膏。' },
+    nectar_glaze:  { name: '黄金焦糖露',   ico: '🍯', cat: 'season', tier: 3, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 510, edibleRange: [40, 410], ediblePeak: 210, pollution: 1, desc: '传说级亮面糖浆。' },
+    pure_sea_salt: { name: '纯净海晶盐',   ico: '🧂', cat: 'season', tier: 3, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 950, edibleRange: [0, 880], ediblePeak: 220, pollution: 0, desc: '零污染晶盐，百搭提鲜。' },
 
     // ---- 5. 末日杂物 / 器皿 / 厨具原素材 (14) ----
     rotten_boot:   { name: '烂靴子',     ico: '🥾', cat: 'junk', tier: 0, shape: [[0,0],[0,1],[1,1]], holdsLiquid: true, charLimit: 620, edibleRange: [410, 435], ediblePeak: 422, pollution: 74, desc: 'L型破皮靴！可盛液体，也勉强能啃出一点焦香。' },
@@ -71,6 +123,19 @@
     old_battery:   { name: '旧电池',     ico: '🔋', cat: 'junk', tier: 2, shape: [[0,0],[0,1]], holdsLiquid: false, charLimit: 880, edibleRange: [850, 860], ediblePeak: 855, pollution: 98, desc: '高污染电池，用于组装温控烘烤机与冰柜。' },
     pot_bottom:    { name: '破铁锅底',   ico: '🍳', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[0,1],[1,1],[2,1]], holdsLiquid: true, charLimit: 999, edibleRange: [940, 955], ediblePeak: 948, pollution: 78, desc: '带柄 5 格锅底，可作器皿，也是煮锅/油炸桶核心。' },
     empty_can:     { name: '空罐头盒',   ico: '🥫', cat: 'junk', tier: 0, shape: [[0,0],[0,1]], holdsLiquid: true, charLimit: 960, edibleRange: [920, 930], ediblePeak: 925, pollution: 72, desc: '小巧金属罐，可以直接拿来装热汤。' },
+    // +12 末日杂物 / 器皿 / 原料
+    rust_helmet:   { name: '生锈钢盔',     ico: '🪖', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[0,1],[1,1]], holdsLiquid: true, charLimit: 999, edibleRange: [950, 960], ediblePeak: 955, pollution: 80, desc: '2×2 军用钢盔！倒扣过来能装一大锅汤。' },
+    broken_kettle: { name: '缺口铝水壶',   ico: '🫖', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[1,1]], holdsLiquid: true, charLimit: 940, edibleRange: [900, 910], ediblePeak: 905, pollution: 75, desc: 'L型旧水壶，能盛液体。' },
+    tin_lunchbox:  { name: '瘪掉铁饭盒',   ico: '🍱', cat: 'junk', tier: 0, shape: [[0,0],[1,0],[2,0]], holdsLiquid: true, charLimit: 950, edibleRange: [910, 920], ediblePeak: 915, pollution: 68, desc: '3×1 长饭盒，方便装长条食材。' },
+    beast_pelvis:  { name: '巨兽骨盆皿',   ico: '🦴', cat: 'junk', tier: 2, shape: [[0,0],[2,0],[0,1],[1,1],[2,1]], holdsLiquid: true, charLimit: 880, edibleRange: [820, 840], ediblePeak: 830, pollution: 42, desc: 'U型 5 格大骨盆，废土豪华汤盆！' },
+    cracked_pot:   { name: '裂纹砂锅',     ico: '🍲', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[0,1],[1,1]], holdsLiquid: true, charLimit: 920, edibleRange: [860, 875], ediblePeak: 868, pollution: 45, desc: '2×2 砂锅，保温且可盛汤。' },
+    plastic_bottle:{ name: '切半塑料瓶',   ico: '🧴', cat: 'junk', tier: 0, shape: [[0,0],[0,1]], holdsLiquid: true, charLimit: 320, edibleRange: [260, 270], ediblePeak: 265, pollution: 88, desc: '1×2 廉价盛液器皿，别拿去火烤！' },
+    oil_drum_lid:  { name: '油桶铁圆盖',   ico: '🛞', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[0,1],[1,1]], holdsLiquid: false, charLimit: 999, edibleRange: [950, 958], ediblePeak: 954, pollution: 86, desc: '2×2 扁平铁盖，适合干菜大拼盘。' },
+    porcelain_plate:{ name: '缺角白瓷盘',  ico: '🍽️', cat: 'junk', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], holdsLiquid: false, charLimit: 960, edibleRange: [910, 920], ediblePeak: 915, pollution: 18, desc: '旧时代白瓷平盘，干干净净的摆菜器皿。' },
+    rust_nail:     { name: '弯铁钉堆',     ico: '📌', cat: 'junk', tier: 0, shape: [[0,0]], holdsLiquid: false, charLimit: 999, edibleRange: [980, 985], ediblePeak: 982, pollution: 94, desc: '1×1 尖锐废钉，暗黑料理界传闻能补铁。' },
+    rubber_tire:   { name: '焦黑轮胎皮',   ico: '⚫', cat: 'junk', tier: 0, shape: [[0,0],[1,0],[2,0]], holdsLiquid: false, charLimit: 660, edibleRange: [480, 500], ediblePeak: 490, pollution: 90, desc: '3×1 橡胶条，咬起来像无限耐嚼的口香糖。' },
+    cardboard_box: { name: '湿塌纸板片',   ico: '📦', cat: 'junk', tier: 0, shape: [[0,0],[1,0]], holdsLiquid: false, charLimit: 310, edibleRange: [220, 235], ediblePeak: 228, pollution: 52, desc: '2×1 纸板，烧透了全成灰。' },
+    copper_coil:   { name: '废旧铜丝团',   ico: '➰', cat: 'junk', tier: 1, shape: [[0,0],[0,1]], holdsLiquid: false, charLimit: 970, edibleRange: [930, 940], ediblePeak: 935, pollution: 84, desc: '1×2 导电铜丝。' },
   };
 
   // Utensils crafted strictly from raw materials in warehouse
@@ -154,7 +219,7 @@
   function isVessel(itemId) {
     const def = ITEMS[itemId];
     if (!def) return false;
-    return !!def.holdsLiquid || itemId === 'guitar_case' || itemId === 'banana_leaf' || itemId === 'old_cloth';
+    return !!def.holdsLiquid || itemId === 'guitar_case' || itemId === 'banana_leaf' || itemId === 'old_cloth' || itemId === 'oil_drum_lid' || itemId === 'porcelain_plate';
   }
 
   function normalizeShape(cells) {
