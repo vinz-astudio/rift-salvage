@@ -1,10 +1,20 @@
-// Single Source of Truth for Wasteland Rift Bistro (v4)
+// Single Source of Truth for Wasteland Rift Bistro (v5)
 (function (global) {
   const TIERS = [
-    { id: 0, name: '废土级', color: '#9daab8', tag: 'N', hits: 2, arcDeg: 78, speed: 1.4, teleCost: 1 },
-    { id: 1, name: '精良级', color: '#57d8dc', tag: 'R', hits: 3, arcDeg: 58, speed: 1.8, teleCost: 2 },
-    { id: 2, name: '异变珍品', color: '#b08cff', tag: 'SR', hits: 4, arcDeg: 44, speed: 2.2, teleCost: 3 },
-    { id: 3, name: '旧世遗珍', color: '#ffb648', tag: 'SSR', hits: 5, arcDeg: 34, speed: 2.55, teleCost: 4 },
+    { id: 0, name: '废土级', color: '#9daab8', tag: 'N', hits: 2, arcDeg: 78, speed: 1.4 },
+    { id: 1, name: '精良级', color: '#57d8dc', tag: 'R', hits: 3, arcDeg: 58, speed: 1.8 },
+    { id: 2, name: '异变珍品', color: '#b08cff', tag: 'SR', hits: 4, arcDeg: 44, speed: 2.2 },
+    { id: 3, name: '旧世遗珍', color: '#ffb648', tag: 'SSR', hits: 5, arcDeg: 34, speed: 2.55 },
+  ];
+
+  const BOX_TELEPORT_COST = 4;
+
+  const CUSTOMER_TYPES = [
+    { id: 'scavenger', name: '拾荒老兵', ico: '🪖' },
+    { id: 'courier',   name: '废土信使', ico: '🧥' },
+    { id: 'mutant',    name: '荧光旅人', ico: '🧪' },
+    { id: 'mechanic',  name: '机甲技师', ico: '🔧' },
+    { id: 'hermit',    name: '荒原隐士', ico: '🕯️' },
   ];
 
   // 42 Wasteland Materials: Meat, Seafood, Fungi/Plants, Seasonings (Liquid/Powder), Junk/Vessels/Utensil Raw Parts
@@ -16,7 +26,7 @@
     jerky_beef:    { name: '风干废土牛肉', ico: '🥓', cat: 'meat', tier: 1, shape: [[0,0],[1,0],[2,0]], charLimit: 580, edibleRange: [120, 500], ediblePeak: 300, pollution: 18, desc: '盐腌风干的坚韧肉条，容错较高。' },
     monster_loin:  { name: '未知怪物里脊', ico: '🍖', cat: 'meat', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 680, edibleRange: [280, 560], ediblePeak: 420, pollution: 38, desc: '带着紫色筋膜的厚切异兽肉，火候刚好时鲜美惊人。' },
     mutant_wagyu:  { name: '霜降突变和牛', ico: '🥩', cat: 'meat', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 640, edibleRange: [180, 480], ediblePeak: 320, pollution: 14, desc: '辐射催生出大理石纹脂肪的珍稀牛肉。' },
-    pure_wagyu:    { name: '纯净旧时代和牛', ico: '🥩', cat: 'meat', tier: 3, shape: [[0,0],[1,0]], charLimit: 720, edibleRange: [80, 620], ediblePeak: 300, pollution: 2, teleOverride: 2, desc: '封存于冷库胶囊的旧世界顶级和牛，几乎零污染。' },
+    pure_wagyu:    { name: '纯净旧时代和牛', ico: '🥩', cat: 'meat', tier: 3, shape: [[0,0],[1,0]], charLimit: 720, edibleRange: [80, 620], ediblePeak: 300, pollution: 2, desc: '封存于冷库胶囊的旧世界顶级和牛，几乎零污染。' },
 
     // ---- 2. 水产多阶谱系 (6) ----
     rad_fish:      { name: '辐射烂鱼',   ico: '🐟', cat: 'sea', tier: 0, shape: [[0,0],[1,0],[2,0]], charLimit: 420, edibleRange: [240, 390], ediblePeak: 310, pollution: 68, desc: '眼珠发绿的腐败鱼，直接吃极危险。' },
@@ -24,7 +34,7 @@
     glow_shrimp:   { name: '荧光河虾',   ico: '🦐', cat: 'sea', tier: 1, shape: [[0,0],[1,0],[1,1]], charLimit: 500, edibleRange: [150, 420], ediblePeak: 270, pollution: 22, desc: '外壳微发光的 L 型河虾，快煎或水煮皆可。' },
     mutant_squid:  { name: '变异深海鱿', ico: '🦑', cat: 'sea', tier: 2, shape: [[0,0],[0,1],[0,2]], charLimit: 560, edibleRange: [190, 460], ediblePeak: 310, pollution: 26, desc: '弹牙的 1×3 长鱿鱼。' },
     crystal_crab:  { name: '结晶帝王蟹', ico: '🦀', cat: 'sea', tier: 2, shape: [[0,0],[2,0],[0,1],[1,1],[2,1]], charLimit: 660, edibleRange: [240, 540], ediblePeak: 380, pollution: 20, desc: 'U 型 5 格大蟹，甲壳含矿物质但蟹肉甘甜。' },
-    pure_salmon:   { name: '净水白银鲑', ico: '🐟', cat: 'sea', tier: 3, shape: [[0,0],[1,0]], charLimit: 620, edibleRange: [40, 520], ediblePeak: 240, pollution: 3, teleOverride: 2, desc: '极地地下水脉幸存的纯净鲑鱼。' },
+    pure_salmon:   { name: '净水白银鲑', ico: '🐟', cat: 'sea', tier: 3, shape: [[0,0],[1,0]], charLimit: 620, edibleRange: [40, 520], ediblePeak: 240, pollution: 3, desc: '极地地下水脉幸存的纯净鲑鱼。' },
 
     // ---- 3. 菌植多阶谱系 (6) ----
     mold_moss:     { name: '发霉苔藓',   ico: '🦠', cat: 'plant', tier: 0, shape: [[0,0]], charLimit: 320, edibleRange: [180, 290], ediblePeak: 230, pollution: 52, desc: '潮湿墙角刮下的绿苔，不烤透会拉肚子。' },
@@ -32,7 +42,7 @@
     deer_mushroom: { name: '奇异鹿香绒菇', ico: '🍄', cat: 'plant', tier: 1, shape: [[0,0],[1,0],[2,0],[1,1]], charLimit: 520, edibleRange: [140, 440], ediblePeak: 280, pollution: 19, desc: '长在奇异鹿背上的 T 型香菇，自带奇异奶香。' },
     glow_spore_cap:{ name: '荧光孢子伞', ico: '🍄', cat: 'plant', tier: 2, shape: [[0,0],[0,1]], charLimit: 480, edibleRange: [160, 380], ediblePeak: 260, pollution: 44, desc: '致幻又鲜美的高毒菌类，需要精准火候。' },
     sweet_tuber:   { name: '突变甜根薯', ico: '🍠', cat: 'plant', tier: 1, shape: [[0,0],[1,0]], charLimit: 600, edibleRange: [180, 540], ediblePeak: 350, pollution: 8, desc: '地下生长的低污染块茎，烤熟极甜。' },
-    ruin_truffle:  { name: '废墟白松露', ico: '🧄', cat: 'plant', tier: 3, shape: [[0,0]], charLimit: 540, edibleRange: [20, 400], ediblePeak: 180, pollution: 1, teleOverride: 1, desc: '占 1 格的传说级芳香菌。' },
+    ruin_truffle:  { name: '废墟白松露', ico: '🧄', cat: 'plant', tier: 3, shape: [[0,0]], charLimit: 540, edibleRange: [20, 400], ediblePeak: 180, pollution: 1, desc: '占 1 格的传说级芳香菌。' },
 
     // ---- 4. 液体 & 粉粒调味素材 (10, isSeasoning: true) ----
     acid_rain:     { name: '浑浊酸雨水', ico: '💧', cat: 'season', tier: 0, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 300, edibleRange: [120, 260], ediblePeak: 200, pollution: 48, desc: '带酸度的末日雨水，能去腥但有污染。' },
@@ -44,12 +54,12 @@
     old_soy:       { name: '旧时代酱油', ico: '🍾', cat: 'season', tier: 2, shape: [[0,0],[0,1]], isSeasoning: true, isLiquid: true, charLimit: 600, edibleRange: [20, 500], ediblePeak: 240, pollution: 4, desc: '珍藏的 1×2 瓶装酱油，零腥增鲜。' },
     wild_honey:    { name: '野花蜜露',   ico: '🍯', cat: 'season', tier: 2, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 480, edibleRange: [0, 380], ediblePeak: 160, pollution: 3, desc: '末日蜂巢产出的甘甜蜜露。' },
     monster_broth: { name: '浓缩怪物高汤', ico: '🥣', cat: 'season', tier: 2, shape: [[0,0],[1,0]], isSeasoning: true, isLiquid: true, charLimit: 680, edibleRange: [120, 580], ediblePeak: 340, pollution: 24, desc: '浓稠鲜汤，入锅即成汤菜。' },
-    stardust_sugar:{ name: '星尘糖霜',   ico: '✨', cat: 'season', tier: 3, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 500, edibleRange: [0, 420], ediblePeak: 150, pollution: 0, teleOverride: 1, desc: '纯净甜味结晶粉，几乎无污染。' },
+    stardust_sugar:{ name: '星尘糖霜',   ico: '✨', cat: 'season', tier: 3, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 500, edibleRange: [0, 420], ediblePeak: 150, pollution: 0, desc: '纯净甜味结晶粉，几乎无污染。' },
 
     // ---- 5. 末日杂物 / 器皿 / 厨具原素材 (14) ----
     rotten_boot:   { name: '烂靴子',     ico: '🥾', cat: 'junk', tier: 0, shape: [[0,0],[0,1],[1,1]], holdsLiquid: true, charLimit: 620, edibleRange: [410, 435], ediblePeak: 422, pollution: 74, desc: 'L型破皮靴！可盛液体，也勉强能啃出一点焦香。' },
     cracked_bowl:  { name: '破瓷碗',     ico: '🥣', cat: 'junk', tier: 0, shape: [[0,0],[1,0]], holdsLiquid: true, charLimit: 950, edibleRange: [880, 900], ediblePeak: 890, pollution: 65, desc: '带缺口的瓷碗，能盛汤，也是研钵/陶罐材料。' },
-    guitar_case:   { name: '残旧吉他箱', ico: '🎸', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[2,0],[0,1]], holdsLiquid: false, charLimit: 540, edibleRange: [390, 410], ediblePeak: 400, pollution: 68, desc: '4 格大琴箱，适合干菜大拼盘摆盘。' },
+    guitar_case:   { name: '残旧吉他箱', ico: '🎸', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[2,0],[0,1]], holdsLiquid: false, charLimit: 540, edibleRange: [390, 410], ediblePeak: 400, pollution: 68, desc: '4 格大琴箱，适合干菜大拼盘器皿。' },
     rust_plate:    { name: '生锈铁板',   ico: '🔩', cat: 'junk', tier: 0, shape: [[0,0],[1,0],[0,1],[1,1]], holdsLiquid: false, charLimit: 999, edibleRange: [950, 960], ediblePeak: 955, pollution: 82, desc: '2×2 厚铁板，打造煎板、煮锅与烘烤机的关键材料。' },
     tough_leather: { name: '干硬牛皮革', ico: '🟫', cat: 'junk', tier: 0, shape: [[0,0],[1,0]], holdsLiquid: false, charLimit: 580, edibleRange: [380, 415], ediblePeak: 398, pollution: 48, desc: '硬皮料，烧到特定焦度像超硬肉干。' },
     wet_mud:       { name: '湿泥土块',   ico: '🪨', cat: 'junk', tier: 0, shape: [[0,0]], holdsLiquid: false, charLimit: 800, edibleRange: [510, 530], ediblePeak: 520, pollution: 70, desc: '泥块，可做叫花鸡式裹泥（或直接当暗黑食材）。' },
@@ -67,7 +77,7 @@
   const UTENSILS = [
     {
       id: 'torch', name: '原始火把', ico: '🔥', starter: true,
-      desc: '初始厨具：按住直火炙烤，每秒 +300 焦化值，极易焦！',
+      desc: '初始厨具：点一次开始直火炙烤（300焦/秒），再点一次停止。',
       cost: {},
       methods: [{ id: 'flame', name: '直火炙烤', kind: 'manual_heat', rate: 300, limitMult: 1.0, setsLiquid: false }]
     },
@@ -124,14 +134,6 @@
     }
   ];
 
-  const END_ACTIONS = [
-    { id: 'rest',  name: '静置',     desc: '余温回味，轻微稳住口感',     charDelta: 15, pollMult: 1.0,  widen: 10 },
-    { id: 'cool',  name: '冷却风干', desc: '收干表面水分，去除液体状态', charDelta: 0,  pollMult: 0.96, clearLiquid: true },
-    { id: 'stir',  name: '搅拌融合', desc: '辅料与调料均匀融合',         charDelta: 5,  pollMult: 0.95, widen: 15 },
-    { id: 'drain', name: '沥干',     desc: '滤除多余汁水，保留干料',     charDelta: 0,  pollMult: 0.9,  clearLiquid: true },
-    { id: 'crush', name: '敲碎',     desc: '打破硬壳，略微拓宽怪异可食窗', charDelta: 10, pollMult: 1.0, widen: 25 }
-  ];
-
   const SIM_SCENES = [
     { id: 'neon_puddle', name: '积水冷光', bg: ['#133c55', '#1d6b7d', '#091826'], mode: 'smooth_cool' },
     { id: 'moss_wall',   name: '苔藓砖墙', bg: ['#214e35', '#466d3e', '#122117'], mode: 'rough_green' },
@@ -140,6 +142,20 @@
     { id: 'chalk_table', name: '灰白石桌', bg: ['#8b929a', '#63686f', '#383c42'], mode: 'matte_mid' },
     { id: 'bright_sun',  name: '强光白墙', bg: ['#dce2e8', '#b8c0c8', '#89929c'], mode: 'bright_glare' }
   ];
+
+  function getStackCap(itemId) {
+    const def = ITEMS[itemId];
+    if (!def) return 1;
+    if (def.isSeasoning) return 99;
+    if (def.cat === 'meat' || def.cat === 'sea' || def.cat === 'plant') return 32;
+    return 1;
+  }
+
+  function isVessel(itemId) {
+    const def = ITEMS[itemId];
+    if (!def) return false;
+    return !!def.holdsLiquid || itemId === 'guitar_case' || itemId === 'banana_leaf' || itemId === 'old_cloth';
+  }
 
   function normalizeShape(cells) {
     let minX = Infinity, minY = Infinity;
@@ -155,14 +171,7 @@
     for (const [x, y] of cells) { if (x + 1 > w) w = x + 1; if (y + 1 > h) h = y + 1; }
     return { w, h };
   }
-  function itemTeleCost(id) {
-    const def = ITEMS[id];
-    if (!def) return 1;
-    if (typeof def.teleOverride === 'number') return def.teleOverride;
-    return Math.max(1, Math.min(4, Math.ceil(def.shape.length * 0.75)));
-  }
 
-  // Steps -> Required Culinary Level
   function stepsToLevel(steps) {
     if (steps <= 3) return 1;
     if (steps <= 5) return 2;
@@ -170,7 +179,6 @@
     return 4;
   }
 
-  // Multi-feature Mathematical Frame Analyzer (Color + Luminance + Texture + Contrast + Volume + Micro-jitter)
   function analyzeFrameData(rgba32, jitter = 0) {
     const W = 32, H = 32;
     const lum = new Float32Array(W * H);
@@ -186,7 +194,6 @@
     const N = W * H;
     const meanR = sumR / N, meanG = sumG / N, meanB = sumB / N, meanL = sumL / N;
 
-    // Texture roughness T: average neighbor gradient
     let gradSum = 0, gradCnt = 0;
     for (let y = 0; y < H - 1; y++) {
       for (let x = 0; x < W - 1; x++) {
@@ -197,9 +204,7 @@
     }
     const T = Math.min(100, Math.round((gradSum / gradCnt) * 1.4));
 
-    // Contrast D: std deviation of luminance
-    let varSum = 0;
-    let centerL = 0, centerN = 0, borderL = 0, borderN = 0;
+    let varSum = 0, centerL = 0, centerN = 0, borderL = 0, borderN = 0;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const l = lum[y * W + x];
@@ -210,10 +215,8 @@
     }
     const D = Math.min(100, Math.round(Math.sqrt(varSum / N) * 1.3));
     const V = Math.min(100, Math.round(Math.abs((centerL / centerN) - (borderL / borderN)) * 1.8));
-    const C = Math.round((meanR * 0.31 + meanG * 0.43 + meanB * 0.26));
+    const C = Math.round(meanR * 0.31 + meanG * 0.43 + meanB * 0.26);
     const L = Math.round(meanL);
-
-    // Non-linear deterministic math score + micro-jitter
     const score = ((C * 3 + L * 2 + T * 5 + D * 7 + V * 11 + jitter) % 100 + 100) % 100;
 
     return {
@@ -222,18 +225,16 @@
     };
   }
 
-  // Bias category weights from (r,g,b,L,T,D,V)
   function chooseCategoriesFromMath(feat) {
     const weights = { meat: 16, sea: 16, plant: 16, season: 18, junk: 18 };
-    if (feat.b > feat.r + 12 && feat.T < 28) weights.sea += 34;          // smooth & cool -> seafood
-    if (feat.g > feat.r + 8 && feat.T >= 18) weights.plant += 34;         // textured & green -> fungi/plants
-    if (feat.r > feat.b + 15 && feat.L > 65) weights.meat += 32;          // warm & mid-lit -> meat
-    if (feat.D > 26 || feat.V > 22) weights.junk += 34;                   // strong object volume/contrast -> junk/vessels/utensil parts
-    if (feat.L < 68 || feat.L > 200) weights.season += 32;                // very dark or bright glare -> seasonings/powders/liquids
+    if (feat.b > feat.r + 12 && feat.T < 28) weights.sea += 34;
+    if (feat.g > feat.r + 8 && feat.T >= 18) weights.plant += 34;
+    if (feat.r > feat.b + 15 && feat.L > 65) weights.meat += 32;
+    if (feat.D > 26 || feat.V > 22) weights.junk += 34;
+    if (feat.L < 68 || feat.L > 200) weights.season += 32;
     return weights;
   }
 
-  // Hidden evaluation of a finished dish (char vs hidden edibleRange + pollution sum)
   function evaluateDish(dishProducts) {
     let edibleSum = 0;
     let pollSum = 0;
@@ -249,7 +250,6 @@
         const half = Math.max(10, (maxC - minC) / 2);
         const dist = Math.abs(c - def.ediblePeak);
         const ratio = Math.max(0.25, 1 - dist / (half * 1.4));
-        // Normal food gives high edible score; weird junk gives very low edible score
         const baseEdible = def.cat === 'junk' ? 12 : (def.tier >= 2 ? 36 : 26);
         itemEdible = Math.round(baseEdible * ratio);
       }
@@ -263,8 +263,8 @@
   }
 
   global.RIFT_DATA = {
-    TIERS, ITEMS, UTENSILS, END_ACTIONS, SIM_SCENES,
-    normalizeShape, rotateShape, flipShape, shapeBounds, itemTeleCost,
+    TIERS, ITEMS, UTENSILS, SIM_SCENES, CUSTOMER_TYPES, BOX_TELEPORT_COST,
+    getStackCap, isVessel, normalizeShape, rotateShape, flipShape, shapeBounds,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);
