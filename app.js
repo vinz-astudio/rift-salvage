@@ -239,7 +239,7 @@
     });
 
     mode = 'pick';
-    setScanPadVisible(false);
+    setScanPadVisible(true);
     renderSilhouetteCandidates();
   }
 
@@ -486,7 +486,7 @@
       $('stageBox').innerHTML = `<div class="scan-hint">对准任意物体或切换模拟场景，点下方「SCAN」</div>`;
     };
     $('btnCloseLoot').onclick = closeLoot;
-    $('btnDismissLoot').onclick = closeLoot;
+    $('btnDismissLoot').onclick = runScan;
     $('openBagFromLoot').onclick = () => openDrawer('bag');
   }
 
