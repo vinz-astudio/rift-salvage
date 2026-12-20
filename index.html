@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>次元打捞 · WebAR 陪伴原型</title>
+  <style>
+    :root {
+      --bg-deep: #0b0e16;
+      --glass: rgba(13, 18, 29, 0.72);
+      --glass-strong: rgba(12, 16, 26, 0.88);
+      --line: rgba(255, 255, 255, 0.14);
+      --text: #eef3f8;
+      --muted: #9eb0c4;
+      --amber: #f5b55c;
+      --cyan: #5ce1e6;
+      --green: #7bd389;
+      --rose: #f27c8c;
+      --violet: #b693ff;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-deep); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    .app {
+      position: relative; width: 100%; height: 100dvh; max-width: 520px; margin: 0 auto;
+      overflow: hidden; background: #101522;
+      box-shadow: 0 0 60px rgba(0,0,0,0.65);
+    }
+
+    /* Camera & Simulated Environment Background */
+    #camVideo {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      opacity: 0; transition: opacity 0.4s ease;
+    }
+    #camVideo.active { opacity: 1; }
+
+    #simBg {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(circle at 24% 28%, var(--sim-a, #1d3557) 0%, transparent 56%),
+        radial-gradient(circle at 78% 70%, var(--sim-b, #204b57) 0%, transparent 58%),
+        linear-gradient(160deg, var(--sim-c, #0f172a), #0b0e16 88%);
+      transition: background 0.55s ease;
+    }
+    #simBg::after {
+      content: ""; position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(circle at center, black 35%, transparent 90%);
+      pointer-events: none;
+    }
+    .vignette {
+      position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at center, transparent 42%, rgba(5, 8, 14, 0.68) 100%);
+    }
+
+    /* Hidden sampler canvas */
+    #sampleCanvas { display: none; }
+
+    /* Top HUD: Biome Sensor */
+    .top-hud {
+      position: absolute; top: calc(10px + var(--safe-top)); left: 12px; right: 12px; z-index: 20;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .sensor-bar {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+      background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
+    }
+    .swatch {
+      width: 28px; height: 28px; border-radius: 10px; flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.5);
+      box-shadow: 0 0 12px var(--biome-color, #5ce1e6);
+      background: var(--swatch-rgb, #3d6b82);
+    }
+    .sensor-info { flex: 1; min-width: 0; }
+    .sensor-title {
+      display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .biome-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--biome-color, var(--cyan));
+      box-shadow: 0 0 8px var(--biome-color, var(--cyan));
+    }
+    .sensor-sub {
+      font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .pill-btn {
+      border: 1px solid var(--line); background: rgba(255,255,255,0.08); color: var(--text);
+      font-size: 11px; font-weight: 600; padding: 6px 10px; border-radius: 999px; cursor: pointer;
+      white-space: nowrap; transition: transform 0.12s, background 0.2s;
+    }
+    .pill-btn:active { transform: scale(0.94); }
+    .pill-btn.on { background: rgba(92,225,230,0.22); border-color: rgba(92,225,230,0.55); color: #d8fbff; }
+
+    /* Sim environment quick swatches */
+    .sim-strip {
+      display: flex; gap: 6px; align-items: center; overflow-x: auto; padding: 2px 2px;
+      scrollbar-width: none;
+    }
+    .sim-strip::-webkit-scrollbar { display: none; }
+    .sim-strip.hidden { display: none; }
+    .sim-chip {
+      display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+      padding: 4px 9px; border-radius: 999px; font-size: 11px; color: var(--text);
+      background: rgba(13, 18, 29, 0.68); border: 1px solid rgba(255,255,255,0.14);
+      cursor: pointer; backdrop-filter: blur(8px);
+    }
+    .sim-chip.active { border-color: var(--biome-color, var(--cyan)); background: rgba(255,255,255,0.16); }
+    .sim-chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+
+    /* Center AR Stage */
+    .stage {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      pointer-events: none; z-index: 10; padding-bottom: 120px; padding-top: 70px;
+    }
+    .reticle {
+      position: relative; width: 170px; height: 170px;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: auto;
+    }
+    .reticle-ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 1.5px dashed rgba(255,255,255,0.38);
+      animation: spinSlow 24s linear infinite;
+      transition: border-color 0.3s, transform 0.2s;
+    }
+    .reticle-ring.inner {
+      inset: 22px; border-style: solid; border-color: var(--biome-color, rgba(92,225,230,0.45));
+      opacity: 0.65; animation-direction: reverse; animation-duration: 18s;
+    }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+
+    .stage-center {
+      position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      text-align: center;
+    }
+    .stage-hint {
+      font-size: 12px; color: #f0f6fc; text-shadow: 0 2px 10px rgba(0,0,0,0.9);
+      background: rgba(8,12,20,0.45); padding: 4px 10px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    /* Interactive overlays for Dig & Fish */
+    .crack-btn {
+      width: 112px; height: 112px; border-radius: 50%; border: 2px solid var(--amber);
+      background: radial-gradient(circle, rgba(245,181,92,0.28), rgba(18,14,10,0.72));
+      color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: 0 0 26px rgba(245,181,92,0.35);
+      transition: transform 0.08s ease;
+    }
+    .crack-btn:active { transform: scale(0.9); }
+    .crack-btn .big-ico { font-size: 36px; line-height: 1; }
+    .crack-btn span { font-size: 11px; margin-top: 4px; font-weight: 700; color: #ffe7bf; }
+
+    .progress-arc {
+      width: 150px; height: 10px; border-radius: 999px; overflow: hidden;
+      background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.2); margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, var(--amber), #ffe09a);
+      transition: width 0.1s ease-out;
+    }
+
+    /* Fishing bobber & tension bar */
+    .bobber {
+      width: 78px; height: 78px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffffff, var(--cyan) 55%, #114b5f 100%);
+      border: 2px solid rgba(255,255,255,0.7);
+      display: flex; align-items: center; justify-content: center; font-size: 32px;
+      box-shadow: 0 0 28px rgba(92,225,230,0.5);
+      animation: bobIdle 2.2s ease-in-out infinite;
+    }
+    .bobber.bite {
+      animation: bobBite 0.25s ease-in-out infinite;
+      background: radial-gradient(circle at 35% 30%, #fff, #ff7a8a 60%, #731827 100%);
+      box-shadow: 0 0 36px rgba(242,124,140,0.85);
+    }
+    @keyframes bobIdle { 0%,100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+    @keyframes bobBite { 0%,100% { transform: translateY(-4px) scale(1.06); } 50% { transform: translateY(10px) scale(0.95); } }
+
+    .tension-wrap {
+      width: 220px; padding: 10px 12px; border-radius: 14px;
+      background: var(--glass-strong); border: 1px solid var(--line);
+      backdrop-filter: blur(12px); margin-top: 8px;
+    }
+    .tension-track {
+      position: relative; height: 14px; border-radius: 999px; background: rgba(255,255,255,0.12);
+      overflow: hidden;
+    }
+    .tension-zone {
+      position: absolute; top: 0; bottom: 0; left: 42%; width: 32%;
+      background: rgba(123,211,137,0.45); border-left: 1.5px solid var(--green); border-right: 1.5px solid var(--green);
+    }
+    .tension-cursor {
+      position: absolute; top: -1px; bottom: -1px; width: 6px; border-radius: 3px;
+      background: #fff; box-shadow: 0 0 8px #fff; left: 0%;
+    }
+    .reel-btn {
+      margin-top: 10px; width: 100%; padding: 10px; border-radius: 12px; border: none;
+      background: linear-gradient(135deg, var(--cyan), #38a3b8); color: #062129;
+      font-weight: 800; font-size: 13px; cursor: pointer;
+    }
+    .reel-btn:active { transform: scale(0.97); }
+
+    /* Loot Reveal Pop */
+    .loot-card {
+      width: 196px; padding: 14px; border-radius: 18px;
+      background: var(--glass-strong); border: 1.5px solid var(--amber);
+      box-shadow: 0 18px 44px rgba(0,0,0,0.6), 0 0 24px rgba(245,181,92,0.35);
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      cursor: pointer; animation: popIn 0.28s cubic-bezier(0.2, 1.35, 0.4, 1);
+    }
+    .loot-card.rare { border-color: var(--violet); box-shadow: 0 18px 44px rgba(0,0,0,0.6), 0 0 26px rgba(182,147,255,0.45); }
+    @keyframes popIn { from { transform: scale(0.6) translateY(20px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+    .loot-ico { font-size: 42px; }
+    .loot-name { font-size: 15px; font-weight: 800; }
+    .loot-tag { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.12); color: var(--muted); }
+    .loot-send {
+      margin-top: 4px; width: 100%; padding: 7px 10px; border-radius: 10px; border: none;
+      background: var(--amber); color: #1f1404; font-weight: 800; font-size: 12px; cursor: pointer;
+    }
+
+    /* Particles */
+    .particle {
+      position: fixed; pointer-events: none; z-index: 30; font-size: 14px;
+      animation: flyOut 0.65s ease-out forwards;
+    }
+    @keyframes flyOut {
+      from { opacity: 1; transform: translate(0, 0) scale(1); }
+      to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
+    }
+
+    /* Bottom Dock: Action Buttons + Companion Island Card */
+    .bottom-dock {
+      position: absolute; left: 10px; right: 10px; bottom: calc(10px + var(--safe-bot)); z-index: 25;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .action-row {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+    }
+    .act-btn {
+      padding: 10px 8px; border-radius: 14px; border: 1px solid var(--line);
+      background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      color: var(--text); font-weight: 700; font-size: 13px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      box-shadow: var(--shadow); transition: transform 0.12s, border-color 0.2s, background 0.2s;
+    }
+    .act-btn:active { transform: scale(0.95); }
+    .act-btn.primary { border-color: rgba(245,181,92,0.55); background: rgba(245,181,92,0.18); }
+    .act-btn.fish { border-color: rgba(92,225,230,0.55); background: rgba(92,225,230,0.16); }
+    .act-btn.active { background: rgba(255,255,255,0.22); }
+    .badge-num {
+      font-size: 10px; background: var(--amber); color: #1f1404; border-radius: 999px;
+      padding: 1px 6px; font-weight: 800;
+    }
+
+    /* Companion Card */
+    .companion {
+      display: grid; grid-template-columns: 88px 1fr; gap: 10px; padding: 10px;
+      background: var(--glass-strong); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+      align-items: center;
+    }
+    .island-view {
+      width: 88px; height: 88px; border-radius: 14px; overflow: hidden;
+      background: linear-gradient(180deg, #1b2845 0%, #274060 55%, #121826 100%);
+      border: 1px solid rgba(255,255,255,0.12); position: relative;
+    }
+    .island-view.lit {
+      background: linear-gradient(180deg, #273558 0%, #4b4e6d 55%, #1d2233 100%);
+    }
+    .comp-body { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .comp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .comp-name { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .lv-pill {
+      font-size: 10px; padding: 1px 6px; border-radius: 999px;
+      background: rgba(245,181,92,0.22); border: 1px solid rgba(245,181,92,0.5); color: #ffe3a8;
+    }
+    .auto-pill {
+      font-size: 10px; color: var(--cyan); background: rgba(92,225,230,0.12);
+      border: 1px solid rgba(92,225,230,0.3); padding: 1px 6px; border-radius: 999px;
+    }
+    .speech {
+      font-size: 12px; color: #e6eef7; line-height: 1.35;
+      background: rgba(255,255,255,0.06); padding: 5px 8px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .meter { display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: var(--muted); }
+    .meter-bar { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    .meter-bar > i { display: block; height: 100%; border-radius: 999px; transition: width 0.35s ease; }
+
+    /* Drawer: 4x4 Storage & Crafting */
+    .drawer {
+      position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end;
+      background: rgba(5, 8, 14, 0.55); opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
+    }
+    .drawer.open { opacity: 1; pointer-events: auto; }
+    .drawer-sheet {
+      background: #101624; border-top-left-radius: 22px; border-top-right-radius: 22px;
+      border-top: 1px solid var(--line); padding: 14px 14px calc(16px + var(--safe-bot));
+      max-height: 78dvh; display: flex; flex-direction: column; gap: 10px;
+      transform: translateY(100%); transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
+    }
+    .drawer.open .drawer-sheet { transform: translateY(0); }
+    .drawer-head { display: flex; align-items: center; justify-content: space-between; }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+      background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: rgba(255,255,255,0.14); color: var(--text); border-color: rgba(255,255,255,0.35); }
+    .drawer-scroll { overflow-y: auto; max-height: 54dvh; padding-right: 2px; }
+
+    /* 4x4 Grid */
+    .inv-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    }
+    .slot {
+      aspect-ratio: 1 / 1; border-radius: 13px; border: 1px solid var(--line);
+      background: rgba(255,255,255,0.04); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; position: relative; cursor: pointer; padding: 4px;
+    }
+    .slot.filled { background: rgba(255,255,255,0.08); }
+    .slot.rare { border-color: rgba(182,147,255,0.65); }
+    .slot.selected { border-color: var(--amber); box-shadow: 0 0 0 1.5px var(--amber) inset; }
+    .slot-ico { font-size: 24px; line-height: 1; }
+    .slot-name { font-size: 10px; color: var(--muted); margin-top: 3px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .slot-cnt {
+      position: absolute; top: 4px; right: 6px; font-size: 10px; font-weight: 800; color: var(--amber);
+    }
+    .item-detail {
+      margin-top: 10px; padding: 9px 11px; border-radius: 12px; font-size: 12px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--muted);
+    }
+    .item-detail b { color: var(--text); }
+
+    /* Recipes */
+    .recipe-list { display: flex; flex-direction: column; gap: 8px; }
+    .recipe {
+      display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--line);
+    }
+    .recipe.done { border-color: rgba(123,211,137,0.5); background: rgba(123,211,137,0.08); }
+    .rec-ico { font-size: 28px; width: 40px; text-align: center; flex-shrink: 0; }
+    .rec-info { flex: 1; min-width: 0; }
+    .rec-title { font-size: 13px; font-weight: 800; }
+    .rec-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .rec-cost { font-size: 11px; color: #c7d6e6; margin-top: 4px; }
+    .craft-btn {
+      padding: 7px 11px; border-radius: 10px; border: none; font-size: 12px; font-weight: 800;
+      background: var(--amber); color: #1d1204; cursor: pointer; flex-shrink: 0;
+    }
+    .craft-btn:disabled { background: rgba(255,255,255,0.1); color: var(--muted); cursor: not-allowed; }
+    .craft-btn.built { background: rgba(123,211,137,0.22); color: #bdf2c5; }
+
+    /* Logs */
+    .log-list { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #cbd7e6; }
+    .log-item { padding: 7px 9px; border-radius: 10px; background: rgba(255,255,255,0.04); border-left: 2px solid var(--cyan); }
+    .toast {
+      position: absolute; top: 96px; left: 50%; transform: translateX(-50%); z-index: 50;
+      padding: 7px 14px; border-radius: 999px; background: rgba(14,18,28,0.9);
+      border: 1px solid var(--amber); font-size: 12px; font-weight: 700; color: #ffe7b8;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(6px); }
+    .shake { animation: shake 0.18s linear; }
+    @keyframes shake {
+      0%,100% { transform: translate(0,0); }
+      25% { transform: translate(-4px, 2px); }
+      50% { transform: translate(4px, -2px); }
+      75% { transform: translate(-3px, -1px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div id="simBg"></div>
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="vignette"></div>
+    <canvas id="sampleCanvas" width="32" height="32"></canvas>
+
+    <!-- Top Sensor HUD -->
+    <div class="top-hud">
+      <div class="sensor-bar">
+        <div class="swatch" id="swatch"></div>
+        <div class="sensor-info">
+          <div class="sensor-title">
+            <span class="biome-dot"></span>
+            <span id="biomeName">水汽裂隙</span>
+            <span id="hsvText" style="font-size:10px;color:var(--muted);font-weight:500;">H:205° V:48%</span>
+          </div>
+          <div class="sensor-sub" id="biomeHint">冷蓝/青光区域：偏出水珠、玻璃瓶与银色零件</div>
+        </div>
+        <button class="pill-btn" id="camToggle">📷 开启镜头</button>
+      </div>
+
+      <!-- Simulated swatches shown when camera is off -->
+      <div class="sim-strip" id="simStrip"></div>
+    </div>
+
+    <!-- Center AR Interactive Stage -->
+    <div class="stage">
+      <div class="reticle" id="reticle">
+        <div class="reticle-ring"></div>
+        <div class="reticle-ring inner"></div>
+        <div class="stage-center" id="stageCenter">
+          <div class="stage-hint" id="stageHint">对准任意角落，选择「挖掘」或「钓鱼」</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Bottom Controls + Companion Card -->
+    <div class="bottom-dock">
+      <div class="action-row">
+        <button class="act-btn primary" id="btnDig">⛏️ 挖掘</button>
+        <button class="act-btn fish" id="btnFish">🎣 钓鱼</button>
+        <button class="act-btn" id="btnBag">📦 收纳 <span class="badge-num" id="bagCount">0</span></button>
+      </div>
+
+      <div class="companion">
+        <div class="island-view" id="islandView">
+          <!-- Stylized SVG Dimensional Island -->
+          <svg viewBox="0 0 100 100" width="88" height="88" aria-label="次元孤岛">
+            <defs>
+              <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4e5d73"/>
+                <stop offset="100%" stop-color="#222a38"/>
+              </linearGradient>
+            </defs>
+            <!-- Stars / Drift particles -->
+            <circle cx="18" cy="18" r="1.2" fill="#d9f5ff" opacity="0.8"/>
+            <circle cx="78" cy="14" r="1.6" fill="#ffe6a8" opacity="0.75"/>
+            <circle cx="86" cy="34" r="1" fill="#b693ff" opacity="0.8"/>
+            <!-- Lamp glow (unlocked) -->
+            <circle id="svgGlow" cx="69" cy="48" r="18" fill="#f5b55c" opacity="0"/>
+            <!-- Floating Island -->
+            <polygon points="14,62 50,53 86,62 72,76 50,86 28,76" fill="url(#rock)"/>
+            <ellipse cx="50" cy="60" rx="36" ry="9" fill="#526a67"/>
+            <!-- Water Condenser (unlocked) -->
+            <g id="svgCondenser" opacity="0" transform="translate(20,42)">
+              <rect x="0" y="6" width="10" height="14" rx="2" fill="#7bd8e8" stroke="#d9fbff" stroke-width="1"/>
+              <path d="M5,0 L5,6" stroke="#d9fbff" stroke-width="1.5"/>
+            </g>
+            <!-- Flower Bed (unlocked) -->
+            <g id="svgFlower" opacity="0" transform="translate(32,57)">
+              <rect x="0" y="4" width="14" height="5" rx="1.5" fill="#7c563a"/>
+              <circle cx="3" cy="2" r="2.2" fill="#f27c8c"/>
+              <circle cx="7" cy="1" r="2.4" fill="#ffe08a"/>
+              <circle cx="11" cy="2.5" r="2" fill="#7bd389"/>
+            </g>
+            <!-- Lamp (unlocked) -->
+            <g id="svgLamp" opacity="0" transform="translate(66,42)">
+              <line x1="3" y1="18" x2="3" y2="6" stroke="#c8d2e0" stroke-width="2"/>
+              <circle cx="3" cy="5" r="4" fill="#ffd98a"/>
+            </g>
+            <!-- Survivor Character -->
+            <g transform="translate(49,40)">
+              <circle cx="0" cy="4" r="6" fill="#f4d6be"/>
+              <path d="M-5.5,3 Q0,-4 6,3" fill="#2d3448"/>
+              <rect x="-5" y="10" width="10" height="11" rx="3" fill="#e6a15c"/>
+              <line x1="-2.5" y1="21" x2="-3" y2="26" stroke="#2d3448" stroke-width="2.5"/>
+              <line x1="2.5" y1="21" x2="3" y2="26" stroke="#2d3448" stroke-width="2.5"/>
+              <!-- Pickaxe indicator -->
+              <line id="svgPick" x1="5" y1="14" x2="12" y2="8" stroke="#c5d4e2" stroke-width="2" opacity="0"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="comp-body">
+          <div class="comp-head">
+            <div class="comp-name">孤岛守望者 <span class="lv-pill" id="lvPill">Lv.1</span></div>
+            <span class="auto-pill" id="autoPill">自主采集：未解锁</span>
+          </div>
+          <div class="speech" id="speech">“信号终于通了……我这边什么都没剩，你能帮我捞点东西吗？”</div>
+          <div class="meters">
+            <div class="meter">
+              <span>水分 <b id="valWater">38</b>%</span>
+              <div class="meter-bar"><i id="barWater" style="width:38%;background:var(--cyan);"></i></div>
+            </div>
+            <div class="meter">
+              <span>体力 <b id="valStamina">42</b>%</span>
+              <div class="meter-bar"><i id="barStamina" style="width:42%;background:var(--amber);"></i></div>
+            </div>
+            <div class="meter">
+              <span>心情 <b id="valMood">45</b>%</span>
+              <div class="meter-bar"><i id="barMood" style="width:45%;background:var(--green);"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drawer: Storage / Crafting / Logs -->
+    <div class="drawer" id="drawer">
+      <div class="drawer-sheet">
+        <div class="drawer-head">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="bag">整理箱 (4×4)</button>
+            <button class="tab-btn" data-tab="craft">合成设备</button>
+            <button class="tab-btn" data-tab="log">孤岛日志</button>
+          </div>
+          <button class="pill-btn" id="closeDrawer">收起</button>
+        </div>
+
+        <div class="drawer-scroll" id="tabBag">
+          <div class="inv-grid" id="invGrid"></div>
+          <div class="item-detail" id="itemDetail">点击物品查看用途。角色变强后会接管基础温饱，稀有遗物仍来自你的镜头。</div>
+        </div>
+
+        <div class="drawer-scroll" id="tabCraft" style="display:none;">
+          <div class="recipe-list" id="recipeList"></div>
+        </div>
+
+        <div class="drawer-scroll" id="tabLog" style="display:none;">
+          <div class="log-list" id="logList"></div>
+          <div style="margin-top:12px;display:flex;gap:8px;">
+            <button class="pill-btn" id="btnTriggerAuto">⚡ 测试一次自主采集</button>
+            <button class="pill-btn" id="btnReset">重置存档</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SAVE_KEY = 'rift_salvage_v1';
+
+    const ITEMS = {
+      water_bead: { name: '饮水凝珠', ico: '💧', rare: false, desc: '跨次元冷凝的清水珠，投递给孤岛角色立刻补水。' },
+      bottle:     { name: '旧玻璃瓶', ico: '🫙', rare: false, desc: '能挡风也能储水，制作钓竿和冷凝器的关键容器。' },
+      kelp:       { name: '海带纤维', ico: '🌿', rare: false, desc: '柔韧的植物纤维，可以搓成绳索。' },
+      seed:       { name: '植物种子', ico: '🌱', rare: false, desc: '在孤岛土壤里还能发芽的希望。' },
+      wood:       { name: '木质建材', ico: '🪵', rare: false, desc: '做工具柄和木框的基础材料。' },
+      cloth:      { name: '旧布料',   ico: '🧶', rare: false, desc: '能铺垫花坛，也能给角色缝暖角。' },
+      scrap:      { name: '废铁片',   ico: '🔩', rare: false, desc: '虽然锈迹斑斑，打磨一下就能当镐头。' },
+      wire:       { name: '铜线',     ico: '🔌', rare: false, desc: '连接电池和小灯的导电线。' },
+      battery:    { name: '干电池',   ico: '🔋', rare: true,  desc: '还留有余电的旧时代电池，很稀罕。' },
+      can:        { name: '旧罐头',   ico: '🥫', rare: false, desc: '角色看到会开心半天，体力大幅回复。' },
+      spore:      { name: '微光孢子', ico: '✨', rare: true,  desc: '暗处裂隙特有的发光孢子，净水过滤绝配。' },
+      lens:       { name: '石英镜片', ico: '🔮', rare: true,  desc: '强光折射出的纯净晶体。' },
+      postcard:   { name: '旧明信片', ico: '💌', rare: true,  desc: '不知道从哪个完好世界飘来的明信片，记录着一句问候。' },
+    };
+
+    const BIOMES = [
+      {
+        id: 'water', name: '水汽裂隙', color: '#5ce1e6',
+        sim: ['#124e78', '#1b7a8c', '#0e2238'],
+        swatch: 'rgb(52, 148, 178)',
+        hint: '冷蓝/青光区域：偏出水珠、玻璃瓶与海带纤维',
+        pool: { water_bead: 34, bottle: 28, kelp: 20, scrap: 8, lens: 6, postcard: 4 }
+      },
+      {
+        id: 'moss', name: '苔藓残层', color: '#7bd389',
+        sim: ['#1f5a3f', '#3b7a4a', '#102418'],
+        swatch: 'rgb(74, 152, 92)',
+        hint: '绿色区域：偏出木质建材、植物种子与旧布料',
+        pool: { wood: 32, seed: 26, cloth: 20, water_bead: 10, can: 8, postcard: 4 }
+      },
+      {
+        id: 'ember', name: '余烬磁带', color: '#f5a65c',
+        sim: ['#6e3124', '#8f5222', '#261411'],
+        swatch: 'rgb(198, 108, 62)',
+        hint: '暖色区域：偏出铜线、旧罐头与干电池',
+        pool: { wire: 28, can: 24, scrap: 18, battery: 18, cloth: 8, postcard: 4 }
+      },
+      {
+        id: 'ruin', name: '荒原废墟', color: '#b4bec9',
+        sim: ['#3c434d', '#58524c', '#181c24'],
+        swatch: 'rgb(122, 124, 120)',
+        hint: '灰/褐低饱和区域：偏出废铁片、木质建材与旧玻璃瓶',
+        pool: { scrap: 36, wood: 24, bottle: 18, wire: 12, battery: 6, can: 4 }
+      },
+      {
+        id: 'night', name: '夜潮夹缝', color: '#b693ff',
+        sim: ['#24193f', '#151933', '#090b12'],
+        swatch: 'rgb(34, 28, 56)',
+        hint: '暗处/关灯：偏出微光孢子与旧明信片',
+        pool: { spore: 34, postcard: 18, battery: 16, bottle: 14, wire: 12, water_bead: 6 }
+      },
+      {
+        id: 'bright', name: '辐射晴空', color: '#ffe599',
+        sim: ['#8fa8bd', '#b8b099', '#4a5d6e'],
+        swatch: 'rgb(232, 232, 224)',
+        hint: '强光/过曝区域：偏出石英镜片、干电池与饮水凝珠',
+        pool: { lens: 30, water_bead: 24, battery: 18, wire: 14, scrap: 10, postcard: 4 }
+      }
+    ];
+
+    const RECIPES = [
+      { id: 'pickaxe', name: '简易石镐', ico: '⛏️', desc: '挖掘更快，解锁角色每 3 分钟自挖基础料（原型加速）', cost: { scrap: 2, wood: 1 } },
+      { id: 'rod', name: '简易钓竿', ico: '🎣', desc: '咬钩更快，解锁角色自主垂钓补给', cost: { wood: 2, bottle: 1 } },
+      { id: 'condenser', name: '净水冷凝器', ico: '💧', desc: '孤岛每日自动冷凝水分，角色水分回复', cost: { bottle: 1, spore: 1 } },
+      { id: 'lamp', name: '孤岛小台灯', ico: '🛋️', desc: '点亮次元孤岛，解锁夜间温暖对话', cost: { wire: 1, battery: 1 } },
+      { id: 'flower', name: '小花坛', ico: '🌸', desc: '在废墟里种出第一抹颜色，心情大幅提升', cost: { cloth: 2, seed: 1 } },
+    ];
+
+    const defaultState = () => ({
+      inv: {},
+      crafted: [],
+      water: 38,
+      stamina: 42,
+      mood: 45,
+      autoLeftSec: 0,
+      logs: ['信号接通：你在现实镜头里发现了一道微弱的次元裂隙。'],
+      speech: '“信号终于通了……我这边什么都没剩，你能帮我捞点东西吗？”'
+    });
+
+    let state = loadState();
+    let currentBiome = BIOMES[0];
+    let camActive = false;
+    let camStream = null;
+    let mode = 'idle'; // idle | dig | fish | loot
+    let digProgress = 0;
+    let fishPhase = 'none'; // waiting | bite | reeling
+    let fishTimer = null;
+    let reelRaf = null;
+    let tension = 0;
+    let reelProgress = 0;
+    let isHolding = false;
+    let pendingLoot = null;
+    let selectedSlotItem = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return defaultState();
+        return Object.assign(defaultState(), JSON.parse(raw));
+      } catch {
+        return defaultState();
+      }
+    }
+    function saveState() {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    }
+
+    const $ = id => document.getElementById(id);
+
+    function vibrate(ms) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(ms); } catch {}
+      }
+    }
+
+    function showToast(text) {
+      const el = $('toast');
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function spawnParticles(emoji, count = 7) {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight * 0.43;
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.textContent = emoji;
+        p.style.left = cx + 'px';
+        p.style.top = cy + 'px';
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+        const dist = 55 + Math.random() * 65;
+        p.style.setProperty('--dx', Math.cos(ang) * dist + 'px');
+        p.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 680);
+      }
+    }
+
+    function rgbToHsv(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const d = max - min;
+      let h = 0;
+      const s = max === 0 ? 0 : d / max;
+      const v = max;
+      if (d !== 0) {
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0));
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60;
+      }
+      return { h, s, v };
+    }
+
+    function classifyBiome(r, g, b) {
+      const { h, s, v } = rgbToHsv(r, g, b);
+      if (v < 0.25) return { biome: BIOMES.find(b => b.id === 'night'), h, s, v };
+      if (v > 0.85 && s < 0.25) return { biome: BIOMES.find(b => b.id === 'bright'), h, s, v };
+      if (s < 0.2) return { biome: BIOMES.find(b => b.id === 'ruin'), h, s, v };
+      if (h >= 170 && h <= 255) return { biome: BIOMES.find(b => b.id === 'water'), h, s, v };
+      if (h >= 70 && h <= 165) return { biome: BIOMES.find(b => b.id === 'moss'), h, s, v };
+      return { biome: BIOMES.find(b => b.id === 'ember'), h, s, v };
+    }
+
+    function applyBiome(biome, swatchRgb, h, v) {
+      currentBiome = biome;
+      document.documentElement.style.setProperty('--biome-color', biome.color);
+      document.documentElement.style.setProperty('--swatch-rgb', swatchRgb || biome.swatch);
+      document.documentElement.style.setProperty('--sim-a', biome.sim[0]);
+      document.documentElement.style.setProperty('--sim-b', biome.sim[1]);
+      document.documentElement.style.setProperty('--sim-c', biome.sim[2]);
+      $('biomeName').textContent = biome.name;
+      $('biomeHint').textContent = biome.hint;
+      if (typeof h === 'number') {
+        $('hsvText').textContent = `H:${Math.round(h)}° V:${Math.round(v * 100)}%`;
+      } else {
+        $('hsvText').textContent = '模拟波段';
+      }
+      document.querySelectorAll('.sim-chip').forEach(ch => {
+        ch.classList.toggle('active', ch.dataset.id === biome.id);
+      });
+    }
+
+    // Build simulated biome chips
+    function initSimChips() {
+      const strip = $('simStrip');
+      BIOMES.forEach(b => {
+        const el = document.createElement('button');
+        el.className = 'sim-chip';
+        el.dataset.id = b.id;
+        el.innerHTML = `<i style="background:${b.color}"></i>${b.name}`;
+        el.onclick = () => applyBiome(b);
+        strip.appendChild(el);
+      });
+    }
+
+    // Camera sampling loop
+    setInterval(() => {
+      if (!camActive) return;
+      const video = $('camVideo');
+      if (video.readyState < 2) return;
+      const canvas = $('sampleCanvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const size = Math.min(vw, vh) * 0.45;
+      ctx.drawImage(video, (vw - size) / 2, (vh - size) / 2, size, size, 0, 0, 32, 32);
+      const data = ctx.getImageData(0, 0, 32, 32).data;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+      }
+      r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+      const res = classifyBiome(r, g, b);
+      applyBiome(res.biome, `rgb(${r},${g},${b})`, res.h, res.v);
+    }, 260);
+
+    $('camToggle').onclick = async () => {
+      if (camActive) {
+        stopCam();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('当前环境不支持摄像头，已使用模拟波段');
+        return;
+      }
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } }, audio: false
+        });
+        const video = $('camVideo');
+        video.srcObject = camStream;
+        await video.play();
+        camActive = true;
+        video.classList.add('active');
+        $('camToggle').textContent = '📡 切回雷达';
+        $('camToggle').classList.add('on');
+        $('simStrip').classList.add('hidden');
+        showToast('已接入现实镜头 · 移动对准不同颜色试试');
+      } catch {
+        showToast('未获摄像头权限，继续用模拟波段体验');
+      }
+    };
+
+    function stopCam() {
+      camActive = false;
+      $('camVideo').classList.remove('active');
+      if (camStream) {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+      }
+      $('camToggle').textContent = '📷 开启镜头';
+      $('camToggle').classList.remove('on');
+      $('simStrip').classList.remove('hidden');
+    }
+
+    function rollLoot(source) {
+      const pool = currentBiome.pool;
+      const entries = Object.entries(pool);
+      const total = entries.reduce((s, [, w]) => s + w, 0);
+      let r = Math.random() * total;
+      let picked = entries[0][0];
+      for (const [id, w] of entries) {
+        r -= w;
+        if (r <= 0) { picked = id; break; }
+      }
+      // Small bonus for matching fishing vs digging
+      return { id: picked, source, biomeName: currentBiome.name };
+    }
+
+    function renderIdle() {
+      mode = 'idle';
+      clearTimeout(fishTimer);
+      cancelAnimationFrame(reelRaf);
+      $('stageCenter').innerHTML = `<div class="stage-hint">对准任意角落，选择「挖掘」或「钓鱼」</div>`;
+    }
+
+    // ---- DIG ----
+    $('btnDig').onclick = () => {
+      if (mode === 'dig') return;
+      clearTimeout(fishTimer);
+      cancelAnimationFrame(reelRaf);
+      mode = 'dig';
+      digProgress = 0;
+      const speed = state.crafted.includes('pickaxe') ? 34 : 24;
+      $('stageCenter').innerHTML = `
+        <button class="crack-btn" id="crackBtn">
+          <div class="big-ico">⛏️</div>
+          <span>连续敲击破土</span>
+        </button>
+        <div class="progress-arc"><div class="progress-fill" id="digFill"></div></div>
+      `;
+      $('crackBtn').onclick = () => {
+        digProgress = Math.min(100, digProgress + speed);
+        $('digFill').style.width = digProgress + '%';
+        vibrate(18);
+        spawnParticles('🪨', 4);
+        $('app').classList.remove('shake');
+        void $('app').offsetWidth;
+        $('app').classList.add('shake');
+        if (digProgress >= 100) {
+          vibrate([30, 40, 60]);
+          showLoot(rollLoot('挖掘'));
+        }
+      };
+    };
+
+    // ---- FISH ----
+    $('btnFish').onclick = () => {
+      if (mode === 'fish') return;
+      clearTimeout(fishTimer);
+      cancelAnimationFrame(reelRaf);
+      mode = 'fish';
+      fishPhase = 'waiting';
+      $('stageCenter').innerHTML = `
+        <div class="bobber" id="bobber">🫧</div>
+        <div class="stage-hint" id="fishHint">浮漂已入裂隙，等待咬钩…</div>
+      `;
+      const waitMs = state.crafted.includes('rod') ? (1500 + Math.random() * 1800) : (2100 + Math.random() * 2400);
+      fishTimer = setTimeout(() => {
+        if (mode !== 'fish') return;
+        fishPhase = 'bite';
+        vibrate([60, 40, 80]);
+        tension = 30;
+        reelProgress = 0;
+        isHolding = false;
+        $('stageCenter').innerHTML = `
+          <div class="bobber bite">❗</div>
+          <div class="tension-wrap">
+            <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px;">
+              <span style="color:#ffd1d6;font-weight:700;">咬钩了！按住控在绿区</span>
+              <span id="reelPct">0%</span>
+            </div>
+            <div class="tension-track">
+              <div class="tension-zone"></div>
+              <div class="tension-cursor" id="tensionCursor"></div>
+            </div>
+            <button class="reel-btn" id="reelBtn">按住收线</button>
+          </div>
+        `;
+        const btn = $('reelBtn');
+        const startHold = e => { e.preventDefault(); isHolding = true; };
+        const endHold = e => { e.preventDefault(); isHolding = false; };
+        btn.addEventListener('pointerdown', startHold);
+        window.addEventListener('pointerup', endHold, { once: false });
+        btn.addEventListener('pointercancel', endHold);
+        reelLoop(endHold);
+      }, waitMs);
+    };
+
+    function reelLoop(cleanupFn) {
+      let last = performance.now();
+      function step(now) {
+        if (mode !== 'fish' || fishPhase !== 'bite') {
+          window.removeEventListener('pointerup', cleanupFn);
+          return;
+        }
+        const dt = (now - last) / 1000;
+        last = now;
+        tension += (isHolding ? 92 : -68) * dt;
+        tension = Math.max(0, Math.min(100, tension));
+        if (tension >= 42 && tension <= 74) {
+          reelProgress = Math.min(100, reelProgress + 68 * dt);
+        } else {
+          reelProgress = Math.max(0, reelProgress - 18 * dt);
+        }
+        const cur = $('tensionCursor');
+        const pct = $('reelPct');
+        if (cur) cur.style.left = `calc(${tension}% - 3px)`;
+        if (pct) pct.textContent = Math.round(reelProgress) + '%';
+        if (reelProgress >= 100) {
+          window.removeEventListener('pointerup', cleanupFn);
+          vibrate([35, 30, 70]);
+          spawnParticles('💦', 7);
+          showLoot(rollLoot('钓鱼'));
+          return;
+        }
+        reelRaf = requestAnimationFrame(step);
+      }
+      reelRaf = requestAnimationFrame(step);
+    }
+
+    function showLoot(loot) {
+      mode = 'loot';
+      pendingLoot = loot;
+      const item = ITEMS[loot.id];
+      $('stageCenter').innerHTML = `
+        <div class="loot-card ${item.rare ? 'rare' : ''}" id="lootCard">
+          <div class="loot-ico">${item.ico}</div>
+          <div class="loot-name">${item.name}</div>
+          <div class="loot-tag">${loot.biomeName} · ${loot.source}</div>
+          <button class="loot-send" id="deliverBtn">投递给次元孤岛</button>
+        </div>
+      `;
+      spawnParticles(item.ico, 6);
+      $('deliverBtn').onclick = () => deliverLoot(loot);
+    }
+
+    function deliverLoot(loot) {
+      const item = ITEMS[loot.id];
+      state.inv[loot.id] = (state.inv[loot.id] || 0) + 1;
+      if (loot.id === 'water_bead') {
+        state.water = Math.min(100, state.water + 18);
+        state.speech = '“好清凉的水珠……总算缓过来了，谢谢你。”';
+      } else if (loot.id === 'can') {
+        state.stamina = Math.min(100, state.stamina + 22);
+        state.mood = Math.min(100, state.mood + 10);
+        state.speech = '“是没过期的罐头！今天运气真好，分你一半的心意。”';
+      } else if (loot.id === 'postcard') {
+        state.mood = Math.min(100, state.mood + 24);
+        state.speech = '“别的世界的明信片……我把它夹在石头下面了，留作我们俩的纪念。”';
+      } else {
+        state.mood = Math.min(100, state.mood + 6);
+        state.speech = `“收到【${item.name}】啦！我先放进整理箱，看看能拼出什么。”`;
+      }
+      addLog(`在「${loot.biomeName}」${loot.source}获得 ${item.ico} ${item.name}，已投递给孤岛。`);
+      saveState();
+      updateUI();
+      showToast(`已投递 ${item.ico} ${item.name}`);
+      renderIdle();
+    }
+
+    function getLevel() {
+      const c = state.crafted.length;
+      if (c >= 3) return 3;
+      if (c >= 1) return 2;
+      return 1;
+    }
+
+    function addLog(text) {
+      const t = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+      state.logs.unshift(`[${t}] ${text}`);
+      if (state.logs.length > 30) state.logs.pop();
+    }
+
+    function totalItems() {
+      return Object.values(state.inv).reduce((a, b) => a + b, 0);
+    }
+
+    function hasAutoTool() {
+      return state.crafted.includes('pickaxe') || state.crafted.includes('rod');
+    }
+
+    function runAutoSalvage() {
+      const choices = ['scrap', 'wood'];
+      if (state.crafted.includes('rod')) choices.push('water_bead', 'bottle');
+      if (state.crafted.includes('condenser')) state.water = Math.min(100, state.water + 12);
+      const id = choices[Math.floor(Math.random() * choices.length)];
+      state.inv[id] = (state.inv[id] || 0) + 1;
+      state.autoLeftSec = 180;
+      const item = ITEMS[id];
+      state.speech = `“我自己刚转了一圈，捡到 1 份【${item.name}】放箱子里啦！”`;
+      addLog(`角色自主采集带回 ${item.ico} ${item.name}。`);
+      saveState();
+      updateUI();
+      showToast(`角色自己捡到了 ${item.ico} ${item.name}`);
+    }
+
+    // Autonomous gathering ticker (3 min demo interval so user can see it work)
+    setInterval(() => {
+      if (!hasAutoTool()) return;
+      if (state.autoLeftSec <= 0) state.autoLeftSec = 180;
+      state.autoLeftSec -= 1;
+      if (state.autoLeftSec <= 0) {
+        runAutoSalvage();
+      }
+      const m = Math.floor(state.autoLeftSec / 60);
+      const s = String(state.autoLeftSec % 60).padStart(2, '0');
+      $('autoPill').textContent = `自采倒计时 ${m}:${s}`;
+    }, 1000);
+
+    function updateUI() {
+      const lv = getLevel();
+      $('lvPill').textContent = `Lv.${lv}`;
+      $('bagCount').textContent = totalItems();
+      $('speech').textContent = state.speech;
+      $('valWater').textContent = state.water;
+      $('valStamina').textContent = state.stamina;
+      $('valMood').textContent = state.mood;
+      $('barWater').style.width = state.water + '%';
+      $('barStamina').style.width = state.stamina + '%';
+      $('barMood').style.width = state.mood + '%';
+
+      // Island SVG upgrades
+      $('svgPick').setAttribute('opacity', state.crafted.includes('pickaxe') ? '1' : '0');
+      $('svgCondenser').setAttribute('opacity', state.crafted.includes('condenser') ? '1' : '0');
+      $('svgFlower').setAttribute('opacity', state.crafted.includes('flower') ? '1' : '0');
+      const hasLamp = state.crafted.includes('lamp');
+      $('svgLamp').setAttribute('opacity', hasLamp ? '1' : '0');
+      $('svgGlow').setAttribute('opacity', hasLamp ? '0.32' : '0');
+      $('islandView').classList.toggle('lit', hasLamp);
+
+      if (!hasAutoTool()) {
+        $('autoPill').textContent = '自主采集：造工具解锁';
+      }
+
+      renderDrawer();
+    }
+
+    function renderDrawer() {
+      // 4x4 grid
+      const grid = $('invGrid');
+      grid.innerHTML = '';
+      const entries = Object.entries(state.inv).filter(([, c]) => c > 0);
+      for (let i = 0; i < 16; i++) {
+        const slot = document.createElement('div');
+        if (i < entries.length) {
+          const [id, cnt] = entries[i];
+          const item = ITEMS[id];
+          slot.className = `slot filled ${item.rare ? 'rare' : ''} ${selectedSlotItem === id ? 'selected' : ''}`;
+          slot.innerHTML = `
+            <span class="slot-cnt">${cnt}</span>
+            <div class="slot-ico">${item.ico}</div>
+            <div class="slot-name">${item.name}</div>
+          `;
+          slot.onclick = () => {
+            selectedSlotItem = id;
+            $('itemDetail').innerHTML = `<b>${item.ico} ${item.name}</b>（×${cnt}）：${item.desc}`;
+            renderDrawer();
+          };
+        } else {
+          slot.className = 'slot';
+          slot.innerHTML = `<span style="opacity:0.18;font-size:12px;">空</span>`;
+        }
+        grid.appendChild(slot);
+      }
+
+      // Recipes
+      const recList = $('recipeList');
+      recList.innerHTML = '';
+      RECIPES.forEach(rec => {
+        const done = state.crafted.includes(rec.id);
+        const canCraft = !done && Object.entries(rec.cost).every(([k, n]) => (state.inv[k] || 0) >= n);
+        const costText = Object.entries(rec.cost).map(([k, n]) => {
+          const have = state.inv[k] || 0;
+          const ok = have >= n;
+          return `<span style="color:${ok ? '#9ef0aa' : '#ff9da8'}">${ITEMS[k].ico}${ITEMS[k].name} ${have}/${n}</span>`;
+        }).join(' · ');
+        const el = document.createElement('div');
+        el.className = `recipe ${done ? 'done' : ''}`;
+        el.innerHTML = `
+          <div class="rec-ico">${rec.ico}</div>
+          <div class="rec-info">
+            <div class="rec-title">${rec.name}</div>
+            <div class="rec-desc">${rec.desc}</div>
+            <div class="rec-cost">${done ? '已搭建在孤岛上' : costText}</div>
+          </div>
+          <button class="craft-btn ${done ? 'built' : ''}" ${(!canCraft || done) ? 'disabled' : ''}>
+            ${done ? '已完成' : '合成'}
+          </button>
+        `;
+        if (!done && canCraft) {
+          el.querySelector('button').onclick = () => {
+            Object.entries(rec.cost).forEach(([k, n]) => { state.inv[k] -= n; });
+            state.crafted.push(rec.id);
+            state.mood = Math.min(100, state.mood + 16);
+            state.stamina = Math.min(100, state.stamina + 12);
+            if (hasAutoTool() && state.autoLeftSec <= 0) state.autoLeftSec = 180;
+            state.speech = `“居然真的做出【${rec.name}】了！感觉这座孤岛越来越像家了。”`;
+            addLog(`合成设备：${rec.ico} ${rec.name}（孤岛 Lv.${getLevel()}）`);
+            saveState();
+            updateUI();
+            vibrate([30, 40, 80]);
+            showToast(`搭建完成：${rec.ico} ${rec.name}`);
+          };
+        }
+        recList.appendChild(el);
+      });
+
+      // Logs
+      $('logList').innerHTML = state.logs.map(l => `<div class="log-item">${l}</div>`).join('');
+    }
+
+    // Drawer toggle & tabs
+    $('btnBag').onclick = () => { $('drawer').classList.add('open'); renderDrawer(); };
+    $('closeDrawer').onclick = () => $('drawer').classList.remove('open');
+    $('drawer').onclick = e => { if (e.target === $('drawer')) $('drawer').classList.remove('open'); };
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        $('tabBag').style.display = tab === 'bag' ? 'block' : 'none';
+        $('tabCraft').style.display = tab === 'craft' ? 'block' : 'none';
+        $('tabLog').style.display = tab === 'log' ? 'block' : 'none';
+      };
+    });
+
+    $('btnTriggerAuto').onclick = () => {
+      if (!hasAutoTool()) {
+        showToast('先合成石镐或钓竿，角色才会自己采集');
+        return;
+      }
+      runAutoSalvage();
+    };
+    $('btnReset').onclick = () => {
+      if (!confirm('确认重置原型存档？')) return;
+      state = defaultState();
+      selectedSlotItem = null;
+      saveState();
+      updateUI();
+      showToast('已重置存档');
+    };
+
+    initSimChips();
+    applyBiome(BIOMES[0]);
+    updateUI();
+  </script>
+</body>
+</html>
