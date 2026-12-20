@@ -246,7 +246,7 @@ html, body {
 /* Drawer */
 .drawer {
   position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end;
-  background: rgba(4, 7, 12, 0.72); opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  background: rgba(4, 7, 12, 0.88); opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
 }
 .drawer.open { opacity: 1; pointer-events: auto; }
 .drawer-sheet {
@@ -473,3 +473,44 @@ html, body {
   border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
 }
 .merchant-scroll { overflow-y: auto; max-height: 58dvh; display: flex; flex-direction: column; gap: 7px; }
+
+/* Account & PWA Install Modal */
+.account-card {
+  background: rgba(255,255,255,0.045); border: 1px solid var(--line);
+  border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.account-card.highlight {
+  border-color: rgba(240,168,75,0.55); background: rgba(240,168,75,0.08);
+}
+.platform-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border-radius: 999px; font-size: 13px; font-weight: 800; align-self: flex-start;
+  background: rgba(87,216,220,0.14); border: 1px solid rgba(87,216,220,0.45); color: #bff6f8;
+}
+.platform-badge.ok {
+  background: rgba(114,207,130,0.18); border-color: rgba(114,207,130,0.55); color: #c7f7ce;
+}
+.install-btn-android {
+  width: 100%; padding: 12px 14px; border-radius: 14px; border: 1.5px solid rgba(114,207,130,0.7);
+  background: linear-gradient(135deg, rgba(114,207,130,0.28), rgba(87,216,220,0.22));
+  color: #e9ffed; font-size: 15px; font-weight: 900; cursor: pointer; text-align: center;
+}
+.install-btn-android:active { transform: scale(0.98); }
+.install-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.install-step {
+  display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.45; color: #dbe6f2;
+}
+.step-num {
+  flex: 0 0 22px; height: 22px; border-radius: 999px; background: var(--amber); color: #1b1204;
+  font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+}
+.google-sync-btn {
+  width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.22);
+  background: rgba(255,255,255,0.08); color: #f3f7fc; font-size: 14px; font-weight: 800;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.uid-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: rgba(0,0,0,0.34); padding: 7px 10px; border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; color: #ffe7be;
+}

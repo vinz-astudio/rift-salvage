@@ -2,6 +2,8 @@
 (function () {
   const D = window.RIFT_DATA;
   const SAVE_KEY = 'rift_bistro_v6';
+  const ACCOUNT_KEY = 'rift_bistro_account_v1';
+  window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
   const GRID = 6;
   const MAX_ENERGY = 12;
   const REGEN_SEC = 45;
@@ -36,7 +38,50 @@
     regenLeft: REGEN_SEC
   });
 
+  function loadOrCreateLocalAccount() {
+    try {
+      const raw = localStorage.getItem(ACCOUNT_KEY);
+      if (raw) {
+        const acc = JSON.parse(raw);
+        if (acc && typeof acc.uid === 'string' && acc.uid.length > 0) return acc;
+      }
+    } catch {}
+    const fresh = {
+      uid: 'LOCAL-' + Math.random().toString(36).slice(2, 10).toUpperCase(),
+      nickname: '废土店长 #' + Math.floor(1000 + Math.random() * 9000),
+      createdAt: new Date().toISOString(),
+      authMode: 'local',
+      googleLinked: false,
+      googleEmail: null,
+      lastSyncedAt: null
+    };
+    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(fresh)); } catch {}
+    return fresh;
+  }
+  function saveLocalAccount() {
+    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(localAccount)); } catch {}
+  }
+
+  let localAccount = loadOrCreateLocalAccount();
   let state = loadState();
+  let deferredInstallPrompt = null;
+  let isInstalledStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  let activeAccountTab = 'install';
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if ($('accountModal') && $('accountModal').classList.contains('open')) renderAccountModal();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    isInstalledStandalone = true;
+    toast('已安装为桌面 PWA 应用！');
+    if ($('accountModal') && $('accountModal').classList.contains('open')) renderAccountModal();
+  });
   let camActive = false, camStream = null;
   let simSceneId = D.SIM_SCENES[0].id;
   let mode = 'idle'; // idle | pick | capture | loot
@@ -91,7 +136,12 @@
       return parsed;
     } catch { return defaultState(); }
   }
-  function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {} }
+  function saveState() {
+    try {
+      state.accountUid = localAccount.uid;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch {}
+  }
   const $ = id => document.getElementById(id);
   function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch {} } }
   function toast(txt) {
@@ -1670,6 +1720,159 @@
     if (!confirm('确认重置全部存档？')) return;
     state = defaultState(); selectedUid = null; holdingItem = null; lab = resetLabState();
     saveState(); updateHUD(); renderBag(); renderWorkshop(); toast('已重置全部存档');
+  };
+
+  function openAccountModal(tab = 'install') {
+    activeAccountTab = tab;
+    document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('active', b.dataset.atab === activeAccountTab));
+    $('accountModal').classList.add('open');
+    renderAccountModal();
+  }
+  function closeAccountModal() {
+    $('accountModal').classList.remove('open');
+  }
+  function copyTextWithFallback(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast(okMsg)).catch(() => toast('请长按手动复制：' + text));
+    } else {
+      toast('请长按手动复制：' + text);
+    }
+  }
+  function renderAccountModal() {
+    const body = $('accountBody');
+    if (!body) return;
+    if (activeAccountTab === 'install') {
+      const platformText = isInstalledStandalone
+        ? '✅ 当前已以 PWA 独立应用模式运行'
+        : isIOS
+          ? '🍎 检测到 iPhone / iPad (iOS)'
+          : isAndroid
+            ? '🤖 检测到 Android 设备'
+            : '🌐 桌面 / 移动浏览器模式';
+      const androidHint = deferredInstallPrompt
+        ? '浏览器已就绪，点击下方按钮即可直接下载安装为离线 App。'
+        : '若点击后未自动弹出安装窗，请点 Android Chrome 右上角「⋮」→「安装应用」或「添加到主屏幕」。';
+      body.innerHTML = `
+        <div class="account-card">
+          <div class="platform-badge ${isInstalledStandalone ? 'ok' : ''}">${platformText}</div>
+          <div style="font-size:13px;color:var(--muted);">离线 PWA 版本支持断网游玩、本地自动存档与全屏触控体验。</div>
+        </div>
+        <div class="account-card ${isAndroid && !isInstalledStandalone ? 'highlight' : ''}">
+          <div style="font-size:15px;font-weight:900;color:#bdf2c5;">🤖 Android 下载 / 安装 PWA</div>
+          <div style="font-size:13px;color:var(--muted);">${androidHint}</div>
+          <button class="install-btn-android" id="btnAndroidInstall">📲 下载安装 PWA 应用 (Android / Chrome)</button>
+        </div>
+        <div class="account-card ${isIOS && !isInstalledStandalone ? 'highlight' : ''}">
+          <div style="font-size:15px;font-weight:900;color:#ffe7be;">🍎 iPhone (iOS Safari) 配置指示</div>
+          <div class="install-steps">
+            <div class="install-step"><span class="step-num">1</span><span>请务必使用 <b>Safari 浏览器</b> 打开本页（微信/其他 App 内置浏览器不支持添加到主屏幕）。</span></div>
+            <div class="install-step"><span class="step-num">2</span><span>点击底部工具栏中央的 <b>分享图标</b> ⬆️（方框带向上箭头）。</span></div>
+            <div class="install-step"><span class="step-num">3</span><span>向上滑动菜单，选择 <b>「添加到主屏幕」</b>（Add to Home Screen）。</span></div>
+            <div class="install-step"><span class="step-num">4</span><span>点击右上角 <b>「添加」</b>，返回桌面点击《废土次元餐厅》图标即可全屏离线游玩。</span></div>
+          </div>
+          <button class="pill-btn amber" id="btnCopyUrl" style="align-self:flex-start;">📋 复制当前网址（去 Safari 打开）</button>
+        </div>
+      `;
+      $('btnAndroidInstall').onclick = async () => {
+        if (deferredInstallPrompt) {
+          try {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            toast(choice && choice.outcome === 'accepted' ? '正在安装 PWA 应用…' : '已取消安装');
+            renderAccountModal();
+          } catch {
+            toast('请使用浏览器菜单「安装应用」或「添加到主屏幕」');
+          }
+        } else {
+          toast('请点 Chrome 右上角「⋮」→「安装应用 / 添加到主屏幕」');
+        }
+      };
+      $('btnCopyUrl').onclick = () => copyTextWithFallback(window.location.href, '已复制当前网址，请在 Safari 粘贴打开');
+      return;
+    }
+
+    const createdLabel = (localAccount.createdAt || '').slice(0, 10) || '本地设备';
+    const syncConfigured = !!(window.RIFT_SYNC_CONFIG && window.RIFT_SYNC_CONFIG.serverUrl);
+    body.innerHTML = `
+      <div class="account-card">
+        <div class="platform-badge ok">🟢 本地默认账户（自动离线保存）</div>
+        <div class="uid-row">
+          <span>UID: ${localAccount.uid}</span>
+          <button class="pill-btn" id="btnCopyUid">复制</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);">创建日期：${createdLabel} · 重置游戏进度不会改变本机 UID</div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="text" id="accNicknameInput" value="${String(localAccount.nickname || '').replace(/"/g, '&quot;')}" maxlength="20" style="flex:1;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:#090d16;color:var(--text);font-size:14px;" />
+          <button class="pill-btn ok" id="btnSaveNickname">保存昵称</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="pill-btn amber" id="btnExportSave">💾 导出本地存档</button>
+          <button class="pill-btn" id="btnImportSave">📂 导入存档恢复</button>
+        </div>
+      </div>
+      <div class="account-card">
+        <div style="font-size:15px;font-weight:900;color:#bff6f8;">☁️ Google 账号云端同步（可选 · 预留）</div>
+        <div style="font-size:13px;color:var(--muted);">当前默认使用本机本地账户保存全部进度。待后端服务器上线后，可选择登录 Google 账号，将本机 UID 进度无缝迁移并跨设备同步。</div>
+        <button class="google-sync-btn" id="btnGoogleSync">🔗 ${syncConfigured ? '使用 Google 登录并同步进度' : '使用 Google 登录并同步进度（服务器接入中）'}</button>
+      </div>
+    `;
+    $('btnCopyUid').onclick = () => copyTextWithFallback(localAccount.uid, '已复制本机账户 UID');
+    $('btnSaveNickname').onclick = () => {
+      const val = ($('accNicknameInput').value || '').trim();
+      if (!val) { toast('昵称不能为空'); return; }
+      localAccount.nickname = val;
+      saveLocalAccount();
+      toast('已更新店长昵称：' + val);
+    };
+    $('btnExportSave').onclick = () => {
+      const payload = { version: 6.1, account: localAccount, state };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `rift-bistro-save-${localAccount.uid}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      toast('已导出本地存档 JSON');
+    };
+    $('btnImportSave').onclick = () => $('importSaveInput').click();
+    $('btnGoogleSync').onclick = () => {
+      if (!syncConfigured) {
+        toast('云端同步服务器尚未接入，当前进度已安全保存在本地账户 ' + localAccount.uid);
+        return;
+      }
+      toast('正在连接 Google 云端同步…');
+    };
+  }
+
+  $('btnAccount').onclick = () => openAccountModal('install');
+  $('closeAccount').onclick = closeAccountModal;
+  $('accountModal').onclick = e => { if (e.target === $('accountModal')) closeAccountModal(); };
+  document.querySelectorAll('[data-atab]').forEach(b => {
+    b.onclick = () => {
+      activeAccountTab = b.dataset.atab;
+      document.querySelectorAll('[data-atab]').forEach(x => x.classList.toggle('active', x.dataset.atab === activeAccountTab));
+      renderAccountModal();
+    };
+  });
+  $('importSaveInput').onchange = e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        const nextState = parsed.state || parsed;
+        if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
+        state = Object.assign(defaultState(), nextState);
+        saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
+        toast('已成功导入存档！');
+      } catch {
+        toast('存档文件格式无效');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   initSimStrip();
