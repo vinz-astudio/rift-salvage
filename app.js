@@ -863,6 +863,15 @@
   function getAvailableWarehousePool() {
     return Object.entries(state.vault).filter(([, c]) => c > 0).map(([id, count]) => ({ id, count, def: D.ITEMS[id] }));
   }
+  function getRemainingVaultCount(id) {
+    const base = state.vault[id] || 0;
+    const d = lab.stepDraft;
+    let used = 0;
+    if (d.main && d.main.source === 'vault' && d.main.id === id) used++;
+    for (const a of d.aux) if (a.source === 'vault' && a.id === id) used++;
+    for (const s of d.seasonings) if (s.source === 'vault' && s.id === id) used++;
+    return Math.max(0, base - used);
+  }
   function resolveMaterialInfo(ref) {
     if (ref.source === 'vault') {
       const def = D.ITEMS[ref.id];
@@ -919,23 +928,36 @@
           <b style="color:var(--amber);font-size:15px;">Step ${lab.currentStep} / ${lab.totalSteps}</b>
           <button class="pill-btn" id="btnAbortLab">重新设定</button>
         </div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">仅显示已传送进仓库的素材（收纳箱需先传送）</div>
 
         <div class="sub-head">1. 主材料（必选 1 项 · 可导入前步产物）</div>
         <div class="chip-pool" id="poolMain">
           ${prevProds.map(p => `<button class="mat-chip prev ${isSelectedMain('prod',p.baseId,p.uid)?'sel':''}" data-src="prod" data-id="${p.baseId}" data-uid="${p.uid}">[产物] ${p.ico}${p.name}</button>`).join('')}
-          ${pool.map(x => `<button class="mat-chip ${isSelectedMain('vault',x.id)?'sel':''}" data-src="vault" data-id="${x.id}">${x.def.ico}${x.def.name}×${x.count}</button>`).join('')}
+          ${pool.map(x => {
+            const sel = isSelectedMain('vault', x.id);
+            const rem = getRemainingVaultCount(x.id);
+            return `<button class="mat-chip ${sel?'sel':''}" data-src="vault" data-id="${x.id}" ${(!sel && rem<=0)?'disabled style="opacity:0.4;"':''}>${x.def.ico}${x.def.name}×${rem}</button>`;
+          }).join('')}
         </div>
 
         <div class="sub-head">2. 辅助材料（最多 6 种 · 一同烹饪 · 已选 ${d.aux.length}/6）</div>
         <div class="chip-pool" id="poolAux">
           ${prevProds.map(p => `<button class="mat-chip prev ${hasAux('prod',p.baseId,p.uid)?'aux-sel':''}" data-src="prod" data-id="${p.baseId}" data-uid="${p.uid}">[产物] ${p.ico}${p.name}</button>`).join('')}
-          ${pool.map(x => `<button class="mat-chip ${hasAux('vault',x.id)?'aux-sel':''}" data-src="vault" data-id="${x.id}">${x.def.ico}${x.def.name}</button>`).join('')}
+          ${pool.map(x => {
+            const sel = hasAux('vault', x.id);
+            const rem = getRemainingVaultCount(x.id);
+            return `<button class="mat-chip ${sel?'aux-sel':''}" data-src="vault" data-id="${x.id}" ${(!sel && rem<=0)?'disabled style="opacity:0.4;"':''}>${x.def.ico}${x.def.name}×${rem}</button>`;
+          }).join('')}
         </div>
 
         <div class="sub-head">3. 调味材料（无限种 · 仅液体/粉粒 · 一同烹饪）</div>
         <div class="chip-pool" id="poolSeas">
           ${prevProds.filter(p => p.isSeasoning || p.isLiquid).map(p => `<button class="mat-chip prev ${hasSeas('prod',p.baseId,p.uid)?'seas-sel':''}" data-src="prod" data-id="${p.baseId}" data-uid="${p.uid}">[产物] ${p.ico}${p.name}</button>`).join('')}
-          ${pool.filter(x => x.def.isSeasoning).map(x => `<button class="mat-chip ${hasSeas('vault',x.id)?'seas-sel':''}" data-src="vault" data-id="${x.id}">${x.def.ico}${x.def.name}</button>`).join('')}
+          ${pool.filter(x => x.def.isSeasoning).map(x => {
+            const sel = hasSeas('vault', x.id);
+            const rem = getRemainingVaultCount(x.id);
+            return `<button class="mat-chip ${sel?'seas-sel':''}" data-src="vault" data-id="${x.id}" ${(!sel && rem<=0)?'disabled style="opacity:0.4;"':''}>${x.def.ico}${x.def.name}×${rem}</button>`;
+          }).join('')}
         </div>
       </div>
 
@@ -957,7 +979,11 @@
     root.querySelectorAll('#poolMain .mat-chip').forEach(b => {
       b.onclick = () => {
         if (d.cooked || d.heating) { toast('已开始烹饪本步主材'); return; }
-        d.main = { source: b.dataset.src, id: b.dataset.id, uid: b.dataset.uid ? Number(b.dataset.uid) : undefined };
+        const src = b.dataset.src, id = b.dataset.id;
+        if (src === 'vault' && !(d.main && d.main.source === 'vault' && d.main.id === id) && getRemainingVaultCount(id) <= 0) {
+          toast('该素材仓库余量不足'); return;
+        }
+        d.main = { source: src, id, uid: b.dataset.uid ? Number(b.dataset.uid) : undefined };
         d.charVal = resolveMaterialInfo(d.main).char;
         d.cooked = false;
         renderLab();
@@ -968,6 +994,7 @@
         const src = b.dataset.src, id = b.dataset.id, uid = b.dataset.uid ? Number(b.dataset.uid) : undefined;
         const idx = d.aux.findIndex(a => a.source === src && a.id === id && (src === 'vault' || a.uid === uid));
         if (idx >= 0) d.aux.splice(idx, 1);
+        else if (src === 'vault' && getRemainingVaultCount(id) <= 0) toast('该素材仓库余量不足');
         else if (d.aux.length < 6) d.aux.push({ source: src, id, uid });
         else toast('辅助材料最多 6 种');
         renderLab();
@@ -978,6 +1005,7 @@
         const src = b.dataset.src, id = b.dataset.id, uid = b.dataset.uid ? Number(b.dataset.uid) : undefined;
         const idx = d.seasonings.findIndex(s => s.source === src && s.id === id && (src === 'vault' || s.uid === uid));
         if (idx >= 0) d.seasonings.splice(idx, 1);
+        else if (src === 'vault' && getRemainingVaultCount(id) <= 0) toast('该素材仓库余量不足');
         else d.seasonings.push({ source: src, id, uid });
         renderLab();
       };
@@ -1294,8 +1322,10 @@
     if (changed) {
       saveState();
       updateHUD();
-      if ($('drawer').classList.contains('open') && activeMainTab === 'rest' && activeRestTab === 'live') {
-        renderRestaurantLive();
+      if ($('drawer').classList.contains('open')) {
+        if (activeMainTab === 'rest' && activeRestTab === 'live') renderRestaurantLive();
+        else if (activeMainTab === 'lab' && lab.phase === 'step' && !lab.stepDraft.heating) renderLab();
+        else if (activeMainTab === 'shop' && activeShopTab === 'vault') renderWorkshop();
       }
     }
   }
