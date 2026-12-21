@@ -2604,6 +2604,7 @@
     const lb = getLayoutBonuses();
     const coords = getTableAndStoveCoords();
     const maxSeats = Math.min(2 + state.upgrades.seats, lb.tables);
+    state.dirtyTables = [...new Set(state.dirtyTables)].filter(idx => Number.isInteger(idx) && idx >= 0 && idx < maxSeats && !state.seats[idx]);
     const vesselCount = getTotalVesselsInVault();
     const maxConcurrent = vesselCount > 0 ? Math.min(maxSeats, vesselCount) : 0;
     const onDutyWaiters = getOnDutyStaff('waiter');
@@ -2770,13 +2771,21 @@
     }
 
     // 2. Fill clean empty seats (from queue first, else new guest; if full/dirty, queue outside)
-    if (affordableDishes.length > 0 && maxConcurrent > 0) {
+    if (affordableDishes.length === 0 || maxConcurrent === 0) {
+      if (state.queue.length > 0) {
+        state.queue = [];
+        changed = true;
+        pushEvent('🚪 暂无可售菜品或器皿，门外排队的客人散去了');
+      }
+    } else {
       let occupied = state.seats.slice(0, maxSeats).filter(Boolean).length;
       const portions = affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0);
       let choosing = state.seats.filter(x => x && !x.dishName).length;
-      for (let i = 0; i < maxSeats && occupied < maxConcurrent && choosing < portions; i++) {
+      for (let i = 0; i < maxSeats && occupied < maxConcurrent; i++) {
         if (state.seats[i] || state.dirtyTables.includes(i)) continue;
-        const queued = state.queue.shift();
+        const hasQueued = state.queue.length > 0;
+        if (!hasQueued && choosing >= portions) break;
+        const queued = hasQueued ? state.queue.shift() : null;
         const isDark = queued ? queued.isDark : Math.random() < 0.12;
         const list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
         const cust = queued ? { name: queued.custName, ico: queued.custIco, isDarkLover: queued.isDark } : list[Math.floor(Math.random() * list.length)];
@@ -2794,8 +2803,8 @@
         occupied++; choosing++;
         changed = true;
       }
-      const cleanFree = Array.from({ length: maxSeats }, (_, i) => i).some(i => !state.seats[i] && !state.dirtyTables.includes(i));
-      if (!cleanFree && state.queue.length < 5 && portions > choosing && Math.random() < 0.25) {
+      const canSeatMore = occupied < maxConcurrent && Array.from({ length: maxSeats }, (_, i) => i).some(i => !state.seats[i] && !state.dirtyTables.includes(i));
+      if (!canSeatMore && state.queue.length < 5 && portions > choosing + state.queue.length && Math.random() < 0.25) {
         const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
         const cust = list[Math.floor(Math.random() * list.length)];
         state.queue.push({
@@ -2970,6 +2979,7 @@
     const maxAccept = D.getMaxAcceptablePrice(state.rep);
     const lb = getLayoutBonuses();
     const maxSeats = Math.min(2 + state.upgrades.seats, lb.tables);
+    state.dirtyTables = [...new Set(state.dirtyTables)].filter(idx => Number.isInteger(idx) && idx >= 0 && idx < maxSeats && !state.seats[idx]);
     const vesselCount = getTotalVesselsInVault();
     let html = `
       <div class="rep-box">
@@ -3813,6 +3823,7 @@
   };
   $('btnCoverAccount').onclick = () => openAccountModal('feedback');
 
+  window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick };
   if (state.ambush) showAmbush();
   updateHUD();
   runClock();
