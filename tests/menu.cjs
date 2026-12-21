@@ -105,7 +105,7 @@ for (let steps = 1; steps <= 8; steps++) assert(Math.abs(D.getPatienceDrain(step
 const cookFor = chef => {
   Object.assign(state, { layout: [{ id: 'f_scrap_table', x: 1, y: 1 }], vault: { cracked_bowl: 1, rotten_beef: 9 }, seats: Array(8).fill(null), dishes: [{ ...dish, steps: 1 }], menu: { 1: { active: true, price: 5 } } });
   state.upgrades.chef = chef; tick();
-  const s = state.seats.find(Boolean); let n = 0;
+  const s = state.seats.find(Boolean); let n = 0; s.wish = null;
   while (s.phase !== 'cooking') tick();
   while (s.phase === 'cooking') { tick(); n++; }
   return n;
@@ -133,7 +133,7 @@ const times = [1, 5, 10].map(cookFor);
   const steps = new Set(); let quick = 0, slowOnes = 0;
   for (let k = 0; k < 60; k++) {
     Object.assign(state, { vault: { cracked_bowl: 1, rotten_beef: 9 }, seats: Array(8).fill(null), upgrades: { ...state.upgrades, chef: 1 } }); tick();
-    const s = state.seats.find(Boolean), seen = []; for (let i = 0; i < 40 && s.phase !== 'cooking'; i++) { if (seen.at(-1) !== s.phase) seen.push(s.phase); if (i === 2) s.arrived = true; tick(); }
+    const s = state.seats.find(Boolean), seen = []; s.wish = null; for (let i = 0; i < 40 && s.phase !== 'cooking'; i++) { if (seen.at(-1) !== s.phase) seen.push(s.phase); if (i === 2) s.arrived = true; tick(); }
     steps.add(seen.join('>')); s.thinkDuration ? slowOnes++ : quick++; assert(s.thinkDuration <= 6);
   }
   assert.equal([...steps].join('|'), 'entering>thinking'); assert(quick > 5 && slowOnes > 15, quick + '/' + slowOnes);

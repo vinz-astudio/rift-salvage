@@ -1,0 +1,41 @@
+// Run from the game root: node tests/idle.cjs
+// The diner is an idle game: it runs by the real clock while exploring, in the background and while closed.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const noop = () => {}; let now = 1.8e12;
+function boot(save) {
+  const els = {}, db = save ? { rift_bistro_v7: JSON.stringify(save) } : {}; let clock = null, sounds = 0, writes = 0;
+  const get = id => els[id] ??= { hidden: id === 'awayCard', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: {}, dataset: {}, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
+  const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
+    localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; writes++; } }, setTimeout: noop, clearTimeout: noop, setInterval: (f, ms) => { if (ms === 1000) clock = f; }, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
+  vm.runInContext('Date.now = () => wall()', c);
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'app']) {
+    let s = fs.readFileSync(f + '.js', 'utf8');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D };})();');
+    if (f === 'feedback') s += ';window.BistroAudio.cue = () => heard();';
+    c.heard = () => { sounds++; };
+    vm.runInContext(s, c, { filename: f + '.js' });
+  }
+  return { ...c.game, get state() { return c.game.state; }, get, tick: n => { for (let i = 0; i < n; i++) { now += 1000; clock(); } }, jump: s => { now += s * 1000; clock(); }, saved: () => JSON.parse(db.rift_bistro_v7), get sounds() { return sounds; }, get writes() { return writes; } };
+}
+const stock = s => { s.vault = { cracked_bowl: 6, rotten_beef: 1e6 }; s.dishes = [{ id: 1, name: 'd', steps: 2, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }]; s.menu = { 1: { active: true, price: 40 } }; s.rep = 60; };
+const g = boot(); stock(g.state); g.tick(2);
+let gold = g.state.gold; g.tick(600); const full = g.state.gold - gold; assert(full > 300, 'runs in the diner');
+g.get('btnModeAR').onclick(); gold = g.state.gold; g.tick(600); const exploring = g.state.gold - gold;
+assert(exploring > full * .7 && exploring < full * 1.4, 'exploring earns the same: ' + exploring + ' / ' + full); assert(g.get('awayCard').hidden);
+// Short switch to another app: full pace, no report.
+gold = g.state.gold; g.jump(50); assert(g.state.gold >= gold); assert(g.get('awayCard').hidden);
+// Locked for ten minutes: half pace, one save, silent, reported.
+gold = g.state.gold; const heard = g.sounds, writes = g.writes; g.jump(600); const half = g.state.gold - gold;
+assert(half > full * .25 && half < full * .8, 'half pace: ' + half + ' / ' + full); assert.equal(g.sounds, heard); assert.equal(g.writes, writes + 1);
+assert.equal(g.get('awayCard').hidden, false); assert(g.get('awayText').innerHTML.includes('10 分钟')); g.get('awayClose').onclick(); assert(g.get('awayCard').hidden);
+// Closed and opened again.
+g.tick(1); const file = g.saved(); now += 3600e3; const again = boot(file);
+assert(again.state.gold > file.gold + full, 'closed for an hour: ' + (again.state.gold - file.gold)); assert(again.get('awayText').innerHTML.includes('1 小时 0 分')); assert.equal(again.state.energy, 12);
+assert.equal(boot(again.saved()).state.gold, again.state.gold, 'opening twice pays once');
+// Never more than the limit, and quick even then.
+const base = again.saved(), earn = h => { now = base.seenAt + h * 3600e3; const t = performance.now(), x = boot(base); return [x.state.gold - base.gold, performance.now() - t]; };
+const [four] = earn(4), [week, ms] = earn(168); assert(Math.abs(week / four - 1) < .15, 'limit: ' + four + ' / ' + week); assert(ms < 4000, 'catch-up took ' + ms);
+now = base.seenAt - 5000e3; assert.equal(boot(base).state.gold, base.gold, 'a clock set back pays nothing');
+assert.equal(boot({ ...base, seenAt: undefined }).state.gold, base.gold, 'older saves start counting now');
+assert(/state\.seenAt = Date\.now\(\);\s+\/\/ an old file/.test(fs.readFileSync('app.js', 'utf8')), 'imported files earn nothing for their age');
+console.log('Idle passed: 10 min open', full, 'exploring', exploring, 'locked', half, '| 4 h', four, 'in', Math.round(ms), 'ms');

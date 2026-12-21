@@ -76,6 +76,7 @@
     seats: [null, null, null, null, null, null, null, null],
     events: [],
     autoGatherSec: 0,
+    seenAt: 0,              // last second the diner was run, by the real clock
     energy: MAX_ENERGY,
     regenLeft: REGEN_SEC
   });
@@ -264,7 +265,11 @@
     mode = 'idle';
     saveState(); updateHUD(); setScanPadVisible(true);
     $('stageBox').innerHTML = '<div class="exp-event"></div>';
-    $('stageBox').firstElementChild.textContent = message;
+    const resultCard = $('stageBox').firstElementChild;
+    resultCard.textContent = message;
+    setTimeout(() => {
+      if (mode === 'idle' && resultCard === $('stageBox').firstElementChild) restoreExploration();
+    }, 2500);
   }
   function restoreExploration() {
     cancelAnimationFrame(capRaf);
@@ -384,19 +389,23 @@
       return normalizeExplore(parsed);
     } catch { return defaultState(); }
   }
+  let away = false;         // running the time the player was gone, without sound, messages or redraws
   function saveState() {
+    if (away) return;
     try {
       state.accountUid = localAccount.uid;
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     } catch {}
   }
   const $ = id => document.getElementById(id);
-  const { cue, impact } = window.BistroAudio;
+  const { cue: sound, impact } = window.BistroAudio;
+  const cue = name => { if (!away) sound(name); };
   function toast(txt) {
     const el = $('toast'); el.textContent = txt; el.classList.add('show');
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
   }
   function pushEvent(txt) {
+    if (away) return;
     state.events.unshift(txt);
     if (state.events.length > 4) state.events.length = 4;
     if ($('liveTicker')) $('liveTicker').textContent = txt;
@@ -431,7 +440,7 @@
         updated = true;
       }
     }
-    if (updated && $('drawer').classList.contains('open') && activeMainTab === 'daily') renderDaily();
+    if (updated && !away && $('drawer').classList.contains('open') && activeMainTab === 'daily') renderDaily();
   }
   ensureDailyQuests();
   function activeItems() { return state.boxes[0]; }
@@ -490,6 +499,7 @@
     });
   }
   function stopCamera() {
+    preview = null;
     camActive = false;
     const v = $('camVideo');
     v.classList.remove('active');
@@ -544,6 +554,65 @@
     const pool = local.length ? local : available;
     return pool[seed % pool.length];
   }
+  // Only the highest unlocked tier gains weight. Keep the table in data.js immutable.
+  function scanOdds(level, feat) {
+    const probs = D.getExploreLevelDef(level).probs.slice();
+    const top = probs.findLastIndex(p => p > 0);
+    const bonus = feat ? Math.min(100, Math.round((feat.T + feat.D) / 2)) : 0;
+    const extra = probs[top] * bonus / 100;
+    probs[0] -= extra;
+    probs[top] += extra;
+    return { probs, top, bonus };
+  }
+
+  let preview = null;
+  function readSignal() {
+    const live = camActive && $('camVideo').readyState >= 2;
+    try {
+      const feat = D.analyzeFrameData(grabSampleRgba(), 0);
+      return { feat, live };
+    } catch {
+      return { feat: D.analyzeFrameData(new Uint8ClampedArray(4096), 0), live: false };
+    }
+  }
+
+  function previewMarkup(signal, level) {
+    const { feat, live } = signal;
+    const weights = D.chooseCategoriesFromMath(feat);
+    const picked = new Set();
+    const names = [0, 1, 2].map(i => {
+      // Representative rolls only. No rewards or random draws are reserved.
+      const tier = pickTierFromExplore(D.getExploreLevelDef(level), [15, 60, 90][i]);
+      const sub = (feat.score + i * 29 + feat.T + feat.V + 15) % 100;
+      const cat = pickWeightedCategory(weights, sub + i * 17 + feat.D);
+      const id = pickItemFromCat(cat, tier, feat.score + i * 11 + feat.C, picked);
+      picked.add(id);
+      return D.ITEMS[id].name;
+    });
+    const odds = lv => {
+      const { probs, top } = scanOdds(lv, live && feat);
+      return '<b style="color:' + D.TIERS[top].color + '">Lv.' + lv + ' ' +
+        '灰青蓝金红紫'[top] + ' ' + Number(probs[top].toFixed(4)) + '%</b>';
+    };
+    const { bonus } = scanOdds(level, live && feat);
+    return '<small>' + (live ? '实时侦测 · 画面加成 +' + bonus + '%' : '模拟侦测 · 基础概率') +
+      '</small><div>可能发现 · ' + names.join(' / ') + '</div><small>最高稀有度 · 每个素材位</small><div>' +
+      (level === 3 ? [3,4,5] : [level]).map(odds).join('　') + '</div>';
+  }
+
+  function refreshPreview() {
+    if (mainMode !== 'ar' || document.hidden || $('drawer').classList.contains('open') ||
+        (mode !== 'idle' && !(mode === 'pick' && !candidates.length))) return;
+    const hint = $('stageBox').querySelector?.('.scan-hint');
+    if (!hint) return; // Never replace a confirmation or encounter.
+    if (!preview || camActive || preview.live) preview = readSignal();
+    const html = previewMarkup(preview, state.exploreLv);
+    if (hint.previewText !== html) {
+      hint.className = 'scan-hint signal-preview';
+      hint.innerHTML = hint.previewText = html;
+    }
+  }
+
   function setScanPadVisible(visible) {
     $('mainScanPad').classList.toggle('hidden', !visible);
     $('scanBar').hidden = !visible;
@@ -556,6 +625,8 @@
     const lvDef = D.getExploreLevelDef(level);
     const cost = D.getSpecialScanCost(level, state.rep);
     if (state.gold < cost) return;
+    const signal = preview || readSignal();
+    preview = null;
     state.gold -= cost;
     updateHUD();
     advanceDailyQuest('explore_scan', 1);
@@ -571,17 +642,15 @@
     pulse.classList.remove('go'); void pulse.offsetWidth; pulse.classList.add('go');
     cue('scan'); impact([20, 20, 35]);
 
-    let rgba;
-    try { rgba = grabSampleRgba(); } catch { rgba = new Uint8ClampedArray(32 * 32 * 4); }
-    const jitter = Math.floor(Math.random() * 15) - 7;
-    const feat = D.analyzeFrameData(rgba, jitter);
+    const feat = signal.feat;
+    const odds = scanOdds(level, signal.live && feat);
     const catWeights = D.chooseCategoriesFromMath(feat);
     const picked = new Set();
 
     candidates = [0, 1, 2].map(idx => {
       const sub = (feat.score + idx * 29 + feat.T + feat.V + Math.floor(Math.random() * 31)) % 100;
       const cat = pickWeightedCategory(catWeights, sub + idx * 17 + feat.D);
-      const wantTier = pickTierFromExplore(lvDef, Math.random() * 100);
+      const wantTier = pickTierFromExplore(odds, Math.random() * 100);
       const itemId = pickItemFromCat(cat, wantTier, feat.score + idx * 11 + feat.C, picked);
       picked.add(itemId);
       const def = D.ITEMS[itemId];
@@ -1932,6 +2001,7 @@
   }
   const seatPopups = [];
   function pushSeatPopup(seatIdx, text, color) {
+    if (away) return;
     seatPopups.push({ seatIdx, text, color, born: Date.now() });
     if (seatPopups.length > 12) seatPopups.shift();
   }
@@ -2119,7 +2189,7 @@
       changed = true;
     }
 
-    if (changed) {
+    if (changed && !away) {
       saveState();
       updateHUD();
       if ($('drawer').classList.contains('open')) {
@@ -2287,7 +2357,7 @@
         <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${l.probs.map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
+      <p class="exp-note">表内为基础概率。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从灰色扣除。模拟侦测不加成。单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -2591,18 +2661,48 @@
     }
   }
 
-  setInterval(() => {
-    if (state.energy < MAX_ENERGY) {
-      state.regenLeft = (state.regenLeft || REGEN_SEC) - 1;
-      if (state.regenLeft <= 0) {
-        const gain = state.unlockedUtensils.includes('oven') ? 2 : 1;
-        state.energy = Math.min(MAX_ENERGY, state.energy + gain);
-        state.regenLeft = REGEN_SEC;
-        saveState(); updateHUD();
-      }
+  function regainEnergy(seconds = 1) {
+    if (state.energy >= MAX_ENERGY) return;
+    state.regenLeft = (state.regenLeft || REGEN_SEC) - seconds;
+    while (state.regenLeft <= 0 && state.energy < MAX_ENERGY) {
+      state.energy = Math.min(MAX_ENERGY, state.energy + (state.unlockedUtensils.includes('oven') ? 2 : 1));
+      state.regenLeft += REGEN_SEC;
     }
-    stepRestaurantTick();
-  }, 1000);
+    if (state.energy >= MAX_ENERGY) state.regenLeft = REGEN_SEC;
+    if (!away) { saveState(); updateHUD(); }
+  }
+  // The diner runs by the real clock: in the diner, while exploring, behind a locked screen and after the game was closed.
+  const spell = sec => sec >= 3600 ? Math.floor(sec / 3600) + ' 小时 ' + Math.floor(sec % 3600 / 60) + ' 分' : Math.max(1, Math.floor(sec / 60)) + ' 分钟';
+  function runClock() {
+    const now = Date.now(), gone = Math.floor((now - state.seenAt) / 1000);
+    if (!state.seenAt || gone < 0) { state.seenAt = now; return; }
+    if (gone < 1) return;
+    state.seenAt = gone > 3 ? now : state.seenAt + gone * 1000;
+    if (gone <= 3) { for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(); } return; }
+    const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
+    const before = { gold: state.gold, rep: state.rep };
+    let served = 0;
+    away = true;
+    try {
+      regainEnergy(counted);
+      for (let n = Math.floor(long ? counted * rate : counted); n > 0; n--) {
+        const eating = state.seats.map(x => x?.phase === 'eating');
+        stepRestaurantTick();
+        state.seats.forEach((x, i) => { if (eating[i] && !x) served++; });
+      }
+    } finally { away = false; }
+    state.seats.forEach(x => { if (x) x.arrived = x.phase !== 'entering'; });
+    saveState(); updateHUD();
+    if (!long) return;
+    const sign = n => (n < 0 ? '−' : '+') + Math.abs(n);
+    $('awayText').innerHTML = `<b>你离开了 ${spell(gone)}</b><p>接待 ${served} 位客人</p><p>${COIN}${sign(state.gold - before.gold)} · 名声 ${sign(state.rep - before.rep)}</p>`
+      + (served ? '' : '<p>没有客人用餐。检查菜单、食材和器皿。</p>') + (gone > counted ? `<small>最多计算 ${maxHours} 小时</small>` : '');
+    $('awayCard').hidden = false;
+  }
+  $('awayClose').onclick = () => { $('awayCard').hidden = true; };
+  setInterval(refreshPreview, 400);
+  setInterval(runClock, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) runClock(); });
 
   function setMainMode(m) {
     mainMode = m;
@@ -2615,6 +2715,7 @@
     if (m === 'ar') {
       if (mode === 'ambush') showAmbush();
       startCamera();
+      refreshPreview();
     }
     else stopCamera();
   }
@@ -2896,6 +2997,7 @@
         const nextState = parsed.state || parsed;
         if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
         state = normalizeExplore(Object.assign(defaultState(), nextState)); restoreExploration();
+        state.seenAt = Date.now();                        // an old file earns nothing for its age
         saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
         toast('已成功导入存档！');
       } catch {
@@ -2937,4 +3039,5 @@
 
   if (state.ambush) showAmbush();
   updateHUD();
+  runClock();
 })();

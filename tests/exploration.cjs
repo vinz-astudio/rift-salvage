@@ -22,7 +22,7 @@ function boot() {
     let src = fs.readFileSync(file + '.js','utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
-      globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
+      globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
         startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, get candidates(){return candidates},
         quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); }, pace: () => capturePace(), spin: d => { capTravel += d; },
@@ -389,3 +389,31 @@ for(const win of [true,false]){
   assert.equal(b.state.ambush,null);
 }
 console.log('Last hit and miss hold their frame before settlement');
+
+{
+  const flat = new Uint8ClampedArray(4096);
+  const grid = flat.map((_,i) => ((i>>2)+(i>>7))%2*255);
+  const low = D.analyzeFrameData(flat,0), high = D.analyzeFrameData(grid,0);
+  for (let level=1;level<=5;level++) {
+    const base = D.getExploreLevelDef(level).probs;
+    for (const feat of [null,low,high,{T:30,D:50}]) {
+      const {probs,top} = g.scanOdds(level,feat);
+      assert(Math.abs(probs.reduce((a,b)=>a+b)-100)<1e-9);
+      assert(Math.abs(probs[top]-base[top]*(feat===high?2:feat && feat.T===30?1.4:1))<1e-9);
+      assert(probs.every((p,i)=>i===0||i===top||p===base[i]));
+    }
+  }
+  for(const [feat,tier] of [[low,2],[high,3]]) {
+    for (const key of Object.keys(db)) delete db[key];
+    const t=boot();
+    const hint={classList:{add:noop}};
+    t.get('stageBox').querySelector=()=>hint;
+    t.c.signalFrame=feat;
+    vm.runInContext('game.previewTest(signalFrame)',t.c);
+    assert(hint.innerHTML.includes('金 '+(tier===2?'0.5':'1')+'%'));
+    t.roll(.9925);
+    t.runScan(1);
+    assert(t.game.candidates.every(x=>x.tier===tier));
+  }
+  console.log('AR preview and actual 99.25 percentile match, levels 1-5 odds passed');
+}

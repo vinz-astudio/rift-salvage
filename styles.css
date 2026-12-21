@@ -830,3 +830,17 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .build-card.on { border-color: #ffb84f; box-shadow: 0 0 0 2px #ffb84f; }
 .draft-bar { position: absolute; left: 0; top: 0; z-index: 4; display: flex; gap: 6px; padding: 5px; border-radius: 12px; background: #201d25e6; border: 2px solid #c98a4e; }
 .draft-bar .pill-btn { min-height: 44px; white-space: nowrap; }
+
+/* Report after time away */
+.away-card { position: absolute; z-index: 45; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(300px, 84%); padding: 18px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 16px; line-height: 1.5; box-shadow: 0 10px 30px #000a; }
+.away-card[hidden] { display: none; }
+.away-card b { font-size: 18px; } .away-card p { margin: 6px 0; font-weight: 700; } .away-card small { color: #7a5a48; }
+.away-card .pill-btn { width: 100%; min-height: 48px; margin-top: 10px; background: #63c9ba; color: #20332f; border-color: #4a2c22; font-weight: 900; }
+
+.scan-hint.signal-preview {
+  border-radius: 10px; border-color: #72dcc680; background: #08151cda;
+  padding: 10px 12px; font-size: 13px; line-height: 1.65; max-width: 100%;
+  pointer-events: none; font-variant-numeric: tabular-nums;
+}
+.signal-preview small { color: #a9e4da; font-size: 11px; letter-spacing: 1px; }
+.signal-preview b { white-space: nowrap; }
