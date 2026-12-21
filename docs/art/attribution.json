@@ -1,0 +1,31 @@
+{
+  "source": "OpenAI ImageGen · original artwork for 废土次元餐厅 · 2026-12-21",
+  "reference": "Scrap Mech · art/precise/seven/idle00.png · internal style guide only, not bundled",
+  "assets": [
+    {
+      "file": "cover",
+      "cols": 1,
+      "rows": 1
+    },
+    {
+      "file": "town",
+      "cols": 1,
+      "rows": 1
+    },
+    {
+      "file": "sheet",
+      "cols": 3,
+      "rows": 2
+    },
+    {
+      "file": "furn",
+      "cols": 5,
+      "rows": 4
+    },
+    {
+      "file": "icons",
+      "cols": 4,
+      "rows": 4
+    }
+  ]
+}

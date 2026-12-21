@@ -9,8 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · Pixel PWA v8.2</title>
-  <link rel="stylesheet" href="./styles.css?v=8.2" />
+  <title>废土次元餐厅 · Pixel PWA v9.0</title>
+  <link rel="preload" as="image" href="./art/cover.png" />
+  <link rel="stylesheet" href="./styles.css?v=9.0" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -24,14 +25,12 @@
   <div class="app" id="app">
     <!-- Cover Screen -->
     <div class="cover-screen" id="coverScreen">
-      <canvas id="coverCanvas" width="320" height="480"></canvas>
+      <canvas id="coverCanvas" width="540" height="960"></canvas>
       <div class="cover-overlay">
-        <div class="cover-badge">PIXEL WASTELAND EDITION · v7</div>
         <h1 class="cover-title">废土次元餐厅</h1>
-        <p class="cover-sub">AR 废墟探索 · 异质料理实验 · 像素餐厅经营</p>
         <div class="cover-actions">
           <button class="cover-enter-btn" id="btnEnterGame">▶ 进入餐厅</button>
-          <button class="pill-btn amber" id="btnCoverAccount">⚙ 设置与安装</button>
+          <button class="pill-btn amber" id="btnCoverAccount"> 设置与安装</button>
         </div>
       </div>
     </div>
@@ -44,20 +43,20 @@
         <span class="top-chip exp" id="expTop">🔭 Lv.1</span>
         <span class="top-chip energy" id="energyTop">⚡ 12/12</span>
       </div>
-      <button class="pill-btn amber" id="btnAccount">⚙ 设置</button>
+      <button class="pill-btn amber" id="btnAccount" aria-label="设置" title="设置"></button>
     </header>
 
     <!-- Main Viewport: Live Pixel Restaurant (Default) -->
     <main class="main-stage">
       <section class="rest-view" id="restaurantView">
         <div class="rest-canvas-wrap">
-          <canvas id="restCanvas" width="320" height="248"></canvas>
-          <div class="rest-float-bar">
-            <button class="pill-btn" id="btnEditLayout">🛠️ 布置餐厅</button>
-            <button class="pill-btn amber" id="btnOpenRestPanel">📋 菜单与升级</button>
-          </div>
+          <canvas id="restCanvas" width="768" height="1152"></canvas>
           <div class="layout-palette" id="layoutPalette" style="display:none;"></div>
         </div>
+          <div class="rest-float-bar">
+            <button class="pill-btn" id="btnEditLayout">布置餐厅</button>
+            <button class="pill-btn amber" id="btnOpenRestPanel">菜单与升级</button>
+          </div>
         <div class="live-ticker" id="liveTicker">欢迎光临废土次元餐厅，等待首位次元旅人…</div>
       </section>
 
@@ -97,15 +96,15 @@
     <!-- Bottom Dock -->
     <footer class="bottom-dock">
       <div class="mode-row">
-        <button class="mode-btn active" id="btnModeRest">🏪 餐厅实况</button>
-        <button class="mode-btn" id="btnModeAR">🔭 AR 探索</button>
+        <button class="mode-btn active" id="btnModeRest">餐厅实况</button>
+        <button class="mode-btn" id="btnModeAR">AR 探索</button>
       </div>
       <div class="nav-row-5">
-        <button class="act-btn" id="btnBag">🎒 收纳 <span class="badge-num" id="bagBadge">0</span></button>
-        <button class="act-btn" id="btnShop">🔨 工坊</button>
-        <button class="act-btn lab" id="btnLab">🧪 实验</button>
-        <button class="act-btn" id="btnCodex">📖 图鉴</button>
-        <button class="act-btn" id="btnDaily">📋 每日</button>
+        <button class="act-btn" id="btnBag">收纳 <span class="badge-num" id="bagBadge">0</span></button>
+        <button class="act-btn" id="btnShop">工坊</button>
+        <button class="act-btn lab" id="btnLab">实验</button>
+        <button class="act-btn" id="btnCodex">图鉴</button>
+        <button class="act-btn" id="btnDaily">每日</button>
       </div>
     </footer>
 
@@ -235,11 +234,11 @@
     </div>
   </div>
 
-  <script src="./data.js?v=8.2"></script>
-  <script src="./items-extra.js?v=8.2"></script>
-  <script src="./recipes-ur.js?v=8.2"></script>
-  <script src="./pixel-scene.js?v=8.2"></script>
-  <script src="./feedback.js?v=8.2"></script>
-  <script src="./app.js?v=8.2"></script>
+  <script src="./data.js?v=9.0"></script>
+  <script src="./items-extra.js?v=9.0"></script>
+  <script src="./recipes-ur.js?v=9.0"></script>
+  <script src="./pixel-scene.js?v=9.0"></script>
+  <script src="./feedback.js?v=9.0"></script>
+  <script src="./app.js?v=9.0"></script>
 </body>
 </html>

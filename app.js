@@ -76,10 +76,17 @@
   }
 
   let localAccount = loadOrCreateLocalAccount();
+  function artIcon(index, furniture = false) {
+    const cols = furniture ? 5 : 4;
+    const x = index % cols * 100 / (cols - 1);
+    const y = Math.floor(index / cols) * 100 / 3;
+    return `<span aria-hidden="true" class="game-sprite${furniture?' furniture':''}" style="--pos:${x}% ${y}%"></span>`;
+  }
+  const furnitureIcon = f => artIcon(D.FURNITURE.indexOf(f), true);
   const threats = [
-    { name: '裂齿兽', icon: '🐺', kind: '怪物', loss: 2, cat: 'meat', loot: '肉类' },
-    { name: '噬粮蜂群', icon: '🐝', kind: '生物', loss: 3, cat: 'plant', loot: '菌植' },
-    { name: '荒原劫匪', icon: '🏴‍☠️', kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产' }
+    { name: '裂齿兽', icon: artIcon(0), kind: '怪物', loss: 2, cat: 'meat', loot: '肉类' },
+    { name: '噬粮蜂群', icon: artIcon(1), kind: '生物', loss: 3, cat: 'plant', loot: '菌植' },
+    { name: '荒原劫匪', icon: artIcon(2), kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产' }
   ];
 
   function normalizeExplore(save) {
@@ -503,7 +510,7 @@
       <div class="cand-row">
         ${candidates.map((c, i) => c.isMerchant ? `
           <div class="cand" style="--rc:#f0a84b;border-style:dashed;" data-idx="${i}">
-            <div class="sil-box" style="font-size:34px;">🧳</div>
+            <div class="sil-box" >${artIcon(3)}</div>
             <div class="cand-tier">${c.merchantType.ico} 神秘旅商</div>
             <div class="cand-cells">Lv.${c.merchantLv}</div>
             <div class="cand-diff">可交易</div>
@@ -870,7 +877,7 @@
         const can = f.stock > 0 && state.gold >= f.price;
         return `
           <div class="card-row" style="border-color:rgba(240,168,75,0.45);">
-            <div class="rec-ico">${def.ico}</div>
+            <div class="rec-ico">${furnitureIcon(def)}</div>
             <div class="rec-info">
               <div class="rec-title" style="color:var(--amber);">[家具] ${def.name}</div>
               <div class="rec-desc">${def.bonusText} · 售价 ${f.price}🪙 · 余 ${f.stock}</div>
@@ -1338,7 +1345,7 @@
         const row = document.createElement('div');
         row.className = 'card-row';
         row.innerHTML = `
-          <div class="rec-ico">${f.ico}</div>
+          <div class="rec-ico">${furnitureIcon(f)}</div>
           <div class="rec-info">
             <div class="rec-title">${f.name} <span style="font-size:12px;color:var(--cyan);">[${f.bonusText}]</span></div>
             <div class="rec-desc">库存 ${invCnt} · 已摆放 ${placedCnt}</div>
@@ -2118,7 +2125,7 @@
     } else if (activeCodexTab === 'furniture') {
       gridHtml = D.FURNITURE.map(f => {
         const ok = (state.furnitureInv[f.id] || 0) > 0 || state.layout.some(n => n.id === f.id);
-        return `<div class="codex-cell ${ok ? '' : 'locked'}"><div>${f.ico} <b>${ok ? f.name : '未制作家具'}</b></div><div style="color:var(--muted)">${f.bonusText}</div></div>`;
+        return `<div class="codex-cell ${ok ? '' : 'locked'}"><div>${furnitureIcon(f)} <b>${ok ? f.name : '未制作家具'}</b></div><div style="color:var(--muted)">${f.bonusText}</div></div>`;
       }).join('');
     } else {
       gridHtml = D.MERCHANT_TYPES.map(m => {
@@ -2190,7 +2197,7 @@
       (invEntries.length ? invEntries.map(([id, cnt]) => {
         const f = D.FURNITURE.find(x => x.id === id);
         if (!f) return '';
-        return `<button class="pill-btn ${selectedFurnId === id ? 'on' : ''}" data-lf="${id}" style="min-height:30px;padding:4px 9px;font-size:12px;">${f.ico}${f.name}×${cnt}</button>`;
+        return `<button class="pill-btn ${selectedFurnId === id ? 'on' : ''}" data-lf="${id}" style="min-height:30px;padding:4px 9px;font-size:12px;">${furnitureIcon(f)}${f.name}×${cnt}</button>`;
       }).join('') : `<span style="font-size:12px;color:var(--muted);">无闲置家具，去「工坊→制作家具」或点已放家具收回</span>`);
     pal.querySelectorAll('[data-lf]').forEach(b => {
       b.onclick = () => { selectedFurnId = b.dataset.lf; renderLayoutPalette(); };
@@ -2218,13 +2225,13 @@
   // ---- Global Timers & HUD ----
   function updateHUD() {
     $('bagBadge').textContent = `${usedCells(activeItems())}`;
-    $('energyTop').textContent = `⚡ ${state.energy}/${MAX_ENERGY}`;
-    $('goldTop').textContent = `🪙 ${state.gold}`;
-    if ($('repTop')) $('repTop').textContent = `⭐ ${state.rep}`;
+    $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
+    $('goldTop').textContent = `${state.gold}`;
+    if ($('repTop')) $('repTop').textContent = `${state.rep}`;
     $('specialScans').hidden = state.exploreLv < 3;
     const scanLabel = '🔭 常规探索 · Lv.' + state.exploreLv;
     if ($('mainScanPad').textContent !== scanLabel) $('mainScanPad').textContent = scanLabel;
-    if ($('expTop')) $('expTop').textContent = `🔭 Lv.${state.exploreLv}`;
+    if ($('expTop')) $('expTop').textContent = `Lv.${state.exploreLv}`;
     if ($('arLvBadge')) {
       const lvDef = D.getExploreLevelDef(state.exploreLv);
       $('arLvBadge').textContent = `🔭 常规 Lv.${lvDef.lv} · UR ${(lvDef.urRate * 100).toFixed(1)}%`;
@@ -2285,7 +2292,7 @@
   $('btnEditLayout').onclick = () => {
     editMode = !editMode;
     $('btnEditLayout').classList.toggle('on', editMode);
-    $('btnEditLayout').textContent = editMode ? '✓ 完成布置' : '🛠️ 布置餐厅';
+    $('btnEditLayout').textContent = editMode ? '✓ 完成布置' : '布置餐厅';
     renderLayoutPalette();
   };
   $('btnOpenRestPanel').onclick = () => openDrawer('rest');

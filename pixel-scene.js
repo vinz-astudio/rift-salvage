@@ -1,422 +1,211 @@
-// 16-bit Pixel Art Renderer for Wasteland Rift Bistro (scrap-mech palette & #141019 outline)
+// Art sources, key colours and export sizes: docs/art/style-card.md.
 (function (global) {
-  const OUTLINE = '#141019';
-  const COLS = 8;
-  const ROWS = 6;
-  const TILE_W = 40;
-  const TILE_H = 32;
-  const OFFSET_Y = 44; // top wall height
-
-  function px(ctx, x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  'use strict';
+  const COLS=8, ROWS=6, W=768, H=1152;
+  const left=24, top=514, tw=90, th=57, doorX=384, road=1040;
+  const tiles = global.RIFT_DATA.FURNITURE.map(f=>f.id);
+  const images={};
+  const ready=Promise.all(['town','cover','sheet','furn','icons'].map(id=>new Promise((resolve,reject)=>{
+    const img=images[id]=new Image();
+    img.onload=resolve;
+    img.onerror=()=>reject(Error('Missing artwork: '+id));
+    img.src='./art/'+id+'.png';
+  })));
+  const reduced=global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function sprite(c,name,index,x,y,size){
+    const [side,cols]=name==='sheet'?[120,3]:name==='furn'?[96,5]:[96,4];
+    c.drawImage(images[name],(index%cols)*side,Math.floor(index/cols)*side,side,side,Math.round(x-size/2),Math.round(y-size),size,size);
   }
-
-  function outlinedBox(ctx, x, y, w, h, fill, hi) {
-    px(ctx, x, y, w, h, OUTLINE);
-    px(ctx, x + 1, y + 1, w - 2, h - 2, fill);
-    if (hi) px(ctx, x + 1, y + 1, w - 2, 2, hi);
+  function halo(c,x,y,r,color,alpha){
+    c.save();c.globalAlpha=alpha;c.globalCompositeOperation='screen';
+    const g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color);g.addColorStop(1,'transparent');
+    c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);c.restore();
   }
-
-  function drawCoverArt(canvas) {
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    let t = 0;
-    let rafId = null;
-    let stopped = false;
-
-    function frame() {
-      if (stopped) return;
-      t += 0.04;
-      const W = canvas.width = 320;
-      const H = canvas.height = 480;
-      ctx.imageSmoothingEnabled = false;
-
-      // Sky gradient (banded pixel sky)
-      const skyBands = ['#0d0f1a', '#14182b', '#1c223b', '#262b47', '#32304d'];
-      for (let i = 0; i < skyBands.length; i++) {
-        px(ctx, 0, i * 48, W, 49, skyBands[i]);
-      }
-
-      // Dimensional Rift in sky
-      const pulse = Math.sin(t * 2) * 3;
-      px(ctx, 118, 42, 84, 52, '#2d1c4d');
-      px(ctx, 126, 48, 68, 40, '#5a3299');
-      px(ctx, 138, 54, 44, 28, '#3ec7cf');
-      px(ctx, 148 + pulse * 0.4, 60, 24, 16, '#c8fbff');
-      // Rift stars / sparks
-      for (let i = 0; i < 14; i++) {
-        const sx = (i * 53 + Math.floor(t * 8)) % W;
-        const sy = 16 + ((i * 37) % 140);
-        px(ctx, sx, sy, 2, 2, i % 2 === 0 ? '#57d8dc' : '#ffb648');
-      }
-
-      // Distant wasteland ruins silhouette
-      const ruins = [[0,180,55,60],[50,165,42,75],[95,192,48,48],[205,172,50,68],[258,158,62,82]];
-      for (const [rx, ry, rw, rh] of ruins) {
-        px(ctx, rx, ry, rw, rh, '#131722');
-        px(ctx, rx + 6, ry + 8, 6, 8, '#ffb64833');
-      }
-
-      // Ground
-      px(ctx, 0, 240, W, 240, '#181c24');
-      for (let gx = 0; gx < W; gx += 16) {
-        px(ctx, gx, 242, 14, 4, '#242a36');
-      }
-
-      // Diner Building (16-bit scrap metal shack)
-      outlinedBox(ctx, 36, 178, 248, 136, '#2e3542', '#475163');
-      // Corrugated roof
-      outlinedBox(ctx, 28, 164, 264, 20, '#4a3529', '#70503e');
-      for (let x = 34; x < 284; x += 12) {
-        px(ctx, x, 166, 4, 16, '#2b1e17');
-      }
-
-      // Chimney + rising pixel steam
-      outlinedBox(ctx, 224, 132, 24, 34, '#3d4552', '#5b6678');
-      for (let s = 0; s < 4; s++) {
-        const sy = 122 - ((t * 18 + s * 16) % 52);
-        const sx = 230 + Math.sin(t * 2 + s) * 6;
-        const sz = 8 + s * 2;
-        px(ctx, sx, sy, sz, sz, 'rgba(210, 225, 240, 0.35)');
-      }
-
-      // Neon Sign on roof
-      const neonOn = Math.sin(t * 5) > -0.85;
-      outlinedBox(ctx, 88, 136, 128, 26, '#141926', '#2c364f');
-      px(ctx, 92, 140, 120, 18, neonOn ? '#183a47' : '#141820');
-      if (neonOn) {
-        px(ctx, 96, 144, 112, 3, '#57d8dc');
-        px(ctx, 96, 151, 86, 3, '#ffb648');
-      }
-
-      // Glowing Diner Windows + Door
-      outlinedBox(ctx, 52, 212, 74, 52, '#3d2817', '#634328');
-      px(ctx, 56, 216, 66, 44, '#f0a84b');
-      px(ctx, 60, 220, 58, 36, '#ffd27d');
-      // Silhouette chef inside window
-      px(ctx, 82, 234, 14, 22, '#2a2230');
-      px(ctx, 84, 224, 10, 10, '#fff2d6');
-
-      outlinedBox(ctx, 194, 212, 74, 52, '#3d2817', '#634328');
-      px(ctx, 198, 216, 66, 44, '#387d85');
-      px(ctx, 202, 220, 58, 36, '#57d8dc');
-
-      // Entrance Door
-      outlinedBox(ctx, 140, 224, 40, 90, '#4d3a2c', '#735843');
-      px(ctx, 146, 232, 28, 34, '#f0a84b');
-      px(ctx, 172, 272, 4, 6, '#ffd27d');
-
-      // Welcome mat & pixel puddle reflection
-      px(ctx, 136, 314, 48, 8, '#6e3232');
-      px(ctx, 58, 336, 92, 10, 'rgba(87,216,220,0.22)');
-      px(ctx, 174, 346, 84, 8, 'rgba(240,168,75,0.20)');
-
-      rafId = requestAnimationFrame(frame);
-    }
-    frame();
-    return () => { stopped = true; if (rafId) cancelAnimationFrame(rafId); };
+  function shadow(c,x,y,w){
+    c.fillStyle='rgba(30,15,27,.45)';
+    c.beginPath();c.ellipse(Math.round(x),Math.round(y)-3,w,w*.24,0,0,Math.PI*2);c.fill();
   }
-
-  function drawFurnitureSprite(ctx, item, x, y) {
-    const id = item.id;
-    const cat = item.cat;
-    // Base shadow
-    px(ctx, x + 4, y + 24, 32, 6, 'rgba(10, 12, 18, 0.45)');
-
-    if (cat === 'table') {
-      const topColor = item.color || '#6b7785';
-      outlinedBox(ctx, x + 6, y + 8, 28, 14, topColor, '#9ba8b8');
-      px(ctx, x + 9, y + 22, 4, 6, OUTLINE);
-      px(ctx, x + 27, y + 22, 4, 6, OUTLINE);
-      // Chairs
-      outlinedBox(ctx, x + 1, y + 12, 6, 10, '#4f3b2e', '#785a47');
-      outlinedBox(ctx, x + 33, y + 12, 6, 10, '#4f3b2e', '#785a47');
-      if (id === 'f_velvet_booth') {
-        px(ctx, x + 10, y + 11, 20, 4, '#d982b2');
-      }
-      return;
-    }
-
-    if (cat === 'stove') {
-      outlinedBox(ctx, x + 5, y + 6, 30, 22, item.color || '#4f6b7a', '#7c96a6');
-      // Burners
-      px(ctx, x + 9, y + 9, 8, 5, OUTLINE);
-      px(ctx, x + 23, y + 9, 8, 5, OUTLINE);
-      const flick = (Math.floor(Date.now() / 160) % 2) === 0;
-      px(ctx, x + 11, y + 10, 4, 3, flick ? '#ffb648' : '#ff6b4a');
-      px(ctx, x + 25, y + 10, 4, 3, flick ? '#ff6b4a' : '#ffb648');
-      // Oven door
-      outlinedBox(ctx, x + 9, y + 17, 22, 8, '#1e2633', '#39465c');
-      return;
-    }
-
-    // Decor variants
-    if (id === 'f_neon_sign' || id === 'f_holo_menu') {
-      outlinedBox(ctx, x + 5, y + 4, 30, 18, '#172336', '#334d70');
-      px(ctx, x + 8, y + 8, 24, 3, '#57d8dc');
-      px(ctx, x + 8, y + 14, 18, 3, '#ffb648');
-      px(ctx, x + 18, y + 22, 4, 6, OUTLINE);
-    } else if (id === 'f_shroom_lamp') {
-      px(ctx, x + 18, y + 14, 4, 14, '#8d7a6b');
-      outlinedBox(ctx, x + 10, y + 6, 20, 10, '#7857c7', '#b08cff');
-      px(ctx, x + 13, y + 9, 3, 3, '#e5d4ff');
-      px(ctx, x + 22, y + 10, 3, 3, '#e5d4ff');
-    } else if (id === 'f_potted_moss') {
-      outlinedBox(ctx, x + 12, y + 16, 16, 12, '#754c38', '#9e6b52');
-      outlinedBox(ctx, x + 10, y + 6, 20, 11, '#3d7a47', '#72cf82');
-    } else if (id === 'f_water_fountain' || id === 'f_aquarium') {
-      outlinedBox(ctx, x + 6, y + 6, 28, 20, '#224a63', '#57d8dc');
-      px(ctx, x + 10, y + 10, 20, 12, '#4bc7cf');
-      px(ctx, x + 14, y + 14, 4, 4, '#fff');
-    } else {
-      outlinedBox(ctx, x + 8, y + 7, 24, 20, item.color || '#6a5b75', '#a696b3');
-      px(ctx, x + 13, y + 12, 14, 6, '#ffd27d');
-    }
+  function drawCoverArt(canvas){
+    let active=true;
+    ready.then(()=>{
+      if(!active)return;
+      canvas.width=540;canvas.height=960;
+      canvas.getContext('2d').drawImage(images.cover,0,0);
+    });
+    return ()=>{active=false;};
   }
-
-  function drawPixelPerson(ctx, x, y, bodyColor, headColor, hatColor, walkPhase, carryDish) {
-    const bob = walkPhase ? Math.abs(Math.sin(walkPhase)) * 1.5 : 0;
-    const by = Math.round(y - bob);
-    const bx = Math.round(x);
-    const stride = walkPhase ? Math.round(Math.sin(walkPhase) * 2) : 0;
-    // Shadow
-    px(ctx, bx - 7, Math.round(y) + 11, 14, 4, 'rgba(0,0,0,0.45)');
-    // Legs (animated 2-frame stride when walking)
-    px(ctx, bx - 4 - stride, by + 6, 3, 6, OUTLINE);
-    px(ctx, bx + 1 + stride, by + 6, 3, 6, OUTLINE);
-    // Torso (16-bit chunky 2.5 head proportion)
-    outlinedBox(ctx, bx - 6, by - 4, 12, 11, bodyColor, null);
-    // Head
-    outlinedBox(ctx, bx - 5, by - 14, 10, 10, headColor || '#e8c4a4', null);
-    // Eyes
-    px(ctx, bx - 3, by - 10, 2, 2, OUTLINE);
-    px(ctx, bx + 1, by - 10, 2, 2, OUTLINE);
-    // Hat / Hair
-    if (hatColor) {
-      outlinedBox(ctx, bx - 6, by - 17, 12, 5, hatColor, '#fff');
+  // Every part is sampled from the same atlas frame. Boots overlap the coat hem.
+  function person(c,id,x,y,dir,phase,moving,carry=false,scale=1){
+    x=Math.round(x);y=Math.round(y);
+    shadow(c,x,y,37*scale);
+    const stride=moving?Math.sin(phase):0;
+    const lift=moving?Math.round(Math.abs(stride)*4):Math.round(Math.sin(phase)*1.2);
+    const sx=(id%3)*120,sy=Math.floor(id/3)*120;
+    const split=[99,94,91,96,95,95][id];
+    c.save();c.translate(x,y);c.scale(dir*scale,scale);
+    // Swing just the boot sections, keeping the inner thigh and belt fixed.
+    for(let leg=0;leg<2;leg++){
+      const d=leg?stride:-stride;
+      const up=Math.max(0,Math.round(6*d));
+      c.drawImage(images.sheet,sx+leg*60,sy+split,60,120-split,
+        -60+leg*60+Math.round(4*d),split-118-up,60,120-split);
     }
-    // Carried dish tray (when chef is delivering)
-    if (carryDish) {
-      outlinedBox(ctx, bx + 5, by - 3, 12, 5, '#c7d3e0', '#ffffff');
-      px(ctx, bx + 7, by - 6, 8, 3, '#ffb648');
-      px(ctx, bx + 10, by - 9, 2, 2, 'rgba(255,255,255,0.7)');
-    }
+    c.drawImage(images.sheet,sx,sy,120,split+5,-60,-118-lift,120,split+5);
+    if(carry)sprite(c,'furn',18,40,-42-lift,40);
+    c.restore();
   }
-
-  function createRestaurantRenderer(canvas, getState, onTileClick) {
-    const ctx = canvas.getContext('2d');
-    let stopped = false;
-    let rafId = null;
-    const actors = new Map(); // seatIdx -> { x, y, color, dir, leaving, wpIdx }
-    let chefX = 150, chefY = OFFSET_Y + 34;
-
-    function handlePointer(e) {
-      const st = getState();
-      if (!st || !st.editMode) return;
-      const rect = canvas.getBoundingClientRect();
-      const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
-      const sy = (e.clientY - rect.top) * (canvas.height / rect.height);
-      const gx = Math.floor(sx / TILE_W);
-      const gy = Math.floor((sy - OFFSET_Y) / TILE_H);
-      if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
-        onTileClick && onTileClick(gx, gy);
-      }
+  function tileAt(x,y){
+    const gx=Math.floor((x-left)/tw),gy=Math.floor((y-top)/th);
+    return gx>=0&&gx<COLS&&gy>=0&&gy<ROWS?[gx,gy]:null;
+  }
+  function origin(node){
+    return {x:left+(node.x+.5)*tw,y:top+(node.y+1)*th-4};
+  }
+  function advance(actor,goal,step){
+    const dx=goal.x-actor.x,dy=goal.y-actor.y;
+    const length=Math.hypot(dx,dy);
+    if(Math.abs(dx)>2)actor.dir=dx>0?1:-1;
+    if(length<=step){actor.x=goal.x; actor.y=goal.y;return true;}
+    actor.x+=dx/length*step;actor.y+=dy/length*step;return false;
+  }
+  function createRestaurantRenderer(canvas,getState,onTileClick){
+    const c=canvas.getContext('2d');
+    canvas.width=W;canvas.height=H;c.imageSmoothingEnabled=false;
+    let stopped=false,raf=0,previous=-1,seconds=0,serial=0;
+    const actors=new Map(),departing=[];
+    const chef={x:406,y:611,dir:-1};
+    function handlePointer(e){
+      if(!getState().editMode)return;
+      const r=canvas.getBoundingClientRect();
+      const tile=tileAt((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height);
+      if(tile)onTileClick?.(...tile);
     }
-    canvas.addEventListener('click', handlePointer);
-
-    function moveTowards(cur, target, speed) {
-      const d = target - cur;
-      if (Math.abs(d) <= speed) return target;
-      return cur + Math.sign(d) * speed;
-    }
-
-    function frame() {
-      if (stopped) return;
-      const st = getState();
-      const W = canvas.width = COLS * TILE_W; // 320
-      const floorBottom = OFFSET_Y + ROWS * TILE_H; // 236
-      const H = canvas.height = floorBottom + 28; // 264 (includes outside street)
-      ctx.imageSmoothingEnabled = false;
-      const now = Date.now();
-
-      // Top Wall (kitchen backdrop)
-      px(ctx, 0, 0, W, OFFSET_Y, '#1c2333');
-      px(ctx, 0, OFFSET_Y - 4, W, 4, '#364157');
-      outlinedBox(ctx, 18, 8, 52, 24, '#273145', '#425270');
-      px(ctx, 24, 14, 16, 3, '#57d8dc');
-      px(ctx, 24, 20, 28, 3, '#ffb648');
-      outlinedBox(ctx, 232, 8, 70, 24, '#273145', '#425270');
-      px(ctx, 240, 15, 50, 4, '#72cf82');
-
-      // Checkerboard wasteland floor
-      for (let gy = 0; gy < ROWS; gy++) {
-        for (let gx = 0; gx < COLS; gx++) {
-          const tx = gx * TILE_W;
-          const ty = OFFSET_Y + gy * TILE_H;
-          const alt = (gx + gy) % 2 === 0;
-          px(ctx, tx, ty, TILE_W, TILE_H, alt ? '#232834' : '#1d222c');
-          px(ctx, tx, ty + TILE_H - 1, TILE_W, 1, 'rgba(0,0,0,0.22)');
-          if (st && st.editMode) {
-            ctx.strokeStyle = 'rgba(240,168,75,0.35)';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(tx + 0.5, ty + 0.5, TILE_W - 1, TILE_H - 1);
-          }
+    canvas.addEventListener('click',handlePointer);
+    function frame(time){
+      if(stopped)return;
+      raf=requestAnimationFrame(frame);
+      if(document.hidden||!canvas.clientWidth){previous=-1;return;}
+      if(previous>=0&&time-previous<32)return;
+      const dt=previous<0?0:Math.min(.08,(time-previous)/1000);
+      previous=time;seconds+=dt;
+      const st=getState(),t=reduced?0:seconds;
+      c.drawImage(images.town,0,0);
+      // Light sources are anchored in the artwork, never in screen coordinates.
+      halo(c,656,94,60,'#65faff',.22+.13*Math.sin(t*2));
+      halo(c,382,444,62,'#ff8922',.19+.09*Math.sin(t*13));
+      halo(c,135,200,54,'#ff8734',.22+.08*Math.cos(t*3));
+      if(!reduced){
+        c.fillStyle='#ffe7ab';
+        for(let k=0;k<18;k++){
+          const age=(t*.19+k*.317)%1;
+          c.globalAlpha=.65*Math.sin(age*Math.PI);
+          c.fillRect(Math.round(118+(k*133)%540+9*Math.sin(t+k)),Math.round(502-age*174),3,3);
         }
+        c.globalAlpha=1;
       }
 
-      // Bottom storefront wall + Entrance Doorway + Outside Wasteland Street
-      px(ctx, 0, floorBottom, W, 5, '#364157');
-      px(ctx, 0, floorBottom + 5, W, 23, '#13161f');
-      for (let sx = 0; sx < W; sx += 24) {
-        px(ctx, sx + 4, floorBottom + 15, 12, 2, '#282f3f');
+      const layout=st.layout||[], tables=[], objects=[], labels=[];
+      let stove=null;
+      for(const node of layout){
+        const index=tiles.indexOf(node.id),def=st.furnitureMap[node.id];
+        if(index<0||!def)continue;
+        const {x,y}=origin(node);
+        if(def.cat==='table')tables.push({x,y});
+        if(def.cat==='stove'&&!stove)stove={x,y};
+        const rug=node.id==='f_carpet_rug';
+        objects.push({y:rug?0:y,draw(){
+          if(!rug)shadow(c,x,y,37);
+          sprite(c,'furn',index,x,y,st.editMode?60:90);
+          if([4,5,6,7,8,11,14].includes(index))halo(c,x,y-34,48,index===8||index===14?'#5bebff':'#ffb344',.23+.08*Math.sin(5*t+x));
+        }});
       }
-      // Door opening & welcome mat
-      px(ctx, 134, floorBottom - 4, 52, 10, '#733535');
-      px(ctx, 140, floorBottom, 40, 4, '#f0a84b');
-
-      // Placed Furniture
-      const layout = (st && st.layout) || [];
-      const furnMap = (st && st.furnitureMap) || {};
-      const tables = [];
-      const stoves = [];
-      for (const node of layout) {
-        const def = furnMap[node.id];
-        if (!def) continue;
-        const tx = node.x * TILE_W;
-        const ty = OFFSET_Y + node.y * TILE_H;
-        drawFurnitureSprite(ctx, def, tx, ty);
-        if (def.cat === 'table') tables.push({ x: tx + 20, y: ty + 14 });
-        if (def.cat === 'stove') stoves.push({ x: tx + 20, y: ty + 16 });
+      const at=i=>tables[i]||{x:110+(i%4)*182,y:top+151+Math.floor(i/4)*142};
+      const seats=st.seats||[];
+      const door={x:doorX,y:top+th*6-34}, street={x:doorX,y:road};
+      // Unrelated pedestrians never occupy a seat or influence orders.
+      const crowd=[[1,1,62,1021,50],[2,-1,64,1063,176],[5,1,62,1021,665],[4,-1,64,1063,788]];
+      for(const [id,dir,speed,y,start] of crowd){
+        const u=(start+t*speed)%1220;
+        const x=dir===1?u-80:W+80-u;
+        if(x< -58||x>W+58)continue;
+        objects.push({y,draw:()=>person(c,id,x,y,dir,t*speed/10+id,!reduced,false,.84)});
       }
-
-      // Chef / Server Movement: walks to table when delivering, else cooks at stove
-      const delivIdx = st && typeof st.deliveringSeatIdx === 'number' ? st.deliveringSeatIdx : -1;
-      const homeX = stoves.length ? stoves[0].x : 150;
-      const homeY = stoves.length ? stoves[0].y + 18 : OFFSET_Y + 34;
-      let targetChefX = homeX, targetChefY = homeY;
-      let carryDish = false;
-      if (delivIdx >= 0) {
-        const tbl = tables[delivIdx] || { x: 48 + (delivIdx % 4) * 72, y: OFFSET_Y + 86 };
-        targetChefX = tbl.x - 14;
-        targetChefY = tbl.y + 4;
-        carryDish = true;
-      }
-      const chefDist = Math.hypot(targetChefX - chefX, targetChefY - chefY);
-      if (chefDist > 1.5) {
-        chefX = moveTowards(chefX, targetChefX, 2.2);
-        chefY = moveTowards(chefY, targetChefY, 2.2);
-      } else {
-        chefX = targetChefX;
-        chefY = targetChefY;
-      }
-      const anyCooking = st && st.seats && st.seats.some(s => s && s.phase === 'cooking');
-      const chefWalkPhase = chefDist > 1.5 ? now / 90 : (anyCooking ? now / 150 : 0);
-      drawPixelPerson(ctx, chefX, chefY, '#49688a', '#f2cfb0', '#ffffff', chefWalkPhase, carryDish);
-
-      // Sync & Draw Customers (Street -> Doorway -> Table -> Doorway -> Street)
-      const seats = (st && st.seats) || [];
-      const doorInX = 160, doorInY = floorBottom - 10;
-      const doorOutX = 160, doorOutY = H - 10;
-
-      for (let i = 0; i < seats.length; i++) {
-        const seat = seats[i];
-        let act = actors.get(i);
-        if (seat) {
-          if (!act) {
-            const fromLeft = Math.random() < 0.5;
-            act = {
-              x: fromLeft ? -10 : W + 10,
-              y: doorOutY,
-              exitX: fromLeft ? W + 14 : -14,
-              color: seat.isDark ? '#7a3f7d' : '#4f7a59',
-              leaving: false,
-              wpIdx: 0
-            };
-            actors.set(i, act);
+      if(!st.editMode){
+        const del=st.deliveringSeatIdx;
+        const table=at(Math.max(0,del));
+        const home=stove||{x:324,y:565};
+        const dest=del>=0?{x:table.x+(table.x<110?75:-75),y:table.y+9}:
+          {x:home.x+(home.x>635?-76:76),y:home.y+18};
+        const arrived=advance(chef,dest,dt*395);
+        if(arrived)chef.dir=(del>=0?table.x:home.x)>chef.x?1:-1;
+        objects.push({y:chef.y,draw:()=>person(c,0,chef.x,chef.y,chef.dir,t*(arrived?3:11),!arrived,del>=0)});
+        for(const [i,a] of actors)if(a.seat!==seats[i]){
+          actors.delete(i);
+          a.path=a.y>door.y?[street]:[door,street];
+          a.path.push({x:a.fromLeft?W+75:-75,y:road});
+          departing.push(a);
+        }
+        for(let i=0;i<seats.length;i++){
+          const seat=seats[i];if(!seat)continue;
+          const pos=at(i);
+          let a=actors.get(i);
+          if(!a){
+            const fromLeft=serial%2===0;
+            a={seat,fromLeft,x:fromLeft?-56:W+56,y:road,dir:fromLeft?1:-1,
+              id:seat.isDark?3:[1,2,4,5][serial%4],path:[street,door]};
+            serial++;actors.set(i,a);
           }
-          act.leaving = false;
-          const slotPos = tables[i] || { x: 48 + (i % 4) * 72, y: OFFSET_Y + 86 + Math.floor(i / 4) * 54 };
-          const wps = [
-            { x: doorOutX, y: doorOutY },
-            { x: doorInX, y: doorInY },
-            { x: slotPos.x, y: slotPos.y }
-          ];
-          const wp = wps[Math.min(act.wpIdx, wps.length - 1)];
-          const dist = Math.hypot(wp.x - act.x, wp.y - act.y);
-          if (dist > 2) {
-            act.x = moveTowards(act.x, wp.x, 2.0);
-            act.y = moveTowards(act.y, wp.y, 2.0);
-          } else if (act.wpIdx < wps.length - 1) {
-            act.wpIdx++;
-          }
-
-          const walking = dist > 2;
-          const eatWalk = seat.phase === 'eating' ? now / 160 : 0;
-          drawPixelPerson(ctx, act.x, act.y, seat.isDark ? '#6c3473' : '#3d6952', '#e8c4a4', seat.isDark ? '#2a1630' : '#7a5c43', walking ? now / 95 : eatWalk, false);
-
-          // Patience bar or eating dish indicator once seated
-          if (!walking && act.wpIdx >= 2) {
-            if (seat.phase === 'cooking' || seat.phase === 'delivering') {
-              const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax)));
-              px(ctx, act.x - 14, act.y - 24, 28, 5, OUTLINE);
-              px(ctx, act.x - 13, act.y - 23, Math.round(26 * pct), 3, pct < 0.3 ? '#eb6f7f' : (seat.phase === 'delivering' ? '#ffb648' : '#57d8dc'));
-            } else if (seat.phase === 'eating') {
-              px(ctx, act.x - 10, act.y - 26, 20, 10, 'rgba(20,16,25,0.82)');
-              ctx.font = '10px sans-serif';
-              ctx.textAlign = 'center';
-              ctx.fillStyle = '#ffe7be';
-              ctx.fillText('🍲', act.x, act.y - 18);
+          const goal={x:pos.x,y:pos.y-34};
+          const reached=advance(a,a.path[0]||goal,dt*495);
+          const seated=reached&&!a.path.length;
+          if(reached&&a.path.length)a.path.shift();
+          if(seated)a.dir=pos.x<W/2?1:-1;
+          objects.push({y:a.y,draw:()=>person(c,a.id,a.x,a.y,a.dir,t*(seated?2.5:11)+i,!seated,false,.91)});
+          if(seated)labels.push(()=>{
+            if(seat.phase==='eating')sprite(c,'furn',18,pos.x+12,pos.y-34,36);
+            else {
+              const pct=Math.max(0,Math.min(1,seat.patienceLeft/Math.max(1,seat.patienceMax)));
+              c.fillStyle='#1a151c';c.fillRect(a.x-33,a.y-125,66,10);
+              c.fillStyle=pct<.3?'#ff605e':seat.phase==='delivering'?'#ffbd5d':'#64e1dc';
+              c.fillRect(a.x-30,a.y-122,Math.round(60*pct),4);
             }
-          }
-        } else if (act) {
-          if (!act.leaving) {
-            act.leaving = true;
-            act.wpIdx = 0;
-          }
-          const exitWps = [
-            { x: doorInX, y: doorInY },
-            { x: doorOutX, y: doorOutY },
-            { x: act.exitX, y: doorOutY }
-          ];
-          const wp = exitWps[Math.min(act.wpIdx, exitWps.length - 1)];
-          const dist = Math.hypot(wp.x - act.x, wp.y - act.y);
-          act.x = moveTowards(act.x, wp.x, 2.2);
-          act.y = moveTowards(act.y, wp.y, 2.2);
-          drawPixelPerson(ctx, act.x, act.y, act.color, '#e8c4a4', null, now / 95, false);
-          if (dist <= 2.5) {
-            if (act.wpIdx < exitWps.length - 1) act.wpIdx++;
-            else actors.delete(i);
-          }
+          });
+        }
+        for(let i=departing.length-1;i>=0;i--){
+          const a=departing[i];
+          if(advance(a,a.path[0],dt*285))a.path.shift();
+          if(!a.path.length)departing.splice(i,1);
+          else objects.push({y:a.y,draw:()=>person(c,a.id,a.x,a.y,a.dir,t*10,true,false,.91)});
         }
       }
-
-      // Floating pixel outcome popups
-      const popups = (st && st.popups) || [];
-      for (let p = popups.length - 1; p >= 0; p--) {
-        const pop = popups[p];
-        const age = (now - pop.born) / 1000;
-        if (age > 2.2) { popups.splice(p, 1); continue; }
-        const tbl = tables[pop.seatIdx] || { x: 160, y: 120 };
-        ctx.font = 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = pop.color || '#ffe7be';
-        ctx.fillText(pop.text, tbl.x, tbl.y - 22 - age * 14);
+      objects.sort((a,b)=>a.y-b.y).forEach(o=>o.draw());
+      // The roadside barrels and parked bike occlude the near lane.
+      c.drawImage(images.town,0,1033,91,119,0,1033,91,119);
+      c.drawImage(images.town,630,1035,138,117,630,1035,138,117);
+      labels.forEach(draw=>draw());
+      if(st.editMode){
+        c.strokeStyle='#ffe9bcbb';c.lineWidth=2;
+        for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+          const ox=left+x*tw,oy=top+y*th;
+          c.fillStyle='rgba(10,17,31,.22)';c.fillRect(ox,oy,tw,th);
+          c.strokeRect(ox,oy,tw,th);
+        }
       }
-
-      rafId = requestAnimationFrame(frame);
+      const pops=st.popups||[];
+      for(let i=pops.length-1;i>=0;i--){
+        const p=pops[i],age=(Date.now()-p.born)/1000;
+        if(age>2.2){pops.splice(i,1);continue;}
+        const spot=at(p.seatIdx);
+        c.font='bold 23px sans-serif';c.textAlign='center';
+        const half=c.measureText(p.text).width/2+6;
+        const x=Math.min(W-half,Math.max(half,spot.x)),y=spot.y-158-age*30;
+        c.lineWidth=5;c.strokeStyle='#1a151c';c.strokeText(p.text,x,y);
+        c.fillStyle=p.color||'#ffd987';c.fillText(p.text,x,y);
+      }
     }
-
-    frame();
-    return {
-      destroy() {
-        stopped = true;
-        if (rafId) cancelAnimationFrame(rafId);
-        canvas.removeEventListener('click', handlePointer);
-      }
-    };
+    ready.then(()=>{if(!stopped)raf=requestAnimationFrame(frame);});
+    return {destroy(){stopped=true;cancelAnimationFrame(raf);canvas.removeEventListener('click',handlePointer)}};
   }
-
-  global.RIFT_PIXEL = { drawCoverArt, createRestaurantRenderer, COLS, ROWS };
-})(typeof window !== 'undefined' ? window : globalThis);
+  global.RIFT_PIXEL={drawCoverArt,createRestaurantRenderer,COLS,ROWS,ready,tileAt};
+})(window);
