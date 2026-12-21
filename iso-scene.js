@@ -32,6 +32,10 @@
   const SCALE = 1.5;                                  // canvas pixels per scene unit, for sharp phone screens
   const CELL = 200, SIZE = .68, ITEM = 160, ITEM_PX = 240;
   const FURN = Object.fromEntries(global.RIFT_DATA.FURNITURE.map((f, i) => [f.id, i])), BOWL = 18;
+  const FURN_BACK = { f_barrel_stove: 0, f_gas_range: 1, f_reactor_oven: 2, f_neon_sign: 3,
+    f_potted_moss: 4, f_rust_cat: 5, f_jukebox: 6, f_water_fountain: 7,
+    f_fridge_display: 8, f_aquarium: 9, f_trophy_shelf: 10, f_holo_menu: 11 };
+  const OUTDOOR_ART = { f_counter: [0, 1], o_menu: [2, 3], o_sign: [4, 5], o_lantern: [6, 7], o_planter: [8, 9], o_arrow: [10, 11], o_holo: [12, 13] };
   const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
@@ -132,7 +136,7 @@
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.png'), load('outdoor', 'outdoor.png')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -560,13 +564,15 @@
       if (front?.style === 3) add(door.x, door.y - h - 22, 85, '#42ffea', .56);
       if (front?.style === 4) add(door.x, door.y - h - 26, 98, '#ffd26b', .62);
       const outDefs = global.RIFT_DATA.OUTDOOR_ITEMS || [];
+      const furnDefs = global.RIFT_DATA.FURNITURE || [];
       for (const node of (front?.items || [])) {
         if (!node || node.uid === 'draft') continue;
         const od = outDefs.find(x => x.id === node.id);
-        if (!od?.glow) continue;
+        const glowCol = od?.glow || (furnDefs.some(x => x.id === node.id && x.outdoor) ? GLOW[node.id] : null);
+        if (!glowCol) continue;
         const op = px(node.x + .5, node.y + .5);
-        add(op.x, op.y - 38, 72, od.glow, .45);
-        pool(op.x, op.y, 64, od.glow, .4 * power);
+        add(op.x, op.y - 38, 72, glowCol, .45);
+        pool(op.x, op.y, 64, glowCol, .4 * power);
       }
       for(const [gx,gy,side] of [[COLS+1.45,-.45,1],[-.45,ROWS+1.45,-1],[COLS+1.45,ROWS+1.45,-1]]){
         const p=px(gx,gy), x=p.x+side*22;
@@ -630,11 +636,31 @@
       c.fillStyle = pct <= .34 ? '#ff7a6b' : '#63d9c8';
       c.beginPath(); c.roundRect(x - 22, y + 2, 44 * pct, 6, 3); c.fill();
     }
-    function item(index, x, y, alpha = 1, mirror = false) {
-      if (mirror) { c.save(); c.translate(x, 0); c.scale(-1, 1); item(index, 0, y, alpha); c.restore(); return; }
+    function drawSheetCell(img, cols, idx, x, y, alpha = 1, mirror = false, size = ITEM) {
+      if (mirror) { c.save(); c.translate(x, 0); c.scale(-1, 1); drawSheetCell(img, cols, idx, 0, y, alpha, false, size); c.restore(); return; }
+      c.save();
       c.globalAlpha = alpha;
-      c.drawImage(images.furn, index % 5 * ITEM_PX, Math.floor(index / 5) * ITEM_PX, ITEM_PX, ITEM_PX, x - ITEM / 2, y - ITEM + 2, ITEM, ITEM);
-      c.globalAlpha = 1;
+      c.drawImage(img, (idx % cols) * ITEM_PX, Math.floor(idx / cols) * ITEM_PX, ITEM_PX, ITEM_PX, x - size / 2, y - size + 2, size, size);
+      c.restore();
+    }
+    function item(index, x, y, alpha = 1, mirror = false) {
+      drawSheetCell(images.furn, 5, index, x, y, alpha, mirror, ITEM);
+    }
+    function drawFurn4(id, x, y, rot = 0, alpha = 1, cat = '') {
+      const r = ((rot || 0) % 4 + 4) % 4;
+      if (id === 'f_counter') {
+        if (images.outdoor?.complete && images.outdoor.naturalWidth) {
+          drawSheetCell(images.outdoor, 4, r >= 2 ? 1 : 0, x, y + 6, alpha, r === 1 || r === 2, 162);
+          return;
+        }
+        drawCounter(x, y, rot);
+        return;
+      }
+      if (r >= 2 && FURN_BACK[id] !== undefined && images.furnBack?.complete && images.furnBack.naturalWidth) {
+        drawSheetCell(images.furnBack, 4, FURN_BACK[id], x, y, alpha, r === 3, ITEM);
+        return;
+      }
+      item(FURN[id], x, y, alpha, cat !== 'table' && r % 2 === 1);
     }
     function puff(x, y, age, k) {
       c.globalAlpha = Math.sin(age * Math.PI) * .55; c.fillStyle = '#fff8ea';
@@ -728,6 +754,16 @@
       shadow(x, y + 4, 24);
       const r = ((rot || 0) % 4 + 4) % 4;
       const backView = r >= 2;
+      if (OUTDOOR_ART[id] && images.outdoor?.complete && images.outdoor.naturalWidth) {
+        const [frontIdx, backIdx] = OUTDOOR_ART[id];
+        drawSheetCell(images.outdoor, 4, backView ? backIdx : frontIdx, x, y + 10, alpha, r % 2 === 1, 128);
+        return;
+      }
+      if (FURN[id] !== undefined) {
+        drawFurn4(id, x, y + 10, r, alpha, 'decor');
+        if (GLOW[id]) halo(x, y - 34, 52, GLOW[id], .22);
+        return;
+      }
       const dir = (r % 2 === 0) ? 1 : -1;
       const shearY = dir * 0.44;
       c.save();
@@ -967,16 +1003,17 @@
         if (!rug) blocked.add(node.y * COLS + node.x);
         objects.push({ z: rug ? -1 : node.x + node.y + 1, draw() {
           if (node.id === 'f_counter') {
-            drawCounter(p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0);
+            if (images.outdoor?.complete && images.outdoor.naturalWidth) {
+              shadow(p.x, p.y + 6, 40);
+              drawFurn4('f_counter', p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, 'counter');
+            } else {
+              drawCounter(p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0);
+            }
             return;
           }
           if (!rug) shadow(p.x, p.y + 4, 36);
           const fRot = ((node.rot || 0) % 4 + 4) % 4;
-          item(index, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat !== 'table' && (fRot === 1 || fRot === 2));
-          if (!rug && def.cat !== 'table' && fRot >= 2) {
-            c.fillStyle = 'rgba(22,16,28,0.22)';
-            c.beginPath(); c.ellipse(p.x, p.y - 16, 20, 12, 0, 0, Math.PI * 2); c.fill();
-          }
+          drawFurn4(node.id, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), fRot, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat);
           if (GLOW[node.id]) halo(p.x, p.y - 42, 58, GLOW[node.id], .2 + .07 * Math.sin(5 * t + p.x));
         } });
       }
@@ -1008,6 +1045,21 @@
           .filter(([x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS);
         if (avoid) { const seat = ([x, y]) => x === gx + avoid[0] && y === gy + avoid[1]; open.sort((a, b) => seat(a) - seat(b)); }
         return open.find(([x, y]) => !blocked.has(y * COLS + x)) || open[0];
+      }
+      // Closest open adjacent tile on any of the 4 sides of a target (used by waiters picking up food from stoves).
+      function nearestBeside(gx, gy, from) {
+        const open = [[gx, gy - 1], [gx + 1, gy], [gx - 1, gy], [gx, gy + 1]]
+          .filter(([x, y]) => usable(x, y));
+        if (!open.length) return beside(gx, gy);
+        const cur = inside(from);
+        if (open.some(([x, y]) => x === cur[0] && y === cur[1])) return cur;
+        let best = open[0], bestLen = Infinity;
+        for (const tile of open) {
+          const p = route(cur, tile, blocked);
+          const len = p.length ? p.length : Infinity;
+          if (len < bestLen) { bestLen = len; best = tile; }
+        }
+        return best;
       }
 
       const dg = DG = doorGeom(COLS, ROWS, front);
@@ -1156,7 +1208,7 @@
             const table=tables[del];
             if (table && st.job?.phase === 'delivering') {
               if (a.pickedJob !== st.job) {
-                gTile = stove ? beside(stove.x, stove.y) : [1, 1];
+                gTile = stove ? nearestBeside(stove.x, stove.y, a) : [1, 1];
                 gTag = 'pickup';
                 faceGoal = stove ? [stove.x, stove.y] : null;
               } else {
@@ -1196,7 +1248,8 @@
           a.walk += dt * 13;
           if (reached && idlePost) { [a.back, a.flip] = POST_FACING[idlePost.rot || 0]; }
           if (reached && faceGoal) { faceTarget(a, faceGoal[0], faceGoal[1]); }
-          if (reached && gTag === 'pickup' && st.job?.phase === 'delivering') {
+          const adjacentStove = stove && !outside(a) && (Math.abs(Math.round(a.x) - stove.x) + Math.abs(Math.round(a.y) - stove.y) === 1);
+          if ((reached || adjacentStove) && gTag === 'pickup' && st.job?.phase === 'delivering') {
             a.pickedJob = st.job;
             dishPickedUp = true;
           }
@@ -1493,8 +1546,11 @@
         } else if (kind === 'outdoor') {
           drawOutdoorItem(id, air.x, air.y + 8, rot || 0, 1);
         } else if (kind === 'floor') {
-          if (id === 'f_counter') drawCounter(air.x, air.y + 9, rot || 0);
-          else { shadow(air.x, air.y + 4, 38); item(FURN[id], air.x, air.y + 9, 1, st.furnitureMap[id].cat !== 'table' && rot % 2 === 1); }
+          if (id === 'f_counter') {
+            if (images.outdoor?.complete && images.outdoor.naturalWidth) { shadow(air.x, air.y + 4, 38); drawFurn4('f_counter', air.x, air.y + 9, rot || 0, 1, 'counter'); }
+            else drawCounter(air.x, air.y + 9, rot || 0);
+          }
+          else { shadow(air.x, air.y + 4, 38); drawFurn4(id, air.x, air.y + 9, rot || 0, 1, st.furnitureMap[id].cat); }
         }
         else {
           const art = ART[id], w = art.wide > 1 ? 95 : 52;

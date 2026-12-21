@@ -57,7 +57,7 @@
     try { body = JSON.parse(doc.cardJson); } catch { return null; }
     if (!body || typeof body !== 'object') return null;
     const floorIdx = int(body.floor, 0, D.FLOORS.length - 1), fl = D.FLOORS[floorIdx];
-    const furn = new Set(D.FURNITURE.map(f => f.id)), wallIds = new Set(D.WALL_ITEMS.map(x => x.id)), outIds = new Set(D.OUTDOOR_ITEMS.map(x => x.id));
+    const furn = new Set(D.FURNITURE.map(f => f.id)), wallIds = new Set(D.WALL_ITEMS.map(x => x.id)), outIds = new Set([...D.OUTDOOR_ITEMS.map(x => x.id), ...D.FURNITURE.filter(x => x.outdoor).map(x => x.id)]);
     const on = (n, cols, rows) => n && Number.isInteger(n.x) && Number.isInteger(n.y) && n.x >= 0 && n.y >= 0 && n.x < cols && n.y < rows;
     const layout = (Array.isArray(body.layout) ? body.layout : []).filter(n => on(n, fl.cols, fl.rows) && furn.has(n.id))
       .map((n, i) => ({ uid: 'v' + i, id: n.id, x: n.x, y: n.y, rot: int(n.rot, 0, 3) }));

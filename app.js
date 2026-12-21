@@ -180,7 +180,7 @@
     const stMatch = D.FRONT_STYLES.find(s => s.id === fr.styleId) || D.FRONT_STYLES.find(s => s.style === fr.style) || D.FRONT_STYLES[0];
     fr.styleId = stMatch.id; fr.style = stMatch.style;
     if (!fr.ownedStyles.includes(fr.styleId)) fr.ownedStyles.push(fr.styleId);
-    fr.items = fr.items.filter(n => D.OUTDOOR_ITEMS.some(x => x.id === n.id) && Number.isInteger(n.x) && Number.isInteger(n.y));
+    fr.items = fr.items.filter(n => (D.OUTDOOR_ITEMS.some(x => x.id === n.id) || D.FURNITURE.some(x => x.id === n.id && x.outdoor)) && Number.isInteger(n.x) && Number.isInteger(n.y));
     if (fr.sign) {
       fr.inv.o_sign = (fr.inv.o_sign || 0) + 1;
       delete fr.sign;
@@ -3859,10 +3859,12 @@
   const postAt = at => typeof at[0] === 'number' ? Object.entries(state.posts || {}).find(([, p]) => p && p.x === at[0] && p.y === at[1]) : null;
   const wallFree = (side, slot, id, except) => slot >= 0 && slot + wideOf(id) <= wallLength(side)
     && !state.walls.items.some(n => n !== except && n.side === side && slot < n.slot + wideOf(n.id) && n.slot < slot + wideOf(id));
+  const getOutdoorDef = id => D.OUTDOOR_ITEMS.find(x => x.id === id) || D.FURNITURE.find(x => x.id === id && x.outdoor);
+  const isOutdoorFurn = id => !!D.FURNITURE.find(x => x.id === id && x.outdoor);
   function getFrontLureBonus() {
     const fr = state.front || {};
     const stDef = D.FRONT_STYLES.find(s => s.id === fr.styleId) || D.FRONT_STYLES[0];
-    const itemsLure = (fr.items || []).reduce((sum, n) => sum + (D.OUTDOOR_ITEMS.find(x => x.id === n.id)?.lure || 0), 0);
+    const itemsLure = (fr.items || []).reduce((sum, n) => sum + (getOutdoorDef(n.id)?.lure || 0), 0);
     return Math.min(0.65, (stDef?.lure || 0) + itemsLure);
   }
   function outdoorTiles() {
@@ -3894,6 +3896,7 @@
       } else {
         const alt = outdoorTiles().find(t => !kept.some(k => k.x === t.x && k.y === t.y));
         if (alt) { n.x = alt.x; n.y = alt.y; kept.push(n); }
+        else if (isOutdoorFurn(n.id)) state.furnitureInv[n.id] = (state.furnitureInv[n.id] || 0) + 1;
         else fr.inv[n.id] = (fr.inv[n.id] || 0) + 1;
       }
     }
@@ -3929,8 +3932,8 @@
   }
 
   // The piece stands in the diner at once and stays selected. Later changes are kept as soon as they fit.
-  function startDraft(id) {
-    const out = id.startsWith('o_'), wall = id.startsWith('w_');
+  function startDraft(id, asOutdoor = id.startsWith('o_') || (buildTab === 'front' && isOutdoorFurn(id))) {
+    const out = asOutdoor, wall = id.startsWith('w_');
     let spot;
     if (out) spot = outdoorTiles().find(p => outdoorFree(p.x, p.y));
     else if (wall) spot = ['R', 'L'].flatMap(side => Array.from({ length: wallLength(side) }, (_, slot) => ({ side, slot }))).find(p => wallFree(p.side, p.slot, id));
@@ -3943,7 +3946,9 @@
     if (out) {
       const fl = D.FLOORS[state.floor];
       const initRot = (spot.y === fl.rows && spot.x < fl.cols) ? 1 : 0;
-      state.front.inv[id]--; state.front.items.push(node = { uid: state.nextUid++, id, ...spot, rot: initRot });
+      if (isOutdoorFurn(id)) state.furnitureInv[id]--;
+      else state.front.inv[id]--;
+      state.front.items.push(node = { uid: state.nextUid++, id, ...spot, rot: initRot });
     }
     else if (wall) { state.walls.inv[id]--; state.walls.items.push(node = { id, ...spot }); }
     else { state.furnitureInv[id]--; state.layout.push(node = { uid: state.nextUid++, id, ...spot, rot: 0 }); advanceDailyQuest('place_furniture', 1); }
@@ -3952,11 +3957,12 @@
     return true;
   }
   function select(node) {
-    draft = node && (node.id?.startsWith('o_') ? { kind: 'outdoor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node }
+    const isOutNode = !!node && (node.id?.startsWith('o_') || (state.front?.items || []).includes(node));
+    draft = node && (isOutNode ? { kind: 'outdoor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node }
       : node.side ? { kind: 'wall', id: node.id, side: node.side, slot: node.slot, from: node }
       : { kind: 'floor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node });
     if (node) {
-      const cat = node.id?.startsWith('o_') ? 'front' : node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id)?.cat;
+      const cat = isOutNode ? 'front' : node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id)?.cat;
       buildTab = cat === 'counter' ? 'decor' : (cat || 'table');
       buildPick = node.id;
     }
@@ -3990,7 +3996,11 @@
     }
     const { kind, id, from } = draft;
     if (id === 'f_counter') { toast('收银柜台是必放家具，不可收回'); return; }
-    if (kind === 'outdoor') { state.front.items = state.front.items.filter(n => n !== from); state.front.inv[id] = stockOf(id) + 1; }
+    if (kind === 'outdoor') {
+      state.front.items = state.front.items.filter(n => n !== from);
+      if (isOutdoorFurn(id)) state.furnitureInv[id] = stockOf(id) + 1;
+      else state.front.inv[id] = stockOf(id) + 1;
+    }
     else if (kind === 'floor') { state.layout = state.layout.filter(n => n !== from); state.furnitureInv[id] = stockOf(id) + 1; }
     else { state.walls.items = state.walls.items.filter(n => n !== from); state.walls.inv[id] = stockOf(id) + 1; }
     if (stationDefs.has(id)) refitOrders();
@@ -4115,9 +4125,13 @@
     if (buildTab === 'front') {
       const f = state.front;
       const usedOut = id => (f.items || []).filter(n => n.id === id).length;
-      const outGridHtml = `<div class="sub-head" style="margin-top:2px;">店外地面摆设（可拖放到门前街边）</div><div class="build-grid">${D.OUTDOOR_ITEMS.map(item => {
+      const outdoorFurns = D.FURNITURE.filter(f => f.outdoor);
+      const outGridHtml = `<div class="sub-head" style="margin-top:2px;">店外地面摆设（含招牌与盆栽，可拖放到门前街边）</div><div class="build-grid">${D.OUTDOOR_ITEMS.map(item => {
         const n = stockOf(item.id);
         return `<button class="build-card ${buildPick === item.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${item.id}"><span style="font-size:30px;line-height:1.3;">${item.ico}</span><b>${item.name}</b><small>${n ? '可放 ' + n : COIN + item.cost}</small></button>`;
+      }).join('')}${outdoorFurns.map(f => {
+        const n = stockOf(f.id);
+        return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${furnitureIcon(f)}<b>${f.name}</b><small>${n ? '可放 ' + n : COIN + f.goldCost}</small></button>`;
       }).join('')}</div>`;
       const styleChoices = `<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices">${D.FRONT_STYLES.map(s => {
         const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
@@ -4160,10 +4174,15 @@
       });
 
       const pickedOut = D.OUTDOOR_ITEMS.find(x => x.id === buildPick);
+      const pickedFurn = !pickedOut ? outdoorFurns.find(x => x.id === buildPick) : null;
       if (pickedOut) {
         const ok = state.gold >= pickedOut.cost;
         info.innerHTML = `<div><b>${pickedOut.name}</b> · 已放 ${usedOut(pickedOut.id)} · ${pickedOut.desc}<br><small>${COIN}${pickedOut.cost}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>购买</button>`;
-        $('buildGet').onclick = () => { if (buyOutdoorItem(pickedOut)) startDraft(pickedOut.id); };
+        $('buildGet').onclick = () => { if (buyOutdoorItem(pickedOut)) startDraft(pickedOut.id, true); };
+      } else if (pickedFurn) {
+        const ok = canCraft(pickedFurn);
+        info.innerHTML = `<div><b>${pickedFurn.name}</b> · 店外已放 ${usedOut(pickedFurn.id)} · 招客 +${Math.round((pickedFurn.lure || 0) * 100)}%<br><small>${craftText(pickedFurn)}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>制作</button>`;
+        $('buildGet').onclick = () => { if (craftFurniture(pickedFurn)) startDraft(pickedFurn.id, true); };
       } else {
         info.innerHTML = `<b>街边门面</b> · 总招客加成 <b>+${Math.round(getFrontLureBonus() * 100)}%</b> · 店外装饰摆放在地面，可拖动/转向/收回`;
       }
