@@ -96,7 +96,7 @@
     canvas.width = W * SCALE;
     const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let stopped = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '';
-    const actors = new Map(), leaving = [], crowd = [], view = [0, W];
+    const actors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
     let returning = false;
     const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
 
@@ -314,6 +314,41 @@
       g.addColorStop(0, color); g.addColorStop(1, 'transparent');
       c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore();
     }
+    function drawCounter(x, y, rot) {
+      shadow(x, y + 6, 40);
+      c.save(); c.translate(x, y + 6);
+      if (rot % 2 === 1) c.scale(-1, 1);
+      c.lineWidth = 2.5; c.lineJoin = 'round'; c.strokeStyle = '#4a2c22';
+      // Isometric wooden counter base
+      c.fillStyle = '#8b573c';
+      c.beginPath(); c.moveTo(-42, -16); c.lineTo(0, 6); c.lineTo(42, -16); c.lineTo(42, -46); c.lineTo(0, -24); c.lineTo(-42, -46); c.closePath();
+      c.fill(); c.stroke();
+      // Counter top
+      c.fillStyle = '#d9a066';
+      c.beginPath(); c.moveTo(0, -68); c.lineTo(44, -46); c.lineTo(0, -24); c.lineTo(-44, -46); c.closePath();
+      c.fill(); c.stroke();
+      // Cash register
+      c.fillStyle = '#5c6b73';
+      c.beginPath(); c.roundRect(-12, -62, 24, 16, 4); c.fill(); c.stroke();
+      c.fillStyle = '#84e8b4'; c.fillRect(-7, -58, 14, 6);
+      c.restore();
+    }
+    function drawDirtyPlates(x, y) {
+      c.save(); c.lineWidth = 2; c.strokeStyle = '#4a2c22';
+      for (const [dx, dy, r] of [[-7, 2, 10], [8, 0, 9], [1, -4, 8]]) {
+        c.fillStyle = '#d6cdb8';
+        c.beginPath(); c.ellipse(x + dx, y + dy, r, r * .55, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+      c.fillStyle = '#8bc34a';
+      c.beginPath(); c.arc(x + Math.sin(t * 6) * 10, y - 14 + Math.cos(t * 5) * 4, 2.5, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+    function drawMiniPatience(x, y, left, max) {
+      const pct = Math.max(0, Math.min(1, left / Math.max(1, max)));
+      c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - 24, y, 48, 10, 5); c.fill();
+      c.fillStyle = pct <= .34 ? '#ff7a6b' : '#63d9c8';
+      c.beginPath(); c.roundRect(x - 22, y + 2, 44 * pct, 6, 3); c.fill();
+    }
     function item(index, x, y, alpha = 1, mirror = false) {
       if (mirror) { c.save(); c.translate(x, 0); c.scale(-1, 1); item(index, 0, y, alpha); c.restore(); return; }
       c.globalAlpha = alpha;
@@ -484,19 +519,30 @@
 
       const layout = st.layout || [], tables = [], blocked = new Set();
       const stove = st.station;
+      const counter = layout.find(n => n.id === 'f_counter');
       for (const node of layout) {
         if (flying && node.uid === 'draft') continue;
         const index = FURN[node.id], def = st.furnitureMap[node.id];
         if (index === undefined || !def) continue;
         const p = px(node.x + .5, node.y + .5), rug = node.id === 'f_carpet_rug';
-        if (def.cat === 'table') tables.push({ gx: node.x, gy: node.y, top: TOP[index], rot: node.rot || 0 });
+        if (def.cat === 'table') tables.push({ gx: node.x, gy: node.y, top: TOP[index] || 44, rot: node.rot || 0 });
         if (!rug) blocked.add(node.y * COLS + node.x);
         objects.push({ z: rug ? -1 : node.x + node.y + 1, draw() {
+          if (node.id === 'f_counter') {
+            drawCounter(p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0);
+            return;
+          }
           if (!rug) shadow(p.x, p.y + 4, 36);
           item(index, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat !== 'table' && node.rot % 2 === 1);
           if (GLOW[node.id]) halo(p.x, p.y - 42, 58, GLOW[node.id], .2 + .07 * Math.sin(5 * t + p.x));
         } });
       }
+      const dirtySet = new Set(st.dirtyTables || []);
+      tables.forEach((tb, ti) => {
+        if (!dirtySet.has(ti)) return;
+        const p = px(tb.gx + .5, tb.gy + .5);
+        objects.push({ z: tb.gx + tb.gy + 1.03, draw: () => drawDirtyPlates(p.x, p.y - tb.top + 6) });
+      });
       const nowKey = JSON.stringify(layout.map(n => [n.id, n.x, n.y, n.rot]));
       const moved = nowKey !== layoutKey; layoutKey = nowKey;
 
@@ -532,22 +578,24 @@
       if (!st.editMode) {
         const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
         const table = tables[del];
-        const goal = table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
-        const goalKey = goal + (table ? 'd' : 's');
+        const counterGoal = counter ? beside(counter.x, counter.y) : [COLS - 1, 0];
+        const bossAtCounter = st.hasFullStaff || (st.checkoutQueue?.length > 0 && !table);
+        const goal = bossAtCounter ? counterGoal : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
+        const goalKey = goal + (bossAtCounter ? 'c' : table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
         chef.walk = (chef.walk || 0) + dt * 15;
         const home = still && !table;
         if (home) returning = false;
-        on.kitchenFrame(home, stove);
-        const busy = home && st.job?.phase === 'cooking';
-        let carrying = !!table;
+        on.kitchenFrame(home || st.hasFullStaff, stove);
+        const busy = !st.hasFullStaff && home && !bossAtCounter && st.job?.phase === 'cooking';
+        let carrying = !st.hasFullStaff && !!table;
         if (still) { chef.back = false; chef.flip = table ? goal[0] > table.gx : false; }
-        if (home && stove) { // Face the equipment even between orders.
+        if (home && stove && !bossAtCounter) { // Face the equipment even between orders.
           const dx = stove.x - goal[0], dy = stove.y - goal[1];
           chef.back = dx < 0 || dy < 0; chef.flip = dx < 0 || dy > 0;
         }
-        if (busy && stove) {
+        if ((busy || (st.hasFullStaff && st.job?.phase === 'cooking')) && stove) {
           const p = px(stove.x + .5, stove.y + .5);
           objects.push({ z: stove.x + stove.y + 1.02, draw() {
             halo(p.x, p.y - 52, 46, '#ff8a2c', .34 + .16 * Math.sin(t * 13));
@@ -555,6 +603,71 @@
           } });
         }
         objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy, home && !busy) });
+
+        // Hired staff sprites (chefs & waiters; off-duty staff walk out the door)
+        const staffList = st.staff || [];
+        const activeUids = new Set(staffList.map(e => e.uid));
+        for (const [uid] of staffActors) if (!activeUids.has(uid)) staffActors.delete(uid);
+        const thinkIdx = (st.seats || []).findIndex(s => s?.phase === 'thinking');
+        const dirtyIdx = (st.dirtyTables || [])[0];
+        for (const emp of staffList) {
+          let a = staffActors.get(emp.uid);
+          if (!a) {
+            a = { x: COLS + WALK, y: DOOR, id: emp.spriteId || 5, path: [], walk: 0, back: false, flip: false, goal: '' };
+            staffActors.set(emp.uid, a);
+          }
+          let gTile = null, gTag = 'off';
+          if (!emp.onDuty) {
+            gTile = [COLS + WALK, DOOR];
+            gTag = 'off';
+          } else if (emp.role === 'chef') {
+            gTile = stove ? beside(stove.x, stove.y) : [1, 1];
+            gTag = 'cook';
+          } else {
+            if (table) { gTile = beside(table.gx, table.gy, table.seat); gTag = 'del'; }
+            else if (dirtyIdx !== undefined && tables[dirtyIdx]) { gTile = beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy); gTag = 'clean'; }
+            else if (thinkIdx >= 0 && tables[thinkIdx]) { gTile = beside(tables[thinkIdx].gx, tables[thinkIdx].gy, tables[thinkIdx].seat); gTag = 'greet'; }
+            else { gTile = counter ? beside(counter.x, counter.y) : [2, 2]; gTag = 'idle'; }
+          }
+          const gKey = gTile.join(',') + gTag;
+          if (moved || a.goal !== gKey) {
+            a.goal = gKey;
+            a.path = emp.onDuty
+              ? (outside(a) ? [...route([COLS - 1, Math.floor(DOOR)], gTile, blocked)] : route(inside(a), gTile, blocked))
+              : [...(outside(a) ? [] : route(inside(a), [COLS - 1, Math.floor(DOOR)], blocked)), { x: COLS + WALK + 2, y: DOOR }];
+          }
+          const reached = advance(a, dt * 3.8);
+          a.walk += dt * 13;
+          if (emp.onDuty || !reached) {
+            const actChef = emp.role === 'chef' && reached && st.job?.phase === 'cooking';
+            objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, emp.role === 'waiter' && gTag === 'del', actChef, reached && !actChef) });
+          }
+        }
+
+        // Outdoor Queue on sidewalk
+        const qList = st.queue || [];
+        qList.forEach((q, qi) => {
+          const qx = COLS + WALK + 0.3, qy = DOOR + 0.9 + qi * 0.72;
+          const qa = { x: qx, y: qy, id: q.isDark ? DARK : GUESTS[qi % GUESTS.length], back: true, flip: false, walk: 0 };
+          const qp = px(qx, qy);
+          objects.push({ z: qx + qy, draw: () => person(qa, false, false, false, false, true) });
+          labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax));
+        });
+
+        // Checkout Queue at Counter
+        const coList = st.checkoutQueue || [];
+        coList.forEach((co, ci) => {
+          const ct = counter ? beside(counter.x, counter.y) : [COLS - 1, 1];
+          const cx = ct[0] + 0.4 + ci * 0.35, cy = ct[1] + 0.6 + ci * 0.35;
+          const ca = { x: cx, y: cy, id: co.isDark ? DARK : GUESTS[ci % GUESTS.length], back: true, flip: false, walk: 0 };
+          const cp = px(cx, cy);
+          objects.push({ z: cx + cy, draw: () => person(ca, false, false, false, false, true) });
+          labels.push(() => {
+            drawMiniPatience(cp.x, cp.y - 122, co.patienceLeft, co.patienceMax);
+            c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+            c.fillText('💰', cp.x, cp.y - 130);
+          });
+        });
 
         const seats = st.seats || [];
         for (const [i, a] of actors) if (a.seat !== seats[i] || !tables[i]) {
@@ -593,12 +706,17 @@
             if (waiting) a.said = (a.said || 0) + dt;                    // the call comes with the order, not with sitting down
             if (waiting && a.said < 2.8) orders.push([head.x, head.y - 134, seat.dishName]);
             if (seat.phase === 'thinking' && seat.elapsed > 0) labels.push(() => ponder(head.x, head.y - 124));
-            if (seat.phase === 'eating') objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 6) });
-            else if (seat.phase === 'cooking') labels.push(() => {
-              const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax))), x = head.x - 30, y = head.y - 126;
-              c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x, y, 60, 12, 6); c.fill();
-              c.fillStyle = pct < .3 ? '#ff7a6b' : '#63d9c8';
-              c.beginPath(); c.roundRect(x + 2.5, y + 2.5, 55 * pct, 7, 3.5); c.fill();
+            if (seat.phase === 'eating') {
+              objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 6) });
+              if (seat.tasteResult && seat.elapsed < 3) {
+                labels.push(() => {
+                  c.font = 'bold 26px sans-serif'; c.textAlign = 'center';
+                  c.fillText(seat.tasteResult === 'love' ? '❤️' : '💔', head.x, head.y - 126);
+                });
+              }
+            }
+            else if (seat.phase === 'cooking' || seat.phase === 'delivering') labels.push(() => {
+              drawMiniPatience(head.x, head.y - 126, seat.patienceLeft, seat.patienceMax);
             });
           }
         }
@@ -631,7 +749,10 @@
       objects.sort((a, b) => a.z - b.z).forEach(o => o.draw());
       if (flying) {
         const { kind, id, side, rot } = st.draft;
-        if (kind === 'floor') { shadow(air.x, air.y + 4, 38); item(FURN[id], air.x, air.y + 9, 1, st.furnitureMap[id].cat !== 'table' && rot % 2 === 1); }
+        if (kind === 'floor') {
+          if (id === 'f_counter') drawCounter(air.x, air.y + 9, rot || 0);
+          else { shadow(air.x, air.y + 4, 38); item(FURN[id], air.x, air.y + 9, 1, st.furnitureMap[id].cat !== 'table' && rot % 2 === 1); }
+        }
         else {
           const art = ART[id], w = art.wide > 1 ? 95 : 52;
           c.save(); c.transform(1, side === 'L' ? -.5 : .5, 0, 1, air.x + (art.wide > 1 ? side === 'L' ? -25 : 25 : 0), air.y);

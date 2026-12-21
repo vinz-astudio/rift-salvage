@@ -118,8 +118,34 @@
     { id: 'f_aquarium',      name: '荧光水母生态缸', ico: '🪼', cat: 'decor', goldCost: 580, craftCost: { broken_glass: 3, acid_jelly: 1, old_battery: 1 }, patienceBonus: 0.14, speedBonus: 0, repBonus: 2, color: '#4b5ec7', bonusText: '耐心-14%耗 · 名声+2' },
     { id: 'f_trophy_shelf',  name: '料理奖杯陈列架', ico: '🏆', cat: 'decor', goldCost: 460, craftCost: { j_wood_plank: 2, porcelain_plate: 2 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 3, color: '#c7973e', bonusText: '名声+3' },
     { id: 'f_holo_menu',     name: '全息投影菜单牌', ico: '📽️', cat: 'decor', goldCost: 490, craftCost: { scrap_wire: 2, old_battery: 2 }, patienceBonus: 0.08, speedBonus: 0.05, repBonus: 2, color: '#4bc7b5', bonusText: '出餐+5% · 耐心-8%耗' },
-    { id: 'f_carpet_rug',    name: '拼布防尘地毯', ico: '🧶', cat: 'decor', goldCost: 190,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#8f4754', bonusText: '耐心-8%耗' }
+    { id: 'f_carpet_rug',    name: '拼布防尘地毯', ico: '🧶', cat: 'decor', goldCost: 190,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#8f4754', bonusText: '耐心-8%耗' },
+    { id: 'f_counter',       name: '收银柜台',     ico: '🧾', cat: 'counter', required: true, goldCost: 0, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, color: '#9c6b45', bonusText: '自带必放家具 · 结账与发薪柜台（不可收回）' }
   ];
+
+  const STAFF_TEMPLATES = [
+    { id: 'chef_ash',    role: 'chef',   name: '阿灰',     ico: '👨‍🍳', skill: 1, wage: 40,  hireFee: 80,  spriteId: 5,  desc: '新手废土厨工，能稳定处理基础菜品。' },
+    { id: 'chef_iron',   role: 'chef',   name: '铁锅老周', ico: '🍳', skill: 3, wage: 85,  hireFee: 170, spriteId: 6,  desc: '火候老练，能满足小有名气小馆的食客期待。' },
+    { id: 'chef_ember',  role: 'chef',   name: '余烬艾琳', ico: '🔥', skill: 5, wage: 150, hireFee: 300, spriteId: 7,  desc: '裂隙人气厨师，擅长多步繁复料理。' },
+    { id: 'chef_neon',   role: 'chef',   name: '霓虹大师', ico: '⚛️', skill: 7, wage: 240, hireFee: 480, spriteId: 8,  desc: '旧世名厨传人，能镇住挑剔的次元食客。' },
+    { id: 'chef_rift',   role: 'chef',   name: '星尘主厨', ico: '🌟', skill: 9, wage: 360, hireFee: 720, spriteId: 9,  desc: '末日米其林级传奇主厨，厨艺深不可测。' },
+    { id: 'waiter_pip',  role: 'waiter', name: '跑腿小皮', ico: '🏃', skill: 1, greetBonus: 4,  wage: 30,  hireFee: 60,  spriteId: 10, desc: '勤快送餐收桌，招呼客人延长 4 秒耐心。' },
+    { id: 'waiter_mina', role: 'waiter', name: '笑脸米娜', ico: '💁', skill: 2, greetBonus: 6,  wage: 65,  hireFee: 130, spriteId: 11, desc: '亲和力十足，招呼客人延长 6 秒耐心。' },
+    { id: 'waiter_gear', role: 'waiter', name: '齿轮阿凯', ico: '🤖', skill: 3, greetBonus: 8,  wage: 115, hireFee: 230, spriteId: 12, desc: '高速穿梭传菜与清理，招呼延长 8 秒耐心。' },
+    { id: 'waiter_luna', role: 'waiter', name: '夜莺露娜', ico: '🌙', skill: 4, greetBonus: 10, wage: 185, hireFee: 370, spriteId: 13, desc: '资深侍应领班，招呼延长 10 秒耐心。' },
+    { id: 'waiter_zero', role: 'waiter', name: '零号管家', ico: '🎩', skill: 5, greetBonus: 12, wage: 280, hireFee: 560, spriteId: 15, desc: '旧世皇家管家，招呼延长 12 秒耐心。' }
+  ];
+
+  function getExpectedChefSkill(rep) {
+    if (rep < 40) return 1;
+    if (rep < 80) return 2;
+    if (rep < 140) return 3;
+    if (rep < 220) return 4;
+    if (rep < 320) return 5;
+    return Math.min(10, 6 + Math.floor((rep - 320) / 80));
+  }
+  function getQueuePatienceSec(rep) {
+    return Math.round(14 + Math.min(60, (rep || 0) * 0.25));
+  }
 
   const DAILY_QUEST_TEMPLATES = [
     { id: 'dq_scan',    type: 'explore_scan',    title: '废土巡逻扫描',   desc: '完成 3 次 AR 探索扫描', target: 3, rewardGold: 90,  rewardXp: 35, rewardEnergy: 2 },
@@ -451,7 +477,7 @@
     return Math.max(.2, 1 - (level - 1) * .08);
   }
   function patienceSeconds(steps, level) {
-    return getCookSeconds(steps, chefSpeed(level));
+    return getCookSeconds(steps, chefSpeed(level)) + 3;
   }
   // Reputation alone must not let a poor dish sell for any price.
   function getDishMaxPrice(dish) {
@@ -593,11 +619,12 @@
   }
 
   global.RIFT_DATA = {
-    TIERS, ITEMS, UTENSILS, FURNITURE, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     FLOORS, WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
+    getExpectedChefSkill, getQueuePatienceSec,
     normalizeShape, rotateShape, flipShape, shapeBounds,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };

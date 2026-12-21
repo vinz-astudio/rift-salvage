@@ -64,6 +64,7 @@
     discoveredMerchants: [],
     furnitureInv: { f_scrap_table: 1 },
     layout: [
+      { uid: 100, id: 'f_counter', x: 3, y: 0, rot: 0 },
       { uid: 101, id: 'f_scrap_table', x: 0, y: 2 },
       { uid: 102, id: 'f_scrap_table', x: 2, y: 2 },
       { uid: 103, id: 'f_barrel_stove', x: 1, y: 0 }
@@ -73,6 +74,11 @@
     daily: { date: '', quests: [] },
     upgrades: { chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 },
     seats: [null, null, null, null, null, null, null, null],
+    staff: [],
+    dirtyTables: [],
+    queue: [],
+    checkoutQueue: [],
+    lastStaffMin: 0,
     events: [],
     autoGatherSec: 0,
     seenAt: 0,              // last second the diner was run, by the real clock
@@ -111,7 +117,7 @@
     const y = Math.floor(index / cols) * 100 / 3;
     return `<span aria-hidden="true" class="game-sprite${furniture?' furniture':''}" style="--pos:${x}% ${y}%"></span>`;
   }
-  const furnitureIcon = f => artIcon(D.FURNITURE.indexOf(f), true);
+  const furnitureIcon = f => f?.id === 'f_counter' ? '<span aria-hidden="true" style="font-size:28px;line-height:1;">🧾</span>' : artIcon(D.FURNITURE.indexOf(f), true);
   const threats = [
     { name: '裂齿兽', icon: artIcon(0), kind: '怪物', loss: 2, cat: 'meat', loot: '肉类', goldLoss: '被咬伤，医药费', itemLoss: '叼走了' },
     { name: '噬粮蜂群', icon: artIcon(1), kind: '生物', loss: 3, cat: 'plant', loot: '菌植', goldLoss: '被蜇伤，医药费', itemLoss: '吃掉了' },
@@ -151,6 +157,20 @@
     for (const d of save.dishes || []) {
       const m = save.menu?.[d.id];
       if (m) m.price = Math.min(m.price, D.getDishMaxPrice(d));
+    }
+    if (!Array.isArray(save.staff)) save.staff = [];
+    if (!Array.isArray(save.dirtyTables)) save.dirtyTables = [];
+    if (!Array.isArray(save.queue)) save.queue = [];
+    if (!Array.isArray(save.checkoutQueue)) save.checkoutQueue = [];
+    if (!Number.isFinite(save.lastStaffMin)) save.lastStaffMin = 0;
+    if (!save.layout.some(n => n.id === 'f_counter')) {
+      const { cols, rows } = D.FLOORS[save.floor];
+      let spot = null;
+      for (let y = 0; y < rows && !spot; y++) for (let x = cols - 1; x >= 0 && !spot; x--) {
+        if (!save.layout.some(n => n.x === x && n.y === y)) spot = { x, y };
+      }
+      spot ||= { x: cols - 1, y: 0 };
+      save.layout.unshift({ uid: save.nextUid++, id: 'f_counter', x: spot.x, y: spot.y, rot: 0 });
     }
     const a = save.ambush;
     if (!a || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
@@ -282,12 +302,17 @@
   }
   function restoreExploration() {
     cancelAnimationFrame(capRaf);
+    cancelAnimationFrame(holeRaf);
     activeTarget = null;
     candidates = [];
+    riftHoles = [];
+    lockedHoleId = null;
+    if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
     mode = 'idle';
     if (state.ambush) return showAmbush();
     setScanPadVisible(true);
-    $('stageBox').innerHTML = '<div class="scan-hint">对准环境，探索物资或旅商</div>';
+    updateLensHud();
+    $('stageBox').innerHTML = '<div class="scan-hint">对准环境，点击下方「🔭 探索」扫描次元洞</div>';
   }
   function specialScan(level) {
     if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
@@ -696,6 +721,27 @@
     $('scanBar').hidden = !visible;
   }
 
+  let riftHoles = [], lockedHoleId = null, holeRaf = 0;
+  const arGyro = { active: false, yaw: 0, pitch: 0, baseYaw: 0, basePitch: 0, panYaw: 0, panPitch: 0 };
+  const angleDiff = (a, b) => ((a - b + 540) % 360) - 180;
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('deviceorientation', e => {
+      if (e.alpha == null || e.beta == null) return;
+      arGyro.active = true;
+      arGyro.yaw = e.alpha;
+      arGyro.pitch = e.beta;
+    });
+  }
+  function updateLensHud() {
+    const hud = $('arLensHud');
+    if (hud) hud.classList.toggle('hidden', !(mainMode === 'ar' && (mode === 'idle' || mode === 'holes')));
+  }
+  function curAimDelta() {
+    const dyaw = arGyro.active ? angleDiff(arGyro.yaw, arGyro.baseYaw) : 0;
+    const dpitch = arGyro.active ? Math.max(-45, Math.min(45, arGyro.pitch - arGyro.basePitch)) : 0;
+    return { yaw: dyaw + arGyro.panYaw, pitch: dpitch + arGyro.panPitch };
+  }
+
   function runScan(level = state.exploreLv) {
     if (mode === 'capture' || state.ambush) return;
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
@@ -703,53 +749,189 @@
     const lvDef = D.getExploreLevelDef(level);
     const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) return;
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
     const signal = preview || stableSignal(null, readSignal());
     preview = null;
     state.gold -= cost;
     updateHUD();
     advanceDailyQuest('explore_scan', 1);
-    if (Math.random() < lvDef.attack) {
-      state.ambush = { level, enemy: Math.floor(Math.random() * threats.length) };
-      saveState();
-      showAmbush();
-      cue('miss'); impact([40, 40, 60], true);
-      return;
-    }
     cancelAnimationFrame(capRaf);
+    cancelAnimationFrame(holeRaf);
+
     const pulse = $('scanPulse');
-    pulse.classList.remove('go'); void pulse.offsetWidth; pulse.classList.add('go');
+    if (pulse) { pulse.classList.remove('go'); void pulse.offsetWidth; pulse.classList.add('go'); }
+    const line = $('arScanLine');
+    if (line) { line.classList.remove('go'); void line.offsetWidth; line.classList.add('go'); }
     cue('scan'); impact([20, 20, 35]);
+
+    arGyro.baseYaw = arGyro.yaw;
+    arGyro.basePitch = arGyro.pitch;
+    arGyro.panYaw = 0;
+    arGyro.panPitch = 0;
 
     const odds = scanOdds(level, signal);
     const picked = new Set();
-
-    candidates = [0, 1, 2].map(() => {
+    const anchors = [
+      [0, -2],
+      [-19 + (Math.random() * 4 - 2), 8 + (Math.random() * 4 - 2)],
+      [20 + (Math.random() * 4 - 2), -7 + (Math.random() * 4 - 2)],
+      [-10 + (Math.random() * 4 - 2), -15 + (Math.random() * 4 - 2)]
+    ];
+    const holeCount = 3 + (Math.random() < 0.45 ? 1 : 0);
+    riftHoles = anchors.slice(0, holeCount).map(([ay, ap], idx) => {
+      const id = 'hole_' + Date.now() + '_' + idx;
+      if (Math.random() < lvDef.attack) {
+        const enemyIdx = Math.floor(Math.random() * threats.length);
+        const enemy = threats[enemyIdx];
+        const prof = ambushProfile(level);
+        return {
+          id, yaw: ay, pitch: ap, kind: 'ambush', level, enemyIdx,
+          cat: enemy.cat, tierInfo: prof.difficulty, color: prof.difficulty.color
+        };
+      }
+      if (Math.random() < 0.22) {
+        const mType = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
+        const mLv = 1 + Math.floor(Math.random() * Math.min(5, Math.max(1, level)));
+        const cat = mType.specialty === 'all' ? Object.keys(sceneIcons)[Math.floor(Math.random() * 5)] : mType.specialty;
+        const mTier = Math.min(5, mLv);
+        return {
+          id, yaw: ay, pitch: ap, kind: 'merchant', level,
+          cat, tierInfo: D.TIERS[mTier], color: '#f0a84b',
+          merchantTarget: { isMerchant: true, merchantType: mType, merchantLv: mLv, tInfo: { color: '#f0a84b', name: '次元旅商' } }
+        };
+      }
       const cat = sceneCategory(signal, Math.random());
       const wantTier = pickTierFromExplore(odds, Math.random() * 100);
       const itemId = pickItemFromCat(cat, wantTier, Math.floor(Math.random() * 1000000), picked);
       picked.add(itemId);
       const def = D.ITEMS[itemId];
-      return { isMerchant: false, level, itemId, tier: def.tier, def, tInfo: D.TIERS[def.tier] };
+      const tInfo = D.TIERS[def.tier];
+      return {
+        id, yaw: ay, pitch: ap, kind: 'item', level,
+        cat: def.cat, tierInfo: tInfo, color: tInfo.color,
+        itemTarget: { isMerchant: false, level, itemId, tier: def.tier, def, tInfo }
+      };
     });
 
-    // 24% chance: Traveling Merchant overrides one silhouette slot!
-    if (Math.random() < 0.24) {
-      const mIdx = Math.floor(Math.random() * 3);
-      const mType = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
-      const maxMLv = Math.min(5, Math.max(1, level));
-      const mLv = 1 + Math.floor(Math.random() * maxMLv);
-      candidates[mIdx] = {
-        isMerchant: true,
-        merchantType: mType,
-        merchantLv: mLv,
-        tInfo: { color: '#f0a84b', name: '次元旅商' }
-      };
-    }
-
+    lockedHoleId = null;
     saveState();
-    mode = 'pick';
+    mode = 'holes';
     setScanPadVisible(true);
-    renderSilhouetteCandidates();
+    updateLensHud();
+    mountRiftHoles();
+    renderHoleReadout(null);
+    renderRiftHolesLoop();
+  }
+
+  function mountRiftHoles() {
+    const layer = $('arHoleLayer');
+    if (!layer) return;
+    layer.innerHTML = riftHoles.map(h =>
+      `<div class="rift-hole" data-hid="${h.id}" style="--hc:${h.color};left:50%;top:46%;">🌀</div>`
+    ).join('');
+    layer.querySelectorAll('.rift-hole').forEach(el => {
+      el.onclick = () => {
+        const h = riftHoles.find(x => x.id === el.dataset.hid);
+        if (!h) return;
+        const aim = curAimDelta();
+        arGyro.panYaw += h.yaw - aim.yaw;
+        arGyro.panPitch += h.pitch - aim.pitch;
+      };
+    });
+  }
+
+  function renderHoleReadout(hole) {
+    const box = $('stageBox');
+    if (!riftHoles.length) {
+      box.innerHTML = `<div class="scan-hint">次元洞已全部探索，点击下方「🔭 探索」继续扫描</div>`;
+      return;
+    }
+    if (!hole) {
+      box.innerHTML = `<div class="scan-hint">移动镜头或拖动画面，将中心准星对准🌀次元洞（剩余 ${riftHoles.length} 个）</div>`;
+      return;
+    }
+    const catName = FILTER_CATS.find(x => x[0] === hole.cat)?.[1] || '未知';
+    const catIco = sceneIcons[hole.cat] || '❓';
+    box.innerHTML = `
+      <div class="hole-readout" style="--rc:${hole.color}">
+        <div style="font-size:13px;color:var(--muted);">中心准星锁定 · 侦测结果</div>
+        <div style="font-size:16px;font-weight:900;">${catIco} ${catName}反应 · <span style="color:${hole.color}">${hole.tierInfo.name} (${hole.tierInfo.tag})</span></div>
+        <button class="pill-btn amber" id="btnExploreHole">🔭 探索此次元洞</button>
+      </div>
+    `;
+    $('btnExploreHole').onclick = () => enterRiftHole(hole.id);
+  }
+
+  function enterRiftHole(holeId) {
+    const idx = riftHoles.findIndex(h => h.id === holeId);
+    if (idx < 0) return;
+    const hole = riftHoles.splice(idx, 1)[0];
+    lockedHoleId = null;
+    cancelAnimationFrame(holeRaf);
+    if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
+    if (hole.kind === 'ambush') {
+      state.ambush = { level: hole.level, enemy: hole.enemyIdx };
+      saveState();
+      showAmbush();
+      updateLensHud();
+      cue('miss'); impact([40, 40, 60], true);
+    } else if (hole.kind === 'merchant') {
+      updateLensHud();
+      openMerchant(hole.merchantTarget, null);
+    } else {
+      updateLensHud();
+      startCapture(hole.itemTarget);
+    }
+  }
+
+  function renderRiftHolesLoop() {
+    if (mode !== 'holes' || mainMode !== 'ar') return;
+    const layer = $('arHoleLayer');
+    const reticle = $('arReticle');
+    if (layer) {
+      const w = layer.clientWidth || 360, h = layer.clientHeight || 640;
+      const rx = w * 0.5, ry = h * 0.46;
+      const aim = curAimDelta();
+      let best = null, bestDist = 56;
+      for (const hole of riftHoles) {
+        const el = layer.querySelector(`[data-hid="${hole.id}"]`);
+        if (!el) continue;
+        const sx = rx + (hole.yaw - aim.yaw) * 11;
+        const sy = ry + (hole.pitch - aim.pitch) * 11;
+        el.style.left = sx + 'px';
+        el.style.top = sy + 'px';
+        const d = Math.hypot(sx - rx, sy - ry);
+        if (d < bestDist) { bestDist = d; best = hole; }
+      }
+      const nextId = best ? best.id : null;
+      if (reticle) reticle.classList.toggle('locked', !!best);
+      layer.querySelectorAll('.rift-hole').forEach(el => el.classList.toggle('locked', el.dataset.hid === nextId));
+      if (nextId !== lockedHoleId) {
+        lockedHoleId = nextId;
+        renderHoleReadout(best);
+      }
+    }
+    holeRaf = requestAnimationFrame(renderRiftHolesLoop);
+  }
+
+  {
+    const arEl = $('arView');
+    let panDrag = null;
+    if (arEl) {
+      arEl.addEventListener('pointerdown', e => {
+        if (mode !== 'holes' || e.target.closest('button,.rift-hole,.stage-box')) return;
+        panDrag = { x: e.clientX, y: e.clientY, yaw: arGyro.panYaw, pitch: arGyro.panPitch };
+      });
+      arEl.addEventListener('pointermove', e => {
+        if (!panDrag || mode !== 'holes') return;
+        arGyro.panYaw = Math.max(-42, Math.min(42, panDrag.yaw - (e.clientX - panDrag.x) / 11));
+        arGyro.panPitch = Math.max(-35, Math.min(35, panDrag.pitch - (e.clientY - panDrag.y) / 11));
+      });
+      arEl.addEventListener('pointerup', () => { panDrag = null; });
+      arEl.addEventListener('pointercancel', () => { panDrag = null; });
+    }
   }
 
   function silhouetteHtml(cells) {
@@ -930,10 +1112,22 @@
     $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff8d7d');
     $('capMouth').setAttribute('d', hit ? FACE.glad : FACE.sad);
     if (hit) {
+      const crit = Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
-      capHits++; capCombo++; capDir *= -1;
+      capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
+      capCombo++; capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
-      cue('hit'); impact(22);
+      if (crit) {
+        $('capPoint').setAttribute('fill', '#ffe066');
+        const badge = document.createElement('div');
+        badge.className = 'crit-flash';
+        badge.textContent = activeTarget.enemy ? '⚡ 暴击！连击 ×2' : '⚡ 暴击！+2★';
+        $('stageBox').querySelector('.capture-wrap')?.appendChild(badge);
+        setTimeout(() => badge.remove(), 750);
+        cue('loot'); impact([25, 25, 45]);
+      } else {
+        cue('hit'); impact(22);
+      }
     } else {
       capMissed = true;
       capCombo = 0; capStab = Math.max(0, capStab - 34);
@@ -1287,6 +1481,14 @@
     if (activeMerchant && typeof activeMerchant.candIdx === 'number') {
       candidates.splice(activeMerchant.candIdx, 1);
       renderSilhouetteCandidates();
+    } else if (riftHoles.length > 0) {
+      mode = 'holes';
+      updateLensHud();
+      mountRiftHoles();
+      renderHoleReadout(null);
+      renderRiftHolesLoop();
+    } else {
+      restoreExploration();
     }
     activeMerchant = null;
     toast('旅商已离开裂隙');
@@ -2193,6 +2395,10 @@
     if (seat !== chefJob() || seat?.phase !== 'delivering') return;
     seat.phase = 'eating';
     seat.elapsed = 0;
+    const baseExp = D.getExpectedChefSkill(state.rep);
+    const expected = Math.max(1, baseExp + (Math.random() < 0.35 ? 1 : 0));
+    if (getActiveChefSkill() >= expected) seat.tasteResult = 'love';
+    else { seat.tasteResult = 'broken'; seat.unhappy = true; }
     chefReady = false;
     state.returnTrip = 1;
   }
@@ -2201,6 +2407,85 @@
     lastKitchenFrame = performance.now();
     chefReady = atStove;
     if (atStove) state.returnTrip = 0;
+  }
+
+  // ---- Staff Clock, Shifts, Payroll & Role Division ----
+  function getShiftInfo(nowMs = Date.now()) {
+    const totalMin = Math.floor(nowMs / 60000);
+    const dayIdx = Math.floor(totalMin / 60);
+    const minInHour = totalMin % 60;
+    const shift = minInHour < 30 ? 'morning' : 'evening';
+    const leftMin = shift === 'morning' ? 30 - minInHour : 60 - minInHour;
+    return { totalMin, dayIdx, minInHour, shift, leftMin };
+  }
+  const getOnDutyStaff = role => (state.staff || []).filter(e => e.role === role && e.onDuty);
+  function getActiveChefSkill() {
+    const chefs = getOnDutyStaff('chef');
+    return chefs.length ? Math.max(...chefs.map(c => c.skill)) : state.upgrades.chef;
+  }
+  const hasFullStaff = () => getOnDutyStaff('chef').length > 0 && getOnDutyStaff('waiter').length > 0;
+
+  function settleEmployeeWage(emp) {
+    if (state.gold >= emp.wage) {
+      state.gold -= emp.wage;
+      emp.unpaidDebt = false;
+      pushEvent(`💵 已为「${emp.name}」结算日薪 ${emp.wage} 金币`);
+    } else {
+      emp.loyalty = Math.max(0, emp.loyalty - 30);
+      emp.unpaidDebt = true;
+      pushEvent(`⚠️ 拖欠「${emp.name}」日薪 ${emp.wage} 金币！忠诚 -30（余 ${emp.loyalty}）`);
+    }
+  }
+
+  function stepStaffMinutes(nowMs = Date.now()) {
+    const curMin = Math.floor(nowMs / 60000);
+    if (!state.lastStaffMin || state.lastStaffMin > curMin) { state.lastStaffMin = curMin; return; }
+    const maxStep = D.AWAY.maxHours * 60;
+    const fromMin = Math.max(state.lastStaffMin, curMin - maxStep);
+    for (let m = fromMin + 1; m <= curMin; m++) {
+      const dayIdx = Math.floor(m / 60), minInHour = m % 60, shift = minInHour < 30 ? 'morning' : 'evening';
+      for (let idx = state.staff.length - 1; idx >= 0; idx--) {
+        const emp = state.staff[idx];
+        const wantsDuty = (shift === 'morning' && emp.shiftMorning) || (shift === 'evening' && emp.shiftEvening);
+        if (emp.shiftMorning && emp.shiftEvening && emp.onDuty && emp.lastPaidDay !== dayIdx) {
+          if (emp.lastPaidDay !== undefined) settleEmployeeWage(emp);
+          emp.lastPaidDay = dayIdx;
+          if (emp.loyalty <= 0) { state.staff.splice(idx, 1); pushEvent(`🚪 ${emp.name} 因欠薪忠诚归零，已离职！`); continue; }
+        }
+        if (emp.onDuty && !wantsDuty) {
+          emp.onDuty = false;
+          emp.restStartMin = m;
+          emp.restNeedMin = 15 + Math.floor(Math.random() * 16);
+          if (emp.lastPaidDay !== dayIdx) {
+            emp.lastPaidDay = dayIdx;
+            settleEmployeeWage(emp);
+            if (emp.loyalty <= 0) { state.staff.splice(idx, 1); pushEvent(`🚪 ${emp.name} 因欠薪忠诚归零，已离职！`); continue; }
+          }
+          emp.leavingCounterUntil = Date.now() + 3500;
+        } else if (!emp.onDuty && wantsDuty) {
+          if (emp.restStartMin !== null && (m - emp.restStartMin) >= (emp.restNeedMin || 20)) {
+            emp.stamina = 100; emp.mood = 100;
+          }
+          if (emp.unpaidDebt) emp.mood = Math.floor(emp.mood / 2);
+          emp.onDuty = true;
+          emp.restStartMin = null;
+        } else if (!emp.onDuty) {
+          if (emp.restStartMin !== null && (m - emp.restStartMin) >= (emp.restNeedMin || 20) && (emp.stamina < 100 || emp.mood < 100)) {
+            emp.stamina = 100; emp.mood = 100;
+          }
+        }
+        if (emp.onDuty) {
+          if (emp.stamina > 0) emp.stamina = Math.max(0, emp.stamina - 1);
+          else if (emp.mood > 0) emp.mood = Math.max(0, emp.mood - 5);
+          else emp.loyalty = Math.max(0, emp.loyalty - 1);
+          if (emp.loyalty <= 0) {
+            state.staff.splice(idx, 1);
+            pushEvent(`🚪 ${emp.name} 过劳且心情耗尽，忠诚归零已离职！`);
+          }
+        }
+      }
+    }
+    state.lastStaffMin = curMin;
   }
 
   function stepRestaurantTick(catchUp = false) {
@@ -2214,103 +2499,183 @@
     const maxSeats = Math.min(2 + state.upgrades.seats, lb.tables);
     const vesselCount = getTotalVesselsInVault();
     const maxConcurrent = vesselCount > 0 ? Math.min(maxSeats, vesselCount) : 0;
+    const onDutyWaiters = getOnDutyStaff('waiter');
+    const hasWaiter = onDutyWaiters.length > 0;
+    const fullStaff = hasFullStaff();
 
     const job = chefJob();
     const live = !away && !catchUp && mainMode === 'rest' && !editMode && !document.hidden &&
       performance.now() - lastKitchenFrame < 1500;
     const ready = live ? chefReady && chefStation === workStation(job) : !state.returnTrip;
     if (!live && state.returnTrip) state.returnTrip--;
+
     // 1. Advance existing seats (entering -> thinking -> cooking -> delivering -> eating)
     const calm = Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus);
     for (let i = 0; i < state.seats.length; i++) {
       const s = state.seats[i];
       if (!s) continue;
       changed = true;
-      if (s.phase === 'cooking') {
-        // A single clock covers the line, walking and cooking. Only the active chef advances work.
-        // Old tickets have no promise saved. Preserve the remaining bar and ignore the legacy drain.
+      if (s.phase === 'cooking' || s.phase === 'delivering') {
+        // Patience ONLY stops draining when the customer actually receives food (eating).
         s.patienceSeconds ??= s.methods?.length
           ? D.patienceSeconds(s.methods.length, state.upgrades.chef) : Math.max(1, s.cookDuration || 1);
         const max = s.patienceMax || 100;
         const remaining = (s.patienceLeft ?? max) - max * calm / s.patienceSeconds;
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;
-        if (s === job && ready) s.elapsed++;
-        if (s.elapsed >= s.cookDuration && remaining >= -1e-8) {
-          s.phase = 'delivering';
-          s.elapsed = 0;
-        } else if (!s.patienceLeft) {
+        if (s.patienceLeft <= max / 3) s.unhappy = true;
+        if (!s.patienceLeft) {
           state.rep = Math.max(0, state.rep - 1);
           pushSeatPopup(i, '💢 气走了', '#eb6f7f');
           pushEvent(`😠 ${s.custName} 等不及「${s.dishName}」气走了！（损失食材，名声 -1）`);
           state.seats[i] = null;
+          continue;
         }
+        if (s.phase === 'cooking') {
+          if (s === job && ready) s.elapsed++;
+          if (s.elapsed >= s.cookDuration) {
+            s.phase = 'delivering';
+            s.elapsed = 0;
+          }
+          continue;
+        }
+        if (s !== job) continue;
+        s.elapsed += 1;
+        if ((!live || !coords.tables[i] || hasWaiter) && s.elapsed >= (s.deliverDuration || 2)) serveDish(s);
         continue;
       }
-      if (s.phase === 'delivering' && s !== job) continue;
       s.elapsed += 1;
       if (s.phase === 'entering') {
-        // The picture reports when the guest really sits. The time limit only serves while it is not on screen.
         if (s.arrived || s.elapsed >= (s.enterDuration || 2) + 3) {
           s.phase = 'thinking';
           s.elapsed = 0;
         }
       } else if (s.phase === 'thinking') {
-        // Some know at once, some read the menu for a while. Nothing is cooked before the order.
+        if (!s.greeted && hasWaiter && s.elapsed >= 1 && s.elapsed <= (s.thinkDuration || 0)) {
+          s.greeted = true;
+          const bestW = Math.max(...onDutyWaiters.map(w => w.skill));
+          s.greetBonusSec = 3 + bestW * 2;
+          pushSeatPopup(i, '👋 热情招待', '#7ef0e6');
+        }
         if (s.elapsed > (s.thinkDuration || 0)) {
           if (!s.dishName && !takeOrder(i, affordableDishes, lb, coords)) { state.seats[i] = null; continue; }
+          if (s.greetBonusSec) s.patienceSeconds += s.greetBonusSec;
           state.lastTicket = (state.lastTicket || 0) + 1;
           s.ticket = state.lastTicket;
           s.phase = 'cooking';
           s.elapsed = 0;
         }
-      } else if (s.phase === 'delivering') {
-        if ((!live || !coords.tables[i]) && s.elapsed >= (s.deliverDuration || 2)) serveDish(s);
       } else if (s.phase === 'eating' && s.elapsed >= s.eatDuration) {
-        advanceDailyQuest('serve_customer', 1);
-        if (s.isDark && s.darkStars >= 1) {
-          const pay = s.price * s.darkStars;
-          state.gold += pay; cue('coin');
-          state.rep += 2;
-          advanceDailyQuest('earn_gold', pay);
-          pushSeatPopup(i, `+${pay} 金币 暗黑狂喜`, '#b08cff');
-          pushEvent(`☠️ ${s.custName} 狂喜「${s.dishName}」(${s.darkStars}💀)，豪付 ${s.darkStars}倍 → +${pay} 金币！`);
-        } else if (!s.isDark && s.darkStars >= 2 && Math.random() < s.darkStars * 0.10) {
-          const penalty = s.price * 2;
-          state.gold = Math.max(0, state.gold - penalty);
-          state.rep = Math.max(0, state.rep - 7);
-          pushSeatPopup(i, `☠️ -${penalty} 金币`, '#eb6f7f');
-          pushEvent(`🤢 ${s.custName} 吃「${s.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -7`);
-        } else {
-          let mult = 1;
-          const tipProb = s.edibleStars >= 3 ? Math.min(0.15, (s.edibleStars - 2) * 0.05) : 0;
-          if (tipProb > 0 && Math.random() < tipProb) {
-            mult = Number((1.5 + Math.random() * 1.0).toFixed(2));
-          }
-          const pay = Math.round(s.price * mult);
-          state.gold += pay; cue('coin');
-          advanceDailyQuest('earn_gold', pay);
-          const repGain = Math.min(3, 1 + Math.floor(s.edibleStars / 3) + (lb.repBonus >= 3 ? 1 : 0));
-          state.rep += repGain;
-          pushSeatPopup(i, mult > 1 ? `🔥+${pay} 金币` : `+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
-          if (mult > 1) pushEvent(`🍊 ${s.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币 (名声+${repGain})`);
-          else pushEvent(`${s.custName} 享用「${s.dishName}」结账 +${pay} 金币 (名声+${repGain})`);
-        }
+        if (!state.dirtyTables.includes(i)) state.dirtyTables.push(i);
+        const coPatience = Math.max(12, s.patienceSeconds || 12) * (fullStaff ? 1 : 2);
+        state.checkoutQueue.push({
+          uid: state.nextUid++,
+          custName: s.custName, custIco: s.custIco, isDark: !!s.isDark,
+          dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
+          unhappy: !!s.unhappy, tasteResult: s.tasteResult,
+          patienceMax: 100, patienceLeft: 100, patienceSec: coPatience, elapsed: 0, seatIdx: i
+        });
         state.seats[i] = null;
       }
     }
 
-    // 2. Fill empty seats up to placed tables, vessel concurrency & reputation price gate
+    // 1b. Clean dirty tables (Waiters prioritize; else Chef/Boss when not delivering)
+    if (state.dirtyTables.length > 0 && (hasWaiter || job?.phase !== 'delivering')) {
+      const cleanNeed = hasWaiter ? Math.max(1, 3 - Math.floor(Math.max(...onDutyWaiters.map(w => w.skill)) / 2)) : 3;
+      state.cleanProgress = (state.cleanProgress || 0) + 1;
+      if (state.cleanProgress >= cleanNeed) {
+        state.dirtyTables.shift();
+        state.cleanProgress = 0;
+      }
+      changed = true;
+    }
+
+    // 1c. Counter Checkout Queue
+    for (let k = state.checkoutQueue.length - 1; k >= 0; k--) {
+      const c = state.checkoutQueue[k];
+      c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm / Math.max(1, c.patienceSec)));
+      if (c.patienceLeft <= c.patienceMax / 3) c.unhappy = true;
+      if (c.patienceLeft <= 0) {
+        state.rep = Math.max(0, state.rep - 1);
+        pushEvent(`😠 ${c.custName} 结账等太久，生气逃单了！（名声 -1）`);
+        state.checkoutQueue.splice(k, 1);
+        changed = true;
+      }
+    }
+    if (state.checkoutQueue.length > 0) {
+      const bossFree = fullStaff || (job?.phase !== 'delivering' && (!job || state.checkoutQueue[0].elapsed >= 1));
+      const front = state.checkoutQueue[0];
+      front.elapsed = (front.elapsed || 0) + 1;
+      if (bossFree) {
+        state.checkoutQueue.shift();
+        advanceDailyQuest('serve_customer', 1);
+        let poisoned = false;
+        let repGain = 0;
+        if (front.isDark && front.darkStars >= 1) {
+          const pay = front.price * front.darkStars;
+          state.gold += pay; cue('coin');
+          repGain = 2;
+          advanceDailyQuest('earn_gold', pay);
+          pushSeatPopup(front.seatIdx, `+${pay} 金币 暗黑狂喜`, '#b08cff');
+          pushEvent(`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
+        } else if (!front.isDark && front.darkStars >= 2 && Math.random() < front.darkStars * 0.10) {
+          poisoned = true;
+          const penalty = front.price * 2;
+          state.gold = Math.max(0, state.gold - penalty);
+          state.rep = Math.max(0, state.rep - 7);
+          pushSeatPopup(front.seatIdx, `☠️ -${penalty} 金币`, '#eb6f7f');
+          pushEvent(`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -7`);
+        } else {
+          let mult = 1;
+          const tipProb = front.edibleStars >= 3 ? Math.min(0.15, (front.edibleStars - 2) * 0.05) : 0;
+          if (tipProb > 0 && Math.random() < tipProb) mult = Number((1.5 + Math.random() * 1.0).toFixed(2));
+          const pay = Math.round(front.price * mult);
+          state.gold += pay; cue('coin');
+          advanceDailyQuest('earn_gold', pay);
+          repGain = Math.min(3, 1 + Math.floor(front.edibleStars / 3) + (lb.repBonus >= 3 ? 1 : 0));
+          pushSeatPopup(front.seatIdx, mult > 1 ? `🔥+${pay} 金币` : `+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
+          if (mult > 1) pushEvent(`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);
+          else pushEvent(`${front.custName} 结账「${front.dishName}」+${pay} 金币`);
+        }
+        if (!poisoned) {
+          if (!front.unhappy) {
+            repGain *= 3;
+            for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + 3);
+            pushSeatPopup(front.seatIdx, '✨ 全员赞美 声望×3', '#7ef0e6');
+            pushEvent(`💖 ${front.custName} 全程满意赞美了全体店员！（在岗心情+3，名声+${repGain}）`);
+          }
+          state.rep += repGain;
+        }
+        changed = true;
+      }
+    }
+
+    // 1d. Outdoor Queue patience drain
+    for (let q = state.queue.length - 1; q >= 0; q--) {
+      const w = state.queue[q];
+      w.patienceLeft = Math.max(0, w.patienceLeft - (100 / Math.max(1, w.patienceSec)));
+      if (w.patienceLeft <= w.patienceMax / 3) w.unhappy = true;
+      if (w.patienceLeft <= 0) {
+        state.rep = Math.max(0, state.rep - 1);
+        pushEvent(`🚶 ${w.custName} 在门外排队等太久离开了（名声 -1）`);
+        state.queue.splice(q, 1);
+        changed = true;
+      }
+    }
+
+    // 2. Fill clean empty seats (from queue first, else new guest; if full/dirty, queue outside)
     if (affordableDishes.length > 0 && maxConcurrent > 0) {
       let occupied = state.seats.slice(0, maxSeats).filter(Boolean).length;
-      // Guests still choosing have taken nothing yet. Let in only as many as the stock can serve.
       const portions = affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0);
       let choosing = state.seats.filter(x => x && !x.dishName).length;
       for (let i = 0; i < maxSeats && occupied < maxConcurrent && choosing < portions; i++) {
-        if (state.seats[i]) continue;
-        const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
-        const cust = list[Math.floor(Math.random() * list.length)];
+        if (state.seats[i] || state.dirtyTables.includes(i)) continue;
+        const queued = state.queue.shift();
+        const isDark = queued ? queued.isDark : Math.random() < 0.12;
+        const list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
+        const cust = queued ? { name: queued.custName, ico: queued.custIco, isDarkLover: queued.isDark } : list[Math.floor(Math.random() * list.length)];
         state.seats[i] = {
           custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
+          unhappy: queued ? !!queued.unhappy : false,
           wish: Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
           phase: 'entering',
           elapsed: 0,
@@ -2320,6 +2685,16 @@
           thinkDuration: Math.random() < D.GUESTS.quick ? 0 : 2 + Math.floor(Math.random() * 5)
         };
         occupied++; choosing++;
+        changed = true;
+      }
+      const cleanFree = Array.from({ length: maxSeats }, (_, i) => i).some(i => !state.seats[i] && !state.dirtyTables.includes(i));
+      if (!cleanFree && state.queue.length < 5 && portions > choosing && Math.random() < 0.25) {
+        const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
+        const cust = list[Math.floor(Math.random() * list.length)];
+        state.queue.push({
+          custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
+          patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false
+        });
         changed = true;
       }
     }
@@ -2375,11 +2750,113 @@
 
   function renderRestaurant() {
     $('restMenuPane').style.display = activeRestTab === 'menu' ? 'block' : 'none';
+    $('restStaffPane').style.display = activeRestTab === 'staff' ? 'block' : 'none';
     $('restUpgPane').style.display = activeRestTab === 'upg' ? 'block' : 'none';
     $('restExplorePane').style.display = activeRestTab === 'explore' ? 'block' : 'none';
     if (activeRestTab === 'menu') renderRestaurantMenu();
+    else if (activeRestTab === 'staff') renderStaffPane();
     else if (activeRestTab === 'upg') renderRestaurantUpgrades();
     else renderExploreLicense();
+  }
+
+  function renderStaffPane() {
+    const pane = $('restStaffPane');
+    const info = getShiftInfo();
+    const shiftLabel = info.shift === 'morning' ? `☀️ 早班 (00–29分 · 余 ${info.leftMin} 分)` : `🌙 晚班 (30–59分 · 余 ${info.leftMin} 分)`;
+    const bossRole = hasFullStaff() ? '🧾 专职柜台收银（厨师+服务员均已当值）' : '🍳 兼任后厨/服务（结账需回柜台，客人结账有2倍耐心）';
+    const expSkill = D.getExpectedChefSkill(state.rep);
+
+    const hiredHtml = state.staff.length ? state.staff.map((emp, idx) => {
+      const restLeft = !emp.onDuty && emp.restStartMin !== null ? Math.max(0, (emp.restNeedMin || 20) - (info.totalMin - emp.restStartMin)) : 0;
+      const statusTxt = emp.onDuty ? '🟢 当值中' : (restLeft > 0 ? `💤 休息恢复中 (余 ${restLeft} 分)` : '✨ 已休息满血');
+      return `
+        <div class="staff-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <b>${emp.ico} ${emp.name} <small style="color:var(--amber);">(${emp.role === 'chef' ? '厨师 厨艺' + emp.skill : '服务员 Lv.' + emp.skill})</small></b>
+            <span style="font-size:12px;color:${emp.onDuty ? '#9ef0aa' : 'var(--muted)'};">${statusTxt}</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);">日薪 ${COIN}${emp.wage}/小时 · ${emp.unpaidDebt ? '<b style="color:var(--rose);">曾拖欠薪水（下次上班心情减半）</b>' : '薪资正常'}</div>
+          <div class="stat-bars">
+            <div class="stat-bar-item">体力 ${emp.stamina}/100<div class="stat-bar-track"><div class="stat-bar-fill" style="width:${emp.stamina}%;background:#57d8dc;"></div></div></div>
+            <div class="stat-bar-item">心情 ${emp.mood}/100<div class="stat-bar-track"><div class="stat-bar-fill" style="width:${emp.mood}%;background:#ffb648;"></div></div></div>
+            <div class="stat-bar-item">忠诚 ${emp.loyalty}/100<div class="stat-bar-track"><div class="stat-bar-fill" style="width:${emp.loyalty}%;background:#72cf82;"></div></div></div>
+          </div>
+          <div class="shift-toggles">
+            <button class="pill-btn ${emp.shiftMorning ? 'on' : ''}" data-s-morn="${idx}">☀️ 早班</button>
+            <button class="pill-btn ${emp.shiftEvening ? 'on' : ''}" data-s-eve="${idx}">🌙 晚班</button>
+            <button class="pill-btn danger" style="margin-left:auto;" data-s-fire="${idx}">解雇</button>
+          </div>
+        </div>
+      `;
+    }).join('') : `<div style="font-size:13px;color:var(--muted);padding:8px 0;">暂无已聘请员工，目前由老板亲自掌勺与收银。</div>`;
+
+    const marketHtml = D.STAFF_TEMPLATES.map(tpl => {
+      const hired = state.staff.some(e => e.id === tpl.id);
+      const can = !hired && state.gold >= tpl.hireFee;
+      return `
+        <div class="card-row ${hired ? 'done' : ''}">
+          <div class="rec-ico">${tpl.ico}</div>
+          <div class="rec-info">
+            <div class="rec-title">${tpl.name} <span style="font-size:12px;color:var(--amber);">[${tpl.role === 'chef' ? '厨师 · 厨艺 ' + tpl.skill : '服务员 · Lv.' + tpl.skill}]</span></div>
+            <div class="rec-desc">${tpl.desc}</div>
+            <div class="rec-cost">签约费 ${COIN}${tpl.hireFee} · 日薪 ${COIN}${tpl.wage}/游戏日(1小时)</div>
+          </div>
+          <button class="craft-btn ${hired ? 'built' : ''}" data-hire="${tpl.id}" ${can ? '' : 'disabled'}>${hired ? '已聘请' : '聘请'}</button>
+        </div>
+      `;
+    }).join('');
+
+    pane.innerHTML = `
+      <div class="shift-banner">
+        <div><b>⏱ ${shiftLabel}</b><div style="font-size:12px;color:var(--muted);margin-top:2px;">${bossRole} · 客人期望厨艺 ≥ ${expSkill}</div></div>
+      </div>
+      <div class="sub-head" style="margin-top:0;">已聘请员工 (${state.staff.length})</div>
+      ${hiredHtml}
+      <div class="sub-head">人才市场（1 游戏日 = 1 小时，早/晚班各 30 分钟）</div>
+      <div class="card-list">${marketHtml}</div>
+    `;
+    pane.querySelectorAll('[data-s-morn]').forEach(b => {
+      b.onclick = () => {
+        const emp = state.staff[Number(b.dataset.sMorn)];
+        if (!emp) return;
+        emp.shiftMorning = !emp.shiftMorning;
+        stepStaffMinutes(); saveState(); renderStaffPane();
+      };
+    });
+    pane.querySelectorAll('[data-s-eve]').forEach(b => {
+      b.onclick = () => {
+        const emp = state.staff[Number(b.dataset.sEve)];
+        if (!emp) return;
+        emp.shiftEvening = !emp.shiftEvening;
+        stepStaffMinutes(); saveState(); renderStaffPane();
+      };
+    });
+    pane.querySelectorAll('[data-s-fire]').forEach(b => {
+      b.onclick = () => {
+        const idx = Number(b.dataset.sFire), emp = state.staff[idx];
+        if (!emp) return;
+        state.staff.splice(idx, 1);
+        saveState(); renderStaffPane();
+        toast(`已解雇 ${emp.name}`);
+      };
+    });
+    pane.querySelectorAll('[data-hire]').forEach(b => {
+      b.onclick = () => {
+        const tpl = D.STAFF_TEMPLATES.find(t => t.id === b.dataset.hire);
+        if (!tpl || state.staff.some(e => e.id === tpl.id) || state.gold < tpl.hireFee) return;
+        state.gold -= tpl.hireFee;
+        const cur = getShiftInfo();
+        state.staff.push({
+          uid: state.nextUid++, id: tpl.id, role: tpl.role, name: tpl.name, ico: tpl.ico,
+          skill: tpl.skill, wage: tpl.wage, spriteId: tpl.spriteId,
+          stamina: 100, mood: 100, loyalty: 100,
+          shiftMorning: cur.shift === 'morning', shiftEvening: cur.shift === 'evening',
+          onDuty: true, restStartMin: null, restNeedMin: 20, unpaidDebt: false, lastPaidDay: cur.dayIdx
+        });
+        cue('coin'); saveState(); updateHUD(); renderStaffPane();
+        toast(`成功聘请 ${tpl.name}！`);
+      };
+    });
   }
 
   function renderRestaurantMenu() {
@@ -2668,7 +3145,11 @@
   }
   function select(node) {
     draft = node && (node.side ? { kind: 'wall', id: node.id, side: node.side, slot: node.slot, from: node } : { kind: 'floor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node });
-    if (node) { buildTab = node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id).cat; buildPick = node.id; }
+    if (node) {
+      const cat = node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id)?.cat;
+      buildTab = cat === 'counter' ? 'decor' : (cat || 'table');
+      buildPick = node.id;
+    }
     renderBuild();
   }
   const placeDraft = () => { select(null); return true; };
@@ -2682,6 +3163,7 @@
   }
   function storeDraft() {
     const { kind, id, from } = draft;
+    if (id === 'f_counter') { toast('收银柜台是必放家具，不可收回'); return; }
     if (kind === 'floor') { state.layout = state.layout.filter(n => n !== from); state.furnitureInv[id] = stockOf(id) + 1; }
     else { state.walls.items = state.walls.items.filter(n => n !== from); state.walls.inv[id] = stockOf(id) + 1; }
     if (stationDefs.has(id)) refitOrders();
@@ -2710,7 +3192,10 @@
   function paintDraftBar() {
     const bar = $('draftBar');
     bar.hidden = !draft;
-    if (draft) $('draftTurn').hidden = draft.kind === 'wall';
+    if (draft) {
+      $('draftTurn').hidden = draft.kind === 'wall';
+      $('draftStore').hidden = draft.id === 'f_counter';
+    }
   }
   // The renderer reports where the piece is, as a share of the picture. The keys step aside while it is in the air.
   function followDraft(u, v, air) {
@@ -2855,12 +3340,13 @@
     if (!state.seenAt || gone < 0) { state.seenAt = now; return; }
     if (gone < 1) return;
     state.seenAt = gone > 3 ? now : state.seenAt + gone * 1000;
-    if (gone <= 3) { for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(gone > 1); } return; }
+    if (gone <= 3) { stepStaffMinutes(now); for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(gone > 1); } return; }
     const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
     const before = { gold: state.gold, rep: state.rep };
     let served = 0;
     away = true;
     try {
+      stepStaffMinutes(now);
       regainEnergy(counted);
       for (let n = Math.floor(long ? counted * rate : counted); n > 0; n--) {
         const eating = state.seats.map(x => x?.phase === 'eating');
@@ -2893,8 +3379,10 @@
       if (mode === 'ambush') showAmbush();
       startCamera();
       refreshPreview();
+      updateLensHud();
+      if (mode === 'holes') { mountRiftHoles(); renderRiftHolesLoop(); }
     }
-    else stopCamera();
+    else { stopCamera(); updateLensHud(); }
   }
 
   // One key per window: it opens, switches and, pressed again, closes.
@@ -3198,6 +3686,11 @@
         floor: D.FLOORS[state.floor],
         furnitureMap: furnMap,
         seats: state.seats,
+        dirtyTables: state.dirtyTables,
+        queue: state.queue,
+        checkoutQueue: state.checkoutQueue,
+        staff: state.staff,
+        hasFullStaff: hasFullStaff(),
         job: chefJob(), get station() { return workStation(this.job); },
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
