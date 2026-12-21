@@ -467,55 +467,110 @@
   }
 
   // ---- Pure AR Camera & Mathematical Explore ----
-  // iOS asks again for every new camera request, so one stream lives until the game closes.
-  // Leaving AR only switches the picture off.
-  let camPending = false;
-  async function startCamera() {
-    if (camActive || camPending) return;
-    const v = $('camVideo'), retry = show => { if ($('btnRetryCam')) $('btnRetryCam').style.display = show ? 'inline-flex' : 'none'; };
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return retry(true);
-    camPending = true;
-    try {
-      if (!camStream || camStream.getVideoTracks().some(t => t.readyState === 'ended')) {
-        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-        v.srcObject = camStream;
-      }
-      if (mainMode !== 'ar') return stopCamera();
-      camStream.getVideoTracks().forEach(t => { t.enabled = true; });
-      await v.play();
-      await settledPicture(v);
-      if (mainMode !== 'ar') return stopCamera();
-      camActive = true;
-      v.classList.add('active');
-      retry(false);
-    } catch {
-      retry(true);
-    } finally {
-      camPending = false;
-    }
-  }
-  // The first frames can arrive in a smaller size. Stay hidden until the size has held for a moment.
-  function settledPicture(v) {
-    return new Promise(resolve => {
-      const from = performance.now();
-      let size = '', since = from;
-      (function look() {
-        const now = performance.now(), next = v.videoWidth + 'x' + v.videoHeight;
-        if (next !== size) { size = next; since = now; }
-        if (v.videoWidth > 0 && now - since >= 200 || now - from >= 1500) resolve();
-        else setTimeout(look, 40);
-      })();
-    });
+  // Retain a healthy stream across app switches. A backgrounded player may keep its
+  // dimensions even after playback freezes, so verify frame progress before showing it.
+  let camPending = false, camEpoch = 0, opening = null, suspended = false;
+  const cameraWanted = () => mainMode === 'ar' && !document.hidden && !suspended;
+  const usableStream = stream => stream?.getVideoTracks().some(t => t.readyState === 'live');
+  function releaseStream() {
+    const stream = camStream;
+    camStream = null;
+    $('camVideo').srcObject = null;
+    stream?.getTracks().forEach(t => t.stop());
   }
   function stopCamera() {
+    camEpoch++;
+    camPending = camActive = false;
     preview = null;
-    camActive = false;
     const v = $('camVideo');
     v.classList.remove('active');
     if (!camStream) return;
     v.pause();
     camStream.getVideoTracks().forEach(t => { t.enabled = false; });
   }
+
+  function settledPicture(v, track, token) {
+    return new Promise(resolve => {
+      const from = performance.now(), initial = v.currentTime;
+      let size = '', since = from, frames = 0, callback;
+      function frame() {
+        if (++frames < 2) callback = v.requestVideoFrameCallback(frame);
+      }
+      callback = v.requestVideoFrameCallback?.(frame);
+      function finish(ok) {
+        if (callback != null) v.cancelVideoFrameCallback?.(callback);
+        resolve(ok);
+      }
+      (function look() {
+        if (token !== camEpoch || !cameraWanted() || track.readyState === 'ended') return finish(false);
+        const now = performance.now(), next = v.videoWidth + 'x' + v.videoHeight;
+        if (next !== size) { size = next; since = now; }
+        const fresh = v.requestVideoFrameCallback ? frames >= 2 : v.currentTime > initial;
+        if (fresh && !track.muted && v.readyState >= 2 && v.videoWidth && v.videoHeight && now - since >= 200) return finish(true);
+        if (now - from >= 1800) return finish(false);
+        setTimeout(look, 40);
+      })();
+    });
+  }
+
+  async function startCamera() {
+    if (!cameraWanted() || camActive || camPending) return;
+    const v = $('camVideo'), retry = show => { $('btnRetryCam').style.display = show ? 'inline-flex' : 'none'; };
+    if (!navigator.mediaDevices?.getUserMedia) return retry(true);
+    const token = ++camEpoch;
+    camPending = true;
+    retry(false);
+    try {
+      for (;;) {
+        const reused = usableStream(camStream);
+        if (!reused) {
+          if (camStream) releaseStream();
+          // Share a permission request even if the page was suspended while it was open.
+          opening ||= navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false
+          }).then(stream => {
+            camStream = stream;
+            if (!cameraWanted()) stream.getVideoTracks().forEach(t => { t.enabled = false; });
+          }).finally(() => { opening = null; });
+          await opening;
+        }
+        if (token !== camEpoch || !cameraWanted()) return;
+        const track = camStream.getVideoTracks()[0];
+        track.enabled = true;
+        v.srcObject = null;
+        v.srcObject = camStream;
+        // A suspended play() can stay pending. Frame verification owns the timeout.
+        v.play().catch(() => {});
+        const ready = await settledPicture(v, track, token);
+        if (token !== camEpoch || !cameraWanted()) return;
+        if (ready) {
+          camActive = true;
+          v.classList.add('active');
+          refreshPreview();
+          return;
+        }
+        releaseStream();
+        if (!reused) { retry(true); return; }
+      }
+    } catch {
+      if (token === camEpoch) retry(true);
+    } finally {
+      if (token === camEpoch) camPending = false;
+    }
+  }
+  function suspendCamera() {
+    if (suspended) return;
+    suspended = true;
+    if (mainMode === 'ar') stopCamera();
+  }
+  function resumeCamera() {
+    if (document.hidden) return;
+    suspended = false;
+    if (cameraWanted() && (camStream || opening)) startCamera();
+  }
+  document.addEventListener('visibilitychange', () => document.hidden ? suspendCamera() : resumeCamera());
+  window.addEventListener('pagehide', suspendCamera);
+  window.addEventListener('pageshow', resumeCamera);
   function grabSampleRgba() {
     if (camActive) {
       const c = $('sampleCanvas'), ctx = c.getContext('2d', { willReadFrequently: true });
@@ -700,7 +755,7 @@
   function silhouetteHtml(cells) {
     const { w, h } = D.shapeBounds(cells);
     const set = new Set(cells.map(([x, y]) => `${x},${y}`));
-    let html = `<div class="sil-grid" style="grid-template-columns:repeat(${w},13px);">`;
+    let html = `<div class="sil-grid" style="grid-template-columns:repeat(${w},max-content);">`;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) html += `<div class="sil-cell ${set.has(`${x},${y}`) ? '' : 'e'}"></div>`;
     return html + '</div>';
   }

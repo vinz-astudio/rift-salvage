@@ -22,7 +22,7 @@ function boot() {
     let src = fs.readFileSync(file + '.js','utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
-      globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, stableSignal, sceneCategory, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
+      globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, silhouetteHtml, stableSignal, sceneCategory, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
         startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, get candidates(){return candidates},
         quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); }, pace: () => capturePace(), spin: d => { capTravel += d; },
@@ -439,4 +439,21 @@ console.log('Last hit and miss hold their frame before settlement');
   for(let i=0;i<300;i++){const cat=g.sceneCategory(p,(i+.5)/300);n[cat]=(n[cat]||0)+1}
   assert.equal(n.sea,165);assert.equal(n[p.cats[1]],75);assert.equal(Object.keys(n).length,5);
   console.log('Scene stability: 80 noisy frames, 3-frame switch and 55/25/20 category mix passed');
+}
+
+// Every occupied and empty position must match the inventory, including gaps in U and L shapes.
+{
+  const defs = Object.values(D.ITEMS);
+  for (const def of defs) {
+    const html = g.silhouetteHtml(def.shape);
+    const {w,h} = D.shapeBounds(def.shape);
+    assert(html.includes('grid-template-columns:repeat('+w+',max-content)'), 'columns must follow the enlarged ring cells: '+def.name);
+    const cells = [...html.matchAll(/class="sil-cell (e?)"/g)];
+    assert.equal(cells.length,w*h);
+    for(let i=0;i<cells.length;i++){
+      const filled=def.shape.some(([x,y])=>x===i%w && y===Math.floor(i/w));
+      assert.equal(cells[i][1]==='',filled,def.name+' cell '+i);
+    }
+  }
+  console.log('Inventory silhouette cells and adaptive columns passed:',defs.length);
 }
