@@ -3,14 +3,30 @@
   'use strict';
   const W = 768, A = 50, B = 25, CX = 384;            // view width, half tile
   let H = 1152, CY = 680;                             // view height follows the screen shape, floor centre with it
-  let COLS, ROWS, TX, TY, DOOR, WALK;                 // floor size, its top corner, door row, pavement lane
+  let COLS, ROWS, TX, TY, DOOR, WALK, DG;             // floor size, its top corner, door row, pavement lane, door geometry
+  function doorGeom(cols, rows, front) {
+    const side = front?.doorSide === 'L' ? 'L' : 'R';
+    const half = (front?.style === 2 || front?.style === 4) ? 0.95 : 0.65;
+    const edgeLen = side === 'R' ? rows : cols;
+    const margin = Math.min(half + 0.05, edgeLen / 2 - 0.1);
+    const pos = margin + Math.max(0, Math.min(1, front?.door ?? 0.5)) * Math.max(0.2, edgeLen - 2 * margin);
+    const walk = 0.95;
+    const mid = side === 'R' ? [cols, pos] : [pos, rows];
+    const a = side === 'R' ? [cols, pos - half] : [pos - half, rows];
+    const b = side === 'R' ? [cols, pos + half] : [pos + half, rows];
+    const inTile = side === 'R'
+      ? [cols - 1, Math.min(rows - 1, Math.max(0, Math.floor(pos)))]
+      : [Math.min(cols - 1, Math.max(0, Math.floor(pos))), rows - 1];
+    const outPt = side === 'R' ? { x: cols + walk, y: pos } : { x: pos, y: rows + walk };
+    const exitPt = side === 'R' ? { x: cols + walk + 2, y: pos } : { x: pos, y: rows + walk + 2 };
+    return { side, pos, half, mid, a, b, inTile, outPt, exitPt };
+  }
   function setSize(cols, rows, front) {
     COLS = cols; ROWS = rows;
     TX = CX - (cols - rows) * A / 2; TY = CY - (cols + rows) * B / 2;
-    DOOR = (front && typeof front.door === 'number')
-      ? 0.7 + Math.max(0, Math.min(1, front.door)) * Math.max(0.5, rows - 1.4)
-      : Math.floor(rows / 2) + .5;
     WALK = .95;
+    DG = doorGeom(cols, rows, front);
+    DOOR = DG.pos;
   }
   setSize(8, 6);
   const SCALE = 1.5;                                  // canvas pixels per scene unit, for sharp phone screens
@@ -28,9 +44,32 @@
 
   const px = (gx, gy) => ({ x: TX + (gx - gy) * A, y: TY + (gx + gy) * B });
   function isOutdoorTile(gx, gy, front) {
-    const doorHalf = (front?.style === 2 || front?.style === 4) ? 0.95 : 0.65;
-    if (gx === COLS && gy >= 0 && gy < ROWS && Math.abs(gy + 0.5 - DOOR) >= doorHalf + 0.15) return true;
-    return gy === ROWS && gx >= 0 && gx <= COLS;
+    const dg = doorGeom(COLS, ROWS, front);
+    if (gx === COLS && gy >= 0 && gy < ROWS) {
+      return !(dg.side === 'R' && Math.abs(gy + 0.5 - dg.pos) < dg.half + 0.15);
+    }
+    if (gy === ROWS && gx >= 0 && gx <= COLS) {
+      return !(dg.side === 'L' && Math.abs(gx + 0.5 - dg.pos) < dg.half + 0.15);
+    }
+    return false;
+  }
+  function doorHitAt(x, y, front) {
+    const dp = px(...doorGeom(COLS, ROWS, front).mid);
+    return (Math.abs(x - dp.x) < 56 && y > dp.y - 165 && y < dp.y + 24) ? ['D'] : null;
+  }
+  function projectToDoorTrack(x, y, front) {
+    const u = (x - TX) / A, v = (y - TY) / B;
+    const gx = (v + u) / 2, gy = (v - u) / 2;
+    const distR = Math.abs(gx - COLS) + Math.max(0, -gy) + Math.max(0, gy - ROWS);
+    const distL = Math.abs(gy - ROWS) + Math.max(0, -gx) + Math.max(0, gx - COLS);
+    const side = distR <= distL ? 'R' : 'L';
+    const half = (front?.style === 2 || front?.style === 4) ? 0.95 : 0.65;
+    const edgeLen = side === 'R' ? ROWS : COLS;
+    const margin = Math.min(half + 0.05, edgeLen / 2 - 0.1);
+    const rawPos = side === 'R' ? gy : gx;
+    const span = Math.max(0.2, edgeLen - 2 * margin);
+    const t = Math.max(0, Math.min(1, (rawPos - margin) / span));
+    return { side, door: Math.round(t * 20) / 20 };
   }
   function outdoorTileAt(x, y, front) {
     const u = (x - TX) / A, v = (y - TY) / B;
@@ -121,12 +160,21 @@
     function locate(e) {
       const r = canvas.getBoundingClientRect();
       const [x, y] = toWorld((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
-      return tileAt(x, y) || outdoorTileAt(x, y, getState().front) || wallAt(x, y);
+      const st = getState();
+      if (st.editMode && (st.draft?.kind === 'door' || st.aim === 'outdoor')) {
+        const dHit = doorHitAt(x, y, st.front);
+        if (dHit) return dHit;
+      }
+      return tileAt(x, y) || outdoorTileAt(x, y, st.front) || wallAt(x, y) || (st.editMode ? doorHitAt(x, y, st.front) : null);
     }
     const pointer = e => { const r = canvas.getBoundingClientRect(); return toWorld((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height); };
     // Middle of the piece in hand: on its tile, or on its wall section.
     const isFloorDraft = d => d && (d.kind === 'floor' || d.kind === 'post' || d.kind === 'outdoor');
     function draftPoint(d) {
+      if (d?.kind === 'door') {
+        const dp = px(...doorGeom(COLS, ROWS, getState().front).mid);
+        return { x: dp.x, y: dp.y - 72 };
+      }
       if (isFloorDraft(d)) return px(d.x + .5, d.y + .5);
       const p = d.side === 'R' ? px(d.slot + .5, 0) : px(0, d.slot + .5);
       return { x: p.x, y: p.y - 100 };
@@ -135,8 +183,13 @@
     let air = null;
     const LIFT = 34, HOLD_MS = 220;
     function carryTo(x, y) {
-      air = { x, y };
       const d = getState().draft;
+      if (d?.kind === 'door') {
+        air = null;
+        on.drag(projectToDoorTrack(x, y, getState().front));
+        return;
+      }
+      air = { x, y };
       if (d?.kind === 'outdoor') {
         const hit = outdoorTileAt(x, y, getState().front);
         on.drag(hit ? [hit[1], hit[2]] : null);
@@ -151,6 +204,7 @@
     }
     function onPiece(d, [x, y]) {
       if (!d) return false;
+      if (d.kind === 'door') return !!doorHitAt(x, y, getState().front);
       const p = draftPoint(d), floor = isFloorDraft(d);
       return Math.abs(x - p.x) < 52 && y > p.y - (floor ? 105 : 80) && y < p.y + (floor ? 28 : 80);
     }
@@ -180,9 +234,22 @@
     function up(e) {
       clearTimeout(drag?.timer);
       if (drag?.hold) { air = null; drag = null; on.drop(); return; }
+      const st = getState();
+      if (st.editMode && st.draft?.kind === 'door' && !drag?.moved && !doorHitAt(drag.at[0], drag.at[1], st.front)) {
+        const u = (drag.at[0] - TX) / A, v = (drag.at[1] - TY) / B;
+        const gx = (v + u) / 2, gy = (v - u) / 2;
+        const nearR = Math.abs(gx - COLS) < 1.35 && gy >= -0.3 && gy <= ROWS + 0.3;
+        const nearL = Math.abs(gy - ROWS) < 1.35 && gx >= -0.3 && gx <= COLS + 0.3;
+        if (nearR || nearL) {
+          on.doorMove?.(projectToDoorTrack(drag.at[0], drag.at[1], st.front));
+          pressed = drag = null;
+          return;
+        }
+      }
       const tile = pressed && !drag?.moved && locate(e);
       if (tile && tile.join() === pressed.join()) {
-        if (tile[0] === 'O') (on.outdoor || on.floor)(tile[1], tile[2]);
+        if (tile[0] === 'D') on.doorTap?.();
+        else if (tile[0] === 'O') (on.outdoor || on.floor)(tile[1], tile[2]);
         else (typeof tile[0] === 'string' ? on.wall : on.floor)(...tile);
       }
       pressed = drag = null;
@@ -247,10 +314,15 @@
       stroke([[0, ROWS], [COLS, ROWS], [COLS, 0]], INK, 2.5);
 
       // Doormat outside the door.
+      const dg = doorGeom(COLS, ROWS, front);
       const doorHalf = (front?.style === 2 || front?.style === 4) ? .8 : .5;
       const matColor = (front?.color && /^#[0-9a-f]{3,8}$/i.test(front.color)) ? front.color : '#c9604a';
-      for (const [e, color] of [[0, matColor], [.1, '#efb35c'], [.18, matColor]])
-        fill([[COLS + .42 + e, DOOR - doorHalf + e], [COLS + 1.12 - e, DOOR - doorHalf + e], [COLS + 1.12 - e, DOOR + doorHalf - e], [COLS + .42 + e, DOOR + doorHalf - e]], color, e ? 0 : 2);
+      for (const [e, color] of [[0, matColor], [.1, '#efb35c'], [.18, matColor]]) {
+        const pts = dg.side === 'R'
+          ? [[COLS + .42 + e, dg.pos - doorHalf + e], [COLS + 1.12 - e, dg.pos - doorHalf + e], [COLS + 1.12 - e, dg.pos + doorHalf - e], [COLS + .42 + e, dg.pos + doorHalf - e]]
+          : [[dg.pos - doorHalf + e, ROWS + .42 + e], [dg.pos + doorHalf - e, ROWS + .42 + e], [dg.pos + doorHalf - e, ROWS + 1.12 - e], [dg.pos - doorHalf + e, ROWS + 1.12 - e]];
+        fill(pts, color, e ? 0 : 2);
+      }
 
       // Walls are painted flat, 100 x 382 per tile, and sheared into place.
       const HIGH = 191, SRC = 382, D = global.RIFT_DATA;
@@ -470,19 +542,19 @@
         add(p.x,p.y-40,90,col,.3);
         pool(p.x,p.y,78,col,.46*power);
       }
-      const door=px(COLS,DOOR), h=front?.style===1?150:front?.style===4?158:front?.style===3?152:142;
-      const span=(front?.style===2||front?.style===4) ? .95 : .65;
-      for(const side of [-1,1]){
-        const p=px(COLS,DOOR+span*side);
-        const x=p.x+2,y=p.y-h+21;
-        objects.push({z:COLS+DOOR+span*side+.01,draw(){
+      const dg = doorGeom(COLS, ROWS, front);
+      const door = px(...dg.mid), h = front?.style===1?150:front?.style===4?158:front?.style===3?152:142;
+      for (const pt of [dg.a, dg.b]) {
+        const p = px(...pt);
+        const x = p.x + 2, y = p.y - h + 21;
+        objects.push({z: pt[0] + pt[1] + .01, draw(){
           c.fillStyle='#42293b'; c.fillRect(x-7,y-9,14,19);
           c.fillStyle=power>.35?'#ffbe55':'#bf8460';c.fillRect(x-5,y-6,10,13);
           c.save();c.globalAlpha=power;c.fillStyle='#fffac5';c.fillRect(x-3,y-5,6,11);c.restore();
         }});
         add(x,y,63,'#ffa03e',.68);
       }
-      const porch=px(COLS+.85,DOOR);
+      const porch = dg.side === 'R' ? px(COLS + .85, dg.pos) : px(dg.pos, ROWS + .85);
       add(porch.x,porch.y,119,'#ffad48',.33);
       pool(porch.x,porch.y,118,'#ffb555',power*.65);
       if (front?.style === 3) add(door.x, door.y - h - 22, 85, '#42ffea', .56);
@@ -641,88 +713,110 @@
     }
     function drawOutdoorItem(id, x, y, rot = 0, alpha = 1) {
       shadow(x, y + 4, 24);
+      const dir = rot % 2 === 0 ? 1 : -1;
+      const shearY = dir * 0.44;
       c.save();
       c.globalAlpha = alpha;
       c.translate(x, y);
-      if (rot % 2 === 1) c.scale(-1, 1);
       c.lineJoin = 'round';
       if (id === 'o_menu') {
-        board([[-15, 2], [-7, -46], [11, -51], [15, -3]], '#d9bd93');
-        board([[-15, 2], [-18, 0], [-10, -48], [-7, -46]], '#6e4230');
-        c.fillStyle = '#4a2c22'; c.fillRect(-5, -39, 13, 18);
+        board([[-15 * dir, 1], [-18 * dir, -1], [-10 * dir, -47], [-7 * dir, -45]], '#6e4230');
+        c.save();
+        c.transform(1, shearY, 0, 1, 0, -24);
+        board([[-13, -22], [13, -22], [15, 22], [-15, 22]], '#d9bd93');
+        c.fillStyle = '#4a2c22'; c.fillRect(-10, -16, 20, 22);
         c.fillStyle = '#ffe5a3'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center';
-        c.fillText('MENU', 2, -27);
+        c.fillText('MENU', 0, -2);
+        c.restore();
       } else if (id === 'o_sign') {
-        board([[-12, 3], [12, 3], [10, -5], [-10, -5]], '#4a545e');
-        board([[-16, -6], [-16, -54], [16, -54], [16, -6]], '#262332');
-        c.fillStyle = '#3ef2e4'; c.fillRect(-12, -48, 24, 14);
+        board([[-13, 3], [13, 3], [10, -5], [-10, -5]], '#4a545e');
+        c.save();
+        c.transform(1, shearY, 0, 1, 0, -30);
+        board([[-16 * dir, -24], [-20 * dir, -21], [-20 * dir, 23], [-16 * dir, 20]], '#1b1926');
+        board([[-16, -24], [16, -24], [16, 24], [-16, 24]], '#262332');
+        c.fillStyle = '#3ef2e4'; c.fillRect(-12, -18, 24, 14);
         c.fillStyle = '#182430'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
-        c.fillText('OPEN', 0, -37);
-        c.fillStyle = '#ffb84a'; c.fillRect(-10, -28, 20, 4);
-        c.fillStyle = '#ff8a5c'; c.fillRect(-10, -20, 14, 4);
+        c.fillText('OPEN', 0, -7);
+        c.fillStyle = '#ffb84a'; c.fillRect(-10, 2, 20, 4);
+        c.fillStyle = '#ff8a5c'; c.fillRect(-10, 10, 14, 4);
+        c.restore();
       } else if (id === 'o_lantern') {
         board([[-9, 3], [9, 3], [6, -6], [-6, -6]], '#4a4e58');
-        c.fillStyle = '#4a2c22'; c.fillRect(-3, -58, 6, 54);
-        board([[-12, -48], [12, -48], [9, -26], [-9, -26]], '#ffb84a');
-        board([[-16, -48], [0, -58], [16, -48]], '#a84d2c');
-        c.fillStyle = '#fff5b8'; c.fillRect(-5, -43, 10, 13);
+        c.fillStyle = '#4a2c22'; c.fillRect(-3, -62, 6, 58);
+        c.strokeStyle = '#4a2c22'; c.lineWidth = 4;
+        c.beginPath(); c.moveTo(0, -58); c.lineTo(14 * dir, -54); c.lineTo(14 * dir, -46); c.stroke();
+        const lx = 14 * dir;
+        board([[lx - 10, -46], [lx + 10, -46], [lx + 8, -26], [lx - 8, -26]], '#ffb84a');
+        board([[lx - 13, -46], [lx, -54], [lx + 13, -46]], '#a84d2c');
+        c.fillStyle = '#fff5b8'; c.fillRect(lx - 4, -41, 8, 11);
       } else if (id === 'o_planter') {
         board([[-14, 2], [-16, -24], [16, -24], [14, 2]], '#8c4c34');
         c.fillStyle = '#4a2c22'; c.fillRect(-16, -15, 32, 3);
+        c.fillStyle = '#6e3624'; c.fillRect(dir > 0 ? 4 : -13, -22, 9, 19);
         c.fillStyle = '#4f9959';
         c.beginPath(); c.ellipse(0, -25, 16, 8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
         c.fillStyle = '#7de09b';
-        for (const [dx, dy, r] of [[-7, -30, 5], [6, -31, 6], [0, -35, 5]]) {
+        for (const [dx, dy, r] of [[-7 * dir, -30, 5], [6 * dir, -31, 6], [0, -35, 5]]) {
           c.beginPath(); c.arc(dx, dy, r, 0, Math.PI * 2); c.fill();
         }
-        c.fillStyle = '#ff9a5c'; c.fillRect(-9, -37, 4, 4); c.fillRect(5, -39, 4, 4);
+        c.fillStyle = '#ff9a5c'; c.fillRect(-9 * dir, -37, 4, 4); c.fillRect(5 * dir, -39, 4, 4);
       } else if (id === 'o_arrow') {
         c.fillStyle = '#5a4e4a'; c.strokeStyle = '#4a2c22'; c.lineWidth = 2.5;
         c.fillRect(-3, -58, 6, 60); c.strokeRect(-3, -58, 6, 60);
-        board([[-18, -48], [10, -54], [22, -44], [10, -32], [-18, -36]], '#ff8a5c');
+        c.save();
+        c.transform(1, shearY, 0, 1, 0, -44);
+        const pts = dir > 0
+          ? [[-18, -8], [10, -10], [22, 0], [10, 10], [-18, 8]]
+          : [[18, -8], [-10, -10], [-22, 0], [-10, 10], [18, 8]];
+        board(pts, '#ff8a5c');
         c.fillStyle = '#fff3c4'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
-        c.fillText('EAT ▶', 1, -40);
+        c.fillText(dir > 0 ? 'EAT ▶' : '◀ EAT', 0, 3);
+        c.restore();
       } else if (id === 'o_holo') {
-        board([[-12, 3], [12, 3], [9, -12], [-9, -12]], '#39465c');
+        board([[-13, 2], [0, 7], [13, 2], [10, -12], [0, -15], [-10, -12]], '#39465c');
         c.fillStyle = '#63e6f0'; c.fillRect(-7, -15, 14, 4);
+        c.strokeStyle = '#63e6f0'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(0, -12); c.lineTo(11 * dir, -24); c.stroke();
         c.save(); c.globalAlpha = alpha * 0.85;
         c.fillStyle = '#a97bff'; c.strokeStyle = '#63e6f0'; c.lineWidth = 2;
         c.beginPath(); c.moveTo(0, -56); c.lineTo(13, -38); c.lineTo(0, -20); c.lineTo(-13, -38); c.closePath();
         c.fill(); c.stroke();
-        c.fillStyle = '#fff'; c.beginPath(); c.arc(0, -38, 4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(3 * dir, -38, 4, 0, Math.PI * 2); c.fill();
         c.restore();
       }
       c.restore();
     }
 
-    function post(gy, front, fCfg) {
-      const p = px(COLS, gy), stId = fCfg?.style || 0;
+    function post(gx, gy, front, fCfg) {
+      const dg = doorGeom(COLS, ROWS, fCfg);
+      const p = px(gx, gy), stId = fCfg?.style || 0;
       const h = stId === 1 ? 150 : stId === 4 ? 158 : stId === 3 ? 152 : 142;
       const baseCol = (fCfg?.color && /^#[0-9a-f]{3,8}$/i.test(fCfg.color)) ? fCfg.color : '#a8694a';
       const darkCol = '#6e4230';
-      const half = (stId === 2 || stId === 4) ? .95 : .65;
+      const dx = dg.side === 'R' ? 9 : -9;
       board([[p.x - 7, p.y - 3], [p.x - 7, p.y - h - 3], [p.x, p.y - h], [p.x, p.y]], baseCol);
-      board([[p.x, p.y], [p.x, p.y - h], [p.x + 9, p.y - h - 4.5], [p.x + 9, p.y - 4.5]], darkCol);
+      board([[p.x, p.y], [p.x, p.y - h], [p.x + dx, p.y - h - 4.5], [p.x + dx, p.y - 4.5]], darkCol);
       if (!front) return;
-      const q = px(COLS, DOOR - half);
-      board([[p.x - 7, p.y - h - 3], [p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 2, q.y - h - 7.5]], baseCol);
-      board([[p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 9, q.y - h + 9], [p.x, p.y - h + 13]], darkCol);
+      const q = px(...dg.a), mid = px(...dg.mid);
+      board([[p.x - 7, p.y - h - 3], [p.x, p.y - h], [q.x + dx, q.y - h - 4], [q.x + (dg.side === 'R' ? 2 : -2), q.y - h - 7.5]], baseCol);
+      board([[p.x, p.y - h], [q.x + dx, q.y - h - 4], [q.x + dx, q.y - h + 9], [p.x, p.y - h + 13]], darkCol);
       if (stId === 1) {
-        const mid = px(COLS, DOOR);
         c.beginPath(); c.moveTo(q.x, q.y - h + 6); c.quadraticCurveTo(mid.x, mid.y - h - 18, p.x, p.y - h + 6);
         c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.stroke();
       } else if (stId === 2) {
-        const mid = px(COLS, DOOR);
         board([[mid.x - 3, mid.y - 2], [mid.x - 3, mid.y - h + 10], [mid.x + 3, mid.y - h + 7], [mid.x + 3, mid.y - 5]], darkCol);
       } else if (stId === 3) {
-        const mid = px(COLS, DOOR);
+        c.save();
+        c.transform(1, dg.side === 'R' ? -0.5 : 0.5, 0, 1, mid.x, mid.y - h - 20);
         c.fillStyle = '#1b1d2b'; c.strokeStyle = '#42ffea'; c.lineWidth = 2.5;
-        c.beginPath(); c.roundRect(mid.x - 34, mid.y - h - 30, 68, 22, 6); c.fill(); c.stroke();
+        c.beginPath(); c.roundRect(-34, -11, 68, 22, 6); c.fill(); c.stroke();
         c.fillStyle = '#ffe588'; c.font = 'bold 11px sans-serif'; c.textAlign = 'center';
-        c.fillText('RIFT BISTRO', mid.x, mid.y - h - 15);
+        c.fillText('RIFT BISTRO', 0, 4);
+        c.restore();
       } else if (stId === 4) {
-        const mid = px(COLS, DOOR);
-        board([[q.x - 10, q.y - h - 12], [mid.x, mid.y - h - 34], [p.x + 14, p.y - h - 12], [p.x + 4, p.y - h - 4], [q.x + 2, q.y - h - 4]], '#d49929');
+        const lx = Math.min(q.x, p.x), rx = Math.max(q.x, p.x);
+        const ly = q.x <= p.x ? q.y : p.y, ry = q.x <= p.x ? p.y : q.y;
+        board([[lx - 10, ly - h - 10], [mid.x, mid.y - h - 34], [rx + 10, ry - h - 10], [rx + 2, ry - h - 3], [lx - 2, ly - h - 3]], '#d49929');
         c.fillStyle = '#7de0f7'; c.strokeStyle = '#4a2c22'; c.lineWidth = 2;
         c.beginPath(); c.arc(mid.x, mid.y - h - 16, 7, 0, Math.PI * 2); c.fill(); c.stroke();
       }
@@ -752,7 +846,7 @@
     // Every walk starts and ends outside the area the player can drag to.
     const farLeft = k => ({ x: ROWS + k + (edge.left - TX) / A, y: ROWS + k }), farRight = k => ({ x: COLS + k, y: COLS + k - (edge.right - TX) / A });
     function sidewalk(fromLeft) {
-      const door = { x: COLS + WALK, y: DOOR };
+      const door = DG.outPt;
       return fromLeft ? [farLeft(WALK), { x: COLS + WALK, y: ROWS + WALK }, door] : [farRight(WALK), door];
     }
     function street(k, forward) {
@@ -864,8 +958,11 @@
         return open.find(([x, y]) => !blocked.has(y * COLS + x)) || open[0];
       }
 
-      const doorHalf = (front?.style === 2 || front?.style === 4) ? .95 : .65;
-      objects.push({ z: COLS + DOOR - doorHalf, draw: () => post(DOOR - doorHalf, false, front) }, { z: COLS + DOOR + doorHalf, draw: () => post(DOOR + doorHalf, true, front) });
+      const dg = DG = doorGeom(COLS, ROWS, front);
+      objects.push(
+        { z: dg.a[0] + dg.a[1], draw: () => post(dg.a[0], dg.a[1], false, front) },
+        { z: dg.b[0] + dg.b[1], draw: () => post(dg.b[0], dg.b[1], true, front) }
+      );
       for (const node of (front?.items || [])) {
         if (!node || (flying && node.uid === 'draft')) continue;
         const op = px(node.x + .5, node.y + .5);
@@ -881,7 +978,9 @@
           a.back = true; a.flip = false;
         } else {
           a.walk += dt * a.speed * 8.5;
-          if (Math.abs(a.y - DOOR) < 0.8 && a.x > COLS + 1.5 && a.x < COLS + 4.2 && !a.considered && Math.random() < 0.015) {
+          if (((dg.side === 'R' && Math.abs(a.y - dg.pos) < 0.8 && a.x > COLS + 1.5 && a.x < COLS + 4.2)
+            || (dg.side === 'L' && Math.abs(a.x - dg.pos) < 0.8 && a.y > ROWS + 1.5 && a.y < ROWS + 4.2))
+            && !a.considered && Math.random() < 0.015) {
             a.considered = true;
             a.pause = 0.6 + Math.random() * 0.7;
           }
@@ -957,12 +1056,12 @@
         for (const emp of staffList) {
           let a = staffActors.get(emp.uid);
           if (!a) {
-            a = { x: COLS + WALK, y: DOOR, id: emp.spriteId || 5, path: [], walk: 0, back: false, flip: false, goal: '' };
+            a = { x: dg.outPt.x, y: dg.outPt.y, id: emp.spriteId || 5, path: [], walk: 0, back: false, flip: false, goal: '' };
             staffActors.set(emp.uid, a);
           }
           let gTile = null, gTag = 'off', idlePost = null, faceGoal = null;
           if (!emp.onDuty) {
-            gTile = [COLS + WALK, DOOR];
+            gTile = [dg.outPt.x, dg.outPt.y];
             gTag = 'off';
             a.pickedJob = null;
           } else if (emp.role === 'chef') {
@@ -1016,8 +1115,8 @@
           if (moved || a.goal !== gKey) {
             a.goal = gKey;
             a.path = emp.onDuty
-              ? (outside(a) ? [...route([COLS - 1, Math.floor(DOOR)], gTile, blocked)] : route(inside(a), gTile, blocked))
-              : [...(outside(a) ? [] : route(inside(a), [COLS - 1, Math.floor(DOOR)], blocked)), { x: COLS + WALK + 2, y: DOOR }];
+              ? (outside(a) ? [...route(dg.inTile, gTile, blocked)] : route(inside(a), gTile, blocked))
+              : [...(outside(a) ? [] : route(inside(a), dg.inTile, blocked)), dg.exitPt];
           }
           const reached = advance(a, dt * 3.8);
           a.walk += dt * 13;
@@ -1071,7 +1170,7 @@
         }
         qList.forEach((q, qi) => {
           const uid = q.uid || ('q_' + qi);
-          const slot = { x: COLS + WALK, y: DOOR + 0.85 + qi * 0.72 };
+          const slot = dg.side === 'R' ? { x: COLS + WALK, y: dg.pos + 0.85 + qi * 0.72 } : { x: dg.pos + 0.85 + qi * 0.72, y: ROWS + WALK };
           let qa = queueActors.get(uid);
           if (!qa) {
             const start = { x: COLS + WALK, y: ROWS + WALK };
@@ -1099,7 +1198,7 @@
             a.goal = '';
             checkoutActors.set(sUid, a);
           } else {
-            a.path = [...(outside(a) ? [] : route(inside(a), [COLS - 1, Math.floor(DOOR)], blocked)), ...sidewalk(!a.fromLeft).reverse()];
+            a.path = [...(outside(a) ? [] : route(inside(a), dg.inTile, blocked)), ...sidewalk(!a.fromLeft).reverse()];
             leaving.push(a);
           }
         }
@@ -1113,12 +1212,12 @@
             const fromLeft = serial % 2 === 0;
             const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
             if (fromQ) {
-              a = { ...fromQ, seat, fromLeft, path: [{ x: COLS + WALK, y: DOOR }, ...route([COLS - 1, Math.floor(DOOR)], near, blocked), spot], fresh: false };
+              a = { ...fromQ, seat, fromLeft, path: [dg.outPt, ...route(dg.inTile, near, blocked), spot], fresh: false };
             } else {
               const pick = !seat.isDark && crowd.length && crowd.filter(w=>GUESTS.includes(w.id) && w.x>=COLS+1 && w.x<COLS+4.5 && w.y>0 && w.y<ROWS+3).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
               if (pick) {
                 const way = street(...LANES[pick.lane]);
-                a = { x: pick.x, y: pick.y, seat, fromLeft, id: seat.spriteId = pick.id, walk: pick.walk, path: [{ x: COLS + WALK, y: DOOR }], fresh: true };
+                a = { x: pick.x, y: pick.y, seat, fromLeft, id: seat.spriteId = pick.id, walk: pick.walk, path: [dg.outPt], fresh: true };
                 Object.assign(pick, way[0], { path: way.slice(1), considered: false, pause: 0 });
               } else {
                 const way = sidewalk(fromLeft);
@@ -1129,7 +1228,7 @@
           }
           if (a.fresh || moved) {
             const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
-            a.path = outside(a) ? [...a.path.filter(outside), ...route([COLS - 1, Math.floor(DOOR)], near, blocked), spot] : [...route(inside(a), near, blocked), spot];
+            a.path = outside(a) ? [...a.path.filter(outside), ...route(dg.inTile, near, blocked), spot] : [...route(inside(a), near, blocked), spot];
             a.fresh = false;
           }
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
@@ -1166,7 +1265,7 @@
         for (const [uid, ca] of checkoutActors) {
           if (!coByUid.has(uid)) {
             checkoutActors.delete(uid);
-            ca.path = [...(outside(ca) ? [] : route(inside(ca), [COLS - 1, Math.floor(DOOR)], blocked)), ...sidewalk(!ca.fromLeft).reverse()];
+            ca.path = [...(outside(ca) ? [] : route(inside(ca), dg.inTile, blocked)), ...sidewalk(!ca.fromLeft).reverse()];
             leaving.push(ca);
           }
         }
@@ -1184,7 +1283,7 @@
           const gKey = ct.join(',') + ':' + slot;
           if (moved || ca.goal !== gKey) {
             ca.goal = gKey;
-            ca.path = [...(outside(ca) ? [{x:COLS+WALK,y:DOOR},...route([COLS-1,Math.floor(DOOR)],ct,blocked)] : route(inside(ca), ct, blocked)), spot];
+            ca.path = [...(outside(ca) ? [dg.outPt, ...route(dg.inTile, ct, blocked)] : route(inside(ca), ct, blocked)), spot];
           }
           const cStill = advance(ca, dt * 3.2);
           ca.walk += dt * 12;
@@ -1243,6 +1342,21 @@
             c.strokeText(lbl, pt.x, pt.y - 108); c.fillStyle = col; c.fillText(lbl, pt.x, pt.y - 108);
           } });
         }
+      }
+      if (st.editMode && (st.draft?.kind === 'door' || st.aim === 'outdoor')) {
+        const pL0 = px(0, ROWS), pC = px(COLS, ROWS), pR0 = px(COLS, 0);
+        c.save();
+        c.strokeStyle = st.draft?.kind === 'door' ? '#42ffea' : 'rgba(128,222,209,0.55)';
+        c.lineWidth = st.draft?.kind === 'door' ? 5 : 3;
+        c.setLineDash([10, 6]);
+        c.beginPath(); c.moveTo(pL0.x, pL0.y); c.lineTo(pC.x, pC.y); c.lineTo(pR0.x, pR0.y); c.stroke();
+        c.setLineDash([]);
+        if (st.draft?.kind === 'door') {
+          const dp = px(...dg.mid);
+          c.fillStyle = 'rgba(66,255,234,0.92)'; c.strokeStyle = '#182430'; c.lineWidth = 3;
+          c.beginPath(); c.arc(dp.x, dp.y - 12, 11, 0, Math.PI * 2); c.fill(); c.stroke();
+        }
+        c.restore();
       }
       if (st.editMode && st.aim === 'outdoor') {
         c.lineWidth = 2;
