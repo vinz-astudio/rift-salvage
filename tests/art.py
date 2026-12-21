@@ -1,0 +1,48 @@
+# python tests/art.py  (Pillow, numpy). Checks the shipped art and writes docs/art/contact.png.
+import json, pathlib
+import numpy as np
+from PIL import Image
+
+root = pathlib.Path(__file__).parent.parent
+art = json.loads((root / 'docs/art/attribution.json').read_text('utf-8'))
+listed = {a['file'] for a in art['assets']}
+assert listed == {p.name for p in (root / 'art').iterdir()}, 'attribution and art/ differ'
+code = ''.join((root / f).read_text('utf-8') for f in ('iso-scene.js', 'styles.css', 'sw.js'))
+seen, total = set(), 0
+for a in art['assets']:
+    path = root / 'art' / a['file']
+    total += path.stat().st_size
+    assert a['file'] in code
+    im = Image.open(path)
+    if 'cols' not in a:
+        assert im.size == tuple(a['size']), (a['file'], im.size)
+        continue
+    px = np.asarray(im.convert('RGBA')).astype(int)
+    h, w = px.shape[0] // a['rows'], px.shape[1] // a['cols']
+    assert (w, h) == (a['cell'], a['cell']), (a['file'], w, h)
+    for n in range(a['cols'] * a['rows']):
+        c = px[n // a['cols'] * h:(n // a['cols'] + 1) * h, n % a['cols'] * w:(n % a['cols'] + 1) * w]
+        r, g, b, al = (c[..., i] for i in range(4))
+        solid = al > 200
+        name = (a['file'], n)
+        assert .06 < solid.mean() < .9, (name, solid.mean())
+        assert not al[0].any() and not al[:, 0].any() and not al[:, -1].any(), (name, 'touches the cell edge')
+        assert ((r < 110) & (g < 85) & (b < 85) & solid).sum() > 60, (name, 'no dark outline')
+        key = (g - np.maximum(r, b) > 90) if a['key'] == 'green' else (np.minimum(r, b) - g > 90)
+        assert (key & (al > 60)).sum() < 12, (name, 'backdrop colour left', int((key & (al > 60)).sum()))
+        if a['file'] == 'people.png':
+            foot = np.where(solid.any(1))[0].max()
+            assert 192 <= foot <= 196, (name, 'feet off the ground line', foot)
+        sig = c.tobytes()
+        assert sig not in seen, (name, 'duplicate')
+        seen.add(sig)
+assert total < 3_000_000, total
+sheet = Image.open(root / 'art/town.jpg').convert('RGBA').resize((1600, 2400))
+y = 0
+for f in ('people.png', 'furn.png', 'icons.png'):
+    im = Image.open(root / 'art' / f).convert('RGBA')
+    sheet.alpha_composite(im, (0, y))
+    y += im.height
+sheet.alpha_composite(Image.open(root / 'art/furn-icons.png').convert('RGBA'), (500, y - 384))
+sheet.convert('RGB').save(root / 'docs/art/contact.png')
+print('Art passed:', len(seen), 'sprites,', round(total / 1e6, 2), 'MB')

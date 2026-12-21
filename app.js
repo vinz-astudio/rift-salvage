@@ -1,7 +1,7 @@
-// Wasteland Rift Bistro v7 — Pixel Wasteland Edition
+// Wasteland Rift Bistro v7
 (function () {
   const D = window.RIFT_DATA;
-  const P = window.RIFT_PIXEL || null;
+  const P = window.RIFT_SCENE || null;
   const SAVE_KEY = 'rift_bistro_v7';
   const ACCOUNT_KEY = 'rift_bistro_account_v1';
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };

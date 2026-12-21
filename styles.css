@@ -60,7 +60,7 @@ html, body {
 .cover-screen.hidden { display: none; }
 #coverCanvas {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; image-rendering: pixelated;
+  object-fit: cover;
 }
 .cover-overlay {
   position: relative; z-index: 2; width: 100%; padding: 28px 18px calc(30px + var(--safe-bot));
@@ -116,7 +116,7 @@ html, body {
   display: flex; align-items: center; justify-content: center;
 }
 #restCanvas {
-  width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; cursor: pointer;
+  width: 100%; height: 100%; object-fit: cover; cursor: pointer;
 }
 .rest-float-bar {
   position: absolute; top: 8px; left: 8px; right: 8px;
@@ -730,7 +730,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 /* Rift diner • the street, kitchen and walkable floor share one coordinate system. */
 :root { --amber:#efad56; --cyan:#80ded1; --line:#60483d; --text:#fff0d2; --muted:#cfbda5; }
 .app,.main-stage,.rest-view { background:#17161e; }
-.cover-screen { background:#18141a url('./art/cover.png') center center/cover no-repeat; }
+.cover-screen { background:#18141a url('./art/cover.jpg') center center/cover no-repeat; }
 #coverCanvas { object-position:50% 46%; }
 .cover-overlay { gap:12px; padding:34px 12px calc(var(--safe-bot) + 22px);
   background:linear-gradient(transparent,#120e17bb 45%,#120e17f5); }
@@ -752,7 +752,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 #btnEditLayout::before,#btnOpenRestPanel::before,#btnCoverAccount::before {
   content:""; display:inline-block; flex:none; vertical-align:middle; width:var(--icon,24px); height:var(--icon,24px);
   background-image:url('./art/icons.png'); background-size:400% 400%; background-position:var(--pos,0 0);
-  background-repeat:no-repeat; image-rendering:pixelated;
+  background-repeat:no-repeat;
 }
 .top-chip { --icon:22px; }
 #goldTop { --pos:0 66.6667%; }
@@ -766,7 +766,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 #btnModeRest { --pos:75% 100%; }
 #btnModeAR { --pos:100% 100%; }
 #btnBag { --pos:100% 100%; }
-#btnBag::before,#btnModeRest::before,.game-sprite.furniture { background-image:url('./art/furn.png'); background-size:500% 400%; }
+#btnBag::before,#btnModeRest::before,.game-sprite.furniture { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
 #btnShop { --pos:0 33.3333%; }
 #btnLab { --pos:33.3333% 33.3333%; }
 #btnCodex { --pos:66.6667% 33.3333%; }
