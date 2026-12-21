@@ -683,3 +683,19 @@ html, body {
 }
 .tap-pad:active > button { transform: scale(.96); filter: brightness(1.15); }
 .tap-pad:focus-within { outline: 2px solid var(--amber); border-radius: 16px; }
+
+.key-wrap { display: inline-grid; position: relative; min-width: 0; vertical-align: middle; pointer-events: auto; }
+.key-wrap:has(> .subtab-btn) { flex: 1; }
+.key-wrap:has(> .heat-btn), .key-wrap:has(> .cover-enter-btn) { width: 100%; }
+.key-wrap:has(> [style*="display: none"]), .key-wrap:has(> [style*="display:none"]),
+.key-wrap:has(> [hidden]), .key-wrap:has(> .hidden) { display: none; }
+.key-wrap:active > :is(button:enabled, .cand) { filter: brightness(1.18); }
+.key-touch {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%;
+  margin: 0; opacity: 0; touch-action: manipulation; cursor: pointer;
+}
+button:disabled + .key-touch { display: none; }
+button:enabled:active, .cand:active { filter: brightness(1.18); }
+@media (prefers-reduced-motion: no-preference) {
+  button:enabled:active, .cand:active, .key-wrap:active > :is(button:enabled, .cand) { scale: .98; }
+}

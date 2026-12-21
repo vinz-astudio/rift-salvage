@@ -133,7 +133,45 @@ window.BistroAudio = (() => {
     wrap.append(button, input);
     updatePads();
   }
+  // A sibling switch receives the direct touch and forwards one activation.
+  const targets = 'button:not(#triggerPad):not(#mainScanPad), .cand';
+  function attachTap(node) {
+    if (!prefs.vibration || !node.isConnected || node.parentElement?.classList.contains('key-wrap')) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'key-wrap';
+    for (const prop of ['flex', 'alignSelf', 'width', 'marginTop']) {
+      if (node.style[prop]) wrap.style[prop] = node.style[prop];
+    }
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    input.className = 'key-touch';
+    input.tabIndex = -1;
+    input.setAttribute('aria-hidden', 'true');
+    input.onchange = () => {
+      if (prefs.vibration && !node.disabled && node.isConnected) node.click();
+    };
+    node.replaceWith(wrap);
+    wrap.append(node, input);
+  }
+  if (iosTap) {
+    const observer = new MutationObserver(records => {
+      if (!prefs.vibration) return;
+      for (const record of records) {
+        if (record.target.matches?.(targets)) attachTap(record.target);
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1 || node.classList.contains('key-touch')) continue;
+          if (node.matches(targets)) attachTap(node);
+          node.querySelectorAll(targets).forEach(attachTap);
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    updatePads();
+  }
   function updatePads() {
+    if (prefs.vibration) document.querySelectorAll(targets).forEach(attachTap);
+    else document.querySelectorAll('.key-wrap').forEach(wrap => wrap.replaceWith(wrap.firstElementChild));
     document.querySelectorAll('.tap-pad').forEach(wrap => {
       wrap.lastElementChild.hidden = !prefs.vibration;
       wrap.firstElementChild.inert = prefs.vibration;
@@ -142,12 +180,13 @@ window.BistroAudio = (() => {
   function settings(body) {
     body.innerHTML = '<div class="account-card"></div>';
     const card = body.firstElementChild;
-    for (const [id, label] of Object.entries({music:'背景音乐', effects:'操作音效', shake:'画面抖动', vibration:'设备震动'})) {
+    for (const [id, label] of Object.entries({music:'背景音乐', effects:'操作音效', shake:'画面抖动', vibration:'按键触感'})) {
       const row = document.createElement('label');
       row.className = 'gm-row';
       row.innerHTML = '<strong>' + label + '</strong><span class="gm-switch"><span></span><input type="checkbox" role="switch" aria-label="' + label + '"></span>';
       const input = row.querySelector('input'), status = input.previousElementSibling;
       input.checked = prefs[id];
+      if (iosTap && prefs.vibration) input.setAttribute('switch', '');
       function describe() { status.textContent = input.checked ? '已开启' : '已关闭'; }
       describe();
       input.onchange = () => {
@@ -161,7 +200,7 @@ window.BistroAudio = (() => {
         }
         if (id === 'vibration' && iosTap) {
           updatePads();
-          test.hidden = !input.checked;
+          card.querySelectorAll('input').forEach(el => el.toggleAttribute('switch', input.checked));
         }
         if (id === 'vibration' && navigator.vibrate) {
           try { navigator.vibrate(input.checked ? 30 : 0); } catch {}
@@ -170,22 +209,20 @@ window.BistroAudio = (() => {
       };
       card.appendChild(row);
     }
-    const test = document.createElement('label');
-    if (iosTap) {
-      test.className = 'gm-row';
-      test.hidden = !prefs.vibration;
-      test.innerHTML = '<strong>触感测试</strong><input type="checkbox" switch aria-label="触感测试">';
-      card.appendChild(test);
-    }
     const hint = document.createElement('div');
     hint.className = 'gm-hint';
-    hint.textContent = '进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。' + (iosTap ? '直接轻点测试开关，感受一下系统触感。探索和谐振锚定使用相同方式，强度和节奏由系统决定。' : navigator.vibrate ? '' : '当前浏览器不支持设备震动。');
+    hint.textContent = '进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。' + (iosTap ? '轻点按键时由系统提供触感。' : navigator.vibrate ? '' : '当前浏览器不支持设备震动。');
     card.appendChild(hint);
   }
   document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('click', e => {
     unlock();
-    if (e.target.closest('button:not(:disabled)')) cue('tap');
+    const key = e.target.closest('button:enabled, .cand');
+    if (!key) return;
+    cue('tap');
+    if (prefs.vibration && navigator.vibrate && key.matches(targets)) {
+      try { navigator.vibrate(12); } catch {}
+    }
   }, true);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) sync();

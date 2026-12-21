@@ -44,7 +44,7 @@
   };
 
   const EXPLORE_LEVELS = [
-    { lv: 1,  xpNeed: 0,    licenseCost: 0,    probs: [78, 20, 2,  0],  urRate: 0.005 },
+    { lv: 1,  xpNeed: 0,    licenseCost: 0,    probs: [77.5, 20, 2, 0.5],  urRate: 0.005 },
     { lv: 2,  xpNeed: 40,   licenseCost: 120,  probs: [66, 26, 7,  1],  urRate: 0.009 },
     { lv: 3,  xpNeed: 100,  licenseCost: 260,  probs: [55, 30, 12, 3],  urRate: 0.014 },
     { lv: 4,  xpNeed: 190,  licenseCost: 460,  probs: [44, 32, 18, 6],  urRate: 0.020 },

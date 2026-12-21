@@ -286,12 +286,13 @@
     if (r100 < p0 + p1 + p2) return 2;
     return 3;
   }
-  function pickItemFromCat(cat, wantTier, seed) {
-    const pool = Object.entries(D.ITEMS).filter(([, it]) => it.cat === cat);
-    const exact = pool.filter(([, it]) => it.tier === wantTier);
-    if (exact.length) return exact[seed % exact.length][0];
-    pool.sort((a, b) => Math.abs(a[1].tier - wantTier) - Math.abs(b[1].tier - wantTier));
-    return pool[seed % Math.min(2, pool.length)][0];
+  const itemsByTier = D.TIERS.map(({ id }) =>
+    Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier === id));
+  function pickItemFromCat(cat, wantTier, seed, picked) {
+    const available = itemsByTier[wantTier].filter(k => !picked.has(k));
+    const local = available.filter(k => D.ITEMS[k].cat === cat);
+    const pool = local.length ? local : available;
+    return pool[seed % pool.length];
   }
   function setScanPadVisible(visible) {
     $('mainScanPad').classList.toggle('hidden', !visible);
@@ -313,12 +314,8 @@
     candidates = [0, 1, 2].map(idx => {
       const sub = (feat.score + idx * 29 + feat.T + feat.V + Math.floor(Math.random() * 31)) % 100;
       const cat = pickWeightedCategory(catWeights, sub + idx * 17 + feat.D);
-      const wantTier = pickTierFromExplore(lvDef, sub);
-      let itemId = pickItemFromCat(cat, wantTier, feat.score + idx * 11 + feat.C);
-      if (picked.has(itemId)) {
-        const alt = Object.keys(D.ITEMS).filter(k => !picked.has(k));
-        itemId = alt[(feat.score + idx * 13) % alt.length];
-      }
+      const wantTier = pickTierFromExplore(lvDef, Math.random() * 100);
+      const itemId = pickItemFromCat(cat, wantTier, feat.score + idx * 11 + feat.C, picked);
       picked.add(itemId);
       const def = D.ITEMS[itemId];
       return { isMerchant: false, itemId, tier: def.tier, def, tInfo: D.TIERS[def.tier] };
