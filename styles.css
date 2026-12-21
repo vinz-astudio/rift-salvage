@@ -771,6 +771,10 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   letter-spacing:.055em; line-height:1.25; text-shadow:0 3px #b45028,0 6px #331a21,3px 0 #301b24,-3px 0 #301b24,0 -2px #301b24; }
 .cover-actions { width:min(94%,350px); margin-top:3px; grid-template-columns:1.4fr 1fr; display:grid; }
 .cover-actions button { min-height:48px; padding:8px; border-radius:4px; }
+.cover-account-bar { width:min(94%,350px); display:flex; flex-direction:column; gap:5px; align-items:stretch; }
+.cover-google-btn { width:100%; min-height:42px; padding:8px 12px; border-radius:4px; border:2px solid #8ab4f8; background:rgba(15,24,42,0.88); color:#e8f1ff; font-size:14px; font-weight:800; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.45); }
+.cover-google-btn.linked { border-color:#7de09b; background:rgba(16,42,26,0.9); color:#d8ffe4; }
+.cover-account-sub { font-size:11px; color:#c8d0dc; text-align:center; text-shadow:0 1px 2px #000; }
 .cover-enter-btn { color:#301b19; border-color:#ffdb85; background:#f2ae55; box-shadow:inset 0 -5px #b75d30,0 3px #100e14; }
 #btnCoverAccount { background:#22202b; color:#ffe6b7; border:2px solid #87654c; }
 .top-bar,.bottom-dock,.view-bar,.drawer-sheet,.merchant-sheet {

@@ -159,7 +159,13 @@ const RiftCloud = {
 
 window.RiftCloud = RiftCloud;
 
-getRedirectResult(auth).catch(() => null);
+getRedirectResult(auth).then(res => {
+  if (res && res.user) {
+    RiftCloud.user = res.user;
+    emit();
+    window.dispatchEvent(new CustomEvent('rift-cloud-redirect-login'));
+  }
+}).catch(() => null);
 onAuthStateChanged(auth, u => {
   RiftCloud.user = u || null;
   if (!u) {

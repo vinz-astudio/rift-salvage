@@ -4196,10 +4196,13 @@
     }
 
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || '本地设备';
-    const syncConfigured = !!(window.RIFT_SYNC_CONFIG && window.RIFT_SYNC_CONFIG.serverUrl);
     body.innerHTML = `
+      <div class="account-card" id="cloudSyncCard">
+        <div style="font-size:15px;font-weight:900;color:#bff6f8;">🎮 Google 游戏账户</div>
+        <div id="cloudSyncInner" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
       <div class="account-card">
-        <div class="platform-badge ok">🟢 本地默认账户（自动离线保存）</div>
+        <div class="platform-badge ok">🟢 本地存档与显示设置</div>
         <div class="uid-row">
           <span>UID: ${localAccount.uid}</span>
           <button class="pill-btn" id="btnCopyUid">复制</button>
@@ -4215,10 +4218,6 @@
           <button class="pill-btn" id="btnImportSave">📂 导入存档恢复</button>
         </div>
       </div>
-      <div class="account-card" id="cloudSyncCard">
-        <div style="font-size:15px;font-weight:900;color:#bff6f8;">☁️ Google 账号云端同步（Firebase 免费版）</div>
-        <div id="cloudSyncInner" style="display:flex;flex-direction:column;gap:8px;"></div>
-      </div>
     `;
     const cloud = window.RiftCloud;
     const cloudBox = $('cloudSyncInner');
@@ -4226,14 +4225,14 @@
       const cSum = pendingCloudConflict.summary || {};
       const cTime = pendingCloudConflict.updatedAt ? new Date(pendingCloudConflict.updatedAt).toLocaleString() : '未知时间';
       cloudBox.innerHTML = `
-        <div style="font-size:13px;color:#ffd49d;">检测到云端已有存档（${cloud.user.email || 'Google 账号'}），请选择要保留的进度：</div>
+        <div style="font-size:13px;color:#ffd49d;">检测到该 Google 游戏账户已有云端进度（${cloud.user.email || 'Google 账号'}），请选择要保留的进度：</div>
         <div style="font-size:12px;color:var(--text);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;line-height:1.6;">
-          <div>☁️ <b>云端存档</b>（${cTime}）：💰 ${cSum.gold ?? 0} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}</div>
-          <div>📱 <b>本机存档</b>（当前设备）：💰 ${state.gold || 0} · ⭐ ${state.rep || 0} · Lv.${state.exploreLv || 1}</div>
+          <div>☁️ <b>云端进度</b>（${cTime}）：💰 ${cSum.gold ?? 0} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}</div>
+          <div>📱 <b>本机进度</b>（当前设备）：💰 ${state.gold || 0} · ⭐ ${state.rep || 0} · Lv.${state.exploreLv || 1}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="pill-btn ok" id="btnUseCloudSave">☁️ 恢复云端存档</button>
-          <button class="pill-btn amber" id="btnKeepLocalSave">📱 保留本机并覆盖云端</button>
+          <button class="pill-btn ok" id="btnUseCloudSave">☁️ 加载云端进度</button>
+          <button class="pill-btn amber" id="btnKeepLocalSave">📱 用当前本机进度覆盖</button>
         </div>
       `;
       $('btnUseCloudSave').onclick = () => {
@@ -4245,41 +4244,41 @@
         pendingCloudConflict = null;
         try {
           await cloud.pushSave(cloudPayload());
-          toast('已保留本机进度并同步至云端');
+          toast('已将当前本机进度同步到你的游戏账户');
         } catch (err) {
-          toast('云端上传失败：' + (err?.message || '请稍后重试'));
+          toast('同步失败：' + (err?.message || '请稍后重试'));
         }
         renderAccountModal();
       };
     } else if (cloud?.user) {
-      const syncTime = cloud.lastSyncAt ? new Date(cloud.lastSyncAt).toLocaleTimeString() : '尚未同步';
+      const syncTime = cloud.lastSyncAt ? new Date(cloud.lastSyncAt).toLocaleTimeString() : '刚刚';
       const statusTxt = cloud.status === 'syncing' ? '同步中…' : cloud.status === 'error' ? ('同步失败：' + (cloud.lastError || '未知错误')) : ('已同步 · ' + syncTime);
       cloudBox.innerHTML = `
-        <div style="font-size:13px;color:#bdf2c5;">✅ 已绑定：${cloud.user.email || cloud.user.displayName || 'Google 用户'}</div>
-        <div style="font-size:12px;color:var(--muted);">状态：${statusTxt}（变更时自动节流同步，无需手动操作）</div>
+        <div style="font-size:13px;color:#bdf2c5;">✅ ${cloud.user.displayName || '游戏账户'}（${cloud.user.email || 'Google'}）</div>
+        <div style="font-size:12px;color:var(--muted);">☁️ 进度自动同步：${statusTxt}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="pill-btn ok" id="btnCloudPush">⬆️ 立即上传云端</button>
-          <button class="pill-btn" id="btnCloudPull">⬇️ 拉取云端存档</button>
-          <button class="pill-btn danger" id="btnGoogleSignOut">🚪 退出登录</button>
+          <button class="pill-btn ok" id="btnCloudPush">🔄 立即同步</button>
+          <button class="pill-btn" id="btnCloudPull">⬇️ 读取云端存档</button>
+          <button class="pill-btn danger" id="btnGoogleSignOut">🚪 退出账号</button>
         </div>
       `;
       $('btnCloudPush').onclick = async () => {
         try {
           await cloud.pushSave(cloudPayload());
-          toast('已将本机进度上传至云端');
+          toast('已将当前进度同步至游戏账户');
         } catch (err) {
-          toast('上传失败：' + (err?.message || '请稍后重试'));
+          toast('同步失败：' + (err?.message || '请稍后重试'));
         }
         renderAccountModal();
       };
       $('btnCloudPull').onclick = async () => {
         try {
           const data = await cloud.pullSave();
-          if (!data) { toast('云端暂无存档，可先点击上传'); return; }
+          if (!data) { toast('云端暂无存档，可先点击同步'); return; }
           pendingCloudConflict = data;
           renderAccountModal();
         } catch (err) {
-          toast('拉取失败：' + (err?.message || '请稍后重试'));
+          toast('读取失败：' + (err?.message || '请稍后重试'));
         }
       };
       $('btnGoogleSignOut').onclick = async () => {
@@ -4288,22 +4287,23 @@
         localAccount.googleEmail = null;
         saveLocalAccount();
         pendingCloudConflict = null;
-        toast('已退出 Google 登录，继续使用本机本地存档');
+        updateCoverAccountUI();
+        toast('已退出 Google 游戏账户，继续使用本机游客进度');
         renderAccountModal();
       };
     } else {
       cloudBox.innerHTML = `
-        <div style="font-size:13px;color:var(--muted);">当前默认使用本机本地账户保存全部进度。登录 Google 账号后可跨设备同步（本机与云端冲突时可自由选择）。</div>
-        <button class="google-sync-btn" id="btnGoogleSync">🔗 ${cloud?.ready ? '使用 Google 登录并开启云同步' : '云服务加载中…'}</button>
+        <div style="font-size:13px;color:var(--muted);">当前为游客模式（更换设备或清理浏览器可能丢失进度）。使用 Google 登录即可创建游戏账户，并自动保留同步当前进度。</div>
+        <button class="google-sync-btn" id="btnGoogleSync">G ${cloud?.ready ? '使用 Google 创建 / 登录游戏账户' : '账户服务加载中…'}</button>
       `;
       $('btnGoogleSync').onclick = async () => {
         if (!window.RiftCloud || !window.RiftCloud.ready) {
-          toast('云同步模块正在初始化，请稍候再试');
+          toast('账户模块正在初始化，请稍候再试');
           return;
         }
         try {
           const user = await window.RiftCloud.signIn();
-          if (user) await handlePostGoogleSignIn();
+          if (user) await handlePostGoogleSignIn(false);
         } catch (err) {
           if (err?.code !== 'auth/popup-closed-by-user') {
             toast('Google 登录失败：' + (err?.message || err?.code || '请检查弹窗权限'));
@@ -4357,22 +4357,41 @@
       toast('恢复云端存档失败');
     }
   }
-  async function handlePostGoogleSignIn() {
+  function updateCoverAccountUI() {
+    const btn = $('btnCoverGoogle');
+    const sub = $('coverAccountSub');
+    if (!btn || !sub) return;
+    const u = window.RiftCloud?.user;
+    if (u) {
+      btn.classList.add('linked');
+      btn.textContent = `✅ ${u.displayName || u.email || 'Google 游戏账户'} · 已自动同步`;
+      sub.textContent = '已绑定游戏账户（点击管理或切换账号）';
+    } else {
+      btn.classList.remove('linked');
+      btn.textContent = 'G 使用 Google 登录 / 创建游戏账户';
+      sub.textContent = '当前为游客模式 · 登录后自动保留并同步本机进度';
+    }
+  }
+  async function handlePostGoogleSignIn(openOnConflict = false) {
     const cloud = window.RiftCloud;
     if (!cloud?.user) return;
     localAccount.googleLinked = true;
     localAccount.googleEmail = cloud.user.email || null;
     saveLocalAccount();
+    updateCoverAccountUI();
     try {
       const cloudData = await cloud.pullSave();
       if (!cloudData) {
         await cloud.pushSave(cloudPayload());
-        toast('已登录 Google 并上传本机存档');
+        toast('🎉 已创建 Google 游戏账户，当前进度已自动同步！');
       } else {
         pendingCloudConflict = cloudData;
+        if (openOnConflict || !$('accountModal').classList.contains('open')) {
+          openAccountModal('account');
+        }
       }
     } catch (err) {
-      toast('读取云端存档失败：' + (err?.message || '请稍后重试'));
+      toast('读取游戏账户进度失败：' + (err?.message || '请稍后重试'));
     }
     if ($('accountModal').classList.contains('open')) renderAccountModal();
   }
@@ -4383,8 +4402,10 @@
       localAccount.googleEmail = cloud.user.email || null;
       saveLocalAccount();
     }
+    updateCoverAccountUI();
     if ($('accountModal').classList.contains('open')) renderAccountModal();
   });
+  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn(true));
 
   $('btnAccount').onclick = () => openAccountModal();
   $('closeAccount').onclick = closeAccountModal;
@@ -4458,9 +4479,30 @@
     setMainMode('rest');
   };
   $('btnCoverAccount').onclick = () => openAccountModal('feedback');
+  if ($('btnCoverGoogle')) {
+    $('btnCoverGoogle').onclick = async () => {
+      if (window.RiftCloud?.user) {
+        openAccountModal('account');
+        return;
+      }
+      if (!window.RiftCloud?.ready) {
+        toast('账户模块正在初始化，请稍候再试');
+        return;
+      }
+      try {
+        const user = await window.RiftCloud.signIn();
+        if (user) await handlePostGoogleSignIn(true);
+      } catch (err) {
+        if (err?.code !== 'auth/popup-closed-by-user') {
+          toast('Google 登录失败：' + (err?.message || err?.code || '请检查弹窗权限'));
+        }
+      }
+    };
+  }
 
   window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame };
   if (state.ambush) showAmbush();
   updateHUD();
+  updateCoverAccountUI();
   runClock();
 })();
