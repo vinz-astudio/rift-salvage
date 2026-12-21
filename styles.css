@@ -163,6 +163,7 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .ar-hot-pill { border-color: rgba(255,182,72,0.42); color: #ffe2ad; }
 .ar-scan-bar {
   position: relative; z-index: 16; padding: 0 12px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
 
 .vignette {
@@ -341,13 +342,13 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 }
 .nav-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .ar-action-row {
-  display: flex; justify-content: center; align-items: center; gap: 10px;
+  width: min(316px, 94%); display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
 }
 .primary-scan-pad {
-  width: auto; min-width: 126px; padding: 11px 20px; border-radius: 999px;
+  width: 100%; min-width: 0; padding: 11px 12px; border-radius: 999px;
   border: 2px solid var(--amber);
   background: linear-gradient(135deg, rgba(240,168,75,0.34), rgba(201,100,59,0.28));
-  color: #fff3da; font-size: 15px; font-weight: 900; letter-spacing: 0.04em;
+  color: #fff3da; font-size: 14px; font-weight: 900; letter-spacing: 0.03em;
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   box-shadow: 0 8px 22px rgba(0,0,0,0.45);
 }
@@ -359,14 +360,20 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .primary-scan-pad:active { transform: scale(0.96); }
 .primary-scan-pad.hidden { display: none; }
 .explore-hole-pad {
-  min-width: 136px; padding: 11px 20px; border-radius: 999px;
+  width: 100%; min-width: 0; padding: 11px 12px; border-radius: 999px;
   border: 2px solid #ffb648;
   background: linear-gradient(135deg, rgba(255,182,72,0.44), rgba(217,119,6,0.36));
-  color: #fff6df; font-size: 15px; font-weight: 900; letter-spacing: 0.04em;
+  color: #fff6df; font-size: 14px; font-weight: 900; letter-spacing: 0.03em;
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   box-shadow: 0 8px 24px rgba(255,182,72,0.28);
+  transition: opacity .15s, border-color .15s, background .15s;
 }
-.explore-hole-pad:active { transform: scale(0.96); }
+.explore-hole-pad:disabled {
+  opacity: 0.45; border-color: rgba(255,255,255,0.22);
+  background: rgba(14,18,28,0.72); color: var(--muted);
+  box-shadow: none; cursor: not-allowed;
+}
+.explore-hole-pad:active:not(:disabled) { transform: scale(0.96); }
 .explore-hole-pad[hidden] { display: none; }
 
 .nav-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }

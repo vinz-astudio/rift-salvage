@@ -126,7 +126,8 @@
   const threats = [
     { name: '裂齿兽', icon: artIcon(0), kind: '怪物', loss: 2, cat: 'meat', loot: '肉类', goldLoss: '被咬伤，医药费', itemLoss: '叼走了' },
     { name: '噬粮蜂群', icon: artIcon(1), kind: '生物', loss: 3, cat: 'plant', loot: '菌植', goldLoss: '被蜇伤，医药费', itemLoss: '吃掉了' },
-    { name: '荒原劫匪', icon: artIcon(2), kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产', goldLoss: '被抢走', itemLoss: '抢走了' }
+    { name: '荒原劫匪', icon: artIcon(2), kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产', goldLoss: '被抢走', itemLoss: '抢走了' },
+    { name: '裂隙宝箱怪', icon: '🧰', kind: '拟态怪', loss: 3, cat: 'junk', loot: '珍稀战利品', goldLoss: '被咬伤，医药费', itemLoss: '吞掉了' }
   ];
 
   function grantStove(save, utensil) {
@@ -241,25 +242,39 @@
 
   function winAmbush(target) {
     const xp = 10 + state.ambush.level * 2;
-    const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
-    const pool = itemsByTier[tier].filter(id => D.ITEMS[id].cat === target.enemy.cat);
-    const id = pool[Math.floor(Math.random() * pool.length)];
-    const item = D.ITEMS[id];
-    const pace = capturePace(), qty = pace === 'fast' ? 2 : 1;
-    const result = addLoot(id, qty);
-    markDiscoveredItem(id);
+    const pace = capturePace();
+    const dropCount = pace === 'fast' ? 3 : 2;
+    const picked = new Set();
+    const drops = [];
+    let overflowed = false;
+    for (let k = 0; k < dropCount; k++) {
+      const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
+      let pool = itemsByTier[tier].filter(id => !picked.has(id) && (k === 0 ? D.ITEMS[id].cat === target.enemy.cat : true));
+      if (!pool.length) pool = itemsByTier[tier].filter(id => !picked.has(id));
+      if (!pool.length) pool = itemsByTier[tier];
+      const id = pool[Math.floor(Math.random() * pool.length)];
+      picked.add(id);
+      const qty = pace === 'fast' ? 2 : 1;
+      const result = addLoot(id, qty);
+      if (result.overflowed) overflowed = true;
+      markDiscoveredItem(id);
+      drops.push({ id, tier, qty, result });
+    }
     state.exploreXp += xp;
     cue('loot');
-    finishAmbush('击退' + target.enemy.name + ' · 探索经验 +' + xp);
+    finishAmbush('击退' + target.enemy.name + ' · 探索经验 +' + xp + (pace === 'fast' ? ' · 极速战利品' : ''));
     const card = $('stageBox').firstElementChild;
-    const drop = document.createElement('strong');
-    drop.style.color = D.TIERS[tier].color;
-    drop.textContent = item.ico + ' ' + D.TIERS[tier].name + ' · ' + item.name + ' ×' + qty + (qty > 1 ? ' · 极速击退' : '');
-    const dest = document.createElement('span');
-    dest.textContent = result.text;
-    card.appendChild(drop);
-    card.appendChild(dest);
-    if (result.overflowed) settleStaging();
+    for (const d of drops) {
+      const item = D.ITEMS[d.id];
+      const drop = document.createElement('strong');
+      drop.style.color = D.TIERS[d.tier].color;
+      drop.textContent = item.ico + ' ' + D.TIERS[d.tier].name + ' · ' + item.name + ' ×' + d.qty;
+      const dest = document.createElement('span');
+      dest.textContent = d.result.text;
+      card.appendChild(drop);
+      card.appendChild(dest);
+    }
+    if (overflowed) settleStaging();
   }
 
   function showAmbush() {
@@ -277,7 +292,7 @@
         <div class="exp-alert">⚠ 遭遇袭击 · Lv.${event.level}</div>
         <div class="exp-icon">${enemy.icon}</div>
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
-        <div>击退获得${enemy.loot} ×1，极速击退 ×2 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
+        <div>击退获得多份战利品（2–3种），极速击退每种 ×2 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
         <div style="color:${difficulty.color}">${difficulty.name}难度 · 命中 ${difficulty.hits} 次 · 失误 3 次落败</div>
         <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 最多 ${defeat.gold} 金币，或收纳箱里 ${defeat.items} 份灰、青、蓝素材</div>
         <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
@@ -315,7 +330,11 @@
     riftHoles = [];
     lockedHoleId = null;
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
-    if ($('btnExploreHole')) $('btnExploreHole').hidden = true;
+    if ($('btnExploreHole')) {
+      $('btnExploreHole').disabled = true;
+      $('btnExploreHole').textContent = '🎯 瞄准裂隙';
+      $('btnExploreHole').onclick = null;
+    }
     mode = 'idle';
     if (state.ambush) return showAmbush();
     setScanPadVisible(true);
@@ -907,7 +926,9 @@
     ];
     const holeCount = isOverdrive ? (4 + (Math.random() < 0.5 ? 1 : 0)) : (3 + (Math.random() < 0.45 ? 1 : 0));
     const specRoll = Math.random();
-    const specKind = specRoll < lvDef.attack ? 'ambush' : (specRoll < lvDef.attack + 0.12 ? 'merchant' : null);
+    const specKind = specRoll < lvDef.attack ? 'ambush'
+      : (specRoll < lvDef.attack + 0.10 ? 'merchant'
+      : (specRoll < lvDef.attack + 0.22 ? 'chest' : null));
     const specIdx = specKind ? Math.floor(Math.random() * holeCount) : -1;
     riftHoles = offsets.slice(0, holeCount).map(([ox, oy, d], idx) => {
       const id = 'hole_' + Date.now() + '_' + idx;
@@ -920,7 +941,7 @@
       const dispTier = pickTierFromExplore(effOdds, Math.random() * 100);
       const dispTInfo = D.TIERS[dispTier];
       if (idx === specIdx && specKind === 'ambush') {
-        const enemyIdx = Math.floor(Math.random() * threats.length);
+        const enemyIdx = Math.floor(Math.random() * 3);
         return {
           id, worldPos, baseDist: d, kind: 'ambush', level, enemyIdx,
           cat: dispCat, tierInfo: dispTInfo, color: dispTInfo.color
@@ -933,6 +954,12 @@
           id, worldPos, baseDist: d, kind: 'merchant', level,
           cat: dispCat, tierInfo: dispTInfo, color: dispTInfo.color,
           merchantTarget: { isMerchant: true, merchantType: mType, merchantLv: mLv, tInfo: { color: '#f0a84b', name: '次元旅商' } }
+        };
+      }
+      if (idx === specIdx && specKind === 'chest') {
+        return {
+          id, worldPos, baseDist: d, kind: 'chest', level,
+          cat: dispCat, tierInfo: dispTInfo, color: dispTInfo.color
         };
       }
       const itemId = pickItemFromCat(dispCat, dispTier, Math.floor(Math.random() * 1000000), picked);
@@ -970,15 +997,15 @@
               <stop offset="100%" stop-color="${h.color}" stop-opacity="0"/>
             </radialGradient>
           </defs>
-          <circle cx="40" cy="40" r="34" fill="url(#rg_${h.id})"/>
+          <ellipse cx="40" cy="40" rx="26" ry="34" transform="rotate(-14 40 40)" fill="url(#rg_${h.id})"/>
           <g class="rift-orbit">
-            <circle cx="40" cy="40" r="30" fill="none" stroke="${h.color}" stroke-width="1.6" stroke-dasharray="10 7 4 7" opacity="0.85"/>
-            <circle cx="40" cy="10" r="2.6" fill="#fff" opacity="0.9"/>
-            <circle cx="67" cy="54" r="2.2" fill="${h.color}" opacity="0.9"/>
+            <ellipse cx="40" cy="40" rx="25" ry="31" transform="rotate(18 40 40)" fill="none" stroke="${h.color}" stroke-width="1.5" stroke-dasharray="9 6 3 6" opacity="0.82"/>
+            <circle cx="40" cy="9" r="2.4" fill="#fff" opacity="0.9"/>
+            <circle cx="64" cy="52" r="2.1" fill="${h.color}" opacity="0.9"/>
           </g>
           <g class="rift-tear">
-            <path d="M40 13 L45 27 L59 31 L48 41 L56 58 L41 51 L26 61 L31 44 L19 35 L33 29 Z" fill="#06040e" stroke="${h.color}" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M40 18 L43 32 L52 35 L44 42 L48 52 L40 47 L31 53 L35 42 L26 36 L36 32 Z" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+            <path d="M40 8 L44 21 L52 27 L46 37 L53 49 L43 58 L39 72 L35 56 L27 48 L34 36 L28 24 L37 19 Z" fill="#06040e" stroke="${h.color}" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M40 13 L42 25 L48 31 L42 39 L47 49 L40 55 L39 66 M34 28 L39 36 L33 45" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.72" stroke-linecap="round"/>
           </g>
         </svg>
       </div>`
@@ -1000,13 +1027,21 @@
     const box = $('stageBox');
     const expBtn = $('btnExploreHole');
     if (!riftHoles.length) {
-      if (expBtn) expBtn.hidden = true;
+      if (expBtn) {
+        expBtn.disabled = true;
+        expBtn.textContent = '🎯 瞄准裂隙';
+        expBtn.onclick = null;
+      }
       box.classList.add('ar-bottom-dock');
       box.innerHTML = `<div class="scan-hint">本批裂隙已清空，点击下方「🔭 扫描」继续探测</div>`;
       return;
     }
     if (!hole) {
-      if (expBtn) expBtn.hidden = true;
+      if (expBtn) {
+        expBtn.disabled = true;
+        expBtn.textContent = '🎯 瞄准裂隙';
+        expBtn.onclick = null;
+      }
       box.classList.remove('ar-bottom-dock');
       box.innerHTML = '';
       return;
@@ -1022,9 +1057,137 @@
       </div>
     `;
     if (expBtn) {
-      expBtn.hidden = false;
+      expBtn.disabled = false;
+      expBtn.textContent = '⚡ 进入裂隙';
       expBtn.onclick = () => enterRiftHole(hole.id);
     }
+  }
+
+  function showMerchantPrompt(hole) {
+    mode = 'merchant_prompt';
+    setScanPadVisible(false);
+    updateLensHud();
+    const mType = hole.merchantTarget.merchantType;
+    const mLv = hole.merchantTarget.merchantLv;
+    $('stageBox').innerHTML = `
+      <div class="exp-event" style="--rc:#f0a84b;">
+        <div class="exp-alert" style="color:#ffd49d;">🧳 裂隙旅商出现 · Lv.${mLv}</div>
+        <div class="exp-icon">${mType.ico}</div>
+        <strong>${mType.name}</strong>
+        <div>${mType.desc}</div>
+        <div class="exp-note">选择「进行交易」并在离开后，本批其余次元洞会随之坍缩；若「暂不交易」，将继续探索此裂隙。</div>
+        <div class="exp-actions">
+          <button class="pill-btn amber" id="btnAcceptTrade">💰 进行交易</button>
+          <button class="pill-btn" id="btnDeclineTrade">🚶 暂不交易，继续探索</button>
+        </div>
+      </div>`;
+    $('btnAcceptTrade').onclick = () => openMerchant(hole.merchantTarget, null);
+    $('btnDeclineTrade').onclick = () => {
+      const r = Math.random();
+      if (r < 0.14) {
+        state.ambush = { level: hole.level, enemy: Math.floor(Math.random() * 3) };
+        saveState();
+        showAmbush();
+        updateLensHud();
+        cue('miss'); impact([40, 40, 60], true);
+      } else if (r < 0.34) {
+        updateLensHud();
+        startChest(hole.level, hole.tierInfo);
+      } else {
+        const wantTier = D.TIERS.indexOf(hole.tierInfo);
+        const tierIdx = wantTier >= 0 ? wantTier : 0;
+        const itemId = pickItemFromCat(hole.cat, tierIdx, Math.floor(Math.random() * 1000000));
+        const def = D.ITEMS[itemId];
+        const tInfo = D.TIERS[def.tier];
+        updateLensHud();
+        startCapture({ isMerchant: false, level: hole.level, itemId, tier: def.tier, def, tInfo });
+      }
+    };
+  }
+
+  function startChest(level, dispTInfo) {
+    const chestTInfo = {
+      ...(dispTInfo || D.TIERS[1]),
+      name: `Lv.${level} 宝箱`,
+      arcDeg: Math.max(16, 26 - level * 2),
+      speed: Math.max(0.55, 0.72 + level * 0.08),
+      hits: Math.min(5, 2 + Math.ceil(level / 2)),
+      color: dispTInfo?.color || '#f0a84b'
+    };
+    startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
+  }
+
+  function winChest(target) {
+    if (Math.random() < 0.25) {
+      state.ambush = { level: target.level, enemy: 3 };
+      saveState();
+      showAmbush();
+      cue('miss'); impact([40, 40, 60], true);
+      toast('⚠ 竟然是裂隙宝箱怪！');
+      return;
+    }
+    const pace = capturePace();
+    const matCount = 2 + Math.min(2, Math.floor(target.level / 2));
+    const picked = new Set();
+    const drops = [];
+    let overflowed = false;
+    for (let k = 0; k < matCount; k++) {
+      const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
+      let pool = itemsByTier[tier].filter(id => !picked.has(id));
+      if (!pool.length) pool = itemsByTier[tier];
+      const id = pool[Math.floor(Math.random() * pool.length)];
+      picked.add(id);
+      const qty = 2 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0);
+      const res = addLoot(id, qty);
+      if (res.overflowed) overflowed = true;
+      markDiscoveredItem(id);
+      drops.push({ id, tier, qty, res });
+    }
+    let furnDrop = null;
+    if (Math.random() < 0.35) {
+      const furnPool = D.FURNITURE.filter(f => f.id !== 'f_counter');
+      const f = furnPool[Math.floor(Math.random() * furnPool.length)];
+      if (f) {
+        state.furnitureInv[f.id] = (state.furnitureInv[f.id] || 0) + 1;
+        furnDrop = f;
+      }
+    }
+    let foundUR = rollURRecipe(Math.min(5, target.level + 1));
+    if (!foundUR && Math.random() < 0.08 + target.level * 0.04) {
+      const lockedUR = D.UR_RECIPES.filter(r => !state.urUnlocked.includes(r.id));
+      if (lockedUR.length) {
+        foundUR = lockedUR[Math.floor(Math.random() * lockedUR.length)];
+        state.urUnlocked.push(foundUR.id);
+      }
+    }
+    const xpGain = 15 + target.level * 5;
+    state.exploreXp = (state.exploreXp || 0) + xpGain;
+    advanceDailyQuest('capture', 1);
+    cue('loot'); impact([35, 35, 70]);
+    saveState(); updateHUD();
+    mode = 'loot';
+    setScanPadVisible(true);
+    $('stageBox').innerHTML = `
+      <div class="loot-card" style="--rc:${target.tInfo.color}">
+        <div class="loot-head">
+          <div class="loot-title">🧰 ${target.tInfo.name}开启成功！ (+${xpGain} 探索经验)</div>
+          <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
+        </div>
+        ${foundUR ? `<div class="ur-banner">🌟 宝箱发现传说 UR 菜谱：${foundUR.name}</div>` : ''}
+        ${drops.map(d => {
+          const def = D.ITEMS[d.id];
+          return `<div class="loot-row"><div class="ico">${def.ico}</div><div class="info"><b>${D.TIERS[d.tier].name} · ${def.name} ×${d.qty}</b><div class="sub">${d.res.text}</div></div></div>`;
+        }).join('')}
+        ${furnDrop ? `<div class="loot-row"><div class="ico">${furnitureIcon(furnDrop)}</div><div class="info"><b>家具图纸/成品：${furnDrop.name} ×1</b><div class="sub">已存入餐厅布置库存</div></div></div>` : ''}
+        <div class="loot-actions">
+          <button class="pill-btn on" id="openBagFromLoot">🎒 打开收纳箱</button>
+          <button class="pill-btn" id="btnDismissLoot">继续探索</button>
+        </div>
+      </div>`;
+    $('btnCloseLoot').onclick = () => restoreExploration();
+    $('btnDismissLoot').onclick = () => restoreExploration();
+    $('openBagFromLoot').onclick = () => openDrawer('bag');
+    if (overflowed) settleStaging();
   }
 
   function enterRiftHole(holeId) {
@@ -1033,7 +1196,11 @@
     const hole = riftHoles.splice(idx, 1)[0];
     lockedHoleId = null;
     cancelAnimationFrame(holeRaf);
-    if ($('btnExploreHole')) $('btnExploreHole').hidden = true;
+    if ($('btnExploreHole')) {
+      $('btnExploreHole').disabled = true;
+      $('btnExploreHole').textContent = '🎯 瞄准裂隙';
+      $('btnExploreHole').onclick = null;
+    }
     if ($('stageBox')) $('stageBox').classList.remove('ar-bottom-dock');
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
     if (hole.kind === 'ambush') {
@@ -1043,8 +1210,10 @@
       updateLensHud();
       cue('miss'); impact([40, 40, 60], true);
     } else if (hole.kind === 'merchant') {
+      showMerchantPrompt(hole);
+    } else if (hole.kind === 'chest') {
       updateLensHud();
-      openMerchant(hole.merchantTarget, null);
+      startChest(hole.level, hole.tierInfo);
     } else {
       updateLensHud();
       startCapture(hole.itemTarget);
@@ -1166,6 +1335,7 @@
 
   let capHoldUntil = 0;
   function captureSpan() {
+    if (activeTarget.isChest) return Math.min(34, activeTarget.tInfo.arcDeg + capCombo * 1.5);
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * 4);
   }
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
@@ -1209,7 +1379,7 @@
     $('stageBox').innerHTML = `
       <div class="capture-wrap" style="--rc:${t.color}">
         <div class="cap-stats">
-          <span style="color:${t.color}">${target.enemy ? '迎战 · ' + target.enemy.name : t.name + '素材 · ' + target.def.shape.length + ' 格'}</span>
+          <span style="color:${t.color}">${target.enemy ? '迎战 · ' + target.enemy.name : target.isChest ? ('🔐 撬锁 · ' + t.name) : (t.name + '素材 · ' + target.def.shape.length + ' 格')}</span>
           <span class="cap-stars" id="capHitsTxt"></span>
         </div>
         <div class="ring-stage">
@@ -1227,10 +1397,10 @@
               <circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
               <g id="capFace"><circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/></g></g>
           </svg>
-          <div class="ring-center">${target.enemy ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center">${target.enemy ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
         </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
-        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? '反击！' : '抓住！'}</button>
+        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? '反击！' : target.isChest ? '撬锁！' : '抓住！'}</button>
       </div>
     `;
     paintRing(); paintPace(); paintScore();
@@ -1251,11 +1421,13 @@
           capHoldUntil = 0;
           if (capHits >= t.hits) {
             if (activeTarget.enemy) winAmbush(activeTarget);
+            else if (activeTarget.isChest) winChest(activeTarget);
             else onCaptureSuccess(activeTarget);
             return;
           }
           if (capStab <= 0) {
             if (activeTarget.enemy) return loseAmbush(activeTarget.enemy);
+            if (activeTarget.isChest) { restoreExploration(); toast('撬锁失败，宝箱锁死坍缩'); return; }
             mode = 'idle'; setScanPadVisible(true);
             $('stageBox').innerHTML = `<div class="scan-hint">信号消散了……点下方 SCAN 重新扫描</div>`;
             toast('捕获失稳，信号逃逸');
@@ -3669,7 +3841,13 @@
   $('awayClose').onclick = () => { $('awayCard').hidden = true; };
   setInterval(refreshPreview, 400);
   setInterval(runClock, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) runClock(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopCamera();
+    else {
+      runClock();
+      if (mainMode === 'ar' && (!openWindow || openWindow === 'bag') && !camActive) startCamera();
+    }
+  });
 
   function setMainMode(m) {
     mainMode = m;
@@ -3698,11 +3876,29 @@
     for (const [key, [id]] of Object.entries(WINDOWS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
   }
   function openDrawer(tab = 'bag') { $('drawer').classList.add('open'); switchTab(tab); }
-  function closeDrawer() { stopHeating(); $('drawer').classList.remove('open'); markWindow(null); }
+  function closeDrawer() {
+    stopHeating();
+    $('drawer').classList.remove('open');
+    markWindow(null);
+    if (mainMode === 'ar') {
+      if (!camActive) startCamera();
+      updateLensHud();
+      if (mode === 'holes') renderRiftHolesLoop();
+    }
+  }
   function switchTab(tab) {
     if (tab !== 'lab') stopHeating();
     activeMainTab = tab;
     markWindow(tab);
+    if (mainMode === 'ar') {
+      if (tab === 'bag') {
+        if (!camActive) startCamera();
+      } else {
+        stopCamera();
+        cancelAnimationFrame(holeRaf);
+      }
+      updateLensHud();
+    }
     $('drawerTitle').textContent = WINDOWS[tab][1];
     $('tabBag').style.display = tab === 'bag' ? 'block' : 'none';
     $('tabRest').style.display = tab === 'rest' ? 'block' : 'none';
