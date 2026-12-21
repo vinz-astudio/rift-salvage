@@ -396,9 +396,22 @@
         return;
       }
       if (act) {
-        const toss = Math.sin(t * 7);
-        c.rotate(toss * .025);
-        c.drawImage(images.act, 0, a.back ? CELL : 0, CELL, CELL, -100, -CELL - Math.max(0, toss) * 3, CELL, CELL);
+        if (a.id === CHEF) {
+          const toss = Math.sin(t * 7);
+          c.rotate(toss * .025);
+          c.drawImage(images.act, 0, a.back ? CELL : 0, CELL, CELL, -100, -CELL - Math.max(0, toss) * 3, CELL, CELL);
+          c.restore();
+          return;
+        }
+        // Hired chefs keep their own sprite with a lively wok-toss cooking animation & sparks
+        const toss = Math.sin(t * 10 + a.id), hop = Math.abs(toss) * 5;
+        c.rotate(toss * .07);
+        const cutH = CELL - 4 - LEG;
+        for (const side of [0, 1]) c.drawImage(images.people, sx + side * 100, sy + cutH, 100, CELL - cutH, -100 + side * 100, -LEG - 4, 100, CELL - cutH);
+        c.drawImage(images.people, sx, sy, CELL, cutH + 3, -100, -CELL - hop, CELL, cutH + 3);
+        item(BOWL, 38, -50 - hop * 1.4);
+        c.fillStyle = '#ffb648';
+        for (let k = 0; k < 2; k++) { c.beginPath(); c.arc(32 + Math.sin(t * 14 + k * 2) * 14, -84 - ((t * 40 + k * 14) % 24), 4, 0, Math.PI * 2); c.fill(); }
         c.restore();
         return;
       }
@@ -542,7 +555,10 @@
       tables.forEach((tb, ti) => {
         if (!dirtySet.has(ti)) return;
         const p = px(tb.gx + .5, tb.gy + .5);
-        objects.push({ z: tb.gx + tb.gy + 1.03, draw: () => drawDirtyPlates(p.x, p.y - tb.top + 6) });
+        objects.push({ z: tb.gx + tb.gy + 1.03, draw() {
+          item(BOWL, p.x, p.y - tb.top + 6);
+          drawDirtyPlates(p.x, p.y - tb.top + 8);
+        } });
       });
       const nowKey = JSON.stringify(layout.map(n => [n.id, n.x, n.y, n.rot]));
       const moved = nowKey !== layoutKey; layoutKey = nowKey;
@@ -581,25 +597,30 @@
       if (!st.editMode) {
         const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
         const table = tables[del];
+        const dirtyIdx = (st.dirtyTables || [])[0];
+        const staffList = st.staff || [];
+        const hasWaiterOnDuty = staffList.some(e => e.role === 'waiter' && e.onDuty);
         const bossPost = st.posts?.boss && st.posts.boss.x >= 0 && st.posts.boss.x < COLS && st.posts.boss.y >= 0 && st.posts.boss.y < ROWS ? st.posts.boss : null;
         const counterGoal = counter ? beside(counter.x, counter.y) : [COLS - 1, 0];
         const bossAtCounter = st.hasFullStaff || (st.checkoutQueue?.length > 0 && !table);
-        const bossIdle = bossAtCounter ? !(st.checkoutQueue?.length > 0) : (!table && st.job?.phase !== 'cooking');
-        const goal = (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
-        const goalKey = goal + (bossIdle && bossPost ? 'p' + (bossPost.rot || 0) : bossAtCounter ? 'c' : table ? 'd' : 's');
+        const bossClean = !st.hasFullStaff && !hasWaiterOnDuty && !bossAtCounter && !table && st.job?.phase !== 'cooking' && dirtyIdx !== undefined && tables[dirtyIdx];
+        const bossIdle = bossAtCounter ? !(st.checkoutQueue?.length > 0) : (!table && !bossClean && st.job?.phase !== 'cooking');
+        const goal = (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : bossClean ? beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy) : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
+        const goalKey = goal + (bossIdle && bossPost ? 'p' + (bossPost.rot || 0) : bossAtCounter ? 'c' : bossClean ? 'cl' : table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
         chef.walk = (chef.walk || 0) + dt * 15;
         const home = still && !table;
         if (home) returning = false;
-        on.kitchenFrame(home || st.hasFullStaff, stove);
-        const busy = !st.hasFullStaff && home && !bossAtCounter && st.job?.phase === 'cooking';
+        let cleanIdx = (bossClean && still) ? dirtyIdx : -1;
+        const bossReadyAtCounter = bossAtCounter && still;
+        const busy = !st.hasFullStaff && home && !bossAtCounter && !bossClean && st.job?.phase === 'cooking';
         let carrying = !st.hasFullStaff && !!table;
         if (still) {
           if (bossIdle && bossPost) { [chef.back, chef.flip] = POST_FACING[bossPost.rot || 0]; }
           else { chef.back = false; chef.flip = table ? goal[0] > table.gx : false; }
         }
-        if (home && stove && !bossAtCounter && !(bossIdle && bossPost)) { // Face the equipment even between orders.
+        if (home && stove && !bossAtCounter && !bossClean && !(bossIdle && bossPost)) { // Face the equipment even between orders.
           const dx = stove.x - goal[0], dy = stove.y - goal[1];
           chef.back = dx < 0 || dy < 0; chef.flip = dx < 0 || dy > 0;
         }
@@ -613,7 +634,6 @@
         objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy, home && !busy) });
 
         // Hired staff sprites (chefs & waiters; off-duty staff walk out the door)
-        const staffList = st.staff || [];
         const activeUids = new Set(staffList.map(e => e.uid));
         for (const [uid] of staffActors) if (!activeUids.has(uid)) staffActors.delete(uid);
         // Pick the un-greeted thinking guest with the smallest arrivedSeq/uid (FIFO)
@@ -624,7 +644,6 @@
             if (seq < bestThinkSeq) { bestThinkSeq = seq; thinkIdx = si; }
           }
         });
-        const dirtyIdx = (st.dirtyTables || [])[0];
         const chefPost = st.posts?.chef && st.posts.chef.x >= 0 && st.posts.chef.x < COLS && st.posts.chef.y >= 0 && st.posts.chef.y < ROWS ? st.posts.chef : null;
         const waiterPost = st.posts?.waiter && st.posts.waiter.x >= 0 && st.posts.waiter.x < COLS && st.posts.waiter.y >= 0 && st.posts.waiter.y < ROWS ? st.posts.waiter : null;
         for (const emp of staffList) {
@@ -658,11 +677,13 @@
           const reached = advance(a, dt * 3.8);
           a.walk += dt * 13;
           if (reached && idlePost) { [a.back, a.flip] = POST_FACING[idlePost.rot || 0]; }
+          if (reached && gTag === 'clean' && dirtyIdx !== undefined) cleanIdx = dirtyIdx;
           if (emp.onDuty || !reached) {
             const actChef = emp.role === 'chef' && reached && st.job?.phase === 'cooking';
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, emp.role === 'waiter' && gTag === 'del', actChef, reached && !actChef) });
           }
         }
+        on.kitchenFrame(home || st.hasFullStaff, stove, bossReadyAtCounter, cleanIdx);
 
         // Outdoor Queue on sidewalk (FIFO: front enters doorway, line behind walks forward)
         const seats = st.seats || [];
@@ -790,9 +811,12 @@
           }
           const cStill = advance(ca, dt * 3.2);
           ca.walk += dt * 12;
-          if (cStill && counter) {
-            const dx = counter.x - ct[0], dy = counter.y - ct[1];
-            ca.back = dx < 0 || dy < 0; ca.flip = dx < 0 || dy > 0;
+          if (cStill) {
+            on.atCounter?.(co.uid);
+            if (counter) {
+              const dx = counter.x - ct[0], dy = counter.y - ct[1];
+              ca.back = dx < 0 || dy < 0; ca.flip = dx < 0 || dy > 0;
+            }
           }
           const cp = px(ca.x, ca.y);
           objects.push({ z: ca.x + ca.y, draw: () => person(ca, !cStill, false, false, false, cStill) });

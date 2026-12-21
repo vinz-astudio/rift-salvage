@@ -2500,7 +2500,7 @@
     }
     return first;
   }
-  let chefStation = null, chefReady = false, lastKitchenFrame = -Infinity;
+  let chefStation = null, chefReady = false, bossAtCounterReady = false, cleanerAtTable = -1, lastKitchenFrame = -Infinity;
   function serveDish(seat) {
     if (seat !== chefJob() || seat?.phase !== 'delivering') return;
     seat.phase = 'eating';
@@ -2512,10 +2512,12 @@
     chefReady = false;
     state.returnTrip = 1;
   }
-  function kitchenFrame(atStove, stove) {
+  function kitchenFrame(atStove, stove, bossAtCounter = false, cleanIdx = -1) {
     chefStation = stove;
     lastKitchenFrame = performance.now();
     chefReady = atStove;
+    bossAtCounterReady = !!bossAtCounter;
+    cleanerAtTable = cleanIdx;
     if (atStove) state.returnTrip = 0;
   }
 
@@ -2700,18 +2702,25 @@
       }
     }
 
-    // 1b. Clean dirty tables (Waiters prioritize; else Chef/Boss when not delivering)
+    // 1b. Clean dirty tables (Waiters prioritize; else Chef/Boss when not delivering; wait for physical arrival in live mode)
     if (state.dirtyTables.length > 0 && (hasWaiter || job?.phase !== 'delivering')) {
-      const cleanNeed = hasWaiter ? Math.max(1, 3 - Math.floor(Math.max(...onDutyWaiters.map(w => w.skill)) / 2)) : 3;
-      state.cleanProgress = (state.cleanProgress || 0) + 1;
-      if (state.cleanProgress >= cleanNeed) {
-        state.dirtyTables.shift();
-        state.cleanProgress = 0;
+      const cleanNeed = hasWaiter ? Math.max(2, 3 - Math.floor(Math.max(...onDutyWaiters.map(w => w.skill)) / 3)) : 3;
+      state.dirtyWaitTicks = (state.dirtyWaitTicks || 0) + 1;
+      const cleanerArrived = !live || cleanerAtTable === state.dirtyTables[0] || state.dirtyWaitTicks >= 14;
+      if (cleanerArrived) {
+        state.cleanProgress = (state.cleanProgress || 0) + 1;
+        if (state.cleanProgress >= cleanNeed) {
+          state.dirtyTables.shift();
+          state.cleanProgress = 0;
+          state.dirtyWaitTicks = 0;
+        }
       }
       changed = true;
+    } else if (state.dirtyWaitTicks) {
+      state.dirtyWaitTicks = 0;
     }
 
-    // 1c. Counter Checkout Queue
+    // 1c. Counter Checkout Queue (in live mode, wait until customer reaches Counter and Boss is at Counter)
     for (let k = state.checkoutQueue.length - 1; k >= 0; k--) {
       const c = state.checkoutQueue[k];
       c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm / Math.max(1, c.patienceSec)));
@@ -2724,9 +2733,11 @@
       }
     }
     if (state.checkoutQueue.length > 0) {
-      const bossFree = fullStaff || (job?.phase !== 'delivering' && (!job || state.checkoutQueue[0].elapsed >= 1));
       const front = state.checkoutQueue[0];
       front.elapsed = (front.elapsed || 0) + 1;
+      const bossFree = live
+        ? ((front.arrived && bossAtCounterReady) || front.elapsed >= 12)
+        : (fullStaff || (job?.phase !== 'delivering' && (!job || front.elapsed >= 1)));
       if (bossFree) {
         state.checkoutQueue.shift();
         advanceDailyQuest('serve_customer', 1);
@@ -3909,7 +3920,11 @@
         job: chefJob(), get station() { return workStation(this.job); },
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
-      }), { kitchenFrame, serveDish, floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft, seated: i => { if (state.seats[i]) state.seats[i].arrived = true; } });
+      }), {
+        kitchenFrame, serveDish, floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft,
+        seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
+        atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
+      });
     }
   }
   $('btnEnterGame').onclick = () => {
@@ -3921,7 +3936,7 @@
   };
   $('btnCoverAccount').onclick = () => openAccountModal('feedback');
 
-  window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick };
+  window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame };
   if (state.ambush) showAmbush();
   updateHUD();
   runClock();
