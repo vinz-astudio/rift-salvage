@@ -29,7 +29,7 @@ function run(music, effects) {
       click(){events.push(this.name)}
     };
   }
-  const nodes = ['button','.cand','.g-cell'].map(name=>({...element(),name}));
+  const nodes = ['button','.cand'].map(name=>({...element(),name}));
   const document = {
     body:{}, hidden:false, createElement:element,
     addEventListener:(name,cb)=>listeners[name]=cb,
@@ -68,7 +68,7 @@ function run(music, effects) {
   assert.equal(streams,Number(music));
   assert.equal(tones,effects?events.length:0);
   const id='music='+music+' effects='+effects;
-  check(events.join() === 'button,.cand,.g-cell,scan,capture', id+' missing or duplicated action: '+events);
+  check(events.join() === 'button,.cand,scan,capture', id+' missing or duplicated action: '+events);
   console.log(id,events.join(),{streams,tones});
   rows[3].input.checked=false;
   rows[3].input.onchange();
@@ -76,12 +76,12 @@ function run(music, effects) {
   assert.equal(events.length,switches.length+pads.length);
   assert(pads.every(w=>w.lastElementChild.hidden && !w.firstElementChild.inert));
   pads[1].lastElementChild.onpointerdown({isPrimary:true,button:0});
-  assert.equal(events.length,5);
+  assert.equal(events.length,4);
   rows[3].input.checked=true;
   rows[3].input.onchange();
   assert(pads.every(w=>!w.lastElementChild.hidden && w.firstElementChild.inert));
   pads[1].lastElementChild.onpointerdown({isPrimary:true,button:0});
-  assert.equal(events.length,6);
+  assert.equal(events.length,5);
 }
 for(const music of [false,true]) for(const effects of [false,true]) run(music,effects);
 check(!/\.gm-switch input\s*\{[^}]*appearance:\s*none/.test(css),'native setting switch appearance removed');

@@ -85,6 +85,31 @@ def people():
     save(atlas, 'people.png')
 
 
+def sitting():
+    # Guests 1, 2, 3, 4, 14 on an unseen stool. Row 0 front, row 1 back. Feet stand on y = CELL - 4.
+    # Heads are matched to the standing figures, so nobody changes size when sitting down.
+    cell, atlas = 200, Image.new('RGBA', (200 * 5, 200 * 2))
+    stand = np.asarray(Image.open(OUT / 'people.png').convert('RGBA'))
+    head = lambda a: np.percentile([np.ptp(np.where(r)[0]) for r in a[: a.shape[0] * 2 // 5, :, 3] > 60 if r.any()], 90)
+    ratios = []
+    figs = whole('sit', 5, 2, True)
+    for n, f in enumerate(figs):
+        who, row = (1, 2, 3, 4, 14)[n % 5], n // 5
+        c = stand[(who // 8 * 2 + row) * cell:(who // 8 * 2 + row + 1) * cell, who % 8 * cell:(who % 8 + 1) * cell]
+        ys = np.where(c[..., 3].any(1))[0]
+        ratios.append(head(c[ys[0]:ys[-1] + 1]) / head(f))
+    s = float(np.median(ratios))
+    print('sitting scale', round(s, 3), 'spread', round(min(ratios), 3), round(max(ratios), 3))
+    for n, f in enumerate(figs):
+        im = resize(f, round(f.shape[1] * s), round(f.shape[0] * s))
+        top = np.asarray(im)[: im.height * 2 // 5, :, 3] > 60      # centre on the head, the body leans over the seat
+        xs = np.where(top.any(0))[0]
+        x = round(100 - (xs.min() + xs.max()) / 2)
+        assert 0 <= x and x + im.width <= cell and im.height <= 194, (n, x, im.size)
+        atlas.alpha_composite(im, (n % 5 * cell + x, n // 5 * cell + cell - 4 - im.height))
+    save(atlas, 'sit.png')
+
+
 # (sheet, cell, drawn width in scene units), in data.js FURNITURE order, then bowl and backpack.
 # A floor tile is 100 x 50.
 FURN = [('furn', 0, 96), ('furn', 1, 92), ('furn', 2, 90), ('furn', 3, 98), ('furn', 4, 62), ('furn', 5, 84),
@@ -247,6 +272,7 @@ def scene():
 
 if __name__ == '__main__':
     people()
+    sitting()
     furniture()
     scene()
     wall_items()

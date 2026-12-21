@@ -133,7 +133,8 @@ window.BistroAudio = (() => {
     updatePads();
   }
   // A sibling switch receives the direct touch and forwards one activation.
-  const targets = 'button:not(#triggerPad):not(#mainScanPad), .cand, .g-cell';
+  // The sliding case has no touch overlay: an iOS switch there would catch the sideways swipe.
+  const targets = 'button:not(#triggerPad):not(#mainScanPad):not(.bag-add), .cand';
   function attachTap(node) {
     if (!prefs.vibration || !node.isConnected || node.parentElement?.classList.contains('key-wrap')) return;
     const wrap = document.createElement('span');
@@ -219,7 +220,7 @@ window.BistroAudio = (() => {
   document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('click', e => {
     unlock();
-    const key = e.target.closest('button:enabled, .cand, .g-cell');
+    const key = e.target.closest('button:enabled, .cand, .bag-grid');
     if (!key) return;
     cue('tap');
     if (prefs.vibration && navigator.vibrate && key.matches(targets)) {

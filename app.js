@@ -3,34 +3,42 @@
   const D = window.RIFT_DATA;
   const P = window.RIFT_SCENE || null;
   const COIN = '<i class="coin" role="img" aria-label="金币"></i>';
-  // iOS 26 home-screen apps can end a status bar's height above the real screen bottom (WebKit 313800).
-  // The page cannot draw in that strip, so drop our own bottom inset there and keep the top bar clear of the blur.
+  // iOS 26 home-screen apps (iPhone 17 Pro Max, 2026-12-21): innerHeight is the full 956, but 100% and fixed boxes
+  // end 62 short, and both safe-area insets read 0. Use the real height and put the insets back.
   const screenFit = { text: '' };
   function fitScreen() {
     const root = document.documentElement;
     if (!root?.style?.removeProperty) return;
-    const iphone = /iPhone/.test(navigator.userAgent || ''), app = navigator.standalone === true;
-    root.style.removeProperty('--safe-top'); root.style.removeProperty('--safe-bot');
+    for (const name of ['--app-h', '--safe-top', '--safe-bot']) root.style.removeProperty(name);
     const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
+    probe.style.cssText = 'position:fixed;top:0;bottom:0;visibility:hidden;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
     document.body.appendChild(probe);
-    const css = getComputedStyle(probe), top = parseFloat(css.paddingTop) || 0, bottom = parseFloat(css.paddingBottom) || 0;
+    const css = getComputedStyle(probe), top = parseFloat(css.paddingTop) || 0, bottom = parseFloat(css.paddingBottom) || 0, page = Math.round(probe.getBoundingClientRect().height);
     probe.remove();
-    const lost = screen.height - innerHeight;
-    screenFit.text = `屏幕 ${screen.height} · 画面 ${innerHeight} · 上 ${top} · 下 ${bottom}`;
-    if (!iphone || !app || innerWidth > innerHeight || screen.height < 812) return;
-    root.style.setProperty('--safe-top', Math.max(top, 59) + 12 + 'px');
-    if (lost >= 40) root.style.setProperty('--safe-bot', '0px');
+    let fixed = '';
+    const app = /iPhone/.test(navigator.userAgent || '') && navigator.standalone === true && innerWidth < innerHeight && screen.height >= 812;
+    if (app) {
+      root.style.setProperty('--safe-top', Math.max(top, 59) + 12 + 'px');
+      if (innerHeight - page >= 20) {
+        root.style.setProperty('--app-h', innerHeight + 'px');
+        // Keep the longer page only if touches reach its new bottom edge.
+        const reach = !!document.elementFromPoint(innerWidth / 2, innerHeight - 6);
+        if (!reach) root.style.removeProperty('--app-h');
+        fixed = reach ? ' · 已补满' : ' · 无法补满';
+        root.style.setProperty('--safe-bot', reach ? Math.max(bottom, 24) + 'px' : '0px');
+      } else root.style.setProperty('--safe-bot', screen.height - innerHeight >= 40 ? '0px' : Math.max(bottom, 24) + 'px');
+    }
+    screenFit.text = `屏幕 ${screen.height} · 画面 ${innerHeight} · 版面 ${page} · 上 ${top} · 下 ${bottom}${fixed}`;
   }
   fitScreen();
   window.addEventListener('resize', fitScreen);
   const SAVE_KEY = 'rift_bistro_v7';
   const ACCOUNT_KEY = 'rift_bistro_account_v1';
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
-  const GRID = 6;
+  const BAG_ROWS = 6, BAG_START = 12, BAG_MAX = 36;   // one long case, widened column by column
   const MAX_ENERGY = 12;
   const REGEN_SEC = 45;
-  const BOX_UNLOCK_COSTS = [0, 0, 80, 160];
+  const columnCost = cols => Math.round(60 * 1.2 ** (cols - BAG_START) / 10) * 10;
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -40,8 +48,8 @@
 
   const defaultState = () => ({
     nextUid: 1,
-    boxes: [[], []],
-    activeBox: 0,
+    boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
+    bagCols: BAG_START,
     staging: [],
     vault: {
       rotten_beef: 2, rad_fish: 2, deer_mushroom: 2, rotten_boot: 1,
@@ -117,6 +125,11 @@
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
     save.exploreLv = Math.max(1, Math.min(3, old));
+    // Older boxes line up side by side in the long case, so every item keeps its place.
+    save.boxes = Array.isArray(save.boxes) ? save.boxes : [[]];
+    save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6));
+    save.boxes = [save.boxes.flatMap((box, i) => (box || []).map(it => ({ ...it, x: it.x + i * 6 })))];
+    delete save.activeBox;
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
     save.floor = Math.min(D.FLOORS.length - 1, Math.max(0, Math.trunc(Number(save.floor)) || 0));
@@ -163,7 +176,7 @@
       it.count = (it.count || 1) - qty;
     }
     setActiveItems(activeItems().filter(x => x.count !== 0));
-    selectedUid = null; holdingItem = null;
+    selectedUid = null; moving = false;
   }
   // A lost fight costs either gold or materials. Whichever is empty falls back to the other.
   function loseAmbush(enemy) {
@@ -232,7 +245,7 @@
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
         <div>击退获得${enemy.loot} ×1，极速击退 ×2 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
         <div style="color:${difficulty.color}">${difficulty.name}难度 · 命中 ${difficulty.hits} 次 · 失误 3 次落败</div>
-        <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 最多 ${defeat.gold} 金币，或当前收纳箱里 ${defeat.items} 份灰、青、蓝素材</div>
+        <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 最多 ${defeat.gold} 金币，或收纳箱里 ${defeat.items} 份灰、青、蓝素材</div>
         <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
     $('fight').onclick = () => {
@@ -324,7 +337,7 @@
   let capTravel = 0, capLaps = 0, capMissed = false;
 
   let selectedUid = null;
-  let holdingItem = null;
+  let moving = false;   // the selected item waits for a new place
   let activeMainTab = 'bag';
   let activeRestTab = 'menu';
   let activeShopTab = 'utensils';
@@ -362,7 +375,7 @@
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return defaultState();
       const parsed = Object.assign(defaultState(), JSON.parse(raw));
-      if (!Array.isArray(parsed.boxes) || parsed.boxes.length < 2) parsed.boxes = [[], []];
+      if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
       if (!Array.isArray(parsed.urUnlocked)) parsed.urUnlocked = [];
@@ -427,8 +440,8 @@
     if (updated && $('drawer').classList.contains('open') && activeMainTab === 'daily') renderDaily();
   }
   ensureDailyQuests();
-  function activeItems() { return state.boxes[state.activeBox] || []; }
-  function setActiveItems(arr) { state.boxes[state.activeBox] = arr; }
+  function activeItems() { return state.boxes[0]; }
+  function setActiveItems(arr) { state.boxes = [arr]; }
 
   // ---- Colored Star Badges (Orange Tangerines & Green Skulls) ----
   const SKULL_SVG = `<svg class="skull-svg" viewBox="0 0 24 24" fill="#3ee864" aria-hidden="true"><path d="M12 2C7.03 2 3 5.8 3 10.5c0 2.77 1.4 5.23 3.57 6.76V20c0 1.1.9 2 2 2h6.86c1.1 0 2-.9 2-2v-2.74C19.6 15.73 21 13.27 21 10.5 21 5.8 16.97 2 12 2zm-3.2 10.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm6.4 0a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm-4.2 5.5v-2h2v2h-2z"/></svg>`;
@@ -782,69 +795,49 @@
   });
 
   // ---- Grid Collision & Stacking ----
-  function occupiedMap(boxItems, ignoreUid = null) {
+  function occupiedMap(items, ignoreUid = null) {
     const map = new Map();
-    for (const it of boxItems) {
-      if (it.uid === ignoreUid) continue;
-      for (const [dx, dy] of it.shape) map.set(`${it.x + dx},${it.y + dy}`, it);
-    }
+    for (const it of items) if (it.uid !== ignoreUid) for (const [dx, dy] of it.shape) map.set(`${it.x + dx},${it.y + dy}`, it);
     return map;
   }
-  function canPlaceInBox(boxItems, shape, gx, gy, ignoreUid = null) {
-    const occ = occupiedMap(boxItems, ignoreUid);
-    for (const [dx, dy] of shape) {
-      const nx = gx + dx, ny = gy + dy;
-      if (nx < 0 || ny < 0 || nx >= GRID || ny >= GRID) return false;
-      if (occ.has(`${nx},${ny}`)) return false;
-    }
-    return true;
-  }
-  function findNearestValidInBox(boxItems, shape, prefX, prefY, ignoreUid = null) {
-    if (canPlaceInBox(boxItems, shape, prefX, prefY, ignoreUid)) return { x: prefX, y: prefY };
-    let best = null, bestDist = Infinity;
-    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
-      if (canPlaceInBox(boxItems, shape, x, y, ignoreUid)) {
-        const d = Math.abs(x - prefX) + Math.abs(y - prefY);
-        if (d < bestDist) { bestDist = d; best = { x, y }; }
-      }
+  const fitsAt = (occ, shape, x, y) => shape.every(([dx, dy]) => x + dx >= 0 && y + dy >= 0 && x + dx < state.bagCols && y + dy < BAG_ROWS && !occ.has(`${x + dx},${y + dy}`));
+  function findNearestFit(items, shape, px, py, ignoreUid = null) {
+    const occ = occupiedMap(items, ignoreUid);
+    let best = null, far = Infinity;
+    for (let x = 0; x < state.bagCols; x++) for (let y = 0; y < BAG_ROWS; y++) {
+      const d = Math.abs(x - px) + Math.abs(y - py);
+      if (d < far && fitsAt(occ, shape, x, y)) { far = d; best = { x, y, far: d }; }
     }
     return best;
   }
-  function findFirstFitInBox(boxItems, shape) {
-    let s = D.normalizeShape(shape);
-    for (let f = 0; f < 2; f++) {
-      for (let r = 0; r < 4; r++) {
-        for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
-          if (canPlaceInBox(boxItems, s, x, y)) return { x, y, shape: s };
-        }
-        s = D.rotateShape(s);
-      }
-      s = D.flipShape(s);
-    }
+  // Leftmost place over all turns, so the case fills from the left.
+  function findFirstFit(items, shape) {
+    const occ = occupiedMap(items), turns = [];
+    let t = D.normalizeShape(shape);
+    for (let f = 0; f < 2; f++) { for (let k = 0; k < 4; k++) { turns.push(t); t = D.rotateShape(t); } t = D.flipShape(t); }
+    for (let x = 0; x < state.bagCols; x++) for (const turn of turns) for (let y = 0; y < BAG_ROWS; y++) if (fitsAt(occ, turn, x, y)) return { x, y, shape: turn };
     return null;
   }
   function usedCells(boxItems) { return boxItems.reduce((sum, it) => sum + it.shape.length, 0); }
 
-  // Fills the current box first, then every other box. Only what fits nowhere waits in staging.
+  // Tops up stacks, then takes free space. Only what fits nowhere waits in staging.
   function addLoot(id, qty) {
-    const cap = D.getStackCap(id), baseShape = D.normalizeShape(D.ITEMS[id].shape), used = new Set();
-    const order = [state.activeBox, ...state.boxes.keys()].filter((n, i, all) => all.indexOf(n) === i);
+    const cap = D.getStackCap(id), baseShape = D.normalizeShape(D.ITEMS[id].shape), bag = activeItems();
     let left = qty;
-    if (cap > 1) for (const n of order) for (const it of state.boxes[n]) {
+    if (cap > 1) for (const it of bag) {
       if (!left || it.id !== id || it.count >= cap) continue;
       const add = Math.min(left, cap - it.count);
-      it.count += add; left -= add; used.add(n + 1);
+      it.count += add; left -= add;
     }
-    for (const n of order) while (left > 0) {
-      const fit = findFirstFitInBox(state.boxes[n], baseShape);
+    while (left > 0) {
+      const fit = findFirstFit(bag, baseShape);
       if (!fit) break;
       const count = Math.min(left, cap);
-      state.boxes[n].push({ uid: state.nextUid++, id, count, x: fit.x, y: fit.y, shape: fit.shape });
-      left -= count; used.add(n + 1);
+      bag.push({ uid: state.nextUid++, id, count, x: fit.x, y: fit.y, shape: fit.shape });
+      left -= count;
     }
     if (left) state.staging.push({ uid: state.nextUid++, id, count: left, shape: baseShape });
-    const boxes = [...used].map(n => '#' + n).join('、');
-    return { overflowed: left, text: [boxes && '已入箱 ' + boxes, left && left + ' 份放不下'].filter(Boolean).join(' · ') };
+    return { overflowed: left, text: [left < qty && '已放入收纳箱', left && left + ' 份放不下'].filter(Boolean).join(' · ') };
   }
   // Items that fit nowhere must be placed or dropped before the next trip.
   function settleStaging() {
@@ -1062,10 +1055,7 @@
         };
       });
     } else {
-      const rows = [];
-      state.boxes.forEach((bx, bIdx) => {
-        bx.forEach(it => rows.push({ bIdx, it }));
-      });
+      const rows = activeItems().map(it => ({ it }));
       if (!rows.length) {
         body.innerHTML = `<div style="font-size:14px;color:var(--muted);padding:12px 0;">收纳箱里暂无可出售的素材。</div>`;
         return;
@@ -1079,7 +1069,7 @@
           <div class="card-row">
             <div class="rec-ico">${def.ico}</div>
             <div class="rec-info">
-              <div class="rec-title">${def.name} ×${cnt} <span style="font-size:12px;color:var(--muted);">(箱#${r.bIdx+1})</span></div>
+              <div class="rec-title">${def.name} ×${cnt}</div>
               <div class="rec-desc">收购价 ${COIN}${sellPrice}/个 ${isSpec ? '<b style="color:var(--amber);">[高价专收]</b>' : ''}</div>
             </div>
             <div style="display:flex;gap:4px;">
@@ -1096,7 +1086,7 @@
           const cnt = r.it.count || 1;
           const qty = b.dataset.qty === 'all' ? cnt : 1;
           state.gold += qty * sellPrice;
-          if (qty >= cnt) state.boxes[r.bIdx] = state.boxes[r.bIdx].filter(x => x.uid !== r.it.uid);
+          if (qty >= cnt) setActiveItems(activeItems().filter(x => x.uid !== r.it.uid));
           else r.it.count -= qty;
           advanceDailyQuest('trade_merchant', 1);
           saveState(); updateHUD(); renderMerchant();
@@ -1127,14 +1117,11 @@
   $('btnSellAll').onclick = () => {
     if (!activeMerchant) return;
     let sold = 0, earned = 0;
-    state.boxes.forEach((bx, bIdx) => {
-      bx.forEach(it => {
-        const cnt = it.count || 1;
-        const p = D.getMerchantBuyPrice(it.id, activeMerchant.type);
-        sold += cnt; earned += cnt * p;
-      });
-      state.boxes[bIdx] = [];
-    });
+    for (const it of activeItems()) {
+      const cnt = it.count || 1;
+      sold += cnt; earned += cnt * D.getMerchantBuyPrice(it.id, activeMerchant.type);
+    }
+    setActiveItems([]);
     if (sold > 0) {
       state.gold += earned; if (earned) cue('coin');
       advanceDailyQuest('trade_merchant', 1);
@@ -1160,8 +1147,8 @@
     };
   });
 
-  // ---- Auto-Sort & Multi-Box ----
-  function autoSortBox() {
+  // ---- Auto-sort ----
+  function autoSortBag() {
     const items = activeItems();
     if (!items.length) return;
     const totals = {};
@@ -1177,17 +1164,16 @@
       }
     }
     batches.sort((a, b) => b.area - a.area || b.tier - a.tier);
-    const newBox = [], rest = [];
+    const sorted = [];
     for (const b of batches) {
-      const fit = findFirstFitInBox(newBox, b.shape);
-      if (fit) newBox.push({ uid: state.nextUid++, id: b.id, count: b.count, x: fit.x, y: fit.y, shape: fit.shape });
-      else rest.push(b);
+      const fit = findFirstFit(sorted, b.shape);
+      if (!fit) { toast('已经是最紧凑的排列'); return; }
+      sorted.push({ uid: state.nextUid++, id: b.id, count: b.count, x: fit.x, y: fit.y, shape: fit.shape });
     }
-    setActiveItems(newBox);
-    const overflowed = rest.reduce((n, b) => n + addLoot(b.id, b.count).overflowed, 0);
-    selectedUid = null; holdingItem = null;
+    setActiveItems(sorted);
+    selectedUid = null; moving = false;
     saveState(); updateHUD(); renderBag();
-    toast(overflowed ? `已自动整理，${overflowed} 份放不下` : '已完成合并叠放与自动整理');
+    toast('已合并叠放并整理');
   }
 
   // ---- Item filter shared by the bag and the lab ----
@@ -1210,36 +1196,16 @@
   }
 
   function renderBag() {
-    const bb = $('boxBar');
-    const hits = bx => bx.filter(it => passes(bagFilter, D.ITEMS[it.id])).reduce((n, it) => n + (it.count || 1), 0);
-    renderFilter($('bagFilter'), bagFilter, renderBag, filtering(bagFilter)
-      ? `全部收纳箱共 ${state.boxes.reduce((n, bx) => n + hits(bx), 0)} 份符合，其他素材变暗` : '');
-    let barHtml = state.boxes.map((bx, i) => `
-      <button class="pill-btn ${i === state.activeBox ? 'on' : ''}" data-box="${i}">箱 #${i + 1} (${filtering(bagFilter) ? '符合 ' + hits(bx) : usedCells(bx) + '/36'})</button>
-    `).join('');
-    if (state.boxes.length < BOX_UNLOCK_COSTS.length) {
-      const cost = BOX_UNLOCK_COSTS[state.boxes.length];
-      barHtml += `<button class="pill-btn amber" id="btnAddBox">+ 扩箱 (${COIN}${cost})</button>`;
-    }
-    bb.innerHTML = barHtml;
-    bb.querySelectorAll('[data-box]').forEach(b => {
-      b.onclick = () => { state.activeBox = Number(b.dataset.box); selectedUid = null; holdingItem = null; renderBag(); };
-    });
-    if ($('btnAddBox')) {
-      $('btnAddBox').onclick = () => {
-        const cost = BOX_UNLOCK_COSTS[state.boxes.length];
-        if (state.gold < cost) { toast(`金币不足（需 ${cost} 金币）`); return; }
-        state.gold -= cost; state.boxes.push([]); state.activeBox = state.boxes.length - 1;
-        saveState(); updateHUD(); renderBag(); toast(`已解锁箱 #${state.boxes.length}！`);
-      };
-    }
+    const bag = activeItems(), hits = bag.filter(it => passes(bagFilter, D.ITEMS[it.id])).reduce((n, it) => n + (it.count || 1), 0);
+    renderFilter($('bagFilter'), bagFilter, renderBag);
+    $('bagNote').textContent = `${usedCells(bag)} / ${state.bagCols * BAG_ROWS} 格 · ${state.bagCols} 列` + (filtering(bagFilter) ? ` · 符合 ${hits} 份` : '') + ' · 左右滑动查看';
 
     const sa = $('stagingArea');
     if (state.staging.length) {
       sa.innerHTML = `
         <div class="staging-box">
           <div style="font-size:14px;font-weight:800;color:var(--amber);">收纳箱满了，放不下这些素材</div>
-          <div class="exp-note">先自动整理、传送或丢弃物品，再点「放入」。不要的素材点「放弃」。处理完才能继续探索。</div>
+          <div class="exp-note">先整理、传送、扩充或丢弃，再点「放入」。不要的素材点「放弃」。处理完才能继续探索。</div>
           ${state.staging.map((st, idx) => {
             const def = D.ITEMS[st.id];
             return `
@@ -1259,7 +1225,7 @@
           const idx = Number(b.dataset.put), st = state.staging[idx];
           state.staging.splice(idx, 1);
           const res = addLoot(st.id, st.count);
-          toast(res.overflowed ? '所有收纳箱还是放不下：' + res.text : res.text);
+          toast(res.overflowed ? '还是放不下：' + res.text : res.text);
           saveState(); updateHUD(); renderBag();
         };
       });
@@ -1268,182 +1234,114 @@
       });
     } else sa.innerHTML = '';
 
-    const box = activeItems();
-    const bg = $('gridBg'), layer = $('itemLayer');
-    bg.innerHTML = ''; layer.innerHTML = '';
-    const ignoreUid = holdingItem && holdingItem.mode === 'move' ? holdingItem.uid : null;
-    const ghostSet = new Set();
-    let ghostOk = false;
-    if (holdingItem) {
-      ghostOk = canPlaceInBox(box, holdingItem.shape, holdingItem.x, holdingItem.y, ignoreUid);
-      for (const [dx, dy] of holdingItem.shape) ghostSet.add(`${holdingItem.x + dx},${holdingItem.y + dy}`);
+    const cell = n => `calc(var(--cell) * ${n})`;
+    const grid = $('bagGrid'), layer = $('itemLayer');
+    grid.style.width = cell(state.bagCols);
+    const picked = bag.find(it => it.uid === selectedUid);
+    if (!picked) { selectedUid = null; moving = false; }
+    layer.innerHTML = bag.map(it => {
+      const def = D.ITEMS[it.id], own = new Set(it.shape.map(p => p.join())), has = (x, y) => own.has(x + ',' + y);
+      const state2 = (it.uid === selectedUid ? ' sel' : passes(bagFilter, def) ? '' : ' filtered-out') + (it.uid === selectedUid && moving ? ' lifted' : '');
+      // Blocks of one item grow together: only outer edges get a border and round corners.
+      const blocks = it.shape.map(([dx, dy]) => {
+        const n = has(dx, dy - 1), e = has(dx + 1, dy), z = has(dx, dy + 1), w = has(dx - 1, dy), round = (a, b) => a || b ? 0 : 9;
+        return `<i style="left:${cell(it.x + dx)};top:${cell(it.y + dy)};border-width:${n ? 0 : 2}px ${e ? 0 : 2}px ${z ? 0 : 2}px ${w ? 0 : 2}px;border-radius:${round(n, w)}px ${round(n, e)}px ${round(z, e)}px ${round(z, w)}px"></i>`;
+      }).join('');
+      const mid = k => it.shape.reduce((sum, p) => sum + p[k], 0) / it.shape.length + .5;
+      const low = it.shape.reduce((a, p) => p[1] > a[1] || p[1] === a[1] && p[0] > a[0] ? p : a);
+      return `<div class="bag-item${state2}" style="--rc:${D.TIERS[def.tier].color}">${blocks}<b class="bag-ico" style="left:${cell(it.x + mid(0))};top:${cell(it.y + mid(1))};font-size:${it.shape.length > 3 ? 36 : it.shape.length > 1 ? 30 : 26}px">${def.ico}</b>`
+        + ((it.count || 1) > 1 ? `<em style="left:${cell(it.x + low[0] + 1)};top:${cell(it.y + low[1] + 1)}">${it.count}</em>` : '') + '</div>';
+    }).join('');
+    if (picked && moving) {
+      const occ = occupiedMap(bag, picked.uid);
+      let spots = '';
+      for (let x = 0; x < state.bagCols; x++) for (let y = 0; y < BAG_ROWS; y++) if (fitsAt(occ, picked.shape, x, y)) spots += `<u style="left:${cell(x + .5)};top:${cell(y + .5)}"></u>`;
+      layer.innerHTML += spots;
     }
-    $('btnConfirmPlace').style.display = holdingItem ? 'inline-flex' : 'none';
-    $('btnConfirmPlace').disabled = !holdingItem || !ghostOk;
-
-    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
-      const cell = document.createElement('div');
-      cell.className = 'g-cell';
-      if (ghostSet.has(`${x},${y}`)) cell.classList.add(ghostOk ? 'ghost-ok' : 'ghost-bad');
-      cell.onclick = () => {
-        if (holdingItem) { holdingItem.x = x; holdingItem.y = y; renderBag(); return; }
-        const occ = occupiedMap(box);
-        const it = occ.get(`${x},${y}`);
-        selectedUid = it ? it.uid : null;
-        renderBag();
-      };
-      bg.appendChild(cell);
-    }
-
-    const cellPct = 100 / GRID;
-    for (const it of box) {
-      if (it.uid === ignoreUid) continue;
-      const def = D.ITEMS[it.id], ti = D.TIERS[def.tier];
-      const isSel = it.uid === selectedUid, out = !isSel && !passes(bagFilter, def) ? ' filtered-out' : '';
-      let sumX = 0, sumY = 0, maxX = -1, minY = 99;
-      for (const [dx, dy] of it.shape) {
-        const blk = document.createElement('div');
-        blk.className = 'item-block' + (isSel ? ' sel' : '') + out;
-        blk.style.setProperty('--rc', ti.color);
-        blk.style.left = `calc(${(it.x + dx) * cellPct}% + 1.5px)`;
-        blk.style.top = `calc(${(it.y + dy) * cellPct}% + 1.5px)`;
-        blk.style.width = `calc(${cellPct}% - 3px)`;
-        blk.style.height = `calc(${cellPct}% - 3px)`;
-        layer.appendChild(blk);
-        sumX += it.x + dx + 0.5; sumY += it.y + dy + 0.5;
-        if (it.x + dx > maxX) maxX = it.x + dx;
-        if (it.y + dy < minY) minY = it.y + dy;
-      }
-      const ico = document.createElement('div');
-      ico.className = 'item-icon-center' + out; ico.textContent = def.ico;
-      ico.style.left = `${(sumX / it.shape.length) * cellPct}%`;
-      ico.style.top = `${(sumY / it.shape.length) * cellPct}%`;
-      ico.style.transform = 'translate(-50%, -50%)';
-      ico.style.fontSize = it.shape.length >= 4 ? '30px' : (it.shape.length >= 2 ? '25px' : '22px');
-      layer.appendChild(ico);
-
-      if ((it.count || 1) > 1) {
-        const bdg = document.createElement('div');
-        bdg.className = 'item-count-badge' + out; bdg.style.setProperty('--rc', ti.color);
-        bdg.style.left = `calc(${(maxX + 1) * cellPct}% - 2px)`;
-        bdg.style.top = `calc(${minY * cellPct}% + 2px)`;
-        bdg.textContent = `×${it.count}`;
-        layer.appendChild(bdg);
-      }
-    }
-    renderTray();
+    const more = state.bagCols < BAG_MAX, cost = columnCost(state.bagCols);
+    $('btnAddCol').hidden = !more;
+    if (more) $('btnAddCol').innerHTML = `<span>＋</span>加 1 列<br>${COIN}${cost}`;
+    renderItemMenu(picked);
   }
 
-  function commitHolding() {
-    if (!holdingItem) return;
-    const box = activeItems();
-    const ignoreUid = holdingItem.mode === 'move' ? holdingItem.uid : null;
-    if (!canPlaceInBox(box, holdingItem.shape, holdingItem.x, holdingItem.y, ignoreUid)) {
-      toast('当前位置重叠或越界'); return;
-    }
-    const target = box.find(i => i.uid === holdingItem.uid);
-    if (target) { target.x = holdingItem.x; target.y = holdingItem.y; target.shape = holdingItem.shape; }
-    selectedUid = holdingItem.uid; holdingItem = null;
-    saveState(); updateHUD(); renderBag(); toast('已确定摆放');
+  // Everything that acts on one item lives here and shows only while that item is chosen.
+  let dropArmed = 0;
+  function renderItemMenu(it) {
+    const menu = $('itemMenu');
+    menu.hidden = !it;
+    if (!it) return;
+    const def = D.ITEMS[it.id], tier = D.TIERS[def.tier];
+    menu.innerHTML = `<div class="item-about"><span class="item-pic" style="--rc:${tier.color}">${def.ico}</span>
+        <div><b>${def.name} ×${it.count || 1}</b> <span style="color:${tier.color}">${tier.name}</span><br><small>${moving ? '点一个有圆点的格子放下' : def.desc}</small></div>
+        <button class="drawer-x" id="itemClose" aria-label="取消选择">✕</button></div>
+      <div class="item-acts">${moving ? '<button class="pill-btn" id="itemStay">取消移动</button>' : `
+        <button class="pill-btn amber" id="itemMove">移动</button><button class="pill-btn" id="itemTurn">旋转</button><button class="pill-btn" id="itemFlip">翻转</button><button class="pill-btn danger" id="itemDrop">丢弃</button>`}</div>`;
+    $('itemClose').onclick = () => { selectedUid = null; moving = false; renderBag(); };
+    if (moving) { $('itemStay').onclick = () => { moving = false; renderBag(); }; return; }
+    const reshape = fn => () => {
+      const next = fn(it.shape), spot = findNearestFit(activeItems(), next, it.x, it.y, it.uid);
+      if (!spot) { toast('没有空间可以转'); return; }
+      if (spot.far) toast('原位转不开，已移到最近的空位');
+      Object.assign(it, { shape: next, x: spot.x, y: spot.y });
+      saveState(); renderBag();
+    };
+    $('itemMove').onclick = () => { moving = true; renderBag(); };
+    $('itemTurn').onclick = reshape(D.rotateShape);
+    $('itemFlip').onclick = reshape(D.flipShape);
+    $('itemDrop').onclick = () => {
+      if (dropArmed !== it.uid) { dropArmed = it.uid; $('itemDrop').textContent = '再点丢弃'; return; }
+      dropArmed = 0;
+      setActiveItems(activeItems().filter(x => x.uid !== it.uid));
+      selectedUid = null; saveState(); updateHUD(); renderBag(); toast('已丢弃 ' + def.name);
+    };
   }
-
-  function miniTrayShape(cells, color) {
-    const { w, h } = D.shapeBounds(cells);
-    const set = new Set(cells.map(([x, y]) => `${x},${y}`));
-    let html = `<div class="tray-shape" style="grid-template-columns:repeat(${w},10px);">`;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) html += set.has(`${x},${y}`) ? `<i style="background:${color}"></i>` : `<i class="e"></i>`;
-    return html + '</div>';
-  }
-
-  function renderTray() {
-    const box = activeItems(), tray = $('trayBox');
-    if (holdingItem) {
-      const def = D.ITEMS[holdingItem.id], ti = D.TIERS[def.tier];
-      const ok = canPlaceInBox(box, holdingItem.shape, holdingItem.x, holdingItem.y, holdingItem.uid);
-      tray.innerHTML = `
-        <div class="tray-left">
-          ${miniTrayShape(holdingItem.shape, ti.color)}
-          <div class="tray-info"><b>调整：${def.ico} ${def.name}</b><br/>点网格落位，绿色后点「✓ 确定」</div>
-        </div>
-        <div class="tray-btns">
-          <button class="pill-btn ok" id="trayOk" ${ok ? '' : 'disabled'}>✓ 确定</button>
-          <button class="pill-btn" id="trayCancel">取消</button>
-        </div>
-      `;
-      $('trayOk').onclick = commitHolding;
-      $('trayCancel').onclick = () => { holdingItem = null; renderBag(); };
+  $('bagGrid').onclick = e => {
+    const box = $('bagGrid').getBoundingClientRect(), size = box.height / BAG_ROWS;
+    const x = Math.floor((e.clientX - box.left) / size), y = Math.floor((e.clientY - box.top) / size);
+    const bag = activeItems(), it = bag.find(n => n.uid === selectedUid);
+    dropArmed = 0;
+    if (it && moving) {
+      const spot = findNearestFit(bag, it.shape, x, y, it.uid);
+      if (!spot || spot.far > 1) { toast('这里放不下，请点有圆点的格子'); return; }
+      it.x = spot.x; it.y = spot.y; moving = false;
+      saveState(); renderBag();
       return;
     }
-    const sel = box.find(i => i.uid === selectedUid);
-    if (sel) {
-      const def = D.ITEMS[sel.id], ti = D.TIERS[def.tier];
-      tray.innerHTML = `
-        <div class="tray-left">
-          ${miniTrayShape(sel.shape, ti.color)}
-          <div class="tray-info">
-            <b>${def.ico} ${def.name} ×${sel.count || 1}</b> · <span style="color:${ti.color}">${ti.name}</span> (${sel.shape.length}格 · 上限${D.getStackCap(sel.id)})<br/>
-            ${def.desc}
-          </div>
-        </div>
-        <div class="tray-btns"><button class="pill-btn on" id="btnMoveSel">移动</button></div>
-      `;
-      $('btnMoveSel').onclick = () => {
-        holdingItem = { mode: 'move', uid: sel.uid, id: sel.id, count: sel.count || 1, shape: sel.shape.map(p => [...p]), x: sel.x, y: sel.y };
-        renderBag();
-      };
-      return;
-    }
-    tray.innerHTML = `<div class="tray-info">箱 #${state.activeBox + 1} 已占 <b>${usedCells(box)}/36</b> 格 · 传送全部收纳箱共 <b>${D.BOX_TELEPORT_COST}⚡</b><br/>支持多叠放（食材32 / 调味99）与自动整理。</div>`;
-  }
-
-  function applyTransform(fn) {
-    const box = activeItems();
-    if (holdingItem) {
-      holdingItem.shape = fn(holdingItem.shape);
-      const near = findNearestValidInBox(box, holdingItem.shape, holdingItem.x, holdingItem.y, holdingItem.uid);
-      if (near) { holdingItem.x = near.x; holdingItem.y = near.y; }
-      renderBag(); return;
-    }
-    const sel = box.find(i => i.uid === selectedUid);
-    if (!sel) { toast('先点选一个箱内物品'); return; }
-    const next = fn(sel.shape);
-    if (canPlaceInBox(box, next, sel.x, sel.y, sel.uid)) { sel.shape = next; saveState(); renderBag(); }
-    else {
-      const near = findNearestValidInBox(box, next, sel.x, sel.y, sel.uid);
-      holdingItem = { mode: 'move', uid: sel.uid, id: sel.id, count: sel.count || 1, shape: next, x: near ? near.x : sel.x, y: near ? near.y : sel.y };
-      toast('已找附近空位，点「✓ 确定」完成摆放'); renderBag();
-    }
-  }
-
-  $('btnRotate').onclick = () => applyTransform(D.rotateShape);
-  $('btnFlip').onclick = () => applyTransform(D.flipShape);
-  $('btnConfirmPlace').onclick = commitHolding;
-  $('btnAutoSort').onclick = autoSortBox;
-
-  $('btnTeleBox').onclick = () => {
-    const all = state.boxes.flat();
-    if (!all.length) { toast('所有收纳箱都是空的'); return; }
-    if (state.energy < D.BOX_TELEPORT_COST) { toast(`能源不足（传送需 ${D.BOX_TELEPORT_COST}⚡）`); return; }
-    state.energy -= D.BOX_TELEPORT_COST;
-    let totalCount = 0;
-    for (const it of all) { const c = it.count || 1; state.vault[it.id] = (state.vault[it.id] || 0) + c; totalCount += c; }
-    state.boxes = state.boxes.map(() => []); selectedUid = null; holdingItem = null;
-    saveState(); updateHUD(); renderBag();
-    toast(`已传送全部收纳箱共 ${totalCount} 份素材至仓库（-${D.BOX_TELEPORT_COST}⚡）`);
+    const hit = occupiedMap(bag).get(`${x},${y}`);
+    selectedUid = hit && hit.uid !== selectedUid ? hit.uid : null;
+    renderBag();
   };
-  $('btnDropSel').onclick = () => {
-    if (!selectedUid) { toast('先点选要丢弃的物品'); return; }
-    setActiveItems(activeItems().filter(i => i.uid !== selectedUid));
-    selectedUid = null; saveState(); updateHUD(); renderBag();
+  $('btnAddCol').onclick = () => {
+    const cost = columnCost(state.bagCols);
+    if (state.bagCols >= BAG_MAX) return;
+    if (state.gold < cost) { toast(`金币不足（需 ${cost} 金币）`); return; }
+    state.gold -= cost; state.bagCols++;
+    saveState(); updateHUD(); renderBag();
+    $('bagScroll').scrollLeft = $('bagScroll').scrollWidth;
+  };
+  $('btnAutoSort').onclick = autoSortBag;
+  $('btnTeleBox').onclick = () => {
+    const all = activeItems();
+    if (!all.length) { toast('收纳箱是空的'); return; }
+    if (state.energy < D.BOX_TELEPORT_COST) { toast(`能源不足（传送需 ${D.BOX_TELEPORT_COST} 能源）`); return; }
+    state.energy -= D.BOX_TELEPORT_COST;
+    let total = 0;
+    for (const it of all) { const c = it.count || 1; state.vault[it.id] = (state.vault[it.id] || 0) + c; total += c; }
+    setActiveItems([]); selectedUid = null; moving = false;
+    // Waiting items take the space that just became free.
+    const waiting = state.staging; state.staging = [];
+    waiting.forEach(st => addLoot(st.id, st.count));
+    saveState(); updateHUD(); if (openWindow === 'bag') renderBag();
+    toast(`已传送 ${total} 份素材到仓库（-${D.BOX_TELEPORT_COST} 能源）`);
   };
   // Second tap confirms. A native confirm() would freeze the live camera behind this panel.
   let clearArmed = 0;
   $('btnClearAll').onclick = () => {
     if (!activeItems().length) return;
-    if (Date.now() - clearArmed > 3000) { clearArmed = Date.now(); toast('3 秒内再点一次「清空」，丢弃当前箱的全部素材'); return; }
+    if (Date.now() - clearArmed > 3000) { clearArmed = Date.now(); toast('3 秒内再点一次「清空」，丢弃全部素材'); return; }
     clearArmed = 0;
-    setActiveItems([]); selectedUid = null; holdingItem = null;
-    saveState(); updateHUD(); renderBag(); toast('已清空当前箱');
+    setActiveItems([]); selectedUid = null; moving = false;
+    saveState(); updateHUD(); renderBag(); toast('已清空收纳箱');
   };
 
   // ---- Workshop (18 Utensils + 18 Furniture + Vault) ----
@@ -2329,7 +2227,7 @@
         <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${l.probs.map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。落败会损失金币，或当前收纳箱里的灰、青、蓝素材。</p>
+      <p class="exp-note">单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -2507,7 +2405,7 @@
 
   // ---- Global Timers & HUD ----
   function updateHUD() {
-    $('bagBadge').textContent = `${usedCells(activeItems())}`;
+    $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
     $('goldTop').textContent = `${state.gold}`;
     if ($('repTop')) $('repTop').textContent = `${state.rep}`;
@@ -2544,6 +2442,8 @@
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
     $('btnModeRest').classList.toggle('active', m === 'rest');
     $('btnModeAR').classList.toggle('active', m === 'ar');
+    $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
+    $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
     if (m === 'ar') {
       if (mode === 'ambush') showAmbush();
       startCamera();
@@ -2586,6 +2486,7 @@
   $('btnModeRest').onclick = () => { closeDrawer(); setMainMode('rest'); };
   $('btnModeAR').onclick = () => { closeDrawer(); setMainMode('ar'); };
   $('btnEditLayout').onclick = () => {
+    if (openWindow) closeDrawer();
     editMode = !editMode; placedUid = null;
     $('btnEditLayout').classList.toggle('on', editMode);
     $('btnEditLayout').textContent = editMode ? '✓ 完成布置' : '布置餐厅';
@@ -2621,7 +2522,7 @@
   };
   $('btnReset').onclick = () => {
     if (!confirm('确认重置游戏进度？（本机账户 UID 保留）')) return;
-    state = defaultState(); restoreExploration(); selectedUid = null; holdingItem = null; lab = resetLabState();
+    state = defaultState(); restoreExploration(); selectedUid = null; moving = false; lab = resetLabState();
     saveState(); updateHUD(); renderBag(); renderWorkshop(); toast('已重置游戏进度');
   };
 

@@ -18,6 +18,7 @@
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [5, 8, 6, 10, 11, 7, 9, 13, 12, 15];
   const LEG = 25;
+  const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png
   // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
   const SEATS = [[0, -1, false, true], [-1, 0, false, false], [0, 1, true, false], [1, 0, true, true]];
 
@@ -78,7 +79,7 @@
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('people', 'people.png'), load('furn', 'furn.png')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('people', 'people.png'), load('sit', 'sit.png'), load('furn', 'furn.png')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -299,9 +300,14 @@
       const bob = moving ? Math.abs(Math.cos(phase)) * 5 : Math.sin(t * 2.4 + a.id) * 1.2;
       if (!seated) shadow(p.x, p.y, 27);
       c.save();
-      c.translate(p.x, p.y + (seated ? -6 : 4));
+      c.translate(p.x, p.y + 4);
       c.scale(a.flip ? -SIZE : SIZE, SIZE);
       if (moving) c.rotate(Math.sin(phase) * .035);
+      if (seated) {
+        c.drawImage(images.sit, SIT.indexOf(a.id) * CELL, a.back ? CELL : 0, CELL, CELL, -100, -CELL - 3 - bob, CELL, CELL);
+        c.restore();
+        return;
+      }
       const cut = CELL - 4 - LEG;
       for (const side of [0, 1]) {
         const s = side ? swing : -swing;
@@ -482,10 +488,10 @@
           objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated) });
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
-            if (a.sat < 2.8 && seat.phase !== 'eating') orders.push([head.x, head.y - 156, seat.dishName]);
+            if (a.sat < 2.8 && seat.phase !== 'eating') orders.push([head.x, head.y - 134, seat.dishName]);
             if (seat.phase === 'eating') objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 6) });
             else labels.push(() => {
-              const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax))), x = head.x - 30, y = head.y - 148;
+              const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax))), x = head.x - 30, y = head.y - 126;
               c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x, y, 60, 12, 6); c.fill();
               c.fillStyle = pct < .3 ? '#ff7a6b' : seat.phase === 'delivering' ? '#ffc55d' : '#63d9c8';
               c.beginPath(); c.roundRect(x + 2.5, y + 2.5, Math.max(7, 55 * pct), 7, 3.5); c.fill();

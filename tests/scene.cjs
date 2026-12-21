@@ -86,7 +86,7 @@ const stock = st => {
   assert.equal(g.state.floor, 0); assert.equal(g.state.layout.every(n => n.x < 4 && n.y < 3), true);
   g.run(240, calls => {
     doorOnly(calls);
-    if (items(calls).includes(18)) bowls++;
+    if (items(calls).includes(18)) { bowls++; assert(calls.some(x => x[0] === 'sit.png' && x[1] >= 0), 'a guest who eats must sit'); }
     const people = calls.filter(x => x[0] === 'people.png');
     least = Math.min(least, people.length); back += people.some(x => x[2] % 400 >= 200);
   });
@@ -174,6 +174,13 @@ const stock = st => {
   u.get('btnRest').onclick(); assert.equal(lit(), 'btnRest,drawer'); u.get('btnRest').onclick(); assert.equal(lit(), '');
   u.get('btnDaily').onclick(); u.get('closeDrawer').onclick(); assert.equal(lit(), '');
   u.get('btnShop').onclick(); u.get('btnModeRest').onclick(); assert.equal(lit(), '');
+  // Keys sit with their view: layout and business in the diner, the bag only while exploring, four windows in the dock.
+  const row = (from, to) => [...html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))).matchAll(/id="(btn\w+)"/g)].map(m => m[1]).join();
+  assert.equal(row('id="restBar"', '</div>'), 'btnEditLayout,btnRest'); assert.equal(row('id="arBar"', '</div>'), 'btnBag,btnTeleBox');
+  assert.equal(row('class="nav-row"', '</div>'), 'btnShop,btnLab,btnCodex,btnDaily');
+  assert(html.indexOf('</main>') < html.indexOf('id="restBar"'), 'an open window must not cover its own key');
+  const bars = () => u.get('restBar').style.display + ',' + u.get('arBar').style.display;
+  u.get('btnModeAR').onclick(); assert.equal(bars(), 'none,grid'); u.get('btnModeRest').onclick(); assert.equal(bars(), 'grid,none');
 
   const n = boot(); stock(n.state); n.state.dishes[0].name = '【UR】' + '很长的菜名'.repeat(5);
   await n.open(); n.run(20);
