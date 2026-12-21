@@ -840,9 +840,29 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .away-card .pill-btn { width: 100%; min-height: 48px; margin-top: 10px; background: #63c9ba; color: #20332f; border-color: #4a2c22; font-weight: 900; }
 
 .scan-hint.signal-preview {
-  border-radius: 10px; border-color: #72dcc680; background: #08151cda;
-  padding: 10px 12px; font-size: 13px; line-height: 1.65; max-width: 100%;
-  pointer-events: none; font-variant-numeric: tabular-nums;
+  width:min(354px,100%); padding:14px; color:#522e24; background:#fff1cfed;
+  border:3px solid #512e27; border-radius:23px; box-shadow:inset 0 3px #fff9e6,0 5px #512e27,0 10px 24px #21132055;
+  pointer-events:none; font-size:16px; font-variant-numeric:tabular-nums;
 }
-.signal-preview small { color: #a9e4da; font-size: 11px; letter-spacing: 1px; }
-.signal-preview b { white-space: nowrap; }
+.signal-head,.signal-cat,.signal-pair,.signal-odds {display:flex;align-items:center;justify-content:center;gap:8px}
+.signal-head {justify-content:space-between;font-size:21px;font-weight:900}
+.signal-head span::before {content:"✦ ";color:#cf5731}
+.signal-head strong {background:#a8e4d2;color:#20453d;padding:5px 9px;border-radius:15px;font-size:15px}
+.signal-pair {margin:12px 0 10px}
+.signal-cat {flex:1;background:#ffd48f;border-radius:15px;padding:8px 0;box-shadow:inset 0 -3px #70342222;font-size:22px;font-weight:900}
+.signal-cat + .signal-cat {background:#ffdfcc}
+.signal-cat span {font-size:34px;filter:drop-shadow(0 2px 0 #fff)}
+.signal-preview small {display:block;font-size:14px;font-weight:700}
+.signal-caption {font-size:15px;margin-bottom:6px}
+.signal-odds {background:#32262f;color:#fff2db;border-radius:13px;padding:8px 0;gap:0}
+.signal-odds div {flex:1}
+.signal-odds div+div {border-left:1px dashed #ffeec566}
+.signal-odds b {white-space:nowrap;font-size:clamp(15px,4.4vw,18px)}
+.signal-odds div:only-child small {display:inline;margin-right:12px;font-size:16px}
+.signal-odds div:only-child b {font-size:21px}
+@media(max-width:360px),(max-height:620px) {
+  .scan-hint.signal-preview {padding:8px}
+  .signal-cat {padding:4px 0;font-size:19px}
+  .signal-cat span {font-size:27px}
+  .signal-pair {margin:6px 0}
+}

@@ -22,7 +22,7 @@ function boot() {
     let src = fs.readFileSync(file + '.js','utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
-      globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
+      globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, stableSignal, sceneCategory, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
         startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, get candidates(){return candidates},
         quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); }, pace: () => capturePace(), spin: d => { capTravel += d; },
@@ -416,4 +416,24 @@ console.log('Last hit and miss hold their frame before settlement');
     assert(t.game.candidates.every(x=>x.tier===tier));
   }
   console.log('AR preview and actual 99.25 percentile match, levels 1-5 odds passed');
+}
+
+{
+  const frame = (r,g,b,T=10,D=20) => ({live:true,feat:{r,g,b,L:120,T,D,V:10}});
+  let p = g.stableSignal(null,frame(30,150,40));
+  assert.equal(p.cats[0],'plant');
+  for(let i=0;i<80;i++) {
+    p=g.stableSignal(p,frame(32+i%5,150,42,10+i%4,20+i%3));
+    assert.equal(p.cats[0],'plant'); assert.equal(p.bonus,15);
+  }
+  const blue=frame(20,40,160,60,80);
+  for(let i=1;i<=3;i++) {
+    p=g.stableSignal(p,blue);
+    assert.equal(p.cats[0],i<3?'plant':'sea');
+  }
+  assert.equal(p.bonus,70);
+  const n={};
+  for(let i=0;i<300;i++){const cat=g.sceneCategory(p,(i+.5)/300);n[cat]=(n[cat]||0)+1}
+  assert.equal(n.sea,165);assert.equal(n[p.cats[1]],75);assert.equal(Object.keys(n).length,5);
+  console.log('Scene stability: 80 noisy frames, 3-frame switch and 55/25/20 category mix passed');
 }

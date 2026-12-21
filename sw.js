@@ -1,14 +1,14 @@
-const CACHE_NAME = 'rift-bistro-v10.11';
+const CACHE_NAME = 'rift-bistro-v10.12';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=10.11',
-  './data.js?v=10.11',
-  './items-extra.js?v=10.11',
-  './recipes-ur.js?v=10.11',
-  './iso-scene.js?v=10.11',
-  './feedback.js?v=10.11',
-  './app.js?v=10.11',
+  './styles.css?v=10.12',
+  './data.js?v=10.12',
+  './items-extra.js?v=10.12',
+  './recipes-ur.js?v=10.12',
+  './iso-scene.js?v=10.12',
+  './feedback.js?v=10.12',
+  './app.js?v=10.12',
   './art/plate.jpg',
   './art/walls.jpg',
   './art/wallart.png',

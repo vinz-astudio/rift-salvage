@@ -530,13 +530,6 @@
   }
 
   // ---- Mathematical SCAN -> Silhouette 3-Pick-1 (with Explore Level & Merchant Override) ----
-  function pickWeightedCategory(weights, roll) {
-    const entries = Object.entries(weights);
-    const total = entries.reduce((s, [, w]) => s + w, 0);
-    let r = roll % total;
-    for (const [cat, w] of entries) { r -= w; if (r < 0) return cat; }
-    return entries[0][0];
-  }
   function pickTierFromExplore(lvDef, r100) {
     let end = 0;
     for (let i = 0; i < lvDef.probs.length; i++) {
@@ -557,7 +550,7 @@
   function scanOdds(level, feat) {
     const probs = D.getExploreLevelDef(level).probs.slice();
     const top = probs.findLastIndex(p => p > 0);
-    const bonus = feat ? Math.min(100, Math.round((feat.T + feat.D) / 2)) : 0;
+    const bonus = feat?.bonus ?? (feat ? Math.min(100, Math.round((feat.T + feat.D) / 2)) : 0);
     const extra = probs[top] * bonus / 100;
     probs[0] -= extra;
     probs[top] += extra;
@@ -575,28 +568,49 @@
     }
   }
 
+  const sceneIcons = { meat: '🍖', sea: '🐟', plant: '🍄', season: '🧂', junk: '⚙️' };
+  // Keep the last published reading until a challenger has a clear, sustained lead.
+  function stableSignal(previous, sample) {
+    const { feat, live } = sample;
+    const last = previous?.live === live ? previous : null;
+    const scores = D.chooseCategoriesFromMath(feat);
+    const rank = key => scores[key] + (last?.cats[0] === key ? 9 : last?.cats[1] === key ? 5 : 0);
+    const cats = Object.keys(scores).sort((a,b) => rank(b) - rank(a)).slice(0,2);
+    const raw = live ? (feat.T + feat.D) / 2 : 0;
+    const bonus = last && Math.abs(raw - last.bonus) < 4 ? last.bonus : Math.round(raw / 5) * 5;
+    const next = { feat, live, cats, bonus };
+    if (!last) return next;
+    const key = cats.join('/');
+    const count = key === last.pending ? last.count + 1 : 1;
+    const same = key === last.cats.join('/');
+    // Average the last three samples separately so exposure noise cannot block a category change.
+    const recent = [...(last.recent || []), raw].slice(-3);
+    const mean = recent.reduce((n,v) => n+v, 0) / recent.length;
+    const settled = recent.length === 3 && Math.abs(mean - last.bonus) >= 4 &&
+      recent.every(v => Math.sign(v-last.bonus) === Math.sign(mean-last.bonus));
+    return { ...next, cats: same || count >= 3 ? cats : last.cats,
+      pending: key, count, recent, bonus: settled ? Math.round(mean / 5) * 5 : last.bonus };
+  }
+
+  function sceneCategory(signal, roll) {
+    const [main, other] = signal.cats;
+    if (roll < .55) return main;
+    if (roll < .80) return other;
+    const rest = Object.keys(sceneIcons).filter(k => k !== main && k !== other);
+    return rest[Math.min(2, Math.floor((roll - .80) * 15))];
+  }
+
   function previewMarkup(signal, level) {
-    const { feat, live } = signal;
-    const weights = D.chooseCategoriesFromMath(feat);
-    const picked = new Set();
-    const names = [0, 1, 2].map(i => {
-      // Representative rolls only. No rewards or random draws are reserved.
-      const tier = pickTierFromExplore(D.getExploreLevelDef(level), [15, 60, 90][i]);
-      const sub = (feat.score + i * 29 + feat.T + feat.V + 15) % 100;
-      const cat = pickWeightedCategory(weights, sub + i * 17 + feat.D);
-      const id = pickItemFromCat(cat, tier, feat.score + i * 11 + feat.C, picked);
-      picked.add(id);
-      return D.ITEMS[id].name;
-    });
+    const { live, cats, bonus } = signal;
+    const badge = (cat, i) => `<div class="signal-cat"><span>${sceneIcons[cat]}</span><div><small>${i ? '其次' : '主要'}</small>${FILTER_CATS.find(x=>x[0]===cat)[1]}</div></div>`;
     const odds = lv => {
-      const { probs, top } = scanOdds(lv, live && feat);
-      return '<b style="color:' + D.TIERS[top].color + '">Lv.' + lv + ' ' +
-        '灰青蓝金红紫'[top] + ' ' + Number(probs[top].toFixed(4)) + '%</b>';
+      const { probs, top } = scanOdds(lv, signal);
+      return `<div><small>Lv.${lv}</small><b style="color:${D.TIERS[top].color}">${'灰青蓝金红紫'[top]} ${Number(probs[top].toFixed(4))}%</b></div>`;
     };
-    const { bonus } = scanOdds(level, live && feat);
-    return '<small>' + (live ? '实时侦测 · 画面加成 +' + bonus + '%' : '模拟侦测 · 基础概率') +
-      '</small><div>可能发现 · ' + names.join(' / ') + '</div><small>最高稀有度 · 每个素材位</small><div>' +
-      (level === 3 ? [3,4,5] : [level]).map(odds).join('　') + '</div>';
+    return `<div class="signal-head"><span>${live ? '实时侦测' : '模拟侦测'}</span><strong>${live ? '画面加成 +' + bonus + '%' : '基础概率'}</strong></div>
+      <div class="signal-pair">${cats.map(badge).join('')}</div>
+      <div class="signal-caption">每个素材位的最高稀有度概率</div>
+      <div class="signal-odds">${(level === 3 ? [3,4,5] : [level]).map(odds).join('')}</div>`;
   }
 
   function refreshPreview() {
@@ -604,7 +618,7 @@
         (mode !== 'idle' && !(mode === 'pick' && !candidates.length))) return;
     const hint = $('stageBox').querySelector?.('.scan-hint');
     if (!hint) return; // Never replace a confirmation or encounter.
-    if (!preview || camActive || preview.live) preview = readSignal();
+    if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
     const html = previewMarkup(preview, state.exploreLv);
     if (hint.previewText !== html) {
       hint.className = 'scan-hint signal-preview';
@@ -624,7 +638,7 @@
     const lvDef = D.getExploreLevelDef(level);
     const cost = D.getSpecialScanCost(level, state.rep);
     if (state.gold < cost) return;
-    const signal = preview || readSignal();
+    const signal = preview || stableSignal(null, readSignal());
     preview = null;
     state.gold -= cost;
     updateHUD();
@@ -641,16 +655,13 @@
     pulse.classList.remove('go'); void pulse.offsetWidth; pulse.classList.add('go');
     cue('scan'); impact([20, 20, 35]);
 
-    const feat = signal.feat;
-    const odds = scanOdds(level, signal.live && feat);
-    const catWeights = D.chooseCategoriesFromMath(feat);
+    const odds = scanOdds(level, signal);
     const picked = new Set();
 
-    candidates = [0, 1, 2].map(idx => {
-      const sub = (feat.score + idx * 29 + feat.T + feat.V + Math.floor(Math.random() * 31)) % 100;
-      const cat = pickWeightedCategory(catWeights, sub + idx * 17 + feat.D);
+    candidates = [0, 1, 2].map(() => {
+      const cat = sceneCategory(signal, Math.random());
       const wantTier = pickTierFromExplore(odds, Math.random() * 100);
-      const itemId = pickItemFromCat(cat, wantTier, feat.score + idx * 11 + feat.C, picked);
+      const itemId = pickItemFromCat(cat, wantTier, Math.floor(Math.random() * 1000000), picked);
       picked.add(itemId);
       const def = D.ITEMS[itemId];
       return { isMerchant: false, level, itemId, tier: def.tier, def, tInfo: D.TIERS[def.tier] };
@@ -2386,7 +2397,7 @@
         <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${l.probs.map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">表内为基础概率。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从灰色扣除。模拟侦测不加成。单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
+      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为基础概率。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从灰色扣除。模拟侦测不加成。单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {

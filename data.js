@@ -552,14 +552,15 @@
     };
   }
 
-  function chooseCategoriesFromMath(feat) {
-    const weights = { meat: 16, sea: 16, plant: 16, season: 18, junk: 18 };
-    if (feat.b > feat.r + 12 && feat.T < 28) weights.sea += 34;
-    if (feat.g > feat.r + 8 && feat.T >= 18) weights.plant += 34;
-    if (feat.r > feat.b + 15 && feat.L > 65) weights.meat += 32;
-    if (feat.D > 26 || feat.V > 22) weights.junk += 34;
-    if (feat.L < 68 || feat.L > 200) weights.season += 32;
-    return weights;
+  function chooseCategoriesFromMath({ r, g, b, L, T, D, V }) {
+    // Continuous colour and texture scores avoid hard switches near a single pixel threshold.
+    return {
+      meat: Math.max(0, r - (g+b)/2) * .85,
+      sea: Math.max(0, b - (r+g)/2) * .85,
+      plant: Math.max(0, g - (r+b)/2) + T * .25,
+      season: 12 + Math.abs(L-128) * .31,
+      junk: 10 + D * .55 + V * .28 + T * .22
+    };
   }
 
   function evaluateDish(dishProducts) {
