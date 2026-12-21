@@ -14,10 +14,10 @@ window.BistroAudio = (() => {
     upgrade: [62, 66, 69, 74, 81], cook: [72, 76, 79, 83, 84]
   };
 
-  // Sixteen bars at 96 BPM. Each pluck fades to zero before the loop seam.
+  // Three movements, 48 bars at 96 BPM. Each pluck fades to zero before the loop seam.
   function score() {
     const rate = 22050, beat = 60 / 96;
-    const buffer = ctx.createBuffer(1, rate * 40, rate);
+    const buffer = ctx.createBuffer(1, rate * 120, rate);
     const samples = buffer.getChannelData(0);
     function pluck(start, note, duration, level) {
       const offset = Math.round(start * beat * rate);
@@ -47,6 +47,21 @@ window.BistroAudio = (() => {
         if (note) pluck(t + [0, 1, 1.5, 3][i], note, [.95,.48,1.4,.9][i], .14);
       });
     });
+    // Lantern waltz and midnight shuttle, with independent bass and lead lines.
+    for(let bar=0; bar<32; bar++){
+      const night=bar>=16, t=64+bar*4;
+      const root=(night?[45,40,41,36,38,45,41,40]:[38,43,36,41,35,40,45,45])[bar%8];
+      const third=[38,40,45,35].includes(root)?3:4;
+      const notes=[12,12+third,19,24,24+third,31];
+      pluck(t,root,night?2.9:1,.21);
+      pluck(t+2,root+7,1.3,.13);
+      const line=(night?[[4,3,1,2],[3,2,1,0],[2,4,5,3],[4,2,3,1]]:[[1,3,2,4,3,2],[2,3,5,4,3,1],[3,4,2,3,1,0],[2,1,3,2,4,3]])[bar%4];
+      line.forEach((n,i)=>{
+        const at=t+(night?[0,.75,2,3.25]:[0,.66,1,2,2.66,3])[i];
+        pluck(at,root+notes[n]+(night?12:0),Math.min(t+4-at,night?1.6:.62),night?.10:.145);
+        if(i%2) pluck(at,root+12+third,.6,.07);
+      });
+    }
     return buffer;
   }
 

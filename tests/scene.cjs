@@ -25,7 +25,7 @@ function boot(save) {
   });
   const get = id => els[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: {}, dataset: {}, clientWidth: 390,
-    querySelectorAll: () => [], querySelector: () => ({}), setAttribute: noop, appendChild: noop, removeEventListener: noop, getContext: () => ctx,
+    querySelectorAll: () => [], querySelector: () => ({classList:{add:noop}}), setAttribute: noop, appendChild: noop, removeEventListener: noop, getContext: () => ctx,
     addEventListener(k, f) { (this.on ??= {})[k] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 585 })
   };
   const c = vm.createContext({
@@ -35,6 +35,7 @@ function boot(save) {
     setTimeout: f => timers.push(f), clearTimeout: n => { delete timers[n - 1]; }, setInterval: noop, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop,
     Image: class { set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
   });
+  vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
@@ -46,7 +47,7 @@ function boot(save) {
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };
 }
 const items = calls => calls.filter(x => x[0] === 'furn.png').map(x => x[2] / 240 * 5 + x[1] / 240);
-const stock = st => {
+const stock = st => { st.upgrades.decor=6;
   st.vault = { cracked_bowl: 6, rotten_beef: 1e6 };
   st.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 2, darkStars: 0, materials: { rotten_beef: 1 } }];
   st.menu = { 1: { active: true, price: 40 } };
@@ -86,7 +87,7 @@ const stock = st => {
   assert.equal(g.state.floor, 0); assert.equal(g.state.layout.every(n => n.x < 4 && n.y < 3), true);
   g.run(240, calls => {
     doorOnly(calls);
-    if (items(calls).includes(18)) { bowls++; const pose = calls.filter(x => x[0] === 'sit.png' || x[0] === 'act.png' && x[1] >= 200); assert(pose.length, 'a guest who eats must sit'); assert(pose.every(x => x[1] >= 0)); bites += pose.some(x => x[0] === 'act.png'); }
+    if (g.state.seats.some(s=>s?.phase==='eating')) { assert(items(calls).includes(18)); bowls++; const pose = calls.filter(x => x[0] === 'sit.png' || x[0] === 'act.png' && x[1] >= 200); assert(pose.length, 'a guest who eats must sit'); assert(pose.every(x => x[1] >= 0)); bites += pose.some(x => x[0] === 'act.png'); }
     cooks += calls.some(x => x[0] === 'act.png' && x[1] === 0);
     if (g.state.seats.every(s => !s || s.phase === 'entering' || s.phase === 'thinking')) early += calls.some(x => x[0] === 'act.png' && x[1] === 0);
     dots += g.state.seats.some(s => s?.phase === 'thinking');
@@ -166,10 +167,11 @@ const stock = st => {
   await bad.open(); bad.run(3);
 
   // Build mode: hold to lift, the piece follows the finger, the tile below lights up, letting go puts it there. A tap opens the keys.
-  const r = boot(); stock(r.state); await r.open(); r.frames(1);
+  const r = boot(); stock(r.state); r.state.layout[0].x=0; // free the drag target beside the stove
+ await r.open(); r.frames(1);
   const spot = (x, y, up = 0) => { const p = r.S.px(x + .5, y + .5), z = 1.3; return { clientX: ((p.x - 384) * z + 384) * 390 / 768, clientY: ((p.y - up - 680) * z + 680) * 585 / 1152 }; };
   const v = r.get('restCanvas'), tapTile = (x, y) => { v.on.pointerdown(spot(x, y)); v.on.pointerup(spot(x, y)); };
-  const table = r.state.layout[1], oven = r.state.layout[2], count = r.state.layout.length, press = id => r.get(id).onclick(), where = () => [table.x, table.y].join();
+  const table = r.state.layout[2], oven = r.state.layout[3], count = r.state.layout.length, press = id => r.get(id).onclick(), where = () => [table.x, table.y].join();
   const lift = (x, y) => { v.on.pointerdown(spot(x, y)); r.wait(); }, over = (x, y) => { v.on.pointermove(spot(x, y, -34)); r.frames(1); }, drop = (x, y) => { v.on.pointerup(spot(x, y, -34)); r.frames(1); };
   lift(2, 2); assert.equal(r.hand(), null, 'nothing lifts outside build mode'); drop(2, 2);
   press('btnEditLayout'); assert.equal(r.get('buildPanel').hidden, false);
@@ -242,7 +244,7 @@ const stock = st => {
   f.state.floor = 7;
   f.state.layout = f.D.FURNITURE.map((d, i) => ({ uid: i, id: d.id, x: i % 8, y: Math.floor(i / 8) }));
   f.frames(2);
-  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.length);
+  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter').length);
   f.state.layout = []; f.state.furnitureInv = { f_scrap_table: 48 };
   f.get('btnEditLayout').onclick(); f.frames(1);
   const view = f.get('restCanvas');

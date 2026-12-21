@@ -17,7 +17,8 @@ function boot(save) {
   }
   return { ...c.game, get state() { return c.game.state; }, get, tick: n => { for (let i = 0; i < n; i++) { now += 1000; clock(); } }, jump: s => { now += s * 1000; clock(); }, saved: () => JSON.parse(db.rift_bistro_v7), get sounds() { return sounds; }, get writes() { return writes; } };
 }
-const stock = s => { s.vault = { cracked_bowl: 6, rotten_beef: 1e6 }; s.dishes = [{ id: 1, name: 'd', steps: 2, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }]; s.menu = { 1: { active: true, price: 40 } }; s.rep = 60; };
+const stock = s => { s.upgrades.decor=6; // Keep stock profitable across a week of queueing and delivery.
+  s.vault = { cracked_bowl: 6, rotten_beef: 1e6 }; s.dishes = [{ id: 1, name: 'd', steps: 2, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }]; s.menu = { 1: { active: true, price: 25 } }; s.rep = 60; };
 const g = boot(); stock(g.state); g.tick(2);
 let gold = g.state.gold; g.tick(600); const full = g.state.gold - gold; assert(full > 300, 'runs in the diner');
 g.get('btnModeAR').onclick(); gold = g.state.gold; g.tick(600); const exploring = g.state.gold - gold;

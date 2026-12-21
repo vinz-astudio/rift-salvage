@@ -4,10 +4,13 @@
   const W = 768, A = 50, B = 25, CX = 384;            // view width, half tile
   let H = 1152, CY = 680;                             // view height follows the screen shape, floor centre with it
   let COLS, ROWS, TX, TY, DOOR, WALK;                 // floor size, its top corner, door row, pavement lane
-  function setSize(cols, rows) {
+  function setSize(cols, rows, front) {
     COLS = cols; ROWS = rows;
     TX = CX - (cols - rows) * A / 2; TY = CY - (cols + rows) * B / 2;
-    DOOR = Math.floor(rows / 2) + .5; WALK = .95;
+    DOOR = (front && typeof front.door === 'number')
+      ? 0.7 + Math.max(0, Math.min(1, front.door)) * Math.max(0.5, rows - 1.4)
+      : Math.floor(rows / 2) + .5;
+    WALK = .95;
   }
   setSize(8, 6);
   const SCALE = 1.5;                                  // canvas pixels per scene unit, for sharp phone screens
@@ -171,8 +174,8 @@
     for (const [name, fn] of Object.entries(listeners)) canvas.addEventListener(name, fn);
 
     // Road, walls and floor are painted once per floor size, on an exact tile grid.
-    function resize(cols, rows, walls) {
-      setSize(cols, rows);
+    function resize(cols, rows, walls, front) {
+      setSize(cols, rows, front);
       zoom = Math.min(clamp(W / ((cols + rows) * A + 110), 1, 1.3), Math.max(.6, H / (230 + (cols + rows + 6) * B)));
       const left = (TX - rows * A - 60 - CX) * zoom + CX, right = (TX + cols * A + 60 - CX) * zoom + CX;
       const top = (TY - 230 - CY) * zoom + CY, bottom = (TY + (cols + rows + 10.2) * B - CY) * zoom + CY;
@@ -186,10 +189,10 @@
       const g = el.getContext('2d');
       g.imageSmoothingQuality = 'high'; g.lineJoin = 'round';
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
-      paintWorld(g, walls);
+      paintWorld(g, walls, front);
       layer = { el, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     }
-    function paintWorld(g, look) {
+    function paintWorld(g, look, front) {
       const INK = '#4a2c22', FAR = 40;
       const trace = pts => { g.beginPath(); pts.forEach(([x, y], i) => { const p = px(x, y); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); };
       const fill = (pts, color, line) => { trace(pts); g.closePath(); g.fillStyle = color; g.fill(); if (line) { g.strokeStyle = INK; g.lineWidth = line; g.stroke(); } };
@@ -226,8 +229,10 @@
       stroke([[0, ROWS], [COLS, ROWS], [COLS, 0]], INK, 2.5);
 
       // Doormat outside the door.
-      for (const [e, color] of [[0, '#c9604a'], [.1, '#efb35c'], [.18, '#c9604a']])
-        fill([[COLS + .42 + e, DOOR - .5 + e], [COLS + 1.12 - e, DOOR - .5 + e], [COLS + 1.12 - e, DOOR + .5 - e], [COLS + .42 + e, DOOR + .5 - e]], color, e ? 0 : 2);
+      const doorHalf = front?.style === 2 ? .8 : .5;
+      const matColor = (front?.color && /^#[0-9a-f]{3,8}$/i.test(front.color)) ? front.color : '#c9604a';
+      for (const [e, color] of [[0, matColor], [.1, '#efb35c'], [.18, matColor]])
+        fill([[COLS + .42 + e, DOOR - doorHalf + e], [COLS + 1.12 - e, DOOR - doorHalf + e], [COLS + 1.12 - e, DOOR + doorHalf - e], [COLS + .42 + e, DOOR + doorHalf - e]], color, e ? 0 : 2);
 
       // Walls are painted flat, 100 x 382 per tile, and sheared into place.
       const HIGH = 191, SRC = 382, D = global.RIFT_DATA;
@@ -378,7 +383,7 @@
       const glance = Math.max(0, Math.sin(beat * .93)) ** 5;
       return { lean: .035 * Math.sin(beat * 2) + .07 * glance, lift: 2 * Math.sin(beat * 2.7) - 5 * glance };
     }
-    function person(a, moving, seated = false, carry = false, act = false, idle = false) {
+    function person(a, moving, seated = false, carry = false, act = false, idle = false, service = '') {
       const p = px(a.x, a.y), sx = a.id % 8 * CELL, sy = (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
       const phase = a.walk || 0, swing = moving ? Math.sin(phase) : 0;
       const bob = moving ? Math.abs(Math.cos(phase)) * 5 : Math.sin(t * 2.4 + a.id) * 1.2;
@@ -409,6 +414,11 @@
         const cutH = CELL - 4 - LEG;
         for (const side of [0, 1]) c.drawImage(images.people, sx + side * 100, sy + cutH, 100, CELL - cutH, -100 + side * 100, -LEG - 4, 100, CELL - cutH);
         c.drawImage(images.people, sx, sy, CELL, cutH + 3, -100, -CELL - hop, CELL, cutH + 3);
+        if(service==='clean'||service==='greet'){
+          c.font='38px sans-serif';
+          c.fillText(service==='clean'?'🧽':'👋',40+Math.sin(t*15)*20,(service==='clean'?-36:-86)-hop);
+          c.restore(); return;
+        }
         item(BOWL, 38, -50 - hop * 1.4);
         c.fillStyle = '#ffb648';
         for (let k = 0; k < 2; k++) { c.beginPath(); c.arc(32 + Math.sin(t * 14 + k * 2) * 14, -84 - ((t * 40 + k * 14) % 24), 4, 0, Math.PI * 2); c.fill(); }
@@ -439,14 +449,38 @@
       c.beginPath(); points.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
       c.fillStyle = color; c.fill(); c.lineWidth = 2.5; c.lineJoin = 'round'; c.strokeStyle = '#4a2c22'; c.stroke();
     }
-    function post(gy, front) {
-      const p = px(COLS, gy), h = 142;
-      board([[p.x - 7, p.y - 3], [p.x - 7, p.y - h - 3], [p.x, p.y - h], [p.x, p.y]], '#a8694a');
-      board([[p.x, p.y], [p.x, p.y - h], [p.x + 9, p.y - h - 4.5], [p.x + 9, p.y - 4.5]], '#8a5440');
+    function post(gy, front, fCfg) {
+      const p = px(COLS, gy), h = fCfg?.style === 1 ? 150 : 142;
+      const baseCol = (fCfg?.color && /^#[0-9a-f]{3,8}$/i.test(fCfg.color)) ? fCfg.color : '#a8694a';
+      const darkCol = '#6e4230';
+      const half = fCfg?.style === 2 ? .95 : .65;
+      board([[p.x - 7, p.y - 3], [p.x - 7, p.y - h - 3], [p.x, p.y - h], [p.x, p.y]], baseCol);
+      board([[p.x, p.y], [p.x, p.y - h], [p.x + 9, p.y - h - 4.5], [p.x + 9, p.y - 4.5]], darkCol);
       if (!front) return;
-      const q = px(COLS, DOOR - .65);
-      board([[p.x - 7, p.y - h - 3], [p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 2, q.y - h - 7.5]], '#c98a62');
-      board([[p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 9, q.y - h + 9], [p.x, p.y - h + 13]], '#a8694a');
+      const q = px(COLS, DOOR - half);
+      board([[p.x - 7, p.y - h - 3], [p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 2, q.y - h - 7.5]], baseCol);
+      board([[p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 9, q.y - h + 9], [p.x, p.y - h + 13]], darkCol);
+      if (fCfg?.style === 1) {
+        const mid = px(COLS, DOOR);
+        c.beginPath(); c.moveTo(q.x, q.y - h + 6); c.quadraticCurveTo(mid.x, mid.y - h - 18, p.x, p.y - h + 6);
+        c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.stroke();
+      } else if (fCfg?.style === 2) {
+        const mid = px(COLS, DOOR);
+        board([[mid.x - 3, mid.y - 2], [mid.x - 3, mid.y - h + 10], [mid.x + 3, mid.y - h + 7], [mid.x + 3, mid.y - 5]], darkCol);
+      }
+      if (fCfg?.sign) {
+        const sp = px(COLS, DOOR);
+        c.fillStyle = '#2d2430'; c.strokeStyle = '#4a2c22'; c.lineWidth = 2.5;
+        c.beginPath(); c.roundRect(sp.x - 28, sp.y - h - 36, 56, 22, 6); c.fill(); c.stroke();
+        c.fillStyle = '#7ef0e6'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center';
+        c.fillText('OPEN', sp.x, sp.y - h - 21);
+      }
+      if (fCfg?.menu) {
+        const mp = px(COLS + .82, DOOR + half + .45);
+        board([[mp.x - 10, mp.y], [mp.x - 6, mp.y - 34], [mp.x + 10, mp.y - 38], [mp.x + 12, mp.y - 4]], '#d9bd93');
+        c.fillStyle = '#4a2c22'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+        c.fillText('MENU', mp.x + 2, mp.y - 18);
+      }
     }
     // Spoken order above a guest's head. Long names are shortened to fit the bubble.
     function speak(x, y, name) {
@@ -488,7 +522,7 @@
       for (let n = 0; n < count; n++) {
         const lane = n % LANES.length, [k, forward, speed] = LANES[lane], way = street(k, forward);
         const inLane = Math.ceil((count - lane) / LANES.length), length = way.slice(1).reduce((sum, p, i) => sum + Math.abs(p.x - way[i].x) + Math.abs(p.y - way[i].y), 0);
-        const a = { ...way[0], id: WALKERS[n % WALKERS.length], path: way.slice(1), speed, walk: n, lane };
+        const a = { ...way[0], id: n%2 ? WALKERS[n % WALKERS.length] : GUESTS[(n/2)%GUESTS.length], path: way.slice(1), speed, walk: n, lane };
         advance(a, (Math.floor(n / LANES.length) / inLane * length + lane * 3.1) % length);
         crowd.push(a);
       }
@@ -509,15 +543,16 @@
         c.imageSmoothingQuality = 'high'; sizeKey = '';
       }
       const size = st.floor || { cols: 8, rows: 6 };
-      const flying = air && st.draft, look = flying && st.draft.kind === 'wall' ? { ...st.walls, items: st.walls.items.slice(0, -1) } : st.walls, key = size.cols + 'x' + size.rows, lookKey = [look.base, look.paper, look.color, JSON.stringify(look.items)].join();
-      if (sizeKey === key && wallKey !== lookKey) resize(size.cols, size.rows, look);
+      const front = st.front || null;
+      const flying = air && st.draft, look = flying && st.draft.kind === 'wall' ? { ...st.walls, items: st.walls.items.slice(0, -1) } : st.walls, key = size.cols + 'x' + size.rows, lookKey = [look.base, look.paper, look.color, JSON.stringify(look.items), JSON.stringify(front)].join();
+      if (sizeKey === key && wallKey !== lookKey) resize(size.cols, size.rows, look, front);
       wallKey = lookKey;
       if (sizeKey !== key) {
         sizeKey = key;
-        resize(size.cols, size.rows, look);
+        resize(size.cols, size.rows, look, front);
         // Tiles keep their place. Only people on the moved street start over.
         for (const [i, a] of actors) if (outside(a)) actors.delete(i);
-        crowd.length = leaving.length = 0; layoutKey = '';
+        queueActors.clear(); crowd.length = leaving.length = 0; layoutKey = '';
       }
       view[0] = toWorld(0, 0)[0]; view[1] = toWorld(W, 0)[0];
       // The far landscape follows the drag slowly.
@@ -581,22 +616,32 @@
         return open.find(([x, y]) => !blocked.has(y * COLS + x)) || open[0];
       }
 
-      objects.push({ z: COLS + DOOR - .65, draw: () => post(DOOR - .65, false) }, { z: COLS + DOOR + .65, draw: () => post(DOOR + .65, true) });
+      const doorHalf = front?.style === 2 ? .95 : .65;
+      objects.push({ z: COLS + DOOR - doorHalf, draw: () => post(DOOR - doorHalf, false, front) }, { z: COLS + DOOR + doorHalf, draw: () => post(DOOR + doorHalf, true, front) });
       fillCrowd(WALKERS.length);
       for (const a of crowd) {
-        a.walk += dt * a.speed * 8.5;
-        if (advance(a, reduced ? 0 : dt * a.speed)) {
-          const way = street(...LANES[a.lane]);
-          Object.assign(a, way[0], { path: way.slice(1) });
+        if (a.pause > 0) {
+          a.pause = Math.max(0, a.pause - dt);
+          a.back = true; a.flip = false;
+        } else {
+          a.walk += dt * a.speed * 8.5;
+          if (Math.abs(a.y - DOOR) < 0.8 && a.x > COLS + 1.5 && a.x < COLS + 4.2 && !a.considered && Math.random() < 0.015) {
+            a.considered = true;
+            a.pause = 0.6 + Math.random() * 0.7;
+          }
+          if (advance(a, reduced ? 0 : dt * a.speed)) {
+            const way = street(...LANES[a.lane]);
+            Object.assign(a, way[0], { path: way.slice(1), considered: false, pause: 0 });
+          }
         }
-        objects.push({ z: a.x + a.y, draw: () => person(a, !reduced) });
+        objects.push({ z: a.x + a.y, draw: () => person(a, !reduced && !(a.pause > 0)) });
       }
 
       const POST_FACING = [[false, false], [false, true], [true, true], [true, false]];
       const POST_META = { boss: ['👑 老板', '#f0a84b', 0], chef: ['👨‍🍳 厨师', '#ff8a5c', 5], waiter: ['🏃 服务员', '#57d8dc', 10] };
       if (!st.editMode) {
         const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
-        const table = tables[del];
+        const table = st.staff?.some(e=>e.onDuty && e.role==="waiter") ? null : tables[del];
         const dirtyIdx = (st.dirtyTables || [])[0];
         const staffList = st.staff || [];
         const hasWaiterOnDuty = staffList.some(e => e.role === 'waiter' && e.onDuty);
@@ -679,6 +724,7 @@
               faceGoal = stove ? [stove.x, stove.y] : null;
             }
           } else {
+            const table=tables[del];
             if (table && st.job?.phase === 'delivering') {
               if (a.pickedJob !== st.job) {
                 gTile = stove ? beside(stove.x, stove.y) : [1, 1];
@@ -729,10 +775,20 @@
             on.serveDish?.(st.job);
             a.pickedJob = null;
           }
+          if (reached && gTag==='greet') st.seats[thinkIdx].welcomed=true;
           if (reached && gTag === 'clean' && dirtyIdx !== undefined) cleanIdx = dirtyIdx;
           if (emp.onDuty || !reached) {
             const actChef = emp.role === 'chef' && reached && st.job?.phase === 'cooking';
-            objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, emp.role === 'waiter' && gTag === 'del', actChef, reached && !actChef) });
+            const actWaiter = emp.role === 'waiter' && reached && (gTag === 'clean' || gTag === 'greet');
+            const acting = actChef || actWaiter;
+            objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, emp.role === 'waiter' && gTag === 'del', acting, reached && !acting, gTag) });
+            if (actWaiter) {
+              const wp = px(a.x, a.y);
+              labels.push(() => {
+                c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+                c.fillText(gTag === 'clean' ? '🧹' : '👋', wp.x, wp.y - 122);
+              });
+            }
           }
         }
         if (st.job?.phase === 'delivering' && stove && waiterOnDuty && !dishPickedUp) {
@@ -778,7 +834,7 @@
         });
 
         // Seated Guests & Handoff to Checkout Queue
-        const coList = st.checkoutQueue || [];
+        const coList = [...(st.receipts||[]), ...(st.checkoutQueue||[])];
         const coByUid = new Map(coList.map((co, ci) => [co.uid || ('co_' + ci), co]));
         for (const [i, a] of actors) if (a.seat !== seats[i] || !tables[i]) {
           actors.delete(i);
@@ -787,7 +843,7 @@
             a.goal = '';
             checkoutActors.set(sUid, a);
           } else {
-            a.path = [...(outside(a) ? [] : route(inside(a), [COLS - 1, DOOR - .5], blocked)), ...sidewalk(!a.fromLeft).reverse()];
+            a.path = [...(outside(a) ? [] : route(inside(a), [COLS - 1, Math.floor(DOOR)], blocked)), ...sidewalk(!a.fromLeft).reverse()];
             leaving.push(a);
           }
         }
@@ -803,8 +859,15 @@
             if (fromQ) {
               a = { ...fromQ, seat, fromLeft, path: [{ x: COLS + WALK, y: DOOR }, ...route([COLS - 1, Math.floor(DOOR)], near, blocked), spot], fresh: false };
             } else {
-              const way = sidewalk(fromLeft);
-              a = { ...way[0], seat, fromLeft, id: seat.spriteId ?? (seat.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: way.slice(1), fresh: true };
+              const pick = !seat.isDark && crowd.length && crowd.filter(w=>GUESTS.includes(w.id) && w.x>=COLS+1 && w.x<COLS+4.5 && w.y>0 && w.y<ROWS+3).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(front?.sign ? .12 : 0)+(front?.menu ? .10 : 0));
+              if (pick) {
+                const way = street(...LANES[pick.lane]);
+                a = { x: pick.x, y: pick.y, seat, fromLeft, id: seat.spriteId = pick.id, walk: pick.walk, path: [{ x: COLS + WALK, y: DOOR }], fresh: true };
+                Object.assign(pick, way[0], { path: way.slice(1), considered: false, pause: 0 });
+              } else {
+                const way = sidewalk(fromLeft);
+                a = { ...way[0], seat, fromLeft, id: seat.spriteId ?? (seat.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: way.slice(1), fresh: true };
+              }
             }
             serial++; actors.set(i, a);
           }
@@ -820,7 +883,7 @@
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
             if (seat.phase === 'entering' && !seat.arrived) on.seated(i);
-            if (i === del && still && seat === st.job) {
+            if (!hasWaiterOnDuty && i === del && still && seat === st.job) {
               on.serveDish(seat);
               carrying = false;
               returning = true;
@@ -854,21 +917,23 @@
         coList.forEach((co, ci) => {
           const uid = co.uid || ('co_' + ci);
           const ct = counter ? beside(counter.x, counter.y) : [COLS - 1, 1];
-          const spot = { x: ct[0] + 0.5 + ci * 0.25, y: ct[1] + 0.5 + ci * 0.25 };
+          const slot = co.payText ? 0 : ci - (st.receipts?.length||0);
+          const offset=Math.min(.32,slot*.16);
+          const spot = { x: ct[0]+.5+offset, y: ct[1]+.5+offset };
           let ca = checkoutActors.get(uid);
           if (!ca) {
             ca = { x: ct[0] + 0.5, y: ct[1] + 0.5, id: co.spriteId ?? (co.isDark ? DARK : GUESTS[ci % GUESTS.length]), back: true, flip: false, walk: 0, path: [spot], goal: '' };
             checkoutActors.set(uid, ca);
           }
-          const gKey = ct.join(',') + ':' + ci;
+          const gKey = ct.join(',') + ':' + slot;
           if (moved || ca.goal !== gKey) {
             ca.goal = gKey;
-            ca.path = [...(outside(ca) ? [] : route(inside(ca), ct, blocked)), spot];
+            ca.path = [...(outside(ca) ? [{x:COLS+WALK,y:DOOR},...route([COLS-1,Math.floor(DOOR)],ct,blocked)] : route(inside(ca), ct, blocked)), spot];
           }
           const cStill = advance(ca, dt * 3.2);
           ca.walk += dt * 12;
           if (cStill) {
-            on.atCounter?.(co.uid);
+            if(!co.payText) on.atCounter?.(co.uid);
             if (counter) {
               const dx = counter.x - ct[0], dy = counter.y - ct[1];
               ca.back = dx < 0 || dy < 0; ca.flip = dx < 0 || dy > 0;
@@ -880,6 +945,13 @@
             drawMiniPatience(cp.x, cp.y - 122, co.patienceLeft, co.patienceMax);
             c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
             c.fillText('💰', cp.x, cp.y - 130);
+            if (co.payText) {
+              c.font = 'bold 22px sans-serif';
+              c.lineWidth = 4; c.strokeStyle = '#1a1216';
+              c.strokeText(co.payText, cp.x, cp.y - 154);
+              c.fillStyle = co.payColor || '#ffe066';
+              c.fillText(co.payText, cp.x, cp.y - 154);
+            }
           });
         });
 
@@ -946,6 +1018,14 @@
       if (st.editMode && st.draft) {
         const p = air || draftPoint(st.draft);
         on.follow(((p.x - CX) * zoom + CX + pan.x) / W, ((p.y + (isFloorDraft(st.draft) ? 40 : 90) - CY) * zoom + CY + pan.y) / H, !!air);
+      }
+      const dayPhase = Number.isInteger(st.dayPhase) ? clamp(st.dayPhase, 0, 3) : 1;
+      if (dayPhase !== 1) {
+        c.save();
+        c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+        c.fillStyle = dayPhase === 0 ? 'rgba(255, 195, 150, 0.14)' : dayPhase === 2 ? 'rgba(255, 115, 65, 0.22)' : 'rgba(14, 20, 48, 0.42)';
+        c.fillRect(0, 0, W, H);
+        c.restore();
       }
       labels.forEach(draw => draw());
       // Bubbles that would cover each other are stacked upward.

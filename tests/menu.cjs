@@ -114,7 +114,7 @@ console.log('Ingredient accounting passed');
 const slow = Array.from({ length: 8 }, (_, i) => D.getCookSeconds(i + 1));
 assert(slow[0] === 5 && slow.every((s, i) => !i || s > slow[i - 1]), slow.join());
 for (let steps = 1; steps <= 8; steps++) for (let level = 1; level <= 10; level++)
-  assert.equal(D.patienceSeconds(steps, level), D.getCookSeconds(steps, Math.max(.2, 1 - (level-1)*.08)));
+  assert.equal(D.patienceSeconds(steps, level), D.getCookSeconds(steps, Math.max(.2, 1 - (level-1)*.08)) + 3);
 const cookFor = chef => {
   Object.assign(state, { layout: [{ id: 'f_scrap_table', x: 1, y: 1 }], vault: { cracked_bowl: 1, rotten_beef: 9 }, seats: Array(8).fill(null), dishes: [{ ...dish, steps: 1 }], menu: { 1: { active: true, price: 5 } } });
   state.upgrades.chef = chef; tick();
@@ -127,7 +127,7 @@ const times = [1, 5, 10].map(cookFor);
 { // Wishes: a guest whose wish is on the menu always gets it. A missing one may end the visit, at no cost to stock or reputation.
   const beef = { ...dish, id: 1, name: 'beef' }, fish = { ...dish, id: 2, name: 'fish', materials: { rad_fish: 1 } };
   const visit = (wish, dishes) => {
-    Object.assign(state, { rep: 100, events: [], vault: { cracked_bowl: 1, rotten_beef: 5, rad_fish: 5 }, seats: Array(8).fill(null), dishes, menu: Object.fromEntries(dishes.map(d => [d.id, { active: true, price: 5 }])) });
+    Object.assign(state, { queue:[],dirtyTables:[],checkoutQueue:[],rep: 100, events: [], vault: { cracked_bowl: 1, rotten_beef: 5, rad_fish: 5 }, seats: Array(8).fill(null), dishes, menu: Object.fromEntries(dishes.map(d => [d.id, { active: true, price: 5 }])) });
     tick(); const s = state.seats[0]; s.wish = wish; s.arrived = true;
     const stock = () => state.vault.rotten_beef + state.vault.rad_fish;
     assert.equal(stock(), 10, 'nothing is taken before the order'); assert.equal(s.dishName, undefined);
@@ -186,40 +186,40 @@ for (const key of ['gatherSpeed', 'gatherQty']) assert(D.UPGRADES[key].mult >= 2
 
 // Lv.8, three pan steps: the chef promises five seconds, gas cuts work to three.
 function timedOrder(decor = 0) {
-  Object.assign(state, { layout:[{id:'f_scrap_table',x:0,y:0},{id:'f_gas_range',x:2,y:0}],
+  Object.assign(state, { queue:[],checkoutQueue:[],dirtyTables:[],layout:[{id:'f_scrap_table',x:0,y:0},{id:'f_gas_range',x:2,y:0}],
     seats:Array(8).fill(null),vault:{rotten_beef:1,cracked_bowl:1},returnTrip:0,rep:60,
     dishes:[{...dish,steps:3,methods:Array(3).fill('pan_sear')}],menu:{1:{active:true,price:10}} });
   Object.assign(state.upgrades,{chef:8,decor});
   tick(); const s=state.seats[0];s.wish=null;s.arrived=true;s.thinkDuration=0;
   tick();tick();
   assert.equal(s.phase,'cooking');assert.equal(s.patienceLeft,100);
-  assert.equal(s.cookDuration,3);assert.equal(s.patienceSeconds,5);
+  assert.equal(s.cookDuration,3);assert.equal(s.patienceSeconds,8);
   return s;
 }
 {
   const s=timedOrder();
-  renderRestaurantMenu();assert(html.includes('基础耐心 5 秒'));
+  renderRestaurantMenu();assert(html.includes('基础耐心 8 秒'));
   tick();tick();tick();
-  assert.equal(s.phase,'delivering');assert.equal(s.patienceLeft,40);
-  tick();tick();assert.equal(s.phase,'eating');assert.equal(s.patienceLeft,40);
+  assert.equal(s.phase,'delivering');assert.equal(s.patienceLeft,62.5);
+  tick();tick();assert.equal(s.phase,'eating');assert.equal(s.patienceLeft,37.5);
 }
 {
   const s=timedOrder();
-  state.seats[1]={phase:'delivering',elapsed:0,deliverDuration:1,patienceLeft:0,eatDuration:10};
-  tick();assert.equal(s.elapsed,0);assert.equal(s.patienceLeft,80);
-  tick();assert.equal(s.elapsed,0);assert.equal(s.patienceLeft,60);
+  state.seats[1]={phase:'delivering',elapsed:0,deliverDuration:1,patienceLeft:100,patienceSeconds:8,eatDuration:10};
+  tick();assert.equal(s.elapsed,0);assert.equal(s.patienceLeft,87.5);
+  tick();assert.equal(s.elapsed,0);assert.equal(s.patienceLeft,75);
   tick();tick();tick();
-  assert.equal(s.phase,'delivering');assert.equal(s.patienceLeft,0);
+  assert.equal(s.phase,'delivering');assert.equal(s.patienceLeft,37.5);
   tick();tick();assert.equal(s.phase,'eating');
 }
 {
   const s=timedOrder(1);
-  tick();tick();tick();assert.equal(s.patienceLeft,46);
+  tick();tick();tick();assert.equal(s.patienceLeft,66.25);
 }
 {
   const s=timedOrder();
   state.returnTrip=3;
-  for(let i=0;i<5;i++) tick();
+  for(let i=0;i<8;i++) tick();
   assert(!state.seats.includes(s),'late order must expire');
   assert.equal(state.rep,59);
   assert.equal(state.vault.rotten_beef,0);
@@ -231,18 +231,18 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   const s=timedOrder();
   delete s.patienceSeconds;
   s.drain=4.5; s.patienceLeft=80; s.elapsed=1; // old in-progress order
-  tick(); assert.equal(s.patienceLeft,60); assert.equal(s.patienceSeconds,5);
+  tick(); assert.equal(s.patienceLeft,67.5); assert.equal(s.patienceSeconds,8);
   tick(); assert.equal(s.phase,'delivering');
 }
 {
   const s=timedOrder();
   state.layout.push({id:'f_water_fountain',x:1,y:0});
-  tick();assert.equal(s.patienceLeft,82,'furniture slows loss without changing the deadline base');
-  assert.equal(s.patienceSeconds,5);
+  tick();assert.equal(s.patienceLeft,88.75,'furniture slows loss without changing the deadline base');
+  assert.equal(s.patienceSeconds,8);
 }
 {
   const s=timedOrder();
   s.patienceSeconds=3; s.cookDuration=3;
   tick();tick();tick();
-  assert.equal(s.phase,'delivering','repeating decimal deadline is on time');
+  assert(!state.seats.includes(s),'deadline expires before handoff');
 }

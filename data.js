@@ -71,14 +71,14 @@
   ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
 
   const EXPLORE_LEVELS = [
-    { lv: 1, xpNeed: 0, licenseCost: 0, probs: [77.5,20,2,.5,0,0], urRate: .005, attack: .05 },
-    { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [65,26,7,2,0,0], urRate: .009, attack: .07 },
-    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [52.99,30,12,5,.01,0], urRate: .014, attack: .09 },
-    { lv: 4, fee: 500, probs: [36,30,22,10,1.9,.1], urRate: .027, attack: .12 },
-    { lv: 5, fee: 1000, probs: [20,26,28,20,5.5,.5], urRate: .045, attack: .15 }
+    { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.8,.2,0], urRate: .005, attack: .05 },
+    { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,5,.95,.05], urRate: .009, attack: .07 },
+    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [0,54,31,12,2.7,.3], urRate: .014, attack: .09 },
+    { lv: 4, fee: 50, probs: [0,21,51,22,5,1], urRate: .027, attack: .12 },
+    { lv: 5, fee: 100, probs: [0,0,46,35,15,4], urRate: .045, attack: .15 }
   ];
   // Victory bonus only. There is no sixth exploration level.
-  const TOP_AMBUSH = { probs: [10,20,30,30,9,1] };
+  const TOP_AMBUSH = { probs: [0,0,27,42,23,8] };
   function getExploreLevelDef(lv) {
     return EXPLORE_LEVELS[Math.max(0, Math.min(EXPLORE_LEVELS.length - 1, (lv || 1) - 1))];
   }
@@ -507,6 +507,7 @@
   }
 
   function isVessel(itemId) {
+    if (itemId?.endsWith('__up')) itemId=itemId.slice(0,-4);
     const def = ITEMS[itemId];
     if (!def) return false;
     return !!def.holdsLiquid || !!def.isDryVessel || itemId === 'guitar_case' || itemId === 'banana_leaf' || itemId === 'old_cloth' || itemId === 'oil_drum_lid' || itemId === 'porcelain_plate';

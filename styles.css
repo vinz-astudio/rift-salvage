@@ -1002,3 +1002,21 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .stat-bar-track { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); margin-top: 3px; overflow: hidden; }
 .stat-bar-fill { height: 100%; border-radius: 3px; }
 .shift-toggles { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+#camVideo{min-width:100%;min-height:100%;object-position:center;transform:translateZ(0)}
+.staging-row{flex-wrap:wrap}
+.staging-row .sil-grid{--rc:#ffb451;flex:none;padding:6px;background:#39273a;border-radius:8px}
+.staging-row .sil-cell:not(.e){width:15px;height:15px;background:var(--rc)}
+.front-tools{display:grid;gap:8px;padding:10px 6px 30px;overflow:auto;max-height:40dvh}
+.front-tools button{min-height:40px;margin:3px}
+.build-tabs{grid-auto-columns:minmax(46px,1fr);overflow:auto}
+.burst-pad{touch-action:none;user-select:none;width:min(78vw,310px);min-height:180px;background:radial-gradient(#fff4bb,#ffae43);border:5px solid #633528;border-radius:36px;box-shadow:0 7px #a6472b,0 0 34px #ffc34498;color:#522938;font:bold 22px/1.65 system-ui}
+.burst-pad:active{transform:translateY(5px);box-shadow:0 2px #a6472b}
+.exp-icon.apex{display:inline-grid;place-items:center;position:relative;isolation:isolate;background:radial-gradient(ellipse,#ff795e 5%,#812777 45%,transparent 70%)}
+.exp-icon.apex:before{content:"";position:absolute;inset:3% -16%;background:linear-gradient(#ffbe50,#b0366b 42%,#302143);clip-path:polygon(0 0,30% 33%,28% 4%,50% 43%,72% 4%,70% 33%,100% 0,91% 42%,99% 33%,82% 72%,66% 58%,50% 100%,34% 58%,18% 72%,1% 33%,9% 42%);z-index:-1}
+.exp-icon.apex .game-sprite{--icon:min(37vw,166px);filter:drop-shadow(0 5px 2px #351328) drop-shadow(0 0 7px #ff7046);image-rendering:pixelated}
+.ring-center .exp-icon.apex .game-sprite{--icon:calc(var(--ring)*.44)}
+
+.stage-box:has(.signal-preview){margin-block:auto}
+.ar-lens-hud:has(~ .stage .signal-preview) .ar-reticle{visibility:hidden}
+#dayLabel{position:absolute;top:9px;left:10px;pointer-events:none;background:#271d2de6;color:#ffe6b7;border:1px solid #c38450;padding:4px 10px;border-radius:12px;font-size:13px;font-weight:bold}

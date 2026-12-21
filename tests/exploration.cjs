@@ -8,7 +8,7 @@ function boot() {
   const elements = {};
   const get = id => elements[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop },
-    style: {setProperty: noop}, dataset: {}, getBoundingClientRect: () => ({left:0,top:0,width:440,height:324,right:440,bottom:324}), firstElementChild: {children:[], appendChild(el){this.children.push(el)}}, querySelectorAll: () => [],
+    style: {setProperty: noop}, dataset: {}, getBoundingClientRect: () => ({left:0,top:0,width:440,height:324,right:440,bottom:324}), firstElementChild: {children:[], appendChild(el){this.children.push(el)}}, querySelector:noop,querySelectorAll: () => [],
     setAttribute(k,v){this[k]=v}, addEventListener: noop, appendChild: noop
   };
   const c = vm.createContext({
@@ -18,13 +18,14 @@ function boot() {
     setTimeout: noop, clearTimeout: noop, setInterval: noop, requestAnimationFrame: fn => { c.frame=fn; return 1; },
     cancelAnimationFrame: noop, performance, confirm: () => { throw Error('native dialog freezes the camera'); }, console
   });
+  vm.runInContext('Math.random=()=>.5',c);
   for (const file of ['data','items-extra','recipes-ur','feedback','app']) {
     let src = fs.readFileSync(file + '.js','utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
       globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, silhouetteHtml, stableSignal, sceneCategory, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
         startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
-        pressCapture, get hits(){return capHits}, get stability(){return capStab}, get candidates(){return candidates},
+        pressCapture, get hits(){return capHits}, get stability(){return capStab}, enterRiftHole,get holes(){return riftHoles},get candidates(){return riftHoles.map(h=>h.itemTarget)},
         quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); }, pace: () => capturePace(), spin: d => { capTravel += d; },
         hit: () => { capTravel = 900; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); },
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
@@ -41,8 +42,8 @@ for (const level of D.EXPLORE_LEVELS) {
   console.log('Level',level.lv,'gold, red, purple per 10,000 slots:', totals.slice(3));
 }
 assert.equal(D.EXPLORE_LEVELS.length,5);
-assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[5]),[0,0,0,.1,.5]);
-assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[4]),[0,0,.01,1.9,5.5]);
+assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[5]),[0,.05,.3,1,4]);
+assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[4]),[.2,.95,2.7,5,15]);
 for(let n=0;n<50;n++) assert(g.generateMerchantOffer(null,5).offer.every(x=>D.ITEMS[x.id].tier<4));
 s.vault={rotten_beef:15,ember_heart:10};
 s.gold=4999;s.exploreXp=30;g.renderExploreLicense();get("btnUpExplore").onclick();assert.equal(s.exploreLv,1);
@@ -56,35 +57,35 @@ assert.equal(s.exploreLv,3);
 assert.equal(s.gold,0);
 g.renderExploreLicense();
 assert(!get('restExplorePane').innerHTML.includes('btnUpExplore'));
-assert(get('restExplorePane').innerHTML.includes('0.01'));
+assert(get('restExplorePane').innerHTML.includes('2.7'));
 roll(.99999);
 get('mainScanPad').onclick();
-assert(g.candidates.every(x=>x.tier===4));
+assert(g.candidates.every(x=>x.tier===5));
 // Fixed fees never touch materials.
 const [fee4,fee5]=[4,5].map(lv=>D.getSpecialScanCost(lv,s.rep));
-assert.deepEqual([fee4,fee5],[500,1000]);
+assert.deepEqual([fee4,fee5],[50,100]);
 assert.equal(D.getSpecialScanCost(3,s.rep),0);
-for(const rep of [0,20,220,10000]) assert.deepEqual([4,5].map(lv=>D.getSpecialScanCost(lv,rep)),[500,1000]);
+for(const rep of [0,20,220,10000]) assert.deepEqual([4,5].map(lv=>D.getSpecialScanCost(lv,rep)),[50,100]);
 get('stageBox').innerHTML='untouched';
 s.gold=fee4-1;get('scan4').onclick();
 assert.equal(get('stageBox').innerHTML,'untouched');
 s.gold=2000;
 assert.equal(new Set(g.candidates.map(x=>x.itemId)).size,3);
 assert.equal(s.vault.rotten_beef,15);
-const offered=g.candidates;
+const offered=g.holes;
 get('scan4').onclick();
 assert(get('stageBox').innerHTML.includes('id="scanGo"'));
 assert.equal(s.vault.rotten_beef,15);
 get('scanCancel').onclick();
 assert.equal(s.vault.rotten_beef,15);
-assert.equal(g.candidates,offered);
-assert(get('stageBox').innerHTML.includes('选择一个目标'));
+assert.equal(g.holes,offered);
+assert.equal(g.holes.length,3);
 assert.equal(s.gold,2000);
 // Reputation can change between opening the fee card and departure.
 get('scan4').onclick();
 s.rep+=20;
 get('scanGo').onclick();
-assert.equal(s.gold,1500);
+assert.equal(s.gold,1950);
 s.rep-=20;
 for(const lv of [4,5]){
   get('scan'+lv).onclick();
@@ -92,17 +93,17 @@ for(const lv of [4,5]){
   assert(g.candidates.every(x=>x.tier===5));
   assert.equal(new Set(g.candidates.map(x=>x.itemId)).size,3);
 }
-assert.equal(s.gold,0);
+assert.equal(s.gold,1800);
 assert.equal(s.vault.rotten_beef,15);
 g.startCapture(g.candidates[0]);
 for(let i=0;i<6;i++)g.hit();
 assert(s.boxes[0].some(x=>D.ITEMS[x.id].tier===5));
 s.vault={rotten_beef:5};s.gold=fee4;g.setBox(['rotten_beef',2],['ember_heart',10]);
-roll(0);
+s.arResonance=0;roll(.46);
 get('scan4').onclick();
 get('scanGo').onclick();
 assert.equal(s.gold,0);
-assert.equal(g.candidates.length,0);
+roll(.46);g.enterRiftHole(g.holes[0].id);roll(0);assert.equal(g.candidates.length,0);
 assert(get('scanBar').hidden);
 assert(boot().get('stageBox').innerHTML.includes('迎战'));
 get('mainScanPad').onclick();
@@ -123,7 +124,7 @@ assert(get('stageBox').innerHTML.includes('反击'));
 for(let i=0;i<3;i++)g.miss();
 assert.equal(s.ambush,null);
 const xp=s.exploreXp;
-get('mainScanPad').onclick();get('fight').onclick();
+s.arResonance=0;get('mainScanPad').onclick();roll(.46);g.enterRiftHole(g.holes[0].id);get('fight').onclick();
 for(let i=0;i<4;i++)g.hit();
 assert(s.ambush); // Purple difficulty needs six hits.
 g.hit();g.hit();
@@ -140,9 +141,9 @@ assert.equal(legacy.exploreXp,s.exploreXp);
 const cats = ['meat','plant','sea'];
 for (let level=1;level<=5;level++) {
   const {rewards,difficulty}=g.ambushProfile(level);
-  const expected = level===5 ? [10,20,30,30,9,1] : D.getExploreLevelDef(level+1).probs;
+  const expected = level===5 ? [0,0,27,42,23,8] : g.scanOdds(level+1,null).probs;
   assert.deepEqual(Array.from(rewards.probs),Array.from(expected));
-  assert.equal(difficulty,D.TIERS[[0,3,4,5,5,5][level]]);
+  assert.equal(difficulty,D.TIERS[5]);
   for (let enemy=0;enemy<3;enemy++) {
     let lower=0;
     for (let tier=0;tier<expected.length;tier++) {
@@ -153,13 +154,13 @@ for (let level=1;level<=5;level++) {
       s.ambush={enemy,level};g.restoreExploration();
       get('fight').onclick();
       assert.equal(g.target.tInfo,difficulty);
-      roll((lower+p/2)/100);
+      roll(.6);
       for(let i=1;i<difficulty.hits;i++)g.hit();
       assert.equal(s.boxes[0].length,0);
-      g.hit();g.hit();
+      roll((lower+p/2)/100);g.hit();
       assert.equal(s.ambush,null);
       assert.equal(s.exploreXp,before+10+2*level);
-      assert.equal(s.boxes[0].length,1);
+      assert.equal(s.boxes[0].length,2);
       const item=s.boxes[0][0];
       assert.equal(item.count,1);
       assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
@@ -214,6 +215,7 @@ console.log('Special fees and defeat losses passed');
   const hits=b.game.target.tInfo.hits;for(let i=0;i<hits;i++)b.game.hit();
   assert(t.staging.length>0);assert.equal(opened,1);
   b.game.renderBag();assert(b.get('stagingArea').innerHTML.includes('收纳箱满了'));
+  for(const it of t.staging) assert(b.get('stagingArea').innerHTML.includes(b.game.silhouetteHtml(it.shape)));
   const energy=t.energy=12,before=b.get('stageBox').innerHTML;
   b.get('mainScanPad').onclick();                                    // blocked until the player decides
   assert.equal(opened,2);assert.equal(b.get('stageBox').innerHTML,before);
@@ -300,12 +302,12 @@ console.log('Special fees and defeat losses passed');
     assert.equal(fast[id],4);assert.equal(sum(fast),8);
     const slow=grab(()=>{for(let i=0;i<n;i++)b.game.hit()});
     assert.equal(slow[id],1);assert.equal(sum(slow),2);
-    const mid=grab(()=>{b.game.quick();b.game.miss();assert.equal(b.game.pace(),'normal');for(let i=1;i<n;i++)b.game.quick()});
+    const mid=grab(()=>{b.roll(.5);b.game.quick();b.roll(luck);b.game.miss();assert.equal(b.game.pace(),'normal');for(let i=1;i<n;i++)b.game.quick()});
     assert.equal(mid[id],1+Math.floor(luck*3));
   }
   b.game.startCapture(target());b.game.spin(359);assert.equal(b.game.pace(),'fast'); // the arc itself never costs the bonus
   b.game.spin(120);assert.equal(b.game.pace(),n>1?'normal':'slow');b.game.spin(360*n);assert.equal(b.game.pace(),'slow');
-  for(const [play,want] of [['quick',2],['hit',1]]){
+  for(const [play,want] of [['quick',6],['hit',2]]){
     t.boxes=[[]];t.staging=[];t.ambush={enemy:0,level:1};b.game.restoreExploration();b.get('fight').onclick();
     const hits=b.game.target.tInfo.hits;for(let i=0;i<hits;i++)b.game[play]();
     assert.equal(t.ambush,null);assert.equal(sum(q()),want);
@@ -319,9 +321,9 @@ console.log('Special fees and defeat losses passed');
   b.get('scan4').onclick();assert(card());b.get('feeAgree').checked=true;b.get('scanCancel').onclick();
   b.get('scan4').onclick();assert(card(),'cancel must not agree');b.get('scanGo').onclick();
   let gold=t.gold;b.get('scan5').onclick();assert(!card());assert.equal(t.gold,gold-fee(5));
-  gold=t.gold=15000;
+  gold=t.gold=1500;
   for(let i=0;i<10;i++){b.get('scan4').onclick();b.get('scan5').onclick();}
-  assert.equal(t.gold,0,'ten paired repeat scans cost 15,000');
+  assert.equal(t.gold,0,'ten paired repeat scans cost 1,500');
   gold=t.gold=fee(4)-1;b.get('scan4').onclick();assert.equal(t.gold,gold);
   t.gold=1e5;vm.runInContext('Date=RealDate',b.c);day('2026-12-22T00:01:00');b.get('scan4').onclick();assert(card(),'a new day asks again');assert.equal(t.gold,1e5);
 }
@@ -330,7 +332,7 @@ s.boxes=[Array.from({length:72},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%12,y:Math
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
 for(let i=0;i<6;i++)g.hit();
-assert.equal(s.staging.length,1);
+assert.equal(s.staging.length,2);
 assert.equal(s.staging[0].id,'rift_steak');
 assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('放不下'));
 for(const action of ['fight','flee']){
@@ -379,10 +381,10 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
 console.log('Ring boundaries, frozen frame, double press passed');
 
 for(const win of [true,false]){
-  const b=boot();
+  const b=boot(); b.roll(.5);
   b.state.ambush={level:2,enemy:0}; b.game.restoreExploration();
   b.get('fight').onclick();
-  if(win)for(let i=0;i<4;i++)b.game.hit();
+  if(win)for(let i=0;i<5;i++)b.game.hit();
   else for(let i=0;i<2;i++)b.game.miss();
   b.c.setPointer(win?0:180);
   b.game.pressCapture();
@@ -398,27 +400,27 @@ console.log('Last hit and miss hold their frame before settlement');
   const grid = flat.map((_,i) => ((i>>2)+(i>>7))%2*255);
   const low = D.analyzeFrameData(flat,0), high = D.analyzeFrameData(grid,0);
   for (let level=1;level<=5;level++) {
-    const base = D.getExploreLevelDef(level).probs;
+    const base = g.scanOdds(level,null).probs;
     for (const feat of [null,low,high,{T:30,D:50}]) {
       const {probs,top} = g.scanOdds(level,feat);
       assert(Math.abs(probs.reduce((a,b)=>a+b)-100)<1e-9);
       assert(Math.abs(probs[top]-base[top]*(feat===high?2:feat && feat.T===30?1.4:1))<1e-9);
-      assert(probs.every((p,i)=>i===0||i===top||p===base[i]));
+      assert(probs.every((p,i)=>i===base.indexOf(Math.max(...base))||i===top||p===base[i]));
     }
   }
-  for(const [feat,tier] of [[low,2],[high,3]]) {
+  for(const [feat,tier] of [[low,3],[high,4]]) {
     for (const key of Object.keys(db)) delete db[key];
     const t=boot();
     const hint={classList:{add:noop}};
     t.get('stageBox').querySelector=()=>hint;
     t.c.signalFrame=feat;
     vm.runInContext('game.previewTest(signalFrame)',t.c);
-    assert(hint.innerHTML.includes('金 '+(tier===2?'0.5':'1')+'%'));
-    t.roll(.9925);
+    assert(hint.innerHTML.includes('红 '+(tier===3?'0.2':'0.4')+'%'));
+    t.roll(.997);
     t.runScan(1);
-    assert(t.game.candidates.every(x=>x.tier===tier));
+    assert(t.game.holes.every(x=>x.tierInfo.id===tier));
   }
-  console.log('AR preview and actual 99.25 percentile match, levels 1-5 odds passed');
+  console.log('AR preview and actual 99.7 percentile match, levels 1-5 odds passed');
 }
 
 {

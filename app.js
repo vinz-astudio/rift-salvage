@@ -1,6 +1,10 @@
 // Wasteland Rift Bistro v7
 (function () {
   const D = window.RIFT_DATA;
+  // Non-enumerable variants survive reload without entering ordinary loot pools.
+  for(const [id,it] of Object.entries(D.ITEMS)) if(it.tier<5)
+    Object.defineProperty(D.ITEMS,id+'__up',{value:{...it,tier:it.tier+1,name:it.name+'·进化'}});
+  let perfect=false;
   const P = window.RIFT_SCENE || null;
   const COIN = '<i class="coin" role="img" aria-label="金币"></i>';
   // The fixed probe and the actual game can report different heights in standalone mode.
@@ -127,7 +131,7 @@
     { name: '裂齿兽', icon: artIcon(0), kind: '怪物', loss: 2, cat: 'meat', loot: '肉类', goldLoss: '被咬伤，医药费', itemLoss: '叼走了' },
     { name: '噬粮蜂群', icon: artIcon(1), kind: '生物', loss: 3, cat: 'plant', loot: '菌植', goldLoss: '被蜇伤，医药费', itemLoss: '吃掉了' },
     { name: '荒原劫匪', icon: artIcon(2), kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产', goldLoss: '被抢走', itemLoss: '抢走了' },
-    { name: '裂隙宝箱怪', icon: '🧰', kind: '拟态怪', loss: 3, cat: 'junk', loot: '珍稀战利品', goldLoss: '被咬伤，医药费', itemLoss: '吞掉了' }
+    { name: '裂隙宝箱怪', icon: artIcon(3), kind: '拟态怪', loss: 3, cat: 'junk', loot: '珍稀战利品', goldLoss: '被咬伤，医药费', itemLoss: '吞掉了' }
   ];
 
   function grantStove(save, utensil) {
@@ -171,6 +175,7 @@
     if (!save.posts || typeof save.posts !== 'object') save.posts = { boss: null, chef: null, waiter: null };
     else save.posts = Object.assign({ boss: null, chef: null, waiter: null }, save.posts);
     if (!Number.isFinite(save.lastStaffMin)) save.lastStaffMin = 0;
+    save.layout ||= defaultState().layout;
     if (!save.layout.some(n => n.id === 'f_counter')) {
       const { cols, rows } = D.FLOORS[save.floor];
       let spot = null;
@@ -234,7 +239,7 @@
   }
   // Use the best possible drop for the fight, then roll the actual item only on victory.
   function ambushProfile(level) {
-    const rewards = level === 5 ? D.TOP_AMBUSH : D.getExploreLevelDef(level + 1);
+    const rewards = level===5 ? D.TOP_AMBUSH : D.getExploreLevelDef(level+1);
     let highest = rewards.probs.length - 1;
     while (highest > 0 && rewards.probs[highest] === 0) highest--;
     return { rewards, difficulty: D.TIERS[highest] };
@@ -290,7 +295,7 @@
     $('stageBox').innerHTML = `
       <div class="exp-event">
         <div class="exp-alert">⚠ 遭遇袭击 · Lv.${event.level}</div>
-        <div class="exp-icon">${enemy.icon}</div>
+        <div class="exp-icon ${event.elite ? 'apex' : ''}">${enemy.icon}</div>
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
         <div>击退获得多份战利品（2–3种），极速击退每种 ×2 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
         <div style="color:${difficulty.color}">${difficulty.name}难度 · 命中 ${difficulty.hits} 次 · 失误 3 次落败</div>
@@ -342,10 +347,12 @@
     $('stageBox').innerHTML = '<div class="scan-hint">对准环境，点击下方「🔭 扫描」探测裂隙</div>';
   }
   function specialScan(level) {
-    if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
+    if (state.exploreLv < 3 || state.ambush || ['burst','story','capture'].includes(mode) || settleStaging()) return;
     const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) { toast('金币不足，Lv.' + level + ' 探索需要 ' + cost + ' 金币'); return; }
     if (state.feeAgreed === todayKey()) { runScan(level); toast('花费 ' + cost + ' 金币'); return; }
+    cancelAnimationFrame(holeRaf);
+    if(mode==='holes') mode='fee';
     // A native confirm() suspends the page and freezes the live camera on iPhone.
     $('stageBox').innerHTML = `
       <div class="exp-event">
@@ -364,7 +371,8 @@
       runScan(level);
     };
     $('scanCancel').onclick = () => {
-      if (mode === 'pick') renderSilhouetteCandidates();
+      if(mode==='fee'){ mode='holes'; renderHoleReadout(riftHoles.find(h=>h.id===lockedHoleId)); renderRiftHolesLoop(); }
+      else if (mode === 'pick') renderSilhouetteCandidates();
       else restoreExploration();
     };
   }
@@ -522,13 +530,13 @@
   // Retain a healthy stream across app switches. A backgrounded player may keep its
   // dimensions even after playback freezes, so verify frame progress before showing it.
   let camPending = false, camEpoch = 0, opening = null, suspended = false;
-  const cameraWanted = () => mainMode === 'ar' && !document.hidden && !suspended;
+  const cameraWanted = () => mainMode === 'ar' && !document.hidden && !suspended && !activeMerchant && !openWindow && !$('accountModal').classList.contains('open');
   const usableStream = stream => stream?.getVideoTracks().some(t => t.readyState === 'live');
   function releaseStream() {
     const stream = camStream;
     camStream = null;
     $('camVideo').srcObject = null;
-    stream?.getTracks().forEach(t => t.stop());
+    stream?.getTracks().forEach(t => { t.enabled=false; t.stop(); });
   }
   function stopCamera() {
     camEpoch++;
@@ -538,7 +546,7 @@
     v.classList.remove('active');
     if (!camStream) return;
     v.pause();
-    camStream.getVideoTracks().forEach(t => { t.enabled = false; });
+    releaseStream();
   }
 
   function settledPicture(v, track, token) {
@@ -582,7 +590,7 @@
             video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false
           }).then(stream => {
             camStream = stream;
-            if (!cameraWanted()) stream.getVideoTracks().forEach(t => { t.enabled = false; });
+            if (!cameraWanted()) releaseStream();
           }).finally(() => { opening = null; });
           await opening;
         }
@@ -605,7 +613,7 @@
         if (!reused) { retry(true); return; }
       }
     } catch {
-      if (token === camEpoch) retry(true);
+      if (token === camEpoch) { releaseStream(); retry(true); }
     } finally {
       if (token === camEpoch) camPending = false;
     }
@@ -618,7 +626,7 @@
   function resumeCamera() {
     if (document.hidden) return;
     suspended = false;
-    if (cameraWanted() && (camStream || opening)) startCamera();
+    if (cameraWanted()) startCamera();
   }
   document.addEventListener('visibilitychange', () => document.hidden ? suspendCamera() : resumeCamera());
   window.addEventListener('pagehide', suspendCamera);
@@ -657,19 +665,55 @@
   }
   const itemsByTier = D.TIERS.map(({ id }) =>
     Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier === id));
-  function pickItemFromCat(cat, wantTier, seed, picked) {
-    const available = itemsByTier[wantTier].filter(k => !picked.has(k));
+  function pickItemFromCat(cat, wantTier, seed, picked = new Set()) {
+    let available = itemsByTier[wantTier].filter(k => !picked.has(k));
+    if (!available.length) available = itemsByTier[wantTier];
     const local = available.filter(k => D.ITEMS[k].cat === cat);
     const pool = local.length ? local : available;
     return pool[seed % pool.length];
   }
   // Only the highest unlocked tier gains weight. Keep the table in data.js immutable.
+  const holeOdds = D.EXPLORE_LEVELS.map(level=>level.probs);
+  function materialTier(tier, level, charged, roll) {
+    const floor = charged ? 3 : level === 5 ? 2 : level >= 3 ? 1 : 0;
+    const ceiling = level === 1 ? 4 : 5;
+    return Math.max(floor, Math.min(ceiling, tier + (roll < .18 ? -1 : roll > .94 ? 1 : 0)));
+  }
+  function encounter(level, roll) {
+    if ((state.chestMisses || 0) >= 5 || roll < .20) {
+      state.chestMisses = 0;
+      return 'chest';
+    }
+    state.chestMisses = (state.chestMisses || 0) + 1;
+    if (roll < .35) return 'story';
+    if (roll < .45) return 'merchant';
+    return roll < .45 + D.getExploreLevelDef(level).attack ? 'ambush' : 'item';
+  }
+  function storyEvent() {
+    const tales = [
+      ['雨棚下的客人','你借给旅人一把伞。傍晚，伞柄上多了一袋零钱。',80,0],
+      ['走失的邮差','你替邮差指了路。他把餐厅画进了旅行地图。',0,2],
+      ['漏气的背包','风把背包吹进铁丝网，修补匠替你缝好了破口。',-18,0],
+      ['乌鸦集市','乌鸦叼走一枚亮片，飞回来时丢下一把金币。',45,0],
+      ['旧城误报','广播把你的餐厅报成了废铁收购站，几位客人白跑了一趟。',0,-1],
+      ['末班车','你赶上最后一班荒原巴士，售票机居然还在工作。',-12,0]
+    ];
+    const [title,body,g,r] = tales[Math.floor(Math.random()*tales.length)];
+    const delta = Math.max(g || r, -(g ? state.gold : state.rep));
+    if (g) state.gold += delta; else state.rep += delta;
+    const result = (g ? '金币 ' : '名声 ') + (delta>0?'+':'') + delta;
+    pushEvent(title+' · '+result); saveState(); updateHUD();
+    mode='story'; setScanPadVisible(false);
+    $('stageBox').innerHTML='<div class="exp-event"><strong>✦ '+title+'</strong><p>'+body+'</p><b>'+result+'</b></div>';
+    setTimeout(()=>{ if(mode==='story') restoreExploration(); },3400);
+  }
+
   function scanOdds(level, feat) {
-    const probs = D.getExploreLevelDef(level).probs.slice();
+    const probs = holeOdds[level-1].slice();
     const top = probs.findLastIndex(p => p > 0);
     const bonus = feat?.bonus ?? (feat ? Math.min(100, Math.round((feat.T + feat.D) / 2)) : 0);
     const extra = probs[top] * bonus / 100;
-    probs[0] -= extra;
+    probs[probs.indexOf(Math.max(...probs))] -= extra;
     probs[top] += extra;
     return { probs, top, bonus };
   }
@@ -726,7 +770,7 @@
     };
     return `<div class="signal-head"><span>${live ? '实时侦测' : '模拟侦测'}</span><strong>${live ? '画面加成 +' + bonus + '%' : '基础概率'}</strong></div>
       <div class="signal-pair">${cats.map(badge).join('')}</div>
-      <div class="signal-caption">每个素材位的最高稀有度概率</div>
+      <div class="signal-caption">最高级次元洞 · 基础侦测</div>
       <div class="signal-odds">${(level === 3 ? [3,4,5] : [level]).map(odds).join('')}</div>`;
   }
 
@@ -734,6 +778,12 @@
     if (mainMode !== 'ar' || document.hidden || $('drawer').classList.contains('open') ||
         (mode !== 'idle' && !(mode === 'pick' && !candidates.length))) return;
     if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
+    const hint=$('stageBox').querySelector?.('.scan-hint');
+    if (hint) {
+      hint.classList.add('signal-preview');
+      const markup=previewMarkup(preview,state.exploreLv);
+      if(hint.innerHTML!==markup) hint.innerHTML=markup;
+    }
   }
 
   function setScanPadVisible(visible) {
@@ -827,7 +877,8 @@
       ar3d.ori.gamma = e.gamma || 0;
     });
     window.addEventListener('devicemotion', e => {
-      if (mode !== 'holes' || mainMode !== 'ar') return;
+      cancelAnimationFrame(holeRaf);
+    if (mode !== 'holes' || mainMode !== 'ar' || openWindow) return;
       const acc = e.acceleration;
       if (!acc || acc.x == null) return;
       const now = performance.now();
@@ -851,7 +902,7 @@
   }
 
   function runScan(level = state.exploreLv) {
-    if (mode === 'capture' || state.ambush) return;
+    if (['burst','story','capture'].includes(mode) || state.ambush) return;
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
     if (settleStaging()) return;
     const lvDef = D.getExploreLevelDef(level);
@@ -888,23 +939,14 @@
     const domCat = signal.cats[0];
     const isHotMatch = domCat === (state.arHotCat || 'meat');
     const isNewScene = Boolean(state.arLastCat && domCat !== state.arLastCat);
-    const boostOdds = (base, mult) => {
-      const probs = base.probs.map((p, t) => t >= 2 ? p * mult : p);
-      const sum = probs.reduce((a, b) => a + b, 0) || 100;
-      return {
-        ...base,
-        probs: probs.map(p => p * 100 / sum),
-        urRate: Math.min(0.15, (base.urRate || 0.005) * mult)
-      };
-    };
-    const effOdds = isOverdrive ? boostOdds(odds, 2.2) : (isHotMatch ? boostOdds(odds, 1.45) : odds);
+    const effOdds = odds;
     if (isOverdrive) {
       state.arResonance = 0;
-      toast('⚡ 过载共振扫描！高稀有度概率大幅提升');
+      toast('⚡ 共鸣爆发！全部金级以上 · 仅选一个');
     } else {
       const gain = (isHotMatch || isNewScene) ? 2 : 1;
       state.arResonance = Math.min(5, (state.arResonance || 0) + gain);
-      if (isHotMatch) toast(`📡 命中热点频段！稀有度提升 · 共鸣 +${gain}`);
+      if (isHotMatch) toast(`📡 命中热点频段！共鸣 +${gain}`);
       else if (isNewScene) toast('🔄 切换探索环境 · 共鸣 +2');
     }
     state.arLastCat = domCat;
@@ -925,11 +967,6 @@
       [0.24 + (Math.random() * 0.08 - 0.04), 0.24 + (Math.random() * 0.08 - 0.04), 2.05]
     ];
     const holeCount = isOverdrive ? (4 + (Math.random() < 0.5 ? 1 : 0)) : (3 + (Math.random() < 0.45 ? 1 : 0));
-    const specRoll = Math.random();
-    const specKind = specRoll < lvDef.attack ? 'ambush'
-      : (specRoll < lvDef.attack + 0.10 ? 'merchant'
-      : (specRoll < lvDef.attack + 0.22 ? 'chest' : null));
-    const specIdx = specKind ? Math.floor(Math.random() * holeCount) : -1;
     riftHoles = offsets.slice(0, holeCount).map(([ox, oy, d], idx) => {
       const id = 'hole_' + Date.now() + '_' + idx;
       const worldPos = [
@@ -938,37 +975,16 @@
         ar3d.pos[2] + basis.forward[2] * d + basis.right[2] * ox + basis.up[2] * oy
       ];
       const dispCat = sceneCategory(signal, Math.random());
-      const dispTier = pickTierFromExplore(effOdds, Math.random() * 100);
-      const dispTInfo = D.TIERS[dispTier];
-      if (idx === specIdx && specKind === 'ambush') {
-        const enemyIdx = Math.floor(Math.random() * 3);
-        return {
-          id, worldPos, baseDist: d, kind: 'ambush', level, enemyIdx,
-          cat: dispCat, tierInfo: dispTInfo, color: dispTInfo.color
-        };
-      }
-      if (idx === specIdx && specKind === 'merchant') {
-        const mType = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
-        const mLv = 1 + Math.floor(Math.random() * Math.min(5, Math.max(1, level)));
-        return {
-          id, worldPos, baseDist: d, kind: 'merchant', level,
-          cat: dispCat, tierInfo: dispTInfo, color: dispTInfo.color,
-          merchantTarget: { isMerchant: true, merchantType: mType, merchantLv: mLv, tInfo: { color: '#f0a84b', name: '次元旅商' } }
-        };
-      }
-      if (idx === specIdx && specKind === 'chest') {
-        return {
-          id, worldPos, baseDist: d, kind: 'chest', level,
-          cat: dispCat, tierInfo: dispTInfo, color: dispTInfo.color
-        };
-      }
-      const itemId = pickItemFromCat(dispCat, dispTier, Math.floor(Math.random() * 1000000), picked);
+      const rawTier = pickTierFromExplore(effOdds, Math.random() * 100);
+      const dispTier = isOverdrive ? Math.max(3, rawTier) : rawTier;
+      const loot = materialTier(dispTier, level, isOverdrive, Math.random());
+      const itemId = pickItemFromCat(dispCat, loot, Math.floor(Math.random() * 1000000), picked);
       picked.add(itemId);
       const def = D.ITEMS[itemId];
       const tInfo = D.TIERS[def.tier];
       return {
-        id, worldPos, baseDist: d, kind: 'item', level,
-        cat: def.cat, tierInfo: tInfo, color: tInfo.color,
+        id, worldPos, baseDist: d, kind: 'item', level, charged:isOverdrive,
+        cat: def.cat, tierInfo:D.TIERS[dispTier], color:isOverdrive ? '#ffc555' : '#76e5f5',
         itemTarget: { isMerchant: false, level, itemId, tier: def.tier, def, tInfo }
       };
     });
@@ -1053,7 +1069,7 @@
     box.innerHTML = `
       <div class="hole-readout" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
-        <div style="font-size:16px;font-weight:900;">${catIco} ${catName}反应 · <span style="color:${hole.color}">${hole.tierInfo.name} (${hole.tierInfo.tag})</span></div>
+        <div style="font-size:16px;font-weight:900;">${catIco} ${catName}反应 · <span style="color:${hole.color}">${hole.charged ? "共鸣 · 金级以上 · 仅选一洞" : "未知等级"}</span></div>
       </div>
     `;
     if (expBtn) {
@@ -1085,7 +1101,7 @@
     $('btnDeclineTrade').onclick = () => {
       const r = Math.random();
       if (r < 0.14) {
-        state.ambush = { level: hole.level, enemy: Math.floor(Math.random() * 3) };
+        state.ambush = { level: hole.level, enemy: Math.floor(Math.random() * 3), elite:hole.tierInfo.id>=3 };
         saveState();
         showAmbush();
         updateLensHud();
@@ -1095,7 +1111,7 @@
         startChest(hole.level, hole.tierInfo);
       } else {
         const wantTier = D.TIERS.indexOf(hole.tierInfo);
-        const tierIdx = wantTier >= 0 ? wantTier : 0;
+        const tierIdx = materialTier(Math.max(0,wantTier),hole.level,false,Math.random());
         const itemId = pickItemFromCat(hole.cat, tierIdx, Math.floor(Math.random() * 1000000));
         const def = D.ITEMS[itemId];
         const tInfo = D.TIERS[def.tier];
@@ -1119,7 +1135,7 @@
 
   function winChest(target) {
     if (Math.random() < 0.25) {
-      state.ambush = { level: target.level, enemy: 3 };
+      state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
       saveState();
       showAmbush();
       cue('miss'); impact([40, 40, 60], true);
@@ -1192,8 +1208,11 @@
 
   function enterRiftHole(holeId) {
     const idx = riftHoles.findIndex(h => h.id === holeId);
-    if (idx < 0) return;
-    const hole = riftHoles.splice(idx, 1)[0];
+    if (mode!=='holes' || idx < 0) return;
+    const hole = riftHoles[idx];
+    riftHoles = [];
+    if (!hole.charged) hole.kind = encounter(hole.level, Math.random());
+    saveState();
     lockedHoleId = null;
     cancelAnimationFrame(holeRaf);
     if ($('btnExploreHole')) {
@@ -1203,13 +1222,15 @@
     }
     if ($('stageBox')) $('stageBox').classList.remove('ar-bottom-dock');
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
+    if (hole.kind === 'story') { storyEvent(); updateLensHud(); return; }
     if (hole.kind === 'ambush') {
-      state.ambush = { level: hole.level, enemy: hole.enemyIdx };
+      state.ambush = { level: hole.level, enemy: Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3 };
       saveState();
       showAmbush();
       updateLensHud();
       cue('miss'); impact([40, 40, 60], true);
     } else if (hole.kind === 'merchant') {
+      hole.merchantTarget = {isMerchant:true, merchantType:D.MERCHANT_TYPES[Math.floor(Math.random()*D.MERCHANT_TYPES.length)], merchantLv:1+Math.floor(Math.random()*hole.level),tInfo:{color:'#f0a84b',name:'次元旅商'}};
       showMerchantPrompt(hole);
     } else if (hole.kind === 'chest') {
       updateLensHud();
@@ -1350,6 +1371,7 @@
   }
   const paceQty = (pace, max) => pace === 'fast' ? max + 1 : pace === 'slow' ? 1 : 1 + Math.floor(Math.random() * max);
   function paintRing() {
+    $('capCore').setAttribute('d',arcPath(180,180,146,capTargetDeg+captureSpan()*.3,captureSpan()*.4));
     const arc = arcPath(180, 180, 146, capTargetDeg, captureSpan());
     for (const id of ['capArcEdge', 'capArc', 'capArcCandy']) $(id).setAttribute('d', arc);
     $('capNeedle').setAttribute('transform', `rotate(${capAngle} 180 180)`);
@@ -1368,6 +1390,7 @@
   }
 
   function startCapture(target) {
+    perfect=true;
     mode = 'capture';
     setScanPadVisible(false);
     activeTarget = target;
@@ -1391,13 +1414,14 @@
             <path id="capArcEdge" fill="none" stroke="#4a2c22" stroke-width="50" stroke-linecap="butt"/>
             <path id="capArc" fill="none" stroke="${t.color}" stroke-width="42" stroke-linecap="butt"/>
             <path id="capArcCandy" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="42" stroke-linecap="butt" stroke-dasharray="11 11"/>
+            <path id="capCore" fill="none" stroke="#fffdd0" stroke-width="49"/>
             <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
             <g id="capNeedle"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/>
               <circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
               <g id="capFace"><circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/></g></g>
           </svg>
-          <div class="ring-center">${target.enemy ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center">${target.enemy ? '<span class="exp-icon '+(state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
         </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
         <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? '反击！' : target.isChest ? '撬锁！' : '抓住！'}</button>
@@ -1422,6 +1446,7 @@
           if (capHits >= t.hits) {
             if (activeTarget.enemy) winAmbush(activeTarget);
             else if (activeTarget.isChest) winChest(activeTarget);
+            else if(perfect) startBurst(activeTarget);
             else onCaptureSuccess(activeTarget);
             return;
           }
@@ -1458,6 +1483,7 @@
     capAngle = angle;
     const diff = (angle - capTargetDeg + 360) % 360;
     const hit = diff <= captureSpan();
+    if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
     $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff8d7d');
     $('capMouth').setAttribute('d', hit ? FACE.glad : FACE.sad);
@@ -1606,12 +1632,40 @@
     return { type: mType, lv: mLv, offer, furnOffer };
   }
 
+  function startBurst(target) {
+    mode='burst';
+    setScanPadVisible(false);
+    const end=performance.now()+3000;
+    let taps=0, evolved=false;
+    $('stageBox').innerHTML='<button id="burstPad" class="burst-pad">完美命中！</button>';
+    const pad=$('burstPad');
+    pad.onpointerdown=e=>{
+      e.preventDefault();
+      if(mode!=='burst'||performance.now()>=end||activeTarget!==target)return;
+      taps++;
+      if(!evolved && target.def.tier<5 && Math.random()<.04) evolved=true;
+      cue('hit'); impact(12);
+    };
+    function frame(){
+      if(mode!=='burst'||activeTarget!==target)return;
+      const left=end-performance.now();
+      if(left>0){
+        pad.innerHTML='✦ 完美连点 · '+(left/1000).toFixed(1)+' 秒<br>'+target.def.name+' +'+taps+'<br>'+(evolved?'已进化 ↑':'点这里增加素材');
+        requestAnimationFrame(frame);
+        return;
+      }
+      const itemId=target.itemId+(evolved?'__up':'');
+      const def=D.ITEMS[itemId];
+      onCaptureSuccess({...target,itemId,def,tier:def.tier,tInfo:D.TIERS[def.tier],extra:taps});
+    }
+    frame();
+  }
   function onCaptureSuccess(target) {
     const def = target.def, t = target.tInfo;
     cue('loot'); impact([30, 35, 65]);
 
     const pace = capturePace();
-    const mainQty = paceQty(pace, def.cat === 'junk' ? 1 : def.isSeasoning ? 2 : 3);
+    const mainQty = (target.extra||0) + paceQty(pace, def.cat === 'junk' ? 1 : def.isSeasoning ? 2 : 3);
     const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning);
     const bonusId = seasKeys[Math.floor(Math.random() * seasKeys.length)];
     const bonusQty = paceQty(pace, 3);
@@ -1675,6 +1729,7 @@
     if (!state.discoveredMerchants.includes(mType.id)) state.discoveredMerchants.push(mType.id);
     activeMerchantTab = 'buy';
     document.querySelectorAll('[data-mtab]').forEach(x => x.classList.toggle('active', x.dataset.mtab === 'buy'));
+    if(mainMode==='ar') stopCamera();
     $('merchantModal').classList.add('open');
     renderMerchant();
   }
@@ -1840,6 +1895,7 @@
       toast('旅商已离开，本批其余次元洞随之坍缩');
     }
     activeMerchant = null;
+    if(cameraWanted()) startCamera();
   };
   document.querySelectorAll('[data-mtab]').forEach(b => {
     b.onclick = () => {
@@ -1925,11 +1981,12 @@
         <div class="staging-box">
           <div style="font-size:14px;font-weight:800;color:var(--amber);">收纳箱满了，放不下这些素材</div>
           <div class="exp-note">先整理、传送、扩充或丢弃，再点「放入」。不要的素材点「放弃」。处理完才能继续探索。</div>
-          ${state.staging.map((st, idx) => {
+          ${state.staging.slice().reverse().map((st, n) => {
+            const idx=state.staging.length-1-n;
             const def = D.ITEMS[st.id];
             return `
               <div class="staging-row">
-                <span>${def.ico} <b>${def.name}</b> ×${st.count} (${st.shape.length}格)</span>
+                ${silhouetteHtml(st.shape)}<span>${def.ico} <b>${def.name}</b> ×${st.count} (${st.shape.length}格)</span>
                 <span style="display:flex;gap:5px;">
                   <button class="pill-btn ok" data-put="${idx}">放入</button>
                   <button class="pill-btn danger" data-dropst="${idx}">放弃</button>
@@ -2508,7 +2565,7 @@
   }
 
   function renderLabServe(root) {
-    const vesselChoices = Object.keys(D.ITEMS).filter(k => D.isVessel(k) && ((state.vault[k] || 0) > 0 || k === lab.vesselId));
+    const vesselChoices = Object.getOwnPropertyNames(D.ITEMS).filter(k => D.isVessel(k) && ((state.vault[k] || 0) > 0 || k === lab.vesselId));
     const vDef = D.ITEMS[lab.vesselId];
     const hasLiquid = lab.products.some(p => p.isLiquid);
 
@@ -2689,7 +2746,11 @@
     }
     return { tables };
   }
-  const seatPopups = [];
+  const seatPopups = [], receipts = [];
+  function receipt(front,text,color) {
+    while (receipts.length && receipts[0].until<=Date.now()) receipts.shift();
+    if (!away) receipts.push({...front, payText:text,payColor:color,until:Date.now()+1450});
+  }
   function pushSeatPopup(seatIdx, text, color) {
     if (away) return;
     seatPopups.push({ seatIdx, text, color, born: Date.now() });
@@ -2911,7 +2972,7 @@
           s.elapsed = 0;
         }
       } else if (s.phase === 'thinking') {
-        if (i === firstThinkIdx && !s.greeted && hasWaiter && s.elapsed >= 1 && s.elapsed <= (s.thinkDuration || 0)) {
+        if (i === firstThinkIdx && !s.greeted && hasWaiter && (!live || s.welcomed) && s.elapsed >= 1 && s.elapsed <= (s.thinkDuration || 0)) {
           s.greeted = true;
           const bestW = Math.max(...onDutyWaiters.map(w => w.skill));
           s.greetBonusSec = 3 + bestW * 2;
@@ -2974,10 +3035,7 @@
     if (state.checkoutQueue.length > 0) {
       const front = state.checkoutQueue[0];
       front.elapsed = (front.elapsed || 0) + 1;
-      const bossFree = live
-        ? ((front.arrived && bossAtCounterReady) || front.elapsed >= 12)
-        : (fullStaff || (job?.phase !== 'delivering' && (!job || front.elapsed >= 1)));
-      if (bossFree) {
+      if (live ? front.arrived : front.elapsed >= 1) {
         state.checkoutQueue.shift();
         advanceDailyQuest('serve_customer', 1);
         let poisoned = false;
@@ -2987,14 +3045,14 @@
           state.gold += pay; cue('coin');
           repGain = 2;
           advanceDailyQuest('earn_gold', pay);
-          pushSeatPopup(front.seatIdx, `+${pay} 金币 暗黑狂喜`, '#b08cff');
+          receipt(front, `+${pay} 金币 暗黑狂喜`, '#b08cff');
           pushEvent(`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
         } else if (!front.isDark && front.darkStars >= 2 && Math.random() < front.darkStars * 0.10) {
           poisoned = true;
           const penalty = front.price * 2;
           state.gold = Math.max(0, state.gold - penalty);
           state.rep = Math.max(0, state.rep - 7);
-          pushSeatPopup(front.seatIdx, `☠️ -${penalty} 金币`, '#eb6f7f');
+          receipt(front, `☠️ -${penalty} 金币`, '#eb6f7f');
           pushEvent(`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -7`);
         } else {
           let mult = 1;
@@ -3004,7 +3062,7 @@
           state.gold += pay; cue('coin');
           advanceDailyQuest('earn_gold', pay);
           repGain = Math.min(3, 1 + Math.floor(front.edibleStars / 3) + (lb.repBonus >= 3 ? 1 : 0));
-          pushSeatPopup(front.seatIdx, mult > 1 ? `🔥+${pay} 金币` : `+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
+          receipt(front, mult > 1 ? `🔥+${pay} 金币` : `+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
           if (mult > 1) pushEvent(`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);
           else pushEvent(`${front.custName} 结账「${front.dishName}」+${pay} 金币`);
         }
@@ -3012,7 +3070,7 @@
           if (!front.unhappy) {
             repGain *= 3;
             for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + 3);
-            pushSeatPopup(front.seatIdx, '✨ 全员赞美 声望×3', '#7ef0e6');
+            if (!away && receipts.length) receipts.at(-1).payText += ' ✨×3'; // '✨ 全员赞美 声望×3', '#7ef0e6');
             pushEvent(`💖 ${front.custName} 全程满意赞美了全体店员！（在岗心情+3，名声+${repGain}）`);
           }
           state.rep += repGain;
@@ -3035,7 +3093,7 @@
     }
 
     // 2. Fill clean empty seats (from queue first, else new guest; if full/dirty, queue outside)
-    if (affordableDishes.length === 0 || maxConcurrent === 0) {
+    if (!affordableDishes.some(canCookDishFromVault) || maxConcurrent === 0) {
       if (state.queue.length > 0) {
         state.queue = [];
         changed = true;
@@ -3048,7 +3106,7 @@
       for (let i = 0; i < maxSeats && occupied < maxConcurrent; i++) {
         if (state.seats[i] || state.dirtyTables.includes(i)) continue;
         const hasQueued = state.queue.length > 0;
-        if (!hasQueued && choosing >= portions) break;
+        if (choosing >= portions) break;
         const queued = hasQueued ? state.queue.shift() : null;
         const isDark = queued ? queued.isDark : Math.random() < 0.12;
         const list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
@@ -3073,7 +3131,7 @@
         changed = true;
       }
       const canSeatMore = occupied < maxConcurrent && Array.from({ length: maxSeats }, (_, i) => i).some(i => !state.seats[i] && !state.dirtyTables.includes(i));
-      if (!canSeatMore && state.queue.length < 5 && portions > choosing + state.queue.length && Math.random() < 0.25) {
+      if (!canSeatMore && state.queue.length < 5 && portions > choosing + state.queue.length && Math.random() < (0.25 + (state.front?.sign ? .12 : 0) + (state.front?.menu ? .10 : 0))) {
         const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
         const cust = list[Math.floor(Math.random() * list.length)];
         const qUid = state.nextUid++;
@@ -3396,9 +3454,9 @@
       <p class="exp-note">常规探索最高三级。满级后，四级每次花费 ${D.getSpecialScanCost(4)} 金币，五级 ${D.getSpecialScanCost(5)} 金币。费用固定，不随名声变化。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
       <div class="exp-table"><table class="prob-table">
         <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
-        <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${l.probs.map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
+        <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv-1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为基础概率。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从灰色扣除。模拟侦测不加成。单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
+      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。共鸣保底金色，只选一洞。普通选洞 20% 宝箱，连续五次未遇下次必遇，15% 故事。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从最高占比档扣除。模拟侦测不加成。单位为 %。普通选洞时判定遇袭。每次在两圈内命中亮色核心，全部完美即可连点 3 秒，每点 +1 份且有 4% 机会进化一级，最多进化一次。紫色最稀有。击退时按高一级的洞概率掉落两份战利品，极速击退掉落三份。五级击退概率为金 42%、红 23%、紫 8%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -3504,7 +3562,7 @@
 
   // ---- Layout Edit Mode ----
   // A catalogue below, one piece in hand on the floor or wall, and its keys right beside it.
-  const BUILD_TABS = [['table', '餐桌'], ['stove', '炉灶'], ['decor', '摆设'], ['post', '站位'], ['wall', '窗与挂饰'], ['look', '墙面']];
+  const BUILD_TABS = [['table', '餐桌'], ['stove', '炉灶'], ['decor', '摆设'], ['post', '站位'], ['wall', '窗与挂饰'], ['look', '墙面'], ['front','门面']];
   const POST_ROLES = [
     { id: 'boss', name: '老板站位', ico: '👑', color: '#f0a84b', spriteId: 0 },
     { id: 'chef', name: '厨师站位', ico: '👨‍🍳', color: '#ff8a5c', spriteId: 5 },
@@ -3676,6 +3734,23 @@
     $('buildTabs').innerHTML = BUILD_TABS.map(([id, name]) => `<button class="subtab-btn ${buildTab === id ? 'active' : ''}" data-build="${id}">${name}</button>`).join('');
     $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; $('buildBody').scrollTop = 0; renderBuild(); }; });
     const body = $('buildBody'), info = $('buildInfo');
+    if (buildTab === 'front') {
+      const f = state.front ||= {door:.5,style:0,color:'#c9604a'};
+      info.innerHTML = '<b>街边门面</b> · 选中立即布置，招牌和菜单可同时摆放';
+      const group = (title,key,pairs) => '<h4>'+title+'</h4>'+pairs.map(([value,name]) =>
+        '<button class="pill-btn '+(f[key]===value?'ok':'')+'" data-front="'+key+'" data-val="'+value+'">'+name+'</button>').join(' ');
+      body.innerHTML = '<div class="front-tools">'+group('入口位置','door',[[0,'靠后'],[.5,'居中'],[1,'靠前']])+
+        group('门框','style',[[0,'拼木门'],[1,'拱门'],[2,'双开宽门']])+
+        group('涂装','color',[['#c9604a','砖红'],['#378e89','松绿'],['#6658ac','紫晶'],['#d49929','蜂蜜']])+
+        group('街边招徕','sign',[[true,'挂上招牌 +12%'],[false,'收起招牌']])+
+        group('','menu',[[true,'摆菜单牌 +10%'],[false,'收起菜单牌']])+'</div>';
+      body.querySelectorAll('[data-front]').forEach(b=>b.onclick=()=>{
+        const {front,val}=b.dataset;
+        f[front]=front==='color'?val:JSON.parse(val);
+        saveState();renderBuild();
+      });
+      return;
+    }
     if (buildTab === 'look') {
       info.innerHTML = '点一下就能在墙上看到效果。';
       renderWallLooks(body, renderBuild);
@@ -3768,6 +3843,7 @@
 
   // ---- Global Timers & HUD ----
   function updateHUD() {
+    $('dayLabel').textContent=['🌅 清晨','☀️ 白天','🌇 黄昏','🌙 黑夜'][Math.floor(Date.now()/900000)%4];
     $('btnTeleBox').classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
@@ -3862,7 +3938,7 @@
       startCamera();
       refreshPreview();
       updateLensHud();
-      if (mode === 'holes') { mountRiftHoles(); renderRiftHolesLoop(); }
+      if (mode === 'holes') { lockedHoleId=null; mountRiftHoles(); renderRiftHolesLoop(); }
     }
     else { stopCamera(); updateLensHud(); }
   }
@@ -3876,11 +3952,11 @@
     for (const [key, [id]] of Object.entries(WINDOWS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
   }
   function openDrawer(tab = 'bag') { $('drawer').classList.add('open'); switchTab(tab); }
-  function closeDrawer() {
+  function closeDrawer(resume = true) {
     stopHeating();
     $('drawer').classList.remove('open');
     markWindow(null);
-    if (mainMode === 'ar') {
+    if (resume && mainMode === 'ar') {
       if (!camActive) startCamera();
       updateLensHud();
       if (mode === 'holes') renderRiftHolesLoop();
@@ -3891,12 +3967,7 @@
     activeMainTab = tab;
     markWindow(tab);
     if (mainMode === 'ar') {
-      if (tab === 'bag') {
-        if (!camActive) startCamera();
-      } else {
-        stopCamera();
-        cancelAnimationFrame(holeRaf);
-      }
+      stopCamera(); cancelAnimationFrame(holeRaf);
       updateLensHud();
     }
     $('drawerTitle').textContent = WINDOWS[tab][1];
@@ -3918,7 +3989,7 @@
   $('scan5').onclick = () => specialScan(5);
   $('mainScanPad').onclick = () => runScan();
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
-  $('btnModeRest').onclick = () => { closeDrawer(); setMainMode('rest'); };
+  $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
   $('btnModeAR').onclick = () => { closeDrawer(); setMainMode('ar'); };
   $('btnEditLayout').onclick = () => setBuildMode(true);
   $('btnProbTable').onclick = () => {
@@ -3956,6 +4027,7 @@
   };
 
   function openAccountModal(tab = 'account') {
+    if (mainMode === 'ar') stopCamera();
     activeAccountTab = tab;
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('active', b.dataset.atab === activeAccountTab));
     $('accountModal').classList.add('open');
@@ -3963,6 +4035,7 @@
   }
   function closeAccountModal() {
     $('accountModal').classList.remove('open');
+    if (cameraWanted()) startCamera();
   }
   function copyTextWithFallback(text, okMsg) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -4190,6 +4263,9 @@
         dirtyTables: state.dirtyTables,
         queue: state.queue,
         checkoutQueue: state.checkoutQueue,
+        receipts: receipts.filter(x=>x.until>Date.now()),
+        dayPhase: Math.floor(Date.now()/900000)%4,
+        front: state.front,
         staff: state.staff,
         hasFullStaff: hasFullStaff(),
         job: chefJob(), get station() { return workStation(this.job); },

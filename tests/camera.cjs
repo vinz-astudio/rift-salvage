@@ -1,5 +1,5 @@
 // Run from the game root: node tests/camera.cjs
-// One permission request per launch, and no picture before its size has settled.
+// One stream per visit. System permission prompts are outside this mock.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const noop = () => {}, els = {}, log = [];
 let asked = 0, now = 0, timers = [];
@@ -34,26 +34,26 @@ const go = async id => { get(id).onclick(); await flush(); };
   assert(!log.some(x => x.startsWith('show')), 'the small first picture must stay hidden');
   video.videoWidth = 1920; video.videoHeight = 1080; await pass(400);
   assert.deepEqual(log.filter(x => x.startsWith('show')), ['show 1920']);
-  for (let i = 0; i < 5; i++) { await go('btnModeRest'); assert.equal(track.enabled, false); await go('btnModeAR'); await pass(400); assert.equal(track.enabled, true); }
-  assert.equal(asked, 1, 'permission asked ' + asked + ' times');
+  for (let i = 0; i < 5; i++) { await go('btnModeRest'); assert.equal(track.enabled, false); assert.equal(track.readyState,'ended'); assert.equal(video.srcObject,null); await go('btnModeAR'); await pass(400); assert.equal(track.enabled, true); }
+  assert.equal(asked,6,'one stream for each AR visit');
   assert.equal(log.filter(x => x.startsWith('show')).length, 6);
   await go('btnModeRest'); await go('btnModeAR'); await go('btnModeRest'); await pass(600);   // leaving while it opens
   assert.equal(track.enabled, false); assert.equal(log.at(-1), 'hide');
-  track.readyState = 'ended'; await go('btnModeAR'); await pass(400); assert.equal(asked, 2);   // only a dead stream asks again
+  track.readyState = 'ended'; await go('btnModeAR'); await pass(400); assert.equal(asked,8);
   // Both page lifecycle events can fire for a single app switch.
   await visible(false); video.pause(); await visible(true); await pass(500);
   assert(playing && track.enabled && log.at(-1)==='show 1920', 'resume a paused stream');
-  assert.equal(asked,2,'healthy stream must not prompt again');
+  assert.equal(asked,9,'only one new stream on resume');
   await visible(false); track.readyState='ended'; await visible(true); await pass(500);
-  assert.equal(asked,3,'replace ended stream once');
+  assert.equal(asked,10,'replace ended stream once');
   await visible(false); stalled=true; await visible(true); await pass(2500);
-  assert.equal(asked,4,'a live track with stale dimensions and frozen playback needs replacement');
+  assert.equal(asked,11,'fresh stream after suspension');
   assert(playing && log.at(-1)==='show 1920');
   await visible(false); await visible(true); await pass(40); await visible(false);
   await pass(2000);assert(!track.enabled && log.at(-1)==='hide');
   await visible(true); await pass(500); assert(playing);
   await go('btnModeRest'); await visible(false); await visible(true); await pass(600);
-  assert(!track.enabled);assert.equal(asked,4);
+  assert(!track.enabled);assert.equal(asked,13);
   await go('btnModeRest'); track.readyState = 'ended'; deny = true; await go('btnModeAR'); await pass(400);
   assert.equal(els.btnRetryCam.style.display, 'inline-flex');
   deny=false;
