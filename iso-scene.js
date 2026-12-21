@@ -112,8 +112,9 @@
     }
     const pointer = e => { const r = canvas.getBoundingClientRect(); return toWorld((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height); };
     // Middle of the piece in hand: on its tile, or on its wall section.
+    const isFloorDraft = d => d && (d.kind === 'floor' || d.kind === 'post');
     function draftPoint(d) {
-      if (d.kind === 'floor') return px(d.x + .5, d.y + .5);
+      if (isFloorDraft(d)) return px(d.x + .5, d.y + .5);
       const p = d.side === 'R' ? px(d.slot + .5, 0) : px(0, d.slot + .5);
       return { x: p.x, y: p.y - 100 };
     }
@@ -122,7 +123,7 @@
     const LIFT = 34, HOLD_MS = 220;
     function carryTo(x, y) {
       air = { x, y };
-      const floor = getState().draft?.kind === 'floor';
+      const floor = isFloorDraft(getState().draft);
       on.drag(floor ? tileAt(x, y) : wallAt(x, y));
     }
     function grab() {
@@ -132,7 +133,7 @@
     }
     function onPiece(d, [x, y]) {
       if (!d) return false;
-      const p = draftPoint(d), floor = d.kind === 'floor';
+      const p = draftPoint(d), floor = isFloorDraft(d);
       return Math.abs(x - p.x) < 52 && y > p.y - (floor ? 105 : 80) && y < p.y + (floor ? 28 : 80);
     }
     function down(e) {
@@ -575,13 +576,17 @@
         objects.push({ z: a.x + a.y, draw: () => person(a, !reduced) });
       }
 
+      const POST_FACING = [[false, false], [false, true], [true, true], [true, false]];
+      const POST_META = { boss: ['👑 老板', '#f0a84b', 0], chef: ['👨‍🍳 厨师', '#ff8a5c', 5], waiter: ['🏃 服务员', '#57d8dc', 10] };
       if (!st.editMode) {
         const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
         const table = tables[del];
+        const bossPost = st.posts?.boss && st.posts.boss.x >= 0 && st.posts.boss.x < COLS && st.posts.boss.y >= 0 && st.posts.boss.y < ROWS ? st.posts.boss : null;
         const counterGoal = counter ? beside(counter.x, counter.y) : [COLS - 1, 0];
         const bossAtCounter = st.hasFullStaff || (st.checkoutQueue?.length > 0 && !table);
-        const goal = bossAtCounter ? counterGoal : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
-        const goalKey = goal + (bossAtCounter ? 'c' : table ? 'd' : 's');
+        const bossIdle = bossAtCounter ? !(st.checkoutQueue?.length > 0) : (!table && st.job?.phase !== 'cooking');
+        const goal = (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
+        const goalKey = goal + (bossIdle && bossPost ? 'p' + (bossPost.rot || 0) : bossAtCounter ? 'c' : table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
         chef.walk = (chef.walk || 0) + dt * 15;
@@ -590,8 +595,11 @@
         on.kitchenFrame(home || st.hasFullStaff, stove);
         const busy = !st.hasFullStaff && home && !bossAtCounter && st.job?.phase === 'cooking';
         let carrying = !st.hasFullStaff && !!table;
-        if (still) { chef.back = false; chef.flip = table ? goal[0] > table.gx : false; }
-        if (home && stove && !bossAtCounter) { // Face the equipment even between orders.
+        if (still) {
+          if (bossIdle && bossPost) { [chef.back, chef.flip] = POST_FACING[bossPost.rot || 0]; }
+          else { chef.back = false; chef.flip = table ? goal[0] > table.gx : false; }
+        }
+        if (home && stove && !bossAtCounter && !(bossIdle && bossPost)) { // Face the equipment even between orders.
           const dx = stove.x - goal[0], dy = stove.y - goal[1];
           chef.back = dx < 0 || dy < 0; chef.flip = dx < 0 || dy > 0;
         }
@@ -610,23 +618,27 @@
         for (const [uid] of staffActors) if (!activeUids.has(uid)) staffActors.delete(uid);
         const thinkIdx = (st.seats || []).findIndex(s => s?.phase === 'thinking');
         const dirtyIdx = (st.dirtyTables || [])[0];
+        const chefPost = st.posts?.chef && st.posts.chef.x >= 0 && st.posts.chef.x < COLS && st.posts.chef.y >= 0 && st.posts.chef.y < ROWS ? st.posts.chef : null;
+        const waiterPost = st.posts?.waiter && st.posts.waiter.x >= 0 && st.posts.waiter.x < COLS && st.posts.waiter.y >= 0 && st.posts.waiter.y < ROWS ? st.posts.waiter : null;
         for (const emp of staffList) {
           let a = staffActors.get(emp.uid);
           if (!a) {
             a = { x: COLS + WALK, y: DOOR, id: emp.spriteId || 5, path: [], walk: 0, back: false, flip: false, goal: '' };
             staffActors.set(emp.uid, a);
           }
-          let gTile = null, gTag = 'off';
+          let gTile = null, gTag = 'off', idlePost = null;
           if (!emp.onDuty) {
             gTile = [COLS + WALK, DOOR];
             gTag = 'off';
           } else if (emp.role === 'chef') {
-            gTile = stove ? beside(stove.x, stove.y) : [1, 1];
-            gTag = 'cook';
+            if (st.job?.phase === 'cooking') { gTile = stove ? beside(stove.x, stove.y) : [1, 1]; gTag = 'cook'; }
+            else if (chefPost) { gTile = [chefPost.x, chefPost.y]; gTag = 'post' + (chefPost.rot || 0); idlePost = chefPost; }
+            else { gTile = stove ? beside(stove.x, stove.y) : [1, 1]; gTag = 'cook'; }
           } else {
             if (table) { gTile = beside(table.gx, table.gy, table.seat); gTag = 'del'; }
             else if (dirtyIdx !== undefined && tables[dirtyIdx]) { gTile = beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy); gTag = 'clean'; }
             else if (thinkIdx >= 0 && tables[thinkIdx]) { gTile = beside(tables[thinkIdx].gx, tables[thinkIdx].gy, tables[thinkIdx].seat); gTag = 'greet'; }
+            else if (waiterPost) { gTile = [waiterPost.x, waiterPost.y]; gTag = 'post' + (waiterPost.rot || 0); idlePost = waiterPost; }
             else { gTile = counter ? beside(counter.x, counter.y) : [2, 2]; gTag = 'idle'; }
           }
           const gKey = gTile.join(',') + gTag;
@@ -638,6 +650,7 @@
           }
           const reached = advance(a, dt * 3.8);
           a.walk += dt * 13;
+          if (reached && idlePost) { [a.back, a.flip] = POST_FACING[idlePost.rot || 0]; }
           if (emp.onDuty || !reached) {
             const actChef = emp.role === 'chef' && reached && st.job?.phase === 'cooking';
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, emp.role === 'waiter' && gTag === 'del', actChef, reached && !actChef) });
@@ -733,9 +746,24 @@
         for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) {
           const p = px(gx, gy), hot = pressed && pressed[0] === gx && pressed[1] === gy;
           c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + A, p.y + B); c.lineTo(p.x, p.y + 2 * B); c.lineTo(p.x - A, p.y + B); c.closePath();
-          const held = st.draft?.kind === 'floor' && st.draft.x === gx && st.draft.y === gy;
+          const held = isFloorDraft(st.draft) && st.draft.x === gx && st.draft.y === gy;
           c.fillStyle = held ? st.draft.ok ? 'rgba(98,232,128,.85)' : 'rgba(255,74,74,.85)' : hot ? 'rgba(255,196,84,.75)' : layout.some(n => n.x === gx && n.y === gy) ? 'rgba(255,122,107,.38)' : 'rgba(99,217,200,.2)';
           c.fill(); c.strokeStyle = 'rgba(74,44,34,.55)'; c.stroke();
+        }
+      }
+      if (st.editMode) {
+        for (const [role, p] of Object.entries(st.posts || {})) {
+          if (!p || (flying && st.draft?.kind === 'post' && st.draft.role === role)) continue;
+          const [lbl, col, sid] = POST_META[role];
+          const pt = px(p.x + .5, p.y + .5);
+          const [bk, fl] = POST_FACING[p.rot || 0];
+          objects.push({ z: p.x + p.y + .8, draw() {
+            c.save(); c.globalAlpha = .72;
+            person({ x: p.x + .5, y: p.y + .5, id: sid, back: bk, flip: fl, walk: 0 }, false, false, false, false, false);
+            c.restore();
+            c.font = 'bold 17px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#1a1216';
+            c.strokeText(lbl, pt.x, pt.y - 108); c.fillStyle = col; c.fillText(lbl, pt.x, pt.y - 108);
+          } });
         }
       }
       if (st.editMode && st.aim === 'wall') for (const [side, wide] of [['L', ROWS], ['R', COLS]]) for (let s = 0; s < wide; s++) {
@@ -748,8 +776,14 @@
       }
       objects.sort((a, b) => a.z - b.z).forEach(o => o.draw());
       if (flying) {
-        const { kind, id, side, rot } = st.draft;
-        if (kind === 'floor') {
+        const { kind, id, side, rot, role } = st.draft;
+        if (kind === 'post') {
+          const [lbl, col] = POST_META[role];
+          c.fillStyle = col; c.strokeStyle = '#4a2c22'; c.lineWidth = 3;
+          c.beginPath(); c.ellipse(air.x, air.y, 26, 14, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.font = 'bold 18px sans-serif'; c.textAlign = 'center';
+          c.fillStyle = '#fff'; c.fillText(lbl, air.x, air.y - 22);
+        } else if (kind === 'floor') {
           if (id === 'f_counter') drawCounter(air.x, air.y + 9, rot || 0);
           else { shadow(air.x, air.y + 4, 38); item(FURN[id], air.x, air.y + 9, 1, st.furnitureMap[id].cat !== 'table' && rot % 2 === 1); }
         }
@@ -761,7 +795,7 @@
       }
       if (st.editMode && st.draft) {
         const p = air || draftPoint(st.draft);
-        on.follow(((p.x - CX) * zoom + CX + pan.x) / W, ((p.y + (st.draft.kind === 'floor' ? 40 : 90) - CY) * zoom + CY + pan.y) / H, !!air);
+        on.follow(((p.x - CX) * zoom + CX + pan.x) / W, ((p.y + (isFloorDraft(st.draft) ? 40 : 90) - CY) * zoom + CY + pan.y) / H, !!air);
       }
       labels.forEach(draw => draw());
       // Bubbles that would cover each other are stacked upward.

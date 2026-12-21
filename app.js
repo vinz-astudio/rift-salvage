@@ -78,6 +78,7 @@
     dirtyTables: [],
     queue: [],
     checkoutQueue: [],
+    posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
     events: [],
     autoGatherSec: 0,
@@ -162,6 +163,8 @@
     if (!Array.isArray(save.dirtyTables)) save.dirtyTables = [];
     if (!Array.isArray(save.queue)) save.queue = [];
     if (!Array.isArray(save.checkoutQueue)) save.checkoutQueue = [];
+    if (!save.posts || typeof save.posts !== 'object') save.posts = { boss: null, chef: null, waiter: null };
+    else save.posts = Object.assign({ boss: null, chef: null, waiter: null }, save.posts);
     if (!Number.isFinite(save.lastStaffMin)) save.lastStaffMin = 0;
     if (!save.layout.some(n => n.id === 'f_counter')) {
       const { cols, rows } = D.FLOORS[save.floor];
@@ -3232,16 +3235,42 @@
 
   // ---- Layout Edit Mode ----
   // A catalogue below, one piece in hand on the floor or wall, and its keys right beside it.
-  const BUILD_TABS = [['table', '餐桌'], ['stove', '炉灶'], ['decor', '摆设'], ['wall', '窗与挂饰'], ['look', '墙面']];
+  const BUILD_TABS = [['table', '餐桌'], ['stove', '炉灶'], ['decor', '摆设'], ['post', '站位'], ['wall', '窗与挂饰'], ['look', '墙面']];
+  const POST_ROLES = [
+    { id: 'boss', name: '老板站位', ico: '👑', color: '#f0a84b', spriteId: 0 },
+    { id: 'chef', name: '厨师站位', ico: '👨‍🍳', color: '#ff8a5c', spriteId: 5 },
+    { id: 'waiter', name: '服务员站位', ico: '🏃', color: '#57d8dc', spriteId: 10 }
+  ];
+  const POST_DIRS = ['前右 ↘', '前左 ↙', '后左 ↖', '后右 ↗'];
   let pull = null;                                     // a card held under the finger
   let buildTab = 'table', buildPick = null, draft = null;   // draft: { kind, id, x, y, rot | side, slot, from }
   const wideOf = id => D.WALL_ITEMS.find(x => x.id === id).wide;
   const wallLength = side => side === 'R' ? D.FLOORS[state.floor].cols : D.FLOORS[state.floor].rows;
   const floorFree = (x, y, except) => x >= 0 && y >= 0 && x < D.FLOORS[state.floor].cols && y < D.FLOORS[state.floor].rows && !state.layout.some(n => n !== except && n.x === x && n.y === y);
+  const postFree = (x, y, role) => x >= 0 && y >= 0 && x < D.FLOORS[state.floor].cols && y < D.FLOORS[state.floor].rows
+    && !state.layout.some(n => n.id !== 'f_carpet_rug' && n.x === x && n.y === y)
+    && !Object.entries(state.posts || {}).some(([r, p]) => r !== role && p && p.x === x && p.y === y);
+  const postAt = at => typeof at[0] === 'number' ? Object.entries(state.posts || {}).find(([, p]) => p && p.x === at[0] && p.y === at[1]) : null;
   const wallFree = (side, slot, id, except) => slot >= 0 && slot + wideOf(id) <= wallLength(side)
     && !state.walls.items.some(n => n !== except && n.side === side && slot < n.slot + wideOf(n.id) && n.slot < slot + wideOf(id));
-  const draftFits = () => draft.kind === 'floor' ? floorFree(draft.x, draft.y, draft.from) : wallFree(draft.side, draft.slot, draft.id, draft.from);
+  const draftFits = () => draft.kind === 'post' ? postFree(draft.x, draft.y, draft.role) : draft.kind === 'floor' ? floorFree(draft.x, draft.y, draft.from) : wallFree(draft.side, draft.slot, draft.id, draft.from);
   const stockOf = id => (id.startsWith('w_') ? state.walls.inv : state.furnitureInv)[id] || 0;
+
+  function selectPost(role) {
+    const p = state.posts[role];
+    draft = p ? { kind: 'post', role, id: 'post_' + role, x: p.x, y: p.y, rot: p.rot || 0, from: p } : null;
+    buildTab = 'post';
+    buildPick = 'post_' + role;
+    renderBuild();
+  }
+  function startPostDraft(role) {
+    if (state.posts[role]) return selectPost(role);
+    const { cols, rows } = D.FLOORS[state.floor], far = p => Math.abs(p.x + .5 - cols / 2) + Math.abs(p.y + .5 - rows / 2);
+    const spot = Array.from({ length: cols * rows }, (_, i) => ({ x: i % cols, y: Math.floor(i / cols) })).filter(p => postFree(p.x, p.y, role)).sort((a, b) => far(a) - far(b))[0];
+    if (!spot) { toast('地面没有空位可以设站位'); return; }
+    state.posts[role] = { x: spot.x, y: spot.y, rot: 0 };
+    cue('make'); saveState(); selectPost(role);
+  }
 
   // The piece stands in the diner at once and stays selected. Later changes are kept as soon as they fit.
   function startDraft(id) {
@@ -3273,12 +3302,23 @@
   // Let go: keep the new place, or go back where it came from. A piece just pulled from the catalogue goes back there.
   function dropDraft(fresh = false) {
     if (!draft) return;
+    if (draft.kind === 'post') {
+      if (draftFits()) { Object.assign(draft.from, { x: draft.x, y: draft.y }); cue('make'); saveState(); selectPost(draft.role); }
+      else { selectPost(draft.role); toast('该格无法设为站位，已放回原位'); }
+      return;
+    }
     const { kind, x, y, side, slot, from } = draft;
     if (draftFits()) { Object.assign(from, kind === 'floor' ? { x, y } : { side, slot }); cue('make'); saveState(); select(from); }
     else if (fresh) { storeDraft(); toast('没有放下，已收回'); }
     else { select(from); toast('放不下，已放回原位'); }
   }
   function storeDraft() {
+    if (draft.kind === 'post') {
+      state.posts[draft.role] = null;
+      saveState(); select(null);
+      toast('已恢复为自动站位');
+      return;
+    }
     const { kind, id, from } = draft;
     if (id === 'f_counter') { toast('收银柜台是必放家具，不可收回'); return; }
     if (kind === 'floor') { state.layout = state.layout.filter(n => n !== from); state.furnitureInv[id] = stockOf(id) + 1; }
@@ -3290,11 +3330,30 @@
   // A tap selects or lets go. Holding lifts.
   function tapPiece(...at) {
     if (!editMode) return;
+    const pHit = postAt(at);
+    if (pHit && (buildTab === 'post' || !pieceAt(at))) {
+      const [role] = pHit;
+      if (draft?.kind === 'post' && draft.role === role) select(null);
+      else selectPost(role);
+      return;
+    }
+    if (draft?.kind === 'post' && typeof at[0] === 'number' && !pieceAt(at) && postFree(at[0], at[1], draft.role)) {
+      draft.from.x = at[0]; draft.from.y = at[1];
+      cue('make'); saveState(); selectPost(draft.role);
+      return;
+    }
     const here = pieceAt(at);
     select(here && here !== draft?.from ? here : null);
   }
   function liftPiece(at) {
-    const here = editMode && at && pieceAt(at);
+    if (!editMode || !at) return false;
+    const pHit = postAt(at);
+    if (pHit && (buildTab === 'post' || !pieceAt(at))) {
+      if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
+      cue('tap'); selectPost(pHit[0]);
+      return true;
+    }
+    const here = pieceAt(at);
     if (!here) return false;
     if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
     cue('tap'); select(here);
@@ -3302,8 +3361,8 @@
   }
   function dragDraft(at) {
     if (!draft) return;
-    if (!at) { if (draft.kind === 'floor') draft.x = -1; else draft.slot = -1; }                   // off the floor or wall
-    else if (draft.kind === 'floor') { draft.x = at[0]; draft.y = at[1]; }
+    if (!at) { if (draft.kind === 'floor' || draft.kind === 'post') draft.x = -1; else draft.slot = -1; }
+    else if (draft.kind === 'floor' || draft.kind === 'post') { draft.x = at[0]; draft.y = at[1]; }
     else { draft.side = at[0]; draft.slot = Math.min(at[1], wallLength(at[0]) - wideOf(draft.id)); }
   }
   function paintDraftBar() {
@@ -3353,6 +3412,17 @@
       renderWallLooks(body, renderBuild);
       return;
     }
+    if (buildTab === 'post') {
+      body.innerHTML = `<div class="build-grid">${POST_ROLES.map(r => {
+        const p = state.posts?.[r.id];
+        return `<button class="build-card ${buildPick === 'post_' + r.id ? 'on' : ''} ${p ? '' : 'none'}" data-post="${r.id}"><span style="font-size:32px;line-height:1.3;">${r.ico}</span><b>${r.name}</b><small>${p ? POST_DIRS[p.rot || 0] : '自动站位'}</small></button>`;
+      }).join('')}</div>`;
+      body.querySelectorAll('[data-post]').forEach(b => {
+        b.onclick = () => startPostDraft(b.dataset.post);
+      });
+      info.innerHTML = '点卡片放置或选中待命站位，点地面空位或长按拖动调位置，点「转向」调整待命朝向。';
+      return;
+    }
     const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab);
     const used = id => wall ? state.walls.items.filter(n => n.id === id).length : state.layout.filter(n => n.id === id).length;
     // Fixed order: a card never jumps away while the player buys or places it.
@@ -3385,7 +3455,15 @@
     renderBuild();
   }
   $('draftPut').onclick = placeDraft;
-  $('draftTurn').onclick = () => { draft.rot = draft.from.rot = (draft.rot + 1) % (D.FURNITURE.find(f => f.id === draft.id).cat === 'table' ? 4 : 2); saveState(); };
+  $('draftTurn').onclick = () => {
+    if (draft.kind === 'post') {
+      draft.rot = draft.from.rot = ((draft.rot || 0) + 1) % 4;
+      saveState(); renderBuild();
+      return;
+    }
+    draft.rot = draft.from.rot = (draft.rot + 1) % (D.FURNITURE.find(f => f.id === draft.id).cat === 'table' ? 4 : 2);
+    saveState();
+  };
   $('draftStore').onclick = storeDraft;
   $('btnBuildDone').onclick = () => setBuildMode(false);
   // Hold a catalogue card to pull the piece straight into the diner.
@@ -3798,8 +3876,9 @@
       restRenderer = P.createRestaurantRenderer($('restCanvas'), () => ({
         editMode,
         layout: draft?.kind === 'floor' ? [...state.layout.filter(n => n !== draft.from), { ...draft, uid: 'draft' }] : state.layout,
-        aim: draft ? draft.kind : buildTab === 'wall' ? 'wall' : buildTab === 'look' ? '' : 'floor',
-        draft: draft && { kind: draft.kind, x: draft.x, y: draft.y, id: draft.id, rot: draft.rot, side: draft.side, slot: draft.slot, ok: draftFits() },
+        aim: draft ? (draft.kind === 'post' ? 'floor' : draft.kind) : buildTab === 'wall' ? 'wall' : buildTab === 'look' ? '' : 'floor',
+        draft: draft && { kind: draft.kind, role: draft.role, x: draft.x, y: draft.y, id: draft.id, rot: draft.rot, side: draft.side, slot: draft.slot, ok: draftFits() },
+        posts: draft?.kind === 'post' ? { ...state.posts, [draft.role]: { x: draft.x, y: draft.y, rot: draft.rot || 0 } } : state.posts,
         floor: D.FLOORS[state.floor],
         furnitureMap: furnMap,
         seats: state.seats,
