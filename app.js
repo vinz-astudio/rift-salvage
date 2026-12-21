@@ -1941,7 +1941,10 @@
       saveState();
       updateHUD();
       if ($('drawer').classList.contains('open')) {
-        if (activeMainTab === 'rest' && activeRestTab === 'menu') renderRestaurantMenu();
+        if (activeMainTab === 'rest' && activeRestTab === 'menu') {
+          // Replacing a focused price field closes the phone keyboard and drops the typed value.
+          if (!document.activeElement?.matches('[data-price-dish]')) renderRestaurantMenu();
+        }
         else if (activeMainTab === 'lab' && lab.phase === 'step' && !lab.stepDraft.heating) renderLab();
         else if (activeMainTab === 'shop' && activeShopTab === 'vault') renderWorkshop();
       }
