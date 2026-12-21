@@ -98,3 +98,4 @@ assert.equal(state.vault.rotten_beef, 1); assert.equal(state.vault[rareId] || 0,
 assert(state.seats.every(x => !x));
 assert(state.events[0].includes('缺少' + D.ITEMS[rareId].name));
 console.log('Ingredient accounting passed');
+for (const key of ['gatherSpeed', 'gatherQty']) assert(D.UPGRADES[key].mult >= 2, key + ' must at least double');

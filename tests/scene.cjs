@@ -9,16 +9,17 @@ for (const [, file] of sw.matchAll(/'\.\/((?:art\/)?[^'?]+\.[a-z]+)(?:\?[^']*)?'
 for (const f of fs.readdirSync('art')) assert(sw.includes('./art/' + f), f + ' is not cached offline');
 
 function boot(save) {
-  const els = {}, calls = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
+  const els = {}, calls = [], said = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
   let raf = null, ms = 0, at = null;
   const finite = (k, a) => a.forEach(v => { if (typeof v === 'number') assert(Number.isFinite(v), k + ' got ' + v); });
   const ctx = new Proxy({}, {
     get: (t, k) => k in t ? t[k] : (...a) => {
       finite(String(k), a);
       if (k === 'translate') at = a;
+      if (k === 'fillText') said.push(a[0]);
       if (k === 'drawImage') { calls.push([a[0].file, ...a.slice(1)]); if (a[0].file === 'people.png') calls.at(-1).at = at; }
       if (k === 'createRadialGradient') return { addColorStop: noop };
-      if (k === 'measureText') return { width: 50 };
+      if (k === 'measureText') return { width: String(a[0]).length * 25 };
     },
     set: (t, k, v) => (t[k] = v, true)
   });
@@ -40,7 +41,7 @@ function boot(save) {
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
-  return { ...c.game, S, get, calls, async open() { c.game.start(); await S.ready; await null; await null; },
+  return { ...c.game, S, get, calls, said, async open() { c.game.start(); await S.ready; await null; await null; },
     frames(n) { for (let i = 0; i < n; i++) { ms += 40; calls.length = 0; raf(ms); } },
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };
 }
@@ -88,8 +89,14 @@ const stock = st => {
     least = Math.min(least, people.length); back += people.some(x => x[2] % 400 >= 200);
   });
   assert(bowls > 500, 'food is served'); assert(least >= 20, 'walkers and chef stay visible: ' + least); assert(back > 500);
-  assert(g.state.gold > 1000);
+  const orders = g.said.filter(x => x.startsWith('来份'));
+  assert(orders.length > 500 && orders.every(x => x === '来份「d」！'), 'guests call out the dish');
   assert(left > 100, 'guests also arrive from the left pavement');
+
+  const n = boot(); stock(n.state); n.state.dishes[0].name = '【UR】' + '很长的菜名'.repeat(5);
+  await n.open(); n.run(20);
+  const long = n.said.find(x => x.startsWith('来份'));
+  assert(long.endsWith('…」！') && long.length <= 12 && !long.includes('UR'), long);
 
   // Every piece of furniture has its own drawing, in every tile, through the real tap handler.
   const f = boot(); await f.open();

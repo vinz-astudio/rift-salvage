@@ -44,7 +44,8 @@ assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[5]),[0,0,0,.1,.5]);
 assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[4]),[0,0,.01,1.9,5.5]);
 for(let n=0;n<50;n++) assert(g.generateMerchantOffer(null,5).offer.every(x=>D.ITEMS[x.id].tier<4));
 s.vault={rotten_beef:15,ember_heart:10};
-s.gold=140;
+s.gold=4999;s.exploreXp=30;g.renderExploreLicense();get("btnUpExplore").onclick();assert.equal(s.exploreLv,1);
+s.gold=35000;
 for(const need of [30,90]){
   s.exploreXp=need;
   g.renderExploreLicense();

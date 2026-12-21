@@ -147,6 +147,20 @@
       board([[p.x - 7, p.y - h - 3], [p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 2, q.y - h - 7.5]], '#c98a62');
       board([[p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 9, q.y - h + 9], [p.x, p.y - h + 13]], '#a8694a');
     }
+    // Spoken order above a guest's head. Long names are shortened to fit the bubble.
+    function speak(x, y, name) {
+      c.font = 'bold 25px sans-serif'; c.textAlign = 'center';
+      let dish = Array.from(String(name || '招牌菜').replace('【UR】', ''));
+      const say = () => '来份「' + dish.join('') + '」！';
+      if (c.measureText(say()).width > 300) {
+        while (dish.length > 1 && c.measureText(say()).width > 300) dish = dish.slice(0, dish.at(-1) === '…' ? -2 : -1).concat('…');
+      }
+      const text = say(), half = c.measureText(text).width / 2 + 14, cx = Math.min(W - half - 6, Math.max(half + 6, x));
+      c.fillStyle = '#fff6e4'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
+      c.beginPath(); c.roundRect(cx - half, y - 44, half * 2, 42, 14); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(x - 8, y - 3.5); c.lineTo(x, y + 9); c.lineTo(x + 8, y - 3.5); c.fill(); c.stroke();
+      c.fillStyle = '#4a2c22'; c.fillText(text, cx, y - 14);
+    }
     function sidewalk(fromLeft) {
       return fromLeft ? [{ x: -1.4, y: 6.95 }, { x: WALK, y: 6.95 }, { x: WALK, y: DOOR_Y }]
         : [{ x: WALK, y: -1.6 }, { x: WALK, y: DOOR_Y }];
@@ -176,7 +190,7 @@
       if (previous >= 0 && time - previous < 30) return;
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
       previous = time; t += reduced ? 0 : dt;
-      const st = getState(), objects = [], labels = [];
+      const st = getState(), objects = [], labels = [], orders = [];
       c.drawImage(images.town, 0, 0, W, H);
       halo(548, 112, 105, '#7ef0e6', .16 + .1 * Math.sin(t * 1.6));
       halo(273, 446, 70, '#6fe9e4', .16 + .07 * Math.sin(t * 5) * Math.sin(t * 1.3));
@@ -252,10 +266,11 @@
           }
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
           a.walk += dt * 13;
-          if (seated) { a.back = false; a.flip = true; }
+          if (seated) { a.back = false; a.flip = true; a.sat = (a.sat || 0) + dt; }
           objects.push({ z: seated ? tb.gx + tb.gy + .6 : a.x + a.y, draw: () => person(a, !seated, seated) });
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
+            if (a.sat < 2.8 && seat.phase !== 'eating') orders.push(() => speak(head.x, head.y - 156, seat.dishName));
             if (seat.phase === 'eating') objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 30) });
             else labels.push(() => {
               const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax))), x = head.x - 30, y = head.y - 148;
@@ -284,6 +299,7 @@
       }
       objects.sort((a, b) => a.z - b.z).forEach(o => o.draw());
       labels.forEach(draw => draw());
+      orders.forEach(draw => draw());
 
       const pops = st.popups || [];
       for (let i = pops.length - 1; i >= 0; i--) {
