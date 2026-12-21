@@ -1,0 +1,96 @@
+// Feature guide: the "?" keys next to each feature and the tutorial list in Settings.
+// Screenshots: art/help/<lang>/<id>.jpg, taken from the real game (see tests/help.cjs for the list check).
+(function () {
+  'use strict';
+  const G = window.RIFT_GAME;
+  if (!G) return;
+  const $ = id => document.getElementById(id);
+  const lang = () => (window.RIFT_I18N && window.RIFT_I18N.lang) || 'zh';
+  const TOPICS = [
+    { id: 'diner', ico: '🍜', title: _t('餐厅实况'), lines: [
+      _t('餐厅一直自己营业，关掉游戏也按真实时间计算。'),
+      _t('客人进门、坐下、想一想再点菜。厨师做好后，服务员送菜，客人吃完到柜台前结账。'),
+      _t('雇了几位厨师或服务员，他们会各做各的工作：一人一道菜、一张桌子或一位客人。'),
+      _t('左下角是「逛街」和「好友」，右上角信封是「信息」。偶尔会有旅商进店，要在几秒内回应。')] },
+    { id: 'manage', ico: '📋', title: _t('经营'), lines: [
+      _t('「菜单定价」：选要卖的菜和价格，最高是建议价的 1.5 倍。'),
+      _t('「人才招聘」：每小时换一批厨师和服务员，名声越高，厨艺越高（最高 10 级）。'),
+      _t('「餐厅升级」：提高厨艺、座位、装潢和自动采集。「材料市场」：买缺少的食材。')] },
+    { id: 'decorate', ico: '🛠️', title: _t('布置餐厅'), lines: [
+      _t('点下方卡片把家具放进店里，长按家具可以拖动，点一下可以转向或收回。'),
+      _t('「站位」：设定老板、厨师、服务员空闲时站的位置。每多雇一位，就多一个站位。'),
+      _t('「墙与地」换墙面、壁纸和地面；「门面」改入口和店外摆设。')] },
+    { id: 'workshop', ico: '🔨', title: _t('工坊'), lines: [
+      _t('「打造厨具」：用素材和金币打造厨具，解锁新的烹调方法，有的还送炉灶。'),
+      _t('「餐厅仓库」：所有素材都在这里。可以搜索、按类别和品质筛选、排序，点一下看用途。')] },
+    { id: 'lab', ico: '🧪', title: _t('实验'), lines: [
+      _t('选步骤数、器皿和素材，用厨具控制火候，做出新菜。'),
+      _t('可食星级越高，菜越值钱；暗黑星级只有暗黑食客喜欢。做好的菜会加入菜单。')] },
+    { id: 'codex', ico: '📖', title: _t('图鉴'), lines: [
+      _t('记录见过的素材、UR 菜谱、厨具、家具和旅商。'),
+      _t('还没发现的项目显示为「未知」。')] },
+    { id: 'daily', ico: '📅', title: _t('每日'), lines: [
+      _t('每天有新的任务，完成后点「收下」领奖励。')] },
+    { id: 'ar', ico: '📷', title: _t('AR 探索'), lines: [
+      _t('打开镜头对准周围，点「扫描」找次元洞，再点「瞄准裂隙」捕获素材。'),
+      _t('圆环转动时，在亮色区域按下；连续全部完美可以连点，数量更多。'),
+      _t('四、五级探索要花金币。有时会遇袭，打输会损失收纳箱里的金币或低阶素材。')] },
+    { id: 'storage', ico: '🎒', title: _t('收纳与传送'), lines: [
+      _t('探索得到的东西先放进收纳箱。长按物品可以拖动，点一下有操作菜单。'),
+      _t('「传送全部」花 4 能源，把收纳箱的东西全部送回餐厅仓库。')] },
+    { id: 'map', ico: '🗺️', title: _t('地图冒险'), lines: [
+      _t('点地图走路，走路扣很少的体力。遇到生物、遗迹、垃圾堆时可以选择战斗或搜索。'),
+      _t('体力用完可以扎营。在营地休息恢复更快，收获会直接送回店里。'),
+      _t('拖动地图后，右上角会出现「◎ 回到我」，点一下就回到自己的位置。')] },
+    { id: 'social', ico: '🏪', title: _t('逛街、好友与信息'), lines: [
+      _t('登录 Google 后可以「逛街」：随机拜访别的玩家的餐厅，点菜、留评价。同一道菜吃得够多，有机会领悟菜谱。'),
+      _t('「好友」：输入 ID 加好友，或逛街时向店主申请。'),
+      _t('「信息」：官方、游戏和玩家三类通知，可逐条看、删除，或一键打开、清空。')] },
+    { id: 'trader', ico: '🧳', title: _t('次元旅商'), lines: [
+      _t('旅商会在探索时出现，也会偶尔走进餐厅。'),
+      _t('可以买他的货，也可以把收纳箱里的东西卖给他。等级越高，货越多。'),
+      _t('餐厅里的旅商只等几秒，没回应就会离开。')] }
+  ];
+  const byId = Object.fromEntries(TOPICS.map(t => [t.id, t]));
+  const WINDOW_TOPIC = { rest: 'manage', bag: 'storage', shop: 'workshop', lab: 'lab', codex: 'codex', daily: 'daily', trip: 'map' };
+  const pic = id => `./art/help/${lang() === 'en' ? 'en' : 'zh'}/${id}.jpg`;
+
+  let current = null;
+  function open(id) {
+    const tp = byId[id];
+    if (!tp) return;
+    current = id;
+    const i = TOPICS.indexOf(tp);
+    $('helpTitle').textContent = `${tp.ico} ${tp.title}`;
+    $('helpBody').innerHTML = `<img class="help-shot" src="${pic(id)}" alt="${tp.title}" loading="lazy" onerror="this.hidden=true">
+      <ul class="help-lines">${tp.lines.map(l => `<li>${l}</li>`).join('')}</ul>`;
+    $('helpPrev').disabled = i === 0;
+    $('helpNext').disabled = i === TOPICS.length - 1;
+    $('helpModal').classList.add('open');
+  }
+  const close = () => { $('helpModal').classList.remove('open'); current = null; };
+  function step(d) { const i = TOPICS.findIndex(t => t.id === current) + d; if (TOPICS[i]) open(TOPICS[i].id); }
+
+  // The full list, for the tutorial tab in Settings.
+  function list(root) {
+    root.innerHTML = `<div class="help-intro">${_t('全部功能介绍。点一项查看说明和截图；游戏里各处的「？」也会打开对应的说明。')}</div>
+      <div class="help-grid">${TOPICS.map(t => `<button class="help-card" data-topic="${t.id}"><img src="${pic(t.id)}" alt="" loading="lazy" onerror="this.hidden=true"><b>${t.ico} ${t.title}</b></button>`).join('')}</div>`;
+    root.querySelectorAll('[data-topic]').forEach(b => { b.onclick = () => open(b.dataset.topic); });
+  }
+
+  function bind() {
+    document.querySelectorAll('[data-help]').forEach(b => {
+      b.onclick = e => {
+        e.stopPropagation();
+        const id = b.dataset.help === '@window' ? WINDOW_TOPIC[G.window] : b.dataset.help;
+        open(id || 'diner');
+      };
+    });
+    $('helpClose').onclick = close;
+    $('helpPrev').onclick = () => step(-1);
+    $('helpNext').onclick = () => step(1);
+    $('helpModal').onclick = e => { if (e.target === $('helpModal')) close(); };
+  }
+  bind();
+  window.RIFT_HELP = { open, close, list, topics: TOPICS.map(t => t.id), _test: { TOPICS, WINDOW_TOPIC } };
+})();

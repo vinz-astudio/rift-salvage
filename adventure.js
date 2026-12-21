@@ -1,23 +1,24 @@
+var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
 // Map adventure: an endless square map that is different for every player.
 // Cells are never stored. Each one is computed from the seed, its position and, for beasts, the calendar day.
 (function (global) {
   'use strict';
   const LANDS = [
-    { id: 'desert', name: '荒漠', ground: ['#e9b777', '#e4ae6c'], props: [0, 1, 2, 3], foes: [0, 3], cat: 'meat' },
-    { id: 'marsh', name: '菌沼', ground: ['#8fae72', '#86a66a'], props: [4, 5, 6, 7], foes: [1, 4], cat: 'plant' },
-    { id: 'shore', name: '废水滩', ground: ['#7fb6ad', '#76ada5'], props: [8, 9, 1, 7], foes: [5, 6], cat: 'sea' },
-    { id: 'city', name: '废城', ground: ['#a79c98', '#9e938f'], props: [10, 11, 8, 3], foes: [2, 7], cat: 'junk' }
+    { id: 'desert', name: _t('荒漠'), ground: ['#e9b777', '#e4ae6c'], props: [0, 1, 2, 3], foes: [0, 3], cat: 'meat' },
+    { id: 'marsh', name: _t('菌沼'), ground: ['#8fae72', '#86a66a'], props: [4, 5, 6, 7], foes: [1, 4], cat: 'plant' },
+    { id: 'shore', name: _t('废水滩'), ground: ['#7fb6ad', '#76ada5'], props: [8, 9, 1, 7], foes: [5, 6], cat: 'sea' },
+    { id: 'city', name: _t('废城'), ground: ['#a79c98', '#9e938f'], props: [10, 11, 8, 3], foes: [2, 7], cat: 'junk' }
   ];
   // icon: [sheet, cell]. speed, arc and hits bend the ring, so every beast plays differently.
   const FOES = [
-    { name: '裂齿兽', icon: ['foes', 0], cat: 'meat', speed: 1.05, arc: 1, hits: 0 },
-    { name: '噬粮蜂群', icon: ['foes', 1], cat: 'plant', speed: 1.3, arc: 1.15, hits: 0 },
-    { name: '荒原劫匪', icon: ['foes', 2], cat: 'junk', speed: 1.1, arc: .92, hits: 0, gold: 25 },
-    { name: '沙涡虫', icon: ['advfoes', 3], cat: 'meat', speed: .85, arc: .8, hits: 0 },
-    { name: '泡泡沼蛙', icon: ['advfoes', 0], cat: 'plant', speed: .9, arc: 1.1, hits: 1 },
-    { name: '铁钳罐蟹', icon: ['advfoes', 1], cat: 'sea', speed: .8, arc: .95, hits: 1 },
-    { name: '电光鳗', icon: ['advfoes', 2], cat: 'sea', speed: 1.35, arc: 1.05, hits: -1 },
-    { name: '废铁傀儡', icon: ['advfoes', 4], cat: 'junk', speed: .7, arc: .85, hits: 2 }
+    { name: _t('裂齿兽'), icon: ['foes', 0], cat: 'meat', speed: 1.05, arc: 1, hits: 0 },
+    { name: _t('噬粮蜂群'), icon: ['foes', 1], cat: 'plant', speed: 1.3, arc: 1.15, hits: 0 },
+    { name: _t('荒原劫匪'), icon: ['foes', 2], cat: 'junk', speed: 1.1, arc: .92, hits: 0, gold: 25 },
+    { name: _t('沙涡虫'), icon: ['advfoes', 3], cat: 'meat', speed: .85, arc: .8, hits: 0 },
+    { name: _t('泡泡沼蛙'), icon: ['advfoes', 0], cat: 'plant', speed: .9, arc: 1.1, hits: 1 },
+    { name: _t('铁钳罐蟹'), icon: ['advfoes', 1], cat: 'sea', speed: .8, arc: .95, hits: 1 },
+    { name: _t('电光鳗'), icon: ['advfoes', 2], cat: 'sea', speed: 1.35, arc: 1.05, hits: -1 },
+    { name: _t('废铁傀儡'), icon: ['advfoes', 4], cat: 'junk', speed: .7, arc: .85, hits: 2 }
   ];
   const RULES = { sight: 2, beastSight: 4, ring: 25, beast: .045, junk: .025, ruin: .005, junkDays: 3, lose: .3,
     // Stamina is a bar of 100 that fills by the real clock, also while the game is closed.
@@ -125,7 +126,7 @@
     const campAt = (x, y) => camp().up && camp().x === x && camp().y === y;
     const atHome = () => !adv().x && !adv().y, atCamp = () => campAt(adv().x, adv().y);
     const waitLeft = () => camp().up ? 0 : Math.max(0, camp().packedAt + tech().wait * 60000 - Date.now());
-    const minutes = ms => { const m = Math.ceil(ms / 60000); return m < 60 ? m + ' 分钟' : Math.floor(m / 60) + ' 小时' + (m % 60 ? ' ' + m % 60 + ' 分' : ''); };
+    const minutes = ms => { const m = Math.ceil(ms / 60000); return m < 60 ? m + _t(' 分钟') : Math.floor(m / 60) + _t(' 小时') + (m % 60 ? ' ' + m % 60 + _t(' 分') : ''); };
     const fullMin = () => Math.min(atCamp() ? tech().rest : Infinity, atHome() ? RULES.homeMin : Infinity, RULES.slowMin);
     // Always settle before the place or the camp changes, so each stretch counts at its own pace.
     function stamina() {
@@ -138,33 +139,33 @@
     // Everything carried goes to the diner. Returns what was sent, as text.
     function deliver() {
       const s = api.state(), a = adv(), lines = Object.entries(a.loot).map(([id, n]) => { s.vault[id] = (s.vault[id] || 0) + n; return D.ITEMS[id].name + ' ×' + n; });
-      if (a.gold) lines.push('金币 +' + a.gold);
+      if (a.gold) lines.push(_t('金币 +') + a.gold);
       s.gold += a.gold; a.loot = {}; a.gold = 0;
-      return lines.join('、');
+      return lines.join(_t('、'));
     }
     function arrive() {                                                     // walking onto the camp or into the diner also sends the haul
       if (!atHome() && !atCamp()) return;
-      const sent = deliver(); if (sent) { cue('loot'); toast('已送回店里：' + sent); }
+      const sent = deliver(); if (sent) { cue('loot'); toast(_t('已送回店里：') + sent); }
     }
     function pitch() {
       const a = adv();
       if (fighting || camp().up || atHome()) return;
-      if (waitLeft()) { toast('营地还要 ' + minutes(waitLeft()) + '才能再展开'); return; }
+      if (waitLeft()) { toast(_t('营地还要 ') + minutes(waitLeft()) + _t('才能再展开')); return; }
       stamina(); path = []; Object.assign(camp(), { up: true, x: a.x, y: a.y });
       const sent = deliver(); api.save(); cue('make');
-      show({ icon: api.icon(['advcamp', campArt()]), title: '营地展开了', text: `在这里休息，约 ${tech().rest} 分钟恢复全部体力，关掉游戏也算。` + (sent ? '<br>已送回店里：' + sent : ''), keys: [['好', close]] });
+      show({ icon: api.icon(['advcamp', campArt()]), title: _t('营地展开了'), text: _t`在这里休息，约 ${tech().rest} 分钟恢复全部体力，关掉游戏也算。` + (sent ? _t('<br>已送回店里：') + sent : ''), keys: [[_t('好'), close]] });
     }
     function fold() {
       if (fighting || !camp().up) return;
-      if (!atCamp()) { toast('走回营地才能收起'); return; }
+      if (!atCamp()) { toast(_t('走回营地才能收起')); return; }
       stamina(); path = []; Object.assign(camp(), { up: false, packedAt: Date.now() }); api.save(); cue('hit'); close();
-      toast('营地收好了，' + minutes(waitLeft()) + '后可以再展开');
+      toast(_t('营地收好了，') + minutes(waitLeft()) + _t('后可以再展开'));
     }
     function travel(x, y) {
       const a = adv();
       stamina(); a.x = x; a.y = y; a.prev = null; path = []; step = null; pan = { x: 0, y: 0 }; card = null;
       look(); const sent = deliver(); api.save(); saveMap(true); paint();
-      toast((atHome() ? '回到店里' : '回到营地') + (sent ? '，已送回：' + sent : ''));
+      toast((atHome() ? _t('回到店里') : _t('回到营地')) + (sent ? _t('，已送回：') + sent : ''));
     }
     const campArt = () => camp().lv < 3 ? 0 : camp().lv < 5 ? 1 : 2;
     const healOf = d => RULES.heal + RULES.healStar * (d.edibleStars || 0);
@@ -181,13 +182,13 @@
     function eat(i = 0) {
       const a = adv(), box = a.bento[i];
       if (!box) return;
-      if (stamina() >= RULES.stamina - 1) { toast('体力是满的，先留着'); return; }
-      a.bento.splice(i, 1); a.sta = Math.min(RULES.stamina, a.sta + box.heal); api.save(); cue('loot'); toast(`吃了「${box.name}」，体力 +${box.heal}`);
+      if (stamina() >= RULES.stamina - 1) { toast(_t('体力是满的，先留着')); return; }
+      a.bento.splice(i, 1); a.sta = Math.min(RULES.stamina, a.sta + box.heal); api.save(); cue('loot'); toast(_t`吃了「${box.name}」，体力 +${box.heal}`);
     }
     function upgradeCamp() {
       const s = api.state(), next = CAMPS[camp().lv];
       if (!next || s.gold < next.cost) return;
-      stamina(); s.gold -= next.cost; camp().lv++; api.save(); cue('upgrade'); toast('营地科技升到 ' + camp().lv + ' 级');
+      stamina(); s.gold -= next.cost; camp().lv++; api.save(); cue('upgrade'); toast(_t('营地科技升到 ') + camp().lv + _t(' 级'));
     }
 
     // ---- cards
@@ -197,11 +198,11 @@
       if (stamina() >= need) return false;
       path = [];
       const a = adv(), keys = [];
-      if (a.bento.length) { let best = 0; a.bento.forEach((b, i) => { if (b.heal > a.bento[best].heal) best = i; }); keys.push([`吃便当 +${a.bento[best].heal}`, () => { close(); eat(best); paint(); }]); }
-      if (!camp().up && !waitLeft() && !atHome()) keys.push(['扎营', pitch]);
-      if (!atHome()) keys.push(['回店里', () => travel(0, 0)]);
-      keys.push(['先等等', close]);
-      show({ title: '体力不够了', text: `需要 ${Math.ceil(need)}，现在 ${Math.floor(a.sta)}。` + (atHome() || atCamp() ? '在这里休息恢复得快。' : camp().up ? '营地还留在别处。' : waitLeft() ? '营地还要 ' + minutes(waitLeft()) + '才能展开。' : '可以原地扎营休息。'), keys });
+      if (a.bento.length) { let best = 0; a.bento.forEach((b, i) => { if (b.heal > a.bento[best].heal) best = i; }); keys.push([_t`吃便当 +${a.bento[best].heal}`, () => { close(); eat(best); paint(); }]); }
+      if (!camp().up && !waitLeft() && !atHome()) keys.push([_t('扎营'), pitch]);
+      if (!atHome()) keys.push([_t('回店里'), () => travel(0, 0)]);
+      keys.push([_t('先等等'), close]);
+      show({ title: _t('体力不够了'), text: _t`需要 ${Math.ceil(need)}，现在 ${Math.floor(a.sta)}。` + (atHome() || atCamp() ? _t('在这里休息恢复得快。') : camp().up ? _t('营地还留在别处。') : waitLeft() ? _t('营地还要 ') + minutes(waitLeft()) + _t('才能展开。') : _t('可以原地扎营休息。')), keys });
       return true;
     }
     function meet(x, y) {
@@ -209,11 +210,11 @@
       if (!blocks(it)) { close(); return; }
       if (it.kind === 'beast') {
         const foe = FOES[it.foe], t = ringFor(foe, level), risk = Math.ceil(lightLoot().length * RULES.lose);
-        show({ icon: api.icon(foe.icon), title: foe.name + ' · Lv.' + level, text: `${land.name} · 需要命中 ${t.hits} 次，失误 3 次落败 · 体力 −${RULES.cost.fight}<br>打赢得到${CATS[foe.cat]}等素材 1 至 3 份<br>` + (risk ? `打输会丢掉约 ${risk} 份收获，退后一格` : '打输会退后一格'), keys: [['战斗', () => fight(x, y, foe, level, t)], ['绕开', close]] });
-      } else if (it.kind === 'junk') show({ icon: api.icon(['advfoes', 6]), title: '垃圾堆 · Lv.' + level, text: '翻一翻，可能有器物和调味料。几天后会再堆起来。体力 −' + RULES.cost.junk, keys: [['搜索', () => searchJunk(x, y, level)], ['离开', close]] });
-      else show({ icon: api.icon(['advfoes', 5]), title: '次元遗迹 · Lv.' + level, text: '只能搜索一次。可能有传说菜谱、家具、金币或稀有素材。体力 −' + RULES.cost.ruin, keys: [['搜索', () => searchRuin(x, y, level)], ['离开', close]] });
+        show({ icon: api.icon(foe.icon), title: foe.name + ' · Lv.' + level, text: _t`${land.name} · 需要命中 ${t.hits} 次，失误 3 次落败 · 体力 −${RULES.cost.fight}<br>打赢得到${CATS[foe.cat]}等素材 1 至 3 份<br>` + (risk ? _t`打输会丢掉约 ${risk} 份收获，退后一格` : _t('打输会退后一格')), keys: [[_t('战斗'), () => fight(x, y, foe, level, t)], [_t('绕开'), close]] });
+      } else if (it.kind === 'junk') show({ icon: api.icon(['advfoes', 6]), title: _t('垃圾堆 · Lv.') + level, text: _t('翻一翻，可能有器物和调味料。几天后会再堆起来。体力 −') + RULES.cost.junk, keys: [[_t('搜索'), () => searchJunk(x, y, level)], [_t('离开'), close]] });
+      else show({ icon: api.icon(['advfoes', 5]), title: _t('次元遗迹 · Lv.') + level, text: _t('只能搜索一次。可能有传说菜谱、家具、金币或稀有素材。体力 −') + RULES.cost.ruin, keys: [[_t('搜索'), () => searchRuin(x, y, level)], [_t('离开'), close]] });
     }
-    const CATS = { meat: '肉类', plant: '菌植', sea: '水产', junk: '杂物', season: '调味料' };
+    const CATS = { meat: _t('肉类'), plant: _t('菌植'), sea: _t('水产'), junk: _t('杂物'), season: _t('调味料') };
 
     // ---- rewards
     const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -238,21 +239,21 @@
       if (tired(RULES.cost.junk)) return;
       spend(RULES.cost.junk);
       const text = take([roll(level, ['junk', 'season']), roll(level, ['junk', 'season'])]);
-      finishCell(x, y); api.save(); cue('loot'); show({ title: '翻到了', text, keys: [['继续', close]] });
+      finishCell(x, y); api.save(); cue('loot'); show({ title: _t('翻到了'), text, keys: [[_t('继续'), close]] });
     }
     function searchRuin(x, y, level) {
       if (tired(RULES.cost.ruin)) return;
       spend(RULES.cost.ruin);
       const s = api.state(), r = Math.random(), lines = [];
       const recipe = r < .08 && api.recipe();
-      if (recipe) lines.push('🌟 传说菜谱：' + recipe.name);
+      if (recipe) lines.push(_t('🌟 传说菜谱：') + recipe.name);
       else if (r < .5) {
         const wall = Math.random() < .5, list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.goldCost <= 200 + level * 130), f = pick(list);
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
-        lines.push((wall ? '挂饰：' : '家具：') + f.name + '，已送回餐厅');
-      } else { const gold = Math.round((60 + Math.random() * 80) * level * level); adv().gold += gold; lines.push('金币 +' + gold); }
+        lines.push((wall ? _t('挂饰：') : _t('家具：')) + f.name + _t('，已送回餐厅'));
+      } else { const gold = Math.round((60 + Math.random() * 80) * level * level); adv().gold += gold; lines.push(_t('金币 +') + gold); }
       lines.push(take([roll(Math.min(5, level + 1), ['meat', 'sea', 'plant'])]));
-      finishCell(x, y); api.save(); cue('upgrade'); show({ title: '遗迹里有……', text: lines.join('<br>'), keys: [['继续', close]] });
+      finishCell(x, y); api.save(); cue('upgrade'); show({ title: _t('遗迹里有……'), text: lines.join('<br>'), keys: [[_t('继续'), close]] });
     }
 
     // ---- battle, on the same ring as everywhere else
@@ -271,7 +272,7 @@
           const text = take(Array.from({ length: pace === 'fast' ? 3 : pace === 'slow' ? 1 : 2 }, (_, i) => roll(level, i ? ['meat', 'sea', 'plant', 'season'] : [foe.cat])));
           const gold = foe.gold ? foe.gold * level : 0;
           trip.gold += gold; api.xp(6 + level * 2); finishCell(x, y); api.save(); cue('loot');
-          show({ title: '打赢了！' + (pace === 'fast' ? ' · 极速' : ''), text: text + (gold ? `<br>金币 +${gold}` : ''), keys: [['继续', close]] });
+          show({ title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''), text: text + (gold ? _t`<br>金币 +${gold}` : ''), keys: [[_t('继续'), close]] });
           return;
         }
         // Lose part of this trip's common finds and step back. Gold-tier and rarer finds stay.
@@ -280,8 +281,8 @@
         const a = adv(), back = a.prev && !blocks(thingAt(a.prev.x, a.prev.y)) && Math.abs(a.prev.x - a.x) + Math.abs(a.prev.y - a.y) === 1 ? a.prev : null;
         if (back) { stamina(); a.x = back.x; a.y = back.y; }
         api.save(); cue('miss');
-        const names = Object.entries(lost).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join('、');
-        show({ title: '打输了', text: (names ? '丢掉了：' + names : '没有东西可丢') + (back ? '<br>你退后了一格' : ''), keys: [['继续', close]] });
+        const names = Object.entries(lost).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
+        show({ title: _t('打输了'), text: (names ? _t('丢掉了：') + names : _t('没有东西可丢')) + (back ? _t('<br>你退后了一格') : ''), keys: [[_t('继续'), close]] });
       });
       if (!started) return;
       spend(RULES.cost.fight); api.save();
@@ -313,7 +314,7 @@
       if (!away) return;
       if (tired(RULES.cost.walk)) return;
       path = routeTo(x, y);
-      if (!path.length) toast('走不到那里');
+      if (!path.length) toast(_t('走不到那里'));
     }
     function walk(now) {
       const a = adv();
@@ -351,6 +352,9 @@
       if (sync()) paint();
       walk(now);
       if (now - infoAt > 1000) { infoAt = now; paintInfo(); }
+      // The re-centre key shows only while the map is dragged away from the player.
+      const off = Math.abs(pan.x) + Math.abs(pan.y) > 4;
+      if ($('btnCentre').hidden === off) $('btnCentre').hidden = !off;
       const a = adv(), f = step ? Math.min(1, (now - step.at) / step.ms) : 1, px = step ? step.fx + (a.x - step.fx) * f : a.x, py = step ? step.fy + (a.y - step.fy) * f : a.y;
       const ox = W / 2 - (px + .5) * size + pan.x, oy = H / 2 - (py + .5) * size + pan.y;
       c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingQuality = 'high';
@@ -399,6 +403,7 @@
       c.globalAlpha = 1;
     }
     function hero(c, x, y) {
+      if (!step && atCamp() && camp().up) return resting(c, x, y);
       const s = size * 1.5, hop = step ? Math.abs(Math.sin(t * 16)) * size * .08 : 0;
       const sp = (api.state && api.state().bossSprite != null) ? api.state().bossSprite : 8;
       const col = sp % 8, row = Math.floor(sp / 8) * 2 + (facing.back ? 1 : 0);
@@ -407,13 +412,41 @@
       c.drawImage(images.people, col * 200, row * 200, 200, 200, -s / 2, -s * .98, s, s); c.restore();
     }
 
+    // Resting at the camp: a campfire, slow breathing, Zzz and rising sparks while stamina refills.
+    function resting(c, x, y) {
+      const s = size * 1.5, sp = (api.state && api.state().bossSprite != null) ? api.state().bossSprite : 8;
+      const col = sp % 8, row = Math.floor(sp / 8) * 2, breath = 1 + Math.sin(t * 2.2) * .025;
+      const fx = x - size * .55, fy = y - size * .05, flick = .8 + .2 * Math.sin(t * 17) * Math.sin(t * 7);
+      for (const [r, al] of [[.9, .12], [.6, .16], [.34, .2]]) { c.fillStyle = `rgba(255,170,70,${al * flick})`; c.beginPath(); c.arc(fx, fy - size * .12, size * r, 0, Math.PI * 2); c.fill(); }
+      c.fillStyle = '#5a3a28'; c.fillRect(fx - size * .16, fy - size * .04, size * .32, size * .06);
+      for (const [k, col2] of [[1, '#ff7a2c'], [.62, '#ffd060']]) {
+        const h = size * .26 * k * flick;
+        c.fillStyle = col2; c.beginPath(); c.moveTo(fx - size * .1 * k, fy - size * .03); c.quadraticCurveTo(fx, fy - h * 1.6, fx + size * .1 * k, fy - size * .03); c.fill();
+      }
+      shade(c, x, y, size * .3);
+      c.save(); c.translate(x, y); c.scale(facing.flip ? -1 : 1, breath);
+      c.drawImage(images.people, col * 200, row * 200, 200, 200, -s / 2, -s * .9, s, s * .92); c.restore();
+      c.font = `bold ${Math.round(size * .26)}px sans-serif`; c.textAlign = 'center';
+      for (let k = 0; k < 3; k++) {
+        const p = (t * .35 + k / 3) % 1;
+        c.globalAlpha = 1 - p; c.fillStyle = '#e8e0ff';
+        c.fillText('z', x + size * (.25 + p * .35), y - s * .85 - p * size * .9);
+      }
+      if (stamina() < RULES.stamina) for (let k = 0; k < 4; k++) {
+        const p = (t * .5 + k / 4) % 1;
+        c.globalAlpha = (1 - p) * .9; c.fillStyle = '#9ef0aa';
+        c.fillText('+', x + Math.sin(k * 2.4) * size * .35, y - size * .2 - p * size * .8);
+      }
+      c.globalAlpha = 1;
+    }
+
     // ---- panels
     function paintInfo() {
       const a = adv(), sta = Math.floor(stamina()), wait = waitLeft();
-      $('advInfo').innerHTML = `<span class="sta ${sta < RULES.cost.fight ? 'low' : ''}" style="--sta:${sta}%">体力 ${sta}</span><span>${atHome() ? '在店门口' : atCamp() ? '在营地休息' : w.land(a.x, a.y).name + ' · Lv.' + w.level(a.x, a.y) + ' · 离店 ' + Math.round(Math.hypot(a.x, a.y)) + ' 格'}</span>` + (lootCount() || a.gold ? `<span>收获 ${lootCount()}</span>` : '') + (a.bento.length ? `<span>便当 ${a.bento.length}</span>` : '');
-      $('btnCamp').textContent = camp().up ? atCamp() ? '收起营地' : '营地在别处' : wait ? '扎营 ' + minutes(wait) : '扎营';
+      $('advInfo').innerHTML = _t`<span class="sta ${sta < RULES.cost.fight ? 'low' : ''}" style="--sta:${sta}%">体力 ${sta}</span><span>${atHome() ? _t('在店门口') : atCamp() ? _t('在营地休息') : w.land(a.x, a.y).name + ' · Lv.' + w.level(a.x, a.y) + _t(' · 离店 ') + Math.round(Math.hypot(a.x, a.y)) + _t(' 格')}</span>` + (lootCount() || a.gold ? _t`<span>收获 ${lootCount()}</span>` : '') + (a.bento.length ? _t`<span>便当 ${a.bento.length}</span>` : '');
+      $('btnCamp').textContent = camp().up ? atCamp() ? _t('收起营地') : _t('营地在别处') : wait ? _t('扎营 ') + minutes(wait) : _t('扎营');
       $('btnCamp').classList.toggle('no-energy', camp().up ? !atCamp() : !!wait || atHome());
-      $('btnGoHome').textContent = atHome() && camp().up ? '去营地' : '回店里';
+      $('btnGoHome').textContent = atHome() && camp().up ? _t('去营地') : _t('回店里');
       $('btnGoHome').classList.toggle('no-energy', atHome() && !camp().up);
     }
     function paint() {
@@ -429,15 +462,15 @@
       sync(); path = [];
       const s = api.state(), a = adv(), sta = Math.floor(stamina()), c = tech(), next = CAMPS[camp().lv], left = boxesLeft(), full = a.bento.length >= RULES.bag;
       const rows = Object.entries(a.loot).sort((m, n) => D.ITEMS[n[0]].tier - D.ITEMS[m[0]].tier), again = f => () => { f(); renderTrip(pane); paint(); };
-      pane.innerHTML = `<div class="account-card highlight"><b>体力 ${sta} / ${RULES.stamina}</b><br><small>${atHome() ? '在店里休息' : atCamp() ? '在营地休息' : '在路上，恢复很慢'}，从零到满约 ${minutes(fullMin() * 60000)}。走一格 −${RULES.cost.walk}，战斗 −${RULES.cost.fight}，垃圾堆 −${RULES.cost.junk}，遗迹 −${RULES.cost.ruin}。</small></div>
+      pane.innerHTML = _t`<div class="account-card highlight"><b>体力 ${sta} / ${RULES.stamina}</b><br><small>${atHome() ? _t('在店里休息') : atCamp() ? _t('在营地休息') : _t('在路上，恢复很慢')}，从零到满约 ${minutes(fullMin() * 60000)}。走一格 −${RULES.cost.walk}，战斗 −${RULES.cost.fight}，垃圾堆 −${RULES.cost.junk}，遗迹 −${RULES.cost.ruin}。</small></div>
         <h3 class="trip-head">便当 ${a.bento.length} / ${RULES.bag}</h3>
-        <div class="card-list">${a.bento.map((b, i) => `<div class="card-row"><span class="game-sprite bento"></span><div class="rec-info"><div class="rec-title">${b.name}</div><div class="rec-desc">体力 +${b.heal}</div></div><button class="pill-btn amber" data-eat="${i}">吃</button></div>`).join('') || '<p class="exp-note">行囊里没有便当。</p>'}</div>
-        <h3 class="trip-head">${atHome() ? '从店里装便当' : '从店里传送便当'}</h3>
-        <p class="exp-note">${atHome() ? '会用掉仓库食材。' : atCamp() ? `今天还能传送 ${left} 份，会用掉仓库食材。` : '在店里或营地才能装便当。'}</p>
-        ${left ? `<div class="card-list">${s.dishes.map((d, i) => `<div class="card-row"><div class="rec-info"><div class="rec-title">${d.name}</div><div class="rec-desc">体力 +${healOf(d)} · 食材够 ${portionsLeft(d)} 份</div></div><button class="pill-btn" data-pack="${i}" ${full || !portionsLeft(d) ? 'disabled' : ''}>装一份</button></div>`).join('') || '<p class="exp-note">还没有研发菜肴。</p>'}</div>` : ''}
+        <div class="card-list">${a.bento.map((b, i) => _t`<div class="card-row"><span class="game-sprite bento"></span><div class="rec-info"><div class="rec-title">${b.name}</div><div class="rec-desc">体力 +${b.heal}</div></div><button class="pill-btn amber" data-eat="${i}">吃</button></div>`).join('') || _t('<p class="exp-note">行囊里没有便当。</p>')}</div>
+        <h3 class="trip-head">${atHome() ? _t('从店里装便当') : _t('从店里传送便当')}</h3>
+        <p class="exp-note">${atHome() ? _t('会用掉仓库食材。') : atCamp() ? _t`今天还能传送 ${left} 份，会用掉仓库食材。` : _t('在店里或营地才能装便当。')}</p>
+        ${left ? `<div class="card-list">${s.dishes.map((d, i) => _t`<div class="card-row"><div class="rec-info"><div class="rec-title">${d.name}</div><div class="rec-desc">体力 +${healOf(d)} · 食材够 ${portionsLeft(d)} 份</div></div><button class="pill-btn" data-pack="${i}" ${full || !portionsLeft(d) ? 'disabled' : ''}>装一份</button></div>`).join('') || _t('<p class="exp-note">还没有研发菜肴。</p>')}</div>` : ''}
         <h3 class="trip-head">营地科技 ${camp().lv} 级</h3>
-        <div class="card-row"><span class="game-sprite advcamp" style="--pos:${campArt() * 100 / 3}% 0"></span><div class="rec-info"><div class="rec-desc">${c.rest} 分钟恢复全部体力<br>收起后 ${c.wait} 分钟可再展开<br>每天传送 ${c.boxes} 份便当</div>${next ? `<div class="rec-desc">下一级：${next.rest} 分钟 · ${next.wait} 分钟 · ${next.boxes} 份</div>` : ''}</div>${next ? `<button class="pill-btn amber" id="btnCampUp" ${s.gold < next.cost ? 'disabled' : ''}>升级<br>${next.cost} 金币</button>` : '<b>已满级</b>'}</div>
-        <h3 class="trip-head">身上的收获 ${lootCount()}${a.gold ? ' · 金币 ' + a.gold : ''}</h3>
+        <div class="card-row"><span class="game-sprite advcamp" style="--pos:${campArt() * 100 / 3}% 0"></span><div class="rec-info"><div class="rec-desc">${c.rest} 分钟恢复全部体力<br>收起后 ${c.wait} 分钟可再展开<br>每天传送 ${c.boxes} 份便当</div>${next ? _t`<div class="rec-desc">下一级：${next.rest} 分钟 · ${next.wait} 分钟 · ${next.boxes} 份</div>` : ''}</div>${next ? _t`<button class="pill-btn amber" id="btnCampUp" ${s.gold < next.cost ? 'disabled' : ''}>升级<br>${next.cost} 金币</button>` : _t('<b>已满级</b>')}</div>
+        <h3 class="trip-head">身上的收获 ${lootCount()}${a.gold ? _t(' · 金币 ') + a.gold : ''}</h3>
         <p class="exp-note">扎营或回店时送回仓库。打输会丢掉约三成灰、青、蓝素材。</p>
         <div class="card-list">${rows.map(([id, n]) => `<div class="card-row"><div class="rec-ico">${D.ITEMS[id].ico}</div><div class="rec-info"><div class="rec-title">${D.ITEMS[id].name} ×${n}</div><div class="rec-desc" style="color:${D.TIERS[D.ITEMS[id].tier].color}">${D.TIERS[D.ITEMS[id].tier].name}</div></div></div>`).join('')}</div>`;
       pane.querySelectorAll('[data-eat]').forEach(b => { b.onclick = again(() => { if (!fighting) eat(Number(b.dataset.eat)); }); });
@@ -461,18 +494,18 @@
       tap(Math.floor((e.clientX - r.left - pan.x - r.width / 2) / (r.width / COLS) + a.x + .5), Math.floor((e.clientY - r.top - pan.y - r.height / 2) / (r.width / COLS) + a.y + .5));
     });
     canvas.addEventListener('pointercancel', () => { drag = null; });
-    const settled = () => { if (fighting) { toast('先打完这一场'); return false; } if (step) { step = null; look(); arrive(); } path = []; api.closeWindow(); return true; };
+    const settled = () => { if (fighting) { toast(_t('先打完这一场')); return false; } if (step) { step = null; look(); arrive(); } path = []; api.closeWindow(); return true; };
     $('btnCamp').onclick = () => {
       if (!settled()) return;
       if (camp().up) {
-        if (!atCamp()) { toast('营地留在离店 ' + Math.round(Math.hypot(camp().x, camp().y)) + ' 格的地方'); return; }
-        show({ title: '收起营地带走？', text: `收起后 ${tech().wait} 分钟才能再展开。也可以留在这里，以后从店里直接回来。`, keys: [['收起', fold], ['留着', close]] });
-      } else if (atHome()) toast('店门口不用扎营，在店里就能休息'); else pitch();
+        if (!atCamp()) { toast(_t('营地留在离店 ') + Math.round(Math.hypot(camp().x, camp().y)) + _t(' 格的地方')); return; }
+        show({ title: _t('收起营地带走？'), text: _t`收起后 ${tech().wait} 分钟才能再展开。也可以留在这里，以后从店里直接回来。`, keys: [[_t('收起'), fold], [_t('留着'), close]] });
+      } else if (atHome()) toast(_t('店门口不用扎营，在店里就能休息')); else pitch();
     };
     $('btnGoHome').onclick = () => {
       if (!settled()) return;
-      if (atHome()) { if (camp().up) travel(camp().x, camp().y); else toast('你就在店门口'); return; }
-      show({ title: '现在回店里？', text: '身上的收获会全部送回。' + (camp().up ? '营地留在原地，可以从店里直接回去。' : '没有营地留在外面，下次要从店门口走起。'), keys: [['回店里', () => travel(0, 0)], ['再走走', close]] });
+      if (atHome()) { if (camp().up) travel(camp().x, camp().y); else toast(_t('你就在店门口')); return; }
+      show({ title: _t('现在回店里？'), text: _t('身上的收获会全部送回。') + (camp().up ? _t('营地留在原地，可以从店里直接回去。') : _t('没有营地留在外面，下次要从店门口走起。')), keys: [[_t('回店里'), () => travel(0, 0)], [_t('再走走'), close]] });
     };
     $('btnCentre').onclick = () => { pan = { x: 0, y: 0 }; };
     document.addEventListener('visibilitychange', () => { if (document.hidden && lit) saveMap(true); });

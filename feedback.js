@@ -1,3 +1,4 @@
+var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
 // Local synthesis keeps the score and effects available offline.
 window.BistroAudio = (() => {
   const key = 'rift_feedback_v1';
@@ -198,14 +199,14 @@ window.BistroAudio = (() => {
   function settings(body) {
     body.innerHTML = '<div class="account-card"></div>';
     const card = body.firstElementChild;
-    for (const [id, label] of Object.entries({music:'背景音乐', effects:'操作音效', shake:'画面抖动', vibration:'按键触感'})) {
+    for (const [id, label] of Object.entries({music:_t('背景音乐'), effects:_t('操作音效'), shake:_t('画面抖动'), vibration:_t('按键触感')})) {
       const row = document.createElement('label');
       row.className = 'gm-row';
       row.innerHTML = '<strong>' + label + '</strong><span class="gm-switch"><span></span><input type="checkbox" role="switch" aria-label="' + label + '"></span>';
       const input = row.querySelector('input'), status = input.previousElementSibling;
       input.checked = prefs[id];
       nativeToggle(input);
-      function describe() { status.textContent = input.checked ? '已开启' : '已关闭'; }
+      function describe() { status.textContent = input.checked ? _t('已开启') : _t('已关闭'); }
       describe();
       input.onchange = () => {
         prefs[id] = input.checked;
@@ -229,7 +230,7 @@ window.BistroAudio = (() => {
     }
     const hint = document.createElement('div');
     hint.className = 'gm-hint';
-    hint.textContent = '进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。' + (iosTap ? '按键触感独立于音乐、音效和画面抖动。轻触力度由系统决定。' : navigator.vibrate ? '' : '当前浏览器不支持设备震动。');
+    hint.textContent = _t('进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。') + (iosTap ? _t('按键触感独立于音乐、音效和画面抖动。轻触力度由系统决定。') : navigator.vibrate ? '' : _t('当前浏览器不支持设备震动。'));
     card.appendChild(hint);
   }
   document.addEventListener('pointerdown', unlock, true);

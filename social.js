@@ -1,3 +1,4 @@
+var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
 // Other players: stroll to their diners, order and review, friends, and the mailbox.
 // Server side lives in cloud-sync.js (RiftCloud.social) and firestore.rules. Numbers: data.js SOCIAL.
 (function () {
@@ -8,9 +9,11 @@
   const user = () => window.RiftCloud?.user || null;
   const signedIn = () => !!(user() && api());
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Text a player typed stays as typed in every language.
+  const raw = v => `<span translate="no">${esc(v)}</span>`;
   const clip = (t, n) => String(t ?? '').trim().slice(0, n);
   const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
-  const TABS = { official: '官方', game: '游戏', player: '玩家' };
+  const TABS = { official: _t('官方'), game: _t('游戏'), player: _t('玩家') };
 
   // Everything social is kept in the save, so it follows the cloud save to other devices.
   function S() {
@@ -31,7 +34,7 @@
     return out;
   }
   const myCode = () => user() ? codeOf(user().uid) : '';
-  const myName = () => clip(G.account().nickname, 20) || '废土店长';
+  const myName = () => clip(G.account().nickname, 20) || _t('废土店长');
 
   // ---- The public card of our diner, written with the cloud save ----
   function card() {
@@ -77,7 +80,8 @@
         .map((n, i) => ({ uid: 'vo' + i, id: n.id, x: n.x, y: n.y, rot: int(n.rot, 0, 3) }))
     };
     const post = p => p && Number.isInteger(p.x) && Number.isInteger(p.y) ? { x: p.x, y: p.y, rot: int(p.rot, 0, 3) } : null;
-    const posts = { boss: post(body.posts?.boss), chef: post(body.posts?.chef), waiter: post(body.posts?.waiter) };
+    const posts = { boss: post(body.posts?.boss) };
+    for (const role of ['chef', 'waiter']) for (let k = 1; k <= 4; k++) { const id = k > 1 ? role + k : role; posts[id] = post(body.posts?.[id]); }
     const staff = (Array.isArray(body.staff) ? body.staff : []).slice(0, 8).filter(e => e && (e.role === 'chef' || e.role === 'waiter'))
       .map((e, i) => ({ uid: 'vs' + i, role: e.role, onDuty: !!e.onDuty, spriteId: int(e.spriteId, 0, 15) || 5 }));
     const menu = (Array.isArray(body.menu) ? body.menu : []).slice(0, 12).map(m => {
@@ -88,7 +92,7 @@
     if (!uid) return null;
     const floorStyle = D.FLOOR_STYLES?.some(f => f.id === doc.floorStyle) ? doc.floorStyle : 'checker';
     const bossSprite = Number.isInteger(doc.bossSprite) ? Math.max(0, Math.min(15, doc.bossSprite)) : 8;
-    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || '无名店长', rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, layout, walls, front, posts, staff, menu };
+    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -100,7 +104,7 @@
     if (!Object.keys(materials).length) return null;
     const names = new Set(D.UTENSILS.map(u => u.name)), methods = new Set(D.UTENSILS.flatMap(u => u.methods.map(m => m.id)));
     return {
-      name: clip(r.name, 24) || '无名料理', isUR: !!r.isUR, steps: int(r.steps, 1, 32), reqLevel: int(r.reqLevel, 1, 10),
+      name: clip(r.name, 24) || _t('无名料理'), isUR: !!r.isUR, steps: int(r.steps, 1, 32), reqLevel: int(r.reqLevel, 1, 10),
       utensils: (Array.isArray(r.utensils) ? r.utensils : []).filter(x => names.has(x)).slice(0, 12),
       methods: (Array.isArray(r.methods) ? r.methods : []).filter(x => methods.has(x)).slice(0, 32),
       materials, vesselId: D.ITEMS[r.vesselId] ? r.vesselId : undefined, vesselName: clip(r.vesselName, 20),
@@ -152,22 +156,22 @@
     for (const m of list) {
       if (!m || !m.id || s.seen.includes(m.id) || typeof m.from !== 'string') continue;
       s.seen.push(m.id);
-      const who = { uid: m.from, code: clip(m.fromCode, 8) || codeOf(m.from), name: clip(m.fromName, 20) || '路过的店长' }, dish = clip(m.dish, 24);
+      const who = { uid: m.from, code: clip(m.fromCode, 8) || codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24);
       const at = Number(m.at) || Date.now();
       if (m.type === 'order') {
         const pay = int(m.amount, 0, 99999);
         G.state.gold += pay;
-        addMail('player', 'record', `💰 ${who.name} 点了「${dish}」`, `支付 ${pay} 金币，已入账。`, { at });
+        addMail('player', 'record', _t`💰 ${who.name} 点了「${dish}」`, _t`支付 ${pay} 金币，已入账。`, { at });
       } else if (m.type === 'review') {
-        addMail('player', 'review', `📝 ${who.name} 评价了「${dish}」`, clip(m.text, R.reviewMax), { at });
+        addMail('player', 'review', _t`📝 ${who.name} 评价了「${dish}」`, clip(m.text, R.reviewMax), { at });
       } else if (m.type === 'friend_req') {
         if (s.friends.some(f => f.uid === who.uid)) continue;
         if (s.sent.includes(who.uid)) { befriend(who, true); continue; }          // both asked: no need to wait
         if (!s.requests.some(r => r.uid === who.uid)) s.requests.push({ ...who, at });
-        addMail('player', 'notice', `🤝 ${who.name} 申请加你为好友`, '打开「好友」处理申请。', { at });
+        addMail('player', 'notice', _t`🤝 ${who.name} 申请加你为好友`, _t('打开「好友」处理申请。'), { at });
       } else if (m.type === 'friend_ok') {
         befriend(who, false);
-        addMail('player', 'notice', `🤝 ${who.name} 通过了你的好友申请`, `ID ${who.code}，可在「好友」里拜访。`, { at });
+        addMail('player', 'notice', _t`🤝 ${who.name} 通过了你的好友申请`, _t`ID ${who.code}，可在「好友」里拜访。`, { at });
       } else if (m.type === 'friend_bye') {
         s.friends = s.friends.filter(f => f.uid !== who.uid);
       }
@@ -203,7 +207,9 @@
     try {
       const list = await api().notices();
       let added = 0;
-      for (const n of list) added += !!addMail('official', 'notice', n.title || '官方通知', n.text || '', { id: 'n_' + n.id, at: Number(n.at) || Date.now() });
+      // A notice may carry title_en / text_en for English players; without them the original shows.
+      const en = window.RIFT_I18N?.lang === 'en';
+      for (const n of list) added += !!addMail('official', 'notice', (en && n.title_en) || n.title || _t('官方通知'), (en && n.text_en) || n.text || '', { id: 'n_' + n.id, at: Number(n.at) || Date.now() });
       if (added) G.save();
     } catch {}
   }
@@ -211,26 +217,26 @@
   // ---- Strolling ----
   let visiting = null, pool = [], visitSeats = [], visitPops = [], seatTimer = 0;
   async function stroll() {
-    if (!signedIn()) { G.toast('请先登录 Google 游戏账户'); return; }
-    G.toast('正在街上寻找营业中的餐厅…');
+    if (!signedIn()) { G.toast(_t('请先登录 Google 游戏账户')); return; }
+    G.toast(_t('正在街上寻找营业中的餐厅…'));
     try {
       if (!pool.length) {
         const me = user().uid;
         pool = (await api().recentShops(R.strollPool)).map(readShop).filter(x => x && x.uid !== me);
       }
-      if (!pool.length) { G.toast('街上暂时没有其他玩家的餐厅'); return; }
+      if (!pool.length) { G.toast(_t('街上暂时没有其他玩家的餐厅')); return; }
       const others = pool.filter(x => x.uid !== visiting?.uid), next = (others.length ? others : pool)[Math.floor(Math.random() * (others.length || pool.length))];
       enter(next, true);
-    } catch (err) { G.toast('逛街失败：' + (err?.message || '请稍后重试')); }
+    } catch (err) { G.toast(_t('逛街失败：') + (err?.message || _t('请稍后重试'))); }
   }
   async function visitFriend(uid) {
     try {
       const shop = readShop(await api().shop(uid));
-      if (!shop) { G.toast('这位好友还没有开店'); return; }
+      if (!shop) { G.toast(_t('这位好友还没有开店')); return; }
       const f = S().friends.find(x => x.uid === uid);
       if (f) { f.name = shop.name; f.rep = shop.rep; G.save(); }
       closeModal(); enter(shop, false);
-    } catch (err) { G.toast('拜访失败：' + (err?.message || '请稍后重试')); }
+    } catch (err) { G.toast(_t('拜访失败：') + (err?.message || _t('请稍后重试'))); }
   }
   function enter(shop, fromStroll) {
     G.toRest();
@@ -252,11 +258,11 @@
     if (!visiting) { bar.hidden = true; return; }
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
-    bar.innerHTML = `<div class="visit-name">🏪 ${esc(v.name)} 的餐厅 <small>⭐ ${v.rep} · ID ${esc(v.code)}</small></div>
+    bar.innerHTML = _t`<div class="visit-name">🏪 ${raw(v.name)} 的餐厅 <small>⭐ ${v.rep} · ID ${esc(v.code)}</small></div>
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
-        ${friend ? '<span class="visit-tag">好友</span>' : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? '已申请' : '加好友'}</button>`}
-        ${v.fromStroll ? '<button class="pill-btn" id="visitNext">下一家</button>' : ''}
+        ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
+        ${v.fromStroll ? _t('<button class="pill-btn" id="visitNext">下一家</button>') : ''}
         <button class="pill-btn amber" id="visitHome">回自己店</button>
       </div>`;
     $('visitOrder').onclick = () => openView('menu');
@@ -278,18 +284,18 @@
     G.state.dishes.unshift(mine);
     G.state.menu[mine.id] = { active: true, price: D.calcSuggestedPrice(mine.edibleStars, mine.steps, mine.isUR, mine.materials) };
     s.learned.push(key);
-    addMail('game', 'notice', `💡 领悟了菜谱「${mine.name}」`, `在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
+    addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
     return mine;
   }
   async function order(dish) {
     const shop = visiting;
     if (!shop || !signedIn()) return;
-    if (G.state.gold < dish.price) { G.toast('金币不够'); return; }
+    if (G.state.gold < dish.price) { G.toast(_t('金币不够')); return; }
     const btn = document.querySelector(`[data-order="${CSS.escape(dish.id)}"]`);
     if (btn) btn.disabled = true;
     try {
       await send(shop.uid, { type: 'order', dish: dish.name, amount: dish.price });
-    } catch (err) { G.toast('点餐失败：' + (err?.message || '请稍后重试')); if (btn) btn.disabled = false; return; }
+    } catch (err) { G.toast(_t('点餐失败：') + (err?.message || _t('请稍后重试'))); if (btn) btn.disabled = false; return; }
     G.state.gold -= dish.price;
     const s = S(), key = tasteKey(shop, dish);
     s.tastes[key] = (s.tastes[key] || 0) + 1;
@@ -312,8 +318,8 @@
     reviewing = null;
     const msg = clip(text, R.reviewMax);
     if (msg && r && shop) {
-      try { await send(shop.uid, { type: 'review', dish: r.dish.name, text: msg }); G.toast('评价已送给店主'); }
-      catch (err) { G.toast('评价没有送出：' + (err?.message || '请稍后重试')); }
+      try { await send(shop.uid, { type: 'review', dish: r.dish.name, text: msg }); G.toast(_t('评价已送给店主')); }
+      catch (err) { G.toast(_t('评价没有送出：') + (err?.message || _t('请稍后重试'))); }
     }
     renderView();
   }
@@ -322,37 +328,37 @@
   async function requestFriend(target) {
     const s = S();
     if (!signedIn()) return;
-    if (target.uid === user().uid) { G.toast('这是你自己的 ID'); return; }
-    if (s.friends.some(f => f.uid === target.uid)) { G.toast('已经是好友'); return; }
+    if (target.uid === user().uid) { G.toast(_t('这是你自己的 ID')); return; }
+    if (s.friends.some(f => f.uid === target.uid)) { G.toast(_t('已经是好友')); return; }
     const theirs = s.requests.find(r => r.uid === target.uid);
-    if (theirs) { befriend(theirs, true); G.save(); G.toast('已成为好友'); render(); renderVisitBar(); return; }
+    if (theirs) { befriend(theirs, true); G.save(); G.toast(_t('已成为好友')); render(); renderVisitBar(); return; }
     try {
       await send(target.uid, { type: 'friend_req' });
       if (!s.sent.includes(target.uid)) s.sent.push(target.uid);
-      G.save(); G.toast('好友申请已送出');
-    } catch (err) { G.toast('申请失败：' + (err?.message || '请稍后重试')); }
+      G.save(); G.toast(_t('好友申请已送出'));
+    } catch (err) { G.toast(_t('申请失败：') + (err?.message || _t('请稍后重试'))); }
     render(); renderVisitBar();
   }
   async function addById(code) {
     code = clip(code, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (code.length !== 8) { G.toast('ID 是 8 位英文和数字'); return; }
-    if (code === myCode()) { G.toast('这是你自己的 ID'); return; }
+    if (code.length !== 8) { G.toast(_t('ID 是 8 位英文和数字')); return; }
+    if (code === myCode()) { G.toast(_t('这是你自己的 ID')); return; }
     try {
       const doc = await api().shopByCode(code);
-      if (!doc) { G.toast('找不到这个 ID 的店长'); return; }
+      if (!doc) { G.toast(_t('找不到这个 ID 的店长')); return; }
       await requestFriend({ uid: String(doc.uid || doc.id), code, name: clip(doc.name, 20) });
-    } catch (err) { G.toast('查找失败：' + (err?.message || '请稍后重试')); }
+    } catch (err) { G.toast(_t('查找失败：') + (err?.message || _t('请稍后重试'))); }
   }
   function answer(uid, yes) {
     const s = S(), r = s.requests.find(x => x.uid === uid);
     if (!r) return;
-    if (yes) { befriend(r, true); G.toast(`已和 ${r.name} 成为好友`); }
+    if (yes) { befriend(r, true); G.toast(_t`已和 ${r.name} 成为好友`); }
     else s.requests = s.requests.filter(x => x !== r);
     G.save(); paintBadges(); render();
   }
   function unfriend(uid) {
     const s = S(), f = s.friends.find(x => x.uid === uid);
-    if (!f || !confirm(`删除好友「${f.name}」？`)) return;
+    if (!f || !confirm(_t`删除好友「${f.name}」？`)) return;
     s.friends = s.friends.filter(x => x !== f);
     send(uid, { type: 'friend_bye' }).catch(() => null);
     G.save(); render();
@@ -378,23 +384,23 @@
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
   function renderMail() {
-    $('socialTitle').textContent = '📮 信息';
-    $('socialTabs').innerHTML = `<div class="subtabs">${Object.entries(TABS).map(([k, name]) => {
+    $('socialTitle').textContent = _t('📮 信息');
+    $('socialTabs').innerHTML = _t`<div class="subtabs">${Object.entries(TABS).map(([k, name]) => {
       const n = unread(k);
       return `<button class="subtab-btn ${k === mailTab ? 'active' : ''}" data-mtab2="${k}">${name}${n ? ` <span class="badge-num">${n}</span>` : ''}</button>`;
     }).join('')}</div>
       <div class="mail-tools"><button class="pill-btn" id="mailOpenAll">一键打开</button><button class="pill-btn danger" id="mailClear">一键清空</button></div>`;
     const list = S().mail.filter(m => m.tab === mailTab);
-    const empty = mailTab === 'player' && !signedIn() ? '登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。' : '没有信息。';
-    $('socialBody').innerHTML = list.length ? list.map(m => `
+    const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信息。');
+    $('socialBody').innerHTML = list.length ? list.map(m => _t`
       <div class="mail-item ${m.read ? '' : 'unread'} ${m.open ? 'open' : ''}" data-mail="${esc(m.id)}">
-        <button class="mail-head" data-mopen="${esc(m.id)}"><span class="mail-dot"></span><span class="mail-title">${esc(m.title)}</span><small>${when(m.at)}</small></button>
-        ${m.open ? `<div class="mail-text">${esc(m.text) || '（没有内容）'}</div>` : ''}
+        <button class="mail-head" data-mopen="${esc(m.id)}"><span class="mail-dot"></span><span class="mail-title">${m.tab === 'official' ? raw(m.title) : esc(m.title)}</span><small>${when(m.at)}</small></button>
+        ${m.open ? `<div class="mail-text">${((m.kind === 'review' || m.tab === 'official') && m.text ? raw(m.text) : esc(m.text)) || _t('（没有内容）')}</div>` : ''}
         <button class="mail-x" data-mdel="${esc(m.id)}" aria-label="删除">✕</button>
       </div>`).join('') : `<div class="social-empty">${empty}</div>`;
     document.querySelectorAll('[data-mtab2]').forEach(b => b.onclick = () => { mailTab = b.dataset.mtab2; renderMail(); });
     $('mailOpenAll').onclick = () => { openAll(mailTab); S().mail.forEach(m => { if (m.tab === mailTab) m.open = true; }); G.save(); renderMail(); paintBadges(); };
-    $('mailClear').onclick = () => { if (!list.length || !confirm(`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`)) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
+    $('mailClear').onclick = () => { if (!list.length || !confirm(_t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`)) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
     document.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => {
       const m = S().mail.find(x => x.id === b.dataset.mopen); if (!m) return;
       m.open = !m.open; openMail(m.id); G.save(); renderMail(); paintBadges();
@@ -404,26 +410,26 @@
 
   function renderFriends() {
     const s = S();
-    $('socialTitle').textContent = '🤝 好友';
+    $('socialTitle').textContent = _t('🤝 好友');
     $('socialTabs').innerHTML = '';
-    $('socialBody').innerHTML = `
+    $('socialBody').innerHTML = _t`
       <div class="account-card">
         <div class="uid-row"><span>我的 ID：<b>${esc(myCode())}</b></span><button class="pill-btn" id="copyMyId">复制</button></div>
         <div class="friend-add"><input id="friendIdInput" maxlength="8" placeholder="输入好友 ID" autocomplete="off" autocapitalize="characters" /><button class="pill-btn ok" id="friendAdd">申请</button></div>
       </div>
-      ${s.requests.length ? `<div class="social-sub">好友申请（${s.requests.length}）</div>` + s.requests.map(r => `
-        <div class="friend-card"><div><b>${esc(r.name)}</b><small>ID ${esc(r.code)}</small></div>
+      ${s.requests.length ? _t`<div class="social-sub">好友申请（${s.requests.length}）</div>` + s.requests.map(r => _t`
+        <div class="friend-card"><div><b>${raw(r.name)}</b><small>ID ${esc(r.code)}</small></div>
           <div class="friend-keys"><button class="pill-btn ok" data-fyes="${esc(r.uid)}">同意</button><button class="pill-btn" data-fno="${esc(r.uid)}">拒绝</button></div></div>`).join('') : ''}
       <div class="social-sub">我的好友（${s.friends.length}）</div>
-      ${s.friends.length ? s.friends.map(f => `
-        <div class="friend-card"><div><b>${esc(f.name)}</b><small>ID ${esc(f.code)}${f.rep !== undefined ? ` · ⭐ ${f.rep}` : ''}</small></div>
+      ${s.friends.length ? s.friends.map(f => _t`
+        <div class="friend-card"><div><b>${raw(f.name)}</b><small>ID ${esc(f.code)}${f.rep !== undefined ? ` · ⭐ ${f.rep}` : ''}</small></div>
           <div class="friend-keys"><button class="pill-btn ok" data-fgo="${esc(f.uid)}">拜访餐厅</button><button class="pill-btn danger" data-fdel="${esc(f.uid)}">删除</button></div></div>`).join('')
-        : '<div class="social-empty">还没有好友。输入 ID 申请，或在逛街时向店主申请。</div>'}
-      ${s.sent.length ? `<div class="social-note">已送出 ${s.sent.length} 个申请，等待对方同意。</div>` : ''}`;
+        : _t('<div class="social-empty">还没有好友。输入 ID 申请，或在逛街时向店主申请。</div>')}
+      ${s.sent.length ? _t`<div class="social-note">已送出 ${s.sent.length} 个申请，等待对方同意。</div>` : ''}`;
     $('copyMyId').onclick = () => {
       const id = myCode();
-      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(id).then(() => G.toast('已复制 ID ' + id)).catch(() => G.toast('ID：' + id));
-      else G.toast('ID：' + id);
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(id).then(() => G.toast(_t('已复制 ID ') + id)).catch(() => G.toast(_t('ID：') + id));
+      else G.toast(_t('ID：') + id);
     };
     $('friendAdd').onclick = () => addById($('friendIdInput').value);
     document.querySelectorAll('[data-fyes]').forEach(b => b.onclick = () => answer(b.dataset.fyes, true));
@@ -436,14 +442,14 @@
     const shop = visiting;
     if (!shop) { closeModal(); return; }
     const s = S();
-    $('socialTitle').textContent = `🍽️ ${shop.name} 的菜单`;
+    $('socialTitle').textContent = _t`🍽️ ${shop.name} 的菜单`;
     $('socialTabs').innerHTML = '';
     if (reviewing) {
       const r = reviewing;
-      $('socialBody').innerHTML = `
+      $('socialBody').innerHTML = _t`
         <div class="account-card highlight">
           <div>你吃了「${esc(r.dish.name)}」，支付 ${G.COIN}${r.dish.price}。</div>
-          ${r.learned ? `<div class="learned">💡 你领悟了这道菜的菜谱！已加入你的菜单。</div>` : ''}
+          ${r.learned ? _t`<div class="learned">💡 你领悟了这道菜的菜谱！已加入你的菜单。</div>` : ''}
           <textarea id="reviewText" maxlength="${R.reviewMax}" rows="3" placeholder="写一句评价给店主（最多 ${R.reviewMax} 字）"></textarea>
           <div class="friend-keys"><button class="pill-btn ok" id="reviewSend">送出评价</button><button class="pill-btn" id="reviewSkip">不写了</button></div>
         </div>`;
@@ -451,11 +457,11 @@
       $('reviewSkip').onclick = () => sendReview('');
       return;
     }
-    $('socialBody').innerHTML = shop.menu.length ? `<div class="social-note">你有 ${G.COIN}${G.state.gold}。同一道菜吃得够多，有机会领悟它的菜谱。</div>` + shop.menu.map(d => {
+    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.state.gold}。同一道菜吃得够多，有机会领悟它的菜谱。</div>` + shop.menu.map(d => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
-      return `<div class="friend-card"><div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? ' · 已领悟' : ''}</small></div>
+      return _t`<div class="friend-card"><div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
-    }).join('') : '<div class="social-empty">这家店今天没有上架的菜。</div>';
+    }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     document.querySelectorAll('[data-order]').forEach(b => b.onclick = () => order(shop.menu.find(d => d.id === b.dataset.order)));
   }
 
@@ -469,7 +475,7 @@
 
   $('btnMail').onclick = () => openView('mail');
   $('btnStroll').onclick = stroll;
-  $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast('请先登录 Google 游戏账户');
+  $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast(_t('请先登录 Google 游戏账户'));
   $('closeSocial').onclick = closeModal;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) closeModal(); };
 

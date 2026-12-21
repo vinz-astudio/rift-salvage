@@ -1,3 +1,4 @@
+var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
   getAuth,
@@ -107,6 +108,8 @@ const RiftCloud = {
       if (payload.shop) await setDoc(doc(db, 'shops', u.uid), { ...payload.shop, uid: u.uid, at: now }).catch(err => { this.shopError = err?.message || String(err); });
       lastPushTs = now;
       this.lastSyncAt = now;
+      // The game remembers which account copy this device wrote last.
+      window.dispatchEvent(new CustomEvent('rift-cloud-pushed', { detail: { uid: u.uid, at: now } }));
       this.status = 'synced';
       emit();
       return true;
@@ -185,7 +188,7 @@ RiftCloud.social = {
     return snap.exists() ? { id: snap.id, ...snap.data() } : null;
   },
   async send(toUid, msg) {
-    const u = me(); if (!u) throw new Error('未登录游戏账户');
+    const u = me(); if (!u) throw new Error(_t('未登录游戏账户'));
     await addDoc(collection(db, 'inbox', toUid, 'msgs'), { ...msg, from: u.uid, at: Date.now() });
   },
   // The game copies new messages into the save, then drops them here.

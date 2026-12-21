@@ -8,7 +8,7 @@ function run({ full = 956, inner = 956, page = 894, top = 0, bottom = 0, app = t
     getComputedStyle: () => ({ paddingTop: top + 'px', paddingBottom: bottom + 'px' }),
     document: { title: 'x · PWA v1', activeElement: typing ? { tagName: 'INPUT', type: 'number' } : null, documentElement: { classList: { toggle: (k, v) => { cls[k] = v; } }, style: { setProperty: (k, v) => { css[k] = v; }, removeProperty: k => { delete css[k]; } } }, body: { appendChild() {} },
       createElement: () => ({ style: {}, remove() {}, getBoundingClientRect: () => ({ height: page }) }) } });
-  vm.runInContext(src.slice(a, b) + 'fitScreen(); globalThis.text = screenFit.text;', c);
+  vm.runInContext(src.split('\n')[0] + '\n' + src.slice(a, b) + 'fitScreen(); globalThis.text = screenFit.text;', c);
   return [css['--app-h'], css['--safe-top'], css['--safe-bot'], !!cls.fill, c.text].join('|');
 }
 assert.equal(run({}), '956px|71px|24px|true|PWA v1 · 屏幕 956 · 画面 956 · 版面 894 · 上 0 · 下 0 · 补满开启');   // the reported phone

@@ -145,7 +145,7 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
   padding: 10px 10px 0; gap: 6px;
 }
 .ar-lv-pill {
-  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  white-space: nowrap; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
   background: rgba(14,18,28,0.85); border: 1px solid rgba(176,140,255,0.5); color: #e4d4ff;
 }
 .ar-streak-strip {
@@ -1140,3 +1140,64 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   border: 1px solid rgba(255,255,255,0.25);
 }
 
+/* Language choice */
+.lang-switch{display:inline-flex;border:2px solid #6b4a2e;border-radius:999px;overflow:hidden;background:rgba(0,0,0,.35)}
+.lang-switch button{border:0;background:none;color:#e8d9bf;font:inherit;font-size:13px;font-weight:800;padding:6px 12px;min-height:32px}
+.lang-switch button.on{background:var(--amber);color:#2a1a0e}
+.cover-lang{margin-top:6px;display:flex;justify-content:center}
+#settingsLang{margin-left:auto;margin-right:8px}
+.lang-sheet{max-width:340px;height:auto}
+#langBody{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 8px}
+#langBody .lang-switch button{font-size:16px;padding:10px 20px;min-height:44px}
+.lang-note{font-size:13px;color:var(--muted);text-align:center}
+/* English words are wider than two Chinese characters: size the build tabs to their words. */
+html[lang="en"] .build-tabs{grid-auto-columns:minmax(max-content,1fr)}
+html[lang="en"] .build-tabs .subtab-btn{font-size:11px;padding:0 3px;letter-spacing:-.2px}
+/* Testing tools show only with ?gm=1 (see GM_ON in app.js). */
+html:not(.gm) .gm-only{display:none !important}
+/* Diner vault */
+.vault-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.vault-head select{background:#090d16;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
+.vault-search{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#090d16;color:var(--text);font-size:14px}
+.vault-sec{margin-top:8px}
+.vault-sec .sub-head small{color:var(--muted);font-weight:600}
+.vault-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.vault-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;border-radius:10px;border:2px solid color-mix(in srgb,var(--tc) 70%,transparent);background:rgba(255,255,255,.04);color:var(--text);font:inherit;cursor:pointer;min-height:84px}
+.vault-card.on{background:rgba(255,182,72,.16);border-color:var(--amber)}
+.vault-ico{font-size:26px;line-height:1.1}
+.vault-name{font-size:12px;font-weight:800;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.vault-n{position:absolute;top:3px;right:5px;font-size:11px;font-weight:900;color:#ffe2ad}
+.vault-tag{position:absolute;top:3px;left:4px;font-size:11px}
+.vault-detail{margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--amber);background:rgba(16,22,36,.95);font-size:13px}
+.vault-detail p{margin:6px 0 0;color:var(--muted)}
+.vault-detail-head{display:flex;gap:8px;align-items:center}
+.vault-detail-head small{font-size:12px}
+.vault-empty{color:var(--muted);font-size:14px;padding:12px 4px}
+/* A trader visiting the diner */
+.trader-call{position:absolute;left:8px;right:8px;top:54px;z-index:6;padding:10px;border-radius:12px;border:2px solid var(--amber);background:rgba(16,22,36,.94);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.trader-head{display:flex;gap:10px;align-items:center}
+.trader-head small{display:block;color:var(--muted);font-size:12px}
+.trader-ico{font-size:30px}
+.trader-time{height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin:8px 0;overflow:hidden}
+.trader-time i{display:block;height:100%;background:var(--amber);transition:width 1s linear}
+.trader-keys{display:flex;gap:8px}
+.trader-keys .pill-btn{flex:1}
+/* Feature guide */
+.help-btn{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #6b4a2e;background:#f6d48a;color:#4a2c22;font:inherit;font-size:16px;font-weight:900;line-height:1;cursor:pointer;padding:0}
+.drawer-head .help-btn,.merchant-sheet .drawer-head .help-btn{margin-left:auto;margin-right:8px}
+.help-diner{position:absolute;left:8px;top:52px;z-index:4}
+.help-map{position:absolute;left:8px;bottom:8px;z-index:3}
+.building .help-diner,.visiting .help-diner{display:none}
+.build-info-row{display:flex;align-items:center;gap:6px}
+.build-info-row .build-info{flex:1;min-width:0}
+.adv-centre[hidden]{display:none !important}
+.help-sheet{max-width:430px}
+.help-title{font-size:16px;font-weight:900;color:var(--amber)}
+.help-shot{display:block;width:100%;max-height:46dvh;object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16}
+.help-lines{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.55;color:var(--text)}
+.help-lines li{margin-bottom:6px}
+.help-nav{display:flex;justify-content:space-between;gap:8px}
+.help-intro{font-size:13px;color:var(--muted);margin-bottom:8px}
+.help-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.help-card{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.help-card img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:6px;background:#090d16}

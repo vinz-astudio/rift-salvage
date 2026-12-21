@@ -1,0 +1,93 @@
+// Run from the game root: node tests/staff.cjs
+// Several chefs and waiters split the work: one order, table or guest per worker, one cook per stove,
+// one post per hired worker, a boss alone still works one job at a time, and the talent market reaches Lv.10 chefs.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const noop = () => {};
+const elements = {};
+const get = id => elements[id] ??= {
+  classList: { contains: () => false, toggle: noop, add: noop, remove: noop },
+  style: {}, dataset: {}, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop
+};
+const c = vm.createContext({
+  window: { addEventListener: noop }, navigator: { userAgent: '' },
+  document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null },
+  localStorage: { getItem: noop, setItem: noop }, setTimeout: noop, clearTimeout: noop, setInterval: noop,
+  requestAnimationFrame: noop, cancelAnimationFrame: noop, performance, console
+});
+for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
+  let src = fs.readFileSync(file + '.js', 'utf8');
+  if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, bossJob };
+  })();`);
+  vm.runInContext(src, c, { filename: file + '.js' });
+}
+const g = c.game, state = g.state;
+const same = (a, b, m) => assert.equal(JSON.stringify(a), JSON.stringify(b), m);
+const worker = (uid, role, skill) => ({ uid, role, name: uid, skill, onDuty: true, shiftMorning: true, shiftEvening: true, stamina: 100, mood: 100, loyalty: 100, wage: 1 });
+const order = (ticket, phase = 'cooking') => ({ uid: 900 + ticket, ticket, phase, arrived: true, methods: ['flame'], stages: [{ id: 'f_barrel_stove', end: 6 }],
+  cookDuration: 6, elapsed: 0, patienceSeconds: 9999, patienceMax: 100, patienceLeft: 100, custName: 'g' + ticket, dishName: 'soup', price: 10, deliverDuration: 2, eatDuration: 50 });
+
+// Two chefs, two waiters, two stoves of the same kind, three orders.
+state.layout = [{ uid: 1, id: 'f_counter', x: 3, y: 0 }, { uid: 2, id: 'f_barrel_stove', x: 0, y: 0 }, { uid: 3, id: 'f_barrel_stove', x: 1, y: 0 },
+  { uid: 4, id: 'f_scrap_table', x: 0, y: 2 }, { uid: 5, id: 'f_scrap_table', x: 2, y: 2 }, { uid: 6, id: 'f_scrap_table', x: 3, y: 2 }];
+state.staff = [worker('c1', 'chef', 4), worker('c2', 'chef', 9), worker('w1', 'waiter', 3), worker('w2', 'waiter', 3)];
+state.upgrades.seats = 6; state.queue = []; state.checkoutQueue = []; state.dirtyTables = [];
+state.seats = [order(1), order(2), order(3)];
+g.plan();
+const cooks = state.seats.map(s => s.cook);
+same(cooks.slice(0, 2).sort(), ['c1', 'c2'], 'the two oldest orders go to the two chefs');
+assert(!cooks[2], 'a third order waits: no third chef');
+assert.notEqual(state.seats[0].stove, state.seats[1].stove, 'each chef has a stove of their own');
+assert.equal(state.seats[1].cookSkill, 9, 'the dish remembers who cooked it');
+g.tick();
+assert(state.seats[0].elapsed > 0 && state.seats[1].elapsed > 0 && !state.seats[2].elapsed, 'two orders cook at the same time');
+
+// Ready dishes go to different waiters; free waiters clear different tables.
+for (let i = 0; i < 6; i++) g.tick();
+const carriers = state.seats.filter(s => s?.phase === 'delivering').map(s => s.carrier);
+assert.equal(carriers.length, 2); assert.notEqual(carriers[0], carriers[1], 'two waiters carry two different dishes');
+assert.equal(state.seats[2].cook && state.seats[2].phase, 'cooking', 'the third order gets a chef as soon as one is free');
+state.seats = [null, null, null, null]; state.dirtyTables = [0, 1, 2]; state.cleaners = {};
+g.plan();
+const cleaners = Object.values(state.cleaners);
+same(cleaners.slice().sort(), ['w1', 'w2'], 'each waiter clears a different table'); assert.equal(Object.keys(state.cleaners).length, 2);
+const t = g.tasks();
+assert.equal(t.w1.kind, 'clean'); assert.notEqual(t.w1.table, t.w2.table);
+g.tick();
+assert.equal(state.dirtyTables.length, 3, 'cleaning takes more than one second');
+for (let i = 0; i < 4; i++) g.tick();
+assert(state.dirtyTables.length <= 1, 'two tables are cleared at the same time');
+
+// Two new guests are greeted by two waiters.
+state.dirtyTables = []; state.cleaners = {};
+state.seats = [{ uid: 1, arrivedSeq: 1, phase: 'thinking', arrived: true, elapsed: 0, thinkDuration: 9 }, { uid: 2, arrivedSeq: 2, phase: 'thinking', arrived: true, elapsed: 0, thinkDuration: 9 }];
+g.plan();
+assert.notEqual(state.seats[0].greeter, state.seats[1].greeter); assert(state.seats[0].greeter && state.seats[1].greeter);
+
+// A boss alone still does one job at a time.
+state.staff = []; state.seats = [order(1), order(2)]; state.cleaners = {};
+g.plan();
+assert.equal(state.seats[0].cook, 'boss'); assert(!state.seats[1].cook);
+assert.equal(g.bossJob(), state.seats[0]);
+
+// Posts: one per hired worker of that role, at least one each.
+same(g.postRoles().map(r => r.id), ['boss', 'chef', 'waiter']);
+state.staff = [worker('c1', 'chef', 1), worker('c2', 'chef', 1), worker('w1', 'waiter', 1), worker('w2', 'waiter', 1), worker('w3', 'waiter', 1)];
+same(g.postRoles().map(r => r.id), ['boss', 'chef', 'chef2', 'waiter', 'waiter2', 'waiter3']);
+state.posts = { boss: null, chef: null, waiter: null, chef2: { x: 1, y: 1, rot: 0 }, chef3: { x: 2, y: 1, rot: 0 } };
+same(Object.keys(g.visiblePosts()), ['boss', 'chef', 'chef2', 'waiter', 'waiter2', 'waiter3'], 'posts beyond the hired count stay hidden');
+assert.equal(g.visiblePosts().chef2.x, 1);
+
+// Talent market: high reputation brings chefs up to the Lv.10 cap; waiters stay within Lv.5.
+let top = 0, low = 99, waiterTop = 0;
+for (let i = 0; i < 400; i++) {
+  top = Math.max(top, g.market('chef', 2000, i, new Set()).skill);
+  low = Math.min(low, g.market('chef', 0, i, new Set()).skill);
+  waiterTop = Math.max(waiterTop, g.market('waiter', 2000, i, new Set()).skill);
+}
+assert.equal(top, g.D.UPGRADES.chef.max, 'a famous diner can hire a Lv.10 chef'); assert(low <= 2); assert.equal(waiterTop, 5);
+// Guests never expect more than Lv.9 from the chef.
+assert(g.D.getExpectedChefSkill(1e6) + 1 <= 9);
+console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, posts, market');
