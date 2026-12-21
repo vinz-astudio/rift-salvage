@@ -539,7 +539,39 @@
   let camPending = false, camEpoch = 0, opening = null, suspended = false;
   const cameraWanted = () => mainMode === 'ar' && !document.hidden && !suspended && !activeMerchant && !openWindow && !$('accountModal').classList.contains('open');
   const usableStream = stream => stream?.getVideoTracks().some(t => t.readyState === 'live');
+  let cameraFrame=0;
+  function presentCamera(video,token) {
+    const surface=$('cameraSurface');
+    const ctx=surface.getContext('2d',{alpha:false});
+    if(!ctx) return; // Native video remains available if canvas is unavailable.
+    let last=-Infinity;
+    function draw(now) {
+      if(token!==camEpoch || !camActive) return;
+      cameraFrame=requestAnimationFrame(draw);
+      if(now-last<30 || video.readyState<2) return;
+      const ratio=Math.min(window.devicePixelRatio||1,2);
+      const w=Math.round(surface.clientWidth*ratio), h=Math.round(surface.clientHeight*ratio);
+      const vw=video.videoWidth, vh=video.videoHeight;
+      if(!w||!h||!vw||!vh)return;
+      if(surface.width!==w)surface.width=w;
+      if(surface.height!==h)surface.height=h;
+      // Draw the decoded pixels independently of the native video layer's size after resume.
+      const scale=Math.max(w/vw,h/vh);
+      const sw=Math.min(vw,w/scale), sh=Math.min(vh,h/scale);
+      try {
+        ctx.drawImage(video,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,w,h);
+        surface.classList.add('ready');
+        last=now;
+      } catch {
+        surface.classList.remove('ready');
+      }
+    }
+    draw(performance.now());
+  }
   function releaseStream() {
+    cancelAnimationFrame(cameraFrame);
+    cameraFrame=0;
+    $('cameraSurface').classList.remove('ready');
     const stream = camStream;
     camStream = null;
     $('camVideo').srcObject = null;
@@ -612,6 +644,7 @@
         if (token !== camEpoch || !cameraWanted()) return;
         if (ready) {
           camActive = true;
+          presentCamera(v,token);
           v.classList.add('active');
           refreshPreview();
           return;

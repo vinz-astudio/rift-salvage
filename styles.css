@@ -134,11 +134,12 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
   position: relative; flex: 1; min-height: 0; overflow: hidden; background: #090c12;
   display: flex; flex-direction: column; justify-content: space-between;
 }
-#camVideo {
+#camVideo, #cameraSurface {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   pointer-events: none; z-index: 0; opacity: 0; transition: opacity 0.25s ease;
 }
-#camVideo.active { opacity: 1; }
+#camVideo.active, #cameraSurface.ready { opacity: 1; }
+#cameraSurface { transition:none; }
 .ar-top-strip {
   position: relative; z-index: 5; display: flex; justify-content: space-between; align-items: center;
   padding: 10px 10px 0; gap: 6px;
@@ -999,7 +1000,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .stat-bar-fill { height: 100%; border-radius: 3px; }
 .shift-toggles { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 
-#camVideo{min-width:100%;min-height:100%;object-position:center;transform:translateZ(0)}
+#camVideo{object-position:center}
 .staging-row{flex-wrap:wrap}
 .staging-row .sil-grid{--rc:#ffb451;flex:none;padding:6px;background:#39273a;border-radius:8px}
 .staging-row .sil-cell:not(.e){width:15px;height:15px;background:var(--rc)}

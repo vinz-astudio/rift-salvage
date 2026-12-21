@@ -28,13 +28,42 @@ const c = vm.createContext({
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure','app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 const flush = async () => { for (let i = 0; i < 8; i++) await null; };
 const pass = async ms => { for (let t = 0; t < ms; t += 40) { now += 40; if (playing && !stalled) video.currentTime += .04; const q = timers; timers = []; q.forEach(f => f()); await flush(); } };
+const surface=get('cameraSurface');
+let pending=null, drawn=null;
+surface.clientWidth=440; surface.clientHeight=646;
+surface.getContext=()=>({drawImage(...args){drawn=args;}});
+c.requestAnimationFrame=fn=>{pending=fn;return 1};
+c.cancelAnimationFrame=()=>{pending=null};
+function assertFilled(){
+ assert(drawn,'missing full-size camera presentation');
+ const [source,x,y,w,h,dx,dy,dw,dh]=drawn;
+ assert.equal(source,video);
+ assert.deepEqual([dx,dy,dw,dh],[0,0,surface.width,surface.height]);
+ assert.equal(surface.width, surface.clientWidth);
+ assert.equal(surface.height,surface.clientHeight);
+ assert(Math.abs(w/h-dw/dh)<1e-6);
+ assert(Math.abs(x*2+w-video.videoWidth)<1e-5 && Math.abs(y*2+h-video.videoHeight)<1e-5);
+ assert(x>=-1e-6 && y>=-1e-6 && Math.min(x,y)<1e-6);
+}
 const go = async id => { get(id).onclick(); await flush(); };
 (async () => {
   await go('btnModeAR'); video.videoWidth = 640; video.videoHeight = 480; await pass(120);
   assert(!log.some(x => x.startsWith('show')), 'the small first picture must stay hidden');
   video.videoWidth = 1920; video.videoHeight = 1080; await pass(400);
   assert.deepEqual(log.filter(x => x.startsWith('show')), ['show 1920']);
-  for (let i = 0; i < 5; i++) { await go('btnModeRest'); assert.equal(track.enabled, false); assert.equal(track.readyState,'ended'); assert.equal(video.srcObject,null); await go('btnModeAR'); await pass(400); assert.equal(track.enabled, true); }
+  for(let i=0;i<5;i++){
+    await go('btnModeRest');
+    assert.equal(track.enabled,false); assert.equal(track.readyState,'ended');
+    assert.equal(video.srcObject,null); assert(!pending);
+    drawn=null;
+    await go('btnModeAR');
+    video.videoWidth=331;video.videoHeight=589;
+    await pass(400);assert.equal(track.enabled,true);assertFilled();
+    surface.clientHeight=680; video.videoWidth=1080;video.videoHeight=1920;
+    pending(now);assertFilled();
+    surface.clientHeight=646; video.videoWidth=1920;video.videoHeight=1080;
+    pending(now+50);assertFilled();
+  }
   assert.equal(asked,6,'one stream for each AR visit');
   assert.equal(log.filter(x => x.startsWith('show')).length, 6);
   await go('btnModeRest'); await go('btnModeAR'); await go('btnModeRest'); await pass(600);   // leaving while it opens
