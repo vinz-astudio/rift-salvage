@@ -60,15 +60,15 @@ assert(get('restExplorePane').innerHTML.includes('0.01'));
 roll(.99999);
 get('mainScanPad').onclick();
 assert(g.candidates.every(x=>x.tier===4));
-// Fees follow the reputation price cap and never touch materials.
+// Fixed fees never touch materials.
 const [fee4,fee5]=[4,5].map(lv=>D.getSpecialScanCost(lv,s.rep));
-assert.deepEqual([fee4,fee5],[200,530]);
+assert.deepEqual([fee4,fee5],[500,1000]);
 assert.equal(D.getSpecialScanCost(3,s.rep),0);
-assert(D.getSpecialScanCost(4,220)>fee4*5);
+for(const rep of [0,20,220,10000]) assert.deepEqual([4,5].map(lv=>D.getSpecialScanCost(lv,rep)),[500,1000]);
 get('stageBox').innerHTML='untouched';
 s.gold=fee4-1;get('scan4').onclick();
 assert.equal(get('stageBox').innerHTML,'untouched');
-s.gold=1000;
+s.gold=2000;
 assert.equal(new Set(g.candidates.map(x=>x.itemId)).size,3);
 assert.equal(s.vault.rotten_beef,15);
 const offered=g.candidates;
@@ -79,12 +79,12 @@ get('scanCancel').onclick();
 assert.equal(s.vault.rotten_beef,15);
 assert.equal(g.candidates,offered);
 assert(get('stageBox').innerHTML.includes('选择一个目标'));
-assert.equal(s.gold,1000);
-// A fee that moved while the card was open needs a new confirmation.
+assert.equal(s.gold,2000);
+// Reputation can change between opening the fee card and departure.
 get('scan4').onclick();
 s.rep+=20;
 get('scanGo').onclick();
-assert.equal(s.gold,1000);
+assert.equal(s.gold,1500);
 s.rep-=20;
 for(const lv of [4,5]){
   get('scan'+lv).onclick();
@@ -92,7 +92,7 @@ for(const lv of [4,5]){
   assert(g.candidates.every(x=>x.tier===5));
   assert.equal(new Set(g.candidates.map(x=>x.itemId)).size,3);
 }
-assert.equal(s.gold,1000-fee4-fee5);
+assert.equal(s.gold,0);
 assert.equal(s.vault.rotten_beef,15);
 g.startCapture(g.candidates[0]);
 for(let i=0;i<6;i++)g.hit();
@@ -319,6 +319,9 @@ console.log('Special fees and defeat losses passed');
   b.get('scan4').onclick();assert(card());b.get('feeAgree').checked=true;b.get('scanCancel').onclick();
   b.get('scan4').onclick();assert(card(),'cancel must not agree');b.get('scanGo').onclick();
   let gold=t.gold;b.get('scan5').onclick();assert(!card());assert.equal(t.gold,gold-fee(5));
+  gold=t.gold=15000;
+  for(let i=0;i<10;i++){b.get('scan4').onclick();b.get('scan5').onclick();}
+  assert.equal(t.gold,0,'ten paired repeat scans cost 15,000');
   gold=t.gold=fee(4)-1;b.get('scan4').onclick();assert.equal(t.gold,gold);
   t.gold=1e5;vm.runInContext('Date=RealDate',b.c);day('2026-12-22T00:01:00');b.get('scan4').onclick();assert(card(),'a new day asks again');assert.equal(t.gold,1e5);
 }

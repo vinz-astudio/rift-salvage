@@ -291,7 +291,7 @@
   }
   function specialScan(level) {
     if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
-    const cost = D.getSpecialScanCost(level, state.rep);
+    const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) { toast('金币不足，Lv.' + level + ' 探索需要 ' + cost + ' 金币'); return; }
     if (state.feeAgreed === todayKey()) { runScan(level); toast('花费 ' + cost + ' 金币'); return; }
     // A native confirm() suspends the page and freezes the live camera on iPhone.
@@ -304,8 +304,8 @@
       </div>`;
     $('scanGo').onclick = () => {
       // The restaurant keeps trading while this card is open.
-      if (D.getSpecialScanCost(level, state.rep) !== cost || state.gold < cost) {
-        toast('费用或金币已变化，请重新确认');
+      if (state.gold < cost) {
+        toast('金币不足，请重新确认');
         return specialScan(level);
       }
       if ($('feeAgree').checked) state.feeAgreed = todayKey();
@@ -646,7 +646,7 @@
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
     if (settleStaging()) return;
     const lvDef = D.getExploreLevelDef(level);
-    const cost = D.getSpecialScanCost(level, state.rep);
+    const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) return;
     const signal = preview || stableSignal(null, readSignal());
     preview = null;
@@ -2472,7 +2472,7 @@
         <div style="font-size:12px;color:var(--muted);">常规捕获领悟 UR 菜谱概率：<b>${(cur.urRate * 100).toFixed(1)}%</b>（保底进度 ${state.urPity || 0}/40）</div>
         ${next ? `<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${COIN}${next.licenseCost}）</button>` : `<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
       </div>
-      <p class="exp-note">常规探索最高三级。满级后，四级每次花费 ${D.getSpecialScanCost(4, state.rep)} 金币，五级 ${D.getSpecialScanCost(5, state.rep)} 金币。费用随名声上升，出发前可确认。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
+      <p class="exp-note">常规探索最高三级。满级后，四级每次花费 ${D.getSpecialScanCost(4)} 金币，五级 ${D.getSpecialScanCost(5)} 金币。费用固定，不随名声变化。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
       <div class="exp-table"><table class="prob-table">
         <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${l.probs.map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
@@ -2771,7 +2771,7 @@
     if ($('repTop')) $('repTop').textContent = `${state.rep}`;
     $('specialScans').hidden = state.exploreLv < 3;
     for (const lv of [4, 5]) {
-      const label = ['四','五'][lv - 4] + '级探索 · ' + D.getSpecialScanCost(lv, state.rep) + ' 金币';
+      const label = ['四','五'][lv - 4] + '级探索 · ' + D.getSpecialScanCost(lv) + ' 金币';
       if ($('scan' + lv).textContent !== label) $('scan' + lv).textContent = label;
     }
     const scanLabel = '🔭 常规探索 · Lv.' + state.exploreLv;
