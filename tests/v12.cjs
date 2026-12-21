@@ -73,7 +73,7 @@ for(let i=1;i<=5;i++){
 }
 for(let i=0;i<5;i++)assert.equal(g.encounter(1,.99),'item');
 assert.equal(g.encounter(1,.99),'chest');
-assert.equal(g.encounter(1,.25),'story');
+assert.equal(g.encounter(1,.25),'merchant');
 b.roll(.1);
 s.arResonance=5;
 g.runScan(1);

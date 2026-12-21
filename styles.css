@@ -323,11 +323,11 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .loot-row .ico { font-size: 28px; }
 .loot-row .info { flex: 1; min-width: 0; font-size: 14px; }
 .loot-row .sub { font-size: 13px; color: var(--muted); }
-.loot-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.loot-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
 
 /* Prominent Primary SCAN Button + Bottom Dock */
 .bottom-dock {
-  flex-shrink: 0; z-index: 25;
+  position: relative; flex-shrink: 0; z-index: 25;
   padding: 8px 10px calc(10px + var(--safe-bot));
   background: #0b0f18; border-top: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 6px;
@@ -1079,3 +1079,19 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .social-note,.social-empty{font-size:12px;color:var(--muted);padding:4px 2px}
 .social-empty{text-align:center;padding:18px 6px}
 .learned{color:#ffe066;font-weight:900}
+
+/* AR settlement overlay: covers everything except .bottom-dock (z-index: 25) */
+#app.ar-settling .stage {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 24;
+  background: rgba(9, 12, 18, 0.80);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  padding: calc(16px + var(--safe-top)) 14px calc(128px + var(--safe-bot));
+  justify-content: center;
+  overflow-y: auto;
+}
+.settle-card { display: flex; flex-direction: column; gap: 10px; }
+.settle-card .settle-foot { order: 99; }
+.loot-actions .pill-btn { width: 100%; }

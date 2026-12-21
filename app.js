@@ -293,7 +293,7 @@
     }
     state.exploreXp += xp;
     cue('loot');
-    finishAmbush('击退' + target.enemy.name + ' · 探索经验 +' + xp + (pace === 'fast' ? ' · 极速战利品' : ''));
+    finishAmbush('击退' + target.enemy.name + ' · 探索经验 +' + xp + (pace === 'fast' ? ' · 极速战利品' : ''), true);
     const card = $('stageBox').firstElementChild;
     for (const d of drops) {
       const item = D.ITEMS[d.id];
@@ -341,19 +341,31 @@
       finishAmbush('已逃离 · ' + now.text);
     };
   }
-  function finishAmbush(message) {
+  function setArSettling(on) {
+    if ($('app')?.classList) $('app').classList.toggle('ar-settling', !!on);
+  }
+  function finishAmbush(message, isWin = false) {
     state.ambush = null;
     activeTarget = null;
-    mode = 'idle';
-    saveState(); updateHUD(); setScanPadVisible(true);
-    $('stageBox').innerHTML = '<div class="exp-event"></div>';
-    const resultCard = $('stageBox').firstElementChild;
-    resultCard.textContent = message;
-    setTimeout(() => {
-      if (mode === 'idle' && resultCard === $('stageBox').firstElementChild) restoreExploration();
-    }, 2500);
+    mode = 'loot';
+    saveState(); updateHUD(); setScanPadVisible(false); setArSettling(true);
+    $('stageBox').innerHTML = `
+      <div class="loot-card settle-card" style="--rc:${isWin ? '#64d2a3' : '#e67665'}">
+        <div class="loot-head">
+          <div class="loot-title" id="ambushTitle"></div>
+          <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
+        </div>
+        <div class="loot-actions settle-foot">
+          <button class="pill-btn on" id="btnConfirmLoot">${isWin ? '✓ 确认收获' : '✓ 确认'}</button>
+        </div>
+      </div>`;
+    const titleEl = $('ambushTitle');
+    if (titleEl) titleEl.textContent = message;
+    if ($('btnCloseLoot')) $('btnCloseLoot').onclick = () => restoreExploration();
+    if ($('btnConfirmLoot')) $('btnConfirmLoot').onclick = () => restoreExploration();
   }
   function restoreExploration() {
+    setArSettling(false);
     cancelAnimationFrame(capRaf);
     cancelAnimationFrame(holeRaf);
     activeTarget = null;
@@ -373,7 +385,7 @@
     $('stageBox').innerHTML = '<div class="scan-hint">对准环境，点击下方「🔭 扫描」探测裂隙</div>';
   }
   function specialScan(level) {
-    if (state.exploreLv < 3 || state.ambush || ['burst','story','capture'].includes(mode) || settleStaging()) return;
+    if (state.exploreLv < 3 || state.ambush || ['burst','capture'].includes(mode) || settleStaging()) return;
     const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) { toast('金币不足，Lv.' + level + ' 探索需要 ' + cost + ' 金币'); return; }
     if (state.feeAgreed === todayKey()) { runScan(level); toast('花费 ' + cost + ' 金币'); return; }
@@ -753,27 +765,8 @@
       return 'chest';
     }
     state.chestMisses = (state.chestMisses || 0) + 1;
-    if (roll < .35) return 'story';
-    if (roll < .45) return 'merchant';
-    return roll < .45 + D.getExploreLevelDef(level).attack ? 'ambush' : 'item';
-  }
-  function storyEvent() {
-    const tales = [
-      ['雨棚下的客人','你借给旅人一把伞。傍晚，伞柄上多了一袋零钱。',80,0],
-      ['走失的邮差','你替邮差指了路。他把餐厅画进了旅行地图。',0,2],
-      ['漏气的背包','风把背包吹进铁丝网，修补匠替你缝好了破口。',-18,0],
-      ['乌鸦集市','乌鸦叼走一枚亮片，飞回来时丢下一把金币。',45,0],
-      ['旧城误报','广播把你的餐厅报成了废铁收购站，几位客人白跑了一趟。',0,-1],
-      ['末班车','你赶上最后一班荒原巴士，售票机居然还在工作。',-12,0]
-    ];
-    const [title,body,g,r] = tales[Math.floor(Math.random()*tales.length)];
-    const delta = Math.max(g || r, -(g ? state.gold : state.rep));
-    if (g) state.gold += delta; else state.rep += delta;
-    const result = (g ? '金币 ' : '名声 ') + (delta>0?'+':'') + delta;
-    pushEvent(title+' · '+result); saveState(); updateHUD();
-    mode='story'; setScanPadVisible(false);
-    $('stageBox').innerHTML='<div class="exp-event"><strong>✦ '+title+'</strong><p>'+body+'</p><b>'+result+'</b></div>';
-    setTimeout(()=>{ if(mode==='story') restoreExploration(); },3400);
+    if (roll < .30) return 'merchant';
+    return roll >= .45 && roll < .45 + D.getExploreLevelDef(level).attack ? 'ambush' : 'item';
   }
 
   function scanOdds(level, feat) {
@@ -976,7 +969,7 @@
   }
 
   function runScan(level = state.exploreLv) {
-    if (['burst','story','capture'].includes(mode) || state.ambush) return;
+    if (['burst','capture'].includes(mode) || state.ambush) return;
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
     if (settleStaging()) return;
     const lvDef = D.getExploreLevelDef(level);
@@ -1256,7 +1249,8 @@
     cue('loot'); impact([35, 35, 70]);
     saveState(); updateHUD();
     mode = 'loot';
-    setScanPadVisible(true);
+    setScanPadVisible(false);
+    setArSettling(true);
     $('stageBox').innerHTML = `
       <div class="loot-card" style="--rc:${target.tInfo.color}">
         <div class="loot-head">
@@ -1270,13 +1264,11 @@
         }).join('')}
         ${furnDrop ? `<div class="loot-row"><div class="ico">${furnitureIcon(furnDrop)}</div><div class="info"><b>家具图纸/成品：${furnDrop.name} ×1</b><div class="sub">已存入餐厅布置库存</div></div></div>` : ''}
         <div class="loot-actions">
-          <button class="pill-btn on" id="openBagFromLoot">🎒 打开收纳箱</button>
-          <button class="pill-btn" id="btnDismissLoot">继续探索</button>
+          <button class="pill-btn on" id="btnConfirmLoot">✓ 确认收获</button>
         </div>
       </div>`;
     $('btnCloseLoot').onclick = () => restoreExploration();
-    $('btnDismissLoot').onclick = () => restoreExploration();
-    $('openBagFromLoot').onclick = () => openDrawer('bag');
+    $('btnConfirmLoot').onclick = () => restoreExploration();
     if (overflowed) settleStaging();
   }
 
@@ -1296,7 +1288,6 @@
     }
     if ($('stageBox')) $('stageBox').classList.remove('ar-bottom-dock');
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
-    if (hole.kind === 'story') { storyEvent(); updateLensHud(); return; }
     if (hole.kind === 'ambush') {
       state.ambush = { level: hole.level, enemy: Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3 };
       saveState();
@@ -1774,7 +1765,8 @@
 
     saveState(); updateHUD();
     mode = 'loot';
-    setScanPadVisible(true);
+    setScanPadVisible(false);
+    setArSettling(true);
 
     const bonusDef = D.ITEMS[bonusId];
     $('stageBox').innerHTML = `
@@ -1799,17 +1791,12 @@
           </div>
         </div>
         <div class="loot-actions">
-          <button class="pill-btn on" id="openBagFromLoot">🎒 打开收纳箱</button>
-          <button class="pill-btn" id="btnDismissLoot">常规探索</button>
+          <button class="pill-btn on" id="btnConfirmLoot">✓ 确认收获</button>
         </div>
       </div>
     `;
-    $('btnCloseLoot').onclick = () => {
-      mode = 'idle';
-      $('stageBox').innerHTML = `<div class="scan-hint">对准现实环境，点击下方「🔭 探索」扫描物资或旅商</div>`;
-    };
-    $('btnDismissLoot').onclick = () => runScan();
-    $('openBagFromLoot').onclick = () => openDrawer('bag');
+    $('btnCloseLoot').onclick = () => restoreExploration();
+    $('btnConfirmLoot').onclick = () => restoreExploration();
     if (r1.overflowed + r2.overflowed > 0) settleStaging();
   }
 

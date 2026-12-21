@@ -130,6 +130,8 @@ assert(s.ambush); // Purple difficulty needs six hits.
 g.hit();g.hit();
 assert.equal(s.exploreXp,xp+16);
 assert.equal(s.ambush,null);
+assert(get('scanBar').hidden);
+get('btnConfirmLoot').onclick();
 assert(!get('scanBar').hidden);
 db.rift_bistro_v7=JSON.stringify({...s,exploreLv:10});
 const legacy=boot().state;
@@ -178,7 +180,7 @@ function defeat(enemy,level,random){
   assert(get('stageBox').innerHTML.includes('落败损失'));
   get('fight').onclick();roll(random);for(let i=0;i<3;i++)g.miss();
   assert.equal(s.ambush,null);
-  return get('stageBox').firstElementChild.textContent;
+  return get('ambushTitle').textContent || get('stageBox').firstElementChild.textContent;
 }
 {
   const {gold,items}=D.getDefeatLoss(5,s.rep);
