@@ -1,7 +1,7 @@
 // Run from the game root: node tests/screen.cjs
 // Page height and insets for the measured iPhone case, normal phones and browsers.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
-const src = fs.readFileSync('app.js', 'utf8'), a = src.indexOf('  const screenFit ='), b = src.indexOf('  fitScreen();\n');
+const src = fs.readFileSync('app.js', 'utf8').replace(/\r\n/g, '\n'), a = src.indexOf('  const screenFit ='), b = src.indexOf('  fitScreen();\n');
 function run({ full = 956, inner = 956, page = 894, top = 0, bottom = 0, app = true, ua = 'iPhone', wide = 440, off = false, typing = false }) {
   const css = {}, cls = {};
   const c = vm.createContext({ window: {}, navigator: { userAgent: ua, standalone: app }, screen: { height: full }, innerHeight: inner, innerWidth: wide, localStorage: { getItem: () => off ? 'off' : null },
