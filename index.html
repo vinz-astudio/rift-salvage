@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.1</title>
+  <title>废土次元餐厅 · PWA v13.2</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.1" />
+  <link rel="stylesheet" href="./styles.css?v=13.2" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -151,12 +151,12 @@
             <button class="subtab-btn active" data-rtab="menu">菜单定价</button>
             <button class="subtab-btn" data-rtab="staff">人才招聘</button>
             <button class="subtab-btn" data-rtab="upg">餐厅升级</button>
-            <button class="subtab-btn" data-rtab="explore">探索执照</button>
+            <button class="subtab-btn" data-rtab="market">材料市场</button>
           </div>
           <div id="restMenuPane"></div>
           <div id="restStaffPane" style="display:none;"></div>
           <div id="restUpgPane" style="display:none;"></div>
-          <div id="restExplorePane" style="display:none;"></div>
+          <div id="restMarketPane" style="display:none;"></div>
         </div>
 
         <!-- TAB 3: Workshop (18 Utensils + 18 Furniture + Vault) -->
@@ -191,6 +191,9 @@
         <div class="drawer-scroll" id="tabTrip" style="display:none;"></div>
         <div class="drawer-scroll" id="tabDaily" style="display:none;">
           <div id="dailyBody"></div>
+        </div>
+        <div class="drawer-scroll" id="tabExplore" style="display:none;">
+          <div id="restExplorePane"></div>
         </div>
 
       </div>
@@ -277,13 +280,13 @@
     </div>
   </div>
 
-  <script src="./data.js?v=13.1"></script>
-  <script src="./items-extra.js?v=13.1"></script>
-  <script src="./recipes-ur.js?v=13.1"></script>
-  <script src="./iso-scene.js?v=13.1"></script>
-  <script src="./feedback.js?v=13.1"></script>
-  <script src="./adventure.js?v=13.1"></script>
-  <script type="module" src="./cloud-sync.js?v=13.1"></script>
-  <script src="./app.js?v=13.1"></script>
+  <script src="./data.js?v=13.2"></script>
+  <script src="./items-extra.js?v=13.2"></script>
+  <script src="./recipes-ur.js?v=13.2"></script>
+  <script src="./iso-scene.js?v=13.2"></script>
+  <script src="./feedback.js?v=13.2"></script>
+  <script src="./adventure.js?v=13.2"></script>
+  <script type="module" src="./cloud-sync.js?v=13.2"></script>
+  <script src="./app.js?v=13.2"></script>
 </body>
 </html>

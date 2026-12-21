@@ -90,6 +90,12 @@
     lastStaffMin: 0,
     events: [],
     autoGatherSec: 0,
+    market: {
+      hourIdx: -1,
+      offers: [],
+      autoBuy: { enabled: false, recipeIds: [] },
+      lastAutoLog: ''
+    },
     adv: window.RIFT_ADVENTURE.fresh(),   // map adventure: seed, place, trip
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: MAX_ENERGY,
@@ -456,6 +462,10 @@
       parsed.layout.forEach((n, i) => { if (n.uid === undefined) n.uid = 'old' + i; });
       if (!parsed.daily || typeof parsed.daily !== 'object') parsed.daily = { date: '', quests: [] };
       if (!Array.isArray(parsed.events)) parsed.events = [];
+      if (!parsed.market || typeof parsed.market !== 'object') parsed.market = { hourIdx: -1, offers: [], autoBuy: { enabled: false, recipeIds: [] }, lastAutoLog: '' };
+      if (!Array.isArray(parsed.market.offers)) parsed.market.offers = [];
+      if (!parsed.market.autoBuy || typeof parsed.market.autoBuy !== 'object') parsed.market.autoBuy = { enabled: false, recipeIds: [] };
+      if (!Array.isArray(parsed.market.autoBuy.recipeIds)) parsed.market.autoBuy.recipeIds = [];
       parsed.upgrades = Object.assign({ chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 }, parsed.upgrades || {});
       return normalizeExplore(parsed);
     } catch { return defaultState(); }
@@ -3244,6 +3254,8 @@
       changed = true;
     }
 
+    if (refreshMaterialMarket()) changed = true;
+
     if (changed && !away) {
       saveState();
       updateHUD();
@@ -3252,21 +3264,90 @@
           // Replacing a focused price field closes the phone keyboard and drops the typed value.
           if (!document.activeElement?.matches('[data-price-dish]')) renderRestaurantMenu();
         }
+        else if (activeMainTab === 'rest' && activeRestTab === 'market') renderMaterialMarket();
         else if (activeMainTab === 'lab' && lab.phase === 'step' && !lab.stepDraft.heating) renderLab();
         else if (activeMainTab === 'shop' && activeShopTab === 'vault') renderWorkshop();
       }
+    } else if (!away && $('drawer').classList.contains('open') && activeMainTab === 'rest' && activeRestTab === 'market' && $('marketCountdown')) {
+      $('marketCountdown').textContent = formatMMSS(getMarketTimeLeft().leftSec);
     }
+  }
+
+  const hasHiredChef = () => (state.staff || []).some(e => e.role === 'chef');
+  function getMarketTimeLeft(nowMs = Date.now()) {
+    return {
+      hourIdx: Math.floor(nowMs / 3600000),
+      leftSec: 3600 - Math.floor((nowMs % 3600000) / 1000)
+    };
+  }
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function getAutoBuyDishes() {
+    const ids = (state.market?.autoBuy?.recipeIds || []).map(String);
+    if (ids.length > 0) return state.dishes.filter(d => ids.includes(String(d.id)));
+    return state.dishes.filter(d => state.menu[d.id]?.active);
+  }
+  function runChefMarketAutoBuy() {
+    if (!hasHiredChef() || !state.market?.autoBuy?.enabled) return false;
+    const targets = getAutoBuyDishes();
+    if (!targets.length) return false;
+    const needMap = {};
+    for (const d of targets) {
+      for (const [id, qty] of Object.entries(d.materials || {})) {
+        needMap[id] = Math.min(30, (needMap[id] || 0) + (qty || 1) * 5);
+      }
+    }
+    let spent = 0;
+    const bought = [];
+    for (const offer of state.market.offers || []) {
+      if (offer.stock <= 0 || !needMap[offer.id]) continue;
+      const deficit = needMap[offer.id] - (state.vault[offer.id] || 0);
+      if (deficit <= 0) continue;
+      const buyQty = Math.min(offer.stock, deficit, Math.floor(state.gold / offer.price));
+      if (buyQty <= 0) continue;
+      state.gold -= buyQty * offer.price;
+      offer.stock -= buyQty;
+      state.vault[offer.id] = (state.vault[offer.id] || 0) + buyQty;
+      markDiscoveredItem(offer.id);
+      spent += buyQty * offer.price;
+      bought.push(`${D.ITEMS[offer.id].name}×${buyQty}`);
+    }
+    if (!bought.length) return false;
+    const nowTxt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    state.market.lastAutoLog = `最近自动采购（${nowTxt}）：${bought.join('、')}（共 ${spent} 金币）`;
+    pushEvent(`🧑‍🍳 厨师在材料市场自动采购：${bought.join('、')}（-${spent} 金币）`);
+    return true;
+  }
+  function refreshMaterialMarket(nowMs = Date.now()) {
+    const { hourIdx } = getMarketTimeLeft(nowMs);
+    if (!state.market) state.market = { hourIdx: -1, offers: [], autoBuy: { enabled: false, recipeIds: [] }, lastAutoLog: '' };
+    if (state.market.hourIdx === hourIdx && state.market.offers.length >= 10) return false;
+    const pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier < 4);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const count = 10 + Math.floor(Math.random() * 6);
+    state.market.hourIdx = hourIdx;
+    state.market.offers = pool.slice(0, count).map(id => {
+      const stock = 3 + Math.floor(Math.random() * 8);
+      return { id, price: D.getMerchantSellPrice(id, 2), stock, maxStock: stock };
+    });
+    if (hasHiredChef() && state.market.autoBuy?.enabled) runChefMarketAutoBuy();
+    return true;
   }
 
   function renderRestaurant() {
     $('restMenuPane').style.display = activeRestTab === 'menu' ? 'block' : 'none';
     $('restStaffPane').style.display = activeRestTab === 'staff' ? 'block' : 'none';
     $('restUpgPane').style.display = activeRestTab === 'upg' ? 'block' : 'none';
-    $('restExplorePane').style.display = activeRestTab === 'explore' ? 'block' : 'none';
+    $('restMarketPane').style.display = activeRestTab === 'market' ? 'block' : 'none';
     if (activeRestTab === 'menu') renderRestaurantMenu();
     else if (activeRestTab === 'staff') renderStaffPane();
     else if (activeRestTab === 'upg') renderRestaurantUpgrades();
-    else renderExploreLicense();
+    else renderMaterialMarket();
   }
 
   function renderStaffPane() {
@@ -3497,6 +3578,135 @@
         advanceDailyQuest('upgrade_any', 1);
         saveState(); updateHUD(); renderRestaurantUpgrades();
         toast(`${u.name} 升至 Lv.${lv + 1}！`);
+      };
+    });
+  }
+
+  function renderMaterialMarket() {
+    refreshMaterialMarket();
+    const pane = $('restMarketPane');
+    if (!pane) return;
+    const { leftSec } = getMarketTimeLeft();
+    const offers = state.market.offers || [];
+    const chefHired = hasHiredChef();
+    const autoCfg = state.market.autoBuy || { enabled: false, recipeIds: [] };
+    const selectedIds = (autoCfg.recipeIds || []).map(String);
+    const targetDishes = getAutoBuyDishes();
+    const neededSet = new Set();
+    for (const d of targetDishes) {
+      for (const id of Object.keys(d.materials || {})) neededSet.add(id);
+    }
+
+    let autoCardHtml = '';
+    if (!chefHired) {
+      autoCardHtml = `
+        <div class="account-card">
+          <div style="font-size:14px;font-weight:900;color:var(--muted);">🔒 厨师自动采购（未解锁）</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">在「人才招聘」额外聘请至少 1 位厨师后，可设置按菜谱在每小时市场刷新时自动购买所需食材。</div>
+        </div>
+      `;
+    } else {
+      const dishChips = state.dishes.length
+        ? state.dishes.map(d => {
+            const on = selectedIds.includes(String(d.id));
+            const activeFallback = selectedIds.length === 0 && !!state.menu[d.id]?.active;
+            return `<button class="pill-btn ${on || activeFallback ? 'on' : ''}" data-auto-recipe="${d.id}">${d.isUR ? '🌟 ' : ''}${d.name}${activeFallback ? ' (在售)' : ''}</button>`;
+          }).join('')
+        : `<span style="font-size:12px;color:var(--muted);">暂无菜谱，请先在「实验」研发或探索 UR 菜谱</span>`;
+      autoCardHtml = `
+        <div class="account-card highlight">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <b>🧑‍🍳 厨师按菜谱自动采购</b>
+            <button class="pill-btn ${autoCfg.enabled ? 'ok' : ''}" id="btnToggleMarketAuto">${autoCfg.enabled ? '🤖 自动采购：已开启' : '⏸ 自动采购：已关闭'}</button>
+          </div>
+          <div style="font-size:12px;color:var(--muted);">${selectedIds.length ? `已指定 ${selectedIds.length} 道菜谱（每刷新自动补至 5 份库存）` : '未指定时默认跟随全部「贩卖中」菜谱自动补货'}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">${dishChips}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${selectedIds.length ? '<button class="pill-btn" id="btnAutoAllActive">跟随全部在售</button>' : ''}
+            <button class="pill-btn amber" id="btnRunAutoBuyNow">🛒 立即按菜谱采购一次</button>
+          </div>
+          ${state.market.lastAutoLog ? `<div style="font-size:12px;color:#bdf2c5;">${state.market.lastAutoLog}</div>` : ''}
+        </div>
+      `;
+    }
+
+    const offerRows = offers.map((m, idx) => {
+      const def = D.ITEMS[m.id];
+      if (!def) return '';
+      const ti = D.TIERS[def.tier];
+      const inVault = state.vault[m.id] || 0;
+      const canBuy = m.stock > 0 && state.gold >= m.price;
+      const needBadge = neededSet.has(m.id) ? `<span style="font-size:11px;color:#9ef0aa;margin-left:4px;">📋 菜谱需要</span>` : '';
+      return `
+        <div class="card-row">
+          <div class="rec-ico">${def.ico}</div>
+          <div class="rec-info">
+            <div class="rec-title" style="color:${ti.color}">${def.name} <span style="font-size:12px;color:var(--muted);">(${ti.name})</span>${needBadge}</div>
+            <div class="rec-desc">单价 ${COIN}${m.price} · 余量 ${m.stock}/${m.maxStock} · 仓库余 ${inVault}</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="craft-btn" data-mkt-buy="${idx}" data-qty="1" ${canBuy ? '' : 'disabled'}>买1</button>
+            <button class="pill-btn amber" data-mkt-buy="${idx}" data-qty="all" ${canBuy ? '' : 'disabled'}>全买</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    pane.innerHTML = `
+      <div class="rep-box">
+        <span>🛒 <b>材料市场</b>（本轮 ${offers.length} 种）</span>
+        <span>⏱ 下次刷新：<b id="marketCountdown">${formatMMSS(leftSec)}</b></span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">每 1 小时随机刷新 10–15 种材料，购入后直接存入餐厅仓库。</div>
+      ${autoCardHtml}
+      <div class="card-list">${offerRows}</div>
+    `;
+
+    if ($('btnToggleMarketAuto')) {
+      $('btnToggleMarketAuto').onclick = () => {
+        state.market.autoBuy.enabled = !state.market.autoBuy.enabled;
+        if (state.market.autoBuy.enabled) runChefMarketAutoBuy();
+        saveState(); updateHUD(); renderMaterialMarket();
+      };
+    }
+    if ($('btnAutoAllActive')) {
+      $('btnAutoAllActive').onclick = () => {
+        state.market.autoBuy.recipeIds = [];
+        saveState(); renderMaterialMarket();
+      };
+    }
+    if ($('btnRunAutoBuyNow')) {
+      $('btnRunAutoBuyNow').onclick = () => {
+        if (!state.market.autoBuy.enabled) state.market.autoBuy.enabled = true;
+        const ok = runChefMarketAutoBuy();
+        saveState(); updateHUD(); renderMaterialMarket();
+        toast(ok ? '厨师已完成本轮按菜谱采购！' : '当前无需采购（库存充足、市场无货或金币不足）');
+      };
+    }
+    pane.querySelectorAll('[data-auto-recipe]').forEach(b => {
+      b.onclick = () => {
+        const id = String(b.dataset.autoRecipe);
+        const list = state.market.autoBuy.recipeIds.map(String);
+        const idx = list.indexOf(id);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(id);
+        state.market.autoBuy.recipeIds = list;
+        saveState(); renderMaterialMarket();
+      };
+    });
+    pane.querySelectorAll('[data-mkt-buy]').forEach(b => {
+      b.onclick = () => {
+        const m = offers[Number(b.dataset.mktBuy)];
+        if (!m || m.stock <= 0) return;
+        const want = b.dataset.qty === 'all' ? Math.min(m.stock, Math.floor(state.gold / m.price)) : 1;
+        if (want <= 0 || state.gold < m.price * want) { toast('金币不足'); return; }
+        state.gold -= m.price * want;
+        m.stock -= want;
+        state.vault[m.id] = (state.vault[m.id] || 0) + want;
+        markDiscoveredItem(m.id);
+        cue('coin');
+        saveState(); updateHUD(); renderMaterialMarket();
+        toast(`购入 ${D.ITEMS[m.id].name} ×${want}（已入餐厅仓库）`);
       };
     });
   }
@@ -4059,7 +4269,7 @@
       stopCamera(); cancelAnimationFrame(holeRaf);
       updateLensHud();
     }
-    $('drawerTitle').textContent = WINDOWS[tab][1];
+    $('drawerTitle').textContent = WINDOWS[tab] ? WINDOWS[tab][1] : '📜 探索执照';
     $('tabBag').style.display = tab === 'bag' ? 'block' : 'none';
     $('tabRest').style.display = tab === 'rest' ? 'block' : 'none';
     $('tabShop').style.display = tab === 'shop' ? 'block' : 'none';
@@ -4067,6 +4277,7 @@
     $('tabCodex').style.display = tab === 'codex' ? 'block' : 'none';
     $('tabDaily').style.display = tab === 'daily' ? 'block' : 'none';
     $('tabTrip').style.display = tab === 'trip' ? 'block' : 'none';
+    $('tabExplore').style.display = tab === 'explore' ? 'block' : 'none';
     if (tab === 'trip') adventure.renderTrip($('tabTrip'));
     if (tab === 'bag') renderBag();
     if (tab === 'rest') renderRestaurant();
@@ -4074,6 +4285,7 @@
     if (tab === 'lab') renderLab();
     if (tab === 'codex') renderCodex();
     if (tab === 'daily') renderDaily();
+    if (tab === 'explore') renderExploreLicense();
   }
 
   $('scan4').onclick = () => specialScan(4);
@@ -4084,11 +4296,7 @@
   $('btnModeAR').onclick = () => { if (adventure.busy()) { toast('先打完地图上的这一场'); return; } closeDrawer(); setMainMode('ar'); };
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('map'); };
   $('btnEditLayout').onclick = () => setBuildMode(true);
-  $('btnProbTable').onclick = () => {
-    activeRestTab = 'explore';
-    document.querySelectorAll('[data-rtab]').forEach(x => x.classList.toggle('active', x.dataset.rtab === 'explore'));
-    openDrawer('rest');
-  };
+  $('btnProbTable').onclick = () => openDrawer('explore');
   $('btnRetryCam').onclick = startCamera;
   for (const [tab, [id]] of Object.entries(WINDOWS)) $(id).onclick = () => openWindow === tab ? closeDrawer() : openDrawer(tab);
   $('closeDrawer').onclick = closeDrawer;
@@ -4510,7 +4718,7 @@
         queue: state.queue,
         checkoutQueue: state.checkoutQueue,
         receipts: receipts.filter(x=>x.until>Date.now()),
-        dayPhase: Math.floor(Date.now()/900000)%4,
+        dayPhase: (Date.now()%3600000)/900000-.5,
         front: state.front,
         staff: state.staff,
         hasFullStaff: hasFullStaff(),
@@ -4555,6 +4763,7 @@
 
   window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame };
   if (state.ambush) showAmbush();
+  refreshMaterialMarket();
   updateHUD();
   updateCoverAccountUI();
   runClock();
