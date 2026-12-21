@@ -399,6 +399,14 @@
       c.beginPath(); c.moveTo(x - 8, y - 3.5); c.lineTo(x, y + 9); c.lineTo(x + 8, y - 3.5); c.fill(); c.stroke();
       c.fillStyle = '#4a2c22'; c.fillText(text, cx, y - 14);
     }
+    // Still choosing: a small cloud with three dots that light up in turn.
+    function ponder(x, y) {
+      c.fillStyle = '#fff6e4'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3;
+      for (const [dx, dy, r] of [[-6, 9, 3.5], [-13, 0, 5]]) { c.beginPath(); c.ellipse(x + 10 + dx, y + dy, r, r, 0, 0, Math.PI * 2); c.fill(); c.stroke(); }
+      c.beginPath(); c.roundRect(x - 32, y - 40, 64, 34, 17); c.fill(); c.stroke();
+      for (let k = 0; k < 3; k++) { c.globalAlpha = Math.floor(t * 2.5) % 3 === k ? 1 : .35; c.fillStyle = '#4a2c22'; c.beginPath(); c.ellipse(x - 15 + k * 15, y - 23, 4.5, 4.5, 0, 0, Math.PI * 2); c.fill(); }
+      c.globalAlpha = 1;
+    }
     // Every walk starts and ends outside the area the player can drag to.
     const farLeft = k => ({ x: ROWS + k + (edge.left - TX) / A, y: ROWS + k }), farRight = k => ({ x: COLS + k, y: COLS + k - (edge.right - TX) / A });
     function sidewalk(fromLeft) {
@@ -555,9 +563,13 @@
           objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated, false, seated && seat.phase === 'eating') });
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
-            if (a.sat < 2.8 && seat.phase !== 'eating') orders.push([head.x, head.y - 134, seat.dishName]);
+            if (seat.phase === 'entering' && !seat.arrived) on.seated(i);
+            const waiting = seat.phase === 'cooking' || seat.phase === 'delivering';
+            if (waiting) a.said = (a.said || 0) + dt;                    // the call comes with the order, not with sitting down
+            if (waiting && a.said < 2.8) orders.push([head.x, head.y - 134, seat.dishName]);
+            if (seat.phase === 'thinking' && seat.elapsed > 0) labels.push(() => ponder(head.x, head.y - 124));
             if (seat.phase === 'eating') objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 6) });
-            else labels.push(() => {
+            else if (waiting) labels.push(() => {
               const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax))), x = head.x - 30, y = head.y - 126;
               c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x, y, 60, 12, 6); c.fill();
               c.fillStyle = pct < .3 ? '#ff7a6b' : seat.phase === 'delivering' ? '#ffc55d' : '#63d9c8';

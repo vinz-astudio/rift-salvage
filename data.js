@@ -437,6 +437,8 @@
     return 28 + Math.round(rep * 1.9);
   }
 
+  // How guests choose: share who order at once, share who come for one kind of food, and how often a missing wish ends the visit.
+  const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: '肉类', sea: '水产', plant: '菌植' } };
   // Seconds at the stove: one step takes 5, every further step 3 more. Chef level and equipment shorten it, down to 1.
   const cookBase = steps => 2 + 3 * steps;
   function getCookSeconds(steps, speedMult = 1) {
@@ -590,7 +592,7 @@
     FLOORS, WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
-    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getCookSeconds, getPatienceDrain, getSpecialScanCost, getDefeatLoss, getRepTitle,
+    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, getCookSeconds, getPatienceDrain, getSpecialScanCost, getDefeatLoss, getRepTitle,
     normalizeShape, rotateShape, flipShape, shapeBounds,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };

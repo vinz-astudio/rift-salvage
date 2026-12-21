@@ -1896,7 +1896,7 @@
   }
   // Only chef level and equipment shorten cooking.
   const kitchenSpeed = lb => Math.max(0.2, 1 - (state.upgrades.chef - 1) * 0.08 - lb.speedBonus);
-  // Time to walk in and sit down, longer in a larger diner. Cooking starts once the guest can order.
+  // Estimated time to walk in and sit down, longer in a larger diner.
   const walkInSeconds = () => Math.round(3.5 + .35 * (D.FLOORS[state.floor].cols + D.FLOORS[state.floor].rows - 7));
   function getTotalVesselsInVault() {
     let n = 0;
@@ -1936,6 +1936,37 @@
     if (seatPopups.length > 12) seatPopups.shift();
   }
 
+  const portionsOf = dish => {
+    const recipe = Object.entries(dish.materials || {});
+    return recipe.length ? Math.min(...recipe.map(([id, n]) => Math.floor((state.vault[id] || 0) / n))) : 0;
+  };
+  const hasFood = (dish, cat) => Object.keys(dish.materials || {}).some(id => D.ITEMS[id]?.cat === cat);
+  // The guest decides. A wish that is on the menu is ordered, one that is missing may end the visit. Food is taken only now.
+  function takeOrder(i, dishes, speedMult, coords) {
+    const s = state.seats[i], ready = dishes.filter(canCookDishFromVault);
+    if (!ready.length) {
+      pushSeatPopup(i, '卖完了…', '#d9c39a'); pushEvent(`🚶 ${s.custName} 想点餐，但食材用完了，离开了`);
+      return false;
+    }
+    const wished = s.wish ? ready.filter(d => hasFood(d, s.wish)) : ready;
+    if (!wished.length && Math.random() < D.GUESTS.leave) {
+      const name = D.GUESTS.names[s.wish];
+      pushSeatPopup(i, `想吃${name}…`, '#d9c39a'); pushEvent(`🚶 ${s.custName} 想吃${name}，菜单上没有，没点餐就离开了`);
+      return false;
+    }
+    const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
+    deductDishMaterials(dish);
+    const stove = coords.stoves[0] || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
+    Object.assign(s, {
+      dishName: dish.name, price: Math.max(1, Number((state.menu[dish.id] || {}).price) || 20),
+      edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
+      cookDuration: D.getCookSeconds(dish.steps, speedMult), drain: D.getPatienceDrain(dish.steps),
+      deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
+      eatDuration: 4 + Math.floor(Math.random() * 7)
+    });
+    return true;
+  }
+
   function stepRestaurantTick() {
     let changed = false;
     const activeDishes = getActiveMenuDishes();
@@ -1947,7 +1978,7 @@
     const vesselCount = getTotalVesselsInVault();
     const maxConcurrent = vesselCount > 0 ? Math.min(maxSeats, vesselCount) : 0;
 
-    // 1. Advance existing seats (entering -> cooking -> delivering -> eating)
+    // 1. Advance existing seats (entering -> thinking -> cooking -> delivering -> eating)
     const speedMult = kitchenSpeed(lb);
     const calm = Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus);
     for (let i = 0; i < state.seats.length; i++) {
@@ -1956,7 +1987,15 @@
       changed = true;
       s.elapsed += 1;
       if (s.phase === 'entering') {
-        if (s.elapsed >= (s.enterDuration || 2)) {
+        // The picture reports when the guest really sits. The time limit only serves while it is not on screen.
+        if (s.arrived || s.elapsed >= (s.enterDuration || 2) + 3) {
+          s.phase = 'thinking';
+          s.elapsed = 0;
+        }
+      } else if (s.phase === 'thinking') {
+        // Some know at once, some read the menu for a while. Nothing is cooked before the order.
+        if (s.elapsed > (s.thinkDuration || 0)) {
+          if (!s.dishName && !takeOrder(i, affordableDishes, speedMult, coords)) { state.seats[i] = null; continue; }
           s.phase = 'cooking';
           s.elapsed = 0;
         }
@@ -2023,45 +2062,31 @@
     // 2. Fill empty seats up to placed tables, vessel concurrency & reputation price gate
     if (affordableDishes.length > 0 && maxConcurrent > 0) {
       let occupied = state.seats.slice(0, maxSeats).filter(Boolean).length;
-      const stovePos = coords.stoves[0] || { x: 3, y: 1 };
-      for (let i = 0; i < maxSeats && occupied < maxConcurrent; i++) {
+      // Guests still choosing have taken nothing yet. Let in only as many as the stock can serve.
+      const portions = affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0);
+      let choosing = state.seats.filter(x => x && !x.dishName).length;
+      for (let i = 0; i < maxSeats && occupied < maxConcurrent && choosing < portions; i++) {
         if (state.seats[i]) continue;
-        const cookable = affordableDishes.filter(canCookDishFromVault);
-        if (!cookable.length) break;
-        const dish = cookable[Math.floor(Math.random() * cookable.length)];
-        deductDishMaterials(dish);
-
-        const isDark = Math.random() < 0.12;
-        const cust = isDark
-          ? D.DARK_CUSTOMER_TYPES[Math.floor(Math.random() * D.DARK_CUSTOMER_TYPES.length)]
-          : D.CUSTOMER_TYPES[Math.floor(Math.random() * D.CUSTOMER_TYPES.length)];
-        const price = Math.max(1, Number((state.menu[dish.id] || {}).price) || 20);
-        const tblPos = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
-        const dist = Math.abs(tblPos.x - stovePos.x) + Math.abs(tblPos.y - stovePos.y);
-
+        const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
+        const cust = list[Math.floor(Math.random() * list.length)];
         state.seats[i] = {
           custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
-          dishName: dish.name, price,
-          edibleStars: dish.edibleStars || 0,
-          darkStars: dish.darkStars || 0,
+          wish: Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
           phase: 'entering',
           elapsed: 0,
           patienceLeft: 100,
           patienceMax: 100,
           enterDuration: walkInSeconds(),
-          cookDuration: D.getCookSeconds(dish.steps, speedMult),
-          drain: D.getPatienceDrain(dish.steps),
-          deliverDuration: Math.max(2, Math.round(dist * 0.75)),
-          eatDuration: 4 + Math.floor(Math.random() * 7)
+          thinkDuration: Math.random() < D.GUESTS.quick ? 0 : 2 + Math.floor(Math.random() * 5)
         };
-        occupied++;
+        occupied++; choosing++;
         changed = true;
       }
     }
 
     // 3. Upgraded Slow Auto-Gather
     const anyCookable = affordableDishes.some(canCookDishFromVault);
-    const anyCooking = state.seats.some(s => s && (s.phase === 'cooking' || s.phase === 'delivering' || s.phase === 'entering'));
+    const anyCooking = state.seats.some(s => s && (s.phase === 'cooking' || s.phase === 'delivering' || s.phase === 'entering' || s.phase === 'thinking'));
     const sourceDishes = activeDishes.length ? activeDishes : state.dishes;
     const gInterval = getGatherIntervalSec();
 
@@ -2898,7 +2923,7 @@
         cooking: state.seats.some(s => s && s.phase === 'cooking'),
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
-      }), { floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft });
+      }), { floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft, seated: i => { if (state.seats[i]) state.seats[i].arrived = true; } });
     }
   }
   $('btnEnterGame').onclick = () => {

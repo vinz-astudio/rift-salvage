@@ -74,7 +74,7 @@ const stock = st => {
   // Default save: the diner works end to end and nobody disappears.
   const g = boot(); stock(g.state);
   await g.open();
-  let bites = 0, cooks = 0, bowls = 0, least = 99, back = 0, left = 0;
+  let early = 0, dots = 0, bites = 0, cooks = 0, bowls = 0, least = 99, back = 0, left = 0;
   const doorOnlyAt = (game, cols, rows) => calls => calls.filter(x => x[0] === 'people.png').forEach(x => {
     // Undo the projection. Strips just outside the floor may only be crossed at the door.
     const o = game.S.px(0, 0), u = (x.at[0] - o.x) / 50, v = (x.at[1] - 4 - o.y) / 25, gx = (u + v) / 2, gy = (v - u) / 2, door = Math.floor(rows / 2) + .5;
@@ -88,10 +88,13 @@ const stock = st => {
     doorOnly(calls);
     if (items(calls).includes(18)) { bowls++; const pose = calls.filter(x => x[0] === 'sit.png' || x[0] === 'act.png' && x[1] >= 200); assert(pose.length, 'a guest who eats must sit'); assert(pose.every(x => x[1] >= 0)); bites += pose.some(x => x[0] === 'act.png'); }
     cooks += calls.some(x => x[0] === 'act.png' && x[1] === 0);
+    if (g.state.seats.every(s => !s || s.phase === 'entering' || s.phase === 'thinking')) early += calls.some(x => x[0] === 'act.png' && x[1] === 0);
+    dots += g.state.seats.some(s => s?.phase === 'thinking');
+    for (const s of g.state.seats) if (s && s.phase !== 'entering') assert(s.arrived, 'nobody chooses or orders before sitting');
     const people = calls.filter(x => x[0] === 'people.png');
     least = Math.min(least, people.length); back += people.some(x => x[2] % 400 >= 200);
   });
-  assert(bowls > 500, 'food is served'); assert(bites > bowls * .3 && bites < bowls * .98, 'eating alternates between bite and chew: ' + bites + '/' + bowls); assert(cooks > 300, 'the chef cooks: ' + cooks); assert(least >= 20, 'walkers and chef stay visible: ' + least); assert(back > 500);
+  assert(bowls > 500, 'food is served'); assert(bites > bowls * .3 && bites < bowls * .98, 'eating alternates between bite and chew: ' + bites + '/' + bowls); assert(cooks > 300, 'the chef cooks: ' + cooks); assert.equal(early, 0, 'no cooking before an order'); assert(dots > 200, 'guests take time to choose: ' + dots); assert(least >= 20, 'walkers and chef stay visible: ' + least); assert(back > 500);
   const orders = g.said.filter(x => x.startsWith('来份'));
   assert(orders.length > 500 && orders.every(x => x === '来份「d」！'), 'guests call out the dish');
   assert(left > 100, 'guests also arrive from the left pavement');

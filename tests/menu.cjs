@@ -111,6 +111,33 @@ const cookFor = chef => {
   return n;
 };
 const times = [1, 5, 10].map(cookFor);
+{ // Wishes: a guest whose wish is on the menu always gets it. A missing one may end the visit, at no cost to stock or reputation.
+  const beef = { ...dish, id: 1, name: 'beef' }, fish = { ...dish, id: 2, name: 'fish', materials: { rad_fish: 1 } };
+  const visit = (wish, dishes) => {
+    Object.assign(state, { rep: 100, events: [], vault: { cracked_bowl: 1, rotten_beef: 5, rad_fish: 5 }, seats: Array(8).fill(null), dishes, menu: Object.fromEntries(dishes.map(d => [d.id, { active: true, price: 5 }])) });
+    tick(); const s = state.seats[0]; s.wish = wish; s.arrived = true;
+    const stock = () => state.vault.rotten_beef + state.vault.rad_fish;
+    assert.equal(stock(), 10, 'nothing is taken before the order'); assert.equal(s.dishName, undefined);
+    for (let i = 0; i < 12 && state.seats[0] === s && s.phase !== 'cooking'; i++) tick();
+    const left = state.seats[0] !== s; assert.equal(stock(), left ? 10 : 9); assert.equal(state.rep, 100);
+    if (left) assert(state.events.some(e => e.includes('想吃水产，菜单上没有')));
+    return left ? null : s.dishName;
+  };
+  let gone = 0;
+  for (let k = 0; k < 80; k++) { assert.equal(visit('sea', [beef, fish]), 'fish'); assert(visit(null, [beef])); if (visit('sea', [beef]) === null) gone++; }
+  assert(gone > 30 && gone < 66, 'about 60% leave: ' + gone + '/80');
+  Object.assign(state, { vault: { cracked_bowl: 9, rotten_beef: 1 }, seats: Array(8).fill(null), dishes: [beef], menu: { 1: { active: true, price: 5 } }, layout: [0, 1, 2].map(i => ({ id: 'f_scrap_table', x: i, y: 1 })) });
+  tick(); assert.equal(state.seats.filter(Boolean).length, 1, 'only as many guests as the stock can serve');
+}
+{ // Walk in, sit down, think, order, cook, in this order. Some guests think, some do not.
+  const steps = new Set(); let quick = 0, slowOnes = 0;
+  for (let k = 0; k < 60; k++) {
+    Object.assign(state, { vault: { cracked_bowl: 1, rotten_beef: 9 }, seats: Array(8).fill(null), upgrades: { ...state.upgrades, chef: 1 } }); tick();
+    const s = state.seats.find(Boolean), seen = []; for (let i = 0; i < 40 && s.phase !== 'cooking'; i++) { if (seen.at(-1) !== s.phase) seen.push(s.phase); if (i === 2) s.arrived = true; tick(); }
+    steps.add(seen.join('>')); s.thinkDuration ? slowOnes++ : quick++; assert(s.thinkDuration <= 6);
+  }
+  assert.equal([...steps].join('|'), 'entering>thinking'); assert(quick > 5 && slowOnes > 15, quick + '/' + slowOnes);
+}
 assert(times[0] === 5 && times[0] > times[1] && times[1] > times[2] && times[2] === 1, times.join());
 assert.equal(D.getCookSeconds(1, .01), 1);
 state.upgrades.chef = 1;
