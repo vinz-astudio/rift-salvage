@@ -110,6 +110,35 @@ window.BistroAudio = (() => {
     void app.offsetWidth;
     app.classList.add(strong ? 'shake' : 'bump');
   }
+  // WebKit gives a single system tap only on direct switch interaction.
+  const iosTap = !navigator.vibrate && (navigator.maxTouchPoints > 0 || /iPhone|iPod/.test(navigator.userAgent))
+    && 'switch' in document.createElement('input');
+  function tapPad(button, action, sample) {
+    if (!iosTap) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'tap-pad';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    input.setAttribute('aria-label', button.textContent.trim());
+    let pressed;
+    input.onpointerdown = () => { pressed = sample?.(); };
+    input.onpointercancel = () => { pressed = undefined; };
+    input.onchange = () => {
+      const value = pressed;
+      pressed = undefined;
+      if (prefs.vibration && !button.disabled) action(value);
+    };
+    button.replaceWith(wrap);
+    wrap.append(button, input);
+    updatePads();
+  }
+  function updatePads() {
+    document.querySelectorAll('.tap-pad').forEach(wrap => {
+      wrap.lastElementChild.hidden = !prefs.vibration;
+      wrap.firstElementChild.inert = prefs.vibration;
+    });
+  }
   function settings(body) {
     body.innerHTML = '<div class="account-card"></div>';
     const card = body.firstElementChild;
@@ -130,6 +159,10 @@ window.BistroAudio = (() => {
           else sync();
           if (id === 'effects' && input.checked) cue('coin');
         }
+        if (id === 'vibration' && iosTap) {
+          updatePads();
+          test.hidden = !input.checked;
+        }
         if (id === 'vibration' && navigator.vibrate) {
           try { navigator.vibrate(input.checked ? 30 : 0); } catch {}
         }
@@ -137,9 +170,16 @@ window.BistroAudio = (() => {
       };
       card.appendChild(row);
     }
+    const test = document.createElement('label');
+    if (iosTap) {
+      test.className = 'gm-row';
+      test.hidden = !prefs.vibration;
+      test.innerHTML = '<strong>触感测试</strong><input type="checkbox" switch aria-label="触感测试">';
+      card.appendChild(test);
+    }
     const hint = document.createElement('div');
     hint.className = 'gm-hint';
-    hint.textContent = '进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。' + (navigator.vibrate ? '' : '当前浏览器不支持设备震动。');
+    hint.textContent = '进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。' + (iosTap ? '直接轻点测试开关，感受一下系统触感。探索和谐振锚定使用相同方式，强度和节奏由系统决定。' : navigator.vibrate ? '' : '当前浏览器不支持设备震动。');
     card.appendChild(hint);
   }
   document.addEventListener('pointerdown', unlock, true);
@@ -151,5 +191,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, impact, settings, enter() { entered = true; unlock(); } };
+  return { cue, impact, settings, tapPad, enter() { entered = true; unlock(); } };
 })();

@@ -673,3 +673,13 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .app.bump, .app.shake { animation: none; }
 }
+
+.tap-pad { position: relative; display: block; width: 100%; }
+.tap-pad:has(.trigger-pad) { max-width: 290px; }
+.tap-pad:has(.hidden), #accountModal .gm-row[hidden] { display: none; }
+.tap-pad > input[switch] {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+  opacity: 0; cursor: pointer; touch-action: manipulation;
+}
+.tap-pad:active > button { transform: scale(.96); filter: brightness(1.15); }
+.tap-pad:focus-within { outline: 2px solid var(--amber); border-radius: 16px; }

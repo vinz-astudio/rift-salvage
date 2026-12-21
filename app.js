@@ -424,6 +424,7 @@
         <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">◎ 谐振锚定（拇指点此）</button>
       </div>
     `;
+    window.BistroAudio.tapPad($('triggerPad'), judgeCaptureTap, () => capAngle);
     $('triggerPad').onpointerdown = e => { e.preventDefault(); judgeCaptureTap(); };
 
     let last = performance.now();
@@ -439,11 +440,11 @@
     capRaf = requestAnimationFrame(loop);
   }
 
-  function judgeCaptureTap() {
+  function judgeCaptureTap(angle = capAngle) {
     if (mode !== 'capture') return;
     const t = activeTarget.tInfo;
     const span = Math.min(92, t.arcDeg + capCombo * 4);
-    const diff = (capAngle - capTargetDeg + 360) % 360;
+    const diff = (angle - capTargetDeg + 360) % 360;
     if (diff <= span) {
       capHits++; capCombo++; capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
@@ -2102,6 +2103,7 @@
   }
 
   $('mainScanPad').onclick = runScan;
+  window.BistroAudio.tapPad($('mainScanPad'), runScan);
   $('btnModeRest').onclick = () => setMainMode('rest');
   $('btnModeAR').onclick = () => setMainMode('ar');
   $('btnEditLayout').onclick = () => {
