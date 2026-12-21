@@ -21,7 +21,7 @@
     chef: {
       name: '厨师厨艺', ico: '👨‍🍳', max: 10,
       baseCost: 120, mult: 1.75,
-      desc: lv => `每级缩短 8% 烹饪耗时（当前耗时 ${Math.round(Math.max(0.4, 1 - (lv - 1) * 0.08) * 100)}%）`
+      desc: lv => `每级缩短 8% 烹饪耗时（当前耗时 ${Math.round((1 - (lv - 1) * 0.08) * 100)}%）`
     },
     seats: {
       name: '餐厅座位上限', ico: '🪑', max: 6,
@@ -437,15 +437,15 @@
     return 28 + Math.round(rep * 1.9);
   }
 
-  // Seconds at the stove before chef level and equipment. Even one step takes a while.
-  const COOK_BASE = 8, COOK_STEP = 4;
+  // Seconds at the stove: one step takes 5, every further step 3 more. Chef level and equipment shorten it, down to 1.
+  const cookBase = steps => 2 + 3 * steps;
   function getCookSeconds(steps, speedMult = 1) {
-    return Math.max(4, Math.round((COOK_BASE + COOK_STEP * steps) * speedMult));
+    return Math.max(1, Math.round(cookBase(steps) * speedMult));
   }
-  // Patience lost per second. Spread over the longer cooking time, so a dish tries a guest exactly as much as before:
+  // Patience lost per second, spread over the cooking time, so every step tries a guest equally:
   // 16.5 points per step with a beginner chef.
   function getPatienceDrain(steps) {
-    return 16.5 * steps / (COOK_BASE + COOK_STEP * steps);
+    return 16.5 * steps / cookBase(steps);
   }
   // Reputation alone must not let a poor dish sell for any price.
   function getDishMaxPrice(dish) {

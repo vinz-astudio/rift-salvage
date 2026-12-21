@@ -1895,7 +1895,9 @@
     return { tables, speedBonus, patienceBonus, repBonus };
   }
   // Only chef level and equipment shorten cooking.
-  const kitchenSpeed = lb => Math.max(0.35, 1 - (state.upgrades.chef - 1) * 0.08 - lb.speedBonus);
+  const kitchenSpeed = lb => Math.max(0.2, 1 - (state.upgrades.chef - 1) * 0.08 - lb.speedBonus);
+  // Time to walk in and sit down, longer in a larger diner. Cooking starts once the guest can order.
+  const walkInSeconds = () => Math.round(3.5 + .35 * (D.FLOORS[state.floor].cols + D.FLOORS[state.floor].rows - 7));
   function getTotalVesselsInVault() {
     let n = 0;
     for (const [id, cnt] of Object.entries(state.vault)) if (cnt > 0 && D.isVessel(id)) n += cnt;
@@ -2046,7 +2048,7 @@
           elapsed: 0,
           patienceLeft: 100,
           patienceMax: 100,
-          enterDuration: 2,
+          enterDuration: walkInSeconds(),
           cookDuration: D.getCookSeconds(dish.steps, speedMult),
           drain: D.getPatienceDrain(dish.steps),
           deliverDuration: Math.max(2, Math.round(dist * 0.75)),
