@@ -646,26 +646,69 @@
         });
         const chefPost = st.posts?.chef && st.posts.chef.x >= 0 && st.posts.chef.x < COLS && st.posts.chef.y >= 0 && st.posts.chef.y < ROWS ? st.posts.chef : null;
         const waiterPost = st.posts?.waiter && st.posts.waiter.x >= 0 && st.posts.waiter.x < COLS && st.posts.waiter.y >= 0 && st.posts.waiter.y < ROWS ? st.posts.waiter : null;
+        const faceTarget = (a, tx, ty) => {
+          const dx = tx + .5 - a.x, dy = ty + .5 - a.y;
+          if (Math.abs(dx) >= Math.abs(dy)) { a.back = dx < 0; a.flip = dx < 0; }
+          else { a.back = dy < 0; a.flip = dy > 0; }
+        };
+        let dishPickedUp = false;
+        const waiterOnDuty = staffList.some(e => e.onDuty && e.role === 'waiter');
         for (const emp of staffList) {
           let a = staffActors.get(emp.uid);
           if (!a) {
             a = { x: COLS + WALK, y: DOOR, id: emp.spriteId || 5, path: [], walk: 0, back: false, flip: false, goal: '' };
             staffActors.set(emp.uid, a);
           }
-          let gTile = null, gTag = 'off', idlePost = null;
+          let gTile = null, gTag = 'off', idlePost = null, faceGoal = null;
           if (!emp.onDuty) {
             gTile = [COLS + WALK, DOOR];
             gTag = 'off';
+            a.pickedJob = null;
           } else if (emp.role === 'chef') {
-            if (st.job?.phase === 'cooking') { gTile = stove ? beside(stove.x, stove.y) : [1, 1]; gTag = 'cook'; }
-            else if (chefPost) { gTile = [chefPost.x, chefPost.y]; gTag = 'post' + (chefPost.rot || 0); idlePost = chefPost; }
-            else { gTile = stove ? beside(stove.x, stove.y) : [1, 1]; gTag = 'cook'; }
+            if (st.job?.phase === 'cooking') {
+              gTile = stove ? beside(stove.x, stove.y) : [1, 1];
+              gTag = 'cook';
+              faceGoal = stove ? [stove.x, stove.y] : null;
+            } else if (chefPost) {
+              gTile = [chefPost.x, chefPost.y];
+              gTag = 'post' + (chefPost.rot || 0);
+              idlePost = chefPost;
+            } else {
+              gTile = stove ? beside(stove.x, stove.y) : [1, 1];
+              gTag = 'cook';
+              faceGoal = stove ? [stove.x, stove.y] : null;
+            }
           } else {
-            if (table) { gTile = beside(table.gx, table.gy, table.seat); gTag = 'del'; }
-            else if (dirtyIdx !== undefined && tables[dirtyIdx]) { gTile = beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy); gTag = 'clean'; }
-            else if (thinkIdx >= 0 && tables[thinkIdx]) { gTile = beside(tables[thinkIdx].gx, tables[thinkIdx].gy, tables[thinkIdx].seat); gTag = 'greet'; }
-            else if (waiterPost) { gTile = [waiterPost.x, waiterPost.y]; gTag = 'post' + (waiterPost.rot || 0); idlePost = waiterPost; }
-            else { gTile = counter ? beside(counter.x, counter.y) : [2, 2]; gTag = 'idle'; }
+            if (table && st.job?.phase === 'delivering') {
+              if (a.pickedJob !== st.job) {
+                gTile = stove ? beside(stove.x, stove.y) : [1, 1];
+                gTag = 'pickup';
+                faceGoal = stove ? [stove.x, stove.y] : null;
+              } else {
+                dishPickedUp = true;
+                gTile = beside(table.gx, table.gy, table.seat);
+                gTag = 'del';
+                faceGoal = [table.gx, table.gy];
+              }
+            } else {
+              a.pickedJob = null;
+              if (dirtyIdx !== undefined && tables[dirtyIdx]) {
+                gTile = beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy);
+                gTag = 'clean';
+                faceGoal = [tables[dirtyIdx].gx, tables[dirtyIdx].gy];
+              } else if (thinkIdx >= 0 && tables[thinkIdx]) {
+                gTile = beside(tables[thinkIdx].gx, tables[thinkIdx].gy, tables[thinkIdx].seat);
+                gTag = 'greet';
+                faceGoal = [tables[thinkIdx].gx, tables[thinkIdx].gy];
+              } else if (waiterPost) {
+                gTile = [waiterPost.x, waiterPost.y];
+                gTag = 'post' + (waiterPost.rot || 0);
+                idlePost = waiterPost;
+              } else {
+                gTile = counter ? beside(counter.x, counter.y) : [2, 2];
+                gTag = 'idle';
+              }
+            }
           }
           const gKey = gTile.join(',') + gTag;
           if (moved || a.goal !== gKey) {
@@ -677,11 +720,24 @@
           const reached = advance(a, dt * 3.8);
           a.walk += dt * 13;
           if (reached && idlePost) { [a.back, a.flip] = POST_FACING[idlePost.rot || 0]; }
+          if (reached && faceGoal) { faceTarget(a, faceGoal[0], faceGoal[1]); }
+          if (reached && gTag === 'pickup' && st.job?.phase === 'delivering') {
+            a.pickedJob = st.job;
+            dishPickedUp = true;
+          }
+          if (reached && gTag === 'del' && st.job?.phase === 'delivering') {
+            on.serveDish?.(st.job);
+            a.pickedJob = null;
+          }
           if (reached && gTag === 'clean' && dirtyIdx !== undefined) cleanIdx = dirtyIdx;
           if (emp.onDuty || !reached) {
             const actChef = emp.role === 'chef' && reached && st.job?.phase === 'cooking';
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, emp.role === 'waiter' && gTag === 'del', actChef, reached && !actChef) });
           }
+        }
+        if (st.job?.phase === 'delivering' && stove && waiterOnDuty && !dishPickedUp) {
+          const sp = px(stove.x + .5, stove.y + .5);
+          objects.push({ z: stove.x + stove.y + 1.03, draw: () => item(BOWL, sp.x, sp.y - 44) });
         }
         on.kitchenFrame(home || st.hasFullStaff, stove, bossReadyAtCounter, cleanIdx);
 

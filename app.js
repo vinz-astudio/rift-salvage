@@ -2662,7 +2662,8 @@
         }
         if (s !== job) continue;
         s.elapsed += 1;
-        if ((!live || !coords.tables[i] || hasWaiter) && s.elapsed >= (s.deliverDuration || 2)) serveDish(s);
+        if ((!live || !coords.tables[i]) && s.elapsed >= (s.deliverDuration || 2)) serveDish(s);
+        else if (live && hasWaiter && s.elapsed >= (s.deliverDuration || 2) + 8) serveDish(s);
         continue;
       }
       s.elapsed += 1;
