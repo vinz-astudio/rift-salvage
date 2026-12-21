@@ -134,7 +134,7 @@ window.BistroAudio = (() => {
     updatePads();
   }
   // A sibling switch receives the direct touch and forwards one activation.
-  const targets = 'button:not(#triggerPad):not(#mainScanPad), .cand';
+  const targets = 'button:not(#triggerPad):not(#mainScanPad), .cand, .g-cell';
   function attachTap(node) {
     if (!prefs.vibration || !node.isConnected || node.parentElement?.classList.contains('key-wrap')) return;
     const wrap = document.createElement('span');
@@ -177,6 +177,9 @@ window.BistroAudio = (() => {
       wrap.firstElementChild.inert = prefs.vibration;
     });
   }
+  function nativeToggle(input) {
+    if (iosTap) input.toggleAttribute('switch', prefs.vibration);
+  }
   function settings(body) {
     body.innerHTML = '<div class="account-card"></div>';
     const card = body.firstElementChild;
@@ -186,7 +189,7 @@ window.BistroAudio = (() => {
       row.innerHTML = '<strong>' + label + '</strong><span class="gm-switch"><span></span><input type="checkbox" role="switch" aria-label="' + label + '"></span>';
       const input = row.querySelector('input'), status = input.previousElementSibling;
       input.checked = prefs[id];
-      if (iosTap && prefs.vibration) input.setAttribute('switch', '');
+      nativeToggle(input);
       function describe() { status.textContent = input.checked ? '已开启' : '已关闭'; }
       describe();
       input.onchange = () => {
@@ -200,7 +203,7 @@ window.BistroAudio = (() => {
         }
         if (id === 'vibration' && iosTap) {
           updatePads();
-          card.querySelectorAll('input').forEach(el => el.toggleAttribute('switch', input.checked));
+          card.querySelectorAll('input').forEach(nativeToggle);
         }
         if (id === 'vibration' && navigator.vibrate) {
           try { navigator.vibrate(input.checked ? 30 : 0); } catch {}
@@ -211,13 +214,13 @@ window.BistroAudio = (() => {
     }
     const hint = document.createElement('div');
     hint.className = 'gm-hint';
-    hint.textContent = '进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。' + (iosTap ? '轻点按键时由系统提供触感。' : navigator.vibrate ? '' : '当前浏览器不支持设备震动。');
+    hint.textContent = '进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。' + (iosTap ? '按键触感独立于音乐、音效和画面抖动。轻触力度由系统决定。' : navigator.vibrate ? '' : '当前浏览器不支持设备震动。');
     card.appendChild(hint);
   }
   document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('click', e => {
     unlock();
-    const key = e.target.closest('button:enabled, .cand');
+    const key = e.target.closest('button:enabled, .cand, .g-cell');
     if (!key) return;
     cue('tap');
     if (prefs.vibration && navigator.vibrate && key.matches(targets)) {
@@ -228,5 +231,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, impact, settings, tapPad, enter() { entered = true; unlock(); } };
+  return { cue, impact, settings, tapPad, nativeToggle, enter() { entered = true; unlock(); } };
 })();

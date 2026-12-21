@@ -122,7 +122,7 @@ html, body {
   position: absolute; top: 8px; left: 8px; right: 8px;
   display: flex; justify-content: space-between; gap: 6px; pointer-events: none;
 }
-.rest-float-bar > button { pointer-events: auto; }
+.rest-float-bar > button, .rest-float-bar > .key-wrap { pointer-events: auto; }
 .layout-palette {
   position: absolute; left: 8px; right: 8px; bottom: 8px;
   background: rgba(11,15,24,0.92); border: 1px solid var(--amber); border-radius: 12px;
@@ -655,10 +655,10 @@ html, body {
 .gm-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gm-row button { min-height: 44px; }
 .gm-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 44px; }
-.gm-switch input { appearance: none; margin: 0; background: #596171; border-radius: 16px; width: 48px; padding: 4px; cursor: pointer; }
-.gm-switch input::before { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: white; }
-.gm-switch input:checked { background: var(--amber); }
-.gm-switch input:checked::before { transform: translateX(20px); background: #201605; }
+.gm-switch input:not([switch]) { appearance: none; margin: 0; background: #596171; border-radius: 16px; width: 48px; padding: 4px; cursor: pointer; }
+.gm-switch input:not([switch])::before { content: ""; display: block; width: 20px; height: 20px; border-radius: 50%; background: white; }
+.gm-switch input:not([switch]):checked { background: var(--amber); }
+.gm-switch input:not([switch]):checked::before { transform: translateX(20px); background: #201605; }
 .gm-hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
 
 #accountModal { z-index: 61; }
@@ -678,13 +678,14 @@ html, body {
 .tap-pad:has(.trigger-pad) { max-width: 290px; }
 .tap-pad:has(.hidden), #accountModal .gm-row[hidden] { display: none; }
 .tap-pad > input[switch] {
+  z-index: 1;
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
   opacity: 0; cursor: pointer; touch-action: manipulation;
 }
 .tap-pad:active > button { transform: scale(.96); filter: brightness(1.15); }
 .tap-pad:focus-within { outline: 2px solid var(--amber); border-radius: 16px; }
 
-.key-wrap { display: inline-grid; position: relative; min-width: 0; vertical-align: middle; pointer-events: auto; }
+.key-wrap { display: inline-grid; position: relative; min-width: 0; vertical-align: middle; }
 .key-wrap:has(> .subtab-btn) { flex: 1; }
 .key-wrap:has(> .heat-btn), .key-wrap:has(> .cover-enter-btn) { width: 100%; }
 .key-wrap:has(> [style*="display: none"]), .key-wrap:has(> [style*="display:none"]),
@@ -715,3 +716,13 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .exp-table :is(th,td) { padding-inline: 3px; white-space: nowrap; }
 .stage-box { margin-block: auto; }
 .stage { justify-content: flex-start; }
+
+/* Native WebKit switches provide the tap independently of Web Audio. */
+.gm-switch input[switch], .key-touch, .tap-pad > input[switch] {
+  -webkit-appearance: auto;
+  appearance: auto;
+  touch-action: manipulation;
+}
+.key-wrap, .tap-pad { isolation: isolate; }
+.drawer:not(.open) .key-wrap { pointer-events: none; }
+.grid-bg .key-wrap { min-height: 0; }

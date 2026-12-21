@@ -2299,6 +2299,7 @@
       </div>
       <div id="gmActions"></div>`;
     const toggle = $('gmToggle');
+    window.BistroAudio.nativeToggle(toggle);
     toggle.checked = localAccount.gmEnabled === true;
     toggle.onchange = () => {
       localAccount.gmEnabled = toggle.checked;
