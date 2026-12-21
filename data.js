@@ -70,6 +70,26 @@
     ['w_sign', '餐具铁招牌', 700, 1], ['w_chef', '厨师海报', 300, 1], ['w_rift', '裂隙海报', 300, 1], ['w_clock', '齿轮挂钟', 650, 1]
   ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
 
+  const FRONT_STYLES = [
+    { id: 'wood', name: '拼木门面', cost: 0,    lure: 0,    style: 0, desc: '基础木框入口' },
+    { id: 'arch', name: '复古拱门', cost: 800,  lure: 0.06, style: 1, desc: '招客 +6%' },
+    { id: 'wide', name: '双开宽门', cost: 1500, lure: 0.10, style: 2, desc: '招客 +10%' },
+    { id: 'neon', name: '霓虹门楼', cost: 3200, lure: 0.16, style: 3, desc: '招客 +16% · 夜间霓虹' },
+    { id: 'rift', name: '星穹牌坊', cost: 6000, lure: 0.24, style: 4, desc: '招客 +24% · 夜间星光' }
+  ];
+  const FRONT_COLORS = [
+    ['#c9604a', '砖红'], ['#378e89', '松绿'], ['#6658ac', '紫晶'],
+    ['#d49929', '蜂蜜'], ['#7c5442', '胡桃'], ['#4a5e78', '铁蓝']
+  ].map(([id, name]) => ({ id, name, color: id, cost: 0 }));
+  const OUTDOOR_ITEMS = [
+    { id: 'o_menu',    name: '立式菜单牌',   ico: '📋', cost: 350,  lure: 0.08, desc: '招客 +8% · 地面摆设' },
+    { id: 'o_sign',    name: '招客霓虹立牌', ico: '🪧', cost: 650,  lure: 0.10, glow: '#42ffea', desc: '招客 +10% · 夜间发光' },
+    { id: 'o_lantern', name: '铁灯笼立柱',   ico: '🏮', cost: 500,  lure: 0.06, glow: '#ffb84a', desc: '招客 +6% · 暖光照明' },
+    { id: 'o_planter', name: '废桶苔藓盆栽', ico: '🪴', cost: 420,  lure: 0.05, desc: '招客 +5% · 街边绿植' },
+    { id: 'o_arrow',   name: '发光指引路标', ico: '🚦', cost: 900,  lure: 0.09, glow: '#ff8a5c', desc: '招客 +9% · 引导行人' },
+    { id: 'o_holo',    name: '全息招客柱',   ico: '✨', cost: 2200, lure: 0.14, glow: '#a97bff', desc: '招客 +14% · 高阶招徕' }
+  ];
+
   const EXPLORE_LEVELS = [
     { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.8,.2,0], urRate: .005, attack: .05 },
     { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,5,.95,.05], urRate: .009, attack: .07 },
@@ -621,7 +641,7 @@
 
   global.RIFT_DATA = {
     TIERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    FLOORS, WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
+    FLOORS, WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,

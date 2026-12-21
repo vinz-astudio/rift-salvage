@@ -89,6 +89,7 @@
     posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
     events: [],
+    front: { door: 0.5, style: 0, styleId: 'wood', color: '#c9604a', ownedStyles: ['wood'], inv: {}, items: [] },
     autoGatherSec: 0,
     market: {
       hourIdx: -1,
@@ -171,6 +172,22 @@
     if (!Array.isArray(w.items)) w.items = [];
     if (!w.inv || typeof w.inv !== 'object') w.inv = {};
     w.items = w.items.filter(n => D.WALL_ITEMS.some(x => x.id === n.id) && 'LR'.includes(n.side) && Number.isInteger(n.slot));
+    const fr = save.front = Object.assign(defaultState().front, save.front && typeof save.front === 'object' ? save.front : {});
+    if (!Array.isArray(fr.ownedStyles)) fr.ownedStyles = ['wood'];
+    if (!fr.inv || typeof fr.inv !== 'object') fr.inv = {};
+    if (!Array.isArray(fr.items)) fr.items = [];
+    const stMatch = D.FRONT_STYLES.find(s => s.id === fr.styleId) || D.FRONT_STYLES.find(s => s.style === fr.style) || D.FRONT_STYLES[0];
+    fr.styleId = stMatch.id; fr.style = stMatch.style;
+    if (!fr.ownedStyles.includes(fr.styleId)) fr.ownedStyles.push(fr.styleId);
+    fr.items = fr.items.filter(n => D.OUTDOOR_ITEMS.some(x => x.id === n.id) && Number.isInteger(n.x) && Number.isInteger(n.y));
+    if (fr.sign) {
+      fr.inv.o_sign = (fr.inv.o_sign || 0) + 1;
+      delete fr.sign;
+    }
+    if (fr.menu) {
+      fr.inv.o_menu = (fr.inv.o_menu || 0) + 1;
+      delete fr.menu;
+    }
     // Older saves may hold prices above the dish cap.
     for (const d of save.dishes || []) {
       const m = save.menu?.[d.id];
@@ -3205,7 +3222,7 @@
         changed = true;
       }
       const canSeatMore = occupied < maxConcurrent && Array.from({ length: maxSeats }, (_, i) => i).some(i => !state.seats[i] && !state.dirtyTables.includes(i));
-      if (!canSeatMore && state.queue.length < 5 && portions > choosing + state.queue.length && Math.random() < (0.25 + (state.front?.sign ? .12 : 0) + (state.front?.menu ? .10 : 0))) {
+      if (!canSeatMore && state.queue.length < 5 && portions > choosing + state.queue.length && Math.random() < (0.25 + getFrontLureBonus())) {
         const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
         const cust = list[Math.floor(Math.random() * list.length)];
         const qUid = state.nextUid++;
@@ -3854,8 +3871,44 @@
   const postAt = at => typeof at[0] === 'number' ? Object.entries(state.posts || {}).find(([, p]) => p && p.x === at[0] && p.y === at[1]) : null;
   const wallFree = (side, slot, id, except) => slot >= 0 && slot + wideOf(id) <= wallLength(side)
     && !state.walls.items.some(n => n !== except && n.side === side && slot < n.slot + wideOf(n.id) && n.slot < slot + wideOf(id));
-  const draftFits = () => draft.kind === 'post' ? postFree(draft.x, draft.y, draft.role) : draft.kind === 'floor' ? floorFree(draft.x, draft.y, draft.from) : wallFree(draft.side, draft.slot, draft.id, draft.from);
-  const stockOf = id => (id.startsWith('w_') ? state.walls.inv : state.furnitureInv)[id] || 0;
+  function getFrontLureBonus() {
+    const fr = state.front || {};
+    const stDef = D.FRONT_STYLES.find(s => s.id === fr.styleId) || D.FRONT_STYLES[0];
+    const itemsLure = (fr.items || []).reduce((sum, n) => sum + (D.OUTDOOR_ITEMS.find(x => x.id === n.id)?.lure || 0), 0);
+    return Math.min(0.65, (stDef?.lure || 0) + itemsLure);
+  }
+  function outdoorTiles() {
+    const { cols, rows } = D.FLOORS[state.floor];
+    const door = 0.7 + Math.max(0, Math.min(1, state.front?.door ?? 0.5)) * Math.max(0.5, rows - 1.4);
+    const doorHalf = (state.front?.style === 2 || state.front?.style === 4) ? 0.95 : 0.65;
+    const list = [];
+    for (let y = 0; y < rows; y++) if (Math.abs(y + 0.5 - door) >= doorHalf + 0.15) list.push({ x: cols, y });
+    for (let x = 0; x <= cols; x++) list.push({ x, y: rows });
+    return list;
+  }
+  const outdoorFree = (x, y, except) => outdoorTiles().some(t => t.x === x && t.y === y)
+    && !(state.front?.items || []).some(n => n !== except && n.x === x && n.y === y);
+  const outdoorAt = (x, y) => (state.front?.items || []).find(n => n.x === x && n.y === y) || null;
+  function relocateOutdoorBlocked() {
+    const fr = state.front;
+    if (!fr?.items?.length) return;
+    const kept = [];
+    for (const n of fr.items) {
+      if (outdoorTiles().some(t => t.x === n.x && t.y === n.y) && !kept.some(k => k.x === n.x && k.y === n.y)) {
+        kept.push(n);
+      } else {
+        const alt = outdoorTiles().find(t => !kept.some(k => k.x === t.x && k.y === t.y));
+        if (alt) { n.x = alt.x; n.y = alt.y; kept.push(n); }
+        else fr.inv[n.id] = (fr.inv[n.id] || 0) + 1;
+      }
+    }
+    fr.items = kept;
+  }
+  const draftFits = () => draft.kind === 'post' ? postFree(draft.x, draft.y, draft.role)
+    : draft.kind === 'outdoor' ? outdoorFree(draft.x, draft.y, draft.from)
+    : draft.kind === 'floor' ? floorFree(draft.x, draft.y, draft.from)
+    : wallFree(draft.side, draft.slot, draft.id, draft.from);
+  const stockOf = id => (id.startsWith('o_') ? (state.front?.inv || {}) : id.startsWith('w_') ? state.walls.inv : state.furnitureInv)[id] || 0;
 
   function selectPost(role) {
     const p = state.posts[role];
@@ -3875,25 +3928,29 @@
 
   // The piece stands in the diner at once and stays selected. Later changes are kept as soon as they fit.
   function startDraft(id) {
-    const wall = id.startsWith('w_');
+    const out = id.startsWith('o_'), wall = id.startsWith('w_');
     let spot;
-    if (wall) spot = ['R', 'L'].flatMap(side => Array.from({ length: wallLength(side) }, (_, slot) => ({ side, slot }))).find(p => wallFree(p.side, p.slot, id));
+    if (out) spot = outdoorTiles().find(p => outdoorFree(p.x, p.y));
+    else if (wall) spot = ['R', 'L'].flatMap(side => Array.from({ length: wallLength(side) }, (_, slot) => ({ side, slot }))).find(p => wallFree(p.side, p.slot, id));
     else {
       const { cols, rows } = D.FLOORS[state.floor], far = p => Math.abs(p.x + .5 - cols / 2) + Math.abs(p.y + .5 - rows / 2);
       spot = Array.from({ length: cols * rows }, (_, i) => ({ x: i % cols, y: Math.floor(i / cols) })).filter(p => floorFree(p.x, p.y)).sort((a, b) => far(a) - far(b))[0];
     }
-    if (!spot) { toast(wall ? '墙上没有空位，先收回一件' : '地面没有空位，先收回家具或扩建'); return false; }
+    if (!spot) { toast(out ? '店外地面没有空位，先收回一件' : wall ? '墙上没有空位，先收回一件' : '地面没有空位，先收回家具或扩建'); return false; }
     let node;
-    if (wall) { state.walls.inv[id]--; state.walls.items.push(node = { id, ...spot }); }
+    if (out) { state.front.inv[id]--; state.front.items.push(node = { uid: state.nextUid++, id, ...spot, rot: 0 }); }
+    else if (wall) { state.walls.inv[id]--; state.walls.items.push(node = { id, ...spot }); }
     else { state.furnitureInv[id]--; state.layout.push(node = { uid: state.nextUid++, id, ...spot, rot: 0 }); advanceDailyQuest('place_furniture', 1); }
     if (stationDefs.has(id)) refitOrders();
     cue('make'); saveState(); select(node);
     return true;
   }
   function select(node) {
-    draft = node && (node.side ? { kind: 'wall', id: node.id, side: node.side, slot: node.slot, from: node } : { kind: 'floor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node });
+    draft = node && (node.id?.startsWith('o_') ? { kind: 'outdoor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node }
+      : node.side ? { kind: 'wall', id: node.id, side: node.side, slot: node.slot, from: node }
+      : { kind: 'floor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node });
     if (node) {
-      const cat = node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id)?.cat;
+      const cat = node.id?.startsWith('o_') ? 'front' : node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id)?.cat;
       buildTab = cat === 'counter' ? 'decor' : (cat || 'table');
       buildPick = node.id;
     }
@@ -3909,7 +3966,7 @@
       return;
     }
     const { kind, x, y, side, slot, from } = draft;
-    if (draftFits()) { Object.assign(from, kind === 'floor' ? { x, y } : { side, slot }); cue('make'); saveState(); select(from); }
+    if (draftFits()) { Object.assign(from, (kind === 'floor' || kind === 'outdoor') ? { x, y } : { side, slot }); cue('make'); saveState(); select(from); }
     else if (fresh) { storeDraft(); toast('没有放下，已收回'); }
     else { select(from); toast('放不下，已放回原位'); }
   }
@@ -3922,12 +3979,23 @@
     }
     const { kind, id, from } = draft;
     if (id === 'f_counter') { toast('收银柜台是必放家具，不可收回'); return; }
-    if (kind === 'floor') { state.layout = state.layout.filter(n => n !== from); state.furnitureInv[id] = stockOf(id) + 1; }
+    if (kind === 'outdoor') { state.front.items = state.front.items.filter(n => n !== from); state.front.inv[id] = stockOf(id) + 1; }
+    else if (kind === 'floor') { state.layout = state.layout.filter(n => n !== from); state.furnitureInv[id] = stockOf(id) + 1; }
     else { state.walls.items = state.walls.items.filter(n => n !== from); state.walls.inv[id] = stockOf(id) + 1; }
     if (stationDefs.has(id)) refitOrders();
     saveState(); select(null);
   }
   const pieceAt = at => typeof at[0] === 'string' ? state.walls.items.find(n => n.side === at[0] && at[1] >= n.slot && at[1] < n.slot + wideOf(n.id)) : state.layout.find(n => n.x === at[0] && n.y === at[1]);
+  function tapOutdoor(x, y) {
+    if (!editMode) return;
+    if (draft?.kind === 'outdoor' && !outdoorAt(x, y) && outdoorFree(x, y)) {
+      draft.from.x = x; draft.from.y = y;
+      cue('make'); saveState(); select(draft.from);
+      return;
+    }
+    const here = outdoorAt(x, y);
+    select(here && here !== draft?.from ? here : null);
+  }
   // A tap selects or lets go. Holding lifts.
   function tapPiece(...at) {
     if (!editMode) return;
@@ -3948,6 +4016,13 @@
   }
   function liftPiece(at) {
     if (!editMode || !at) return false;
+    if (at[0] === 'O') {
+      const here = outdoorAt(at[1], at[2]);
+      if (!here) return false;
+      if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
+      cue('tap'); select(here);
+      return true;
+    }
     const pHit = postAt(at);
     if (pHit && (buildTab === 'post' || !pieceAt(at))) {
       if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
@@ -3962,8 +4037,8 @@
   }
   function dragDraft(at) {
     if (!draft) return;
-    if (!at) { if (draft.kind === 'floor' || draft.kind === 'post') draft.x = -1; else draft.slot = -1; }
-    else if (draft.kind === 'floor' || draft.kind === 'post') { draft.x = at[0]; draft.y = at[1]; }
+    if (!at) { if (draft.kind === 'floor' || draft.kind === 'post' || draft.kind === 'outdoor') draft.x = -1; else draft.slot = -1; }
+    else if (draft.kind === 'floor' || draft.kind === 'post' || draft.kind === 'outdoor') { draft.x = at[0]; draft.y = at[1]; }
     else { draft.side = at[0]; draft.slot = Math.min(at[1], wallLength(at[0]) - wideOf(draft.id)); }
   }
   function paintDraftBar() {
@@ -3982,6 +4057,12 @@
     bar.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`;
   }
 
+  function buyOutdoorItem(f) {
+    if (state.gold < f.cost) { toast('金币不足'); return false; }
+    state.gold -= f.cost; state.front.inv[f.id] = stockOf(f.id) + 1;
+    cue('make'); saveState(); updateHUD();
+    return true;
+  }
   function buyWallItem(f) {
     if (state.gold < f.cost) { toast('金币不足'); return false; }
     state.gold -= f.cost; state.walls.inv[f.id] = stockOf(f.id) + 1;
@@ -4009,20 +4090,62 @@
     $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; $('buildBody').scrollTop = 0; renderBuild(); }; });
     const body = $('buildBody'), info = $('buildInfo');
     if (buildTab === 'front') {
-      const f = state.front ||= {door:.5,style:0,color:'#c9604a'};
-      info.innerHTML = '<b>街边门面</b> · 选中立即布置，招牌和菜单可同时摆放';
-      const group = (title,key,pairs) => '<h4>'+title+'</h4>'+pairs.map(([value,name]) =>
-        '<button class="pill-btn '+(f[key]===value?'ok':'')+'" data-front="'+key+'" data-val="'+value+'">'+name+'</button>').join(' ');
-      body.innerHTML = '<div class="front-tools">'+group('入口位置','door',[[0,'靠后'],[.5,'居中'],[1,'靠前']])+
-        group('门框','style',[[0,'拼木门'],[1,'拱门'],[2,'双开宽门']])+
-        group('涂装','color',[['#c9604a','砖红'],['#378e89','松绿'],['#6658ac','紫晶'],['#d49929','蜂蜜']])+
-        group('街边招徕','sign',[[true,'挂上招牌 +12%'],[false,'收起招牌']])+
-        group('','menu',[[true,'摆菜单牌 +10%'],[false,'收起菜单牌']])+'</div>';
-      body.querySelectorAll('[data-front]').forEach(b=>b.onclick=()=>{
-        const {front,val}=b.dataset;
-        f[front]=front==='color'?val:JSON.parse(val);
-        saveState();renderBuild();
+      const f = state.front;
+      const usedOut = id => (f.items || []).filter(n => n.id === id).length;
+      const outGridHtml = `<div class="sub-head" style="margin-top:2px;">店外地面摆设（可拖放到门前街边）</div><div class="build-grid">${D.OUTDOOR_ITEMS.map(item => {
+        const n = stockOf(item.id);
+        return `<button class="build-card ${buildPick === item.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${item.id}"><span style="font-size:30px;line-height:1.3;">${item.ico}</span><b>${item.name}</b><small>${n ? '可放 ' + n : COIN + item.cost}</small></button>`;
+      }).join('')}</div>`;
+      const styleChoices = `<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices">${D.FRONT_STYLES.map(s => {
+        const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
+        return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}>${s.name}<small>${active ? '使用中' : owned ? (s.desc || '已拥有') : `${COIN}${s.cost} · ${s.desc}`}</small></button>`;
+      }).join('')}</div>`;
+      const colorChoices = `<div class="sub-head">门面涂装</div><div class="wall-choices">${D.FRONT_COLORS.map(c =>
+        `<button class="${f.color === c.color ? 'on' : ''}" data-fcolor="${c.color}"><i class="wall-swatch" style="background:${c.color}"></i>${c.name}<small>${f.color === c.color ? '使用中' : '免费'}</small></button>`
+      ).join('')}</div>`;
+      const doorChoices = `<div class="sub-head">入口位置</div><div class="wall-choices">${[[0, '靠后'], [0.5, '居中'], [1, '靠前']].map(([v, lbl]) =>
+        `<button class="${f.door === v ? 'on' : ''}" data-fdoor="${v}">${lbl}<small>${f.door === v ? '当前位置' : '点击切换'}</small></button>`
+      ).join('')}</div>`;
+
+      body.innerHTML = outGridHtml + styleChoices + colorChoices + doorChoices;
+      body.querySelectorAll('[data-card]').forEach(b => {
+        b.onclick = () => {
+          const id = b.dataset.card;
+          if (Date.now() - afterPull < 350) return;
+          if (stockOf(id)) startDraft(id);
+          else { draft = null; buildPick = id; renderBuild(); }
+        };
       });
+      body.querySelectorAll('[data-fstyle]').forEach(b => {
+        b.onclick = () => {
+          const s = D.FRONT_STYLES.find(x => x.id === b.dataset.fstyle);
+          if (!s) return;
+          if (s.cost > 0 && !f.ownedStyles.includes(s.id)) {
+            if (state.gold < s.cost) { toast('金币不足'); return; }
+            state.gold -= s.cost;
+            f.ownedStyles.push(s.id);
+            cue('make');
+          }
+          f.styleId = s.id; f.style = s.style;
+          relocateOutdoorBlocked();
+          saveState(); updateHUD(); renderBuild();
+        };
+      });
+      body.querySelectorAll('[data-fcolor]').forEach(b => {
+        b.onclick = () => { f.color = b.dataset.fcolor; saveState(); renderBuild(); };
+      });
+      body.querySelectorAll('[data-fdoor]').forEach(b => {
+        b.onclick = () => { f.door = Number(b.dataset.fdoor); relocateOutdoorBlocked(); saveState(); renderBuild(); };
+      });
+
+      const pickedOut = D.OUTDOOR_ITEMS.find(x => x.id === buildPick);
+      if (pickedOut) {
+        const ok = state.gold >= pickedOut.cost;
+        info.innerHTML = `<div><b>${pickedOut.name}</b> · 已放 ${usedOut(pickedOut.id)} · ${pickedOut.desc}<br><small>${COIN}${pickedOut.cost}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>购买</button>`;
+        $('buildGet').onclick = () => { if (buyOutdoorItem(pickedOut)) startDraft(pickedOut.id); };
+      } else {
+        info.innerHTML = `<b>街边门面</b> · 总招客加成 <b>+${Math.round(getFrontLureBonus() * 100)}%</b> · 店外装饰摆放在地面，可拖动/转向/收回`;
+      }
       return;
     }
     if (buildTab === 'look') {
@@ -4077,6 +4200,11 @@
     if (draft.kind === 'post') {
       draft.rot = draft.from.rot = ((draft.rot || 0) + 1) % 4;
       saveState(); renderBuild();
+      return;
+    }
+    if (draft.kind === 'outdoor') {
+      draft.rot = draft.from.rot = ((draft.rot || 0) + 1) % 2;
+      saveState();
       return;
     }
     draft.rot = draft.from.rot = (draft.rot + 1) % (D.FURNITURE.find(f => f.id === draft.id).cat === 'table' ? 4 : 2);
@@ -4708,7 +4836,7 @@
       restRenderer = P.createRestaurantRenderer($('restCanvas'), () => ({
         editMode,
         layout: draft?.kind === 'floor' ? [...state.layout.filter(n => n !== draft.from), { ...draft, uid: 'draft' }] : state.layout,
-        aim: draft ? (draft.kind === 'post' ? 'floor' : draft.kind) : buildTab === 'wall' ? 'wall' : buildTab === 'look' ? '' : 'floor',
+        aim: draft ? (draft.kind === 'post' ? 'floor' : draft.kind) : buildTab === 'wall' ? 'wall' : buildTab === 'front' ? 'outdoor' : buildTab === 'look' ? '' : 'floor',
         draft: draft && { kind: draft.kind, role: draft.role, x: draft.x, y: draft.y, id: draft.id, rot: draft.rot, side: draft.side, slot: draft.slot, ok: draftFits() },
         posts: draft?.kind === 'post' ? { ...state.posts, [draft.role]: { x: draft.x, y: draft.y, rot: draft.rot || 0 } } : state.posts,
         floor: D.FLOORS[state.floor],
@@ -4719,14 +4847,15 @@
         checkoutQueue: state.checkoutQueue,
         receipts: receipts.filter(x=>x.until>Date.now()),
         dayPhase: (Date.now()%3600000)/900000-.5,
-        front: state.front,
+        front: draft?.kind === 'outdoor' ? { ...state.front, items: [...(state.front?.items || []).filter(n => n !== draft.from), { ...draft, uid: 'draft' }] } : state.front,
+        frontLure: getFrontLureBonus(),
         staff: state.staff,
         hasFullStaff: hasFullStaff(),
         job: chefJob(), get station() { return workStation(this.job); },
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
       }), {
-        kitchenFrame, serveDish, floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft,
+        kitchenFrame, serveDish, floor: tapPiece, outdoor: tapOutdoor, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft,
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
       });
