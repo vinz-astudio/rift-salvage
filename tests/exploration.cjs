@@ -114,10 +114,10 @@ assert.equal(g.inBox('ember_heart'),10);
 assert.equal(s.vault.rotten_beef,5);
 assert.equal(s.ambush,null);
 g.setBox(['rotten_beef',1]);
-s.gold=20;s.ambush={enemy:1,level:3};g.restoreExploration();
-get('flee').onclick();assert.equal(g.inBox('rotten_beef'),0);assert.equal(s.gold,10);
-s.gold=17;s.ambush={enemy:2,level:3};g.restoreExploration();
-get('flee').onclick();assert.equal(s.gold,0);
+s.boxGold=20;s.gold=500;s.ambush={enemy:1,level:3};g.restoreExploration();
+get('flee').onclick();assert.equal(g.inBox('rotten_beef'),0);assert.equal(s.boxGold,10);assert.equal(s.gold,500);
+s.boxGold=17;s.gold=500;s.ambush={enemy:2,level:3};g.restoreExploration();
+get('flee').onclick();assert.equal(s.boxGold,0);assert.equal(s.gold,500);
 s.ambush={enemy:1,level:4};g.restoreExploration();
 get('fight').onclick();
 assert(get('stageBox').innerHTML.includes('反击'));
@@ -186,15 +186,15 @@ function defeat(enemy,level,random){
   const {gold,items}=D.getDefeatLoss(5,s.rep);
   s.vault={rotten_beef:50};
   g.setBox(['rotten_beef',4],['ember_heart',3],['rotten_beef',30]);
-  s.gold=gold+50;
-  assert(defeat(2,5,.1).includes('被抢走 '+gold+' 金币'));
-  assert.equal(s.gold,50);assert.equal(g.inBox('rotten_beef'),34);
+  s.boxGold=gold+50;s.gold=999;
+  assert(defeat(2,5,.1).includes('收纳箱里的 '+gold+' 金币'));
+  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),34);
   assert(defeat(0,5,.9).includes('叼走了'));
-  assert.equal(s.gold,50);assert.equal(g.inBox('rotten_beef'),34-items);
-  s.gold=0;defeat(1,1,.1);
+  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),34-items);
+  s.boxGold=0;defeat(1,1,.1);
   assert.equal(g.inBox('rotten_beef'),34-items-D.getDefeatLoss(1,s.rep).items);
-  g.setBox(['ember_heart',3]);s.gold=7;defeat(1,5,.9);
-  assert.equal(s.gold,0);assert.equal(g.inBox('ember_heart'),3);
+  g.setBox(['ember_heart',3]);s.boxGold=7;s.gold=999;defeat(1,5,.9);
+  assert.equal(s.boxGold,0);assert.equal(s.gold,999);assert.equal(g.inBox('ember_heart'),3);
   assert(defeat(1,5,.9).includes('没有可损失'));
   assert.equal(s.vault.rotten_beef,50);
 }
@@ -301,7 +301,7 @@ console.log('Special fees and defeat losses passed');
   for(const luck of [0,.5,.9999]){
     vm.runInContext('Math.random=()=>'+luck,b.c);
     const fast=grab(()=>{for(let i=0;i<n;i++){assert.equal(b.game.pace(),'fast');b.game.quick()}});
-    assert.equal(fast[id],4);assert.equal(sum(fast),8);
+    assert.equal(fast[id],4);assert.equal(sum(fast),luck<0.45?6:8);
     const slow=grab(()=>{for(let i=0;i<n;i++)b.game.hit()});
     assert.equal(slow[id],1);assert.equal(sum(slow),2);
     const mid=grab(()=>{b.roll(.5);b.game.quick();b.roll(luck);b.game.miss();assert.equal(b.game.pace(),'normal');for(let i=1;i<n;i++)b.game.quick()});
@@ -337,7 +337,7 @@ for(let i=0;i<6;i++)g.hit();
 assert.equal(s.staging.length,2);
 assert.equal(s.staging[0].id,'rift_steak');
 assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('放不下'));
-for(const action of ['fight','flee']){
+s.boxGold=0;for(const action of ['fight','flee']){
   // Neither way out grants rewards. A lost fight may take box materials, never staged loot.
   const rest=()=>JSON.stringify([s.staging,s.exploreXp,s.discoveredItems]);
   const before=rest(), nails=g.inBox('rust_nail');

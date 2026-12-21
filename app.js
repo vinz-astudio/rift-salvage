@@ -60,6 +60,7 @@
     urUnlocked: [],
     menu: {},
     gold: 100,
+    boxGold: 0,
     rep: 20,
     exploreLv: 1,
     exploreXp: 0,
@@ -214,6 +215,7 @@
     const a = save.ambush;
     if (!a || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
+    save.boxGold = Math.max(0, Math.floor(save.boxGold || 0));
     return save;
   }
 
@@ -244,24 +246,24 @@
     setActiveItems(activeItems().filter(x => x.count !== 0));
     selectedUid = null;
   }
-  // A lost fight costs either gold or materials. Whichever is empty falls back to the other.
+  // A lost fight costs either storage-box gold or storage-box materials. Restaurant gold is never touched.
   function loseAmbush(enemy) {
     const max = D.getDefeatLoss(state.ambush.level, state.rep);
     const plan = supplies(max.items, true);
-    const gold = Math.min(state.gold, max.gold);
+    const gold = Math.min(state.boxGold || 0, max.gold);
     if (gold && (!plan.lines.length || Math.random() < .5)) {
-      state.gold -= gold;
-      return finishAmbush('迎战失败 · ' + enemy.goldLoss + ' ' + gold + ' 金币');
+      state.boxGold -= gold;
+      return finishAmbush('迎战失败 · ' + enemy.goldLoss + '收纳箱里的 ' + gold + ' 金币');
     }
-    if (!plan.lines.length) return finishAmbush('迎战失败 · 身上没有可损失的物资');
+    if (!plan.lines.length) return finishAmbush('迎战失败 · 收纳箱里没有可损失的钱或物件');
     spend(plan);
     finishAmbush('迎战失败 · ' + enemy.itemLoss + '收纳箱里的' + plan.text);
   }
   function fleeCost(enemy) {
     const plan = supplies(enemy.loss || 0);
-    const gold = Math.min(state.gold, (enemy.gold || 0) + plan.missing * 5);
+    const gold = Math.min(state.boxGold || 0, (enemy.gold || 0) + plan.missing * 5);
     if (enemy.gold && !gold) Object.assign(plan, supplies(1));
-    return { plan, gold, text: [plan.text, gold ? gold + ' 金币' : ''].filter(Boolean).join('、') || '没有可损失的物资' };
+    return { plan, gold, text: [plan.text, gold ? '收纳箱里的 ' + gold + ' 金币' : ''].filter(Boolean).join('、') || '没有可损失的物资' };
   }
   // Use the best possible drop for the fight, then roll the actual item only on victory.
   function ambushProfile(level) {
@@ -291,9 +293,11 @@
       markDiscoveredItem(id);
       drops.push({ id, tier, qty, result });
     }
+    const goldGain = 10 + state.ambush.level * 8;
+    state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp += xp;
     cue('loot');
-    finishAmbush('击退' + target.enemy.name + ' · 探索经验 +' + xp + (pace === 'fast' ? ' · 极速战利品' : ''), true);
+    finishAmbush('击退' + target.enemy.name + ' · 探索经验 +' + xp + ' · 收纳箱金币 +' + goldGain + (pace === 'fast' ? ' · 极速战利品' : ''), true);
     const card = $('stageBox').firstElementChild;
     for (const d of drops) {
       const item = D.ITEMS[d.id];
@@ -325,7 +329,7 @@
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
         <div>击退获得多份战利品（2–3种），极速击退每种 ×2 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
         <div style="color:${difficulty.color}">${difficulty.name}难度 · 命中 ${difficulty.hits} 次 · 失误 3 次落败</div>
-        <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 最多 ${defeat.gold} 金币，或收纳箱里 ${defeat.items} 份灰、青、蓝素材</div>
+        <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 仅限收纳箱内的金币（最多 ${defeat.gold}）或 ${defeat.items} 份灰、青、蓝素材</div>
         <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
     $('fight').onclick = () => {
@@ -337,7 +341,7 @@
       const now = fleeCost(enemy);
       if (loss.text !== now.text) { showAmbush(); toast('物资已变化，请重新确认'); return; }
       spend(now.plan);
-      state.gold -= now.gold;
+      state.boxGold = Math.max(0, (state.boxGold || 0) - now.gold);
       finishAmbush('已逃离 · ' + now.text);
     };
   }
@@ -1244,6 +1248,8 @@
       }
     }
     const xpGain = 15 + target.level * 5;
+    const goldGain = 15 + target.level * 12;
+    state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp = (state.exploreXp || 0) + xpGain;
     advanceDailyQuest('capture', 1);
     cue('loot'); impact([35, 35, 70]);
@@ -1254,7 +1260,7 @@
     $('stageBox').innerHTML = `
       <div class="loot-card" style="--rc:${target.tInfo.color}">
         <div class="loot-head">
-          <div class="loot-title">🧰 ${target.tInfo.name}开启成功！ (+${xpGain} 探索经验)</div>
+          <div class="loot-title">🧰 ${target.tInfo.name}开启成功！ (+${xpGain} 探索经验 · 收纳箱金币 +${goldGain})</div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
         ${foundUR ? `<div class="ur-banner">🌟 宝箱发现传说 UR 菜谱：${foundUR.name}</div>` : ''}
@@ -1750,8 +1756,11 @@
     const pace = capturePace();
     const mainQty = target.quantity ?? captureQuantity(def);
     const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning);
-    const bonusId = seasKeys[Math.floor(Math.random() * seasKeys.length)];
-    const bonusQty = paceQty(pace, 3);
+    const lowJunkKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].cat === 'junk' && D.ITEMS[k].tier <= 1);
+    const pickJunk = lowJunkKeys.length && Math.random() < 0.45;
+    const bonusPool = pickJunk ? lowJunkKeys : seasKeys;
+    const bonusId = bonusPool[Math.floor(Math.random() * bonusPool.length)];
+    const bonusQty = paceQty(pace, pickJunk ? 1 : 3);
 
     markDiscoveredItem(target.itemId);
     markDiscoveredItem(bonusId);
@@ -1786,8 +1795,8 @@
         <div class="loot-row">
           <div class="ico">${bonusDef.ico}</div>
           <div class="info">
-            <b>附带调味：${bonusDef.name} ×${bonusQty}</b>
-            <div class="sub">调味料可叠至 99 个 · ${r2.text}</div>
+            <b>${bonusDef.isSeasoning ? '附带调味' : '附带杂物'}：${bonusDef.name} ×${bonusQty}</b>
+            <div class="sub">${bonusDef.isSeasoning ? '调味料可叠至 99 个' : `${bonusDef.shape.length}格 · 上限${D.getStackCap(bonusId)}/叠`} · ${r2.text}</div>
           </div>
         </div>
         <div class="loot-actions">
@@ -2052,7 +2061,7 @@
     const total = state.bagCols * BAG_ROWS, full = Array(state.bagCols).fill(0);
     for (const it of bag) for (const [dx] of it.shape) full[it.x + dx]++;
     $('bagFill').innerHTML = full.map(n => `<i style="--full:${Math.round(n / BAG_ROWS * 100)}%"></i>`).join('');
-    $('bagNote').textContent = `还空 ${total - usedCells(bag)} 格，共 ${total} 格` + (filtering(bagFilter) ? ` · 符合 ${hits} 份` : '');
+    $('bagNote').textContent = `还空 ${total - usedCells(bag)} 格，共 ${total} 格` + (state.boxGold ? ` · 箱内金币 ${state.boxGold}` : '') + (filtering(bagFilter) ? ` · 符合 ${hits} 份` : '');
 
     const sa = $('stagingArea');
     if (state.staging.length) {
@@ -2241,17 +2250,19 @@
   $('btnAutoSort').onclick = autoSortBag;
   $('btnTeleBox').onclick = () => {
     const all = activeItems();
-    if (!all.length) { toast('收纳箱是空的'); return; }
+    const boxGold = state.boxGold || 0;
+    if (!all.length && !boxGold) { toast('收纳箱是空的'); return; }
     if (state.energy < D.BOX_TELEPORT_COST) { toast(`能源不足（传送需 ${D.BOX_TELEPORT_COST} 能源）`); return; }
     state.energy -= D.BOX_TELEPORT_COST;
     let total = 0;
     for (const it of all) { const c = it.count || 1; state.vault[it.id] = (state.vault[it.id] || 0) + c; total += c; }
+    if (boxGold > 0) { state.gold += boxGold; state.boxGold = 0; }
     setActiveItems([]); selectedUid = null;
     // Waiting items take the space that just became free.
     const waiting = state.staging; state.staging = [];
     waiting.forEach(st => addLoot(st.id, st.count));
     saveState(); updateHUD(); if (openWindow === 'bag') renderBag();
-    toast(`已传送 ${total} 份素材到仓库（-${D.BOX_TELEPORT_COST} 能源）`);
+    toast(`已传送 ${total} 份素材${boxGold ? `与 ${boxGold} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 能源）`);
   };
   // Second tap confirms. A native confirm() would freeze the live camera behind this panel.
   let clearArmed = 0;
