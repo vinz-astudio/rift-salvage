@@ -19,11 +19,11 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     activeMainTab = 'rest'; activeRestTab = 'menu';
-    globalThis.game = { state, tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, renderRestaurantMenu, tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
-const { state, tick } = c.game;
+const { state, tick, D, normalizeExplore, renderRestaurantMenu } = c.game;
 state.dishes = [{ id: 1, name: 'test', reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }];
 state.menu = { 1: { active: true, price: 20 } };
 
@@ -41,3 +41,24 @@ assert.equal(ticks({ matches: sel => sel === '[data-price-dish]' }), 0, 'menu wa
 assert.equal(ticks(null), 5, 'menu refresh resumes after typing');
 assert(html.includes('data-price-dish="1"'));
 console.log('Menu price field survives restaurant ticks');
+
+// Price cap: 1.5 times the suggested price, on input and in older saves.
+const dish = state.dishes[0], ur = { id: 'ur', isUR: true, name: 'ur', reqLevel: 1, edibleStars: 5, darkStars: 0, steps: 5, materials: { rotten_beef: 1 } };
+const max = D.getDishMaxPrice(dish);
+assert.equal(max, Math.floor(D.calcSuggestedPrice(1, undefined, false, dish.materials) * 1.5));
+assert(D.getDishMaxPrice(ur) > D.getDishMaxPrice({ ...ur, isUR: false }));
+const field = { dataset: { priceDish: '1' } };
+get('restMenuPane').querySelectorAll = sel => sel === '[data-price-dish]' ? [field] : [];
+state.rep = 9999;
+renderRestaurantMenu();
+for (const [typed, saved] of [[max + 500, max], [max, max], [7, 7], ['', 1]]) {
+  field.value = typed; field.onchange();
+  assert.equal(state.menu[1].price, saved);
+}
+assert(html.includes('最高 ' + max));
+const old = normalizeExplore({ dishes: [dish, ur], menu: { 1: { active: true, price: 5000 }, ur: { active: false, price: 9 } } });
+assert.equal(old.menu[1].price, max);
+assert.equal(old.menu[1].active, true);
+assert.equal(old.menu.ur.price, 9);
+normalizeExplore({});
+console.log('Dish price cap passed');

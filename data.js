@@ -49,8 +49,8 @@
     { lv: 1, xpNeed: 0, licenseCost: 0, probs: [77.5,20,2,.5,0,0], urRate: .005, attack: .05 },
     { lv: 2, xpNeed: 30, licenseCost: 40, probs: [66,26,7,1,0,0], urRate: .009, attack: .07 },
     { lv: 3, xpNeed: 90, licenseCost: 100, probs: [54.99,30,12,3,.01,0], urRate: .014, attack: .09 },
-    { lv: 4, cost: 3, probs: [36,30,22,10,1.9,.1], urRate: .027, attack: .12 },
-    { lv: 5, cost: 6, probs: [20,26,28,20,5.5,.5], urRate: .045, attack: .15 }
+    { lv: 4, fee: 3, probs: [36,30,22,10,1.9,.1], urRate: .027, attack: .12 },
+    { lv: 5, fee: 8, probs: [20,26,28,20,5.5,.5], urRate: .045, attack: .15 }
   ];
   // Victory bonus only. There is no sixth exploration level.
   const TOP_AMBUSH = { probs: [10,20,30,30,9,1] };
@@ -412,6 +412,18 @@
     return 28 + Math.round(rep * 1.9);
   }
 
+  // Reputation alone must not let a poor dish sell for any price.
+  function getDishMaxPrice(dish) {
+    return Math.floor(calcSuggestedPrice(dish.edibleStars || 0, dish.steps, !!dish.isUR, dish.materials) * 1.5);
+  }
+  // Special trips and lost fights are priced in top-price dishes, so they keep pace with income.
+  function getSpecialScanCost(lv, rep) {
+    return Math.ceil(getMaxAcceptablePrice(rep) * (getExploreLevelDef(lv).fee || 0) / 10) * 10;
+  }
+  function getDefeatLoss(lv, rep) {
+    return { gold: Math.ceil(getMaxAcceptablePrice(rep) * lv / 2), items: 2 + lv };
+  }
+
   function getRepTitle(rep) {
     if (rep >= 220) return '末日米其林';
     if (rep >= 140) return '次元名厨馆';
@@ -543,7 +555,7 @@
     EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
-    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getRepTitle,
+    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getSpecialScanCost, getDefeatLoss, getRepTitle,
     normalizeShape, rotateShape, flipShape, shapeBounds,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };

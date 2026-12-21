@@ -16,14 +16,14 @@ function boot() {
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop },
     localStorage: { getItem: k => db[k], setItem: (k,v) => db[k] = v },
     setTimeout: noop, clearTimeout: noop, setInterval: noop, requestAnimationFrame: fn => { c.frame=fn; return 1; },
-    cancelAnimationFrame: noop, performance, confirm: () => true, console
+    cancelAnimationFrame: noop, performance, confirm: () => { throw Error('native dialog freezes the camera'); }, console
   });
   for (const file of ['data','items-extra','recipes-ur','feedback','app']) {
     let src = fs.readFileSync(file + '.js','utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
       globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
-        startCapture, runScan, restoreExploration, supplies, ambushProfile, get target(){return activeTarget},
+        startCapture, runScan, restoreExploration, supplies, ambushProfile, setBox:(...a)=>{state.boxes[state.activeBox]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[state.activeBox].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, get candidates(){return candidates},
         hit: () => { judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); },
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
@@ -44,8 +44,6 @@ assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[5]),[0,0,0,.1,.5]);
 assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[4]),[0,0,.01,1.9,5.5]);
 for(let n=0;n<50;n++) assert(g.generateMerchantOffer(null,5).offer.every(x=>D.ITEMS[x.id].tier<4));
 s.vault={rotten_beef:15,ember_heart:10};
-get('scan5').onclick();
-assert.equal(s.vault.rotten_beef,15);
 s.gold=140;
 for(const need of [30,90]){
   s.exploreXp=need;
@@ -60,39 +58,61 @@ assert(get('restExplorePane').innerHTML.includes('0.01'));
 roll(.99999);
 get('mainScanPad').onclick();
 assert(g.candidates.every(x=>x.tier===4));
+// Fees follow the reputation price cap and never touch materials.
+const [fee4,fee5]=[4,5].map(lv=>D.getSpecialScanCost(lv,s.rep));
+assert.deepEqual([fee4,fee5],[200,530]);
+assert.equal(D.getSpecialScanCost(3,s.rep),0);
+assert(D.getSpecialScanCost(4,220)>fee4*5);
+get('stageBox').innerHTML='untouched';
+s.gold=fee4-1;get('scan4').onclick();
+assert.equal(get('stageBox').innerHTML,'untouched');
+s.gold=1000;
 assert.equal(new Set(g.candidates.map(x=>x.itemId)).size,3);
 assert.equal(s.vault.rotten_beef,15);
-c.confirm=()=>false;
+const offered=g.candidates;
 get('scan4').onclick();
+assert(get('stageBox').innerHTML.includes('id="scanGo"'));
 assert.equal(s.vault.rotten_beef,15);
-c.confirm=()=>true;
+get('scanCancel').onclick();
+assert.equal(s.vault.rotten_beef,15);
+assert.equal(g.candidates,offered);
+assert(get('stageBox').innerHTML.includes('选择一个目标'));
+assert.equal(s.gold,1000);
+// A fee that moved while the card was open needs a new confirmation.
+get('scan4').onclick();
+s.rep+=20;
+get('scanGo').onclick();
+assert.equal(s.gold,1000);
+s.rep-=20;
 for(const lv of [4,5]){
   get('scan'+lv).onclick();
+  get('scanGo').onclick();
   assert(g.candidates.every(x=>x.tier===5));
   assert.equal(new Set(g.candidates.map(x=>x.itemId)).size,3);
 }
-assert.equal(s.vault.rotten_beef,6);
+assert.equal(s.gold,1000-fee4-fee5);
+assert.equal(s.vault.rotten_beef,15);
 g.startCapture(g.candidates[0]);
 for(let i=0;i<6;i++)g.hit();
 assert(s.boxes[0].some(x=>D.ITEMS[x.id].tier===5));
-s.vault={rotten_beef:5,ember_heart:10};
-get('scan5').onclick();
-assert.equal(s.vault.rotten_beef,5);
+s.vault={rotten_beef:5};s.gold=fee4;g.setBox(['rotten_beef',2],['ember_heart',10]);
 roll(0);
 get('scan4').onclick();
-assert.equal(s.vault.rotten_beef,2);
+get('scanGo').onclick();
+assert.equal(s.gold,0);
 assert.equal(g.candidates.length,0);
 assert(get('scanBar').hidden);
 assert(boot().get('stageBox').innerHTML.includes('迎战'));
 get('mainScanPad').onclick();
 get('flee').onclick();
 get('flee').onclick();
-assert.equal(s.vault.rotten_beef,0);
-assert.equal(s.vault.ember_heart,10);
+assert.equal(g.inBox('rotten_beef'),0);
+assert.equal(g.inBox('ember_heart'),10);
+assert.equal(s.vault.rotten_beef,5);
 assert.equal(s.ambush,null);
-s.vault.rotten_beef=1;
+g.setBox(['rotten_beef',1]);
 s.gold=20;s.ambush={enemy:1,level:3};g.restoreExploration();
-get('flee').onclick();assert.equal(s.vault.rotten_beef,0);assert.equal(s.gold,10);
+get('flee').onclick();assert.equal(g.inBox('rotten_beef'),0);assert.equal(s.gold,10);
 s.gold=17;s.ambush={enemy:2,level:3};g.restoreExploration();
 get('flee').onclick();assert.equal(s.gold,0);
 s.ambush={enemy:1,level:4};g.restoreExploration();
@@ -149,6 +169,31 @@ for (let level=1;level<=5;level++) {
     assert.equal(Math.round(lower*100),10000);
   }
 }
+// Defeat: gold or active-box materials, with fallback, tier protection and no effect elsewhere.
+function defeat(enemy,level,random){
+  s.ambush={enemy,level};g.restoreExploration();
+  assert(get('stageBox').innerHTML.includes('落败损失'));
+  get('fight').onclick();roll(random);for(let i=0;i<3;i++)g.miss();
+  assert.equal(s.ambush,null);
+  return get('stageBox').firstElementChild.textContent;
+}
+{
+  const {gold,items}=D.getDefeatLoss(5,s.rep);
+  s.vault={rotten_beef:50};s.boxes=[[],[{uid:1,id:'rotten_beef',count:9,x:0,y:0,shape:[[0,0]]}]];s.activeBox=0;
+  g.setBox(['rotten_beef',4],['ember_heart',3],['rotten_beef',30]);
+  s.gold=gold+50;
+  assert(defeat(2,5,.1).includes('被抢走 '+gold+' 金币'));
+  assert.equal(s.gold,50);assert.equal(g.inBox('rotten_beef'),34);
+  assert(defeat(0,5,.9).includes('叼走了'));
+  assert.equal(s.gold,50);assert.equal(g.inBox('rotten_beef'),34-items);
+  s.gold=0;defeat(1,1,.1);
+  assert.equal(g.inBox('rotten_beef'),34-items-D.getDefeatLoss(1,s.rep).items);
+  g.setBox(['ember_heart',3]);s.gold=7;defeat(1,5,.9);
+  assert.equal(s.gold,0);assert.equal(g.inBox('ember_heart'),3);
+  assert(defeat(1,5,.9).includes('没有可损失'));
+  assert.equal(s.vault.rotten_beef,50);assert.equal(s.boxes[1][0].count,9);
+}
+console.log('Special fees and defeat losses passed');
 s.boxes[0]=Array.from({length:36},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%6,y:Math.floor(i/6),shape:[[0,0]],count:1}));
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
@@ -157,10 +202,13 @@ assert.equal(s.staging.length,1);
 assert.equal(s.staging[0].id,'rift_steak');
 assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('临时区'));
 for(const action of ['fight','flee']){
-  const before=JSON.stringify([s.staging,s.boxes,s.exploreXp,s.discoveredItems]);
+  // Neither way out grants rewards. A lost fight may take box materials, never staged loot.
+  const rest=()=>JSON.stringify([s.staging,s.boxes[1],s.exploreXp,s.discoveredItems]);
+  const before=rest(), nails=g.inBox('rust_nail');
   s.ambush={enemy:2,level:3};g.restoreExploration();get(action).onclick();
   if(action==='fight')for(let i=0;i<3;i++)g.miss();
-  assert.equal(JSON.stringify([s.staging,s.boxes,s.exploreXp,s.discoveredItems]),before);
+  assert.equal(rest(),before);
+  assert.equal(g.inBox('rust_nail'),nails-(action==='fight'?D.getDefeatLoss(3,s.rep).items:1)); // No gold: the robber takes one item on escape.
 }
 console.log('Ambush rewards: 15 matchups, all eligible tiers, overflow, defeat, escape passed');
 const html=fs.readFileSync('index.html','utf8'), cache=fs.readFileSync('sw.js','utf8');

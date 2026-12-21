@@ -84,36 +84,65 @@
   }
   const furnitureIcon = f => artIcon(D.FURNITURE.indexOf(f), true);
   const threats = [
-    { name: '裂齿兽', icon: artIcon(0), kind: '怪物', loss: 2, cat: 'meat', loot: '肉类' },
-    { name: '噬粮蜂群', icon: artIcon(1), kind: '生物', loss: 3, cat: 'plant', loot: '菌植' },
-    { name: '荒原劫匪', icon: artIcon(2), kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产' }
+    { name: '裂齿兽', icon: artIcon(0), kind: '怪物', loss: 2, cat: 'meat', loot: '肉类', goldLoss: '被咬伤，医药费', itemLoss: '叼走了' },
+    { name: '噬粮蜂群', icon: artIcon(1), kind: '生物', loss: 3, cat: 'plant', loot: '菌植', goldLoss: '被蜇伤，医药费', itemLoss: '吃掉了' },
+    { name: '荒原劫匪', icon: artIcon(2), kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产', goldLoss: '被抢走', itemLoss: '抢走了' }
   ];
 
   function normalizeExplore(save) {
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
     save.exploreLv = Math.max(1, Math.min(3, old));
+    // Older saves may hold prices above the dish cap.
+    for (const d of save.dishes || []) {
+      const m = save.menu?.[d.id];
+      if (m) m.price = Math.min(m.price, D.getDishMaxPrice(d));
+    }
     const a = save.ambush;
     if (!a || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
     return save;
   }
 
-  // Use plentiful, low-rarity supplies first. Never auto-spend gold-tier or rarer items.
-  function supplies(count) {
-    const ids = Object.keys(state.vault).filter(id => D.ITEMS[id]?.tier <= 2 && state.vault[id] > 0);
-    ids.sort((a,b) => D.ITEMS[a].tier - D.ITEMS[b].tier || state.vault[b] - state.vault[a]);
+  // Attack losses come only from the active box. Gold-tier and rarer finds are never taken.
+  function supplies(count, random = false) {
+    const stacks = activeItems().filter(it => D.ITEMS[it.id]?.tier <= 2).map(it => ({ it, left: it.count || 1 }));
+    stacks.sort((a,b) => D.ITEMS[a.it.id].tier - D.ITEMS[b.it.id].tier || b.left - a.left);
     const lines = [];
-    for (const id of ids) {
-      if (!count) break;
-      const qty = Math.min(count, state.vault[id]);
-      lines.push({ id, qty });
-      count -= qty;
+    while (count && stacks.length) {
+      const k = random ? Math.floor(Math.random() * stacks.length) : 0;
+      const { it } = stacks[k];
+      const line = lines.find(x => x.uid === it.uid);
+      if (line) line.qty++;
+      else lines.push({ uid: it.uid, id: it.id, qty: 1 });
+      if (!--stacks[k].left) stacks.splice(k, 1);
+      count--;
     }
-    return { lines, missing: count, text: lines.map(x => D.ITEMS[x.id].name + ' ×' + x.qty).join('、') };
+    const totals = {};
+    for (const x of lines) totals[x.id] = (totals[x.id] || 0) + x.qty;
+    return { lines, missing: count, text: Object.entries(totals).map(([id, qty]) => D.ITEMS[id].name + ' ×' + qty).join('、') };
   }
   function spend(plan) {
-    for (const { id, qty } of plan.lines) state.vault[id] -= qty;
+    if (!plan.lines.length) return;
+    for (const { uid, qty } of plan.lines) {
+      const it = activeItems().find(x => x.uid === uid);
+      it.count = (it.count || 1) - qty;
+    }
+    setActiveItems(activeItems().filter(x => x.count !== 0));
+    selectedUid = null; holdingItem = null;
+  }
+  // A lost fight costs either gold or materials. Whichever is empty falls back to the other.
+  function loseAmbush(enemy) {
+    const max = D.getDefeatLoss(state.ambush.level, state.rep);
+    const plan = supplies(max.items, true);
+    const gold = Math.min(state.gold, max.gold);
+    if (gold && (!plan.lines.length || Math.random() < .5)) {
+      state.gold -= gold;
+      return finishAmbush('迎战失败 · ' + enemy.goldLoss + ' ' + gold + ' 金币');
+    }
+    if (!plan.lines.length) return finishAmbush('迎战失败 · 身上没有可损失的物资');
+    spend(plan);
+    finishAmbush('迎战失败 · ' + enemy.itemLoss + '收纳箱里的' + plan.text);
   }
   function fleeCost(enemy) {
     const plan = supplies(enemy.loss || 0);
@@ -157,6 +186,7 @@
     candidates = [];
     setScanPadVisible(false);
     const loss = fleeCost(enemy);
+    const defeat = D.getDefeatLoss(event.level, state.rep);
     const { rewards, difficulty } = ambushProfile(event.level);
     const odds = rewards.probs.map((p,i) => i >= 3 && p ? ['','','','金','红','紫'][i] + ' ' + p + '%' : '').filter(Boolean).join(' · ');
     $('stageBox').innerHTML = `
@@ -166,7 +196,7 @@
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
         <div>击退获得${enemy.loot} ×1 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
         <div style="color:${difficulty.color}">${difficulty.name}难度 · 命中 ${difficulty.hits} 次 · 失误 3 次落败</div>
-        <div class="exp-loss">逃离损失 · ${loss.text}</div>
+        <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 最多 ${defeat.gold} 金币，或当前收纳箱里 ${defeat.items} 份灰、青、蓝素材</div>
         <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
     $('fight').onclick = () => {
@@ -201,11 +231,27 @@
   }
   function specialScan(level) {
     if (state.exploreLv < 3 || state.ambush || mode === 'capture') return;
-    const def = D.getExploreLevelDef(level);
-    const cost = supplies(def.cost);
-    if (cost.missing) { toast('仓库还缺 ' + cost.missing + ' 份灰、青或蓝色素材'); return; }
-    if (!confirm('Lv.' + level + ' 特殊探索将消耗仓库中的' + cost.text + '。遇袭也会消耗，确定出发？')) return;
-    runScan(level);
+    const cost = D.getSpecialScanCost(level, state.rep);
+    if (state.gold < cost) { toast('金币不足，Lv.' + level + ' 探索需要 ' + cost + ' 金币'); return; }
+    // A native confirm() suspends the page and freezes the live camera on iPhone.
+    $('stageBox').innerHTML = `
+      <div class="exp-event">
+        <strong>Lv.${level} 特殊探索</strong>
+        <div class="exp-loss">花费 ${cost} 金币<br>遇袭也不退还</div>
+        <div class="exp-actions"><button class="pill-btn amber" id="scanGo">出发</button><button class="pill-btn" id="scanCancel">取消</button></div>
+      </div>`;
+    $('scanGo').onclick = () => {
+      // The restaurant keeps trading while this card is open.
+      if (D.getSpecialScanCost(level, state.rep) !== cost || state.gold < cost) {
+        toast('费用或金币已变化，请重新确认');
+        return specialScan(level);
+      }
+      runScan(level);
+    };
+    $('scanCancel').onclick = () => {
+      if (mode === 'pick') renderSilhouetteCandidates();
+      else restoreExploration();
+    };
   }
 
   let state = loadState();
@@ -436,11 +482,10 @@
     if (mode === 'capture' || state.ambush) return;
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
     const lvDef = D.getExploreLevelDef(level);
-    if (lvDef.cost) {
-      const cost = supplies(lvDef.cost);
-      if (cost.missing) return;
-      spend(cost);
-    }
+    const cost = D.getSpecialScanCost(level, state.rep);
+    if (state.gold < cost) return;
+    state.gold -= cost;
+    updateHUD();
     advanceDailyQuest('explore_scan', 1);
     if (Math.random() < lvDef.attack) {
       state.ambush = { level, enemy: Math.floor(Math.random() * threats.length) };
@@ -604,7 +649,7 @@
             return;
           }
           if (capStab <= 0) {
-            if (activeTarget.enemy) return finishAmbush('迎战失败，本次探索结束。');
+            if (activeTarget.enemy) return loseAmbush(activeTarget.enemy);
             mode = 'idle'; setScanPadVisible(true);
             $('stageBox').innerHTML = `<div class="scan-hint">信号消散了……点下方 SCAN 重新扫描</div>`;
             toast('捕获失稳，信号逃逸');
@@ -1984,6 +2029,7 @@
         ${state.dishes.map(d => {
           const m = state.menu[d.id] || { active: false, price: 20 };
           const hasMat = canCookDishFromVault(d);
+          const dishMax = D.getDishMaxPrice(d);
           const tooExpensive = m.price > maxAccept;
           const mats = Object.entries(d.materials || {}).map(([k, n]) => `${D.ITEMS[k].ico}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ');
           return `
@@ -1999,8 +2045,8 @@
                 <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
                   <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? '✓ 贩卖中' : '暂停贩卖'}</button>
                   <span style="font-size:13px;">卖价</span>
-                  <input class="price-input" type="number" min="1" max="9999" value="${m.price}" data-price-dish="${d.id}" />
-                  <span style="font-size:13px;">🪙</span>
+                  <input class="price-input" type="number" min="1" max="${dishMax}" value="${m.price}" data-price-dish="${d.id}" />
+                  <span style="font-size:13px;">🪙 · 最高 ${dishMax}</span>
                 </div>
               </div>
             </div>
@@ -2021,7 +2067,10 @@
       inp.onchange = () => {
         const id = inp.dataset.priceDish;
         if (!state.menu[id]) state.menu[id] = { active: true, price: 20 };
-        state.menu[id].price = Math.max(1, Number(inp.value) || 1);
+        const max = D.getDishMaxPrice(state.dishes.find(d => String(d.id) === id));
+        const want = Math.max(1, Number(inp.value) || 1);
+        state.menu[id].price = Math.min(max, want);
+        if (want > max) toast('这道菜最高卖 ' + max + ' 金币（建议价的 1.5 倍）');
         saveState(); renderRestaurantMenu();
       };
     });
@@ -2079,12 +2128,12 @@
         <div style="font-size:12px;color:var(--muted);">常规捕获领悟 UR 菜谱概率：<b>${(cur.urRate * 100).toFixed(1)}%</b>（保底进度 ${state.urPity || 0}/40）</div>
         ${next ? `<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${next.licenseCost}🪙）</button>` : `<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
       </div>
-      <p class="exp-note">常规探索最高三级。满级后，四级每次消耗 3 份仓库素材，五级消耗 6 份。从仓库优先扣除低阶素材，最高扣到蓝色。出发前可确认明细。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
+      <p class="exp-note">常规探索最高三级。满级后，四级每次花费 ${D.getSpecialScanCost(4, state.rep)} 金币，五级 ${D.getSpecialScanCost(5, state.rep)} 金币。费用随名声上升，出发前可确认。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
       <div class="exp-table"><table class="prob-table">
         <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${l.probs.map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。</p>
+      <p class="exp-note">单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。落败会损失金币，或当前收纳箱里的灰、青、蓝素材。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -2232,6 +2281,10 @@
     $('goldTop').textContent = `${state.gold}`;
     if ($('repTop')) $('repTop').textContent = `${state.rep}`;
     $('specialScans').hidden = state.exploreLv < 3;
+    for (const lv of [4, 5]) {
+      const label = ['四','五'][lv - 4] + '级探索 · ' + D.getSpecialScanCost(lv, state.rep) + ' 金币';
+      if ($('scan' + lv).textContent !== label) $('scan' + lv).textContent = label;
+    }
     const scanLabel = '🔭 常规探索 · Lv.' + state.exploreLv;
     if ($('mainScanPad').textContent !== scanLabel) $('mainScanPad').textContent = scanLabel;
     if ($('expTop')) $('expTop').textContent = `Lv.${state.exploreLv}`;
