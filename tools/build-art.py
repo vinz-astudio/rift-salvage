@@ -29,7 +29,7 @@ def key(img, green):
     lab, n = nd.label(alpha < .98)
     size = nd.sum_labels(np.ones_like(lab), lab, np.arange(n + 1))
     edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])))
-    keep = np.array([i in edge or size[i] > 60 for i in range(n + 1)])
+    keep = np.array([i in edge or size[i] > 16 for i in range(n + 1)])
     keep[0] = False
     alpha = np.where(keep[lab], alpha, 1)
     over = np.clip(spill, 0, None) * (nd.binary_dilation(alpha < .98, iterations=3))
@@ -104,6 +104,29 @@ def v9_items():
     return out
 
 
+def whole(name, cols, rows, green):
+    """Like cells(), for sheets whose items reach past the grid: every shape goes to the cell that holds its centre."""
+    rgba = key(Image.open(source(name)), green)
+    h, w = rgba.shape[:2]
+    lab, k = nd.label(rgba[..., 3] > 40)
+    ids = np.arange(1, k + 1)
+    size, mid, box = nd.sum_labels(np.ones_like(lab), lab, ids), nd.center_of_mass(lab > 0, lab, ids), nd.find_objects(lab)
+    groups = [[] for _ in range(cols * rows)]
+    for i in range(k):
+        if size[i] >= 25:
+            assert box[i][1].stop - box[i][1].start < w / cols * 1.2, 'two items touch'
+            groups[int(mid[i][0] * rows / h) * cols + int(mid[i][1] * cols / w)].append(i)
+    out = []
+    for g in groups:
+        y0, y1 = min(box[i][0].start for i in g), max(box[i][0].stop for i in g)
+        x0, x1 = min(box[i][1].start for i in g), max(box[i][1].stop for i in g)
+        near = nd.binary_dilation(np.isin(lab[y0:y1, x0:x1], np.array(g) + 1), iterations=2)
+        c = rgba[y0:y1, x0:x1].copy()
+        c[..., 3] = np.where(near, c[..., 3], 0)
+        out.append(c)
+    return out
+
+
 def fitted(f, size):
     s = size / max(f.shape[:2])
     return resize(f, max(1, round(f.shape[1] * s)), max(1, round(f.shape[0] * s)))
@@ -126,7 +149,7 @@ def furniture():
 
 def interface():
     size, atlas = 96, Image.new('RGBA', (96 * 4, 96 * 4))
-    for n, f in enumerate(cells('icons', 4, 4, False) if source('icons') else []):
+    for n, f in enumerate(whole('icons', 4, 4, False) if source('icons') else []):
         ic = fitted(f, size - 6)
         atlas.alpha_composite(ic, (n % 4 * size + (size - ic.width) // 2, n // 4 * size + (size - ic.height) // 2))
     if source('icons'):

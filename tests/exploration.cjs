@@ -271,6 +271,17 @@ console.log('Special fees and defeat losses passed');
     assert.equal(t.ambush,null);assert.equal(sum(q()),want);
   }
 }
+{ // Fee card: ticking the box skips it for both levels until the next day, but never skips the gold check.
+  const b=boot(),t=b.state,day=x=>vm.runInContext('Date=class extends Date{constructor(...a){a.length?super(...a):super('+JSON.stringify(x)+')}}',b.c);
+  vm.runInContext('globalThis.RealDate=Date;Math.random=()=>.5',b.c);day('2026-12-21T10:00:00');
+  t.exploreLv=3;t.gold=1e5;const fee=l=>b.D.getSpecialScanCost(l,t.rep),card=()=>b.get('stageBox').innerHTML.includes('id="scanGo"');
+  b.get('feeAgree').checked=false;b.get('scan4').onclick();assert(card()&&b.get('stageBox').innerHTML.includes('今日别再问'));b.get('scanGo').onclick();
+  b.get('scan4').onclick();assert(card());b.get('feeAgree').checked=true;b.get('scanCancel').onclick();
+  b.get('scan4').onclick();assert(card(),'cancel must not agree');b.get('scanGo').onclick();
+  let gold=t.gold;b.get('scan5').onclick();assert(!card());assert.equal(t.gold,gold-fee(5));
+  gold=t.gold=fee(4)-1;b.get('scan4').onclick();assert.equal(t.gold,gold);
+  t.gold=1e5;vm.runInContext('Date=RealDate',b.c);day('2026-12-22T00:01:00');b.get('scan4').onclick();assert(card(),'a new day asks again');assert.equal(t.gold,1e5);
+}
 console.log('Storage boxes, filters and pace passed');
 s.boxes=[1000,2000].map(n=>Array.from({length:36},(_,i)=>({uid:n+i,id:'rust_nail',x:i%6,y:Math.floor(i/6),shape:[[0,0]],count:1})));
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);

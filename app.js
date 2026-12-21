@@ -2,6 +2,28 @@
 (function () {
   const D = window.RIFT_DATA;
   const P = window.RIFT_SCENE || null;
+  const COIN = '<i class="coin" role="img" aria-label="金币"></i>';
+  // iOS 26 home-screen apps can end a status bar's height above the real screen bottom (WebKit 313800).
+  // The page cannot draw in that strip, so drop our own bottom inset there and keep the top bar clear of the blur.
+  const screenFit = { text: '' };
+  function fitScreen() {
+    const root = document.documentElement;
+    if (!root?.style?.removeProperty) return;
+    const iphone = /iPhone/.test(navigator.userAgent || ''), app = navigator.standalone === true;
+    root.style.removeProperty('--safe-top'); root.style.removeProperty('--safe-bot');
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
+    document.body.appendChild(probe);
+    const css = getComputedStyle(probe), top = parseFloat(css.paddingTop) || 0, bottom = parseFloat(css.paddingBottom) || 0;
+    probe.remove();
+    const lost = screen.height - innerHeight;
+    screenFit.text = `屏幕 ${screen.height} · 画面 ${innerHeight} · 上 ${top} · 下 ${bottom}`;
+    if (!iphone || !app || innerWidth > innerHeight || screen.height < 812) return;
+    root.style.setProperty('--safe-top', Math.max(top, 59) + 12 + 'px');
+    if (lost >= 40) root.style.setProperty('--safe-bot', '0px');
+  }
+  fitScreen();
+  window.addEventListener('resize', fitScreen);
   const SAVE_KEY = 'rift_bistro_v7';
   const ACCOUNT_KEY = 'rift_bistro_account_v1';
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
@@ -247,11 +269,13 @@
     if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
     const cost = D.getSpecialScanCost(level, state.rep);
     if (state.gold < cost) { toast('金币不足，Lv.' + level + ' 探索需要 ' + cost + ' 金币'); return; }
+    if (state.feeAgreed === todayKey()) { runScan(level); toast('花费 ' + cost + ' 金币'); return; }
     // A native confirm() suspends the page and freezes the live camera on iPhone.
     $('stageBox').innerHTML = `
       <div class="exp-event">
         <strong>Lv.${level} 特殊探索</strong>
         <div class="exp-loss">花费 ${cost} 金币<br>遇袭也不退还</div>
+        <label class="exp-agree"><input type="checkbox" id="feeAgree" />今日别再问（四、五级都适用）</label>
         <div class="exp-actions"><button class="pill-btn amber" id="scanGo">出发</button><button class="pill-btn" id="scanCancel">取消</button></div>
       </div>`;
     $('scanGo').onclick = () => {
@@ -260,6 +284,7 @@
         toast('费用或金币已变化，请重新确认');
         return specialScan(level);
       }
+      if ($('feeAgree').checked) state.feeAgreed = todayKey();
       runScan(level);
     };
     $('scanCancel').onclick = () => {
@@ -291,6 +316,7 @@
   let mainMode = 'rest'; // rest | ar
   let editMode = false;
   let selectedFurnId = null;
+  let placedUid = null;   // furniture picked on the floor: turn, move or collect it
   let activeCodexTab = 'items';
   let mode = 'idle'; // idle | pick | capture | loot
   let candidates = [], activeTarget = null;
@@ -344,6 +370,7 @@
       if (!Array.isArray(parsed.discoveredMerchants)) parsed.discoveredMerchants = [];
       if (!parsed.furnitureInv || typeof parsed.furnitureInv !== 'object') parsed.furnitureInv = {};
       if (!Array.isArray(parsed.layout)) parsed.layout = defaultState().layout;
+      parsed.layout.forEach((n, i) => { if (n.uid === undefined) n.uid = 'old' + i; });
       if (!parsed.daily || typeof parsed.daily !== 'object') parsed.daily = { date: '', quests: [] };
       if (!Array.isArray(parsed.events)) parsed.events = [];
       parsed.upgrades = Object.assign({ chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 }, parsed.upgrades || {});
@@ -415,31 +442,53 @@
   }
 
   // ---- Pure AR Camera & Mathematical Explore ----
+  // iOS asks again for every new camera request, so one stream lives until the game closes.
+  // Leaving AR only switches the picture off.
+  let camPending = false;
   async function startCamera() {
-    if (camActive) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      if ($('btnRetryCam')) $('btnRetryCam').style.display = 'inline-flex';
-      return;
-    }
+    if (camActive || camPending) return;
+    const v = $('camVideo'), retry = show => { if ($('btnRetryCam')) $('btnRetryCam').style.display = show ? 'inline-flex' : 'none'; };
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return retry(true);
+    camPending = true;
     try {
-      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-      const v = $('camVideo');
-      v.srcObject = camStream;
+      if (!camStream || camStream.getVideoTracks().some(t => t.readyState === 'ended')) {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        v.srcObject = camStream;
+      }
+      if (mainMode !== 'ar') return stopCamera();
+      camStream.getVideoTracks().forEach(t => { t.enabled = true; });
       await v.play();
+      await settledPicture(v);
+      if (mainMode !== 'ar') return stopCamera();
       camActive = true;
       v.classList.add('active');
-      if ($('btnRetryCam')) $('btnRetryCam').style.display = 'none';
+      retry(false);
     } catch {
-      if ($('btnRetryCam')) $('btnRetryCam').style.display = 'inline-flex';
+      retry(true);
+    } finally {
+      camPending = false;
     }
+  }
+  // The first frames can arrive in a smaller size. Stay hidden until the size has held for a moment.
+  function settledPicture(v) {
+    return new Promise(resolve => {
+      const from = performance.now();
+      let size = '', since = from;
+      (function look() {
+        const now = performance.now(), next = v.videoWidth + 'x' + v.videoHeight;
+        if (next !== size) { size = next; since = now; }
+        if (v.videoWidth > 0 && now - since >= 200 || now - from >= 1500) resolve();
+        else setTimeout(look, 40);
+      })();
+    });
   }
   function stopCamera() {
     camActive = false;
-    if ($('camVideo')) $('camVideo').classList.remove('active');
-    if (camStream) {
-      camStream.getTracks().forEach(t => t.stop());
-      camStream = null;
-    }
+    const v = $('camVideo');
+    v.classList.remove('active');
+    if (!camStream) return;
+    v.pause();
+    camStream.getVideoTracks().forEach(t => { t.enabled = false; });
   }
   function grabSampleRgba() {
     if (camActive) {
@@ -945,7 +994,7 @@
     const { type, lv, offer, furnOffer } = activeMerchant;
     if ($('merchantTitle')) $('merchantTitle').textContent = `${type.ico} ${type.name} (Lv.${lv})`;
     if ($('merchantDesc')) $('merchantDesc').textContent = `${type.desc} · 货品 ${offer.length} 种`;
-    $('merchantGoldBar').textContent = `金币：🪙 ${state.gold}`;
+    $('merchantGoldBar').textContent = `金币：${state.gold}`;
     if ($('btnBuyAll')) $('btnBuyAll').style.display = activeMerchantTab === 'buy' ? 'inline-flex' : 'none';
     if ($('btnSellAll')) $('btnSellAll').style.display = activeMerchantTab === 'sell' ? 'inline-flex' : 'none';
 
@@ -960,7 +1009,7 @@
             <div class="rec-ico">${furnitureIcon(def)}</div>
             <div class="rec-info">
               <div class="rec-title" style="color:var(--amber);">[家具] ${def.name}</div>
-              <div class="rec-desc">${def.bonusText} · 售价 ${f.price}🪙 · 余 ${f.stock}</div>
+              <div class="rec-desc">${def.bonusText} · 售价 ${COIN}${f.price} · 余 ${f.stock}</div>
             </div>
             <button class="craft-btn" data-fbuy="${fIdx}" ${can ? '' : 'disabled'}>购买</button>
           </div>
@@ -974,7 +1023,7 @@
             <div class="rec-ico">${def.ico}</div>
             <div class="rec-info">
               <div class="rec-title" style="color:${ti.color}">${def.name} <span style="font-size:12px;color:var(--muted);">(${ti.name})</span></div>
-              <div class="rec-desc">单价 ${m.price}🪙 · 余量 ${m.stock}</div>
+              <div class="rec-desc">单价 ${COIN}${m.price} · 余量 ${m.stock}</div>
             </div>
             <div style="display:flex;gap:4px;">
               <button class="craft-btn" data-mbuy="${idx}" data-qty="1" ${can1?'':'disabled'}>买1</button>
@@ -1031,7 +1080,7 @@
             <div class="rec-ico">${def.ico}</div>
             <div class="rec-info">
               <div class="rec-title">${def.name} ×${cnt} <span style="font-size:12px;color:var(--muted);">(箱#${r.bIdx+1})</span></div>
-              <div class="rec-desc">收购价 ${sellPrice}🪙/个 ${isSpec ? '<b style="color:var(--amber);">[高价专收]</b>' : ''}</div>
+              <div class="rec-desc">收购价 ${COIN}${sellPrice}/个 ${isSpec ? '<b style="color:var(--amber);">[高价专收]</b>' : ''}</div>
             </div>
             <div style="display:flex;gap:4px;">
               <button class="craft-btn" data-msell="${idx}" data-qty="1">卖1</button>
@@ -1052,7 +1101,7 @@
           advanceDailyQuest('trade_merchant', 1);
           saveState(); updateHUD(); renderMerchant();
           if (activeMainTab === 'bag') renderBag();
-          cue('coin'); toast(`卖出获得 +${qty * sellPrice}🪙`);
+          cue('coin'); toast(`卖出获得 +${qty * sellPrice} 金币`);
         };
       });
     }
@@ -1073,7 +1122,7 @@
     }
     if (bought > 0) advanceDailyQuest('trade_merchant', 1);
     saveState(); updateHUD(); renderMerchant();
-    toast(bought > 0 ? `一键全买 ${bought} 件，花费 ${spent}🪙` : '金币不足或货物已空');
+    toast(bought > 0 ? `一键全买 ${bought} 件，花费 ${spent} 金币` : '金币不足或货物已空');
   };
   $('btnSellAll').onclick = () => {
     if (!activeMerchant) return;
@@ -1092,7 +1141,7 @@
       saveState(); updateHUD(); renderMerchant();
       if (activeMainTab === 'bag') renderBag();
     }
-    toast(sold > 0 ? `一键清仓卖出 ${sold} 件，获得 +${earned}🪙` : '收纳箱为空');
+    toast(sold > 0 ? `一键清仓卖出 ${sold} 件，获得 +${earned} 金币` : '收纳箱为空');
   };
   $('closeMerchant').onclick = () => {
     $('merchantModal').classList.remove('open');
@@ -1170,7 +1219,7 @@
     `).join('');
     if (state.boxes.length < BOX_UNLOCK_COSTS.length) {
       const cost = BOX_UNLOCK_COSTS[state.boxes.length];
-      barHtml += `<button class="pill-btn amber" id="btnAddBox">+ 扩箱 (${cost}🪙)</button>`;
+      barHtml += `<button class="pill-btn amber" id="btnAddBox">+ 扩箱 (${COIN}${cost})</button>`;
     }
     bb.innerHTML = barHtml;
     bb.querySelectorAll('[data-box]').forEach(b => {
@@ -1179,7 +1228,7 @@
     if ($('btnAddBox')) {
       $('btnAddBox').onclick = () => {
         const cost = BOX_UNLOCK_COSTS[state.boxes.length];
-        if (state.gold < cost) { toast(`金币不足（需 ${cost}🪙）`); return; }
+        if (state.gold < cost) { toast(`金币不足（需 ${cost} 金币）`); return; }
         state.gold -= cost; state.boxes.push([]); state.activeBox = state.boxes.length - 1;
         saveState(); updateHUD(); renderBag(); toast(`已解锁箱 #${state.boxes.length}！`);
       };
@@ -1415,7 +1464,7 @@
         const have = state.vault[k] || 0;
         return `<span style="color:${have>=n?'#9ef0aa':'#ff9da8'}">${D.ITEMS[k].ico}${D.ITEMS[k].name} ${have}/${n}</span>`;
       }).join(' · ');
-      const goldTxt = u.goldCost ? ` <span style="color:${hasGold?'#ffe2ad':'#ff9da8'}">🪙${u.goldCost}</span>` : '';
+      const goldTxt = u.goldCost ? ` <span style="color:${hasGold?'#ffe2ad':'#ff9da8'}">${COIN}${u.goldCost}</span>` : '';
       const row = document.createElement('div');
       row.className = `card-row ${owned ? 'done' : ''}`;
       row.innerHTML = `
@@ -1457,7 +1506,7 @@
           <div class="rec-info">
             <div class="rec-title">${f.name} <span style="font-size:12px;color:var(--cyan);">[${f.bonusText}]</span></div>
             <div class="rec-desc">库存 ${invCnt} · 已摆放 ${placedCnt}</div>
-            <div class="rec-cost">${costTxt} · <span style="color:${state.gold>=f.goldCost?'#ffe2ad':'#ff9da8'}">🪙${f.goldCost}</span></div>
+            <div class="rec-cost">${costTxt} · <span style="color:${state.gold>=f.goldCost?'#ffe2ad':'#ff9da8'}">${COIN}${f.goldCost}</span></div>
           </div>
           <button class="craft-btn" ${canCraft ? '' : 'disabled'}>制作</button>
         `;
@@ -1491,17 +1540,17 @@
     const has = x => !x.cost || w.owned.includes(x.id);
     const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${list.map(x => `
       <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
-        ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? '使用中' : has(x) ? '已拥有' : x.cost + ' 金币'}</small></button>`).join('')}</div>`;
+        ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? '使用中' : has(x) ? '已拥有' : COIN + x.cost}</small></button>`).join('')}</div>`;
     pane.innerHTML = group('base', '墙面材质', D.WALL_BASES) + group('paper', '壁纸（贴在材质上半部）', D.WALL_PAPERS) + group('color', '颜色（有壁纸时染壁纸）', D.WALL_COLORS) + `
       <div class="sub-head">窗户与挂饰</div>
-      <div class="card-list">${D.WALL_ITEMS.filter(f => !f.soon).map(f => `
+      <div class="card-list">${D.WALL_ITEMS.map(f => `
         <div class="card-row">
           <div class="rec-ico">${wallIcon(f)}</div>
           <div class="rec-info">
             <div class="rec-title">${f.name}</div>
             <div class="rec-desc">占 ${f.wide} 段墙 · 库存 ${w.inv[f.id] || 0} · 已挂 ${w.items.filter(n => n.id === f.id).length}</div>
           </div>
-          <button class="craft-btn" data-wbuy="${f.id}" ${state.gold >= f.cost ? '' : 'disabled'}>${f.cost}🪙</button>
+          <button class="craft-btn" data-wbuy="${f.id}" ${state.gold >= f.cost ? '' : 'disabled'}>${COIN}${f.cost}</button>
         </div>`).join('')}</div>`;
     pane.querySelectorAll('[data-wkey]').forEach(b => {
       b.onclick = () => {
@@ -1891,7 +1940,7 @@
         <div style="font-size:14px;line-height:1.8;">
           <div><b>可食星级：</b>${renderEdibleStars(r.edibleStars)}</div>
           <div><b>暗黑星级：</b>${renderDarkStars(r.darkStars)}</div>
-          <div><b>自动定价：</b><b style="color:var(--amber);">${(state.menu[r.id]||{}).price || 30} 🪙</b>（可食星级越高越值钱）</div>
+          <div><b>自动定价：</b><b style="color:var(--amber);">${(state.menu[r.id]||{}).price || 30} ${COIN}</b>（可食星级越高越值钱）</div>
           <div><b>再现需求：</b>厨艺 Lv.${r.reqLevel} (${r.steps} Steps)</div>
           <div><b>所需器材：</b>${r.utensils.join('、') || '徒手'}</div>
           <div><b>器皿与形态：</b>${r.vesselName}（${r.isLiquid ? '含液汤菜' : '无液干菜'}）</div>
@@ -2011,14 +2060,14 @@
           state.gold += pay; cue('coin');
           state.rep += 2;
           advanceDailyQuest('earn_gold', pay);
-          pushSeatPopup(i, `+${pay}🪙 暗黑狂喜`, '#b08cff');
-          pushEvent(`☠️ ${s.custName} 狂喜「${s.dishName}」(${s.darkStars}💀)，豪付 ${s.darkStars}倍 → +${pay}🪙！`);
+          pushSeatPopup(i, `+${pay} 金币 暗黑狂喜`, '#b08cff');
+          pushEvent(`☠️ ${s.custName} 狂喜「${s.dishName}」(${s.darkStars}💀)，豪付 ${s.darkStars}倍 → +${pay} 金币！`);
         } else if (!s.isDark && s.darkStars >= 2 && Math.random() < s.darkStars * 0.10) {
           const penalty = s.price * 2;
           state.gold = Math.max(0, state.gold - penalty);
           state.rep = Math.max(0, state.rep - 7);
-          pushSeatPopup(i, `☠️ -${penalty}🪙`, '#eb6f7f');
-          pushEvent(`🤢 ${s.custName} 吃「${s.dishName}」中毒了！赔双倍医药费 -${penalty}🪙，名声 -7`);
+          pushSeatPopup(i, `☠️ -${penalty} 金币`, '#eb6f7f');
+          pushEvent(`🤢 ${s.custName} 吃「${s.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -7`);
         } else {
           let mult = 1;
           const tipProb = s.edibleStars >= 3 ? Math.min(0.15, (s.edibleStars - 2) * 0.05) : 0;
@@ -2030,9 +2079,9 @@
           advanceDailyQuest('earn_gold', pay);
           const repGain = Math.min(3, 1 + Math.floor(s.edibleStars / 3) + (lb.repBonus >= 3 ? 1 : 0));
           state.rep += repGain;
-          pushSeatPopup(i, mult > 1 ? `🔥+${pay}🪙` : `+${pay}🪙`, mult > 1 ? '#ffb648' : '#72cf82');
-          if (mult > 1) pushEvent(`🍊 ${s.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay}🪙 (名声+${repGain})`);
-          else pushEvent(`🪙 ${s.custName} 享用「${s.dishName}」结账 +${pay}🪙 (名声+${repGain})`);
+          pushSeatPopup(i, mult > 1 ? `🔥+${pay} 金币` : `+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
+          if (mult > 1) pushEvent(`🍊 ${s.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币 (名声+${repGain})`);
+          else pushEvent(`${s.custName} 享用「${s.dishName}」结账 +${pay} 金币 (名声+${repGain})`);
         }
         state.seats[i] = null;
       }
@@ -2143,7 +2192,7 @@
     let html = `
       <div class="rep-box">
         <span>⭐ 名声：<b>${state.rep}</b> (${D.getRepTitle(state.rep)})</span>
-        <span>客单上限：<b>${maxAccept}🪙</b></span>
+        <span>客单上限：<b>${COIN}${maxAccept}</b></span>
       </div>
       <div class="rep-box" style="font-size:12px;">
         <span>🪑 实装餐桌：<b>${lb.tables}</b> (上限${2 + state.upgrades.seats})</span>
@@ -2171,12 +2220,12 @@
                   ${renderDarkStars(d.darkStars)}
                 </div>
                 <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div>
-                ${tooExpensive && m.active ? `<div style="font-size:12px;color:var(--rose);margin-top:3px;">⚠️ 定价超过名声上限 (${maxAccept}🪙)，客人不会点</div>` : ''}
+                ${tooExpensive && m.active ? `<div style="font-size:12px;color:var(--rose);margin-top:3px;">⚠️ 定价超过名声上限 (${COIN}${maxAccept})，客人不会点</div>` : ''}
                 <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
                   <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? '✓ 贩卖中' : '暂停贩卖'}</button>
                   <span style="font-size:13px;">卖价</span>
                   <input class="price-input" type="number" min="1" max="${dishMax}" value="${m.price}" data-price-dish="${d.id}" />
-                  <span style="font-size:13px;">🪙 · 最高 ${dishMax}</span>
+                  <span style="font-size:13px;">${COIN} · 最高 ${dishMax}</span>
                 </div>
               </div>
             </div>
@@ -2216,7 +2265,7 @@
             <div class="rec-title">扩建店面 <span style="color:var(--amber);">${now.cols} × ${now.rows}</span></div>
             <div class="rec-desc">可摆放 ${now.cols * now.rows} 格${next ? ` → ${next.cols} × ${next.rows}，共 ${next.cols * next.rows} 格` : ''}</div>
           </div>
-          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${next && state.gold >= next.cost ? '' : 'disabled'}>${next ? `${next.cost}🪙 扩建` : '已满级'}</button>
+          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${next && state.gold >= next.cost ? '' : 'disabled'}>${next ? `${COIN}${next.cost} 扩建` : '已满级'}</button>
         </div>` + Object.entries(D.UPGRADES).map(([key, u]) => {
       const lv = state.upgrades[key];
       const isMax = lv >= u.max;
@@ -2231,7 +2280,7 @@
             <div class="rec-desc">${u.desc(lv)}</div>
           </div>
           <button class="craft-btn ${isMax ? 'built' : ''}" data-upg="${key}" ${can ? '' : 'disabled'}>
-            ${isMax ? '已满级' : `${cost}🪙 升级`}
+            ${isMax ? '已满级' : `${COIN}${cost} 升级`}
           </button>
         </div>
       `;
@@ -2273,7 +2322,7 @@
           <span style="color:var(--cyan);font-size:13px;">经验 ${state.exploreXp}${next ? '/' + next.xpNeed : ' (满级)'}</span>
         </div>
         <div style="font-size:12px;color:var(--muted);">常规捕获领悟 UR 菜谱概率：<b>${(cur.urRate * 100).toFixed(1)}%</b>（保底进度 ${state.urPity || 0}/40）</div>
-        ${next ? `<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${next.licenseCost}🪙）</button>` : `<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
+        ${next ? `<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${COIN}${next.licenseCost}）</button>` : `<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
       </div>
       <p class="exp-note">常规探索最高三级。满级后，四级每次花费 ${D.getSpecialScanCost(4, state.rep)} 金币，五级 ${D.getSpecialScanCost(5, state.rep)} 金币。费用随名声上升，出发前可确认。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
       <div class="exp-table"><table class="prob-table">
@@ -2360,7 +2409,7 @@
               <div class="rec-info">
                 <div class="rec-title">${q.title} <span style="color:var(--amber);">(${q.prog}/${q.target})</span></div>
                 <div class="rec-desc">${q.desc}</div>
-                <div class="rec-cost">奖励：🪙${q.rewardGold} · 🔭+${q.rewardXp}经验 · ⚡+${q.rewardEnergy}</div>
+                <div class="rec-cost">奖励：${COIN}${q.rewardGold} · 🔭+${q.rewardXp}经验 · ⚡+${q.rewardEnergy}</div>
               </div>
               <button class="craft-btn ${q.claimed ? 'built' : ''}" data-dq="${idx}" ${done && !q.claimed ? '' : 'disabled'}>
                 ${q.claimed ? '已领取' : (done ? '领取' : '进行中')}
@@ -2379,7 +2428,7 @@
         state.exploreXp += q.rewardXp;
         state.energy = Math.min(MAX_ENERGY, state.energy + q.rewardEnergy);
         saveState(); updateHUD(); renderDaily();
-        toast(`领取奖励 +${q.rewardGold}🪙 +${q.rewardXp}经验！`);
+        toast(`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！`);
       };
     });
   }
@@ -2390,10 +2439,26 @@
     if (!pal) return;
     if (!editMode) { pal.style.display = 'none'; return; }
     pal.style.display = 'flex';
+    const node = state.layout.find(n => n.uid === placedUid);
+    if (node) {
+      const def = D.FURNITURE.find(x => x.id === node.id);
+      pal.innerHTML = `<b style="white-space:nowrap;font-size:13px;">${def.name}</b>
+        <button class="pill-btn amber" id="furnTurn">↻ 转向</button><button class="pill-btn" id="furnTake">收回</button><button class="pill-btn ok" id="furnDone">完成</button>
+        <span style="font-size:12px;color:var(--muted);white-space:nowrap;">点空格可移动${def.cat === 'table' ? '，椅子跟着转' : ''}</span>`;
+      $('furnTurn').onclick = () => { node.rot = ((node.rot || 0) + 1) % (def.cat === 'table' ? 4 : 2); saveState(); };
+      $('furnTake').onclick = () => {
+        state.layout = state.layout.filter(n => n !== node);
+        state.furnitureInv[node.id] = (state.furnitureInv[node.id] || 0) + 1;
+        selectedFurnId = node.id; placedUid = null;
+        saveState(); renderLayoutPalette(); toast('已收回家具到库存');
+      };
+      $('furnDone').onclick = () => { placedUid = null; renderLayoutPalette(); };
+      return;
+    }
     const invEntries = Object.entries(state.furnitureInv).filter(([, c]) => c > 0);
     const wallEntries = D.WALL_ITEMS.filter(f => state.walls.inv[f.id] > 0);
     if (!selectedFurnId && invEntries.length) selectedFurnId = invEntries[0][0];
-    pal.innerHTML = `<span style="font-size:12px;color:var(--amber);white-space:nowrap;">家具点地面，挂饰点墙面，再点一次收回：</span>` +
+    pal.innerHTML = `<span style="font-size:12px;color:var(--amber);white-space:nowrap;">家具点地面，挂饰点墙面。点已放的可转向或收回：</span>` +
       (invEntries.length || wallEntries.length ? invEntries.map(([id, cnt]) => {
         const f = D.FURNITURE.find(x => x.id === id);
         if (!f) return '';
@@ -2406,14 +2471,9 @@
   }
   function onRestaurantTileClick(gx, gy) {
     if (!editMode) return;
-    const existingIdx = state.layout.findIndex(n => n.x === gx && n.y === gy);
-    if (existingIdx >= 0) {
-      const removed = state.layout.splice(existingIdx, 1)[0];
-      state.furnitureInv[removed.id] = (state.furnitureInv[removed.id] || 0) + 1;
-      selectedFurnId = removed.id;
-      saveState(); renderLayoutPalette(); toast('已收回家具到库存');
-      return;
-    }
+    const here = state.layout.find(n => n.x === gx && n.y === gy), picked = state.layout.find(n => n.uid === placedUid);
+    if (here) { placedUid = here === picked ? null : here.uid; renderLayoutPalette(); return; }
+    if (picked) { picked.x = gx; picked.y = gy; saveState(); return; }
     if (!selectedFurnId || (state.furnitureInv[selectedFurnId] || 0) <= 0) {
       toast('请先选择库存中的家具'); return;
     }
@@ -2491,11 +2551,20 @@
     else stopCamera();
   }
 
+  // One key per window: it opens, switches and, pressed again, closes.
+  const WINDOWS = { rest: ['btnRest', '经营'], bag: ['btnBag', '收纳'], shop: ['btnShop', '工坊'], lab: ['btnLab', '实验'], codex: ['btnCodex', '图鉴'], daily: ['btnDaily', '每日'] };
+  let openWindow = null;
+  function markWindow(tab) {
+    openWindow = tab;
+    for (const [key, [id]] of Object.entries(WINDOWS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
+  }
   function openDrawer(tab = 'bag') { $('drawer').classList.add('open'); switchTab(tab); }
+  function closeDrawer() { stopHeating(); $('drawer').classList.remove('open'); markWindow(null); }
   function switchTab(tab) {
     if (tab !== 'lab') stopHeating();
     activeMainTab = tab;
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    markWindow(tab);
+    $('drawerTitle').textContent = WINDOWS[tab][1];
     $('tabBag').style.display = tab === 'bag' ? 'block' : 'none';
     $('tabRest').style.display = tab === 'rest' ? 'block' : 'none';
     $('tabShop').style.display = tab === 'shop' ? 'block' : 'none';
@@ -2514,29 +2583,22 @@
   $('scan5').onclick = () => specialScan(5);
   $('mainScanPad').onclick = () => runScan();
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
-  $('btnModeRest').onclick = () => setMainMode('rest');
-  $('btnModeAR').onclick = () => setMainMode('ar');
+  $('btnModeRest').onclick = () => { closeDrawer(); setMainMode('rest'); };
+  $('btnModeAR').onclick = () => { closeDrawer(); setMainMode('ar'); };
   $('btnEditLayout').onclick = () => {
-    editMode = !editMode;
+    editMode = !editMode; placedUid = null;
     $('btnEditLayout').classList.toggle('on', editMode);
     $('btnEditLayout').textContent = editMode ? '✓ 完成布置' : '布置餐厅';
     renderLayoutPalette();
   };
-  $('btnOpenRestPanel').onclick = () => openDrawer('rest');
   $('btnProbTable').onclick = () => {
     activeRestTab = 'explore';
     document.querySelectorAll('[data-rtab]').forEach(x => x.classList.toggle('active', x.dataset.rtab === 'explore'));
     openDrawer('rest');
   };
   $('btnRetryCam').onclick = startCamera;
-  $('btnBag').onclick = () => openDrawer('bag');
-  $('btnShop').onclick = () => openDrawer('shop');
-  $('btnLab').onclick = () => openDrawer('lab');
-  $('btnCodex').onclick = () => openDrawer('codex');
-  $('btnDaily').onclick = () => openDrawer('daily');
-  $('closeDrawer').onclick = () => { stopHeating(); $('drawer').classList.remove('open'); };
-  $('drawer').onclick = e => { if (e.target === $('drawer')) { stopHeating(); $('drawer').classList.remove('open'); } };
-  document.querySelectorAll('.tab-btn').forEach(b => { b.onclick = () => switchTab(b.dataset.tab); });
+  for (const [tab, [id]] of Object.entries(WINDOWS)) $(id).onclick = () => openWindow === tab ? closeDrawer() : openDrawer(tab);
+  $('closeDrawer').onclick = closeDrawer;
   document.querySelectorAll('[data-rtab]').forEach(b => {
     b.onclick = () => {
       activeRestTab = b.dataset.rtab;
@@ -2602,7 +2664,7 @@
       $('gmStatus').textContent = enabled ? '已开启' : '已关闭';
       $('gmActions').innerHTML = enabled ? `
         <div class="account-card highlight">
-          <div class="gm-row"><strong>🪙 金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
+          <div class="gm-row"><strong>${COIN}金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
           <div class="gm-row"><strong>⚡ 能量</strong><button class="pill-btn amber" id="gmEnergy">补满能量</button></div>
           <div class="gm-row"><strong>📦 全部素材</strong><button class="pill-btn amber" id="gmItems">每种 +10</button></div>
           <div class="gm-hint">素材直接存入工坊仓库，不占收纳箱空间。</div>
@@ -2700,7 +2762,7 @@
           <span>UID: ${localAccount.uid}</span>
           <button class="pill-btn" id="btnCopyUid">复制</button>
         </div>
-        <div style="font-size:12px;color:var(--muted);">创建日期：${createdLabel} · 重置游戏进度不会改变本机 UID</div>
+        <div style="font-size:12px;color:var(--muted);">创建日期：${createdLabel} · 重置游戏进度不会改变本机 UID<br>${screenFit.text}</div>
         <div style="display:flex;gap:6px;align-items:center;">
           <input type="text" id="accNicknameInput" value="${String(localAccount.nickname || '').replace(/"/g, '&quot;')}" maxlength="20" style="flex:1;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:#090d16;color:var(--text);font-size:14px;" />
           <button class="pill-btn ok" id="btnSaveNickname">保存昵称</button>
@@ -2782,6 +2844,7 @@
       restRenderer = P.createRestaurantRenderer($('restCanvas'), () => ({
         editMode,
         layout: state.layout,
+        picked: placedUid,
         floor: D.FLOORS[state.floor],
         furnitureMap: furnMap,
         seats: state.seats,

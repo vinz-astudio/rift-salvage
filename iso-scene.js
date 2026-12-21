@@ -12,12 +12,14 @@
   const SCALE = 1.5;                                  // canvas pixels per scene unit, for sharp phone screens
   const CELL = 200, SIZE = .68, ITEM = 160, ITEM_PX = 240;
   const FURN = Object.fromEntries(global.RIFT_DATA.FURNITURE.map((f, i) => [f.id, i])), BOWL = 18;
-  const TOP = [44, 46, 50, 46];                       // table-top height above the tile centre
+  const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0' };
-  const CHEF = 0, GUESTS = [1, 2, 3], DARK = 4, WALKERS = [5, 7, 6, 5, 7, 6, 2, 1, 3, 5];
+  const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [5, 8, 6, 10, 11, 7, 9, 13, 12, 15];
   const LEG = 25;
+  // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
+  const SEATS = [[0, -1, false, true], [-1, 0, false, false], [0, 1, true, false], [1, 0, true, true]];
 
   const px = (gx, gy) => ({ x: TX + (gx - gy) * A, y: TY + (gx + gy) * B });
   function tileAt(x, y) {
@@ -275,10 +277,21 @@
       g.addColorStop(0, color); g.addColorStop(1, 'transparent');
       c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); c.restore();
     }
-    function item(index, x, y, alpha = 1) {
+    function item(index, x, y, alpha = 1, mirror = false) {
+      if (mirror) { c.save(); c.translate(x, 0); c.scale(-1, 1); item(index, 0, y, alpha); c.restore(); return; }
       c.globalAlpha = alpha;
       c.drawImage(images.furn, index % 5 * ITEM_PX, Math.floor(index / 5) * ITEM_PX, ITEM_PX, ITEM_PX, x - ITEM / 2, y - ITEM + 2, ITEM, ITEM);
       c.globalAlpha = 1;
+    }
+    function stool(x, y) {
+      shadow(x, y + 3, 20);
+      c.strokeStyle = '#4a2c22'; c.lineCap = 'round';
+      for (const [dx, dy] of [[-11, -2], [11, -2], [0, 5]]) {
+        for (const [color, w] of [['#4a2c22', 7], ['#8b9296', 3.5]]) { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.moveTo(x + dx * .7, y - 20); c.lineTo(x + dx, y + dy); c.stroke(); }
+      }
+      c.strokeStyle = '#4a2c22'; c.lineWidth = 2.5;
+      for (const [up, color] of [[20, '#a8503f'], [25, '#d9705a']]) { c.beginPath(); c.ellipse(x, y - up, 18, 9, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.stroke(); }
+      c.lineCap = 'butt';
     }
     function person(a, moving, seated = false, carry = false) {
       const p = px(a.x, a.y), sx = a.id % 8 * CELL, sy = (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
@@ -286,11 +299,11 @@
       const bob = moving ? Math.abs(Math.cos(phase)) * 5 : Math.sin(t * 2.4 + a.id) * 1.2;
       if (!seated) shadow(p.x, p.y, 27);
       c.save();
-      c.translate(p.x, p.y + (seated ? -10 : 4));
+      c.translate(p.x, p.y + (seated ? -6 : 4));
       c.scale(a.flip ? -SIZE : SIZE, SIZE);
       if (moving) c.rotate(Math.sin(phase) * .035);
       const cut = CELL - 4 - LEG;
-      if (!seated) for (const side of [0, 1]) {
+      for (const side of [0, 1]) {
         const s = side ? swing : -swing;
         c.drawImage(images.people, sx + side * 100, sy + cut, 100, CELL - cut,
           -100 + side * 100 + s * 7, -LEG - 4 - Math.max(0, s) * 11, 100, CELL - cut);
@@ -391,23 +404,33 @@
         const index = FURN[node.id], def = st.furnitureMap[node.id];
         if (index === undefined || !def) continue;
         const p = px(node.x + .5, node.y + .5), rug = node.id === 'f_carpet_rug';
-        if (def.cat === 'table') tables.push({ gx: node.x, gy: node.y, top: TOP[index] });
+        if (def.cat === 'table') tables.push({ gx: node.x, gy: node.y, top: TOP[index], rot: node.rot || 0 });
         if (def.cat === 'stove' && !stove) stove = node;
         if (!rug) blocked.add(node.y * COLS + node.x);
         objects.push({ z: rug ? -1 : node.x + node.y + 1, draw() {
           if (!rug) shadow(p.x, p.y + 4, 36);
-          item(index, p.x, rug ? p.y + 32 : p.y + 21, st.editMode ? .82 : 1);
+          item(index, p.x, rug ? p.y + 32 : p.y + 21, st.editMode ? .82 : 1, def.cat !== 'table' && node.rot % 2 === 1);
           if (GLOW[node.id]) halo(p.x, p.y - 42, 58, GLOW[node.id], .2 + .07 * Math.sin(5 * t + p.x));
         } });
       }
-      const nowKey = JSON.stringify(layout.map(n => [n.id, n.x, n.y]));
+      const nowKey = JSON.stringify(layout.map(n => [n.id, n.x, n.y, n.rot]));
       const moved = nowKey !== layoutKey; layoutKey = nowKey;
 
+      // The stool turns with its table, but moves on when that side is a wall, a drop or other furniture.
+      const usable = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !blocked.has(y * COLS + x);
+      for (const tb of tables) {
+        const turn = [0, 1, 2, 3].map(i => SEATS[(tb.rot + i) % 4]);
+        tb.seat = turn.find(([dx, dy]) => usable(tb.gx + dx, tb.gy + dy)) || turn[0];
+        const [dx, dy] = tb.seat;
+        tb.spot = { x: tb.gx + .5 + dx * .58, y: tb.gy + .5 + dy * .58 };
+        const p = px(tb.spot.x, tb.spot.y);
+        objects.push({ z: tb.spot.x + tb.spot.y - .02, draw: () => stool(p.x, p.y) });
+      }
       // Free tile beside a target, so nobody walks through furniture.
-      function beside(gx, gy, serving) {
+      function beside(gx, gy, avoid) {
         const open = [[gx, gy - 1], [gx + 1, gy], [gx - 1, gy], [gx, gy + 1]]
           .filter(([x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS);
-        if (serving) open.sort((a, b) => (a[1] < gy) - (b[1] < gy));   // the guest sits on that side
+        if (avoid) { const seat = ([x, y]) => x === gx + avoid[0] && y === gy + avoid[1]; open.sort((a, b) => seat(a) - seat(b)); }
         return open.find(([x, y]) => !blocked.has(y * COLS + x)) || open[0];
       }
 
@@ -424,7 +447,7 @@
 
       if (!st.editMode) {
         const del = st.deliveringSeatIdx, table = tables[del];
-        const goal = table ? beside(table.gx, table.gy, true) : stove ? beside(stove.x, stove.y) : [1, 1];
+        const goal = table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : [1, 1];
         const goalKey = goal + (table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
@@ -442,25 +465,25 @@
           const seat = seats[i], tb = tables[i];
           if (!seat || !tb) continue;
           let a = actors.get(i);
-          const spot = { x: tb.gx + .5, y: tb.gy - .02 };
+          const spot = tb.spot;
           if (!a) {
             const fromLeft = serial % 2 === 0, way = sidewalk(fromLeft);
             a = { ...way[0], seat, fromLeft, id: seat.isDark ? DARK : GUESTS[serial % GUESTS.length], walk: 0, path: way.slice(1), fresh: true };
             serial++; actors.set(i, a);
           }
           if (a.fresh || moved) {
-            const near = beside(tb.gx, tb.gy);
+            const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
             a.path = outside(a) ? [...a.path.filter(outside), ...route([COLS - 1, DOOR - .5], near, blocked), spot] : [...route(inside(a), near, blocked), spot];
             a.fresh = false;
           }
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
           a.walk += dt * 13;
-          if (seated) { a.back = false; a.flip = true; a.sat = (a.sat || 0) + dt; }
-          objects.push({ z: seated ? tb.gx + tb.gy + .6 : a.x + a.y, draw: () => person(a, !seated, seated) });
+          if (seated) { a.back = tb.seat[2]; a.flip = tb.seat[3]; a.sat = (a.sat || 0) + dt; }
+          objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated) });
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
-            if (a.sat < 2.8 && seat.phase !== 'eating') orders.push(() => speak(head.x, head.y - 156, seat.dishName));
-            if (seat.phase === 'eating') objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 30) });
+            if (a.sat < 2.8 && seat.phase !== 'eating') orders.push([head.x, head.y - 156, seat.dishName]);
+            if (seat.phase === 'eating') objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 6) });
             else labels.push(() => {
               const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax))), x = head.x - 30, y = head.y - 148;
               c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x, y, 60, 12, 6); c.fill();
@@ -482,7 +505,7 @@
         for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) {
           const p = px(gx, gy), hot = pressed && pressed[0] === gx && pressed[1] === gy;
           c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + A, p.y + B); c.lineTo(p.x, p.y + 2 * B); c.lineTo(p.x - A, p.y + B); c.closePath();
-          c.fillStyle = hot ? 'rgba(255,196,84,.75)' : layout.some(n => n.x === gx && n.y === gy) ? 'rgba(255,122,107,.38)' : 'rgba(99,217,200,.2)';
+          c.fillStyle = hot || layout.some(n => n.uid === st.picked && st.picked !== null && n.x === gx && n.y === gy) ? 'rgba(255,196,84,.75)' : layout.some(n => n.x === gx && n.y === gy) ? 'rgba(255,122,107,.38)' : 'rgba(99,217,200,.2)';
           c.fill(); c.strokeStyle = 'rgba(74,44,34,.55)'; c.stroke();
         }
       }
@@ -495,7 +518,13 @@
       }
       objects.sort((a, b) => a.z - b.z).forEach(o => o.draw());
       labels.forEach(draw => draw());
-      orders.forEach(draw => draw());
+      // Bubbles that would cover each other are stacked upward.
+      const taken = [];
+      for (const [x, y, name] of orders.sort((a, b) => b[1] - a[1])) {
+        let top = y;
+        while (taken.some(([tx, ty]) => Math.abs(tx - x) < 300 && Math.abs(ty - top) < 48)) top -= 6;
+        taken.push([x, top]); speak(x, top, name);
+      }
 
       const pops = st.popups || [];
       for (let i = pops.length - 1; i >= 0; i--) {

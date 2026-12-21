@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v10.3</title>
+  <title>废土次元餐厅 · PWA v10.4</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=10.3" />
+  <link rel="stylesheet" href="./styles.css?v=10.4" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -38,7 +38,7 @@
     <!-- Compact Top Bar -->
     <header class="top-bar" id="topBar">
       <div class="top-chips">
-        <span class="top-chip gold" id="goldTop">🪙 100</span>
+        <span class="top-chip gold" id="goldTop">100</span>
         <span class="top-chip rep" id="repTop">⭐ 20</span>
         <span class="top-chip exp" id="expTop">🔭 Lv.1</span>
         <span class="top-chip energy" id="energyTop">⚡ 12/12</span>
@@ -55,7 +55,6 @@
         </div>
           <div class="rest-float-bar">
             <button class="pill-btn" id="btnEditLayout">布置餐厅</button>
-            <button class="pill-btn amber" id="btnOpenRestPanel">菜单与升级</button>
           </div>
         <div class="live-ticker" id="liveTicker">欢迎光临废土次元餐厅，等待首位次元旅人…</div>
       </section>
@@ -89,28 +88,14 @@
           <button class="primary-scan-pad" id="mainScanPad">🔭 探索</button>
         </div>
       </section>
-    </main>
-
-    <div class="toast" id="toast"></div>
-
-    <!-- Bottom Dock -->
-    <footer class="bottom-dock">
-      <div class="mode-row">
-        <button class="mode-btn active" id="btnModeRest">餐厅实况</button>
-        <button class="mode-btn" id="btnModeAR">AR 探索</button>
-      </div>
-      <div class="nav-row-5">
-        <button class="act-btn" id="btnBag">收纳 <span class="badge-num" id="bagBadge">0</span></button>
-        <button class="act-btn" id="btnShop">工坊</button>
-        <button class="act-btn lab" id="btnLab">实验</button>
-        <button class="act-btn" id="btnCodex">图鉴</button>
-        <button class="act-btn" id="btnDaily">每日</button>
-      </div>
-    </footer>
 
     <!-- Drawer -->
     <div class="drawer" id="drawer">
       <div class="drawer-sheet">
+        <div class="drawer-head">
+          <h2 id="drawerTitle">收纳</h2>
+          <button class="drawer-x" id="closeDrawer" aria-label="关闭窗口" title="关闭">✕</button>
+        </div>
         <!-- TAB 1: Multi-Box 6x6 + Staging -->
         <div class="drawer-scroll" id="tabBag">
           <div class="box-bar" id="boxBar"></div>
@@ -183,20 +168,27 @@
           <div id="dailyBody"></div>
         </div>
 
-        <!-- Page tabs stay on the bottom edge, whatever the page height -->
-        <div class="drawer-head">
-          <div class="tabs">
-            <button class="tab-btn active" data-tab="bag">收纳</button>
-            <button class="tab-btn" data-tab="rest">经营</button>
-            <button class="tab-btn" data-tab="shop">工坊</button>
-            <button class="tab-btn" data-tab="lab">实验</button>
-            <button class="tab-btn" data-tab="codex">图鉴</button>
-            <button class="tab-btn" data-tab="daily">每日</button>
-          </div>
-          <button class="pill-btn" id="closeDrawer">收起</button>
-        </div>
       </div>
     </div>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Bottom Dock -->
+    <footer class="bottom-dock">
+      <div class="mode-row">
+        <button class="mode-btn active" id="btnModeRest">餐厅实况</button>
+        <button class="mode-btn" id="btnModeAR">AR 探索</button>
+      </div>
+      <div class="nav-row">
+        <button class="act-btn" id="btnRest">经营</button>
+        <button class="act-btn" id="btnBag">收纳 <span class="badge-num" id="bagBadge">0</span></button>
+        <button class="act-btn" id="btnShop">工坊</button>
+        <button class="act-btn" id="btnLab">实验</button>
+        <button class="act-btn" id="btnCodex">图鉴</button>
+        <button class="act-btn" id="btnDaily">每日</button>
+      </div>
+    </footer>
 
     <!-- Traveling Merchant Modal (Disappears on Leave) -->
     <div class="merchant-modal" id="merchantModal">
@@ -238,11 +230,11 @@
     </div>
   </div>
 
-  <script src="./data.js?v=10.3"></script>
-  <script src="./items-extra.js?v=10.3"></script>
-  <script src="./recipes-ur.js?v=10.3"></script>
-  <script src="./iso-scene.js?v=10.3"></script>
-  <script src="./feedback.js?v=10.3"></script>
-  <script src="./app.js?v=10.3"></script>
+  <script src="./data.js?v=10.4"></script>
+  <script src="./items-extra.js?v=10.4"></script>
+  <script src="./recipes-ur.js?v=10.4"></script>
+  <script src="./iso-scene.js?v=10.4"></script>
+  <script src="./feedback.js?v=10.4"></script>
+  <script src="./app.js?v=10.4"></script>
 </body>
 </html>

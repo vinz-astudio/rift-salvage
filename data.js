@@ -68,7 +68,7 @@
     ['w_window', '木框亮窗', 600, 2], ['w_porthole', '黄铜舷窗', 500, 1], ['w_buswindow', '巴士车窗', 800, 2], ['w_lamp', '铜管壁灯', 400, 1],
     ['w_lantern', '琥珀挂灯', 450, 1], ['w_sunset', '断桥落日画', 900, 1], ['w_portrait', '机器人肖像', 900, 1], ['w_neon', '面碗霓虹', 1500, 2],
     ['w_sign', '餐具铁招牌', 700, 1], ['w_chef', '厨师海报', 300, 1], ['w_rift', '裂隙海报', 300, 1], ['w_clock', '齿轮挂钟', 650, 1]
-  ].map(([id, name, cost, wide], i) => ({ id, name, cost, wide, soon: ![0, 2, 7].includes(i) }));   // soon: artwork pending, not sold yet
+  ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
 
   const EXPLORE_LEVELS = [
     { lv: 1, xpNeed: 0, licenseCost: 0, probs: [77.5,20,2,.5,0,0], urRate: .005, attack: .05 },

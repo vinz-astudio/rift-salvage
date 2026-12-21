@@ -25,7 +25,7 @@ function boot(save) {
   });
   const get = id => els[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: {}, dataset: {}, clientWidth: 390,
-    querySelectorAll: () => [], setAttribute: noop, appendChild: noop, removeEventListener: noop, getContext: () => ctx,
+    querySelectorAll: () => [], querySelector: () => ({}), setAttribute: noop, appendChild: noop, removeEventListener: noop, getContext: () => ctx,
     addEventListener(k, f) { (this.on ??= {})[k] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 585 })
   };
   const c = vm.createContext({
@@ -152,6 +152,28 @@ const stock = st => {
   const bad = boot({ walls: { base: 'x', items: [{ id: 'nope', side: 'R', slot: 0 }], inv: null } });
   assert.equal(bad.state.walls.base, 'salvage'); assert.equal(bad.state.walls.items.length, 0);
   await bad.open(); bad.run(3);
+
+  // Turning: tap picks furniture, tables turn their stool through four sides, others mirror, and an empty tile moves it.
+  const r = boot(); stock(r.state); await r.open(); r.frames(1);
+  const tapTile = (x, y) => { const p = r.S.px(x + .5, y + .5), z = 1.3, e = { clientX: ((p.x - 384) * z + 384) * 390 / 768, clientY: ((p.y - 680) * z + 680) * 585 / 1152 }; const v = r.get('restCanvas'); v.on.pointerdown(e); v.on.pointerup(e); };
+  const table = r.state.layout[1], oven = r.state.layout[2], count = r.state.layout.length;
+  r.get('btnEditLayout').onclick(); tapTile(2, 2); assert.equal(r.state.layout.length, count);
+  for (const want of [1, 2, 3, 0]) { r.get('furnTurn').onclick(); assert.equal(table.rot, want); r.frames(1); }
+  tapTile(2, 1); assert.equal([table.x, table.y].join(), '2,1');
+  r.get('furnDone').onclick(); tapTile(1, 0); r.get('furnTurn').onclick(); assert.equal(oven.rot, 1); r.frames(1); r.get('furnTurn').onclick(); assert.equal(oven.rot, 0);
+  r.get('furnTake').onclick(); assert.equal(r.state.layout.length, count - 1); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
+  r.get('btnEditLayout').onclick();
+  for (let rot = 0; rot < 4; rot++) { table.rot = rot; r.run(25, doorOnlyAt(r, 4, 3)); }
+  for (const file of ['app.js', 'iso-scene.js', 'index.html', 'data.js']) assert(!fs.readFileSync(file, 'utf8').includes('🪙'), file + ' uses a second coin sign');
+
+  // Windows: one key opens, switches and closes; only the open one is coloured; the cross closes too.
+  const u = boot(), on = {};
+  for (const id of ['drawer', 'btnRest', 'btnBag', 'btnShop', 'btnLab', 'btnCodex', 'btnDaily']) u.get(id).classList = { contains: () => !!on[id], add: () => { on[id] = true; }, remove: () => { on[id] = false; }, toggle: (k, v) => { on[id] = v; } };
+  const lit = () => Object.keys(on).filter(k => on[k]).sort().join();
+  u.get('btnBag').onclick(); assert.equal(lit(), 'btnBag,drawer'); assert.equal(u.get('drawerTitle').textContent, '收纳');
+  u.get('btnRest').onclick(); assert.equal(lit(), 'btnRest,drawer'); u.get('btnRest').onclick(); assert.equal(lit(), '');
+  u.get('btnDaily').onclick(); u.get('closeDrawer').onclick(); assert.equal(lit(), '');
+  u.get('btnShop').onclick(); u.get('btnModeRest').onclick(); assert.equal(lit(), '');
 
   const n = boot(); stock(n.state); n.state.dishes[0].name = '【UR】' + '很长的菜名'.repeat(5);
   await n.open(); n.run(20);
