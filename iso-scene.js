@@ -96,7 +96,7 @@
     canvas.width = W * SCALE;
     const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let stopped = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '';
-    const actors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
+    const actors = new Map(), queueActors = new Map(), checkoutActors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
     let returning = false;
     const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
 
@@ -616,7 +616,14 @@
         const staffList = st.staff || [];
         const activeUids = new Set(staffList.map(e => e.uid));
         for (const [uid] of staffActors) if (!activeUids.has(uid)) staffActors.delete(uid);
-        const thinkIdx = (st.seats || []).findIndex(s => s?.phase === 'thinking');
+        // Pick the un-greeted thinking guest with the smallest arrivedSeq/uid (FIFO)
+        let thinkIdx = -1, bestThinkSeq = Infinity;
+        (st.seats || []).forEach((s, si) => {
+          if (s && s.phase === 'thinking' && !s.greeted) {
+            const seq = s.arrivedSeq || s.uid || (si + 1);
+            if (seq < bestThinkSeq) { bestThinkSeq = seq; thinkIdx = si; }
+          }
+        });
         const dirtyIdx = (st.dirtyTables || [])[0];
         const chefPost = st.posts?.chef && st.posts.chef.x >= 0 && st.posts.chef.x < COLS && st.posts.chef.y >= 0 && st.posts.chef.y < ROWS ? st.posts.chef : null;
         const waiterPost = st.posts?.waiter && st.posts.waiter.x >= 0 && st.posts.waiter.x < COLS && st.posts.waiter.y >= 0 && st.posts.waiter.y < ROWS ? st.posts.waiter : null;
@@ -657,36 +664,55 @@
           }
         }
 
-        // Outdoor Queue on sidewalk
+        // Outdoor Queue on sidewalk (FIFO: front enters doorway, line behind walks forward)
+        const seats = st.seats || [];
         const qList = st.queue || [];
+        const activeQUids = new Set(qList.map((q, qi) => q.uid || ('q_' + qi)));
+        const handoffFromQueue = new Map();
+        const seatUids = new Set(seats.filter(Boolean).map(s => s.uid).filter(Boolean));
+        for (const [uid, qa] of queueActors) {
+          if (!activeQUids.has(uid)) {
+            queueActors.delete(uid);
+            if (seatUids.has(uid)) handoffFromQueue.set(uid, qa);
+            else {
+              qa.path = [{ x: COLS + WALK, y: ROWS + WALK }, farLeft(WALK)];
+              leaving.push(qa);
+            }
+          }
+        }
         qList.forEach((q, qi) => {
-          const qx = COLS + WALK + 0.3, qy = DOOR + 0.9 + qi * 0.72;
-          const qa = { x: qx, y: qy, id: q.isDark ? DARK : GUESTS[qi % GUESTS.length], back: true, flip: false, walk: 0 };
-          const qp = px(qx, qy);
-          objects.push({ z: qx + qy, draw: () => person(qa, false, false, false, false, true) });
+          const uid = q.uid || ('q_' + qi);
+          const slot = { x: COLS + WALK, y: DOOR + 0.85 + qi * 0.72 };
+          let qa = queueActors.get(uid);
+          if (!qa) {
+            const start = { x: COLS + WALK, y: ROWS + WALK };
+            qa = { ...start, id: q.spriteId ?? (q.isDark ? DARK : GUESTS[qi % GUESTS.length]), back: true, flip: false, walk: 0, path: [slot], slot: qi };
+            queueActors.set(uid, qa);
+          } else if (qa.slot !== qi) {
+            qa.slot = qi;
+            qa.path = [slot];
+          }
+          const qStill = advance(qa, dt * 3.0);
+          qa.walk += dt * 12;
+          if (qStill) { qa.back = true; qa.flip = false; }
+          const qp = px(qa.x, qa.y);
+          objects.push({ z: qa.x + qa.y, draw: () => person(qa, !qStill, false, false, false, qStill) });
           labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax));
         });
 
-        // Checkout Queue at Counter
+        // Seated Guests & Handoff to Checkout Queue
         const coList = st.checkoutQueue || [];
-        coList.forEach((co, ci) => {
-          const ct = counter ? beside(counter.x, counter.y) : [COLS - 1, 1];
-          const cx = ct[0] + 0.4 + ci * 0.35, cy = ct[1] + 0.6 + ci * 0.35;
-          const ca = { x: cx, y: cy, id: co.isDark ? DARK : GUESTS[ci % GUESTS.length], back: true, flip: false, walk: 0 };
-          const cp = px(cx, cy);
-          objects.push({ z: cx + cy, draw: () => person(ca, false, false, false, false, true) });
-          labels.push(() => {
-            drawMiniPatience(cp.x, cp.y - 122, co.patienceLeft, co.patienceMax);
-            c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
-            c.fillText('💰', cp.x, cp.y - 130);
-          });
-        });
-
-        const seats = st.seats || [];
+        const coByUid = new Map(coList.map((co, ci) => [co.uid || ('co_' + ci), co]));
         for (const [i, a] of actors) if (a.seat !== seats[i] || !tables[i]) {
           actors.delete(i);
-          a.path = [...(outside(a) ? [] : route(inside(a), [COLS - 1, DOOR - .5], blocked)), ...sidewalk(!a.fromLeft).reverse()];
-          leaving.push(a);
+          const sUid = a.seat?.uid;
+          if (sUid && coByUid.has(sUid)) {
+            a.goal = '';
+            checkoutActors.set(sUid, a);
+          } else {
+            a.path = [...(outside(a) ? [] : route(inside(a), [COLS - 1, DOOR - .5], blocked)), ...sidewalk(!a.fromLeft).reverse()];
+            leaving.push(a);
+          }
         }
         for (let i = 0; i < seats.length; i++) {
           const seat = seats[i], tb = tables[i];
@@ -694,13 +720,20 @@
           let a = actors.get(i);
           const spot = tb.spot;
           if (!a) {
-            const fromLeft = serial % 2 === 0, way = sidewalk(fromLeft);
-            a = { ...way[0], seat, fromLeft, id: seat.isDark ? DARK : GUESTS[serial % GUESTS.length], walk: 0, path: way.slice(1), fresh: true };
+            const fromQ = seat.uid && handoffFromQueue.get(seat.uid);
+            const fromLeft = serial % 2 === 0;
+            const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
+            if (fromQ) {
+              a = { ...fromQ, seat, fromLeft, path: [{ x: COLS + WALK, y: DOOR }, ...route([COLS - 1, Math.floor(DOOR)], near, blocked), spot], fresh: false };
+            } else {
+              const way = sidewalk(fromLeft);
+              a = { ...way[0], seat, fromLeft, id: seat.spriteId ?? (seat.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: way.slice(1), fresh: true };
+            }
             serial++; actors.set(i, a);
           }
           if (a.fresh || moved) {
             const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
-            a.path = outside(a) ? [...a.path.filter(outside), ...route([COLS - 1, DOOR - .5], near, blocked), spot] : [...route(inside(a), near, blocked), spot];
+            a.path = outside(a) ? [...a.path.filter(outside), ...route([COLS - 1, Math.floor(DOOR)], near, blocked), spot] : [...route(inside(a), near, blocked), spot];
             a.fresh = false;
           }
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
@@ -733,6 +766,43 @@
             });
           }
         }
+        // Checkout Queue walking smoothly to Counter & out the door after paying
+        for (const [uid, ca] of checkoutActors) {
+          if (!coByUid.has(uid)) {
+            checkoutActors.delete(uid);
+            ca.path = [...(outside(ca) ? [] : route(inside(ca), [COLS - 1, Math.floor(DOOR)], blocked)), ...sidewalk(!ca.fromLeft).reverse()];
+            leaving.push(ca);
+          }
+        }
+        coList.forEach((co, ci) => {
+          const uid = co.uid || ('co_' + ci);
+          const ct = counter ? beside(counter.x, counter.y) : [COLS - 1, 1];
+          const spot = { x: ct[0] + 0.5 + ci * 0.25, y: ct[1] + 0.5 + ci * 0.25 };
+          let ca = checkoutActors.get(uid);
+          if (!ca) {
+            ca = { x: ct[0] + 0.5, y: ct[1] + 0.5, id: co.spriteId ?? (co.isDark ? DARK : GUESTS[ci % GUESTS.length]), back: true, flip: false, walk: 0, path: [spot], goal: '' };
+            checkoutActors.set(uid, ca);
+          }
+          const gKey = ct.join(',') + ':' + ci;
+          if (moved || ca.goal !== gKey) {
+            ca.goal = gKey;
+            ca.path = [...(outside(ca) ? [] : route(inside(ca), ct, blocked)), spot];
+          }
+          const cStill = advance(ca, dt * 3.2);
+          ca.walk += dt * 12;
+          if (cStill && counter) {
+            const dx = counter.x - ct[0], dy = counter.y - ct[1];
+            ca.back = dx < 0 || dy < 0; ca.flip = dx < 0 || dy > 0;
+          }
+          const cp = px(ca.x, ca.y);
+          objects.push({ z: ca.x + ca.y, draw: () => person(ca, !cStill, false, false, false, cStill) });
+          labels.push(() => {
+            drawMiniPatience(cp.x, cp.y - 122, co.patienceLeft, co.patienceMax);
+            c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+            c.fillText('💰', cp.x, cp.y - 130);
+          });
+        });
+
         for (let i = leaving.length - 1; i >= 0; i--) {
           const a = leaving[i];
           a.walk += dt * 13;

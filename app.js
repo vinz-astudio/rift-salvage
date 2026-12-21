@@ -2598,6 +2598,7 @@
     state.lastStaffMin = curMin;
   }
 
+  const pickGuestSprite = (isDark, uid) => isDark ? 4 : [1, 2, 3, 14][Math.abs(uid || 0) % 4];
   function stepRestaurantTick(catchUp = false) {
     let changed = false;
     const activeDishes = getActiveMenuDishes();
@@ -2622,6 +2623,14 @@
 
     // 1. Advance existing seats (entering -> thinking -> cooking -> delivering -> eating)
     const calm = Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus);
+    let firstThinkIdx = -1, bestThinkSeq = Infinity;
+    for (let j = 0; j < state.seats.length; j++) {
+      const sj = state.seats[j];
+      if (sj && sj.phase === 'thinking' && !sj.greeted) {
+        const seq = sj.arrivedSeq || sj.uid || (j + 1);
+        if (seq < bestThinkSeq) { bestThinkSeq = seq; firstThinkIdx = j; }
+      }
+    }
     for (let i = 0; i < state.seats.length; i++) {
       const s = state.seats[i];
       if (!s) continue;
@@ -2661,7 +2670,7 @@
           s.elapsed = 0;
         }
       } else if (s.phase === 'thinking') {
-        if (!s.greeted && hasWaiter && s.elapsed >= 1 && s.elapsed <= (s.thinkDuration || 0)) {
+        if (i === firstThinkIdx && !s.greeted && hasWaiter && s.elapsed >= 1 && s.elapsed <= (s.thinkDuration || 0)) {
           s.greeted = true;
           const bestW = Math.max(...onDutyWaiters.map(w => w.skill));
           s.greetBonusSec = 3 + bestW * 2;
@@ -2678,8 +2687,10 @@
       } else if (s.phase === 'eating' && s.elapsed >= s.eatDuration) {
         if (!state.dirtyTables.includes(i)) state.dirtyTables.push(i);
         const coPatience = Math.max(12, s.patienceSeconds || 12) * (fullStaff ? 1 : 2);
+        const cUid = s.uid || state.nextUid++;
         state.checkoutQueue.push({
-          uid: state.nextUid++,
+          uid: cUid,
+          spriteId: s.spriteId ?? pickGuestSprite(s.isDark, cUid),
           custName: s.custName, custIco: s.custIco, isDark: !!s.isDark,
           dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
           unhappy: !!s.unhappy, tasteResult: s.tasteResult,
@@ -2792,7 +2803,12 @@
         const isDark = queued ? queued.isDark : Math.random() < 0.12;
         const list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
         const cust = queued ? { name: queued.custName, ico: queued.custIco, isDarkLover: queued.isDark } : list[Math.floor(Math.random() * list.length)];
+        const gUid = queued?.uid || state.nextUid++;
         state.seats[i] = {
+          uid: gUid,
+          spriteId: queued?.spriteId ?? pickGuestSprite(isDark, gUid),
+          fromQueue: !!queued,
+          arrivedSeq: queued?.uid || gUid,
           custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
           unhappy: queued ? !!queued.unhappy : false,
           wish: Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
@@ -2810,7 +2826,10 @@
       if (!canSeatMore && state.queue.length < 5 && portions > choosing + state.queue.length && Math.random() < 0.25) {
         const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
         const cust = list[Math.floor(Math.random() * list.length)];
+        const qUid = state.nextUid++;
         state.queue.push({
+          uid: qUid,
+          spriteId: pickGuestSprite(!!cust.isDarkLover, qUid),
           custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
           patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false
         });
