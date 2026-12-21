@@ -863,6 +863,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 @media(max-width:360px) {
   .top-chip { --icon:18px; font-size:11px; }
   .top-chips { gap:0; }
+  #btnMail, #btnAccount { min-width:34px; --icon:25px; }
 }
 
 /* Build mode */
@@ -1035,14 +1036,20 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-stage { position: absolute; inset: 0; z-index: 7; pointer-events: none; } .adv-stage:has(#advStage:not(:empty)) { background: #17141dcc; pointer-events: auto; }
 @media (max-width: 400px) { .mode-btn { font-size: 13px; gap: 3px; --icon: 24px; } }
 
-/* Social: mail top right, stroll and friends bottom left of the live view, visit bar while strolling */
-.social-btn{position:relative;min-width:56px;min-height:40px;padding:6px 12px;border-radius:12px;border:1px solid #c38450;background:#271d2de6;color:#ffe6b7;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 2px 0 #1a1216}
+/* Social: mail in top-bar next to settings, stroll and friends bottom left of the live view, visit bar while strolling */
+.top-actions{display:flex;align-items:center;gap:2px;flex:none}
+#btnMail{position:relative;display:flex;align-items:center;justify-content:center;padding:0;min-width:38px;height:38px;background:none;border:none;cursor:pointer;--icon:29px}
+#btnMail::before,#btnStroll::before,#btnFriends::before{content:"";display:inline-block;flex:none;vertical-align:middle;width:var(--icon,24px);height:var(--icon,24px);background-image:url('./art/social-icons.png');background-size:300% 100%;background-position:var(--spos,0 0);background-repeat:no-repeat}
+#btnMail{--spos:0 0}
+#btnStroll{--spos:50% 0}
+#btnFriends{--spos:100% 0}
+#btnMail .badge-num{position:absolute;top:1px;right:0;background:#ff6b5b;color:#fff;font-size:10px;padding:0 5px;min-width:16px;height:16px;line-height:16px}
+.social-btn{position:relative;display:inline-flex;align-items:center;gap:5px;min-width:56px;min-height:40px;padding:5px 11px 5px 8px;border-radius:10px;border:1px solid #c38450;background:#271d2de6;color:#ffe6b7;font-size:14px;font-weight:900;cursor:pointer;box-shadow:inset 0 2px #483b39,0 2px 0 #1a1216;--icon:24px}
 .social-btn:active{transform:scale(.95)}
 .social-btn .badge-num{position:absolute;top:-7px;right:-7px;background:#ff6b5b;color:#fff;font-size:11px}
-.mail-key{position:absolute;top:7px;right:8px;z-index:3}
 .social-dock{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;gap:6px}
 .social-dock[hidden],.visit-bar[hidden],.badge-num[hidden]{display:none}
-.building .social-dock,.building .mail-key,.building .visit-bar,.visiting #restBar{display:none !important}
+.building .social-dock,.building .visit-bar,.visiting #restBar{display:none !important}
 .visit-bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:14px;background:#271d2df0;border:1px solid #c38450;color:#ffe6b7}
 .visit-name{font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .visit-name small{color:#d9c39a;font-weight:700;margin-left:4px}

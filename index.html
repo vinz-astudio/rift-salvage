@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.6</title>
+  <title>废土次元餐厅 · PWA v13.7</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.6" />
+  <link rel="stylesheet" href="./styles.css?v=13.7" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -47,7 +47,10 @@
         <span class="top-chip exp" id="expTop">🔭 Lv.1</span>
         <span class="top-chip energy" id="energyTop">⚡ 12/12</span>
       </div>
-      <button class="pill-btn amber" id="btnAccount" aria-label="设置" title="设置"></button>
+      <div class="top-actions">
+        <button class="top-icon-btn mail-key" id="btnMail" aria-label="信息" title="信息"><span class="badge-num" id="mailBadge" hidden>0</span></button>
+        <button class="pill-btn amber" id="btnAccount" aria-label="设置" title="设置"></button>
+      </div>
     </header>
 
     <!-- Main Viewport: Live Isometric Restaurant (Default) -->
@@ -56,7 +59,6 @@
         <div class="rest-canvas-wrap">
           <canvas id="restCanvas" width="768" height="1152"></canvas>
           <span id="dayLabel"></span>
-          <button class="social-btn mail-key" id="btnMail">信息<span class="badge-num" id="mailBadge" hidden>0</span></button>
           <div class="social-dock" id="socialDock" hidden>
             <button class="social-btn" id="btnStroll">逛街</button>
             <button class="social-btn" id="btnFriends">好友<span class="badge-num" id="friendBadge" hidden>0</span></button>
@@ -299,14 +301,14 @@
     </div>
   </div>
 
-  <script src="./data.js?v=13.6"></script>
-  <script src="./items-extra.js?v=13.6"></script>
-  <script src="./recipes-ur.js?v=13.6"></script>
-  <script src="./iso-scene.js?v=13.6"></script>
-  <script src="./feedback.js?v=13.6"></script>
-  <script src="./adventure.js?v=13.6"></script>
-  <script type="module" src="./cloud-sync.js?v=13.6"></script>
-  <script src="./app.js?v=13.6"></script>
-  <script src="./social.js?v=13.6"></script>
+  <script src="./data.js?v=13.7"></script>
+  <script src="./items-extra.js?v=13.7"></script>
+  <script src="./recipes-ur.js?v=13.7"></script>
+  <script src="./iso-scene.js?v=13.7"></script>
+  <script src="./feedback.js?v=13.7"></script>
+  <script src="./adventure.js?v=13.7"></script>
+  <script type="module" src="./cloud-sync.js?v=13.7"></script>
+  <script src="./app.js?v=13.7"></script>
+  <script src="./social.js?v=13.7"></script>
 </body>
 </html>

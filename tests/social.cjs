@@ -7,11 +7,14 @@ const noop = () => {};
 const same = (a, b, msg) => assert.equal(JSON.stringify(a), JSON.stringify(b), msg);   // values cross the vm boundary
 
 const html = fs.readFileSync('index.html', 'utf8'), sw = fs.readFileSync('sw.js', 'utf8'), css = fs.readFileSync('styles.css', 'utf8');
+const topBar = html.slice(html.indexOf('id="topBar"'), html.indexOf('</header>'));
+assert(topBar.includes('id="btnMail"') && topBar.includes('id="btnAccount"') && topBar.indexOf('id="btnMail"') < topBar.indexOf('id="btnAccount"'), 'btnMail sits in topBar next to btnAccount');
 const wrap = html.slice(html.indexOf('rest-canvas-wrap'), html.indexOf('live-ticker'));
-for (const id of ['btnMail', 'socialDock', 'btnStroll', 'btnFriends', 'visitBar']) assert(wrap.includes(`id="${id}"`), id + ' sits on the live view');
+for (const id of ['socialDock', 'btnStroll', 'btnFriends', 'visitBar']) assert(wrap.includes(`id="${id}"`), id + ' sits on the live view');
+assert(!wrap.includes('id="btnMail"'), 'btnMail is not inside rest-canvas-wrap');
 assert(html.indexOf('app.js?v=') < html.indexOf('social.js?v='), 'social.js runs after app.js');
-assert(/'\.\/social\.js\?v=[\d.]+'/.test(sw), 'social.js is cached offline');
-assert(/\.mail-key\{[^}]*top:[^}]*right:/.test(css) && /\.social-dock\{[^}]*left:[^}]*bottom:/.test(css), 'mail top right, stroll and friends bottom left');
+assert(/'\.\/social\.js\?v=[\d.]+'/.test(sw) && sw.includes("'./art/social-icons.png'"), 'social.js and social-icons.png are cached offline');
+assert(css.includes('./art/social-icons.png') && /\.social-dock\{[^}]*left:[^}]*bottom:/.test(css), 'social icons sprite and bottom-left dock');
 const rules = fs.readFileSync('firestore.rules', 'utf8');
 for (const path of ['match /saves/{uid}', 'match /shops/{uid}', 'match /inbox/{uid}/msgs/{id}', 'match /notices/{id}']) assert(rules.includes(path), 'rules cover ' + path);
 
