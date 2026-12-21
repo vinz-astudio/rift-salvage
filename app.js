@@ -941,16 +941,19 @@
   function renderHoleReadout(hole, distMeters) {
     const box = $('stageBox');
     if (!riftHoles.length) {
+      box.classList.add('ar-bottom-dock');
       box.innerHTML = `<div class="scan-hint">次元洞已全部探索，点击下方「🔭 探索」继续扫描</div>`;
       return;
     }
     if (!hole) {
+      box.classList.remove('ar-bottom-dock');
       box.innerHTML = '';
       return;
     }
     const catName = FILTER_CATS.find(x => x[0] === hole.cat)?.[1] || '未知';
     const catIco = sceneIcons[hole.cat] || '❓';
     const distTxt = distMeters != null ? ` · ${distMeters.toFixed(1)}m` : '';
+    box.classList.add('ar-bottom-dock');
     box.innerHTML = `
       <div class="hole-readout" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
@@ -967,6 +970,7 @@
     const hole = riftHoles.splice(idx, 1)[0];
     lockedHoleId = null;
     cancelAnimationFrame(holeRaf);
+    if ($('stageBox')) $('stageBox').classList.remove('ar-bottom-dock');
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
     if (hole.kind === 'ambush') {
       state.ambush = { level: hole.level, enemy: hole.enemyIdx };

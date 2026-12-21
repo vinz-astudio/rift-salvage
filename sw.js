@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rift-bistro-v11.6';
+const CACHE_NAME = 'rift-bistro-v11.7';
 const PRECACHE_URLS = [
   './',
   './index.html',
