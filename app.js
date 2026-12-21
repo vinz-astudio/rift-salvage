@@ -2023,7 +2023,7 @@
     for (const method of methods) {
       const node = bestStation(method);
       const def = stationDefs.get(node?.id);
-      const speed = Math.max(.2, 1 - (state.upgrades.chef - 1) * .08 - lb.speedBonus - (def?.speedBonus || 0));
+      const speed = Math.max(.2, D.chefSpeed(state.upgrades.chef) - lb.speedBonus - (def?.speedBonus || 0));
       seconds += D.getCookSeconds(methods.length) * speed / methods.length;
       const last = stages.at(-1);
       if (last && last.id === node?.id) last.end = Math.max(last.end, Math.round(seconds));
@@ -2116,7 +2116,7 @@
     Object.assign(s, {
       dishName: dish.name, price: Math.max(1, Number((state.menu[dish.id] || {}).price) || 20),
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
-      methods, stages, cookDuration: stages.at(-1).end, drain: D.getPatienceDrain(dish.steps),
+      methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
       eatDuration: 4 + Math.floor(Math.random() * 7)
     });
@@ -2171,8 +2171,27 @@
       const s = state.seats[i];
       if (!s) continue;
       changed = true;
-      if (s.phase === 'cooking' && (s !== job || !ready) ||
-          s.phase === 'delivering' && s !== job) continue;
+      if (s.phase === 'cooking') {
+        // A single clock covers the line, walking and cooking. Only the active chef advances work.
+        // Old tickets have no promise saved. Preserve the remaining bar and ignore the legacy drain.
+        s.patienceSeconds ??= s.methods?.length
+          ? D.patienceSeconds(s.methods.length, state.upgrades.chef) : Math.max(1, s.cookDuration || 1);
+        const max = s.patienceMax || 100;
+        const remaining = (s.patienceLeft ?? max) - max * calm / s.patienceSeconds;
+        s.patienceLeft = remaining < 1e-8 ? 0 : remaining;
+        if (s === job && ready) s.elapsed++;
+        if (s.elapsed >= s.cookDuration && remaining >= -1e-8) {
+          s.phase = 'delivering';
+          s.elapsed = 0;
+        } else if (!s.patienceLeft) {
+          state.rep = Math.max(0, state.rep - 1);
+          pushSeatPopup(i, '💢 气走了', '#eb6f7f');
+          pushEvent(`😠 ${s.custName} 等不及「${s.dishName}」气走了！（损失食材，名声 -1）`);
+          state.seats[i] = null;
+        }
+        continue;
+      }
+      if (s.phase === 'delivering' && s !== job) continue;
       s.elapsed += 1;
       if (s.phase === 'entering') {
         // The picture reports when the guest really sits. The time limit only serves while it is not on screen.
@@ -2189,28 +2208,7 @@
           s.phase = 'cooking';
           s.elapsed = 0;
         }
-      } else if (s.phase === 'cooking') {
-        s.patienceLeft = Math.max(0, (s.patienceLeft ?? 100) - (s.drain ?? 5.5) * calm);
-        if (s.patienceLeft <= 0) {
-          state.rep = Math.max(0, state.rep - 5);
-          pushSeatPopup(i, '💢 气走了', '#eb6f7f');
-          pushEvent(`😠 ${s.custName} 等不及「${s.dishName}」气走了！（损失食材，名声 -5）`);
-          state.seats[i] = null;
-          continue;
-        }
-        if (s.elapsed >= s.cookDuration) {
-          s.phase = 'delivering';
-          s.elapsed = 0;
-        }
       } else if (s.phase === 'delivering') {
-        s.patienceLeft = Math.max(0, (s.patienceLeft ?? 100) - (s.drain ?? 5.5) * calm * 0.7);
-        if (s.patienceLeft <= 0) {
-          state.rep = Math.max(0, state.rep - 5);
-          pushSeatPopup(i, '💢 气走了', '#eb6f7f');
-          pushEvent(`😠 ${s.custName} 等不及送餐气走了！（损失食材，名声 -5）`);
-          state.seats[i] = null;
-          continue;
-        }
         if ((!live || !coords.tables[i]) && s.elapsed >= (s.deliverDuration || 2)) serveDish(s);
       } else if (s.phase === 'eating' && s.elapsed >= s.eatDuration) {
         advanceDailyQuest('serve_customer', 1);
@@ -2349,6 +2347,7 @@
       return;
     }
     html += `
+      <div class="rec-desc">接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时损失食材，名声 -1。</div>
       <div class="card-list">
         ${state.dishes.map(d => {
           const m = state.menu[d.id] || { active: false, price: 20 };
@@ -2361,7 +2360,7 @@
           return `
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
-                <div class="rec-title">${d.isUR ? '<span class="ur-badge">UR</span> ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : " · 烹调 " + stages.at(-1).end + " 秒"}</span></div>
+                <div class="rec-title">${d.isUR ? '<span class="ur-badge">UR</span> ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : " · 烹调 " + stages.at(-1).end + " 秒 · 基础耐心 " + D.patienceSeconds(methods.length, state.upgrades.chef) + " 秒"}</span></div>
                 ${missing.length ? `<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join('；')}</div>` :
                   `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || '备料').join(' → ')}</div>`}
                 <div style="display:flex;gap:10px;margin:4px 0;flex-wrap:wrap;">

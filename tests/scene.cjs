@@ -268,6 +268,9 @@ const stock = st => {
   const pair = boot({ layout: o.state.layout, seats: [
     { ...seat('cooking'), ticket: 2 }, { ...seat('cooking'), ticket: 1, deliverDuration: 30 },
     null, null, null, null, null, null] });
+  // Give both tables enough patience to exercise the full two-trip rendering path.
+  pair.state.upgrades.decor = 6;
+  for (const s of pair.state.seats.filter(Boolean)) { s.patienceLeft=100; s.patienceSeconds=5; }
   await pair.open();
   const [second, first] = pair.state.seats;
   let handed = 0, returned = false;
@@ -294,11 +297,12 @@ const stock = st => {
   await kitchen.open(); kitchen.frames(60);
   assert.equal(kitchen.at(), 'f_reactor_oven');
   const order = seat('cooking');
+  order.patienceLeft=100; order.patienceSeconds=11; kitchen.state.upgrades.decor=2;
   order.stages = kitchen.plan(['smoke','pan_sear','precision_bake']);
   order.cookDuration = order.stages.at(-1).end;
   assert.equal(order.stages.map(s=>s.id).join(), 'f_barrel_stove,f_gas_range,f_reactor_oven');
   kitchen.state.seats[0] = order;
-  kitchen.tick(); assert.equal(order.elapsed,0,'no work at an incompatible station');
+  kitchen.tick(); assert(order.patienceLeft<100, 'walking consumes patience'); assert.equal(order.elapsed,0,'no work at an incompatible station');
   const visited = [];
   for(let i=0;i<25 && order.phase==='cooking';i++){
     kitchen.frames(25);

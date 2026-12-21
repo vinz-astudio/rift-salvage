@@ -594,11 +594,11 @@
             if (waiting && a.said < 2.8) orders.push([head.x, head.y - 134, seat.dishName]);
             if (seat.phase === 'thinking' && seat.elapsed > 0) labels.push(() => ponder(head.x, head.y - 124));
             if (seat.phase === 'eating') objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 6) });
-            else if (waiting) labels.push(() => {
+            else if (seat.phase === 'cooking') labels.push(() => {
               const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax))), x = head.x - 30, y = head.y - 126;
               c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x, y, 60, 12, 6); c.fill();
-              c.fillStyle = pct < .3 ? '#ff7a6b' : seat.phase === 'delivering' ? '#ffc55d' : '#63d9c8';
-              c.beginPath(); c.roundRect(x + 2.5, y + 2.5, Math.max(7, 55 * pct), 7, 3.5); c.fill();
+              c.fillStyle = pct < .3 ? '#ff7a6b' : '#63d9c8';
+              c.beginPath(); c.roundRect(x + 2.5, y + 2.5, 55 * pct, 7, 3.5); c.fill();
             });
           }
         }
