@@ -1588,32 +1588,69 @@
     return Math.max(4, Math.round(12 - (state.upgrades.gatherSpeed - 1) * 1.6));
   }
 
+  function getTableAndStoveCoords() {
+    const furnMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
+    const tables = [], stoves = [];
+    for (const node of state.layout) {
+      const f = furnMap[node.id];
+      if (!f) continue;
+      if (f.cat === 'table') tables.push({ x: node.x, y: node.y });
+      if (f.cat === 'stove') stoves.push({ x: node.x, y: node.y });
+    }
+    return { tables, stoves };
+  }
+  const seatPopups = [];
+  function pushSeatPopup(seatIdx, text, color) {
+    seatPopups.push({ seatIdx, text, color, born: Date.now() });
+    if (seatPopups.length > 12) seatPopups.shift();
+  }
+
   function stepRestaurantTick() {
     let changed = false;
     const activeDishes = getActiveMenuDishes();
     const maxAcceptPrice = D.getMaxAcceptablePrice(state.rep);
     const affordableDishes = activeDishes.filter(d => ((state.menu[d.id] || {}).price || 20) <= maxAcceptPrice);
     const lb = getLayoutBonuses();
+    const coords = getTableAndStoveCoords();
     const maxSeats = Math.min(2 + state.upgrades.seats, lb.tables);
     const vesselCount = getTotalVesselsInVault();
     const maxConcurrent = vesselCount > 0 ? Math.min(maxSeats, vesselCount) : 0;
 
-    // 1. Advance existing seats (including Patience drain during cooking!)
+    // 1. Advance existing seats (entering -> cooking -> delivering -> eating)
     const patienceDrainPerSec = 5.5 * Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus);
     for (let i = 0; i < state.seats.length; i++) {
       const s = state.seats[i];
       if (!s) continue;
       changed = true;
       s.elapsed += 1;
-      if (s.phase === 'cooking') {
+      if (s.phase === 'entering') {
+        if (s.elapsed >= (s.enterDuration || 2)) {
+          s.phase = 'cooking';
+          s.elapsed = 0;
+        }
+      } else if (s.phase === 'cooking') {
         s.patienceLeft = Math.max(0, (s.patienceLeft ?? 100) - patienceDrainPerSec);
         if (s.patienceLeft <= 0) {
           state.rep = Math.max(0, state.rep - 5);
+          pushSeatPopup(i, '💢 气走了', '#eb6f7f');
           pushEvent(`😠 ${s.custName} 等不及「${s.dishName}」气走了！（损失食材，名声 -5）`);
           state.seats[i] = null;
           continue;
         }
         if (s.elapsed >= s.cookDuration) {
+          s.phase = 'delivering';
+          s.elapsed = 0;
+        }
+      } else if (s.phase === 'delivering') {
+        s.patienceLeft = Math.max(0, (s.patienceLeft ?? 100) - patienceDrainPerSec * 0.7);
+        if (s.patienceLeft <= 0) {
+          state.rep = Math.max(0, state.rep - 5);
+          pushSeatPopup(i, '💢 气走了', '#eb6f7f');
+          pushEvent(`😠 ${s.custName} 等不及送餐气走了！（损失食材，名声 -5）`);
+          state.seats[i] = null;
+          continue;
+        }
+        if (s.elapsed >= (s.deliverDuration || 2)) {
           s.phase = 'eating';
           s.elapsed = 0;
         }
@@ -1624,11 +1661,13 @@
           state.gold += pay; cue('coin');
           state.rep += 2;
           advanceDailyQuest('earn_gold', pay);
+          pushSeatPopup(i, `+${pay}🪙 暗黑狂喜`, '#b08cff');
           pushEvent(`☠️ ${s.custName} 狂喜「${s.dishName}」(${s.darkStars}💀)，豪付 ${s.darkStars}倍 → +${pay}🪙！`);
         } else if (!s.isDark && s.darkStars >= 2 && Math.random() < s.darkStars * 0.10) {
           const penalty = s.price * 2;
           state.gold = Math.max(0, state.gold - penalty);
           state.rep = Math.max(0, state.rep - 7);
+          pushSeatPopup(i, `☠️ -${penalty}🪙`, '#eb6f7f');
           pushEvent(`🤢 ${s.custName} 吃「${s.dishName}」中毒了！赔双倍医药费 -${penalty}🪙，名声 -7`);
         } else {
           let mult = 1;
@@ -1641,6 +1680,7 @@
           advanceDailyQuest('earn_gold', pay);
           const repGain = Math.min(3, 1 + Math.floor(s.edibleStars / 3) + (lb.repBonus >= 3 ? 1 : 0));
           state.rep += repGain;
+          pushSeatPopup(i, mult > 1 ? `🔥+${pay}🪙` : `+${pay}🪙`, mult > 1 ? '#ffb648' : '#72cf82');
           if (mult > 1) pushEvent(`🍊 ${s.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay}🪙 (名声+${repGain})`);
           else pushEvent(`🪙 ${s.custName} 享用「${s.dishName}」结账 +${pay}🪙 (名声+${repGain})`);
         }
@@ -1651,6 +1691,7 @@
     // 2. Fill empty seats up to placed tables, vessel concurrency & reputation price gate
     if (affordableDishes.length > 0 && maxConcurrent > 0) {
       let occupied = state.seats.slice(0, maxSeats).filter(Boolean).length;
+      const stovePos = coords.stoves[0] || { x: 3, y: 1 };
       for (let i = 0; i < maxSeats && occupied < maxConcurrent; i++) {
         if (state.seats[i]) continue;
         const cookable = affordableDishes.filter(canCookDishFromVault);
@@ -1664,17 +1705,21 @@
           : D.CUSTOMER_TYPES[Math.floor(Math.random() * D.CUSTOMER_TYPES.length)];
         const price = Math.max(1, Number((state.menu[dish.id] || {}).price) || 20);
         const speedMult = Math.max(0.35, 1 - (state.upgrades.chef - 1) * 0.08 - lb.speedBonus);
+        const tblPos = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
+        const dist = Math.abs(tblPos.x - stovePos.x) + Math.abs(tblPos.y - stovePos.y);
 
         state.seats[i] = {
           custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
           dishName: dish.name, price,
           edibleStars: dish.edibleStars || 0,
           darkStars: dish.darkStars || 0,
-          phase: 'cooking',
+          phase: 'entering',
           elapsed: 0,
           patienceLeft: 100,
           patienceMax: 100,
+          enterDuration: 2,
           cookDuration: Math.max(2, Math.round(dish.steps * 3 * speedMult)),
+          deliverDuration: Math.max(2, Math.round(dist * 0.75)),
           eatDuration: 4 + Math.floor(Math.random() * 7)
         };
         occupied++;
@@ -1684,7 +1729,7 @@
 
     // 3. Upgraded Slow Auto-Gather
     const anyCookable = affordableDishes.some(canCookDishFromVault);
-    const anyCooking = state.seats.some(s => s && s.phase === 'cooking');
+    const anyCooking = state.seats.some(s => s && (s.phase === 'cooking' || s.phase === 'delivering' || s.phase === 'entering'));
     const sourceDishes = activeDishes.length ? activeDishes : state.dishes;
     const gInterval = getGatherIntervalSec();
 
@@ -2325,7 +2370,9 @@
         editMode,
         layout: state.layout,
         furnitureMap: furnMap,
-        seats: state.seats
+        seats: state.seats,
+        deliveringSeatIdx: state.seats.findIndex(s => s && s.phase === 'delivering'),
+        popups: seatPopups
       }), onRestaurantTileClick);
     }
   }

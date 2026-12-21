@@ -176,14 +176,16 @@
     }
   }
 
-  function drawPixelPerson(ctx, x, y, bodyColor, headColor, hatColor, facingBob) {
-    const by = Math.round(y + facingBob);
+  function drawPixelPerson(ctx, x, y, bodyColor, headColor, hatColor, walkPhase, carryDish) {
+    const bob = walkPhase ? Math.abs(Math.sin(walkPhase)) * 1.5 : 0;
+    const by = Math.round(y - bob);
     const bx = Math.round(x);
+    const stride = walkPhase ? Math.round(Math.sin(walkPhase) * 2) : 0;
     // Shadow
-    px(ctx, bx - 7, by + 11, 14, 4, 'rgba(0,0,0,0.45)');
-    // Legs
-    px(ctx, bx - 4, by + 6, 3, 6, OUTLINE);
-    px(ctx, bx + 1, by + 6, 3, 6, OUTLINE);
+    px(ctx, bx - 7, Math.round(y) + 11, 14, 4, 'rgba(0,0,0,0.45)');
+    // Legs (animated 2-frame stride when walking)
+    px(ctx, bx - 4 - stride, by + 6, 3, 6, OUTLINE);
+    px(ctx, bx + 1 + stride, by + 6, 3, 6, OUTLINE);
     // Torso (16-bit chunky 2.5 head proportion)
     outlinedBox(ctx, bx - 6, by - 4, 12, 11, bodyColor, null);
     // Head
@@ -195,14 +197,20 @@
     if (hatColor) {
       outlinedBox(ctx, bx - 6, by - 17, 12, 5, hatColor, '#fff');
     }
+    // Carried dish tray (when chef is delivering)
+    if (carryDish) {
+      outlinedBox(ctx, bx + 5, by - 3, 12, 5, '#c7d3e0', '#ffffff');
+      px(ctx, bx + 7, by - 6, 8, 3, '#ffb648');
+      px(ctx, bx + 10, by - 9, 2, 2, 'rgba(255,255,255,0.7)');
+    }
   }
 
   function createRestaurantRenderer(canvas, getState, onTileClick) {
     const ctx = canvas.getContext('2d');
     let stopped = false;
     let rafId = null;
-    const actors = new Map(); // seatIdx -> { x, y, phase, floatText, floatAlpha }
-    let chefX = 150;
+    const actors = new Map(); // seatIdx -> { x, y, color, dir, leaving, wpIdx }
+    let chefX = 150, chefY = OFFSET_Y + 34;
 
     function handlePointer(e) {
       const st = getState();
@@ -218,17 +226,24 @@
     }
     canvas.addEventListener('click', handlePointer);
 
+    function moveTowards(cur, target, speed) {
+      const d = target - cur;
+      if (Math.abs(d) <= speed) return target;
+      return cur + Math.sign(d) * speed;
+    }
+
     function frame() {
       if (stopped) return;
       const st = getState();
       const W = canvas.width = COLS * TILE_W; // 320
-      const H = canvas.height = OFFSET_Y + ROWS * TILE_H + 12; // 248
+      const floorBottom = OFFSET_Y + ROWS * TILE_H; // 236
+      const H = canvas.height = floorBottom + 28; // 264 (includes outside street)
       ctx.imageSmoothingEnabled = false;
+      const now = Date.now();
 
       // Top Wall (kitchen backdrop)
       px(ctx, 0, 0, W, OFFSET_Y, '#1c2333');
       px(ctx, 0, OFFSET_Y - 4, W, 4, '#364157');
-      // Wall posters / kitchen shelves
       outlinedBox(ctx, 18, 8, 52, 24, '#273145', '#425270');
       px(ctx, 24, 14, 16, 3, '#57d8dc');
       px(ctx, 24, 20, 28, 3, '#ffb648');
@@ -251,9 +266,15 @@
         }
       }
 
-      // Entrance Mat at bottom center
-      px(ctx, 3 * TILE_W + 8, OFFSET_Y + 5 * TILE_H + 18, 64, 14, '#733535');
-      px(ctx, 3 * TILE_W + 14, OFFSET_Y + 5 * TILE_H + 22, 52, 4, '#f0a84b');
+      // Bottom storefront wall + Entrance Doorway + Outside Wasteland Street
+      px(ctx, 0, floorBottom, W, 5, '#364157');
+      px(ctx, 0, floorBottom + 5, W, 23, '#13161f');
+      for (let sx = 0; sx < W; sx += 24) {
+        px(ctx, sx + 4, floorBottom + 15, 12, 2, '#282f3f');
+      }
+      // Door opening & welcome mat
+      px(ctx, 134, floorBottom - 4, 52, 10, '#733535');
+      px(ctx, 140, floorBottom, 40, 4, '#f0a84b');
 
       // Placed Furniture
       const layout = (st && st.layout) || [];
@@ -270,50 +291,118 @@
         if (def.cat === 'stove') stoves.push({ x: tx + 20, y: ty + 16 });
       }
 
-      // Chef near stove
+      // Chef / Server Movement: walks to table when delivering, else cooks at stove
+      const delivIdx = st && typeof st.deliveringSeatIdx === 'number' ? st.deliveringSeatIdx : -1;
+      const homeX = stoves.length ? stoves[0].x : 150;
+      const homeY = stoves.length ? stoves[0].y + 18 : OFFSET_Y + 34;
+      let targetChefX = homeX, targetChefY = homeY;
+      let carryDish = false;
+      if (delivIdx >= 0) {
+        const tbl = tables[delivIdx] || { x: 48 + (delivIdx % 4) * 72, y: OFFSET_Y + 86 };
+        targetChefX = tbl.x - 14;
+        targetChefY = tbl.y + 4;
+        carryDish = true;
+      }
+      const chefDist = Math.hypot(targetChefX - chefX, targetChefY - chefY);
+      if (chefDist > 1.5) {
+        chefX = moveTowards(chefX, targetChefX, 2.2);
+        chefY = moveTowards(chefY, targetChefY, 2.2);
+      } else {
+        chefX = targetChefX;
+        chefY = targetChefY;
+      }
       const anyCooking = st && st.seats && st.seats.some(s => s && s.phase === 'cooking');
-      const targetChefX = stoves.length ? stoves[0].x : 150;
-      const targetChefY = stoves.length ? stoves[0].y + 18 : OFFSET_Y + 34;
-      chefX += (targetChefX - chefX) * 0.08 + (anyCooking ? Math.sin(Date.now() / 140) * 0.6 : 0);
-      drawPixelPerson(ctx, chefX, targetChefY, '#49688a', '#f2cfb0', '#ffffff', anyCooking ? Math.sin(Date.now() / 110) * 1.5 : 0);
+      const chefWalkPhase = chefDist > 1.5 ? now / 90 : (anyCooking ? now / 150 : 0);
+      drawPixelPerson(ctx, chefX, chefY, '#49688a', '#f2cfb0', '#ffffff', chefWalkPhase, carryDish);
 
-      // Sync & Draw Customers
+      // Sync & Draw Customers (Street -> Doorway -> Table -> Doorway -> Street)
       const seats = (st && st.seats) || [];
-      const doorX = 160, doorY = H - 8;
+      const doorInX = 160, doorInY = floorBottom - 10;
+      const doorOutX = 160, doorOutY = H - 10;
+
       for (let i = 0; i < seats.length; i++) {
         const seat = seats[i];
         let act = actors.get(i);
         if (seat) {
           if (!act) {
-            act = { x: doorX, y: doorY, color: seat.isDark ? '#7a3f7d' : '#4f7a59', floatText: '', floatTimer: 0 };
+            const fromLeft = Math.random() < 0.5;
+            act = {
+              x: fromLeft ? -10 : W + 10,
+              y: doorOutY,
+              exitX: fromLeft ? W + 14 : -14,
+              color: seat.isDark ? '#7a3f7d' : '#4f7a59',
+              leaving: false,
+              wpIdx: 0
+            };
             actors.set(i, act);
           }
+          act.leaving = false;
           const slotPos = tables[i] || { x: 48 + (i % 4) * 72, y: OFFSET_Y + 86 + Math.floor(i / 4) * 54 };
-          act.x += (slotPos.x - act.x) * 0.1;
-          act.y += (slotPos.y - act.y) * 0.1;
+          const wps = [
+            { x: doorOutX, y: doorOutY },
+            { x: doorInX, y: doorInY },
+            { x: slotPos.x, y: slotPos.y }
+          ];
+          const wp = wps[Math.min(act.wpIdx, wps.length - 1)];
+          const dist = Math.hypot(wp.x - act.x, wp.y - act.y);
+          if (dist > 2) {
+            act.x = moveTowards(act.x, wp.x, 2.0);
+            act.y = moveTowards(act.y, wp.y, 2.0);
+          } else if (act.wpIdx < wps.length - 1) {
+            act.wpIdx++;
+          }
 
-          const bob = seat.phase === 'eating' ? Math.sin(Date.now() / 130) * 1.5 : 0;
-          drawPixelPerson(ctx, act.x, act.y, seat.isDark ? '#6c3473' : '#3d6952', '#e8c4a4', seat.isDark ? '#2a1630' : '#7a5c43', bob);
+          const walking = dist > 2;
+          const eatWalk = seat.phase === 'eating' ? now / 160 : 0;
+          drawPixelPerson(ctx, act.x, act.y, seat.isDark ? '#6c3473' : '#3d6952', '#e8c4a4', seat.isDark ? '#2a1630' : '#7a5c43', walking ? now / 95 : eatWalk, false);
 
-          // Patience bar or eating dish indicator
-          if (seat.phase === 'cooking') {
-            const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax)));
-            px(ctx, act.x - 14, act.y - 24, 28, 5, OUTLINE);
-            px(ctx, act.x - 13, act.y - 23, Math.round(26 * pct), 3, pct < 0.3 ? '#eb6f7f' : '#57d8dc');
-          } else {
-            px(ctx, act.x - 10, act.y - 26, 20, 10, 'rgba(20,16,25,0.82)');
-            ctx.font = '10px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#ffe7be';
-            ctx.fillText('🍲', act.x, act.y - 18);
+          // Patience bar or eating dish indicator once seated
+          if (!walking && act.wpIdx >= 2) {
+            if (seat.phase === 'cooking' || seat.phase === 'delivering') {
+              const pct = Math.max(0, Math.min(1, seat.patienceLeft / Math.max(1, seat.patienceMax)));
+              px(ctx, act.x - 14, act.y - 24, 28, 5, OUTLINE);
+              px(ctx, act.x - 13, act.y - 23, Math.round(26 * pct), 3, pct < 0.3 ? '#eb6f7f' : (seat.phase === 'delivering' ? '#ffb648' : '#57d8dc'));
+            } else if (seat.phase === 'eating') {
+              px(ctx, act.x - 10, act.y - 26, 20, 10, 'rgba(20,16,25,0.82)');
+              ctx.font = '10px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = '#ffe7be';
+              ctx.fillText('🍲', act.x, act.y - 18);
+            }
           }
         } else if (act) {
-          // Walk back to door and vanish
-          act.x += (doorX - act.x) * 0.14;
-          act.y += (doorY - act.y) * 0.14;
-          drawPixelPerson(ctx, act.x, act.y, act.color, '#e8c4a4', null, 0);
-          if (Math.hypot(act.x - doorX, act.y - doorY) < 6) actors.delete(i);
+          if (!act.leaving) {
+            act.leaving = true;
+            act.wpIdx = 0;
+          }
+          const exitWps = [
+            { x: doorInX, y: doorInY },
+            { x: doorOutX, y: doorOutY },
+            { x: act.exitX, y: doorOutY }
+          ];
+          const wp = exitWps[Math.min(act.wpIdx, exitWps.length - 1)];
+          const dist = Math.hypot(wp.x - act.x, wp.y - act.y);
+          act.x = moveTowards(act.x, wp.x, 2.2);
+          act.y = moveTowards(act.y, wp.y, 2.2);
+          drawPixelPerson(ctx, act.x, act.y, act.color, '#e8c4a4', null, now / 95, false);
+          if (dist <= 2.5) {
+            if (act.wpIdx < exitWps.length - 1) act.wpIdx++;
+            else actors.delete(i);
+          }
         }
+      }
+
+      // Floating pixel outcome popups
+      const popups = (st && st.popups) || [];
+      for (let p = popups.length - 1; p >= 0; p--) {
+        const pop = popups[p];
+        const age = (now - pop.born) / 1000;
+        if (age > 2.2) { popups.splice(p, 1); continue; }
+        const tbl = tables[pop.seatIdx] || { x: 160, y: 120 };
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = pop.color || '#ffe7be';
+        ctx.fillText(pop.text, tbl.x, tbl.y - 22 - age * 14);
       }
 
       rafId = requestAnimationFrame(frame);
