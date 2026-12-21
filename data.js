@@ -639,10 +639,15 @@
     return { edibleSum, pollSum, edibleStars, darkStars };
   }
 
+  // Strolling other players' diners. learnChance applies from the learnAfter-th order of the same dish on,
+  // rising by learnStep per further order up to learnMax.
+  const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 40,
+    mailKeep: 80, pollSec: 60, noticeSec: 1800 };
+
   global.RIFT_DATA = {
     TIERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     FLOORS, WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
-    UR_RECIPES: [], BOX_TELEPORT_COST,
+    UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec,

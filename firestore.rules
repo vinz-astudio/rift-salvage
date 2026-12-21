@@ -1,0 +1,38 @@
+rules_version = '2';
+// Firestore rules for rift-salvage. Deployed by hand or with `firebase deploy --only firestore:rules`.
+// saves: one private save per player. shops: public diner cards. inbox: messages between players. notices: official.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    match /saves/{uid} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /shops/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.code is string && request.resource.data.code.size() == 8
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.cardJson is string && request.resource.data.cardJson.size() < 300000;
+      allow delete: if isOwner(uid);
+    }
+
+    match /inbox/{uid}/msgs/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create: if signedIn() && request.auth.uid != uid
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.keys().hasOnly(['type', 'from', 'fromName', 'fromCode', 'dish', 'amount', 'text', 'at'])
+        && request.resource.data.type in ['order', 'review', 'friend_req', 'friend_ok', 'friend_bye']
+        && (!('text' in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 200))
+        && (!('amount' in request.resource.data) || (request.resource.data.amount is int && request.resource.data.amount >= 0 && request.resource.data.amount <= 99999));
+    }
+
+    match /notices/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

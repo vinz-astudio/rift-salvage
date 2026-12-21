@@ -3009,7 +3009,7 @@
     const fullStaff = hasFullStaff();
 
     const job = chefJob();
-    const live = !away && !catchUp && mainMode === 'rest' && !editMode && !document.hidden &&
+    const live = !away && !catchUp && mainMode === 'rest' && !editMode && !visitScene && !document.hidden &&
       performance.now() - lastKitchenFrame < 1500;
     const ready = live ? chefReady && chefStation === workStation(job) : !state.returnTrip;
     if (!live && state.returnTrip) state.returnTrip--;
@@ -4222,6 +4222,7 @@
     };
   }
   function setBuildMode(on) {
+    if (on && visitScene) window.RIFT_SOCIAL?.leave();
     draft = null;
     if (on && openWindow) closeDrawer();
     editMode = on; buildPick = null;
@@ -4340,6 +4341,7 @@
     $('awayText').innerHTML = `<b>你离开了 ${spell(gone)}</b><p>接待 ${served} 位客人</p><p>${COIN}${sign(state.gold - before.gold)} · 名声 ${sign(state.rep - before.rep)}</p>`
       + (served ? '' : '<p>没有客人用餐。检查菜单、食材和器皿。</p>') + (gone > counted ? `<small>最多计算 ${maxHours} 小时</small>` : '');
     $('awayCard').hidden = false;
+    window.RIFT_SOCIAL?.note('🌙 离店营业结算', `离开 ${spell(gone)}，接待 ${served} 位客人，金币 ${sign(state.gold - before.gold)}，名声 ${sign(state.rep - before.rep)}。`);
   }
   $('awayClose').onclick = () => { $('awayCard').hidden = true; };
   setInterval(refreshPreview, 400);
@@ -4374,6 +4376,7 @@
     }
   });
   function setMainMode(m) {
+    if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m;
     $('restaurantView').style.display = m === 'rest' ? 'flex' : 'none';
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
@@ -4753,7 +4756,7 @@
 
   let pendingCloudConflict = null;
   // The lit map has its own storage key, so it travels inside the cloud save and is taken out again.
-  const cloudPayload = () => ({ account: localAccount, state: { ...state, map: adventure.dump() } });
+  const cloudPayload = () => ({ account: localAccount, state: { ...state, map: adventure.dump() }, shop: window.RIFT_SOCIAL?.card() || null });
   function applyCloudState(cloudData) {
     if (!cloudData?.state) return;
     try {
@@ -4855,10 +4858,13 @@
 
   let stopCoverAnim = P && P.drawCoverArt ? P.drawCoverArt($('coverCanvas')) : null;
   let restRenderer = null;
+  // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
+  let visitScene = null;
+  const homeOnly = fn => (...a) => visitScene ? undefined : fn(...a);
   function startRestaurantView() {
     if (!restRenderer && P && P.createRestaurantRenderer) {
       const furnMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
-      restRenderer = P.createRestaurantRenderer($('restCanvas'), () => ({
+      restRenderer = P.createRestaurantRenderer($('restCanvas'), () => visitScene || ({
         editMode,
         layout: draft?.kind === 'floor' ? [...state.layout.filter(n => n !== draft.from), { ...draft, uid: 'draft' }] : state.layout,
         aim: draft ? (draft.kind === 'post' ? 'floor' : draft.kind === 'door' ? 'outdoor' : draft.kind) : buildTab === 'wall' ? 'wall' : buildTab === 'front' ? 'outdoor' : buildTab === 'look' ? '' : 'floor',
@@ -4879,13 +4885,13 @@
         job: chefJob(), get station() { return workStation(this.job); },
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
-      }), {
+      }), Object.fromEntries(Object.entries({
         kitchenFrame, serveDish, floor: tapPiece, outdoor: tapOutdoor, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft,
         doorTap: () => draft?.kind === 'door' ? select(null) : selectDoor(),
         doorMove: pos => { state.front.doorSide = pos.side; state.front.door = pos.door; relocateOutdoorBlocked(); cue('make'); saveState(); selectDoor(); },
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
-      });
+      }).map(([k, fn]) => [k, homeOnly(fn)])));
     }
   }
   $('btnEnterGame').onclick = () => {
@@ -4918,6 +4924,23 @@
   }
 
   window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame };
+  // What social.js may use: our save, money and the live view.
+  window.RIFT_GAME = {
+    D, COIN, toast, cue,
+    get state() { return state; },
+    get mainMode() { return mainMode; },
+    get editMode() { return editMode; },
+    account: () => localAccount,
+    activeDishes: getActiveMenuDishes,
+    save: saveState,
+    hud: updateHUD,
+    toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
+    visit(scene) {
+      visitScene = scene || null;
+      $('app').classList.toggle('visiting', !!visitScene);
+      if (visitScene) startRestaurantView();
+    }
+  };
   if (state.ambush) showAmbush();
   refreshMaterialMarket();
   updateHUD();

@@ -1034,3 +1034,41 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-pic .game-sprite.advfoe, .exp-icon .game-sprite.advfoe, .ring-center .game-sprite.advfoe { background-image: url('./art/advfoes.png'); background-size: 400% 200%; }
 .adv-stage { position: absolute; inset: 0; z-index: 7; pointer-events: none; } .adv-stage:has(#advStage:not(:empty)) { background: #17141dcc; pointer-events: auto; }
 @media (max-width: 400px) { .mode-btn { font-size: 13px; gap: 3px; --icon: 24px; } }
+
+/* Social: mail top right, stroll and friends bottom left of the live view, visit bar while strolling */
+.social-btn{position:relative;min-width:56px;min-height:40px;padding:6px 12px;border-radius:12px;border:1px solid #c38450;background:#271d2de6;color:#ffe6b7;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 2px 0 #1a1216}
+.social-btn:active{transform:scale(.95)}
+.social-btn .badge-num{position:absolute;top:-7px;right:-7px;background:#ff6b5b;color:#fff;font-size:11px}
+.mail-key{position:absolute;top:7px;right:8px;z-index:3}
+.social-dock{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;gap:6px}
+.social-dock[hidden],.visit-bar[hidden],.badge-num[hidden]{display:none}
+.building .social-dock,.building .mail-key,.building .visit-bar,.visiting #restBar{display:none !important}
+.visit-bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:14px;background:#271d2df0;border:1px solid #c38450;color:#ffe6b7}
+.visit-name{font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.visit-name small{color:#d9c39a;font-weight:700;margin-left:4px}
+.visit-keys{display:flex;gap:6px;flex-wrap:wrap}
+.visit-keys .pill-btn{flex:1;min-height:38px}
+.visit-tag{align-self:center;padding:4px 10px;border-radius:999px;background:rgba(99,217,200,.18);border:1px solid #63d9c8;color:#bff6f8;font-size:13px;font-weight:800}
+.social-title{font-size:16px;font-weight:900;color:var(--amber)}
+.mail-tools{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 2px}
+.mail-item{position:relative;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
+.mail-item.unread{border-color:rgba(240,168,75,.6);background:rgba(240,168,75,.08)}
+.mail-head{display:flex;align-items:center;gap:8px;width:100%;padding:10px 40px 10px 10px;background:none;border:0;color:var(--text);font-size:14px;text-align:left;cursor:pointer}
+.mail-head small{margin-left:auto;color:var(--muted);flex:none}
+.mail-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mail-item.open .mail-title{white-space:normal}
+.mail-dot{width:8px;height:8px;border-radius:50%;flex:none;background:transparent}
+.mail-item.unread .mail-dot{background:#ff6b5b}
+.mail-text{padding:0 12px 12px 26px;font-size:13px;color:#d6e2ef;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.mail-x{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#3a2a2c;color:#ffe7b8;font-weight:900;cursor:pointer}
+.friend-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
+.friend-card b{display:block;font-size:14px}
+.friend-card small{color:var(--muted);font-size:12px}
+.friend-keys{display:flex;gap:6px;flex:none}
+.friend-add{display:flex;gap:6px}
+.friend-add input,.account-card textarea{flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#090d16;color:var(--text);font-size:16px}
+.friend-add input{text-transform:uppercase;letter-spacing:2px}
+.social-sub{font-size:13px;font-weight:900;color:#ffe7b8;margin-top:4px}
+.social-note,.social-empty{font-size:12px;color:var(--muted);padding:4px 2px}
+.social-empty{text-align:center;padding:18px 6px}
+.learned{color:#ffe066;font-weight:900}

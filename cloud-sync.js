@@ -12,7 +12,15 @@ import {
   getFirestore,
   doc,
   getDoc,
-  setDoc
+  setDoc,
+  addDoc,
+  deleteDoc,
+  collection,
+  query,
+  where,
+  orderBy,
+  limit,
+  getDocs
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -95,6 +103,8 @@ const RiftCloud = {
           exploreLv: payload.state.exploreLv || 1
         }
       }, { merge: true });
+      // The public diner card must not fail the save itself.
+      if (payload.shop) await setDoc(doc(db, 'shops', u.uid), { ...payload.shop, uid: u.uid, at: now }).catch(err => { this.shopError = err?.message || String(err); });
       lastPushTs = now;
       this.lastSyncAt = now;
       this.status = 'synced';
@@ -154,6 +164,41 @@ const RiftCloud = {
         this.pushSave(payload).catch(() => {});
       }
     }, waitMs);
+  }
+};
+
+// Other players: public diner cards, one inbox per player, and official notices.
+// Rules (firestore.rules): anyone signed in reads shops; only the owner writes one; anyone signed in may drop a
+// message into another inbox under their own uid; only the owner reads and deletes it.
+const me = () => auth.currentUser || RiftCloud.user;
+const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+RiftCloud.social = {
+  async recentShops(n = 40) {
+    return rows(await getDocs(query(collection(db, 'shops'), orderBy('at', 'desc'), limit(n))));
+  },
+  async shopByCode(code) {
+    const found = rows(await getDocs(query(collection(db, 'shops'), where('code', '==', String(code).toUpperCase()), limit(1))));
+    return found[0] || null;
+  },
+  async shop(uid) {
+    const snap = await getDoc(doc(db, 'shops', uid));
+    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  },
+  async send(toUid, msg) {
+    const u = me(); if (!u) throw new Error('未登录游戏账户');
+    await addDoc(collection(db, 'inbox', toUid, 'msgs'), { ...msg, from: u.uid, at: Date.now() });
+  },
+  // The game copies new messages into the save, then drops them here.
+  async inbox() {
+    const u = me(); if (!u) return [];
+    return rows(await getDocs(query(collection(db, 'inbox', u.uid, 'msgs'), limit(100))));
+  },
+  async dropInbox(ids) {
+    const u = me(); if (!u) return;
+    await Promise.all(ids.map(id => deleteDoc(doc(db, 'inbox', u.uid, 'msgs', id)).catch(() => null)));
+  },
+  async notices() {
+    return rows(await getDocs(query(collection(db, 'notices'), orderBy('at', 'desc'), limit(20))));
   }
 };
 

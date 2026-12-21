@@ -1,0 +1,165 @@
+// Run from the game root: node tests/social.cjs
+// Two players on one fake server: stroll, order, learn, review, friends and the mailbox.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const noop = () => {};
+const same = (a, b, msg) => assert.equal(JSON.stringify(a), JSON.stringify(b), msg);   // values cross the vm boundary
+
+const html = fs.readFileSync('index.html', 'utf8'), sw = fs.readFileSync('sw.js', 'utf8'), css = fs.readFileSync('styles.css', 'utf8');
+const wrap = html.slice(html.indexOf('rest-canvas-wrap'), html.indexOf('live-ticker'));
+for (const id of ['btnMail', 'socialDock', 'btnStroll', 'btnFriends', 'visitBar']) assert(wrap.includes(`id="${id}"`), id + ' sits on the live view');
+assert(html.indexOf('app.js?v=') < html.indexOf('social.js?v='), 'social.js runs after app.js');
+assert(/'\.\/social\.js\?v=[\d.]+'/.test(sw), 'social.js is cached offline');
+assert(/\.mail-key\{[^}]*top:[^}]*right:/.test(css) && /\.social-dock\{[^}]*left:[^}]*bottom:/.test(css), 'mail top right, stroll and friends bottom left');
+const rules = fs.readFileSync('firestore.rules', 'utf8');
+for (const path of ['match /saves/{uid}', 'match /shops/{uid}', 'match /inbox/{uid}/msgs/{id}', 'match /notices/{id}']) assert(rules.includes(path), 'rules cover ' + path);
+
+const server = { shops: {}, inbox: {}, notices: [] };
+let msgNo = 0, clock = 1.8e12;
+function player(uid, name) {
+  const els = {};
+  const el = id => els[id] ??= {
+    id, hidden: false, innerHTML: '', textContent: '', value: '', dataset: {},
+    classList: { s: new Set(), add(k) { this.s.add(k); }, remove(k) { this.s.delete(k); }, toggle(k, on) { on ?? !this.s.has(k) ? this.s.add(k) : this.s.delete(k); }, contains(k) { return this.s.has(k); } }
+  };
+  const ctx = vm.createContext({
+    console, Date: class extends Date { static now() { return clock; } },
+    window: { addEventListener: noop }, navigator: {}, CSS: { escape: s => s }, confirm: () => true,
+    document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], hidden: false },
+    setTimeout: () => 0, clearTimeout: noop, setInterval: noop
+  });
+  ctx.globalThis = ctx;
+  for (const f of ['data', 'items-extra', 'recipes-ur']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), ctx, { filename: f + '.js' });
+  const D = ctx.window.RIFT_DATA;
+  const state = {
+    gold: 1000, rep: 50, floor: 2, posts: { boss: null, chef: null, waiter: null }, staff: [{ uid: 9, role: 'chef', onDuty: true, spriteId: 6, name: 'x', wage: 99 }],
+    layout: [{ uid: 1, id: 'f_counter', x: 3, y: 0, rot: 0 }, { uid: 2, id: 'f_scrap_table', x: 0, y: 2 }, { uid: 3, id: 'f_not_real', x: 1, y: 1 }, { uid: 4, id: 'f_scrap_table', x: 30, y: 1 }],
+    walls: { base: 'brick', paper: 'evil', color: 'teal', owned: ['brick'], inv: {}, items: [{ id: 'w_window', side: 'R', slot: 2 }, { id: 'w_bad', side: 'L', slot: 0 }] },
+    front: { door: .5, style: 1, styleId: 'arch', color: '#6658ac', ownedStyles: ['wood', 'arch'], inv: { o_menu: 2 }, items: [{ uid: 5, id: 'o_menu', x: 5, y: 1 }] },
+    dishes: [{ id: 11, name: '辐射鱼汤', steps: 3, reqLevel: 1, utensils: ['原始火把', '假工具'], methods: ['flame', 'nope'], materials: { rad_fish: 2, acid_rain: 1 }, edibleStars: 3, darkStars: 0 },
+      { id: 12, name: '下架菜', steps: 1, materials: { rad_fish: 1 }, edibleStars: 1 }],
+    menu: { 11: { active: true, price: 120 }, 12: { active: false, price: 10 } }
+  };
+  const log = { saves: 0, scene: undefined, toasts: [] };
+  ctx.window.RIFT_GAME = {
+    D, COIN: '¤', toast: t => log.toasts.push(t), cue: noop, state, mainMode: 'rest', editMode: false,
+    account: () => ({ nickname: name }), activeDishes: () => state.dishes.filter(d => state.menu[d.id]?.active),
+    save: () => log.saves++, hud: noop, toRest: noop, visit: s => { log.scene = s; }
+  };
+  ctx.window.RiftCloud = { user: { uid }, social: {
+    recentShops: async () => Object.values(server.shops),
+    shopByCode: async code => Object.values(server.shops).find(s => s.code === code) || null,
+    shop: async id => server.shops[id] || null,
+    send: async (to, msg) => { (server.inbox[to] ??= []).push({ id: 'msg' + (++msgNo), ...msg, from: uid, at: clock }); },
+    inbox: async () => [...(server.inbox[uid] || [])],
+    dropInbox: async ids => { server.inbox[uid] = (server.inbox[uid] || []).filter(m => !ids.includes(m.id)); },
+    notices: async () => server.notices
+  } };
+  vm.runInContext(fs.readFileSync('social.js', 'utf8'), ctx, { filename: 'social.js' });
+  const api = ctx.window.RIFT_SOCIAL;
+  return { uid, state, log, el, api, T: api._test, D, publish() { server.shops[uid] = { ...api.card(), uid, at: clock }; } };
+}
+const flush = () => new Promise(r => setTimeout(r, 0));
+
+(async () => {
+  const a = player('uid-alice-0001', '阿丽'), b = player('uid-bob-0002', '老鲍');
+
+  // IDs: 8 characters, the same every time, different per player.
+  const code = a.T.codeOf(a.uid);
+  assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/); assert.equal(code, a.T.codeOf(a.uid)); assert.notEqual(code, b.T.codeOf(b.uid));
+
+  // The public card carries the diner and the menu; unknown or out-of-room pieces are dropped.
+  b.publish(); a.publish();
+  const card = server.shops[b.uid];
+  assert.equal(card.code, b.T.codeOf(b.uid)); assert.equal(card.name, '老鲍'); assert.equal(typeof card.cardJson, 'string');
+  assert(!card.cardJson.includes('wage') && !card.cardJson.includes('ownedStyles'), 'no private details in the card');
+  const shop = a.T.readShop(card);
+  same(shop.layout.map(n => n.id), ['f_counter', 'f_scrap_table']);
+  assert.equal(shop.walls.base, 'brick'); assert.equal(shop.walls.paper, 'none'); assert.equal(shop.walls.items.length, 1);
+  assert.equal(shop.front.styleId, 'arch'); assert.equal(shop.front.items.length, 1);
+  assert.equal(shop.menu.length, 1); assert.equal(shop.menu[0].price, 120); same(shop.menu[0].recipe.methods, ['flame']); same(shop.menu[0].recipe.utensils, ['原始火把']);
+  assert.equal(a.T.readShop({ ...card, cardJson: JSON.stringify({ layout: [] }) }), null, 'a diner needs its counter');
+  assert.equal(a.T.readShop({ ...card, cardJson: '{oops' }), null);
+  assert.equal(a.T.readRecipe({ materials: { not_an_item: 1 } }), null);
+
+  // Strolling finds other players only, and the live view shows their diner.
+  await a.T.stroll();
+  assert.equal(a.T.visiting.uid, b.uid); assert.equal(a.log.scene.layout.length, 2); assert.equal(a.log.scene.floor.cols, a.D.FLOORS[2].cols);
+  assert.equal(a.el('socialDock').hidden, true, 'stroll keys give way to the visit bar'); assert.equal(a.el('visitBar').hidden, false);
+  assert(a.el('visitBar').innerHTML.includes('老鲍') && a.el('visitBar').innerHTML.includes('加好友'));
+
+  // Ordering pays the owner through the inbox; the money arrives when the owner checks mail.
+  const dish = a.T.visiting.menu[0];
+  a.el('visitOrder').onclick(); assert(a.el('socialBody').innerHTML.includes('辐射鱼汤'), 'the menu window lists their dishes');
+  for (let n = 1; n <= 4; n++) { await a.T.order(dish); assert.equal(a.T.learnChance(n), 0); }
+  assert.equal(a.state.gold, 1000 - 4 * 120); assert.equal(a.T.S().tastes[b.uid + ':11'], 4); assert.equal(a.state.dishes.length, 2, 'nothing learned before the fifth order');
+  assert.equal(a.T.seats.length, 1, 'we sit down and eat'); assert.equal(a.T.seats[0].phase, 'eating');
+  assert.equal(server.inbox[b.uid].length, 4);
+  b.T.receive(server.inbox[b.uid]);
+  assert.equal(b.state.gold, 1000 + 4 * 120); assert.equal(b.T.unread('player'), 4);
+  b.T.receive(server.inbox[b.uid]); assert.equal(b.state.gold, 1000 + 4 * 120, 'each payment counts once');
+  server.inbox[b.uid] = [];
+
+  // From the fifth order of the same dish the recipe can be learned, once.
+  assert.equal(a.T.learnChance(5), 0.05); assert(a.T.learnChance(6) > 0.05); assert.equal(a.T.learnChance(99), 0.15);
+  a.T.S().tastes[b.uid + ':11'] = 5;
+  assert.equal(a.T.tryLearn(a.T.visiting, dish, 0.051), null);
+  const learned = a.T.tryLearn(a.T.visiting, dish, 0.01);
+  assert.equal(learned.name, '辐射鱼汤'); assert.equal(learned.learnedFrom, '老鲍'); assert.notEqual(learned.id, 11);
+  assert.equal(a.state.dishes[0], learned); assert.equal(a.state.menu[learned.id].active, true);
+  assert.equal(a.T.tryLearn(a.T.visiting, dish, 0), null, 'learned only once'); assert.equal(a.T.unread('game'), 1);
+
+  // A review after the order goes to the owner.
+  a.state.gold = 200; await a.T.order(dish);
+  assert.equal(a.state.gold, 80); assert(a.el('socialBody').innerHTML.includes('reviewText'));
+  server.inbox[b.uid] = [];
+  await a.T.sendReview('鱼汤很鲜，下次还来');
+  assert.equal(server.inbox[b.uid][0].type, 'review');
+  b.T.receive(server.inbox[b.uid]); server.inbox[b.uid] = [];
+  const review = b.T.S().mail.find(x => x.kind === 'review');
+  assert.equal(review.text, '鱼汤很鲜，下次还来'); assert.equal(review.tab, 'player');
+  // Without the money nothing is ordered or sent.
+  await a.T.order(dish); assert.equal(a.state.gold, 80); assert.equal(server.inbox[b.uid].length, 0);
+
+  // Friends by ID: request, answer, and both sides keep the friendship.
+  await a.T.requestFriend({ uid: b.uid, code: b.T.codeOf(b.uid), name: '老鲍' });
+  same([...a.T.S().sent], [b.uid]);
+  b.T.receive(server.inbox[b.uid]); server.inbox[b.uid] = [];
+  assert.equal(b.T.S().requests.length, 1); assert.equal(b.el('friendBadge').hidden, false);
+  b.T.answer(a.uid, true); await flush();
+  assert.equal(b.T.S().friends[0].uid, a.uid); assert.equal(b.T.S().requests.length, 0);
+  a.T.receive(server.inbox[a.uid]); server.inbox[a.uid] = [];
+  assert.equal(a.T.S().friends[0].uid, b.uid); assert.equal(a.T.S().sent.length, 0);
+  // Asking each other at the same time makes friends without waiting.
+  const c = player('uid-cleo-0003', '小可');
+  await c.T.requestFriend({ uid: a.uid, code, name: '阿丽' });
+  await a.T.requestFriend({ uid: c.uid, code: c.T.codeOf(c.uid), name: '小可' });
+  a.T.receive(server.inbox[a.uid]); server.inbox[a.uid] = []; await flush();
+  assert(a.T.S().friends.some(f => f.uid === c.uid));
+  c.T.receive(server.inbox[c.uid]); server.inbox[c.uid] = [];
+  assert(c.T.S().friends.some(f => f.uid === a.uid));
+
+  // Mailbox: three tabs, open one, open all, delete one, clear a tab; deleted notices stay deleted.
+  const m = player('uid-mail-0004', '信');
+  server.notices = [{ id: 'n1', title: '维护', text: '今晚维护', at: clock }, { id: 'n2', title: '活动', text: '周末双倍', at: clock }];
+  m.el('btnMail').onclick(); await flush(); await flush();
+  m.T.addMail('game', 'notice', '离店结算', '赚了 10');
+  m.T.addMail('player', 'review', '评价', '好吃');
+  assert.equal(m.T.unread('official'), 2); assert.equal(m.T.unread('game'), 1); assert.equal(m.T.unread(), 4);
+  assert.equal(m.el('mailBadge').textContent, 4);
+  m.T.openAll('official'); assert.equal(m.T.unread('official'), 0); assert.equal(m.T.unread(), 2);
+  const n1 = m.T.S().mail.find(x => x.id === 'n_n1'); m.T.removeMail(n1.id);
+  m.T.clearTab('game'); assert.equal(m.T.S().mail.filter(x => x.tab === 'game').length, 0); assert.equal(m.T.S().mail.filter(x => x.tab === 'player').length, 1);
+  m.el('btnMail').onclick(); await flush(); await flush();
+  same(m.T.S().mail.filter(x => x.tab === 'official').map(x => x.id), ['n_n2'], 'a deleted notice does not come back');
+  m.T.clearTab('official'); m.el('btnMail').onclick(); await flush(); await flush();
+  assert.equal(m.T.S().mail.filter(x => x.tab === 'official').length, 0);
+  assert(m.el('socialBody').innerHTML.includes('没有信息'));
+  // The friends window renders, with our own ID.
+  m.el('btnFriends').onclick(); assert(m.el('socialBody').innerHTML.includes(m.T.codeOf(m.uid)));
+
+  // Leaving puts our own diner back.
+  a.api.leave(); assert.equal(a.log.scene, null); assert.equal(a.el('visitBar').hidden, true); assert.equal(a.el('socialDock').hidden, false);
+  console.log('Social passed: card, stroll, order, learn, review, friends, mailbox');
+})().catch(e => { console.error(e); process.exit(1); });
