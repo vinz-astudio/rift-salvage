@@ -76,6 +76,101 @@
   }
 
   let localAccount = loadOrCreateLocalAccount();
+  const threats = [
+    { name: '裂齿兽', icon: '🐺', kind: '怪物', loss: 2, speed: 2.75, arc: 32 },
+    { name: '噬粮蜂群', icon: '🐝', kind: '生物', loss: 3, speed: 3, arc: 30 },
+    { name: '荒原劫匪', icon: '🏴‍☠️', kind: '敌人', gold: 25, speed: 2.85, arc: 31 }
+  ];
+
+  function normalizeExplore(save) {
+    const old = Math.trunc(Number(save.exploreLv)) || 1;
+    if (old > 3) save.legacyExploreLv = old;
+    save.exploreLv = Math.max(1, Math.min(3, old));
+    const a = save.ambush;
+    if (!a || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
+        !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
+    return save;
+  }
+
+  // Use plentiful, low-rarity supplies first. Never auto-spend gold-tier or rarer items.
+  function supplies(count) {
+    const ids = Object.keys(state.vault).filter(id => D.ITEMS[id]?.tier <= 2 && state.vault[id] > 0);
+    ids.sort((a,b) => D.ITEMS[a].tier - D.ITEMS[b].tier || state.vault[b] - state.vault[a]);
+    const lines = [];
+    for (const id of ids) {
+      if (!count) break;
+      const qty = Math.min(count, state.vault[id]);
+      lines.push({ id, qty });
+      count -= qty;
+    }
+    return { lines, missing: count, text: lines.map(x => D.ITEMS[x.id].name + ' ×' + x.qty).join('、') };
+  }
+  function spend(plan) {
+    for (const { id, qty } of plan.lines) state.vault[id] -= qty;
+  }
+  function fleeCost(enemy) {
+    const plan = supplies(enemy.loss || 0);
+    const gold = Math.min(state.gold, (enemy.gold || 0) + plan.missing * 5);
+    if (enemy.gold && !gold) Object.assign(plan, supplies(1));
+    return { plan, gold, text: [plan.text, gold ? gold + ' 金币' : ''].filter(Boolean).join('、') || '没有可损失的物资' };
+  }
+  function showAmbush() {
+    const event = state.ambush;
+    const enemy = threats[event.enemy];
+    mode = 'ambush';
+    candidates = [];
+    setScanPadVisible(false);
+    const loss = fleeCost(enemy);
+    $('stageBox').innerHTML = `
+      <div class="exp-event">
+        <div class="exp-alert">⚠ 遭遇袭击 · Lv.${event.level}</div>
+        <div class="exp-icon">${enemy.icon}</div>
+        <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
+        <div>迎战需命中 ${3 + Math.floor(event.level / 2)} 次。失误 3 次则探索结束。</div>
+        <div class="exp-loss">逃离损失 · ${loss.text}</div>
+        <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
+      </div>`;
+    $('fight').onclick = () => {
+      if (mode !== 'ambush' || event !== state.ambush) return;
+      startCapture({ enemy, tInfo: { name: enemy.name, color: '#ff6868',
+        hits: 3 + Math.floor(event.level / 2), speed: enemy.speed + event.level * .08,
+        arcDeg: enemy.arc - event.level } });
+    };
+    $('flee').onclick = () => {
+      if (mode !== 'ambush' || event !== state.ambush) return;
+      const now = fleeCost(enemy);
+      if (loss.text !== now.text) { showAmbush(); toast('物资已变化，请重新确认'); return; }
+      spend(now.plan);
+      state.gold -= now.gold;
+      finishAmbush('已逃离 · ' + now.text);
+    };
+  }
+  function finishAmbush(message) {
+    state.ambush = null;
+    activeTarget = null;
+    mode = 'idle';
+    saveState(); updateHUD(); setScanPadVisible(true);
+    $('stageBox').innerHTML = '<div class="exp-event"></div>';
+    $('stageBox').firstElementChild.textContent = message;
+  }
+  function restoreExploration() {
+    cancelAnimationFrame(capRaf);
+    activeTarget = null;
+    candidates = [];
+    mode = 'idle';
+    if (state.ambush) return showAmbush();
+    setScanPadVisible(true);
+    $('stageBox').innerHTML = '<div class="scan-hint">对准环境，探索物资或旅商</div>';
+  }
+  function specialScan(level) {
+    if (state.exploreLv < 3 || state.ambush || mode === 'capture') return;
+    const def = D.getExploreLevelDef(level);
+    const cost = supplies(def.cost);
+    if (cost.missing) { toast('仓库还缺 ' + cost.missing + ' 份灰、青或蓝色素材'); return; }
+    if (!confirm('Lv.' + level + ' 特殊探索将消耗仓库中的' + cost.text + '。遇袭也会消耗，确定出发？')) return;
+    runScan(level);
+  }
+
   let state = loadState();
   let deferredInstallPrompt = null;
   let isInstalledStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -154,7 +249,7 @@
       if (!parsed.daily || typeof parsed.daily !== 'object') parsed.daily = { date: '', quests: [] };
       if (!Array.isArray(parsed.events)) parsed.events = [];
       parsed.upgrades = Object.assign({ chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 }, parsed.upgrades || {});
-      return parsed;
+      return normalizeExplore(parsed);
     } catch { return defaultState(); }
   }
   function saveState() {
@@ -280,11 +375,12 @@
     return entries[0][0];
   }
   function pickTierFromExplore(lvDef, r100) {
-    const [p0, p1, p2] = lvDef.probs;
-    if (r100 < p0) return 0;
-    if (r100 < p0 + p1) return 1;
-    if (r100 < p0 + p1 + p2) return 2;
-    return 3;
+    let end = 0;
+    for (let i = 0; i < lvDef.probs.length; i++) {
+      end += lvDef.probs[i];
+      if (r100 < end) return i;
+    }
+    return 0;
   }
   const itemsByTier = D.TIERS.map(({ id }) =>
     Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier === id));
@@ -296,18 +392,35 @@
   }
   function setScanPadVisible(visible) {
     $('mainScanPad').classList.toggle('hidden', !visible);
+    $('scanBar').hidden = !visible;
   }
 
-  function runScan() {
+  function runScan(level = state.exploreLv) {
+    if (mode === 'capture' || state.ambush) return;
+    if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
+    const lvDef = D.getExploreLevelDef(level);
+    if (lvDef.cost) {
+      const cost = supplies(lvDef.cost);
+      if (cost.missing) return;
+      spend(cost);
+    }
+    advanceDailyQuest('explore_scan', 1);
+    if (Math.random() < lvDef.attack) {
+      state.ambush = { level, enemy: Math.floor(Math.random() * threats.length) };
+      saveState();
+      showAmbush();
+      cue('miss'); impact([40, 40, 60], true);
+      return;
+    }
     cancelAnimationFrame(capRaf);
     const pulse = $('scanPulse');
     pulse.classList.remove('go'); void pulse.offsetWidth; pulse.classList.add('go');
     cue('scan'); impact([20, 20, 35]);
 
-    const rgba = grabSampleRgba();
+    let rgba;
+    try { rgba = grabSampleRgba(); } catch { rgba = new Uint8ClampedArray(32 * 32 * 4); }
     const jitter = Math.floor(Math.random() * 15) - 7;
     const feat = D.analyzeFrameData(rgba, jitter);
-    const lvDef = D.getExploreLevelDef(state.exploreLv);
     const catWeights = D.chooseCategoriesFromMath(feat);
     const picked = new Set();
 
@@ -318,14 +431,14 @@
       const itemId = pickItemFromCat(cat, wantTier, feat.score + idx * 11 + feat.C, picked);
       picked.add(itemId);
       const def = D.ITEMS[itemId];
-      return { isMerchant: false, itemId, tier: def.tier, def, tInfo: D.TIERS[def.tier] };
+      return { isMerchant: false, level, itemId, tier: def.tier, def, tInfo: D.TIERS[def.tier] };
     });
 
     // 24% chance: Traveling Merchant overrides one silhouette slot!
     if (Math.random() < 0.24) {
       const mIdx = Math.floor(Math.random() * 3);
       const mType = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
-      const maxMLv = Math.min(5, Math.max(1, Math.ceil(state.exploreLv / 2)));
+      const maxMLv = Math.min(5, Math.max(1, level));
       const mLv = 1 + Math.floor(Math.random() * maxMLv);
       candidates[mIdx] = {
         isMerchant: true,
@@ -335,7 +448,6 @@
       };
     }
 
-    advanceDailyQuest('explore_scan', 1);
     saveState();
     mode = 'pick';
     setScanPadVisible(true);
@@ -357,7 +469,7 @@
       return;
     }
     box.innerHTML = `
-      <div class="scan-hint">发现 ${candidates.length} 个裂隙目标（点击其中 1 个交互）</div>
+      <div class="scan-hint">Lv.${candidates.find(x => !x.isMerchant)?.level || state.exploreLv} · 选择一个目标</div>
       <div class="cand-row">
         ${candidates.map((c, i) => c.isMerchant ? `
           <div class="cand" style="--rc:#f0a84b;border-style:dashed;" data-idx="${i}">
@@ -405,7 +517,7 @@
     $('stageBox').innerHTML = `
       <div class="capture-wrap" style="--rc:${t.color}">
         <div class="cap-stats">
-          <span style="color:${t.color}">${t.name}剪影 (${target.def.shape.length}格)</span>
+          <span style="color:${t.color}">${target.enemy ? '迎战 · ' + t.name : t.name + '剪影 (' + target.def.shape.length + '格)'}</span>
           <span id="capHitsTxt">0/${t.hits}</span>
           <span id="capComboTxt">×0</span>
         </div>
@@ -415,10 +527,10 @@
             <path id="capArc" fill="none" stroke="${t.color}" stroke-width="12" stroke-linecap="round"/>
             <g id="capNeedle"><line x1="88" y1="6" x2="88" y2="26" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
           </svg>
-          <div class="ring-center">${silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center">${target.enemy ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : silhouetteHtml(target.def.shape)}</div>
         </div>
         <div class="stab-bar"><i id="stabFill" style="width:100%;"></i></div>
-        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">◎ 谐振锚定（拇指点此）</button>
+        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? '⚔ 反击' : '◎ 谐振锚定（拇指点此）'}</button>
       </div>
     `;
     window.BistroAudio.tapPad($('triggerPad'), judgeCaptureTap, () => capAngle);
@@ -429,7 +541,7 @@
       if (mode !== 'capture') return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       capAngle = (capAngle + capDir * t.speed * (1 + capHits * 0.14) * 115 * dt + 360) % 360;
-      const span = Math.min(92, t.arcDeg + capCombo * 4);
+      const span = activeTarget.enemy ? t.arcDeg : Math.min(92, t.arcDeg + capCombo * 4);
       $('capArc').setAttribute('d', arcPath(88, 88, 72, capTargetDeg, span));
       $('capNeedle').setAttribute('transform', `rotate(${capAngle} 88 88)`);
       capRaf = requestAnimationFrame(loop);
@@ -440,7 +552,7 @@
   function judgeCaptureTap(angle = capAngle) {
     if (mode !== 'capture') return;
     const t = activeTarget.tInfo;
-    const span = Math.min(92, t.arcDeg + capCombo * 4);
+    const span = activeTarget.enemy ? t.arcDeg : Math.min(92, t.arcDeg + capCombo * 4);
     const diff = (angle - capTargetDeg + 360) % 360;
     if (diff <= span) {
       capHits++; capCombo++; capDir *= -1;
@@ -450,7 +562,12 @@
       $('capComboTxt').textContent = `×${capCombo}`;
       if (capHits >= t.hits) {
         cancelAnimationFrame(capRaf);
-        onCaptureSuccess(activeTarget);
+        if (activeTarget.enemy) {
+          const xp = 10 + state.ambush.level * 2;
+          state.exploreXp += xp;
+          cue('loot');
+          finishAmbush('击退' + activeTarget.enemy.name + ' · 探索经验 +' + xp);
+        } else onCaptureSuccess(activeTarget);
       }
     } else {
       capCombo = 0; capStab = Math.max(0, capStab - 34);
@@ -460,6 +577,7 @@
       $('capComboTxt').textContent = '×0';
       if (capStab <= 0) {
         cancelAnimationFrame(capRaf);
+        if (activeTarget.enemy) return finishAmbush('迎战失败，本次探索结束。');
         mode = 'idle'; setScanPadVisible(true);
         $('stageBox').innerHTML = `<div class="scan-hint">信号消散了……点下方 SCAN 重新扫描</div>`;
         toast('捕获失稳，信号逃逸');
@@ -468,7 +586,7 @@
   }
 
   window.addEventListener('keydown', e => {
-    if (e.code === 'Space' && mode === 'capture') { e.preventDefault(); judgeCaptureTap(); }
+    if (e.code === 'Space' && mode === 'capture' && mainMode === 'ar' && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); judgeCaptureTap(); }
   });
 
   // ---- Grid Collision & Stacking ----
@@ -544,8 +662,8 @@
   }
 
   // ---- UR Recipe Roll (Scaled by Explore Level + Soft Pity) & Traveling Merchant ----
-  function rollURRecipe() {
-    const lvDef = D.getExploreLevelDef(state.exploreLv);
+  function rollURRecipe(level) {
+    const lvDef = D.getExploreLevelDef(level);
     state.urPity = (state.urPity || 0) + 1;
     const hit = state.urPity >= 40 || Math.random() < lvDef.urRate;
     if (!hit) return null;
@@ -579,7 +697,7 @@
     const lvDef = D.MERCHANT_LEVELS[mLv - 1];
     const count = lvDef.minItems + Math.floor(Math.random() * (lvDef.maxItems - lvDef.minItems + 1));
 
-    const allKeys = Object.keys(D.ITEMS);
+    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier < 4);
     const specKeys = mType.specialty === 'all' ? allKeys : allKeys.filter(k => D.ITEMS[k].cat === mType.specialty);
     const pool = specKeys.length >= count ? [...specKeys] : [...specKeys, ...allKeys.filter(k => !specKeys.includes(k))];
     for (let i = pool.length - 1; i > 0; i--) {
@@ -622,7 +740,7 @@
 
     const xpGain = 8 + target.tier * 6;
     state.exploreXp = (state.exploreXp || 0) + xpGain;
-    const foundUR = rollURRecipe();
+    const foundUR = rollURRecipe(target.level);
     advanceDailyQuest('capture', 1);
 
     saveState(); updateHUD();
@@ -655,7 +773,7 @@
         </div>
         <div class="loot-actions">
           <button class="pill-btn on" id="openBagFromLoot">🎒 打开收纳箱</button>
-          <button class="pill-btn" id="btnDismissLoot">继续探索</button>
+          <button class="pill-btn" id="btnDismissLoot">常规探索</button>
         </div>
       </div>
     `;
@@ -663,7 +781,7 @@
       mode = 'idle';
       $('stageBox').innerHTML = `<div class="scan-hint">对准现实环境，点击下方「🔭 探索」扫描物资或旅商</div>`;
     };
-    $('btnDismissLoot').onclick = runScan;
+    $('btnDismissLoot').onclick = () => runScan();
     $('openBagFromLoot').onclick = () => openDrawer('bag');
   }
 
@@ -1883,27 +2001,23 @@
   function renderExploreLicense() {
     const pane = $('restExplorePane');
     const cur = D.getExploreLevelDef(state.exploreLv);
-    const next = state.exploreLv < 10 ? D.getExploreLevelDef(state.exploreLv + 1) : null;
+    const next = state.exploreLv < 3 ? D.getExploreLevelDef(state.exploreLv + 1) : null;
     const canUp = next && state.exploreXp >= next.xpNeed && state.gold >= next.licenseCost;
     pane.innerHTML = `
       <div class="account-card highlight">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <b>🔭 探索执照 Lv.${cur.lv}/10</b>
+          <b>🔭 常规探索 Lv.${cur.lv}/3</b>
           <span style="color:var(--cyan);font-size:13px;">经验 ${state.exploreXp}${next ? '/' + next.xpNeed : ' (满级)'}</span>
         </div>
-        <div style="font-size:12px;color:var(--muted);">当前每次捕获 UR 菜谱概率：<b>${(cur.urRate * 100).toFixed(1)}%</b>（保底进度 ${state.urPity || 0}/40）</div>
-        ${next ? `<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${next.licenseCost}🪙）</button>` : `<span class="platform-badge ok">已达最高探索等级</span>`}
+        <div style="font-size:12px;color:var(--muted);">常规捕获领悟 UR 菜谱概率：<b>${(cur.urRate * 100).toFixed(1)}%</b>（保底进度 ${state.urPity || 0}/40）</div>
+        ${next ? `<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${next.licenseCost}🪙）</button>` : `<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
       </div>
-      <table class="prob-table">
-        <thead><tr><th>等级</th><th>N</th><th>R</th><th>SR</th><th>SSR</th><th>UR菜谱</th></tr></thead>
-        <tbody>
-          ${D.EXPLORE_LEVELS.map(l => `
-            <tr class="${l.lv === cur.lv ? 'cur' : ''}">
-              <td>Lv.${l.lv}</td><td>${l.probs[0]}%</td><td>${l.probs[1]}%</td><td>${l.probs[2]}%</td><td>${l.probs[3]}%</td><td>${(l.urRate * 100).toFixed(1)}%</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
+      <p class="exp-note">常规探索最高三级。满级后，四级每次消耗 3 份仓库素材，五级消耗 6 份。从仓库优先扣除低阶素材，最高扣到蓝色。出发前可确认明细。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
+      <div class="exp-table"><table class="prob-table">
+        <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
+        <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${l.probs.map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <p class="exp-note">单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。遇袭时只能迎战或逃离。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -2050,10 +2164,13 @@
     $('energyTop').textContent = `⚡ ${state.energy}/${MAX_ENERGY}`;
     $('goldTop').textContent = `🪙 ${state.gold}`;
     if ($('repTop')) $('repTop').textContent = `⭐ ${state.rep}`;
+    $('specialScans').hidden = state.exploreLv < 3;
+    const scanLabel = '🔭 常规探索 · Lv.' + state.exploreLv;
+    if ($('mainScanPad').textContent !== scanLabel) $('mainScanPad').textContent = scanLabel;
     if ($('expTop')) $('expTop').textContent = `🔭 Lv.${state.exploreLv}`;
     if ($('arLvBadge')) {
       const lvDef = D.getExploreLevelDef(state.exploreLv);
-      $('arLvBadge').textContent = `🔭 探索 Lv.${lvDef.lv} · UR ${(lvDef.urRate * 100).toFixed(1)}%`;
+      $('arLvBadge').textContent = `🔭 常规 Lv.${lvDef.lv} · UR ${(lvDef.urRate * 100).toFixed(1)}%`;
     }
   }
 
@@ -2076,7 +2193,10 @@
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
     $('btnModeRest').classList.toggle('active', m === 'rest');
     $('btnModeAR').classList.toggle('active', m === 'ar');
-    if (m === 'ar') startCamera();
+    if (m === 'ar') {
+      if (mode === 'ambush') showAmbush();
+      startCamera();
+    }
     else stopCamera();
   }
 
@@ -2099,8 +2219,10 @@
     if (tab === 'daily') renderDaily();
   }
 
-  $('mainScanPad').onclick = runScan;
-  window.BistroAudio.tapPad($('mainScanPad'), runScan);
+  $('scan4').onclick = () => specialScan(4);
+  $('scan5').onclick = () => specialScan(5);
+  $('mainScanPad').onclick = () => runScan();
+  window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => setMainMode('rest');
   $('btnModeAR').onclick = () => setMainMode('ar');
   $('btnEditLayout').onclick = () => {
@@ -2146,7 +2268,7 @@
   };
   $('btnReset').onclick = () => {
     if (!confirm('确认重置游戏进度？（本机账户 UID 保留）')) return;
-    state = defaultState(); selectedUid = null; holdingItem = null; lab = resetLabState();
+    state = defaultState(); restoreExploration(); selectedUid = null; holdingItem = null; lab = resetLabState();
     saveState(); updateHUD(); renderBag(); renderWorkshop(); toast('已重置游戏进度');
   };
 
@@ -2349,7 +2471,7 @@
         const parsed = JSON.parse(String(reader.result || '{}'));
         const nextState = parsed.state || parsed;
         if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
-        state = Object.assign(defaultState(), nextState);
+        state = normalizeExplore(Object.assign(defaultState(), nextState)); restoreExploration();
         saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
         toast('已成功导入存档！');
       } catch {
@@ -2384,5 +2506,6 @@
   };
   $('btnCoverAccount').onclick = () => openAccountModal('feedback');
 
+  if (state.ambush) showAmbush();
   updateHUD();
 })();

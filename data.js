@@ -3,8 +3,10 @@
   const TIERS = [
     { id: 0, name: '废土级', color: '#9daab8', tag: 'N', hits: 2, arcDeg: 78, speed: 1.4 },
     { id: 1, name: '精良级', color: '#57d8dc', tag: 'R', hits: 3, arcDeg: 58, speed: 1.8 },
-    { id: 2, name: '异变珍品', color: '#b08cff', tag: 'SR', hits: 4, arcDeg: 44, speed: 2.2 },
+    { id: 2, name: '异变珍品', color: '#659aff', tag: 'SR', hits: 4, arcDeg: 44, speed: 2.2 },
     { id: 3, name: '旧世遗珍', color: '#ffb648', tag: 'SSR', hits: 5, arcDeg: 34, speed: 2.55 },
+    { id: 4, name: '赤曜遗珍', color: '#ff5757', tag: '红', hits: 5, arcDeg: 32, speed: 2.6 },
+    { id: 5, name: '紫极奇珍', color: '#c080ff', tag: '紫', hits: 6, arcDeg: 30, speed: 2.7 },
   ];
 
   const BOX_TELEPORT_COST = 4;
@@ -44,16 +46,11 @@
   };
 
   const EXPLORE_LEVELS = [
-    { lv: 1,  xpNeed: 0,    licenseCost: 0,    probs: [77.5, 20, 2, 0.5],  urRate: 0.005 },
-    { lv: 2,  xpNeed: 40,   licenseCost: 120,  probs: [66, 26, 7,  1],  urRate: 0.009 },
-    { lv: 3,  xpNeed: 100,  licenseCost: 260,  probs: [55, 30, 12, 3],  urRate: 0.014 },
-    { lv: 4,  xpNeed: 190,  licenseCost: 460,  probs: [44, 32, 18, 6],  urRate: 0.020 },
-    { lv: 5,  xpNeed: 310,  licenseCost: 750,  probs: [35, 32, 23, 10], urRate: 0.027 },
-    { lv: 6,  xpNeed: 470,  licenseCost: 1150, probs: [28, 30, 27, 15], urRate: 0.034 },
-    { lv: 7,  xpNeed: 680,  licenseCost: 1700, probs: [22, 27, 31, 20], urRate: 0.041 },
-    { lv: 8,  xpNeed: 940,  licenseCost: 2450, probs: [17, 24, 34, 25], urRate: 0.048 },
-    { lv: 9,  xpNeed: 1260, licenseCost: 3400, probs: [13, 21, 36, 30], urRate: 0.054 },
-    { lv: 10, xpNeed: 1650, licenseCost: 4800, probs: [10, 18, 38, 34], urRate: 0.060 }
+    { lv: 1, xpNeed: 0, licenseCost: 0, probs: [77.5,20,2,.5,0,0], urRate: .005, attack: .05 },
+    { lv: 2, xpNeed: 30, licenseCost: 40, probs: [66,26,7,1,0,0], urRate: .009, attack: .07 },
+    { lv: 3, xpNeed: 90, licenseCost: 100, probs: [54.99,30,12,3,.01,0], urRate: .014, attack: .09 },
+    { lv: 4, cost: 3, probs: [36,30,22,10,1.9,.1], urRate: .027, attack: .12 },
+    { lv: 5, cost: 6, probs: [20,26,28,20,5.5,.5], urRate: .045, attack: .15 }
   ];
   function getExploreLevelDef(lv) {
     return EXPLORE_LEVELS[Math.max(0, Math.min(EXPLORE_LEVELS.length - 1, (lv || 1) - 1))];
@@ -230,6 +227,18 @@
   };
 
   // Utensils crafted strictly from raw materials in warehouse
+  // Special finds retain the cooking and inventory rules of their food family.
+  for (const [id, base, tier, name, ico, desc] of [
+    ['ember_heart','rotten_beef',4,'赤焰兽心','🫀','炙烤后会渗出辛香的赤色油脂。'],
+    ['sunfin','rad_fish',4,'绯日鳍鱼','🐟','鳞片在暗处泛着落日般的红光。'],
+    ['lava_cap','deer_mushroom',4,'熔岩伞菇','🍄','伞盖下藏着细小的炽热晶粒。'],
+    ['rift_steak','rotten_beef',5,'虚空星纹肉','🥩','紫色纹路会随炉火缓慢移动。'],
+    ['nebula_eel','rad_fish',5,'星云鳗','🪼','肉质半透明，带有深海的咸香。'],
+    ['moon_bloom','deer_mushroom',5,'紫月夜蕈','🪻','只在裂隙深处开出紫色的花。']
+  ]) {
+    ITEMS[id] = { ...ITEMS[base], tier, name, ico, desc, pollution: tier === 5 ? 0 : 5 };
+  }
+
   const UTENSILS = [
     {
       id: 'torch', name: '原始火把', ico: '🔥', starter: true, goldCost: 0,
@@ -364,7 +373,7 @@
   function getItemBasePrice(id) {
     const def = ITEMS[id];
     if (!def) return 10;
-    const tierBase = [14, 32, 72, 165][def.tier] || 14;
+    const tierBase = [14, 32, 72, 165, 420, 980][def.tier] || 14;
     const catMult = def.cat === 'junk' ? 0.85 : (def.cat === 'season' ? 0.9 : 1.1);
     return Math.round(tierBase * catMult);
   }

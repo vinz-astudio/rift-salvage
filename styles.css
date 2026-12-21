@@ -699,3 +699,19 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 @media (prefers-reduced-motion: no-preference) {
   button:enabled:active, .cand:active, .key-wrap:active > :is(button:enabled, .cand) { scale: .98; }
 }
+
+#scanBar[hidden], #specialScans[hidden] { display: none; }
+.exp-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.exp-actions button { min-height: 44px; white-space: normal; font-size: 13px; }
+#specialScans { margin-bottom: 8px; }
+#scan4 { border-color: #ff6969; color: #ffb3ac; }
+#scan5 { border-color: #b783ff; color: #dfc0ff; }
+.exp-event { width: min(100%,350px); padding: 16px; background: #111622f5; border: 1px solid #e67665; border-radius: 16px; display: grid; gap: 12px; text-align: center; font-size: 14px; line-height: 1.5; }
+.exp-alert { color: #ff9181; font-weight: 900; letter-spacing: .07em; }
+.exp-icon { font-size: 42px; line-height: 1; }
+.exp-loss { color: #ffd49d; }
+.exp-note { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.exp-table { overflow-x: auto; }
+.exp-table :is(th,td) { padding-inline: 3px; white-space: nowrap; }
+.stage-box { margin-block: auto; }
+.stage { justify-content: flex-start; }
