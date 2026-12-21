@@ -4231,18 +4231,9 @@
   }
   $('draftPut').onclick = placeDraft;
   $('draftTurn').onclick = () => {
-    if (draft.kind === 'post') {
-      draft.rot = draft.from.rot = ((draft.rot || 0) + 1) % 4;
-      saveState(); renderBuild();
-      return;
-    }
-    if (draft.kind === 'outdoor') {
-      draft.rot = draft.from.rot = ((draft.rot || 0) + 1) % 2;
-      saveState();
-      return;
-    }
-    draft.rot = draft.from.rot = (draft.rot + 1) % (D.FURNITURE.find(f => f.id === draft.id).cat === 'table' ? 4 : 2);
+    draft.rot = draft.from.rot = ((draft.rot || 0) + 1) % 4;
     saveState();
+    if (draft.kind === 'post') renderBuild();
   };
   $('draftStore').onclick = storeDraft;
   $('btnBuildDone').onclick = () => setBuildMode(false);

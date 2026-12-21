@@ -147,7 +147,7 @@
     const c = canvas.getContext('2d');
     canvas.width = W * SCALE;
     const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    let stopped = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '';
+    let stopped = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '', doorKey = '';
     const actors = new Map(), queueActors = new Map(), checkoutActors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
     let returning = false;
     const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
@@ -582,23 +582,36 @@
       }
       return lights;
     }
-    function drawCounter(x, y, rot) {
+    function drawCounter(x, y, rot = 0) {
       shadow(x, y + 6, 40);
+      const r = ((rot || 0) % 4 + 4) % 4;
+      const backView = r >= 2;
       c.save(); c.translate(x, y + 6);
-      if (rot % 2 === 1) c.scale(-1, 1);
+      if (r % 2 === 1) c.scale(-1, 1);
       c.lineWidth = 2.5; c.lineJoin = 'round'; c.strokeStyle = '#4a2c22';
-      // Isometric wooden counter base
-      c.fillStyle = '#8b573c';
+      // Isometric counter body (front brass trim on r=0,1; staff recess & cash drawer on r=2,3)
+      c.fillStyle = backView ? '#69412e' : '#8b573c';
       c.beginPath(); c.moveTo(-42, -16); c.lineTo(0, 6); c.lineTo(42, -16); c.lineTo(42, -46); c.lineTo(0, -24); c.lineTo(-42, -46); c.closePath();
       c.fill(); c.stroke();
+      if (backView) {
+        c.fillStyle = '#4a2c22';
+        c.beginPath(); c.moveTo(4, -22); c.lineTo(36, -38); c.lineTo(36, -18); c.lineTo(4, -2); c.closePath(); c.fill();
+        c.fillStyle = '#d49929';
+        c.beginPath(); c.roundRect(15, -24, 10, 4, 2); c.fill();
+      } else {
+        c.strokeStyle = '#d49929'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(4, -21); c.lineTo(38, -38); c.stroke();
+        c.strokeStyle = '#4a2c22'; c.lineWidth = 2.5;
+      }
       // Counter top
       c.fillStyle = '#d9a066';
       c.beginPath(); c.moveTo(0, -68); c.lineTo(44, -46); c.lineTo(0, -24); c.lineTo(-44, -46); c.closePath();
       c.fill(); c.stroke();
-      // Cash register
+      // Cash register: screen faces boss side (backView shows green POS screen; frontView shows metallic back)
       c.fillStyle = '#5c6b73';
       c.beginPath(); c.roundRect(-12, -62, 24, 16, 4); c.fill(); c.stroke();
-      c.fillStyle = '#84e8b4'; c.fillRect(-7, -58, 14, 6);
+      c.fillStyle = backView ? '#84e8b4' : '#3a464d';
+      c.fillRect(-7, -58, 14, 6);
       c.restore();
     }
     function drawDirtyPlates(x, y) {
@@ -713,7 +726,9 @@
     }
     function drawOutdoorItem(id, x, y, rot = 0, alpha = 1) {
       shadow(x, y + 4, 24);
-      const dir = rot % 2 === 0 ? 1 : -1;
+      const r = ((rot || 0) % 4 + 4) % 4;
+      const backView = r >= 2;
+      const dir = (r % 2 === 0) ? 1 : -1;
       const shearY = dir * 0.44;
       c.save();
       c.globalAlpha = alpha;
@@ -723,43 +738,61 @@
         board([[-15 * dir, 1], [-18 * dir, -1], [-10 * dir, -47], [-7 * dir, -45]], '#6e4230');
         c.save();
         c.transform(1, shearY, 0, 1, 0, -24);
-        board([[-13, -22], [13, -22], [15, 22], [-15, 22]], '#d9bd93');
-        c.fillStyle = '#4a2c22'; c.fillRect(-10, -16, 20, 22);
-        c.fillStyle = '#ffe5a3'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center';
-        c.fillText('MENU', 0, -2);
+        board([[-13, -22], [13, -22], [15, 22], [-15, 22]], backView ? '#9c7853' : '#d9bd93');
+        if (backView) {
+          c.strokeStyle = '#5c3a28'; c.lineWidth = 2.5;
+          c.beginPath(); c.moveTo(-10, -16); c.lineTo(10, 16); c.moveTo(10, -16); c.lineTo(-10, 16); c.stroke();
+        } else {
+          c.fillStyle = '#4a2c22'; c.fillRect(-10, -16, 20, 22);
+          c.fillStyle = '#ffe5a3'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center';
+          c.fillText('MENU', 0, -2);
+        }
         c.restore();
       } else if (id === 'o_sign') {
         board([[-13, 3], [13, 3], [10, -5], [-10, -5]], '#4a545e');
         c.save();
         c.transform(1, shearY, 0, 1, 0, -30);
         board([[-16 * dir, -24], [-20 * dir, -21], [-20 * dir, 23], [-16 * dir, 20]], '#1b1926');
-        board([[-16, -24], [16, -24], [16, 24], [-16, 24]], '#262332');
-        c.fillStyle = '#3ef2e4'; c.fillRect(-12, -18, 24, 14);
-        c.fillStyle = '#182430'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
-        c.fillText('OPEN', 0, -7);
-        c.fillStyle = '#ffb84a'; c.fillRect(-10, 2, 20, 4);
-        c.fillStyle = '#ff8a5c'; c.fillRect(-10, 10, 14, 4);
+        board([[-16, -24], [16, -24], [16, 24], [-16, 24]], backView ? '#383e4a' : '#262332');
+        if (backView) {
+          c.fillStyle = '#5a6370'; c.fillRect(-11, -18, 22, 5); c.fillRect(-11, 10, 22, 5);
+          c.strokeStyle = '#ffb84a'; c.lineWidth = 2;
+          c.beginPath(); c.moveTo(-4, -10); c.lineTo(-4, 8); c.lineTo(6, 8); c.stroke();
+        } else {
+          c.fillStyle = '#3ef2e4'; c.fillRect(-12, -18, 24, 14);
+          c.fillStyle = '#182430'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+          c.fillText('OPEN', 0, -7);
+          c.fillStyle = '#ffb84a'; c.fillRect(-10, 2, 20, 4);
+          c.fillStyle = '#ff8a5c'; c.fillRect(-10, 10, 14, 4);
+        }
         c.restore();
       } else if (id === 'o_lantern') {
+        const lx = 14 * dir;
+        const ly = backView ? -56 : -46;
+        const drawLantern = () => {
+          board([[lx - 10, ly], [lx + 10, ly], [lx + 8, ly + 20], [lx - 8, ly + 20]], '#ffb84a');
+          board([[lx - 13, ly], [lx, ly - 8], [lx + 13, ly]], '#a84d2c');
+          c.fillStyle = '#fff5b8'; c.fillRect(lx - 4, ly + 5, 8, 11);
+        };
+        if (backView) drawLantern();
         board([[-9, 3], [9, 3], [6, -6], [-6, -6]], '#4a4e58');
         c.fillStyle = '#4a2c22'; c.fillRect(-3, -62, 6, 58);
         c.strokeStyle = '#4a2c22'; c.lineWidth = 4;
-        c.beginPath(); c.moveTo(0, -58); c.lineTo(14 * dir, -54); c.lineTo(14 * dir, -46); c.stroke();
-        const lx = 14 * dir;
-        board([[lx - 10, -46], [lx + 10, -46], [lx + 8, -26], [lx - 8, -26]], '#ffb84a');
-        board([[lx - 13, -46], [lx, -54], [lx + 13, -46]], '#a84d2c');
-        c.fillStyle = '#fff5b8'; c.fillRect(lx - 4, -41, 8, 11);
+        c.beginPath(); c.moveTo(0, -58); c.lineTo(lx, backView ? -62 : -54); c.lineTo(lx, ly); c.stroke();
+        if (!backView) drawLantern();
       } else if (id === 'o_planter') {
-        board([[-14, 2], [-16, -24], [16, -24], [14, 2]], '#8c4c34');
+        board([[-14, 2], [-16, -24], [16, -24], [14, 2]], backView ? '#6e3624' : '#8c4c34');
         c.fillStyle = '#4a2c22'; c.fillRect(-16, -15, 32, 3);
-        c.fillStyle = '#6e3624'; c.fillRect(dir > 0 ? 4 : -13, -22, 9, 19);
+        c.fillStyle = backView ? '#542a1c' : '#a85e42';
+        c.fillRect(dir > 0 ? 4 : -13, -22, 9, 19);
         c.fillStyle = '#4f9959';
         c.beginPath(); c.ellipse(0, -25, 16, 8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
         c.fillStyle = '#7de09b';
-        for (const [dx, dy, r] of [[-7 * dir, -30, 5], [6 * dir, -31, 6], [0, -35, 5]]) {
-          c.beginPath(); c.arc(dx, dy, r, 0, Math.PI * 2); c.fill();
+        const my = backView ? -33 : -30;
+        for (const [dx, dy, rad] of [[-7 * dir, my, 5], [6 * dir, my - 1, 6], [0, my - 4, 5]]) {
+          c.beginPath(); c.arc(dx, dy, rad, 0, Math.PI * 2); c.fill();
         }
-        c.fillStyle = '#ff9a5c'; c.fillRect(-9 * dir, -37, 4, 4); c.fillRect(5 * dir, -39, 4, 4);
+        c.fillStyle = '#ff9a5c'; c.fillRect(-9 * dir, my - 7, 4, 4); c.fillRect(5 * dir, my - 9, 4, 4);
       } else if (id === 'o_arrow') {
         c.fillStyle = '#5a4e4a'; c.strokeStyle = '#4a2c22'; c.lineWidth = 2.5;
         c.fillRect(-3, -58, 6, 60); c.strokeRect(-3, -58, 6, 60);
@@ -768,20 +801,24 @@
         const pts = dir > 0
           ? [[-18, -8], [10, -10], [22, 0], [10, 10], [-18, 8]]
           : [[18, -8], [-10, -10], [-22, 0], [-10, 10], [18, 8]];
-        board(pts, '#ff8a5c');
-        c.fillStyle = '#fff3c4'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
-        c.fillText(dir > 0 ? 'EAT ▶' : '◀ EAT', 0, 3);
+        board(pts, backView ? '#7a5244' : '#ff8a5c');
+        if (backView) {
+          c.fillStyle = '#3d2822'; c.fillRect(-8, -3, 16, 6);
+        } else {
+          c.fillStyle = '#fff3c4'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+          c.fillText(dir > 0 ? 'EAT ▶' : '◀ EAT', 0, 3);
+        }
         c.restore();
       } else if (id === 'o_holo') {
-        board([[-13, 2], [0, 7], [13, 2], [10, -12], [0, -15], [-10, -12]], '#39465c');
-        c.fillStyle = '#63e6f0'; c.fillRect(-7, -15, 14, 4);
+        board([[-13, 2], [0, 7], [13, 2], [10, -12], [0, -15], [-10, -12]], backView ? '#2b3445' : '#39465c');
+        c.fillStyle = backView ? '#ff8a5c' : '#63e6f0'; c.fillRect(-7, -15, 14, 4);
         c.strokeStyle = '#63e6f0'; c.lineWidth = 2;
-        c.beginPath(); c.moveTo(0, -12); c.lineTo(11 * dir, -24); c.stroke();
+        c.beginPath(); c.moveTo(0, -12); c.lineTo(11 * dir, backView ? -19 : -24); c.stroke();
         c.save(); c.globalAlpha = alpha * 0.85;
-        c.fillStyle = '#a97bff'; c.strokeStyle = '#63e6f0'; c.lineWidth = 2;
+        c.fillStyle = backView ? '#7a56c7' : '#a97bff'; c.strokeStyle = '#63e6f0'; c.lineWidth = 2;
         c.beginPath(); c.moveTo(0, -56); c.lineTo(13, -38); c.lineTo(0, -20); c.lineTo(-13, -38); c.closePath();
         c.fill(); c.stroke();
-        c.fillStyle = '#fff'; c.beginPath(); c.arc(3 * dir, -38, 4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(3 * dir, backView ? -41 : -36, 4, 0, Math.PI * 2); c.fill();
         c.restore();
       }
       c.restore();
@@ -845,9 +882,19 @@
     }
     // Every walk starts and ends outside the area the player can drag to.
     const farLeft = k => ({ x: ROWS + k + (edge.left - TX) / A, y: ROWS + k }), farRight = k => ({ x: COLS + k, y: COLS + k - (edge.right - TX) / A });
+    const sidewalkCorner = () => ({ x: COLS + WALK, y: ROWS + WALK });
+    const onRightSide = p => p.x >= COLS && p.y < ROWS;
+    const onLeftSide = p => p.y >= ROWS && p.x < COLS;
+    function sidewalkPath(from, to) {
+      return ((onRightSide(from) && onLeftSide(to)) || (onLeftSide(from) && onRightSide(to)))
+        ? [sidewalkCorner(), to]
+        : [to];
+    }
     function sidewalk(fromLeft) {
-      const door = DG.outPt;
-      return fromLeft ? [farLeft(WALK), { x: COLS + WALK, y: ROWS + WALK }, door] : [farRight(WALK), door];
+      const door = DG.outPt, corner = sidewalkCorner();
+      return DG.side === 'R'
+        ? (fromLeft ? [farLeft(WALK), corner, door] : [farRight(WALK), door])
+        : (fromLeft ? [farLeft(WALK), door] : [farRight(WALK), corner, door]);
     }
     function street(k, forward) {
       const way = [farLeft(k), { x: COLS + k, y: ROWS + k }, farRight(k)];
@@ -924,7 +971,12 @@
             return;
           }
           if (!rug) shadow(p.x, p.y + 4, 36);
-          item(index, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat !== 'table' && node.rot % 2 === 1);
+          const fRot = ((node.rot || 0) % 4 + 4) % 4;
+          item(index, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat !== 'table' && (fRot === 1 || fRot === 2));
+          if (!rug && def.cat !== 'table' && fRot >= 2) {
+            c.fillStyle = 'rgba(22,16,28,0.22)';
+            c.beginPath(); c.ellipse(p.x, p.y - 16, 20, 12, 0, 0, Math.PI * 2); c.fill();
+          }
           if (GLOW[node.id]) halo(p.x, p.y - 42, 58, GLOW[node.id], .2 + .07 * Math.sin(5 * t + p.x));
         } });
       }
@@ -959,6 +1011,9 @@
       }
 
       const dg = DG = doorGeom(COLS, ROWS, front);
+      const curDoorKey = dg.side + ':' + dg.pos.toFixed(2);
+      const doorMoved = curDoorKey !== doorKey;
+      doorKey = curDoorKey;
       objects.push(
         { z: dg.a[0] + dg.a[1], draw: () => post(dg.a[0], dg.a[1], false, front) },
         { z: dg.b[0] + dg.b[1], draw: () => post(dg.b[0], dg.b[1], true, front) }
@@ -975,7 +1030,7 @@
       for (const a of crowd) {
         if (a.pause > 0) {
           a.pause = Math.max(0, a.pause - dt);
-          a.back = true; a.flip = false;
+          a.back = true; a.flip = dg.side === 'L';
         } else {
           a.walk += dt * a.speed * 8.5;
           if (((dg.side === 'R' && Math.abs(a.y - dg.pos) < 0.8 && a.x > COLS + 1.5 && a.x < COLS + 4.2)
@@ -992,6 +1047,22 @@
         objects.push({ z: a.x + a.y, draw: () => person(a, !reduced && !(a.pause > 0)) });
       }
 
+      const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
+      const counterBackIdx = counter ? ((counter.rot || 0) % 4 + 4) % 4 : 0;
+      function bossCounterTile(ct) {
+        const [bx, by] = COUNTER_BACK[((ct.rot || 0) % 4 + 4) % 4];
+        const x = ct.x + bx, y = ct.y + by;
+        if (x >= 0 && y >= 0 && x < COLS && y < ROWS && !blocked.has(y * COLS + x)) return [x, y];
+        return beside(ct.x, ct.y);
+      }
+      function customerCounterTiles(ct) {
+        const bIdx = ((ct.rot || 0) % 4 + 4) % 4;
+        const list = COUNTER_BACK
+          .filter((_, idx) => idx !== bIdx)
+          .map(([dx, dy]) => [ct.x + dx, ct.y + dy])
+          .filter(([x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !blocked.has(y * COLS + x));
+        return list.length ? list : [bossCounterTile(ct)];
+      }
       const POST_FACING = [[false, false], [false, true], [true, true], [true, false]];
       const POST_META = { boss: ['👑 老板', '#f0a84b', 0], chef: ['👨‍🍳 厨师', '#ff8a5c', 5], waiter: ['🏃 服务员', '#57d8dc', 10] };
       if (!st.editMode) {
@@ -1001,12 +1072,12 @@
         const staffList = st.staff || [];
         const hasWaiterOnDuty = staffList.some(e => e.role === 'waiter' && e.onDuty);
         const bossPost = st.posts?.boss && st.posts.boss.x >= 0 && st.posts.boss.x < COLS && st.posts.boss.y >= 0 && st.posts.boss.y < ROWS ? st.posts.boss : null;
-        const counterGoal = counter ? beside(counter.x, counter.y) : [COLS - 1, 0];
+        const counterGoal = counter ? bossCounterTile(counter) : [COLS - 1, 0];
         const bossAtCounter = st.hasFullStaff || (st.checkoutQueue?.length > 0 && !table);
         const bossClean = !st.hasFullStaff && !hasWaiterOnDuty && !bossAtCounter && !table && st.job?.phase !== 'cooking' && dirtyIdx !== undefined && tables[dirtyIdx];
         const bossIdle = bossAtCounter ? !(st.checkoutQueue?.length > 0) : (!table && !bossClean && st.job?.phase !== 'cooking');
-        const goal = (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : bossClean ? beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy) : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
-        const goalKey = goal + (bossIdle && bossPost ? 'p' + (bossPost.rot || 0) : bossAtCounter ? 'c' : bossClean ? 'cl' : table ? 'd' : 's');
+        const goal = (bossAtCounter && counter) ? counterGoal : (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : bossClean ? beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy) : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
+        const goalKey = goal + (bossAtCounter ? 'c' : (bossIdle && bossPost) ? 'p' + (bossPost.rot || 0) : bossClean ? 'cl' : table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
         chef.walk = (chef.walk || 0) + dt * 15;
@@ -1017,7 +1088,10 @@
         const busy = !st.hasFullStaff && home && !bossAtCounter && !bossClean && st.job?.phase === 'cooking';
         let carrying = !st.hasFullStaff && !!table;
         if (still) {
-          if (bossIdle && bossPost) { [chef.back, chef.flip] = POST_FACING[bossPost.rot || 0]; }
+          if (bossAtCounter && counter) {
+            const dx = counter.x - goal[0], dy = counter.y - goal[1];
+            chef.back = dx < 0 || dy < 0; chef.flip = dx < 0 || dy > 0;
+          } else if (bossIdle && bossPost) { [chef.back, chef.flip] = POST_FACING[bossPost.rot || 0]; }
           else { chef.back = false; chef.flip = table ? goal[0] > table.gx : false; }
         }
         if (home && stove && !bossAtCounter && !bossClean && !(bossIdle && bossPost)) { // Face the equipment even between orders.
@@ -1112,10 +1186,10 @@
             }
           }
           const gKey = gTile.join(',') + gTag;
-          if (moved || a.goal !== gKey) {
+          if (moved || doorMoved || a.goal !== gKey) {
             a.goal = gKey;
             a.path = emp.onDuty
-              ? (outside(a) ? [...route(dg.inTile, gTile, blocked)] : route(inside(a), gTile, blocked))
+              ? (outside(a) ? [...sidewalkPath(a, dg.outPt), ...route(dg.inTile, gTile, blocked)] : route(inside(a), gTile, blocked))
               : [...(outside(a) ? [] : route(inside(a), dg.inTile, blocked)), dg.exitPt];
           }
           const reached = advance(a, dt * 3.8);
@@ -1163,7 +1237,7 @@
             queueActors.delete(uid);
             if (seatUids.has(uid)) handoffFromQueue.set(uid, qa);
             else {
-              qa.path = [{ x: COLS + WALK, y: ROWS + WALK }, farLeft(WALK)];
+              qa.path = sidewalkPath(qa, farLeft(WALK));
               leaving.push(qa);
             }
           }
@@ -1173,16 +1247,16 @@
           const slot = dg.side === 'R' ? { x: COLS + WALK, y: dg.pos + 0.85 + qi * 0.72 } : { x: dg.pos + 0.85 + qi * 0.72, y: ROWS + WALK };
           let qa = queueActors.get(uid);
           if (!qa) {
-            const start = { x: COLS + WALK, y: ROWS + WALK };
-            qa = { ...start, id: q.spriteId ?? (q.isDark ? DARK : GUESTS[qi % GUESTS.length]), back: true, flip: false, walk: 0, path: [slot], slot: qi };
+            const start = sidewalkCorner();
+            qa = { ...start, id: q.spriteId ?? (q.isDark ? DARK : GUESTS[qi % GUESTS.length]), back: true, flip: dg.side === 'L', walk: 0, path: sidewalkPath(start, slot), slot: qi };
             queueActors.set(uid, qa);
-          } else if (qa.slot !== qi) {
+          } else if (qa.slot !== qi || doorMoved) {
             qa.slot = qi;
-            qa.path = [slot];
+            qa.path = sidewalkPath(qa, slot);
           }
           const qStill = advance(qa, dt * 3.0);
           qa.walk += dt * 12;
-          if (qStill) { qa.back = true; qa.flip = false; }
+          if (qStill) { qa.back = true; qa.flip = dg.side === 'L'; }
           const qp = px(qa.x, qa.y);
           objects.push({ z: qa.x + qa.y, draw: () => person(qa, !qStill, false, false, false, qStill) });
           labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax));
@@ -1212,12 +1286,15 @@
             const fromLeft = serial % 2 === 0;
             const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
             if (fromQ) {
-              a = { ...fromQ, seat, fromLeft, path: [dg.outPt, ...route(dg.inTile, near, blocked), spot], fresh: false };
+              a = { ...fromQ, seat, fromLeft, path: [...sidewalkPath(fromQ, dg.outPt), ...route(dg.inTile, near, blocked), spot], fresh: false };
             } else {
-              const pick = !seat.isDark && crowd.length && crowd.filter(w=>GUESTS.includes(w.id) && w.x>=COLS+1 && w.x<COLS+4.5 && w.y>0 && w.y<ROWS+3).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
+              const onDoorStreet = w => dg.side === 'R'
+                ? (w.x >= COLS + 1 && w.x < COLS + 4.5 && w.y > 0 && w.y < ROWS + 3)
+                : (w.y >= ROWS + 1 && w.y < ROWS + 4.5 && w.x > 0 && w.x < COLS + 3);
+              const pick = !seat.isDark && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
               if (pick) {
                 const way = street(...LANES[pick.lane]);
-                a = { x: pick.x, y: pick.y, seat, fromLeft, id: seat.spriteId = pick.id, walk: pick.walk, path: [dg.outPt], fresh: true };
+                a = { x: pick.x, y: pick.y, seat, fromLeft, id: seat.spriteId = pick.id, walk: pick.walk, path: sidewalkPath(pick, dg.outPt), fresh: true };
                 Object.assign(pick, way[0], { path: way.slice(1), considered: false, pause: 0 });
               } else {
                 const way = sidewalk(fromLeft);
@@ -1226,9 +1303,9 @@
             }
             serial++; actors.set(i, a);
           }
-          if (a.fresh || moved) {
+          if (a.fresh || moved || doorMoved) {
             const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
-            a.path = outside(a) ? [...a.path.filter(outside), ...route(dg.inTile, near, blocked), spot] : [...route(inside(a), near, blocked), spot];
+            a.path = outside(a) ? [...sidewalkPath(a, dg.outPt), ...route(dg.inTile, near, blocked), spot] : [...route(inside(a), near, blocked), spot];
             a.fresh = false;
           }
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
@@ -1269,11 +1346,12 @@
             leaving.push(ca);
           }
         }
+        const custCounterList = counter ? customerCounterTiles(counter) : [[COLS - 1, 1]];
         coList.forEach((co, ci) => {
           const uid = co.uid || ('co_' + ci);
-          const ct = counter ? beside(counter.x, counter.y) : [COLS - 1, 1];
           const slot = co.payText ? 0 : ci - (st.receipts?.length||0);
-          const offset=Math.min(.32,slot*.16);
+          const ct = custCounterList[Math.max(0, slot) % custCounterList.length];
+          const offset=Math.min(.28, Math.floor(Math.max(0, slot) / custCounterList.length) * .16);
           const spot = { x: ct[0]+.5+offset, y: ct[1]+.5+offset };
           let ca = checkoutActors.get(uid);
           if (!ca) {
@@ -1281,9 +1359,9 @@
             checkoutActors.set(uid, ca);
           }
           const gKey = ct.join(',') + ':' + slot;
-          if (moved || ca.goal !== gKey) {
+          if (moved || doorMoved || ca.goal !== gKey) {
             ca.goal = gKey;
-            ca.path = [...(outside(ca) ? [dg.outPt, ...route(dg.inTile, ct, blocked)] : route(inside(ca), ct, blocked)), spot];
+            ca.path = [...(outside(ca) ? [...sidewalkPath(ca, dg.outPt), ...route(dg.inTile, ct, blocked)] : route(inside(ca), ct, blocked)), spot];
           }
           const cStill = advance(ca, dt * 3.2);
           ca.walk += dt * 12;
@@ -1355,6 +1433,29 @@
           const dp = px(...dg.mid);
           c.fillStyle = 'rgba(66,255,234,0.92)'; c.strokeStyle = '#182430'; c.lineWidth = 3;
           c.beginPath(); c.arc(dp.x, dp.y - 12, 11, 0, Math.PI * 2); c.fill(); c.stroke();
+        }
+        c.restore();
+      }
+      if (st.editMode && st.draft && (st.draft.kind === 'floor' || st.draft.kind === 'outdoor')) {
+        const dRot = ((st.draft.rot || 0) % 4 + 4) % 4;
+        const [fx, fy] = COUNTER_BACK[(dRot + 2) % 4];
+        const cp = px(st.draft.x + 0.5, st.draft.y + 0.5);
+        const fp = px(st.draft.x + 0.5 + fx * 0.48, st.draft.y + 0.5 + fy * 0.48);
+        c.save();
+        c.strokeStyle = '#ffe066'; c.lineWidth = 3.5;
+        c.beginPath(); c.moveTo(cp.x, cp.y + 10); c.lineTo(fp.x, fp.y + 10); c.stroke();
+        c.fillStyle = '#ffe066';
+        c.beginPath(); c.arc(fp.x, fp.y + 10, 5, 0, Math.PI * 2); c.fill();
+        if (st.draft.id === 'f_counter') {
+          const [bx, by] = COUNTER_BACK[dRot];
+          const tx = st.draft.x + bx, ty = st.draft.y + by;
+          if (tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS) {
+            const bp = px(tx, ty);
+            c.beginPath(); c.moveTo(bp.x, bp.y); c.lineTo(bp.x + A, bp.y + B); c.lineTo(bp.x, bp.y + 2 * B); c.lineTo(bp.x - A, bp.y + B); c.closePath();
+            c.fillStyle = 'rgba(240,168,75,0.45)'; c.fill();
+            c.font = 'bold 16px sans-serif'; c.textAlign = 'center';
+            c.fillStyle = '#fff'; c.fillText('👑 老板位', bp.x, bp.y + B + 6);
+          }
         }
         c.restore();
       }
