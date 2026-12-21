@@ -60,6 +60,10 @@
     exploreLv: 1,
     exploreXp: 0,
     urPity: 0,
+    arResonance: 0,
+    arHotCat: 'meat',
+    arHotLeft: 5,
+    arLastCat: null,
     discoveredItems: ['rotten_beef', 'rad_fish', 'deer_mushroom', 'rotten_boot', 'cracked_bowl', 'rust_plate', 'char_wood', 'ash_salt', 'acid_rain'],
     discoveredMerchants: [],
     furnitureInv: { f_scrap_table: 1 },
@@ -311,11 +315,12 @@
     riftHoles = [];
     lockedHoleId = null;
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
+    if ($('btnExploreHole')) $('btnExploreHole').hidden = true;
     mode = 'idle';
     if (state.ambush) return showAmbush();
     setScanPadVisible(true);
     updateLensHud();
-    $('stageBox').innerHTML = '<div class="scan-hint">对准环境，点击下方「🔭 探索」扫描次元洞</div>';
+    $('stageBox').innerHTML = '<div class="scan-hint">对准环境，点击下方「🔭 扫描」探测裂隙</div>';
   }
   function specialScan(level) {
     if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
@@ -860,15 +865,50 @@
 
     const basis = getCameraBasis();
     const odds = scanOdds(level, signal);
+    const isOverdrive = (state.arResonance || 0) >= 5;
+    const domCat = signal.cats[0];
+    const isHotMatch = domCat === (state.arHotCat || 'meat');
+    const isNewScene = Boolean(state.arLastCat && domCat !== state.arLastCat);
+    const boostOdds = (base, mult) => {
+      const probs = base.probs.map((p, t) => t >= 2 ? p * mult : p);
+      const sum = probs.reduce((a, b) => a + b, 0) || 100;
+      return {
+        ...base,
+        probs: probs.map(p => p * 100 / sum),
+        urRate: Math.min(0.15, (base.urRate || 0.005) * mult)
+      };
+    };
+    const effOdds = isOverdrive ? boostOdds(odds, 2.2) : (isHotMatch ? boostOdds(odds, 1.45) : odds);
+    if (isOverdrive) {
+      state.arResonance = 0;
+      toast('⚡ 过载共振扫描！高稀有度概率大幅提升');
+    } else {
+      const gain = (isHotMatch || isNewScene) ? 2 : 1;
+      state.arResonance = Math.min(5, (state.arResonance || 0) + gain);
+      if (isHotMatch) toast(`📡 命中热点频段！稀有度提升 · 共鸣 +${gain}`);
+      else if (isNewScene) toast('🔄 切换探索环境 · 共鸣 +2');
+    }
+    state.arLastCat = domCat;
+    state.arHotLeft = (state.arHotLeft || 5) - 1;
+    if (state.arHotLeft <= 0) {
+      const cats = Object.keys(sceneIcons).filter(k => k !== state.arHotCat);
+      state.arHotCat = cats[Math.floor(Math.random() * cats.length)] || 'meat';
+      state.arHotLeft = 5;
+    }
+
     const picked = new Set();
-    // Spawn 3-4 holes strictly inside the current camera FOV, anchored in 3D world coordinates
+    // Spawn holes strictly inside the current camera FOV, anchored in 3D world coordinates
     const offsets = [
       [0.02 + (Math.random() * 0.08 - 0.04), 0.02 + (Math.random() * 0.08 - 0.04), 1.7],
       [-0.38 + (Math.random() * 0.1 - 0.05), 0.18 + (Math.random() * 0.08 - 0.04), 1.85],
       [0.38 + (Math.random() * 0.1 - 0.05), -0.15 + (Math.random() * 0.08 - 0.04), 1.95],
-      [-0.18 + (Math.random() * 0.1 - 0.05), -0.26 + (Math.random() * 0.08 - 0.04), 2.1]
+      [-0.18 + (Math.random() * 0.1 - 0.05), -0.26 + (Math.random() * 0.08 - 0.04), 2.1],
+      [0.24 + (Math.random() * 0.08 - 0.04), 0.24 + (Math.random() * 0.08 - 0.04), 2.05]
     ];
-    const holeCount = 3 + (Math.random() < 0.45 ? 1 : 0);
+    const holeCount = isOverdrive ? (4 + (Math.random() < 0.5 ? 1 : 0)) : (3 + (Math.random() < 0.45 ? 1 : 0));
+    const specRoll = Math.random();
+    const specKind = specRoll < lvDef.attack ? 'ambush' : (specRoll < lvDef.attack + 0.12 ? 'merchant' : null);
+    const specIdx = specKind ? Math.floor(Math.random() * holeCount) : -1;
     riftHoles = offsets.slice(0, holeCount).map(([ox, oy, d], idx) => {
       const id = 'hole_' + Date.now() + '_' + idx;
       const worldPos = [
@@ -876,29 +916,26 @@
         ar3d.pos[1] + basis.forward[1] * d + basis.right[1] * ox + basis.up[1] * oy,
         ar3d.pos[2] + basis.forward[2] * d + basis.right[2] * ox + basis.up[2] * oy
       ];
-      if (Math.random() < lvDef.attack) {
+      const dispCat = sceneCategory(signal, Math.random());
+      const dispTier = pickTierFromExplore(effOdds, Math.random() * 100);
+      const dispTInfo = D.TIERS[dispTier];
+      if (idx === specIdx && specKind === 'ambush') {
         const enemyIdx = Math.floor(Math.random() * threats.length);
-        const enemy = threats[enemyIdx];
-        const prof = ambushProfile(level);
         return {
           id, worldPos, baseDist: d, kind: 'ambush', level, enemyIdx,
-          cat: enemy.cat, tierInfo: prof.difficulty, color: prof.difficulty.color
+          cat: dispCat, tierInfo: dispTInfo, color: dispTInfo.color
         };
       }
-      if (Math.random() < 0.22) {
+      if (idx === specIdx && specKind === 'merchant') {
         const mType = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
         const mLv = 1 + Math.floor(Math.random() * Math.min(5, Math.max(1, level)));
-        const cat = mType.specialty === 'all' ? Object.keys(sceneIcons)[Math.floor(Math.random() * 5)] : mType.specialty;
-        const mTier = Math.min(5, mLv);
         return {
           id, worldPos, baseDist: d, kind: 'merchant', level,
-          cat, tierInfo: D.TIERS[mTier], color: '#f0a84b',
+          cat: dispCat, tierInfo: dispTInfo, color: dispTInfo.color,
           merchantTarget: { isMerchant: true, merchantType: mType, merchantLv: mLv, tInfo: { color: '#f0a84b', name: '次元旅商' } }
         };
       }
-      const cat = sceneCategory(signal, Math.random());
-      const wantTier = pickTierFromExplore(odds, Math.random() * 100);
-      const itemId = pickItemFromCat(cat, wantTier, Math.floor(Math.random() * 1000000), picked);
+      const itemId = pickItemFromCat(dispCat, dispTier, Math.floor(Math.random() * 1000000), picked);
       picked.add(itemId);
       const def = D.ITEMS[itemId];
       const tInfo = D.TIERS[def.tier];
@@ -911,6 +948,7 @@
 
     lockedHoleId = null;
     saveState();
+    updateHUD();
     mode = 'holes';
     setScanPadVisible(true);
     updateLensHud();
@@ -923,7 +961,27 @@
     const layer = $('arHoleLayer');
     if (!layer) return;
     layer.innerHTML = riftHoles.map(h =>
-      `<div class="rift-hole" data-hid="${h.id}" style="--hc:${h.color};left:50%;top:46%;">🌀</div>`
+      `<div class="rift-hole" data-hid="${h.id}" style="--hc:${h.color};left:50%;top:46%;">
+        <svg class="rift-svg" viewBox="0 0 80 80" aria-hidden="true">
+          <defs>
+            <radialGradient id="rg_${h.id}" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#05030b" stop-opacity="0.98"/>
+              <stop offset="52%" stop-color="${h.color}" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="${h.color}" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="40" cy="40" r="34" fill="url(#rg_${h.id})"/>
+          <g class="rift-orbit">
+            <circle cx="40" cy="40" r="30" fill="none" stroke="${h.color}" stroke-width="1.6" stroke-dasharray="10 7 4 7" opacity="0.85"/>
+            <circle cx="40" cy="10" r="2.6" fill="#fff" opacity="0.9"/>
+            <circle cx="67" cy="54" r="2.2" fill="${h.color}" opacity="0.9"/>
+          </g>
+          <g class="rift-tear">
+            <path d="M40 13 L45 27 L59 31 L48 41 L56 58 L41 51 L26 61 L31 44 L19 35 L33 29 Z" fill="#06040e" stroke="${h.color}" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M40 18 L43 32 L52 35 L44 42 L48 52 L40 47 L31 53 L35 42 L26 36 L36 32 Z" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7"/>
+          </g>
+        </svg>
+      </div>`
     ).join('');
     layer.querySelectorAll('.rift-hole').forEach(el => {
       el.onclick = () => {
@@ -940,12 +998,15 @@
 
   function renderHoleReadout(hole, distMeters) {
     const box = $('stageBox');
+    const expBtn = $('btnExploreHole');
     if (!riftHoles.length) {
+      if (expBtn) expBtn.hidden = true;
       box.classList.add('ar-bottom-dock');
-      box.innerHTML = `<div class="scan-hint">次元洞已全部探索，点击下方「🔭 探索」继续扫描</div>`;
+      box.innerHTML = `<div class="scan-hint">本批裂隙已清空，点击下方「🔭 扫描」继续探测</div>`;
       return;
     }
     if (!hole) {
+      if (expBtn) expBtn.hidden = true;
       box.classList.remove('ar-bottom-dock');
       box.innerHTML = '';
       return;
@@ -958,10 +1019,12 @@
       <div class="hole-readout" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
         <div style="font-size:16px;font-weight:900;">${catIco} ${catName}反应 · <span style="color:${hole.color}">${hole.tierInfo.name} (${hole.tierInfo.tag})</span></div>
-        <button class="pill-btn amber" id="btnExploreHole">🔭 探索此次元洞</button>
       </div>
     `;
-    $('btnExploreHole').onclick = () => enterRiftHole(hole.id);
+    if (expBtn) {
+      expBtn.hidden = false;
+      expBtn.onclick = () => enterRiftHole(hole.id);
+    }
   }
 
   function enterRiftHole(holeId) {
@@ -970,6 +1033,7 @@
     const hole = riftHoles.splice(idx, 1)[0];
     lockedHoleId = null;
     cancelAnimationFrame(holeRaf);
+    if ($('btnExploreHole')) $('btnExploreHole').hidden = true;
     if ($('stageBox')) $('stageBox').classList.remove('ar-bottom-dock');
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
     if (hole.kind === 'ambush') {
@@ -1595,17 +1659,15 @@
     if (activeMerchant && typeof activeMerchant.candIdx === 'number') {
       candidates.splice(activeMerchant.candIdx, 1);
       renderSilhouetteCandidates();
-    } else if (riftHoles.length > 0) {
-      mode = 'holes';
-      updateLensHud();
-      mountRiftHoles();
-      renderHoleReadout(null);
-      renderRiftHolesLoop();
+      toast('旅商已离开裂隙');
     } else {
+      riftHoles = [];
+      lockedHoleId = null;
+      if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
       restoreExploration();
+      toast('旅商已离开，本批其余次元洞随之坍缩');
     }
     activeMerchant = null;
-    toast('旅商已离开裂隙');
   };
   document.querySelectorAll('[data-mtab]').forEach(b => {
     b.onclick = () => {
@@ -3544,8 +3606,20 @@
       const label = ['四','五'][lv - 4] + '级探索 · ' + D.getSpecialScanCost(lv) + ' 金币';
       if ($('scan' + lv).textContent !== label) $('scan' + lv).textContent = label;
     }
-    const scanLabel = '🔭 常规探索 · Lv.' + state.exploreLv;
+    const res = Math.min(5, state.arResonance || 0);
+    const scanLabel = res >= 5 ? '⚡ 过载扫描' : '🔭 扫描 Lv.' + state.exploreLv;
     if ($('mainScanPad').textContent !== scanLabel) $('mainScanPad').textContent = scanLabel;
+    $('mainScanPad').classList.toggle('overdrive', res >= 5);
+    if ($('arResPill')) {
+      const pips = '●'.repeat(res) + '○'.repeat(5 - res);
+      $('arResPill').textContent = res >= 5 ? '⚡ 过载就绪 5/5' : `⚡ 共鸣 ${pips}`;
+      $('arResPill').classList.toggle('ready', res >= 5);
+    }
+    if ($('arHotPill')) {
+      const hot = state.arHotCat || 'meat';
+      const hotName = FILTER_CATS.find(x => x[0] === hot)?.[1] || '未知';
+      $('arHotPill').textContent = `📡 热点: ${sceneIcons[hot] || '❓'} ${hotName} (${state.arHotLeft || 5})`;
+    }
     if ($('expTop')) $('expTop').textContent = `Lv.${state.exploreLv}`;
     if ($('arLvBadge')) {
       const lvDef = D.getExploreLevelDef(state.exploreLv);

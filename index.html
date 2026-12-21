@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v11.7</title>
+  <title>废土次元餐厅 · PWA v11.8</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=11.7" />
+  <link rel="stylesheet" href="./styles.css?v=11.8" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -80,6 +80,10 @@
             <button class="pill-btn" id="btnRetryCam" style="display:none;">📷 开启镜头</button>
           </div>
         </div>
+        <div class="ar-streak-strip" id="arStreakStrip">
+          <span class="ar-res-pill" id="arResPill">⚡ 共鸣 ○○○○○</span>
+          <span class="ar-hot-pill" id="arHotPill">📡 热点: 🥩 肉类 (5)</span>
+        </div>
 
         <div class="stage">
           <div class="stage-box" id="stageBox">
@@ -92,7 +96,10 @@
             <button class="pill-btn" id="scan4">四级探索</button>
             <button class="pill-btn" id="scan5">五级探索</button>
           </div>
-          <button class="primary-scan-pad" id="mainScanPad">🔭 探索</button>
+          <div class="ar-action-row">
+            <button class="primary-scan-pad" id="mainScanPad">🔭 扫描 Lv.1</button>
+            <button class="explore-hole-pad" id="btnExploreHole" hidden>⚡ 进入裂隙</button>
+          </div>
         </div>
       </section>
 
@@ -248,11 +255,11 @@
     </div>
   </div>
 
-  <script src="./data.js?v=11.7"></script>
-  <script src="./items-extra.js?v=11.7"></script>
-  <script src="./recipes-ur.js?v=11.7"></script>
-  <script src="./iso-scene.js?v=11.7"></script>
-  <script src="./feedback.js?v=11.7"></script>
-  <script src="./app.js?v=11.7"></script>
+  <script src="./data.js?v=11.8"></script>
+  <script src="./items-extra.js?v=11.8"></script>
+  <script src="./recipes-ur.js?v=11.8"></script>
+  <script src="./iso-scene.js?v=11.8"></script>
+  <script src="./feedback.js?v=11.8"></script>
+  <script src="./app.js?v=11.8"></script>
 </body>
 </html>
