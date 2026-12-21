@@ -204,7 +204,7 @@ def furniture():
 
 def adventure():
     # Order: FOES, places and LANDS props in adventure.js.
-    for name, cols, rows, cell in (('advfoes', 4, 2, 300), ('advprops', 4, 3, 120)):
+    for name, cols, rows, cell in (('advfoes', 4, 2, 300), ('advprops', 4, 3, 120), ('advcamp', 4, 1, 300)):
         atlas = Image.new('RGBA', (cell * cols, cell * rows))
         for n, f in enumerate(whole(name, cols, rows, False)):
             im = fitted(f, round(cell * .95))

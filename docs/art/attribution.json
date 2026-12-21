@@ -1,5 +1,5 @@
 {
-  "source": "Original artwork for 废土次元餐厅 · 2026-12-21 · Google Gemini image generation (diner walls, characters 0-7, 11 furniture items, bowl, cover, app icon) and OpenAI image generation (landscape, characters 8-15, sitting, eating and cooking poses, 7 furniture items, backpack, wall decorations, interface icons)",
+  "source": "Original artwork for 废土次元餐厅 · 2026-12-21 · Google Gemini image generation (travelling camp and lunch box, diner walls, characters 0-7, 11 furniture items, bowl, cover, app icon) and OpenAI image generation (landscape, characters 8-15, sitting, eating and cooking poses, 7 furniture items, backpack, wall decorations, interface icons)",
   "reference": "docs/art/samples/isometric-cute-v2.jpg · internal style guide",
   "assets": [
     { "file": "plate.jpg", "size": [1152, 1728] },
@@ -13,6 +13,7 @@
     { "file": "wallart.png", "cols": 4, "rows": 3, "cell": 200, "key": "magenta" },
     { "file": "foes.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advfoes.png", "cols": 4, "rows": 2, "cell": 300, "key": "magenta" },
+    { "file": "advcamp.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advprops.png", "cols": 4, "rows": 3, "cell": 120, "key": "magenta" },
     { "file": "icons.png", "cols": 4, "rows": 4, "cell": 96, "key": "magenta" }
   ]

@@ -807,6 +807,11 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 #btnTrip { --pos:0 66.6667%; }
 #btnTrip::before, #btnGoHome::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/furn-icons.png') 100% 100%/500% 400% no-repeat; }
 #btnGoHome::before { background:url('./art/advfoes.png') 100% 100%/400% 200% no-repeat; }
+#btnCamp::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/advcamp.png') 0 0/400% 100% no-repeat; }
+.game-sprite.advcamp, .game-sprite.bento, .adv-pic .game-sprite.advcamp { background-image:url('./art/advcamp.png'); background-size:400% 100%; }
+.game-sprite.bento { --pos:100% 0; --icon:44px; } .card-row .game-sprite.advcamp { --icon:72px; }
+.trip-head { margin:14px 0 4px; font-size:16px; }
+.adv-info .sta { min-width:96px; background:linear-gradient(90deg,#8fd694 var(--sta),#fff3d8 var(--sta)); } .adv-info .sta.low { background:linear-gradient(90deg,#ff9d8a var(--sta),#fff3d8 var(--sta)); }
 #btnBag { --pos:100% 100%; }
 #btnTeleBox { --pos:100% 66.6667%; }
 #btnBag::before,#btnModeRest::before,.game-sprite.furniture { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
@@ -1028,5 +1033,4 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-pic .game-sprite { --icon: 104px; } .adv-pic .game-sprite { background-image: url('./art/foes.png'); background-size: 400% 100%; }
 .adv-pic .game-sprite.advfoe, .exp-icon .game-sprite.advfoe, .ring-center .game-sprite.advfoe { background-image: url('./art/advfoes.png'); background-size: 400% 200%; }
 .adv-stage { position: absolute; inset: 0; z-index: 7; pointer-events: none; } .adv-stage:has(#advStage:not(:empty)) { background: #17141dcc; pointer-events: auto; }
-.trip-count { display: grid; grid-template-columns: 44px 28px 44px; align-items: center; text-align: center; } .trip-count .pill-btn { min-height: 44px; padding: 0; font-size: 20px; justify-content: center; }
 @media (max-width: 400px) { .mode-btn { font-size: 13px; gap: 3px; --icon: 24px; } }

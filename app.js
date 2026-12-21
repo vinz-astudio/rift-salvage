@@ -4207,7 +4207,7 @@
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
     closeWindow: () => closeDrawer(false),
-    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
+    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (['capture', 'burst'].includes(mode)) { toast('先完成 AR 探索里正在进行的捕获'); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };

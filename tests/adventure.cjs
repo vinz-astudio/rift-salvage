@@ -35,29 +35,29 @@ for (let i = 0; i < 1e5; i++) { rnd() < .5 ? px += rnd() < .5 ? 1 : -1 : py += r
 const packedMap = JSON.stringify(f.dump()), f2 = A.fog(JSON.parse(packedMap)); assert(packedMap.length < 6e5, 'map is ' + packedMap.length);
 for (let i = -90; i < 90; i++) for (let j = -90; j < 90; j++) assert.equal(f.has(i, j), f2.has(i, j));
 
-// Nothing happens on the map before packing. Dishes become steps and cost their materials.
+// Lunch boxes are packed at the diner, cost materials and refill stamina.
+const near1 = (a, b, why) => assert(Math.abs(a - b) < .6, (why || '') + ' ' + a + ' / ' + b), MIN = 60000;
 const s = x.g.state; s.vault = { rotten_beef: 7 }; s.dishes = [{ id: 1, name: '牛肉汤', steps: 1, reqLevel: 1, edibleStars: 3, darkStars: 0, materials: { rotten_beef: 2 } }];
 x.g.mode('map'); assert.equal(x.get('advView').style.display, 'flex'); assert.equal(x.get('restaurantView').style.display, 'none'); assert.equal(x.get('arView').style.display, 'none'); x.run(3);
-x.T.tap(1, 0); assert.equal(x.adv.trip, null);
-x.g.open('trip'); assert(x.get('tabTrip').innerHTML.includes('食材还够 3 份')); x.T.packed[1] = 2; x.T.depart();
-assert.equal(x.adv.trip.steps, 8 + 2 * (8 + 6)); assert.equal(s.vault.rotten_beef, 3); assert(!x.get('drawer').cls.has('open'));
+x.g.open('trip'); assert(x.get('tabTrip').innerHTML.includes('食材够 3 份')); x.T.packBox(s.dishes[0]); x.T.packBox(s.dishes[0]); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
+x.T.eat(0); assert.equal(x.adv.bento.length, 2, 'a full bar keeps the box'); x.adv.sta = 10; x.T.eat(0); near1(x.adv.sta, 54); assert.equal(x.adv.bento.length, 1); x.adv.sta = 100; x.get('drawer').cls.delete('open');
 
 // Walk: one step per cell, light around, stops when told. A clean seed keeps the way free.
 const place = (kind, foe) => { const real = x.T.w.thing; x.T.w.thing = (a, b, d) => !a && !b ? { kind: 'home' } : a === 3 && !b ? { kind, foe } : null; return () => { x.T.w.thing = real; }; };
 place('beast', 0); assert(!x.T.lit.has(4, 0)); x.T.tap(2, 0); assert.equal(x.T.path.length, 2); x.run(20);
-assert.deepEqual([x.adv.x, x.adv.y], [1, 0], 'stops as soon as the beast comes into view'); assert.equal(x.adv.trip.steps, 35);
+assert.deepEqual([x.adv.x, x.adv.y], [1, 0], 'stops as soon as the beast comes into view'); near1(x.adv.sta, 99.6);
 x.T.tap(2, 0); x.run(20); assert.equal(x.adv.x, 2); assert(x.T.lit.has(4, 1)); assert(!x.T.lit.has(5, 0));
 x.T.tap(4, 0); assert(x.T.path.every(([a, b]) => !(a === 3 && b === 0)), 'walks around beasts'); x.T.tap(4, 0); assert.equal(x.T.path.length, 0, 'a tap stops the walk'); x.run(8);
 Object.assign(x.adv, { x: 2, y: 0, prev: { x: 1, y: 0 } });
 
 // Battle on the common ring, on the map's own stage. Losing drops 30 % of the common finds and steps back.
-Object.assign(x.adv.trip.loot, { rotten_beef: 10 }); const gold = Object.keys(x.g.D.ITEMS).find(id => x.g.D.ITEMS[id].tier === 3); x.adv.trip.loot[gold] = 4;
-const food = x.adv.trip.steps, before = s.gold; x.T.tap(3, 0); assert(x.T.card.title.includes('裂齿兽')); assert.equal(x.adv.trip.steps, food, 'touching costs no food');
-x.get('advKey0').onclick(); assert(x.box.includes('反击')); assert(x.g.adventure.busy()); x.get('btnModeAR').onclick(); assert.equal(x.get('arView').style.display, 'none', 'cannot leave for AR during a battle');
-x.get('btnGoHome').onclick(); assert(x.adv.trip); for (let i = 0; i < 6 && x.g.cap === 'capture'; i++) { x.g.press(false); x.run(5); }
-assert(x.T.card.title.includes('打输了')); assert.equal(x.box, ''); assert.equal(x.adv.trip.loot.rotten_beef, 7); assert.equal(x.adv.trip.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
-x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); const had = Object.values(x.adv.trip.loot).reduce((a, b) => a + b); x.fight(true);
-assert(x.T.card.title.includes('打赢了')); const got = Object.values(x.adv.trip.loot).reduce((a, b) => a + b) - had; assert(got >= 1 && got <= 3); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
+Object.assign(x.adv.loot, { rotten_beef: 10 }); const gold = Object.keys(x.g.D.ITEMS).find(id => x.g.D.ITEMS[id].tier === 3); x.adv.loot[gold] = 4;
+const food = x.adv.sta, before = s.gold; x.T.tap(3, 0); assert(x.T.card.title.includes('裂齿兽')); near1(x.adv.sta, food, 'touching is free');
+x.get('advKey0').onclick(); assert(x.box.includes('反击')); near1(x.adv.sta, food - 12, 'a fight tires'); assert(x.g.adventure.busy()); x.get('btnModeAR').onclick(); assert.equal(x.get('arView').style.display, 'none', 'cannot leave for AR during a battle');
+x.get('btnGoHome').onclick(); assert.equal(x.adv.x, 2); x.get('btnCamp').onclick(); assert(!x.adv.camp.up); for (let i = 0; i < 6 && x.g.cap === 'capture'; i++) { x.g.press(false); x.run(5); }
+assert(x.T.card.title.includes('打输了')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
+x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); const had = Object.values(x.adv.loot).reduce((a, b) => a + b); x.fight(true);
+assert(x.T.card.title.includes('打赢了')); const got = Object.values(x.adv.loot).reduce((a, b) => a + b) - had; assert(got >= 1 && got <= 3); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
 x.g.cap = 'capture'; delete x.adv.done['3,0']; x.T.tap(3, 0); x.get('advKey0').onclick(); assert(!x.g.adventure.busy()); x.g.cap = 'idle'; x.get('advKey1').onclick();
@@ -69,18 +69,31 @@ for (const [kind, days] of [['junk', 3], ['ruin', 4000]]) { place(kind); delete 
 x.g.mode('rest'); const again = boot({ ...x.db }); again.g.mode('map'); again.run(2); assert.deepEqual(JSON.parse(JSON.stringify(again.adv)), JSON.parse(JSON.stringify(x.adv))); assert(again.T.lit.has(4, 1)); assert(!again.T.lit.has(40, 40));
 // Export carries the map; a foreign map never lands on this seed.
 const file = x.g.adventure.dump(); assert.equal(file.seed, x.adv.seed); const other = boot(); other.g.adventure.restore(file); assert.equal(other.db.rift_map_v1, undefined); other.g.state.adv = JSON.parse(JSON.stringify(x.adv)); other.g.adventure.restore(JSON.parse(JSON.stringify(file))); other.g.mode('map'); other.run(2); assert(other.T.lit.has(4, 1));
-// Food runs out: home with everything. Home puts the finds into the warehouse once.
-x.g.mode('map'); place('junk'); x.adv.done = {}; Object.assign(x.adv, { x: 0, y: 5 }); x.adv.trip.steps = 1; x.adv.trip.gold = 30; const vault = s.vault.rotten_beef || 0, beef = x.adv.trip.loot.rotten_beef || 0, purse = s.gold;
-x.T.tap(0, 7); x.run(20); assert.equal(x.adv.trip, null); assert.deepEqual([x.adv.x, x.adv.y], [0, 0]); assert.equal(s.vault.rotten_beef, vault + beef); assert.equal(s.gold, purse + 30); assert.match(x.T.card.title, /干粮吃完/); x.T.goHome(); assert.equal(s.vault.rotten_beef, vault + beef);
+// Stamina: far on foot, slow on the road, quick at the camp, by the real clock. Nothing works without it, and nobody is stranded.
+x.g.mode('map'); place('junk'); x.adv.done = {}; const set = o => { Object.assign(x.adv, { sta: 0, staAt: now }, o); }; assert(A.RULES.stamina / A.RULES.cost.walk >= 200);
+set({ x: 0, y: 5 }); x.T.tap(0, 6); assert.match(x.T.card.title, /体力不够/); assert.equal(x.adv.y, 5); assert(x.T.card.keys.some(k => k[0] === '扎营') && x.T.card.keys.some(k => k[0].startsWith('吃便当'))); x.T.card.keys.at(-1)[1]();
+now += 60 * MIN; near1(x.T.stamina(), 12.5, 'slow'); set({ x: 2, y: 0 }); x.T.tap(3, 0); x.get('advKey0').onclick(); assert.match(x.T.card.title, /体力不够/); assert.equal(x.T.thingAt(3, 0).kind, 'junk'); x.T.card.keys.at(-1)[1]();
+// Pitching sends the haul home at once. The camp rests faster, stays where it is, and can be reached from the diner.
+x.adv.gold = 30; const vault = s.vault.rotten_beef || 0, beef = x.adv.loot.rotten_beef || 0, purse = s.gold; assert(beef > 0); x.T.pitch(); assert(x.adv.camp.up); assert.equal(s.vault.rotten_beef, vault + beef); assert.equal(s.gold, purse + 30); assert.equal(Object.keys(x.adv.loot).length, 0); x.T.card.keys[0][1]();
+set({}); now += 30 * MIN; near1(x.T.stamina(), 50, 'camp'); x.T.travel(0, 0); near1(x.adv.sta, 50); assert(x.adv.camp.up); x.get('btnGoHome').onclick(); assert.deepEqual([x.adv.x, x.adv.y], [2, 0]);
+// Walking back onto the camp also sends the haul.
+Object.assign(x.adv, { x: 1, y: 0 }); x.adv.loot = { rotten_beef: 2 }; x.T.tap(2, 0); x.run(8); assert.equal(s.vault.rotten_beef, vault + beef + 2);
+// A few boxes a day from the diner to the camp, none on the road.
+s.vault.rotten_beef = 40; x.adv.bento = []; for (let i = 0; i < 4; i++) x.T.packBox(s.dishes[0]); assert.equal(x.adv.bento.length, 2); assert.equal(s.vault.rotten_beef, 36); now += 86400e3; x.T.packBox(s.dishes[0]); assert.equal(x.adv.bento.length, 3); now -= 86400e3;
+// Packing it up starts the wait. Technology shortens rest and wait, also a wait already running.
+x.T.fold(); assert(!x.adv.camp.up); near1(x.T.waitLeft() / MIN, 60); x.T.pitch(); assert(!x.adv.camp.up); x.T.packBox(s.dishes[0]); assert.equal(x.adv.bento.length, 3); s.gold = 4000; x.T.upgradeCamp(); assert.equal(x.adv.camp.lv, 2); assert.equal(s.gold, 0); near1(x.T.waitLeft() / MIN, 45); x.T.upgradeCamp(); assert.equal(x.adv.camp.lv, 2);
+now += 46 * MIN; x.T.pitch(); assert(x.adv.camp.up); x.T.card.keys[0][1](); for (let i = 1; i < 5; i++) { const a = A.CAMPS[i - 1], b = A.CAMPS[i]; assert(b.rest < a.rest && b.wait < a.wait && b.boxes > a.boxes && b.cost > a.cost); }
+Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must stand on it'); set({ staAt: now + 1e7, sta: 5 }); near1(x.T.stamina(), 5, 'clock set back');
+{ const o = A.normalize({ seed: 5, x: 3, y: 4, done: {}, trip: { steps: 9, loot: { rotten_beef: 2 }, gold: 7 } }); assert.deepEqual([o.x, o.loot.rotten_beef, o.gold, o.sta, o.trip], [3, 2, 7, 100, undefined]); }
 // Replacing the save in the middle of a battle leaves nothing stuck. Out of sight the battle waits.
-{ const y = boot(), real = y.g.state; y.g.mode('map'); y.run(2); y.T.depart(); y.T.w.thing = (a, b) => a === 2 && !b ? { kind: 'beast', foe: 1 } : null; y.T.tap(1, 0); y.run(10); y.T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy());
+{ const y = boot(), real = y.g.state; y.g.mode('map'); y.run(2); y.T.w.thing = (a, b) => a === 2 && !b ? { kind: 'beast', foe: 1 } : null; y.T.tap(1, 0); y.run(10); y.T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy());
   y.g.mode('rest'); const was = y.g.cap; y.run(200); assert.equal(y.g.cap, was); y.g.mode('map'); assert(y.box.includes('反击'));
   real.adv = A.fresh(); y.run(3); assert(!y.g.adventure.busy()); assert.equal(y.box, ''); }
 // The cloud save carries the map to a new phone, and nothing written before the reload replaces it.
 { const cloud = JSON.parse(JSON.stringify(x.g.cloudPayload())); assert.equal(cloud.state.map.seed, x.adv.seed); const phone = boot(); phone.g.mode('map'); phone.run(3); phone.g.applyCloudState(cloud); phone.g.saveState(); phone.g.mode('rest'); phone.run(3);
   const next = boot({ ...phone.db }); assert.equal(next.adv.seed, x.adv.seed); assert.equal(next.g.state.map, undefined); next.g.mode('map'); next.run(2); assert(next.T.lit.has(4, 1)); }
 // Old and broken saves.
-for (const bad of [undefined, null, {}, { seed: 'x' }, { seed: 5, x: 'a', done: 3, trip: { steps: null } }]) { const n = A.normalize(bad); assert(Number.isInteger(n.seed) && n.x === 0 && n.trip === null && typeof n.done === 'object'); }
+for (const bad of [undefined, null, {}, { seed: 'x' }, { seed: 5, x: 'a', done: 3, trip: { steps: null } }]) { const n = A.normalize(bad); assert(Number.isInteger(n.seed) && n.x === 0 && n.trip === undefined && n.camp.lv === 1 && typeof n.done === 'object'); }
 const old = JSON.parse(x.db.rift_bistro_v7); delete old.adv; const up = boot({ rift_bistro_v7: JSON.stringify(old) }); assert(Number.isInteger(up.adv.seed)); up.g.mode('map'); up.run(3);
 // Every beast on every level stays inside playable ring limits.
 const sizes = []; for (const foe of A.FOES) for (let l = 1; l <= 5; l++) { const r = x.T.ringFor(foe, l); sizes.push(r.arcDeg / (r.speed * 115)); assert(r.hits >= 2 && r.hits <= 8); } const least = Math.min(...sizes); assert(least >= .07, 'shortest window ' + least);
