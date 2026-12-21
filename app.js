@@ -90,6 +90,7 @@
     lastStaffMin: 0,
     events: [],
     autoGatherSec: 0,
+    adv: window.RIFT_ADVENTURE.fresh(),   // map adventure: seed, place, trip
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: MAX_ENERGY,
     regenLeft: REGEN_SEC
@@ -153,6 +154,7 @@
     save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6));
     save.boxes = [save.boxes.flatMap((box, i) => (box || []).map(it => ({ ...it, x: it.x + i * 6 })))];
     delete save.activeBox;
+    save.adv = window.RIFT_ADVENTURE.normalize(save.adv);
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
     save.floor = Math.min(D.FLOORS.length - 1, Math.max(0, Math.trunc(Number(save.floor)) || 0));
@@ -1355,6 +1357,7 @@
   }
 
   let capHoldUntil = 0;
+  const captureStage = () => $(activeTarget?.stage || 'stageBox');
   function captureSpan() {
     if (activeTarget.isChest) return Math.min(34, activeTarget.tInfo.arcDeg + capCombo * 1.5);
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * 4);
@@ -1399,7 +1402,7 @@
     capTravel = 0; capLaps = 0; capMissed = false;
     const t = target.tInfo;
 
-    $('stageBox').innerHTML = `
+    captureStage().innerHTML = `
       <div class="capture-wrap" style="--rc:${t.color}">
         <div class="cap-stats">
           <span style="color:${t.color}">${target.enemy ? '迎战 · ' + target.enemy.name : target.isChest ? ('🔐 撬锁 · ' + t.name) : (t.name + '素材 · ' + target.def.shape.length + ' 格')}</span>
@@ -1439,11 +1442,13 @@
     let last = performance.now();
     function loop(now) {
       if (mode !== 'capture' || activeTarget !== target) return;
+      if (target.finish && (mainMode !== 'map' || $('drawer').classList.contains('open'))) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
       if (capHoldUntil) {
         last = now;
         if (now >= capHoldUntil) {
           capHoldUntil = 0;
           if (capHits >= t.hits) {
+            if (activeTarget.finish) return activeTarget.finish(true, capturePace());
             if (activeTarget.enemy) winAmbush(activeTarget);
             else if (activeTarget.isChest) winChest(activeTarget);
             else if(perfect) startBurst(activeTarget);
@@ -1451,6 +1456,7 @@
             return;
           }
           if (capStab <= 0) {
+            if (activeTarget.finish) return activeTarget.finish(false);
             if (activeTarget.enemy) return loseAmbush(activeTarget.enemy);
             if (activeTarget.isChest) { restoreExploration(); toast('撬锁失败，宝箱锁死坍缩'); return; }
             mode = 'idle'; setScanPadVisible(true);
@@ -1498,7 +1504,7 @@
         const badge = document.createElement('div');
         badge.className = 'crit-flash';
         badge.textContent = activeTarget.enemy ? '⚡ 暴击！连击 ×2' : '⚡ 暴击！+2★';
-        $('stageBox').querySelector('.capture-wrap')?.appendChild(badge);
+        captureStage().querySelector('.capture-wrap')?.appendChild(badge);
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([25, 25, 45]);
       } else {
@@ -1513,7 +1519,7 @@
   }
 
   window.addEventListener('keydown', e => {
-    if (e.code === 'Space' && mode === 'capture' && mainMode === 'ar' && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(); }
+    if (e.code === 'Space' && mode === 'capture' && mainMode !== 'rest' && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(); }
   });
 
   // ---- Grid Collision & Stacking ----
@@ -3925,12 +3931,37 @@
     }
   });
 
+  // ---- Map adventure (adventure.js). The AR state is set aside during a fight and put back afterwards.
+  const adventure = window.RIFT_ADVENTURE.create({
+    D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
+    state: () => state, xp: n => { state.exploreXp += n; }, recipe: () => {
+      const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
+      const found = rollURRecipe(1); state.urPity = pity; return found;
+    },
+    closeWindow: () => closeDrawer(false),
+    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
+    fight(target, done) {
+      if (['capture', 'burst'].includes(mode)) { toast('先完成 AR 探索里正在进行的捕获'); return false; }
+      const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
+      startCapture({ ...target, stage: 'advStage', finish(won, pace) {
+        cancelAnimationFrame(capRaf);
+        $('advStage').innerHTML = '';
+        mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad);
+        done(won, pace);
+      } });
+      return true;
+    }
+  });
   function setMainMode(m) {
     mainMode = m;
     $('restaurantView').style.display = m === 'rest' ? 'flex' : 'none';
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
     $('btnModeRest').classList.toggle('active', m === 'rest');
     $('btnModeAR').classList.toggle('active', m === 'ar');
+    $('btnModeMap').classList.toggle('active', m === 'map');
+    $('advView').style.display = m === 'map' ? 'flex' : 'none';
+    $('advBar').style.display = m === 'map' ? 'grid' : 'none';
+    if (m === 'map') adventure.open(); else adventure.close();
     $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
     $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
     if (m === 'ar') {
@@ -3944,7 +3975,7 @@
   }
 
   // One key per window: it opens, switches and, pressed again, closes.
-  const WINDOWS = { rest: ['btnRest', '经营'], bag: ['btnBag', '收纳'], shop: ['btnShop', '工坊'], lab: ['btnLab', '实验'], codex: ['btnCodex', '图鉴'], daily: ['btnDaily', '每日'] };
+  const WINDOWS = { rest: ['btnRest', '经营'], bag: ['btnBag', '收纳'], shop: ['btnShop', '工坊'], lab: ['btnLab', '实验'], codex: ['btnCodex', '图鉴'], daily: ['btnDaily', '每日'], trip: ['btnTrip', '行囊'] };
   let openWindow = null;
   function markWindow(tab) {
     openWindow = tab;
@@ -3977,6 +4008,8 @@
     $('tabLab').style.display = tab === 'lab' ? 'block' : 'none';
     $('tabCodex').style.display = tab === 'codex' ? 'block' : 'none';
     $('tabDaily').style.display = tab === 'daily' ? 'block' : 'none';
+    $('tabTrip').style.display = tab === 'trip' ? 'block' : 'none';
+    if (tab === 'trip') adventure.renderTrip($('tabTrip'));
     if (tab === 'bag') renderBag();
     if (tab === 'rest') renderRestaurant();
     if (tab === 'shop') renderWorkshop();
@@ -3990,7 +4023,8 @@
   $('mainScanPad').onclick = () => runScan();
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
-  $('btnModeAR').onclick = () => { closeDrawer(); setMainMode('ar'); };
+  $('btnModeAR').onclick = () => { if (adventure.busy()) { toast('先打完地图上的这一场'); return; } closeDrawer(); setMainMode('ar'); };
+  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('map'); };
   $('btnEditLayout').onclick = () => setBuildMode(true);
   $('btnProbTable').onclick = () => {
     activeRestTab = 'explore';
@@ -4196,7 +4230,7 @@
       toast('已更新店长昵称：' + val);
     };
     $('btnExportSave').onclick = () => {
-      const payload = { version: 6.1, account: localAccount, state };
+      const payload = { version: 6.1, account: localAccount, state, map: adventure.dump() };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -4235,6 +4269,7 @@
         const nextState = parsed.state || parsed;
         if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
         state = normalizeExplore(Object.assign(defaultState(), nextState)); restoreExploration();
+        adventure.restore(parsed.map);
         state.seenAt = Date.now();                        // an old file earns nothing for its age
         saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
         toast('已成功导入存档！');

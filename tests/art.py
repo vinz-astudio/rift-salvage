@@ -7,7 +7,7 @@ root = pathlib.Path(__file__).parent.parent
 art = json.loads((root / 'docs/art/attribution.json').read_text('utf-8'))
 listed = {a['file'] for a in art['assets']}
 assert listed == {p.name for p in (root / 'art').iterdir()}, 'attribution and art/ differ'
-code = ''.join((root / f).read_text('utf-8') for f in ('iso-scene.js', 'styles.css', 'sw.js'))
+code = ''.join((root / f).read_text('utf-8') for f in ('iso-scene.js', 'adventure.js', 'styles.css', 'sw.js'))
 seen, total = set(), 0
 for a in art['assets']:
     path = root / 'art' / a['file']

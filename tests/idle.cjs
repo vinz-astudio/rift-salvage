@@ -8,7 +8,7 @@ function boot(save) {
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; writes++; } }, setTimeout: noop, clearTimeout: noop, setInterval: (f, ms) => { if (ms === 1000) clock = f; }, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   vm.runInContext('Date.now = () => wall()', c);
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure','app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D };})();');
     if (f === 'feedback') s += ';window.BistroAudio.cue = () => heard();';

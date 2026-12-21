@@ -12,6 +12,8 @@
     { "file": "furn-icons.png", "cols": 5, "rows": 4, "cell": 96, "key": "magenta" },
     { "file": "wallart.png", "cols": 4, "rows": 3, "cell": 200, "key": "magenta" },
     { "file": "foes.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
+    { "file": "advfoes.png", "cols": 4, "rows": 2, "cell": 300, "key": "magenta" },
+    { "file": "advprops.png", "cols": 4, "rows": 3, "cell": 120, "key": "magenta" },
     { "file": "icons.png", "cols": 4, "rows": 4, "cell": 96, "key": "magenta" }
   ]
 }

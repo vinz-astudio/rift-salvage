@@ -202,6 +202,16 @@ def furniture():
     save(icons, 'furn-icons.png')
 
 
+def adventure():
+    # Order: FOES, places and LANDS props in adventure.js.
+    for name, cols, rows, cell in (('advfoes', 4, 2, 300), ('advprops', 4, 3, 120)):
+        atlas = Image.new('RGBA', (cell * cols, cell * rows))
+        for n, f in enumerate(whole(name, cols, rows, False)):
+            im = fitted(f, round(cell * .95))
+            atlas.alpha_composite(im, (n % cols * cell + (cell - im.width) // 2, n // cols * cell + cell - round(cell * .03) - im.height))
+        save(atlas, name + '.png')
+
+
 def interface():
     size, atlas = 96, Image.new('RGBA', (96 * 4, 96 * 4))
     foes = Image.new('RGBA', (300 * 4, 300))      # the first icon row again, large, for the catch ring
@@ -312,4 +322,5 @@ if __name__ == '__main__':
     furniture()
     scene()
     wall_items()
+    adventure()
     interface()

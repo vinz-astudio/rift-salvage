@@ -18,7 +18,7 @@ function boot() {
     setTimeout: noop, clearTimeout: noop, setInterval: noop, requestAnimationFrame: fn => { c.frame=fn; return 1; },
     cancelAnimationFrame: noop, performance, confirm: () => { throw Error('native dialog freezes the camera'); }, console
   });
-  for (const file of ['data','items-extra','recipes-ur','feedback','app']) {
+  for (const file of ['data','items-extra','recipes-ur','feedback','adventure','app']) {
     let src = fs.readFileSync(file + '.js','utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
