@@ -2,11 +2,13 @@
   "source": "Original artwork for 废土次元餐厅 · 2026-12-21 · Google Gemini image generation (scene, characters, 11 furniture items, bowl, cover, app icon) and OpenAI ImageGen (7 furniture items, backpack and interface icons kept from v9)",
   "reference": "docs/art/samples/isometric-cute-v2.jpg · internal style guide",
   "assets": [
-    { "file": "town.jpg", "size": [1152, 1728] },
+    { "file": "plate.jpg", "size": [1152, 1728] },
+    { "file": "walls.jpg", "size": [800, 1528] },
     { "file": "cover.jpg", "size": [810, 1440] },
     { "file": "people.png", "cols": 8, "rows": 2, "cell": 200, "key": "green" },
     { "file": "furn.png", "cols": 5, "rows": 4, "cell": 240, "key": "magenta" },
     { "file": "furn-icons.png", "cols": 5, "rows": 4, "cell": 96, "key": "magenta" },
+    { "file": "wallart.png", "cols": 4, "rows": 3, "cell": 200, "key": "magenta", "filled": [0, 2, 7] },
     { "file": "icons.png", "cols": 4, "rows": 4, "cell": 96, "key": "magenta" }
   ]
 }

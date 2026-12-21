@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v10.2</title>
+  <title>废土次元餐厅 · PWA v10.3</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=10.2" />
+  <link rel="stylesheet" href="./styles.css?v=10.3" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -111,18 +111,6 @@
     <!-- Drawer -->
     <div class="drawer" id="drawer">
       <div class="drawer-sheet">
-        <div class="drawer-head">
-          <div class="tabs">
-            <button class="tab-btn active" data-tab="bag">收纳</button>
-            <button class="tab-btn" data-tab="rest">经营</button>
-            <button class="tab-btn" data-tab="shop">工坊</button>
-            <button class="tab-btn" data-tab="lab">实验</button>
-            <button class="tab-btn" data-tab="codex">图鉴</button>
-            <button class="tab-btn" data-tab="daily">每日</button>
-          </div>
-          <button class="pill-btn" id="closeDrawer">收起</button>
-        </div>
-
         <!-- TAB 1: Multi-Box 6x6 + Staging -->
         <div class="drawer-scroll" id="tabBag">
           <div class="box-bar" id="boxBar"></div>
@@ -136,6 +124,7 @@
             <button class="pill-btn danger" id="btnDropSel">丢弃</button>
             <button class="pill-btn danger" id="btnClearAll">清空</button>
           </div>
+          <div class="filter-bar" id="bagFilter"></div>
           <div class="grid-board" id="gridBoard">
             <div class="grid-bg" id="gridBg"></div>
             <div class="item-layer" id="itemLayer"></div>
@@ -160,6 +149,7 @@
           <div class="subtabs">
             <button class="subtab-btn active" data-wtab="utensils">打造厨具</button>
             <button class="subtab-btn" data-wtab="furniture">制作家具</button>
+            <button class="subtab-btn" data-wtab="walls">墙面装修</button>
             <button class="subtab-btn" data-wtab="vault">餐厅仓库</button>
           </div>
           <div id="shopUtensilsPane">
@@ -168,6 +158,7 @@
           <div id="shopFurniturePane" style="display:none;">
             <div class="card-list" id="furnitureList"></div>
           </div>
+          <div id="shopWallsPane" style="display:none;"></div>
           <div id="shopVaultPane" style="display:none;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
               <button class="pill-btn amber" id="btnDemoSupply">🧪 补充试玩素材</button>
@@ -190,6 +181,19 @@
         <!-- TAB 6: Daily Quests -->
         <div class="drawer-scroll" id="tabDaily" style="display:none;">
           <div id="dailyBody"></div>
+        </div>
+
+        <!-- Page tabs stay on the bottom edge, whatever the page height -->
+        <div class="drawer-head">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="bag">收纳</button>
+            <button class="tab-btn" data-tab="rest">经营</button>
+            <button class="tab-btn" data-tab="shop">工坊</button>
+            <button class="tab-btn" data-tab="lab">实验</button>
+            <button class="tab-btn" data-tab="codex">图鉴</button>
+            <button class="tab-btn" data-tab="daily">每日</button>
+          </div>
+          <button class="pill-btn" id="closeDrawer">收起</button>
         </div>
       </div>
     </div>
@@ -234,11 +238,11 @@
     </div>
   </div>
 
-  <script src="./data.js?v=10.2"></script>
-  <script src="./items-extra.js?v=10.2"></script>
-  <script src="./recipes-ur.js?v=10.2"></script>
-  <script src="./iso-scene.js?v=10.2"></script>
-  <script src="./feedback.js?v=10.2"></script>
-  <script src="./app.js?v=10.2"></script>
+  <script src="./data.js?v=10.3"></script>
+  <script src="./items-extra.js?v=10.3"></script>
+  <script src="./recipes-ur.js?v=10.3"></script>
+  <script src="./iso-scene.js?v=10.3"></script>
+  <script src="./feedback.js?v=10.3"></script>
+  <script src="./app.js?v=10.3"></script>
 </body>
 </html>

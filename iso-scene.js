@@ -1,9 +1,14 @@
 // Isometric diner view. Sprite sources, cell order and export sizes: docs/art/style-card.md.
 (function (global) {
   'use strict';
-  const COLS = 8, ROWS = 6, W = 768, H = 1152;
-  const TX = 334, TY = 505, A = 50, B = 25;          // top corner and half tile size
-  const DOOR_Y = 3.5, WALK = 8.95;                    // door on the front-right edge, pavement lane
+  const W = 768, H = 1152, A = 50, B = 25, CX = 384, CY = 680;   // view, half tile, fixed floor centre
+  let COLS, ROWS, TX, TY, DOOR, WALK;                 // floor size, its top corner, door row, pavement lane
+  function setSize(cols, rows) {
+    COLS = cols; ROWS = rows;
+    TX = CX - (cols - rows) * A / 2; TY = CY - (cols + rows) * B / 2;
+    DOOR = Math.floor(rows / 2) + .5; WALK = .95;
+  }
+  setSize(8, 6);
   const SCALE = 1.5;                                  // canvas pixels per scene unit, for sharp phone screens
   const CELL = 200, SIZE = .68, ITEM = 160, ITEM_PX = 240;
   const FURN = Object.fromEntries(global.RIFT_DATA.FURNITURE.map((f, i) => [f.id, i])), BOWL = 18;
@@ -19,6 +24,12 @@
     const u = (x - TX) / A, v = (y - TY) / B;
     const gx = Math.floor((v + u) / 2), gy = Math.floor((v - u) / 2);
     return gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS ? [gx, gy] : null;
+  }
+
+  // Wall section under a point, counted from the back corner.
+  function wallAt(x, y) {
+    const side = x >= TX ? 'R' : 'L', at = Math.abs(x - TX) / A, up = TY + at * B - y;
+    return at < (side === 'R' ? COLS : ROWS) && up > 0 && up < 191 ? [side, Math.floor(at)] : null;
   }
 
   // Shortest tile route. Both ends stay reachable even when the player has blocked them.
@@ -55,12 +66,17 @@
     return !a.path.length;
   }
 
+  // Plain salvage wall cut from the painted scene: [x from, x to, tiles]. Rows of walls.jpg: 0 left, 1 right, 2 left relit, 3 right relit.
+  const SALVAGE = { L: { 2: [[3, 0, 240], [3, 240, 480]], 1: [0, 0, 100] }, R: { 2: [[1, 0, 240], [1, 240, 480]], 1: [2, 0, 100] } };
+  const ART = Object.fromEntries(global.RIFT_DATA.WALL_ITEMS.map((f, i) => [f.id, { i, wide: f.wide }]));
+  const LAMPS = { w_window: ['#ffdf90', 60, .2], w_lamp: ['#ffb454', 52, .3], w_lantern: ['#ffa83c', 52, .3], w_neon: ['#6fe9e4', 70, .2] };
+
   const images = {};
   const load = (id, file) => new Promise((resolve, reject) => {
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('town', 'town.jpg'), load('people', 'people.png'), load('furn', 'furn.png')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('people', 'people.png'), load('furn', 'furn.png')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -71,30 +87,183 @@
     return () => { active = false; };
   }
 
-  function createRestaurantRenderer(canvas, getState, onTileClick) {
+  function createRestaurantRenderer(canvas, getState, onTileClick, onWallClick) {
     const c = canvas.getContext('2d');
     canvas.width = W * SCALE; canvas.height = H * SCALE;
     c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     c.imageSmoothingQuality = 'high';
     const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let stopped = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '';
-    const actors = new Map(), leaving = [], crowd = [];
-    const chef = { id: CHEF, x: 4.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
+    const actors = new Map(), leaving = [], crowd = [], view = [0, W];
+    const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
 
+    // Camera: zoom in on a small diner, and let the player drag one that is larger than the view.
+    let zoom = 1, drag = null, layer = null, glows = [], sizeKey = '', wallKey = '';
+    const pan = { x: 0, y: 0 }, limit = { x0: 0, x1: 0, y0: 0, y1: 0 }, edge = { left: 0, right: 0 };
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const toWorld = (x, y) => [(x - CX - pan.x) / zoom + CX, (y - CY - pan.y) / zoom + CY];
     function locate(e) {
       const r = canvas.getBoundingClientRect();
-      return tileAt((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
+      const [x, y] = toWorld((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
+      return tileAt(x, y) || wallAt(x, y);
     }
-    function down(e) { pressed = getState().editMode ? locate(e) : null; }
+    function down(e) {
+      if (e.isPrimary === false) return;
+      drag = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
+      pressed = getState().editMode ? locate(e) : null;
+      canvas.setPointerCapture?.(e.pointerId);
+    }
+    function move(e) {
+      if (!drag || e.isPrimary === false) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y, r = canvas.getBoundingClientRect();
+      if (!drag.moved && (Math.hypot(dx, dy) < 8 || limit.x0 === limit.x1 && limit.y0 === limit.y1)) return;
+      drag.moved = true; pressed = null;
+      pan.x = clamp(drag.px + dx * W / r.width, limit.x0, limit.x1);
+      pan.y = clamp(drag.py + dy * H / r.height, limit.y0, limit.y1);
+    }
     function up(e) {
       const tile = pressed && locate(e);
-      if (tile && tile.join() === pressed.join()) onTileClick?.(...tile);
-      pressed = null;
+      if (tile && tile.join() === pressed.join()) (typeof tile[0] === 'string' ? onWallClick : onTileClick)?.(...tile);
+      pressed = drag = null;
     }
-    const cancel = () => { pressed = null; };
-    canvas.addEventListener('pointerdown', down);
-    canvas.addEventListener('pointerup', up);
-    canvas.addEventListener('pointercancel', cancel);
+    const cancel = () => { pressed = drag = null; };
+    const listeners = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel };
+    for (const [name, fn] of Object.entries(listeners)) canvas.addEventListener(name, fn);
+
+    // Road, walls and floor are painted once per floor size, on an exact tile grid.
+    function resize(cols, rows, walls) {
+      setSize(cols, rows);
+      zoom = clamp(W / ((cols + rows) * A + 110), 1, 1.3);
+      const left = (TX - rows * A - 60 - CX) * zoom + CX, right = (TX + cols * A + 60 - CX) * zoom + CX;
+      const top = (TY - 230 - CY) * zoom + CY, bottom = (TY + (cols + rows + 10.2) * B - CY) * zoom + CY;
+      Object.assign(limit, { x0: Math.min(0, W - right), x1: Math.max(0, -left), y0: Math.min(0, H - bottom), y1: Math.max(0, -top) });
+      pan.x = clamp(pan.x, limit.x0, limit.x1); pan.y = clamp(pan.y, limit.y0, limit.y1);
+      const x0 = (-CX - limit.x1) / zoom + CX, x1 = (W - CX - limit.x0) / zoom + CX;
+      const y0 = (-CY - limit.y1) / zoom + CY, y1 = (H - CY - limit.y0) / zoom + CY;
+      edge.left = x0 - 60; edge.right = x1 + 60;
+      const el = document.createElement('canvas'), k = SCALE * zoom;
+      el.width = Math.ceil((x1 - x0) * k); el.height = Math.ceil((y1 - y0) * k);
+      const g = el.getContext('2d');
+      g.imageSmoothingQuality = 'high'; g.lineJoin = 'round';
+      g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+      paintWorld(g, walls);
+      layer = { el, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    function paintWorld(g, look) {
+      const INK = '#4a2c22', FAR = 40;
+      const trace = pts => { g.beginPath(); pts.forEach(([x, y], i) => { const p = px(x, y); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); };
+      const fill = (pts, color, line) => { trace(pts); g.closePath(); g.fillStyle = color; g.fill(); if (line) { g.strokeStyle = INK; g.lineWidth = line; g.stroke(); } };
+      const stroke = (pts, color, width) => { trace(pts); g.strokeStyle = color; g.lineWidth = width; g.stroke(); };
+      const arm = k => [[-FAR, ROWS + k], [COLS + k, ROWS + k], [COLS + k, -FAR]];
+      const band = (a, b, color) => fill([...arm(a), ...arm(b).reverse()], color, 2);
+      const noise = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+
+      band(0, 1.5, '#d9bd93'); band(1.5, 1.75, '#aaa49b'); band(1.75, 4.9, '#6f6a70'); band(4.9, 5.1, '#aaa49b');
+      for (let i = -FAR + .5; i < COLS + 1.5; i += 1.5) stroke([[i, ROWS + .3], [i, ROWS + 1.5]], 'rgba(120,84,60,.45)', 1.5);
+      for (let i = -FAR + .5; i < ROWS + 1.5; i += 1.5) stroke([[COLS + .3, i], [COLS + 1.5, i]], 'rgba(120,84,60,.45)', 1.5);
+      for (let i = -FAR; i + .5 < COLS + 2.9; i++) stroke([[i, ROWS + 3.3], [i + .5, ROWS + 3.3]], '#f0e2bd', 5);
+      for (let i = -FAR; i + .5 < ROWS + 2.9; i++) stroke([[COLS + 3.3, i], [COLS + 3.3, i + .5]], '#f0e2bd', 5);
+      for (let i = -6; i < COLS + 3; i += 3) if (noise(i, 1) > .35) {
+        const y = ROWS + 2.1 + noise(i, 2) * 2;
+        stroke([0, 1, 2, 3].map(n => [i + n * .35, y + (noise(i, n + 3) - .5) * .5]), 'rgba(60,54,62,.7)', 2);
+      }
+
+      // Floor slab, then tiles.
+      const deep = (a, b, color) => { const p = px(...a), q = px(...b); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.lineTo(q.x, q.y + 13); g.lineTo(p.x, p.y + 13); g.closePath(); g.fillStyle = color; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); };
+      deep([0, ROWS], [COLS, ROWS], '#8f5b45'); deep([COLS, ROWS], [COLS, 0], '#7c4e3b');
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        const n = noise(x, y), plate = n > .94, tone = (noise(y, x) - .5) * 9;
+        const [r, gr, b] = plate ? [150, 156, 156] : (x + y) % 2 ? [110, 174, 164] : [240, 230, 208];
+        fill([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], `rgb(${Math.round(r + tone)},${Math.round(gr + tone)},${Math.round(b + tone)})`);
+        stroke([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]], 'rgba(94,78,70,.45)', 1);
+        if (plate) for (const [u, v] of [[.14, .14], [.86, .14], [.86, .86], [.14, .86]]) {
+          const p = px(x + u, y + v); g.fillStyle = '#5c6062'; g.beginPath(); g.ellipse(p.x, p.y, 2.4, 1.6, 0, 0, Math.PI * 2); g.fill();
+        }
+        if (n > .3 && n < .37) stroke([0, 1, 2, 3, 4].map(i => [x + .1 + i * .2, y + .5 + (noise(x + i, y + 9) - .5) * .45]), 'rgba(104,84,74,.7)', 1.5);
+      }
+      for (const [d, alpha] of [[.5, .09], [.28, .1], [.12, .12]])
+        fill([[0, 0], [COLS, 0], [COLS, d], [d, d], [d, ROWS], [0, ROWS]], `rgba(70,40,40,${alpha})`);
+      stroke([[0, ROWS], [COLS, ROWS], [COLS, 0]], INK, 2.5);
+
+      // Doormat outside the door.
+      for (const [e, color] of [[0, '#c9604a'], [.1, '#efb35c'], [.18, '#c9604a']])
+        fill([[COLS + .42 + e, DOOR - .5 + e], [COLS + 1.12 - e, DOOR - .5 + e], [COLS + 1.12 - e, DOOR + .5 - e], [COLS + .42 + e, DOOR + .5 - e]], color, e ? 0 : 2);
+
+      // Walls are painted flat, 100 x 382 per tile, and sheared into place.
+      const HIGH = 191, SRC = 382, D = global.RIFT_DATA;
+      const base = D.WALL_BASES.find(x => x.id === look.base), paint = D.WALL_COLORS.find(x => x.id === look.color).color;
+      const m = g.getTransform();
+      glows = [];
+      const rect = (x, y, w, h, color) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+      const shade = (hex, by) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[16, 8, 0].map(k => Math.round(clamp((n >> k & 255) + by, 0, 255))).join()})`; };
+      function material(side, wide) {
+        const color = look.paper === 'none' && paint || base.color;
+        if (base.id === 'salvage') {
+          for (let at = 0, n = 0; at < wide; n++) {
+            const two = wide - at > 1 && n % 3 < 2, [row, from, to] = two ? SALVAGE[side][2][n % 3] : SALVAGE[side][1], w = (two ? 2 : 1) * 100;
+            const x = side === 'R' ? at * 100 : wide * 100 - at * 100 - w;
+            g.drawImage(images.walls, from, row * SRC, to - from, SRC, x, 0, w + 1, SRC);
+            at += two ? 2 : 1;
+          }
+          if (look.paper === 'none' && paint) { g.globalAlpha = .38; rect(0, 22, wide * 100, SRC, paint); g.globalAlpha = 1; }
+          return;
+        }
+        rect(0, 0, wide * 100, SRC, shade(color, 0));
+        const line = 'rgba(74,44,34,.28)';
+        if (base.id === 'wood') for (let x = 0; x < wide * 100; x += 50) {
+          rect(x, 0, 50, SRC, shade(color, (noise(x, 5) - .5) * 26)); rect(x, 0, 3, SRC, 'rgba(74,44,34,.45)');
+          const y = 60 + noise(x, 8) * 240; rect(x + 14, y, 3, 46, line); rect(x + 30, y + 30, 3, 60, line);
+        }
+        if (base.id === 'brick') for (let y = 22, k = 0; y < SRC; y += 30, k++) for (let x = k % 2 ? -30 : 0; x < wide * 100; x += 60) {
+          const from = Math.max(0, x), to = Math.min(wide * 100, x + 60);
+          rect(from, y, to - from, 30, 'rgba(240,222,190,.75)');
+          rect(from + (x < 0 ? 0 : 2), y + 2, to - from - 4, 26, shade(color, (noise(x + 3, y) - .5) * 34));
+        }
+        if (base.id === 'tile') for (let y = 22; y < SRC; y += 50) for (let x = 0; x < wide * 100; x += 50) {
+          rect(x, y, 50, 50, 'rgba(120,130,125,.55)'); rect(x + 2, y + 2, 46, 46, shade(color, (noise(x, y) - .5) * 12)); rect(x + 7, y + 7, 16, 4, 'rgba(255,255,255,.55)');
+        }
+        if (base.id === 'plaster') for (let k = 0; k < wide * 3; k++) {
+          const x = noise(k, 3) * (wide * 100 - 40), y = 60 + noise(k, 4) * 290; rect(x, y, 14 + noise(k, 6) * 26, 4, 'rgba(120,90,60,.16)'); rect(x + 8, y + 8, 12, 3, 'rgba(120,90,60,.13)');
+        }
+      }
+      function paper(wide) {
+        const HEM = 250, X = wide * 100, color = paint || { stripe: '#e9cf9f', dot: '#e8b9a0', diamond: '#a9c7ae', star: '#4a5a86' }[look.paper];
+        rect(0, 22, X, HEM - 22, shade(color, 0));
+        const mark = 'rgba(255,248,226,.5)';
+        if (look.paper === 'stripe') for (let x = 0; x < X; x += 40) { rect(x, 22, 18, HEM - 22, mark); rect(x + 26, 22, 3, HEM - 22, mark); }
+        g.fillStyle = mark;
+        for (let y = 46, k = 0; y < HEM - 12; y += 34, k++) for (let x = k % 2 ? 34 : 17; x < X; x += 34) {
+          if (look.paper === 'dot') { g.beginPath(); g.ellipse(x, y, 7, 7, 0, 0, Math.PI * 2); g.fill(); }
+          if (look.paper === 'diamond') { g.beginPath(); g.moveTo(x, y - 15); g.lineTo(x + 13, y); g.lineTo(x, y + 15); g.lineTo(x - 13, y); g.closePath(); g.fill(); }
+          if (look.paper === 'star' && noise(x, y) > .45) {
+            const q = 4 + noise(y, x) * 7; g.beginPath(); g.moveTo(x, y - q); g.lineTo(x + q * .28, y - q * .28); g.lineTo(x + q, y); g.lineTo(x + q * .28, y + q * .28); g.lineTo(x, y + q); g.lineTo(x - q * .28, y + q * .28); g.lineTo(x - q, y); g.lineTo(x - q * .28, y - q * .28); g.closePath(); g.fill();
+          }
+        }
+        rect(0, HEM - 4, X, 13, '#8a5440'); rect(0, HEM - 4, X, 4, '#c98a62');
+      }
+      for (const [side, wide] of [['L', ROWS], ['R', COLS]]) {
+        const right = side === 'R', p = right ? px(0, 0) : px(0, wide), s = A / 100;
+        g.setTransform(m); g.transform(s, (right ? 1 : -1) * B / 100, 0, HIGH / SRC, p.x, p.y - HIGH);
+        material(side, wide);
+        if (look.paper !== 'none') paper(wide);
+        if (base.id !== 'salvage') { rect(0, 0, wide * 100, 22, '#d9c9ab'); rect(0, 20, wide * 100, 3, INK); rect(0, SRC - 14, wide * 100, 14, 'rgba(74,44,34,.25)'); }
+        if (!right && base.id !== 'salvage') rect(0, 0, wide * 100, SRC, 'rgba(60,34,50,.13)');
+        for (const { id, side: on, slot } of look.items) {
+          const art = ART[id];
+          if (on !== side || !art || slot + art.wide > wide) continue;
+          const x = (right ? slot + art.wide / 2 : wide - slot - art.wide / 2) * 100, size = art.wide > 1 ? 190 : 104;
+          g.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, x - size / 2, 172 - size / 2, size, size);
+          if (LAMPS[id]) { const at = slot + art.wide / 2, q = right ? px(at, 0) : px(0, at); glows.push({ x: q.x, y: q.y - 105, color: LAMPS[id][0], r: LAMPS[id][1], a: LAMPS[id][2], neon: id === 'w_neon' }); }
+        }
+      }
+      g.setTransform(m);
+      const cap = (p, side) => { g.beginPath(); g.moveTo(p.x, p.y + 13); g.lineTo(p.x, p.y - HIGH); g.lineTo(p.x + side * 8, p.y - HIGH + 4); g.lineTo(p.x + side * 8, p.y + 13); g.closePath(); g.fillStyle = '#b3a692'; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); };
+      cap(px(0, ROWS), -1); cap(px(COLS, 0), 1);
+      const a = px(0, ROWS), b = px(0, 0), d = px(COLS, 0);
+      g.strokeStyle = INK; g.lineWidth = 2.5; g.beginPath(); g.moveTo(a.x, a.y - HIGH); g.lineTo(b.x, b.y - HIGH); g.lineTo(d.x, d.y - HIGH); g.stroke();
+      g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x, b.y - HIGH); g.stroke();
+      stroke([[0, ROWS], [0, 0], [COLS, 0]], INK, 2);
+    }
 
     function shadow(x, y, w) {
       c.fillStyle = 'rgba(62,34,38,.26)';
@@ -143,7 +312,7 @@
       board([[p.x - 7, p.y - 3], [p.x - 7, p.y - h - 3], [p.x, p.y - h], [p.x, p.y]], '#a8694a');
       board([[p.x, p.y], [p.x, p.y - h], [p.x + 9, p.y - h - 4.5], [p.x + 9, p.y - 4.5]], '#8a5440');
       if (!front) return;
-      const q = px(COLS, 2.85);
+      const q = px(COLS, DOOR - .65);
       board([[p.x - 7, p.y - h - 3], [p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 2, q.y - h - 7.5]], '#c98a62');
       board([[p.x, p.y - h], [q.x + 9, q.y - h - 4], [q.x + 9, q.y - h + 9], [p.x, p.y - h + 13]], '#a8694a');
     }
@@ -155,18 +324,20 @@
       if (c.measureText(say()).width > 300) {
         while (dish.length > 1 && c.measureText(say()).width > 300) dish = dish.slice(0, dish.at(-1) === '…' ? -2 : -1).concat('…');
       }
-      const text = say(), half = c.measureText(text).width / 2 + 14, cx = Math.min(W - half - 6, Math.max(half + 6, x));
+      const text = say(), half = c.measureText(text).width / 2 + 14, cx = clamp(x, view[0] + half + 6, view[1] - half - 6);
       c.fillStyle = '#fff6e4'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
       c.beginPath(); c.roundRect(cx - half, y - 44, half * 2, 42, 14); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(x - 8, y - 3.5); c.lineTo(x, y + 9); c.lineTo(x + 8, y - 3.5); c.fill(); c.stroke();
       c.fillStyle = '#4a2c22'; c.fillText(text, cx, y - 14);
     }
+    // Every walk starts and ends outside the area the player can drag to.
+    const farLeft = k => ({ x: ROWS + k + (edge.left - TX) / A, y: ROWS + k }), farRight = k => ({ x: COLS + k, y: COLS + k - (edge.right - TX) / A });
     function sidewalk(fromLeft) {
-      return fromLeft ? [{ x: -1.4, y: 6.95 }, { x: WALK, y: 6.95 }, { x: WALK, y: DOOR_Y }]
-        : [{ x: WALK, y: -1.6 }, { x: WALK, y: DOOR_Y }];
+      const door = { x: COLS + WALK, y: DOOR };
+      return fromLeft ? [farLeft(WALK), { x: COLS + WALK, y: ROWS + WALK }, door] : [farRight(WALK), door];
     }
     function street(k, forward) {
-      const way = [{ x: k - 2.6, y: ROWS + k }, { x: COLS + k, y: ROWS + k }, { x: COLS + k, y: k - 2.6 }];
+      const way = [farLeft(k), { x: COLS + k, y: ROWS + k }, farRight(k)];
       return forward ? way : way.reverse();
     }
     // One speed per lane and even spacing, so walkers in a lane never overlap.
@@ -176,7 +347,7 @@
       crowd.length = 0;
       for (let n = 0; n < count; n++) {
         const lane = n % LANES.length, [k, forward, speed] = LANES[lane], way = street(k, forward);
-        const inLane = Math.ceil((count - lane) / LANES.length), length = 2 * (COLS + 2.6) - (COLS - ROWS);
+        const inLane = Math.ceil((count - lane) / LANES.length), length = way.slice(1).reduce((sum, p, i) => sum + Math.abs(p.x - way[i].x) + Math.abs(p.y - way[i].y), 0);
         const a = { ...way[0], id: WALKERS[n % WALKERS.length], path: way.slice(1), speed, walk: n, lane };
         advance(a, (Math.floor(n / LANES.length) / inLane * length + lane * 3.1) % length);
         crowd.push(a);
@@ -191,10 +362,28 @@
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
       previous = time; t += reduced ? 0 : dt;
       const st = getState(), objects = [], labels = [], orders = [];
-      c.drawImage(images.town, 0, 0, W, H);
-      halo(548, 112, 105, '#7ef0e6', .16 + .1 * Math.sin(t * 1.6));
-      halo(273, 446, 70, '#6fe9e4', .16 + .07 * Math.sin(t * 5) * Math.sin(t * 1.3));
-      halo(632, 556, 62, '#ffdf90', .2);
+      const size = st.floor || { cols: 8, rows: 6 };
+      const look = st.walls, key = size.cols + 'x' + size.rows, lookKey = [look.base, look.paper, look.color, JSON.stringify(look.items)].join();
+      if (sizeKey === key && wallKey !== lookKey) resize(size.cols, size.rows, look);
+      wallKey = lookKey;
+      if (sizeKey !== key) {
+        sizeKey = key;
+        resize(size.cols, size.rows, look);
+        // Tiles keep their place. Only people on the moved street start over.
+        for (const [i, a] of actors) if (outside(a)) actors.delete(i);
+        crowd.length = leaving.length = 0; layoutKey = '';
+      }
+      view[0] = toWorld(0, 0)[0]; view[1] = toWorld(W, 0)[0];
+      // The far landscape follows the drag slowly.
+      const grow = 1 + (limit.x1 - limit.x0) * .25 / W, sky = (W * grow - W) / 2;
+      c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+      const ox = pan.x * .25 - sky, oy = pan.y * .1 - (limit.y1 - limit.y0) * .1;
+      c.drawImage(images.plate, ox, oy, W * grow, H * grow + (limit.y1 - limit.y0) * .2);
+      halo(ox + 548 * grow, oy + 112 * grow, 105, '#7ef0e6', .16 + .1 * Math.sin(t * 1.6));
+      const z = SCALE * zoom;
+      c.setTransform(z, 0, 0, z, SCALE * (CX * (1 - zoom) + pan.x), SCALE * (CY * (1 - zoom) + pan.y));
+      c.drawImage(layer.el, layer.x, layer.y, layer.w, layer.h);
+      for (const g of glows) halo(g.x, g.y, g.r, g.color, g.neon ? .16 + .07 * Math.sin(t * 5) * Math.sin(t * 1.3) : g.a);
 
       const layout = st.layout || [], tables = [], blocked = new Set();
       let stove = null;
@@ -222,7 +411,7 @@
         return open.find(([x, y]) => !blocked.has(y * COLS + x)) || open[0];
       }
 
-      objects.push({ z: COLS + 2.85, draw: () => post(2.85, false) }, { z: COLS + 4.15, draw: () => post(4.15, true) });
+      objects.push({ z: COLS + DOOR - .65, draw: () => post(DOOR - .65, false) }, { z: COLS + DOOR + .65, draw: () => post(DOOR + .65, true) });
       fillCrowd(WALKERS.length);
       for (const a of crowd) {
         a.walk += dt * a.speed * 8.5;
@@ -235,7 +424,7 @@
 
       if (!st.editMode) {
         const del = st.deliveringSeatIdx, table = tables[del];
-        const goal = table ? beside(table.gx, table.gy, true) : stove ? beside(stove.x, stove.y) : [4, 1];
+        const goal = table ? beside(table.gx, table.gy, true) : stove ? beside(stove.x, stove.y) : [1, 1];
         const goalKey = goal + (table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
@@ -246,7 +435,7 @@
         const seats = st.seats || [];
         for (const [i, a] of actors) if (a.seat !== seats[i] || !tables[i]) {
           actors.delete(i);
-          a.path = [...(outside(a) ? [] : route(inside(a), [COLS - 1, 3], blocked)), ...sidewalk(!a.fromLeft).reverse()];
+          a.path = [...(outside(a) ? [] : route(inside(a), [COLS - 1, DOOR - .5], blocked)), ...sidewalk(!a.fromLeft).reverse()];
           leaving.push(a);
         }
         for (let i = 0; i < seats.length; i++) {
@@ -261,7 +450,7 @@
           }
           if (a.fresh || moved) {
             const near = beside(tb.gx, tb.gy);
-            a.path = outside(a) ? [...a.path.filter(outside), ...route([COLS - 1, 3], near, blocked), spot] : [...route(inside(a), near, blocked), spot];
+            a.path = outside(a) ? [...a.path.filter(outside), ...route([COLS - 1, DOOR - .5], near, blocked), spot] : [...route(inside(a), near, blocked), spot];
             a.fresh = false;
           }
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
@@ -297,6 +486,13 @@
           c.fill(); c.strokeStyle = 'rgba(74,44,34,.55)'; c.stroke();
         }
       }
+      if (st.editMode) for (const [side, wide] of [['L', ROWS], ['R', COLS]]) for (let s = 0; s < wide; s++) {
+        const a = side === 'R' ? px(s, 0) : px(0, s), b = side === 'R' ? px(s + 1, 0) : px(0, s + 1), hot = pressed && pressed[0] === side && pressed[1] === s;
+        const used = look.items.some(n => n.side === side && s >= n.slot && s < n.slot + ART[n.id].wide);
+        c.beginPath(); c.moveTo(a.x, a.y - 168); c.lineTo(b.x, b.y - 168); c.lineTo(b.x, b.y - 42); c.lineTo(a.x, a.y - 42); c.closePath();
+        c.fillStyle = hot ? 'rgba(255,196,84,.6)' : used ? 'rgba(255,122,107,.25)' : 'rgba(99,217,200,.14)'; c.fill();
+        c.strokeStyle = 'rgba(74,44,34,.5)'; c.lineWidth = 2; c.stroke();
+      }
       objects.sort((a, b) => a.z - b.z).forEach(o => o.draw());
       labels.forEach(draw => draw());
       orders.forEach(draw => draw());
@@ -307,7 +503,7 @@
         if (age > 2.2 || !tb) { pops.splice(i, 1); continue; }
         const at = px(tb.gx + .5, tb.gy + .5);
         c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
-        const half = c.measureText(p.text).width / 2 + 6, x = Math.min(W - half, Math.max(half, at.x)), y = at.y - 150 - age * 30;
+        const half = c.measureText(p.text).width / 2 + 6, x = clamp(at.x, view[0] + half, view[1] - half), y = at.y - 150 - age * 30;
         c.lineWidth = 6; c.strokeStyle = '#4a2c22'; c.strokeText(p.text, x, y);
         c.fillStyle = p.color || '#ffe08a'; c.fillText(p.text, x, y);
       }
@@ -315,8 +511,8 @@
     ready.then(() => { if (!stopped) raf = requestAnimationFrame(frame); });
     return { destroy() {
       stopped = true; cancelAnimationFrame(raf);
-      canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', cancel);
+      for (const [name, fn] of Object.entries(listeners)) canvas.removeEventListener(name, fn);
     } };
   }
-  global.RIFT_SCENE = { drawCoverArt, createRestaurantRenderer, COLS, ROWS, W, H, ready, tileAt, px, route };
+  global.RIFT_SCENE = { drawCoverArt, createRestaurantRenderer, setSize, W, H, ready, tileAt, wallAt, px, route };
 })(window);

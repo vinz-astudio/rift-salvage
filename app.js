@@ -38,10 +38,12 @@
     discoveredMerchants: [],
     furnitureInv: { f_scrap_table: 1 },
     layout: [
-      { uid: 101, id: 'f_scrap_table', x: 2, y: 3 },
-      { uid: 102, id: 'f_scrap_table', x: 5, y: 3 },
-      { uid: 103, id: 'f_barrel_stove', x: 3, y: 1 }
+      { uid: 101, id: 'f_scrap_table', x: 0, y: 2 },
+      { uid: 102, id: 'f_scrap_table', x: 2, y: 2 },
+      { uid: 103, id: 'f_barrel_stove', x: 1, y: 0 }
     ],
+    floor: 0,
+    walls: { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [{ id: 'w_neon', side: 'L', slot: 0 }, { id: 'w_window', side: 'R', slot: 2 }] },
     daily: { date: '', quests: [] },
     upgrades: { chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 },
     seats: [null, null, null, null, null, null, null, null],
@@ -93,6 +95,16 @@
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
     save.exploreLv = Math.max(1, Math.min(3, old));
+    // A save from before floor levels gets the smallest floor that holds all its furniture.
+    const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
+    save.floor = Math.min(D.FLOORS.length - 1, Math.max(0, Math.trunc(Number(save.floor)) || 0));
+    while (save.floor < D.FLOORS.length - 1 && !fits(save.floor)) save.floor++;
+    const w = save.walls = Object.assign(defaultState().walls, save.walls && typeof save.walls === 'object' ? save.walls : {});
+    for (const [key, list] of [['base', D.WALL_BASES], ['paper', D.WALL_PAPERS], ['color', D.WALL_COLORS]]) if (!list.some(x => x.id === w[key])) w[key] = list[0].id;
+    if (!Array.isArray(w.owned)) w.owned = [];
+    if (!Array.isArray(w.items)) w.items = [];
+    if (!w.inv || typeof w.inv !== 'object') w.inv = {};
+    w.items = w.items.filter(n => D.WALL_ITEMS.some(x => x.id === n.id) && 'LR'.includes(n.side) && Number.isInteger(n.slot));
     // Older saves may hold prices above the dish cap.
     for (const d of save.dishes || []) {
       const m = save.menu?.[d.id];
@@ -164,7 +176,8 @@
     const pool = itemsByTier[tier].filter(id => D.ITEMS[id].cat === target.enemy.cat);
     const id = pool[Math.floor(Math.random() * pool.length)];
     const item = D.ITEMS[id];
-    const result = addLoot(id, 1);
+    const pace = capturePace(), qty = pace === 'fast' ? 2 : 1;
+    const result = addLoot(id, qty);
     markDiscoveredItem(id);
     state.exploreXp += xp;
     cue('loot');
@@ -172,7 +185,7 @@
     const card = $('stageBox').firstElementChild;
     const drop = document.createElement('strong');
     drop.style.color = D.TIERS[tier].color;
-    drop.textContent = item.ico + ' ' + D.TIERS[tier].name + ' · ' + item.name + ' ×1';
+    drop.textContent = item.ico + ' ' + D.TIERS[tier].name + ' · ' + item.name + ' ×' + qty + (qty > 1 ? ' · 极速击退' : '');
     const dest = document.createElement('span');
     dest.textContent = result.text;
     card.appendChild(drop);
@@ -195,7 +208,7 @@
         <div class="exp-alert">⚠ 遭遇袭击 · Lv.${event.level}</div>
         <div class="exp-icon">${enemy.icon}</div>
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
-        <div>击退获得${enemy.loot} ×1 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
+        <div>击退获得${enemy.loot} ×1，极速击退 ×2 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
         <div style="color:${difficulty.color}">${difficulty.name}难度 · 命中 ${difficulty.hits} 次 · 失误 3 次落败</div>
         <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 最多 ${defeat.gold} 金币，或当前收纳箱里 ${defeat.items} 份灰、青、蓝素材</div>
         <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
@@ -282,6 +295,7 @@
   let mode = 'idle'; // idle | pick | capture | loot
   let candidates = [], activeTarget = null;
   let capAngle = 0, capDir = 1, capTargetDeg = 0, capHits = 0, capStab = 100, capCombo = 0, capRaf = null;
+  let capTravel = 0, capLaps = 0, capMissed = false;
 
   let selectedUid = null;
   let holdingItem = null;
@@ -594,6 +608,17 @@
   function captureSpan() {
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * 4);
   }
+  // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
+  function capturePace() {
+    const laps = capLaps + Math.floor(Math.max(0, capTravel - captureSpan()) / 360);
+    return laps >= activeTarget.tInfo.hits ? 'slow' : laps || capMissed ? 'normal' : 'fast';
+  }
+  const PACE = { fast: ['⚡ 极速 · 额外数量', '#98ffae'], normal: ['普通数量', '#ffe7b8'], slow: ['迟缓 · 最低数量', '#ff9d8a'] };
+  function paintPace() {
+    const el = $('capPaceTxt'), [text, color] = PACE[capturePace()];
+    if (el.textContent !== text) { el.textContent = text; el.style.color = color; }
+  }
+  const paceQty = (pace, max) => pace === 'fast' ? max + 1 : pace === 'slow' ? 1 : 1 + Math.floor(Math.random() * max);
   function paintRing() {
     $('capArc').setAttribute('d', arcPath(88, 88, 72, capTargetDeg, captureSpan()));
     $('capNeedle').setAttribute('transform', `rotate(${capAngle} 88 88)`);
@@ -609,6 +634,7 @@
     activeTarget = target;
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     capHits = 0; capStab = 100; capCombo = 0; capHoldUntil = 0;
+    capTravel = 0; capLaps = 0; capMissed = false;
     const t = target.tInfo;
 
     $('stageBox').innerHTML = `
@@ -626,11 +652,12 @@
           </svg>
           <div class="ring-center">${target.enemy ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : silhouetteHtml(target.def.shape)}</div>
         </div>
+        <div class="cap-pace" id="capPaceTxt"></div>
         <div class="stab-bar"><i id="stabFill" style="width:100%;"></i></div>
         <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? '⚔ 反击' : '◎ 谐振锚定（拇指点此）'}</button>
       </div>
     `;
-    paintRing();
+    paintRing(); paintPace();
     window.BistroAudio.tapPad($('triggerPad'), pressCapture, true);
     $('triggerPad').onpointerdown = e => {
       if (!e.isPrimary || e.button !== 0) return;
@@ -664,8 +691,10 @@
         return;
       }
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      capAngle = (capAngle + capDir * t.speed * (1 + capHits * 0.14) * 115 * dt + 360) % 360;
-      paintRing();
+      const turn = t.speed * (1 + capHits * 0.14) * 115 * dt;
+      capAngle = (capAngle + capDir * turn + 360) % 360;
+      capTravel += turn;
+      paintRing(); paintPace();
       capRaf = requestAnimationFrame(loop);
     }
     capRaf = requestAnimationFrame(loop);
@@ -682,18 +711,21 @@
     capHoldUntil = performance.now() + 115;
     $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff5353');
     if (hit) {
+      capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
       capHits++; capCombo++; capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       cue('hit'); impact(22);
       $('capHitsTxt').textContent = `${capHits}/${t.hits}`;
       $('capComboTxt').textContent = `×${capCombo}`;
     } else {
+      capMissed = true;
       capCombo = 0; capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([35, 25, 35], true);
       $('stabFill').style.width = capStab + '%';
       $('stabFill').style.background = capStab < 40 ? 'var(--rose)' : 'var(--amber)';
       $('capComboTxt').textContent = '×0';
     }
+    paintPace();
   }
 
   window.addEventListener('keydown', e => {
@@ -840,10 +872,11 @@
     const def = target.def, t = target.tInfo;
     cue('loot'); impact([30, 35, 65]);
 
-    const mainQty = def.cat === 'junk' ? 1 : (def.isSeasoning ? (1 + Math.floor(Math.random() * 2)) : (1 + Math.floor(Math.random() * 3)));
+    const pace = capturePace();
+    const mainQty = paceQty(pace, def.cat === 'junk' ? 1 : def.isSeasoning ? 2 : 3);
     const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning);
     const bonusId = seasKeys[Math.floor(Math.random() * seasKeys.length)];
-    const bonusQty = 1 + Math.floor(Math.random() * 3);
+    const bonusQty = paceQty(pace, 3);
 
     markDiscoveredItem(target.itemId);
     markDiscoveredItem(bonusId);
@@ -863,7 +896,7 @@
     $('stageBox').innerHTML = `
       <div class="loot-card" style="--rc:${t.color}">
         <div class="loot-head">
-          <div class="loot-title">${t.name} · 捕获成功！ (+${xpGain} 探索经验)</div>
+          <div class="loot-title">${t.name} · 捕获成功！ (+${xpGain} 探索经验)<br><span style="font-size:13px;color:${PACE[pace][1]}">${PACE[pace][0]}</span></div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
         ${foundUR ? `<div class="ur-banner">🌟 领悟传说 UR 菜谱：${foundUR.name}</div>` : ''}
@@ -1108,10 +1141,32 @@
     toast(overflowed ? `已自动整理，${overflowed} 份放不下` : '已完成合并叠放与自动整理');
   }
 
+  // ---- Item filter shared by the bag and the lab ----
+  const FILTER_CATS = [['', '全部'], ['meat', '肉类'], ['sea', '水产'], ['plant', '菌植'], ['season', '调味'], ['junk', '杂物']];
+  const bagFilter = { cat: '', tier: '' }, labFilter = { cat: '', tier: '' };
+  const passes = (f, def, anyCat = false) => (anyCat || !f.cat || def.cat === f.cat) && (f.tier === '' || def.tier === f.tier);
+  const filtering = f => f.cat !== '' || f.tier !== '';
+  function renderFilter(root, f, redraw, note = '') {
+    const tiers = [['', '全部'], ...['灰', '青', '蓝', '金', '红', '紫'].map((name, i) => [i, name])];
+    const row = (key, list) => `<div class="filter-row">${list.map(([v, name]) =>
+      `<button class="${f[key] === v ? 'on' : ''}" aria-pressed="${f[key] === v}" data-fkey="${key}" data-fval="${v}"${key === 'tier' && v !== '' ? ` style="--fc:${D.TIERS[v].color}"` : ''}>${name}</button>`).join('')}</div>`;
+    root.innerHTML = row('cat', FILTER_CATS) + row('tier', tiers) + (note && `<div class="filter-note">${note}</div>`);
+    root.querySelectorAll('[data-fkey]').forEach(b => {
+      b.onclick = () => {
+        const { fkey, fval } = b.dataset;
+        f[fkey] = fkey === 'tier' && fval !== '' ? Number(fval) : fval;
+        redraw();
+      };
+    });
+  }
+
   function renderBag() {
     const bb = $('boxBar');
+    const hits = bx => bx.filter(it => passes(bagFilter, D.ITEMS[it.id])).reduce((n, it) => n + (it.count || 1), 0);
+    renderFilter($('bagFilter'), bagFilter, renderBag, filtering(bagFilter)
+      ? `全部收纳箱共 ${state.boxes.reduce((n, bx) => n + hits(bx), 0)} 份符合，其他素材变暗` : '');
     let barHtml = state.boxes.map((bx, i) => `
-      <button class="pill-btn ${i === state.activeBox ? 'on' : ''}" data-box="${i}">箱 #${i + 1} (${usedCells(bx)}/36)</button>
+      <button class="pill-btn ${i === state.activeBox ? 'on' : ''}" data-box="${i}">箱 #${i + 1} (${filtering(bagFilter) ? '符合 ' + hits(bx) : usedCells(bx) + '/36'})</button>
     `).join('');
     if (state.boxes.length < BOX_UNLOCK_COSTS.length) {
       const cost = BOX_UNLOCK_COSTS[state.boxes.length];
@@ -1195,11 +1250,11 @@
     for (const it of box) {
       if (it.uid === ignoreUid) continue;
       const def = D.ITEMS[it.id], ti = D.TIERS[def.tier];
-      const isSel = it.uid === selectedUid;
+      const isSel = it.uid === selectedUid, out = !isSel && !passes(bagFilter, def) ? ' filtered-out' : '';
       let sumX = 0, sumY = 0, maxX = -1, minY = 99;
       for (const [dx, dy] of it.shape) {
         const blk = document.createElement('div');
-        blk.className = 'item-block' + (isSel ? ' sel' : '');
+        blk.className = 'item-block' + (isSel ? ' sel' : '') + out;
         blk.style.setProperty('--rc', ti.color);
         blk.style.left = `calc(${(it.x + dx) * cellPct}% + 1.5px)`;
         blk.style.top = `calc(${(it.y + dy) * cellPct}% + 1.5px)`;
@@ -1211,7 +1266,7 @@
         if (it.y + dy < minY) minY = it.y + dy;
       }
       const ico = document.createElement('div');
-      ico.className = 'item-icon-center'; ico.textContent = def.ico;
+      ico.className = 'item-icon-center' + out; ico.textContent = def.ico;
       ico.style.left = `${(sumX / it.shape.length) * cellPct}%`;
       ico.style.top = `${(sumY / it.shape.length) * cellPct}%`;
       ico.style.transform = 'translate(-50%, -50%)';
@@ -1220,7 +1275,7 @@
 
       if ((it.count || 1) > 1) {
         const bdg = document.createElement('div');
-        bdg.className = 'item-count-badge'; bdg.style.setProperty('--rc', ti.color);
+        bdg.className = 'item-count-badge' + out; bdg.style.setProperty('--rc', ti.color);
         bdg.style.left = `calc(${(maxX + 1) * cellPct}% - 2px)`;
         bdg.style.top = `calc(${minY * cellPct}% + 2px)`;
         bdg.textContent = `×${it.count}`;
@@ -1347,6 +1402,8 @@
     $('shopUtensilsPane').style.display = activeShopTab === 'utensils' ? 'block' : 'none';
     $('shopFurniturePane').style.display = activeShopTab === 'furniture' ? 'block' : 'none';
     $('shopVaultPane').style.display = activeShopTab === 'vault' ? 'block' : 'none';
+    $('shopWallsPane').style.display = activeShopTab === 'walls' ? 'block' : 'none';
+    if (activeShopTab === 'walls') renderWallShop();
 
     const ul = $('utensilList'); ul.innerHTML = '';
     D.UTENSILS.forEach(u => {
@@ -1422,6 +1479,50 @@
     w.innerHTML = entries.length
       ? entries.map(([k, c]) => `<span class="pill-btn">${D.ITEMS[k].ico} ${D.ITEMS[k].name} ×${c}</span>`).join('')
       : `<span style="color:var(--muted);font-size:14px;">仓库空空，去 AR 探索采集或点击「补充试玩素材」。</span>`;
+  }
+
+  // ---- Wall shop: looks are owned once, decorations are hung in layout mode ----
+  const wallIcon = f => {
+    const i = D.WALL_ITEMS.indexOf(f);
+    return `<span aria-hidden="true" class="game-sprite wallart" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 50}%"></span>`;
+  };
+  function renderWallShop() {
+    const w = state.walls, pane = $('shopWallsPane');
+    const has = x => !x.cost || w.owned.includes(x.id);
+    const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${list.map(x => `
+      <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
+        ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? '使用中' : has(x) ? '已拥有' : x.cost + ' 金币'}</small></button>`).join('')}</div>`;
+    pane.innerHTML = group('base', '墙面材质', D.WALL_BASES) + group('paper', '壁纸（贴在材质上半部）', D.WALL_PAPERS) + group('color', '颜色（有壁纸时染壁纸）', D.WALL_COLORS) + `
+      <div class="sub-head">窗户与挂饰</div>
+      <div class="card-list">${D.WALL_ITEMS.filter(f => !f.soon).map(f => `
+        <div class="card-row">
+          <div class="rec-ico">${wallIcon(f)}</div>
+          <div class="rec-info">
+            <div class="rec-title">${f.name}</div>
+            <div class="rec-desc">占 ${f.wide} 段墙 · 库存 ${w.inv[f.id] || 0} · 已挂 ${w.items.filter(n => n.id === f.id).length}</div>
+          </div>
+          <button class="craft-btn" data-wbuy="${f.id}" ${state.gold >= f.cost ? '' : 'disabled'}>${f.cost}🪙</button>
+        </div>`).join('')}</div>`;
+    pane.querySelectorAll('[data-wkey]').forEach(b => {
+      b.onclick = () => {
+        const { wkey, wid } = b.dataset, x = { base: D.WALL_BASES, paper: D.WALL_PAPERS, color: D.WALL_COLORS }[wkey].find(v => v.id === wid);
+        if (!has(x)) {
+          if (state.gold < x.cost) { toast('金币不足'); return; }
+          state.gold -= x.cost; w.owned.push(x.id); cue('make');
+        }
+        w[wkey] = x.id;
+        saveState(); updateHUD(); renderWallShop();
+      };
+    });
+    pane.querySelectorAll('[data-wbuy]').forEach(b => {
+      b.onclick = () => {
+        const f = D.WALL_ITEMS.find(x => x.id === b.dataset.wbuy);
+        if (state.gold < f.cost) { toast('金币不足'); return; }
+        state.gold -= f.cost; w.inv[f.id] = (w.inv[f.id] || 0) + 1;
+        cue('make'); saveState(); updateHUD(); renderWallShop();
+        toast(`已购买 ${f.name}，到「布置餐厅」点墙面挂上`);
+      };
+    });
   }
 
   // ---- Cooking Lab ----
@@ -1500,6 +1601,9 @@
   function renderLabStep(root) {
     const d = lab.stepDraft;
     const pool = getAvailableWarehousePool();
+    // Chosen items stay visible, whatever the filter hides.
+    const shown = (list, chosen, anyCat) => list.filter(x => chosen('vault', x.id) || passes(labFilter, x.def, anyCat));
+    const none = (list, prods) => list.length || prods.length ? '' : '<span class="filter-note">没有符合筛选的素材</span>';
     const prevProds = lab.products;
     const methods = getUnlockedMethods();
     const activeM = findMethodByKey(d.methodKey);
@@ -1518,34 +1622,38 @@
         </div>
         <div style="font-size:12px;color:var(--muted);margin-top:4px;">仅显示已传送进仓库的素材（收纳箱需先传送）</div>
 
+        <div class="filter-bar" id="labFilter"></div>
         <div class="sub-head">1. 主材料（必选 1 项 · 可导入前步产物）</div>
         <div class="chip-pool" id="poolMain">
           ${prevProds.map(p => `<button class="mat-chip prev ${isSelectedMain('prod',p.baseId,p.uid)?'sel':''}" data-src="prod" data-id="${p.baseId}" data-uid="${p.uid}">[产物] ${p.ico}${p.name}</button>`).join('')}
-          ${pool.map(x => {
+          ${shown(pool, isSelectedMain).map(x => {
             const sel = isSelectedMain('vault', x.id);
             const rem = getRemainingVaultCount(x.id);
             return `<button class="mat-chip ${sel?'sel':''}" data-src="vault" data-id="${x.id}" ${(!sel && rem<=0)?'disabled style="opacity:0.4;"':''}>${x.def.ico}${x.def.name}×${rem}</button>`;
           }).join('')}
+          ${none(shown(pool, isSelectedMain), prevProds)}
         </div>
 
         <div class="sub-head">2. 辅助材料（最多 6 种 · 一同烹饪 · 已选 ${d.aux.length}/6）</div>
         <div class="chip-pool" id="poolAux">
           ${prevProds.map(p => `<button class="mat-chip prev ${hasAux('prod',p.baseId,p.uid)?'aux-sel':''}" data-src="prod" data-id="${p.baseId}" data-uid="${p.uid}">[产物] ${p.ico}${p.name}</button>`).join('')}
-          ${pool.map(x => {
+          ${shown(pool, hasAux).map(x => {
             const sel = hasAux('vault', x.id);
             const rem = getRemainingVaultCount(x.id);
             return `<button class="mat-chip ${sel?'aux-sel':''}" data-src="vault" data-id="${x.id}" ${(!sel && rem<=0)?'disabled style="opacity:0.4;"':''}>${x.def.ico}${x.def.name}×${rem}</button>`;
           }).join('')}
+          ${none(shown(pool, hasAux), prevProds)}
         </div>
 
         <div class="sub-head">3. 调味材料（无限种 · 仅液体/粉粒 · 一同烹饪）</div>
         <div class="chip-pool" id="poolSeas">
           ${prevProds.filter(p => p.isSeasoning || p.isLiquid).map(p => `<button class="mat-chip prev ${hasSeas('prod',p.baseId,p.uid)?'seas-sel':''}" data-src="prod" data-id="${p.baseId}" data-uid="${p.uid}">[产物] ${p.ico}${p.name}</button>`).join('')}
-          ${pool.filter(x => x.def.isSeasoning).map(x => {
+          ${shown(pool.filter(x => x.def.isSeasoning), hasSeas, true).map(x => {
             const sel = hasSeas('vault', x.id);
             const rem = getRemainingVaultCount(x.id);
             return `<button class="mat-chip ${sel?'seas-sel':''}" data-src="vault" data-id="${x.id}" ${(!sel && rem<=0)?'disabled style="opacity:0.4;"':''}>${x.def.ico}${x.def.name}×${rem}</button>`;
           }).join('')}
+          ${none(shown(pool.filter(x => x.def.isSeasoning), hasSeas, true), prevProds.filter(p => p.isSeasoning || p.isLiquid))}
         </div>
       </div>
 
@@ -1563,6 +1671,7 @@
     `;
 
     $('btnAbortLab').onclick = () => { lab = resetLabState(); renderLab(); };
+    renderFilter($('labFilter'), labFilter, renderLab);
 
     root.querySelectorAll('#poolMain .mat-chip').forEach(b => {
       b.onclick = () => {
@@ -2099,7 +2208,16 @@
 
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
-    pane.innerHTML = `<div class="card-list">` + Object.entries(D.UPGRADES).map(([key, u]) => {
+    const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1];
+    pane.innerHTML = `<div class="card-list">
+        <div class="card-row ${next ? '' : 'done'}">
+          <div class="rec-ico">🏗️</div>
+          <div class="rec-info">
+            <div class="rec-title">扩建店面 <span style="color:var(--amber);">${now.cols} × ${now.rows}</span></div>
+            <div class="rec-desc">可摆放 ${now.cols * now.rows} 格${next ? ` → ${next.cols} × ${next.rows}，共 ${next.cols * next.rows} 格` : ''}</div>
+          </div>
+          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${next && state.gold >= next.cost ? '' : 'disabled'}>${next ? `${next.cost}🪙 扩建` : '已满级'}</button>
+        </div>` + Object.entries(D.UPGRADES).map(([key, u]) => {
       const lv = state.upgrades[key];
       const isMax = lv >= u.max;
       const exp = key === 'decor' ? lv : (lv - 1);
@@ -2119,6 +2237,14 @@
       `;
     }).join('') + `</div>`;
 
+    $('btnExpand').onclick = () => {
+      if (!next || state.gold < next.cost) return;
+      state.gold -= next.cost;
+      state.floor += 1;
+      cue('upgrade'); advanceDailyQuest('upgrade_any', 1);
+      saveState(); updateHUD(); renderRestaurantUpgrades();
+      toast(`店面扩建到 ${next.cols} × ${next.rows}` + (next.cols + next.rows > 14 ? '，可拖动画面查看' : ''));
+    };
     pane.querySelectorAll('[data-upg]').forEach(b => {
       b.onclick = () => {
         const key = b.dataset.upg, u = D.UPGRADES[key], lv = state.upgrades[key];
@@ -2265,13 +2391,15 @@
     if (!editMode) { pal.style.display = 'none'; return; }
     pal.style.display = 'flex';
     const invEntries = Object.entries(state.furnitureInv).filter(([, c]) => c > 0);
+    const wallEntries = D.WALL_ITEMS.filter(f => state.walls.inv[f.id] > 0);
     if (!selectedFurnId && invEntries.length) selectedFurnId = invEntries[0][0];
-    pal.innerHTML = `<span style="font-size:12px;color:var(--amber);white-space:nowrap;">点格子放置/点家具收回：</span>` +
-      (invEntries.length ? invEntries.map(([id, cnt]) => {
+    pal.innerHTML = `<span style="font-size:12px;color:var(--amber);white-space:nowrap;">家具点地面，挂饰点墙面，再点一次收回：</span>` +
+      (invEntries.length || wallEntries.length ? invEntries.map(([id, cnt]) => {
         const f = D.FURNITURE.find(x => x.id === id);
         if (!f) return '';
         return `<button class="pill-btn ${selectedFurnId === id ? 'on' : ''}" data-lf="${id}" style="min-height:30px;padding:4px 9px;font-size:12px;">${furnitureIcon(f)}${f.name}×${cnt}</button>`;
-      }).join('') : `<span style="font-size:12px;color:var(--muted);">无闲置家具，去「工坊→制作家具」或点已放家具收回</span>`);
+      }).join('') + wallEntries.map(f => `<button class="pill-btn ${selectedFurnId === f.id ? 'on' : ''}" data-lf="${f.id}" style="min-height:30px;padding:4px 9px;font-size:12px;">${wallIcon(f)}${f.name}×${state.walls.inv[f.id]}</button>`).join('')
+      : `<span style="font-size:12px;color:var(--muted);">没有闲置家具或挂饰，去「工坊」制作或购买</span>`);
     pal.querySelectorAll('[data-lf]').forEach(b => {
       b.onclick = () => { selectedFurnId = b.dataset.lf; renderLayoutPalette(); };
     });
@@ -2293,6 +2421,28 @@
     state.layout.push({ uid: state.nextUid++, id: selectedFurnId, x: gx, y: gy });
     advanceDailyQuest('place_furniture', 1);
     saveState(); renderLayoutPalette(); toast('已摆放家具！');
+  }
+
+  function onRestaurantWallClick(side, slot) {
+    if (!editMode) return;
+    const w = state.walls, floor = D.FLOORS[state.floor], length = side === 'R' ? floor.cols : floor.rows;
+    const wide = id => D.WALL_ITEMS.find(x => x.id === id).wide;
+    const at = s => w.items.findIndex(n => n.side === side && s >= n.slot && s < n.slot + wide(n.id));
+    const hit = at(slot);
+    if (hit >= 0) {
+      const [gone] = w.items.splice(hit, 1);
+      w.inv[gone.id] = (w.inv[gone.id] || 0) + 1; selectedFurnId = gone.id;
+      saveState(); renderLayoutPalette(); toast('已收回挂饰到库存');
+      return;
+    }
+    if (!(w.inv[selectedFurnId] > 0)) { toast('请先选择库存中的窗户或挂饰'); return; }
+    // A wide item may also start one section earlier.
+    const free = s => s >= 0 && s + wide(selectedFurnId) <= length && Array.from({ length: wide(selectedFurnId) }, (_, i) => at(s + i)).every(i => i < 0);
+    const start = free(slot) ? slot : wide(selectedFurnId) > 1 && free(slot - 1) ? slot - 1 : -1;
+    if (start < 0) { toast('这里宽度不够，需要相邻 2 段空墙'); return; }
+    w.inv[selectedFurnId] -= 1;
+    w.items.push({ id: selectedFurnId, side, slot: start });
+    saveState(); renderLayoutPalette(); toast('已挂上！');
   }
 
   // ---- Global Timers & HUD ----
@@ -2632,11 +2782,13 @@
       restRenderer = P.createRestaurantRenderer($('restCanvas'), () => ({
         editMode,
         layout: state.layout,
+        floor: D.FLOORS[state.floor],
         furnitureMap: furnMap,
         seats: state.seats,
         deliveringSeatIdx: state.seats.findIndex(s => s && s.phase === 'delivering'),
+        walls: state.walls,
         popups: seatPopups
-      }), onRestaurantTileClick);
+      }), onRestaurantTileClick, onRestaurantWallClick);
     }
   }
   $('btnEnterGame').onclick = () => {

@@ -37,7 +37,7 @@ function boot(save) {
   });
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, start: startRestaurantView };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, start: startRestaurantView, upgrades: renderRestaurantUpgrades, shop: renderWallShop, select: id => { selectedFurnId = id; } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -54,7 +54,7 @@ const stock = st => {
 
 (async () => {
   // Tap geometry, and routes that never cross furniture.
-  const { px, tileAt, route, COLS, ROWS } = boot().S;
+  const { px, tileAt, route } = boot().S, COLS = 8, ROWS = 6;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) for (const [u, v] of [[.5, .5], [.05, .05], [.95, .05], [.05, .95], [.95, .95]]) {
     const p = px(x + u, y + v);
     assert.equal(tileAt(p.x, p.y).join(), [x, y].join());
@@ -75,13 +75,15 @@ const stock = st => {
   const g = boot(); stock(g.state);
   await g.open();
   let bowls = 0, least = 99, back = 0, left = 0;
-  const doorOnly = calls => calls.filter(x => x[0] === 'people.png').forEach(x => {
+  const doorOnlyAt = (game, cols, rows) => calls => calls.filter(x => x[0] === 'people.png').forEach(x => {
     // Undo the projection. Strips just outside the floor may only be crossed at the door.
-    const u = (x.at[0] - 334) / 50, v = (x.at[1] - 4 - 505) / 25, gx = (u + v) / 2, gy = (v - u) / 2;
-    assert(!(gx < 8 && gy > 6.05 && gy < 6.8), 'walked through the front-left edge at ' + gx);
-    if (gx > 8.05 && gx < 8.8 && gy < 6) assert(Math.abs(gy - 3.5) < .1, 'walked through the front-right edge at ' + gy);
-    if (Math.abs(gy - 6.95) < .02 && gx > 0 && gx < 8) left++;
+    const o = game.S.px(0, 0), u = (x.at[0] - o.x) / 50, v = (x.at[1] - 4 - o.y) / 25, gx = (u + v) / 2, gy = (v - u) / 2, door = Math.floor(rows / 2) + .5;
+    assert(!(gx < cols && gy > rows + .05 && gy < rows + .8), 'walked through the front-left edge at ' + gx);
+    if (gx > cols + .05 && gx < cols + .8 && gy < rows) assert(Math.abs(gy - door) < .1, 'walked through the front-right edge at ' + gy);
+    if (Math.abs(gy - rows - .95) < .02 && gx > 0 && gx < cols) left++;
   });
+  const doorOnly = doorOnlyAt(g, 4, 3);
+  assert.equal(g.state.floor, 0); assert.equal(g.state.layout.every(n => n.x < 4 && n.y < 3), true);
   g.run(240, calls => {
     doorOnly(calls);
     if (items(calls).includes(18)) bowls++;
@@ -93,6 +95,64 @@ const stock = st => {
   assert(orders.length > 500 && orders.every(x => x === '来份「d」！'), 'guests call out the dish');
   assert(left > 100, 'guests also arrive from the left pavement');
 
+  // Every floor size, grown in place through the real button while the diner is open.
+  const e = boot(); stock(e.state); e.state.upgrades.seats = 6; e.state.gold = 1e7;
+  await e.open(); e.run(20);
+  const kept = JSON.stringify(e.state.layout);
+  for (let i = 1; i < e.D.FLOORS.length; i++) {
+    const { cols, rows, cost } = e.D.FLOORS[i], was = e.state.gold, prev = e.D.FLOORS[i - 1];
+    assert(cost > prev.cost && cols + rows === prev.cols + prev.rows + 1);
+    e.upgrades(); e.get('btnExpand').onclick();
+    assert.equal(e.state.gold, was - cost); assert.equal(e.state.floor, i); assert.equal(JSON.stringify(e.state.layout), kept);
+    e.run(25, doorOnlyAt(e, cols, rows));
+    assert.equal(e.S.tileAt(e.S.px(cols - .5, rows - .5).x, e.S.px(cols - .5, rows - .5).y).join(), [cols - 1, rows - 1].join());
+    assert.equal(e.S.tileAt(e.S.px(cols + .5, 1).x, e.S.px(cols + .5, 1).y), null);
+  }
+  e.upgrades(); assert(e.get('restUpgPane').innerHTML.includes('已满级'));
+  // The largest floor is wider than the view: drag reaches both far corners, a drag never places furniture, and taps still match.
+  const canvas = e.get('restCanvas'), at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1 });
+  e.get('btnEditLayout').onclick(); e.state.furnitureInv = { f_scrap_table: 5 }; e.frames(2);
+  for (const [dir, tile] of [[1, [0, 8]], [-1, [11, 0]]]) {
+    const count = e.state.layout.length;
+    canvas.on.pointerdown(at(195, 300)); canvas.on.pointermove(at(195 + dir * 400, 300)); canvas.on.pointerup(at(195 + dir * 400, 300)); e.frames(1);
+    assert.equal(e.state.layout.length, count);
+    const p = e.S.px(tile[0] + .5, tile[1] + .5), x = (p.x + dir * (12 + 9) * 25 + dir * 60 - dir * 384) * 390 / 768;
+    assert(x > 0 && x < 390, 'corner reachable ' + x);
+    canvas.on.pointerdown(at(x, p.y * 585 / 1152)); canvas.on.pointerup(at(x, p.y * 585 / 1152));
+    assert.equal([e.state.layout.at(-1).x, e.state.layout.at(-1).y].join(), tile.join());
+  }
+
+  // Walls: every look paints on every floor size, decorations hang, block and return through real taps.
+  const w = boot(); await w.open(); w.state.gold = 1e6; w.state.floor = 14; w.frames(1);
+  for (const base of w.D.WALL_BASES) for (const paper of w.D.WALL_PAPERS) for (const color of w.D.WALL_COLORS) {
+    Object.assign(w.state.walls, { base: base.id, paper: paper.id, color: color.id }); w.frames(1);
+  }
+  for (let i = 0; i < 15; i++) { w.state.floor = i; w.frames(1); }
+  w.shop();
+  const buy = key => { const list = []; w.get('shopWallsPane').querySelectorAll = sel => sel === (key.wbuy ? '[data-wbuy]' : '[data-wkey]') ? list : []; const b = { dataset: key }; list.push(b); w.shop(); b.onclick(); };
+  w.state.walls = { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [] };
+  let purse = w.state.gold = 5000;
+  buy({ wkey: 'base', wid: 'wood' }); assert.equal(w.state.gold, purse -= 3000); assert.equal(w.state.walls.base, 'wood');
+  buy({ wkey: 'base', wid: 'salvage' }); buy({ wkey: 'base', wid: 'wood' }); assert.equal(w.state.gold, purse);   // owned looks switch for free
+  buy({ wkey: 'paper', wid: 'star' }); assert.equal(w.state.walls.paper, 'none'); assert.equal(w.state.gold, purse);
+  buy({ wbuy: 'w_window' }); buy({ wbuy: 'w_lamp' }); assert.equal(w.state.gold, purse - 1000);
+  w.state.floor = 0; w.frames(1);
+  const view2 = w.get('restCanvas'), wall = (side, slot) => {
+    const o = w.S.px(side === 'R' ? slot + .5 : 0, side === 'R' ? 0 : slot + .5), z = 1.3;   // 4 x 3 is shown at 1.3x
+    const e = { clientX: ((o.x - 384) * z + 384) * 390 / 768, clientY: ((o.y - 95 - 680) * z + 680) * 585 / 1152 };
+    view2.on.pointerdown(e); view2.on.pointerup(e);
+  };
+  const hung = () => w.state.walls.items.map(n => n.id + n.side + n.slot).join();
+  wall('R', 0); assert.equal(hung(), '');                        // nothing happens outside layout mode
+  w.get('btnEditLayout').onclick(); w.select('w_window');
+  wall('R', 3); assert.equal(hung(), 'w_windowR2');              // a wide window slides back to fit the last two sections
+  w.select('w_lamp'); wall('L', 1); wall('L', 1); wall('L', 2); assert.equal(hung(), 'w_windowR2,w_lampL2');
+  const tiles = w.state.layout.length; w.select('w_window'); wall('R', 2); assert.equal(hung(), 'w_lampL2'); assert.equal(w.state.walls.inv.w_window, 1);
+  assert.equal(w.state.layout.length, tiles);
+  const bad = boot({ walls: { base: 'x', items: [{ id: 'nope', side: 'R', slot: 0 }], inv: null } });
+  assert.equal(bad.state.walls.base, 'salvage'); assert.equal(bad.state.walls.items.length, 0);
+  await bad.open(); bad.run(3);
+
   const n = boot(); stock(n.state); n.state.dishes[0].name = '【UR】' + '很长的菜名'.repeat(5);
   await n.open(); n.run(20);
   const long = n.said.find(x => x.startsWith('来份'));
@@ -100,6 +160,7 @@ const stock = st => {
 
   // Every piece of furniture has its own drawing, in every tile, through the real tap handler.
   const f = boot(); await f.open();
+  f.state.floor = 7;
   f.state.layout = f.D.FURNITURE.map((d, i) => ({ uid: i, id: d.id, x: i % 8, y: Math.floor(i / 8) }));
   f.frames(2);
   assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.length);
@@ -107,7 +168,7 @@ const stock = st => {
   f.get('btnEditLayout').onclick(); f.frames(1);
   const view = f.get('restCanvas');
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-    const p = px(x + .5, y + .5), e = { clientX: p.x * 390 / 768, clientY: p.y * 585 / 1152 };
+    const p = f.S.px(x + .5, y + .5), e = { clientX: p.x * 390 / 768, clientY: p.y * 585 / 1152 };
     view.on.pointerdown(e); view.on.pointerup(e);
     assert.equal(f.state.layout.length, y * COLS + x + 1);
     assert.equal([f.state.layout.at(-1).x, f.state.layout.at(-1).y].join(), [x, y].join());
@@ -118,11 +179,13 @@ const stock = st => {
 
   // An old save with guests mid-meal, then furniture removed while they sit.
   const seat = phase => ({ custName: 'x', phase, elapsed: 0, price: 10, edibleStars: 1, darkStars: 0, patienceLeft: 50, patienceMax: 100, cookDuration: 3, deliverDuration: 2, eatDuration: 30 });
-  const o = boot({ seats: [seat('eating'), seat('delivering'), null, null, null, null, null, null] });
+  const o = boot({ layout: [['f_scrap_table', 2, 3], ['f_scrap_table', 5, 3], ['f_barrel_stove', 3, 1]].map(([id, x, y], uid) => ({ uid, id, x, y })), seats: [seat('eating'), seat('delivering'), null, null, null, null, null, null] });
+  assert.equal(o.D.FLOORS[o.state.floor].cols + 'x' + o.D.FLOORS[o.state.floor].rows, '6x4');   // smallest floor that holds the old layout
+  const old = doorOnlyAt(o, 6, 4);
   stock(o.state); await o.open(); o.run(8);
-  o.state.layout.splice(0, 1); o.run(30, doorOnly);
-  for (let i = 0; i < 40; i++) { o.state.layout.push({ uid: 900 + i, id: 'f_scrap_table', x: i % 5, y: 5 }); o.run(2, doorOnly); o.state.layout.pop(); o.run(1, doorOnly); }
+  o.state.layout.splice(0, 1); o.run(30, old);
+  for (let i = 0; i < 40; i++) { o.state.layout.push({ uid: 900 + i, id: 'f_scrap_table', x: i % 5, y: 3 }); o.run(2, old); o.state.layout.pop(); o.run(1, old); }
   o.state.layout.length = 0; o.run(10);
   assert(html.includes('./iso-scene.js?v='));
-  console.log('Scene passed: 240 tap points,', free, 'routes, 18 items, service, full floor, old save');
+  console.log('Scene passed: 240 tap points,', free, 'routes, 18 items, 15 floor sizes, walls, drag, service, full floor, old save');
 })().catch(e => { console.error(e); process.exitCode = 1; });

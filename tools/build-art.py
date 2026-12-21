@@ -140,54 +140,91 @@ def interface():
         app.resize((px, px), Image.LANCZOS).save(ROOT / f'icon-{px}.png', optimize=True)
 
 
+def strips():
+    """Both walls of the painted diner, unwrapped flat: 100 x 382 px per tile."""
+    bg = Image.open(source('bg')).convert('RGB')
+    k, high = bg.width / 768, 191
+    at = lambda gx, gy, dz: ((334 + (gx - gy) * 50) * k, (505 + (gx + gy) * 25 - dz) * k)
+
+    def strip(a, b, tiles):
+        w, h = tiles * 100, high * 2
+        (x0, y0), (x1, y1), (x2, y2) = at(*a, high), at(*b, high), at(*a, 0)
+        flat = bg.transform((w, h), Image.Transform.AFFINE, ((x1 - x0) / w, (x2 - x0) / h, x0, (y1 - y0) / w, (y2 - y0) / h, y0), Image.BICUBIC)
+        return np.asarray(flat).astype(float)
+
+    return strip((0, 6), (0, 0), 6), strip((0, 0), (8, 0), 8)
+
+
+def painted_wall_items():
+    # Until the decoration sheet exists: the two windows and the neon sign already painted on the walls.
+    left, right = strips()
+
+    def window(img, box):
+        x0, y0, x1, y1 = box
+        mask = Image.new('L', ((x1 - x0) * 4, (y1 - y0) * 4))
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, mask.width - 1, mask.height - 1), 26 * 4, fill=255)
+        return np.dstack([img[y0:y1, x0:x1], np.asarray(mask.resize((x1 - x0, y1 - y0), Image.LANCZOS))]).clip(0, 255).astype(np.uint8)
+
+    neon = left[92:300, 402:578]
+    wall = np.median(left[300:360, 440:490].reshape(-1, 3), 0)
+    alpha = np.clip((np.abs(neon - wall).max(2) - 26) / 46, 0, 1)
+    solid = nd.binary_fill_holes(nd.binary_closing(alpha > .5, iterations=2))
+    alpha = np.maximum(alpha, nd.gaussian_filter(solid.astype(float), .8) * (np.indices(solid.shape)[0] > 88))
+    return {0: window(right, (511, 111, 684, 266)), 2: window(left, (137, 134, 310, 252)), 7: np.dstack([neon, alpha * 255]).clip(0, 255).astype(np.uint8)}
+
+
+def wall_items():
+    # Order: data.js WALL_ITEMS. Flat front views, centred, wide items fill the cell width.
+    cell, atlas = 200, Image.new('RGBA', (200 * 4, 200 * 3))
+    for n, f in enumerate(cells('wallart', 4, 3, False)) if source('wallart') else painted_wall_items().items():
+        im = fitted(f, cell - 8)
+        atlas.alpha_composite(im, (n % 4 * cell + (cell - im.width) // 2, n // 4 * cell + (cell - im.height) // 2))
+    save(atlas, 'wallart.png')
+
+
+def plate():
+    if source('plate'):
+        return Image.open(source('plate')).convert('RGB')
+    # Until the empty plate exists: cover the painted diner and road with sand blended from both sides, row by row.
+    bg = np.asarray(Image.open(source('bg')).convert('RGB').resize((768, 1152), Image.LANCZOS)).astype(float)
+    mask = Image.new('L', (768, 1152))
+    ImageDraw.Draw(mask).polygon([(20, 455), (334, 306), (752, 508), (768, 640), (768, 950), (434, 1118), (0, 900), (0, 640), (20, 620)], fill=255)
+    hole = nd.binary_dilation(np.asarray(mask) > 0, iterations=4)
+    sand, deep = np.array([236., 172, 104]), np.array([224., 154, 90])
+    out = bg.copy()
+    for y in range(1152):
+        xs = np.where(hole[y])[0]
+        if not len(xs):
+            continue
+        a, b = xs[0], xs[-1]
+        t = np.clip((y - 330) / 600, 0, 1)
+        base = sand * (1 - t) + deep * t
+        l = bg[y, max(0, a - 14):a].mean(0) if a > 14 else base
+        r = bg[y, b + 1:b + 15].mean(0) if b < 752 else base
+        u = np.linspace(0, 1, b - a + 1)[:, None]
+        near = np.clip(1 - np.minimum(u, 1 - u) * 5, 0, 1)
+        out[y, a:b + 1] = (l * (1 - u) + r * u) * near + base * (1 - near)
+    soft = nd.gaussian_filter(out, (5, 5, 0))
+    blend = nd.gaussian_filter(hole.astype(float), 3)[..., None]
+    return Image.fromarray((soft * blend + bg * (1 - blend)).clip(0, 255).astype(np.uint8))
+
+
 def scene():
-    """Background plus an exact 8 x 6 tile floor painted inside the plain floor area."""
-    w, h, k = 1152, 1728, 2          # output size and drawing oversample
-    z = 1.5 * k                      # drawing pixels per scene unit
-    out = Image.open(source('bg')).convert('RGB').resize((w, h), Image.LANCZOS).convert('RGBA')
-    at = lambda gx, gy: ((334 + (gx - gy) * 50) * z, (505 + (gx + gy) * 25) * z)
-    rng = np.random.default_rng(4)
-
-    def paint(draw):
-        layer = Image.new('RGBA', (w * k, h * k))
-        draw(ImageDraw.Draw(layer))
-        out.alpha_composite(layer.resize((w, h), Image.LANCZOS))
-
-    def floor(d):
-        plates, cracked = {(2, 4), (6, 1), (0, 5)}, {(4, 2), (7, 4), (1, 1), (5, 5)}
-        for gy in range(6):
-            for gx in range(8):
-                q = [at(gx, gy), at(gx + 1, gy), at(gx + 1, gy + 1), at(gx, gy + 1)]
-                base = (110, 174, 164) if (gx + gy) % 2 else (240, 230, 208)
-                if (gx, gy) in plates:
-                    base = (150, 156, 156)
-                d.polygon(q, fill=tuple(int(v + rng.integers(-5, 6)) for v in base) + (255,))
-                d.line(q + q[:1], fill=(94, 78, 70, 120), width=3)
-                if (gx, gy) in plates:
-                    for u, v in ((.14, .14), (.86, .14), (.86, .86), (.14, .86)):
-                        x, y = at(gx + u, gy + v)
-                        d.ellipse((x - 7, y - 4.5, x + 7, y + 4.5), fill=(92, 96, 98, 255))
-                if (gx, gy) in cracked:
-                    pts = [at(gx + .1 + t * .2, gy + .5 + rng.uniform(-.22, .22)) for t in range(5)]
-                    d.line(pts, fill=(104, 84, 74, 190), width=4, joint='curve')
-
-    def mat(d):
-        for x0, x1, col in ((8.42, 9.12, '#c9604a'), (8.52, 9.02, '#efb35c'), (8.6, 8.94, '#c9604a')):
-            e = x0 - 8.42
-            q = [at(x0, 3.0 + e), at(x1, 3.0 + e), at(x1, 4.0 - e), at(x0, 4.0 - e)]
-            d.polygon(q, fill=col)
-            if e == 0:
-                d.line(q + q[:1], fill='#4a2c22', width=6, joint='curve')
-
-    paint(floor)
-    for depth, alpha in ((.5, 22), (.28, 26), (.12, 30)):   # soft shade along both walls
-        paint(lambda d: d.polygon([at(0, 0), at(8, 0), at(8, depth), at(depth, depth), at(depth, 6), at(0, 6)], fill=(70, 40, 40, alpha)))
-    paint(mat)
-    out.convert('RGB').save(OUT / 'town.jpg', quality=85, optimize=True)
+    """Landscape plate, and both walls of the painted diner unwrapped into flat strips (100 px per tile)."""
+    plate().resize((1152, 1728), Image.LANCZOS).save(OUT / 'plate.jpg', quality=85, optimize=True)
+    high = 191
+    left, right = strips()
+    ratio = np.median(right.reshape(-1, 3), 0) / np.median(left.reshape(-1, 3), 0)
+    out = np.zeros((high * 2 * 4, 800, 3))
+    for row, part in enumerate((left, right, left * ratio, right / ratio)):   # last two: relit for the other wall
+        out[row * high * 2:(row + 1) * high * 2, :part.shape[1]] = part
+    print('wall light ratio', ratio.round(2))
+    Image.fromarray(out.clip(0, 255).astype(np.uint8)).save(OUT / 'walls.jpg', quality=88, optimize=True)
 
 
 if __name__ == '__main__':
     people()
     furniture()
     scene()
+    wall_items()
     interface()

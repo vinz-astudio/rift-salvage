@@ -24,6 +24,9 @@ for a in art['assets']:
         c = px[n // a['cols'] * h:(n // a['cols'] + 1) * h, n % a['cols'] * w:(n % a['cols'] + 1) * w]
         r, g, b, al = (c[..., i] for i in range(4))
         solid = al > 200
+        if n not in a.get('filled', [n]):
+            assert not al.any()
+            continue
         name = (a['file'], n)
         assert .06 < solid.mean() < .9, (name, solid.mean())
         assert not al[0].any() and not al[:, 0].any() and not al[:, -1].any(), (name, 'touches the cell edge')
@@ -37,7 +40,7 @@ for a in art['assets']:
         assert sig not in seen, (name, 'duplicate')
         seen.add(sig)
 assert total < 3_000_000, total
-sheet = Image.open(root / 'art/town.jpg').convert('RGBA').resize((1600, 2400))
+sheet = Image.open(root / 'art/plate.jpg').convert('RGBA').resize((1600, 2400))
 y = 0
 for f in ('people.png', 'furn.png', 'icons.png'):
     im = Image.open(root / 'art' / f).convert('RGBA')

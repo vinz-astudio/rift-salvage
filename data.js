@@ -45,6 +45,31 @@
     }
   };
 
+  // Diner floor, step by step. It grows toward the street, so placed furniture never moves.
+  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,4000],[7,5,7000],[8,5,12000],[8,6,20000],[9,6,30000],
+    [9,7,45000],[10,7,65000],[10,8,90000],[11,8,120000],[12,8,160000],[12,9,200000]].map(([cols, rows, cost]) => ({ cols, rows, cost }));
+
+  // Wall looks are bought once. Decorations are bought one by one. None of them changes income.
+  const WALL_BASES = [
+    { id: 'salvage', name: '铁皮拼装', cost: 0 }, { id: 'plaster', name: '灰泥', cost: 1500, color: '#e6d6b8' },
+    { id: 'wood', name: '木板', cost: 3000, color: '#b98558' }, { id: 'brick', name: '红砖', cost: 6000, color: '#b8674c' },
+    { id: 'tile', name: '瓷砖', cost: 10000, color: '#dfe8df' }
+  ];
+  const WALL_PAPERS = [
+    { id: 'none', name: '不贴壁纸', cost: 0 }, { id: 'stripe', name: '竖条纹', cost: 2500 }, { id: 'dot', name: '圆点', cost: 2500 },
+    { id: 'diamond', name: '菱格', cost: 4000 }, { id: 'star', name: '星空', cost: 6000 }
+  ];
+  const WALL_COLORS = [
+    { id: 'plain', name: '原色', cost: 0 }, ...[['cream', '奶油', '#f0dfbd'], ['coral', '珊瑚', '#e58d73'], ['teal', '蓝绿', '#6fb9ad'],
+      ['mustard', '芥黄', '#dcab4f'], ['sage', '灰绿', '#9db58a'], ['navy', '夜蓝', '#4d6385']].map(([id, name, color]) => ({ id, name, color, cost: 500 }))
+  ];
+  // Order matches art/wallart.png. Wide items need two wall sections.
+  const WALL_ITEMS = [
+    ['w_window', '木框亮窗', 600, 2], ['w_porthole', '黄铜舷窗', 500, 1], ['w_buswindow', '巴士车窗', 800, 2], ['w_lamp', '铜管壁灯', 400, 1],
+    ['w_lantern', '琥珀挂灯', 450, 1], ['w_sunset', '断桥落日画', 900, 1], ['w_portrait', '机器人肖像', 900, 1], ['w_neon', '面碗霓虹', 1500, 2],
+    ['w_sign', '餐具铁招牌', 700, 1], ['w_chef', '厨师海报', 300, 1], ['w_rift', '裂隙海报', 300, 1], ['w_clock', '齿轮挂钟', 650, 1]
+  ].map(([id, name, cost, wide], i) => ({ id, name, cost, wide, soon: ![0, 2, 7].includes(i) }));   // soon: artwork pending, not sold yet
+
   const EXPLORE_LEVELS = [
     { lv: 1, xpNeed: 0, licenseCost: 0, probs: [77.5,20,2,.5,0,0], urRate: .005, attack: .05 },
     { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [65,26,7,2,0,0], urRate: .009, attack: .07 },
@@ -552,7 +577,7 @@
 
   global.RIFT_DATA = {
     TIERS, ITEMS, UTENSILS, FURNITURE, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
+    FLOORS, WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getSpecialScanCost, getDefeatLoss, getRepTitle,

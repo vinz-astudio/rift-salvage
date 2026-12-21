@@ -23,9 +23,10 @@ function boot() {
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
       globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
-        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, autoSortBox, renderBag, setBox:(...a)=>{state.boxes[state.activeBox]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[state.activeBox].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
+        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[state.activeBox]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[state.activeBox].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, get candidates(){return candidates},
-        hit: () => { judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); },
+        quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); }, pace: () => capturePace(), spin: d => { capTravel += d; },
+        hit: () => { capTravel = 900; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); },
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
@@ -225,7 +226,52 @@ console.log('Special fees and defeat losses passed');
   t.boxes=[full(),[]];b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,36);
   b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,0);
 }
-console.log('Storage boxes passed');
+{ // Filters: the bag dims and counts, the lab hides, and chosen items stay visible.
+  const b=boot(),t=b.state,seen=[];
+  const shape=id=>b.D.normalizeShape(b.D.ITEMS[id].shape);
+  t.boxes=[[{uid:1,id:'rotten_beef',count:3,x:0,y:0,shape:shape('rotten_beef')}],[{uid:2,id:'rad_fish',count:2,x:0,y:0,shape:shape('rad_fish')},{uid:3,id:'rotten_beef',count:4,x:3,y:3,shape:shape('rotten_beef')}]];
+  t.activeBox=1;t.vault={rotten_beef:5,rad_fish:5,ash_salt:5};
+  const press=(bar,key,val)=>{const btn={dataset:{fkey:key,fval:String(val)}};b.get(bar).querySelectorAll=()=>[btn];b.game.redraw(bar);btn.onclick()};
+  b.c.document.createElement=()=>{const el={style:{setProperty:noop},classList:{add:noop}};seen.push(el);return el};
+  press('bagFilter','cat','meat');
+  seen.length=0;b.game.renderBag();
+  assert(b.get('boxBar').innerHTML.includes('箱 #1 (符合 3)')&&b.get('boxBar').innerHTML.includes('箱 #2 (符合 4)'));
+  assert(b.get('bagFilter').innerHTML.includes('共 7 份符合'));
+  const icons=seen.filter(x=>x.className?.startsWith('item-icon-center'));
+  assert.equal(icons.length,2);assert.equal(icons.filter(x=>x.className.includes('filtered-out')).length,1);
+  press('bagFilter','tier',5);assert(b.get('bagFilter').innerHTML.includes('共 0 份符合'));
+  b.game.step({main:{source:'vault',id:'rad_fish'}});
+  press('labFilter','cat','meat');
+  const html=b.get('labRoot').innerHTML,part=(a,z)=>html.slice(html.indexOf('id="'+a),html.indexOf('id="'+z));
+  assert(part('poolMain','poolAux').includes('rotten_beef')&&part('poolMain','poolAux').includes('rad_fish'));
+  assert(part('poolAux','poolSeas').includes('rotten_beef')&&!part('poolAux','poolSeas').includes('rad_fish'));
+  assert(part('poolSeas','poolMethods').includes('ash_salt')); // seasonings ignore the food type
+  press('labFilter','tier',5);
+  assert(b.get('labRoot').innerHTML.includes('没有符合筛选的素材'));
+}
+{ // Pace: first-lap hits earn extra, a missed tap or one extra lap is normal, repeated laps give the minimum.
+  const b=boot(),t=b.state,q=()=>{const r={};for(const it of [...t.boxes.flat(),...t.staging])r[it.id]=(r[it.id]||0)+it.count;return r};
+  const id='rotten_beef',def=b.D.ITEMS[id],target=()=>({itemId:id,def,tier:0,level:1,tInfo:b.D.TIERS[def.tier]}),n=b.D.TIERS[def.tier].hits;
+  const grab=play=>{t.boxes=[[],[]];t.staging=[];b.game.startCapture(target());play();return q()};
+  const sum=r=>Object.values(r).reduce((x,y)=>x+y,0);
+  for(const luck of [0,.5,.9999]){
+    vm.runInContext('Math.random=()=>'+luck,b.c);
+    const fast=grab(()=>{for(let i=0;i<n;i++){assert.equal(b.game.pace(),'fast');b.game.quick()}});
+    assert.equal(fast[id],4);assert.equal(sum(fast),8);
+    const slow=grab(()=>{for(let i=0;i<n;i++)b.game.hit()});
+    assert.equal(slow[id],1);assert.equal(sum(slow),2);
+    const mid=grab(()=>{b.game.quick();b.game.miss();assert.equal(b.game.pace(),'normal');for(let i=1;i<n;i++)b.game.quick()});
+    assert.equal(mid[id],1+Math.floor(luck*3));
+  }
+  b.game.startCapture(target());b.game.spin(359);assert.equal(b.game.pace(),'fast'); // the arc itself never costs the bonus
+  b.game.spin(120);assert.equal(b.game.pace(),n>1?'normal':'slow');b.game.spin(360*n);assert.equal(b.game.pace(),'slow');
+  for(const [play,want] of [['quick',2],['hit',1]]){
+    t.boxes=[[],[]];t.staging=[];t.ambush={enemy:0,level:1};b.game.restoreExploration();b.get('fight').onclick();
+    const hits=b.game.target.tInfo.hits;for(let i=0;i<hits;i++)b.game[play]();
+    assert.equal(t.ambush,null);assert.equal(sum(q()),want);
+  }
+}
+console.log('Storage boxes, filters and pace passed');
 s.boxes=[1000,2000].map(n=>Array.from({length:36},(_,i)=>({uid:n+i,id:'rust_nail',x:i%6,y:Math.floor(i/6),shape:[[0,0]],count:1})));
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
