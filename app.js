@@ -769,16 +769,13 @@
   }
 
   function previewMarkup(signal, level) {
-    const { live, cats, bonus } = signal;
-    const badge = (cat, i) => `<div class="signal-cat"><span>${sceneIcons[cat]}</span><div><small>${i ? '其次' : '主要'}</small>${FILTER_CATS.find(x=>x[0]===cat)[1]}</div></div>`;
+    const {live,bonus}=signal;
     const odds = lv => {
       const { probs, top } = scanOdds(lv, signal);
       return `<div><small>Lv.${lv}</small><b style="color:${D.TIERS[top].color}">${'灰青蓝金红紫'[top]} ${Number(probs[top].toFixed(4))}%</b></div>`;
     };
-    return `<div class="signal-head"><span>${live ? '实时侦测' : '模拟侦测'}</span><strong>${live ? '画面加成 +' + bonus + '%' : '基础概率'}</strong></div>
-      <div class="signal-pair">${cats.map(badge).join('')}</div>
-      <div class="signal-caption">最高级次元洞 · 基础侦测</div>
-      <div class="signal-odds">${(level === 3 ? [3,4,5] : [level]).map(odds).join('')}</div>`;
+    const label = state.arResonance>=5 ? '共鸣 · 金以上 100%' : live ? '最高档 · 加成 +'+bonus+'%' : '最高档 · 模拟';
+    return '<small>'+label+'</small><div class="signal-odds">'+(level===3?[3,4,5]:[level]).map(odds).join('')+'</div>';
   }
 
   function refreshPreview() {
@@ -878,14 +875,23 @@
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('deviceorientation', e => {
       if (e.alpha == null || e.beta == null) return;
+      // iOS can deliver the first pose only after the scan has already placed holes.
+      const before = !ar3d.ori.active && riftHoles.length ? getCameraBasis() : null;
       ar3d.ori.active = true;
       ar3d.ori.alpha = e.alpha;
       ar3d.ori.beta = e.beta;
       ar3d.ori.gamma = e.gamma || 0;
+      if (before) {
+        const after = getCameraBasis();
+        for(const hole of riftHoles){
+          const v = hole.worldPos.map((x,k)=>x-ar3d.pos[k]);
+          hole.worldPos = ar3d.pos.map((x,k)=>x + dot3(v,before.right)*after.right[k]
+            + dot3(v,before.up)*after.up[k] + dot3(v,before.forward)*after.forward[k]);
+        }
+      }
     });
     window.addEventListener('devicemotion', e => {
-      cancelAnimationFrame(holeRaf);
-    if (mode !== 'holes' || mainMode !== 'ar' || openWindow) return;
+      if (mode !== 'holes' || mainMode !== 'ar' || openWindow) return;
       const acc = e.acceleration;
       if (!acc || acc.x == null) return;
       const now = performance.now();
@@ -1249,7 +1255,8 @@
   }
 
   function renderRiftHolesLoop() {
-    if (mode !== 'holes' || mainMode !== 'ar') return;
+    cancelAnimationFrame(holeRaf);
+    if (mode !== 'holes' || mainMode !== 'ar' || openWindow) return;
     const layer = $('arHoleLayer');
     const reticle = $('arReticle');
     if (layer) {
@@ -1392,7 +1399,9 @@
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('');
     $('capLives').setAttribute('aria-label', '还可失误 ' + lives + ' 次');
   }
+  let burstTap=null;
   function pressCapture() {
+    if(mode==='burst') return burstTap?.();
     if (mode !== 'capture' || capHoldUntil) return;
     judgeCaptureTap(capAngle);
   }
@@ -1413,7 +1422,7 @@
           <span style="color:${t.color}">${target.enemy ? '迎战 · ' + target.enemy.name : target.isChest ? ('🔐 撬锁 · ' + t.name) : (t.name + '素材 · ' + target.def.shape.length + ' 格')}</span>
           <span class="cap-stars" id="capHitsTxt"></span>
         </div>
-        <div class="ring-stage">
+        <div class="ring-stage" id="captureRing">
           <svg viewBox="0 0 360 360" aria-hidden="true">
             <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
             <circle cx="180" cy="180" r="174" fill="#fff3d8" stroke="#4a2c22" stroke-width="6"/>
@@ -1524,7 +1533,7 @@
   }
 
   window.addEventListener('keydown', e => {
-    if (e.code === 'Space' && mode === 'capture' && mainMode !== 'rest' && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(); }
+    if (e.code === 'Space' && (mode === 'capture' || mode === 'burst') && mainMode !== 'rest' && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(); }
   });
 
   // ---- Grid Collision & Stacking ----
@@ -1643,31 +1652,42 @@
     return { type: mType, lv: mLv, offer, furnOffer };
   }
 
+  function captureQuantity(def) {
+    return paceQty(capturePace(), def.cat==='junk' ? 1 : def.isSeasoning ? 2 : 3);
+  }
   function startBurst(target) {
     mode='burst';
-    setScanPadVisible(false);
-    const end=performance.now()+3000;
-    let taps=0, evolved=false;
-    $('stageBox').innerHTML='<button id="burstPad" class="burst-pad">完美命中！</button>';
-    const pad=$('burstPad');
-    pad.onpointerdown=e=>{
-      e.preventDefault();
-      if(mode!=='burst'||performance.now()>=end||activeTarget!==target)return;
+    const base=captureQuantity(target.def), end=performance.now()+3000;
+    let taps=0;
+    const pad=$('triggerPad'), ring=$('captureRing');
+    // Keep the button and iOS switch in place, including their existing press handlers.
+    pad.classList.add('burst-active');
+    pad.textContent='连续点击！';
+    ring.innerHTML='<div class="burst-meter"><span>完美命中 · 连点下方</span><strong id="burstTotal"></strong><span id="burstTime"></span></div>';
+    const quantity=()=>base*Math.max(1,taps);
+    function paint(){
+      $('burstTotal').textContent=taps ? taps+' × '+base+' = '+quantity() : '保底 '+base+' 份';
+    }
+    burstTap=()=>{
+      if(performance.now()>=end || activeTarget!==target) return;
       taps++;
-      if(!evolved && target.def.tier<5 && Math.random()<.04) evolved=true;
+      paint();
       cue('hit'); impact(12);
     };
+    paint();
     function frame(){
       if(mode!=='burst'||activeTarget!==target)return;
       const left=end-performance.now();
       if(left>0){
-        pad.innerHTML='✦ 完美连点 · '+(left/1000).toFixed(1)+' 秒<br>'+target.def.name+' +'+taps+'<br>'+(evolved?'已进化 ↑':'点这里增加素材');
-        requestAnimationFrame(frame);
+        $('burstTime').textContent=(Math.ceil(left/100)/10).toFixed(1)+' 秒';
+        capRaf=requestAnimationFrame(frame);
         return;
       }
+      burstTap=null;
+      const evolved=target.def.tier<5 && taps>0 && Math.random()<1-Math.pow(.96,taps);
       const itemId=target.itemId+(evolved?'__up':'');
       const def=D.ITEMS[itemId];
-      onCaptureSuccess({...target,itemId,def,tier:def.tier,tInfo:D.TIERS[def.tier],extra:taps});
+      onCaptureSuccess({...target,itemId,def,tier:def.tier,tInfo:D.TIERS[def.tier],quantity:quantity()});
     }
     frame();
   }
@@ -1676,7 +1696,7 @@
     cue('loot'); impact([30, 35, 65]);
 
     const pace = capturePace();
-    const mainQty = (target.extra||0) + paceQty(pace, def.cat === 'junk' ? 1 : def.isSeasoning ? 2 : 3);
+    const mainQty = target.quantity ?? captureQuantity(def);
     const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning);
     const bonusId = seasKeys[Math.floor(Math.random() * seasKeys.length)];
     const bonusQty = paceQty(pace, 3);
@@ -3467,7 +3487,7 @@
         <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv-1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。共鸣保底金色，只选一洞。普通选洞 20% 宝箱，连续五次未遇下次必遇，15% 故事。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从最高占比档扣除。模拟侦测不加成。单位为 %。普通选洞时判定遇袭。每次在两圈内命中亮色核心，全部完美即可连点 3 秒，每点 +1 份且有 4% 机会进化一级，最多进化一次。紫色最稀有。击退时按高一级的洞概率掉落两份战利品，极速击退掉落三份。五级击退概率为金 42%、红 23%、紫 8%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
+      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。共鸣保底金色，只选一洞。普通选洞 20% 宝箱，连续五次未遇下次必遇，15% 故事。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从最高占比档扣除。模拟侦测不加成。单位为 %。普通选洞时判定遇袭。每次在两圈内命中亮色核心，全部完美即可连点 3 秒，份数为连点次数 × 基础数量，没点也保留基础数量。结束时按每次 4% 的累计机会判定进化，最多升一级，数量保留。紫色最稀有。击退时按高一级的洞概率掉落两份战利品，极速击退掉落三份。五级击退概率为金 42%、红 23%、紫 8%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {

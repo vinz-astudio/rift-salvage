@@ -887,33 +887,21 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .away-card .pill-btn { width: 100%; min-height: 48px; margin-top: 10px; background: #63c9ba; color: #20332f; border-color: #4a2c22; font-weight: 900; }
 
 .scan-hint.signal-preview {
-  width:min(354px,100%); padding:14px; color:#522e24; background:#fff1cfed;
-  border:3px solid #512e27; border-radius:23px; box-shadow:inset 0 3px #fff9e6,0 5px #512e27,0 10px 24px #21132055;
-  pointer-events:none; font-size:16px; font-variant-numeric:tabular-nums;
+  width:min(350px,100%); padding:5px 10px; color:#fff3d9; background:#161424d9;
+  border:1px solid #7bdedc77; border-radius:14px; pointer-events:none;
+  font-variant-numeric:tabular-nums; line-height:1.25;
 }
-.signal-head,.signal-cat,.signal-pair,.signal-odds {display:flex;align-items:center;justify-content:center;gap:8px}
-.signal-head {justify-content:space-between;font-size:21px;font-weight:900}
-.signal-head span::before {content:"✦ ";color:#cf5731}
-.signal-head strong {background:#a8e4d2;color:#20453d;padding:5px 9px;border-radius:15px;font-size:15px}
-.signal-pair {margin:12px 0 10px}
-.signal-cat {flex:1;background:#ffd48f;border-radius:15px;padding:8px 0;box-shadow:inset 0 -3px #70342222;font-size:22px;font-weight:900}
-.signal-cat + .signal-cat {background:#ffdfcc}
-.signal-cat span {font-size:34px;filter:drop-shadow(0 2px 0 #fff)}
-.signal-preview small {display:block;font-size:14px;font-weight:700}
-.signal-caption {font-size:15px;margin-bottom:6px}
-.signal-odds {background:#32262f;color:#fff2db;border-radius:13px;padding:8px 0;gap:0}
-.signal-odds div {flex:1}
-.signal-odds div+div {border-left:1px dashed #ffeec566}
-.signal-odds b {white-space:nowrap;font-size:clamp(15px,4.4vw,18px)}
-.signal-odds div:only-child small {display:inline;margin-right:12px;font-size:16px}
-.signal-odds div:only-child b {font-size:21px}
-@media(max-width:360px),(max-height:620px) {
-  .scan-hint.signal-preview {padding:8px}
-  .signal-cat {padding:4px 0;font-size:19px}
-  .signal-cat span {font-size:27px}
-  .signal-pair {margin:6px 0}
-}
-
+.signal-preview>small{font-size:12px;color:#acdeda}
+.signal-odds{display:flex;justify-content:center;gap:6px}
+.signal-odds div{flex:1;font-size:clamp(13px,3.6vw,16px);white-space:nowrap}
+.signal-odds div+div{border-left:1px solid #ffffff33}
+.signal-odds small{margin-right:4px}
+.stage-box:has(.signal-preview){margin-top:auto;margin-bottom:4px;pointer-events:none}
+.trigger-pad.burst-active,.tap-pad:has(.burst-active){transform:scale(1.035,1.2);transform-origin:center}
+.tap-pad>.trigger-pad.burst-active{transform:none}
+.trigger-pad.burst-active{touch-action:none;letter-spacing:.05em;background:linear-gradient(#fff4ae,#ffad36);color:#502222;box-shadow:inset 0 -6px #a5412844,0 4px #512732,0 0 18px #ffbd4690}
+.burst-meter{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:10px;color:#fff3cd;font-size:clamp(15px,4.7vw,21px);font-weight:900;text-shadow:0 2px 4px #1d0e25;background:radial-gradient(ellipse,#2e1938e8 20%,#211530ac 54%,transparent 71%)}
+.burst-meter strong{font-size:calc(var(--ring)*.11);color:#ffd36c;font-variant-numeric:tabular-nums}
 /* Spatial AR Lens HUD & Rift Holes */
 .ar-lens-hud { position: absolute; inset: 0; pointer-events: none; z-index: 7; overflow: hidden; }
 .ar-lens-hud.hidden { display: none; }
@@ -1018,15 +1006,11 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .front-tools{display:grid;gap:8px;padding:10px 6px 30px;overflow:auto;max-height:40dvh}
 .front-tools button{min-height:40px;margin:3px}
 .build-tabs{grid-auto-columns:minmax(46px,1fr);overflow:auto}
-.burst-pad{touch-action:none;user-select:none;width:min(78vw,310px);min-height:180px;background:radial-gradient(#fff4bb,#ffae43);border:5px solid #633528;border-radius:36px;box-shadow:0 7px #a6472b,0 0 34px #ffc34498;color:#522938;font:bold 22px/1.65 system-ui}
-.burst-pad:active{transform:translateY(5px);box-shadow:0 2px #a6472b}
 .exp-icon.apex{display:inline-grid;place-items:center;position:relative;isolation:isolate;background:radial-gradient(ellipse,#ff795e 5%,#812777 45%,transparent 70%)}
 .exp-icon.apex:before{content:"";position:absolute;inset:3% -16%;background:linear-gradient(#ffbe50,#b0366b 42%,#302143);clip-path:polygon(0 0,30% 33%,28% 4%,50% 43%,72% 4%,70% 33%,100% 0,91% 42%,99% 33%,82% 72%,66% 58%,50% 100%,34% 58%,18% 72%,1% 33%,9% 42%);z-index:-1}
 .exp-icon.apex .game-sprite{--icon:min(37vw,166px);filter:drop-shadow(0 5px 2px #351328) drop-shadow(0 0 7px #ff7046);image-rendering:pixelated}
 .ring-center .exp-icon.apex .game-sprite{--icon:calc(var(--ring)*.44)}
 
-.stage-box:has(.signal-preview){margin-block:auto}
-.ar-lens-hud:has(~ .stage .signal-preview) .ar-reticle{visibility:hidden}
 #dayLabel{position:absolute;top:9px;left:10px;pointer-events:none;background:#271d2de6;color:#ffe6b7;border:1px solid #c38450;padding:4px 10px;border-radius:12px;font-size:13px;font-weight:bold}
 
 /* Map adventure */
