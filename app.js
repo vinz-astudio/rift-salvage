@@ -3,9 +3,7 @@
   const D = window.RIFT_DATA;
   const P = window.RIFT_SCENE || null;
   const COIN = '<i class="coin" role="img" aria-label="金币"></i>';
-  // iOS 26 home-screen apps (iPhone 17 Pro Max, 2026-12-21): the web view covers all 956 points, but 100% and fixed
-  // boxes end 62 short, and both safe-area insets read 0. There the page itself is laid out at the real screen height,
-  // in normal flow, because fixed boxes stay tied to the short viewport. Everything else uses the plain 100%.
+  // The fixed probe and the actual game can report different heights in standalone mode.
   const screenFit = { text: '', on: true };
   try { screenFit.on = localStorage.getItem('rift_fit') !== 'off'; } catch {}
   function fitScreen() {
@@ -16,14 +14,15 @@
     document.body.appendChild(probe);
     const css = getComputedStyle(probe), top = parseFloat(css.paddingTop) || 0, bottom = parseFloat(css.paddingBottom) || 0, page = Math.round(probe.getBoundingClientRect().height);
     probe.remove();
-    const app = /iPhone/.test(navigator.userAgent || '') && navigator.standalone === true && innerWidth < innerHeight && screen.height >= 812;
+    const app = /iPhone/.test(navigator.userAgent || '') && (navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches) && innerWidth < innerHeight && screen.height >= 812;
     const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && document.activeElement.type !== 'checkbox';
     if (app && typing) return;                                   // the keyboard also shortens the page
-    const fill = app && screenFit.on && screen.height - page >= 20;
+    const fill = app && screenFit.on;
     const want = { '--app-h': fill ? screen.height + 'px' : '', '--safe-top': app ? Math.max(top, 59) + 12 + 'px' : '', '--safe-bot': app ? (screen.height - page >= 20 && !fill ? 0 : Math.max(bottom, 24)) + 'px' : '' };
     for (const [name, value] of Object.entries(want)) if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
     root.classList.toggle('fill', fill);
-    screenFit.text = `${document.title.split('· ')[1] || ''} · 屏幕 ${screen.height} · 画面 ${innerHeight} · 版面 ${page} · 上 ${top} · 下 ${bottom}${app ? fill ? ' · 已补满' : ' · 未补满' : ''}`;
+    const edge = document.getElementById?.('app')?.getBoundingClientRect().bottom;
+    screenFit.text = `${document.title.split('· ')[1] || ''} · 屏幕 ${screen.height} · 画面 ${innerHeight} · 版面 ${page} · 上 ${top} · 下 ${bottom}${app ? fill ? ' · 补满开启' : ' · 未补满' : ''}` + (edge == null ? '' : ' · 游戏底边 ' + Math.round(edge));
   }
   fitScreen();
   // iOS settles the real sizes some time after launch and after coming back.
@@ -2037,7 +2036,31 @@
     return true;
   }
 
-  function stepRestaurantTick() {
+  // Old saves may have multiple dishes in transit. Finish those before queued orders.
+  function chefJob() {
+    let first = null;
+    for (const seat of state.seats) {
+      if (!seat || !['cooking', 'delivering'].includes(seat.phase)) continue;
+      if (!first || (seat.phase === first.phase ? (seat.ticket || 0) < (first.ticket || 0)
+          : seat.phase === 'delivering')) first = seat;
+    }
+    return first;
+  }
+  let chefReady = false, lastKitchenFrame = -Infinity;
+  function serveDish(seat) {
+    if (seat !== chefJob() || seat?.phase !== 'delivering') return;
+    seat.phase = 'eating';
+    seat.elapsed = 0;
+    chefReady = false;
+    state.returnTrip = 1;
+  }
+  function kitchenFrame(atStove) {
+    lastKitchenFrame = performance.now();
+    chefReady = atStove;
+    if (atStove) state.returnTrip = 0;
+  }
+
+  function stepRestaurantTick(catchUp = false) {
     let changed = false;
     const activeDishes = getActiveMenuDishes();
     const maxAcceptPrice = D.getMaxAcceptablePrice(state.rep);
@@ -2048,6 +2071,11 @@
     const vesselCount = getTotalVesselsInVault();
     const maxConcurrent = vesselCount > 0 ? Math.min(maxSeats, vesselCount) : 0;
 
+    const job = chefJob();
+    const live = !away && !catchUp && mainMode === 'rest' && !editMode && !document.hidden &&
+      performance.now() - lastKitchenFrame < 1500;
+    const ready = live ? chefReady : !state.returnTrip;
+    if (!live && state.returnTrip) state.returnTrip--;
     // 1. Advance existing seats (entering -> thinking -> cooking -> delivering -> eating)
     const speedMult = kitchenSpeed(lb);
     const calm = Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus);
@@ -2055,6 +2083,8 @@
       const s = state.seats[i];
       if (!s) continue;
       changed = true;
+      if (s.phase === 'cooking' && (s !== job || !ready) ||
+          s.phase === 'delivering' && s !== job) continue;
       s.elapsed += 1;
       if (s.phase === 'entering') {
         // The picture reports when the guest really sits. The time limit only serves while it is not on screen.
@@ -2066,6 +2096,8 @@
         // Some know at once, some read the menu for a while. Nothing is cooked before the order.
         if (s.elapsed > (s.thinkDuration || 0)) {
           if (!s.dishName && !takeOrder(i, affordableDishes, speedMult, coords)) { state.seats[i] = null; continue; }
+          state.lastTicket = (state.lastTicket || 0) + 1;
+          s.ticket = state.lastTicket;
           s.phase = 'cooking';
           s.elapsed = 0;
         }
@@ -2091,10 +2123,7 @@
           state.seats[i] = null;
           continue;
         }
-        if (s.elapsed >= (s.deliverDuration || 2)) {
-          s.phase = 'eating';
-          s.elapsed = 0;
-        }
+        if ((!live || !coords.tables[i]) && s.elapsed >= (s.deliverDuration || 2)) serveDish(s);
       } else if (s.phase === 'eating' && s.elapsed >= s.eatDuration) {
         advanceDailyQuest('serve_customer', 1);
         if (s.isDark && s.darkStars >= 1) {
@@ -2678,7 +2707,7 @@
     if (!state.seenAt || gone < 0) { state.seenAt = now; return; }
     if (gone < 1) return;
     state.seenAt = gone > 3 ? now : state.seenAt + gone * 1000;
-    if (gone <= 3) { for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(); } return; }
+    if (gone <= 3) { for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(gone > 1); } return; }
     const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
     const before = { gold: state.gold, rep: state.rep };
     let served = 0;
@@ -3021,11 +3050,10 @@
         floor: D.FLOORS[state.floor],
         furnitureMap: furnMap,
         seats: state.seats,
-        deliveringSeatIdx: state.seats.findIndex(s => s && s.phase === 'delivering'),
-        cooking: state.seats.some(s => s && s.phase === 'cooking'),
+        job: chefJob(),
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
-      }), { floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft, seated: i => { if (state.seats[i]) state.seats[i].arrived = true; } });
+      }), { kitchenFrame, serveDish, floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft, seated: i => { if (state.seats[i]) state.seats[i].arrived = true; } });
     }
   }
   $('btnEnterGame').onclick = () => {

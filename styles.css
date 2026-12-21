@@ -46,7 +46,9 @@ html, body {
 }
 
 /* Real screen height in normal flow, see fitScreen() */
-html.fill { position: relative; }
+html.fill { position: relative; overflow: clip; background: #17161e; }
+html.fill body { overflow: visible; }
+html.fill:has(.cover-screen:not(.hidden)) { background: #120e17; }
 html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .app {
   position: fixed; inset: 0; width: 100%; height: var(--app-h, 100%); max-width: 680px; margin: 0 auto;

@@ -97,6 +97,7 @@
     const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let stopped = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '';
     const actors = new Map(), leaving = [], crowd = [], view = [0, W];
+    let returning = false;
     const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
 
     // Camera: zoom in on a small diner, and let the player drag one that is larger than the view.
@@ -517,13 +518,18 @@
       }
 
       if (!st.editMode) {
-        const del = st.deliveringSeatIdx, table = tables[del];
+        const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
+        const table = tables[del];
         const goal = table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : [1, 1];
         const goalKey = goal + (table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
         chef.walk = (chef.walk || 0) + dt * 15;
-        const busy = still && !table && !!stove && !!st.cooking;
+        const home = still && !table;
+        if (home) returning = false;
+        on.kitchenFrame(home);
+        const busy = home && !!stove && st.job?.phase === 'cooking';
+        let carrying = !!table;
         if (still) { chef.back = false; chef.flip = table ? goal[0] > table.gx : false; }
         if (busy) { // turn to the stove and work it
           const dx = stove.x - goal[0], dy = stove.y - goal[1];
@@ -534,7 +540,7 @@
             for (let k = 0; k < 4; k++) puff(p.x + 6 * Math.sin(k * 2.1), p.y - 74, (t * .6 + k / 4) % 1, k);
           } });
         }
-        objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, !!table, busy) });
+        objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy) });
 
         const seats = st.seats || [];
         for (const [i, a] of actors) if (a.seat !== seats[i] || !tables[i]) {
@@ -564,6 +570,11 @@
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
             if (seat.phase === 'entering' && !seat.arrived) on.seated(i);
+            if (i === del && still && seat === st.job) {
+              on.serveDish(seat);
+              carrying = false;
+              returning = true;
+            }
             const waiting = seat.phase === 'cooking' || seat.phase === 'delivering';
             if (waiting) a.said = (a.said || 0) + dt;                    // the call comes with the order, not with sitting down
             if (waiting && a.said < 2.8) orders.push([head.x, head.y - 134, seat.dishName]);

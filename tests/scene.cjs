@@ -264,6 +264,30 @@ const stock = st => {
   const seat = phase => ({ custName: 'x', phase, elapsed: 0, price: 10, edibleStars: 1, darkStars: 0, patienceLeft: 50, patienceMax: 100, cookDuration: 3, deliverDuration: 2, eatDuration: 30 });
   const o = boot({ layout: [['f_scrap_table', 2, 3], ['f_scrap_table', 5, 3], ['f_barrel_stove', 3, 1]].map(([id, x, y], uid) => ({ uid, id, x, y })), seats: [seat('eating'), seat('delivering'), null, null, null, null, null, null] });
   assert.equal(o.D.FLOORS[o.state.floor].cols + 'x' + o.D.FLOORS[o.state.floor].rows, '6x4');   // smallest floor that holds the old layout
+  // Table 2 ordered first. Table 1 must not steal the chef, even after the old timer expires.
+  const pair = boot({ layout: o.state.layout, seats: [
+    { ...seat('cooking'), ticket: 2 }, { ...seat('cooking'), ticket: 1, deliverDuration: 30 },
+    null, null, null, null, null, null] });
+  await pair.open();
+  const [second, first] = pair.state.seats;
+  let handed = 0, returned = false;
+  pair.run(18, calls => {
+    const cooking = calls.some(x => x[0] === 'act.png' && x[1] === 0);
+    if (first.phase !== 'eating') {
+      assert.equal(second.elapsed, 0, 'second meal started before the first was served');
+      assert.equal(second.phase, 'cooking');
+    } else if (!handed) {
+      assert.equal(items(calls).filter(i => i === 18).length, 1, 'one bowl on handoff frame');
+      handed++;
+    } else if (cooking) returned = true;
+    if (second.phase === 'eating' && handed === 1) {
+      assert(returned, 'chef must return and cook again');
+      assert.equal(items(calls).filter(i => i === 18).length, 2, 'second bowl on handoff frame');
+      handed++;
+    }
+  });
+  assert.equal(handed, 2, 'serve on arrival, without waiting for the 30s timer');
+  console.log('Two distinct stove trips and same-frame handoffs passed');
   const old = doorOnlyAt(o, 6, 4);
   stock(o.state); await o.open(); o.run(8);
   o.state.layout.splice(0, 1); o.run(30, old);
