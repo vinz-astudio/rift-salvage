@@ -52,6 +52,8 @@
     { lv: 4, cost: 3, probs: [36,30,22,10,1.9,.1], urRate: .027, attack: .12 },
     { lv: 5, cost: 6, probs: [20,26,28,20,5.5,.5], urRate: .045, attack: .15 }
   ];
+  // Victory bonus only. There is no sixth exploration level.
+  const TOP_AMBUSH = { probs: [10,20,30,30,9,1] };
   function getExploreLevelDef(lv) {
     return EXPLORE_LEVELS[Math.max(0, Math.min(EXPLORE_LEVELS.length - 1, (lv || 1) - 1))];
   }
@@ -538,7 +540,7 @@
 
   global.RIFT_DATA = {
     TIERS, ITEMS, UTENSILS, FURNITURE, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    EXPLORE_LEVELS, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
+    EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getRepTitle,

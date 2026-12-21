@@ -77,9 +77,9 @@
 
   let localAccount = loadOrCreateLocalAccount();
   const threats = [
-    { name: '裂齿兽', icon: '🐺', kind: '怪物', loss: 2, speed: 2.75, arc: 32 },
-    { name: '噬粮蜂群', icon: '🐝', kind: '生物', loss: 3, speed: 3, arc: 30 },
-    { name: '荒原劫匪', icon: '🏴‍☠️', kind: '敌人', gold: 25, speed: 2.85, arc: 31 }
+    { name: '裂齿兽', icon: '🐺', kind: '怪物', loss: 2, cat: 'meat', loot: '肉类' },
+    { name: '噬粮蜂群', icon: '🐝', kind: '生物', loss: 3, cat: 'plant', loot: '菌植' },
+    { name: '荒原劫匪', icon: '🏴‍☠️', kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产' }
   ];
 
   function normalizeExplore(save) {
@@ -114,6 +114,35 @@
     if (enemy.gold && !gold) Object.assign(plan, supplies(1));
     return { plan, gold, text: [plan.text, gold ? gold + ' 金币' : ''].filter(Boolean).join('、') || '没有可损失的物资' };
   }
+  // Use the best possible drop for the fight, then roll the actual item only on victory.
+  function ambushProfile(level) {
+    const rewards = level === 5 ? D.TOP_AMBUSH : D.getExploreLevelDef(level + 1);
+    let highest = rewards.probs.length - 1;
+    while (highest > 0 && rewards.probs[highest] === 0) highest--;
+    return { rewards, difficulty: D.TIERS[highest] };
+  }
+
+  function winAmbush(target) {
+    const xp = 10 + state.ambush.level * 2;
+    const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
+    const pool = itemsByTier[tier].filter(id => D.ITEMS[id].cat === target.enemy.cat);
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    const item = D.ITEMS[id];
+    const result = addLootToBoxOrStaging(state.activeBox, id, 1);
+    markDiscoveredItem(id);
+    state.exploreXp += xp;
+    cue('loot');
+    finishAmbush('击退' + target.enemy.name + ' · 探索经验 +' + xp);
+    const card = $('stageBox').firstElementChild;
+    const drop = document.createElement('strong');
+    drop.style.color = D.TIERS[tier].color;
+    drop.textContent = item.ico + ' ' + D.TIERS[tier].name + ' · ' + item.name + ' ×1';
+    const dest = document.createElement('span');
+    dest.textContent = result.overflowed ? '收纳箱已满，已存入临时区' : '已放入收纳箱 ' + (state.activeBox + 1);
+    card.appendChild(drop);
+    card.appendChild(dest);
+  }
+
   function showAmbush() {
     const event = state.ambush;
     const enemy = threats[event.enemy];
@@ -121,20 +150,21 @@
     candidates = [];
     setScanPadVisible(false);
     const loss = fleeCost(enemy);
+    const { rewards, difficulty } = ambushProfile(event.level);
+    const odds = rewards.probs.map((p,i) => i >= 3 && p ? ['','','','金','红','紫'][i] + ' ' + p + '%' : '').filter(Boolean).join(' · ');
     $('stageBox').innerHTML = `
       <div class="exp-event">
         <div class="exp-alert">⚠ 遭遇袭击 · Lv.${event.level}</div>
         <div class="exp-icon">${enemy.icon}</div>
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
-        <div>迎战需命中 ${3 + Math.floor(event.level / 2)} 次。失误 3 次则探索结束。</div>
+        <div>击退获得${enemy.loot} ×1 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
+        <div style="color:${difficulty.color}">${difficulty.name}难度 · 命中 ${difficulty.hits} 次 · 失误 3 次落败</div>
         <div class="exp-loss">逃离损失 · ${loss.text}</div>
         <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
     $('fight').onclick = () => {
       if (mode !== 'ambush' || event !== state.ambush) return;
-      startCapture({ enemy, tInfo: { name: enemy.name, color: '#ff6868',
-        hits: 3 + Math.floor(event.level / 2), speed: enemy.speed + event.level * .08,
-        arcDeg: enemy.arc - event.level } });
+      startCapture({ enemy, rewards, tInfo: difficulty });
     };
     $('flee').onclick = () => {
       if (mode !== 'ambush' || event !== state.ambush) return;
@@ -506,26 +536,39 @@
     return `M ${cx + r * Math.cos(s)} ${cy + r * Math.sin(s)} A ${r} ${r} 0 ${spanDeg > 180 ? 1 : 0} 1 ${cx + r * Math.cos(e)} ${cy + r * Math.sin(e)}`;
   }
 
+  let capHoldUntil = 0;
+  function captureSpan() {
+    return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * 4);
+  }
+  function paintRing() {
+    $('capArc').setAttribute('d', arcPath(88, 88, 72, capTargetDeg, captureSpan()));
+    $('capNeedle').setAttribute('transform', `rotate(${capAngle} 88 88)`);
+  }
+  function pressCapture() {
+    if (mode !== 'capture' || capHoldUntil) return;
+    judgeCaptureTap(capAngle);
+  }
+
   function startCapture(target) {
     mode = 'capture';
     setScanPadVisible(false);
     activeTarget = target;
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
-    capHits = 0; capStab = 100; capCombo = 0;
+    capHits = 0; capStab = 100; capCombo = 0; capHoldUntil = 0;
     const t = target.tInfo;
 
     $('stageBox').innerHTML = `
       <div class="capture-wrap" style="--rc:${t.color}">
         <div class="cap-stats">
-          <span style="color:${t.color}">${target.enemy ? '迎战 · ' + t.name : t.name + '剪影 (' + target.def.shape.length + '格)'}</span>
+          <span style="color:${t.color}">${target.enemy ? '迎战 · ' + target.enemy.name : t.name + '剪影 (' + target.def.shape.length + '格)'}</span>
           <span id="capHitsTxt">0/${t.hits}</span>
           <span id="capComboTxt">×0</span>
         </div>
         <div class="ring-stage">
           <svg viewBox="0 0 176 176">
             <circle cx="88" cy="88" r="72" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="10"/>
-            <path id="capArc" fill="none" stroke="${t.color}" stroke-width="12" stroke-linecap="round"/>
-            <g id="capNeedle"><line x1="88" y1="6" x2="88" y2="26" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+            <path id="capArc" fill="none" stroke="${t.color}" stroke-width="12" stroke-linecap="butt"/>
+            <g id="capNeedle"><line x1="88" y1="6" x2="88" y2="26" stroke="#fff" stroke-width="2" stroke-linecap="butt"/><circle id="capPoint" cx="88" cy="16" r="3.5" fill="#fff" stroke="#131621" stroke-width="1"/></g>
           </svg>
           <div class="ring-center">${target.enemy ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : silhouetteHtml(target.def.shape)}</div>
         </div>
@@ -533,17 +576,42 @@
         <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? '⚔ 反击' : '◎ 谐振锚定（拇指点此）'}</button>
       </div>
     `;
-    window.BistroAudio.tapPad($('triggerPad'), judgeCaptureTap, () => capAngle);
-    $('triggerPad').onpointerdown = e => { e.preventDefault(); judgeCaptureTap(); };
+    paintRing();
+    window.BistroAudio.tapPad($('triggerPad'), pressCapture, true);
+    $('triggerPad').onpointerdown = e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      e.preventDefault();
+      pressCapture();
+    };
 
     let last = performance.now();
     function loop(now) {
-      if (mode !== 'capture') return;
+      if (mode !== 'capture' || activeTarget !== target) return;
+      if (capHoldUntil) {
+        last = now;
+        if (now >= capHoldUntil) {
+          capHoldUntil = 0;
+          if (capHits >= t.hits) {
+            if (activeTarget.enemy) winAmbush(activeTarget);
+            else onCaptureSuccess(activeTarget);
+            return;
+          }
+          if (capStab <= 0) {
+            if (activeTarget.enemy) return finishAmbush('迎战失败，本次探索结束。');
+            mode = 'idle'; setScanPadVisible(true);
+            $('stageBox').innerHTML = `<div class="scan-hint">信号消散了……点下方 SCAN 重新扫描</div>`;
+            toast('捕获失稳，信号逃逸');
+            return;
+          }
+          $('capPoint').setAttribute('fill', '#fff');
+          paintRing();
+        }
+        capRaf = requestAnimationFrame(loop);
+        return;
+      }
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       capAngle = (capAngle + capDir * t.speed * (1 + capHits * 0.14) * 115 * dt + 360) % 360;
-      const span = activeTarget.enemy ? t.arcDeg : Math.min(92, t.arcDeg + capCombo * 4);
-      $('capArc').setAttribute('d', arcPath(88, 88, 72, capTargetDeg, span));
-      $('capNeedle').setAttribute('transform', `rotate(${capAngle} 88 88)`);
+      paintRing();
       capRaf = requestAnimationFrame(loop);
     }
     capRaf = requestAnimationFrame(loop);
@@ -551,42 +619,31 @@
 
   function judgeCaptureTap(angle = capAngle) {
     if (mode !== 'capture') return;
+    if (capHoldUntil) return;
     const t = activeTarget.tInfo;
-    const span = activeTarget.enemy ? t.arcDeg : Math.min(92, t.arcDeg + capCombo * 4);
+    // Hold the exact painted arc and sample across the result flash.
+    capAngle = angle;
     const diff = (angle - capTargetDeg + 360) % 360;
-    if (diff <= span) {
+    const hit = diff <= captureSpan();
+    capHoldUntil = performance.now() + 115;
+    $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff5353');
+    if (hit) {
       capHits++; capCombo++; capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       cue('hit'); impact(22);
       $('capHitsTxt').textContent = `${capHits}/${t.hits}`;
       $('capComboTxt').textContent = `×${capCombo}`;
-      if (capHits >= t.hits) {
-        cancelAnimationFrame(capRaf);
-        if (activeTarget.enemy) {
-          const xp = 10 + state.ambush.level * 2;
-          state.exploreXp += xp;
-          cue('loot');
-          finishAmbush('击退' + activeTarget.enemy.name + ' · 探索经验 +' + xp);
-        } else onCaptureSuccess(activeTarget);
-      }
     } else {
       capCombo = 0; capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([35, 25, 35], true);
       $('stabFill').style.width = capStab + '%';
       $('stabFill').style.background = capStab < 40 ? 'var(--rose)' : 'var(--amber)';
       $('capComboTxt').textContent = '×0';
-      if (capStab <= 0) {
-        cancelAnimationFrame(capRaf);
-        if (activeTarget.enemy) return finishAmbush('迎战失败，本次探索结束。');
-        mode = 'idle'; setScanPadVisible(true);
-        $('stageBox').innerHTML = `<div class="scan-hint">信号消散了……点下方 SCAN 重新扫描</div>`;
-        toast('捕获失稳，信号逃逸');
-      }
     }
   }
 
   window.addEventListener('keydown', e => {
-    if (e.code === 'Space' && mode === 'capture' && mainMode === 'ar' && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); judgeCaptureTap(); }
+    if (e.code === 'Space' && mode === 'capture' && mainMode === 'ar' && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(); }
   });
 
   // ---- Grid Collision & Stacking ----
@@ -2017,7 +2074,7 @@
         <thead><tr><th>等级</th>${['灰','青','蓝','金','红','紫'].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${l.probs.map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。遇袭时只能迎战或逃离。</p>
+      <p class="exp-note">单位为 %。遇袭按出发次数计算，素材按未遇袭时的每个素材位计算。紫色最稀有。击退时按高一级的素材概率掉落一份战利品。五级击退概率为金 30%、红 9%、紫 1%。迎战难度取可掉落的最高品质。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {

@@ -54,25 +54,34 @@ function run(music, effects) {
   audio.enter();
   audio.settings({firstElementChild:{appendChild:r=>rows.push(r),querySelectorAll:()=>rows.slice(0,4).map(r=>r.input)}});
   assert.equal(rows[3].input.checked,true);
-  for (const name of ['scan','capture']) audio.tapPad(element(),v=>events.push(name+v),()=>7);
+  audio.tapPad(element(),()=>events.push('scan'));
+  audio.tapPad(element(),()=>events.push('capture'),true);
   for(const wrapper of [...switches,...pads]){
     const input=wrapper.lastElementChild;
     assert.equal(input.switch,'');
     listeners.pointerdown();
-    input.onpointerdown?.();
-    input.onchange();
+    input.onpointerdown?.({isPrimary:true,button:0});
+    if(input.onpointerdown)assert.equal(events.at(-1),'capture');
+    input.onchange?.();
     audio.cue('tap');
   }
   assert.equal(streams,Number(music));
   assert.equal(tones,effects?events.length:0);
   const id='music='+music+' effects='+effects;
-  check(events.join() === 'button,.cand,.g-cell,scan7,capture7', id+' missing or duplicated action: '+events);
+  check(events.join() === 'button,.cand,.g-cell,scan,capture', id+' missing or duplicated action: '+events);
   console.log(id,events.join(),{streams,tones});
   rows[3].input.checked=false;
   rows[3].input.onchange();
-  for(const wrapper of [...switches,...pads])wrapper.lastElementChild.onchange();
+  for(const wrapper of [...switches,...pads])wrapper.lastElementChild.onchange?.();
   assert.equal(events.length,switches.length+pads.length);
-  assert(pads.every(w=>w.lastElementChild.hidden));
+  assert(pads.every(w=>w.lastElementChild.hidden && !w.firstElementChild.inert));
+  pads[1].lastElementChild.onpointerdown({isPrimary:true,button:0});
+  assert.equal(events.length,5);
+  rows[3].input.checked=true;
+  rows[3].input.onchange();
+  assert(pads.every(w=>!w.lastElementChild.hidden && w.firstElementChild.inert));
+  pads[1].lastElementChild.onpointerdown({isPrimary:true,button:0});
+  assert.equal(events.length,6);
 }
 for(const music of [false,true]) for(const effects of [false,true]) run(music,effects);
 check(!/\.gm-switch input\s*\{[^}]*appearance:\s*none/.test(css),'native setting switch appearance removed');

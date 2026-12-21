@@ -8,23 +8,25 @@ function boot() {
   const elements = {};
   const get = id => elements[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop },
-    style: {}, dataset: {}, firstElementChild: {}, querySelectorAll: () => [],
-    addEventListener: noop, appendChild: noop
+    style: {}, dataset: {}, firstElementChild: {children:[], appendChild(el){this.children.push(el)}}, querySelectorAll: () => [],
+    setAttribute(k,v){this[k]=v}, addEventListener: noop, appendChild: noop
   };
   const c = vm.createContext({
     window: { addEventListener: noop }, navigator: { userAgent: '' },
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop },
     localStorage: { getItem: k => db[k], setItem: (k,v) => db[k] = v },
-    setTimeout: noop, clearTimeout: noop, setInterval: noop, requestAnimationFrame: noop,
+    setTimeout: noop, clearTimeout: noop, setInterval: noop, requestAnimationFrame: fn => { c.frame=fn; return 1; },
     cancelAnimationFrame: noop, performance, confirm: () => true, console
   });
   for (const file of ['data','items-extra','recipes-ur','feedback','app']) {
     let src = fs.readFileSync(file + '.js','utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
-      globalThis.game = { state, D, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
-        startCapture, runScan, restoreExploration, supplies, get candidates(){return candidates},
-        hit: () => judgeCaptureTap(capTargetDeg), miss: () => judgeCaptureTap((capTargetDeg+180)%360) };
+      globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
+        startCapture, runScan, restoreExploration, supplies, ambushProfile, get target(){return activeTarget},
+        pressCapture, get hits(){return capHits}, get stability(){return capStab}, get candidates(){return candidates},
+        hit: () => { judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); },
+        miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
   }
@@ -101,6 +103,8 @@ assert.equal(s.ambush,null);
 const xp=s.exploreXp;
 get('mainScanPad').onclick();get('fight').onclick();
 for(let i=0;i<4;i++)g.hit();
+assert(s.ambush); // Purple difficulty needs six hits.
+g.hit();g.hit();
 assert.equal(s.exploreXp,xp+16);
 assert.equal(s.ambush,null);
 assert(!get('scanBar').hidden);
@@ -109,6 +113,92 @@ const legacy=boot().state;
 assert.equal(legacy.exploreLv,3);
 assert.equal(legacy.legacyExploreLv,10);
 assert.equal(legacy.exploreXp,s.exploreXp);
+
+// All enemy/level pairs. Difficulty is determined before the item roll.
+const cats = ['meat','plant','sea'];
+for (let level=1;level<=5;level++) {
+  const {rewards,difficulty}=g.ambushProfile(level);
+  const expected = level===5 ? [10,20,30,30,9,1] : D.getExploreLevelDef(level+1).probs;
+  assert.deepEqual(Array.from(rewards.probs),Array.from(expected));
+  assert.equal(difficulty,D.TIERS[[0,3,4,5,5,5][level]]);
+  for (let enemy=0;enemy<3;enemy++) {
+    let lower=0;
+    for (let tier=0;tier<expected.length;tier++) {
+      const p=expected[tier];
+      if (!p) continue;
+      s.boxes=[[],[]];s.staging=[];s.discoveredItems=[];
+      const before=s.exploreXp;
+      s.ambush={enemy,level};g.restoreExploration();
+      get('fight').onclick();
+      assert.equal(g.target.tInfo,difficulty);
+      roll((lower+p/2)/100);
+      for(let i=1;i<difficulty.hits;i++)g.hit();
+      assert.equal(s.boxes[0].length,0);
+      g.hit();g.hit();
+      assert.equal(s.ambush,null);
+      assert.equal(s.exploreXp,before+10+2*level);
+      assert.equal(s.boxes[0].length,1);
+      const item=s.boxes[0][0];
+      assert.equal(item.count,1);
+      assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
+      assert.equal(D.ITEMS[item.id].tier,tier);
+      assert(s.discoveredItems.includes(item.id));
+      assert.equal(JSON.parse(db.rift_bistro_v7).boxes[0][0].id,item.id);
+      lower+=p;
+    }
+    assert.equal(Math.round(lower*100),10000);
+  }
+}
+s.boxes[0]=Array.from({length:36},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%6,y:Math.floor(i/6),shape:[[0,0]],count:1}));
+s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
+get('fight').onclick();
+for(let i=0;i<6;i++)g.hit();
+assert.equal(s.staging.length,1);
+assert.equal(s.staging[0].id,'rift_steak');
+assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('临时区'));
+for(const action of ['fight','flee']){
+  const before=JSON.stringify([s.staging,s.boxes,s.exploreXp,s.discoveredItems]);
+  s.ambush={enemy:2,level:3};g.restoreExploration();get(action).onclick();
+  if(action==='fight')for(let i=0;i<3;i++)g.miss();
+  assert.equal(JSON.stringify([s.staging,s.boxes,s.exploreXp,s.discoveredItems]),before);
+}
+console.log('Ambush rewards: 15 matchups, all eligible tiers, overflow, defeat, escape passed');
 const html=fs.readFileSync('index.html','utf8'), cache=fs.readFileSync('sw.js','utf8');
 for(const [,url] of html.matchAll(/"([.][/][^"]+[?]v=[^"]+)"/g))assert(cache.includes(url));
 console.log('Exploration checks passed');
+// Check both edges of a purple arc crossing 0°, before and after touch.
+for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,false]]){
+  const b=boot();
+  vm.runInContext('Math.random=()=>.5',b.c);
+  b.game.startCapture({enemy:{name:'test',icon:'!'},tInfo:b.D.TIERS[5]});
+  vm.runInContext('setPointer('+angle+')',b.c);
+  const arc=b.get('capArc').d, needle=b.get('capNeedle').transform;
+  assert(b.get('stageBox').innerHTML.includes('stroke-linecap="butt"'));
+  const touch={isPrimary:true,button:0,preventDefault:noop};
+  b.get('triggerPad').onpointerdown(touch);
+  b.get('triggerPad').onpointerdown(touch);
+  assert.equal(b.game.hits,hit?1:0);
+  assert.equal(b.game.stability,hit?100:66);
+  b.c.frame(performance.now()+30);
+  assert.equal(b.get('capNeedle').transform,needle);
+  assert.equal(b.get('capArc').d,arc);
+  b.c.frame(performance.now()+150);
+  assert.equal(b.get('capNeedle').transform,needle);
+  if(hit)assert.notEqual(b.get('capArc').d,arc);
+}
+console.log('Ring boundaries, frozen frame, double press passed');
+
+for(const win of [true,false]){
+  const b=boot();
+  b.state.ambush={level:2,enemy:0}; b.game.restoreExploration();
+  b.get('fight').onclick();
+  if(win)for(let i=0;i<4;i++)b.game.hit();
+  else for(let i=0;i<2;i++)b.game.miss();
+  b.c.setPointer(win?0:180);
+  b.game.pressCapture();
+  b.c.frame(performance.now()+20);
+  assert(b.state.ambush);
+  b.c.frame(performance.now()+150);
+  assert.equal(b.state.ambush,null);
+}
+console.log('Last hit and miss hold their frame before settlement');

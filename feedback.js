@@ -113,7 +113,7 @@ window.BistroAudio = (() => {
   // WebKit gives a single system tap only on direct switch interaction.
   const iosTap = !navigator.vibrate && (navigator.maxTouchPoints > 0 || /iPhone|iPod/.test(navigator.userAgent))
     && 'switch' in document.createElement('input');
-  function tapPad(button, action, sample) {
+  function tapPad(button, action, onPress = false) {
     if (!iosTap) return;
     const wrap = document.createElement('span');
     wrap.className = 'tap-pad';
@@ -121,14 +121,13 @@ window.BistroAudio = (() => {
     input.type = 'checkbox';
     input.setAttribute('switch', '');
     input.setAttribute('aria-label', button.textContent.trim());
-    let pressed;
-    input.onpointerdown = () => { pressed = sample?.(); };
-    input.onpointercancel = () => { pressed = undefined; };
-    input.onchange = () => {
-      const value = pressed;
-      pressed = undefined;
-      if (prefs.vibration && !button.disabled) action(value);
+    const activate = () => {
+      if (!input.hidden && !button.disabled && button.isConnected) action();
     };
+    if (onPress) {
+      // The switch still receives its native tap. Only pointer-down scores.
+      input.onpointerdown = e => { if (e.isPrimary && e.button === 0) activate(); };
+    } else input.onchange = activate;
     button.replaceWith(wrap);
     wrap.append(button, input);
     updatePads();
