@@ -437,6 +437,16 @@
     return 28 + Math.round(rep * 1.9);
   }
 
+  // Seconds at the stove before chef level and equipment. Even one step takes a while.
+  const COOK_BASE = 8, COOK_STEP = 4;
+  function getCookSeconds(steps, speedMult = 1) {
+    return Math.max(4, Math.round((COOK_BASE + COOK_STEP * steps) * speedMult));
+  }
+  // Patience lost per second. Spread over the longer cooking time, so a dish tries a guest exactly as much as before:
+  // 16.5 points per step with a beginner chef.
+  function getPatienceDrain(steps) {
+    return 16.5 * steps / (COOK_BASE + COOK_STEP * steps);
+  }
   // Reputation alone must not let a poor dish sell for any price.
   function getDishMaxPrice(dish) {
     return Math.floor(calcSuggestedPrice(dish.edibleStars || 0, dish.steps, !!dish.isUR, dish.materials) * 1.5);
@@ -580,7 +590,7 @@
     FLOORS, WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
-    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getSpecialScanCost, getDefeatLoss, getRepTitle,
+    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getCookSeconds, getPatienceDrain, getSpecialScanCost, getDefeatLoss, getRepTitle,
     normalizeShape, rotateShape, flipShape, shapeBounds,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };

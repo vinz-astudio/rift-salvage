@@ -110,6 +110,36 @@ def sitting():
     save(atlas, 'sit.png')
 
 
+def acting():
+    # Column 0 chef cooking, 1-5 the sitting guests eating. Each pose is laid exactly over its resting pose:
+    # same head size, same middle of the head, same ground line.
+    cell, atlas = 200, Image.new('RGBA', (200 * 6, 200 * 2))
+    people, sit = (np.asarray(Image.open(OUT / f).convert('RGBA')) for f in ('people.png', 'sit.png'))
+
+    def skull(a):   # width and middle of the solid mass in the upper part, thin things like chopsticks do not count
+        solid = nd.binary_opening(a[..., 3] > 60, iterations=max(2, a.shape[0] // 28))
+        ys = np.where(solid.any(1))[0]
+        band = solid[ys[0] + (ys[-1] - ys[0]) // 8: ys[0] + (ys[-1] - ys[0]) * 2 // 5]
+        runs = [np.where(r)[0] for r in band if r.any()]
+        return np.median([x[-1] - x[0] for x in runs]), np.median([(x[-1] + x[0]) / 2 for x in runs])
+
+    figs = whole('act', 6, 2, True)
+    rest = []
+    for n in range(12):
+        col, row = n % 6, n // 6
+        sheet, x = (people, 0) if col == 0 else (sit, (col - 1) * cell)
+        rest.append(sheet[row * cell:(row + 1) * cell, x:x + cell])
+    ratios = [skull(rest[n])[0] / skull(f)[0] for n, f in enumerate(figs)]
+    s = float(np.median(ratios))
+    print('acting scale', round(s, 3), 'spread', round(min(ratios), 3), round(max(ratios), 3))
+    for n, f in enumerate(figs):
+        im = resize(f, round(f.shape[1] * s), round(f.shape[0] * s))
+        x = round(skull(rest[n])[1] - skull(np.asarray(im))[1])
+        x = min(max(x, 1), cell - 1 - im.width)
+        atlas.alpha_composite(im, (n % 6 * cell + x, n // 6 * cell + cell - 4 - im.height))
+    save(atlas, 'act.png')
+
+
 # (sheet, cell, drawn width in scene units), in data.js FURNITURE order, then bowl and backpack.
 # A floor tile is 100 x 50.
 FURN = [('furn', 0, 96), ('furn', 1, 92), ('furn', 2, 90), ('furn', 3, 98), ('furn', 4, 62), ('furn', 5, 84),
@@ -174,11 +204,16 @@ def furniture():
 
 def interface():
     size, atlas = 96, Image.new('RGBA', (96 * 4, 96 * 4))
+    foes = Image.new('RGBA', (300 * 4, 300))      # the first icon row again, large, for the catch ring
     for n, f in enumerate(whole('icons', 4, 4, False) if source('icons') else []):
+        if n < 4:
+            big = fitted(f, 288)
+            foes.alpha_composite(big, (n * 300 + (300 - big.width) // 2, (300 - big.height) // 2))
         ic = fitted(f, size - 6)
         atlas.alpha_composite(ic, (n % 4 * size + (size - ic.width) // 2, n // 4 * size + (size - ic.height) // 2))
     if source('icons'):
         save(atlas, 'icons.png')
+        save(foes, 'foes.png')
     cover = Image.open(source('cover')).convert('RGB')
     w, h = cover.size
     cw, ch = min(w, h * 9 // 16), min(h, w * 16 // 9)
@@ -273,6 +308,7 @@ def scene():
 if __name__ == '__main__':
     people()
     sitting()
+    acting()
     furniture()
     scene()
     wall_items()

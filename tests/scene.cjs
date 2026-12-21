@@ -9,7 +9,7 @@ for (const [, file] of sw.matchAll(/'\.\/((?:art\/)?[^'?]+\.[a-z]+)(?:\?[^']*)?'
 for (const f of fs.readdirSync('art')) assert(sw.includes('./art/' + f), f + ' is not cached offline');
 
 function boot(save) {
-  const els = {}, calls = [], said = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
+  const els = {}, calls = [], said = [], timers = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
   let raf = null, ms = 0, at = null;
   const finite = (k, a) => a.forEach(v => { if (typeof v === 'number') assert(Number.isFinite(v), k + ' got ' + v); });
   const ctx = new Proxy({}, {
@@ -32,16 +32,16 @@ function boot(save) {
     window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console,
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; } },
-    setTimeout: noop, clearTimeout: noop, setInterval: noop, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop,
+    setTimeout: f => timers.push(f), clearTimeout: n => { delete timers[n - 1]; }, setInterval: noop, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop,
     Image: class { set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
   });
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, start: startRestaurantView, upgrades: renderRestaurantUpgrades, shop: renderWallShop, select: id => { selectedFurnId = id; } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
-  return { ...c.game, S, get, calls, said, async open() { c.game.start(); await S.ready; await null; await null; },
+  return { ...c.game, S, get, calls, said, wait() { timers.splice(0).forEach(f => f?.()); }, async open() { c.game.start(); await S.ready; await null; await null; },
     frames(n) { for (let i = 0; i < n; i++) { ms += 40; calls.length = 0; raf(ms); } },
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };
 }
@@ -74,7 +74,7 @@ const stock = st => {
   // Default save: the diner works end to end and nobody disappears.
   const g = boot(); stock(g.state);
   await g.open();
-  let bowls = 0, least = 99, back = 0, left = 0;
+  let bites = 0, cooks = 0, bowls = 0, least = 99, back = 0, left = 0;
   const doorOnlyAt = (game, cols, rows) => calls => calls.filter(x => x[0] === 'people.png').forEach(x => {
     // Undo the projection. Strips just outside the floor may only be crossed at the door.
     const o = game.S.px(0, 0), u = (x.at[0] - o.x) / 50, v = (x.at[1] - 4 - o.y) / 25, gx = (u + v) / 2, gy = (v - u) / 2, door = Math.floor(rows / 2) + .5;
@@ -86,11 +86,12 @@ const stock = st => {
   assert.equal(g.state.floor, 0); assert.equal(g.state.layout.every(n => n.x < 4 && n.y < 3), true);
   g.run(240, calls => {
     doorOnly(calls);
-    if (items(calls).includes(18)) { bowls++; assert(calls.some(x => x[0] === 'sit.png' && x[1] >= 0), 'a guest who eats must sit'); }
+    if (items(calls).includes(18)) { bowls++; const pose = calls.filter(x => x[0] === 'sit.png' || x[0] === 'act.png' && x[1] >= 200); assert(pose.length, 'a guest who eats must sit'); assert(pose.every(x => x[1] >= 0)); bites += pose.some(x => x[0] === 'act.png'); }
+    cooks += calls.some(x => x[0] === 'act.png' && x[1] === 0);
     const people = calls.filter(x => x[0] === 'people.png');
     least = Math.min(least, people.length); back += people.some(x => x[2] % 400 >= 200);
   });
-  assert(bowls > 500, 'food is served'); assert(least >= 20, 'walkers and chef stay visible: ' + least); assert(back > 500);
+  assert(bowls > 500, 'food is served'); assert(bites > bowls * .3 && bites < bowls * .98, 'eating alternates between bite and chew: ' + bites + '/' + bowls); assert(cooks > 300, 'the chef cooks: ' + cooks); assert(least >= 20, 'walkers and chef stay visible: ' + least); assert(back > 500);
   const orders = g.said.filter(x => x.startsWith('来份'));
   assert(orders.length > 500 && orders.every(x => x === '来份「d」！'), 'guests call out the dish');
   assert(left > 100, 'guests also arrive from the left pavement');
@@ -118,8 +119,11 @@ const stock = st => {
     assert.equal(e.state.layout.length, count);
     const p = e.S.px(tile[0] + .5, tile[1] + .5), x = (p.x + dir * (12 + 9) * 25 + dir * 60 - dir * 384) * 390 / 768;
     assert(x > 0 && x < 390, 'corner reachable ' + x);
+    e.hold('f_scrap_table');
     canvas.on.pointerdown(at(x, p.y * 585 / 1152)); canvas.on.pointerup(at(x, p.y * 585 / 1152));
-    assert.equal([e.state.layout.at(-1).x, e.state.layout.at(-1).y].join(), tile.join());
+    assert.equal(e.state.layout.length, count + 1);
+    e.state.layout.at(-1).x = tile[0]; e.state.layout.at(-1).y = tile[1]; canvas.on.pointerdown(at(x, p.y * 585 / 1152)); canvas.on.pointerup(at(x, p.y * 585 / 1152));
+    assert.equal(e.hand().from, e.state.layout.at(-1), 'taps still match after dragging the view'); e.get('draftPut').onclick();
   }
 
   // Walls: every look paints on every floor size, decorations hang, block and return through real taps.
@@ -128,14 +132,13 @@ const stock = st => {
     Object.assign(w.state.walls, { base: base.id, paper: paper.id, color: color.id }); w.frames(1);
   }
   for (let i = 0; i < 15; i++) { w.state.floor = i; w.frames(1); }
-  w.shop();
-  const buy = key => { const list = []; w.get('shopWallsPane').querySelectorAll = sel => sel === (key.wbuy ? '[data-wbuy]' : '[data-wkey]') ? list : []; const b = { dataset: key }; list.push(b); w.shop(); b.onclick(); };
+  const look = (wkey, wid) => { const b = { dataset: { wkey, wid } }; w.looks({ querySelectorAll: () => [b] }, () => {}); b.onclick(); };
   w.state.walls = { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [] };
   let purse = w.state.gold = 5000;
-  buy({ wkey: 'base', wid: 'wood' }); assert.equal(w.state.gold, purse -= 3000); assert.equal(w.state.walls.base, 'wood');
-  buy({ wkey: 'base', wid: 'salvage' }); buy({ wkey: 'base', wid: 'wood' }); assert.equal(w.state.gold, purse);   // owned looks switch for free
-  buy({ wkey: 'paper', wid: 'star' }); assert.equal(w.state.walls.paper, 'none'); assert.equal(w.state.gold, purse);
-  buy({ wbuy: 'w_window' }); buy({ wbuy: 'w_lamp' }); assert.equal(w.state.gold, purse - 1000);
+  look('base', 'wood'); assert.equal(w.state.gold, purse -= 3000); assert.equal(w.state.walls.base, 'wood');
+  look('base', 'salvage'); look('base', 'wood'); assert.equal(w.state.gold, purse);   // owned looks switch for free
+  look('paper', 'star'); assert.equal(w.state.walls.paper, 'none'); assert.equal(w.state.gold, purse);
+  for (const id of ['w_window', 'w_lamp']) assert(w.buyWall(w.D.WALL_ITEMS.find(x => x.id === id))); assert.equal(w.state.gold, purse - 1000);
   w.state.floor = 0; w.frames(1);
   const view2 = w.get('restCanvas'), wall = (side, slot) => {
     const o = w.S.px(side === 'R' ? slot + .5 : 0, side === 'R' ? 0 : slot + .5), z = 1.3;   // 4 x 3 is shown at 1.3x
@@ -144,25 +147,58 @@ const stock = st => {
   };
   const hung = () => w.state.walls.items.map(n => n.id + n.side + n.slot).join();
   wall('R', 0); assert.equal(hung(), '');                        // nothing happens outside layout mode
-  w.get('btnEditLayout').onclick(); w.select('w_window');
-  wall('R', 3); assert.equal(hung(), 'w_windowR2');              // a wide window slides back to fit the last two sections
-  w.select('w_lamp'); wall('L', 1); wall('L', 1); wall('L', 2); assert.equal(hung(), 'w_windowR2,w_lampL2');
-  const tiles = w.state.layout.length; w.select('w_window'); wall('R', 2); assert.equal(hung(), 'w_lampL2'); assert.equal(w.state.walls.inv.w_window, 1);
-  assert.equal(w.state.layout.length, tiles);
+  const wallAt = (side, slot) => {
+    const o = w.S.px(side === 'R' ? slot + .5 : 0, side === 'R' ? 0 : slot + .5), z = 1.3;
+    return { clientX: ((o.x - 384) * z + 384) * 390 / 768, clientY: ((o.y - 95 - 680) * z + 680) * 585 / 1152 };
+  }, low = e => ({ ...e, clientY: e.clientY + 34 * 1.3 * 585 / 1152 });   // the finger stays below the lifted piece
+  const carry = (from, to) => { view2.on.pointerdown(wallAt(...from)); w.wait(); view2.on.pointermove(low(wallAt(...to))); w.frames(1); view2.on.pointerup(low(wallAt(...to))); w.frames(1); };
+  w.get('btnEditLayout').onclick(); w.hold('w_window'); assert.equal(hung(), 'w_windowR0', 'it hangs at once');
+  w.get('draftPut').onclick(); carry(['R', 0], ['R', 3]); assert.equal(hung(), 'w_windowR2');   // a wide window slides back to fit
+  w.hold('w_lamp'); w.get('draftPut').onclick(); assert.equal(hung(), 'w_windowR2,w_lampR0');
+  carry(['R', 0], ['L', 2]); assert.equal(hung(), 'w_windowR2,w_lampL2'); w.get('draftPut').onclick();
+  carry(['L', 2], ['R', 2]); assert.equal(hung(), 'w_windowR2,w_lampL2', 'an occupied place sends it back'); w.get('draftPut').onclick();
+  wall('R', 2); assert.equal(w.hand().id, 'w_window'); w.get('draftStore').onclick(); assert.equal(hung(), 'w_lampL2'); assert.equal(w.state.walls.inv.w_window, 1);
   const bad = boot({ walls: { base: 'x', items: [{ id: 'nope', side: 'R', slot: 0 }], inv: null } });
   assert.equal(bad.state.walls.base, 'salvage'); assert.equal(bad.state.walls.items.length, 0);
   await bad.open(); bad.run(3);
 
-  // Turning: tap picks furniture, tables turn their stool through four sides, others mirror, and an empty tile moves it.
+  // Build mode: hold to lift, the piece follows the finger, the tile below lights up, letting go puts it there. A tap opens the keys.
   const r = boot(); stock(r.state); await r.open(); r.frames(1);
-  const tapTile = (x, y) => { const p = r.S.px(x + .5, y + .5), z = 1.3, e = { clientX: ((p.x - 384) * z + 384) * 390 / 768, clientY: ((p.y - 680) * z + 680) * 585 / 1152 }; const v = r.get('restCanvas'); v.on.pointerdown(e); v.on.pointerup(e); };
-  const table = r.state.layout[1], oven = r.state.layout[2], count = r.state.layout.length;
-  r.get('btnEditLayout').onclick(); tapTile(2, 2); assert.equal(r.state.layout.length, count);
-  for (const want of [1, 2, 3, 0]) { r.get('furnTurn').onclick(); assert.equal(table.rot, want); r.frames(1); }
-  tapTile(2, 1); assert.equal([table.x, table.y].join(), '2,1');
-  r.get('furnDone').onclick(); tapTile(1, 0); r.get('furnTurn').onclick(); assert.equal(oven.rot, 1); r.frames(1); r.get('furnTurn').onclick(); assert.equal(oven.rot, 0);
-  r.get('furnTake').onclick(); assert.equal(r.state.layout.length, count - 1); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
-  r.get('btnEditLayout').onclick();
+  const spot = (x, y, up = 0) => { const p = r.S.px(x + .5, y + .5), z = 1.3; return { clientX: ((p.x - 384) * z + 384) * 390 / 768, clientY: ((p.y - up - 680) * z + 680) * 585 / 1152 }; };
+  const v = r.get('restCanvas'), tapTile = (x, y) => { v.on.pointerdown(spot(x, y)); v.on.pointerup(spot(x, y)); };
+  const table = r.state.layout[1], oven = r.state.layout[2], count = r.state.layout.length, press = id => r.get(id).onclick(), where = () => [table.x, table.y].join();
+  const lift = (x, y) => { v.on.pointerdown(spot(x, y)); r.wait(); }, over = (x, y) => { v.on.pointermove(spot(x, y, -34)); r.frames(1); }, drop = (x, y) => { v.on.pointerup(spot(x, y, -34)); r.frames(1); };
+  lift(2, 2); assert.equal(r.hand(), null, 'nothing lifts outside build mode'); drop(2, 2);
+  press('btnEditLayout'); assert.equal(r.get('buildPanel').hidden, false);
+  lift(2, 2); assert.equal(r.hand().from, table); over(3, 1); over(3, 0); assert.equal([r.hand().x, r.hand().y].join(), '3,0'); assert.equal(where(), '2,2', 'still in the air');
+  assert.equal(r.get('draftBar').style.visibility, 'hidden'); drop(3, 0); assert.equal(where(), '3,0'); assert.equal(r.get('draftBar').style.visibility, 'visible'); press('draftPut');
+  lift(3, 0); over(1, 0); drop(1, 0); assert.equal(where(), '3,0', 'an occupied tile sends it back'); press('draftPut');
+  lift(3, 0); v.on.pointermove({ clientX: 5, clientY: 5 }); r.frames(1); v.on.pointerup({ clientX: 5, clientY: 5 }); assert.equal(where(), '3,0', 'so does the street'); press('draftPut');
+  lift(3, 0); over(2, 1); v.on.pointercancel({}); r.frames(1); assert.equal(where(), '3,0', 'so does an interrupted touch'); press('draftPut');
+  v.on.pointerdown(spot(3, 0)); v.on.pointermove(spot(2, 1)); r.wait(); v.on.pointerup(spot(2, 1)); assert.equal(where(), '3,0', 'a quick swipe is not a lift'); assert.equal(r.hand(), null);
+  tapTile(3, 0); v.on.pointerdown(spot(3, 0, 60)); v.on.pointermove(spot(2, 1, 60 - 34)); r.frames(1); v.on.pointerup(spot(2, 1, 60 - 34)); assert.equal(where(), '2,1', 'a selected piece can be dragged at once by its body');
+  for (const want of [1, 2, 3, 0]) { press('draftTurn'); assert.equal(table.rot, want); r.frames(1); } press('draftTurn'); press('draftPut'); assert.equal(table.rot, 1);
+  tapTile(1, 0); assert.equal(r.hand().from, oven); tapTile(1, 0); assert.equal(r.hand(), null, 'a second tap closes the keys'); tapTile(1, 0); press('draftStore');
+  assert.equal(r.state.layout.length, count - 1); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
+  // Pulled straight out of the catalogue.
+  const body = r.get('buildBody'), card = { closest: () => ({ dataset: { card: 'f_barrel_stove' } }) }, finger = e => ({ ...e, target: card, pointerId: 1 });
+  const pullTo = (x, y) => { body.onpointerdown(finger({ clientX: 60, clientY: 700 })); const cards = body.innerHTML; r.wait(); assert.equal(body.innerHTML, cards, 'the held card must stay in the page'); body.onpointermove(finger(spot(x, y, -34))); r.frames(1); body.onpointerup(finger(spot(x, y, -34))); r.frames(1); };
+  pullTo(3, 2); assert.equal(r.state.layout.length, count); assert.equal([r.state.layout.at(-1).x, r.state.layout.at(-1).y].join(), '3,2'); assert.equal(r.state.furnitureInv.f_barrel_stove, 0);
+  press('draftStore'); pullTo(2, 1); assert.equal(r.state.layout.length, count - 1, 'dropped on furniture it goes back to the catalogue'); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
+  body.onpointerdown(finger({ clientX: 60, clientY: 700 })); body.onpointermove(finger({ clientX: 60, clientY: 660 })); r.wait(); body.onpointerup(finger({ clientX: 60, clientY: 660 })); assert.equal(r.state.layout.length, count - 1, 'scrolling the catalogue pulls nothing');
+  r.state.gold = 0; assert(!r.craft(r.D.FURNITURE[0])); r.state.gold = 1e5; Object.keys(r.D.FURNITURE[0].craftCost).forEach(k => { r.state.vault[k] = 9; });
+  const had = r.state.furnitureInv.f_scrap_table; assert(r.craft(r.D.FURNITURE[0])); assert.equal(r.state.furnitureInv.f_scrap_table, had + 1);
+  for (const [tab, n] of [['table', 4], ['stove', 3], ['decor', 11], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
+  press('btnBuildDone'); assert.equal(r.get('buildPanel').hidden, true);
+
+  // The picture follows the shape of its space: no stretching, floor and road in view, taps still exact.
+  for (const [cw, ch] of [[440, 640], [440, 500], [375, 330], [820, 900]]) for (const floor of [0, 7, 14]) {
+    const q = boot(); q.state.floor = floor; await q.open(); const cv = q.get('restCanvas');
+    Object.assign(cv, { clientWidth: cw, clientHeight: ch, getBoundingClientRect: () => ({ left: 0, top: 0, width: cw, height: ch }) }); q.frames(2);
+    assert(Math.abs(cv.height / cv.width - Math.min(2.2, Math.max(.6, ch / cw))) < .01, 'distorted at ' + cw + 'x' + ch);
+    const plate = q.calls.find(x => x[0] === 'plate.jpg'); assert(Math.abs(plate[4] / plate[3] - 1.5) < .001);
+    assert(plate[1] <= .5 && plate[2] <= .5 && plate[1] + plate[3] >= 767.5 && plate[2] + plate[4] >= q.S.H - .5, 'landscape must cover the view');
+  }
   for (let rot = 0; rot < 4; rot++) { table.rot = rot; r.run(25, doorOnlyAt(r, 4, 3)); }
   for (const file of ['app.js', 'iso-scene.js', 'index.html', 'data.js']) assert(!fs.readFileSync(file, 'utf8').includes('🪙'), file + ' uses a second coin sign');
 
@@ -174,6 +210,17 @@ const stock = st => {
   u.get('btnRest').onclick(); assert.equal(lit(), 'btnRest,drawer'); u.get('btnRest').onclick(); assert.equal(lit(), '');
   u.get('btnDaily').onclick(); u.get('closeDrawer').onclick(); assert.equal(lit(), '');
   u.get('btnShop').onclick(); u.get('btnModeRest').onclick(); assert.equal(lit(), '');
+  // Colour: all keys when nothing is open, only the open one otherwise. Transfer follows energy and works with the bag open.
+  const css = fs.readFileSync('styles.css', 'utf8'), has = {};
+  for (const id of ['app', 'btnTeleBox']) u.get(id).classList = { contains: () => false, add: noop, remove: noop, toggle: (k, v) => { has[id + '.' + k] = v; } };
+  assert(!/(^|[\n,] ?)\.win-btn:not\(\.open\)/.test(css) && css.includes('.has-window .win-btn:not(.open)'), 'keys must not be grey while no window is open');
+  for (const id of ['btnEditLayout', 'btnRest', 'btnBag', 'btnShop', 'btnLab', 'btnCodex', 'btnDaily']) assert(new RegExp('class="[^"]*win-btn[^"]*" id="' + id + '"').test(html), id);
+  assert(!/win-btn[^>]*id="btnTeleBox"/.test(html));
+  u.get('btnBag').onclick(); assert.equal(has['app.has-window'], true);
+  u.state.boxes = [[{ uid: 1, id: 'rotten_beef', count: 3, x: 0, y: 0, shape: [[0, 0]] }]]; u.state.energy = u.D.BOX_TELEPORT_COST; u.state.vault = {};
+  u.get('btnTeleBox').onclick(); assert.equal(u.state.vault.rotten_beef, 3); assert.equal(on.btnBag, true, 'the bag stays open'); assert.equal(has['btnTeleBox.no-energy'], true);
+  u.state.energy = 12; u.get('btnAddCol'); u.state.gold = 1e5; u.get('btnAddCol').onclick(); assert.equal(has['btnTeleBox.no-energy'], false);
+  u.get('closeDrawer').onclick(); assert.equal(has['app.has-window'], false);
   // Keys sit with their view: layout and business in the diner, the bag only while exploring, four windows in the dock.
   const row = (from, to) => [...html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))).matchAll(/id="(btn\w+)"/g)].map(m => m[1]).join();
   assert.equal(row('id="restBar"', '</div>'), 'btnEditLayout,btnRest'); assert.equal(row('id="arBar"', '</div>'), 'btnBag,btnTeleBox');
@@ -198,11 +245,15 @@ const stock = st => {
   const view = f.get('restCanvas');
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     const p = f.S.px(x + .5, y + .5), e = { clientX: p.x * 390 / 768, clientY: p.y * 585 / 1152 };
-    view.on.pointerdown(e); view.on.pointerup(e);
-    assert.equal(f.state.layout.length, y * COLS + x + 1);
-    assert.equal([f.state.layout.at(-1).x, f.state.layout.at(-1).y].join(), [x, y].join());
+    f.hold('f_scrap_table'); assert.equal(f.state.layout.length, y * COLS + x + 1, 'a piece stands on a free tile at once');
+    assert.equal(new Set(f.state.layout.map(n => n.x + ',' + n.y)).size, f.state.layout.length);
   }
-  f.get('btnEditLayout').onclick();
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const p = f.S.px(x + .5, y + .5), e = { clientX: p.x * 390 / 768, clientY: p.y * 585 / 1152 };
+    f.get('draftPut').onclick(); view.on.pointerdown(e); view.on.pointerup(e); assert.equal([f.hand().from.x, f.hand().from.y].join(), [x, y].join());
+  }
+  f.state.furnitureInv.f_scrap_table = 1; assert.equal(f.hold('f_scrap_table'), false, 'a full floor takes nothing more'); assert.equal(f.state.furnitureInv.f_scrap_table, 1);
+  f.get('btnBuildDone').onclick();
   stock(f.state); f.state.upgrades.seats = 6;
   f.run(60);                                                                   // completely full floor
 

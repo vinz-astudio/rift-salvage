@@ -1,7 +1,8 @@
 // Isometric diner view. Sprite sources, cell order and export sizes: docs/art/style-card.md.
 (function (global) {
   'use strict';
-  const W = 768, H = 1152, A = 50, B = 25, CX = 384, CY = 680;   // view, half tile, fixed floor centre
+  const W = 768, A = 50, B = 25, CX = 384;            // view width, half tile
+  let H = 1152, CY = 680;                             // view height follows the screen shape, floor centre with it
   let COLS, ROWS, TX, TY, DOOR, WALK;                 // floor size, its top corner, door row, pavement lane
   function setSize(cols, rows) {
     COLS = cols; ROWS = rows;
@@ -18,7 +19,7 @@
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [5, 8, 6, 10, 11, 7, 9, 13, 12, 15];
   const LEG = 25;
-  const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png
+  const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
   // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
   const SEATS = [[0, -1, false, true], [-1, 0, false, false], [0, 1, true, false], [1, 0, true, true]];
 
@@ -79,7 +80,7 @@
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('people', 'people.png'), load('sit', 'sit.png'), load('furn', 'furn.png')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -90,11 +91,9 @@
     return () => { active = false; };
   }
 
-  function createRestaurantRenderer(canvas, getState, onTileClick, onWallClick) {
+  function createRestaurantRenderer(canvas, getState, on) {
     const c = canvas.getContext('2d');
-    canvas.width = W * SCALE; canvas.height = H * SCALE;
-    c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    c.imageSmoothingQuality = 'high';
+    canvas.width = W * SCALE;
     const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let stopped = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '';
     const actors = new Map(), leaving = [], crowd = [], view = [0, W];
@@ -110,33 +109,69 @@
       const [x, y] = toWorld((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
       return tileAt(x, y) || wallAt(x, y);
     }
+    const pointer = e => { const r = canvas.getBoundingClientRect(); return toWorld((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height); };
+    // Middle of the piece in hand: on its tile, or on its wall section.
+    function draftPoint(d) {
+      if (d.kind === 'floor') return px(d.x + .5, d.y + .5);
+      const p = d.side === 'R' ? px(d.slot + .5, 0) : px(0, d.slot + .5);
+      return { x: p.x, y: p.y - 100 };
+    }
+    // While in the air the piece is drawn at `air`, a point in the picture, and the place below it lights up.
+    let air = null;
+    const LIFT = 34, HOLD_MS = 220;
+    function carryTo(x, y) {
+      air = { x, y };
+      const floor = getState().draft?.kind === 'floor';
+      on.drag(floor ? tileAt(x, y) : wallAt(x, y));
+    }
+    function grab() {
+      const p = draftPoint(getState().draft);
+      drag.hold = { dx: p.x - drag.from[0], dy: p.y - drag.from[1] - LIFT }; drag.moved = true; pressed = null;
+      carryTo(drag.at[0] + drag.hold.dx, drag.at[1] + drag.hold.dy);
+    }
+    function onPiece(d, [x, y]) {
+      if (!d) return false;
+      const p = draftPoint(d), floor = d.kind === 'floor';
+      return Math.abs(x - p.x) < 52 && y > p.y - (floor ? 105 : 80) && y < p.y + (floor ? 28 : 80);
+    }
     function down(e) {
       if (e.isPrimary === false) return;
-      drag = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
-      pressed = getState().editMode ? locate(e) : null;
+      const st = getState();
+      drag = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false, hold: null, from: pointer(e), at: pointer(e), own: false };
+      pressed = st.editMode ? locate(e) : null;
+      if (st.editMode) {
+        drag.own = onPiece(st.draft, drag.at);            // the selected piece can also be dragged right away, by its whole body
+        drag.timer = setTimeout(() => { if (drag && !drag.moved && (drag.own || on.lift(pressed))) grab(); }, HOLD_MS);
+      }
       canvas.setPointerCapture?.(e.pointerId);
     }
     function move(e) {
       if (!drag || e.isPrimary === false) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y, r = canvas.getBoundingClientRect();
-      if (!drag.moved && (Math.hypot(dx, dy) < 8 || limit.x0 === limit.x1 && limit.y0 === limit.y1)) return;
+      drag.at = pointer(e);
+      if (drag.hold) { carryTo(drag.at[0] + drag.hold.dx, drag.at[1] + drag.hold.dy); return; }
+      if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+      clearTimeout(drag.timer);
+      if (!drag.moved && drag.own) { grab(); return; }
       drag.moved = true; pressed = null;
       pan.x = clamp(drag.px + dx * W / r.width, limit.x0, limit.x1);
       pan.y = clamp(drag.py + dy * H / r.height, limit.y0, limit.y1);
     }
     function up(e) {
-      const tile = pressed && locate(e);
-      if (tile && tile.join() === pressed.join()) (typeof tile[0] === 'string' ? onWallClick : onTileClick)?.(...tile);
+      clearTimeout(drag?.timer);
+      if (drag?.hold) { air = null; drag = null; on.drop(); return; }
+      const tile = pressed && !drag?.moved && locate(e);
+      if (tile && tile.join() === pressed.join()) (typeof tile[0] === 'string' ? on.wall : on.floor)(...tile);
       pressed = drag = null;
     }
-    const cancel = () => { pressed = drag = null; };
+    const cancel = () => { clearTimeout(drag?.timer); if (drag?.hold) { air = null; on.drag(null); on.drop(); } pressed = drag = null; };
     const listeners = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel };
     for (const [name, fn] of Object.entries(listeners)) canvas.addEventListener(name, fn);
 
     // Road, walls and floor are painted once per floor size, on an exact tile grid.
     function resize(cols, rows, walls) {
       setSize(cols, rows);
-      zoom = clamp(W / ((cols + rows) * A + 110), 1, 1.3);
+      zoom = Math.min(clamp(W / ((cols + rows) * A + 110), 1, 1.3), Math.max(.6, H / (230 + (cols + rows + 6) * B)));
       const left = (TX - rows * A - 60 - CX) * zoom + CX, right = (TX + cols * A + 60 - CX) * zoom + CX;
       const top = (TY - 230 - CY) * zoom + CY, bottom = (TY + (cols + rows + 10.2) * B - CY) * zoom + CY;
       Object.assign(limit, { x0: Math.min(0, W - right), x1: Math.max(0, -left), y0: Math.min(0, H - bottom), y1: Math.max(0, -top) });
@@ -284,6 +319,11 @@
       c.drawImage(images.furn, index % 5 * ITEM_PX, Math.floor(index / 5) * ITEM_PX, ITEM_PX, ITEM_PX, x - ITEM / 2, y - ITEM + 2, ITEM, ITEM);
       c.globalAlpha = 1;
     }
+    function puff(x, y, age, k) {
+      c.globalAlpha = Math.sin(age * Math.PI) * .55; c.fillStyle = '#fff8ea';
+      c.beginPath(); c.ellipse(x + Math.sin(age * 5 + k) * 7, y - age * 46, 5 + age * 9, 4 + age * 7, 0, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 1;
+    }
     function stool(x, y) {
       shadow(x, y + 3, 20);
       c.strokeStyle = '#4a2c22'; c.lineCap = 'round';
@@ -294,7 +334,7 @@
       for (const [up, color] of [[20, '#a8503f'], [25, '#d9705a']]) { c.beginPath(); c.ellipse(x, y - up, 18, 9, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.stroke(); }
       c.lineCap = 'butt';
     }
-    function person(a, moving, seated = false, carry = false) {
+    function person(a, moving, seated = false, carry = false, act = false) {
       const p = px(a.x, a.y), sx = a.id % 8 * CELL, sy = (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
       const phase = a.walk || 0, swing = moving ? Math.sin(phase) : 0;
       const bob = moving ? Math.abs(Math.cos(phase)) * 5 : Math.sin(t * 2.4 + a.id) * 1.2;
@@ -304,7 +344,17 @@
       c.scale(a.flip ? -SIZE : SIZE, SIZE);
       if (moving) c.rotate(Math.sin(phase) * .035);
       if (seated) {
-        c.drawImage(images.sit, SIT.indexOf(a.id) * CELL, a.back ? CELL : 0, CELL, CELL, -100, -CELL - 3 - bob, CELL, CELL);
+        // Eating: a bite, a short chew with small nods, and again. Everybody keeps their own pace.
+        const beat = (t * .75 + a.id * .37) % 1, bite = act && beat < .5, chew = act && !bite ? Math.abs(Math.sin(t * 11)) * 2.2 : 0;
+        const col = SIT.indexOf(a.id);
+        c.drawImage(bite ? images.act : images.sit, (bite ? col + 1 : col) * CELL, a.back ? CELL : 0, CELL, CELL, -100, -CELL - 3 - bob + chew, CELL, CELL);
+        c.restore();
+        return;
+      }
+      if (act) {
+        const toss = Math.sin(t * 7);
+        c.rotate(toss * .025);
+        c.drawImage(images.act, 0, a.back ? CELL : 0, CELL, CELL, -100, -CELL - Math.max(0, toss) * 3, CELL, CELL);
         c.restore();
         return;
       }
@@ -381,8 +431,14 @@
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
       previous = time; t += reduced ? 0 : dt;
       const st = getState(), objects = [], labels = [], orders = [];
+      // The picture takes the shape of the space it gets, so nothing is stretched or cut.
+      const shape = Math.round(clamp(canvas.clientHeight / canvas.clientWidth || 1.5, .6, 2.2) * W);
+      if (Math.abs(shape - H) > 2 || !canvas.fitted) {
+        H = shape; CY = Math.round(H * .59); canvas.height = Math.round(H * SCALE); canvas.fitted = true;
+        c.imageSmoothingQuality = 'high'; sizeKey = '';
+      }
       const size = st.floor || { cols: 8, rows: 6 };
-      const look = st.walls, key = size.cols + 'x' + size.rows, lookKey = [look.base, look.paper, look.color, JSON.stringify(look.items)].join();
+      const flying = air && st.draft, look = flying && st.draft.kind === 'wall' ? { ...st.walls, items: st.walls.items.slice(0, -1) } : st.walls, key = size.cols + 'x' + size.rows, lookKey = [look.base, look.paper, look.color, JSON.stringify(look.items)].join();
       if (sizeKey === key && wallKey !== lookKey) resize(size.cols, size.rows, look);
       wallKey = lookKey;
       if (sizeKey !== key) {
@@ -394,10 +450,10 @@
       }
       view[0] = toWorld(0, 0)[0]; view[1] = toWorld(W, 0)[0];
       // The far landscape follows the drag slowly.
-      const grow = 1 + (limit.x1 - limit.x0) * .25 / W, sky = (W * grow - W) / 2;
+      const grow = Math.max(1, H / (W * 1.5)) + (limit.x1 - limit.x0) * .25 / W, pw = W * grow, ph = pw * 1.5;
       c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-      const ox = pan.x * .25 - sky, oy = pan.y * .1 - (limit.y1 - limit.y0) * .1;
-      c.drawImage(images.plate, ox, oy, W * grow, H * grow + (limit.y1 - limit.y0) * .2);
+      const ox = pan.x * .25 - (pw - W) / 2, oy = clamp(CY - ph * .59 + pan.y * .1, H - ph, 0);
+      c.drawImage(images.plate, ox, oy, pw, ph);
       halo(ox + 548 * grow, oy + 112 * grow, 105, '#7ef0e6', .16 + .1 * Math.sin(t * 1.6));
       const z = SCALE * zoom;
       c.setTransform(z, 0, 0, z, SCALE * (CX * (1 - zoom) + pan.x), SCALE * (CY * (1 - zoom) + pan.y));
@@ -407,6 +463,7 @@
       const layout = st.layout || [], tables = [], blocked = new Set();
       let stove = null;
       for (const node of layout) {
+        if (flying && node.uid === 'draft') continue;
         const index = FURN[node.id], def = st.furnitureMap[node.id];
         if (index === undefined || !def) continue;
         const p = px(node.x + .5, node.y + .5), rug = node.id === 'f_carpet_rug';
@@ -415,7 +472,7 @@
         if (!rug) blocked.add(node.y * COLS + node.x);
         objects.push({ z: rug ? -1 : node.x + node.y + 1, draw() {
           if (!rug) shadow(p.x, p.y + 4, 36);
-          item(index, p.x, rug ? p.y + 32 : p.y + 21, st.editMode ? .82 : 1, def.cat !== 'table' && node.rot % 2 === 1);
+          item(index, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat !== 'table' && node.rot % 2 === 1);
           if (GLOW[node.id]) halo(p.x, p.y - 42, 58, GLOW[node.id], .2 + .07 * Math.sin(5 * t + p.x));
         } });
       }
@@ -458,8 +515,18 @@
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
         chef.walk = (chef.walk || 0) + dt * 15;
+        const busy = still && !table && !!stove && !!st.cooking;
         if (still) { chef.back = false; chef.flip = table ? goal[0] > table.gx : false; }
-        objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, !!table) });
+        if (busy) { // turn to the stove and work it
+          const dx = stove.x - goal[0], dy = stove.y - goal[1];
+          chef.back = dx < 0 || dy < 0; chef.flip = dx < 0 || dy > 0;
+          const p = px(stove.x + .5, stove.y + .5);
+          objects.push({ z: stove.x + stove.y + 1.02, draw() {
+            halo(p.x, p.y - 52, 46, '#ff8a2c', .34 + .16 * Math.sin(t * 13));
+            for (let k = 0; k < 4; k++) puff(p.x + 6 * Math.sin(k * 2.1), p.y - 74, (t * .6 + k / 4) % 1, k);
+          } });
+        }
+        objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, !!table, busy) });
 
         const seats = st.seats || [];
         for (const [i, a] of actors) if (a.seat !== seats[i] || !tables[i]) {
@@ -485,7 +552,7 @@
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
           a.walk += dt * 13;
           if (seated) { a.back = tb.seat[2]; a.flip = tb.seat[3]; a.sat = (a.sat || 0) + dt; }
-          objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated) });
+          objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated, false, seated && seat.phase === 'eating') });
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
             if (a.sat < 2.8 && seat.phase !== 'eating') orders.push([head.x, head.y - 134, seat.dishName]);
@@ -506,23 +573,38 @@
         }
       }
 
-      if (st.editMode) {
+      if (st.editMode && st.aim === 'floor') {
         c.lineWidth = 2;
         for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) {
           const p = px(gx, gy), hot = pressed && pressed[0] === gx && pressed[1] === gy;
           c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + A, p.y + B); c.lineTo(p.x, p.y + 2 * B); c.lineTo(p.x - A, p.y + B); c.closePath();
-          c.fillStyle = hot || layout.some(n => n.uid === st.picked && st.picked !== null && n.x === gx && n.y === gy) ? 'rgba(255,196,84,.75)' : layout.some(n => n.x === gx && n.y === gy) ? 'rgba(255,122,107,.38)' : 'rgba(99,217,200,.2)';
+          const held = st.draft?.kind === 'floor' && st.draft.x === gx && st.draft.y === gy;
+          c.fillStyle = held ? st.draft.ok ? 'rgba(98,232,128,.85)' : 'rgba(255,74,74,.85)' : hot ? 'rgba(255,196,84,.75)' : layout.some(n => n.x === gx && n.y === gy) ? 'rgba(255,122,107,.38)' : 'rgba(99,217,200,.2)';
           c.fill(); c.strokeStyle = 'rgba(74,44,34,.55)'; c.stroke();
         }
       }
-      if (st.editMode) for (const [side, wide] of [['L', ROWS], ['R', COLS]]) for (let s = 0; s < wide; s++) {
+      if (st.editMode && st.aim === 'wall') for (const [side, wide] of [['L', ROWS], ['R', COLS]]) for (let s = 0; s < wide; s++) {
         const a = side === 'R' ? px(s, 0) : px(0, s), b = side === 'R' ? px(s + 1, 0) : px(0, s + 1), hot = pressed && pressed[0] === side && pressed[1] === s;
         const used = look.items.some(n => n.side === side && s >= n.slot && s < n.slot + ART[n.id].wide);
         c.beginPath(); c.moveTo(a.x, a.y - 168); c.lineTo(b.x, b.y - 168); c.lineTo(b.x, b.y - 42); c.lineTo(a.x, a.y - 42); c.closePath();
-        c.fillStyle = hot ? 'rgba(255,196,84,.6)' : used ? 'rgba(255,122,107,.25)' : 'rgba(99,217,200,.14)'; c.fill();
+        const held = st.draft?.kind === 'wall' && st.draft.side === side && s >= st.draft.slot && s < st.draft.slot + ART[st.draft.id].wide;
+        c.fillStyle = held ? st.draft.ok ? 'rgba(98,232,128,.4)' : 'rgba(255,74,74,.5)' : hot ? 'rgba(255,196,84,.6)' : used ? 'rgba(255,122,107,.25)' : 'rgba(99,217,200,.14)'; c.fill();
         c.strokeStyle = 'rgba(74,44,34,.5)'; c.lineWidth = 2; c.stroke();
       }
       objects.sort((a, b) => a.z - b.z).forEach(o => o.draw());
+      if (flying) {
+        const { kind, id, side, rot } = st.draft;
+        if (kind === 'floor') { shadow(air.x, air.y + 4, 38); item(FURN[id], air.x, air.y + 9, 1, st.furnitureMap[id].cat !== 'table' && rot % 2 === 1); }
+        else {
+          const art = ART[id], w = art.wide > 1 ? 95 : 52;
+          c.save(); c.transform(1, side === 'L' ? -.5 : .5, 0, 1, air.x + (art.wide > 1 ? side === 'L' ? -25 : 25 : 0), air.y);
+          c.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, -w / 2, -w / 2, w, w); c.restore();
+        }
+      }
+      if (st.editMode && st.draft) {
+        const p = air || draftPoint(st.draft);
+        on.follow(((p.x - CX) * zoom + CX + pan.x) / W, ((p.y + (st.draft.kind === 'floor' ? 40 : 90) - CY) * zoom + CY + pan.y) / H, !!air);
+      }
       labels.forEach(draw => draw());
       // Bubbles that would cover each other are stacked upward.
       const taken = [];
@@ -544,10 +626,14 @@
       }
     }
     ready.then(() => { if (!stopped) raf = requestAnimationFrame(frame); });
-    return { destroy() {
+    return { carry(x, y) {              // a piece pulled in from the catalogue
+      if (x === null) { air = null; return; }
+      const [wx, wy] = pointer({ clientX: x, clientY: y });
+      carryTo(wx, wy - LIFT);
+    }, destroy() {
       stopped = true; cancelAnimationFrame(raf);
       for (const [name, fn] of Object.entries(listeners)) canvas.removeEventListener(name, fn);
     } };
   }
-  global.RIFT_SCENE = { drawCoverArt, createRestaurantRenderer, setSize, W, H, ready, tileAt, wallAt, px, route };
+  global.RIFT_SCENE = { drawCoverArt, createRestaurantRenderer, setSize, W, get H() { return H; }, ready, tileAt, wallAt, px, route };
 })(window);

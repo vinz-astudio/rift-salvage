@@ -3,35 +3,32 @@
   const D = window.RIFT_DATA;
   const P = window.RIFT_SCENE || null;
   const COIN = '<i class="coin" role="img" aria-label="金币"></i>';
-  // iOS 26 home-screen apps (iPhone 17 Pro Max, 2026-12-21): innerHeight is the full 956, but 100% and fixed boxes
-  // end 62 short, and both safe-area insets read 0. Use the real height and put the insets back.
-  const screenFit = { text: '' };
+  // iOS 26 home-screen apps (iPhone 17 Pro Max, 2026-12-21): the web view covers all 956 points, but 100% and fixed
+  // boxes end 62 short, and both safe-area insets read 0. There the page itself is laid out at the real screen height,
+  // in normal flow, because fixed boxes stay tied to the short viewport. Everything else uses the plain 100%.
+  const screenFit = { text: '', on: true };
+  try { screenFit.on = localStorage.getItem('rift_fit') !== 'off'; } catch {}
   function fitScreen() {
     const root = document.documentElement;
     if (!root?.style?.removeProperty) return;
-    for (const name of ['--app-h', '--safe-top', '--safe-bot']) root.style.removeProperty(name);
     const probe = document.createElement('div');
     probe.style.cssText = 'position:fixed;top:0;bottom:0;visibility:hidden;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
     document.body.appendChild(probe);
     const css = getComputedStyle(probe), top = parseFloat(css.paddingTop) || 0, bottom = parseFloat(css.paddingBottom) || 0, page = Math.round(probe.getBoundingClientRect().height);
     probe.remove();
-    let fixed = '';
     const app = /iPhone/.test(navigator.userAgent || '') && navigator.standalone === true && innerWidth < innerHeight && screen.height >= 812;
-    if (app) {
-      root.style.setProperty('--safe-top', Math.max(top, 59) + 12 + 'px');
-      if (innerHeight - page >= 20) {
-        root.style.setProperty('--app-h', innerHeight + 'px');
-        // Keep the longer page only if touches reach its new bottom edge.
-        const reach = !!document.elementFromPoint(innerWidth / 2, innerHeight - 6);
-        if (!reach) root.style.removeProperty('--app-h');
-        fixed = reach ? ' · 已补满' : ' · 无法补满';
-        root.style.setProperty('--safe-bot', reach ? Math.max(bottom, 24) + 'px' : '0px');
-      } else root.style.setProperty('--safe-bot', screen.height - innerHeight >= 40 ? '0px' : Math.max(bottom, 24) + 'px');
-    }
-    screenFit.text = `屏幕 ${screen.height} · 画面 ${innerHeight} · 版面 ${page} · 上 ${top} · 下 ${bottom}${fixed}`;
+    const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && document.activeElement.type !== 'checkbox';
+    if (app && typing) return;                                   // the keyboard also shortens the page
+    const fill = app && screenFit.on && screen.height - page >= 20;
+    const want = { '--app-h': fill ? screen.height + 'px' : '', '--safe-top': app ? Math.max(top, 59) + 12 + 'px' : '', '--safe-bot': app ? (screen.height - page >= 20 && !fill ? 0 : Math.max(bottom, 24)) + 'px' : '' };
+    for (const [name, value] of Object.entries(want)) if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
+    root.classList.toggle('fill', fill);
+    screenFit.text = `${document.title.split('· ')[1] || ''} · 屏幕 ${screen.height} · 画面 ${innerHeight} · 版面 ${page} · 上 ${top} · 下 ${bottom}${app ? fill ? ' · 已补满' : ' · 未补满' : ''}`;
   }
   fitScreen();
-  window.addEventListener('resize', fitScreen);
+  // iOS settles the real sizes some time after launch and after coming back.
+  for (const name of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(name, fitScreen);
+  for (const ms of [100, 400, 1200, 3000]) setTimeout(fitScreen, ms);
   const SAVE_KEY = 'rift_bistro_v7';
   const ACCOUNT_KEY = 'rift_bistro_account_v1';
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
@@ -176,7 +173,7 @@
       it.count = (it.count || 1) - qty;
     }
     setActiveItems(activeItems().filter(x => x.count !== 0));
-    selectedUid = null; moving = false;
+    selectedUid = null;
   }
   // A lost fight costs either gold or materials. Whichever is empty falls back to the other.
   function loseAmbush(enemy) {
@@ -328,8 +325,6 @@
   let camActive = false, camStream = null;
   let mainMode = 'rest'; // rest | ar
   let editMode = false;
-  let selectedFurnId = null;
-  let placedUid = null;   // furniture picked on the floor: turn, move or collect it
   let activeCodexTab = 'items';
   let mode = 'idle'; // idle | pick | capture | loot
   let candidates = [], activeTarget = null;
@@ -337,7 +332,6 @@
   let capTravel = 0, capLaps = 0, capMissed = false;
 
   let selectedUid = null;
-  let moving = false;   // the selected item waits for a new place
   let activeMainTab = 'bag';
   let activeRestTab = 'menu';
   let activeShopTab = 'utensils';
@@ -682,8 +676,17 @@
   }
   const paceQty = (pace, max) => pace === 'fast' ? max + 1 : pace === 'slow' ? 1 : 1 + Math.floor(Math.random() * max);
   function paintRing() {
-    $('capArc').setAttribute('d', arcPath(88, 88, 72, capTargetDeg, captureSpan()));
-    $('capNeedle').setAttribute('transform', `rotate(${capAngle} 88 88)`);
+    const arc = arcPath(180, 180, 146, capTargetDeg, captureSpan());
+    for (const id of ['capArcEdge', 'capArc', 'capArcCandy']) $(id).setAttribute('d', arc);
+    $('capNeedle').setAttribute('transform', `rotate(${capAngle} 180 180)`);
+    $('capFace').setAttribute('transform', `rotate(${-capAngle} 180 34)`);   // the little face always looks upright
+  }
+  const FACE = { calm: 'M174 39 Q180 45 186 39', glad: 'M172 37 Q180 50 188 37 Z', sad: 'M174 44 Q180 37 186 44' };
+  function paintScore() {
+    const t = activeTarget.tInfo, lives = Math.ceil(capStab / 34);
+    $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
+    $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('');
+    $('capLives').setAttribute('aria-label', '还可失误 ' + lives + ' 次');
   }
   function pressCapture() {
     if (mode !== 'capture' || capHoldUntil) return;
@@ -702,24 +705,32 @@
     $('stageBox').innerHTML = `
       <div class="capture-wrap" style="--rc:${t.color}">
         <div class="cap-stats">
-          <span style="color:${t.color}">${target.enemy ? '迎战 · ' + target.enemy.name : t.name + '剪影 (' + target.def.shape.length + '格)'}</span>
-          <span id="capHitsTxt">0/${t.hits}</span>
-          <span id="capComboTxt">×0</span>
+          <span style="color:${t.color}">${target.enemy ? '迎战 · ' + target.enemy.name : t.name + '素材 · ' + target.def.shape.length + ' 格'}</span>
+          <span class="cap-stars" id="capHitsTxt"></span>
         </div>
         <div class="ring-stage">
-          <svg viewBox="0 0 176 176">
-            <circle cx="88" cy="88" r="72" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="10"/>
-            <path id="capArc" fill="none" stroke="${t.color}" stroke-width="12" stroke-linecap="butt"/>
-            <g id="capNeedle"><line x1="88" y1="6" x2="88" y2="26" stroke="#fff" stroke-width="2" stroke-linecap="butt"/><circle id="capPoint" cx="88" cy="16" r="3.5" fill="#fff" stroke="#131621" stroke-width="1"/></g>
+          <svg viewBox="0 0 360 360" aria-hidden="true">
+            <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
+            <circle cx="180" cy="180" r="174" fill="#fff3d8" stroke="#4a2c22" stroke-width="6"/>
+            <circle cx="180" cy="180" r="146" fill="none" stroke="#6d4a3c" stroke-width="42"/>
+            <circle cx="180" cy="180" r="146" fill="none" stroke="#93695a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 25.48"/>
+            <path id="capArcEdge" fill="none" stroke="#4a2c22" stroke-width="50" stroke-linecap="butt"/>
+            <path id="capArc" fill="none" stroke="${t.color}" stroke-width="42" stroke-linecap="butt"/>
+            <path id="capArcCandy" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="42" stroke-linecap="butt" stroke-dasharray="11 11"/>
+            <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
+            <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
+            <g id="capNeedle"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/>
+              <circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
+              <g id="capFace"><circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/></g></g>
           </svg>
           <div class="ring-center">${target.enemy ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : silhouetteHtml(target.def.shape)}</div>
         </div>
-        <div class="cap-pace" id="capPaceTxt"></div>
-        <div class="stab-bar"><i id="stabFill" style="width:100%;"></i></div>
-        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? '⚔ 反击' : '◎ 谐振锚定（拇指点此）'}</button>
+        <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
+        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? '反击！' : '抓住！'}</button>
       </div>
     `;
-    paintRing(); paintPace();
+    paintRing(); paintPace(); paintScore();
+    $('capMouth').setAttribute('d', FACE.calm);
     window.BistroAudio.tapPad($('triggerPad'), pressCapture, true);
     $('triggerPad').onpointerdown = e => {
       if (!e.isPrimary || e.button !== 0) return;
@@ -747,6 +758,7 @@
             return;
           }
           $('capPoint').setAttribute('fill', '#fff');
+          $('capMouth').setAttribute('d', FACE.calm);
           paintRing();
         }
         capRaf = requestAnimationFrame(loop);
@@ -771,23 +783,19 @@
     const diff = (angle - capTargetDeg + 360) % 360;
     const hit = diff <= captureSpan();
     capHoldUntil = performance.now() + 115;
-    $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff5353');
+    $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff8d7d');
+    $('capMouth').setAttribute('d', hit ? FACE.glad : FACE.sad);
     if (hit) {
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
       capHits++; capCombo++; capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       cue('hit'); impact(22);
-      $('capHitsTxt').textContent = `${capHits}/${t.hits}`;
-      $('capComboTxt').textContent = `×${capCombo}`;
     } else {
       capMissed = true;
       capCombo = 0; capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([35, 25, 35], true);
-      $('stabFill').style.width = capStab + '%';
-      $('stabFill').style.background = capStab < 40 ? 'var(--rose)' : 'var(--amber)';
-      $('capComboTxt').textContent = '×0';
     }
-    paintPace();
+    paintPace(); paintScore();
   }
 
   window.addEventListener('keydown', e => {
@@ -1171,7 +1179,7 @@
       sorted.push({ uid: state.nextUid++, id: b.id, count: b.count, x: fit.x, y: fit.y, shape: fit.shape });
     }
     setActiveItems(sorted);
-    selectedUid = null; moving = false;
+    selectedUid = null;
     saveState(); updateHUD(); renderBag();
     toast('已合并叠放并整理');
   }
@@ -1195,10 +1203,27 @@
     });
   }
 
+  const cell = n => `calc(var(--cell) * ${n})`;
+  // Blocks of one item grow together: only outer edges get a border and round corners.
+  function pieceHtml(it, x, y) {
+    const own = new Set(it.shape.map(p => p.join())), has = (a, b) => own.has(a + ',' + b), def = D.ITEMS[it.id];
+    const blocks = it.shape.map(([dx, dy]) => {
+      const n = has(dx, dy - 1), e = has(dx + 1, dy), z = has(dx, dy + 1), w = has(dx - 1, dy), round = (a, b) => a || b ? 0 : 9;
+      return `<i style="left:${cell(x + dx)};top:${cell(y + dy)};border-width:${n ? 0 : 2}px ${e ? 0 : 2}px ${z ? 0 : 2}px ${w ? 0 : 2}px;border-radius:${round(n, w)}px ${round(n, e)}px ${round(z, e)}px ${round(z, w)}px"></i>`;
+    }).join('');
+    const mid = k => it.shape.reduce((sum, p) => sum + p[k], 0) / it.shape.length + .5;
+    const low = it.shape.reduce((a, p) => p[1] > a[1] || p[1] === a[1] && p[0] > a[0] ? p : a);
+    return `${blocks}<b class="bag-ico" style="left:${cell(x + mid(0))};top:${cell(y + mid(1))};font-size:${it.shape.length > 3 ? 36 : it.shape.length > 1 ? 30 : 26}px">${def.ico}</b>`
+      + ((it.count || 1) > 1 ? `<em style="left:${cell(x + low[0] + 1)};top:${cell(y + low[1] + 1)}">${it.count}</em>` : '');
+  }
+
   function renderBag() {
     const bag = activeItems(), hits = bag.filter(it => passes(bagFilter, D.ITEMS[it.id])).reduce((n, it) => n + (it.count || 1), 0);
     renderFilter($('bagFilter'), bagFilter, renderBag);
-    $('bagNote').textContent = `${usedCells(bag)} / ${state.bagCols * BAG_ROWS} 格 · ${state.bagCols} 列` + (filtering(bagFilter) ? ` · 符合 ${hits} 份` : '') + ' · 左右滑动查看';
+    const total = state.bagCols * BAG_ROWS, full = Array(state.bagCols).fill(0);
+    for (const it of bag) for (const [dx] of it.shape) full[it.x + dx]++;
+    $('bagFill').innerHTML = full.map(n => `<i style="--full:${Math.round(n / BAG_ROWS * 100)}%"></i>`).join('');
+    $('bagNote').textContent = `还空 ${total - usedCells(bag)} 格，共 ${total} 格` + (filtering(bagFilter) ? ` · 符合 ${hits} 份` : '');
 
     const sa = $('stagingArea');
     if (state.staging.length) {
@@ -1234,50 +1259,49 @@
       });
     } else sa.innerHTML = '';
 
-    const cell = n => `calc(var(--cell) * ${n})`;
     const grid = $('bagGrid'), layer = $('itemLayer');
     grid.style.width = cell(state.bagCols);
     const picked = bag.find(it => it.uid === selectedUid);
-    if (!picked) { selectedUid = null; moving = false; }
+    if (!picked) selectedUid = null;
     layer.innerHTML = bag.map(it => {
-      const def = D.ITEMS[it.id], own = new Set(it.shape.map(p => p.join())), has = (x, y) => own.has(x + ',' + y);
-      const state2 = (it.uid === selectedUid ? ' sel' : passes(bagFilter, def) ? '' : ' filtered-out') + (it.uid === selectedUid && moving ? ' lifted' : '');
-      // Blocks of one item grow together: only outer edges get a border and round corners.
-      const blocks = it.shape.map(([dx, dy]) => {
-        const n = has(dx, dy - 1), e = has(dx + 1, dy), z = has(dx, dy + 1), w = has(dx - 1, dy), round = (a, b) => a || b ? 0 : 9;
-        return `<i style="left:${cell(it.x + dx)};top:${cell(it.y + dy)};border-width:${n ? 0 : 2}px ${e ? 0 : 2}px ${z ? 0 : 2}px ${w ? 0 : 2}px;border-radius:${round(n, w)}px ${round(n, e)}px ${round(z, e)}px ${round(z, w)}px"></i>`;
-      }).join('');
-      const mid = k => it.shape.reduce((sum, p) => sum + p[k], 0) / it.shape.length + .5;
-      const low = it.shape.reduce((a, p) => p[1] > a[1] || p[1] === a[1] && p[0] > a[0] ? p : a);
-      return `<div class="bag-item${state2}" style="--rc:${D.TIERS[def.tier].color}">${blocks}<b class="bag-ico" style="left:${cell(it.x + mid(0))};top:${cell(it.y + mid(1))};font-size:${it.shape.length > 3 ? 36 : it.shape.length > 1 ? 30 : 26}px">${def.ico}</b>`
-        + ((it.count || 1) > 1 ? `<em style="left:${cell(it.x + low[0] + 1)};top:${cell(it.y + low[1] + 1)}">${it.count}</em>` : '') + '</div>';
+      const look = held && held.it === it ? ' gone' : it.uid === selectedUid ? ' sel' : passes(bagFilter, D.ITEMS[it.id]) ? '' : ' filtered-out';
+      return `<div class="bag-item${look}" style="--rc:${D.TIERS[D.ITEMS[it.id].tier].color}">${pieceHtml(it, it.x, it.y)}</div>`;
     }).join('');
-    if (picked && moving) {
-      const occ = occupiedMap(bag, picked.uid);
-      let spots = '';
-      for (let x = 0; x < state.bagCols; x++) for (let y = 0; y < BAG_ROWS; y++) if (fitsAt(occ, picked.shape, x, y)) spots += `<u style="left:${cell(x + .5)};top:${cell(y + .5)}"></u>`;
-      layer.innerHTML += spots;
-    }
     const more = state.bagCols < BAG_MAX, cost = columnCost(state.bagCols);
     $('btnAddCol').hidden = !more;
     if (more) $('btnAddCol').innerHTML = `<span>＋</span>加 1 列<br>${COIN}${cost}`;
     renderItemMenu(picked);
+    paintBagMap();
+  }
+  function paintBagMap() {
+    const view = $('bagScroll'), grid = $('bagGrid'), wide = grid.offsetWidth || 1;
+    const from = Math.min(1, view.scrollLeft / wide), part = Math.min(1 - from, view.clientWidth / wide);
+    $('bagThumb').style.left = from * 100 + '%';
+    $('bagThumb').style.width = Math.max(4, part * 100) + '%';
+  }
+  $('bagScroll').onscroll = () => { paintBagMap(); placeItemMenu(); };
+  {
+    const map = $('bagMap');
+    let held = false;
+    const go = e => {
+      const box = map.getBoundingClientRect(), view = $('bagScroll');
+      view.scrollLeft = (e.clientX - box.left) / box.width * $('bagGrid').offsetWidth - view.clientWidth / 2;
+      paintBagMap();
+    };
+    map.onpointerdown = e => { held = true; map.setPointerCapture?.(e.pointerId); go(e); };
+    map.onpointermove = e => { if (held) go(e); };
+    map.onpointerup = map.onpointercancel = () => { held = false; };
   }
 
-  // Everything that acts on one item lives here and shows only while that item is chosen.
+  // Everything that acts on one item floats beside that item, never below the case.
   let dropArmed = 0;
   function renderItemMenu(it) {
     const menu = $('itemMenu');
-    menu.hidden = !it;
-    if (!it) return;
+    menu.hidden = !it || !!held;
+    if (menu.hidden) return;
     const def = D.ITEMS[it.id], tier = D.TIERS[def.tier];
-    menu.innerHTML = `<div class="item-about"><span class="item-pic" style="--rc:${tier.color}">${def.ico}</span>
-        <div><b>${def.name} ×${it.count || 1}</b> <span style="color:${tier.color}">${tier.name}</span><br><small>${moving ? '点一个有圆点的格子放下' : def.desc}</small></div>
-        <button class="drawer-x" id="itemClose" aria-label="取消选择">✕</button></div>
-      <div class="item-acts">${moving ? '<button class="pill-btn" id="itemStay">取消移动</button>' : `
-        <button class="pill-btn amber" id="itemMove">移动</button><button class="pill-btn" id="itemTurn">旋转</button><button class="pill-btn" id="itemFlip">翻转</button><button class="pill-btn danger" id="itemDrop">丢弃</button>`}</div>`;
-    $('itemClose').onclick = () => { selectedUid = null; moving = false; renderBag(); };
-    if (moving) { $('itemStay').onclick = () => { moving = false; renderBag(); }; return; }
+    menu.innerHTML = `<div><b>${def.name} ×${it.count || 1}</b> <span style="color:${tier.color}">${tier.name}</span><br><small>${def.desc}</small><br><small>长按可以提起来移动</small></div>
+      <div class="item-acts"><button class="pill-btn" id="itemTurn">旋转</button><button class="pill-btn" id="itemFlip">翻转</button><button class="pill-btn danger" id="itemDrop">丢弃</button></div>`;
     const reshape = fn => () => {
       const next = fn(it.shape), spot = findNearestFit(activeItems(), next, it.x, it.y, it.uid);
       if (!spot) { toast('没有空间可以转'); return; }
@@ -1285,7 +1309,6 @@
       Object.assign(it, { shape: next, x: spot.x, y: spot.y });
       saveState(); renderBag();
     };
-    $('itemMove').onclick = () => { moving = true; renderBag(); };
     $('itemTurn').onclick = reshape(D.rotateShape);
     $('itemFlip').onclick = reshape(D.flipShape);
     $('itemDrop').onclick = () => {
@@ -1294,20 +1317,86 @@
       setActiveItems(activeItems().filter(x => x.uid !== it.uid));
       selectedUid = null; saveState(); updateHUD(); renderBag(); toast('已丢弃 ' + def.name);
     };
+    placeItemMenu();
   }
-  $('bagGrid').onclick = e => {
+  function placeItemMenu() {
+    const it = activeItems().find(x => x.uid === selectedUid), menu = $('itemMenu');
+    if (!it || held) return;
+    const box = $('bagCase').getBoundingClientRect(), grid = $('bagGrid').getBoundingClientRect(), size = grid.height / BAG_ROWS;
+    const xs = it.shape.map(p => p[0]), ys = it.shape.map(p => p[1]), left = grid.left - box.left + it.x * size, top = grid.top - box.top + it.y * size;
+    const mid = left + (Math.max(...xs) + 1) * size / 2, end = top + (Math.max(...ys) + 1) * size, wide = menu.offsetWidth, high = menu.offsetHeight;
+    const above = top - high - 8;
+    menu.style.left = Math.min(box.width - wide - 4, Math.max(4, mid - wide / 2)) + 'px';
+    menu.style.top = (above >= -70 ? above : end + 8) + 'px';
+  }
+
+  // Press and hold lifts an item. It follows the finger, the cells it would land on light up, and letting go drops it there.
+  const HOLD_MS = 220;
+  let press = null, held = null, afterLift = 0;
+  function landing() {
+    const grid = $('bagGrid').getBoundingClientRect(), size = grid.height / BAG_ROWS, { it, x, y, dx, dy } = held;
+    const gx = Math.round((x - dx - grid.left) / size), gy = Math.round((y - dy - grid.top) / size);
+    const near = findNearestFit(activeItems(), it.shape, gx, gy, it.uid);
+    return near && near.far <= 1 ? { x: near.x, y: near.y, ok: true } : { x: gx, y: gy, ok: false };
+  }
+  function paintLift() {
+    const box = $('bagCase').getBoundingClientRect(), { it, x, y, dx, dy } = held, at = landing();
+    $('bagLift').style.transform = `translate(${x - dx - box.left}px, ${y - dy - box.top}px) scale(1.06)`;
+    $('bagLand').innerHTML = it.shape.map(([a, b]) => [at.x + a, at.y + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < state.bagCols && b < BAG_ROWS)
+      .map(([a, b]) => `<s class="${at.ok ? 'ok' : 'bad'}" style="left:${cell(a)};top:${cell(b)}"></s>`).join('');
+  }
+  function lift() {
+    const grid = $('bagGrid').getBoundingClientRect(), size = grid.height / BAG_ROWS, { it, x, y } = press;
+    selectedUid = null;
+    // Raised a little, so the finger does not cover it.
+    held = { it, x, y, dx: x - grid.left - it.x * size, dy: y - grid.top - it.y * size + size * .7 };
+    $('bagGrid').setPointerCapture?.(press.id);
+    $('bagLift').hidden = false;
+    $('bagLift').style.setProperty('--rc', D.TIERS[D.ITEMS[it.id].tier].color);
+    $('bagLift').innerHTML = pieceHtml(it, 0, 0);
+    if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
+    cue('tap'); renderBag(); paintLift(); edgeScroll();
+  }
+  // Holding an item near either end slides the case along.
+  function edgeScroll() {
+    if (!held) return;
+    const view = $('bagScroll'), box = view.getBoundingClientRect(), pull = held.x > box.right - 44 ? 7 : held.x < box.left + 44 ? -7 : 0;
+    if (pull) { view.scrollLeft += pull; paintBagMap(); paintLift(); }
+    requestAnimationFrame(edgeScroll);
+  }
+  function endLift(drop) {
+    clearTimeout(press?.timer); press = null;
+    if (!held) return;
+    const { it } = held, at = landing();
+    held = null; afterLift = Date.now();
+    $('bagLift').hidden = true; $('bagLand').innerHTML = '';
+    if (drop && at.ok) { it.x = at.x; it.y = at.y; cue('tap'); saveState(); }
+    else if (drop) toast('放不下，已放回原位');
+    renderBag();
+  }
+  const bagHit = e => {
     const box = $('bagGrid').getBoundingClientRect(), size = box.height / BAG_ROWS;
-    const x = Math.floor((e.clientX - box.left) / size), y = Math.floor((e.clientY - box.top) / size);
-    const bag = activeItems(), it = bag.find(n => n.uid === selectedUid);
+    return occupiedMap(activeItems()).get(`${Math.floor((e.clientX - box.left) / size)},${Math.floor((e.clientY - box.top) / size)}`);
+  };
+  $('bagGrid').onpointerdown = e => {
+    if (e.isPrimary === false || held) return;
+    clearTimeout(press?.timer);
+    const it = bagHit(e);
+    press = it ? { it, id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(() => { if (press) lift(); }, HOLD_MS) } : null;
+  };
+  $('bagGrid').onpointermove = e => {
+    if (held) { held.x = e.clientX; held.y = e.clientY; paintLift(); return; }
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.timer); press = null; }   // a swipe, not a hold
+  };
+  $('bagGrid').onpointerup = () => endLift(true);
+  $('bagGrid').onpointercancel = () => endLift(false);
+  $('bagGrid').oncontextmenu = () => false;
+  // Without this the case would slide away under a lifted item.
+  $('bagScroll').addEventListener('touchmove', e => { if (held) e.preventDefault(); }, { passive: false });
+  $('bagGrid').onclick = e => {
+    if (Date.now() - afterLift < 350) return;
+    const hit = bagHit(e);
     dropArmed = 0;
-    if (it && moving) {
-      const spot = findNearestFit(bag, it.shape, x, y, it.uid);
-      if (!spot || spot.far > 1) { toast('这里放不下，请点有圆点的格子'); return; }
-      it.x = spot.x; it.y = spot.y; moving = false;
-      saveState(); renderBag();
-      return;
-    }
-    const hit = occupiedMap(bag).get(`${x},${y}`);
     selectedUid = hit && hit.uid !== selectedUid ? hit.uid : null;
     renderBag();
   };
@@ -1327,7 +1416,7 @@
     state.energy -= D.BOX_TELEPORT_COST;
     let total = 0;
     for (const it of all) { const c = it.count || 1; state.vault[it.id] = (state.vault[it.id] || 0) + c; total += c; }
-    setActiveItems([]); selectedUid = null; moving = false;
+    setActiveItems([]); selectedUid = null;
     // Waiting items take the space that just became free.
     const waiting = state.staging; state.staging = [];
     waiting.forEach(st => addLoot(st.id, st.count));
@@ -1340,17 +1429,14 @@
     if (!activeItems().length) return;
     if (Date.now() - clearArmed > 3000) { clearArmed = Date.now(); toast('3 秒内再点一次「清空」，丢弃全部素材'); return; }
     clearArmed = 0;
-    setActiveItems([]); selectedUid = null; moving = false;
+    setActiveItems([]); selectedUid = null;
     saveState(); updateHUD(); renderBag(); toast('已清空收纳箱');
   };
 
   // ---- Workshop (18 Utensils + 18 Furniture + Vault) ----
   function renderWorkshop() {
     $('shopUtensilsPane').style.display = activeShopTab === 'utensils' ? 'block' : 'none';
-    $('shopFurniturePane').style.display = activeShopTab === 'furniture' ? 'block' : 'none';
     $('shopVaultPane').style.display = activeShopTab === 'vault' ? 'block' : 'none';
-    $('shopWallsPane').style.display = activeShopTab === 'walls' ? 'block' : 'none';
-    if (activeShopTab === 'walls') renderWallShop();
 
     const ul = $('utensilList'); ul.innerHTML = '';
     D.UTENSILS.forEach(u => {
@@ -1385,42 +1471,6 @@
       ul.appendChild(row);
     });
 
-    const fl = $('furnitureList');
-    if (fl) {
-      fl.innerHTML = '';
-      D.FURNITURE.forEach(f => {
-        const invCnt = state.furnitureInv[f.id] || 0;
-        const placedCnt = state.layout.filter(n => n.id === f.id).length;
-        const hasMat = Object.entries(f.craftCost).every(([k, n]) => (state.vault[k] || 0) >= n);
-        const canCraft = hasMat && state.gold >= f.goldCost;
-        const costTxt = Object.entries(f.craftCost).map(([k, n]) => {
-          const have = state.vault[k] || 0;
-          return `<span style="color:${have>=n?'#9ef0aa':'#ff9da8'}">${D.ITEMS[k].ico}${D.ITEMS[k].name} ${have}/${n}</span>`;
-        }).join(' · ');
-        const row = document.createElement('div');
-        row.className = 'card-row';
-        row.innerHTML = `
-          <div class="rec-ico">${furnitureIcon(f)}</div>
-          <div class="rec-info">
-            <div class="rec-title">${f.name} <span style="font-size:12px;color:var(--cyan);">[${f.bonusText}]</span></div>
-            <div class="rec-desc">库存 ${invCnt} · 已摆放 ${placedCnt}</div>
-            <div class="rec-cost">${costTxt} · <span style="color:${state.gold>=f.goldCost?'#ffe2ad':'#ff9da8'}">${COIN}${f.goldCost}</span></div>
-          </div>
-          <button class="craft-btn" ${canCraft ? '' : 'disabled'}>制作</button>
-        `;
-        if (canCraft) {
-          row.querySelector('button').onclick = () => {
-            Object.entries(f.craftCost).forEach(([k, n]) => { state.vault[k] -= n; });
-            state.gold -= f.goldCost;
-            state.furnitureInv[f.id] = (state.furnitureInv[f.id] || 0) + 1;
-            advanceDailyQuest('place_furniture', 1);
-            saveState(); updateHUD(); renderWorkshop(); cue('make'); toast(`已制作 ${f.name}，可点击「布置餐厅」摆放！`);
-          };
-        }
-        fl.appendChild(row);
-      });
-    }
-
     const w = $('warehouseList');
     const entries = Object.entries(state.vault).filter(([, c]) => c > 0);
     w.innerHTML = entries.length
@@ -1433,24 +1483,13 @@
     const i = D.WALL_ITEMS.indexOf(f);
     return `<span aria-hidden="true" class="game-sprite wallart" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 50}%"></span>`;
   };
-  function renderWallShop() {
-    const w = state.walls, pane = $('shopWallsPane');
-    const has = x => !x.cost || w.owned.includes(x.id);
+  function renderWallLooks(root, redraw) {
+    const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
     const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${list.map(x => `
       <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
         ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? '使用中' : has(x) ? '已拥有' : COIN + x.cost}</small></button>`).join('')}</div>`;
-    pane.innerHTML = group('base', '墙面材质', D.WALL_BASES) + group('paper', '壁纸（贴在材质上半部）', D.WALL_PAPERS) + group('color', '颜色（有壁纸时染壁纸）', D.WALL_COLORS) + `
-      <div class="sub-head">窗户与挂饰</div>
-      <div class="card-list">${D.WALL_ITEMS.map(f => `
-        <div class="card-row">
-          <div class="rec-ico">${wallIcon(f)}</div>
-          <div class="rec-info">
-            <div class="rec-title">${f.name}</div>
-            <div class="rec-desc">占 ${f.wide} 段墙 · 库存 ${w.inv[f.id] || 0} · 已挂 ${w.items.filter(n => n.id === f.id).length}</div>
-          </div>
-          <button class="craft-btn" data-wbuy="${f.id}" ${state.gold >= f.cost ? '' : 'disabled'}>${COIN}${f.cost}</button>
-        </div>`).join('')}</div>`;
-    pane.querySelectorAll('[data-wkey]').forEach(b => {
+    root.innerHTML = group('base', '墙面材质', D.WALL_BASES) + group('paper', '壁纸（贴在材质上半部）', D.WALL_PAPERS) + group('color', '颜色（有壁纸时染壁纸）', D.WALL_COLORS);
+    root.querySelectorAll('[data-wkey]').forEach(b => {
       b.onclick = () => {
         const { wkey, wid } = b.dataset, x = { base: D.WALL_BASES, paper: D.WALL_PAPERS, color: D.WALL_COLORS }[wkey].find(v => v.id === wid);
         if (!has(x)) {
@@ -1458,16 +1497,7 @@
           state.gold -= x.cost; w.owned.push(x.id); cue('make');
         }
         w[wkey] = x.id;
-        saveState(); updateHUD(); renderWallShop();
-      };
-    });
-    pane.querySelectorAll('[data-wbuy]').forEach(b => {
-      b.onclick = () => {
-        const f = D.WALL_ITEMS.find(x => x.id === b.dataset.wbuy);
-        if (state.gold < f.cost) { toast('金币不足'); return; }
-        state.gold -= f.cost; w.inv[f.id] = (w.inv[f.id] || 0) + 1;
-        cue('make'); saveState(); updateHUD(); renderWallShop();
-        toast(`已购买 ${f.name}，到「布置餐厅」点墙面挂上`);
+        saveState(); updateHUD(); redraw();
       };
     });
   }
@@ -1864,6 +1894,8 @@
     }
     return { tables, speedBonus, patienceBonus, repBonus };
   }
+  // Only chef level and equipment shorten cooking.
+  const kitchenSpeed = lb => Math.max(0.35, 1 - (state.upgrades.chef - 1) * 0.08 - lb.speedBonus);
   function getTotalVesselsInVault() {
     let n = 0;
     for (const [id, cnt] of Object.entries(state.vault)) if (cnt > 0 && D.isVessel(id)) n += cnt;
@@ -1914,7 +1946,8 @@
     const maxConcurrent = vesselCount > 0 ? Math.min(maxSeats, vesselCount) : 0;
 
     // 1. Advance existing seats (entering -> cooking -> delivering -> eating)
-    const patienceDrainPerSec = 5.5 * Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus);
+    const speedMult = kitchenSpeed(lb);
+    const calm = Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus);
     for (let i = 0; i < state.seats.length; i++) {
       const s = state.seats[i];
       if (!s) continue;
@@ -1926,7 +1959,7 @@
           s.elapsed = 0;
         }
       } else if (s.phase === 'cooking') {
-        s.patienceLeft = Math.max(0, (s.patienceLeft ?? 100) - patienceDrainPerSec);
+        s.patienceLeft = Math.max(0, (s.patienceLeft ?? 100) - (s.drain ?? 5.5) * calm);
         if (s.patienceLeft <= 0) {
           state.rep = Math.max(0, state.rep - 5);
           pushSeatPopup(i, '💢 气走了', '#eb6f7f');
@@ -1939,7 +1972,7 @@
           s.elapsed = 0;
         }
       } else if (s.phase === 'delivering') {
-        s.patienceLeft = Math.max(0, (s.patienceLeft ?? 100) - patienceDrainPerSec * 0.7);
+        s.patienceLeft = Math.max(0, (s.patienceLeft ?? 100) - (s.drain ?? 5.5) * calm * 0.7);
         if (s.patienceLeft <= 0) {
           state.rep = Math.max(0, state.rep - 5);
           pushSeatPopup(i, '💢 气走了', '#eb6f7f');
@@ -2001,7 +2034,6 @@
           ? D.DARK_CUSTOMER_TYPES[Math.floor(Math.random() * D.DARK_CUSTOMER_TYPES.length)]
           : D.CUSTOMER_TYPES[Math.floor(Math.random() * D.CUSTOMER_TYPES.length)];
         const price = Math.max(1, Number((state.menu[dish.id] || {}).price) || 20);
-        const speedMult = Math.max(0.35, 1 - (state.upgrades.chef - 1) * 0.08 - lb.speedBonus);
         const tblPos = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
         const dist = Math.abs(tblPos.x - stovePos.x) + Math.abs(tblPos.y - stovePos.y);
 
@@ -2015,7 +2047,8 @@
           patienceLeft: 100,
           patienceMax: 100,
           enterDuration: 2,
-          cookDuration: Math.max(2, Math.round(dish.steps * 3 * speedMult)),
+          cookDuration: D.getCookSeconds(dish.steps, speedMult),
+          drain: D.getPatienceDrain(dish.steps),
           deliverDuration: Math.max(2, Math.round(dist * 0.75)),
           eatDuration: 4 + Math.floor(Math.random() * 7)
         };
@@ -2112,7 +2145,7 @@
           return `
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
-                <div class="rec-title">${d.isUR ? '<span class="ur-badge">UR</span> ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})</span></div>
+                <div class="rec-title">${d.isUR ? '<span class="ur-badge">UR</span> ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel}) · 煮 ${D.getCookSeconds(d.steps, kitchenSpeed(lb))} 秒</span></div>
                 <div style="display:flex;gap:10px;margin:4px 0;flex-wrap:wrap;">
                   ${renderEdibleStars(d.edibleStars)}
                   ${renderDarkStars(d.darkStars)}
@@ -2332,79 +2365,187 @@
   }
 
   // ---- Layout Edit Mode ----
-  function renderLayoutPalette() {
-    const pal = $('layoutPalette');
-    if (!pal) return;
-    if (!editMode) { pal.style.display = 'none'; return; }
-    pal.style.display = 'flex';
-    const node = state.layout.find(n => n.uid === placedUid);
-    if (node) {
-      const def = D.FURNITURE.find(x => x.id === node.id);
-      pal.innerHTML = `<b style="white-space:nowrap;font-size:13px;">${def.name}</b>
-        <button class="pill-btn amber" id="furnTurn">↻ 转向</button><button class="pill-btn" id="furnTake">收回</button><button class="pill-btn ok" id="furnDone">完成</button>
-        <span style="font-size:12px;color:var(--muted);white-space:nowrap;">点空格可移动${def.cat === 'table' ? '，椅子跟着转' : ''}</span>`;
-      $('furnTurn').onclick = () => { node.rot = ((node.rot || 0) + 1) % (def.cat === 'table' ? 4 : 2); saveState(); };
-      $('furnTake').onclick = () => {
-        state.layout = state.layout.filter(n => n !== node);
-        state.furnitureInv[node.id] = (state.furnitureInv[node.id] || 0) + 1;
-        selectedFurnId = node.id; placedUid = null;
-        saveState(); renderLayoutPalette(); toast('已收回家具到库存');
-      };
-      $('furnDone').onclick = () => { placedUid = null; renderLayoutPalette(); };
-      return;
+  // A catalogue below, one piece in hand on the floor or wall, and its keys right beside it.
+  const BUILD_TABS = [['table', '餐桌'], ['stove', '炉灶'], ['decor', '摆设'], ['wall', '窗与挂饰'], ['look', '墙面']];
+  let pull = null;                                     // a card held under the finger
+  let buildTab = 'table', buildPick = null, draft = null;   // draft: { kind, id, x, y, rot | side, slot, from }
+  const wideOf = id => D.WALL_ITEMS.find(x => x.id === id).wide;
+  const wallLength = side => side === 'R' ? D.FLOORS[state.floor].cols : D.FLOORS[state.floor].rows;
+  const floorFree = (x, y, except) => x >= 0 && y >= 0 && x < D.FLOORS[state.floor].cols && y < D.FLOORS[state.floor].rows && !state.layout.some(n => n !== except && n.x === x && n.y === y);
+  const wallFree = (side, slot, id, except) => slot >= 0 && slot + wideOf(id) <= wallLength(side)
+    && !state.walls.items.some(n => n !== except && n.side === side && slot < n.slot + wideOf(n.id) && n.slot < slot + wideOf(id));
+  const draftFits = () => draft.kind === 'floor' ? floorFree(draft.x, draft.y, draft.from) : wallFree(draft.side, draft.slot, draft.id, draft.from);
+  const stockOf = id => (id.startsWith('w_') ? state.walls.inv : state.furnitureInv)[id] || 0;
+
+  // The piece stands in the diner at once and stays selected. Later changes are kept as soon as they fit.
+  function startDraft(id) {
+    const wall = id.startsWith('w_');
+    let spot;
+    if (wall) spot = ['R', 'L'].flatMap(side => Array.from({ length: wallLength(side) }, (_, slot) => ({ side, slot }))).find(p => wallFree(p.side, p.slot, id));
+    else {
+      const { cols, rows } = D.FLOORS[state.floor], far = p => Math.abs(p.x + .5 - cols / 2) + Math.abs(p.y + .5 - rows / 2);
+      spot = Array.from({ length: cols * rows }, (_, i) => ({ x: i % cols, y: Math.floor(i / cols) })).filter(p => floorFree(p.x, p.y)).sort((a, b) => far(a) - far(b))[0];
     }
-    const invEntries = Object.entries(state.furnitureInv).filter(([, c]) => c > 0);
-    const wallEntries = D.WALL_ITEMS.filter(f => state.walls.inv[f.id] > 0);
-    if (!selectedFurnId && invEntries.length) selectedFurnId = invEntries[0][0];
-    pal.innerHTML = `<span style="font-size:12px;color:var(--amber);white-space:nowrap;">家具点地面，挂饰点墙面。点已放的可转向或收回：</span>` +
-      (invEntries.length || wallEntries.length ? invEntries.map(([id, cnt]) => {
-        const f = D.FURNITURE.find(x => x.id === id);
-        if (!f) return '';
-        return `<button class="pill-btn ${selectedFurnId === id ? 'on' : ''}" data-lf="${id}" style="min-height:30px;padding:4px 9px;font-size:12px;">${furnitureIcon(f)}${f.name}×${cnt}</button>`;
-      }).join('') + wallEntries.map(f => `<button class="pill-btn ${selectedFurnId === f.id ? 'on' : ''}" data-lf="${f.id}" style="min-height:30px;padding:4px 9px;font-size:12px;">${wallIcon(f)}${f.name}×${state.walls.inv[f.id]}</button>`).join('')
-      : `<span style="font-size:12px;color:var(--muted);">没有闲置家具或挂饰，去「工坊」制作或购买</span>`);
-    pal.querySelectorAll('[data-lf]').forEach(b => {
-      b.onclick = () => { selectedFurnId = b.dataset.lf; renderLayoutPalette(); };
-    });
+    if (!spot) { toast(wall ? '墙上没有空位，先收回一件' : '地面没有空位，先收回家具或扩建'); return false; }
+    let node;
+    if (wall) { state.walls.inv[id]--; state.walls.items.push(node = { id, ...spot }); }
+    else { state.furnitureInv[id]--; state.layout.push(node = { uid: state.nextUid++, id, ...spot, rot: 0 }); advanceDailyQuest('place_furniture', 1); }
+    cue('make'); saveState(); select(node);
+    return true;
   }
-  function onRestaurantTileClick(gx, gy) {
+  function select(node) {
+    draft = node && (node.side ? { kind: 'wall', id: node.id, side: node.side, slot: node.slot, from: node } : { kind: 'floor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node });
+    if (node) { buildTab = node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id).cat; buildPick = node.id; }
+    renderBuild();
+  }
+  const placeDraft = () => { select(null); return true; };
+  // Let go: keep the new place, or go back where it came from. A piece just pulled from the catalogue goes back there.
+  function dropDraft(fresh = false) {
+    if (!draft) return;
+    const { kind, x, y, side, slot, from } = draft;
+    if (draftFits()) { Object.assign(from, kind === 'floor' ? { x, y } : { side, slot }); cue('make'); saveState(); select(from); }
+    else if (fresh) { storeDraft(); toast('没有放下，已收回'); }
+    else { select(from); toast('放不下，已放回原位'); }
+  }
+  function storeDraft() {
+    const { kind, id, from } = draft;
+    if (kind === 'floor') { state.layout = state.layout.filter(n => n !== from); state.furnitureInv[id] = stockOf(id) + 1; }
+    else { state.walls.items = state.walls.items.filter(n => n !== from); state.walls.inv[id] = stockOf(id) + 1; }
+    saveState(); select(null);
+  }
+  const pieceAt = at => typeof at[0] === 'string' ? state.walls.items.find(n => n.side === at[0] && at[1] >= n.slot && at[1] < n.slot + wideOf(n.id)) : state.layout.find(n => n.x === at[0] && n.y === at[1]);
+  // A tap selects or lets go. Holding lifts.
+  function tapPiece(...at) {
     if (!editMode) return;
-    const here = state.layout.find(n => n.x === gx && n.y === gy), picked = state.layout.find(n => n.uid === placedUid);
-    if (here) { placedUid = here === picked ? null : here.uid; renderLayoutPalette(); return; }
-    if (picked) { picked.x = gx; picked.y = gy; saveState(); return; }
-    if (!selectedFurnId || (state.furnitureInv[selectedFurnId] || 0) <= 0) {
-      toast('请先选择库存中的家具'); return;
-    }
-    state.furnitureInv[selectedFurnId] -= 1;
-    state.layout.push({ uid: state.nextUid++, id: selectedFurnId, x: gx, y: gy });
-    advanceDailyQuest('place_furniture', 1);
-    saveState(); renderLayoutPalette(); toast('已摆放家具！');
+    const here = pieceAt(at);
+    select(here && here !== draft?.from ? here : null);
+  }
+  function liftPiece(at) {
+    const here = editMode && at && pieceAt(at);
+    if (!here) return false;
+    if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
+    cue('tap'); select(here);
+    return true;
+  }
+  function dragDraft(at) {
+    if (!draft) return;
+    if (!at) { if (draft.kind === 'floor') draft.x = -1; else draft.slot = -1; }                   // off the floor or wall
+    else if (draft.kind === 'floor') { draft.x = at[0]; draft.y = at[1]; }
+    else { draft.side = at[0]; draft.slot = Math.min(at[1], wallLength(at[0]) - wideOf(draft.id)); }
+  }
+  function paintDraftBar() {
+    const bar = $('draftBar');
+    bar.hidden = !draft;
+    if (draft) $('draftTurn').hidden = draft.kind === 'wall';
+  }
+  // The renderer reports where the piece is, as a share of the picture. The keys step aside while it is in the air.
+  function followDraft(u, v, air) {
+    const bar = $('draftBar'), view = $('restCanvas');
+    bar.style.visibility = air ? 'hidden' : 'visible';
+    const half = bar.offsetWidth / 2 + 6, x = Math.min(view.clientWidth - half, Math.max(half, u * view.clientWidth)), y = Math.min(view.clientHeight - 58, Math.max(6, v * view.clientHeight));
+    bar.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`;
   }
 
-  function onRestaurantWallClick(side, slot) {
-    if (!editMode) return;
-    const w = state.walls, floor = D.FLOORS[state.floor], length = side === 'R' ? floor.cols : floor.rows;
-    const wide = id => D.WALL_ITEMS.find(x => x.id === id).wide;
-    const at = s => w.items.findIndex(n => n.side === side && s >= n.slot && s < n.slot + wide(n.id));
-    const hit = at(slot);
-    if (hit >= 0) {
-      const [gone] = w.items.splice(hit, 1);
-      w.inv[gone.id] = (w.inv[gone.id] || 0) + 1; selectedFurnId = gone.id;
-      saveState(); renderLayoutPalette(); toast('已收回挂饰到库存');
+  function buyWallItem(f) {
+    if (state.gold < f.cost) { toast('金币不足'); return false; }
+    state.gold -= f.cost; state.walls.inv[f.id] = stockOf(f.id) + 1;
+    cue('make'); saveState(); updateHUD();
+    return true;
+  }
+  const canCraft = f => state.gold >= f.goldCost && Object.entries(f.craftCost).every(([k, n]) => (state.vault[k] || 0) >= n);
+  function craftFurniture(f) {
+    if (!canCraft(f)) { toast('金币或材料不足'); return false; }
+    Object.entries(f.craftCost).forEach(([k, n]) => { state.vault[k] -= n; });
+    state.gold -= f.goldCost; state.furnitureInv[f.id] = stockOf(f.id) + 1;
+    advanceDailyQuest('place_furniture', 1);
+    cue('make'); saveState(); updateHUD();
+    return true;
+  }
+  const craftText = f => Object.entries(f.craftCost).map(([k, n]) => {
+    const have = state.vault[k] || 0;
+    return `<span style="color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${D.ITEMS[k].name} ${have}/${n}</span>`;
+  }).join(' · ') + ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${f.goldCost}</span>`;
+
+  function renderBuild() {
+    paintDraftBar();
+    if (!editMode || pull?.live) return;      // redrawing the card under the finger would end the touch on iPhone
+    $('buildTabs').innerHTML = BUILD_TABS.map(([id, name]) => `<button class="subtab-btn ${buildTab === id ? 'active' : ''}" data-build="${id}">${name}</button>`).join('');
+    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; $('buildBody').scrollTop = 0; renderBuild(); }; });
+    const body = $('buildBody'), info = $('buildInfo');
+    if (buildTab === 'look') {
+      info.innerHTML = '点一下就能在墙上看到效果。';
+      renderWallLooks(body, renderBuild);
       return;
     }
-    if (!(w.inv[selectedFurnId] > 0)) { toast('请先选择库存中的窗户或挂饰'); return; }
-    // A wide item may also start one section earlier.
-    const free = s => s >= 0 && s + wide(selectedFurnId) <= length && Array.from({ length: wide(selectedFurnId) }, (_, i) => at(s + i)).every(i => i < 0);
-    const start = free(slot) ? slot : wide(selectedFurnId) > 1 && free(slot - 1) ? slot - 1 : -1;
-    if (start < 0) { toast('这里宽度不够，需要相邻 2 段空墙'); return; }
-    w.inv[selectedFurnId] -= 1;
-    w.items.push({ id: selectedFurnId, side, slot: start });
-    saveState(); renderLayoutPalette(); toast('已挂上！');
+    const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab);
+    const used = id => wall ? state.walls.items.filter(n => n.id === id).length : state.layout.filter(n => n.id === id).length;
+    // Fixed order: a card never jumps away while the player buys or places it.
+    body.innerHTML = `<div class="build-grid">${list.map(f => {
+      const n = stockOf(f.id);
+      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${wall ? wallIcon(f) : furnitureIcon(f)}<b>${f.name}</b><small>${n ? '可放 ' + n : COIN + (wall ? f.cost : f.goldCost)}</small></button>`;
+    }).join('')}</div>`;
+    body.querySelectorAll('[data-card]').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.card;
+        if (Date.now() - afterPull < 350) return;
+        if (stockOf(id)) startDraft(id);
+        else { draft = null; buildPick = id; renderBuild(); }
+      };
+    });
+    const f = list.find(x => x.id === buildPick);
+    if (!f) { info.innerHTML = '点卡片放进餐厅，或长按卡片直接拖进去。餐厅里的家具：长按移动，点一下转向或收回。'; return; }
+    const ok = wall ? state.gold >= f.cost : canCraft(f);
+    info.innerHTML = `<div><b>${f.name}</b> · 已放 ${used(f.id)}${wall ? ` · 占 ${f.wide} 段墙` : ' · ' + f.bonusText}<br><small>${wall ? COIN + f.cost : craftText(f)}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall ? '购买' : '制作'}</button>`;
+    $('buildGet').onclick = () => {
+      if (wall ? buyWallItem(f) : craftFurniture(f)) startDraft(f.id);
+    };
   }
+  function setBuildMode(on) {
+    draft = null;
+    if (on && openWindow) closeDrawer();
+    editMode = on; buildPick = null;
+    $('app').classList.toggle('building', on);
+    $('buildPanel').hidden = !on;
+    renderBuild();
+  }
+  $('draftPut').onclick = placeDraft;
+  $('draftTurn').onclick = () => { draft.rot = draft.from.rot = (draft.rot + 1) % (D.FURNITURE.find(f => f.id === draft.id).cat === 'table' ? 4 : 2); saveState(); };
+  $('draftStore').onclick = storeDraft;
+  $('btnBuildDone').onclick = () => setBuildMode(false);
+  // Hold a catalogue card to pull the piece straight into the diner.
+  let afterPull = 0;
+  const cardAt = e => e.target.closest?.('[data-card]');
+  $('buildBody').onpointerdown = e => {
+    const id = e.isPrimary !== false && cardAt(e)?.dataset.card;
+    clearTimeout(pull?.timer);
+    pull = id && stockOf(id) ? { x: e.clientX, y: e.clientY, live: false, timer: setTimeout(() => {
+      if (!pull) return;
+      pull.live = true;
+      if (!startDraft(id)) { pull = null; return; }
+      if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
+      $('buildBody').setPointerCapture?.(e.pointerId);
+      restRenderer.carry(pull.x, pull.y);
+    }, HOLD_MS) } : null;
+  };
+  $('buildBody').onpointermove = e => {
+    if (!pull) return;
+    if (pull.live) { restRenderer.carry(e.clientX, e.clientY); return; }
+    if (Math.hypot(e.clientX - pull.x, e.clientY - pull.y) > 8) { clearTimeout(pull.timer); pull = null; }
+    else { pull.x = e.clientX; pull.y = e.clientY; }
+  };
+  const endPull = () => {
+    clearTimeout(pull?.timer);
+    const live = pull?.live;
+    pull = null;
+    if (live) { afterPull = Date.now(); restRenderer.carry(null); dropDraft(true); }
+  };
+  $('buildBody').onpointerup = $('buildBody').onpointercancel = endPull;
+  $('buildBody').oncontextmenu = () => false;
+  $('buildBody').addEventListener('touchmove', e => { if (pull?.live) e.preventDefault(); }, { passive: false });
 
   // ---- Global Timers & HUD ----
   function updateHUD() {
+    $('btnTeleBox').classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
     $('goldTop').textContent = `${state.gold}`;
@@ -2456,6 +2597,7 @@
   let openWindow = null;
   function markWindow(tab) {
     openWindow = tab;
+    $('app').classList.toggle('has-window', !!tab);
     for (const [key, [id]] of Object.entries(WINDOWS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
   }
   function openDrawer(tab = 'bag') { $('drawer').classList.add('open'); switchTab(tab); }
@@ -2485,13 +2627,7 @@
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(); setMainMode('rest'); };
   $('btnModeAR').onclick = () => { closeDrawer(); setMainMode('ar'); };
-  $('btnEditLayout').onclick = () => {
-    if (openWindow) closeDrawer();
-    editMode = !editMode; placedUid = null;
-    $('btnEditLayout').classList.toggle('on', editMode);
-    $('btnEditLayout').textContent = editMode ? '✓ 完成布置' : '布置餐厅';
-    renderLayoutPalette();
-  };
+  $('btnEditLayout').onclick = () => setBuildMode(true);
   $('btnProbTable').onclick = () => {
     activeRestTab = 'explore';
     document.querySelectorAll('[data-rtab]').forEach(x => x.classList.toggle('active', x.dataset.rtab === 'explore'));
@@ -2522,7 +2658,7 @@
   };
   $('btnReset').onclick = () => {
     if (!confirm('确认重置游戏进度？（本机账户 UID 保留）')) return;
-    state = defaultState(); restoreExploration(); selectedUid = null; moving = false; lab = resetLabState();
+    state = defaultState(); restoreExploration(); selectedUid = null; lab = resetLabState();
     saveState(); updateHUD(); renderBag(); renderWorkshop(); toast('已重置游戏进度');
   };
 
@@ -2664,6 +2800,7 @@
           <button class="pill-btn" id="btnCopyUid">复制</button>
         </div>
         <div style="font-size:12px;color:var(--muted);">创建日期：${createdLabel} · 重置游戏进度不会改变本机 UID<br>${screenFit.text}</div>
+        <button class="pill-btn" id="btnFit">底部补满：${screenFit.on ? '开' : '关'}</button>
         <div style="display:flex;gap:6px;align-items:center;">
           <input type="text" id="accNicknameInput" value="${String(localAccount.nickname || '').replace(/"/g, '&quot;')}" maxlength="20" style="flex:1;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:#090d16;color:var(--text);font-size:14px;" />
           <button class="pill-btn ok" id="btnSaveNickname">保存昵称</button>
@@ -2679,6 +2816,11 @@
         <button class="google-sync-btn" id="btnGoogleSync">🔗 ${syncConfigured ? '使用 Google 登录并同步进度' : '使用 Google 登录并同步进度（服务器接入中）'}</button>
       </div>
     `;
+    $('btnFit').onclick = () => {
+      screenFit.on = !screenFit.on;
+      try { localStorage.setItem('rift_fit', screenFit.on ? 'on' : 'off'); } catch {}
+      fitScreen(); renderAccountModal();
+    };
     $('btnCopyUid').onclick = () => copyTextWithFallback(localAccount.uid, '已复制本机账户 UID');
     $('btnSaveNickname').onclick = () => {
       const val = ($('accNicknameInput').value || '').trim();
@@ -2744,15 +2886,17 @@
       const furnMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
       restRenderer = P.createRestaurantRenderer($('restCanvas'), () => ({
         editMode,
-        layout: state.layout,
-        picked: placedUid,
+        layout: draft?.kind === 'floor' ? [...state.layout.filter(n => n !== draft.from), { ...draft, uid: 'draft' }] : state.layout,
+        aim: draft ? draft.kind : buildTab === 'wall' ? 'wall' : buildTab === 'look' ? '' : 'floor',
+        draft: draft && { kind: draft.kind, x: draft.x, y: draft.y, id: draft.id, rot: draft.rot, side: draft.side, slot: draft.slot, ok: draftFits() },
         floor: D.FLOORS[state.floor],
         furnitureMap: furnMap,
         seats: state.seats,
         deliveringSeatIdx: state.seats.findIndex(s => s && s.phase === 'delivering'),
-        walls: state.walls,
+        cooking: state.seats.some(s => s && s.phase === 'cooking'),
+        walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
-      }), onRestaurantTileClick, onRestaurantWallClick);
+      }), { floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft });
     }
   }
   $('btnEnterGame').onclick = () => {

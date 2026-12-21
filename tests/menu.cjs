@@ -98,4 +98,20 @@ assert.equal(state.vault.rotten_beef, 1); assert.equal(state.vault[rareId] || 0,
 assert(state.seats.every(x => !x));
 assert(state.events[0].includes('缺少' + D.ITEMS[rareId].name));
 console.log('Ingredient accounting passed');
+// Cooking takes a while even for one step. Only a better chef or stove shortens it, and guests are tried no harder than before.
+const slow = Array.from({ length: 8 }, (_, i) => D.getCookSeconds(i + 1));
+assert(slow[0] >= 12 && slow.every((s, i) => !i || s > slow[i - 1]), slow.join());
+for (let steps = 1; steps <= 8; steps++) assert(Math.abs(D.getPatienceDrain(steps) * D.getCookSeconds(steps) - 16.5 * steps) < 1e-9);
+const cookFor = chef => {
+  Object.assign(state, { layout: [{ id: 'f_scrap_table', x: 1, y: 1 }], vault: { cracked_bowl: 1, rotten_beef: 9 }, seats: Array(8).fill(null), dishes: [{ ...dish, steps: 1 }], menu: { 1: { active: true, price: 5 } } });
+  state.upgrades.chef = chef; tick();
+  const s = state.seats.find(Boolean); let n = 0;
+  while (s.phase !== 'cooking') tick();
+  while (s.phase === 'cooking') { tick(); n++; }
+  return n;
+};
+const times = [1, 5, 10].map(cookFor);
+assert(times[0] >= 12 && times[0] > times[1] && times[1] > times[2] && times[2] >= 4, times.join());
+state.upgrades.chef = 1;
+console.log('Cooking time passed: one step at chef 1, 5, 10 =', times.join(' / '), 's');
 for (const key of ['gatherSpeed', 'gatherQty']) assert(D.UPGRADES[key].mult >= 2, key + ' must at least double');

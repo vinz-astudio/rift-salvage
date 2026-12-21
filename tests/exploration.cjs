@@ -8,7 +8,7 @@ function boot() {
   const elements = {};
   const get = id => elements[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop },
-    style: {setProperty: noop}, dataset: {}, firstElementChild: {children:[], appendChild(el){this.children.push(el)}}, querySelectorAll: () => [],
+    style: {setProperty: noop}, dataset: {}, getBoundingClientRect: () => ({left:0,top:0,width:440,height:324,right:440,bottom:324}), firstElementChild: {children:[], appendChild(el){this.children.push(el)}}, querySelectorAll: () => [],
     setAttribute(k,v){this[k]=v}, addEventListener: noop, appendChild: noop
   };
   const c = vm.createContext({
@@ -228,21 +228,41 @@ console.log('Special fees and defeat losses passed');
   while(t.bagCols<36){const g0=t.gold,c0=t.bagCols;b.get('btnAddCol').onclick();assert.equal(t.bagCols,c0+1);assert(g0-t.gold>last);last=g0-t.gold}
   b.get('btnAddCol').onclick();assert.equal(t.bagCols,36);b.game.renderBag();assert(b.get('btnAddCol').hidden);
 
-  // Item menu: appears on tap, moves, turns, flips, and drops only on the second tap.
-  const grid=b.get('bagGrid');grid.getBoundingClientRect=()=>({left:-100,top:50,width:36*54,height:324});
-  const tap=(x,y)=>grid.onclick({clientX:-100+(x+.5)*54,clientY:50+(y+.5)*54}),menu=b.get('itemMenu');
-  const L=b.D.normalizeShape(b.D.ITEMS.neon_eel.shape),it={uid:77,id:'neon_eel',count:1,x:0,y:0,shape:L};
-  t.boxes=[[it,nail(0,1,78)]];b.game.renderBag();assert(menu.hidden);
-  tap(2,0);assert(!menu.hidden);assert(menu.innerHTML.includes('itemMove')&&menu.innerHTML.includes('itemDrop'));
-  tap(2,0);assert(menu.hidden,'second tap closes');tap(9,5);assert(menu.hidden);
-  tap(1,0);b.get('itemMove').onclick();assert(b.get('itemLayer').innerHTML.includes('<u '));
-  tap(20,3);assert.deepEqual([it.x,it.y],[20,3]);
-  b.get('itemTurn').onclick();assert.equal(new Set(it.shape.map(p=>p[0])).size,1);
-  assert(it.shape.every(([,y])=>it.y+y<6),'turning stays inside');
-  b.get('itemFlip').onclick();b.get('itemMove').onclick();b.get('itemStay').onclick();assert(menu.innerHTML.includes('itemMove'));
+  // The map under the case always shows every column, how full it is, and the part on screen. Dragging it moves the view.
+  const pane=b.get('bagScroll'),map=b.get('bagMap'),thumb=b.get('bagThumb').style;
+  Object.assign(pane,{clientWidth:432,scrollLeft:0});b.get('bagGrid').offsetWidth=36*54;map.getBoundingClientRect=()=>({left:0,width:360});
+  t.boxes=[fill(3)];b.game.renderBag();
+  const bars=[...b.get('bagFill').innerHTML.matchAll(/--full:(\d+)%/g)].map(m=>+m[1]);
+  assert.equal(bars.length,36);assert.deepEqual(bars.slice(0,4),[100,100,100,0]);
+  assert(b.get('bagNote').textContent.includes('还空 198 格'));
+  assert.equal(thumb.left,'0%');assert(Math.abs(parseFloat(thumb.width)-22.2)<.1);
+  map.onpointermove({clientX:300});assert.equal(pane.scrollLeft,0,'hovering does nothing');
+  map.onpointerdown({clientX:180});assert.equal(pane.scrollLeft,36*54/2-216);assert(Math.abs(parseFloat(thumb.left)-38.9)<.1);map.onpointerup();
+
+  // One item: a tap opens a floating menu beside it, holding lifts it, and letting go drops it on the lit cells.
+  const grid=b.get('bagGrid'),box=(left,top,width,height)=>()=>({left,top,width,height,right:left+width,bottom:top+height});
+  grid.getBoundingClientRect=box(-100,50,36*54,324);b.get('bagCase').getBoundingClientRect=box(0,40,440,346);pane.getBoundingClientRect=box(10,50,420,324);
+  const menu=b.get('itemMenu');Object.assign(menu,{offsetWidth:270,offsetHeight:130});
+  const at=(x,y)=>({clientX:-100+(x+.5)*54,clientY:50+(y+.5)*54,pointerId:1}),tap=(x,y)=>{vm.runInContext('Date.now=()=>'+(1e13+(clock+=1000)),b.c);grid.onclick(at(x,y))};let clock=0;
+  let timers=[];b.c.setTimeout=f=>timers.push(f);b.c.clearTimeout=n=>{delete timers[n-1]};const wait=()=>{const q=timers;timers=[];q.forEach(f=>f?.())};
+  const L=b.D.normalizeShape(b.D.ITEMS.neon_eel.shape),it={uid:77,id:'neon_eel',count:1,x:3,y:4,shape:L},pos=()=>it.x+','+it.y;
+  t.boxes=[[it,nail(3,1,78)]];b.game.renderBag();assert(menu.hidden);
+  tap(4,4);assert(!menu.hidden);assert(parseFloat(menu.style.top)+130<=(50-40)+4*54,'the menu floats above a low item');assert(parseFloat(menu.style.left)>=4&&parseFloat(menu.style.left)+270<=440);
+  assert(b.get('bagCase').getBoundingClientRect&&menu.innerHTML.includes('itemTurn')&&menu.innerHTML.includes('itemDrop'));
+  tap(4,4);assert(menu.hidden,'second tap closes');
+  const hold=(x,y)=>{grid.onpointerdown(at(x,y));wait()},move=(x,y)=>grid.onpointermove(at(x,y+.7)),land=()=>b.get('bagLand').innerHTML;   // carried .7 cell above the finger
+  hold(4,4);assert.equal(b.get('bagLift').hidden,false);assert(b.get('itemLayer').innerHTML.includes(' gone'));
+  move(5,2);assert.equal(land().split('class="ok"').length-1,4,'four cells light up');assert.equal(pos(),'3,4','still in the air');
+  move(4,1);assert(land().includes('"ok"'),'the nearest free row is offered');move(5,2);grid.onpointerup();assert.equal(pos(),'4,2');assert.equal(b.get('bagLift').hidden,true);assert.equal(land(),'');
+  hold(5,2);move(5,12);assert(land()===''||land().includes('"bad"'));grid.onpointerup();assert.equal(pos(),'4,2','outside it returns');
+  hold(5,2);move(9,4);grid.onpointercancel();assert.equal(pos(),'4,2','an interrupted touch returns it');
+  grid.onpointerdown(at(5,2));grid.onpointermove(at(3,2));wait();assert.equal(b.get('bagLift').hidden,true,'a swipe scrolls, it does not lift');grid.onpointerup();
+  pane.scrollLeft=0;b.c.requestAnimationFrame=f=>{b.c.frame=f};hold(5,2);grid.onpointermove({clientX:425,clientY:200});b.c.frame();assert(pane.scrollLeft>0,'the case slides along at the edge');grid.onpointercancel();
+  tap(5,2);b.get('itemTurn').onclick();assert.equal(new Set(it.shape.map(p=>p[0])).size,1);
+  assert(it.shape.every(([,y])=>it.y+y<6),'turning stays inside');b.get('itemFlip').onclick();
   b.get('itemDrop').onclick();assert.equal(t.boxes[0].length,2);b.get('itemDrop').onclick();assert.equal(t.boxes[0].length,1);assert(menu.hidden);
-  t.boxes=[fill(36).slice(0,150)];const n0=t.boxes[0].reduce((n,x)=>n+x.count,0),at=performance.now();
-  b.get('btnAutoSort').onclick();assert.equal(t.boxes[0].reduce((n,x)=>n+x.count,0),n0);assert(performance.now()-at<1500,'sorting is quick');
+  t.boxes=[fill(36).slice(0,150)];const n0=t.boxes[0].reduce((n,x)=>n+x.count,0),begun=performance.now();
+  b.get('btnAutoSort').onclick();assert.equal(t.boxes[0].reduce((n,x)=>n+x.count,0),n0);assert(performance.now()-begun<1500,'sorting is quick');
   for(const x of t.boxes[0])assert(x.x>=0&&x.x<36);
 
   // Old saves: boxes line up side by side and nothing overlaps or moves inside its box.
@@ -342,6 +362,16 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
   b.c.frame(performance.now()+150);
   assert.equal(b.get('capNeedle').transform,needle);
   if(hit)assert.notEqual(b.get('capArc').d,arc);
+}
+{ // The plate: every layer of the arc shares one shape, the pointer stands on it, and stars and hearts follow the score.
+  const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
+  b.game.startCapture({enemy:{name:'test',icon:'!'},tInfo:b.D.TIERS[1]});
+  for(const id of ['capArcEdge','capArcCandy'])assert.equal(b.get(id).d,b.get('capArc').d);
+  const turn=s=>+s.match(/rotate\((-?[\d.]+)/)[1];assert.equal(turn(b.get('capNeedle').transform),-turn(b.get('capFace').transform));
+  const count=(id,k)=>b.get(id).innerHTML.split('class="'+k+'"').length-1;
+  assert.equal(count('capHitsTxt','got'),0);assert.equal(count('capLives','lost'),0);
+  b.game.quick();assert.equal(count('capHitsTxt','got'),1);b.game.miss();assert.equal(count('capLives','lost'),1);b.game.miss();assert.equal(count('capLives','lost'),2);
+  const css=fs.readFileSync('styles.css','utf8');assert(css.includes('--ring: max(190px, min(88cqw, calc(100cqh - 226px), 420px))')&&css.includes('.stage { container-type: size; }'));
 }
 console.log('Ring boundaries, frozen frame, double press passed');
 

@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v10.5</title>
+  <title>废土次元餐厅 · PWA v10.6</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=10.5" />
+  <link rel="stylesheet" href="./styles.css?v=10.6" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -51,7 +51,9 @@
       <section class="rest-view" id="restaurantView">
         <div class="rest-canvas-wrap">
           <canvas id="restCanvas" width="768" height="1152"></canvas>
-          <div class="layout-palette" id="layoutPalette" style="display:none;"></div>
+          <div class="draft-bar" id="draftBar" hidden>
+            <button class="pill-btn amber" id="draftTurn">↻ 转向</button><button class="pill-btn" id="draftStore">收回</button><button class="pill-btn ok" id="draftPut">✓ 完成</button>
+          </div>
         </div>
         <div class="live-ticker" id="liveTicker">欢迎光临废土次元餐厅，等待首位次元旅人…</div>
       </section>
@@ -101,14 +103,16 @@
           </div>
           <div class="filter-bar" id="bagFilter"></div>
           <div id="stagingArea"></div>
-          <div class="bag-case">
+          <div class="bag-case" id="bagCase">
             <div class="bag-scroll" id="bagScroll">
-              <div class="bag-grid" id="bagGrid"><div id="itemLayer"></div></div>
+              <div class="bag-grid" id="bagGrid"><div id="itemLayer"></div><div id="bagLand"></div></div>
               <button class="bag-add" id="btnAddCol"></button>
             </div>
+            <div class="bag-item bag-lift" id="bagLift" hidden></div>
+            <div class="item-menu" id="itemMenu" hidden></div>
           </div>
+          <div class="bag-map" id="bagMap"><div class="bag-fill" id="bagFill"></div><div class="bag-thumb" id="bagThumb"></div></div>
           <div class="filter-note" id="bagNote"></div>
-          <div class="item-menu" id="itemMenu" hidden></div>
         </div>
 
         <!-- TAB 2: Restaurant Management -->
@@ -127,17 +131,11 @@
         <div class="drawer-scroll" id="tabShop" style="display:none;">
           <div class="subtabs">
             <button class="subtab-btn active" data-wtab="utensils">打造厨具</button>
-            <button class="subtab-btn" data-wtab="furniture">制作家具</button>
-            <button class="subtab-btn" data-wtab="walls">墙面装修</button>
             <button class="subtab-btn" data-wtab="vault">餐厅仓库</button>
           </div>
           <div id="shopUtensilsPane">
             <div class="card-list" id="utensilList"></div>
           </div>
-          <div id="shopFurniturePane" style="display:none;">
-            <div class="card-list" id="furnitureList"></div>
-          </div>
-          <div id="shopWallsPane" style="display:none;"></div>
           <div id="shopVaultPane" style="display:none;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
               <button class="pill-btn amber" id="btnDemoSupply">🧪 补充试玩素材</button>
@@ -168,9 +166,16 @@
 
     <div class="toast" id="toast"></div>
 
+    <!-- Build mode: catalogue under the live picture. It replaces the ticker, view keys and dock. -->
+    <section class="build-panel" id="buildPanel" hidden>
+      <div class="build-head"><div class="build-tabs" id="buildTabs"></div><button class="pill-btn ok" id="btnBuildDone">完成</button></div>
+      <div class="build-info" id="buildInfo"></div>
+      <div class="build-body" id="buildBody"></div>
+    </section>
+
     <!-- Keys that belong to the current view. Outside the stage, so an open window never covers them. -->
     <div class="view-bar" id="restBar">
-      <button class="pill-btn" id="btnEditLayout">布置餐厅</button>
+      <button class="pill-btn win-btn" id="btnEditLayout">布置餐厅</button>
       <button class="pill-btn win-btn" id="btnRest">经营</button>
     </div>
     <div class="view-bar" id="arBar" style="display:none;">
@@ -232,11 +237,11 @@
     </div>
   </div>
 
-  <script src="./data.js?v=10.5"></script>
-  <script src="./items-extra.js?v=10.5"></script>
-  <script src="./recipes-ur.js?v=10.5"></script>
-  <script src="./iso-scene.js?v=10.5"></script>
-  <script src="./feedback.js?v=10.5"></script>
-  <script src="./app.js?v=10.5"></script>
+  <script src="./data.js?v=10.6"></script>
+  <script src="./items-extra.js?v=10.6"></script>
+  <script src="./recipes-ur.js?v=10.6"></script>
+  <script src="./iso-scene.js?v=10.6"></script>
+  <script src="./feedback.js?v=10.6"></script>
+  <script src="./app.js?v=10.6"></script>
 </body>
 </html>
