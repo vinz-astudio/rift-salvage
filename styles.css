@@ -916,9 +916,10 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   border: 2.5px solid var(--hc, #57d8dc);
   box-shadow: 0 0 22px color-mix(in srgb, var(--hc, #57d8dc) 65%, transparent), inset 0 0 16px var(--hc, #57d8dc);
   display: flex; align-items: center; justify-content: center; font-size: 24px;
-  animation: holeSpin 3.4s linear infinite; transition: transform .15s;
+  transform: scale(var(--hscale, 1));
+  animation: holeSpin 3.4s linear infinite; transition: transform .12s;
 }
-.rift-hole.locked { transform: scale(1.22); box-shadow: 0 0 32px var(--hc, #ffb648), inset 0 0 20px #fff6; border-width: 3.5px; }
+.rift-hole.locked { transform: scale(calc(var(--hscale, 1) * 1.18)); box-shadow: 0 0 32px var(--hc, #ffb648), inset 0 0 20px #fff6; border-width: 3.5px; }
 @keyframes holeSpin { 50% { filter: brightness(1.2); } }
 .hole-readout {
   width: min(330px, 92%); padding: 11px 14px; border-radius: 16px;

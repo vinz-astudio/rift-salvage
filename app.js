@@ -706,14 +706,7 @@
   function refreshPreview() {
     if (mainMode !== 'ar' || document.hidden || $('drawer').classList.contains('open') ||
         (mode !== 'idle' && !(mode === 'pick' && !candidates.length))) return;
-    const hint = $('stageBox').querySelector?.('.scan-hint');
-    if (!hint) return; // Never replace a confirmation or encounter.
     if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
-    const html = previewMarkup(preview, state.exploreLv);
-    if (hint.previewText !== html) {
-      hint.className = 'scan-hint signal-preview';
-      hint.innerHTML = hint.previewText = html;
-    }
   }
 
   function setScanPadVisible(visible) {
@@ -722,24 +715,112 @@
   }
 
   let riftHoles = [], lockedHoleId = null, holeRaf = 0;
-  const arGyro = { active: false, yaw: 0, pitch: 0, baseYaw: 0, basePitch: 0, panYaw: 0, panPitch: 0 };
-  const angleDiff = (a, b) => ((a - b + 540) % 360) - 180;
+  const ar3d = {
+    ori: { active: false, alpha: 0, beta: 90, gamma: 0 },
+    pan: { yaw: 0, pitch: 0 },
+    pos: [0, 0, 0],
+    vel: [0, 0, 0],
+    lastMotionTs: 0
+  };
+  const deg2rad = d => d * Math.PI / 180;
+  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  function rotVecAxis(v, axis, rad) {
+    if (!rad) return v;
+    const c = Math.cos(rad), s = Math.sin(rad), k = 1 - c;
+    const [x, y, z] = v, [ax, ay, az] = axis;
+    const d = dot3(v, axis);
+    return [
+      x * c + (ay * z - az * y) * s + ax * d * k,
+      y * c + (az * x - ax * z) * s + ay * d * k,
+      z * c + (ax * y - ay * x) * s + az * d * k
+    ];
+  }
+
+  function getCameraBasis(ori = ar3d.ori, pan = ar3d.pan, screenDeg = (typeof screen !== 'undefined' && screen.orientation?.angle) || 0) {
+    let right = [1, 0, 0], up = [0, 1, 0], forward = [0, 0, -1];
+    if (ori.active) {
+      const a = deg2rad(ori.alpha || 0), b = deg2rad(ori.beta || 0), g = deg2rad(ori.gamma || 0);
+      const cZ = Math.cos(a), sZ = Math.sin(a);
+      const cX = Math.cos(b), sX = Math.sin(b);
+      const cY = Math.cos(g), sY = Math.sin(g);
+      // W3C Z-X'-Y'' rotation matrix from device frame to world frame
+      const m = [
+        [cZ * cY - sZ * sX * sY, -cX * sZ, cZ * sY + sZ * sX * cY],
+        [cY * sZ + cZ * sX * sY,  cZ * cX, sZ * sY - cZ * sX * cY],
+        [-cX * sY,                sX,      cX * cY]
+      ];
+      const mul = v => [
+        m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+        m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+        m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2]
+      ];
+      // Screen-angle compensation around camera Z
+      const sr = deg2rad(-screenDeg), cs = Math.cos(sr), ss = Math.sin(sr);
+      right   = mul([cs, ss, 0]);
+      up      = mul([-ss, cs, 0]);
+      forward = mul([0, 0, -1]);
+    }
+    if (pan.yaw) {
+      const yr = deg2rad(-pan.yaw);
+      right   = rotVecAxis(right, up, yr);
+      forward = rotVecAxis(forward, up, yr);
+    }
+    if (pan.pitch) {
+      const pr = deg2rad(pan.pitch);
+      up      = rotVecAxis(up, right, pr);
+      forward = rotVecAxis(forward, right, pr);
+    }
+    return { right, up, forward };
+  }
+
+  function projectWorldPoint(worldPos, basis, camPos, rx, ry, focal) {
+    const vx = worldPos[0] - camPos[0], vy = worldPos[1] - camPos[1], vz = worldPos[2] - camPos[2];
+    const v = [vx, vy, vz];
+    const cx = dot3(v, basis.right);
+    const cy = dot3(v, basis.up);
+    const cz = dot3(v, basis.forward);
+    if (cz <= 0.2) return { visible: false, cz, dist: Math.hypot(vx, vy, vz) };
+    return {
+      visible: true,
+      sx: rx + (cx / cz) * focal,
+      sy: ry - (cy / cz) * focal,
+      cx, cy, cz,
+      dist: Math.hypot(vx, vy, vz)
+    };
+  }
+
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('deviceorientation', e => {
       if (e.alpha == null || e.beta == null) return;
-      arGyro.active = true;
-      arGyro.yaw = e.alpha;
-      arGyro.pitch = e.beta;
+      ar3d.ori.active = true;
+      ar3d.ori.alpha = e.alpha;
+      ar3d.ori.beta = e.beta;
+      ar3d.ori.gamma = e.gamma || 0;
     });
+    window.addEventListener('devicemotion', e => {
+      if (mode !== 'holes' || mainMode !== 'ar') return;
+      const acc = e.acceleration;
+      if (!acc || acc.x == null) return;
+      const now = performance.now();
+      const dt = ar3d.lastMotionTs ? Math.min(0.05, (now - ar3d.lastMotionTs) / 1000) : 0;
+      ar3d.lastMotionTs = now;
+      if (!dt) return;
+      const basis = getCameraBasis();
+      const dead = v => Math.abs(v) < 0.22 ? 0 : v;
+      const ax = dead(acc.x), ay = dead(acc.y), az = dead(-acc.z);
+      for (let k = 0; k < 3; k++) {
+        const wa = ax * basis.right[k] + ay * basis.up[k] + az * basis.forward[k];
+        ar3d.vel[k] = ar3d.vel[k] * 0.86 + wa * dt;
+        ar3d.pos[k] = clamp(ar3d.pos[k] + ar3d.vel[k] * dt, -2.5, 2.5);
+      }
+    });
+    window.__RIFT_AR3D__ = { getCameraBasis, projectWorldPoint, ar3d };
   }
   function updateLensHud() {
     const hud = $('arLensHud');
     if (hud) hud.classList.toggle('hidden', !(mainMode === 'ar' && (mode === 'idle' || mode === 'holes')));
-  }
-  function curAimDelta() {
-    const dyaw = arGyro.active ? angleDiff(arGyro.yaw, arGyro.baseYaw) : 0;
-    const dpitch = arGyro.active ? Math.max(-45, Math.min(45, arGyro.pitch - arGyro.basePitch)) : 0;
-    return { yaw: dyaw + arGyro.panYaw, pitch: dpitch + arGyro.panPitch };
   }
 
   function runScan(level = state.exploreLv) {
@@ -751,6 +832,9 @@
     if (state.gold < cost) return;
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      DeviceMotionEvent.requestPermission().catch(() => {});
     }
     const signal = preview || stableSignal(null, readSignal());
     preview = null;
@@ -766,28 +850,35 @@
     if (line) { line.classList.remove('go'); void line.offsetWidth; line.classList.add('go'); }
     cue('scan'); impact([20, 20, 35]);
 
-    arGyro.baseYaw = arGyro.yaw;
-    arGyro.basePitch = arGyro.pitch;
-    arGyro.panYaw = 0;
-    arGyro.panPitch = 0;
+    ar3d.pos = [0, 0, 0];
+    ar3d.vel = [0, 0, 0];
+    ar3d.pan = { yaw: 0, pitch: 0 };
+    ar3d.lastMotionTs = 0;
 
+    const basis = getCameraBasis();
     const odds = scanOdds(level, signal);
     const picked = new Set();
-    const anchors = [
-      [0, -2],
-      [-19 + (Math.random() * 4 - 2), 8 + (Math.random() * 4 - 2)],
-      [20 + (Math.random() * 4 - 2), -7 + (Math.random() * 4 - 2)],
-      [-10 + (Math.random() * 4 - 2), -15 + (Math.random() * 4 - 2)]
+    // Spawn 3-4 holes strictly inside the current camera FOV, anchored in 3D world coordinates
+    const offsets = [
+      [0.02 + (Math.random() * 0.08 - 0.04), 0.02 + (Math.random() * 0.08 - 0.04), 1.7],
+      [-0.38 + (Math.random() * 0.1 - 0.05), 0.18 + (Math.random() * 0.08 - 0.04), 1.85],
+      [0.38 + (Math.random() * 0.1 - 0.05), -0.15 + (Math.random() * 0.08 - 0.04), 1.95],
+      [-0.18 + (Math.random() * 0.1 - 0.05), -0.26 + (Math.random() * 0.08 - 0.04), 2.1]
     ];
     const holeCount = 3 + (Math.random() < 0.45 ? 1 : 0);
-    riftHoles = anchors.slice(0, holeCount).map(([ay, ap], idx) => {
+    riftHoles = offsets.slice(0, holeCount).map(([ox, oy, d], idx) => {
       const id = 'hole_' + Date.now() + '_' + idx;
+      const worldPos = [
+        ar3d.pos[0] + basis.forward[0] * d + basis.right[0] * ox + basis.up[0] * oy,
+        ar3d.pos[1] + basis.forward[1] * d + basis.right[1] * ox + basis.up[1] * oy,
+        ar3d.pos[2] + basis.forward[2] * d + basis.right[2] * ox + basis.up[2] * oy
+      ];
       if (Math.random() < lvDef.attack) {
         const enemyIdx = Math.floor(Math.random() * threats.length);
         const enemy = threats[enemyIdx];
         const prof = ambushProfile(level);
         return {
-          id, yaw: ay, pitch: ap, kind: 'ambush', level, enemyIdx,
+          id, worldPos, baseDist: d, kind: 'ambush', level, enemyIdx,
           cat: enemy.cat, tierInfo: prof.difficulty, color: prof.difficulty.color
         };
       }
@@ -797,7 +888,7 @@
         const cat = mType.specialty === 'all' ? Object.keys(sceneIcons)[Math.floor(Math.random() * 5)] : mType.specialty;
         const mTier = Math.min(5, mLv);
         return {
-          id, yaw: ay, pitch: ap, kind: 'merchant', level,
+          id, worldPos, baseDist: d, kind: 'merchant', level,
           cat, tierInfo: D.TIERS[mTier], color: '#f0a84b',
           merchantTarget: { isMerchant: true, merchantType: mType, merchantLv: mLv, tInfo: { color: '#f0a84b', name: '次元旅商' } }
         };
@@ -809,7 +900,7 @@
       const def = D.ITEMS[itemId];
       const tInfo = D.TIERS[def.tier];
       return {
-        id, yaw: ay, pitch: ap, kind: 'item', level,
+        id, worldPos, baseDist: d, kind: 'item', level,
         cat: def.cat, tierInfo: tInfo, color: tInfo.color,
         itemTarget: { isMerchant: false, level, itemId, tier: def.tier, def, tInfo }
       };
@@ -835,28 +926,31 @@
       el.onclick = () => {
         const h = riftHoles.find(x => x.id === el.dataset.hid);
         if (!h) return;
-        const aim = curAimDelta();
-        arGyro.panYaw += h.yaw - aim.yaw;
-        arGyro.panPitch += h.pitch - aim.pitch;
+        const basis = getCameraBasis();
+        const proj = projectWorldPoint(h.worldPos, basis, ar3d.pos, 0, 0, 1);
+        if (!proj.visible) return;
+        ar3d.pan.yaw += Math.atan2(proj.cx, proj.cz) * 180 / Math.PI;
+        ar3d.pan.pitch = clamp(ar3d.pan.pitch + Math.atan2(proj.cy, proj.cz) * 180 / Math.PI, -65, 65);
       };
     });
   }
 
-  function renderHoleReadout(hole) {
+  function renderHoleReadout(hole, distMeters) {
     const box = $('stageBox');
     if (!riftHoles.length) {
       box.innerHTML = `<div class="scan-hint">次元洞已全部探索，点击下方「🔭 探索」继续扫描</div>`;
       return;
     }
     if (!hole) {
-      box.innerHTML = `<div class="scan-hint">移动镜头或拖动画面，将中心准星对准🌀次元洞（剩余 ${riftHoles.length} 个）</div>`;
+      box.innerHTML = '';
       return;
     }
     const catName = FILTER_CATS.find(x => x[0] === hole.cat)?.[1] || '未知';
     const catIco = sceneIcons[hole.cat] || '❓';
+    const distTxt = distMeters != null ? ` · ${distMeters.toFixed(1)}m` : '';
     box.innerHTML = `
       <div class="hole-readout" style="--rc:${hole.color}">
-        <div style="font-size:13px;color:var(--muted);">中心准星锁定 · 侦测结果</div>
+        <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
         <div style="font-size:16px;font-weight:900;">${catIco} ${catName}反应 · <span style="color:${hole.color}">${hole.tierInfo.name} (${hole.tierInfo.tag})</span></div>
         <button class="pill-btn amber" id="btnExploreHole">🔭 探索此次元洞</button>
       </div>
@@ -893,24 +987,31 @@
     if (layer) {
       const w = layer.clientWidth || 360, h = layer.clientHeight || 640;
       const rx = w * 0.5, ry = h * 0.46;
-      const aim = curAimDelta();
-      let best = null, bestDist = 56;
+      const focal = Math.max(260, Math.min(w, h) * 0.85);
+      const basis = getCameraBasis();
+      let best = null, bestDist = 58, bestMeters = null;
       for (const hole of riftHoles) {
         const el = layer.querySelector(`[data-hid="${hole.id}"]`);
         if (!el) continue;
-        const sx = rx + (hole.yaw - aim.yaw) * 11;
-        const sy = ry + (hole.pitch - aim.pitch) * 11;
-        el.style.left = sx + 'px';
-        el.style.top = sy + 'px';
-        const d = Math.hypot(sx - rx, sy - ry);
-        if (d < bestDist) { bestDist = d; best = hole; }
+        const proj = projectWorldPoint(hole.worldPos, basis, ar3d.pos, rx, ry, focal);
+        if (!proj.visible || proj.sx < -90 || proj.sx > w + 90 || proj.sy < -90 || proj.sy > h + 90) {
+          el.style.display = 'none';
+          continue;
+        }
+        const scale = clamp(hole.baseDist / proj.cz, 0.42, 2.6);
+        el.style.display = 'flex';
+        el.style.left = proj.sx + 'px';
+        el.style.top = proj.sy + 'px';
+        el.style.setProperty('--hscale', scale.toFixed(3));
+        const d = Math.hypot(proj.sx - rx, proj.sy - ry);
+        if (d < bestDist) { bestDist = d; best = hole; bestMeters = proj.dist; }
       }
       const nextId = best ? best.id : null;
       if (reticle) reticle.classList.toggle('locked', !!best);
       layer.querySelectorAll('.rift-hole').forEach(el => el.classList.toggle('locked', el.dataset.hid === nextId));
       if (nextId !== lockedHoleId) {
         lockedHoleId = nextId;
-        renderHoleReadout(best);
+        renderHoleReadout(best, bestMeters);
       }
     }
     holeRaf = requestAnimationFrame(renderRiftHolesLoop);
@@ -922,15 +1023,21 @@
     if (arEl) {
       arEl.addEventListener('pointerdown', e => {
         if (mode !== 'holes' || e.target.closest('button,.rift-hole,.stage-box')) return;
-        panDrag = { x: e.clientX, y: e.clientY, yaw: arGyro.panYaw, pitch: arGyro.panPitch };
+        panDrag = { x: e.clientX, y: e.clientY, yaw: ar3d.pan.yaw, pitch: ar3d.pan.pitch };
       });
       arEl.addEventListener('pointermove', e => {
         if (!panDrag || mode !== 'holes') return;
-        arGyro.panYaw = Math.max(-42, Math.min(42, panDrag.yaw - (e.clientX - panDrag.x) / 11));
-        arGyro.panPitch = Math.max(-35, Math.min(35, panDrag.pitch - (e.clientY - panDrag.y) / 11));
+        ar3d.pan.yaw = panDrag.yaw - (e.clientX - panDrag.x) / 5.5;
+        ar3d.pan.pitch = clamp(panDrag.pitch + (e.clientY - panDrag.y) / 5.5, -65, 65);
       });
       arEl.addEventListener('pointerup', () => { panDrag = null; });
       arEl.addEventListener('pointercancel', () => { panDrag = null; });
+      arEl.addEventListener('wheel', e => {
+        if (mode !== 'holes') return;
+        const basis = getCameraBasis();
+        const step = e.deltaY < 0 ? 0.16 : -0.16;
+        for (let k = 0; k < 3; k++) ar3d.pos[k] = clamp(ar3d.pos[k] + basis.forward[k] * step, -2.5, 2.5);
+      }, { passive: true });
     }
   }
 
