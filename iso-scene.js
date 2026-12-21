@@ -335,7 +335,14 @@
       for (const [up, color] of [[20, '#a8503f'], [25, '#d9705a']]) { c.beginPath(); c.ellipse(x, y - up, 18, 9, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.stroke(); }
       c.lineCap = 'butt';
     }
-    function person(a, moving, seated = false, carry = false, act = false) {
+    // Off-duty gestures share the same planted feet for kitchen and floor staff.
+    function idlePose(person) {
+      if (reduced) return { lean: 0, lift: 0 };
+      const beat = t + person.id * 1.7;
+      const glance = Math.max(0, Math.sin(beat * .93)) ** 5;
+      return { lean: .035 * Math.sin(beat * 2) + .07 * glance, lift: 2 * Math.sin(beat * 2.7) - 5 * glance };
+    }
+    function person(a, moving, seated = false, carry = false, act = false, idle = false) {
       const p = px(a.x, a.y), sx = a.id % 8 * CELL, sy = (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
       const phase = a.walk || 0, swing = moving ? Math.sin(phase) : 0;
       const bob = moving ? Math.abs(Math.cos(phase)) * 5 : Math.sin(t * 2.4 + a.id) * 1.2;
@@ -364,6 +371,12 @@
         const s = side ? swing : -swing;
         c.drawImage(images.people, sx + side * 100, sy + cut, 100, CELL - cut,
           -100 + side * 100 + s * 7, -LEG - 4 - Math.max(0, s) * 11, 100, CELL - cut);
+      }
+      if (idle) {
+        const pose = idlePose(a);
+        c.translate(0, -LEG - pose.lift);
+        c.rotate(pose.lean);
+        c.translate(0, LEG);
       }
       const bowl = () => item(BOWL, 34, -46 - bob);
       if (carry && a.back) bowl();
@@ -470,14 +483,13 @@
       for (const g of glows) halo(g.x, g.y, g.r, g.color, g.neon ? .16 + .07 * Math.sin(t * 5) * Math.sin(t * 1.3) : g.a);
 
       const layout = st.layout || [], tables = [], blocked = new Set();
-      let stove = null;
+      const stove = st.station;
       for (const node of layout) {
         if (flying && node.uid === 'draft') continue;
         const index = FURN[node.id], def = st.furnitureMap[node.id];
         if (index === undefined || !def) continue;
         const p = px(node.x + .5, node.y + .5), rug = node.id === 'f_carpet_rug';
         if (def.cat === 'table') tables.push({ gx: node.x, gy: node.y, top: TOP[index], rot: node.rot || 0 });
-        if (def.cat === 'stove' && !stove) stove = node;
         if (!rug) blocked.add(node.y * COLS + node.x);
         objects.push({ z: rug ? -1 : node.x + node.y + 1, draw() {
           if (!rug) shadow(p.x, p.y + 4, 36);
@@ -520,27 +532,29 @@
       if (!st.editMode) {
         const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
         const table = tables[del];
-        const goal = table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : [1, 1];
+        const goal = table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
         const goalKey = goal + (table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         const still = advance(chef, dt * 4.6);
         chef.walk = (chef.walk || 0) + dt * 15;
         const home = still && !table;
         if (home) returning = false;
-        on.kitchenFrame(home);
-        const busy = home && !!stove && st.job?.phase === 'cooking';
+        on.kitchenFrame(home, stove);
+        const busy = home && st.job?.phase === 'cooking';
         let carrying = !!table;
         if (still) { chef.back = false; chef.flip = table ? goal[0] > table.gx : false; }
-        if (busy) { // turn to the stove and work it
+        if (home && stove) { // Face the equipment even between orders.
           const dx = stove.x - goal[0], dy = stove.y - goal[1];
           chef.back = dx < 0 || dy < 0; chef.flip = dx < 0 || dy > 0;
+        }
+        if (busy && stove) {
           const p = px(stove.x + .5, stove.y + .5);
           objects.push({ z: stove.x + stove.y + 1.02, draw() {
             halo(p.x, p.y - 52, 46, '#ff8a2c', .34 + .16 * Math.sin(t * 13));
             for (let k = 0; k < 4; k++) puff(p.x + 6 * Math.sin(k * 2.1), p.y - 74, (t * .6 + k / 4) % 1, k);
           } });
         }
-        objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy) });
+        objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy, home && !busy) });
 
         const seats = st.seats || [];
         for (const [i, a] of actors) if (a.seat !== seats[i] || !tables[i]) {

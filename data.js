@@ -105,9 +105,9 @@
     { id: 'f_crate_table',   name: '木箱折叠餐桌', ico: '📦', cat: 'table', goldCost: 110,  craftCost: { j_wood_plank: 2, rust_nail: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 0, color: '#8f6b47', bonusText: '+1 座位 · 耐心-4%耗' },
     { id: 'f_iron_booth',    name: '铆钉卡座',     ico: '🛋️', cat: 'table', goldCost: 240,  craftCost: { rust_plate: 3, old_cloth: 2 },   patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#58697a', bonusText: '+1 座位 · 耐心-8%耗' },
     { id: 'f_velvet_booth',  name: '旧世丝绒卡座', ico: '👑', cat: 'table', goldCost: 520,  craftCost: { tough_leather: 2, copper_coil: 1 }, patienceBonus: 0.14, speedBonus: 0,  repBonus: 2, color: '#7a3f5c', bonusText: '+1 座位 · 耐心-14%耗' },
-    { id: 'f_barrel_stove',  name: '汽油桶铁灶',   ico: '🔥', cat: 'stove', goldCost: 80,   craftCost: { pot_bottom: 1, char_wood: 2 },   patienceBonus: 0,    speedBonus: 0.08, repBonus: 0, color: '#a84d2c', bonusText: '出餐速度 +8%' },
-    { id: 'f_gas_range',     name: '双头煤气灶台', ico: '🍳', cat: 'stove', goldCost: 260,  craftCost: { rust_plate: 2, copper_coil: 1, waste_oil: 1 }, patienceBonus: 0, speedBonus: 0.16, repBonus: 0, color: '#4f6b7a', bonusText: '出餐速度 +16%' },
-    { id: 'f_reactor_oven',  name: '微型聚变炉灶', ico: '⚛️', cat: 'stove', goldCost: 680,  craftCost: { old_battery: 2, scrap_wire: 2, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#39808a', bonusText: '出餐速度 +25%' },
+    { id: 'f_barrel_stove',  name: '汽油桶铁灶',   ico: '🔥', cat: 'stove', methods: ["flame","smoke","boil","solar_roast"], goldCost: 80,   craftCost: { pot_bottom: 1, char_wood: 2 },   patienceBonus: 0,    speedBonus: 0.08, repBonus: 0, color: '#a84d2c', bonusText: '直火、烟熏、炖煮、日烤 · 本炉速度 +8%' },
+    { id: 'f_gas_range',     name: '双头煤气灶台', ico: '🍳', cat: 'stove', methods: ["boil","pan_sear","deep_fry","steam","flame"], goldCost: 260,  craftCost: { rust_plate: 2, copper_coil: 1, waste_oil: 1 }, patienceBonus: 0, speedBonus: 0.16, repBonus: 0, color: '#4f6b7a', bonusText: '炖煮、煎、炸、蒸、直火 · 本炉速度 +16%' },
+    { id: 'f_reactor_oven',  name: '微型聚变炉灶', ico: '⚛️', cat: 'stove', methods: ["precision_bake","pulse_heat","water_bath","kiln_bake","quantum_cook","steam"], goldCost: 680,  craftCost: { old_battery: 2, scrap_wire: 2, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#39808a', bonusText: '烘烤、微波、水浴、窑烤、量子、蒸 · 本炉速度 +25%' },
     { id: 'f_neon_sign',     name: '裂隙霓虹招牌', ico: '🪧', cat: 'decor', goldCost: 140,  craftCost: { broken_glass: 2, scrap_wire: 1 }, patienceBonus: 0.05, speedBonus: 0,   repBonus: 1, color: '#3ec7cf', bonusText: '名声+1 · 耐心-5%耗' },
     { id: 'f_shroom_lamp',   name: '荧光菌菇落地灯', ico: '🍄', cat: 'decor', goldCost: 160, craftCost: { deer_mushroom: 2, broken_glass: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#7857c7', bonusText: '耐心-7%耗' },
     { id: 'f_potted_moss',   name: '耐辐射苔藓盆栽', ico: '🪴', cat: 'decor', goldCost: 120, craftCost: { wet_mud: 2, cracked_bowl: 1 },   patienceBonus: 0.06, speedBonus: 0,    repBonus: 0, color: '#4c8f58', bonusText: '耐心-6%耗' },
@@ -289,7 +289,7 @@
       methods: [{ id: 'pan_sear', name: '铁板煎制', kind: 'manual_heat', rate: 140, limitMult: 1.1, setsLiquid: false }]
     },
     {
-      id: 'boil_pot', name: '拼装煮锅', ico: '🍲', starter: false, goldCost: 70,
+      id: 'boil_pot', gift: 'f_gas_range', name: '拼装煮锅', ico: '🍲', starter: false, goldCost: 70,
       desc: '破铁锅底+生锈铁板：水煮炖煮（90焦/秒），耐焦上限 ×1.3 且产出带汤汁。',
       cost: { pot_bottom: 1, rust_plate: 1 },
       methods: [{ id: 'boil', name: '水煮炖煮', kind: 'manual_heat', rate: 90, limitMult: 1.3, setsLiquid: true }]
@@ -301,7 +301,7 @@
       methods: [{ id: 'deep_fry', name: '高温油炸', kind: 'manual_heat', rate: 220, limitMult: 1.15, pollAdd: 6, widen: 45, setsLiquid: false }]
     },
     {
-      id: 'oven', name: '温控烘烤机', ico: '♨️', starter: false, goldCost: 180,
+      id: 'oven', gift: 'f_reactor_oven', name: '温控烘烤机', ico: '♨️', starter: false, goldCost: 180,
       desc: '铁板+旧电池+废电线：可设定精确目标焦度，自动停火！',
       cost: { rust_plate: 1, old_battery: 1, scrap_wire: 1 },
       methods: [{ id: 'precision_bake', name: '精准烘烤', kind: 'target_heat', limitMult: 1.2 }]
@@ -325,7 +325,7 @@
       methods: [{ id: 'deep_pickle', name: '深度腌制', kind: 'instant', charDelta: 40, pollMult: 0.75, widen: 40 }]
     },
     {
-      id: 'smoker', name: '铁皮烟熏箱', ico: '💨', starter: false, goldCost: 140,
+      id: 'smoker', gift: 'f_barrel_stove', name: '铁皮烟熏箱', ico: '💨', starter: false, goldCost: 140,
       desc: '空罐头盒+烧焦木块：慢速烟熏（75焦/秒），增香并延长耐焦。',
       cost: { empty_can: 2, char_wood: 2 },
       methods: [{ id: 'smoke', name: '慢火烟熏', kind: 'manual_heat', rate: 75, limitMult: 1.25, widen: 35, setsLiquid: false }]

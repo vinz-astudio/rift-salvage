@@ -37,7 +37,7 @@ function boot(save) {
   });
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -288,6 +288,33 @@ const stock = st => {
   });
   assert.equal(handed, 2, 'serve on arrival, without waiting for the 30s timer');
   console.log('Two distinct stove trips and same-frame handoffs passed');
+  // Monitor the actual renderer reports, including the walking frames between stations.
+  const kitchen = boot({ layout: ['f_barrel_stove','f_gas_range','f_reactor_oven','f_scrap_table']
+    .map((id,i) => ({uid: 70+i,id,x:i===3?2:i*2,y:i===3?3:0})) });
+  await kitchen.open(); kitchen.frames(60);
+  assert.equal(kitchen.at(), 'f_reactor_oven');
+  const order = seat('cooking');
+  order.stages = kitchen.plan(['smoke','pan_sear','precision_bake']);
+  order.cookDuration = order.stages.at(-1).end;
+  assert.equal(order.stages.map(s=>s.id).join(), 'f_barrel_stove,f_gas_range,f_reactor_oven');
+  kitchen.state.seats[0] = order;
+  kitchen.tick(); assert.equal(order.elapsed,0,'no work at an incompatible station');
+  const visited = [];
+  for(let i=0;i<25 && order.phase==='cooking';i++){
+    kitchen.frames(25);
+    const here = kitchen.at();
+    if(here && visited.at(-1)!==here) visited.push(here);
+    kitchen.tick();
+  }
+  assert.equal(visited.join(), 'f_barrel_stove,f_gas_range,f_reactor_oven');
+  assert.equal(order.phase,'delivering');
+  kitchen.frames(110);
+  assert.equal(order.phase,'eating');
+  assert.equal(kitchen.at(),'f_reactor_oven');
+  assert.equal(kitchen.plan(['boil'])[0].id,'f_gas_range');
+  assert.equal(kitchen.plan(['steam'])[0].id,'f_reactor_oven');
+  assert.equal(kitchen.plan(['grind'])[0].id,undefined);
+  console.log('Three stations, arrival timing, handoff and idle return passed');
   const old = doorOnlyAt(o, 6, 4);
   stock(o.state); await o.open(); o.run(8);
   o.state.layout.splice(0, 1); o.run(30, old);

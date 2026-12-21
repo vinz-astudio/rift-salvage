@@ -118,7 +118,17 @@
     { name: '荒原劫匪', icon: artIcon(2), kind: '敌人', gold: 25, cat: 'sea', loot: '掠来的水产', goldLoss: '被抢走', itemLoss: '抢走了' }
   ];
 
+  function grantStove(save, utensil) {
+    if (!utensil.gift || !save.unlockedUtensils?.includes(utensil.id)) return;
+    const claimed = save.stoveGifts ||= {};
+    if (claimed[utensil.id]) return;
+    const inv = save.furnitureInv ||= {};
+    inv[utensil.gift] = (inv[utensil.gift] || 0) + 1;
+    claimed[utensil.id] = true;
+  }
+
   function normalizeExplore(save) {
+    for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
     save.exploreLv = Math.max(1, Math.min(3, old));
@@ -361,7 +371,7 @@
       },
       products: [],
       allMaterialsUsed: [],
-      utensilsUsed: new Set(),
+      utensilsUsed: new Set(), methods: [],
       vesselId: 'cracked_bowl',
       dishName: '',
       lastResult: null
@@ -1520,6 +1530,7 @@
     const ul = $('utensilList'); ul.innerHTML = '';
     D.UTENSILS.forEach(u => {
       const owned = state.unlockedUtensils.includes(u.id);
+      const gift = D.FURNITURE.find(f => f.id === u.gift);
       const hasMat = Object.entries(u.cost).every(([k, n]) => (state.vault[k] || 0) >= n);
       const hasGold = state.gold >= (u.goldCost || 0);
       const can = !owned && hasMat && hasGold;
@@ -1535,16 +1546,19 @@
         <div class="rec-info">
           <div class="rec-title">${u.name}</div>
           <div class="rec-desc">${u.desc}</div>
+          ${gift ? `<div class="rec-cost">${owned ? "已赠" : "打造赠送"} · ${gift.name} ×1（布置 → 炉灶）</div>` : ""}
           <div class="rec-cost">${owned ? '已装备在实验室' : costTxt + goldTxt}</div>
         </div>
         <button class="craft-btn ${owned ? 'built' : ''}" ${(!can || owned) ? 'disabled' : ''}>${owned ? '已拥有' : '打造'}</button>
       `;
       if (!owned && can) {
         row.querySelector('button').onclick = () => {
+          if (state.unlockedUtensils.includes(u.id)) return;
           Object.entries(u.cost).forEach(([k, n]) => { state.vault[k] -= n; });
           state.gold -= (u.goldCost || 0);
           state.unlockedUtensils.push(u.id);
-          saveState(); updateHUD(); renderWorkshop(); cue('make'); toast(`已打造 ${u.name}！`);
+          grantStove(state, u);
+          saveState(); updateHUD(); renderWorkshop(); cue('make'); toast(`已打造 ${u.name}${gift ? " · 获赠" + gift.name : ""}！`);
         };
       }
       ul.appendChild(row);
@@ -1644,7 +1658,7 @@
       `;
       $('stepsRange').oninput = e => { lab.totalSteps = Number(e.target.value); renderLab(); };
       $('btnStartLab').onclick = () => {
-        lab.phase = 'step'; lab.currentStep = 1; lab.products = []; lab.allMaterialsUsed = []; lab.utensilsUsed = new Set();
+        lab.phase = 'step'; lab.currentStep = 1; lab.products = []; lab.allMaterialsUsed = []; lab.utensilsUsed = new Set(); lab.methods = [];
         resetStepDraft(); renderLab();
       };
       return;
@@ -1851,6 +1865,7 @@
     }
 
     lab.utensilsUsed.add(activeM.utensil.name);
+    lab.methods.push(activeM.method.id);
     consumeMaterialRef(d.main);
     const auxInfos = d.aux.map(a => { const inf = resolveMaterialInfo(a); consumeMaterialRef(a); return inf; });
     const seasInfos = d.seasonings.map(s => { const inf = resolveMaterialInfo(s); consumeMaterialRef(s); return inf; });
@@ -1921,7 +1936,7 @@
       const dish = {
         id: Date.now(), name, isUR: false,
         steps: lab.totalSteps, reqLevel,
-        utensils: Array.from(lab.utensilsUsed),
+        utensils: Array.from(lab.utensilsUsed), methods: lab.methods.slice(),
         materials: counts,
         vesselId: lab.vesselId, vesselName: vDef.name,
         isLiquid: finalIsLiquid,
@@ -1967,14 +1982,75 @@
       const f = furnMap[node.id];
       if (!f) continue;
       if (f.cat === 'table') tables++;
-      speedBonus += f.speedBonus || 0;
+      if (f.cat !== 'stove') speedBonus += f.speedBonus || 0;
       patienceBonus += f.patienceBonus || 0;
       repBonus += f.repBonus || 0;
     }
     return { tables, speedBonus, patienceBonus, repBonus };
   }
-  // Only chef level and equipment shorten cooking.
-  const kitchenSpeed = lb => Math.max(0.2, 1 - (state.upgrades.chef - 1) * 0.08 - lb.speedBonus);
+  const stationDefs = new Map(D.FURNITURE.filter(f => f.cat === 'stove').map(f => [f.id, f]));
+  function bestStation(method) {
+    let best = null;
+    for (const node of state.layout) {
+      const def = stationDefs.get(node.id);
+      if (!def || (method && !def.methods.includes(method))) continue;
+      if (!best || def.speedBonus > stationDefs.get(best.id).speedBonus) best = node;
+    }
+    return best;
+  }
+  function dishMethods(dish) {
+    if (dish.methods?.length) return dish.methods;
+    // Earlier experiments and UR recipes preserve utensil names but not repeated operations.
+    const tools = (Array.isArray(dish.utensils) ? dish.utensils : []).map(name => D.UTENSILS.find(u => u.name === name)?.methods[0].id).filter(Boolean);
+    const n = Math.max(1, Math.min(32, dish.steps || 1));
+    return Array.from({length:n}, (_,i) => tools[Math.floor(i * tools.length / n)] || 'prep');
+  }
+  const methodStations = new Map();
+  for (const def of stationDefs.values()) for (const method of def.methods) {
+    if (!methodStations.has(method)) methodStations.set(method, []);
+    methodStations.get(method).push(def.name);
+  }
+  function missingStations(methods) {
+    const missing = new Set();
+    for (const method of methods) {
+      if (methodStations.has(method) && !bestStation(method)) missing.add(methodStations.get(method).join(' 或 '));
+    }
+    return [...missing];
+  }
+  function kitchenPlan(methods, lb) {
+    const stages = [];
+    let seconds = 0;
+    for (const method of methods) {
+      const node = bestStation(method);
+      const def = stationDefs.get(node?.id);
+      const speed = Math.max(.2, 1 - (state.upgrades.chef - 1) * .08 - lb.speedBonus - (def?.speedBonus || 0));
+      seconds += D.getCookSeconds(methods.length) * speed / methods.length;
+      const last = stages.at(-1);
+      if (last && last.id === node?.id) last.end = Math.max(last.end, Math.round(seconds));
+      else stages.push({ id: node?.id, end: Math.max((last?.end || 0) + 1, Math.round(seconds)) });
+    }
+    return stages;
+  }
+  // Refit unfinished tickets after a layout change without charging for ingredients twice.
+  function refitOrders() {
+    const lb = getLayoutBonuses();
+    for (const seat of state.seats) {
+      if (seat?.phase !== 'cooking' || !seat.methods) continue;
+      seat.needsStove = !!missingStations(seat.methods).length;
+      if (seat.needsStove) continue;
+      const stages = kitchenPlan(seat.methods, lb);
+      if (JSON.stringify(stages) === JSON.stringify(seat.stages)) continue;
+      const duration = stages.at(-1).end;
+      seat.elapsed = Math.floor(seat.elapsed / seat.cookDuration * duration);
+      seat.stages = stages;
+      seat.cookDuration = duration;
+    }
+  }
+  function workStation(job) {
+    if (job?.phase !== 'cooking' || !job.stages?.length) return bestStation();
+    const stage = job.stages.find(x => x.end > job.elapsed) || job.stages.at(-1);
+    return state.layout.find(n => n.id === stage.id) || null;
+  }
   // Estimated time to walk in and sit down, longer in a larger diner.
   const walkInSeconds = () => Math.round(3.5 + .35 * (D.FLOORS[state.floor].cols + D.FLOORS[state.floor].rows - 7));
   function getTotalVesselsInVault() {
@@ -2000,14 +2076,13 @@
 
   function getTableAndStoveCoords() {
     const furnMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
-    const tables = [], stoves = [];
+    const tables = [];
     for (const node of state.layout) {
       const f = furnMap[node.id];
       if (!f) continue;
       if (f.cat === 'table') tables.push({ x: node.x, y: node.y });
-      if (f.cat === 'stove') stoves.push({ x: node.x, y: node.y });
     }
-    return { tables, stoves };
+    return { tables };
   }
   const seatPopups = [];
   function pushSeatPopup(seatIdx, text, color) {
@@ -2022,7 +2097,7 @@
   };
   const hasFood = (dish, cat) => Object.keys(dish.materials || {}).some(id => D.ITEMS[id]?.cat === cat);
   // The guest decides. A wish that is on the menu is ordered, one that is missing may end the visit. Food is taken only now.
-  function takeOrder(i, dishes, speedMult, coords) {
+  function takeOrder(i, dishes, lb, coords) {
     const s = state.seats[i], ready = dishes.filter(canCookDishFromVault);
     if (!ready.length) {
       pushSeatPopup(i, '卖完了…', '#d9c39a'); pushEvent(`🚶 ${s.custName} 想点餐，但食材用完了，离开了`);
@@ -2036,11 +2111,12 @@
     }
     const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
     deductDishMaterials(dish);
-    const stove = coords.stoves[0] || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
+    const methods = dishMethods(dish), stages = kitchenPlan(methods, lb);
+    const stove = state.layout.find(n => n.id === stages.at(-1).id) || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
     Object.assign(s, {
       dishName: dish.name, price: Math.max(1, Number((state.menu[dish.id] || {}).price) || 20),
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
-      cookDuration: D.getCookSeconds(dish.steps, speedMult), drain: D.getPatienceDrain(dish.steps),
+      methods, stages, cookDuration: stages.at(-1).end, drain: D.getPatienceDrain(dish.steps),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
       eatDuration: 4 + Math.floor(Math.random() * 7)
     });
@@ -2051,13 +2127,13 @@
   function chefJob() {
     let first = null;
     for (const seat of state.seats) {
-      if (!seat || !['cooking', 'delivering'].includes(seat.phase)) continue;
+      if (!seat || seat.needsStove || !['cooking', 'delivering'].includes(seat.phase)) continue;
       if (!first || (seat.phase === first.phase ? (seat.ticket || 0) < (first.ticket || 0)
           : seat.phase === 'delivering')) first = seat;
     }
     return first;
   }
-  let chefReady = false, lastKitchenFrame = -Infinity;
+  let chefStation = null, chefReady = false, lastKitchenFrame = -Infinity;
   function serveDish(seat) {
     if (seat !== chefJob() || seat?.phase !== 'delivering') return;
     seat.phase = 'eating';
@@ -2065,7 +2141,8 @@
     chefReady = false;
     state.returnTrip = 1;
   }
-  function kitchenFrame(atStove) {
+  function kitchenFrame(atStove, stove) {
+    chefStation = stove;
     lastKitchenFrame = performance.now();
     chefReady = atStove;
     if (atStove) state.returnTrip = 0;
@@ -2075,7 +2152,8 @@
     let changed = false;
     const activeDishes = getActiveMenuDishes();
     const maxAcceptPrice = D.getMaxAcceptablePrice(state.rep);
-    const affordableDishes = activeDishes.filter(d => ((state.menu[d.id] || {}).price || 20) <= maxAcceptPrice);
+    const equipped = d => !missingStations(dishMethods(d)).length;
+    const affordableDishes = activeDishes.filter(d => equipped(d) && ((state.menu[d.id] || {}).price || 20) <= maxAcceptPrice);
     const lb = getLayoutBonuses();
     const coords = getTableAndStoveCoords();
     const maxSeats = Math.min(2 + state.upgrades.seats, lb.tables);
@@ -2085,10 +2163,9 @@
     const job = chefJob();
     const live = !away && !catchUp && mainMode === 'rest' && !editMode && !document.hidden &&
       performance.now() - lastKitchenFrame < 1500;
-    const ready = live ? chefReady : !state.returnTrip;
+    const ready = live ? chefReady && chefStation === workStation(job) : !state.returnTrip;
     if (!live && state.returnTrip) state.returnTrip--;
     // 1. Advance existing seats (entering -> thinking -> cooking -> delivering -> eating)
-    const speedMult = kitchenSpeed(lb);
     const calm = Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus);
     for (let i = 0; i < state.seats.length; i++) {
       const s = state.seats[i];
@@ -2106,7 +2183,7 @@
       } else if (s.phase === 'thinking') {
         // Some know at once, some read the menu for a while. Nothing is cooked before the order.
         if (s.elapsed > (s.thinkDuration || 0)) {
-          if (!s.dishName && !takeOrder(i, affordableDishes, speedMult, coords)) { state.seats[i] = null; continue; }
+          if (!s.dishName && !takeOrder(i, affordableDishes, lb, coords)) { state.seats[i] = null; continue; }
           state.lastTicket = (state.lastTicket || 0) + 1;
           s.ticket = state.lastTicket;
           s.phase = 'cooking';
@@ -2197,7 +2274,7 @@
     // 3. Upgraded Slow Auto-Gather
     const anyCookable = affordableDishes.some(canCookDishFromVault);
     const anyCooking = state.seats.some(s => s && (s.phase === 'cooking' || s.phase === 'delivering' || s.phase === 'entering' || s.phase === 'thinking'));
-    const sourceDishes = activeDishes.length ? activeDishes : state.dishes;
+    const sourceDishes = (activeDishes.length ? activeDishes : state.dishes).filter(equipped);
     const gInterval = getGatherIntervalSec();
 
     if (sourceDishes.length > 0 && !anyCookable && !anyCooking) {
@@ -2276,13 +2353,17 @@
         ${state.dishes.map(d => {
           const m = state.menu[d.id] || { active: false, price: 20 };
           const hasMat = canCookDishFromVault(d);
+          const methods = dishMethods(d), missing = missingStations(methods);
+          const stages = kitchenPlan(methods, lb);
           const dishMax = D.getDishMaxPrice(d);
           const tooExpensive = m.price > maxAccept;
           const mats = Object.entries(d.materials || {}).map(([k, n]) => `${D.ITEMS[k].ico}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || '⚠️ 配方没有食材记录，请重新研发';
           return `
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
-                <div class="rec-title">${d.isUR ? '<span class="ur-badge">UR</span> ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel}) · 煮 ${D.getCookSeconds(d.steps, kitchenSpeed(lb))} 秒</span></div>
+                <div class="rec-title">${d.isUR ? '<span class="ur-badge">UR</span> ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : " · 烹调 " + stages.at(-1).end + " 秒"}</span></div>
+                ${missing.length ? `<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join('；')}</div>` :
+                  `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || '备料').join(' → ')}</div>`}
                 <div style="display:flex;gap:10px;margin:4px 0;flex-wrap:wrap;">
                   ${renderEdibleStars(d.edibleStars)}
                   ${renderDarkStars(d.darkStars)}
@@ -2290,7 +2371,7 @@
                 <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div>
                 ${tooExpensive && m.active ? `<div style="font-size:12px;color:var(--rose);margin-top:3px;">⚠️ 定价超过名声上限 (${COIN}${maxAccept})，客人不会点</div>` : ''}
                 <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-                  <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? '✓ 贩卖中' : '暂停贩卖'}</button>
+                  <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? (missing.length ? '补齐后开卖' : '✓ 贩卖中') : '暂停贩卖'}</button>
                   <span style="font-size:13px;">卖价</span>
                   <input class="price-input" type="number" min="1" max="${dishMax}" value="${m.price}" data-price-dish="${d.id}" />
                   <span style="font-size:13px;">${COIN} · 最高 ${dishMax}</span>
@@ -2527,6 +2608,7 @@
     let node;
     if (wall) { state.walls.inv[id]--; state.walls.items.push(node = { id, ...spot }); }
     else { state.furnitureInv[id]--; state.layout.push(node = { uid: state.nextUid++, id, ...spot, rot: 0 }); advanceDailyQuest('place_furniture', 1); }
+    if (stationDefs.has(id)) refitOrders();
     cue('make'); saveState(); select(node);
     return true;
   }
@@ -2548,6 +2630,7 @@
     const { kind, id, from } = draft;
     if (kind === 'floor') { state.layout = state.layout.filter(n => n !== from); state.furnitureInv[id] = stockOf(id) + 1; }
     else { state.walls.items = state.walls.items.filter(n => n !== from); state.walls.inv[id] = stockOf(id) + 1; }
+    if (stationDefs.has(id)) refitOrders();
     saveState(); select(null);
   }
   const pieceAt = at => typeof at[0] === 'string' ? state.walls.items.find(n => n.side === at[0] && at[1] >= n.slot && at[1] < n.slot + wideOf(n.id)) : state.layout.find(n => n.x === at[0] && n.y === at[1]);
@@ -3061,7 +3144,7 @@
         floor: D.FLOORS[state.floor],
         furnitureMap: furnMap,
         seats: state.seats,
-        job: chefJob(),
+        job: chefJob(), get station() { return workStation(this.job); },
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
       }), { kitchenFrame, serveDish, floor: tapPiece, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft, seated: i => { if (state.seats[i]) state.seats[i].arrived = true; } });

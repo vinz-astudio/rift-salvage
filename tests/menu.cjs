@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     activeMainTab = 'rest'; activeRestTab = 'menu';
-    globalThis.game = { state, D, normalizeExplore, renderRestaurantMenu, finalizeCurrentStep, lab: () => lab, tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, finalizeCurrentStep, lab: () => lab, tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -89,6 +89,18 @@ assert.equal(lab().products.length, 0); assert.equal(lab().allMaterialsUsed.leng
 draft(); state.vault.rotten_beef = 1;
 finalizeCurrentStep();
 assert.equal(lab().allMaterialsUsed.join(), 'rotten_beef'); assert.equal(state.vault.rotten_beef, 0);
+assert.equal(lab().methods.join(), 'flame');
+assert.equal(c.game.dishMethods({steps:3,utensils:['拼装煮锅','温控烘烤机']}).join(),'boil,boil,precision_bake');
+const gifts = D.UTENSILS.filter(u=>u.gift);
+assert.equal(gifts.length,3);
+const file = { unlockedUtensils:gifts.map(u=>u.id), furnitureInv:{} };
+for(const u of gifts){
+  const f = D.FURNITURE.find(x=>x.id===u.gift);
+  assert(f.methods.includes(u.methods[0].id));
+  c.game.grantStove(file,u); c.game.grantStove(file,u);
+  assert.equal(file.furnitureInv[u.gift],1);
+}
+console.log('Method history and single stove gifts passed');
 // Auto-gather brings common food only and says what must be found.
 const rareId = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 3);
 state.dishes = [{ ...dish, materials: { rotten_beef: 1, [rareId]: 1 } }]; state.seats.fill(null); state.autoGatherSec = 0; state.events = [];
@@ -143,3 +155,30 @@ assert.equal(D.getCookSeconds(1, .01), 1);
 state.upgrades.chef = 1;
 console.log('Cooking time passed: one step at chef 1, 5, 10 =', times.join(' / '), 's');
 for (const key of ['gatherSpeed', 'gatherQty']) assert(D.UPGRADES[key].mult >= 2, key + ' must at least double');
+
+{
+  const oldSave = { unlockedUtensils:['smoker','oven','boil_pot'], furnitureInv:{ f_barrel_stove:2 } };
+  const once = normalizeExplore(oldSave);
+  assert.equal(once.furnitureInv.f_barrel_stove,3);
+  assert.equal(once.furnitureInv.f_gas_range,1);
+  assert.equal(once.furnitureInv.f_reactor_oven,1);
+  once.furnitureInv.f_gas_range=0; // placed
+  assert.equal(normalizeExplore(JSON.parse(JSON.stringify(once))).furnitureInv.f_gas_range,0);
+  Object.assign(state,{layout:[{id:'f_scrap_table',x:0,y:1},{id:'f_barrel_stove',x:2,y:1}],
+    dishes:[{...dish,steps:1,methods:['precision_bake']}],menu:{1:{active:true,price:5}},
+    vault:{rotten_beef:3,cracked_bowl:2}, seats:Array(8).fill(null)});
+  for(let i=0;i<15;i++) tick();
+  renderRestaurantMenu();
+  assert(html.includes('暂停接单') && html.includes('微型聚变炉灶'));
+  assert(!state.seats.some(Boolean));assert.equal(state.vault.rotten_beef,3);
+  state.layout.push({id:'f_reactor_oven',x:3,y:1});
+  tick(); const order=state.seats[0];order.wish=null;order.arrived=true;
+  for(let i=0;i<12 && order.phase!=='cooking';i++)tick();
+  assert.equal(order.phase,'cooking');assert.equal(state.vault.rotten_beef,2);
+  state.layout.pop();c.game.refitOrders();tick();
+  assert(order.needsStove);assert.equal(order.elapsed,0);
+  state.layout.push({id:'f_reactor_oven',x:3,y:1});
+  c.game.refitOrders();tick();assert.equal(order.elapsed,1);
+  assert.equal(state.vault.rotten_beef,2);
+  console.log('Old save gift replay, missing equipment and order resume passed');
+}
