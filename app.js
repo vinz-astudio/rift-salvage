@@ -164,7 +164,7 @@
     const pool = itemsByTier[tier].filter(id => D.ITEMS[id].cat === target.enemy.cat);
     const id = pool[Math.floor(Math.random() * pool.length)];
     const item = D.ITEMS[id];
-    const result = addLootToBoxOrStaging(state.activeBox, id, 1);
+    const result = addLoot(id, 1);
     markDiscoveredItem(id);
     state.exploreXp += xp;
     cue('loot');
@@ -174,9 +174,10 @@
     drop.style.color = D.TIERS[tier].color;
     drop.textContent = item.ico + ' ' + D.TIERS[tier].name + ' · ' + item.name + ' ×1';
     const dest = document.createElement('span');
-    dest.textContent = result.overflowed ? '收纳箱已满，已存入临时区' : '已放入收纳箱 ' + (state.activeBox + 1);
+    dest.textContent = result.text;
     card.appendChild(drop);
     card.appendChild(dest);
+    if (result.overflowed) settleStaging();
   }
 
   function showAmbush() {
@@ -230,7 +231,7 @@
     $('stageBox').innerHTML = '<div class="scan-hint">对准环境，探索物资或旅商</div>';
   }
   function specialScan(level) {
-    if (state.exploreLv < 3 || state.ambush || mode === 'capture') return;
+    if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
     const cost = D.getSpecialScanCost(level, state.rep);
     if (state.gold < cost) { toast('金币不足，Lv.' + level + ' 探索需要 ' + cost + ' 金币'); return; }
     // A native confirm() suspends the page and freezes the live camera on iPhone.
@@ -481,6 +482,7 @@
   function runScan(level = state.exploreLv) {
     if (mode === 'capture' || state.ambush) return;
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
+    if (settleStaging()) return;
     const lvDef = D.getExploreLevelDef(level);
     const cost = D.getSpecialScanCost(level, state.rep);
     if (state.gold < cost) return;
@@ -742,32 +744,33 @@
   }
   function usedCells(boxItems) { return boxItems.reduce((sum, it) => sum + it.shape.length, 0); }
 
-  function addLootToBoxOrStaging(boxIndex, id, qty) {
-    const cap = D.getStackCap(id);
-    const box = state.boxes[boxIndex];
+  // Fills the current box first, then every other box. Only what fits nowhere waits in staging.
+  function addLoot(id, qty) {
+    const cap = D.getStackCap(id), baseShape = D.normalizeShape(D.ITEMS[id].shape), used = new Set();
+    const order = [state.activeBox, ...state.boxes.keys()].filter((n, i, all) => all.indexOf(n) === i);
     let left = qty;
-    let placedIntoBox = 0;
-    if (cap > 1) {
-      for (const it of box) {
-        if (it.id === id && it.count < cap && left > 0) {
-          const add = Math.min(left, cap - it.count);
-          it.count += add; left -= add; placedIntoBox += add;
-        }
-      }
+    if (cap > 1) for (const n of order) for (const it of state.boxes[n]) {
+      if (!left || it.id !== id || it.count >= cap) continue;
+      const add = Math.min(left, cap - it.count);
+      it.count += add; left -= add; used.add(n + 1);
     }
-    const baseShape = D.normalizeShape(D.ITEMS[id].shape);
-    while (left > 0) {
-      const batch = Math.min(left, cap);
-      const fit = findFirstFitInBox(box, baseShape);
-      if (fit) {
-        box.push({ uid: state.nextUid++, id, count: batch, x: fit.x, y: fit.y, shape: fit.shape });
-        left -= batch; placedIntoBox += batch;
-      } else {
-        state.staging.push({ uid: state.nextUid++, id, count: left, shape: baseShape });
-        left = 0;
-      }
+    for (const n of order) while (left > 0) {
+      const fit = findFirstFitInBox(state.boxes[n], baseShape);
+      if (!fit) break;
+      const count = Math.min(left, cap);
+      state.boxes[n].push({ uid: state.nextUid++, id, count, x: fit.x, y: fit.y, shape: fit.shape });
+      left -= count; used.add(n + 1);
     }
-    return { placedIntoBox, overflowed: qty - placedIntoBox };
+    if (left) state.staging.push({ uid: state.nextUid++, id, count: left, shape: baseShape });
+    const boxes = [...used].map(n => '#' + n).join('、');
+    return { overflowed: left, text: [boxes && '已入箱 ' + boxes, left && left + ' 份放不下'].filter(Boolean).join(' · ') };
+  }
+  // Items that fit nowhere must be placed or dropped before the next trip.
+  function settleStaging() {
+    if (!state.staging.length) return false;
+    openDrawer('bag');
+    toast('收纳箱满了，请先整理后放入，或放弃素材');
+    return true;
   }
 
   // ---- UR Recipe Roll (Scaled by Explore Level + Soft Pity) & Traveling Merchant ----
@@ -844,8 +847,8 @@
 
     markDiscoveredItem(target.itemId);
     markDiscoveredItem(bonusId);
-    const r1 = addLootToBoxOrStaging(state.activeBox, target.itemId, mainQty);
-    const r2 = addLootToBoxOrStaging(state.activeBox, bonusId, bonusQty);
+    const r1 = addLoot(target.itemId, mainQty);
+    const r2 = addLoot(bonusId, bonusQty);
 
     const xpGain = 8 + target.tier * 6;
     state.exploreXp = (state.exploreXp || 0) + xpGain;
@@ -855,8 +858,6 @@
     saveState(); updateHUD();
     mode = 'loot';
     setScanPadVisible(true);
-
-    if (r1.overflowed + r2.overflowed > 0) toast('收纳箱已满！多余素材已暂存到箱外临时空间');
 
     const bonusDef = D.ITEMS[bonusId];
     $('stageBox').innerHTML = `
@@ -870,14 +871,14 @@
           <div class="ico">${def.ico}</div>
           <div class="info">
             <b>${def.name} ×${mainQty}</b>
-            <div class="sub">${def.shape.length}格 · 上限${D.getStackCap(target.itemId)}/叠 ${r1.overflowed ? '· 已入临时区' : '· 已入箱'}</div>
+            <div class="sub">${def.shape.length}格 · 上限${D.getStackCap(target.itemId)}/叠 · ${r1.text}</div>
           </div>
         </div>
         <div class="loot-row">
           <div class="ico">${bonusDef.ico}</div>
           <div class="info">
             <b>附带调味：${bonusDef.name} ×${bonusQty}</b>
-            <div class="sub">调味料可叠至 99 个 ${r2.overflowed ? '· 已入临时区' : '· 已入箱'}</div>
+            <div class="sub">调味料可叠至 99 个 · ${r2.text}</div>
           </div>
         </div>
         <div class="loot-actions">
@@ -892,6 +893,7 @@
     };
     $('btnDismissLoot').onclick = () => runScan();
     $('openBagFromLoot').onclick = () => openDrawer('bag');
+    if (r1.overflowed + r2.overflowed > 0) settleStaging();
   }
 
   // ---- Traveling Merchant Modal (5 Levels, 6 Types, Buy/Sell All, Disappears on Leave) ----
@@ -1093,17 +1095,17 @@
       }
     }
     batches.sort((a, b) => b.area - a.area || b.tier - a.tier);
-    const newBox = [];
-    let overflowed = 0;
+    const newBox = [], rest = [];
     for (const b of batches) {
       const fit = findFirstFitInBox(newBox, b.shape);
       if (fit) newBox.push({ uid: state.nextUid++, id: b.id, count: b.count, x: fit.x, y: fit.y, shape: fit.shape });
-      else { state.staging.push({ uid: state.nextUid++, id: b.id, count: b.count, shape: b.shape }); overflowed++; }
+      else rest.push(b);
     }
     setActiveItems(newBox);
+    const overflowed = rest.reduce((n, b) => n + addLoot(b.id, b.count).overflowed, 0);
     selectedUid = null; holdingItem = null;
     saveState(); updateHUD(); renderBag();
-    toast(overflowed ? `已自动整理，${overflowed} 件移入临时区` : '已完成合并叠放与自动整理');
+    toast(overflowed ? `已自动整理，${overflowed} 份放不下` : '已完成合并叠放与自动整理');
   }
 
   function renderBag() {
@@ -1132,7 +1134,8 @@
     if (state.staging.length) {
       sa.innerHTML = `
         <div class="staging-box">
-          <div style="font-size:14px;font-weight:800;color:var(--amber);">📦 箱外临时空间（整理好箱子后放入，或放弃）</div>
+          <div style="font-size:14px;font-weight:800;color:var(--amber);">收纳箱满了，放不下这些素材</div>
+          <div class="exp-note">先自动整理、传送或丢弃物品，再点「放入」。不要的素材点「放弃」。处理完才能继续探索。</div>
           ${state.staging.map((st, idx) => {
             const def = D.ITEMS[st.id];
             return `
@@ -1151,8 +1154,8 @@
         b.onclick = () => {
           const idx = Number(b.dataset.put), st = state.staging[idx];
           state.staging.splice(idx, 1);
-          const res = addLootToBoxOrStaging(state.activeBox, st.id, st.count);
-          toast(res.overflowed > 0 ? '当前箱子还是放不下' : `已放入箱 #${state.activeBox + 1}`);
+          const res = addLoot(st.id, st.count);
+          toast(res.overflowed ? '所有收纳箱还是放不下：' + res.text : res.text);
           saveState(); updateHUD(); renderBag();
         };
       });
@@ -1286,7 +1289,7 @@
       };
       return;
     }
-    tray.innerHTML = `<div class="tray-info">箱 #${state.activeBox + 1} 已占 <b>${usedCells(box)}/36</b> 格 · 传送整箱固定 <b>${D.BOX_TELEPORT_COST}⚡</b><br/>支持多叠放（食材32 / 调味99）与自动整理。</div>`;
+    tray.innerHTML = `<div class="tray-info">箱 #${state.activeBox + 1} 已占 <b>${usedCells(box)}/36</b> 格 · 传送全部收纳箱共 <b>${D.BOX_TELEPORT_COST}⚡</b><br/>支持多叠放（食材32 / 调味99）与自动整理。</div>`;
   }
 
   function applyTransform(fn) {
@@ -1314,24 +1317,27 @@
   $('btnAutoSort').onclick = autoSortBox;
 
   $('btnTeleBox').onclick = () => {
-    const box = activeItems();
-    if (!box.length) { toast('当前收纳箱是空的'); return; }
-    if (state.energy < D.BOX_TELEPORT_COST) { toast(`能源不足（整箱传送需 ${D.BOX_TELEPORT_COST}⚡）`); return; }
+    const all = state.boxes.flat();
+    if (!all.length) { toast('所有收纳箱都是空的'); return; }
+    if (state.energy < D.BOX_TELEPORT_COST) { toast(`能源不足（传送需 ${D.BOX_TELEPORT_COST}⚡）`); return; }
     state.energy -= D.BOX_TELEPORT_COST;
     let totalCount = 0;
-    for (const it of box) { const c = it.count || 1; state.vault[it.id] = (state.vault[it.id] || 0) + c; totalCount += c; }
-    setActiveItems([]); selectedUid = null; holdingItem = null;
+    for (const it of all) { const c = it.count || 1; state.vault[it.id] = (state.vault[it.id] || 0) + c; totalCount += c; }
+    state.boxes = state.boxes.map(() => []); selectedUid = null; holdingItem = null;
     saveState(); updateHUD(); renderBag();
-    toast(`已传送整箱 ${totalCount} 份素材至仓库（-${D.BOX_TELEPORT_COST}⚡）`);
+    toast(`已传送全部收纳箱共 ${totalCount} 份素材至仓库（-${D.BOX_TELEPORT_COST}⚡）`);
   };
   $('btnDropSel').onclick = () => {
     if (!selectedUid) { toast('先点选要丢弃的物品'); return; }
     setActiveItems(activeItems().filter(i => i.uid !== selectedUid));
     selectedUid = null; saveState(); updateHUD(); renderBag();
   };
+  // Second tap confirms. A native confirm() would freeze the live camera behind this panel.
+  let clearArmed = 0;
   $('btnClearAll').onclick = () => {
-    const box = activeItems();
-    if (!box.length || !confirm('确认清空当前收纳箱？')) return;
+    if (!activeItems().length) return;
+    if (Date.now() - clearArmed > 3000) { clearArmed = Date.now(); toast('3 秒内再点一次「清空」，丢弃当前箱的全部素材'); return; }
+    clearArmed = 0;
     setActiveItems([]); selectedUid = null; holdingItem = null;
     saveState(); updateHUD(); renderBag(); toast('已清空当前箱');
   };
@@ -1669,6 +1675,15 @@
     const activeM = findMethodByKey(d.methodKey);
     const mainInfo = resolveMaterialInfo(d.main);
     if (!mainInfo) return;
+    // The restaurant cooks from the same warehouse, so chosen items may be gone by now.
+    const needs = {};
+    for (const ref of [d.main, ...d.aux, ...d.seasonings]) if (ref.source === 'vault') needs[ref.id] = (needs[ref.id] || 0) + 1;
+    const gone = Object.keys(needs).filter(id => (state.vault[id] || 0) < needs[id]);
+    if (gone.length) {
+      toast(gone.map(id => D.ITEMS[id].name).join('、') + '已被餐厅用掉，请重新选料');
+      resetStepDraft(); renderLab();
+      return;
+    }
 
     lab.utensilsUsed.add(activeM.utensil.name);
     consumeMaterialRef(d.main);
@@ -1799,7 +1814,8 @@
     return n;
   }
   function canCookDishFromVault(dish) {
-    return Object.entries(dish.materials || {}).every(([id, need]) => (state.vault[id] || 0) >= need);
+    const recipe = Object.entries(dish.materials || {});
+    return recipe.length > 0 && recipe.every(([id, need]) => (state.vault[id] || 0) >= need);
   }
   function deductDishMaterials(dish) {
     for (const [id, need] of Object.entries(dish.materials || {})) {
@@ -1962,18 +1978,23 @@
       state.autoGatherSec = (state.autoGatherSec || 0) + 1;
       if (state.autoGatherSec >= gInterval) {
         state.autoGatherSec = 0;
-        const missingIds = [];
+        const missingIds = [], rare = [];   // gold-tier and rarer items must be found or bought
         for (const d of sourceDishes) {
           for (const [id, need] of Object.entries(d.materials || {})) {
-            if ((state.vault[id] || 0) < need) missingIds.push(id);
+            if ((state.vault[id] || 0) < need) (D.ITEMS[id].tier <= 2 ? missingIds : rare).push(id);
           }
         }
         if (missingIds.length) {
-          const qty = state.upgrades.gatherQty || 1;
+          const qty = state.upgrades.gatherQty || 1, found = {};
           for (let q = 0; q < qty; q++) {
             const pick = missingIds[Math.floor(Math.random() * missingIds.length)];
             state.vault[pick] = (state.vault[pick] || 0) + 1;
+            found[pick] = (found[pick] || 0) + 1;
           }
+          pushEvent('📦 食材用完，自动采集带回 ' + Object.entries(found).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join('、'));
+        } else if (rare.length) {
+          const text = '⚠️ 缺少' + [...new Set(rare)].slice(0, 3).map(id => D.ITEMS[id].name).join('、') + '，请探索或向旅商购买';
+          if (state.events[0] !== text) pushEvent(text);
         }
       }
       changed = true;
@@ -2031,7 +2052,7 @@
           const hasMat = canCookDishFromVault(d);
           const dishMax = D.getDishMaxPrice(d);
           const tooExpensive = m.price > maxAccept;
-          const mats = Object.entries(d.materials || {}).map(([k, n]) => `${D.ITEMS[k].ico}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ');
+          const mats = Object.entries(d.materials || {}).map(([k, n]) => `${D.ITEMS[k].ico}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || '⚠️ 配方没有食材记录，请重新研发';
           return `
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">

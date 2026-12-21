@@ -39,6 +39,8 @@
     for (let k = goal; k !== null; k = prev.get(k)) path.unshift({ x: k % COLS + .5, y: Math.floor(k / COLS) + .5 });
     return path;
   }
+  // The left approach runs beside the floor at x < COLS, so both axes decide who is still outside.
+  const outside = p => p.x < 0 || p.y < 0 || p.x >= COLS || p.y >= ROWS;
   const inside = a => [Math.min(COLS - 1, Math.max(0, Math.floor(a.x))), Math.min(ROWS - 1, Math.max(0, Math.floor(a.y)))];
 
   // One axis at a time, so every step matches one of the four drawn directions.
@@ -230,8 +232,7 @@
         const seats = st.seats || [];
         for (const [i, a] of actors) if (a.seat !== seats[i] || !tables[i]) {
           actors.delete(i);
-          a.path = [...(a.x < COLS ? route(inside(a), [COLS - 1, 3], blocked) : []), { x: a.x < COLS ? COLS - .5 : a.x, y: DOOR_Y },
-            ...sidewalk(!a.fromLeft).reverse()];
+          a.path = [...(outside(a) ? [] : route(inside(a), [COLS - 1, 3], blocked)), ...sidewalk(!a.fromLeft).reverse()];
           leaving.push(a);
         }
         for (let i = 0; i < seats.length; i++) {
@@ -246,11 +247,11 @@
           }
           if (a.fresh || moved) {
             const near = beside(tb.gx, tb.gy);
-            a.path = a.x >= COLS ? [...a.path.filter(p => p.x >= COLS), ...route([COLS - 1, 3], near, blocked), spot] : [...route(inside(a), near, blocked), spot];
+            a.path = outside(a) ? [...a.path.filter(outside), ...route([COLS - 1, 3], near, blocked), spot] : [...route(inside(a), near, blocked), spot];
             a.fresh = false;
           }
-          const seated = advance(a, dt * 5.2);
-          a.walk += dt * 15;
+          const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
+          a.walk += dt * 13;
           if (seated) { a.back = false; a.flip = true; }
           objects.push({ z: seated ? tb.gx + tb.gy + .6 : a.x + a.y, draw: () => person(a, !seated, seated) });
           if (seated) {

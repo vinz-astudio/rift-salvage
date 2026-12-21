@@ -10,12 +10,13 @@ for (const f of fs.readdirSync('art')) assert(sw.includes('./art/' + f), f + ' i
 
 function boot(save) {
   const els = {}, calls = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
-  let raf = null, ms = 0;
+  let raf = null, ms = 0, at = null;
   const finite = (k, a) => a.forEach(v => { if (typeof v === 'number') assert(Number.isFinite(v), k + ' got ' + v); });
   const ctx = new Proxy({}, {
     get: (t, k) => k in t ? t[k] : (...a) => {
       finite(String(k), a);
-      if (k === 'drawImage') calls.push([a[0].file, ...a.slice(1)]);
+      if (k === 'translate') at = a;
+      if (k === 'drawImage') { calls.push([a[0].file, ...a.slice(1)]); if (a[0].file === 'people.png') calls.at(-1).at = at; }
       if (k === 'createRadialGradient') return { addColorStop: noop };
       if (k === 'measureText') return { width: 50 };
     },
@@ -72,14 +73,23 @@ const stock = st => {
   // Default save: the diner works end to end and nobody disappears.
   const g = boot(); stock(g.state);
   await g.open();
-  let bowls = 0, least = 99, back = 0;
+  let bowls = 0, least = 99, back = 0, left = 0;
+  const doorOnly = calls => calls.filter(x => x[0] === 'people.png').forEach(x => {
+    // Undo the projection. Strips just outside the floor may only be crossed at the door.
+    const u = (x.at[0] - 334) / 50, v = (x.at[1] - 4 - 505) / 25, gx = (u + v) / 2, gy = (v - u) / 2;
+    assert(!(gx < 8 && gy > 6.05 && gy < 6.8), 'walked through the front-left edge at ' + gx);
+    if (gx > 8.05 && gx < 8.8 && gy < 6) assert(Math.abs(gy - 3.5) < .1, 'walked through the front-right edge at ' + gy);
+    if (Math.abs(gy - 6.95) < .02 && gx > 0 && gx < 8) left++;
+  });
   g.run(240, calls => {
+    doorOnly(calls);
     if (items(calls).includes(18)) bowls++;
     const people = calls.filter(x => x[0] === 'people.png');
     least = Math.min(least, people.length); back += people.some(x => x[2] % 400 >= 200);
   });
   assert(bowls > 500, 'food is served'); assert(least >= 20, 'walkers and chef stay visible: ' + least); assert(back > 500);
   assert(g.state.gold > 1000);
+  assert(left > 100, 'guests also arrive from the left pavement');
 
   // Every piece of furniture has its own drawing, in every tile, through the real tap handler.
   const f = boot(); await f.open();
@@ -103,7 +113,8 @@ const stock = st => {
   const seat = phase => ({ custName: 'x', phase, elapsed: 0, price: 10, edibleStars: 1, darkStars: 0, patienceLeft: 50, patienceMax: 100, cookDuration: 3, deliverDuration: 2, eatDuration: 30 });
   const o = boot({ seats: [seat('eating'), seat('delivering'), null, null, null, null, null, null] });
   stock(o.state); await o.open(); o.run(8);
-  o.state.layout.splice(0, 1); o.run(30);
+  o.state.layout.splice(0, 1); o.run(30, doorOnly);
+  for (let i = 0; i < 40; i++) { o.state.layout.push({ uid: 900 + i, id: 'f_scrap_table', x: i % 5, y: 5 }); o.run(2, doorOnly); o.state.layout.pop(); o.run(1, doorOnly); }
   o.state.layout.length = 0; o.run(10);
   assert(html.includes('./iso-scene.js?v='));
   console.log('Scene passed: 240 tap points,', free, 'routes, 18 items, service, full floor, old save');

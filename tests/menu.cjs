@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     activeMainTab = 'rest'; activeRestTab = 'menu';
-    globalThis.game = { state, D, normalizeExplore, renderRestaurantMenu, tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, renderRestaurantMenu, finalizeCurrentStep, lab: () => lab, tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -62,3 +62,39 @@ assert.equal(old.menu[1].active, true);
 assert.equal(old.menu.ur.price, 9);
 normalizeExplore({});
 console.log('Dish price cap passed');
+
+// Stock: every dish pays for its ingredients.
+const { finalizeCurrentStep, lab } = c.game;
+Object.assign(state, { rep: 100, layout: [{ id: 'f_scrap_table', x: 1, y: 1 }, { id: 'f_scrap_table', x: 3, y: 1 }], vault: { cracked_bowl: 4, rotten_beef: 3 }, seats: Array(8).fill(null), events: [] });
+state.dishes = [dish]; state.menu = { 1: { active: true, price: 5 } };
+let cooked = 0;
+for (let i = 0; i < 25; i++) { const was = [...state.seats]; tick(); state.seats.forEach((x, k) => { if (x && x !== was[k]) cooked++; }); }
+assert(cooked <= 3 + 2, 'more dishes than ingredients: ' + cooked);
+state.seats.fill(null); state.vault = { cracked_bowl: 4 }; state.autoGatherSec = 0; state.events = [];
+tick();
+assert(state.seats.every(x => !x), 'cooked with no ingredients');
+for (let i = 0; i < 11; i++) tick();
+assert(state.events.some(e => e.includes('自动采集带回')), 'free supplies must be announced');
+state.seats.fill(null); state.dishes = [{ ...dish, materials: {} }]; state.vault = { cracked_bowl: 4 };
+for (let i = 0; i < 20; i++) tick();
+assert(state.seats.every(x => !x), 'a recipe without ingredients must not cook');
+renderRestaurantMenu();
+assert(html.includes('请重新研发'));
+// The restaurant used the chosen item while the player was still cooking.
+Object.assign(lab(), { phase: 'step', currentStep: 1, totalSteps: 1, products: [], allMaterialsUsed: [] });
+const draft = () => Object.assign(lab().stepDraft, { main: { source: 'vault', id: 'rotten_beef' }, aux: [], seasonings: [], charVal: 10 });
+draft(); state.vault = { cracked_bowl: 1, rotten_beef: 0 };
+finalizeCurrentStep();
+assert.equal(lab().products.length, 0); assert.equal(lab().allMaterialsUsed.length, 0);
+draft(); state.vault.rotten_beef = 1;
+finalizeCurrentStep();
+assert.equal(lab().allMaterialsUsed.join(), 'rotten_beef'); assert.equal(state.vault.rotten_beef, 0);
+// Auto-gather brings common food only and says what must be found.
+const rareId = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 3);
+state.dishes = [{ ...dish, materials: { rotten_beef: 1, [rareId]: 1 } }]; state.seats.fill(null); state.autoGatherSec = 0; state.events = [];
+state.vault = { cracked_bowl: 4 };
+for (let i = 0; i < 200; i++) tick();
+assert.equal(state.vault.rotten_beef, 1); assert.equal(state.vault[rareId] || 0, 0);
+assert(state.seats.every(x => !x));
+assert(state.events[0].includes('缺少' + D.ITEMS[rareId].name));
+console.log('Ingredient accounting passed');

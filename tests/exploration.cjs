@@ -8,7 +8,7 @@ function boot() {
   const elements = {};
   const get = id => elements[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop },
-    style: {}, dataset: {}, firstElementChild: {children:[], appendChild(el){this.children.push(el)}}, querySelectorAll: () => [],
+    style: {setProperty: noop}, dataset: {}, firstElementChild: {children:[], appendChild(el){this.children.push(el)}}, querySelectorAll: () => [],
     setAttribute(k,v){this[k]=v}, addEventListener: noop, appendChild: noop
   };
   const c = vm.createContext({
@@ -23,7 +23,7 @@ function boot() {
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
       globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
-        startCapture, runScan, restoreExploration, supplies, ambushProfile, setBox:(...a)=>{state.boxes[state.activeBox]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[state.activeBox].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
+        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, autoSortBox, renderBag, setBox:(...a)=>{state.boxes[state.activeBox]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[state.activeBox].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, get candidates(){return candidates},
         hit: () => { judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); },
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
@@ -194,13 +194,44 @@ function defeat(enemy,level,random){
   assert.equal(s.vault.rotten_beef,50);assert.equal(s.boxes[1][0].count,9);
 }
 console.log('Special fees and defeat losses passed');
-s.boxes[0]=Array.from({length:36},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%6,y:Math.floor(i/6),shape:[[0,0]],count:1}));
+{ // Boxes: loot spreads over every box, overflow opens the bag, and one transfer empties all boxes.
+  const b=boot(),t=b.state;let opened=0;
+  b.get('drawer').classList.add=k=>{if(k==='open')opened++};
+  const full=(id='rust_nail')=>Array.from({length:36},(_,i)=>({uid:5000+i,id,x:i%6,y:Math.floor(i/6),shape:[[0,0]],count:b.D.getStackCap(id)}));
+  t.staging=[];t.activeBox=0;t.boxes=[full(),[],[]];
+  assert.equal(b.game.addLoot('rotten_beef',2).overflowed,0);
+  assert.equal(t.boxes[1][0].id,'rotten_beef');assert.equal(t.staging.length,0);
+  t.boxes=[[],[{uid:1,id:'rotten_beef',count:3,x:0,y:0,shape:b.D.normalizeShape(b.D.ITEMS.rotten_beef.shape)}]];
+  b.game.addLoot('rotten_beef',2);
+  assert.equal(t.boxes[1][0].count,5);assert.equal(t.boxes[0].length,0); // tops up a stack in another box
+  t.boxes=[full(),full()];
+  vm.runInContext('Math.random=()=>.5',b.c);
+  b.get('mainScanPad').onclick();
+  b.game.startCapture(b.game.candidates.find(x=>!x.isMerchant));
+  const hits=b.game.target.tInfo.hits;for(let i=0;i<hits;i++)b.game.hit();
+  assert(t.staging.length>0);assert.equal(opened,1);
+  b.game.renderBag();
+  assert(b.get('stagingArea').innerHTML.includes('收纳箱满了'));
+  const energy=t.energy=12,before=b.get('stageBox').innerHTML;
+  b.get('mainScanPad').onclick();                          // blocked until the player decides
+  assert.equal(opened,2);assert.equal(b.get('stageBox').innerHTML,before);
+  t.vault={};b.get('btnTeleBox').onclick();
+  assert.equal(t.energy,energy-b.D.BOX_TELEPORT_COST);
+  assert(t.boxes.length===2&&t.boxes.every(x=>x.length===0));
+  assert.equal(t.vault.rust_nail,72*b.D.getStackCap('rust_nail'));
+  assert(t.staging.length>0);
+  t.staging=[];b.get('mainScanPad').onclick();assert.equal(opened,2);
+  t.boxes=[full(),[]];b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,36);
+  b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,0);
+}
+console.log('Storage boxes passed');
+s.boxes=[1000,2000].map(n=>Array.from({length:36},(_,i)=>({uid:n+i,id:'rust_nail',x:i%6,y:Math.floor(i/6),shape:[[0,0]],count:1})));
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
 for(let i=0;i<6;i++)g.hit();
 assert.equal(s.staging.length,1);
 assert.equal(s.staging[0].id,'rift_steak');
-assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('临时区'));
+assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('放不下'));
 for(const action of ['fight','flee']){
   // Neither way out grants rewards. A lost fight may take box materials, never staged loot.
   const rest=()=>JSON.stringify([s.staging,s.boxes[1],s.exploreXp,s.discoveredItems]);

@@ -41,7 +41,7 @@
     gatherQty: {
       name: '自采数量', ico: '📦', max: 5,
       baseCost: 180, mult: 1.9,
-      desc: lv => `每次自动采集带回 ${lv} 份紧缺素材`
+      desc: lv => `每次自动采集带回 ${lv} 份灰、青或蓝色食材`
     }
   };
 
