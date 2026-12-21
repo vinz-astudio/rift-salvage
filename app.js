@@ -164,7 +164,7 @@
     } catch {}
   }
   const $ = id => document.getElementById(id);
-  function vibrate(ms) { if (navigator.vibrate) { try { navigator.vibrate(ms); } catch {} } }
+  const { cue, impact } = window.BistroAudio;
   function toast(txt) {
     const el = $('toast'); el.textContent = txt; el.classList.add('show');
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
@@ -301,7 +301,7 @@
     cancelAnimationFrame(capRaf);
     const pulse = $('scanPulse');
     pulse.classList.remove('go'); void pulse.offsetWidth; pulse.classList.add('go');
-    vibrate([20, 20, 35]);
+    cue('scan'); impact([20, 20, 35]);
 
     const rgba = grabSampleRgba();
     const jitter = Math.floor(Math.random() * 15) - 7;
@@ -447,7 +447,7 @@
     if (diff <= span) {
       capHits++; capCombo++; capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
-      vibrate(22);
+      cue('hit'); impact(22);
       $('capHitsTxt').textContent = `${capHits}/${t.hits}`;
       $('capComboTxt').textContent = `×${capCombo}`;
       if (capHits >= t.hits) {
@@ -456,8 +456,7 @@
       }
     } else {
       capCombo = 0; capStab = Math.max(0, capStab - 34);
-      vibrate([35, 25, 35]);
-      $('app').classList.remove('shake'); void $('app').offsetWidth; $('app').classList.add('shake');
+      cue('miss'); impact([35, 25, 35], true);
       $('stabFill').style.width = capStab + '%';
       $('stabFill').style.background = capStab < 40 ? 'var(--rose)' : 'var(--amber)';
       $('capComboTxt').textContent = '×0';
@@ -611,7 +610,7 @@
 
   function onCaptureSuccess(target) {
     const def = target.def, t = target.tInfo;
-    vibrate([30, 35, 65]);
+    cue('loot'); impact([30, 35, 65]);
 
     const mainQty = def.cat === 'junk' ? 1 : (def.isSeasoning ? (1 + Math.floor(Math.random() * 2)) : (1 + Math.floor(Math.random() * 3)));
     const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning);
@@ -750,7 +749,7 @@
           markDiscoveredItem(item.id);
           advanceDailyQuest('trade_merchant', 1);
           saveState(); updateHUD(); renderMerchant();
-          toast(`购买 ${D.ITEMS[item.id].name} ×${want}（入仓库）`);
+          cue('coin'); toast(`购买 ${D.ITEMS[item.id].name} ×${want}（入仓库）`);
         };
       });
     } else {
@@ -793,7 +792,7 @@
           advanceDailyQuest('trade_merchant', 1);
           saveState(); updateHUD(); renderMerchant();
           if (activeMainTab === 'bag') renderBag();
-          toast(`卖出获得 +${qty * sellPrice}🪙`);
+          cue('coin'); toast(`卖出获得 +${qty * sellPrice}🪙`);
         };
       });
     }
@@ -828,7 +827,7 @@
       state.boxes[bIdx] = [];
     });
     if (sold > 0) {
-      state.gold += earned;
+      state.gold += earned; if (earned) cue('coin');
       advanceDailyQuest('trade_merchant', 1);
       saveState(); updateHUD(); renderMerchant();
       if (activeMainTab === 'bag') renderBag();
@@ -1145,7 +1144,7 @@
           Object.entries(u.cost).forEach(([k, n]) => { state.vault[k] -= n; });
           state.gold -= (u.goldCost || 0);
           state.unlockedUtensils.push(u.id);
-          saveState(); updateHUD(); renderWorkshop(); toast(`已打造 ${u.name}！`);
+          saveState(); updateHUD(); renderWorkshop(); cue('make'); toast(`已打造 ${u.name}！`);
         };
       }
       ul.appendChild(row);
@@ -1180,7 +1179,7 @@
             state.gold -= f.goldCost;
             state.furnitureInv[f.id] = (state.furnitureInv[f.id] || 0) + 1;
             advanceDailyQuest('place_furniture', 1);
-            saveState(); updateHUD(); renderWorkshop(); toast(`已制作 ${f.name}，可点击「布置餐厅」摆放！`);
+            saveState(); updateHUD(); renderWorkshop(); cue('make'); toast(`已制作 ${f.name}，可点击「布置餐厅」摆放！`);
           };
         }
         fl.appendChild(row);
@@ -1528,7 +1527,7 @@
       const autoPrice = D.calcSuggestedPrice(dish.edibleStars, dish.steps, false, dish.materials);
       state.menu[dish.id] = { active: true, price: autoPrice };
       advanceDailyQuest('cook_dish', 1);
-      lab.lastResult = dish;
+      cue('cook'); lab.lastResult = dish;
       lab.phase = 'result';
       saveState(); updateHUD(); renderLab();
     };
@@ -1622,7 +1621,7 @@
         advanceDailyQuest('serve_customer', 1);
         if (s.isDark && s.darkStars >= 1) {
           const pay = s.price * s.darkStars;
-          state.gold += pay;
+          state.gold += pay; cue('coin');
           state.rep += 2;
           advanceDailyQuest('earn_gold', pay);
           pushEvent(`☠️ ${s.custName} 狂喜「${s.dishName}」(${s.darkStars}💀)，豪付 ${s.darkStars}倍 → +${pay}🪙！`);
@@ -1638,7 +1637,7 @@
             mult = Number((1.5 + Math.random() * 1.0).toFixed(2));
           }
           const pay = Math.round(s.price * mult);
-          state.gold += pay;
+          state.gold += pay; cue('coin');
           advanceDailyQuest('earn_gold', pay);
           const repGain = Math.min(3, 1 + Math.floor(s.edibleStars / 3) + (lb.repBonus >= 3 ? 1 : 0));
           state.rep += repGain;
@@ -1830,7 +1829,7 @@
         const cost = Math.round(u.baseCost * Math.pow(u.mult, exp));
         if (state.gold < cost) { toast('金币不足'); return; }
         state.gold -= cost;
-        state.upgrades[key] = lv + 1;
+        cue('upgrade'); state.upgrades[key] = lv + 1;
         advanceDailyQuest('upgrade_any', 1);
         saveState(); updateHUD(); renderRestaurantUpgrades();
         toast(`${u.name} 升至 Lv.${lv + 1}！`);
@@ -1956,7 +1955,7 @@
         const q = state.daily.quests[Number(b.dataset.dq)];
         if (!q || q.claimed || q.prog < q.target) return;
         q.claimed = true;
-        state.gold += q.rewardGold;
+        cue('coin'); state.gold += q.rewardGold;
         state.exploreXp += q.rewardXp;
         state.energy = Math.min(MAX_ENERGY, state.energy + q.rewardEnergy);
         saveState(); updateHUD(); renderDaily();
@@ -2154,7 +2153,7 @@
       function bind(id, grant) {
         $(id).onclick = () => {
           if (localAccount.gmEnabled !== true) return;
-          const message = grant();
+          cue('loot'); const message = grant();
           saveState();
           updateHUD();
           toast(message);
@@ -2181,6 +2180,7 @@
   function renderAccountModal() {
     const body = $('accountBody');
     if (!body) return;
+    if (activeAccountTab === 'feedback') return window.BistroAudio.settings(body);
     if (activeAccountTab === 'gm') return renderGM(body);
     if (activeAccountTab === 'install') {
       const platformText = isInstalledStandalone
@@ -2330,12 +2330,13 @@
     }
   }
   $('btnEnterGame').onclick = () => {
+    window.BistroAudio.enter();
     $('coverScreen').classList.add('hidden');
     if (typeof stopCoverAnim === 'function') stopCoverAnim();
     startRestaurantView();
     setMainMode('rest');
   };
-  $('btnCoverAccount').onclick = () => openAccountModal('install');
+  $('btnCoverAccount').onclick = () => openAccountModal('feedback');
 
   updateHUD();
 })();

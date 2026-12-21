@@ -1,0 +1,155 @@
+// Local synthesis keeps the score and effects available offline.
+window.BistroAudio = (() => {
+  const key = 'rift_feedback_v1';
+  const prefs = { music: true, effects: true, shake: true, vibration: true };
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || '{}');
+    for (const k of Object.keys(prefs)) if (typeof saved[k] === 'boolean') prefs[k] = saved[k];
+  } catch {}
+  let ctx, fx, music, loop, entered = false;
+  const hz = n => 440 * 2 ** ((n - 69) / 12);
+  const cues = {
+    tap: [74], scan: [52, 59, 64, 71], hit: [76, 83], miss: [45, 38],
+    loot: [67, 71, 74, 79], coin: [83, 88], make: [60, 67, 72, 76],
+    upgrade: [62, 66, 69, 74, 81], cook: [72, 76, 79, 83, 84]
+  };
+
+  // Sixteen bars at 96 BPM. Each pluck fades to zero before the loop seam.
+  function score() {
+    const rate = 22050, beat = 60 / 96;
+    const buffer = ctx.createBuffer(1, rate * 40, rate);
+    const samples = buffer.getChannelData(0);
+    function pluck(start, note, duration, level) {
+      const offset = Math.round(start * beat * rate);
+      const length = Math.floor(duration * beat * rate);
+      const step = 2 * Math.PI * hz(note) / rate;
+      for (let i = 0; i < length; i++) {
+        const phase = i * step;
+        const env = Math.min(1, i / 140) * (1 - i / length) ** 2;
+        samples[offset + i] += level * env * (Math.sin(phase) + 0.15 * Math.sin(phase * 2));
+      }
+    }
+    const chords = [[41,57,60,64],[40,55,59,62],[38,53,57,60],[36,52,55,59],
+      [41,57,60,64],[45,55,60,64],[38,53,57,60],[43,53,59,62]];
+    const melody = [[72,76,79,76],[74,71,67,69],[72,69,65,69],[67,64,0,67],
+      [69,72,76,79],[81,76,72,0],[74,72,69,65],[67,71,74,0],
+      [76,79,81,79],[76,74,71,0],[69,72,74,76],[72,67,64,0],
+      [65,69,72,76],[79,76,72,69],[65,69,74,72],[71,67,0,0]];
+    melody.forEach((line, bar) => {
+      const [bass, ...chord] = chords[bar % 8], t = bar * 4;
+      pluck(t, bass, 1.8, .24);
+      pluck(t + 2, bass + 7, 1.35, .16);
+      chord.forEach((note, i) => {
+        pluck(t + .5 + i * .04, note, 1.4, .085);
+        pluck(t + 2.5 + i * .04, note, 1.2, .065);
+      });
+      line.forEach((note, i) => {
+        if (note) pluck(t + [0, 1, 1.5, 3][i], note, [.95,.48,1.4,.9][i], .14);
+      });
+    });
+    return buffer;
+  }
+
+  function sync() {
+    if (!ctx) return;
+    fx.gain.value = prefs.effects ? .18 : 0;
+    const play = entered && prefs.music && !document.hidden;
+    if (play && !loop) {
+      const source = ctx.createBufferSource();
+      source.buffer = score();
+      source.loop = true;
+      source.connect(music);
+      source.start();
+      loop = source;
+    }
+    music.gain.setTargetAtTime(play ? .32 : 0, ctx.currentTime, .025);
+    if (document.hidden || (!prefs.effects && !play)) ctx.suspend().catch(() => {});
+  }
+  function unlock() {
+    if (document.hidden || !(prefs.effects || (entered && prefs.music))) return;
+    try {
+      if (!ctx) {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return;
+        ctx = new Audio();
+        fx = ctx.createGain();
+        music = ctx.createGain();
+        music.gain.value = 0;
+        fx.connect(ctx.destination);
+        music.connect(ctx.destination);
+      }
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      sync();
+    } catch {}
+  }
+  function cue(name) {
+    if (!ctx || !prefs.effects || document.hidden || ctx.state === 'closed') return;
+    const tap = name === 'tap';
+    cues[name].forEach((note, i) => {
+      const osc = ctx.createOscillator(), amp = ctx.createGain();
+      const t = ctx.currentTime + i * .075, end = t + (tap ? .055 : .19);
+      osc.type = name === 'miss' ? 'triangle' : 'sine';
+      osc.frequency.value = hz(note);
+      amp.gain.setValueAtTime(0, t);
+      amp.gain.linearRampToValueAtTime(tap ? .22 : .55, t + .006);
+      amp.gain.exponentialRampToValueAtTime(.0001, end);
+      osc.connect(amp);
+      amp.connect(fx);
+      osc.start(t);
+      osc.stop(end);
+    });
+  }
+  function impact(pattern, strong = false) {
+    if (document.hidden) return;
+    if (prefs.vibration && navigator.vibrate) {
+      try { navigator.vibrate(pattern); } catch {}
+    }
+    if (!prefs.shake || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const app = document.getElementById('app');
+    app.classList.remove('shake', 'bump');
+    void app.offsetWidth;
+    app.classList.add(strong ? 'shake' : 'bump');
+  }
+  function settings(body) {
+    body.innerHTML = '<div class="account-card"></div>';
+    const card = body.firstElementChild;
+    for (const [id, label] of Object.entries({music:'背景音乐', effects:'操作音效', shake:'画面抖动', vibration:'设备震动'})) {
+      const row = document.createElement('label');
+      row.className = 'gm-row';
+      row.innerHTML = '<strong>' + label + '</strong><span class="gm-switch"><span></span><input type="checkbox" role="switch" aria-label="' + label + '"></span>';
+      const input = row.querySelector('input'), status = input.previousElementSibling;
+      input.checked = prefs[id];
+      function describe() { status.textContent = input.checked ? '已开启' : '已关闭'; }
+      describe();
+      input.onchange = () => {
+        prefs[id] = input.checked;
+        describe();
+        try { localStorage.setItem(key, JSON.stringify(prefs)); } catch {}
+        if (id === 'music' || id === 'effects') {
+          if (input.checked) unlock();
+          else sync();
+          if (id === 'effects' && input.checked) cue('coin');
+        }
+        if (id === 'vibration' && navigator.vibrate) {
+          try { navigator.vibrate(input.checked ? 30 : 0); } catch {}
+        }
+        if (id === 'shake' && !input.checked) document.getElementById('app').classList.remove('shake', 'bump');
+      };
+      card.appendChild(row);
+    }
+    const hint = document.createElement('div');
+    hint.className = 'gm-hint';
+    hint.textContent = '进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。' + (navigator.vibrate ? '' : '当前浏览器不支持设备震动。');
+    card.appendChild(hint);
+  }
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('click', e => {
+    unlock();
+    if (e.target.closest('button:not(:disabled)')) cue('tap');
+  }, true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) sync();
+    else if (ctx) unlock();
+  });
+  return { cue, impact, settings, enter() { entered = true; unlock(); } };
+})();

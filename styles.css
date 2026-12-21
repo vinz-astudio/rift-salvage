@@ -37,14 +37,16 @@ input, textarea, select {
 }
 
 html, body {
+  position: fixed; inset: 0;
   margin: 0; padding: 0; width: 100%; height: 100%;
-  overflow: hidden; background: #07090e; color: var(--text);
+  overflow: hidden; overscroll-behavior: none;
+  background: #0b0f18; color: var(--text);
   font-size: 15px;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 
 .app {
-  position: relative; width: 100%; height: 100%; height: 100dvh; max-width: 680px; margin: 0 auto;
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: 680px; margin: 0 auto;
   overflow: hidden; background: #0f131d;
   display: flex; flex-direction: column;
   box-shadow: 0 0 60px rgba(0, 0, 0, 0.72);
@@ -88,8 +90,8 @@ html, body {
 .top-bar {
   flex-shrink: 0; z-index: 20;
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: calc(8px + var(--safe-top)) 10px 8px;
-  background: rgba(12, 16, 26, 0.92); border-bottom: 1px solid var(--line);
+  padding: calc(12px + var(--safe-top)) 10px 8px;
+  background: #0c101a; border-bottom: 1px solid var(--line);
 }
 .top-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .top-chip {
@@ -110,11 +112,11 @@ html, body {
 }
 .rest-canvas-wrap {
   position: relative; flex: 1; min-height: 0; border-radius: 14px; overflow: hidden;
-  border: 1.5px solid rgba(255,255,255,0.16); background: #141822;
+  border: 1.5px solid rgba(255,255,255,0.16); background: #1c2333;
   display: flex; align-items: center; justify-content: center;
 }
 #restCanvas {
-  width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; cursor: pointer;
+  width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; cursor: pointer;
 }
 .rest-float-bar {
   position: absolute; top: 8px; left: 8px; right: 8px;
@@ -317,8 +319,8 @@ html, body {
 /* Prominent Primary SCAN Button + Bottom Dock */
 .bottom-dock {
   flex-shrink: 0; z-index: 25;
-  padding: 6px 10px calc(8px + var(--safe-bot));
-  background: rgba(11, 15, 24, 0.96); border-top: 1px solid var(--line);
+  padding: 8px 10px calc(10px + var(--safe-bot));
+  background: #0b0f18; border-top: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 6px;
 }
 .mode-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -658,3 +660,16 @@ html, body {
 .gm-switch input:checked { background: var(--amber); }
 .gm-switch input:checked::before { transform: translateX(20px); background: #201605; }
 .gm-hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+#accountModal { z-index: 61; }
+#app .toast { z-index: 62; }
+#accountModal .subtabs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+#accountModal .gm-row { min-height: 44px; }
+.bump { animation: feedback-bump .14s ease-out; }
+@keyframes feedback-bump {
+  25% { transform: translateY(2px); }
+  65% { transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app.bump, .app.shake { animation: none; }
+}

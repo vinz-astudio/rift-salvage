@@ -1,13 +1,14 @@
-const CACHE_NAME = 'rift-bistro-v7.0';
+const CACHE_NAME = 'rift-bistro-v7.1';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=7.0',
-  './data.js?v=7.0',
-  './items-extra.js?v=7.0',
-  './recipes-ur.js?v=7.0',
-  './pixel-scene.js?v=7.0',
-  './app.js?v=7.0',
+  './styles.css?v=7.1',
+  './data.js?v=7.1',
+  './items-extra.js?v=7.1',
+  './recipes-ur.js?v=7.1',
+  './pixel-scene.js?v=7.1',
+  './feedback.js?v=7.1',
+  './app.js?v=7.1',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'
@@ -30,8 +31,11 @@ self.addEventListener('activate', event => {
 // Network-first with cache fallback for offline PWA support
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  const req = event.request.mode === 'navigate'
+    ? new Request(event.request, { cache: 'no-store' })
+    : event.request;
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then(res => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
