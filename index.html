@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v6.1</title>
-  <link rel="stylesheet" href="./styles.css?v=6.1" />
+  <title>废土次元餐厅 · Pixel PWA v7</title>
+  <link rel="stylesheet" href="./styles.css?v=7.0" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -22,63 +22,100 @@
 </head>
 <body>
   <div class="app" id="app">
-    <canvas id="simCanvas" width="360" height="640"></canvas>
-    <video id="camVideo" autoplay playsinline muted></video>
-    <div class="vignette"></div>
-    <canvas id="sampleCanvas" width="32" height="32"></canvas>
-    <div class="scan-pulse" id="scanPulse"></div>
-
-    <!-- Collapsible Top HUD -->
-    <div class="top-hud">
-      <div class="hud-bar">
-        <div class="swatch" id="swatch"></div>
-        <div class="hud-meta">
-          <div class="hud-title">
-            <span id="zoneLabel">待扫描</span>
-            <span class="energy-chip" id="energyTop">⚡ 12/12</span>
-            <span class="energy-chip" id="goldTop" style="border-color:rgba(114,207,130,0.5);color:#bdf2c5;">🪙 100</span>
-          </div>
-          <div class="hud-sub" id="energyTimer">⚡ 能源已满</div>
+    <!-- Cover Screen -->
+    <div class="cover-screen" id="coverScreen">
+      <canvas id="coverCanvas" width="320" height="480"></canvas>
+      <div class="cover-overlay">
+        <div class="cover-badge">PIXEL WASTELAND EDITION · v7</div>
+        <h1 class="cover-title">废土次元餐厅</h1>
+        <p class="cover-sub">AR 废墟探索 · 异质料理实验 · 像素餐厅经营</p>
+        <div class="cover-actions">
+          <button class="cover-enter-btn" id="btnEnterGame">▶ 进入餐厅</button>
+          <button class="pill-btn amber" id="btnCoverAccount">📲 安装 PWA / 本地账户</button>
         </div>
-        <button class="pill-btn" id="hudToggle">▾ 详情</button>
-        <button class="pill-btn" id="camToggle">📷 镜头</button>
-        <button class="pill-btn amber" id="btnAccount">📲 账户/安装</button>
-      </div>
-      <div class="hud-details collapsed" id="hudDetails">
-        <div class="hud-detail-card" id="formulaText">综合 色彩(C)/亮度(L)/凹凸(T)/对比(D)/体积(V) 计算</div>
-        <div class="sim-strip" id="simStrip"></div>
       </div>
     </div>
 
-    <!-- Center Stage -->
-    <div class="stage">
-      <div class="stage-box" id="stageBox">
-        <div class="scan-hint">对准任意物体或切换模拟场景，点下方「SCAN」</div>
+    <!-- Compact Top Bar -->
+    <header class="top-bar" id="topBar">
+      <div class="top-chips">
+        <span class="top-chip gold" id="goldTop">🪙 100</span>
+        <span class="top-chip rep" id="repTop">⭐ 20</span>
+        <span class="top-chip exp" id="expTop">🔭 Lv.1</span>
+        <span class="top-chip energy" id="energyTop">⚡ 12/12</span>
       </div>
-    </div>
+      <button class="pill-btn amber" id="btnAccount">⚙ 设置</button>
+    </header>
+
+    <!-- Main Viewport: Live Pixel Restaurant (Default) -->
+    <main class="main-stage">
+      <section class="rest-view" id="restaurantView">
+        <div class="rest-canvas-wrap">
+          <canvas id="restCanvas" width="320" height="248"></canvas>
+          <div class="rest-float-bar">
+            <button class="pill-btn" id="btnEditLayout">🛠️ 布置餐厅</button>
+            <button class="pill-btn amber" id="btnOpenRestPanel">📋 菜单与升级</button>
+          </div>
+          <div class="layout-palette" id="layoutPalette" style="display:none;"></div>
+        </div>
+        <div class="live-ticker" id="liveTicker">欢迎光临废土次元餐厅，等待首位次元旅人…</div>
+      </section>
+
+      <!-- Pure AR Explore View (Camera Only) -->
+      <section class="ar-view" id="arView" style="display:none;">
+        <video id="camVideo" autoplay playsinline muted></video>
+        <canvas id="sampleCanvas" width="32" height="32"></canvas>
+        <div class="vignette"></div>
+        <div class="scan-pulse" id="scanPulse"></div>
+
+        <div class="ar-top-strip">
+          <span class="ar-lv-pill" id="arLvBadge">🔭 探索 Lv.1 · UR 0.5%</span>
+          <div style="display:flex;gap:6px;">
+            <button class="pill-btn" id="btnProbTable">📊 概率表</button>
+            <button class="pill-btn" id="btnRetryCam" style="display:none;">📷 开启镜头</button>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stage-box" id="stageBox">
+            <div class="scan-hint">对准现实环境，点击下方「🔭 探索」扫描物资或旅商</div>
+          </div>
+        </div>
+
+        <div class="ar-scan-bar">
+          <button class="primary-scan-pad" id="mainScanPad">🔭 探索</button>
+        </div>
+      </section>
+    </main>
 
     <div class="toast" id="toast"></div>
 
     <!-- Bottom Dock -->
-    <div class="bottom-dock">
-      <button class="primary-scan-pad" id="mainScanPad">🔭 SCAN 扫描环境</button>
-      <div class="nav-row">
-        <button class="act-btn" id="btnBag">🎒 收纳 <span class="badge-num" id="bagBadge">0/36</span></button>
-        <button class="act-btn" id="btnRest">🏪 餐厅</button>
+    <footer class="bottom-dock">
+      <div class="mode-row">
+        <button class="mode-btn active" id="btnModeRest">🏪 餐厅实况</button>
+        <button class="mode-btn" id="btnModeAR">🔭 AR 探索</button>
+      </div>
+      <div class="nav-row-5">
+        <button class="act-btn" id="btnBag">🎒 收纳 <span class="badge-num" id="bagBadge">0</span></button>
         <button class="act-btn" id="btnShop">🔨 工坊</button>
         <button class="act-btn lab" id="btnLab">🧪 实验</button>
+        <button class="act-btn" id="btnCodex">📖 图鉴</button>
+        <button class="act-btn" id="btnDaily">📋 每日</button>
       </div>
-    </div>
+    </footer>
 
     <!-- Drawer -->
     <div class="drawer" id="drawer">
       <div class="drawer-sheet">
         <div class="drawer-head">
           <div class="tabs">
-            <button class="tab-btn active" data-tab="bag">收纳箱</button>
-            <button class="tab-btn" data-tab="rest">餐厅</button>
+            <button class="tab-btn active" data-tab="bag">收纳</button>
+            <button class="tab-btn" data-tab="rest">经营</button>
             <button class="tab-btn" data-tab="shop">工坊</button>
-            <button class="tab-btn" data-tab="lab">实验室</button>
+            <button class="tab-btn" data-tab="lab">实验</button>
+            <button class="tab-btn" data-tab="codex">图鉴</button>
+            <button class="tab-btn" data-tab="daily">每日</button>
           </div>
           <button class="pill-btn" id="closeDrawer">收起</button>
         </div>
@@ -103,31 +140,35 @@
           <div class="tray-box" id="trayBox"></div>
         </div>
 
-        <!-- TAB 2: Dimensional Restaurant -->
+        <!-- TAB 2: Restaurant Management -->
         <div class="drawer-scroll" id="tabRest" style="display:none;">
           <div class="subtabs">
-            <button class="subtab-btn active" data-rtab="live">营业实况</button>
-            <button class="subtab-btn" data-rtab="menu">菜单图鉴</button>
+            <button class="subtab-btn active" data-rtab="menu">菜单定价</button>
             <button class="subtab-btn" data-rtab="upg">餐厅升级</button>
+            <button class="subtab-btn" data-rtab="explore">探索执照</button>
           </div>
-          <div id="restLivePane"></div>
-          <div id="restMenuPane" style="display:none;"></div>
+          <div id="restMenuPane"></div>
           <div id="restUpgPane" style="display:none;"></div>
+          <div id="restExplorePane" style="display:none;"></div>
         </div>
 
-        <!-- TAB 3: Utensil Workshop & Warehouse -->
+        <!-- TAB 3: Workshop (18 Utensils + 18 Furniture + Vault) -->
         <div class="drawer-scroll" id="tabShop" style="display:none;">
           <div class="subtabs">
             <button class="subtab-btn active" data-wtab="utensils">打造厨具</button>
+            <button class="subtab-btn" data-wtab="furniture">制作家具</button>
             <button class="subtab-btn" data-wtab="vault">餐厅仓库</button>
           </div>
           <div id="shopUtensilsPane">
             <div class="card-list" id="utensilList"></div>
           </div>
+          <div id="shopFurniturePane" style="display:none;">
+            <div class="card-list" id="furnitureList"></div>
+          </div>
           <div id="shopVaultPane" style="display:none;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
               <button class="pill-btn amber" id="btnDemoSupply">🧪 补充试玩素材</button>
-              <button class="pill-btn danger" id="btnReset">重置全部存档</button>
+              <button class="pill-btn danger" id="btnReset">重置游戏进度</button>
             </div>
             <div id="warehouseList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
           </div>
@@ -137,21 +178,36 @@
         <div class="drawer-scroll" id="tabLab" style="display:none;">
           <div class="lab-panel" id="labRoot"></div>
         </div>
+
+        <!-- TAB 5: Total Codex -->
+        <div class="drawer-scroll" id="tabCodex" style="display:none;">
+          <div id="codexBody"></div>
+        </div>
+
+        <!-- TAB 6: Daily Quests -->
+        <div class="drawer-scroll" id="tabDaily" style="display:none;">
+          <div id="dailyBody"></div>
+        </div>
       </div>
     </div>
 
-    <!-- Traveling Merchant Modal -->
+    <!-- Traveling Merchant Modal (Disappears on Leave) -->
     <div class="merchant-modal" id="merchantModal">
       <div class="merchant-sheet">
         <div class="drawer-head">
-          <div style="font-size:16px;font-weight:900;color:var(--amber);">🧳 次元旅游商人</div>
-          <button class="pill-btn" id="closeMerchant">离开</button>
+          <div style="font-size:16px;font-weight:900;color:var(--amber);" id="merchantTitle">🧳 次元旅商</div>
+          <button class="pill-btn danger" id="closeMerchant">离开(将消失)</button>
         </div>
+        <div id="merchantDesc" style="font-size:12px;color:var(--muted);"></div>
         <div class="subtabs" style="margin-bottom:0;">
-          <button class="subtab-btn active" data-mtab="buy">🛒 购买 (15种随机)</button>
+          <button class="subtab-btn active" data-mtab="buy">🛒 购买货物</button>
           <button class="subtab-btn" data-mtab="sell">💰 出售收纳箱</button>
         </div>
-        <div id="merchantGoldBar" style="font-size:14px;font-weight:800;color:#bdf2c5;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div id="merchantGoldBar" style="font-size:14px;font-weight:800;color:#bdf2c5;"></div>
+          <button class="pill-btn ok" id="btnBuyAll">🛒 一键全买</button>
+          <button class="pill-btn amber" id="btnSellAll" style="display:none;">💰 一键全卖</button>
+        </div>
         <div class="merchant-scroll" id="merchantBody"></div>
       </div>
     </div>
@@ -160,12 +216,13 @@
     <div class="merchant-modal" id="accountModal">
       <div class="merchant-sheet">
         <div class="drawer-head">
-          <div style="font-size:16px;font-weight:900;color:var(--amber);">📲 安装 App 与账户管理</div>
+          <div style="font-size:16px;font-weight:900;color:var(--amber);">⚙ 设置</div>
           <button class="pill-btn" id="closeAccount">关闭</button>
         </div>
         <div class="subtabs" style="margin-bottom:0;">
-          <button class="subtab-btn active" data-atab="install">📲 安装 App</button>
-          <button class="subtab-btn" data-atab="account">👤 本地账户</button>
+          <button class="subtab-btn active" data-atab="account">账户管理</button>
+          <button class="subtab-btn" data-atab="gm">GM 功能</button>
+          <button class="subtab-btn" data-atab="install">安装 App</button>
         </div>
         <div class="merchant-scroll" id="accountBody"></div>
         <input type="file" id="importSaveInput" accept="application/json,.json" style="display:none;" />
@@ -173,9 +230,10 @@
     </div>
   </div>
 
-  <script src="./data.js?v=6.1"></script>
-  <script src="./items-extra.js?v=6.1"></script>
-  <script src="./recipes-ur.js?v=6.1"></script>
-  <script src="./app.js?v=6.1"></script>
+  <script src="./data.js?v=7.0"></script>
+  <script src="./items-extra.js?v=7.0"></script>
+  <script src="./recipes-ur.js?v=7.0"></script>
+  <script src="./pixel-scene.js?v=7.0"></script>
+  <script src="./app.js?v=7.0"></script>
 </body>
 </html>

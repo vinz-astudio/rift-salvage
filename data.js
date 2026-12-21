@@ -18,30 +18,95 @@
   const UPGRADES = {
     chef: {
       name: '厨师厨艺', ico: '👨‍🍳', max: 10,
-      baseCost: 50, mult: 1.55,
+      baseCost: 120, mult: 1.75,
       desc: lv => `每级缩短 8% 烹饪耗时（当前耗时 ${Math.round(Math.max(0.4, 1 - (lv - 1) * 0.08) * 100)}%）`
     },
     seats: {
-      name: '餐厅座位', ico: '🪑', max: 4,
-      baseCost: 120, mult: 2.0,
-      desc: lv => `同时接待上限：${2 + lv} 位客人（仍受仓库器皿数制约）`
+      name: '餐厅座位上限', ico: '🪑', max: 6,
+      baseCost: 220, mult: 2.15,
+      desc: lv => `餐厅许可座位上限：${2 + lv} 位客人（需在餐厅摆放对应餐桌家具）`
     },
     decor: {
       name: '餐厅装潢', ico: '🛋️', max: 6,
-      baseCost: 80, mult: 1.65,
-      desc: lv => `降低 ${Math.min(65, lv * 12)}% 客人耐心消耗速度，每单额外 +1 名声`
+      baseCost: 160, mult: 1.85,
+      desc: lv => `降低 ${Math.min(60, lv * 10)}% 客人耐心消耗速度，提高消费意愿`
     },
     gatherSpeed: {
       name: '自采频率', ico: '⚡', max: 6,
-      baseCost: 70, mult: 1.6,
+      baseCost: 140, mult: 1.75,
       desc: lv => `缺料时自动采集间隔：${Math.max(4, 12 - (lv - 1) * 1.6).toFixed(1)} 秒/次`
     },
     gatherQty: {
       name: '自采数量', ico: '📦', max: 5,
-      baseCost: 95, mult: 1.75,
+      baseCost: 180, mult: 1.9,
       desc: lv => `每次自动采集带回 ${lv} 份紧缺素材`
     }
   };
+
+  const EXPLORE_LEVELS = [
+    { lv: 1,  xpNeed: 0,    licenseCost: 0,    probs: [78, 20, 2,  0],  urRate: 0.005 },
+    { lv: 2,  xpNeed: 40,   licenseCost: 120,  probs: [66, 26, 7,  1],  urRate: 0.009 },
+    { lv: 3,  xpNeed: 100,  licenseCost: 260,  probs: [55, 30, 12, 3],  urRate: 0.014 },
+    { lv: 4,  xpNeed: 190,  licenseCost: 460,  probs: [44, 32, 18, 6],  urRate: 0.020 },
+    { lv: 5,  xpNeed: 310,  licenseCost: 750,  probs: [35, 32, 23, 10], urRate: 0.027 },
+    { lv: 6,  xpNeed: 470,  licenseCost: 1150, probs: [28, 30, 27, 15], urRate: 0.034 },
+    { lv: 7,  xpNeed: 680,  licenseCost: 1700, probs: [22, 27, 31, 20], urRate: 0.041 },
+    { lv: 8,  xpNeed: 940,  licenseCost: 2450, probs: [17, 24, 34, 25], urRate: 0.048 },
+    { lv: 9,  xpNeed: 1260, licenseCost: 3400, probs: [13, 21, 36, 30], urRate: 0.054 },
+    { lv: 10, xpNeed: 1650, licenseCost: 4800, probs: [10, 18, 38, 34], urRate: 0.060 }
+  ];
+  function getExploreLevelDef(lv) {
+    return EXPLORE_LEVELS[Math.max(0, Math.min(EXPLORE_LEVELS.length - 1, (lv || 1) - 1))];
+  }
+
+  const MERCHANT_TYPES = [
+    { id: 'butcher',     name: '废土肉贩老屠',   ico: '🥩', specialty: 'meat',   sellsFurniture: false, buySpecialty: 0.82, buyOther: 0.52, desc: '专营各类变异兽肉，高价收购肉类库存。' },
+    { id: 'fisher',      name: '辐射老渔夫',     ico: '🐟', specialty: 'sea',    sellsFurniture: false, buySpecialty: 0.82, buyOther: 0.52, desc: '专营水产与深海异变渔获，高价收购水产。' },
+    { id: 'herbalist',   name: '菌草采药人',     ico: '🍄', specialty: 'plant',  sellsFurniture: false, buySpecialty: 0.82, buyOther: 0.52, desc: '专营奇异菌菇与末日植物，高价收购植物。' },
+    { id: 'spice',       name: '裂隙香料行商',   ico: '🧂', specialty: 'season', sellsFurniture: false, buySpecialty: 0.82, buyOther: 0.52, desc: '专营液体与粉粒调味料，高价收购调味品。' },
+    { id: 'carpenter',   name: '废品家具匠',     ico: '🪑', specialty: 'junk',   sellsFurniture: true,  buySpecialty: 0.82, buyOther: 0.52, desc: '专营金属杂物并偶售成品餐厅家具！' },
+    { id: 'blackmarket', name: '黑市神秘客',     ico: '🕵️', specialty: 'all',    sellsFurniture: true,  buySpecialty: 0.76, buyOther: 0.76, desc: '全品类黑市收购，高概率带稀有素材与家具。' }
+  ];
+
+  const MERCHANT_LEVELS = [
+    { lv: 1, minItems: 3,  maxItems: 6,  sellMult: 1.38 },
+    { lv: 2, minItems: 7,  maxItems: 12, sellMult: 1.34 },
+    { lv: 3, minItems: 13, maxItems: 18, sellMult: 1.30 },
+    { lv: 4, minItems: 19, maxItems: 24, sellMult: 1.26 },
+    { lv: 5, minItems: 25, maxItems: 30, sellMult: 1.22 }
+  ];
+
+  const FURNITURE = [
+    { id: 'f_scrap_table',   name: '废铁拼装餐桌', ico: '🪑', cat: 'table', goldCost: 60,   craftCost: { rust_plate: 2, char_wood: 1 }, patienceBonus: 0,    speedBonus: 0,    repBonus: 0, color: '#6b7785', bonusText: '+1 可用座位' },
+    { id: 'f_crate_table',   name: '木箱折叠餐桌', ico: '📦', cat: 'table', goldCost: 110,  craftCost: { j_wood_plank: 2, rust_nail: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 0, color: '#8f6b47', bonusText: '+1 座位 · 耐心-4%耗' },
+    { id: 'f_iron_booth',    name: '铆钉卡座',     ico: '🛋️', cat: 'table', goldCost: 240,  craftCost: { rust_plate: 3, old_cloth: 2 },   patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#58697a', bonusText: '+1 座位 · 耐心-8%耗' },
+    { id: 'f_velvet_booth',  name: '旧世丝绒卡座', ico: '👑', cat: 'table', goldCost: 520,  craftCost: { tough_leather: 2, copper_coil: 1 }, patienceBonus: 0.14, speedBonus: 0,  repBonus: 2, color: '#7a3f5c', bonusText: '+1 座位 · 耐心-14%耗' },
+    { id: 'f_barrel_stove',  name: '汽油桶铁灶',   ico: '🔥', cat: 'stove', goldCost: 80,   craftCost: { pot_bottom: 1, char_wood: 2 },   patienceBonus: 0,    speedBonus: 0.08, repBonus: 0, color: '#a84d2c', bonusText: '出餐速度 +8%' },
+    { id: 'f_gas_range',     name: '双头煤气灶台', ico: '🍳', cat: 'stove', goldCost: 260,  craftCost: { rust_plate: 2, copper_coil: 1, waste_oil: 1 }, patienceBonus: 0, speedBonus: 0.16, repBonus: 0, color: '#4f6b7a', bonusText: '出餐速度 +16%' },
+    { id: 'f_reactor_oven',  name: '微型聚变炉灶', ico: '⚛️', cat: 'stove', goldCost: 680,  craftCost: { old_battery: 2, scrap_wire: 2, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#39808a', bonusText: '出餐速度 +25%' },
+    { id: 'f_neon_sign',     name: '裂隙霓虹招牌', ico: '🪧', cat: 'decor', goldCost: 140,  craftCost: { broken_glass: 2, scrap_wire: 1 }, patienceBonus: 0.05, speedBonus: 0,   repBonus: 1, color: '#3ec7cf', bonusText: '名声+1 · 耐心-5%耗' },
+    { id: 'f_shroom_lamp',   name: '荧光菌菇落地灯', ico: '🍄', cat: 'decor', goldCost: 160, craftCost: { deer_mushroom: 2, broken_glass: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#7857c7', bonusText: '耐心-7%耗' },
+    { id: 'f_potted_moss',   name: '耐辐射苔藓盆栽', ico: '🪴', cat: 'decor', goldCost: 120, craftCost: { wet_mud: 2, cracked_bowl: 1 },   patienceBonus: 0.06, speedBonus: 0,    repBonus: 0, color: '#4c8f58', bonusText: '耐心-6%耗' },
+    { id: 'f_rust_cat',      name: '机械招财猫',   ico: '🤖', cat: 'decor', goldCost: 300,  craftCost: { copper_coil: 2, old_battery: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 2, color: '#d49a3a', bonusText: '打赏率微升 · 名声+2' },
+    { id: 'f_jukebox',       name: '废土留声点唱机', ico: '📻', cat: 'decor', goldCost: 420, craftCost: { guitar_case: 1, scrap_wire: 2, old_battery: 1 }, patienceBonus: 0.12, speedBonus: 0, repBonus: 2, color: '#9c5243', bonusText: '耐心-12%耗' },
+    { id: 'f_water_fountain',name: '净水循环喷泉', ico: '⛲', cat: 'decor', goldCost: 380,  craftCost: { cracked_pot: 1, copper_coil: 1, acid_rain: 1 }, patienceBonus: 0.10, speedBonus: 0, repBonus: 1, color: '#438ea8', bonusText: '耐心-10%耗' },
+    { id: 'f_fridge_display',name: '蓝光食材展示柜', ico: '🧊', cat: 'decor', goldCost: 350, craftCost: { broken_glass: 2, old_battery: 1, rust_plate: 1 }, patienceBonus: 0.06, speedBonus: 0.06, repBonus: 1, color: '#589cc7', bonusText: '出餐+6% · 耐心-6%耗' },
+    { id: 'f_aquarium',      name: '荧光水母生态缸', ico: '🪼', cat: 'decor', goldCost: 580, craftCost: { broken_glass: 3, acid_jelly: 1, old_battery: 1 }, patienceBonus: 0.14, speedBonus: 0, repBonus: 2, color: '#4b5ec7', bonusText: '耐心-14%耗 · 名声+2' },
+    { id: 'f_trophy_shelf',  name: '料理奖杯陈列架', ico: '🏆', cat: 'decor', goldCost: 460, craftCost: { j_wood_plank: 2, porcelain_plate: 2 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 3, color: '#c7973e', bonusText: '名声+3' },
+    { id: 'f_holo_menu',     name: '全息投影菜单牌', ico: '📽️', cat: 'decor', goldCost: 490, craftCost: { scrap_wire: 2, old_battery: 2 }, patienceBonus: 0.08, speedBonus: 0.05, repBonus: 2, color: '#4bc7b5', bonusText: '出餐+5% · 耐心-8%耗' },
+    { id: 'f_carpet_rug',    name: '拼布防尘地毯', ico: '🧶', cat: 'decor', goldCost: 190,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#8f4754', bonusText: '耐心-8%耗' }
+  ];
+
+  const DAILY_QUEST_TEMPLATES = [
+    { id: 'dq_scan',    type: 'explore_scan',    title: '废土巡逻扫描',   desc: '完成 3 次 AR 探索扫描', target: 3, rewardGold: 90,  rewardXp: 35, rewardEnergy: 2 },
+    { id: 'dq_capture', type: 'capture',         title: '裂隙物资回收',   desc: '成功捕获 4 件物资',     target: 4, rewardGold: 130, rewardXp: 50, rewardEnergy: 2 },
+    { id: 'dq_cook',    type: 'cook_dish',       title: '末日料理研发',   desc: '在实验室出菜 1 道',     target: 1, rewardGold: 150, rewardXp: 45, rewardEnergy: 1 },
+    { id: 'dq_serve',   type: 'serve_customer',  title: '次元餐厅接待',   desc: '成功接待 5 位顾客用餐', target: 5, rewardGold: 160, rewardXp: 40, rewardEnergy: 2 },
+    { id: 'dq_trade',   type: 'trade_merchant',  title: '荒原商队交易',   desc: '与旅游商人完成 1 次交易', target: 1, rewardGold: 120, rewardXp: 35, rewardEnergy: 1 },
+    { id: 'dq_gold',    type: 'earn_gold',       title: '日进斗金',       desc: '餐厅营业累计赚取 200 金币', target: 200, rewardGold: 140, rewardXp: 40, rewardEnergy: 1 },
+    { id: 'dq_furn',    type: 'place_furniture', title: '餐厅空间布置',   desc: '制作或摆放 1 件餐厅家具', target: 1, rewardGold: 140, rewardXp: 35, rewardEnergy: 2 },
+    { id: 'dq_upg',     type: 'upgrade_any',     title: '店面设施升级',   desc: '升级任意 1 项餐厅或探索等级', target: 1, rewardGold: 180, rewardXp: 50, rewardEnergy: 2 }
+  ];
 
   // 42 Wasteland Materials: Meat, Seafood, Fungi/Plants, Seasonings (Liquid/Powder), Junk/Vessels/Utensil Raw Parts
   // Note: pollution (0..100) and edibleRange [minChar, maxChar] are HIDDEN from the player during gameplay!
@@ -167,13 +232,13 @@
   // Utensils crafted strictly from raw materials in warehouse
   const UTENSILS = [
     {
-      id: 'torch', name: '原始火把', ico: '🔥', starter: true,
+      id: 'torch', name: '原始火把', ico: '🔥', starter: true, goldCost: 0,
       desc: '初始厨具：点一次开始直火炙烤（300焦/秒），再点一次停止。',
       cost: {},
       methods: [{ id: 'flame', name: '直火炙烤', kind: 'manual_heat', rate: 300, limitMult: 1.0, setsLiquid: false }]
     },
     {
-      id: 'hands', name: '徒手处理', ico: '🧤', starter: true,
+      id: 'hands', name: '徒手处理', ico: '🧤', starter: true, goldCost: 0,
       desc: '初始手法：直接涂抹酱料或简易腌渍，不产生焦化。',
       cost: {},
       methods: [
@@ -182,46 +247,100 @@
       ]
     },
     {
-      id: 'iron_plate', name: '破铁煎板', ico: '🍳', starter: false,
+      id: 'iron_plate', name: '破铁煎板', ico: '🍳', starter: false, goldCost: 45,
       desc: '生锈铁板+烧焦木块：中速铁板煎制（140焦/秒），更好控火。',
       cost: { rust_plate: 1, char_wood: 1 },
       methods: [{ id: 'pan_sear', name: '铁板煎制', kind: 'manual_heat', rate: 140, limitMult: 1.1, setsLiquid: false }]
     },
     {
-      id: 'boil_pot', name: '拼装煮锅', ico: '🍲', starter: false,
+      id: 'boil_pot', name: '拼装煮锅', ico: '🍲', starter: false, goldCost: 70,
       desc: '破铁锅底+生锈铁板：水煮炖煮（90焦/秒），耐焦上限 ×1.3 且产出带汤汁。',
       cost: { pot_bottom: 1, rust_plate: 1 },
       methods: [{ id: 'boil', name: '水煮炖煮', kind: 'manual_heat', rate: 90, limitMult: 1.3, setsLiquid: true }]
     },
     {
-      id: 'fry_drum', name: '废土油炸桶', ico: '🛢️', starter: false,
-      desc: '破铁锅底+废机油滴：高温油炸（220焦/秒），大幅拓宽酥脆可食区间但微增浊气。',
+      id: 'fry_drum', name: '废土油炸桶', ico: '🛢️', starter: false, goldCost: 110,
+      desc: '破铁锅底+废机油滴：高温油炸（220焦/秒），大幅拓宽酥脆可食区间。',
       cost: { pot_bottom: 1, waste_oil: 1 },
       methods: [{ id: 'deep_fry', name: '高温油炸', kind: 'manual_heat', rate: 220, limitMult: 1.15, pollAdd: 6, widen: 45, setsLiquid: false }]
     },
     {
-      id: 'oven', name: '温控烘烤机', ico: '♨️', starter: false,
+      id: 'oven', name: '温控烘烤机', ico: '♨️', starter: false, goldCost: 180,
       desc: '铁板+旧电池+废电线：可设定精确目标焦度，自动停火！',
       cost: { rust_plate: 1, old_battery: 1, scrap_wire: 1 },
       methods: [{ id: 'precision_bake', name: '精准烘烤', kind: 'target_heat', limitMult: 1.2 }]
     },
     {
-      id: 'freezer', name: '旧时代冰柜', ico: '❄️', starter: false,
+      id: 'freezer', name: '旧时代冰柜', ico: '❄️', starter: false, goldCost: 220,
       desc: '旧电池+废电线+碎玻璃：急速冷冻，使食材耐焦上限 ×1.5 并降温。',
       cost: { old_battery: 1, scrap_wire: 1, broken_glass: 1 },
       methods: [{ id: 'freeze', name: '急速冷冻', kind: 'instant', charDelta: -80, limitMult: 1.5, pollMult: 0.92, widen: 15 }]
     },
     {
-      id: 'mortar', name: '研钵搅拌器', ico: '🥣', starter: false,
+      id: 'mortar', name: '研钵搅拌器', ico: '🥣', starter: false, goldCost: 90,
       desc: '破瓷碗+烧焦木块：把固体主材磨成粉粒，变为可无限添加的调味素材！',
       cost: { cracked_bowl: 1, char_wood: 1 },
       methods: [{ id: 'grind', name: '研磨粉碎', kind: 'instant', charDelta: 15, makesSeasoning: true, setsLiquid: false, widen: 25 }]
     },
     {
-      id: 'jar', name: '腌渍陶罐', ico: '🏺', starter: false,
+      id: 'jar', name: '腌渍陶罐', ico: '🏺', starter: false, goldCost: 95,
       desc: '破瓷碗+旧棉布：深度腌制去毒，降低 25% 污染值并软化怪异素材。',
       cost: { cracked_bowl: 1, old_cloth: 1 },
       methods: [{ id: 'deep_pickle', name: '深度腌制', kind: 'instant', charDelta: 40, pollMult: 0.75, widen: 40 }]
+    },
+    {
+      id: 'smoker', name: '铁皮烟熏箱', ico: '💨', starter: false, goldCost: 140,
+      desc: '空罐头盒+烧焦木块：慢速烟熏（75焦/秒），增香并延长耐焦。',
+      cost: { empty_can: 2, char_wood: 2 },
+      methods: [{ id: 'smoke', name: '慢火烟熏', kind: 'manual_heat', rate: 75, limitMult: 1.25, widen: 35, setsLiquid: false }]
+    },
+    {
+      id: 'steamer', name: '多层铝蒸笼', ico: '🥟', starter: false, goldCost: 160,
+      desc: '缺口铝水壶+大芭蕉叶：温和蒸汽（65焦/秒），降低 12% 污染并保持嫩度。',
+      cost: { broken_kettle: 1, banana_leaf: 2 },
+      methods: [{ id: 'steam', name: '蒸汽慢蒸', kind: 'manual_heat', rate: 65, limitMult: 1.35, pollMult: 0.88, widen: 30, setsLiquid: true }]
+    },
+    {
+      id: 'sousvide', name: '恒温水浴机', ico: '🌡️', starter: false, goldCost: 340,
+      desc: '缺口铝水壶+旧电池+废电线：低温精准水浴，可设定焦度并产出嫩滑汤汁。',
+      cost: { broken_kettle: 1, old_battery: 1, scrap_wire: 2 },
+      methods: [{ id: 'water_bath', name: '低温慢煮', kind: 'target_heat', limitMult: 1.4, pollMult: 0.9, widen: 35, setsLiquid: true }]
+    },
+    {
+      id: 'microwave', name: '改装微波箱', ico: '📡', starter: false, goldCost: 290,
+      desc: '旧电池+废旧铜丝团+生锈铁板：超快脉冲加热（340焦/秒），适合极限抢火候。',
+      cost: { old_battery: 2, copper_coil: 1, rust_plate: 1 },
+      methods: [{ id: 'pulse_heat', name: '脉冲微波', kind: 'manual_heat', rate: 340, limitMult: 1.05, widen: 20, setsLiquid: false }]
+    },
+    {
+      id: 'cryo', name: '液氮速冻筒', ico: '🧊', starter: false, goldCost: 420,
+      desc: '空罐头盒+旧电池+碎玻璃：极寒结晶，耐焦上限 ×1.8 并大幅降温。',
+      cost: { empty_can: 2, old_battery: 2, broken_glass: 2 },
+      methods: [{ id: 'cryo_blast', name: '极寒急冻', kind: 'instant', charDelta: -140, limitMult: 1.8, pollMult: 0.85, widen: 25 }]
+    },
+    {
+      id: 'solar', name: '聚光太阳能灶', ico: '☀️', starter: false, goldCost: 260,
+      desc: '碎玻璃片+油桶铁圆盖：聚焦日光炙烤（120焦/秒），几乎零额外污染。',
+      cost: { broken_glass: 2, oil_drum_lid: 1 },
+      methods: [{ id: 'solar_roast', name: '日光聚焦', kind: 'manual_heat', rate: 120, limitMult: 1.2, pollMult: 0.85, widen: 30 }]
+    },
+    {
+      id: 'centrifuge', name: '废土离心萃取仪', ico: '🧬', starter: false, goldCost: 560,
+      desc: '废旧铜丝团+旧电池+切半塑料瓶：高速脱毒萃取，降低 35% 污染值！',
+      cost: { copper_coil: 2, old_battery: 2, plastic_bottle: 1 },
+      methods: [{ id: 'purify_spin', name: '离心脱毒', kind: 'instant', charDelta: 10, pollMult: 0.65, widen: 45 }]
+    },
+    {
+      id: 'kiln', name: '耐火砖窑炉', ico: '🧱', starter: false, goldCost: 480,
+      desc: '裂纹砂锅+生锈铁板+烧焦木块：高温窑烤（180焦/秒），大幅拓宽硬质素材可食区。',
+      cost: { cracked_pot: 1, rust_plate: 2, char_wood: 2 },
+      methods: [{ id: 'kiln_bake', name: '高温窑烤', kind: 'manual_heat', rate: 180, limitMult: 1.45, widen: 60 }]
+    },
+    {
+      id: 'quantum', name: '裂隙量子料理台', ico: '⚛️', starter: false, goldCost: 1200,
+      desc: '旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意目标焦度，且污染降 30%、宽容度+65！',
+      cost: { old_battery: 3, copper_coil: 2, broken_glass: 2 },
+      methods: [{ id: 'quantum_cook', name: '量子精控', kind: 'target_heat', limitMult: 1.7, pollMult: 0.7, widen: 65 }]
     }
   ];
 
@@ -245,24 +364,48 @@
   function getItemBasePrice(id) {
     const def = ITEMS[id];
     if (!def) return 10;
-    const tierBase = [12, 28, 65, 150][def.tier] || 12;
+    const tierBase = [14, 32, 72, 165][def.tier] || 14;
     const catMult = def.cat === 'junk' ? 0.85 : (def.cat === 'season' ? 0.9 : 1.1);
     return Math.round(tierBase * catMult);
   }
 
-  function calcSuggestedPrice(edibleStars, steps, isUR) {
-    return 15 + edibleStars * 22 + edibleStars * edibleStars * 8 + steps * 4 + (isUR ? 60 : 0);
+  function getMerchantSellPrice(itemId, merchantLv) {
+    const base = getItemBasePrice(itemId);
+    const lvDef = MERCHANT_LEVELS[Math.max(0, Math.min(MERCHANT_LEVELS.length - 1, (merchantLv || 1) - 1))];
+    return Math.max(8, Math.round(base * lvDef.sellMult));
+  }
+
+  function getMerchantBuyPrice(itemId, merchantType) {
+    const def = ITEMS[itemId];
+    const base = getItemBasePrice(itemId);
+    const m = MERCHANT_TYPES.find(t => t.id === (merchantType && merchantType.id ? merchantType.id : merchantType)) || MERCHANT_TYPES[0];
+    const isSpec = m.specialty === 'all' || (def && def.cat === m.specialty);
+    const mult = isSpec ? m.buySpecialty : m.buyOther;
+    return Math.max(4, Math.round(base * mult));
+  }
+
+  function calcSuggestedPrice(edibleStars, steps, isUR, materials) {
+    let matCost = 0;
+    if (materials && typeof materials === 'object') {
+      for (const [id, qty] of Object.entries(materials)) {
+        matCost += getItemBasePrice(id) * (qty || 1);
+      }
+    }
+    const mult = [0.45, 0.65, 0.95, 1.25, 1.55, 1.90][Math.max(0, Math.min(5, edibleStars || 0))];
+    const starBonus = edibleStars * 16 + edibleStars * edibleStars * 5;
+    const basePart = matCost > 0 ? Math.round(matCost * mult) : (12 + edibleStars * 20);
+    return Math.max(12, basePart + starBonus + (steps || 1) * 3 + (isUR ? 55 : 0));
   }
 
   function getMaxAcceptablePrice(rep) {
-    return 35 + Math.round(rep * 2.5);
+    return 28 + Math.round(rep * 1.9);
   }
 
   function getRepTitle(rep) {
-    if (rep >= 160) return '末日米其林';
-    if (rep >= 110) return '次元名厨馆';
-    if (rep >= 70)  return '裂隙人气店';
-    if (rep >= 35)  return '废土小馆';
+    if (rep >= 220) return '末日米其林';
+    if (rep >= 140) return '次元名厨馆';
+    if (rep >= 80)  return '裂隙人气店';
+    if (rep >= 40)  return '废土小馆';
     return '荒原路边摊';
   }
   function getStackCap(itemId) {
@@ -385,9 +528,11 @@
   }
 
   global.RIFT_DATA = {
-    TIERS, ITEMS, UTENSILS, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, ITEMS, UTENSILS, FURNITURE, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    EXPLORE_LEVELS, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST,
-    getStackCap, isVessel, getItemBasePrice, calcSuggestedPrice, getMaxAcceptablePrice, getRepTitle,
+    getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
+    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getRepTitle,
     normalizeShape, rotateShape, flipShape, shapeBounds,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
