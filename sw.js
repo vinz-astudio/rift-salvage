@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   './iso-scene.js?v=13.0',
   './feedback.js?v=13.0',
   './adventure.js?v=13.0',
+  './cloud-sync.js?v=13.0',
   './app.js?v=13.0',
   './art/plate.jpg',
   './art/walls.jpg',
@@ -45,6 +46,7 @@ self.addEventListener('activate', event => {
 // Network-first with cache fallback for offline PWA support
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   const req = event.request.mode === 'navigate'
     ? new Request(event.request, { cache: 'no-store' })
     : event.request;

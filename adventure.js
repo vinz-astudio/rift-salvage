@@ -67,7 +67,7 @@
   function create(api) {
     const { D, $, toast, cue } = api, MAP_KEY = 'rift_map_v1';
     const adv = () => api.state().adv;
-    let w = null, lit = null, seedNow = null, dirty = 0;
+    let w = null, lit = null, seedNow = null, dirty = 0, left = false;
     let path = [], step = null, pan = { x: 0, y: 0 }, drag = null, card = null, fighting = false, raf = 0, shown = false, facing = { back: false, flip: false }, t = 0, last = 0;
 
     // ---- storage
@@ -83,7 +83,7 @@
       return true;
     }
     function saveMap(now = false) {
-      if (!now && Date.now() - dirty < 2000) return;
+      if (left || (!now && Date.now() - dirty < 2000)) return;
       dirty = Date.now();
       try { localStorage.setItem(MAP_KEY, JSON.stringify({ seed: seedNow, lit: lit.dump() })); } catch {}
     }
@@ -411,6 +411,7 @@
       close() { shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
       renderTrip, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
+      leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) { if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } seedNow = null; },
       test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, goHome, packed, depart, draw, ringFor }
     };

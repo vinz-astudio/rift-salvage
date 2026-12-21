@@ -461,11 +461,16 @@
     } catch { return defaultState(); }
   }
   let away = false;         // running the time the player was gone, without sound, messages or redraws
+  let leaving = false;
   function saveState() {
     if (away) return;
     try {
+      if (leaving) return;                                   // a cloud save was just written and the page is about to reload
       state.accountUid = localAccount.uid;
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      if (window.RiftCloud && window.RiftCloud.user) {
+        window.RiftCloud.schedulePush(cloudPayload);
+      }
     } catch {}
   }
   const $ = id => document.getElementById(id);
@@ -4210,12 +4215,102 @@
           <button class="pill-btn" id="btnImportSave">📂 导入存档恢复</button>
         </div>
       </div>
-      <div class="account-card">
-        <div style="font-size:15px;font-weight:900;color:#bff6f8;">☁️ Google 账号云端同步（可选 · 预留）</div>
-        <div style="font-size:13px;color:var(--muted);">当前默认使用本机本地账户保存全部进度。待后端服务器上线后，可选择登录 Google 账号，将本机 UID 进度无缝迁移并跨设备同步。</div>
-        <button class="google-sync-btn" id="btnGoogleSync">🔗 ${syncConfigured ? '使用 Google 登录并同步进度' : '使用 Google 登录并同步进度（服务器接入中）'}</button>
+      <div class="account-card" id="cloudSyncCard">
+        <div style="font-size:15px;font-weight:900;color:#bff6f8;">☁️ Google 账号云端同步（Firebase 免费版）</div>
+        <div id="cloudSyncInner" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
     `;
+    const cloud = window.RiftCloud;
+    const cloudBox = $('cloudSyncInner');
+    if (pendingCloudConflict && cloud?.user) {
+      const cSum = pendingCloudConflict.summary || {};
+      const cTime = pendingCloudConflict.updatedAt ? new Date(pendingCloudConflict.updatedAt).toLocaleString() : '未知时间';
+      cloudBox.innerHTML = `
+        <div style="font-size:13px;color:#ffd49d;">检测到云端已有存档（${cloud.user.email || 'Google 账号'}），请选择要保留的进度：</div>
+        <div style="font-size:12px;color:var(--text);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;line-height:1.6;">
+          <div>☁️ <b>云端存档</b>（${cTime}）：💰 ${cSum.gold ?? 0} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}</div>
+          <div>📱 <b>本机存档</b>（当前设备）：💰 ${state.gold || 0} · ⭐ ${state.rep || 0} · Lv.${state.exploreLv || 1}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="pill-btn ok" id="btnUseCloudSave">☁️ 恢复云端存档</button>
+          <button class="pill-btn amber" id="btnKeepLocalSave">📱 保留本机并覆盖云端</button>
+        </div>
+      `;
+      $('btnUseCloudSave').onclick = () => {
+        const picked = pendingCloudConflict;
+        pendingCloudConflict = null;
+        applyCloudState(picked);
+      };
+      $('btnKeepLocalSave').onclick = async () => {
+        pendingCloudConflict = null;
+        try {
+          await cloud.pushSave(cloudPayload());
+          toast('已保留本机进度并同步至云端');
+        } catch (err) {
+          toast('云端上传失败：' + (err?.message || '请稍后重试'));
+        }
+        renderAccountModal();
+      };
+    } else if (cloud?.user) {
+      const syncTime = cloud.lastSyncAt ? new Date(cloud.lastSyncAt).toLocaleTimeString() : '尚未同步';
+      const statusTxt = cloud.status === 'syncing' ? '同步中…' : cloud.status === 'error' ? ('同步失败：' + (cloud.lastError || '未知错误')) : ('已同步 · ' + syncTime);
+      cloudBox.innerHTML = `
+        <div style="font-size:13px;color:#bdf2c5;">✅ 已绑定：${cloud.user.email || cloud.user.displayName || 'Google 用户'}</div>
+        <div style="font-size:12px;color:var(--muted);">状态：${statusTxt}（变更时自动节流同步，无需手动操作）</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="pill-btn ok" id="btnCloudPush">⬆️ 立即上传云端</button>
+          <button class="pill-btn" id="btnCloudPull">⬇️ 拉取云端存档</button>
+          <button class="pill-btn danger" id="btnGoogleSignOut">🚪 退出登录</button>
+        </div>
+      `;
+      $('btnCloudPush').onclick = async () => {
+        try {
+          await cloud.pushSave(cloudPayload());
+          toast('已将本机进度上传至云端');
+        } catch (err) {
+          toast('上传失败：' + (err?.message || '请稍后重试'));
+        }
+        renderAccountModal();
+      };
+      $('btnCloudPull').onclick = async () => {
+        try {
+          const data = await cloud.pullSave();
+          if (!data) { toast('云端暂无存档，可先点击上传'); return; }
+          pendingCloudConflict = data;
+          renderAccountModal();
+        } catch (err) {
+          toast('拉取失败：' + (err?.message || '请稍后重试'));
+        }
+      };
+      $('btnGoogleSignOut').onclick = async () => {
+        await cloud.signOut();
+        localAccount.googleLinked = false;
+        localAccount.googleEmail = null;
+        saveLocalAccount();
+        pendingCloudConflict = null;
+        toast('已退出 Google 登录，继续使用本机本地存档');
+        renderAccountModal();
+      };
+    } else {
+      cloudBox.innerHTML = `
+        <div style="font-size:13px;color:var(--muted);">当前默认使用本机本地账户保存全部进度。登录 Google 账号后可跨设备同步（本机与云端冲突时可自由选择）。</div>
+        <button class="google-sync-btn" id="btnGoogleSync">🔗 ${cloud?.ready ? '使用 Google 登录并开启云同步' : '云服务加载中…'}</button>
+      `;
+      $('btnGoogleSync').onclick = async () => {
+        if (!window.RiftCloud || !window.RiftCloud.ready) {
+          toast('云同步模块正在初始化，请稍候再试');
+          return;
+        }
+        try {
+          const user = await window.RiftCloud.signIn();
+          if (user) await handlePostGoogleSignIn();
+        } catch (err) {
+          if (err?.code !== 'auth/popup-closed-by-user') {
+            toast('Google 登录失败：' + (err?.message || err?.code || '请检查弹窗权限'));
+          }
+        }
+      };
+    }
     $('btnFit').onclick = () => {
       screenFit.on = !screenFit.on;
       try { localStorage.setItem('rift_fit', screenFit.on ? 'on' : 'off'); } catch {}
@@ -4240,14 +4335,56 @@
       toast('已导出本地存档 JSON');
     };
     $('btnImportSave').onclick = () => $('importSaveInput').click();
-    $('btnGoogleSync').onclick = () => {
-      if (!syncConfigured) {
-        toast('云端同步服务器尚未接入，当前进度已安全保存在本地账户 ' + localAccount.uid);
-        return;
-      }
-      toast('正在连接 Google 云端同步…');
-    };
   }
+
+  let pendingCloudConflict = null;
+  // The lit map has its own storage key, so it travels inside the cloud save and is taken out again.
+  const cloudPayload = () => ({ account: localAccount, state: { ...state, map: adventure.dump() } });
+  function applyCloudState(cloudData) {
+    if (!cloudData?.state) return;
+    try {
+      const { map, ...next } = cloudData.state;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+      leaving = true;
+      adventure.leave(map);
+      if (cloudData.account?.nickname) {
+        localAccount.nickname = cloudData.account.nickname;
+        saveLocalAccount();
+      }
+      toast('已从云端恢复存档，正在刷新界面…');
+      setTimeout(() => location.reload(), 450);
+    } catch {
+      toast('恢复云端存档失败');
+    }
+  }
+  async function handlePostGoogleSignIn() {
+    const cloud = window.RiftCloud;
+    if (!cloud?.user) return;
+    localAccount.googleLinked = true;
+    localAccount.googleEmail = cloud.user.email || null;
+    saveLocalAccount();
+    try {
+      const cloudData = await cloud.pullSave();
+      if (!cloudData) {
+        await cloud.pushSave(cloudPayload());
+        toast('已登录 Google 并上传本机存档');
+      } else {
+        pendingCloudConflict = cloudData;
+      }
+    } catch (err) {
+      toast('读取云端存档失败：' + (err?.message || '请稍后重试'));
+    }
+    if ($('accountModal').classList.contains('open')) renderAccountModal();
+  }
+  window.addEventListener('rift-cloud-change', () => {
+    const cloud = window.RiftCloud;
+    if (cloud?.user) {
+      localAccount.googleLinked = true;
+      localAccount.googleEmail = cloud.user.email || null;
+      saveLocalAccount();
+    }
+    if ($('accountModal').classList.contains('open')) renderAccountModal();
+  });
 
   $('btnAccount').onclick = () => openAccountModal();
   $('closeAccount').onclick = closeAccountModal;

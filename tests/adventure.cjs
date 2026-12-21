@@ -11,7 +11,7 @@ function boot(db = {}) {
   vm.runInContext('Date.now = () => wall()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   const run = n => { for (let i = 0; i < n; i++) { ms += 40; now += 40; const list = [...frames.values()]; frames.clear(); list.forEach(f => f(ms)); } };
@@ -76,6 +76,9 @@ x.T.tap(0, 7); x.run(20); assert.equal(x.adv.trip, null); assert.deepEqual([x.ad
 { const y = boot(), real = y.g.state; y.g.mode('map'); y.run(2); y.T.depart(); y.T.w.thing = (a, b) => a === 2 && !b ? { kind: 'beast', foe: 1 } : null; y.T.tap(1, 0); y.run(10); y.T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy());
   y.g.mode('rest'); const was = y.g.cap; y.run(200); assert.equal(y.g.cap, was); y.g.mode('map'); assert(y.box.includes('反击'));
   real.adv = A.fresh(); y.run(3); assert(!y.g.adventure.busy()); assert.equal(y.box, ''); }
+// The cloud save carries the map to a new phone, and nothing written before the reload replaces it.
+{ const cloud = JSON.parse(JSON.stringify(x.g.cloudPayload())); assert.equal(cloud.state.map.seed, x.adv.seed); const phone = boot(); phone.g.mode('map'); phone.run(3); phone.g.applyCloudState(cloud); phone.g.saveState(); phone.g.mode('rest'); phone.run(3);
+  const next = boot({ ...phone.db }); assert.equal(next.adv.seed, x.adv.seed); assert.equal(next.g.state.map, undefined); next.g.mode('map'); next.run(2); assert(next.T.lit.has(4, 1)); }
 // Old and broken saves.
 for (const bad of [undefined, null, {}, { seed: 'x' }, { seed: 5, x: 'a', done: 3, trip: { steps: null } }]) { const n = A.normalize(bad); assert(Number.isInteger(n.seed) && n.x === 0 && n.trip === null && typeof n.done === 'object'); }
 const old = JSON.parse(x.db.rift_bistro_v7); delete old.adv; const up = boot({ rift_bistro_v7: JSON.stringify(old) }); assert(Number.isInteger(up.adv.seed)); up.g.mode('map'); up.run(3);
