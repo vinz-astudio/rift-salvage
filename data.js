@@ -639,6 +639,49 @@
     return { edibleSum, pollSum, edibleStars, darkStars };
   }
 
+  const FLOOR_STYLES = [
+    { id: 'checker', name: '经典棋盘格', price: 0, a: '#eedcb8', b: '#e3cea6', line: 'rgba(130,96,58,.24)', border: '#a0784e', desc: '暖黄复古格纹地砖' },
+    { id: 'wood', name: '废土原木板', price: 180, a: '#c99768', b: '#bd8a5c', line: 'rgba(92,58,32,.28)', border: '#875b35', desc: '拼装回收木地板，温馨耐脏' },
+    { id: 'steel', name: '防滑钢纹板', price: 260, a: '#8c9ba5', b: '#7d8c96', line: 'rgba(42,54,64,.28)', border: '#546470', desc: '避难所工业钢板，结实硬核' },
+    { id: 'retro_red', name: '复古红白砖', price: 320, a: '#f0e2c8', b: '#d47462', line: 'rgba(120,56,44,.25)', border: '#9c4c3e', desc: '美式末日餐馆经典红白方砖' },
+    { id: 'sandstone', name: '荒原砂岩石', price: 380, a: '#d8be90', b: '#ccb080', line: 'rgba(118,88,48,.24)', border: '#947040', desc: '风蚀砂岩石砖，荒原质感' },
+    { id: 'neon_dark', name: '赛博暗格砖', price: 480, a: '#3d4559', b: '#333a4c', line: 'rgba(96,216,255,.26)', border: '#252b3a', desc: '暗色网格配微弱霓虹缝线' },
+  ];
+
+  const BOSS_LOOKS = [
+    { id: 'pilot', sprite: 8, name: '废土飞行员', desc: '护目镜夹克，穿梭次元裂隙的店长' },
+    { id: 'mechanic', sprite: 7, name: '机修工坊主', desc: '工具腰带在身，什么都能修也能烤' },
+    { id: 'ranger', sprite: 9, name: '荒原游侠', desc: '披风长靴，熟悉每一处废土拾荒点' },
+    { id: 'cyber', sprite: 13, name: '霓虹骇客', desc: '赛博街头范，用算法算账的潮人老板' },
+    { id: 'scavenger', sprite: 15, name: '星际拾荒者', desc: '全套探索服，从裂隙里淘出珍稀食材' },
+    { id: 'clockwork', sprite: 11, name: '发条掌柜', desc: '复古蒸汽机械装束，永远优雅迎客' },
+  ];
+
+  const CHEF_LOOKS = [0, 1, 5, 14];
+  const WAITER_LOOKS = [2, 3, 6, 10, 12];
+  const STAFF_POOL = {
+    chefNames: ['老铁', '阿火', '铁锅阿妈', '烟熏老周', '辣椒姐', '高压锅叔', '炭烤小黑', '炖肉阿伯', '齿轮主厨', '菌菇大师', '熔炉老王', '汤勺阿珍', '炙烤阿强', '椒盐小妹', '废土食神', '酸辣老赵'],
+    waiterNames: ['小跑', '铃铛', '闪送阿明', '微笑小桃', '风火轮', '托盘小乐', '茶水阿兰', '招财小豆', '滑板阿杰', '记账小晴', '迎宾小橘', '急先锋', '礼貌阿文', '甜筒小美', '快脚阿飞', '小灵通'],
+    chefTraits: [
+      { tag: '火候老道', skillDelta: 1, staminaDelta: 0, wageMul: 1.15, desc: '厨艺更稳，出餐更快' },
+      { tag: '铁人耐力', skillDelta: 0, staminaDelta: 18, wageMul: 1.05, desc: '体力上限高，能扛连班' },
+      { tag: '省薪学徒', skillDelta: -1, staminaDelta: 5, wageMul: 0.72, desc: '日薪实惠，适合前期扩张' },
+      { tag: '星级名厨', skillDelta: 2, staminaDelta: 10, wageMul: 1.45, desc: '高阶厨艺，镇店之宝' },
+      { tag: '爆炒狂人', skillDelta: 1, staminaDelta: -8, wageMul: 0.95, desc: '高爆发厨艺，体力消耗略快' },
+      { tag: '慢工细活', skillDelta: 0, staminaDelta: 12, wageMul: 0.9, desc: '稳定发挥，不易疲劳' },
+      { tag: '夜班战神', skillDelta: 1, staminaDelta: 15, wageMul: 1.2, desc: '精力充沛，越晚越精神' },
+    ],
+    waiterTraits: [
+      { tag: '笑容满面', greetDelta: 0.18, staminaDelta: 0, wageMul: 1.12, desc: '招待加成高，客人更耐心' },
+      { tag: '飞毛腿', greetDelta: 0.1, staminaDelta: 10, wageMul: 1.1, desc: '跑堂积极，体力充沛' },
+      { tag: '铁脚板', greetDelta: 0, staminaDelta: 20, wageMul: 1.05, desc: '体力上限超高，适合满座店' },
+      { tag: '嘴甜迎客', greetDelta: 0.25, staminaDelta: -5, wageMul: 1.22, desc: '超强招待安抚能力' },
+      { tag: '勤工俭学', greetDelta: -0.05, staminaDelta: 8, wageMul: 0.75, desc: '日薪极低，性价比之选' },
+      { tag: '金牌领班', greetDelta: 0.22, staminaDelta: 14, wageMul: 1.38, desc: '全方位顶级服务体验' },
+      { tag: '细心周到', greetDelta: 0.12, staminaDelta: 6, wageMul: 1.0, desc: '稳定可靠，很少出错' },
+    ],
+  };
+
   // Strolling other players' diners. learnChance applies from the learnAfter-th order of the same dish on,
   // rising by learnStep per further order up to learnMax.
   const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 40,
@@ -646,7 +689,8 @@
 
   global.RIFT_DATA = {
     TIERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    FLOORS, WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
+    FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
+    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,

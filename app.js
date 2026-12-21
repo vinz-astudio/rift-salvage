@@ -79,6 +79,11 @@
       { uid: 103, id: 'f_barrel_stove', x: 1, y: 0 }
     ],
     floor: 0,
+    floorStyle: 'checker',
+    ownedFloors: ['checker'],
+    bossSprite: 8,
+    bossPicked: false,
+    staffMarket: { hourIdx: -1, list: [] },
     walls: { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [{ id: 'w_neon', side: 'L', slot: 0 }, { id: 'w_window', side: 'R', slot: 2 }] },
     daily: { date: '', quests: [] },
     upgrades: { chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 },
@@ -167,6 +172,15 @@
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
     save.floor = Math.min(D.FLOORS.length - 1, Math.max(0, Math.trunc(Number(save.floor)) || 0));
     while (save.floor < D.FLOORS.length - 1 && !fits(save.floor)) save.floor++;
+    if (!Array.isArray(save.ownedFloors)) save.ownedFloors = ['checker'];
+    if (!save.ownedFloors.includes('checker')) save.ownedFloors.push('checker');
+    if (!D.FLOOR_STYLES?.some(f => f.id === save.floorStyle)) save.floorStyle = 'checker';
+    if (!save.ownedFloors.includes(save.floorStyle)) save.ownedFloors.push(save.floorStyle);
+    if (!Number.isInteger(save.bossSprite) || save.bossSprite < 0 || save.bossSprite > 15) save.bossSprite = 8;
+    if (typeof save.bossPicked !== 'boolean') save.bossPicked = false;
+    if (!save.staffMarket || typeof save.staffMarket !== 'object' || !Array.isArray(save.staffMarket.list)) {
+      save.staffMarket = { hourIdx: -1, list: [] };
+    }
     const w = save.walls = Object.assign(defaultState().walls, save.walls && typeof save.walls === 'object' ? save.walls : {});
     for (const [key, list] of [['base', D.WALL_BASES], ['paper', D.WALL_PAPERS], ['color', D.WALL_COLORS]]) if (!list.some(x => x.id === w[key])) w[key] = list[0].id;
     if (!Array.isArray(w.owned)) w.owned = [];
@@ -2330,10 +2344,29 @@
   };
   function renderWallLooks(root, redraw) {
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
+    const floors = D.FLOOR_STYLES || [];
+    const hasFloor = f => !f.price || (state.ownedFloors || ['checker']).includes(f.id);
+    const floorGroup = floors.length ? `<div class="sub-head">地面材质</div><div class="wall-choices">${floors.map(f => `
+      <button class="${state.floorStyle === f.id ? 'on' : ''}" aria-pressed="${state.floorStyle === f.id}" data-flrid="${f.id}" ${hasFloor(f) || state.gold >= f.price ? '' : 'disabled'} title="${f.desc}">
+        <i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>${f.name}<small>${state.floorStyle === f.id ? '使用中' : hasFloor(f) ? '已拥有' : COIN + f.price}</small></button>`).join('')}</div>` : '';
     const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${list.map(x => `
       <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
         ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? '使用中' : has(x) ? '已拥有' : COIN + x.cost}</small></button>`).join('')}</div>`;
-    root.innerHTML = group('base', '墙面材质', D.WALL_BASES) + group('paper', '壁纸（贴在材质上半部）', D.WALL_PAPERS) + group('color', '颜色（有壁纸时染壁纸）', D.WALL_COLORS);
+    root.innerHTML = floorGroup + group('base', '墙面材质', D.WALL_BASES) + group('paper', '壁纸（贴在材质上半部）', D.WALL_PAPERS) + group('color', '颜色（有壁纸时染壁纸）', D.WALL_COLORS);
+    root.querySelectorAll('[data-flrid]').forEach(b => {
+      b.onclick = () => {
+        const f = floors.find(v => v.id === b.dataset.flrid);
+        if (!f) return;
+        if (!hasFloor(f)) {
+          if (state.gold < f.price) { toast('金币不足'); return; }
+          state.gold -= f.price;
+          state.ownedFloors = [...new Set([...(state.ownedFloors || ['checker']), f.id])];
+          cue('make');
+        }
+        state.floorStyle = f.id;
+        saveState(); updateHUD(); redraw();
+      };
+    });
     root.querySelectorAll('[data-wkey]').forEach(b => {
       b.onclick = () => {
         const { wkey, wid } = b.dataset, x = { base: D.WALL_BASES, paper: D.WALL_PAPERS, color: D.WALL_COLORS }[wkey].find(v => v.id === wid);
@@ -3366,7 +3399,50 @@
     else renderMaterialMarket();
   }
 
+  const spriteThumbPos = sp => {
+    const col = sp % 8, row = Math.floor(sp / 8) * 2;
+    return `${(col / 7 * 100).toFixed(2)}% ${(row / 3 * 100).toFixed(2)}%`;
+  };
+
+  function generateStaffCandidate(role, rep, idx, usedNames) {
+    const pool = D.STAFF_POOL || {};
+    const looks = role === 'chef' ? (D.CHEF_LOOKS || [0, 1, 5, 14]) : (D.WAITER_LOOKS || [2, 3, 6, 10, 12]);
+    const names = (role === 'chef' ? pool.chefNames : pool.waiterNames) || ['废土帮手'];
+    const traits = (role === 'chef' ? pool.chefTraits : pool.waiterTraits) || [{ tag: '多面手', skillDelta: 0, greetDelta: 0, staminaDelta: 0, wageMul: 1, desc: '踏实肯干' }];
+    const availNames = names.filter(n => !usedNames.has(n));
+    const name = availNames.length ? availNames[Math.floor(Math.random() * availNames.length)] : `${names[Math.floor(Math.random() * names.length)]}#${idx + 1}`;
+    usedNames.add(name);
+    const spriteId = looks[Math.floor(Math.random() * looks.length)];
+    const trait = traits[Math.floor(Math.random() * traits.length)];
+    const repBonus = Math.min(2, Math.floor((rep || 0) / 160));
+    const staminaMax = Math.max(45, Math.min(95, 55 + Math.floor(Math.random() * 25) + (trait.staminaDelta || 0)));
+    if (role === 'chef') {
+      const skill = Math.max(1, Math.min(5, 1 + repBonus + Math.floor(Math.random() * 3) + (trait.skillDelta || 0)));
+      const wage = Math.max(15, Math.round((18 + skill * 14 + staminaMax * 0.25) * (trait.wageMul || 1)));
+      const hireFee = Math.round(wage * 3.2);
+      return { id: `mkt_chef_${Date.now()}_${idx}`, role, name, ico: '👨‍🍳', spriteId, trait: trait.tag, desc: `${trait.desc} · 体力上限 ${staminaMax}`, skill, staminaMax, wage, hireFee, hired: false };
+    }
+    const skill = Math.max(1, Math.min(5, 1 + repBonus + Math.floor(Math.random() * 3)));
+    const greetBonus = Math.max(0.2, Math.min(0.9, Number((0.3 + skill * 0.1 + (trait.greetDelta || 0)).toFixed(2))));
+    const wage = Math.max(12, Math.round((15 + skill * 11 + greetBonus * 20 + staminaMax * 0.2) * (trait.wageMul || 1)));
+    const hireFee = Math.round(wage * 3.0);
+    return { id: `mkt_waiter_${Date.now()}_${idx}`, role, name, ico: '🏃', spriteId, trait: trait.tag, desc: `${trait.desc} · 招待 +${Math.round(greetBonus * 100)}% · 体力 ${staminaMax}`, skill, greetBonus, staminaMax, wage, hireFee, hired: false };
+  }
+
+  function ensureStaffMarket(force = false) {
+    const hourIdx = Math.floor(Date.now() / 3600000);
+    if (!state.staffMarket || typeof state.staffMarket !== 'object') state.staffMarket = { hourIdx: -1, list: [] };
+    if (!force && state.staffMarket.hourIdx === hourIdx && Array.isArray(state.staffMarket.list) && state.staffMarket.list.length >= 4) return;
+    const used = new Set(state.staff.map(s => s.name));
+    const list = [];
+    for (let i = 0; i < 3; i++) list.push(generateStaffCandidate('chef', state.rep, i, used));
+    for (let i = 0; i < 3; i++) list.push(generateStaffCandidate('waiter', state.rep, i + 3, used));
+    state.staffMarket = { hourIdx, list };
+    saveState();
+  }
+
   function renderStaffPane() {
+    ensureStaffMarket(false);
     const pane = $('restStaffPane');
     const info = getShiftInfo();
     const shiftLabel = info.shift === 'morning' ? `☀️ 早班 (00–29分 · 余 ${info.leftMin} 分)` : `🌙 晚班 (30–59分 · 余 ${info.leftMin} 分)`;
@@ -3376,13 +3452,20 @@
     const hiredHtml = state.staff.length ? state.staff.map((emp, idx) => {
       const restLeft = !emp.onDuty && emp.restStartMin !== null ? Math.max(0, (emp.restNeedMin || 20) - (info.totalMin - emp.restStartMin)) : 0;
       const statusTxt = emp.onDuty ? '🟢 当值中' : (restLeft > 0 ? `💤 休息恢复中 (余 ${restLeft} 分)` : '✨ 已休息满血');
+      const sp = emp.spriteId != null ? emp.spriteId : (emp.role === 'chef' ? 0 : 2);
       return `
         <div class="staff-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <b>${emp.ico} ${emp.name} <small style="color:var(--amber);">(${emp.role === 'chef' ? '厨师 厨艺' + emp.skill : '服务员 Lv.' + emp.skill})</small></b>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div class="staff-sprite-thumb" style="background-position:${spriteThumbPos(sp)};"></div>
+              <div>
+                <b>${emp.name} <small style="color:var(--amber);">(${emp.role === 'chef' ? '厨师 厨艺' + emp.skill : '服务员 Lv.' + emp.skill})</small></b>
+                <div style="font-size:11px;color:var(--muted);">${emp.trait ? `[${emp.trait}] · ` : ''}日薪 ${COIN}${emp.wage}/小时</div>
+              </div>
+            </div>
             <span style="font-size:12px;color:${emp.onDuty ? '#9ef0aa' : 'var(--muted)'};">${statusTxt}</span>
           </div>
-          <div style="font-size:12px;color:var(--muted);">日薪 ${COIN}${emp.wage}/小时 · ${emp.unpaidDebt ? '<b style="color:var(--rose);">曾拖欠薪水（下次上班心情减半）</b>' : '薪资正常'}</div>
+          <div style="font-size:12px;color:var(--muted);">${emp.unpaidDebt ? '<b style="color:var(--rose);">曾拖欠薪水（下次上班心情减半）</b>' : '薪资正常'}</div>
           <div class="stat-bars">
             <div class="stat-bar-item">体力 ${emp.stamina}/100<div class="stat-bar-track"><div class="stat-bar-fill" style="width:${emp.stamina}%;background:#57d8dc;"></div></div></div>
             <div class="stat-bar-item">心情 ${emp.mood}/100<div class="stat-bar-track"><div class="stat-bar-fill" style="width:${emp.mood}%;background:#ffb648;"></div></div></div>
@@ -3397,14 +3480,15 @@
       `;
     }).join('') : `<div style="font-size:13px;color:var(--muted);padding:8px 0;">暂无已聘请员工，目前由老板亲自掌勺与收银。</div>`;
 
-    const marketHtml = D.STAFF_TEMPLATES.map(tpl => {
-      const hired = state.staff.some(e => e.id === tpl.id);
+    const marketList = state.staffMarket?.list || [];
+    const marketHtml = marketList.map(tpl => {
+      const hired = !!tpl.hired || state.staff.some(e => e.id === tpl.id);
       const can = !hired && state.gold >= tpl.hireFee;
       return `
         <div class="card-row ${hired ? 'done' : ''}">
-          <div class="rec-ico">${tpl.ico}</div>
+          <div class="staff-sprite-thumb" style="background-position:${spriteThumbPos(tpl.spriteId)};"></div>
           <div class="rec-info">
-            <div class="rec-title">${tpl.name} <span style="font-size:12px;color:var(--amber);">[${tpl.role === 'chef' ? '厨师 · 厨艺 ' + tpl.skill : '服务员 · Lv.' + tpl.skill}]</span></div>
+            <div class="rec-title">${tpl.name} <span style="font-size:11px;padding:1px 6px;border-radius:99px;background:rgba(255,182,72,0.18);color:var(--amber);">${tpl.trait || '普通'}</span> <span style="font-size:12px;color:#9de8ff;">[${tpl.role === 'chef' ? '厨师 · 厨艺 ' + tpl.skill : '服务员 · Lv.' + tpl.skill}]</span></div>
             <div class="rec-desc">${tpl.desc}</div>
             <div class="rec-cost">签约费 ${COIN}${tpl.hireFee} · 日薪 ${COIN}${tpl.wage}/游戏日(1小时)</div>
           </div>
@@ -3413,15 +3497,29 @@
       `;
     }).join('');
 
+    const secLeft = 3600 - (Math.floor(Date.now() / 1000) % 3600);
+    const minLeft = Math.floor(secLeft / 60);
     pane.innerHTML = `
       <div class="shift-banner">
         <div><b>⏱ ${shiftLabel}</b><div style="font-size:12px;color:var(--muted);margin-top:2px;">${bossRole} · 客人期望厨艺 ≥ ${expSkill}</div></div>
       </div>
       <div class="sub-head" style="margin-top:0;">已聘请员工 (${state.staff.length})</div>
       ${hiredHtml}
-      <div class="sub-head">人才市场（1 游戏日 = 1 小时，早/晚班各 30 分钟）</div>
+      <div class="sub-head" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>随机人才市场（${minLeft}分后自动刷新）</span>
+        <button class="pill-btn amber" id="btnRefreshStaff" ${state.gold >= 50 ? '' : 'disabled'}>🔄 刷新 ${COIN}50</button>
+      </div>
       <div class="card-list">${marketHtml}</div>
     `;
+    const refreshBtn = $('btnRefreshStaff');
+    if (refreshBtn) {
+      refreshBtn.onclick = () => {
+        if (state.gold < 50) { toast('金币不足 50'); return; }
+        state.gold -= 50;
+        ensureStaffMarket(true);
+        cue('make'); updateHUD(); renderStaffPane();
+      };
+    }
     pane.querySelectorAll('[data-s-morn]').forEach(b => {
       b.onclick = () => {
         const emp = state.staff[Number(b.dataset.sMorn)];
@@ -3449,13 +3547,15 @@
     });
     pane.querySelectorAll('[data-hire]').forEach(b => {
       b.onclick = () => {
-        const tpl = D.STAFF_TEMPLATES.find(t => t.id === b.dataset.hire);
-        if (!tpl || state.staff.some(e => e.id === tpl.id) || state.gold < tpl.hireFee) return;
+        const tpl = (state.staffMarket?.list || []).find(t => t.id === b.dataset.hire);
+        if (!tpl || tpl.hired || state.staff.some(e => e.id === tpl.id) || state.gold < tpl.hireFee) return;
         state.gold -= tpl.hireFee;
+        tpl.hired = true;
         const cur = getShiftInfo();
         state.staff.push({
           uid: state.nextUid++, id: tpl.id, role: tpl.role, name: tpl.name, ico: tpl.ico,
-          skill: tpl.skill, wage: tpl.wage, spriteId: tpl.spriteId,
+          trait: tpl.trait || '', skill: tpl.skill, greetBonus: tpl.greetBonus || 0,
+          staminaMax: tpl.staminaMax || 100, wage: tpl.wage, spriteId: tpl.spriteId,
           stamina: 100, mood: 100, loyalty: 100,
           shiftMorning: cur.shift === 'morning', shiftEvening: cur.shift === 'evening',
           onDuty: true, restStartMin: null, restNeedMin: 20, unpaidDebt: false, lastPaidDay: cur.dayIdx
@@ -3852,7 +3952,7 @@
 
   // ---- Layout Edit Mode ----
   // A catalogue below, one piece in hand on the floor or wall, and its keys right beside it.
-  const BUILD_TABS = [['table', '餐桌'], ['stove', '炉灶'], ['decor', '摆设'], ['post', '站位'], ['wall', '窗与挂饰'], ['look', '墙面'], ['front','门面']];
+  const BUILD_TABS = [['table', '餐桌'], ['stove', '炉灶'], ['decor', '摆设'], ['post', '站位'], ['wall', '窗与挂饰'], ['look', '墙与地'], ['front','门面']];
   const POST_ROLES = [
     { id: 'boss', name: '老板站位', ico: '👑', color: '#f0a84b', spriteId: 0 },
     { id: 'chef', name: '厨师站位', ico: '👨‍🍳', color: '#ff8a5c', spriteId: 5 },
@@ -4648,6 +4748,7 @@
           <button class="pill-btn ok" id="btnSaveNickname">保存昵称</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="pill-btn amber" id="btnPickBossLook">🎭 更换老板造型</button>
           <button class="pill-btn amber" id="btnExportSave">💾 导出本地存档</button>
           <button class="pill-btn" id="btnImportSave">📂 导入存档恢复</button>
         </div>
@@ -4751,6 +4852,7 @@
       fitScreen(); renderAccountModal();
     };
     $('btnCopyUid').onclick = () => copyTextWithFallback(localAccount.uid, '已复制本机账户 UID');
+    if ($('btnPickBossLook')) $('btnPickBossLook').onclick = () => { closeAccountModal(); openBossLookModal(); };
     $('btnSaveNickname').onclick = () => {
       const val = ($('accNicknameInput').value || '').trim();
       if (!val) { toast('昵称不能为空'); return; }
@@ -4875,6 +4977,37 @@
 
   let stopCoverAnim = P && P.drawCoverArt ? P.drawCoverArt($('coverCanvas')) : null;
   let restRenderer = null;
+  let pendingBossSprite = 8;
+  function openBossLookModal() {
+    const modal = $('bossLookModal'), body = $('bossLookBody');
+    if (!modal || !body) return;
+    pendingBossSprite = state.bossSprite != null ? state.bossSprite : 8;
+    const looks = D.BOSS_LOOKS || [];
+    const render = () => {
+      body.innerHTML = `<div class="boss-look-grid">${looks.map(lk => `
+        <button class="boss-look-card ${pendingBossSprite === lk.sprite ? 'on' : ''}" data-blook="${lk.sprite}">
+          <div class="boss-sprite-thumb" style="background-position:${spriteThumbPos(lk.sprite)};"></div>
+          <div style="font-size:13px;font-weight:900;color:#fff2d6;">${lk.name}</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.35;">${lk.desc}</div>
+        </button>`).join('')}</div>`;
+      body.querySelectorAll('[data-blook]').forEach(btn => {
+        btn.onclick = () => { pendingBossSprite = Number(btn.dataset.blook); render(); };
+      });
+    };
+    render();
+    modal.classList.add('open');
+  }
+  if ($('closeBossLook')) $('closeBossLook').onclick = () => { state.bossPicked = true; saveState(); $('bossLookModal').classList.remove('open'); };
+  if ($('confirmBossLook')) $('confirmBossLook').onclick = () => {
+    state.bossSprite = pendingBossSprite;
+    state.bossPicked = true;
+    saveState();
+    $('bossLookModal').classList.remove('open');
+    cue('make');
+    toast('已更换老板造型！');
+  };
+  if ($('bossLookModal')) $('bossLookModal').onclick = e => { if (e.target === $('bossLookModal')) $('closeBossLook').click(); };
+
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
   let visitScene = null;
   const homeOnly = fn => (...a) => visitScene ? undefined : fn(...a);
@@ -4888,6 +5021,8 @@
         draft: draft && { kind: draft.kind, role: draft.role, x: draft.x, y: draft.y, id: draft.id, rot: draft.rot, side: draft.side, slot: draft.slot, ok: draftFits() },
         posts: draft?.kind === 'post' ? { ...state.posts, [draft.role]: { x: draft.x, y: draft.y, rot: draft.rot || 0 } } : state.posts,
         floor: D.FLOORS[state.floor],
+        floorStyle: state.floorStyle || 'checker',
+        bossSprite: state.bossSprite != null ? state.bossSprite : 8,
         furnitureMap: furnMap,
         seats: state.seats,
         dirtyTables: state.dirtyTables,
@@ -4917,6 +5052,7 @@
     if (typeof stopCoverAnim === 'function') stopCoverAnim();
     startRestaurantView();
     setMainMode('rest');
+    if (!state.bossPicked) openBossLookModal();
   };
   $('btnCoverAccount').onclick = () => openAccountModal('feedback');
   if ($('btnCoverGoogle')) {

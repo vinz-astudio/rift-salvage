@@ -391,16 +391,20 @@
       if (near) { c.strokeStyle = `rgba(255,214,96,${.65 + .35 * Math.sin(t * 6)})`; c.lineWidth = 3; c.strokeRect(sx + 3, sy + 3, size - 6, size - 6); }
       const icon = it.kind === 'camp' ? ['advcamp', campArt()] : it.kind === 'beast' ? FOES[it.foe].icon : ['advfoes', { ruin: 5, junk: 6, home: 7 }[it.kind]];
       const s = size * (it.kind === 'home' ? 1.6 : it.kind === 'camp' ? 2.1 : it.kind === 'ruin' ? 1.25 : 1.02), bob = it.kind === 'beast' ? Math.abs(Math.sin(t * 3 + x)) * size * .07 : 0;
-      shade(c, sx + size / 2, sy + size * .88, s * .34);
+      const shadeY = it.kind === 'camp' ? sy + size * .79 : sy + size * .88;
+      const drawY = (it.kind === 'camp' ? sy + size * 1.02 : sy + size * .98) - s - bob;
+      shade(c, sx + size / 2, shadeY, s * (it.kind === 'camp' ? .36 : .34));
       if (it.spent) c.globalAlpha = .45;
-      c.drawImage(images[icon[0]], icon[1] % 4 * 300, Math.floor(icon[1] / 4) * 300, 300, 300, sx + (size - s) / 2, sy + size * .98 - s - bob, s, s);
+      c.drawImage(images[icon[0]], icon[1] % 4 * 300, Math.floor(icon[1] / 4) * 300, 300, 300, sx + (size - s) / 2, drawY, s, s);
       c.globalAlpha = 1;
     }
     function hero(c, x, y) {
       const s = size * 1.5, hop = step ? Math.abs(Math.sin(t * 16)) * size * .08 : 0;
+      const sp = (api.state && api.state().bossSprite != null) ? api.state().bossSprite : 8;
+      const col = sp % 8, row = Math.floor(sp / 8) * 2 + (facing.back ? 1 : 0);
       shade(c, x, y, size * .26);
       c.save(); c.translate(x, y - hop); c.scale(facing.flip ? -1 : 1, 1);
-      c.drawImage(images.people, 0, facing.back ? 200 : 0, 200, 200, -s / 2, -s * .98, s, s); c.restore();
+      c.drawImage(images.people, col * 200, row * 200, 200, 200, -s / 2, -s * .98, s, s); c.restore();
     }
 
     // ---- panels

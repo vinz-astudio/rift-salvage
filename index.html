@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>废土次元餐厅 · PWA v13.10</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.10" />
+  <link rel="stylesheet" href="./styles.css?v=13.11" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -299,16 +299,31 @@
         <input type="file" id="importSaveInput" accept="application/json,.json" style="display:none;" />
       </div>
     </div>
+
+    <!-- Boss Look Picker Modal -->
+    <div class="merchant-modal" id="bossLookModal">
+      <div class="merchant-sheet">
+        <div class="drawer-head">
+          <div style="font-size:16px;font-weight:900;color:var(--amber);">🎭 选择你的老板造型</div>
+          <button class="pill-btn" id="closeBossLook">稍后</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);">选一位废土店长形象开张营业（随时可在设置中更换）</div>
+        <div class="merchant-scroll" id="bossLookBody"></div>
+        <div style="padding-top:6px;">
+          <button class="craft-btn" id="confirmBossLook" style="width:100%;padding:10px 14px;font-size:15px;">✓ 确认老板造型</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script src="./data.js?v=13.10"></script>
-  <script src="./items-extra.js?v=13.10"></script>
-  <script src="./recipes-ur.js?v=13.10"></script>
-  <script src="./iso-scene.js?v=13.10"></script>
-  <script src="./feedback.js?v=13.10"></script>
-  <script src="./adventure.js?v=13.10"></script>
-  <script type="module" src="./cloud-sync.js?v=13.10"></script>
-  <script src="./app.js?v=13.10"></script>
-  <script src="./social.js?v=13.10"></script>
+  <script src="./data.js?v=13.11"></script>
+  <script src="./items-extra.js?v=13.11"></script>
+  <script src="./recipes-ur.js?v=13.11"></script>
+  <script src="./iso-scene.js?v=13.11"></script>
+  <script src="./feedback.js?v=13.11"></script>
+  <script src="./adventure.js?v=13.11"></script>
+  <script type="module" src="./cloud-sync.js?v=13.11"></script>
+  <script src="./app.js?v=13.11"></script>
+  <script src="./social.js?v=13.11"></script>
 </body>
 </html>

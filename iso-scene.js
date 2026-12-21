@@ -36,6 +36,10 @@
     f_potted_moss: 4, f_rust_cat: 5, f_jukebox: 6, f_water_fountain: 7,
     f_fridge_display: 8, f_aquarium: 9, f_trophy_shelf: 10, f_holo_menu: 11 };
   const OUTDOOR_ART = { f_counter: [0, 1], o_menu: [2, 3], o_sign: [4, 5], o_lantern: [6, 7], o_planter: [8, 9], o_arrow: [10, 11], o_holo: [12, 13] };
+  // Native facing rotation (0=down-left, 1=down-right, 2=up-right, 3=up-left) matching sprite artwork
+  const FRONT_NATIVE = { f_water_fountain: 0, o_menu: 0, o_holo: 0 };
+  const BACK_NATIVE = { f_barrel_stove: 2, f_neon_sign: 2, f_potted_moss: 2, f_aquarium: 2, o_menu: 2 };
+  const FIXTURES_3D = new Set(['w_lamp', 'w_lantern', 'w_neon']);
   const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
@@ -263,7 +267,7 @@
     for (const [name, fn] of Object.entries(listeners)) canvas.addEventListener(name, fn);
 
     // Road, walls and floor are painted once per floor size, on an exact tile grid.
-    function resize(cols, rows, walls, front) {
+    function resize(cols, rows, walls, front, floorStyle) {
       setSize(cols, rows, front);
       zoom = Math.min(clamp(W / ((cols + rows) * A + 110), 1, 1.3), Math.max(.6, H / (230 + (cols + rows + 6) * B)));
       const left = (TX - rows * A - 60 - CX) * zoom + CX, right = (TX + cols * A + 60 - CX) * zoom + CX;
@@ -278,10 +282,10 @@
       const g = el.getContext('2d');
       g.imageSmoothingQuality = 'high'; g.lineJoin = 'round';
       g.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
-      paintWorld(g, walls, front);
+      paintWorld(g, walls, front, floorStyle);
       layer = { el, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     }
-    function paintWorld(g, look, front) {
+    function paintWorld(g, look, front, floorStyleId) {
       const INK = '#4a2c22', FAR = 40;
       const trace = pts => { g.beginPath(); pts.forEach(([x, y], i) => { const p = px(x, y); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); };
       const fill = (pts, color, line) => { trace(pts); g.closePath(); g.fillStyle = color; g.fill(); if (line) { g.strokeStyle = INK; g.lineWidth = line; g.stroke(); } };
@@ -301,17 +305,24 @@
       }
 
       // Floor slab, then tiles.
+      const fs = (global.RIFT_DATA?.FLOOR_STYLES || []).find(f => f.id === (floorStyleId || 'checker')) || { id: 'checker', a: '#eedcb8', b: '#e3cea6', line: 'rgba(130,96,58,.24)', border: '#a0784e' };
+      const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+      const colA = hexRgb(fs.a), colB = hexRgb(fs.b);
       const deep = (a, b, color) => { const p = px(...a), q = px(...b); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.lineTo(q.x, q.y + 13); g.lineTo(p.x, p.y + 13); g.closePath(); g.fillStyle = color; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); };
-      deep([0, ROWS], [COLS, ROWS], '#8f5b45'); deep([COLS, ROWS], [COLS, 0], '#7c4e3b');
+      deep([0, ROWS], [COLS, ROWS], fs.border || '#8f5b45'); deep([COLS, ROWS], [COLS, 0], '#6e4535');
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-        const n = noise(x, y), plate = n > .94, tone = (noise(y, x) - .5) * 9;
-        const [r, gr, b] = plate ? [150, 156, 156] : (x + y) % 2 ? [110, 174, 164] : [240, 230, 208];
-        fill([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], `rgb(${Math.round(r + tone)},${Math.round(gr + tone)},${Math.round(b + tone)})`);
-        stroke([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]], 'rgba(94,78,70,.45)', 1);
-        if (plate) for (const [u, v] of [[.14, .14], [.86, .14], [.86, .86], [.14, .86]]) {
-          const p = px(x + u, y + v); g.fillStyle = '#5c6062'; g.beginPath(); g.ellipse(p.x, p.y, 2.4, 1.6, 0, 0, Math.PI * 2); g.fill();
+        const n = noise(x, y), plate = fs.id === 'checker' && n > .94, tone = (noise(y, x) - .5) * 9;
+        const [r, gr, b] = plate ? [150, 156, 156] : (x + y) % 2 ? colB : colA;
+        fill([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], `rgb(${Math.round(clamp(r + tone, 0, 255))},${Math.round(clamp(gr + tone, 0, 255))},${Math.round(clamp(b + tone, 0, 255))})`);
+        stroke([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]], fs.line || 'rgba(94,78,70,.45)', fs.id === 'neon_dark' ? 1.3 : 1);
+        if (plate || (fs.id === 'steel' && (x + y) % 2 === 0)) for (const [u, v] of [[.14, .14], [.86, .14], [.86, .86], [.14, .86]]) {
+          const p = px(x + u, y + v); g.fillStyle = '#5c6062'; g.beginPath(); g.ellipse(p.x, p.y, 2.2, 1.4, 0, 0, Math.PI * 2); g.fill();
         }
-        if (n > .3 && n < .37) stroke([0, 1, 2, 3, 4].map(i => [x + .1 + i * .2, y + .5 + (noise(x + i, y + 9) - .5) * .45]), 'rgba(104,84,74,.7)', 1.5);
+        if (fs.id === 'wood') {
+          stroke([[x + .05, y + .35], [x + .95, y + .35]], 'rgba(90,52,24,.22)', 1);
+          stroke([[x + .05, y + .7], [x + .95, y + .7]], 'rgba(90,52,24,.22)', 1);
+        }
+        if (n > .3 && n < .37 && fs.id !== 'neon_dark') stroke([0, 1, 2, 3, 4].map(i => [x + .1 + i * .2, y + .5 + (noise(x + i, y + 9) - .5) * .45]), 'rgba(104,84,74,.45)', 1.3);
       }
       for (const [d, alpha] of [[.5, .09], [.28, .1], [.12, .12]])
         fill([[0, 0], [COLS, 0], [COLS, d], [d, d], [d, ROWS], [0, ROWS]], `rgba(70,40,40,${alpha})`);
@@ -380,6 +391,7 @@
         }
         rect(0, HEM - 4, X, 13, '#8a5440'); rect(0, HEM - 4, X, 4, '#c98a62');
       }
+      const wallFixtures = [];
       for (const [side, wide] of [['L', ROWS], ['R', COLS]]) {
         const right = side === 'R', p = right ? px(0, 0) : px(0, wide), s = A / 100;
         g.setTransform(m); g.transform(s, (right ? 1 : -1) * B / 100, 0, HIGH / SRC, p.x, p.y - HIGH);
@@ -391,11 +403,27 @@
           const art = ART[id];
           if (on !== side || !art || slot + art.wide > wide) continue;
           const x = (right ? slot + art.wide / 2 : wide - slot - art.wide / 2) * 100, size = art.wide > 1 ? 190 : 104;
-          g.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, x - size / 2, 172 - size / 2, size, size);
+          if (FIXTURES_3D.has(id)) {
+            g.fillStyle = 'rgba(42,24,28,.22)';
+            g.beginPath(); g.ellipse(x + (right ? -8 : 8), 182, size * .32, size * .22, 0, 0, Math.PI * 2); g.fill();
+            wallFixtures.push({ id, art, right, at: slot + art.wide / 2, wide: art.wide });
+          } else {
+            g.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, x - size / 2, 172 - size / 2, size, size);
+          }
           if (LAMPS[id]) { const at = slot + art.wide / 2, q = right ? px(at, 0) : px(0, at); glows.push({ x: q.x, y: q.y - 105, color: LAMPS[id][0], r: LAMPS[id][1], a: LAMPS[id][2], right, window: id === 'w_window', neon: id === 'w_neon' }); }
         }
       }
       g.setTransform(m);
+      for (const wf of wallFixtures) {
+        const q = wf.right ? px(wf.at, 0) : px(0, wf.at);
+        const sz = wf.wide > 1 ? 86 : 56;
+        const offX = wf.id === 'w_lamp' ? (wf.right ? -6 : 6) : 0;
+        g.save();
+        g.translate(q.x + offX, q.y - 104);
+        if (wf.id === 'w_lamp' && wf.right) g.scale(-1, 1);
+        g.drawImage(images.wallart, wf.art.i % 4 * 200, Math.floor(wf.art.i / 4) * 200, 200, 200, -sz / 2, -sz / 2, sz, sz);
+        g.restore();
+      }
       const cap = (p, side) => { g.beginPath(); g.moveTo(p.x, p.y + 13); g.lineTo(p.x, p.y - HIGH); g.lineTo(p.x + side * 8, p.y - HIGH + 4); g.lineTo(p.x + side * 8, p.y + 13); g.closePath(); g.fillStyle = '#b3a692'; g.fill(); g.strokeStyle = INK; g.lineWidth = 2.5; g.stroke(); };
       cap(px(0, ROWS), -1); cap(px(COLS, 0), 1);
       const a = px(0, ROWS), b = px(0, 0), d = px(COLS, 0);
@@ -650,17 +678,22 @@
       const r = ((rot || 0) % 4 + 4) % 4;
       if (id === 'f_counter') {
         if (images.outdoor?.complete && images.outdoor.naturalWidth) {
-          drawSheetCell(images.outdoor, 4, r >= 2 ? 1 : 0, x, y + 6, alpha, r === 1 || r === 2, 162);
+          const back = r >= 2;
+          const mirror = back ? (r !== 3) : (r !== 1);
+          drawSheetCell(images.outdoor, 4, back ? 1 : 0, x, y + 4, alpha, mirror, 136);
           return;
         }
         drawCounter(x, y, rot);
         return;
       }
       if (r >= 2 && FURN_BACK[id] !== undefined && images.furnBack?.complete && images.furnBack.naturalWidth) {
-        drawSheetCell(images.furnBack, 4, FURN_BACK[id], x, y, alpha, r === 3, ITEM);
+        const backBase = BACK_NATIVE[id] ?? 3;
+        drawSheetCell(images.furnBack, 4, FURN_BACK[id], x, y, alpha, r !== backBase, ITEM);
         return;
       }
-      item(FURN[id], x, y, alpha, cat !== 'table' && r % 2 === 1);
+      const frontBase = FRONT_NATIVE[id] ?? 1;
+      const mirror = cat !== 'table' && r !== frontBase;
+      item(FURN[id], x, y, alpha, mirror);
     }
     function puff(x, y, age, k) {
       c.globalAlpha = Math.sin(age * Math.PI) * .55; c.fillStyle = '#fff8ea';
@@ -756,7 +789,39 @@
       const backView = r >= 2;
       if (OUTDOOR_ART[id] && images.outdoor?.complete && images.outdoor.naturalWidth) {
         const [frontIdx, backIdx] = OUTDOOR_ART[id];
-        drawSheetCell(images.outdoor, 4, backView ? backIdx : frontIdx, x, y + 10, alpha, r % 2 === 1, 128);
+        if (id === 'o_arrow') {
+          const idx = backView ? frontIdx : backIdx;
+          const mirror = r === 1 || r === 3;
+          drawSheetCell(images.outdoor, 4, idx, x, y + 6, alpha, mirror, 104);
+          return;
+        }
+        const native = backView ? (BACK_NATIVE[id] ?? 3) : (FRONT_NATIVE[id] ?? 1);
+        const mirror = r !== native;
+        drawSheetCell(images.outdoor, 4, backView ? backIdx : frontIdx, x, y + 6, alpha, mirror, 104);
+        if (!backView && mirror && (id === 'o_menu' || id === 'o_sign')) {
+          c.save();
+          c.globalAlpha = alpha;
+          if (id === 'o_menu') {
+            c.translate(x + 9, y - 55);
+            c.transform(1, 0.42, 0, 1, 0, 0);
+            c.fillStyle = '#38363a';
+            c.fillRect(-13, -7, 26, 11);
+            c.fillStyle = '#f2e8cf';
+            c.font = 'bold 8px sans-serif';
+            c.textAlign = 'center';
+            c.fillText('MENU', 0, 2);
+          } else {
+            c.translate(x - 1, y - 51);
+            c.transform(1, -0.42, 0, 1, 0, 0);
+            c.fillStyle = '#1e2c3a';
+            c.fillRect(-16, -8, 32, 14);
+            c.fillStyle = '#6cf6ff';
+            c.font = 'bold 9px sans-serif';
+            c.textAlign = 'center';
+            c.fillText('OPEN', 0, 3);
+          }
+          c.restore();
+        }
         return;
       }
       if (FURN[id] !== undefined) {
@@ -966,12 +1031,14 @@
       }
       const size = st.floor || { cols: 8, rows: 6 };
       const front = st.front || null;
-      const flying = air && st.draft, look = flying && st.draft.kind === 'wall' ? { ...st.walls, items: st.walls.items.slice(0, -1) } : st.walls, key = size.cols + 'x' + size.rows, lookKey = [look.base, look.paper, look.color, JSON.stringify(look.items), JSON.stringify(front)].join();
-      if (sizeKey === key && wallKey !== lookKey) resize(size.cols, size.rows, look, front);
+      const floorStyle = st.floorStyle || 'checker';
+      chef.id = st.bossSprite != null ? st.bossSprite : 8;
+      const flying = air && st.draft, look = flying && st.draft.kind === 'wall' ? { ...st.walls, items: st.walls.items.slice(0, -1) } : st.walls, key = size.cols + 'x' + size.rows, lookKey = [look.base, look.paper, look.color, floorStyle, JSON.stringify(look.items), JSON.stringify(front)].join();
+      if (sizeKey === key && wallKey !== lookKey) resize(size.cols, size.rows, look, front, floorStyle);
       wallKey = lookKey;
       if (sizeKey !== key) {
         sizeKey = key;
-        resize(size.cols, size.rows, look, front);
+        resize(size.cols, size.rows, look, front, floorStyle);
         // Tiles keep their place. Only people on the moved street start over.
         for (const [i, a] of actors) if (outside(a)) actors.delete(i);
         queueActors.clear(); crowd.length = leaving.length = 0; layoutKey = '';
@@ -1116,7 +1183,7 @@
         return list.length ? list : [bossCounterTile(ct)];
       }
       const POST_FACING = [[false, false], [false, true], [true, true], [true, false]];
-      const POST_META = { boss: ['👑 老板', '#f0a84b', 0], chef: ['👨‍🍳 厨师', '#ff8a5c', 5], waiter: ['🏃 服务员', '#57d8dc', 10] };
+      const POST_META = { boss: ['👑 老板', '#f0a84b', st.bossSprite != null ? st.bossSprite : 8], chef: ['👨‍🍳 厨师', '#ff8a5c', 5], waiter: ['🏃 服务员', '#57d8dc', 10] };
       if (!st.editMode) {
         const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
         const table = st.staff?.some(e=>e.onDuty && e.role==="waiter") ? null : tables[del];

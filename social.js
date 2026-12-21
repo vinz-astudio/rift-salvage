@@ -41,7 +41,7 @@
       id: String(d.id), name: clip(d.name, 24), price: Math.max(1, Number(st.menu[d.id]?.price) || 20), recipe: d
     }));
     const body = {
-      floor: st.floor, layout: st.layout, posts: st.posts,
+      floor: st.floor, floorStyle: st.floorStyle || 'checker', bossSprite: st.bossSprite ?? 8, layout: st.layout, posts: st.posts,
       walls: { base: w.base, paper: w.paper, color: w.color, items: w.items },
       front: { door: f.door, doorSide: f.doorSide === 'L' ? 'L' : 'R', style: f.style, styleId: f.styleId, color: f.color, items: f.items },
       staff: (st.staff || []).map(e => ({ uid: e.uid, role: e.role, onDuty: !!e.onDuty, spriteId: e.spriteId })),
@@ -86,7 +86,9 @@
     }).filter(Boolean);
     const uid = String(doc.uid || doc.id || '');
     if (!uid) return null;
-    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || '无名店长', rep: int(doc.rep, 0, 1e9), floor: floorIdx, layout, walls, front, posts, staff, menu };
+    const floorStyle = D.FLOOR_STYLES?.some(f => f.id === doc.floorStyle) ? doc.floorStyle : 'checker';
+    const bossSprite = Number.isInteger(doc.bossSprite) ? Math.max(0, Math.min(15, doc.bossSprite)) : 8;
+    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || '无名店长', rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -110,7 +112,7 @@
   const furnitureMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
   function sceneOf(shop) {
     return {
-      editMode: false, aim: '', draft: null, layout: shop.layout, posts: shop.posts, floor: D.FLOORS[shop.floor], furnitureMap,
+      editMode: false, aim: '', draft: null, layout: shop.layout, posts: shop.posts, floor: D.FLOORS[shop.floor], floorStyle: shop.floorStyle || 'checker', bossSprite: shop.bossSprite ?? 8, furnitureMap,
       seats: visitSeats, dirtyTables: [], queue: [], checkoutQueue: [], receipts: [], front: shop.front, frontLure: 0,
       staff: shop.staff, hasFullStaff: shop.staff.some(e => e.onDuty && e.role === 'chef') && shop.staff.some(e => e.onDuty && e.role === 'waiter'),
       job: null, station: null, walls: shop.walls, popups: visitPops,

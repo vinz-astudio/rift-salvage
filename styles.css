@@ -1095,3 +1095,48 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .settle-card { display: flex; flex-direction: column; gap: 10px; }
 .settle-card .settle-foot { order: 99; }
 .loot-actions .pill-btn { width: 100%; }
+
+.boss-look-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.boss-look-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: rgba(15, 22, 34, 0.72);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+}
+.boss-look-card.on {
+  border-color: var(--amber);
+  background: rgba(255, 182, 72, 0.14);
+  box-shadow: 0 0 0 1px rgba(255, 182, 72, 0.35);
+}
+.boss-sprite-thumb, .staff-sprite-thumb {
+  background-image: url('./art/people.png?v=13.11');
+  background-size: 800% 400%;
+  background-repeat: no-repeat;
+  image-rendering: auto;
+  flex-shrink: 0;
+}
+.boss-sprite-thumb { width: 72px; height: 72px; }
+.staff-sprite-thumb { width: 46px; height: 46px; border-radius: 10px; background-color: rgba(0,0,0,0.22); }
+.floor-swatch {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  overflow: hidden;
+  vertical-align: -2px;
+  margin-right: 5px;
+  border: 1px solid rgba(255,255,255,0.25);
+}
+
