@@ -10,7 +10,14 @@ service cloud.firestore {
     function topPrice(uid) { return 28 + math.round(get(/databases/$(database)/documents/shops/$(uid)).data.rep * 1.9); }
 
     match /saves/{uid} {
-      allow read, write: if isOwner(uid);
+      allow read, create, delete: if isOwner(uid);
+      // From v13.31 on every write names the copy it was made on (baseAt) and is stamped (revAt), see cloud-sync.js.
+      // Once a save is stamped, an older game version still open somewhere can no longer write over it blindly.
+      // Taking the game itself back to v13.30 needs the old line here again: allow read, write: if isOwner(uid);
+      allow update: if isOwner(uid)
+        && (!('revAt' in resource.data)
+          || (request.resource.data.revAt == request.resource.data.updatedAt && request.resource.data.baseAt == resource.data.updatedAt
+            && request.resource.data.updatedAt > resource.data.updatedAt));
     }
 
     match /shops/{uid} {

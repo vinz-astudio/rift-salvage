@@ -420,6 +420,15 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 }
 .subtab-btn.active { background: rgba(240,168,75,0.2); border-color: var(--amber); color: #ffe7be; }
 
+/* Tabs, filters and search on top of a page stay in view while the list under them scrolls. */
+.page-top { position: sticky; top: 0; z-index: 5; margin: 0 -2px 8px 0; padding-bottom: 6px; background: #201d25; box-shadow: 0 5px 6px -4px #0009; }
+.page-top .subtabs, .page-top .filter-bar { margin-bottom: 0; }
+#vaultTools:not(:empty) { margin-top: 8px; }
+/* In the lab the filter belongs to the three ingredient lists and leaves with them. */
+#labFilter { position: sticky; top: 0; z-index: 5; margin-inline: -11px; padding: 6px 11px; background: #2a272f; box-shadow: 0 5px 6px -4px #0009; }
+/* The keyboard leaves little room: while typing a name, only the search field stays. */
+@media (max-height: 560px) { .page-top:has(input:focus) .filter-bar { display: none; } }
+
 /* Multi-Box Switcher & Temp Staging */
 .staging-box {
   margin-bottom: 10px; padding: 10px; border-radius: 14px;
@@ -654,6 +663,21 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .account-card.highlight {
   border-color: rgba(240,168,75,0.55); background: rgba(240,168,75,0.08);
 }
+.account-card:has(.recipe-buy) { margin-bottom: 8px; }
+.recipe-buy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.recipe-buy .pill-btn { flex-direction: column; gap: 2px; min-height: 52px; padding: 6px 4px; line-height: 1.2; white-space: normal; }
+.auto-buy {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; margin-top: 2px;
+  background: none; border: 0; color: var(--text); font-size: 14px; font-weight: 700; text-align: left; cursor: pointer;
+}
+.auto-buy i {
+  flex: none; width: 22px; height: 22px; border-radius: 5px; border: 2px solid var(--muted);
+  display: grid; place-items: center; font: 900 15px/1 sans-serif; color: #10251a;
+}
+.auto-buy[aria-checked="true"] i { background: var(--green); border-color: var(--green); }
+.auto-buy[aria-checked="true"] i::before { content: '✓'; }
+.auto-buy small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.auto-buy:disabled { opacity: .5; cursor: default; }
 .platform-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
   border-radius: 999px; font-size: 13px; font-weight: 800; align-self: flex-start;
@@ -715,7 +739,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .gm-switch input:not([switch]):checked::before { transform: translateX(20px); background: #201605; }
 .gm-hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
 
-#accountModal { z-index: 61; }
+#accountModal, #helpModal { z-index: 61; } /* a tutorial page opens over Settings */
 #app .toast { z-index: 62; }
 /* Long messages (salvaged materials) wrap instead of running off the screen. */
 #app .toast { width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; white-space: normal; text-align: center; line-height: 1.4; border-radius: 18px; }
@@ -925,7 +949,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 /* Report after time away */
 .away-card { position: absolute; z-index: 45; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(300px, 84%); padding: 18px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 16px; line-height: 1.5; box-shadow: 0 10px 30px #000a; }
 .away-card[hidden] { display: none; }
-.away-card b { font-size: 18px; } .away-card p { margin: 6px 0; font-weight: 700; } .away-card small { color: #7a5a48; }
+.away-card .away-staff { font-size: 14px; color: #a3382a; } .away-card b { font-size: 18px; } .away-card p { margin: 6px 0; font-weight: 700; } .away-card small { color: #7a5a48; }
 .away-card .pill-btn { width: 100%; min-height: 48px; margin-top: 10px; background: #63c9ba; color: #20332f; border-color: #4a2c22; font-weight: 900; }
 
 .scan-hint.signal-preview {
@@ -1238,7 +1262,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .help-diner{position:absolute;left:8px;top:6px;z-index:4}
 .ar-top-strip > :is(.help-btn, .key-wrap:has(> .help-btn)) + .ar-lv-pill{margin-right:auto}
 .visiting .help-diner{display:none}
-.adv-centre[hidden]{display:none !important}
+.adv-centre[hidden],#btnGoHome[hidden]{display:none !important}
 .help-sheet{max-width:430px}
 .help-title{font-size:16px;font-weight:900;color:var(--amber)}
 .help-shot{display:block;width:100%;max-height:46dvh;object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16}
@@ -1301,6 +1325,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 #btnFarm::before { background-image:url('./art/furn-icons.png'); background-size:500% 400%; --pos:100% 33.3333%; }
 #btnModeMap { --pos:100% 100%; }
 .field-scroll .game-sprite.advfoe { background-image:url('./art/advfoes.png'); background-size:400% 200%; }
+.game-sprite.bosses,.field-scroll .game-sprite.bosses,.exp-icon .game-sprite.bosses { background-image:url('./art/bosses.webp'); background-size:200% 100%; }
 .field-scroll .game-sprite.prop,.ring-center .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 
 .mission-view,.farm-view {
@@ -1309,6 +1334,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 }
 .field-head,.mission-view .adv-top { display:flex; align-items:center; gap:10px; padding:10px 12px 4px; font-weight:900; }
 .field-head #farmStock { margin-left:auto; font-size:14px; white-space:pre; }
+@media (max-width:350px) { .farm-view .field-head { gap:5px; } .farm-view .field-head > * { flex:none; } .farm-view .field-head strong,.farm-view #farmStock,.farm-view #farmUp { padding-inline:7px; font-size:13px; } }
 .field-scroll { overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:10px 14px 18px; width:100%; max-width:600px; margin:0 auto; }
 .field-scroll button { color:#492e26; font-weight:900; background:#ffedc5; border:3px solid #412c28; border-radius:16px; box-shadow:inset 0 -5px #0002,0 3px #17151a80; }
 .field-scroll button:disabled { opacity:.65; }
@@ -1330,6 +1356,15 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
   text-align:left; background:radial-gradient(circle at 82% 62%,#ffce64 0 19%,#ea8544 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#602329,#ab4326);
   color:#ffedc5; border-color:#ea964e; border-radius:22px; box-shadow:inset 0 -6px #260e1e44,0 4px #151420;
 }
+#missions .raid[data-boss="boss2"] { background:radial-gradient(circle at 82% 62%,#b9f5e6 0 19%,#3f9fa3 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#17324a,#276d80); border-color:#6ad6d0; }
+#missions .raid[data-boss="boss3"] { background:radial-gradient(circle at 82% 62%,#f0c6ff 0 19%,#9050b5 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#321a4d,#6b2f78); border-color:#d08cf0; }
+#missions .raid { min-height:max(192px,24vh); }
+.route-card.raid .bosses { transform:none; --icon:min(48vw,225px); right:-2%; bottom:-3%; }
+.route-card.locked .game-sprite { filter:brightness(.12); opacity:.8; }
+.route-card.locked strong { background:#cfc3b4; padding-inline:14px; font-size:14px; }
+#raidPick { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+#raidPick button { min-height:44px; padding:4px; font-size:14px; line-height:1.15; background:#cdb999; }
+#raidPick button[aria-pressed="true"] { background:#ffd477; border-color:#ea964e; }
 #missions .expedition {
   background:radial-gradient(circle at 82% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#173939,#346766);
   border-color:#73cba9;
@@ -1364,6 +1399,12 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
   background:radial-gradient(ellipse at 50% 28%,#ffdd88,#d8874b 25%,#683e45 51%,#19182a 78%); }
 .arena-scene[data-phase="2"] { background:radial-gradient(ellipse at 50% 28%,#ffba4e,#a63222 43%,#24182a 80%); }
 .arena-scene[data-phase="3"] { background:radial-gradient(ellipse at 50% 28%,#ff8475,#94223b 44%,#201322 80%); }
+.arena-scene[data-boss="boss2"] { background:radial-gradient(ellipse at 50% 28%,#d6fff0,#4fa9a8 27%,#28506b 53%,#171a2c 80%); }
+.arena-scene[data-boss="boss2"][data-phase="2"] { background:radial-gradient(ellipse at 50% 28%,#ffe2a0,#d0784a 30%,#28506b 58%,#171a2c 82%); }
+.arena-scene[data-boss="boss2"][data-phase="3"] { background:radial-gradient(ellipse at 50% 28%,#9df3ff,#1f6fb0 40%,#141735 80%); }
+.arena-scene[data-boss="boss3"] { background:radial-gradient(ellipse at 50% 28%,#dff0b0,#6f9a5a 27%,#46395f 55%,#1b1628 80%); }
+.arena-scene[data-boss="boss3"][data-phase="2"] { background:radial-gradient(ellipse at 50% 28%,#ffc6e4,#b8478e 34%,#3c2059 62%,#1b1628 82%); }
+.arena-scene[data-boss="boss3"][data-phase="3"] { background:radial-gradient(ellipse at 50% 28%,#c9fbff,#7a3fd0 36%,#24104a 66%,#120c1e 84%); }
 .arena-scene .exp-icon { position:absolute; top:-2%; line-height:0; }
 .arena-scene .exp-icon .game-sprite { --icon:min(64cqw,36cqh); }
 .arena-scene.giant .exp-icon { top:-10%; }

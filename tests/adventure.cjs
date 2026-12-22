@@ -203,8 +203,14 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
 // Old and broken saves.
 for (const bad of [undefined, null, {}, { seed: 'x' }, { seed: 5, x: 'a', done: 3, trip: { steps: null } }]) { const n = A.normalize(bad); assert(Number.isInteger(n.seed) && n.x === 0 && n.trip === undefined && n.camp.lv === 1 && typeof n.done === 'object'); }
 const old = JSON.parse(x.db.rift_bistro_v7); delete old.adv; const up = boot({ rift_bistro_v7: JSON.stringify(old) }); assert(Number.isInteger(up.adv.seed)); up.g.mode('map'); up.run(3);
-// Every beast on every level stays inside playable ring limits.
-const sizes = []; for (const foe of A.FOES) for (let l = 1; l <= 5; l++) { const r = x.T.ringFor(foe, l); sizes.push(r.arcDeg / (r.speed * 115)); assert(r.hits >= 2 && r.hits <= 8); } const least = Math.min(...sizes); assert(least >= .07, 'shortest window ' + least);
+// How long the pointer stays on the arc, without combo or gear. Every ordinary fight is easier than the first boss at any moment, and bosses rank in order.
+const D0 = x.g.D, windowOf = (r, k) => r.arcDeg / (r.speed * (1 + k * r.accel) * 115), bossRing = (b, phase, tide = b.tide) => [(b.arc - phase * b.step) / (b.speed * (1 + phase * b.accel) * (1 + tide) * 115), b.speed * (1 + phase * b.accel)];
+const [firstBoss, firstSpeed] = bossRing(A.BOSSES[0], 0), rings = [...D0.ENCOUNTERS, ...A.FOES.flatMap(foe => [1, 2, 3, 4, 5].map(l => x.T.ringFor(foe, l)))];
+for (const r of rings) { assert(r.hits >= 2 && r.hits <= 8); const top = windowOf(r, r.hits - 1); assert(top > firstBoss, r.name + ' window ' + top); assert(r.speed * (1 + (r.hits - 1) * r.accel) < firstSpeed, r.name + ' is faster than the boss'); }
+const least = Math.min(...rings.map(r => windowOf(r, r.hits - 1)));
+for (let l = 1; l < 5; l++) assert(windowOf(D0.ENCOUNTERS[l], 0) < windowOf(D0.ENCOUNTERS[l - 1], 0));
+for (let phase = 0; phase < 3; phase++) for (let i = 1; i < 3; i++) assert(bossRing(A.BOSSES[i], phase)[0] < bossRing(A.BOSSES[i - 1], phase)[0], 'boss ' + i + ' phase ' + phase);
+assert(bossRing(A.BOSSES[2], 2)[0] > .13); assert.deepEqual(Array.from(A.BOSSES, b => A.bossHealth(3, b)), [10800, 12960, 15120]);
 assert.equal(A.FOES.length, 8);
 console.log('Adventure passed: shortest hit window', Math.round(least * 1000), 'ms · 100k-step map', Math.round(packedMap.length / 1024), 'KB');
 
@@ -224,7 +230,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('btnReturnCruise');
   assert.equal(y.g.state.cruiseActive, false);
   y.g.mode('hub');
-  assert.equal(a.loot.blue_corn, 4);
+  assert.equal(a.loot.blue_corn, undefined); assert(stock.blue_corn >= 4, 'a haul without a route goes home by itself');
   const kinds = new Set();
   for (let i=0; i<300; i++) {
     const r = y.A.rollRoute();
@@ -293,14 +299,23 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('expedition'); click('advKey0');
   for (let i = 0; i < 3; i++) { y.g.press(false); y.run(3); }
   assert(a.sta >= before); click('advKey0');
+  // Tap steps: 4, 8 and 12 taps add 1, 2 and 3 items, best finds first, scrap wire only when alone.
+  assert.deepEqual([0, 3, 4, 7, 8, 11, 12, 50].map(y.A.tapBonus), [0, 0, 1, 1, 2, 2, 3, 3]);
+  const tapLoot = (...v) => Array.from(y.A.tapLoot(...v));
+  assert.deepEqual(tapLoot(['scrap_wire', 'rotten_beef', 'blue_corn'], 12), ['blue_corn', 'rotten_beef', 'blue_corn']);
+  assert.deepEqual(tapLoot(['scrap_wire'], 4), ['scrap_wire']); assert.deepEqual(tapLoot(['blue_corn'], 3), []);
+  const plan3 = { pickLock: 4, fish: 8, gather: 12, duel: 12, search: 3 };
   for (const [id, hits] of [['pickLock',3],['fish',2],['gather',1],['duel',12],['search',2]]) {
     if (id !== 'pickLock') { click('advKey0'); click('advKey0'); }
     assert.equal(!!y.g.target.arena,id === 'duel');
     for(let i=0;i<hits && !y.g.target.rush;i++){ assert(y.g.adventure.busy()); y.g.press(true); y.run(3); }
     assert(y.g.target.rush);
-    for(let j=0;j<6;j++) y.g.rush();
+    for(let j=0;j<plan3[id];j++) y.g.rush();
+    y.run(4); const bonus = y.A.tapBonus(plan3[id]), goal = y.get('capPaceTxt').textContent;
+    assert.equal(goal.includes('奖励 +' + bonus), bonus > 0, goal); assert.equal(goal.includes('/'), bonus < 3, goal);
     y.run(48); assert(!y.g.adventure.busy());
-    if (id === 'fish') assert.equal(boot(y.db).adv.route.index,2);
+    assert.equal(y.get('advCard').innerHTML.includes('连点奖励 +' + bonus), bonus > 0);
+    if (id === 'fish') assert.equal(boot({ ...y.db }).adv.route.index,2);
   }
   assert.equal(a.route,undefined); click('advKey0');
   assert.equal(Object.keys(a.loot).length, 0, 'a finished route sends everything to the warehouse'); assert(stock.scrap_wire >= 1);
@@ -332,7 +347,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   for (const c of ['meat', 'sea', 'plant', 'season']) assert(all.some(id => y.g.D.ITEMS[id].cat === c));
   for (const id of all) assert(plan(id).count > plan(id).seed);
   now += 21 * 60000;
-  const z = boot(y.db); z.get('btnFarm').onclick(); z.get('plot1').onclick();
+  const z = boot({ ...y.db }); z.get('btnFarm').onclick(); z.get('plot1').onclick();
   assert.equal(z.g.state.vault.neon_eel, eels + 5);
   z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 4);
   assert.equal(z.g.state.farm[1].end, 0); assert.equal(z.g.state.farmLv, 2);
@@ -356,3 +371,25 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.boxes[0].length, 0);
   console.log('Direct battles, stop time, jobs, camp, harvest, feeding, repairs and offline saves passed');
 }
+// The stronger bosses: each opens with a win over the one before, costs its own stamina and drops from its own table.
+{
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3;
+  const pick = i => { a.raid = i; y.g.mode('hub'); };
+  for (const i of [1, 2]) { pick(i); a.sta = 100; y.get('raid').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(a.sta, 100); }
+  s.bestTimes['foe_x_1'] = 5; pick(1); y.get('raid').onclick(); assert(!y.g.adventure.busy());
+  for (const [i, boss] of y.A.BOSSES.entries()) {
+    y.rnd(.6); pick(i); a.sta = 100; a.equipBag = []; const vault = { ...s.vault }, gold = s.gold;
+    y.get('raid').onclick(); assert(y.g.adventure.busy(), boss.name + ' opens'); near1(a.sta, 100 - boss.cost);
+    const b = y.g.target.battle; assert.equal(b.max, y.A.bossHealth(3, boss)); assert.equal(b.guard, boss.guard);
+    for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, true); y.run(2); } }
+    assert(!y.g.adventure.busy()); assert(s.bestTimes[boss.key + '_3'] > 0);
+    const text = y.get('advCard').innerHTML, next = y.A.BOSSES[i + 1];
+    assert.equal(text.includes('🔓'), !!next); if (next) assert(text.includes(next.name));
+    assert(s.gold >= gold + boss.gold * 3 * .55);
+    const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = n - (vault[id] || 0); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
+    assert(got.all >= Math.round(boss.count * .55) && got.own >= Math.min(boss.own, got.all), JSON.stringify(got));
+    for (const eq of a.equipBag) assert(eq.tier >= boss.gear[0]);
+    y.get('advKey0').onclick();
+  }
+}
+console.log('Bosses passed: three in order, unlock, stamina, loot');

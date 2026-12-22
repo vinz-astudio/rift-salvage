@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.30</title>
+  <title>废土次元餐厅 · PWA v13.31</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.30" />
+  <link rel="stylesheet" href="./styles.css?v=13.31" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -154,10 +154,11 @@
           <button class="pill-btn" id="btnGoHome" hidden>回店里</button>
         </div>
         <div id="missions" class="field-scroll" hidden>
+          <div id="raidPick" role="group" aria-label="首领挑战"></div>
           <button class="route-card raid" id="raid">
-            <span class="game-sprite advfoe" style="--pos:0 100%" aria-hidden="true"></span>
-            <small>首领挑战</small><b>熔炉巨像</b><span>三阶段 · 约 2–4 分钟</span>
-            <span id="raidCost"></span><strong>挑战</strong>
+            <i id="raidArt" aria-hidden="true"></i>
+            <small>首领挑战</small><b id="raidName"></b><span id="raidNote"></span><span id="raidLoot"></span>
+            <span id="raidCost"></span><strong id="raidGo">挑战</strong>
           </button>
           <button class="route-card expedition" id="expedition">
             <span class="game-sprite advfoe" style="--pos:33.3333% 100%" aria-hidden="true"></span>
@@ -181,12 +182,14 @@
         </div>
         <!-- TAB 1: one long case. Actions on the whole case on top, actions on one item in its own menu -->
         <div class="drawer-scroll" id="tabBag">
-          <div class="bag-tools">
-            <button class="pill-btn on" id="btnAutoSort">自动整理</button>
-            <button class="pill-btn amber" id="btnField">🔧 制作</button>
-            <button class="pill-btn danger" id="btnClearAll">清空</button>
+          <div class="page-top" id="bagTop">
+            <div class="bag-tools">
+              <button class="pill-btn on" id="btnAutoSort">自动整理</button>
+              <button class="pill-btn amber" id="btnField">🔧 制作</button>
+              <button class="pill-btn danger" id="btnClearAll">清空</button>
+            </div>
+            <div class="filter-bar" id="bagFilter"></div>
           </div>
-          <div class="filter-bar" id="bagFilter"></div>
           <div id="stagingArea"></div>
           <div class="bag-case" id="bagCase">
             <div class="bag-scroll" id="bagScroll">
@@ -203,7 +206,7 @@
 
         <!-- TAB 2: Restaurant Management -->
         <div class="drawer-scroll" id="tabRest" style="display:none;">
-          <div class="subtabs">
+          <div class="subtabs page-top">
             <button class="subtab-btn active" data-rtab="menu">菜单定价</button>
             <button class="subtab-btn" data-rtab="staff">人才招聘</button>
             <button class="subtab-btn" data-rtab="upg">餐厅升级</button>
@@ -217,9 +220,12 @@
 
         <!-- TAB 3: Workshop (18 Utensils + 18 Furniture + Vault) -->
         <div class="drawer-scroll" id="tabShop" style="display:none;">
-          <div class="subtabs">
-            <button class="subtab-btn active" data-wtab="utensils">打造厨具</button>
-            <button class="subtab-btn" data-wtab="vault">餐厅仓库</button>
+          <div class="page-top">
+            <div class="subtabs">
+              <button class="subtab-btn active" data-wtab="utensils">打造厨具</button>
+              <button class="subtab-btn" data-wtab="vault">餐厅仓库</button>
+            </div>
+            <div id="vaultTools"></div>
           </div>
           <div id="shopUtensilsPane">
             <div class="card-list" id="utensilList"></div>
@@ -229,7 +235,6 @@
               <button class="pill-btn amber" id="btnDemoSupply">🧪 补充试玩素材</button>
               <button class="pill-btn danger" id="btnReset">重置游戏进度</button>
             </div>
-            <div id="vaultTools"></div>
             <div id="warehouseList"></div>
           </div>
         </div>
@@ -394,17 +399,40 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.30"></script>
-  <script src="./i18n.js?v=13.30"></script>
-  <script src="./data.js?v=13.30"></script>
-  <script src="./items-extra.js?v=13.30"></script>
-  <script src="./recipes-ur.js?v=13.30"></script>
-  <script src="./iso-scene.js?v=13.30"></script>
-  <script src="./feedback.js?v=13.30"></script>
-  <script src="./adventure.js?v=13.30"></script>
-  <script type="module" src="./cloud-sync.js?v=13.30"></script>
-  <script src="./app.js?v=13.30"></script>
-  <script src="./social.js?v=13.30"></script>
-  <script src="./help.js?v=13.30"></script>
+  <script src="./lang-en.js?v=13.31"></script>
+  <script src="./i18n.js?v=13.31"></script>
+  <script src="./data.js?v=13.31"></script>
+  <script src="./items-extra.js?v=13.31"></script>
+  <script src="./recipes-ur.js?v=13.31"></script>
+  <script src="./iso-scene.js?v=13.31"></script>
+  <script src="./feedback.js?v=13.31"></script>
+  <script src="./adventure.js?v=13.31"></script>
+  <script>
+    // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
+    // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
+    (function () {
+      const url = './cloud-sync.js?v=13.31';
+      let busy = false, wait = 5000, timer = 0;
+      async function load() {
+        if (busy || window.RiftCloud) return;
+        busy = true;
+        clearTimeout(timer);
+        try {
+          const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.text(); };
+          const src = await get(url);
+          await Promise.all([...src.matchAll(/from '(https:[^']+)'/g)].map(m => get(m[1])));
+          await import(url);
+        } catch {}
+        busy = false;
+        if (!window.RiftCloud) { timer = setTimeout(load, wait); wait = Math.min(60000, wait * 2); }
+      }
+      window.addEventListener('DOMContentLoaded', load);       // after the game scripts, like a module script
+      window.addEventListener('online', load);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+    })();
+  </script>
+  <script src="./app.js?v=13.31"></script>
+  <script src="./social.js?v=13.31"></script>
+  <script src="./help.js?v=13.31"></script>
 </body>
 </html>

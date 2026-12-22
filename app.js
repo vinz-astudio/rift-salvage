@@ -110,7 +110,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     market: {
       hourIdx: -1,
       offers: [],
-      autoBuy: { enabled: false, recipeIds: [] },
+      autoBudget: 0,        // gold the chef may still spend on his own this hour
+      autoSpent: 0,
+      autoFrom: 0,          // hour from which he may buy on his own
       lastAutoLog: ''
     },
     adv: window.RIFT_ADVENTURE.fresh(),   // map adventure: seed, place, trip
@@ -208,7 +210,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = D.cashierTile(ct);
     for (const r of Object.keys(save.posts || {})) if (save.posts[r]?.x === t.x && save.posts[r]?.y === t.y) save.posts[r] = null;
   }
+  const urDish = ur => ({
+    id: ur.id,
+    name: ur.name,
+    isUR: true,
+    steps: ur.steps,
+    reqLevel: ur.reqLevel,
+    utensils: ur.utensils,
+    materials: ur.materials,
+    vesselId: ur.vesselId,
+    vesselName: ur.vesselName,
+    isLiquid: ur.isLiquid,
+    edibleStars: ur.edibleStars,
+    darkStars: ur.darkStars
+  });
+  // Up to v13.30 a chest could light up a UR recipe in the codex without giving the dish.
+  // It comes back off sale, so that nobody orders it before the owner has its ingredients.
+  function rescueUR(save) {
+    if (!Array.isArray(save.urUnlocked) || !Array.isArray(save.dishes)) return;
+    const lost = D.UR_RECIPES.filter(r => save.urUnlocked.includes(r.id) && !save.dishes.some(d => d.id === r.id));
+    if (!lost.length) return;
+    save.menu ||= {};
+    for (const ur of lost) {
+      save.dishes.unshift(urDish(ur));
+      save.menu[ur.id] = { active: false, price: D.calcSuggestedPrice(ur.edibleStars, ur.steps, true, ur.materials) };
+    }
+    save.events = [_t`🌟 已补回 UR 菜谱：${lost.map(r => r.name).join(_t('、'))}。在「菜单定价」里可以上架`, ...(save.events || [])].slice(0, 4);
+  }
   function normalizeExplore(save) {
+    rescueUR(save);
     // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
     const { seats: seatLv, ...ups } = save.upgrades || {};
     save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
@@ -284,6 +314,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       fr.inv.o_menu = (fr.inv.o_menu || 0) + 1;
       delete fr.menu;
     }
+    // The market's own auto-buy switch became a tick on every dish of the menu, on by default.
+    if (save.market?.autoBuy) {
+      const { enabled, recipeIds } = save.market.autoBuy, picked = (Array.isArray(recipeIds) ? recipeIds : []).map(String);
+      delete save.market.autoBuy;
+      if (enabled && picked.length) for (const d of save.dishes || []) {
+        if (save.menu?.[d.id] && !picked.includes(String(d.id))) save.menu[d.id].auto = false;
+      }
+      // Whoever had it off is told first; the chef starts with the next hour's market.
+      if (!enabled) {
+        save.market.autoFrom = Math.floor(Date.now() / 3600000) + 1;
+        if ((save.staff || []).some(e => e.role === 'chef')) save.events = [_t('🧑‍🍳 从下个整点起，厨师会给贩卖中的菜自动买材料。不想买，就在「菜单定价」取消打勾'), ...(save.events || [])].slice(0, 4);
+      }
+    }
     // Older saves may hold prices above the dish cap.
     for (const d of save.dishes || []) {
       const m = save.menu?.[d.id];
@@ -309,7 +352,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     fixCashier(save);
     const a = save.ambush;
-    if (!a || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
+    if (!a || !save.cruiseActive || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
     save.boxGold = Math.max(0, Math.floor(save.boxGold || 0));
     if (!save.equip || typeof save.equip !== 'object') save.equip = {};
@@ -363,12 +406,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (enemy.gold && !gold) Object.assign(plan, supplies(1));
     return { plan, gold, text: [plan.text, gold ? _t('收纳箱里的 ') + gold + _t(' 金币') : ''].filter(Boolean).join(_t('、')) || _t('没有可损失的物资') };
   }
-  // Use the best possible drop for the fight, then roll the actual item only on victory.
+  // The drop table is one level up. The fight itself follows the level, not the best possible drop.
   function ambushProfile(level) {
     const rewards = level===5 ? D.TOP_AMBUSH : D.getExploreLevelDef(level+1);
-    let highest = rewards.probs.length - 1;
-    while (highest > 0 && rewards.probs[highest] === 0) highest--;
-    return { rewards, difficulty: D.TIERS[highest] };
+    return { rewards, difficulty: D.ENCOUNTERS[level - 1] };
   }
 
   function winAmbush(target) {
@@ -547,7 +588,59 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
+  // ---- What this device knows about the account copy (cloud-sync.js explains the stamps).
+  // uid, at, line, play: the copy that our progress was last equal to. played: the player did something since.
+  // trying: writes whose answer never came; one of them may have reached the account.
+  const SYNC_KEY = 'rift_cloud_v2', BACKUP_KEY = 'rift_backup_v1', TAB_KEY = 'rift_tab_v1';
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const TAB = newId();
+  let otherTab = false, saveBroken = null, plays = 0;
+  try { localStorage.setItem(TAB_KEY, TAB); } catch {}
+  const sync = (() => {
+    const none = { uid: null, at: 0, line: null, play: null, played: false, trying: [] };
+    try {
+      const kept = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+      if (kept) return { ...none, ...kept, trying: Array.isArray(kept.trying) ? kept.trying : [] };
+      if (!localStorage.getItem(SAVE_KEY)) return none;
+      // A save from before v13.31: nobody noted whether it holds unsynced play, so it counts as played.
+      none.played = true;
+      const marks = Object.keys(localStorage).filter(k => k.startsWith('rift_sync_'));
+      if (marks.length === 1) Object.assign(none, { uid: marks[0].slice(10), at: JSON.parse(localStorage.getItem(marks[0]))?.at || 0 });
+    } catch {}
+    return none;
+  })();
+  function keepSync() {
+    if (otherTab) return;
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch {}
+  }
+  function markPlayed() {
+    plays++;
+    if (!sync.played) { sync.played = true; keepSync(); }
+  }
+  // Progress about to be replaced is kept here first. A player's own choice keeps three, automatic updates keep one.
+  function backups() {
+    try { const list = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
+  }
+  function keepBackup(kind, why, copy) {
+    const count = {}, one = { id: newId(), at: Date.now(), kind, why, ...copy };
+    const list = [one, ...backups()].filter(b => (count[b.kind] = (count[b.kind] || 0) + 1) <= (b.kind === 'choice' ? 3 : 1));
+    for (;;) {
+      try { localStorage.setItem(BACKUP_KEY, JSON.stringify(list)); return true; } catch {
+        if (list.length < 2) return false;
+        const auto = list.map(b => b.kind).lastIndexOf('auto');
+        list.splice(auto > 0 ? auto : list.length - 1, 1);
+      }
+    }
+  }
+  const copyOf = (st, extra = {}) => ({ gold: st.gold || 0, rep: st.rep || 0, lv: st.exploreLv || 1, data: JSON.stringify(st), ...extra });
+
   let state = loadState();
+  if (saveBroken) {
+    // The save could not be read. Keep the text, and never let the fresh start replace the account copy by itself.
+    keepBackup('choice', 'broken', { data: saveBroken });
+    Object.assign(sync, { uid: null, at: 0, line: null, play: null, played: true });
+  }
+  keepSync();
   let deferredInstallPrompt = null;
   let isInstalledStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const ua = navigator.userAgent || '';
@@ -608,9 +701,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  function loadState() {
+  // Also reads an imported file: then the text comes in, and a bad one throws.
+  function loadState(text = null) {
+    let raw = text;
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      raw ??= localStorage.getItem(SAVE_KEY);
       if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION });
       const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV is not in the defaults: an old save still says which case it had
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
@@ -624,24 +719,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       parsed.layout.forEach((n, i) => { if (n.uid === undefined) n.uid = 'old' + i; });
       if (!parsed.daily || typeof parsed.daily !== 'object') parsed.daily = { date: '', quests: [] };
       if (!Array.isArray(parsed.events)) parsed.events = [];
-      if (!parsed.market || typeof parsed.market !== 'object') parsed.market = { hourIdx: -1, offers: [], autoBuy: { enabled: false, recipeIds: [] }, lastAutoLog: '' };
+      if (!parsed.market || typeof parsed.market !== 'object') parsed.market = defaultState().market;
       if (!Array.isArray(parsed.market.offers)) parsed.market.offers = [];
-      if (!parsed.market.autoBuy || typeof parsed.market.autoBuy !== 'object') parsed.market.autoBuy = { enabled: false, recipeIds: [] };
-      if (!Array.isArray(parsed.market.autoBuy.recipeIds)) parsed.market.autoBuy.recipeIds = [];
       return normalizeExplore(parsed);
-    } catch { return defaultState(); }
+    } catch (err) {
+      if (text !== null) throw err;
+      saveBroken = raw;
+      return defaultState();
+    }
   }
   let away = false;         // running the time the player was gone, without sound, messages or redraws
   let leaving = false;
   function saveState() {
     if (away) return;
     try {
-      if (leaving) return;                                   // a cloud save was just written and the page is about to reload
+      if (leaving || otherTab) return;                       // a cloud save was just written and the page is about to reload
+      const tab = localStorage.getItem(TAB_KEY);
+      if (tab && tab !== TAB) { giveWay(); return; }
       state.accountUid = localAccount.uid;
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-      if (window.RiftCloud && window.RiftCloud.user) {
-        window.RiftCloud.schedulePush(cloudPayload);
-      }
+      queueSync();
     } catch {}
   }
   const $ = id => document.getElementById(id);
@@ -657,9 +754,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   document.documentElement?.classList?.toggle('gm', GM_ON);
   const { cue: sound, impact } = window.BistroAudio;
   const cue = name => { if (!away) sound(name); };
+  // Another page, tab or filter starts at the top of its list. Drawing the same page again (buying, upgrading,
+  // ticking) leaves the list where it is. Without a page name the list always goes to the top.
+  const pageShown = new WeakMap();
+  function pageTop(list, page) {
+    if (!list) return;
+    if (page !== undefined) { if (pageShown.get(list) === page) return; pageShown.set(list, page); }
+    list.scrollTop = 0;
+  }
   function toast(txt) {
     const el = $('toast'); el.textContent = txt; el.classList.add('show');
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+  // For steps that cannot be undone: the first tap explains, a second one within 3 seconds goes ahead.
+  let armedTap = { key: '', at: 0 };
+  function tapTwice(key, text) {
+    if (armedTap.key === key && Date.now() - armedTap.at <= 3000) { armedTap = { key: '', at: 0 }; return true; }
+    armedTap = { key, at: Date.now() };
+    toast(text);
+    return false;
   }
   function pushEvent(txt) {
     if (away) return;
@@ -1400,8 +1513,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!foundUR && Math.random() < 0.08 + target.level * 0.04) {
       const lockedUR = D.UR_RECIPES.filter(r => !state.urUnlocked.includes(r.id));
       if (lockedUR.length) {
-        foundUR = lockedUR[Math.floor(Math.random() * lockedUR.length)];
-        state.urUnlocked.push(foundUR.id);
+        foundUR = learnUR(lockedUR[Math.floor(Math.random() * lockedUR.length)]);
       }
     }
     const xpGain = 15 + target.level * 5;
@@ -1597,7 +1709,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function captureSpan() {
     const b = activeTarget.battle;
     if (activeTarget.job) return activeTarget.tInfo.arcDeg;
-    if (activeTarget.boss) return Math.min(98, (68 - (bossPhase(b) - 1) * 6 + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
+    if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * 4) * b.arc() * weaponArc());
     if (activeTarget.enemy) return Math.min(92, (activeTarget.tInfo.arcDeg + capCombo * 4) * weaponArc());
     if (activeTarget.isChest) return Math.min(34, activeTarget.tInfo.arcDeg + capCombo * 1.5);
@@ -1714,7 +1826,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const life = b.hp + ' / ' + b.max;
     if ($('enemyLife').textContent !== life) $('enemyLife').textContent = life;
     $('enemyFill').style.width = b.hp * 100 / b.max + '%';
-    $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')][phase - 1] : _t('遭遇战');
+    $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? boss.phases[phase - 1] : _t('遭遇战');
     const zone = activeTarget.arcZone || (rightBonus() ? 'right' : 'left');
     const dirMark = zone === 'purple' ? '◆ ' : zone === 'right' ? ' ▶' : '◀ ';
     const cb = $('arenaCombo');
@@ -1737,7 +1849,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
-      if (boss && phase > 1) showRingBanner(phase === 2 ? _t('🔥 二阶 · 过热！') : _t('⚡ 三阶 · 狂暴！'), '#ff7849');
+      if (boss && phase > 1) showRingBanner(boss.shouts[phase - 1], '#ff7849');
     }
   }
   function reticlePos(angleDeg = capAngle) {
@@ -1793,13 +1905,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else $('capHitsTxt').textContent = '×' + r.taps;
     cue('hit'); impact(r.taps % 4 === 0 ? 55 : 34, r.taps % 4 === 0);
   }
+  // What the taps have earned so far and the next step. Taps from earlier rushes of the same fight count too.
+  function rushGoal(target) {
+    if (target.boss) return target.rush.taps >= 6 ? _t('回复就绪') : target.rush.taps + '/6';
+    const { TAP_STEPS, tapBonus } = window.RIFT_ADVENTURE, taps = (target.taps || 0) + target.rush.taps;
+    const won = tapBonus(taps), next = TAP_STEPS[won];
+    return [won && _t`奖励 +${won}`, next && taps + '/' + next].filter(Boolean).join(' · ');
+  }
   function tickRush(target, elapsed) {
     const r = target.rush;
     r.left -= elapsed;
     const tenth = Math.max(0, Math.ceil(r.left / 100));
     if (tenth !== r.tenth) {
       r.tenth = tenth;
-      $('capPaceTxt').textContent = (tenth / 10).toFixed(1) + ' s · ' + (r.taps >= 6 ? (target.boss ? _t('回复就绪') : _t('奖励 +1')) : r.taps + '/6');
+      $('capPaceTxt').textContent = (tenth / 10).toFixed(1) + ' s · ' + rushGoal(target);
       $('captureRing').style.setProperty?.('--remaining', (r.left / r.duration * 100) + '%');
     }
     if (r.left > 0) return;
@@ -1859,7 +1978,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = target.tInfo;
 
     captureStage().innerHTML = `
-      ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div><div class="arena-vfx" id="arenaVfx"></div></div>` : ''}
+      ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div><div class="arena-vfx" id="arenaVfx"></div></div>` : ''}
       <div class="capture-wrap ${target.arena ? 'arena' : ''}" style="--rc:${t.color}">
         <div class="cap-stats">
           <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : (t.name + _t('素材 · ') + target.def.shape.length + _t(' 格'))}</span>
@@ -1983,8 +2102,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       // Never fast-forward across a target after a stalled frame or a suspended tab.
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
-      const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * .14 : 1 + Math.min(capHits, t.hits - 1) * .14;
-      const turn = t.speed * acceleration * (target.battle?.speed() || 1) * 115 * dt;
+      const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * target.boss.accel : 1 + Math.min(capHits, t.hits - 1) * (t.accel ?? .14);
+      target.clock = (target.clock || 0) + dt;
+      const tide = target.boss ? 1 + target.boss.tide * Math.sin(target.clock * 2.6) : 1;
+      const turn = t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115 * dt;
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
       if (target.boss && capTravel >= 720) { judgeBattle(false, false); capRaf = requestAnimationFrame(loop); return; }
@@ -2074,10 +2195,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     setFaceExpr(!hit ? 'awkward' : isCrit ? 'fierce' : 'glad');
     if (hit) {
       capTravel = 0; capHits++; capCombo++;
-      // Overheat turns in pairs. In frenzy the direction can change on each strike.
-      if (!activeTarget.boss || phase === 1 || (phase === 2 ? capHits % 2 === 0 : Math.random() < .6)) capDir *= -1;
+      // Each boss has its own rhythm of turns and distances.
+      const { boss } = activeTarget;
+      if (!boss || boss.turns(phase, capHits)) capDir *= -1;
       // Place the next arc ahead in the NEW direction, with a clear gap after the press.
-      const gap = activeTarget.boss ? 92 + Math.random() * 70 : 74 + Math.random() * 68;
+      const [near, far] = boss ? boss.gap(capHits) : [74, 142], gap = near + Math.random() * (far - near);
       capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - captureSpan()) + 360) % 360;
       rollArcZone();
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
@@ -2178,22 +2300,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const locked = D.UR_RECIPES.filter(r => !state.urUnlocked.includes(r.id));
     if (!locked.length) return null;
     state.urPity = 0;
-    const ur = locked[Math.floor(Math.random() * locked.length)];
+    return learnUR(locked[Math.floor(Math.random() * locked.length)]);
+  }
+  function learnUR(ur) {
     state.urUnlocked.push(ur.id);
-    const dish = {
-      id: ur.id,
-      name: ur.name,
-      isUR: true,
-      steps: ur.steps,
-      reqLevel: ur.reqLevel,
-      utensils: ur.utensils,
-      materials: ur.materials,
-      vesselId: ur.vesselId,
-      vesselName: ur.vesselName,
-      isLiquid: ur.isLiquid,
-      edibleStars: ur.edibleStars,
-      darkStars: ur.darkStars
-    };
+    const dish = urDish(ur);
     state.dishes.unshift(dish);
     state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(ur.edibleStars, ur.steps, true, ur.materials) };
     return ur;
@@ -2376,6 +2487,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.querySelectorAll('[data-mtab]').forEach(x => x.classList.toggle('active', x.dataset.mtab === 'buy'));
     if(mainMode==='ar') stopCamera();
     $('merchantModal').classList.add('open');
+    pageTop($('merchantBody'));
     renderMerchant();
   }
   function renderMerchant() {
@@ -2388,6 +2500,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('btnSellAll')) $('btnSellAll').style.display = activeMerchantTab === 'sell' ? 'inline-flex' : 'none';
 
     const body = $('merchantBody');
+    pageTop(body, activeMerchantTab);
     if (activeMerchantTab === 'buy') {
       const furnHtml = (furnOffer || []).map((f, fIdx) => {
         const def = D.FURNITURE.find(x => x.id === f.id);
@@ -2909,7 +3022,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('bagScroll').scrollLeft = $('bagScroll').scrollWidth;
   };
   $('btnAutoSort').onclick = autoSortBag;
-  $('btnField').onclick = () => { fieldOpen = !fieldOpen; renderField(); if (fieldOpen) $('fieldPanel').scrollIntoView?.({ block: 'start', behavior: 'smooth' }); };
+  $('btnField').onclick = () => { fieldOpen = !fieldOpen; renderField(); $('fieldPanel').style.scrollMarginTop = $('bagTop').offsetHeight + 'px'; if (fieldOpen) $('fieldPanel').scrollIntoView?.({ block: 'start', behavior: 'smooth' }); };
   $('btnTeleBox').onclick = () => {
     const all = activeItems();
     const boxGold = state.boxGold || 0;
@@ -2948,7 +3061,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Workshop (18 Utensils + 18 Furniture + Vault) ----
   function renderWorkshop() {
     $('shopUtensilsPane').style.display = activeShopTab === 'utensils' ? 'block' : 'none';
-    $('shopVaultPane').style.display = activeShopTab === 'vault' ? 'block' : 'none';
+    $('shopVaultPane').style.display = $('vaultTools').style.display = activeShopTab === 'vault' ? 'block' : 'none';
 
     const ul = $('utensilList'); ul.innerHTML = '';
     D.UTENSILS.forEach(u => {
@@ -3003,10 +3116,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderVault() {
     const tools = $('vaultTools'), w = $('warehouseList');
     if (!tools || !w) return;
-    const all = Object.entries(state.vault).filter(([k, c]) => c > 0 && D.ITEMS[k]);
-    const kinds = all.length, pieces = all.reduce((n, [, c]) => n + c, 0);
     tools.innerHTML = `
-      <div class="vault-head"><b>${_t`共 ${kinds} 种 · ${pieces} 件`}</b>
+      <div class="vault-head"><b id="vaultCount">${vaultCount()}</b>
         <select id="vaultSort" aria-label="${_t('排序')}">${VAULT_SORTS.map(([v, name]) => `<option value="${v}" ${vaultView.sort === v ? 'selected' : ''}>${name}</option>`).join('')}</select></div>
       <input type="search" id="vaultSearch" class="vault-search" placeholder="${_t('搜索素材名称')}" value="${vaultView.q.replace(/"/g, '&quot;')}" />
       <div id="vaultFilter" class="filter-bar"></div>`;
@@ -3015,13 +3126,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('vaultSearch').oninput = e => { vaultView.q = e.target.value; drawVaultList(); };
     drawVaultList();
   }
+  function vaultCount() {
+    const all = Object.entries(state.vault).filter(([k, c]) => c > 0 && D.ITEMS[k]);
+    return _t`共 ${all.length} 种 · ${all.reduce((n, [, c]) => n + c, 0)} 件`;
+  }
+  // While the kitchen runs, only the numbers change. Replacing the search field would close the phone keyboard and drop the typed text.
+  let vaultDrawn = '';
+  const vaultStock = () => JSON.stringify(state.vault);
+  function refreshVault() {
+    if (vaultStock() === vaultDrawn) return;
+    if ($('vaultCount')) $('vaultCount').textContent = vaultCount();
+    drawVaultList();
+  }
   function drawVaultList() {
     const w = $('warehouseList');
+    pageTop($('tabShop'), activeShopTab === 'vault' ? ['vault', vaultView.cat, vaultView.tier, vaultView.sort, vaultView.q].join() : activeShopTab);
     const q = vaultView.q.trim().toLowerCase();
     const list = Object.entries(state.vault).filter(([k, c]) => c > 0 && D.ITEMS[k])
       .filter(([k]) => passes(vaultView, D.ITEMS[k]) && (!q || D.ITEMS[k].name.toLowerCase().includes(q)));
     const by = { tier: ([a, x], [b, y]) => D.ITEMS[b].tier - D.ITEMS[a].tier || y - x, count: ([, x], [, y]) => y - x, name: ([a], [b]) => D.ITEMS[a].name.localeCompare(D.ITEMS[b].name) }[vaultView.sort];
     list.sort((p, n) => by(p, n) || D.ITEMS[p[0]].name.localeCompare(D.ITEMS[n[0]].name));
+    vaultDrawn = vaultStock();
     if (!list.length) {
       w.innerHTML = `<div class="vault-empty">${Object.values(state.vault).some(c => c > 0) ? _t('没有符合条件的素材。') : _t('仓库是空的。去「AR 探索」采集，或用「传送」把收纳箱的东西送回来。')}</div>`;
       return;
@@ -3143,6 +3268,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function renderLab() {
     const root = $('labRoot');
+    pageTop($('tabLab'), lab.phase + lab.currentStep);
     if (lab.phase === 'setup') {
       const lv = D.stepsToLevel(lab.totalSteps);
       root.innerHTML = _t`
@@ -3156,7 +3282,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <button class="heat-btn" id="btnStartLab">进入烹饪实验室 · Step 1/${lab.totalSteps}</button>
         </div>
       `;
-      $('stepsRange').oninput = e => { lab.totalSteps = Number(e.target.value); renderLab(); };
+      // Only the texts follow the slider. A new slider under the finger would end the drag.
+      $('stepsRange').oninput = e => {
+        lab.totalSteps = Number(e.target.value);
+        root.querySelector('b').textContent = _t`${lab.totalSteps} 步 (Lv.${D.stepsToLevel(lab.totalSteps)})`;
+        $('btnStartLab').textContent = _t`进入烹饪实验室 · Step 1/${lab.totalSteps}`;
+      };
       $('btnStartLab').onclick = () => {
         lab.phase = 'step'; lab.currentStep = 1; lab.products = []; lab.allMaterialsUsed = []; lab.utensilsUsed = new Set(); lab.methods = [];
         resetStepDraft(); renderLab();
@@ -3168,9 +3299,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (lab.phase === 'result') { renderLabResult(root); }
   }
 
+  // The kitchen uses the same warehouse while the player picks materials. Only the numbers on the chips follow it:
+  // a rebuilt page would swallow taps and end a drag on the heat slider.
+  let labPool = '';
+  const labPoolIds = () => getAvailableWarehousePool().map(x => x.id);
+  function refreshLabStock() {
+    const known = new Set(labPool.split(' ')), fresh = labPoolIds().some(id => !known.has(id));
+    if (fresh && !lab.stepDraft.heating && !$('targetCharRange')) { renderLab(); return; }
+    $('labRoot').querySelectorAll('.mat-chip[data-src="vault"]').forEach(b => {
+      const def = D.ITEMS[b.dataset.id], rem = getRemainingVaultCount(b.dataset.id), off = rem <= 0 && !/(^| )(aux-|seas-)?sel( |$)/.test(b.className);
+      const text = `${def.ico}${def.name}×${rem}`;
+      if (b.textContent !== text) b.textContent = text;
+      b.disabled = off;
+      b.style.opacity = off ? '0.4' : '';
+    });
+  }
   function renderLabStep(root) {
     const d = lab.stepDraft;
     const pool = getAvailableWarehousePool();
+    labPool = labPoolIds().join(' ');
     // Chosen items stay visible, whatever the filter hides.
     const shown = (list, chosen, anyCat) => list.filter(x => chosen('vault', x.id) || passes(labFilter, x.def, anyCat));
     const none = (list, prods) => list.length || prods.length ? '' : _t('<span class="filter-note">没有符合筛选的素材</span>');
@@ -3240,7 +3387,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </button>
     `;
 
-    $('btnAbortLab').onclick = () => { lab = resetLabState(); renderLab(); };
+    $('btnAbortLab').onclick = () => {
+      const used = lab.allMaterialsUsed.length;
+      if (used && !tapTwice('lab', _t`已用掉的 ${used} 份材料不会退回。3 秒内再点一次「重新设定」`)) return;
+      lab = resetLabState(); renderLab();
+    };
     renderFilter($('labFilter'), labFilter, renderLab);
 
     root.querySelectorAll('#poolMain .mat-chip').forEach(b => {
@@ -3816,10 +3967,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else {
       emp.loyalty = Math.max(0, emp.loyalty - 30);
       emp.unpaidDebt = true;
+      if (away) awayStaff.owed.add(emp.name);
       pushEvent(_t`⚠️ 拖欠「${emp.name}」日薪 ${emp.wage} 金币！忠诚 -30（余 ${emp.loyalty}）`);
     }
   }
 
+  // Who left or went unpaid while the player was gone. Shown on the settlement card.
+  let awayStaff = { left: [], owed: new Set() };
+  function staffQuits(idx, text) {
+    state.staff.splice(idx, 1);
+    if (away) awayStaff.left.push(text);
+    pushEvent(text);
+  }
   function stepStaffMinutes(nowMs = Date.now()) {
     const curMin = Math.floor(nowMs / 60000);
     if (!state.lastStaffMin || state.lastStaffMin > curMin) { state.lastStaffMin = curMin; return; }
@@ -3833,7 +3992,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (emp.shiftMorning && emp.shiftEvening && emp.onDuty && emp.lastPaidDay !== dayIdx) {
           if (emp.lastPaidDay !== undefined) settleEmployeeWage(emp);
           emp.lastPaidDay = dayIdx;
-          if (emp.loyalty <= 0) { state.staff.splice(idx, 1); pushEvent(_t`🚪 ${emp.name} 因欠薪忠诚归零，已离职！`); continue; }
+          if (emp.loyalty <= 0) { staffQuits(idx, _t`🚪 ${emp.name} 因欠薪忠诚归零，已离职！`); continue; }
         }
         if (emp.onDuty && !wantsDuty) {
           emp.onDuty = false;
@@ -3842,7 +4001,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (emp.lastPaidDay !== dayIdx) {
             emp.lastPaidDay = dayIdx;
             settleEmployeeWage(emp);
-            if (emp.loyalty <= 0) { state.staff.splice(idx, 1); pushEvent(_t`🚪 ${emp.name} 因欠薪忠诚归零，已离职！`); continue; }
+            if (emp.loyalty <= 0) { staffQuits(idx, _t`🚪 ${emp.name} 因欠薪忠诚归零，已离职！`); continue; }
           }
           emp.leavingCounterUntil = Date.now() + 3500;
         } else if (!emp.onDuty && wantsDuty) {
@@ -3861,10 +4020,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (emp.stamina > 0) emp.stamina = Math.max(0, emp.stamina - 1);
           else if (emp.mood > 0) emp.mood = Math.max(0, emp.mood - 5);
           else emp.loyalty = Math.max(0, emp.loyalty - 1);
-          if (emp.loyalty <= 0) {
-            state.staff.splice(idx, 1);
-            pushEvent(_t`🚪 ${emp.name} 过劳且心情耗尽，忠诚归零已离职！`);
-          }
+          if (emp.loyalty <= 0) staffQuits(idx, _t`🚪 ${emp.name} 过劳且心情耗尽，忠诚归零已离职！`);
         }
       }
     }
@@ -4178,6 +4334,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     }
 
+    // The chef shops before the diner decides whether it has to close.
+    if (refreshMaterialMarket()) changed = true;
+    if (state.market.autoDue || affordableDishes.some(d => wantsAutoBuy(d) && !canCookDishFromVault(d))) {
+      state.market.autoDue = false;
+      if (runChefMarketAutoBuy()) changed = true;
+    }
+
     // 2. Guests walk to empty tables, wait inside, or join the queue outside.
     // With nothing on the menu the diner is closed. Missing stock keeps nobody away: guests find out at the table.
     const onMenu = affordableDishes.some(d => Object.keys(d.materials || {}).length);
@@ -4240,8 +4403,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       changed = true;
     }
 
-    if (refreshMaterialMarket()) changed = true;
-
     if (changed && !away) {
       saveState();
       updateHUD();
@@ -4251,8 +4412,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!document.activeElement?.matches('[data-price-dish]')) renderRestaurantMenu();
         }
         else if (activeMainTab === 'rest' && activeRestTab === 'market') renderMaterialMarket();
-        else if (activeMainTab === 'lab' && lab.phase === 'step' && !lab.stepDraft.heating) renderLab();
-        else if (activeMainTab === 'shop' && activeShopTab === 'vault') renderWorkshop();
+        else if (activeMainTab === 'lab' && lab.phase === 'step') refreshLabStock();
+        else if (activeMainTab === 'shop' && activeShopTab === 'vault') refreshVault();
       }
     } else if (!away && $('drawer').classList.contains('open') && activeMainTab === 'rest' && activeRestTab === 'market' && $('marketCountdown')) {
       $('marketCountdown').textContent = formatMMSS(getMarketTimeLeft().leftSec);
@@ -4270,47 +4431,56 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const s = Math.max(0, Math.floor(sec));
     return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }
-  function getAutoBuyDishes() {
-    const ids = (state.market?.autoBuy?.recipeIds || []).map(String);
-    if (ids.length > 0) return state.dishes.filter(d => ids.includes(String(d.id)));
-    return state.dishes.filter(d => state.menu[d.id]?.active);
+  const wantsAutoBuy = dish => state.menu[dish.id]?.auto !== false;
+  // On sale, ticked in the menu, and with every station it needs.
+  const getAutoBuyDishes = () => getActiveMenuDishes().filter(d => wantsAutoBuy(d) && !missingStations(dishMethods(d)).length);
+  // What this hour's market can add for the ticked dishes: up to a few portions of each, or everything they use.
+  function planRecipeBuy(budget, everything = false) {
+    const need = {}, { portions, itemMax } = D.AUTO_BUY;
+    for (const d of getAutoBuyDishes()) for (const [id, qty] of Object.entries(d.materials || {})) {
+      need[id] = Math.min(itemMax, (need[id] || 0) + (qty || 1) * portions);
+    }
+    const plan = { lines: [], cost: 0, short: false };
+    for (const offer of state.market.offers || []) {
+      if (offer.stock <= 0 || !need[offer.id]) continue;
+      const want = everything ? offer.stock : Math.min(offer.stock, need[offer.id] - (state.vault[offer.id] || 0));
+      if (want <= 0) continue;
+      const qty = Math.min(want, Math.floor((budget - plan.cost) / offer.price));
+      if (qty < want) plan.short = true;
+      if (qty <= 0) continue;
+      plan.lines.push({ offer, qty });
+      plan.cost += qty * offer.price;
+    }
+    return plan;
+  }
+  // Pays for a plan and returns the list of what was bought.
+  function buyPlan({ lines, cost }) {
+    state.gold -= cost;
+    return lines.map(({ offer, qty }) => {
+      offer.stock -= qty;
+      state.vault[offer.id] = (state.vault[offer.id] || 0) + qty;
+      markDiscoveredItem(offer.id);
+      return `${D.ITEMS[offer.id].name}×${qty}`;
+    }).join(_t('、'));
   }
   function runChefMarketAutoBuy() {
-    if (!hasHiredChef() || !state.market?.autoBuy?.enabled) return false;
-    const targets = getAutoBuyDishes();
-    if (!targets.length) return false;
-    const needMap = {};
-    for (const d of targets) {
-      for (const [id, qty] of Object.entries(d.materials || {})) {
-        needMap[id] = Math.min(30, (needMap[id] || 0) + (qty || 1) * 5);
-      }
-    }
-    let spent = 0;
-    const bought = [];
-    for (const offer of state.market.offers || []) {
-      if (offer.stock <= 0 || !needMap[offer.id]) continue;
-      const deficit = needMap[offer.id] - (state.vault[offer.id] || 0);
-      if (deficit <= 0) continue;
-      const buyQty = Math.min(offer.stock, deficit, Math.floor(state.gold / offer.price));
-      if (buyQty <= 0) continue;
-      state.gold -= buyQty * offer.price;
-      offer.stock -= buyQty;
-      state.vault[offer.id] = (state.vault[offer.id] || 0) + buyQty;
-      markDiscoveredItem(offer.id);
-      spent += buyQty * offer.price;
-      bought.push(`${D.ITEMS[offer.id].name}×${buyQty}`);
-    }
-    if (!bought.length) return false;
+    const m = state.market;
+    if (!hasHiredChef() || !(m.autoBudget > 0)) return false;
+    const plan = planRecipeBuy(Math.min(m.autoBudget, state.gold));
+    if (!plan.lines.length) return false;
+    const bought = buyPlan(plan), spent = plan.cost;
+    m.autoBudget -= spent;
+    m.autoSpent = (m.autoSpent || 0) + spent;
     const nowTxt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    state.market.lastAutoLog = _t`最近自动采购（${nowTxt}）：${bought.join(_t('、'))}（共 ${spent} 金币）`;
-    pushEvent(_t`🧑‍🍳 厨师在材料市场自动采购：${bought.join(_t('、'))}（-${spent} 金币）`);
+    m.lastAutoLog = _t`最近自动采购（${nowTxt}）：${bought}（共 ${spent} 金币）`;
+    pushEvent(_t`🧑‍🍳 厨师在材料市场自动采购：${bought}（-${spent} 金币）`);
     return true;
   }
   function refreshMaterialMarket(nowMs = Date.now()) {
     const { hourIdx } = getMarketTimeLeft(nowMs);
-    if (!state.market) state.market = { hourIdx: -1, offers: [], autoBuy: { enabled: false, recipeIds: [] }, lastAutoLog: '' };
+    if (!state.market) state.market = defaultState().market;
     if (state.market.hourIdx === hourIdx && state.market.offers.length >= 10) return false;
-    const pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier < 4);
+    const pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= D.AUTO_BUY.maxTier);
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -4321,7 +4491,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const stock = 3 + Math.floor(Math.random() * 8);
       return { id, price: D.getMerchantSellPrice(id, 2), stock, maxStock: stock };
     });
-    if (hasHiredChef() && state.market.autoBuy?.enabled) runChefMarketAutoBuy();
+    state.market.autoDue = true;   // the next restaurant tick shops, also when an open market page refreshed the goods
+    state.market.autoSpent = 0;
+    state.market.autoBudget = hourIdx >= (state.market.autoFrom || 0) ? Math.floor(state.gold * D.AUTO_BUY.share) : 0;
     return true;
   }
 
@@ -4334,6 +4506,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (activeRestTab === 'staff') renderStaffPane();
     else if (activeRestTab === 'upg') renderRestaurantUpgrades();
     else renderMaterialMarket();
+    pageTop($('tabRest'), activeRestTab);
   }
 
   const spriteThumbPos = sp => {
@@ -4477,7 +4650,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pane.querySelectorAll('[data-s-fire]').forEach(b => {
       b.onclick = () => {
         const idx = Number(b.dataset.sFire), emp = state.staff[idx];
-        if (!emp) return;
+        if (!emp || !tapTwice('fire' + emp.uid, _t`解雇后签约费不退。3 秒内再点一次「解雇」，让 ${emp.name} 离开`)) return;
         state.staff.splice(idx, 1);
         saveState(); renderStaffPane();
         toast(_t`已解雇 ${emp.name}`);
@@ -4505,6 +4678,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   const priceOf = dish => D.getMenuPrice(dish, state.menu[dish.id], state.rep);
+
+  const soldInMarket = dish => Object.keys(dish.materials || {}).every(id => D.ITEMS[id]?.tier <= D.AUTO_BUY.maxTier);
+  const marketCost = dish => Object.entries(dish.materials || {}).reduce((sum, [id, n]) => sum + D.getMerchantSellPrice(id, 2) * n, 0);
 
   function renderRestaurantMenu() {
     const maxAccept = D.getMaxAcceptablePrice(state.rep);
@@ -4568,6 +4744,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                   <span style="font-size:13px;">${COIN}</span>
                   <button class="pill-btn" data-price-top="${d.id}" ${price >= limit ? 'disabled' : ''}>设为最高 ${limit}</button>
                 </div>
+                <button class="auto-buy" role="checkbox" aria-checked="${m.auto !== false}" data-auto-dish="${d.id}" ${m.active ? '' : 'disabled'}><i aria-hidden="true"></i><span>自动购买材料 <small>${!m.active ? _t('没有贩卖，不会买') : !hasHiredChef() ? _t('聘请厨师后生效') : soldInMarket(d) ? _t`市价每份约 ${marketCost(d)} 金币` : _t('有些材料市场不卖')}</small></span></button>
               </div>
             </div>
           `;
@@ -4581,6 +4758,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const id = b.dataset.toggleDish;
         if (!state.menu[id]) state.menu[id] = { active: true, price: 20 };
         else state.menu[id].active = !state.menu[id].active;
+        saveState(); renderRestaurantMenu();
+      };
+    });
+    $('restMenuPane').querySelectorAll('[data-auto-dish]').forEach(b => {
+      b.onclick = () => {
+        const m = state.menu[b.dataset.autoDish];
+        if (!m) return;
+        m.auto = m.auto === false;
         saveState(); renderRestaurantMenu();
       };
     });
@@ -4668,43 +4853,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { leftSec } = getMarketTimeLeft();
     const offers = state.market.offers || [];
     const chefHired = hasHiredChef();
-    const autoCfg = state.market.autoBuy || { enabled: false, recipeIds: [] };
-    const selectedIds = (autoCfg.recipeIds || []).map(String);
-    const targetDishes = getAutoBuyDishes();
-    const neededSet = new Set();
-    for (const d of targetDishes) {
-      for (const id of Object.keys(d.materials || {})) neededSet.add(id);
-    }
+    const neededSet = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {})));
+    const share = Math.round(D.AUTO_BUY.share * 100), portions = D.AUTO_BUY.portions;
 
     let autoCardHtml = '';
     if (!chefHired) {
       autoCardHtml = _t`
         <div class="account-card">
-          <div style="font-size:14px;font-weight:900;color:var(--muted);">🔒 厨师自动采购（未解锁）</div>
-          <div style="font-size:12px;color:var(--muted);line-height:1.5;">在「人才招聘」额外聘请至少 1 位厨师后，可设置按菜谱在每小时市场刷新时自动购买所需食材。</div>
+          <div style="font-size:14px;font-weight:900;color:var(--muted);">🔒 按菜谱采购（未解锁）</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">在「人才招聘」聘请至少 1 位厨师后，可以按菜谱采购，厨师也会给「菜单定价」里打勾的菜自动买材料。</div>
         </div>
       `;
     } else {
-      const dishChips = state.dishes.length
-        ? state.dishes.map(d => {
-            const on = selectedIds.includes(String(d.id));
-            const activeFallback = selectedIds.length === 0 && !!state.menu[d.id]?.active;
-            return `<button class="pill-btn ${on || activeFallback ? 'on' : ''}" data-auto-recipe="${d.id}">${d.isUR ? '🌟 ' : ''}${d.name}${activeFallback ? _t(' (在售)') : ''}</button>`;
-          }).join('')
-        : _t`<span style="font-size:12px;color:var(--muted);">暂无菜谱，请先在「实验」研发或探索 UR 菜谱</span>`;
+      const count = getAutoBuyDishes().length, once = planRecipeBuy(state.gold), all = planRecipeBuy(state.gold, true);
+      const cost = p => p.lines.length ? `${COIN}${p.cost}` : (p.short ? _t('金币不足') : _t('无需购买'));
+      const m = state.market, waits = m.hourIdx < (m.autoFrom || 0);
       autoCardHtml = _t`
         <div class="account-card highlight">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <b>🧑‍🍳 厨师按菜谱自动采购</b>
-            <button class="pill-btn ${autoCfg.enabled ? 'ok' : ''}" id="btnToggleMarketAuto">${autoCfg.enabled ? _t('🤖 自动采购：已开启') : _t('⏸ 自动采购：已关闭')}</button>
+          <b>🧑‍🍳 按菜谱采购 · ${count} 道菜</b>
+          <div class="recipe-buy">
+            <button class="pill-btn amber" id="btnBuyOnce" ${once.lines.length ? '' : 'disabled'}><span>按菜谱采购一次</span><span>${cost(once)}</span></button>
+            <button class="pill-btn amber" id="btnBuyAll" ${all.lines.length ? '' : 'disabled'}><span>按菜谱采购全部</span><span>${cost(all)}</span></button>
           </div>
-          <div style="font-size:12px;color:var(--muted);">${selectedIds.length ? _t`已指定 ${selectedIds.length} 道菜谱（每刷新自动补至 5 份库存）` : _t('未指定时默认跟随全部「贩卖中」菜谱自动补货')}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">${dishChips}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${selectedIds.length ? _t('<button class="pill-btn" id="btnAutoAllActive">跟随全部在售</button>') : ''}
-            <button class="pill-btn amber" id="btnRunAutoBuyNow">🛒 立即按菜谱采购一次</button>
-          </div>
-          ${state.market.lastAutoLog ? `<div style="font-size:12px;color:#bdf2c5;">${state.market.lastAutoLog}</div>` : ''}
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">一次：每道菜补到 ${portions} 份。全部：买光本轮市场里这些菜要用的材料。只算贩卖中并在「菜单定价」打勾的菜。</div>
+          ${once.short || all.short ? _t('<div style="font-size:12px;color:#ffbd6b;">金币不够买齐，会买到金币用完为止</div>') : ''}
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">${waits ? _t('自动采购从下个整点开始') : _t`自动采购本小时已花 ${m.autoSpent || 0}，还可花 ${m.autoBudget || 0}`}（每小时最多用 ${share}% 的金币）</div>
+          ${m.lastAutoLog ? `<div style="font-size:12px;color:#bdf2c5;">${m.lastAutoLog}</div>` : ''}
         </div>
       `;
     }
@@ -4741,38 +4915,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="card-list">${offerRows}</div>
     `;
 
-    if ($('btnToggleMarketAuto')) {
-      $('btnToggleMarketAuto').onclick = () => {
-        state.market.autoBuy.enabled = !state.market.autoBuy.enabled;
-        if (state.market.autoBuy.enabled) runChefMarketAutoBuy();
+    for (const [id, everything] of [['btnBuyOnce', false], ['btnBuyAll', true]]) {
+      if ($(id)) $(id).onclick = () => {
+        const plan = planRecipeBuy(state.gold, everything);
+        if (!plan.lines.length) return;
+        const bought = buyPlan(plan);
+        cue('coin');
         saveState(); updateHUD(); renderMaterialMarket();
+        toast(_t`购入 ${bought}，花费 ${plan.cost} 金币`);
       };
     }
-    if ($('btnAutoAllActive')) {
-      $('btnAutoAllActive').onclick = () => {
-        state.market.autoBuy.recipeIds = [];
-        saveState(); renderMaterialMarket();
-      };
-    }
-    if ($('btnRunAutoBuyNow')) {
-      $('btnRunAutoBuyNow').onclick = () => {
-        if (!state.market.autoBuy.enabled) state.market.autoBuy.enabled = true;
-        const ok = runChefMarketAutoBuy();
-        saveState(); updateHUD(); renderMaterialMarket();
-        toast(ok ? _t('厨师已完成本轮按菜谱采购！') : _t('当前无需采购（库存充足、市场无货或金币不足）'));
-      };
-    }
-    pane.querySelectorAll('[data-auto-recipe]').forEach(b => {
-      b.onclick = () => {
-        const id = String(b.dataset.autoRecipe);
-        const list = state.market.autoBuy.recipeIds.map(String);
-        const idx = list.indexOf(id);
-        if (idx >= 0) list.splice(idx, 1);
-        else list.push(id);
-        state.market.autoBuy.recipeIds = list;
-        saveState(); renderMaterialMarket();
-      };
-    });
     pane.querySelectorAll('[data-mkt-buy]').forEach(b => {
       b.onclick = () => {
         const m = offers[Number(b.dataset.mktBuy)];
@@ -4824,6 +4976,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // ---- Total Codex & Daily Quests ----
+  const hasFurniture = f => (state.furnitureInv[f.id] || 0) > 0 || [...state.layout, ...(state.front?.items || [])].some(n => n.id === f.id);
   function renderCodex() {
     const body = $('codexBody');
     const allItems = Object.entries(D.ITEMS);
@@ -4832,7 +4985,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { id: 'items',     name: _t('素材'),   n: `${state.discoveredItems.length}/${allItems.length}` },
       { id: 'ur',        name: _t('UR菜谱'), n: `${state.urUnlocked.length}/${D.UR_RECIPES.length}` },
       { id: 'utensils',  name: _t('厨具'),   n: `${state.unlockedUtensils.length}/${D.UTENSILS.length}` },
-      { id: 'furniture', name: _t('家具'),   n: `${Object.keys(state.furnitureInv).length + state.layout.length}/${D.FURNITURE.length}` },
+      { id: 'furniture', name: _t('家具'),   n: `${D.FURNITURE.filter(hasFurniture).length}/${D.FURNITURE.length}` },
       { id: 'merchants', name: _t('旅商'),   n: `${state.discoveredMerchants.length}/${D.MERCHANT_TYPES.length}` }
     ];
     let gridHtml = '';
@@ -4853,7 +5006,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }).join('');
     } else if (activeCodexTab === 'furniture') {
       gridHtml = D.FURNITURE.map(f => {
-        const ok = (state.furnitureInv[f.id] || 0) > 0 || state.layout.some(n => n.id === f.id);
+        const ok = hasFurniture(f);
         return `<div class="codex-cell ${ok ? '' : 'locked'}"><div>${furnitureIcon(f)} <b>${ok ? f.name : _t('未制作家具')}</b></div><div style="color:var(--muted)">${f.bonusText}</div></div>`;
       }).join('');
     } else {
@@ -4864,13 +5017,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     body.innerHTML = `
-      <div class="subtabs" style="flex-wrap:wrap;">
+      <div class="subtabs page-top" style="flex-wrap:wrap;">
         ${tabs.map(t => `<button class="subtab-btn ${activeCodexTab === t.id ? 'active' : ''}" data-ctab="${t.id}" style="flex:1 1 30%;font-size:12px;"><span class="tab-name">${t.name}</span><small class="tab-count">${t.n}</small></button>`).join('')}
       </div>
       <div class="codex-grid">${gridHtml}</div>
     `;
     body.querySelectorAll('[data-ctab]').forEach(b => {
-      b.onclick = () => { activeCodexTab = b.dataset.ctab; renderCodex(); };
+      b.onclick = () => { activeCodexTab = b.dataset.ctab; renderCodex(); pageTop($('tabCodex')); };
     });
   }
 
@@ -5238,8 +5391,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintDraftBar();
     if (!editMode || pull?.live) return;      // redrawing the card under the finger would end the touch on iPhone
     $('buildTabs').innerHTML = BUILD_TABS.map(([id, name]) => `<button class="subtab-btn ${buildTab === id ? 'active' : ''}" data-build="${id}">${name}</button>`).join('');
-    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; $('buildBody').scrollTop = 0; renderBuild(); }; });
+    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; renderBuild(); }; });
     const body = $('buildBody'), info = $('buildInfo');
+    pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
       const usedOut = id => (f.items || []).filter(n => n.id === id).length;
@@ -5353,6 +5507,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('app').classList.toggle('building', on);
     $('buildPanel').hidden = !on;
     renderBuild();
+    pageTop($('buildBody'));
   }
   $('draftPut').onclick = placeDraft;
   $('draftTurn').onclick = () => {
@@ -5453,24 +5608,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.seenAt = gone > 3 ? now : state.seenAt + gone * 1000;
     if (gone <= 3) { stepStaffMinutes(now); for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(gone > 1); } return; }
     const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
-    const before = { gold: state.gold, rep: state.rep };
+    const before = { gold: state.gold, rep: state.rep, round: state.market?.hourIdx, spent: state.market?.autoSpent || 0 };
     let served = 0;
     away = true;
     try {
-      stepStaffMinutes(now);
       regainEnergy(counted);
-      for (let n = Math.floor(long ? counted * rate : counted); n > 0; n--) {
+      // Shifts and wages pass along with the guests, so the hours' income can pay the hours' wages.
+      const ticks = Math.floor(long ? counted * rate : counted), from = now - counted * 1000;
+      awayStaff = { left: [], owed: new Set() };
+      if (state.lastStaffMin) state.lastStaffMin = Math.max(state.lastStaffMin, Math.floor(from / 60000));
+      for (let n = ticks; n > 0; n--) {
+        stepStaffMinutes(now - (n - 1) / ticks * counted * 1000);
         const eating = state.seats.map(x => x?.phase === 'eating');
         stepRestaurantTick();
         state.seats.forEach((x, i) => { if (eating[i] && !x) served++; });
       }
     } finally { away = false; }
     state.seats.forEach(x => { if (x) x.arrived = x.phase !== 'entering'; });
+    const staffNews = [...awayStaff.left];
+    const owed = [...awayStaff.owed].filter(name => state.staff.some(e => e.name === name));
+    if (owed.length) staffNews.push(_t`⚠️ 金币不够，拖欠过 ${owed.join(_t('、'))} 的日薪，忠诚下降`);
+    staffNews.forEach(pushEvent);
     saveState(); updateHUD();
     if (!long) return;
+    const shopped = (state.market.autoSpent || 0) - (state.market.hourIdx === before.round ? before.spent : 0);
     const sign = n => (n < 0 ? '−' : '+') + Math.abs(n);
     $('awayText').innerHTML = _t`<b>你离开了 ${spell(gone)}</b><p>接待 ${served} 位客人</p><p>${COIN}${sign(state.gold - before.gold)} · 名声 ${sign(state.rep - before.rep)}</p>`
+      + (shopped ? _t`<p>其中自动采购花了 ${shopped} 金币</p>` : '')
       + (served ? '' : _t('<p>没有客人用餐。检查菜单、食材和器皿。</p>')) + (gone > counted ? _t`<small>最多计算 ${maxHours} 小时</small>` : '');
+    if (staffNews.length) $('awayText').innerHTML += staffNews.map(x => `<p class="away-staff">${x}</p>`).join('');
     $('awayCard').hidden = false;
     window.RIFT_SOCIAL?.note(_t('🌙 离店营业结算'), _t`离开 ${spell(gone)}，接待 ${served} 位客人，金币 ${sign(state.gold - before.gold)}，名声 ${sign(state.rep - before.rep)}。`);
   }
@@ -5503,7 +5669,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       saveState(); updateHUD();
     },
-    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
+    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 100}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (['capture', 'burst'].includes(mode)) { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
@@ -5666,6 +5832,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     plotIndex = i; farmPick = '';
     farmTab = farmChoices('need').length ? 'need' : 'plant';
     drawFarm();
+    pageTop($('farmList'));
   }
   function dismissFarm() { plotIndex = -1; $('farmSheet').hidden = true; $('farmPlots').inert = false; }
   $('farmSheet').onclick = e => { if (e.target === $('farmSheet')) dismissFarm(); };
@@ -5759,6 +5926,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnModeMap').classList.toggle('active', field || m === 'ar');
     $('advView').style.display = field ? 'flex' : 'none';
     if (field) adventure.open(m === 'hub'); else adventure.close();
+    if (m === 'hub') pageTop($('missions'));
     $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
     $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
     const keys = SCENE_KEYS[m] || SCENE_KEYS.explore;
@@ -5835,6 +6003,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (tab === 'codex') renderCodex();
     if (tab === 'daily') renderDaily();
     if (tab === 'explore') renderExploreLicense();
+    pageTop($('tab' + tab[0].toUpperCase() + tab.slice(1)));
   }
 
   $('scan4').onclick = () => specialScan(4);
@@ -5853,21 +6022,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
     toast(_t('已出发巡航！扫描次元洞、旅商或遗迹'));
   };
+  const isSupply = it => boxDef(it.id)?.kind === 'sup';
   function finishReturnCruise() {
-    for (const b of state.boxes) b.length = 0;
+    // Supplies are for the field and cannot be teleported, so they wait in the box for the next cruise.
+    const waiting = state.staging.filter(isSupply);
+    for (const b of state.boxes) b.splice(0, b.length, ...b.filter(isSupply));
     state.staging = [];
-    riftHoles = []; lockedHoleId = null;
-    if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
+    for (const st of waiting) addLoot(st.id, st.count || 1);
     if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true;
+    // Whatever was going on out there ends with the cruise: an attack, a capture, a card.
     state.cruiseActive = false;
-    mode = 'idle';
+    state.ambush = null;
+    burstTap = null;
+    restoreExploration();
     saveState(); updateHUD();
     setMainMode('rest');
     toast(_t('已返航回餐厅，未传送的收纳箱物资已清空。'));
   }
   if ($('btnReturnCruise')) $('btnReturnCruise').onclick = () => {
     if (adventure.busy()) { toast(_t('先打完这一场')); return; }
-    const count = activeItems().length + state.staging.length;
+    const count = [...activeItems(), ...state.staging].filter(it => !isSupply(it)).length;
     if (!count) return finishReturnCruise();
     if ($('cruiseReturnMsg')) $('cruiseReturnMsg').textContent = _t`收纳箱还有 ${count} 格未传送物资，直接返航将全部清空！`;
     if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = false;
@@ -5898,6 +6072,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   $('btnReset').onclick = () => {
     if (!confirm(_t('确认重置游戏进度？（本机账户 UID 保留）'))) return;
+    if (!backupHere('reset')) return;
+    markPlayed();
     state = defaultState(); restoreExploration(); adventure.restore(); setMainMode('rest'); selectedUid = null; lab = resetLabState();
     saveState(); updateHUD(); renderBag(); renderWorkshop(); toast(_t('已重置游戏进度'));
   };
@@ -5927,6 +6103,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('active', b.dataset.atab === activeAccountTab));
     $('accountModal').classList.add('open');
     renderAccountModal();
+    pageTop($('accountBody'));
   }
   function closeAccountModal() {
     $('accountModal').classList.remove('open');
@@ -5971,7 +6148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       function bind(id, grant) {
         $(id).onclick = () => {
           if (localAccount.gmEnabled !== true) return;
-          cue('loot'); const message = grant();
+          cue('loot'); const message = grant(); markPlayed();
           saveState();
           updateHUD();
           toast(message);
@@ -5998,6 +6175,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderAccountModal() {
     const body = $('accountBody');
     if (!body) return;
+    pageTop(body, activeAccountTab);
     if (activeAccountTab === 'feedback') return window.BistroAudio.settings(body);
     if (activeAccountTab === 'gm' && GM_ON) return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
@@ -6068,6 +6246,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           ${cloud?.user ? `<button class="pill-btn danger" id="btnGoogleSignOut">${_t('🚪 退出登录')}</button>` : ''}
         </div>
       </div>
+      <div class="account-card" id="backupCard">
+        <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('🗂 存档备份')}</div>
+        <div style="font-size:12px;color:var(--muted);">${_t('进度被换掉之前，会自动在这台设备留一份备份。导出的文件可以自己保管。')}</div>
+        ${backups().map(b => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;">
+          <span style="flex:1;min-width:150px;line-height:1.5;"><b>${backupName(b)}</b><br>${new Date(b.at).toLocaleString()}${b.why === 'broken' ? '' : ` · 💰 ${Number(b.gold) || 0} · ⭐ ${Number(b.rep) || 0} · Lv.${Number(b.lv) || 1}`}</span>
+          ${b.why === 'broken' ? '' : `<button class="pill-btn ok" data-backup="${b.id}">${_t('恢复')}</button>`}
+          <button class="pill-btn" data-backup-file="${b.id}">${_t('导出')}</button>
+        </div>`).join('')}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="pill-btn amber" id="btnExportSave">${_t('💾 导出现在的进度')}</button>
+          <button class="pill-btn" id="btnImportSave">${_t('📂 导入存档恢复')}</button>
+        </div>
+      </div>
       <div class="account-card gm-only">
         <div class="platform-badge ok">${_t('🟢 本地存档与显示设置')}</div>
         <div class="uid-row">
@@ -6076,37 +6267,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div style="font-size:12px;color:var(--muted);">${_t`创建日期：${createdLabel} · 重置游戏进度不会改变本机 UID`}<br>${screenFit.text}</div>
         <button class="pill-btn" id="btnFit">${_t`底部补满：${screenFit.on ? _t('开') : _t('关')}`}</button>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="pill-btn amber" id="btnExportSave">${_t('💾 导出本地存档')}</button>
-          <button class="pill-btn" id="btnImportSave">${_t('📂 导入存档恢复')}</button>
-        </div>
       </div>
     `;
     const cloudBox = $('cloudSyncInner');
     if (pendingCloudConflict && cloud?.user) {
       const cSum = pendingCloudConflict.summary || {};
       const cTime = pendingCloudConflict.updatedAt ? new Date(pendingCloudConflict.updatedAt).toLocaleString() : _t('未知时间');
+      const cloudDevice = DEVICES.includes(pendingCloudConflict.device) ? pendingCloudConflict.device + ' · ' : '';
       cloudBox.innerHTML = `
-        <div style="font-size:13px;color:#ffd49d;">${_t('这个 Google 账户里已经有游戏进度。请选择要保留哪一份：')}</div>
+        <div style="font-size:13px;color:#ffd49d;">${_t('账户里和这台设备上的进度不一样。请选择要继续玩哪一份：')}</div>
         <div style="font-size:12px;color:var(--text);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;line-height:1.6;">
-          <div>${_t`☁️ <b>账户里的进度</b>（${cTime}）：💰 ${cSum.gold ?? 0} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
+          <div>${_t`☁️ <b>账户里的进度</b>（${cloudDevice}${cTime}）：💰 ${cSum.gold ?? 0} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
           <div>${_t`📱 <b>这台设备的进度</b>：💰 ${state.gold || 0} · ⭐ ${state.rep || 0} · Lv.${state.exploreLv || 1}`}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="pill-btn ok" id="btnUseCloudSave">${_t('☁️ 用账户里的进度')}</button>
           <button class="pill-btn amber" id="btnKeepLocalSave">${_t('📱 用这台设备的进度')}</button>
         </div>
+        <div style="font-size:12px;color:var(--muted);">${_t('没选的那份会留在下面的「存档备份」，随时可以换回来。选好之前，进度只存在这台设备。')}</div>
       `;
-      $('btnUseCloudSave').onclick = () => {
-        const picked = pendingCloudConflict;
-        pendingCloudConflict = null;
-        applyCloudState(picked);
-      };
+      $('btnUseCloudSave').onclick = () => applyCloudState(pendingCloudConflict, true);
       $('btnKeepLocalSave').onclick = async () => {
-        pendingCloudConflict = null;
+        const other = pendingCloudConflict, sum = other.summary || {};
+        if (!keepBackup('choice', 'cloud', copyOf(other.state, { gold: sum.gold, rep: sum.rep, lv: sum.exploreLv })) && !confirm(NO_ROOM())) return;
         try {
-          await cloud.pushSave(cloudPayload());
-          toast(_t('已将这台设备的进度存入你的游戏账户'));
+          const done = await syncNow(other);
+          toast(done === 'push' ? _t('已将这台设备的进度存入你的游戏账户') : _t('账户里的进度刚刚又更新了，请再选一次'));
         } catch (err) {
           toast(_t('同步失败：') + (err?.message || _t('请稍后重试')));
         }
@@ -6121,12 +6307,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="font-size:12px;color:var(--muted);">☁️ ${statusTxt}</div>
       `;
       $('btnGoogleSignOut').onclick = async () => {
+        if (sync.played) await syncNow().catch(() => null);
+        if (leaving) return;
         await cloud.signOut();
         localAccount.googleLinked = false;
         localAccount.googleEmail = null;
         saveLocalAccount();
         pendingCloudConflict = null;
-        syncedUid = null;
+        seenUid = settledUid = null;
         updateCoverAccountUI();
         toast(_t('已退出登录，继续以游客身份游玩'));
         renderAccountModal();
@@ -6144,7 +6332,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         try {
           const user = await window.RiftCloud.signIn();
-          if (user) { await handlePostGoogleSignIn(false); openLangPrompt(); }
+          if (user) { await handlePostGoogleSignIn(); openLangPrompt(); }
         } catch (err) {
           if (err?.code !== 'auth/popup-closed-by-user') {
             toast(_t('Google 登录失败：') + (err?.message || err?.code || _t('请检查弹窗权限')));
@@ -6163,42 +6351,83 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const val = ($('accNicknameInput').value || '').trim();
       if (!val) { toast(_t('昵称不能为空')); return; }
       localAccount.nickname = val;
-      saveLocalAccount();
+      saveLocalAccount(); markPlayed(); saveState();
       toast(_t('已更新店长昵称：') + val);
     };
-    $('btnExportSave').onclick = () => {
-      const payload = { version: 6.1, account: localAccount, state, map: adventure.dump() };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `rift-bistro-save-${localAccount.uid}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-      toast(_t('已导出本地存档 JSON'));
-    };
+    $('btnExportSave').onclick = () => saveFile({ version: 6.1, account: localAccount, state, map: adventure.dump() });
+    body.querySelectorAll('[data-backup]').forEach(b => { b.onclick = () => restoreBackup(b.dataset.backup); });
+    body.querySelectorAll('[data-backup-file]').forEach(b => {
+      b.onclick = () => { const one = backups().find(x => x.id === b.dataset.backupFile); if (one) saveFile(one.why === 'broken' ? one.data : { version: 6.1, state: JSON.parse(one.data) }); };
+    });
     $('btnImportSave').onclick = () => $('importSaveInput').click();
   }
 
-  let pendingCloudConflict = null;
-  // The lit map has its own storage key, so it travels inside the cloud save and is taken out again.
-  const cloudPayload = () => ({ account: localAccount, state: { ...state, map: adventure.dump() }, shop: window.RIFT_SOCIAL?.card() || null });
-  function applyCloudState(cloudData) {
-    if (!cloudData?.state) return;
-    const uid = window.RiftCloud?.user?.uid;
-    if (uid) writeSync(uid, cloudData.updatedAt || Date.now());
+  // On iPhone the installed app cannot download a file, so the share sheet offers "Save to Files".
+  async function saveFile(content) {
+    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2), name = `rift-bistro-save-${new Date().toISOString().slice(0, 10)}.json`;
+    if (isIOS && navigator.canShare) {
+      const file = new File([text], name, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); toast(_t('已导出存档')); return; } catch (err) { if (err?.name === 'AbortError') return; }
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    toast(_t('已导出存档'));
+  }
+  const NO_ROOM = () => _t('这台设备的空间不够，无法先留备份。仍要继续吗？被换掉的进度会找不回来。');
+  const backupName = b => ({
+    cloud: _t('没选的账户进度'), device: _t('没选的这台设备进度'), newer: _t('更新成其他设备的进度之前'), idle: _t('另一台设备挂机时的进度'), import: _t('导入文件之前'),
+    restore: _t('恢复备份之前'), reset: _t('重置之前'), broken: _t('读不出来的存档')
+  })[b.why] || _t('存档备份');
+  const fullState = () => ({ ...state, map: adventure.dump() });
+  // Before the player replaces what is here. False when they decide to stop.
+  const backupHere = why => keepBackup('choice', why, copyOf(fullState())) || confirm(NO_ROOM());
+  // Puts another save in place and starts the game again with it. note goes into the sync record.
+  function switchSave(full, note) {
+    const { map, ...next } = full;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+    Object.assign(sync, note); keepSync();
+    leaving = true;
+    adventure.leave(map);
+    setTimeout(() => location.reload(), 450);
+  }
+  function restoreBackup(id) {
+    const one = backups().find(b => b.id === id);
+    if (!one || !confirm(_t('恢复这份备份？现在的进度会先留一份备份。'))) return;
     try {
-      const { map, ...next } = cloudData.state;
-      localStorage.setItem(SAVE_KEY, JSON.stringify(next));
-      leaving = true;
-      adventure.leave(map);
+      const full = JSON.parse(one.data);
+      if (!backupHere('restore')) return;
+      switchSave({ ...full, seenAt: Date.now() }, { played: true });    // an old copy earns nothing for its age
+      toast(_t('已恢复备份，正在刷新界面…'));
+    } catch { toast(_t('恢复备份失败')); }
+  }
+
+  let pendingCloudConflict = null;
+  const DEVICES = ['iPhone / iPad', 'Android', 'Windows', 'Mac'];
+  const thisDevice = isIOS ? DEVICES[0] : isAndroid ? DEVICES[1] : /Windows/.test(ua) ? DEVICES[2] : /Mac/.test(ua) ? DEVICES[3] : '';
+  // The lit map has its own storage key, so it travels inside the cloud save and is taken out again.
+  const cloudPayload = () => ({ account: localAccount, state: fullState(), shop: window.RIFT_SOCIAL?.card() || null, device: thisDevice });
+  // chosen: the player picked the account copy. Otherwise it follows by itself, and only when a backup could be kept.
+  function applyCloudState(cloudData, chosen = false) {
+    if (!cloudData?.state) return false;
+    const uid = window.RiftCloud?.user?.uid;
+    if (chosen ? !backupHere('device') : (sync.uid || sync.played) && !keepBackup('auto', 'newer', copyOf(fullState()))) return false;
+    try {
+      switchSave(cloudData.state, uid ? { uid, at: cloudData.updatedAt || 0, line: cloudData.line || null, play: cloudData.play || null, played: false, trying: [] } : {});
+      pendingCloudConflict = null;
       if (cloudData.account?.nickname) {
         localAccount.nickname = cloudData.account.nickname;
         saveLocalAccount();
       }
-      toast(_t('已从云端恢复存档，正在刷新界面…'));
-      setTimeout(() => location.reload(), 450);
+      toast(chosen || !sync.uid ? _t('已从云端恢复存档，正在刷新界面…') : _t('已载入你在其他设备上的最新进度'));
+      return true;
     } catch {
       toast(_t('恢复云端存档失败'));
+      return false;
     }
   }
   function updateCoverAccountUI() {
@@ -6210,64 +6439,124 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (u) {
       btn.classList.add('linked');
       btn.textContent = _t`✅ ${u.displayName || u.email || _t('Google 游戏账户')} · 已登录`;
-      sub.textContent = _t('进度自动同步 · 点击管理账户');
+      sub.textContent = pendingCloudConflict ? _t('有两份不同的进度 · 点击选择要玩哪一份') : _t('进度自动同步 · 点击管理账户');
     } else {
       btn.classList.remove('linked');
       btn.textContent = _t('G 使用 Google 登录');
       sub.textContent = _t('游客进度只保存在这台设备 · 登录后自动同步');
     }
   }
-  // Which account copy this device last matched. A newer copy in the account means another
-  // device played since, so it loads by itself. A first sign-in with progress on both sides asks once.
-  let syncedUid = null;
-  const syncKey = uid => 'rift_sync_' + uid;
-  const readSync = uid => { try { return JSON.parse(localStorage.getItem(syncKey(uid)) || 'null'); } catch { return null; } };
-  const writeSync = (uid, at) => { try { localStorage.setItem(syncKey(uid), JSON.stringify({ at })); } catch {} };
-  window.addEventListener('rift-cloud-pushed', e => { if (e.detail?.uid) writeSync(e.detail.uid, e.detail.at); });
-  async function syncAccount(openOnConflict) {
-    const cloud = window.RiftCloud;
-    const uid = cloud?.user?.uid;
-    if (!uid || syncedUid === uid) return;
-    syncedUid = uid;
-    const cloudData = await cloud.pullSave();
-    if (!cloudData) {
-      await cloud.pushSave(cloudPayload());
-      toast(_t('🎉 已创建 Google 游戏账户，进度会自动同步！'));
-      return;
-    }
-    const mark = readSync(uid);
-    if (mark && (cloudData.updatedAt || 0) <= (mark.at || 0) + 1000) { cloud.schedulePush(cloudPayload); return; }
-    if (mark) { toast(_t('已载入你在其他设备上的最新进度')); writeSync(uid, cloudData.updatedAt || Date.now()); applyCloudState(cloudData); return; }
-    pendingCloudConflict = cloudData;
-    if (openOnConflict || !$('accountModal').classList.contains('open')) openAccountModal('account');
+  // ---- Syncing with the account. Progress that holds something the player did is never replaced without asking.
+  let seenUid = null, settledUid = null, syncing = null, syncTimer = null, lastTry = 0;
+  const entered = () => !!$('coverScreen')?.classList.contains('hidden');
+  // What to do with the account copy: 'push' ours over it, 'load' it, 'ask' the player, or 'keep' both as they are.
+  function judgeCopy(copy, uid, idle) {
+    if (!copy) return 'push';
+    const own = sync.uid === uid, stamped = !!copy.rev && copy.revAt === copy.updatedAt;
+    if (own && copy.updatedAt === sync.at) return sync.played || idle ? 'push' : 'keep';   // nobody wrote since
+    if (stamped && sync.trying.includes(copy.rev)) return 'push';               // our own write, only its answer got lost
+    // kin: every write since then was made on top of the copy we had. Older game versions write blindly and break this.
+    const kin = own && stamped && !!copy.line && copy.line === sync.line;
+    if (!sync.played) return !own || kin ? 'load' : 'ask';
+    return kin && !!sync.play && copy.play === sync.play ? 'push' : 'ask';      // the other device only idled
   }
-  async function handlePostGoogleSignIn(openOnConflict = false) {
+  function readCopy(copy) {
+    let full = null;
+    try { full = JSON.parse(copy.stateJson); } catch {}
+    if (!full || typeof full !== 'object') throw new Error(_t('账户里的进度读不出来，已停止同步以免盖掉它'));
+    return { ...copy, state: full, summary: copy.summary || { gold: full.gold, rep: full.rep, exploreLv: full.exploreLv } };
+  }
+  // over: the account copy the player decided to replace.
+  // idle: also send what the diner earned by itself. A mere look, on opening or coming back, leaves the account copy alone.
+  function syncNow(over = null, idle = false) {
+    return syncing ??= exchangeSave(over, idle).finally(() => { syncing = null; });
+  }
+  async function exchangeSave(over, idle) {
+    const cloud = window.RiftCloud, uid = cloud?.user?.uid;
+    if (!uid || leaving || otherTab || (pendingCloudConflict && !over)) return null;
+    lastTry = Date.now();
+    const rev = newId(), before = plays, mail = [...(state.social?.seen || [])];
+    sync.trying = [...sync.trying, rev].slice(-5); keepSync();
+    const out = await cloud.exchange({ ...cloudPayload(), rev, played: sync.played || !!over },
+      copy => leaving || otherTab ? 'stop' : over && copy?.updatedAt === over.updatedAt ? 'push' : judgeCopy(copy, uid, idle));
+    if (!out || out.verdict === 'stop' || leaving || otherTab || cloud.user?.uid !== uid) return null;
+    const { verdict, copy, old } = out;
+    if (verdict === 'keep') { sync.trying = []; keepSync(); settle(uid, mail); return 'keep'; }
+    if (verdict === 'push') {
+      // What another device earned while standing open gives way to what the player did here.
+      if (old && !over && old.updatedAt !== sync.at && !sync.trying.includes(old.rev)) keepBackup('auto', 'idle', { gold: old.summary?.gold, rep: old.summary?.rep, lv: old.summary?.exploreLv, data: old.stateJson });
+      Object.assign(sync, { uid, at: copy.updatedAt, line: copy.line, play: copy.play, played: plays !== before, trying: [] }); keepSync();
+      settle(uid, mail);
+      if (out.created) toast(_t('🎉 已创建 Google 游戏账户，进度会自动同步！'));
+      return 'push';
+    }
+    const cloudData = readCopy(copy);
+    if (verdict === 'load' && applyCloudState(cloudData)) return 'load';
+    pendingCloudConflict = cloudData;
+    updateCoverAccountUI();
+    askWhichSave();
+    return 'ask';
+  }
+  // mail: the messages that the account copy holds by now.
+  function settle(uid, mail) {
+    pendingCloudConflict = null; settledUid = uid;
+    updateCoverAccountUI();
+    window.dispatchEvent(new CustomEvent('rift-save-synced', { detail: { mail } }));
+  }
+  // The question waits for the end of a fight.
+  function askWhichSave() {
+    if (!pendingCloudConflict || leaving) return;
+    if (['capture', 'burst'].includes(mode) || adventure.busy()) { setTimeout(askWhichSave, 3000); return; }
+    openAccountModal('account');
+  }
+  function queueSync() {
+    if (syncTimer || pendingCloudConflict || !window.RiftCloud?.user || !entered()) return;
+    syncTimer = setTimeout(() => { syncTimer = null; syncNow(null, true).catch(() => null); }, Math.max(2500, 45000 - (Date.now() - lastTry)));
+  }
+  async function handlePostGoogleSignIn() {
     const cloud = window.RiftCloud;
     if (!cloud?.user) return;
+    seenUid = cloud.user.uid;
     localAccount.googleLinked = true;
     localAccount.googleEmail = cloud.user.email || null;
     saveLocalAccount();
     updateCoverAccountUI();
     try {
-      await syncAccount(openOnConflict);
+      if (settledUid !== seenUid) await syncNow();
     } catch (err) {
-      syncedUid = null;
       toast(_t('读取游戏账户进度失败：') + (err?.message || _t('请稍后重试')));
     }
     if ($('accountModal').classList.contains('open')) renderAccountModal();
   }
   window.addEventListener('rift-cloud-change', () => {
     const cloud = window.RiftCloud;
-    if (cloud?.user) {
-      localAccount.googleLinked = true;
-      localAccount.googleEmail = cloud.user.email || null;
-      saveLocalAccount();
-    }
     updateCoverAccountUI();
-    if (cloud?.user && syncedUid !== cloud.user.uid) handlePostGoogleSignIn(false);
-    if ($('accountModal').classList.contains('open')) renderAccountModal();
+    if (cloud?.user && seenUid !== cloud.user.uid) handlePostGoogleSignIn();
+    if ($('accountModal').classList.contains('open') && document.activeElement?.id !== 'accNicknameInput') renderAccountModal();
   });
-  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn(true).then(openLangPrompt));
+  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn().then(openLangPrompt));
+  window.addEventListener('online', () => { syncNow().catch(() => null); });
+  // Leaving sends the last progress, coming back first looks for a newer copy.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (sync.played) { saveState(); syncNow().catch(() => null); } return; }
+    if (otherTab) { location.reload(); return; }
+    if (pendingCloudConflict) askWhichSave(); else syncNow().catch(() => null);
+  });
+  // Only the diner itself counts as playing, not the cover and the settings.
+  for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, e => {
+    if (leaving || otherTab || !entered() || e.target?.closest?.('#accountModal,#langModal,#helpModal')) return;
+    markPlayed();
+  }, true);
+
+  // The same game open twice in one browser shares one save. The window opened last keeps it, the other stops saving.
+  function giveWay() {
+    if (otherTab || leaving) return;
+    otherTab = true;
+    adventure.leave();
+    toast(_t('游戏已在另一个窗口打开，这里先停下。回到这个窗口会重新载入。'));
+  }
+  window.addEventListener('storage', e => { if (e.key === TAB_KEY && e.newValue && e.newValue !== TAB) giveWay(); });
+  window.addEventListener('focus', () => { if (otherTab) location.reload(); });
 
   $('btnAccount').onclick = () => openAccountModal();
   $('closeAccount').onclick = closeAccountModal;
@@ -6288,11 +6577,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const parsed = JSON.parse(String(reader.result || '{}'));
         const nextState = parsed.state || parsed;
         if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
-        state = normalizeExplore(Object.assign(defaultState(), nextState)); rescueFrontItems(state); restoreExploration();
-        adventure.restore(parsed.map); setMainMode('rest');
+        const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
+        if (!confirm(_t('用这个文件换掉现在的进度？现在的进度会先留一份备份。')) || !backupHere('import')) return;
+        markPlayed();
+        state = ready; rescueFrontItems(state); restoreExploration();
+        adventure.restore(map); setMainMode('rest');
         state.seenAt = Date.now();                        // an old file earns nothing for its age
         saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
         toast(_t('已成功导入存档！'));
+        renderAccountModal();
       } catch {
         toast(_t('存档文件格式无效'));
       }
@@ -6322,6 +6615,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     render();
     modal.classList.add('open');
+    pageTop(body);
   }
   if ($('closeBossLook')) $('closeBossLook').onclick = () => { state.bossPicked = true; saveState(); $('bossLookModal').classList.remove('open'); };
   if ($('confirmBossLook')) $('confirmBossLook').onclick = () => {
@@ -6378,6 +6672,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   }
   $('btnEnterGame').onclick = () => {
+    if (pendingCloudConflict) { openAccountModal('account'); return; }        // choose first, or play on the wrong one
+    if (Date.now() - lastTry > 5000) syncNow().catch(() => null);
     window.BistroAudio.enter();
     $('coverScreen').classList.add('hidden');
     if (typeof stopCoverAnim === 'function') stopCoverAnim();
@@ -6398,7 +6694,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       try {
         const user = await window.RiftCloud.signIn();
-        if (user) { await handlePostGoogleSignIn(true); openLangPrompt(); }
+        if (user) { await handlePostGoogleSignIn(); openLangPrompt(); }
       } catch (err) {
         if (err?.code !== 'auth/popup-closed-by-user') {
           toast(_t('Google 登录失败：') + (err?.message || err?.code || _t('请检查弹窗权限')));
@@ -6410,7 +6706,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue,
+    D, COIN, toast, cue, pageTop,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },
@@ -6418,6 +6714,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     account: () => localAccount,
     activeDishes: getActiveMenuDishes,
     save: saveState,
+    touch: markPlayed,
+    // False while it is open which progress this device goes on with.
+    get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {

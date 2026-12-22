@@ -32,6 +32,7 @@ function boot() {
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
   }
+  delete db.rift_tab_v1;   // these games share one save; the check for a second window is in cloud.cjs
   return { ...c.game, game:c.game, get, c, roll: n => vm.runInContext('Math.random = () => '+ n,c) };
 }
 const {game:g,state:s,get,c,roll,D}=boot();
@@ -105,6 +106,8 @@ get('scanGo').onclick();
 assert.equal(s.gold,0);
 roll(.46);g.enterRiftHole(g.holes[0].id);roll(0);assert.equal(g.candidates.length,0);
 assert(get('scanBar').hidden);
+s.cruiseActive=true;get('btnModeAR').onclick();          // an attack belongs to a cruise: a save without one drops it
+{const f=JSON.parse(db.rift_bistro_v7);db.rift_bistro_v7=JSON.stringify({...f,cruiseActive:true});}
 assert(boot().get('stageBox').innerHTML.includes('迎战'));
 get('mainScanPad').onclick();
 get('flee').onclick();
@@ -125,9 +128,9 @@ for(let i=0;i<3;i++)g.miss();
 assert.equal(s.ambush,null);
 const xp=s.exploreXp;
 s.arResonance=0;get('mainScanPad').onclick();roll(.46);g.enterRiftHole(g.holes[0].id);get('fight').onclick();
-for(let i=0;i<4;i++)g.hit();
-assert(s.ambush); // Purple difficulty needs six hits.
-g.hit();g.hit();
+for(let i=1;i<g.target.tInfo.hits;i++)g.hit();
+assert(s.ambush);
+g.hit();
 assert(s.exploreXp >= xp + 9 && s.exploreXp <= xp + 30);
 assert.equal(s.ambush,null);
 assert(get('scanBar').hidden);
@@ -145,7 +148,7 @@ for (let level=1;level<=5;level++) {
   const {rewards,difficulty}=g.ambushProfile(level);
   const expected = level===5 ? [0,0,27,42,23,8] : g.scanOdds(level+1,null).probs;
   assert.deepEqual(Array.from(rewards.probs),Array.from(expected));
-  assert.equal(difficulty,D.TIERS[5]);
+  assert.equal(difficulty,D.ENCOUNTERS[level-1]);
   for (let enemy=0;enemy<3;enemy++) {
     let lower=0;
     for (let tier=0;tier<expected.length;tier++) {
@@ -439,7 +442,7 @@ for(const win of [true,false]){
   const b=boot(); b.roll(.5);
   b.state.ambush={level:2,enemy:0}; b.game.restoreExploration();
   b.get('fight').onclick();
-  if(win)for(let i=0;i<5;i++)b.game.hit();
+  if(win)for(let i=1;i<b.game.target.tInfo.hits;i++)b.game.hit();
   else for(let i=0;i<2;i++)b.game.miss();
   b.c.setPointer(win?0:180);
   b.game.pressCapture();

@@ -36,7 +36,7 @@ const cover = html.slice(html.indexOf('id="coverScreen"'), html.indexOf('<!-- ',
 assert(cover.includes('id="coverLang"'), 'cover has the language choice');
 const settingsHead = html.slice(html.indexOf('id="accountModal"'), html.indexOf('data-atab="account"'));
 assert(settingsHead.includes('id="settingsLang"'), 'settings header has the language choice');
-assert(html.includes('id="langModal"') && /signIn\(\);\s*if \(user\) \{ await handlePostGoogleSignIn\([a-z]+\); openLangPrompt\(\); \}/.test(app), 'language prompt opens after a Google sign-in');
+assert(html.includes('id="langModal"') && /signIn\(\);\s*if \(user\) \{ await handlePostGoogleSignIn\(\); openLangPrompt\(\); \}/.test(app), 'language prompt opens after a Google sign-in');
 assert((app.match(/openLangPrompt\(\); \}/g) || []).length === 2 && app.includes('.then(openLangPrompt)'), 'all three sign-in paths open the language prompt');
 
 // 3. Lookup rules.

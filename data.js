@@ -10,6 +10,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 5, name: _t('紫极奇珍'), color: '#c080ff', tag: _t('紫'), hits: 6, arcDeg: 30, speed: 2.7 },
   ];
 
+  // Rings of ordinary fights by level: attacks on a cruise and beasts. accel: how much each hit speeds the pointer up.
+  // Every one is easier than the first boss at any moment. TIERS above stays the measure for catching materials.
+  const ENCOUNTERS = [
+    [_t('入门'), 88, 1.10], [_t('普通'), 85, 1.16], [_t('进阶'), 82, 1.22], [_t('困难'), 79, 1.28], [_t('凶险'), 76, 1.34]
+  ].map(([name, arcDeg, speed], i) => ({ ...TIERS[i + 1], name, arcDeg, speed, accel: .03 }));
+
   const BOX_TELEPORT_COST = 4;
 
   const DARK_CUSTOMER_TYPES = [
@@ -878,6 +884,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Strolling other players' diners. learnChance applies from the learnAfter-th order of the same dish on,
   // rising by learnStep per further order up to learnMax.
   // A trader sometimes walks into the diner: at most one visit per gapMin minutes, chance per second after that, waits waitSec for an answer.
+  // Buying by recipe: portions kept of each dish, most of one item, the share of the gold the chef may spend
+  // on his own each hour, and the highest tier the market sells.
+  const AUTO_BUY = { portions: 5, itemMax: 30, share: 0.2, maxTier: 3 };
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
   const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 40,
     mailKeep: 80, pollSec: 60, noticeSec: 1800,
@@ -886,10 +895,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ordersPerDay: 3, payBackDays: 30, dayShift: 8 * 3600000 };
 
   global.RIFT_DATA = {
-    TIERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, ENCOUNTERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
-    UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL,
+    UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL, AUTO_BUY,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, thriftChance, COUNTER_BACK, cashierTile,

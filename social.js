@@ -90,8 +90,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).filter(Boolean);
     const uid = String(doc.uid || doc.id || '');
     if (!uid) return null;
-    const floorStyle = D.FLOOR_STYLES?.some(f => f.id === doc.floorStyle) ? doc.floorStyle : 'checker';
-    const bossSprite = Number.isInteger(doc.bossSprite) ? Math.max(0, Math.min(15, doc.bossSprite)) : 8;
+    const floorStyle = D.FLOOR_STYLES?.some(f => f.id === body.floorStyle) ? body.floorStyle : 'checker';
+    const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
     return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
@@ -209,17 +209,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const send = (uid, msg) => api().send(uid, { fromName: myName(), fromCode: myCode(), ...msg });
 
-  let polling = false;
+  // A message leaves the server only once the account copy holds it.
+  const waiting = new Set();
+  window.addEventListener('rift-save-synced', e => {
+    const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
+    if (safe.length) api()?.dropInbox(safe).catch(() => null);
+    if (!wasSynced) { wasSynced = true; poll(); }
+  });
+  let polling = false, wasSynced = false;
   async function poll() {
-    if (!signedIn() || polling) return;
+    if (!signedIn() || polling || !G.synced) return;       // mail read into progress that is then replaced would be lost
     polling = true;
     try {
       const asked = Date.now() - 600000, list = await api().inbox();   // ten minutes for clocks that differ
+      if (!G.synced) return;
+      const had = new Set(S().seen), news = list.some(m => m?.id && !had.has(m.id));
       if (list.length) receive(list);
       if (list.length < 100) S().polled = asked;          // a full page may leave older mail behind
-      if (list.length) {
-        G.save(); G.hud();
-        await api().dropInbox(list.map(m => m.id));
+      for (const m of list) waiting.add(m.id);
+      if (news) {
+        G.touch(); G.save(); G.hud();
         if ($('socialModal').classList.contains('open')) render();
       }
     } catch {} finally { polling = false; }
@@ -410,6 +419,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('socialModal').classList.add('open');
     G.cue('tap');
     renderView();
+    G.pageTop($('socialBody'));
     if (name !== 'menu') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
   }
   function closeModal() { $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
@@ -423,6 +433,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function renderMail() {
     $('socialTitle').textContent = _t('📮 信息');
+    G.pageTop($('socialBody'), mailTab);
     $('socialTabs').innerHTML = _t`<div class="subtabs">${Object.entries(TABS).map(([k, name]) => {
       const n = unread(k);
       return `<button class="subtab-btn ${k === mailTab ? 'active' : ''}" data-mtab2="${k}">${name}${n ? ` <span class="badge-num">${n}</span>` : ''}</button>`;
@@ -481,6 +492,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!shop) { closeModal(); return; }
     const s = S();
     $('socialTitle').textContent = _t`🍽️ ${shop.name} 的菜单`;
+    G.pageTop($('socialBody'), reviewing ? 'review' : 'menu');
     $('socialTabs').innerHTML = '';
     if (reviewing) {
       const r = reviewing;
@@ -524,6 +536,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintDock();
     if (now && !wasIn) { pool = []; poll(); pollNotices(); }
     if (!now && visiting) leave();
+    if (!now) { wasSynced = false; waiting.clear(); }
     wasIn = now;
   });
   setInterval(() => { if (!document.hidden) poll(); }, R.pollSec * 1000);
