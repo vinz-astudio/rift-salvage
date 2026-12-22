@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.25</title>
+  <title>废土次元餐厅 · PWA v13.26</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.25" />
+  <link rel="stylesheet" href="./styles.css?v=13.26" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -94,7 +94,6 @@
           <button class="help-btn" data-help="ar" aria-label="功能介绍" title="功能介绍">?</button>
           <span class="ar-lv-pill" id="arLvBadge">🔭 探索 Lv.1 · UR 0.5%</span>
           <div style="display:flex;gap:6px;">
-            <button class="pill-btn" id="btnProbTable">📜 探索执照</button>
             <button class="pill-btn" id="btnRetryCam" style="display:none;" aria-label="开启镜头" title="开启镜头">📷</button>
           </div>
         </div>
@@ -152,6 +151,7 @@
           <button class="help-btn help-map" data-help="map" aria-label="功能介绍" title="功能介绍">?</button>
           <div class="adv-info" id="advInfo"></div>
           <button class="pill-btn adv-centre" id="btnCentre" aria-label="回到自己身边" hidden>◎ 回到我</button>
+          <button class="pill-btn" id="btnGoHome" hidden>回店里</button>
         </div>
         <div id="missions" class="field-scroll" hidden>
           <button class="route-card raid" id="raid">
@@ -271,20 +271,12 @@
     <!-- Keys that belong to the current view. Outside the stage, so an open window never covers them. -->
     <div class="view-bar" id="restBar">
       <button class="pill-btn win-btn" id="btnEditLayout">布置餐厅</button>
-      <button class="pill-btn win-btn" id="btnRest">经营</button>
+      <button class="pill-btn win-btn" id="btnDaily">每日</button>
     </div>
     <div class="view-bar" id="arBar" style="display:none;">
       <button class="pill-btn win-btn" id="btnBag">收纳 <span class="badge-num" id="bagBadge">0</span></button>
       <button class="pill-btn" id="btnTeleBox">传送 (4⚡)</button>
-      <button class="pill-btn" id="btnArEquip">装备</button>
-      <button class="pill-btn" id="btnArSkills">技能树</button>
       <button class="pill-btn danger" id="btnReturnCruise">返航</button>
-    </div>
-
-    <div class="view-bar" id="advBar" style="display:none;">
-      <button class="pill-btn win-btn" id="btnTrip">装备</button>
-      <button class="pill-btn win-btn" id="btnCamp">技能树</button>
-      <button class="pill-btn" id="btnGoHome" hidden>回店里</button>
     </div>
 
     <!-- Bottom Dock -->
@@ -294,11 +286,17 @@
         <button class="mode-btn" id="btnModeMap">探索冒险</button>
         <button class="mode-btn" id="btnFarm">培育工厂</button>
       </div>
+      <!-- Four keys per scene: SCENE_KEYS in app.js picks them, the order here is their order on screen. -->
       <div class="nav-row">
-        <button class="act-btn win-btn" id="btnShop">工坊</button>
+        <button class="act-btn win-btn" id="btnRest">经营</button>
+        <button class="act-btn win-btn" id="btnVault" hidden>餐厅仓库</button>
+        <button class="act-btn win-btn" id="btnTrip" hidden>装备</button>
         <button class="act-btn win-btn" id="btnLab">实验</button>
+        <button class="act-btn win-btn" id="btnCamp" hidden>技能树</button>
+        <button class="act-btn win-btn" id="btnShop">工坊</button>
+        <button class="act-btn win-btn" id="btnMarket" hidden>材料市场</button>
+        <button class="act-btn win-btn" id="btnProbTable" hidden>探索执照</button>
         <button class="act-btn win-btn" id="btnCodex">图鉴</button>
-        <button class="act-btn win-btn" id="btnDaily">每日</button>
       </div>
     </footer>
 
@@ -396,17 +394,17 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.25"></script>
-  <script src="./i18n.js?v=13.25"></script>
-  <script src="./data.js?v=13.25"></script>
-  <script src="./items-extra.js?v=13.25"></script>
-  <script src="./recipes-ur.js?v=13.25"></script>
-  <script src="./iso-scene.js?v=13.25"></script>
-  <script src="./feedback.js?v=13.25"></script>
-  <script src="./adventure.js?v=13.25"></script>
-  <script type="module" src="./cloud-sync.js?v=13.25"></script>
-  <script src="./app.js?v=13.25"></script>
-  <script src="./social.js?v=13.25"></script>
-  <script src="./help.js?v=13.25"></script>
+  <script src="./lang-en.js?v=13.26"></script>
+  <script src="./i18n.js?v=13.26"></script>
+  <script src="./data.js?v=13.26"></script>
+  <script src="./items-extra.js?v=13.26"></script>
+  <script src="./recipes-ur.js?v=13.26"></script>
+  <script src="./iso-scene.js?v=13.26"></script>
+  <script src="./feedback.js?v=13.26"></script>
+  <script src="./adventure.js?v=13.26"></script>
+  <script type="module" src="./cloud-sync.js?v=13.26"></script>
+  <script src="./app.js?v=13.26"></script>
+  <script src="./social.js?v=13.26"></script>
+  <script src="./help.js?v=13.26"></script>
 </body>
 </html>

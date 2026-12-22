@@ -240,10 +240,20 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   u.get('btnTeleBox').onclick(); assert.equal(u.state.vault.rotten_beef, 3); assert.equal(on.btnBag, true, 'the bag stays open'); assert.equal(has['btnTeleBox.no-energy'], true);
   u.state.energy = 12; u.get('btnAddCol'); u.state.gold = 1e5; u.get('btnAddCol').onclick(); assert.equal(has['btnTeleBox.no-energy'], false);
   u.get('closeDrawer').onclick(); assert.equal(has['app.has-window'], false);
-  // Keys sit with their view: layout and business in the diner, the bag only while exploring, four windows in the dock.
+  // Keys sit with their view: layout and daily tasks in the diner, bag, transfer and return on a cruise. The dock holds four keys per scene.
   const row = (from, to) => [...html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))).matchAll(/id="(btn\w+)"/g)].map(m => m[1]).join();
-  assert.equal(row('id="restBar"', '</div>'), 'btnEditLayout,btnRest'); assert.equal(row('id="arBar"', '</div>'), 'btnBag,btnTeleBox,btnArEquip,btnArSkills,btnReturnCruise');
-  assert.equal(row('class="nav-row"', '</div>'), 'btnShop,btnLab,btnCodex,btnDaily');
+  assert.equal(row('id="restBar"', '</div>'), 'btnEditLayout,btnDaily'); assert.equal(row('id="arBar"', '</div>'), 'btnBag,btnTeleBox,btnReturnCruise');
+  const dock = row('class="nav-row"', '</div>').split(','), shown = () => dock.filter(id => !u.get(id).hidden).join();
+  for (const [mode, keys] of [['btnFarm', 'btnVault,btnLab,btnMarket,btnCodex'], ['btnModeMap', 'btnTrip,btnCamp,btnProbTable,btnCodex'], ['btnModeAR', 'btnTrip,btnCamp,btnProbTable,btnCodex'], ['btnModeRest', 'btnRest,btnLab,btnShop,btnCodex']]) {
+    u.get(mode).onclick(); assert.equal(shown(), keys, mode);
+  }
+  assert.equal([...html.matchAll(/class="act-btn win-btn" id="(btn\w+)">/g)].map(m => m[1]).join(), shown(), 'the page starts with the diner keys');
+  // Tab keys open the window at their tab, light up, and close it again.
+  for (const [id, title, pane] of [['btnVault', '工坊', 'shopVaultPane'], ['btnMarket', '经营', 'restMarketPane']]) {
+    let open = false; u.get(id).classList = { contains: () => open, add: noop, remove: noop, toggle: (k, v) => { open = v; } };
+    u.get(id).onclick(); assert.equal(open, true, id); assert.equal(u.get('drawerTitle').textContent, title); assert.equal(u.get(pane).style.display, 'block');
+    u.get(id).onclick(); assert.equal(open, false, id);
+  }
   assert(html.indexOf('</main>') < html.indexOf('id="restBar"'), 'an open window must not cover its own key');
   const bars = () => u.get('restBar').style.display + ',' + u.get('arBar').style.display;
   u.get('btnModeAR').onclick(); assert.equal(bars(), 'none,grid'); u.get('btnModeRest').onclick(); assert.equal(bars(), 'grid,none');
