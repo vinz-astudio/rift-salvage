@@ -18,7 +18,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, touch: touchTable, admit: admitGuest, fresh: newGuest, see: staffFrame };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, touch: touchTable, admit: admitGuest, fresh: newGuest, see: staffFrame, frame: kitchenFrame, defaults: defaultState };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -95,9 +95,36 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   const loss = waiting => { setup({ tables: 1 }); state.seats[0] = cooking(); for (let i = 0; i < waiting; i++) add(); tick(); return Math.round((100 - state.seats[0].patienceLeft) * 100) / 100; };
   assert.deepEqual([0, 1, 3, 5, 9].map(loss), [1, 1.2, 1.6, 2, 2]);
 }
+{ // Only people waiting inside the diner count: not the queue at the door, not those a waiter took there, not guests still out on the pavement.
+  const drain = prepare => { setup({ tables: 1 }); state.seats[0] = cooking(); prepare(); tick(); return Math.round((100 - state.seats[0].patienceLeft) * 100) / 100; };
+  assert.equal(drain(() => { state.queue = Array.from({ length: 12 }, fresh); }), 1);
+  assert.equal(drain(() => { state.queue = [{ ...fresh(), held: true }, fresh()]; }), 1, 'taken back to the head of the queue');
+  assert.equal(drain(() => { state.queue = [fresh(), fresh()]; add(); }), 1.2, 'one inside, two at the door');
+  const g = {}; assert.equal(drain(() => { g.a = add(); c.game.frame(false, null); see({ cook: new Set(), clean: new Set(), pos: {}, guests: { [g.a.uid]: { x: 99, y: 1 } } }); }), 1, 'found the diner full while still outside');
+}
+{ // The switch for closing: off by default. On, nobody comes while nothing can be cooked, nobody is blamed, and stock opens the doors again.
+  assert.equal(c.game.defaults().autoClose, false);
+  for (const lack of [{ beef: 0 }, { bowls: 0 }]) {
+    setup({ tables: 2, ...lack }); state.autoClose = true; state.autoGatherSec = -1e9; D.FOOTFALL.seat = D.FOOTFALL.queue = () => 1;
+    add(); state.queue = [fresh()]; state.seats[1] = { uid: 5, phase: 'thinking', elapsed: 0, thinkDuration: 3, custName: 'x' };
+    for (let i = 0; i < 60; i++) tick();
+    assert.equal(state.rep, 500); assert.equal(state.guests.length + state.queue.length + state.seats.filter(Boolean).length, 0);
+    assert.equal(events('自动停业'), 1, 'said once');
+    Object.assign(state.vault, { cracked_bowl: 9, rotten_beef: 9 }); tick(); tick();
+    assert(state.guests.length > 0, 'open again'); assert.equal(events('恢复营业'), 1);
+  }
+  // Running down to the last portion: nobody is let in who could not be served.
+  setup({ tables: 4, beef: 6, staff: [worker('c1', 'chef'), worker('w1', 'waiter')] }); state.autoClose = true; state.autoGatherSec = -1e9;
+  Object.assign(D.FOOTFALL, { seat: () => 1, queue: () => 1, rival: .3 }); const wish = D.GUESTS.wish; D.GUESTS.wish = 0;
+  for (let i = 0; i < 300 && state.vault.rotten_beef; i++) { tick(); assert.equal(events('用完了，不满意'), 0); }
+  assert.equal(state.vault.rotten_beef, 0); tick(); assert.equal(events('用完了，不满意'), 0); assert.equal(state.guests.length + state.queue.length, 0); D.GUESTS.wish = wish;
+  // The same empty pantry with the switch off keeps costing reputation.
+  setup({ tables: 2, beef: 0 }); state.autoClose = false; state.autoGatherSec = -1e9; D.FOOTFALL.seat = () => 1;
+  for (let i = 0; i < 60; i++) tick(); assert(state.rep < 490);
+}
 { // Guests cannot see the pantry. They come, find nothing, and leave unhappy.
   for (const lack of [{ beef: 0 }, { bowls: 0 }]) {
-    setup({ tables: 1, ...lack }); state.upgrades.gatherQty = 0;
+    setup({ tables: 1, ...lack }); state.autoGatherSec = -1e9;
     const a = add(); touch(a.uid); state.seats[0].wish = null; state.seats[0].thinkDuration = 0;
     tick(); assert.equal(state.seats[0], null); assert.equal(state.rep, 499); assert.equal(events('用完了'), 1);
     assert.equal(state.dirtyTables.length, 0);
