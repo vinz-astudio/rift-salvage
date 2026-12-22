@@ -420,6 +420,15 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 }
 .subtab-btn.active { background: rgba(240,168,75,0.2); border-color: var(--amber); color: #ffe7be; }
 
+/* Tabs, filters and search on top of a page stay in view while the list under them scrolls. */
+.page-top { position: sticky; top: 0; z-index: 5; margin: 0 -2px 8px 0; padding-bottom: 6px; background: #201d25; box-shadow: 0 5px 6px -4px #0009; }
+.page-top .subtabs, .page-top .filter-bar { margin-bottom: 0; }
+#vaultTools:not(:empty) { margin-top: 8px; }
+/* In the lab the filter belongs to the three ingredient lists and leaves with them. */
+#labFilter { position: sticky; top: 0; z-index: 5; margin-inline: -11px; padding: 6px 11px; background: #2a272f; box-shadow: 0 5px 6px -4px #0009; }
+/* The keyboard leaves little room: while typing a name, only the search field stays. */
+@media (max-height: 560px) { .page-top:has(input:focus) .filter-bar { display: none; } }
+
 /* Multi-Box Switcher & Temp Staging */
 .staging-box {
   margin-bottom: 10px; padding: 10px; border-radius: 14px;
@@ -730,7 +739,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .gm-switch input:not([switch]):checked::before { transform: translateX(20px); background: #201605; }
 .gm-hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
 
-#accountModal { z-index: 61; }
+#accountModal, #helpModal { z-index: 61; } /* a tutorial page opens over Settings */
 #app .toast { z-index: 62; }
 /* Long messages (salvaged materials) wrap instead of running off the screen. */
 #app .toast { width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; white-space: normal; text-align: center; line-height: 1.4; border-radius: 18px; }

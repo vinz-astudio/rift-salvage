@@ -79,6 +79,7 @@
     $('helpPrev').disabled = i === 0;
     $('helpNext').disabled = i === TOPICS.length - 1;
     $('helpModal').classList.add('open');
+    G.pageTop($('helpBody'));
   }
   const close = () => { $('helpModal').classList.remove('open'); current = null; };
   function step(d) { const i = TOPICS.findIndex(t => t.id === current) + d; if (TOPICS[i]) open(TOPICS[i].id); }
