@@ -293,13 +293,22 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('expedition'); click('advKey0');
   for (let i = 0; i < 3; i++) { y.g.press(false); y.run(3); }
   assert(a.sta >= before); click('advKey0');
+  // Tap steps: 4, 8 and 12 taps add 1, 2 and 3 items, best finds first, scrap wire only when alone.
+  assert.deepEqual([0, 3, 4, 7, 8, 11, 12, 50].map(y.A.tapBonus), [0, 0, 1, 1, 2, 2, 3, 3]);
+  const tapLoot = (...v) => Array.from(y.A.tapLoot(...v));
+  assert.deepEqual(tapLoot(['scrap_wire', 'rotten_beef', 'blue_corn'], 12), ['blue_corn', 'rotten_beef', 'blue_corn']);
+  assert.deepEqual(tapLoot(['scrap_wire'], 4), ['scrap_wire']); assert.deepEqual(tapLoot(['blue_corn'], 3), []);
+  const plan3 = { pickLock: 4, fish: 8, gather: 12, duel: 12, search: 3 };
   for (const [id, hits] of [['pickLock',3],['fish',2],['gather',1],['duel',12],['search',2]]) {
     if (id !== 'pickLock') { click('advKey0'); click('advKey0'); }
     assert.equal(!!y.g.target.arena,id === 'duel');
     for(let i=0;i<hits && !y.g.target.rush;i++){ assert(y.g.adventure.busy()); y.g.press(true); y.run(3); }
     assert(y.g.target.rush);
-    for(let j=0;j<6;j++) y.g.rush();
+    for(let j=0;j<plan3[id];j++) y.g.rush();
+    y.run(4); const bonus = y.A.tapBonus(plan3[id]), goal = y.get('capPaceTxt').textContent;
+    assert.equal(goal.includes('奖励 +' + bonus), bonus > 0, goal); assert.equal(goal.includes('/'), bonus < 3, goal);
     y.run(48); assert(!y.g.adventure.busy());
+    assert.equal(y.get('advCard').innerHTML.includes('连点奖励 +' + bonus), bonus > 0);
     if (id === 'fish') assert.equal(boot({ ...y.db }).adv.route.index,2);
   }
   assert.equal(a.route,undefined); click('advKey0');

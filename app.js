@@ -1907,13 +1907,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else $('capHitsTxt').textContent = '×' + r.taps;
     cue('hit'); impact(r.taps % 4 === 0 ? 55 : 34, r.taps % 4 === 0);
   }
+  // What the taps have earned so far and the next step. Taps from earlier rushes of the same fight count too.
+  function rushGoal(target) {
+    if (target.boss) return target.rush.taps >= 6 ? _t('回复就绪') : target.rush.taps + '/6';
+    const { TAP_STEPS, tapBonus } = window.RIFT_ADVENTURE, taps = (target.taps || 0) + target.rush.taps;
+    const won = tapBonus(taps), next = TAP_STEPS[won];
+    return [won && _t`奖励 +${won}`, next && taps + '/' + next].filter(Boolean).join(' · ');
+  }
   function tickRush(target, elapsed) {
     const r = target.rush;
     r.left -= elapsed;
     const tenth = Math.max(0, Math.ceil(r.left / 100));
     if (tenth !== r.tenth) {
       r.tenth = tenth;
-      $('capPaceTxt').textContent = (tenth / 10).toFixed(1) + ' s · ' + (r.taps >= 6 ? (target.boss ? _t('回复就绪') : _t('奖励 +1')) : r.taps + '/6');
+      $('capPaceTxt').textContent = (tenth / 10).toFixed(1) + ' s · ' + rushGoal(target);
       $('captureRing').style.setProperty?.('--remaining', (r.left / r.duration * 100) + '%');
     }
     if (r.left > 0) return;
