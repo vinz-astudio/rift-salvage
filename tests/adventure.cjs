@@ -223,6 +223,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const hp0 = y.g.target.battle.hp;
   const side = y.g.bonus; y.g.press(true, side); const hp = y.g.target.battle.hp;
   assert.equal(hp0-hp,23, 'sharp 15 x 1.2 (normal+hand combo), +5 for the matching hand');
+  assert.equal(y.get('capPaceTxt').textContent, '破防蓄力 ' + Math.floor(y.g.target.battle.charge) + '%', 'the Boss line shows the charge that really starts a break'); assert(y.g.target.battle.charge > 0);
   y.g.press(true); assert.equal(y.g.target.battle.hp, hp);
   click('btnFarm'); y.run(10); assert.equal(y.g.target.battle.hp, hp);
   click('btnModeMap'); y.run(2);

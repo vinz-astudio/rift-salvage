@@ -18,7 +18,7 @@ function boot(save) {
       if (k === 'translate') at = a;
       if (k === 'fillText') said.push(a[0]);
       if (k === 'drawImage') { calls.push([a[0].file, ...a.slice(1)]); if (a[0].file === 'people.png') calls.at(-1).at = at; }
-      if (k === 'createRadialGradient') return { addColorStop: noop };
+      if (k === 'createRadialGradient' || k === 'createLinearGradient') return { addColorStop: noop };
       if (k === 'measureText') return { width: String(a[0]).length * 25 };
     },
     set: (t, k, v) => (t[k] = v, true)
@@ -47,7 +47,7 @@ function boot(save) {
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };
 }
 const items = calls => calls.filter(x => x[0] === 'furn.png').map(x => x[2] / 240 * 5 + x[1] / 240);
-const stock = st => { st.upgrades.decor=6;
+const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted chef, who has his own cooking pose
   st.vault = { cracked_bowl: 6, rotten_beef: 1e6 };
   st.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 2, darkStars: 0, materials: { rotten_beef: 1 } }];
   st.menu = { 1: { active: true, price: 40 } };
@@ -76,11 +76,13 @@ const stock = st => { st.upgrades.decor=6;
   const g = boot(); stock(g.state);
   await g.open();
   let early = 0, dots = 0, bites = 0, cooks = 0, bowls = 0, least = 99, back = 0, left = 0;
+  // Undo the projection. The strips just outside the floor may only be crossed in the middle of the door.
   const doorOnlyAt = (game, cols, rows) => calls => calls.filter(x => x[0] === 'people.png').forEach(x => {
-    // Undo the projection. Strips just outside the floor may only be crossed at the door.
-    const o = game.S.px(0, 0), u = (x.at[0] - o.x) / 50, v = (x.at[1] - 4 - o.y) / 25, gx = (u + v) / 2, gy = (v - u) / 2, door = Math.floor(rows / 2) + .5;
-    assert(!(gx < cols && gy > rows + .05 && gy < rows + .8), 'walked through the front-left edge at ' + gx);
-    if (gx > cols + .05 && gx < cols + .8 && gy < rows) assert(Math.abs(gy - door) < .1, 'walked through the front-right edge at ' + gy);
+    const o = game.S.px(0, 0), u = (x.at[0] - o.x) / 50, v = (x.at[1] - 4 - o.y) / 25, gx = (u + v) / 2, gy = (v - u) / 2;
+    const f = game.state.front, onLeft = f.doorSide === 'L', length = onLeft ? cols : rows, half = [2, 4].includes(f.style) ? .95 : .65;
+    const margin = Math.min(half + .05, length / 2 - .1), door = margin + f.door * Math.max(.2, length - 2 * margin);
+    if (gy > rows + .05 && gy < rows + .8 && gx > -.5 && gx < cols) assert(onLeft && Math.abs(gx - door) < .1, 'walked through the front-left edge at ' + gx + ', door ' + (onLeft && door));
+    if (gx > cols + .05 && gx < cols + .8 && gy > -.5 && gy < rows) assert(!onLeft && Math.abs(gy - door) < .1, 'walked through the front-right edge at ' + gy + ', door ' + (!onLeft && door));
     if (Math.abs(gy - rows - .95) < .02 && gx > 0 && gx < cols) left++;
   });
   const doorOnly = doorOnlyAt(g, 4, 3);
@@ -114,6 +116,18 @@ const stock = st => { st.upgrades.decor=6;
     assert.equal(e.S.tileAt(e.S.px(cols + .5, 1).x, e.S.px(cols + .5, 1).y), null);
   }
   e.upgrades(); assert(e.get('restUpgPane').innerHTML.includes('已满级'));
+  // Doors on either side, off the middle of a tile, wide and narrow: guests, staff and a trader all step through the opening.
+  const { doorSide, door, style } = e.state.front;
+  e.state.floor = 5; e.state.staff = [{ uid: 501, role: 'chef', onDuty: true, spriteId: 6, name: 'c', skill: 3, stamina: 90, staminaMax: 90, wage: 1 }, { uid: 502, role: 'waiter', onDuty: true, spriteId: 10, name: 'w', skill: 3, stamina: 90, staminaMax: 90, wage: 1 }];
+  for (const side of ['L', 'R']) for (const [at, look] of [[0, 0], [.3, 2], [.55, 1], [1, 4]]) {
+    Object.assign(e.state.front, { doorSide: side, door: at, style: look }); e.run(6);   // people already in the old doorway finish their step
+    const check = doorOnlyAt(e, e.D.FLOORS[5].cols, e.D.FLOORS[5].rows);
+    e.run(15, check);
+    e.state.trader = { uid: 'tr' + side + at, ico: '🧳', until: 9e15, stock: [] }; e.state.staff.forEach(m => m.onDuty = false); e.run(8, check);
+    e.state.trader = null; e.state.seats.forEach((g, i) => { if (i % 2) e.state.seats[i] = null; });   // some leave while still on their way
+    e.state.staff.forEach(m => m.onDuty = true); e.run(8, check);
+  }
+  Object.assign(e.state.front, { doorSide, door, style }); e.state.staff = []; e.state.floor = e.D.FLOORS.length - 1; e.run(1);
   // The largest floor is wider than the view: drag reaches both far corners, a drag never places furniture, and taps still match.
   const canvas = e.get('restCanvas'), at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1 });
   e.get('btnEditLayout').onclick(); e.state.furnitureInv = { f_scrap_table: 5 }; e.frames(2);
@@ -228,7 +242,7 @@ const stock = st => { st.upgrades.decor=6;
   u.get('closeDrawer').onclick(); assert.equal(has['app.has-window'], false);
   // Keys sit with their view: layout and business in the diner, the bag only while exploring, four windows in the dock.
   const row = (from, to) => [...html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))).matchAll(/id="(btn\w+)"/g)].map(m => m[1]).join();
-  assert.equal(row('id="restBar"', '</div>'), 'btnEditLayout,btnRest'); assert.equal(row('id="arBar"', '</div>'), 'btnBag,btnTeleBox');
+  assert.equal(row('id="restBar"', '</div>'), 'btnEditLayout,btnRest'); assert.equal(row('id="arBar"', '</div>'), 'btnBag,btnTeleBox,btnArEquip,btnArSkills,btnReturnCruise');
   assert.equal(row('class="nav-row"', '</div>'), 'btnShop,btnLab,btnCodex,btnDaily');
   assert(html.indexOf('</main>') < html.indexOf('id="restBar"'), 'an open window must not cover its own key');
   const bars = () => u.get('restBar').style.display + ',' + u.get('arBar').style.display;
@@ -271,7 +285,7 @@ const stock = st => { st.upgrades.decor=6;
     { ...seat('cooking'), ticket: 2 }, { ...seat('cooking'), ticket: 1, deliverDuration: 30 },
     null, null, null, null, null, null] });
   // Give both tables enough patience to exercise the full two-trip rendering path.
-  pair.state.upgrades.decor = 6;
+  pair.state.upgrades.decor = 6; pair.state.bossSprite = 0;
   for (const s of pair.state.seats.filter(Boolean)) { s.patienceLeft=100; s.patienceSeconds=5; }
   await pair.open();
   const [second, first] = pair.state.seats;

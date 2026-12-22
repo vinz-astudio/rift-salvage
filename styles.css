@@ -1510,7 +1510,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .equip-slot.selected { box-shadow:0 0 0 2px #57d8dc; }
 
 /* The floor and the crop atlas use the same portrait composition. */
-.farm-view { container-type:size; isolation:isolate; background:#d9a359 url('./art/greenhouse.png') center / 100% 100% no-repeat; }
+.farm-view { container-type:size; isolation:isolate; background:#d9a359 url('./art/greenhouse.webp') center / 100% 100% no-repeat; }
 .farm-view .field-head { position:relative; z-index:3; color:#fff5d8; padding:8px; }
 .field-head strong,#farmStock,#farmHint { border:2px solid #572f26; background:#392722ed; padding:5px 10px; border-radius:18px; }
 #farmPlots { position:absolute; inset:0; }
@@ -1524,7 +1524,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .farm-spot > .key-wrap,.farm-spot .plot { width:100%; height:100%; }
 .farm-spot .plot { display:block; position:relative; background:none; padding:0; border:0; overflow:visible; box-shadow:none; }
 .farm-spot .plot::before,.farm-bot::before { content:''; position:absolute; left:9%; right:9%; height:31%; bottom:9%; border-radius:50%; background:#6f321a55; }
-.plot-art,.wreck { position:absolute; inset:0; background:url('./art/growth.png') no-repeat; background-size:300% 300%; }
+.plot-art,.wreck { position:absolute; inset:0; background:url('./art/growth.webp') no-repeat; background-size:300% 300%; }
 .wreck { background-image:url('./art/advprops.png'); background-size:400% 300%; background-position:66.6667% 100%; }
 .plot small { display:block; position:absolute; white-space:nowrap; left:50%; bottom:0; transform:translateX(-50%); border-radius:12px; font-size:12px; font-weight:900; background:#402d28; color:#fff6d5; padding:3px 10px; font-variant-numeric:tabular-nums; }
 .plot small:empty { display:none; }

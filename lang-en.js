@@ -10,7 +10,7 @@ window.RIFT_EN = {
   "方位 +5": "Side +5",
   "交替连斩": "Cross cut",
   "当心！下圈受击": "Hit next lap!",
-  "破防还需 ": "Break in ",
+  "破防蓄力 ": "Break ",
   "只打亮区": "Bright core",
   "整个彩区": "Color arc",
   "回复就绪": "Heal ready",
@@ -2203,6 +2203,7 @@ window.RIFT_EN = {
   "少量战利品": "Reduced loot",
   "达成 S 评级掉落装备，SS 必掉高阶装备": "Reach S rank for gear drops; SS guarantees high-tier gear.",
   "评级 {0} · 最高连击 ×{1} · 奖励 {2}%": "Rank {0} · Max Combo ×{1} · Rewards {2}%",
+  "今天在这家店点了 {0} 次，明天再来吧": "You ordered here {0} times today. Come back tomorrow",
   "<br>战斗经验 +{0}": "<br>Combat XP +{0}",
   " · 评级 {0}": " · Rank {0}",
   "<h3 class=\"trip-head\">技能树 · 战斗 Lv.{0} · 剩 {1} 点</h3>\n        <div class=\"xp-bar-track\"><div class=\"xp-bar-fill\" style=\"width:{2}%\"></div></div>\n        <p class=\"exp-note\">战斗积累经验升级（当前 {3}/{4}，每升 1 级得 1 技能点）。S/SS 评级挑战首领掉落随机词条装备。</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>": "<h3 class=\"trip-head\">Skill Tree · Combat Lv.{0} · {1} Pt left</h3>\n        <div class=\"xp-bar-track\"><div class=\"xp-bar-fill\" style=\"width:{2}%\"></div></div>\n        <p class=\"exp-note\">Earn combat XP to level up ({3}/{4} to next level, +1 Skill Pt/Lv). S/SS Boss wins drop random-affix gear.</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>"

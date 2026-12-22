@@ -150,6 +150,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function clearTab(tab) { for (const m of S().mail.filter(x => x.tab === tab)) removeMail(m.id); }
   const unread = tab => S().mail.filter(m => (!tab || m.tab === tab) && !m.read).length;
 
+  // ---- Order limits: the sender's client is not trusted, so the diner checks every payment itself ----
+  const DAY = 86400000;
+  // Counts one more order for this player on that day. False once the day is full.
+  function countOrder(book, uid, at = Date.now()) {
+    const s = S(), today = Math.floor(Date.now() / DAY), oldest = today - R.payBackDays;
+    const days = s[book] && typeof s[book] === 'object' ? s[book] : (s[book] = {});
+    for (const k of Object.keys(days)) if (!(Number(k.split(':').pop()) >= oldest)) delete days[k];
+    const key = uid + ':' + Math.max(oldest, Math.min(today, Math.floor(at / DAY)));
+    if ((days[key] || 0) >= R.ordersPerDay) return false;
+    days[key] = (days[key] || 0) + 1;
+    return true;
+  }
+  // Never more than the highest price the game lets us ask for a dish we really have.
+  function payFor(dish, amount) {
+    const most = G.state.dishes.filter(d => clip(clip(d.name, 24), 24) === dish).reduce((m, d) => Math.max(m, D.getDishMaxPrice(d)), 0);
+    return Math.min(int(amount, 0, 99999), most);
+  }
+
   // ---- Incoming messages ----
   function receive(list) {
     const s = S();
@@ -159,7 +177,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const who = { uid: m.from, code: clip(m.fromCode, 8) || codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24);
       const at = Number(m.at) || Date.now();
       if (m.type === 'order') {
-        const pay = int(m.amount, 0, 99999);
+        const pay = payFor(dish, m.amount);
+        if (!pay || !countOrder('paid', who.uid, at)) continue;
         G.state.gold += pay;
         addMail('player', 'record', _t`💰 ${who.name} 点了「${dish}」`, _t`支付 ${pay} 金币，已入账。`, { at });
       } else if (m.type === 'review') {
@@ -291,12 +310,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const shop = visiting;
     if (!shop || !signedIn()) return;
     if (G.state.gold < dish.price) { G.toast(_t('金币不够')); return; }
+    const today = shop.uid + ':' + Math.floor(Date.now() / DAY);
+    if ((S().ordered?.[today] || 0) >= R.ordersPerDay) { G.toast(_t`今天在这家店点了 ${R.ordersPerDay} 次，明天再来吧`); return; }
     const btn = document.querySelector(`[data-order="${CSS.escape(dish.id)}"]`);
     if (btn) btn.disabled = true;
     try {
       await send(shop.uid, { type: 'order', dish: dish.name, amount: dish.price });
     } catch (err) { G.toast(_t('点餐失败：') + (err?.message || _t('请稍后重试'))); if (btn) btn.disabled = false; return; }
     G.state.gold -= dish.price;
+    countOrder('ordered', shop.uid);
     const s = S(), key = tasteKey(shop, dish);
     s.tastes[key] = (s.tastes[key] || 0) + 1;
     const learned = tryLearn(shop, dish);

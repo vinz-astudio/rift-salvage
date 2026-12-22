@@ -104,6 +104,25 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   b.T.receive(server.inbox[b.uid]); assert.equal(b.state.gold, 1000 + 4 * 120, 'each payment counts once');
   server.inbox[b.uid] = [];
 
+  // Forged payments: no more than the dish may cost, only for dishes we have, and a limited number per player and day.
+  const forge = (from, dishName, amount, at = clock) => ({ id: 'msg' + (++msgNo), type: 'order', from, fromName: 'x', dish: dishName, amount, at });
+  const top = b.D.getDishMaxPrice(b.state.dishes[0]), day = 86400000;
+  assert(top >= 120 && top < 99999);
+  const gain = list => { const had = b.state.gold; b.T.receive(list); return b.state.gold - had; };
+  assert.equal(gain([forge('uid-evil', '辐射鱼汤', 99999)]), top, 'capped at the highest allowed price');
+  assert.equal(gain([forge('uid-evil', '没有这道菜', 99999), forge('uid-evil', '辐射鱼汤', -5)]), 0);
+  assert.equal(gain(Array.from({ length: 60 }, () => forge('uid-evil', '辐射鱼汤', 10))), 19 * 10, 'twenty paid orders a day, one was already used');
+  assert.equal(gain([forge('uid-evil', '辐射鱼汤', 10, clock + 9 * day)]), 0, 'a date in the future counts as today');
+  assert.equal(gain([forge('uid-evil', '辐射鱼汤', 10, clock - 3 * day)]), 10, 'orders from days we were away still pay');
+  assert.equal(gain(Array.from({ length: 60 }, (_, i) => forge('uid-evil', '辐射鱼汤', 10, clock - (90 + i) * day))), 20 * 10, 'very old dates share one day');
+  assert.equal(gain([forge('uid-carol', '辐射鱼汤', 10)]), 10, 'other players are not affected');
+  // The payer is stopped at the same number, before paying.
+  const book = a.T.S().ordered, todayKey = b.uid + ':' + Math.floor(clock / day);
+  assert.equal(book[todayKey], 4); book[todayKey] = 20;
+  { const gold = a.state.gold; await a.T.order(dish); assert.equal(a.state.gold, gold); assert.equal(server.inbox[b.uid].length, 0); assert(a.log.toasts.at(-1).includes('20')); }
+  book[todayKey] = 4;
+  b.T.S().mail = b.T.S().mail.slice(-4);
+
   // From the fifth order of the same dish the recipe can be learned, once.
   assert.equal(a.T.learnChance(5), 0.05); assert(a.T.learnChance(6) > 0.05); assert.equal(a.T.learnChance(99), 0.15);
   a.T.S().tastes[b.uid + ':11'] = 5;

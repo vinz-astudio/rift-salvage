@@ -253,7 +253,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Array.isArray(w.items)) w.items = [];
     if (!w.inv || typeof w.inv !== 'object') w.inv = {};
     w.items = w.items.filter(n => D.WALL_ITEMS.some(x => x.id === n.id) && 'LR'.includes(n.side) && Number.isInteger(n.slot));
-    const fr = save.front = Object.assign(defaultState().front, save.front && typeof save.front === 'object' ? save.front : {});
+    // Before v13.3 a front had only a style number. The default id must not win over it.
+    const oldFront = save.front && typeof save.front === 'object' ? save.front : {};
+    const fr = save.front = Object.assign(defaultState().front, oldFront);
+    if (!oldFront.styleId && Number.isInteger(oldFront.style)) delete fr.styleId;
     fr.doorSide = fr.doorSide === 'L' ? 'L' : 'R';
     if (!Array.isArray(fr.ownedStyles)) fr.ownedStyles = ['wood'];
     if (!fr.inv || typeof fr.inv !== 'object') fr.inv = {};
@@ -1577,7 +1580,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const el = $('capPaceTxt');
     if (activeTarget.boss) {
       const alert = capTravel >= 360;
-      el.textContent = alert ? _t('当心！下圈受击') : _t('破防还需 ') + ((activeTarget.nextBreak || 18) - capHits);
+      el.textContent = alert ? _t('当心！下圈受击') : _t('破防蓄力 ') + Math.floor(activeTarget.battle.charge || 0) + '%';
       el.style.color = alert ? '#ff9986' : '#ffdf84';
       return;
     }
@@ -1731,7 +1734,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const duration = finish ? 1800 : 2200;
     target.rush = { duration, left: duration, taps: 0, finish };
     $('captureRing').style.setProperty?.('--remaining', '100%');
-    target.nextBreak = capHits + 18;
     $('captureRing').classList.add('rushing');
     if (target.arena) {
       $('triggerPad').classList.remove('favored');

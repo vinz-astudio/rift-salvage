@@ -15,6 +15,11 @@
     { "file": "advfoes.png", "cols": 4, "rows": 2, "cell": 300, "key": "magenta" },
     { "file": "advcamp.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advprops.png", "cols": 4, "rows": 3, "cell": 120, "key": "magenta" },
-    { "file": "icons.png", "cols": 4, "rows": 4, "cell": 96, "key": "magenta" }
+    { "file": "icons.png", "cols": 4, "rows": 4, "cell": 96, "key": "magenta" },
+    { "file": "furn-back.png", "cols": 4, "rows": 3, "cell": 240, "key": "magenta" },
+    { "file": "outdoor.png", "cols": 4, "rows": 4, "cell": 240, "key": "magenta", "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
+    { "file": "social-icons.png", "cols": 3, "rows": 1, "cell": 96, "key": "magenta" },
+    { "file": "growth.webp", "size": [1254, 1254] },
+    { "file": "greenhouse.webp", "size": [1024, 1536] }
   ]
 }
