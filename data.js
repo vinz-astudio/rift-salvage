@@ -18,16 +18,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'abyss_guest',  name: _t('渊底食客'),   ico: '🦇', isDarkLover: true },
   ];
 
+  // Chance that an ordered dish uses up none of its ingredients.
+  const thriftChance = lv => (lv || 0) * .05;
   const UPGRADES = {
     chef: {
       name: _t('厨师厨艺'), ico: '👨‍🍳', max: 10,
       baseCost: 120, mult: 1.75,
       desc: lv => _t`每级缩短 8% 烹饪耗时（当前耗时 ${Math.round((1 - (lv - 1) * 0.08) * 100)}%）`
     },
-    seats: {
-      name: _t('餐厅座位上限'), ico: '🪑', max: 6,
+    thrift: {
+      name: _t('节省食材'), ico: '♻️', max: 6,
       baseCost: 220, mult: 2.15,
-      desc: lv => _t`餐厅许可座位上限：${2 + lv} 位客人（需在餐厅摆放对应餐桌家具）`
+      desc: lv => _t`客人点的每道菜有 ${Math.round(thriftChance(lv) * 100)}% 几率不消耗食材`
     },
     decor: {
       name: _t('餐厅装潢'), ico: '🛋️', max: 6,
@@ -880,7 +882,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, COUNTER_BACK, cashierTile,
+    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, thriftChance, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
     FARM, growPlan,

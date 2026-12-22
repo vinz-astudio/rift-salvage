@@ -33,7 +33,7 @@ const order = (ticket, phase = 'cooking') => ({ uid: 900 + ticket, ticket, phase
 state.layout = [{ uid: 1, id: 'f_counter', x: 3, y: 0 }, { uid: 2, id: 'f_barrel_stove', x: 0, y: 0 }, { uid: 3, id: 'f_barrel_stove', x: 1, y: 0 },
   { uid: 4, id: 'f_scrap_table', x: 0, y: 2 }, { uid: 5, id: 'f_scrap_table', x: 2, y: 2 }, { uid: 6, id: 'f_scrap_table', x: 3, y: 2 }];
 state.staff = [worker('c1', 'chef', 4), worker('c2', 'chef', 9), worker('w1', 'waiter', 3), worker('w2', 'waiter', 3)];
-state.upgrades.seats = 6; state.queue = []; state.checkoutQueue = []; state.dirtyTables = [];
+state.upgrades.thrift = 0; state.queue = []; state.checkoutQueue = []; state.dirtyTables = [];
 state.seats = [order(1), order(2), order(3)];
 g.plan();
 const cooks = state.seats.map(s => s.cook);

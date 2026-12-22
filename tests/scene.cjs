@@ -103,7 +103,7 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   assert(left > 100, 'guests also arrive from the left pavement');
 
   // Every floor size, grown in place through the real button while the diner is open.
-  const e = boot(); stock(e.state); e.state.upgrades.seats = 6; e.state.gold = 1e7;
+  const e = boot(); stock(e.state); e.state.gold = 1e7;
   await e.open(); e.run(20);
   const kept = JSON.stringify(e.state.layout);
   for (let i = 1; i < e.D.FLOORS.length; i++) {
@@ -283,7 +283,7 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   }
   f.state.furnitureInv.f_scrap_table = 1; assert.equal(f.hold('f_scrap_table'), false, 'a full floor takes nothing more'); assert.equal(f.state.furnitureInv.f_scrap_table, 1);
   f.get('btnBuildDone').onclick();
-  stock(f.state); f.state.upgrades.seats = 6;
+  stock(f.state);
   f.run(60);                                                                   // completely full floor
 
   // An old save with guests mid-meal, then furniture removed while they sit.
