@@ -30,6 +30,8 @@ function run(music, effects) {
     };
   }
   const nodes = ['button','.cand'].map(name=>({...element(),name}));
+  // A key inside a scrolling list gets no switch, so a swipe that starts on it scrolls.
+  const inList = {...element(), name:'button', closest:sel=>sel.includes('.farm-list') && sel.includes('.drawer-scroll') ? {} : null}; nodes.push(inList);
   const document = {
     body:{}, hidden:false, createElement:element,
     addEventListener:(name,cb)=>listeners[name]=cb,
@@ -69,6 +71,7 @@ function run(music, effects) {
   assert.equal(tones,effects?events.length:0);
   audio.strike(1, false); audio.strike(5, true);
   assert.equal(tones,effects ? events.length + 2 : 0, 'combat sound follows effects independently of music');
+  assert(!inList.parentElement, 'a key in a scrolling list has a touch switch');
   const id='music='+music+' effects='+effects;
   check(events.join() === 'button,.cand,scan,capture', id+' missing or duplicated action: '+events);
   console.log(id,events.join(),{streams,tones});

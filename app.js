@@ -5517,7 +5517,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   const GROW_IDS = Object.keys(D.ITEMS).filter(id => D.growPlan(id));
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
-  let plotIndex = -1, farmClock = null, farmTab = '';   // plotIndex 'lv': the factory upgrade sheet
+  let plotIndex = -1, farmClock = null, farmTab = '', farmPick = '';   // plotIndex 'lv': the factory upgrade sheet
   function farmPlots() {
     if (!Array.isArray(state.farm)) state.farm = [{ id: 'blue_corn', end: 1 }, { id: 'neon_eel', end: 0 }];
     return state.farm;
@@ -5614,7 +5614,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function tickFarm() {
     if (document.hidden || mainMode !== 'farm') return;
     const plots = farmPlots();
-    if ($('farmStock').textContent !== farmInventory()) return drawFarm();
+    if ($('farmStock').textContent !== farmInventory()) {
+      // The kitchen keeps cooking. Replacing the list under a finger would stop the swipe, so an open list stays as it is.
+      if (plotIndex >= 0 && !plots[plotIndex]?.end) $('farmStock').textContent = farmInventory();
+      else return drawFarm();
+    }
     for (let i = 0; i < plots.length; i++) {
       const p = plots[i], el = $('batch' + i);
       if (!p.end || !el) continue;
@@ -5647,7 +5651,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const plots = farmPlots(), p = plots[i];
     if (p?.end && p.end <= Date.now()) return workPlot(i, 'collect');
     if (i > plots.length) { toast(_t('先修复标有扳手的地块')); return; }
-    plotIndex = i;
+    plotIndex = i; farmPick = '';
     farmTab = farmChoices('need').length ? 'need' : 'plant';
     drawFarm();
   }
@@ -5684,7 +5688,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (i === -1) return dismissFarm();
     $('farmSheet').hidden = false;
     $('farmPlots').inert = true;
-    const panel = $('farmActions'), scroll = panel.scrollTop || 0;
+    const panel = $('farmActions'), scroll = $('farmList')?.scrollTop || 0;
     const close = '<button class="pill-btn" id="closeFarm" aria-label="' + _t('关闭') + '">×</button>';
     if (i === 'lv') {
       panel.innerHTML = close + farmLevelSheet();
@@ -5696,23 +5700,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const choice = ({ id, block }) => {
       const it = D.ITEMS[id], plan = D.growPlan(id), feed = plan.feed ? pickFeed(plan.feed, id) : {};
       const uses = [plan.seed ? _t`样本 ×${plan.seed}` : '', plan.feed ? _t('养料：') + (feed ? itemList(feed) : '×' + plan.feed) : _t('不用养料')].filter(Boolean).join(' · ');
-      return `<button class="batch-choice" id="grow-${id}" style="--tc:${D.TIERS[it.tier].color}" ${poor || block ? 'disabled' : ''}>
+      return `<button class="batch-choice ${id === farmPick ? 'picked' : ''}" id="grow-${id}" aria-pressed="${id === farmPick}" style="--tc:${D.TIERS[it.tier].color}" ${poor || block ? 'disabled' : ''}>
         <span>${it.ico} ${it.name} ×${plan.count}</span><small>${mins(growMs(plan))}</small><b>${BEDS[plan.bed].action}</b><small class="farm-kitchen">${cropKitchenNote(id)}</small><small class="farm-kitchen farm-uses">${block || uses}</small></button>`;
     };
-    panel.innerHTML = close +
-      (p?.end ? '<b>' + D.ITEMS[p.id].name + ' ×' + batchCount(p) + ' · ' + farmTime(p) + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '<br><small style="color:#7a4528;">' + cropKitchenNote(p.id) + '</small></p>' :
+    // Tapping a row only picks it. The key under the list starts the batch.
+    if (!list.some(x => x.id === farmPick && !x.block)) farmPick = '';
+    const picked = farmPick && D.growPlan(farmPick);
+    panel.innerHTML = '<div class="farm-head">' + close +
+      (p?.end ? '<b>' + D.ITEMS[p.id].name + ' ×' + batchCount(p) + ' · ' + farmTime(p) + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '<br><small style="color:#7a4528;">' + cropKitchenNote(p.id) + '</small></p></div>' :
       '<b>' + (cost ? _t('修复并开工') + ' · 🔌 ×' + cost : _t('选择生产项目')) + '</b><p>' +
-      (poor ? _t('探索冒险中采集废电线，再送回仓库。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p><div class="farm-tabs">' +
-      FARM_TABS.map(([t, name]) => `<button id="farmTab-${t}" class="${t === farmTab ? 'on' : ''}" aria-pressed="${t === farmTab}">${name}</button>`).join('') + '</div>' +
+      (poor ? _t('探索冒险中采集废电线，再送回仓库。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p></div><div class="farm-tabs">' +
+      FARM_TABS.map(([t, name]) => `<button id="farmTab-${t}" class="${t === farmTab ? 'on' : ''}" aria-pressed="${t === farmTab}">${name}</button>`).join('') + '</div><div class="farm-list" id="farmList">' +
       (list.map(choice).join('') || '<p>' + (farmTab === 'need' ? _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。') : _t('这一类还没发现能培育的素材，去探索找找。')) + '</p>') +
-      '<p class="farm-found">' + _t`已发现 ${GROW_IDS.filter(canGrow).length}/${GROW_IDS.length} 种可培育素材` + '</p>');
-    panel.scrollTop = scroll;
+      '<p class="farm-found">' + _t`已发现 ${GROW_IDS.filter(canGrow).length}/${GROW_IDS.length} 种可培育素材` + '</p></div><button class="batch-choice farm-upgrade" id="farmGo" ' + (picked ? '' : 'disabled') + '>' +
+      (picked ? BEDS[picked.bed].action + ' · ' + D.ITEMS[farmPick].name + ' ×' + picked.count : _t('先选一个项目')) + '</button>');
+    if ($('farmList')) $('farmList').scrollTop = scroll;
     $('closeFarm').onclick = dismissFarm;
     if (!p?.end) {
-      for (const [t] of FARM_TABS) $('farmTab-' + t).onclick = () => { farmTab = t; drawFarm(); panel.scrollTop = 0; };
+      for (const [t] of FARM_TABS) $('farmTab-' + t).onclick = () => { farmTab = t; farmPick = ''; drawFarm(); $('farmList').scrollTop = 0; };
       for (const { id } of list) $('grow-' + id).onclick = () => {
-        if (plotIndex === i) workPlot(i, id);
+        if (plotIndex === i) { farmPick = id; drawFarm(); }
       };
+      $('farmGo').onclick = () => { if (plotIndex === i && farmPick) workPlot(i, farmPick); };
     }
     else if (p.end <= Date.now()) dismissFarm();
   }

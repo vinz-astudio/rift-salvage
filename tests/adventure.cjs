@@ -311,21 +311,21 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('btnFarm'); const corn = stock.blue_corn || 0, eels = stock.neon_eel || 0;
   const collect = y.get('plot0').onclick;
   collect(); collect(); assert.equal(stock.blue_corn, corn + 5);
-  click('grow-blue_corn'); collect(); assert.equal(stock.blue_corn, corn + 5, 'corn needs nothing and is not ready yet');
+  click('grow-blue_corn'); click('farmGo'); collect(); assert.equal(stock.blue_corn, corn + 5, 'corn needs nothing and is not ready yet');
   // Feed: kitchen leaves first, then spare grey food. The kitchen's own ingredients are left alone.
   const F = y.g.D.FARM, plan = y.g.D.growPlan;
   Object.assign(stock, { p_rotten_leaf: 1, rotten_beef: 9, rad_fish: 0 }); s0(y);
-  click('plot1'); click('farmTab-sea'); click('grow-neon_eel'); assert.equal(stock.p_rotten_leaf, 0); assert.equal(stock.rotten_beef, 9);
-  click('plot2'); click('grow-deer_mushroom'); assert.equal(stock.scrap_wire, wire - 1); assert.equal(stock.rotten_beef, 8);
+  click('plot1'); click('farmTab-sea'); click('grow-neon_eel'); assert.equal(stock.p_rotten_leaf, 1, 'picking a row starts nothing'); assert.equal(y.g.state.farm[1].end, 0); click('farmGo'); assert.equal(stock.p_rotten_leaf, 0); assert.equal(stock.rotten_beef, 9);
+  click('plot2'); click('grow-deer_mushroom'); click('farmGo'); assert.equal(stock.scrap_wire, wire - 1); assert.equal(stock.rotten_beef, 8);
   // Blue food needs a better factory and one sample of itself.
   stock.scrap_wire = 20; stock.mutant_wagyu = 1; y.g.state.discoveredItems.push('mutant_wagyu');
-  click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); assert.equal(y.g.state.farm.length, 3, 'locked at level 1');
+  click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); click('farmGo'); assert.equal(y.g.state.farm.length, 3, 'locked at level 1');
   click('farmUp'); click('farmUpgrade'); assert.equal(y.g.state.farmLv, 1, 'no parts, no upgrade');
   Object.assign(stock, F.levels[1].cost); stock.scrap_wire = 20; click('farmUpgrade');
   assert.equal(y.g.state.farmLv, 2); assert.equal(stock.rust_plate, 0); assert.equal(stock.scrap_wire, 16);
-  click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); assert.equal(stock.mutant_wagyu, 0); assert.equal(y.g.state.farm[3].end - now, 20 * 60000);
+  click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); click('farmGo'); assert.equal(stock.mutant_wagyu, 0); assert.equal(y.g.state.farm[3].end - now, 20 * 60000);
   click('plot4'); assert(y.get('farmActions').innerHTML.includes('缺 1 份样本') === false); click('farmTab-meat'); assert(y.get('farmActions').innerHTML.includes('缺 1 份样本'));
-  click('grow-mutant_wagyu'); assert.equal(y.g.state.farm.length, 4, 'no sample left'); click('closeFarm');
+  click('grow-mutant_wagyu'); click('farmGo'); assert.equal(y.g.state.farm.length, 4, 'no sample left'); click('closeFarm');
   // What can be grown: every food up to gold, no parts, no red or purple finds, no engine oil.
   for (const id of ['rust_plate', 'waste_oil', 'ember_heart', 'moon_bloom', 'nothing']) assert.equal(plan(id), null, id);
   const all = Object.keys(y.g.D.ITEMS).filter(plan); assert(all.length > 200, 'growable ' + all.length);
