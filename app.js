@@ -2685,18 +2685,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState(); updateHUD(); renderBag();
   }
 
-  // ---- Field crafting: equipment, a wider case, supplies and furniture from learned blueprints, all from what is in the box.
+  // ---- Field crafting: equipment, a wider case, supplies and furniture from learned blueprints, from the box first, then the warehouse.
   // A need is { cat, min, n } (n units of a category from tier min up) or { id, n } (one material). Lower tiers are used first.
   const asNeeds = list => list.map(([cat, min, n]) => ({ cat, min, n }));
-  const boxMaterials = () => activeItems().filter(it => D.ITEMS[it.id]).map(it => ({ it, def: D.ITEMS[it.id], left: it.count || 1 }));
+  // The warehouse part of the pool has `vault: true`; its vessels go last, because the restaurant serves on them.
+  const craftMaterials = () => [...activeItems().filter(it => D.ITEMS[it.id]).map(it => ({ it, def: D.ITEMS[it.id], left: it.count || 1 })),
+    ...Object.keys(state.vault).filter(id => D.ITEMS[id] && state.vault[id] > 0).map(id => ({ it: { id, vault: true }, def: D.ITEMS[id], left: state.vault[id] }))];
+  const takeRank = p => p.it.vault ? (D.isVessel(p.it.id) ? 2 : 1) : 0;
   const meets = (need, def, id) => need.id ? id === need.id : def.cat === need.cat && def.tier >= need.min;
   function planTake(needs) {
-    const pool = boxMaterials(), takes = new Map();
+    const pool = craftMaterials(), takes = new Map();
     let ok = true;
     // Narrow needs first (one material, then higher tiers), so a broad need does not use up what a narrow one needs.
     for (const need of needs.slice().sort((a, b) => (b.id ? 9 : b.min) - (a.id ? 9 : a.min))) {
       let want = need.n;
-      for (const p of pool.filter(p => p.left && meets(need, p.def, p.it.id)).sort((a, b) => a.def.tier - b.def.tier || a.left - b.left)) {
+      for (const p of pool.filter(p => p.left && meets(need, p.def, p.it.id)).sort((a, b) => takeRank(a) - takeRank(b) || a.def.tier - b.def.tier || a.left - b.left)) {
         const k = Math.min(want, p.left); p.left -= k; want -= k;
         takes.set(p.it, (takes.get(p.it) || 0) + k);
         if (!want) break;
@@ -2705,7 +2708,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     return { ok, takes };
   }
-  const haveFor = need => boxMaterials().reduce((n, p) => meets(need, p.def, p.it.id) ? n + p.left : n, 0);
+  const haveFor = need => craftMaterials().reduce((n, p) => meets(need, p.def, p.it.id) ? n + p.left : n, 0);
   function needText(need) {
     const have = haveFor(need), name = need.id ? D.ITEMS[need.id].name
       : (FILTER_CATS.find(c => c[0] === need.cat)?.[1] || need.cat) + (need.min ? _t`·${D.TIERS[need.min].name}以上` : '');
@@ -2738,15 +2741,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnField').classList.toggle('on', fieldOpen);
     if (!fieldOpen) { panel.innerHTML = ''; return; }
     const list = fieldRecipes();
-    panel.innerHTML = `<div class="sub-head">${_t('野外制作 · 用收纳箱里的材料')}</div><div class="card-list">${list.map((r, i) => {
+    panel.innerHTML = `<div class="sub-head">${_t('野外制作 · 先用收纳箱，不够再用仓库')}</div><div class="card-list">${list.map((r, i) => {
       const can = r.needs && planTake(r.needs).ok;
       return `<div class="card-row field-row"><div class="rec-ico">${r.ico}</div><div class="rec-info"><div class="rec-title">${r.name}</div><div class="rec-desc">${r.text}${r.next ? '<br>' + r.next : ''}</div>${r.needs ? `<div class="field-needs">${r.needs.map(needText).join('')}</div>` : `<div class="rec-desc">${_t('已满级')}</div>`}</div>${r.needs ? `<button class="craft-btn" data-field="${i}" ${can ? '' : 'disabled'}>${r.act}</button>` : ''}</div>`;
     }).join('')}</div>${state.plans.length ? '' : `<p class="exp-note">${_t('在裂隙里找到家具图纸并学会，这里就能做那件家具。')}</p>`}`;
     panel.querySelectorAll('[data-field]').forEach(b => {
       b.onclick = () => {
         const r = list[Number(b.dataset.field)], plan = r && r.needs && planTake(r.needs);
-        if (!plan?.ok) { toast(_t('收纳箱里的材料不够')); return; }
-        for (const [it, k] of plan.takes) it.count = (it.count || 1) - k;
+        if (!plan?.ok) { toast(_t('收纳箱和仓库的材料不够')); return; }
+        for (const [it, k] of plan.takes) {
+          if (!it.vault) it.count = (it.count || 1) - k;
+          else if (!(state.vault[it.id] -= k)) delete state.vault[it.id];
+        }
         setActiveItems(activeItems().filter(it => (it.count ?? 1) > 0));
         r.make(); cue('make'); saveState(); updateHUD(); renderBag();
       };
@@ -2957,7 +2963,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function vaultUses(id) {
     const tools = D.UTENSILS.filter(u => u.cost[id] && !state.unlockedUtensils.includes(u.id)).map(u => u.name);
     const dishes = (state.dishes || []).filter(d => d.materials && d.materials[id]).map(d => d.name);
-    return { tools, dishes };
+    const gear = Object.values(D.EQUIP_ITEMS).filter(e => e.craftCost.items[id]).map(e => e.name);
+    const furniture = D.FURNITURE.filter(f => f.craftCost?.[id]).map(f => f.name);
+    return { tools, dishes, gear, furniture };
   }
   function renderVault() {
     const tools = $('vaultTools'), w = $('warehouseList');
@@ -3003,6 +3011,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <p>${it.desc || ''}</p>
         ${D.isVessel(k) ? `<p>${_t('🍽️ 器皿：客人点餐时用来盛菜。')}</p>` : ''}
         ${uses.tools.length ? `<p>${_t('🔨 打造厨具要用：')}${uses.tools.join(_t('、'))}</p>` : ''}
+        ${uses.gear.length ? `<p>${_t('🛡️ 制作装备要用：')}${uses.gear.join(_t('、'))}</p>` : ''}
+        ${uses.furniture.length ? `<p>${_t('🪑 制作家具要用：')}${uses.furniture.join(_t('、'))}</p>` : ''}
         ${uses.dishes.length ? `<p>${_t('🍲 菜谱要用：')}${uses.dishes.slice(0, 6).join(_t('、'))}${uses.dishes.length > 6 ? ' …' : ''}</p>` : ''}`;
       at?.closest('.vault-grid')?.after(box);
     }

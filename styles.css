@@ -716,6 +716,8 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 
 #accountModal { z-index: 61; }
 #app .toast { z-index: 62; }
+/* Long messages (salvaged materials) wrap instead of running off the screen. */
+#app .toast { width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; white-space: normal; text-align: center; line-height: 1.4; border-radius: 18px; }
 #accountModal .subtabs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
 #accountModal .gm-row { min-height: 44px; }
 .bump { animation: feedback-bump .14s ease-out; }

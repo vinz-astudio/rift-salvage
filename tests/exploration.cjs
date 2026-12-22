@@ -287,6 +287,11 @@ console.log('Special fees and defeat losses passed');
   b.game.renderBag();b.get('btnField').onclick();const panel=b.get('fieldPanel').innerHTML;assert(panel.includes('拼装铁铲')&&panel.includes('收纳箱加一列')&&panel.includes('能量罐'));
   const keyOf=k=>G.fieldRecipes().findIndex(r=>r.key===k);let pressed=null;b.get('fieldPanel').querySelectorAll=()=>[{dataset:{field:String(keyOf('weapon'))},set onclick(f){pressed=f}}];b.game.renderBag();pressed();
   assert.equal(t.gear.weapon,1);assert.equal(t.boxes[0].length,1,'three of four junk used');assert.equal(b.D.ITEMS[t.boxes[0][0].id].tier,1,'the lower tier went first');
+  // Short in the box: the rest comes from the warehouse, serving vessels last.
+  const wares=junk.filter(id=>b.D.ITEMS[id].tier===1),dry=wares.find(id=>!b.D.isVessel(id)),vessel=wares.find(id=>b.D.isVessel(id));
+  t.vault={[vessel]:2,[dry]:2};b.get('fieldPanel').querySelectorAll=()=>[{dataset:{field:String(keyOf('weapon'))},set onclick(f){pressed=f}}];b.game.renderBag();pressed();
+  assert.equal(t.gear.weapon,2);assert.equal(t.boxes[0].length,0,'the box goes first');assert.equal(JSON.stringify(t.vault),JSON.stringify({[vessel]:1}),'then the warehouse, vessels last');
+  pressed();assert.equal(t.gear.weapon,2,'nothing left to use');
   // The weapon widens the arc in a fight; the armour takes a miss.
   t.gear={weapon:4,armor:1};G.startCapture({enemy:{name:'x',icon:'!'},tInfo:b.D.TIERS[1]});assert.equal(Math.round(G.captureSpan()),Math.round(Math.min(92,b.D.TIERS[1].arcDeg*1.2)));assert.equal(G.guard,1);
   G.miss();assert.equal(G.stability,100,'armour took the first miss');G.miss();assert.equal(G.stability,66);

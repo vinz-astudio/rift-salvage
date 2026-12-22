@@ -173,6 +173,18 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   assert(T.craftEquip('iron_shovel')); assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
   assert(T.equipItem('iron_shovel')); assert.equal(a.equip.handR, 'iron_shovel'); assert.deepEqual(J(a.gearInv), {}); assert.equal(T.equipItem('iron_shovel'), false);
   assert(T.unequipSlot('handR')); assert.equal(a.gearInv.iron_shovel, 1); T.equipItem('iron_shovel');
+  // Salvage: spare pieces only, half the recipe back, one more part per tier on random pieces.
+  assert.equal(T.salvageGear([['iron_shovel', 1]]), null, 'a worn piece stays'); assert.equal(a.equip.handR, 'iron_shovel');
+  for (const it of Object.values(D.EQUIP_ITEMS)) { const p = T.salvageParts(it.id), c = it.craftCost.items, sum = o => Object.values(o).reduce((s, v) => s + v, 0); assert.equal(sum(p), Math.ceil(sum(c) / 2), it.id); for (const m in p) assert(D.ITEMS[m], it.id + ' gives an existing material'); for (const m in p) assert(p[m] <= c[m], it.id); assert(sum(p) < sum(c), it.id + ' is no free loop'); }
+  const roll = (uid, tier, st) => ({ uid, baseId: 'iron_shovel', slot: 'handR', name: uid, ico: '🔨', tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, rolled: true });
+  a.equipBag = [roll('eq_weak', 1, { dmg: 2 }), roll('eq_side', 5, { dmg: 1, arc: .05 })]; a.gearInv.iron_shovel = 2;
+  assert.deepEqual(J(T.salvageParts('eq_side')), { rust_plate: 3, char_wood: 3 });
+  assert.deepEqual(J(T.uselessGear()), [['eq_weak', 1], ['iron_shovel', 2]], 'a piece with one better stat is kept');
+  const plates = sy.vault.rust_plate || 0; assert.deepEqual(J(T.salvageGear(T.uselessGear())), { rust_plate: 3, char_wood: 3 });
+  assert.equal(sy.vault.rust_plate, plates + 3); assert.deepEqual(J(a.equipBag.map(x => x.uid)), ['eq_side']); assert.deepEqual(J(a.gearInv), {}); assert.equal(a.equip.handR, 'iron_shovel');
+  assert.equal(T.salvageGear([['eq_weak', 1]]), null, 'gone is gone');
+  T.equipItem('eq_side'); assert.equal(T.salvageGear([['eq_side', 1]]), null, 'a worn random piece stays'); T.equipItem('iron_shovel'); assert(T.salvageGear([['eq_side', 1]])); assert.equal(a.equipBag.length, 0);
+  sy.vault = { rust_plate: 2 };
   y.g.adventure.renderEquip(y.get('tabTrip')); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && html.includes('快捷道具栏') && html.includes('data-use="medkit"') && html.includes('data-unequip="pet"') && html.includes('拼装铁铲'));
   a.sta = 50; a.staAt = now; r = ad.useCombatItem('medkit'); assert(r.ok); near1(a.sta, 75); assert.equal(a.combatInv.medkit, 1);
   a.sta = 100; assert.equal(ad.useCombatItem('medkit').ok, false); assert.equal(a.combatInv.medkit, 1, 'a refused item is kept');
