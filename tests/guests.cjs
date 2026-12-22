@@ -1,0 +1,140 @@
+// Run from the game root: node tests/guests.cjs
+// Guests without a seat: who gets a table, waiting inside, waiters who help, and every way to lose reputation.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const noop = () => {};
+const elements = {};
+const get = id => elements[id] ??= {
+  classList: { contains: () => false, toggle: noop, add: noop, remove: noop },
+  style: {}, dataset: {}, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop
+};
+const c = vm.createContext({
+  window: { addEventListener: noop }, navigator: { userAgent: '' },
+  document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null },
+  localStorage: { getItem: noop, setItem: noop }, setTimeout: noop, clearTimeout: noop, setInterval: noop,
+  requestAnimationFrame: noop, cancelAnimationFrame: noop, performance, console
+});
+for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
+  let src = fs.readFileSync(file + '.js', 'utf8');
+  if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, touch: touchTable, admit: admitGuest, fresh: newGuest, see: staffFrame };
+  })();`);
+  vm.runInContext(src, c, { filename: file + '.js' });
+}
+const { state, D, tick, plan, tasks, touch, admit, fresh, see } = c.game;
+const flow = { ...D.FOOTFALL };
+const worker = (uid, role) => ({ uid, role, name: uid, skill: 3, onDuty: true, shiftMorning: true, shiftEvening: true, stamina: 100, mood: 100, loyalty: 100, wage: 1 });
+const eating = uid => ({ uid, phase: 'eating', arrived: true, elapsed: 0, eatDuration: 999, custName: 'e' + uid, dishName: 'd', price: 10 });
+const cooking = () => ({ uid: 700, ticket: 1, phase: 'cooking', needsStove: true, arrived: true, methods: ['flame'], stages: [{ id: 'f_barrel_stove', end: 6 }], cookDuration: 6, elapsed: 0, patienceSeconds: 100, patienceMax: 100, patienceLeft: 100, custName: 'c', dishName: 'd', price: 10 });
+// Nobody new arrives unless a check asks for it.
+function setup({ tables = 2, staff = [], beef = 99, bowls = 9, rep = 500 } = {}) {
+  Object.assign(D.FOOTFALL, { seat: () => 0, queue: () => 0, rival: 0 });
+  Object.assign(state, { floor: 3, rep, layout: [{ uid: 1, id: 'f_counter', x: 5, y: 0 }, { uid: 2, id: 'f_barrel_stove', x: 0, y: 0 }, ...Array.from({ length: tables }, (_, i) => ({ uid: 10 + i, id: 'f_scrap_table', x: i * 2, y: 2 }))],
+    vault: { cracked_bowl: bowls, rotten_beef: beef }, dishes: [{ id: 1, name: 'd', steps: 1, methods: ['flame'], edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }], menu: { 1: { active: true, price: 5 } },
+    seats: Array(8).fill(null), queue: [], guests: [], checkoutQueue: [], dirtyTables: [], cleaners: {}, events: [], staff });
+  Object.assign(state.upgrades, { seats: 6, decor: 0, chef: 5 });
+  see({ cook: new Set(), clean: new Set(), pos: {}, guests: {} });
+}
+const add = (over = {}) => { admit({ ...fresh(), ...over }); return state.guests.at(-1); };
+const events = word => state.events.filter(e => e.includes(word)).length;
+
+{ // Two guests, one empty table: the first to touch it sits. The other finds nothing free and waits on the spot.
+  setup({ tables: 1 });
+  const a = add(), b = add();
+  assert.equal(a.target, 0); assert.equal(b.target, 0, 'a table someone else walks to still counts as empty');
+  touch(b.uid);
+  assert.equal(state.seats[0].uid, b.uid, 'first touch wins, not first in the door');
+  assert.equal(a.phase, 'waiting'); assert.equal(state.guests.length, 1);
+  touch(a.uid); assert.equal(state.seats[0].uid, b.uid, 'a waiting guest cannot take a seat');
+  // Patience runs like in the queue, and running out costs one reputation, once.
+  const sec = a.patienceSec; assert.equal(sec, D.getQueuePatienceSec(500));
+  state.seats[0] = eating(1);
+  for (let i = 0; i < sec - 1; i++) tick();
+  assert.equal(state.guests.length, 1); assert.equal(state.rep, 500);
+  tick(); tick(); tick();
+  assert.equal(state.guests.length, 0); assert.equal(state.rep, 499); assert.equal(events('等不到座位'), 1);
+}
+{ // With another empty table the loser goes there. A dirty table is not empty.
+  setup({ tables: 3 }); state.dirtyTables = [2]; state.seats[1] = eating(1);
+  const a = add(), b = add();
+  state.seats[1] = null; touch(a.uid);
+  assert.equal(b.phase, 'walking'); assert.equal(b.target, 1);
+  touch(b.uid); assert.equal(state.seats[1].uid, b.uid);
+  assert.equal(add().phase, 'waiting', 'only the dirty table is left');
+}
+{ // All who wait go for a table as soon as it is empty.
+  setup({ tables: 1 }); state.seats[0] = eating(1);
+  const a = add(), b = add(); assert.equal(a.phase + b.phase, 'waitingwaiting');
+  state.seats[0] = null; tick();
+  assert.equal(a.target, 0); assert.equal(b.target, 0);
+  touch(b.uid); assert.equal(state.seats[0].uid, b.uid); assert.equal(a.phase, 'waiting');
+}
+{ // A free waiter takes a waiting guest to the head of the queue: full patience again, and the next empty table is kept for them.
+  setup({ tables: 1, staff: [worker('w1', 'waiter')] }); state.seats[0] = eating(1);
+  state.queue = [fresh(), fresh()];
+  const a = add(); a.patienceLeft = 20; a.unhappy = true;
+  state.seats.push(); state.dirtyTables = []; plan();
+  assert.equal(a.phase, 'escort'); assert.equal(tasks().w1.kind, 'escort'); assert.equal(tasks().w1.guest, a.uid);
+  for (let i = 0; i < 5; i++) tick();
+  assert.equal(state.queue[0].uid, a.uid, 'at the very front'); assert.equal(state.queue.length, 3);
+  assert(state.queue[0].patienceLeft > 90); assert.equal(state.queue[0].unhappy, false); assert.equal(state.rep, 500);
+  const other = add(); other.phase = 'waiting'; other.escort = null; state.staff = [];
+  state.seats[0] = null; tick();
+  const back = state.guests.find(g => g.uid === a.uid);
+  assert.equal(back.target, 0); assert.equal(other.target, null, 'the kept table is not empty for others');
+}
+{ // Other work comes first: a waiter with a dirty table or a guest to greet does not escort.
+  setup({ tables: 2, staff: [worker('w1', 'waiter')] }); state.seats[0] = eating(1); state.dirtyTables = [1];
+  const a = add(); plan();
+  assert.equal(a.phase, 'waiting'); assert.equal(tasks().w1.kind, 'clean');
+  setup({ tables: 1 }); state.seats[0] = eating(1); const b = add(); plan();
+  assert.equal(b.phase, 'waiting', 'a boss alone does not escort');
+}
+{ // Guests waiting inside wear down everyone being served: 20% faster each, twice as fast at most.
+  const loss = waiting => { setup({ tables: 1 }); state.seats[0] = cooking(); for (let i = 0; i < waiting; i++) add(); tick(); return Math.round((100 - state.seats[0].patienceLeft) * 100) / 100; };
+  assert.deepEqual([0, 1, 3, 5, 9].map(loss), [1, 1.2, 1.6, 2, 2]);
+}
+{ // Guests cannot see the pantry. They come, find nothing, and leave unhappy.
+  for (const lack of [{ beef: 0 }, { bowls: 0 }]) {
+    setup({ tables: 1, ...lack }); state.upgrades.gatherQty = 0;
+    const a = add(); touch(a.uid); state.seats[0].wish = null; state.seats[0].thinkDuration = 0;
+    tick(); assert.equal(state.seats[0], null); assert.equal(state.rep, 499); assert.equal(events('用完了'), 1);
+    assert.equal(state.dirtyTables.length, 0);
+    D.FOOTFALL.seat = () => 1; tick(); assert.equal(state.guests.length, 1, 'an empty pantry keeps nobody away');
+  }
+  // Every dish off the menu closes the diner: nobody comes, and nobody is angry.
+  add(); state.queue = [fresh()]; state.menu[1].active = false; const rep = state.rep; tick(); tick();
+  assert.equal(state.guests.length + state.queue.length, 0); assert.equal(state.rep, rep);
+}
+{ // One bowl: the second dish waits for it.
+  setup({ tables: 2, bowls: 1 }); state.seats[0] = eating(1); state.seats[1] = { ...cooking(), needsStove: false };
+  for (let i = 0; i < 5; i++) tick();
+  assert.equal(state.seats[1].elapsed, 0); state.seats[0] = null; tick(); tick(); assert(state.seats[1].elapsed > 0);
+}
+{ // At the counter: one reputation for any unhappy guest, 30 for poison and nothing on top. A long meal pays a quarter more.
+  const random = vm.runInContext('Math.random', c);
+  const pay = over => {
+    setup(); state.gold = 1000;
+    state.checkoutQueue = [{ uid: 1, custName: 'g', dishName: 'd', price: 100, edibleStars: 1, darkStars: 0, patienceMax: 100, patienceLeft: 100, patienceSec: 60, elapsed: 0, ...over }];
+    c.__r = () => 0; vm.runInContext('Math.random = __r', c); tick(); c.__r = random; vm.runInContext('Math.random = __r', c);
+    return [state.rep - 500, state.gold - 1000];
+  };
+  assert.deepEqual(pay({ unhappy: true, tasteResult: 'broken' }), [-1, 100]);
+  assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-30, -200]);
+  assert.deepEqual(pay({}), [3, 100]); assert.deepEqual(pay({ linger: true }), [3, 125]);
+  const { chance } = D.LINGER; assert.equal(chance(0), 0); assert.equal(chance(1000), .05); assert.equal(chance(10000), .5); assert.equal(chance(1e6), .5);
+}
+{ // With real arrivals nobody is lost or counted twice, and every seat change keeps its guest.
+  setup({ tables: 4, staff: [worker('c1', 'chef'), worker('w1', 'waiter')], rep: 5000 }); Object.assign(D.FOOTFALL, flow);
+  let rivals = 0;
+  for (let i = 0; i < 3000; i++) {
+    tick();
+    const uids = [...state.queue, ...state.guests, ...state.seats.filter(Boolean), ...state.checkoutQueue].map(x => x.uid);
+    assert.equal(new Set(uids).size, uids.length, 'one guest in two places');
+    assert(state.seats.slice(4).every(x => !x)); assert(state.queue.length <= 14 && state.guests.length < 30);
+    for (const g of state.guests) if (g.phase === 'walking' && state.guests.some(x => x !== g && x.target === g.target)) rivals++;
+  }
+  assert(rivals > 20, 'guests do race for tables: ' + rivals);
+}
+console.log('Guests passed: first touch, waiting inside, escorts, crowding, empty pantry, bowls, unhappy, poison, long meals');

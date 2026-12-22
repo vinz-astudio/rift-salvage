@@ -345,6 +345,23 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   assert.equal(kitchen.plan(['steam'])[0].id,'f_reactor_oven');
   assert.equal(kitchen.plan(['grind'])[0].id,undefined);
   console.log('Three stations, arrival timing, handoff and idle return passed');
+  { // Two guests walk to the only table. The first to arrive on screen sits, the other waits on the spot, and a free waiter leads them out to the head of the queue.
+    const d = boot({ layout: [['f_counter', 5, 0], ['f_barrel_stove', 0, 0], ['f_scrap_table', 1, 2]].map(([id, x, y], uid) => ({ uid, id, x, y })), floor: 3 });
+    stock(d.state); Object.assign(d.D.FOOTFALL, { seat: () => 0, queue: () => 0 }); await d.open(); d.run(3);
+    const guest = uid => ({ uid, spriteId: 1, custName: 'g' + uid, custIco: '', phase: 'walking', target: 0, elapsed: 0, walkSec: 99, patienceLeft: 100, patienceMax: 100, patienceSec: 90 });
+    const { cols, rows } = d.D.FLOORS[d.state.floor], check = doorOnlyAt(d, cols, rows);
+    d.state.guests.push(guest(8001)); d.run(1, check); d.state.guests.push(guest(8002));
+    for (let i = 0; i < 20 && !d.state.seats[0]; i++) d.run(1, check);
+    assert.equal(d.state.seats[0].uid, 8001, 'the one a second ahead touches the table first');
+    assert.equal(d.state.guests[0].uid, 8002); assert.equal(d.state.guests[0].phase, 'waiting');
+    d.state.seats[0].wish = null; d.run(4, check); assert(d.state.guests[0].patienceLeft < 100);
+    d.state.seats[0] = { ...seat('eating'), uid: 8001, eatDuration: 999, arrived: true };
+    d.state.staff = [{ uid: 502, role: 'waiter', onDuty: true, shiftMorning: true, shiftEvening: true, spriteId: 10, name: 'w', skill: 3, stamina: 90, staminaMax: 90, mood: 90, loyalty: 90, wage: 1 }];
+    let led = 0; for (let i = 0; i < 24 && !d.state.queue.length; i++) { d.run(1, check); led += d.state.guests[0]?.phase === 'escort'; }
+    assert(led > 0, 'the waiter walks over and leads the way: ' + led);
+    assert.equal(d.state.queue[0].uid, 8002); assert(d.state.queue[0].patienceLeft > 95); assert(d.said.includes('🙋'));
+    console.log('Race for a table, waiting inside and escort passed');
+  }
   const old = doorOnlyAt(o, 6, 4);
   stock(o.state); await o.open(); o.run(8);
   o.state.layout.splice(0, 1); o.run(30, old);
