@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.20</title>
+  <title>废土次元餐厅 · PWA v13.21</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.20" />
+  <link rel="stylesheet" href="./styles.css?v=13.21" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -125,6 +125,16 @@
             <p>扫描次元洞、次元旅商与古代遗迹。战利品暂存收纳箱，需消耗能源传送回餐厅；直接返航会清空未传送的收纳箱物资。</p>
             <div class="cruise-cost" id="cruiseEnergyInfo">⚡ 出发消耗：3 能源</div>
             <button class="primary-scan-pad" id="btnDepartCruise">🚀 出发巡航</button>
+          </div>
+        </div>
+        <div class="cruise-dock" id="cruiseReturnDock" hidden>
+          <div class="cruise-card">
+            <h3>⚠️ 确认返航？</h3>
+            <p id="cruiseReturnMsg"></p>
+            <div class="exp-actions">
+              <button class="pill-btn danger" id="confirmReturnCruise">确认返航（清空）</button>
+              <button class="pill-btn" id="cancelReturnCruise">继续巡航</button>
+            </div>
           </div>
         </div>
       </section>
@@ -386,17 +396,17 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.20"></script>
-  <script src="./i18n.js?v=13.20"></script>
-  <script src="./data.js?v=13.20"></script>
-  <script src="./items-extra.js?v=13.20"></script>
-  <script src="./recipes-ur.js?v=13.20"></script>
-  <script src="./iso-scene.js?v=13.20"></script>
-  <script src="./feedback.js?v=13.20"></script>
-  <script src="./adventure.js?v=13.20"></script>
-  <script type="module" src="./cloud-sync.js?v=13.20"></script>
-  <script src="./app.js?v=13.20"></script>
-  <script src="./social.js?v=13.20"></script>
-  <script src="./help.js?v=13.20"></script>
+  <script src="./lang-en.js?v=13.21"></script>
+  <script src="./i18n.js?v=13.21"></script>
+  <script src="./data.js?v=13.21"></script>
+  <script src="./items-extra.js?v=13.21"></script>
+  <script src="./recipes-ur.js?v=13.21"></script>
+  <script src="./iso-scene.js?v=13.21"></script>
+  <script src="./feedback.js?v=13.21"></script>
+  <script src="./adventure.js?v=13.21"></script>
+  <script type="module" src="./cloud-sync.js?v=13.21"></script>
+  <script src="./app.js?v=13.21"></script>
+  <script src="./social.js?v=13.21"></script>
+  <script src="./help.js?v=13.21"></script>
 </body>
 </html>

@@ -1303,7 +1303,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 #missionHint,#farmActions p { font-size:14px; line-height:1.45; margin:10px 0; }
 #farmActions { margin-top:14px; background:#fce7bb; border:3px solid #502f26; border-radius:16px; padding:12px; color:#482d26; }
 #farmActions button { min-height:44px; width:100%; }
-#farmActions .batch-choice { display:flex; align-items:center; justify-content:space-between; gap:4px; margin-top:5px; padding:6px; font-size:13px; }
+#farmActions .batch-choice { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:4px 8px; margin-top:6px; padding:8px; font-size:13px; text-align:left; }
 .batch-choice b { color:#23604c; }
 @media (prefers-reduced-motion:reduce) { .hit-pop { animation:none; } }
 
@@ -1492,7 +1492,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 /* Unified AR Cruise Dock, Compact Bar & Typed Contact Portals */
 #arBar .pill-btn { font-size: 12px; padding: 3px 2px; gap: 3px; white-space: nowrap; }
 #arBar .pill-btn.danger { background: #5a252a; color: #ffd4d4; }
-.cruise-dock { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 14, 22, 0.86); }
+.cruise-dock { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 14, 22, 0.86); }
 .cruise-dock[hidden] { display: none; }
 .cruise-card { width: min(360px, 100%); display: grid; gap: 10px; padding: 18px 16px; border: 3px solid #af7142; border-radius: 18px; background: #241d26; color: #ffe8c8; text-align: center; box-shadow: 0 10px 28px #000a; }
 .cruise-card h3 { margin: 0; font-size: 19px; color: #ffd27d; }

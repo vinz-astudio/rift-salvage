@@ -2158,5 +2158,12 @@ window.RIFT_EN = {
   "继续遗迹": "Resume Ruin",
   "继续巡航": "Resume Cruise",
   "本趟遗迹完成，战利品已存入收纳箱": "Ruin complete. Loot stored in box",
-  "探索冒险": "Adventure"
+  "探索冒险": "Adventure",
+  "⚠️ 确认返航？": "⚠️ Return to Diner?",
+  "确认返航（清空）": "Return & Clear",
+  "继续巡航": "Keep Cruising",
+  "收纳箱还有 {0} 格未传送物资，直接返航将全部清空！": "{0} untransported grid items in box. Returning will clear them!",
+  "⚠️ 满座受限：座位升级上限仅 {0} 席（已摆 {1} 桌，去「升级」扩座）": "⚠️ Seat cap: upgrade limit is {0} ({1} tables placed — upgrade Seats)",
+  "⚠️ 满座受限：仓库器皿仅 {0} 件（最多同时服务 {1} 席）": "⚠️ Vessel cap: only {0} vessels in warehouse (max {1} guests)",
+  "⚠️ 满座受限：可售食材仅够 {0} 份，补料后自动满座": "⚠️ Stock cap: only {0} portions ready — restock ingredients"
 };

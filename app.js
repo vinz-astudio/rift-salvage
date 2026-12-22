@@ -3985,17 +3985,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         changed = true;
       }
       const canSeatMore = occupied < maxConcurrent && Array.from({ length: maxSeats }, (_, i) => i).some(i => !state.seats[i] && !state.dirtyTables.includes(i));
-      if (!canSeatMore && state.queue.length < D.FOOTFALL.queueMax(state.rep) && portions > choosing + state.queue.length && Math.random() < (D.FOOTFALL.queue(state.rep) + getFrontLureBonus())) {
-        const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
-        const cust = list[Math.floor(Math.random() * list.length)];
-        const qUid = state.nextUid++;
-        state.queue.push({
-          uid: qUid,
-          spriteId: pickGuestSprite(!!cust.isDarkLover, qUid),
-          custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
-          patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false
-        });
-        changed = true;
+      const arrivals = state.rep >= 1000 ? 2 : 1;
+      for (let qAdd = 0; qAdd < arrivals; qAdd++) {
+        if ((!canSeatMore || (state.rep >= 300 && state.dirtyTables.length > 0)) && state.queue.length < D.FOOTFALL.queueMax(state.rep) && portions > choosing + state.queue.length && Math.random() < (D.FOOTFALL.queue(state.rep) + getFrontLureBonus())) {
+          const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
+          const cust = list[Math.floor(Math.random() * list.length)];
+          const qUid = state.nextUid++;
+          state.queue.push({
+            uid: qUid,
+            spriteId: pickGuestSprite(!!cust.isDarkLover, qUid),
+            custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
+            patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false
+          });
+          changed = true;
+        }
       }
     }
 
@@ -4315,6 +4318,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
     `;
     html += _t`<div class="rep-box" style="font-size:12px;"><span>🚶 客流：空位每秒 <b>${Math.round(D.FOOTFALL.seat(state.rep) * 100)}%</b> 来客</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep)}</b> 人</span></div>`;
+    const equipOk = d => !missingStations(dishMethods(d)).length;
+    const sellable = getActiveMenuDishes().filter(d => equipOk(d) && ((state.menu[d.id] || {}).price || 20) <= maxAccept);
+    const totalPortions = sellable.reduce((sum, d) => sum + portionsOf(d), 0);
+    if (2 + state.upgrades.seats < lb.tables) {
+      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 满座受限：座位升级上限仅 ${2 + state.upgrades.seats} 席（已摆 ${lb.tables} 桌，去「升级」扩座）` + `</div>`;
+    } else if (vesselCount < maxSeats) {
+      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 满座受限：仓库器皿仅 ${vesselCount} 件（最多同时服务 ${vesselCount} 席）` + `</div>`;
+    } else if (sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
+      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 满座受限：可售食材仅够 ${totalPortions} 份，补料后自动满座` + `</div>`;
+    }
     if (!state.dishes.length) {
       $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「🧪 实验」做菜或「🔭 AR 探索」发现 UR 菜谱！</div>`;
       return;
@@ -5351,7 +5364,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const farmInventory = () => '🌽 ' + (state.vault.blue_corn || 0) + '  🍄 ' + (state.vault.deer_mushroom || 0) + '  🐟 ' + (state.vault.neon_eel || 0) + '  🔌 ' + (state.vault.scrap_wire || 0);
   function cropKitchenNote(id) {
     const stock = state.vault[id] || 0;
-    const onMenu = (state.dishes || []).filter(d => state.menu?.includes(d.id) && d.materials?.[id] > 0);
+    const onMenu = (state.dishes || []).filter(d => !!state.menu?.[d.id]?.active && d.materials?.[id] > 0);
     const needDish = onMenu.find(d => stock < d.materials[id]);
     if (needDish) return _t`⚠️ 厨房缺料 · 「${needDish.name}」急需（仓库 ${stock}）`;
     const anyDish = (state.dishes || []).find(d => d.materials?.[id] > 0);
@@ -5391,7 +5404,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('farmPlots').inert = true;
     const panel = $('farmActions'), cost = p ? 0 : farmCost(i);
     panel.innerHTML = '<button class="pill-btn" id="closeFarm" aria-label="' + _t('关闭') + '">×</button>' +
-      (p?.end ? '<b>' + D.ITEMS[p.id].name + ' ×' + crops[p.id].count + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '</p>' :
+      (p?.end ? '<b>' + D.ITEMS[p.id].name + ' ×' + crops[p.id].count + ' · ' + farmTime(p) + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '<br><small style="color:#7a4528;">' + cropKitchenNote(p.id) + '</small></p>' :
       '<b>' + (cost ? _t('修复并开工') + ' · 🔌 ×' + cost : _t('选择生产项目')) + '</b><p>' +
       (cost ? _t('探索冒险中采集废电线，再送回仓库。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p>' +
       Object.entries(crops).map(([id, c]) => `<button class="batch-choice" id="grow-${id}" ${(stock.scrap_wire || 0) < cost || (c.feed && !stock.blue_corn) ? 'disabled' : ''}>
@@ -5513,6 +5526,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.staging = [];
     riftHoles = []; lockedHoleId = null;
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
+    if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true;
     state.cruiseActive = false;
     mode = 'idle';
     saveState(); updateHUD();
@@ -5523,13 +5537,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (adventure.busy()) { toast(_t('先打完这一场')); return; }
     const count = activeItems().length + state.staging.length;
     if (!count) return finishReturnCruise();
-    const box = $('stageBox');
-    box.classList.add('ar-bottom-dock');
-    box.innerHTML = _t`<div class="scan-hint">收纳箱还有 ${count} 格未传送物资，直接返航将全部清空！</div>
-      <div class="exp-actions"><button class="pill-btn danger" id="confirmReturnCruise">确认返航（清空）</button><button class="pill-btn" id="cancelReturnCruise">继续巡航</button></div>`;
-    $('confirmReturnCruise').onclick = finishReturnCruise;
-    $('cancelReturnCruise').onclick = () => { box.classList.remove('ar-bottom-dock'); box.innerHTML = ''; };
+    if ($('cruiseReturnMsg')) $('cruiseReturnMsg').textContent = _t`收纳箱还有 ${count} 格未传送物资，直接返航将全部清空！`;
+    if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = false;
   };
+  if ($('confirmReturnCruise')) $('confirmReturnCruise').onclick = finishReturnCruise;
+  if ($('cancelReturnCruise')) $('cancelReturnCruise').onclick = () => { if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true; };
   if ($('btnArEquip')) $('btnArEquip').onclick = () => openDrawer('trip');
   if ($('btnArSkills')) $('btnArSkills').onclick = () => openDrawer('skills');
   $('btnFarm').onclick = () => { closeDrawer(false); setMainMode('farm'); };

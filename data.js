@@ -489,8 +489,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Reputation brings guests. Each second an empty clean seat fills with this chance; a queue outside forms and grows with it too.
   const FOOTFALL = {
     seat: rep => Math.min(1, .3 + (rep || 0) / 200),
-    queue: rep => Math.min(.6, .12 + (rep || 0) / 500),
-    queueMax: rep => Math.min(8, 3 + Math.floor((rep || 0) / 60))
+    queue: rep => Math.min(.95, .15 + (rep || 0) / 300),
+    queueMax: rep => Math.min(12, 3 + Math.floor((rep || 0) / 60))
   };
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];

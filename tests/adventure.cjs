@@ -277,6 +277,12 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.vault.neon_eel, eels + 2);
   assert.equal(z.g.state.farm[1].end, 0);
   assert(z.get('farmStock').textContent.includes('🍄') && z.get('farmStock').textContent.includes('🐟'));
+  z.g.state.dishes = [{ id: 1, name: '玉米汤', steps: 1, reqLevel: 1, edibleStars: 3, darkStars: 0, materials: { blue_corn: 5 } }];
+  z.g.state.menu = { 1: { active: true, price: 30 } };
+  z.g.state.vault.blue_corn = 1;
+  z.get('plot1').onclick();
+  assert(z.get('farmActions').innerHTML.includes('grow-blue_corn') && z.get('farmActions').innerHTML.includes('厨房缺料'));
+  z.get('closeFarm').onclick();
   z.get('btnModeMap').onclick(); z.get('expedition').onclick(); z.get('btnDepartCruise').onclick();
   assert.equal(z.g.state.cruiseActive, true);
   z.g.state.boxes[0].push({ uid: 999, id: 'blue_corn', count: 1, x: 0, y: 0, shape: [[0, 0]] });
