@@ -209,6 +209,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const r of Object.keys(save.posts || {})) if (save.posts[r]?.x === t.x && save.posts[r]?.y === t.y) save.posts[r] = null;
   }
   function normalizeExplore(save) {
+    // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
+    const { seats: seatLv, ...ups } = save.upgrades || {};
+    save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
     save.farmLv = Math.max(1, Math.min(D.FARM.levels.length, Math.trunc(Number(save.farmLv)) || 1));
     save.farmScraps = Math.max(0, Math.trunc(Number(save.farmScraps)) || 0);
     if (Array.isArray(save.farm)) save.farm = save.farm.slice(0, 6).map(p => {
@@ -625,9 +628,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!Array.isArray(parsed.market.offers)) parsed.market.offers = [];
       if (!parsed.market.autoBuy || typeof parsed.market.autoBuy !== 'object') parsed.market.autoBuy = { enabled: false, recipeIds: [] };
       if (!Array.isArray(parsed.market.autoBuy.recipeIds)) parsed.market.autoBuy.recipeIds = [];
-      // The seat cap is gone. Levels bought for it become levels of the skill that took its place.
-      const { seats: seatLv, ...ups } = parsed.upgrades || {};
-      parsed.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
       return normalizeExplore(parsed);
     } catch { return defaultState(); }
   }
