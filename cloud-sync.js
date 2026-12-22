@@ -15,6 +15,7 @@ import {
   getDoc,
   setDoc,
   addDoc,
+  runTransaction,
   deleteDoc,
   collection,
   query,
@@ -39,8 +40,7 @@ const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
-let pushTimer = null;
-let lastPushTs = 0;
+const EXCHANGE_MS = 25000;   // a hanging connection must not hold up every later sync
 
 function emit() {
   window.dispatchEvent(new CustomEvent('rift-cloud-change'));
@@ -73,8 +73,6 @@ const RiftCloud = {
   },
 
   async signOut() {
-    clearTimeout(pushTimer);
-    pushTimer = null;
     await fbSignOut(auth);
     this.user = null;
     this.status = 'idle';
@@ -82,91 +80,65 @@ const RiftCloud = {
     emit();
   },
 
-  async pushSave(payload) {
-    const u = auth.currentUser || this.user;
-    if (!u || !payload?.state) return false;
-    this.status = 'syncing';
-    this.lastError = null;
-    emit();
-    try {
-      const now = Date.now();
-      await setDoc(doc(db, 'saves', u.uid), {
-        stateJson: JSON.stringify(payload.state),
-        account: {
-          uid: payload.account?.uid || '',
-          nickname: payload.account?.nickname || '',
-          createdAt: payload.account?.createdAt || now
-        },
-        updatedAt: now,
-        summary: {
-          gold: payload.state.gold || 0,
-          rep: payload.state.rep || 0,
-          exploreLv: payload.state.exploreLv || 1
-        }
-      }, { merge: true });
-      // The public diner card must not fail the save itself.
-      if (payload.shop) await setDoc(doc(db, 'shops', u.uid), { ...payload.shop, uid: u.uid, at: now }).catch(err => { this.shopError = err?.message || String(err); });
-      lastPushTs = now;
-      this.lastSyncAt = now;
-      // The game remembers which account copy this device wrote last.
-      window.dispatchEvent(new CustomEvent('rift-cloud-pushed', { detail: { uid: u.uid, at: now } }));
-      this.status = 'synced';
-      emit();
-      return true;
-    } catch (err) {
-      this.status = 'error';
-      this.lastError = err?.message || String(err);
-      emit();
-      throw err;
-    }
-  },
-
-  async pullSave() {
+  // The only way to touch the account copy: read it, let the game judge it, and write when it says 'push'.
+  // One transaction, so no other device can write in between. judge(copy) gets the stored copy or null.
+  // Each write is stamped: rev names it, and revAt equals updatedAt. Clients before v13.31 change updatedAt
+  // without the stamp, so their writes stand out. line stays the same while every write is stamped.
+  // play names the last write that held something a player did, not just the diner running by itself.
+  async exchange(payload, judge) {
     const u = auth.currentUser || this.user;
     if (!u) return null;
     this.status = 'syncing';
     this.lastError = null;
     emit();
-    try {
-      const snap = await getDoc(doc(db, 'saves', u.uid));
-      this.status = 'synced';
-      emit();
-      if (!snap.exists()) return null;
-      const data = snap.data() || {};
-      const parsedState = data.stateJson ? JSON.parse(data.stateJson) : null;
-      if (!parsedState || typeof parsedState !== 'object') return null;
-      this.lastSyncAt = data.updatedAt || Date.now();
-      emit();
-      return {
-        state: parsedState,
-        account: data.account || null,
-        updatedAt: data.updatedAt || 0,
-        summary: data.summary || {
-          gold: parsedState.gold || 0,
-          rep: parsedState.rep || 0,
-          exploreLv: parsedState.exploreLv || 1
+    let late = false, timer = null;
+    const ref = doc(db, 'saves', u.uid);
+    const work = runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+      if (late) throw new Error('late');
+      const old = snap.exists() ? snap.data() || {} : null;
+      const verdict = judge(old);
+      if (verdict !== 'push') return { verdict, copy: old };
+      const stamped = !!old?.rev && old.revAt === old.updatedAt;
+      const at = Math.max(Date.now(), (old?.updatedAt || 0) + 1001);   // always later than the copy it replaces, also with a slow clock
+      const copy = {
+        stateJson: JSON.stringify(payload.state),
+        account: {
+          uid: payload.account?.uid || '',
+          nickname: payload.account?.nickname || '',
+          createdAt: payload.account?.createdAt || at
+        },
+        updatedAt: at,
+        rev: payload.rev,
+        revAt: at,
+        baseAt: old?.updatedAt || 0,
+        line: stamped && old.line ? old.line : payload.rev,
+        play: payload.played || !stamped || !old.play ? payload.rev : old.play,
+        device: payload.device || '',
+        summary: {
+          gold: payload.state.gold || 0,
+          rep: payload.state.rep || 0,
+          exploreLv: payload.state.exploreLv || 1
         }
       };
+      tx.set(ref, copy, { merge: true });
+      return { verdict, copy, old, created: !old };
+    });
+    work.catch(() => null);
+    try {
+      const out = await Promise.race([work, new Promise((_, no) => { timer = setTimeout(() => { late = true; no(new Error(_t('连接超时'))); }, EXCHANGE_MS); })]);
+      this.lastSyncAt = out.copy?.updatedAt || Date.now();
+      this.status = 'synced';
+      emit();
+      // The public diner card must not fail the save itself.
+      if (out.verdict === 'push' && payload.shop) setDoc(doc(db, 'shops', u.uid), { ...payload.shop, uid: u.uid, at: out.copy.updatedAt }).catch(err => { this.shopError = err?.message || String(err); });
+      return out;
     } catch (err) {
       this.status = 'error';
       this.lastError = err?.message || String(err);
       emit();
       throw err;
-    }
-  },
-
-  schedulePush(getPayload) {
-    if (!auth.currentUser && !this.user) return;
-    if (pushTimer) return;
-    const elapsed = Date.now() - lastPushTs;
-    const waitMs = Math.max(2500, 45000 - elapsed);
-    pushTimer = setTimeout(() => {
-      pushTimer = null;
-      const payload = typeof getPayload === 'function' ? getPayload() : null;
-      if (payload && (auth.currentUser || this.user)) {
-        this.pushSave(payload).catch(() => {});
-      }
-    }, waitMs);
+    } finally { clearTimeout(timer); }
   }
 };
 

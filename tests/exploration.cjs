@@ -32,6 +32,7 @@ function boot() {
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
   }
+  delete db.rift_tab_v1;   // these games share one save; the check for a second window is in cloud.cjs
   return { ...c.game, game:c.game, get, c, roll: n => vm.runInContext('Math.random = () => '+ n,c) };
 }
 const {game:g,state:s,get,c,roll,D}=boot();

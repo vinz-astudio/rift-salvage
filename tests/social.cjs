@@ -21,14 +21,14 @@ for (const path of ['match /saves/{uid}', 'match /shops/{uid}', 'match /inbox/{u
 const server = { shops: {}, inbox: {}, notices: [] };
 let msgNo = 0, clock = 1.8e12;
 function player(uid, name) {
-  const els = {};
+  const els = {}, on = {};
   const el = id => els[id] ??= {
     id, hidden: false, innerHTML: '', textContent: '', value: '', dataset: {},
     classList: { s: new Set(), add(k) { this.s.add(k); }, remove(k) { this.s.delete(k); }, toggle(k, on) { on ?? !this.s.has(k) ? this.s.add(k) : this.s.delete(k); }, contains(k) { return this.s.has(k); } }
   };
   const ctx = vm.createContext({
     console, Date: class extends Date { static now() { return clock; } },
-    window: { addEventListener: noop }, navigator: {}, CSS: { escape: s => s }, confirm: () => true,
+    window: { addEventListener: (k, f) => { on[k] = f; } }, navigator: {}, CSS: { escape: s => s }, confirm: () => true,
     document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], hidden: false },
     setTimeout: () => 0, clearTimeout: noop, setInterval: noop
   });
@@ -59,9 +59,10 @@ function player(uid, name) {
     dropInbox: async ids => { server.inbox[uid] = (server.inbox[uid] || []).filter(m => !ids.includes(m.id)); },
     notices: async () => server.notices
   } };
+  Object.assign(ctx.window.RIFT_GAME, { touch: () => { log.touched = true; }, synced: false });
   vm.runInContext(fs.readFileSync('social.js', 'utf8'), ctx, { filename: 'social.js' });
   const api = ctx.window.RIFT_SOCIAL;
-  return { uid, state, log, el, api, T: api._test, D, publish() { server.shops[uid] = { ...api.card(), uid, at: clock }; } };
+  return { uid, state, log, el, api, on, game: ctx.window.RIFT_GAME, T: api._test, D, publish() { server.shops[uid] = { ...api.card(), uid, at: clock }; } };
 }
 const flush = () => new Promise(r => setTimeout(r, 0));
 
@@ -106,6 +107,16 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   assert.equal(b.state.gold, 1000 + 3 * 120); assert.equal(b.T.unread('player'), 3);
   b.T.receive(server.inbox[b.uid]); assert.equal(b.state.gold, 1000 + 3 * 120, 'each payment counts once');
   server.inbox[b.uid] = [];
+
+  // Mail waits until it is settled which progress goes on, and leaves the server only once the account copy holds it.
+  {
+    const c = player('uid-carol-0003', '小卡');
+    server.inbox[c.uid] = [{ id: 'keep1', type: 'order', from: a.uid, fromName: 'x', dish: '辐射鱼汤', amount: 100, at: clock }];
+    c.on['rift-cloud-change'](); await flush(); assert.equal(c.state.gold, 1000, 'not read while the save is open to question');
+    c.game.synced = true; c.on['rift-save-synced']({ detail: { mail: [] } }); await flush();
+    assert.equal(c.state.gold, 1100); assert(c.log.touched); assert.equal(server.inbox[c.uid].length, 1, 'still on the server');
+    c.on['rift-save-synced']({ detail: { mail: ['keep1'] } }); await flush(); assert.equal(server.inbox[c.uid].length, 0); assert.equal(c.state.gold, 1100);
+  }
 
   // Forged payments: no more than our own price, only for dishes we have, and a limited number per player and day.
   const forge = (from, dishName, amount, at = clock) => ({ id: 'msg' + (++msgNo), type: 'order', from, fromName: 'x', dish: dishName, amount, at });

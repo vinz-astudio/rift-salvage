@@ -209,17 +209,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const send = (uid, msg) => api().send(uid, { fromName: myName(), fromCode: myCode(), ...msg });
 
-  let polling = false;
+  // A message leaves the server only once the account copy holds it.
+  const waiting = new Set();
+  window.addEventListener('rift-save-synced', e => {
+    const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
+    if (safe.length) api()?.dropInbox(safe).catch(() => null);
+    if (!wasSynced) { wasSynced = true; poll(); }
+  });
+  let polling = false, wasSynced = false;
   async function poll() {
-    if (!signedIn() || polling) return;
+    if (!signedIn() || polling || !G.synced) return;       // mail read into progress that is then replaced would be lost
     polling = true;
     try {
       const asked = Date.now() - 600000, list = await api().inbox();   // ten minutes for clocks that differ
+      if (!G.synced) return;
+      const had = new Set(S().seen), news = list.some(m => m?.id && !had.has(m.id));
       if (list.length) receive(list);
       if (list.length < 100) S().polled = asked;          // a full page may leave older mail behind
-      if (list.length) {
-        G.save(); G.hud();
-        await api().dropInbox(list.map(m => m.id));
+      for (const m of list) waiting.add(m.id);
+      if (news) {
+        G.touch(); G.save(); G.hud();
         if ($('socialModal').classList.contains('open')) render();
       }
     } catch {} finally { polling = false; }
@@ -527,6 +536,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintDock();
     if (now && !wasIn) { pool = []; poll(); pollNotices(); }
     if (!now && visiting) leave();
+    if (!now) { wasSynced = false; waiting.clear(); }
     wasIn = now;
   });
   setInterval(() => { if (!document.hidden) poll(); }, R.pollSec * 1000);
