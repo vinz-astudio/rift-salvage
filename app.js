@@ -81,6 +81,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     arLastCat: null,
     discoveredItems: ['rotten_beef', 'rad_fish', 'deer_mushroom', 'rotten_boot', 'cracked_bowl', 'rust_plate', 'char_wood', 'ash_salt', 'acid_rain'],
     discoveredMerchants: [],
+    met: [],   // creatures, bosses and ruin sites the player ran into, for the codex
     furnitureInv: { f_scrap_table: 1 },
     layout: [
       { uid: 100, id: 'f_counter', x: 3, y: 0, rot: 0 },
@@ -483,6 +484,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function showAmbush() {
     const event = state.ambush;
     const enemy = threats[event.enemy];
+    markMet('foes' + event.enemy);
     mode = 'ambush';
     candidates = [];
     setScanPadVisible(false);
@@ -679,18 +681,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('accountModal') && $('accountModal').classList.contains('open')) renderAccountModal();
   });
   let camActive = false, camStream = null;
-  let mainMode = 'rest'; // rest | hub | ar | farm
+  let mainMode = 'rest'; // rest | hub | ar | farm | codex
   let editMode = false;
-  let activeCodexTab = 'items';
   let mode = 'idle'; // idle | pick | capture | loot
   let candidates = [], activeTarget = null;
   let capAngle = 0, capDir = 1, capTargetDeg = 0, capHits = 0, capStab = 100, capCombo = 0, capMaxCombo = 0, capRaf = null;
   let capTravel = 0, capLaps = 0, capMissed = false;
 
   let selectedUid = null;
-  let activeMainTab = 'bag';
-  let activeRestTab = 'menu';
-  let activeShopTab = 'utensils';
+  let openWindow = null;                                                                    // the open window, see WINDOWS
+  const pageOf = { rest: 'upg', menu: 'price', kitchen: 'tools', trip: 'stats', skills: 'tree' };   // the tab each window shows
+  const onPage = (win, page) => openWindow === win && pageOf[win] === page;
   let heatTimer = null;
 
   // Merchant state
@@ -733,6 +734,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!Array.isArray(parsed.urUnlocked)) parsed.urUnlocked = [];
       if (!Array.isArray(parsed.discoveredItems)) parsed.discoveredItems = [];
       if (!Array.isArray(parsed.discoveredMerchants)) parsed.discoveredMerchants = [];
+      if (!Array.isArray(parsed.met)) parsed.met = [];
       if (!parsed.furnitureInv || typeof parsed.furnitureInv !== 'object') parsed.furnitureInv = {};
       if (!Array.isArray(parsed.layout)) parsed.layout = defaultState().layout;
       parsed.layout.forEach((n, i) => { if (n.uid === undefined) n.uid = 'old' + i; });
@@ -802,6 +804,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function markDiscoveredItem(id) {
     if (id && D.ITEMS[id] && !state.discoveredItems.includes(id)) state.discoveredItems.push(id);
   }
+  function markMet(id) {
+    if (!state.met.includes(id)) state.met.push(id);
+  }
   function todayKey() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -829,7 +834,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         updated = true;
       }
     }
-    if (updated && !away && $('drawer').classList.contains('open') && activeMainTab === 'daily') renderDaily();
+    if (updated && !away && openWindow === 'daily') renderDaily();
   }
   ensureDailyQuests();
   function activeItems() { return state.boxes[0]; }
@@ -2619,7 +2624,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           else r.it.count -= qty;
           advanceDailyQuest('trade_merchant', 1);
           saveState(); updateHUD(); renderMerchant();
-          if (activeMainTab === 'bag') renderBag();
+          if (openWindow === 'bag') renderBag();
           cue('coin'); toast(_t`卖出获得 +${qty * sellPrice} 金币`);
         };
       });
@@ -2657,7 +2662,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       state.gold += earned; if (earned) cue('coin');
       advanceDailyQuest('trade_merchant', 1);
       saveState(); updateHUD(); renderMerchant();
-      if (activeMainTab === 'bag') renderBag();
+      if (openWindow === 'bag') renderBag();
     }
     toast(sold > 0 ? _t`一键清仓卖出 ${sold} 件，获得 +${earned} 金币` : _t('收纳箱为空'));
   };
@@ -2724,11 +2729,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const bagFilter = { cat: '', tier: '' }, labFilter = { cat: '', tier: '' };
   const passes = (f, def, anyCat = false) => (anyCat || !f.cat || def.cat === f.cat) && (f.tier === '' || def.tier === f.tier);
   const filtering = f => f.cat !== '' || f.tier !== '';
-  function renderFilter(root, f, redraw, note = '', cats = FILTER_CATS) {
+  function renderFilter(root, f, redraw, note = '', cats = FILTER_CATS, tiered = true) {
     const tiers = [['', _t('全部')], ...[_t('灰'), _t('青'), _t('蓝'), _t('金'), _t('红'), _t('紫')].map((name, i) => [i, name])];
     const row = (key, list) => `<div class="filter-row ${key}-row">${list.map(([v, name]) =>
       `<button class="${f[key] === v ? 'on' : ''}" aria-pressed="${f[key] === v}" data-fkey="${key}" data-fval="${v}"${key === 'tier' && v !== '' ? ` style="--fc:${D.TIERS[v].color}"` : ''}>${name}</button>`).join('')}</div>`;
-    root.innerHTML = row('cat', cats) + row('tier', tiers) + (note && `<div class="filter-note">${note}</div>`);
+    root.innerHTML = (cats.length ? row('cat', cats) : '') + (tiered ? row('tier', tiers) : '') + (note && `<div class="filter-note">${note}</div>`);
     root.querySelectorAll('[data-fkey]').forEach(b => {
       b.onclick = () => {
         const { fkey, fval } = b.dataset;
@@ -3042,7 +3047,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   $('btnAutoSort').onclick = autoSortBag;
   $('btnField').onclick = () => { fieldOpen = !fieldOpen; renderField(); $('fieldPanel').style.scrollMarginTop = $('bagTop').offsetHeight + 'px'; if (fieldOpen) $('fieldPanel').scrollIntoView?.({ block: 'start', behavior: 'smooth' }); };
-  $('btnTeleBox').onclick = () => {
+  $('btnTeleBox').onclick = $('btnTeleBag').onclick = () => {
     const all = activeItems();
     const boxGold = state.boxGold || 0;
     if (!all.length && !boxGold) { toast(_t('收纳箱是空的')); return; }
@@ -3077,11 +3082,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState(); updateHUD(); renderBag(); toast(_t('已清空收纳箱'));
   };
 
-  // ---- Workshop (18 Utensils + 18 Furniture + Vault) ----
-  function renderWorkshop() {
-    $('shopUtensilsPane').style.display = activeShopTab === 'utensils' ? 'block' : 'none';
-    $('shopVaultPane').style.display = $('vaultTools').style.display = activeShopTab === 'vault' ? 'block' : 'none';
-
+  // ---- Kitchen tools ----
+  function renderTools() {
     const ul = $('utensilList'); ul.innerHTML = '';
     D.UTENSILS.forEach(u => {
       const owned = state.unlockedUtensils.includes(u.id);
@@ -3113,87 +3115,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           state.gold -= (u.goldCost || 0);
           state.unlockedUtensils.push(u.id);
           grantStove(state, u);
-          saveState(); updateHUD(); renderWorkshop(); cue('make'); toast(_t`已打造 ${u.name}${gift ? _t(" · 获赠") + gift.name : ""}！`);
+          saveState(); updateHUD(); renderTools(); cue('make'); toast(_t`已打造 ${u.name}${gift ? _t(" · 获赠") + gift.name : ""}！`);
         };
       }
       ul.appendChild(row);
     });
-
-    renderVault();
-  }
-
-  // ---- Diner vault: search, category and tier filters, sort, sections by category, a detail card per item ----
-  const vaultView = { cat: '', tier: '', q: '', sort: 'tier', open: null };
-  const VAULT_SORTS = [['tier', _t('品质高→低')], ['count', _t('数量多→少')], ['name', _t('名称')]];
-  function vaultUses(id) {
-    const tools = D.UTENSILS.filter(u => u.cost[id] && !state.unlockedUtensils.includes(u.id)).map(u => u.name);
-    const dishes = (state.dishes || []).filter(d => d.materials && d.materials[id]).map(d => d.name);
-    const gear = Object.values(D.EQUIP_ITEMS).filter(e => e.craftCost.items[id]).map(e => e.name);
-    const furniture = D.FURNITURE.filter(f => f.craftCost?.[id]).map(f => f.name);
-    return { tools, dishes, gear, furniture };
-  }
-  function renderVault() {
-    const tools = $('vaultTools'), w = $('warehouseList');
-    if (!tools || !w) return;
-    tools.innerHTML = `
-      <div class="vault-head"><b id="vaultCount">${vaultCount()}</b>
-        <select id="vaultSort" aria-label="${_t('排序')}">${VAULT_SORTS.map(([v, name]) => `<option value="${v}" ${vaultView.sort === v ? 'selected' : ''}>${name}</option>`).join('')}</select></div>
-      <input type="search" id="vaultSearch" class="vault-search" placeholder="${_t('搜索素材名称')}" value="${vaultView.q.replace(/"/g, '&quot;')}" />
-      <div id="vaultFilter" class="filter-bar"></div>`;
-    renderFilter($('vaultFilter'), vaultView, renderVault);
-    $('vaultSort').onchange = e => { vaultView.sort = e.target.value; renderVault(); };
-    $('vaultSearch').oninput = e => { vaultView.q = e.target.value; drawVaultList(); };
-    drawVaultList();
-  }
-  function vaultCount() {
-    const all = Object.entries(state.vault).filter(([k, c]) => c > 0 && D.ITEMS[k]);
-    return _t`共 ${all.length} 种 · ${all.reduce((n, [, c]) => n + c, 0)} 件`;
-  }
-  // While the kitchen runs, only the numbers change. Replacing the search field would close the phone keyboard and drop the typed text.
-  let vaultDrawn = '';
-  const vaultStock = () => JSON.stringify(state.vault);
-  function refreshVault() {
-    if (vaultStock() === vaultDrawn) return;
-    if ($('vaultCount')) $('vaultCount').textContent = vaultCount();
-    drawVaultList();
-  }
-  function drawVaultList() {
-    const w = $('warehouseList');
-    pageTop($('tabShop'), activeShopTab === 'vault' ? ['vault', vaultView.cat, vaultView.tier, vaultView.sort, vaultView.q].join() : activeShopTab);
-    const q = vaultView.q.trim().toLowerCase();
-    const list = Object.entries(state.vault).filter(([k, c]) => c > 0 && D.ITEMS[k])
-      .filter(([k]) => passes(vaultView, D.ITEMS[k]) && (!q || D.ITEMS[k].name.toLowerCase().includes(q)));
-    const by = { tier: ([a, x], [b, y]) => D.ITEMS[b].tier - D.ITEMS[a].tier || y - x, count: ([, x], [, y]) => y - x, name: ([a], [b]) => D.ITEMS[a].name.localeCompare(D.ITEMS[b].name) }[vaultView.sort];
-    list.sort((p, n) => by(p, n) || D.ITEMS[p[0]].name.localeCompare(D.ITEMS[n[0]].name));
-    vaultDrawn = vaultStock();
-    if (!list.length) {
-      w.innerHTML = `<div class="vault-empty">${Object.values(state.vault).some(c => c > 0) ? _t('没有符合条件的素材。') : _t('仓库是空的。去「AR 探索」采集，或用「传送」把收纳箱的东西送回来。')}</div>`;
-      return;
-    }
-    const card = ([k, c]) => {
-      const it = D.ITEMS[k];
-      return `<button class="vault-card ${vaultView.open === k ? 'on' : ''}" style="--tc:${D.TIERS[it.tier].color}" data-vitem="${k}">
-        <span class="vault-ico">${it.ico}</span><span class="vault-name">${it.name}</span><span class="vault-n">×${c}</span>${D.isVessel(k) ? '<span class="vault-tag">🍽️</span>' : ''}</button>`;
-    };
-    const sections = vaultView.cat ? [[vaultView.cat, list]] : FILTER_CATS.slice(1).map(([cat]) => [cat, list.filter(([k]) => D.ITEMS[k].cat === cat)]).filter(([, l]) => l.length);
-    w.innerHTML = sections.map(([cat, l]) => `<div class="vault-sec"><div class="sub-head">${FILTER_CATS.find(x => x[0] === cat)?.[1] || ''} <small>${l.length}</small></div><div class="vault-grid">${l.map(card).join('')}</div></div>`).join('');
-    w.querySelectorAll('[data-vitem]').forEach(b => { b.onclick = () => { vaultView.open = vaultView.open === b.dataset.vitem ? null : b.dataset.vitem; drawVaultList(); }; });
-    const k = vaultView.open;
-    if (k && state.vault[k] > 0) {
-      const it = D.ITEMS[k], uses = vaultUses(k), at = w.querySelector(`[data-vitem="${k}"]`);
-      const box = document.createElement('div');
-      box.className = 'vault-detail';
-      box.innerHTML = `<div class="vault-detail-head"><span class="vault-ico">${it.ico}</span><div><b>${it.name}</b>
-          <small style="color:${D.TIERS[it.tier].color}">${D.TIERS[it.tier].name}</small> <small>· ${FILTER_CATS.find(x => x[0] === it.cat)?.[1] || ''} · ×${state.vault[k]}</small></div></div>
-        <p>${it.desc || ''}</p>
-        ${D.isVessel(k) ? `<p>${_t('🍽️ 器皿：客人点餐时用来盛菜。')}</p>` : ''}
-        <p>${D.growPlan(k) ? _t`🌱 培育工厂 Lv.${D.growPlan(k).lv} 起可以培育` : _t('📋 培育工厂的交换订单可以换到')}</p>
-        ${uses.tools.length ? `<p>${_t('🔨 打造厨具要用：')}${uses.tools.join(_t('、'))}</p>` : ''}
-        ${uses.gear.length ? `<p>${_t('🛡️ 制作装备要用：')}${uses.gear.join(_t('、'))}</p>` : ''}
-        ${uses.furniture.length ? `<p>${_t('🪑 制作家具要用：')}${uses.furniture.join(_t('、'))}</p>` : ''}
-        ${uses.dishes.length ? `<p>${_t('🍲 菜谱要用：')}${uses.dishes.slice(0, 6).join(_t('、'))}${uses.dishes.length > 6 ? ' …' : ''}</p>` : ''}`;
-      at?.closest('.vault-grid')?.after(box);
-    }
   }
 
   // ---- Wall shop: looks are owned once, decorations are hung in layout mode ----
@@ -3287,7 +3213,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function renderLab() {
     const root = $('labRoot');
-    pageTop($('tabLab'), lab.phase + lab.currentStep);
+    if (onPage('menu', 'lab')) pageTop($('tabMenu'), 'lab ' + lab.phase + lab.currentStep);
     if (lab.phase === 'setup') {
       const lv = D.stepsToLevel(lab.totalSteps);
       root.innerHTML = _t`
@@ -4430,16 +4356,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (changed && !away) {
       saveState();
       updateHUD();
-      if ($('drawer').classList.contains('open')) {
-        if (activeMainTab === 'rest' && activeRestTab === 'menu') {
-          // Replacing a focused price field closes the phone keyboard and drops the typed value.
-          if (!document.activeElement?.matches('[data-price-dish]')) renderRestaurantMenu();
-        }
-        else if (activeMainTab === 'rest' && activeRestTab === 'market') renderMaterialMarket();
-        else if (activeMainTab === 'lab' && lab.phase === 'step') refreshLabStock();
-        else if (activeMainTab === 'shop' && activeShopTab === 'vault') refreshVault();
+      if (onPage('menu', 'price')) {
+        // Replacing a focused price field closes the phone keyboard and drops the typed value.
+        if (!document.activeElement?.matches('[data-price-dish]')) renderRestaurantMenu();
       }
-    } else if (!away && $('drawer').classList.contains('open') && activeMainTab === 'rest' && activeRestTab === 'market' && $('marketCountdown')) {
+      else if (onPage('rest', 'upg')) renderDinerInfo();
+      else if (onPage('kitchen', 'market')) renderMaterialMarket();
+      else if (onPage('menu', 'lab') && lab.phase === 'step') refreshLabStock();
+      else if (mainMode === 'codex') refreshCodex();
+    } else if (!away && onPage('kitchen', 'market') && $('marketCountdown')) {
       $('marketCountdown').textContent = formatMMSS(getMarketTimeLeft().leftSec);
     }
   }
@@ -4497,7 +4422,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     m.autoSpent = (m.autoSpent || 0) + spent;
     const nowTxt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     m.lastAutoLog = _t`最近自动采购（${nowTxt}）：${bought}（共 ${spent} 金币）`;
-    pushEvent(_t`🧑‍🍳 厨师在材料市场自动采购：${bought}（-${spent} 金币）`);
+    pushEvent(_t`🧑‍🍳 厨师在食材市场自动采购：${bought}（-${spent} 金币）`);
     return true;
   }
   function refreshMaterialMarket(nowMs = Date.now()) {
@@ -4519,18 +4444,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.market.autoSpent = 0;
     state.market.autoBudget = hourIdx >= (state.market.autoFrom || 0) ? Math.floor(state.gold * D.AUTO_BUY.share) : 0;
     return true;
-  }
-
-  function renderRestaurant() {
-    $('restMenuPane').style.display = activeRestTab === 'menu' ? 'block' : 'none';
-    $('restStaffPane').style.display = activeRestTab === 'staff' ? 'block' : 'none';
-    $('restUpgPane').style.display = activeRestTab === 'upg' ? 'block' : 'none';
-    $('restMarketPane').style.display = activeRestTab === 'market' ? 'block' : 'none';
-    if (activeRestTab === 'menu') renderRestaurantMenu();
-    else if (activeRestTab === 'staff') renderStaffPane();
-    else if (activeRestTab === 'upg') renderRestaurantUpgrades();
-    else renderMaterialMarket();
-    pageTop($('tabRest'), activeRestTab);
   }
 
   const spriteThumbPos = sp => {
@@ -4576,14 +4489,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState();
   }
 
-  function renderStaffPane() {
-    ensureStaffMarket(false);
-    const pane = $('restStaffPane');
+  function renderCrewPane() {
+    const pane = $('restCrewPane');
     const info = getShiftInfo();
     const shiftLabel = info.shift === 'morning' ? _t`☀️ 早班 (00–29分 · 余 ${info.leftMin} 分)` : _t`🌙 晚班 (30–59分 · 余 ${info.leftMin} 分)`;
     const bossRole = hasFullStaff() ? _t('🧾 专职柜台收银（厨师+服务员均已当值）') : _t('🍳 兼任后厨/服务（结账需回柜台，客人结账有2倍耐心）');
-    const expSkill = D.getExpectedChefSkill(state.rep);
-
     const hiredHtml = state.staff.length ? state.staff.map((emp, idx) => {
       const restLeft = !emp.onDuty && emp.restStartMin !== null ? Math.max(0, (emp.restNeedMin || 20) - (info.totalMin - emp.restStartMin)) : 0;
       const statusTxt = emp.onDuty ? _t('🟢 当值中') : (restLeft > 0 ? _t`💤 休息恢复中 (余 ${restLeft} 分)` : _t('✨ 已休息满血'));
@@ -4613,7 +4523,43 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </div>
         </div>
       `;
-    }).join('') : _t`<div style="font-size:13px;color:var(--muted);padding:8px 0;">暂无已聘请员工，目前由老板亲自掌勺与收银。</div>`;
+    }).join('') : _t`<div style="font-size:13px;color:var(--muted);padding:8px 0;">暂无已聘请员工，目前由老板亲自掌勺与收银。去「人才招聘」请人。</div>`;
+    pane.innerHTML = _t`
+      <div class="shift-banner">
+        <div><b>⏱ ${shiftLabel}</b><div style="font-size:12px;color:var(--muted);margin-top:2px;">${bossRole}</div></div>
+      </div>
+      <div class="sub-head" style="margin-top:0;">已聘请员工 (${state.staff.length})</div>
+      ${hiredHtml}
+    `;
+    pane.querySelectorAll('[data-s-morn]').forEach(b => {
+      b.onclick = () => {
+        const emp = state.staff[Number(b.dataset.sMorn)];
+        if (!emp) return;
+        emp.shiftMorning = !emp.shiftMorning;
+        stepStaffMinutes(); saveState(); renderCrewPane();
+      };
+    });
+    pane.querySelectorAll('[data-s-eve]').forEach(b => {
+      b.onclick = () => {
+        const emp = state.staff[Number(b.dataset.sEve)];
+        if (!emp) return;
+        emp.shiftEvening = !emp.shiftEvening;
+        stepStaffMinutes(); saveState(); renderCrewPane();
+      };
+    });
+    pane.querySelectorAll('[data-s-fire]').forEach(b => {
+      b.onclick = () => {
+        const idx = Number(b.dataset.sFire), emp = state.staff[idx];
+        if (!emp || !tapTwice('fire' + emp.uid, _t`解雇后签约费不退。3 秒内再点一次「解雇」，让 ${emp.name} 离开`)) return;
+        state.staff.splice(idx, 1);
+        saveState(); renderCrewPane();
+        toast(_t`已解雇 ${emp.name}`);
+      };
+    });
+  }
+  function renderHirePane() {
+    ensureStaffMarket(false);
+    const pane = $('restHirePane');
 
     const marketList = state.staffMarket?.list || [];
     const marketHtml = marketList.map(tpl => {
@@ -4635,11 +4581,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const secLeft = 3600 - (Math.floor(Date.now() / 1000) % 3600);
     const minLeft = Math.floor(secLeft / 60);
     pane.innerHTML = _t`
-      <div class="shift-banner">
-        <div><b>⏱ ${shiftLabel}</b><div style="font-size:12px;color:var(--muted);margin-top:2px;">${bossRole} · 客人期望厨艺 ≥ ${expSkill}</div></div>
-      </div>
-      <div class="sub-head" style="margin-top:0;">已聘请员工 (${state.staff.length})</div>
-      ${hiredHtml}
+      <div class="rep-box"><span>⭐ 名声：<b>${state.rep}</b></span><span>客人期望厨艺 ≥ <b>${D.getExpectedChefSkill(state.rep)}</b></span></div>
       <div class="sub-head" style="display:flex;justify-content:space-between;align-items:center;">
         <span>随机人才市场（${minLeft}分后自动刷新）</span>
         <button class="pill-btn amber" id="btnRefreshStaff" ${state.gold >= 50 ? '' : 'disabled'}>🔄 刷新 ${COIN}50</button>
@@ -4652,34 +4594,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (state.gold < 50) { toast(_t('金币不足 50')); return; }
         state.gold -= 50;
         ensureStaffMarket(true);
-        cue('make'); updateHUD(); renderStaffPane();
+        cue('make'); updateHUD(); renderHirePane();
       };
     }
-    pane.querySelectorAll('[data-s-morn]').forEach(b => {
-      b.onclick = () => {
-        const emp = state.staff[Number(b.dataset.sMorn)];
-        if (!emp) return;
-        emp.shiftMorning = !emp.shiftMorning;
-        stepStaffMinutes(); saveState(); renderStaffPane();
-      };
-    });
-    pane.querySelectorAll('[data-s-eve]').forEach(b => {
-      b.onclick = () => {
-        const emp = state.staff[Number(b.dataset.sEve)];
-        if (!emp) return;
-        emp.shiftEvening = !emp.shiftEvening;
-        stepStaffMinutes(); saveState(); renderStaffPane();
-      };
-    });
-    pane.querySelectorAll('[data-s-fire]').forEach(b => {
-      b.onclick = () => {
-        const idx = Number(b.dataset.sFire), emp = state.staff[idx];
-        if (!emp || !tapTwice('fire' + emp.uid, _t`解雇后签约费不退。3 秒内再点一次「解雇」，让 ${emp.name} 离开`)) return;
-        state.staff.splice(idx, 1);
-        saveState(); renderStaffPane();
-        toast(_t`已解雇 ${emp.name}`);
-      };
-    });
     pane.querySelectorAll('[data-hire]').forEach(b => {
       b.onclick = () => {
         const tpl = (state.staffMarket?.list || []).find(t => t.id === b.dataset.hire);
@@ -4695,7 +4612,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           shiftMorning: cur.shift === 'morning', shiftEvening: cur.shift === 'evening',
           onDuty: true, restStartMin: null, restNeedMin: 20, unpaidDebt: false, lastPaidDay: cur.dayIdx
         });
-        cue('coin'); saveState(); updateHUD(); renderStaffPane();
+        cue('coin'); saveState(); updateHUD(); renderHirePane();
         toast(_t`成功聘请 ${tpl.name}！`);
       };
     });
@@ -4707,35 +4624,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const marketCost = dish => Object.entries(dish.materials || {}).reduce((sum, [id, n]) => sum + D.getMerchantSellPrice(id, 2) * n, 0);
 
   function renderRestaurantMenu() {
-    const maxAccept = D.getMaxAcceptablePrice(state.rep);
-    const lb = getLayoutBonuses();
-    const maxSeats = tableCount();
-    state.dirtyTables = [...new Set(state.dirtyTables)].filter(idx => Number.isInteger(idx) && idx >= 0 && idx < maxSeats && !state.seats[idx]);
-    const vesselCount = getTotalVesselsInVault();
-    let html = _t`
-      <div class="rep-box">
-        <span>⭐ 名声：<b>${state.rep}</b> (${D.getRepTitle(state.rep)})</span>
-        <span>客单上限：<b>${COIN}${maxAccept}</b></span>
-      </div>
-      <div class="rep-box" style="font-size:12px;">
-        <span>🪑 实装餐桌：<b>${lb.tables}</b></span>
-        <span>🥣 器皿：<b>${vesselCount}</b> · 并发 <b>${Math.min(maxSeats, vesselCount)}</b></span>
-      </div>
-    `;
-    html += _t`<div class="rep-box" style="font-size:12px;"><span>🚶 客流：空位每秒 <b>${Math.round(D.FOOTFALL.seat(state.rep) * 100)}%</b> 来客</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep)}</b> 人</span></div>`;
-    if (waitingInside()) html += _t`<div class="rec-desc" style="color:#ffbd6b;">⚠️ 店内有 ${waitingInside()} 位客人在等座位，其他客人的耐心消耗加快到 ${D.CROWD.rush(waitingInside()).toFixed(1)} 倍</div>`;
+    const lb = getLayoutBonuses(), maxSeats = tableCount(), vesselCount = getTotalVesselsInVault();
+    let html = '';
     const equipOk = d => !missingStations(dishMethods(d)).length;
     const sellable = getActiveMenuDishes().filter(equipOk);
     const totalPortions = sellable.reduce((sum, d) => sum + portionsOf(d), 0);
-    if (vesselCount < maxSeats) {
-      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vesselCount} 件，同时最多做 ${vesselCount} 份菜，其他客人要等` + `</div>`;
-    } else if (!state.autoClose && sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
+    if (!state.autoClose && sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，每位名声 -1。可以打开「缺料自动停业」` + `</div>`;
     }
     html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} 缺料自动停业：没有菜可做时不接客，也不扣名声。补到料自动恢复</span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
     const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; saveState(); renderRestaurantMenu(); }; };
     if (!state.dishes.length) {
-      $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「🧪 实验」做菜或「🔭 AR 探索」发现 UR 菜谱！</div>`;
+      $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「菜品实验」做菜，或去「探险」发现 UR 菜谱！</div>`;
       wireAutoClose();
       return;
     }
@@ -4768,7 +4668,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                   <span style="font-size:13px;">${COIN}</span>
                   <button class="pill-btn" data-price-top="${d.id}" ${price >= limit ? 'disabled' : ''}>设为最高 ${limit}</button>
                 </div>
-                <button class="auto-buy" role="checkbox" aria-checked="${m.auto !== false}" data-auto-dish="${d.id}" ${m.active ? '' : 'disabled'}><i aria-hidden="true"></i><span>自动购买材料 <small>${!m.active ? _t('没有贩卖，不会买') : !hasHiredChef() ? _t('聘请厨师后生效') : soldInMarket(d) ? _t`市价每份约 ${marketCost(d)} 金币` : _t('有些材料市场不卖')}</small></span></button>
+                <button class="auto-buy" role="checkbox" aria-checked="${m.auto !== false}" data-auto-dish="${d.id}" ${m.active ? '' : 'disabled'}><i aria-hidden="true"></i><span>自动购买材料 <small>${!m.active ? _t('没有贩卖，不会买') : !hasHiredChef() ? _t('聘请厨师后生效') : soldInMarket(d) ? _t`市价每份约 ${marketCost(d)} 金币` : _t('有些食材市场不卖')}</small></span></button>
               </div>
             </div>
           `;
@@ -4814,10 +4714,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+  // How the diner is doing, on top of its upgrades. The kitchen clock redraws only this part.
+  function renderDinerInfo() {
+    const lb = getLayoutBonuses(), seats = tableCount(), vessels = getTotalVesselsInVault(), waiting = waitingInside();
+    state.dirtyTables = [...new Set(state.dirtyTables)].filter(idx => Number.isInteger(idx) && idx >= 0 && idx < seats && !state.seats[idx]);
+    $('dinerInfo').innerHTML = _t`
+      <div class="rep-box">
+        <span>⭐ 名声：<b>${state.rep}</b> (${D.getRepTitle(state.rep)})</span>
+        <span>客单上限：<b>${COIN}${D.getMaxAcceptablePrice(state.rep)}</b></span>
+      </div>
+      <div class="rep-box" style="font-size:12px;">
+        <span>🪑 实装餐桌：<b>${lb.tables}</b></span>
+        <span>🥣 器皿：<b>${vessels}</b> · 并发 <b>${Math.min(seats, vessels)}</b></span>
+      </div>
+      <div class="rep-box" style="font-size:12px;"><span>🚶 客流：空位每秒 <b>${Math.round(D.FOOTFALL.seat(state.rep) * 100)}%</b> 来客</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep)}</b> 人</span></div>`
+      + (waiting ? _t`<div class="rec-desc" style="color:#ffbd6b;">⚠️ 店内有 ${waiting} 位客人在等座位，其他客人的耐心消耗加快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍</div>` : '')
+      + (vessels < seats ? `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vessels} 件，同时最多做 ${vessels} 份菜，其他客人要等` + `</div>` : '');
+  }
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
     const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1];
-    pane.innerHTML = _t`<div class="card-list">
+    pane.innerHTML = '<div id="dinerInfo"></div>' + _t`<div class="card-list">
         <div class="card-row ${next ? '' : 'done'}">
           <div class="rec-ico">🏗️</div>
           <div class="rec-info">
@@ -4844,6 +4761,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
       `;
     }).join('') + `</div>`;
+    renderDinerInfo();
 
     $('btnExpand').onclick = () => {
       if (!next || state.gold < next.cost) return;
@@ -4897,7 +4815,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <b>🧑‍🍳 按菜谱采购 · ${count} 道菜</b>
           <div class="recipe-buy">
             <button class="pill-btn amber" id="btnBuyOnce" ${once.lines.length ? '' : 'disabled'}><span>按菜谱采购一次</span><span>${cost(once)}</span></button>
-            <button class="pill-btn amber" id="btnBuyAll" ${all.lines.length ? '' : 'disabled'}><span>按菜谱采购全部</span><span>${cost(all)}</span></button>
+            <button class="pill-btn amber" id="btnBuyMenu" ${all.lines.length ? '' : 'disabled'}><span>按菜谱采购全部</span><span>${cost(all)}</span></button>
           </div>
           <div style="font-size:12px;color:var(--muted);line-height:1.5;">一次：每道菜补到 ${portions} 份。全部：买光本轮市场里这些菜要用的材料。只算贩卖中并在「菜单定价」打勾的菜。</div>
           ${once.short || all.short ? _t('<div style="font-size:12px;color:#ffbd6b;">金币不够买齐，会买到金币用完为止</div>') : ''}
@@ -4931,15 +4849,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     pane.innerHTML = _t`
       <div class="rep-box">
-        <span>🛒 <b>材料市场</b>（本轮 ${offers.length} 种）</span>
+        <span>🛒 <b>食材市场</b>（本轮 ${offers.length} 种）</span>
         <span>⏱ 下次刷新：<b id="marketCountdown">${formatMMSS(leftSec)}</b></span>
       </div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">每 1 小时随机刷新 10–15 种材料，购入后直接存入餐厅仓库。</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">每 1 小时随机刷新 10–15 种材料，购入后直接存入仓库，库存在「图鉴」的「素材」里看。</div>
       ${autoCardHtml}
       <div class="card-list">${offerRows}</div>
     `;
 
-    for (const [id, everything] of [['btnBuyOnce', false], ['btnBuyAll', true]]) {
+    for (const [id, everything] of [['btnBuyOnce', false], ['btnBuyMenu', true]]) {
       if ($(id)) $(id).onclick = () => {
         const plan = planRecipeBuy(state.gold, everything);
         if (!plan.lines.length) return;
@@ -4961,7 +4879,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         markDiscoveredItem(m.id);
         cue('coin');
         saveState(); updateHUD(); renderMaterialMarket();
-        toast(_t`购入 ${D.ITEMS[m.id].name} ×${want}（已入餐厅仓库）`);
+        toast(_t`购入 ${D.ITEMS[m.id].name} ×${want}（已入仓库）`);
       };
     });
   }
@@ -5001,54 +4919,139 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Total Codex & Daily Quests ----
   const hasFurniture = f => (state.furnitureInv[f.id] || 0) > 0 || [...state.layout, ...(state.front?.items || [])].some(n => n.id === f.id);
-  function renderCodex() {
-    const body = $('codexBody');
-    const allItems = Object.entries(D.ITEMS);
-    // Name on the first line, count on the second, in every tab: the row stays even in both languages.
-    const tabs = [
-      { id: 'items',     name: _t('素材'),   n: `${state.discoveredItems.length}/${allItems.length}` },
-      { id: 'ur',        name: _t('UR菜谱'), n: `${state.urUnlocked.length}/${D.UR_RECIPES.length}` },
-      { id: 'utensils',  name: _t('厨具'),   n: `${state.unlockedUtensils.length}/${D.UTENSILS.length}` },
-      { id: 'furniture', name: _t('家具'),   n: `${D.FURNITURE.filter(hasFurniture).length}/${D.FURNITURE.length}` },
-      { id: 'merchants', name: _t('旅商'),   n: `${state.discoveredMerchants.length}/${D.MERCHANT_TYPES.length}` }
-    ];
-    let gridHtml = '';
-    if (activeCodexTab === 'items') {
-      gridHtml = allItems.map(([id, it]) => {
-        const ok = state.discoveredItems.includes(id);
-        return `<div class="codex-cell ${ok ? '' : 'locked'}"><div>${ok ? it.ico : '❓'} <b>${ok ? it.name : _t('未知素材')}</b></div><div style="color:${D.TIERS[it.tier].color}">${D.TIERS[it.tier].name}</div></div>`;
-      }).join('');
-    } else if (activeCodexTab === 'ur') {
-      gridHtml = D.UR_RECIPES.map(r => {
-        const ok = state.urUnlocked.includes(r.id);
-        return `<div class="codex-cell ${ok ? '' : 'locked'}"><div>${ok ? '🌟' : '❓'} <b>${ok ? r.name : _t('未知传说菜谱')}</b></div><div style="color:var(--muted)">${ok ? `${r.edibleStars}🍊 / ${r.darkStars}💀` : _t('探索捕获概率领悟')}</div></div>`;
-      }).join('');
-    } else if (activeCodexTab === 'utensils') {
-      gridHtml = D.UTENSILS.map(u => {
-        const ok = state.unlockedUtensils.includes(u.id);
-        return `<div class="codex-cell ${ok ? '' : 'locked'}"><div>${u.ico} <b>${ok ? u.name : _t('未解锁厨具')}</b></div><div style="color:var(--muted)">${ok ? _t('已拥有') : _t('前往工坊打造')}</div></div>`;
-      }).join('');
-    } else if (activeCodexTab === 'furniture') {
-      gridHtml = D.FURNITURE.map(f => {
-        const ok = hasFurniture(f);
-        return `<div class="codex-cell ${ok ? '' : 'locked'}"><div>${furnitureIcon(f)} <b>${ok ? f.name : _t('未制作家具')}</b></div><div style="color:var(--muted)">${f.bonusText}</div></div>`;
-      }).join('');
-    } else {
-      gridHtml = D.MERCHANT_TYPES.map(m => {
-        const ok = state.discoveredMerchants.includes(m.id);
-        return `<div class="codex-cell ${ok ? '' : 'locked'}"><div>${m.ico} <b>${ok ? m.name : _t('未知旅商')}</b></div><div style="color:var(--muted)">${ok ? m.desc : _t('探索中偶遇')}</div></div>`;
-      }).join('');
-    }
+  // One list for everything, laid out like a warehouse: tabs, search, filters, cards with the stock, a detail card.
+  // Entry: { id, ico, name, sec: section, tier, known: false hides the name, have: in stock or owned, note: corner text, about: () => lines }
+  const catName = cat => FILTER_CATS.find(x => x[0] === cat)?.[1] || '';
+  const codexItems = want => Object.entries(D.ITEMS).filter(([, it]) => (it.cat === 'junk') === want).map(([id, it]) => ({
+    id, ico: it.ico, name: it.name, sec: catName(it.cat), tier: it.tier, known: state.discoveredItems.includes(id) || state.vault[id] > 0, have: state.vault[id] || 0,
+    tag: D.isVessel(id) ? '🍽️' : '', about: () => itemAbout(id), hint: _t('探索、培育、交换订单或食材市场都可能遇到。')
+  }));
+  function itemAbout(id) {
+    const tools = D.UTENSILS.filter(u => u.cost[id] && !state.unlockedUtensils.includes(u.id)).map(u => u.name);
+    const dishes = (state.dishes || []).filter(d => d.materials && d.materials[id]).map(d => d.name);
+    const gear = Object.values(D.EQUIP_ITEMS).filter(e => e.craftCost.items[id]).map(e => e.name);
+    const furniture = D.FURNITURE.filter(f => f.craftCost?.[id]).map(f => f.name);
+    return [D.ITEMS[id].desc, D.isVessel(id) && _t('🍽️ 器皿：客人点餐时用来盛菜。'),
+      D.growPlan(id) ? _t`🌱 培育工厂 Lv.${D.growPlan(id).lv} 起可以培育` : _t('📋 培育工厂的交换订单可以换到'),
+      tools.length && _t('🔨 打造厨具要用：') + tools.join(_t('、')), gear.length && _t('🛡️ 制作装备要用：') + gear.join(_t('、')),
+      furniture.length && _t('🪑 制作家具要用：') + furniture.join(_t('、')),
+      dishes.length && _t('🍲 菜谱要用：') + dishes.slice(0, 6).join(_t('、')) + (dishes.length > 6 ? ' …' : '')];
+  }
+  const partList = cost => Object.entries(cost || {}).map(([id, n]) => `${D.ITEMS[id].ico}${D.ITEMS[id].name}×${n}`).join(_t('、'));
+  const dishStars = d => `🍊${d.edibleStars} 💀${d.darkStars}`;
+  function codexRecipes() {
+    const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: '🍲', name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
+      about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
+    return [...own, ...D.UR_RECIPES.map(r => { const ok = state.urUnlocked.includes(r.id);
+      return { id: r.id, ico: '🌟', name: r.name.replace(_t('【UR】'), ''), sec: _t('UR 传说菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), hint: _t('探索捕获时有机会领悟。'),
+        about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
+  }
+  const codexTools = () => D.UTENSILS.map(u => { const ok = state.unlockedUtensils.includes(u.id);
+    return { id: u.id, ico: u.ico, name: u.name, have: ok ? 1 : 0, note: ok ? '✓' : '', about: () => [u.desc, !ok && _t('在「后厨管理」的「厨具管理」打造：') + partList(u.cost) + (u.goldCost ? ` ${COIN}${u.goldCost}` : '')] }; });
+  const codexFurniture = () => D.FURNITURE.map(f => {
+    const n = (state.furnitureInv[f.id] || 0) + [...state.layout, ...(state.front?.items || [])].filter(x => x.id === f.id).length;
+    return { id: f.id, ico: furnitureIcon(f), name: f.name, sec: BUILD_TABS.find(([key]) => key === f.cat)?.[1] || _t('摆设'), have: n, about: () => [f.bonusText, _t('在餐厅右上角的「布置」制作：') + partList(f.craftCost) + (f.goldCost ? ` ${COIN}${f.goldCost}` : '')] }; });
+  // The machines of the factory. A bed counts the plots that use it now.
+  function codexMachines() {
+    const inUse = key => farmPlots().filter(p => D.growPlan(p.id)?.bed === key).length, build = _t('在培育工厂的「设备扩建」建造。');
+    const beds = [['plant', '🌿', _t('种蔬菜和谷物，在空地播种就会搭好。')], ['fungi', '🍄', _t('种各种菌菇，在空地接种就会搭好。')], ['sea', '🐟', _t('养水产，在空地投喂就会搭好。')], ['meat', '🥩', _t('培养肉类，在空地开工就会搭好。')], ['season', '🧂', _t('发酵调味料，在空地开工就会搭好。')]];
+    return [...beds.map(([key, ico, text]) => ({ id: 'bed-' + key, ico, name: BEDS[key].label, sec: _t('培育设备'), have: inUse(key), about: () => [text, _t('数量是现在正在使用的地块。')] })),
+      { id: 'maker', ico: '⚙️', name: _t('加工机'), sec: _t('厂房与帮手'), have: farmMakers().length, about: () => [_t('把蓝色食材做成金色，再一步步做到紫色。'), _t('每座加工坊有 2 台。') + build] },
+      { id: 'hall-make', ico: '⚗️', name: _t('加工坊'), sec: _t('厂房与帮手'), have: builtHalls('make'), about: () => [_t('放加工机的厂房。'), build] },
+      { id: 'hall-grow', ico: '🌱', name: _t('温室'), sec: _t('厂房与帮手'), have: builtHalls('grow'), about: () => [_t('每座多 4 块地。'), build] },
+      { id: 'robot', ico: '🤖', name: _t('帮手机器人'), sec: _t('厂房与帮手'), have: state.farmHelpers || 0, about: () => [_t('自动收获、自动再种灰色和青色食材。'), _t('在培育工厂的「帮手设置」聘请。')] }];
+  }
+  function codexGear() {
+    const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
+    return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
+        have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).filter(x => x.baseId === e.id).length,
+        about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${e.craftCost.gold}`, _t('打败首领也会掉落。')] })),
+      ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
+  }
+  const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
+    return { id, ico: D.UTENSILS.find(u => u.id === id)?.ico || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
+  const codexTraders = () => D.MERCHANT_TYPES.map(m => { const ok = state.discoveredMerchants.includes(m.id); return { note: '', id: m.id, ico: m.ico, name: m.name, known: ok, have: ok ? 1 : 0, hint: _t('探索中偶遇，也会走进餐厅。'), about: () => [m.desc] }; });
+  // Older saves did not note whom the player met, but their records name the ones already beaten.
+  const metBefore = (id, records = []) => state.met.includes(id) || Object.keys(state.bestTimes || {}).some(k => records.some(r => k.startsWith(r + '_')));
+  function codexBeasts() {
+    const A = window.RIFT_ADVENTURE, entry = (id, x, sec, records, about) => { const ok = metBefore(id, records); return { note: '', id, ico: x.ico, name: x.name, sec, known: ok, have: ok ? 1 : 0, about, hint: _t('在巡航、遗迹或首领挑战里遇到。') }; };
+    const foe = f => entry(f.icon.join(''), { ico: adventure.icon(f.icon), name: f.name }, _t('野外生物'), ['foe_' + f.name, 'ambush_' + f.name], () => [_t('掉落以这一类为主：') + catName(f.cat)]);
+    const mimic = threats[3];
+    return [...A.FOES.map(foe), entry('foes3', { ico: mimic.icon, name: mimic.name }, _t('野外生物'), ['ambush_' + mimic.name], () => [_t('藏在宝箱里。'), _t('掉落以这一类为主：') + mimic.loot]),
+      ...A.BOSSES.map(b => entry(b.key, { ico: adventure.icon(b.icon), name: b.name }, _t('首领'), [b.key], () => [b.note, '🎁 ' + b.loot]))];
+  }
+  const codexRuins = () => adventure.sites().map(x => { const ok = metBefore('site-' + x.id); return { note: '', id: 'site-' + x.id, ico: x.icon, name: x.name, known: ok, have: ok ? 1 : 0, hint: _t('在巡航探索里走进遗迹就会遇到。'), about: () => [x.text] }; });
 
-    body.innerHTML = `
-      <div class="subtabs page-top" style="flex-wrap:wrap;">
-        ${tabs.map(t => `<button class="subtab-btn ${activeCodexTab === t.id ? 'active' : ''}" data-ctab="${t.id}" style="flex:1 1 30%;font-size:12px;"><span class="tab-name">${t.name}</span><small class="tab-count">${t.n}</small></button>`).join('')}
-      </div>
-      <div class="codex-grid">${gridHtml}</div>
-    `;
-    body.querySelectorAll('[data-ctab]').forEach(b => {
-      b.onclick = () => { activeCodexTab = b.dataset.ctab; renderCodex(); pageTop($('tabCodex')); };
-    });
+  // In English, the same Chinese word is a verb on a key or a kind of foe elsewhere.
+  const tabName = (zh, en) => window.RIFT_I18N?.lang === 'en' ? en : zh;
+  const CODEX = {
+    btnCodexMat: [['food', _t('食材'), () => codexItems(false)], ['build', _t('建材'), () => codexItems(true)]],
+    btnCodexTool: [['recipe', _t('菜谱'), codexRecipes], ['tools', _t('厨具'), codexTools], ['furn', _t('家具'), codexFurniture], ['machine', _t('设备'), codexMachines]],
+    btnCodexWar: [['gear', tabName(_t('装备'), 'Gear'), codexGear], ['skill', _t('技能'), codexSkills]],
+    btnCodexMore: [['trader', _t('旅商'), codexTraders], ['beast', tabName(_t('生物'), 'Creatures'), codexBeasts], ['ruin', _t('遗迹'), codexRuins]]
+  };
+  const CODEX_SORTS = [['tier', _t('品质高→低')], ['count', _t('数量多→少')], ['name', _t('名称')]], CODEX_STATES = [['', _t('全部')], ['have', _t('持有')], ['new', _t('未获得')]];
+  const codexView = { key: 'btnCodexMat', tab: 'food', cat: '', tier: '', q: '', show: '', sort: 'tier', open: null };
+  const codexTab = () => CODEX[codexView.key].find(([id]) => id === codexView.tab);
+  const codexList = () => codexTab()[2]().map(e => ({ known: true, note: e.have ? '×' + e.have : '', ...e, cat: e.sec }));
+  // Pages where "in stock" makes no sense say how much of them has been seen or learned.
+  const counted = () => ['food', 'build', 'furn', 'gear'].includes(codexView.tab);
+  function openCodex(key, tab = CODEX[key][0][0]) {
+    Object.assign(codexView, { key, tab, cat: '', tier: '', q: '', open: null });
+    renderCodex();
+  }
+  for (const key of Object.keys(CODEX)) $(key).onclick = () => openCodex(key);
+  function renderCodex() {
+    for (const key of Object.keys(CODEX)) { $(key).classList.toggle('open', key === codexView.key); $(key).setAttribute('aria-pressed', String(key === codexView.key)); }
+    $('codexTabs').innerHTML = CODEX[codexView.key].map(([id, name]) => `<button class="subtab-btn ${id === codexView.tab ? 'active' : ''}" data-ctab="${id}">${name}</button>`).join('');
+    $('codexTabs').querySelectorAll('[data-ctab]').forEach(b => { b.onclick = () => openCodex(codexView.key, b.dataset.ctab); });
+    const options = (list, now) => list.map(([v, name]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${name}</option>`).join('');
+    $('codexSort').innerHTML = options(CODEX_SORTS, codexView.sort); $('codexState').innerHTML = options(CODEX_STATES, codexView.show);
+    $('codexSearch').value = codexView.q; $('codexSearch').placeholder = _t('搜索名称');
+    $('codexSort').hidden = codexList().every(e => e.tier === undefined);
+    drawCodexFilter();
+    drawCodex();
+  }
+  function drawCodexFilter() {
+    const list = codexList(), secs = [...new Set(list.map(e => e.sec).filter(Boolean))];
+    renderFilter($('codexFilter'), codexView, () => { drawCodexFilter(); drawCodex(); }, '', secs.length > 1 ? [['', _t('全部')], ...secs.map(x => [x, x])] : [], list.some(e => e.tier !== undefined));
+  }
+  $('codexSort').onchange = e => { codexView.sort = e.target.value; drawCodex(); };
+  $('codexState').onchange = e => { codexView.show = e.target.value; drawCodex(); };
+  $('codexSearch').oninput = e => { codexView.q = e.target.value; drawCodex(); };
+  // While the kitchen runs, only the cards change. Replacing the search field would close the phone keyboard and drop the typed text.
+  let codexDrawn = '';
+  const codexStock = () => JSON.stringify([state.vault, state.discoveredItems.length]);
+  function refreshCodex() { if (codexView.key === 'btnCodexMat' && codexStock() !== codexDrawn) drawCodex(); }
+  function drawCodex() {
+    const body = $('codexBody'), v = codexView, all = codexList(), q = v.q.trim().toLowerCase();
+    codexDrawn = codexStock();
+    pageTop($('codexScroll'), [v.tab, v.cat, v.tier, v.sort, v.show, v.q].join());
+    const got = all.filter(counted() && v.key !== 'btnCodexMat' ? e => e.have : e => e.known && (e.have || v.key === 'btnCodexMat')).length, stock = all.reduce((n, e) => n + e.have, 0);
+    $('codexCount').textContent = `${codexTab()[1]} ${got}/${all.length}` + (counted() ? _t` · 共 ${stock} 件` : '');
+    // What is there comes first, then what is known, then the unknown.
+    const rank = e => e.have ? 0 : e.known ? 1 : 2;
+    const by = { tier: (a, b) => (b.tier ?? 0) - (a.tier ?? 0), count: (a, b) => b.have - a.have, name: () => 0 }[v.sort];
+    const list = all.filter(e => passes(v, e) && (!q || e.known && e.name.toLowerCase().includes(q)) && (!v.show || (v.show === 'have') === !!e.have));
+    list.sort((a, b) => rank(a) - rank(b) || by(a, b) || (v.sort === 'name' || a.tier !== undefined ? a.name.localeCompare(b.name) : 0));
+    if (!list.length) { body.innerHTML = `<div class="vault-empty">${_t('没有符合条件的条目。')}</div>`; return; }
+    const card = e => `<button class="vault-card ${v.open === e.id ? 'on' : ''} ${e.known ? e.have ? '' : 'none' : 'locked'}" style="--tc:${e.tier !== undefined ? D.TIERS[e.tier].color : '#8a7263'}" data-entry="${e.id}">
+        <span class="vault-ico">${e.known ? e.ico : '❓'}</span><span class="vault-name">${e.known ? e.name : _t('未发现')}</span>${e.known && e.note ? `<span class="vault-n">${e.note}</span>` : ''}${e.known && e.tag ? `<span class="vault-tag">${e.tag}</span>` : ''}</button>`;
+    const secs = [...new Set(all.map(e => e.sec))].map(sec => [sec, list.filter(e => e.sec === sec)]).filter(([, l]) => l.length);
+    body.innerHTML = secs.map(([sec, l]) => `<div class="vault-sec">${sec ? `<div class="sub-head">${sec} <small>${l.length}</small></div>` : ''}<div class="vault-grid">${l.map(card).join('')}</div></div>`).join('');
+    body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; drawCodex(); }; });
+    const e = list.find(x => x.id === v.open);
+    if (!e) return;
+    const box = document.createElement('div'), tier = e.tier !== undefined ? D.TIERS[e.tier] : null;
+    box.className = 'vault-detail';
+    const facts = [tier && `<span style="color:${tier.color}">${tier.name}</span>`, e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : _t('未获得'))].filter(Boolean).join(' · ');
+    box.innerHTML = `<div class="vault-detail-head"><span class="vault-ico">${e.known ? e.ico : '❓'}</span><div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
+      ${(e.known ? e.about() : [e.hint]).filter(Boolean).map(x => `<p>${x}</p>`).join('')}`;
+    // Right under the row of the card that was tapped, so it is in view.
+    const at = body.querySelector(`[data-entry="${e.id}"]`), grid = at?.closest('.vault-grid');
+    if (!grid) return;
+    const row = [...grid.children].filter(x => x.offsetTop === at.offsetTop).pop();
+    row.after(box);
   }
 
   function renderDaily() {
@@ -5582,7 +5585,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Global Timers & HUD ----
   function updateHUD() {
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
-    $('btnTeleBox').classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
+    for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
     $('goldTop').textContent = state.gold >= 1e7 ? Math.floor(state.gold / 1e5) / 10 + 'M' : `${state.gold}`;   // eight digits would push the energy to a second row
@@ -5682,7 +5685,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
-    guardKeys, closeWindow: () => closeDrawer(false), openTrip: () => openDrawer('trip'), openSkills: () => openDrawer('skills'),
+    guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
     openCruise: () => { closeDrawer(); setMainMode('ar'); },
     storeLoot: (lootMap, gold = 0) => {
       if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
@@ -5722,7 +5725,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SWAP_IDS = Object.keys(D.ITEMS).filter(id => !D.growPlan(id));
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
   // farmOpen: the open sheet. A plot number, 'm' + machine number, 'lv', 'halls', 'helpers', 'orders', or -1.
-  let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, orderTab = 'rest', farmFar = false, farmHeld = false;
+  let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, orderTab = 'rest', farmHeld = false;
   function farmPlots() {
     if (!Array.isArray(state.farm)) state.farm = [{ id: 'blue_corn', end: 1 }, { id: 'neon_eel', end: 0 }];
     return state.farm;
@@ -6002,7 +6005,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     payParts(h);
     state.farmHalls = (state.farmHalls || 0) + 1;
     if (h.kind === 'grow') for (let n = 0; n < F.hallPlots; n++) state.farm.push({ id: F.free, end: 0 });
-    farmOpen = -1; farmFar = false;
+    farmOpen = -1;
     cue('upgrade'); toast(h.kind === 'grow' ? _t('🎉 新温室落成，多了 4 块地') : _t('🎉 加工坊落成，多了 2 台机器'));
     farmChanged();
     // Walk down to the new hall while its floor rolls out.
@@ -6114,15 +6117,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     farmTimes = bulkSizes(id).find(n => n * D.growPlan(id).count >= orderLeft(id)) || bulkSizes(id).at(-1);
     drawFarm();
   }
-  function dismissFarm() { farmOpen = -1; $('farmSheet').hidden = true; $('farmLand').inert = false; }
+  const FARM_KEYS = { farmOrders: 'orders', farmHalls: 'halls', farmHelpers: 'helpers' };
+  function markFarmKeys() { for (const [id, sheet] of Object.entries(FARM_KEYS)) { $(id).classList.toggle('open', farmOpen === sheet); $(id).setAttribute('aria-expanded', String(farmOpen === sheet)); } }
+  function dismissFarm() { farmOpen = -1; markFarmKeys(); $('farmSheet').hidden = true; $('farmLand').inert = false; }
   $('farmSheet').onclick = e => { if (e.target === $('farmSheet')) dismissFarm(); };
-  const farmKey = (key, sheet) => { $(key).onclick = () => { if (mainMode === 'farm') { farmFar = false; farmOpen = sheet; if (sheet === 'orders') refreshSwaps(); drawFarm(); if ($('farmList')) $('farmList').scrollTop = 0; } }; };
-  farmKey('farmUp', 'lv'); farmKey('farmOrders', 'orders'); farmKey('farmHalls', 'halls'); farmKey('farmHelpers', 'helpers');
-  $('farmFar').onclick = () => { farmFar = !farmFar; $('farmWorld').scrollTop = 0; drawFarm(); };
+  const farmKey = (key, sheet) => { $(key).onclick = () => { if (mainMode === 'farm') { if (farmOpen === sheet) return dismissFarm(); farmOpen = sheet; if (sheet === 'orders') refreshSwaps(); drawFarm(); if ($('farmList')) $('farmList').scrollTop = 0; } }; };
+  farmKey('farmUp', 'lv'); for (const [id, sheet] of Object.entries(FARM_KEYS)) farmKey(id, sheet);
   // New plots under a finger would stop the swipe, so the scene waits until it lifts.
   $('farmWorld').addEventListener('touchstart', () => { farmHeld = true; }, { passive: true });
   for (const e of ['touchend', 'touchcancel']) $('farmWorld').addEventListener(e, () => { farmHeld = false; });
-  $('farmWorld').onclick = () => { if (farmFar) { farmFar = false; drawFarm(); } };
 
   const closeKey = () => '<button class="pill-btn" id="closeFarm" aria-label="' + _t('关闭') + '">×</button>';
   const goKey = (id, label, ok) => `<button class="batch-choice farm-upgrade" id="${id}" ${ok ? '' : 'disabled'}>${label}</button>`;
@@ -6131,11 +6134,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const now = '<b>' + _t`培育工厂 Lv.${lv}` + '</b>' + (pct(farmLevel()) ? '<p>' + _t`培育时间缩短 ${pct(farmLevel())}%。` + '</p>' : '');
     if (!next) return now + '<p>' + _t('已经是最高等级。') + '</p>';
     return now + '<p>' + _t`升到 Lv.${lv + 1}：可以培育${D.TIERS[lv + 1].name}，时间缩短 ${pct(next)}%。` + '</p>' + partChips(next) +
-      goKey('farmUpgrade', _t('升级工厂'), canPay(next)) + '<p>' + _t('零件用「交换订单」换，探索、战斗和材料市场也有。') + '</p>';
+      goKey('farmUpgrade', _t('升级工厂'), canPay(next)) + '<p>' + _t('零件用「交换订单」换，探索、战斗和食材市场也有。') + '</p>';
   }
   function hallSheet() {
     const built = state.farmHalls || 0;
-    return '<div class="farm-head">' + closeKey() + '<b>' + _t('扩建工厂') + '</b><p>' + _t('工厂会一段一段往下长。') + '</p></div><div class="farm-list" id="farmList">' + F.halls.map((h, i) => {
+    return '<div class="farm-head">' + closeKey() + '<b>' + _t('🏗️ 设备扩建') + '</b><p>' + _t('工厂会一段一段往下长。') + '</p></div><div class="farm-list" id="farmList">' + F.halls.map((h, i) => {
       const name = h.kind === 'grow' ? _t('🌱 温室 · 4 块地') : _t('⚗️ 加工坊 · 2 台机器'), block = hallBlock(h);
       return `<div class="farm-card ${i < built ? 'done' : i > built ? 'later' : ''}"><b>${name}</b>${i < built ? '<small>' + _t('✓ 已建成') + '</small>' : partChips(h)}` +
         (i === built ? goKey('buildHall', block || _t('开工扩建'), !block && canPay(h)) : i > built ? `<small>${_t`工厂 Lv.${h.lv}，并先完成上一段`}</small>` : '') + '</div>';
@@ -6167,7 +6170,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           (x.done ? '<small>' + _t('✓ 已交换，明天补新单') + '</small>' : `<div class="swap-keys">${goKey('swap-' + i, _t('交换'), stockHas(x.ask))}<button class="batch-choice farm-upgrade" id="reroll-${i}">${_t('换一张')}</button></div>`) + '</div>';
       }).join('');
     }
-    return '<div class="farm-head">' + closeKey() + '<b>' + _t('📋 订单') + '</b></div><div class="farm-tabs">' +
+    return '<div class="farm-head">' + closeKey() + '<b>' + _t('📋 订单需求') + '</b></div><div class="farm-tabs">' +
       tabs.map(([t, name]) => `<button id="orderTab-${t}" class="${t === orderTab ? 'on' : ''}" aria-pressed="${t === orderTab}">${name}</button>`).join('') + `</div><div class="farm-list" id="farmList">${body}</div>`;
   }
 
@@ -6183,11 +6186,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('farmStock').textContent = farmInventory();
     $('farmUp').textContent = 'Lv.' + (state.farmLv || 1) + (F.levels[state.farmLv || 1] ? ' ⬆' : '');
     const todo = Object.keys(state.farmOrder?.need || {}).filter(orderLeft).length + (state.swaps?.list || []).filter(o => !o.done && stockHas(o.ask)).length;
-    $('farmOrders').innerHTML = _t('📋 订单') + (todo ? `<span class="badge-num">${todo}</span>` : '');
-    $('farmFar').textContent = farmFar ? _t('🔎 走近') : _t('🔭 全景');
-    $('farmWorld').classList.toggle('far', farmFar);
+    $('orderBadge').hidden = !todo; $('orderBadge').textContent = todo;
     $('farmLand').style.setProperty?.('--halls', halls);
-    $('farmHint').textContent = farmFar ? _t('点一下回到工厂') : [...plots, ...makers].some(q => q.end && q.end <= now) ? _t('点成熟的作物或鱼池收获') :
+    $('farmHint').textContent = [...plots, ...makers].some(q => q.end && q.end <= now) ? _t('点成熟的作物或鱼池收获') :
       plots.some(q => !q.end) ? _t('点空闲地块播种或投喂') : plots.length < F.plots ? _t('采集废电线，修复下一块地') : _t('离线继续生长，成熟后不会枯萎。');
     $('farmPlots').innerHTML = farmSpots().map((spot, j) => {
       const q = plots[j], ready = q?.end && q.end <= now, cell = growthCell(q), def = q && D.ITEMS[q.id];
@@ -6207,9 +6208,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).join('')).join('');
     $('farmBots').innerHTML = Array.from({ length: Math.max(1, state.farmHelpers || 0) }, (_, b) =>
       `<div class="farm-bot" style="top:${(42 + b % (halls + 1) * STRIP + Math.floor(b / (halls + 1)) * 18).toFixed(1)}cqh;animation-delay:${-b * 5}s"><span class="game-sprite advfoe" style="--pos:0 100%"></span></div>`).join('');
-    for (let j = 0; j < plotTotal(); j++) $('plot' + j).onclick = () => { if (!farmFar) openPlot(j); };
-    makers.forEach((_, j) => { $('make' + j).onclick = () => { if (!farmFar) openMaker(j); }; });
+    for (let j = 0; j < plotTotal(); j++) $('plot' + j).onclick = () => { openPlot(j); };
+    makers.forEach((_, j) => { $('make' + j).onclick = () => { openMaker(j); }; });
     if (i === -1) return dismissFarm();
+    markFarmKeys();
     $('farmSheet').hidden = false;
     $('farmLand').inert = true;
     drawFarmSheet();
@@ -6263,18 +6265,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('farmGo').onclick = () => { if (farmOpen === i && farmPick) making ? workMaker(slot, farmPick) : workPlot(slot, farmPick, farmTimes); };
   }
 
-  // The bottom row follows the scene: four keys each, in the order they have in index.html.
-  const SCENE_KEYS = {
-    rest: ['btnRest', 'btnLab', 'btnShop', 'btnCodex'],
-    explore: ['btnTrip', 'btnCamp', 'btnProbTable', 'btnCodex'],
-    farm: ['btnVault', 'btnLab', 'btnMarket', 'btnCodex']
-  };
+  // The lowest row picks the scene. The row above it belongs to the scene.
+  const SCENE_BARS = { restBar: ['rest'], exploreBar: ['hub', 'map', 'ar'], farmBar: ['farm'], codexBar: ['codex'] };
   function setMainMode(m) {
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m;
     if (farmClock != null) { clearInterval(farmClock); farmClock = null; }
     $('farmView').style.display = m === 'farm' ? 'flex' : 'none';
-    if (m === 'farm') { farmOpen = -1; farmFar = false; refreshSwaps(); drawFarm(); farmClock = setInterval(tickFarm, 1000); }
+    if (m === 'farm') { farmOpen = -1; refreshSwaps(); drawFarm(); farmClock = setInterval(tickFarm, 1000); }
     $('restaurantView').style.display = m === 'rest' ? 'flex' : 'none';
     restRenderer?.active?.(m === 'rest');
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
@@ -6285,10 +6283,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('advView').style.display = field ? 'flex' : 'none';
     if (field) adventure.open(m === 'hub'); else adventure.close();
     if (m === 'hub') pageTop($('missions'));
-    $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
-    $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
-    const keys = SCENE_KEYS[m] || SCENE_KEYS.explore;
-    for (const id of new Set(Object.values(SCENE_KEYS).flat())) $(id).hidden = !keys.includes(id);
+    $('btnCodex').classList.toggle('active', m === 'codex');
+    $('codexView').style.display = m === 'codex' ? 'flex' : 'none';
+    if (m === 'codex') renderCodex();
+    for (const [id, scenes] of Object.entries(SCENE_BARS)) $(id).hidden = !scenes.includes(m);
     if (m === 'ar') {
       const dock = $('cruiseDock');
       if (dock) {
@@ -6312,18 +6310,48 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else { stopCamera(); updateLensHud(); }
   }
 
-  // One key per window: it opens, switches and, pressed again, closes.
-  const WINDOWS = { rest: ['btnRest', _t('经营')], bag: ['btnBag', _t('收纳')], shop: ['btnShop', _t('工坊')], lab: ['btnLab', _t('实验')], codex: ['btnCodex', _t('图鉴')], daily: ['btnDaily', _t('每日')], trip: ['btnTrip', _t('装备')], skills: ['btnCamp', _t('技能树')], explore: ['btnProbTable', _t('📜 探索执照')] };
-  // Keys that open a window at one of its tabs. They light up and close like the window's own key.
-  const TAB_KEYS = { btnVault: ['shop', () => showShopTab('vault')], btnMarket: ['rest', () => showRestTab('market')] };
-  let openWindow = null;
-  function markWindow(tab) {
-    openWindow = tab;
-    $('app').classList.toggle('has-window', !!tab);
-    for (const [key, [id]] of Object.entries(WINDOWS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
-    for (const [id, [key]] of Object.entries(TAB_KEYS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
+  // One key per window: it opens, switches and, pressed again, closes. pages: [tab, pane, draw]
+  const WINDOWS = {
+    rest: { key: 'btnRest', title: _t('运作经营'), box: 'tabRest', pages: [['upg', 'restUpgPane', () => renderRestaurantUpgrades()], ['hire', 'restHirePane', () => renderHirePane()], ['crew', 'restCrewPane', () => renderCrewPane()]] },
+    menu: { key: 'btnMenu', title: _t('菜单设计'), box: 'tabMenu', pages: [['price', 'restMenuPane', () => renderRestaurantMenu()], ['lab', 'labRoot', () => renderLab()]] },
+    kitchen: { key: 'btnKitchen', title: _t('后厨管理'), box: 'tabKitchen', pages: [['tools', 'utensilList', () => renderTools()], ['market', 'restMarketPane', () => renderMaterialMarket()]] },
+    trip: { key: 'btnTrip', title: _t('装备属性'), box: 'tabTrip', pages: [['stats', 'tripStatsPane', p => adventure.renderEquip(p, 'stats')], ['gear', 'tripGearPane', p => adventure.renderEquip(p, 'gear')], ['store', 'tripStorePane', p => adventure.renderEquip(p, 'store')]] },
+    skills: { key: 'btnCamp', title: _t('技能配置'), box: 'tabSkills', pages: [['tree', 'skillTreePane', p => adventure.renderSkillTree(p, 'tree')], ['slots', 'skillSlotsPane', p => adventure.renderSkillTree(p, 'slots')]] },
+    explore: { key: 'btnProbTable', title: _t('📜 探索执照'), box: 'tabExplore', draw: () => renderExploreLicense() },
+    bag: { key: 'btnBag', title: _t('收纳'), box: 'tabBag', draw: () => renderBag() },
+    daily: { key: 'btnDaily', title: _t('每日'), box: 'tabDaily', draw: () => renderDaily() }
+  };
+  function markWindow(win) {
+    openWindow = win;
+    $('app').classList.toggle('has-window', !!win);
+    for (const [id, { key }] of Object.entries(WINDOWS)) { $(key).classList.toggle('open', id === win); $(key).setAttribute('aria-expanded', String(id === win)); }
   }
-  function openDrawer(tab = 'bag') { if (adventure?.busy?.() && (tab === 'skills' || tab === 'trip')) { toast(_t('先打完这一场')); return; } $('drawer').classList.add('open'); switchTab(tab); }
+  // Draws the open window at its current tab.
+  function drawWindow() {
+    const w = WINDOWS[openWindow];
+    if (!w) return;
+    if (!onPage('menu', 'lab')) stopHeating();
+    if (!w.pages) return w.draw();
+    const now = pageOf[openWindow];
+    document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === openWindow + ':' + now));
+    for (const [page, pane, draw] of w.pages) { $(pane).style.display = page === now ? '' : 'none'; if (page === now) draw($(pane)); }
+    if (now !== 'lab') pageTop($(w.box), now);       // the lab has steps of its own
+  }
+  function showPage(win, page) { pageOf[win] = page; if (openWindow === win) drawWindow(); }
+  function openDrawer(win = 'bag', page = '') {
+    if (adventure?.busy?.() && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
+    if (page) pageOf[win] = page;
+    $('drawer').classList.add('open');
+    markWindow(win);
+    if (mainMode === 'ar') {
+      stopCamera(); cancelAnimationFrame(holeRaf);
+      updateLensHud();
+    }
+    $('drawerTitle').textContent = WINDOWS[win].title;
+    for (const [id, { box }] of Object.entries(WINDOWS)) $(box).style.display = id === win ? 'block' : 'none';
+    drawWindow();
+    pageTop($(WINDOWS[win].box));
+  }
   function closeDrawer(resume = true) {
     stopHeating();
     $('drawer').classList.remove('open');
@@ -6334,36 +6362,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (mode === 'holes') renderRiftHolesLoop();
     }
   }
-  function switchTab(tab) {
-    if (tab !== 'lab') stopHeating();
-    activeMainTab = tab;
-    markWindow(tab);
-    if (mainMode === 'ar') {
-      stopCamera(); cancelAnimationFrame(holeRaf);
-      updateLensHud();
-    }
-    $('drawerTitle').textContent = WINDOWS[tab][1];
-    $('tabBag').style.display = tab === 'bag' ? 'block' : 'none';
-    $('tabRest').style.display = tab === 'rest' ? 'block' : 'none';
-    $('tabShop').style.display = tab === 'shop' ? 'block' : 'none';
-    $('tabLab').style.display = tab === 'lab' ? 'block' : 'none';
-    $('tabCodex').style.display = tab === 'codex' ? 'block' : 'none';
-    $('tabDaily').style.display = tab === 'daily' ? 'block' : 'none';
-    $('tabTrip').style.display = tab === 'trip' ? 'block' : 'none';
-    if ($('tabSkills')) $('tabSkills').style.display = tab === 'skills' ? 'block' : 'none';
-    $('tabExplore').style.display = tab === 'explore' ? 'block' : 'none';
-    if (tab === 'trip') (adventure.renderEquip || adventure.renderTrip)($('tabTrip'));
-    if (tab === 'skills' && $('tabSkills')) adventure.renderSkillTree?.($('tabSkills'));
-    if (tab === 'bag') renderBag();
-    if (tab === 'rest') renderRestaurant();
-    if (tab === 'shop') renderWorkshop();
-    if (tab === 'lab') renderLab();
-    if (tab === 'codex') renderCodex();
-    if (tab === 'daily') renderDaily();
-    if (tab === 'explore') renderExploreLicense();
-    pageTop($('tab' + tab[0].toUpperCase() + tab.slice(1)));
-  }
-
   $('scan4').onclick = () => specialScan(4);
   $('scan5').onclick = () => specialScan(5);
   $('mainScanPad').onclick = () => runScan();
@@ -6407,33 +6405,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   if ($('confirmReturnCruise')) $('confirmReturnCruise').onclick = finishReturnCruise;
   if ($('cancelReturnCruise')) $('cancelReturnCruise').onclick = () => { if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true; };
   $('btnFarm').onclick = () => { closeDrawer(false); setMainMode('farm'); };
+  $('btnCodex').onclick = () => { closeDrawer(false); setMainMode('codex'); };
   $('btnEditLayout').onclick = () => setBuildMode(true);
   $('btnRetryCam').onclick = startCamera;
-  for (const [tab, [id]] of Object.entries(WINDOWS)) $(id).onclick = () => openWindow === tab ? closeDrawer() : openDrawer(tab);
-  for (const [id, [tab, show]] of Object.entries(TAB_KEYS)) $(id).onclick = () => { if (openWindow === tab) return closeDrawer(); show(); openDrawer(tab); };
+  for (const [win, { key }] of Object.entries(WINDOWS)) $(key).onclick = () => openWindow === win ? closeDrawer() : openDrawer(win);
   $('closeDrawer').onclick = closeDrawer;
-  function showRestTab(id) {
-    activeRestTab = id;
-    document.querySelectorAll('[data-rtab]').forEach(x => x.classList.toggle('active', x.dataset.rtab === id));
-  }
-  function showShopTab(id) {
-    activeShopTab = id;
-    document.querySelectorAll('[data-wtab]').forEach(x => x.classList.toggle('active', x.dataset.wtab === id));
-  }
-  document.querySelectorAll('[data-rtab]').forEach(b => { b.onclick = () => { showRestTab(b.dataset.rtab); renderRestaurant(); }; });
-  document.querySelectorAll('[data-wtab]').forEach(b => { b.onclick = () => { showShopTab(b.dataset.wtab); renderWorkshop(); }; });
+  document.querySelectorAll('[data-page]').forEach(b => { b.onclick = () => showPage(...b.dataset.page.split(':')); });
 
   $('btnDemoSupply').onclick = () => {
     const gift = { rust_plate: 2, pot_bottom: 1, char_wood: 2, cracked_bowl: 2, old_battery: 2, scrap_wire: 2, broken_glass: 1, old_cloth: 1, waste_oil: 2, mutant_wagyu: 2, pure_wagyu: 1, deer_mushroom: 2, rad_fish: 2 };
     for (const [k, n] of Object.entries(gift)) { state.vault[k] = (state.vault[k] || 0) + n; markDiscoveredItem(k); }
-    saveState(); renderWorkshop(); toast(_t('已补充试玩素材到仓库！'));
+    saveState(); renderCodex(); toast(_t('已补充试玩素材到仓库！'));
   };
   $('btnReset').onclick = () => {
     if (!confirm(_t('确认重置游戏进度？（本机账户 UID 保留）'))) return;
     if (!backupHere('reset')) return;
     markPlayed();
     state = defaultState(); restoreExploration(); adventure.restore(); setMainMode('rest'); selectedUid = null; lab = resetLabState();
-    saveState(); updateHUD(); renderBag(); renderWorkshop(); toast(_t('已重置游戏进度'));
+    saveState(); updateHUD(); renderBag(); toast(_t('已重置游戏进度'));
   };
 
   // Language: the cover, the settings header and the prompt after a Google sign-in.
@@ -6500,7 +6489,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="gm-row"><strong>${COIN}金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
           <div class="gm-row"><strong>⚡ 能量</strong><button class="pill-btn amber" id="gmEnergy">补满能量</button></div>
           <div class="gm-row"><strong>📦 全部素材</strong><button class="pill-btn amber" id="gmItems">每种 +10</button></div>
-          <div class="gm-hint">素材直接存入工坊仓库，不占收纳箱空间。</div>
+          <div class="gm-hint">素材直接存入仓库，不占收纳箱空间。</div>
         </div>` : '';
       if (!enabled) return;
       function bind(id, grant) {
@@ -6941,7 +6930,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         state = ready; rescueFrontItems(state); restoreExploration();
         adventure.restore(map); setMainMode('rest');
         state.seenAt = Date.now();                        // an old file earns nothing for its age
-        saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
+        saveState(); updateHUD(); renderBag(); drawWindow();
         toast(_t('已成功导入存档！'));
         renderAccountModal();
       } catch {

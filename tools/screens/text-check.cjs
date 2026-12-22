@@ -87,13 +87,12 @@ const PARTS = {
     if (await js(() => !!document.getElementById('visitOrder'))) { await tap('#visitOrder'); await scan('visit-menu', '#socialBody'); await tap('#closeSocial'); await js(() => document.getElementById('visitHome')?.click()); }
   },
   async manage({ tap, scan, js, look }) {
-    await tap('#btnRest'); await scan('menu', '#tabRest');
-    for (const t of ['staff', 'upg', 'market']) { await tap(`[data-rtab=${t}]`); await scan(t, '#tabRest'); }
-    await tap('[data-rtab=staff]'); for (let i = 0; i < 2; i++) await js(() => [...document.querySelectorAll('[data-hire]:not(:disabled)')].at(-1)?.click()); await scan('staff-hired', '#tabRest');
+    for (const [key, box, pages] of [['btnRest', 'tabRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', 'tabMenu', ['menu:price']], ['btnKitchen', 'tabKitchen', ['kitchen:tools', 'kitchen:market']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); } }
+    await tap('#btnRest'); await tap('[data-page="rest:hire"]'); for (let i = 0; i < 2; i++) await js(() => [...document.querySelectorAll('[data-hire]:not(:disabled)')].at(-1)?.click()); await scan('staff-hired', '#tabRest'); await tap('[data-page="rest:crew"]'); await scan('crew-hired', '#tabRest');
     await tap('#btnDaily'); await scan('daily', '#tabDaily'); await tap('#btnDaily');
   },
   async lab({ tap, scan, js, look, wait }) {
-    await tap('#btnLab'); await scan('lab', '#tabLab'); await tap('#btnStartLab'); await scan('lab-step', '#tabLab', 4);
+    await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await scan('lab', '#tabMenu'); await tap('#btnStartLab'); await scan('lab-step', '#tabMenu', 4);
     for (let i = 0; i < 3; i++) {
       await js(i => { const chips = [...document.querySelectorAll('#poolMain .mat-chip')]; (i ? chips[0] : chips.sort((a, b) => b.textContent.length - a.textContent.length)[0]).click(); }, i);
       const keys = await js(() => [...document.querySelectorAll('#poolMethods [data-mkey]')].map(b => b.dataset.mkey));
@@ -101,15 +100,20 @@ const PARTS = {
       await tap(`[data-mkey="${await js(() => { const c = [...document.querySelectorAll('#poolMethods [data-mkey]')]; for (const b of c) { b.click(); if (document.getElementById('btnInstantOp')) return b.dataset.mkey; } })}"]`);
       await tap('#btnInstantOp'); await js(() => document.getElementById('btnFinishStep').scrollIntoView()); await look('lab-cooked'); await tap('#btnFinishStep');
     }
-    await scan('lab-serve', '#tabLab', 4); await tap('#btnServeDish'); await scan('lab-result', '#tabLab');
-  },
-  async shop({ tap, scan, js }) {
-    await tap('#btnShop'); await tap('[data-wtab=utensils]'); await scan('tools', '#tabShop');
-    await tap('[data-wtab=vault]'); await js(() => document.querySelector('.vault-card').click()); await scan('vault', '#tabShop');
+    await scan('lab-serve', '#tabMenu', 4); await tap('#btnServeDish'); await scan('lab-result', '#tabMenu');
   },
   async codex({ tap, scan, js }) {
     await tap('#btnCodex');
-    for (const t of await js(() => [...document.querySelectorAll('[data-ctab]')].map(b => b.dataset.ctab))) { await tap(`[data-ctab=${t}]`); await scan('codex-' + t, '#tabCodex'); }
+    for (const blank of [false, true]) {
+      if (blank) await js(() => { const s = RIFT_GAME.state; s.discoveredItems = []; s.vault = {}; s.urUnlocked = []; s.dishes = []; s.met = []; s.bestTimes = {}; s.adv.gearInv = {}; });
+      for (const key of ['btnCodexMat', 'btnCodexTool', 'btnCodexWar', 'btnCodexMore']) {
+        await tap('#' + key);
+        for (const t of await js(() => [...document.querySelectorAll('[data-ctab]')].map(b => b.dataset.ctab))) {
+          await tap(`[data-ctab=${t}]`); await js(() => document.querySelector('.vault-card').click());
+          await scan(`codex-${t}${blank ? '-new' : ''}`, '#codexScroll', blank ? 1 : 60);
+        }
+      }
+    }
   },
   async build({ tap, scan, js, look }) {
     await tap('#btnEditLayout', 500);
@@ -124,7 +128,7 @@ const PARTS = {
   async farm({ tap, scan, js, look, wait }) {
     await tap('#btnFarm', 300); await look('farm');
     await js(() => { const s = RIFT_GAME.state, F = RIFT_DATA.FARM; s.farmHalls = F.halls.length; s.farmHelpers = 2; s.farmLv = 5; const list = Object.keys(RIFT_DATA.ITEMS).filter(id => RIFT_DATA.growPlan(id)); const n = F.plots + F.halls.filter(h => h.kind === 'grow').length * F.hallPlots; s.farm = Array.from({ length: n }, (_, i) => ({ id: list.at(-1 - i), end: Date.now() + (i % 3 ? 86000000 : -1), n: 12, ms: 86400000 })); s.farmLost = { rotten_beef: 1234 }; s.farmOrder = { need: Object.fromEntries(Object.keys(RIFT_DATA.ITEMS).slice(0, 9).map(k => [k, 1234])), got: {} }; }); await wait(1200);
-    await scan('farm-full', '#farmWorld'); await tap('#farmFar', 500); await look('farm-far'); await tap('#farmFar', 500);
+    await scan('farm-full', '#farmWorld');
     for (const k of ['farmOrders', 'farmHalls', 'farmHelpers', 'farmUp']) { await tap('#' + k, 200); await scan(k, await js(() => document.getElementById('farmList') ? '#farmList' : '#farmActions')); await js(() => document.getElementById('closeFarm')?.click()); }
     await js(() => { for (const p of RIFT_GAME.state.farm.slice(0, 2)) { p.id = 'blue_corn'; p.end = 0; delete p.n; } }); await wait(1200);
     for (const id of await js(() => [...document.querySelectorAll('#farmPlots button[id]')].map(b => b.id).filter((id, i, a) => i < 2 || /maker/.test(id)).slice(0, 4))) { await tap('#' + id, 200); for (const t of await js(() => document.getElementById('farmSheet').hidden ? [] : [...document.querySelectorAll('[id^=farmTab-]')].map(b => b.id))) { await tap('#' + t); await js(() => document.querySelector('[id^=grow-]:not(:disabled)')?.click()); await scan(id + '-' + t, '#farmList'); } if (await js(() => !document.getElementById('farmSheet').hidden)) { await look(id); await js(() => document.getElementById('closeFarm')?.click()); } }
@@ -133,7 +137,7 @@ const PARTS = {
     await tap('#btnModeMap', 400); await look('missions');
     for (const i of [0, 1, 2]) { await tap(`[data-raid="${i}"]`); await scan('raid-' + i, '#missions'); }
     await js(() => { const s = RIFT_GAME.state; for (const k of Object.keys(s.bestTimes)) delete s.bestTimes[k]; }); for (const i of [0, 1, 2]) { await tap(`[data-raid="${i}"]`); await look('raid-locked-' + i); }
-    await tap('#btnTrip'); await scan('gear', '#tabTrip'); await tap('#btnCamp'); await scan('skills', '#tabSkills'); await tap('#btnProbTable'); await scan('licence', '#tabExplore'); await tap('#btnProbTable');
+    for (const [key, box, pages] of [['btnTrip', 'tabTrip', ['trip:stats', 'trip:gear', 'trip:store']], ['btnCamp', 'tabSkills', ['skills:tree', 'skills:slots']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); } } await tap('#btnProbTable'); await scan('licence', '#tabExplore'); await tap('#btnProbTable');
   },
   async bag({ tap, scan, js, look, wait }) {
     await js(() => { RIFT_GAME.state.cruiseActive = true; __UI.setMainMode('ar'); const D = RIFT_DATA; for (const id of Object.keys(D.ITEMS).sort((a, b) => D.ITEMS[b].name.length - D.ITEMS[a].name.length).slice(0, 25)) __RIFT_TEST__.addLoot(id, 20); __RIFT_TEST__.addLoot('plan:f_jukebox', 1); }); await wait(500);

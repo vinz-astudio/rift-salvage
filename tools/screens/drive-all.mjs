@@ -18,11 +18,9 @@ try {
   await click('btnAccount'); await shot('03-set-account');
   for (const t of ['feedback', 'install', 'guide']) { await click(`[data-atab=${t}]`, 500); await shot('03-set-' + t); }
   await click('closeAccount', 400);
-  await click('btnShop'); await shot('04-workshop'); await click('[data-wtab=vault]', 600); await shot('04-vault');
-  await click('.vault-card', 600); await shot('04-vault-pick'); await click('btnShop', 400);
-  await click('btnRest'); await shot('05-manage'); for (const t of ['staff', 'upg', 'market']) { await click(`[data-rtab=${t}]`, 600); await shot('05-manage-' + t); } await click('btnRest', 400);
-  await click('btnLab'); await shot('06-lab'); await click('btnLab', 400);
-  await click('btnCodex'); await shot('07-codex'); await click('btnCodex', 400);
+  for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market']]]) { await click(key); for (const t of pages) { await click(`[data-page="${t}"]`, 600); await shot('05-' + t.replace(':', '-')); } await click(key, 400); }
+  await click('btnCodex'); await shot('07-codex'); await click('.vault-card', 600); await shot('07-codex-pick');
+  for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore']) { await click(key, 600); await shot('07-codex-' + key); } await click('btnModeRest', 600);
   await click('btnDaily'); await shot('08-daily'); await click('btnDaily', 400);
   await click('btnEditLayout', 1200); await shot('09-decorate');
   for (const t of await js(`[...document.querySelectorAll('[data-build]')].map(b => b.dataset.build)`) || []) { await click(`[data-build=${t}]`, 600); await shot('09-decorate-' + t); }
@@ -42,8 +40,7 @@ try {
   await click('plot1', 400); await shot('15-batches'); await click('closeFarm',200);
   await click('btnModeMap', 600); await shot('16-missions');
   await click('btnTrip', 900); await shot('16-trip');
-  await js(`(() => { const pane = document.querySelector('.drawer.open .drawer-body, .drawer.open [id^=tab]:not([hidden])'); const h = [...document.querySelectorAll('.trip-head')].find(x => /技能|Skill/.test(x.textContent)); h && h.scrollIntoView({ block: 'start' }); })()`); await sleep(400); await shot('16-trip-skills');
-  await click('btnTrip', 500); await js(`document.querySelector('.drawer.open') && document.getElementById('btnTrip').click()`); await sleep(300);
+  for (const t of ['gear', 'store']) { await click(`[data-page="trip:${t}"]`, 400); await shot('16-trip-' + t); } await click('btnTrip', 400); await click('btnCamp', 600); await shot('16-skills'); await click('btnCamp', 400);
   await js("__RIFT_TEST__.getState().adv.route={events:['duel','fish','search'],index:0,foe:1}");
   await click('expedition',400); await shot('16-event');
   await click('advKey1',350);
