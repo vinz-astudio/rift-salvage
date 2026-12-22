@@ -2161,6 +2161,7 @@ window.RIFT_EN = {
   "工厂 Lv.{0} 解锁": "Unlocks at factory Lv.{0}",
   "缺 1 份样本，先去探索或购买": "Needs 1 sample. Explore or buy one first",
   "还没发现过，先去探索或购买": "Not discovered yet. Explore or buy one first",
+  "先选一个项目": "Pick a batch first",
   "养料不够": "Not enough feed",
   "培育工厂升到 Lv.{0}": "Biofarm upgraded to Lv.{0}",
   "养料 {0}": "Feed {0}",
