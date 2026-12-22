@@ -339,13 +339,10 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   Object.assign(stock, F.levels[1].cost); stock.scrap_wire = 20; click('farmUpgrade');
   assert.equal(y.g.state.farmLv, 2); assert.equal(stock.rust_plate, 0); assert.equal(stock.scrap_wire, 16);
   click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); click('farmGo'); assert.equal(stock.mutant_wagyu, 0); assert.equal(y.g.state.farm[3].end - now, 20 * 60000);
-  click('plot4'); assert(y.get('farmActions').innerHTML.includes('缺 1 份样本') === false); click('farmTab-meat'); assert(y.get('farmActions').innerHTML.includes('缺 1 份样本'));
+  click('plot4'); click('farmTab-meat'); assert(y.get('farmActions').innerHTML.includes('缺种源'));
   click('grow-mutant_wagyu'); click('farmGo'); assert.equal(y.g.state.farm.length, 4, 'no sample left'); click('closeFarm');
-  // What can be grown: every food up to gold, no parts, no red or purple finds, no engine oil.
-  for (const id of ['rust_plate', 'waste_oil', 'ember_heart', 'moon_bloom', 'nothing']) assert.equal(plan(id), null, id);
-  const all = Object.keys(y.g.D.ITEMS).filter(plan); assert(all.length > 200, 'growable ' + all.length);
-  for (const c of ['meat', 'sea', 'plant', 'season']) assert(all.some(id => y.g.D.ITEMS[id].cat === c));
-  for (const id of all) assert(plan(id).count > plan(id).seed);
+  // Every material can be grown. tests/farm.cjs plays it through.
+  assert.equal(plan('nothing'), null);
   now += 21 * 60000;
   const z = boot({ ...y.db }); z.get('btnFarm').onclick(); z.get('plot1').onclick();
   assert.equal(z.g.state.vault.neon_eel, eels + 5);
@@ -353,7 +350,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.farm[1].end, 0); assert.equal(z.g.state.farmLv, 2);
   assert(z.get('farmStock').textContent.includes('养料') && z.get('farmStock').textContent.includes('🔌'));
   // Old saves: batches without a count still ripen, unknown ones become an empty corn bed.
-  const old = boot({ ...y.db, rift_bistro_v7: JSON.stringify({ ...JSON.parse(y.db.rift_bistro_v7), farmLv: undefined, farm: [{ id: 'deer_mushroom', end: 1 }, { id: 'rust_plate', end: 5 }] }) });
+  const old = boot({ ...y.db, rift_bistro_v7: JSON.stringify({ ...JSON.parse(y.db.rift_bistro_v7), farmLv: undefined, farm: [{ id: 'deer_mushroom', end: 1 }, { id: 'gone', end: 5 }] }) });
   assert.deepEqual(JSON.parse(JSON.stringify(old.g.state.farm)), [{ id: 'deer_mushroom', end: 1 }, { id: 'blue_corn', end: 0 }]); assert.equal(old.g.state.farmLv, 1);
   const caps = old.g.state.vault.deer_mushroom || 0; old.get('btnFarm').onclick(); old.get('plot0').onclick(); assert.equal(old.g.state.vault.deer_mushroom, caps + 5);
   // The kitchen tab opens first and puts shortages on top.

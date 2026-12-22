@@ -810,30 +810,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { edibleSum, pollSum, edibleStars, darkStars };
   }
 
-  // ---- Factory: it grows the same foods the kitchen cooks and the map drops. Numbers by tier: grey, cyan, blue, gold. ----
-  // seed: pieces of the food itself that go in. feed: spare grey or cyan food. count: pieces harvested.
+  // ---- Factory: the slow and certain way to every material the map drops. Numbers by tier: grey, cyan, blue, gold, red, purple. ----
+  // seed: pieces of the material itself that go in. feed: spare grey or cyan food. count: pieces harvested.
+  // Without a sample, or for something never seen, `parents` pieces of the same kind one tier below start the batch instead.
   const FARM = {
     byTier: [
       { minutes: 5,  count: 6, seed: 0, feed: 1, lv: 1 },
       { minutes: 10, count: 5, seed: 0, feed: 1, lv: 1 },
       { minutes: 25, count: 4, seed: 1, feed: 2, lv: 2 },
-      { minutes: 60, count: 3, seed: 1, feed: 3, lv: 3 }
+      { minutes: 60, count: 3, seed: 1, feed: 3, lv: 3 },
+      { minutes: 360, count: 2, seed: 1, feed: 6, lv: 4 },
+      { minutes: 960, count: 2, seed: 1, feed: 10, lv: 5 }
     ],
+    parents: 3,
     // Always known, and corn needs no feed, so a new or empty warehouse can start from it.
     staples: ['blue_corn', 'deer_mushroom', 'neon_eel'], free: 'blue_corn',
-    // Parts come from exploring and from salvaged gear.
+    // Every part here can be grown one level earlier, so the factory never has to wait for a lucky find.
     levels: [
       { speed: 1, cost: {} },
       { speed: .8, cost: { rust_plate: 6, scrap_wire: 4, broken_glass: 3 } },
-      { speed: .65, cost: { rust_plate: 10, copper_coil: 6, old_battery: 4 } }
+      { speed: .65, cost: { rust_plate: 10, copper_coil: 6, old_battery: 4 } },
+      { speed: .55, cost: { j_circuit_board: 30, old_battery: 20, j_silver_bowl: 10 } },
+      { speed: .5, cost: { j_glass_tube: 50, old_battery: 30, j_crystal_dish: 20 } }
     ],
-    scrap: 'p_rotten_leaf', scrapEvery: 3,
-    maxSeasonPollution: 30
+    scrap: 'p_rotten_leaf', scrapEvery: 3
   };
-  // What a food needs in the factory, or null when it cannot be grown: parts, red and purple finds, inedible seasonings.
+  // What a material needs in the factory. Evolved finds (id__up) come from scanning only.
   function growPlan(id) {
     const it = ITEMS[id], base = it && FARM.byTier[it.tier];
-    if (!base || it.cat === 'junk' || (it.cat === 'season' && it.pollution > FARM.maxSeasonPollution)) return null;
+    if (!base || id.endsWith('__up')) return null;
     const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
     return { ...base, feed: id === FARM.free ? 0 : base.feed, bed };
   }

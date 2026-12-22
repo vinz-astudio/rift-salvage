@@ -1624,8 +1624,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 #farmActions .farm-upgrade { display:block; text-align:center; font-size:15px; }
 #farmActions #farmGo:enabled { color:#fff6d5; background:#23604c; }
 #farmActions > .key-wrap:has(> #farmGo) { display:grid; width:100%; }
+.plot-art.vat { filter:hue-rotate(165deg) saturate(.55); }
 .farm-tabs { display:flex; gap:4px; }
-#farmActions .farm-tabs button { flex:1 1 0; width:auto; padding:4px 2px; font-size:13px; font-weight:800; color:#60371d; background:#f6cc8f; border:2px solid #5c392b; border-radius:10px; }
+#farmActions .farm-tabs button { flex:1 1 auto; min-width:0; width:auto; padding:4px 1px; font-size:12px; white-space:nowrap; font-weight:800; color:#60371d; background:#f6cc8f; border:2px solid #5c392b; border-radius:10px; }
 #farmActions .farm-tabs button.on { color:#fff6d5; background:#5a3728; }
 .farm-parts { display:flex; flex-wrap:wrap; gap:6px; }
 .farm-parts span { padding:4px 8px; font-size:13px; font-weight:800; background:#fff5d8; border:2px solid #23604c; border-radius:10px; }
