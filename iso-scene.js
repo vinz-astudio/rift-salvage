@@ -160,7 +160,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     canvas.width = W * SCALE;
     const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let stopped = false, paused = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '', doorKey = '';
-    const actors = new Map(), queueActors = new Map(), checkoutActors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
+    const actors = new Map(), queueActors = new Map(), floorActors = new Map(), checkoutActors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
     // The first frames after launch place everyone at the end of their route: the diner is already at work.
     let warm = true, traderActor = null;
     const settle = a => { if (warm && a.path?.length) { const end = a.path.at(-1); a.x = end.x; a.y = end.y; a.path = []; } };
@@ -1082,6 +1082,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         resize(size.cols, size.rows, look, front, floorStyle);
         // Tiles keep their place. Only people on the moved street start over.
         for (const [i, a] of actors) if (outside(a)) actors.delete(i);
+        for (const [uid, a] of floorActors) if (outside(a)) floorActors.delete(uid);
         queueActors.clear(); crowd.length = leaving.length = 0; layoutKey = '';
       }
       view[0] = toWorld(0, 0)[0]; view[1] = toWorld(W, 0)[0];
@@ -1315,6 +1316,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             const tb = tables[task.table];
             gTile = beside(tb.gx, tb.gy); kind = 'clean'; key = 'clean' + task.table;
             faceGoal = [tb.gx, tb.gy];
+          } else if (task?.kind === 'escort' && floorActors.has(task.guest)) {
+            // Walk to the guest who found no table, then lead them out to the head of the queue.
+            const ga = floorActors.get(task.guest);
+            gTile = ga.led ? dg.inTile : inside(ga); kind = ga.led ? 'lead' : 'fetch'; key = kind + task.guest;
           } else if (task?.kind === 'greet' && tables[task.seat]) {
             const tb = tables[task.seat];
             gTile = beside(tb.gx, tb.gy, tb.seat); kind = 'greet'; key = 'greet' + task.seat;
@@ -1354,6 +1359,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           if (reached && kind === 'del' && seatObj) { on.serveDish?.(seatObj); a.pickedJob = null; }
           if (reached && kind === 'greet') st.seats[task.seat].welcomed = true;
+          if (reached && kind === 'fetch') floorActors.get(task.guest).led = true;
           if (reached && kind === 'clean') cleanAt.add(task.table);
           if (reached && kind === 'cook') cookAt.add(task.seat);
           if (emp.onDuty || !reached) {
@@ -1367,6 +1373,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             }
             const service = kind === 'clean' || kind === 'greet' ? kind : '';
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting, service) });
+            if (kind === 'fetch' || kind === 'lead') {
+              const wp = px(a.x, a.y);
+              labels.push(() => { c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText('🙋', wp.x, wp.y - 122); });
+            }
             if (reached && service) {
               const wp = px(a.x, a.y);
               labels.push(() => {
@@ -1385,7 +1395,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // Where everyone stands, so the game gives each task to the nearest free worker.
         const pos = { boss: { x: chef.x - .5, y: chef.y - .5 } };
         for (const [uid, a] of staffActors) if (!outside(a)) pos[uid] = { x: a.x - .5, y: a.y - .5 };
-        on.staffFrame?.({ cook: cookAt, clean: cleanAt, pos });
+        const guests = {};
+        for (const [uid, a] of floorActors) guests[uid] = { x: a.x - .5, y: a.y - .5 };
+        on.staffFrame?.({ cook: cookAt, clean: cleanAt, pos, guests });
 
         // A visiting trader walks in, waits just inside the door with a bubble, and walks out again.
         if (st.trader && traderActor?.uid !== st.trader.uid) {
@@ -1414,14 +1426,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const activeQUids = new Set(qList.map((q, qi) => q.uid || ('q_' + qi)));
         const handoffFromQueue = new Map();
         const seatUids = new Set(seats.filter(Boolean).map(s => s.uid).filter(Boolean));
+        const floorList = st.guests || [], floorUids = new Set(floorList.map(g => g.uid));
         for (const [uid, qa] of queueActors) {
           if (!activeQUids.has(uid)) {
             queueActors.delete(uid);
-            if (seatUids.has(uid)) handoffFromQueue.set(uid, qa);
+            if (seatUids.has(uid) || floorUids.has(uid)) handoffFromQueue.set(uid, qa);
             else {
               qa.path = sidewalkPath(qa, farLeft(WALK));
               leaving.push(qa);
             }
+          }
+        }
+        for (const [uid, fa] of floorActors) {
+          if (floorUids.has(uid) || seatUids.has(uid)) continue;             // a seated guest is taken over below
+          floorActors.delete(uid);
+          if (activeQUids.has(uid)) queueActors.set(uid, { ...fa, slot: -1 });
+          else {
+            fa.path = [...leavePath(fa, blocked), ...sidewalk(!fa.fromLeft).reverse()];
+            leaving.push(fa);
           }
         }
         qList.forEach((q, qi) => {
@@ -1444,6 +1466,52 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax));
         });
 
+        // A guest from the street: someone of the passing crowd turns to the door, else a new face comes along the pavement.
+        const newcomer = g => {
+          const fromLeft = serial++ % 2 === 0;
+          const onDoorStreet = w => dg.side === 'R'
+            ? (w.x >= COLS + 1 && w.x < COLS + 4.5 && w.y > 0 && w.y < ROWS + 3)
+            : (w.y >= ROWS + 1 && w.y < ROWS + 4.5 && w.x > 0 && w.x < COLS + 3);
+          const pick = !g.isDark && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
+          if (pick) {
+            const way = street(...LANES[pick.lane]), a = { x: pick.x, y: pick.y, fromLeft, id: g.spriteId = pick.id, walk: pick.walk, path: [] };
+            Object.assign(pick, way[0], { path: way.slice(1), considered: false, pause: 0 });
+            return a;
+          }
+          return { ...sidewalk(fromLeft)[0], fromLeft, id: g.spriteId ?? (g.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: [] };
+        };
+        // Guests on their feet: the first to touch an empty table gets it, the others turn away or stand and wait.
+        for (const g of [...floorList]) {
+          let a = floorActors.get(g.uid);
+          if (!a) {
+            const late = g.phase !== 'walking' || g.elapsed > 3;               // came in while nobody was looking
+            a = { ...(handoffFromQueue.get(g.uid) || newcomer(g)), goal: '' };
+            if (late && outside(a)) Object.assign(a, dg.inPt);
+            floorActors.set(g.uid, a);
+          }
+          if (g.phase !== 'escort') a.led = false;
+          const tb = g.phase === 'walking' ? tables[g.target] : null;
+          const goal = g.phase + (tb ? g.target : '') + (a.led ? 'led' : '');
+          if (a.goal !== goal || moved || doorMoved) {
+            a.goal = goal;
+            if (tb) {
+              const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
+              a.path = [...(outside(a) ? enterPath(a, near, blocked) : route(inside(a), near, blocked)), tb.spot];
+            } else if (a.led) a.path = leavePath(a, blocked);
+            else a.path = outside(a) ? enterPath(a, dg.inTile, blocked) : [];    // waits right where they stand
+          }
+          settle(a);
+          const still = advance(a, dt * (outside(a) ? 4 : 3.2));
+          a.walk += dt * 13;
+          objects.push({ z: a.x + a.y, draw: () => person(a, !still, false, false, false, still) });
+          if (g.waited && g.phase !== 'escort') {
+            const gp = px(a.x, a.y);
+            labels.push(() => drawMiniPatience(gp.x, gp.y - 122, g.patienceLeft, g.patienceMax));
+          }
+          if (still && tb) on.touchTable?.(g.uid);
+          else if (still && a.led) on.escortDone?.(g.uid);
+        }
+
         // Seated Guests & Handoff to Checkout Queue
         const coList = [...(st.receipts||[]), ...(st.checkoutQueue||[])];
         const coByUid = new Map(coList.map((co, ci) => [co.uid || ('co_' + ci), co]));
@@ -1464,26 +1532,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           let a = actors.get(i);
           const spot = tb.spot;
           if (!a) {
-            const fromQ = seat.uid && handoffFromQueue.get(seat.uid);
-            const fromLeft = serial % 2 === 0;
-            const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
-            if (fromQ) {
-              a = { ...fromQ, seat, fromLeft, path: [...enterPath(fromQ, near, blocked), spot], fresh: false };
-            } else {
-              const onDoorStreet = w => dg.side === 'R'
-                ? (w.x >= COLS + 1 && w.x < COLS + 4.5 && w.y > 0 && w.y < ROWS + 3)
-                : (w.y >= ROWS + 1 && w.y < ROWS + 4.5 && w.x > 0 && w.x < COLS + 3);
-              const pick = !seat.isDark && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
-              if (pick) {
-                const way = street(...LANES[pick.lane]);
-                a = { x: pick.x, y: pick.y, seat, fromLeft, id: seat.spriteId = pick.id, walk: pick.walk, path: sidewalkPath(pick, dg.outPt), fresh: true };
-                Object.assign(pick, way[0], { path: way.slice(1), considered: false, pause: 0 });
-              } else {
-                const way = sidewalk(fromLeft);
-                a = { ...way[0], seat, fromLeft, id: seat.spriteId ?? (seat.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: way.slice(1), fresh: true };
-              }
-            }
-            serial++; actors.set(i, a);
+            const walked = floorActors.get(seat.uid);
+            floorActors.delete(seat.uid);
+            if (walked) a = { ...walked, seat, fresh: Math.abs(walked.x - spot.x) + Math.abs(walked.y - spot.y) > .1 };
+            else if (seat.phase !== 'entering') a = { ...newcomer(seat), ...spot, seat, path: [], fresh: false };   // sat down while nobody was looking
+            else a = { ...(handoffFromQueue.get(seat.uid) || newcomer(seat)), seat, fresh: true };
+            actors.set(i, a);
           }
           if (a.fresh || moved || doorMoved) {
             const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);

@@ -486,12 +486,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // How guests choose: share who order at once, share who come for one kind of food, and how often a missing wish ends the visit.
-  // Reputation brings guests. Each second an empty clean seat fills with this chance; a queue outside forms and grows with it too.
+  // Reputation brings guests. Each second an empty clean table draws one with this chance; a queue outside forms and grows with it too.
+  // `rival`: share of that chance for a table someone else is already walking to.
   const FOOTFALL = {
     seat: rep => Math.min(1, .3 + (rep || 0) / 200),
     queue: rep => Math.min(.95, .15 + (rep || 0) / 300),
-    queueMax: rep => Math.min(12, 3 + Math.floor((rep || 0) / 60))
+    queueMax: rep => Math.min(12, 3 + Math.floor((rep || 0) / 60)),
+    rival: .3
   };
+  // Each guest waiting inside for a table makes the patience of those being served run 20% faster, twice as fast at most.
+  const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
+  // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
+  const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.25 };
+  const POISON_REP = 30;
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
   const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
@@ -873,7 +880,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, COUNTER_BACK, cashierTile,
+    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
     FARM, growPlan,
