@@ -175,7 +175,7 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   assert(T.unequipSlot('handR')); assert.equal(a.gearInv.iron_shovel, 1); T.equipItem('iron_shovel');
   // Salvage: spare pieces only, half the recipe back, one more part per tier on random pieces.
   assert.equal(T.salvageGear([['iron_shovel', 1]]), null, 'a worn piece stays'); assert.equal(a.equip.handR, 'iron_shovel');
-  for (const it of Object.values(D.EQUIP_ITEMS)) { const p = T.salvageParts(it.id), c = it.craftCost.items, sum = o => Object.values(o).reduce((s, v) => s + v, 0); assert.equal(sum(p), Math.ceil(sum(c) / 2), it.id); for (const m in p) assert(p[m] <= c[m], it.id); assert(sum(p) < sum(c), it.id + ' is no free loop'); }
+  for (const it of Object.values(D.EQUIP_ITEMS)) { const p = T.salvageParts(it.id), c = it.craftCost.items, sum = o => Object.values(o).reduce((s, v) => s + v, 0); assert.equal(sum(p), Math.ceil(sum(c) / 2), it.id); for (const m in p) assert(D.ITEMS[m], it.id + ' gives an existing material'); for (const m in p) assert(p[m] <= c[m], it.id); assert(sum(p) < sum(c), it.id + ' is no free loop'); }
   const roll = (uid, tier, st) => ({ uid, baseId: 'iron_shovel', slot: 'handR', name: uid, ico: '🔨', tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, rolled: true });
   a.equipBag = [roll('eq_weak', 1, { dmg: 2 }), roll('eq_side', 5, { dmg: 1, arc: .05 })]; a.gearInv.iron_shovel = 2;
   assert.deepEqual(J(T.salvageParts('eq_side')), { rust_plate: 3, char_wood: 3 });

@@ -930,7 +930,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       return out;
     }
-    const partsText = parts => Object.entries(parts).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
+    const partsText = parts => Object.entries(parts).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、'));
     // Takes apart spare pieces only ([[id, count]]); worn ones have to come off first. Returns the parts, or null.
     function salvageGear(list) {
       if (fighting) return null;
