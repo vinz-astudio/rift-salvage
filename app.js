@@ -40,6 +40,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // the same capacity as the old 12 x 6 to 36 x 6 case.
   const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 2;
   const MAX_ENERGY = 12;
+  const CRUISE_DEPART_COST = 3;
   const REGEN_SEC = 45;
   const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
@@ -114,7 +115,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ownedEquip: [],
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: MAX_ENERGY,
-    regenLeft: REGEN_SEC
+    regenLeft: REGEN_SEC,
+    cruiseActive: false
   });
 
   function loadOrCreateLocalAccount() {
@@ -206,6 +208,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (Array.isArray(save.farm)) save.farm = save.farm.slice(0, 6).map(p =>
       ['blue_corn', 'neon_eel', 'deer_mushroom'].includes(p?.id) && Number.isFinite(p.end) && p.end >= 0
         ? { id: p.id, end: p.end } : { id: 'blue_corn', end: 0 });
+    save.cruiseActive = !!save.cruiseActive;
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
@@ -669,7 +672,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Retain a healthy stream across app switches. A backgrounded player may keep its
   // dimensions even after playback freezes, so verify frame progress before showing it.
   let camPending = false, camEpoch = 0, opening = null, suspended = false;
-  const cameraWanted = () => mainMode === 'ar' && !document.hidden && !suspended && !activeMerchant && !openWindow && !$('accountModal').classList.contains('open');
+  const cameraWanted = () => mainMode === 'ar' && !!state.cruiseActive && !document.hidden && !suspended && !activeMerchant && !openWindow && !$('accountModal').classList.contains('open');
   const usableStream = stream => stream?.getVideoTracks().some(t => t.readyState === 'live');
   let cameraFrame=0;
   function presentCamera(video,token) {
@@ -1057,7 +1060,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function updateLensHud() {
     const hud = $('arLensHud');
-    if (hud) hud.classList.toggle('hidden', !(mainMode === 'ar' && (mode === 'idle' || mode === 'holes')));
+    if (hud) hud.classList.toggle('hidden', !(mainMode === 'ar' && !!state.cruiseActive && (mode === 'idle' || mode === 'holes')));
   }
 
   function runScan(level = state.exploreLv) {
@@ -1127,6 +1130,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       [0.24 + (Math.random() * 0.08 - 0.04), 0.24 + (Math.random() * 0.08 - 0.04), 2.05]
     ];
     const holeCount = isOverdrive ? (4 + (Math.random() < 0.5 ? 1 : 0)) : (3 + (Math.random() < 0.45 ? 1 : 0));
+    let hasMerchant = false, hasRuin = false;
     riftHoles = offsets.slice(0, holeCount).map(([ox, oy, d], idx) => {
       const id = 'hole_' + Date.now() + '_' + idx;
       const worldPos = [
@@ -1134,6 +1138,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ar3d.pos[1] + basis.forward[1] * d + basis.right[1] * ox + basis.up[1] * oy,
         ar3d.pos[2] + basis.forward[2] * d + basis.right[2] * ox + basis.up[2] * oy
       ];
+      let portalType = 'rift';
+      if (idx > 0) {
+        const rollP = Math.random();
+        if (!isOverdrive && !hasMerchant && rollP < 0.2) { portalType = 'merchant'; hasMerchant = true; }
+        else if (!hasRuin && rollP < 0.4) { portalType = 'ruin'; hasRuin = true; }
+      }
       const dispCat = sceneCategory(signal, Math.random());
       const rawTier = pickTierFromExplore(effOdds, Math.random() * 100);
       const dispTier = isOverdrive ? Math.max(3, rawTier) : rawTier;
@@ -1142,9 +1152,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       picked.add(itemId);
       const def = D.ITEMS[itemId];
       const tInfo = D.TIERS[def.tier];
+      const color = portalType === 'merchant' ? '#f5b841' : portalType === 'ruin' ? '#c96bff' : (isOverdrive ? '#ffc555' : '#76e5f5');
       return {
-        id, worldPos, baseDist: d, kind: 'item', level, charged:isOverdrive,
-        cat: def.cat, tierInfo:D.TIERS[dispTier], color:isOverdrive ? '#ffc555' : '#76e5f5',
+        id, worldPos, baseDist: d, kind: portalType === 'merchant' ? 'merchant' : portalType === 'ruin' ? 'ruin' : 'item', portalType, level, charged: isOverdrive,
+        cat: def.cat, tierInfo:D.TIERS[dispTier], color,
         itemTarget: { isMerchant: false, level, itemId, tier: def.tier, def, tInfo }
       };
     });
@@ -1163,8 +1174,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function mountRiftHoles() {
     const layer = $('arHoleLayer');
     if (!layer) return;
-    layer.innerHTML = riftHoles.map(h =>
-      `<div class="rift-hole" data-hid="${h.id}" style="--hc:${h.color};left:50%;top:46%;">
+    layer.innerHTML = riftHoles.map(h => {
+      const cls = h.portalType === 'merchant' ? ' portal-merchant' : h.portalType === 'ruin' ? ' portal-ruin' : '';
+      const tag = h.portalType === 'merchant' ? _t('🧳 旅商') : h.portalType === 'ruin' ? _t('🏛️ 遗迹') : (h.charged ? '⚡' : '🌀');
+      return `<div class="rift-hole${cls}" data-hid="${h.id}" style="--hc:${h.color};left:50%;top:46%;">
         <svg class="rift-svg" viewBox="0 0 80 80" aria-hidden="true">
           <defs>
             <radialGradient id="rg_${h.id}" cx="50%" cy="50%" r="50%">
@@ -1184,8 +1197,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <path d="M40 13 L42 25 L48 31 L42 39 L47 49 L40 55 L39 66 M34 28 L39 36 L33 45" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.72" stroke-linecap="round"/>
           </g>
         </svg>
-      </div>`
-    ).join('');
+        <span class="rift-portal-tag">${tag}</span>
+      </div>`;
+    }).join('');
     layer.querySelectorAll('.rift-hole').forEach(el => {
       el.onclick = () => {
         const h = riftHoles.find(x => x.id === el.dataset.hid);
@@ -1226,15 +1240,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const catIco = sceneIcons[hole.cat] || '❓';
     const distTxt = distMeters != null ? ` · ${distMeters.toFixed(1)}m` : '';
     box.classList.add('ar-bottom-dock');
+    const titleHtml = hole.portalType === 'merchant'
+      ? _t`🧳 次元旅商 · <span style="color:${hole.color}">可直接交易补给或卖货</span>`
+      : hole.portalType === 'ruin'
+      ? _t`🏛️ 古代遗迹 · <span style="color:${hole.color}">多阶段巡行与首领挑战</span>`
+      : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? _t("共鸣 · 金级以上 · 仅选一洞") : _t("未知等级")}</span>`;
     box.innerHTML = _t`
       <div class="hole-readout" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
-        <div style="font-size:16px;font-weight:900;">${catIco} ${catName}反应 · <span style="color:${hole.color}">${hole.charged ? _t("共鸣 · 金级以上 · 仅选一洞") : _t("未知等级")}</span></div>
+        <div style="font-size:16px;font-weight:900;">${titleHtml}</div>
       </div>
     `;
     if (expBtn) {
       expBtn.disabled = false;
-      expBtn.textContent = _t('⚡ 进入裂隙');
+      expBtn.textContent = hole.portalType === 'merchant' ? _t('🧳 进店交易') : hole.portalType === 'ruin' ? _t('🏛️ 进入遗迹') : _t('⚡ 进入裂隙');
       expBtn.onclick = () => enterRiftHole(hole.id);
     }
   }
@@ -1373,7 +1392,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (mode!=='holes' || idx < 0) return;
     const hole = riftHoles[idx];
     riftHoles = [];
-    if (!hole.charged) hole.kind = encounter(hole.level, Math.random());
+    if (!hole.charged && hole.portalType === 'rift') {
+      const rolled = encounter(hole.level, Math.random());
+      hole.kind = rolled === 'merchant' ? 'item' : rolled;
+    }
     saveState();
     lockedHoleId = null;
     cancelAnimationFrame(holeRaf);
@@ -1384,7 +1406,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if ($('stageBox')) $('stageBox').classList.remove('ar-bottom-dock');
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
-    if (hole.kind === 'ambush') {
+    if (hole.portalType === 'ruin' || hole.kind === 'ruin') {
+      mode = 'idle';
+      setMainMode('hub');
+    } else if (hole.kind === 'ambush') {
       state.ambush = { level: hole.level, enemy: Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3 };
       saveState();
       showAmbush();
@@ -1620,8 +1645,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')][phase - 1] : _t('遭遇战');
     const hand = rightBonus() ? ' ▶' : '◀ ';
     const cb = $('arenaCombo');
-    const bonusPct = Math.min(100, capCombo * 10);
-    cb.textContent = rush ? '×' + rush.taps : (rightBonus() ? '' : hand) + (capCombo > 0 ? _t`连击 ×${capCombo} (+${bonusPct}%)` : _t('连击 0')) + (rightBonus() ? hand : '');
+    const bonusPct = Math.min(100, capCombo * 10), critPct = Math.min(40, capCombo * 4);
+    cb.innerHTML = rush
+      ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
+      : capCombo > 0
+      ? `<span class="combo-main">${rightBonus() ? '' : hand}×${capCombo}${rightBonus() ? hand : ''}</span><small class="combo-sub">${_t`伤害 +${bonusPct}% · 暴击 +${critPct}%`}</small>`
+      : `<span class="combo-main">${rightBonus() ? '' : hand}${_t('连击 0')}${rightBonus() ? hand : ''}</span><small class="combo-sub">${_t('连击增伤与暴击')}</small>`;
     cb.className = capCombo >= 8 ? 'combo-t4' : capCombo >= 5 ? 'combo-t3' : capCombo >= 3 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
     if (!rush) showHandBonus();
     const scene = $('arenaScene');
@@ -1630,14 +1659,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (boss && phase > 1) showRingBanner(phase === 2 ? _t('🔥 二阶 · 过热！') : _t('⚡ 三阶 · 狂暴！'), '#ff7849');
     }
   }
+  function reticlePos(angleDeg = capAngle) {
+    const rad = angleDeg * Math.PI / 180;
+    return {
+      left: Math.max(14, Math.min(86, 50 + 40.56 * Math.sin(rad))),
+      top: Math.max(6, Math.min(84, 50 - 40.56 * Math.cos(rad) - 9))
+    };
+  }
   function paintScore() {
     const t = activeTarget.tInfo, b = activeTarget.battle, lives = b ? b.lives : Math.ceil(capStab / 34);
     if (b) {
       if (activeTarget.arena) paintArena();
       else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
       const { SKILLS, TRIGGERS } = window.RIFT_ADVENTURE;
-      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${D.UTENSILS.find(u => u.id === k.id).ico} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].sharp ? _t('精准') : _t('连中')} ${Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
-        + [['guard', _t('挡')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('');
+      const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
+      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${skillIco(k.id)} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].sharp ? _t('精准') : TRIGGERS[k.on].alt ? _t('交替') : TRIGGERS[k.on].crit ? _t('暴击') : _t('连中')} ${Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+        + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('');
     } else $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
     const guard = b ? b.guard : capGuard;
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
@@ -1894,9 +1931,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         $('capPoint').setAttribute('fill', '#ffe066');
         setFaceExpr('fierce');
         const badge = document.createElement('div');
+        const rp = reticlePos();
         badge.className = 'crit-flash';
+        badge.style.left = rp.left + '%';
+        badge.style.top = rp.top + '%';
         badge.textContent = activeTarget.enemy ? _t('⚡ 暴击！连击 ×2') : _t('⚡ 暴击！+2★');
-        captureStage().querySelector('.capture-wrap')?.appendChild(badge);
+        $('captureRing')?.appendChild(badge);
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([25, 25, 45]);
       } else {
@@ -1923,7 +1963,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = activeTarget.battle, phase = bossPhase(b);
     const matched = activeTarget.arena && hit && rightBonus() === right;
     capLaps += hit ? Math.floor(Math.max(0, capTravel - captureSpan()) / 360) : 0;
-    const r = b.press(hit, sharp), names = r.fired.map(id => window.RIFT_ADVENTURE.SKILLS[id].name);
+    const r = b.press(hit, sharp, right), names = r.fired.map(id => window.RIFT_ADVENTURE.SKILLS[id].name);
     if (activeTarget.arena) {
       b.alternating = hit ? (b.lastRight !== right ? (b.alternating || 0) + 1 : 1) : 0;
       b.lastRight = right;
@@ -1953,12 +1993,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (names.length && activeTarget.arena) {
       showRingBanner('⚡ ' + names.join(' + ') + _t('！'), '#ffe066');
       triggerArenaVfx(isCrit ? 'crit' : 'atk');
+    } else if (r.parried && activeTarget.arena) {
+      showRingBanner(_t('⚔️ 弹反成功！'), '#79f2d0');
+      triggerArenaVfx('shield');
     } else if (r.crit && activeTarget.arena) {
       triggerArenaVfx('crit');
     }
     const pop = document.createElement('div');
-    pop.className = 'hit-pop' + (names.length ? ' skill' : isCrit ? ' sharp' : hit ? '' : ' miss');
-    pop.innerHTML = (r.crit ? _t('💥 暴击！') : sharp ? _t('精准 ') : '') + (hit && capCombo > 1 ? '×' + capCombo + '  ' : '') + (hit ? '−' + r.dealt : r.saved ? _t('挡住了') : _t('失误'));
+    const rp = reticlePos();
+    pop.className = 'hit-pop' + (names.length ? ' skill' : isCrit ? ' sharp' : (hit || r.parried) ? '' : ' miss');
+    pop.style.left = rp.left + '%';
+    pop.style.top = rp.top + '%';
+    pop.innerHTML = (r.crit ? _t('💥 暴击！') : sharp ? _t('精准 ') : '') + (hit && capCombo > 1 ? '×' + capCombo + '  ' : '') + (hit ? '−' + r.dealt : r.parried ? _t`弹反 −${r.dealt}` : r.saved ? _t('挡住了') : _t('失误'));
     $('captureRing').appendChild(pop); setTimeout(() => pop.remove(), 540);
     if (hit) recoil(heavy);
     if (hit) window.BistroAudio.strike(capCombo, heavy);
@@ -5220,7 +5266,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     storeLoot: (lootMap, gold = 0) => {
       if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
       if (gold) state.gold += gold;
-      for (const [id, n] of Object.entries(lootMap || {})) if (n > 0) state.vault[id] = (state.vault[id] || 0) + n;
+      for (const [id, n] of Object.entries(lootMap || {})) if (n > 0) {
+        if (state.cruiseActive) addLoot(id, n);
+        else state.vault[id] = (state.vault[id] || 0) + n;
+      }
       saveState(); updateHUD();
     },
     icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
@@ -5297,7 +5346,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el.textContent = farmTime(p);
     }
   }
-  const farmInventory = () => '🌽 ' + (state.vault.blue_corn || 0) + '   🔌 ' + (state.vault.scrap_wire || 0);
+  const farmInventory = () => '🌽 ' + (state.vault.blue_corn || 0) + '  🍄 ' + (state.vault.deer_mushroom || 0) + '  🐟 ' + (state.vault.neon_eel || 0) + '  🔌 ' + (state.vault.scrap_wire || 0);
+  function cropKitchenNote(id) {
+    const stock = state.vault[id] || 0;
+    const onMenu = (state.dishes || []).filter(d => state.menu?.includes(d.id) && d.materials?.[id] > 0);
+    const needDish = onMenu.find(d => stock < d.materials[id]);
+    if (needDish) return _t`⚠️ 厨房缺料 · 「${needDish.name}」急需（仓库 ${stock}）`;
+    const anyDish = (state.dishes || []).find(d => d.materials?.[id] > 0);
+    if (anyDish) return _t`🍳 厨房「${anyDish.name}」原料（仓库 ${stock}）`;
+    if (id === 'blue_corn') return _t`🌽 厨房植物食材 / 喂鳗鱼（仓库 ${stock}）`;
+    if (id === 'deer_mushroom') return _t`🍄 高星菌菇料理原料（仓库 ${stock}）`;
+    return _t`🐟 稀有海鲜料理原料（仓库 ${stock}）`;
+  }
   function openPlot(i) {
     if (mainMode !== 'farm') return;
     const plots = farmPlots(), p = plots[i];
@@ -5331,9 +5391,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     panel.innerHTML = '<button class="pill-btn" id="closeFarm" aria-label="' + _t('关闭') + '">×</button>' +
       (p?.end ? '<b>' + D.ITEMS[p.id].name + ' ×' + crops[p.id].count + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '</p>' :
       '<b>' + (cost ? _t('修复并开工') + ' · 🔌 ×' + cost : _t('选择生产项目')) + '</b><p>' +
-      (cost ? _t('探索冒险中采集废电线，再送回仓库。') : _t('玉米可喂鳗鱼，每批消耗一根。')) + '</p>' +
+      (cost ? _t('探索冒险中采集废电线，再送回仓库。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p>' +
       Object.entries(crops).map(([id, c]) => `<button class="batch-choice" id="grow-${id}" ${(stock.scrap_wire || 0) < cost || (c.feed && !stock.blue_corn) ? 'disabled' : ''}>
-        <span>${D.ITEMS[id].ico} ${D.ITEMS[id].name} ×${c.count}</span><small>${c.minutes} min</small><b>${c.action}${c.feed ? ' 🌽' : ''}</b></button>`).join(''));
+        <span>${D.ITEMS[id].ico} ${D.ITEMS[id].name} ×${c.count}</span><small>${c.minutes} min</small><b>${c.action}${c.feed ? ' 🌽' : ''}</b><small class="farm-kitchen">${cropKitchenNote(id)}</small></button>`).join(''));
     $('closeFarm').onclick = dismissFarm;
     if (!p?.end) for (const id of Object.keys(crops)) $('grow-' + id).onclick = () => {
       if (plotIndex === i) workPlot(i, id);
@@ -5360,11 +5420,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
     $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
     if (m === 'ar') {
-      if (mode === 'ambush') showAmbush();
-      startCamera();
-      refreshPreview();
-      updateLensHud();
-      if (mode === 'holes') { lockedHoleId=null; mountRiftHoles(); renderRiftHolesLoop(); }
+      const dock = $('cruiseDock');
+      if (dock) {
+        dock.hidden = !!state.cruiseActive;
+        if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').textContent = _t`⚡ 出发消耗：${CRUISE_DEPART_COST} 能源（当前 ${state.energy}/${MAX_ENERGY}）`;
+        if ($('btnDepartCruise')) $('btnDepartCruise').disabled = state.energy < CRUISE_DEPART_COST;
+      }
+      if ($('btnReturnCruise')) $('btnReturnCruise').hidden = !state.cruiseActive;
+      setScanPadVisible(!!state.cruiseActive);
+      if (state.cruiseActive) {
+        if (mode === 'ambush') showAmbush();
+        startCamera();
+        refreshPreview();
+        updateLensHud();
+        if (mode === 'holes') { lockedHoleId=null; mountRiftHoles(); renderRiftHolesLoop(); }
+      } else {
+        stopCamera();
+        updateLensHud();
+      }
     }
     else { stopCamera(); updateLensHud(); }
   }
@@ -5423,7 +5496,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
   $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
-  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('hub'); };
+  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(adventure.busy() ? 'hub' : 'ar'); };
+  if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
+    if (state.energy < CRUISE_DEPART_COST) { toast(_t`能源不足（出发巡航需 ${CRUISE_DEPART_COST} 能源）`); return; }
+    state.energy -= CRUISE_DEPART_COST;
+    state.cruiseActive = true;
+    saveState(); updateHUD();
+    setMainMode('ar');
+    cue('upgrade');
+    toast(_t('已出发巡航！扫描次元洞、旅商或遗迹'));
+  };
+  function finishReturnCruise() {
+    for (const b of state.boxes) b.length = 0;
+    state.staging = [];
+    riftHoles = []; lockedHoleId = null;
+    if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
+    state.cruiseActive = false;
+    mode = 'idle';
+    saveState(); updateHUD();
+    setMainMode('rest');
+    toast(_t('已返航回餐厅，未传送的收纳箱物资已清空。'));
+  }
+  if ($('btnReturnCruise')) $('btnReturnCruise').onclick = () => {
+    if (adventure.busy()) { toast(_t('先打完这一场')); return; }
+    const count = activeItems().length + state.staging.length;
+    if (!count) return finishReturnCruise();
+    const box = $('stageBox');
+    box.classList.add('ar-bottom-dock');
+    box.innerHTML = _t`<div class="scan-hint">收纳箱还有 ${count} 格未传送物资，直接返航将全部清空！</div>
+      <div class="exp-actions"><button class="pill-btn danger" id="confirmReturnCruise">确认返航（清空）</button><button class="pill-btn" id="cancelReturnCruise">继续巡航</button></div>`;
+    $('confirmReturnCruise').onclick = finishReturnCruise;
+    $('cancelReturnCruise').onclick = () => { box.classList.remove('ar-bottom-dock'); box.innerHTML = ''; };
+  };
+  if ($('btnArEquip')) $('btnArEquip').onclick = () => openDrawer('trip');
+  if ($('btnArSkills')) $('btnArSkills').onclick = () => openDrawer('skills');
   $('btnFarm').onclick = () => { closeDrawer(false); setMainMode('farm'); };
   $('btnEditLayout').onclick = () => setBuildMode(true);
   $('btnProbTable').onclick = () => openDrawer('explore');

@@ -1247,9 +1247,9 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .skill-chip i { width: 10px; height: 10px; border: 2px solid #4a2c22; border-radius: 50%; } .skill-chip i.on { background: #f2a531; }
 .skill-chip.fired { background: #ffd35c; transform: scale(1.1); }
 .skill-state { align-self: center; padding: 2px 8px; border-radius: 999px; background: #63c9ba; color: #20332f; font-size: 12px; font-weight: 900; }
-.hit-pop { position: absolute; z-index: 4; left: 50%; top: 22%; transform: translateX(-50%); white-space: nowrap; text-align: center; font-size: 25px; line-height: 1.15; font-weight: 900; color: #fff; -webkit-text-stroke: 5px #4a2c22; paint-order: stroke fill; animation: hit-pop .52s ease-out both; pointer-events:none; }
-.hit-pop.sharp { color: #ffe066; } .hit-pop.skill { color: #8ff5e4; font-size: 30px; } .hit-pop.miss { color: #ff9d8a; }
-@keyframes hit-pop { from { opacity: 1; transform: translate(-50%, 12px) scale(.82); } 22% { transform:translate(-50%,0) scale(1.12); } to { opacity: 0; transform:translate(-50%,-36px); } }
+.hit-pop { position: absolute; z-index: 8; left: 50%; top: 22%; transform: translate(-50%, -100%); white-space: nowrap; text-align: center; font-size: 20px; line-height: 1.15; font-weight: 900; color: #fff; -webkit-text-stroke: 4px #4a2c22; paint-order: stroke fill; animation: hit-pop .52s ease-out both; pointer-events:none; }
+.hit-pop.sharp { color: #ffe066; } .hit-pop.skill { color: #8ff5e4; font-size: 23px; } .hit-pop.miss { color: #ff9d8a; }
+@keyframes hit-pop { from { opacity: 1; transform: translate(-50%, -70%) scale(.82); } 22% { transform:translate(-50%, -100%) scale(1.12); } to { opacity: 0; transform:translate(-50%, calc(-100% - 28px)); } }
 .skill-slot label { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; margin-bottom: 6px; font-size: 14px; }
 .skill-slot select { width: 100%; min-height: 44px; padding: 0 8px; border: 1px solid #654a3c; border-radius: 5px; background: #302b31; color: #ffe2a4; font: inherit; font-size: 16px; }
 /* A heading with a key on its right: the key keeps its size, the heading text wraps. */
@@ -1267,11 +1267,11 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .account-card > br { display: none; }
 .card-list > .exp-note:only-child { margin: 0; }
 /* Skill tree: three branches side by side, a line from each skill to the one under it. */
-.skill-tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
-.tree-col { display: grid; grid-template-rows: auto repeat(4, minmax(64px, auto)); gap: 10px; align-content: start; }
-.tree-branch { text-align: center; font-size: 13px; font-weight: 900; color: var(--amber); }
-.tree-node { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; padding: 6px 3px; border: 2px solid #5a4a42; border-radius: 12px; background: #2a2329; color: #e9dcc8; font-size: 12px; line-height: 1.2; text-align: center; }
-.tree-node b { font-size: 12px; overflow-wrap: anywhere; }
+.skill-tree { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 4px 0 8px; }
+.tree-col { display: grid; grid-template-rows: auto repeat(4, minmax(60px, auto)); gap: 9px; align-content: start; }
+.tree-branch { text-align: center; font-size: 12px; font-weight: 900; color: var(--amber); }
+.tree-node { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; padding: 5px 2px; border: 2px solid #5a4a42; border-radius: 10px; background: #2a2329; color: #e9dcc8; font-size: 11px; line-height: 1.15; text-align: center; }
+.tree-node b { font-size: 11px; overflow-wrap: anywhere; }
 .tree-node.has-from::before { content: ""; position: absolute; left: 50%; top: -12px; height: 10px; border-left: 3px solid #5a4a42; }
 .tree-ico { font-size: 22px; line-height: 1; }
 .tree-pips { font-size: 10px; letter-spacing: 1px; color: #ffcf6e; }
@@ -1360,7 +1360,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .arena .skill-chip b,.arena .skill-chip small { font-size:11px; }
 .arena .skill-chip i { width:7px; height:7px; }
 .arena .cap-line { margin:0; }
-.arena .hit-pop { top:-47%; max-width:100%; font-size:20px; white-space:normal; }
+.arena .hit-pop { font-size:19px; }
 .arena-keys { display:grid; width:100%; max-width:480px; grid-template-columns:1fr 1fr; gap:10px; }
 .arena-keys .trigger-pad { position:relative; overflow:hidden; min-height:clamp(54px,12cqh,86px); font-size:clamp(16px,5vw,22px); letter-spacing:0; padding:0 4px; border-radius:20px; touch-action:none; }
 .arena-keys #triggerPad { --rc:#3ce8ff !important; }
@@ -1395,11 +1395,13 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 }
 
 /* Dynamic Combo Tiers & Ring Skill Banner */
-.arena-meter strong { color:#94381f; transition:transform .12s ease-out, color .15s ease; }
-.arena-meter strong.combo-t1 { color:#c4511a; font-size:1.12em; }
-.arena-meter strong.combo-t2 { color:#e06800; font-size:1.26em; text-shadow:0 0 8px #ffb64888; }
-.arena-meter strong.combo-t3 { color:#ff3b1f; font-size:1.42em; text-shadow:0 0 12px #ff7b3b, 0 1px 0 #fff8d6; }
-.arena-meter strong.combo-t4 { color:#d61cff; font-size:1.58em; text-shadow:0 0 14px #ffe066, 0 0 6px #ff5ce6; }
+.arena-meter strong { display:flex; flex-direction:column; align-items:center; gap:2px; line-height:1.05; color:#94381f; transition:transform .12s ease-out, color .15s ease; }
+.arena-meter strong .combo-main { font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+.arena-meter strong .combo-sub { font-size:10px; font-weight:700; color:#ffe7b3; background:#2b1822d4; padding:1px 6px; border-radius:999px; white-space:nowrap; text-shadow:none; }
+.arena-meter strong.combo-t1 .combo-main { color:#c4511a; font-size:1.08em; }
+.arena-meter strong.combo-t2 .combo-main { color:#e06800; font-size:1.18em; text-shadow:0 0 8px #ffb64888; }
+.arena-meter strong.combo-t3 .combo-main { color:#ff3b1f; font-size:1.28em; text-shadow:0 0 12px #ff7b3b, 0 1px 0 #fff8d6; }
+.arena-meter strong.combo-t4 .combo-main { color:#d61cff; font-size:1.38em; text-shadow:0 0 14px #ffe066, 0 0 6px #ff5ce6; }
 .ring-banner {
   position:absolute; left:50%; bottom:18%; transform:translateX(-50%);
   padding:2px 9px; border-radius:999px; background:#2b1822e6; border:2px solid #ffe066;
@@ -1486,3 +1488,17 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 @keyframes bot-step { from { transform:rotate(-4deg); } to { transform:translateY(-3px) rotate(4deg); } }
 @keyframes batch-bob { to { transform:translate(-50%,-5px); } }
 @keyframes air { from { opacity:0; } 20% {opacity:1;} to { transform:translateY(-18px); opacity:0; } }
+
+/* Unified AR Cruise Dock, Compact Bar & Typed Contact Portals */
+#arBar .pill-btn { font-size: 12px; padding: 3px 2px; gap: 3px; white-space: nowrap; }
+#arBar .pill-btn.danger { background: #5a252a; color: #ffd4d4; }
+.cruise-dock { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 14, 22, 0.86); }
+.cruise-dock[hidden] { display: none; }
+.cruise-card { width: min(360px, 100%); display: grid; gap: 10px; padding: 18px 16px; border: 3px solid #af7142; border-radius: 18px; background: #241d26; color: #ffe8c8; text-align: center; box-shadow: 0 10px 28px #000a; }
+.cruise-card h3 { margin: 0; font-size: 19px; color: #ffd27d; }
+.cruise-card p { margin: 0; font-size: 13px; line-height: 1.5; color: #d6c5b3; }
+.cruise-cost { font-size: 15px; font-weight: 900; color: #68ecff; }
+.rift-portal-tag { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 900; white-space: nowrap; background: #1c1522eb; color: var(--hc, #76e5f5); border: 1.5px solid var(--hc, #76e5f5); pointer-events: none; }
+.rift-hole.portal-merchant .rift-portal-tag { background: #36240fe8; color: #ffd470; border-color: #f5b841; }
+.rift-hole.portal-ruin .rift-portal-tag { background: #2a173beb; color: #e9b8ff; border-color: #c96bff; }
+#farmActions .batch-choice small.farm-kitchen { display: block; grid-column: 1 / -1; color: #7a4528; font-size: 11px; font-weight: 700; margin-top: 2px; }

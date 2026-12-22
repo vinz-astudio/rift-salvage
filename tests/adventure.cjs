@@ -100,7 +100,12 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   b = S([['torch', 'sharp2']]); assert.equal(go(b, 'shssss').map(r => r.fired.length).join(''), '000101');
   b = S([['hands', 'combo3']]); go(b, 'xhhh'); assert.equal(b.lives, 3); b = S([['iron_plate', 'combo3']]); assert(go(b, 'hhhx')[3].saved); assert.equal(b.lives, 3); go(b, 'x'); assert.equal(b.lives, 2);
   b = S([['freezer', 'combo3'], ['smoker', 'combo3'], ['mortar', 'combo3']]); assert.deepEqual([b.speed(), b.arc(), b.core()], [1, 1, .4]); go(b, 'hhh'); assert(b.speed() < 1 && b.arc() > 1 && b.core() > .4); go(b, 'xhxh'); assert.deepEqual([b.speed(), b.arc()], [1, 1]);
-  for (const [id, k] of Object.entries(A.SKILLS)) { assert(x.g.D.UTENSILS.some(u => u.id === id), id); assert(k.text(1) && k.text(2.7)); for (const on of Object.keys(A.TRIGGERS)) { b = S([[id, on]], 2); go(b, 'ssssssssss'); assert.equal(b.hp, 0); } } }
+  for (const [id, k] of Object.entries(A.SKILLS)) { assert(x.g.D.UTENSILS.some(u => u.id === id) || k.ico, id); assert(k.text(1) && k.text(2.7)); for (const on of Object.keys(A.TRIGGERS)) { b = S([[id, on]], 2); go(b, 'ssssssssss'); assert.equal(b.hp, 0); } }
+  // New v13.19 skills & triggers: parry reflects miss, combo_lock preserves combo, fever speeds & boosts, overcharge crits, alt3 & crit2 trigger.
+  b = S([['counter_parry', 'combo3']], 9); go(b, 'hhh'); const hpPre = b.hp; const rP = b.press(false); assert(rP.parried && rP.saved && b.lives === 3 && hpPre - b.hp === 25);
+  b = S([['combo_lock', 'combo3']], 9); go(b, 'hhh'); assert.equal(b.combo, 3); b.press(false); assert.equal(b.combo, 3, 'combo_lock preserves combo on miss');
+  b = S([['fever_beat', 'alt3']], 9); b.press(true, false, false); b.press(true, false, true); const rAlt = b.press(true, false, false); assert(rAlt.fired.includes('fever_beat') && b.speed() > 1);
+  b = S([['armor_break', 'crit2']], 9); b.rng = () => 0; b.press(true, true, false); const rCr = b.press(true, true, false); assert(rCr.fired.includes('armor_break') && b.vuln > 0); }
 // Loadout: only owned tools, changed at the diner or the camp, one skill once, third slot with technology.
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2); assert.equal(y.T.loadout().map(k => k.id).join(), 'torch,hands'); y.T.setSkill(0, 'quantum', 'combo3'); assert.equal(a.skills[0].id, 'torch'); y.g.state.unlockedUtensils.push('quantum');
   y.T.setSkill(0, 'quantum', 'sharp2'); assert.equal(a.skills[0].id, 'torch', 'a tool alone is not enough: the skill must be learned on the tree'); a.tree.quantum = 1;
@@ -188,6 +193,14 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const y = boot(), click = id => y.get(id).onclick(), a = y.adv, stock = y.g.state.vault;
   a.x = 12; a.y = 4; a.prev = { x: 11, y: 4 }; a.loot.blue_corn = 4;
   click('btnModeMap');
+  assert.equal(y.get('arView').style.display, 'flex');
+  assert.equal(y.get('cruiseDock').hidden, false);
+  click('btnDepartCruise');
+  assert.equal(y.g.state.cruiseActive, true);
+  assert.equal(y.g.state.energy, 9);
+  click('btnReturnCruise');
+  assert.equal(y.g.state.cruiseActive, false);
+  y.g.mode('hub');
   assert.equal(y.get('advCanvas').hidden, true);
   assert.equal(y.get('arView').style.display, 'none');
   assert.equal(a.loot.blue_corn, 4);
@@ -262,5 +275,12 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const z = boot(y.db); z.get('btnFarm').onclick(); z.get('plot1').onclick();
   assert.equal(z.g.state.vault.neon_eel, eels + 2);
   assert.equal(z.g.state.farm[1].end, 0);
+  assert(z.get('farmStock').textContent.includes('🍄') && z.get('farmStock').textContent.includes('🐟'));
+  z.get('btnModeMap').onclick(); z.get('btnDepartCruise').onclick();
+  assert.equal(z.g.state.cruiseActive, true);
+  z.g.state.boxes[0].push({ uid: 999, id: 'blue_corn', count: 1, x: 0, y: 0, shape: [[0, 0]] });
+  z.get('btnReturnCruise').onclick(); z.get('confirmReturnCruise').onclick();
+  assert.equal(z.g.state.cruiseActive, false);
+  assert.equal(z.g.state.boxes[0].length, 0);
   console.log('Direct battles, stop time, jobs, camp, harvest, feeding, repairs and offline saves passed');
 }

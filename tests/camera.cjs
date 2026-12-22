@@ -47,7 +47,7 @@ function assertFilled(){
 }
 const go = async id => { get(id).onclick(); await flush(); };
 (async () => {
-  await go('btnModeAR'); video.videoWidth = 640; video.videoHeight = 480; await pass(120);
+  await go('btnModeAR'); await go('btnDepartCruise'); video.videoWidth = 640; video.videoHeight = 480; await pass(120);
   assert(!log.some(x => x.startsWith('show')), 'the small first picture must stay hidden');
   video.videoWidth = 1920; video.videoHeight = 1080; await pass(400);
   assert.deepEqual(log.filter(x => x.startsWith('show')), ['show 1920']);
