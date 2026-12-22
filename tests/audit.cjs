@@ -1,0 +1,70 @@
+// Run from the game root: node tests/audit.cjs
+// Bugs found in the full check of v13.30: lost UR recipes, stuck cruises, silent quitting, lost supplies and hauls, gear thrown away.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const noop = () => {}; let now = 1.8e12;
+function boot(save) {
+  const els = {}, db = save ? { rift_bistro_v7: JSON.stringify(save) } : {}; let clock = null;
+  const mk = id => ({ id, hidden: false, classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop, removeProperty: noop }, dataset: {}, firstElementChild: { appendChild: noop }, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop, remove: noop,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 440, height: 324, right: 440, bottom: 324 }) });
+  const get = id => els[id] ??= mk(id);
+  const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: () => mk(''), querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false, body: { appendChild: noop } },
+    localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: (f, ms) => { if (ms === 1000) clock ||= f; }, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
+  vm.runInContext('Date.now = () => wall()', c);
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
+    let s = fs.readFileSync(f + '.js', 'utf8');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, `globalThis.game = { get state() { return state; }, D, adventure, addLoot, showAmbush, advanceDailyQuest, renderCodex, get mode() { return mode; },
+      winChest(t) { activeTarget = t; winChest(t); }, finish(...a) { activeTarget.finish(...a); }, get target() { return activeTarget; } };})();`);
+    vm.runInContext(s, c, { filename: f + '.js' });
+  }
+  return { g: c.game, s: c.game.state, get, click: id => get(id).onclick(), random: f => { c.draw = f; vm.runInContext('Math.random = () => draw()', c); }, jump: sec => { now += sec * 1000; clock(); }, saved: () => JSON.parse(db.rift_bistro_v7) };
+}
+
+// A chest has a second chance for a UR recipe. It must give the dish too.
+{ const x = boot(), { g, s } = x; let drew = false;
+  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (at.includes('rollURRecipe')) { drew = true; return .99; } return drew ? 0 : .9; });
+  g.winChest({ level: 1, rewards: g.D.getExploreLevelDef(2), tInfo: { id: 1, name: 'x', color: '#fff' } });
+  assert.equal(s.urUnlocked.length, 1); assert.equal(s.dishes[0]?.id, s.urUnlocked[0]); assert(s.menu[s.urUnlocked[0]].active);
+  const file = x.saved(), id = file.urUnlocked[0]; file.dishes = []; file.menu = {};
+  const y = boot(file); assert.equal(y.s.dishes[0].id, id, 'an old save gets its dish back'); assert.equal(y.s.menu[id].active, false); assert(y.s.events[0].includes(y.s.dishes[0].name));
+  const z = boot({ ...file, dishes: y.s.dishes, menu: { [id]: { active: true, price: 9 } }, events: [] }); assert.equal(z.s.dishes.length, 1); assert.equal(z.s.menu[id].price, 9); assert.equal(z.s.events.length, 0); }
+
+// Going home during an attack ends the attack. Supplies stay in the box, the rest is lost as announced.
+{ const x = boot(), { g, s } = x; s.energy = 12; x.click('btnDepartCruise'); s.ambush = { level: 1, enemy: 0, elite: false }; g.showAmbush();
+  g.addLoot('sup:energy', 1); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, false, 'supplies alone need no warning');
+  assert.equal(s.ambush, null); assert.equal(g.mode, 'idle'); x.click('btnDepartCruise');
+  g.addLoot('rotten_beef', 2); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, true); x.click('confirmReturnCruise');
+  assert.deepEqual(Array.from(s.boxes[0], i => i.id), ['sup:energy']);
+  const hit = { level: 1, enemy: 0, elite: false }, file = x.saved();
+  assert.equal(boot({ ...file, ambush: hit, cruiseActive: false }).s.ambush, null, 'a stuck save recovers');
+  assert.equal(boot({ ...file, ambush: hit, cruiseActive: true }).g.mode, 'ambush', 'an attack on a running cruise goes on'); }
+
+// While away, wages are paid as the hours pass, out of what those hours earned. Whoever leaves is named.
+{ const diner = (gold, dishes) => { const x = boot(), { s } = x, day = Math.floor(now / 3600000);
+    s.gold = gold; s.rep = 300; s.vault = { cracked_bowl: 9, rotten_beef: 99999 };
+    if (dishes) { s.dishes = [{ id: 1, name: 'd', steps: 2, reqLevel: 1, edibleStars: 3, darkStars: 0, materials: { rotten_beef: 1 } }]; s.menu = { 1: { active: true, price: 30 } }; }
+    s.staff = ['chef', 'waiter'].map((role, i) => ({ uid: 50 + i, id: 's' + i, role, name: '员工' + i, skill: 3, wage: 80, stamina: 100, mood: 100, loyalty: 100, shiftMorning: true, shiftEvening: true, onDuty: true, restStartMin: null, restNeedMin: 20, unpaidDebt: false, lastPaidDay: day }));
+    x.jump(1); x.jump(4 * 3600); return x; };
+  const busy = diner(100, true); assert.equal(busy.s.staff.length, 2); assert(busy.s.gold > 1000); assert(!busy.get('awayText').innerHTML.includes('离职'));
+  const broke = diner(0, false), text = broke.get('awayText').innerHTML; assert.equal(broke.s.staff.length, 0);
+  assert(text.includes('员工0') && text.includes('员工1') && text.includes('离职'), text); assert(broke.s.events.some(e => e.includes('离职'))); }
+
+// A smoke bomb keeps the ruin going. A lost fight sends home what is left. So does an old save.
+{ const x = boot(), { g, s } = x, a = s.adv; x.click('btnModeMap');
+  const enter = () => { a.sta = 100; a.route = { events: ['duel', 'fish', 'search'], index: 0, foe: 0 }; a.loot = { ember_heart: 3 }; x.click('expedition'); x.click('advKey0'); assert(g.adventure.busy()); };
+  enter(); g.target.battle.useItem('smoke_warp'); g.finish(false, 'slow'); assert.equal(a.route.index, 0); assert.equal(a.loot.ember_heart, 3);
+  x.click('advKey0'); assert(g.adventure.test.card.title.startsWith('1 / 3')); x.click('advKey1'); assert.equal(s.vault.ember_heart, 3); assert.equal(a.route, undefined);
+  enter(); g.finish(false, 'slow'); assert.equal(a.route, undefined); assert.equal(s.vault.ember_heart, 6); assert(g.adventure.test.card.text.includes('其余战利品')); x.click('advKey0');
+  a.loot = { ember_heart: 3 }; x.click('btnModeRest'); x.click('btnModeMap'); assert.equal(s.vault.ember_heart, 9);
+
+  // The 61st piece of gear: the lowest quality is salvaged, not the oldest, and never a worn one.
+  const piece = (tier, i) => ({ ...g.D.rollRandomEquip(1, 1), uid: 'g' + i, tier });
+  a.equipBag = Array.from({ length: 60 }, (_, i) => piece(i === 0 ? 5 : i === 30 || i === 31 ? 1 : 3, i)); a.equip = { [a.equipBag[30].slot]: 'g30' }; a.sta = 100;
+  x.click('raid'); assert(g.target.boss); g.target.battle.maxCombo = 25; x.random(() => .5); const parts = () => Object.values(s.vault).reduce((n, v) => n + v, 0), before = parts();
+  g.finish(true, 'fast'); const left = a.equipBag.map(p => p.uid); assert(a.equipBag.length <= 60);
+  if (g.adventure.test.card.text.includes('已拆解')) { assert(left.includes('g0') && left.includes('g30') && !left.includes('g31')); assert(parts() > before); } else assert.fail('no gear dropped: ' + g.adventure.test.card.text); }
+
+// The codex counts kinds of furniture, not pieces. The daily furniture task cannot count past its goal.
+{ const { g, s, get } = boot(); g.renderCodex(); const kinds = new Set([...s.layout.map(n => n.id), ...Object.keys(s.furnitureInv)]).size;
+  assert(get('codexBody').innerHTML.includes(`>${kinds}/${g.D.FURNITURE.length}<`));
+  assert.equal(g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'place_furniture').target, 1); }
+console.log('Audit passed: UR recipes, cruise return, away wages, ruin escape, gear limit, codex count');

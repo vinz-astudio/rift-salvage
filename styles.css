@@ -925,7 +925,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 /* Report after time away */
 .away-card { position: absolute; z-index: 45; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(300px, 84%); padding: 18px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 16px; line-height: 1.5; box-shadow: 0 10px 30px #000a; }
 .away-card[hidden] { display: none; }
-.away-card b { font-size: 18px; } .away-card p { margin: 6px 0; font-weight: 700; } .away-card small { color: #7a5a48; }
+.away-card .away-staff { font-size: 14px; color: #a3382a; } .away-card b { font-size: 18px; } .away-card p { margin: 6px 0; font-weight: 700; } .away-card small { color: #7a5a48; }
 .away-card .pill-btn { width: 100%; min-height: 48px; margin-top: 10px; background: #63c9ba; color: #20332f; border-color: #4a2c22; font-weight: 900; }
 
 .scan-hint.signal-preview {
@@ -1238,7 +1238,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .help-diner{position:absolute;left:8px;top:6px;z-index:4}
 .ar-top-strip > :is(.help-btn, .key-wrap:has(> .help-btn)) + .ar-lv-pill{margin-right:auto}
 .visiting .help-diner{display:none}
-.adv-centre[hidden]{display:none !important}
+.adv-centre[hidden],#btnGoHome[hidden]{display:none !important}
 .help-sheet{max-width:430px}
 .help-title{font-size:16px;font-weight:900;color:var(--amber)}
 .help-shot{display:block;width:100%;max-height:46dvh;object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16}
@@ -1309,6 +1309,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 }
 .field-head,.mission-view .adv-top { display:flex; align-items:center; gap:10px; padding:10px 12px 4px; font-weight:900; }
 .field-head #farmStock { margin-left:auto; font-size:14px; white-space:pre; }
+@media (max-width:350px) { .farm-view .field-head { gap:5px; } .farm-view .field-head > * { flex:none; } .farm-view .field-head strong,.farm-view #farmStock,.farm-view #farmUp { padding-inline:7px; font-size:13px; } }
 .field-scroll { overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:10px 14px 18px; width:100%; max-width:600px; margin:0 auto; }
 .field-scroll button { color:#492e26; font-weight:900; background:#ffedc5; border:3px solid #412c28; border-radius:16px; box-shadow:inset 0 -5px #0002,0 3px #17151a80; }
 .field-scroll button:disabled { opacity:.65; }

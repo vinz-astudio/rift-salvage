@@ -224,7 +224,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('btnReturnCruise');
   assert.equal(y.g.state.cruiseActive, false);
   y.g.mode('hub');
-  assert.equal(a.loot.blue_corn, 4);
+  assert.equal(a.loot.blue_corn, undefined); assert(stock.blue_corn >= 4, 'a haul without a route goes home by itself');
   const kinds = new Set();
   for (let i=0; i<300; i++) {
     const r = y.A.rollRoute();

@@ -402,7 +402,30 @@
   <script src="./iso-scene.js?v=13.30"></script>
   <script src="./feedback.js?v=13.30"></script>
   <script src="./adventure.js?v=13.30"></script>
-  <script type="module" src="./cloud-sync.js?v=13.30"></script>
+  <script>
+    // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
+    // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
+    (function () {
+      const url = './cloud-sync.js?v=13.30';
+      let busy = false, wait = 5000, timer = 0;
+      async function load() {
+        if (busy || window.RiftCloud) return;
+        busy = true;
+        clearTimeout(timer);
+        try {
+          const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.text(); };
+          const src = await get(url);
+          await Promise.all([...src.matchAll(/from '(https:[^']+)'/g)].map(m => get(m[1])));
+          await import(url);
+        } catch {}
+        busy = false;
+        if (!window.RiftCloud) { timer = setTimeout(load, wait); wait = Math.min(60000, wait * 2); }
+      }
+      window.addEventListener('DOMContentLoaded', load);       // after the game scripts, like a module script
+      window.addEventListener('online', load);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+    })();
+  </script>
   <script src="./app.js?v=13.30"></script>
   <script src="./social.js?v=13.30"></script>
   <script src="./help.js?v=13.30"></script>

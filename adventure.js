@@ -475,9 +475,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const trip = adv();
         if (trip !== mine) return;                                // the save was replaced during the fight
         if (!won && b.fledSafe) {                                 // smoke bomb: nothing lost, no step back
-          if (direct && !boss) delete trip.route;
+          const onRoute = direct && !boss && trip.route;
           api.save(); cue('make');
-          show({ settle: true, title: _t('安全撤离'), text: _t('烟雾散去，进度与战利品都没有损失。'), keys: [[_t('继续'), close]] });
+          show({ settle: true, title: _t('安全撤离'), text: _t('烟雾散去，进度与战利品都没有损失。'), keys: onRoute ? [[_t('继续遗迹'), reveal], [_t('收队'), retire]] : [[_t('继续'), close]] });
           return;
         }
         if (won) {
@@ -502,17 +502,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               const drops = Array.from({ length: rating.gearDrops }, () => D.rollRandomEquip(level, rating.minTier)).sort((p, q) => q.tier - p.tier);
               if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
               for (const eq of drops) trip.equipBag.push(eq);
-              while (trip.equipBag.length > 60) {
-                const idx = trip.equipBag.findIndex(x => !Object.values(trip.equip || {}).includes(x.uid));
-                if (idx < 0) break;
-                trip.equipBag.splice(idx, 1);
-              }
+              const packed = trimGear();
               gearDropHtml = drops.map(eq => {
                 const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
                 const tName = D.TIERS[eq.tier]?.name || '';
                 const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
                 return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
-              }).join('');
+              }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
             } else {
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉落装备，SS 必掉高阶装备')}</small></div>`;
             }
@@ -540,10 +536,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (let n = Math.ceil(light.length * RULES.lose); n > 0; n--) { const id = light.splice(Math.floor(Math.random() * light.length), 1)[0]; lost[id] = (lost[id] || 0) + 1; if (!--trip.loot[id]) delete trip.loot[id]; }
         const a = adv(), back = !direct && a.prev && !blocks(thingAt(a.prev.x, a.prev.y)) && Math.abs(a.prev.x - a.x) + Math.abs(a.prev.y - a.y) === 1 ? a.prev : null;
         if (back) { stamina(); a.x = back.x; a.y = back.y; }
-        if (direct && !boss) delete trip.route;
+        // A lost fight ends the route. What is left goes home now, there is no other key for it.
+        const rest = direct && !boss && lootCount() > 0;
+        if (direct && !boss) { delete trip.route; storeAll(); }
         api.save(); cue('miss');
         const names = Object.entries(lost).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
-        show({ outcome: 'lose', title: _t('打输了'), text: (names ? _t('丢掉了：') + names : _t('没有东西可丢')) + (back ? _t('<br>你退后了一格') : ''), keys: [[_t('继续'), close]] });
+        show({ outcome: 'lose', title: _t('打输了'), text: (names ? _t('丢掉了：') + names : _t('没有东西可丢')) + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), close]] });
       });
       if (!started) return;
       spend(RULES.cost.fight); api.save();
@@ -952,6 +950,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const [m, n] of Object.entries(got)) { v[m] = (v[m] || 0) + n; api.discover?.(m); }
       api.save(); cue('make'); return got;
     }
+    // The bag holds 60 random-affix pieces. The lowest quality goes first, the oldest among equals, and is salvaged like by hand.
+    function trimGear() {
+      const worn = Object.values(adv().equip || {}), spare = rolledBag().filter(x => !worn.includes(x.uid)).sort((p, q) => (p.tier || 0) - (q.tier || 0));
+      const out = spare.slice(0, Math.max(0, rolledBag().length - 60)), names = out.map(x => x.name).join(_t('、'));
+      const got = out.length && salvageGear(out.map(x => [x.uid, 1]));
+      return got ? _t`装备满 60 件，已拆解品质最低的 ${names}，得到 ${partsText(got)}` : '';
+    }
     // Useless = the piece worn in the same slot is at least as good in every stat.
     function uselessGear() {
       const useless = it => { const on = findEquipDef(adv().equip[it.slot]); return !!on && on !== it && Object.keys(STAT_NAMES).every(k => (on[k] || 0) >= (it[k] || 0)); };
@@ -1070,7 +1075,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         $('advView').classList.toggle('mission-view', hub);
         if (hub) {
           cancelAnimationFrame(raf);
-          sync(); paint();
+          sync();
+          // Up to v13.30 a smoke bomb or a lost fight in a ruin left the haul behind with no way to send it home.
+          if (!fighting && !adv().route && (lootCount() || adv().gold)) {
+            storeAll(); api.save();
+            toast(api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库'));
+          }
+          paint();
           statusClock = setInterval(() => { if (!fighting && !document.hidden) missionInfo(true); }, 10000);
           return;
         }

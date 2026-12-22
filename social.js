@@ -90,8 +90,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).filter(Boolean);
     const uid = String(doc.uid || doc.id || '');
     if (!uid) return null;
-    const floorStyle = D.FLOOR_STYLES?.some(f => f.id === doc.floorStyle) ? doc.floorStyle : 'checker';
-    const bossSprite = Number.isInteger(doc.bossSprite) ? Math.max(0, Math.min(15, doc.bossSprite)) : 8;
+    const floorStyle = D.FLOOR_STYLES?.some(f => f.id === body.floorStyle) ? body.floorStyle : 'checker';
+    const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
     return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
