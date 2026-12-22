@@ -477,7 +477,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!won && b.fledSafe) {                                 // smoke bomb: nothing lost, no step back
           if (direct && !boss) delete trip.route;
           api.save(); cue('make');
-          show({ title: _t('安全撤离'), text: _t('烟雾散去，进度与战利品都没有损失。'), keys: [[_t('继续'), close]] });
+          show({ settle: true, title: _t('安全撤离'), text: _t('烟雾散去，进度与战利品都没有损失。'), keys: [[_t('继续'), close]] });
           return;
         }
         if (won) {
@@ -728,7 +728,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         fighting = false;
         if (adv() !== mine) return;
         if (!won) {
-          show({ title: _t('差一点！'), text: _t('再试一次不扣体力。'), keys: [[_t('重试'), () => { close(); startJob(id); }], [_t('收队'), retire]] });
+          show({ settle: true, title: _t('差一点！'), text: _t('再试一次不扣体力。'), keys: [[_t('重试'), () => { close(); startJob(id); }], [_t('收队'), retire]] });
           return;
         }
         spend(job.cost);
@@ -737,7 +737,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (pace === 'fast') ids.push(id === 'fish' ? 'neon_eel' : id === 'gather' ? 'blue_corn' : 'broken_glass');
         if (taps >= 6) ids.push(ids[0]);
         cue('loot');
-        completeEvent({ title: job.name, text: take(ids) + (taps >= 6 ? '<br>' + _t('连点奖励 +1') : '') });
+        completeEvent({ settle: true, title: job.name, text: take(ids) + (taps >= 6 ? '<br>' + _t('连点奖励 +1') : '') });
       });
       if (started) { fighting = true; paint(); }
     }
@@ -828,9 +828,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('advCard').hidden = !card;
       $('advCard').classList.toggle('win-card', card?.outcome === 'win');
       $('advCard').classList.toggle('lose-card', card?.outcome === 'lose');
+      // Cards that follow a ring stand on the bottom edge, so their buttons are lower than the attack keys were.
+      const settle = !!(card?.settle || card?.outcome);
+      $('advCard').classList.toggle('settle-low', settle);
       if (card) {
         const banner = card.outcome === 'win' ? `<div class="outcome-banner win">${_t('🏆 战斗胜利')}</div>` : card.outcome === 'lose' ? `<div class="outcome-banner lose">${_t('💀 战斗失利')}</div>` : '';
-        $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b><p>${card.text}</p><div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
+        const text = `<div class="adv-text">${card.text}</div>`;   // a div, because loot lines hold blocks of their own
+        const keys = `<div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
+        $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b>${text}${keys}`;
         card.keys.forEach(([, go], i) => { $('advKey' + i).onclick = go; });
       }
       api.hud();
