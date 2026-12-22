@@ -1301,6 +1301,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 #btnFarm::before { background-image:url('./art/furn-icons.png'); background-size:500% 400%; --pos:100% 33.3333%; }
 #btnModeMap { --pos:100% 100%; }
 .field-scroll .game-sprite.advfoe { background-image:url('./art/advfoes.png'); background-size:400% 200%; }
+.game-sprite.bosses,.field-scroll .game-sprite.bosses,.exp-icon .game-sprite.bosses { background-image:url('./art/bosses.webp'); background-size:200% 100%; }
 .field-scroll .game-sprite.prop,.ring-center .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 
 .mission-view,.farm-view {
@@ -1330,6 +1331,15 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
   text-align:left; background:radial-gradient(circle at 82% 62%,#ffce64 0 19%,#ea8544 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#602329,#ab4326);
   color:#ffedc5; border-color:#ea964e; border-radius:22px; box-shadow:inset 0 -6px #260e1e44,0 4px #151420;
 }
+#missions .raid[data-boss="boss2"] { background:radial-gradient(circle at 82% 62%,#b9f5e6 0 19%,#3f9fa3 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#17324a,#276d80); border-color:#6ad6d0; }
+#missions .raid[data-boss="boss3"] { background:radial-gradient(circle at 82% 62%,#f0c6ff 0 19%,#9050b5 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#321a4d,#6b2f78); border-color:#d08cf0; }
+#missions .raid { min-height:max(192px,24vh); }
+.route-card.raid .bosses { transform:none; --icon:min(48vw,225px); right:-2%; bottom:-3%; }
+.route-card.locked .game-sprite { filter:brightness(.12); opacity:.8; }
+.route-card.locked strong { background:#cfc3b4; padding-inline:14px; font-size:14px; }
+#raidPick { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+#raidPick button { min-height:44px; padding:4px; font-size:14px; line-height:1.15; background:#cdb999; }
+#raidPick button[aria-pressed="true"] { background:#ffd477; border-color:#ea964e; }
 #missions .expedition {
   background:radial-gradient(circle at 82% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#173939,#346766);
   border-color:#73cba9;
@@ -1364,6 +1374,12 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
   background:radial-gradient(ellipse at 50% 28%,#ffdd88,#d8874b 25%,#683e45 51%,#19182a 78%); }
 .arena-scene[data-phase="2"] { background:radial-gradient(ellipse at 50% 28%,#ffba4e,#a63222 43%,#24182a 80%); }
 .arena-scene[data-phase="3"] { background:radial-gradient(ellipse at 50% 28%,#ff8475,#94223b 44%,#201322 80%); }
+.arena-scene[data-boss="boss2"] { background:radial-gradient(ellipse at 50% 28%,#d6fff0,#4fa9a8 27%,#28506b 53%,#171a2c 80%); }
+.arena-scene[data-boss="boss2"][data-phase="2"] { background:radial-gradient(ellipse at 50% 28%,#ffe2a0,#d0784a 30%,#28506b 58%,#171a2c 82%); }
+.arena-scene[data-boss="boss2"][data-phase="3"] { background:radial-gradient(ellipse at 50% 28%,#9df3ff,#1f6fb0 40%,#141735 80%); }
+.arena-scene[data-boss="boss3"] { background:radial-gradient(ellipse at 50% 28%,#dff0b0,#6f9a5a 27%,#46395f 55%,#1b1628 80%); }
+.arena-scene[data-boss="boss3"][data-phase="2"] { background:radial-gradient(ellipse at 50% 28%,#ffc6e4,#b8478e 34%,#3c2059 62%,#1b1628 82%); }
+.arena-scene[data-boss="boss3"][data-phase="3"] { background:radial-gradient(ellipse at 50% 28%,#c9fbff,#7a3fd0 36%,#24104a 66%,#120c1e 84%); }
 .arena-scene .exp-icon { position:absolute; top:-2%; line-height:0; }
 .arena-scene .exp-icon .game-sprite { --icon:min(64cqw,36cqh); }
 .arena-scene.giant .exp-icon { top:-10%; }

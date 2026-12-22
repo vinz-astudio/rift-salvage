@@ -154,10 +154,11 @@
           <button class="pill-btn" id="btnGoHome" hidden>回店里</button>
         </div>
         <div id="missions" class="field-scroll" hidden>
+          <div id="raidPick" role="group" aria-label="首领挑战"></div>
           <button class="route-card raid" id="raid">
-            <span class="game-sprite advfoe" style="--pos:0 100%" aria-hidden="true"></span>
-            <small>首领挑战</small><b>熔炉巨像</b><span>三阶段 · 约 2–4 分钟</span>
-            <span id="raidCost"></span><strong>挑战</strong>
+            <i id="raidArt" aria-hidden="true"></i>
+            <small>首领挑战</small><b id="raidName"></b><span id="raidNote"></span><span id="raidLoot"></span>
+            <span id="raidCost"></span><strong id="raidGo">挑战</strong>
           </button>
           <button class="route-card expedition" id="expedition">
             <span class="game-sprite advfoe" style="--pos:33.3333% 100%" aria-hidden="true"></span>
