@@ -17,6 +17,7 @@ const PRECACHE_URLS = [
   './help.js?v=13.31',
   './art/plate.jpg',
   './art/greenhouse.webp',
+  './art/hall.webp',
   './art/growth.webp',
   './art/tanks.webp',
   './art/walls.jpg',
