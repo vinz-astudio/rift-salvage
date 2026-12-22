@@ -6,4 +6,4 @@ http.createServer((req, res) => {
   if (p === '/sw.js') { res.writeHead(404); return res.end(); }
   const file = p === '/cloud-sync.js' ? mock : path.join(root, p);
   fs.readFile(file, (e, b) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' }); res.end(b); });
-}).listen(8765, () => console.log('serving'));
+}).listen(8765, '127.0.0.1', () => console.log('serving'));

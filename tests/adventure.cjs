@@ -7,11 +7,11 @@ function boot(db = {}) {
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : noop, set: (o, k, v) => (o[k] = v, true) });
   const get = id => { if (els[id]) return els[id]; const cls = new Set(), on = {}; return els[id] = { on, cls, hidden: false, clientWidth: 360, clientHeight: 600, classList: { contains: k => cls.has(k), toggle: (k, v = !cls.has(k)) => { v ? cls.add(k) : cls.delete(k); }, add: k => cls.add(k), remove: k => cls.delete(k) }, style: {}, dataset: {}, innerHTML: '', querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: (k, f) => { on[k] = f; }, appendChild: noop, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 600 }) }; };
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance: { now: () => ms }, console, Image: class {}, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
-    localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, requestAnimationFrame: f => (frames.set(++raf, f), raf), cancelAnimationFrame: id => frames.delete(id), wall: () => now });
+    localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: f => (frames.set(++raf, f), raf), cancelAnimationFrame: id => frames.delete(id), wall: () => now });
   vm.runInContext('Date.now = () => wall()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit, right = false) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20, right); }, rush: pressCapture, get bonus() {return rightBonus()}, edge(right) { judgeCaptureTap(capTargetDeg+1,right); }, get stop() { return capHoldUntil - performance.now(); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   const run = n => { for (let i = 0; i < n; i++) { ms += 40; now += 40; const list = [...frames.values()]; frames.clear(); list.forEach(f => f(ms)); } };
@@ -38,8 +38,9 @@ for (let i = -90; i < 90; i++) for (let j = -90; j < 90; j++) assert.equal(f.has
 // Lunch boxes are packed at the diner, cost materials and refill stamina.
 const near1 = (a, b, why) => assert(Math.abs(a - b) < .6, (why || '') + ' ' + a + ' / ' + b), MIN = 60000;
 const s = x.g.state; s.vault = { rotten_beef: 7 }; s.dishes = [{ id: 1, name: '牛肉汤', steps: 1, reqLevel: 1, edibleStars: 3, darkStars: 0, materials: { rotten_beef: 2 } }];
+const soup = s.dishes[0]; // A ruin can prepend a new recipe later.
 x.g.mode('map'); assert.equal(x.get('advView').style.display, 'flex'); assert.equal(x.get('restaurantView').style.display, 'none'); assert.equal(x.get('arView').style.display, 'none'); x.run(3);
-x.g.open('trip'); assert(x.get('tabTrip').innerHTML.includes('食材够 3 份')); x.T.packBox(s.dishes[0]); x.T.packBox(s.dishes[0]); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
+x.g.open('trip'); assert(x.get('tabTrip').innerHTML.includes('食材够 3 份')); x.T.packBox(soup); x.T.packBox(soup); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
 x.T.eat(0); assert.equal(x.adv.bento.length, 2, 'a full bar keeps the box'); x.adv.sta = 10; x.T.eat(0); near1(x.adv.sta, 54); assert.equal(x.adv.bento.length, 1); x.adv.sta = 100; x.get('drawer').cls.delete('open');
 
 // Walk: one step per cell, light around, stops when told. A clean seed keeps the way free.
@@ -68,7 +69,7 @@ for (const [kind, days] of [['junk', 3], ['ruin', 4000]]) { place(kind); delete 
 // Reopen in the middle of a trip: same place, food, finds and light.
 x.g.mode('rest'); const again = boot({ ...x.db }); again.g.mode('map'); again.run(2); assert.deepEqual(JSON.parse(JSON.stringify(again.adv)), JSON.parse(JSON.stringify(x.adv))); assert(again.T.lit.has(4, 1)); assert(!again.T.lit.has(40, 40));
 // Export carries the map; a foreign map never lands on this seed.
-const file = x.g.adventure.dump(); assert.equal(file.seed, x.adv.seed); const other = boot(); other.g.adventure.restore(file); assert.equal(other.db.rift_map_v1, undefined); other.g.state.adv = JSON.parse(JSON.stringify(x.adv)); other.g.adventure.restore(JSON.parse(JSON.stringify(file))); other.g.mode('map'); other.run(2); assert(other.T.lit.has(4, 1));
+const file = x.g.adventure.dump(); assert.equal(file.seed, x.adv.seed); const other = boot(); other.g.adventure.restore(file); assert.equal(other.db.rift_map_v1, undefined); other.g.state.adv = JSON.parse(JSON.stringify(x.adv)); other.g.adventure.restore(JSON.parse(JSON.stringify(file))); other.g.mode('rest'); other.g.mode('map'); other.run(2); assert(other.T.lit.has(4, 1));
 // Stamina: far on foot, slow on the road, quick at the camp, by the real clock. Nothing works without it, and nobody is stranded.
 x.g.mode('map'); place('junk'); x.adv.done = {}; const set = o => { Object.assign(x.adv, { sta: 0, staAt: now }, o); }; assert(A.RULES.stamina / A.RULES.cost.walk >= 200);
 set({ x: 0, y: 5 }); x.T.tap(0, 6); assert.match(x.T.card.title, /体力不够/); assert.equal(x.adv.y, 5); assert(x.T.card.keys.some(k => k[0] === '扎营') && x.T.card.keys.some(k => k[0].startsWith('吃便当'))); x.T.card.keys.at(-1)[1]();
@@ -79,9 +80,9 @@ set({}); now += 30 * MIN; near1(x.T.stamina(), 50, 'camp'); x.T.travel(0, 0); ne
 // Walking back onto the camp also sends the haul.
 Object.assign(x.adv, { x: 1, y: 0 }); x.adv.loot = { rotten_beef: 2 }; x.T.tap(2, 0); x.run(8); assert.equal(s.vault.rotten_beef, vault + beef + 2);
 // A few boxes a day from the diner to the camp, none on the road.
-s.vault.rotten_beef = 40; x.adv.bento = []; for (let i = 0; i < 4; i++) x.T.packBox(s.dishes[0]); assert.equal(x.adv.bento.length, 2); assert.equal(s.vault.rotten_beef, 36); now += 86400e3; x.T.packBox(s.dishes[0]); assert.equal(x.adv.bento.length, 3); now -= 86400e3;
+s.vault.rotten_beef = 40; x.adv.bento = []; for (let i = 0; i < 4; i++) x.T.packBox(soup); assert.equal(x.adv.bento.length, 2); assert.equal(s.vault.rotten_beef, 36); now += 86400e3; x.T.packBox(soup); assert.equal(x.adv.bento.length, 3); now -= 86400e3;
 // Packing it up starts the wait. Technology shortens rest and wait, also a wait already running.
-x.T.fold(); assert(!x.adv.camp.up); near1(x.T.waitLeft() / MIN, 60); x.T.pitch(); assert(!x.adv.camp.up); x.T.packBox(s.dishes[0]); assert.equal(x.adv.bento.length, 3); s.gold = 4000; x.T.upgradeCamp(); assert.equal(x.adv.camp.lv, 2); assert.equal(s.gold, 0); near1(x.T.waitLeft() / MIN, 45); x.T.upgradeCamp(); assert.equal(x.adv.camp.lv, 2);
+x.T.fold(); assert(!x.adv.camp.up); near1(x.T.waitLeft() / MIN, 60); x.T.pitch(); assert(!x.adv.camp.up); x.T.packBox(soup); assert.equal(x.adv.bento.length, 3); s.gold = 4000; x.T.upgradeCamp(); assert.equal(x.adv.camp.lv, 2); assert.equal(s.gold, 0); near1(x.T.waitLeft() / MIN, 45); x.T.upgradeCamp(); assert.equal(x.adv.camp.lv, 2);
 now += 46 * MIN; x.T.pitch(); assert(x.adv.camp.up); x.T.card.keys[0][1](); for (let i = 1; i < 5; i++) { const a = A.CAMPS[i - 1], b = A.CAMPS[i]; assert(b.rest < a.rest && b.wait < a.wait && b.boxes > a.boxes && b.cost > a.cost); }
 Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must stand on it'); set({ staAt: now + 1e7, sta: 5 }); near1(x.T.stamina(), 5, 'clock set back');
 { const o = A.normalize({ seed: 5, x: 3, y: 4, done: {}, trip: { steps: 9, loot: { rotten_beef: 2 }, gold: 7 } }); assert.deepEqual([o.x, o.loot.rotten_beef, o.gold, o.sta, o.trip], [3, 2, 7, 100, undefined]); }
@@ -135,3 +136,84 @@ const old = JSON.parse(x.db.rift_bistro_v7); delete old.adv; const up = boot({ r
 const sizes = []; for (const foe of A.FOES) for (let l = 1; l <= 5; l++) { const r = x.T.ringFor(foe, l); sizes.push(r.arcDeg / (r.speed * 115)); assert(r.hits >= 2 && r.hits <= 8); } const least = Math.min(...sizes); assert(least >= .07, 'shortest window ' + least);
 assert.equal(A.FOES.length, 8);
 console.log('Adventure passed: shortest hit window', Math.round(least * 1000), 'ms · 100k-step map', Math.round(packedMap.length / 1024), 'KB');
+
+// The live dock launches encounters without starting map movement or opening the camera.
+{
+  const y = boot(), click = id => y.get(id).onclick(), a = y.adv, stock = y.g.state.vault;
+  a.x = 12; a.y = 4; a.prev = { x: 11, y: 4 }; a.loot.blue_corn = 4;
+  click('btnModeMap');
+  assert.equal(y.get('advCanvas').hidden, true);
+  assert.equal(y.get('arView').style.display, 'none');
+  assert.equal(a.loot.blue_corn, 4);
+  const kinds = new Set();
+  for (let i=0; i<300; i++) {
+    const r = y.A.rollRoute();
+    assert(r.events.length >= 3 && r.events.length <= 5);
+    r.events.forEach((id,j) => { kinds.add(id); assert.notEqual(id,r.events[j-1]); });
+  }
+  assert.equal(kinds.size,5);
+  click('raid'); assert(y.g.adventure.busy()); assert(y.g.target.boss);
+  const hp0 = y.g.target.battle.hp;
+  const side = y.g.bonus; y.g.press(true, side); const hp = y.g.target.battle.hp;
+  assert.equal(hp0-hp,20);
+  y.g.press(true); assert.equal(y.g.target.battle.hp, hp);
+  click('btnFarm'); y.run(10); assert.equal(y.g.target.battle.hp, hp);
+  click('btnModeMap'); y.run(2);
+  const second = !side, secondHit = y.g.bonus === second ? 15 : 10;
+  y.g.edge(second); assert.equal(y.g.target.battle.hp,hp-secondHit); y.run(2);
+  const thirdHit = y.g.bonus === side ? 15 : 10;
+  y.g.edge(side); assert.equal(y.g.target.battle.hp,hp-secondHit-thirdHit-12-20, 'alternation and torch stack'); y.run(2);
+  const fourth = y.g.target.battle.hp;
+  y.g.edge(!y.g.bonus); assert.equal(y.g.target.battle.hp,fourth-10,'opposite hand still hits'); y.run(2);
+  const stages = new Set(), battle = y.g.target.battle;
+  let breaks = 0;
+  for (let i = 0; i < 450 && y.g.adventure.busy(); i++) {
+    stages.add(y.get('arenaScene').dataset.phase);
+    if (y.g.target.rush) {
+      if (!breaks) {
+        click('btnFarm'); const ms = y.g.target.rush.left; y.run(120); assert.equal(y.g.target.rush.left, ms); click('btnModeMap');
+      }
+      const prev = battle.hp;
+      for (let j=0;j<10;j++) y.g.rush(j%2 === 0);
+      assert.equal(battle.hp,Math.max(0,prev-60));
+      breaks++; y.run(58);
+    } else { y.g.press(true); assert(y.g.stop <= 80); y.run(2); }
+  }
+  assert.equal(stages.size,3); assert(breaks>=3);
+  assert(!y.g.adventure.busy()); assert(a.bxp >= 5);
+  assert.deepEqual([a.x, a.y, Object.keys(a.done).length], [12, 4, 0]);
+  click('advKey0'); click('raid');
+  for (let i = 0; i < 6; i++) { y.g.press(false); y.run(3); }
+  assert.equal(a.x, 12); assert(!y.g.adventure.busy()); click('advKey0');
+  const before = a.sta;
+  a.route = { events: ['pickLock','fish','gather','duel','search'], index: 0, foe: 0 };
+  click('expedition'); click('advKey0');
+  for (let i = 0; i < 3; i++) { y.g.press(false); y.run(3); }
+  assert(a.sta >= before); click('advKey0');
+  for (const [id, hits] of [['pickLock',3],['fish',2],['gather',1],['duel',12],['search',2]]) {
+    if (id !== 'pickLock') { click('advKey0'); click('advKey0'); }
+    assert.equal(!!y.g.target.arena,id === 'duel');
+    for(let i=0;i<hits && !y.g.target.rush;i++){ assert(y.g.adventure.busy()); y.g.press(true); y.run(3); }
+    assert(y.g.target.rush);
+    for(let j=0;j<6;j++) y.g.rush();
+    y.run(48); assert(!y.g.adventure.busy());
+    if (id === 'fish') assert.equal(boot(y.db).adv.route.index,2);
+  }
+  assert.equal(a.route,undefined); click('advKey1');
+  assert(a.loot.scrap_wire >= 1);
+  click('btnGoHome'); assert.equal(Object.keys(a.loot).length, 0);
+  const wire = stock.scrap_wire;
+  click('btnGoHome'); assert.equal(stock.scrap_wire, wire);
+  click('btnCamp'); assert(a.camp.up); click('advKey0');
+  click('btnFarm'); const corn = stock.blue_corn || 0, eels = stock.neon_eel || 0;
+  const collect = y.get('plot0').onclick;
+  collect(); collect(); assert.equal(stock.blue_corn, corn + 2);
+  click('grow-blue_corn'); collect(); assert.equal(stock.blue_corn, corn + 2);
+  click('plot1'); click('grow-neon_eel'); assert.equal(stock.blue_corn, corn + 1);
+  click('plot2'); click('grow-deer_mushroom'); assert.equal(stock.scrap_wire, wire - 1);
+  now += 16 * 60000;
+  const z = boot(y.db); z.get('btnFarm').onclick(); z.get('plot1').onclick();
+  assert.equal(z.g.state.vault.neon_eel, eels + 2);
+  assert.equal(z.g.state.farm[1].end, 0);
+  console.log('Direct battles, stop time, jobs, camp, harvest, feeding, repairs and offline saves passed');
+}

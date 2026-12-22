@@ -1200,7 +1200,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         objects.push({ z: a.x + a.y, draw: () => person(a, !reduced && !(a.pause > 0)) });
       }
 
-      const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
+      const COUNTER_BACK = global.RIFT_DATA.COUNTER_BACK;
       const counterBackIdx = counter ? ((counter.rot || 0) % 4 + 4) % 4 : 0;
       function bossCounterTile(ct) {
         const [bx, by] = COUNTER_BACK[((ct.rot || 0) % 4 + 4) % 4];
@@ -1321,7 +1321,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             gTile = stove ? spotFor(a, 'idle', stove.x, stove.y) : [1, 1]; kind = 'idle'; key = 'idlecook';
             faceGoal = stove ? [stove.x, stove.y] : null;
           } else {
-            gTile = counter ? beside(counter.x, counter.y) : [2, 2]; kind = 'idle'; key = 'idle';
+            // Idle staff wait at the nearest side of the counter, never on the cashier tile.
+            const sides = counter ? customerCounterTiles(counter) : [];
+            const far = t => route(inside(a), t, blocked).length || 99;
+            const kept = a.goal?.endsWith('idle') && a.idleTile && sides.some(t => t + '' === a.idleTile + '') ? a.idleTile : null;
+            gTile = a.idleTile = kept || (sides.length ? sides.reduce((b, t) => far(t) < far(b) ? t : b) : [2, 2]);
+            kind = 'idle'; key = 'idle';
           }
           if (!emp.onDuty) a.pickedJob = null;
           const gKey = gTile.join(',') + key;
@@ -1519,18 +1524,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             leaving.push(ca);
           }
         }
+        // Guests pay at whichever side of the counter is nearest, never on the cashier tile; a busy side counts as farther.
         const custCounterList = counter ? customerCounterTiles(counter) : [[COLS - 1, 1]];
+        const listKey = custCounterList.join(';'), onTile = new Map();
+        const pickCounter = from => {
+          let best = custCounterList[0], cost = Infinity;
+          for (const t of custCounterList) {
+            const c2 = (onTile.get(t.join()) || 0) * 4 + (from ? (route(from, t, blocked).length || 99) : 0);
+            if (c2 < cost) { cost = c2; best = t; }
+          }
+          return best;
+        };
         coList.forEach((co, ci) => {
           const uid = co.uid || ('co_' + ci);
-          const slot = co.payText ? 0 : ci - (st.receipts?.length||0);
-          const ct = custCounterList[Math.max(0, slot) % custCounterList.length];
-          const offset=Math.min(.28, Math.floor(Math.max(0, slot) / custCounterList.length) * .16);
-          const spot = { x: ct[0]+.5+offset, y: ct[1]+.5+offset };
           let ca = checkoutActors.get(uid);
+          if (ca && (!ca.ct || ca.ctKey !== listKey)) { ca.ct = pickCounter(inside(ca)); ca.ctKey = listKey; ca.ahead = undefined; }
+          const ct = ca?.ct || pickCounter(null);
+          const waiting = onTile.get(ct.join()) || 0;
+          onTile.set(ct.join(), waiting + 1);
+          const slot = co.payText && ca?.ahead !== undefined ? ca.ahead : waiting;
+          const offset = Math.min(.28, slot * .16);
+          const spot = { x: ct[0]+.5+offset, y: ct[1]+.5+offset };
           if (!ca) {
-            ca = { x: ct[0] + 0.5, y: ct[1] + 0.5, id: co.spriteId ?? (co.isDark ? DARK : GUESTS[ci % GUESTS.length]), back: true, flip: false, walk: 0, path: [spot], goal: '' };
+            ca = { x: ct[0] + 0.5, y: ct[1] + 0.5, id: co.spriteId ?? (co.isDark ? DARK : GUESTS[ci % GUESTS.length]), back: true, flip: false, walk: 0, path: [spot], goal: '', ct, ctKey: listKey };
             checkoutActors.set(uid, ca);
           }
+          ca.ahead = slot;
           const gKey = ct.join(',') + ':' + slot;
           if (moved || doorMoved || ca.goal !== gKey) {
             ca.goal = gKey;
@@ -1622,18 +1641,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.beginPath(); c.moveTo(cp.x, cp.y + 10); c.lineTo(fp.x, fp.y + 10); c.stroke();
         c.fillStyle = '#ffe066';
         c.beginPath(); c.arc(fp.x, fp.y + 10, 5, 0, Math.PI * 2); c.fill();
-        if (st.draft.id === 'f_counter') {
-          const [bx, by] = COUNTER_BACK[dRot];
-          const tx = st.draft.x + bx, ty = st.draft.y + by;
-          if (tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS) {
-            const bp = px(tx, ty);
-            c.beginPath(); c.moveTo(bp.x, bp.y); c.lineTo(bp.x + A, bp.y + B); c.lineTo(bp.x, bp.y + 2 * B); c.lineTo(bp.x - A, bp.y + B); c.closePath();
-            c.fillStyle = 'rgba(240,168,75,0.45)'; c.fill();
-            c.font = 'bold 16px sans-serif'; c.textAlign = 'center';
-            c.fillStyle = '#fff'; c.fillText(_t('👑 老板位'), bp.x, bp.y + B + 6);
-          }
-        }
         c.restore();
+      }
+      // In build mode the cashier tile behind the counter is always marked, so the player sees why nothing can stand there.
+      const cashNode = st.draft?.id === 'f_counter' ? st.draft : counter;
+      if (st.editMode && cashNode && cashNode.x >= 0) {
+        const { x: tx, y: ty } = global.RIFT_DATA.cashierTile(cashNode);
+        if (tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS) {
+          const bp = px(tx, ty);
+          c.save();
+          c.beginPath(); c.moveTo(bp.x, bp.y); c.lineTo(bp.x + A, bp.y + B); c.lineTo(bp.x, bp.y + 2 * B); c.lineTo(bp.x - A, bp.y + B); c.closePath();
+          c.fillStyle = 'rgba(240,168,75,0.45)'; c.fill();
+          c.restore();
+          labels.push(() => {                              // text on top, so the counter never hides it
+            c.font = 'bold 16px sans-serif'; c.textAlign = 'center';
+            c.lineWidth = 4; c.strokeStyle = '#1a1216'; c.strokeText(_t('🧾 收银位'), bp.x, bp.y + B + 6);
+            c.fillStyle = '#ffe9b0'; c.fillText(_t('🧾 收银位'), bp.x, bp.y + B + 6);
+          });
+        }
       }
       if (st.editMode && st.aim === 'outdoor') {
         c.lineWidth = 2;

@@ -67,6 +67,8 @@ function run(music, effects) {
   }
   assert.equal(streams,Number(music));
   assert.equal(tones,effects?events.length:0);
+  audio.strike(1, false); audio.strike(5, true);
+  assert.equal(tones,effects ? events.length + 2 : 0, 'combat sound follows effects independently of music');
   const id='music='+music+' effects='+effects;
   check(events.join() === 'button,.cand,scan,capture', id+' missing or duplicated action: '+events);
   console.log(id,events.join(),{streams,tones});
@@ -82,6 +84,14 @@ function run(music, effects) {
   assert(pads.every(w=>!w.lastElementChild.hidden && w.firstElementChild.inert));
   pads[1].lastElementChild.onpointerdown({isPrimary:true,button:0});
   assert.equal(events.length,5);
+  let dual = 0;
+  audio.tapPad(element(), () => dual++, true, true);
+  const right = pads.at(-1).lastElementChild;
+  right.onpointerdown({isPrimary:false,button:0});
+  right.onchange?.();
+  assert.equal(dual,1,'second thumb reaches the power pad exactly once');
+  pads[1].lastElementChild.onpointerdown({isPrimary:false,button:0});
+  assert.equal(events.length,5,'single pad still requires the primary touch');
 }
 for(const music of [false,true]) for(const effects of [false,true]) run(music,effects);
 check(!/\.gm-switch input\s*\{[^}]*appearance:\s*none/.test(css),'native setting switch appearance removed');

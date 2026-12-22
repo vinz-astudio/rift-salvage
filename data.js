@@ -486,6 +486,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // How guests choose: share who order at once, share who come for one kind of food, and how often a missing wish ends the visit.
+  // Reputation brings guests. Each second an empty clean seat fills with this chance; a queue outside forms and grows with it too.
+  const FOOTFALL = {
+    seat: rep => Math.min(1, .3 + (rep || 0) / 200),
+    queue: rep => Math.min(.6, .12 + (rep || 0) / 500),
+    queueMax: rep => Math.min(8, 3 + Math.floor((rep || 0) / 60))
+  };
+  // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
+  const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
+  const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
   // While the game is closed or in the background: after a short grace the diner earns at half pace, for a few hours at most.
   const AWAY = { maxHours: 4, rate: .5, grace: 60 };
@@ -737,7 +746,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec,
+    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };

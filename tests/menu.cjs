@@ -24,6 +24,8 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   vm.runInContext(src, c, { filename: file + '.js' });
 }
 const { state, tick, D, normalizeExplore, renderRestaurantMenu } = c.game;
+// Guest arrival depends on reputation (checked at the end). The older checks below want a guest at every free seat at once.
+const footfall = D.FOOTFALL.seat; D.FOOTFALL.seat = () => 1;
 state.dishes = [{ id: 1, name: 'test', reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }];
 state.menu = { 1: { active: true, price: 20 } };
 
@@ -245,4 +247,28 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   s.patienceSeconds=3; s.cookDuration=3;
   tick();tick();tick();
   assert(!state.seats.includes(s),'deadline expires before handoff');
+}
+{ // Reputation brings guests: higher reputation fills seats faster and lets a longer queue form outside.
+  D.FOOTFALL.seat = footfall;
+  assert(D.FOOTFALL.seat(0) < D.FOOTFALL.seat(100) && D.FOOTFALL.seat(200) === 1, 'seat chance grows with reputation');
+  assert(D.FOOTFALL.queue(0) < D.FOOTFALL.queue(200) && D.FOOTFALL.queueMax(0) < D.FOOTFALL.queueMax(300), 'queue grows with reputation');
+  const random = vm.runInContext('Math.random', c);
+  vm.runInContext('Math.random = () => .5', c);
+  const seated = rep => {
+    Object.assign(state, { queue: [], checkoutQueue: [], dirtyTables: [], rep, layout: [{ id: 'f_scrap_table', x: 0, y: 0 }, { id: 'f_gas_range', x: 2, y: 0 }],
+      seats: Array(8).fill(null), vault: { rotten_beef: 5, cracked_bowl: 1 }, dishes: [{ ...dish }], menu: { 1: { active: true, price: 5 } } });
+    tick(); return state.seats.filter(Boolean).length;
+  };
+  assert.equal(seated(0), 0, 'a little-known diner waits for guests');
+  assert.equal(seated(200), 1, 'a famous diner fills the seat at once');
+  // Every unhappy guest costs one reputation at checkout, even when they pay; a content guest still adds reputation.
+  const pay = unhappy => {
+    Object.assign(state, { seats: Array(8).fill(null), queue: [], dirtyTables: [], rep: 50, vault: {},
+      checkoutQueue: [{ uid: 1, custName: 'g', dishName: 'd', price: 10, edibleStars: 1, darkStars: 0, unhappy, patienceMax: 100, patienceLeft: 100, patienceSec: 60, elapsed: 0 }] });
+    const gold = state.gold; tick(); return [state.rep - 50, state.gold - gold];
+  };
+  assert.deepEqual(pay(true), [-1, 10], 'unhappy guest pays but costs 1 reputation');
+  assert(pay(false)[0] > 0, 'content guest adds reputation');
+  c.__r = random; vm.runInContext('Math.random = __r', c);
+  console.log('Reputation footfall and unhappy-guest penalty passed');
 }

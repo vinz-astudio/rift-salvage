@@ -418,6 +418,10 @@ console.log('Ring boundaries, frozen frame, double press passed');
   let sets=0;for(const id of ['capArc','capArcEdge','capArcCandy','capCore']){const el=b.get(id),o=el.setAttribute;el.setAttribute=function(k,v){sets++;return o.call(this,k,v)};}
   const n0=b.get('capNeedle').style.transform,t0=performance.now();
   for(let i=1;i<=60;i++)b.c.frame(t0+i*16);
+  const angle=()=>parseFloat(b.get('capNeedle').style.transform.slice(7)),beforePause=angle();
+  b.c.frame(t0+1560);
+  const advanced=(angle()-beforePause+360)%360;
+  assert(advanced>0 && advanced<=b.D.TIERS[1].speed*115/30+.02, 'stalled frame skipped the target');
   assert.equal(sets,0,'arcs repainted while only the pointer turned');assert.notEqual(b.get('capNeedle').style.transform,n0);
   const css=fs.readFileSync('styles.css','utf8');
   assert(!/backdrop-filter/.test(css),'a backdrop blur over the live camera or diner is recomputed every frame');

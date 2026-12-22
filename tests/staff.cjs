@@ -19,7 +19,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, bossJob, see: staffFrame };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, get draft() { return draft; } };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -110,3 +110,28 @@ assert.equal(top, g.D.UPGRADES.chef.max, 'a famous diner can hire a Lv.10 chef')
 // Guests never expect more than Lv.9 from the chef.
 assert(g.D.getExpectedChefSkill(1e6) + 1 <= 9);
 console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, posts, market');
+{ // The cashier tile is always the tile right behind the counter. Nothing else may stand there, and turning skips blocked sides.
+  const keep = { layout: state.layout, floor: state.floor, posts: state.posts };
+  state.floor = 0;                                         // 4 x 3
+  const ct = { uid: 50, id: 'f_counter', x: 0, y: 0, rot: 0 };   // rot 0 puts the back at x -1, outside the diner
+  state.layout = [ct, { uid: 51, id: 'f_barrel_stove', x: 0, y: 1 }];
+  state.posts = { boss: null, chef: null, waiter: null };
+  g.fixCashier(state);
+  const t = g.D.cashierTile(ct);
+  assert(t.x >= 0 && t.y >= 0 && t.x < 4 && t.y < 3, 'old save: counter turned so its cashier tile is inside');
+  assert(!state.layout.some(n => n.x === t.x && n.y === t.y), 'old save: cashier tile is free');
+  assert(!g.floorFree(t.x, t.y) && !g.postFree(t.x, t.y, 'chef'), 'no furniture or stand spot on the cashier tile');
+  const boxed = { uid: 60, id: 'f_counter', x: 0, y: 0, rot: 0 };
+  state.layout = [boxed, { uid: 61, id: 'f_barrel_stove', x: 1, y: 0 }, { uid: 62, id: 'f_barrel_stove', x: 0, y: 1 }];
+  g.fixCashier(state);
+  const bt = g.D.cashierTile(boxed);
+  assert(bt.x >= 0 && bt.y >= 0 && bt.x < 4 && bt.y < 3 && !state.layout.some(n => n.x === bt.x && n.y === bt.y), 'old save: a boxed-in counter moves');
+  state.layout = [ct, { uid: 52, id: 'f_barrel_stove', x: 2, y: 1 }];
+  Object.assign(ct, { x: 2, y: 2, rot: 1 });               // back at (2,1) is blocked
+  g.select(ct); get('draftTurn').onclick();
+  const nt = g.D.cashierTile(ct);
+  assert(ct.rot !== 1 && !state.layout.some(n => n.x === nt.x && n.y === nt.y) && nt.x < 4 && nt.y < 3, 'turning skips sides whose cashier tile is blocked');
+  g.select(null);
+  Object.assign(state, keep);
+  console.log('Cashier tile behind the counter passed');
+}

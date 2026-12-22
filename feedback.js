@@ -98,6 +98,20 @@ window.BistroAudio = (() => {
       sync();
     } catch {}
   }
+  // One short low transient under the combo note. No audio buffer or timer per strike.
+  function strike(combo, heavy) {
+    if (!ctx || !prefs.effects || document.hidden || ctx.state === 'closed') return;
+    const now = ctx.currentTime, end = now + (heavy ? .15 : .095);
+    const osc = ctx.createOscillator(), amp = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = (heavy ? 250 : 185) + Math.min(combo, 8) * 12;
+    osc.frequency.exponentialRampToValueAtTime?.(heavy ? 48 : 65, end);
+    amp.gain.setValueAtTime(0, now);
+    amp.gain.linearRampToValueAtTime(heavy ? .76 : .48, now + .003);
+    amp.gain.exponentialRampToValueAtTime(.0001, end);
+    osc.connect(amp); amp.connect(fx);
+    osc.start(now); osc.stop(end);
+  }
   function cue(name) {
     if (!ctx || !prefs.effects || document.hidden || ctx.state === 'closed') return;
     const tap = name === 'tap';
@@ -138,7 +152,7 @@ window.BistroAudio = (() => {
   // WebKit gives a single system tap only on direct switch interaction.
   const iosTap = !navigator.vibrate && (navigator.maxTouchPoints > 0 || /iPhone|iPod/.test(navigator.userAgent))
     && 'switch' in document.createElement('input');
-  function tapPad(button, action, onPress = false) {
+  function tapPad(button, action, onPress = false, dual = false) {
     if (!iosTap) return;
     const wrap = document.createElement('span');
     wrap.className = 'tap-pad';
@@ -151,7 +165,7 @@ window.BistroAudio = (() => {
     };
     if (onPress) {
       // The switch still receives its native tap. Only pointer-down scores.
-      input.onpointerdown = e => { if (e.isPrimary && e.button === 0) activate(); };
+      input.onpointerdown = e => { if ((dual || e.isPrimary) && e.button === 0) activate(); };
     } else input.onchange = activate;
     button.replaceWith(wrap);
     wrap.append(button, input);
@@ -160,7 +174,7 @@ window.BistroAudio = (() => {
   // A sibling switch receives the direct touch and forwards one activation.
   // Things that slide or can be held and dragged have no touch overlay: an iOS switch there would catch the gesture.
   // Cards in long scrolling lists (vault, tutorial) are tapped, not switched, so a swipe on a card still scrolls.
-  const targets = 'button:not(#triggerPad):not(#mainScanPad):not(.bag-add):not(.build-card):not(.vault-card):not(.help-card), .cand';
+  const targets = 'button:not(#triggerPad):not(#rightPad):not(#mainScanPad):not(.bag-add):not(.build-card):not(.vault-card):not(.help-card), .cand';
   function attachTap(node) {
     if (!prefs.vibration || !node.isConnected || node.parentElement?.classList.contains('key-wrap')) return;
     const wrap = document.createElement('span');
@@ -263,5 +277,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, impact, settings, tapPad, nativeToggle, enter() { entered = true; unlock(); } };
+  return { cue, strike, impact, settings, tapPad, nativeToggle, enter() { entered = true; unlock(); } };
 })();

@@ -180,7 +180,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return placed;
   }
 
+  // Old saves may have a counter whose back faces a wall or furniture. Turn it, or move it, so the cashier tile is free.
+  function fixCashier(save) {
+    const ct = save.layout.find(n => n.id === 'f_counter');
+    if (!ct) return;
+    const { cols, rows } = D.FLOORS[save.floor] || D.FLOORS[0];
+    const inside = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
+    const free = (x, y) => inside(x, y) && !save.layout.some(n => n !== ct && n.x === x && n.y === y);
+    const ok = (x, y, rot) => { const t = D.cashierTile({ x, y, rot }); return free(t.x, t.y); };
+    const turn = (x, y) => [0, 1, 2, 3].map(k => ((ct.rot || 0) + k) % 4).find(r => ok(x, y, r));
+    let rot = turn(ct.x, ct.y);
+    if (rot === undefined) {
+      for (let i = 0; i < cols * rows && rot === undefined; i++) {
+        const x = cols - 1 - i % cols, y = Math.floor(i / cols);
+        if (free(x, y) && (rot = turn(x, y)) !== undefined) Object.assign(ct, { x, y });
+      }
+    }
+    if (rot !== undefined) ct.rot = rot;
+    const t = D.cashierTile(ct);
+    for (const r of Object.keys(save.posts || {})) if (save.posts[r]?.x === t.x && save.posts[r]?.y === t.y) save.posts[r] = null;
+  }
   function normalizeExplore(save) {
+    if (Array.isArray(save.farm)) save.farm = save.farm.slice(0, 6).map(p =>
+      ['blue_corn', 'neon_eel', 'deer_mushroom'].includes(p?.id) && Number.isFinite(p.end) && p.end >= 0
+        ? { id: p.id, end: p.end } : { id: 'blue_corn', end: 0 });
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
@@ -262,6 +285,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       spot ||= { x: cols - 1, y: 0 };
       save.layout.unshift({ uid: save.nextUid++, id: 'f_counter', x: spot.x, y: spot.y, rot: 0 });
     }
+    fixCashier(save);
     const a = save.ambush;
     if (!a || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
@@ -489,7 +513,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('accountModal') && $('accountModal').classList.contains('open')) renderAccountModal();
   });
   let camActive = false, camStream = null;
-  let mainMode = 'rest'; // rest | ar
+  let mainMode = 'rest'; // rest | hub | ar | farm
   let editMode = false;
   let activeCodexTab = 'items';
   let mode = 'idle'; // idle | pick | capture | loot
@@ -1494,6 +1518,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const weaponArc = () => activeTarget.enemy ? 1 + (state.gear?.weapon || 0) * .05 : 1;
   function captureSpan() {
     const b = activeTarget.battle;
+    if (activeTarget.job) return activeTarget.tInfo.arcDeg;
+    if (activeTarget.boss) return Math.min(98, (68 - (bossPhase(b) - 1) * 6 + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * 4) * b.arc() * weaponArc());
     if (activeTarget.enemy) return Math.min(92, (activeTarget.tInfo.arcDeg + capCombo * 4) * weaponArc());
     if (activeTarget.isChest) return Math.min(34, activeTarget.tInfo.arcDeg + capCombo * 1.5);
@@ -1506,18 +1532,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const PACE = { fast: [_t('⚡ 极速 · 额外数量'), '#98ffae'], normal: [_t('普通数量'), '#ffe7b8'], slow: [_t('迟缓 · 最低数量'), '#ff9d8a'] };
   function paintPace() {
-    const el = $('capPaceTxt'), [text, color] = PACE[capturePace()];
+    const el = $('capPaceTxt');
+    if (activeTarget.boss) {
+      const alert = capTravel >= 360;
+      el.textContent = alert ? _t('当心！下圈受击') : _t('破防还需 ') + ((activeTarget.nextBreak || 18) - capHits);
+      el.style.color = alert ? '#ff9986' : '#ffdf84';
+      return;
+    }
+    const [text, color] = PACE[capturePace()];
     if (el.textContent !== text) { el.textContent = text; el.style.color = color; }
   }
   const paceQty = (pace, max) => pace === 'fast' ? max + 1 : pace === 'slow' ? 1 : 1 + Math.floor(Math.random() * max);
   // The plate is painted only when the arc changes. The pointer and its face are separate layers that the
   // compositor moves, so a turning pointer costs no repaint, however long the player stays on the ring.
-  let ringKey = '';
+  let ringKey = null;
   function paintRing() {
     const core = activeTarget.battle?.core() || .4, span = captureSpan();  // core: share of the arc that counts as precise
-    const key = capTargetDeg + '/' + span + '/' + core;
-    if (key !== ringKey) {
-      ringKey = key;
+    if (!ringKey || ringKey.angle !== capTargetDeg || ringKey.span !== span || ringKey.core !== core) {
+      ringKey = { angle: capTargetDeg, span, core };
       $('capCore').setAttribute('d', arcPath(180, 180, 146, capTargetDeg + span * (1 - core) / 2, span * core));
       const arc = arcPath(180, 180, 146, capTargetDeg, span);
       for (const id of ['capArcEdge', 'capArc', 'capArcCandy']) $(id).setAttribute('d', arc);
@@ -1528,10 +1560,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('capFace').style.transform = `translate(${(146 * Math.sin(r) / 3.6).toFixed(3)}%,${(146 * (1 - Math.cos(r)) / 3.6).toFixed(3)}%)`;
   }
   const FACE = { calm: 'M174 39 Q180 45 186 39', glad: 'M172 37 Q180 50 188 37 Z', sad: 'M174 44 Q180 37 186 44' };
+  const bossPhase = b => b.hp * 3 > b.max * 2 ? 1 : b.hp * 3 > b.max ? 2 : 3;
+  function paintArena() {
+    const { battle: b, boss, rush } = activeTarget;
+    const phase = bossPhase(b);
+    const life = b.hp + ' / ' + b.max;
+    if ($('enemyLife').textContent !== life) $('enemyLife').textContent = life;
+    $('enemyFill').style.width = b.hp * 100 / b.max + '%';
+    $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')][phase - 1] : _t('遭遇战');
+    const hand = rightBonus() ? ' ▶' : '◀ ';
+    $('arenaCombo').textContent = rush ? '×' + rush.taps : (rightBonus() ? '' : hand) + _t('连击 ') + capCombo + (rightBonus() ? hand : '');
+    if (!rush) showHandBonus();
+    const scene = $('arenaScene');
+    if (+scene.dataset.phase !== (boss ? phase : 1)) scene.dataset.phase = boss ? phase : 1;
+  }
   function paintScore() {
     const t = activeTarget.tInfo, b = activeTarget.battle, lives = b ? b.lives : Math.ceil(capStab / 34);
     if (b) {
-      $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
+      if (activeTarget.arena) paintArena();
+      else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
       const { SKILLS, TRIGGERS } = window.RIFT_ADVENTURE;
       $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${D.UTENSILS.find(u => u.id === k.id).ico} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].sharp ? _t('精准') : _t('连中')} ${Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
         + [['guard', _t('挡')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('');
@@ -1541,12 +1588,78 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
   }
   let burstTap=null;
-  function pressCapture() {
+  // One frame loop owns the timer, including when a drawer pauses a rush.
+  function beginRush(target, finish) {
+    const duration = finish ? 1800 : 2200;
+    target.rush = { duration, left: duration, taps: 0, finish };
+    $('captureRing').style.setProperty?.('--remaining', '100%');
+    target.nextBreak = capHits + 18;
+    $('captureRing').classList.add('rushing');
+    if (target.arena) {
+      $('triggerPad').classList.remove('favored');
+      $('rightPad').classList.remove('favored');
+    }
+    $('triggerPad').textContent = _t('连点！');
+    if (target.arena) { $('rightPad').textContent = _t('连点！'); paintArena(); }
+    $('capPaceTxt').textContent = _t('连点！');
+    $('capPaceTxt').style.color = '#ffe066';
+    cue('upgrade');
+  }
+  function rushPress(target) {
+    const r = target.rush;
+    if (r.left <= 0) return;
+    r.taps++;
+    if (target.boss) {
+      const b = target.battle;
+      b.hurt(6);
+      if (!b.hp) r.left = 0;
+    }
+    if (target.arena) {
+      paintArena();
+      recoil(r.taps % 4 === 0);
+    } else $('capHitsTxt').textContent = '×' + r.taps;
+    cue('hit'); impact(12);
+  }
+  function tickRush(target, elapsed) {
+    const r = target.rush;
+    r.left -= elapsed;
+    const tenth = Math.max(0, Math.ceil(r.left / 100));
+    if (tenth !== r.tenth) {
+      r.tenth = tenth;
+      $('capPaceTxt').textContent = (tenth / 10).toFixed(1) + ' s · ' + (r.taps >= 6 ? (target.boss ? _t('回复就绪') : _t('奖励 +1')) : r.taps + '/6');
+      $('captureRing').style.setProperty?.('--remaining', (r.left / r.duration * 100) + '%');
+    }
+    if (r.left > 0) return;
+    target.taps = (target.taps || 0) + r.taps;
+    target.rush = null;
+    if (r.finish || !target.battle.hp) return target.finish(true, capturePace(), target.taps);
+    if (r.taps >= 6) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
+    $('captureRing').classList.remove('rushing');
+    $('triggerPad').innerHTML = attackLabel(false);
+    $('rightPad').innerHTML = attackLabel(true);
+    paintScore(); paintRing(); paintPace();
+  }
+  function pressCapture(right = false) {
     if(mode==='burst') return burstTap?.();
     if (mode !== 'capture' || capHoldUntil) return;
-    judgeCaptureTap(capAngle);
+    if (activeTarget.rush) return rushPress(activeTarget);
+    judgeCaptureTap(capAngle, right);
   }
 
+  function attackLabel(right) {
+    return (right ? _t('右击') : _t('左击')) + '<small>' + (right ? 'R' : 'L') + '</small>';
+  }
+  // The midpoint of the highlighted arc decides the bonus, including arcs crossing zero.
+  const rightBonus = () => (capTargetDeg + captureSpan() / 2) % 360 < 180;
+  function showHandBonus() {
+    const right = rightBonus();
+    for (const [id, side] of [['triggerPad',false],['rightPad',true]]) {
+      const el = $(id), on = right === side;
+      el.classList.toggle('favored', on);
+      const tip = el.querySelector('small');
+      if (tip) tip.textContent = on ? _t('方位 +5') : side ? 'R' : 'L';
+    }
+  }
   function startCapture(target) {
     perfect=true;
     mode = 'capture';
@@ -1559,9 +1672,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = target.tInfo;
 
     captureStage().innerHTML = `
-      <div class="capture-wrap" style="--rc:${t.color}">
+      ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div></div>` : ''}
+      <div class="capture-wrap ${target.arena ? 'arena' : ''}" style="--rc:${t.color}">
         <div class="cap-stats">
-          <span style="color:${t.color}">${target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : (t.name + _t('素材 · ') + target.def.shape.length + _t(' 格'))}</span>
+          <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : (t.name + _t('素材 · ') + target.def.shape.length + _t(' 格'))}</span>
           <span class="cap-stars" id="capHitsTxt"></span>
         </div>
         ${target.battle ? '<div class="skill-row" id="capSkills"></div>' : ''}
@@ -1578,36 +1692,59 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>
-          <div class="ring-center">${target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
             <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/></svg>
         </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
-        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.battle ? _t('出手！') : target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
+        ${target.arena ? '<div class="arena-keys">' : ''}
+        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
+        ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button></div>' : ''}
       </div>
     `;
-    ringKey = '';
+    ringKey = null;
     paintRing(); paintPace(); paintScore();
     $('capMouth').setAttribute('d', FACE.calm);
-    window.BistroAudio.tapPad($('triggerPad'), pressCapture, true);
-    $('triggerPad').onpointerdown = e => {
-      if (!e.isPrimary || e.button !== 0) return;
-      e.preventDefault();
-      pressCapture();
-    };
+    function bindKey(id, right) {
+      const button = $(id), fire = () => {
+        if (activeTarget === target && !document.hidden && mainMode === origin &&
+            !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) pressCapture(right);
+      };
+      window.BistroAudio.tapPad(button, fire, true, target.arena);
+      button.onpointerdown = e => {
+        if ((!e.isPrimary && !target.arena) || e.button !== 0) return;
+        e.preventDefault(); fire();
+      };
+    }
+    const origin = mainMode;
+    bindKey('triggerPad', false);
+    if (target.arena) bindKey('rightPad', true);
 
-    let last = performance.now();
+    let last = performance.now(), lastLaps = 0;
     function loop(now) {
       if (mode !== 'capture' || activeTarget !== target) return;
-      if (target.finish && (mainMode !== 'map' || $('drawer').classList.contains('open'))) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
+      if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open')) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
+      if (target.rush) {
+        tickRush(target, Math.max(0, now - last)); last = now;
+        if (activeTarget === target) capRaf = requestAnimationFrame(loop);
+        return;
+      }
       if (capHoldUntil) {
         last = now;
         if (now >= capHoldUntil) {
-          capHoldUntil = 0;
+          capHoldUntil = 0; lastLaps = 0;
           const b = activeTarget.battle;
-          if (b ? b.hp <= 0 : capHits >= t.hits) {
-            if (activeTarget.finish) return activeTarget.finish(true, capturePace());
+          const cleared = b ? b.hp <= 0 : capHits >= t.hits;
+          if ((cleared && (target.job || (target.arena && !target.boss))) ||
+              (!cleared && target.boss && b.lives > 0 && (target.breakNow || capHits >= (target.nextBreak || 18)))) {
+            target.breakNow = false;
+            beginRush(target, cleared);
+            capRaf = requestAnimationFrame(loop);
+            return;
+          }
+          if (cleared) {
+            if (activeTarget.finish) return activeTarget.finish(true, capturePace(), activeTarget.taps || 0);
             if (activeTarget.enemy) winAmbush(activeTarget);
             else if (activeTarget.isChest) winChest(activeTarget);
             else if(perfect) startBurst(activeTarget);
@@ -1630,31 +1767,37 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         capRaf = requestAnimationFrame(loop);
         return;
       }
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const turn = t.speed * (1 + Math.min(capHits, t.hits - 1) * 0.14) * (target.battle?.speed() || 1) * 115 * dt;
+      // Never fast-forward across a target after a stalled frame or a suspended tab.
+      const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
+      const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * .14 : 1 + Math.min(capHits, t.hits - 1) * .14;
+      const turn = t.speed * acceleration * (target.battle?.speed() || 1) * 115 * dt;
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
-      paintRing(); paintPace();
+      if (target.boss && capTravel >= 720) { judgeBattle(false, false); capRaf = requestAnimationFrame(loop); return; }
+      // Between taps the score only changes at a full missed revolution.
+      paintRing();
+      const laps = Math.floor(Math.max(0, capTravel - (target.boss ? 0 : ringKey.span)) / 360);
+      if (laps !== lastLaps) { lastLaps = laps; paintPace(); }
       capRaf = requestAnimationFrame(loop);
     }
     capRaf = requestAnimationFrame(loop);
   }
 
-  function judgeCaptureTap(angle = capAngle) {
+  function judgeCaptureTap(angle = capAngle, right = false) {
     if (mode !== 'capture') return;
-    if (capHoldUntil) return;
+    if (capHoldUntil || activeTarget.rush) return;
     const t = activeTarget.tInfo;
     // Hold the exact painted arc and sample across the result flash.
     capAngle = angle;
     const diff = (angle - capTargetDeg + 360) % 360;
     const hit = diff <= captureSpan();
-    if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2);
+    if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
     $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff8d7d');
     $('capMouth').setAttribute('d', hit ? FACE.glad : FACE.sad);
     if (hit) {
-      const crit = Math.random() < 0.15;
+      const crit = !activeTarget.job && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
       capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
       capCombo++; capDir *= -1;
@@ -1680,30 +1823,55 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintPace(); paintScore();
   }
 
-  // A map fight: every press deals or takes damage, and runs of presses set off skills.
-  function judgeBattle(hit, sharp) {
-    const b = activeTarget.battle;
+  // A battle: every press deals or takes damage, and runs of presses set off skills.
+  function recoil(heavy) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const foe = activeTarget.arena ? $('arenaFoe') : $('captureRing').querySelector('.exp-icon');
+    activeTarget.kick?.cancel();
+    activeTarget.kick = foe?.animate?.([{ transform: 'none' }, { transform: 'translate(' + (heavy ? 13 : 6) + 'px,-5px) rotate(4deg) scale(.95)', offset: .22 }, { transform: 'none' }], heavy ? 175 : 115);
+  }
+  function judgeBattle(hit, sharp, right = false) {
+    const b = activeTarget.battle, phase = bossPhase(b);
+    const matched = activeTarget.arena && hit && rightBonus() === right;
     capLaps += hit ? Math.floor(Math.max(0, capTravel - captureSpan()) / 360) : 0;
     const r = b.press(hit, sharp), names = r.fired.map(id => window.RIFT_ADVENTURE.SKILLS[id].name);
+    if (activeTarget.arena) {
+      b.alternating = hit ? (b.lastRight !== right ? (b.alternating || 0) + 1 : 1) : 0;
+      b.lastRight = right;
+      if (matched) b.hurt(5);
+      if (b.alternating === 3) {
+        b.hurt(12); b.alternating = 0;
+        names.push(_t('交替连斩'));
+      }
+      r.dealt = b.dealt;
+    }
+    if (activeTarget.boss && bossPhase(b) !== phase) activeTarget.breakNow = true;
     b.fired = r.fired;
-    capHoldUntil = performance.now() + (names.length ? 420 : 150);           // long enough to see the skill
+    // Only freeze the judged frame. Skill names and damage outlive hit stop.
+    const heavy = sharp || names.length > 0;
+    capHoldUntil = performance.now() + (heavy ? 72 : 48);
     $('capPoint').setAttribute('fill', !hit ? '#ff8d7d' : sharp ? '#ffe066' : '#98ffae');
     $('capMouth').setAttribute('d', hit ? FACE.glad : FACE.sad);
     if (hit) {
-      capTravel = 0; capHits++; capCombo++; capDir *= -1;
-      capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
-    } else { capMissed = true; capCombo = 0; }
+      capTravel = 0; capHits++; capCombo++;
+      // Overheat turns in pairs. In frenzy the direction can change on each strike.
+      if (!activeTarget.boss || phase === 1 || (phase === 2 ? capHits % 2 === 0 : Math.random() < .6)) capDir *= -1;
+      // Place the next arc ahead in the NEW direction, with a clear gap after the press.
+      const gap = activeTarget.boss ? 92 + Math.random() * 70 : 74 + Math.random() * 68;
+      capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - captureSpan()) + 360) % 360;
+    } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
     const pop = document.createElement('div');
     pop.className = 'hit-pop' + (names.length ? ' skill' : sharp ? ' sharp' : hit ? '' : ' miss');
-    pop.innerHTML = (names.length ? names.join(' + ') + '<br>' : sharp ? _t('精准 ') : '') + (hit ? '−' + r.dealt : r.saved ? _t('挡住了') : _t('失误'));
-    $('captureRing').appendChild(pop); setTimeout(() => pop.remove(), 800);
-    if (hit) $('captureRing').querySelector('.exp-icon')?.animate?.([{ transform: 'none' }, { transform: `translateX(${sharp ? 12 : 7}px) rotate(5deg)` }, { transform: 'none' }], 180);
-    cue(names.length ? 'upgrade' : hit ? sharp ? 'loot' : 'hit' : 'miss'); impact(names.length ? [30, 20, 60] : hit ? sharp ? 35 : 22 : [35, 25, 35], !hit);
+    pop.innerHTML = (names.length ? names.join(' + ') + '<br>' : sharp ? _t('精准 ') : '') + (hit && capCombo > 1 ? '×' + capCombo + '  ' : '') + (hit ? '−' + r.dealt : r.saved ? _t('挡住了') : _t('失误'));
+    $('captureRing').appendChild(pop); setTimeout(() => pop.remove(), 540);
+    if (hit) recoil(heavy);
+    if (hit) window.BistroAudio.strike(capCombo, heavy);
+    cue(names.length ? 'upgrade' : hit ? sharp ? 'loot' : 'hit' : 'miss'); impact(names.length ? [30, 20, 60] : hit ? sharp ? 35 : 22 : [35, 25, 35], !hit || heavy);
     paintPace(); paintScore();
   }
 
   window.addEventListener('keydown', e => {
-    if (e.code === 'Space' && (mode === 'capture' || mode === 'burst') && mainMode !== 'rest' && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(); }
+    if ((e.code === 'Space' || (activeTarget?.arena && ['KeyF','KeyJ'].includes(e.code))) && (mode === 'capture' || mode === 'burst') && (activeTarget?.finish ? ['map','hub'].includes(mainMode) : mainMode === 'ar') && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(e.code === 'KeyJ'); }
   });
 
   // ---- Grid Collision & Stacking ----
@@ -3604,7 +3772,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);
           else pushEvent(_t`${front.custName} 结账「${front.dishName}」+${pay} 金币`);
         }
-        if (!poisoned) {
+        if (!poisoned && front.unhappy) {
+          // Every guest who leaves unhappy costs one reputation, however much they paid.
+          state.rep = Math.max(0, state.rep - 1);
+          pushEvent(_t`😞 ${front.custName} 不满意，名声 -1`);
+        } else if (!poisoned) {
           if (!front.unhappy) {
             repGain *= 3;
             for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + 3);
@@ -3645,6 +3817,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (state.seats[i] || state.dirtyTables.includes(i)) continue;
         const hasQueued = state.queue.length > 0;
         if (choosing >= portions) break;
+        if (!hasQueued && Math.random() >= D.FOOTFALL.seat(state.rep)) continue;
         const queued = hasQueued ? state.queue.shift() : null;
         const isDark = queued ? queued.isDark : Math.random() < 0.12;
         const list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
@@ -3669,7 +3842,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         changed = true;
       }
       const canSeatMore = occupied < maxConcurrent && Array.from({ length: maxSeats }, (_, i) => i).some(i => !state.seats[i] && !state.dirtyTables.includes(i));
-      if (!canSeatMore && state.queue.length < 5 && portions > choosing + state.queue.length && Math.random() < (0.25 + getFrontLureBonus())) {
+      if (!canSeatMore && state.queue.length < D.FOOTFALL.queueMax(state.rep) && portions > choosing + state.queue.length && Math.random() < (D.FOOTFALL.queue(state.rep) + getFrontLureBonus())) {
         const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
         const cust = list[Math.floor(Math.random() * list.length)];
         const qUid = state.nextUid++;
@@ -3998,6 +4171,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span>🥣 器皿：<b>${vesselCount}</b> · 并发 <b>${Math.min(maxSeats, vesselCount)}</b></span>
       </div>
     `;
+    html += _t`<div class="rep-box" style="font-size:12px;"><span>🚶 客流：空位每秒 <b>${Math.round(D.FOOTFALL.seat(state.rep) * 100)}%</b> 来客</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep)}</b> 人</span></div>`;
     if (!state.dishes.length) {
       $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「🧪 实验」做菜或「🔭 AR 探索」发现 UR 菜谱！</div>`;
       return;
@@ -4392,8 +4566,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let buildTab = 'table', buildPick = null, draft = null;   // draft: { kind, id, x, y, rot | side, slot, from }
   const wideOf = id => D.WALL_ITEMS.find(x => x.id === id).wide;
   const wallLength = side => side === 'R' ? D.FLOORS[state.floor].cols : D.FLOORS[state.floor].rows;
-  const floorFree = (x, y, except) => x >= 0 && y >= 0 && x < D.FLOORS[state.floor].cols && y < D.FLOORS[state.floor].rows && !state.layout.some(n => n !== except && n.x === x && n.y === y);
-  const postFree = (x, y, role) => x >= 0 && y >= 0 && x < D.FLOORS[state.floor].cols && y < D.FLOORS[state.floor].rows
+  // The tile behind the counter belongs to the cashier: nothing else may stand there.
+  const onCashier = (x, y, except) => { const ct = state.layout.find(n => n.id === 'f_counter'); if (!ct || ct === except) return false; const t = D.cashierTile(ct); return t.x === x && t.y === y; };
+  const floorFree = (x, y, except) => x >= 0 && y >= 0 && x < D.FLOORS[state.floor].cols && y < D.FLOORS[state.floor].rows && !state.layout.some(n => n !== except && n.x === x && n.y === y) && !onCashier(x, y, except);
+  const cashierOk = (x, y, rot, self) => { const t = D.cashierTile({ x, y, rot }); return t.x >= 0 && t.y >= 0 && t.x < D.FLOORS[state.floor].cols && t.y < D.FLOORS[state.floor].rows && !state.layout.some(n => n !== self && n.x === t.x && n.y === t.y); };
+  const postFree = (x, y, role) => x >= 0 && y >= 0 && x < D.FLOORS[state.floor].cols && y < D.FLOORS[state.floor].rows && !onCashier(x, y)
     && !state.layout.some(n => n.id !== 'f_carpet_rug' && n.x === x && n.y === y)
     && !Object.entries(visiblePosts()).some(([r, p]) => r !== role && p && p.x === x && p.y === y);
   const postAt = at => typeof at[0] === 'number' ? Object.entries(visiblePosts()).find(([, p]) => p && p.x === at[0] && p.y === at[1]) : null;
@@ -4468,7 +4645,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const draftFits = () => draft.kind === 'post' ? postFree(draft.x, draft.y, draft.role)
     : draft.kind === 'door' ? true
     : draft.kind === 'outdoor' ? outdoorFree(draft.x, draft.y, draft.from)
-    : draft.kind === 'floor' ? floorFree(draft.x, draft.y, draft.from)
+    : draft.kind === 'floor' ? floorFree(draft.x, draft.y, draft.from) && (draft.id !== 'f_counter' || cashierOk(draft.x, draft.y, draft.rot || 0, draft.from))
     : wallFree(draft.side, draft.slot, draft.id, draft.from);
   function selectDoor() {
     draft = { kind: 'door', id: 'front_door', side: state.front?.doorSide === 'L' ? 'L' : 'R', door: state.front?.door ?? 0.5 };
@@ -4545,8 +4722,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else { selectPost(draft.role); toast(_t('该格无法设为站位，已放回原位')); }
       return;
     }
+    if (draft.id === 'f_counter' && floorFree(draft.x, draft.y, draft.from) && !cashierOk(draft.x, draft.y, draft.rot || 0, draft.from)) {
+      const r = [1, 2, 3].map(k => ((draft.rot || 0) + k) % 4).find(r => cashierOk(draft.x, draft.y, r, draft.from));
+      if (r !== undefined) draft.rot = r;   // turn the counter so its cashier tile is free
+    }
     const { kind, x, y, side, slot, from } = draft;
-    if (draftFits()) { Object.assign(from, (kind === 'floor' || kind === 'outdoor') ? { x, y } : { side, slot }); cue('make'); saveState(); select(from); }
+    if (draftFits()) { Object.assign(from, (kind === 'floor' || kind === 'outdoor') ? { x, y, rot: draft.rot || 0 } : { side, slot }); cue('make'); saveState(); select(from); }
     else if (fresh) { storeDraft(); toast(_t('没有放下，已收回')); }
     else { select(from); toast(_t('放不下，已放回原位')); }
   }
@@ -4803,6 +4984,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   $('draftPut').onclick = placeDraft;
   $('draftTurn').onclick = () => {
+    if (draft.id === 'f_counter' && draft.x >= 0) {
+      const r = [1, 2, 3].map(k => ((draft.rot || 0) + k) % 4).find(r => cashierOk(draft.x, draft.y, r, draft.from));
+      if (r === undefined) { toast(_t('柜台后方要留一格收银位，其他方向都被挡住了')); return; }
+      draft.rot = draft.from.rot = r;
+      saveState();
+      return;
+    }
     draft.rot = draft.from.rot = ((draft.rot || 0) + 1) % 4;
     saveState();
     if (draft.kind === 'post') renderBuild();
@@ -4925,7 +5113,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   });
 
-  // ---- Map adventure (adventure.js). The AR state is set aside during a fight and put back afterwards.
+  // ---- Direct encounters (adventure.js). The AR state is set aside during a fight and put back afterwards.
   const adventure = window.RIFT_ADVENTURE.create({
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => {
@@ -4937,27 +5125,136 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     fight(target, done) {
       if (['capture', 'burst'].includes(mode)) { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
-      startCapture({ ...target, stage: 'advStage', finish(won, pace) {
+      startCapture({ ...target, stage: 'advStage', finish(won, pace, taps = 0) {
         cancelAnimationFrame(capRaf);
         $('advStage').innerHTML = '';
         mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad);
-        done(won, pace);
+        done(won, pace, target.battle?.fired || [], taps);
       } });
       return true;
     }
   });
+  // Factory batches live in the same save as the kitchen. Only visible clocks tick.
+  const crops = {
+    blue_corn: { art: 0, label: _t('水培槽'), minutes: 5, count: 2, action: _t('播种') },
+    deer_mushroom: { art: 3, label: _t('菌菇舱'), minutes: 12, count: 3, action: _t('接种') },
+    neon_eel: { art: 6, label: _t('鳗鱼池'), minutes: 15, count: 2, action: _t('投喂'), feed: 1 }
+  };
+  let plotIndex = -1, farmClock = null;
+  function farmPlots() {
+    if (!Array.isArray(state.farm)) state.farm = [{ id: 'blue_corn', end: 1 }, { id: 'neon_eel', end: 0 }];
+    return state.farm;
+  }
+  const farmCost = i => i < 2 ? 0 : i - 1;
+  function workPlot(i, id) {
+    const plots = farmPlots(), p = plots[i], stock = state.vault, now = Date.now();
+    if (mainMode !== 'farm' || i < 0 || i >= 6) return;
+    if (p?.end) {
+      if (p.end > now || id !== 'collect') return;
+      const qty = crops[p.id].count;
+      stock[p.id] = (stock[p.id] || 0) + qty;
+      p.end = 0;
+      markDiscoveredItem(p.id);
+      toast(D.ITEMS[p.id].name + ' ×' + qty + ' · ' + _t('已入库'));
+      cue('loot');
+    } else {
+      const c = crops[id], cost = p ? 0 : farmCost(i);
+      if (!c || i > plots.length || (!p && (stock.scrap_wire || 0) < cost)) return;
+      if (c.feed && !(stock.blue_corn >= c.feed)) { toast(_t('先在水培槽种玉米')); return; }
+      if (cost) stock.scrap_wire -= cost;
+      if (c.feed) stock.blue_corn -= c.feed;
+      plots[i] = { id, end: now + c.minutes * 60000 };
+      cue(cost ? 'upgrade' : 'make');
+    }
+    plotIndex = -1;
+    saveState(); updateHUD(); drawFarm();
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      $('plot' + i).animate?.([{transform:'scale(.9)'},{transform:'scale(1.05)'},{transform:'none'}], 300);
+  }
+  function farmTime(p) {
+    if (!p.end) return _t('待生产');
+    const left = Math.ceil((p.end - Date.now()) / 1000);
+    return left <= 0 ? _t('可收取') : Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+  }
+  // Growth is derived from the end time. Never advance a crop by counting timer ticks.
+  function growthCell(p) {
+    if (!p) return 8;
+    const c = crops[p.id], left = p.end - Date.now();
+    if (!p.end) return c.art;
+    if (left <= 0) return c.art + (c.feed ? 1 : 2);
+    return c.art + (!c.feed && left <= c.minutes * 30000 ? 1 : 0);
+  }
+  function tickFarm() {
+    if (document.hidden || mainMode !== 'farm') return;
+    const plots = farmPlots();
+    if ($('farmStock').textContent !== farmInventory()) return drawFarm();
+    for (let i = 0; i < plots.length; i++) {
+      const p = plots[i], el = $('batch' + i);
+      if (!p.end || !el) continue;
+      if (growthCell(p) !== Number(el.dataset.cell)) return drawFarm();
+      el.textContent = farmTime(p);
+    }
+  }
+  const farmInventory = () => '🌽 ' + (state.vault.blue_corn || 0) + '   🔌 ' + (state.vault.scrap_wire || 0);
+  function openPlot(i) {
+    if (mainMode !== 'farm') return;
+    const plots = farmPlots(), p = plots[i];
+    if (p?.end && p.end <= Date.now()) return workPlot(i, 'collect');
+    if (i > plots.length) { toast(_t('先修复标有扳手的地块')); return; }
+    plotIndex = i;
+    drawFarm();
+  }
+  function dismissFarm() { plotIndex = -1; $('farmSheet').hidden = true; $('farmPlots').inert = false; }
+  $('farmSheet').onclick = e => { if (e.target === $('farmSheet')) dismissFarm(); };
+  function drawFarm() {
+    const plots = farmPlots(), i = plotIndex, p = plots[i], stock = state.vault;
+    $('farmStock').textContent = farmInventory();
+    $('farmHint').textContent = plots.some(q => q.end && q.end <= Date.now()) ? _t('点成熟的作物或鱼池收获') :
+      plots.some(q => !q.end) ? _t('点空闲地块播种或投喂') : plots.length < 6 ? _t('采集废电线，修复下一块地') : _t('离线继续生长，成熟后不会枯萎。');
+    $('farmPlots').innerHTML = Array.from({ length: 6 }, (_, j) => {
+      const q = plots[j], ready = q?.end && q.end <= Date.now(), cell = growthCell(q);
+      const label = q ? crops[q.id].label : _t('废墟');
+      const status = q ? farmTime(q) : j === plots.length ? '🔧 ×' + farmCost(j) : '';
+      const icon = j > plots.length && j === 4 ? '<span class="wreck"></span>' :
+        `<span class="plot-art" style="background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></span>`;
+      return `<div class="farm-spot ${j > plots.length ? 'buried' : ''}"><button id="plot${j}" aria-label="${label} ${status}" class="plot ${q?.id || 'rubble'} ${ready ? 'ripe' : q && !q.end ? 'fallow' : ''}">
+        ${icon}${q?.id === 'neon_eel' && q.end ? '<i class="bubbles"></i>' : ''}
+        <small id="batch${j}" data-cell="${cell}">${status}</small></button></div>`;
+    }).join('');
+    for (let j = 0; j < 6; j++) $('plot' + j).onclick = () => openPlot(j);
+    if (i < 0) return dismissFarm();
+    $('farmSheet').hidden = false;
+    $('farmPlots').inert = true;
+    const panel = $('farmActions'), cost = p ? 0 : farmCost(i);
+    panel.innerHTML = '<button class="pill-btn" id="closeFarm" aria-label="' + _t('关闭') + '">×</button>' +
+      (p?.end ? '<b>' + D.ITEMS[p.id].name + ' ×' + crops[p.id].count + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '</p>' :
+      '<b>' + (cost ? _t('修复并开工') + ' · 🔌 ×' + cost : _t('选择生产项目')) + '</b><p>' +
+      (cost ? _t('探索冒险中采集废电线，再送回仓库。') : _t('玉米可喂鳗鱼，每批消耗一根。')) + '</p>' +
+      Object.entries(crops).map(([id, c]) => `<button class="batch-choice" id="grow-${id}" ${(stock.scrap_wire || 0) < cost || (c.feed && !stock.blue_corn) ? 'disabled' : ''}>
+        <span>${D.ITEMS[id].ico} ${D.ITEMS[id].name} ×${c.count}</span><small>${c.minutes} min</small><b>${c.action}${c.feed ? ' 🌽' : ''}</b></button>`).join(''));
+    $('closeFarm').onclick = dismissFarm;
+    if (!p?.end) for (const id of Object.keys(crops)) $('grow-' + id).onclick = () => {
+      if (plotIndex === i) workPlot(i, id);
+    };
+    else if (p.end <= Date.now()) dismissFarm();
+  }
+
   function setMainMode(m) {
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m;
+    if (farmClock != null) { clearInterval(farmClock); farmClock = null; }
+    $('farmView').style.display = m === 'farm' ? 'flex' : 'none';
+    if (m === 'farm') { plotIndex = -1; drawFarm(); farmClock = setInterval(tickFarm, 1000); }
     $('restaurantView').style.display = m === 'rest' ? 'flex' : 'none';
     restRenderer?.active?.(m === 'rest');
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
     $('btnModeRest').classList.toggle('active', m === 'rest');
-    $('btnModeAR').classList.toggle('active', m === 'ar');
-    $('btnModeMap').classList.toggle('active', m === 'map');
-    $('advView').style.display = m === 'map' ? 'flex' : 'none';
-    $('advBar').style.display = m === 'map' ? 'grid' : 'none';
-    if (m === 'map') adventure.open(); else adventure.close();
+    const field = m === 'hub' || m === 'map';
+    $('btnFarm').classList.toggle('active', m === 'farm');
+    $('btnModeMap').classList.toggle('active', field || m === 'ar');
+    $('advView').style.display = field ? 'flex' : 'none';
+    $('advBar').style.display = field ? 'grid' : 'none';
+    if (field) adventure.open(m === 'hub'); else adventure.close();
     $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
     $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
     if (m === 'ar') {
@@ -5021,8 +5318,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('mainScanPad').onclick = () => runScan();
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
-  $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先打完地图上的这一场')); return; } closeDrawer(); setMainMode('ar'); };
-  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('map'); };
+  $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
+  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('hub'); };
+  $('btnFarm').onclick = () => { closeDrawer(false); setMainMode('farm'); };
   $('btnEditLayout').onclick = () => setBuildMode(true);
   $('btnProbTable').onclick = () => openDrawer('explore');
   $('btnRetryCam').onclick = startCamera;
@@ -5050,7 +5348,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   $('btnReset').onclick = () => {
     if (!confirm(_t('确认重置游戏进度？（本机账户 UID 保留）'))) return;
-    state = defaultState(); restoreExploration(); selectedUid = null; lab = resetLabState();
+    state = defaultState(); restoreExploration(); adventure.restore(); setMainMode('rest'); selectedUid = null; lab = resetLabState();
     saveState(); updateHUD(); renderBag(); renderWorkshop(); toast(_t('已重置游戏进度'));
   };
 
@@ -5441,7 +5739,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const nextState = parsed.state || parsed;
         if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
         state = normalizeExplore(Object.assign(defaultState(), nextState)); rescueFrontItems(state); restoreExploration();
-        adventure.restore(parsed.map);
+        adventure.restore(parsed.map); setMainMode('rest');
         state.seenAt = Date.now();                        // an old file earns nothing for its age
         saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
         toast(_t('已成功导入存档！'));
