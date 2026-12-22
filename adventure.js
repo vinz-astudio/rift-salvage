@@ -82,7 +82,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const turns = p => Math.round(3 * p), times = p => Math.max(1, Math.round(p));
   const SKILLS = {
     torch: { name: _t('火把猛击'), text: p => _t`造成 ${Math.round(20 * p)} 伤害`, go: (b, p) => b.hurt(20 * p) },
-    hands: { name: _t('掌心回气'), text: p => _t`恢复 ${times(p)} 颗心，满心时改为 ${Math.round(12 * p)} 伤害`, go: (b, p) => b.lives < 3 ? b.heal(times(p)) : b.hurt(12 * p) },
+    hands: { name: _t('掌心回气'), text: p => _t`恢复 ${times(p)} 颗心，满心时改为 ${Math.round(12 * p)} 伤害`, go: (b, p) => b.lives < b.maxLives ? b.heal(times(p)) : b.hurt(12 * p) },
     iron_plate: { name: _t('铁板挡击'), text: p => _t`接下来 ${times(p)} 次失误不掉心`, go: (b, p) => { b.guard = Math.max(b.guard, times(p)); } },
     boil_pot: { name: _t('热汤泼洒'), text: p => _t`接下来 ${turns(p)} 次按中各加 9 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
     mortar: { name: _t('研磨破绽'), text: p => _t`接下来 ${turns(p)} 次按中，精准范围变大`, go: (b, p) => { b.open = Math.max(b.open, turns(p)); } },
@@ -121,26 +121,45 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
-  function battle(hits, picked, gear = {}) {
-    const armor = gear.armor || 0, b = {
-      max: hits * RULES.hp, hp: hits * RULES.hp, lives: 3, combo: 0, guard: armor >= 5 ? 3 : armor >= 3 ? 2 : armor >= 1 ? 1 : 0, burn: 0, open: 0, wide: 0, slow: 0, bonus: 3 * (gear.weapon || 0),
+  function battle(hits, picked, gear = {}, equip) {
+    const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+    const b = {
+      max: hits * RULES.hp, hp: hits * RULES.hp, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
+      buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, stats, rng: Math.random,
       skills: picked.map(k => ({ id: k.id, on: k.on, rank: k.rank || 1, count: 0 })),
-      hurt(n) { n = Math.round(n); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { b.lives = Math.min(3, b.lives + n); },
-      speed: () => b.slow ? .65 : 1, arc: () => b.wide ? 1.4 : 1, core: () => b.open ? .7 : .4,
+      hurt(n) { n = Math.round(n); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { b.lives = Math.min(b.maxLives, b.lives + n); },
+      speed: () => (b.slow ? .65 : 1) * (Date.now() < b.debuffUntil ? .7 : 1), arc: () => (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
+      useItem(id) {
+        if (b.hp <= 0 || b.lives <= 0) return { ok: false, kind: id, msg: _t('战斗已经结束'), fledSafe: false };
+        if (id === 'medkit') {
+          if (b.lives >= b.maxLives) return { ok: false, kind: id, msg: _t('心已经是满的'), fledSafe: false };
+          b.heal(1); return { ok: true, kind: id, msg: _t('回复 1 颗心'), fledSafe: false };
+        }
+        if (id === 'stim') { b.buffHits = 4; return { ok: true, kind: id, msg: _t('接下来 4 次命中更强'), fledSafe: false }; }
+        if (id === 'emp_trap') { b.debuffUntil = Date.now() + 5000; return { ok: true, kind: id, msg: _t('敌人减速并更易受伤 5 秒'), fledSafe: false }; }
+        if (id === 'smoke_warp') { b.fledSafe = true; return { ok: true, kind: id, msg: _t('安全撤离'), fledSafe: true }; }
+        return { ok: false, kind: id, msg: _t('不能在战斗中使用'), fledSafe: false };
+      },
       press(hit, sharp) {
         b.dealt = 0; const fired = [];
-        let saved = false;
+        let saved = false, comboMult = 1;
         for (const k of ['slow', 'wide']) if (b[k]) b[k]--;
-        if (!hit) { b.combo = 0; if (b.guard) { b.guard--; saved = true; } else b.lives--; }
+        if (!hit) { b.combo = 0; b.lastCrit = false; if (b.guard) { b.guard--; saved = true; } else b.lives--; }
         else {
           b.combo++; if (b.open) b.open--;
-          b.hurt((sharp ? 15 : 10) + b.bonus); if (b.burn) { b.burn--; b.hurt(9); }
+          comboMult = 1 + Math.min(10, b.combo) * (.1 + (stats.comboDmg || 0));
+          const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
+          let dmg = ((sharp ? 15 : 10) + b.bonus) * comboMult;
+          b.lastCrit = b.rng() < critChance; if (b.lastCrit) dmg *= 1.6;
+          if (b.buffHits > 0) { dmg *= 1.5; b.buffHits--; }
+          if (Date.now() < b.debuffUntil) dmg *= 1.3;
+          b.hurt(dmg); if (b.burn) { b.burn--; b.hurt(9); }
         }
         for (const k of b.skills) {
           const on = TRIGGERS[k.on]; k.count = hit && (sharp || !on.sharp) ? k.count + 1 : 0;
           if (k.count >= on.need && b.hp > 0) { k.count = 0; SKILLS[k.id].go(b, on.power * rankPower(k.rank)); fired.push(k.id); }
         }
-        return { fired, dealt: b.dealt, saved };
+        return { fired, dealt: b.dealt, saved, crit: b.lastCrit, combo: b.combo, comboMult };
       }
     };
     return b;
@@ -228,7 +247,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       s.gold += a.gold; a.loot = {}; a.gold = 0;
       return lines.join(_t('、'));
     }
-    function arrive() {                                                     // walking onto the camp or into the diner also sends the haul
+    // Battle rewards go straight to the warehouse: no manual send-home step.
+    function storeAll() {
+      const a = adv();
+      if (!lootCount() && !a.gold) return '';
+      if (api.storeLoot) { const items = { ...a.loot }, gold = a.gold; a.loot = {}; a.gold = 0; api.storeLoot(items, gold); return ''; }
+      return deliver();
+    }
+    function arrive() {                                                   // walking onto the camp or into the diner also sends the haul
       if (!atHome() && !atCamp()) return;
       const sent = deliver(); if (sent) { cue('loot'); toast(_t('已送回店里：') + sent); }
     }
@@ -350,7 +376,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const base = D.TIERS[level];
       return { ...base, hits: Math.max(2, base.hits + foe.hits), speed: base.speed * foe.speed, arcDeg: base.arcDeg * foe.arc };
     }
-    const slots = () => camp().lv >= 3 ? 3 : 2;
+    const slots = () => 3;
     const hasTool = id => !!SKILLS[id] && api.state().unlockedUtensils.includes(id);
     const rankOf = id => adv().tree?.[id] || 0;
     const owns = id => hasTool(id) && rankOf(id) > 0;                     // a skill is carried once it is learned on the tree
@@ -374,7 +400,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function fight(x, y, foe, level, tInfo) {
       if (fighting) return;
       if (tired(RULES.cost.fight)) return;
-      const mine = adv(), boss = foe === BOSS, b = battle(tInfo.hits, loadout(), api.gear?.());
+      const mine = adv(), boss = foe === BOSS, b = battle(tInfo.hits, loadout(), api.gear?.(), api.state().equip || mine.equip);
       if (boss) {
         b.max = b.hp = bossHealth(level);
         b.guard += 3;
@@ -384,6 +410,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         fighting = false;
         const trip = adv();
         if (trip !== mine) return;                                // the save was replaced during the fight
+        if (!won && b.fledSafe) {                                 // smoke bomb: nothing lost, no step back
+          if (direct && !boss) delete trip.route;
+          api.save(); cue('make');
+          show({ title: _t('安全撤离'), text: _t('烟雾散去，进度与战利品都没有损失。'), keys: [[_t('继续'), close]] });
+          return;
+        }
         if (won) {
           const count = (boss ? 6 : 0) + (pace === 'fast' ? 3 : pace === 'slow' ? 1 : 2) + (!boss && taps >= 6 ? 1 : 0);
           const text = take(Array.from({ length: count }, (_, i) => roll(level, i ? ['meat', 'sea', 'plant', 'season'] : [foe.cat])));
@@ -394,7 +426,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           trip.gold += gold; api.xp(6 + level * 2);
           if (!direct) finishCell(x, y);
           cue('loot');
-          const result = { title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''), text: (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + (gained > 0 ? _t`<br>技能点 +${gained}（行囊里学技能）` : ''), keys: [[_t('继续'), close]] };
+          const result = { title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''), text: (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + (gained > 0 ? _t`<br>技能点 +${gained}（在技能树里学技能）` : ''), keys: [[_t('继续'), close]] };
+          if (!direct || boss) { storeAll(); result.text += '<br>' + _t('战利品已存入仓库'); }
           if (!boss && taps >= 6) result.text += '<br>' + _t('连点奖励 +1');
           if (direct && !boss) completeEvent(result);
           else { api.save(); show(result); }
@@ -615,7 +648,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function retire() {
       delete adv().route;
-      api.save(); close();
+      storeAll(); api.save(); close();
     }
     function completeEvent(result) {
       const route = adv().route;
@@ -625,8 +658,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       result.title += ' · ' + route.index + '/' + route.events.length;
       if (done) {
         delete adv().route;
-        result.text += '<br>' + _t('本趟探索完成');
-        result.keys = [[_t('送回仓库'), sendHome], [_t('收队'), close]];
+        storeAll();
+        result.text += '<br>' + _t('本趟探索完成，战利品已存入仓库');
+        result.keys = [[_t('收队'), close]];
       } else {
         result.keys = [[_t('下一事件'), reveal], [_t('收队'), retire]];
       }
@@ -653,9 +687,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const a = adv(), sta = Math.floor(stamina()), level = api.state().exploreLv;
       const info = $('advInfo'), summary = _t('体力 ') + sta + '/100 · ' + _t('收获 ') + lootCount() + (a.gold ? ' + 🪙' + a.gold : '');
       if (info.textContent !== summary) info.textContent = summary;
-      $('btnCamp').textContent = camp().up ? _t('休息中') : waitLeft() ? minutes(waitLeft()) : _t('扎营');
+      $('btnTrip').textContent = _t('装备');
+      $('btnCamp').textContent = _t('技能树'); $('btnCamp').classList.remove('no-energy');
+      $('btnGoHome').hidden = true;
       if (clockOnly) return;
-      $('btnGoHome').textContent = _t('送回仓库');
       $('raidCost').textContent = '♥ ' + bossHealth(level) + '   ⚡ −' + RULES.cost.fight;
       $('routeAction').textContent = a.route ? _t('继续') + ' ' + (a.route.index + 1) + '/' + a.route.events.length : _t('出发');
       $('missions').hidden = fighting;
@@ -672,12 +707,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     function paintInfo() {
       if (direct) return missionInfo();
-      const a = adv(), sta = Math.floor(stamina()), wait = waitLeft();
+      const a = adv(), sta = Math.floor(stamina());
       $('advInfo').innerHTML = _t`<span class="sta ${sta < RULES.cost.fight ? 'low' : ''}" style="--sta:${sta}%">体力 ${sta}</span><span>${atHome() ? _t('在店门口') : atCamp() ? _t('在营地休息') : w.land(a.x, a.y).name + ' · Lv.' + w.level(a.x, a.y) + _t(' · 离店 ') + Math.round(Math.hypot(a.x, a.y)) + _t(' 格')}</span>` + (lootCount() || a.gold ? _t`<span>收获 ${lootCount()}</span>` : '') + (a.bento.length ? _t`<span>便当 ${a.bento.length}</span>` : '');
-      $('btnCamp').textContent = camp().up ? atCamp() ? _t('收起营地') : _t('营地在别处') : wait ? _t('扎营 ') + minutes(wait) : _t('扎营');
-      $('btnCamp').classList.toggle('no-energy', camp().up ? !atCamp() : !!wait || atHome());
-      $('btnGoHome').textContent = atHome() && camp().up ? _t('去营地') : _t('回店里');
-      $('btnGoHome').classList.toggle('no-energy', atHome() && !camp().up);
+      $('btnTrip').textContent = _t('装备');
+      $('btnCamp').textContent = _t('技能树'); $('btnCamp').classList.remove('no-energy');
+      $('btnGoHome').hidden = true;
     }
     function paint() {
       paintInfo();
@@ -688,7 +722,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       api.hud();
     }
-    const canSwitch = () => (atHome() || atCamp()) && !fighting;
+    const canSwitch = () => !fighting;
     function setSkill(i, id, on) {
       const list = adv().skills;
       if (!canSwitch() || i >= slots() || (id && (!owns(id) || !TRIGGERS[on]))) return;
@@ -696,7 +730,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       list[i] = id ? { id, on } : null; api.save();
     }
     const skillRows = () => [0, 1, 2].map(i => {
-      if (i >= slots()) return _t('<div class="card-row skill-slot"><span class="rec-desc">第 3 格：营地科技 3 级开放</span></div>');
       const k = adv().skills[i], id = k && owns(k.id) ? k.id : '', on = k?.on || 'combo3', off = canSwitch() ? '' : 'disabled';
       const tool = u => D.UTENSILS.find(n => n.id === u);
       const why = u => owns(u) ? '' : hasTool(u) ? _t('（未学会）') : _t`（需要${tool(u).name}）`;
@@ -720,33 +753,101 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="skill-tree">${cols}</div>
         <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${tool(id)?.ico || ''} ${SKILLS[id].name} · ${BRANCHES[n.col]}</div><div class="rec-desc">${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`;
     }
-    function renderTrip(pane) {
+    // ---- equipment and quick-use belt
+    const gearBag = () => adv().gearInv, belt = () => adv().combatInv;
+    const STAT_NAMES = { dmg: _t('伤害'), arc: _t('判定范围'), crit: _t('暴击'), guard: _t('护盾'), lives: _t('生命'), comboDmg: _t('连击加成'), petDmg: _t('伴物伤害') };
+    const statLine = it => Object.keys(STAT_NAMES).filter(k => it[k]).map(k => STAT_NAMES[k] + ' +' + (Number.isInteger(it[k]) ? it[k] : Math.round(it[k] * 100) + '%')).join(' · ') || '—';
+    // Take `need` units of materials from the warehouse: { itemId: n } exactly, or { cat: n } from the lowest tiers up.
+    function vaultTake(need, dry) {
+      const v = api.state().vault, plan = {};
+      for (const [k, n] of Object.entries(need)) {
+        if (D.ITEMS[k]) { if ((v[k] || 0) < n) return null; plan[k] = (plan[k] || 0) + n; continue; }
+        let left = n;
+        for (const id of Object.keys(v).filter(i => D.ITEMS[i]?.cat === k && v[i] > 0).sort((p, q) => D.ITEMS[p].tier - D.ITEMS[q].tier)) {
+          const t = Math.min(left, v[id] - (plan[id] || 0)); if (t > 0) { plan[id] = (plan[id] || 0) + t; left -= t; }
+          if (!left) break;
+        }
+        if (left) return null;
+      }
+      if (!dry) for (const [id, n] of Object.entries(plan)) { v[id] -= n; if (!v[id]) delete v[id]; }
+      return plan;
+    }
+    function craftEquip(id) {
+      const it = D.EQUIP_ITEMS[id], s = api.state();
+      if (!it || s.gold < it.craftCost.gold || !vaultTake(it.craftCost.items, true)) return false;
+      vaultTake(it.craftCost.items); s.gold -= it.craftCost.gold; gearBag()[id] = (gearBag()[id] || 0) + 1; api.save(); cue('make');
+      return true;
+    }
+    function equipItem(id) {
+      const it = D.EQUIP_ITEMS[id], eq = adv().equip;
+      if (!it || fighting || !gearBag()[id]) return false;
+      const old = eq[it.slot]; if (old) gearBag()[old] = (gearBag()[old] || 0) + 1;
+      if (!--gearBag()[id]) delete gearBag()[id];
+      eq[it.slot] = id; api.save(); cue('upgrade'); return true;
+    }
+    function unequipSlot(slot) {
+      const eq = adv().equip, id = eq[slot];
+      if (!id || fighting) return false;
+      delete eq[slot]; gearBag()[id] = (gearBag()[id] || 0) + 1; api.save(); return true;
+    }
+    function buyCombat(id) {
+      const it = D.COMBAT_ITEMS[id], s = api.state();
+      if (!it || s.gold < it.goldCost) return false;
+      s.gold -= it.goldCost; belt()[id] = (belt()[id] || 0) + 1; api.save(); cue('make'); return true;
+    }
+    function craftCombat(id) {
+      const it = D.COMBAT_ITEMS[id];
+      if (!it || !vaultTake(it.craftCost, true)) return false;
+      vaultTake(it.craftCost); belt()[id] = (belt()[id] || 0) + 1; api.save(); cue('make'); return true;
+    }
+    // Uses one quick item. In a battle the battle decides; outside only the medkit works (+25 stamina).
+    function useCombatItem(id, b) {
+      if (!D.COMBAT_ITEMS[id]) return { ok: false, kind: id, msg: _t('没有这个道具'), fledSafe: false };
+      if (!(belt()[id] > 0)) return { ok: false, kind: id, msg: _t('库存不足'), fledSafe: false };
+      let r;
+      if (b) r = b.useItem(id);
+      else if (id === 'medkit') {
+        if (stamina() >= RULES.stamina - 1) r = { ok: false, kind: id, msg: _t('体力是满的，先留着'), fledSafe: false };
+        else { adv().sta = Math.min(RULES.stamina, adv().sta + 25); r = { ok: true, kind: id, msg: _t('体力 +25'), fledSafe: false }; }
+      } else r = { ok: false, kind: id, msg: _t('只能在战斗中使用'), fledSafe: false };
+      if (r.ok) { belt()[id]--; api.save(); }
+      return r;
+    }
+    function renderEquip(pane) {
       sync(); path = [];
-      const s = api.state(), a = adv(), sta = Math.floor(stamina()), c = tech(), next = CAMPS[camp().lv], left = boxesLeft(), full = a.bento.length >= RULES.bag;
-      const rows = Object.entries(a.loot).sort((m, n) => D.ITEMS[n[0]].tier - D.ITEMS[m[0]].tier), again = f => () => { f(); renderTrip(pane); paint(); };
-      pane.innerHTML = _t`<div class="account-card highlight"><b>体力 ${sta} / ${RULES.stamina}</b><br><small>${atHome() ? _t('在店里休息') : atCamp() ? _t('在营地休息') : _t('在路上，恢复很慢')}，从零到满约 ${minutes(fullMin() * 60000)}。垂钓 −${jobs.fish.cost}，战斗 −${RULES.cost.fight}，采集 −${RULES.cost.junk}，撬锁 −${RULES.cost.ruin}。</small></div>
-        <h3 class="trip-head">便当 ${a.bento.length} / ${RULES.bag}</h3>
-        <div class="card-list">${a.bento.map((b, i) => _t`<div class="card-row"><span class="game-sprite bento"></span><div class="rec-info"><div class="rec-title">${b.name}</div><div class="rec-desc">体力 +${b.heal}</div></div><button class="pill-btn amber" data-eat="${i}">吃</button></div>`).join('') || _t('<p class="exp-note">行囊里没有便当。</p>')}</div>
-        <h3 class="trip-head">${atHome() ? _t('从店里装便当') : _t('从店里传送便当')}</h3>
-        <p class="exp-note">${atHome() ? _t('会用掉仓库食材。') : atCamp() ? _t`今天还能传送 ${left} 份，会用掉仓库食材。` : _t('在店里或营地才能装便当。')}</p>
-        ${left ? `<div class="card-list">${s.dishes.map((d, i) => _t`<div class="card-row"><div class="rec-info"><div class="rec-title">${d.name}</div><div class="rec-desc">体力 +${healOf(d)} · 食材够 ${portionsLeft(d)} 份</div></div><button class="pill-btn" data-pack="${i}" ${full || !portionsLeft(d) ? 'disabled' : ''}>装一份</button></div>`).join('') || _t('<p class="exp-note">还没有研发菜肴。</p>')}</div>` : ''}
-        ${treeHtml()}
-        <h3 class="trip-head">出战技能</h3>
-        <p class="exp-note">${canSwitch() ? _t('从学会的技能里选。触发条件越难，效果越强。') : _t('在店里或营地才能更换。')}</p>
-        <div class="card-list">${skillRows()}</div>
-        <h3 class="trip-head">营地科技 ${camp().lv} 级</h3>
-        <div class="card-row"><span class="game-sprite advcamp" style="--pos:${campArt() * 100 / 3}% 0"></span><div class="rec-info"><div class="rec-desc">${c.rest} 分钟恢复全部体力<br>收起后 ${c.wait} 分钟可再展开<br>每天传送 ${c.boxes} 份便当${camp().lv < 3 ? _t('<br>3 级开放第 3 个技能格') : ''}</div>${next ? _t`<div class="rec-desc">下一级：${next.rest} 分钟 · ${next.wait} 分钟 · ${next.boxes} 份</div>` : ''}</div>${next ? _t`<button class="pill-btn amber" id="btnCampUp" ${s.gold < next.cost ? 'disabled' : ''}>升级<br>${next.cost} 金币</button>` : _t('<b>已满级</b>')}</div>
-        <h3 class="trip-head">身上的收获 ${lootCount()}${a.gold ? _t(' · 金币 ') + a.gold : ''}</h3>
-        <p class="exp-note">扎营或点送回仓库。打输会丢掉约三成灰、青、蓝素材。</p>
-        <div class="card-list">${rows.map(([id, n]) => `<div class="card-row"><div class="rec-ico">${D.ITEMS[id].ico}</div><div class="rec-info"><div class="rec-title">${D.ITEMS[id].name} ×${n}</div><div class="rec-desc" style="color:${D.TIERS[D.ITEMS[id].tier].color}">${D.TIERS[D.ITEMS[id].tier].name}</div></div></div>`).join('')}</div>`;
-      pane.querySelectorAll('[data-eat]').forEach(b => { b.onclick = again(() => { if (!fighting) eat(Number(b.dataset.eat)); }); });
-      pane.querySelectorAll('[data-pack]').forEach(b => { b.onclick = again(() => packBox(s.dishes[Number(b.dataset.pack)])); });
+      const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}), again = f => () => { const y = pane.scrollTop; f(); renderEquip(pane); pane.scrollTop = y; paint(); };
+      const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = D.EQUIP_ITEMS[a.equip[sl.id]];
+        return `<button class="pill-btn ${it ? 'amber' : ''}" data-unequip="${sl.id}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0"><span style="font-size:20px">${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
+      const owned = Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0);
+      const ownedHtml = owned.map(id => { const it = D.EQUIP_ITEMS[id], sl = D.EQUIP_SLOTS.find(q => q.id === it.slot);
+        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div></div><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button></div>`; }).join('') || `<p class="exp-note">${_t('还没有可穿戴的装备，先在下面制作。')}</p>`;
+      const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
+        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name}</div><div class="rec-desc">${statLine(it)}<br>${it.desc}<br>🪙${it.craftCost.gold} · ${mats}</div></div><button class="pill-btn" data-craft="${it.id}" ${ok ? '' : 'disabled'}>${_t('制作')}</button></div>`; }).join('');
+      const beltHtml = Object.values(D.COMBAT_ITEMS).map(it => { const mats = Object.entries(it.craftCost).map(([c, n]) => CATS[c] + '×' + n).join(_t('、'));
+        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${belt()[it.id] || 0}</div><div class="rec-desc">${it.desc}<br>🪙${it.goldCost} · ${mats}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn" data-buy="${it.id}" ${s.gold < it.goldCost ? 'disabled' : ''}>${_t('购买')}</button><button class="pill-btn" data-ccraft="${it.id}" ${vaultTake(it.craftCost, true) ? '' : 'disabled'}>${_t('制作')}</button>${it.id === 'medkit' ? `<button class="pill-btn amber" data-use="${it.id}" ${belt()[it.id] > 0 && !fighting ? '' : 'disabled'}>${_t('使用')}</button>` : ''}</div></div>`; }).join('');
+      pane.innerHTML = `<div class="account-card highlight"><b>${_t('体力')} ${Math.floor(stamina())} / ${RULES.stamina}</b><br><small>${statLine(stats)}</small></div>
+        <h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点已装备的格子可以卸下。')}</p>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${slotsHtml}</div>
+        <h3 class="trip-head">${_t('持有的装备')}</h3><div class="card-list">${ownedHtml}</div>
+        <h3 class="trip-head">${_t('制作装备')}</h3><div class="card-list">${craftHtml}</div>
+        <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="card-list">${beltHtml}</div>`;
+      pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = again(() => unequipSlot(b.dataset.unequip)); });
+      pane.querySelectorAll('[data-equip]').forEach(b => { b.onclick = again(() => equipItem(b.dataset.equip)); });
+      pane.querySelectorAll('[data-craft]').forEach(b => { b.onclick = again(() => craftEquip(b.dataset.craft)); });
+      pane.querySelectorAll('[data-buy]').forEach(b => { b.onclick = again(() => buyCombat(b.dataset.buy)); });
+      pane.querySelectorAll('[data-ccraft]').forEach(b => { b.onclick = again(() => craftCombat(b.dataset.ccraft)); });
+      pane.querySelectorAll('[data-use]').forEach(b => { b.onclick = again(() => { const r = useCombatItem(b.dataset.use); toast(r.msg); }); });
+    }
+    const renderTrip = renderEquip;
+    function renderSkillTree(pane) {
+      sync(); path = [];
+      const again = f => () => { f(); renderSkillTree(pane); paint(); };
+      pane.innerHTML = `${treeHtml()}<h3 class="trip-head">${_t('出战技能')}</h3><p class="exp-note">${_t('从学会的技能里选。触发条件越难，效果越强。')}</p><div class="card-list">${skillRows()}</div>`;
       const slot = i => adv().skills[i] || { on: 'combo3' };
       pane.querySelectorAll('[data-skill]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.skill); setSkill(i, b.value, slot(i).on); }); });
       pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.trigger); setSkill(i, slot(i).id, b.value); }); });
-      if (next) $('btnCampUp').onclick = again(upgradeCamp);
-      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; const y = pane.scrollTop; renderTrip(pane); pane.scrollTop = y; }; });
-      if ($('btnLearn')) $('btnLearn').onclick = () => { const y = pane.scrollTop; if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); renderTrip(pane); pane.scrollTop = y; paint(); };
+      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; const y = pane.scrollTop; renderSkillTree(pane); pane.scrollTop = y; }; });
+      if ($('btnLearn')) $('btnLearn').onclick = () => { const y = pane.scrollTop; if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); renderSkillTree(pane); pane.scrollTop = y; paint(); };
     }
 
     // ---- hands
@@ -768,18 +869,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const settled = () => { if (fighting) { toast(_t('先打完这一场')); return false; } if (step) { step = null; look(); arrive(); } path = []; api.closeWindow(); return true; };
     $('btnCamp').onclick = () => {
       if (!settled()) return;
-      if (direct) return camp().up ? rest() : pitch();
-      if (camp().up) {
-        if (!atCamp()) { toast(_t('营地留在离店 ') + Math.round(Math.hypot(camp().x, camp().y)) + _t(' 格的地方')); return; }
-        show({ title: _t('收起营地带走？'), text: _t`收起后 ${tech().wait} 分钟才能再展开。也可以留在这里，以后从店里直接回来。`, keys: [[_t('收起'), fold], [_t('留着'), close]] });
-      } else if (atHome()) toast(_t('店门口不用扎营，在店里就能休息')); else pitch();
+      api.openSkills?.();
     };
-    $('btnGoHome').onclick = () => {
-      if (direct) return sendHome();
-      if (!settled()) return;
-      if (atHome()) { if (camp().up) travel(camp().x, camp().y); else toast(_t('你就在店门口')); return; }
-      show({ title: _t('现在回店里？'), text: _t('身上的收获会全部送回。') + (camp().up ? _t('营地留在原地，可以从店里直接回去。') : _t('没有营地留在外面，下次要从店门口走起。')), keys: [[_t('回店里'), () => travel(0, 0)], [_t('再走走'), close]] });
-    };
+    $('btnGoHome').onclick = () => { if (!direct && settled()) { if (atHome()) toast(_t('你就在店门口')); else travel(0, 0); } };
     $('btnCentre').onclick = () => { pan = { x: 0, y: 0 }; };
     document.addEventListener('visibilitychange', () => { if (document.hidden && lit) saveMap(true); });
 
@@ -800,7 +892,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderTrip, busy: () => fighting,
+      renderTrip, renderEquip, renderSkillTree, useCombatItem, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
@@ -808,10 +900,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} }
         seedNow = null; lit = null; step = null;
       },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf, craftEquip, equipItem, unequipSlot, buyCombat, craftCombat }
     };
   }
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0 });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
   function normalize(a) {
     if (!a || !Number.isInteger(a.seed)) return fresh();
     const base = fresh(), n = { ...base, ...a }, obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -821,6 +913,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const k of ['done', 'loot']) if (!obj(n[k])) n[k] = {};
     for (const k of ['gold', 'sta', 'staAt']) if (!Number.isFinite(n[k])) n[k] = base[k];
     if (!Array.isArray(n.bento)) n.bento = [];
+    const RD = global.RIFT_DATA, counts = (v, ok) => Object.fromEntries(Object.entries(obj(v) ? v : {}).filter(([k, c]) => ok(k) && Number.isFinite(c) && c > 0).map(([k, c]) => [k, Math.trunc(c)]));
+    n.equip = Object.fromEntries(Object.entries(obj(n.equip) ? n.equip : {}).filter(([slot, id]) => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[id]?.slot === slot));
+    n.gearInv = counts(n.gearInv, k => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[k]);
+    n.combatInv = obj(a.combatInv) ? { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0, ...counts(a.combatInv, k => !RD?.COMBAT_ITEMS || RD.COMBAT_ITEMS[k]) } : base.combatInv;
     n.camp = { ...base.camp, ...(obj(n.camp) ? n.camp : {}) }; n.camp.lv = Math.min(CAMPS.length, Math.max(1, Math.trunc(n.camp.lv) || 1));
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
     n.skills = [0, 1, 2].map(i => { const k = (Array.isArray(n.skills) ? n.skills : base.skills)[i]; return k && SKILLS[k.id] && TRIGGERS[k.on] ? { id: k.id, on: k.on } : null; });

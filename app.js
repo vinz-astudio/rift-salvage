@@ -110,6 +110,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       lastAutoLog: ''
     },
     adv: window.RIFT_ADVENTURE.fresh(),   // map adventure: seed, place, trip
+    equip: {},
+    ownedEquip: [],
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: MAX_ENERGY,
     regenLeft: REGEN_SEC
@@ -290,6 +292,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!a || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
     save.boxGold = Math.max(0, Math.floor(save.boxGold || 0));
+    if (!save.equip || typeof save.equip !== 'object') save.equip = {};
+    if (!Array.isArray(save.ownedEquip)) save.ownedEquip = [];
     return save;
   }
 
@@ -1559,7 +1563,53 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // The face rides on the pointer tip (146 of 360 from the centre) and always looks upright.
     $('capFace').style.transform = `translate(${(146 * Math.sin(r) / 3.6).toFixed(3)}%,${(146 * (1 - Math.cos(r)) / 3.6).toFixed(3)}%)`;
   }
-  const FACE = { calm: 'M174 39 Q180 45 186 39', glad: 'M172 37 Q180 50 188 37 Z', sad: 'M174 44 Q180 37 186 44' };
+  const FACE = {
+    calm: 'M174 39 Q180 45 186 39',
+    glad: 'M172 37 Q180 50 188 37 Z',
+    sad: 'M174 44 Q180 37 186 44',
+    fierce: 'M171 39 Q180 51 189 37 Z',
+    awkward: 'M173 42 Q176 38 180 42 Q184 46 187 42',
+    weak: 'M174 43 L186 42'
+  };
+  const BROWS = {
+    calm: '',
+    fierce: 'M169 25 L176 28 M191 25 L184 28',
+    awkward: 'M169 27 L176 24 M191 27 L184 24',
+    weak: 'M169 28 Q173 25 176 27 M191 28 Q187 25 184 27'
+  };
+  function setFaceExpr(expr) {
+    const m = $('capMouth'), b = $('capBrows'), sw = $('capSweat'), pt = $('capPoint');
+    if (m) m.setAttribute('d', FACE[expr] || FACE.calm);
+    if (b) b.setAttribute('d', BROWS[expr] || '');
+    if (sw) sw.setAttribute('opacity', expr === 'awkward' ? '1' : '0');
+    if (pt && expr === 'weak') pt.setAttribute('fill', '#ffe5e0');
+  }
+  function defaultFaceExpr() {
+    const b = activeTarget?.battle;
+    const lives = b ? b.lives : Math.ceil(capStab / 34);
+    if (lives <= 1) return 'weak';
+    if (capCombo >= 5) return 'fierce';
+    return 'calm';
+  }
+  let ringBannerTimer = null;
+  function showRingBanner(text, color = '#ffe066') {
+    const el = $('ringBanner');
+    if (!el) return;
+    el.textContent = text;
+    el.style.borderColor = color;
+    el.hidden = false;
+    clearTimeout(ringBannerTimer);
+    ringBannerTimer = setTimeout(() => { if ($('ringBanner')) $('ringBanner').hidden = true; }, 1400);
+  }
+  function triggerArenaVfx(kind = 'atk') {
+    const vfx = $('arenaVfx');
+    if (vfx) {
+      vfx.className = 'arena-vfx';
+      void vfx.offsetWidth;
+      vfx.className = 'arena-vfx ' + kind;
+    }
+    window.BistroAudio.skillFx?.(kind);
+  }
   const bossPhase = b => b.hp * 3 > b.max * 2 ? 1 : b.hp * 3 > b.max ? 2 : 3;
   function paintArena() {
     const { battle: b, boss, rush } = activeTarget;
@@ -1569,10 +1619,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('enemyFill').style.width = b.hp * 100 / b.max + '%';
     $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')][phase - 1] : _t('遭遇战');
     const hand = rightBonus() ? ' ▶' : '◀ ';
-    $('arenaCombo').textContent = rush ? '×' + rush.taps : (rightBonus() ? '' : hand) + _t('连击 ') + capCombo + (rightBonus() ? hand : '');
+    const cb = $('arenaCombo');
+    const bonusPct = Math.min(100, capCombo * 10);
+    cb.textContent = rush ? '×' + rush.taps : (rightBonus() ? '' : hand) + (capCombo > 0 ? _t`连击 ×${capCombo} (+${bonusPct}%)` : _t('连击 0')) + (rightBonus() ? hand : '');
+    cb.className = capCombo >= 8 ? 'combo-t4' : capCombo >= 5 ? 'combo-t3' : capCombo >= 3 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
     if (!rush) showHandBonus();
     const scene = $('arenaScene');
-    if (+scene.dataset.phase !== (boss ? phase : 1)) scene.dataset.phase = boss ? phase : 1;
+    if (+scene.dataset.phase !== (boss ? phase : 1)) {
+      scene.dataset.phase = boss ? phase : 1;
+      if (boss && phase > 1) showRingBanner(phase === 2 ? _t('🔥 二阶 · 过热！') : _t('⚡ 三阶 · 狂暴！'), '#ff7849');
+    }
   }
   function paintScore() {
     const t = activeTarget.tInfo, b = activeTarget.battle, lives = b ? b.lives : Math.ceil(capStab / 34);
@@ -1659,6 +1715,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const tip = el.querySelector('small');
       if (tip) tip.textContent = on ? _t('方位 +5') : side ? 'R' : 'L';
     }
+    if (activeTarget?.arena) {
+      const col = right ? '#ff7849' : '#3ce8ff';
+      const arcEl = $('capArc'), ringEl = $('captureRing');
+      if (arcEl && arcEl.getAttribute?.('stroke') !== col) arcEl.setAttribute('stroke', col);
+      if (ringEl) ringEl.style?.setProperty?.('--rc', col);
+    }
   }
   function startCapture(target) {
     perfect=true;
@@ -1672,7 +1734,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = target.tInfo;
 
     captureStage().innerHTML = `
-      ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div></div>` : ''}
+      ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div><div class="arena-vfx" id="arenaVfx"></div></div>` : ''}
       <div class="capture-wrap ${target.arena ? 'arena' : ''}" style="--rc:${t.color}">
         <div class="cap-stats">
           <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : (t.name + _t('素材 · ') + target.def.shape.length + _t(' 格'))}</span>
@@ -1692,20 +1754,46 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>
-          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}<div class="ring-banner" id="ringBanner" hidden></div></div>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
-            <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
+            <path id="capSweat" d="M196 22 Q199 28 196 31 Q193 28 196 22 Z" fill="#63d9ff" stroke="#366b8a" stroke-width="1" opacity="0"/></svg>
         </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
         ${target.arena ? '<div class="arena-keys">' : ''}
         <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
-        ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button></div>' : ''}
+        ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button></div><div class="combat-belt" id="combatBelt"></div>' : ''}
       </div>
     `;
     ringKey = null;
     paintRing(); paintPace(); paintScore();
-    $('capMouth').setAttribute('d', FACE.calm);
+    setFaceExpr(defaultFaceExpr());
+    function paintBelt() {
+      const belt = $('combatBelt');
+      if (!belt || !D.COMBAT_ITEMS) return;
+      const inv = state.adv?.combatInv || {};
+      belt.innerHTML = Object.values(D.COMBAT_ITEMS).map(it => {
+        const cnt = inv[it.id] || 0;
+        return `<button class="belt-btn" data-belt="${it.id}" ${cnt > 0 ? '' : 'disabled'} title="${it.desc}"><b>${it.ico}</b><span>${it.name}</span><small>×${cnt}</small></button>`;
+      }).join('');
+      belt.querySelectorAll('[data-belt]').forEach(btn => {
+        btn.onclick = () => {
+          if (!activeTarget?.battle || activeTarget.rush) return;
+          const res = adventure.useCombatItem?.(btn.dataset.belt, activeTarget.battle);
+          if (!res?.ok) { toast(res?.msg || _t('道具不足')); return; }
+          triggerArenaVfx(res.kind || 'buff');
+          showRingBanner(res.msg, res.kind === 'debuff' ? '#57d8dc' : '#9ef0aa');
+          paintBelt(); paintScore(); paintRing();
+          if (res.fledSafe && activeTarget.finish) {
+            toast(_t('安全撤离，未损失任何战利品！'));
+            activeTarget.finish(false, 'normal', activeTarget.taps || 0, true);
+          }
+        };
+      });
+    }
+    if (target.arena) paintBelt();
     function bindKey(id, right) {
       const button = $(id), fire = () => {
         if (activeTarget === target && !document.hidden && mainMode === origin &&
@@ -1761,7 +1849,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             return;
           }
           $('capPoint').setAttribute('fill', '#fff');
-          $('capMouth').setAttribute('d', FACE.calm);
+          setFaceExpr(defaultFaceExpr());
           paintRing();
         }
         capRaf = requestAnimationFrame(loop);
@@ -1795,7 +1883,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
     $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff8d7d');
-    $('capMouth').setAttribute('d', hit ? FACE.glad : FACE.sad);
+    setFaceExpr(hit ? 'glad' : 'awkward');
     if (hit) {
       const crit = !activeTarget.job && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
@@ -1804,6 +1892,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
         $('capPoint').setAttribute('fill', '#ffe066');
+        setFaceExpr('fierce');
         const badge = document.createElement('div');
         badge.className = 'crit-flash';
         badge.textContent = activeTarget.enemy ? _t('⚡ 暴击！连击 ×2') : _t('⚡ 暴击！+2★');
@@ -1848,10 +1937,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeTarget.boss && bossPhase(b) !== phase) activeTarget.breakNow = true;
     b.fired = r.fired;
     // Only freeze the judged frame. Skill names and damage outlive hit stop.
-    const heavy = sharp || names.length > 0;
+    const isCrit = !!(r.crit || sharp);
+    const heavy = isCrit || names.length > 0;
     capHoldUntil = performance.now() + (heavy ? 72 : 48);
-    $('capPoint').setAttribute('fill', !hit ? '#ff8d7d' : sharp ? '#ffe066' : '#98ffae');
-    $('capMouth').setAttribute('d', hit ? FACE.glad : FACE.sad);
+    $('capPoint').setAttribute('fill', !hit ? '#ff8d7d' : isCrit ? '#ffe066' : '#98ffae');
+    setFaceExpr(!hit ? 'awkward' : isCrit ? 'fierce' : 'glad');
     if (hit) {
       capTravel = 0; capHits++; capCombo++;
       // Overheat turns in pairs. In frenzy the direction can change on each strike.
@@ -1860,13 +1950,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const gap = activeTarget.boss ? 92 + Math.random() * 70 : 74 + Math.random() * 68;
       capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - captureSpan()) + 360) % 360;
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
+    if (names.length && activeTarget.arena) {
+      showRingBanner('⚡ ' + names.join(' + ') + _t('！'), '#ffe066');
+      triggerArenaVfx(isCrit ? 'crit' : 'atk');
+    } else if (r.crit && activeTarget.arena) {
+      triggerArenaVfx('crit');
+    }
     const pop = document.createElement('div');
-    pop.className = 'hit-pop' + (names.length ? ' skill' : sharp ? ' sharp' : hit ? '' : ' miss');
-    pop.innerHTML = (names.length ? names.join(' + ') + '<br>' : sharp ? _t('精准 ') : '') + (hit && capCombo > 1 ? '×' + capCombo + '  ' : '') + (hit ? '−' + r.dealt : r.saved ? _t('挡住了') : _t('失误'));
+    pop.className = 'hit-pop' + (names.length ? ' skill' : isCrit ? ' sharp' : hit ? '' : ' miss');
+    pop.innerHTML = (r.crit ? _t('💥 暴击！') : sharp ? _t('精准 ') : '') + (hit && capCombo > 1 ? '×' + capCombo + '  ' : '') + (hit ? '−' + r.dealt : r.saved ? _t('挡住了') : _t('失误'));
     $('captureRing').appendChild(pop); setTimeout(() => pop.remove(), 540);
     if (hit) recoil(heavy);
     if (hit) window.BistroAudio.strike(capCombo, heavy);
-    cue(names.length ? 'upgrade' : hit ? sharp ? 'loot' : 'hit' : 'miss'); impact(names.length ? [30, 20, 60] : hit ? sharp ? 35 : 22 : [35, 25, 35], !hit || heavy);
+    cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss'); impact(names.length ? [30, 20, 60] : hit ? isCrit ? 35 : 22 : [35, 25, 35], !hit || heavy);
     paintPace(); paintScore();
   }
 
@@ -5120,16 +5216,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
-    closeWindow: () => closeDrawer(false), openTrip: () => openDrawer('trip'),
+    closeWindow: () => closeDrawer(false), openTrip: () => openDrawer('trip'), openSkills: () => openDrawer('skills'),
+    storeLoot: (lootMap, gold = 0) => {
+      if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
+      if (gold) state.gold += gold;
+      for (const [id, n] of Object.entries(lootMap || {})) if (n > 0) state.vault[id] = (state.vault[id] || 0) + n;
+      saveState(); updateHUD();
+    },
     icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (['capture', 'burst'].includes(mode)) { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
-      startCapture({ ...target, stage: 'advStage', finish(won, pace, taps = 0) {
+      startCapture({ ...target, stage: 'advStage', finish(won, pace, taps = 0, fledSafe = false) {
         cancelAnimationFrame(capRaf);
         $('advStage').innerHTML = '';
         mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad);
-        done(won, pace, target.battle?.fired || [], taps);
+        done(won, pace, target.battle?.fired || [], taps, fledSafe);
       } });
       return true;
     }
@@ -5268,14 +5370,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // One key per window: it opens, switches and, pressed again, closes.
-  const WINDOWS = { rest: ['btnRest', _t('经营')], bag: ['btnBag', _t('收纳')], shop: ['btnShop', _t('工坊')], lab: ['btnLab', _t('实验')], codex: ['btnCodex', _t('图鉴')], daily: ['btnDaily', _t('每日')], trip: ['btnTrip', _t('行囊')] };
+  const WINDOWS = { rest: ['btnRest', _t('经营')], bag: ['btnBag', _t('收纳')], shop: ['btnShop', _t('工坊')], lab: ['btnLab', _t('实验')], codex: ['btnCodex', _t('图鉴')], daily: ['btnDaily', _t('每日')], trip: ['btnTrip', _t('装备')], skills: ['btnCamp', _t('技能树')] };
   let openWindow = null;
   function markWindow(tab) {
     openWindow = tab;
     $('app').classList.toggle('has-window', !!tab);
     for (const [key, [id]] of Object.entries(WINDOWS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
   }
-  function openDrawer(tab = 'bag') { $('drawer').classList.add('open'); switchTab(tab); }
+  function openDrawer(tab = 'bag') { if (adventure?.busy?.() && (tab === 'skills' || tab === 'trip')) { toast(_t('先打完这一场')); return; } $('drawer').classList.add('open'); switchTab(tab); }
   function closeDrawer(resume = true) {
     stopHeating();
     $('drawer').classList.remove('open');
@@ -5302,8 +5404,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('tabCodex').style.display = tab === 'codex' ? 'block' : 'none';
     $('tabDaily').style.display = tab === 'daily' ? 'block' : 'none';
     $('tabTrip').style.display = tab === 'trip' ? 'block' : 'none';
+    if ($('tabSkills')) $('tabSkills').style.display = tab === 'skills' ? 'block' : 'none';
     $('tabExplore').style.display = tab === 'explore' ? 'block' : 'none';
-    if (tab === 'trip') adventure.renderTrip($('tabTrip'));
+    if (tab === 'trip') (adventure.renderEquip || adventure.renderTrip)($('tabTrip'));
+    if (tab === 'skills' && $('tabSkills')) adventure.renderSkillTree?.($('tabSkills'));
     if (tab === 'bag') renderBag();
     if (tab === 'rest') renderRestaurant();
     if (tab === 'shop') renderWorkshop();

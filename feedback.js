@@ -112,6 +112,30 @@ window.BistroAudio = (() => {
     osc.connect(amp); amp.connect(fx);
     osc.start(now); osc.stop(end);
   }
+  // Rich synthesized skill SFX + haptic pattern for skill activations, crits, buffs, debuffs & safe escape.
+  function skillFx(kind = 'atk') {
+    if (prefs.vibration && navigator.vibrate) {
+      const pat = kind === 'buff' ? [18, 20, 18] : (kind === 'debuff' || kind === 'escape') ? [40, 20, 40] : [28, 25, 60];
+      try { navigator.vibrate(pat); } catch {}
+    }
+    if (!ctx || !prefs.effects || document.hidden || ctx.state === 'closed') return;
+    const notes = kind === 'buff' ? [67, 71, 74, 79]
+      : kind === 'debuff' ? [72, 66, 58, 49]
+      : kind === 'escape' ? [64, 59, 52]
+      : kind === 'crit' ? [79, 86, 91]
+      : [64, 71, 76, 83];
+    notes.forEach((n, i) => {
+      const osc = ctx.createOscillator(), amp = ctx.createGain();
+      const t = ctx.currentTime + i * .045, end = t + .16;
+      osc.type = kind === 'debuff' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(hz(n), t);
+      amp.gain.setValueAtTime(0, t);
+      amp.gain.linearRampToValueAtTime(.32, t + .01);
+      amp.gain.exponentialRampToValueAtTime(.0001, end);
+      osc.connect(amp); amp.connect(fx);
+      osc.start(t); osc.stop(end);
+    });
+  }
   function cue(name) {
     if (!ctx || !prefs.effects || document.hidden || ctx.state === 'closed') return;
     const tap = name === 'tap';
@@ -277,5 +301,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, strike, impact, settings, tapPad, nativeToggle, enter() { entered = true; unlock(); } };
+  return { cue, strike, skillFx, impact, settings, tapPad, nativeToggle, enter() { entered = true; unlock(); } };
 })();

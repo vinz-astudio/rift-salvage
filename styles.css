@@ -1362,9 +1362,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .arena .cap-line { margin:0; }
 .arena .hit-pop { top:-47%; max-width:100%; font-size:20px; white-space:normal; }
 .arena-keys { display:grid; width:100%; max-width:480px; grid-template-columns:1fr 1fr; gap:10px; }
-.arena-keys .trigger-pad { min-height:clamp(54px,12cqh,86px); font-size:clamp(16px,5vw,22px); letter-spacing:0; padding:0 4px; border-radius:20px; touch-action:none; }
-.arena-keys #triggerPad { --rc:#65d9ce !important; }
-.arena-keys #rightPad { --rc:#ff9362; }
+.arena-keys .trigger-pad { position:relative; overflow:hidden; min-height:clamp(54px,12cqh,86px); font-size:clamp(16px,5vw,22px); letter-spacing:0; padding:0 4px; border-radius:20px; touch-action:none; }
+.arena-keys #triggerPad { --rc:#3ce8ff !important; }
+.arena-keys #rightPad { --rc:#ff7849; }
 .arena-keys .tap-pad input { touch-action:none; }
 .rushing .cap-hand { visibility:hidden; }
 .rushing::after { content:''; position:absolute; inset:0; border-radius:50%; background:conic-gradient(#ffdb5c var(--remaining,100%),#623136 0); mask:radial-gradient(transparent 47%,black 48% 65%,transparent 66%); }
@@ -1377,7 +1377,67 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .arena-keys .trigger-pad small { display:block; margin-top:2px; font-size:12px; letter-spacing:0; }
 .arena .cap-pace { font-variant-numeric:tabular-nums; }
 
-.arena-keys .favored { border-color:#ffdc73; box-shadow:inset 0 -7px #572a2433,inset 0 0 0 2px #fffaca,0 4px #593622; }
+.arena-keys .favored {
+  border-color:#fff3a6;
+  box-shadow:inset 0 -7px #572a2433, inset 0 0 0 2.5px #fffaca, 0 0 18px color-mix(in srgb, var(--rc, #ffe066) 75%, #fff), 0 4px #593622;
+}
+.arena-keys .favored::before {
+  content:''; position:absolute; inset:-40% -20%; pointer-events:none;
+  background:radial-gradient(circle at 25% 35%, #fff9c4cc 0 4px, transparent 5px),
+             radial-gradient(circle at 75% 65%, #fff9c4cc 0 3px, transparent 4px),
+             linear-gradient(110deg, transparent 35%, rgba(255,255,255,0.45) 50%, transparent 65%);
+  animation:fav-shimmer 1.1s linear infinite;
+}
+@keyframes fav-shimmer {
+  0% { transform:translateX(-45%); opacity:.55; }
+  50% { opacity:1; }
+  100% { transform:translateX(45%); opacity:.55; }
+}
+
+/* Dynamic Combo Tiers & Ring Skill Banner */
+.arena-meter strong { color:#94381f; transition:transform .12s ease-out, color .15s ease; }
+.arena-meter strong.combo-t1 { color:#c4511a; font-size:1.12em; }
+.arena-meter strong.combo-t2 { color:#e06800; font-size:1.26em; text-shadow:0 0 8px #ffb64888; }
+.arena-meter strong.combo-t3 { color:#ff3b1f; font-size:1.42em; text-shadow:0 0 12px #ff7b3b, 0 1px 0 #fff8d6; }
+.arena-meter strong.combo-t4 { color:#d61cff; font-size:1.58em; text-shadow:0 0 14px #ffe066, 0 0 6px #ff5ce6; }
+.ring-banner {
+  position:absolute; left:50%; bottom:18%; transform:translateX(-50%);
+  padding:2px 9px; border-radius:999px; background:#2b1822e6; border:2px solid #ffe066;
+  color:#fff6c7; font-size:11px; font-weight:900; white-space:nowrap; pointer-events:none;
+  box-shadow:0 3px 10px #0008; z-index:4;
+}
+.ring-banner[hidden] { display:none; }
+
+/* Monster Skill VFX Overlay */
+.arena-vfx { position:absolute; inset:0; pointer-events:none; z-index:2; opacity:0; }
+.arena-vfx.atk { background:radial-gradient(circle at 50% 34%, rgba(255,230,110,0.85), rgba(255,95,45,0.45) 38%, transparent 66%); animation:vfx-burst .38s ease-out; }
+.arena-vfx.crit { background:radial-gradient(circle at 50% 34%, rgba(255,255,220,0.95), rgba(255,180,40,0.6) 42%, transparent 70%); animation:vfx-burst .42s ease-out; }
+.arena-vfx.buff { background:radial-gradient(circle at 50% 50%, rgba(110,255,190,0.65), rgba(60,232,255,0.28) 45%, transparent 70%); animation:vfx-burst .4s ease-out; }
+.arena-vfx.debuff { background:radial-gradient(circle at 50% 34%, rgba(130,190,255,0.8), rgba(160,90,255,0.45) 42%, transparent 68%); animation:vfx-burst .42s ease-out; }
+@keyframes vfx-burst {
+  0% { opacity:1; transform:scale(0.65); }
+  100% { opacity:0; transform:scale(1.35); }
+}
+
+/* Quick-Use Combat Utility Belt */
+.combat-belt {
+  display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px;
+  width:100%; max-width:480px; margin-top:2px;
+}
+.belt-btn {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  padding:5px 4px; border-radius:12px; border:2px solid #4a2c22;
+  background:#231b26; color:#fff2d6; font-size:11px; font-weight:800; cursor:pointer;
+}
+.belt-btn:disabled { opacity:.4; cursor:not-allowed; }
+.belt-btn b { font-size:14px; line-height:1.1; }
+.belt-btn small { font-size:10px; color:#ffd166; }
+
+/* 10-Slot Equipment Grid */
+.equip-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-bottom:10px; }
+.equip-slot { display:flex; align-items:center; gap:8px; padding:7px 9px; border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,0.05); text-align:left; cursor:pointer; color:var(--text); }
+.equip-slot.equipped { border-color:var(--amber); background:rgba(240,168,75,0.12); }
+.equip-slot.selected { box-shadow:0 0 0 2px #57d8dc; }
 
 /* The floor and the crop atlas use the same portrait composition. */
 .farm-view { container-type:size; isolation:isolate; background:#d9a359 url('./art/greenhouse.png') center / 100% 100% no-repeat; }

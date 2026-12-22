@@ -8,7 +8,7 @@ function boot(db = {}) {
   const get = id => { if (els[id]) return els[id]; const cls = new Set(), on = {}; return els[id] = { on, cls, hidden: false, clientWidth: 360, clientHeight: 600, classList: { contains: k => cls.has(k), toggle: (k, v = !cls.has(k)) => { v ? cls.add(k) : cls.delete(k); }, add: k => cls.add(k), remove: k => cls.delete(k) }, style: {}, dataset: {}, innerHTML: '', querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: (k, f) => { on[k] = f; }, appendChild: noop, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 600 }) }; };
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance: { now: () => ms }, console, Image: class {}, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: f => (frames.set(++raf, f), raf), cancelAnimationFrame: id => frames.delete(id), wall: () => now });
-  vm.runInContext('Date.now = () => wall()', c);
+  vm.runInContext('Date.now = () => wall(); { const real = Math.random; Math.random = () => globalThis.__rnd ?? real(); }', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit, right = false) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20, right); }, rush: pressCapture, get bonus() {return rightBonus()}, edge(right) { judgeCaptureTap(capTargetDeg+1,right); }, get stop() { return capHoldUntil - performance.now(); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
@@ -16,7 +16,7 @@ function boot(db = {}) {
   }
   const run = n => { for (let i = 0; i < n; i++) { ms += 40; now += 40; const list = [...frames.values()]; frames.clear(); list.forEach(f => f(ms)); } };
   const g = c.game;
-  return { g, A: c.window.RIFT_ADVENTURE, T: g.adventure.test, get, db, run, get adv() { return g.state.adv; }, get box() { return els.advStage.innerHTML; },
+  return { g, rnd: v => { c.__rnd = v; }, A: c.window.RIFT_ADVENTURE, T: g.adventure.test, get, db, run, get adv() { return g.state.adv; }, get box() { return els.advStage.innerHTML; },
     fight(hit) { get('advKey0').onclick(); for (let i = 0; i < 12 && g.cap === 'capture'; i++) { g.press(hit); run(5); } } };
 }
 let x = boot(); const { A } = x, near = (w, r, day) => { const out = []; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const t = w.thing(i, j, day); if (t && t.kind !== 'home') out.push(i + ',' + j + t.kind + (t.foe ?? '')); } return out.join(' '); };
@@ -40,7 +40,7 @@ const near1 = (a, b, why) => assert(Math.abs(a - b) < .6, (why || '') + ' ' + a 
 const s = x.g.state; s.vault = { rotten_beef: 7 }; s.dishes = [{ id: 1, name: '牛肉汤', steps: 1, reqLevel: 1, edibleStars: 3, darkStars: 0, materials: { rotten_beef: 2 } }];
 const soup = s.dishes[0]; // A ruin can prepend a new recipe later.
 x.g.mode('map'); assert.equal(x.get('advView').style.display, 'flex'); assert.equal(x.get('restaurantView').style.display, 'none'); assert.equal(x.get('arView').style.display, 'none'); x.run(3);
-x.g.open('trip'); assert(x.get('tabTrip').innerHTML.includes('食材够 3 份')); x.T.packBox(soup); x.T.packBox(soup); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
+x.g.open('trip'); assert(x.get('tabTrip').innerHTML.includes('快捷道具栏')); x.T.packBox(soup); x.T.packBox(soup); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
 x.T.eat(0); assert.equal(x.adv.bento.length, 2, 'a full bar keeps the box'); x.adv.sta = 10; x.T.eat(0); near1(x.adv.sta, 54); assert.equal(x.adv.bento.length, 1); x.adv.sta = 100; x.get('drawer').cls.delete('open');
 
 // Walk: one step per cell, light around, stops when told. A clean seed keeps the way free.
@@ -57,8 +57,8 @@ const food = x.adv.sta, before = s.gold; x.T.tap(3, 0); assert(x.T.card.title.in
 x.get('advKey0').onclick(); assert(x.box.includes('出手')); near1(x.adv.sta, food - 12, 'a fight tires'); assert(x.g.adventure.busy()); x.get('btnModeAR').onclick(); assert.equal(x.get('arView').style.display, 'none', 'cannot leave for AR during a battle');
 x.get('btnGoHome').onclick(); assert.equal(x.adv.x, 2); x.get('btnCamp').onclick(); assert(!x.adv.camp.up); for (let i = 0; i < 6 && x.g.cap === 'capture'; i++) { x.g.press(false); x.run(5); }
 assert(x.T.card.title.includes('打输了')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
-x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); const had = Object.values(x.adv.loot).reduce((a, b) => a + b); x.fight(true);
-assert(x.T.card.title.includes('打赢了')); const got = Object.values(x.adv.loot).reduce((a, b) => a + b) - had; assert(got >= 1 && got <= 3); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
+x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
+assert(x.T.card.title.includes('打赢了')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 1 && got <= 3); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
 x.g.cap = 'capture'; delete x.adv.done['3,0']; x.T.tap(3, 0); x.get('advKey0').onclick(); assert(!x.g.adventure.busy()); x.g.cap = 'idle'; x.get('advKey1').onclick();
@@ -75,8 +75,8 @@ x.g.mode('map'); place('junk'); x.adv.done = {}; const set = o => { Object.assig
 set({ x: 0, y: 5 }); x.T.tap(0, 6); assert.match(x.T.card.title, /体力不够/); assert.equal(x.adv.y, 5); assert(x.T.card.keys.some(k => k[0] === '扎营') && x.T.card.keys.some(k => k[0].startsWith('吃便当'))); x.T.card.keys.at(-1)[1]();
 now += 60 * MIN; near1(x.T.stamina(), 12.5, 'slow'); set({ x: 2, y: 0 }); x.T.tap(3, 0); x.get('advKey0').onclick(); assert.match(x.T.card.title, /体力不够/); assert.equal(x.T.thingAt(3, 0).kind, 'junk'); x.T.card.keys.at(-1)[1]();
 // Pitching sends the haul home at once. The camp rests faster, stays where it is, and can be reached from the diner.
-x.adv.gold = 30; const vault = s.vault.rotten_beef || 0, beef = x.adv.loot.rotten_beef || 0, purse = s.gold; assert(beef > 0); x.T.pitch(); assert(x.adv.camp.up); assert.equal(s.vault.rotten_beef, vault + beef); assert.equal(s.gold, purse + 30); assert.equal(Object.keys(x.adv.loot).length, 0); x.T.card.keys[0][1]();
-set({}); now += 30 * MIN; near1(x.T.stamina(), 50, 'camp'); x.T.travel(0, 0); near1(x.adv.sta, 50); assert(x.adv.camp.up); x.get('btnGoHome').onclick(); assert.deepEqual([x.adv.x, x.adv.y], [2, 0]);
+x.adv.gold = 30; x.adv.loot.rotten_beef = (x.adv.loot.rotten_beef || 0) + 5; const vault =s.vault.rotten_beef || 0, beef = x.adv.loot.rotten_beef || 0, purse = s.gold; assert(beef > 0); x.T.pitch(); assert(x.adv.camp.up); assert.equal(s.vault.rotten_beef, vault + beef); assert.equal(s.gold, purse + 30); assert.equal(Object.keys(x.adv.loot).length, 0); x.T.card.keys[0][1]();
+set({}); now += 30 * MIN; near1(x.T.stamina(), 50, 'camp'); x.T.travel(0, 0); near1(x.adv.sta, 50); assert(x.adv.camp.up); x.T.travel(2, 0); assert.deepEqual([x.adv.x, x.adv.y], [2, 0]);
 // Walking back onto the camp also sends the haul.
 Object.assign(x.adv, { x: 1, y: 0 }); x.adv.loot = { rotten_beef: 2 }; x.T.tap(2, 0); x.run(8); assert.equal(s.vault.rotten_beef, vault + beef + 2);
 // A few boxes a day from the diner to the camp, none on the road.
@@ -94,8 +94,9 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
 { const cloud = JSON.parse(JSON.stringify(x.g.cloudPayload())); assert.equal(cloud.state.map.seed, x.adv.seed); const phone = boot(); phone.g.mode('map'); phone.run(3); phone.g.applyCloudState(cloud); phone.g.saveState(); phone.g.mode('rest'); phone.run(3);
   const next = boot({ ...phone.db }); assert.equal(next.adv.seed, x.adv.seed); assert.equal(next.g.state.map, undefined); next.g.mode('map'); next.run(2); assert(next.T.lit.has(4, 1)); }
 // Skills: runs of hits or of precise hits set them off, a miss or a loose hit starts the count again.
-{ const S = (list, hits = 9) => A.battle(hits, list.map(([id, on]) => ({ id, on }))), go = (b, keys) => [...keys].map(k => b.press(k !== 'x', k === 's'));
-  let b = S([]); go(b, 'hs'); assert.equal(b.max - b.hp, 25); b = S([['torch', 'combo3']]); assert.equal(go(b, 'hhxhhh').map(r => r.fired.length).join(''), '000001'); assert.equal(b.max - b.hp, 70); assert.equal(b.lives, 2);
+{ const S = (list, hits = 9) => { const b = A.battle(hits, list.map(([id, on]) => ({ id, on }))); b.rng = () => .99; return b; }, go = (b, keys) => [...keys].map(k => b.press(k !== 'x', k === 's'));
+  // Each hit in a row adds 10 % (no crit here): 10 x 1.1 + 15 x 1.2.
+  let b = S([]); go(b, 'hs'); assert.equal(b.max - b.hp, 29); b = S([['torch', 'combo3']]); assert.equal(go(b, 'hhxhhh').map(r => r.fired.length).join(''), '000001'); assert.equal(b.max - b.hp, 79); assert.equal(b.lives, 2);
   b = S([['torch', 'sharp2']]); assert.equal(go(b, 'shssss').map(r => r.fired.length).join(''), '000101');
   b = S([['hands', 'combo3']]); go(b, 'xhhh'); assert.equal(b.lives, 3); b = S([['iron_plate', 'combo3']]); assert(go(b, 'hhhx')[3].saved); assert.equal(b.lives, 3); go(b, 'x'); assert.equal(b.lives, 2);
   b = S([['freezer', 'combo3'], ['smoker', 'combo3'], ['mortar', 'combo3']]); assert.deepEqual([b.speed(), b.arc(), b.core()], [1, 1, .4]); go(b, 'hhh'); assert(b.speed() < 1 && b.arc() > 1 && b.core() > .4); go(b, 'xhxh'); assert.deepEqual([b.speed(), b.arc()], [1, 1]);
@@ -103,11 +104,11 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
 // Loadout: only owned tools, changed at the diner or the camp, one skill once, third slot with technology.
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2); assert.equal(y.T.loadout().map(k => k.id).join(), 'torch,hands'); y.T.setSkill(0, 'quantum', 'combo3'); assert.equal(a.skills[0].id, 'torch'); y.g.state.unlockedUtensils.push('quantum');
   y.T.setSkill(0, 'quantum', 'sharp2'); assert.equal(a.skills[0].id, 'torch', 'a tool alone is not enough: the skill must be learned on the tree'); a.tree.quantum = 1;
-  y.T.setSkill(0, 'quantum', 'sharp2'); y.T.setSkill(1, 'quantum', 'combo3'); assert.equal(JSON.stringify(a.skills.map(k => k?.id ?? 0)), '["hands","quantum",0]'); y.T.setSkill(2, 'torch', 'combo3'); assert.equal(a.skills[2], null); a.camp.lv = 3; y.T.setSkill(2, 'torch', 'combo3'); assert.equal(y.T.loadout().length, 3);
-  y.g.open('trip'); const html = y.get('tabTrip').innerHTML; assert(html.includes('裂隙斩') && html.includes('（需要旧时代冰柜）') && html.includes('连续精准 3 次')); y.get('drawer').cls.delete('open'); a.x = 9; y.T.setSkill(0, '', ''); assert(a.skills[0]); a.x = 0; y.T.setSkill(0, '', ''); assert.equal(a.skills[0], null);
+  y.T.setSkill(0, 'quantum', 'sharp2'); y.T.setSkill(1, 'quantum', 'combo3'); assert.equal(JSON.stringify(a.skills.map(k => k?.id ?? 0)), '["hands","quantum",0]'); assert.equal(y.T.slots(), 3, 'three slots without camp technology'); y.T.setSkill(2, 'torch', 'combo3'); assert.equal(y.T.loadout().length, 3);
+  y.g.adventure.renderSkillTree(y.get('tabTrip')); const html = y.get('tabTrip').innerHTML; assert(html.includes('裂隙斩') && html.includes('（需要旧时代冰柜）') && html.includes('连续精准 3 次') && html.includes('data-skill="2"')); y.get('drawer').cls.delete('open'); a.x = 9; y.T.setSkill(0, '', ''); assert.equal(a.skills[0], null, 'skills change anywhere'); a.x = 0;
   const n = A.normalize({ ...JSON.parse(JSON.stringify(a)), skills: [{ id: 'gone', on: 'combo3' }, { id: 'torch', on: 'x' }] }); assert.equal(n.skills.filter(Boolean).length, 0); delete n.skills; assert.equal(A.normalize(n).skills[0].id, 'torch', 'older saves start with two skills');
   // On screen: a skill set off by precise presses, shown with the foe's health.
-  Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ id: 'torch', on: 'sharp2' }, null, null] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 62); assert(y.get('capSkills').innerHTML.includes('fired')); }
+  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ id: 'torch', on: 'sharp2' }, null, null] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 67); assert(y.get('capSkills').innerHTML.includes('fired')); }
 // Skill tree: the skill above first, then the tool, then points; ranks add power; old saves keep what they could use.
 { const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2);
   assert.equal(JSON.stringify(a.tree), '{"torch":1,"hands":1}'); assert.equal(A.pointsLeft(a), 0);
@@ -118,14 +119,59 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   a.bxp = 10; assert(T.learn('boil_pot')); assert.equal(a.tree.boil_pot, 1); assert.equal(A.pointsLeft(a), 0);
   a.bxp = 10 + 5 * 2; assert(T.learn('torch')); assert(T.learn('torch')); assert.equal(a.tree.torch, 3); assert.equal(T.blocked('torch'), '已满级'); assert.equal(T.learn('torch'), false);
   assert.equal(T.loadout().find(k => k.id === 'torch').rank, 3);
-  const hit3 = rank => { const b = A.battle(9, [{ id: 'torch', on: 'combo3', rank }]); [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
+  const hit3 = rank => { const b = A.battle(9, [{ id: 'torch', on: 'combo3', rank }]); b.rng = () => .99; [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
   assert.equal(hit3(3) - hit3(1), 10, 'rank 3 torch: 20 x 1.5 = 30 damage instead of 20');
-  y.g.open('trip'); const html = y.get('tabTrip').innerHTML; assert(html.includes('skill-tree') && html.includes('data-node="quantum"') && html.includes('技能树'));
+  y.g.adventure.renderSkillTree(y.get('tabTrip')); const html = y.get('tabTrip').innerHTML; assert(html.includes('skill-tree') && html.includes('data-node="quantum"') && html.includes('技能树'));
   const old = A.grow(A.normalize({ seed: 7, skills: [] }), ['torch', 'hands', 'mortar']);
   assert.equal(JSON.stringify(old.tree), '{"torch":1,"hands":1,"mortar":1,"smoker":1}'); assert.equal(A.pointsLeft(old), 0, 'what an old save could use is free');
   const kept = A.grow(A.normalize(JSON.parse(JSON.stringify(old))), []); assert.equal(JSON.stringify(kept.tree), JSON.stringify(old.tree), 'loading twice changes nothing');
   // Field gear counts in map battles: the weapon adds damage, the armour starts with saved misses.
-  const g = A.battle(9, [], { weapon: 2, armor: 3 }); g.press(true, false); assert.equal(g.max - g.hp, 16); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
+  const g = A.battle(9, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 18); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
+// Combos, crits, the 10 equipment slots and the four quick-use items.
+{ const D = x.g.D, S = (eq, gear) => { const b = A.battle(9, [], gear || {}, eq); b.rng = () => .99; return b; }, close = (p, q) => assert(Math.abs(p - q) < 1e-9, p + ' / ' + q), J = o => JSON.parse(JSON.stringify(o));   // J: objects made inside the game's context have another prototype
+  // Each hit in a row adds 10 % damage.
+  let b = S(); assert.deepEqual([1, 2, 3, 4].map(() => { const h = b.hp; b.press(true, false); return h - b.hp; }), [11, 12, 13, 14]);
+  b = S(); assert.equal(b.press(true, false).comboMult, 1.1); assert.equal(b.press(false).comboMult, 1); assert.equal(b.combo, 0);
+  for (let i = 0; i < 20; i++) b.press(true, false); assert.equal(b.hp, 0); b = S(); for (let i = 0; i < 12; i++) b.press(true, false); assert.equal(b.press(true, false).comboMult, 2, 'combo bonus stops at +100 %');
+  // Crit chance grows with the combo: 5 % + 4 % per hit. A roll of .2 misses at 17 % (3 hits) and lands at 21 % (4 hits).
+  b = S(); b.rng = () => .2; const rs = [1, 2, 3, 4].map(() => { const h = b.hp, r = b.press(true, false); return [r.crit, h - b.hp]; });
+  assert.deepEqual(rs, [[false, 11], [false, 12], [false, 13], [true, 22]]);
+  // Equipment: all ten slots add up, the old field gear only fills an empty weapon or body slot.
+  assert.equal(D.EQUIP_SLOTS.length, 10); assert.deepEqual(J(D.EQUIP_SLOTS.map(s => s.id)), ['head', 'body', 'legs', 'boots', 'gloves', 'handL', 'handR', 'acc1', 'acc2', 'pet']);
+  assert(Object.keys(D.EQUIP_ITEMS).length >= 20);
+  for (const s of D.EQUIP_SLOTS) assert(Object.values(D.EQUIP_ITEMS).filter(i => i.slot === s.id).length >= 2, s.id);
+  for (const it of Object.values(D.EQUIP_ITEMS)) { assert(D.EQUIP_SLOTS.some(s => s.id === it.slot) && it.name && it.ico && it.desc, it.id); for (const m of Object.keys(it.craftCost.items)) assert(D.ITEMS[m], it.id + ' needs ' + m); }
+  const all = { head: 'scrap_helm', body: 'plate_coat', legs: 'rivet_greaves', boots: 'spring_boots', gloves: 'wire_fists', handL: 'mirror_buckler', handR: 'arc_cutter', acc1: 'battery_charm', acc2: 'glass_eye', pet: 'scav_drone' };
+  const st = D.calcEquipStats(all, { weapon: 5, armor: 5 }); assert.deepEqual([st.dmg, st.guard, st.lives, st.petDmg], [13, 5, 2, 6]); close(st.crit, .15); close(st.comboDmg, .04); close(st.arc, 0);
+  assert.deepEqual(J(D.calcEquipStats({}, { weapon: 2, armor: 5 })), { dmg: 6, arc: 0, crit: 0, guard: 3, lives: 0, comboDmg: 0, petDmg: 0 });
+  assert.equal(D.calcEquipStats({ handR: 'iron_shovel', body: 'pot_vest' }, { weapon: 5, armor: 5 }).dmg, 3); assert.equal(D.calcEquipStats({ body: 'pot_vest' }, { armor: 5 }).guard, 1);
+  assert.deepEqual(J(D.calcEquipStats(undefined, undefined)), J(D.calcEquipStats({}, {})));
+  b = S(all); assert.deepEqual([b.lives, b.maxLives, b.guard], [5, 5, 5]); const h0 = b.hp; b.press(true, false); assert.equal(h0 - b.hp, Math.round((10 + 13 + 6) * (1 + (.1 + .04))));
+  // Quick-use items.
+  assert.deepEqual(J(Object.keys(D.COMBAT_ITEMS)), ['medkit', 'stim', 'emp_trap', 'smoke_warp']);
+  b = S(); b.press(false); b.press(false); assert.equal(b.lives, 1); let r = b.useItem('medkit'); assert.deepEqual([r.ok, r.kind, r.fledSafe, b.lives], [true, 'medkit', false, 2]); b.useItem('medkit'); assert.equal(b.lives, 3); assert.equal(b.useItem('medkit').ok, false, 'full hearts keep the medkit');
+  b = S(); assert(b.useItem('stim').ok); assert.equal(b.buffHits, 4); let h = b.hp; b.press(true, false); assert.equal(h - b.hp, 17); assert.equal(b.buffHits, 3);
+  b = S(); assert(b.useItem('emp_trap').ok); assert.equal(b.speed(), .7); h = b.hp; b.press(true, false); assert.equal(h - b.hp, 14);
+  now += 5100; assert.equal(b.speed(), 1); h = b.hp; b.press(true, false); assert.equal(h - b.hp, 12, 'the trap wears off after 5 s'); now -= 5100;
+  b = S(); const before = { hp: b.hp, lives: b.lives }; r = b.useItem('smoke_warp'); assert.deepEqual([r.ok, r.fledSafe, b.fledSafe, b.hp, b.lives], [true, true, true, before.hp, before.lives]); assert.equal(S().fledSafe, false);
+  assert.equal(S().useItem('nothing').ok, false);
+  // Inventory, crafting and the screens.
+  const y = boot(), a = y.adv, T = y.T, ad = y.g.adventure; y.g.mode('map'); y.run(2);
+  assert.deepEqual(J(a.equip), {}); assert.deepEqual(J(a.combatInv), { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 });
+  const n = A.normalize({ seed: 3, equip: { handR: 'iron_shovel', head: 'iron_shovel', body: 'nope' }, combatInv: { medkit: 0, stim: 'x' } }); assert.deepEqual(J(n.equip), { handR: 'iron_shovel' }); assert.deepEqual(J(n.combatInv), { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0 });
+  const sy = y.g.state; sy.gold = 500; sy.vault = { rust_plate: 3, char_wood: 2 };
+  assert(T.craftEquip('iron_shovel')); assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
+  assert(T.equipItem('iron_shovel')); assert.equal(a.equip.handR, 'iron_shovel'); assert.deepEqual(J(a.gearInv), {}); assert.equal(T.equipItem('iron_shovel'), false);
+  assert(T.unequipSlot('handR')); assert.equal(a.gearInv.iron_shovel, 1); T.equipItem('iron_shovel');
+  y.g.adventure.renderEquip(y.get('tabTrip')); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && html.includes('快捷道具栏') && html.includes('data-use="medkit"') && html.includes('data-unequip="pet"') && html.includes('拼装铁铲'));
+  a.sta = 50; a.staAt = now; r = ad.useCombatItem('medkit'); assert(r.ok); near1(a.sta, 75); assert.equal(a.combatInv.medkit, 1);
+  a.sta = 100; assert.equal(ad.useCombatItem('medkit').ok, false); assert.equal(a.combatInv.medkit, 1, 'a refused item is kept');
+  assert.equal(ad.useCombatItem('stim').ok, false, 'only the medkit works outside a fight'); assert.equal(a.combatInv.stim, 1);
+  b = S(); r = ad.useCombatItem('stim', b); assert(r.ok); assert.equal(a.combatInv.stim, 0); assert.equal(ad.useCombatItem('stim', b).ok, false);
+  b = S(); r = ad.useCombatItem('smoke_warp', b); assert(r.fledSafe && b.fledSafe); assert.equal(a.combatInv.smoke_warp, 0);
+  sy.gold = 100; assert(T.buyCombat('medkit')); assert.equal(sy.gold, 40); assert.equal(T.buyCombat('stim'), false);
+  sy.vault = { rotten_beef: 2, rust_plate: 1 }; assert.equal(T.craftCombat('stim'), false, 'needs seasoning too');
+  assert.equal(y.get('tabTrip').innerHTML.includes('data-node'), false); ad.renderSkillTree(y.get('tabTrip')); html = y.get('tabTrip').innerHTML; assert(html.includes('data-node="torch"') && html.includes('data-skill="2"')); }
 // A tap on the upper part of a tall thing means that thing; open ground stays open ground.
 { const y = boot(); y.g.mode('map'); y.run(2); y.T.w.thing = (i, j) => !i && !j ? { kind: 'home' } : null; Object.assign(y.adv, { x: 0, y: 1 }); const at = (i, j) => y.T.pickCell(i, j).join(); assert.equal(at(.5, -.2), '0,0'); assert.equal(at(.5, -.7), '0,-1'); assert.equal(at(2.5, .5), '2,0');
   y.adv.y = 2; y.T.pitch(); y.get('advKey0').onclick(); y.T.tap(0, 2); assert(y.T.card.title.startsWith('营地')); }
@@ -152,19 +198,21 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     r.events.forEach((id,j) => { kinds.add(id); assert.notEqual(id,r.events[j-1]); });
   }
   assert.equal(kinds.size,5);
+  y.rnd(.99);                                                  // no random crits in the exact damage checks below
+  assert.equal(y.get('btnCamp').textContent, '技能树'); assert.equal(y.get('btnTrip').textContent, '装备'); assert.equal(y.get('btnGoHome').hidden, true);
   click('raid'); assert(y.g.adventure.busy()); assert(y.g.target.boss);
   const hp0 = y.g.target.battle.hp;
   const side = y.g.bonus; y.g.press(true, side); const hp = y.g.target.battle.hp;
-  assert.equal(hp0-hp,20);
+  assert.equal(hp0-hp,22, 'sharp 15 x 1.1 combo, +5 for the matching hand');
   y.g.press(true); assert.equal(y.g.target.battle.hp, hp);
   click('btnFarm'); y.run(10); assert.equal(y.g.target.battle.hp, hp);
   click('btnModeMap'); y.run(2);
-  const second = !side, secondHit = y.g.bonus === second ? 15 : 10;
+  const second = !side, secondHit = (y.g.bonus === second ? 5 : 0) + 12;
   y.g.edge(second); assert.equal(y.g.target.battle.hp,hp-secondHit); y.run(2);
-  const thirdHit = y.g.bonus === side ? 15 : 10;
+  const thirdHit = (y.g.bonus === side ? 5 : 0) + 13;
   y.g.edge(side); assert.equal(y.g.target.battle.hp,hp-secondHit-thirdHit-12-20, 'alternation and torch stack'); y.run(2);
   const fourth = y.g.target.battle.hp;
-  y.g.edge(!y.g.bonus); assert.equal(y.g.target.battle.hp,fourth-10,'opposite hand still hits'); y.run(2);
+  y.g.edge(!y.g.bonus); assert.equal(y.g.target.battle.hp,fourth-14,'opposite hand still hits, combo x1.4'); y.run(2);
   const stages = new Set(), battle = y.g.target.battle;
   let breaks = 0;
   for (let i = 0; i < 450 && y.g.adventure.busy(); i++) {
@@ -199,12 +247,11 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     y.run(48); assert(!y.g.adventure.busy());
     if (id === 'fish') assert.equal(boot(y.db).adv.route.index,2);
   }
-  assert.equal(a.route,undefined); click('advKey1');
-  assert(a.loot.scrap_wire >= 1);
-  click('btnGoHome'); assert.equal(Object.keys(a.loot).length, 0);
+  assert.equal(a.route,undefined); click('advKey0');
+  assert.equal(Object.keys(a.loot).length, 0, 'a finished route sends everything to the warehouse'); assert(stock.scrap_wire >= 1);
   const wire = stock.scrap_wire;
   click('btnGoHome'); assert.equal(stock.scrap_wire, wire);
-  click('btnCamp'); assert(a.camp.up); click('advKey0');
+  click('btnCamp'); assert(!a.camp.up, 'the camp button opens the skill tree now');
   click('btnFarm'); const corn = stock.blue_corn || 0, eels = stock.neon_eel || 0;
   const collect = y.get('plot0').onclick;
   collect(); collect(); assert.equal(stock.blue_corn, corn + 2);

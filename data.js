@@ -589,6 +589,60 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     armor: { name: _t('锅盖护甲'), ico: '🛡️', max: 5, text: lv => _t`每场战斗前 ${armorGuard(lv)} 次失误不扣心` }
   };
   function armorGuard(lv) { return lv >= 5 ? 3 : lv >= 3 ? 2 : lv >= 1 ? 1 : 0; }
+  // ---- 10-slot equipment. Old GEAR levels stay as a fallback for the weapon (handR) and armour (body) slots.
+  const EQUIP_SLOTS = [
+    { id: 'head', name: _t('头部'), ico: '🪖' }, { id: 'body', name: _t('上身'), ico: '🦺' }, { id: 'legs', name: _t('下装'), ico: '👖' },
+    { id: 'boots', name: _t('战靴'), ico: '🥾' }, { id: 'gloves', name: _t('手套'), ico: '🧤' }, { id: 'handL', name: _t('左手持物'), ico: '🛡️' },
+    { id: 'handR', name: _t('右手持物'), ico: '🔧' }, { id: 'acc1', name: _t('饰品 I'), ico: '💍' }, { id: 'acc2', name: _t('饰品 II'), ico: '🧿' },
+    { id: 'pet', name: _t('伴物'), ico: '🤖' }
+  ];
+  const EQUIP_ITEMS = {};
+  // [id, slot, name, ico, tier, stats, gold, materials, desc]
+  [
+    ['scrap_helm', 'head', _t('废铁头盔'), '🪖', 1, { guard: 1 }, 80, { rust_plate: 2 }, _t('敲扁的铁桶，起码挡得住第一下。')],
+    ['rad_goggles', 'head', _t('防辐射护目镜'), '🥽', 2, { crit: .04, arc: .03 }, 180, { broken_glass: 2, old_cloth: 1 }, _t('看得清弱点，判定环略宽。')],
+    ['pot_vest', 'body', _t('锅盖背心'), '🦺', 1, { guard: 1 }, 100, { rust_plate: 2, old_cloth: 1 }, _t('前胸后背各绑一个锅盖。')],
+    ['plate_coat', 'body', _t('铆钉重甲'), '🛡️', 3, { guard: 2, lives: 1 }, 420, { rust_plate: 4, tough_leather: 2 }, _t('沉，但是真的扛揍。')],
+    ['patch_pants', 'legs', _t('补丁工装裤'), '👖', 1, { arc: .02, guard: 0 }, 70, { old_cloth: 2 }, _t('口袋很多，动作很顺。')],
+    ['rivet_greaves', 'legs', _t('铆钉护腿'), '🦵', 2, { guard: 1, dmg: 1 }, 190, { rust_plate: 2, tough_leather: 1 }, _t('护腿上的铆钉也能当武器。')],
+    ['rubber_boots', 'boots', _t('胶底雨靴'), '🥾', 1, { arc: .03 }, 70, { old_cloth: 1, wet_mud: 1 }, _t('踩稳了，判定环更宽。')],
+    ['spring_boots', 'boots', _t('弹簧战靴'), '👢', 2, { crit: .03, comboDmg: .01 }, 210, { copper_coil: 2, tough_leather: 1 }, _t('连击越久，脚步越轻快。')],
+    ['work_gloves', 'gloves', _t('帆布手套'), '🧤', 1, { dmg: 1 }, 60, { old_cloth: 2 }, _t('握得紧，出手也稳。')],
+    ['wire_fists', 'gloves', _t('铜丝拳套'), '🥊', 2, { dmg: 3, crit: .02 }, 200, { copper_coil: 1, scrap_wire: 2 }, _t('每一拳都带点电。')],
+    ['lid_shield', 'handL', _t('锅盖盾'), '🛡️', 1, { guard: 1 }, 90, { pot_bottom: 1, rust_plate: 1 }, _t('老厨师的朋友。')],
+    ['mirror_buckler', 'handL', _t('碎镜圆盾'), '🪞', 2, { guard: 1, crit: .03 }, 230, { broken_glass: 3, rust_plate: 1 }, _t('反光晃眼，敌人破绽更多。')],
+    ['iron_shovel', 'handR', _t('拼装铁铲'), '🔨', 1, { dmg: 3 }, 90, { rust_plate: 1, char_wood: 2 }, _t('拾荒者的第一把武器。')],
+    ['pipe_wrench', 'handR', _t('重型管钳'), '🔧', 2, { dmg: 5, crit: .03 }, 240, { rust_plate: 2, rust_nail: 2 }, _t('一钳下去，铁皮都会变形。')],
+    ['arc_cutter', 'handR', _t('电弧切割枪'), '⚡', 3, { dmg: 8, crit: .04, comboDmg: .01 }, 560, { old_battery: 2, copper_coil: 2, scrap_wire: 2 }, _t('旧世遗物改装，连击时火花四溅。')],
+    ['lucky_nail', 'acc1', _t('幸运铁钉'), '📍', 1, { crit: .05 }, 80, { rust_nail: 3 }, _t('据说钉过的东西都不会坏。')],
+    ['battery_charm', 'acc1', _t('电池吊坠'), '🔋', 2, { comboDmg: .02 }, 220, { old_battery: 1, scrap_wire: 1 }, _t('连击加成更高。')],
+    ['radio_ring', 'acc2', _t('无线电戒指'), '📻', 1, { arc: .05 }, 90, { scrap_wire: 2 }, _t('听得见敌人的节拍。')],
+    ['glass_eye', 'acc2', _t('玻璃义眼'), '👁️', 2, { crit: .03, dmg: 1 }, 200, { broken_glass: 2, copper_coil: 1 }, _t('总能看见最薄弱的地方。')],
+    ['bot_mouse', 'pet', _t('机械小鼠'), '🐭', 1, { petDmg: 3 }, 120, { scrap_wire: 2, old_battery: 1 }, _t('每次命中顺带咬一口。')],
+    ['scav_drone', 'pet', _t('回收无人机'), '🛸', 3, { petDmg: 6, lives: 1 }, 520, { old_battery: 2, copper_coil: 2, broken_glass: 1 }, _t('帮你输出，也帮你挡一下。')]
+  ].forEach(([id, slot, name, ico, tier, st, gold, items, desc]) => {
+    EQUIP_ITEMS[id] = { id, slot, name, ico, tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
+  });
+  // Four quick-use items for battle and exploration.
+  const COMBAT_ITEMS = {
+    medkit: { id: 'medkit', name: _t('急救包'), ico: '🩹', goldCost: 60, craftCost: { plant: 2, season: 1 }, desc: _t('战斗中回复 1 颗心；探索中恢复 25 点体力') },
+    stim: { id: 'stim', name: _t('肾上腺素'), ico: '💉', goldCost: 90, craftCost: { meat: 2, season: 1 }, desc: _t('接下来 4 次命中伤害 +50%，暴击率 +25%') },
+    emp_trap: { id: 'emp_trap', name: _t('电磁减速弹'), ico: '⚡', goldCost: 95, craftCost: { junk: 2, sea: 1 }, desc: _t('敌人环速 -30% 且受伤 +30%，持续 5 秒') },
+    smoke_warp: { id: 'smoke_warp', name: _t('次元烟雾弹'), ico: '💨', goldCost: 80, craftCost: { junk: 1, plant: 2 }, desc: _t('不损失任何进度与战利品，强制安全撤离战斗') }
+  };
+  function calcEquipStats(equipMap = {}, gearFallback = {}) {
+    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+    equipMap = equipMap || {}; gearFallback = gearFallback || {};
+    for (const slot of EQUIP_SLOTS) {
+      const it = EQUIP_ITEMS[equipMap[slot.id]];
+      if (!it || it.slot !== slot.id) continue;
+      for (const k of Object.keys(out)) out[k] += it[k] || 0;
+    }
+    const has = id => EQUIP_ITEMS[equipMap[id]]?.slot === id;
+    if (!has('handR')) out.dmg += 3 * (gearFallback.weapon || 0);
+    if (!has('body')) out.guard += armorGuard(gearFallback.armor || 0);
+    return out;
+  }
   // What a field recipe takes from the box: [category, lowest tier, units]. Lower tiers are used first.
   const FIELD = {
     weapon: lv => [['junk', Math.min(4, lv - 1), 2 + lv]],
@@ -748,6 +802,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
+    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, calcEquipStats,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);
