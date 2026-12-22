@@ -18,7 +18,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure','app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    activeMainTab = 'rest'; activeRestTab = 'menu';
+    openWindow = 'menu'; pageOf.menu = 'price';
     globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, finalizeCurrentStep, lab: () => lab, tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
@@ -122,9 +122,10 @@ console.log('Method history and single stove gifts passed');
 const rareId = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 3);
 state.dishes = [{ ...dish, materials: { rotten_beef: 1, [rareId]: 1 } }]; state.seats.fill(null); state.autoGatherSec = 0; state.events = [];
 state.vault = { cracked_bowl: 4 };
-for (let i = 0; i < 200; i++) { tick(); assert(state.seats.every(x => !x?.dishName)); }
+const told = new Set();   // the log keeps four lines only, guests may push this one out
+for (let i = 0; i < 200; i++) { tick(); state.events.forEach(e => told.add(e)); assert(state.seats.every(x => !x?.dishName)); }
 assert.equal(state.vault.rotten_beef, 1); assert.equal(state.vault[rareId] || 0, 0);
-assert(state.events.some(e => e.includes('缺少' + D.ITEMS[rareId].name)));
+assert([...told].some(e => e.includes('缺少' + D.ITEMS[rareId].name)));
 console.log('Ingredient accounting passed');
 // One step takes 5 seconds, longer dishes more. Only a better chef or stove shortens it, down to 1 second.
 const slow = Array.from({ length: 8 }, (_, i) => D.getCookSeconds(i + 1));
@@ -322,13 +323,13 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   // Buttons show the price, then charge exactly that. They are not bound by the hourly limit.
   let page = ''; Object.defineProperty(get('restMarketPane'), 'innerHTML', { get: () => page, set: v => { page = v; } });
   const shown = id => Number(page.match(new RegExp(`id="${id}".*?</span><span>.*?(\\d+)</span>`, 's'))[1]);
-  for (const [id, beef, fish] of [['btnBuyOnce', 5, 9], ['btnBuyAll', 8, 9]]) {
+  for (const [id, beef, fish] of [['btnBuyOnce', 5, 9], ['btnBuyMenu', 8, 9]]) {
     setup(); c.game.renderMaterialMarket();
     const price = shown(id); get(id).onclick();
     assert.equal(1000 - state.gold, price); assert.equal(price, (beef + fish) * 10);
     assert.equal(got('rotten_beef'), beef); assert.equal(got('rad_fish'), fish);
   }
-  setup({ gold: 45 }); c.game.renderMaterialMarket(); assert(page.includes('金币不够买齐')); get('btnBuyAll').onclick(); assert.equal(state.gold, 5);
+  setup({ gold: 45 }); c.game.renderMaterialMarket(); assert(page.includes('金币不够买齐')); get('btnBuyMenu').onclick(); assert.equal(state.gold, 5);
   assert(!page.includes('data-auto-recipe'));
   // Old saves: auto-buy that was off waits an hour and says so; a hand-picked list becomes ticks.
   const oldSave = autoBuy => ({ dishes: [d1, d2], staff: [{ role: 'chef' }], events: ['x'], menu: { 1: { active: true, price: 5 }, 2: { active: true, price: 5 } }, market: { hourIdx: 990, offers: offers(), autoBuy, lastAutoLog: '' } });

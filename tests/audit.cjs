@@ -12,7 +12,7 @@ function boot(save) {
   vm.runInContext('Date.now = () => wall()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, `globalThis.game = { get state() { return state; }, D, adventure, addLoot, showAmbush, advanceDailyQuest, renderCodex, get mode() { return mode; },
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, `globalThis.game = { get state() { return state; }, D, adventure, addLoot, openCodex, showAmbush, advanceDailyQuest, renderCodex, get mode() { return mode; },
       winChest(t) { activeTarget = t; winChest(t); }, finish(...a) { activeTarget.finish(...a); }, get target() { return activeTarget; } };})();`);
     vm.runInContext(s, c, { filename: f + '.js' });
   }
@@ -65,6 +65,9 @@ function boot(save) {
 
 // The codex counts kinds of furniture, not pieces. The daily furniture task cannot count past its goal.
 { const { g, s, get } = boot(); g.renderCodex(); const kinds = new Set([...s.layout.map(n => n.id), ...Object.keys(s.furnitureInv)]).size;
-  assert(get('codexBody').innerHTML.includes(`>${kinds}/${g.D.FURNITURE.length}<`));
+  g.openCodex('btnCodexTool', 'furn'); assert(get('codexCount').textContent.startsWith(`家具 ${kinds}/${g.D.FURNITURE.length}`));
+  // Creatures count once met, and an older save knows them from its fight records.
+  const seen = () => { g.openCodex('btnCodexMore', 'beast'); return get('codexCount').textContent; }; g.state.met = []; g.state.bestTimes = {}; assert.equal(seen(), '生物 0/12');
+  g.state.bestTimes = { boss_1: 95 }; assert.equal(seen(), '生物 1/12'); g.state.met.push('foes0'); assert.equal(seen(), '生物 2/12');
   assert.equal(g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'place_furniture').target, 1); }
 console.log('Audit passed: UR recipes, cruise return, away wages, ruin escape, gear limit, codex count');

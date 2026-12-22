@@ -12,7 +12,7 @@ let inbox = [
   { id: 'i3', type: 'friend_req', from: 'uid-dog', fromName: '阿狗', fromCode: 'DOGG2345', at: Date.now() - 300000 }
 ];
 window.RiftCloud = { ready: true, user: { uid: 'uid-me-123', displayName: localStorage.getItem('rift_lang_v1') === 'en' ? 'Test Chef' : '测试店长', email: 't@example.com' }, status: 'synced', lastSyncAt: Date.now(),
-  signIn() {}, signOut() {}, pushSave: async () => true, pullSave: async () => null, schedulePush() {},
+  signIn() {}, signOut() {}, exchange: async () => ({ verdict: 'keep', copy: null }),
   social: {
     recentShops: async () => [bob], shopByCode: async c => c === bob.code ? bob : null, shop: async id => id === bob.uid ? bob : null,
     send: async (to, m) => { console.log('SEND', to, JSON.stringify(m)); },

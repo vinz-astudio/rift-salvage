@@ -96,16 +96,16 @@ ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = noop; ctx.dispatc
 for (const file of ['lang-en', 'i18n', 'data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { state, D, tabs: (m, r, c, a) => { activeMainTab = m; activeRestTab = r; activeCodexTab = c; activeAccountTab = a; },
-      run: [renderRestaurantMenu, renderRestaurantUpgrades, renderStaffPane, renderMaterialMarket, renderCodex, renderDaily, renderWorkshop, renderLab, renderBag, renderAccountModal, renderExploreLicense] };
+    globalThis.game = { state, D, tabs: a => { activeAccountTab = a; },
+      run: [renderRestaurantMenu, renderRestaurantUpgrades, renderHirePane, renderCrewPane, renderMaterialMarket, function codex() { for (const [key, list] of Object.entries(CODEX)) for (const [tab] of list) { openCodex(key, tab); for (const e of codexList()) if (e.about) $('about').innerHTML = [e.name, e.sec, e.hint, ...e.about()].filter(Boolean).join(' '); } }, function gear() { for (const [win, w] of Object.entries(WINDOWS)) for (const [, pane, draw] of w.pages || []) if (['trip', 'skills'].includes(win)) draw($(pane)); }, renderDaily, renderTools, renderLab, renderBag, renderAccountModal, renderExploreLicense] };
   })();`);
   vm.runInContext(src, ctx, { filename: file + '.js' });
 }
 assert.equal(ctx.RIFT_I18N.lang, 'en');
 const g = ctx.game;
 const errors = [];
-for (const [r, c, a] of [['menu', 'items', 'account'], ['upgrades', 'utensils', 'install'], ['staff', 'recipes', 'gm']]) {
-  g.tabs('rest', r, c, a);
+for (const a of ['account', 'install', 'gm']) {
+  g.tabs(a);
   for (const f of g.run) try { f(); } catch (e) { errors.push(f.name + ': ' + e.message); }
 }
 const chinese = written.filter(([, v]) => HAN.test(v.replace(/<span translate="no">[^<]*<\/span>|<div class="lang-switch" translate="no"[\s\S]*?<\/div>/g, '')));

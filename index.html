@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.32</title>
+  <title>废土次元餐厅 · PWA v13.33</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.32" />
+  <link rel="stylesheet" href="./styles.css?v=13.33" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -61,6 +61,10 @@
           <canvas id="restCanvas" width="768" height="1152"></canvas>
           <span id="dayLabel"></span>
           <div class="help-diner"><button class="help-btn" data-help="@stage" aria-label="功能介绍" title="功能介绍">?</button></div>
+          <div class="corner-keys" id="restKeys">
+            <button class="corner-key win-btn" id="btnEditLayout">布置</button>
+            <button class="corner-key win-btn" id="btnDaily">每日</button>
+          </div>
           <div class="social-dock" id="socialDock" hidden>
             <button class="social-btn" id="btnStroll">逛街</button>
             <button class="social-btn" id="btnFriends">好友<span class="badge-num" id="friendBadge" hidden>0</span></button>
@@ -93,8 +97,11 @@
         <div class="ar-top-strip">
           <button class="help-btn" data-help="ar" aria-label="功能介绍" title="功能介绍">?</button>
           <span class="ar-lv-pill" id="arLvBadge">🔭 探索 Lv.1 · UR 0.5%</span>
-          <div style="display:flex;gap:6px;">
-            <button class="pill-btn" id="btnRetryCam" style="display:none;" aria-label="开启镜头" title="开启镜头">📷</button>
+          <button class="pill-btn" id="btnRetryCam" style="display:none;" aria-label="开启镜头" title="开启镜头">📷</button>
+          <div class="corner-keys" id="arKeys">
+            <button class="corner-key win-btn" id="btnBag">收纳<span class="badge-num" id="bagBadge">0</span></button>
+            <button class="corner-key" id="btnTeleBox">传送</button>
+            <button class="corner-key" id="btnReturnCruise">返航</button>
           </div>
         </div>
         <div class="ar-streak-strip" id="arStreakStrip">
@@ -140,7 +147,6 @@
 
       <section id="farmView" class="farm-view" style="display:none">
         <header class="field-head"><button class="help-btn" data-help="farm" aria-label="功能介绍">?</button><strong>培育工厂</strong><span id="farmStock"></span><button id="farmUp" aria-label="升级工厂"></button></header>
-        <div class="farm-keys"><button id="farmOrders">📋 订单</button><button id="farmHalls">🏗️ 扩建</button><button id="farmHelpers">🤖 帮手</button><button id="farmFar">🔭 全景</button></div>
         <div id="farmWorld" class="farm-world"><div id="farmLand"><i class="floor-top"></i><i class="floor-halls"></i><i class="floor-end"></i><div id="farmPlots"></div><div id="farmBots" aria-hidden="true"></div></div></div>
         <div id="farmHint"></div>
         <div id="farmSheet" hidden><div id="farmActions" role="dialog"></div></div>
@@ -172,6 +178,30 @@
         <div class="stage adv-stage"><div class="stage-box" id="advStage"></div></div>
       </section>
 
+      <!-- Codex: a scene of its own. Everything in the game, with what is in stock -->
+      <section class="codex-view" id="codexView" style="display:none;">
+        <div class="codex-head">
+          <button class="help-btn" data-help="codex" aria-label="功能介绍" title="功能介绍">?</button>
+          <b id="codexCount"></b>
+        </div>
+        <div class="drawer-scroll" id="codexScroll">
+          <div class="page-top">
+            <div class="subtabs" id="codexTabs"></div>
+            <div class="codex-find">
+              <input type="search" id="codexSearch" class="vault-search" placeholder="搜索名称" aria-label="搜索名称" />
+              <select id="codexState" aria-label="显示范围"></select>
+              <select id="codexSort" aria-label="排序"></select>
+            </div>
+            <div id="codexFilter" class="filter-bar"></div>
+          </div>
+          <div id="codexBody"></div>
+          <div class="gm-only" style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:6px;flex-wrap:wrap;">
+            <button class="pill-btn amber" id="btnDemoSupply">🧪 补充试玩素材</button>
+            <button class="pill-btn danger" id="btnReset">重置游戏进度</button>
+          </div>
+        </div>
+      </section>
+
     <!-- Drawer -->
     <div class="drawer" id="drawer">
       <div class="drawer-sheet">
@@ -186,6 +216,7 @@
             <div class="bag-tools">
               <button class="pill-btn on" id="btnAutoSort">自动整理</button>
               <button class="pill-btn amber" id="btnField">🔧 制作</button>
+              <button class="pill-btn" id="btnTeleBag">传送</button>
               <button class="pill-btn danger" id="btnClearAll">清空</button>
             </div>
             <div class="filter-bar" id="bagFilter"></div>
@@ -204,54 +235,51 @@
           <div id="fieldPanel"></div>
         </div>
 
-        <!-- TAB 2: Restaurant Management -->
+        <!-- One block per window, one pane per tab: WINDOWS in app.js lists them. -->
         <div class="drawer-scroll" id="tabRest" style="display:none;">
           <div class="subtabs page-top">
-            <button class="subtab-btn active" data-rtab="menu">菜单定价</button>
-            <button class="subtab-btn" data-rtab="staff">人才招聘</button>
-            <button class="subtab-btn" data-rtab="upg">餐厅升级</button>
-            <button class="subtab-btn" data-rtab="market">材料市场</button>
+            <button class="subtab-btn" data-page="rest:upg">餐厅升级</button>
+            <button class="subtab-btn" data-page="rest:hire">人才招聘</button>
+            <button class="subtab-btn" data-page="rest:crew">人员管理</button>
+          </div>
+          <div id="restUpgPane"></div>
+          <div id="restHirePane"></div>
+          <div id="restCrewPane"></div>
+        </div>
+        <div class="drawer-scroll" id="tabMenu" style="display:none;">
+          <div class="subtabs page-top">
+            <button class="subtab-btn" data-page="menu:price">菜单定价</button>
+            <button class="subtab-btn" data-page="menu:lab">菜品实验</button>
           </div>
           <div id="restMenuPane"></div>
-          <div id="restStaffPane" style="display:none;"></div>
-          <div id="restUpgPane" style="display:none;"></div>
-          <div id="restMarketPane" style="display:none;"></div>
-        </div>
-
-        <!-- TAB 3: Workshop (18 Utensils + 18 Furniture + Vault) -->
-        <div class="drawer-scroll" id="tabShop" style="display:none;">
-          <div class="page-top">
-            <div class="subtabs">
-              <button class="subtab-btn active" data-wtab="utensils">打造厨具</button>
-              <button class="subtab-btn" data-wtab="vault">餐厅仓库</button>
-            </div>
-            <div id="vaultTools"></div>
-          </div>
-          <div id="shopUtensilsPane">
-            <div class="card-list" id="utensilList"></div>
-          </div>
-          <div id="shopVaultPane" style="display:none;">
-            <div class="gm-only" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
-              <button class="pill-btn amber" id="btnDemoSupply">🧪 补充试玩素材</button>
-              <button class="pill-btn danger" id="btnReset">重置游戏进度</button>
-            </div>
-            <div id="warehouseList"></div>
-          </div>
-        </div>
-
-        <!-- TAB 4: Cooking Lab -->
-        <div class="drawer-scroll" id="tabLab" style="display:none;">
           <div class="lab-panel" id="labRoot"></div>
         </div>
-
-        <!-- TAB 5: Total Codex -->
-        <div class="drawer-scroll" id="tabCodex" style="display:none;">
-          <div id="codexBody"></div>
+        <div class="drawer-scroll" id="tabKitchen" style="display:none;">
+          <div class="subtabs page-top">
+            <button class="subtab-btn" data-page="kitchen:tools">厨具管理</button>
+            <button class="subtab-btn" data-page="kitchen:market">食材市场</button>
+          </div>
+          <div class="card-list" id="utensilList"></div>
+          <div id="restMarketPane"></div>
         </div>
-
-        <!-- TAB 6: Equipment & Skill Tree -->
-        <div class="drawer-scroll" id="tabTrip" style="display:none;"></div>
-        <div class="drawer-scroll" id="tabSkills" style="display:none;"></div>
+        <div class="drawer-scroll" id="tabTrip" style="display:none;">
+          <div class="subtabs page-top">
+            <button class="subtab-btn" data-page="trip:stats">角色属性</button>
+            <button class="subtab-btn" data-page="trip:gear">装备配置</button>
+            <button class="subtab-btn" data-page="trip:store">装备仓库</button>
+          </div>
+          <div id="tripStatsPane"></div>
+          <div id="tripGearPane"></div>
+          <div id="tripStorePane"></div>
+        </div>
+        <div class="drawer-scroll" id="tabSkills" style="display:none;">
+          <div class="subtabs page-top">
+            <button class="subtab-btn" data-page="skills:tree">技能树</button>
+            <button class="subtab-btn" data-page="skills:slots">技能设定</button>
+          </div>
+          <div id="skillTreePane"></div>
+          <div id="skillSlotsPane"></div>
+        </div>
         <div class="drawer-scroll" id="tabDaily" style="display:none;">
           <div id="dailyBody"></div>
         </div>
@@ -273,35 +301,34 @@
       <div class="build-body" id="buildBody"></div>
     </section>
 
-    <!-- Keys that belong to the current view. Outside the stage, so an open window never covers them. -->
-    <div class="view-bar" id="restBar">
-      <button class="pill-btn win-btn" id="btnEditLayout">布置餐厅</button>
-      <button class="pill-btn win-btn" id="btnDaily">每日</button>
-    </div>
-    <div class="view-bar" id="arBar" style="display:none;">
-      <button class="pill-btn win-btn" id="btnBag">收纳 <span class="badge-num" id="bagBadge">0</span></button>
-      <button class="pill-btn" id="btnTeleBox">传送 (4⚡)</button>
-      <button class="pill-btn danger" id="btnReturnCruise">返航</button>
-    </div>
-
-    <!-- Bottom Dock -->
+    <!-- Bottom dock: the lowest row picks the scene, the row above holds the keys of that scene. Outside the stage, so an open window never covers them. -->
     <footer class="bottom-dock">
-      <div class="mode-row">
-        <button class="mode-btn active" id="btnModeRest">餐厅实况</button>
-        <button class="mode-btn" id="btnModeMap">探索冒险</button>
-        <button class="mode-btn" id="btnFarm">培育工厂</button>
+      <div class="sub-row" id="restBar">
+        <button class="sub-btn win-btn" id="btnRest">运作经营</button>
+        <button class="sub-btn win-btn" id="btnMenu">菜单设计</button>
+        <button class="sub-btn win-btn" id="btnKitchen">后厨管理</button>
       </div>
-      <!-- Four keys per scene: SCENE_KEYS in app.js picks them, the order here is their order on screen. -->
-      <div class="nav-row">
-        <button class="act-btn win-btn" id="btnRest">经营</button>
-        <button class="act-btn win-btn" id="btnVault" hidden>餐厅仓库</button>
-        <button class="act-btn win-btn" id="btnTrip" hidden>装备</button>
-        <button class="act-btn win-btn" id="btnLab">实验</button>
-        <button class="act-btn win-btn" id="btnCamp" hidden>技能树</button>
-        <button class="act-btn win-btn" id="btnShop">工坊</button>
-        <button class="act-btn win-btn" id="btnMarket" hidden>材料市场</button>
-        <button class="act-btn win-btn" id="btnProbTable" hidden>探索执照</button>
-        <button class="act-btn win-btn" id="btnCodex">图鉴</button>
+      <div class="sub-row" id="exploreBar" hidden>
+        <button class="sub-btn win-btn" id="btnTrip">装备属性</button>
+        <button class="sub-btn win-btn" id="btnCamp">技能配置</button>
+        <button class="sub-btn win-btn" id="btnProbTable">探索执照</button>
+      </div>
+      <div class="sub-row" id="farmBar" hidden>
+        <button class="sub-btn" id="farmOrders">订单需求<span class="badge-num" id="orderBadge" hidden>0</span></button>
+        <button class="sub-btn" id="farmHalls">设备扩建</button>
+        <button class="sub-btn" id="farmHelpers">帮手设置</button>
+      </div>
+      <div class="sub-row" id="codexBar" hidden>
+        <button class="sub-btn" id="btnCodexMat">素材</button>
+        <button class="sub-btn" id="btnCodexTool">工具</button>
+        <button class="sub-btn" id="btnCodexWar">战斗</button>
+        <button class="sub-btn" id="btnCodexMore">其他</button>
+      </div>
+      <div class="mode-row">
+        <button class="mode-btn active" id="btnModeRest">餐厅</button>
+        <button class="mode-btn" id="btnModeMap">探险</button>
+        <button class="mode-btn" id="btnFarm">培育</button>
+        <button class="mode-btn" id="btnCodex">图鉴</button>
       </div>
     </footer>
 
@@ -399,19 +426,19 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.32"></script>
-  <script src="./i18n.js?v=13.32"></script>
-  <script src="./data.js?v=13.32"></script>
-  <script src="./items-extra.js?v=13.32"></script>
-  <script src="./recipes-ur.js?v=13.32"></script>
-  <script src="./iso-scene.js?v=13.32"></script>
-  <script src="./feedback.js?v=13.32"></script>
-  <script src="./adventure.js?v=13.32"></script>
+  <script src="./lang-en.js?v=13.33"></script>
+  <script src="./i18n.js?v=13.33"></script>
+  <script src="./data.js?v=13.33"></script>
+  <script src="./items-extra.js?v=13.33"></script>
+  <script src="./recipes-ur.js?v=13.33"></script>
+  <script src="./iso-scene.js?v=13.33"></script>
+  <script src="./feedback.js?v=13.33"></script>
+  <script src="./adventure.js?v=13.33"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=13.32';
+      const url = './cloud-sync.js?v=13.33';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -431,8 +458,8 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./app.js?v=13.32"></script>
-  <script src="./social.js?v=13.32"></script>
-  <script src="./help.js?v=13.32"></script>
+  <script src="./app.js?v=13.33"></script>
+  <script src="./social.js?v=13.33"></script>
+  <script src="./help.js?v=13.33"></script>
 </body>
 </html>
