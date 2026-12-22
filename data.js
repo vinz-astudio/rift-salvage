@@ -486,12 +486,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // How guests choose: share who order at once, share who come for one kind of food, and how often a missing wish ends the visit.
-  // Reputation brings guests. Each second an empty clean seat fills with this chance; a queue outside forms and grows with it too.
+  // Reputation brings guests. Each second an empty clean table draws one with this chance; a queue outside forms and grows with it too.
+  // `rival`: share of that chance for a table someone else is already walking to.
   const FOOTFALL = {
     seat: rep => Math.min(1, .3 + (rep || 0) / 200),
     queue: rep => Math.min(.95, .15 + (rep || 0) / 300),
-    queueMax: rep => Math.min(12, 3 + Math.floor((rep || 0) / 60))
+    queueMax: rep => Math.min(12, 3 + Math.floor((rep || 0) / 60)),
+    rival: .3
   };
+  // Each guest waiting inside for a table makes the patience of those being served run 20% faster, twice as fast at most.
+  const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
+  // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
+  const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.25 };
+  const POISON_REP = 30;
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
   const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
@@ -787,6 +794,34 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { edibleSum, pollSum, edibleStars, darkStars };
   }
 
+  // ---- Factory: it grows the same foods the kitchen cooks and the map drops. Numbers by tier: grey, cyan, blue, gold. ----
+  // seed: pieces of the food itself that go in. feed: spare grey or cyan food. count: pieces harvested.
+  const FARM = {
+    byTier: [
+      { minutes: 5,  count: 6, seed: 0, feed: 1, lv: 1 },
+      { minutes: 10, count: 5, seed: 0, feed: 1, lv: 1 },
+      { minutes: 25, count: 4, seed: 1, feed: 2, lv: 2 },
+      { minutes: 60, count: 3, seed: 1, feed: 3, lv: 3 }
+    ],
+    // Always known, and corn needs no feed, so a new or empty warehouse can start from it.
+    staples: ['blue_corn', 'deer_mushroom', 'neon_eel'], free: 'blue_corn',
+    // Parts come from exploring and from salvaged gear.
+    levels: [
+      { speed: 1, cost: {} },
+      { speed: .8, cost: { rust_plate: 6, scrap_wire: 4, broken_glass: 3 } },
+      { speed: .65, cost: { rust_plate: 10, copper_coil: 6, old_battery: 4 } }
+    ],
+    scrap: 'p_rotten_leaf', scrapEvery: 3,
+    maxSeasonPollution: 30
+  };
+  // What a food needs in the factory, or null when it cannot be grown: parts, red and purple finds, inedible seasonings.
+  function growPlan(id) {
+    const it = ITEMS[id], base = it && FARM.byTier[it.tier];
+    if (!base || it.cat === 'junk' || (it.cat === 'season' && it.pollution > FARM.maxSeasonPollution)) return null;
+    const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
+    return { ...base, feed: id === FARM.free ? 0 : base.feed, bed };
+  }
+
   const FLOOR_STYLES = [
     { id: 'checker', name: _t('经典棋盘格'), price: 0, a: '#eedcb8', b: '#e3cea6', line: 'rgba(130,96,58,.24)', border: '#a0784e', desc: _t('暖黄复古格纹地砖') },
     { id: 'wood', name: _t('废土原木板'), price: 180, a: '#c99768', b: '#bd8a5c', line: 'rgba(92,58,32,.28)', border: '#875b35', desc: _t('拼装回收木地板，温馨耐脏') },
@@ -845,9 +880,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, COUNTER_BACK, cashierTile,
+    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
+    FARM, growPlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);

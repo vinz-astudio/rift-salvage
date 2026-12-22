@@ -5,7 +5,7 @@ const noop = () => {}; let now = new Date(2026, 11, 21, 12).getTime();
 function boot(db = {}) {
   const els = {}, frames = new Map(); let raf = 0, ms = 0;
   const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : noop, set: (o, k, v) => (o[k] = v, true) });
-  const get = id => { if (els[id]) return els[id]; const cls = new Set(), on = {}; return els[id] = { on, cls, hidden: false, clientWidth: 360, clientHeight: 600, classList: { contains: k => cls.has(k), toggle: (k, v = !cls.has(k)) => { v ? cls.add(k) : cls.delete(k); }, add: k => cls.add(k), remove: k => cls.delete(k) }, style: {}, dataset: {}, innerHTML: '', querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: (k, f) => { on[k] = f; }, appendChild: noop, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 600 }) }; };
+  const get = id => { if (els[id]) return els[id]; const cls = new Set(), on = {}; return els[id] = { on, cls, hidden: false, clientWidth: 360, clientHeight: 600, classList: { contains: k => cls.has(k), toggle: (k, v = !cls.has(k)) => { v ? cls.add(k) : cls.delete(k); }, add: k => cls.add(k), remove: k => cls.delete(k) }, style: { setProperty: noop }, dataset: {}, innerHTML: '', querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: (k, f) => { on[k] = f; }, appendChild: noop, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 600, width: 360, height: 600 }) }; };
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance: { now: () => ms }, console, Image: class {}, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: f => (frames.set(++raf, f), raf), cancelAnimationFrame: id => frames.delete(id), wall: () => now });
   vm.runInContext('Date.now = () => wall(); { const real = Math.random; Math.random = () => globalThis.__rnd ?? real(); }', c);
@@ -53,13 +53,15 @@ Object.assign(x.adv, { x: 2, y: 0, prev: { x: 1, y: 0 } });
 
 // Battle on the common ring, on the map's own stage. Losing drops 30 % of the common finds and steps back.
 Object.assign(x.adv.loot, { rotten_beef: 10 }); const gold = Object.keys(x.g.D.ITEMS).find(id => x.g.D.ITEMS[id].tier === 3); x.adv.loot[gold] = 4;
-const food = x.adv.sta, before = s.gold; x.T.tap(3, 0); assert(x.T.card.title.includes('裂齿兽')); assert(!x.get('advCard').cls.has('settle-low')); near1(x.adv.sta, food, 'touching is free');
+const food = x.adv.sta, before = s.gold; x.T.tap(3, 0); assert(x.T.card.title.includes('裂齿兽')); assert(!x.get('advCard').cls.has('settle')); near1(x.adv.sta, food, 'touching is free');
 x.get('advKey0').onclick(); assert(x.box.includes('出手')); near1(x.adv.sta, food - 12, 'a fight tires'); assert(x.g.adventure.busy()); x.get('btnModeAR').onclick(); assert.equal(x.get('arView').style.display, 'none', 'cannot leave for AR during a battle');
 x.get('btnGoHome').onclick(); assert.equal(x.adv.x, 2); x.get('btnCamp').onclick(); assert(!x.adv.camp.up); for (let i = 0; i < 6 && x.g.cap === 'capture'; i++) { x.g.press(false); x.run(5); }
-// After a ring the card moves below the attack keys, so tapping on cannot press its buttons.
-assert(x.T.card.title.includes('打输了')); assert(x.get('advCard').cls.has('settle-low')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
-x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
-assert(x.T.card.title.includes('打赢了')); assert(x.get('advCard').cls.has('settle-low')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 1 && got <= 4); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
+// Result cards sit in the middle of the screen. A button level with the attack keys waits, one clear of them does not.
+const at = (id, top) => { x.get(id).getBoundingClientRect = () => ({ top, bottom: top + 48, height: 48 }); };
+assert(x.get('advKey0').disabled && x.get('advKey0').cls.has('key-wait'));
+assert(x.T.card.title.includes('打输了')); assert(x.get('advCard').cls.has('settle')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
+x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); for (const id of ['triggerPad', 'rightPad', 'combatBelt']) at(id, 500); at('advKey0', 440); x.get('advKey0').disabled = false; const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
+assert(x.T.card.title.includes('打赢了')); assert(!x.get('advKey0').disabled); assert(x.get('advCard').cls.has('settle')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 1 && got <= 4); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
 x.g.cap = 'capture'; delete x.adv.done['3,0']; x.T.tap(3, 0); x.get('advKey0').onclick(); assert(!x.g.adventure.busy()); x.g.cap = 'idle'; x.get('advKey1').onclick();
@@ -305,17 +307,41 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const wire = stock.scrap_wire;
   click('btnGoHome'); assert.equal(stock.scrap_wire, wire);
   click('btnCamp'); assert(!a.camp.up, 'the camp button opens the skill tree now');
+  const s0 = v => { for (const [id, n] of Object.entries(stock)) if (!['p_rotten_leaf', 'rotten_beef', 'blue_corn', 'neon_eel', 'scrap_wire'].includes(id) && n) stock[id] = 0; v.g.state.dishes = []; };
   click('btnFarm'); const corn = stock.blue_corn || 0, eels = stock.neon_eel || 0;
   const collect = y.get('plot0').onclick;
-  collect(); collect(); assert.equal(stock.blue_corn, corn + 2);
-  click('grow-blue_corn'); collect(); assert.equal(stock.blue_corn, corn + 2);
-  click('plot1'); click('grow-neon_eel'); assert.equal(stock.blue_corn, corn + 1);
-  click('plot2'); click('grow-deer_mushroom'); assert.equal(stock.scrap_wire, wire - 1);
-  now += 16 * 60000;
+  collect(); collect(); assert.equal(stock.blue_corn, corn + 5);
+  click('grow-blue_corn'); collect(); assert.equal(stock.blue_corn, corn + 5, 'corn needs nothing and is not ready yet');
+  // Feed: kitchen leaves first, then spare grey food. The kitchen's own ingredients are left alone.
+  const F = y.g.D.FARM, plan = y.g.D.growPlan;
+  Object.assign(stock, { p_rotten_leaf: 1, rotten_beef: 9, rad_fish: 0 }); s0(y);
+  click('plot1'); click('farmTab-sea'); click('grow-neon_eel'); assert.equal(stock.p_rotten_leaf, 0); assert.equal(stock.rotten_beef, 9);
+  click('plot2'); click('grow-deer_mushroom'); assert.equal(stock.scrap_wire, wire - 1); assert.equal(stock.rotten_beef, 8);
+  // Blue food needs a better factory and one sample of itself.
+  stock.scrap_wire = 20; stock.mutant_wagyu = 1; y.g.state.discoveredItems.push('mutant_wagyu');
+  click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); assert.equal(y.g.state.farm.length, 3, 'locked at level 1');
+  click('farmUp'); click('farmUpgrade'); assert.equal(y.g.state.farmLv, 1, 'no parts, no upgrade');
+  Object.assign(stock, F.levels[1].cost); stock.scrap_wire = 20; click('farmUpgrade');
+  assert.equal(y.g.state.farmLv, 2); assert.equal(stock.rust_plate, 0); assert.equal(stock.scrap_wire, 16);
+  click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); assert.equal(stock.mutant_wagyu, 0); assert.equal(y.g.state.farm[3].end - now, 20 * 60000);
+  click('plot4'); assert(y.get('farmActions').innerHTML.includes('缺 1 份样本') === false); click('farmTab-meat'); assert(y.get('farmActions').innerHTML.includes('缺 1 份样本'));
+  click('grow-mutant_wagyu'); assert.equal(y.g.state.farm.length, 4, 'no sample left'); click('closeFarm');
+  // What can be grown: every food up to gold, no parts, no red or purple finds, no engine oil.
+  for (const id of ['rust_plate', 'waste_oil', 'ember_heart', 'moon_bloom', 'nothing']) assert.equal(plan(id), null, id);
+  const all = Object.keys(y.g.D.ITEMS).filter(plan); assert(all.length > 200, 'growable ' + all.length);
+  for (const c of ['meat', 'sea', 'plant', 'season']) assert(all.some(id => y.g.D.ITEMS[id].cat === c));
+  for (const id of all) assert(plan(id).count > plan(id).seed);
+  now += 21 * 60000;
   const z = boot(y.db); z.get('btnFarm').onclick(); z.get('plot1').onclick();
-  assert.equal(z.g.state.vault.neon_eel, eels + 2);
-  assert.equal(z.g.state.farm[1].end, 0);
-  assert(z.get('farmStock').textContent.includes('🍄') && z.get('farmStock').textContent.includes('🐟'));
+  assert.equal(z.g.state.vault.neon_eel, eels + 5);
+  z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 4);
+  assert.equal(z.g.state.farm[1].end, 0); assert.equal(z.g.state.farmLv, 2);
+  assert(z.get('farmStock').textContent.includes('养料') && z.get('farmStock').textContent.includes('🔌'));
+  // Old saves: batches without a count still ripen, unknown ones become an empty corn bed.
+  const old = boot({ ...y.db, rift_bistro_v7: JSON.stringify({ ...JSON.parse(y.db.rift_bistro_v7), farmLv: undefined, farm: [{ id: 'deer_mushroom', end: 1 }, { id: 'rust_plate', end: 5 }] }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(old.g.state.farm)), [{ id: 'deer_mushroom', end: 1 }, { id: 'blue_corn', end: 0 }]); assert.equal(old.g.state.farmLv, 1);
+  const caps = old.g.state.vault.deer_mushroom || 0; old.get('btnFarm').onclick(); old.get('plot0').onclick(); assert.equal(old.g.state.vault.deer_mushroom, caps + 5);
+  // The kitchen tab opens first and puts shortages on top.
   z.g.state.dishes = [{ id: 1, name: '玉米汤', steps: 1, reqLevel: 1, edibleStars: 3, darkStars: 0, materials: { blue_corn: 5 } }];
   z.g.state.menu = { 1: { active: true, price: 30 } };
   z.g.state.vault.blue_corn = 1;

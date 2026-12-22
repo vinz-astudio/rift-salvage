@@ -828,15 +828,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('advCard').hidden = !card;
       $('advCard').classList.toggle('win-card', card?.outcome === 'win');
       $('advCard').classList.toggle('lose-card', card?.outcome === 'lose');
-      // Cards that follow a ring stand on the bottom edge, so their buttons are lower than the attack keys were.
       const settle = !!(card?.settle || card?.outcome);
-      $('advCard').classList.toggle('settle-low', settle);
+      $('advCard').classList.toggle('settle', settle);
       if (card) {
         const banner = card.outcome === 'win' ? `<div class="outcome-banner win">${_t('🏆 战斗胜利')}</div>` : card.outcome === 'lose' ? `<div class="outcome-banner lose">${_t('💀 战斗失利')}</div>` : '';
         const text = `<div class="adv-text">${card.text}</div>`;   // a div, because loot lines hold blocks of their own
         const keys = `<div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
         $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b>${text}${keys}`;
         card.keys.forEach(([, go], i) => { $('advKey' + i).onclick = go; });
+        if (settle) api.guardKeys?.(card.keys.map((_, i) => $('advKey' + i)));
       }
       api.hud();
     }

@@ -20,6 +20,7 @@
   --r3: #ffb648;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bot: env(safe-area-inset-bottom, 0px);
+  --card-room: calc(100dvh - 24px - 2 * max(var(--safe-top), var(--safe-bot))); /* tallest card that is centred and clear of the notch and home bar */
 }
 
 * {
@@ -1129,15 +1130,15 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   background: rgba(9, 12, 18, 0.80);
   
   pointer-events: auto;
-  padding: calc(16px + var(--safe-top)) 14px calc(12px + var(--safe-bot));
+  padding: 0 14px;
   justify-content: center;
   overflow-y: auto;
 }
 .settle-card { display: flex; flex-direction: column; gap: 10px; }
 .settle-card .settle-foot { order: 99; }
-/* The card stands on the bottom edge, so confirm is lower than the attack key was. A long list scrolls above it. */
-#app.ar-settling .stage-box { margin-block: auto 0; }
-#app.ar-settling .loot-card { max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bot)); overflow-y: auto; padding-bottom: 0; }
+/* Result cards sit in the middle of the screen. A long list scrolls above the confirm button. */
+#app.ar-settling .stage-box { margin-block: auto; }
+#app.ar-settling .loot-card { max-height: var(--card-room); overflow-y: auto; padding-bottom: 0; }
 #app.ar-settling #btnCloseLoot { display: none; } /* same as confirm, but level with the attack key on short cards */
 #app.ar-settling .loot-actions { position: sticky; bottom: 0; padding: 4px 0 14px; background: #101624; }
 #app.ar-settling .loot-actions .pill-btn { min-height: 48px; font-size: 15px; }
@@ -1347,12 +1348,16 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .adv-pic .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 .mission-view:has(.adv-card:not([hidden])) #missions { opacity:.25; }
 .mission-view .adv-card { bottom:50%; transform:translate(-50%,50%); }
-/* After a ring the card covers the dock, so its buttons are lower than the attack keys were. Long text scrolls above them. */
-.adv-view .adv-card.settle-low:not([hidden]) { position:fixed; z-index:26; bottom:calc(12px + var(--safe-bot)); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; max-height:calc(100dvh - 90px - var(--safe-top) - var(--safe-bot)); overflow:hidden; box-shadow:0 0 0 100vmax #0b0d14a6; }
-.adv-card.settle-low > * { flex:none; }
-.adv-card.settle-low .adv-text { flex:0 1 auto; min-height:0; width:100%; overflow-y:auto; }
-.adv-card.settle-low .exp-actions { width:100%; }
-.adv-card.settle-low .battle-time, .adv-card.settle-low .rating-badge { display:table; margin-inline:auto; }
+/* The result card after a ring: middle of the screen, long text scrolls above the buttons. */
+.adv-view .adv-card.settle:not([hidden]) { position:fixed; z-index:26; top:50%; bottom:auto; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; max-height:var(--card-room); overflow:hidden; box-shadow:0 0 0 100vmax #0b0d14a6; }
+.adv-card.settle > * { flex:none; }
+.adv-card.settle .adv-text { flex:0 1 auto; min-height:0; width:100%; overflow-y:auto; }
+.adv-card.settle .exp-actions { width:100%; }
+/* Not ready yet: dimmed, with a bar that fills up until the button can be pressed. */
+.pill-btn.key-wait { position:relative; overflow:hidden; opacity:.6; cursor:wait; }
+.pill-btn.key-wait::after { content:''; position:absolute; left:0; right:0; bottom:0; height:6px; background:currentColor; transform-origin:left; animation:key-wait var(--wait,2s) linear both; }
+@keyframes key-wait { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+.adv-card.settle .battle-time, .adv-card.settle .rating-badge { display:table; margin-inline:auto; }
 .adv-stage:has(.arena) { background:#212030; padding:8px 10px 12px; }
 .adv-stage:has(.arena) #advStage { margin-block:auto 0; }
 .arena-scene { position:absolute; inset:0; display:flex; justify-content:center; overflow:hidden; pointer-events:none;
@@ -1530,7 +1535,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 /* The floor and the crop atlas use the same portrait composition. */
 .farm-view { container-type:size; isolation:isolate; background:#d9a359 url('./art/greenhouse.webp') center / 100% 100% no-repeat; }
 .farm-view .field-head { position:relative; z-index:3; color:#fff5d8; padding:8px; }
-.field-head strong,#farmStock,#farmHint { border:2px solid #572f26; background:#392722ed; padding:5px 10px; border-radius:18px; }
+.field-head strong,#farmStock,#farmHint,#farmUp { border:2px solid #572f26; background:#392722ed; padding:5px 10px; border-radius:18px; }
 #farmPlots { position:absolute; inset:0; }
 .farm-spot { position:absolute; width:min(37cqw,19cqh); aspect-ratio:1; transform:translate(-50%,-50%); }
 .farm-spot:nth-child(1) { left:27%; top:37%; }
@@ -1543,6 +1548,13 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .farm-spot .plot { display:block; position:relative; background:none; padding:0; border:0; overflow:visible; box-shadow:none; }
 .farm-spot .plot::before,.farm-bot::before { content:''; position:absolute; left:9%; right:9%; height:31%; bottom:9%; border-radius:50%; background:#6f321a55; }
 .plot-art,.wreck { position:absolute; inset:0; background:url('./art/growth.webp') no-repeat; background-size:300% 300%; }
+.plot-art.tank { background-image:url('./art/tanks.webp'); background-size:300% 100%; }
+.bears { position:absolute; inset:20% 14% 38%; pointer-events:none; }
+.bears i { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-style:normal; font-size:min(8.5cqw,4.4cqh); line-height:1; filter:drop-shadow(0 2px 1px #3b241c99); }
+.bears i:nth-child(2) { left:18%; top:58%; }
+.bears i:nth-child(3) { left:82%; top:54%; }
+.bears i:first-child:not(:only-child) { top:28%; }
+#farmUp { min-height:44px; margin-left:4px; color:#ffe69b; font-size:14px; font-weight:900; white-space:nowrap; }
 .wreck { background-image:url('./art/advprops.png'); background-size:400% 300%; background-position:66.6667% 100%; }
 .plot small { display:block; position:absolute; white-space:nowrap; left:50%; bottom:0; transform:translateX(-50%); border-radius:12px; font-size:12px; font-weight:900; background:#402d28; color:#fff6d5; padding:3px 10px; font-variant-numeric:tabular-nums; }
 .plot small:empty { display:none; }
@@ -1563,6 +1575,15 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 #farmActions #closeFarm,#farmActions .key-wrap:has(#closeFarm) { float:right; width:44px; }
 #farmActions .batch-choice { color:#482d26; background:#fff5d8; border:2px solid #5c392b; border-radius:12px; font-weight:800; }
 #farmActions .batch-choice:disabled { opacity:.65; }
+#farmActions .batch-choice > span { border-left:5px solid var(--tc,transparent); padding-left:6px; }
+#farmActions .farm-upgrade { display:block; text-align:center; font-size:15px; }
+.farm-tabs { display:flex; gap:4px; }
+#farmActions .farm-tabs button { flex:1 1 0; width:auto; padding:4px 2px; font-size:13px; font-weight:800; color:#60371d; background:#f6cc8f; border:2px solid #5c392b; border-radius:10px; }
+#farmActions .farm-tabs button.on { color:#fff6d5; background:#5a3728; }
+.farm-parts { display:flex; flex-wrap:wrap; gap:6px; }
+.farm-parts span { padding:4px 8px; font-size:13px; font-weight:800; background:#fff5d8; border:2px solid #23604c; border-radius:10px; }
+.farm-parts .short { border-color:#b3452f; color:#9a3322; }
+#farmActions .farm-found { text-align:center; font-size:12px; }
 .plot .bubbles { position:absolute; left:37%; top:39%; width:5px; height:5px; border-radius:50%; border:1px solid white; box-shadow:15px -4px #fff7,25px 2px #ffff; }
 @media(prefers-reduced-motion:no-preference) {
   .farm-bot { animation:greenhouse-walk 14s linear infinite; }
