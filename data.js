@@ -630,15 +630,57 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     emp_trap: { id: 'emp_trap', name: _t('电磁减速弹'), ico: '⚡', goldCost: 95, craftCost: { junk: 2, sea: 1 }, desc: _t('敌人环速 -30% 且受伤 +30%，持续 5 秒') },
     smoke_warp: { id: 'smoke_warp', name: _t('次元烟雾弹'), ico: '💨', goldCost: 80, craftCost: { junk: 1, plant: 2 }, desc: _t('不损失任何进度与战利品，强制安全撤离战斗') }
   };
-  function calcEquipStats(equipMap = {}, gearFallback = {}) {
+  const EQUIP_PREFIXES = {
+    1: [_t('改装'), _t('加固')],
+    2: [_t('精工'), _t('高频')],
+    3: [_t('裂隙'), _t('过载')],
+    4: [_t('聚变'), _t('远古')],
+    5: [_t('次元'), _t('终焉')]
+  };
+  function rollRandomEquip(level = 1) {
+    const bases = Object.values(EQUIP_ITEMS);
+    const base = bases[Math.floor(Math.random() * bases.length)];
+    const lv = Math.min(5, Math.max(1, Math.round(level || 1)));
+    const w = [0, 36 - lv * 5, 28, 16 + lv * 3, 6 + lv * 3, 2 + lv * 2];
+    let r = Math.random() * w.reduce((s, v) => s + v, 0), tier = 1;
+    while (tier < 5 && r >= w[tier]) { r -= w[tier]; tier++; }
+    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+    for (const k of Object.keys(out)) {
+      if (!base[k]) continue;
+      if (k === 'dmg' || k === 'petDmg') out[k] = Math.max(1, Math.round(base[k] * (0.85 + tier * 0.25)));
+      else if (k === 'guard' || k === 'lives') out[k] = base[k];
+      else out[k] = Number((base[k] * (0.85 + tier * 0.25)).toFixed(2));
+    }
+    const pool = ['dmg', 'arc', 'crit', 'guard', 'lives', 'comboDmg', 'petDmg'];
+    const affixCount = 1 + Math.min(2, Math.floor((tier + 1) / 2));
+    for (let i = 0; i < affixCount; i++) {
+      const k = pool[Math.floor(Math.random() * pool.length)];
+      if (k === 'dmg') out.dmg += Math.round((1 + Math.random() * 2) * tier);
+      else if (k === 'arc') out.arc = Number((out.arc + (0.01 + Math.random() * 0.015) * tier).toFixed(2));
+      else if (k === 'crit') out.crit = Number((out.crit + (0.01 + Math.random() * 0.018) * tier).toFixed(2));
+      else if (k === 'guard') out.guard += (tier >= 3 && Math.random() < 0.5 ? 2 : 1);
+      else if (k === 'lives') { if (tier >= 4) out.lives += 1; else out.dmg += Math.max(1, tier); }
+      else if (k === 'comboDmg') out.comboDmg = Number((out.comboDmg + (0.01 + Math.random() * 0.01) * Math.min(3, tier)).toFixed(2));
+      else if (k === 'petDmg') out.petDmg += Math.round((1 + Math.random() * 1.5) * tier);
+    }
+    const prefs = EQUIP_PREFIXES[tier] || EQUIP_PREFIXES[1];
+    const pref = prefs[Math.floor(Math.random() * prefs.length)];
+    return {
+      uid: 'eq_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+      baseId: base.id, slot: base.slot, name: pref + ' · ' + base.name, ico: base.ico, tier, ...out, rolled: true
+    };
+  }
+  function calcEquipStats(equipMap = {}, gearFallback = {}, equipBag = []) {
     const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
     equipMap = equipMap || {}; gearFallback = gearFallback || {};
+    const bag = Array.isArray(equipBag) ? equipBag : [];
+    const resolve = id => !id ? null : (EQUIP_ITEMS[id] || bag.find(x => x && x.uid === id) || null);
     for (const slot of EQUIP_SLOTS) {
-      const it = EQUIP_ITEMS[equipMap[slot.id]];
+      const it = resolve(equipMap[slot.id]);
       if (!it || it.slot !== slot.id) continue;
       for (const k of Object.keys(out)) out[k] += it[k] || 0;
     }
-    const has = id => EQUIP_ITEMS[equipMap[id]]?.slot === id;
+    const has = id => resolve(equipMap[id])?.slot === id;
     if (!has('handR')) out.dmg += 3 * (gearFallback.weapon || 0);
     if (!has('body')) out.guard += armorGuard(gearFallback.armor || 0);
     return out;
@@ -802,7 +844,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, calcEquipStats,
+    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);

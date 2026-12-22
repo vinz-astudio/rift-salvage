@@ -130,8 +130,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
-  function battle(hits, picked, gear = {}, equip) {
-    const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+  function battle(hits, picked, gear = {}, equip, equipBag = []) {
+    const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
     const b = {
       max: hits * RULES.hp, hp: hits * RULES.hp, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
       vuln: 0, sureCrit: 0, parry: 0, parryDmg: 25, fever: 0, lock: 0, altLastRight: null,
@@ -152,7 +152,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       },
       press(hit, sharp, right = false, zone = null) {
         b.dealt = 0; const fired = [];
-        let saved = false, parried = false, chargeFired = false, comboMult = 1;
+        let saved = false, parried = false, chargeFired = false, chargeFull = false, comboMult = 1;
         const wasAlt = hit && b.altLastRight !== null && b.altLastRight !== right;
         if (hit) b.altLastRight = right;
         for (const k of ['slow', 'wide']) if (b[k]) b[k]--;
@@ -186,6 +186,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           b.hurt(dmg); if (b.burn) { b.burn--; b.hurt(9); }
           const matched = zone === 'purple' || (zone === 'left' && !right) || (zone === 'right' && right);
           b.charge = Math.min(100, b.charge + (sharp ? 24 : 14) + (matched ? 6 : 0));
+          chargeFull = b.charge >= 100 && b.hp > 0;
         }
         for (const k of b.skills) {
           const on = TRIGGERS[k.on];
@@ -200,8 +201,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           k.count = ok ? k.count + 1 : (on.crit && hit ? k.count : 0);
           if (k.count >= on.need && b.hp > 0) { k.count = 0; SKILLS[k.id].go(b, on.power * rankPower(k.rank)); fired.push(k.id); }
         }
-        if (chargeFired) b.charge = 0;
-        return { fired, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, comboMult };
+        if (chargeFull || chargeFired) b.charge = 0;
+        return { fired, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
       }
     };
     return b;
@@ -442,7 +443,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function fight(x, y, foe, level, tInfo) {
       if (fighting) return;
       if (tired(RULES.cost.fight)) return;
-      const mine = adv(), boss = foe === BOSS, b = battle(tInfo.hits, loadout(), api.gear?.(), api.state().equip || mine.equip);
+      const mine = adv(), boss = foe === BOSS, b = battle(tInfo.hits, loadout(), api.gear?.(), api.state().equip || mine.equip, mine.equipBag);
       if (boss) {
         b.max = b.hp = bossHealth(level);
         b.guard += 3;
@@ -470,6 +471,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const before = pointsLeft(trip);
           trip.bxp = (trip.bxp || 0) + level * (boss ? 5 : 1);
           const gained = pointsLeft(trip) - before;
+          const combatLv = 1 + Math.floor((trip.bxp || 0) / TREE_RULES.xpPerPoint);
+          let gearDropHtml = '';
+          if (boss && D.rollRandomEquip) {
+            const dropCount = pace === 'fast' ? 2 : 1;
+            const drops = Array.from({ length: dropCount }, () => D.rollRandomEquip(level)).sort((p, q) => q.tier - p.tier);
+            if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
+            for (const eq of drops) trip.equipBag.push(eq);
+            while (trip.equipBag.length > 60) {
+              const idx = trip.equipBag.findIndex(x => !Object.values(trip.equip || {}).includes(x.uid));
+              if (idx < 0) break;
+              trip.equipBag.splice(idx, 1);
+            }
+            gearDropHtml = drops.map(eq => {
+              const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
+              const tName = D.TIERS[eq.tier]?.name || '';
+              const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
+              return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
+            }).join('');
+          }
           trip.gold += gold; api.xp(6 + level * 2);
           if (!direct) finishCell(x, y);
           cue('loot');
@@ -477,7 +497,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const result = {
             outcome: 'win',
             title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''),
-            text: timeHtml + (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + (gained > 0 ? _t`<br>技能点 +${gained}（在技能树里学技能）` : ''),
+            text: timeHtml + gearDropHtml + (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + (gained > 0 ? _t`<br>🎉 战斗等级升至 Lv.${combatLv} · 技能点 +${gained}` : ''),
             keys: [[_t('继续'), close]]
           };
           if (!direct || boss) { storeAll(); result.text += '<br>' + _t('战利品已存入仓库'); }
@@ -813,8 +833,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const id = treePick, r = rankOf(id), why = blocked(id), n = TREE[id];
       const now = r ? _t`现在 Lv.${r}：` + SKILLS[id].text(rankPower(r)) : _t('还没学会');
       const next = r < TREE_RULES.maxRank ? (r ? _t`Lv.${r + 1}：` : _t('学会后：')) + SKILLS[id].text(rankPower(r + 1)) : '';
-      return _t`<h3 class="trip-head">技能树 · 剩 ${pts} 点</h3>
-        <p class="exp-note">打赢地图战斗得战斗经验（敌人几级就得几点），每 ${TREE_RULES.xpPerPoint} 点换 1 技能点。现在 ${a.bxp || 0} 点。效果按「连续按中 3 次」计。</p>
+      const lv = 1 + Math.floor((a.bxp || 0) / TREE_RULES.xpPerPoint), expInLv = (a.bxp || 0) % TREE_RULES.xpPerPoint;
+      return _t`<h3 class="trip-head">技能树 · 战斗 Lv.${lv} · 剩 ${pts} 点</h3>
+        <p class="exp-note">战斗积累经验升级（每 ${TREE_RULES.xpPerPoint} 经验升 1 级得 1 技能点），当前进度 ${expInLv}/${TREE_RULES.xpPerPoint}。挑战首领主要掉落随机词条装备。</p>
         <div class="skill-tree">${cols}</div>
         <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${ico(id)} ${SKILLS[id].name} · ${BRANCHES[n.col]}</div><div class="rec-desc">${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`;
     }
@@ -837,6 +858,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!dry) for (const [id, n] of Object.entries(plan)) { v[id] -= n; if (!v[id]) delete v[id]; }
       return plan;
     }
+    const rolledBag = () => (Array.isArray(adv().equipBag) ? adv().equipBag : (adv().equipBag = []));
+    const findEquipDef = id => !id ? null : (D.EQUIP_ITEMS[id] || rolledBag().find(x => x && x.uid === id) || null);
     function craftEquip(id) {
       const it = D.EQUIP_ITEMS[id], s = api.state();
       if (!it || s.gold < it.craftCost.gold || !vaultTake(it.craftCost.items, true)) return false;
@@ -844,16 +867,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return true;
     }
     function equipItem(id) {
-      const it = D.EQUIP_ITEMS[id], eq = adv().equip;
-      if (!it || fighting || !gearBag()[id]) return false;
-      const old = eq[it.slot]; if (old) gearBag()[old] = (gearBag()[old] || 0) + 1;
-      if (!--gearBag()[id]) delete gearBag()[id];
+      const isStatic = !!D.EQUIP_ITEMS[id], it = findEquipDef(id), eq = adv().equip;
+      if (!it || fighting) return false;
+      if (isStatic) {
+        if (!gearBag()[id]) return false;
+        if (!--gearBag()[id]) delete gearBag()[id];
+      } else if (eq[it.slot] === id) {
+        return false;
+      }
+      const old = eq[it.slot];
+      if (old && D.EQUIP_ITEMS[old]) gearBag()[old] = (gearBag()[old] || 0) + 1;
       eq[it.slot] = id; api.save(); cue('upgrade'); return true;
     }
     function unequipSlot(slot) {
       const eq = adv().equip, id = eq[slot];
       if (!id || fighting) return false;
-      delete eq[slot]; gearBag()[id] = (gearBag()[id] || 0) + 1; api.save(); return true;
+      delete eq[slot];
+      if (D.EQUIP_ITEMS[id]) gearBag()[id] = (gearBag()[id] || 0) + 1;
+      api.save(); return true;
     }
     function buyCombat(id) {
       const it = D.COMBAT_ITEMS[id], s = api.state();
@@ -880,12 +911,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function renderEquip(pane) {
       sync(); path = [];
-      const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}), again = f => () => { const y = pane.scrollTop; f(); renderEquip(pane); pane.scrollTop = y; paint(); };
-      const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = D.EQUIP_ITEMS[a.equip[sl.id]];
-        return `<button class="pill-btn ${it ? 'amber' : ''}" data-unequip="${sl.id}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0"><span style="font-size:20px">${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
+      const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { const y = pane.scrollTop; f(); renderEquip(pane); pane.scrollTop = y; paint(); };
+      const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]), rc = it?.rolled ? (D.TIERS[it.tier]?.color || '#ffe066') : '';
+        return `<button class="pill-btn ${it ? 'amber' : ''}" data-unequip="${sl.id}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0${rc ? ';border-color:' + rc : ''}"><span style="font-size:20px">${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
+      const equippedUids = new Set(Object.values(a.equip || {}));
+      const rolledOwned = rolledBag().filter(it => !equippedUids.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
+      const rolledHtml = rolledOwned.map(it => { const sl = D.EQUIP_SLOTS.find(q => q.id === it.slot), tCol = D.TIERS[it.tier]?.color || '#ffd166', tName = D.TIERS[it.tier]?.name || '';
+        return `<div class="card-row" style="border-color:${tCol}"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title" style="color:${tCol}">${it.name} · ${tName}</div><div class="rec-desc">${sl?.name || ''} · ${statLine(it)}</div></div><button class="pill-btn amber" data-equip="${it.uid}">${_t('装备')}</button></div>`; }).join('');
       const owned = Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0);
-      const ownedHtml = owned.map(id => { const it = D.EQUIP_ITEMS[id], sl = D.EQUIP_SLOTS.find(q => q.id === it.slot);
-        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div></div><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button></div>`; }).join('') || `<p class="exp-note">${_t('还没有可穿戴的装备，先在下面制作。')}</p>`;
+      const staticHtml = owned.map(id => { const it = D.EQUIP_ITEMS[id], sl = D.EQUIP_SLOTS.find(q => q.id === it.slot);
+        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div></div><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button></div>`; }).join('');
+      const ownedHtml = (rolledHtml + staticHtml) || `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领或在下面制作。')}</p>`;
       const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name}</div><div class="rec-desc">${statLine(it)}<br>${it.desc}<br>🪙${it.craftCost.gold} · ${mats}</div></div><button class="pill-btn" data-craft="${it.id}" ${ok ? '' : 'disabled'}>${_t('制作')}</button></div>`; }).join('');
       const beltHtml = Object.values(D.COMBAT_ITEMS).map(it => { const mats = Object.entries(it.craftCost).map(([c, n]) => CATS[c] + '×' + n).join(_t('、'));
@@ -968,7 +1004,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf, craftEquip, equipItem, unequipSlot, buyCombat, craftCombat }
     };
   }
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null, null, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null, null, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
   function normalize(a) {
     if (!a || !Number.isInteger(a.seed)) return fresh();
     const base = fresh(), n = { ...base, ...a }, obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -979,7 +1015,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const k of ['gold', 'sta', 'staAt']) if (!Number.isFinite(n[k])) n[k] = base[k];
     if (!Array.isArray(n.bento)) n.bento = [];
     const RD = global.RIFT_DATA, counts = (v, ok) => Object.fromEntries(Object.entries(obj(v) ? v : {}).filter(([k, c]) => ok(k) && Number.isFinite(c) && c > 0).map(([k, c]) => [k, Math.trunc(c)]));
-    n.equip = Object.fromEntries(Object.entries(obj(n.equip) ? n.equip : {}).filter(([slot, id]) => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[id]?.slot === slot));
+    n.equipBag = Array.isArray(a.equipBag) ? a.equipBag.filter(x => x && typeof x.uid === 'string' && (!RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[x.baseId])) : [];
+    n.equip = Object.fromEntries(Object.entries(obj(n.equip) ? n.equip : {}).filter(([slot, id]) => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[id]?.slot === slot || n.equipBag.some(x => x.uid === id && x.slot === slot)));
     n.gearInv = counts(n.gearInv, k => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[k]);
     n.combatInv = obj(a.combatInv) ? { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0, ...counts(a.combatInv, k => !RD?.COMBAT_ITEMS || RD.COMBAT_ITEMS[k]) } : base.combatInv;
     n.camp = { ...base.camp, ...(obj(n.camp) ? n.camp : {}) }; n.camp.lv = Math.min(CAMPS.length, Math.max(1, Math.trunc(n.camp.lv) || 1));

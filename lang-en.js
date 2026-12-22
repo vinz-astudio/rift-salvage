@@ -2179,5 +2179,21 @@ window.RIFT_EN = {
   "同侧/紫区不断连": "Match side / Purple keeps combo",
   "蓄力": "Charge",
   "万能 +5": "Wild +5",
-  "🌊 蓄力爆发！": "🌊 CHARGE BURST!"
+  "🌊 蓄力爆发！": "🌊 CHARGE BURST!",
+  "改装": "Modded",
+  "加固": "Reinforced",
+  "精工": "Fine",
+  "高频": "Hi-Freq",
+  "裂隙": "Rift",
+  "过载": "Overcharged",
+  "聚变": "Fusion",
+  "远古": "Ancient",
+  "次元": "Dimensional",
+  "终焉": "Omega",
+  "<br>🎉 战斗等级升至 Lv.{0} · 技能点 +{1}": "<br>🎉 Combat Lv.{0} · Skill Pt +{1}",
+  "技能树 · 战斗 Lv.{0} · 剩 {1} 点": "Skill Tree · Combat Lv.{0} · {1} Pt left",
+  "<h3 class=\"trip-head\">技能树 · 战斗 Lv.{0} · 剩 {1} 点</h3>\n        <p class=\"exp-note\">战斗积累经验升级（每 {2} 经验升 1 级得 1 技能点），当前进度 {3}/{4}。挑战首领主要掉落随机词条装备。</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>": "<h3 class=\"trip-head\">Skill Tree · Combat Lv.{0} · {1} Pt left</h3>\n        <p class=\"exp-note\">Earn combat XP to level up (+1 Skill Pt per {2} XP, now {3}/{4}). Bosses drop random-affix gear.</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>",
+  "战斗积累经验升级（每 {0} 经验升 1 级得 1 技能点），当前进度 {1}/{2}。挑战首领主要掉落随机词条装备。": "Earn combat XP to level up (+1 Skill Pt per {0} XP, now {1}/{2}). Bosses drop random-affix gear.",
+  "还没有可穿戴的装备，打败首领或在下面制作。": "No gear yet. Defeat the Boss or craft below.",
+  "⚡ 蓄力满槽 · 破防连打！": "⚡ FULL CHARGE · RUSH BREAK!"
 };

@@ -248,6 +248,20 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   }
   assert.equal(stages.size,3); assert(breaks>=3);
   assert(!y.g.adventure.busy()); assert(a.bxp >= 5);
+  assert(Array.isArray(a.equipBag) && a.equipBag.length >= 1, 'Boss drops random-affix gear');
+  const eqDrop = a.equipBag[0];
+  assert(eqDrop.uid && eqDrop.rolled && eqDrop.tier >= 1 && eqDrop.slot);
+  const rolledEq = y.g.D.rollRandomEquip(3);
+  assert(rolledEq.uid && rolledEq.rolled && (rolledEq.dmg + rolledEq.arc + rolledEq.crit + rolledEq.guard + rolledEq.lives + rolledEq.comboDmg + rolledEq.petDmg > 0));
+  const rolledStats = y.g.D.calcEquipStats({ [rolledEq.slot]: rolledEq.uid }, {}, [rolledEq]);
+  assert.equal(rolledStats.dmg, rolledEq.dmg);
+  const cb = y.A.battle(20, []);
+  let sawFull = false;
+  for (let k = 0; k < 6; k++) {
+    const res = cb.press(true, true, false, 'left');
+    if (res.chargeFull) { sawFull = true; assert.equal(cb.charge, 0); break; }
+  }
+  assert(sawFull, 'full outer charge triggers chargeFull and resets charge to 0');
   assert.deepEqual([a.x, a.y, Object.keys(a.done).length], [12, 4, 0]);
   click('advKey0'); click('raid');
   for (let i = 0; i < 6; i++) { y.g.press(false); y.run(3); }

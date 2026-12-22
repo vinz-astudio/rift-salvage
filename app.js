@@ -379,6 +379,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const goldGain = 10 + state.ambush.level * 8;
     state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp += xp;
+    if (state.adv) state.adv.bxp = (state.adv.bxp || 0) + Math.max(1, state.ambush?.level || 1);
     const elapsedSec = Math.max(.1, (Date.now() - (target.startedAt || Date.now())) / 1000);
     const bt = state.bestTimes || (state.bestTimes = {});
     const foeKey = 'ambush_' + (target.enemy.name || 'foe') + '_' + state.ambush.level;
@@ -1657,23 +1658,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cb = $('arenaCombo');
     const normPct = Math.min(50, capCombo * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
-    const rushLeft = Math.max(1, (activeTarget.nextBreak || 18) - capHits);
-    const hintText = boss
-      ? _t`🔥 再打 ${rushLeft} 击进破防`
-      : _t`🌊 蓄力 ${Math.round(b.charge || 0)}%`;
     cb.innerHTML = rush
       ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
       : `<span class="combo-main">${zone === 'right' ? '' : dirMark}${capCombo > 0 ? '×' + capCombo : _t('连击 0')}${zone === 'right' ? dirMark : ''}</span>`
       + `<span class="combo-lr"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
-      + `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${totalPct > 0 ? _t`增伤 +${totalPct}%` : _t('同侧/紫区不断连')}</small>`
-      + `<small class="rush-hint${boss && rushLeft <= 3 ? ' hot' : ''}">${hintText}</small>`;
+      + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
     cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
-    const liq = $('ringLiquid');
-    if (liq) {
+    const outer = $('outerChargeRing');
+    if (outer) {
       const ch = Math.max(0, Math.min(100, b.charge || 0));
-      liq.style.transform = `translateY(${(100 - ch).toFixed(1)}%)`;
-      liq.classList.toggle('liq-mid', ch >= 50 && ch < 90);
-      liq.classList.toggle('liq-full', ch >= 90);
+      outer.style?.setProperty?.('--charge', ch.toFixed(1));
+      outer.style?.setProperty?.('--cc', ch >= 80 ? '#d66bff' : ch >= 45 ? '#ffd166' : '#3ce8ff');
+      outer.classList?.toggle?.('hot', ch >= 80);
     }
     if (!rush) showHandBonus();
     const scene = $('arenaScene');
@@ -1725,9 +1721,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const r = target.rush;
     if (r.left <= 0) return;
     r.taps++;
-    if (target.boss) {
+    if (target.arena && target.battle && !r.finish) {
       const b = target.battle;
-      b.hurt(6);
+      b.hurt(target.boss ? 6 : 4);
       if (!b.hp) r.left = 0;
     }
     if (target.arena) {
@@ -1810,6 +1806,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         ${target.battle ? '<div class="skill-row" id="capSkills"></div>' : ''}
         <div class="ring-stage" id="captureRing">
+          ${target.arena ? '<div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>' : ''}
           <svg viewBox="0 0 360 360" aria-hidden="true">
             <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
             <circle cx="180" cy="180" r="174" fill="#fff3d8" stroke="#4a2c22" stroke-width="6"/>
@@ -1822,7 +1819,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>
-          <div class="ring-center">${target.arena ? '<div class="ring-liquid-wrap" aria-hidden="true"><div class="ring-liquid" id="ringLiquid"></div></div><div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}<div class="ring-banner" id="ringBanner" hidden></div></div>
+          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}<div class="ring-banner" id="ringBanner" hidden></div></div>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
             <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
@@ -1893,7 +1890,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const b = activeTarget.battle;
           const cleared = b ? b.hp <= 0 : capHits >= t.hits;
           if ((cleared && (target.job || (target.arena && !target.boss))) ||
-              (!cleared && target.boss && b.lives > 0 && (target.breakNow || capHits >= (target.nextBreak || 18)))) {
+              (!cleared && target.arena && b.lives > 0 && (target.breakNow || (target.boss && capHits >= (target.nextBreak || 18))))) {
             target.breakNow = false;
             beginRush(target, cleared);
             capRaf = requestAnimationFrame(loop);
@@ -2023,7 +2020,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - captureSpan()) + 360) % 360;
       rollArcZone();
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
-    if (r.chargeFired && activeTarget.arena) {
+    if (r.chargeFull && activeTarget.arena) {
+      activeTarget.breakNow = true;
+      showRingBanner(_t('⚡ 蓄力满槽 · 破防连打！') + (names.length ? ' ' + names.join(' + ') : ''), '#ffe066');
+      triggerArenaVfx('crit');
+    } else if (r.chargeFired && activeTarget.arena) {
       showRingBanner(_t('🌊 蓄力爆发！') + (names.length ? ' ' + names.join(' + ') : ''), '#79f2ff');
       triggerArenaVfx('crit');
     } else if (names.length && activeTarget.arena) {
