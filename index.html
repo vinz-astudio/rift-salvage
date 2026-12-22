@@ -181,12 +181,14 @@
         </div>
         <!-- TAB 1: one long case. Actions on the whole case on top, actions on one item in its own menu -->
         <div class="drawer-scroll" id="tabBag">
-          <div class="bag-tools">
-            <button class="pill-btn on" id="btnAutoSort">自动整理</button>
-            <button class="pill-btn amber" id="btnField">🔧 制作</button>
-            <button class="pill-btn danger" id="btnClearAll">清空</button>
+          <div class="page-top" id="bagTop">
+            <div class="bag-tools">
+              <button class="pill-btn on" id="btnAutoSort">自动整理</button>
+              <button class="pill-btn amber" id="btnField">🔧 制作</button>
+              <button class="pill-btn danger" id="btnClearAll">清空</button>
+            </div>
+            <div class="filter-bar" id="bagFilter"></div>
           </div>
-          <div class="filter-bar" id="bagFilter"></div>
           <div id="stagingArea"></div>
           <div class="bag-case" id="bagCase">
             <div class="bag-scroll" id="bagScroll">
@@ -203,7 +205,7 @@
 
         <!-- TAB 2: Restaurant Management -->
         <div class="drawer-scroll" id="tabRest" style="display:none;">
-          <div class="subtabs">
+          <div class="subtabs page-top">
             <button class="subtab-btn active" data-rtab="menu">菜单定价</button>
             <button class="subtab-btn" data-rtab="staff">人才招聘</button>
             <button class="subtab-btn" data-rtab="upg">餐厅升级</button>
@@ -217,9 +219,12 @@
 
         <!-- TAB 3: Workshop (18 Utensils + 18 Furniture + Vault) -->
         <div class="drawer-scroll" id="tabShop" style="display:none;">
-          <div class="subtabs">
-            <button class="subtab-btn active" data-wtab="utensils">打造厨具</button>
-            <button class="subtab-btn" data-wtab="vault">餐厅仓库</button>
+          <div class="page-top">
+            <div class="subtabs">
+              <button class="subtab-btn active" data-wtab="utensils">打造厨具</button>
+              <button class="subtab-btn" data-wtab="vault">餐厅仓库</button>
+            </div>
+            <div id="vaultTools"></div>
           </div>
           <div id="shopUtensilsPane">
             <div class="card-list" id="utensilList"></div>
@@ -229,7 +234,6 @@
               <button class="pill-btn amber" id="btnDemoSupply">🧪 补充试玩素材</button>
               <button class="pill-btn danger" id="btnReset">重置游戏进度</button>
             </div>
-            <div id="vaultTools"></div>
             <div id="warehouseList"></div>
           </div>
         </div>

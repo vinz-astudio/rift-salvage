@@ -657,6 +657,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   document.documentElement?.classList?.toggle('gm', GM_ON);
   const { cue: sound, impact } = window.BistroAudio;
   const cue = name => { if (!away) sound(name); };
+  // Another page, tab or filter starts at the top of its list. Drawing the same page again (buying, upgrading,
+  // ticking) leaves the list where it is. Without a page name the list always goes to the top.
+  const pageShown = new WeakMap();
+  function pageTop(list, page) {
+    if (!list) return;
+    if (page !== undefined) { if (pageShown.get(list) === page) return; pageShown.set(list, page); }
+    list.scrollTop = 0;
+  }
   function toast(txt) {
     const el = $('toast'); el.textContent = txt; el.classList.add('show');
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
@@ -2376,6 +2384,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.querySelectorAll('[data-mtab]').forEach(x => x.classList.toggle('active', x.dataset.mtab === 'buy'));
     if(mainMode==='ar') stopCamera();
     $('merchantModal').classList.add('open');
+    pageTop($('merchantBody'));
     renderMerchant();
   }
   function renderMerchant() {
@@ -2388,6 +2397,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('btnSellAll')) $('btnSellAll').style.display = activeMerchantTab === 'sell' ? 'inline-flex' : 'none';
 
     const body = $('merchantBody');
+    pageTop(body, activeMerchantTab);
     if (activeMerchantTab === 'buy') {
       const furnHtml = (furnOffer || []).map((f, fIdx) => {
         const def = D.FURNITURE.find(x => x.id === f.id);
@@ -2909,7 +2919,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('bagScroll').scrollLeft = $('bagScroll').scrollWidth;
   };
   $('btnAutoSort').onclick = autoSortBag;
-  $('btnField').onclick = () => { fieldOpen = !fieldOpen; renderField(); if (fieldOpen) $('fieldPanel').scrollIntoView?.({ block: 'start', behavior: 'smooth' }); };
+  $('btnField').onclick = () => { fieldOpen = !fieldOpen; renderField(); $('fieldPanel').style.scrollMarginTop = $('bagTop').offsetHeight + 'px'; if (fieldOpen) $('fieldPanel').scrollIntoView?.({ block: 'start', behavior: 'smooth' }); };
   $('btnTeleBox').onclick = () => {
     const all = activeItems();
     const boxGold = state.boxGold || 0;
@@ -2948,7 +2958,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Workshop (18 Utensils + 18 Furniture + Vault) ----
   function renderWorkshop() {
     $('shopUtensilsPane').style.display = activeShopTab === 'utensils' ? 'block' : 'none';
-    $('shopVaultPane').style.display = activeShopTab === 'vault' ? 'block' : 'none';
+    $('shopVaultPane').style.display = $('vaultTools').style.display = activeShopTab === 'vault' ? 'block' : 'none';
 
     const ul = $('utensilList'); ul.innerHTML = '';
     D.UTENSILS.forEach(u => {
@@ -3017,6 +3027,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function drawVaultList() {
     const w = $('warehouseList');
+    pageTop($('tabShop'), activeShopTab === 'vault' ? ['vault', vaultView.cat, vaultView.tier, vaultView.sort, vaultView.q].join() : activeShopTab);
     const q = vaultView.q.trim().toLowerCase();
     const list = Object.entries(state.vault).filter(([k, c]) => c > 0 && D.ITEMS[k])
       .filter(([k]) => passes(vaultView, D.ITEMS[k]) && (!q || D.ITEMS[k].name.toLowerCase().includes(q)));
@@ -3143,6 +3154,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function renderLab() {
     const root = $('labRoot');
+    pageTop($('tabLab'), lab.phase + lab.currentStep);
     if (lab.phase === 'setup') {
       const lv = D.stepsToLevel(lab.totalSteps);
       root.innerHTML = _t`
@@ -4334,6 +4346,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (activeRestTab === 'staff') renderStaffPane();
     else if (activeRestTab === 'upg') renderRestaurantUpgrades();
     else renderMaterialMarket();
+    pageTop($('tabRest'), activeRestTab);
   }
 
   const spriteThumbPos = sp => {
@@ -4864,13 +4877,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     body.innerHTML = `
-      <div class="subtabs" style="flex-wrap:wrap;">
+      <div class="subtabs page-top" style="flex-wrap:wrap;">
         ${tabs.map(t => `<button class="subtab-btn ${activeCodexTab === t.id ? 'active' : ''}" data-ctab="${t.id}" style="flex:1 1 30%;font-size:12px;"><span class="tab-name">${t.name}</span><small class="tab-count">${t.n}</small></button>`).join('')}
       </div>
       <div class="codex-grid">${gridHtml}</div>
     `;
     body.querySelectorAll('[data-ctab]').forEach(b => {
-      b.onclick = () => { activeCodexTab = b.dataset.ctab; renderCodex(); };
+      b.onclick = () => { activeCodexTab = b.dataset.ctab; renderCodex(); pageTop($('tabCodex')); };
     });
   }
 
@@ -5238,8 +5251,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintDraftBar();
     if (!editMode || pull?.live) return;      // redrawing the card under the finger would end the touch on iPhone
     $('buildTabs').innerHTML = BUILD_TABS.map(([id, name]) => `<button class="subtab-btn ${buildTab === id ? 'active' : ''}" data-build="${id}">${name}</button>`).join('');
-    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; $('buildBody').scrollTop = 0; renderBuild(); }; });
+    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; renderBuild(); }; });
     const body = $('buildBody'), info = $('buildInfo');
+    pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
       const usedOut = id => (f.items || []).filter(n => n.id === id).length;
@@ -5353,6 +5367,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('app').classList.toggle('building', on);
     $('buildPanel').hidden = !on;
     renderBuild();
+    pageTop($('buildBody'));
   }
   $('draftPut').onclick = placeDraft;
   $('draftTurn').onclick = () => {
@@ -5666,6 +5681,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     plotIndex = i; farmPick = '';
     farmTab = farmChoices('need').length ? 'need' : 'plant';
     drawFarm();
+    pageTop($('farmList'));
   }
   function dismissFarm() { plotIndex = -1; $('farmSheet').hidden = true; $('farmPlots').inert = false; }
   $('farmSheet').onclick = e => { if (e.target === $('farmSheet')) dismissFarm(); };
@@ -5759,6 +5775,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnModeMap').classList.toggle('active', field || m === 'ar');
     $('advView').style.display = field ? 'flex' : 'none';
     if (field) adventure.open(m === 'hub'); else adventure.close();
+    if (m === 'hub') pageTop($('missions'));
     $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
     $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
     const keys = SCENE_KEYS[m] || SCENE_KEYS.explore;
@@ -5835,6 +5852,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (tab === 'codex') renderCodex();
     if (tab === 'daily') renderDaily();
     if (tab === 'explore') renderExploreLicense();
+    pageTop($('tab' + tab[0].toUpperCase() + tab.slice(1)));
   }
 
   $('scan4').onclick = () => specialScan(4);
@@ -5927,6 +5945,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('active', b.dataset.atab === activeAccountTab));
     $('accountModal').classList.add('open');
     renderAccountModal();
+    pageTop($('accountBody'));
   }
   function closeAccountModal() {
     $('accountModal').classList.remove('open');
@@ -5998,6 +6017,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderAccountModal() {
     const body = $('accountBody');
     if (!body) return;
+    pageTop(body, activeAccountTab);
     if (activeAccountTab === 'feedback') return window.BistroAudio.settings(body);
     if (activeAccountTab === 'gm' && GM_ON) return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
@@ -6322,6 +6342,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     render();
     modal.classList.add('open');
+    pageTop(body);
   }
   if ($('closeBossLook')) $('closeBossLook').onclick = () => { state.bossPicked = true; saveState(); $('bossLookModal').classList.remove('open'); };
   if ($('confirmBossLook')) $('confirmBossLook').onclick = () => {
@@ -6410,7 +6431,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue,
+    D, COIN, toast, cue, pageTop,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },

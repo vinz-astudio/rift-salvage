@@ -410,6 +410,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('socialModal').classList.add('open');
     G.cue('tap');
     renderView();
+    G.pageTop($('socialBody'));
     if (name !== 'menu') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
   }
   function closeModal() { $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
@@ -423,6 +424,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function renderMail() {
     $('socialTitle').textContent = _t('📮 信息');
+    G.pageTop($('socialBody'), mailTab);
     $('socialTabs').innerHTML = _t`<div class="subtabs">${Object.entries(TABS).map(([k, name]) => {
       const n = unread(k);
       return `<button class="subtab-btn ${k === mailTab ? 'active' : ''}" data-mtab2="${k}">${name}${n ? ` <span class="badge-num">${n}</span>` : ''}</button>`;
@@ -481,6 +483,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!shop) { closeModal(); return; }
     const s = S();
     $('socialTitle').textContent = _t`🍽️ ${shop.name} 的菜单`;
+    G.pageTop($('socialBody'), reviewing ? 'review' : 'menu');
     $('socialTabs').innerHTML = '';
     if (reviewing) {
       const r = reviewing;

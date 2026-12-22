@@ -48,7 +48,7 @@ function player(uid, name) {
   ctx.window.RIFT_GAME = {
     D, COIN: '¤', toast: t => log.toasts.push(t), cue: noop, state, mainMode: 'rest', editMode: false,
     account: () => ({ nickname: name }), activeDishes: () => state.dishes.filter(d => state.menu[d.id]?.active),
-    save: () => log.saves++, hud: noop, toRest: noop, visit: s => { log.scene = s; }
+    save: () => log.saves++, hud: noop, toRest: noop, pageTop: noop, visit: s => { log.scene = s; }
   };
   ctx.window.RiftCloud = { user: { uid }, social: {
     recentShops: async () => Object.values(server.shops),
