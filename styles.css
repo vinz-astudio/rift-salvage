@@ -468,7 +468,9 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .item-menu b + span { font-weight: 800; -webkit-text-stroke: .4px #4a2c22; }
 .item-menu[hidden], .bag-add[hidden] { display: none; }
 .item-acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 10px; }
-.item-acts .pill-btn { min-height: 44px; }
+/* The menu card is cream: its keys are solid and dark so the words stay readable. */
+.item-acts .pill-btn { min-height: 44px; background: #4a2c22; border: 2px solid #2e1a14; color: #fff3d8; font-weight: 900; }
+.item-acts .pill-btn.danger { background: #a8323f; border-color: #6e1e28; color: #fff; }
 @media (max-height: 730px) { .bag-case { --cell: 44px; } }
 
 /* Cards / Lists */
@@ -880,7 +882,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .build-card { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; min-height: 112px; padding: 6px 2px; border: 2px solid #59444a; border-radius: 9px; background: #f3e3c4; color: #4a2c22; cursor: pointer; }
 .build-card .game-sprite { --icon: 58px; }
-.build-card b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.build-card b { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; line-height: 1.2; overflow-wrap: anywhere; font-size: 12px; }
 .build-card small { font-size: 12px; font-weight: 700; color: #2c7a55; }
 .build-card.none { background: #a99c8b; } .build-card.none small { color: #4a2c22; }
 .build-card.on { border-color: #ffb84f; box-shadow: 0 0 0 2px #ffb84f; }
@@ -1018,7 +1020,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .exp-icon.apex .game-sprite{--icon:min(37vw,166px);filter:drop-shadow(0 5px 2px #351328) drop-shadow(0 0 7px #ff7046);image-rendering:pixelated}
 .ring-center .exp-icon.apex .game-sprite{--icon:calc(var(--ring)*.44)}
 
-#dayLabel{position:absolute;top:9px;left:10px;pointer-events:none;background:#271d2de6;color:#ffe6b7;border:1px solid #c38450;padding:4px 10px;border-radius:12px;font-size:13px;font-weight:bold}
+#dayLabel{position:absolute;top:9px;left:46px;pointer-events:none;background:#271d2de6;color:#ffe6b7;border:1px solid #c38450;padding:4px 10px;border-radius:12px;font-size:13px;font-weight:bold}
 
 /* Map adventure */
 .adv-view { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #17141d; display: flex; flex-direction: column; }
@@ -1026,7 +1028,15 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-info { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 60px 0 8px; pointer-events: none; }
 .adv-info span { padding: 4px 11px; border: 2px solid #4a2c22; border-radius: 999px; background: #fff3d8; color: #4a2c22; font-size: 14px; font-weight: 800; }
 .adv-info .low { background: #ff9d8a; }
-.adv-centre { position: absolute; z-index: 3; right: 8px; top: 8px; }
+/* "?", stamina, place and "Back to Me" share one row at the top left. */
+.adv-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 6px; padding: 8px 8px 0; pointer-events: none; }
+.adv-top > button, .adv-top .sta { flex: none; }
+.adv-top .adv-info span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adv-top .adv-info .sta { flex: none; }
+.adv-top .adv-info span:nth-child(2) { flex-shrink: 12; } /* the place name gives way first */
+.adv-top > button { pointer-events: auto; }
+.adv-top .adv-info { display: contents; }
+.adv-centre { padding: 4px 11px; border-radius: 999px; font-size: 14px; }
 .adv-card { position: absolute; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(340px, 92%); max-height: 80%; overflow-y: auto; padding: 14px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 15px; line-height: 1.55; box-shadow: 0 10px 28px #000a; }
 .adv-card[hidden] { display: none; }
 .adv-card b { font-size: 19px; } .adv-card p { margin: 6px 0 12px; } .adv-card .exp-actions:has(> :only-child) { grid-template-columns: 1fr; }
@@ -1184,12 +1194,13 @@ html:not(.gm) .gm-only{display:none !important}
 .trader-keys .pill-btn{flex:1}
 /* Feature guide */
 .help-btn{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #6b4a2e;background:#f6d48a;color:#4a2c22;font:inherit;font-size:16px;font-weight:900;line-height:1;cursor:pointer;padding:0}
-.drawer-head .help-btn,.merchant-sheet .drawer-head .help-btn{margin-left:auto;margin-right:8px}
-.help-diner{position:absolute;left:8px;top:52px;z-index:4}
-.help-map{position:absolute;left:8px;bottom:8px;z-index:3}
-.building .help-diner,.visiting .help-diner{display:none}
-.build-info-row{display:flex;align-items:center;gap:6px}
-.build-info-row .build-info{flex:1;min-width:0}
+/* Every "?" sits at the top left: of the screen, or of the window before its title. */
+.drawer-head .help-btn{margin-right:8px}
+.drawer-head .help-btn + *{flex:1;min-width:0}
+.merchant-title{font-size:16px;font-weight:900;color:var(--amber)}
+.help-diner{position:absolute;left:8px;top:6px;z-index:4}
+.ar-top-strip .help-btn + .ar-lv-pill{margin-right:auto}
+.visiting .help-diner{display:none}
 .adv-centre[hidden]{display:none !important}
 .help-sheet{max-width:430px}
 .help-title{font-size:16px;font-weight:900;color:var(--amber)}
@@ -1201,3 +1212,5 @@ html:not(.gm) .gm-only{display:none !important}
 .help-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .help-card{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;cursor:pointer;text-align:left}
 .help-card img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:6px;background:#090d16}
+.ar-top-strip > div{margin-left:auto;flex:none}
+.ar-top-strip .ar-lv-pill{min-width:0;overflow:hidden;text-overflow:ellipsis}

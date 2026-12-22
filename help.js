@@ -82,7 +82,8 @@
     document.querySelectorAll('[data-help]').forEach(b => {
       b.onclick = e => {
         e.stopPropagation();
-        const id = b.dataset.help === '@window' ? WINDOW_TOPIC[G.window] : b.dataset.help;
+        const id = b.dataset.help === '@window' ? WINDOW_TOPIC[G.window]
+          : b.dataset.help === '@stage' ? (G.editMode ? 'decorate' : 'diner') : b.dataset.help;
         open(id || 'diner');
       };
     });

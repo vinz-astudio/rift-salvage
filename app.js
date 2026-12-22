@@ -3862,6 +3862,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!next || state.gold < next.cost) return;
       state.gold -= next.cost;
       state.floor += 1;
+      moveFrontOut(state, now, next);
       cue('upgrade'); advanceDailyQuest('upgrade_any', 1);
       saveState(); updateHUD(); renderRestaurantUpgrades();
       toast(_t`店面扩建到 ${next.cols} × ${next.rows}` + (next.cols + next.rows > 14 ? _t('，可拖动画面查看') : ''));
@@ -4173,13 +4174,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const itemsLure = (fr.items || []).reduce((sum, n) => sum + (getOutdoorDef(n.id)?.lure || 0), 0);
     return Math.min(0.65, (stDef?.lure || 0) + itemsLure);
   }
-  function outdoorTiles() {
-    const { cols, rows } = D.FLOORS[state.floor];
-    const side = state.front?.doorSide === 'L' ? 'L' : 'R';
-    const doorHalf = (state.front?.style === 2 || state.front?.style === 4) ? 0.95 : 0.65;
+  function outdoorTiles(st = state) {
+    const { cols, rows } = D.FLOORS[st.floor];
+    const side = st.front?.doorSide === 'L' ? 'L' : 'R';
+    const doorHalf = (st.front?.style === 2 || st.front?.style === 4) ? 0.95 : 0.65;
     const edgeLen = side === 'R' ? rows : cols;
     const margin = Math.min(doorHalf + 0.05, edgeLen / 2 - 0.1);
-    const door = margin + Math.max(0, Math.min(1, state.front?.door ?? 0.5)) * Math.max(0.2, edgeLen - 2 * margin);
+    const door = margin + Math.max(0, Math.min(1, st.front?.door ?? 0.5)) * Math.max(0.2, edgeLen - 2 * margin);
     const list = [];
     for (let y = 0; y < rows; y++) {
       if (!(side === 'R' && Math.abs(y + 0.5 - door) < doorHalf + 0.15)) list.push({ x: cols, y });
@@ -4191,18 +4192,41 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const outdoorFree = (x, y, except) => outdoorTiles().some(t => t.x === x && t.y === y)
     && !(state.front?.items || []).some(n => n !== except && n.x === x && n.y === y);
+  // Street pieces sit on the strip just past the shop edge. When the shop grows, that strip moves out,
+  // so pieces on the old edge move out with it and never end up inside the shop.
+  function moveFrontOut(st, from, to) {
+    for (const n of st.front?.items || []) {
+      if (to.cols > from.cols && n.x === from.cols) n.x = to.cols;
+      if (to.rows > from.rows && n.y === from.rows) n.y = to.rows;
+    }
+    relocateOutdoorBlocked(st);
+  }
+  // Saves from v13.9–v13.12 may already hold pieces that an expansion left inside the shop.
+  function rescueFrontItems(st) {
+    const { cols, rows } = D.FLOORS[st.floor];
+    for (const n of st.front?.items || []) {
+      if (n.x >= cols || n.y >= rows) continue;
+      for (let k = st.floor - 1; k >= 0; k--) {
+        const f = D.FLOORS[k];
+        if (n.x === f.cols && n.y <= f.rows) { if (n.y === f.rows) n.y = rows; n.x = cols; break; }
+        if (n.y === f.rows && n.x <= f.cols) { n.y = rows; break; }
+      }
+    }
+    relocateOutdoorBlocked(st);
+  }
+  rescueFrontItems(state);
   const outdoorAt = (x, y) => (state.front?.items || []).find(n => n.x === x && n.y === y) || null;
-  function relocateOutdoorBlocked() {
-    const fr = state.front;
+  function relocateOutdoorBlocked(st = state) {
+    const fr = st.front;
     if (!fr?.items?.length) return;
-    const kept = [];
+    const tiles = outdoorTiles(st), kept = [];
     for (const n of fr.items) {
-      if (outdoorTiles().some(t => t.x === n.x && t.y === n.y) && !kept.some(k => k.x === n.x && k.y === n.y)) {
+      if (tiles.some(t => t.x === n.x && t.y === n.y) && !kept.some(k => k.x === n.x && k.y === n.y)) {
         kept.push(n);
       } else {
-        const alt = outdoorTiles().find(t => !kept.some(k => k.x === t.x && k.y === t.y));
+        const alt = tiles.find(t => !kept.some(k => k.x === t.x && k.y === t.y));
         if (alt) { n.x = alt.x; n.y = alt.y; kept.push(n); }
-        else if (isOutdoorFurn(n.id)) state.furnitureInv[n.id] = (state.furnitureInv[n.id] || 0) + 1;
+        else if (isOutdoorFurn(n.id)) (st.furnitureInv ||= {})[n.id] = (st.furnitureInv[n.id] || 0) + 1;
         else fr.inv[n.id] = (fr.inv[n.id] || 0) + 1;
       }
     }
@@ -5180,7 +5204,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const parsed = JSON.parse(String(reader.result || '{}'));
         const nextState = parsed.state || parsed;
         if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
-        state = normalizeExplore(Object.assign(defaultState(), nextState)); restoreExploration();
+        state = normalizeExplore(Object.assign(defaultState(), nextState)); rescueFrontItems(state); restoreExploration();
         adventure.restore(parsed.map);
         state.seenAt = Date.now();                        // an old file earns nothing for its age
         saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
