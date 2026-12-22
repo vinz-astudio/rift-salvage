@@ -16,7 +16,7 @@ const heads = [...html.matchAll(/<div class="drawer-head">([\s\S]*?)<\/div>\s*(?
 assert(heads.length >= 3, 'window heads with a "?"');
 for (const h of heads) assert(/^\s*<button class="help-btn"/.test(h), 'the "?" comes first in a window head: ' + h.trim().slice(0, 60));
 assert(/<div class="ar-top-strip">\s*<button class="help-btn"/.test(html), 'the AR "?" comes first');
-assert(/\.help-diner\{position:absolute;left:8px;top:6px/.test(css), 'diner "?" at the top left');
+assert(/\.help-diner\{position:absolute;left:8px;top:6px/.test(css) && /<div class="help-diner"><button class="help-btn"/.test(html), 'diner "?" at the top left');
 assert(/<div class="adv-top">\s*<button class="help-btn help-map"[^>]*>\?<\/button>\s*<div class="adv-info" id="advInfo"><\/div>\s*<button[^>]*id="btnCentre"/.test(html), 'map row: "?", stamina and place, then "Back to Me"');
 const windows = help.match(/WINDOW_TOPIC = \{([^}]+)\}/)[1];
 for (const m of windows.matchAll(/'([a-z]+)'/g)) assert(topics.includes(m[1]), 'window topic ' + m[1]);
@@ -25,7 +25,7 @@ assert(html.indexOf('help.js?v=') > html.indexOf('app.js?v='), 'help.js runs aft
 assert(/'\.\/help\.js\?v=[\d.]+'/.test(fs.readFileSync('sw.js', 'utf8')), 'help.js is cached offline');
 // GM tools: hidden by default.
 assert(/class="subtab-btn gm-only" data-atab="gm"/.test(html) && /class="gm-only"[^>]*>\s*<button[^>]*id="btnDemoSupply"/.test(html), 'GM tab and test buttons carry gm-only');
-assert(css.includes('html:not(.gm) .gm-only{display:none !important}'));
+assert(css.includes('html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !important}'));
 assert(!/btnCloudPush|btnCloudPull/.test(app), 'no manual sync keys: the account syncs by itself');
 // Vault and tutorial cards scroll under a swipe: no iPhone touch switch on them.
 const fb = fs.readFileSync('feedback.js', 'utf8');

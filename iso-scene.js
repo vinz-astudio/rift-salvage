@@ -669,23 +669,52 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.fillStyle = pct <= .34 ? '#ff7a6b' : '#63d9c8';
       c.beginPath(); c.roundRect(x - 22, y + 2, 44 * pct, 6, 3); c.fill();
     }
-    function drawSheetCell(img, cols, idx, x, y, alpha = 1, mirror = false, size = ITEM) {
+    // Where the art touches the floor, read once from its pixels: the shadow sits under that, not under the cell centre.
+    const bases = new Map();
+    function artBase(img, cols, idx) {
+      const key = img.src + '#' + idx;
+      if (bases.has(key)) return bases.get(key);
+      let base = null;
+      try {
+        const N = 96, cv = document.createElement('canvas'); cv.width = cv.height = N;
+        const g = cv.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, (idx % cols) * ITEM_PX, Math.floor(idx / cols) * ITEM_PX, ITEM_PX, ITEM_PX, 0, 0, N, N);
+        const d = g.getImageData(0, 0, N, N).data, solid = (x, y) => d[(y * N + x) * 4 + 3] > 140;
+        let top = -1, bottom = -1;
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (solid(x, y)) { if (top < 0) top = y; bottom = y; break; }
+        if (bottom >= 0) {
+          let lo = N, hi = -1;
+          for (let y = Math.max(top, Math.round(bottom - (bottom - top) * .28)); y <= bottom; y++) for (let x = 0; x < N; x++) if (solid(x, y)) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+          base = { cx: (lo + hi + 1) / 2 / N - .5, by: (bottom + 1) / N, hw: (hi - lo + 1) / 2 / N };
+        }
+      } catch {}
+      if (img.complete && img.naturalWidth) bases.set(key, base);
+      return base;
+    }
+    function baseShadow(img, cols, idx, x, y, mirror, size, fallback) {
+      const b = img.complete && img.naturalWidth ? artBase(img, cols, idx) : null;
+      if (!b) { shadow(x, y + 4, fallback); return; }
+      const w = Math.max(12, Math.min(46, b.hw * size * 1.05));
+      shadow(x + (mirror ? -b.cx : b.cx) * size, y - size + 2 + b.by * size - 2 - w * .16, w);
+    }
+    function drawSheetCell(img, cols, idx, x, y, alpha = 1, mirror = false, size = ITEM, shade = 0) {
+      if (shade) baseShadow(img, cols, idx, x, y, mirror, size, shade);
       if (mirror) { c.save(); c.translate(x, 0); c.scale(-1, 1); drawSheetCell(img, cols, idx, 0, y, alpha, false, size); c.restore(); return; }
       c.save();
       c.globalAlpha = alpha;
       c.drawImage(img, (idx % cols) * ITEM_PX, Math.floor(idx / cols) * ITEM_PX, ITEM_PX, ITEM_PX, x - size / 2, y - size + 2, size, size);
       c.restore();
     }
-    function item(index, x, y, alpha = 1, mirror = false) {
-      drawSheetCell(images.furn, 5, index, x, y, alpha, mirror, ITEM);
+    function item(index, x, y, alpha = 1, mirror = false, shade = 0) {
+      drawSheetCell(images.furn, 5, index, x, y, alpha, mirror, ITEM, shade);
     }
-    function drawFurn4(id, x, y, rot = 0, alpha = 1, cat = '') {
+    function drawFurn4(id, x, y, rot = 0, alpha = 1, cat = '', shade = 0) {
       const r = ((rot || 0) % 4 + 4) % 4;
       if (id === 'f_counter') {
         if (images.outdoor?.complete && images.outdoor.naturalWidth) {
           const back = r >= 2;
           const mirror = back ? (r !== 2) : (r !== 0);
-          drawSheetCell(images.outdoor, 4, back ? 1 : 0, x, y + 4, alpha, mirror, 136);
+          drawSheetCell(images.outdoor, 4, back ? 1 : 0, x, y + 4, alpha, mirror, 136, shade);
           return;
         }
         drawCounter(x, y, rot);
@@ -693,12 +722,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       if (r >= 2 && FURN_BACK[id] !== undefined && images.furnBack?.complete && images.furnBack.naturalWidth) {
         const backBase = BACK_NATIVE[id] ?? 2;
-        drawSheetCell(images.furnBack, 4, FURN_BACK[id], x, y, alpha, r !== backBase, ITEM);
+        drawSheetCell(images.furnBack, 4, FURN_BACK[id], x, y, alpha, r !== backBase, ITEM, shade);
         return;
       }
       const frontBase = FRONT_NATIVE[id] ?? 0;
       const mirror = cat !== 'table' && r !== frontBase;
-      item(FURN[id], x, y, alpha, mirror);
+      item(FURN[id], x, y, alpha, mirror, shade);
     }
     function puff(x, y, age, k) {
       c.globalAlpha = Math.sin(age * Math.PI) * .55; c.fillStyle = '#fff8ea';
@@ -789,7 +818,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.fillStyle = color; c.fill(); c.lineWidth = 2.5; c.lineJoin = 'round'; c.strokeStyle = '#4a2c22'; c.stroke();
     }
     function drawOutdoorItem(id, x, y, rot = 0, alpha = 1) {
-      shadow(x, y + 4, 24);
       const r = ((rot || 0) % 4 + 4) % 4;
       const backView = r >= 2;
       if (OUTDOOR_ART[id] && images.outdoor?.complete && images.outdoor.naturalWidth) {
@@ -797,12 +825,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (id === 'o_arrow') {
           const idx = backView ? backIdx : frontIdx;
           const mirror = backView ? (r !== 3) : (r !== 0);
-          drawSheetCell(images.outdoor, 4, idx, x, y + 6, alpha, mirror, 104);
+          drawSheetCell(images.outdoor, 4, idx, x, y + 6, alpha, mirror, 104, 24);
           return;
         }
         const native = backView ? (BACK_NATIVE[id] ?? 2) : (FRONT_NATIVE[id] ?? 0);
         const mirror = r !== native;
-        drawSheetCell(images.outdoor, 4, backView ? backIdx : frontIdx, x, y + 6, alpha, mirror, 104);
+        drawSheetCell(images.outdoor, 4, backView ? backIdx : frontIdx, x, y + 6, alpha, mirror, 104, 24);
         if (!backView && mirror && (id === 'o_menu' || id === 'o_sign')) {
           c.save();
           c.globalAlpha = alpha;
@@ -832,10 +860,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return;
       }
       if (FURN[id] !== undefined) {
-        drawFurn4(id, x, y + 10, r, alpha, 'decor');
+        drawFurn4(id, x, y + 10, r, alpha, 'decor', 24);
         if (GLOW[id]) halo(x, y - 34, 52, GLOW[id], .22);
         return;
       }
+      shadow(x, y + 4, 24);
       const dir = (r % 2 === 0) ? 1 : -1;
       const shearY = dir * 0.44;
       c.save();
@@ -1078,16 +1107,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         objects.push({ z: rug ? -1 : node.x + node.y + 1, draw() {
           if (node.id === 'f_counter') {
             if (images.outdoor?.complete && images.outdoor.naturalWidth) {
-              shadow(p.x, p.y + 6, 40);
-              drawFurn4('f_counter', p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, 'counter');
+              drawFurn4('f_counter', p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, 'counter', 40);
             } else {
               drawCounter(p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0);
             }
             return;
           }
-          if (!rug) shadow(p.x, p.y + 4, 36);
           const fRot = ((node.rot || 0) % 4 + 4) % 4;
-          drawFurn4(node.id, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), fRot, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat);
+          drawFurn4(node.id, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), fRot, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat, rug ? 0 : 36);
           if (GLOW[node.id]) halo(p.x, p.y - 42, 58, GLOW[node.id], .2 + .07 * Math.sin(5 * t + p.x));
         } });
       }
@@ -1640,10 +1667,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           drawOutdoorItem(id, air.x, air.y + 8, rot || 0, 1);
         } else if (kind === 'floor') {
           if (id === 'f_counter') {
-            if (images.outdoor?.complete && images.outdoor.naturalWidth) { shadow(air.x, air.y + 4, 38); drawFurn4('f_counter', air.x, air.y + 9, rot || 0, 1, 'counter'); }
+            if (images.outdoor?.complete && images.outdoor.naturalWidth) drawFurn4('f_counter', air.x, air.y + 9, rot || 0, 1, 'counter', 38);
             else drawCounter(air.x, air.y + 9, rot || 0);
           }
-          else { shadow(air.x, air.y + 4, 38); drawFurn4(id, air.x, air.y + 9, rot || 0, 1, st.furnitureMap[id].cat); }
+          else drawFurn4(id, air.x, air.y + 9, rot || 0, 1, st.furnitureMap[id].cat, 38);
         }
         else {
           const art = ART[id], w = art.wide > 1 ? 95 : 52;

@@ -1454,6 +1454,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let capHoldUntil = 0;
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
   function captureSpan() {
+    const b = activeTarget.battle;
+    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * 4) * b.arc());
     if (activeTarget.isChest) return Math.min(34, activeTarget.tInfo.arcDeg + capCombo * 1.5);
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * 4);
   }
@@ -1469,7 +1471,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const paceQty = (pace, max) => pace === 'fast' ? max + 1 : pace === 'slow' ? 1 : 1 + Math.floor(Math.random() * max);
   function paintRing() {
-    $('capCore').setAttribute('d',arcPath(180,180,146,capTargetDeg+captureSpan()*.3,captureSpan()*.4));
+    const core = activeTarget.battle?.core() || .4;                     // share of the arc that counts as precise
+    $('capCore').setAttribute('d',arcPath(180,180,146,capTargetDeg+captureSpan()*(1-core)/2,captureSpan()*core));
     const arc = arcPath(180, 180, 146, capTargetDeg, captureSpan());
     for (const id of ['capArcEdge', 'capArc', 'capArcCandy']) $(id).setAttribute('d', arc);
     $('capNeedle').setAttribute('transform', `rotate(${capAngle} 180 180)`);
@@ -1477,8 +1480,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const FACE = { calm: 'M174 39 Q180 45 186 39', glad: 'M172 37 Q180 50 188 37 Z', sad: 'M174 44 Q180 37 186 44' };
   function paintScore() {
-    const t = activeTarget.tInfo, lives = Math.ceil(capStab / 34);
-    $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
+    const t = activeTarget.tInfo, b = activeTarget.battle, lives = b ? b.lives : Math.ceil(capStab / 34);
+    if (b) {
+      $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
+      const { SKILLS, TRIGGERS } = window.RIFT_ADVENTURE;
+      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${D.UTENSILS.find(u => u.id === k.id).ico} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].sharp ? _t('精准') : _t('连中')} ${Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+        + [['guard', _t('挡')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('');
+    } else $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('');
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
   }
@@ -1502,9 +1510,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     captureStage().innerHTML = `
       <div class="capture-wrap" style="--rc:${t.color}">
         <div class="cap-stats">
-          <span style="color:${t.color}">${target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : (t.name + _t('素材 · ') + target.def.shape.length + _t(' 格'))}</span>
+          <span style="color:${t.color}">${target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : (t.name + _t('素材 · ') + target.def.shape.length + _t(' 格'))}</span>
           <span class="cap-stars" id="capHitsTxt"></span>
         </div>
+        ${target.battle ? '<div class="skill-row" id="capSkills"></div>' : ''}
         <div class="ring-stage" id="captureRing">
           <svg viewBox="0 0 360 360" aria-hidden="true">
             <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
@@ -1521,10 +1530,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               <circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
               <g id="capFace"><circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/></g></g>
           </svg>
-          <div class="ring-center">${target.enemy ? '<span class="exp-icon '+(state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center">${target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
         </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
-        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
+        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.battle ? _t('出手！') : target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
       </div>
     `;
     paintRing(); paintPace(); paintScore();
@@ -1544,7 +1553,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         last = now;
         if (now >= capHoldUntil) {
           capHoldUntil = 0;
-          if (capHits >= t.hits) {
+          const b = activeTarget.battle;
+          if (b ? b.hp <= 0 : capHits >= t.hits) {
             if (activeTarget.finish) return activeTarget.finish(true, capturePace());
             if (activeTarget.enemy) winAmbush(activeTarget);
             else if (activeTarget.isChest) winChest(activeTarget);
@@ -1552,7 +1562,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             else onCaptureSuccess(activeTarget);
             return;
           }
-          if (capStab <= 0) {
+          if (b ? b.lives <= 0 : capStab <= 0) {
             if (activeTarget.finish) return activeTarget.finish(false);
             if (activeTarget.enemy) return loseAmbush(activeTarget.enemy);
             if (activeTarget.isChest) { restoreExploration(); toast(_t('撬锁失败，宝箱锁死坍缩')); return; }
@@ -1569,7 +1579,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return;
       }
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const turn = t.speed * (1 + capHits * 0.14) * 115 * dt;
+      const turn = t.speed * (1 + Math.min(capHits, t.hits - 1) * 0.14) * (target.battle?.speed() || 1) * 115 * dt;
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
       paintRing(); paintPace();
@@ -1586,6 +1596,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     capAngle = angle;
     const diff = (angle - capTargetDeg + 360) % 360;
     const hit = diff <= captureSpan();
+    if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
     $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff8d7d');
@@ -1612,6 +1623,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capCombo = 0; capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([35, 25, 35], true);
     }
+    paintPace(); paintScore();
+  }
+
+  // A map fight: every press deals or takes damage, and runs of presses set off skills.
+  function judgeBattle(hit, sharp) {
+    const b = activeTarget.battle;
+    capLaps += hit ? Math.floor(Math.max(0, capTravel - captureSpan()) / 360) : 0;
+    const r = b.press(hit, sharp), names = r.fired.map(id => window.RIFT_ADVENTURE.SKILLS[id].name);
+    b.fired = r.fired;
+    capHoldUntil = performance.now() + (names.length ? 420 : 150);           // long enough to see the skill
+    $('capPoint').setAttribute('fill', !hit ? '#ff8d7d' : sharp ? '#ffe066' : '#98ffae');
+    $('capMouth').setAttribute('d', hit ? FACE.glad : FACE.sad);
+    if (hit) {
+      capTravel = 0; capHits++; capCombo++; capDir *= -1;
+      capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
+    } else { capMissed = true; capCombo = 0; }
+    const pop = document.createElement('div');
+    pop.className = 'hit-pop' + (names.length ? ' skill' : sharp ? ' sharp' : hit ? '' : ' miss');
+    pop.innerHTML = (names.length ? names.join(' + ') + '<br>' : sharp ? _t('精准 ') : '') + (hit ? '−' + r.dealt : r.saved ? _t('挡住了') : _t('失误'));
+    $('captureRing').appendChild(pop); setTimeout(() => pop.remove(), 800);
+    if (hit) $('captureRing').querySelector('.exp-icon')?.animate?.([{ transform: 'none' }, { transform: `translateX(${sharp ? 12 : 7}px) rotate(5deg)` }, { transform: 'none' }], 180);
+    cue(names.length ? 'upgrade' : hit ? sharp ? 'loot' : 'hit' : 'miss'); impact(names.length ? [30, 20, 60] : hit ? sharp ? 35 : 22 : [35, 25, 35], !hit);
     paintPace(); paintScore();
   }
 
@@ -4049,12 +4082,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderCodex() {
     const body = $('codexBody');
     const allItems = Object.entries(D.ITEMS);
+    // Name on the first line, count on the second, in every tab: the row stays even in both languages.
     const tabs = [
-      { id: 'items',     label: _t`素材 ${state.discoveredItems.length}/${allItems.length}` },
-      { id: 'ur',        label: _t`UR菜谱 ${state.urUnlocked.length}/${D.UR_RECIPES.length}` },
-      { id: 'utensils',  label: _t`厨具 ${state.unlockedUtensils.length}/${D.UTENSILS.length}` },
-      { id: 'furniture', label: _t`家具 ${Object.keys(state.furnitureInv).length + state.layout.length}/${D.FURNITURE.length}` },
-      { id: 'merchants', label: _t`旅商 ${state.discoveredMerchants.length}/${D.MERCHANT_TYPES.length}` }
+      { id: 'items',     name: _t('素材'),   n: `${state.discoveredItems.length}/${allItems.length}` },
+      { id: 'ur',        name: _t('UR菜谱'), n: `${state.urUnlocked.length}/${D.UR_RECIPES.length}` },
+      { id: 'utensils',  name: _t('厨具'),   n: `${state.unlockedUtensils.length}/${D.UTENSILS.length}` },
+      { id: 'furniture', name: _t('家具'),   n: `${Object.keys(state.furnitureInv).length + state.layout.length}/${D.FURNITURE.length}` },
+      { id: 'merchants', name: _t('旅商'),   n: `${state.discoveredMerchants.length}/${D.MERCHANT_TYPES.length}` }
     ];
     let gridHtml = '';
     if (activeCodexTab === 'items') {
@@ -4086,7 +4120,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     body.innerHTML = `
       <div class="subtabs" style="flex-wrap:wrap;">
-        ${tabs.map(t => `<button class="subtab-btn ${activeCodexTab === t.id ? 'active' : ''}" data-ctab="${t.id}" style="flex:1 1 30%;font-size:12px;">${t.label}</button>`).join('')}
+        ${tabs.map(t => `<button class="subtab-btn ${activeCodexTab === t.id ? 'active' : ''}" data-ctab="${t.id}" style="flex:1 1 30%;font-size:12px;"><span class="tab-name">${t.name}</span><small class="tab-count">${t.n}</small></button>`).join('')}
       </div>
       <div class="codex-grid">${gridHtml}</div>
     `;
@@ -4697,7 +4731,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
-    closeWindow: () => closeDrawer(false),
+    closeWindow: () => closeDrawer(false), openTrip: () => openDrawer('trip'),
     icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (['capture', 'burst'].includes(mode)) { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
@@ -5321,7 +5355,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; } };
+  window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
     D, COIN, toast, cue,

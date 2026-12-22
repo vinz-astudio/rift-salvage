@@ -159,6 +159,12 @@ window.BistroAudio = (() => {
     for (const prop of ['flex', 'alignSelf', 'width', 'marginTop']) {
       if (node.style[prop]) wrap.style[prop] = node.style[prop];
     }
+    // In a flex or grid row the wrap takes the key's place, so it takes the key's sizing rules too.
+    const parent = node.parentElement, look = typeof getComputedStyle === 'function' ? getComputedStyle : null;
+    if (look && parent && /flex|grid/.test(look(parent).display)) {
+      const cs = look(node), plain = { flexGrow: '0', flexShrink: '1', flexBasis: 'auto', alignSelf: 'auto', justifySelf: 'auto', gridColumnStart: 'auto', gridColumnEnd: 'auto', gridRowStart: 'auto', gridRowEnd: 'auto', order: '0' };
+      for (const [prop, base] of Object.entries(plain)) if (!wrap.style[prop] && cs[prop] && cs[prop] !== base) wrap.style[prop] = cs[prop];
+    }
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.setAttribute('switch', '');

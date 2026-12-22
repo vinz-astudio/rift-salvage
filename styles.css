@@ -518,9 +518,10 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
   padding: 11px; border-radius: 14px; background: rgba(255,255,255,0.045); border: 1px solid var(--line);
 }
 .filter-bar { display: grid; gap: 4px; margin: 8px 0; }
-.filter-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+/* Chips size to their word, so a long English word stays inside its chip; they wrap only if the row is full. */
+.filter-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .filter-row button {
-  min-height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: transparent;
+  flex: 1 1 auto; min-width: 0; white-space: nowrap; min-height: 36px; padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; background: transparent;
   color: var(--fc, var(--muted)); font-size: 13px; font-weight: 700; cursor: pointer;
 }
 .filter-row button.on { background: rgba(255,255,255,0.18); border-color: var(--fc, var(--text)); color: var(--fc, var(--text)); }
@@ -721,6 +722,8 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .tap-pad:focus-within { outline: 2px solid var(--amber); border-radius: 16px; }
 
 .key-wrap { display: inline-grid; position: relative; min-width: 0; vertical-align: middle; }
+/* The key fills its wrap, so a wrap that grows in a flex row grows the key too. Zero specificity: a set width wins. */
+:where(.key-wrap) > :where(button, .cand) { width: 100%; }
 .key-wrap:has(> .subtab-btn) { flex: 1; }
 .key-wrap:has(> .heat-btn), .key-wrap:has(> .cover-enter-btn) { width: 100%; }
 .key-wrap:has(> [style*="display: none"]), .key-wrap:has(> [style*="display:none"]),
@@ -872,11 +875,14 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .building .bottom-dock, .building .view-bar, .building .live-ticker, .build-panel[hidden], .draft-bar[hidden], .draft-bar [hidden] { display: none !important; }
 .build-panel { flex: none; height: clamp(230px, 36%, 330px); display: flex; flex-direction: column; gap: 6px; padding: 8px 8px calc(4px + var(--safe-bot)); background: #201d25; border-top: 3px solid #af7142; }
 .build-head { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
-.build-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-.build-tabs .subtab-btn { min-height: 44px; padding: 0; font-size: 13px; }
-.build-head .pill-btn { min-width: 60px; min-height: 44px; }
+/* Seven tabs in two rows of four: every tab is in view, in both languages, with no side scrolling. */
+.build-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.build-tabs .subtab-btn { min-height: 36px; padding: 0 2px; font-size: 13px; white-space: nowrap; }
+.build-head .pill-btn { min-width: 60px; min-height: 44px; height: 100%; }
 .build-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .build-info b { color: var(--text); font-size: 15px; }
+/* Plain text with bold parts and no key flows as one paragraph, not as flex columns. */
+.build-info:not(:has(> button, > .key-wrap, > div, > span)) { display: block; padding-block: 6px; }
 .build-info .pill-btn { flex: none; min-width: 72px; min-height: 44px; }
 .build-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
@@ -1014,7 +1020,6 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .staging-row .sil-cell:not(.e){width:15px;height:15px;background:var(--rc)}
 .front-tools{display:grid;gap:8px;padding:10px 6px 30px;overflow:auto;max-height:40dvh}
 .front-tools button{min-height:40px;margin:3px}
-.build-tabs{grid-auto-columns:minmax(46px,1fr);overflow:auto}
 .exp-icon.apex{display:inline-grid;place-items:center;position:relative;isolation:isolate;background:radial-gradient(ellipse,#ff795e 5%,#812777 45%,transparent 70%)}
 .exp-icon.apex:before{content:"";position:absolute;inset:3% -16%;background:linear-gradient(#ffbe50,#b0366b 42%,#302143);clip-path:polygon(0 0,30% 33%,28% 4%,50% 43%,72% 4%,70% 33%,100% 0,91% 42%,99% 33%,82% 72%,66% 58%,50% 100%,34% 58%,18% 72%,1% 33%,9% 42%);z-index:-1}
 .exp-icon.apex .game-sprite{--icon:min(37vw,166px);filter:drop-shadow(0 5px 2px #351328) drop-shadow(0 0 7px #ff7046);image-rendering:pixelated}
@@ -1030,11 +1035,11 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-info .low { background: #ff9d8a; }
 /* "?", stamina, place and "Back to Me" share one row at the top left. */
 .adv-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 6px; padding: 8px 8px 0; pointer-events: none; }
-.adv-top > button, .adv-top .sta { flex: none; }
+.adv-top > button, .adv-top > .key-wrap, .adv-top .sta { flex: none; }
 .adv-top .adv-info span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adv-top .adv-info .sta { flex: none; }
 .adv-top .adv-info span:nth-child(2) { flex-shrink: 12; } /* the place name gives way first */
-.adv-top > button { pointer-events: auto; }
+.adv-top > button, .adv-top > .key-wrap { pointer-events: auto; }
 .adv-top .adv-info { display: contents; }
 .adv-centre { padding: 4px 11px; border-radius: 999px; font-size: 14px; }
 .adv-card { position: absolute; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(340px, 92%); max-height: 80%; overflow-y: auto; padding: 14px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 15px; line-height: 1.55; box-shadow: 0 10px 28px #000a; }
@@ -1161,10 +1166,9 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 #langBody .lang-switch button{font-size:16px;padding:10px 20px;min-height:44px}
 .lang-note{font-size:13px;color:var(--muted);text-align:center}
 /* English words are wider than two Chinese characters: size the build tabs to their words. */
-html[lang="en"] .build-tabs{grid-auto-columns:minmax(max-content,1fr)}
-html[lang="en"] .build-tabs .subtab-btn{font-size:11px;padding:0 3px;letter-spacing:-.2px}
+html[lang="en"] .build-tabs .subtab-btn{font-size:12px}
 /* Testing tools show only with ?gm=1 (see GM_ON in app.js). */
-html:not(.gm) .gm-only{display:none !important}
+html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !important}
 /* Diner vault */
 .vault-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .vault-head select{background:#090d16;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
@@ -1196,10 +1200,10 @@ html:not(.gm) .gm-only{display:none !important}
 .help-btn{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #6b4a2e;background:#f6d48a;color:#4a2c22;font:inherit;font-size:16px;font-weight:900;line-height:1;cursor:pointer;padding:0}
 /* Every "?" sits at the top left: of the screen, or of the window before its title. */
 .drawer-head .help-btn{margin-right:8px}
-.drawer-head .help-btn + *{flex:1;min-width:0}
+.drawer-head > :is(.help-btn, .key-wrap:has(> .help-btn)) + *{flex:1;min-width:0}
 .merchant-title{font-size:16px;font-weight:900;color:var(--amber)}
 .help-diner{position:absolute;left:8px;top:6px;z-index:4}
-.ar-top-strip .help-btn + .ar-lv-pill{margin-right:auto}
+.ar-top-strip > :is(.help-btn, .key-wrap:has(> .help-btn)) + .ar-lv-pill{margin-right:auto}
 .visiting .help-diner{display:none}
 .adv-centre[hidden]{display:none !important}
 .help-sheet{max-width:430px}
@@ -1214,3 +1218,31 @@ html:not(.gm) .gm-only{display:none !important}
 .help-card img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:6px;background:#090d16}
 .ar-top-strip > div{margin-left:auto;flex:none}
 .ar-top-strip .ar-lv-pill{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* Map battle: foe health, skills and their progress */
+.adv-stage .capture-wrap { --ring: max(180px, min(84cqw, calc(100cqh - 296px), 400px)); }
+.foe-hp { display: block; min-width: 132px; padding: 1px 10px; border: 2px solid #4a2c22; border-radius: 999px; font-size: 14px; text-align: center; background: linear-gradient(90deg, #ff8d7d var(--hp), #d9c39a var(--hp)); }
+.skill-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 50px; }
+.skill-chip { padding: 4px 10px; border: 2px solid #4a2c22; border-radius: 12px; background: #fff3d8; color: #4a2c22; text-align: center; transition: transform .15s; }
+.skill-chip b { display: block; font-size: 13px; } .skill-chip small { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; }
+.skill-chip i { width: 10px; height: 10px; border: 2px solid #4a2c22; border-radius: 50%; } .skill-chip i.on { background: #f2a531; }
+.skill-chip.fired { background: #ffd35c; transform: scale(1.1); }
+.skill-state { align-self: center; padding: 2px 8px; border-radius: 999px; background: #63c9ba; color: #20332f; font-size: 12px; font-weight: 900; }
+.hit-pop { position: absolute; z-index: 4; left: 50%; top: 22%; transform: translateX(-50%); white-space: nowrap; text-align: center; font-size: 25px; line-height: 1.15; font-weight: 900; color: #fff; -webkit-text-stroke: 5px #4a2c22; paint-order: stroke fill; animation: hit-pop .8s ease-out both; }
+.hit-pop.sharp { color: #ffe066; } .hit-pop.skill { color: #8ff5e4; font-size: 30px; } .hit-pop.miss { color: #ff9d8a; }
+@keyframes hit-pop { from { opacity: 0; margin-top: 16px; } 20% { opacity: 1; } to { opacity: 0; margin-top: -26px; } }
+.skill-slot label { display: grid; grid-template-columns: 58px minmax(0, 1fr); align-items: center; margin-bottom: 6px; font-size: 14px; }
+.skill-slot select { width: 100%; min-height: 44px; padding: 0 8px; border: 1px solid #654a3c; border-radius: 5px; background: #302b31; color: #ffe2a4; font: inherit; font-size: 16px; }
+/* A heading with a key on its right: the key keeps its size, the heading text wraps. */
+.sub-head:has(> button, > .key-wrap) { gap: 8px; }
+.sub-head:has(> button, > .key-wrap) > span { flex: 1; min-width: 0; }
+.sub-head > button, .sub-head > .key-wrap { flex: none; white-space: nowrap; }
+/* Trader head: the title wraps, the leave key keeps its full text. */
+#merchantModal .drawer-head { gap: 6px; }
+.drawer-head > #closeMerchant, .drawer-head > .key-wrap:has(> #closeMerchant) { flex: none; max-width: 42%; }
+#closeMerchant { width: 100%; white-space: normal; line-height: 1.2; }
+/* Small tags after a name ("Night-Shift Ace", "[Chef · Skill 4]") never break inside. */
+.rec-title > span { display: inline-block; white-space: nowrap; }
+.tab-name, .tab-count { display: block; line-height: 1.25; } .tab-count { font-weight: 700; opacity: .85; }
+/* A card that stacks its lines already breaks them: a <br> there only adds an empty gap. */
+.account-card > br { display: none; }
+.card-list > .exp-note:only-child { margin: 0; }

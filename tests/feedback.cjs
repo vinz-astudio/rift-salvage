@@ -86,5 +86,30 @@ function run(music, effects) {
 for(const music of [false,true]) for(const effects of [false,true]) run(music,effects);
 check(!/\.gm-switch input\s*\{[^}]*appearance:\s*none/.test(css),'native setting switch appearance removed');
 check(!/^\.key-wrap\s*\{[^}]*pointer-events:\s*auto/m.test(css) && css.includes('.drawer:not(.open) .key-wrap { pointer-events: none; }'),'hidden drawer can intercept taps');
+// On iPhone every key sits in a .key-wrap with its touch switch. A rule that places a key
+// absolutely, or hides it by class, moves or hides only the key: the wrap stays in the flow
+// (v13.13: diner "?" in mid-screen, empty cell for the hidden GM tab). Such a rule needs a
+// matching .key-wrap:has(> ...) rule, or the key needs a positioned box around it.
+{
+  const html = fs.readFileSync('index.html', 'utf8'), plain = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const keys = [...html.matchAll(/<button\b([^>]*)>/g)].map(m => ({ cls: (m[1].match(/class="([^"]*)"/) || [, ''])[1].split(/\s+/).filter(Boolean), id: (m[1].match(/id="([^"]*)"/) || [, ''])[1] }))
+    .filter(b => !['triggerPad', 'mainScanPad'].includes(b.id) && !b.cls.some(c => ['bag-add', 'build-card', 'vault-card', 'help-card'].includes(c)));
+  const isKey = t => t[0] === '#' ? keys.some(b => b.id === t.slice(1)) : keys.some(b => b.cls.includes(t.slice(1)));
+  const rules = []; plain.replace(/([^{}@]+)\{([^{}]*)\}/g, (m, sel, body) => { rules.push({ sel: sel.trim(), body }); return m; });
+  const covered = rules.filter(r => r.sel.includes('.key-wrap:has(')).map(r => r.sel).join(',');
+  const loose = [];
+  for (const r of rules) {
+    const abs = /position:\s*(absolute|fixed)/.test(r.body), none = /display:\s*none/.test(r.body);
+    if (!abs && !none) continue;
+    for (const sel of r.sel.split(',').map(x => x.trim())) {
+      if (sel.includes('key-wrap') || sel.includes('::')) continue;
+      const last = sel.split(/[\s>+~]+/).pop();
+      if (/\[hidden\]|\.hidden|\[style|:disabled|:empty/.test(last)) continue;
+      const hit = (last.match(/[.#][\w-]+/g) || []).find(isKey);
+      if (hit && !covered.includes(hit)) loose.push(sel);
+    }
+  }
+  check(!loose.length, 'iPhone key wrap left behind by: ' + loose.join(' | '));
+}
 assert.deepEqual(failures,[]);
 console.log('Feedback routing passed');

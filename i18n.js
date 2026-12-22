@@ -21,11 +21,30 @@
   const miss = new Set();
 
   const join = (s, v) => { let o = s[0]; for (let i = 1; i < s.length; i++) o += String(v[i - 1]) + s[i]; return o; };
+  // English lines like "Price 48 · Stock 4 · Owned 0" wrap only at the dots, so a line never
+  // ends with half a pair ("Stock" here, "4" on the next line). Text inside tags is left alone.
+  const NB = '\u00a0';
+  function pairs(text) {
+    if (typeof text !== 'string' || !text.includes(' · ')) return text;
+    // Split at " · " outside tags; inside a short segment, spaces outside tags become no-break spaces.
+    const segs = []; let cur = '', tag = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === '<') tag = true; else if (ch === '>') tag = false;
+      if (!tag && text.startsWith(' · ', i)) { segs.push(cur); cur = ''; i += 2; continue; }
+      cur += ch;
+    }
+    segs.push(cur);
+    return segs.map(seg => {
+      if (seg.replace(/<[^>]*>/g, '').trim().length > 26) return seg;
+      return seg.split(/(<[^>]*>)/).map(part => part[0] === '<' ? part : part.replace(/(\S|^) (?=\S|$)/g, (m, a) => a + NB)).join('').replace(/^\u00a0|\u00a0$/g, ' ');
+    }).join(' · ');
+  }
   function _t(s, ...v) {
     if (typeof s === 'string') {
       if (!dict) return s;
       const hit = dict[s];
-      if (hit != null) return hit;
+      if (hit != null) return pairs(hit);
       miss.add(s);
       return any(s);
     }
@@ -33,7 +52,7 @@
     const key = join(s, s.slice(1).map((_, i) => '{' + i + '}'));
     const hit = dict[key];
     if (hit == null) { miss.add(key); return join(s, v); }
-    return hit.replace(/\{(\d+)\}/g, (_, i) => String(v[i]));
+    return pairs(hit.replace(/\{(\d+)\}/g, (_, i) => String(v[i])));
   }
 
   // English back to the Chinese key, for names that older saves stored as text.
