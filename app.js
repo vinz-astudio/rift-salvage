@@ -36,10 +36,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SAVE_KEY = 'rift_bistro_v7';
   const ACCOUNT_KEY = 'rift_bistro_account_v1';
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
-  const BAG_ROWS = 6, BAG_START = 12, BAG_MAX = 36;   // one long case, widened column by column
+  // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
+  // the same capacity as the old 12 x 6 to 36 x 6 case.
+  const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 2;
   const MAX_ENERGY = 12;
   const REGEN_SEC = 45;
-  const columnCost = cols => Math.round(60 * 1.2 ** (cols - BAG_START) / 10) * 10;
+  const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -52,6 +54,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
     bagCols: BAG_START,
     staging: [],
+    plans: [],              // learned furniture blueprints: made from materials alone
+    gear: { weapon: 0, armor: 0 },
+    boost: 0,               // scans left with a signal booster
     vault: {
       rotten_beef: 2, rad_fish: 2, deer_mushroom: 2, rotten_boot: 1,
       cracked_bowl: 2, rust_plate: 1, char_wood: 1, ash_salt: 3, acid_rain: 2
@@ -158,6 +163,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     claimed[utensil.id] = true;
   }
 
+  // A box entry is a cooking material (D.ITEMS) or one of the goods: furniture, a blueprint or a field supply.
+  function boxDef(id) { return D.ITEMS[id] || D.goodsDef(id); }
+  const isGoods = id => !D.ITEMS[id] && !!D.goodsDef(id);
+  // Largest first, each in its first free place over all turns; what fits nowhere waits in staging.
+  function packBox(items, cols, save) {
+    const placed = [], occ = new Set(), turnsOf = shape => { const out = []; let t = D.normalizeShape(shape); for (let f = 0; f < 2; f++) { for (let k = 0; k < 4; k++) { out.push(t); t = D.rotateShape(t); } t = D.flipShape(t); } return out; };
+    const fits = (shape, x, y) => shape.every(([dx, dy]) => x + dx < cols && y + dy < BAG_ROWS && !occ.has((x + dx) + ',' + (y + dy)));
+    for (const it of items.slice().sort((a, b) => boxDef(b.id).shape.length - boxDef(a.id).shape.length)) {
+      let spot = null;
+      for (let x = 0; x < cols && !spot; x++) for (const shape of turnsOf(boxDef(it.id).shape)) { for (let y = 0; y < BAG_ROWS && !spot; y++) if (fits(shape, x, y)) spot = { x, y, shape }; if (spot) break; }
+      if (!spot) { (save.staging ||= []).push({ uid: it.uid, id: it.id, count: it.count || 1, shape: D.normalizeShape(boxDef(it.id).shape) }); continue; }
+      spot.shape.forEach(([dx, dy]) => occ.add((spot.x + dx) + ',' + (spot.y + dy)));
+      placed.push({ ...it, ...spot });
+    }
+    return placed;
+  }
+
   function normalizeExplore(save) {
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
@@ -165,10 +187,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.exploreLv = Math.max(1, Math.min(3, old));
     // Older boxes line up side by side in the long case, so every item keeps its place.
     save.boxes = Array.isArray(save.boxes) ? save.boxes : [[]];
-    save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6));
-    save.boxes = [save.boxes.flatMap((box, i) => (box || []).map(it => ({ ...it, x: it.x + i * 6 })))];
+    if (save.boxV !== BOX_VERSION) {
+      // The 6-row case becomes 9 rows with at least the same number of cells; every item is packed again with its current shape.
+      const oldCols = Math.max(12, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6);
+      save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.ceil(oldCols * 6 / BAG_ROWS)));
+      const items = save.boxes.flat().filter(it => it && boxDef(it.id));
+      save.boxes = [packBox(items, save.bagCols, save)];
+      save.staging = (Array.isArray(save.staging) ? save.staging : []).filter(st => boxDef(st.id)).map(st => ({ ...st, shape: D.normalizeShape(boxDef(st.id).shape) }));
+      save.boxV = BOX_VERSION;
+    }
+    save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.trunc(Number(save.bagCols)) || 0));
+    save.boxes = [save.boxes.flat().filter(Boolean)];
+    if (!Array.isArray(save.plans)) save.plans = [];
+    save.gear = { weapon: 0, armor: 0, ...(save.gear && typeof save.gear === 'object' ? save.gear : {}) };
+    for (const k of ['weapon', 'armor']) save.gear[k] = Math.max(0, Math.min(D.GEAR[k].max, Math.trunc(Number(save.gear[k])) || 0));
+    save.boost = Math.max(0, Math.trunc(Number(save.boost)) || 0);
     delete save.activeBox;
-    save.adv = window.RIFT_ADVENTURE.normalize(save.adv);
+    save.adv = window.RIFT_ADVENTURE.grow(window.RIFT_ADVENTURE.normalize(save.adv), save.unlockedUtensils || []);
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
     save.floor = Math.min(D.FLOORS.length - 1, Math.max(0, Math.trunc(Number(save.floor)) || 0));
@@ -498,8 +533,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function loadState() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return defaultState();
-      const parsed = Object.assign(defaultState(), JSON.parse(raw));
+      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION });
+      const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV is not in the defaults: an old save still says which case it had
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -618,7 +653,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if(token!==camEpoch || !camActive) return;
       cameraFrame=requestAnimationFrame(draw);
       if(now-last<30 || video.readyState<2) return;
-      const ratio=Math.min(window.devicePixelRatio||1,2);
+      const ratio=Math.min(window.devicePixelRatio||1,1.5);   // a camera picture gains nothing visible above 1.5x, and each frame is drawn
       const w=Math.round(surface.clientWidth*ratio), h=Math.round(surface.clientHeight*ratio);
       const vw=video.videoWidth, vh=video.videoHeight;
       if(!w||!h||!vw||!vh)return;
@@ -1030,7 +1065,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ar3d.lastMotionTs = 0;
 
     const basis = getCameraBasis();
-    const odds = scanOdds(level, signal);
+    let odds = scanOdds(level, signal);
+    if (state.boost > 0) { state.boost--; odds = scanOdds(level, { ...signal, bonus: Math.min(100, (odds.bonus || 0) + 40) }); }   // a signal booster from the box
     const isOverdrive = (state.arResonance || 0) >= 5;
     const domCat = signal.cats[0];
     const isHotMatch = domCat === (state.arHotCat || 'meat');
@@ -1260,8 +1296,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const furnPool = D.FURNITURE.filter(f => f.id !== 'f_counter');
       const f = furnPool[Math.floor(Math.random() * furnPool.length)];
       if (f) {
-        state.furnitureInv[f.id] = (state.furnitureInv[f.id] || 0) + 1;
-        furnDrop = f;
+        const plan = !state.plans.includes(f.id) && Math.random() < 0.6;
+        furnDrop = { f, plan, res: addLoot((plan ? 'plan:' : 'furn:') + f.id, 1) };
+        if (furnDrop.res.overflowed) overflowed = true;
       }
     }
     let foundUR = rollURRecipe(Math.min(5, target.level + 1));
@@ -1293,7 +1330,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const def = D.ITEMS[d.id];
           return `<div class="loot-row"><div class="ico">${def.ico}</div><div class="info"><b>${D.TIERS[d.tier].name} · ${def.name} ×${d.qty}</b><div class="sub">${d.res.text}</div></div></div>`;
         }).join('')}
-        ${furnDrop ? _t`<div class="loot-row"><div class="ico">${furnitureIcon(furnDrop)}</div><div class="info"><b>家具图纸/成品：${furnDrop.name} ×1</b><div class="sub">已存入餐厅布置库存</div></div></div>` : ''}
+        ${furnDrop ? `<div class="loot-row"><div class="ico">${furnDrop.plan ? '📜' : furnitureIcon(furnDrop.f)}</div><div class="info"><b>${furnDrop.plan ? _t`图纸：${furnDrop.f.name}` : _t`家具：${furnDrop.f.name}`} ×1</b><div class="sub">${furnDrop.res.text}${furnDrop.plan ? _t(' · 学会后只用材料就能做') : ''}</div></div></div>` : ''}
         <div class="loot-actions">
           <button class="pill-btn on" id="btnConfirmLoot">✓ 确认收获</button>
         </div>
@@ -1451,11 +1488,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return `M ${cx + r * Math.cos(s)} ${cy + r * Math.sin(s)} A ${r} ${r} 0 ${spanDeg > 180 ? 1 : 0} 1 ${cx + r * Math.cos(e)} ${cy + r * Math.sin(e)}`;
   }
 
-  let capHoldUntil = 0;
+  let capHoldUntil = 0, capGuard = 0;
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
+  // The field weapon widens the arc in every fight: AR ambushes and map battles.
+  const weaponArc = () => activeTarget.enemy ? 1 + (state.gear?.weapon || 0) * .05 : 1;
   function captureSpan() {
     const b = activeTarget.battle;
-    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * 4) * b.arc());
+    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * 4) * b.arc() * weaponArc());
+    if (activeTarget.enemy) return Math.min(92, (activeTarget.tInfo.arcDeg + capCombo * 4) * weaponArc());
     if (activeTarget.isChest) return Math.min(34, activeTarget.tInfo.arcDeg + capCombo * 1.5);
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * 4);
   }
@@ -1470,13 +1510,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (el.textContent !== text) { el.textContent = text; el.style.color = color; }
   }
   const paceQty = (pace, max) => pace === 'fast' ? max + 1 : pace === 'slow' ? 1 : 1 + Math.floor(Math.random() * max);
+  // The plate is painted only when the arc changes. The pointer and its face are separate layers that the
+  // compositor moves, so a turning pointer costs no repaint, however long the player stays on the ring.
+  let ringKey = '';
   function paintRing() {
-    const core = activeTarget.battle?.core() || .4;                     // share of the arc that counts as precise
-    $('capCore').setAttribute('d',arcPath(180,180,146,capTargetDeg+captureSpan()*(1-core)/2,captureSpan()*core));
-    const arc = arcPath(180, 180, 146, capTargetDeg, captureSpan());
-    for (const id of ['capArcEdge', 'capArc', 'capArcCandy']) $(id).setAttribute('d', arc);
-    $('capNeedle').setAttribute('transform', `rotate(${capAngle} 180 180)`);
-    $('capFace').setAttribute('transform', `rotate(${-capAngle} 180 34)`);   // the little face always looks upright
+    const core = activeTarget.battle?.core() || .4, span = captureSpan();  // core: share of the arc that counts as precise
+    const key = capTargetDeg + '/' + span + '/' + core;
+    if (key !== ringKey) {
+      ringKey = key;
+      $('capCore').setAttribute('d', arcPath(180, 180, 146, capTargetDeg + span * (1 - core) / 2, span * core));
+      const arc = arcPath(180, 180, 146, capTargetDeg, span);
+      for (const id of ['capArcEdge', 'capArc', 'capArcCandy']) $(id).setAttribute('d', arc);
+    }
+    const r = capAngle * Math.PI / 180;
+    $('capNeedle').style.transform = `rotate(${capAngle.toFixed(2)}deg)`;
+    // The face rides on the pointer tip (146 of 360 from the centre) and always looks upright.
+    $('capFace').style.transform = `translate(${(146 * Math.sin(r) / 3.6).toFixed(3)}%,${(146 * (1 - Math.cos(r)) / 3.6).toFixed(3)}%)`;
   }
   const FACE = { calm: 'M174 39 Q180 45 186 39', glad: 'M172 37 Q180 50 188 37 Z', sad: 'M174 44 Q180 37 186 44' };
   function paintScore() {
@@ -1487,7 +1536,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${D.UTENSILS.find(u => u.id === k.id).ico} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].sharp ? _t('精准') : _t('连中')} ${Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
         + [['guard', _t('挡')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('');
     } else $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
-    $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('');
+    const guard = b ? b.guard : capGuard;
+    $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
   }
   let burstTap=null;
@@ -1505,6 +1555,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     capHits = 0; capStab = 100; capCombo = 0; capHoldUntil = 0;
     capTravel = 0; capLaps = 0; capMissed = false;
+    capGuard = target.enemy && !target.battle ? D.armorGuard(state.gear?.armor || 0) : 0;   // map battles count the armour in battle()
     const t = target.tInfo;
 
     captureStage().innerHTML = `
@@ -1526,16 +1577,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <path id="capCore" fill="none" stroke="#fffdd0" stroke-width="49"/>
             <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
-            <g id="capNeedle"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/>
-              <circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
-              <g id="capFace"><circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/></g></g>
           </svg>
           <div class="ring-center">${target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
+          <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
+          <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
+            <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/></svg>
         </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
         <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.battle ? _t('出手！') : target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
       </div>
     `;
+    ringKey = '';
     paintRing(); paintPace(); paintScore();
     $('capMouth').setAttribute('d', FACE.calm);
     window.BistroAudio.tapPad($('triggerPad'), pressCapture, true);
@@ -1620,7 +1672,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     } else {
       capMissed = true;
-      capCombo = 0; capStab = Math.max(0, capStab - 34);
+      capCombo = 0;
+      if (capGuard > 0) { capGuard--; toast(_t('护甲挡住了这次失误')); }      // the field armour takes the miss
+      else capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([35, 25, 35], true);
     }
     paintPace(); paintScore();
@@ -1680,7 +1734,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // Tops up stacks, then takes free space. Only what fits nowhere waits in staging.
   function addLoot(id, qty) {
-    const cap = D.getStackCap(id), baseShape = D.normalizeShape(D.ITEMS[id].shape), bag = activeItems();
+    const cap = D.getStackCap(id), baseShape = D.normalizeShape(boxDef(id).shape), bag = activeItems();
     let left = qty;
     if (cap > 1) for (const it of bag) {
       if (!left || it.id !== id || it.count >= cap) continue;
@@ -1965,10 +2019,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!f || f.stock <= 0 || state.gold < f.price) return;
           state.gold -= f.price;
           f.stock -= 1;
-          state.furnitureInv[f.id] = (state.furnitureInv[f.id] || 0) + 1;
+          if (activeMerchant.source === 'diner') { state.furnitureInv[f.id] = (state.furnitureInv[f.id] || 0) + 1; toast(_t('购入餐厅家具！')); }
+          else { const res = addLoot('furn:' + f.id, 1); toast(_t('家具放进收纳箱：') + res.text); }   // in the field it goes into the box
           advanceDailyQuest('trade_merchant', 1);
           saveState(); updateHUD(); renderMerchant();
-          toast(_t('购入餐厅家具！'));
         };
       });
       body.querySelectorAll('[data-mbuy]').forEach(b => {
@@ -1979,15 +2033,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (want <= 0) { toast(_t('金币或库存不足')); return; }
           state.gold -= want * item.price;
           item.stock -= want;
-          state.vault[item.id] = (state.vault[item.id] || 0) + want;
+          const home = activeMerchant.source === 'diner', res = home ? null : addLoot(item.id, want);
+          if (home) state.vault[item.id] = (state.vault[item.id] || 0) + want;
           markDiscoveredItem(item.id);
           advanceDailyQuest('trade_merchant', 1);
           saveState(); updateHUD(); renderMerchant();
-          cue('coin'); toast(_t`购买 ${D.ITEMS[item.id].name} ×${want}（入仓库）`);
+          cue('coin'); toast(home ? _t`购买 ${D.ITEMS[item.id].name} ×${want}（入仓库）` : _t`购买 ${D.ITEMS[item.id].name} ×${want}：${res.text}`);
         };
       });
     } else {
-      const rows = activeItems().map(it => ({ it }));
+      const rows = activeItems().filter(it => !isGoods(it.id)).map(it => ({ it }));   // furniture, blueprints and supplies are not for sale
       if (!rows.length) {
         body.innerHTML = _t`<div style="font-size:14px;color:var(--muted);padding:12px 0;">收纳箱里暂无可出售的素材。</div>`;
         return;
@@ -2038,7 +2093,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (canQty <= 0) continue;
       state.gold -= canQty * m.price;
       m.stock -= canQty;
-      state.vault[m.id] = (state.vault[m.id] || 0) + canQty;
+      if (activeMerchant.source === 'diner') state.vault[m.id] = (state.vault[m.id] || 0) + canQty;
+      else addLoot(m.id, canQty);
       markDiscoveredItem(m.id);
       bought += canQty; spent += canQty * m.price;
     }
@@ -2050,10 +2106,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!activeMerchant) return;
     let sold = 0, earned = 0;
     for (const it of activeItems()) {
+      if (isGoods(it.id)) continue;
       const cnt = it.count || 1;
       sold += cnt; earned += cnt * D.getMerchantBuyPrice(it.id, activeMerchant.type);
     }
-    setActiveItems([]);
+    setActiveItems(activeItems().filter(it => isGoods(it.id)));
     if (sold > 0) {
       state.gold += earned; if (earned) cue('coin');
       advanceDailyQuest('trade_merchant', 1);
@@ -2101,7 +2158,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       let rem = total;
       while (rem > 0) {
         const c = Math.min(rem, cap);
-        batches.push({ id, count: c, shape: D.normalizeShape(D.ITEMS[id].shape), area: D.ITEMS[id].shape.length, tier: D.ITEMS[id].tier });
+        const def = boxDef(id);
+        batches.push({ id, count: c, shape: D.normalizeShape(def.shape), area: def.shape.length, tier: def.tier });
         rem -= c;
       }
     }
@@ -2120,14 +2178,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Item filter shared by the bag and the lab ----
   const FILTER_CATS = [['', _t('全部')], ['meat', _t('肉类')], ['sea', _t('水产')], ['plant', _t('菌植')], ['season', _t('调味')], ['junk', _t('杂物')]];
+  const BAG_CATS = [...FILTER_CATS, ['goods', _t('物品')]];
   const bagFilter = { cat: '', tier: '' }, labFilter = { cat: '', tier: '' };
   const passes = (f, def, anyCat = false) => (anyCat || !f.cat || def.cat === f.cat) && (f.tier === '' || def.tier === f.tier);
   const filtering = f => f.cat !== '' || f.tier !== '';
-  function renderFilter(root, f, redraw, note = '') {
+  function renderFilter(root, f, redraw, note = '', cats = FILTER_CATS) {
     const tiers = [['', _t('全部')], ...[_t('灰'), _t('青'), _t('蓝'), _t('金'), _t('红'), _t('紫')].map((name, i) => [i, name])];
-    const row = (key, list) => `<div class="filter-row">${list.map(([v, name]) =>
+    const row = (key, list) => `<div class="filter-row ${key}-row">${list.map(([v, name]) =>
       `<button class="${f[key] === v ? 'on' : ''}" aria-pressed="${f[key] === v}" data-fkey="${key}" data-fval="${v}"${key === 'tier' && v !== '' ? ` style="--fc:${D.TIERS[v].color}"` : ''}>${name}</button>`).join('')}</div>`;
-    root.innerHTML = row('cat', FILTER_CATS) + row('tier', tiers) + (note && `<div class="filter-note">${note}</div>`);
+    root.innerHTML = row('cat', cats) + row('tier', tiers) + (note && `<div class="filter-note">${note}</div>`);
     root.querySelectorAll('[data-fkey]').forEach(b => {
       b.onclick = () => {
         const { fkey, fval } = b.dataset;
@@ -2140,20 +2199,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const cell = n => `calc(var(--cell) * ${n})`;
   // Blocks of one item grow together: only outer edges get a border and round corners.
   function pieceHtml(it, x, y) {
-    const own = new Set(it.shape.map(p => p.join())), has = (a, b) => own.has(a + ',' + b), def = D.ITEMS[it.id];
+    const own = new Set(it.shape.map(p => p.join())), has = (a, b) => own.has(a + ',' + b), def = boxDef(it.id);
     const blocks = it.shape.map(([dx, dy]) => {
       const n = has(dx, dy - 1), e = has(dx + 1, dy), z = has(dx, dy + 1), w = has(dx - 1, dy), round = (a, b) => a || b ? 0 : 9;
       return `<i style="left:${cell(x + dx)};top:${cell(y + dy)};border-width:${n ? 0 : 2}px ${e ? 0 : 2}px ${z ? 0 : 2}px ${w ? 0 : 2}px;border-radius:${round(n, w)}px ${round(n, e)}px ${round(z, e)}px ${round(z, w)}px"></i>`;
     }).join('');
     const mid = k => it.shape.reduce((sum, p) => sum + p[k], 0) / it.shape.length + .5;
     const low = it.shape.reduce((a, p) => p[1] > a[1] || p[1] === a[1] && p[0] > a[0] ? p : a);
-    return `${blocks}<b class="bag-ico" style="left:${cell(x + mid(0))};top:${cell(y + mid(1))};font-size:${it.shape.length > 3 ? 36 : it.shape.length > 1 ? 30 : 26}px">${def.ico}</b>`
+    return `${blocks}<b class="bag-ico" style="left:${cell(x + mid(0))};top:${cell(y + mid(1))};font-size:calc(var(--cell) * ${it.shape.length > 3 ? .98 : it.shape.length > 1 ? .8 : .66})">${def.ico}</b>`
       + ((it.count || 1) > 1 ? `<em style="left:${cell(x + low[0] + 1)};top:${cell(y + low[1] + 1)}">${it.count}</em>` : '');
   }
 
   function renderBag() {
-    const bag = activeItems(), hits = bag.filter(it => passes(bagFilter, D.ITEMS[it.id])).reduce((n, it) => n + (it.count || 1), 0);
-    renderFilter($('bagFilter'), bagFilter, renderBag);
+    const bag = activeItems(), hits = bag.filter(it => passes(bagFilter, boxDef(it.id))).reduce((n, it) => n + (it.count || 1), 0);
+    renderFilter($('bagFilter'), bagFilter, renderBag, '', BAG_CATS);
     const total = state.bagCols * BAG_ROWS, full = Array(state.bagCols).fill(0);
     for (const it of bag) for (const [dx] of it.shape) full[it.x + dx]++;
     $('bagFill').innerHTML = full.map(n => `<i style="--full:${Math.round(n / BAG_ROWS * 100)}%"></i>`).join('');
@@ -2167,7 +2226,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="exp-note">先整理、传送、扩充或丢弃，再点「放入」。不要的素材点「放弃」。处理完才能继续探索。</div>
           ${state.staging.slice().reverse().map((st, n) => {
             const idx=state.staging.length-1-n;
-            const def = D.ITEMS[st.id];
+            const def = boxDef(st.id);
             return _t`
               <div class="staging-row">
                 ${silhouetteHtml(st.shape)}<span>${def.ico} <b>${def.name}</b> ×${st.count} (${st.shape.length}格)</span>
@@ -2199,14 +2258,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const picked = bag.find(it => it.uid === selectedUid);
     if (!picked) selectedUid = null;
     layer.innerHTML = bag.map(it => {
-      const look = held && held.it === it ? ' gone' : it.uid === selectedUid ? ' sel' : passes(bagFilter, D.ITEMS[it.id]) ? '' : ' filtered-out';
-      return `<div class="bag-item${look}" style="--rc:${D.TIERS[D.ITEMS[it.id].tier].color}">${pieceHtml(it, it.x, it.y)}</div>`;
+      const def = boxDef(it.id), look = held && held.it === it ? ' gone' : it.uid === selectedUid ? ' sel' : passes(bagFilter, def) ? '' : ' filtered-out';
+      return `<div class="bag-item${look}${def.kind ? ' goods ' + def.kind : ''}" style="--rc:${D.TIERS[def.tier].color}">${pieceHtml(it, it.x, it.y)}</div>`;
     }).join('');
     const more = state.bagCols < BAG_MAX, cost = columnCost(state.bagCols);
     $('btnAddCol').hidden = !more;
     if (more) $('btnAddCol').innerHTML = _t`<span>＋</span>加 1 列<br>${COIN}${cost}`;
     renderItemMenu(picked);
     paintBagMap();
+    renderField();
   }
   function paintBagMap() {
     const view = $('bagScroll'), grid = $('bagGrid'), wide = grid.offsetWidth || 1;
@@ -2228,15 +2288,105 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     map.onpointerup = map.onpointercancel = () => { held = false; };
   }
 
+  // ---- Goods in the box: blueprints are learned, supplies are used. One unit at a time.
+  function takeOne(it) {
+    if ((it.count || 1) > 1) it.count--;
+    else { setActiveItems(activeItems().filter(x => x.uid !== it.uid)); selectedUid = null; }
+  }
+  function learnPlan(ref, quiet = false) {
+    if (state.plans.includes(ref)) return false;
+    state.plans.push(ref);
+    if (!quiet) toast(_t`学会了「${D.FURNITURE.find(f => f.id === ref)?.name}」：布置和收纳箱里都能只用材料做`);
+    return true;
+  }
+  function useGoods(it, def) {
+    if (def.kind === 'plan') { if (!learnPlan(def.ref)) return; takeOne(it); cue('upgrade'); }
+    else if (def.ref === 'energy') {
+      if (state.energy >= MAX_ENERGY) { toast(_t('能源已满')); return; }
+      state.energy = Math.min(MAX_ENERGY, state.energy + 5); takeOne(it); cue('coin'); toast(_t`能源 ${state.energy}/${MAX_ENERGY}`);
+    } else if (def.ref === 'booster') { state.boost += 3; takeOne(it); cue('scan'); toast(_t`接下来 ${state.boost} 次扫描加大最高品质的机会`); }
+    saveState(); updateHUD(); renderBag();
+  }
+
+  // ---- Field crafting: equipment, a wider case, supplies and furniture from learned blueprints, all from what is in the box.
+  // A need is { cat, min, n } (n units of a category from tier min up) or { id, n } (one material). Lower tiers are used first.
+  const asNeeds = list => list.map(([cat, min, n]) => ({ cat, min, n }));
+  const boxMaterials = () => activeItems().filter(it => D.ITEMS[it.id]).map(it => ({ it, def: D.ITEMS[it.id], left: it.count || 1 }));
+  const meets = (need, def, id) => need.id ? id === need.id : def.cat === need.cat && def.tier >= need.min;
+  function planTake(needs) {
+    const pool = boxMaterials(), takes = new Map();
+    let ok = true;
+    // Narrow needs first (one material, then higher tiers), so a broad need does not use up what a narrow one needs.
+    for (const need of needs.slice().sort((a, b) => (b.id ? 9 : b.min) - (a.id ? 9 : a.min))) {
+      let want = need.n;
+      for (const p of pool.filter(p => p.left && meets(need, p.def, p.it.id)).sort((a, b) => a.def.tier - b.def.tier || a.left - b.left)) {
+        const k = Math.min(want, p.left); p.left -= k; want -= k;
+        takes.set(p.it, (takes.get(p.it) || 0) + k);
+        if (!want) break;
+      }
+      if (want) ok = false;
+    }
+    return { ok, takes };
+  }
+  const haveFor = need => boxMaterials().reduce((n, p) => meets(need, p.def, p.it.id) ? n + p.left : n, 0);
+  function needText(need) {
+    const have = haveFor(need), name = need.id ? D.ITEMS[need.id].name
+      : (FILTER_CATS.find(c => c[0] === need.cat)?.[1] || need.cat) + (need.min ? _t`·${D.TIERS[need.min].name}以上` : '');
+    return `<span class="${have >= need.n ? 'ok' : 'short'}">${name} ${Math.min(have, need.n)}/${need.n}</span>`;
+  }
+  function fieldRecipes() {
+    const out = [];
+    for (const k of ['weapon', 'armor']) {
+      const g = D.GEAR[k], lv = state.gear[k];
+      out.push({ key: k, ico: g.ico, name: g.name + ' Lv.' + lv, text: lv ? g.text(lv) : _t('还没有'), next: lv < g.max ? _t`做到 Lv.${lv + 1}：` + g.text(lv + 1) : '', needs: lv < g.max ? asNeeds(D.FIELD[k](lv + 1)) : null,
+        act: lv ? _t('升级') : _t('制作'), make: () => { state.gear[k]++; toast(_t`${g.name} Lv.${state.gear[k]}`); } });
+    }
+    const more = state.bagCols < BAG_MAX;
+    out.push({ key: 'column', ico: '🧰', name: _t('收纳箱加一列'), text: _t`现在 ${state.bagCols} 列 × ${BAG_ROWS} 格`, next: '', needs: more ? asNeeds(D.FIELD.column(state.bagCols)) : null, act: _t('制作'),
+      make: () => { state.bagCols++; toast(_t`收纳箱现在 ${state.bagCols} 列`); } });
+    for (const k of ['energy', 'booster']) {
+      const s = D.SUPPLIES[k];
+      out.push({ key: k, ico: s.ico, name: s.name, text: s.desc, next: '', needs: asNeeds(D.FIELD[k]()), act: _t('制作'), make: () => toast(s.name + ' · ' + addLoot('sup:' + k, 1).text) });
+    }
+    for (const id of state.plans) {
+      const f = D.FURNITURE.find(x => x.id === id);
+      if (f) out.push({ key: 'furn:' + id, ico: '📜', name: f.name, text: f.bonusText, next: '', needs: Object.entries(f.craftCost).map(([mat, n]) => ({ id: mat, n })), act: _t('制作'),
+        make: () => toast(f.name + ' · ' + addLoot('furn:' + id, 1).text) });
+    }
+    return out;
+  }
+  let fieldOpen = false;
+  function renderField() {
+    const panel = $('fieldPanel');
+    $('btnField').classList.toggle('on', fieldOpen);
+    if (!fieldOpen) { panel.innerHTML = ''; return; }
+    const list = fieldRecipes();
+    panel.innerHTML = `<div class="sub-head">${_t('野外制作 · 用收纳箱里的材料')}</div><div class="card-list">${list.map((r, i) => {
+      const can = r.needs && planTake(r.needs).ok;
+      return `<div class="card-row field-row"><div class="rec-ico">${r.ico}</div><div class="rec-info"><div class="rec-title">${r.name}</div><div class="rec-desc">${r.text}${r.next ? '<br>' + r.next : ''}</div>${r.needs ? `<div class="field-needs">${r.needs.map(needText).join('')}</div>` : `<div class="rec-desc">${_t('已满级')}</div>`}</div>${r.needs ? `<button class="craft-btn" data-field="${i}" ${can ? '' : 'disabled'}>${r.act}</button>` : ''}</div>`;
+    }).join('')}</div>${state.plans.length ? '' : `<p class="exp-note">${_t('在裂隙里找到家具图纸并学会，这里就能做那件家具。')}</p>`}`;
+    panel.querySelectorAll('[data-field]').forEach(b => {
+      b.onclick = () => {
+        const r = list[Number(b.dataset.field)], plan = r && r.needs && planTake(r.needs);
+        if (!plan?.ok) { toast(_t('收纳箱里的材料不够')); return; }
+        for (const [it, k] of plan.takes) it.count = (it.count || 1) - k;
+        setActiveItems(activeItems().filter(it => (it.count ?? 1) > 0));
+        r.make(); cue('make'); saveState(); updateHUD(); renderBag();
+      };
+    });
+  }
+
   // Everything that acts on one item floats beside that item, never below the case.
   let dropArmed = 0;
   function renderItemMenu(it) {
     const menu = $('itemMenu');
     menu.hidden = !it || !!held;
     if (menu.hidden) return;
-    const def = D.ITEMS[it.id], tier = D.TIERS[def.tier];
-    menu.innerHTML = _t`<div><b>${def.name} ×${it.count || 1}</b> <span style="color:${tier.color}">${tier.name}</span><br><small>${def.desc}</small><br><small>长按可以提起来移动</small></div>
-      <div class="item-acts"><button class="pill-btn" id="itemTurn">旋转</button><button class="pill-btn" id="itemFlip">翻转</button><button class="pill-btn danger" id="itemDrop">丢弃</button></div>`;
+    const def = boxDef(it.id), tier = D.TIERS[def.tier];
+    const known = def.kind === 'plan' && state.plans.includes(def.ref), use = def.kind === 'plan' ? _t('学习') : def.kind === 'sup' ? _t('使用') : '';
+    menu.innerHTML = `<div><b>${def.name} ×${it.count || 1}</b> <span style="color:${tier.color}">${tier.name}</span><br><small>${def.desc}</small>${known ? '<br><small>' + _t('已经学会了，可以丢弃。') + '</small>' : ''}<br><small>${_t('长按可以提起来移动')}</small></div>
+      <div class="item-acts">${use ? `<button class="pill-btn" id="itemUse" ${known ? 'disabled' : ''}>${use}</button>` : `<button class="pill-btn" id="itemTurn">${_t('旋转')}</button><button class="pill-btn" id="itemFlip">${_t('翻转')}</button>`}<button class="pill-btn danger" id="itemDrop">${_t('丢弃')}</button></div>`;
+    if (use) $('itemUse').onclick = () => useGoods(it, def);
     const reshape = fn => () => {
       const next = fn(it.shape), spot = findNearestFit(activeItems(), next, it.x, it.y, it.uid);
       if (!spot) { toast(_t('没有空间可以转')); return; }
@@ -2244,8 +2394,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       Object.assign(it, { shape: next, x: spot.x, y: spot.y });
       saveState(); renderBag();
     };
-    $('itemTurn').onclick = reshape(D.rotateShape);
-    $('itemFlip').onclick = reshape(D.flipShape);
+    if (!use) { $('itemTurn').onclick = reshape(D.rotateShape); $('itemFlip').onclick = reshape(D.flipShape); }
     $('itemDrop').onclick = () => {
       if (dropArmed !== it.uid) { dropArmed = it.uid; $('itemDrop').textContent = _t('再点丢弃'); return; }
       dropArmed = 0;
@@ -2287,7 +2436,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     held = { it, x, y, dx: x - grid.left - it.x * size, dy: y - grid.top - it.y * size + size * .7 };
     $('bagGrid').setPointerCapture?.(press.id);
     $('bagLift').hidden = false;
-    $('bagLift').style.setProperty('--rc', D.TIERS[D.ITEMS[it.id].tier].color);
+    $('bagLift').style.setProperty('--rc', D.TIERS[boxDef(it.id).tier].color);
     $('bagLift').innerHTML = pieceHtml(it, 0, 0);
     if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
     cue('tap'); renderBag(); paintLift(); edgeScroll();
@@ -2344,16 +2493,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('bagScroll').scrollLeft = $('bagScroll').scrollWidth;
   };
   $('btnAutoSort').onclick = autoSortBag;
+  $('btnField').onclick = () => { fieldOpen = !fieldOpen; renderField(); if (fieldOpen) $('fieldPanel').scrollIntoView?.({ block: 'start', behavior: 'smooth' }); };
   $('btnTeleBox').onclick = () => {
     const all = activeItems();
     const boxGold = state.boxGold || 0;
     if (!all.length && !boxGold) { toast(_t('收纳箱是空的')); return; }
+    if (!boxGold && all.every(it => boxDef(it.id).kind === 'sup')) { toast(_t('补给留在收纳箱里，不会传送')); return; }
     if (state.energy < D.BOX_TELEPORT_COST) { toast(_t`能源不足（传送需 ${D.BOX_TELEPORT_COST} 能源）`); return; }
     state.energy -= D.BOX_TELEPORT_COST;
     let total = 0;
-    for (const it of all) { const c = it.count || 1; state.vault[it.id] = (state.vault[it.id] || 0) + c; total += c; }
+    const kept = [];
+    for (const it of all) {
+      const c = it.count || 1, def = boxDef(it.id);
+      if (def.kind === 'sup') { kept.push(it); continue; }            // supplies are for the field: they stay in the box
+      if (def.kind === 'furn') state.furnitureInv[def.ref] = (state.furnitureInv[def.ref] || 0) + c;
+      else if (def.kind === 'plan') learnPlan(def.ref, true);
+      else state.vault[it.id] = (state.vault[it.id] || 0) + c;
+      total += c;
+    }
     if (boxGold > 0) { state.gold += boxGold; state.boxGold = 0; }
-    setActiveItems([]); selectedUid = null;
+    setActiveItems(kept); selectedUid = null;
     // Waiting items take the space that just became free.
     const waiting = state.staging; state.staging = [];
     waiting.forEach(st => addLoot(st.id, st.count));
@@ -3069,6 +3228,33 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { cooks: chefs.length ? chefs.map(e => e.uid) : [BOSS], hands: waiters.length ? waiters.map(e => e.uid) : [BOSS], solo: !chefs.length && !waiters.length };
   }
   const nodeKey = n => n ? (n.uid ?? `${n.x},${n.y}`) : '';
+  // Where each worker stands, in floor tiles, as the live view last saw it. Unseen workers count as equally near,
+  // so the old order (tickets first, staff list order) still decides.
+  let staffPos = {};
+  const far = (uid, spot) => { const p = staffPos[uid]; return p && spot ? Math.abs(p.x - spot.x) + Math.abs(p.y - spot.y) : 0; };
+  // Nearest first: of all free (task, worker) pairs, the closest pair is taken first. Equal distances keep list order.
+  function matchNearest(tasks, workers, spotOf, take) {
+    const pairs = [];
+    tasks.forEach((task, ti) => { const spot = spotOf(task); workers.forEach((u, wi) => pairs.push([far(u, spot), ti, wi, task, u])); });
+    pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    const doneT = new Set(), doneW = new Set();
+    for (const [, ti, wi, task, u] of pairs) {
+      if (doneT.has(ti) || doneW.has(wi)) continue;
+      if (take(task, u) === false) continue;
+      doneT.add(ti); doneW.add(wi);
+    }
+    return doneW;
+  }
+  // The station of a cooking step: the stove already chosen for this step, else the free one nearest to the cook.
+  function pickStove(s, cook, taken) {
+    const stage = s.stages?.find(x => x.end > s.elapsed) || s.stages?.at(-1);
+    const nodes = stage ? state.layout.filter(n => n.id === stage.id) : [];
+    if (!nodes.length) return { ok: true, node: null };
+    const kept = nodes.find(n => n.uid === s.stove && !taken.has(nodeKey(n)));
+    if (kept) return { ok: true, node: kept };
+    const free = nodes.filter(n => !taken.has(nodeKey(n))).sort((a, b) => far(cook, a) - far(cook, b));
+    return { ok: !!free.length, node: free[0] || null };
+  }
   const skillOf = uid => uid === BOSS ? state.upgrades.chef : (state.staff.find(e => e.uid === uid)?.skill ?? state.upgrades.chef);
   function planStaff() {
     const { cooks, hands, solo } = crew();
@@ -3081,10 +3267,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (s.greeter && (s.phase !== 'thinking' || s.greeted || !hands.includes(s.greeter))) s.greeter = null;
     }
     for (const k of Object.keys(cleaners)) if (!state.dirtyTables.includes(Number(k)) || !hands.includes(cleaners[k])) delete cleaners[k];
+    const tableSpots = getTableAndStoveCoords().tables;
     if (solo) {
       const job = chefJob();
-      if (job) { if (job.phase === 'cooking') { job.cook = BOSS; job.cookSkill = skillOf(BOSS); } else job.carrier = BOSS; }
-      const dirty = state.dirtyTables[0];
+      if (job) {
+        if (job.phase === 'cooking') { job.cook = BOSS; job.cookSkill = skillOf(BOSS); const { node } = pickStove(job, BOSS, new Set()); if (node) job.stove = node.uid; }
+        else job.carrier = BOSS;
+      }
+      // The boss alone clears the dirty table nearest to where the boss stands.
+      const dirty = state.dirtyTables.slice().sort((a, b) => far(BOSS, tableSpots[a]) - far(BOSS, tableSpots[b]))[0];
       if (dirty !== undefined && job?.phase !== 'delivering' && !Object.keys(cleaners).length) cleaners[dirty] = BOSS;
       return;
     }
@@ -3092,24 +3283,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const busy = new Set();
     seats.forEach(s => { if (s?.carrier) busy.add(s.carrier); if (s?.greeter) busy.add(s.greeter); });
     Object.values(cleaners).forEach(u => busy.add(u));
-    const free = () => hands.find(u => !busy.has(u));
+    const free = () => hands.filter(u => !busy.has(u));
+    const seatOf = s => tableSpots[seats.indexOf(s)];
     // Food that is ready goes out first, then tables are cleared, then new guests are greeted.
-    for (const s of seats.filter(s => s?.phase === 'delivering' && !s.carrier).sort(byTicket)) { const h = free(); if (h === undefined) break; s.carrier = h; busy.add(h); }
-    for (const idx of state.dirtyTables) if (cleaners[idx] === undefined) { const h = free(); if (h === undefined) break; cleaners[idx] = h; busy.add(h); }
-    if (hands[0] !== BOSS) for (const s of seats.filter(s => s?.phase === 'thinking' && !s.greeted && !s.greeter).sort((a, b) => (a.arrivedSeq || a.uid || 0) - (b.arrivedSeq || b.uid || 0))) {
-      const h = free(); if (h === undefined) break; s.greeter = h; busy.add(h);
-    }
+    // Within each kind of work the nearest free waiter takes the nearest task.
+    matchNearest(seats.filter(s => s?.phase === 'delivering' && !s.carrier).sort(byTicket), free(), dishStation, (s, h) => { s.carrier = h; busy.add(h); });
+    matchNearest(state.dirtyTables.filter(idx => cleaners[idx] === undefined), free(), idx => tableSpots[idx], (idx, h) => { cleaners[idx] = h; busy.add(h); });
+    if (hands[0] !== BOSS) matchNearest(seats.filter(s => s?.phase === 'thinking' && !s.greeted && !s.greeter).sort((a, b) => (a.arrivedSeq || a.uid || 0) - (b.arrivedSeq || b.uid || 0)), free(), seatOf, (s, h) => { s.greeter = h; busy.add(h); });
     const cooking = new Set(), stoves = new Set();
-    seats.forEach(s => { if (s?.cook) { cooking.add(s.cook); stoves.add(nodeKey(workStation(s))); } });
+    // A cook on a later step of a dish moves to the free stove of that kind nearest to the cook.
+    const working = seats.filter(s => s?.cook);
+    working.forEach(s => { cooking.add(s.cook); const at = workStation(s); if (at && at.uid === s.stove) stoves.add(nodeKey(at)); });
+    working.forEach(s => { if (stoves.has(nodeKey(workStation(s))) && workStation(s)?.uid === s.stove) return; const { node } = pickStove(s, s.cook, stoves); if (node) { s.stove = node.uid; stoves.add(nodeKey(node)); } });
+    // Each waiting order, oldest first, gets the free cook and free stove of the right kind that are nearest each other.
     for (const s of seats.filter(s => s?.phase === 'cooking' && !s.cook && !s.needsStove).sort(byTicket)) {
-      const c = cooks.find(u => !cooking.has(u)); if (c === undefined) break;
-      // Take a free stove of the kind this step needs; with none free the order waits.
-      const stage = s.stages?.find(x => x.end > s.elapsed) || s.stages?.at(-1);
-      const nodes = stage ? state.layout.filter(n => n.id === stage.id) : [];
-      const node = nodes.find(n => !stoves.has(nodeKey(n)));
-      if (nodes.length && !node) continue;
-      s.stove = node?.uid;
-      s.cook = c; s.cookSkill = skillOf(c); s.cookWait = 0; cooking.add(c); stoves.add(nodeKey(node));
+      let best = null;
+      for (const c of cooks) {
+        if (cooking.has(c)) continue;
+        const { ok, node } = pickStove(s, c, stoves);
+        if (!ok) break;                                  // every stove of this kind is in use: the order waits
+        const d = node ? far(c, node) : 0;
+        if (!best || d < best.d) best = { c, node, d };
+      }
+      if (!best) continue;
+      s.stove = best.node?.uid;
+      s.cook = best.c; s.cookSkill = skillOf(best.c); s.cookWait = 0; cooking.add(best.c); if (best.node) stoves.add(nodeKey(best.node));
     }
   }
   // What the boss is doing now: the one job of a boss alone, else the task given to the boss.
@@ -3117,7 +3315,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (crew().solo) return chefJob();
     return state.seats.find(s => s?.carrier === BOSS) || state.seats.find(s => s?.cook === BOSS) || null;
   }
-  const dishStation = s => state.layout.find(n => n.id === s?.stages?.at(-1)?.id) || bestStation();
+  // A finished dish waits on the stove that cooked it.
+  const dishStation = s => { const id = s?.stages?.at(-1)?.id; return state.layout.find(n => n.id === id && n.uid === s.stove) || state.layout.find(n => n.id === id) || bestStation(); };
   // Tasks for the hired staff, read by the live view every frame.
   function staffTasks() {
     const t = {};
@@ -3131,7 +3330,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return t;
   }
   let staffAt = { cook: new Set(), clean: new Set() };
-  const staffFrame = at => { staffAt = at; };
+  const staffFrame = at => { staffAt = at; if (at.pos) staffPos = at.pos; };
   let chefStation = null, chefReady = false, bossAtCounterReady = false, cleanerAtTable = -1, lastKitchenFrame = -Infinity;
   function serveDish(seat) {
     if (seat?.phase !== 'delivering' || !seat.carrier) return;
@@ -4466,11 +4665,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('make'); saveState(); updateHUD();
     return true;
   }
-  const canCraft = f => state.gold >= f.goldCost && Object.entries(f.craftCost).every(([k, n]) => (state.vault[k] || 0) >= n);
+  const planned = f => state.plans?.includes(f.id);
+  const craftGold = f => planned(f) ? 0 : f.goldCost;                  // a learned blueprint: materials only
+  const canCraft = f => state.gold >= craftGold(f) && Object.entries(f.craftCost).every(([k, n]) => (state.vault[k] || 0) >= n);
   function craftFurniture(f) {
     if (!canCraft(f)) { toast(_t('金币或材料不足')); return false; }
     Object.entries(f.craftCost).forEach(([k, n]) => { state.vault[k] -= n; });
-    state.gold -= f.goldCost; state.furnitureInv[f.id] = stockOf(f.id) + 1;
+    state.gold -= craftGold(f); state.furnitureInv[f.id] = stockOf(f.id) + 1;
     advanceDailyQuest('place_furniture', 1);
     cue('make'); saveState(); updateHUD();
     return true;
@@ -4478,7 +4679,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const craftText = f => Object.entries(f.craftCost).map(([k, n]) => {
     const have = state.vault[k] || 0;
     return `<span style="color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${D.ITEMS[k].name} ${have}/${n}</span>`;
-  }).join(' · ') + ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${f.goldCost}</span>`;
+  }).join(' · ') + (planned(f) ? _t(' · 📜 已有图纸，不用金币') : ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${f.goldCost}</span>`);
 
   function renderBuild() {
     paintDraftBar();
@@ -4573,7 +4774,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
       const n = stockOf(f.id);
-      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${wall ? wallIcon(f) : furnitureIcon(f)}<b>${f.name}</b><small>${n ? _t('可放 ') + n : COIN + (wall ? f.cost : f.goldCost)}</small></button>`;
+      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${wall ? wallIcon(f) : furnitureIcon(f)}<b>${f.name}</b><small>${n ? _t('可放 ') + n : !wall && planned(f) ? _t('📜 材料制作') : COIN + (wall ? f.cost : f.goldCost)}</small></button>`;
     }).join('')}</div>`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => {
@@ -4727,7 +4928,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Map adventure (adventure.js). The AR state is set aside during a fight and put back afterwards.
   const adventure = window.RIFT_ADVENTURE.create({
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
-    state: () => state, xp: n => { state.exploreXp += n; }, recipe: () => {
+    state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => {
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
@@ -4749,6 +4950,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m;
     $('restaurantView').style.display = m === 'rest' ? 'flex' : 'none';
+    restRenderer?.active?.(m === 'rest');
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
     $('btnModeRest').classList.toggle('active', m === 'rest');
     $('btnModeAR').classList.toggle('active', m === 'ar');
@@ -5355,7 +5557,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure };
+  window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
     D, COIN, toast, cue,

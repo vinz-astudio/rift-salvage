@@ -2,14 +2,14 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 let portSeq = 9400 + Math.floor(Math.random() * 300);
-export async function open({ out, lang = 'en', width = 390, height = 844, url = 'http://127.0.0.1:8765/', fresh = true, ios = false }) {
+export async function open({ out, lang = 'en', width = 390, height = 844, url = 'http://127.0.0.1:8765/', fresh = true, ios = false, args = [] }) {
   const port = portSeq++; fs.mkdirSync(out, { recursive: true });
-  const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/prof-' + lang + '-' + port, '--mute-audio', '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
-  let ws, id = 0; const waits = new Map(); const logs = [];
+  const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/prof-' + lang + '-' + port, '--mute-audio', '--no-first-run', '--hide-scrollbars', ...args, 'about:blank'], { stdio: 'ignore' });
+  let ws, id = 0; const waits = new Map(); const logs = [], handlers = [];
   const send = (method, params = {}, sessionId) => { const n = ++id; ws.send(JSON.stringify({ id: n, method, params, sessionId })); return new Promise(r => waits.set(n, r)); };
   let ver; for (let i = 0; i < 100; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch { await sleep(200); } }
   ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && waits.has(m.id)) { waits.get(m.id)(m.result || m.error); waits.delete(m.id); } if (m.method === 'Runtime.exceptionThrown') logs.push('EXC ' + JSON.stringify(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); };
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && waits.has(m.id)) { waits.get(m.id)(m.result || m.error); waits.delete(m.id); } if (m.method) handlers.forEach(f => f(m)); if (m.method === 'Runtime.exceptionThrown') logs.push('EXC ' + JSON.stringify(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); };
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const s = (m, p) => send(m, p, sessionId);
@@ -27,5 +27,5 @@ export async function open({ out, lang = 'en', width = 390, height = 844, url = 
   const shot = async (name, clip) => { const r = await s('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }); const f = out + '/' + lang + '-' + name + '.png'; fs.writeFileSync(f, Buffer.from(r.data, 'base64')); return f; };
   const click = async (sel, ms = 900) => { await js(`(document.getElementById(${JSON.stringify(sel)}) || document.querySelector(${JSON.stringify(sel)}))?.click()`); await sleep(ms); };
   const enter = async () => { await click('btnEnterGame', 2500); await click('closeBossLook', 500); };
-  return { s, js, shot, click, enter, logs, close: () => { try { ws.close(); } catch {} chrome.kill(); } };
+  return { s, js, shot, click, enter, logs, on: f => handlers.push(f), close: () => { try { ws.close(); } catch {} chrome.kill(); } };
 }

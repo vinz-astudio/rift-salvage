@@ -181,7 +181,7 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 }
 .hud-bar {
   display: flex; align-items: center; gap: 8px; padding: 8px 11px;
-  background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: var(--glass);
   border: 1px solid var(--line); border-radius: 16px;
 }
 .swatch {
@@ -261,7 +261,7 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .cand-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
 .cand {
   padding: 10px 6px; border-radius: 16px;
-  background: var(--glass-strong); backdrop-filter: blur(12px);
+  background: var(--glass-strong);
   border: 2px solid var(--rc, var(--r0));
   box-shadow: 0 0 18px color-mix(in srgb, var(--rc, var(--r0)) 30%, transparent);
   display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer;
@@ -290,7 +290,10 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .stage { container-type: size; }
 .capture-wrap { --ring: max(190px, min(88cqw, calc(100cqh - 226px), 420px)); display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
 .ring-stage { position: relative; width: var(--ring); height: var(--ring); pointer-events: none; }
-.ring-stage svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px #0006); }
+.ring-stage svg { width: 100%; height: 100%; overflow: visible; }
+.ring-stage > svg:first-child { filter: drop-shadow(0 6px 10px #0006); }
+/* The pointer layers only move: the compositor turns them, nothing is repainted per frame. */
+.ring-stage > .cap-hand { position: absolute; inset: 0; will-change: transform; transform-origin: 50% 50%; }
 .ring-center { position: absolute; inset: 0; display: grid; place-items: center; animation: ring-bob 1.6s ease-in-out infinite; }
 .ring-center .sil-cell { width: calc(var(--ring) * .095); height: calc(var(--ring) * .095); border: 3px solid #4a2c22; border-radius: 26%; background: var(--rc); box-shadow: inset 0 4px 0 #ffffff66; }
 .ring-center .sil-cell.e { background: none; border-color: transparent; box-shadow: none; }
@@ -429,10 +432,10 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 
 /* Diablo 6x6 Grid */
 /* One long case: brass frame, felt inside, slides sideways */
-.bag-tools { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
+.bag-tools { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, .9fr); gap: 6px; }
 .bag-tools .pill-btn { min-height: 44px; }
 .bag-case {
-  --cell: 54px; position: relative; padding: 9px; border: 3px solid #4a2c22; border-radius: 14px;
+  --cell: 35px; position: relative; padding: 9px; border: 3px solid #4a2c22; border-radius: 14px;
   background: linear-gradient(#c98a4e, #8f5a35); box-shadow: inset 0 0 0 2px #e6b36f, 0 4px 0 #2a1a18;
 }
 .bag-scroll { display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border: 2px solid #4a2c22; border-radius: 8px; background: #2c3f42; }
@@ -443,7 +446,7 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .bag-fill i { flex: 1; min-width: 0; border-radius: 1px; background: linear-gradient(to top, #efad56 var(--full), #35504f var(--full)); }
 .bag-thumb { position: absolute; top: 0; bottom: 0; border: 3px solid #fff3d8; border-radius: 6px; background: #ffffff1f; pointer-events: none; }
 .bag-grid {
-  position: relative; flex: none; height: calc(var(--cell) * 6); cursor: pointer;
+  position: relative; flex: none; height: calc(var(--cell) * 9); cursor: pointer;
   background: linear-gradient(90deg, #1f2f32 2px, transparent 2px) 0 0 / var(--cell) var(--cell),
     linear-gradient(#1f2f32 2px, transparent 2px) 0 0 / var(--cell) var(--cell), #35504f;
   box-shadow: inset 0 10px 16px -8px #0009;
@@ -471,7 +474,19 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 /* The menu card is cream: its keys are solid and dark so the words stay readable. */
 .item-acts .pill-btn { min-height: 44px; background: #4a2c22; border: 2px solid #2e1a14; color: #fff3d8; font-weight: 900; }
 .item-acts .pill-btn.danger { background: #a8323f; border-color: #6e1e28; color: #fff; }
-@media (max-height: 730px) { .bag-case { --cell: 44px; } }
+@media (max-height: 730px) { .bag-case { --cell: 31px; } }
+@media (min-height: 900px) { .bag-case { --cell: 41px; } }
+.bag-item em { font-size: 11px; line-height: 16px; padding: 0 4px; }
+/* The add-column key takes the room left beside a short case, so it shows whole at the start. */
+.bag-add { width: auto; flex: 1 0 50px; min-width: 50px; font-size: 12px; line-height: 1.4; }
+/* Goods: furniture, blueprints and supplies have a dashed edge, so they read apart from materials. */
+.bag-item.goods i { border-style: dashed; }
+.cap-guard { margin-left: 6px; font-size: 18px; color: #d8f2ff; }
+.field-row .rec-ico { font-size: 26px; }
+.field-needs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.field-needs span { padding: 1px 6px; border-radius: 8px; font-size: 12px; font-weight: 800; white-space: nowrap; background: #ffffff12; }
+.field-needs .ok { color: #9ef0aa; } .field-needs .short { color: #ff9da8; }
+.field-row .craft-btn { flex: none; min-width: 64px; }
 
 /* Cards / Lists */
 .sub-head { font-size: 14px; font-weight: 800; color: var(--amber); margin: 10px 0 6px; }
@@ -520,6 +535,8 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .filter-bar { display: grid; gap: 4px; margin: 8px 0; }
 /* Chips size to their word, so a long English word stays inside its chip; they wrap only if the row is full. */
 .filter-row { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Seven English categories do not fit one row: four and three, each row filled evenly. */
+html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25% - 4px) !important; }
 .filter-row button {
   flex: 1 1 auto; min-width: 0; white-space: nowrap; min-height: 36px; padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; background: transparent;
   color: var(--fc, var(--muted)); font-size: 13px; font-weight: 700; cursor: pointer;
@@ -775,8 +792,11 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   background:linear-gradient(transparent,#120e17bb 45%,#120e17f5); }
 .cover-title { color:#ffedba; font-size:clamp(34px,10.7vw,55px); font-weight:1000;
   letter-spacing:.055em; line-height:1.25; text-shadow:0 3px #b45028,0 6px #331a21,3px 0 #301b24,-3px 0 #301b24,0 -2px #301b24; }
-.cover-actions { width:min(94%,350px); margin-top:3px; grid-template-columns:1.4fr 1fr; display:grid; }
-.cover-actions button { min-height:48px; padding:8px; border-radius:4px; }
+.cover-actions { width:min(94%,350px); margin-top:3px; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); display:grid; }
+.cover-actions > * { min-width:0; }
+.cover-actions button { width:100%; min-height:48px; padding:8px; border-radius:4px; }
+/* A longer label (English) wraps inside its key instead of pushing the row past the screen edge. */
+#btnCoverAccount { display:flex; align-items:center; justify-content:center; gap:6px; white-space:normal; line-height:1.15; text-align:left; }
 .cover-account-bar { width:min(94%,350px); display:flex; flex-direction:column; gap:5px; align-items:stretch; }
 .cover-google-btn { width:100%; min-height:42px; padding:8px 12px; border-radius:4px; border:2px solid #8ab4f8; background:rgba(15,24,42,0.88); color:#e8f1ff; font-size:14px; font-weight:800; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.45); }
 .cover-google-btn.linked { border-color:#7de09b; background:rgba(16,42,26,0.9); color:#d8ffe4; }
@@ -908,9 +928,9 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 }
 .signal-preview>small{font-size:12px;color:#acdeda}
 .signal-odds{display:flex;justify-content:center;gap:6px}
-.signal-odds div{flex:1;font-size:clamp(13px,3.6vw,16px);white-space:nowrap}
+.signal-odds div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1.2;font-size:clamp(13px,3.6vw,16px);white-space:nowrap}
 .signal-odds div+div{border-left:1px solid #ffffff33}
-.signal-odds small{margin-right:4px}
+.signal-odds small{margin:0;font-size:11px;color:#acdeda}
 .stage-box:has(.signal-preview){margin-top:auto;margin-bottom:4px;pointer-events:none}
 .trigger-pad.burst-active,.tap-pad:has(.burst-active){transform:scale(1.035,1.2);transform-origin:center}
 .tap-pad>.trigger-pad.burst-active{transform:none}
@@ -979,7 +999,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 @keyframes riftPulse { 0%, 100% { transform: scale(0.96); opacity: 0.9; } 50% { transform: scale(1.05); opacity: 1; } }
 .hole-readout {
   width: min(330px, 92%); padding: 9px 12px; border-radius: 16px;
-  background: rgba(14, 18, 28, 0.88); backdrop-filter: blur(10px);
+  background: rgba(14, 18, 28, 0.88);
   border: 2px solid var(--rc, var(--cyan)); text-align: center;
   display: flex; flex-direction: column; gap: 5px; align-items: center;
   margin-top: 0;
@@ -1101,7 +1121,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   top: 0; left: 0; right: 0; bottom: 0;
   z-index: 24;
   background: rgba(9, 12, 18, 0.80);
-  backdrop-filter: blur(4px);
+  
   pointer-events: auto;
   padding: calc(16px + var(--safe-top)) 14px calc(128px + var(--safe-bot));
   justify-content: center;
@@ -1246,3 +1266,20 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 /* A card that stacks its lines already breaks them: a <br> there only adds an empty gap. */
 .account-card > br { display: none; }
 .card-list > .exp-note:only-child { margin: 0; }
+/* Skill tree: three branches side by side, a line from each skill to the one under it. */
+.skill-tree { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
+.tree-col { display: grid; grid-template-rows: auto repeat(4, minmax(64px, auto)); gap: 10px; align-content: start; }
+.tree-branch { text-align: center; font-size: 13px; font-weight: 900; color: var(--amber); }
+.tree-node { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; padding: 6px 3px; border: 2px solid #5a4a42; border-radius: 12px; background: #2a2329; color: #e9dcc8; font-size: 12px; line-height: 1.2; text-align: center; }
+.tree-node b { font-size: 12px; overflow-wrap: anywhere; }
+.tree-node.has-from::before { content: ""; position: absolute; left: 50%; top: -12px; height: 10px; border-left: 3px solid #5a4a42; }
+.tree-ico { font-size: 22px; line-height: 1; }
+.tree-pips { font-size: 10px; letter-spacing: 1px; color: #ffcf6e; }
+.tree-node.learned { border-color: #c98a4e; background: #3a2a22; }
+.tree-node.has-from.linked::before { border-left-color: #c98a4e; }
+.tree-node.open { border-color: #7de09b; box-shadow: 0 0 0 2px #7de09b44; }
+.tree-node.locked { opacity: .55; }
+.tree-node.pick { outline: 3px solid #fff3d8; outline-offset: 1px; }
+.tree-detail .rec-desc { line-height: 1.35; }
+.tree-why { color: #ff9da8; }
+.tree-detail .pill-btn { flex: none; min-width: 70px; line-height: 1.2; }

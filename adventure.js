@@ -92,11 +92,39 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     microwave: { name: _t('脉冲连击'), text: p => _t`造成 ${Math.round(12 * p)} 伤害，每连中 1 次再加 3`, go: (b, p) => b.hurt(12 * p + 3 * b.combo) },
     quantum: { name: _t('裂隙斩'), text: p => _t`造成 ${Math.round(34 * p)} 伤害`, go: (b, p) => b.hurt(34 * p) }
   };
+  // ---- Skill tree. Three branches; a skill opens when the one above it is learned and its kitchen tool is owned.
+  // Each rank costs as many points as its row; ranks 2 and 3 add a quarter of the power each. Points come from map battles won.
+  const TREE = {
+    torch: { col: 0, row: 1 }, boil_pot: { col: 0, row: 2, from: 'torch' }, fry_drum: { col: 0, row: 3, from: 'boil_pot' },
+    hands: { col: 1, row: 1 }, iron_plate: { col: 1, row: 2, from: 'hands' }, microwave: { col: 1, row: 3, from: 'iron_plate' }, quantum: { col: 1, row: 4, from: 'microwave' },
+    smoker: { col: 2, row: 1 }, mortar: { col: 2, row: 2, from: 'smoker' }, freezer: { col: 2, row: 3, from: 'mortar' }
+  };
+  const BRANCHES = [_t('攻击'), _t('续战'), _t('巧技')];
+  const TREE_RULES = { maxRank: 3, xpPerPoint: 5, rankStep: .25 };
+  const rankPower = rank => 1 + TREE_RULES.rankStep * (Math.max(1, rank) - 1);
+  const rankCost = (id, ranks) => TREE[id].row * ranks;                     // points for the first `ranks` ranks
+  const spentOn = tree => Object.entries(tree || {}).reduce((n, [id, r]) => n + (TREE[id] ? rankCost(id, r) : 0), 0);
+  // A save from before the tree keeps every skill it could use: rank 1, with the skills above it, for free.
+  function grow(a, tools = []) {
+    if (a.tree && typeof a.tree === 'object' && !Array.isArray(a.tree)) {
+      for (const id of Object.keys(a.tree)) if (!TREE[id]) delete a.tree[id]; else a.tree[id] = Math.max(0, Math.min(TREE_RULES.maxRank, Math.trunc(a.tree[id]) || 0));
+    } else {
+      a.tree = { torch: 1, hands: 1 };
+      for (const id of Object.keys(TREE)) if (tools.includes(id)) for (let k = id; k; k = TREE[k].from) a.tree[k] = Math.max(1, a.tree[k] || 0);
+      a.free = spentOn(a.tree);
+    }
+    if (!Number.isFinite(a.free)) a.free = 2;
+    if (!Number.isFinite(a.bxp)) a.bxp = 0;
+    return a;
+  }
+  const pointsLeft = a => Math.floor((a.bxp || 0) / TREE_RULES.xpPerPoint) + (a.free || 0) - spentOn(a.tree);
+
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
-  function battle(hits, picked) {
-    const b = {
-      max: hits * RULES.hp, hp: hits * RULES.hp, lives: 3, combo: 0, guard: 0, burn: 0, open: 0, wide: 0, slow: 0,
-      skills: picked.map(k => ({ id: k.id, on: k.on, count: 0 })),
+  // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
+  function battle(hits, picked, gear = {}) {
+    const armor = gear.armor || 0, b = {
+      max: hits * RULES.hp, hp: hits * RULES.hp, lives: 3, combo: 0, guard: armor >= 5 ? 3 : armor >= 3 ? 2 : armor >= 1 ? 1 : 0, burn: 0, open: 0, wide: 0, slow: 0, bonus: 3 * (gear.weapon || 0),
+      skills: picked.map(k => ({ id: k.id, on: k.on, rank: k.rank || 1, count: 0 })),
       hurt(n) { n = Math.round(n); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { b.lives = Math.min(3, b.lives + n); },
       speed: () => b.slow ? .65 : 1, arc: () => b.wide ? 1.4 : 1, core: () => b.open ? .7 : .4,
       press(hit, sharp) {
@@ -106,11 +134,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!hit) { b.combo = 0; if (b.guard) { b.guard--; saved = true; } else b.lives--; }
         else {
           b.combo++; if (b.open) b.open--;
-          b.hurt(sharp ? 15 : 10); if (b.burn) { b.burn--; b.hurt(9); }
+          b.hurt((sharp ? 15 : 10) + b.bonus); if (b.burn) { b.burn--; b.hurt(9); }
         }
         for (const k of b.skills) {
           const on = TRIGGERS[k.on]; k.count = hit && (sharp || !on.sharp) ? k.count + 1 : 0;
-          if (k.count >= on.need && b.hp > 0) { k.count = 0; SKILLS[k.id].go(b, on.power); fired.push(k.id); }
+          if (k.count >= on.need && b.hp > 0) { k.count = 0; SKILLS[k.id].go(b, on.power * rankPower(k.rank)); fired.push(k.id); }
         }
         return { fired, dealt: b.dealt, saved };
       }
@@ -310,20 +338,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return { ...base, hits: Math.max(2, base.hits + foe.hits), speed: base.speed * foe.speed, arcDeg: base.arcDeg * foe.arc };
     }
     const slots = () => camp().lv >= 3 ? 3 : 2;
-    const owns = id => !!SKILLS[id] && api.state().unlockedUtensils.includes(id);
-    const loadout = () => adv().skills.slice(0, slots()).filter(k => k && owns(k.id));
+    const hasTool = id => !!SKILLS[id] && api.state().unlockedUtensils.includes(id);
+    const rankOf = id => adv().tree?.[id] || 0;
+    const owns = id => hasTool(id) && rankOf(id) > 0;                     // a skill is carried once it is learned on the tree
+    const loadout = () => adv().skills.slice(0, slots()).filter(k => k && owns(k.id)).map(k => ({ ...k, rank: rankOf(k.id) }));
+    // Why a tree skill cannot take its next rank now, or '' when it can.
+    function blocked(id) {
+      const node = TREE[id], r = rankOf(id);
+      if (r >= TREE_RULES.maxRank) return _t('已满级');
+      if (node.from && !rankOf(node.from)) return _t`先学「${SKILLS[node.from].name}」`;
+      if (!hasTool(id)) return _t`需要厨具：${D.UTENSILS.find(u => u.id === id)?.name}`;
+      if (pointsLeft(adv()) < node.row) return _t`技能点不够（要 ${node.row} 点）`;
+      if (fighting) return _t('战斗中不能学');
+      return '';
+    }
+    function learn(id) {
+      if (!TREE[id] || blocked(id)) return false;
+      adv().tree[id] = rankOf(id) + 1; api.save(); cue('upgrade');
+      return true;
+    }
     const lightLoot = () => Object.entries(adv().loot).flatMap(([id, n]) => D.ITEMS[id].tier <= 2 ? Array(n).fill(id) : []);
     function fight(x, y, foe, level, tInfo) {
       if (tired(RULES.cost.fight)) return;
-      const mine = adv(), started = api.fight({ enemy: { name: foe.name, icon: api.icon(foe.icon) }, tInfo, battle: battle(tInfo.hits, loadout()) }, (won, pace) => {
+      const mine = adv(), started = api.fight({ enemy: { name: foe.name, icon: api.icon(foe.icon) }, tInfo, battle: battle(tInfo.hits, loadout(), api.gear?.()) }, (won, pace) => {
         fighting = false;
         const trip = adv();
         if (trip !== mine) return;                                // the save was replaced during the fight
         if (won) {
           const text = take(Array.from({ length: pace === 'fast' ? 3 : pace === 'slow' ? 1 : 2 }, (_, i) => roll(level, i ? ['meat', 'sea', 'plant', 'season'] : [foe.cat])));
           const gold = foe.gold ? foe.gold * level : 0;
+          const before = pointsLeft(trip);
+          trip.bxp = (trip.bxp || 0) + level;                     // battle experience: one point per foe level
+          const gained = pointsLeft(trip) - before;
           trip.gold += gold; api.xp(6 + level * 2); finishCell(x, y); api.save(); cue('loot');
-          show({ title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''), text: text + (gold ? _t`<br>金币 +${gold}` : ''), keys: [[_t('继续'), close]] });
+          show({ title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''), text: text + (gold ? _t`<br>金币 +${gold}` : '') + (gained > 0 ? _t`<br>技能点 +${gained}（行囊里学技能）` : ''), keys: [[_t('继续'), close]] });
           return;
         }
         // Lose part of this trip's common finds and step back. Gold-tier and rarer finds stay.
@@ -533,9 +581,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (i >= slots()) return _t('<div class="card-row skill-slot"><span class="rec-desc">第 3 格：营地科技 3 级开放</span></div>');
       const k = adv().skills[i], id = k && owns(k.id) ? k.id : '', on = k?.on || 'combo3', off = canSwitch() ? '' : 'disabled';
       const tool = u => D.UTENSILS.find(n => n.id === u);
-      return _t`<div class="card-row skill-slot"><div class="rec-info"><label>第 ${i + 1} 格<select data-skill="${i}" ${off}><option value="">不带技能</option>${Object.entries(SKILLS).map(([u, v]) => `<option value="${u}" ${u === id ? 'selected' : ''} ${owns(u) ? '' : 'disabled'}>${tool(u).ico} ${v.name}${owns(u) ? '' : _t`（需要${tool(u).name}）`}</option>`).join('')}</select></label>
-        ${id ? _t`<label>触发<select data-trigger="${i}" ${off}>${Object.entries(TRIGGERS).map(([t, v]) => `<option value="${t}" ${t === on ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label><div class="rec-desc">${SKILLS[id].text(TRIGGERS[on].power)}</div>` : ''}</div></div>`;
+      const why = u => owns(u) ? '' : hasTool(u) ? _t('（未学会）') : _t`（需要${tool(u).name}）`;
+      return _t`<div class="card-row skill-slot"><div class="rec-info"><label>第 ${i + 1} 格<select data-skill="${i}" ${off}><option value="">不带技能</option>${Object.entries(SKILLS).map(([u, v]) => `<option value="${u}" ${u === id ? 'selected' : ''} ${owns(u) ? '' : 'disabled'}>${tool(u).ico} ${v.name}${owns(u) ? ' Lv.' + rankOf(u) : why(u)}</option>`).join('')}</select></label>
+        ${id ? _t`<label>触发<select data-trigger="${i}" ${off}>${Object.entries(TRIGGERS).map(([t, v]) => `<option value="${t}" ${t === on ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label><div class="rec-desc">${SKILLS[id].text(TRIGGERS[on].power * rankPower(rankOf(id)))}</div>` : ''}</div></div>`;
     }).join('');
+    let treePick = 'torch';
+    function treeHtml() {
+      const a = adv(), tool = u => D.UTENSILS.find(n => n.id === u), pts = pointsLeft(a);
+      const node = id => {
+        const r = rankOf(id), look = r ? 'learned' : blocked(id) ? 'locked' : 'open';
+        const from = TREE[id].from, line = from ? ` has-from ${rankOf(from) ? 'linked' : ''}` : '';   // the line up to the skill above it
+        return `<button class="tree-node ${look}${line} ${id === treePick ? 'pick' : ''}" data-node="${id}" style="grid-row:${TREE[id].row + 1}"><span class="tree-ico">${tool(id)?.ico || '?'}</span><b>${SKILLS[id].name}</b><span class="tree-pips">${'●'.repeat(r)}${'○'.repeat(TREE_RULES.maxRank - r)}</span></button>`;
+      };
+      const cols = BRANCHES.map((name, c) => `<div class="tree-col"><span class="tree-branch">${name}</span>${Object.keys(TREE).filter(id => TREE[id].col === c).map(node).join('')}</div>`).join('');
+      const id = treePick, r = rankOf(id), why = blocked(id), n = TREE[id];
+      const now = r ? _t`现在 Lv.${r}：` + SKILLS[id].text(rankPower(r)) : _t('还没学会');
+      const next = r < TREE_RULES.maxRank ? (r ? _t`Lv.${r + 1}：` : _t('学会后：')) + SKILLS[id].text(rankPower(r + 1)) : '';
+      return _t`<h3 class="trip-head">技能树 · 剩 ${pts} 点</h3>
+        <p class="exp-note">打赢地图战斗得战斗经验（敌人几级就得几点），每 ${TREE_RULES.xpPerPoint} 点换 1 技能点。现在 ${a.bxp || 0} 点。效果按「连续按中 3 次」计。</p>
+        <div class="skill-tree">${cols}</div>
+        <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${tool(id)?.ico || ''} ${SKILLS[id].name} · ${BRANCHES[n.col]}</div><div class="rec-desc">${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`;
+    }
     function renderTrip(pane) {
       sync(); path = [];
       const s = api.state(), a = adv(), sta = Math.floor(stamina()), c = tech(), next = CAMPS[camp().lv], left = boxesLeft(), full = a.bento.length >= RULES.bag;
@@ -546,8 +612,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <h3 class="trip-head">${atHome() ? _t('从店里装便当') : _t('从店里传送便当')}</h3>
         <p class="exp-note">${atHome() ? _t('会用掉仓库食材。') : atCamp() ? _t`今天还能传送 ${left} 份，会用掉仓库食材。` : _t('在店里或营地才能装便当。')}</p>
         ${left ? `<div class="card-list">${s.dishes.map((d, i) => _t`<div class="card-row"><div class="rec-info"><div class="rec-title">${d.name}</div><div class="rec-desc">体力 +${healOf(d)} · 食材够 ${portionsLeft(d)} 份</div></div><button class="pill-btn" data-pack="${i}" ${full || !portionsLeft(d) ? 'disabled' : ''}>装一份</button></div>`).join('') || _t('<p class="exp-note">还没有研发菜肴。</p>')}</div>` : ''}
-        <h3 class="trip-head">战斗技能</h3>
-        <p class="exp-note">${canSwitch() ? _t('条件越难，效果越强。工坊里研发更多厨具，就有更多技能。') : _t('在店里或营地才能更换。')}</p>
+        ${treeHtml()}
+        <h3 class="trip-head">出战技能</h3>
+        <p class="exp-note">${canSwitch() ? _t('从学会的技能里选。触发条件越难，效果越强。') : _t('在店里或营地才能更换。')}</p>
         <div class="card-list">${skillRows()}</div>
         <h3 class="trip-head">营地科技 ${camp().lv} 级</h3>
         <div class="card-row"><span class="game-sprite advcamp" style="--pos:${campArt() * 100 / 3}% 0"></span><div class="rec-info"><div class="rec-desc">${c.rest} 分钟恢复全部体力<br>收起后 ${c.wait} 分钟可再展开<br>每天传送 ${c.boxes} 份便当${camp().lv < 3 ? _t('<br>3 级开放第 3 个技能格') : ''}</div>${next ? _t`<div class="rec-desc">下一级：${next.rest} 分钟 · ${next.wait} 分钟 · ${next.boxes} 份</div>` : ''}</div>${next ? _t`<button class="pill-btn amber" id="btnCampUp" ${s.gold < next.cost ? 'disabled' : ''}>升级<br>${next.cost} 金币</button>` : _t('<b>已满级</b>')}</div>
@@ -560,6 +627,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       pane.querySelectorAll('[data-skill]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.skill); setSkill(i, b.value, slot(i).on); }); });
       pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.trigger); setSkill(i, slot(i).id, b.value); }); });
       if (next) $('btnCampUp').onclick = again(upgradeCamp);
+      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; const y = pane.scrollTop; renderTrip(pane); pane.scrollTop = y; }; });
+      if ($('btnLearn')) $('btnLearn').onclick = () => { const y = pane.scrollTop; if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); renderTrip(pane); pane.scrollTop = y; paint(); };
     }
 
     // ---- hands
@@ -604,10 +673,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) { if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } seedNow = null; },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf }
     };
   }
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null] });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0 });
   function normalize(a) {
     if (!a || !Number.isInteger(a.seed)) return fresh();
     const base = fresh(), n = { ...base, ...a }, obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -621,7 +690,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
     n.skills = [0, 1, 2].map(i => { const k = (Array.isArray(n.skills) ? n.skills : base.skills)[i]; return k && SKILLS[k.id] && TRIGGERS[k.on] ? { id: k.id, on: k.on } : null; });
     n.sent = { ...base.sent, ...(obj(n.sent) ? n.sent : {}) };
+    if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, battle };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, TREE, TREE_RULES, battle };
 })(typeof window !== 'undefined' ? window : globalThis);

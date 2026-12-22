@@ -157,7 +157,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const c = canvas.getContext('2d');
     canvas.width = W * SCALE;
     const reduced = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    let stopped = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '', doorKey = '';
+    let stopped = false, paused = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '', doorKey = '';
     const actors = new Map(), queueActors = new Map(), checkoutActors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
     // The first frames after launch place everyone at the end of their route: the diner is already at work.
     let warm = true, traderActor = null;
@@ -1052,7 +1052,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     function frame(time) {
-      if (stopped) return;
+      if (stopped || paused) { raf = 0; return; }
       raf = requestAnimationFrame(frame);
       if (document.hidden || !canvas.clientWidth) { previous = -1; return; }
       if (previous >= 0 && time - previous < 30) return;
@@ -1372,7 +1372,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const sp = px(tk.station.x + .5, tk.station.y + .5);
           objects.push({ z: tk.station.x + tk.station.y + 1.03, draw: () => item(BOWL, sp.x, sp.y - 44) });
         }
-        on.staffFrame?.({ cook: cookAt, clean: cleanAt });
+        // Where everyone stands, so the game gives each task to the nearest free worker.
+        const pos = { boss: { x: chef.x - .5, y: chef.y - .5 } };
+        for (const [uid, a] of staffActors) if (!outside(a)) pos[uid] = { x: a.x - .5, y: a.y - .5 };
+        on.staffFrame?.({ cook: cookAt, clean: cleanAt, pos });
 
         // A visiting trader walks in, waits just inside the door with a bubble, and walks out again.
         if (st.trader && traderActor?.uid !== st.trader.uid) {
@@ -1703,8 +1706,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.fillStyle = p.color || '#ffe08a'; c.fillText(p.text, x, y);
       }
     }
-    ready.then(() => { if (!stopped) raf = requestAnimationFrame(frame); });
-    return { carry(x, y) {              // a piece pulled in from the catalogue
+    ready.then(() => { if (!stopped && !paused && !raf) raf = requestAnimationFrame(frame); });
+    return { active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
+      if (paused === !on) return;
+      paused = !on;
+      if (paused) { cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }
+    }, carry(x, y) {              // a piece pulled in from the catalogue
       if (x === null) { air = null; return; }
       const [wx, wy] = pointer({ clientX: x, clientY: y });
       carryTo(wx, wy - LIFT);

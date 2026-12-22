@@ -188,29 +188,29 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     mutant_rat:    { name: _t('变异鼠腿'),   ico: '🍗', cat: 'meat', tier: 0, shape: [[0,0],[0,1],[1,1]], charLimit: 500, edibleRange: [220, 440], ediblePeak: 340, pollution: 42, desc: _t('L型带骨鼠腿，焦脆后意外还行。') },
     jerky_beef:    { name: _t('风干废土牛肉'), ico: '🥓', cat: 'meat', tier: 1, shape: [[0,0],[1,0],[2,0]], charLimit: 580, edibleRange: [120, 500], ediblePeak: 300, pollution: 18, desc: _t('盐腌风干的坚韧肉条，容错较高。') },
     monster_loin:  { name: _t('未知怪物里脊'), ico: '🍖', cat: 'meat', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 680, edibleRange: [280, 560], ediblePeak: 420, pollution: 38, desc: _t('带着紫色筋膜的厚切异兽肉，火候刚好时鲜美惊人。') },
-    mutant_wagyu:  { name: _t('霜降突变和牛'), ico: '🥩', cat: 'meat', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 640, edibleRange: [180, 480], ediblePeak: 320, pollution: 14, desc: _t('辐射催生出大理石纹脂肪的珍稀牛肉。') },
+    mutant_wagyu:  { name: _t('霜降突变和牛'), ico: '🥩', cat: 'meat', tier: 2, shape: [[0,0],[1,0]], charLimit: 640, edibleRange: [180, 480], ediblePeak: 320, pollution: 14, desc: _t('辐射催生出大理石纹脂肪的珍稀牛肉。') },
     pure_wagyu:    { name: _t('纯净旧时代和牛'), ico: '🥩', cat: 'meat', tier: 3, shape: [[0,0],[1,0]], charLimit: 720, edibleRange: [80, 620], ediblePeak: 300, pollution: 2, desc: _t('封存于冷库胶囊的旧世界顶级和牛，几乎零污染。') },
     // +12 肉类
     roach_skewer:  { name: _t('烤巨蟑肉串'),   ico: '🪳', cat: 'meat', tier: 0, shape: [[0,0],[1,0],[2,0]], charLimit: 390, edibleRange: [210, 360], ediblePeak: 280, pollution: 54, desc: _t('3×1 串烤甲虫肉，嘎嘣脆但别想来源。') },
-    canned_spam:   { name: _t('过期午餐肉块'), ico: '🥫', cat: 'meat', tier: 0, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 520, edibleRange: [90, 460], ediblePeak: 260, pollution: 28, desc: _t('保质期写着 2019 年的方罐头肉。') },
+    canned_spam:   { name: _t('过期午餐肉块'), ico: '🥫', cat: 'meat', tier: 0, shape: [[0,0],[1,0]], charLimit: 520, edibleRange: [90, 460], ediblePeak: 260, pollution: 28, desc: _t('保质期写着 2019 年的方罐头肉。') },
     dog_rib:       { name: _t('废土野犬排'),   ico: '🦴', cat: 'meat', tier: 1, shape: [[0,0],[1,0],[1,1]], charLimit: 560, edibleRange: [180, 480], ediblePeak: 330, pollution: 25, desc: _t('L型带骨肋排，啃起来很有韧劲。') },
     boar_belly:    { name: _t('辐射野猪腩'),   ico: '🥓', cat: 'meat', tier: 1, shape: [[0,0],[1,0],[2,0]], charLimit: 610, edibleRange: [170, 520], ediblePeak: 340, pollution: 21, desc: _t('三层肥瘦相间的长条五花腩。') },
     deer_tongue:   { name: _t('奇异鹿舌'),     ico: '👅', cat: 'meat', tier: 1, shape: [[0,0],[1,0]], charLimit: 490, edibleRange: [150, 410], ediblePeak: 270, pollution: 16, desc: _t('软嫩滑弹，切片煎烤极佳。') },
     crow_wing:     { name: _t('双头鸦翅尖'),   ico: '🍗', cat: 'meat', tier: 0, shape: [[0,0],[0,1]], charLimit: 440, edibleRange: [190, 380], ediblePeak: 290, pollution: 37, desc: _t('小巧 1×2 翅尖，容易烤焦。') },
-    sludge_liver:  { name: _t('浊泥兽肝'),     ico: '🫀', cat: 'meat', tier: 1, shape: [[0,0],[0,1],[1,1]], charLimit: 470, edibleRange: [160, 360], ediblePeak: 250, pollution: 46, desc: _t('粉嫩但毒素较高，建议配黑蒜汁或腌制。') },
+    sludge_liver:  { name: _t('浊泥兽肝'),     ico: '🫀', cat: 'meat', tier: 1, shape: [[0,0],[1,0]], charLimit: 470, edibleRange: [160, 360], ediblePeak: 250, pollution: 46, desc: _t('粉嫩但毒素较高，建议配黑蒜汁或腌制。') },
     chitin_wing:   { name: _t('甲壳虫翅肉'),   ico: '🦗', cat: 'meat', tier: 1, shape: [[0,0],[1,0],[2,0],[1,1]], charLimit: 530, edibleRange: [220, 450], ediblePeak: 330, pollution: 29, desc: _t('T型带翼肌腱，油炸后像薯片。') },
     titan_bone:    { name: _t('巨兽骨髓段'),   ico: '🦴', cat: 'meat', tier: 2, shape: [[0,0],[0,1],[0,2]], charLimit: 740, edibleRange: [260, 620], ediblePeak: 430, pollution: 19, desc: _t('1×3 粗壮骨段，烤化骨髓满屋飘香。') },
     cyber_bacon:   { name: _t('合成培根片'),   ico: '🥓', cat: 'meat', tier: 2, shape: [[0,0],[1,0]], charLimit: 550, edibleRange: [110, 460], ediblePeak: 280, pollution: 9, desc: _t('旧时代细胞培养培根，低污染。') },
-    frost_venison: { name: _t('极地奇鹿排'),   ico: '🥩', cat: 'meat', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 650, edibleRange: [140, 500], ediblePeak: 310, pollution: 11, desc: _t('零下冰层冻存的鹿肉排。') },
+    frost_venison: { name: _t('极地奇鹿排'),   ico: '🥩', cat: 'meat', tier: 2, shape: [[0,0],[1,0]], charLimit: 650, edibleRange: [140, 500], ediblePeak: 310, pollution: 11, desc: _t('零下冰层冻存的鹿肉排。') },
     phoenix_egg:   { name: _t('双黄变异巨蛋'), ico: '🥚', cat: 'meat', tier: 3, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 580, edibleRange: [60, 480], ediblePeak: 220, pollution: 4, desc: _t('传说级 2×2 巨蛋，几乎零污染且极香。') },
 
     // ---- 2. 水产多阶谱系 (6) ----
     rad_fish:      { name: _t('辐射烂鱼'),   ico: '🐟', cat: 'sea', tier: 0, shape: [[0,0],[1,0],[2,0]], charLimit: 420, edibleRange: [240, 390], ediblePeak: 310, pollution: 68, desc: _t('眼珠发绿的腐败鱼，直接吃极危险。') },
     rust_loach:    { name: _t('铁锈泥鳅'),   ico: '🪱', cat: 'sea', tier: 0, shape: [[0,0],[1,0]], charLimit: 460, edibleRange: [180, 410], ediblePeak: 290, pollution: 35, desc: _t('钻在废水沟里的泥鳅，带一点铁腥味。') },
-    glow_shrimp:   { name: _t('荧光河虾'),   ico: '🦐', cat: 'sea', tier: 1, shape: [[0,0],[1,0],[1,1]], charLimit: 500, edibleRange: [150, 420], ediblePeak: 270, pollution: 22, desc: _t('外壳微发光的 L 型河虾，快煎或水煮皆可。') },
+    glow_shrimp:   { name: _t('荧光河虾'),   ico: '🦐', cat: 'sea', tier: 1, shape: [[0,0],[1,0]], charLimit: 500, edibleRange: [150, 420], ediblePeak: 270, pollution: 22, desc: _t('外壳微发光的细长河虾，快煎或水煮皆可。') },
     mutant_squid:  { name: _t('变异深海鱿'), ico: '🦑', cat: 'sea', tier: 2, shape: [[0,0],[0,1],[0,2]], charLimit: 560, edibleRange: [190, 460], ediblePeak: 310, pollution: 26, desc: _t('弹牙的 1×3 长鱿鱼。') },
     crystal_crab:  { name: _t('结晶帝王蟹'), ico: '🦀', cat: 'sea', tier: 2, shape: [[0,0],[2,0],[0,1],[1,1],[2,1]], charLimit: 660, edibleRange: [240, 540], ediblePeak: 380, pollution: 20, desc: _t('U 型 5 格大蟹，甲壳含矿物质但蟹肉甘甜。') },
-    pure_salmon:   { name: _t('净水白银鲑'), ico: '🐟', cat: 'sea', tier: 3, shape: [[0,0],[1,0]], charLimit: 620, edibleRange: [40, 520], ediblePeak: 240, pollution: 3, desc: _t('极地地下水脉幸存的纯净鲑鱼。') },
+    pure_salmon:   { name: _t('净水白银鲑'), ico: '🐟', cat: 'sea', tier: 3, shape: [[0,0],[1,0],[2,0],[3,0],[1,1],[2,1]], charLimit: 620, edibleRange: [40, 520], ediblePeak: 240, pollution: 3, desc: _t('极地地下水脉幸存的纯净鲑鱼。') },
     // +12 水产
     acid_jelly:    { name: _t('酸液水母'),     ico: '🪼', cat: 'sea', tier: 0, shape: [[0,0],[1,0],[1,1]], isLiquid: true, charLimit: 360, edibleRange: [170, 310], ediblePeak: 240, pollution: 58, desc: _t('L型半透明水母，化开自带汁水。') },
     oil_clam:      { name: _t('油污河蚬'),     ico: '🐚', cat: 'sea', tier: 0, shape: [[0,0]], charLimit: 430, edibleRange: [200, 370], ediblePeak: 280, pollution: 49, desc: _t('1×1 河蚬，开口才算熟。') },
@@ -220,15 +220,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     mud_frog:      { name: _t('废水牛蛙腿'),   ico: '🐸', cat: 'sea', tier: 1, shape: [[0,0],[0,1],[1,1]], charLimit: 500, edibleRange: [170, 430], ediblePeak: 300, pollution: 29, desc: _t('肉质紧实的 L 型蛙腿。') },
     salt_kelp:     { name: _t('盐沼海带结'),   ico: '🌿', cat: 'sea', tier: 0, shape: [[0,0],[0,1]], charLimit: 410, edibleRange: [80, 340], ediblePeak: 200, pollution: 17, desc: _t('1×2 咸海带，炖汤鲜度极佳。') },
     glass_prawn:   { name: _t('琉璃盲虾'),     ico: '🦐', cat: 'sea', tier: 2, shape: [[0,0],[1,0]], charLimit: 490, edibleRange: [120, 390], ediblePeak: 240, pollution: 12, desc: _t('地下暗河的 2×1 晶莹虾。') },
-    steel_turtle:  { name: _t('铁甲泥龟肉'),   ico: '🐢', cat: 'sea', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 690, edibleRange: [260, 580], ediblePeak: 420, pollution: 23, desc: _t('2×2 厚实龟肉，适合炖煮。') },
+    steel_turtle:  { name: _t('铁甲泥龟肉'),   ico: '🐢', cat: 'sea', tier: 2, shape: [[0,0],[1,0]], charLimit: 690, edibleRange: [260, 580], ediblePeak: 420, pollution: 23, desc: _t('2×1 厚实龟肉，适合炖煮。') },
     abyss_scallop: { name: _t('深渊巨扇贝'),   ico: '🦪', cat: 'sea', tier: 2, shape: [[0,0],[1,0],[0,1]], charLimit: 530, edibleRange: [130, 410], ediblePeak: 260, pollution: 14, desc: _t('三角贝柱，鲜甜弹嫩。') },
     amber_caviar:  { name: _t('琥珀鱼子酱'),   ico: '🟠', cat: 'sea', tier: 3, shape: [[0,0]], charLimit: 420, edibleRange: [0, 260], ediblePeak: 90, pollution: 2, desc: _t('传说 1×1 珍馐，轻涂或低温极鲜。') },
     glacier_uni:   { name: _t('冰川海胆黄'),   ico: '🦔', cat: 'sea', tier: 3, shape: [[0,0]], charLimit: 400, edibleRange: [0, 240], ediblePeak: 80, pollution: 3, desc: _t('入口即化的 1×1 顶级海胆。') },
 
     // ---- 3. 菌植多阶谱系 (6) ----
     mold_moss:     { name: _t('发霉苔藓'),   ico: '🦠', cat: 'plant', tier: 0, shape: [[0,0]], charLimit: 320, edibleRange: [180, 290], ediblePeak: 230, pollution: 52, desc: _t('潮湿墙角刮下的绿苔，不烤透会拉肚子。') },
-    acid_herb:     { name: _t('酸雨苦菜'),   ico: '🥬', cat: 'plant', tier: 0, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 380, edibleRange: [100, 320], ediblePeak: 200, pollution: 30, desc: _t('被酸雨洗礼过的 2×2 苦菜。') },
-    deer_mushroom: { name: _t('奇异鹿香绒菇'), ico: '🍄', cat: 'plant', tier: 1, shape: [[0,0],[1,0],[2,0],[1,1]], charLimit: 520, edibleRange: [140, 440], ediblePeak: 280, pollution: 19, desc: _t('长在奇异鹿背上的 T 型香菇，自带奇异奶香。') },
+    acid_herb:     { name: _t('酸雨苦菜'),   ico: '🥬', cat: 'plant', tier: 0, shape: [[0,0],[1,0]], charLimit: 380, edibleRange: [100, 320], ediblePeak: 200, pollution: 30, desc: _t('2×1 被酸雨洗礼过的苦菜。') },
+    deer_mushroom: { name: _t('奇异鹿香绒菇'), ico: '🍄', cat: 'plant', tier: 1, shape: [[0,0],[1,0]], charLimit: 520, edibleRange: [140, 440], ediblePeak: 280, pollution: 19, desc: _t('长在奇异鹿背上的宽伞香菇，自带奇异奶香。') },
     glow_spore_cap:{ name: _t('荧光孢子伞'), ico: '🍄', cat: 'plant', tier: 2, shape: [[0,0],[0,1]], charLimit: 480, edibleRange: [160, 380], ediblePeak: 260, pollution: 44, desc: _t('致幻又鲜美的高毒菌类，需要精准火候。') },
     sweet_tuber:   { name: _t('突变甜根薯'), ico: '🍠', cat: 'plant', tier: 1, shape: [[0,0],[1,0]], charLimit: 600, edibleRange: [180, 540], ediblePeak: 350, pollution: 8, desc: _t('地下生长的低污染块茎，烤熟极甜。') },
     ruin_truffle:  { name: _t('废墟白松露'), ico: '🧄', cat: 'plant', tier: 3, shape: [[0,0]], charLimit: 540, edibleRange: [20, 400], ediblePeak: 180, pollution: 1, desc: _t('占 1 格的传说级芳香菌。') },
@@ -237,11 +237,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     thorn_cactus:  { name: _t('刺梨仙人掌'),   ico: '🌵', cat: 'plant', tier: 0, shape: [[0,0],[0,1],[1,1]], charLimit: 460, edibleRange: [150, 390], ediblePeak: 260, pollution: 19, desc: _t('L型多汁仙人掌，火烤去刺后微酸。') },
     ash_bamboo:    { name: _t('灰烬竹笋'),     ico: '🎋', cat: 'plant', tier: 1, shape: [[0,0],[0,1]], charLimit: 540, edibleRange: [160, 470], ediblePeak: 310, pollution: 13, desc: _t('1×2 脆笋，切片炒肉一绝。') },
     smog_onion:    { name: _t('毒雾洋葱'),     ico: '🧅', cat: 'plant', tier: 0, shape: [[0,0]], charLimit: 430, edibleRange: [110, 360], ediblePeak: 230, pollution: 28, desc: _t('1×1 呛鼻洋葱，能压住腐肉味。') },
-    rust_potato:   { name: _t('铁皮土豆'),     ico: '🥔', cat: 'plant', tier: 0, shape: [[0,0],[1,0]], charLimit: 580, edibleRange: [190, 510], ediblePeak: 350, pollution: 14, desc: _t('2×1 耐烤块茎，烤熟绵密。') },
+    rust_potato:   { name: _t('铁皮土豆'),     ico: '🥔', cat: 'plant', tier: 0, shape: [[0,0]], charLimit: 580, edibleRange: [190, 510], ediblePeak: 350, pollution: 14, desc: _t('1×1 耐烤块茎，烤熟绵密。') },
     blue_corn:     { name: _t('荧光玉米棒'),   ico: '🌽', cat: 'plant', tier: 1, shape: [[0,0],[1,0],[2,0]], charLimit: 520, edibleRange: [140, 440], ediblePeak: 290, pollution: 16, desc: _t('3×1 玉米棒，烤至金黄甜香。') },
-    spore_lotus:   { name: _t('废池莲藕'),     ico: '🪷', cat: 'plant', tier: 1, shape: [[0,0],[1,0],[0,1],[1,1]], charLimit: 560, edibleRange: [170, 470], ediblePeak: 310, pollution: 20, desc: _t('2×2 多孔莲藕，炖炸皆宜。') },
+    spore_lotus:   { name: _t('废池莲藕'),     ico: '🪷', cat: 'plant', tier: 1, shape: [[0,0],[1,0]], charLimit: 560, edibleRange: [170, 470], ediblePeak: 310, pollution: 20, desc: _t('2×1 多孔莲藕，炖炸皆宜。') },
     ember_pepper:  { name: _t('余烬灯笼椒'),   ico: '🫑', cat: 'plant', tier: 1, shape: [[0,0]], charLimit: 450, edibleRange: [90, 370], ediblePeak: 220, pollution: 12, desc: _t('1×1 甜脆彩椒。') },
-    velvet_ear:    { name: _t('黑木绒耳'),     ico: '🍄', cat: 'plant', tier: 2, shape: [[0,0],[1,0],[1,1]], charLimit: 490, edibleRange: [120, 400], ediblePeak: 250, pollution: 15, desc: _t('L型胶质菌耳，滑嫩爽口。') },
+    velvet_ear:    { name: _t('黑木绒耳'),     ico: '🍄', cat: 'plant', tier: 2, shape: [[0,0]], charLimit: 490, edibleRange: [120, 400], ediblePeak: 250, pollution: 15, desc: _t('小片胶质菌耳，滑嫩爽口。') },
     crystal_melon: { name: _t('水晶冰瓜'),     ico: '🍈', cat: 'plant', tier: 2, shape: [[0,0],[1,0],[0,1],[1,1]], isLiquid: true, charLimit: 410, edibleRange: [0, 310], ediblePeak: 120, pollution: 7, desc: _t('2×2 清甜多汁瓜，切开自带果露。') },
     star_berry:    { name: _t('星尘莓果串'),   ico: '🍇', cat: 'plant', tier: 2, shape: [[0,0],[0,1]], isLiquid: true, charLimit: 380, edibleRange: [0, 290], ediblePeak: 110, pollution: 5, desc: _t('1×2 紫晶莓果，微甜低毒。') },
     golden_matsutake:{ name: _t('旧世金松茸'), ico: '🍄', cat: 'plant', tier: 3, shape: [[0,0],[0,1]], charLimit: 550, edibleRange: [40, 420], ediblePeak: 200, pollution: 1, desc: _t('传说级 1×2 芳香松茸，几近零污染。') },
@@ -255,7 +255,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     black_garlic:  { name: _t('发酵黑蒜汁'), ico: '🧄', cat: 'season', tier: 1, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 550, edibleRange: [40, 450], ediblePeak: 220, pollution: 10, desc: _t('浓郁蒜香汁液，还能降一点食材浊气。') },
     old_soy:       { name: _t('旧时代酱油'), ico: '🍾', cat: 'season', tier: 2, shape: [[0,0],[0,1]], isSeasoning: true, isLiquid: true, charLimit: 600, edibleRange: [20, 500], ediblePeak: 240, pollution: 4, desc: _t('珍藏的 1×2 瓶装酱油，零腥增鲜。') },
     wild_honey:    { name: _t('野花蜜露'),   ico: '🍯', cat: 'season', tier: 2, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 480, edibleRange: [0, 380], ediblePeak: 160, pollution: 3, desc: _t('末日蜂巢产出的甘甜蜜露。') },
-    monster_broth: { name: _t('浓缩怪物高汤'), ico: '🥣', cat: 'season', tier: 2, shape: [[0,0],[1,0]], isSeasoning: true, isLiquid: true, charLimit: 680, edibleRange: [120, 580], ediblePeak: 340, pollution: 24, desc: _t('浓稠鲜汤，入锅即成汤菜。') },
+    monster_broth: { name: _t('浓缩怪物高汤'), ico: '🥣', cat: 'season', tier: 2, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 680, edibleRange: [120, 580], ediblePeak: 340, pollution: 24, desc: _t('浓稠鲜汤，入锅即成汤菜。') },
     stardust_sugar:{ name: _t('星尘糖霜'),   ico: '✨', cat: 'season', tier: 3, shape: [[0,0]], isSeasoning: true, isLiquid: false, charLimit: 500, edibleRange: [0, 420], ediblePeak: 150, pollution: 0, desc: _t('纯净甜味结晶粉，几乎无污染。') },
     // +12 调味 (液体 & 粉粒)
     vinegar_dregs: { name: _t('工业醋精液'),   ico: '🧪', cat: 'season', tier: 0, shape: [[0,0]], isSeasoning: true, isLiquid: true, charLimit: 420, edibleRange: [60, 340], ediblePeak: 190, pollution: 44, desc: _t('刺鼻酸醋液，能勉强压制腐臭。') },
@@ -274,7 +274,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // ---- 5. 末日杂物 / 器皿 / 厨具原素材 (14) ----
     rotten_boot:   { name: _t('烂靴子'),     ico: '🥾', cat: 'junk', tier: 0, shape: [[0,0],[0,1],[1,1]], holdsLiquid: true, charLimit: 620, edibleRange: [410, 435], ediblePeak: 422, pollution: 74, desc: _t('L型破皮靴！可盛液体，也勉强能啃出一点焦香。') },
     cracked_bowl:  { name: _t('破瓷碗'),     ico: '🥣', cat: 'junk', tier: 0, shape: [[0,0],[1,0]], holdsLiquid: true, charLimit: 950, edibleRange: [880, 900], ediblePeak: 890, pollution: 65, desc: _t('带缺口的瓷碗，能盛汤，也是研钵/陶罐材料。') },
-    guitar_case:   { name: _t('残旧吉他箱'), ico: '🎸', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[2,0],[0,1]], holdsLiquid: false, charLimit: 540, edibleRange: [390, 410], ediblePeak: 400, pollution: 68, desc: _t('4 格大琴箱，适合干菜大拼盘器皿。') },
+    guitar_case:   { name: _t('残旧吉他箱'), ico: '🎸', cat: 'junk', tier: 1, shape: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2],[0,3],[1,3]], holdsLiquid: false, charLimit: 540, edibleRange: [390, 410], ediblePeak: 400, pollution: 68, desc: _t('8 格大琴箱，适合干菜大拼盘器皿。') },
     rust_plate:    { name: _t('生锈铁板'),   ico: '🔩', cat: 'junk', tier: 0, shape: [[0,0],[1,0],[0,1],[1,1]], holdsLiquid: false, charLimit: 999, edibleRange: [950, 960], ediblePeak: 955, pollution: 82, desc: _t('2×2 厚铁板，打造煎板、煮锅与烘烤机的关键材料。') },
     tough_leather: { name: _t('干硬牛皮革'), ico: '🟫', cat: 'junk', tier: 0, shape: [[0,0],[1,0]], holdsLiquid: false, charLimit: 580, edibleRange: [380, 415], ediblePeak: 398, pollution: 48, desc: _t('硬皮料，烧到特定焦度像超硬肉干。') },
     wet_mud:       { name: _t('湿泥土块'),   ico: '🪨', cat: 'junk', tier: 0, shape: [[0,0]], holdsLiquid: false, charLimit: 800, edibleRange: [510, 530], ediblePeak: 520, pollution: 70, desc: _t('泥块，可做叫花鸡式裹泥（或直接当暗黑食材）。') },
@@ -550,6 +550,45 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { w, h };
   }
 
+  const SQUARE = [[0, 0], [1, 0], [0, 1], [1, 1]];
+
+  // ---- Things in the storage box that are not cooking materials (v13.15).
+  // furn:<id> a finished piece of furniture, plan:<id> its blueprint, sup:<id> a field supply.
+  // Furniture goes to the diner's stock when the box is sent home; a learned blueprint lets the player make that piece
+  // from materials alone, without gold, at the diner or in the field.
+  const FURN_SIZE = { table: SQUARE, stove: SQUARE };
+  const TALL = ['f_jukebox', 'f_water_fountain', 'f_fridge_display', 'f_aquarium', 'f_trophy_shelf', 'f_neon_sign', 'f_holo_menu', 'f_carpet_rug'];
+  const costTier = gold => gold < 100 ? 0 : gold < 250 ? 1 : gold < 500 ? 2 : 3;
+  const SUPPLIES = {
+    energy: { name: _t('能量罐'), ico: '🔋', tier: 1, desc: _t('使用：能源 +5。') },
+    booster: { name: _t('信号增幅器'), ico: '📡', tier: 2, desc: _t('使用：接下来 3 次扫描，最高品质的机会加大。') }
+  };
+  function goodsDef(id) {
+    const [kind, ref] = String(id).split(':');
+    if (kind === 'sup' && SUPPLIES[ref]) return { ...SUPPLIES[ref], kind, ref, cat: 'goods', shape: [[0, 0]] };
+    const f = (kind === 'furn' || kind === 'plan') && FURNITURE.find(x => x.id === ref && x.id !== 'f_counter');
+    if (!f) return null;
+    const tier = costTier(f.goldCost);
+    if (kind === 'plan') return { kind, ref, cat: 'goods', tier, shape: [[0, 0]], ico: '📜', name: _t`图纸：${f.name}`,
+      desc: _t('学会后，只用材料就能做这件家具，不用付金币。在收纳箱里也能做。') };
+    return { kind, ref, cat: 'goods', tier, shape: (FURN_SIZE[f.cat] || (TALL.includes(f.id) ? [[0, 0], [0, 1]] : [[0, 0]])).map(p => p.slice()), ico: f.ico, name: f.name,
+      desc: _t`${f.bonusText}。把收纳箱传送到仓库后，放进布置库存。` };
+  }
+  // ---- Field equipment. Its level counts in every ring fight: AR ambushes and map battles.
+  const GEAR = {
+    weapon: { name: _t('拼装铁铲'), ico: '🔨', max: 5, text: lv => _t`战斗时按中范围 +${lv * 5}%，地图战斗每次按中再加 ${lv * 3} 伤害` },
+    armor: { name: _t('锅盖护甲'), ico: '🛡️', max: 5, text: lv => _t`每场战斗前 ${armorGuard(lv)} 次失误不扣心` }
+  };
+  function armorGuard(lv) { return lv >= 5 ? 3 : lv >= 3 ? 2 : lv >= 1 ? 1 : 0; }
+  // What a field recipe takes from the box: [category, lowest tier, units]. Lower tiers are used first.
+  const FIELD = {
+    weapon: lv => [['junk', Math.min(4, lv - 1), 2 + lv]],
+    armor: lv => [['junk', Math.min(4, lv - 1), 1 + lv], ['plant', Math.min(4, lv - 1), lv]],
+    column: cols => [['junk', 0, 3 + Math.floor((cols - 8) / 2)], ['junk', 1, 1 + Math.floor((cols - 8) / 4)]],
+    energy: () => [['plant', 0, 2], ['season', 0, 1]],
+    booster: () => [['sea', 0, 2], ['junk', 1, 1]]
+  };
+
   function stepsToLevel(steps) {
     if (steps <= 3) return 1;
     if (steps <= 5) return 2;
@@ -699,7 +738,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec,
-    normalizeShape, rotateShape, flipShape, shapeBounds,
+    normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);

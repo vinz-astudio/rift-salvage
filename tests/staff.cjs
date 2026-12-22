@@ -19,7 +19,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, bossJob };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, bossJob, see: staffFrame };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -65,6 +65,25 @@ state.dirtyTables = []; state.cleaners = {};
 state.seats = [{ uid: 1, arrivedSeq: 1, phase: 'thinking', arrived: true, elapsed: 0, thinkDuration: 9 }, { uid: 2, arrivedSeq: 2, phase: 'thinking', arrived: true, elapsed: 0, thinkDuration: 9 }];
 g.plan();
 assert.notEqual(state.seats[0].greeter, state.seats[1].greeter); assert(state.seats[0].greeter && state.seats[1].greeter);
+
+// Nearest first: the waiter standing by a table clears it, the chef by a stove uses it.
+// Tables 0, 1, 2 stand at (0,2), (2,2), (3,2); stoves at (0,0) and (1,0).
+state.seats = [null, null, null, null]; state.dirtyTables = [0, 2]; state.cleaners = {};
+g.see({ cook: new Set(), clean: new Set(), pos: { w1: { x: 3, y: 3 }, w2: { x: 0, y: 3 } } });
+g.plan();
+assert.equal(state.cleaners[2], 'w1', 'w1 stands by table 2 and clears it'); assert.equal(state.cleaners[0], 'w2', 'w2 stands by table 0 and clears it');
+state.dirtyTables = [1]; state.cleaners = {};
+g.see({ cook: new Set(), clean: new Set(), pos: { w1: { x: 2, y: 3 }, w2: { x: 0, y: 3 } } });
+g.plan(); assert.equal(state.cleaners[1], 'w1', 'one dirty table: the nearer waiter goes, not the first in the list');
+state.dirtyTables = []; state.cleaners = {};
+state.seats = [order(1)];
+g.see({ cook: new Set(), clean: new Set(), pos: { c1: { x: 4, y: 4 }, c2: { x: 1, y: 1 } } });
+g.plan();
+assert.equal(state.seats[0].cook, 'c2', 'the chef nearer to a free stove takes the order'); assert.equal(state.seats[0].stove, 3, 'and uses the stove nearest to that chef');
+state.seats = [order(1, 'delivering')]; state.seats[0].stove = 2;
+g.see({ cook: new Set(), clean: new Set(), pos: { w1: { x: 3, y: 3 }, w2: { x: 0, y: 1 } } });
+g.plan(); assert.equal(state.seats[0].carrier, 'w2', 'the waiter nearer to the finished dish carries it');
+g.see({ cook: new Set(), clean: new Set(), pos: {} });
 
 // A boss alone still does one job at a time.
 state.staff = []; state.seats = [order(1), order(2)]; state.cleaners = {};

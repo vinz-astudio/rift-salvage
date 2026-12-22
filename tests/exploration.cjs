@@ -24,7 +24,7 @@ function boot() {
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
       globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, silhouetteHtml, stableSignal, sceneCategory, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
-        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
+        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, fieldRecipes, useGoods, openMerchant, captureSpan, get merchant(){return activeMerchant}, get guard(){return capGuard}, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, enterRiftHole,get holes(){return riftHoles},get candidates(){return riftHoles.map(h=>h.itemTarget)},
         quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); }, pace: () => capturePace(), spin: d => { capTravel += d; },
         hit: () => { capTravel = 900; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); },
@@ -203,14 +203,14 @@ console.log('Special fees and defeat losses passed');
   const b=boot(),t=b.state;let opened=0;
   b.get('drawer').classList.add=k=>{if(k==='open')opened++};
   const nail=(x,y,uid)=>({uid,id:'rust_nail',x,y,shape:[[0,0]],count:b.D.getStackCap('rust_nail')});
-  const fill=(cols,skip=()=>false)=>{const a=[];for(let x=0;x<cols;x++)for(let y=0;y<6;y++)if(!skip(x,y))a.push(nail(x,y,5000+a.length));return a};
-  assert.equal(t.bagCols,12);
-  t.staging=[];t.boxes=[fill(12,x=>x===5||x===6)];                    // the gap spans the old border between two boxes
+  const fill=(cols,skip=()=>false)=>{const a=[];for(let x=0;x<cols;x++)for(let y=0;y<9;y++)if(!skip(x,y))a.push(nail(x,y,5000+a.length));return a};
+  assert.equal(t.bagCols,8);
+  t.staging=[];t.boxes=[fill(8,x=>x===5||x===6)];                     // a long item finds the two free columns
   assert.equal(b.game.addLoot('neon_eel',1).overflowed,0);
   const eel=t.boxes[0].at(-1);assert(eel.shape.every(([x])=>[5,6].includes(eel.x+x)));
   t.boxes=[[{uid:1,id:'rotten_beef',count:3,x:7,y:0,shape:b.D.normalizeShape(b.D.ITEMS.rotten_beef.shape)}]];
   b.game.addLoot('rotten_beef',2);assert.equal(t.boxes[0].length,1);assert.equal(t.boxes[0][0].count,5);
-  t.boxes=[fill(12)];
+  t.boxes=[fill(8)];
   vm.runInContext('Math.random=()=>.5',b.c);
   b.get('mainScanPad').onclick();
   b.game.startCapture(b.game.candidates.find(x=>!x.isMerchant));
@@ -224,28 +224,28 @@ console.log('Special fees and defeat losses passed');
   t.vault={};b.get('btnTeleBox').onclick();
   assert.equal(t.energy,energy-b.D.BOX_TELEPORT_COST);assert.equal(t.vault.rust_nail,72*b.D.getStackCap('rust_nail'));
   assert.equal(t.staging.length,0);assert(t.boxes[0].length>0);
-  t.boxes=[fill(12)];b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,72);
+  t.boxes=[fill(8)];b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,72);
   b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,0);
 
   // Column by column, dearer each time, up to the limit.
   t.gold=1e6;let last=0;
-  while(t.bagCols<36){const g0=t.gold,c0=t.bagCols;b.get('btnAddCol').onclick();assert.equal(t.bagCols,c0+1);assert(g0-t.gold>last);last=g0-t.gold}
-  b.get('btnAddCol').onclick();assert.equal(t.bagCols,36);b.game.renderBag();assert(b.get('btnAddCol').hidden);
+  while(t.bagCols<24){const g0=t.gold,c0=t.bagCols;b.get('btnAddCol').onclick();assert.equal(t.bagCols,c0+1);assert(g0-t.gold>last);last=g0-t.gold}
+  b.get('btnAddCol').onclick();assert.equal(t.bagCols,24);b.game.renderBag();assert(b.get('btnAddCol').hidden);
 
   // The map under the case always shows every column, how full it is, and the part on screen. Dragging it moves the view.
   const pane=b.get('bagScroll'),map=b.get('bagMap'),thumb=b.get('bagThumb').style;
-  Object.assign(pane,{clientWidth:432,scrollLeft:0});b.get('bagGrid').offsetWidth=36*54;map.getBoundingClientRect=()=>({left:0,width:360});
+  Object.assign(pane,{clientWidth:432,scrollLeft:0});b.get('bagGrid').offsetWidth=24*54;map.getBoundingClientRect=()=>({left:0,width:360});
   t.boxes=[fill(3)];b.game.renderBag();
   const bars=[...b.get('bagFill').innerHTML.matchAll(/--full:(\d+)%/g)].map(m=>+m[1]);
-  assert.equal(bars.length,36);assert.deepEqual(bars.slice(0,4),[100,100,100,0]);
-  assert(b.get('bagNote').textContent.includes('还空 198 格'));
-  assert.equal(thumb.left,'0%');assert(Math.abs(parseFloat(thumb.width)-22.2)<.1);
+  assert.equal(bars.length,24);assert.deepEqual(bars.slice(0,4),[100,100,100,0]);
+  assert(b.get('bagNote').textContent.includes('还空 189 格'));
+  assert.equal(thumb.left,'0%');assert(Math.abs(parseFloat(thumb.width)-33.3)<.1);
   map.onpointermove({clientX:300});assert.equal(pane.scrollLeft,0,'hovering does nothing');
-  map.onpointerdown({clientX:180});assert.equal(pane.scrollLeft,36*54/2-216);assert(Math.abs(parseFloat(thumb.left)-38.9)<.1);map.onpointerup();
+  map.onpointerdown({clientX:180});assert.equal(pane.scrollLeft,24*54/2-216);assert(Math.abs(parseFloat(thumb.left)-33.3)<.1);map.onpointerup();
 
   // One item: a tap opens a floating menu beside it, holding lifts it, and letting go drops it on the lit cells.
   const grid=b.get('bagGrid'),box=(left,top,width,height)=>()=>({left,top,width,height,right:left+width,bottom:top+height});
-  grid.getBoundingClientRect=box(-100,50,36*54,324);b.get('bagCase').getBoundingClientRect=box(0,40,440,346);pane.getBoundingClientRect=box(10,50,420,324);
+  grid.getBoundingClientRect=box(-100,50,24*54,486);b.get('bagCase').getBoundingClientRect=box(0,40,440,508);pane.getBoundingClientRect=box(10,50,420,486);
   const menu=b.get('itemMenu');Object.assign(menu,{offsetWidth:270,offsetHeight:130});
   const at=(x,y)=>({clientX:-100+(x+.5)*54,clientY:50+(y+.5)*54,pointerId:1}),tap=(x,y)=>{vm.runInContext('Date.now=()=>'+(1e13+(clock+=1000)),b.c);grid.onclick(at(x,y))};let clock=0;
   let timers=[];b.c.setTimeout=f=>timers.push(f);b.c.clearTimeout=n=>{delete timers[n-1]};const wait=()=>{const q=timers;timers=[];q.forEach(f=>f?.())};
@@ -258,22 +258,51 @@ console.log('Special fees and defeat losses passed');
   hold(4,4);assert.equal(b.get('bagLift').hidden,false);assert(b.get('itemLayer').innerHTML.includes(' gone'));
   move(5,2);assert.equal(land().split('class="ok"').length-1,4,'four cells light up');assert.equal(pos(),'3,4','still in the air');
   move(4,1);assert(land().includes('"ok"'),'the nearest free row is offered');move(5,2);grid.onpointerup();assert.equal(pos(),'4,2');assert.equal(b.get('bagLift').hidden,true);assert.equal(land(),'');
-  hold(5,2);move(5,12);assert(land()===''||land().includes('"bad"'));grid.onpointerup();assert.equal(pos(),'4,2','outside it returns');
+  hold(5,2);move(5,14);assert(land()===''||land().includes('"bad"'));grid.onpointerup();assert.equal(pos(),'4,2','outside it returns');
   hold(5,2);move(9,4);grid.onpointercancel();assert.equal(pos(),'4,2','an interrupted touch returns it');
   grid.onpointerdown(at(5,2));grid.onpointermove(at(3,2));wait();assert.equal(b.get('bagLift').hidden,true,'a swipe scrolls, it does not lift');grid.onpointerup();
   pane.scrollLeft=0;b.c.requestAnimationFrame=f=>{b.c.frame=f};hold(5,2);grid.onpointermove({clientX:425,clientY:200});b.c.frame();assert(pane.scrollLeft>0,'the case slides along at the edge');grid.onpointercancel();
   tap(5,2);b.get('itemTurn').onclick();assert.equal(new Set(it.shape.map(p=>p[0])).size,1);
-  assert(it.shape.every(([,y])=>it.y+y<6),'turning stays inside');b.get('itemFlip').onclick();
+  assert(it.shape.every(([,y])=>it.y+y<9),'turning stays inside');b.get('itemFlip').onclick();
   b.get('itemDrop').onclick();assert.equal(t.boxes[0].length,2);b.get('itemDrop').onclick();assert.equal(t.boxes[0].length,1);assert(menu.hidden);
-  t.boxes=[fill(36).slice(0,150)];const n0=t.boxes[0].reduce((n,x)=>n+x.count,0),begun=performance.now();
+  t.boxes=[fill(24).slice(0,150)];const n0=t.boxes[0].reduce((n,x)=>n+x.count,0),begun=performance.now();
   b.get('btnAutoSort').onclick();assert.equal(t.boxes[0].reduce((n,x)=>n+x.count,0),n0);assert(performance.now()-begun<1500,'sorting is quick');
-  for(const x of t.boxes[0])assert(x.x>=0&&x.x<36);
+  for(const x of t.boxes[0])assert(x.x>=0&&x.x<24);
 
-  // Old saves: boxes line up side by side and nothing overlaps or moves inside its box.
-  db.rift_bistro_v7=JSON.stringify({...t,bagCols:undefined,activeBox:2,boxes:[[{...it,x:1,y:2,shape:L}],[],[{...it,uid:79,x:0,y:5,shape:L}]]});
-  const o=boot().state;assert.equal(o.bagCols,18);assert.equal(o.boxes.length,1);
-  assert.equal(JSON.stringify(o.boxes[0].map(x=>[x.x,x.y])),'[[1,2],[12,5]]');assert.equal(o.activeBox,undefined);
-  db.rift_bistro_v7=JSON.stringify(o);assert.equal(boot().state.boxes[0].map(x=>x.x).join(),'1,12'); // loading twice changes nothing
+  // Old saves (6 rows, several boxes): the case becomes 9 rows with at least as many cells; every item is packed again, nothing is lost or overlaps.
+  db.rift_bistro_v7=JSON.stringify({...t,boxV:undefined,bagCols:undefined,activeBox:2,staging:[],boxes:[[{...it,x:1,y:2,shape:L},nail(0,0,90)],[],[{...it,uid:79,x:0,y:5,shape:L},{uid:91,id:'crystal_crab',count:1,x:2,y:2,shape:[[0,0],[2,0],[0,1],[1,1],[2,1]]}]]});
+  const o=boot().state;assert.equal(o.bagCols,12);assert.equal(o.boxes.length,1);assert.equal(o.boxV,2);assert.equal(o.activeBox,undefined);
+  assert.equal(o.boxes[0].length,4);assert.equal(o.staging.length,0);
+  const cells=o.boxes[0].flatMap(x=>x.shape.map(([dx,dy])=>[x.x+dx,x.y+dy]));
+  assert.equal(new Set(cells.map(String)).size,cells.length,'nothing overlaps');assert(cells.every(([x,y])=>x<12&&y<9));
+  assert.equal(o.boxes[0].find(x=>x.id==='crystal_crab').shape.length,b.D.ITEMS.crystal_crab.shape.length,'each item takes the shape it has now');
+  const where=JSON.stringify(o.boxes[0].map(x=>[x.uid,x.x,x.y]));
+  db.rift_bistro_v7=JSON.stringify(o);assert.equal(JSON.stringify(boot().state.boxes[0].map(x=>[x.uid,x.x,x.y])),where); // loading twice changes nothing
+}
+{ // Goods and field crafting: what is made in the field uses box materials, low tiers first; furniture and blueprints go home differently.
+  const b=boot(),t=b.state,G=b.game,mat=(id,count,x)=>({uid:700+x,id,count,x,y:0,shape:[[0,0]]});
+  const junk=Object.keys(b.D.ITEMS).filter(id=>b.D.ITEMS[id].cat==='junk'),j0=junk.find(id=>b.D.ITEMS[id].tier===0),j1=junk.find(id=>b.D.ITEMS[id].tier===1),pl=Object.keys(b.D.ITEMS).find(id=>b.D.ITEMS[id].cat==='plant'&&b.D.ITEMS[id].tier===0);
+  t.boxes=[[mat(j0,1,0),mat(j0,1,1),mat(j1,1,2),mat(j1,1,3)]];t.gear={weapon:0,armor:0};
+  const weapon=()=>G.fieldRecipes().find(r=>r.key==='weapon');assert.equal(weapon().needs[0].n,3);
+  b.game.renderBag();b.get('btnField').onclick();const panel=b.get('fieldPanel').innerHTML;assert(panel.includes('拼装铁铲')&&panel.includes('收纳箱加一列')&&panel.includes('能量罐'));
+  const keyOf=k=>G.fieldRecipes().findIndex(r=>r.key===k);let pressed=null;b.get('fieldPanel').querySelectorAll=()=>[{dataset:{field:String(keyOf('weapon'))},set onclick(f){pressed=f}}];b.game.renderBag();pressed();
+  assert.equal(t.gear.weapon,1);assert.equal(t.boxes[0].length,1,'three of four junk used');assert.equal(b.D.ITEMS[t.boxes[0][0].id].tier,1,'the lower tier went first');
+  // The weapon widens the arc in a fight; the armour takes a miss.
+  t.gear={weapon:4,armor:1};G.startCapture({enemy:{name:'x',icon:'!'},tInfo:b.D.TIERS[1]});assert.equal(Math.round(G.captureSpan()),Math.round(Math.min(92,b.D.TIERS[1].arcDeg*1.2)));assert.equal(G.guard,1);
+  G.miss();assert.equal(G.stability,100,'armour took the first miss');G.miss();assert.equal(G.stability,66);
+  // Blueprint: one cell, learned from its menu; finished furniture: a 2 x 2 table, sent to the decor stock; supplies stay in the box.
+  t.boxes=[[]];t.plans=[];G.addLoot('plan:f_jukebox',1);G.addLoot('furn:f_crate_table',1);G.addLoot('sup:energy',1);
+  const plan=t.boxes[0].find(x=>x.id==='plan:f_jukebox'),table=t.boxes[0].find(x=>x.id==='furn:f_crate_table');assert.equal(plan.shape.length,1);assert.equal(table.shape.length,4);
+  G.useGoods(plan,b.D.goodsDef(plan.id));assert.equal(t.plans.join(),'f_jukebox');assert(!t.boxes[0].includes(plan));
+  assert(G.fieldRecipes().some(r=>r.key==='furn:f_jukebox'),'a learned blueprint is a field recipe');
+  const inv=t.furnitureInv.f_crate_table||0;t.energy=12;b.get('btnTeleBox').onclick();
+  assert.equal(t.furnitureInv.f_crate_table,inv+1);assert.equal(t.boxes[0].map(x=>x.id).join(),'sup:energy');
+  t.energy=3;G.useGoods(t.boxes[0][0],b.D.goodsDef('sup:energy'));assert.equal(t.energy,8);assert.equal(t.boxes[0].length,0);
+  // A trader met in a rift puts what is bought into the box; the diner trader still sends it to the warehouse.
+  t.gold=1e5;t.boxes=[[]];G.openMerchant({merchantType:b.D.MERCHANT_TYPES[0],merchantLv:1},0,'rift');const m=G.merchant,first=m.offer[0];
+  const v0=t.vault[first.id]||0;let buy=null;b.get('merchantBody').querySelectorAll=sel=>sel==='[data-mbuy]'?[{dataset:{mbuy:'0',qty:'1'},set onclick(f){buy=f}}]:[];G.openMerchant({merchantType:b.D.MERCHANT_TYPES[0],merchantLv:1},0,'rift');
+  buy();assert.equal(G.inBox(first.id)>0||t.staging.length>0,true);assert.equal(t.vault[first.id]||0,v0,'not the warehouse');
+  console.log('Field crafting, gear, blueprints, furniture, supplies and rift trader passed');
 }
 { // Filters: the bag dims and counts, the lab hides, and chosen items stay visible.
   const b=boot(),t=b.state,shape=id=>b.D.normalizeShape(b.D.ITEMS[id].shape);
@@ -330,7 +359,7 @@ console.log('Special fees and defeat losses passed');
   t.gold=1e5;vm.runInContext('Date=RealDate',b.c);day('2026-12-22T00:01:00');b.get('scan4').onclick();assert(card(),'a new day asks again');assert.equal(t.gold,1e5);
 }
 console.log('Storage boxes, filters and pace passed');
-s.boxes=[Array.from({length:72},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%12,y:Math.floor(i/12),shape:[[0,0]],count:1}))];
+s.boxes=[Array.from({length:72},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%8,y:Math.floor(i/8),shape:[[0,0]],count:1}))];
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
 for(let i=0;i<6;i++)g.hit();
@@ -356,7 +385,7 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
   vm.runInContext('Math.random=()=>.5',b.c);
   b.game.startCapture({enemy:{name:'test',icon:'!'},tInfo:b.D.TIERS[5]});
   vm.runInContext('setPointer('+angle+')',b.c);
-  const arc=b.get('capArc').d, needle=b.get('capNeedle').transform;
+  const arc=b.get('capArc').d, needle=b.get('capNeedle').style.transform;
   assert(b.get('stageBox').innerHTML.includes('stroke-linecap="butt"'));
   const touch={isPrimary:true,button:0,preventDefault:noop};
   b.get('triggerPad').onpointerdown(touch);
@@ -364,23 +393,38 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
   assert.equal(b.game.hits,hit?1:0);
   assert.equal(b.game.stability,hit?100:66);
   b.c.frame(performance.now()+30);
-  assert.equal(b.get('capNeedle').transform,needle);
+  assert.equal(b.get('capNeedle').style.transform,needle);
   assert.equal(b.get('capArc').d,arc);
   b.c.frame(performance.now()+150);
-  assert.equal(b.get('capNeedle').transform,needle);
+  assert.equal(b.get('capNeedle').style.transform,needle);
   if(hit)assert.notEqual(b.get('capArc').d,arc);
 }
 { // The plate: every layer of the arc shares one shape, the pointer stands on it, and stars and hearts follow the score.
   const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
   b.game.startCapture({enemy:{name:'test',icon:'!'},tInfo:b.D.TIERS[1]});
   for(const id of ['capArcEdge','capArcCandy'])assert.equal(b.get(id).d,b.get('capArc').d);
-  const turn=s=>+s.match(/rotate\((-?[\d.]+)/)[1];assert.equal(turn(b.get('capNeedle').transform),-turn(b.get('capFace').transform));
+  // The pointer turns on its own layer and the upright face sits on its tip.
+  const deg=+b.get('capNeedle').style.transform.match(/rotate\((-?[\d.]+)deg/)[1], [fx,fy]=b.get('capFace').style.transform.match(/-?[\d.]+/g).map(Number), r=deg*Math.PI/180;
+  assert(Math.abs(fx-146*Math.sin(r)/3.6)<.01&&Math.abs(fy-146*(1-Math.cos(r))/3.6)<.01);
   const count=(id,k)=>b.get(id).innerHTML.split('class="'+k+'"').length-1;
   assert.equal(count('capHitsTxt','got'),0);assert.equal(count('capLives','lost'),0);
   b.game.quick();assert.equal(count('capHitsTxt','got'),1);b.game.miss();assert.equal(count('capLives','lost'),1);b.game.miss();assert.equal(count('capLives','lost'),2);
   const css=fs.readFileSync('styles.css','utf8');assert(css.includes('--ring: max(190px, min(88cqw, calc(100cqh - 226px), 420px))')&&css.includes('.stage { container-type: size; }'));
 }
 console.log('Ring boundaries, frozen frame, double press passed');
+{ // Smoothness that cannot wear off: a turning pointer sets no arc and repaints nothing; only its own layers move.
+  const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
+  b.game.startCapture({enemy:{name:'test',icon:'!'},tInfo:b.D.TIERS[1]});
+  let sets=0;for(const id of ['capArc','capArcEdge','capArcCandy','capCore']){const el=b.get(id),o=el.setAttribute;el.setAttribute=function(k,v){sets++;return o.call(this,k,v)};}
+  const n0=b.get('capNeedle').style.transform,t0=performance.now();
+  for(let i=1;i<=60;i++)b.c.frame(t0+i*16);
+  assert.equal(sets,0,'arcs repainted while only the pointer turned');assert.notEqual(b.get('capNeedle').style.transform,n0);
+  const css=fs.readFileSync('styles.css','utf8');
+  assert(!/backdrop-filter/.test(css),'a backdrop blur over the live camera or diner is recomputed every frame');
+  assert(/\.ring-stage > \.cap-hand \{[^}]*will-change: transform/.test(css),'pointer layers must be composited');
+  assert(!/\.ring-stage svg \{[^}]*filter/.test(css),'a filter on the turning ring repaints it every frame');
+  console.log('Ring smoothness: 60 frames, 0 arc repaints, composited pointer, no live blur passed');
+}
 
 for(const win of [true,false]){
   const b=boot(); b.roll(.5);

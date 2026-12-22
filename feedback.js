@@ -115,6 +115,9 @@ window.BistroAudio = (() => {
       osc.stop(end);
     });
   }
+  const SHAKE = [{ transform: 'none' }, { transform: 'translate(-4px,2px)' }, { transform: 'translate(4px,-2px)' }, { transform: 'translate(-3px,-1px)' }, { transform: 'none' }];
+  const BUMP = [{ transform: 'none' }, { transform: 'translateY(2px)', offset: .25 }, { transform: 'translateY(-1px)', offset: .65 }, { transform: 'none' }];
+  let shaking = null;
   function impact(pattern, strong = false) {
     if (document.hidden) return;
     if (prefs.vibration && navigator.vibrate) {
@@ -122,6 +125,12 @@ window.BistroAudio = (() => {
     }
     if (!prefs.shake || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const app = document.getElementById('app');
+    // A script animation restarts without a forced layout of the whole page.
+    if (app.animate) {
+      shaking?.cancel();
+      shaking = app.animate(strong ? SHAKE : BUMP, strong ? { duration: 160, easing: 'linear' } : { duration: 140, easing: 'ease-out' });
+      return;
+    }
     app.classList.remove('shake', 'bump');
     void app.offsetWidth;
     app.classList.add(strong ? 'shake' : 'bump');
@@ -231,7 +240,7 @@ window.BistroAudio = (() => {
         if (id === 'vibration' && navigator.vibrate) {
           try { navigator.vibrate(input.checked ? 30 : 0); } catch {}
         }
-        if (id === 'shake' && !input.checked) document.getElementById('app').classList.remove('shake', 'bump');
+        if (id === 'shake' && !input.checked) { shaking?.cancel(); document.getElementById('app').classList.remove('shake', 'bump'); }
       };
       card.appendChild(row);
     }

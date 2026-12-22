@@ -101,11 +101,30 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   for (const [id, k] of Object.entries(A.SKILLS)) { assert(x.g.D.UTENSILS.some(u => u.id === id), id); assert(k.text(1) && k.text(2.7)); for (const on of Object.keys(A.TRIGGERS)) { b = S([[id, on]], 2); go(b, 'ssssssssss'); assert.equal(b.hp, 0); } } }
 // Loadout: only owned tools, changed at the diner or the camp, one skill once, third slot with technology.
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2); assert.equal(y.T.loadout().map(k => k.id).join(), 'torch,hands'); y.T.setSkill(0, 'quantum', 'combo3'); assert.equal(a.skills[0].id, 'torch'); y.g.state.unlockedUtensils.push('quantum');
+  y.T.setSkill(0, 'quantum', 'sharp2'); assert.equal(a.skills[0].id, 'torch', 'a tool alone is not enough: the skill must be learned on the tree'); a.tree.quantum = 1;
   y.T.setSkill(0, 'quantum', 'sharp2'); y.T.setSkill(1, 'quantum', 'combo3'); assert.equal(JSON.stringify(a.skills.map(k => k?.id ?? 0)), '["hands","quantum",0]'); y.T.setSkill(2, 'torch', 'combo3'); assert.equal(a.skills[2], null); a.camp.lv = 3; y.T.setSkill(2, 'torch', 'combo3'); assert.equal(y.T.loadout().length, 3);
   y.g.open('trip'); const html = y.get('tabTrip').innerHTML; assert(html.includes('裂隙斩') && html.includes('（需要旧时代冰柜）') && html.includes('连续精准 3 次')); y.get('drawer').cls.delete('open'); a.x = 9; y.T.setSkill(0, '', ''); assert(a.skills[0]); a.x = 0; y.T.setSkill(0, '', ''); assert.equal(a.skills[0], null);
   const n = A.normalize({ ...JSON.parse(JSON.stringify(a)), skills: [{ id: 'gone', on: 'combo3' }, { id: 'torch', on: 'x' }] }); assert.equal(n.skills.filter(Boolean).length, 0); delete n.skills; assert.equal(A.normalize(n).skills[0].id, 'torch', 'older saves start with two skills');
   // On screen: a skill set off by precise presses, shown with the foe's health.
   Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ id: 'torch', on: 'sharp2' }, null, null] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 62); assert(y.get('capSkills').innerHTML.includes('fired')); }
+// Skill tree: the skill above first, then the tool, then points; ranks add power; old saves keep what they could use.
+{ const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2);
+  assert.equal(JSON.stringify(a.tree), '{"torch":1,"hands":1}'); assert.equal(A.pointsLeft(a), 0);
+  assert(T.blocked('mortar').includes('烟雾扰敌'), 'a skill opens below the one above it');
+  assert(T.blocked('boil_pot').includes('需要厨具'));
+  y.g.state.unlockedUtensils.push('boil_pot'); assert(T.blocked('boil_pot').includes('技能点不够'));
+  a.bxp = 9; assert.equal(A.pointsLeft(a), 1); assert.equal(T.learn('boil_pot'), false, 'row 2 costs 2 points');
+  a.bxp = 10; assert(T.learn('boil_pot')); assert.equal(a.tree.boil_pot, 1); assert.equal(A.pointsLeft(a), 0);
+  a.bxp = 10 + 5 * 2; assert(T.learn('torch')); assert(T.learn('torch')); assert.equal(a.tree.torch, 3); assert.equal(T.blocked('torch'), '已满级'); assert.equal(T.learn('torch'), false);
+  assert.equal(T.loadout().find(k => k.id === 'torch').rank, 3);
+  const hit3 = rank => { const b = A.battle(9, [{ id: 'torch', on: 'combo3', rank }]); [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
+  assert.equal(hit3(3) - hit3(1), 10, 'rank 3 torch: 20 x 1.5 = 30 damage instead of 20');
+  y.g.open('trip'); const html = y.get('tabTrip').innerHTML; assert(html.includes('skill-tree') && html.includes('data-node="quantum"') && html.includes('技能树'));
+  const old = A.grow(A.normalize({ seed: 7, skills: [] }), ['torch', 'hands', 'mortar']);
+  assert.equal(JSON.stringify(old.tree), '{"torch":1,"hands":1,"mortar":1,"smoker":1}'); assert.equal(A.pointsLeft(old), 0, 'what an old save could use is free');
+  const kept = A.grow(A.normalize(JSON.parse(JSON.stringify(old))), []); assert.equal(JSON.stringify(kept.tree), JSON.stringify(old.tree), 'loading twice changes nothing');
+  // Field gear counts in map battles: the weapon adds damage, the armour starts with saved misses.
+  const g = A.battle(9, [], { weapon: 2, armor: 3 }); g.press(true, false); assert.equal(g.max - g.hp, 16); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
 // A tap on the upper part of a tall thing means that thing; open ground stays open ground.
 { const y = boot(); y.g.mode('map'); y.run(2); y.T.w.thing = (i, j) => !i && !j ? { kind: 'home' } : null; Object.assign(y.adv, { x: 0, y: 1 }); const at = (i, j) => y.T.pickCell(i, j).join(); assert.equal(at(.5, -.2), '0,0'); assert.equal(at(.5, -.7), '0,-1'); assert.equal(at(2.5, .5), '2,0');
   y.adv.y = 2; y.T.pitch(); y.get('advKey0').onclick(); y.T.tap(0, 2); assert(y.T.card.title.startsWith('营地')); }

@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.14</title>
+  <title>废土次元餐厅 · PWA v13.15</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.14" />
+  <link rel="stylesheet" href="./styles.css?v=13.15" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -145,6 +145,7 @@
         <div class="drawer-scroll" id="tabBag">
           <div class="bag-tools">
             <button class="pill-btn on" id="btnAutoSort">自动整理</button>
+            <button class="pill-btn amber" id="btnField">🔧 制作</button>
             <button class="pill-btn danger" id="btnClearAll">清空</button>
           </div>
           <div class="filter-bar" id="bagFilter"></div>
@@ -159,6 +160,7 @@
           </div>
           <div class="bag-map" id="bagMap"><div class="bag-fill" id="bagFill"></div><div class="bag-thumb" id="bagThumb"></div></div>
           <div class="filter-note" id="bagNote"></div>
+          <div id="fieldPanel"></div>
         </div>
 
         <!-- TAB 2: Restaurant Management -->
@@ -352,17 +354,17 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.14"></script>
-  <script src="./i18n.js?v=13.14"></script>
-  <script src="./data.js?v=13.14"></script>
-  <script src="./items-extra.js?v=13.14"></script>
-  <script src="./recipes-ur.js?v=13.14"></script>
-  <script src="./iso-scene.js?v=13.14"></script>
-  <script src="./feedback.js?v=13.14"></script>
-  <script src="./adventure.js?v=13.14"></script>
-  <script type="module" src="./cloud-sync.js?v=13.14"></script>
-  <script src="./app.js?v=13.14"></script>
-  <script src="./social.js?v=13.14"></script>
-  <script src="./help.js?v=13.14"></script>
+  <script src="./lang-en.js?v=13.15"></script>
+  <script src="./i18n.js?v=13.15"></script>
+  <script src="./data.js?v=13.15"></script>
+  <script src="./items-extra.js?v=13.15"></script>
+  <script src="./recipes-ur.js?v=13.15"></script>
+  <script src="./iso-scene.js?v=13.15"></script>
+  <script src="./feedback.js?v=13.15"></script>
+  <script src="./adventure.js?v=13.15"></script>
+  <script type="module" src="./cloud-sync.js?v=13.15"></script>
+  <script src="./app.js?v=13.15"></script>
+  <script src="./social.js?v=13.15"></script>
+  <script src="./help.js?v=13.15"></script>
 </body>
 </html>
