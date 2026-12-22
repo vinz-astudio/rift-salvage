@@ -1128,7 +1128,10 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   overflow-y: auto;
 }
 .settle-card { display: flex; flex-direction: column; gap: 10px; }
-.settle-card .settle-foot { order: 99; }
+/* Card at the top, confirm right under the title: the attack key was at the bottom a moment ago. */
+#app.ar-settling .stage-box { margin-block: 0 auto; }
+.loot-card .loot-head { order: -2; }
+.loot-card .loot-actions { order: -1; }
 .loot-actions .pill-btn { width: 100%; }
 
 .boss-look-grid {
@@ -1335,6 +1338,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .adv-pic .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 .mission-view:has(.adv-card:not([hidden])) #missions { opacity:.25; }
 .mission-view .adv-card { bottom:50%; transform:translate(-50%,50%); }
+/* After a ring: card at the top, buttons right under the title, clear of the attack keys. */
+.adv-view .adv-card.settle-top { top:8px; bottom:auto; max-height:calc(100% - 16px); transform:translateX(-50%); }
+.adv-card.settle-top .exp-actions { margin-top:8px; }
 .adv-stage:has(.arena) { background:#212030; padding:8px 10px 12px; }
 .adv-stage:has(.arena) #advStage { margin-block:auto 0; }
 .arena-scene { position:absolute; inset:0; display:flex; justify-content:center; overflow:hidden; pointer-events:none;
