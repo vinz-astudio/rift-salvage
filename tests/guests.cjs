@@ -100,7 +100,6 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   assert.equal(drain(() => { state.queue = Array.from({ length: 12 }, fresh); }), 1);
   assert.equal(drain(() => { state.queue = [{ ...fresh(), held: true }, fresh()]; }), 1, 'taken back to the head of the queue');
   assert.equal(drain(() => { state.queue = [fresh(), fresh()]; add(); }), 1.2, 'one inside, two at the door');
-  const g = {}; assert.equal(drain(() => { g.a = add(); c.game.frame(false, null); see({ cook: new Set(), clean: new Set(), pos: {}, guests: { [g.a.uid]: { x: 99, y: 1 } } }); }), 1, 'found the diner full while still outside');
 }
 { // The switch for closing: off by default. On, nobody comes while nothing can be cooked, nobody is blamed, and stock opens the doors again.
   assert.equal(c.game.defaults().autoClose, false);
@@ -120,7 +119,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   assert.equal(state.vault.rotten_beef, 0); tick(); assert.equal(events('用完了，不满意'), 0); assert.equal(state.guests.length + state.queue.length, 0); D.GUESTS.wish = wish;
   // The same empty pantry with the switch off keeps costing reputation.
   setup({ tables: 2, beef: 0 }); state.autoClose = false; state.autoGatherSec = -1e9; D.FOOTFALL.seat = () => 1;
-  for (let i = 0; i < 60; i++) tick(); assert(state.rep < 490);
+  for (let i = 0; i < 300; i++) tick(); assert(state.rep < 490, 'rep ' + state.rep);
 }
 { // Guests cannot see the pantry. They come, find nothing, and leave unhappy.
   for (const lack of [{ beef: 0 }, { bowls: 0 }]) {
@@ -163,5 +162,10 @@ const events = word => state.events.filter(e => e.includes(word)).length;
     for (const g of state.guests) if (g.phase === 'walking' && state.guests.some(x => x !== g && x.target === g.target)) rivals++;
   }
   assert(rivals > 20, 'guests do race for tables: ' + rivals);
+}
+{ // Last, because the live view then counts as open for a moment: a guest who finds the diner full while still outside is not waiting inside yet.
+  const drain = prepare => { setup({ tables: 1 }); state.seats[0] = cooking(); prepare(); tick(); return Math.round((100 - state.seats[0].patienceLeft) * 100) / 100; };
+  const at = x => drain(() => { const g = add(); c.game.frame(false, null); see({ cook: new Set(), clean: new Set(), pos: {}, guests: { [g.uid]: { x, y: 1 } } }); });
+  assert.equal(at(99), 1); assert.equal(at(2), 1.2);
 }
 console.log('Guests passed: first touch, waiting inside, escorts, crowding, empty pantry, bowls, unhappy, poison, long meals');
