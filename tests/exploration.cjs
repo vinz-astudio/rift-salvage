@@ -105,6 +105,8 @@ get('scanGo').onclick();
 assert.equal(s.gold,0);
 roll(.46);g.enterRiftHole(g.holes[0].id);roll(0);assert.equal(g.candidates.length,0);
 assert(get('scanBar').hidden);
+s.cruiseActive=true;get('btnModeAR').onclick();          // an attack belongs to a cruise: a save without one drops it
+{const f=JSON.parse(db.rift_bistro_v7);db.rift_bistro_v7=JSON.stringify({...f,cruiseActive:true});}
 assert(boot().get('stageBox').innerHTML.includes('迎战'));
 get('mainScanPad').onclick();
 get('flee').onclick();

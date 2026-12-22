@@ -2258,5 +2258,14 @@ window.RIFT_EN = {
   "这道菜已经下架": "This dish is no longer on the menu",
   "<br>战斗经验 +{0}": "<br>Combat XP +{0}",
   " · 评级 {0}": " · Rank {0}",
-  "<h3 class=\"trip-head\">技能树 · 战斗 Lv.{0} · 剩 {1} 点</h3>\n        <div class=\"xp-bar-track\"><div class=\"xp-bar-fill\" style=\"width:{2}%\"></div></div>\n        <p class=\"exp-note\">战斗积累经验升级（当前 {3}/{4}，每升 1 级得 1 技能点）。S/SS 评级挑战首领掉落随机词条装备。</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>": "<h3 class=\"trip-head\">Skill Tree · Combat Lv.{0} · {1} Pt left</h3>\n        <div class=\"xp-bar-track\"><div class=\"xp-bar-fill\" style=\"width:{2}%\"></div></div>\n        <p class=\"exp-note\">Earn combat XP to level up ({3}/{4} to next level, +1 Skill Pt/Lv). S/SS Boss wins drop random-affix gear.</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>"
+  "<h3 class=\"trip-head\">技能树 · 战斗 Lv.{0} · 剩 {1} 点</h3>\n        <div class=\"xp-bar-track\"><div class=\"xp-bar-fill\" style=\"width:{2}%\"></div></div>\n        <p class=\"exp-note\">战斗积累经验升级（当前 {3}/{4}，每升 1 级得 1 技能点）。S/SS 评级挑战首领掉落随机词条装备。</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>": "<h3 class=\"trip-head\">Skill Tree · Combat Lv.{0} · {1} Pt left</h3>\n        <div class=\"xp-bar-track\"><div class=\"xp-bar-fill\" style=\"width:{2}%\"></div></div>\n        <p class=\"exp-note\">Earn combat XP to level up ({3}/{4} to next level, +1 Skill Pt/Lv). S/SS Boss wins drop random-affix gear.</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>",
+  "🌟 已补回 UR 菜谱：{0}。在「菜单定价」里可以上架": "🌟 UR recipe restored: {0}. Put it on sale under Menu",
+  "⚠️ 金币不够，拖欠过 {0} 的日薪，忠诚下降": "⚠️ Not enough gold: wages of {0} went unpaid, loyalty dropped",
+  "{0} 步 (Lv.{1})": "{0} steps (Lv.{1})",
+  "进入烹饪实验室 · Step 1/{0}": "Enter the Lab · Step 1/{0}",
+  "已用掉的 {0} 份材料不会退回。3 秒内再点一次「重新设定」": "The {0} materials already used are not returned. Tap Reset again within 3 seconds",
+  "解雇后签约费不退。3 秒内再点一次「解雇」，让 {0} 离开": "The signing fee is not refunded. Tap Fire again within 3 seconds to let {0} go",
+  "其余战利品已存入收纳箱": "The rest of the loot is in the Storage box",
+  "其余战利品已存入仓库": "The rest of the loot is in the Vault",
+  "装备满 60 件，已拆解品质最低的 {0}，得到 {1}": "Gear bag full (60): salvaged the lowest quality, {0}, for {1}"
 };
