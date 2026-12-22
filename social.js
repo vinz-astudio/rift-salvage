@@ -41,7 +41,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const u = user(); if (!u) return null;
     const st = G.state, w = st.walls || {}, f = st.front || {};
     const menu = G.activeDishes().slice(0, 12).map(d => ({
-      id: String(d.id), name: clip(d.name, 24), price: Math.max(1, Number(st.menu[d.id]?.price) || 20), recipe: d
+      id: String(d.id), name: clip(d.name, 24), price: D.getMenuPrice(d, st.menu[d.id], st.rep), recipe: d
     }));
     const body = {
       floor: st.floor, floorStyle: st.floorStyle || 'checker', bossSprite: st.bossSprite ?? 8, layout: st.layout, posts: st.posts,
@@ -86,7 +86,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       .map((e, i) => ({ uid: 'vs' + i, role: e.role, onDuty: !!e.onDuty, spriteId: int(e.spriteId, 0, 15) || 5 }));
     const menu = (Array.isArray(body.menu) ? body.menu : []).slice(0, 12).map(m => {
       const recipe = readRecipe(m?.recipe);
-      return recipe && { id: clip(m.id, 24), name: clip(m.name, 24) || recipe.name, price: int(m.price, 1, 99999), recipe };
+      return recipe && { id: clip(m.id, 24), name: clip(m.name, 24) || recipe.name, price: D.getMenuPrice(recipe, m, int(doc.rep, 0, 1e9)), recipe };
     }).filter(Boolean);
     const uid = String(doc.uid || doc.id || '');
     if (!uid) return null;
@@ -151,20 +151,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const unread = tab => S().mail.filter(m => (!tab || m.tab === tab) && !m.read).length;
 
   // ---- Order limits: the sender's client is not trusted, so the diner checks every payment itself ----
-  const DAY = 86400000;
+  const DAY = 86400000, dayOf = ms => Math.floor((ms + R.dayShift) / DAY);
+  const ordersLeft = uid => Math.max(0, R.ordersPerDay - (S().ordered?.[uid + ':' + dayOf(Date.now())] || 0));
   // Counts one more order for this player on that day. False once the day is full.
   function countOrder(book, uid, at = Date.now()) {
-    const s = S(), today = Math.floor(Date.now() / DAY), oldest = today - R.payBackDays;
+    const s = S(), today = dayOf(Date.now()), oldest = today - R.payBackDays;
     const days = s[book] && typeof s[book] === 'object' ? s[book] : (s[book] = {});
     for (const k of Object.keys(days)) if (!(Number(k.split(':').pop()) >= oldest)) delete days[k];
-    const key = uid + ':' + Math.max(oldest, Math.min(today, Math.floor(at / DAY)));
+    const key = uid + ':' + Math.max(oldest, Math.min(today, dayOf(at)));
     if ((days[key] || 0) >= R.ordersPerDay) return false;
     days[key] = (days[key] || 0) + 1;
     return true;
   }
-  // Never more than the highest price the game lets us ask for a dish we really have.
+  // Never more than our own price for a dish we really have.
   function payFor(dish, amount) {
-    const most = G.state.dishes.filter(d => clip(clip(d.name, 24), 24) === dish).reduce((m, d) => Math.max(m, D.getDishMaxPrice(d)), 0);
+    const st = G.state, most = st.dishes.filter(d => clip(clip(d.name, 24), 24) === dish).reduce((m, d) => Math.max(m, st.menu[d.id] ? D.getMenuPrice(d, st.menu[d.id], st.rep) : 0), 0);
     return Math.min(int(amount, 0, 99999), most);
   }
 
@@ -175,7 +176,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!m || !m.id || s.seen.includes(m.id) || typeof m.from !== 'string') continue;
       s.seen.push(m.id);
       const who = { uid: m.from, code: clip(m.fromCode, 8) || codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24);
-      const at = Number(m.at) || Date.now();
+      // Mail sent before our last look was collected then, so an older date is false and must not open another day.
+      const at = Math.max(Number(m.at) || Date.now(), s.polled || 0);
       if (m.type === 'order') {
         const pay = payFor(dish, m.amount);
         if (!pay || !countOrder('paid', who.uid, at)) continue;
@@ -212,9 +214,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!signedIn() || polling) return;
     polling = true;
     try {
-      const list = await api().inbox();
+      const asked = Date.now() - 600000, list = await api().inbox();   // ten minutes for clocks that differ
+      if (list.length) receive(list);
+      if (list.length < 100) S().polled = asked;          // a full page may leave older mail behind
       if (list.length) {
-        receive(list);
         G.save(); G.hud();
         await api().dropInbox(list.map(m => m.id));
         if ($('socialModal').classList.contains('open')) render();
@@ -306,15 +309,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
     return mine;
   }
+  let ordering = false;
   async function order(dish) {
+    if (ordering) return;                                  // two quick taps must not pass the daily limit
+    ordering = true;
+    try { await placeOrder(dish); } finally { ordering = false; }
+  }
+  async function placeOrder(dish) {
     const shop = visiting;
     if (!shop || !signedIn()) return;
     if (G.state.gold < dish.price) { G.toast(_t('金币不够')); return; }
-    const today = shop.uid + ':' + Math.floor(Date.now() / DAY);
-    if ((S().ordered?.[today] || 0) >= R.ordersPerDay) { G.toast(_t`今天在这家店点了 ${R.ordersPerDay} 次，明天再来吧`); return; }
+    if (!ordersLeft(shop.uid)) { G.toast(_t`今天在这家店点了 ${R.ordersPerDay} 次，明天再来吧`); return; }
     const btn = document.querySelector(`[data-order="${CSS.escape(dish.id)}"]`);
     if (btn) btn.disabled = true;
     try {
+      // The card may be old: pay the price of now, and never more than the player saw.
+      const fresh = readShop(await api().shop(shop.uid)), now = fresh?.menu.find(d => d.id === dish.id);
+      if (visiting !== shop) return;
+      if (fresh) { shop.menu = fresh.menu; shop.rep = fresh.rep; }
+      if (!now || now.price > dish.price) {
+        G.toast(now ? _t`「${now.name}」现在卖 ${now.price} 金币，请再确认` : _t('这道菜已经下架')); renderView(); return;
+      }
+      dish = now;
       await send(shop.uid, { type: 'order', dish: dish.name, amount: dish.price });
     } catch (err) { G.toast(_t('点餐失败：') + (err?.message || _t('请稍后重试'))); if (btn) btn.disabled = false; return; }
     G.state.gold -= dish.price;
@@ -479,10 +495,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('reviewSkip').onclick = () => sendReview('');
       return;
     }
-    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.state.gold}。同一道菜吃得够多，有机会领悟它的菜谱。</div>` + shop.menu.map(d => {
+    const left = ordersLeft(shop.uid);
+    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.state.gold}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map(d => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
       return _t`<div class="friend-card"><div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
-        <button class="pill-btn ok" data-order="${esc(d.id)}" ${G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
+        <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
     }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     document.querySelectorAll('[data-order]').forEach(b => b.onclick = () => order(shop.menu.find(d => d.id === b.dataset.order)));
   }

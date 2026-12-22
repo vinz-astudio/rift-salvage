@@ -61,6 +61,18 @@ for (const [typed, saved] of [[max + 500, max], [max, max], [7, 7], ['', 1]]) {
   assert.equal(state.menu[1].price, saved);
 }
 assert(html.includes('最高 ' + max));
+// Low reputation lowers the limit. The price the owner set is kept and comes back with the reputation.
+const button = { dataset: { priceTop: '1' } }, rich = { ...dish, edibleStars: 5, steps: 5 };
+get('restMenuPane').querySelectorAll = sel => sel === '[data-price-dish]' ? [field] : sel === '[data-price-top]' ? [button] : [];
+state.dishes = [rich]; state.menu[1].price = 1; renderRestaurantMenu();
+button.onclick(); const full = D.getDishMaxPrice(rich);
+assert.equal(state.menu[1].price, full, 'one tap sets the highest price');
+state.rep = 10; const low = D.getMaxAcceptablePrice(10); assert(low < full);
+assert.equal(D.getMenuPrice(rich, state.menu[1], 10), low); assert.equal(D.getMenuPrice(rich, state.menu[1], 9999), full);
+renderRestaurantMenu(); assert(html.includes(`value="${low}"`) && html.includes('名声不足'));
+field.value = full; field.onchange(); assert.equal(state.menu[1].price, low, 'typing cannot pass the reputation limit');
+state.menu[1].price = 1; button.onclick(); assert.equal(state.menu[1].price, low);
+state.dishes = [dish]; state.rep = 9999;
 const old = normalizeExplore({ dishes: [dish, ur], menu: { 1: { active: true, price: 5000 }, ur: { active: false, price: 9 } } });
 assert.equal(old.menu[1].price, max);
 assert.equal(old.menu[1].active, true);
