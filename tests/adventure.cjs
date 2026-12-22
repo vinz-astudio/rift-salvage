@@ -341,7 +341,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); click('farmGo'); assert.equal(stock.mutant_wagyu, 0); assert.equal(y.g.state.farm[3].end - now, 20 * 60000);
   click('plot4'); click('farmTab-meat'); assert(y.get('farmActions').innerHTML.includes('缺种源'));
   click('grow-mutant_wagyu'); click('farmGo'); assert.equal(y.g.state.farm.length, 4, 'no sample left'); click('closeFarm');
-  // Every material can be grown. tests/farm.cjs plays it through.
+  // tests/farm.cjs plays the factory through.
   assert.equal(plan('nothing'), null);
   now += 21 * 60000;
   const z = boot({ ...y.db }); z.get('btnFarm').onclick(); z.get('plot1').onclick();

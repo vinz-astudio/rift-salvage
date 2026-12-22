@@ -22,6 +22,7 @@
     { "file": "social-icons.png", "cols": 3, "rows": 1, "cell": 96, "key": "magenta" },
     { "file": "growth.webp", "size": [1254, 1254] },
     { "file": "tanks.webp", "size": [600, 200] },
-    { "file": "greenhouse.webp", "size": [1024, 1536] }
+    { "file": "greenhouse.webp", "size": [1024, 1536] },
+    { "file": "hall.webp", "size": [1024, 560] }
   ]
 }

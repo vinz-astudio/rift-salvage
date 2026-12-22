@@ -7,10 +7,11 @@ function boot() {
   const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
-  vm.runInContext('Date.now = () => wall()', c);
+  let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, upgrade: upgradeFarm };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, get };
@@ -18,67 +19,135 @@ function boot() {
 const J = x => JSON.parse(JSON.stringify(x));
 const probe = boot(), { D } = probe, ALL = Object.keys(D.ITEMS), F = D.FARM;
 
-// Every material has a plan, and better ones take longer, give no more, and need a better factory.
-for (const id of ALL) { const p = D.growPlan(id); assert(p, id); assert(p.count > p.seed, id + ' pays back its sample'); assert(p.lv <= F.levels.length, id); }
+const FOOD = ALL.filter(id => D.growPlan(id)), REST = ALL.filter(id => !D.growPlan(id)), it = id => D.ITEMS[id], has = (s, o) => Object.entries(o).every(([id, n]) => (s.vault[id] || 0) >= n);
+
+// All food is grown; parts and spoiled seasonings come from swap orders. Better food takes longer and needs a better factory.
+for (const id of FOOD) { const p = D.growPlan(id); assert(p.count > p.seed, id + ' pays back its sample'); assert(p.lv <= F.levels.length, id); }
+for (const id of REST) assert(it(id).cat === 'junk' || it(id).cat === 'season' && it(id).pollution > 30, id);
 for (let t = 1; t < F.byTier.length; t++) { const a = F.byTier[t - 1], b = F.byTier[t]; assert(b.minutes > a.minutes && b.count <= a.count && b.feed >= a.feed && b.lv >= a.lv, 'tier ' + t); }
 assert.equal(D.growPlan('rotten_beef__up'), null, 'evolved finds come from scanning only');
-// Every part of an upgrade can be grown one level earlier.
-F.levels.forEach((l, i) => { for (const id in l.cost) assert(D.growPlan(id).lv <= i, id + ' for Lv.' + (i + 1)); });
+// The workshop makes everything above blue from food one tier below, so its first sample never needs a rift.
+assert.deepEqual(J(FOOD.filter(id => it(id).tier > F.startTier).sort()), Object.keys(D.FARM_RECIPES).sort());
+for (const [id, [main, extra]] of Object.entries(D.FARM_RECIPES)) {
+  assert(D.growPlan(main) && D.growPlan(extra) && main !== extra, id); assert.equal(it(main).tier, it(id).tier - 1, id); assert.equal(it(main).cat, it(id).cat, id); assert(it(extra).tier < it(id).tier, id);
+}
+// Whatever costs parts takes parts a swap order can bring.
+for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.cost) assert(REST.includes(id) && it(id).tier <= 3, id);
 
 // Starters.
-{ const g = boot(), s = g.state; g.mode('farm'); s.farmLv = 5; s.dishes = []; s.discoveredItems = ['rotten_beef'];
+{ const g = boot(), s = g.state; g.mode('farm'); s.farmLv = 5; s.dishes = []; s.swaps.list = []; s.discoveredItems = ['rotten_beef'];
   s.vault = { rotten_beef: 2, mutant_rat: 9 };
   assert.deepEqual(J(g.needs('rotten_beef')), { block: '', seed: 0, parents: {}, feed: { mutant_rat: 1 } }, 'a known grey food needs feed only');
   assert.deepEqual(J(g.needs('jerky_beef')).parents, { mutant_rat: 3 }, 'an unseen cyan food starts from three grey ones');
   assert(g.needs('monster_loin').block, 'blue does not start from grey'); assert(g.needs('glow_shrimp').block, 'nor from another kind');
   s.vault = { mutant_rat: 3 }; assert(g.needs('jerky_beef').block, 'one piece is never used twice'); s.vault.mutant_rat = 4; assert.equal(g.needs('jerky_beef').block, '');
-  s.vault = { ember_heart: 1, mutant_rat: 9, pure_wagyu: 9 }; assert.deepEqual(J(g.needs('ember_heart')), { block: '', seed: 1, parents: {}, feed: { mutant_rat: 6 } }, 'a sample saves the gold ones');
-  s.vault.ember_heart = 0; assert.deepEqual(J(g.needs('ember_heart')).parents, { pure_wagyu: 3 });
+  s.vault = { mutant_rat: 9, pure_wagyu: 9 }; assert(g.needs('ember_heart').block, 'red starts from a sample only');
+  s.vault.ember_heart = 1; assert.deepEqual(J(g.needs('ember_heart')), { block: '', seed: 1, parents: {}, feed: { mutant_rat: 6 } });
+  g.work(1, 'ember_heart'); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 240 * 60000);
+  assert.match(g.get('farmPlots').innerHTML, /4:00:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 2);
   // Food of the menu is not used as a starter.
-  s.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { pure_wagyu: 1 } }]; s.menu = { 1: { active: true, price: 9 } }; assert(g.needs('ember_heart').block);
-  s.dishes = []; g.work(1, 'ember_heart'); assert.equal(s.vault.pure_wagyu, 6); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 180 * 60000);
-  assert.match(g.get('farmPlots').innerHTML, /3:00:00/); now += 181 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 2); assert(s.discoveredItems.includes('ember_heart'));
-  // The wire that pays for a repair cannot be a starter as well.
-  s.vault = { scrap_wire: 3, mutant_rat: 9 }; s.discoveredItems = ['scrap_wire']; g.work(2, 'guitar_case'); assert.equal(s.vault.scrap_wire, 3, 'refused and refunded'); assert.equal(s.farm.length, 2);
+  s.vault = { jerky_beef: 9, mutant_rat: 9 }; assert.equal(g.needs('monster_loin').block, '');
+  s.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { jerky_beef: 1 } }]; s.menu = { 1: { active: true, price: 9 } }; assert(g.needs('monster_loin').block); s.dishes = [];
+  // Several batches in one go: grey and cyan only, the same feed and time per batch.
+  s.vault = { mutant_rat: 20, monster_loin: 5 }; g.work(1, 'rotten_beef', 10); assert.equal(s.vault.mutant_rat, 10); assert.equal(s.farm[1].end - now, 25 * 60000);
+  now += 26 * 60000; g.work(1, 'collect'); assert.equal(s.vault.rotten_beef, 60); g.work(1, 'monster_loin', 10); assert.equal(s.farm[1].end, 0, 'blue is planted one batch at a time');
 }
 
-// A farm-only player from a new save. `hours`: when the factory is visited each day.
-function farmOnly(hours, limit = 200) {
-  const g = boot(), s = g.state, start = now = 1.8e12 - 1.8e12 % 864e5, seen = {}; g.mode('farm');
-  const it = id => D.ITEMS[id], stock = (cat, t) => ALL.filter(k => it(k).cat === cat && it(k).tier === t).reduce((n, k) => n + (s.vault[k] || 0), 0);
-  const can = id => D.growPlan(id).lv <= s.farmLv && !g.needs(id).block, kind = (cat, t) => ALL.filter(k => it(k).cat === cat && it(k).tier === t);
-  const coming = id => s.farm.reduce((n, p) => n + (p.end && p.id === id ? p.n : 0), 0), left = () => ALL.filter(id => !s.discoveredItems.includes(id) && !coming(id));
-  // What to plant to get closer to `id`: itself, or enough of the tier below it, all the way down.
+// The diner's order: what an hour of lost orders was short of. Nothing is paid, unfinished ones are withdrawn.
+{ const g = boot(), s = g.state, hour = 36e5; now = Math.ceil(now / hour) * hour; const m = Math.floor(now / 60000); g.mode('farm');
+  const dish = { id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { rotten_beef: 2, blue_corn: 1 } };
+  s.vault = { blue_corn: 9 }; for (let i = 0; i < 6; i++) g.lose([dish]);
+  assert.deepEqual(J(s.farmLost), { rotten_beef: 12 }, 'only what was missing'); s.vault.rotten_beef = 2;
+  for (let i = 1; i < 60; i++) g.minute(m + i); assert.equal(s.farmOrder, null, 'not before the hour ends');
+  g.minute(m + 60); assert.deepEqual(J(s.farmOrder), { need: { rotten_beef: 10 }, got: {} }); assert.deepEqual(J(s.farmLost), {});
+  const gold = s.gold; s.farm[0] = { id: 'rotten_beef', end: 1, n: 6, ms: 1 }; g.work(0, 'collect');
+  assert.equal(s.farmOrder.got.rotten_beef, 6); assert.equal(s.vault.rotten_beef, 8); assert.equal(s.gold, gold, 'no reward');
+  s.vault = {}; g.lose([{ ...dish, materials: { neon_eel: 3 } }]); g.minute(m + 120); assert.deepEqual(J(s.farmOrder), { need: { neon_eel: 3 }, got: {} }, 'the old order gives way to the new one');
+  g.minute(m + 180); assert.equal(s.farmOrder, null);
+  // Thousands of guests can leave hungry in an hour; the order stays within what the tables could serve.
+  s.vault = {}; for (let i = 0; i < 5000; i++) g.lose([dish]); g.minute(m + 240); const full = g.tables() * 3600 / D.FOOTFALL.visitSec;
+  assert.deepEqual(J(s.farmOrder.need), { rotten_beef: Math.ceil(2 * full), blue_corn: Math.ceil(full) });
+}
+
+// Swap orders: grown food for what cannot be grown. They stay until done, and can be changed.
+{ const g = boot(), s = g.state; g.mode('farm'); const list = () => s.swaps.list;
+  assert.equal(list().length, F.swap.base + 1);
+  for (let i = 0; i < 300; i++) { s.farmLv = 1 + i % 5; g.reroll(0); const o = list()[0]; assert(Object.keys(o.ask).every(id => D.growPlan(id)) && Object.keys(o.get).every(id => REST.includes(id)), JSON.stringify(o)); assert(Object.values(o.ask).every(n => n >= 1 && n <= 14)); }
+  s.farmLv = 1; const [first, second] = J(list()); s.vault = {}; g.swap(0); assert(!list()[0].done, 'nothing for nothing');
+  s.vault = { ...first.ask }; g.swap(0); assert(list()[0].done && has(s, first.get)); assert(Object.keys(first.ask).every(id => !s.vault[id])); const got = J(s.vault); g.swap(0); assert.deepEqual(J(s.vault), got, 'once only');
+  now += 864e5 * 3; g.swapDay(); assert.equal(list().length, F.swap.base + 1); assert.deepEqual(J(list()[0]), second, 'open orders never expire'); assert(list().every(o => !o.done));
+}
+
+// Halls, machines and robots; all of it survives a reload, and broken saves are repaired.
+{ const g = boot(), s = g.state; g.mode('farm'); s.gold = 1e6; for (const id of REST) s.vault[id] = 99;
+  g.hall(); assert.equal(s.farmHalls, 0, 'locked at level 1'); s.farmLv = 3; g.hall(); assert.equal(s.farmHalls, 1); assert.equal(s.makers.length, 2); assert.equal(s.gold, 1e6 - 2000);
+  g.hall(); assert.equal(s.farmHalls, 1, 'the first six plots come first');
+  while (s.farm.length < 6) s.farm.push({ id: 'blue_corn', end: 0 }); g.hall(); assert.equal(s.farmHalls, 2); assert.equal(s.farm.length, 10); assert.equal(g.plots(), 10); g.work(9, 'blue_corn'); assert(s.farm[9].end > now);
+  s.farmLv = 3; Object.assign(s.vault, { mutant_wagyu: 3, z_herb_salt: 1 }); g.make(0, 'pure_wagyu'); assert(!s.makers[0].end, 'both ingredients are needed');
+  s.vault.z_herb_salt = 2; g.make(0, 'pure_wagyu'); assert(s.makers[0].end > now); assert.equal(s.vault.mutant_wagyu, 0); const back = J(s);
+  g.normalize(back); assert.deepEqual(J([back.farm, back.makers, back.farmHalls]), J([s.farm, s.makers, s.farmHalls]));
+  const bad = { ...J(s), farmHalls: 99, farmHelpers: -4, makers: 'x', farmOrder: { need: { gone: 4 } }, swaps: { list: [null, { ask: { gone: 1 } }] }, farm: [{ id: 'rust_plate', end: 5, n: 1, ms: 1 }] }; g.normalize(bad);
+  assert.equal(bad.farmHalls, F.halls.length); assert.equal(bad.farmHelpers, 0); assert.deepEqual(J(bad.makers), []); assert.equal(bad.farmOrder, null); assert.deepEqual(J(bad.swaps.list), []); assert.equal(bad.farm[0].id, 'blue_corn');
+  now += 36e5; g.make(0, 'collect'); assert.equal(s.vault.pure_wagyu, 2); g.work(0, 'collect'); g.work(1, 'collect'); g.work(9, 'collect');
+  // One robot, two plots. It works from minute to minute, orders first, and stops at a full shelf.
+  g.robot(0, true); assert(!s.farm[0].auto, 'nobody hired yet'); g.hire(); s.farm[0].id = s.farm[1].id = 'neon_eel'; s.farm[2].id = 'blue_corn'; g.robot(0, true); g.robot(1, true); g.robot(2, true); assert.deepEqual(J(s.farm.map(p => !!p.auto)).filter(Boolean).length, 2);
+  s.vault = { mutant_rat: 500, rotten_beef: 1 }; s.discoveredItems.push('rotten_beef'); s.farmOrder = { need: { rotten_beef: 12 }, got: {} };
+  const t0 = Math.floor(now / 60000); for (let i = 1; i <= 240; i++) g.minute(t0 + i);
+  assert(s.vault.rotten_beef >= 12, 'the order first'); assert(s.vault.neon_eel > 100, 'then the crop it was given: ' + s.vault.neon_eel);
+  s.vault.neon_eel = s.vault.blue_corn = 500; now = (t0 + 260) * 60000; g.robots(now); g.robots(now); assert(!s.farm[0].end, 'a full shelf gives them a rest');
+}
+
+// A farm-only player from a new save: never explores, fights or buys. `hours`: when the factory is visited each day.
+// The diner next door brings in some gold, which only halls need.
+function farmOnly(hours, limit = 150, gold = 3000) {
+  const g = boot(), s = g.state, start = now = 1.8e12 - 1.8e12 % 864e5, seen = {}; g.mode('farm'); s.gold = 0;
+  const coming = id => [...s.farm, ...s.makers].reduce((n, p) => n + (p.end && p.id === id ? p.n : 0), 0), stock = id => (s.vault[id] || 0) + coming(id);
+  const left = list => list.filter(id => !s.discoveredItems.includes(id) && !coming(id)), open = id => D.growPlan(id).lv <= s.farmLv;
+  // What to start to get closer to `id`: itself, or what it is made of, all the way down.
   function towards(id, depth = 0) {
-    const { cat, tier } = it(id);
-    if (D.growPlan(id).lv > s.farmLv || depth > 5) return null;
-    if (can(id)) return id;
-    const below = kind(cat, Math.max(0, tier - 1)).filter(k => k !== id).sort((a, b) => (s.vault[b] || 0) - (s.vault[a] || 0));
+    if (!open(id) || depth > 7) return null;
+    if (!g.needs(id).block) return { id };
+    const make = D.makePlan(id), { cat, tier } = it(id);
+    if (make) {
+      if (!s.makers.length) return null;
+      if (has(s, make.needs)) return { id, made: true };
+      for (const [k, n] of Object.entries(make.needs)) if (stock(k) < n) { const x = towards(k, depth + 1); if (x) return x; }
+      return null;
+    }
+    const below = FOOD.filter(k => k !== id && it(k).cat === cat && it(k).tier === Math.max(0, tier - 1)).sort((a, b) => stock(b) - stock(a));
     if (below.reduce((n, k) => n + coming(k), 0) > 2) return null;   // on its way
-    for (const k of below) if (can(k)) return k;
-    return tier > 1 && below.length ? towards(below[0], depth + 1) : null;
+    for (const k of below) if (open(k) && !g.needs(k).block) return { id: k };
+    return tier > 1 ? towards(below[0], depth + 1) : null;
   }
-  for (let day = 0; day < limit; day++) for (const h of hours) {
-    now = start + day * 864e5 + h * 36e5;
-    for (let i = 0; i < s.farm.length; i++) if (s.farm[i].end && s.farm[i].end <= now) g.work(i, 'collect');
-    g.upgrade();
-    ALL.forEach(id => { if (s.discoveredItems.includes(id)) seen[it(id).tier] ??= day + 1; });
-    seen['lv' + s.farmLv] ??= day + 1;
-    if (!left().length && ALL.every(id => s.discoveredItems.includes(id))) return { days: day + 1, seen };
-    for (let i = 0; i < 6; i++) {
-      if (s.farm[i]?.end) continue;
-      if (i > s.farm.length || (i === s.farm.length && (s.vault.scrap_wire || 0) < i - 1)) break;
-      const next = F.levels[s.farmLv]?.cost || {}, parts = Object.keys(next).filter(id => (s.vault[id] || 0) + coming(id) < next[id]);
-      if (s.farm.length < 6 && (s.vault.scrap_wire || 0) + coming('scrap_wire') < 12) parts.unshift('scrap_wire');
-      const goals = [...parts, ...left().sort((a, b) => it(b).tier - it(a).tier)];
-      let pick = null; for (const id of goals) if ((pick = towards(id))) break;
-      pick ||= can(F.free) ? F.free : null;
-      if (pick) g.work(i, pick);
+  const step = f => { const n = J([s.farmLv, s.farmHalls]).join(); f(); return n !== J([s.farmLv, s.farmHalls]).join(); };
+  for (let day = 0; day < limit; day++) {
+    s.gold += gold;
+    for (const h of hours) {
+      now = start + day * 864e5 + h * 36e5; g.swapDay();
+      s.farm.forEach((p, i) => { if (p.end && p.end <= now) g.work(i, 'collect'); }); s.makers.forEach((p, i) => { if (p.end && p.end <= now) g.make(i, 'collect'); });
+      const parts = () => { const want = {}; for (const x of [F.levels[s.farmLv], F.halls[s.farmHalls]]) if (x && !(x.lv > s.farmLv)) for (const [id, n] of Object.entries(x.cost)) want[id] = (want[id] || 0) + n;
+        if (s.farm.length < 6) want.scrap_wire = (want.scrap_wire || 0) + 4; return Object.keys(want).filter(id => (s.vault[id] || 0) < want[id]); };
+      const useful = o => { const p = parts(); return Object.keys(o.get).some(id => p.includes(id) || !s.discoveredItems.includes(id)); };
+      s.swaps.list.forEach((o, i) => { for (let n = 0; n < 5 && !s.swaps.list[i].done && !useful(s.swaps.list[i]); n++) g.reroll(i); o = s.swaps.list[i]; if (!o.done && useful(o)) g.swap(i); });
+      while (step(g.upgrade) || step(g.hall));
+      ALL.forEach(id => { if (s.discoveredItems.includes(id)) seen[(D.growPlan(id) ? 't' : 'swap') + it(id).tier] ??= day + 1; }); seen['lv' + s.farmLv] ??= day + 1; seen['hall' + s.farmHalls] ??= day + 1;
+      seen.food ??= FOOD.every(id => s.discoveredItems.includes(id)) ? day + 1 : undefined;
+      if (ALL.every(id => s.discoveredItems.includes(id))) return { days: day + 1, seen };
+      const asks = () => s.swaps.list.filter(o => !o.done && useful(o)).flatMap(o => Object.keys(o.ask).filter(id => stock(id) < o.ask[id]));
+      for (let n = 0; n < 40; n++) {
+        const slot = s.farm.findIndex(p => !p.end), plot = slot >= 0 ? slot : s.farm.length < 6 && (s.vault.scrap_wire || 0) >= s.farm.length - 1 ? s.farm.length : -1, maker = s.makers.findIndex(p => !p.end);
+        const goals = n % 2 ? [...left(FOOD).sort((a, b) => it(b).tier - it(a).tier), ...asks()] : [...asks(), ...left(FOOD).sort((a, b) => it(b).tier - it(a).tier)];
+        let pick = null; for (const id of goals) { const x = towards(id); if (x && (x.made ? maker : plot) >= 0) { pick = x; break; } }
+        if (!pick && plot >= 0) pick = { id: F.free };
+        if (!pick) break;
+        pick.made ? g.make(maker, pick.id) : g.work(plot, pick.id, pick.id === F.free && s.farmLv > 1 ? 5 : 1);
+      }
     }
   }
-  return { days: null, seen, left: left() };
+  return { days: null, seen, left: J(left(ALL)) };
 }
 const casual = farmOnly([8, 13, 19, 23]), keen = farmOnly([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
-assert(casual.days && keen.days, 'every material can be grown without leaving the factory: ' + JSON.stringify(casual));
+console.log('farm only, 4 visits a day:', JSON.stringify(casual)); console.log('farm only, 16 visits a day:', JSON.stringify(keen));
+assert(casual.days && keen.days, 'every material can be collected without leaving the factory');
 assert(keen.days >= 7, 'the factory stays slow: ' + keen.days);
-console.log(`farm: all ${ALL.length} materials from a new save, factory only: ${casual.days} days at 4 visits a day, ${keen.days} at 16`, JSON.stringify({ casual: casual.seen, keen: keen.seen }));
+console.log(`farm: all ${ALL.length} materials, ${FOOD.length} grown and ${REST.length} by swap orders`);

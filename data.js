@@ -497,6 +497,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Reputation brings guests. Each second an empty clean table draws one with this chance; a queue outside forms and grows with it too.
   // `rival`: share of that chance for a table someone else is already walking to.
   const FOOTFALL = {
+    visitSec: 45,          // about how long one guest keeps a table, from the door to the wiped table
     seat: rep => Math.min(1, .3 + (rep || 0) / 200),
     queue: rep => Math.min(.95, .15 + (rep || 0) / 300),
     queueMax: rep => Math.min(12, 3 + Math.floor((rep || 0) / 60)),
@@ -810,37 +811,84 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { edibleSum, pollSum, edibleStars, darkStars };
   }
 
-  // ---- Factory: the slow and certain way to every material the map drops. Numbers by tier: grey, cyan, blue, gold, red, purple. ----
+  // ---- Factory: the slow and certain way to the materials of the map. Three ways to get one:
+  // plots grow food, the workshop turns it into gold, red and purple food, and swap orders bring what cannot be grown.
+  // Numbers by tier: grey, cyan, blue, gold, red, purple.
   // seed: pieces of the material itself that go in. feed: spare grey or cyan food. count: pieces harvested.
-  // Without a sample, or for something never seen, `parents` pieces of the same kind one tier below start the batch instead.
+  // Up to `startTier`, `parents` pieces of the same kind one tier below stand in for a missing sample, and start food never seen.
+  // Better food needs a first piece from the workshop or from exploring.
   const FARM = {
     byTier: [
       { minutes: 5,  count: 6, seed: 0, feed: 1, lv: 1 },
       { minutes: 10, count: 5, seed: 0, feed: 1, lv: 1 },
       { minutes: 25, count: 4, seed: 1, feed: 2, lv: 2 },
       { minutes: 60, count: 3, seed: 1, feed: 3, lv: 3 },
-      { minutes: 360, count: 2, seed: 1, feed: 6, lv: 4 },
-      { minutes: 960, count: 2, seed: 1, feed: 10, lv: 5 }
+      { minutes: 480, count: 2, seed: 1, feed: 6, lv: 4 },
+      { minutes: 1440, count: 2, seed: 1, feed: 10, lv: 5 }
     ],
-    parents: 3,
+    parents: 3, startTier: 2,
     // Always known, and corn needs no feed, so a new or empty warehouse can start from it.
     staples: ['blue_corn', 'deer_mushroom', 'neon_eel'], free: 'blue_corn',
-    // Every part here can be grown one level earlier, so the factory never has to wait for a lucky find.
     levels: [
       { speed: 1, cost: {} },
       { speed: .8, cost: { rust_plate: 6, scrap_wire: 4, broken_glass: 3 } },
       { speed: .65, cost: { rust_plate: 10, copper_coil: 6, old_battery: 4 } },
-      { speed: .55, cost: { j_circuit_board: 30, old_battery: 20, j_silver_bowl: 10 } },
-      { speed: .5, cost: { j_glass_tube: 50, old_battery: 30, j_crystal_dish: 20 } }
+      { speed: .55, cost: { j_circuit_board: 16, old_battery: 10, j_silver_bowl: 6 } },
+      { speed: .5, cost: { j_glass_tube: 24, old_battery: 14, j_crystal_dish: 8 } }
     ],
-    scrap: 'p_rotten_leaf', scrapEvery: 3
+    scrap: 'p_rotten_leaf', scrapEvery: 3,
+    // One planting may hold several batches of grey or cyan food: more feed and time, one harvest.
+    bulk: { sizes: [1, 5, 10], maxTier: 1, lv: 2 },
+    // New halls, built in this order. A hall holds four plots or two workshop machines.
+    plots: 6, hallPlots: 4, hallMakers: 2,
+    halls: [
+      { kind: 'make', lv: 2, gold: 2000, cost: { rust_plate: 6, copper_coil: 4 } },
+      { kind: 'grow', lv: 2, gold: 6000, cost: { j_rust_pipe: 6, broken_glass: 6 } },
+      { kind: 'make', lv: 3, gold: 18000, cost: { j_gear: 8, old_battery: 4 } },
+      { kind: 'grow', lv: 4, gold: 45000, cost: { j_circuit_board: 8, j_steel_tray: 3 } },
+      { kind: 'grow', lv: 5, gold: 100000, cost: { j_glass_tube: 10, j_crystal_dish: 2 } }
+    ],
+    // Robots harvest and plant grey and cyan food on their own. They rest once `enough` pieces are in stock.
+    helper: { plots: 2, enough: 200, lv: 2, hire: [
+      { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
+      { gold: 20000, cost: { j_circuit_board: 5, old_battery: 3 } }, { gold: 50000, cost: { j_spark_plug: 8, old_battery: 6 } } ] },
+    // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
+    make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 240, main: 3, extra: 1, count: 1 }, 5: { minutes: 720, main: 3, extra: 2, count: 1 } },
+    // Swap orders: `base` + factory level on the board, refilled each day. They ask `ask` times the value they give.
+    swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1] }
   };
-  // What a material needs in the factory. Evolved finds (id__up) come from scanning only.
+  // Workshop recipes: product: [main ingredient, second ingredient]. Only materials the game already has.
+  const FARM_RECIPES = {
+    pure_wagyu: ['mutant_wagyu', 'z_herb_salt'], phoenix_egg: ['m_crystal_egg', 'wild_honey'], m_wagyu_tongue: ['m_pork_jowl', 'old_soy'],
+    m_dragon_tail: ['m_chimera_chop', 'rad_chili'], m_pure_tender: ['m_lamb_saddle', 'z_butter_cream'], m_sky_pigeon: ['m_quail_pair', 'z_red_wine'],
+    m_titan_marrow: ['titan_bone', 'bone_marrow_oil'], m_frost_ribeye: ['frost_venison', 'z_miso_paste'], m_phoenix_wing: ['m_duck_confit', 'z_chili_oil'],
+    m_pure_ham: ['m_amber_ham', 'ash_salt'],
+    pure_salmon: ['s_cod_cheek', 'z_lemon_juice'], amber_caviar: ['s_salmon_roe', 'z_sand_salt'], glacier_uni: ['s_pearl_clam', 'z_sake_lees'],
+    s_whale_fat: ['s_tuna_belly', 'z_tea_oil'], s_leviathan_fin: ['s_ray_wing', 'monster_broth'], s_pure_lobster: ['s_lobster', 'z_butter_cream'],
+    s_crystal_squid: ['mutant_squid', 'z_vinegar_rice'], s_gold_pomfret: ['s_sea_bream', 'z_ginger_juice'], s_king_oyster: ['s_geoduck', 'z_garlic_powder'],
+    s_moon_jelly: ['glass_prawn', 'wasabi_paste'], s_abyss_pearl: ['abyss_scallop', 'z_coco_milk'],
+    ruin_truffle: ['p_cloud_ear', 'truffle_oil'], golden_matsutake: ['p_morel', 'old_soy'], p_saffron_bud: ['p_night_orchid', 'wild_honey'],
+    p_gold_bamboo: ['p_emerald_pea', 'rice_wine'], p_black_truffle: ['velvet_ear', 'truffle_oil'], p_peach_pure: ['p_frost_apple', 'z_malt_syrup'],
+    p_ginseng: ['p_amber_ginger', 'wild_honey'], p_wasabi_root: ['p_white_radish', 'wasabi_paste'], p_cherry_pure: ['star_berry', 'z_plum_sauce'],
+    p_ice_mushroom: ['glow_spore_cap', 'z_coco_milk'],
+    stardust_sugar: ['z_coco_milk', 'star_berry'], nectar_glaze: ['wild_honey', 'p_snow_pear'], pure_sea_salt: ['z_herb_salt', 'salt_kelp'],
+    z_maple_drop: ['z_plum_sauce', 'p_chestnut'], z_vanilla_bean: ['z_butter_cream', 'p_night_orchid'], z_caviar_salt: ['z_oyster_sauce', 's_salmon_roe'],
+    z_saffron_oil: ['z_tea_oil', 'p_red_dates'], z_pure_broth: ['monster_broth', 'titan_bone'], z_truffle_salt: ['truffle_oil', 'z_sand_salt'],
+    z_rose_syrup: ['z_red_wine', 'crystal_melon'],
+    ember_heart: ['m_phoenix_wing', 'nectar_glaze'], sunfin: ['s_gold_pomfret', 'z_saffron_oil'], lava_cap: ['golden_matsutake', 'z_truffle_salt'],
+    rift_steak: ['ember_heart', 'stardust_sugar'], nebula_eel: ['sunfin', 'z_caviar_salt'], moon_bloom: ['lava_cap', 'z_rose_syrup']
+  };
+  // What a material needs in the factory, or null when it cannot be grown: parts, and seasonings nobody should eat.
+  // Evolved finds (id__up) come from scanning only.
   function growPlan(id) {
     const it = ITEMS[id], base = it && FARM.byTier[it.tier];
-    if (!base || id.endsWith('__up')) return null;
+    if (!base || id.endsWith('__up') || it.cat === 'junk' || it.cat === 'season' && it.pollution > 30) return null;
     const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
     return { ...base, feed: id === FARM.free ? 0 : base.feed, bed };
+  }
+  function makePlan(id) {
+    const r = FARM_RECIPES[id], tier = ITEMS[id]?.tier, m = r && FARM.make[tier];
+    return m ? { minutes: m.minutes, count: m.count, lv: FARM.byTier[tier].lv, needs: { [r[0]]: m.main, [r[1]]: m.extra } } : null;
   }
 
   const FLOOR_STYLES = [
@@ -909,7 +957,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, thriftChance, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
-    FARM, growPlan,
+    FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);
