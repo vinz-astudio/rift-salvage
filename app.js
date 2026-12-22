@@ -447,18 +447,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       finishAmbush(_t('已逃离 · ') + now.text);
     };
   }
-  // On a very short screen confirm still meets the attack key, so it waits two seconds before it can be pressed.
-  function guardConfirm(padBottom) {
-    if (!padBottom) return;
-    requestAnimationFrame(() => {
-      const key = $('btnConfirmLoot');
-      if (!key?.getBoundingClientRect || key.getBoundingClientRect().top >= padBottom + 24) return;
+  // Where the attack keys and item belt were when a ring ended. A button that appears at the same height
+  // waits two seconds, so leftover taps cannot press it. Buttons clear of them work at once.
+  let ringZone = null;
+  function noteRing() {
+    const boxes = ['triggerPad', 'rightPad', 'combatBelt'].map(id => $(id)?.getBoundingClientRect?.()).filter(r => r?.height);
+    if (boxes.length) ringZone = { top: Math.min(...boxes.map(r => r.top)), bottom: Math.max(...boxes.map(r => r.bottom)), until: Date.now() + 2000 };
+  }
+  function guardKeys(keys) {
+    const left = ringZone ? ringZone.until - Date.now() : 0;
+    if (left <= 0) return;
+    for (const key of keys) {
+      const r = key?.getBoundingClientRect?.();
+      if (!r?.height || r.bottom <= ringZone.top || r.top >= ringZone.bottom) continue;
       key.disabled = true;
-      setTimeout(() => { key.disabled = false; }, 2000);
-    });
+      key.classList.add('key-wait');
+      key.style.setProperty('--wait', left + 'ms');
+      setTimeout(() => { key.disabled = false; key.classList.remove('key-wait'); }, left);
+    }
   }
   function setArSettling(on) {
-    if (on) guardConfirm($('triggerPad')?.getBoundingClientRect?.().bottom);
+    if (on) { noteRing(); requestAnimationFrame(() => guardKeys([$('btnConfirmLoot')])); }   // once the whole card is in place
     if ($('app')?.classList) $('app').classList.toggle('ar-settling', !!on);
   }
   function finishAmbush(message, isWin = false) {
@@ -1348,7 +1357,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (Math.random() < 0.25) {
       state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
       saveState();
+      noteRing();
       showAmbush();
+      guardKeys([$('fight'), $('flee')]);
       cue('miss'); impact([40, 40, 60], true);
       toast(_t('⚠ 竟然是裂隙宝箱怪！'));
       return;
@@ -5377,7 +5388,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
-    closeWindow: () => closeDrawer(false), openTrip: () => openDrawer('trip'), openSkills: () => openDrawer('skills'),
+    guardKeys, closeWindow: () => closeDrawer(false), openTrip: () => openDrawer('trip'), openSkills: () => openDrawer('skills'),
     openCruise: () => { closeDrawer(); setMainMode('ar'); },
     storeLoot: (lootMap, gold = 0) => {
       if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
@@ -5394,6 +5405,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
       startCapture({ ...target, stage: 'advStage', finish(won, pace, taps = 0, fledSafe = false) {
         cancelAnimationFrame(capRaf);
+        noteRing();
         $('advStage').innerHTML = '';
         mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad);
         done(won, pace, target.battle?.fired || [], taps, fledSafe);
