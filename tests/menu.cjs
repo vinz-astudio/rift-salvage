@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     activeMainTab = 'rest'; activeRestTab = 'menu';
-    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, finalizeCurrentStep, lab: () => lab, tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, finalizeCurrentStep, lab: () => lab, tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -285,4 +285,65 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   assert(pay(false)[0] > 0, 'content guest adds reputation');
   c.__r = random; vm.runInContext('Math.random = __r', c);
   console.log('Reputation footfall and unhappy-guest penalty passed');
+}
+
+{ // Buying by recipe: a tick on every dish, a spending limit for the chef, two buttons in the market.
+  const HOUR = 3600000, clock = vm.runInContext('Date', c), realNow = clock.now, start = 1000 * HOUR; let now = start;
+  clock.now = () => now;
+  const d1 = { ...dish, id: 1, name: 'a', steps: 1, materials: { rotten_beef: 1 } }, d2 = { ...d1, id: 2, name: 'b', materials: { rad_fish: 2 } };
+  const offers = () => [{ id: 'rotten_beef', price: 10, stock: 8, maxStock: 8 }, { id: 'rad_fish', price: 10, stock: 9, maxStock: 9 },
+    ...Array.from({ length: 8 }, () => ({ id: 'scrap_wire', price: 10, stock: 3, maxStock: 3 }))];
+  const setup = (over = {}) => {
+    now = start;
+    Object.assign(state, { gold: 1000, events: [], staff: [{ role: 'chef', uid: 'x', id: 'x', name: 'x', loyalty: 100, mood: 100, skill: 1 }], shut: false, autoClose: false,
+      layout: [{ id: 'f_scrap_table', x: 1, y: 1 }], vault: { cracked_bowl: 2 }, queue: [], guests: [], seats: Array(8).fill(null), autoGatherSec: 0,
+      dishes: [d1, d2], menu: { 1: { active: true, price: 5 }, 2: { active: true, price: 5 } },
+      market: { hourIdx: 1000, offers: offers(), autoBudget: 200, autoSpent: 0, autoDue: true, autoFrom: 0, lastAutoLog: '' } }, over);
+  };
+  D.FOOTFALL.seat = () => 0;
+  const got = id => state.vault[id] || 0;
+  setup(); tick();
+  assert.equal(got('rotten_beef'), 5); assert.equal(got('rad_fish'), 9); assert.equal(got('scrap_wire'), 0);
+  assert.equal(state.gold, 860); assert.equal(state.market.autoSpent, 140); assert.equal(state.market.autoBudget, 60);
+  tick(); assert.equal(state.gold, 860, 'bought again with full stock');
+  state.vault.rotten_beef = 0; tick();
+  assert.equal(got('rotten_beef'), 3, 'tops up in the same hour when a dish runs out');
+  setup({ menu: { 1: { active: true, price: 5, auto: false }, 2: { active: false, price: 5 } } }); tick();
+  assert.equal(state.gold, 1000, 'an unticked dish and one that is not on sale buy nothing');
+  setup({ staff: [] }); tick(); assert.equal(state.gold, 1000, 'needs a chef');
+  setup(); state.market.autoBudget = 35; tick(); for (let i = 0; i < 9; i++) tick();
+  assert.equal(state.gold, 970, 'never above the budget of the hour');
+  setup(); now += HOUR; tick();
+  assert(state.gold >= 800 && state.market.autoBudget + state.market.autoSpent === 200, 'a fifth of the gold each hour');
+  // Restocked before the diner decides to close.
+  setup({ autoClose: true }); tick(); assert(!state.shut && !state.events.some(e => e.includes('停业')));
+  // The market page may refresh the goods first; the chef still shops.
+  setup(); now += HOUR; c.game.renderMaterialMarket(); assert.equal(state.gold, 1000); assert(state.market.autoDue); tick(); assert.equal(state.market.autoDue, false);
+  // Buttons show the price, then charge exactly that. They are not bound by the hourly limit.
+  let page = ''; Object.defineProperty(get('restMarketPane'), 'innerHTML', { get: () => page, set: v => { page = v; } });
+  const shown = id => Number(page.match(new RegExp(`id="${id}".*?</span><span>.*?(\\d+)</span>`, 's'))[1]);
+  for (const [id, beef, fish] of [['btnBuyOnce', 5, 9], ['btnBuyAll', 8, 9]]) {
+    setup(); c.game.renderMaterialMarket();
+    const price = shown(id); get(id).onclick();
+    assert.equal(1000 - state.gold, price); assert.equal(price, (beef + fish) * 10);
+    assert.equal(got('rotten_beef'), beef); assert.equal(got('rad_fish'), fish);
+  }
+  setup({ gold: 45 }); c.game.renderMaterialMarket(); assert(page.includes('金币不够买齐')); get('btnBuyAll').onclick(); assert.equal(state.gold, 5);
+  assert(!page.includes('data-auto-recipe'));
+  // Old saves: auto-buy that was off waits an hour and says so; a hand-picked list becomes ticks.
+  const oldSave = autoBuy => ({ dishes: [d1, d2], staff: [{ role: 'chef' }], events: ['x'], menu: { 1: { active: true, price: 5 }, 2: { active: true, price: 5 } }, market: { hourIdx: 990, offers: offers(), autoBuy, lastAutoLog: '' } });
+  now = start;
+  let s = normalizeExplore(oldSave({ enabled: false, recipeIds: [] }));
+  assert.equal(s.market.autoFrom, 1001); assert(s.events[0].includes('下个整点')); assert.equal(s.market.autoBuy, undefined); assert.notEqual(s.menu[1].auto, false);
+  setup({ market: s.market }); tick(); assert.equal(state.gold, 1000, 'nothing is spent in the first hour'); assert.equal(state.market.hourIdx, 1000);
+  now += HOUR; tick(); assert.equal(state.market.autoBudget + state.market.autoSpent, 200);
+  s = normalizeExplore(oldSave({ enabled: true, recipeIds: ['1'] }));
+  assert.notEqual(s.menu[1].auto, false); assert.equal(s.menu[2].auto, false); assert(!s.market.autoFrom); assert.equal(s.events.length, 1);
+  // The tick in the menu.
+  setup(); const box = { dataset: { autoDish: '1' } };
+  get('restMenuPane').querySelectorAll = sel => sel === '[data-auto-dish]' ? [box] : [];
+  renderRestaurantMenu(); box.onclick(); assert.equal(state.menu[1].auto, false); assert(html.includes('aria-checked="false" data-auto-dish="1"'));
+  box.onclick(); assert.equal(state.menu[1].auto, true);
+  clock.now = realNow;
+  console.log('Buying by recipe passed');
 }

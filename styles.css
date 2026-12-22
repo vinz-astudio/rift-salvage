@@ -654,6 +654,21 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .account-card.highlight {
   border-color: rgba(240,168,75,0.55); background: rgba(240,168,75,0.08);
 }
+.account-card:has(.recipe-buy) { margin-bottom: 8px; }
+.recipe-buy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.recipe-buy .pill-btn { flex-direction: column; gap: 2px; min-height: 52px; padding: 6px 4px; line-height: 1.2; white-space: normal; }
+.auto-buy {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; margin-top: 2px;
+  background: none; border: 0; color: var(--text); font-size: 14px; font-weight: 700; text-align: left; cursor: pointer;
+}
+.auto-buy i {
+  flex: none; width: 22px; height: 22px; border-radius: 5px; border: 2px solid var(--muted);
+  display: grid; place-items: center; font: 900 15px/1 sans-serif; color: #10251a;
+}
+.auto-buy[aria-checked="true"] i { background: var(--green); border-color: var(--green); }
+.auto-buy[aria-checked="true"] i::before { content: '✓'; }
+.auto-buy small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.auto-buy:disabled { opacity: .5; cursor: default; }
 .platform-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
   border-radius: 999px; font-size: 13px; font-weight: 800; align-self: flex-start;

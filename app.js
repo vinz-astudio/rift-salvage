@@ -110,7 +110,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     market: {
       hourIdx: -1,
       offers: [],
-      autoBuy: { enabled: false, recipeIds: [] },
+      autoBudget: 0,        // gold the chef may still spend on his own this hour
+      autoSpent: 0,
+      autoFrom: 0,          // hour from which he may buy on his own
       lastAutoLog: ''
     },
     adv: window.RIFT_ADVENTURE.fresh(),   // map adventure: seed, place, trip
@@ -283,6 +285,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (fr.menu) {
       fr.inv.o_menu = (fr.inv.o_menu || 0) + 1;
       delete fr.menu;
+    }
+    // The market's own auto-buy switch became a tick on every dish of the menu, on by default.
+    if (save.market?.autoBuy) {
+      const { enabled, recipeIds } = save.market.autoBuy, picked = (Array.isArray(recipeIds) ? recipeIds : []).map(String);
+      delete save.market.autoBuy;
+      if (enabled && picked.length) for (const d of save.dishes || []) {
+        if (save.menu?.[d.id] && !picked.includes(String(d.id))) save.menu[d.id].auto = false;
+      }
+      // Whoever had it off is told first; the chef starts with the next hour's market.
+      if (!enabled) {
+        save.market.autoFrom = Math.floor(Date.now() / 3600000) + 1;
+        if ((save.staff || []).some(e => e.role === 'chef')) save.events = [_t('🧑‍🍳 从下个整点起，厨师会给贩卖中的菜自动买材料。不想买，就在「菜单定价」取消打勾'), ...(save.events || [])].slice(0, 4);
+      }
     }
     // Older saves may hold prices above the dish cap.
     for (const d of save.dishes || []) {
@@ -624,10 +639,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       parsed.layout.forEach((n, i) => { if (n.uid === undefined) n.uid = 'old' + i; });
       if (!parsed.daily || typeof parsed.daily !== 'object') parsed.daily = { date: '', quests: [] };
       if (!Array.isArray(parsed.events)) parsed.events = [];
-      if (!parsed.market || typeof parsed.market !== 'object') parsed.market = { hourIdx: -1, offers: [], autoBuy: { enabled: false, recipeIds: [] }, lastAutoLog: '' };
+      if (!parsed.market || typeof parsed.market !== 'object') parsed.market = defaultState().market;
       if (!Array.isArray(parsed.market.offers)) parsed.market.offers = [];
-      if (!parsed.market.autoBuy || typeof parsed.market.autoBuy !== 'object') parsed.market.autoBuy = { enabled: false, recipeIds: [] };
-      if (!Array.isArray(parsed.market.autoBuy.recipeIds)) parsed.market.autoBuy.recipeIds = [];
       return normalizeExplore(parsed);
     } catch { return defaultState(); }
   }
@@ -4178,6 +4191,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     }
 
+    // The chef shops before the diner decides whether it has to close.
+    if (refreshMaterialMarket()) changed = true;
+    if (state.market.autoDue || affordableDishes.some(d => wantsAutoBuy(d) && !canCookDishFromVault(d))) {
+      state.market.autoDue = false;
+      if (runChefMarketAutoBuy()) changed = true;
+    }
+
     // 2. Guests walk to empty tables, wait inside, or join the queue outside.
     // With nothing on the menu the diner is closed. Missing stock keeps nobody away: guests find out at the table.
     const onMenu = affordableDishes.some(d => Object.keys(d.materials || {}).length);
@@ -4240,8 +4260,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       changed = true;
     }
 
-    if (refreshMaterialMarket()) changed = true;
-
     if (changed && !away) {
       saveState();
       updateHUD();
@@ -4270,47 +4288,56 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const s = Math.max(0, Math.floor(sec));
     return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }
-  function getAutoBuyDishes() {
-    const ids = (state.market?.autoBuy?.recipeIds || []).map(String);
-    if (ids.length > 0) return state.dishes.filter(d => ids.includes(String(d.id)));
-    return state.dishes.filter(d => state.menu[d.id]?.active);
+  const wantsAutoBuy = dish => state.menu[dish.id]?.auto !== false;
+  // On sale, ticked in the menu, and with every station it needs.
+  const getAutoBuyDishes = () => getActiveMenuDishes().filter(d => wantsAutoBuy(d) && !missingStations(dishMethods(d)).length);
+  // What this hour's market can add for the ticked dishes: up to a few portions of each, or everything they use.
+  function planRecipeBuy(budget, everything = false) {
+    const need = {}, { portions, itemMax } = D.AUTO_BUY;
+    for (const d of getAutoBuyDishes()) for (const [id, qty] of Object.entries(d.materials || {})) {
+      need[id] = Math.min(itemMax, (need[id] || 0) + (qty || 1) * portions);
+    }
+    const plan = { lines: [], cost: 0, short: false };
+    for (const offer of state.market.offers || []) {
+      if (offer.stock <= 0 || !need[offer.id]) continue;
+      const want = everything ? offer.stock : Math.min(offer.stock, need[offer.id] - (state.vault[offer.id] || 0));
+      if (want <= 0) continue;
+      const qty = Math.min(want, Math.floor((budget - plan.cost) / offer.price));
+      if (qty < want) plan.short = true;
+      if (qty <= 0) continue;
+      plan.lines.push({ offer, qty });
+      plan.cost += qty * offer.price;
+    }
+    return plan;
+  }
+  // Pays for a plan and returns the list of what was bought.
+  function buyPlan({ lines, cost }) {
+    state.gold -= cost;
+    return lines.map(({ offer, qty }) => {
+      offer.stock -= qty;
+      state.vault[offer.id] = (state.vault[offer.id] || 0) + qty;
+      markDiscoveredItem(offer.id);
+      return `${D.ITEMS[offer.id].name}×${qty}`;
+    }).join(_t('、'));
   }
   function runChefMarketAutoBuy() {
-    if (!hasHiredChef() || !state.market?.autoBuy?.enabled) return false;
-    const targets = getAutoBuyDishes();
-    if (!targets.length) return false;
-    const needMap = {};
-    for (const d of targets) {
-      for (const [id, qty] of Object.entries(d.materials || {})) {
-        needMap[id] = Math.min(30, (needMap[id] || 0) + (qty || 1) * 5);
-      }
-    }
-    let spent = 0;
-    const bought = [];
-    for (const offer of state.market.offers || []) {
-      if (offer.stock <= 0 || !needMap[offer.id]) continue;
-      const deficit = needMap[offer.id] - (state.vault[offer.id] || 0);
-      if (deficit <= 0) continue;
-      const buyQty = Math.min(offer.stock, deficit, Math.floor(state.gold / offer.price));
-      if (buyQty <= 0) continue;
-      state.gold -= buyQty * offer.price;
-      offer.stock -= buyQty;
-      state.vault[offer.id] = (state.vault[offer.id] || 0) + buyQty;
-      markDiscoveredItem(offer.id);
-      spent += buyQty * offer.price;
-      bought.push(`${D.ITEMS[offer.id].name}×${buyQty}`);
-    }
-    if (!bought.length) return false;
+    const m = state.market;
+    if (!hasHiredChef() || !(m.autoBudget > 0)) return false;
+    const plan = planRecipeBuy(Math.min(m.autoBudget, state.gold));
+    if (!plan.lines.length) return false;
+    const bought = buyPlan(plan), spent = plan.cost;
+    m.autoBudget -= spent;
+    m.autoSpent = (m.autoSpent || 0) + spent;
     const nowTxt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    state.market.lastAutoLog = _t`最近自动采购（${nowTxt}）：${bought.join(_t('、'))}（共 ${spent} 金币）`;
-    pushEvent(_t`🧑‍🍳 厨师在材料市场自动采购：${bought.join(_t('、'))}（-${spent} 金币）`);
+    m.lastAutoLog = _t`最近自动采购（${nowTxt}）：${bought}（共 ${spent} 金币）`;
+    pushEvent(_t`🧑‍🍳 厨师在材料市场自动采购：${bought}（-${spent} 金币）`);
     return true;
   }
   function refreshMaterialMarket(nowMs = Date.now()) {
     const { hourIdx } = getMarketTimeLeft(nowMs);
-    if (!state.market) state.market = { hourIdx: -1, offers: [], autoBuy: { enabled: false, recipeIds: [] }, lastAutoLog: '' };
+    if (!state.market) state.market = defaultState().market;
     if (state.market.hourIdx === hourIdx && state.market.offers.length >= 10) return false;
-    const pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier < 4);
+    const pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= D.AUTO_BUY.maxTier);
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -4321,7 +4348,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const stock = 3 + Math.floor(Math.random() * 8);
       return { id, price: D.getMerchantSellPrice(id, 2), stock, maxStock: stock };
     });
-    if (hasHiredChef() && state.market.autoBuy?.enabled) runChefMarketAutoBuy();
+    state.market.autoDue = true;   // the next restaurant tick shops, also when an open market page refreshed the goods
+    state.market.autoSpent = 0;
+    state.market.autoBudget = hourIdx >= (state.market.autoFrom || 0) ? Math.floor(state.gold * D.AUTO_BUY.share) : 0;
     return true;
   }
 
@@ -4506,6 +4535,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   const priceOf = dish => D.getMenuPrice(dish, state.menu[dish.id], state.rep);
 
+  const soldInMarket = dish => Object.keys(dish.materials || {}).every(id => D.ITEMS[id]?.tier <= D.AUTO_BUY.maxTier);
+  const marketCost = dish => Object.entries(dish.materials || {}).reduce((sum, [id, n]) => sum + D.getMerchantSellPrice(id, 2) * n, 0);
+
   function renderRestaurantMenu() {
     const maxAccept = D.getMaxAcceptablePrice(state.rep);
     const lb = getLayoutBonuses();
@@ -4568,6 +4600,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                   <span style="font-size:13px;">${COIN}</span>
                   <button class="pill-btn" data-price-top="${d.id}" ${price >= limit ? 'disabled' : ''}>设为最高 ${limit}</button>
                 </div>
+                <button class="auto-buy" role="checkbox" aria-checked="${m.auto !== false}" data-auto-dish="${d.id}" ${m.active ? '' : 'disabled'}><i aria-hidden="true"></i><span>自动购买材料 <small>${!m.active ? _t('没有贩卖，不会买') : !hasHiredChef() ? _t('聘请厨师后生效') : soldInMarket(d) ? _t`市价每份约 ${marketCost(d)} 金币` : _t('有些材料市场不卖')}</small></span></button>
               </div>
             </div>
           `;
@@ -4581,6 +4614,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const id = b.dataset.toggleDish;
         if (!state.menu[id]) state.menu[id] = { active: true, price: 20 };
         else state.menu[id].active = !state.menu[id].active;
+        saveState(); renderRestaurantMenu();
+      };
+    });
+    $('restMenuPane').querySelectorAll('[data-auto-dish]').forEach(b => {
+      b.onclick = () => {
+        const m = state.menu[b.dataset.autoDish];
+        if (!m) return;
+        m.auto = m.auto === false;
         saveState(); renderRestaurantMenu();
       };
     });
@@ -4668,43 +4709,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { leftSec } = getMarketTimeLeft();
     const offers = state.market.offers || [];
     const chefHired = hasHiredChef();
-    const autoCfg = state.market.autoBuy || { enabled: false, recipeIds: [] };
-    const selectedIds = (autoCfg.recipeIds || []).map(String);
-    const targetDishes = getAutoBuyDishes();
-    const neededSet = new Set();
-    for (const d of targetDishes) {
-      for (const id of Object.keys(d.materials || {})) neededSet.add(id);
-    }
+    const neededSet = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {})));
+    const share = Math.round(D.AUTO_BUY.share * 100), portions = D.AUTO_BUY.portions;
 
     let autoCardHtml = '';
     if (!chefHired) {
       autoCardHtml = _t`
         <div class="account-card">
-          <div style="font-size:14px;font-weight:900;color:var(--muted);">🔒 厨师自动采购（未解锁）</div>
-          <div style="font-size:12px;color:var(--muted);line-height:1.5;">在「人才招聘」额外聘请至少 1 位厨师后，可设置按菜谱在每小时市场刷新时自动购买所需食材。</div>
+          <div style="font-size:14px;font-weight:900;color:var(--muted);">🔒 按菜谱采购（未解锁）</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">在「人才招聘」聘请至少 1 位厨师后，可以按菜谱采购，厨师也会给「菜单定价」里打勾的菜自动买材料。</div>
         </div>
       `;
     } else {
-      const dishChips = state.dishes.length
-        ? state.dishes.map(d => {
-            const on = selectedIds.includes(String(d.id));
-            const activeFallback = selectedIds.length === 0 && !!state.menu[d.id]?.active;
-            return `<button class="pill-btn ${on || activeFallback ? 'on' : ''}" data-auto-recipe="${d.id}">${d.isUR ? '🌟 ' : ''}${d.name}${activeFallback ? _t(' (在售)') : ''}</button>`;
-          }).join('')
-        : _t`<span style="font-size:12px;color:var(--muted);">暂无菜谱，请先在「实验」研发或探索 UR 菜谱</span>`;
+      const count = getAutoBuyDishes().length, once = planRecipeBuy(state.gold), all = planRecipeBuy(state.gold, true);
+      const cost = p => p.lines.length ? `${COIN}${p.cost}` : (p.short ? _t('金币不足') : _t('无需购买'));
+      const m = state.market, waits = m.hourIdx < (m.autoFrom || 0);
       autoCardHtml = _t`
         <div class="account-card highlight">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <b>🧑‍🍳 厨师按菜谱自动采购</b>
-            <button class="pill-btn ${autoCfg.enabled ? 'ok' : ''}" id="btnToggleMarketAuto">${autoCfg.enabled ? _t('🤖 自动采购：已开启') : _t('⏸ 自动采购：已关闭')}</button>
+          <b>🧑‍🍳 按菜谱采购 · ${count} 道菜</b>
+          <div class="recipe-buy">
+            <button class="pill-btn amber" id="btnBuyOnce" ${once.lines.length ? '' : 'disabled'}><span>按菜谱采购一次</span><span>${cost(once)}</span></button>
+            <button class="pill-btn amber" id="btnBuyAll" ${all.lines.length ? '' : 'disabled'}><span>按菜谱采购全部</span><span>${cost(all)}</span></button>
           </div>
-          <div style="font-size:12px;color:var(--muted);">${selectedIds.length ? _t`已指定 ${selectedIds.length} 道菜谱（每刷新自动补至 5 份库存）` : _t('未指定时默认跟随全部「贩卖中」菜谱自动补货')}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">${dishChips}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${selectedIds.length ? _t('<button class="pill-btn" id="btnAutoAllActive">跟随全部在售</button>') : ''}
-            <button class="pill-btn amber" id="btnRunAutoBuyNow">🛒 立即按菜谱采购一次</button>
-          </div>
-          ${state.market.lastAutoLog ? `<div style="font-size:12px;color:#bdf2c5;">${state.market.lastAutoLog}</div>` : ''}
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">一次：每道菜补到 ${portions} 份。全部：买光本轮市场里这些菜要用的材料。只算贩卖中并在「菜单定价」打勾的菜。</div>
+          ${once.short || all.short ? _t('<div style="font-size:12px;color:#ffbd6b;">金币不够买齐，会买到金币用完为止</div>') : ''}
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">${waits ? _t('自动采购从下个整点开始') : _t`自动采购本小时已花 ${m.autoSpent || 0}，还可花 ${m.autoBudget || 0}`}（每小时最多用 ${share}% 的金币）</div>
+          ${m.lastAutoLog ? `<div style="font-size:12px;color:#bdf2c5;">${m.lastAutoLog}</div>` : ''}
         </div>
       `;
     }
@@ -4741,38 +4771,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="card-list">${offerRows}</div>
     `;
 
-    if ($('btnToggleMarketAuto')) {
-      $('btnToggleMarketAuto').onclick = () => {
-        state.market.autoBuy.enabled = !state.market.autoBuy.enabled;
-        if (state.market.autoBuy.enabled) runChefMarketAutoBuy();
+    for (const [id, everything] of [['btnBuyOnce', false], ['btnBuyAll', true]]) {
+      if ($(id)) $(id).onclick = () => {
+        const plan = planRecipeBuy(state.gold, everything);
+        if (!plan.lines.length) return;
+        const bought = buyPlan(plan);
+        cue('coin');
         saveState(); updateHUD(); renderMaterialMarket();
+        toast(_t`购入 ${bought}，花费 ${plan.cost} 金币`);
       };
     }
-    if ($('btnAutoAllActive')) {
-      $('btnAutoAllActive').onclick = () => {
-        state.market.autoBuy.recipeIds = [];
-        saveState(); renderMaterialMarket();
-      };
-    }
-    if ($('btnRunAutoBuyNow')) {
-      $('btnRunAutoBuyNow').onclick = () => {
-        if (!state.market.autoBuy.enabled) state.market.autoBuy.enabled = true;
-        const ok = runChefMarketAutoBuy();
-        saveState(); updateHUD(); renderMaterialMarket();
-        toast(ok ? _t('厨师已完成本轮按菜谱采购！') : _t('当前无需采购（库存充足、市场无货或金币不足）'));
-      };
-    }
-    pane.querySelectorAll('[data-auto-recipe]').forEach(b => {
-      b.onclick = () => {
-        const id = String(b.dataset.autoRecipe);
-        const list = state.market.autoBuy.recipeIds.map(String);
-        const idx = list.indexOf(id);
-        if (idx >= 0) list.splice(idx, 1);
-        else list.push(id);
-        state.market.autoBuy.recipeIds = list;
-        saveState(); renderMaterialMarket();
-      };
-    });
     pane.querySelectorAll('[data-mkt-buy]').forEach(b => {
       b.onclick = () => {
         const m = offers[Number(b.dataset.mktBuy)];
@@ -5453,7 +5461,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.seenAt = gone > 3 ? now : state.seenAt + gone * 1000;
     if (gone <= 3) { stepStaffMinutes(now); for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(gone > 1); } return; }
     const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
-    const before = { gold: state.gold, rep: state.rep };
+    const before = { gold: state.gold, rep: state.rep, round: state.market?.hourIdx, spent: state.market?.autoSpent || 0 };
     let served = 0;
     away = true;
     try {
@@ -5468,8 +5476,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.seats.forEach(x => { if (x) x.arrived = x.phase !== 'entering'; });
     saveState(); updateHUD();
     if (!long) return;
+    const shopped = (state.market.autoSpent || 0) - (state.market.hourIdx === before.round ? before.spent : 0);
     const sign = n => (n < 0 ? '−' : '+') + Math.abs(n);
     $('awayText').innerHTML = _t`<b>你离开了 ${spell(gone)}</b><p>接待 ${served} 位客人</p><p>${COIN}${sign(state.gold - before.gold)} · 名声 ${sign(state.rep - before.rep)}</p>`
+      + (shopped ? _t`<p>其中自动采购花了 ${shopped} 金币</p>` : '')
       + (served ? '' : _t('<p>没有客人用餐。检查菜单、食材和器皿。</p>')) + (gone > counted ? _t`<small>最多计算 ${maxHours} 小时</small>` : '');
     $('awayCard').hidden = false;
     window.RIFT_SOCIAL?.note(_t('🌙 离店营业结算'), _t`离开 ${spell(gone)}，接待 ${served} 位客人，金币 ${sign(state.gold - before.gold)}，名声 ${sign(state.rep - before.rep)}。`);
