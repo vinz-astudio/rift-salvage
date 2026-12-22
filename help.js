@@ -61,7 +61,7 @@
       _t('餐厅里的旅商只等几秒，没回应就会离开。')] }
   ];
   const byId = Object.fromEntries(TOPICS.map(t => [t.id, t]));
-  const WINDOW_TOPIC = { rest: 'manage', bag: 'storage', shop: 'workshop', lab: 'lab', codex: 'codex', daily: 'daily', trip: 'map' };
+  const WINDOW_TOPIC = { rest: 'manage', bag: 'storage', shop: 'workshop', lab: 'lab', codex: 'codex', daily: 'daily', trip: 'map', skills: 'map', explore: 'ar' };
   const pic = id => `./art/help/${lang() === 'en' ? 'en' : 'zh'}/${id}.jpg`;
 
   let current = null;

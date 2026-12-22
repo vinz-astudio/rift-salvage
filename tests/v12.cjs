@@ -78,7 +78,10 @@ b.roll(.1);
 s.arResonance=5;
 g.runScan(1);
 assert(g.holes.length>=2);
-assert(g.holes.every(h=>h.itemTarget.def.tier>=3 && h.color===g.holes[0].color));
+// Resonance: gold and up in every rift, no trader, at most one ruin, and the others share the gold colour.
+assert(g.holes.every(h=>h.itemTarget.def.tier>=3 && h.kind!=='merchant'));
+assert(g.holes.filter(h=>h.kind==='ruin').length<=1);
+assert(g.holes.filter(h=>h.kind==='item').every(h=>h.color==='#ffc555'));
 const h=g.holes[0];
 g.enterRiftHole(h.id);
 assert.equal(g.holes.length,0);
@@ -101,7 +104,14 @@ assert.equal(boot().game.inBox(id),g.inBox(id));
 s.front={style:2,door:1,color:'#6658ac',sign:true,menu:true};
 db.rift_bistro_v7=JSON.stringify(s);
 const reload=boot();
-assert.deepEqual(JSON.parse(JSON.stringify(reload.state.front)),s.front);
+// A front from before v13.3: its style, door and colour stay, the sign and menu board move into storage.
+assert.deepEqual(JSON.parse(JSON.stringify(reload.state.front)),{door:1,doorSide:'R',style:2,styleId:'wide',color:'#6658ac',ownedStyles:['wood','wide'],inv:{o_sign:1,o_menu:1},items:[]});
+for(const [front,id] of [[{style:0},'wood'],[{style:1},'arch'],[{style:0,styleId:'neon'},'neon'],[{},'wood'],[{style:9},'wood']]){
+ db.rift_bistro_v7=JSON.stringify({...s,front});
+ const f=boot().state.front;
+ assert.equal(f.styleId,id); assert.equal(f.style,boot().D.FRONT_STYLES.find(x=>x.id===id).style); assert(f.ownedStyles.includes(id));
+}
+db.rift_bistro_v7=JSON.stringify(s);
 assert.equal(reload.game.inBox(id),g.inBox(id));
 reload.roll(.5);
 for(const fault of ['edge','late','miss']){

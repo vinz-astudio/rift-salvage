@@ -53,12 +53,13 @@ Object.assign(x.adv, { x: 2, y: 0, prev: { x: 1, y: 0 } });
 
 // Battle on the common ring, on the map's own stage. Losing drops 30 % of the common finds and steps back.
 Object.assign(x.adv.loot, { rotten_beef: 10 }); const gold = Object.keys(x.g.D.ITEMS).find(id => x.g.D.ITEMS[id].tier === 3); x.adv.loot[gold] = 4;
-const food = x.adv.sta, before = s.gold; x.T.tap(3, 0); assert(x.T.card.title.includes('裂齿兽')); near1(x.adv.sta, food, 'touching is free');
+const food = x.adv.sta, before = s.gold; x.T.tap(3, 0); assert(x.T.card.title.includes('裂齿兽')); assert(!x.get('advCard').cls.has('settle-low')); near1(x.adv.sta, food, 'touching is free');
 x.get('advKey0').onclick(); assert(x.box.includes('出手')); near1(x.adv.sta, food - 12, 'a fight tires'); assert(x.g.adventure.busy()); x.get('btnModeAR').onclick(); assert.equal(x.get('arView').style.display, 'none', 'cannot leave for AR during a battle');
 x.get('btnGoHome').onclick(); assert.equal(x.adv.x, 2); x.get('btnCamp').onclick(); assert(!x.adv.camp.up); for (let i = 0; i < 6 && x.g.cap === 'capture'; i++) { x.g.press(false); x.run(5); }
-assert(x.T.card.title.includes('打输了')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
+// After a ring the card moves below the attack keys, so tapping on cannot press its buttons.
+assert(x.T.card.title.includes('打输了')); assert(x.get('advCard').cls.has('settle-low')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
 x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
-assert(x.T.card.title.includes('打赢了')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 1 && got <= 4); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
+assert(x.T.card.title.includes('打赢了')); assert(x.get('advCard').cls.has('settle-low')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 1 && got <= 4); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
 x.g.cap = 'capture'; delete x.adv.done['3,0']; x.T.tap(3, 0); x.get('advKey0').onclick(); assert(!x.g.adventure.busy()); x.g.cap = 'idle'; x.get('advKey1').onclick();
@@ -173,6 +174,18 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   assert(T.craftEquip('iron_shovel')); assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
   assert(T.equipItem('iron_shovel')); assert.equal(a.equip.handR, 'iron_shovel'); assert.deepEqual(J(a.gearInv), {}); assert.equal(T.equipItem('iron_shovel'), false);
   assert(T.unequipSlot('handR')); assert.equal(a.gearInv.iron_shovel, 1); T.equipItem('iron_shovel');
+  // Salvage: spare pieces only, half the recipe back, one more part per tier on random pieces.
+  assert.equal(T.salvageGear([['iron_shovel', 1]]), null, 'a worn piece stays'); assert.equal(a.equip.handR, 'iron_shovel');
+  for (const it of Object.values(D.EQUIP_ITEMS)) { const p = T.salvageParts(it.id), c = it.craftCost.items, sum = o => Object.values(o).reduce((s, v) => s + v, 0); assert.equal(sum(p), Math.ceil(sum(c) / 2), it.id); for (const m in p) assert(D.ITEMS[m], it.id + ' gives an existing material'); for (const m in p) assert(p[m] <= c[m], it.id); assert(sum(p) < sum(c), it.id + ' is no free loop'); }
+  const roll = (uid, tier, st) => ({ uid, baseId: 'iron_shovel', slot: 'handR', name: uid, ico: '🔨', tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, rolled: true });
+  a.equipBag = [roll('eq_weak', 1, { dmg: 2 }), roll('eq_side', 5, { dmg: 1, arc: .05 })]; a.gearInv.iron_shovel = 2;
+  assert.deepEqual(J(T.salvageParts('eq_side')), { rust_plate: 3, char_wood: 3 });
+  assert.deepEqual(J(T.uselessGear()), [['eq_weak', 1], ['iron_shovel', 2]], 'a piece with one better stat is kept');
+  const plates = sy.vault.rust_plate || 0; assert.deepEqual(J(T.salvageGear(T.uselessGear())), { rust_plate: 3, char_wood: 3 });
+  assert.equal(sy.vault.rust_plate, plates + 3); assert.deepEqual(J(a.equipBag.map(x => x.uid)), ['eq_side']); assert.deepEqual(J(a.gearInv), {}); assert.equal(a.equip.handR, 'iron_shovel');
+  assert.equal(T.salvageGear([['eq_weak', 1]]), null, 'gone is gone');
+  T.equipItem('eq_side'); assert.equal(T.salvageGear([['eq_side', 1]]), null, 'a worn random piece stays'); T.equipItem('iron_shovel'); assert(T.salvageGear([['eq_side', 1]])); assert.equal(a.equipBag.length, 0);
+  sy.vault = { rust_plate: 2 };
   y.g.adventure.renderEquip(y.get('tabTrip')); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && html.includes('快捷道具栏') && html.includes('data-use="medkit"') && html.includes('data-unequip="pet"') && html.includes('拼装铁铲'));
   a.sta = 50; a.staAt = now; r = ad.useCombatItem('medkit'); assert(r.ok); near1(a.sta, 75); assert.equal(a.combatInv.medkit, 1);
   a.sta = 100; assert.equal(ad.useCombatItem('medkit').ok, false); assert.equal(a.combatInv.medkit, 1, 'a refused item is kept');
@@ -223,6 +236,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const hp0 = y.g.target.battle.hp;
   const side = y.g.bonus; y.g.press(true, side); const hp = y.g.target.battle.hp;
   assert.equal(hp0-hp,23, 'sharp 15 x 1.2 (normal+hand combo), +5 for the matching hand');
+  assert.equal(y.get('capPaceTxt').textContent, '破防蓄力 ' + Math.floor(y.g.target.battle.charge) + '%', 'the Boss line shows the charge that really starts a break'); assert(y.g.target.battle.charge > 0);
   y.g.press(true); assert.equal(y.g.target.battle.hp, hp);
   click('btnFarm'); y.run(10); assert.equal(y.g.target.battle.hp, hp);
   click('btnModeMap'); y.run(2);

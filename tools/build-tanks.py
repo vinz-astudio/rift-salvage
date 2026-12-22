@@ -1,11 +1,11 @@
-# python tools/build-tanks.py  (Pillow, numpy). Makes art/tanks.png from the eel pool in art/growth.png:
+# python tools/build-tanks.py  (Pillow, numpy). Makes art/tanks.webp from the eel pool in art/growth.webp:
 # the same pool with nobody in it, filled with water, culture gel (pink) and brew (amber).
 import pathlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 art = pathlib.Path(__file__).parent.parent / 'art'
-sheet = Image.open(art / 'growth.png').convert('RGBA')
+sheet = Image.open(art / 'growth.webp').convert('RGBA')
 cell = sheet.width // 3
 pool = sheet.crop((0, cell * 2, cell, cell * 3))
 # The eel sits in still water: cover it with the water right beside it.
@@ -26,4 +26,5 @@ def tint(im, rgb):
 out = Image.new('RGBA', (cell * 3, cell))
 for i, im in enumerate([pool, tint(pool, (226, 122, 138)), tint(pool, (222, 160, 62))]):
     out.paste(im, (cell * i, 0))
-out.save(art / 'tanks.png', optimize=True)
+# A plot is about 160 px wide on a phone, so 200 px cells are sharp enough and keep art/ under its size limit.
+out.resize((600, 200), Image.LANCZOS).save(art / 'tanks.webp', quality=50, alpha_quality=80, method=6)

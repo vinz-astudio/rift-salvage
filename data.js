@@ -863,7 +863,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A trader sometimes walks into the diner: at most one visit per gapMin minutes, chance per second after that, waits waitSec for an answer.
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
   const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 40,
-    mailKeep: 80, pollSec: 60, noticeSec: 1800 };
+    mailKeep: 80, pollSec: 60, noticeSec: 1800,
+    ordersPerDay: 20, payBackDays: 30 };   // paid orders one player can place at one diner per day; how far back late ones are counted
 
   global.RIFT_DATA = {
     TIERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
