@@ -828,7 +828,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('advCard').hidden = !card;
       $('advCard').classList.toggle('win-card', card?.outcome === 'win');
       $('advCard').classList.toggle('lose-card', card?.outcome === 'lose');
-      // Cards that follow a ring stand on the bottom edge, so their buttons are lower than the attack keys were.
+      // Cards that follow a ring sit low on the screen, so their buttons are lower than the attack keys were.
       const settle = !!(card?.settle || card?.outcome);
       $('advCard').classList.toggle('settle-low', settle);
       if (card) {

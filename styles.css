@@ -20,6 +20,7 @@
   --r3: #ffb648;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bot: env(safe-area-inset-bottom, 0px);
+  --settle-lift: calc(6.5dvh + var(--safe-bot)); /* result cards float this far up, and their buttons still clear the attack keys and item belt */
 }
 
 * {
@@ -1129,15 +1130,15 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   background: rgba(9, 12, 18, 0.80);
   
   pointer-events: auto;
-  padding: calc(16px + var(--safe-top)) 14px calc(12px + var(--safe-bot));
+  padding: calc(16px + var(--safe-top)) 14px var(--settle-lift);
   justify-content: center;
   overflow-y: auto;
 }
 .settle-card { display: flex; flex-direction: column; gap: 10px; }
 .settle-card .settle-foot { order: 99; }
-/* The card stands on the bottom edge, so confirm is lower than the attack key was. A long list scrolls above it. */
+/* The card floats a little above the bottom edge, and confirm is still lower than the attack key was. A long list scrolls above it. */
 #app.ar-settling .stage-box { margin-block: auto 0; }
-#app.ar-settling .loot-card { max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bot)); overflow-y: auto; padding-bottom: 0; }
+#app.ar-settling .loot-card { max-height: calc(100dvh - 20px - var(--safe-top) - var(--settle-lift)); overflow-y: auto; padding-bottom: 0; }
 #app.ar-settling #btnCloseLoot { display: none; } /* same as confirm, but level with the attack key on short cards */
 #app.ar-settling .loot-actions { position: sticky; bottom: 0; padding: 4px 0 14px; background: #101624; }
 #app.ar-settling .loot-actions .pill-btn { min-height: 48px; font-size: 15px; }
@@ -1348,7 +1349,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .mission-view:has(.adv-card:not([hidden])) #missions { opacity:.25; }
 .mission-view .adv-card { bottom:50%; transform:translate(-50%,50%); }
 /* After a ring the card covers the dock, so its buttons are lower than the attack keys were. Long text scrolls above them. */
-.adv-view .adv-card.settle-low:not([hidden]) { position:fixed; z-index:26; bottom:calc(12px + var(--safe-bot)); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; max-height:calc(100dvh - 90px - var(--safe-top) - var(--safe-bot)); overflow:hidden; box-shadow:0 0 0 100vmax #0b0d14a6; }
+.adv-view .adv-card.settle-low:not([hidden]) { position:fixed; z-index:26; bottom:var(--settle-lift); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; max-height:calc(100dvh - 60px - var(--safe-top) - var(--settle-lift)); overflow:hidden; box-shadow:0 0 0 100vmax #0b0d14a6; }
 .adv-card.settle-low > * { flex:none; }
 .adv-card.settle-low .adv-text { flex:0 1 auto; min-height:0; width:100%; overflow-y:auto; }
 .adv-card.settle-low .exp-actions { width:100%; }
