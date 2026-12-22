@@ -35,6 +35,7 @@ function boot(save) {
     setTimeout: f => timers.push(f), clearTimeout: n => { delete timers[n - 1]; }, setInterval: noop, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop,
     Image: class { set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
   });
+  let skipped = 0; c.wall = () => Date.now() + skipped; vm.runInContext('Date.now = () => wall()', c);
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure','app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
@@ -42,7 +43,7 @@ function boot(save) {
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
-  return { ...c.game, S, get, calls, said, wait() { timers.splice(0).forEach(f => f?.()); }, async open() { c.game.start(); await S.ready; await null; await null; },
+  return { ...c.game, S, get, calls, said, away(sec) { skipped += sec * 1000; }, wait() { timers.splice(0).forEach(f => f?.()); }, async open() { c.game.start(); await S.ready; await null; await null; },
     frames(n) { for (let i = 0; i < n; i++) { ms += 40; calls.length = 0; raf(ms); } },
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };
 }
@@ -361,6 +362,20 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
     assert(led > 0, 'the waiter walks over and leads the way: ' + led);
     assert.equal(d.state.queue[0].uid, 8002); assert(d.state.queue[0].patienceLeft > 95); assert(d.said.includes('🙋'));
     console.log('Race for a table, waiting inside and escort passed');
+  }
+  { // Back after a while: everyone stands where they are due at once and nobody who left is still walking out. A short look away changes nothing.
+    const spots = d => [...new Set(d.calls.filter(x => x[0] === 'people.png').map(x => x.at.map(n => Math.round(n)).join()))];   // one entry per person
+    const back = async sec => {
+      const d = boot(); stock(d.state); Object.assign(d.D.FOOTFALL, { seat: () => 0, queue: () => 0 }); await d.open();
+      const line = from => Array.from({ length: 6 }, (_, i) => ({ uid: from + i, spriteId: 1, custName: 'q', custIco: '', patienceLeft: 100, patienceMax: 100, patienceSec: 999 }));
+      d.state.queue = line(7000); d.frames(200); const before = spots(d).length;
+      d.state.queue = line(7100); d.away(sec); d.frames(1); const first = spots(d); d.frames(5); const later = spots(d);
+      return { extra: first.length - before, still: first.filter(s => later.includes(s)).length };
+    };
+    const long = await back(10), short = await back(1);
+    assert.equal(long.extra, 0, 'nobody who left is still on screen: ' + long.extra); assert(long.still >= 6, 'the whole line stands in place: ' + long.still);
+    assert(short.extra > 0, 'after a short look away they walk off as before'); assert(short.still < 6);
+    console.log('Return after a gap passed');
   }
   const old = doorOnlyAt(o, 6, 4);
   stock(o.state); await o.open(); o.run(8);

@@ -116,7 +116,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const furnitureMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
   function sceneOf(shop) {
     return {
-      editMode: false, aim: '', draft: null, layout: shop.layout, posts: shop.posts, floor: D.FLOORS[shop.floor], floorStyle: shop.floorStyle || 'checker', bossSprite: shop.bossSprite ?? 8, furnitureMap,
+      diner: shop.uid || shop.code, editMode: false, aim: '', draft: null, layout: shop.layout, posts: shop.posts, floor: D.FLOORS[shop.floor], floorStyle: shop.floorStyle || 'checker', bossSprite: shop.bossSprite ?? 8, furnitureMap,
       seats: visitSeats, dirtyTables: [], queue: [], checkoutQueue: [], receipts: [], front: shop.front, frontLure: 0,
       staff: shop.staff, hasFullStaff: shop.staff.some(e => e.onDuty && e.role === 'chef') && shop.staff.some(e => e.onDuty && e.role === 'waiter'),
       job: null, station: null, walls: shop.walls, popups: visitPops,
