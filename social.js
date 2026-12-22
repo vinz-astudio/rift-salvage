@@ -104,7 +104,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Object.keys(materials).length) return null;
     const names = new Set(D.UTENSILS.map(u => u.name)), methods = new Set(D.UTENSILS.flatMap(u => u.methods.map(m => m.id)));
     return {
-      name: clip(r.name, 24) || _t('无名料理'), isUR: !!r.isUR, steps: int(r.steps, 1, 32), reqLevel: int(r.reqLevel, 1, 10),
+      name: clip(r.name, 24).replace(/[<>"]/g, '') || _t('无名料理'), isUR: !!r.isUR, steps: int(r.steps, 1, 32), reqLevel: int(r.reqLevel, 1, 10),
       utensils: (Array.isArray(r.utensils) ? r.utensils : []).filter(x => names.has(x)).slice(0, 12),
       methods: (Array.isArray(r.methods) ? r.methods : []).filter(x => methods.has(x)).slice(0, 32),
       materials, vesselId: D.ITEMS[r.vesselId] ? r.vesselId : undefined, vesselName: clip(r.vesselName, 20),

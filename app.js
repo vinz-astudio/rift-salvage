@@ -239,8 +239,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     save.events = [_t`🌟 已补回 UR 菜谱：${lost.map(r => r.name).join(_t('、'))}。在「菜单定价」里可以上架`, ...(save.events || [])].slice(0, 4);
   }
+  // Dish names are shown inside HTML everywhere, so characters that mean something there stay out of them.
+  function plainName(text) { return String(text ?? '').replace(/[<>"]/g, ''); }
   function normalizeExplore(save) {
     rescueUR(save);
+    for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) d.name = plainName(d.name) || _t('无名料理');
     // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
     const { seats: seatLv, ...ups } = save.upgrades || {};
     save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
@@ -1868,13 +1871,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (boss && phase > 1) showRingBanner(boss.shouts[phase - 1], '#ff7849');
     }
   }
-  function reticlePos(angleDeg = capAngle) {
+  // Battle numbers sit on the ring band beside the pointer, so they stay off the score in the middle and on the screen.
+  function popPos(angleDeg = capAngle) {
     const rad = angleDeg * Math.PI / 180;
-    return {
-      left: Math.max(14, Math.min(86, 50 + 40.56 * Math.sin(rad))),
-      top: Math.max(6, Math.min(84, 50 - 40.56 * Math.cos(rad) - 9))
-    };
+    return { left: 50 + 46 * Math.sin(rad), top: 50 - 46 * Math.cos(rad) };
   }
+  // The middle of the ring has room for one name: "Iron plate, 2 more". Every skill that fired also lights up in the row above.
+  const firedText = names => names.length > 1 ? _t`${names[0]}，另 ${names.length - 1} 招` : names[0] || '';
   function paintScore() {
     const t = activeTarget.tInfo, b = activeTarget.battle, lives = b ? b.lives : Math.ceil(capStab / 34);
     if (b) {
@@ -1997,7 +2000,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div><div class="arena-vfx" id="arenaVfx"></div></div>` : ''}
       <div class="capture-wrap ${target.arena ? 'arena' : ''}" style="--rc:${t.color}">
         <div class="cap-stats">
-          <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : (t.name + _t('素材 · ') + target.def.shape.length + _t(' 格'))}</span>
+          <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : _t`${t.name}素材 · ${target.def.shape.length} 格`}</span>
           <span class="cap-stars" id="capHitsTxt"></span>
         </div>
         ${target.battle ? '<div class="skill-row" id="capSkills"></div>' : ''}
@@ -2015,7 +2018,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>
-          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}<div class="ring-banner" id="ringBanner" hidden></div></div>
+          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
             <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
@@ -2157,11 +2160,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         $('capPoint').setAttribute('fill', '#ffe066');
         setFaceExpr('fierce');
         const badge = document.createElement('div');
-        const rp = reticlePos();
+        const rp = popPos();
         badge.className = 'crit-flash';
         badge.style.left = rp.left + '%';
         badge.style.top = rp.top + '%';
-        badge.textContent = activeTarget.enemy ? _t('⚡ 暴击！连击 ×2') : _t('⚡ 暴击！+2★');
+        badge.textContent = activeTarget.enemy ? _t('⚡ 暴击！\n连击 ×2') : _t('⚡ 暴击！\n+2★');
         $('captureRing')?.appendChild(badge);
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([55, 22, 85], true);
@@ -2222,13 +2225,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let vfxFired = false;
     if (r.chargeFull && activeTarget.arena) {
       activeTarget.breakNow = true;
-      showRingBanner(_t('⚡ 蓄力满槽 · 破防连打！') + (names.length ? ' ' + names.join(' + ') : ''), '#ffe066');
+      showRingBanner(_t('⚡ 蓄力满槽\n破防连打！'), '#ffe066');
       triggerArenaVfx('charge'); vfxFired = true;
     } else if (r.chargeFired && activeTarget.arena) {
-      showRingBanner(_t('🌊 蓄力爆发！') + (names.length ? ' ' + names.join(' + ') : ''), '#79f2ff');
+      showRingBanner(_t('🌊 蓄力爆发！') + (names.length ? '\n' + firedText(names) : ''), '#79f2ff');
       triggerArenaVfx('charge'); vfxFired = true;
     } else if (names.length && activeTarget.arena) {
-      showRingBanner('⚡ ' + names.join(' + ') + _t('！'), '#ffe066');
+      showRingBanner('⚡ ' + firedText(names), '#ffe066');
       triggerArenaVfx(r.fired.length ? vfxKindForSkill(r.fired[0]) : 'slash'); vfxFired = true;
     } else if (r.parried && activeTarget.arena) {
       showRingBanner(_t('⚔️ 弹反成功！'), '#79f2d0');
@@ -2237,11 +2240,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       triggerArenaVfx('crit'); vfxFired = true;
     }
     const pop = document.createElement('div');
-    const rp = reticlePos();
+    const rp = popPos();
     pop.className = 'hit-pop' + (names.length ? ' skill' : isCrit ? ' sharp' : (hit || r.parried) ? '' : ' miss');
     pop.style.left = rp.left + '%';
     pop.style.top = rp.top + '%';
-    pop.innerHTML = (r.crit ? _t('💥 暴击！') : sharp ? _t('精准 ') : '') + (hit && capCombo > 1 ? '×' + capCombo + '  ' : '') + (hit ? '−' + r.dealt : r.parried ? _t`弹反 −${r.dealt}` : r.saved ? _t('挡住了') : _t('失误'));
+    pop.innerHTML = (r.crit ? '<small>' + _t('💥 暴击！') + '</small>' : sharp ? '<small>' + _t('精准 ') + '</small>' : '') + (hit ? '−' + r.dealt : r.parried ? _t`弹反 −${r.dealt}` : r.saved ? _t('挡住了') : _t('失误'));
     $('captureRing').appendChild(pop); setTimeout(() => pop.remove(), 540);
     if (hit) recoil(heavy);
     if (hit) window.BistroAudio.strike(capCombo, heavy);
@@ -3583,7 +3586,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         ${(hasLiquid && !vDef.holdsLiquid) ? _t`<div style="font-size:13px;color:var(--amber);margin-top:6px;">⚠️ 「${vDef.name}」无法保留液体，将自动转为无液体菜肴。</div>` : ''}
         <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
-          <input class="lab-input" id="dishNameInput" placeholder="为这道料理命名…" value="${lab.dishName}" />
+          <input class="lab-input" id="dishNameInput" maxlength="24" placeholder="为这道料理命名…" value="${lab.dishName}" />
           <button class="heat-btn" id="btnServeDish">🍽️ 出菜并收录进图鉴</button>
         </div>
       </div>
@@ -3591,9 +3594,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     root.querySelectorAll('#vesselPool .mat-chip').forEach(b => {
       b.onclick = () => { lab.vesselId = b.dataset.vid; renderLab(); };
     });
-    $('dishNameInput').oninput = e => { lab.dishName = e.target.value; };
+    $('dishNameInput').oninput = e => { lab.dishName = plainName(e.target.value); };
     $('btnServeDish').onclick = () => {
-      const name = ($('dishNameInput').value || '').trim() || _t`末日第${state.dishes.length + 1}号特餐`;
+      const name = plainName($('dishNameInput').value).trim() || _t`末日第${state.dishes.length + 1}号特餐`;
       const finalIsLiquid = vDef.holdsLiquid && lab.products.some(p => p.isLiquid);
       const evalRes = D.evaluateDish(lab.products);
       const reqLevel = D.stepsToLevel(lab.totalSteps);
@@ -5582,7 +5585,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnTeleBox').classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
-    $('goldTop').textContent = `${state.gold}`;
+    $('goldTop').textContent = state.gold >= 1e7 ? Math.floor(state.gold / 1e5) / 10 + 'M' : `${state.gold}`;   // eight digits would push the energy to a second row
     if ($('repTop')) $('repTop').textContent = `${state.rep}`;
     $('specialScans').hidden = state.exploreLv < 3;
     for (const lv of [4, 5]) {
@@ -5940,7 +5943,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function changeSwap(i) {
     const list = state.swaps.list;
     if (!list[i] || list[i].done) return;
-    list[i] = newSwap(list); cue('tab');
+    list[i] = newSwap(list); cue('tap');
     farmChanged();
   }
 
@@ -6058,7 +6061,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el.textContent = D.ITEMS[m.id].ico + ' ' + farmTime(m);
     });
   }
-  const farmInventory = () => _t`养料 ${spareFood().reduce((n, [, c]) => n + c, 0)}` + '  🔌 ' + (state.vault.scrap_wire || 0);
+  const farmInventory = () => { const few = n => n > 9999 ? '9999+' : n; return _t`养料 ${few(spareFood().reduce((n, [, c]) => n + c, 0))}` + '  🔌 ' + few(state.vault.scrap_wire || 0); };
 
   // How much the kitchen wants a food: 4 ordered from the factory, 3 short for a dish on the menu, 2 on the menu, 1 in a known dish.
   function kitchenUse(id) {

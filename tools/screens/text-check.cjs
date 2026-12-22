@@ -1,0 +1,215 @@
+// Text that leaves its box, on every page, window and battle message, with a worst-case save: longest names, big numbers.
+// 1. node tools/screens/serve.mjs . tools/screens/mock-cloud.js
+// 2. node tools/screens/text-check.cjs <outDir> [zh|en] [320x568,390x844,...] [parts, such as diner,ring]      (needs Playwright with Chromium)
+// Prints every finding once per screen and writes <outDir>/<lang>-<size>-<screen>.png for the screens that have one ("all" as 5th word: for every screen).
+const { chromium } = require('playwright'), fs = require('node:fs'), path = require('node:path');
+const [out = '/tmp/text-check', lang = 'zh', sizes = '320x568,375x667,390x844,430x932', only = '', every = ''] = process.argv.slice(2);
+const probe = fs.readFileSync(path.join(__dirname, 'layout-probe.js'), 'utf8');
+const found = new Map(), errors = [], seenScreens = new Set();
+fs.mkdirSync(out, { recursive: true });
+// The battle and AR cards are private to app.js. The copy served to this check hands them out; the game file stays as it is.
+const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, get t() { return activeTarget; }, set hold(v) { capHoldUntil = v; }, set angle(v) { capAngle = v; }, set combo(v) { capCombo = v; }, set travel(v) { capTravel = v; }, set mode(v) { mode = v; }, set holes(v) { riftHoles = v; },
+  rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, startBurst, get burst() { return burstTap; }, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
+
+// Meant to be so: a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened.
+const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol/;
+
+async function part(browser, size, name, run) {
+  const [w, h] = size.split('x').map(Number);
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN', permissions: ['camera'] });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(`${size} ${name}: ${e.message}`)); page.on('dialog', d => d.accept());
+  await page.route('**/app.js*', async r => { const res = await r.fetch(), body = await res.text(); r.fulfill({ response: res, body: body.replace('  window.__RIFT_TEST__ = ', '  ' + HOOK + '  window.__RIFT_TEST__ = ') }); });
+  // The scenes are not under test: a slow frame clock keeps the check quick, and short messages stay long enough for a picture.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), 1500); window.cancelAnimationFrame = clearTimeout;
+    const later = window.setTimeout; window.setTimeout = (f, ms, ...a) => later(f, [540, 580, 750, 1400].includes(ms) ? ms * 20 : ms, ...a);
+  });
+  page.setDefaultTimeout(10000);
+  await page.goto('http://127.0.0.1:8765/');
+  await page.evaluate(l => { localStorage.clear(); localStorage.setItem('rift_lang_v1', l); localStorage.setItem('rift_boss_look_picked', '1'); }, lang);
+  await page.reload(); await page.waitForTimeout(900);
+  await page.addStyleTag({ content: '*,*::before,*::after{animation-delay:0s!important;animation-play-state:paused!important;transition:none!important}.hit-pop,.crit-flash,.vfx-layer,.ring-center,.toast{animation:none!important}.vfx-layer{display:none}' });
+  const wait = ms => page.waitForTimeout(ms), js = (f, a) => page.evaluate(f, a);
+  const tap = async (sel, ms = 150) => { await js(s => { const el = document.querySelector(s); if (!el) throw new Error('no ' + s); el.disabled = false; el.click(); }, sel); await wait(ms); };
+  const look = async screen => {
+    seenScreens.add(screen);
+    const r = await page.evaluate(probe), rows = [];
+    for (const kind of ['ring', 'edge', 'out', 'overlap', 'small', ...(lang === 'en' ? ['han'] : [])]) for (const x of r[kind]) if (!FINE.test(x)) rows.push(kind + ': ' + x);
+    for (const row of rows) { const k = screen.replace(/-\d+$/, '') + ' | ' + row; found.set(k, [...(found.get(k) || []), size]); }
+    if (rows.length || every === 'all') await page.screenshot({ path: `${out}/${lang}-${size}-${screen}.png` });
+  };
+  // A page with a list is looked at screen by screen.
+  const scan = async (screen, list, most = 60) => {
+    for (let n = 0; n < most; n++) {
+      await look(screen + (n ? '-' + n : ''));
+      const more = await js(s => { const e = document.querySelector(s); if (!e) return false; const y = e.scrollTop; e.scrollTop += e.clientHeight * .85; return e.scrollTop > y + 2; }, list);
+      if (!more) break; await wait(60);
+    }
+    await js(s => { const e = document.querySelector(s); if (e) e.scrollTop = 0; }, list);
+  };
+  try {
+    if (name === 'cover') await look('cover');
+    await tap('#btnEnterGame', 1200); await js(() => document.getElementById('closeBossLook')?.click());
+    await js(() => {
+      const G = window.RIFT_GAME, D = G.D, s = G.state, by = a => [...a].sort((x, y) => y.name.length - x.name.length);
+      s.gold = 98765432; s.rep = 9876; s.energy = 12; s.exploreLv = 3; s.exploreXp = 123456; s.boxGold = 987654;
+      for (const id of Object.keys(D.ITEMS)) { s.vault[id] = 9999; if (!s.discoveredItems.includes(id)) s.discoveredItems.push(id); }
+      const food = by(Object.entries(D.ITEMS).filter(([, i]) => i.cat !== 'junk').map(([id, i]) => ({ id, name: i.name })));
+      const long = document.documentElement.lang.startsWith('en') ? 'Grandmother Wasteland Feast' : '外婆秘制废土深海大满汉全席特餐';
+      for (let i = 1; i <= 6; i++) { s.dishes.push({ id: i, name: i < 3 ? long + i : '菜' + i, reqLevel: 10, steps: 10, edibleStars: 5, darkStars: 5, methods: ['flame'], utensils: D.UTENSILS.slice(0, 5).map(u => u.name), materials: Object.fromEntries(food.slice(i, i + 6).map(f => [f.id, 9])) }); s.menu[i] = { active: true, price: 123456 }; }
+      for (const u of D.UR_RECIPES.slice(0, 30)) s.urUnlocked.push(u.id);
+      s.unlockedUtensils = D.UTENSILS.map(u => u.id);
+      for (const id of Object.keys(D.EQUIP_ITEMS)) s.adv.gearInv[id] = 99;
+      for (const id of Object.keys(D.COMBAT_ITEMS)) s.adv.combatInv[id] = 999;
+      s.adv.free = 500; s.adv.gold = 12345;
+      const T = RIFT_ADVENTURE.TREE; s.adv.tree = Object.fromEntries(Object.keys(T).map(k => [k, 3]));
+      s.adv.skills = [['fry_drum', 'charge100'], ['combo_lock', 'charge100'], ['counter_parry', 'crit2'], ['iron_plate', 'sharp3'], ['overcharge', 'alt3']].map(([id, on]) => ({ id, on }));
+      for (const k of ['boss_3', 'boss2_3', 'boss3_3']) s.bestTimes[k] = 12.3;
+      G.save(); G.hud();
+    });
+    await run({ page, wait, js, tap, look, scan, w, h });
+  } catch (e) { errors.push(`${size} ${name} stopped: ${e.message.split('\n')[0]}`); await page.screenshot({ path: `${out}/${lang}-${size}-STOP-${name}.png` }).catch(() => {}); }
+  await ctx.close();
+}
+
+const PARTS = {
+  async cover({ js, tap, look, wait, scan }) {
+    await look('diner');
+    await js(() => __UI.toast(document.documentElement.lang.startsWith('en') ? 'Salvage done. The vault got scrap wire x12, broken glass x9 and rusted plate x4' : '拆解完成，仓库获得 废铜线 ×12、碎玻璃 ×9、锈铁盘 ×4、机油蛤 ×3')); await wait(100); await look('toast');
+    await js(() => { __UI.live(); __RIFT_TEST__.traderNow(); const r = Math.random; Math.random = () => 0; try { __RIFT_TEST__.stepRestaurantTick(); } finally { Math.random = r; } }); await wait(500); await look('trader-call');
+    await tap('#traderYes', 500); await scan('merchant-buy', '#merchantBody'); await tap('[data-mtab=sell]'); await scan('merchant-sell', '#merchantBody'); await tap('#closeMerchant');
+    await js(() => { document.getElementById('awayText').innerHTML = document.documentElement.lang.startsWith('en') ? '<b>You were away for 23 h 59 min</b><p>Served 12345 guests</p><p>🪙+12345678 · Fame −1234</p>' : '<b>你离开了 23 小时 59 分</b><p>接待 12345 位客人</p><p>🪙+12345678 · 名声 −1234</p>'; document.getElementById('awayCard').hidden = false; }); await look('away'); await tap('#awayClose');
+    await tap('#btnMail'); await scan('mail', '#socialBody');
+    for (const t of await js(() => [...document.querySelectorAll('[data-mtab2]')].map(b => b.dataset.mtab2))) { await tap(`[data-mtab2=${t}]`); await scan('mail-' + t, '#socialBody'); }
+    await tap('#closeSocial'); await tap('#btnFriends'); await scan('friends', '#socialBody'); await tap('#closeSocial');
+    await tap('#btnStroll', 1500); await look('visit');
+    if (await js(() => !!document.getElementById('visitOrder'))) { await tap('#visitOrder'); await scan('visit-menu', '#socialBody'); await tap('#closeSocial'); await js(() => document.getElementById('visitHome')?.click()); }
+  },
+  async manage({ tap, scan, js, look }) {
+    await tap('#btnRest'); await scan('menu', '#tabRest');
+    for (const t of ['staff', 'upg', 'market']) { await tap(`[data-rtab=${t}]`); await scan(t, '#tabRest'); }
+    await tap('[data-rtab=staff]'); for (let i = 0; i < 2; i++) await js(() => [...document.querySelectorAll('[data-hire]:not(:disabled)')].at(-1)?.click()); await scan('staff-hired', '#tabRest');
+    await tap('#btnDaily'); await scan('daily', '#tabDaily'); await tap('#btnDaily');
+  },
+  async lab({ tap, scan, js, look, wait }) {
+    await tap('#btnLab'); await scan('lab', '#tabLab'); await tap('#btnStartLab'); await scan('lab-step', '#tabLab', 4);
+    for (let i = 0; i < 3; i++) {
+      await js(i => { const chips = [...document.querySelectorAll('#poolMain .mat-chip')]; (i ? chips[0] : chips.sort((a, b) => b.textContent.length - a.textContent.length)[0]).click(); }, i);
+      const keys = await js(() => [...document.querySelectorAll('#poolMethods [data-mkey]')].map(b => b.dataset.mkey));
+      if (!i) for (const [n, k] of keys.entries()) { await tap(`[data-mkey="${k}"]`); await js(() => document.getElementById('cookOpZone').scrollIntoView({ block: 'center' })); await look('lab-method-' + n); }
+      await tap(`[data-mkey="${await js(() => { const c = [...document.querySelectorAll('#poolMethods [data-mkey]')]; for (const b of c) { b.click(); if (document.getElementById('btnInstantOp')) return b.dataset.mkey; } })}"]`);
+      await tap('#btnInstantOp'); await js(() => document.getElementById('btnFinishStep').scrollIntoView()); await look('lab-cooked'); await tap('#btnFinishStep');
+    }
+    await scan('lab-serve', '#tabLab', 4); await tap('#btnServeDish'); await scan('lab-result', '#tabLab');
+  },
+  async shop({ tap, scan, js }) {
+    await tap('#btnShop'); await tap('[data-wtab=utensils]'); await scan('tools', '#tabShop');
+    await tap('[data-wtab=vault]'); await js(() => document.querySelector('.vault-card').click()); await scan('vault', '#tabShop');
+  },
+  async codex({ tap, scan, js }) {
+    await tap('#btnCodex');
+    for (const t of await js(() => [...document.querySelectorAll('[data-ctab]')].map(b => b.dataset.ctab))) { await tap(`[data-ctab=${t}]`); await scan('codex-' + t, '#tabCodex'); }
+  },
+  async build({ tap, scan, js, look }) {
+    await tap('#btnEditLayout', 500);
+    for (const t of await js(() => [...document.querySelectorAll('[data-build]')].map(b => b.dataset.build))) { await tap(`[data-build=${t}]`); await scan('build-' + t, '#buildBody'); }
+  },
+  async settings({ tap, scan, js, look }) {
+    await tap('#btnAccount');
+    for (const t of ['account', 'feedback', 'install', 'guide']) { await tap(`[data-atab=${t}]`); await scan('settings-' + t, '#accountBody'); }
+    for (const t of await js(() => RIFT_HELP.topics)) { await js(id => RIFT_HELP.open(id), t); await scan('help-' + t, '#helpBody'); }
+    await tap('#helpClose'); await tap('[data-atab=account]'); await tap('#btnPickBossLook', 300); await scan('looks', '#bossLookBody'); await tap('#closeBossLook');
+  },
+  async farm({ tap, scan, js, look, wait }) {
+    await tap('#btnFarm', 300); await look('farm');
+    await js(() => { const s = RIFT_GAME.state, F = RIFT_DATA.FARM; s.farmHalls = F.halls.length; s.farmHelpers = 2; s.farmLv = 5; const list = Object.keys(RIFT_DATA.ITEMS).filter(id => RIFT_DATA.growPlan(id)); const n = F.plots + F.halls.filter(h => h.kind === 'grow').length * F.hallPlots; s.farm = Array.from({ length: n }, (_, i) => ({ id: list.at(-1 - i), end: Date.now() + (i % 3 ? 86000000 : -1), n: 12, ms: 86400000 })); s.farmLost = { rotten_beef: 1234 }; s.farmOrder = { need: Object.fromEntries(Object.keys(RIFT_DATA.ITEMS).slice(0, 9).map(k => [k, 1234])), got: {} }; }); await wait(1200);
+    await scan('farm-full', '#farmWorld'); await tap('#farmFar', 500); await look('farm-far'); await tap('#farmFar', 500);
+    for (const k of ['farmOrders', 'farmHalls', 'farmHelpers', 'farmUp']) { await tap('#' + k, 200); await scan(k, await js(() => document.getElementById('farmList') ? '#farmList' : '#farmActions')); await js(() => document.getElementById('closeFarm')?.click()); }
+    await js(() => { for (const p of RIFT_GAME.state.farm.slice(0, 2)) { p.id = 'blue_corn'; p.end = 0; delete p.n; } }); await wait(1200);
+    for (const id of await js(() => [...document.querySelectorAll('#farmPlots button[id]')].map(b => b.id).filter((id, i, a) => i < 2 || /maker/.test(id)).slice(0, 4))) { await tap('#' + id, 200); for (const t of await js(() => document.getElementById('farmSheet').hidden ? [] : [...document.querySelectorAll('[id^=farmTab-]')].map(b => b.id))) { await tap('#' + t); await js(() => document.querySelector('[id^=grow-]:not(:disabled)')?.click()); await scan(id + '-' + t, '#farmList'); } if (await js(() => !document.getElementById('farmSheet').hidden)) { await look(id); await js(() => document.getElementById('closeFarm')?.click()); } }
+  },
+  async explore({ tap, scan, js, look, wait }) {
+    await tap('#btnModeMap', 400); await look('missions');
+    for (const i of [0, 1, 2]) { await tap(`[data-raid="${i}"]`); await scan('raid-' + i, '#missions'); }
+    await js(() => { const s = RIFT_GAME.state; for (const k of Object.keys(s.bestTimes)) delete s.bestTimes[k]; }); for (const i of [0, 1, 2]) { await tap(`[data-raid="${i}"]`); await look('raid-locked-' + i); }
+    await tap('#btnTrip'); await scan('gear', '#tabTrip'); await tap('#btnCamp'); await scan('skills', '#tabSkills'); await tap('#btnProbTable'); await scan('licence', '#tabExplore'); await tap('#btnProbTable');
+  },
+  async bag({ tap, scan, js, look, wait }) {
+    await js(() => { RIFT_GAME.state.cruiseActive = true; __UI.setMainMode('ar'); const D = RIFT_DATA; for (const id of Object.keys(D.ITEMS).sort((a, b) => D.ITEMS[b].name.length - D.ITEMS[a].name.length).slice(0, 25)) __RIFT_TEST__.addLoot(id, 20); __RIFT_TEST__.addLoot('plan:f_jukebox', 1); }); await wait(500);
+    if (!await js(() => document.getElementById('drawer').classList.contains('open'))) await tap('#btnBag', 300);
+    await scan('bag', '#tabBag'); await js(() => document.querySelector('#itemLayer .bag-item')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))); await look('bag-item');
+    await tap('#btnField', 500); await scan('bag-field', '#tabBag');
+  },
+  async ar({ tap, js, look, wait }) {
+    await js(() => { RIFT_GAME.state.cruiseActive = false; __UI.setMainMode('ar'); }); await wait(500); await look('ar-dock');
+    await js(() => { RIFT_GAME.state.cruiseActive = true; __UI.setMainMode('ar'); __UI.restoreExploration(); }); await wait(900); await look('ar');
+    await js(() => __UI.specialScan(5)); await look('ar-fee');
+    await js(() => { __RIFT_TEST__.addLoot('rotten_beef', 1); document.getElementById('btnReturnCruise').click(); }); await wait(200); await look('ar-return'); await js(() => document.getElementById('cancelReturnCruise').click());
+    const D = 'RIFT_DATA';
+    for (const type of ['merchant', 'ruin', 'rift']) { await js(t => { const h = { id: 'x', portalType: t, color: '#f5b841', cat: 'season', charged: true, level: 5, tierInfo: RIFT_DATA.TIERS[4] }; __UI.holes = [h]; __UI.renderHoleReadout(h, 12.3); }, type); await look('ar-lock-' + type); }
+    for (let i = 0; i < 6; i++) { await js(i => { const m = RIFT_DATA.MERCHANT_TYPES[i]; if (m) __UI.showMerchantPrompt({ level: 5, color: '#fff', tierInfo: RIFT_DATA.TIERS[4], merchantTarget: { merchantType: m, merchantLv: 5 } }); }, i); await look('ar-merchant-' + i); }
+    for (let i = 0; i < await js(() => __UI.threats.length); i++) { await js(i => { RIFT_GAME.state.ambush = { level: 5, enemy: i, elite: true }; __UI.showAmbush(); }, i); await look('ambush-' + i); await tap('#fight'); await look('ambush-ring-' + i); await js(() => { __UI.angle = 90; __UI.judgeCaptureTap(__UI.t && 90); }); await look('ambush-hit-' + i); await js(() => __UI.winAmbush(__UI.t)); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('ambush-won-' + i); await js(() => __UI.restoreExploration()); }
+    await js(() => __UI.startChest(5, RIFT_DATA.TIERS[5])); await look('chest-ring');
+    await js(() => { const r = Math.random; let n = 0; Math.random = () => n++ ? .01 : .9; __UI.winChest(__UI.t); Math.random = r; }); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('chest-won'); await js(() => __UI.restoreExploration());
+    const ids = await js(() => { const I = RIFT_DATA.ITEMS, k = Object.keys(I); return [k.sort((a, b) => I[b].name.length - I[a].name.length)[0], k.sort((a, b) => I[b].shape.length - I[a].shape.length)[0], k.find(x => I[x].tier === 5)]; });
+    for (const [i, id] of ids.entries()) {
+      await js(id => { const def = RIFT_DATA.ITEMS[id]; __UI.startCapture({ isMerchant: false, level: 5, itemId: id, tier: def.tier, def, tInfo: RIFT_DATA.TIERS[def.tier] }); }, id); await look('catch-' + i);
+      for (const pace of [400, 1200, 2400]) { await js(t => { __UI.travel = t; __UI.paintPace(); }, pace); await look('catch-pace-' + pace); }
+      await js(() => { const r = Math.random; Math.random = () => .01; __UI.angle = 0; for (const a of [0, 45, 90, 135, 180, 225, 270, 315]) { __UI.hold = 0; __UI.judgeCaptureTap(a); } Math.random = r; }); await look('catch-crit-' + i);
+      await js(() => { __UI.travel = 0; __UI.startBurst(__UI.t); }); await look('burst-' + i); await js(() => { for (let i = 0; i < 45; i++) __UI.burst(); }); await look('burst-taps-' + i);
+      await js(() => __UI.onCaptureSuccess({ ...__UI.t, quantity: 135 })); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('caught-' + i); await js(() => __UI.restoreExploration());
+    }
+  },
+  async events({ tap, js, look, wait }) {
+    await tap('#btnModeMap', 400);
+    for (const kind of ['search', 'fish', 'gather', 'pickLock', 'duel']) for (const foe of kind === 'duel' ? [0, 1, 2, 3, 4, 5, 6, 7] : [0]) {
+      const n = kind + (kind === 'duel' ? '-' + foe : '');
+      await js(([kind, foe]) => { RIFT_GAME.state.adv.route = { events: [kind, 'fish'], index: 0, foe }; RIFT_GAME.state.adv.sta = 100; RIFT_GAME.state.adv.staAt = Date.now(); document.getElementById('expedition').click(); }, [kind, foe]); await look('event-' + n);
+      await tap('#advKey0'); await look('event-ring-' + n);
+      await js(() => { __UI.beginRush(__UI.t, true); for (let i = 0; i < 11; i++) __UI.rushPress(__UI.t); __UI.rush(10); }); await look('event-rush-' + n);
+      await js(() => { const t = __UI.t; t.finish(true, 'fast', 12); }); await look('event-won-' + n);
+      await js(() => { const k = [...document.querySelectorAll('[id^=advKey]')].at(-1); k.disabled = false; k.click(); });
+      if (foe > 1) continue;
+      await js(([kind, foe]) => { RIFT_GAME.state.adv.route = { events: [kind, 'fish'], index: 0, foe }; RIFT_GAME.state.adv.sta = 100; document.getElementById('expedition').click(); }, [kind, foe]); await tap('#advKey0'); await js(() => __UI.t.finish(false, 'slow', 0)); await look('event-lost-' + n); await js(() => { const k = [...document.querySelectorAll('[id^=advKey]')].at(-1); k.disabled = false; k.click(); });
+    }
+  },
+  async ring({ tap, js, look, wait }) {
+    await tap('#btnModeMap', 400);
+    const names = await js(() => Object.keys(RIFT_ADVENTURE.SKILLS)), long = await js(() => Object.entries(RIFT_ADVENTURE.SKILLS).sort((a, b) => b[1].name.length - a[1].name.length).slice(0, 5).map(x => x[0]));
+    for (const i of [0, 1, 2]) {
+      await js(() => { RIFT_GAME.state.adv.sta = 100; RIFT_GAME.state.adv.staAt = Date.now(); }); await tap(`[data-raid="${i}"]`); await tap('#raid', 200); const n = 'boss' + (i + 1);
+      await look(n + '-start');
+      // One press with everything decided by the check: where the pointer is, what fires, how strong it is.
+      const press = (o) => js(o => { const u = __UI, t = u.t, b = t.battle; u.hold = 0; t.rush = null; t.breakNow = false; document.querySelectorAll('.hit-pop').forEach(p => p.remove()); document.getElementById('ringBanner').hidden = true;
+        if (o.hp) b.hp = Math.round(b.max * o.hp); u.combo = o.combo ?? 0; b.combo = o.combo ?? 0; b.comboL = b.comboR = o.lr ?? 0; b.charge = o.charge ?? 0; b.guard = o.guard ?? 0; b.parry = o.parry ?? 0; b.lives = 3; t.arcZone = o.zone || 'left';
+        for (const k of ['burn', 'open', 'wide', 'slow', 'fever', 'vuln', 'sureCrit', 'lock']) b[k] = o.states ? 12 : 0;
+        const real = b.press; b.press = (...a) => { const r = real.apply(b, a); return Object.assign(r, { crit: !!o.crit, fired: o.fired || [], chargeFull: !!o.full, chargeFired: !!o.fire }); }; const hurt = b.hurt; if (o.dealt) b.hurt = () => { b.dealt = o.dealt; };
+        u.angle = o.angle ?? 0; b.alternating = o.alt ? 2 : 0; b.lastRight = true; u.judgeBattle(o.hit !== false, !!o.sharp, false); b.press = real; b.hurt = hurt; }, o);
+      for (const a of [0, 45, 90, 135, 180, 225, 270, 315]) { await press({ angle: a, crit: true, combo: 98, lr: 99, dealt: 12345, zone: 'purple', hp: .99 }); await look(`${n}-crit-${a}`); }
+      for (const zone of ['left', 'right', 'purple']) { await press({ combo: 0, zone, hp: 1 }); await look(`${n}-zone-${zone}`); await press({ combo: 122, lr: 122, zone, hp: 1, sharp: true, dealt: 999 }); await look(`${n}-combo-${zone}`); }
+      await press({ hit: false }); await look(n + '-miss'); await press({ hit: false, guard: 9 }); await look(n + '-guard'); await press({ hit: false, parry: 2, dealt: 999 }); await look(n + '-parry');
+      if (!i) for (const s of names) { await press({ combo: 9, lr: 9, fired: [s], sharp: true, dealt: 1234 }); await look('skill-' + s); }
+      await press({ combo: 9, lr: 9, fired: long.slice(0, 2), alt: true, sharp: true, dealt: 1234 }); await look(n + '-skills-2');
+      await press({ combo: 9, lr: 9, fired: long, full: true, alt: true, states: true, guard: 9, dealt: 12345 }); await look(n + '-full-charge');
+      await press({ combo: 9, lr: 9, fired: long.slice(0, 3), fire: true, states: true, dealt: 1234 }); await look(n + '-charge-skills');
+      for (const [ph, hp] of [[2, .6], [3, .3]]) { await press({ hp, combo: 9, lr: 9, sharp: true }); await look(`${n}-phase-${ph}`); }
+      await js(() => { __UI.travel = 400; __UI.paintPace(); }); await look(n + '-warn');
+      await js(() => { const t = __UI.t; t.rush = null; __UI.beginRush(t, false); __UI.rush(10); }); await look(n + '-rush'); await js(() => { for (let i = 0; i < 28; i++) __UI.rushPress(__UI.t); __UI.t.rush.taps = 128; __UI.rush(110); __UI.rushPress(__UI.t); }); await look(n + '-rush-taps');
+      await js(() => { __UI.t.rush = null; document.getElementById('captureRing').classList.remove('rushing'); });
+      for (const k of await js(() => Object.keys(RIFT_DATA.COMBAT_ITEMS))) { if (k === 'smoke_warp') continue; await js(k => { __UI.t.battle.lives = 2; document.querySelector(`[data-belt=${k}]`).click(); }, k); await look(n + '-item-' + k); }
+      await js(i => { __UI.t.startedAt = 0; const b = __UI.t.battle; b.maxCombo = 99; __UI.t.finish(i !== 1, 'fast', 12); }, i); await wait(50); await look(n + '-end');
+      await js(() => { const k = document.getElementById('advKey1') || document.getElementById('advKey0'); k.disabled = false; k.click(); }); await js(() => { const k = document.getElementById('advKey0'); if (k?.offsetParent) { k.disabled = false; k.click(); } });
+    }
+  }
+};
+(async () => {
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const queue = sizes.split(',').flatMap(size => Object.keys(PARTS).filter(p => !only || only.split(',').includes(p)).map(p => [size, p]));
+  await Promise.all([1, 2, 3, 4].map(async () => { while (queue.length) { const [size, p] = queue.shift(); await part(browser, size, p, PARTS[p]); } }));
+  const rows = [...found].map(([k, s]) => `${k}  [${s.length === sizes.split(',').length ? 'all sizes' : [...new Set(s)].join(' ')}]`).sort();
+  fs.writeFileSync(`${out}/${lang}-report.txt`, rows.join('\n') + '\n');
+  console.log(rows.join('\n')); errors.forEach(e => console.log('ERROR ' + e));
+  console.log(`${seenScreens.size} screens, ${rows.length} findings, ${errors.length} errors (${lang})`);
+  await browser.close(); process.exitCode = errors.length ? 1 : 0;
+})();

@@ -122,9 +122,10 @@ console.log('Method history and single stove gifts passed');
 const rareId = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 3);
 state.dishes = [{ ...dish, materials: { rotten_beef: 1, [rareId]: 1 } }]; state.seats.fill(null); state.autoGatherSec = 0; state.events = [];
 state.vault = { cracked_bowl: 4 };
-for (let i = 0; i < 200; i++) { tick(); assert(state.seats.every(x => !x?.dishName)); }
+const told = new Set();   // the log keeps four lines only, guests may push this one out
+for (let i = 0; i < 200; i++) { tick(); state.events.forEach(e => told.add(e)); assert(state.seats.every(x => !x?.dishName)); }
 assert.equal(state.vault.rotten_beef, 1); assert.equal(state.vault[rareId] || 0, 0);
-assert(state.events.some(e => e.includes('缺少' + D.ITEMS[rareId].name)));
+assert([...told].some(e => e.includes('缺少' + D.ITEMS[rareId].name)));
 console.log('Ingredient accounting passed');
 // One step takes 5 seconds, longer dishes more. Only a better chef or stove shortens it, down to 1 second.
 const slow = Array.from({ length: 8 }, (_, i) => D.getCookSeconds(i + 1));

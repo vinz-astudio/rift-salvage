@@ -151,3 +151,8 @@ console.log('farm only, 4 visits a day:', JSON.stringify(casual)); console.log('
 assert(casual.days && keen.days, 'every material can be collected without leaving the factory');
 assert(keen.days >= 7, 'the factory stays slow: ' + keen.days);
 console.log(`farm: all ${ALL.length} materials, ${FOOD.length} grown and ${REST.length} by swap orders`);
+
+// Every sound the game asks for exists. A missing one stopped the swap key half way.
+const cues = [...require('node:fs').readFileSync('feedback.js', 'utf8').match(/const cues = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): \[/g)].map(m => m[1]);
+for (const file of ['app.js', 'adventure.js', 'social.js']) for (const [call, name] of require('node:fs').readFileSync(file, 'utf8').matchAll(/cue\('(\w+)'\)/g)) if (!cues.includes(name)) throw new Error(file + ': unknown sound ' + call);
+console.log('Sound names passed');
