@@ -218,7 +218,7 @@ window.BistroAudio = (() => {
   // Cards in long scrolling lists (vault, tutorial) are tapped, not switched, so a swipe on a card still scrolls.
   const targets = 'button:not(#triggerPad):not(#rightPad):not(#mainScanPad):not(.bag-add):not(.build-card):not(.vault-card):not(.help-card), .cand';
   // The same goes for every key inside a list that scrolls: the switch would swallow the swipe and press the key.
-  const scrollers = '.drawer-scroll, .merchant-scroll, .build-body, .front-tools, .field-scroll, .farm-list';
+  const scrollers = '.drawer-scroll, .merchant-scroll, .build-body, .front-tools, .field-scroll, .farm-list, .farm-world';
   function attachTap(node) {
     if (!prefs.vibration || !node.isConnected || node.closest?.(scrollers) || node.parentElement?.classList.contains('key-wrap')) return;
     const wrap = document.createElement('span');

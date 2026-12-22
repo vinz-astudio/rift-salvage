@@ -1574,17 +1574,51 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .equip-slot.selected { box-shadow:0 0 0 2px #57d8dc; }
 
 /* The floor and the crop atlas use the same portrait composition. */
-.farm-view { container-type:size; isolation:isolate; background:#d9a359 url('./art/greenhouse.webp') center / 100% 100% no-repeat; }
+.farm-view { container-type:size; isolation:isolate; background:#d9a359; --cut:74.87cqh; --strip:36.46cqh; }
 .farm-view .field-head { position:relative; z-index:3; color:#fff5d8; padding:8px; }
 .field-head strong,#farmStock,#farmHint,#farmUp { border:2px solid #572f26; background:#392722ed; padding:5px 10px; border-radius:18px; }
-#farmPlots { position:absolute; inset:0; }
+/* The view scrolls over the land. The greenhouse picture is cut once; every hall puts a strip of floor in at the cut. */
+.farm-world { position:absolute; inset:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+.farm-world::-webkit-scrollbar { display:none; }
+#farmLand { --halls:0; position:relative; width:100%; height:calc(100cqh + var(--halls) * var(--strip)); transform-origin:50% 0; transition:transform .45s ease; }
+#farmLand > i { position:absolute; left:0; right:0; background:url('./art/greenhouse.webp') 0 0 / 100% 100cqh no-repeat; }
+#farmLand > .floor-top { top:0; height:calc(var(--cut) + 1px); }
+#farmLand > .floor-halls { top:var(--cut); height:calc(var(--halls) * var(--strip) + 1px); background:url('./art/hall.webp') 0 0 / 100% var(--strip) repeat-y; }
+#farmLand > .floor-end { bottom:0; height:calc(100cqh - var(--cut)); background-position:0 100%; }
+#farmPlots,#farmBots { position:absolute; inset:0; }
+#farmBots { pointer-events:none; }
+.farm-world.far { overflow:hidden; background:linear-gradient(#f3c98a,#c98a4f); cursor:pointer; }
+.far #farmLand { transform:translateY(18cqh) scale(calc(.79 / (1 + var(--halls) * .3646))); box-shadow:0 0 0 12px #2f6d63,0 30px 60px #5b2d1888; border-radius:24px; overflow:hidden; pointer-events:none; }
+.far .plot small { display:none; }
+.farm-keys { position:relative; z-index:3; display:flex; gap:6px; padding:0 8px; }
+.farm-keys > .key-wrap { display:grid; flex:1 1 0; min-width:0; }
+.farm-keys button { position:relative; flex:1 1 0; min-width:0; min-height:44px; padding:4px 2px; font-size:13px; font-weight:900; white-space:nowrap; color:#fff5d8; background:#392722ed; border:2px solid #572f26; border-radius:14px; }
+.farm-keys .badge-num { position:absolute; top:-7px; right:-3px; }
+.farm-prop,.maker-art { background:url('./art/furn.png') no-repeat; background-size:500% 400%; }
+.farm-prop { position:absolute; width:min(26cqw,13cqh); aspect-ratio:1; transform:translate(-50%,-50%); pointer-events:none; }
+.maker-art { position:absolute; inset:-14%; }
+.maker .puff { position:absolute; left:50%; top:4%; font-size:min(8cqw,4cqh); transform:translateX(-50%); pointer-events:none; }
+.farm-card { margin-top:6px; padding:8px; display:grid; gap:4px; background:#fff5d8; border:2px solid #5c392b; border-radius:12px; font-size:13px; }
+.farm-card.done { background:#dcebcf; border-color:#23604c; }
+.farm-card.later { opacity:.65; }
+.farm-card small { font-size:12px; font-weight:700; color:#7a4528; }
+#farmActions .farm-card .farm-upgrade { min-height:44px; margin-top:2px; }
+#farmActions .farm-card .farm-upgrade:enabled:not([id^=reroll]) { color:#fff6d5; background:#23604c; }
+.order-row { grid-template-columns:1fr auto auto; align-items:center; column-gap:8px; border-left:6px solid var(--tc); }
+.order-row small { grid-column:1 / 3; }
+#farmActions .order-row button { grid-column:3; grid-row:1 / 3; width:auto; padding:0 14px; color:#fff6d5; background:#23604c; }
+.swap-keys { display:grid; grid-template-columns:2fr 1fr; gap:6px; }
+.farm-uses .lack { color:#b3452f; }
+.farm-sizes { margin-top:6px; }
 .farm-spot { position:absolute; width:min(37cqw,19cqh); aspect-ratio:1; transform:translate(-50%,-50%); }
-.farm-spot:nth-child(1) { left:27%; top:37%; }
-.farm-spot:nth-child(2) { left:73%; top:42%; }
-.farm-spot:nth-child(3) { left:27%; top:56%; }
-.farm-spot:nth-child(4) { left:73%; top:61%; }
-.farm-spot:nth-child(5) { left:27%; top:75%; }
-.farm-spot:nth-child(6) { left:73%; top:80%; }
+@media (prefers-reduced-motion:no-preference) {
+  .built #farmPlots > :nth-last-child(-n+4) { animation:hall-pop .6s .7s cubic-bezier(.3,1.6,.6,1) both; }
+  .built .floor-halls { animation:hall-roll .9s ease-out; }
+  .maker .busy .puff { animation:maker-puff 1.8s ease-out infinite; }
+}
+@keyframes hall-pop { from { opacity:0; transform:translate(-50%,-90%) scale(.3); } }
+@keyframes hall-roll { from { clip-path:inset(0 0 var(--strip) 0); } }
+@keyframes maker-puff { from { opacity:1; } to { opacity:0; transform:translate(-50%,-120%) scale(1.5); } }
 .farm-spot > .key-wrap,.farm-spot .plot { width:100%; height:100%; }
 .farm-spot .plot { display:block; position:relative; background:none; padding:0; border:0; overflow:visible; box-shadow:none; }
 .farm-spot .plot::before,.farm-bot::before { content:''; position:absolute; left:9%; right:9%; height:31%; bottom:9%; border-radius:50%; background:#6f321a55; }
@@ -1606,7 +1640,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .buried .plot { scale:.84; filter:saturate(.8); }
 .buried:nth-child(4) .plot { scale:.72; }
 .buried:nth-child(6) .plot-art { transform:scaleX(-1); }
-.farm-bot { position:absolute; left:50%; top:42%; width:min(15cqw,9cqh); aspect-ratio:1; pointer-events:none; transform:translate(-50%,0); }
+.farm-bot { position:absolute; left:50%; width:min(15cqw,9cqh); aspect-ratio:1; pointer-events:none; transform:translate(-50%,0); }
 .farm-bot .game-sprite { --icon:min(15cqw,9cqh); position:relative; background-image:url('./art/advfoes.png'); background-size:400% 200%; }
 #farmHint { position:absolute; bottom:2%; left:50%; transform:translateX(-50%); width:max-content; max-width:94%; text-align:center; font-size:13px; font-weight:900; pointer-events:none; }
 #farmSheet { position:absolute; inset:0; display:flex; z-index:5; background:#28192059; align-items:flex-end; justify-content:center; padding:10px; }
@@ -1625,7 +1659,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 #farmActions #farmGo:enabled { color:#fff6d5; background:#23604c; }
 #farmActions > .key-wrap:has(> #farmGo) { display:grid; width:100%; }
 .farm-tabs { display:flex; gap:4px; }
-#farmActions .farm-tabs button { flex:1 1 0; width:auto; padding:4px 2px; font-size:13px; font-weight:800; color:#60371d; background:#f6cc8f; border:2px solid #5c392b; border-radius:10px; }
+#farmActions .farm-tabs button { flex:1 1 auto; min-width:0; width:auto; padding:4px 1px; font-size:12px; white-space:nowrap; font-weight:800; color:#60371d; background:#f6cc8f; border:2px solid #5c392b; border-radius:10px; }
 #farmActions .farm-tabs button.on { color:#fff6d5; background:#5a3728; }
 .farm-parts { display:flex; flex-wrap:wrap; gap:6px; }
 .farm-parts span { padding:4px 8px; font-size:13px; font-weight:800; background:#fff5d8; border:2px solid #23604c; border-radius:10px; }
