@@ -671,6 +671,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function retire() {
       delete adv().route;
       storeAll(); api.save(); close();
+      if (api.state().cruiseActive) api.openCruise?.();
     }
     function completeEvent(result) {
       const route = adv().route;
@@ -681,8 +682,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (done) {
         delete adv().route;
         storeAll();
-        result.text += '<br>' + _t('本趟探索完成，战利品已存入仓库');
-        result.keys = [[_t('收队'), close]];
+        const inCruise = !!api.state().cruiseActive;
+        result.text += '<br>' + (inCruise ? _t('本趟遗迹完成，战利品已存入收纳箱') : _t('本趟探索完成，战利品已存入仓库'));
+        result.keys = [[_t('收队'), () => { close(); if (inCruise) api.openCruise?.(); }]];
       } else {
         result.keys = [[_t('下一事件'), reveal], [_t('收队'), retire]];
       }
@@ -714,9 +716,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('btnGoHome').hidden = true;
       if (clockOnly) return;
       $('raidCost').textContent = '♥ ' + bossHealth(level) + '   ⚡ −' + RULES.cost.fight;
-      $('routeAction').textContent = a.route ? _t('继续') + ' ' + (a.route.index + 1) + '/' + a.route.events.length : _t('出发');
+      $('routeAction').textContent = a.route ? _t('继续遗迹') + ' ' + (a.route.index + 1) + '/' + a.route.events.length : api.state().cruiseActive ? _t('继续巡航') : _t('出发');
       $('missions').hidden = fighting;
       $('missions').inert = !!card;
+    }
+    function startRuinRoute() {
+      if (fighting || card) return;
+      if (!adv().route) { adv().route = rollRoute(); api.save(); }
+      reveal();
     }
     $('raid').onclick = () => {
       if (!direct || fighting || card) return;
@@ -724,8 +731,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     $('expedition').onclick = () => {
       if (!direct || fighting || card) return;
-      if (!adv().route) { adv().route = rollRoute(); api.save(); }
-      reveal();
+      if (adv().route) return startRuinRoute();
+      if (api.openCruise) return api.openCruise();
+      startRuinRoute();
     };
     function paintInfo() {
       if (direct) return missionInfo();
@@ -915,7 +923,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderTrip, renderEquip, renderSkillTree, useCombatItem, busy: () => fighting,
+      renderTrip, renderEquip, renderSkillTree, useCombatItem, startRuinRoute, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {

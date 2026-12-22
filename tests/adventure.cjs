@@ -193,6 +193,9 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const y = boot(), click = id => y.get(id).onclick(), a = y.adv, stock = y.g.state.vault;
   a.x = 12; a.y = 4; a.prev = { x: 11, y: 4 }; a.loot.blue_corn = 4;
   click('btnModeMap');
+  assert.equal(y.get('advCanvas').hidden, true);
+  assert.equal(y.get('arView').style.display, 'none');
+  click('expedition');
   assert.equal(y.get('arView').style.display, 'flex');
   assert.equal(y.get('cruiseDock').hidden, false);
   click('btnDepartCruise');
@@ -201,8 +204,6 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('btnReturnCruise');
   assert.equal(y.g.state.cruiseActive, false);
   y.g.mode('hub');
-  assert.equal(y.get('advCanvas').hidden, true);
-  assert.equal(y.get('arView').style.display, 'none');
   assert.equal(a.loot.blue_corn, 4);
   const kinds = new Set();
   for (let i=0; i<300; i++) {
@@ -276,7 +277,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.vault.neon_eel, eels + 2);
   assert.equal(z.g.state.farm[1].end, 0);
   assert(z.get('farmStock').textContent.includes('🍄') && z.get('farmStock').textContent.includes('🐟'));
-  z.get('btnModeMap').onclick(); z.get('btnDepartCruise').onclick();
+  z.get('btnModeMap').onclick(); z.get('expedition').onclick(); z.get('btnDepartCruise').onclick();
   assert.equal(z.g.state.cruiseActive, true);
   z.g.state.boxes[0].push({ uid: 999, id: 'blue_corn', count: 1, x: 0, y: 0, shape: [[0, 0]] });
   z.get('btnReturnCruise').onclick(); z.get('confirmReturnCruise').onclick();

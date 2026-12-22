@@ -1409,6 +1409,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (hole.portalType === 'ruin' || hole.kind === 'ruin') {
       mode = 'idle';
       setMainMode('hub');
+      adventure.startRuinRoute?.();
     } else if (hole.kind === 'ambush') {
       state.ambush = { level: hole.level, enemy: Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3 };
       saveState();
@@ -5263,6 +5264,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
     closeWindow: () => closeDrawer(false), openTrip: () => openDrawer('trip'), openSkills: () => openDrawer('skills'),
+    openCruise: () => { closeDrawer(); setMainMode('ar'); },
     storeLoot: (lootMap, gold = 0) => {
       if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
       if (gold) state.gold += gold;
@@ -5496,7 +5498,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
   $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
-  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(adventure.busy() ? 'hub' : 'ar'); };
+  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
     if (state.energy < CRUISE_DEPART_COST) { toast(_t`能源不足（出发巡航需 ${CRUISE_DEPART_COST} 能源）`); return; }
     state.energy -= CRUISE_DEPART_COST;

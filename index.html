@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.19</title>
+  <title>废土次元餐厅 · PWA v13.20</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.19" />
+  <link rel="stylesheet" href="./styles.css?v=13.20" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -151,10 +151,10 @@
           </button>
           <button class="route-card expedition" id="expedition">
             <span class="game-sprite advfoe" style="--pos:33.3333% 100%" aria-hidden="true"></span>
-            <small>随机探索</small><b>遗迹巡行</b><span>每趟 3–5 个事件</span>
-            <span>⚡ 6–12 / 事件</span><strong id="routeAction">出发</strong>
+            <small>AR 巡航</small><b>巡航探索</b><span>扫描次元洞 · 旅商 · 遗迹</span>
+            <span>⚡ 3 能源出发</span><strong id="routeAction">出发</strong>
           </button>
-          <button id="btnModeAR"><span class="game-sprite" style="--pos:66.6667% 66.6667%" aria-hidden="true"></span>返回巡航扫描</button>
+          <button id="btnModeAR" hidden><span class="game-sprite" style="--pos:66.6667% 66.6667%" aria-hidden="true"></span>返回巡航扫描</button>
           <p id="missionHint">战败会损失部分普通素材，可用烟雾弹安全撤离。</p>
         </div>
         <div class="adv-card" id="advCard" role="dialog" hidden></div>
@@ -281,7 +281,7 @@
     <footer class="bottom-dock">
       <div class="mode-row">
         <button class="mode-btn active" id="btnModeRest">餐厅实况</button>
-        <button class="mode-btn" id="btnModeMap">巡航探索</button>
+        <button class="mode-btn" id="btnModeMap">探索冒险</button>
         <button class="mode-btn" id="btnFarm">培育工厂</button>
       </div>
       <div class="nav-row">
@@ -386,17 +386,17 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.19"></script>
-  <script src="./i18n.js?v=13.19"></script>
-  <script src="./data.js?v=13.19"></script>
-  <script src="./items-extra.js?v=13.19"></script>
-  <script src="./recipes-ur.js?v=13.19"></script>
-  <script src="./iso-scene.js?v=13.19"></script>
-  <script src="./feedback.js?v=13.19"></script>
-  <script src="./adventure.js?v=13.19"></script>
-  <script type="module" src="./cloud-sync.js?v=13.19"></script>
-  <script src="./app.js?v=13.19"></script>
-  <script src="./social.js?v=13.19"></script>
-  <script src="./help.js?v=13.19"></script>
+  <script src="./lang-en.js?v=13.20"></script>
+  <script src="./i18n.js?v=13.20"></script>
+  <script src="./data.js?v=13.20"></script>
+  <script src="./items-extra.js?v=13.20"></script>
+  <script src="./recipes-ur.js?v=13.20"></script>
+  <script src="./iso-scene.js?v=13.20"></script>
+  <script src="./feedback.js?v=13.20"></script>
+  <script src="./adventure.js?v=13.20"></script>
+  <script type="module" src="./cloud-sync.js?v=13.20"></script>
+  <script src="./app.js?v=13.20"></script>
+  <script src="./social.js?v=13.20"></script>
+  <script src="./help.js?v=13.20"></script>
 </body>
 </html>

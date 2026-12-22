@@ -2151,5 +2151,12 @@ window.RIFT_EN = {
   "返回巡航扫描": "Back to Cruise Scan",
   "传送 (4⚡)": "Send (4⚡)",
   "返航": "Return",
-  "巡航探索": "Rift Cruise"
+  "巡航探索": "Rift Cruise",
+  "AR 巡航": "AR Cruise",
+  "扫描次元洞 · 旅商 · 遗迹": "Scan rifts · traders · ruins",
+  "⚡ 3 能源出发": "⚡ 3 Energy to launch",
+  "继续遗迹": "Resume Ruin",
+  "继续巡航": "Resume Cruise",
+  "本趟遗迹完成，战利品已存入收纳箱": "Ruin complete. Loot stored in box",
+  "探索冒险": "Adventure"
 };
