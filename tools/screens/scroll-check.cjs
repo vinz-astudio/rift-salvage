@@ -65,11 +65,11 @@ async function part(browser, run) {
     s.adv.free = 9;
     G.save(); G.hud();
   });
-  await run({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays });
+  await run({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen });
   await ctx.close();
 }
 const PARTS = [
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Windows of the diner
   await tap('#btnRest');
   await pinned('manage-menu', '#tabRest', '[data-rtab]');
@@ -87,7 +87,7 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
   await fresh('lab back to manage', '#tabRest', '#btnRest');
   await swipe('#tabRest'); await tap('#btnRest'); await fresh('manage closed and opened', '#tabRest', '#btnRest');
 },
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   await tap('#btnLab'); await tap('#btnStartLab');
   await pinned('lab-step', '#tabLab', '#labFilter [data-fkey]');
   await stays('lab-step pick', '#tabLab', () => page.evaluate(() => document.querySelectorAll('#poolAux .mat-chip')[40].click()));
@@ -95,7 +95,7 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
   await page.evaluate(() => document.getElementById('btnInstantOp')?.click()); await wait(200);
   if (await page.evaluate(() => { const b = document.getElementById('btnFinishStep'); b.scrollIntoView(); return !b.disabled; })) await fresh('lab next step', '#tabLab', '#btnFinishStep');
 },
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   await tap('#btnShop');
   await tap('[data-wtab=utensils]');
   await pinned('workshop-tools', '#tabShop', '[data-wtab]');
@@ -107,23 +107,23 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
   await swipe('#tabShop'); await page.fill('#vaultSearch', lang === 'en' ? 'a' : '油'); await wait(200); check('vault search: starts at the top', await top('#tabShop') === 0);
   await page.fill('#vaultSearch', '');
 },
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   await tap('#btnCodex');
   for (const t of ['items', 'ur', 'utensils', 'furniture', 'merchants']) { await fresh('codex to ' + t, '#tabCodex', `[data-ctab=${t}]`); await pinned('codex-' + t, '#tabCodex', '[data-ctab]'); }
   await tap('#btnCodex'); await fresh('daily', '#tabDaily', '#btnDaily'); await tap('#btnDaily');
 },
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Decorating
   await tap('#btnEditLayout'); await wait(500);
   for (const t of await page.evaluate(() => [...document.querySelectorAll('[data-build]')].map(b => b.dataset.build))) { await fresh('build to ' + t, '#buildBody', `[data-build=${t}]`); await pinned('build-' + t, '#buildBody', '[data-build]'); }
   await stays('build-front', '#buildBody', () => page.evaluate(() => document.querySelectorAll('[data-fcolor]')[1].click()));
   await tap('#btnBuildDone'); await fresh('build opened again', '#buildBody', '#btnEditLayout'); await tap('#btnBuildDone');
 },
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Settings, help, mail
   await tap('#btnAccount');
   for (const t of ['feedback', 'install', 'guide', 'account', 'guide']) { await fresh('settings to ' + t, '#accountBody', `[data-atab=${t}]`); await pinned('settings-' + t, '#accountBody', '[data-atab]:not(.gm-only)'); }
-  await stays('settings-guide', '#accountBody', async () => { await tap('[data-topic=farm]'); await swipe('#helpBody'); await fresh('help next', '#helpBody', '#helpNext'); await tap('#helpClose'); });
+  await stays('settings-guide', '#accountBody', async () => { await tap('[data-topic=farm]'); await shot('help'); check('help opens over settings', (await seen('#helpNext')).every(Boolean)); await swipe('#helpBody'); await fresh('help next', '#helpBody', '#helpNext'); await tap('#helpClose'); });
   await tap('#closeAccount'); await tap('#btnAccount'); check('settings opened again: starts at the top', await top('#accountBody') === 0);
   await tap('#btnPickBossLook').catch(() => {}); await swipe('#bossLookBody'); await tap('#closeBossLook'); await fresh('boss looks again', '#bossLookBody', '#btnPickBossLook'); await tap('#closeBossLook'); await tap('#closeAccount');
   await page.evaluate(() => { const S = RIFT_SOCIAL._test; for (const t of ['official', 'game', 'player']) for (let i = 0; i < 30; i++) S.addMail(t, 'notice', t + ' ' + i, 'x'); });
@@ -132,7 +132,7 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
   await stays('mail open one', '#socialBody', () => page.evaluate(() => document.querySelectorAll('[data-mopen]')[8].click()));
   await tap('#closeSocial'); await tap('#btnMail'); check('mail opened again: starts at the top', await top('#socialBody') === 0); await tap('#closeSocial');
 },
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Factory
   await tap('#btnFarm'); await tap('#plot1'); await tap('#farmTab-plant');
   await pinned('farm-list', '#farmList', '[id^=farmTab-], #farmGo, #closeFarm');
@@ -140,7 +140,7 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
   await fresh('farm to sea', '#farmList', '#farmTab-sea'); await swipe('#farmList'); await tap('#closeFarm'); await fresh('farm plot again', '#farmList', '#plot1'); await tap('#closeFarm');
   await fresh('farm scene vault', '#tabShop', '#btnVault'); await swipe('#tabShop'); await fresh('farm scene market', '#tabRest', '#btnMarket');
 },
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Exploring
   await tap('#btnModeMap');
   await tap('#btnTrip'); await swipe('#tabTrip'); await shot('gear');
@@ -155,9 +155,9 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
   await page.evaluate(() => { document.getElementById('tabBag').scrollTop = 0; });
   await pinned('bag', '#tabBag', '.bag-tools button, #bagFilter [data-fkey]');
   await stays('bag filter', '#tabBag', () => page.evaluate(() => document.querySelector('#bagFilter [data-fval=sea]').click()));
-  await fresh('bag again', '#tabBag', '#btnBag').catch(() => {}); await tap('#btnBag');
+  await swipe('#tabBag'); await tap('#btnBag'); await fresh('bag again', '#tabBag', '#btnBag'); await tap('#btnBag');
 },
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays }) => {
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Travelling merchant
   await page.evaluate(() => { document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click(); });
   await tap('#btnModeRest'); await page.evaluate(() => { __RIFT_TEST__.traderNow(); const r = Math.random; Math.random = () => 0; try { __RIFT_TEST__.stepRestaurantTick(); } finally { Math.random = r; } }); await wait(2000);

@@ -724,7 +724,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .gm-switch input:not([switch]):checked::before { transform: translateX(20px); background: #201605; }
 .gm-hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
 
-#accountModal { z-index: 61; }
+#accountModal, #helpModal { z-index: 61; } /* a tutorial page opens over Settings */
 #app .toast { z-index: 62; }
 /* Long messages (salvaged materials) wrap instead of running off the screen. */
 #app .toast { width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; white-space: normal; text-align: center; line-height: 1.4; border-radius: 18px; }
