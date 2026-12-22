@@ -1022,8 +1022,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Every walk starts and ends outside the area the player can drag to.
     const farLeft = k => ({ x: ROWS + k + (edge.left - TX) / A, y: ROWS + k }), farRight = k => ({ x: COLS + k, y: COLS + k - (edge.right - TX) / A });
     const sidewalkCorner = () => ({ x: COLS + WALK, y: ROWS + WALK });
-    const onRightSide = p => p.x >= COLS && p.y < ROWS;
-    const onLeftSide = p => p.y >= ROWS && p.x < COLS;
+    // The pavement in front of each wall runs on to the corner: a long queue ends there, past the end of the wall.
+    const onRightSide = p => p.x >= COLS && p.y < ROWS + WALK - .01;
+    const onLeftSide = p => p.y >= ROWS && p.x < COLS + WALK - .01;
     function sidewalkPath(from, to) {
       return ((onRightSide(from) && onLeftSide(to)) || (onLeftSide(from) && onRightSide(to)))
         ? [sidewalkCorner(), to]

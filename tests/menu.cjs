@@ -24,6 +24,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   vm.runInContext(src, c, { filename: file + '.js' });
 }
 const { state, tick, D, normalizeExplore, renderRestaurantMenu } = c.game;
+state.upgrades.thrift = 0;   // these checks count every ingredient
 // Guest arrival depends on reputation (checked at the end). The older checks below want a guest at every free seat at once.
 const footfall = D.FOOTFALL.seat, rival = D.FOOTFALL.rival; D.FOOTFALL.seat = () => 1; D.FOOTFALL.rival = 0;
 // Guests walk to a table first. Tick until the first of them sits.

@@ -6,7 +6,7 @@ function boot(save) {
   const els = {}, db = save ? { rift_bistro_v7: JSON.stringify(save) } : {}; let clock = null, sounds = 0, writes = 0;
   const get = id => els[id] ??= { hidden: id === 'awayCard', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: {}, dataset: {}, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
-    localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; writes++; } }, setTimeout: noop, clearTimeout: noop, setInterval: (f, ms) => { if (ms === 1000) clock = f; }, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
+    localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; writes++; } }, setTimeout: noop, clearTimeout: noop, setInterval: (f, ms) => { if (ms === 1000) clock = f; }, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now, FileReader: class { readAsText(text) { this.result = text; this.onload(); } } });
   vm.runInContext('Date.now = () => wall()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure','app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
@@ -39,4 +39,11 @@ const [four] = earn(4), [week, ms] = earn(168); assert(Math.abs(week / four - 1)
 now = base.seenAt - 5000e3; assert.equal(boot(base).state.gold, base.gold, 'a clock set back pays nothing');
 assert.equal(boot({ ...base, seenAt: undefined }).state.gold, base.gold, 'older saves start counting now');
 assert(/state\.seenAt = Date\.now\(\);\s+\/\/ an old file/.test(fs.readFileSync('app.js', 'utf8')), 'imported files earn nothing for their age');
+// Levels bought for the old seat cap become thrift levels, once.
+const ups = u => boot({ ...base, seenAt: now, upgrades: u }).state.upgrades;
+assert.equal(ups({ chef: 3, seats: 4 }).thrift, 4); assert.equal(ups({ chef: 3, seats: 4 }).seats, undefined); assert.equal(ups({ chef: 3, seats: 4 }).chef, 3);
+assert.equal(ups({ seats: 6 }).thrift, 6); assert.equal(ups({}).thrift, 1); assert.equal(ups({ seats: 2, thrift: 5 }).thrift, 5);
+// An exported file from before the change is converted at once too, not only after a reload.
+const guest = boot(); guest.get('importSaveInput').onchange({ target: { files: [JSON.stringify({ state: { ...base, boxes: [[]], upgrades: { chef: 3, seats: 4 } } })] } });
+assert.equal(guest.state.upgrades.thrift, 4); assert.equal(guest.state.upgrades.chef, 3); assert.equal(guest.state.upgrades.seats, undefined);
 console.log('Idle passed: 10 min open', full, 'exploring', exploring, 'locked', half, '| 4 h', four, 'in', Math.round(ms), 'ms');

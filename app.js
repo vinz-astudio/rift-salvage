@@ -94,7 +94,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     staffMarket: { hourIdx: -1, list: [] },
     walls: { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [{ id: 'w_neon', side: 'L', slot: 0 }, { id: 'w_window', side: 'R', slot: 2 }] },
     daily: { date: '', quests: [] },
-    upgrades: { chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 },
+    upgrades: { chef: 1, thrift: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 },
     seats: [null, null, null, null, null, null, null, null],
     staff: [],
     dirtyTables: [],
@@ -209,6 +209,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const r of Object.keys(save.posts || {})) if (save.posts[r]?.x === t.x && save.posts[r]?.y === t.y) save.posts[r] = null;
   }
   function normalizeExplore(save) {
+    // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
+    const { seats: seatLv, ...ups } = save.upgrades || {};
+    save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
     save.farmLv = Math.max(1, Math.min(D.FARM.levels.length, Math.trunc(Number(save.farmLv)) || 1));
     save.farmScraps = Math.max(0, Math.trunc(Number(save.farmScraps)) || 0);
     if (Array.isArray(save.farm)) save.farm = save.farm.slice(0, 6).map(p => {
@@ -625,7 +628,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!Array.isArray(parsed.market.offers)) parsed.market.offers = [];
       if (!parsed.market.autoBuy || typeof parsed.market.autoBuy !== 'object') parsed.market.autoBuy = { enabled: false, recipeIds: [] };
       if (!Array.isArray(parsed.market.autoBuy.recipeIds)) parsed.market.autoBuy.recipeIds = [];
-      parsed.upgrades = Object.assign({ chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 }, parsed.upgrades || {});
       return normalizeExplore(parsed);
     } catch { return defaultState(); }
   }
@@ -3563,8 +3565,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const recipe = Object.entries(dish.materials || {});
     return recipe.length > 0 && recipe.every(([id, need]) => (state.vault[id] || 0) >= need);
   }
+  // Returns true when the thrift skill saved the ingredients.
   function deductDishMaterials(dish) {
-    for (const [id, need] of Object.entries(dish.materials || {})) {
+    const saved = Math.random() < D.thriftChance(state.upgrades.thrift);
+    if (!saved) for (const [id, need] of Object.entries(dish.materials || {})) {
       state.vault[id] = Math.max(0, (state.vault[id] || 0) - need);
     }
     // Trimmings from the kitchen go to the warehouse as leaves, which feed the factory.
@@ -3574,6 +3578,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       state.vault[D.FARM.scrap] = (state.vault[D.FARM.scrap] || 0) + 1;
       markDiscoveredItem(D.FARM.scrap);
     }
+    return saved;
   }
   function getActiveMenuDishes() {
     return state.dishes.filter(d => state.menu[d.id] && state.menu[d.id].active);
@@ -3624,7 +3629,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return false;
     }
     const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
-    deductDishMaterials(dish);
+    if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
     const methods = dishMethods(dish), stages = kitchenPlan(methods, lb);
     const stove = state.layout.find(n => n.id === stages.at(-1).id) || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
     Object.assign(s, {
@@ -3872,7 +3877,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The others turn to another empty table, or wait where they stand while their patience runs.
   let guestPos = {};      // floor tiles, as the live view last saw them
   const displease = text => { state.rep = Math.max(0, state.rep - 1); pushEvent(text); };
-  const tableCount = () => Math.min(2 + state.upgrades.seats, getLayoutBonuses().tables);
+  const tableCount = () => getLayoutBonuses().tables;
   const tableVacant = i => Number.isInteger(i) && i < tableCount() && !state.seats[i] && !state.dirtyTables.includes(i);
   const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(i => !state.seats[i] && !state.dirtyTables.includes(i));
   // Only guests who wait inside the diner count. The queue at the door does not, nor does anyone still out on the pavement or being led out.
@@ -4512,7 +4517,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span>客单上限：<b>${COIN}${maxAccept}</b></span>
       </div>
       <div class="rep-box" style="font-size:12px;">
-        <span>🪑 实装餐桌：<b>${lb.tables}</b> (上限${2 + state.upgrades.seats})</span>
+        <span>🪑 实装餐桌：<b>${lb.tables}</b></span>
         <span>🥣 器皿：<b>${vesselCount}</b> · 并发 <b>${Math.min(maxSeats, vesselCount)}</b></span>
       </div>
     `;
@@ -4521,9 +4526,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const equipOk = d => !missingStations(dishMethods(d)).length;
     const sellable = getActiveMenuDishes().filter(d => equipOk(d) && ((state.menu[d.id] || {}).price || 20) <= maxAccept);
     const totalPortions = sellable.reduce((sum, d) => sum + portionsOf(d), 0);
-    if (2 + state.upgrades.seats < lb.tables) {
-      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 满座受限：座位升级上限仅 ${2 + state.upgrades.seats} 席（已摆 ${lb.tables} 桌，去「升级」扩座）` + `</div>`;
-    } else if (vesselCount < maxSeats) {
+    if (vesselCount < maxSeats) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vesselCount} 件，同时最多做 ${vesselCount} 份菜，其他客人要等` + `</div>`;
     } else if (!state.autoClose && sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，每位名声 -1。可以打开「缺料自动停业」` + `</div>`;
@@ -5517,7 +5520,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   const GROW_IDS = Object.keys(D.ITEMS).filter(id => D.growPlan(id));
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
-  let plotIndex = -1, farmClock = null, farmTab = '';   // plotIndex 'lv': the factory upgrade sheet
+  let plotIndex = -1, farmClock = null, farmTab = '', farmPick = '';   // plotIndex 'lv': the factory upgrade sheet
   function farmPlots() {
     if (!Array.isArray(state.farm)) state.farm = [{ id: 'blue_corn', end: 1 }, { id: 'neon_eel', end: 0 }];
     return state.farm;
@@ -5614,7 +5617,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function tickFarm() {
     if (document.hidden || mainMode !== 'farm') return;
     const plots = farmPlots();
-    if ($('farmStock').textContent !== farmInventory()) return drawFarm();
+    if ($('farmStock').textContent !== farmInventory()) {
+      // The kitchen keeps cooking. Replacing the list under a finger would stop the swipe, so an open list stays as it is.
+      if (plotIndex >= 0 && !plots[plotIndex]?.end) $('farmStock').textContent = farmInventory();
+      else return drawFarm();
+    }
     for (let i = 0; i < plots.length; i++) {
       const p = plots[i], el = $('batch' + i);
       if (!p.end || !el) continue;
@@ -5647,7 +5654,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const plots = farmPlots(), p = plots[i];
     if (p?.end && p.end <= Date.now()) return workPlot(i, 'collect');
     if (i > plots.length) { toast(_t('先修复标有扳手的地块')); return; }
-    plotIndex = i;
+    plotIndex = i; farmPick = '';
     farmTab = farmChoices('need').length ? 'need' : 'plant';
     drawFarm();
   }
@@ -5684,7 +5691,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (i === -1) return dismissFarm();
     $('farmSheet').hidden = false;
     $('farmPlots').inert = true;
-    const panel = $('farmActions'), scroll = panel.scrollTop || 0;
+    const panel = $('farmActions'), scroll = $('farmList')?.scrollTop || 0;
     const close = '<button class="pill-btn" id="closeFarm" aria-label="' + _t('关闭') + '">×</button>';
     if (i === 'lv') {
       panel.innerHTML = close + farmLevelSheet();
@@ -5696,23 +5703,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const choice = ({ id, block }) => {
       const it = D.ITEMS[id], plan = D.growPlan(id), feed = plan.feed ? pickFeed(plan.feed, id) : {};
       const uses = [plan.seed ? _t`样本 ×${plan.seed}` : '', plan.feed ? _t('养料：') + (feed ? itemList(feed) : '×' + plan.feed) : _t('不用养料')].filter(Boolean).join(' · ');
-      return `<button class="batch-choice" id="grow-${id}" style="--tc:${D.TIERS[it.tier].color}" ${poor || block ? 'disabled' : ''}>
+      return `<button class="batch-choice ${id === farmPick ? 'picked' : ''}" id="grow-${id}" aria-pressed="${id === farmPick}" style="--tc:${D.TIERS[it.tier].color}" ${poor || block ? 'disabled' : ''}>
         <span>${it.ico} ${it.name} ×${plan.count}</span><small>${mins(growMs(plan))}</small><b>${BEDS[plan.bed].action}</b><small class="farm-kitchen">${cropKitchenNote(id)}</small><small class="farm-kitchen farm-uses">${block || uses}</small></button>`;
     };
-    panel.innerHTML = close +
-      (p?.end ? '<b>' + D.ITEMS[p.id].name + ' ×' + batchCount(p) + ' · ' + farmTime(p) + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '<br><small style="color:#7a4528;">' + cropKitchenNote(p.id) + '</small></p>' :
+    // Tapping a row only picks it. The key under the list starts the batch.
+    if (!list.some(x => x.id === farmPick && !x.block)) farmPick = '';
+    const picked = farmPick && D.growPlan(farmPick);
+    panel.innerHTML = '<div class="farm-head">' + close +
+      (p?.end ? '<b>' + D.ITEMS[p.id].name + ' ×' + batchCount(p) + ' · ' + farmTime(p) + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '<br><small style="color:#7a4528;">' + cropKitchenNote(p.id) + '</small></p></div>' :
       '<b>' + (cost ? _t('修复并开工') + ' · 🔌 ×' + cost : _t('选择生产项目')) + '</b><p>' +
-      (poor ? _t('探索冒险中采集废电线，再送回仓库。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p><div class="farm-tabs">' +
-      FARM_TABS.map(([t, name]) => `<button id="farmTab-${t}" class="${t === farmTab ? 'on' : ''}" aria-pressed="${t === farmTab}">${name}</button>`).join('') + '</div>' +
+      (poor ? _t('探索冒险中采集废电线，再送回仓库。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p></div><div class="farm-tabs">' +
+      FARM_TABS.map(([t, name]) => `<button id="farmTab-${t}" class="${t === farmTab ? 'on' : ''}" aria-pressed="${t === farmTab}">${name}</button>`).join('') + '</div><div class="farm-list" id="farmList">' +
       (list.map(choice).join('') || '<p>' + (farmTab === 'need' ? _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。') : _t('这一类还没发现能培育的素材，去探索找找。')) + '</p>') +
-      '<p class="farm-found">' + _t`已发现 ${GROW_IDS.filter(canGrow).length}/${GROW_IDS.length} 种可培育素材` + '</p>');
-    panel.scrollTop = scroll;
+      '<p class="farm-found">' + _t`已发现 ${GROW_IDS.filter(canGrow).length}/${GROW_IDS.length} 种可培育素材` + '</p></div><button class="batch-choice farm-upgrade" id="farmGo" ' + (picked ? '' : 'disabled') + '>' +
+      (picked ? BEDS[picked.bed].action + ' · ' + D.ITEMS[farmPick].name + ' ×' + picked.count : _t('先选一个项目')) + '</button>');
+    if ($('farmList')) $('farmList').scrollTop = scroll;
     $('closeFarm').onclick = dismissFarm;
     if (!p?.end) {
-      for (const [t] of FARM_TABS) $('farmTab-' + t).onclick = () => { farmTab = t; drawFarm(); panel.scrollTop = 0; };
+      for (const [t] of FARM_TABS) $('farmTab-' + t).onclick = () => { farmTab = t; farmPick = ''; drawFarm(); $('farmList').scrollTop = 0; };
       for (const { id } of list) $('grow-' + id).onclick = () => {
-        if (plotIndex === i) workPlot(i, id);
+        if (plotIndex === i) { farmPick = id; drawFarm(); }
       };
+      $('farmGo').onclick = () => { if (plotIndex === i && farmPick) workPlot(i, farmPick); };
     }
     else if (p.end <= Date.now()) dismissFarm();
   }
