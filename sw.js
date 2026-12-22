@@ -18,6 +18,7 @@ const PRECACHE_URLS = [
   './art/plate.jpg',
   './art/greenhouse.png',
   './art/growth.png',
+  './art/tanks.png',
   './art/walls.jpg',
   './art/wallart.png',
   './art/people.png',

@@ -787,6 +787,34 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { edibleSum, pollSum, edibleStars, darkStars };
   }
 
+  // ---- Factory: it grows the same foods the kitchen cooks and the map drops. Numbers by tier: grey, cyan, blue, gold. ----
+  // seed: pieces of the food itself that go in. feed: spare grey or cyan food. count: pieces harvested.
+  const FARM = {
+    byTier: [
+      { minutes: 5,  count: 6, seed: 0, feed: 1, lv: 1 },
+      { minutes: 10, count: 5, seed: 0, feed: 1, lv: 1 },
+      { minutes: 25, count: 4, seed: 1, feed: 2, lv: 2 },
+      { minutes: 60, count: 3, seed: 1, feed: 3, lv: 3 }
+    ],
+    // Always known, and corn needs no feed, so a new or empty warehouse can start from it.
+    staples: ['blue_corn', 'deer_mushroom', 'neon_eel'], free: 'blue_corn',
+    // Parts come from exploring and from salvaged gear.
+    levels: [
+      { speed: 1, cost: {} },
+      { speed: .8, cost: { rust_plate: 6, scrap_wire: 4, broken_glass: 3 } },
+      { speed: .65, cost: { rust_plate: 10, copper_coil: 6, old_battery: 4 } }
+    ],
+    scrap: 'p_rotten_leaf', scrapEvery: 3,
+    maxSeasonPollution: 30
+  };
+  // What a food needs in the factory, or null when it cannot be grown: parts, red and purple finds, inedible seasonings.
+  function growPlan(id) {
+    const it = ITEMS[id], base = it && FARM.byTier[it.tier];
+    if (!base || it.cat === 'junk' || (it.cat === 'season' && it.pollution > FARM.maxSeasonPollution)) return null;
+    const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
+    return { ...base, feed: id === FARM.free ? 0 : base.feed, bed };
+  }
+
   const FLOOR_STYLES = [
     { id: 'checker', name: _t('经典棋盘格'), price: 0, a: '#eedcb8', b: '#e3cea6', line: 'rgba(130,96,58,.24)', border: '#a0784e', desc: _t('暖黄复古格纹地砖') },
     { id: 'wood', name: _t('废土原木板'), price: 180, a: '#c99768', b: '#bd8a5c', line: 'rgba(92,58,32,.28)', border: '#875b35', desc: _t('拼装回收木地板，温馨耐脏') },
@@ -847,6 +875,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
+    FARM, growPlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);
