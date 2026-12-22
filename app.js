@@ -100,6 +100,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     dirtyTables: [],
     queue: [],
     guests: [],             // on their feet inside: walking to a table, or waiting for one
+    autoClose: false,       // the player's switch: close while nothing can be cooked
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
@@ -3611,6 +3612,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Guests cannot see the pantry: they find out here that something is sold out, and leaving hungry costs reputation.
   function takeOrder(i, dishes, lb, coords) {
     const s = state.seats[i], ready = getTotalVesselsInVault() ? dishes.filter(canCookDishFromVault) : [];
+    if (!ready.length && state.autoClose) return false;   // closing: nobody is blamed
     if (!ready.length) {
       pushSeatPopup(i, _t('卖完了…'), '#d9c39a'); displease(_t`😞 ${s.custName} 想点餐，但食材或器皿用完了，不满意地离开了（名声 -1）`);
       return false;
@@ -3873,7 +3875,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const tableCount = () => Math.min(2 + state.upgrades.seats, getLayoutBonuses().tables);
   const tableVacant = i => Number.isInteger(i) && i < tableCount() && !state.seats[i] && !state.dirtyTables.includes(i);
   const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(i => !state.seats[i] && !state.dirtyTables.includes(i));
-  const waitingInside = () => state.guests.filter(g => g.waited && g.phase !== 'escort').length;
+  // Only guests who wait inside the diner count. The queue at the door does not, nor does anyone still out on the pavement or being led out.
+  function waitingInside() {
+    const { cols, rows } = D.FLOORS[state.floor], watched = performance.now() - lastKitchenFrame < 1500;
+    const outside = p => watched && p && (p.x <= -.5 || p.y <= -.5 || p.x >= cols - .5 || p.y >= rows - .5);
+    return state.guests.filter(g => g.waited && g.phase !== 'escort' && !outside(guestPos[g.uid])).length;
+  }
   function newGuest() {
     const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
     const cust = list[Math.floor(Math.random() * list.length)], uid = state.nextUid++;
@@ -3944,7 +3951,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } else if (vacantTables().length) headForTable(g);
     }
   }
-  function stepArrivals() {
+  // `room`: how many more guests may be let in; only limited with the switch for closing on.
+  function stepArrivals(room = Infinity) {
     const { seat, queue, queueMax, rival } = D.FOOTFALL;
     const reserved = () => state.guests.filter(g => g.held).length;
     while (state.queue[0]?.held && vacantTables().length > reserved()) admitGuest(state.queue.shift());
@@ -3953,13 +3961,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const claimed = free <= 0;
     for (; free > 0; free--) {
       if (state.queue.length) admitGuest(state.queue.shift());
-      else if (Math.random() < seat(state.rep)) admitGuest(newGuest());
+      else if (room > 0 && Math.random() < seat(state.rep)) { admitGuest(newGuest()); room--; }
     }
     if (!claimed) return;
     // Someone is already on the way to every empty table. A passer-by who sees one still empty may try for it.
-    if (vacantTables().length && Math.random() < seat(state.rep) * rival) admitGuest(newGuest());
+    if (room > 0 && vacantTables().length && Math.random() < seat(state.rep) * rival) { admitGuest(newGuest()); room--; }
     for (let n = state.rep >= 1000 ? 2 : 1; n > 0; n--)
-      if (state.queue.length < queueMax(state.rep) && Math.random() < queue(state.rep) + getFrontLureBonus()) state.queue.push(newGuest());
+      if (room > 0 && state.queue.length < queueMax(state.rep) && Math.random() < queue(state.rep) + getFrontLureBonus()) { state.queue.push(newGuest()); room--; }
   }
 
   function stepRestaurantTick(catchUp = false) {
@@ -4168,15 +4176,29 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // 2. Guests walk to empty tables, wait inside, or join the queue outside.
     // With nothing on the menu the diner is closed. Missing stock keeps nobody away: guests find out at the table.
-    if (affordableDishes.some(d => Object.keys(d.materials || {}).length)) {
-      stepGuests(live);
-      stepArrivals();
-      if (state.guests.length || state.queue.length) changed = true;
-    } else if (state.queue.length || state.guests.length) {
-      state.queue = [];
-      state.guests = [];
+    const onMenu = affordableDishes.some(d => Object.keys(d.materials || {}).length);
+    const portions = vesselCount ? affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0) : 0;
+    const shut = onMenu && state.autoClose && !portions;
+    if (shut !== !!state.shut) {
+      state.shut = shut;
+      if (onMenu && state.autoClose) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
       changed = true;
-      pushEvent(_t('🚪 菜单上没有可做的菜，等位的客人散去了'));
+    }
+    if (onMenu && !shut) {
+      stepGuests(live);
+      // With the switch on, let in only as many guests as there are portions left.
+      const undecided = state.queue.length + state.guests.length + state.seats.filter(s => s && !s.dishName).length;
+      stepArrivals(state.autoClose ? portions - undecided : Infinity);
+      if (state.guests.length || state.queue.length) changed = true;
+    } else {
+      const choosing = state.seats.some(s => s && !s.dishName);
+      if (state.queue.length || state.guests.length || (shut && choosing)) {
+        state.queue = [];
+        state.guests = [];
+        if (shut) state.seats.forEach((s, i) => { if (s && !s.dishName) state.seats[i] = null; });   // no order yet: they go home, no harm done
+        changed = true;
+        if (!shut) pushEvent(_t('🚪 菜单上没有可做的菜，等位的客人散去了'));
+      }
     }
 
     // 3. Upgraded Slow Auto-Gather
@@ -4503,11 +4525,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 满座受限：座位升级上限仅 ${2 + state.upgrades.seats} 席（已摆 ${lb.tables} 桌，去「升级」扩座）` + `</div>`;
     } else if (vesselCount < maxSeats) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vesselCount} 件，同时最多做 ${vesselCount} 份菜，其他客人要等` + `</div>`;
-    } else if (sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
-      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，每位名声 -1。没有食材时可先把菜全部下架` + `</div>`;
+    } else if (!state.autoClose && sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
+      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，每位名声 -1。可以打开「缺料自动停业」` + `</div>`;
     }
+    html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} 缺料自动停业：没有菜可做时不接客，也不扣名声。补到料自动恢复</span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
+    const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; saveState(); renderRestaurantMenu(); }; };
     if (!state.dishes.length) {
       $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「🧪 实验」做菜或「🔭 AR 探索」发现 UR 菜谱！</div>`;
+      wireAutoClose();
       return;
     }
     html += _t`
@@ -4546,6 +4571,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
     `;
     $('restMenuPane').innerHTML = html;
+    wireAutoClose();
     $('restMenuPane').querySelectorAll('[data-toggle-dish]').forEach(b => {
       b.onclick = () => {
         const id = b.dataset.toggleDish;
