@@ -20,6 +20,7 @@
     { "file": "outdoor.png", "cols": 4, "rows": 4, "cell": 240, "key": "magenta", "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
     { "file": "social-icons.png", "cols": 3, "rows": 1, "cell": 96, "key": "magenta" },
     { "file": "growth.webp", "size": [1254, 1254] },
+    { "file": "tanks.webp", "size": [600, 200] },
     { "file": "greenhouse.webp", "size": [1024, 1536] }
   ]
 }
