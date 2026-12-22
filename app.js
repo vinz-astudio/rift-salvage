@@ -438,7 +438,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       finishAmbush(_t('已逃离 · ') + now.text);
     };
   }
+  // On a very short screen confirm still meets the attack key, so it waits two seconds before it can be pressed.
+  function guardConfirm(padBottom) {
+    if (!padBottom) return;
+    requestAnimationFrame(() => {
+      const key = $('btnConfirmLoot');
+      if (!key?.getBoundingClientRect || key.getBoundingClientRect().top >= padBottom + 24) return;
+      key.disabled = true;
+      setTimeout(() => { key.disabled = false; }, 2000);
+    });
+  }
   function setArSettling(on) {
+    if (on) guardConfirm($('triggerPad')?.getBoundingClientRect?.().bottom);
     if ($('app')?.classList) $('app').classList.toggle('ar-settling', !!on);
   }
   function finishAmbush(message, isWin = false) {

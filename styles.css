@@ -1064,7 +1064,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-centre { padding: 4px 11px; border-radius: 999px; font-size: 14px; }
 .adv-card { position: absolute; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(340px, 92%); max-height: 80%; overflow-y: auto; padding: 14px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 15px; line-height: 1.55; box-shadow: 0 10px 28px #000a; }
 .adv-card[hidden] { display: none; }
-.adv-card b { font-size: 19px; } .adv-card p { margin: 6px 0 12px; } .adv-card .exp-actions:has(> :only-child) { grid-template-columns: 1fr; }
+.adv-card b { font-size: 19px; } .adv-card .adv-text { margin: 6px 0 12px; } .adv-card .exp-actions:has(> :only-child) { grid-template-columns: 1fr; }
 .adv-card .pill-btn { min-height: 48px; background: #ecd5a8; color: #4a2c22; border-color: #4a2c22; font-weight: 900; } .adv-card .pill-btn.amber { background: #f2ae55; }
 .adv-pic .game-sprite { --icon: 104px; } .adv-pic .game-sprite { background-image: url('./art/foes.png'); background-size: 400% 100%; }
 .adv-pic .game-sprite.advfoe, .exp-icon .game-sprite.advfoe, .ring-center .game-sprite.advfoe { background-image: url('./art/advfoes.png'); background-size: 400% 200%; }
@@ -1115,23 +1115,26 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .social-empty{text-align:center;padding:18px 6px}
 .learned{color:#ffe066;font-weight:900}
 
-/* AR settlement overlay: covers everything except .bottom-dock (z-index: 25) */
+/* AR settlement overlay: covers everything, .bottom-dock (z-index: 25) included */
 #app.ar-settling .stage {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  z-index: 24;
+  z-index: 26;
   background: rgba(9, 12, 18, 0.80);
   
   pointer-events: auto;
-  padding: calc(16px + var(--safe-top)) 14px calc(128px + var(--safe-bot));
+  padding: calc(16px + var(--safe-top)) 14px calc(12px + var(--safe-bot));
   justify-content: center;
   overflow-y: auto;
 }
 .settle-card { display: flex; flex-direction: column; gap: 10px; }
-/* Card at the top, confirm right under the title: the attack key was at the bottom a moment ago. */
-#app.ar-settling .stage-box { margin-block: 0 auto; }
-.loot-card .loot-head { order: -2; }
-.loot-card .loot-actions { order: -1; }
+.settle-card .settle-foot { order: 99; }
+/* The card stands on the bottom edge, so confirm is lower than the attack key was. A long list scrolls above it. */
+#app.ar-settling .stage-box { margin-block: auto 0; }
+#app.ar-settling .loot-card { max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bot)); overflow-y: auto; padding-bottom: 0; }
+#app.ar-settling #btnCloseLoot { display: none; } /* same as confirm, but level with the attack key on short cards */
+#app.ar-settling .loot-actions { position: sticky; bottom: 0; padding: 4px 0 14px; background: #101624; }
+#app.ar-settling .loot-actions .pill-btn { min-height: 48px; font-size: 15px; }
 .loot-actions .pill-btn { width: 100%; }
 
 .boss-look-grid {
@@ -1338,9 +1341,12 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .adv-pic .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 .mission-view:has(.adv-card:not([hidden])) #missions { opacity:.25; }
 .mission-view .adv-card { bottom:50%; transform:translate(-50%,50%); }
-/* After a ring: card at the top, buttons right under the title, clear of the attack keys. */
-.adv-view .adv-card.settle-top { top:8px; bottom:auto; max-height:calc(100% - 16px); transform:translateX(-50%); }
-.adv-card.settle-top .exp-actions { margin-top:8px; }
+/* After a ring the card covers the dock, so its buttons are lower than the attack keys were. Long text scrolls above them. */
+.adv-view .adv-card.settle-low:not([hidden]) { position:fixed; z-index:26; bottom:calc(12px + var(--safe-bot)); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; max-height:calc(100dvh - 90px - var(--safe-top) - var(--safe-bot)); overflow:hidden; box-shadow:0 0 0 100vmax #0b0d14a6; }
+.adv-card.settle-low > * { flex:none; }
+.adv-card.settle-low .adv-text { flex:0 1 auto; min-height:0; width:100%; overflow-y:auto; }
+.adv-card.settle-low .exp-actions { width:100%; }
+.adv-card.settle-low .battle-time, .adv-card.settle-low .rating-badge { display:table; margin-inline:auto; }
 .adv-stage:has(.arena) { background:#212030; padding:8px 10px 12px; }
 .adv-stage:has(.arena) #advStage { margin-block:auto 0; }
 .arena-scene { position:absolute; inset:0; display:flex; justify-content:center; overflow:hidden; pointer-events:none;
