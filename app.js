@@ -1916,7 +1916,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const b = activeTarget.battle;
           const cleared = b ? b.hp <= 0 : capHits >= t.hits;
           if ((cleared && (target.job || (target.arena && !target.boss))) ||
-              (!cleared && target.arena && b.lives > 0 && (target.breakNow || (target.boss && capHits >= (target.nextBreak || 18))))) {
+              (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
             beginRush(target, cleared);
             capRaf = requestAnimationFrame(loop);
