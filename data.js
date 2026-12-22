@@ -523,6 +523,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function getDishMaxPrice(dish) {
     return Math.floor(calcSuggestedPrice(dish.edibleStars || 0, dish.steps, !!dish.isUR, dish.materials) * 1.5);
   }
+  // The highest price the owner may ask now: 1.5 times the suggested price, and never above what this reputation can sell.
+  function getPriceLimit(dish, rep) {
+    return Math.min(getDishMaxPrice(dish), getMaxAcceptablePrice(rep || 0));
+  }
+  // What a dish costs now. The price the owner set is kept, so it comes back when lost reputation is regained.
+  function getMenuPrice(dish, entry, rep) {
+    return Math.max(1, Math.min(getPriceLimit(dish, rep), Math.floor(Number(entry?.price)) || 20));
+  }
   // Entry fees are flat. Defeat losses still depend on reputation.
   function getSpecialScanCost(lv) {
     return getExploreLevelDef(lv).fee || 0;
@@ -873,7 +881,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
   const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 40,
     mailKeep: 80, pollSec: 60, noticeSec: 1800,
-    ordersPerDay: 20, payBackDays: 30 };   // paid orders one player can place at one diner per day; how far back late ones are counted
+    // Paid orders one player can place at one diner per day, and how far back late ones are counted.
+    // Payer and diner must agree on the day, so it is the same everywhere: it starts at midnight UTC+8.
+    ordersPerDay: 3, payBackDays: 30, dayShift: 8 * 3600000 };
 
   global.RIFT_DATA = {
     TIERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
@@ -881,7 +891,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
-    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
+    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, thriftChance, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,

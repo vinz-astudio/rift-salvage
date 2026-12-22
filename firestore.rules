@@ -6,6 +6,9 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
 
+    // No dish sells above what the diner's reputation allows (getMaxAcceptablePrice in data.js). The game checks the dish's own price.
+    function topPrice(uid) { return 28 + math.round(get(/databases/$(database)/documents/shops/$(uid)).data.rep * 1.9); }
+
     match /saves/{uid} {
       allow read, write: if isOwner(uid);
     }
@@ -28,7 +31,8 @@ service cloud.firestore {
         && request.resource.data.type in ['order', 'review', 'friend_req', 'friend_ok', 'friend_bye']
         && request.resource.data.at is int
         && request.resource.data.at > request.time.toMillis() - 86400000 && request.resource.data.at < request.time.toMillis() + 86400000
-        && (request.resource.data.type != 'order' || (request.resource.data.keys().hasAll(['dish', 'amount']) && request.resource.data.amount > 0))
+        && (request.resource.data.type != 'order' || (request.resource.data.keys().hasAll(['dish', 'amount']) && request.resource.data.amount > 0
+          && request.resource.data.amount <= topPrice(uid)))
         && (request.resource.data.type == 'order' || !('amount' in request.resource.data))
         && (!('dish' in request.resource.data) || (request.resource.data.dish is string && request.resource.data.dish.size() <= 24))
         && (!('text' in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 200))

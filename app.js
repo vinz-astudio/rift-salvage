@@ -3462,7 +3462,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="font-size:14px;line-height:1.8;">
           <div><b>可食星级：</b>${renderEdibleStars(r.edibleStars)}</div>
           <div><b>暗黑星级：</b>${renderDarkStars(r.darkStars)}</div>
-          <div><b>自动定价：</b><b style="color:var(--amber);">${(state.menu[r.id]||{}).price || 30} ${COIN}</b>（可食星级越高越值钱）</div>
+          <div><b>自动定价：</b><b style="color:var(--amber);">${priceOf(r)} ${COIN}</b>（可食星级越高越值钱）</div>
           <div><b>再现需求：</b>厨艺 Lv.${r.reqLevel} (${r.steps} Steps)</div>
           <div><b>所需器材：</b>${r.utensils.join(_t('、')) || _t('徒手')}</div>
           <div><b>器皿与形态：</b>${r.vesselName}（${r.isLiquid ? _t('含液汤菜') : _t('无液干菜')}）</div>
@@ -3633,7 +3633,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const methods = dishMethods(dish), stages = kitchenPlan(methods, lb);
     const stove = state.layout.find(n => n.id === stages.at(-1).id) || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
     Object.assign(s, {
-      dishName: dish.name, price: Math.max(1, Number((state.menu[dish.id] || {}).price) || 20),
+      dishName: dish.name, price: priceOf(dish),
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
       methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
@@ -3978,9 +3978,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function stepRestaurantTick(catchUp = false) {
     let changed = false;
     const activeDishes = getActiveMenuDishes();
-    const maxAcceptPrice = D.getMaxAcceptablePrice(state.rep);
     const equipped = d => !missingStations(dishMethods(d)).length;
-    const affordableDishes = activeDishes.filter(d => equipped(d) && ((state.menu[d.id] || {}).price || 20) <= maxAcceptPrice);
+    const affordableDishes = activeDishes.filter(equipped);
     const lb = getLayoutBonuses();
     const coords = getTableAndStoveCoords();
     const maxSeats = tableCount();
@@ -4505,6 +4504,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+  const priceOf = dish => D.getMenuPrice(dish, state.menu[dish.id], state.rep);
+
   function renderRestaurantMenu() {
     const maxAccept = D.getMaxAcceptablePrice(state.rep);
     const lb = getLayoutBonuses();
@@ -4524,7 +4525,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     html += _t`<div class="rep-box" style="font-size:12px;"><span>🚶 客流：空位每秒 <b>${Math.round(D.FOOTFALL.seat(state.rep) * 100)}%</b> 来客</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep)}</b> 人</span></div>`;
     if (waitingInside()) html += _t`<div class="rec-desc" style="color:#ffbd6b;">⚠️ 店内有 ${waitingInside()} 位客人在等座位，其他客人的耐心消耗加快到 ${D.CROWD.rush(waitingInside()).toFixed(1)} 倍</div>`;
     const equipOk = d => !missingStations(dishMethods(d)).length;
-    const sellable = getActiveMenuDishes().filter(d => equipOk(d) && ((state.menu[d.id] || {}).price || 20) <= maxAccept);
+    const sellable = getActiveMenuDishes().filter(equipOk);
     const totalPortions = sellable.reduce((sum, d) => sum + portionsOf(d), 0);
     if (vesselCount < maxSeats) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vesselCount} 件，同时最多做 ${vesselCount} 份菜，其他客人要等` + `</div>`;
@@ -4546,8 +4547,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const hasMat = canCookDishFromVault(d);
           const methods = dishMethods(d), missing = missingStations(methods);
           const stages = kitchenPlan(methods, lb);
-          const dishMax = D.getDishMaxPrice(d);
-          const tooExpensive = m.price > maxAccept;
+          const dishMax = D.getDishMaxPrice(d), limit = D.getPriceLimit(d, state.rep), price = priceOf(d);
           const mats = Object.entries(d.materials || {}).map(([k, n]) => _t`${D.ITEMS[k].ico}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
           return _t`
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
@@ -4560,12 +4560,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                   ${renderDarkStars(d.darkStars)}
                 </div>
                 <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div>
-                ${tooExpensive && m.active ? _t`<div style="font-size:12px;color:var(--rose);margin-top:3px;">⚠️ 定价超过名声上限 (${COIN}${maxAccept})，客人不会点</div>` : ''}
-                <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+                ${limit < dishMax ? _t`<div style="font-size:12px;color:var(--amber);margin-top:3px;">⭐ 名声不足，现在最高卖 ${limit}。名声提升后最高可卖 ${dishMax}</div>` : ''}
+                <div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap;">
                   <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? (missing.length ? _t('补齐后开卖') : _t('✓ 贩卖中')) : _t('暂停贩卖')}</button>
                   <span style="font-size:13px;">卖价</span>
-                  <input class="price-input" type="number" min="1" max="${dishMax}" value="${m.price}" data-price-dish="${d.id}" />
-                  <span style="font-size:13px;">${COIN} · 最高 ${dishMax}</span>
+                  <input class="price-input" type="number" min="1" max="${limit}" value="${price}" data-price-dish="${d.id}" />
+                  <span style="font-size:13px;">${COIN}</span>
+                  <button class="pill-btn" data-price-top="${d.id}" ${price >= limit ? 'disabled' : ''}>设为最高 ${limit}</button>
                 </div>
               </div>
             </div>
@@ -4587,10 +4588,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       inp.onchange = () => {
         const id = inp.dataset.priceDish;
         if (!state.menu[id]) state.menu[id] = { active: true, price: 20 };
-        const max = D.getDishMaxPrice(state.dishes.find(d => String(d.id) === id));
-        const want = Math.max(1, Number(inp.value) || 1);
+        const dish = state.dishes.find(d => String(d.id) === id), max = D.getPriceLimit(dish, state.rep);
+        const want = Math.max(1, Math.floor(Number(inp.value)) || 1);
         state.menu[id].price = Math.min(max, want);
-        if (want > max) toast(_t('这道菜最高卖 ') + max + _t(' 金币（建议价的 1.5 倍）'));
+        if (want > max) toast(_t('这道菜最高卖 ') + max + (max < D.getDishMaxPrice(dish) ? _t(' 金币（名声提升后可以更高）') : _t(' 金币（建议价的 1.5 倍）')));
+        saveState(); renderRestaurantMenu();
+      };
+    });
+    $('restMenuPane').querySelectorAll('[data-price-top]').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.priceTop;
+        if (!state.menu[id]) state.menu[id] = { active: true, price: 20 };
+        state.menu[id].price = D.getPriceLimit(state.dishes.find(d => String(d.id) === id), state.rep);
         saveState(); renderRestaurantMenu();
       };
     });
