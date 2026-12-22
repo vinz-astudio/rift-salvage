@@ -39,7 +39,7 @@ function boot(save) {
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure','app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -224,40 +224,39 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
 
   // Windows: one key opens, switches and closes; only the open one is coloured; the cross closes too.
   const u = boot(), on = {};
-  for (const id of ['drawer', 'btnRest', 'btnBag', 'btnShop', 'btnLab', 'btnCodex', 'btnDaily']) u.get(id).classList = { contains: () => !!on[id], add: () => { on[id] = true; }, remove: () => { on[id] = false; }, toggle: (k, v) => { on[id] = v; } };
+  const winKeys = ['btnRest', 'btnMenu', 'btnKitchen', 'btnTrip', 'btnCamp', 'btnProbTable', 'btnBag', 'btnDaily'];
+  for (const id of ['drawer', ...winKeys]) u.get(id).classList = { contains: () => !!on[id], add: () => { on[id] = true; }, remove: () => { on[id] = false; }, toggle: (k, v) => { on[id] = v; } };
   const lit = () => Object.keys(on).filter(k => on[k]).sort().join();
   u.get('btnBag').onclick(); assert.equal(lit(), 'btnBag,drawer'); assert.equal(u.get('drawerTitle').textContent, '收纳');
   u.get('btnRest').onclick(); assert.equal(lit(), 'btnRest,drawer'); u.get('btnRest').onclick(); assert.equal(lit(), '');
   u.get('btnDaily').onclick(); u.get('closeDrawer').onclick(); assert.equal(lit(), '');
-  u.get('btnShop').onclick(); u.get('btnModeRest').onclick(); assert.equal(lit(), '');
+  u.get('btnKitchen').onclick(); u.get('btnModeRest').onclick(); assert.equal(lit(), '');
   // Colour: all keys when nothing is open, only the open one otherwise. Transfer follows energy and works with the bag open.
   const css = fs.readFileSync('styles.css', 'utf8'), has = {};
-  for (const id of ['app', 'btnTeleBox']) u.get(id).classList = { contains: () => false, add: noop, remove: noop, toggle: (k, v) => { has[id + '.' + k] = v; } };
+  for (const id of ['app', 'btnTeleBox', 'btnTeleBag']) u.get(id).classList = { contains: () => false, add: noop, remove: noop, toggle: (k, v) => { has[id + '.' + k] = v; } };
   assert(!/(^|[\n,] ?)\.win-btn:not\(\.open\)/.test(css) && css.includes('.has-window .win-btn:not(.open)'), 'keys must not be grey while no window is open');
-  for (const id of ['btnEditLayout', 'btnRest', 'btnBag', 'btnShop', 'btnLab', 'btnCodex', 'btnDaily']) assert(new RegExp('class="[^"]*win-btn[^"]*" id="' + id + '"').test(html), id);
+  for (const id of ['btnEditLayout', ...winKeys]) assert(new RegExp('class="[^"]*win-btn[^"]*" id="' + id + '"').test(html), id);
   assert(!/win-btn[^>]*id="btnTeleBox"/.test(html));
   u.get('btnBag').onclick(); assert.equal(has['app.has-window'], true);
   u.state.boxes = [[{ uid: 1, id: 'rotten_beef', count: 3, x: 0, y: 0, shape: [[0, 0]] }]]; u.state.energy = u.D.BOX_TELEPORT_COST; u.state.vault = {};
-  u.get('btnTeleBox').onclick(); assert.equal(u.state.vault.rotten_beef, 3); assert.equal(on.btnBag, true, 'the bag stays open'); assert.equal(has['btnTeleBox.no-energy'], true);
+  u.get('btnTeleBag').onclick(); assert.equal(u.state.vault.rotten_beef, 3); assert.equal(on.btnBag, true, 'the bag stays open'); assert.equal(has['btnTeleBox.no-energy'], true); assert.equal(has['btnTeleBag.no-energy'], true);
   u.state.energy = 12; u.get('btnAddCol'); u.state.gold = 1e5; u.get('btnAddCol').onclick(); assert.equal(has['btnTeleBox.no-energy'], false);
   u.get('closeDrawer').onclick(); assert.equal(has['app.has-window'], false);
-  // Keys sit with their view: layout and daily tasks in the diner, bag, transfer and return on a cruise. The dock holds four keys per scene.
-  const row = (from, to) => [...html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))).matchAll(/id="(btn\w+)"/g)].map(m => m[1]).join();
-  assert.equal(row('id="restBar"', '</div>'), 'btnEditLayout,btnDaily'); assert.equal(row('id="arBar"', '</div>'), 'btnBag,btnTeleBox,btnReturnCruise');
-  const dock = row('class="nav-row"', '</div>').split(','), shown = () => dock.filter(id => !u.get(id).hidden).join();
-  for (const [mode, keys] of [['btnFarm', 'btnVault,btnLab,btnMarket,btnCodex'], ['btnModeMap', 'btnTrip,btnCamp,btnProbTable,btnCodex'], ['btnModeAR', 'btnTrip,btnCamp,btnProbTable,btnCodex'], ['btnModeRest', 'btnRest,btnLab,btnShop,btnCodex']]) {
-    u.get(mode).onclick(); assert.equal(shown(), keys, mode);
+  // The lowest row picks the scene, the row above it belongs to the scene, and corner keys sit in the scene itself.
+  const row = (from, to) => [...html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))).matchAll(/<button[^>]* id="(\w+)"/g)].map(m => m[1]).join();
+  assert.equal(row('id="restKeys"', '</div>'), 'btnEditLayout,btnDaily'); assert.equal(row('id="arKeys"', '</div>'), 'btnBag,btnTeleBox,btnReturnCruise');
+  assert.equal(row('class="mode-row"', '</div>'), 'btnModeRest,btnModeMap,btnFarm,btnCodex');
+  const bars = { restBar: 'btnRest,btnMenu,btnKitchen', exploreBar: 'btnTrip,btnCamp,btnProbTable', farmBar: 'farmOrders,farmHalls,farmHelpers', codexBar: 'btnCodexMat,btnCodexTool,btnCodexWar,btnCodexMore' };
+  for (const [id, keys] of Object.entries(bars)) { assert.equal(row(`id="${id}"`, '</div>'), keys); assert.equal(new RegExp(`id="${id}" hidden`).test(html), id !== 'restBar', 'the page starts with the diner keys'); }
+  for (const [mode, bar] of [['btnFarm', 'farmBar'], ['btnModeMap', 'exploreBar'], ['btnModeAR', 'exploreBar'], ['btnCodex', 'codexBar'], ['btnModeRest', 'restBar']]) {
+    u.get(mode).onclick(); assert.equal(Object.keys(bars).filter(id => !u.get(id).hidden).join(), bar, mode);
   }
-  assert.equal([...html.matchAll(/class="act-btn win-btn" id="(btn\w+)">/g)].map(m => m[1]).join(), shown(), 'the page starts with the diner keys');
-  // Tab keys open the window at their tab, light up, and close it again.
-  for (const [id, title, pane] of [['btnVault', '工坊', 'shopVaultPane'], ['btnMarket', '经营', 'restMarketPane']]) {
-    let open = false; u.get(id).classList = { contains: () => open, add: noop, remove: noop, toggle: (k, v) => { open = v; } };
-    u.get(id).onclick(); assert.equal(open, true, id); assert.equal(u.get('drawerTitle').textContent, title); assert.equal(u.get(pane).style.display, 'block');
-    u.get(id).onclick(); assert.equal(open, false, id);
-  }
+  // Every tab on the page belongs to a window, and draws its own pane only.
+  const pages = [...html.matchAll(/data-page="(\w+):(\w+)"/g)].map(m => m.slice(1));
+  assert.equal(pages.length, 12);
+  for (const [win, page] of pages) { u.window(win, page); const shown = u.windows[win].pages.filter(([, pane]) => u.get(pane).style.display !== 'none').map(([id]) => id); assert.deepEqual([...shown], [page]); }
+  u.get('closeDrawer').onclick();
   assert(html.indexOf('</main>') < html.indexOf('id="restBar"'), 'an open window must not cover its own key');
-  const bars = () => u.get('restBar').style.display + ',' + u.get('arBar').style.display;
-  u.get('btnModeAR').onclick(); assert.equal(bars(), 'none,grid'); u.get('btnModeRest').onclick(); assert.equal(bars(), 'grid,none');
 
   const n = boot(); stock(n.state); n.state.dishes[0].name = '【UR】' + '很长的菜名'.repeat(5);
   await n.open(); n.run(20);

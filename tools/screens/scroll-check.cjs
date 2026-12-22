@@ -17,16 +17,19 @@ async function part(browser, run) {
   const tap = async sel => { await page.evaluate(s => { const el = document.querySelector(s); if (!el) throw new Error('no ' + s); el.click(); }, sel); await wait(120);
     for (let n = 0; n < 40 && await page.evaluate(() => { const d = document.querySelector('.drawer.open .drawer-sheet'); return d && d.getBoundingClientRect().top > d.parentElement.getBoundingClientRect().top + 1; }); n++) await wait(50);
   };
+  // In the bag it starts at the very bottom: the small map above has drags of its own.
   // A finger that drags the list up, a few times. Real touch events, so a page that swallows the swipe shows up here.
   const swipe = async (sel, times = 3) => {
-    const b = await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x + r.width / 2, low: r.y + r.height * .85, far: Math.min(200, r.height * .6) }; }, sel);
+    const b = await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x + r.width / 2, low: r.y + r.height * (s === '#tabBag' ? .96 : .85), far: Math.min(200, r.height * .6) }; }, sel);
     const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: b.x, y }] });
     for (let n = 0; n < times; n++) {
       await touch('touchStart', b.low);
       for (let k = 1; k <= 6; k++) await touch('touchMove', b.low - b.far * k / 6);
       await wait(60); await touch('touchEnd');
     }
-    await wait(250); return top(sel);
+    // The list glides on after the last swipe. A real finger stops it, a scripted click does not.
+    let y = -1; for (let n = 0; n < 30 && y !== (y = await top(sel)); n++) await wait(250);
+    return y;
   };
   // In view = inside the screen, and the thing a finger would hit there.
   const seen = sel => page.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => {
@@ -71,46 +74,45 @@ async function part(browser, run) {
 const PARTS = [
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Windows of the diner
-  await tap('#btnRest');
-  await pinned('manage-menu', '#tabRest', '[data-rtab]');
-  await stays('manage-menu', '#tabRest', () => page.evaluate(() => document.querySelectorAll('[data-toggle-dish]')[6].click()));
-  await fresh('menu to staff', '#tabRest', '[data-rtab=staff]');
-  await pinned('manage-staff', '#tabRest', '[data-rtab]');
-  await stays('manage-staff', '#tabRest', () => page.evaluate(() => document.querySelector('[data-hire]:not(:disabled)').click()));
-  await fresh('staff to upgrades', '#tabRest', '[data-rtab=upg]');
-  await pinned('manage-upgrades', '#tabRest', '[data-rtab]');
+  await tap('#btnMenu');
+  await pinned('menu-price', '#tabMenu', '[data-page^=menu]');
+  await stays('menu-price', '#tabMenu', () => page.evaluate(() => document.querySelectorAll('[data-toggle-dish]')[6].click()));
+  await fresh('menu to hiring', '#tabRest', '#btnRest'); await fresh('hiring', '#tabRest', '[data-page="rest:hire"]');
+  await pinned('manage-hire', '#tabRest', '[data-page^=rest]');
+  await stays('manage-hire', '#tabRest', () => page.evaluate(() => document.querySelector('[data-hire]:not(:disabled)').click()));
+  await fresh('hiring to upgrades', '#tabRest', '[data-page="rest:upg"]');
+  await pinned('manage-upgrades', '#tabRest', '[data-page^=rest]');
   await stays('manage-upgrades', '#tabRest', () => page.evaluate(() => [...document.querySelectorAll('[data-upg]:not(:disabled)')].at(-1).click()));
-  await fresh('upgrades to market', '#tabRest', '[data-rtab=market]');
-  await pinned('manage-market', '#tabRest', '[data-rtab]');
-  await stays('manage-market', '#tabRest', () => page.evaluate(() => [...document.querySelectorAll('[data-mkt-buy]:not(:disabled)')].at(-2).click()));
-  await fresh('market to lab', '#tabLab', '#btnLab');
-  await fresh('lab back to manage', '#tabRest', '#btnRest');
-  await swipe('#tabRest'); await tap('#btnRest'); await fresh('manage closed and opened', '#tabRest', '#btnRest');
+  await fresh('upgrades to staff', '#tabRest', '[data-page="rest:crew"]');
+  await tap('#btnKitchen'); await fresh('market', '#tabKitchen', '[data-page="kitchen:market"]');
+  await pinned('kitchen-market', '#tabKitchen', '[data-page^=kitchen]');
+  await stays('kitchen-market', '#tabKitchen', () => page.evaluate(() => [...document.querySelectorAll('[data-mkt-buy]:not(:disabled)')].at(-2).click()));
+  await fresh('market to tools', '#tabKitchen', '[data-page="kitchen:tools"]');
+  await pinned('kitchen-tools', '#tabKitchen', '[data-page^=kitchen]');
+  await stays('kitchen-tools', '#tabKitchen', () => page.evaluate(() => [...document.querySelectorAll('#utensilList .craft-btn:not(:disabled)')].at(-1).click()));
+  await swipe('#tabKitchen'); await tap('#btnKitchen'); await fresh('kitchen closed and opened', '#tabKitchen', '#btnKitchen');
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
-  await tap('#btnLab'); await tap('#btnStartLab');
-  await pinned('lab-step', '#tabLab', '#labFilter [data-fkey]');
-  await stays('lab-step pick', '#tabLab', () => page.evaluate(() => document.querySelectorAll('#poolAux .mat-chip')[40].click()));
+  await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await tap('#btnStartLab');
+  await pinned('lab-step', '#tabMenu', '#labFilter [data-fkey]');
+  await stays('lab-step pick', '#tabMenu', () => page.evaluate(() => document.querySelectorAll('#poolAux .mat-chip')[40].click()));
   await page.evaluate(() => document.querySelector('#poolMain .mat-chip').click()); await wait(200);
   await page.evaluate(() => document.getElementById('btnInstantOp')?.click()); await wait(200);
-  if (await page.evaluate(() => { const b = document.getElementById('btnFinishStep'); b.scrollIntoView(); return !b.disabled; })) await fresh('lab next step', '#tabLab', '#btnFinishStep');
-},
-async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
-  await tap('#btnShop');
-  await tap('[data-wtab=utensils]');
-  await pinned('workshop-tools', '#tabShop', '[data-wtab]');
-  await stays('workshop-tools', '#tabShop', () => page.evaluate(() => [...document.querySelectorAll('#utensilList .craft-btn:not(:disabled)')].at(-1).click()));
-  await fresh('tools to vault', '#tabShop', '[data-wtab=vault]');
-  await pinned('workshop-vault', '#tabShop', '[data-wtab], #vaultSearch, #vaultSort, #vaultFilter [data-fkey]');
-  await stays('workshop-vault card', '#tabShop', () => page.evaluate(() => document.querySelectorAll('.vault-card')[70].click()));
-  await fresh('vault filter', '#tabShop', '#vaultFilter [data-fval=sea]');
-  await swipe('#tabShop'); await page.fill('#vaultSearch', lang === 'en' ? 'a' : '油'); await wait(200); check('vault search: starts at the top', await top('#tabShop') === 0);
-  await page.fill('#vaultSearch', '');
+  if (await page.evaluate(() => { const b = document.getElementById('btnFinishStep'); b.scrollIntoView(); return !b.disabled; })) await fresh('lab next step', '#tabMenu', '#btnFinishStep');
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   await tap('#btnCodex');
-  for (const t of ['items', 'ur', 'utensils', 'furniture', 'merchants']) { await fresh('codex to ' + t, '#tabCodex', `[data-ctab=${t}]`); await pinned('codex-' + t, '#tabCodex', '[data-ctab]'); }
-  await tap('#btnCodex'); await fresh('daily', '#tabDaily', '#btnDaily'); await tap('#btnDaily');
+  await pinned('codex-food', '#codexScroll', '[data-ctab], #codexSearch, #codexSort, #codexFilter [data-fkey]');
+  await stays('codex card', '#codexScroll', () => page.evaluate(() => document.querySelectorAll('.vault-card')[70].click()));
+  await fresh('codex filter', '#codexScroll', '#codexFilter [data-fkey=cat]:nth-child(3)');
+  await swipe('#codexScroll'); await page.fill('#codexSearch', lang === 'en' ? 'a' : '油'); await wait(200); check('codex search: starts at the top', await top('#codexScroll') === 0);
+  await page.fill('#codexSearch', '');
+},
+async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
+  await tap('#btnCodex');
+  for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore', 'btnCodexMat']) { await tap('#' + key);
+    for (const t of await page.evaluate(() => [...document.querySelectorAll('[data-ctab]')].map(b => b.dataset.ctab))) { await fresh('codex to ' + t, '#codexScroll', `[data-ctab=${t}]`); await pinned('codex-' + t, '#codexScroll', '[data-ctab]'); } }
+  await tap('#btnModeRest'); await fresh('daily', '#tabDaily', '#btnDaily'); await tap('#btnDaily');
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Decorating
@@ -138,14 +140,14 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
   await pinned('farm-list', '#farmList', '[id^=farmTab-], #farmGo, #closeFarm');
   await stays('farm pick', '#farmList', () => page.evaluate(() => [...document.querySelectorAll('[id^=grow-]:not(:disabled)')].at(-1).click()));
   await fresh('farm to sea', '#farmList', '#farmTab-sea'); await swipe('#farmList'); await tap('#closeFarm'); await fresh('farm plot again', '#farmList', '#plot1'); await tap('#closeFarm');
-  await fresh('farm scene vault', '#tabShop', '#btnVault'); await swipe('#tabShop'); await fresh('farm scene market', '#tabRest', '#btnMarket');
+  await tap('#farmOrders'); await fresh('farm orders to swaps', '#farmList', '#orderTab-swap'); await tap('#farmOrders'); check('the same key closes the orders', await page.evaluate(() => document.getElementById('farmSheet').hidden));
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Exploring
   await tap('#btnModeMap');
-  await tap('#btnTrip'); await swipe('#tabTrip'); await shot('gear');
+  await tap('#btnTrip'); await tap('[data-page="trip:store"]'); await pinned('gear-store', '#tabTrip', '[data-page^=trip]'); await swipe('#tabTrip'); await shot('gear');
   await stays('gear', '#tabTrip', () => page.evaluate(() => document.querySelectorAll('[data-equip]')[2].click()));
-  await fresh('gear to skills', '#tabSkills', '#btnCamp'); await swipe('#tabSkills', 5); await shot('skills');
+  await fresh('gear to skills', '#tabSkills', '#btnCamp'); await tap('[data-page="skills:slots"]'); await swipe('#tabSkills', 5); await shot('skills');
   await stays('skills', '#tabSkills', () => page.evaluate(() => { const x = [...document.querySelectorAll('[data-trigger]')].at(0); x.selectedIndex = 1; x.onchange(); }));
   await fresh('skills to licence', '#tabExplore', '#btnProbTable'); await swipe('#tabExplore'); await fresh('licence to gear', '#tabTrip', '#btnTrip'); await tap('#btnTrip');
   await page.evaluate(() => { RIFT_GAME.state.cruiseActive = true; }); await tap('#btnModeAR'); await wait(400);
@@ -160,7 +162,9 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Travelling merchant
   await page.evaluate(() => { document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click(); });
-  await tap('#btnModeRest'); await page.evaluate(() => { __RIFT_TEST__.traderNow(); const r = Math.random; Math.random = () => 0; try { __RIFT_TEST__.stepRestaurantTick(); } finally { Math.random = r; } }); await wait(2000);
+  await tap('#btnModeRest'); 
+  // A trader only calls right after a drawn frame, and frames are rare here.
+  for (let n = 0; n < 60 && !await page.$('#traderYes'); n++) { await wait(130); await page.evaluate(() => { __RIFT_TEST__.traderNow(); const r = Math.random; Math.random = () => 0; try { __RIFT_TEST__.stepRestaurantTick(); } finally { Math.random = r; } }); }
   await tap('#traderYes'); await wait(500);
   await pinned('merchant-buy', '#merchantBody', '[data-mtab], #btnBuyAll');
   if (await top('#merchantBody')) await stays('merchant buy', '#merchantBody', () => page.evaluate(() => [...document.querySelectorAll('[data-mbuy]:not(:disabled)')].at(-2).click()));

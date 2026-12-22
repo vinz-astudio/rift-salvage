@@ -361,7 +361,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function rest() {
       const left = (RULES.stamina - stamina()) / RULES.stamina * fullMin() * 60000;
-      show({ icon: api.icon(['advcamp', campArt()]), title: _t`营地 · 科技 ${camp().lv} 级`, text: left > 30000 ? _t`约 ${minutes(left)}后体力全满。` : _t('体力已满。'), keys: [[_t('打开行囊'), () => { close(); api.openTrip(); }], [_t('收起营地'), fold], [_t('离开'), close]] });
+      show({ icon: api.icon(['advcamp', campArt()]), title: _t`营地 · 科技 ${camp().lv} 级`, text: left > 30000 ? _t`约 ${minutes(left)}后体力全满。` : _t('体力已满。'), keys: [[_t('打开行囊'), () => { close(); api.openTrip('gear'); }], [_t('收起营地'), fold], [_t('离开'), close]] });
     }
     function fold() {
       if (fighting || !camp().up) return;
@@ -500,6 +500,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         b.guard += boss.guard;
       }
       const startedAt = Date.now(), foeKey = (boss ? boss.key + '_' : 'foe_' + foe.name + '_') + level;
+      api.met?.(boss ? boss.key : foe.icon.join(''));
       const target = { enemy: { name: foe.name, icon: api.icon(foe.icon) }, tInfo, battle: b, boss, arena: direct };
       const started = api.fight(target, (won, pace, fired = [], taps = 0) => {
         fighting = false;
@@ -807,6 +808,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!r || fighting) return;
       const id = r.events[r.index], enemy = FOES[(r.foe + r.index) % FOES.length], job = jobs[id];
       const level = api.state().exploreLv;
+      api.met?.('site-' + id); if (!job) api.met?.(enemy.icon.join('')); api.save();
       const play = () => {
         if (adv().route !== r || fighting) return;
         close();
@@ -840,8 +842,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const a = adv(), sta = Math.floor(stamina());
       const info = $('advInfo'), summary = _t('体力 ') + sta + '/100 · ' + _t('收获 ') + lootCount() + (a.gold ? ' + 🪙' + a.gold : '');
       if (info.textContent !== summary) info.textContent = summary;
-      $('btnTrip').textContent = _t('装备');
-      $('btnCamp').textContent = _t('技能树'); $('btnCamp').classList.remove('no-energy');
       $('btnGoHome').hidden = true;
       if (clockOnly) return;
       paintRaid();
@@ -870,8 +870,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (direct) return missionInfo();
       const a = adv(), sta = Math.floor(stamina());
       $('advInfo').innerHTML = _t`<span class="sta ${sta < RULES.cost.fight ? 'low' : ''}" style="--sta:${sta}%">体力 ${sta}</span><span>${atHome() ? _t('在店门口') : atCamp() ? _t('在营地休息') : w.land(a.x, a.y).name + ' · Lv.' + w.level(a.x, a.y) + _t(' · 离店 ') + Math.round(Math.hypot(a.x, a.y)) + _t(' 格')}</span>` + (lootCount() || a.gold ? _t`<span>收获 ${lootCount()}</span>` : '') + (a.bento.length ? _t`<span>便当 ${a.bento.length}</span>` : '');
-      $('btnTrip').textContent = _t('装备');
-      $('btnCamp').textContent = _t('技能树'); $('btnCamp').classList.remove('no-energy');
       $('btnGoHome').hidden = true;
     }
     function paint() {
@@ -1039,9 +1037,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (r.ok) { belt()[id]--; api.save(); }
       return r;
     }
-    function renderEquip(pane) {
+    // The three pages of the window: stats, gear (what is worn, and the belt), store (what is held, and crafting).
+    function renderEquip(pane, page) {
       sync(); path = [];
-      const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { const y = pane.scrollTop; f(); renderEquip(pane); pane.scrollTop = y; paint(); };
+      const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { f(); renderEquip(pane, page); paint(); };
+      if (page === 'stats') return renderStats(pane, stats);
       const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]), rc = it?.rolled ? (D.TIERS[it.tier]?.color || '#ffe066') : '';
         return `<button class="pill-btn ${it ? 'amber' : ''}" data-unequip="${sl.id}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0${rc ? ';border-color:' + rc : ''}"><span style="font-size:20px">${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
       const salvageNote = id => `<div class="rec-desc">${_t`拆解得 ${partsText(salvageParts(id))}`}</div>`;
@@ -1054,18 +1054,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const owned = Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0);
       const staticHtml = owned.map(id => { const it = D.EQUIP_ITEMS[id], sl = D.EQUIP_SLOTS.find(q => q.id === it.slot);
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div>${salvageNote(id)}</div>${ownedKeys(id)}</div>`; }).join('');
-      const ownedHtml = (rolledHtml + staticHtml) || `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领或在下面制作。')}</p>`;
+      const ownedHtml = (rolledHtml + staticHtml) || `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`;
       const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name}</div><div class="rec-desc">${statLine(it)}<br>${it.desc}<br>🪙${it.craftCost.gold} · ${mats}</div></div><button class="pill-btn" data-craft="${it.id}" ${ok ? '' : 'disabled'}>${_t('制作')}</button></div>`; }).join('');
       const beltHtml = Object.values(D.COMBAT_ITEMS).map(it => { const mats = Object.entries(it.craftCost).map(([c, n]) => CATS[c] + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${belt()[it.id] || 0}</div><div class="rec-desc">${it.desc}<br>🪙${it.goldCost} · ${mats}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn" data-buy="${it.id}" ${s.gold < it.goldCost ? 'disabled' : ''}>${_t('购买')}</button><button class="pill-btn" data-ccraft="${it.id}" ${vaultTake(it.craftCost, true) ? '' : 'disabled'}>${_t('制作')}</button>${it.id === 'medkit' ? `<button class="pill-btn amber" data-use="${it.id}" ${belt()[it.id] > 0 && !fighting ? '' : 'disabled'}>${_t('使用')}</button>` : ''}</div></div>`; }).join('');
-      pane.innerHTML = `<div class="account-card highlight"><b>${_t('体力')} ${Math.floor(stamina())} / ${RULES.stamina}</b><br><small>${statLine(stats)}</small></div>
-        <h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点已装备的格子可以卸下。')}</p>
+      pane.innerHTML = page === 'gear' ? `<div class="account-card highlight"><b>${_t('装备总加成')}</b><br><small>${statLine(stats)}</small></div>
+        <h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点已装备的格子可以卸下，点空格子去「装备仓库」挑选。')}</p>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${slotsHtml}</div>
-        <h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="card-row" style="margin-bottom:8px"><div class="rec-info"><div class="rec-desc">${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</div></div><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}<div class="card-list">${ownedHtml}</div>
-        <h3 class="trip-head">${_t('制作装备')}</h3><div class="card-list">${craftHtml}</div>
-        <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="card-list">${beltHtml}</div>`;
-      pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = again(() => unequipSlot(b.dataset.unequip)); });
+        <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="card-list">${beltHtml}</div>`
+        : `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="card-row" style="margin-bottom:8px"><div class="rec-info"><div class="rec-desc">${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</div></div><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}<div class="card-list">${ownedHtml}</div>
+        <h3 class="trip-head">${_t('制作装备')}</h3><div class="card-list">${craftHtml}</div>`;
+      pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = a.equip[b.dataset.unequip] ? again(() => unequipSlot(b.dataset.unequip)) : () => api.openTrip('store'); });
       pane.querySelectorAll('[data-equip]').forEach(b => { b.onclick = again(() => equipItem(b.dataset.equip)); });
       // Salvage cannot be undone, so the same key has to be tapped twice within 3 seconds.
       const salvageKey = (b, list) => {
@@ -1076,23 +1076,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         };
       };
       pane.querySelectorAll('[data-salvage]').forEach(b => salvageKey(b, [[b.dataset.salvage, 1]]));
-      if (uselessCount) salvageKey(pane.querySelector('#btnSalvageAll'), useless);
+      if (uselessCount && page === 'store') salvageKey(pane.querySelector('#btnSalvageAll'), useless);
       pane.querySelectorAll('[data-craft]').forEach(b => { b.onclick = again(() => craftEquip(b.dataset.craft)); });
       pane.querySelectorAll('[data-buy]').forEach(b => { b.onclick = again(() => buyCombat(b.dataset.buy)); });
       pane.querySelectorAll('[data-ccraft]').forEach(b => { b.onclick = again(() => craftCombat(b.dataset.ccraft)); });
       pane.querySelectorAll('[data-use]').forEach(b => { b.onclick = again(() => { const r = useCombatItem(b.dataset.use); toast(r.msg); }); });
     }
-    const renderTrip = renderEquip;
-    function renderSkillTree(pane) {
-      sync(); path = [];
-      const again = f => () => { f(); renderSkillTree(pane); paint(); };
-      pane.innerHTML = `${treeHtml()}<h3 class="trip-head">${_t('出战技能')}</h3><p class="exp-note">${_t('从学会的技能里选。触发条件越难，效果越强。')}</p><div class="card-list">${skillRows()}</div>`;
-      const slot = i => adv().skills[i] || { on: 'combo3' };
-      pane.querySelectorAll('[data-skill]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.skill); setSkill(i, b.value, slot(i).on); }); });
-      pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.trigger); setSkill(i, slot(i).id, b.value); }); });
-      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; const y = pane.scrollTop; renderSkillTree(pane); pane.scrollTop = y; }; });
-      if ($('btnLearn')) $('btnLearn').onclick = () => { const y = pane.scrollTop; if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); renderSkillTree(pane); pane.scrollTop = y; paint(); };
+    function renderStats(pane, stats) {
+      const a = adv(), lv = combatLevelInfo(a.bxp || 0), sta = Math.floor(stamina()), best = api.state().bestTimes || {};
+      const bar = (name, now, most) => `<div class="stat-line"><span>${name}</span><b>${now}/${most}</b></div><div class="xp-bar-track"><div class="xp-bar-fill" style="width:${Math.min(100, Math.round(now * 100 / most))}%"></div></div>`;
+      const line = (name, value) => `<div class="stat-line"><span>${name}</span><b>${value}</b></div>`;
+      const record = boss => { const t = Object.entries(best).filter(([k]) => k.startsWith(boss.key + '_')).map(([, v]) => v); return t.length ? _t`最快 ${Math.min(...t).toFixed(1)} 秒` : _t('还没打赢'); };
+      pane.innerHTML = `<div class="account-card highlight"><b>${_t`战斗 Lv.${lv.lv}`}</b>${bar(_t('战斗经验'), lv.cur, lv.need)}${bar(_t('体力'), sta, RULES.stamina)}${line(_t('可用技能点'), pointsLeft(a))}</div>
+        <h3 class="trip-head">${_t('属性加成')}</h3><p class="exp-note">${_t('来自身上穿的装备。')}</p>
+        <div class="account-card">${Object.entries(STAT_NAMES).map(([k, name]) => line(name, stats[k] ? '+' + (Number.isInteger(stats[k]) ? stats[k] : Math.round(stats[k] * 100) + '%') : '—')).join('')}</div>
+        <h3 class="trip-head">${_t('首领记录')}</h3><div class="account-card">${BOSSES.map(b => line(b.name, record(b))).join('')}</div>`;
     }
+    function renderSkillTree(pane, page) {
+      sync(); path = [];
+      const draw = () => renderSkillTree(pane, page), again = f => () => { f(); draw(); paint(); };
+      if (page === 'slots') {
+        pane.innerHTML = `<h3 class="trip-head">${_t('出战技能')}</h3><p class="exp-note">${_t('从学会的技能里选。触发条件越难，效果越强。')}</p><div class="card-list">${skillRows()}</div>`;
+        const slot = i => adv().skills[i] || { on: 'combo3' };
+        pane.querySelectorAll('[data-skill]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.skill); setSkill(i, b.value, slot(i).on); }); });
+        pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.trigger); setSkill(i, slot(i).id, b.value); }); });
+        return;
+      }
+      pane.innerHTML = treeHtml();
+      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; draw(); }; });
+      if ($('btnLearn')) $('btnLearn').onclick = again(() => { if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); });
+    }
+    // What a ruin can hold, for the codex.
+    const sites = () => [
+      ...[['search', _t('翻找废墟，得到废电线和一件杂物或调味料。')], ['pickLock', _t('拨动三段锁芯，得到两份素材。')], ['gather', _t('采集野外的菌植，也会捡到废电线。')], ['fish', _t('在水潭收线两次，钓起水产。')]].map(([id, text]) => ({ id, name: jobs[id].name, icon: jobs[id].icon, text })),
+      { id: 'duel', name: _t('遭遇战'), icon: api.icon(['advfoes', 4]), text: _t('遗迹里的生物挡住去路，击退它继续前进。') }];
 
     // ---- hands
     const canvas = $('advCanvas');
@@ -1111,10 +1128,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
     canvas.addEventListener('pointercancel', () => { drag = null; });
     const settled = () => { if (fighting) { toast(_t('先打完这一场')); return false; } if (step) { step = null; look(); arrive(); } path = []; api.closeWindow(); return true; };
-    $('btnCamp').onclick = () => {
-      if (!settled()) return;
-      api.openSkills?.();
-    };
     $('btnGoHome').onclick = () => { if (!direct && settled()) { if (atHome()) toast(_t('你就在店门口')); else travel(0, 0); } };
     $('btnCentre').onclick = () => { pan = { x: 0, y: 0 }; };
     document.addEventListener('visibilitychange', () => { if (document.hidden && lit) saveMap(true); });
@@ -1142,7 +1155,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderTrip, renderEquip, renderSkillTree, useCombatItem, startRuinRoute, busy: () => fighting,
+      renderEquip, renderSkillTree, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
@@ -1179,5 +1192,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, TREE, TREE_RULES, battle, rollRoute, bossHealth, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, TREE, TREE_RULES, BRANCHES, battle, rollRoute, bossHealth, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);
