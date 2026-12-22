@@ -37,9 +37,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_potted_moss: 4, f_rust_cat: 5, f_jukebox: 6, f_water_fountain: 7,
     f_fridge_display: 8, f_aquarium: 9, f_trophy_shelf: 10, f_holo_menu: 11 };
   const OUTDOOR_ART = { f_counter: [0, 1], o_menu: [2, 3], o_sign: [4, 5], o_lantern: [6, 7], o_planter: [8, 9], o_arrow: [10, 11], o_holo: [12, 13] };
-  // Native facing rotation (0=down-left, 1=down-right, 2=up-right, 3=up-left) matching sprite artwork
-  const FRONT_NATIVE = { f_water_fountain: 0, o_menu: 0, o_holo: 0 };
-  const BACK_NATIVE = { f_barrel_stove: 2, f_neon_sign: 2, f_potted_moss: 2, f_aquarium: 2, o_menu: 2 };
+  // Native facing rotation matching COUNTER_BACK[(rot+2)%4]:
+  // 0 = down-right (+x), 1 = down-left (+y), 2 = up-left (-x, back on down-right), 3 = up-right (-y, back on down-left)
+  const FRONT_NATIVE = { f_water_fountain: 1, o_menu: 1, o_holo: 1 };
+  const BACK_NATIVE = { f_neon_sign: 3, o_menu: 3 };
   const FIXTURES_3D = new Set(['w_lamp', 'w_lantern', 'w_neon']);
   const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
@@ -683,7 +684,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (id === 'f_counter') {
         if (images.outdoor?.complete && images.outdoor.naturalWidth) {
           const back = r >= 2;
-          const mirror = back ? (r !== 3) : (r !== 1);
+          const mirror = back ? (r !== 2) : (r !== 0);
           drawSheetCell(images.outdoor, 4, back ? 1 : 0, x, y + 4, alpha, mirror, 136);
           return;
         }
@@ -691,11 +692,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return;
       }
       if (r >= 2 && FURN_BACK[id] !== undefined && images.furnBack?.complete && images.furnBack.naturalWidth) {
-        const backBase = BACK_NATIVE[id] ?? 3;
+        const backBase = BACK_NATIVE[id] ?? 2;
         drawSheetCell(images.furnBack, 4, FURN_BACK[id], x, y, alpha, r !== backBase, ITEM);
         return;
       }
-      const frontBase = FRONT_NATIVE[id] ?? 1;
+      const frontBase = FRONT_NATIVE[id] ?? 0;
       const mirror = cat !== 'table' && r !== frontBase;
       item(FURN[id], x, y, alpha, mirror);
     }
@@ -794,35 +795,37 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (OUTDOOR_ART[id] && images.outdoor?.complete && images.outdoor.naturalWidth) {
         const [frontIdx, backIdx] = OUTDOOR_ART[id];
         if (id === 'o_arrow') {
-          const idx = backView ? frontIdx : backIdx;
-          const mirror = r === 1 || r === 3;
+          const idx = backView ? backIdx : frontIdx;
+          const mirror = backView ? (r !== 3) : (r !== 0);
           drawSheetCell(images.outdoor, 4, idx, x, y + 6, alpha, mirror, 104);
           return;
         }
-        const native = backView ? (BACK_NATIVE[id] ?? 3) : (FRONT_NATIVE[id] ?? 1);
+        const native = backView ? (BACK_NATIVE[id] ?? 2) : (FRONT_NATIVE[id] ?? 0);
         const mirror = r !== native;
         drawSheetCell(images.outdoor, 4, backView ? backIdx : frontIdx, x, y + 6, alpha, mirror, 104);
         if (!backView && mirror && (id === 'o_menu' || id === 'o_sign')) {
           c.save();
           c.globalAlpha = alpha;
           if (id === 'o_menu') {
-            c.translate(x + 9, y - 55);
-            c.transform(1, 0.42, 0, 1, 0, 0);
-            c.fillStyle = '#38363a';
-            c.fillRect(-13, -7, 26, 11);
-            c.fillStyle = '#f2e8cf';
+            c.translate(x + 1, y - 67);
+            c.transform(1, -0.42, 0, 1, 0, 0);
+            c.fillStyle = '#36383e';
+            c.fillRect(-14, -6, 28, 12);
+            c.fillStyle = '#f4ead4';
             c.font = 'bold 8px sans-serif';
             c.textAlign = 'center';
-            c.fillText('MENU', 0, 2);
+            c.fillText('MENU', 0, 3);
           } else {
-            c.translate(x - 1, y - 51);
-            c.transform(1, -0.42, 0, 1, 0, 0);
-            c.fillStyle = '#1e2c3a';
-            c.fillRect(-16, -8, 32, 14);
+            c.translate(x, y - 52);
+            c.transform(1, 0.42, 0, 1, 0, 0);
+            c.fillStyle = '#1f2b38';
+            c.fillRect(-17, -9, 34, 17);
             c.fillStyle = '#6cf6ff';
-            c.font = 'bold 9px sans-serif';
+            c.shadowColor = '#3ce8ff';
+            c.shadowBlur = 4;
+            c.font = 'bold 11px sans-serif';
             c.textAlign = 'center';
-            c.fillText('OPEN', 0, 3);
+            c.fillText('OPEN', 0, 4);
           }
           c.restore();
         }
