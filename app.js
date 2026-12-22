@@ -5480,6 +5480,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (p.end <= Date.now()) dismissFarm();
   }
 
+  // The bottom row follows the scene: four keys each, in the order they have in index.html.
+  const SCENE_KEYS = {
+    rest: ['btnRest', 'btnLab', 'btnShop', 'btnCodex'],
+    explore: ['btnTrip', 'btnCamp', 'btnProbTable', 'btnCodex'],
+    farm: ['btnVault', 'btnLab', 'btnMarket', 'btnCodex']
+  };
   function setMainMode(m) {
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m;
@@ -5494,10 +5500,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnFarm').classList.toggle('active', m === 'farm');
     $('btnModeMap').classList.toggle('active', field || m === 'ar');
     $('advView').style.display = field ? 'flex' : 'none';
-    $('advBar').style.display = field ? 'grid' : 'none';
     if (field) adventure.open(m === 'hub'); else adventure.close();
     $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
     $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
+    const keys = SCENE_KEYS[m] || SCENE_KEYS.explore;
+    for (const id of new Set(Object.values(SCENE_KEYS).flat())) $(id).hidden = !keys.includes(id);
     if (m === 'ar') {
       const dock = $('cruiseDock');
       if (dock) {
@@ -5522,12 +5529,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // One key per window: it opens, switches and, pressed again, closes.
-  const WINDOWS = { rest: ['btnRest', _t('经营')], bag: ['btnBag', _t('收纳')], shop: ['btnShop', _t('工坊')], lab: ['btnLab', _t('实验')], codex: ['btnCodex', _t('图鉴')], daily: ['btnDaily', _t('每日')], trip: ['btnTrip', _t('装备')], skills: ['btnCamp', _t('技能树')] };
+  const WINDOWS = { rest: ['btnRest', _t('经营')], bag: ['btnBag', _t('收纳')], shop: ['btnShop', _t('工坊')], lab: ['btnLab', _t('实验')], codex: ['btnCodex', _t('图鉴')], daily: ['btnDaily', _t('每日')], trip: ['btnTrip', _t('装备')], skills: ['btnCamp', _t('技能树')], explore: ['btnProbTable', _t('📜 探索执照')] };
+  // Keys that open a window at one of its tabs. They light up and close like the window's own key.
+  const TAB_KEYS = { btnVault: ['shop', () => showShopTab('vault')], btnMarket: ['rest', () => showRestTab('market')] };
   let openWindow = null;
   function markWindow(tab) {
     openWindow = tab;
     $('app').classList.toggle('has-window', !!tab);
     for (const [key, [id]] of Object.entries(WINDOWS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
+    for (const [id, [key]] of Object.entries(TAB_KEYS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
   }
   function openDrawer(tab = 'bag') { if (adventure?.busy?.() && (tab === 'skills' || tab === 'trip')) { toast(_t('先打完这一场')); return; } $('drawer').classList.add('open'); switchTab(tab); }
   function closeDrawer(resume = true) {
@@ -5548,7 +5558,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       stopCamera(); cancelAnimationFrame(holeRaf);
       updateLensHud();
     }
-    $('drawerTitle').textContent = WINDOWS[tab] ? WINDOWS[tab][1] : _t('📜 探索执照');
+    $('drawerTitle').textContent = WINDOWS[tab][1];
     $('tabBag').style.display = tab === 'bag' ? 'block' : 'none';
     $('tabRest').style.display = tab === 'rest' ? 'block' : 'none';
     $('tabShop').style.display = tab === 'shop' ? 'block' : 'none';
@@ -5606,28 +5616,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   if ($('confirmReturnCruise')) $('confirmReturnCruise').onclick = finishReturnCruise;
   if ($('cancelReturnCruise')) $('cancelReturnCruise').onclick = () => { if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true; };
-  if ($('btnArEquip')) $('btnArEquip').onclick = () => openDrawer('trip');
-  if ($('btnArSkills')) $('btnArSkills').onclick = () => openDrawer('skills');
   $('btnFarm').onclick = () => { closeDrawer(false); setMainMode('farm'); };
   $('btnEditLayout').onclick = () => setBuildMode(true);
-  $('btnProbTable').onclick = () => openDrawer('explore');
   $('btnRetryCam').onclick = startCamera;
   for (const [tab, [id]] of Object.entries(WINDOWS)) $(id).onclick = () => openWindow === tab ? closeDrawer() : openDrawer(tab);
+  for (const [id, [tab, show]] of Object.entries(TAB_KEYS)) $(id).onclick = () => { if (openWindow === tab) return closeDrawer(); show(); openDrawer(tab); };
   $('closeDrawer').onclick = closeDrawer;
-  document.querySelectorAll('[data-rtab]').forEach(b => {
-    b.onclick = () => {
-      activeRestTab = b.dataset.rtab;
-      document.querySelectorAll('[data-rtab]').forEach(x => x.classList.toggle('active', x.dataset.rtab === activeRestTab));
-      renderRestaurant();
-    };
-  });
-  document.querySelectorAll('[data-wtab]').forEach(b => {
-    b.onclick = () => {
-      activeShopTab = b.dataset.wtab;
-      document.querySelectorAll('[data-wtab]').forEach(x => x.classList.toggle('active', x.dataset.wtab === activeShopTab));
-      renderWorkshop();
-    };
-  });
+  function showRestTab(id) {
+    activeRestTab = id;
+    document.querySelectorAll('[data-rtab]').forEach(x => x.classList.toggle('active', x.dataset.rtab === id));
+  }
+  function showShopTab(id) {
+    activeShopTab = id;
+    document.querySelectorAll('[data-wtab]').forEach(x => x.classList.toggle('active', x.dataset.wtab === id));
+  }
+  document.querySelectorAll('[data-rtab]').forEach(b => { b.onclick = () => { showRestTab(b.dataset.rtab); renderRestaurant(); }; });
+  document.querySelectorAll('[data-wtab]').forEach(b => { b.onclick = () => { showShopTab(b.dataset.wtab); renderWorkshop(); }; });
 
   $('btnDemoSupply').onclick = () => {
     const gift = { rust_plate: 2, pot_bottom: 1, char_wood: 2, cracked_bowl: 2, old_battery: 2, scrap_wire: 2, broken_glass: 1, old_cloth: 1, waste_oil: 2, mutant_wagyu: 2, pure_wagyu: 1, deer_mushroom: 2, rad_fish: 2 };

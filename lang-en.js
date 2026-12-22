@@ -1644,6 +1644,7 @@ window.RIFT_EN = {
   "每日": "Daily",
   "行囊": "Pack",
   "📜 探索执照": "📜 License",
+  "探索执照": "License",
   "先打完地图上的这一场": "Finish the current battle on the map first",
   "已补充试玩素材到仓库！": "Added demo materials to warehouse!",
   "确认重置游戏进度？（本机账户 UID 保留）": "Reset game progress? (Local UID will be kept)",

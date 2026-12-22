@@ -812,7 +812,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   display:inline-flex; align-items:center; padding:2px; gap:3px; color:#ffe9c6; background:none; border:0; font-size:13px; font-variant-numeric:tabular-nums;
 }
 .top-chip::before,.game-sprite,.mode-btn::before,.act-btn::before,#btnAccount::before,
-#btnEditLayout::before,#btnRest::before,#btnBag::before,#btnTeleBox::before,#btnCoverAccount::before {
+#btnEditLayout::before,#btnDaily::before,#btnBag::before,#btnTeleBox::before,#btnCoverAccount::before {
   content:""; display:inline-block; flex:none; vertical-align:middle; width:var(--icon,24px); height:var(--icon,24px);
   background-image:url('./art/icons.png'); background-size:400% 400%; background-position:var(--pos,0 0);
   background-repeat:no-repeat;
@@ -829,9 +829,11 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 #btnModeRest { --pos:75% 100%; }
 #btnModeAR { --pos:100% 100%; }
 #btnModeMap { --pos:66.6667% 100%; }
-#btnTrip { --pos:0 66.6667%; }
-#btnTrip::before, #btnGoHome::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/furn-icons.png') 100% 100%/500% 400% no-repeat; }
-#btnGoHome::before { background:url('./art/advfoes.png') 100% 100%/400% 200% no-repeat; }
+#btnTrip { --pos:66.6667% 0; }
+#btnProbTable { --pos:66.6667% 66.6667%; }
+#btnMarket { --pos:0 66.6667%; }
+#btnVault { --pos:75% 66.6667%; }
+#btnGoHome::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/advfoes.png') 100% 100%/400% 200% no-repeat; }
 #btnCamp::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/advcamp.png') 0 0/400% 100% no-repeat; }
 .game-sprite.advcamp, .game-sprite.bento, .adv-pic .game-sprite.advcamp { background-image:url('./art/advcamp.png'); background-size:400% 100%; }
 .game-sprite.bento { --pos:100% 0; --icon:44px; } .card-row .game-sprite.advcamp { --icon:72px; }
@@ -839,7 +841,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-info .sta { min-width:96px; background:linear-gradient(90deg,#8fd694 var(--sta),#fff3d8 var(--sta)); } .adv-info .sta.low { background:linear-gradient(90deg,#ff9d8a var(--sta),#fff3d8 var(--sta)); }
 #btnBag { --pos:100% 100%; }
 #btnTeleBox { --pos:100% 66.6667%; }
-#btnBag::before,#btnModeRest::before,.game-sprite.furniture { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
+#btnBag::before,#btnVault::before,#btnModeRest::before,.game-sprite.furniture { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
 #btnShop { --pos:0 33.3333%; }
 #btnLab { --pos:33.3333% 33.3333%; }
 #btnCodex { --pos:66.6667% 33.3333%; }
@@ -861,6 +863,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .view-bar { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:1px; flex-shrink:0; border-top:2px solid #af7142; background:#594038; }
 .view-bar .pill-btn { border:0; border-radius:0; color:#ffe4b9; background:#33262a; font-size:13px;
   display:flex; align-items:center; justify-content:center; gap:6px; padding:3px; min-height:39px; }
+.view-bar .pill-btn[hidden] { display:none; }
 .view-bar .pill-btn.on { background:#225759; }
 .live-ticker { border:0; border-radius:0; padding:6px 12px; background:#15161d; color:#f2d3a9; }
 .bottom-dock { gap:4px; padding:4px 6px calc(6px + var(--safe-bot)); }
@@ -869,6 +872,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   color:#f6dfbd; box-shadow:inset 0 2px #483b39,inset 0 -3px #15131a; padding:3px 1px 5px; }
 .mode-btn { display:flex; align-items:center; justify-content:center; gap:7px; min-height:40px; --icon:30px; }
 .mode-btn.active { color:#ffe2a4; border-color:#df9450; background:#5a3728; box-shadow:inset 0 2px #805033,inset 0 -3px #341d1a; }
+.act-btn[hidden] { display:none; }
 .act-btn { position:relative; flex-direction:column; gap:1px; min-height:59px; --icon:33px; }
 /* Every key is in colour. While a window is open, the other window keys step back. Transfer only follows energy. */
 .has-window .win-btn:not(.open), .view-bar .no-energy { color:#a9a3a0; border-color:#4b4547; }
@@ -1558,7 +1562,6 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 @keyframes air { from { opacity:0; } 20% {opacity:1;} to { transform:translateY(-18px); opacity:0; } }
 
 /* Unified AR Cruise Dock, Compact Bar & Typed Contact Portals */
-#arBar .pill-btn { font-size: 12px; padding: 3px 2px; gap: 3px; white-space: nowrap; }
 #arBar .pill-btn.danger { background: #5a252a; color: #ffd4d4; }
 .cruise-dock { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 14, 22, 0.86); }
 .cruise-dock[hidden] { display: none; }

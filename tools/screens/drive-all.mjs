@@ -32,7 +32,7 @@ try {
   await click('btnFriends'); await shot('12-friends'); await click('closeSocial', 400);
   await js(`(() => { __RIFT_TEST__.traderNow(); const r = Math.random; Math.random = () => 0; try { __RIFT_TEST__.stepRestaurantTick(); } finally { Math.random = r; } })()`); await sleep(2500);
   await shot('13-trader'); await click('traderYes', 1200); await shot('13-trader-shop'); await click('closeMerchant', 400);
-  await click('btnModeMap', 400); await click('btnModeAR', 2000); await shot('14-ar'); await click('btnProbTable', 900); await shot('14-ar-license'); await click('btnModeAR', 400);
+  await click('btnModeMap', 400); await click('btnModeAR', 2000); await shot('14-ar'); await click('btnProbTable', 900); await shot('14-ar-license'); await click('btnProbTable', 400);
   await js(`document.querySelector('.drawer.open') && document.getElementById('btnModeAR').click()`);
   await js(`(() => { const T = __RIFT_TEST__, D = window.RIFT_DATA; for (const [id, n] of [['crystal_crab', 1], ['neon_eel', 2], ['rotten_beef', 5], ['oil_clam', 3], ['plan:f_jukebox', 1], ['furn:f_crate_table', 1], ['sup:energy', 2]]) T.addLoot(id, n);
     for (const [id] of Object.entries(D.ITEMS).filter(([, i]) => i.cat === 'junk' && i.tier <= 1).slice(0, 6)) T.addLoot(id, 1); })()`);
