@@ -1,7 +1,14 @@
 // Runs in the page. Reports visible text that leaves its box, the screen, or overlaps other text,
-// and visible Chinese in the English game. Returns { han, out, edge, overlap }.
+// and visible Chinese in the English game. Returns { han, out, edge, overlap, uneven, ring, small }.
+// ring: words in the middle of a battle ring that leave its cream plate. small: text under 10 px.
 (() => {
   const W = innerWidth, H = innerHeight, han = new Set(), out = new Set(), edge = new Set(), overlap = new Set();
+  // Layers that let taps through (the whole ring is one) are invisible to elementsFromPoint, so all take taps while measuring.
+  const tapAll = document.head.appendChild(document.createElement('style')); tapAll.textContent = '*{pointer-events:auto!important}';
+  const ring = new Set(), small = new Set();
+  const solid = e => { const cs = getComputedStyle(e), a = cs.backgroundColor.match(/[\d.]+/g) || []; return !(e instanceof SVGElement) && +cs.opacity > .8 && (cs.backgroundImage !== 'none' && !/gradient/.test(cs.backgroundImage) || (a.length === 3 || +a[3] > .8)); };
+  // Is this element the topmost thing with a body at the point? Clear layers above it do not hide it.
+  const onTop = (el, x, y) => { for (const e of document.elementsFromPoint(x, y)) { if (e === el || el.contains(e) || e.contains(el)) return true; if (solid(e)) return false; } return false; };
   const visible = el => {
     for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
       const cs = getComputedStyle(p);
@@ -31,14 +38,29 @@
     const rects = [...range.getClientRects()].filter(r => r.width > 1 && r.height > 1);
     if (!rects.length) continue;
     // Off screen vertically means a scrolled list: only check what is on screen.
-    const onScreen = rects.filter(r => r.bottom > 0 && r.top < H);
+    let onScreen = rects.filter(r => r.bottom > 0 && r.top < H);
+    // Nor what a list has scrolled away above or below itself.
+    for (let p = el; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) { const b = p.getBoundingClientRect(); onScreen = onScreen.filter(r => r.top >= b.top - 1 && r.bottom <= b.bottom + 1); }
     if (!onScreen.length) continue;
     const label = t.slice(0, 32) + ' <' + name(el) + '>';
     if (/[\u3400-\u9fff]/.test(t) && !el.closest('[translate="no"]')) han.add(t.slice(0, 40));
     // Text under a window or card is not seen: skip it.
-    const seen = onScreen.some(r => { const x = Math.min(W - 1, Math.max(0, r.left + Math.min(r.width / 2, 6))), y = Math.min(H - 1, Math.max(0, r.top + r.height / 2)); const top = document.elementFromPoint(x, y); return top && (el.contains(top) || top.contains(el) && top.children.length === 0 || top === el); });
+    const seen = onScreen.some(r => [r.left + Math.min(r.width / 2, 6), r.left + r.width / 2, r.right - Math.min(r.width / 2, 6)].some(x => onTop(el, Math.min(W - 1, Math.max(0, x)), Math.min(H - 1, Math.max(0, r.top + r.height / 2)))));
     if (!seen) continue;
     for (const r of onScreen) if (r.right > W + 1 || r.left < -1) { edge.add(label + ' @' + Math.round(r.left) + '..' + Math.round(r.right)); break; }
+    if (parseFloat(getComputedStyle(el).fontSize) < 10) small.add(label + ' ' + getComputedStyle(el).fontSize);
+    const centre = el.closest('.ring-center, .burst-meter');
+    if (centre) {
+      const c = centre.getBoundingClientRect(), R = c.width * (centre.matches('.burst-meter') ? 174 : 114) / 360, cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+      const far = Math.max(...onScreen.flatMap(r => [r.left, r.right].flatMap(x => [r.top + 2, r.bottom - 2].map(y => Math.hypot(x - cx, y - cy)))));
+      if (far > R + 1) ring.add(label + ' +' + Math.round(far - R) + 'px');
+    }
+    // Cut by a clipping box further out, such as the scene. Lists are not counted: they scroll.
+    for (let q = el; q.parentElement && q.parentElement !== document.body && getComputedStyle(q).position !== 'fixed'; q = q.parentElement) {
+      const p = q.parentElement, o = getComputedStyle(p); if (/auto|scroll/.test(o.overflowX + o.overflowY)) break;
+      if (o.overflowX === 'visible' && o.overflowY === 'visible') continue;
+      const b = p.getBoundingClientRect(); if (onScreen.some(r => r.bottom > b.bottom + 1 || r.top < b.top - 1 || r.right > b.right + 1 || r.left < b.left - 1)) { out.add(label + ' cut by ' + name(p)); break; }
+    }
     const box = boxOf(el);
     if (box && !box.scroll) {
       const b = box.el.getBoundingClientRect(), pad = 1;
@@ -56,13 +78,14 @@
   // Two different texts drawn on top of each other.
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
     const a = texts[i], b = texts[j];
+    if (/^\p{Extended_Pictographic}\uFE0F? </u.test(a.label) && a.label === b.label) continue;   // fruit on one plant
     if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
     for (const r of a.rects) for (const s of b.rects) {
       const x = Math.min(r.right, s.right) - Math.max(r.left, s.left), y = Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top);
       if (x > 3 && y > 4) {
         // Ignore text hidden under an overlay card: the top element at the overlap centre must be one of them.
-        const cx = Math.max(r.left, s.left) + x / 2, cy = Math.max(r.top, s.top) + y / 2, top = document.elementFromPoint(cx, cy);
-        if (top && (a.el.contains(top) || b.el.contains(top))) overlap.add(a.label + ' x ' + b.label);
+        const cx = Math.max(r.left, s.left) + x / 2, cy = Math.max(r.top, s.top) + y / 2;
+        if (onTop(a.el, cx, cy) && onTop(b.el, cx, cy)) overlap.add(a.label + ' x ' + b.label);
       }
     }
   }
@@ -80,6 +103,23 @@
       break;
     }
   }
+  // Icons and counts inside a key that reach past its edge.
+  for (const el of document.querySelectorAll('button')) {
+    const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > H || !visible(el) || !onTop(el, r.left + r.width / 2, r.top + r.height / 2)) continue;
+    const past = [...el.children].some(k => { if (getComputedStyle(k).position === 'absolute' || !visible(k)) return false; const q = k.getBoundingClientRect(); return q.width && (q.right > r.right + 1 || q.left < r.left - 1); });
+    if (past || el.scrollWidth > el.clientWidth + 2 && ![...el.querySelectorAll('*')].some(k => getComputedStyle(k).position === 'absolute')) out.add('KEY ' + (el.textContent.trim().slice(0, 24) || name(el)) + ' is too narrow for what it holds');
+  }
+  // Keys pushed out of a scene that does not scroll: nobody can press them.
+  for (const el of document.querySelectorAll('button')) {
+    if (!visible(el)) continue;
+    const r = el.getBoundingClientRect(); if (!r.width) continue;
+    for (let q = el; q.parentElement && q.parentElement !== document.body && getComputedStyle(q).position !== 'fixed'; q = q.parentElement) {
+      const o = getComputedStyle(q.parentElement); if (/auto|scroll/.test(o.overflowX + o.overflowY)) break;
+      if (o.overflowY === 'visible') continue;
+      const b = q.parentElement.getBoundingClientRect();
+      if (r.bottom > b.bottom + 4 || r.top < b.top - 4) { out.add('KEY ' + (el.textContent.trim().slice(0, 16) || name(el)) + ' cut by ' + name(q.parentElement)); break; }
+    }
+  }
   // A row of keys where one wraps to more lines than its neighbours.
   const lines = el => { const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.25; const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter(q => q.width > 1); if (!rs.length) return 0; const ys = new Set(rs.map(q => Math.round(q.top / (lh * .6)))); return ys.size; };
   const uneven = new Set();
@@ -90,5 +130,6 @@
     const byTop = new Map(); for (const k of keys) { const t = Math.round(k.getBoundingClientRect().top); (byTop.get(t) || byTop.set(t, []).get(t)).push(k); }
     for (const group of byTop.values()) { if (group.length < 2) continue; const n = group.map(lines); if (Math.max(...n) > Math.min(...n) && Math.max(...n) > 1) uneven.add(group.map((k, i) => k.textContent.trim().slice(0, 14) + '(' + n[i] + ')').join(' | ')); }
   });
-  return { han: [...han], out: [...out], edge: [...edge], overlap: [...overlap], uneven: [...uneven] };
+  tapAll.remove();
+  return { ring: [...ring], small: [...small], han: [...han], out: [...out], edge: [...edge], overlap: [...overlap], uneven: [...uneven] };
 })()

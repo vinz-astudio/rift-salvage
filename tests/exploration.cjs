@@ -417,7 +417,7 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
   const count=(id,k)=>b.get(id).innerHTML.split('class="'+k+'"').length-1;
   assert.equal(count('capHitsTxt','got'),0);assert.equal(count('capLives','lost'),0);
   b.game.quick();assert.equal(count('capHitsTxt','got'),1);b.game.miss();assert.equal(count('capLives','lost'),1);b.game.miss();assert.equal(count('capLives','lost'),2);
-  const css=fs.readFileSync('styles.css','utf8');assert(css.includes('--ring: max(190px, min(88cqw, calc(100cqh - 226px), 420px))')&&css.includes('.stage { container-type: size; }'));
+  const css=fs.readFileSync('styles.css','utf8');assert(css.includes('--ring: max(150px, min(88cqw, calc(100cqh - 226px), 420px))')&&css.includes('.stage { container-type: size; }'));
 }
 console.log('Ring boundaries, frozen frame, double press passed');
 { // Smoothness that cannot wear off: a turning pointer sets no arc and repaints nothing; only its own layers move.
