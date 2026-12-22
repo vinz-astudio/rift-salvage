@@ -10,6 +10,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 5, name: _t('紫极奇珍'), color: '#c080ff', tag: _t('紫'), hits: 6, arcDeg: 30, speed: 2.7 },
   ];
 
+  // Rings of ordinary fights by level: attacks on a cruise and beasts. accel: how much each hit speeds the pointer up.
+  // Every one is easier than the first boss at any moment. TIERS above stays the measure for catching materials.
+  const ENCOUNTERS = [
+    [_t('入门'), 88, 1.10], [_t('普通'), 85, 1.16], [_t('进阶'), 82, 1.22], [_t('困难'), 79, 1.28], [_t('凶险'), 76, 1.34]
+  ].map(([name, arcDeg, speed], i) => ({ ...TIERS[i + 1], name, arcDeg, speed, accel: .03 }));
+
   const BOX_TELEPORT_COST = 4;
 
   const DARK_CUSTOMER_TYPES = [
@@ -889,7 +895,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ordersPerDay: 3, payBackDays: 30, dayShift: 8 * 3600000 };
 
   global.RIFT_DATA = {
-    TIERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, ENCOUNTERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL, AUTO_BUY,

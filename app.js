@@ -406,12 +406,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (enemy.gold && !gold) Object.assign(plan, supplies(1));
     return { plan, gold, text: [plan.text, gold ? _t('收纳箱里的 ') + gold + _t(' 金币') : ''].filter(Boolean).join(_t('、')) || _t('没有可损失的物资') };
   }
-  // Use the best possible drop for the fight, then roll the actual item only on victory.
+  // The drop table is one level up. The fight itself follows the level, not the best possible drop.
   function ambushProfile(level) {
     const rewards = level===5 ? D.TOP_AMBUSH : D.getExploreLevelDef(level+1);
-    let highest = rewards.probs.length - 1;
-    while (highest > 0 && rewards.probs[highest] === 0) highest--;
-    return { rewards, difficulty: D.TIERS[highest] };
+    return { rewards, difficulty: D.ENCOUNTERS[level - 1] };
   }
 
   function winAmbush(target) {
@@ -1711,7 +1709,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function captureSpan() {
     const b = activeTarget.battle;
     if (activeTarget.job) return activeTarget.tInfo.arcDeg;
-    if (activeTarget.boss) return Math.min(98, (68 - (bossPhase(b) - 1) * 6 + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
+    if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * 4) * b.arc() * weaponArc());
     if (activeTarget.enemy) return Math.min(92, (activeTarget.tInfo.arcDeg + capCombo * 4) * weaponArc());
     if (activeTarget.isChest) return Math.min(34, activeTarget.tInfo.arcDeg + capCombo * 1.5);
@@ -1828,7 +1826,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const life = b.hp + ' / ' + b.max;
     if ($('enemyLife').textContent !== life) $('enemyLife').textContent = life;
     $('enemyFill').style.width = b.hp * 100 / b.max + '%';
-    $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')][phase - 1] : _t('遭遇战');
+    $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? boss.phases[phase - 1] : _t('遭遇战');
     const zone = activeTarget.arcZone || (rightBonus() ? 'right' : 'left');
     const dirMark = zone === 'purple' ? '◆ ' : zone === 'right' ? ' ▶' : '◀ ';
     const cb = $('arenaCombo');
@@ -1851,7 +1849,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
-      if (boss && phase > 1) showRingBanner(phase === 2 ? _t('🔥 二阶 · 过热！') : _t('⚡ 三阶 · 狂暴！'), '#ff7849');
+      if (boss && phase > 1) showRingBanner(boss.shouts[phase - 1], '#ff7849');
     }
   }
   function reticlePos(angleDeg = capAngle) {
@@ -1980,7 +1978,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = target.tInfo;
 
     captureStage().innerHTML = `
-      ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div><div class="arena-vfx" id="arenaVfx"></div></div>` : ''}
+      ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div><div class="arena-vfx" id="arenaVfx"></div></div>` : ''}
       <div class="capture-wrap ${target.arena ? 'arena' : ''}" style="--rc:${t.color}">
         <div class="cap-stats">
           <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : (t.name + _t('素材 · ') + target.def.shape.length + _t(' 格'))}</span>
@@ -2104,8 +2102,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       // Never fast-forward across a target after a stalled frame or a suspended tab.
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
-      const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * .14 : 1 + Math.min(capHits, t.hits - 1) * .14;
-      const turn = t.speed * acceleration * (target.battle?.speed() || 1) * 115 * dt;
+      const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * target.boss.accel : 1 + Math.min(capHits, t.hits - 1) * (t.accel ?? .14);
+      target.clock = (target.clock || 0) + dt;
+      const tide = target.boss ? 1 + target.boss.tide * Math.sin(target.clock * 2.6) : 1;
+      const turn = t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115 * dt;
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
       if (target.boss && capTravel >= 720) { judgeBattle(false, false); capRaf = requestAnimationFrame(loop); return; }
@@ -2195,10 +2195,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     setFaceExpr(!hit ? 'awkward' : isCrit ? 'fierce' : 'glad');
     if (hit) {
       capTravel = 0; capHits++; capCombo++;
-      // Overheat turns in pairs. In frenzy the direction can change on each strike.
-      if (!activeTarget.boss || phase === 1 || (phase === 2 ? capHits % 2 === 0 : Math.random() < .6)) capDir *= -1;
+      // Each boss has its own rhythm of turns and distances.
+      const { boss } = activeTarget;
+      if (!boss || boss.turns(phase, capHits)) capDir *= -1;
       // Place the next arc ahead in the NEW direction, with a clear gap after the press.
-      const gap = activeTarget.boss ? 92 + Math.random() * 70 : 74 + Math.random() * 68;
+      const [near, far] = boss ? boss.gap(capHits) : [74, 142], gap = near + Math.random() * (far - near);
       capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - captureSpan()) + 360) % 360;
       rollArcZone();
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
@@ -5668,7 +5669,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       saveState(); updateHUD();
     },
-    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
+    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 100}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (['capture', 'burst'].includes(mode)) { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
