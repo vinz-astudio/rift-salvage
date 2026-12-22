@@ -109,7 +109,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     counter_parry: { col: 3, row: 1 }, fever_beat: { col: 3, row: 2, from: 'counter_parry' }, armor_break: { col: 3, row: 3, from: 'fever_beat' }, combo_lock: { col: 3, row: 4, from: 'armor_break' }
   };
   const BRANCHES = [_t('攻击'), _t('续战'), _t('巧技'), _t('奇谋')];
-  const TREE_RULES = { maxRank: 3, xpPerPoint: 5, rankStep: .25 };
+  const TREE_RULES = { maxRank: 3, rankStep: .25 };
+  const xpForCombatLevel = lv => 40 + (lv - 1) * 35 + Math.floor((lv - 1) * (lv - 1) * 12);
+  function combatLevelInfo(bxp = 0) {
+    let lv = 1, rem = Math.max(0, Math.floor(bxp || 0));
+    while (rem >= xpForCombatLevel(lv)) { rem -= xpForCombatLevel(lv); lv++; }
+    return { lv, cur: rem, need: xpForCombatLevel(lv), earned: lv - 1 };
+  }
   const rankPower = rank => 1 + TREE_RULES.rankStep * (Math.max(1, rank) - 1);
   const rankCost = (id, ranks) => TREE[id].row * ranks;                     // points for the first `ranks` ranks
   const spentOn = tree => Object.entries(tree || {}).reduce((n, [id, r]) => n + (TREE[id] ? rankCost(id, r) : 0), 0);
@@ -126,14 +132,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Number.isFinite(a.bxp)) a.bxp = 0;
     return a;
   }
-  const pointsLeft = a => Math.floor((a.bxp || 0) / TREE_RULES.xpPerPoint) + (a.free || 0) - spentOn(a.tree);
+  const pointsLeft = a => combatLevelInfo(a.bxp || 0).earned + (a.free || 0) - spentOn(a.tree);
+  function rateBattle({ elapsedSec = 999, maxCombo = 0, hits = 10, boss = false, level = 1, misses = 0 } = {}) {
+    const parSec = boss ? (70 + level * 15) : (10 + Math.max(1, hits) * 1.6);
+    const speedScore = elapsedSec <= parSec * 0.72 ? 55 : elapsedSec <= parSec ? 44 : elapsedSec <= parSec * 1.35 ? 30 : 16;
+    const targetCombo = boss ? 25 : Math.max(4, Math.round(Math.max(1, hits) * 0.75));
+    const comboScore = Math.min(45, Math.round((Math.min(maxCombo, targetCombo) / targetCombo) * 45));
+    const score = Math.max(0, Math.min(100, speedScore + comboScore - (misses || 0) * 8));
+    if (score >= 88) return { grade: 'SS', score, mult: 1.8, gearDrops: 2, minTier: Math.min(5, Math.max(3, (level || 1) + 1)), note: _t('必掉高阶随机词条装备') };
+    if (score >= 72) return { grade: 'S', score, mult: 1.4, gearDrops: 1, minTier: 1, note: _t('掉落随机词条装备') };
+    if (score >= 55) return { grade: 'A', score, mult: 1.0, gearDrops: 0, minTier: 0, note: _t('常规全额战利品') };
+    if (score >= 38) return { grade: 'B', score, mult: 0.75, gearDrops: 0, minTier: 0, note: _t('基础战利品') };
+    return { grade: 'C', score, mult: 0.55, gearDrops: 0, minTier: 0, note: _t('少量战利品') };
+  }
 
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
   function battle(hits, picked, gear = {}, equip, equipBag = []) {
     const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
     const b = {
-      max: hits * RULES.hp, hp: hits * RULES.hp, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
+      max: hits * RULES.hp, hp: hits * RULES.hp, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
       vuln: 0, sureCrit: 0, parry: 0, parryDmg: 25, fever: 0, lock: 0, altLastRight: null,
       buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, stats, rng: Math.random,
       skills: picked.map(k => ({ id: k.id, on: k.on, rank: k.rank || 1, count: 0 })),
@@ -158,6 +176,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (const k of ['slow', 'wide']) if (b[k]) b[k]--;
         if (!hit) {
           b.lastCrit = false;
+          b.misses++;
           if (b.lock) { b.lock--; b.wide = Math.max(b.wide, 1); }
           else { b.combo = 0; b.comboL = 0; b.comboR = 0; }
           if (b.parry) { b.parry--; saved = true; parried = true; b.hurt(b.parryDmg || 25); }
@@ -166,6 +185,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         } else {
           const step = b.fever ? 2 : 1;
           b.combo += step;
+          b.maxCombo = Math.max(b.maxCombo, b.combo);
           if (zone === 'purple') { if (right) b.comboR += step; else b.comboL += step; }
           else if (zone === 'left') { if (!right) b.comboL += step; else b.comboL = 0; }
           else if (zone === 'right') { if (right) b.comboR += step; else b.comboR = 0; }
@@ -185,7 +205,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (Date.now() < b.debuffUntil) dmg *= 1.3;
           b.hurt(dmg); if (b.burn) { b.burn--; b.hurt(9); }
           const matched = zone === 'purple' || (zone === 'left' && !right) || (zone === 'right' && right);
-          b.charge = Math.min(100, b.charge + (sharp ? 24 : 14) + (matched ? 6 : 0));
+          b.charge = Math.min(100, b.charge + (sharp ? 3.8 : 3.0) + (matched ? 0.4 : 0));
           chargeFull = b.charge >= 100 && b.hp > 0;
         }
         for (const k of b.skills) {
@@ -465,39 +485,48 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const bt = api.state().bestTimes || (api.state().bestTimes = {});
           const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
           if (isNewRecord) bt[foeKey] = elapsedSec;
-          const count = (boss ? 6 : 0) + (pace === 'fast' ? 3 : pace === 'slow' ? 1 : 2) + (!boss && taps >= 6 ? 1 : 0);
+          const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: tInfo.hits, boss, level, misses: b.misses || 0 });
+          const baseCount = boss ? 5 : 2;
+          const count = Math.max(1, Math.round(baseCount * rating.mult)) + (!boss && taps >= 6 ? 1 : 0);
           const text = take(Array.from({ length: count }, (_, i) => roll(level, i ? ['meat', 'sea', 'plant', 'season'] : [foe.cat])));
-          const gold = foe.gold ? foe.gold * level : 0;
+          const gold = foe.gold ? Math.round(foe.gold * level * rating.mult) : 0;
           const before = pointsLeft(trip);
-          trip.bxp = (trip.bxp || 0) + level * (boss ? 5 : 1);
+          const baseBxp = boss ? (18 + level * 8) : (8 + level * 5);
+          const bxpGain = Math.max(1, Math.round(baseBxp * rating.mult));
+          trip.bxp = (trip.bxp || 0) + bxpGain;
           const gained = pointsLeft(trip) - before;
-          const combatLv = 1 + Math.floor((trip.bxp || 0) / TREE_RULES.xpPerPoint);
+          const combatLv = combatLevelInfo(trip.bxp || 0).lv;
           let gearDropHtml = '';
           if (boss && D.rollRandomEquip) {
-            const dropCount = pace === 'fast' ? 2 : 1;
-            const drops = Array.from({ length: dropCount }, () => D.rollRandomEquip(level)).sort((p, q) => q.tier - p.tier);
-            if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
-            for (const eq of drops) trip.equipBag.push(eq);
-            while (trip.equipBag.length > 60) {
-              const idx = trip.equipBag.findIndex(x => !Object.values(trip.equip || {}).includes(x.uid));
-              if (idx < 0) break;
-              trip.equipBag.splice(idx, 1);
+            if (rating.gearDrops > 0) {
+              const drops = Array.from({ length: rating.gearDrops }, () => D.rollRandomEquip(level, rating.minTier)).sort((p, q) => q.tier - p.tier);
+              if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
+              for (const eq of drops) trip.equipBag.push(eq);
+              while (trip.equipBag.length > 60) {
+                const idx = trip.equipBag.findIndex(x => !Object.values(trip.equip || {}).includes(x.uid));
+                if (idx < 0) break;
+                trip.equipBag.splice(idx, 1);
+              }
+              gearDropHtml = drops.map(eq => {
+                const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
+                const tName = D.TIERS[eq.tier]?.name || '';
+                const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
+                return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
+              }).join('');
+            } else {
+              gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉落装备，SS 必掉高阶装备')}</small></div>`;
             }
-            gearDropHtml = drops.map(eq => {
-              const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
-              const tName = D.TIERS[eq.tier]?.name || '';
-              const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
-              return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
-            }).join('');
           }
-          trip.gold += gold; api.xp(6 + level * 2);
+          trip.gold += gold; api.xp(Math.max(2, Math.round((6 + level * 2) * rating.mult)));
           if (!direct) finishCell(x, y);
           cue('loot');
           const timeHtml = `<div class="battle-time">⏱️ ${_t('用时')} <b>${elapsedSec.toFixed(1)}s</b>${isNewRecord ? ' <span class="new-record">✨ NEW RECORD</span>' : ''}</div>`;
+          const multPct = Math.round(rating.mult * 100);
+          const rateHtml = `<div class="rating-badge grade-${rating.grade}">${_t`评级 ${rating.grade} · 最高连击 ×${b.maxCombo || 0} · 奖励 ${multPct}%`}</div>`;
           const result = {
             outcome: 'win',
             title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''),
-            text: timeHtml + gearDropHtml + (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + (gained > 0 ? _t`<br>🎉 战斗等级升至 Lv.${combatLv} · 技能点 +${gained}` : ''),
+            text: timeHtml + rateHtml + gearDropHtml + (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + _t`<br>战斗经验 +${bxpGain}` + (gained > 0 ? _t`<br>🎉 战斗等级升至 Lv.${combatLv} · 技能点 +${gained}` : ''),
             keys: [[_t('继续'), close]]
           };
           if (!direct || boss) { storeAll(); result.text += '<br>' + _t('战利品已存入仓库'); }
@@ -833,9 +862,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const id = treePick, r = rankOf(id), why = blocked(id), n = TREE[id];
       const now = r ? _t`现在 Lv.${r}：` + SKILLS[id].text(rankPower(r)) : _t('还没学会');
       const next = r < TREE_RULES.maxRank ? (r ? _t`Lv.${r + 1}：` : _t('学会后：')) + SKILLS[id].text(rankPower(r + 1)) : '';
-      const lv = 1 + Math.floor((a.bxp || 0) / TREE_RULES.xpPerPoint), expInLv = (a.bxp || 0) % TREE_RULES.xpPerPoint;
-      return _t`<h3 class="trip-head">技能树 · 战斗 Lv.${lv} · 剩 ${pts} 点</h3>
-        <p class="exp-note">战斗积累经验升级（每 ${TREE_RULES.xpPerPoint} 经验升 1 级得 1 技能点），当前进度 ${expInLv}/${TREE_RULES.xpPerPoint}。挑战首领主要掉落随机词条装备。</p>
+      const lvInfo = combatLevelInfo(a.bxp || 0), xpPct = Math.min(100, Math.round(lvInfo.cur * 100 / lvInfo.need));
+      return _t`<h3 class="trip-head">技能树 · 战斗 Lv.${lvInfo.lv} · 剩 ${pts} 点</h3>
+        <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
+        <p class="exp-note">战斗积累经验升级（当前 ${lvInfo.cur}/${lvInfo.need}，每升 1 级得 1 技能点）。S/SS 评级挑战首领掉落随机词条装备。</p>
         <div class="skill-tree">${cols}</div>
         <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${ico(id)} ${SKILLS[id].name} · ${BRANCHES[n.col]}</div><div class="rec-desc">${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`;
     }
@@ -1030,5 +1060,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, TREE, TREE_RULES, battle, rollRoute, bossHealth };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, TREE, TREE_RULES, battle, rollRoute, bossHealth };
 })(typeof window !== 'undefined' ? window : globalThis);

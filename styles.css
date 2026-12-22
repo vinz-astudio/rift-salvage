@@ -1363,7 +1363,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .arena .hit-pop { font-size:19px; }
 .arena-keys { display:grid; width:100%; max-width:480px; grid-template-columns:1fr 1fr; gap:10px; }
 .arena-keys .trigger-pad { position:relative; overflow:hidden; min-height:clamp(54px,12cqh,86px); font-size:clamp(16px,5vw,22px); letter-spacing:0; padding:0 4px; border-radius:20px; touch-action:none; }
-.arena-keys #triggerPad { --rc:#3ce8ff !important; }
+.arena-keys #triggerPad { --rc:#3ce8ff; }
 .arena-keys #rightPad { --rc:#ff7849; }
 .arena-keys .tap-pad input { touch-action:none; }
 .rushing .cap-hand { visibility:hidden; }
@@ -1395,7 +1395,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 }
 
 /* Dynamic Combo Tiers & Ring Skill Banner */
-.arena-keys .favored.purple-zone { --rc:#c85cff !important; border-color:#f0c2ff; box-shadow:inset 0 -7px #572a2433, inset 0 0 0 2.5px #f5d6ff, 0 0 18px #c85cffcc, 0 4px #593622; }
+.arena-keys #triggerPad.purple-zone, .arena-keys #rightPad.purple-zone, .arena-keys .favored.purple-zone { --rc:#c85cff !important; border-color:#f0c2ff; box-shadow:inset 0 -7px #572a2433, inset 0 0 0 2.5px #f5d6ff, 0 0 18px #c85cffcc, 0 4px #593622; }
 .arena-meter strong { display:flex; flex-direction:column; align-items:center; gap:2px; line-height:1.05; color:#94381f; transition:transform .12s ease-out, color .15s ease; }
 .arena-meter strong .combo-main { font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
 .arena-meter strong .combo-lr { display:flex; gap:6px; font-size:10px; font-weight:900; font-variant-numeric:tabular-nums; }
@@ -1422,6 +1422,14 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .gear-drop-box { margin:6px 0; padding:8px 10px; border-radius:10px; background:#241820; border:2px solid var(--gc, #ffd166); color:#fff4da; font-size:12px; line-height:1.45; text-align:left; }
 .gear-drop-box b { color:var(--gc, #ffd166); font-size:13px; }
 .gear-drop-box small { color:#e2d2c0; }
+.rating-badge { display:inline-block; margin:4px 0 6px; padding:4px 12px; border-radius:999px; font-size:13px; font-weight:900; border:2px solid #af7142; }
+.rating-badge.grade-SS { background:#3a144c; color:#ffe680; border-color:#e08aff; }
+.rating-badge.grade-S { background:#3c1f0e; color:#ffd875; border-color:#ffb347; }
+.rating-badge.grade-A { background:#13323e; color:#b8f4ff; border-color:#4dc8e8; }
+.rating-badge.grade-B { background:#1c3322; color:#c8f7d2; border-color:#5fbf77; }
+.rating-badge.grade-C { background:#2c2529; color:#f0e2dc; border-color:#9e8882; }
+.xp-bar-track { width:100%; height:8px; border-radius:999px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.16); overflow:hidden; margin:4px 0 6px; }
+.xp-bar-fill { height:100%; border-radius:999px; background:linear-gradient(90deg, #4cd6ff, #ffe066); }
 .arena-meter strong.combo-t1 .combo-main { color:#c4511a; font-size:1.08em; }
 .arena-meter strong.combo-t2 .combo-main { color:#e06800; font-size:1.18em; text-shadow:0 0 8px #ffb64888; }
 .arena-meter strong.combo-t3 .combo-main { color:#ff3b1f; font-size:1.28em; text-shadow:0 0 12px #ff7b3b, 0 1px 0 #fff8d6; }
@@ -1434,15 +1442,51 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 }
 .ring-banner[hidden] { display:none; }
 
-/* Monster Skill VFX Overlay */
-.arena-vfx { position:absolute; inset:0; pointer-events:none; z-index:2; opacity:0; }
-.arena-vfx.atk { background:radial-gradient(circle at 50% 34%, rgba(255,230,110,0.85), rgba(255,95,45,0.45) 38%, transparent 66%); animation:vfx-burst .38s ease-out; }
-.arena-vfx.crit { background:radial-gradient(circle at 50% 34%, rgba(255,255,220,0.95), rgba(255,180,40,0.6) 42%, transparent 70%); animation:vfx-burst .42s ease-out; }
-.arena-vfx.buff { background:radial-gradient(circle at 50% 50%, rgba(110,255,190,0.65), rgba(60,232,255,0.28) 45%, transparent 70%); animation:vfx-burst .4s ease-out; }
-.arena-vfx.debuff { background:radial-gradient(circle at 50% 34%, rgba(130,190,255,0.8), rgba(160,90,255,0.45) 42%, transparent 68%); animation:vfx-burst .42s ease-out; }
+/* Monster Skill VFX Overlay (Multi-Layer GPU Composited) */
+.arena-vfx { position:absolute; inset:0; pointer-events:none; z-index:2; overflow:hidden; }
+.vfx-layer { position:absolute; inset:0; pointer-events:none; --vc:#ffe066; --vc2:#ff7849; }
+.vfx-flash { position:absolute; inset:0; background:radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--vc) 88%, #fff), color-mix(in srgb, var(--vc2) 50%, transparent) 44%, transparent 72%); animation:vfx-burst .46s ease-out forwards; }
+.vfx-ring { position:absolute; left:50%; top:34%; width:150px; height:150px; margin:-75px 0 0 -75px; border-radius:50%; border:4px solid var(--vc); box-shadow:0 0 18px var(--vc); animation:vfx-ring-exp .5s ease-out forwards; }
+.vfx-beam { position:absolute; left:50%; top:34%; width:180px; height:14px; margin:-7px 0 0 -90px; border-radius:999px; background:linear-gradient(90deg, transparent, #fff, var(--vc), transparent); box-shadow:0 0 14px var(--vc); animation:vfx-slash-go .38s ease-out forwards; }
+.vfx-spark { position:absolute; left:50%; top:34%; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%; background:var(--vc); box-shadow:0 0 8px #fff; animation:vfx-spark-fly .48s ease-out forwards; }
+.vfx-fire { --vc:#ff9440; --vc2:#ff2e1f; }
+.vfx-fire .vfx-beam { width:34px; height:160px; margin:-80px 0 0 -17px; background:linear-gradient(180deg, transparent, #fff7b2, var(--vc), var(--vc2), transparent); animation:vfx-pillar-go .45s ease-out forwards; }
+.vfx-ice { --vc:#8ff5ff; --vc2:#3b7dff; }
+.vfx-ice .vfx-beam { width:140px; height:140px; margin:-70px 0 0 -70px; background:none; border:3px dashed var(--vc); border-radius:16px; animation:vfx-ice-spin .48s ease-out forwards; }
+.vfx-bolt, .vfx-charge { --vc:#ffe666; --vc2:#c85cff; }
+.vfx-bolt .vfx-beam, .vfx-charge .vfx-beam { width:18px; height:210px; margin:-105px 0 0 -9px; background:linear-gradient(180deg, #fff, var(--vc), var(--vc2), transparent); animation:vfx-pillar-go .38s ease-out forwards; }
+.vfx-shield, .vfx-buff { --vc:#79f2d0; --vc2:#3ce8ff; }
+.vfx-shield .vfx-beam, .vfx-buff .vfx-beam { width:130px; height:130px; margin:-65px 0 0 -65px; border-radius:50%; background:none; border:4px solid var(--vc); animation:vfx-ring-exp .48s ease-out forwards; }
+.vfx-heal { --vc:#8cff9b; --vc2:#36d48a; }
+.vfx-heal .vfx-beam { width:64px; height:150px; margin:-75px 0 0 -32px; background:linear-gradient(0deg, transparent, var(--vc), #fff, transparent); animation:vfx-pillar-go .5s ease-out forwards; }
+.vfx-debuff { --vc:#b983ff; --vc2:#4c2a85; }
+.vfx-crit, .vfx-slash { --vc:#fff275; --vc2:#ff4d2e; }
+#arenaFoe.foe-hit { filter:brightness(1.85) saturate(1.4); transition:filter .08s ease; }
 @keyframes vfx-burst {
-  0% { opacity:1; transform:scale(0.65); }
-  100% { opacity:0; transform:scale(1.35); }
+  0% { opacity:1; transform:scale(0.6); }
+  100% { opacity:0; transform:scale(1.38); }
+}
+@keyframes vfx-ring-exp {
+  0% { opacity:1; transform:scale(0.35); }
+  100% { opacity:0; transform:scale(1.65); }
+}
+@keyframes vfx-slash-go {
+  0% { opacity:1; transform:rotate(-28deg) scaleX(0.2); }
+  50% { opacity:1; transform:rotate(-28deg) scaleX(1.15); }
+  100% { opacity:0; transform:rotate(-28deg) scaleX(1.35); }
+}
+@keyframes vfx-pillar-go {
+  0% { opacity:1; transform:scaleY(0.25); }
+  45% { opacity:1; transform:scaleY(1.12); }
+  100% { opacity:0; transform:scaleY(1.25); }
+}
+@keyframes vfx-ice-spin {
+  0% { opacity:1; transform:rotate(0deg) scale(0.45); }
+  100% { opacity:0; transform:rotate(65deg) scale(1.25); }
+}
+@keyframes vfx-spark-fly {
+  0% { opacity:1; transform:translate(0,0) scale(1.2); }
+  100% { opacity:0; transform:translate(var(--dx,40px), var(--dy,-40px)) scale(0.2); }
 }
 
 /* Quick-Use Combat Utility Belt */

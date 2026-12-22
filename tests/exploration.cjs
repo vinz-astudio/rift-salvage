@@ -128,7 +128,7 @@ s.arResonance=0;get('mainScanPad').onclick();roll(.46);g.enterRiftHole(g.holes[0
 for(let i=0;i<4;i++)g.hit();
 assert(s.ambush); // Purple difficulty needs six hits.
 g.hit();g.hit();
-assert.equal(s.exploreXp,xp+16);
+assert(s.exploreXp >= xp + 9 && s.exploreXp <= xp + 30);
 assert.equal(s.ambush,null);
 assert(get('scanBar').hidden);
 get('btnConfirmLoot').onclick();
@@ -161,10 +161,10 @@ for (let level=1;level<=5;level++) {
       assert.equal(s.boxes[0].length,0);
       roll((lower+p/2)/100);g.hit();
       assert.equal(s.ambush,null);
-      assert.equal(s.exploreXp,before+10+2*level);
-      assert.equal(s.boxes[0].length,2);
+      assert(s.exploreXp >= before + Math.round((10 + 2 * level) * 0.55));
+      assert(s.boxes[0].length >= 1 && s.boxes[0].length <= 4);
       const item=s.boxes[0][0];
-      assert.equal(item.count,1);
+      assert(item.count >= 1 && item.count <= 2);
       assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
       assert.equal(D.ITEMS[item.id].tier,tier);
       assert(s.discoveredItems.includes(item.id));
@@ -338,10 +338,10 @@ console.log('Special fees and defeat losses passed');
   }
   b.game.startCapture(target());b.game.spin(359);assert.equal(b.game.pace(),'fast'); // the arc itself never costs the bonus
   b.game.spin(120);assert.equal(b.game.pace(),n>1?'normal':'slow');b.game.spin(360*n);assert.equal(b.game.pace(),'slow');
-  for(const [play,want] of [['quick',6],['hit',2]]){
+  for(const [play,minWant] of [['quick',6],['hit',2]]){
     t.boxes=[[]];t.staging=[];t.ambush={enemy:0,level:1};b.game.restoreExploration();b.get('fight').onclick();
     const hits=b.game.target.tInfo.hits;for(let i=0;i<hits;i++)b.game[play]();
-    assert.equal(t.ambush,null);assert.equal(sum(q()),want);
+    assert.equal(t.ambush,null);assert(sum(q()) >= minWant);
   }
 }
 { // Fee card: ticking the box skips it for both levels until the next day, but never skips the gold check.
@@ -363,7 +363,7 @@ s.boxes=[Array.from({length:72},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%8,y:Math.
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
 for(let i=0;i<6;i++)g.hit();
-assert.equal(s.staging.length,2);
+assert(s.staging.length >= 2 && s.staging.length <= 4);
 assert.equal(s.staging[0].id,'rift_steak');
 assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('放不下'));
 s.boxGold=0;for(const action of ['fight','flee']){

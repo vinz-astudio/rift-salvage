@@ -357,9 +357,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   function winAmbush(target) {
-    const xp = 10 + state.ambush.level * 2;
     const pace = capturePace();
-    const dropCount = pace === 'fast' ? 3 : 2;
+    const elapsedSec = Math.max(.1, (Date.now() - (target.startedAt || Date.now())) / 1000);
+    const lv = state.ambush.level;
+    const rating = window.RIFT_ADVENTURE?.rateBattle?.({ elapsedSec, maxCombo: capMaxCombo, hits: target.tInfo.hits, boss: false, level: lv, misses: capMissed ? 1 : 0 }) || { grade: 'A', mult: 1 };
+    const xp = Math.max(2, Math.round((10 + lv * 2) * rating.mult));
+    const dropCount = Math.max(1, Math.round((pace === 'fast' ? 3 : 2) * rating.mult));
     const picked = new Set();
     const drops = [];
     let overflowed = false;
@@ -376,18 +379,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       markDiscoveredItem(id);
       drops.push({ id, tier, qty, result });
     }
-    const goldGain = 10 + state.ambush.level * 8;
+    const goldGain = Math.round((10 + lv * 8) * rating.mult);
+    const bxpGain = Math.max(1, Math.round((8 + lv * 5) * rating.mult));
     state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp += xp;
-    if (state.adv) state.adv.bxp = (state.adv.bxp || 0) + Math.max(1, state.ambush?.level || 1);
-    const elapsedSec = Math.max(.1, (Date.now() - (target.startedAt || Date.now())) / 1000);
+    if (state.adv) state.adv.bxp = (state.adv.bxp || 0) + bxpGain;
     const bt = state.bestTimes || (state.bestTimes = {});
-    const foeKey = 'ambush_' + (target.enemy.name || 'foe') + '_' + state.ambush.level;
+    const foeKey = 'ambush_' + (target.enemy.name || 'foe') + '_' + lv;
     const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
     if (isNewRecord) bt[foeKey] = elapsedSec;
     drops.sort((a, b) => b.tier - a.tier);
     cue('loot');
-    finishAmbush(_t('🏆 击退 ') + target.enemy.name + ` · ⏱️ ${elapsedSec.toFixed(1)}s` + (isNewRecord ? ' ✨ NEW RECORD' : '') + _t(' · 经验 +') + xp + _t(' · 金币 +') + goldGain + (pace === 'fast' ? _t(' · 极速') : ''), true);
+    finishAmbush(_t('🏆 击退 ') + target.enemy.name + _t` · 评级 ${rating.grade}` + ` · ⏱️ ${elapsedSec.toFixed(1)}s` + (isNewRecord ? ' ✨ NEW RECORD' : '') + _t(' · 经验 +') + xp + _t(' · 金币 +') + goldGain + (pace === 'fast' ? _t(' · 极速') : ''), true);
     const card = $('stageBox').firstElementChild;
     for (const d of drops) {
       const item = D.ITEMS[d.id];
@@ -534,7 +537,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let activeCodexTab = 'items';
   let mode = 'idle'; // idle | pick | capture | loot
   let candidates = [], activeTarget = null;
-  let capAngle = 0, capDir = 1, capTargetDeg = 0, capHits = 0, capStab = 100, capCombo = 0, capRaf = null;
+  let capAngle = 0, capDir = 1, capTargetDeg = 0, capHits = 0, capStab = 100, capCombo = 0, capMaxCombo = 0, capRaf = null;
   let capTravel = 0, capLaps = 0, capMissed = false;
 
   let selectedUid = null;
@@ -1636,12 +1639,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     clearTimeout(ringBannerTimer);
     ringBannerTimer = setTimeout(() => { if ($('ringBanner')) $('ringBanner').hidden = true; }, 1400);
   }
+  const SKILL_VFX = {
+    quantum: 'slash', armor_break: 'slash', overcharge: 'slash', fry_drum: 'slash',
+    torch: 'fire', boil_pot: 'fire',
+    freezer: 'ice', smoker: 'ice', mortar: 'ice',
+    microwave: 'bolt', fever_beat: 'bolt',
+    iron_plate: 'shield', counter_parry: 'shield', combo_lock: 'shield',
+    hands: 'heal', vamp_feast: 'heal'
+  };
+  const vfxKindForSkill = id => SKILL_VFX[id] || 'atk';
   function triggerArenaVfx(kind = 'atk') {
     const vfx = $('arenaVfx');
-    if (vfx) {
-      vfx.className = 'arena-vfx';
-      void vfx.offsetWidth;
-      vfx.className = 'arena-vfx ' + kind;
+    if (vfx && vfx.appendChild) {
+      while ((vfx.children?.length || 0) >= 3) vfx.firstElementChild?.remove?.();
+      const layer = document.createElement('div');
+      layer.className = 'vfx-layer vfx-' + kind;
+      const sparks = Array.from({ length: 6 }, (_, i) => {
+        const a = (i * 60 + 18) * Math.PI / 180;
+        return `<i class="vfx-spark" style="--dx:${Math.round(Math.cos(a) * 92)}px;--dy:${Math.round(Math.sin(a) * 92)}px;--rot:${i * 60}deg"></i>`;
+      }).join('');
+      layer.innerHTML = `<div class="vfx-flash"></div><div class="vfx-ring"></div><div class="vfx-beam"></div>${sparks}`;
+      vfx.appendChild(layer);
+      setTimeout(() => layer.remove?.(), 580);
+    }
+    const foe = $('arenaFoe');
+    if (foe && kind !== 'buff' && kind !== 'heal' && kind !== 'shield') {
+      foe.classList?.remove?.('foe-hit');
+      void foe.offsetWidth;
+      foe.classList?.add?.('foe-hit');
+      setTimeout(() => foe.classList?.remove?.('foe-hit'), 190);
     }
     window.BistroAudio.skillFx?.(kind);
   }
@@ -1730,7 +1756,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       paintArena();
       recoil(r.taps % 4 === 0);
     } else $('capHitsTxt').textContent = '×' + r.taps;
-    cue('hit'); impact(12);
+    cue('hit'); impact(r.taps % 4 === 0 ? 55 : 34, r.taps % 4 === 0);
   }
   function tickRush(target, elapsed) {
     const r = target.rush;
@@ -1792,7 +1818,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     activeTarget = target;
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     rollArcZone();
-    capHits = 0; capStab = 100; capCombo = 0; capHoldUntil = 0;
+    capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
     capTravel = 0; capLaps = 0; capMissed = false;
     capGuard = target.enemy && !target.battle ? D.armorGuard(state.gear?.armor || 0) : 0;   // map battles count the armour in battle()
     const t = target.tInfo;
@@ -1828,7 +1854,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
         ${target.arena ? '<div class="arena-keys">' : ''}
-        <button class="trigger-pad" id="triggerPad" style="--rc:${t.color}">${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
+        <button class="trigger-pad" id="triggerPad" ${target.arena ? '' : `style="--rc:${t.color}"`}>${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
         ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button></div><div class="combat-belt" id="combatBelt"></div>' : ''}
       </div>
     `;
@@ -1953,7 +1979,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const crit = !activeTarget.job && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
       capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
-      capCombo++; capDir *= -1;
+      capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
         $('capPoint').setAttribute('fill', '#ffe066');
@@ -1966,16 +1992,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         badge.textContent = activeTarget.enemy ? _t('⚡ 暴击！连击 ×2') : _t('⚡ 暴击！+2★');
         $('captureRing')?.appendChild(badge);
         setTimeout(() => badge.remove(), 750);
-        cue('loot'); impact([25, 25, 45]);
+        cue('loot'); impact([55, 22, 85], true);
       } else {
-        cue('hit'); impact(22);
+        cue('hit'); impact(42);
       }
     } else {
       capMissed = true;
       capCombo = 0;
       if (capGuard > 0) { capGuard--; toast(_t('护甲挡住了这次失误')); }      // the field armour takes the miss
       else capStab = Math.max(0, capStab - 34);
-      cue('miss'); impact([35, 25, 35], true);
+      cue('miss'); impact([60, 30, 60], true);
     }
     paintPace(); paintScore();
   }
@@ -2020,21 +2046,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - captureSpan()) + 360) % 360;
       rollArcZone();
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
+    let vfxFired = false;
     if (r.chargeFull && activeTarget.arena) {
       activeTarget.breakNow = true;
       showRingBanner(_t('⚡ 蓄力满槽 · 破防连打！') + (names.length ? ' ' + names.join(' + ') : ''), '#ffe066');
-      triggerArenaVfx('crit');
+      triggerArenaVfx('charge'); vfxFired = true;
     } else if (r.chargeFired && activeTarget.arena) {
       showRingBanner(_t('🌊 蓄力爆发！') + (names.length ? ' ' + names.join(' + ') : ''), '#79f2ff');
-      triggerArenaVfx('crit');
+      triggerArenaVfx('charge'); vfxFired = true;
     } else if (names.length && activeTarget.arena) {
       showRingBanner('⚡ ' + names.join(' + ') + _t('！'), '#ffe066');
-      triggerArenaVfx(isCrit ? 'crit' : 'atk');
+      triggerArenaVfx(r.fired.length ? vfxKindForSkill(r.fired[0]) : 'slash'); vfxFired = true;
     } else if (r.parried && activeTarget.arena) {
       showRingBanner(_t('⚔️ 弹反成功！'), '#79f2d0');
-      triggerArenaVfx('shield');
+      triggerArenaVfx('shield'); vfxFired = true;
     } else if (r.crit && activeTarget.arena) {
-      triggerArenaVfx('crit');
+      triggerArenaVfx('crit'); vfxFired = true;
     }
     const pop = document.createElement('div');
     const rp = reticlePos();
@@ -2045,7 +2072,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('captureRing').appendChild(pop); setTimeout(() => pop.remove(), 540);
     if (hit) recoil(heavy);
     if (hit) window.BistroAudio.strike(capCombo, heavy);
-    cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss'); impact(names.length ? [30, 20, 60] : hit ? isCrit ? 35 : 22 : [35, 25, 35], !hit || heavy);
+    cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
+    impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
   }
 

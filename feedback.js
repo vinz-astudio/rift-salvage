@@ -107,7 +107,7 @@ window.BistroAudio = (() => {
     osc.frequency.value = (heavy ? 250 : 185) + Math.min(combo, 8) * 12;
     osc.frequency.exponentialRampToValueAtTime?.(heavy ? 48 : 65, end);
     amp.gain.setValueAtTime(0, now);
-    amp.gain.linearRampToValueAtTime(heavy ? .76 : .48, now + .003);
+    amp.gain.linearRampToValueAtTime(heavy ? .88 : .60, now + .003);
     amp.gain.exponentialRampToValueAtTime(.0001, end);
     osc.connect(amp); amp.connect(fx);
     osc.start(now); osc.stop(end);
@@ -115,14 +115,28 @@ window.BistroAudio = (() => {
   // Rich synthesized skill SFX + haptic pattern for skill activations, crits, buffs, debuffs & safe escape.
   function skillFx(kind = 'atk') {
     if (prefs.vibration && navigator.vibrate) {
-      const pat = kind === 'buff' ? [18, 20, 18] : (kind === 'debuff' || kind === 'escape') ? [40, 20, 40] : [28, 25, 60];
+      const pat = (kind === 'charge' || kind === 'crit' || kind === 'slash' || kind === 'bolt') ? [70, 28, 120, 28, 90]
+        : (kind === 'ice' || kind === 'debuff' || kind === 'escape') ? [60, 25, 60, 25, 80]
+        : (kind === 'shield' || kind === 'buff' || kind === 'heal') ? [45, 22, 75]
+        : [55, 25, 95];
       try { navigator.vibrate(pat); } catch {}
     }
     if (!ctx || !prefs.effects || document.hidden || ctx.state === 'closed') return;
-    const notes = kind === 'buff' ? [67, 71, 74, 79]
-      : kind === 'debuff' ? [72, 66, 58, 49]
+    const sub = ctx.createOscillator(), subAmp = ctx.createGain();
+    const t0 = ctx.currentTime;
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(140, t0);
+    sub.frequency.exponentialRampToValueAtTime?.(38, t0 + .18);
+    subAmp.gain.setValueAtTime(0, t0);
+    subAmp.gain.linearRampToValueAtTime(.85, t0 + .005);
+    subAmp.gain.exponentialRampToValueAtTime(.0001, t0 + .19);
+    sub.connect(subAmp); subAmp.connect(fx);
+    sub.start(t0); sub.stop(t0 + .19);
+    const notes = (kind === 'buff' || kind === 'shield' || kind === 'heal') ? [67, 71, 74, 79]
+      : (kind === 'debuff' || kind === 'ice') ? [72, 66, 58, 49]
       : kind === 'escape' ? [64, 59, 52]
-      : kind === 'crit' ? [79, 86, 91]
+      : (kind === 'crit' || kind === 'charge' || kind === 'slash') ? [79, 86, 91, 96]
+      : kind === 'bolt' ? [76, 83, 88, 95]
       : [64, 71, 76, 83];
     notes.forEach((n, i) => {
       const osc = ctx.createOscillator(), amp = ctx.createGain();
@@ -153,12 +167,13 @@ window.BistroAudio = (() => {
       osc.stop(end);
     });
   }
-  const SHAKE = [{ transform: 'none' }, { transform: 'translate(-4px,2px)' }, { transform: 'translate(4px,-2px)' }, { transform: 'translate(-3px,-1px)' }, { transform: 'none' }];
-  const BUMP = [{ transform: 'none' }, { transform: 'translateY(2px)', offset: .25 }, { transform: 'translateY(-1px)', offset: .65 }, { transform: 'none' }];
+  const HEAVY_SHAKE = [{ transform: 'none' }, { transform: 'translate(-7px,3px)' }, { transform: 'translate(7px,-3px)' }, { transform: 'translate(-5px,-2px)' }, { transform: 'translate(5px,2px)' }, { transform: 'none' }];
+  const SHAKE = [{ transform: 'none' }, { transform: 'translate(-5px,2px)' }, { transform: 'translate(5px,-2px)' }, { transform: 'translate(-4px,-1px)' }, { transform: 'none' }];
+  const BUMP = [{ transform: 'none' }, { transform: 'translateY(3px)', offset: .25 }, { transform: 'translateY(-1px)', offset: .65 }, { transform: 'none' }];
   let shaking = null;
   function impact(pattern, strong = false) {
     if (document.hidden) return;
-    if (prefs.vibration && navigator.vibrate) {
+    if (pattern && prefs.vibration && navigator.vibrate) {
       try { navigator.vibrate(pattern); } catch {}
     }
     if (!prefs.shake || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -166,7 +181,10 @@ window.BistroAudio = (() => {
     // A script animation restarts without a forced layout of the whole page.
     if (app.animate) {
       shaking?.cancel();
-      shaking = app.animate(strong ? SHAKE : BUMP, strong ? { duration: 160, easing: 'linear' } : { duration: 140, easing: 'ease-out' });
+      shaking = app.animate(
+        strong === 'heavy' ? HEAVY_SHAKE : strong ? SHAKE : BUMP,
+        strong === 'heavy' ? { duration: 240, easing: 'linear' } : strong ? { duration: 180, easing: 'linear' } : { duration: 140, easing: 'ease-out' }
+      );
       return;
     }
     app.classList.remove('shake', 'bump');

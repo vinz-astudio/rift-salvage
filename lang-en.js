@@ -2195,5 +2195,15 @@ window.RIFT_EN = {
   "<h3 class=\"trip-head\">技能树 · 战斗 Lv.{0} · 剩 {1} 点</h3>\n        <p class=\"exp-note\">战斗积累经验升级（每 {2} 经验升 1 级得 1 技能点），当前进度 {3}/{4}。挑战首领主要掉落随机词条装备。</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>": "<h3 class=\"trip-head\">Skill Tree · Combat Lv.{0} · {1} Pt left</h3>\n        <p class=\"exp-note\">Earn combat XP to level up (+1 Skill Pt per {2} XP, now {3}/{4}). Bosses drop random-affix gear.</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>",
   "战斗积累经验升级（每 {0} 经验升 1 级得 1 技能点），当前进度 {1}/{2}。挑战首领主要掉落随机词条装备。": "Earn combat XP to level up (+1 Skill Pt per {0} XP, now {1}/{2}). Bosses drop random-affix gear.",
   "还没有可穿戴的装备，打败首领或在下面制作。": "No gear yet. Defeat the Boss or craft below.",
-  "⚡ 蓄力满槽 · 破防连打！": "⚡ FULL CHARGE · RUSH BREAK!"
+  "⚡ 蓄力满槽 · 破防连打！": "⚡ FULL CHARGE · RUSH BREAK!",
+  "必掉高阶随机词条装备": "Guaranteed high-tier random-affix gear",
+  "掉落随机词条装备": "Drops random-affix gear",
+  "常规全额战利品": "Full standard loot",
+  "基础战利品": "Basic loot",
+  "少量战利品": "Reduced loot",
+  "达成 S 评级掉落装备，SS 必掉高阶装备": "Reach S rank for gear drops; SS guarantees high-tier gear.",
+  "评级 {0} · 最高连击 ×{1} · 奖励 {2}%": "Rank {0} · Max Combo ×{1} · Rewards {2}%",
+  "<br>战斗经验 +{0}": "<br>Combat XP +{0}",
+  " · 评级 {0}": " · Rank {0}",
+  "<h3 class=\"trip-head\">技能树 · 战斗 Lv.{0} · 剩 {1} 点</h3>\n        <div class=\"xp-bar-track\"><div class=\"xp-bar-fill\" style=\"width:{2}%\"></div></div>\n        <p class=\"exp-note\">战斗积累经验升级（当前 {3}/{4}，每升 1 级得 1 技能点）。S/SS 评级挑战首领掉落随机词条装备。</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>": "<h3 class=\"trip-head\">Skill Tree · Combat Lv.{0} · {1} Pt left</h3>\n        <div class=\"xp-bar-track\"><div class=\"xp-bar-fill\" style=\"width:{2}%\"></div></div>\n        <p class=\"exp-note\">Earn combat XP to level up ({3}/{4} to next level, +1 Skill Pt/Lv). S/SS Boss wins drop random-affix gear.</p>\n        <div class=\"skill-tree\">{5}</div>\n        <div class=\"card-row tree-detail\"><div class=\"rec-info\"><div class=\"rec-title\">{6} {7} · {8}</div><div class=\"rec-desc\">{9}{10}</div>{11}</div>{12}</div>"
 };

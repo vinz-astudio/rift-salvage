@@ -58,7 +58,7 @@ x.get('advKey0').onclick(); assert(x.box.includes('出手')); near1(x.adv.sta, f
 x.get('btnGoHome').onclick(); assert.equal(x.adv.x, 2); x.get('btnCamp').onclick(); assert(!x.adv.camp.up); for (let i = 0; i < 6 && x.g.cap === 'capture'; i++) { x.g.press(false); x.run(5); }
 assert(x.T.card.title.includes('打输了')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
 x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
-assert(x.T.card.title.includes('打赢了')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 1 && got <= 3); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
+assert(x.T.card.title.includes('打赢了')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 1 && got <= 4); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
 x.g.cap = 'capture'; delete x.adv.done['3,0']; x.T.tap(3, 0); x.get('advKey0').onclick(); assert(!x.g.adventure.busy()); x.g.cap = 'idle'; x.get('advKey1').onclick();
@@ -125,9 +125,9 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   assert(T.blocked('mortar').includes('烟雾扰敌'), 'a skill opens below the one above it');
   assert(T.blocked('boil_pot').includes('需要厨具'));
   y.g.state.unlockedUtensils.push('boil_pot'); assert(T.blocked('boil_pot').includes('技能点不够'));
-  a.bxp = 9; assert.equal(A.pointsLeft(a), 1); assert.equal(T.learn('boil_pot'), false, 'row 2 costs 2 points');
-  a.bxp = 10; assert(T.learn('boil_pot')); assert.equal(a.tree.boil_pot, 1); assert.equal(A.pointsLeft(a), 0);
-  a.bxp = 10 + 5 * 2; assert(T.learn('torch')); assert(T.learn('torch')); assert.equal(a.tree.torch, 3); assert.equal(T.blocked('torch'), '已满级'); assert.equal(T.learn('torch'), false);
+  a.bxp = 40; assert.equal(A.pointsLeft(a), 1); assert.equal(T.learn('boil_pot'), false, 'row 2 costs 2 points');
+  a.bxp = 127; assert.equal(A.combatLevelInfo(a.bxp).lv, 3); assert(T.learn('boil_pot')); assert.equal(a.tree.boil_pot, 1); assert.equal(A.pointsLeft(a), 0);
+  a.bxp = 127 + A.xpForCombatLevel(3) + A.xpForCombatLevel(4); assert.equal(A.combatLevelInfo(a.bxp).lv, 5); assert(T.learn('torch')); assert(T.learn('torch')); assert.equal(a.tree.torch, 3); assert.equal(T.blocked('torch'), '已满级'); assert.equal(T.learn('torch'), false);
   assert.equal(T.loadout().find(k => k.id === 'torch').rank, 3);
   const hit3 = rank => { const b = A.battle(9, [{ id: 'torch', on: 'combo3', rank }]); b.rng = () => .99; [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
   assert.equal(hit3(3) - hit3(1), 10, 'rank 3 torch: 20 x 1.5 = 30 damage instead of 20');
@@ -247,21 +247,27 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     } else { y.g.press(true); assert(y.g.stop <= 80); y.run(2); }
   }
   assert.equal(stages.size,3); assert(breaks>=3);
-  assert(!y.g.adventure.busy()); assert(a.bxp >= 5);
-  assert(Array.isArray(a.equipBag) && a.equipBag.length >= 1, 'Boss drops random-affix gear');
-  const eqDrop = a.equipBag[0];
-  assert(eqDrop.uid && eqDrop.rolled && eqDrop.tier >= 1 && eqDrop.slot);
-  const rolledEq = y.g.D.rollRandomEquip(3);
-  assert(rolledEq.uid && rolledEq.rolled && (rolledEq.dmg + rolledEq.arc + rolledEq.crit + rolledEq.guard + rolledEq.lives + rolledEq.comboDmg + rolledEq.petDmg > 0));
+  assert(!y.g.adventure.busy()); assert(a.bxp >= 10);
+  const rSS = y.A.rateBattle({ elapsedSec: 30, maxCombo: 25, hits: 10, boss: true, level: 2, misses: 0 });
+  const rS = y.A.rateBattle({ elapsedSec: 90, maxCombo: 18, hits: 10, boss: true, level: 2, misses: 0 });
+  const rA = y.A.rateBattle({ elapsedSec: 120, maxCombo: 15, hits: 10, boss: true, level: 2, misses: 0 });
+  const rC = y.A.rateBattle({ elapsedSec: 220, maxCombo: 2, hits: 10, boss: true, level: 2, misses: 4 });
+  assert.equal(rSS.grade, 'SS'); assert.equal(rSS.gearDrops, 2); assert(rSS.minTier >= 3); assert.equal(rSS.mult, 1.8);
+  assert.equal(rS.grade, 'S'); assert.equal(rS.gearDrops, 1); assert.equal(rS.minTier, 1);
+  assert.equal(rA.grade, 'A'); assert.equal(rA.gearDrops, 0);
+  assert.equal(rC.grade, 'C'); assert.equal(rC.gearDrops, 0);
+  const rolledEq = y.g.D.rollRandomEquip(1, 3);
+  assert(rolledEq.uid && rolledEq.rolled && rolledEq.tier >= 3 && (rolledEq.dmg + rolledEq.arc + rolledEq.crit + rolledEq.guard + rolledEq.lives + rolledEq.comboDmg + rolledEq.petDmg > 0));
   const rolledStats = y.g.D.calcEquipStats({ [rolledEq.slot]: rolledEq.uid }, {}, [rolledEq]);
   assert.equal(rolledStats.dmg, rolledEq.dmg);
-  const cb = y.A.battle(20, []);
-  let sawFull = false;
-  for (let k = 0; k < 6; k++) {
-    const res = cb.press(true, true, false, 'left');
+  const cb = y.A.battle(60, []);
+  let sawFull = false, hitsToCharge = 0;
+  for (let k = 0; k < 40; k++) {
+    hitsToCharge++;
+    const res = cb.press(true, false, false, 'left');
     if (res.chargeFull) { sawFull = true; assert.equal(cb.charge, 0); break; }
   }
-  assert(sawFull, 'full outer charge triggers chargeFull and resets charge to 0');
+  assert(sawFull && hitsToCharge >= 24 && hitsToCharge <= 34, 'charge takes ~30 hits (' + hitsToCharge + ') and resets to 0');
   assert.deepEqual([a.x, a.y, Object.keys(a.done).length], [12, 4, 0]);
   click('advKey0'); click('raid');
   for (let i = 0; i < 6; i++) { y.g.press(false); y.run(3); }
