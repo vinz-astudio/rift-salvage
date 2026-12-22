@@ -116,7 +116,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: MAX_ENERGY,
     regenLeft: REGEN_SEC,
-    cruiseActive: false
+    cruiseActive: false,
+    bestTimes: {}
   });
 
   function loadOrCreateLocalAccount() {
@@ -209,6 +210,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ['blue_corn', 'neon_eel', 'deer_mushroom'].includes(p?.id) && Number.isFinite(p.end) && p.end >= 0
         ? { id: p.id, end: p.end } : { id: 'blue_corn', end: 0 });
     save.cruiseActive = !!save.cruiseActive;
+    if (!save.bestTimes || typeof save.bestTimes !== 'object') save.bestTimes = {};
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
@@ -377,8 +379,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const goldGain = 10 + state.ambush.level * 8;
     state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp += xp;
+    const elapsedSec = Math.max(.1, (Date.now() - (target.startedAt || Date.now())) / 1000);
+    const bt = state.bestTimes || (state.bestTimes = {});
+    const foeKey = 'ambush_' + (target.enemy.name || 'foe') + '_' + state.ambush.level;
+    const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
+    if (isNewRecord) bt[foeKey] = elapsedSec;
+    drops.sort((a, b) => b.tier - a.tier);
     cue('loot');
-    finishAmbush(_t('击退') + target.enemy.name + _t(' · 探索经验 +') + xp + _t(' · 收纳箱金币 +') + goldGain + (pace === 'fast' ? _t(' · 极速战利品') : ''), true);
+    finishAmbush(_t('🏆 击退 ') + target.enemy.name + ` · ⏱️ ${elapsedSec.toFixed(1)}s` + (isNewRecord ? ' ✨ NEW RECORD' : '') + _t(' · 经验 +') + xp + _t(' · 金币 +') + goldGain + (pace === 'fast' ? _t(' · 极速') : ''), true);
     const card = $('stageBox').firstElementChild;
     for (const d of drops) {
       const item = D.ITEMS[d.id];
@@ -1644,15 +1652,29 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('enemyLife').textContent !== life) $('enemyLife').textContent = life;
     $('enemyFill').style.width = b.hp * 100 / b.max + '%';
     $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')][phase - 1] : _t('遭遇战');
-    const hand = rightBonus() ? ' ▶' : '◀ ';
+    const zone = activeTarget.arcZone || (rightBonus() ? 'right' : 'left');
+    const dirMark = zone === 'purple' ? '◆ ' : zone === 'right' ? ' ▶' : '◀ ';
     const cb = $('arenaCombo');
-    const bonusPct = Math.min(100, capCombo * 10), critPct = Math.min(40, capCombo * 4);
+    const normPct = Math.min(50, capCombo * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
+    const totalPct = normPct + lPct + rPct;
+    const rushLeft = Math.max(1, (activeTarget.nextBreak || 18) - capHits);
+    const hintText = boss
+      ? _t`🔥 再打 ${rushLeft} 击进破防`
+      : _t`🌊 蓄力 ${Math.round(b.charge || 0)}%`;
     cb.innerHTML = rush
       ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
-      : capCombo > 0
-      ? `<span class="combo-main">${rightBonus() ? '' : hand}×${capCombo}${rightBonus() ? hand : ''}</span><small class="combo-sub">${_t`伤害 +${bonusPct}% · 暴击 +${critPct}%`}</small>`
-      : `<span class="combo-main">${rightBonus() ? '' : hand}${_t('连击 0')}${rightBonus() ? hand : ''}</span><small class="combo-sub">${_t('连击增伤与暴击')}</small>`;
-    cb.className = capCombo >= 8 ? 'combo-t4' : capCombo >= 5 ? 'combo-t3' : capCombo >= 3 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
+      : `<span class="combo-main">${zone === 'right' ? '' : dirMark}${capCombo > 0 ? '×' + capCombo : _t('连击 0')}${zone === 'right' ? dirMark : ''}</span>`
+      + `<span class="combo-lr"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
+      + `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${totalPct > 0 ? _t`增伤 +${totalPct}%` : _t('同侧/紫区不断连')}</small>`
+      + `<small class="rush-hint${boss && rushLeft <= 3 ? ' hot' : ''}">${hintText}</small>`;
+    cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
+    const liq = $('ringLiquid');
+    if (liq) {
+      const ch = Math.max(0, Math.min(100, b.charge || 0));
+      liq.style.transform = `translateY(${(100 - ch).toFixed(1)}%)`;
+      liq.classList.toggle('liq-mid', ch >= 50 && ch < 90);
+      liq.classList.toggle('liq-full', ch >= 90);
+    }
     if (!rush) showHandBonus();
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
@@ -1674,7 +1696,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
       const { SKILLS, TRIGGERS } = window.RIFT_ADVENTURE;
       const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
-      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${skillIco(k.id)} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].sharp ? _t('精准') : TRIGGERS[k.on].alt ? _t('交替') : TRIGGERS[k.on].crit ? _t('暴击') : _t('连中')} ${Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${skillIco(k.id)} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].charge ? _t('蓄力') + ' ' + Math.round(b.charge || 0) + '%' : (TRIGGERS[k.on].sharp ? _t('精准') : TRIGGERS[k.on].alt ? _t('交替') : TRIGGERS[k.on].crit ? _t('暴击') : _t('连中')) + ' ' + Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
         + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('');
     } else $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
     const guard = b ? b.guard : capGuard;
@@ -1745,16 +1767,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // The midpoint of the highlighted arc decides the bonus, including arcs crossing zero.
   const rightBonus = () => (capTargetDeg + captureSpan() / 2) % 360 < 180;
+  const rollArcZone = () => {
+    if (!activeTarget?.arena) return;
+    activeTarget.arcZone = Math.random() < .22 ? 'purple' : (rightBonus() ? 'right' : 'left');
+  };
   function showHandBonus() {
-    const right = rightBonus();
-    for (const [id, side] of [['triggerPad',false],['rightPad',true]]) {
-      const el = $(id), on = right === side;
+    const zone = activeTarget?.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : (rightBonus() ? 'right' : 'left');
+    const isPurple = zone === 'purple', right = zone === 'right';
+    for (const [id, side] of [['triggerPad', false], ['rightPad', true]]) {
+      const el = $(id), on = isPurple || right === side;
       el.classList.toggle('favored', on);
+      el.classList.toggle('purple-zone', isPurple);
       const tip = el.querySelector('small');
-      if (tip) tip.textContent = on ? _t('方位 +5') : side ? 'R' : 'L';
+      if (tip) tip.textContent = isPurple ? _t('万能 +5') : on ? _t('方位 +5') : side ? 'R' : 'L';
     }
     if (activeTarget?.arena) {
-      const col = right ? '#ff7849' : '#3ce8ff';
+      const col = isPurple ? '#c85cff' : right ? '#ff7849' : '#3ce8ff';
       const arcEl = $('capArc'), ringEl = $('captureRing');
       if (arcEl && arcEl.getAttribute?.('stroke') !== col) arcEl.setAttribute('stroke', col);
       if (ringEl) ringEl.style?.setProperty?.('--rc', col);
@@ -1764,8 +1792,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     perfect=true;
     mode = 'capture';
     setScanPadVisible(false);
+    target.startedAt = Date.now();
     activeTarget = target;
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
+    rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capHoldUntil = 0;
     capTravel = 0; capLaps = 0; capMissed = false;
     capGuard = target.enemy && !target.battle ? D.armorGuard(state.gear?.armor || 0) : 0;   // map battles count the armour in battle()
@@ -1792,7 +1822,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>
-          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}<div class="ring-banner" id="ringBanner" hidden></div></div>
+          <div class="ring-center">${target.arena ? '<div class="ring-liquid-wrap" aria-hidden="true"><div class="ring-liquid" id="ringLiquid"></div></div><div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}<div class="ring-banner" id="ringBanner" hidden></div></div>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
             <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
@@ -1962,9 +1992,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function judgeBattle(hit, sharp, right = false) {
     const b = activeTarget.battle, phase = bossPhase(b);
-    const matched = activeTarget.arena && hit && rightBonus() === right;
+    const zone = activeTarget.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : null;
+    const matched = activeTarget.arena && hit && (zone === 'purple' || (zone === 'right') === right);
     capLaps += hit ? Math.floor(Math.max(0, capTravel - captureSpan()) / 360) : 0;
-    const r = b.press(hit, sharp, right), names = r.fired.map(id => window.RIFT_ADVENTURE.SKILLS[id].name);
+    const r = b.press(hit, sharp, right, zone), names = r.fired.map(id => window.RIFT_ADVENTURE.SKILLS[id].name);
     if (activeTarget.arena) {
       b.alternating = hit ? (b.lastRight !== right ? (b.alternating || 0) + 1 : 1) : 0;
       b.lastRight = right;
@@ -1990,8 +2021,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // Place the next arc ahead in the NEW direction, with a clear gap after the press.
       const gap = activeTarget.boss ? 92 + Math.random() * 70 : 74 + Math.random() * 68;
       capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - captureSpan()) + 360) % 360;
+      rollArcZone();
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
-    if (names.length && activeTarget.arena) {
+    if (r.chargeFired && activeTarget.arena) {
+      showRingBanner(_t('🌊 蓄力爆发！') + (names.length ? ' ' + names.join(' + ') : ''), '#79f2ff');
+      triggerArenaVfx('crit');
+    } else if (names.length && activeTarget.arena) {
       showRingBanner('⚡ ' + names.join(' + ') + _t('！'), '#ffe066');
       triggerArenaVfx(isCrit ? 'crit' : 'atk');
     } else if (r.parried && activeTarget.arena) {

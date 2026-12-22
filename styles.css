@@ -1395,9 +1395,29 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 }
 
 /* Dynamic Combo Tiers & Ring Skill Banner */
+.arena-keys .favored.purple-zone { --rc:#c85cff !important; border-color:#f0c2ff; box-shadow:inset 0 -7px #572a2433, inset 0 0 0 2.5px #f5d6ff, 0 0 18px #c85cffcc, 0 4px #593622; }
 .arena-meter strong { display:flex; flex-direction:column; align-items:center; gap:2px; line-height:1.05; color:#94381f; transition:transform .12s ease-out, color .15s ease; }
 .arena-meter strong .combo-main { font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+.arena-meter strong .combo-lr { display:flex; gap:6px; font-size:10px; font-weight:900; font-variant-numeric:tabular-nums; }
+.arena-meter strong .combo-lr .c-l { color:#0d6e82; background:#b6f6ffcc; padding:1px 5px; border-radius:999px; }
+.arena-meter strong .combo-lr .c-r { color:#8a2c0e; background:#ffd6c4cc; padding:1px 5px; border-radius:999px; }
 .arena-meter strong .combo-sub { font-size:10px; font-weight:700; color:#ffe7b3; background:#2b1822d4; padding:1px 6px; border-radius:999px; white-space:nowrap; text-shadow:none; }
+.arena-meter strong .combo-sub.max { background:#7b1fa2; color:#fff59d; box-shadow:0 0 8px #e040fb; }
+.arena-meter strong .rush-hint { font-size:9px; font-weight:800; color:#4a2c22; opacity:.88; white-space:nowrap; }
+.arena-meter strong .rush-hint.hot { color:#d50000; animation:fav-shimmer .8s linear infinite; }
+.ring-liquid-wrap { position:absolute; inset:15.5%; border-radius:50%; overflow:hidden; pointer-events:none; z-index:0; }
+.ring-liquid { position:absolute; inset:0; background:linear-gradient(180deg, rgba(60,232,255,0.45) 0%, rgba(45,155,255,0.62) 100%); transform:translateY(100%); transition:transform .22s ease-out; }
+.ring-liquid.liq-mid { background:linear-gradient(180deg, rgba(255,215,75,0.5) 0%, rgba(255,140,45,0.68) 100%); }
+.ring-liquid.liq-full { background:linear-gradient(180deg, rgba(220,110,255,0.65) 0%, rgba(160,55,255,0.8) 100%); }
+.arena-meter { position:relative; z-index:1; }
+.skill-row { flex-wrap:wrap; gap:4px; }
+.adv-card.win-card { border-color:#ffd54f; box-shadow:0 0 24px #ffca2855; }
+.adv-card.lose-card { border-color:#e57373; box-shadow:0 0 18px #e5393544; }
+.outcome-banner { padding:4px 12px; border-radius:999px; font-size:13px; font-weight:900; margin-bottom:6px; display:inline-block; }
+.outcome-banner.win { background:linear-gradient(90deg,#ffb300,#ffe082); color:#3e2723; }
+.outcome-banner.lose { background:#5d2525; color:#ffcdd2; }
+.battle-time { margin:4px 0 6px; font-size:13px; color:#ffe7b8; }
+.new-record { display:inline-block; padding:1px 6px; border-radius:999px; background:#ff6f00; color:#fff; font-size:11px; font-weight:900; margin-left:4px; }
 .arena-meter strong.combo-t1 .combo-main { color:#c4511a; font-size:1.08em; }
 .arena-meter strong.combo-t2 .combo-main { color:#e06800; font-size:1.18em; text-shadow:0 0 8px #ffb64888; }
 .arena-meter strong.combo-t3 .combo-main { color:#ff3b1f; font-size:1.28em; text-shadow:0 0 12px #ff7b3b, 0 1px 0 #fff8d6; }

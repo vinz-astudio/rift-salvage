@@ -2165,5 +2165,19 @@ window.RIFT_EN = {
   "收纳箱还有 {0} 格未传送物资，直接返航将全部清空！": "{0} untransported grid items in box. Returning will clear them!",
   "⚠️ 满座受限：座位升级上限仅 {0} 席（已摆 {1} 桌，去「升级」扩座）": "⚠️ Seat cap: upgrade limit is {0} ({1} tables placed — upgrade Seats)",
   "⚠️ 满座受限：仓库器皿仅 {0} 件（最多同时服务 {1} 席）": "⚠️ Vessel cap: only {0} vessels in warehouse (max {1} guests)",
-  "⚠️ 满座受限：可售食材仅够 {0} 份，补料后自动满座": "⚠️ Stock cap: only {0} portions ready — restock ingredients"
+  "⚠️ 满座受限：可售食材仅够 {0} 份，补料后自动满座": "⚠️ Stock cap: only {0} portions ready — restock ingredients",
+  "环内蓄力满槽": "Full Ring Charge",
+  "用时": "Time",
+  "🏆 战斗胜利": "🏆 VICTORY",
+  "💀 战斗失利": "💀 DEFEAT",
+  "🏆 击退 ": "🏆 Defeated ",
+  " · 经验 +": " · XP +",
+  " · 金币 +": " · Gold +",
+  "🔥 再打 {0} 击进破防": "🔥 {0} hits to Rush Break",
+  "🌊 蓄力 {0}%": "🌊 Charge {0}%",
+  "增伤 +{0}%": "DMG +{0}%",
+  "同侧/紫区不断连": "Match side / Purple keeps combo",
+  "蓄力": "Charge",
+  "万能 +5": "Wild +5",
+  "🌊 蓄力爆发！": "🌊 CHARGE BURST!"
 };

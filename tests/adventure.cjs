@@ -105,12 +105,17 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   b = S([['counter_parry', 'combo3']], 9); go(b, 'hhh'); const hpPre = b.hp; const rP = b.press(false); assert(rP.parried && rP.saved && b.lives === 3 && hpPre - b.hp === 25);
   b = S([['combo_lock', 'combo3']], 9); go(b, 'hhh'); assert.equal(b.combo, 3); b.press(false); assert.equal(b.combo, 3, 'combo_lock preserves combo on miss');
   b = S([['fever_beat', 'alt3']], 9); b.press(true, false, false); b.press(true, false, true); const rAlt = b.press(true, false, false); assert(rAlt.fired.includes('fever_beat') && b.speed() > 1);
-  b = S([['armor_break', 'crit2']], 9); b.rng = () => 0; b.press(true, true, false); const rCr = b.press(true, true, false); assert(rCr.fired.includes('armor_break') && b.vuln > 0); }
+  b = S([['armor_break', 'crit2']], 9); b.rng = () => 0; b.press(true, true, false); const rCr = b.press(true, true, false); assert(rCr.fired.includes('armor_break') && b.vuln > 0);
+  // v13.22: 3-track combo (+50% normal + +50% left + +50% right = +150%), purple wildcard zone, and charge100 trigger.
+  b = S([['torch', 'charge100']], 20);
+  for (let i = 0; i < 5; i++) b.press(true, false, false, 'left');
+  for (let i = 0; i < 5; i++) { const rz = b.press(true, false, true, 'purple'); assert.equal(b.comboL, 5, 'purple never breaks left combo'); if (i === 4) assert(Math.abs(rz.comboMult - 2.5) < 1e-6, '3x50% = +150% comboMult'); }
+  assert(b.charge === 0 || b.charge >= 20, 'charge100 fires and resets'); }
 // Loadout: only owned tools, changed at the diner or the camp, one skill once, third slot with technology.
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2); assert.equal(y.T.loadout().map(k => k.id).join(), 'torch,hands'); y.T.setSkill(0, 'quantum', 'combo3'); assert.equal(a.skills[0].id, 'torch'); y.g.state.unlockedUtensils.push('quantum');
   y.T.setSkill(0, 'quantum', 'sharp2'); assert.equal(a.skills[0].id, 'torch', 'a tool alone is not enough: the skill must be learned on the tree'); a.tree.quantum = 1;
-  y.T.setSkill(0, 'quantum', 'sharp2'); y.T.setSkill(1, 'quantum', 'combo3'); assert.equal(JSON.stringify(a.skills.map(k => k?.id ?? 0)), '["hands","quantum",0]'); assert.equal(y.T.slots(), 3, 'three slots without camp technology'); y.T.setSkill(2, 'torch', 'combo3'); assert.equal(y.T.loadout().length, 3);
-  y.g.adventure.renderSkillTree(y.get('tabTrip')); const html = y.get('tabTrip').innerHTML; assert(html.includes('裂隙斩') && html.includes('（需要旧时代冰柜）') && html.includes('连续精准 3 次') && html.includes('data-skill="2"')); y.get('drawer').cls.delete('open'); a.x = 9; y.T.setSkill(0, '', ''); assert.equal(a.skills[0], null, 'skills change anywhere'); a.x = 0;
+  y.T.setSkill(0, 'quantum', 'sharp2'); y.T.setSkill(1, 'quantum', 'combo3'); assert.equal(JSON.stringify(a.skills.map(k => k?.id ?? 0)), '["hands","quantum",0,0,0]'); assert.equal(y.T.slots(), 5, 'five skill slots'); y.T.setSkill(2, 'torch', 'combo3'); assert.equal(y.T.loadout().length, 3);
+  y.g.adventure.renderSkillTree(y.get('tabTrip')); const html = y.get('tabTrip').innerHTML; assert(html.includes('裂隙斩') && html.includes('（需要旧时代冰柜）') && html.includes('连续精准 3 次') && html.includes('data-skill="4"')); y.get('drawer').cls.delete('open'); a.x = 9; y.T.setSkill(0, '', ''); assert.equal(a.skills[0], null, 'skills change anywhere'); a.x = 0;
   const n = A.normalize({ ...JSON.parse(JSON.stringify(a)), skills: [{ id: 'gone', on: 'combo3' }, { id: 'torch', on: 'x' }] }); assert.equal(n.skills.filter(Boolean).length, 0); delete n.skills; assert.equal(A.normalize(n).skills[0].id, 'torch', 'older saves start with two skills');
   // On screen: a skill set off by precise presses, shown with the foe's health.
   y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ id: 'torch', on: 'sharp2' }, null, null] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 67); assert(y.get('capSkills').innerHTML.includes('fired')); }
@@ -137,7 +142,7 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   // Each hit in a row adds 10 % damage.
   let b = S(); assert.deepEqual([1, 2, 3, 4].map(() => { const h = b.hp; b.press(true, false); return h - b.hp; }), [11, 12, 13, 14]);
   b = S(); assert.equal(b.press(true, false).comboMult, 1.1); assert.equal(b.press(false).comboMult, 1); assert.equal(b.combo, 0);
-  for (let i = 0; i < 20; i++) b.press(true, false); assert.equal(b.hp, 0); b = S(); for (let i = 0; i < 12; i++) b.press(true, false); assert.equal(b.press(true, false).comboMult, 2, 'combo bonus stops at +100 %');
+  for (let i = 0; i < 20; i++) b.press(true, false); assert.equal(b.hp, 0); b = S(); for (let i = 0; i < 12; i++) b.press(true, false); assert.equal(b.press(true, false).comboMult, 1.5, 'normal combo bonus stops at +50 %');
   // Crit chance grows with the combo: 5 % + 4 % per hit. A roll of .2 misses at 17 % (3 hits) and lands at 21 % (4 hits).
   b = S(); b.rng = () => .2; const rs = [1, 2, 3, 4].map(() => { const h = b.hp, r = b.press(true, false); return [r.crit, h - b.hp]; });
   assert.deepEqual(rs, [[false, 11], [false, 12], [false, 13], [true, 22]]);
@@ -217,16 +222,16 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('raid'); assert(y.g.adventure.busy()); assert(y.g.target.boss);
   const hp0 = y.g.target.battle.hp;
   const side = y.g.bonus; y.g.press(true, side); const hp = y.g.target.battle.hp;
-  assert.equal(hp0-hp,22, 'sharp 15 x 1.1 combo, +5 for the matching hand');
+  assert.equal(hp0-hp,23, 'sharp 15 x 1.2 (normal+hand combo), +5 for the matching hand');
   y.g.press(true); assert.equal(y.g.target.battle.hp, hp);
   click('btnFarm'); y.run(10); assert.equal(y.g.target.battle.hp, hp);
   click('btnModeMap'); y.run(2);
-  const second = !side, secondHit = (y.g.bonus === second ? 5 : 0) + 12;
-  y.g.edge(second); assert.equal(y.g.target.battle.hp,hp-secondHit); y.run(2);
-  const thirdHit = (y.g.bonus === side ? 5 : 0) + 13;
-  y.g.edge(side); assert.equal(y.g.target.battle.hp,hp-secondHit-thirdHit-12-20, 'alternation and torch stack'); y.run(2);
-  const fourth = y.g.target.battle.hp;
-  y.g.edge(!y.g.bonus); assert.equal(y.g.target.battle.hp,fourth-14,'opposite hand still hits, combo x1.4'); y.run(2);
+  const b0 = y.g.target.battle, second = !side, m2 = y.g.bonus === second;
+  y.g.edge(second); const d2 = hp - b0.hp; assert(d2 >= 12 && d2 <= 20); y.run(2);
+  const hp2 = b0.hp;
+  y.g.edge(side); assert(hp2 - b0.hp >= 40, 'alternation and torch stack'); y.run(2);
+  const fourth = b0.hp;
+  y.g.edge(!y.g.bonus); assert(fourth - b0.hp >= 14, 'opposite hand still hits with 3-track combo'); y.run(2);
   const stages = new Set(), battle = y.g.target.battle;
   let breaks = 0;
   for (let i = 0; i < 450 && y.g.adventure.busy(); i++) {

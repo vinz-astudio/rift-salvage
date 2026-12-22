@@ -78,7 +78,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const TRIGGERS = {
     combo3: { name: _t('连续按中 3 次'), need: 3, power: 1 }, combo5: { name: _t('连续按中 5 次'), need: 5, power: 2 },
     sharp2: { name: _t('连续精准 2 次'), need: 2, power: 1.6, sharp: true }, sharp3: { name: _t('连续精准 3 次'), need: 3, power: 2.7, sharp: true },
-    alt3: { name: _t('交替左右 3 次'), need: 3, power: 1.5, alt: true }, crit2: { name: _t('累计暴击 2 次'), need: 2, power: 2.0, crit: true }
+    alt3: { name: _t('交替左右 3 次'), need: 3, power: 1.5, alt: true }, crit2: { name: _t('累计暴击 2 次'), need: 2, power: 2.0, crit: true },
+    charge100: { name: _t('环内蓄力满槽'), need: 100, power: 2.4, charge: true }
   };
   const turns = p => Math.round(3 * p), times = p => Math.max(1, Math.round(p));
   const SKILLS = {
@@ -132,7 +133,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function battle(hits, picked, gear = {}, equip) {
     const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
     const b = {
-      max: hits * RULES.hp, hp: hits * RULES.hp, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
+      max: hits * RULES.hp, hp: hits * RULES.hp, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
       vuln: 0, sureCrit: 0, parry: 0, parryDmg: 25, fever: 0, lock: 0, altLastRight: null,
       buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, stats, rng: Math.random,
       skills: picked.map(k => ({ id: k.id, on: k.on, rank: k.rank || 1, count: 0 })),
@@ -149,21 +150,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (id === 'smoke_warp') { b.fledSafe = true; return { ok: true, kind: id, msg: _t('安全撤离'), fledSafe: true }; }
         return { ok: false, kind: id, msg: _t('不能在战斗中使用'), fledSafe: false };
       },
-      press(hit, sharp, right = false) {
+      press(hit, sharp, right = false, zone = null) {
         b.dealt = 0; const fired = [];
-        let saved = false, parried = false, comboMult = 1;
+        let saved = false, parried = false, chargeFired = false, comboMult = 1;
         const wasAlt = hit && b.altLastRight !== null && b.altLastRight !== right;
         if (hit) b.altLastRight = right;
         for (const k of ['slow', 'wide']) if (b[k]) b[k]--;
         if (!hit) {
           b.lastCrit = false;
-          if (b.lock) { b.lock--; b.wide = Math.max(b.wide, 1); } else b.combo = 0;
+          if (b.lock) { b.lock--; b.wide = Math.max(b.wide, 1); }
+          else { b.combo = 0; b.comboL = 0; b.comboR = 0; }
           if (b.parry) { b.parry--; saved = true; parried = true; b.hurt(b.parryDmg || 25); }
           else if (b.guard) { b.guard--; saved = true; }
           else b.lives--;
         } else {
-          b.combo += b.fever ? 2 : 1; if (b.open) b.open--;
-          comboMult = 1 + Math.min(10, b.combo) * (.1 + (stats.comboDmg || 0));
+          const step = b.fever ? 2 : 1;
+          b.combo += step;
+          if (zone === 'purple') { if (right) b.comboR += step; else b.comboL += step; }
+          else if (zone === 'left') { if (!right) b.comboL += step; else b.comboL = 0; }
+          else if (zone === 'right') { if (right) b.comboR += step; else b.comboR = 0; }
+          if (b.open) b.open--;
+          const normalPct = Math.min(.5, b.combo * .1);
+          const leftPct = Math.min(.5, b.comboL * .1);
+          const rightPct = Math.min(.5, b.comboR * .1);
+          comboMult = 1 + normalPct + leftPct + rightPct + Math.min(5, b.combo) * (stats.comboDmg || 0);
           const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
           let dmg = ((sharp ? 15 : 10) + b.bonus) * comboMult;
           b.lastCrit = b.sureCrit > 0 || b.rng() < critChance;
@@ -174,14 +184,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (b.buffHits > 0) { dmg *= 1.5; b.buffHits--; }
           if (Date.now() < b.debuffUntil) dmg *= 1.3;
           b.hurt(dmg); if (b.burn) { b.burn--; b.hurt(9); }
+          const matched = zone === 'purple' || (zone === 'left' && !right) || (zone === 'right' && right);
+          b.charge = Math.min(100, b.charge + (sharp ? 24 : 14) + (matched ? 6 : 0));
         }
         for (const k of b.skills) {
           const on = TRIGGERS[k.on];
+          if (on.charge) {
+            if (hit && b.charge >= on.need && b.hp > 0) {
+              SKILLS[k.id].go(b, on.power * rankPower(k.rank));
+              fired.push(k.id); chargeFired = true;
+            }
+            continue;
+          }
           const ok = on.crit ? (hit && b.lastCrit) : on.alt ? (hit && (wasAlt || k.count === 0)) : (hit && (sharp || !on.sharp));
           k.count = ok ? k.count + 1 : (on.crit && hit ? k.count : 0);
           if (k.count >= on.need && b.hp > 0) { k.count = 0; SKILLS[k.id].go(b, on.power * rankPower(k.rank)); fired.push(k.id); }
         }
-        return { fired, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboMult };
+        if (chargeFired) b.charge = 0;
+        return { fired, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, comboMult };
       }
     };
     return b;
@@ -363,9 +383,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return pick(fit.length ? fit : all);
     }
     function take(ids) {
-      const trip = adv();
-      for (const id of ids) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
-      return ids.map(id => `<span style="color:${D.TIERS[D.ITEMS[id].tier].color}">●</span> ${D.ITEMS[id].name}`).join('<br>');
+      const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
+      for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
+      return sorted.map(id => `<span style="color:${D.TIERS[D.ITEMS[id].tier].color}">● ${D.TIERS[D.ITEMS[id].tier].name} · ${D.ITEMS[id].name}</span>`).join('<br>');
     }
     function finishCell(x, y) {
       const done = adv().done, day = dayOf();
@@ -398,7 +418,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const base = D.TIERS[level];
       return { ...base, hits: Math.max(2, base.hits + foe.hits), speed: base.speed * foe.speed, arcDeg: base.arcDeg * foe.arc };
     }
-    const slots = () => 3;
+    const slots = () => 5;
     const hasTool = id => !!SKILLS[id] && (!D.UTENSILS.some(u => u.id === id) || api.state().unlockedUtensils.includes(id));
     const rankOf = id => adv().tree?.[id] || 0;
     const owns = id => hasTool(id) && rankOf(id) > 0;                     // a skill is carried once it is learned on the tree
@@ -427,6 +447,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         b.max = b.hp = bossHealth(level);
         b.guard += 3;
       }
+      const startedAt = Date.now(), foeKey = (boss ? 'boss_' : 'foe_' + foe.name + '_') + level;
       const target = { enemy: { name: foe.name, icon: api.icon(foe.icon) }, tInfo, battle: b, boss, arena: direct };
       const started = api.fight(target, (won, pace, fired = [], taps = 0) => {
         fighting = false;
@@ -439,6 +460,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return;
         }
         if (won) {
+          const elapsedSec = Math.max(.1, (Date.now() - startedAt) / 1000);
+          const bt = api.state().bestTimes || (api.state().bestTimes = {});
+          const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
+          if (isNewRecord) bt[foeKey] = elapsedSec;
           const count = (boss ? 6 : 0) + (pace === 'fast' ? 3 : pace === 'slow' ? 1 : 2) + (!boss && taps >= 6 ? 1 : 0);
           const text = take(Array.from({ length: count }, (_, i) => roll(level, i ? ['meat', 'sea', 'plant', 'season'] : [foe.cat])));
           const gold = foe.gold ? foe.gold * level : 0;
@@ -448,7 +473,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           trip.gold += gold; api.xp(6 + level * 2);
           if (!direct) finishCell(x, y);
           cue('loot');
-          const result = { title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''), text: (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + (gained > 0 ? _t`<br>技能点 +${gained}（在技能树里学技能）` : ''), keys: [[_t('继续'), close]] };
+          const timeHtml = `<div class="battle-time">⏱️ ${_t('用时')} <b>${elapsedSec.toFixed(1)}s</b>${isNewRecord ? ' <span class="new-record">✨ NEW RECORD</span>' : ''}</div>`;
+          const result = {
+            outcome: 'win',
+            title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''),
+            text: timeHtml + (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + (gained > 0 ? _t`<br>技能点 +${gained}（在技能树里学技能）` : ''),
+            keys: [[_t('继续'), close]]
+          };
           if (!direct || boss) { storeAll(); result.text += '<br>' + _t('战利品已存入仓库'); }
           if (!boss && taps >= 6) result.text += '<br>' + _t('连点奖励 +1');
           if (direct && !boss) completeEvent(result);
@@ -463,7 +494,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (direct && !boss) delete trip.route;
         api.save(); cue('miss');
         const names = Object.entries(lost).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
-        show({ title: _t('打输了'), text: (names ? _t('丢掉了：') + names : _t('没有东西可丢')) + (back ? _t('<br>你退后了一格') : ''), keys: [[_t('继续'), close]] });
+        show({ outcome: 'lose', title: _t('打输了'), text: (names ? _t('丢掉了：') + names : _t('没有东西可丢')) + (back ? _t('<br>你退后了一格') : ''), keys: [[_t('继续'), close]] });
       });
       if (!started) return;
       spend(RULES.cost.fight); api.save();
@@ -746,8 +777,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function paint() {
       paintInfo();
       $('advCard').hidden = !card;
+      $('advCard').classList.toggle('win-card', card?.outcome === 'win');
+      $('advCard').classList.toggle('lose-card', card?.outcome === 'lose');
       if (card) {
-        $('advCard').innerHTML = `${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b><p>${card.text}</p><div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
+        const banner = card.outcome === 'win' ? `<div class="outcome-banner win">${_t('🏆 战斗胜利')}</div>` : card.outcome === 'lose' ? `<div class="outcome-banner lose">${_t('💀 战斗失利')}</div>` : '';
+        $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b><p>${card.text}</p><div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
         card.keys.forEach(([, go], i) => { $('advKey' + i).onclick = go; });
       }
       api.hud();
@@ -759,7 +793,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (id) { const other = list.findIndex((k, j) => j !== i && k?.id === id); if (other >= 0) list[other] = list[i]; }   // already carried: the two slots swap
       list[i] = id ? { id, on } : null; api.save();
     }
-    const skillRows = () => [0, 1, 2].map(i => {
+    const skillRows = () => [0, 1, 2, 3, 4].map(i => {
       const k = adv().skills[i], id = k && owns(k.id) ? k.id : '', on = k?.on || 'combo3', off = canSwitch() ? '' : 'disabled';
       const tool = u => D.UTENSILS.find(n => n.id === u);
       const ico = u => tool(u)?.ico || SKILLS[u]?.ico || '⚡';
@@ -934,7 +968,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf, craftEquip, equipItem, unequipSlot, buyCombat, craftCombat }
     };
   }
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null, null, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
   function normalize(a) {
     if (!a || !Number.isInteger(a.seed)) return fresh();
     const base = fresh(), n = { ...base, ...a }, obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -950,7 +984,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     n.combatInv = obj(a.combatInv) ? { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0, ...counts(a.combatInv, k => !RD?.COMBAT_ITEMS || RD.COMBAT_ITEMS[k]) } : base.combatInv;
     n.camp = { ...base.camp, ...(obj(n.camp) ? n.camp : {}) }; n.camp.lv = Math.min(CAMPS.length, Math.max(1, Math.trunc(n.camp.lv) || 1));
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
-    n.skills = [0, 1, 2].map(i => { const k = (Array.isArray(n.skills) ? n.skills : base.skills)[i]; return k && SKILLS[k.id] && TRIGGERS[k.on] ? { id: k.id, on: k.on } : null; });
+    n.skills = [0, 1, 2, 3, 4].map(i => { const k = (Array.isArray(n.skills) ? n.skills : base.skills)[i]; return k && SKILLS[k.id] && TRIGGERS[k.on] ? { id: k.id, on: k.on } : null; });
     const r = n.route;
     if (!r || !Array.isArray(r.events) || r.events.length < 3 || r.events.length > 5 ||
         !r.events.every(e => EVENTS.includes(e)) || !Number.isInteger(r.index) || r.index < 0 || r.index >= r.events.length ||
