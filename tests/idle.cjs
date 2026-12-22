@@ -39,4 +39,8 @@ const [four] = earn(4), [week, ms] = earn(168); assert(Math.abs(week / four - 1)
 now = base.seenAt - 5000e3; assert.equal(boot(base).state.gold, base.gold, 'a clock set back pays nothing');
 assert.equal(boot({ ...base, seenAt: undefined }).state.gold, base.gold, 'older saves start counting now');
 assert(/state\.seenAt = Date\.now\(\);\s+\/\/ an old file/.test(fs.readFileSync('app.js', 'utf8')), 'imported files earn nothing for their age');
+// Levels bought for the old seat cap become thrift levels, once.
+const ups = u => boot({ ...base, seenAt: now, upgrades: u }).state.upgrades;
+assert.equal(ups({ chef: 3, seats: 4 }).thrift, 4); assert.equal(ups({ chef: 3, seats: 4 }).seats, undefined); assert.equal(ups({ chef: 3, seats: 4 }).chef, 3);
+assert.equal(ups({ seats: 6 }).thrift, 6); assert.equal(ups({}).thrift, 1); assert.equal(ups({ seats: 2, thrift: 5 }).thrift, 5);
 console.log('Idle passed: 10 min open', full, 'exploring', exploring, 'locked', half, '| 4 h', four, 'in', Math.round(ms), 'ms');

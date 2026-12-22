@@ -94,7 +94,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     staffMarket: { hourIdx: -1, list: [] },
     walls: { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [{ id: 'w_neon', side: 'L', slot: 0 }, { id: 'w_window', side: 'R', slot: 2 }] },
     daily: { date: '', quests: [] },
-    upgrades: { chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 },
+    upgrades: { chef: 1, thrift: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 },
     seats: [null, null, null, null, null, null, null, null],
     staff: [],
     dirtyTables: [],
@@ -625,7 +625,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!Array.isArray(parsed.market.offers)) parsed.market.offers = [];
       if (!parsed.market.autoBuy || typeof parsed.market.autoBuy !== 'object') parsed.market.autoBuy = { enabled: false, recipeIds: [] };
       if (!Array.isArray(parsed.market.autoBuy.recipeIds)) parsed.market.autoBuy.recipeIds = [];
-      parsed.upgrades = Object.assign({ chef: 1, seats: 1, decor: 0, gatherSpeed: 1, gatherQty: 1 }, parsed.upgrades || {});
+      // The seat cap is gone. Levels bought for it become levels of the skill that took its place.
+      const { seats: seatLv, ...ups } = parsed.upgrades || {};
+      parsed.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
       return normalizeExplore(parsed);
     } catch { return defaultState(); }
   }
@@ -3563,8 +3565,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const recipe = Object.entries(dish.materials || {});
     return recipe.length > 0 && recipe.every(([id, need]) => (state.vault[id] || 0) >= need);
   }
+  // Returns true when the thrift skill saved the ingredients.
   function deductDishMaterials(dish) {
-    for (const [id, need] of Object.entries(dish.materials || {})) {
+    const saved = Math.random() < D.thriftChance(state.upgrades.thrift);
+    if (!saved) for (const [id, need] of Object.entries(dish.materials || {})) {
       state.vault[id] = Math.max(0, (state.vault[id] || 0) - need);
     }
     // Trimmings from the kitchen go to the warehouse as leaves, which feed the factory.
@@ -3574,6 +3578,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       state.vault[D.FARM.scrap] = (state.vault[D.FARM.scrap] || 0) + 1;
       markDiscoveredItem(D.FARM.scrap);
     }
+    return saved;
   }
   function getActiveMenuDishes() {
     return state.dishes.filter(d => state.menu[d.id] && state.menu[d.id].active);
@@ -3624,7 +3629,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return false;
     }
     const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
-    deductDishMaterials(dish);
+    if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
     const methods = dishMethods(dish), stages = kitchenPlan(methods, lb);
     const stove = state.layout.find(n => n.id === stages.at(-1).id) || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
     Object.assign(s, {
@@ -3872,7 +3877,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The others turn to another empty table, or wait where they stand while their patience runs.
   let guestPos = {};      // floor tiles, as the live view last saw them
   const displease = text => { state.rep = Math.max(0, state.rep - 1); pushEvent(text); };
-  const tableCount = () => Math.min(2 + state.upgrades.seats, getLayoutBonuses().tables);
+  const tableCount = () => getLayoutBonuses().tables;
   const tableVacant = i => Number.isInteger(i) && i < tableCount() && !state.seats[i] && !state.dirtyTables.includes(i);
   const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(i => !state.seats[i] && !state.dirtyTables.includes(i));
   // Only guests who wait inside the diner count. The queue at the door does not, nor does anyone still out on the pavement or being led out.
@@ -4512,7 +4517,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span>客单上限：<b>${COIN}${maxAccept}</b></span>
       </div>
       <div class="rep-box" style="font-size:12px;">
-        <span>🪑 实装餐桌：<b>${lb.tables}</b> (上限${2 + state.upgrades.seats})</span>
+        <span>🪑 实装餐桌：<b>${lb.tables}</b></span>
         <span>🥣 器皿：<b>${vesselCount}</b> · 并发 <b>${Math.min(maxSeats, vesselCount)}</b></span>
       </div>
     `;
@@ -4521,9 +4526,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const equipOk = d => !missingStations(dishMethods(d)).length;
     const sellable = getActiveMenuDishes().filter(d => equipOk(d) && ((state.menu[d.id] || {}).price || 20) <= maxAccept);
     const totalPortions = sellable.reduce((sum, d) => sum + portionsOf(d), 0);
-    if (2 + state.upgrades.seats < lb.tables) {
-      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 满座受限：座位升级上限仅 ${2 + state.upgrades.seats} 席（已摆 ${lb.tables} 桌，去「升级」扩座）` + `</div>`;
-    } else if (vesselCount < maxSeats) {
+    if (vesselCount < maxSeats) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vesselCount} 件，同时最多做 ${vesselCount} 份菜，其他客人要等` + `</div>`;
     } else if (!state.autoClose && sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，每位名声 -1。可以打开「缺料自动停业」` + `</div>`;

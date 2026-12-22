@@ -33,7 +33,7 @@ function setup({ tables = 2, staff = [], beef = 99, bowls = 9, rep = 500 } = {})
   Object.assign(state, { floor: 3, rep, layout: [{ uid: 1, id: 'f_counter', x: 5, y: 0 }, { uid: 2, id: 'f_barrel_stove', x: 0, y: 0 }, ...Array.from({ length: tables }, (_, i) => ({ uid: 10 + i, id: 'f_scrap_table', x: i * 2, y: 2 }))],
     vault: { cracked_bowl: bowls, rotten_beef: beef }, dishes: [{ id: 1, name: 'd', steps: 1, methods: ['flame'], edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }], menu: { 1: { active: true, price: 5 } },
     seats: Array(8).fill(null), queue: [], guests: [], checkoutQueue: [], dirtyTables: [], cleaners: {}, events: [], staff });
-  Object.assign(state.upgrades, { seats: 6, decor: 0, chef: 5 });
+  Object.assign(state.upgrades, { thrift: 0, decor: 0, chef: 5 });
   see({ cook: new Set(), clean: new Set(), pos: {}, guests: {} });
 }
 const add = (over = {}) => { admit({ ...fresh(), ...over }); return state.guests.at(-1); };
@@ -162,6 +162,23 @@ const events = word => state.events.filter(e => e.includes(word)).length;
     for (const g of state.guests) if (g.phase === 'walking' && state.guests.some(x => x !== g && x.target === g.target)) rivals++;
   }
   assert(rivals > 20, 'guests do race for tables: ' + rivals);
+}
+{ // No seat cap: every placed table takes a guest, however many there are.
+  setup({ tables: 14 });
+  for (let i = 0; i < 14; i++) add();
+  for (let i = 0; i < 14; i++) touch(state.guests[0].uid);
+  assert.equal(state.seats.filter(Boolean).length, 14); assert.equal(state.guests.length, 0);
+  assert.equal(add().phase, 'waiting', 'the fifteenth finds no table');
+}
+{ // Thrift: 5% per level that an order uses up nothing.
+  const random = vm.runInContext('Math.random', c), { thriftChance, UPGRADES } = D;
+  assert(!UPGRADES.seats); assert.equal(thriftChance(1), .05); assert(Math.abs(thriftChance(UPGRADES.thrift.max) - .3) < 1e-9);
+  const left = (lv, roll) => {
+    setup({ tables: 1 }); state.upgrades.thrift = lv; const a = add(); touch(a.uid); Object.assign(state.seats[0], { wish: null, thinkDuration: 0 });
+    c.__r = () => roll; vm.runInContext('Math.random = __r', c); tick(); c.__r = random; vm.runInContext('Math.random = __r', c);
+    assert.equal(state.seats[0].dishName, 'd'); return state.vault.rotten_beef;
+  };
+  assert.equal(left(6, .29), 99); assert.equal(left(6, .31), 98); assert.equal(left(1, .06), 98); assert.equal(left(1, .04), 99);
 }
 { // Last, because the live view then counts as open for a moment: a guest who finds the diner full while still outside is not waiting inside yet.
   const drain = prepare => { setup({ tables: 1 }); state.seats[0] = cooking(); prepare(); tick(); return Math.round((100 - state.seats[0].patienceLeft) * 100) / 100; };
