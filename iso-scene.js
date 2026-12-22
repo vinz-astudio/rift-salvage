@@ -163,6 +163,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const actors = new Map(), queueActors = new Map(), floorActors = new Map(), checkoutActors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
     // The first frames after launch place everyone at the end of their route: the diner is already at work.
     let warm = true, traderActor = null;
+    // The diner also works on while nobody looks (other screens, building, a locked phone, a visit elsewhere).
+    // After such a gap everyone is placed anew where they are due, and guests who left meanwhile are gone.
+    const GAP_MS = 3000;
+    let peopleAt = 0, shownDiner = null;
+    function catchUp(diner) {
+      const now = Date.now();
+      if (peopleAt && (now - peopleAt > GAP_MS || diner !== shownDiner)) {
+        for (const map of [actors, queueActors, floorActors, checkoutActors, staffActors]) map.clear();
+        leaving.length = 0; traderActor = null; returning = false; chef.goal = ''; warm = true;
+      }
+      peopleAt = now; shownDiner = diner;
+    }
     const settle = a => { if (warm && a.path?.length) { const end = a.path.at(-1); a.x = end.x; a.y = end.y; a.path = []; } };
     let returning = false;
     const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
@@ -1226,6 +1238,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const POST_FACING = [[false, false], [false, true], [true, true], [true, false]];
       const POST_META = { boss: [_t('👑 老板'), '#f0a84b', st.bossSprite != null ? st.bossSprite : 8], chef: [_t('👨‍🍳 厨师'), '#ff8a5c', 5], waiter: [_t('🏃 服务员'), '#57d8dc', 10] };
       if (!st.editMode) {
+        catchUp(st.diner || '');
         const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
         const table = st.staff?.some(e=>e.onDuty && e.role==="waiter") ? null : tables[del];
         const dirtyIdx = st.bossDirty !== undefined ? Number(st.bossDirty) : (st.tasks ? undefined : (st.dirtyTables || [])[0]);
@@ -1409,7 +1422,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           leaving.push(traderActor); traderActor = null;
         }
         if (traderActor) {
-          const ta = traderActor, here = advance(ta, dt * 3);
+          const ta = traderActor;
+          settle(ta);
+          const here = advance(ta, dt * 3);
           ta.walk += dt * 12;
           if (here) { ta.back = false; ta.flip = dg.side === 'R'; }
           objects.push({ z: ta.x + ta.y, draw: () => person(ta, !here, false, false, false, here) });
@@ -1536,7 +1551,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             const walked = floorActors.get(seat.uid);
             floorActors.delete(seat.uid);
             if (walked) a = { ...walked, seat, fresh: Math.abs(walked.x - spot.x) + Math.abs(walked.y - spot.y) > .1 };
-            else if (seat.phase !== 'entering') a = { ...newcomer(seat), ...spot, seat, path: [], fresh: false };   // sat down while nobody was looking
+            else if (seat.phase !== 'entering') a = { ...newcomer(seat), ...spot, seat, path: [], fresh: false, said: warm && ['cooking', 'delivering'].includes(seat.phase) ? 2.8 : 0 };   // sat down, and perhaps ordered, while nobody was looking
             else a = { ...(handoffFromQueue.get(seat.uid) || newcomer(seat)), seat, fresh: true };
             actors.set(i, a);
           }
