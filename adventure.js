@@ -146,6 +146,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { grade: 'C', score, mult: 0.55, gearDrops: 0, minTier: 0, note: _t('少量战利品') };
   }
 
+  // Rapid taps after a won event: each step reached adds one item.
+  const TAP_STEPS = [4, 8, 12];
+  const tapBonus = taps => TAP_STEPS.filter(n => taps >= n).length;
+  // The extra items copy this event's own finds, best first. Scrap wire only when there is nothing else.
+  function tapLoot(ids, taps) {
+    const tier = id => global.RIFT_DATA.ITEMS[id].tier, good = ids.filter(id => id !== 'scrap_wire').sort((a, b) => tier(b) - tier(a));
+    const from = good.length ? good : ids;
+    return Array.from({ length: tapBonus(taps) }, (_, i) => from[i % from.length]);
+  }
+
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
   function battle(hits, picked, gear = {}, equip, equipBag = []) {
@@ -486,8 +496,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
           if (isNewRecord) bt[foeKey] = elapsedSec;
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: tInfo.hits, boss, level, misses: b.misses || 0 });
-          const baseCount = boss ? 5 : 2;
-          const count = Math.max(1, Math.round(baseCount * rating.mult)) + (!boss && taps >= 6 ? 1 : 0);
+          const baseCount = boss ? 5 : 2, extra = boss ? 0 : tapBonus(taps);
+          const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
           const text = take(Array.from({ length: count }, (_, i) => roll(level, i ? ['meat', 'sea', 'plant', 'season'] : [foe.cat])));
           const gold = foe.gold ? Math.round(foe.gold * level * rating.mult) : 0;
           const before = pointsLeft(trip);
@@ -530,7 +540,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             keys: [[_t('继续'), close]]
           };
           if (!direct || boss) { storeAll(); result.text += '<br>' + _t('战利品已存入仓库'); }
-          if (!boss && taps >= 6) result.text += '<br>' + _t('连点奖励 +1');
+          if (extra) result.text += '<br>' + _t`连点奖励 +${extra}`;
           if (direct && !boss) completeEvent(result);
           else { api.save(); show(result); }
           return;
@@ -735,9 +745,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const ids = id === 'search' ? ['scrap_wire', roll(1, ['junk','season'])] : id === 'gather' ? ['scrap_wire', roll(1, ['plant'])] :
           id === 'fish' ? [roll(1, ['sea'])] : [roll(1, ['junk','season']), roll(1, ['plant','meat'])];
         if (pace === 'fast') ids.push(id === 'fish' ? 'neon_eel' : id === 'gather' ? 'blue_corn' : 'broken_glass');
-        if (taps >= 6) ids.push(ids[0]);
+        const extra = tapLoot(ids, taps); ids.push(...extra);
         cue('loot');
-        completeEvent({ settle: true, title: job.name, text: take(ids) + (taps >= 6 ? '<br>' + _t('连点奖励 +1') : '') });
+        completeEvent({ settle: true, title: job.name, text: take(ids) + (extra.length ? '<br>' + _t`连点奖励 +${extra.length}` : '') });
       });
       if (started) { fighting = true; paint(); }
     }
@@ -1115,5 +1125,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, TREE, TREE_RULES, battle, rollRoute, bossHealth };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, TREE, TREE_RULES, battle, rollRoute, bossHealth };
 })(typeof window !== 'undefined' ? window : globalThis);
