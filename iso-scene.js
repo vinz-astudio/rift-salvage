@@ -18,9 +18,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const inTile = side === 'R'
       ? [cols - 1, Math.min(rows - 1, Math.max(0, Math.floor(pos)))]
       : [Math.min(cols - 1, Math.max(0, Math.floor(pos))), rows - 1];
+    // Just inside the opening, in line with its middle: people step through here, not past the frame.
+    const inPt = side === 'R' ? { x: cols - .5, y: pos } : { x: pos, y: rows - .5 };
     const outPt = side === 'R' ? { x: cols + walk, y: pos } : { x: pos, y: rows + walk };
     const exitPt = side === 'R' ? { x: cols + walk + 2, y: pos } : { x: pos, y: rows + walk + 2 };
-    return { side, pos, half, mid, a, b, inTile, outPt, exitPt };
+    return { side, pos, half, mid, a, b, inTile, inPt, outPt, exitPt };
   }
   function setSize(cols, rows, front) {
     COLS = cols; ROWS = rows;
@@ -1027,6 +1029,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ? [sidewalkCorner(), to]
         : [to];
     }
+    // From the pavement through the door to a tile, and from anywhere back out onto the pavement.
+    const enterPath = (from, tile, blocked) => [...sidewalkPath(from, DG.outPt), DG.inPt, ...route(DG.inTile, tile, blocked)];
+    const leavePath = (from, blocked, to = DG.outPt) => outside(from) ? sidewalkPath(from, to) : [...route(inside(from), DG.inTile, blocked), DG.inPt, to];
     function sidewalk(fromLeft) {
       const door = DG.outPt, corner = sidewalkCorner();
       return DG.side === 'R'
@@ -1333,8 +1338,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (moved || doorMoved || a.goal !== gKey) {
             a.goal = gKey;
             a.path = emp.onDuty
-              ? (outside(a) ? [...sidewalkPath(a, dg.outPt), ...route(dg.inTile, gTile, blocked)] : route(inside(a), gTile, blocked))
-              : [...(outside(a) ? [] : route(inside(a), dg.inTile, blocked)), dg.exitPt];
+              ? (outside(a) ? enterPath(a, gTile, blocked) : route(inside(a), gTile, blocked))
+              : leavePath(a, blocked, dg.exitPt);
           }
           if (emp.onDuty || !fresh) settle(a);
           else if (fresh && warm) { a.x = dg.exitPt.x; a.y = dg.exitPt.y; a.path = []; }
@@ -1385,9 +1390,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // A visiting trader walks in, waits just inside the door with a bubble, and walks out again.
         if (st.trader && traderActor?.uid !== st.trader.uid) {
           const start = sidewalkCorner();
-          traderActor = { ...start, uid: st.trader.uid, ico: st.trader.ico, id: 7, back: true, flip: false, walk: 0, path: [...sidewalkPath(start, dg.outPt), ...route(dg.inTile, dg.inTile, blocked)] };
+          traderActor = { ...start, uid: st.trader.uid, ico: st.trader.ico, id: 7, back: true, flip: false, walk: 0, path: enterPath(start, dg.inTile, blocked) };
         } else if (!st.trader && traderActor) {
-          traderActor.path = [...(outside(traderActor) ? [] : route(inside(traderActor), dg.inTile, blocked)), dg.exitPt];
+          traderActor.path = leavePath(traderActor, blocked, dg.exitPt);
           leaving.push(traderActor); traderActor = null;
         }
         if (traderActor) {
@@ -1449,7 +1454,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.goal = '';
             checkoutActors.set(sUid, a);
           } else {
-            a.path = [...(outside(a) ? [] : route(inside(a), dg.inTile, blocked)), ...sidewalk(!a.fromLeft).reverse()];
+            a.path = [...leavePath(a, blocked), ...sidewalk(!a.fromLeft).reverse()];
             leaving.push(a);
           }
         }
@@ -1463,7 +1468,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             const fromLeft = serial % 2 === 0;
             const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
             if (fromQ) {
-              a = { ...fromQ, seat, fromLeft, path: [...sidewalkPath(fromQ, dg.outPt), ...route(dg.inTile, near, blocked), spot], fresh: false };
+              a = { ...fromQ, seat, fromLeft, path: [...enterPath(fromQ, near, blocked), spot], fresh: false };
             } else {
               const onDoorStreet = w => dg.side === 'R'
                 ? (w.x >= COLS + 1 && w.x < COLS + 4.5 && w.y > 0 && w.y < ROWS + 3)
@@ -1482,7 +1487,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           if (a.fresh || moved || doorMoved) {
             const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
-            a.path = outside(a) ? [...sidewalkPath(a, dg.outPt), ...route(dg.inTile, near, blocked), spot] : [...route(inside(a), near, blocked), spot];
+            a.path = outside(a) ? [...enterPath(a, near, blocked), spot] : [...route(inside(a), near, blocked), spot];
             a.fresh = false;
           }
           settle(a);
@@ -1520,7 +1525,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (const [uid, ca] of checkoutActors) {
           if (!coByUid.has(uid)) {
             checkoutActors.delete(uid);
-            ca.path = [...(outside(ca) ? [] : route(inside(ca), dg.inTile, blocked)), ...sidewalk(!ca.fromLeft).reverse()];
+            ca.path = [...leavePath(ca, blocked), ...sidewalk(!ca.fromLeft).reverse()];
             leaving.push(ca);
           }
         }
@@ -1553,7 +1558,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const gKey = ct.join(',') + ':' + slot;
           if (moved || doorMoved || ca.goal !== gKey) {
             ca.goal = gKey;
-            ca.path = [...(outside(ca) ? [...sidewalkPath(ca, dg.outPt), ...route(dg.inTile, ct, blocked)] : route(inside(ca), ct, blocked)), spot];
+            ca.path = [...(outside(ca) ? enterPath(ca, ct, blocked) : route(inside(ca), ct, blocked)), spot];
           }
           settle(ca);
           const cStill = advance(ca, dt * 3.2);

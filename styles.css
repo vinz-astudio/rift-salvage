@@ -716,6 +716,8 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 
 #accountModal { z-index: 61; }
 #app .toast { z-index: 62; }
+/* Long messages (salvaged materials) wrap instead of running off the screen. */
+#app .toast { width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; white-space: normal; text-align: center; line-height: 1.4; border-radius: 18px; }
 #accountModal .subtabs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
 #accountModal .gm-row { min-height: 44px; }
 .bump { animation: feedback-bump .14s ease-out; }
@@ -812,7 +814,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   display:inline-flex; align-items:center; padding:2px; gap:3px; color:#ffe9c6; background:none; border:0; font-size:13px; font-variant-numeric:tabular-nums;
 }
 .top-chip::before,.game-sprite,.mode-btn::before,.act-btn::before,#btnAccount::before,
-#btnEditLayout::before,#btnRest::before,#btnBag::before,#btnTeleBox::before,#btnCoverAccount::before {
+#btnEditLayout::before,#btnDaily::before,#btnBag::before,#btnTeleBox::before,#btnCoverAccount::before {
   content:""; display:inline-block; flex:none; vertical-align:middle; width:var(--icon,24px); height:var(--icon,24px);
   background-image:url('./art/icons.png'); background-size:400% 400%; background-position:var(--pos,0 0);
   background-repeat:no-repeat;
@@ -829,9 +831,11 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 #btnModeRest { --pos:75% 100%; }
 #btnModeAR { --pos:100% 100%; }
 #btnModeMap { --pos:66.6667% 100%; }
-#btnTrip { --pos:0 66.6667%; }
-#btnTrip::before, #btnGoHome::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/furn-icons.png') 100% 100%/500% 400% no-repeat; }
-#btnGoHome::before { background:url('./art/advfoes.png') 100% 100%/400% 200% no-repeat; }
+#btnTrip { --pos:66.6667% 0; }
+#btnProbTable { --pos:66.6667% 66.6667%; }
+#btnMarket { --pos:0 66.6667%; }
+#btnVault { --pos:75% 66.6667%; }
+#btnGoHome::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/advfoes.png') 100% 100%/400% 200% no-repeat; }
 #btnCamp::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/advcamp.png') 0 0/400% 100% no-repeat; }
 .game-sprite.advcamp, .game-sprite.bento, .adv-pic .game-sprite.advcamp { background-image:url('./art/advcamp.png'); background-size:400% 100%; }
 .game-sprite.bento { --pos:100% 0; --icon:44px; } .card-row .game-sprite.advcamp { --icon:72px; }
@@ -839,7 +843,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-info .sta { min-width:96px; background:linear-gradient(90deg,#8fd694 var(--sta),#fff3d8 var(--sta)); } .adv-info .sta.low { background:linear-gradient(90deg,#ff9d8a var(--sta),#fff3d8 var(--sta)); }
 #btnBag { --pos:100% 100%; }
 #btnTeleBox { --pos:100% 66.6667%; }
-#btnBag::before,#btnModeRest::before,.game-sprite.furniture { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
+#btnBag::before,#btnVault::before,#btnModeRest::before,.game-sprite.furniture { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
 #btnShop { --pos:0 33.3333%; }
 #btnLab { --pos:33.3333% 33.3333%; }
 #btnCodex { --pos:66.6667% 33.3333%; }
@@ -861,6 +865,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .view-bar { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:1px; flex-shrink:0; border-top:2px solid #af7142; background:#594038; }
 .view-bar .pill-btn { border:0; border-radius:0; color:#ffe4b9; background:#33262a; font-size:13px;
   display:flex; align-items:center; justify-content:center; gap:6px; padding:3px; min-height:39px; }
+.view-bar .pill-btn[hidden] { display:none; }
 .view-bar .pill-btn.on { background:#225759; }
 .live-ticker { border:0; border-radius:0; padding:6px 12px; background:#15161d; color:#f2d3a9; }
 .bottom-dock { gap:4px; padding:4px 6px calc(6px + var(--safe-bot)); }
@@ -869,6 +874,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
   color:#f6dfbd; box-shadow:inset 0 2px #483b39,inset 0 -3px #15131a; padding:3px 1px 5px; }
 .mode-btn { display:flex; align-items:center; justify-content:center; gap:7px; min-height:40px; --icon:30px; }
 .mode-btn.active { color:#ffe2a4; border-color:#df9450; background:#5a3728; box-shadow:inset 0 2px #805033,inset 0 -3px #341d1a; }
+.act-btn[hidden] { display:none; }
 .act-btn { position:relative; flex-direction:column; gap:1px; min-height:59px; --icon:33px; }
 /* Every key is in colour. While a window is open, the other window keys step back. Transfer only follows energy. */
 .has-window .win-btn:not(.open), .view-bar .no-energy { color:#a9a3a0; border-color:#4b4547; }
@@ -1064,7 +1070,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-centre { padding: 4px 11px; border-radius: 999px; font-size: 14px; }
 .adv-card { position: absolute; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(340px, 92%); max-height: 80%; overflow-y: auto; padding: 14px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 15px; line-height: 1.55; box-shadow: 0 10px 28px #000a; }
 .adv-card[hidden] { display: none; }
-.adv-card b { font-size: 19px; } .adv-card p { margin: 6px 0 12px; } .adv-card .exp-actions:has(> :only-child) { grid-template-columns: 1fr; }
+.adv-card b { font-size: 19px; } .adv-card .adv-text { margin: 6px 0 12px; } .adv-card .exp-actions:has(> :only-child) { grid-template-columns: 1fr; }
 .adv-card .pill-btn { min-height: 48px; background: #ecd5a8; color: #4a2c22; border-color: #4a2c22; font-weight: 900; } .adv-card .pill-btn.amber { background: #f2ae55; }
 .adv-pic .game-sprite { --icon: 104px; } .adv-pic .game-sprite { background-image: url('./art/foes.png'); background-size: 400% 100%; }
 .adv-pic .game-sprite.advfoe, .exp-icon .game-sprite.advfoe, .ring-center .game-sprite.advfoe { background-image: url('./art/advfoes.png'); background-size: 400% 200%; }
@@ -1115,20 +1121,26 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .social-empty{text-align:center;padding:18px 6px}
 .learned{color:#ffe066;font-weight:900}
 
-/* AR settlement overlay: covers everything except .bottom-dock (z-index: 25) */
+/* AR settlement overlay: covers everything, .bottom-dock (z-index: 25) included */
 #app.ar-settling .stage {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  z-index: 24;
+  z-index: 26;
   background: rgba(9, 12, 18, 0.80);
   
   pointer-events: auto;
-  padding: calc(16px + var(--safe-top)) 14px calc(128px + var(--safe-bot));
+  padding: calc(16px + var(--safe-top)) 14px calc(12px + var(--safe-bot));
   justify-content: center;
   overflow-y: auto;
 }
 .settle-card { display: flex; flex-direction: column; gap: 10px; }
 .settle-card .settle-foot { order: 99; }
+/* The card stands on the bottom edge, so confirm is lower than the attack key was. A long list scrolls above it. */
+#app.ar-settling .stage-box { margin-block: auto 0; }
+#app.ar-settling .loot-card { max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bot)); overflow-y: auto; padding-bottom: 0; }
+#app.ar-settling #btnCloseLoot { display: none; } /* same as confirm, but level with the attack key on short cards */
+#app.ar-settling .loot-actions { position: sticky; bottom: 0; padding: 4px 0 14px; background: #101624; }
+#app.ar-settling .loot-actions .pill-btn { min-height: 48px; font-size: 15px; }
 .loot-actions .pill-btn { width: 100%; }
 
 .boss-look-grid {
@@ -1335,6 +1347,12 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .adv-pic .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 .mission-view:has(.adv-card:not([hidden])) #missions { opacity:.25; }
 .mission-view .adv-card { bottom:50%; transform:translate(-50%,50%); }
+/* After a ring the card covers the dock, so its buttons are lower than the attack keys were. Long text scrolls above them. */
+.adv-view .adv-card.settle-low:not([hidden]) { position:fixed; z-index:26; bottom:calc(12px + var(--safe-bot)); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; max-height:calc(100dvh - 90px - var(--safe-top) - var(--safe-bot)); overflow:hidden; box-shadow:0 0 0 100vmax #0b0d14a6; }
+.adv-card.settle-low > * { flex:none; }
+.adv-card.settle-low .adv-text { flex:0 1 auto; min-height:0; width:100%; overflow-y:auto; }
+.adv-card.settle-low .exp-actions { width:100%; }
+.adv-card.settle-low .battle-time, .adv-card.settle-low .rating-badge { display:table; margin-inline:auto; }
 .adv-stage:has(.arena) { background:#212030; padding:8px 10px 12px; }
 .adv-stage:has(.arena) #advStage { margin-block:auto 0; }
 .arena-scene { position:absolute; inset:0; display:flex; justify-content:center; overflow:hidden; pointer-events:none;
@@ -1510,7 +1528,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .equip-slot.selected { box-shadow:0 0 0 2px #57d8dc; }
 
 /* The floor and the crop atlas use the same portrait composition. */
-.farm-view { container-type:size; isolation:isolate; background:#d9a359 url('./art/greenhouse.png') center / 100% 100% no-repeat; }
+.farm-view { container-type:size; isolation:isolate; background:#d9a359 url('./art/greenhouse.webp') center / 100% 100% no-repeat; }
 .farm-view .field-head { position:relative; z-index:3; color:#fff5d8; padding:8px; }
 .field-head strong,#farmStock,#farmHint { border:2px solid #572f26; background:#392722ed; padding:5px 10px; border-radius:18px; }
 #farmPlots { position:absolute; inset:0; }
@@ -1524,7 +1542,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .farm-spot > .key-wrap,.farm-spot .plot { width:100%; height:100%; }
 .farm-spot .plot { display:block; position:relative; background:none; padding:0; border:0; overflow:visible; box-shadow:none; }
 .farm-spot .plot::before,.farm-bot::before { content:''; position:absolute; left:9%; right:9%; height:31%; bottom:9%; border-radius:50%; background:#6f321a55; }
-.plot-art,.wreck { position:absolute; inset:0; background:url('./art/growth.png') no-repeat; background-size:300% 300%; }
+.plot-art,.wreck { position:absolute; inset:0; background:url('./art/growth.webp') no-repeat; background-size:300% 300%; }
 .wreck { background-image:url('./art/advprops.png'); background-size:400% 300%; background-position:66.6667% 100%; }
 .plot small { display:block; position:absolute; white-space:nowrap; left:50%; bottom:0; transform:translateX(-50%); border-radius:12px; font-size:12px; font-weight:900; background:#402d28; color:#fff6d5; padding:3px 10px; font-variant-numeric:tabular-nums; }
 .plot small:empty { display:none; }
@@ -1558,7 +1576,6 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 @keyframes air { from { opacity:0; } 20% {opacity:1;} to { transform:translateY(-18px); opacity:0; } }
 
 /* Unified AR Cruise Dock, Compact Bar & Typed Contact Portals */
-#arBar .pill-btn { font-size: 12px; padding: 3px 2px; gap: 3px; white-space: nowrap; }
 #arBar .pill-btn.danger { background: #5a252a; color: #ffd4d4; }
 .cruise-dock { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 14, 22, 0.86); }
 .cruise-dock[hidden] { display: none; }

@@ -253,7 +253,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Array.isArray(w.items)) w.items = [];
     if (!w.inv || typeof w.inv !== 'object') w.inv = {};
     w.items = w.items.filter(n => D.WALL_ITEMS.some(x => x.id === n.id) && 'LR'.includes(n.side) && Number.isInteger(n.slot));
-    const fr = save.front = Object.assign(defaultState().front, save.front && typeof save.front === 'object' ? save.front : {});
+    // Before v13.3 a front had only a style number. The default id must not win over it.
+    const oldFront = save.front && typeof save.front === 'object' ? save.front : {};
+    const fr = save.front = Object.assign(defaultState().front, oldFront);
+    if (!oldFront.styleId && Number.isInteger(oldFront.style)) delete fr.styleId;
     fr.doorSide = fr.doorSide === 'L' ? 'L' : 'R';
     if (!Array.isArray(fr.ownedStyles)) fr.ownedStyles = ['wood'];
     if (!fr.inv || typeof fr.inv !== 'object') fr.inv = {};
@@ -438,7 +441,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       finishAmbush(_t('已逃离 · ') + now.text);
     };
   }
+  // On a very short screen confirm still meets the attack key, so it waits two seconds before it can be pressed.
+  function guardConfirm(padBottom) {
+    if (!padBottom) return;
+    requestAnimationFrame(() => {
+      const key = $('btnConfirmLoot');
+      if (!key?.getBoundingClientRect || key.getBoundingClientRect().top >= padBottom + 24) return;
+      key.disabled = true;
+      setTimeout(() => { key.disabled = false; }, 2000);
+    });
+  }
   function setArSettling(on) {
+    if (on) guardConfirm($('triggerPad')?.getBoundingClientRect?.().bottom);
     if ($('app')?.classList) $('app').classList.toggle('ar-settling', !!on);
   }
   function finishAmbush(message, isWin = false) {
@@ -1577,7 +1591,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const el = $('capPaceTxt');
     if (activeTarget.boss) {
       const alert = capTravel >= 360;
-      el.textContent = alert ? _t('当心！下圈受击') : _t('破防还需 ') + ((activeTarget.nextBreak || 18) - capHits);
+      el.textContent = alert ? _t('当心！下圈受击') : _t('破防蓄力 ') + Math.floor(activeTarget.battle.charge || 0) + '%';
       el.style.color = alert ? '#ff9986' : '#ffdf84';
       return;
     }
@@ -1731,7 +1745,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const duration = finish ? 1800 : 2200;
     target.rush = { duration, left: duration, taps: 0, finish };
     $('captureRing').style.setProperty?.('--remaining', '100%');
-    target.nextBreak = capHits + 18;
     $('captureRing').classList.add('rushing');
     if (target.arena) {
       $('triggerPad').classList.remove('favored');
@@ -2683,18 +2696,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState(); updateHUD(); renderBag();
   }
 
-  // ---- Field crafting: equipment, a wider case, supplies and furniture from learned blueprints, all from what is in the box.
+  // ---- Field crafting: equipment, a wider case, supplies and furniture from learned blueprints, from the box first, then the warehouse.
   // A need is { cat, min, n } (n units of a category from tier min up) or { id, n } (one material). Lower tiers are used first.
   const asNeeds = list => list.map(([cat, min, n]) => ({ cat, min, n }));
-  const boxMaterials = () => activeItems().filter(it => D.ITEMS[it.id]).map(it => ({ it, def: D.ITEMS[it.id], left: it.count || 1 }));
+  // The warehouse part of the pool has `vault: true`; its vessels go last, because the restaurant serves on them.
+  const craftMaterials = () => [...activeItems().filter(it => D.ITEMS[it.id]).map(it => ({ it, def: D.ITEMS[it.id], left: it.count || 1 })),
+    ...Object.keys(state.vault).filter(id => D.ITEMS[id] && state.vault[id] > 0).map(id => ({ it: { id, vault: true }, def: D.ITEMS[id], left: state.vault[id] }))];
+  const takeRank = p => p.it.vault ? (D.isVessel(p.it.id) ? 2 : 1) : 0;
   const meets = (need, def, id) => need.id ? id === need.id : def.cat === need.cat && def.tier >= need.min;
   function planTake(needs) {
-    const pool = boxMaterials(), takes = new Map();
+    const pool = craftMaterials(), takes = new Map();
     let ok = true;
     // Narrow needs first (one material, then higher tiers), so a broad need does not use up what a narrow one needs.
     for (const need of needs.slice().sort((a, b) => (b.id ? 9 : b.min) - (a.id ? 9 : a.min))) {
       let want = need.n;
-      for (const p of pool.filter(p => p.left && meets(need, p.def, p.it.id)).sort((a, b) => a.def.tier - b.def.tier || a.left - b.left)) {
+      for (const p of pool.filter(p => p.left && meets(need, p.def, p.it.id)).sort((a, b) => takeRank(a) - takeRank(b) || a.def.tier - b.def.tier || a.left - b.left)) {
         const k = Math.min(want, p.left); p.left -= k; want -= k;
         takes.set(p.it, (takes.get(p.it) || 0) + k);
         if (!want) break;
@@ -2703,7 +2719,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     return { ok, takes };
   }
-  const haveFor = need => boxMaterials().reduce((n, p) => meets(need, p.def, p.it.id) ? n + p.left : n, 0);
+  const haveFor = need => craftMaterials().reduce((n, p) => meets(need, p.def, p.it.id) ? n + p.left : n, 0);
   function needText(need) {
     const have = haveFor(need), name = need.id ? D.ITEMS[need.id].name
       : (FILTER_CATS.find(c => c[0] === need.cat)?.[1] || need.cat) + (need.min ? _t`·${D.TIERS[need.min].name}以上` : '');
@@ -2736,15 +2752,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnField').classList.toggle('on', fieldOpen);
     if (!fieldOpen) { panel.innerHTML = ''; return; }
     const list = fieldRecipes();
-    panel.innerHTML = `<div class="sub-head">${_t('野外制作 · 用收纳箱里的材料')}</div><div class="card-list">${list.map((r, i) => {
+    panel.innerHTML = `<div class="sub-head">${_t('野外制作 · 先用收纳箱，不够再用仓库')}</div><div class="card-list">${list.map((r, i) => {
       const can = r.needs && planTake(r.needs).ok;
       return `<div class="card-row field-row"><div class="rec-ico">${r.ico}</div><div class="rec-info"><div class="rec-title">${r.name}</div><div class="rec-desc">${r.text}${r.next ? '<br>' + r.next : ''}</div>${r.needs ? `<div class="field-needs">${r.needs.map(needText).join('')}</div>` : `<div class="rec-desc">${_t('已满级')}</div>`}</div>${r.needs ? `<button class="craft-btn" data-field="${i}" ${can ? '' : 'disabled'}>${r.act}</button>` : ''}</div>`;
     }).join('')}</div>${state.plans.length ? '' : `<p class="exp-note">${_t('在裂隙里找到家具图纸并学会，这里就能做那件家具。')}</p>`}`;
     panel.querySelectorAll('[data-field]').forEach(b => {
       b.onclick = () => {
         const r = list[Number(b.dataset.field)], plan = r && r.needs && planTake(r.needs);
-        if (!plan?.ok) { toast(_t('收纳箱里的材料不够')); return; }
-        for (const [it, k] of plan.takes) it.count = (it.count || 1) - k;
+        if (!plan?.ok) { toast(_t('收纳箱和仓库的材料不够')); return; }
+        for (const [it, k] of plan.takes) {
+          if (!it.vault) it.count = (it.count || 1) - k;
+          else if (!(state.vault[it.id] -= k)) delete state.vault[it.id];
+        }
         setActiveItems(activeItems().filter(it => (it.count ?? 1) > 0));
         r.make(); cue('make'); saveState(); updateHUD(); renderBag();
       };
@@ -2955,7 +2974,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function vaultUses(id) {
     const tools = D.UTENSILS.filter(u => u.cost[id] && !state.unlockedUtensils.includes(u.id)).map(u => u.name);
     const dishes = (state.dishes || []).filter(d => d.materials && d.materials[id]).map(d => d.name);
-    return { tools, dishes };
+    const gear = Object.values(D.EQUIP_ITEMS).filter(e => e.craftCost.items[id]).map(e => e.name);
+    const furniture = D.FURNITURE.filter(f => f.craftCost?.[id]).map(f => f.name);
+    return { tools, dishes, gear, furniture };
   }
   function renderVault() {
     const tools = $('vaultTools'), w = $('warehouseList');
@@ -3001,6 +3022,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <p>${it.desc || ''}</p>
         ${D.isVessel(k) ? `<p>${_t('🍽️ 器皿：客人点餐时用来盛菜。')}</p>` : ''}
         ${uses.tools.length ? `<p>${_t('🔨 打造厨具要用：')}${uses.tools.join(_t('、'))}</p>` : ''}
+        ${uses.gear.length ? `<p>${_t('🛡️ 制作装备要用：')}${uses.gear.join(_t('、'))}</p>` : ''}
+        ${uses.furniture.length ? `<p>${_t('🪑 制作家具要用：')}${uses.furniture.join(_t('、'))}</p>` : ''}
         ${uses.dishes.length ? `<p>${_t('🍲 菜谱要用：')}${uses.dishes.slice(0, 6).join(_t('、'))}${uses.dishes.length > 6 ? ' …' : ''}</p>` : ''}`;
       at?.closest('.vault-grid')?.after(box);
     }
@@ -5480,6 +5503,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (p.end <= Date.now()) dismissFarm();
   }
 
+  // The bottom row follows the scene: four keys each, in the order they have in index.html.
+  const SCENE_KEYS = {
+    rest: ['btnRest', 'btnLab', 'btnShop', 'btnCodex'],
+    explore: ['btnTrip', 'btnCamp', 'btnProbTable', 'btnCodex'],
+    farm: ['btnVault', 'btnLab', 'btnMarket', 'btnCodex']
+  };
   function setMainMode(m) {
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m;
@@ -5494,10 +5523,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnFarm').classList.toggle('active', m === 'farm');
     $('btnModeMap').classList.toggle('active', field || m === 'ar');
     $('advView').style.display = field ? 'flex' : 'none';
-    $('advBar').style.display = field ? 'grid' : 'none';
     if (field) adventure.open(m === 'hub'); else adventure.close();
     $('restBar').style.display = m === 'rest' ? 'grid' : 'none';
     $('arBar').style.display = m === 'ar' ? 'grid' : 'none';
+    const keys = SCENE_KEYS[m] || SCENE_KEYS.explore;
+    for (const id of new Set(Object.values(SCENE_KEYS).flat())) $(id).hidden = !keys.includes(id);
     if (m === 'ar') {
       const dock = $('cruiseDock');
       if (dock) {
@@ -5522,12 +5552,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // One key per window: it opens, switches and, pressed again, closes.
-  const WINDOWS = { rest: ['btnRest', _t('经营')], bag: ['btnBag', _t('收纳')], shop: ['btnShop', _t('工坊')], lab: ['btnLab', _t('实验')], codex: ['btnCodex', _t('图鉴')], daily: ['btnDaily', _t('每日')], trip: ['btnTrip', _t('装备')], skills: ['btnCamp', _t('技能树')] };
+  const WINDOWS = { rest: ['btnRest', _t('经营')], bag: ['btnBag', _t('收纳')], shop: ['btnShop', _t('工坊')], lab: ['btnLab', _t('实验')], codex: ['btnCodex', _t('图鉴')], daily: ['btnDaily', _t('每日')], trip: ['btnTrip', _t('装备')], skills: ['btnCamp', _t('技能树')], explore: ['btnProbTable', _t('📜 探索执照')] };
+  // Keys that open a window at one of its tabs. They light up and close like the window's own key.
+  const TAB_KEYS = { btnVault: ['shop', () => showShopTab('vault')], btnMarket: ['rest', () => showRestTab('market')] };
   let openWindow = null;
   function markWindow(tab) {
     openWindow = tab;
     $('app').classList.toggle('has-window', !!tab);
     for (const [key, [id]] of Object.entries(WINDOWS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
+    for (const [id, [key]] of Object.entries(TAB_KEYS)) { $(id).classList.toggle('open', key === tab); $(id).setAttribute('aria-expanded', String(key === tab)); }
   }
   function openDrawer(tab = 'bag') { if (adventure?.busy?.() && (tab === 'skills' || tab === 'trip')) { toast(_t('先打完这一场')); return; } $('drawer').classList.add('open'); switchTab(tab); }
   function closeDrawer(resume = true) {
@@ -5548,7 +5581,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       stopCamera(); cancelAnimationFrame(holeRaf);
       updateLensHud();
     }
-    $('drawerTitle').textContent = WINDOWS[tab] ? WINDOWS[tab][1] : _t('📜 探索执照');
+    $('drawerTitle').textContent = WINDOWS[tab][1];
     $('tabBag').style.display = tab === 'bag' ? 'block' : 'none';
     $('tabRest').style.display = tab === 'rest' ? 'block' : 'none';
     $('tabShop').style.display = tab === 'shop' ? 'block' : 'none';
@@ -5606,28 +5639,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   if ($('confirmReturnCruise')) $('confirmReturnCruise').onclick = finishReturnCruise;
   if ($('cancelReturnCruise')) $('cancelReturnCruise').onclick = () => { if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true; };
-  if ($('btnArEquip')) $('btnArEquip').onclick = () => openDrawer('trip');
-  if ($('btnArSkills')) $('btnArSkills').onclick = () => openDrawer('skills');
   $('btnFarm').onclick = () => { closeDrawer(false); setMainMode('farm'); };
   $('btnEditLayout').onclick = () => setBuildMode(true);
-  $('btnProbTable').onclick = () => openDrawer('explore');
   $('btnRetryCam').onclick = startCamera;
   for (const [tab, [id]] of Object.entries(WINDOWS)) $(id).onclick = () => openWindow === tab ? closeDrawer() : openDrawer(tab);
+  for (const [id, [tab, show]] of Object.entries(TAB_KEYS)) $(id).onclick = () => { if (openWindow === tab) return closeDrawer(); show(); openDrawer(tab); };
   $('closeDrawer').onclick = closeDrawer;
-  document.querySelectorAll('[data-rtab]').forEach(b => {
-    b.onclick = () => {
-      activeRestTab = b.dataset.rtab;
-      document.querySelectorAll('[data-rtab]').forEach(x => x.classList.toggle('active', x.dataset.rtab === activeRestTab));
-      renderRestaurant();
-    };
-  });
-  document.querySelectorAll('[data-wtab]').forEach(b => {
-    b.onclick = () => {
-      activeShopTab = b.dataset.wtab;
-      document.querySelectorAll('[data-wtab]').forEach(x => x.classList.toggle('active', x.dataset.wtab === activeShopTab));
-      renderWorkshop();
-    };
-  });
+  function showRestTab(id) {
+    activeRestTab = id;
+    document.querySelectorAll('[data-rtab]').forEach(x => x.classList.toggle('active', x.dataset.rtab === id));
+  }
+  function showShopTab(id) {
+    activeShopTab = id;
+    document.querySelectorAll('[data-wtab]').forEach(x => x.classList.toggle('active', x.dataset.wtab === id));
+  }
+  document.querySelectorAll('[data-rtab]').forEach(b => { b.onclick = () => { showRestTab(b.dataset.rtab); renderRestaurant(); }; });
+  document.querySelectorAll('[data-wtab]').forEach(b => { b.onclick = () => { showShopTab(b.dataset.wtab); renderWorkshop(); }; });
 
   $('btnDemoSupply').onclick = () => {
     const gift = { rust_plate: 2, pot_bottom: 1, char_wood: 2, cracked_bowl: 2, old_battery: 2, scrap_wire: 2, broken_glass: 1, old_cloth: 1, waste_oil: 2, mutant_wagyu: 2, pure_wagyu: 1, deer_mushroom: 2, rad_fish: 2 };

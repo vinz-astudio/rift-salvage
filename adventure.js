@@ -477,7 +477,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!won && b.fledSafe) {                                 // smoke bomb: nothing lost, no step back
           if (direct && !boss) delete trip.route;
           api.save(); cue('make');
-          show({ title: _t('安全撤离'), text: _t('烟雾散去，进度与战利品都没有损失。'), keys: [[_t('继续'), close]] });
+          show({ settle: true, title: _t('安全撤离'), text: _t('烟雾散去，进度与战利品都没有损失。'), keys: [[_t('继续'), close]] });
           return;
         }
         if (won) {
@@ -728,7 +728,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         fighting = false;
         if (adv() !== mine) return;
         if (!won) {
-          show({ title: _t('差一点！'), text: _t('再试一次不扣体力。'), keys: [[_t('重试'), () => { close(); startJob(id); }], [_t('收队'), retire]] });
+          show({ settle: true, title: _t('差一点！'), text: _t('再试一次不扣体力。'), keys: [[_t('重试'), () => { close(); startJob(id); }], [_t('收队'), retire]] });
           return;
         }
         spend(job.cost);
@@ -737,7 +737,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (pace === 'fast') ids.push(id === 'fish' ? 'neon_eel' : id === 'gather' ? 'blue_corn' : 'broken_glass');
         if (taps >= 6) ids.push(ids[0]);
         cue('loot');
-        completeEvent({ title: job.name, text: take(ids) + (taps >= 6 ? '<br>' + _t('连点奖励 +1') : '') });
+        completeEvent({ settle: true, title: job.name, text: take(ids) + (taps >= 6 ? '<br>' + _t('连点奖励 +1') : '') });
       });
       if (started) { fighting = true; paint(); }
     }
@@ -828,9 +828,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('advCard').hidden = !card;
       $('advCard').classList.toggle('win-card', card?.outcome === 'win');
       $('advCard').classList.toggle('lose-card', card?.outcome === 'lose');
+      // Cards that follow a ring stand on the bottom edge, so their buttons are lower than the attack keys were.
+      const settle = !!(card?.settle || card?.outcome);
+      $('advCard').classList.toggle('settle-low', settle);
       if (card) {
         const banner = card.outcome === 'win' ? `<div class="outcome-banner win">${_t('🏆 战斗胜利')}</div>` : card.outcome === 'lose' ? `<div class="outcome-banner lose">${_t('💀 战斗失利')}</div>` : '';
-        $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b><p>${card.text}</p><div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
+        const text = `<div class="adv-text">${card.text}</div>`;   // a div, because loot lines hold blocks of their own
+        const keys = `<div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
+        $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b>${text}${keys}`;
         card.keys.forEach(([, go], i) => { $('advKey' + i).onclick = go; });
       }
       api.hud();
@@ -916,6 +921,43 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (D.EQUIP_ITEMS[id]) gearBag()[id] = (gearBag()[id] || 0) + 1;
       api.save(); return true;
     }
+    // ---- salvage: spare equipment goes back to the warehouse as the materials of its recipe.
+    // Half the recipe, rounded up; a random-affix piece adds one more part per tier above the first.
+    // Parts are dealt one of each material in turn, so a crafted piece never returns more than it cost.
+    function salvageParts(id) {
+      const it = findEquipDef(id), base = it && D.EQUIP_ITEMS[it.baseId || it.id], out = {};
+      if (!base) return out;
+      const cost = Object.entries(base.craftCost.items), total = cost.reduce((s, [, n]) => s + n, 0);
+      let left = Math.ceil(total / 2) + (it.rolled ? Math.max(0, (it.tier || 1) - 1) : 0);
+      while (left > 0) {
+        const open = cost.filter(([m, n]) => (out[m] || 0) < n);
+        for (const [m] of open.length ? open : cost) if (left > 0) { out[m] = (out[m] || 0) + 1; left--; }
+      }
+      return out;
+    }
+    const partsText = parts => Object.entries(parts).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、'));
+    // Takes apart spare pieces only ([[id, count]]); worn ones have to come off first. Returns the parts, or null.
+    function salvageGear(list) {
+      if (fighting) return null;
+      const worn = Object.values(adv().equip), got = {};
+      for (const [id, count] of list) {
+        const fixed = !!D.EQUIP_ITEMS[id], n = fixed ? Math.min(count, gearBag()[id] || 0) : findEquipDef(id) && !worn.includes(id) ? 1 : 0;
+        if (n < 1) continue;
+        for (const [m, c] of Object.entries(salvageParts(id))) got[m] = (got[m] || 0) + c * n;
+        if (!fixed) rolledBag().splice(rolledBag().findIndex(x => x.uid === id), 1);
+        else if (!(gearBag()[id] -= n)) delete gearBag()[id];
+      }
+      if (!Object.keys(got).length) return null;
+      const v = api.state().vault;
+      for (const [m, n] of Object.entries(got)) { v[m] = (v[m] || 0) + n; api.discover?.(m); }
+      api.save(); cue('make'); return got;
+    }
+    // Useless = the piece worn in the same slot is at least as good in every stat.
+    function uselessGear() {
+      const useless = it => { const on = findEquipDef(adv().equip[it.slot]); return !!on && on !== it && Object.keys(STAT_NAMES).every(k => (on[k] || 0) >= (it[k] || 0)); };
+      return [...rolledBag().filter(useless).map(it => [it.uid, 1]),
+        ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && (adv().equip[D.EQUIP_ITEMS[id].slot] === id || useless(D.EQUIP_ITEMS[id]))).map(id => [id, gearBag()[id]])];
+    }
     function buyCombat(id) {
       const it = D.COMBAT_ITEMS[id], s = api.state();
       if (!it || s.gold < it.goldCost) return false;
@@ -944,13 +986,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { const y = pane.scrollTop; f(); renderEquip(pane); pane.scrollTop = y; paint(); };
       const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]), rc = it?.rolled ? (D.TIERS[it.tier]?.color || '#ffe066') : '';
         return `<button class="pill-btn ${it ? 'amber' : ''}" data-unequip="${sl.id}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0${rc ? ';border-color:' + rc : ''}"><span style="font-size:20px">${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
+      const salvageNote = id => `<div class="rec-desc">${_t`拆解得 ${partsText(salvageParts(id))}`}</div>`;
+      const ownedKeys = id => `<div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button></div>`;
+      const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0);
       const equippedUids = new Set(Object.values(a.equip || {}));
       const rolledOwned = rolledBag().filter(it => !equippedUids.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
       const rolledHtml = rolledOwned.map(it => { const sl = D.EQUIP_SLOTS.find(q => q.id === it.slot), tCol = D.TIERS[it.tier]?.color || '#ffd166', tName = D.TIERS[it.tier]?.name || '';
-        return `<div class="card-row" style="border-color:${tCol}"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title" style="color:${tCol}">${it.name} · ${tName}</div><div class="rec-desc">${sl?.name || ''} · ${statLine(it)}</div></div><button class="pill-btn amber" data-equip="${it.uid}">${_t('装备')}</button></div>`; }).join('');
+        return `<div class="card-row" style="border-color:${tCol}"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title" style="color:${tCol}">${it.name} · ${tName}</div><div class="rec-desc">${sl?.name || ''} · ${statLine(it)}</div>${salvageNote(it.uid)}</div>${ownedKeys(it.uid)}</div>`; }).join('');
       const owned = Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0);
       const staticHtml = owned.map(id => { const it = D.EQUIP_ITEMS[id], sl = D.EQUIP_SLOTS.find(q => q.id === it.slot);
-        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div></div><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button></div>`; }).join('');
+        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div>${salvageNote(id)}</div>${ownedKeys(id)}</div>`; }).join('');
       const ownedHtml = (rolledHtml + staticHtml) || `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领或在下面制作。')}</p>`;
       const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name}</div><div class="rec-desc">${statLine(it)}<br>${it.desc}<br>🪙${it.craftCost.gold} · ${mats}</div></div><button class="pill-btn" data-craft="${it.id}" ${ok ? '' : 'disabled'}>${_t('制作')}</button></div>`; }).join('');
@@ -959,11 +1004,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       pane.innerHTML = `<div class="account-card highlight"><b>${_t('体力')} ${Math.floor(stamina())} / ${RULES.stamina}</b><br><small>${statLine(stats)}</small></div>
         <h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点已装备的格子可以卸下。')}</p>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${slotsHtml}</div>
-        <h3 class="trip-head">${_t('持有的装备')}</h3><div class="card-list">${ownedHtml}</div>
+        <h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="card-row" style="margin-bottom:8px"><div class="rec-info"><div class="rec-desc">${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</div></div><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}<div class="card-list">${ownedHtml}</div>
         <h3 class="trip-head">${_t('制作装备')}</h3><div class="card-list">${craftHtml}</div>
         <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="card-list">${beltHtml}</div>`;
       pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = again(() => unequipSlot(b.dataset.unequip)); });
       pane.querySelectorAll('[data-equip]').forEach(b => { b.onclick = again(() => equipItem(b.dataset.equip)); });
+      // Salvage cannot be undone, so the same key has to be tapped twice within 3 seconds.
+      const salvageKey = (b, list) => {
+        let armed = 0; const label = b.textContent;
+        b.onclick = () => {
+          if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = _t('再点确认'); setTimeout(() => { if (Date.now() - armed >= 3000) b.textContent = label; }, 3050); return; }
+          again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); })();
+        };
+      };
+      pane.querySelectorAll('[data-salvage]').forEach(b => salvageKey(b, [[b.dataset.salvage, 1]]));
+      if (uselessCount) salvageKey(pane.querySelector('#btnSalvageAll'), useless);
       pane.querySelectorAll('[data-craft]').forEach(b => { b.onclick = again(() => craftEquip(b.dataset.craft)); });
       pane.querySelectorAll('[data-buy]').forEach(b => { b.onclick = again(() => buyCombat(b.dataset.buy)); });
       pane.querySelectorAll('[data-ccraft]').forEach(b => { b.onclick = again(() => craftCombat(b.dataset.ccraft)); });
@@ -1031,7 +1086,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} }
         seedNow = null; lit = null; step = null;
       },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf, craftEquip, equipItem, unequipSlot, buyCombat, craftCombat }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
     };
   }
   const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null, null, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });

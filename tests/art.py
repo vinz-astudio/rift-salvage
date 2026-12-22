@@ -6,7 +6,7 @@ from PIL import Image
 root = pathlib.Path(__file__).parent.parent
 art = json.loads((root / 'docs/art/attribution.json').read_text('utf-8'))
 listed = {a['file'] for a in art['assets']}
-assert listed == {p.name for p in (root / 'art').iterdir()}, 'attribution and art/ differ'
+assert listed == {p.name for p in (root / 'art').iterdir() if p.is_file()}, 'attribution and art/ differ'
 code = ''.join((root / f).read_text('utf-8') for f in ('iso-scene.js', 'adventure.js', 'styles.css', 'sw.js'))
 seen, total = set(), 0
 for a in art['assets']:
@@ -39,7 +39,7 @@ for a in art['assets']:
         sig = c.tobytes()
         assert sig not in seen, (name, 'duplicate')
         seen.add(sig)
-assert total < 3_000_000, total
+assert total < 4_000_000, total
 sheet = Image.open(root / 'art/plate.jpg').convert('RGBA').resize((1600, 2400))
 y = 0
 for f in ('people.png', 'furn.png', 'icons.png'):

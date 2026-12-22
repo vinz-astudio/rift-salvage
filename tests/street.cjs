@@ -18,7 +18,7 @@ function boot(save) {
       if (k === 'translate') at = a;
       if (k === 'fillText') said.push(a[0]);
       if (k === 'drawImage') { calls.push([a[0].file, ...a.slice(1)]); if (a[0].file === 'people.png') calls.at(-1).at = at; }
-      if (k === 'createRadialGradient') return { addColorStop: noop };
+      if (k === 'createRadialGradient' || k === 'createLinearGradient') return { addColorStop: noop };
       if (k === 'measureText') return { width: String(a[0]).length * 25 };
     },
     set: (t, k, v) => (t[k] = v, true)
