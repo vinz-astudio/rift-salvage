@@ -5,7 +5,7 @@ const noop = () => {}; let now = 1.8e12;
 function boot(save) {
   const els = {}, db = save ? { rift_bistro_v7: JSON.stringify(save) } : {}; let clock = null, sounds = 0, writes = 0;
   const get = id => els[id] ??= { hidden: id === 'awayCard', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: {}, dataset: {}, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
-  const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
+  const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, confirm: () => true, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; writes++; } }, setTimeout: noop, clearTimeout: noop, setInterval: (f, ms) => { if (ms === 1000) clock = f; }, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now, FileReader: class { readAsText(text) { this.result = text; this.onload(); } } });
   vm.runInContext('Date.now = () => wall()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure','app']) {

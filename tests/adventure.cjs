@@ -300,7 +300,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     assert(y.g.target.rush);
     for(let j=0;j<6;j++) y.g.rush();
     y.run(48); assert(!y.g.adventure.busy());
-    if (id === 'fish') assert.equal(boot(y.db).adv.route.index,2);
+    if (id === 'fish') assert.equal(boot({ ...y.db }).adv.route.index,2);
   }
   assert.equal(a.route,undefined); click('advKey0');
   assert.equal(Object.keys(a.loot).length, 0, 'a finished route sends everything to the warehouse'); assert(stock.scrap_wire >= 1);
@@ -332,7 +332,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   for (const c of ['meat', 'sea', 'plant', 'season']) assert(all.some(id => y.g.D.ITEMS[id].cat === c));
   for (const id of all) assert(plan(id).count > plan(id).seed);
   now += 21 * 60000;
-  const z = boot(y.db); z.get('btnFarm').onclick(); z.get('plot1').onclick();
+  const z = boot({ ...y.db }); z.get('btnFarm').onclick(); z.get('plot1').onclick();
   assert.equal(z.g.state.vault.neon_eel, eels + 5);
   z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 4);
   assert.equal(z.g.state.farm[1].end, 0); assert.equal(z.g.state.farmLv, 2);

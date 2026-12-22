@@ -547,7 +547,59 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
+  // ---- What this device knows about the account copy (cloud-sync.js explains the stamps).
+  // uid, at, line, play: the copy that our progress was last equal to. played: the player did something since.
+  // trying: writes whose answer never came; one of them may have reached the account.
+  const SYNC_KEY = 'rift_cloud_v2', BACKUP_KEY = 'rift_backup_v1', TAB_KEY = 'rift_tab_v1';
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const TAB = newId();
+  let otherTab = false, saveBroken = null, plays = 0;
+  try { localStorage.setItem(TAB_KEY, TAB); } catch {}
+  const sync = (() => {
+    const none = { uid: null, at: 0, line: null, play: null, played: false, trying: [] };
+    try {
+      const kept = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+      if (kept) return { ...none, ...kept, trying: Array.isArray(kept.trying) ? kept.trying : [] };
+      if (!localStorage.getItem(SAVE_KEY)) return none;
+      // A save from before v13.31: nobody noted whether it holds unsynced play, so it counts as played.
+      none.played = true;
+      const marks = Object.keys(localStorage).filter(k => k.startsWith('rift_sync_'));
+      if (marks.length === 1) Object.assign(none, { uid: marks[0].slice(10), at: JSON.parse(localStorage.getItem(marks[0]))?.at || 0 });
+    } catch {}
+    return none;
+  })();
+  function keepSync() {
+    if (otherTab) return;
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch {}
+  }
+  function markPlayed() {
+    plays++;
+    if (!sync.played) { sync.played = true; keepSync(); }
+  }
+  // Progress about to be replaced is kept here first. A player's own choice keeps three, automatic updates keep one.
+  function backups() {
+    try { const list = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
+  }
+  function keepBackup(kind, why, copy) {
+    const count = {}, one = { id: newId(), at: Date.now(), kind, why, ...copy };
+    const list = [one, ...backups()].filter(b => (count[b.kind] = (count[b.kind] || 0) + 1) <= (b.kind === 'choice' ? 3 : 1));
+    for (;;) {
+      try { localStorage.setItem(BACKUP_KEY, JSON.stringify(list)); return true; } catch {
+        if (list.length < 2) return false;
+        const auto = list.map(b => b.kind).lastIndexOf('auto');
+        list.splice(auto > 0 ? auto : list.length - 1, 1);
+      }
+    }
+  }
+  const copyOf = (st, extra = {}) => ({ gold: st.gold || 0, rep: st.rep || 0, lv: st.exploreLv || 1, data: JSON.stringify(st), ...extra });
+
   let state = loadState();
+  if (saveBroken) {
+    // The save could not be read. Keep the text, and never let the fresh start replace the account copy by itself.
+    keepBackup('choice', 'broken', { data: saveBroken });
+    Object.assign(sync, { uid: null, at: 0, line: null, play: null, played: true });
+  }
+  keepSync();
   let deferredInstallPrompt = null;
   let isInstalledStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const ua = navigator.userAgent || '';
@@ -608,9 +660,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  function loadState() {
+  // Also reads an imported file: then the text comes in, and a bad one throws.
+  function loadState(text = null) {
+    let raw = text;
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      raw ??= localStorage.getItem(SAVE_KEY);
       if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION });
       const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV is not in the defaults: an old save still says which case it had
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
@@ -629,19 +683,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!parsed.market.autoBuy || typeof parsed.market.autoBuy !== 'object') parsed.market.autoBuy = { enabled: false, recipeIds: [] };
       if (!Array.isArray(parsed.market.autoBuy.recipeIds)) parsed.market.autoBuy.recipeIds = [];
       return normalizeExplore(parsed);
-    } catch { return defaultState(); }
+    } catch (err) {
+      if (text !== null) throw err;
+      saveBroken = raw;
+      return defaultState();
+    }
   }
   let away = false;         // running the time the player was gone, without sound, messages or redraws
   let leaving = false;
   function saveState() {
     if (away) return;
     try {
-      if (leaving) return;                                   // a cloud save was just written and the page is about to reload
+      if (leaving || otherTab) return;                       // a cloud save was just written and the page is about to reload
+      const tab = localStorage.getItem(TAB_KEY);
+      if (tab && tab !== TAB) { giveWay(); return; }
       state.accountUid = localAccount.uid;
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-      if (window.RiftCloud && window.RiftCloud.user) {
-        window.RiftCloud.schedulePush(cloudPayload);
-      }
+      queueSync();
     } catch {}
   }
   const $ = id => document.getElementById(id);
@@ -5898,6 +5956,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   $('btnReset').onclick = () => {
     if (!confirm(_t('确认重置游戏进度？（本机账户 UID 保留）'))) return;
+    if (!backupHere('reset')) return;
+    markPlayed();
     state = defaultState(); restoreExploration(); adventure.restore(); setMainMode('rest'); selectedUid = null; lab = resetLabState();
     saveState(); updateHUD(); renderBag(); renderWorkshop(); toast(_t('已重置游戏进度'));
   };
@@ -5971,7 +6031,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       function bind(id, grant) {
         $(id).onclick = () => {
           if (localAccount.gmEnabled !== true) return;
-          cue('loot'); const message = grant();
+          cue('loot'); const message = grant(); markPlayed();
           saveState();
           updateHUD();
           toast(message);
@@ -6068,6 +6128,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           ${cloud?.user ? `<button class="pill-btn danger" id="btnGoogleSignOut">${_t('🚪 退出登录')}</button>` : ''}
         </div>
       </div>
+      <div class="account-card" id="backupCard">
+        <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('🗂 存档备份')}</div>
+        <div style="font-size:12px;color:var(--muted);">${_t('进度被换掉之前，会自动在这台设备留一份备份。导出的文件可以自己保管。')}</div>
+        ${backups().map(b => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;">
+          <span style="flex:1;min-width:150px;line-height:1.5;"><b>${backupName(b)}</b><br>${new Date(b.at).toLocaleString()}${b.why === 'broken' ? '' : ` · 💰 ${Number(b.gold) || 0} · ⭐ ${Number(b.rep) || 0} · Lv.${Number(b.lv) || 1}`}</span>
+          ${b.why === 'broken' ? '' : `<button class="pill-btn ok" data-backup="${b.id}">${_t('恢复')}</button>`}
+          <button class="pill-btn" data-backup-file="${b.id}">${_t('导出')}</button>
+        </div>`).join('')}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="pill-btn amber" id="btnExportSave">${_t('💾 导出现在的进度')}</button>
+          <button class="pill-btn" id="btnImportSave">${_t('📂 导入存档恢复')}</button>
+        </div>
+      </div>
       <div class="account-card gm-only">
         <div class="platform-badge ok">${_t('🟢 本地存档与显示设置')}</div>
         <div class="uid-row">
@@ -6076,37 +6149,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div style="font-size:12px;color:var(--muted);">${_t`创建日期：${createdLabel} · 重置游戏进度不会改变本机 UID`}<br>${screenFit.text}</div>
         <button class="pill-btn" id="btnFit">${_t`底部补满：${screenFit.on ? _t('开') : _t('关')}`}</button>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="pill-btn amber" id="btnExportSave">${_t('💾 导出本地存档')}</button>
-          <button class="pill-btn" id="btnImportSave">${_t('📂 导入存档恢复')}</button>
-        </div>
       </div>
     `;
     const cloudBox = $('cloudSyncInner');
     if (pendingCloudConflict && cloud?.user) {
       const cSum = pendingCloudConflict.summary || {};
       const cTime = pendingCloudConflict.updatedAt ? new Date(pendingCloudConflict.updatedAt).toLocaleString() : _t('未知时间');
+      const cloudDevice = DEVICES.includes(pendingCloudConflict.device) ? pendingCloudConflict.device + ' · ' : '';
       cloudBox.innerHTML = `
-        <div style="font-size:13px;color:#ffd49d;">${_t('这个 Google 账户里已经有游戏进度。请选择要保留哪一份：')}</div>
+        <div style="font-size:13px;color:#ffd49d;">${_t('账户里和这台设备上的进度不一样。请选择要继续玩哪一份：')}</div>
         <div style="font-size:12px;color:var(--text);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;line-height:1.6;">
-          <div>${_t`☁️ <b>账户里的进度</b>（${cTime}）：💰 ${cSum.gold ?? 0} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
+          <div>${_t`☁️ <b>账户里的进度</b>（${cloudDevice}${cTime}）：💰 ${cSum.gold ?? 0} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
           <div>${_t`📱 <b>这台设备的进度</b>：💰 ${state.gold || 0} · ⭐ ${state.rep || 0} · Lv.${state.exploreLv || 1}`}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="pill-btn ok" id="btnUseCloudSave">${_t('☁️ 用账户里的进度')}</button>
           <button class="pill-btn amber" id="btnKeepLocalSave">${_t('📱 用这台设备的进度')}</button>
         </div>
+        <div style="font-size:12px;color:var(--muted);">${_t('没选的那份会留在下面的「存档备份」，随时可以换回来。选好之前，进度只存在这台设备。')}</div>
       `;
-      $('btnUseCloudSave').onclick = () => {
-        const picked = pendingCloudConflict;
-        pendingCloudConflict = null;
-        applyCloudState(picked);
-      };
+      $('btnUseCloudSave').onclick = () => applyCloudState(pendingCloudConflict, true);
       $('btnKeepLocalSave').onclick = async () => {
-        pendingCloudConflict = null;
+        const other = pendingCloudConflict, sum = other.summary || {};
+        if (!keepBackup('choice', 'cloud', copyOf(other.state, { gold: sum.gold, rep: sum.rep, lv: sum.exploreLv })) && !confirm(NO_ROOM())) return;
         try {
-          await cloud.pushSave(cloudPayload());
-          toast(_t('已将这台设备的进度存入你的游戏账户'));
+          const done = await syncNow(other);
+          toast(done === 'push' ? _t('已将这台设备的进度存入你的游戏账户') : _t('账户里的进度刚刚又更新了，请再选一次'));
         } catch (err) {
           toast(_t('同步失败：') + (err?.message || _t('请稍后重试')));
         }
@@ -6121,12 +6189,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="font-size:12px;color:var(--muted);">☁️ ${statusTxt}</div>
       `;
       $('btnGoogleSignOut').onclick = async () => {
+        if (sync.played) await syncNow().catch(() => null);
+        if (leaving) return;
         await cloud.signOut();
         localAccount.googleLinked = false;
         localAccount.googleEmail = null;
         saveLocalAccount();
         pendingCloudConflict = null;
-        syncedUid = null;
+        seenUid = settledUid = null;
         updateCoverAccountUI();
         toast(_t('已退出登录，继续以游客身份游玩'));
         renderAccountModal();
@@ -6144,7 +6214,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         try {
           const user = await window.RiftCloud.signIn();
-          if (user) { await handlePostGoogleSignIn(false); openLangPrompt(); }
+          if (user) { await handlePostGoogleSignIn(); openLangPrompt(); }
         } catch (err) {
           if (err?.code !== 'auth/popup-closed-by-user') {
             toast(_t('Google 登录失败：') + (err?.message || err?.code || _t('请检查弹窗权限')));
@@ -6163,42 +6233,83 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const val = ($('accNicknameInput').value || '').trim();
       if (!val) { toast(_t('昵称不能为空')); return; }
       localAccount.nickname = val;
-      saveLocalAccount();
+      saveLocalAccount(); markPlayed(); saveState();
       toast(_t('已更新店长昵称：') + val);
     };
-    $('btnExportSave').onclick = () => {
-      const payload = { version: 6.1, account: localAccount, state, map: adventure.dump() };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `rift-bistro-save-${localAccount.uid}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-      toast(_t('已导出本地存档 JSON'));
-    };
+    $('btnExportSave').onclick = () => saveFile({ version: 6.1, account: localAccount, state, map: adventure.dump() });
+    body.querySelectorAll('[data-backup]').forEach(b => { b.onclick = () => restoreBackup(b.dataset.backup); });
+    body.querySelectorAll('[data-backup-file]').forEach(b => {
+      b.onclick = () => { const one = backups().find(x => x.id === b.dataset.backupFile); if (one) saveFile(one.why === 'broken' ? one.data : { version: 6.1, state: JSON.parse(one.data) }); };
+    });
     $('btnImportSave').onclick = () => $('importSaveInput').click();
   }
 
-  let pendingCloudConflict = null;
-  // The lit map has its own storage key, so it travels inside the cloud save and is taken out again.
-  const cloudPayload = () => ({ account: localAccount, state: { ...state, map: adventure.dump() }, shop: window.RIFT_SOCIAL?.card() || null });
-  function applyCloudState(cloudData) {
-    if (!cloudData?.state) return;
-    const uid = window.RiftCloud?.user?.uid;
-    if (uid) writeSync(uid, cloudData.updatedAt || Date.now());
+  // On iPhone the installed app cannot download a file, so the share sheet offers "Save to Files".
+  async function saveFile(content) {
+    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2), name = `rift-bistro-save-${new Date().toISOString().slice(0, 10)}.json`;
+    if (isIOS && navigator.canShare) {
+      const file = new File([text], name, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); toast(_t('已导出存档')); return; } catch (err) { if (err?.name === 'AbortError') return; }
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    toast(_t('已导出存档'));
+  }
+  const NO_ROOM = () => _t('这台设备的空间不够，无法先留备份。仍要继续吗？被换掉的进度会找不回来。');
+  const backupName = b => ({
+    cloud: _t('没选的账户进度'), device: _t('没选的这台设备进度'), newer: _t('更新成其他设备的进度之前'), idle: _t('另一台设备挂机时的进度'), import: _t('导入文件之前'),
+    restore: _t('恢复备份之前'), reset: _t('重置之前'), broken: _t('读不出来的存档')
+  })[b.why] || _t('存档备份');
+  const fullState = () => ({ ...state, map: adventure.dump() });
+  // Before the player replaces what is here. False when they decide to stop.
+  const backupHere = why => keepBackup('choice', why, copyOf(fullState())) || confirm(NO_ROOM());
+  // Puts another save in place and starts the game again with it. note goes into the sync record.
+  function switchSave(full, note) {
+    const { map, ...next } = full;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+    Object.assign(sync, note); keepSync();
+    leaving = true;
+    adventure.leave(map);
+    setTimeout(() => location.reload(), 450);
+  }
+  function restoreBackup(id) {
+    const one = backups().find(b => b.id === id);
+    if (!one || !confirm(_t('恢复这份备份？现在的进度会先留一份备份。'))) return;
     try {
-      const { map, ...next } = cloudData.state;
-      localStorage.setItem(SAVE_KEY, JSON.stringify(next));
-      leaving = true;
-      adventure.leave(map);
+      const full = JSON.parse(one.data);
+      if (!backupHere('restore')) return;
+      switchSave({ ...full, seenAt: Date.now() }, { played: true });    // an old copy earns nothing for its age
+      toast(_t('已恢复备份，正在刷新界面…'));
+    } catch { toast(_t('恢复备份失败')); }
+  }
+
+  let pendingCloudConflict = null;
+  const DEVICES = ['iPhone / iPad', 'Android', 'Windows', 'Mac'];
+  const thisDevice = isIOS ? DEVICES[0] : isAndroid ? DEVICES[1] : /Windows/.test(ua) ? DEVICES[2] : /Mac/.test(ua) ? DEVICES[3] : '';
+  // The lit map has its own storage key, so it travels inside the cloud save and is taken out again.
+  const cloudPayload = () => ({ account: localAccount, state: fullState(), shop: window.RIFT_SOCIAL?.card() || null, device: thisDevice });
+  // chosen: the player picked the account copy. Otherwise it follows by itself, and only when a backup could be kept.
+  function applyCloudState(cloudData, chosen = false) {
+    if (!cloudData?.state) return false;
+    const uid = window.RiftCloud?.user?.uid;
+    if (chosen ? !backupHere('device') : (sync.uid || sync.played) && !keepBackup('auto', 'newer', copyOf(fullState()))) return false;
+    try {
+      switchSave(cloudData.state, uid ? { uid, at: cloudData.updatedAt || 0, line: cloudData.line || null, play: cloudData.play || null, played: false, trying: [] } : {});
+      pendingCloudConflict = null;
       if (cloudData.account?.nickname) {
         localAccount.nickname = cloudData.account.nickname;
         saveLocalAccount();
       }
-      toast(_t('已从云端恢复存档，正在刷新界面…'));
-      setTimeout(() => location.reload(), 450);
+      toast(chosen || !sync.uid ? _t('已从云端恢复存档，正在刷新界面…') : _t('已载入你在其他设备上的最新进度'));
+      return true;
     } catch {
       toast(_t('恢复云端存档失败'));
+      return false;
     }
   }
   function updateCoverAccountUI() {
@@ -6210,64 +6321,124 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (u) {
       btn.classList.add('linked');
       btn.textContent = _t`✅ ${u.displayName || u.email || _t('Google 游戏账户')} · 已登录`;
-      sub.textContent = _t('进度自动同步 · 点击管理账户');
+      sub.textContent = pendingCloudConflict ? _t('有两份不同的进度 · 点击选择要玩哪一份') : _t('进度自动同步 · 点击管理账户');
     } else {
       btn.classList.remove('linked');
       btn.textContent = _t('G 使用 Google 登录');
       sub.textContent = _t('游客进度只保存在这台设备 · 登录后自动同步');
     }
   }
-  // Which account copy this device last matched. A newer copy in the account means another
-  // device played since, so it loads by itself. A first sign-in with progress on both sides asks once.
-  let syncedUid = null;
-  const syncKey = uid => 'rift_sync_' + uid;
-  const readSync = uid => { try { return JSON.parse(localStorage.getItem(syncKey(uid)) || 'null'); } catch { return null; } };
-  const writeSync = (uid, at) => { try { localStorage.setItem(syncKey(uid), JSON.stringify({ at })); } catch {} };
-  window.addEventListener('rift-cloud-pushed', e => { if (e.detail?.uid) writeSync(e.detail.uid, e.detail.at); });
-  async function syncAccount(openOnConflict) {
-    const cloud = window.RiftCloud;
-    const uid = cloud?.user?.uid;
-    if (!uid || syncedUid === uid) return;
-    syncedUid = uid;
-    const cloudData = await cloud.pullSave();
-    if (!cloudData) {
-      await cloud.pushSave(cloudPayload());
-      toast(_t('🎉 已创建 Google 游戏账户，进度会自动同步！'));
-      return;
-    }
-    const mark = readSync(uid);
-    if (mark && (cloudData.updatedAt || 0) <= (mark.at || 0) + 1000) { cloud.schedulePush(cloudPayload); return; }
-    if (mark) { toast(_t('已载入你在其他设备上的最新进度')); writeSync(uid, cloudData.updatedAt || Date.now()); applyCloudState(cloudData); return; }
-    pendingCloudConflict = cloudData;
-    if (openOnConflict || !$('accountModal').classList.contains('open')) openAccountModal('account');
+  // ---- Syncing with the account. Progress that holds something the player did is never replaced without asking.
+  let seenUid = null, settledUid = null, syncing = null, syncTimer = null, lastTry = 0;
+  const entered = () => !!$('coverScreen')?.classList.contains('hidden');
+  // What to do with the account copy: 'push' ours over it, 'load' it, 'ask' the player, or 'keep' both as they are.
+  function judgeCopy(copy, uid, idle) {
+    if (!copy) return 'push';
+    const own = sync.uid === uid, stamped = !!copy.rev && copy.revAt === copy.updatedAt;
+    if (own && copy.updatedAt === sync.at) return sync.played || idle ? 'push' : 'keep';   // nobody wrote since
+    if (stamped && sync.trying.includes(copy.rev)) return 'push';               // our own write, only its answer got lost
+    // kin: every write since then was made on top of the copy we had. Older game versions write blindly and break this.
+    const kin = own && stamped && !!copy.line && copy.line === sync.line;
+    if (!sync.played) return !own || kin ? 'load' : 'ask';
+    return kin && !!sync.play && copy.play === sync.play ? 'push' : 'ask';      // the other device only idled
   }
-  async function handlePostGoogleSignIn(openOnConflict = false) {
+  function readCopy(copy) {
+    let full = null;
+    try { full = JSON.parse(copy.stateJson); } catch {}
+    if (!full || typeof full !== 'object') throw new Error(_t('账户里的进度读不出来，已停止同步以免盖掉它'));
+    return { ...copy, state: full, summary: copy.summary || { gold: full.gold, rep: full.rep, exploreLv: full.exploreLv } };
+  }
+  // over: the account copy the player decided to replace.
+  // idle: also send what the diner earned by itself. A mere look, on opening or coming back, leaves the account copy alone.
+  function syncNow(over = null, idle = false) {
+    return syncing ??= exchangeSave(over, idle).finally(() => { syncing = null; });
+  }
+  async function exchangeSave(over, idle) {
+    const cloud = window.RiftCloud, uid = cloud?.user?.uid;
+    if (!uid || leaving || otherTab || (pendingCloudConflict && !over)) return null;
+    lastTry = Date.now();
+    const rev = newId(), before = plays, mail = [...(state.social?.seen || [])];
+    sync.trying = [...sync.trying, rev].slice(-5); keepSync();
+    const out = await cloud.exchange({ ...cloudPayload(), rev, played: sync.played || !!over },
+      copy => leaving || otherTab ? 'stop' : over && copy?.updatedAt === over.updatedAt ? 'push' : judgeCopy(copy, uid, idle));
+    if (!out || out.verdict === 'stop' || leaving || otherTab || cloud.user?.uid !== uid) return null;
+    const { verdict, copy, old } = out;
+    if (verdict === 'keep') { sync.trying = []; keepSync(); settle(uid, mail); return 'keep'; }
+    if (verdict === 'push') {
+      // What another device earned while standing open gives way to what the player did here.
+      if (old && !over && old.updatedAt !== sync.at && !sync.trying.includes(old.rev)) keepBackup('auto', 'idle', { gold: old.summary?.gold, rep: old.summary?.rep, lv: old.summary?.exploreLv, data: old.stateJson });
+      Object.assign(sync, { uid, at: copy.updatedAt, line: copy.line, play: copy.play, played: plays !== before, trying: [] }); keepSync();
+      settle(uid, mail);
+      if (out.created) toast(_t('🎉 已创建 Google 游戏账户，进度会自动同步！'));
+      return 'push';
+    }
+    const cloudData = readCopy(copy);
+    if (verdict === 'load' && applyCloudState(cloudData)) return 'load';
+    pendingCloudConflict = cloudData;
+    updateCoverAccountUI();
+    askWhichSave();
+    return 'ask';
+  }
+  // mail: the messages that the account copy holds by now.
+  function settle(uid, mail) {
+    pendingCloudConflict = null; settledUid = uid;
+    updateCoverAccountUI();
+    window.dispatchEvent(new CustomEvent('rift-save-synced', { detail: { mail } }));
+  }
+  // The question waits for the end of a fight.
+  function askWhichSave() {
+    if (!pendingCloudConflict || leaving) return;
+    if (['capture', 'burst'].includes(mode) || adventure.busy()) { setTimeout(askWhichSave, 3000); return; }
+    openAccountModal('account');
+  }
+  function queueSync() {
+    if (syncTimer || pendingCloudConflict || !window.RiftCloud?.user || !entered()) return;
+    syncTimer = setTimeout(() => { syncTimer = null; syncNow(null, true).catch(() => null); }, Math.max(2500, 45000 - (Date.now() - lastTry)));
+  }
+  async function handlePostGoogleSignIn() {
     const cloud = window.RiftCloud;
     if (!cloud?.user) return;
+    seenUid = cloud.user.uid;
     localAccount.googleLinked = true;
     localAccount.googleEmail = cloud.user.email || null;
     saveLocalAccount();
     updateCoverAccountUI();
     try {
-      await syncAccount(openOnConflict);
+      if (settledUid !== seenUid) await syncNow();
     } catch (err) {
-      syncedUid = null;
       toast(_t('读取游戏账户进度失败：') + (err?.message || _t('请稍后重试')));
     }
     if ($('accountModal').classList.contains('open')) renderAccountModal();
   }
   window.addEventListener('rift-cloud-change', () => {
     const cloud = window.RiftCloud;
-    if (cloud?.user) {
-      localAccount.googleLinked = true;
-      localAccount.googleEmail = cloud.user.email || null;
-      saveLocalAccount();
-    }
     updateCoverAccountUI();
-    if (cloud?.user && syncedUid !== cloud.user.uid) handlePostGoogleSignIn(false);
-    if ($('accountModal').classList.contains('open')) renderAccountModal();
+    if (cloud?.user && seenUid !== cloud.user.uid) handlePostGoogleSignIn();
+    if ($('accountModal').classList.contains('open') && document.activeElement?.id !== 'accNicknameInput') renderAccountModal();
   });
-  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn(true).then(openLangPrompt));
+  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn().then(openLangPrompt));
+  window.addEventListener('online', () => { syncNow().catch(() => null); });
+  // Leaving sends the last progress, coming back first looks for a newer copy.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (sync.played) { saveState(); syncNow().catch(() => null); } return; }
+    if (otherTab) { location.reload(); return; }
+    if (pendingCloudConflict) askWhichSave(); else syncNow().catch(() => null);
+  });
+  // Only the diner itself counts as playing, not the cover and the settings.
+  for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, e => {
+    if (leaving || otherTab || !entered() || e.target?.closest?.('#accountModal,#langModal,#helpModal')) return;
+    markPlayed();
+  }, true);
+
+  // The same game open twice in one browser shares one save. The window opened last keeps it, the other stops saving.
+  function giveWay() {
+    if (otherTab || leaving) return;
+    otherTab = true;
+    adventure.leave();
+    toast(_t('游戏已在另一个窗口打开，这里先停下。回到这个窗口会重新载入。'));
+  }
+  window.addEventListener('storage', e => { if (e.key === TAB_KEY && e.newValue && e.newValue !== TAB) giveWay(); });
+  window.addEventListener('focus', () => { if (otherTab) location.reload(); });
 
   $('btnAccount').onclick = () => openAccountModal();
   $('closeAccount').onclick = closeAccountModal;
@@ -6288,11 +6459,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const parsed = JSON.parse(String(reader.result || '{}'));
         const nextState = parsed.state || parsed;
         if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
-        state = normalizeExplore(Object.assign(defaultState(), nextState)); rescueFrontItems(state); restoreExploration();
-        adventure.restore(parsed.map); setMainMode('rest');
+        const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
+        if (!confirm(_t('用这个文件换掉现在的进度？现在的进度会先留一份备份。')) || !backupHere('import')) return;
+        markPlayed();
+        state = ready; rescueFrontItems(state); restoreExploration();
+        adventure.restore(map); setMainMode('rest');
         state.seenAt = Date.now();                        // an old file earns nothing for its age
         saveState(); updateHUD(); renderBag(); renderWorkshop(); renderRestaurant();
         toast(_t('已成功导入存档！'));
+        renderAccountModal();
       } catch {
         toast(_t('存档文件格式无效'));
       }
@@ -6378,6 +6553,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   }
   $('btnEnterGame').onclick = () => {
+    if (pendingCloudConflict) { openAccountModal('account'); return; }        // choose first, or play on the wrong one
+    if (Date.now() - lastTry > 5000) syncNow().catch(() => null);
     window.BistroAudio.enter();
     $('coverScreen').classList.add('hidden');
     if (typeof stopCoverAnim === 'function') stopCoverAnim();
@@ -6398,7 +6575,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       try {
         const user = await window.RiftCloud.signIn();
-        if (user) { await handlePostGoogleSignIn(true); openLangPrompt(); }
+        if (user) { await handlePostGoogleSignIn(); openLangPrompt(); }
       } catch (err) {
         if (err?.code !== 'auth/popup-closed-by-user') {
           toast(_t('Google 登录失败：') + (err?.message || err?.code || _t('请检查弹窗权限')));
@@ -6418,6 +6595,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     account: () => localAccount,
     activeDishes: getActiveMenuDishes,
     save: saveState,
+    touch: markPlayed,
+    // False while it is open which progress this device goes on with.
+    get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {
