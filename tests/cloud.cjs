@@ -30,7 +30,7 @@ function device(db = {}, agent = 'Windows') {
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: listen, activeElement: null, hidden: false, title: '' },
     localStorage: store, setTimeout: (f, ms) => { timers.push([f, now + (ms || 0)]); return timers.length; }, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   vm.runInContext('Date.now = () => wall()', c);
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, saveState, sync, backups, restoreBackup, syncNow, get asking() { return pendingCloudConflict; }, get stopped() { return otherTab; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
@@ -101,7 +101,10 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
   }
   // A device that only stands open does not disturb the one that is played.
   {
-    const { pc, phone } = await pair('e'); pc.g.state.gold += 5; pc.g.saveState(); await pc.wait(); assert.equal(cloudGold('e'), 1005);
+    const { pc, phone } = await pair('e'); 
+    // By itself the diner writes every 5 minutes only: each write counts against the free amount of all players.
+    for (let n = 0; n < 3; n++) { pc.g.state.gold += 5; pc.g.saveState(); await pc.wait(); } assert.equal(cloudGold('e'), 1000, 'the idle diner waits');
+    for (let n = 0; n < 3; n++) { pc.g.saveState(); await pc.wait(); } assert.equal(cloudGold('e'), 1015);
     phone.play(2000); await phone.wait(); assert.equal(phone.g.asking, null); assert.equal(cloudGold('e'), 2000);
     pc.g.saveState(); await pc.wait(); assert.equal(pc.gold(), 2000);
   }

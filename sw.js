@@ -12,6 +12,7 @@ const PRECACHE_URLS = [
   './feedback.js?v=13.35',
   './adventure.js?v=13.35',
   './cloud-sync.js?v=13.35',
+  './honors.js?v=13.35',
   './app.js?v=13.35',
   './social.js?v=13.35',
   './help.js?v=13.35',

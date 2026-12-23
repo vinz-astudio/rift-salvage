@@ -85,6 +85,10 @@ const PARTS = {
     await tap('#btnMail'); await scan('mail', '#socialBody');
     for (const t of await js(() => [...document.querySelectorAll('[data-mtab2]')].map(b => b.dataset.mtab2))) { await tap(`[data-mtab2=${t}]`); await scan('mail-' + t, '#socialBody'); }
     await tap('#closeSocial'); await tap('#btnFriends'); await scan('friends', '#socialBody'); await tap('#closeSocial');
+    // The card in its three states: some marks claimed, some waiting, some far off.
+    await js(() => { const G = window.RIFT_GAME, s = G.state, H = window.RIFT_HONORS; s.floor = G.D.FLOORS.length - 1; s.rep = 684200; G.save(); for (const k of ['boss', 'boss2']) H.bossWon(s, k, 3, 80); H.bossWon(s, 'boss3', 3, 178.4); for (const id of ['story', 'codex50', 'fame1', 'boss']) H.claim(s, id, G.codexBook(true));
+      s.social.friends = [{ uid: 'uid-long', code: 'CATS2345', name: document.documentElement.lang.startsWith('en') ? 'Wasteland Grandmothers' : '外婆秘制废土深海大满汉全席餐厅老板娘二号', rep: 1234567, look: 15, badge: { frame: 'codex100', medals: ['codex100', 'boss3', 'fans2'] } }]; G.save(); window.RIFT_SOCIAL._test.openCard(); });
+    await look('dock-card'); await tap('#btnCard'); await scan('card', '#socialBody'); await tap('#closeSocial'); await tap('#btnFriends'); await scan('friends-faces', '#socialBody'); await tap('#closeSocial');
     await tap('#btnStroll', 1500); await look('visit');
     if (await js(() => !!document.getElementById('visitOrder'))) { await tap('#visitOrder'); await scan('visit-menu', '#socialBody'); await tap('#closeSocial'); await js(() => document.getElementById('visitHome')?.click()); }
   },

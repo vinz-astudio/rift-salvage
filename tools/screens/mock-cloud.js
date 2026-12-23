@@ -1,6 +1,6 @@
 // Mock RiftCloud: signed in, one other diner on the street, one notice and some inbox mail.
 const bob = { uid: 'uid-bob', code: 'BOBX2345', name: '老鲍的废土面馆', rep: 320, at: Date.now(), cardJson: JSON.stringify({
-  floor: 4, posts: {}, staff: [{ uid: 1, role: 'chef', onDuty: true, spriteId: 6 }],
+  floor: 4, bossSprite: 9, badge: { frame: 'bosses', medals: ['bosses', 'boss', 'boss2', 'fame2'] }, posts: {}, staff: [{ uid: 1, role: 'chef', onDuty: true, spriteId: 6 }],
   layout: [{ id: 'f_counter', x: 1, y: 1, rot: 0 }, { id: 'f_scrap_table', x: 3, y: 3 }, { id: 'f_scrap_table', x: 1, y: 3 }, { id: 'f_barrel_stove', x: 0, y: 0 }, { id: 'f_jukebox', x: 5, y: 0 }],
   walls: { base: 'brick', paper: 'stripe', color: 'teal', items: [{ id: 'w_window', side: 'R', slot: 1 }, { id: 'w_neon', side: 'L', slot: 0 }] },
   front: { door: .5, style: 3, styleId: 'neon', color: '#6658ac', items: [{ id: 'o_menu', x: 6, y: 1 }] },

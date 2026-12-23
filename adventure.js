@@ -619,6 +619,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const next = boss && BOSSES[BOSSES.indexOf(boss) + 1], opened = next && !bossOpen(next) ? next : null;
           const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
           if (isNewRecord) bt[foeKey] = elapsedSec;
+          if (boss) global.RIFT_HONORS?.bossWon(api.state(), boss.key, level, elapsedSec);
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.hp : tInfo.par });
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;

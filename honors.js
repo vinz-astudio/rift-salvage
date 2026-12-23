@@ -1,0 +1,107 @@
+var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
+// Avatar frames and medals: what they ask for, what the player has, and how they are drawn. No screen of its own:
+// app.js keeps the record, social.js shows the card. They open with the last floor and never change any number of the game.
+(function (global) {
+  'use strict';
+  const D = global.RIFT_DATA, A = global.RIFT_ADVENTURE;
+  const TOP_LEVEL = 3;        // boss times count at the highest exploration level only
+  const PACE = .72;           // the share of the par time that already earns full speed points in rateBattle (adventure.js)
+  const FAN_MAX = 2000, SHOWN = 3;
+  const bossTime = key => { const b = A.BOSSES.find(x => x.key === key); return Math.round((60 + TOP_LEVEL * 25) * b.hp * PACE); };
+  const boss = (key, ico, name) => ({ id: key, ico, tier: 'silver', frame: key, name, low: true, need: bossTime(key), now: f => f.best[key] || 0,
+    how: _t`三级探索执照下，${bossTime(key)} 秒内击败${A.BOSSES.find(x => x.key === key).name}` });
+  const codex = (pct, tier, name, frame) => ({ id: 'codex' + pct, ico: '📖', tier, frame: frame && 'codex' + pct, name, need: f => Math.ceil(f.total * pct / 100), now: f => f.codex, how: _t`图鉴收集到 ${pct}%` });
+  const wan = n => n.toLocaleString('en-US');
+  const fame = (id, need, tier, name, frame) => ({ id, ico: '⭐', tier, frame: frame && id, name, need, now: f => f.rep, how: _t`名声达到 ${wan(need)}` });
+  const fans = (id, need, tier, name, frame) => ({ id, ico: '🤝', tier, frame: frame && id, name, need, now: f => f.fans, how: _t`有 ${need} 位不同的玩家来点过餐` });
+  // Order: as shown. need and now: a number, or worked out from the facts below. low: less is better, 0 means not done yet.
+  const MARKS = [
+    { id: 'story', ico: '🏗️', tier: 'gold', frame: 'story', name: _t('店成之日'), need: 1, now: f => +f.story, how: _t('完成餐厅的最后一次扩建') },
+    codex(50, 'bronze', _t('半部图鉴'), true), codex(75, 'silver', _t('博闻强识')), codex(90, 'gold', _t('只差几页')), codex(100, 'gold', _t('全部图鉴'), true),
+    fame('fame1', 100000, 'silver', _t('名声在外')), fame('fame2', 1000000, 'gold', _t('名声远播'), true),
+    boss('boss', '🔥', _t('巨像克星')), boss('boss2', '🐙', _t('章皇克星')), boss('boss3', '🌺', _t('魔花克星')),
+    { id: 'bosses', frame: 'bosses', name: _t('三首领'), need: 3, now: f => A.BOSSES.filter(b => f.best[b.key] && f.best[b.key] <= bossTime(b.key)).length, how: _t('三位首领的时间全部达标') },
+    fans('fans1', 5, 'silver', _t('小有人气')), fans('fans2', 20, 'gold', _t('门庭若市'), true)
+  ];
+  const byId = Object.fromEntries(MARKS.map(m => [m.id, m]));
+  const medals = MARKS.filter(m => m.tier), frames = MARKS.filter(m => m.frame);
+
+  // ---- The record in the save: got { mark: when }, frame worn, medals shown, best boss times since it opened, highest fame.
+  const plain = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  function normalize(h) {
+    h = plain(h);
+    const nums = (o, ok) => Object.fromEntries(Object.entries(plain(o)).filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0));
+    const got = nums(h.got, k => Object.hasOwn(byId, k));
+    return { open: !!h.open, told: !!h.told, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, best: nums(h.best, k => A.BOSSES.some(b => b.key === k)),
+      frame: got[h.frame] && byId[h.frame].frame ? h.frame : '', show: (Array.isArray(h.show) ? h.show : []).filter((id, i, l) => got[id] && byId[id].tier && l.indexOf(id) === i).slice(0, SHOWN) };
+  }
+  const of = st => st.honors && st.honors.got ? st.honors : (st.honors = normalize(st.honors));
+  // Called with every save, so fame that falls again still counts.
+  function note(st) {
+    const h = of(st);
+    if (st.floor >= D.FLOORS.length - 1) h.open = true;
+    if (st.rep > h.rep) h.rep = st.rep;
+  }
+  const isOpen = st => of(st).open;
+  function bossWon(st, key, level, sec) {
+    note(st);
+    const h = of(st);
+    if (h.open && level >= TOP_LEVEL && sec > 0 && !(h.best[key] <= sec)) h.best[key] = sec;
+  }
+  function addFan(st, code) {
+    const s = st.social; if (!s || !code) return;
+    if (!Array.isArray(s.fans)) s.fans = [];
+    if (!s.fans.includes(code) && s.fans.length < FAN_MAX) s.fans.push(code);
+  }
+  const facts = (st, book) => { const h = of(st); return { story: h.open, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, fans: st.social?.fans?.length || 0 }; };
+  function look(st, book) {
+    const f = facts(st, book), h = of(st);
+    return MARKS.map(m => {
+      const need = typeof m.need === 'function' ? m.need(f) : m.need, now = m.now(f), met = m.low ? now > 0 && now <= need : now >= need;
+      return { ...m, need, now, got: !!h.got[m.id], ready: h.open && met && !h.got[m.id], share: met ? 1 : m.low ? (now ? need / now : 0) : now / need };
+    });
+  }
+  // The first frame is put on and the first medals are shown at once; later ones wait for the player.
+  function claim(st, id, book) {
+    const m = look(st, book).find(x => x.id === id), h = of(st);
+    if (!m?.ready) return null;
+    h.got[id] = Date.now();
+    if (m.frame && !h.frame) h.frame = id;
+    if (m.tier && h.show.length < SHOWN) h.show.push(id);
+    return m;
+  }
+  function wear(st, id) { const h = of(st); if (!id || (h.got[id] && byId[id]?.frame)) h.frame = id || ''; }
+  function show(st, id) {
+    const h = of(st);
+    if (h.show.includes(id)) h.show = h.show.filter(x => x !== id);
+    else if (h.got[id] && byId[id]?.tier) h.show = [...h.show, id].slice(-SHOWN);
+  }
+  // What other players see. Their copy is read back with the same care as everything else from the server.
+  const badge = st => { const h = of(st); return { frame: h.frame, medals: h.show }; };
+  const readBadge = b => ({ frame: Object.hasOwn(byId, b?.frame) && byId[b.frame].frame ? b.frame : '', medals: (Array.isArray(b?.medals) ? b.medals : []).filter((id, i, l) => Object.hasOwn(byId, id) && byId[id].tier && l.indexOf(id) === i).slice(0, SHOWN) });
+
+  // ---- Drawing. A frame is a ring with one ornament repeated around it: [ring, edge, ornament, how many, its colour].
+  const ORNAMENT = {
+    gear: '<rect x="43" y="-1" width="14" height="13" rx="2"/>', dot: '<circle cx="50" cy="6" r="5"/>', spike: '<path d="M42 12L50 -3L58 12z"/>',
+    star: '<path d="M50 -3l3.4 6.6 7.4 1-5.4 5.2 1.3 7.2-6.7-3.4-6.7 3.4 1.3-7.2-5.4-5.2 7.4-1z"/>', leaf: '<path d="M50 -2q12 8 0 17q-12 -9 0 -17z"/>',
+    wave: '<path d="M39 11q3 -13 11 -13t9 7q-6 -3 -8 1t4 5z"/>', petal: '<ellipse cx="50" cy="5" rx="9" ry="7"/>',
+    crown: '<path d="M39 13V0l6 5 5 -8 5 8 6 -5v13z"/>', heart: '<path d="M50 14c-14 -9 -9 -17 -4 -16q3 0 4 3q1 -3 4 -3c5 2 10 7 -4 16z"/>'
+  };
+  const RING = {
+    '': ['#8a7263', '#3a2a2c'], story: ['#f2ae55', '#7a3f1c', 'gear', 8, '#f2ae55'], codex50: ['#57d8dc', '#1f5a66', 'dot', 12, '#e8ffff'], codex100: ['#6fe3d2', '#1b4b63', 'star', 8, '#ffe58a'],
+    fame2: ['#ffd86b', '#7b5410', 'leaf', 10, '#ffd86b'], boss: ['#ff8a4c', '#6e1e28', 'spike', 8, '#ff7046'], boss2: ['#a77be0', '#3b2468', 'wave', 7, '#5fd0c6'], boss3: ['#7ccf6b', '#2a5a35', 'petal', 9, '#f08bd0'],
+    bosses: ['#e8505b', '#5a1420', 'crown', 6, '#ffd86b'], fans2: ['#ff9fb2', '#7a2c47', 'heart', 8, '#ff6f91']
+  };
+  const METAL = { gold: ['#ffd86b', '#a5701a'], silver: ['#dfe7f1', '#76859a'], bronze: ['#e0955e', '#7c4322'] };
+  function face(sprite, frame, size = 44) {
+    const no = Number.isInteger(sprite) && sprite >= 0 && sprite < 16 ? sprite : 8, [ring, edge, kind, n, fill] = RING[frame] || RING[''];
+    const around = kind ? `<g fill="${fill}" stroke="${edge}" stroke-width="2.5">${Array.from({ length: n }, (_, i) => `<g transform="rotate(${Math.round(i * 3600 / n) / 10} 50 50)">${ORNAMENT[kind]}</g>`).join('')}</g>` : '';
+    return `<span class="face" aria-hidden="true" style="--s:${size}px;--c:${no % 8};--r:${no < 8 ? 0 : 2}"><i></i><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="41" fill="none" stroke="${edge}" stroke-width="12"/><circle cx="50" cy="50" r="41" fill="none" stroke="${ring}" stroke-width="6.5"/>${around}</svg></span>`;
+  }
+  function medal(id, size = 34) {
+    const m = byId[id], [fill, edge] = METAL[m.tier];
+    return `<span class="medal" title="${m.name}" style="--s:${size}px"><svg viewBox="0 0 100 118" aria-hidden="true"><path d="M28 0H50V44H28z" fill="#a8323f"/><path d="M50 0H72V44H50z" fill="#d8565f"/><circle cx="50" cy="72" r="43" fill="${edge}"/><circle cx="50" cy="72" r="36" fill="${fill}"/></svg><em>${m.ico}</em></span>`;
+  }
+
+  global.RIFT_HONORS = { MARKS, medals, frames, SHOWN, TOP_LEVEL, bossTime, normalize, of, note, isOpen, bossWon, addFan, look, claim, wear, show, badge, readBadge, face, medal };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,58 @@
+// Run from the game root: node tests/honors.cjs
+// Frames and medals: when they open, what counts, what stays, and what other players are shown.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const noop = () => {}; let now = 1.8e12; const els = {}, db = {};
+const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
+const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, confirm: () => true, document: { getElementById: get, createElement: get, querySelector: () => null, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
+  localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
+vm.runInContext('Date.now = () => wall()', c);
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'app', 'social']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+const { RIFT_GAME: G, RIFT_HONORS: H, RIFT_SOCIAL, RIFT_ADVENTURE: A } = c.window, s = G.state, D = G.D, social = RIFT_SOCIAL._test;
+const book = () => G.codexBook(true), mark = id => H.look(s, book()).find(m => m.id === id), json = v => JSON.stringify(v);
+const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[1] === '#btnCard').map(x => x[0]);
+
+// Every mark can be drawn and each frame looks different.
+assert.equal(H.medals.length, 12); assert.equal(H.frames.length, 9); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
+assert.equal(new Set(H.frames.map(m => H.face(8, m.frame, 40))).size, 9); for (const m of H.frames) { assert.equal(m.frame, m.id, 'a frame is named after its mark'); assert.notEqual(H.face(8, m.id, 40), H.face(8, '', 40)); }
+for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
+
+// Closed until the last floor: nothing to claim, and boss times before that do not count.
+G.save(); assert(!H.isOpen(s)); assert.equal(waits().length, 0); social.openCard(); assert.equal(s.social?.mail?.length || 0, 0);
+s.rep = 150000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 3, 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
+s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('btnCard').hidden, false);
+assert.equal(get('socialDock').hidden, false, 'without an account too'); assert.equal(get('btnFriends').hidden, true);
+
+// Fame that fell again still counts. A claim gives medal and frame once.
+assert(mark('fame1').ready); assert.deepEqual(waits(), ['[data-claim="story"]', '[data-claim="fame1"]']);
+assert(H.claim(s, 'story', book())); assert.equal(H.claim(s, 'story', book()), null); assert.equal(s.honors.frame, 'story'); assert.equal(json(s.honors.show), '["story"]'); assert.deepEqual(waits(), ['[data-claim="fame1"]']);
+
+// Bosses: the highest level only, the fastest time stays, and the time needed is the full-speed time of the rating.
+for (const b of A.BOSSES) { const t = H.bossTime(b.key); assert(A.rateBattle({ elapsedSec: t - 1, boss: true, level: 3, par: b.hp }).score > A.rateBattle({ elapsedSec: t + 1, boss: true, level: 3, par: b.hp }).score); }
+H.bossWon(s, 'boss', 2, 5); assert(!mark('boss').now); H.bossWon(s, 'boss', 3, H.bossTime('boss') + 9); assert(!mark('boss').ready); assert(mark('boss').share < 1);
+H.bossWon(s, 'boss', 3, H.bossTime('boss')); H.bossWon(s, 'boss', 3, 900); assert(mark('boss').ready); assert.equal(mark('bosses').now, 1);
+for (const k of ['boss2', 'boss3']) H.bossWon(s, k, 3, 50); assert(mark('bosses').ready);
+
+// The codex: what was owned once stays collected after it is gone.
+const before = book(), gear = Object.keys(D.EQUIP_ITEMS)[0]; assert(before.total > 400 && before.got > 0);
+s.adv.gearInv[gear] = 1; s.adv.tree = { ...s.adv.tree, [Object.keys(A.TREE)[0]]: 1 }; G.save(); const full = book(); assert(full.got > before.got);
+delete s.adv.gearInv[gear]; s.adv.tree = {}; G.save(); assert.equal(book().got, full.got);
+s.dishes.push({ id: 5, name: 'x', edibleStars: 1, darkStars: 0, materials: {}, reqLevel: 1, steps: 1 }); assert.equal(book().total, full.total, 'own dishes have no end and do not count');
+for (const id of Object.keys(D.ITEMS)) if (!s.discoveredItems.includes(id)) s.discoveredItems.push(id); assert(mark('codex50').ready); assert(!mark('codex100').ready);
+
+// Guests: different players, each once.
+for (const id of ['a', 'b', 'a', 'c', 'd']) H.addFan(s, id); assert.equal(mark('fans1').now, 4); H.addFan(s, 'e'); assert(mark('fans1').ready);
+
+// At most three medals are shown, only owned things can be worn, and all of it survives a reload.
+for (const id of ['codex50', 'fame1', 'boss', 'bosses']) assert(H.claim(s, id, book()), id);
+assert.equal(json(s.honors.show), '["story","codex50","fame1"]'); H.show(s, 'boss'); assert.equal(json(s.honors.show), '["codex50","fame1","boss"]'); H.show(s, 'fame1'); H.show(s, 'fame2'); assert.equal(json(s.honors.show), '["codex50","boss"]');
+H.wear(s, 'fame2'); assert.equal(s.honors.frame, 'story'); H.wear(s, 'bosses'); assert.equal(s.honors.frame, 'bosses');
+assert.equal(json(H.normalize(JSON.parse(json(s.honors)))), json(s.honors));
+assert.equal(json(H.normalize({ got: { story: 1, nope: 1, constructor: 1 }, frame: 'boss', show: ['story', 'story', 'nope'], best: { x: 1, boss: 'a' } })), json({ open: false, told: false, rep: 0, got: { story: 1 }, best: {}, frame: '', show: ['story'] }));
+
+// Other players: only known frames and medals are read from their card.
+assert.equal(json(H.badge(s)), '{"frame":"bosses","medals":["codex50","boss"]}');
+assert.equal(json(H.readBadge({ frame: '"><img>', medals: ['bosses', 'story', 'story', '__proto__', 7] })), '{"frame":"","medals":["story"]}'); assert.equal(json(H.readBadge(null)), '{"frame":"","medals":[]}');
+
+// The card draws every state.
+social.renderCard(); const page = get('socialBody').innerHTML; for (const x of ['data-claim="fans1"', 'data-show="boss"', 'data-frame="fame2"', '展示中']) assert(page.includes(x), x);
+console.log('Honors passed: opening, marks, codex record, claims, card, other players');
