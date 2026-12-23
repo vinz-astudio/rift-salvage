@@ -891,7 +891,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const count = (likes, open, key, good, bad) => {
       if (!likes.includes(key)) { wide -= bad; out.bad++; } else if (good) { wide += good; out.good++; if (!open.includes(key)) out.secret++; }
     };
-    if (!isSpice(it.id)) {
+    // An item without a row in the table keeps its plain range: nothing is known to suit or spoil it.
+    if (!isSpice(it.id) && taste !== NO_TASTE) {
       const flav = { ...air.flav };
       if (!flav.N && air.numbing.some(id => id !== it.id)) flav.N = { good: LAB.spice, bad: LAB.spice * LAB.wrong };
       for (const [f, { good, bad }] of Object.entries(flav)) count(taste.flav, known.flav, f, good, bad);

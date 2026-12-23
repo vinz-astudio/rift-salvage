@@ -3328,13 +3328,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The known likes of one item: green once the pot has them. Its textures of the moment stand in front.
   function likeTags(it, air) {
     const k = D.knownTaste(it.id), now = D.labTextures(it), numb = air.numbing.some(id => id !== it.id);
-    return `<span>${_t`现在${tasteWords(now, D.TEXTURES)}`}</span>${traitTags(it.id, air)}<span>${_t('宜')}</span>`
+    return `${now.length ? `<span>${_t`现在${tasteWords(now, D.TEXTURES)}`}</span>` : ''}${traitTags(it.id, air)}${k.flav + k.tex ? `<span>${_t('宜')}</span>` : ''}`
       + [...k.flav].map(f => tag(D.FLAVORS[f], air.flav[f]?.good || f === 'N' && numb ? 'yes' : '')).join('') + [...k.tex].map(t => tag(D.TEXTURES[t], now.includes(t) ? 'yes' : '')).join('');
   }
   // Seasonings only lend flavour, so they stand apart in a short list of their own.
   function spiceChip(it, i) {
     const def = D.ITEMS[it.id], [cls, word] = doneness(it);
-    return `<div class="spice-chip${it.raw ? ' raw' : ''}" data-pot="${i}"><span class="pot-name">${def.ico} ${def.name}${it.n > 1 ? ' ×' + it.n : ''}</span><span class="tags">${tag(tasteWords(D.tasteOf(it.id).flav, D.FLAVORS), 'flav')}${traitTags(it.id)}</span><b class="pot-state ${cls}">${word}</b>${it.raw ? `<button class="pot-out" data-out="${it.id}" aria-label="${_t('拿出来')}">✕</button>` : ''}</div>`;
+    return `<div class="spice-chip${it.raw ? ' raw' : ''}" data-pot="${i}"><span class="pot-name">${def.ico} ${def.name}${it.n > 1 ? ' ×' + it.n : ''}</span><span class="tags">${D.tasteOf(it.id).flav ? tag(tasteWords(D.tasteOf(it.id).flav, D.FLAVORS), 'flav') : ''}${traitTags(it.id)}</span><b class="pot-state ${cls}">${word}</b>${it.raw ? `<button class="pot-out" data-out="${it.id}" aria-label="${_t('拿出来')}">✕</button>` : ''}</div>`;
   }
   function potRow(it, i, next, air) {
     const def = D.ITEMS[it.id], [cls, word] = doneness(it);
@@ -3418,7 +3418,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Seasonings show the flavour they bring, green when something in the pot is known to like it. Food shows its known likes.
   function pickTags(id, likes) {
     const k = D.knownTaste(id), flav = [...k.flav].map(f => tag(D.FLAVORS[f], D.isSpice(id) ? likes.has(f) ? 'yes' : 'flav' : '')).join('');
-    return `<span class="tags"><span>${D.isSpice(id) ? _t('调味') : _t('宜')}</span>${flav}${[...k.tex].map(t => tag(D.TEXTURES[t])).join('')}${traitTags(id)}</span>`;
+    return `<span class="tags">${D.isSpice(id) ? `<span>${_t('调味')}</span>` : k.flav + k.tex ? `<span>${_t('宜')}</span>` : ''}${flav}${[...k.tex].map(t => tag(D.TEXTURES[t])).join('')}${traitTags(id)}</span>`;
   }
   let labShown = '';
   function renderLabPick(root) {
@@ -5000,6 +5000,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function tasteAbout(id) {
     const k = D.knownTaste(id), traits = k.traits && _t('⚗️ 特性：') + tasteWords(k.traits, D.TRAITS);
     if (D.isSpice(id)) return [k.flav && _t('🧂 调味料，味道：') + tasteWords(k.flav, D.FLAVORS), traits];
+    if (!k.own) return [];
     const ways = t => _t`${D.TEXTURES[t]}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t)).map(m => m.name).join(_t('、'))}）`;
     return [_t('✋ 本来口感：') + tasteWords(k.own, D.TEXTURES), traits, _t('🧂 建议调味：') + tasteWords(k.flav, D.FLAVORS),
       _t('🍳 建议做法：') + [...k.tex].map(ways).join(_t('、')), _t`🔒 还有 ${k.hidden} 种合适的味道或口感，要自己试出来`];

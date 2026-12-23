@@ -40,6 +40,12 @@ const size = (it, pot) => { const r = D.labRange(it, D.labAir(pot)); return r.hi
 const beef = food('jerky_beef', 300), plain = wide(beef), hot = food('smoked_paprika'), sour = food('z_vinegar_rice');
 assert(wide(beef, hot) > plain); assert(wide(beef, sour) < plain); assert.equal(wide(beef, hot, food('smoked_paprika')), wide(beef, hot));
 assert.equal(wide(beef, food('smoked_paprika', 500)), plain);
+// An item that is not in the table yet, food or seasoning, cooks on its plain hidden numbers and changes nothing else.
+D.ITEMS.new_food = { ...D.ITEMS.jerky_beef }; D.ITEMS.new_spice = { ...D.ITEMS.ash_salt };
+{ const it = best('new_food'); for (const m of Object.keys(D.LAB_METHODS)) D.labApply([it], m); it.h = D.ITEMS.new_food.ediblePeak;
+  assert.equal(wide(it, hot, sour, food('rotten_beef')), D.ITEMS.new_food.edibleRange[1] - D.ITEMS.new_food.edibleRange[0]); assert.equal(D.evaluateDish([it, hot]).edible, 26);
+  assert.equal(D.evaluateDish([best('new_food')]).pollution, 18); assert.equal(wide(beef, food('new_spice')), plain); assert.equal(D.knownTaste('new_food').hidden, 0); }
+delete D.ITEMS.new_food; delete D.ITEMS.new_spice;
 // Technique: a liked texture widens, a wrong one narrows, repeating it adds nothing, its opposite drives it out.
 const via = (id, ...ways) => { const it = food(id); for (const w of ways) D.labApply([it], w); return it; };
 assert(wide(via('jerky_beef', 'boil')) > plain); assert(wide(via('jerky_beef', 'grind')) < plain);
