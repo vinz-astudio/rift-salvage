@@ -42,6 +42,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const MAX_ENERGY = 12;
   const CRUISE_DEPART_COST = 3;
   const REGEN_SEC = 45;
+  const MAX_TELE = 12;        // teleport energy: never comes back with time, only from an energy can or by returning from a cruise
   const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
   if ('serviceWorker' in navigator) {
@@ -122,7 +123,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     equip: {},
     ownedEquip: [],
     seenAt: 0,              // last second the diner was run, by the real clock
-    energy: MAX_ENERGY,
+    energy: MAX_ENERGY,     // departure energy, comes back with time
+    teleEnergy: MAX_TELE,
     regenLeft: REGEN_SEC,
     cruiseActive: false,
     bestTimes: {}
@@ -271,6 +273,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const swaps = obj(save.swaps) && Array.isArray(save.swaps.list) ? save.swaps : { day: 0, list: [] };
     save.swaps = { day: Number(swaps.day) || 0, list: swaps.list.map(o => ({ ask: goods(o?.ask), get: goods(o?.get), ...(o?.done ? { done: true } : {}) })).filter(o => Object.keys(o.ask).length && Object.keys(o.get).length) };
     save.cruiseActive = !!save.cruiseActive;
+    // Up to v13.34 one energy paid for both. Such a save starts with full teleport energy.
+    save.teleEnergy = Number.isFinite(save.teleEnergy) ? whole(save.teleEnergy, MAX_TELE) : MAX_TELE;
     if (!save.bestTimes || typeof save.bestTimes !== 'object') save.bestTimes = {};
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
@@ -2849,8 +2853,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function useGoods(it, def) {
     if (def.kind === 'plan') { if (!learnPlan(def.ref)) return; takeOne(it); cue('upgrade'); }
     else if (def.ref === 'energy') {
-      if (state.energy >= MAX_ENERGY) { toast(_t('能源已满')); return; }
-      state.energy = Math.min(MAX_ENERGY, state.energy + 5); takeOne(it); cue('coin'); toast(_t`能源 ${state.energy}/${MAX_ENERGY}`);
+      if (state.teleEnergy >= MAX_TELE) { toast(_t('传送能量已满')); return; }
+      state.teleEnergy = Math.min(MAX_TELE, state.teleEnergy + 5); takeOne(it); cue('coin'); toast(_t`传送能量 ${state.teleEnergy}/${MAX_TELE}`);
     } else if (def.ref === 'booster') { state.boost += 3; takeOne(it); cue('scan'); toast(_t`接下来 ${state.boost} 次扫描加大最高品质的机会`); }
     saveState(); updateHUD(); renderBag();
   }
@@ -3052,8 +3056,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const boxGold = state.boxGold || 0;
     if (!all.length && !boxGold) { toast(_t('收纳箱是空的')); return; }
     if (!boxGold && all.every(it => boxDef(it.id).kind === 'sup')) { toast(_t('补给留在收纳箱里，不会传送')); return; }
-    if (state.energy < D.BOX_TELEPORT_COST) { toast(_t`能源不足（传送需 ${D.BOX_TELEPORT_COST} 能源）`); return; }
-    state.energy -= D.BOX_TELEPORT_COST;
+    if (state.teleEnergy < D.BOX_TELEPORT_COST) { toast(_t`传送能量不足（需 ${D.BOX_TELEPORT_COST}）。制作能量罐，或返航后补满`); return; }
+    state.teleEnergy -= D.BOX_TELEPORT_COST;
     let total = 0;
     const kept = [];
     for (const it of all) {
@@ -3070,7 +3074,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const waiting = state.staging; state.staging = [];
     waiting.forEach(st => addLoot(st.id, st.count));
     saveState(); updateHUD(); if (openWindow === 'bag') renderBag();
-    toast(_t`已传送 ${total} 份素材${boxGold ? _t`与 ${boxGold} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 能源）`);
+    toast(_t`已传送 ${total} 份素材${boxGold ? _t`与 ${boxGold} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 传送能量）`);
   };
   // Second tap confirms. A native confirm() would freeze the live camera behind this panel.
   let clearArmed = 0;
@@ -5585,9 +5589,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Global Timers & HUD ----
   function updateHUD() {
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
-    for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
+    for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.teleEnergy < D.BOX_TELEPORT_COST);
+    $('teleBadge').textContent = $('teleBagNum').textContent = `${state.teleEnergy}/${MAX_TELE}`;
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
+    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 消耗 ${CRUISE_DEPART_COST} 出发能量<br><small>现有 ${state.energy}/${MAX_ENERGY}，随时间恢复</small>`;
+    if ($('btnDepartCruise')) $('btnDepartCruise').disabled = state.energy < CRUISE_DEPART_COST;
     $('goldTop').textContent = state.gold >= 1e7 ? Math.floor(state.gold / 1e5) / 10 + 'M' : `${state.gold}`;   // eight digits would push the energy to a second row
     if ($('repTop')) $('repTop').textContent = `${state.rep}`;
     $('specialScans').hidden = state.exploreLv < 3;
@@ -6291,8 +6298,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dock = $('cruiseDock');
       if (dock) {
         dock.hidden = !!state.cruiseActive;
-        if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').textContent = _t`⚡ 出发消耗：${CRUISE_DEPART_COST} 能源（当前 ${state.energy}/${MAX_ENERGY}）`;
-        if ($('btnDepartCruise')) $('btnDepartCruise').disabled = state.energy < CRUISE_DEPART_COST;
+        updateHUD();
       }
       if ($('btnReturnCruise')) $('btnReturnCruise').hidden = !state.cruiseActive;
       setScanPadVisible(!!state.cruiseActive);
@@ -6370,7 +6376,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
-    if (state.energy < CRUISE_DEPART_COST) { toast(_t`能源不足（出发巡航需 ${CRUISE_DEPART_COST} 能源）`); return; }
+    if (state.energy < CRUISE_DEPART_COST) { toast(_t`出发能量不足（需 ${CRUISE_DEPART_COST}），会随时间恢复`); return; }
     state.energy -= CRUISE_DEPART_COST;
     state.cruiseActive = true;
     saveState(); updateHUD();
@@ -6388,12 +6394,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true;
     // Whatever was going on out there ends with the cruise: an attack, a capture, a card.
     state.cruiseActive = false;
+    state.teleEnergy = MAX_TELE;
     state.ambush = null;
     burstTap = null;
     restoreExploration();
     saveState(); updateHUD();
     setMainMode('rest');
-    toast(_t('已返航回餐厅，未传送的收纳箱物资已清空。'));
+    toast(_t('已返航回餐厅，未传送的收纳箱物资已清空，传送能量已补满。'));
   }
   if ($('btnReturnCruise')) $('btnReturnCruise').onclick = () => {
     if (adventure.busy()) { toast(_t('先打完这一场')); return; }
@@ -6506,7 +6513,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return _t('金币 +10,000，现有 ') + state.gold;
       });
       bind('gmEnergy', () => {
-        state.energy = MAX_ENERGY;
+        state.energy = MAX_ENERGY; state.teleEnergy = MAX_TELE;
         state.regenLeft = REGEN_SEC;
         return _t('能量已补满');
       });

@@ -221,11 +221,11 @@ console.log('Special fees and defeat losses passed');
   assert(t.staging.length>0);assert.equal(opened,1);
   b.game.renderBag();assert(b.get('stagingArea').innerHTML.includes('收纳箱满了'));
   for(const it of t.staging) assert(b.get('stagingArea').innerHTML.includes(b.game.silhouetteHtml(it.shape)));
-  const energy=t.energy=12,before=b.get('stageBox').innerHTML;
+  const energy=t.teleEnergy=12,before=b.get('stageBox').innerHTML;
   b.get('mainScanPad').onclick();                                    // blocked until the player decides
   assert.equal(opened,2);assert.equal(b.get('stageBox').innerHTML,before);
   t.vault={};b.get('btnTeleBox').onclick();
-  assert.equal(t.energy,energy-b.D.BOX_TELEPORT_COST);assert.equal(t.vault.rust_nail,72*b.D.getStackCap('rust_nail'));
+  assert.equal(t.teleEnergy,energy-b.D.BOX_TELEPORT_COST);assert.equal(t.vault.rust_nail,72*b.D.getStackCap('rust_nail'));
   assert.equal(t.staging.length,0);assert(t.boxes[0].length>0);
   t.boxes=[fill(8)];b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,72);
   b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,0);
@@ -303,9 +303,9 @@ console.log('Special fees and defeat losses passed');
   const plan=t.boxes[0].find(x=>x.id==='plan:f_jukebox'),table=t.boxes[0].find(x=>x.id==='furn:f_crate_table');assert.equal(plan.shape.length,1);assert.equal(table.shape.length,4);
   G.useGoods(plan,b.D.goodsDef(plan.id));assert.equal(t.plans.join(),'f_jukebox');assert(!t.boxes[0].includes(plan));
   assert(G.fieldRecipes().some(r=>r.key==='furn:f_jukebox'),'a learned blueprint is a field recipe');
-  const inv=t.furnitureInv.f_crate_table||0;t.energy=12;b.get('btnTeleBox').onclick();
+  const inv=t.furnitureInv.f_crate_table||0;t.teleEnergy=12;b.get('btnTeleBox').onclick();
   assert.equal(t.furnitureInv.f_crate_table,inv+1);assert.equal(t.boxes[0].map(x=>x.id).join(),'sup:energy');
-  t.energy=3;G.useGoods(t.boxes[0][0],b.D.goodsDef('sup:energy'));assert.equal(t.energy,8);assert.equal(t.boxes[0].length,0);
+  t.teleEnergy=3;t.energy=2;G.useGoods(t.boxes[0][0],b.D.goodsDef('sup:energy'));assert.equal(t.teleEnergy,8);assert.equal(t.energy,2,'a can gives no departure energy');assert.equal(t.boxes[0].length,0);
   // A trader met in a rift puts what is bought into the box; the diner trader still sends it to the warehouse.
   t.gold=1e5;t.boxes=[[]];G.openMerchant({merchantType:b.D.MERCHANT_TYPES[0],merchantLv:1},0,'rift');const m=G.merchant,first=m.offer[0];
   const v0=t.vault[first.id]||0;let buy=null;b.get('merchantBody').querySelectorAll=sel=>sel==='[data-mbuy]'?[{dataset:{mbuy:'0',qty:'1'},set onclick(f){buy=f}}]:[];G.openMerchant({merchantType:b.D.MERCHANT_TYPES[0],merchantLv:1},0,'rift');
