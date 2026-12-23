@@ -225,7 +225,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const areaLabel = f => f.id.startsWith('o_') ? _t('仅室外') : f.outdoor ? _t('室内外皆可') : _t('仅室内');
   const outdoorIcons = { f_counter: 0, o_lantern: 6, o_planter: 8, o_holo: 12 };
   const furnitureIcon = f => f?.pair != null
-    ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% 800%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / 7}%"></span>`
+    ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
     : f && f.id in outdoorIcons
       ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
       : artIcon(D.FURNITURE.indexOf(f), true);
@@ -596,7 +596,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const item = D.ITEMS[d.id];
       const drop = document.createElement('strong');
       drop.style.color = D.TIERS[d.tier].color;
-      drop.textContent = item.ico + ' ' + D.TIERS[d.tier].name + ' · ' + item.name + ' ×' + d.qty;
+      drop.innerHTML = itemIco(item) + ' ' + D.TIERS[d.tier].name + ' · ' + item.name + ' ×' + d.qty;
       const dest = document.createElement('span');
       dest.textContent = d.result.text;
       card.appendChild(drop);
@@ -1679,7 +1679,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ${foundUR ? _t`<div class="ur-banner">🌟 宝箱发现传说 UR 菜谱：${foundUR.name}</div>` : ''}
         ${drops.map(d => {
           const def = D.ITEMS[d.id];
-          return `<div class="loot-row"><div class="ico">${def.ico}</div><div class="info"><b>${D.TIERS[d.tier].name} · ${def.name} ×${d.qty}</b><div class="sub">${d.res.text}</div></div></div>`;
+          return `<div class="loot-row"><div class="ico">${itemIco(def)}</div><div class="info"><b>${D.TIERS[d.tier].name} · ${def.name} ×${d.qty}</b><div class="sub">${d.res.text}</div></div></div>`;
         }).join('')}
         ${furnDrop ? `<div class="loot-row"><div class="ico">${furnDrop.plan ? '📜' : furnitureIcon(furnDrop.f)}</div><div class="info"><b>${furnDrop.plan ? _t`图纸：${furnDrop.f.name}` : _t`家具：${furnDrop.f.name}`} ×1</b><div class="sub">${furnDrop.res.text}${furnDrop.plan ? _t(' · 学会后只用材料就能做') : ''}</div></div></div>` : ''}
         <div class="loot-actions">
@@ -2877,14 +2877,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         ${foundUR ? _t`<div class="ur-banner">🌟 领悟传说 UR 菜谱：${foundUR.name}</div>` : ''}
         <div class="loot-row">
-          <div class="ico">${def.ico}</div>
+          <div class="ico">${itemIco(def)}</div>
           <div class="info">
             <b>${def.name} ×${mainQty}</b>
             <div class="sub">${def.shape.length}格 · 上限${D.getStackCap(target.itemId)}/叠 · ${r1.text}</div>
           </div>
         </div>
         <div class="loot-row">
-          <div class="ico">${bonusDef.ico}</div>
+          <div class="ico">${itemIco(bonusDef)}</div>
           <div class="info">
             <b>${bonusDef.isSeasoning ? _t('附带调味') : _t('附带杂物')}：${bonusDef.name} ×${bonusQty}</b>
             <div class="sub">${_t`${bonusDef.shape.length}格 · 上限${D.getStackCap(bonusId)}/叠`} · ${r2.text}</div>
@@ -2980,7 +2980,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const can1 = m.stock > 0 && state.gold >= m.price;
         return _t`
           <div class="card-row">
-            <div class="rec-ico">${def.ico}</div>
+            <div class="rec-ico">${itemIco(def)}</div>
             <div class="rec-info">
               <div class="rec-title" style="color:${ti.color}">${def.name} <span style="font-size:12px;color:var(--muted);">(${ti.name})</span></div>
               <div class="rec-desc">单价 ${COIN}${D.money(m.price)} · 余量 ${m.stock}</div>
@@ -3035,7 +3035,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const isSpec = type.specialty === 'all' || def.cat === type.specialty;
         return _t`
           <div class="card-row">
-            <div class="rec-ico">${def.ico}</div>
+            <div class="rec-ico">${itemIco(def)}</div>
             <div class="rec-info">
               <div class="rec-title">${def.name} ×${cnt}</div>
               <div class="rec-desc">收购价 ${COIN}${sellPrice}/个 ${isSpec ? _t('<b style="color:var(--amber);">[高价专收]</b>') : ''}</div>
@@ -3187,7 +3187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_potted_moss: [14, 3, 86, 97], f_water_fountain: [14, 3, 85, 97], f_holo_menu: [26, 42, 73, 99], f_carpet_rug: [3, 28, 96, 76], f_gas_range: [23, 32, 77, 99], f_reactor_oven: [23, 32, 77, 99], f_neon_sign: [27, 15, 72, 99],
     f_rust_cat: [29, 43, 71, 99], f_jukebox: [25, 21, 75, 99], f_fridge_display: [27, 24, 73, 99], f_aquarium: [20, 19, 80, 98], f_trophy_shelf: [23, 26, 77, 99], f_coffee: [25, 25, 75, 99], f_cactus: [28, 31, 72, 99] };
   function furnPicHtml(id, w, h, unit) {
-    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, n = paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? 8 : 4;
+    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, n = paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? D.PAIR_ROWS : 4;
     const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), sx = Math.min(w * .94 / (r - l), k * 1.22), sy = Math.min(h * .94 / (b - t), k * 1.22), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
     return `<span class="item-pic furn" style="--u:${unit};width:${u(sx * (r - l))};height:${u(sy * (b - t))};background-image:url('./art/${paired ? 'details.webp' : 'furn-icons.png'}');background-size:${u(cols * sx)} ${u(rows * sy)};background-position:${u(-(n % cols + l) * sx)} ${u(-(Math.floor(n / cols) + t) * sy)}" aria-hidden="true"></span>`;
   }
@@ -3196,6 +3196,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const [, , w, h] = D.PACK.places[def?.pic] || [0, 0, 2, 2];
     return `<span class="item-art">${picHtml(def?.pic, `${1 / Math.max(w, h)}em`)}</span>`;
   }
+  // Everything in the storage box looks the same wherever it is named: this picture, never the emoji.
+  const itemIco = def => def?.kind === 'furn' ? furnitureIcon(D.FURNITURE.find(f => f.id === def.ref)) : def?.pic ? itemArtHtml(def) : def?.kind === 'plan' ? itemArtHtml({ pic: D.PACK.goods.plan }) : def?.kind === 'sup' ? itemArtHtml({ pic: D.PACK.goods.supply }) : def?.ico || '';
 
   const cell = n => `calc(var(--cell) * ${n})`;
   // The picture of a thing on the cells it takes, turned with it.
@@ -3554,7 +3556,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const can = !owned && hasMat && hasGold;
       const costTxt = Object.entries(u.cost).map(([k, n]) => {
         const have = state.vault[k] || 0;
-        return `<span style="color:${have>=n?'#9ef0aa':'#ff9da8'}">${D.ITEMS[k].ico}${D.ITEMS[k].name} ${have}/${n}</span>`;
+        return `<span style="color:${have>=n?'#9ef0aa':'#ff9da8'}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name} ${have}/${n}</span>`;
       }).join(' · ');
       const goldTxt = u.goldCost ? ` <span style="color:${hasGold?'#ffe2ad':'#ff9da8'}">${COIN}${D.money(u.goldCost)}</span>` : '';
       const row = document.createElement('div');
@@ -3727,12 +3729,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Seasonings only lend flavour, so they stand apart in a short list of their own.
   function spiceChip(it, i) {
     const def = D.ITEMS[it.id], [cls, word] = doneness(it);
-    return `<div class="spice-chip${it.raw ? ' raw' : ''}" data-pot="${i}"><span class="pot-name">${def.ico} ${def.name}${it.n > 1 ? ' ×' + it.n : ''}</span><span class="tags">${D.tasteOf(it.id).flav ? tag(tasteWords(D.tasteOf(it.id).flav, D.FLAVORS), 'flav') : ''}${traitTags(it.id)}</span><b class="pot-state ${cls}">${word}</b>${it.raw ? `<button class="pot-out" data-out="${it.id}" aria-label="${_t('拿出来')}">✕</button>` : ''}</div>`;
+    return `<div class="spice-chip${it.raw ? ' raw' : ''}" data-pot="${i}"><span class="pot-name">${itemIco(def)} ${def.name}${it.n > 1 ? ' ×' + it.n : ''}</span><span class="tags">${D.tasteOf(it.id).flav ? tag(tasteWords(D.tasteOf(it.id).flav, D.FLAVORS), 'flav') : ''}${traitTags(it.id)}</span><b class="pot-state ${cls}">${word}</b>${it.raw ? `<button class="pot-out" data-out="${it.id}" aria-label="${_t('拿出来')}">✕</button>` : ''}</div>`;
   }
   function potRow(it, i, next, air) {
     const def = D.ITEMS[it.id], [cls, word] = doneness(it);
     return `<div class="pot-row${it.raw ? ' raw' : ''}" data-pot="${i}">
-      <span class="pot-name">${def.ico} ${def.name}${it.n > 1 ? ' ×' + it.n : ''}</span><span class="pot-char">${charText(it)}</span><b class="pot-state ${cls}">${word}</b>
+      <span class="pot-name">${itemIco(def)} ${def.name}${it.n > 1 ? ' ×' + it.n : ''}</span><span class="pot-char">${charText(it)}</span><b class="pot-state ${cls}">${word}</b>
       ${it.raw ? `<button class="pot-out" data-out="${it.id}" aria-label="${_t('拿出来')}">✕</button>` : ''}
       <div class="tags">${likeTags(it, air)}</div>
       <div class="pot-bar">${next ? `<i class="ghost" style="left:${potSpot(next, next.h)}%"></i>` : ''}<i class="now" style="left:${potSpot(it, it.h)}%"></i></div>
@@ -3821,7 +3823,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     root.innerHTML = `<div class="filter-bar" id="labFilter"></div>
       <div class="lab-pool">${pool.map(id => {
         const def = D.ITEMS[id], n = rawOf(id)?.n || 0;
-        return `<div class="pick-card${n ? ' on' : ''}" style="--fc:${D.TIERS[def.tier].color}"><button class="pick-add" data-pick="${id}"><b>${def.ico} ${def.name}</b><em data-left="${id}">${_t`余 ${labStock(id)}`}</em>${pickTags(id, likes)}</button>${n ? `<button class="pick-less" data-less="${id}" aria-label="${_t('少放一份')}">− ${n}</button>` : ''}</div>`;
+        return `<div class="pick-card${n ? ' on' : ''}" style="--fc:${D.TIERS[def.tier].color}"><button class="pick-add" data-pick="${id}"><b>${itemIco(def)} ${def.name}</b><em data-left="${id}">${_t`余 ${labStock(id)}`}</em>${pickTags(id, likes)}</button>${n ? `<button class="pick-less" data-less="${id}" aria-label="${_t('少放一份')}">− ${n}</button>` : ''}</div>`;
       }).join('') || `<div class="filter-note">${_t('没有符合筛选的素材')}</div>`}</div>
       <div class="lab-dock"><button class="heat-btn" id="btnPickDone">${_t('放好了')}<small>${roomNote()}</small></button></div>`;
     renderFilter($('labFilter'), labFilter, () => { renderLab(); pageTop($('tabMenu')); });
@@ -3874,12 +3876,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!own.length) own.push('cracked_bowl');
     if (!own.includes(d.vessel)) d.vessel = own[0];
     root.innerHTML = `
-      <div class="lab-box"><div class="lab-facts">${stepsHtml(d)}</div><div class="lab-steps">${d.pot.map(it => `${D.ITEMS[it.id].ico}${D.ITEMS[it.id].name}×${it.n}`).join(_t('、'))}</div></div>
+      <div class="lab-box"><div class="lab-facts">${stepsHtml(d)}</div><div class="lab-steps">${d.pot.map(it => `${itemIco(D.ITEMS[it.id])}${D.ITEMS[it.id].name}×${it.n}`).join(_t('、'))}</div></div>
       <div class="lab-box">
         <div class="sub-head" style="margin-top:0;">${_t('菜名')}</div>
         <input class="lab-input" id="dishNameInput" maxlength="24" placeholder="${autoName(d)}" value="${d.name}" />
         <div class="sub-head">${_t('器皿（不消耗）')}</div>
-        <div class="chip-pool" id="vesselPool">${own.map(k => `<button class="mat-chip ${d.vessel === k ? 'sel' : ''}" data-vid="${k}">${D.ITEMS[k].ico}${D.ITEMS[k].name}</button>`).join('')}</div>
+        <div class="chip-pool" id="vesselPool">${own.map(k => `<button class="mat-chip ${d.vessel === k ? 'sel' : ''}" data-vid="${k}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}</button>`).join('')}</div>
         ${wet && !D.ITEMS[d.vessel].holdsLiquid ? `<div class="lab-tip">⚠️ ${_t('这个器皿装不住汤，会变成干菜。')}</div>` : ''}
       </div>
       <div class="lab-dock"><div class="lab-keys"><button class="heat-btn back" id="btnServeBack">${_t('再加工')}</button><button class="heat-btn serve" id="btnServeDish">🍽️ ${_t('出菜，收进菜单')}</button></div></div>`;
@@ -3921,7 +3923,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           ${fit.secret ? row('✨', _t`其中 ${fit.secret} 处合适是图鉴没写的`) : ''}
           ${row(_t('卖价：'), `${priceOf(dish)} ${COIN}`)}
           ${row(_t('做法：'), dish.methods.map(id => D.LAB_METHODS[id].name).join(' › ') + _t`（需厨艺 Lv.${dish.reqLevel}）`)}
-          ${row(_t('每份用料：'), Object.entries(dish.materials).map(([k, n]) => `${D.ITEMS[k].ico}${D.ITEMS[k].name}×${n}`).join(_t('、')))}
+          ${row(_t('每份用料：'), Object.entries(dish.materials).map(([k, n]) => `${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}`).join(_t('、')))}
           ${row(_t('器皿：'), dish.vesselName + (dish.isLiquid ? _t('（汤菜）') : _t('（干菜）')))}
         </div>
         ${lacks.length ? `<div class="lab-tip">⚠️ ${_t`开卖前要摆放：${lacks.join(_t('；'))}`}</div>` : ''}
@@ -5064,7 +5066,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const methods = dishMethods(d), missing = missingStations(methods);
           const stages = kitchenPlan(methods, lb);
           const dishMax = D.getDishMaxPrice(d), limit = D.getPriceLimit(d, state.rep), price = priceOf(d);
-          const mats = Object.entries(d.materials || {}).map(([k, n]) => _t`${D.ITEMS[k].ico}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
+          const mats = Object.entries(d.materials || {}).map(([k, n]) => _t`${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
           return _t`
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
@@ -5237,7 +5239,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div style="font-size:12px;color:var(--muted);line-height:1.5;">只订「菜单定价」里打勾的菜，快要不赚钱时就停。客人常等不到菜就走时，也会少订，免得浪费。本小时已花 ${COIN}${D.money(m.orderSpent)}</div>
         </div>` : '')
       + `<div class="card-list">${ids.map(id => { const def = D.ITEMS[id], ti = D.TIERS[def.tier], n = orderedOf(id);
-        return `<div class="card-row"><div class="rec-ico">${def.ico}</div><div class="rec-info"><div class="rec-title" style="color:${ti.color}">${def.name}</div>
+        return `<div class="card-row"><div class="rec-ico">${itemIco(def)}</div><div class="rec-info"><div class="rec-title" style="color:${ti.color}">${def.name}</div>
           <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
           <div class="order-keys">${key(id, 1)}${key(id, O.lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`;
     if ($('btnChefOrder')) $('btnChefOrder').onclick = () => { m.chefOrder = !chefOrders(); saveState(); renderMaterialMarket(); };
@@ -5297,7 +5299,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const needBadge = neededSet.has(m.id) ? _t`<span style="font-size:11px;color:#9ef0aa;margin-left:4px;">📋 菜谱需要</span>` : '';
       return _t`
         <div class="card-row">
-          <div class="rec-ico">${def.ico}</div>
+          <div class="rec-ico">${itemIco(def)}</div>
           <div class="rec-info">
             <div class="rec-title" style="color:${ti.color}">${def.name} <span style="font-size:12px;color:var(--muted);">(${ti.name})</span>${needBadge}</div>
             <div class="rec-desc">单价 ${COIN}${D.money(m.price)} · 余量 ${m.stock}/${m.maxStock} · 仓库余 ${inVault}</div>
@@ -5386,7 +5388,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Entry: { id, ico, name, sec: section, tier, known: false hides the name, have: in stock or owned, note: corner text, about: () => lines }
   const catName = cat => FILTER_CATS.find(x => x[0] === cat)?.[1] || '';
   const codexItems = want => Object.entries(D.ITEMS).filter(([, it]) => (it.cat === 'junk') === want).map(([id, it]) => ({
-    id, ico: it.ico, name: it.name, sec: catName(it.cat), tier: it.tier, known: state.discoveredItems.includes(id) || state.vault[id] > 0, have: state.vault[id] || 0,
+    id, ico: itemIco(it), name: it.name, sec: catName(it.cat), tier: it.tier, known: state.discoveredItems.includes(id) || state.vault[id] > 0, have: state.vault[id] || 0,
     tag: D.isVessel(id) ? '🍽️' : '', about: () => itemAbout(id), hint: _t('探索、培育、交换订单或食材市场都可能遇到。')
   }));
   // Suggested seasoning and cooking. Better food has more suitable ways, and some are always kept back.
@@ -5409,7 +5411,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       furniture.length && _t('🪑 制作家具要用：') + furniture.join(_t('、')),
       dishes.length && _t('🍲 菜谱要用：') + dishes.slice(0, 6).join(_t('、')) + (dishes.length > 6 ? ' …' : '')];
   }
-  const partList = cost => Object.entries(cost || {}).map(([id, n]) => `${D.ITEMS[id].ico}${D.ITEMS[id].name}×${n}`).join(_t('、'));
+  const partList = cost => Object.entries(cost || {}).map(([id, n]) => `${itemIco(D.ITEMS[id])}${D.ITEMS[id].name}×${n}`).join(_t('、'));
   const dishStars = d => `🍊${d.edibleStars} 💀${d.darkStars}`;
   function codexRecipes() {
     const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: '🍲', name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
@@ -6199,6 +6201,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Direct encounters (adventure.js). The AR state is set aside during a fight and put back afterwards.
   const adventure = window.RIFT_ADVENTURE.create({
+    itemIco,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => {
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
@@ -6269,7 +6272,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const batchMs = p => p.ms || D.growPlan(p.id).minutes * 60000;
   const growMs = plan => Math.round(plan.minutes * (plan.quick ? 1 : farmLevel().speed) * 60000);
   const mins = ms => ms < 60000 ? _t`${Math.round(ms / 1000)} 秒` : ms < 3600000 ? _t`${Number((ms / 60000).toFixed(1))} 分钟` : _t`${Number((ms / 3600000).toFixed(1))} 小时`;
-  const itemList = o => Object.entries(o).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、'));
+  const itemList = o => Object.entries(o).map(([id, n]) => itemIco(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、'));
   const stockHas = o => Object.entries(o).every(([id, n]) => (state.vault[id] || 0) >= n);
   const canPay = x => state.gold >= (x.gold || 0) && stockHas(x.cost);
   function payParts(x) {
@@ -6277,7 +6280,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const [id, n] of Object.entries(x.cost)) state.vault[id] -= n;
   }
   const partChips = x => '<div class="farm-parts">' + (x.gold ? `<span class="${state.gold >= x.gold ? '' : 'short'}">${COIN} ${D.money(x.gold)}</span>` : '') +
-    Object.entries(x.cost).map(([id, n]) => `<span class="${(state.vault[id] || 0) >= n ? '' : 'short'}">${D.ITEMS[id].ico} ${D.ITEMS[id].name} ${state.vault[id] || 0}/${n}</span>`).join('') + '</div>';
+    Object.entries(x.cost).map(([id, n]) => `<span class="${(state.vault[id] || 0) >= n ? '' : 'short'}">${itemIco(D.ITEMS[id])} ${D.ITEMS[id].name} ${state.vault[id] || 0}/${n}</span>`).join('') + '</div>';
 
   // ---- Starting and finishing batches
   // Anything a dish on the menu needs is left for the kitchen.
@@ -6511,7 +6514,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const [id, n] of Object.entries(o.ask)) state.vault[id] -= n;
     for (const [id, n] of Object.entries(o.get)) deliver(id, n);
     o.done = true;
-    toast(itemList(o.get) + ' · ' + _t('已入库')); cue('loot');
+    toast(Object.entries(o.get).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、')) + ' · ' + _t('已入库')); cue('loot');
     farmChanged();
   }
   function changeSwap(i) {
@@ -6626,13 +6629,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const p = plots[i], el = $('batch' + i);
       if (!el) continue;
       if (growthCell(p) !== Number(el.dataset.cell) || (p.end > 0 && p.end <= Date.now()) !== (el.dataset.ripe === '1') || el.dataset.item !== p.id) return redraw();
-      if (p.end) el.textContent = (p.auto ? '🤖' : '') + D.ITEMS[p.id].ico + ' ' + farmTime(p);
+      if (p.end) el.innerHTML = (p.auto ? '🤖' : '') + itemIco(D.ITEMS[p.id]) + ' ' + farmTime(p);
     }
     farmMakers().forEach((m, i) => {
       const el = $('mbatch' + i);
       if (!el || !m.end) return;
       if ((m.end <= Date.now()) !== (el.dataset.ripe === '1')) return redraw();
-      el.textContent = D.ITEMS[m.id].ico + ' ' + farmTime(m);
+      el.innerHTML = itemIco(D.ITEMS[m.id]) + ' ' + farmTime(m);
     });
   }
   const farmInventory = () => { const few = n => n > 9999 ? '9999+' : n; return _t`养料 ${few(spareFood().reduce((n, [, c]) => n + c, 0))}` + '  🔌 ' + few(state.vault.scrap_wire || 0); };
@@ -6749,7 +6752,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       body = '<p>' + _t`餐厅把上一小时因缺料丢掉的单列成材料，收获和加工完会自动送过去。送到没有报酬，但厨房不会再断货。<br>距离换新单：` + ' <b id="orderClock">' + formatMMSS(getMarketTimeLeft().leftSec) + '</b></p>' +
         (o ? orderGroups().map((g, k, all) => (g.name ? `<b class="order-dish">🍳 ${g.name}</b>` : '') + g.ids.map(id => {
           const left = orderLeft(id), way = onTheWay(id), it = D.ITEMS[id], shared = all.filter(x => x.ids.includes(id)).length;
-          return `<div class="farm-card order-row ${left ? '' : 'done'}" style="--tc:${D.TIERS[it.tier].color}"><b>${it.ico} ${it.name}</b><span>${o.got[id] || 0}/${o.need[id]}</span><small>${
+          return `<div class="farm-card order-row ${left ? '' : 'done'}" style="--tc:${D.TIERS[it.tier].color}"><b>${itemIco(it)} ${it.name}</b><span>${o.got[id] || 0}/${o.need[id]}</span><small>${
             !left ? _t('✓ 已送达') : way ? _t`正在做 ${way} 份` : D.growPlan(id) ? _t`仓库 ${state.vault[id] || 0}` : _t('不能培育，靠探索、市场或交换')}${shared > 1 ? ' · ' + _t`${shared} 道菜共用` : ''}</small>` +
             (left && D.growPlan(id) ? `<button class="pill-btn" id="order-${k}-${id}">${_t('去培育')}</button>` : '') + '</div>';
         }).join('')).join('') : '<p class="farm-found">' + _t('现在没有订单，厨房材料够用。') + '</p>');
@@ -6757,7 +6760,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       body = '<p>' + _t('用收成换不能培育的材料。每天补新单，没做的不会过期，不想做就换一张。点食材名字，直接去空地培育。') + '</p>' + (state.swaps?.list || []).map((x, i) => {
         const side = (o, need) => Object.entries(o).map(([id, n]) => {
           const grow = need && !x.done && D.growPlan(id), tag = grow ? 'button' : 'span';
-          return `<${tag} ${grow ? `id="ask-${i}-${id}"` : ''} class="${need && !x.done && (state.vault[id] || 0) < n ? 'short' : ''}">${D.ITEMS[id].ico} ${D.ITEMS[id].name} ${need && !x.done ? (state.vault[id] || 0) + '/' + n : '×' + n}${
+          return `<${tag} ${grow ? `id="ask-${i}-${id}"` : ''} class="${need && !x.done && (state.vault[id] || 0) < n ? 'short' : ''}">${itemIco(D.ITEMS[id])} ${D.ITEMS[id].name} ${need && !x.done ? (state.vault[id] || 0) + '/' + n : '×' + n}${
             !need && !x.done && !state.discoveredItems.includes(id) ? ' 🆕' : ''}${grow ? ' ›' : ''}</${tag}>`;
         }).join('');
         return `<div class="farm-card ${x.done ? 'done' : ''}"><small>${_t('交出')}</small><div class="farm-parts">${side(x.ask, true)}</div><small>${_t('换到')}</small><div class="farm-parts">${side(x.get)}</div>` +
@@ -6789,17 +6792,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('farmPlots').innerHTML = farmSpots().map((spot, j) => {
       const q = plots[j], ready = q?.end && q.end <= now, cell = growthCell(q), def = q && D.ITEMS[q.id];
       const label = q ? BEDS[D.growPlan(q.id).bed].label + (q.end ? ' ' + def.name : '') : _t('废墟');
-      const status = q ? (q.auto ? '🤖' : '') + (q.end ? def.ico + ' ' : '') + farmTime(q) : j === plots.length ? '🔧 ×' + farmCost(j) : '';
+      const status = q ? (q.auto ? '🤖' : '') + (q.end ? itemIco(def) + ' ' : '') + farmTime(q) : j === plots.length ? '🔧 ×' + farmCost(j) : '';
       const icon = j > plots.length && j === 4 ? '<span class="wreck"></span>' : cell > 8 ? `<span class="plot-art tank" style="background-position:${(cell - 9) * 50}% 0"></span>` :
         `<span class="plot-art" style="background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></span>`;
       const drawn = q && (q.id === 'blue_corn' || q.id === 'neon_eel' || cell > 2 && cell < 6), bears = q?.end && !drawn && (ready || cell > 8);
       return `<div class="farm-spot ${j > plots.length ? 'buried' : ''}" style="${at(spot)}"><button id="plot${j}" aria-label="${label} ${status}" class="plot ${q ? '' : 'rubble'} ${ready ? 'ripe' : q && !q.end ? 'fallow' : ''}">
-        ${icon}${bears ? `<span class="bears" aria-hidden="true">${`<i>${def.ico}</i>`.repeat(ready ? 3 : 1)}</span>` : ''}${q?.end && (cell > 8 || q.id === 'neon_eel') ? '<i class="bubbles"></i>' : ''}
+        ${icon}${bears ? `<span class="bears" aria-hidden="true">${`<i>${itemIco(def)}</i>`.repeat(ready ? 3 : 1)}</span>` : ''}${q?.end && (cell > 8 || q.id === 'neon_eel') ? '<i class="bubbles"></i>' : ''}
         <small id="batch${j}" data-cell="${cell}" data-item="${q?.id || ''}" data-ripe="${ready ? 1 : 0}">${status}</small></button></div>`;
     }).join('') + hallTop('make').map((y, h) => HALL_PROPS.map(([c, l, t]) => `<span class="farm-prop" style="${at([l, y + t])};${furnCell(c)}"></span>`).join('') + MAKER_SPOTS.map(([l, t], k) => {
-      const j = h * F.hallMakers + k, m = makers[j], ready = m.end && m.end <= now, status = m.end ? D.ITEMS[m.id].ico + ' ' + farmTime(m) : _t('待加工');
+      const j = h * F.hallMakers + k, m = makers[j], ready = m.end && m.end <= now, status = m.end ? itemIco(D.ITEMS[m.id]) + ' ' + farmTime(m) : _t('待加工');
       return `<div class="farm-spot maker" style="${at([l, y + t])}"><button id="make${j}" aria-label="${_t('加工机')} ${status}" class="plot ${ready ? 'ripe' : m.end ? 'busy' : 'fallow'}">
-        <span class="maker-art" style="${furnCell(MACHINES[j % MACHINES.length])}"></span>${m.end ? `<span class="puff" aria-hidden="true">${ready ? D.ITEMS[m.id].ico : '💨'}</span>` : ''}
+        <span class="maker-art" style="${furnCell(MACHINES[j % MACHINES.length])}"></span>${m.end ? `<span class="puff" aria-hidden="true">${ready ? itemIco(D.ITEMS[m.id]) : '💨'}</span>` : ''}
         <small id="mbatch${j}" data-ripe="${ready ? 1 : 0}">${status}</small></button></div>`;
     }).join('')).join('');
     $('farmBots').innerHTML = Array.from({ length: Math.max(1, state.farmHelpers || 0) }, (_, b) =>
@@ -6853,10 +6856,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // The picked row says what all its batches take together, in every plot.
       const { id, fresh } = row, { block, seed, parents, feed } = id === farmPick && total?.fits ? total : row;
       const it = D.ITEMS[id], plan = making ? D.makePlan(id) : D.growPlan(id);
-      const uses = making ? Object.entries(plan.needs).map(([k, n]) => `<span class="${(stock[k] || 0) < n ? 'lack' : ''}">${D.ITEMS[k].ico}${D.ITEMS[k].name} ${stock[k] || 0}/${n}</span>`).join(' · ') + (plan.lv > (state.farmLv || 1) ? ' · ' + block : '') :
+      const uses = making ? Object.entries(plan.needs).map(([k, n]) => `<span class="${(stock[k] || 0) < n ? 'lack' : ''}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name} ${stock[k] || 0}/${n}</span>`).join(' · ') + (plan.lv > (state.farmLv || 1) ? ' · ' + block : '') :
         block || [seed ? _t`样本 ×${seed}` : '', Object.keys(parents).length ? _t('引种：') + itemList(parents) : '', plan.feed ? _t('养料：') + itemList(feed) : _t('不用养料')].filter(Boolean).join(' · ');
       return `<button class="batch-choice ${id === farmPick ? 'picked' : ''}" id="grow-${id}" aria-pressed="${id === farmPick}" style="--tc:${D.TIERS[it.tier].color}" ${poor || block ? 'disabled' : ''}>
-        <span>${it.ico} ${it.name} ×${plan.count}</span><small>${mins(growMs(plan))}</small><b>${making ? _t('加工') : BEDS[plan.bed].action}</b><small class="farm-kitchen">${fresh ? _t('🆕 图鉴还没收录 · ') : ''}${cropKitchenNote(id)}</small><small class="farm-kitchen farm-uses">${uses}</small></button>`;
+        <span>${itemIco(it)} ${it.name} ×${plan.count}</span><small>${mins(growMs(plan))}</small><b>${making ? _t('加工') : BEDS[plan.bed].action}</b><small class="farm-kitchen">${fresh ? _t('🆕 图鉴还没收录 · ') : ''}${cropKitchenNote(id)}</small><small class="farm-kitchen farm-uses">${uses}</small></button>`;
     };
     const all = making ? MAKE_IDS : GROW_IDS;
     show('<div class="farm-head">' + closeKey() + '<b>' + (making ? _t('选择加工项目') : cost ? _t('修复并开工') + ' · 🔌 ×' + cost : _t('选择生产项目')) + '</b><p>' +

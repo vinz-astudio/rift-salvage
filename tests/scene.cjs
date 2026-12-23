@@ -213,7 +213,7 @@ if (require.main === module) (async () => {
   body.onpointerdown(finger({ clientX: 60, clientY: 700 })); body.onpointermove(finger({ clientX: 60, clientY: 660 })); r.wait(); body.onpointerup(finger({ clientX: 60, clientY: 660 })); assert.equal(r.state.layout.length, count - 1, 'scrolling the catalogue pulls nothing');
   r.state.gold = 0; assert(!r.craft(r.D.FURNITURE[0])); r.state.gold = 1e5; Object.keys(r.D.FURNITURE[0].craftCost).forEach(k => { r.state.vault[k] = 9; });
   const had = r.state.furnitureInv.f_scrap_table; assert(r.craft(r.D.FURNITURE[0])); assert.equal(r.state.furnitureInv.f_scrap_table, had + 1);
-  for (const [tab, n] of [['table', 4], ['stove', 3], ['decor', 21], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
+  for (const [tab, n] of [['table', 6], ['stove', 4], ['decor', 31], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
   press('btnBuildDone'); assert.equal(r.get('buildPanel').hidden, true);
 
   // The picture follows the shape of its space: no stretching, floor and road in view, taps still exact.
