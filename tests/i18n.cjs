@@ -58,10 +58,10 @@ assert.equal(boot({}, { browser: 'zh-CN' }).I.lang, 'zh', 'new player with a Chi
 assert.equal(boot({ rift_bistro_v7: '{}' }).I.lang, 'zh', 'a player with a save keeps Chinese');
 assert.equal(boot({ rift_bistro_v7: '{}', rift_lang_v1: 'en' }).I.lang, 'en', 'the stored choice wins');
 const zh = boot({ rift_lang_v1: 'zh' });
-assert.equal(zh.t('废土级'), '废土级');
+assert.equal(zh.t('I 级'), 'I 级');
 assert.equal(vm.runInContext('_t`营地科技升到 ${3} 级`', zh.ctx), '营地科技升到 3 级');
 const en = boot({ rift_lang_v1: 'en' });
-assert.equal(en.t('废土级'), EN['废土级']);
+assert.equal(en.t('I 级'), EN['I 级']);
 const tplKey = Object.keys(EN).find(k => k.includes('{1}') && !k.includes('<'));
 const parts = tplKey.split(/\{\d+\}/);
 en.ctx.parts = parts;

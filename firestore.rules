@@ -71,7 +71,7 @@ service cloud.firestore {
         && request.resource.data.medals is list && request.resource.data.medals.size() <= 3
         // codex: the number of entries in the game (tests/boards.cjs checks it). A new entry needs this file deployed first.
         && scoreOk('codex', 1, 474) && scoreOk('fame', 1, 1000000000) && scoreOk('fans', 1, 2000)
-        && scoreOk('boss', 30, 3600) && scoreOk('boss2', 36, 3600) && scoreOk('boss3', 42, 3600);
+        && scoreOk('boss', 5, 3600) && scoreOk('boss2', 5, 3600) && scoreOk('boss3', 5, 3600);
     }
     // Weekly events (events.js). A line can only be written during its week, Monday 00:00 UTC+8, with ten minutes for a fight that ends late,
     // and only to better it. The week number counts from Monday 5 January 1970.

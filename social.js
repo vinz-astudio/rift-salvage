@@ -259,17 +259,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // ---- Strolling ----
+  const strolled = new Set();                              // seen on this walk; nobody comes twice before everyone else had a turn
   let visiting = null, pool = [], visitSeats = [], visitPops = [], seatTimer = 0;
   async function stroll() {
     if (!signedIn()) { G.toast(_t('请先登录 Google 游戏账户')); return; }
     G.toast(_t('正在街上寻找营业中的餐厅…'));
     try {
+      const me = user().uid, fresh = l => l.filter(x => x.uid !== me && !strolled.has(x.uid));
+      pool = fresh(pool);
       if (!pool.length) {
-        const me = user().uid;
-        pool = (await api().recentShops(R.strollPool)).map(readShop).filter(x => x && x.uid !== me);
+        const from = Array.from({ length: 8 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
+        const all = (await api().randomShops(from, R.strollPool)).map(readShop).filter(x => x && x.uid !== me);
+        pool = fresh(all);
+        if (!pool.length) { strolled.clear(); pool = all.filter(x => x.uid !== visiting?.uid); }     // seen everyone: start over
+        if (!pool.length) pool = all;
       }
       if (!pool.length) { G.toast(_t('街上暂时没有其他玩家的餐厅')); return; }
-      const others = pool.filter(x => x.uid !== visiting?.uid), next = (others.length ? others : pool)[Math.floor(Math.random() * (others.length || pool.length))];
+      const next = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      strolled.add(next.uid);
       enter(next, true);
     } catch (err) { G.toast(_t('逛街失败：') + (err?.message || _t('请稍后重试'))); }
   }

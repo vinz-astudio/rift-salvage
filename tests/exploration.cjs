@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const noop = () => {};
 const db = {};
-function boot() {
+function boot(openings = false) {
   const elements = {};
   const get = id => elements[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop },
@@ -32,6 +32,7 @@ function boot() {
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
+    if (file === 'data' && !openings) Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0 });   // their own test is in v12.cjs
   }
   delete db.rift_tab_v1;   // these games share one save; the check for a second window is in cloud.cjs
   return { ...c.game, game:c.game, get, c, roll: n => vm.runInContext('Math.random = () => '+ n,c) };
@@ -132,7 +133,7 @@ const xp=s.exploreXp;
 s.arResonance=0;get('mainScanPad').onclick();roll(.46);g.enterRiftHole(g.holes[0].id);get('fight').onclick();
 g.quick();assert(s.ambush);
 g.win();
-assert(s.exploreXp >= xp + 9 && s.exploreXp <= xp + 30);
+assert(s.exploreXp >= xp + 9 && s.exploreXp <= xp + 45);
 assert.equal(s.ambush,null);
 assert(get('scanBar').hidden);
 get('btnConfirmLoot').onclick();
@@ -167,9 +168,9 @@ for (let level=1;level<=5;level++) {
       roll((lower+p/2)/100);g.hit();
       assert.equal(s.ambush,null);
       assert(s.exploreXp >= before + Math.round((10 + 2 * level) * 0.55));
-      assert(s.boxes[0].length >= 1 && s.boxes[0].length <=7);
+      assert(s.boxes[0].length >= 1 && s.boxes[0].length <=9);
       const item=s.boxes[0][0];
-      assert(item.count >= 1 && item.count <= 4);
+      assert(item.count >= 1 && item.count <= 9);
       assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
       assert.equal(D.ITEMS[item.id].tier,tier);
       assert(s.discoveredItems.includes(item.id));
@@ -372,7 +373,7 @@ s.boxes=[Array.from({length:72},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%8,y:Math.
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
 g.win();
-assert(s.staging.length >= 2 && s.staging.length <= 7);
+assert(s.staging.length >= 2 && s.staging.length <= 9);
 assert.equal(s.staging[0].id,'rift_steak');
 assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('放不下'));
 s.boxGold=0;for(const action of ['fight','flee']){
@@ -475,7 +476,7 @@ console.log('Last hit and miss hold their frame before settlement');
     t.get('stageBox').querySelector=()=>hint;
     t.c.signalFrame=feat;
     vm.runInContext('game.previewTest(signalFrame)',t.c);
-    assert(hint.innerHTML.includes('红 '+(tier===3?'0.2':'0.4')+'%'));
+    assert(hint.innerHTML.includes('V '+(tier===3?'0.2':'0.4')+'%'));
     t.roll(.997);
     t.runScan(1);
     assert(t.game.holes.every(x=>x.tierInfo.id===tier));

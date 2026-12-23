@@ -15,9 +15,9 @@
   --edible-orange: #ff922b;
   --dark-green: #3ee864;
   --r0: #9daab8;
-  --r1: #57d8dc;
-  --r2: #b08cff;
-  --r3: #ffb648;
+  --r1: #6fd07f;
+  --r2: #659aff;
+  --r3: #c080ff;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bot: env(safe-area-inset-bottom, 0px);
   --vw: 1vw; --vh: 1vh; --dvh: 1dvh; /* 1% of the page. Write calc(84 * var(--dvh)), not 84dvh: on a phone lying on its side the page is turned */
@@ -1472,7 +1472,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 
 /* Two routes, with a separate camera shortcut. */
 .mission-view { background:radial-gradient(ellipse at 95% 8%,#804e37,transparent 48%),#252331; }
-#missions { display:grid; gap:12px; }
+#missions { display:grid; grid-auto-rows:max-content; gap:12px; }
 #missions[hidden] { display:none; }
 #missions .route-card {
   position:relative; isolation:isolate; overflow:hidden; width:100%; display:flex; flex-direction:column;
@@ -1483,6 +1483,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 #missions .raid[data-boss="boss2"] { background:radial-gradient(circle at 82% 62%,#b9f5e6 0 19%,#3f9fa3 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#17324a,#276d80); border-color:#6ad6d0; }
 #missions .raid[data-boss="boss3"] { background:radial-gradient(circle at 82% 62%,#f0c6ff 0 19%,#9050b5 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#321a4d,#6b2f78); border-color:#d08cf0; }
 #missions .raid { min-height:max(192px,24 * var(--vh)); }
+.route-card.raid span:not(.game-sprite) { max-width:62%; }   /* the words end where the boss begins */
 .route-card.raid .bosses { transform:none; --icon:min(48 * var(--vw),225px); right:-2%; bottom:-3%; }
 .route-card.locked .game-sprite { filter:brightness(.12); opacity:.8; }
 .route-card.locked strong { background:#cfc3b4; padding-inline:14px; font-size:14px; }
@@ -1512,6 +1513,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .adv-card.settle > * { flex:none; }
 .adv-card.settle .adv-text { flex:0 1 auto; min-height:0; width:100%; overflow-y:auto; }
 .adv-card.settle .exp-actions { width:100%; }
+.adv-card.settle .loot-line { color:color-mix(in srgb,var(--q) 52%,#2b1a12); font-weight:700; }   /* quality colours stay readable on cream */
 /* Not ready yet: dimmed, with a bar that fills up until the button can be pressed. */
 .pill-btn.key-wait { position:relative; overflow:hidden; opacity:.6; cursor:wait; }
 .pill-btn.key-wait::after { content:''; position:absolute; left:0; right:0; bottom:0; height:6px; background:currentColor; transform-origin:left; animation:key-wait var(--wait,2s) linear both; }
@@ -1540,6 +1542,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .foe-corner.right .foe-icons { justify-content:flex-end; }
 .foe-icon-pill { display:inline-flex; align-items:center; gap:2px; padding:2px 7px; border-radius:999px; background:rgba(18,12,24,.82); border:1.5px solid rgba(255,255,255,.22); color:#fff5db; font-size:11px; font-weight:800; font-variant-numeric:tabular-nums; }
 .foe-icon-pill em { font-style:normal; }
+.foe-clock { padding:2px 9px; border-radius:999px; background:rgba(18,12,24,.86); border:1.5px solid rgba(255,214,140,.5); color:#ffe49e; font-size:14px; font-weight:900; line-height:1.2; font-variant-numeric:tabular-nums; }
+.foe-clock.late { background:#7a1c24; border-color:#ff8d7d; color:#fff; }
 /* Many at once: the signs and numbers only, so the list stays short. */
 .foe-icons:has(> :nth-child(4)) em { display:none; }
 .foe-icon-pill.is-buff { border-color:#5ce0c8; color:#c8fff4; }
@@ -1616,6 +1620,16 @@ html[lang="en"] .skill-one { flex-direction:column; align-items:inherit; gap:0; 
 .arena-keys .tap-pad input { touch-action:none; }
 .rushing :is(.cap-hand,#capArcEdge,#capArc,#capArcCandy,#capCore) { visibility:hidden; }
 .rushing::after { content:''; position:absolute; inset:0; border-radius:50%; background:conic-gradient(#ffdb5c var(--remaining,100%),#623136 0); mask:radial-gradient(transparent 47%,black 48% 65%,transparent 66%); }
+.ring-intro { position:absolute; inset:18%; z-index:4; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:50%; background:#1c1220; color:#ffe066; text-align:center; pointer-events:none; }
+.ring-intro[hidden] { display:none; }
+.ring-intro b { font-size:calc(var(--ring)*.27); line-height:1; font-weight:900; text-shadow:0 0 14px #ff9d3b; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); }
+.ring-intro b { margin-bottom:.08em; }
+.rushing .ring-intro b { font-size:calc(var(--ring)*.125); white-space:nowrap; }
+.ring-intro small { font-size:max(12px,calc(var(--ring)*.055)); font-weight:900; color:#fff5db; }
+.waiting .cap-hand { opacity:.55; }
+.capture-wrap:has(.waiting) .trigger-pad { filter:saturate(.45) brightness(.72); }
+@keyframes intro-pop { from { transform:scale(1.9); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .ring-intro b { animation:none; } }
 @container (max-height:560px) {
   .capture-wrap.arena { gap:3px; }
   .arena-keys .trigger-pad { min-height:50px; font-size:16px; line-height:1; } .arena-keys .trigger-pad small { margin-top:3px; font-size:11px; }
@@ -1625,6 +1639,9 @@ html[lang="en"] .skill-one { flex-direction:column; align-items:inherit; gap:0; 
   .foe-icons:has(> :nth-child(6)) { gap:3px 2px; } .foe-icons:has(> :nth-child(6)) .foe-icon-pill { padding:0 4px; gap:1px; font-size:10px; border-width:1px; }
   .arena-ring-deck { padding:12px 0; }
   .foe-icon-pill em { display:none; } .foe-icon-pill { padding:1px 6px; }
+  .foe-corner.right { flex-flow:row-reverse wrap; justify-content:flex-start; align-items:center; gap:3px; } .foe-corner.right .foe-icons { display:contents; }   /* clock and signs share the rows */
+  .foe-clock { font-size:13px; padding:1px 8px; }
+  .foe-corners:has(.right .foe-icons > :nth-child(6)) .left { flex:0 1 43%; } .foe-corners:has(.right .foe-icons > :nth-child(6)) .right { max-width:56%; }
   .arena-scene.giant .exp-icon { top:0; } .arena-scene.giant .exp-icon .game-sprite { --icon:min(54cqw,23cqh); }
   .skill-wing { padding:12px 5px 10px; } .skill-wing-card { gap:2px; } .skill-wing-card b { font-size:12px; } .skill-one > i { font-size:15px; } .skill-wing-card small { font-size:10px; gap:3px; }
   .skill-quad { grid-template-columns:repeat(2,16px); font-size:13px; gap:1px 2px; } .skill-quad .more { font-size:11px; }
@@ -1679,7 +1696,8 @@ html[lang="en"] .skill-one { flex-direction:column; align-items:inherit; gap:0; 
 .arena-meter strong,.arena-meter > .ring-banner { grid-area:4 / 1; }
 .arena-meter strong { min-height:3.4em; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; line-height:1.05; color:#ffe7b3; transition:transform .12s ease-out, color .15s ease; }
 .arena-meter strong .combo-main { font-size:1.45em; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
-.arena-meter strong .combo-lr { display:flex; gap:6px; font-size:11px; font-weight:900; font-variant-numeric:tabular-nums; }
+.arena-meter strong .combo-lr { display:flex; gap:5px; font-size:max(15px,calc(var(--ring)*.078)); line-height:1.1; font-weight:900; font-variant-numeric:tabular-nums; }
+.arena-meter strong .combo-lr.long { gap:3px; font-size:max(13px,calc(var(--ring)*.062)); letter-spacing:-.03em; }   /* three digits */
 .arena-meter .combo-lr i { font-style:normal; }
 .arena-meter strong .combo-lr .c-l { color:#9ff6ff; background:#124b5c; border:1px solid #3ce8ff88; padding:1px 6px; border-radius:999px; }
 .arena-meter strong .combo-lr .c-r { color:#ffd6c4; background:#5c2214; border:1px solid #ff784988; padding:1px 6px; border-radius:999px; }
@@ -1705,6 +1723,8 @@ html[lang="en"] .skill-one { flex-direction:column; align-items:inherit; gap:0; 
 .gear-drop-box b { color:var(--gc, #ffd166); font-size:13px; }
 .gear-drop-box small { color:#e2d2c0; }
 .rating-badge { display:inline-block; margin:4px 0 6px; padding:4px 12px; border-radius:999px; font-size:13px; font-weight:900; border:2px solid #af7142; }
+.rating-badge.grade-SSS { background:linear-gradient(100deg,#7a1d2c,#8a5a12 45%,#4a1c74); color:#fff6c9; border-color:#ffe066; box-shadow:0 0 12px #ffd16688; }
+.rating-tip { margin:-2px 0 6px; font-size:12px; opacity:.8; }
 .rating-badge.grade-SS { background:#3a144c; color:#ffe680; border-color:#e08aff; }
 .rating-badge.grade-S { background:#3c1f0e; color:#ffd875; border-color:#ffb347; }
 .rating-badge.grade-A { background:#13323e; color:#b8f4ff; border-color:#4dc8e8; }
@@ -1729,6 +1749,8 @@ html[lang="en"] .skill-one { flex-direction:column; align-items:inherit; gap:0; 
   /* A small ring: health, combo and bonus stay on the plate, clear of the health ring and the hit zones. */
   .center-hp { font-size:10px; letter-spacing:-.05em; word-spacing:-.15em; padding:0 3px; }
   .arena-meter strong[class] .combo-main, .arena-meter strong .combo-main { font-size:1.2em; letter-spacing:0; }
+  .arena-meter strong .combo-lr { font-size:14px; }
+  .arena-meter strong .combo-lr.long { font-size:12px; }
   .arena-meter strong .combo-sub { font-size:10px; letter-spacing:-.03em; padding:0 4px; }
 }
 

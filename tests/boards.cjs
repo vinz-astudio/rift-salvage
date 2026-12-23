@@ -45,7 +45,7 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
   html = await see('fame', true); assert.equal(names(html).length, 4);
 
   // Bosses: the fastest first, impossible times are not shown.
-  other('b1', { boss: 70, bossAt: 1 }); other('b2', { boss: 65.5, bossAt: 1 }); other('b3', { boss: 3, bossAt: 1 }); H.bossWon(s, 'boss', 3, 68.04);
+  other('b1', { boss: 70, bossAt: 1 }); other('b2', { boss: 65.5, bossAt: 1 }); other('b3', { boss: 3, bossAt: 1 }); H.bossWon(s, 'boss', 68.04);
   html = await see('boss', true, 'boss'); assert.deepEqual(names(html), ['1:店 b2', '2:废土店长', '3:店 b1']); assert(html.includes('再快 2.5 秒追上第 1 名'));
 
   // Outside the first 50 the server counts the place.

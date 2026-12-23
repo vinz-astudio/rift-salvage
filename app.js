@@ -521,8 +521,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function winAmbush(target, taps = 0) {
     const A = window.RIFT_ADVENTURE, b = target.battle, lv = state.ambush.level;
-    const elapsedSec = Math.max(.1, (Date.now() - (target.startedAt || Date.now())) / 1000);
-    const rating = A.rateBattle({ elapsedSec, maxCombo: b.maxCombo, hits: b.hits, level: lv, misses: b.misses, par: target.tInfo.par });
+    const elapsedSec = Math.max(.1, (target.battle?.spent || 0) / 1000);
+    const rating = A.rateBattle({ elapsedSec, maxCombo: b.maxCombo, hits: b.hits, level: lv, misses: b.misses, par: target.tInfo.par, flawless: !b.broken });
     const pays = A.fightXp(lv), xp = Math.max(2, Math.round(pays.explore * rating.mult));
     const dropCount = Math.max(1, Math.round(A.FIGHT_LOOT * rating.mult)) + A.tapBonus(taps);
     const picked = new Set();
@@ -578,15 +578,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const loss = fleeCost(enemy);
     const defeat = D.getDefeatLoss(event.level, state.rep);
     const { rewards, difficulty } = ambushProfile(event.level), ring = window.RIFT_ADVENTURE.ringFor(threatFoe(event.enemy), event.level);
-    const odds = rewards.probs.map((p,i) => i >= 3 && p ? ['','','',_t('金'),_t('红'),_t('紫')][i] + ' ' + p + '%' : '').filter(Boolean).join(' · ');
+    const odds = rewards.probs.map((p,i) => i >= 3 && p ? D.TIERS[i].tag + ' ' + p + '%' : '').filter(Boolean).join(' · ');
     $('stageBox').innerHTML = _t`
       <div class="exp-event">
         <div class="exp-alert">⚠ 遭遇袭击 · Lv.${event.level}</div>
         <div class="exp-icon ${event.elite ? 'apex' : ''}">${enemy.icon}</div>
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
-        <div>战利品 2–7 份 · 品质高一级 · 连点再加<br>${odds}</div>
+        <div>战利品 2–9 份 · 品质高一级 · 连点再加<br>${odds}</div>
         <div style="color:${difficulty.color}">${adventure.hardness(ring)} · 生命 ${ring.hp} · 装备和技能都有效</div>
-        <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 仅限收纳箱内的金币（最多 ${defeat.gold}）或 ${defeat.items} 份灰、青、蓝素材</div>
+        <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 仅限收纳箱内的金币（最多 ${defeat.gold}）或 ${defeat.items} 份 I 到 III 级素材</div>
         <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
     $('fight').onclick = () => {
@@ -1193,9 +1193,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const {live,bonus}=signal;
     const odds = lv => {
       const { probs, top } = scanOdds(lv, signal);
-      return `<div><small>Lv.${lv}</small><b style="color:${D.TIERS[top].color}">${[_t('灰'), _t('青'), _t('蓝'), _t('金'), _t('红'), _t('紫')][top]} ${Number(probs[top].toFixed(4))}%</b></div>`;
+      return `<div><small>Lv.${lv}</small><b style="color:${D.TIERS[top].color}">${D.TIERS[top].tag} ${Number(probs[top].toFixed(4))}%</b></div>`;
     };
-    const label = state.arResonance>=5 ? _t('共鸣 · 金以上 100%') : live ? _t('最高档 · 加成 +')+bonus+'%' : _t('最高档 · 模拟');
+    const label = state.arResonance>=5 ? _t('共鸣 · IV 级以上 100%') : live ? _t('最高档 · 加成 +')+bonus+'%' : _t('最高档 · 模拟');
     return '<small>'+label+'</small><div class="signal-odds">'+(level===3?[3,4,5]:[level]).map(odds).join('')+'</div>';
   }
 
@@ -1377,7 +1377,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const effOdds = odds;
     if (isOverdrive) {
       state.arResonance = 0;
-      toast(_t('⚡ 共鸣爆发！全部金级以上 · 仅选一个'));
+      toast(_t('⚡ 共鸣爆发！全部 IV 级以上 · 仅选一个'));
     } else {
       const gain = (isHotMatch || isNewScene) ? 2 : 1;
       state.arResonance = Math.min(5, (state.arResonance || 0) + gain);
@@ -1516,7 +1516,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ? _t`🧳 次元旅商 · <span style="color:${hole.color}">可直接交易补给或卖货</span>`
       : hole.portalType === 'ruin'
       ? _t`🏛️ 古代遗迹 · <span style="color:${hole.color}">多阶段巡行与首领挑战</span>`
-      : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? _t("共鸣 · 金级以上 · 仅选一洞") : _t("未知等级")}</span>`;
+      : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? _t("共鸣 · IV 级以上 · 仅选一洞") : _t("未知等级")}</span>`;
     box.innerHTML = _t`
       <div class="hole-readout" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
@@ -2027,7 +2027,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cb.innerHTML = rush
       ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
       : `<span class="combo-main">${zone === 'right' ? '' : dirMark}${capCombo > 0 ? '×' + capCombo : _t('连击 0')}${zone === 'right' ? dirMark : ''}</span>`
-      + `<span class="combo-lr"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
+      + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
     cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
     const outer = $('outerChargeRing');
@@ -2118,10 +2118,34 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
   }
+  // Every ring starts with a countdown, every burst of rapid taps with a short opening. Presses count for nothing until then.
+  function showIntro(big, small) {
+    const el = $('ringIntro');
+    if (!el) return;
+    el.innerHTML = big ? `<b>${big}</b><small>${small}</small>` : '';
+    el.hidden = !big;
+  }
+  function tickIntro(target, elapsed) {
+    target.intro -= Math.min(250, elapsed);                    // back from a locked phone: no second is skipped
+    const left = Math.ceil(target.intro / 1000);
+    if (target.intro > 0) {
+      if (left !== target.count) { target.count = left; showIntro(left, _t('准备')); cue('tap'); }
+      return;
+    }
+    showIntro(''); cue('upgrade');
+    $('captureRing').classList.remove('waiting');
+  }
+  function openRush(target) {
+    showIntro('');
+    $('captureRing').classList.remove('waiting');
+    for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('连点！');
+    $('capPaceTxt').textContent = _t('连点！');
+    cue('upgrade');
+  }
   // One frame loop owns the timer, including when a drawer pauses a rush.
   function beginRush(target, finish) {
     const duration = finish ? 1800 : 2200;
-    target.rush = { duration, left: duration, taps: 0, finish };
+    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush };
     $('captureRing').style.setProperty?.('--remaining', '100%');
     $('captureRing').classList.add('rushing');
     if (target.arena) {
@@ -2129,15 +2153,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('triggerPad').classList.remove('favored');
       $('rightPad').classList.remove('favored');
     }
-    $('triggerPad').textContent = _t('连点！');
-    if (target.arena) { $('rightPad').textContent = _t('连点！'); paintArena(); }
-    $('capPaceTxt').textContent = _t('连点！');
+    if (target.arena) paintArena();
     $('capPaceTxt').style.color = '#ffe066';
-    cue('upgrade');
+    if (!target.rush.intro) return openRush(target);
+    for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('准备连点');
+    $('capPaceTxt').textContent = _t('准备连点');
+    $('captureRing').classList.add('waiting');
+    showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : _t('成功！'), _t('准备连点'));
+    cue('loot');
   }
   function rushPress(target) {
     const r = target.rush;
-    if (r.left <= 0) return;
+    if (r.intro > 0 || r.left <= 0) return;
     r.taps++;
     let hitRes = { dealt: 0, crit: r.taps % 4 === 0 };
     if (target.arena && target.battle && !r.finish) {
@@ -2170,8 +2197,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (target.isChest) return winChest(target, taps);
     catchItem(target, taps);
   }
+  // The clock of a battle runs through hit stop and rapid taps, and rests while the fight is out of sight or an opening plays.
+  // A boss has to fall within the limit.
+  function tickLimit(target, elapsed) {
+    const { BOSS_LIMIT } = window.RIFT_ADVENTURE, b = target.battle;
+    if (b.hp <= 0) return false;
+    b.spent = (b.spent || 0) + elapsed;
+    if (!target.boss) return false;
+    const left = Math.max(0, Math.ceil(BOSS_LIMIT - b.spent / 1000));
+    if (left !== target.left) {
+      target.left = left;
+      const el = $('foeClock');
+      if (el) { el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); el.classList.toggle('late', left <= 20); }
+      if (left === 30) showRingBanner(_t('⏱ 还剩 30 秒'), '#ff7849');
+    }
+    if (left) return false;
+    b.timeUp = true;
+    target.finish(false);
+    return true;
+  }
   function tickRush(target, elapsed) {
     const r = target.rush;
+    if (r.intro > 0) { if ((r.intro -= Math.min(250, elapsed)) <= 0) openRush(target); return; }
     r.left -= elapsed;
     const tenth = Math.max(0, Math.ceil(r.left / 100));
     if (tenth !== r.tenth) {
@@ -2191,7 +2238,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintScore(); paintRing(); paintPace();
   }
   function pressCapture(right = false) {
-    if (mode !== 'capture' || capHoldUntil) return;
+    if (mode !== 'capture' || capHoldUntil || activeTarget.intro > 0) return;
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
   }
@@ -2226,7 +2273,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     perfect=true;
     mode = 'capture';
     setScanPadVisible(false);
-    target.startedAt = Date.now();
     activeTarget = target;
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     rollArcZone();
@@ -2266,6 +2312,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               <div class="foe-icons" id="foeBuffs"></div>
             </div>
             <div class="foe-corner right">
+              ${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}
               <div class="foe-icons" id="foeDebuffs"></div>
             </div>
           </div>
@@ -2278,7 +2325,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient><linearGradient id="wingFireL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff4bd" stop-opacity=".72"/><stop offset="58%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#ffe066" stop-opacity="0"/></linearGradient><linearGradient id="wingFireR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe066" stop-opacity="0"/><stop offset="42%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#fff4bd" stop-opacity=".72"/></linearGradient><linearGradient id="wingDivL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c8a06e" stop-opacity=".85"/><stop offset="70%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#8f6f52" stop-opacity="0"/></linearGradient><linearGradient id="wingDivR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8f6f52" stop-opacity="0"/><stop offset="30%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#c8a06e" stop-opacity=".85"/></linearGradient></defs><path d="M 0 4 Q 62 8 138 10 L 262 10 Q 338 8 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/><path id="wingGlow0" class="wing-quad" d="M 0 4 Q 62 8 138 10 L 140 104 L 0 104 Z" fill="url(#wingFireL)"/><path id="wingGlow1" class="wing-quad" d="M 262 10 Q 338 8 400 4 L 400 104 L 260 104 Z" fill="url(#wingFireR)"/><path id="wingGlow2" class="wing-quad" d="M 0 104 L 140 104 L 140 169 Q 75 168 0 176 Z" fill="url(#wingFireL)"/><path id="wingGlow3" class="wing-quad" d="M 260 104 L 400 104 L 400 176 Q 325 168 260 169 Z" fill="url(#wingFireR)"/><path d="M 0 4 Q 62 8 138 10 M 262 10 Q 338 8 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg><div class="skill-wings" id="capSkills"></div>
           <div class="ring-stage" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div><div class="enemy-hp-ring" id="enemyHpRing" aria-hidden="true"></div>${face}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         ${lines}
@@ -2289,7 +2336,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="capture-wrap calm" style="--rc:${t.color}">
         <div class="cap-stats" id="capName"><span>${what}</span></div>
         <div class="ring-stage" id="captureRing">${face}
-          <div class="ring-center">${thing}</div><div class="cap-progress" id="capHitsTxt"></div>${hands}
+          <div class="ring-center">${thing}</div><div class="cap-progress" id="capHitsTxt"></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
         </div>
         ${lines}
         ${target.battle ? '<div class="skill-row" id="capSkills"></div>' : ''}
@@ -2342,10 +2389,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     bindKey('triggerPad', false);
     if (target.arena) bindKey('rightPad', true);
 
+    target.intro = D.RING.ready; target.count = 0;
+    if (target.intro) { $('captureRing').classList.add('waiting'); tickIntro(target, 0); }
     let last = performance.now(), lastLaps = 0;
     function loop(now) {
       if (mode !== 'capture' || activeTarget !== target) return;
       if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open')) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
+      if (target.intro > 0) {
+        tickIntro(target, Math.max(0, now - last)); last = now;
+        capRaf = requestAnimationFrame(loop);
+        return;
+      }
+      if (target.battle && !(target.rush?.intro > 0) && tickLimit(target, Math.max(0, Math.min(250, now - last)))) return;
       if (target.rush) {
         tickRush(target, Math.max(0, now - last)); last = now;
         if (activeTarget === target) capRaf = requestAnimationFrame(loop);
@@ -2968,7 +3023,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const passes = (f, def, anyCat = false) => (anyCat || !f.cat || def.cat === f.cat) && (f.tier === '' || def.tier === f.tier);
   const filtering = f => f.cat !== '' || f.tier !== '';
   function renderFilter(root, f, redraw, note = '', cats = FILTER_CATS, tiered = true) {
-    const tiers = [['', _t('全部')], ...[_t('灰'), _t('青'), _t('蓝'), _t('金'), _t('红'), _t('紫')].map((name, i) => [i, name])];
+    const tiers = [['', _t('全部')], ...D.TIERS.map(t => [t.id, t.tag])];
     const row = (key, list) => `<div class="filter-row ${key}-row">${list.map(([v, name]) =>
       `<button class="${f[key] === v ? 'on' : ''}" aria-pressed="${f[key] === v}" data-fkey="${key}" data-fval="${v}"${key === 'tier' && v !== '' ? ` style="--fc:${D.TIERS[v].color}"` : ''}>${name}</button>`).join('')}</div>`;
     root.innerHTML = (cats.length ? row('cat', cats) : '') + (tiered ? row('tier', tiers) : '') + (note && `<div class="filter-note">${note}</div>`);
@@ -5028,7 +5083,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const key = (id, n) => { const cost = D.orderCost(id, orderedOf(id), n);
       return `<button class="pill-btn amber order-key" data-order-id="${id}" data-qty="${n}" ${state.gold >= cost ? '' : 'disabled'}><span>${_t`订 ${n}`}</span><span>${COIN}${D.money(cost)}</span></button>`; };
     pane.innerHTML = marketTabs() + _t`
-      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">见过的灰、青、蓝、金色素材都能订，直接入仓库。同一种每订 ${O.lot} 份就涨价一次，<b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b> 后恢复原价。</div>`
+      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${O.lot} 份就涨价一次，<b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b> 后恢复原价。</div>`
       + (hasHiredChef() ? _t`<div class="account-card ${chefOrders() ? 'highlight' : ''}">
           <button class="auto-buy" id="btnChefOrder" role="checkbox" aria-checked="${chefOrders()}"><i aria-hidden="true"></i><span>缺料时厨师自动订货</span></button>
           <div style="font-size:12px;color:var(--muted);line-height:1.5;">只订「菜单定价」里打勾的菜，快要不赚钱时就停。客人常等不到菜就走时，也会少订，免得浪费。本小时已花 ${COIN}${D.money(m.orderSpent)}</div>
@@ -5161,10 +5216,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
       <p class="exp-note">常规探索最高三级。满级后，四级每次花费 ${D.getSpecialScanCost(4)} 金币，五级 ${D.getSpecialScanCost(5)} 金币。费用固定，不随名声变化。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
       <div class="exp-table"><table class="prob-table">
-        <thead><tr><th>等级</th>${[_t('灰'),_t('青'),_t('蓝'),_t('金'),_t('红'),_t('紫')].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
+        <thead><tr><th>等级</th>${D.TIERS.map(t => `<th style="color:${t.color}">${t.tag}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv-1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。共鸣保底金色，只选一洞。普通选洞 20% 宝箱，连续五次未遇下次必遇，15% 故事。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从最高占比档扣除。模拟侦测不加成。单位为 %。普通选洞时判定遇袭。抓到后连点 4、8、12 下，各多得 1 份。每次都在两圈内按中亮色核心，就是完美：每一档改为多得一整份基础数量，并按每下 4% 的累计机会进化，最多升一级。遇袭就是一场战斗，难度看等级，装备和技能都有效。击退后按高一级的洞概率掉落 2 至 5 份战利品，看评级。五级击退概率为金 42%、红 23%、紫 8%。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
+      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。共鸣保底 IV 级，只选一洞。普通选洞 20% 宝箱，连续五次未遇下次必遇，15% 故事。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从最高占比档扣除。模拟侦测不加成。单位为 %。普通选洞时判定遇袭。抓到后连点 4、8、12 下，各多得 1 份。每次都在两圈内按中亮色核心，就是完美：每一档改为多得一整份基础数量，并按每下 4% 的累计机会进化，最多升一级。遇袭就是一场战斗，难度看等级，装备和技能都有效。击退后按高一级的洞概率掉落 2 至 5 份战利品，看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。落败会损失金币，或收纳箱里的 I 到 III 级素材。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -5225,10 +5280,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const inUse = key => farmPlots().filter(p => D.growPlan(p.id)?.bed === key).length, build = _t('在培育工厂的「设备扩建」建造。');
     const beds = [['plant', '🌿', _t('种蔬菜和谷物，在空地播种就会搭好。')], ['fungi', '🍄', _t('种各种菌菇，在空地接种就会搭好。')], ['sea', '🐟', _t('养水产，在空地投喂就会搭好。')], ['meat', '🥩', _t('培养肉类，在空地开工就会搭好。')], ['season', '🧂', _t('发酵调味料，在空地开工就会搭好。')]];
     return [...beds.map(([key, ico, text]) => ({ id: 'bed-' + key, ico, name: BEDS[key].label, sec: _t('培育设备'), have: inUse(key), about: () => [text, _t('数量是现在正在使用的地块。')] })),
-      { id: 'maker', ico: '⚙️', name: _t('加工机'), sec: _t('厂房与帮手'), have: farmMakers().length, about: () => [_t('把蓝色食材做成金色，再一步步做到紫色。'), _t('每座加工坊有 2 台。') + build] },
+      { id: 'maker', ico: '⚙️', name: _t('加工机'), sec: _t('厂房与帮手'), have: farmMakers().length, about: () => [_t('把 III 级食材做成 IV 级，再一步步做到 VI 级。'), _t('每座加工坊有 2 台。') + build] },
       { id: 'hall-make', ico: '⚗️', name: _t('加工坊'), sec: _t('厂房与帮手'), have: builtHalls('make'), about: () => [_t('放加工机的厂房。'), build] },
       { id: 'hall-grow', ico: '🌱', name: _t('温室'), sec: _t('厂房与帮手'), have: builtHalls('grow'), about: () => [_t('每座多 4 块地。'), build] },
-      { id: 'robot', ico: '🤖', name: _t('帮手机器人'), sec: _t('厂房与帮手'), have: state.farmHelpers || 0, about: () => [_t('自动收获、自动再种灰色和青色食材。'), _t('在培育工厂的「帮手设置」聘请。')] }];
+      { id: 'robot', ico: '🤖', name: _t('帮手机器人'), sec: _t('厂房与帮手'), have: state.farmHelpers || 0, about: () => [_t('自动收获、自动再种 I、II 级食材。'), _t('在培育工厂的「帮手设置」聘请。')] }];
   }
   function codexGear() {
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
@@ -6500,8 +6555,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   const closeKey = () => '<button class="pill-btn" id="closeFarm" aria-label="' + _t('关闭') + '">×</button>';
   const goKey = (id, label, ok) => `<button class="batch-choice farm-upgrade" id="${id}" ${ok ? '' : 'disabled'}>${label}</button>`;
-  const COLOURS = [_t('灰'), _t('青'), _t('蓝'), _t('金'), _t('红'), _t('紫')];
-  const bulkNote = lv => _t`一次连种 5 或 10 批，最高到${COLOURS[F.bulk.upTo[lv - 1]]}色。`;
+  const bulkNote = lv => _t`一次连种 5 或 10 批，最高到 ${D.TIERS[F.bulk.upTo[lv - 1]].tag} 级。`;
   function farmLevelSheet() {
     const lv = state.farmLv || 1, next = F.levels[lv], pct = l => Math.round((1 - l.speed) * 100);
     const now = '<b>' + _t`培育工厂 Lv.${lv}` + '</b>' + (pct(farmLevel()) ? '<p>' + _t`培育时间缩短 ${pct(farmLevel())}%。` + '</p>' : '');
@@ -6520,8 +6574,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function helperSheet() {
     const have = state.farmHelpers || 0, next = F.helper.hire[have], locked = (state.farmLv || 1) < F.helper.lv;
     return '<div class="farm-head">' + closeKey() + '<b>' + _t`🤖 帮手 ${have}/${F.helper.hire.length}` + '</b><p>' +
-      _t`每位照看 ${F.helper.plots} 块地，自动收获、自动再种灰色和青色食材。餐厅订单要的先种，没有订单就种你交代的那一样，存到 ${F.helper.enough} 份就休息。离线最多再干 ${D.AWAY.maxHours} 小时。` + '</p><p>' +
-      _t`正在照看 ${autoPlots()}/${have * F.helper.plots} 块地。点一块正在种灰色或青色食材的地，就能交给帮手。` + '</p></div>' +
+      _t`每位照看 ${F.helper.plots} 块地，自动收获、自动再种 I、II 级食材。餐厅订单要的先种，没有订单就种你交代的那一样，存到 ${F.helper.enough} 份就休息。离线最多再干 ${D.AWAY.maxHours} 小时。` + '</p><p>' +
+      _t`正在照看 ${autoPlots()}/${have * F.helper.plots} 块地。点一块正在种 I、II 级食材的地，就能交给帮手。` + '</p></div>' +
       (next ? partChips(next) + goKey('hireHelper', locked ? _t`工厂 Lv.${F.helper.lv} 解锁` : _t('请一位帮手'), !locked && canPay(next)) : '');
   }
   const ORDER_SORTS = [['need', _t('缺得最多')], ['dish', _t('按菜品')], ['tier', _t('按稀有度')]];
@@ -6655,14 +6709,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     const all = making ? MAKE_IDS : GROW_IDS;
     show('<div class="farm-head">' + closeKey() + '<b>' + (making ? _t('选择加工项目') : cost ? _t('修复并开工') + ' · 🔌 ×' + cost : _t('选择生产项目')) + '</b><p>' +
-      (poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? _t('把蓝色食材做成金色，再一步步做到紫色。做出 1 份就能拿去地里培育。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p></div><div class="farm-tabs">' +
+      (poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? _t('把 III 级食材做成 IV 级，再一步步做到 VI 级。做出 1 份就能拿去地里培育。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p></div><div class="farm-tabs">' +
       FARM_TABS.map(([t, name]) => `<button id="farmTab-${t}" class="${t === farmTab ? 'on' : ''}" aria-pressed="${t === farmTab}">${name}</button>`).join('') + '</div><div class="farm-list" id="farmList">' +
       (list.map(choice).join('') || '<p>' + _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。') + '</p>') +
       '<p class="farm-found">' + _t`图鉴已收录 ${all.filter(id => state.discoveredItems.includes(id)).length}/${all.length} 种` + '</p></div>' +
       (empty > 1 ? '<p class="farm-found slot-note">' + (most && most < empty ? _t`空槽 ${empty} 个` + ' · <b>' + slotsShort(farmPick, room) + '</b>' : _t`一起种几个空槽（共 ${empty} 个）`) + '</p><div class="slot-row"><div class="farm-tabs slot-strip" id="slotStrip">' +
         Array.from({ length: empty }, (_, k) => k + 1).map(n => `<button id="slots-${n}" class="${n === slots ? 'on' : ''}" aria-pressed="${n === slots}" aria-label="${_t`${n} 槽`}" ${n > Math.max(1, most) ? 'disabled' : ''}>${n}</button>`).join('') + '</div>' +
         (empty > 5 ? `<div class="farm-tabs"><button id="slotsMost" class="${slots === most ? 'on' : ''}" ${most > 1 ? '' : 'disabled'}>${_t`最多 ${Math.max(1, most)}`}</button></div>` : '') + '</div>' : '') +
-      (sizes.length > 1 ? '<div class="farm-tabs farm-sizes">' + sizes.map(n => `<button id="size-${n}" class="${n === farmTimes ? 'on' : ''}" aria-pressed="${n === farmTimes}">${slots > 1 ? _t`每槽 ${n} 批` : _t`连种 ${n} 批`}</button>`).join('') + '</div>' : bulkFrom ? '<p class="farm-found">' + _t`工厂 Lv.${bulkFrom} 起，${COLOURS[D.ITEMS[farmPick].tier]}色可以一次连种多批` + '</p>' : '') +
+      (sizes.length > 1 ? '<div class="farm-tabs farm-sizes">' + sizes.map(n => `<button id="size-${n}" class="${n === farmTimes ? 'on' : ''}" aria-pressed="${n === farmTimes}">${slots > 1 ? _t`每槽 ${n} 批` : _t`连种 ${n} 批`}</button>`).join('') + '</div>' : bulkFrom ? '<p class="farm-found">' + _t`工厂 Lv.${bulkFrom} 起，${D.TIERS[D.ITEMS[farmPick].tier].name}可以一次连种多批` + '</p>' : '') +
       goKey('farmGo', !picked ? _t('先选一个项目') : short || (making ? _t('加工') : BEDS[picked.bed].action + (slots > 1 ? ' ' + _t`${slots} 槽` : '')) + ' · ' + D.ITEMS[farmPick].name + ' ×' + picked.count * farmTimes * slots + ' · ' + mins(growMs(picked) * farmTimes), picked && !short));
     for (const [t] of FARM_TABS) $('farmTab-' + t).onclick = () => { farmTab = t; farmPick = ''; drawFarm(); $('farmList').scrollTop = 0; };
     for (const { id } of list) $('grow-' + id).onclick = () => { if (farmOpen === i) { farmPick = id; drawFarm(); } };

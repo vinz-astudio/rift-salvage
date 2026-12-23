@@ -51,7 +51,7 @@ function player(uid, name) {
     save: () => log.saves++, hud: noop, toRest: noop, pageTop: noop, codexBook: () => ({ got: 300, total: 460 }), visit: s => { log.scene = s; }
   };
   ctx.window.RiftCloud = { user: { uid }, social: {
-    recentShops: async () => Object.values(server.shops),
+    randomShops: async () => Object.values(server.shops),
     shopByCode: async code => Object.values(server.shops).find(s => s.code === code) || null,
     shop: async id => server.shops[id] || null,
     send: async (to, msg) => { (server.inbox[to] ??= []).push({ id: 'msg' + (++msgNo), ...msg, from: uid, at: clock }); },
@@ -93,6 +93,11 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   assert.equal(a.T.visiting.uid, b.uid); assert.equal(a.log.scene.layout.length, 2); assert.equal(a.log.scene.floor.cols, a.D.FLOORS[2].cols);
   assert.equal(a.el('socialDock').hidden, true, 'stroll keys give way to the visit bar'); assert.equal(a.el('visitBar').hidden, false);
   assert(a.el('visitBar').innerHTML.includes('老鲍') && a.el('visitBar').innerHTML.includes('加好友'));
+
+  // A walk along the street: everybody else once in some order before anybody twice, however many there are.
+  { const kept = server.shops; server.shops = { ...kept }; for (let i = 0; i < 9; i++) server.shops['uid-more-' + i] = { ...card, uid: 'uid-more-' + i };
+    const met = []; for (let i = 0; i < 9; i++) { await a.T.stroll(); met.push(a.T.visiting.uid); } assert.equal(new Set(met).size, 9); assert(!met.includes(a.uid) && !met.includes(b.uid));
+    await a.T.stroll(); const last = met.at(-1); assert.notEqual(a.T.visiting.uid, last); server.shops = kept; for (let i = 0; i < 12 && a.T.visiting.uid !== b.uid; i++) await a.T.stroll(); assert.equal(a.T.visiting.uid, b.uid); }
 
   // Ordering pays the owner through the inbox; the money arrives when the owner checks mail.
   const dish = a.T.visiting.menu[0];

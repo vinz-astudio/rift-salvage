@@ -14,7 +14,7 @@ let inbox = [
 window.RiftCloud = { ready: true, user: { uid: 'uid-me-123', displayName: localStorage.getItem('rift_lang_v1') === 'en' ? 'Test Chef' : '测试店长', email: 't@example.com' }, status: 'synced', lastSyncAt: Date.now(),
   signIn() {}, signOut() {}, exchange: async () => ({ verdict: 'keep', copy: null }),
   social: {
-    recentShops: async () => [bob], shopByCode: async c => c === bob.code ? bob : null, shop: async id => id === bob.uid ? bob : null,
+    randomShops: async () => [bob], shopByCode: async c => c === bob.code ? bob : null, shop: async id => id === bob.uid ? bob : null,
     send: async (to, m) => { console.log('SEND', to, JSON.stringify(m)); },
     inbox: async () => inbox, dropInbox: async ids => { inbox = inbox.filter(m => !ids.includes(m.id)); },
     notices: async () => [{ id: 'w1', title: '🎉 v13.4 上线：逛街与好友', title_en: '🎉 v13.4: Stroll and Friends', text: '现在可以拜访其他玩家的餐厅了。', text_en: 'You can now visit other players\' diners.', at: Date.now() - 3600000 }]

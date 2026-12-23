@@ -151,8 +151,11 @@ const RiftCloud = {
 const me = () => auth.currentUser || RiftCloud.user;
 const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
 RiftCloud.social = {
-  async recentShops(n = 40) {
-    return rows(await getDocs(query(collection(db, 'shops'), orderBy('at', 'desc'), limit(n))));
+  // Some diners of the whole server. The ID of a player is spread evenly, so any starting point is as good as another.
+  async randomShops(from, n) {
+    const some = (...where) => getDocs(query(collection(db, 'shops'), ...where)).then(rows);
+    const list = await some(where('code', '>=', from), orderBy('code'), limit(n));
+    return list.length < n ? [...list, ...await some(where('code', '<', from), orderBy('code'), limit(n - list.length))] : list;
   },
   async shopByCode(code) {
     const found = rows(await getDocs(query(collection(db, 'shops'), where('code', '==', String(code).toUpperCase()), limit(1))));

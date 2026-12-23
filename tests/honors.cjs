@@ -18,7 +18,7 @@ for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
 
 // Closed until the last floor: nothing to claim, and boss times before that do not count.
 G.save(); assert(!H.isOpen(s)); assert.equal(waits().length, 0); social.openCard(); assert.equal(s.social?.mail?.length || 0, 0);
-s.rep = 150000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 3, 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
+s.rep = 150000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
 s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('btnCard').hidden, false);
 assert.equal(get('socialDock').hidden, false, 'without an account too'); assert.equal(get('btnFriends').hidden, true);
 
@@ -27,10 +27,10 @@ assert(mark('fame1').ready); assert.deepEqual(waits(), ['[data-claim="story"]', 
 assert(H.claim(s, 'story', book())); assert.equal(H.claim(s, 'story', book()), null); assert.equal(s.honors.frame, 'story'); assert.equal(json(s.honors.show), '["story"]'); assert.deepEqual(waits(), ['[data-claim="fame1"]']);
 
 // Bosses: the highest level only, the fastest time stays, and the time needed is the full-speed time of the rating.
-for (const b of A.BOSSES) { const t = H.bossTime(b.key); assert(A.rateBattle({ elapsedSec: t - 1, boss: true, level: 3, par: b.hp }).score > A.rateBattle({ elapsedSec: t + 1, boss: true, level: 3, par: b.hp }).score); }
-H.bossWon(s, 'boss', 2, 5); assert(!mark('boss').now); H.bossWon(s, 'boss', 3, H.bossTime('boss') + 9); assert(!mark('boss').ready); assert(mark('boss').share < 1);
-H.bossWon(s, 'boss', 3, H.bossTime('boss')); H.bossWon(s, 'boss', 3, 900); assert(mark('boss').ready); assert.equal(mark('bosses').now, 1);
-for (const k of ['boss2', 'boss3']) H.bossWon(s, k, 3, 50); assert(mark('bosses').ready);
+for (const b of A.BOSSES) { const t = H.bossTime(b.key); assert(A.rateBattle({ elapsedSec: t - 1, boss: true, level: 3, par: b.par }).score > A.rateBattle({ elapsedSec: t + 1, boss: true, level: 3, par: b.par }).score); }
+H.bossWon(s, 'boss', H.bossTime('boss') + 9); assert(!mark('boss').ready); assert(mark('boss').share < 1);
+H.bossWon(s, 'boss', H.bossTime('boss')); H.bossWon(s, 'boss', 900); assert(mark('boss').ready); assert.equal(mark('bosses').now, 1);
+for (const k of ['boss2', 'boss3']) H.bossWon(s, k, 50); assert(mark('bosses').ready);
 
 // The codex: what was owned once stays collected after it is gone.
 const before = book(), gear = Object.keys(D.EQUIP_ITEMS)[0]; assert(before.total > 400 && before.got > 0);
@@ -47,7 +47,7 @@ for (const id of ['codex50', 'fame1', 'boss', 'bosses']) assert(H.claim(s, id, b
 assert.equal(json(s.honors.show), '["story","codex50","fame1"]'); H.show(s, 'boss'); assert.equal(json(s.honors.show), '["codex50","fame1","boss"]'); H.show(s, 'fame1'); H.show(s, 'fame2'); assert.equal(json(s.honors.show), '["codex50","boss"]');
 H.wear(s, 'fame2'); assert.equal(s.honors.frame, 'story'); H.wear(s, 'bosses'); assert.equal(s.honors.frame, 'bosses');
 assert.equal(json(H.normalize(JSON.parse(json(s.honors)))), json(s.honors));
-assert.equal(json(H.normalize({ got: { story: 1, nope: 1, constructor: 1 }, frame: 'boss', show: ['story', 'story', 'nope'], best: { x: 1, boss: 'a' } })), json({ open: false, told: false, gm: false, off: false, rep: 0, got: { story: 1 }, best: {}, times: {}, event: { week: 0, best: 0, sent: 0, day: 0, used: 0, got: [] }, past: null, given: [], engraved: [], frame: '', show: ['story'] }));
+assert.equal(json(H.normalize({ got: { story: 1, nope: 1, constructor: 1 }, frame: 'boss', show: ['story', 'story', 'nope'], best: { x: 1, boss: 'a' } })), json({ open: false, told: false, gm: false, off: false, rep: 0, got: { story: 1 }, fixed: true, best: {}, times: {}, event: { week: 0, best: 0, sent: 0, day: 0, used: 0, got: [] }, past: null, given: [], engraved: [], frame: '', show: ['story'] }));
 
 // Other players: only known frames and medals are read from their card.
 assert.equal(json(H.badge(s)), '{"frame":"bosses","medals":["codex50","boss"]}');
@@ -56,3 +56,7 @@ assert.equal(json(H.readBadge({ frame: '"><img>', medals: ['bosses', 'story', 's
 // The card draws every state.
 social.renderCard(); const page = get('socialBody').innerHTML; for (const x of ['data-claim="fans1"', 'data-show="boss"', 'data-frame="fame2"', '展示中']) assert(page.includes(x), x);
 console.log('Honors passed: opening, marks, codex record, claims, card, other players');
+{ // Old boss times: a medal already reached is given, only the third boss (it has more life now) starts again.
+  const h = H.normalize({ open: true, got: { story: 1 }, best: { boss: 90, boss2: 130, boss3: 100 } }); assert(h.got.boss && h.got.boss3 && !h.got.boss2 && !h.got.bosses); assert.equal(json(h.best), '{"boss":90,"boss2":130}');
+  h.best.boss3 = 70; assert.equal(json(H.normalize(h).best), '{"boss":90,"boss2":130,"boss3":70}', 'only once');
+}
