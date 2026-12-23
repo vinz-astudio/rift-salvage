@@ -3106,7 +3106,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           ${gift ? _t`<div class="rec-cost">${owned ? _t("已赠") : _t("打造赠送")} · ${gift.name} ×1（布置 → 炉灶）</div>` : ""}
           <div class="rec-cost">${owned ? _t('已装备在实验室') : costTxt + goldTxt}</div>
         </div>
-        <button class="craft-btn ${owned ? 'built' : ''}" ${(!can || owned) ? 'disabled' : ''}>${owned ? _t('已拥有') : _t('打造')}</button>
+        <button class="craft-btn ${owned ? 'built' : ''}" data-make="${u.id}" ${(!can || owned) ? 'disabled' : ''}>${owned ? _t('已拥有') : _t('打造')}</button>
       `;
       if (!owned && can) {
         row.querySelector('button').onclick = () => {
@@ -6185,8 +6185,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const plots = farmPlots(), makers = farmMakers(), i = farmOpen, now = Date.now(), halls = state.farmHalls || 0;
     $('farmStock').textContent = farmInventory();
     $('farmUp').textContent = 'Lv.' + (state.farmLv || 1) + (F.levels[state.farmLv || 1] ? ' ⬆' : '');
-    const todo = Object.keys(state.farmOrder?.need || {}).filter(orderLeft).length + (state.swaps?.list || []).filter(o => !o.done && stockHas(o.ask)).length;
-    $('orderBadge').hidden = !todo; $('orderBadge').textContent = todo;
     $('farmLand').style.setProperty?.('--halls', halls);
     $('farmHint').textContent = [...plots, ...makers].some(q => q.end && q.end <= now) ? _t('点成熟的作物或鱼池收获') :
       plots.some(q => !q.end) ? _t('点空闲地块播种或投喂') : plots.length < F.plots ? _t('采集废电线，修复下一块地') : _t('离线继续生长，成熟后不会枯萎。');
@@ -7050,7 +7048,85 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  window.__RIFT_TEST__ = { getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
+  // ---- Red dots: things that wait for the player's next step, and every key on the way to them.
+  // One list feeds both, so a key never shows a dot without a thing behind it. Only steps that can be taken right now count.
+  // Each entry: [the thing (a CSS selector), ...the keys that lead to it].
+  function todoList() {
+    const out = [], REST = '#btnModeRest', TRIP = '#btnModeMap', FARM = '#btnFarm';
+    const add = (thing, ...keys) => out.push([thing, ...keys]);
+    const inWindow = (thing, win, page, scene = REST) => add(thing, ...(page ? [`[data-page="${win}:${page}"]`] : []), '#' + WINDOWS[win].key, scene);
+    // Diner
+    if (dinerTrader) add('#traderYes', REST);
+    if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', REST);      // the friends key has its own red number
+    state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
+    const floor = D.FLOORS[state.floor + 1];
+    if (floor && state.gold >= floor.cost) inWindow('#btnExpand', 'rest', 'upg');
+    for (const [key, u] of Object.entries(D.UPGRADES)) {
+      const lv = state.upgrades[key];
+      if (lv < u.max && state.gold >= Math.round(u.baseCost * Math.pow(u.mult, key === 'decor' ? lv : lv - 1))) inWindow(`[data-upg="${key}"]`, 'rest', 'upg');
+    }
+    // Staff without a shift never work. Staff who are worn out and still on duty lose loyalty until they quit.
+    state.staff.forEach((e, i) => { if ((!e.shiftMorning && !e.shiftEvening) || (e.onDuty && e.stamina <= 0)) inWindow(`.staff-card:has([data-s-morn="${i}"])`, 'rest', 'crew'); });
+    const selling = getActiveMenuDishes(), ready = [];
+    for (const d of selling) {
+      const lacks = dishMethods(d).filter(m => methodStations.has(m) && !bestStation(m));
+      if (!lacks.length) { ready.push(d); continue; }
+      inWindow(`.card-row:has([data-toggle-dish="${d.id}"])`, 'menu', 'price');
+      for (const f of stationDefs.values()) if (stockOf(f.id) && f.methods.some(m => lacks.includes(m))) add(`#buildBody [data-card="${f.id}"]`, '[data-build="stove"]', '#btnEditLayout', REST);
+    }
+    if (['step', 'serve'].includes(lab.phase) && !onPage('menu', 'lab')) add('[data-page="menu:lab"]', '#btnMenu', REST);      // a dish left half done
+    for (const u of D.UTENSILS) if (!state.unlockedUtensils.includes(u.id) && state.gold >= (u.goldCost || 0) && stockHas(u.cost)) inWindow(`[data-make="${u.id}"]`, 'kitchen', 'tools');
+    // Nothing on the menu can be cooked any more, and the market sells what is missing.
+    if (ready.length && !ready.some(canCookDishFromVault)) {
+      if (hasHiredChef()) { if (planRecipeBuy(state.gold).lines.length) inWindow('#btnBuyOnce', 'kitchen', 'market'); }
+      else (state.market.offers || []).forEach((o, i) => { if (o.stock > 0 && state.gold >= o.price && ready.some(d => (d.materials?.[o.id] || 0) > (state.vault[o.id] || 0))) inWindow(`[data-mkt-buy="${i}"][data-qty="1"]`, 'kitchen', 'market'); });
+    }
+    // Exploring
+    if (mainMode !== 'ar' && (state.cruiseActive || state.adv.route)) add('#expedition', TRIP);
+    if (state.staging.length) inWindow('[data-put]', 'bag', '', TRIP);
+    const next = state.exploreLv < 3 && D.getExploreLevelDef(state.exploreLv + 1);
+    if (next && state.exploreXp >= next.xpNeed && state.gold >= next.licenseCost) inWindow('#btnUpExplore', 'explore', '', TRIP);
+    const mine = adventure.todo();
+    for (const id of mine.learn) inWindow(`[data-node="${id}"]`, 'skills', 'tree', TRIP);
+    for (const i of mine.slots) inWindow(`.skill-slot:has([data-skill="${i}"])`, 'skills', 'slots', TRIP);
+    for (const id of mine.wear) inWindow(`[data-equip="${id}"]`, 'trip', 'store', TRIP);
+    // Factory
+    const now = Date.now(), plots = farmPlots(), makers = farmMakers(), ripe = p => p.end && p.end <= now;
+    const freePlot = plots.some(p => !p.end && !p.auto), freeMaker = makers.some(m => !m.end);
+    const robots = id => D.ITEMS[id].tier <= F.bulk.maxTier && autoPlots();
+    plots.forEach((p, i) => { if (!p.auto && (ripe(p) || (!p.end && !growNeeds(F.free).block))) add('#plot' + i, FARM); });
+    if (plots.length < F.plots && (state.vault.scrap_wire || 0) >= farmCost(plots.length)) add('#plot' + plots.length, FARM);
+    const canMake = freeMaker && MAKE_IDS.some(id => !makeBlock(id));
+    makers.forEach((m, i) => { if (ripe(m) || (!m.end && canMake)) add('#make' + i, FARM); });
+    const level = F.levels[state.farmLv || 1], hall = F.halls[state.farmHalls || 0], helper = F.helper.hire[state.farmHelpers || 0];
+    if (level && canPay(level)) add('#farmUpgrade', '#farmUp', FARM);
+    if (hall && !hallBlock(hall) && canPay(hall)) add('#buildHall', '#farmHalls', FARM);
+    if (helper && (state.farmLv || 1) >= F.helper.lv && canPay(helper)) add('#hireHelper', '#farmHelpers', FARM);
+    // An order counts while nothing is on the way and a free plot or machine could start it. Robots see to the easy ones.
+    for (const id of Object.keys(state.farmOrder?.need || {})) {
+      if (orderLeft(id) <= onTheWay(id) || !D.growPlan(id) || robots(id)) continue;
+      if ((freePlot && !growNeeds(id).block) || (freeMaker && D.makePlan(id) && !makeBlock(id))) add('#order-' + id, '#orderTab-rest', '#farmOrders', FARM);
+    }
+    (state.swaps?.list || []).forEach((o, i) => { if (!o.done && stockHas(o.ask)) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); });
+    return out;
+  }
+  function paintDots() {
+    if (document.hidden) return;
+    const list = todoList(), lit = new Set(), orders = list.filter(x => x.includes('#farmOrders')).length;
+    $('orderBadge').hidden = !orders; $('orderBadge').textContent = orders;      // this key shows how many, in place of a dot
+    for (const sel of new Set(list.flat())) if (sel !== '#farmOrders') document.querySelectorAll(sel).forEach(el => lit.add(el));
+    document.querySelectorAll('.todo').forEach(el => { if (!lit.has(el)) el.classList.remove('todo'); });
+    lit.forEach(el => el.classList.add('todo'));
+  }
+  setInterval(paintDots, 1500);
+  document.addEventListener('click', paintDots);
+  // A page that is drawn again gets its dots back before it is shown. Dots only change a class, so this never calls itself.
+  if (window.MutationObserver) {
+    const watch = new MutationObserver(paintDots);
+    for (const id of ['drawer', 'farmView', 'traderCall', 'buildPanel', 'socialModal']) watch.observe($(id), { childList: true, subtree: true });
+  }
+
+  window.__RIFT_TEST__ = { todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
     D, COIN, toast, cue, pageTop,

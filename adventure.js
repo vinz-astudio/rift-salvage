@@ -1037,6 +1037,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (r.ok) { belt()[id]--; api.save(); }
       return r;
     }
+    // What waits for the player here, for the red dots: skills that can be learned, slots a learned skill could fill, better gear that is not worn.
+    function todo() {
+      const a = adv(), carried = a.skills.map(k => k && owns(k.id) ? k.id : ''), idle = Object.keys(SKILLS).some(id => owns(id) && !carried.includes(id));
+      const better = it => { const on = findEquipDef(a.equip[it.slot]), keys = Object.keys(STAT_NAMES); return !on || (keys.every(k => (it[k] || 0) >= (on[k] || 0)) && keys.some(k => (it[k] || 0) > (on[k] || 0))); };
+      const spare = [...rolledBag().filter(it => a.equip[it.slot] !== it.uid), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => D.EQUIP_ITEMS[id])];
+      return {
+        learn: Object.keys(TREE).filter(id => !blocked(id)),
+        slots: idle ? carried.flatMap((id, i) => id || i >= slots() ? [] : [i]) : [],
+        wear: spare.filter(better).map(it => it.uid || it.id)
+      };
+    }
     // The three pages of the window: stats, gear (what is worn, and the belt), store (what is held, and crafting).
     function renderEquip(pane, page) {
       sync(); path = [];
@@ -1155,7 +1166,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, busy: () => fighting,
+      todo, renderEquip, renderSkillTree, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {

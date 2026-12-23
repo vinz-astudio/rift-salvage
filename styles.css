@@ -1723,3 +1723,11 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
   .exp-event .exp-icon.apex .game-sprite{--icon:max(64px,min(110px,100vh - 560px))}
   .exp-event .exp-actions button{min-height:44px}
 }
+
+/* Red dots: something here waits for the player (todoList in app.js). */
+:where(.todo) { position:relative; }
+.todo::after { content:''; position:absolute; z-index:4; top:-3px; right:-3px; width:12px; height:12px; box-sizing:border-box; border-radius:50%; background:#f03e3e; border:2px solid #fff3dc; pointer-events:none; }
+.todo:is(.subtab-btn,.card-row,.staff-card,.tree-node,.route-card,.build-card)::after { top:3px; right:3px; }
+#btnBag.todo::after { right:auto; left:-3px; }                 /* the right corner shows how full the case is */
+.plot.todo::after { top:14%; right:14%; width:16px; height:16px; }
+#orderBadge,#friendBadge { background:#f03e3e; color:#fff; }
