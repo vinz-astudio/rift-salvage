@@ -29,7 +29,7 @@ async function part(browser, size, name, run) {
   await page.goto('http://127.0.0.1:8765/');
   await page.evaluate(l => { localStorage.clear(); localStorage.setItem('rift_lang_v1', l); localStorage.setItem('rift_boss_look_picked', '1'); }, lang);
   await page.reload(); await page.waitForTimeout(900);
-  await page.addStyleTag({ content: '*,*::before,*::after{animation-delay:0s!important;animation-play-state:paused!important;transition:none!important}.hit-pop,.crit-flash,.vfx-layer,.ring-center,.toast{animation:none!important}.vfx-layer{display:none}' });
+  await page.addStyleTag({ content: '.todo::after{display:none!important}*,*::before,*::after{animation-delay:0s!important;animation-play-state:paused!important;transition:none!important}.hit-pop,.crit-flash,.vfx-layer,.ring-center,.toast{animation:none!important}.vfx-layer{display:none}' });
   const wait = ms => page.waitForTimeout(ms), js = (f, a) => page.evaluate(f, a);
   const tap = async (sel, ms = 150) => { await js(s => { const el = document.querySelector(s); if (!el) throw new Error('no ' + s); el.disabled = false; el.click(); }, sel); await wait(ms); };
   const look = async screen => {

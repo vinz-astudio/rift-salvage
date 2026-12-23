@@ -1178,6 +1178,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (r.ok) { belt()[id]--; api.save(); }
       return r;
     }
+    // What waits for the player here, for the red dots: skills that can be learned, slots a learned skill could fill, better gear that is not worn.
+    function todo() {
+      // A slot holds one skill ({ id }) or, from PR 34 on, any number ({ ids }). An open slot with none waits; a skill left out of a filled one is a choice.
+      const a = adv(), open = a.skills.slice(0, slots()).map(k => (k?.ids || [k?.id]).filter(id => id && owns(id)));
+      const idle = Object.keys(SKILLS).some(id => owns(id) && !open.flat().includes(id));
+      // At least as good in every stat, and better in one.
+      const keeps = (it, on) => Object.keys(STAT_NAMES).every(k => (it[k] || 0) >= (on[k] || 0));
+      const better = it => { const on = findEquipDef(a.equip[it.slot]); return !on || (keeps(it, on) && !keeps(on, it)); };
+      const spare = [...rolledBag().filter(it => a.equip[it.slot] !== it.uid), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => D.EQUIP_ITEMS[id])];
+      return {
+        learn: Object.keys(TREE).filter(id => !blocked(id)),
+        slots: idle ? open.flatMap((ids, i) => ids.length ? [] : [i]) : [],
+        wear: spare.filter(better).map(it => ({ id: it.uid || it.id, place: it.slot }))
+      };
+    }
     // The three pages of the window: stats, gear (what is worn, and the belt), store (what is held, and crafting).
     function renderEquip(pane, page) {
       sync(); path = [];
@@ -1299,6 +1314,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.addEventListener('visibilitychange', () => { if (document.hidden && lit) saveMap(true); });
 
     return {
+      todo,
       open(hub = false) {
         if (statusClock != null) { clearInterval(statusClock); statusClock = null; }
         direct = hub;
