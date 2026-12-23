@@ -93,7 +93,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
   // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
   // the same capacity as the old 12 x 6 to 36 x 6 case.
-  const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 2;
+  const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 3;
   // One teleport energy pays for sending the box home and for each boss challenge. More comes twice a day, at midnight and noon UTC+8 (D.ENERGY).
   const HALF_DAY = 43200000, ZONE = 28800000;
   const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY);
@@ -251,7 +251,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const isGoods = id => !D.ITEMS[id] && !!D.goodsDef(id);
   // Largest first, each in its first free place over all turns; what fits nowhere waits in staging.
   function packBox(items, cols, save) {
-    const placed = [], occ = new Set(), turnsOf = shape => { const out = []; let t = D.normalizeShape(shape); for (let f = 0; f < 2; f++) { for (let k = 0; k < 4; k++) { out.push(t); t = D.rotateShape(t); } t = D.flipShape(t); } return out; };
+    const placed = [], occ = new Set(), turnsOf = shape => [D.normalizeShape(shape), D.rotateShape(shape)];
     const fits = (shape, x, y) => shape.every(([dx, dy]) => x + dx < cols && y + dy < BAG_ROWS && !occ.has((x + dx) + ',' + (y + dy)));
     for (const it of items.slice().sort((a, b) => boxDef(b.id).shape.length - boxDef(a.id).shape.length)) {
       let spot = null;
@@ -363,11 +363,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Older boxes line up side by side in the long case, so every item keeps its place.
     save.boxes = Array.isArray(save.boxes) ? save.boxes : [[]];
     if (save.boxV !== BOX_VERSION) {
-      // The 6-row case becomes 9 rows with at least the same number of cells; every item is packed again with its current shape.
-      const oldCols = Math.max(12, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6);
-      save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.ceil(oldCols * 6 / BAG_ROWS)));
-      const items = save.boxes.flat().filter(it => it && boxDef(it.id));
-      save.boxes = [packBox(items, save.bagCols, save)];
+      // The 6-row case of version 1 becomes 9 rows with at least the same number of cells.
+      if (save.boxV !== 2) {
+        const oldCols = Math.max(12, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6);
+        save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.ceil(oldCols * 6 / BAG_ROWS)));
+      }
+      // Every item is stacked and packed again with its present size. Materials that no longer fit go home to the store, so nothing is lost and no trip is stopped.
+      const totals = new Map(), items = [], over = {}; let uid = Math.max(Math.trunc(Number(save.nextUid)) || 1, 1);
+      for (const it of save.boxes.flat()) if (it && boxDef(it.id)) totals.set(it.id, (totals.get(it.id) || 0) + (it.count || 1));
+      for (const [id, all] of totals) for (let left = all, cap = D.getStackCap(id); left > 0; left -= cap) items.push({ uid: uid++, id, count: Math.min(left, cap) });
+      save.nextUid = uid;
+      save.boxes = [packBox(items, Math.min(BAG_MAX, Math.max(BAG_START, Math.trunc(Number(save.bagCols)) || 0)), over)];
+      for (const st of over.staging || []) if (isGoods(st.id)) (save.staging = Array.isArray(save.staging) ? save.staging : []).push(st); else (save.vault ||= {})[st.id] = (save.vault[st.id] || 0) + st.count;
       save.staging = (Array.isArray(save.staging) ? save.staging : []).filter(st => boxDef(st.id)).map(st => ({ ...st, shape: D.normalizeShape(boxDef(st.id).shape) }));
       save.boxV = BOX_VERSION;
     }
@@ -2136,17 +2143,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const step = 360 / all, gap = all > 1 ? 4 : .1;
     return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
   }
-  // Both bars at the sides of a battle ring. The shield part keeps its place, so a new shield never moves the health.
+  // Both bars at the sides of a battle ring: one piece for each shield and each heart, all of one height. Without a shield there is no silver part.
   function paintVitals(b) {
     const wrap = $('vitalBar')?.closest?.('.capture-wrap');
     if (!wrap) return;
-    const was = b.shown || { lives: b.lives, guard: b.guard }, peak = b.guardPeak = Math.max(b.guardPeak || 0, b.guard);
+    const was = b.shown || { lives: b.lives, guard: b.guard };
     const share = Math.max(0, b.lives - (b.drip || 0)) / b.maxLives, last = b.lives <= 1, low = b.lives > 0 && (last || share <= .34);
     const guardNum = b.guard ? '🛡️' + b.guard : '', lifeNum = '♥' + b.lives;
     wrap.querySelectorAll('.vital').forEach(el => {
       el.style.setProperty('--life', share * 100 + '%');
-      el.style.setProperty('--guard', (peak ? b.guard / peak * 100 : 0) + '%');
+      el.style.setProperty('--guards', b.guard);
       el.style.setProperty('--cells', b.maxLives);
+      el.classList.toggle('bare', !b.guard);
       el.querySelector('.v-guard-num').textContent = guardNum;
       el.querySelector('.v-life-num').textContent = lifeNum;
       if (b.lives < was.lives || b.guard < was.guard) el.animate?.([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], 260);
@@ -2409,7 +2417,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${t.name}素材 · ${target.def.shape.length} 格`;
-    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : itemArtHtml(target.isChest ? { ico: '📦' } : target.def);
+    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : itemArtHtml(target.isChest ? { pic: D.PACK.goods.chest } : target.def);
     const lines = '<div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>';
     const face = `
           <svg viewBox="0 0 360 360" aria-hidden="true">
@@ -2452,7 +2460,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="93" fill="none" stroke="url(#hpRimIn)" stroke-width="3"/>
           </svg>`;
     // One's own state, the same on both sides of the ring: silver shield on top, health below it.
-    const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"><i class="v-fill"></i></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b></div>`;
+    const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b></div>`;
 
     captureStage().innerHTML = target.arena ? `
       <div class="capture-wrap arena" style="--rc:${t.color}">
@@ -2474,7 +2482,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-vfx" id="arenaVfx"></div>
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
         </div>
-        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 11 Q 70 14 140 22 L 260 22 Q 330 14 400 11 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 11 Q 70 14 140 22 M 260 22 Q 330 14 400 11" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           <div class="ring-stage${target.boss?.play ? ' play-' + target.boss.play : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
             <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
@@ -2736,9 +2744,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Leftmost place over all turns, so the case fills from the left.
   function findFirstFit(items, shape) {
-    const occ = occupiedMap(items), turns = [];
-    let t = D.normalizeShape(shape);
-    for (let f = 0; f < 2; f++) { for (let k = 0; k < 4; k++) { turns.push(t); t = D.rotateShape(t); } t = D.flipShape(t); }
+    const occ = occupiedMap(items), turns = [D.normalizeShape(shape), D.rotateShape(shape)];
     for (let x = 0; x < state.bagCols; x++) for (const turn of turns) for (let y = 0; y < BAG_ROWS; y++) if (fitsAt(occ, turn, x, y)) return { x, y, shape: turn };
     return null;
   }
@@ -2881,7 +2887,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="ico">${bonusDef.ico}</div>
           <div class="info">
             <b>${bonusDef.isSeasoning ? _t('附带调味') : _t('附带杂物')}：${bonusDef.name} ×${bonusQty}</b>
-            <div class="sub">${bonusDef.isSeasoning ? _t('调味料可叠至 99 个') : _t`${bonusDef.shape.length}格 · 上限${D.getStackCap(bonusId)}/叠`} · ${r2.text}</div>
+            <div class="sub">${_t`${bonusDef.shape.length}格 · 上限${D.getStackCap(bonusId)}/叠`} · ${r2.text}</div>
           </div>
         </div>
         <div class="loot-actions">
@@ -3171,27 +3177,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
-  const ITEM_ART = (() => {
-    const groups = [
-      '🥩👅🫀','🍗🐦🕊️','🥓','🌭🍖🐾','🥫','🦴','🪳🦗🦂🕷️🐀🦇','🥚',
-      '🐟🐠🍣🐋🦈','🦐🦞','🦀','🦑🐙','🐚🦪🐌','🐸🦎🐍🐢🐉','🪼🦠','🐡🦔',
-      '🥬🌿🌱🍃','🍄','🥕🍠🥔🫚🫛','🌽🌾🎋','🧄🧅','🌵🪷🌺🌹🪻🍁','🌶️🫑🥒','🎃🍈',
-      '🍎🍒🫐🍇🍑🍐🌰🥜','🍊🍋🥝🥥','🧂','🛢️','🍯','🍾🍶🍷🧪🍵','🧀🧈🥛','🥣🍲✨💧🔥⭐',
-      '⚙️🔩📌','🔧','🔋🪫','🔌➰','🛡️🪟','🪵🧱🪨','🧴🫙','🥾👞🧤👒😷',
-      '🪖','🍳🫖🍽️🥄','🍱📦🛍️🪣','🏆📐⚖️','🎸💿📰🛞','💎⛺','🪢⛏️🧶','🌀🟠🟤⬛🟢🟫⚫🟨🟡⬜🟩'
-    ], map = Object.create(null);
-    groups.forEach((g, idx) => { for (const ch of [...g]) if (ch !== '\uFE0F') map[ch] = idx; });
-    return map;
-  })();
-  const CAT_ART = { meat: 0, sea: 8, plant: 16, season: 26, junk: 32 };
+  // The packed picture of an item. --u is the size of one of its cells, so the picture always fills the cells it takes.
+  function picHtml(name, unit, turned = false) {
+    const { sheet, places } = D.PACK, [x, y, w, h] = places[name] || places.cardboard, u = n => `calc(var(--u) * ${n})`;
+    return `<span class="item-pic" style="--u:${unit};width:${u(w)};height:${u(h)};background-size:${u(sheet[0])} ${u(sheet[1])};background-position:${u(-x)} ${u(-y)}${turned ? ';transform:rotate(90deg)' : ''}" aria-hidden="true"></span>`;
+  }
+  // Where a piece of furniture sits in its picture, in hundredths: left, top, right, bottom.
+  const FURN_BOX = { f_scrap_table: [3, 6, 97, 93], f_crate_table: [3, 5, 97, 95], f_iron_booth: [3, 3, 97, 97], f_velvet_booth: [3, 9, 97, 90], f_barrel_stove: [27, 3, 73, 97], f_shroom_lamp: [25, 3, 74, 97],
+    f_potted_moss: [14, 3, 86, 97], f_water_fountain: [14, 3, 85, 97], f_holo_menu: [26, 42, 73, 99], f_carpet_rug: [3, 28, 96, 76], f_gas_range: [23, 32, 77, 99], f_reactor_oven: [23, 32, 77, 99], f_neon_sign: [27, 15, 72, 99],
+    f_rust_cat: [29, 43, 71, 99], f_jukebox: [25, 21, 75, 99], f_fridge_display: [27, 24, 73, 99], f_aquarium: [20, 19, 80, 98], f_trophy_shelf: [23, 26, 77, 99], f_coffee: [25, 25, 75, 99], f_cactus: [28, 31, 72, 99] };
+  function furnPicHtml(id, w, h, unit) {
+    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, n = paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? 8 : 4;
+    const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), sx = Math.min(w * .94 / (r - l), k * 1.22), sy = Math.min(h * .94 / (b - t), k * 1.22), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
+    return `<span class="item-pic furn" style="--u:${unit};width:${u(sx * (r - l))};height:${u(sy * (b - t))};background-image:url('./art/${paired ? 'details.webp' : 'furn-icons.png'}');background-size:${u(cols * sx)} ${u(rows * sy)};background-position:${u(-(n % cols + l) * sx)} ${u(-(Math.floor(n / cols) + t) * sy)}" aria-hidden="true"></span>`;
+  }
+  // The same picture in a square of 1em.
   function itemArtHtml(def) {
-    const key = def?.ico ? [...def.ico].find(c => c !== '\uFE0F') : '';
-    const idx = key in ITEM_ART ? ITEM_ART[key] : (CAT_ART[def?.cat] ?? 42);
-    const x = (idx % 8) * 100 / 7, y = Math.floor(idx / 8) * 100 / 5;
-    return `<span class="item-sprite" style="background-position:${x.toFixed(4)}% ${y.toFixed(4)}%" aria-hidden="true"></span>`;
+    const [, , w, h] = D.PACK.places[def?.pic] || [0, 0, 2, 2];
+    return `<span class="item-art">${picHtml(def?.pic, `${1 / Math.max(w, h)}em`)}</span>`;
   }
 
   const cell = n => `calc(var(--cell) * ${n})`;
+  // The picture of a thing on the cells it takes, turned with it.
+  function boxArtHtml(def, shape) {
+    const pic = def.pic || D.PACK.goods[def.kind === 'plan' ? 'plan' : 'supply'], home = D.shapeBounds(def.shape), turned = home.w !== D.shapeBounds(shape).w;
+    return def.kind === 'furn' ? `<span${turned ? ' class="turned"' : ''}>${furnPicHtml(def.ref, home.w, home.h, 'var(--cell)')}</span>` : picHtml(pic, cell(home.w / D.PACK.places[pic][2]), turned);
+  }
   // Blocks of one item grow together: only outer edges get a border and round corners.
   function pieceHtml(it, x, y) {
     const own = new Set(it.shape.map(p => p.join())), has = (a, b) => own.has(a + ',' + b), def = boxDef(it.id);
@@ -3199,10 +3210,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const n = has(dx, dy - 1), e = has(dx + 1, dy), z = has(dx, dy + 1), w = has(dx - 1, dy), round = (a, b) => a || b ? 0 : 9;
       return `<i style="left:${cell(x + dx)};top:${cell(y + dy)};border-width:${n ? 0 : 2}px ${e ? 0 : 2}px ${z ? 0 : 2}px ${w ? 0 : 2}px;border-radius:${round(n, w)}px ${round(n, e)}px ${round(z, e)}px ${round(z, w)}px"></i>`;
     }).join('');
-    const mid = k => it.shape.reduce((sum, p) => sum + p[k], 0) / it.shape.length + .5;
-    const low = it.shape.reduce((a, p) => p[1] > a[1] || p[1] === a[1] && p[0] > a[0] ? p : a);
-    return `${blocks}<b class="bag-ico" style="left:${cell(x + mid(0))};top:${cell(y + mid(1))};font-size:calc(var(--cell) * ${it.shape.length > 3 ? .98 : it.shape.length > 1 ? .8 : .66})">${itemArtHtml(def)}</b>`
-      + ((it.count || 1) > 1 ? `<em style="left:${cell(x + low[0] + 1)};top:${cell(y + low[1] + 1)}">${it.count}</em>` : '');
+    const { w, h } = D.shapeBounds(it.shape);
+    return `${blocks}<b class="bag-ico" style="left:${cell(x + w / 2)};top:${cell(y + h / 2)}">${boxArtHtml(def, it.shape)}</b>`
+      + ((it.count || 1) > 1 ? `<em style="left:${cell(x + w)};top:${cell(y + h)}">${it.count}</em>` : '');
   }
 
   function renderBag() {
@@ -3221,10 +3231,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="exp-note">先整理、传送、扩充或丢弃，再点「放入」。不要的素材点「放弃」。处理完才能继续探索。</div>
           ${state.staging.slice().reverse().map((st, n) => {
             const idx=state.staging.length-1-n;
-            const def = boxDef(st.id);
+            const def = boxDef(st.id), size = D.shapeBounds(st.shape), cells = `<span class="stage-art" style="width:${cell(size.w)};height:${cell(size.h)}">${boxArtHtml(def, st.shape)}</span>`;
             return _t`
               <div class="staging-row">
-                ${silhouetteHtml(st.shape)}<span>${def.ico} <b>${def.name}</b> ×${st.count} (${st.shape.length}格)</span>
+                ${cells}<span class="stage-name"><b>${def.name}</b> ×${st.count} (${st.shape.length}格)</span>
                 <span style="display:flex;gap:5px;">
                   <button class="pill-btn ok" data-put="${idx}">放入</button>
                   <button class="pill-btn danger" data-dropst="${idx}">放弃</button>
@@ -3381,9 +3391,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     menu.hidden = !it || !!held;
     if (menu.hidden) return;
     const def = boxDef(it.id), tier = D.TIERS[def.tier];
-    const known = def.kind === 'plan' && state.plans.includes(def.ref), use = def.kind === 'plan' ? _t('学习') : def.kind === 'sup' ? _t('使用') : '';
+    const { w, h } = D.shapeBounds(def.shape), square = w === h, known = def.kind === 'plan' && state.plans.includes(def.ref), use = def.kind === 'plan' ? _t('学习') : def.kind === 'sup' ? _t('使用') : '';
     menu.innerHTML = `<div><b>${def.name} ×${it.count || 1}</b> <span style="color:${tier.color}">${tier.name}</span><br><small>${def.desc}</small>${known ? '<br><small>' + _t('已经学会了，可以丢弃。') + '</small>' : ''}<br><small>${_t('长按可以提起来移动')}</small></div>
-      <div class="item-acts">${use ? `<button class="pill-btn" id="itemUse" ${known ? 'disabled' : ''}>${use}</button>` : `<button class="pill-btn" id="itemTurn">${_t('旋转')}</button><button class="pill-btn" id="itemFlip">${_t('翻转')}</button>`}<button class="pill-btn danger" id="itemDrop">${_t('丢弃')}</button></div>`;
+      <div class="item-acts">${use ? `<button class="pill-btn" id="itemUse" ${known ? 'disabled' : ''}>${use}</button>` : `${square ? '' : `<button class="pill-btn" id="itemTurn">${_t('旋转')}</button>`}`}<button class="pill-btn danger" id="itemDrop">${_t('丢弃')}</button></div>`;
     if (use) $('itemUse').onclick = () => useGoods(it, def);
     const reshape = fn => () => {
       const next = fn(it.shape), spot = findNearestFit(activeItems(), next, it.x, it.y, it.uid);
@@ -3392,7 +3402,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       Object.assign(it, { shape: next, x: spot.x, y: spot.y });
       saveState(); renderBag();
     };
-    if (!use) { $('itemTurn').onclick = reshape(D.rotateShape); $('itemFlip').onclick = reshape(D.flipShape); }
+    if (!use && !square) $('itemTurn').onclick = reshape(D.rotateShape);
     $('itemDrop').onclick = () => {
       if (dropArmed !== it.uid) { dropArmed = it.uid; $('itemDrop').textContent = _t('再点丢弃'); return; }
       dropArmed = 0;

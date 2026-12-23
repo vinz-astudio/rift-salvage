@@ -10,8 +10,8 @@ const mix = (lv, cats) => D.getExploreLevelDef(Math.min(5, lv)).probs.reduce((n,
 
 // A plain win (rating A) in par time. card: reading the result and starting again.
 const card = 25, boss = (lv, grade) => { const all = A.BOSSES.map(b => b.grades[grade]).map(b => { const l = A.bossLoot(b, lv); return { v: b.own * mix(l, [b.cat]) + (b.count - b.own) * mix(l, FOOD), sec: b.par + 3 + card }; }); return { v: avg(all.map(x => x.v)), sec: avg(all.map(x => x.sec)) }; };
-// A cruise: catches until the box is full. An ordinary catch brings about 5 pieces of a kind and 1.5 of seasoning in about 25 seconds, and takes about 7 cells of the box with odd shapes.
-const cruise = (lv, cols) => { const n = cols * 9 / 7, each = 5 * mix(lv) + 1.5 * avg(IDS.filter(id => D.ITEMS[id].isSeasoning).map(V)); return { v: n * each / D.BOX_TELEPORT_COST, sec: n * 25, perMin: each / 25 * 60 }; };
+// A cruise: catches until the box is full. An ordinary catch brings about 5 pieces of a kind and 1.5 of seasoning in about 25 seconds, and takes about 3.3 cells of the box, stacks included.
+const cruise = (lv, cols) => { const n = cols * 9 / 3.3, each = 5 * mix(lv) + 1.5 * avg(IDS.filter(id => D.ITEMS[id].isSeasoning).map(V)); return { v: n * each / D.BOX_TELEPORT_COST, sec: n * 25, perMin: each / 25 * 60 }; };
 const grey = tierWorth(0), farmDay = (lv, plots, t) => [180, 240, 240, 240, 540].reduce((sum, gap) => { const p = F.byTier[t], k = [...(t <= F.bulk.upTo[lv - 1] ? F.bulk.sizes : [1])].reverse().find(k => p.minutes * F.levels[lv - 1].speed * k <= gap); return sum + (k ? plots * k * ((p.count - p.seed) * tierWorth(t, FOOD) - p.feed * grey) : 0); }, 0);
 for (const [name, lv, grade, scan, cols, farmLv, plots] of [['new', 1, 0, 1, 8, 1, 4], ['middle', 2, 1, 2, 12, 3, 10], ['late', 3, 2, 3, 18, 5, 18]]) {
   const b = boss(lv, grade), z = cruise(scan, cols), day = 2 * D.ENERGY.add * b.v, best = Math.max(...F.byTier.flatMap((p, t) => p.lv <= farmLv ? [farmDay(farmLv, plots, t)] : []));

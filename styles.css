@@ -476,8 +476,8 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .bag-add { width: auto; flex: 1 0 50px; min-width: 50px; font-size: 12px; line-height: 1.4; }
 /* Goods: furniture, blueprints and supplies have a dashed edge, so they read apart from materials. */
 .bag-item.goods i { border-style: dashed; }
-.item-sprite { display:inline-block; width:1em; height:1em; vertical-align:-.12em; background:url('./art/items.webp') 0 0 / 800% 600% no-repeat; pointer-events:none; }
-.bag-ico .item-sprite { width:1.22em; height:1.22em; vertical-align:middle; }
+.item-pic { display:block; flex:none; background:url('./art/pack.webp') 0 0 no-repeat; pointer-events:none; }
+.item-art { display:inline-grid; place-items:center; width:1em; height:1em; vertical-align:-.12em; pointer-events:none; } .bag-ico .turned { display:block; transform:rotate(90deg); }
 .cap-guard { margin-left: 6px; font-size: 18px; color: #d8f2ff; }
 .field-row .rec-ico { font-size: 26px; }
 .field-needs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
@@ -1120,8 +1120,8 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 
 #camVideo{object-position:center}
 .staging-row{flex-wrap:wrap}
-.staging-row .sil-grid{--rc:#ffb451;flex:none;padding:6px;background:#39273a;border-radius:8px}
-.staging-row .sil-cell:not(.e){width:15px;height:15px;background:var(--rc)}
+.stage-art{--cell:26px;flex:none;display:grid;place-items:center;border-radius:6px;background:repeating-linear-gradient(90deg,#0000 0 25px,#0003 25px 26px),repeating-linear-gradient(#0000 0 25px,#0003 25px 26px),#4f7a74}.stage-art .turned{display:block;transform:rotate(90deg)}
+.stage-name{flex:1 1 110px;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
 .front-tools{display:grid;gap:8px;padding:10px 6px 30px;overflow:auto;max-height:calc(40 * var(--dvh))}
 .front-tools button{min-height:40px;margin:3px}
 .exp-icon.apex{display:inline-grid;place-items:center;position:relative;isolation:isolate;background:radial-gradient(ellipse,#ff795e 5%,#812777 45%,transparent 70%)}
@@ -1599,21 +1599,21 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena .ring-intro { inset:24.5%; }
 .arena-banner-slot { position:absolute; z-index:6; left:0; right:0; bottom:calc(var(--under) + 20px); display:flex; justify-content:center; padding:0 10px; pointer-events:none; }
 .arena-ring-deck { position:relative; z-index:3; width:100%; max-width:520px; margin-top:0; display:grid; place-items:center; padding:16px 0; box-sizing:border-box; }
-.wing-console-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+.wing-console-svg { overflow:visible; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .arena-ring-deck > .ring-stage { position:relative; z-index:4; border-radius:50%; box-shadow:0 10px 28px rgba(0,0,0,.82), 0 0 0 8px rgba(16,12,24,.92); }
 /* One's own shield and health, the same bar on both sides of the ring. Empties from the top. */
 .vital { position:absolute; top:calc(8% + 12px); bottom:calc(4% + 12px); z-index:2; width:min(38px,9.8cqw); display:flex; flex-direction:column; align-items:center; gap:3px; pointer-events:none; }
 .vital.left { left:3px; } .vital.right { right:3px; }
 .v-tube { flex:1; min-height:0; width:min(30px,7.6cqw); display:flex; flex-direction:column; gap:3px; padding:3px; box-sizing:border-box; border-radius:12px; background:#0d0812; border:2px solid #b99364; box-shadow:0 3px 8px rgba(0,0,0,.6), inset 0 0 5px #000; }
 .v-cell { position:relative; min-height:0; overflow:hidden; background:#2a1c26; }
-.v-guard { flex:24; border-radius:7px 7px 2px 2px; background:#2b2f3a; } .v-life { flex:76; border-radius:2px 2px 7px 7px; }
+.v-guard { flex:var(--guards,1) 1 0; border-radius:7px 7px 2px 2px; background:linear-gradient(90deg,#8d9bab,#fff 38%,#c3cedb 60%,#75818f); } .v-life { flex:var(--cells,3) 1 0; border-radius:2px 2px 7px 7px; }
+.vital.bare .v-guard, .vital.bare .v-guard-num { display:none; } .vital.bare .v-life { border-radius:7px; }
 .v-cell i { position:absolute; inset:0; }
 .v-fill { transition:clip-path .22s ease-out; }
-.v-guard .v-fill { clip-path:inset(calc(100% - var(--guard,0%)) 0 0 0); background:linear-gradient(90deg,#8d9bab,#fff 38%,#c3cedb 60%,#75818f); }
 .v-life .v-fill { clip-path:inset(calc(100% - var(--life,100%)) 0 0 0); background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(255,255,255,.5) 34%,transparent 58%,rgba(0,0,0,.3)), linear-gradient(#3ddc6b,#a6e04a 34%,#ffd23f 56%,#ff7a35 76%,#f0323c); }
 .poisoned .v-life { box-shadow:0 0 0 2px #b46bff,0 0 12px #b46bff; } .poisoned .v-life .v-fill { filter:hue-rotate(20deg) saturate(.8); }
 .v-ghost { clip-path:inset(calc(100% - var(--life,100%)) 0 0 0); background:#fff0b8; transition:clip-path .5s ease-in .3s; }
-.v-life::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(to top,transparent 0 calc(100%/var(--cells,3) - 2px),#0d0812 calc(100%/var(--cells,3) - 2px) calc(100%/var(--cells,3))); }
+.v-cell::after { --n:var(--cells,3); content:''; position:absolute; inset:-3px 0 0; background:repeating-linear-gradient(to top,transparent 0 calc(100%/var(--n) - 3px),#0d0812 calc(100%/var(--n) - 3px) calc(100%/var(--n))); } .v-guard::after { --n:var(--guards,1); }
 .v-num { height:21px; font-size:18px; line-height:21px; letter-spacing:-.04em; font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums; color:#ff9d8f; } .v-guard-num { color:#e6eef8; }
 .vital .v-num { align-self:flex-start; min-width:100%; text-align:center; } .vital.right .v-num { align-self:flex-end; }   /* two digits grow towards the ring, never off the screen */
 /* Nearly beaten: the bars and the edge of the screen breathe red. */
@@ -1695,7 +1695,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 #app:has(.stage :is(.arena,.calm)) :is(.ar-cam-badge,.ar-bracket) { visibility:hidden; }
 #app:has(.stage :is(.arena,.calm)) :is(.ar-top-strip,.ar-streak-strip) { display:none; }
 .calm .ring-center { padding-bottom:9%; }
-.calm .ring-center .item-sprite { width:calc(var(--ring)*.4); height:calc(var(--ring)*.4); }
+.calm .ring-center .item-art { font-size:calc(var(--ring)*.4); }
 .calm .ring-center .game-sprite { --icon:calc(var(--ring)*.43); }
 .cap-progress { position:absolute; inset:0; }
 .cap-progress path { fill:none; stroke:#8a6d7c; stroke-width:9; } .cap-progress path.got { stroke:#ffcf54; }

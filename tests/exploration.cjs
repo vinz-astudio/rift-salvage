@@ -223,7 +223,7 @@ console.log('Special fees and defeat losses passed');
   const hits=b.game.target.tInfo.hits;for(let i=0;i<hits;i++)b.game.hit();
   assert(t.staging.length>0);assert.equal(opened,1);
   b.game.renderBag();assert(b.get('stagingArea').innerHTML.includes('收纳箱满了'));
-  for(const it of t.staging) assert(b.get('stagingArea').innerHTML.includes(b.game.silhouetteHtml(it.shape)));
+  for(const it of t.staging) assert(b.get('stagingArea').innerHTML.includes('stage-art'));
   const energy=t.energy=12,before=b.get('stageBox').innerHTML;
   b.get('mainScanPad').onclick();                                    // blocked until the player decides
   assert.equal(opened,2);assert.equal(b.get('stageBox').innerHTML,before);
@@ -262,14 +262,14 @@ console.log('Special fees and defeat losses passed');
   tap(4,4);assert(menu.hidden,'second tap closes');
   const hold=(x,y)=>{grid.onpointerdown(at(x,y));wait()},move=(x,y)=>grid.onpointermove(at(x,y+.7)),land=()=>b.get('bagLand').innerHTML;   // carried .7 cell above the finger
   hold(4,4);assert.equal(b.get('bagLift').hidden,false);assert(b.get('itemLayer').innerHTML.includes(' gone'));
-  move(5,2);assert.equal(land().split('class="ok"').length-1,4,'four cells light up');assert.equal(pos(),'3,4','still in the air');
+  move(5,2);assert.equal(land().split('class="ok"').length-1,3,'three cells light up');assert.equal(pos(),'3,4','still in the air');
   move(4,1);assert(land().includes('"ok"'),'the nearest free row is offered');move(5,2);grid.onpointerup();assert.equal(pos(),'4,2');assert.equal(b.get('bagLift').hidden,true);assert.equal(land(),'');
   hold(5,2);move(5,14);assert(land()===''||land().includes('"bad"'));grid.onpointerup();assert.equal(pos(),'4,2','outside it returns');
   hold(5,2);move(9,4);grid.onpointercancel();assert.equal(pos(),'4,2','an interrupted touch returns it');
   grid.onpointerdown(at(5,2));grid.onpointermove(at(3,2));wait();assert.equal(b.get('bagLift').hidden,true,'a swipe scrolls, it does not lift');grid.onpointerup();
   pane.scrollLeft=0;b.c.requestAnimationFrame=f=>{b.c.frame=f};hold(5,2);grid.onpointermove({clientX:425,clientY:200});b.c.frame();assert(pane.scrollLeft>0,'the case slides along at the edge');grid.onpointercancel();
   tap(5,2);b.get('itemTurn').onclick();assert.equal(new Set(it.shape.map(p=>p[0])).size,1);
-  assert(it.shape.every(([,y])=>it.y+y<9),'turning stays inside');b.get('itemFlip').onclick();
+  assert(it.shape.every(([,y])=>it.y+y<9),'turning stays inside');assert(!menu.innerHTML.includes('itemFlip'));
   b.get('itemDrop').onclick();assert.equal(t.boxes[0].length,2);b.get('itemDrop').onclick();assert.equal(t.boxes[0].length,1);assert(menu.hidden);
   t.boxes=[fill(24).slice(0,150)];const n0=t.boxes[0].reduce((n,x)=>n+x.count,0),begun=performance.now();
   b.get('btnAutoSort').onclick();assert.equal(t.boxes[0].reduce((n,x)=>n+x.count,0),n0);assert(performance.now()-begun<1500,'sorting is quick');
@@ -277,13 +277,21 @@ console.log('Special fees and defeat losses passed');
 
   // Old saves (6 rows, several boxes): the case becomes 9 rows with at least as many cells; every item is packed again, nothing is lost or overlaps.
   db.rift_bistro_v7=JSON.stringify({...t,boxV:undefined,bagCols:undefined,activeBox:2,staging:[],boxes:[[{...it,x:1,y:2,shape:L},nail(0,0,90)],[],[{...it,uid:79,x:0,y:5,shape:L},{uid:91,id:'crystal_crab',count:1,x:2,y:2,shape:[[0,0],[2,0],[0,1],[1,1],[2,1]]}]]});
-  const o=boot().state;assert.equal(o.bagCols,12);assert.equal(o.boxes.length,1);assert.equal(o.boxV,2);assert.equal(o.activeBox,undefined);
-  assert.equal(o.boxes[0].length,4);assert.equal(o.staging.length,0);
+  const o=boot().state;assert.equal(o.bagCols,12);assert.equal(o.boxes.length,1);assert.equal(o.boxV,3);assert.equal(o.activeBox,undefined);
+  assert.equal(o.boxes[0].length,3,'the two eels share a stack');assert.equal(o.boxes[0].find(x=>x.id==='neon_eel').count,2);assert.equal(o.staging.length,0);
   const cells=o.boxes[0].flatMap(x=>x.shape.map(([dx,dy])=>[x.x+dx,x.y+dy]));
   assert.equal(new Set(cells.map(String)).size,cells.length,'nothing overlaps');assert(cells.every(([x,y])=>x<12&&y<9));
   assert.equal(o.boxes[0].find(x=>x.id==='crystal_crab').shape.length,b.D.ITEMS.crystal_crab.shape.length,'each item takes the shape it has now');
   const where=JSON.stringify(o.boxes[0].map(x=>[x.uid,x.x,x.y]));
   db.rift_bistro_v7=JSON.stringify(o);assert.equal(JSON.stringify(boot().state.boxes[0].map(x=>[x.uid,x.x,x.y])),where); // loading twice changes nothing
+  // Version 2 to 3: stacks over the new limit split, what no longer fits goes to the store, furniture waits. Nothing is lost.
+  const many=['rotten_boot','guitar_case','pure_salmon','rad_fish','rust_nail'].flatMap((id,i)=>Array.from({length:id==='pure_salmon'?14:id==='rad_fish'?14:3},(_,k)=>({uid:i*20+k+1,id,count:id.includes('fish')||id==='pure_salmon'?32:1,x:0,y:0,shape:[[0,0]]})));
+  db.rift_bistro_v7=JSON.stringify({...t,boxV:2,bagCols:8,staging:[],vault:{},boxes:[[...many,{uid:900,id:'furn:f_jukebox',count:1,x:0,y:0,shape:[[0,0],[0,1]]}]]});
+  const v=boot().state,sum=(list,id)=>list.filter(x=>x.id===id).reduce((n,x)=>n+x.count,0);assert.equal(v.bagCols,8);
+  for(const id of new Set(many.map(x=>x.id)))assert.equal(sum(v.boxes[0],id)+(v.vault[id]||0)+sum(v.staging,id),sum(many,id),id);
+  assert(Object.keys(v.vault).length>0);assert(v.staging.every(x=>x.id.startsWith('furn:')));assert.equal(sum(v.boxes[0],'furn:f_jukebox')+sum(v.staging,'furn:f_jukebox'),1);
+  for(const x of v.boxes[0])assert(x.count<=b.D.getStackCap(x.id)&&x.shape.length===(b.D.ITEMS[x.id]||b.D.goodsDef(x.id)).shape.length);
+  assert.deepEqual([1,2,3,4,6].map(n=>b.D.getStackCap(Object.keys(b.D.ITEMS).find(id=>b.D.ITEMS[id].shape.length===n))),[99,40,20,10,3]);
 }
 { // Goods and field crafting: what is made in the field uses box materials, low tiers first; furniture and blueprints go home differently.
   const b=boot(),t=b.state,G=b.game,mat=(id,count,x)=>({uid:700+x,id,count,x,y:0,shape:[[0,0]]});
@@ -301,9 +309,9 @@ console.log('Special fees and defeat losses passed');
   // The weapon widens the arc in a fight; the armour takes a miss.
   t.gear={weapon:4,armor:1};t.ambush={enemy:0,level:5};G.restoreExploration();b.get('fight').onclick();assert.equal(Math.round(G.captureSpan()),Math.round(Math.min(92,G.target.tInfo.arcDeg*1.2)));const f=G.target.battle;assert.equal(f.guard,1);
   G.miss();assert.equal(f.lives,3,'armour took the first miss');G.miss();assert.equal(f.lives,2);t.ambush=null;G.restoreExploration();
-  // Blueprint: one cell, learned from its menu; finished furniture: a 2 x 2 table, sent to the decor stock; supplies stay in the box.
+  // Blueprint: a rolled sheet of 1 x 2, learned from its menu; finished furniture: a 3 x 2 table, sent to the decor stock; supplies stay in the box.
   t.boxes=[[]];t.plans=[];G.addLoot('plan:f_jukebox',1);G.addLoot('furn:f_crate_table',1);G.addLoot('sup:booster',1);
-  const plan=t.boxes[0].find(x=>x.id==='plan:f_jukebox'),table=t.boxes[0].find(x=>x.id==='furn:f_crate_table');assert.equal(plan.shape.length,1);assert.equal(table.shape.length,4);
+  const plan=t.boxes[0].find(x=>x.id==='plan:f_jukebox'),table=t.boxes[0].find(x=>x.id==='furn:f_crate_table');assert.equal(plan.shape.length,2);assert.equal(table.shape.length,6);
   G.useGoods(plan,b.D.goodsDef(plan.id));assert.equal(t.plans.join(),'f_jukebox');assert(!t.boxes[0].includes(plan));
   assert(G.fieldRecipes().some(r=>r.key==='furn:f_jukebox'),'a learned blueprint is a field recipe');
   const inv=t.furnitureInv.f_crate_table||0;t.energy=12;b.get('btnTeleBox').onclick();

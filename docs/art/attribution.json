@@ -20,7 +20,7 @@
     { "file": "bosses.webp", "cols": 4, "rows": 1, "cell": 400, "key": "magenta" },
     { "file": "advcamp.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advprops.png", "cols": 4, "rows": 3, "cell": 120, "key": "magenta" },
-    { "file": "items.webp", "cols": 8, "rows": 6, "cell": 96, "key": "alpha" },
+    { "file": "pack.webp", "size": [2112, 2112], "source": "The former painted item sheet, enlarged with Real-ESRGAN (BSD-3), cut apart and turned, plus pictures drawn by tools/pack/draw.cjs" },
     { "file": "icons.png", "cols": 4, "rows": 4, "cell": 96, "key": "magenta" },
     { "file": "furn-back.webp", "cols": 4, "rows": 3, "cell": 240, "key": "magenta" },
     { "file": "outdoor.png", "cols": 4, "rows": 4, "cell": 240, "key": "magenta", "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
