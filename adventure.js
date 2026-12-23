@@ -145,12 +145,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     dark_dish: { col: 3, row: 2, lane: 1, from: 'counter_parry' }, prep: { col: 3, row: 3, lane: 1, from: 'dark_dish' }, feast: { col: 3, row: 4, lane: 1, from: 'prep' }
   };
   const BRANCHES = [_t('攻击'), _t('续战'), _t('巧技'), _t('奇谋')];
-  const TREE_RULES = { maxRank: 3, rankStep: .25 };
+  const TREE_RULES = { maxRank: 3, rankStep: .25, levelPoints: 5 };       // levelPoints: skill points per combat level
   const xpForCombatLevel = lv => 40 + (lv - 1) * 35 + Math.floor((lv - 1) * (lv - 1) * 12);
   function combatLevelInfo(bxp = 0) {
     let lv = 1, rem = Math.max(0, Math.floor(bxp || 0));
     while (rem >= xpForCombatLevel(lv)) { rem -= xpForCombatLevel(lv); lv++; }
-    return { lv, cur: rem, need: xpForCombatLevel(lv), earned: lv - 1 };
+    return { lv, cur: rem, need: xpForCombatLevel(lv), earned: (lv - 1) * TREE_RULES.levelPoints };
   }
   const rankPower = rank => 1 + TREE_RULES.rankStep * (Math.max(1, rank) - 1);
   const rankCost = (id, ranks) => TREE[id].row * ranks;                     // points for the first `ranks` ranks
@@ -166,6 +166,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!Number.isFinite(a.free)) a.free = 2;
     if (!Number.isFinite(a.bxp)) a.bxp = 0;
+    // Until v13.23 every 5 experience gave a point. Skills bought at that rate stay learned; the difference counts as free points.
+    a.free += Math.max(0, -pointsLeft(a));
     return a;
   }
   const pointsLeft = a => combatLevelInfo(a.bxp || 0).earned + (a.free || 0) - spentOn(a.tree);
@@ -550,6 +552,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function learn(id) {
       if (!TREE[id] || blocked(id)) return false;
       adv().tree[id] = rankOf(id) + 1; api.save(); cue('upgrade');
+      return true;
+    }
+    // Forget every skill and get all points back. The slots remember their picks, so a skill learned again is back in its place.
+    function resetTree() {
+      if (fighting || !spentOn(adv().tree)) return false;
+      adv().tree = {}; api.save(); cue('upgrade');
       return true;
     }
     const lightLoot = () => Object.entries(adv().loot).flatMap(([id, n]) => D.ITEMS[id].tier <= 2 ? Array(n).fill(id) : []);
@@ -993,10 +1001,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const lvInfo = combatLevelInfo(a.bxp || 0), xpPct = Math.min(100, Math.round(lvInfo.cur * 100 / lvInfo.need));
       return `<h3 class="trip-head">${_t`技能树 · 战斗 Lv.${lvInfo.lv} · 剩 ${pts} 点`}</h3>
         <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
-        <p class="exp-note">${_t`战斗积累经验升级（当前 ${lvInfo.cur}/${lvInfo.need}，每升 1 级得 1 技能点）。`}</p>
+        <p class="exp-note">${_t`战斗积累经验升级（当前 ${lvInfo.cur}/${lvInfo.need}，每升 1 级得 ${TREE_RULES.levelPoints} 技能点）。`}</p>
         <div class="subtabs tree-tabs">${tabs}</div>
         <div class="skill-tree">${nodes}</div>
-        <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${ico(id)} ${SKILLS[id].name}</div><div class="rec-desc">${taste ? taste + '<br>' : ''}${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`;
+        <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${ico(id)} ${SKILLS[id].name}</div><div class="rec-desc">${taste ? taste + '<br>' : ''}${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`
+        + `<div class="card-row tree-reset"><div class="rec-info"><div class="rec-desc">${_t`重置后退回已用的 ${spentOn(a.tree)} 点，不花钱，技能要重新学。`}</div></div><button class="pill-btn danger" id="btnResetTree" ${spentOn(a.tree) && !fighting ? '' : 'disabled'}>${_t('重置')}</button></div>`;
     }
     // ---- equipment and quick-use belt
     const gearBag = () => adv().gearInv, belt = () => adv().combatInv;
@@ -1142,20 +1151,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <h3 class="trip-head">${_t('制作装备')}</h3><div class="card-list">${craftHtml}</div>`;
       pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = a.equip[b.dataset.unequip] ? again(() => unequipSlot(b.dataset.unequip)) : () => api.openTrip('store'); });
       pane.querySelectorAll('[data-equip]').forEach(b => { b.onclick = again(() => equipItem(b.dataset.equip)); });
-      // Salvage cannot be undone, so the same key has to be tapped twice within 3 seconds.
-      const salvageKey = (b, list) => {
-        let armed = 0; const label = b.textContent;
-        b.onclick = () => {
-          if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = _t('再点确认'); setTimeout(() => { if (Date.now() - armed >= 3000) b.textContent = label; }, 3050); return; }
-          again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); })();
-        };
-      };
+      const salvageKey = (b, list) => twice(b, again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); }));
       pane.querySelectorAll('[data-salvage]').forEach(b => salvageKey(b, [[b.dataset.salvage, 1]]));
       if (uselessCount && page === 'store') salvageKey(pane.querySelector('#btnSalvageAll'), useless);
       pane.querySelectorAll('[data-craft]').forEach(b => { b.onclick = again(() => craftEquip(b.dataset.craft)); });
       pane.querySelectorAll('[data-buy]').forEach(b => { b.onclick = again(() => buyCombat(b.dataset.buy)); });
       pane.querySelectorAll('[data-ccraft]').forEach(b => { b.onclick = again(() => craftCombat(b.dataset.ccraft)); });
       pane.querySelectorAll('[data-use]').forEach(b => { b.onclick = again(() => { const r = useCombatItem(b.dataset.use); toast(r.msg); }); });
+    }
+    // For what cannot be undone: the same key has to be tapped twice within 3 seconds.
+    function twice(b, go) {
+      let armed = 0; const label = b.textContent;
+      b.onclick = () => {
+        if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = _t('再点确认'); setTimeout(() => { if (Date.now() - armed >= 3000) b.textContent = label; }, 3050); return; }
+        go();
+      };
     }
     function renderStats(pane, stats) {
       const a = adv(), lv = combatLevelInfo(a.bxp || 0), sta = Math.floor(stamina()), best = api.state().bestTimes || {};
@@ -1181,6 +1191,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; draw(); }; });
       pane.querySelectorAll('[data-branch]').forEach(b => { b.onclick = () => { treePick = Object.keys(TREE).find(k => TREE[k].col === Number(b.dataset.branch) && TREE[k].row === 1); draw(); }; });
       if ($('btnLearn')) $('btnLearn').onclick = again(() => { if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); });
+      twice($('btnResetTree'), again(() => { if (resetTree()) toast(_t('技能树已重置，点数全部退回')); }));
     }
     // What a ruin can hold, for the codex.
     const sites = () => [
@@ -1239,7 +1250,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} }
         seedNow = null; lit = null; step = null;
       },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
     };
   }
   const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null, null, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
