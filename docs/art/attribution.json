@@ -3,6 +3,7 @@
   "reference": "docs/art/samples/isometric-cute-v2.jpg · internal style guide",
   "assets": [
     { "file": "trophies-left.webp", "cols": 1, "rows": 1, "cell": 240, "key": "alpha", "group": "paired" },
+    { "file": "asym-left.webp", "cols": 4, "rows": 4, "cell": 240, "key": "alpha", "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "group": "paired" },
     { "file": "details.webp", "cols": 4, "rows": 8, "cell": 240, "key": "alpha", "source": "OpenAI image generation and calibrated existing furniture", "group": "paired" },
     { "file": "travelers.webp", "cols": 4, "rows": 1, "cell": 200, "key": "alpha", "source": "OpenAI image generation", "group": "paired" },
     { "file": "plate.jpg", "size": [1152, 1728] },

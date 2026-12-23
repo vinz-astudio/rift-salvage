@@ -20,12 +20,13 @@ root = Path(__file__).resolve().parents[1] / 'art'
 target = np.degrees(np.arctan2(25,50))
 checks = {
     'trophies-left': (1, {0}),
+    'asym-left': (4, {0,4,5,7,8,9,10}),
     'details': (4, set(range(32)) - {18,19,22,23}),
     'furn': (5, {0,1,2,3}),
     'outdoor': (4, {0,1,8,9,12,13}),
 }
 for sheet,(cols,indices) in checks.items():
-    cells = list(angles(str(root / (sheet+('.webp' if sheet in ('details','trophies-left') else '.png'))),cols))
+    cells = list(angles(str(root / (sheet+('.webp' if sheet in ('details','trophies-left','asym-left') else '.png'))),cols))
     for i in sorted(indices):
         edges = cells[i][:3]
         assert edges, (sheet,i,'no reference edges')

@@ -13,8 +13,11 @@ const boot = require('./scene.cjs');
     [...st.layout,...st.front.items].forEach(n=>n.rot=rot);
     f.frames(2);
     const cells = f.calls.filter(a=>a[0]==='details.webp').map(a=>(4*a[2]+a[1])/240);
+    const asymLeft = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13 };
+    const asymCells = f.calls.filter(a=>a[0]==='asym-left.webp').map(a=>(4*a[2]+a[1])/240);
     for (const d of paired) {
       if (d.id==='f_trophy_shelf' && rot===1) assert(f.calls.some(a=>a[0]==='trophies-left.webp'));
+      else if (d.id in asymLeft && rot===1) assert(asymCells.includes(asymLeft[d.id]), d.id+' asym-left rotation 1');
       else assert(cells.includes(d.pair+Number(rot>=2)), d.id+' rotation '+rot);
     }
     assert(f.calls.some(a=>a[0]==='travelers.webp'));

@@ -542,6 +542,72 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // They never push a diner below the 20 it starts with. Poison is not limited.
   const FAME_LOSS = { floor: 20, perMinute: rep => Math.min(10, 1 + Math.floor((rep || 0) / 500)) };
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
+  // Room geometry is independent of the packed shape in the exploration box.
+  // x,y is always the minimum corner. The long rail runs along +y at rotation 0.
+  function footprint({id, rot = 0}) {
+    if (id === 'f_carpet_rug') return [2, 2];
+    if (id === 'f_aquarium' || id === 'f_trophy_shelf') return rot % 2 ? [2, 1] : [1, 2];
+    return [1, 1];
+  }
+  function covers(n, x, y) {
+    const [w,h] = footprint(n);
+    return x >= n.x && x < n.x+w && y >= n.y && y < n.y+h;
+  }
+  function floorCells(n) {
+    const [w,h] = footprint(n);
+    return Array.from({length:w*h}, (_,i) => [n.x + i%w, n.y + Math.floor(i/w)]);
+  }
+  function roomDoor(fl, front) {
+    const left = front?.doorSide === 'L', len = left ? fl.cols : fl.rows;
+    const margin = Math.min([2,4].includes(front?.style) ? 1 : .7, len/2-.1);
+    const pos = Math.floor(margin + Math.max(0,Math.min(1,front?.door ?? .5)) * (len-2*margin));
+    return left ? [pos,fl.rows-1] : [fl.cols-1,pos];
+  }
+  function roomFits(n, fl, layout, posts, front, except) {
+    const ct = layout.find(a => a.id === 'f_counter' && a !== except);
+    const cash = ct && cashierTile(ct);
+    const [doorX,doorY] = roomDoor(fl, front);
+    const solid = n.id !== 'f_carpet_rug';
+    return floorCells(n).every(([x,y]) =>
+      Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < fl.cols && y < fl.rows &&
+      !(cash && cash.x === x && cash.y === y) &&
+      !(solid && x === doorX && y === doorY) &&
+      !(solid && Object.values(posts || {}).some(p => p && p.x === x && p.y === y)) &&
+      !layout.some(a => a !== except && covers(a,x,y)));
+  }
+  // Reserve valid placements before finding a home for displaced pieces.
+  // Preserve ordering: table indices are referenced by open tickets.
+  function fitLargePieces(layout, fl, posts, front, inventory) {
+    const fixed = layout.filter(n => footprint(n).every(v => v === 1));
+    const pending = [], stored = new Set();
+    for (const n of layout) {
+      if (fixed.includes(n)) continue;
+      if (roomFits(n,fl,fixed,posts,front)) fixed.push(n);
+      else pending.push(n);
+    }
+    for (const n of pending) {
+      const spots = Array.from({length: fl.cols*fl.rows}, (_,i) => ({x:i%fl.cols,y:Math.floor(i/fl.cols)}));
+      const dist = p => Math.abs(p.x-n.x)+Math.abs(p.y-n.y);
+      spots.sort((a,b) => dist(a)-dist(b));
+      let placed = false;
+      for (const p of spots) {
+        for (const turn of [0,1]) {
+          const candidate = {...n,...p,rot: ((n.rot || 0)+turn)%4};
+          if (!roomFits(candidate,fl,fixed,posts,front)) continue;
+          Object.assign(n,candidate);
+          fixed.push(n);
+          placed = true;
+          break;
+        }
+        if (placed) break;
+      }
+      if (!placed) {
+        stored.add(n);
+        if (inventory) inventory[n.id] = (inventory[n.id] || 0)+1;
+      }
+    }
+    return { layout:layout.filter(n => !stored.has(n)), moved:pending.length-stored.size, stored:stored.size };
+  }
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
   const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
@@ -1007,7 +1073,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile,
+    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
     FARM, FARM_RECIPES, growPlan, makePlan,

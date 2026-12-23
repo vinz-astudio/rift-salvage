@@ -36,10 +36,34 @@ def check_decoupling():
 
 
 def check_consistency():
-    details = stats_rgba(np.asarray(Image.open(ART / 'details.webp').convert('RGBA')))
+    details_arr = np.asarray(Image.open(ART / 'details.webp').convert('RGBA'))
+    details = stats_rgba(details_arr)
     trophies = stats_rgba(np.asarray(Image.open(ART / 'trophies-left.webp').convert('RGBA')))
+    trophies_f = stats_rgba(details_arr[240:480, 480:720])
     assert trophies['S'] <= 0.48, f"trophies-left S too high: {trophies['S']:.2f}"
-    assert abs(trophies['L'] - details['L']) <= 4.0, f"trophies-left L drift: {trophies['L']:.1f} vs {details['L']:.1f}"
+    assert abs(trophies['L'] - trophies_f['L']) <= 4.0, f"trophies-left vs front L drift: {trophies['L']:.1f} vs {trophies_f['L']:.1f}"
+    assert abs(trophies['S'] - trophies_f['S']) <= 0.08, f"trophies-left vs front S drift: {trophies['S']:.2f} vs {trophies_f['S']:.2f}"
+
+    wa = stats_rgba(np.asarray(Image.open(ART / 'wallart.png').convert('RGBA')))
+    assert wa['S'] <= 0.48, f"wallart.png S too high: {wa['S']:.2f}"
+    assert wa['L'] <= 61.0, f"wallart.png L too high: {wa['L']:.1f}"
+
+    as_arr = np.asarray(Image.open(ART / 'asym-left.webp').convert('RGBA'))
+    out_arr = np.asarray(Image.open(ART / 'outdoor.png').convert('RGBA'))
+    furn_arr = np.asarray(Image.open(ART / 'furn.png').convert('RGBA'))
+    as_refs = [
+        (out_arr, 4, 0), (details_arr, 4, 12), (details_arr, 4, 22), (details_arr, 4, 14),
+        (details_arr, 4, 0), (details_arr, 4, 2), (details_arr, 4, 16), (details_arr, 4, 24),
+        (details_arr, 4, 28), (details_arr, 4, 4), (details_arr, 4, 10), (furn_arr, 5, 12),
+        (furn_arr, 5, 4), (details_arr, 4, 20),
+    ]
+    for i, (ref_arr, ref_cols, ref_idx) in enumerate(as_refs):
+        r, c = divmod(i, 4)
+        rr, rc = divmod(ref_idx, ref_cols)
+        cs = stats_rgba(as_arr[r * 240:(r + 1) * 240, c * 240:(c + 1) * 240])
+        rs = stats_rgba(ref_arr[rr * 240:(rr + 1) * 240, rc * 240:(rc + 1) * 240])
+        assert abs(cs['L'] - rs['L']) <= 5.0, f"asym-left cell {i} L drift: {cs['L']:.1f} vs {rs['L']:.1f}"
+        assert abs(cs['S'] - rs['S']) <= 0.12, f"asym-left cell {i} S drift: {cs['S']:.2f} vs {rs['S']:.2f}"
 
     ppl = np.asarray(Image.open(ART / 'people.png').convert('RGBA'))
     r01 = stats_rgba(ppl[0:400])

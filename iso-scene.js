@@ -34,6 +34,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   setSize(8, 6);
   const SCALE = 1.5;                                  // canvas pixels per scene unit, for sharp phone screens
   const CELL = 200, SIZE = .68, ITEM = 160, ITEM_PX = 240;
+  const {footprint, covers, floorCells} = global.RIFT_DATA;
+  function floorCenter(n) {
+    const [w,h] = footprint(n);
+    return px(n.x+w/2,n.y+h/2);
+  }
   const FURN = Object.fromEntries(global.RIFT_DATA.FURNITURE.map((f, i) => [f.id, i])), BOWL = 18;
   const FURN_BACK = { f_barrel_stove: 0, f_potted_moss: 4, f_water_fountain: 7 };
   const PAIRS = Object.fromEntries([...global.RIFT_DATA.FURNITURE, ...(global.RIFT_DATA.OUTDOOR_ITEMS || [])].filter(f => f.pair != null).map(f => [f.id, f.pair]));
@@ -43,7 +48,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A visible right panel faces +x on a front sprite or -x on a rear sprite.
   const FRONT_NATIVE = { f_water_fountain: 1 };
   const BACK_NATIVE = { o_menu: 3, o_planter: 3, o_arrow: 3, f_water_fountain: 3 };
-  const FIXTURES_3D = new Set(['w_lamp', 'w_lantern', 'w_neon']);
+  const FIXTURES_3D = new Set(['w_lamp', 'w_lantern']);
+  const ASYM_LEFT = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13 };
   const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
@@ -144,7 +150,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -202,7 +208,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const dp = px(...doorGeom(COLS, ROWS, getState().front).mid);
         return { x: dp.x, y: dp.y - 72 };
       }
-      if (isFloorDraft(d)) return px(d.x + .5, d.y + .5);
+      if (isFloorDraft(d)) return floorCenter(d);
       const p = d.side === 'R' ? px(d.slot + .5, 0) : px(0, d.slot + .5);
       return { x: p.x, y: p.y - 100 };
     }
@@ -217,6 +223,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return;
       }
       air = { x, y };
+      // The hand tracks the centre. Hit-testing needs the minimum occupied tile.
+      if (d?.kind === 'floor') {
+        const [w,h] = footprint(d);
+        x -= (w-h)*A/2;
+        y -= (w+h-2)*B/2;
+      }
       if (d?.both) {
         const hit = outdoorTileAt(x, y, getState().front);
         on.drag(hit ? [hit[1], hit[2]] : tileAt(x, y), hit ? 'outdoor' : 'floor');
@@ -442,7 +454,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const offX = wf.id === 'w_lamp' ? (wf.right ? -6 : 6) : 0;
         g.save();
         g.translate(q.x + offX, q.y - 104);
-        if (wf.id === 'w_lamp' && wf.right) g.scale(-1, 1);
+        if ((wf.id === 'w_lamp' || wf.id === 'w_lantern') && wf.right) g.scale(-1, 1);
         g.drawImage(images.wallart, wf.art.i % 4 * 200, Math.floor(wf.art.i / 4) * 200, 200, 200, -sz / 2, -sz / 2, sz, sz);
         g.restore();
       }
@@ -592,7 +604,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       for(const n of layout){
         if(!GLOW[n.id]||n.uid==='draft')continue;
-        const p=px(n.x+.5,n.y+.5),col=GLOW[n.id];
+        const p=floorCenter(n),col=GLOW[n.id];
         add(p.x,p.y-40,90,col,.3);
         pool(p.x,p.y,78,col,.46*power);
       }
@@ -686,75 +698,91 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.fillStyle = pct <= .34 ? '#ff7a6b' : '#63d9c8';
       c.beginPath(); c.roundRect(x - 22, y + 2, 44 * pct, 6, 3); c.fill();
     }
-    // Where the art touches the floor, read once from its pixels: the shadow sits under that, not under the cell centre.
+    // Measure the contact patch, not the centre of the whole illustration.
+    // Source pixels are sampled once per atlas cell, including refreshed artwork.
     const bases = new Map();
-    function artBase(img, cols, idx) {
+    function artBase(id, img, cols, idx) {
       const key = img.src + '#' + idx;
       if (bases.has(key)) return bases.get(key);
-      let base = null;
+      const N = ITEM_PX;
+      let base = {cx:N/2,cy:204,rx:38,ry:38,reach:76};
       try {
-        const N = 96, cv = document.createElement('canvas'); cv.width = cv.height = N;
-        const g = cv.getContext('2d', { willReadFrequently: true });
-        g.drawImage(img, (idx % cols) * ITEM_PX, Math.floor(idx / cols) * ITEM_PX, ITEM_PX, ITEM_PX, 0, 0, N, N);
-        const d = g.getImageData(0, 0, N, N).data, solid = (x, y) => d[(y * N + x) * 4 + 3] > 140;
-        let top = -1, bottom = -1;
-        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (solid(x, y)) { if (top < 0) top = y; bottom = y; break; }
-        if (bottom >= 0) {
-          let lo = N, hi = -1;
-          for (let y = Math.max(top, Math.round(bottom - (bottom - top) * .28)); y <= bottom; y++) for (let x = 0; x < N; x++) if (solid(x, y)) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
-          base = { cx: (lo + hi + 1) / 2 / N - .5, by: (bottom + 1) / N, hw: (hi - lo + 1) / 2 / N };
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = N;
+        const g = cv.getContext('2d', {willReadFrequently:true});
+        g.drawImage(img, idx%cols*N, Math.floor(idx/cols)*N, N,N,0,0,N,N);
+        const rgba = g.getImageData(0,0,N,N).data;
+        const bottom = new Int16Array(N).fill(-1);
+        let lo=N, hi=-1, yMax=-1, top=N;
+        for (let x=0;x<N;x++) for (let y=0;y<N;y++) {
+          if (rgba[(y*N+x)*4+3] <= 140) continue;
+          bottom[x]=y;
+          lo=Math.min(lo,x); hi=Math.max(hi,x);
+          top=Math.min(top,y); yMax=Math.max(yMax,y);
         }
-      } catch {}
-      if (img.complete && img.naturalWidth) bases.set(key, base);
+        if (hi>=lo) {
+          const rug = id==='f_carpet_rug';
+          // Ignore projecting signboards, leaves and tabletops when finding the feet.
+          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus'].includes(id) ? 0.125 : 0.34)*(yMax-top);
+          let left=N, right=-1;
+          for (let x=lo;x<=hi;x++) if (bottom[x]>=yMax-band) {
+            left=Math.min(left,x); right=x;
+          }
+          const cx=(left+right+1)/2, width=right-left+1;
+          // The two supporting lines have slopes +/- 1/2. Their offsets
+          // give the front corner. A rectangular base has depth width/2.
+          let a=0,b=0;
+          for (let x=lo;x<=hi;x++) if (bottom[x]>=0) {
+            a=Math.max(a,bottom[x]+1+(x+1-cx)/2);
+            b=Math.max(b,bottom[x]+1+(cx-x)/2);
+          }
+          const round = ['f_barrel_stove','f_water_fountain','f_neon_sign','f_shroom_lamp','f_potted_moss','f_cactus','o_clock','o_lantern'].includes(id);
+          const cy=rug ? (top+yMax+1)/2 : round ? yMax+1-width*.21 : (a+b)/2-width/4;
+          let rx=a-cy, ry=b-cy;
+          if (rug) {
+            for (let y=top;y<=yMax;y++) for (let x=lo;x<=hi;x++) if (rgba[(y*N+x)*4+3]>140) {
+              rx=Math.max(rx,cy-y+(cx-x)/2);
+              ry=Math.max(ry,cy-y+(x+1-cx)/2);
+            }
+          }
+          base={cx,cy,rx,ry,reach:Math.max(cx-lo,hi+1-cx)};
+        }
+      } catch { /* Locked-down canvases use a conservative centred fallback. */ }
+      if (img.complete && img.naturalWidth) bases.set(key,base);
       return base;
     }
-    function baseShadow(img, cols, idx, x, y, mirror, size, fallback) {
-      const b = img.complete && img.naturalWidth ? artBase(img, cols, idx) : null;
-      if (!b) { shadow(x, y + 4, fallback); return; }
-      const w = Math.max(12, Math.min(46, b.hw * size * 1.05));
-      shadow(x + (mirror ? -b.cx : b.cx) * size, y - size + 2 + b.by * size - 2 - w * .16, w);
-    }
-    function drawSheetCell(img, cols, idx, x, y, alpha = 1, mirror = false, size = ITEM, shade = 0) {
-      if (shade) baseShadow(img, cols, idx, x, y, mirror, size, shade);
-      if (mirror) { c.save(); c.translate(x, 0); c.scale(-1, 1); drawSheetCell(img, cols, idx, 0, y, alpha, false, size); c.restore(); return; }
+    function grounded(id,rot,img,cols,idx,x,y,alpha,mirror) {
+      const [w,h]=footprint({id,rot}), b=artBase(id,img,cols,idx);
+      const rx=mirror?b.ry:b.rx, ry=mirror?b.rx:b.ry;
+      const maxSize = w*h===4 ? 260 : w*h===2 ? 188 : id.startsWith('o_') ? 104 : ITEM;
+      const k=Math.min(maxSize/ITEM_PX,(B*w-1.5)/rx,(B*h-1.5)/ry,(A*(w+h)/2-2)/b.reach);
       c.save();
-      c.globalAlpha = alpha;
-      c.drawImage(img, (idx % cols) * ITEM_PX, Math.floor(idx / cols) * ITEM_PX, ITEM_PX, ITEM_PX, x - size / 2, y - size + 2, size, size);
+      c.globalAlpha=alpha;
+      if (id!=='f_carpet_rug') {
+        // An ellipse in floor coordinates stays inside both supporting lines.
+        c.save();
+        c.translate(x,y);
+        c.transform(1,.5,-1,.5,0,0);
+        c.fillStyle='rgba(62,34,38,.26)';
+        c.beginPath(); c.ellipse(0,0,rx*k,ry*k,0,0,Math.PI*2); c.fill(); c.restore();
+      }
+      if (mirror) { c.translate(x,0); c.scale(-1,1); x=0; }
+      c.drawImage(img,idx%cols*ITEM_PX,Math.floor(idx/cols)*ITEM_PX,ITEM_PX,ITEM_PX,
+        x-b.cx*k,y-b.cy*k,ITEM_PX*k,ITEM_PX*k);
       c.restore();
     }
-    function item(index, x, y, alpha = 1, mirror = false, shade = 0) {
-      drawSheetCell(images.furn, 5, index, x, y, alpha, mirror, ITEM, shade);
+    function item(index,x,y) {
+      c.drawImage(images.furn,index%5*ITEM_PX,Math.floor(index/5)*ITEM_PX,ITEM_PX,ITEM_PX,x-ITEM/2,y-ITEM+2,ITEM,ITEM);
     }
-    function drawFurn4(id, x, y, rot = 0, alpha = 1, cat = '', shade = 0) {
-      const r = ((rot || 0) % 4 + 4) % 4;
-      if (id === 'f_counter') {
-        if (images.outdoor?.complete && images.outdoor.naturalWidth) {
-          const back = r >= 2;
-          const mirror = back ? (r !== 3) : (r !== 0);
-          drawSheetCell(images.outdoor, 4, back ? 1 : 0, x, y + 4, alpha, mirror, 136, shade);
-          return;
-        }
-        drawCounter(x, y, rot);
-        return;
-      }
-      // The cup must stay to the left of the star when the cabinet turns.
-      if (id === 'f_trophy_shelf' && r === 1) {
-        drawSheetCell(images.trophiesLeft, 1, 0, x, y, alpha, false, ITEM, shade);
-        return;
-      }
-      const pair = PAIRS[id];
-      if (pair != null) {
-        drawSheetCell(images.details, 4, pair + Number(r >= 2), x, y, alpha, !!(r % 2), ITEM, shade);
-        return;
-      }
-      if (r >= 2 && FURN_BACK[id] !== undefined && images.furnBack?.complete && images.furnBack.naturalWidth) {
-        const backBase = BACK_NATIVE[id] ?? 2;
-        drawSheetCell(images.furnBack, 4, FURN_BACK[id], x, y, alpha, r !== backBase, ITEM, shade);
-        return;
-      }
-      const frontBase = FRONT_NATIVE[id] ?? 0;
-      const mirror = r % 2 !== frontBase;
-      item(FURN[id], x, y, alpha, mirror, shade);
+    function drawFurn4(id,x,y,rot=0,alpha=1) {
+      const r=((rot||0)%4+4)%4, back=r>=2;
+      const native = back ? (id==='f_counter'?3:BACK_NATIVE[id]??2) : FRONT_NATIVE[id]??0;
+      if (id==='f_trophy_shelf' && r===1) return grounded(id,r,images.trophiesLeft,1,0,x,y,alpha,false);
+      if (ASYM_LEFT[id]!=null && r===1) return grounded(id,r,images.asymLeft,4,ASYM_LEFT[id],x,y,alpha,false);
+      if (PAIRS[id]!=null) return grounded(id,r,images.details,4,PAIRS[id]+Number(back),x,y,alpha,r!==native);
+      if (OUTDOOR_ART[id]) return grounded(id,r,images.outdoor,4,OUTDOOR_ART[id][Number(back)],x,y,alpha,r!==native);
+      if (back && FURN_BACK[id]!=null) return grounded(id,r,images.furnBack,4,FURN_BACK[id],x,y,alpha,r!==native);
+      grounded(id,r,images.furn,5,FURN[id],x,y,alpha,r%2!==native%2);
     }
     function puff(x, y, age, k) {
       c.globalAlpha = Math.sin(age * Math.PI) * .55; c.fillStyle = '#fff8ea';
@@ -850,21 +878,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function drawOutdoorItem(id, x, y, rot = 0, alpha = 1) {
       const r = ((rot || 0) % 4 + 4) % 4;
       const backView = r >= 2;
-      if ((OUTDOOR_ART[id] || PAIRS[id] != null && id.startsWith('o_')) && images.outdoor?.complete && images.outdoor.naturalWidth) {
-        const [frontIdx, backIdx] = OUTDOOR_ART[id] || [];
-        const pair = PAIRS[id];
-        if (pair != null) {
-          drawSheetCell(images.details, 4, pair + Number(backView), x, y, alpha, r !== (backView ? BACK_NATIVE[id] ?? 2 : 0), 104, 24);
-          return;
-        }
-        const native = backView ? (BACK_NATIVE[id] ?? 2) : (FRONT_NATIVE[id] ?? 0);
-        const mirror = r !== native;
-        drawSheetCell(images.outdoor, 4, backView ? backIdx : frontIdx, x, y + 6, alpha, mirror, 104, 24);
-        return;
-      }
-      if (FURN[id] !== undefined) {
-        drawFurn4(id, x, y + 10, r, alpha, 'decor', 24);
-        if (GLOW[id]) halo(x, y - 34, 52, GLOW[id], .22);
+      if (OUTDOOR_ART[id] || PAIRS[id]!=null || FURN[id]!=null) {
+        drawFurn4(id,x,y,r,alpha);
+        if (GLOW[id]) halo(x,y-34,52,GLOW[id],.22);
         return;
       }
       shadow(x, y + 4, 24);
@@ -1109,20 +1125,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (flying && node.uid === 'draft') continue;
         const index = FURN[node.id], def = st.furnitureMap[node.id];
         if (index === undefined || !def) continue;
-        const p = px(node.x + .5, node.y + .5), rug = node.id === 'f_carpet_rug';
+        const p = floorCenter(node), rug = node.id === 'f_carpet_rug';
         if (def.cat === 'table') tables.push({ gx: node.x, gy: node.y, top: TOP[index] || 44, rot: node.rot || 0 });
-        if (!rug) blocked.add(node.y * COLS + node.x);
-        objects.push({ z: rug ? -1 : node.x + node.y + 1, draw() {
-          if (node.id === 'f_counter') {
-            if (images.outdoor?.complete && images.outdoor.naturalWidth) {
-              drawFurn4('f_counter', p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, 'counter', 40);
-            } else {
-              drawCounter(p.x, p.y + (node.uid === 'draft' ? 14 : 20), node.rot || 0);
-            }
-            return;
-          }
-          const fRot = ((node.rot || 0) % 4 + 4) % 4;
-          drawFurn4(node.id, p.x, (rug ? p.y + 32 : p.y + 21) - (node.uid === 'draft' ? 6 : 0), fRot, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1, def.cat, rug ? 0 : 36);
+        const [w,h] = footprint(node);
+        if (!rug) for (const [x,y] of floorCells(node)) blocked.add(y*COLS+x);
+        objects.push({ z:rug ? -1 : node.x+node.y+(w+h)/2, draw() {
+          drawFurn4(node.id,p.x,p.y,node.rot,st.editMode && st.draft && node.uid!=='draft' ? .8 : 1);
           if (GLOW[node.id]) halo(p.x, p.y - 42, 58, GLOW[node.id], .2 + .07 * Math.sin(5 * t + p.x));
         } });
       }
@@ -1142,9 +1150,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const usable = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !blocked.has(y * COLS + x);
       for (const tb of tables) {
         const turn = [0, 1, 2, 3].map(i => SEATS[(tb.rot + i) % 4]);
-        tb.seat = turn.find(([dx, dy]) => usable(tb.gx + dx, tb.gy + dy)) || turn[0];
+        const freeSide = turn.find(([dx, dy]) => usable(tb.gx + dx, tb.gy + dy));
+        tb.seat = freeSide || turn[0];
         const [dx, dy] = tb.seat;
-        tb.spot = { x: tb.gx + .5 + dx * .58, y: tb.gy + .5 + dy * .58 };
+        tb.spot = { x: tb.gx + .5 + dx * (freeSide ? .58 : 0), y: tb.gy + .5 + dy * (freeSide ? .58 : 0) };
+        if (!freeSide) continue;
         const p = px(tb.spot.x, tb.spot.y);
         objects.push({ z: tb.spot.x + tb.spot.y - .02, draw: () => stool(p.x, p.y) });
       }
@@ -1184,7 +1194,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const op = px(node.x + .5, node.y + .5);
         objects.push({
           z: node.x + node.y + 1,
-          draw: () => drawOutdoorItem(node.id, op.x, op.y + (node.uid === 'draft' ? 8 : 16), node.rot || 0, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1)
+          draw: () => drawOutdoorItem(node.id, op.x, op.y, node.rot || 0, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1)
         });
       }
       fillCrowd(10);
@@ -1660,8 +1670,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) {
           const p = px(gx, gy), hot = pressed && pressed[0] === gx && pressed[1] === gy;
           c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + A, p.y + B); c.lineTo(p.x, p.y + 2 * B); c.lineTo(p.x - A, p.y + B); c.closePath();
-          const held = isFloorDraft(st.draft) && st.draft.x === gx && st.draft.y === gy;
-          c.fillStyle = held ? st.draft.ok ? 'rgba(98,232,128,.85)' : 'rgba(255,74,74,.85)' : hot ? 'rgba(255,196,84,.75)' : layout.some(n => n.x === gx && n.y === gy) ? 'rgba(255,122,107,.38)' : 'rgba(99,217,200,.2)';
+          const held = isFloorDraft(st.draft) && covers(st.draft,gx,gy);
+          c.fillStyle = held ? st.draft.ok ? 'rgba(98,232,128,.85)' : 'rgba(255,74,74,.85)' : hot ? 'rgba(255,196,84,.75)' : layout.some(n => covers(n,gx,gy)) ? 'rgba(255,122,107,.38)' : 'rgba(99,217,200,.2)';
           c.fill(); c.strokeStyle = 'rgba(74,44,34,.55)'; c.stroke();
         }
       }
@@ -1700,8 +1710,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (st.editMode && st.draft && (st.draft.kind === 'floor' || st.draft.kind === 'outdoor')) {
         const dRot = ((st.draft.rot || 0) % 4 + 4) % 4;
         const [fx, fy] = COUNTER_BACK[(dRot + 2) % 4];
-        const cp = px(st.draft.x + 0.5, st.draft.y + 0.5);
-        const fp = px(st.draft.x + 0.5 + fx * 0.48, st.draft.y + 0.5 + fy * 0.48);
+        const cp = floorCenter(st.draft);
+        const fp = {x:cp.x+(fx-fy)*A*.48,y:cp.y+(fx+fy)*B*.48};
         c.save();
         c.strokeStyle = '#ffe066'; c.lineWidth = 3.5;
         c.beginPath(); c.moveTo(cp.x, cp.y + 10); c.lineTo(fp.x, fp.y + 10); c.stroke();
@@ -1758,15 +1768,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           c.font = 'bold 18px sans-serif'; c.textAlign = 'center';
           c.fillStyle = '#fff'; c.fillText(lbl, air.x, air.y - 22);
         } else if (kind === 'outdoor') {
-          drawOutdoorItem(id, air.x, air.y + 8, rot || 0, 1);
+          drawOutdoorItem(id, air.x, air.y, rot || 0, 1);
         } else if (kind === 'floor') {
-          if (id === 'f_counter') {
-            if (images.outdoor?.complete && images.outdoor.naturalWidth) drawFurn4('f_counter', air.x, air.y + 9, rot || 0, 1, 'counter', 38);
-            else drawCounter(air.x, air.y + 9, rot || 0);
-          }
-          else drawFurn4(id, air.x, air.y + 9, rot || 0, 1, st.furnitureMap[id].cat, 38);
-        }
-        else {
+          drawFurn4(id,air.x,air.y,rot);
+        } else {
           const art = ART[id], w = art.wide > 1 ? 95 : 52;
           c.save(); c.transform(1, side === 'L' ? -.5 : .5, 0, 1, air.x + (art.wide > 1 ? side === 'L' ? -25 : 25 : 0), air.y);
           c.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, -w / 2, -w / 2, w, w); c.restore();

@@ -92,7 +92,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!uid) return null;
     const floorStyle = D.FLOOR_STYLES?.some(f => f.id === body.floorStyle) ? body.floorStyle : 'checker';
     const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
-    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), layout, walls, front, posts, staff, menu };
+    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
     if (!r || typeof r !== 'object') return null;

@@ -1,6 +1,8 @@
 // English text. Key: the Chinese text in the code (see i18n.js for the key rule).
 // tests/i18n.cjs fails when a Chinese text in the code has no entry here.
 window.RIFT_EN = {
+  "家具占地更新，已就近移动 {0} 件，退回库存 {1} 件": "Layout updated. Moved {0} nearby, returned {1} to stock.",
+  "转向后空间不足，请先移动家具": "No room to turn. Move the item first.",
   "长按拖到室内或街边。点选摆设可转向或收回。": "Hold and drag indoors or to the street. Tap to turn or store.",
   "仅室内": "Indoor only",
   "仅室外": "Outdoor only",

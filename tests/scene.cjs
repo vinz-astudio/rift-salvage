@@ -8,7 +8,7 @@ const html = fs.readFileSync('index.html', 'utf8'), sw = fs.readFileSync('sw.js'
 for (const [, file] of sw.matchAll(/'\.\/((?:art\/)?[^'?]+\.[a-z]+)(?:\?[^']*)?'/g)) assert(fs.existsSync(file), 'missing ' + file);
 for (const f of fs.readdirSync('art')) assert(sw.includes('./art/' + f), f + ' is not cached offline');
 
-function boot(save) {
+function boot(save, pixelCanvas) {
   const els = {}, calls = [], said = [], timers = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
   let raf = null, ms = 0, at = null;
   const finite = (k, a) => a.forEach(v => { if (typeof v === 'number') assert(Number.isFinite(v), k + ' got ' + v); });
@@ -17,7 +17,7 @@ function boot(save) {
       finite(String(k), a);
       if (k === 'translate') at = a;
       if (k === 'fillText') said.push(a[0]);
-      if (k === 'drawImage') { calls.push([a[0].file, ...a.slice(1)]); if (a[0].file === 'people.png') calls.at(-1).at = at; }
+      if (k === 'drawImage') { calls.push([a[0].file, ...a.slice(1)]); calls.at(-1).at = at; }
       if (k === 'createRadialGradient' || k === 'createLinearGradient') return { addColorStop: noop };
       if (k === 'measureText') return { width: String(a[0]).length * 25 };
     },
@@ -30,16 +30,16 @@ function boot(save) {
   };
   const c = vm.createContext({
     window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console,
-    document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
+    document: { getElementById: get, createElement: tag => pixelCanvas && tag === 'canvas' ? pixelCanvas(get(tag)) : get(tag), querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; } },
     setTimeout: f => timers.push(f), clearTimeout: n => { delete timers[n - 1]; }, setInterval: noop, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop,
-    Image: class { set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.complete = true; this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
+    Image: class { get src() { return this.file; } set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.complete = true; this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
   });
   let skipped = 0; c.wall = () => Date.now() + skipped; vm.runInContext('Date.now = () => wall()', c);
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -277,12 +277,16 @@ if (require.main === module) (async () => {
   f.state.layout = []; f.state.furnitureInv = { f_scrap_table: 48 };
   f.get('btnEditLayout').onclick(); f.frames(1);
   const view = f.get('restCanvas');
+  const entry = f.D.roomDoor(f.D.FLOORS[f.state.floor], f.state.front);
+  let placed = 0;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (x === entry[0] && y === entry[1]) continue;
     const p = f.S.px(x + .5, y + .5), e = { clientX: p.x * 390 / 768, clientY: p.y * 585 / 1152 };
-    f.hold('f_scrap_table'); assert.equal(f.state.layout.length, y * COLS + x + 1, 'a piece stands on a free tile at once');
+    f.hold('f_scrap_table'); assert.equal(f.state.layout.length, ++placed, 'a piece stands on a free tile at once');
     assert.equal(new Set(f.state.layout.map(n => n.x + ',' + n.y)).size, f.state.layout.length);
   }
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (x === entry[0] && y === entry[1]) continue;
     const p = f.S.px(x + .5, y + .5), e = { clientX: p.x * 390 / 768, clientY: p.y * 585 / 1152 };
     f.get('draftPut').onclick(); view.on.pointerdown(e); view.on.pointerup(e); assert.equal([f.hand().from.x, f.hand().from.y].join(), [x, y].join());
   }

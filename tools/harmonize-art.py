@@ -10,6 +10,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ART = ROOT / 'art'
 BACKUP = ROOT / 'docs/art/before-harmonize'
+BACKUP_V2 = ROOT / 'docs/art/before-harmonize-v2'
 
 TARGETS = [
     'trophies-left.webp',
@@ -28,12 +29,25 @@ TARGETS = [
     'social-icons.png',
 ]
 
+TARGETS_V2 = [
+    'details.webp',
+    'wallart.png',
+    'bosses.webp',
+    'asym-left.webp',
+]
+
 
 def backup_originals():
     BACKUP.mkdir(parents=True, exist_ok=True)
     for name in TARGETS:
         src = ART / name
         dst = BACKUP / name
+        if src.exists() and not dst.exists():
+            shutil.copy2(src, dst)
+    BACKUP_V2.mkdir(parents=True, exist_ok=True)
+    for name in TARGETS_V2:
+        src = ART / name
+        dst = BACKUP_V2 / name
         if src.exists() and not dst.exists():
             shutil.copy2(src, dst)
 
@@ -112,7 +126,7 @@ def resize_premultiplied(rgba, w, h):
     return (f.clip(0.0, 1.0) * 255.0).round().astype(np.uint8)
 
 
-def squash_cell_vertical(arr, cols, cell_idx, cell_size, v_scale):
+def squash_cell_vertical(arr, cols, cell_idx, cell_size, v_scale, h_scale=1.0):
     r, c = divmod(cell_idx, cols)
     y0, y1 = r * cell_size, (r + 1) * cell_size
     x0, x1 = c * cell_size, (c + 1) * cell_size
@@ -121,11 +135,14 @@ def squash_cell_vertical(arr, cols, cell_idx, cell_size, v_scale):
     by0, by1 = int(ys.min()), int(ys.max()) + 1
     bx0, bx1 = int(xs.min()), int(xs.max()) + 1
     crop = cell[by0:by1, bx0:bx1]
-    new_h = max(1, round(crop.shape[0] * v_scale))
-    squashed = resize_premultiplied(crop, crop.shape[1], new_h)
+    new_h = min(cell_size - 4, max(1, round(crop.shape[0] * v_scale)))
+    new_w = min(cell_size - 4, max(1, round(crop.shape[1] * h_scale)))
+    squashed = resize_premultiplied(crop, new_w, new_h)
     blank = np.zeros_like(cell)
-    ny0 = by1 - new_h
-    blank[ny0:by1, bx0:bx1] = squashed
+    ny0 = max(2, by1 - new_h)
+    ny1 = ny0 + new_h
+    nx0 = max(2, min(cell_size - 2 - new_w, round((bx0 + bx1) / 2 - new_w / 2)))
+    blank[ny0:ny1, nx0:nx0 + new_w] = squashed
     out = arr.copy()
     out[y0:y1, x0:x1] = blank
     return out
@@ -163,7 +180,7 @@ def harmonize():
     # 4. outdoor.png -> lift exposure & crushed shadows to match details.webp / furn.png
     src = np.asarray(Image.open(BACKUP / 'outdoor.png').convert('RGBA'))
     b_st = stats(src)
-    dst = apply_grade(src, l_shift=3.8, l_scale=0.98, l_pivot=46.0, s_scale=1.08, shadow_lift=6.5)
+    dst = apply_grade(src, l_shift=5.5, l_scale=0.98, l_pivot=46.0, s_scale=1.08, shadow_lift=4.5)
     save_png(Image.fromarray(dst, 'RGBA'), ART / 'outdoor.png')
     report.append(('outdoor.png', b_st, stats(dst)))
 
@@ -201,6 +218,72 @@ def harmonize():
         dst = apply_grade(src, l_shift=l_sh, s_scale=s_sc, shadow_lift=sh_lift)
         save_png(Image.fromarray(dst, 'RGBA'), ART / name)
         report.append((name, b_st, stats(dst)))
+
+    # 8. details.webp -> per-cell consistency (trophies 06-07, dark 00-03/31, hot 18-21/27, fridge 28-29)
+    det_src = np.asarray(Image.open(BACKUP_V2 / 'details.webp').convert('RGBA'))
+    det_dst = det_src.copy()
+    det_rules = {
+        (0, 1, 2, 3, 31): dict(l_shift=6.5, l_scale=0.96, l_pivot=42.0, s_scale=1.02, shadow_lift=9.0),
+        (6, 7):           dict(l_shift=4.5, l_scale=0.92, l_pivot=45.0, s_scale=0.64, a_shift=-8.5, b_shift=-10.5),
+        (18, 19, 20, 21, 27): dict(l_shift=0.5, s_scale=0.80, b_shift=-4.0),
+        (28,):            dict(l_shift=-5.0, l_scale=0.96, l_pivot=55.0),
+        (29,):            dict(l_shift=3.0, l_scale=0.98, l_pivot=50.0),
+    }
+    for idxs, kw in det_rules.items():
+        for i in idxs:
+            r, c = divmod(i, 4)
+            det_dst[r * 240:(r + 1) * 240, c * 240:(c + 1) * 240] = apply_grade(
+                det_src[r * 240:(r + 1) * 240, c * 240:(c + 1) * 240], **kw
+            )
+    Image.fromarray(det_dst, 'RGBA').save(ART / 'details.webp', quality=95, method=6)
+    report.append(('details.webp[tuned]', stats(det_src), stats(det_dst)))
+
+    # 9. wallart.png -> warm vintage diner wall band (except cell 7 neon gets gentler trim)
+    wa_src = np.asarray(Image.open(BACKUP_V2 / 'wallart.png').convert('RGBA'))
+    wa_dst = wa_src.copy()
+    for i in range(12):
+        r, c = divmod(i, 4)
+        cell = wa_src[r * 200:(r + 1) * 200, c * 200:(c + 1) * 200]
+        kw = dict(l_shift=-4.0, s_scale=0.88) if i == 7 else dict(l_shift=-4.5, l_scale=0.92, l_pivot=56.0, s_scale=0.80, b_shift=-5.5)
+        wa_dst[r * 200:(r + 1) * 200, c * 200:(c + 1) * 200] = apply_grade(cell, **kw)
+    save_png(Image.fromarray(wa_dst, 'RGBA'), ART / 'wallart.png')
+    report.append(('wallart.png', stats(wa_src), stats(wa_dst)))
+
+    # 10. bosses.webp -> match advfoes.png contrast & saturation
+    bo_src = np.asarray(Image.open(BACKUP_V2 / 'bosses.webp').convert('RGBA'))
+    bo_dst = apply_grade(bo_src, l_shift=-1.0, l_scale=1.08, l_pivot=50.0, s_scale=1.22)
+    Image.fromarray(bo_dst, 'RGBA').save(ART / 'bosses.webp', quality=90, method=6)
+    report.append(('bosses.webp', stats(bo_src), stats(bo_dst)))
+
+    # 11. asym-left.webp -> soft 65% match to each item's rot=0 reference cell
+    as_src = np.asarray(Image.open(BACKUP_V2 / 'asym-left.webp').convert('RGBA'))
+    as_dst = as_src.copy()
+    out_arr = np.asarray(Image.open(ART / 'outdoor.png').convert('RGBA'))
+    furn_arr = np.asarray(Image.open(ART / 'furn.png').convert('RGBA'))
+    refs = [
+        (out_arr, 4, 0), (det_dst, 4, 12), (det_dst, 4, 22), (det_dst, 4, 14),
+        (det_dst, 4, 0), (det_dst, 4, 2), (det_dst, 4, 16), (det_dst, 4, 24),
+        (det_dst, 4, 28), (det_dst, 4, 4), (det_dst, 4, 10), (furn_arr, 5, 12),
+        (furn_arr, 5, 4), (det_dst, 4, 20),
+    ]
+    for i, (ref_arr, ref_cols, ref_idx) in enumerate(refs):
+        r, c = divmod(i, 4)
+        rr, rc = divmod(ref_idx, ref_cols)
+        cell = as_src[r * 240:(r + 1) * 240, c * 240:(c + 1) * 240]
+        ref_cell = ref_arr[rr * 240:(rr + 1) * 240, rc * 240:(rc + 1) * 240]
+        cs, rs = stats(cell), stats(ref_cell)
+        s_ratio = np.clip((rs['S'] / max(cs['S'], 0.05)), 0.72, 1.55)
+        as_dst[r * 240:(r + 1) * 240, c * 240:(c + 1) * 240] = apply_grade(
+            cell,
+            l_shift=(rs['L'] - cs['L']) * 0.75,
+            s_scale=1.0 + (s_ratio - 1.0) * 0.75,
+            a_shift=(rs['a'] - cs['a']) * 0.55,
+            b_shift=(rs['b'] - cs['b']) * 0.55,
+        )
+    as_dst = squash_cell_vertical(as_dst, 4, 4, 240, 1.0, 0.86)
+    as_dst = squash_cell_vertical(as_dst, 4, 10, 240, 1.0, 0.74)
+    Image.fromarray(as_dst, 'RGBA').save(ART / 'asym-left.webp', quality=88, method=6)
+    report.append(('asym-left.webp', stats(as_src), stats(as_dst)))
 
     print(f"{'ASSET':<22} | {'L(old->new)':<14} | {'S(old->new)':<14} | {'b*(old->new)':<14} | {'dark%(old->new)':<16}")
     print('-' * 90)

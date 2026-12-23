@@ -7,9 +7,10 @@ body{margin:0;background:#fff6e4;color:#47382f;font:16px system-ui}main{max-widt
 const main=document.querySelector('main');
 const sheets={};
 const backs={f_barrel_stove:0,f_potted_moss:4,f_water_fountain:7};
+const asymLeft={f_counter:0,f_rust_cat:1,o_clock:2,f_holo_menu:3,o_menu:4,o_sign:5,f_coffee:6,f_gas_range:7,f_fridge_display:8,f_aquarium:9,f_neon_sign:10,f_water_fountain:11,f_barrel_stove:12,o_postbox:13};
 const street={f_counter:0,o_lantern:6,o_planter:8,o_holo:12};
 const defs=[...RIFT_DATA.FURNITURE,...RIFT_DATA.OUTDOOR_ITEMS];
-Promise.all(['trophies-left','details','furn','furn-back','outdoor'].map(name=>{
+Promise.all(['trophies-left','asym-left','details','furn','furn-back','outdoor'].map(name=>{
  const img=sheets[name]=new Image();
  img.src='../../art/'+name+(name==='furn'||name==='outdoor'?'.png':'.webp');
  return img.decode();
@@ -30,6 +31,7 @@ Promise.all(['trophies-left','details','furn','furn-back','outdoor'].map(name=>{
  for(let y=-100;y<420;y+=40)for(let slope of [-.5,.5]){c.beginPath();c.moveTo(0,y);c.lineTo(240,y+slope*240);c.stroke()}
  }
  if(d.id==='f_trophy_shelf'&&r===1){c.drawImage(sheets['trophies-left'],0,0);continue}
+ if(d.id in asymLeft&&r===1){const ai=asymLeft[d.id];c.drawImage(sheets['asym-left'],ai%4*240,Math.floor(ai/4)*240,240,240,0,0,240,240);continue}
  if(mirror){c.translate(240,0);c.scale(-1,1)}
  c.drawImage(sheet,i%cols*240,Math.floor(i/cols)*240,240,240,0,0,240,240);
  }
