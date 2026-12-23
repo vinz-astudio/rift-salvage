@@ -43,8 +43,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const order = (rows, key) => rows.filter(r => r[key]).sort((a, b) => (low(key) ? a[key] - b[key] : b[key] - a[key]) || (a.at[key] || Infinity) - (b.at[key] || Infinity) || (a.uid < b.uid ? -1 : 1));
 
   // Everything it needs from social.js.
-  function create({ G, user, who, friends, api, visit, raw, esc, paint }) {
-    let board = 'codex', boss = A.BOSSES[0].key, all = false, lists = {}, banned = null, sent = 0, sending = null, owner = '', failed = false, turn = 0;
+  function create({ G, user, who, friends, api, visit, raw, esc, paint, claims }) {
+    let board = 'codex', boss = A.BOSSES[0].key, all = false, lists = {}, banned = null, sent = 0, sending = null, owner = '', failed = false, turn = 0, only = null;      // only: the boards of the scene it was opened from
     const el = id => document.getElementById(id), keyOf = () => board === 'boss' ? rankKey(boss) : board;
     const hidden = st => H.of(st).gm ? 'gm' : H.of(st).off ? 'off' : '';
     const book = () => G.codexBook(true);
@@ -105,13 +105,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const at = BOARDS.find(b => b.id === board), m = H.look(G.state, book()).find(x => at.marks.test(x.id) && !x.got && (board !== 'boss' || x.id === boss));
       if (!m) return '';
       const val = n => m.low ? _t`${n.toFixed(1)} 秒` : num(n);
-      return `<div class="rank-next"><b>${m.ready ? _t`「${m.name}」已达标，去「成就」领取` : _t`下一个目标：${m.name}`}</b><span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span><small>${m.how}${m.ready || (m.low && !m.now) ? '' : _t` · 现在 ${val(m.now)}`}</small></div>`;
+      return `<div class="rank-next"><b>${m.ready ? _t`「${m.name}」已达标` : _t`下一个目标：${m.name}`}</b><span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span><small>${m.how}${m.ready || (m.low && !m.now) ? '' : _t` · 现在 ${val(m.now)}`}</small>${m.ready ? `<button class="pill-btn ok" id="rankClaim">${_t('去成就领取')}</button>` : ''}</div>`;
     }
     function draw() {
       const body = el('socialBody'), st = G.state;
       if (el('socialTabs').dataset?.page !== 'board') return;
       const chip = (attr, id, name, on) => `<button class="subtab-btn ${on ? 'active' : ''}" data-${attr}="${id}" aria-pressed="${on}">${name}</button>`;
-      const picks = `<div class="subtabs">${BOARDS.map(b => chip('board', b.id, b.name, b.id === board)).join('')}</div>
+      const shown = BOARDS.filter(b => !only || only.includes(b.id));
+      const picks = `${shown.length > 1 ? `<div class="subtabs">${shown.map(b => chip('board', b.id, b.name, b.id === board)).join('')}</div>` : ''}
         ${board === 'boss' ? `<div class="subtabs">${A.BOSSES.map(b => chip('rboss', b.key, b.kind, b.key === boss)).join('')}</div>` : ''}
         <div class="subtabs">${chip('rall', '', _t('好友'), !all)}${chip('rall', '1', _t('全部'), all)}</div>`;
       let main;
@@ -135,12 +136,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pick = (attr, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); failed = false; G.cue('tap'); draw(); load(); }; });
       pick('board', v => { board = v; }); pick('rboss', v => { boss = v; }); pick('rall', v => { all = !!v; });
       bind();
+      if (el('rankClaim')) el('rankClaim').onclick = claims;
       const sw = el('rankOn');
       if (user() && sw) { global.BistroAudio?.nativeToggle?.(sw); sw.onchange = () => { H.of(st).off = !sw.checked; H.of(st).event.sent = 0; sent = 0; G.touch(); G.save(); draw(); push(0); }; }
     }
     // rest: called after every cloud save, so scores also move while nobody looks at the boards.
     return { line: lineOf, bind, paint, hidden: () => hidden(G.state), banned: listBanned, me: () => { const { uid, code, name, look, frame, medals } = mine(G.state, who(), book()); return { uid, code, name, look, frame, medals }; },
-      open() { draw(); if (user()) load(); }, rest: () => push(REST_PUSH), _test: { withMe, load, pick(b, a, k) { board = b; all = a; if (k) boss = k; }, forget() { lists = {}; banned = null; sent = 0; } } };
+      open(list, foe) { only = list || null; if (only && !only.includes(board)) board = only[0]; if (foe) boss = foe; draw(); if (user()) load(); }, rest: () => push(REST_PUSH), _test: { withMe, load, pick(b, a, k) { board = b; all = a; if (k) boss = k; }, forget() { lists = {}; banned = null; sent = 0; } } };
   }
 
   global.RIFT_BOARDS = { BOARDS, KEYS, LEAST, TOP, mine, read, order, create };

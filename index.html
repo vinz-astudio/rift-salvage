@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.41</title>
+  <title>废土次元餐厅 · PWA v13.42</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.41" />
+  <link rel="stylesheet" href="./styles.css?v=13.42" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -42,7 +42,7 @@
 
     <!-- Compact Top Bar -->
     <header class="top-bar" id="topBar">
-      <button type="button" class="me-key" id="btnMe" aria-label="个人主页" title="个人主页"></button>
+      <div class="me-box"><button type="button" class="me-key" id="btnMe" aria-label="个人主页" title="个人主页"></button></div>
       <div class="top-chips">
         <button type="button" class="top-chip gold" id="goldTop" aria-label="金币" aria-expanded="false">100</button>
         <span class="top-chip rep" id="repTop">⭐ 20</span>
@@ -64,9 +64,10 @@
           <span id="dayLabel"></span>
           <div class="help-diner"><button class="help-btn" data-help="@stage" aria-label="功能介绍" title="功能介绍">?</button></div>
           <div class="corner-keys" id="restKeys">
-            <button class="corner-key win-btn" id="btnEditLayout">布置</button>
             <button class="corner-key win-btn" id="btnDaily">每日</button>
+            <button class="corner-key rank-key" id="btnRankDiner">排行</button>
           </div>
+          <div class="decor-key"><button class="social-btn win-btn" id="btnEditLayout">布置</button></div>
           <div class="social-dock" id="socialDock" hidden>
             <button class="social-btn" id="btnStroll">逛街</button>
             <button class="social-btn" id="btnFriends">好友<span class="badge-num" id="friendBadge" hidden>0</span></button>
@@ -167,12 +168,14 @@
           <div class="adv-info" id="advInfo"></div>
           <button class="pill-btn adv-centre" id="btnCentre" aria-label="回到自己身边" hidden>◎ 回到我</button>
           <button class="pill-btn" id="btnGoHome" hidden>回店里</button>
+          <button class="corner-key rank-key" id="btnRankBoss">排行</button>
         </div>
         <div id="missions" class="field-scroll" hidden>
           <div id="raidPick" role="group" aria-label="首领挑战"></div>
           <div id="raidGrades" role="group" aria-label="难度"></div>
           <div class="route-card raid" id="raid">
             <i id="raidArt" aria-hidden="true"></i>
+            <button id="raidEvent" hidden></button>
             <small>首领挑战</small><b id="raidName"></b><span id="raidNote"></span><span id="raidLoot"></span>
             <span id="raidCost"></span><div class="raid-keys"><button id="raidGo">挑战</button><button id="raidTry">练习</button></div>
           </div>
@@ -193,6 +196,7 @@
         <div class="codex-head">
           <button class="help-btn" data-help="codex" aria-label="功能介绍" title="功能介绍">?</button>
           <b id="codexCount"></b>
+          <button class="corner-key rank-key" id="btnRankCodex">排行</button>
         </div>
         <div class="drawer-scroll" id="codexScroll">
           <div class="page-top">
@@ -436,19 +440,19 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.41"></script>
-  <script src="./i18n.js?v=13.41"></script>
-  <script src="./data.js?v=13.41"></script>
-  <script src="./items-extra.js?v=13.41"></script>
-  <script src="./recipes-ur.js?v=13.41"></script>
-  <script src="./iso-scene.js?v=13.41"></script>
-  <script src="./feedback.js?v=13.41"></script>
-  <script src="./adventure.js?v=13.41"></script>
+  <script src="./lang-en.js?v=13.42"></script>
+  <script src="./i18n.js?v=13.42"></script>
+  <script src="./data.js?v=13.42"></script>
+  <script src="./items-extra.js?v=13.42"></script>
+  <script src="./recipes-ur.js?v=13.42"></script>
+  <script src="./iso-scene.js?v=13.42"></script>
+  <script src="./feedback.js?v=13.42"></script>
+  <script src="./adventure.js?v=13.42"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=13.41';
+      const url = './cloud-sync.js?v=13.42';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -468,11 +472,11 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=13.41"></script>
-  <script src="./boards.js?v=13.41"></script>
-  <script src="./events.js?v=13.41"></script>
-  <script src="./app.js?v=13.41"></script>
-  <script src="./social.js?v=13.41"></script>
-  <script src="./help.js?v=13.41"></script>
+  <script src="./honors.js?v=13.42"></script>
+  <script src="./boards.js?v=13.42"></script>
+  <script src="./events.js?v=13.42"></script>
+  <script src="./app.js?v=13.42"></script>
+  <script src="./social.js?v=13.42"></script>
+  <script src="./help.js?v=13.42"></script>
 </body>
 </html>

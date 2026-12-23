@@ -448,17 +448,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- One window for the menu, mail and the player's own pages ----
   const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
-    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud() });
+    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks') });
   const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal() });
   // The player's own pages share one window, opened by the face in the top left corner.
-  const PAGES = { me: ['meTabCard', _t('名片')], marks: ['meTabMarks', _t('成就')], board: ['meTabBoard', _t('排行')], event: ['meTabEvent', _t('活动')], friends: ['meTabFriends', _t('好友')] };
+  const PAGES = { me: ['meTabCard', _t('名片')], marks: ['meTabMarks', _t('成就')], board: ['meTabBoard', _t('排行')], friends: ['meTabFriends', _t('好友')] };
   function meTabs(page) {
     const tabs = $('socialTabs');
     $('socialTitle').textContent = _t('👤 个人主页');
     tabs.dataset.page = page;
     tabs.innerHTML = `<div class="subtabs me-tabs">${Object.entries(PAGES).map(([id, [key, name]]) => `<button class="subtab-btn ${page === id ? 'active' : ''}" id="${key}" aria-pressed="${page === id}">${name}</button>`).join('')}</div>`;
-    for (const [id, [key]] of Object.entries(PAGES)) $(key).onclick = () => openView(id);
+    for (const [id, [key]] of Object.entries(PAGES)) $(key).onclick = () => { ranks = ''; openView(id); };
   }
+  // The boards of one scene, opened by the key in its top right corner. The player's own page has all of them.
+  const RANKS = { diner: [_t('🏆 餐厅排行'), ['fame', 'fans']], boss: [_t('🏆 首领排行'), ['boss']], codex: [_t('🏆 图鉴排行'), ['codex']] };
+  let ranks = '';
+  function openRanks(scene) { ranks = scene; openView('board'); }
   // Boards, events and the claims open with the last floor. Before that, their pages say what is coming.
   const floorsLeft = () => D.FLOORS.length - 1 - G.state.floor;
   const closedNote = text => `<div class="account-card me-closed"><b>${_t`🔒 再扩建 ${floorsLeft()} 次开放`}</b><small>${text}</small></div>`;
@@ -483,9 +487,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (view === 'me') renderMe();
     else if (view === 'marks') renderMarks();
     else if (view === 'board' || view === 'event') {
-      meTabs(view);
-      if (H.isOpen(G.state)) (view === 'board' ? boards : events).open();
-      else $('socialBody').innerHTML = closedNote(view === 'board' ? _t('和好友、全部玩家比图鉴、名声、首领和人气。') : _t('每周一场特别规则的首领战，达标就有勋章。'));
+      if (view === 'board' && !ranks) meTabs(view);
+      else { $('socialTitle').textContent = view === 'event' ? _t('🌀 本周活动') : RANKS[ranks][0]; $('socialTabs').innerHTML = ''; }
+      if (!H.isOpen(G.state)) $('socialBody').innerHTML = closedNote(view === 'board' ? _t('和好友、全部玩家比图鉴、名声、首领和人气。') : _t('每周一场特别规则的首领战，达标就有勋章。'));
+      else if (view === 'event') events.open();
+      else boards.open(ranks && RANKS[ranks][1], ranks === 'boss' && window.RIFT_ADVENTURE.BOSSES[G.state.adv?.raid || 0]?.key);
     }
   }
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -635,7 +641,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const h = H.of(G.state);
     if (h.told) return;
     h.told = true;
-    addMail('game', 'notice', _t('🏆 排行、活动和成就开放了'), _t('餐厅完成了最后一次扩建。点画面左上角的头像：可以和好友、全部玩家比图鉴、名声、首领和人气，参加每周活动，也可以领取头像框和勋章。'));
+    addMail('game', 'notice', _t('🏆 排行、活动和成就开放了'), _t('餐厅完成了最后一次扩建。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；探险里带「活动」标记的首领有每周活动；点左上角的头像，可以领取头像框和勋章。'));
     G.save();
   }
 
@@ -643,6 +649,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnStroll').onclick = stroll;
   $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast(_t('请先登录 Google 游戏账户'));
   $('btnMe').onclick = () => openView('me');
+  $('btnRankDiner').onclick = () => openRanks('diner');
+  $('btnRankBoss').onclick = () => openRanks('boss');
+  $('btnRankCodex').onclick = () => openRanks('codex');
+  $('raidEvent').onclick = () => openView('event');
   $('closeSocial').onclick = closeModal;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) closeModal(); };
 

@@ -7692,7 +7692,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (dinerTrader) add('#traderYes', REST);
     if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', '#meTabFriends', '#btnMe', REST);      // the friends key has its own red number
     if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#meTabMarks', '#btnMe');
-    for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#meTabEvent', '#btnMe');
+    for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#raidEvent', `[data-raid="${window.RIFT_EVENTS.raidOf()}"]`, TRIP);
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (floorReady(floor)) inWindow('#btnExpand', 'rest', 'upg');
@@ -7774,13 +7774,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     activeDishes: getActiveMenuDishes,
     save: saveState,
     icon: v => adventure.icon(v),
-    // A weekly event fight. It is held where all boss fights are and comes back to the diner.
+    // A weekly event fight. It is held where all boss fights are, and its page opens there again afterwards.
     frenzy(spec, done) {
       if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }
       if (editMode) setBuildMode(false); if (openWindow) closeDrawer();
+      const from = mainMode;
       setMainMode('hub');
-      if (adventure.frenzy(spec, (...r) => { setMainMode('rest'); done(...r); })) return true;
-      setMainMode('rest'); toast(_t('先处理完探险里的事')); return false;
+      if (adventure.frenzy(spec, (...r) => { setMainMode('hub'); done(...r); })) return true;
+      setMainMode(from); toast(_t('先处理完探险里的事')); return false;
     },
     touch: markPlayed,
     // False while it is open which progress this device goes on with.

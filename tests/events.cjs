@@ -39,7 +39,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss && fight.spec.battle); fight.done(false, 50, .4); assert.equal(E.record(s).best, 0); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('40%'));
   T.play(true); fight.done(true, 86.04, 1); assert.equal(E.record(s).best, 86); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]');
   T.play(true); fight.done(true, 99, 1); assert.equal(E.record(s).best, 86); assert.equal(E.left(s), 0); fight = null; T.play(true); assert.equal(fight, null); now += 86400000; assert.equal(E.left(s), 3);
-  assert(c.window.__RIFT_TEST__.todoList().some(x => x[0] === '[data-eclaim="rave2"]' && x[1] === '#meTabEvent'));
+  assert(c.window.__RIFT_TEST__.todoList().some(x => x[0] === '[data-eclaim="rave2"]' && x[1] === '#raidEvent' && x[2] === `[data-raid="${E.raidOf()}"]`));
 
   // A fight that ends in another week does not count for it.
   assert.equal(E.finish(s, E.FIRST - 1, 20), false);
