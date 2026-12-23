@@ -24,7 +24,7 @@ function boot() {
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
       globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, silhouetteHtml, stableSignal, sceneCategory, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
-        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, fieldRecipes, useGoods, openMerchant, captureSpan, get merchant(){return activeMerchant}, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
+        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, fieldRecipes, useGoods, openMerchant, captureSpan, get merchant(){return activeMerchant}, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:pot=>{lab.view='pick';wip().pot=pot;renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, enterRiftHole,get holes(){return riftHoles},get candidates(){return riftHoles.map(h=>h.itemTarget)},
         settle: () => { if (activeTarget?.rush) globalThis.frame(performance.now()+5000); }, win: () => { for (let i = 0; i < 300 && state.ambush; i++) { game.settle(); if (state.ambush) game.quick(); } },
         quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); game.settle(); }, pace: () => capturePace(), spin: d => { capTravel += d; },
@@ -323,14 +323,13 @@ console.log('Special fees and defeat losses passed');
   assert(b.get('bagNote').textContent.includes('符合 7 份'));
   assert.equal(b.get('itemLayer').innerHTML.split('filtered-out').length-1,1);
   press('bagFilter','tier',5);assert(b.get('bagNote').textContent.includes('符合 0 份'));
-  b.game.step({main:{source:'vault',id:'rad_fish'}});
+  b.game.step([{...b.D.labItem('rad_fish'),raw:true}]);
   press('labFilter','cat','meat');
-  const html=b.get('labRoot').innerHTML,part=(a,z)=>html.slice(html.indexOf('id="'+a),html.indexOf('id="'+z));
-  assert(part('poolMain','poolAux').includes('rotten_beef')&&part('poolMain','poolAux').includes('rad_fish'));
-  assert(part('poolAux','poolSeas').includes('rotten_beef')&&!part('poolAux','poolSeas').includes('rad_fish'));
-  assert(part('poolSeas','poolMethods').includes('ash_salt')); // seasonings ignore the food type
-  press('labFilter','tier',5);
-  assert(b.get('labRoot').innerHTML.includes('没有符合筛选的素材'));
+  const html=()=>b.get('labRoot').innerHTML;
+  assert(html().includes('data-pick="rotten_beef"')&&html().includes('data-pick="rad_fish"')&&!html().includes('data-pick="ash_salt"'));
+  press('labFilter','cat','season');assert(html().includes('data-pick="ash_salt"')&&!html().includes('data-pick="rotten_beef"'));
+  b.game.step([]);press('labFilter','tier',5);
+  assert(html().includes('没有符合筛选的素材'));
 }
 { // Pace: first-lap hits earn extra, a missed tap or one extra lap is normal, repeated laps give the minimum.
   const b=boot(),t=b.state,q=()=>{const r={};for(const it of [...t.boxes.flat(),...t.staging])r[it.id]=(r[it.id]||0)+it.count;return r};

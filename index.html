@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.37</title>
+  <title>废土次元餐厅 · PWA v13.38</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.37" />
+  <link rel="stylesheet" href="./styles.css?v=13.38" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -151,6 +151,12 @@
         <header class="field-head"><button class="help-btn" data-help="farm" aria-label="功能介绍">?</button><strong>培育工厂</strong><span id="farmStock"></span><button id="farmUp" aria-label="升级工厂"></button></header>
         <div id="farmWorld" class="farm-world"><div id="farmLand"><i class="floor-top"></i><i class="floor-halls"></i><i class="floor-end"></i><div id="farmPlots"></div><div id="farmBots" aria-hidden="true"></div></div></div>
         <div id="farmHint"></div>
+        <div id="farmReap"><button id="farmCollect" aria-label="一键收取" title="一键收取" disabled>
+          <svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#4a2a1c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M14 34C14 8 50 8 50 34" fill="none" stroke-width="9"/><path d="M14 34C14 8 50 8 50 34" fill="none" stroke="#c98338" stroke-width="4"/>
+            <path d="M24 34C15 27 17 18 21 14c6 4 9 12 7 20z" fill="#6fae4a"/><path d="M27 35c-3-11 0-18 5-22 5 4 8 11 5 22z" fill="#ffd04f"/><circle cx="43" cy="29" r="8.500" fill="#e8583e"/>
+            <path d="M8 34h48l-6 22q-1 3-4 3H18q-3 0-4-3z" fill="#d99142"/><path d="M11 43h42M14 51h36M24 35l3 23M40 35l-3 23" fill="none" stroke="#9a5a28" stroke-width="2.500"/><path d="M6 32h52v6H6z" fill="#f0b35c"/></g></svg>
+          <span class="badge-num" id="collectBadge" hidden>0</span></button></div>
         <div id="farmSheet" hidden><div id="farmActions" role="dialog"></div></div>
       </section>
       <section class="adv-view" id="advView" style="display:none;">
@@ -428,19 +434,19 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.37"></script>
-  <script src="./i18n.js?v=13.37"></script>
-  <script src="./data.js?v=13.37"></script>
-  <script src="./items-extra.js?v=13.37"></script>
-  <script src="./recipes-ur.js?v=13.37"></script>
-  <script src="./iso-scene.js?v=13.37"></script>
-  <script src="./feedback.js?v=13.37"></script>
-  <script src="./adventure.js?v=13.37"></script>
+  <script src="./lang-en.js?v=13.38"></script>
+  <script src="./i18n.js?v=13.38"></script>
+  <script src="./data.js?v=13.38"></script>
+  <script src="./items-extra.js?v=13.38"></script>
+  <script src="./recipes-ur.js?v=13.38"></script>
+  <script src="./iso-scene.js?v=13.38"></script>
+  <script src="./feedback.js?v=13.38"></script>
+  <script src="./adventure.js?v=13.38"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=13.37';
+      const url = './cloud-sync.js?v=13.38';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -460,11 +466,11 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=13.37"></script>
-  <script src="./boards.js?v=13.37"></script>
-  <script src="./events.js?v=13.37"></script>
-  <script src="./app.js?v=13.37"></script>
-  <script src="./social.js?v=13.37"></script>
-  <script src="./help.js?v=13.37"></script>
+  <script src="./honors.js?v=13.38"></script>
+  <script src="./boards.js?v=13.38"></script>
+  <script src="./events.js?v=13.38"></script>
+  <script src="./app.js?v=13.38"></script>
+  <script src="./social.js?v=13.38"></script>
+  <script src="./help.js?v=13.38"></script>
 </body>
 </html>

@@ -11,8 +11,8 @@ fs.mkdirSync(out, { recursive: true });
 const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, get t() { return activeTarget; }, set hold(v) { capHoldUntil = v; }, set angle(v) { capAngle = v; }, set combo(v) { capCombo = v; }, set travel(v) { capTravel = v; }, set mode(v) { mode = v; }, set holes(v) { riftHoles = v; },
   rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, catchItem, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
 
-// Meant to be so: a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened.
-const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol/;
+// Meant to be so: the numbers of empty plots slide sideways; a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened.
+const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|^\d+ <#slots-\d+> @/;
 
 async function part(browser, size, name, run) {
   const [w, h] = size.split('x').map(Number);
@@ -100,15 +100,14 @@ const PARTS = {
     await tap('#btnDaily'); await scan('daily', '#tabDaily'); await tap('#btnDaily');
   },
   async lab({ tap, scan, js, look, wait }) {
-    await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await scan('lab', '#tabMenu'); await tap('#btnStartLab'); await scan('lab-step', '#tabMenu', 4);
-    for (let i = 0; i < 3; i++) {
-      await js(i => { const chips = [...document.querySelectorAll('#poolMain .mat-chip')]; (i ? chips[0] : chips.sort((a, b) => b.textContent.length - a.textContent.length)[0]).click(); }, i);
-      const keys = await js(() => [...document.querySelectorAll('#poolMethods [data-mkey]')].map(b => b.dataset.mkey));
-      if (!i) for (const [n, k] of keys.entries()) { await tap(`[data-mkey="${k}"]`); await js(() => document.getElementById('cookOpZone').scrollIntoView({ block: 'center' })); await look('lab-method-' + n); }
-      await tap(`[data-mkey="${await js(() => { const c = [...document.querySelectorAll('#poolMethods [data-mkey]')]; for (const b of c) { b.click(); if (document.getElementById('btnInstantOp')) return b.dataset.mkey; } })}"]`);
-      await tap('#btnInstantOp'); await js(() => document.getElementById('btnFinishStep').scrollIntoView()); await look('lab-cooked'); await tap('#btnFinishStep');
-    }
-    await scan('lab-serve', '#tabMenu', 4); await tap('#btnServeDish'); await scan('lab-result', '#tabMenu');
+    await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await scan('lab', '#tabMenu'); await tap('#btnLabAdd'); await scan('lab-pick', '#tabMenu', 60);
+    const longest = await js(() => { const D = RIFT_DATA, by = s => Object.keys(D.ITEMS).filter(id => D.isSpice(id) === s && D.ITEMS[id].cat !== 'junk').sort((a, b) => D.ITEMS[b].name.length - D.ITEMS[a].name.length); return [...by(false).slice(0, 8), ...by(true).slice(0, 3)]; });
+    for (const id of longest) await tap(`[data-pick="${id}"]`, 60);
+    await scan('lab-picked', '#tabMenu', 3); await tap('#btnPickDone'); await scan('lab-pot', '#tabMenu');
+    await tap('#btnLabMethod'); await scan('lab-ways', '#tabMenu'); const ways = await js(() => [...document.querySelectorAll('[data-way]')].map(b => b.dataset.way));
+    for (const w of ways) { await js(() => document.getElementById('btnLabMethod')?.click()); await tap(`[data-way="${w}"]`); await look('lab-way-' + w); }
+    for (const w of ways.filter(w => /coat|cure|bake|pickle|freeze|grind|bath|spin/.test(w)).slice(0, 8)) { await tap('#btnLabMethod'); await tap(`[data-way="${w}"]`); await tap('#btnLabRun'); await look('lab-cooked'); }
+    await scan('lab-cooked', '#tabMenu'); await tap('#btnLabServe'); await scan('lab-serve', '#tabMenu', 8); await tap('#btnServeDish'); await scan('lab-result', '#tabMenu');
   },
   async codex({ tap, scan, js }) {
     await tap('#btnCodex');
@@ -140,6 +139,10 @@ const PARTS = {
     for (const k of ['farmOrders', 'farmHalls', 'farmHelpers', 'farmUp']) { await tap('#' + k, 200); await scan(k, await js(() => document.getElementById('farmList') ? '#farmList' : '#farmActions')); if (k === 'farmOrders') for (const t of ['dish', 'tier']) { await tap('#orderSort-' + t); await scan(k + '-' + t, '#farmList'); } await js(() => document.getElementById('closeFarm')?.click()); }
     await js(() => { RIFT_GAME.state.farmLv = 2; }); await tap('#farmUp', 200); await look('farmUp-2'); await js(() => { document.getElementById('closeFarm')?.click(); const s = RIFT_GAME.state, p = s.farm[0]; p.id = 'blue_corn'; p.end = 0; }); await wait(1200);
     await js(() => { const s = document.getElementById('farmSheet'); if (!s.hidden) s.click(); }); await tap('#plot0', 200); await tap('#farmTab-meat'); await js(() => [...document.querySelectorAll('[id^=grow-]')].find(b => RIFT_DATA.ITEMS[b.id.slice(5)].tier === 2).click()); await look('plot-bulk-locked'); await js(() => { document.getElementById('closeFarm')?.click(); RIFT_GAME.state.farmLv = 5; });
+    // Every plot empty, feed for a few of them only.
+    const keep = await js(() => { const s = RIFT_GAME.state, keep = JSON.stringify([s.farm, s.vault]); s.farm.forEach(p => { p.id = 'blue_corn'; p.end = 0; delete p.auto; }); for (const k in s.vault) if (k !== 'rotten_beef') s.vault[k] = 0; s.vault.rotten_beef = 150; s.dishes.forEach(d => { d.was = d.materials; d.materials = {}; }); return keep; }); await wait(1200);
+    await tap('#plot0', 200); await look('slots-none'); await tap('#farmTab-meat'); await js(() => document.querySelector('[id^=grow-]:not(:disabled)').click()); await tap('#slots-3'); await look('slots-3'); await tap('#size-10'); await tap('#slotsMost'); await look('slots-most');
+    await js(k => { document.getElementById('closeFarm').click(); const s = RIFT_GAME.state; [s.farm, s.vault] = JSON.parse(k); s.dishes.forEach(d => { d.materials = d.was; delete d.was; }); }, keep);
     await js(() => { for (const p of RIFT_GAME.state.farm.slice(0, 2)) { p.id = 'blue_corn'; p.end = 0; delete p.n; } }); await wait(1200);
     for (const id of await js(() => [...document.querySelectorAll('#farmPlots button[id]')].map(b => b.id).filter((id, i, a) => i < 2 || /maker/.test(id)).slice(0, 4))) { await tap('#' + id, 200); for (const t of await js(() => document.getElementById('farmSheet').hidden ? [] : [...document.querySelectorAll('[id^=farmTab-]')].map(b => b.id))) { await tap('#' + t); await js(() => document.querySelector('[id^=grow-]:not(:disabled)')?.click()); await scan(id + '-' + t, '#farmList'); } if (await js(() => !document.getElementById('farmSheet').hidden)) { await look(id); await js(() => document.getElementById('closeFarm')?.click()); } }
   },
