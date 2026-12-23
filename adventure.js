@@ -1039,13 +1039,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // What waits for the player here, for the red dots: skills that can be learned, slots a learned skill could fill, better gear that is not worn.
     function todo() {
-      const a = adv(), carried = a.skills.map(k => k && owns(k.id) ? k.id : ''), idle = Object.keys(SKILLS).some(id => owns(id) && !carried.includes(id));
-      const better = it => { const on = findEquipDef(a.equip[it.slot]), keys = Object.keys(STAT_NAMES); return !on || (keys.every(k => (it[k] || 0) >= (on[k] || 0)) && keys.some(k => (it[k] || 0) > (on[k] || 0))); };
+      // Skill slots are five numbered ones, or one per worn piece that has a slot (PR 34): then a.skills is keyed by body place.
+      const a = adv(), places = Array.isArray(a.skills) ? a.skills.map((_, i) => i) : slots().map(x => x.place);
+      const carried = places.map(p => a.skills[p]?.id).filter(id => id && owns(id)), idle = Object.keys(SKILLS).some(id => owns(id) && !carried.includes(id));
+      // At least as good in every stat and in its skill slot (sk: the triggers it offers), and better in one of them.
+      const keeps = (it, on) => Object.keys(STAT_NAMES).every(k => (it[k] || 0) >= (on[k] || 0)) && (on.sk || []).every(t => it.sk?.includes(t));
+      const better = it => { const on = findEquipDef(a.equip[it.slot]); return !on || (keeps(it, on) && !keeps(on, it)); };
       const spare = [...rolledBag().filter(it => a.equip[it.slot] !== it.uid), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => D.EQUIP_ITEMS[id])];
       return {
         learn: Object.keys(TREE).filter(id => !blocked(id)),
-        slots: idle ? carried.flatMap((id, i) => id || i >= slots() ? [] : [i]) : [],
-        wear: spare.filter(better).map(it => it.uid || it.id)
+        slots: idle ? places.filter(p => !(a.skills[p] && owns(a.skills[p].id))) : [],
+        wear: spare.filter(better).map(it => ({ id: it.uid || it.id, place: it.slot }))
       };
     }
     // The three pages of the window: stats, gear (what is worn, and the belt), store (what is held, and crafting).
