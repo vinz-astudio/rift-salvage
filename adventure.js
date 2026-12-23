@@ -534,11 +534,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const base = D.ENCOUNTERS[level - 1];
       return { ...base, hits: Math.max(2, base.hits + foe.hits), speed: base.speed * foe.speed, arcDeg: base.arcDeg * foe.arc };
     }
-    const slots = () => 5;
     const hasTool = id => !!SKILLS[id] && (!D.UTENSILS.some(u => u.id === id) || api.state().unlockedUtensils.includes(id));
     const rankOf = id => adv().tree?.[id] || 0;
     const owns = id => hasTool(id) && rankOf(id) > 0;                     // a skill is carried once it is learned on the tree
-    const loadout = () => adv().skills.slice(0, slots()).filter(k => k && owns(k.id)).map(k => ({ ...k, rank: rankOf(k.id) }));
+    // Skill slots sit in the gear that is worn, at most one in each piece. What was put in is kept by body place, so a new piece takes it over.
+    const slots = () => D.EQUIP_SLOTS.map(sl => ({ place: sl.id, it: findEquipDef(adv().equip[sl.id]) })).filter(x => x.it?.sk?.length);
+    // The skill a slot really carries: learned, and with a trigger this slot offers.
+    const inSlot = ({ place, it }) => { const k = adv().skills[place]; return k && owns(k.id) ? { id: k.id, on: it.sk.includes(k.on) ? k.on : it.sk[0], place } : null; };
+    const loadout = () => slots().map(inSlot).filter((k, i, all) => k && all.findIndex(o => o?.id === k.id) === i).map(k => ({ ...k, rank: rankOf(k.id) }));
     // Why a tree skill cannot take its next rank now, or '' when it can.
     function blocked(id) {
       const node = TREE[id], r = rankOf(id);
@@ -612,7 +615,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                 const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
                 const tName = D.TIERS[eq.tier]?.name || '';
                 const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
-                return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
+                return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div><div>${socketLine(eq)}</div></div>`;
               }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
             } else {
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉落装备，SS 必掉高阶装备')}</small></div>`;
@@ -961,20 +964,39 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       api.hud();
     }
     const canSwitch = () => !fighting;
-    function setSkill(i, id, on) {
-      const list = adv().skills;
-      if (!canSwitch() || i >= slots() || (id && (!owns(id) || !TRIGGERS[on]))) return;
-      if (id) { const other = list.findIndex((k, j) => j !== i && k?.id === id); if (other >= 0) list[other] = list[i]; }   // already carried: the two slots swap
-      list[i] = id ? { id, on } : null; api.save();
+    function setSkill(place, id, on) {
+      const slot = slots().find(x => x.place === place), all = adv().skills;
+      if (!canSwitch() || !slot || (id && !owns(id))) return false;
+      const old = all[place];
+      if (id) {                                                              // already carried: the two slots swap
+        const live = slots().find(x => x.place !== place && inSlot(x)?.id === id);
+        for (const p of Object.keys(all)) if (p !== place && all[p].id === id) delete all[p];
+        if (live && old && old.id !== id) all[live.place] = { id: old.id, on: live.it.sk.includes(old.on) ? old.on : live.it.sk[0] };
+        all[place] = { id, on: slot.it.sk.includes(on) ? on : slot.it.sk[0] };
+      } else delete all[place];
+      api.save(); return true;
     }
-    const skillRows = () => [0, 1, 2, 3, 4].map(i => {
-      const k = adv().skills[i], id = k && owns(k.id) ? k.id : '', on = k?.on || 'combo3', off = canSwitch() ? '' : 'disabled';
-      const tool = u => D.UTENSILS.find(n => n.id === u);
-      const ico = u => tool(u)?.ico || SKILLS[u]?.ico || '⚡';
-      const why = u => owns(u) ? '' : hasTool(u) ? _t('（未学会）') : _t`（需要${tool(u)?.name || ''}）`;
-      return _t`<div class="card-row skill-slot"><div class="rec-info"><label>第 ${i + 1} 格<select data-skill="${i}" ${off}><option value="">不带技能</option>${BRANCHES.map((name, c) => `<optgroup label="${name}">${Object.entries(SKILLS).filter(([u]) => TREE[u].col === c).map(([u, v]) => `<option value="${u}" ${u === id ? 'selected' : ''} ${owns(u) ? '' : 'disabled'}>${ico(u)} ${v.name}${owns(u) ? ' Lv.' + rankOf(u) : why(u)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-        ${id ? _t`<label>触发<select data-trigger="${i}" ${off}>${Object.entries(TRIGGERS).map(([t, v]) => `<option value="${t}" ${t === on ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label><div class="rec-desc">${tasteOf(id) ? tasteOf(id) + ' · ' : ''}${SKILLS[id].text(TRIGGERS[on].power * rankPower(rankOf(id)))}</div>` : ''}</div></div>`;
-    }).join('');
+    const placeName = id => D.EQUIP_SLOTS.find(sl => sl.id === id).name, tierColor = it => D.TIERS[it.tier]?.color || '#ffd166';
+    const skillIco = u => D.UTENSILS.find(n => n.id === u)?.ico || SKILLS[u]?.ico || '⚡';
+    const socketLine = it => it.sk?.length ? _t`⚡ 技能卡槽，${it.sk.length} 种触发：${it.sk.map(t => TRIGGERS[t].name).join(_t('、'))}` : _t('没有技能卡槽');
+    // Gear and skills lead to each other: a slot opens the piece it sits in, a piece opens its slot.
+    let gearPick = 'head', slotPick = '';
+    const show2 = id => $(id)?.scrollIntoView?.({ block: 'center' });
+    function goGear(place) { gearPick = place; api.openTrip('gear'); show2('gearPlaces'); }
+    function goSlot(place) { slotPick = place; api.openSkills('slots'); show2('slot-' + place); }
+    function skillRows() {
+      const off = canSwitch() ? '' : 'disabled', why = u => owns(u) ? '' : hasTool(u) ? _t('（未学会）') : _t`（需要${D.UTENSILS.find(n => n.id === u)?.name || ''}）`;
+      return slots().map(x => {
+        const { place, it } = x, k = inSlot(x), id = k?.id || '';
+        const pick = BRANCHES.map((name, c) => `<optgroup label="${name}">${Object.entries(SKILLS).filter(([u]) => TREE[u].col === c).map(([u, v]) => `<option value="${u}" ${u === id ? 'selected' : ''} ${owns(u) ? '' : 'disabled'}>${skillIco(u)} ${v.name}${owns(u) ? ' Lv.' + rankOf(u) : why(u)}</option>`).join('')}</optgroup>`).join('');
+        const on = k?.on || (it.sk.includes(adv().skills[place]?.on) ? adv().skills[place].on : it.sk[0]);
+        return `<div class="card-row skill-slot ${place === slotPick ? 'pick' : ''}" id="slot-${place}"><div class="rec-info">
+          <button class="slot-from" data-gogear="${place}" style="--gc:${tierColor(it)}"><b>${it.ico} ${it.name}</b><small>${placeName(place)} · ${_t`${it.sk.length} 种触发`} ›</small></button>
+          <label>${_t('技能')}<select data-skill="${place}" ${off}><option value="">${_t('不带技能')}</option>${pick}</select></label>
+          <label>${_t('触发')}<select data-trigger="${place}" ${off || (id ? '' : 'disabled')}>${it.sk.map(t => `<option value="${t}" ${t === on ? 'selected' : ''}>${TRIGGERS[t].name}</option>`).join('')}</select></label>
+          ${id ? `<div class="rec-desc">${tasteOf(id) ? tasteOf(id) + ' · ' : ''}${SKILLS[id].text(TRIGGERS[on].power * rankPower(rankOf(id)))}</div>` : ''}</div></div>`;
+      }).join('') || `<p class="exp-note">${_t('身上的装备都没有技能卡槽，所以现在带不了技能。换上带卡槽的装备就可以。')}</p>`;
+    }
     const tasteOf = id => { const el = SKILLS[id].el; return typeof el === 'function' ? _t('🎲 随机属性') : el ? _t`${ELEMENTS[el].ico} 留下「${ELEMENTS[el].name}」` : ''; };
     const reactName = key => key.split('+').map(el => ELEMENTS[el].ico + ELEMENTS[el].name).join(' + ');
     // Every reaction, with the ones the carried skills can set off marked.
@@ -1031,8 +1053,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function craftEquip(id) {
       const it = D.EQUIP_ITEMS[id], s = api.state();
       if (!it || s.gold < it.craftCost.gold || !vaultTake(it.craftCost.items, true)) return false;
-      vaultTake(it.craftCost.items); s.gold -= it.craftCost.gold; gearBag()[id] = (gearBag()[id] || 0) + 1; api.save(); cue('make');
-      return true;
+      vaultTake(it.craftCost.items); s.gold -= it.craftCost.gold;
+      const made = D.makeEquip(id, D.rollSkillSlot(it.tier));
+      rolledBag().push(made); api.save(); cue('make');
+      return made;
     }
     function equipItem(id) {
       const isStatic = !!D.EQUIP_ITEMS[id], it = findEquipDef(id), eq = adv().equip;
@@ -1085,16 +1109,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const [m, n] of Object.entries(got)) { v[m] = (v[m] || 0) + n; api.discover?.(m); }
       api.save(); cue('make'); return got;
     }
-    // The bag holds 60 random-affix pieces. The lowest quality goes first, the oldest among equals, and is salvaged like by hand.
+    // The bag holds 60 random-affix pieces, crafted ones do not count. The lowest quality goes first, the oldest among equals, and is salvaged like by hand.
     function trimGear() {
-      const worn = Object.values(adv().equip || {}), spare = rolledBag().filter(x => !worn.includes(x.uid)).sort((p, q) => (p.tier || 0) - (q.tier || 0));
-      const out = spare.slice(0, Math.max(0, rolledBag().length - 60)), names = out.map(x => x.name).join(_t('、'));
+      const worn = Object.values(adv().equip || {}), finds = rolledBag().filter(x => x.rolled !== false);
+      const spare = finds.filter(x => !worn.includes(x.uid)).sort((p, q) => (p.tier || 0) - (q.tier || 0) || (p.sk?.length || 0) - (q.sk?.length || 0));
+      const out = spare.slice(0, Math.max(0, finds.length - 60)), names = out.map(x => x.name).join(_t('、'));
       const got = out.length && salvageGear(out.map(x => [x.uid, 1]));
       return got ? _t`装备满 60 件，已拆解品质最低的 ${names}，得到 ${partsText(got)}` : '';
     }
-    // Useless = the piece worn in the same slot is at least as good in every stat.
+    // Useless = the piece worn in the same place is at least as good in every stat, and its skill slot offers every trigger of this one.
     function uselessGear() {
-      const useless = it => { const on = findEquipDef(adv().equip[it.slot]); return !!on && on !== it && Object.keys(STAT_NAMES).every(k => (on[k] || 0) >= (it[k] || 0)); };
+      const useless = it => { const on = findEquipDef(adv().equip[it.slot]); return !!on && on !== it && Object.keys(STAT_NAMES).every(k => (on[k] || 0) >= (it[k] || 0)) && (it.sk || []).every(t => on.sk?.includes(t)); };
       return [...rolledBag().filter(useless).map(it => [it.uid, 1]),
         ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && (adv().equip[D.EQUIP_ITEMS[id].slot] === id || useless(D.EQUIP_ITEMS[id]))).map(id => [id, gearBag()[id]])];
     }
@@ -1126,35 +1151,46 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       sync(); path = [];
       const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { f(); renderEquip(pane, page); paint(); };
       if (page === 'stats') return renderStats(pane, stats);
-      const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]), rc = it?.rolled ? (D.TIERS[it.tier]?.color || '#ffe066') : '';
-        return `<button class="pill-btn ${it ? 'amber' : ''}" data-unequip="${sl.id}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0${rc ? ';border-color:' + rc : ''}"><span style="font-size:20px">${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
+      const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]), k = it?.sk?.length ? inSlot({ place: sl.id, it }) : null;
+        return `<div class="gear-place ${sl.id === gearPick ? 'pick' : ''}" style="--gc:${it ? tierColor(it) : '#5a4a42'}"><button class="gear-tile" data-place="${sl.id}"><span>${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>${it?.sk?.length
+          ? `<button class="gear-socket ${k ? 'on' : ''}" data-goslot="${sl.id}" aria-label="${_t('技能卡槽')}">${k ? skillIco(k.id) : '+'}<small>×${it.sk.length}</small></button>` : '<span class="gear-socket none">—</span>'}</div>`; }).join('');
       const salvageNote = id => `<div class="rec-desc">${_t`拆解得 ${partsText(salvageParts(id))}`}</div>`;
       const ownedKeys = id => `<div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button></div>`;
       const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0);
       const equippedUids = new Set(Object.values(a.equip || {}));
       const rolledOwned = rolledBag().filter(it => !equippedUids.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
       const rolledHtml = rolledOwned.map(it => { const sl = D.EQUIP_SLOTS.find(q => q.id === it.slot), tCol = D.TIERS[it.tier]?.color || '#ffd166', tName = D.TIERS[it.tier]?.name || '';
-        return `<div class="card-row" style="border-color:${tCol}"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title" style="color:${tCol}">${it.name} · ${tName}</div><div class="rec-desc">${sl?.name || ''} · ${statLine(it)}</div>${salvageNote(it.uid)}</div>${ownedKeys(it.uid)}</div>`; }).join('');
+        return `<div class="card-row" style="border-color:${tCol}"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title" style="color:${tCol}">${it.name} · ${tName}</div><div class="rec-desc">${sl?.name || ''} · ${statLine(it)}<br>${socketLine(it)}</div>${salvageNote(it.uid)}</div>${ownedKeys(it.uid)}</div>`; }).join('');
       const owned = Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0);
       const staticHtml = owned.map(id => { const it = D.EQUIP_ITEMS[id], sl = D.EQUIP_SLOTS.find(q => q.id === it.slot);
-        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div>${salvageNote(id)}</div>${ownedKeys(id)}</div>`; }).join('');
+        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}<br>${socketLine(it)}</div>${salvageNote(id)}</div>${ownedKeys(id)}</div>`; }).join('');
       const ownedHtml = (rolledHtml + staticHtml) || `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`;
       const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name}</div><div class="rec-desc">${statLine(it)}<br>${it.desc}<br>🪙${it.craftCost.gold} · ${mats}</div></div><button class="pill-btn" data-craft="${it.id}" ${ok ? '' : 'disabled'}>${_t('制作')}</button></div>`; }).join('');
+      // The picked place: what is worn there, and what else could be.
+      const pickHtml = () => {
+        const it = findEquipDef(a.equip[gearPick]), others = [...rolledOwned.filter(x => x.slot === gearPick).map(x => [x.uid, x]), ...owned.filter(id => D.EQUIP_ITEMS[id].slot === gearPick).map(id => [id, D.EQUIP_ITEMS[id]])];
+        const row = (id, x, keys) => `<div class="card-row" style="border-color:${tierColor(x)}"><div class="rec-ico">${x.ico}</div><div class="rec-info"><div class="rec-title">${x.name}</div><div class="rec-desc">${statLine(x)}<br>${socketLine(x)}</div></div><div class="gear-keys">${keys}</div></div>`;
+        return `<div class="card-list" id="gearPick"><h3 class="trip-head">${placeName(gearPick)}</h3>${it ? row('', it, `<button class="pill-btn" data-unequip="${gearPick}">${_t('卸下')}</button>${it.sk?.length ? `<button class="pill-btn amber" data-goslot="${gearPick}">${_t('设技能')}</button>` : ''}`) : `<p class="exp-note">${_t('这个部位还空着。')}</p>`}
+          ${others.map(([id, x]) => row(id, x, `<button class="pill-btn amber" data-equip="${id}">${it ? _t('换上') : _t('装备')}</button>`)).join('') || `<button class="pill-btn" id="btnToStore">${_t('没有可换的，去「装备仓库」制作')} ›</button>`}</div>`;
+      };
       const beltHtml = Object.values(D.COMBAT_ITEMS).map(it => { const mats = Object.entries(it.craftCost).map(([c, n]) => CATS[c] + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${belt()[it.id] || 0}</div><div class="rec-desc">${it.desc}<br>🪙${it.goldCost} · ${mats}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn" data-buy="${it.id}" ${s.gold < it.goldCost ? 'disabled' : ''}>${_t('购买')}</button><button class="pill-btn" data-ccraft="${it.id}" ${vaultTake(it.craftCost, true) ? '' : 'disabled'}>${_t('制作')}</button>${it.id === 'medkit' ? `<button class="pill-btn amber" data-use="${it.id}" ${belt()[it.id] > 0 && !fighting ? '' : 'disabled'}>${_t('使用')}</button>` : ''}</div></div>`; }).join('');
       pane.innerHTML = page === 'gear' ? `<div class="account-card highlight"><b>${_t('装备总加成')}</b><br><small>${statLine(stats)}</small></div>
-        <h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点已装备的格子可以卸下，点空格子去「装备仓库」挑选。')}</p>
-        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${slotsHtml}</div>
+        <h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点部位可以更换装备。格子下面是这件装备的技能卡槽，点它去设定技能。')}</p>
+        <div class="gear-places" id="gearPlaces">${slotsHtml}</div>${pickHtml()}
         <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="card-list">${beltHtml}</div>`
-        : `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="card-row" style="margin-bottom:8px"><div class="rec-info"><div class="rec-desc">${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</div></div><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}<div class="card-list">${ownedHtml}</div>
-        <h3 class="trip-head">${_t('制作装备')}</h3><div class="card-list">${craftHtml}</div>`;
-      pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = a.equip[b.dataset.unequip] ? again(() => unequipSlot(b.dataset.unequip)) : () => api.openTrip('store'); });
+        : `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="card-row" style="margin-bottom:8px"><div class="rec-info"><div class="rec-desc">${_t`有 ${uselessCount} 件的属性和卡槽都不比身上穿的强`}</div></div><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}<div class="card-list">${ownedHtml}</div>
+        <h3 class="trip-head">${_t('制作装备')}</h3><p class="exp-note">${_t('每做一件，都会随机决定有没有技能卡槽，以及 1 到 5 种触发条件。品质越高越容易有，选项也越多。')}</p><div class="card-list">${craftHtml}</div>`;
+      pane.querySelectorAll('[data-place]').forEach(b => { b.onclick = again(() => { gearPick = b.dataset.place; }); });
+      pane.querySelectorAll('[data-goslot]').forEach(b => { b.onclick = () => goSlot(b.dataset.goslot); });
+      pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = again(() => unequipSlot(b.dataset.unequip)); });
+      if (page === 'gear' && $('btnToStore')) $('btnToStore').onclick = () => api.openTrip('store');
       pane.querySelectorAll('[data-equip]').forEach(b => { b.onclick = again(() => equipItem(b.dataset.equip)); });
       const salvageKey = (b, list) => twice(b, again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); }));
       pane.querySelectorAll('[data-salvage]').forEach(b => salvageKey(b, [[b.dataset.salvage, 1]]));
       if (uselessCount && page === 'store') salvageKey(pane.querySelector('#btnSalvageAll'), useless);
-      pane.querySelectorAll('[data-craft]').forEach(b => { b.onclick = again(() => craftEquip(b.dataset.craft)); });
+      pane.querySelectorAll('[data-craft]').forEach(b => { b.onclick = again(() => { const made = craftEquip(b.dataset.craft); if (made) toast(made.sk ? _t`做好了，带 1 个技能卡槽，${made.sk.length} 种触发` : _t('做好了，这件没有技能卡槽')); }); });
       pane.querySelectorAll('[data-buy]').forEach(b => { b.onclick = again(() => buyCombat(b.dataset.buy)); });
       pane.querySelectorAll('[data-ccraft]').forEach(b => { b.onclick = again(() => craftCombat(b.dataset.ccraft)); });
       pane.querySelectorAll('[data-use]').forEach(b => { b.onclick = again(() => { const r = useCombatItem(b.dataset.use); toast(r.msg); }); });
@@ -1181,10 +1217,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       sync(); path = [];
       const draw = () => renderSkillTree(pane, page), again = f => () => { f(); draw(); paint(); };
       if (page === 'slots') {
-        pane.innerHTML = `<h3 class="trip-head">${_t('出战技能')}</h3><p class="exp-note">${_t('从学会的技能里选。触发条件越难，效果越强。')}</p><div class="card-list">${skillRows()}</div>${reactHtml()}`;
-        const slot = i => adv().skills[i] || { on: 'combo3' };
-        pane.querySelectorAll('[data-skill]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.skill); setSkill(i, b.value, slot(i).on); }); });
-        pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.trigger); setSkill(i, slot(i).id, b.value); }); });
+        const bare = D.EQUIP_SLOTS.length - slots().length;
+        pane.innerHTML = `<h3 class="trip-head">${_t`出战技能 · ${slots().length} 个卡槽`}</h3><p class="exp-note">${_t('卡槽来自身上的装备，每件最多 1 个。每个卡槽能用的触发条件不同，条件越难，效果越强。点装备名可以去更换。')}</p><div class="card-list">${skillRows()}</div>
+          <button class="pill-btn slot-more" id="btnMoreSlots">${_t`另外 ${bare} 个部位没有卡槽，去看装备`} ›</button>${reactHtml()}`;
+        pane.querySelectorAll('[data-skill]').forEach(b => { b.onchange = again(() => { const p = b.dataset.skill; setSkill(p, b.value, adv().skills[p]?.on); }); });
+        pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => { const p = b.dataset.trigger, k = inSlot(slots().find(x => x.place === p)); if (k) setSkill(p, k.id, b.value); }); });
+        pane.querySelectorAll('[data-gogear]').forEach(b => { b.onclick = () => goGear(b.dataset.gogear); });
+        if ($('btnMoreSlots')) $('btnMoreSlots').onclick = () => goGear(D.EQUIP_SLOTS.find(sl => !slots().some(x => x.place === sl.id))?.id || 'head');
         return;
       }
       pane.innerHTML = treeHtml();
@@ -1250,10 +1289,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} }
         seedNow = null; lit = null; step = null;
       },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, inSlot, goGear, goSlot, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
     };
   }
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null, null, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  // Two plain pieces with a slot each carry the two skills everyone knows from the start.
+  const starters = () => global.RIFT_DATA?.plainEquip ? [['legs', ['combo3']], ['gloves', ['combo5']]].map(([slot, sk]) => global.RIFT_DATA.plainEquip(slot, sk, 'old_' + slot)) : [];
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: { legs: { id: 'torch', on: 'combo3' }, gloves: { id: 'hands', on: 'combo5' } }, tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: { gloves: 'old_gloves', legs: 'old_legs' }, gearInv: {}, equipBag: starters(), combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  // Until v13.34 everyone had five slots of their own and gear had none. Nothing may be lost: every skill keeps its trigger in a slot,
+  // and there are five slots again. They go into the worn gear first, then into plain clothes for empty places.
+  // Everything is decided by the save's own seed, so loading the same save twice gives the same gear.
+  function giveSlots(n, before) {
+    const RD = global.RIFT_DATA, list = [0, 1, 2, 3, 4].map(i => { const k = before[i]; return k && SKILLS[k.id] && TRIGGERS[k.on] ? { id: k.id, on: k.on } : null; });
+    let step = 0; const rnd = () => hash(n.seed, ++step, 77);
+    for (const [slot, id] of Object.entries(n.equip)) if (RD.EQUIP_ITEMS[id]) { const it = RD.makeEquip(id, null, 'old_' + slot); delete it.sk; n.equipBag.push(it); n.equip[slot] = it.uid; }
+    for (const [id, c] of Object.entries(n.gearInv)) { const m = Math.min(20, c); for (let i = 0; i < m; i++) { const it = RD.makeEquip(id, null, `old_${id}_${i}`); delete it.sk; n.equipBag.push(it); } if (c > m) n.gearInv[id] = c - m; else delete n.gearInv[id]; }
+    for (const it of n.equipBag) if (it.sk === undefined) it.sk = RD.rollSkillSlot(it.tier, rnd);
+    // Not the right hand and the body: without gear there, the old field weapon and armour count. Skills fire in the order of the places, as they did.
+    const order = RD.EQUIP_SLOTS.map(sl => sl.id), worn = order.filter(p => n.equip[p]).slice(0, 5), empty = ['legs', 'gloves', 'boots', 'head', 'acc1', 'acc2', 'handL', 'pet'].filter(p => !n.equip[p]);
+    const places = [...worn, ...empty.slice(0, 5 - worn.length)].sort((p, q) => order.indexOf(p) - order.indexOf(q));
+    n.skills = {};
+    // The slots a skill already works in stay as they are; the others are fitted to the skill.
+    list.sort((p, q) => !p - !q).forEach((k, i) => {
+      const place = places[i];
+      if (!n.equip[place]) { const it = RD.plainEquip(place, k ? [k.on] : RD.rollTriggers(1, rnd), 'old_' + place); n.equipBag.push(it); n.equip[place] = it.uid; }
+      const it = n.equipBag.find(x => x.uid === n.equip[place]);
+      if (!it.sk) it.sk = RD.rollTriggers(it.tier, rnd, k ? [k.on] : []);
+      else if (k && !it.sk.includes(k.on)) it.sk = RD.SLOT_TRIGGERS.filter(t => t === k.on || it.sk.slice(0, 4).includes(t));
+      if (k) n.skills[place] = k;
+    });
+  }
   function normalize(a) {
     if (!a || !Number.isInteger(a.seed)) return fresh();
     const base = fresh(), n = { ...base, ...a }, obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -1270,7 +1334,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     n.combatInv = obj(a.combatInv) ? { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0, ...counts(a.combatInv, k => !RD?.COMBAT_ITEMS || RD.COMBAT_ITEMS[k]) } : base.combatInv;
     n.camp = { ...base.camp, ...(obj(n.camp) ? n.camp : {}) }; n.camp.lv = Math.min(CAMPS.length, Math.max(1, Math.trunc(n.camp.lv) || 1));
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
-    n.skills = [0, 1, 2, 3, 4].map(i => { const k = (Array.isArray(n.skills) ? n.skills : base.skills)[i]; return k && SKILLS[k.id] && TRIGGERS[k.on] ? { id: k.id, on: k.on } : null; });
+    if (obj(a.skills)) {
+      n.skills = Object.fromEntries(Object.entries(a.skills).filter(([place, k]) => (!RD?.EQUIP_SLOTS || RD.EQUIP_SLOTS.some(sl => sl.id === place)) && k && SKILLS[k.id] && TRIGGERS[k.on]).map(([place, k]) => [place, { id: k.id, on: k.on }]));
+      for (const it of n.equipBag) { it.sk = Array.isArray(it.sk) ? it.sk.filter(t => TRIGGERS[t]).slice(0, 5) : null; if (!it.sk?.length) it.sk = null; }
+    } else if (RD?.makeEquip) giveSlots(n, Array.isArray(a.skills) ? a.skills : Object.values(base.skills));
     const r = n.route;
     if (!r || !Array.isArray(r.events) || r.events.length < 3 || r.events.length > 5 ||
         !r.events.every(e => EVENTS.includes(e)) || !Number.isInteger(r.index) || r.index < 0 || r.index >= r.events.length ||

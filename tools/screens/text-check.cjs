@@ -12,7 +12,7 @@ const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, 
   rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, startBurst, get burst() { return burstTap; }, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
 
 // Meant to be so: a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened.
-const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol/;
+const FINE = /(skill-state|<small>|<b>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol/;
 
 async function part(browser, size, name, run) {
   const [w, h] = size.split('x').map(Number);
@@ -64,7 +64,9 @@ async function part(browser, size, name, run) {
       for (const id of Object.keys(D.COMBAT_ITEMS)) s.adv.combatInv[id] = 999;
       s.adv.free = 500; s.adv.gold = 12345;
       const T = RIFT_ADVENTURE.TREE; s.adv.tree = Object.fromEntries(Object.keys(T).map(k => [k, 3]));
-      s.adv.skills = [['fry_drum', 'charge100'], ['combo_lock', 'charge100'], ['counter_parry', 'crit2'], ['iron_plate', 'sharp3'], ['overcharge', 'alt3']].map(([id, on]) => ({ id, on }));
+      const all = D.SLOT_TRIGGERS, carry = ['fry_drum', 'combo_lock', 'counter_parry', 'iron_plate', 'overcharge', 'sousvide', 'last_bite', 'dark_dish', 'feast', 'kiln'], long5 = ['start1', 'low3', 'side4', 'charge100', 'react1'];
+      s.adv.equipBag = D.EQUIP_SLOTS.flatMap((sl, i) => { const id = Object.values(D.EQUIP_ITEMS).filter(e => e.slot === sl.id).sort((p, q) => q.name.length - p.name.length)[0].id; return [D.makeEquip(id, long5, 'w' + i), D.makeEquip(id, long5, 'v' + i), D.makeEquip(id, null, 'u' + i)]; });
+      s.adv.equip = Object.fromEntries(D.EQUIP_SLOTS.map((sl, i) => [sl.id, 'w' + i])); s.adv.skills = Object.fromEntries(D.EQUIP_SLOTS.map((sl, i) => [sl.id, { id: carry[i], on: long5[i % 5] }]));
       for (const k of ['boss_3', 'boss2_3', 'boss3_3']) s.bestTimes[k] = 12.3;
       G.save(); G.hud();
     });

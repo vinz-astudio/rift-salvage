@@ -138,14 +138,44 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   // Every pair of skills on the busiest triggers ends a fight without running away.
   const ids = Object.keys(A.SKILLS); for (const p of ids) for (const q of ids) if (p !== q) { b = S([[p, 'react1'], [q, 'combo3'], ['feast', 'crit2'], ['prep', 'side4']].filter(([k], i) => i < 2 || (k !== p && k !== q)), 40); for (let i = 0; i < 300 && b.hp; i++) b.press(true, i % 2 === 0, i % 2 === 1); assert.equal(b.hp, 0); assert(Number.isInteger(b.lives) && Number.isFinite(b.charge)); }
 }
-// Loadout: only owned tools, changed at the diner or the camp, one skill once, third slot with technology.
-{ const y = boot(), a = y.adv; y.g.mode('map'); y.run(2); assert.equal(y.T.loadout().map(k => k.id).join(), 'torch,hands'); y.T.setSkill(0, 'quantum', 'combo3'); assert.equal(a.skills[0].id, 'torch'); y.g.state.unlockedUtensils.push('quantum');
-  y.T.setSkill(0, 'quantum', 'sharp2'); assert.equal(a.skills[0].id, 'torch', 'a tool alone is not enough: the skill must be learned on the tree'); a.tree.quantum = 1;
-  y.T.setSkill(0, 'quantum', 'sharp2'); y.T.setSkill(1, 'quantum', 'combo3'); assert.equal(JSON.stringify(a.skills.map(k => k?.id ?? 0)), '["hands","quantum",0,0,0]'); assert.equal(y.T.slots(), 5, 'five skill slots'); y.T.setSkill(2, 'torch', 'combo3'); assert.equal(y.T.loadout().length, 3);
-  y.g.adventure.renderSkillTree(y.get('tabTrip'), 'slots'); const html = y.get('tabTrip').innerHTML; assert(html.includes('裂隙斩') && html.includes('（需要旧时代冰柜）') && html.includes('连续精准 3 次') && html.includes('data-skill="4"')); y.get('drawer').cls.delete('open'); a.x = 9; y.T.setSkill(0, '', ''); assert.equal(a.skills[0], null, 'skills change anywhere'); a.x = 0;
-  const n = A.normalize({ ...JSON.parse(JSON.stringify(a)), skills: [{ id: 'gone', on: 'combo3' }, { id: 'torch', on: 'x' }] }); assert.equal(n.skills.filter(Boolean).length, 0); delete n.skills; assert.equal(A.normalize(n).skills[0].id, 'torch', 'older saves start with two skills');
+const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game context have another prototype
+// Skill slots come with the gear: at most one a piece, one to five triggers, more of both with quality.
+{ const D = x.g.D, all = Object.keys(A.TRIGGERS); assert.deepEqual(J([...D.SLOT_TRIGGERS].sort()), [...all].sort());
+  const seen = [1, 2, 3, 4, 5].map(tier => { let have = 0, sum = 0; const sizes = new Set(); for (let i = 0; i < 4000; i++) { const sk = D.rollSkillSlot(tier); if (!sk) continue; have++; sum += sk.length; sizes.add(sk.length); assert(sk.length >= 1 && sk.length <= 5 && new Set(sk).size === sk.length && sk.every(t => all.includes(t))); } assert.equal(sizes.size, 5, 'one to five at every quality'); return [have, sum / have]; });
+  for (let i = 1; i < 5; i++) assert(seen[i][0] > seen[i - 1][0] && seen[i][1] > seen[i - 1][1], 'better gear has more');
+  assert('sk' in D.rollRandomEquip(3, 1)); }
+{ const y = boot(), a = y.adv, T = y.T, D = y.g.D, ids = () => T.loadout().map(k => k.id).join(); y.g.mode('map'); y.run(2); assert.equal(ids(), 'torch,hands', 'a new player starts with two slots'); assert.equal(T.slots().length, 2);
+  assert.deepEqual([D.calcEquipStats(a.equip, {}, a.equipBag).dmg, D.calcEquipStats(a.equip, {}, a.equipBag).guard], [0, 0], 'the plain clothes add nothing');
+  T.setSkill('legs', 'quantum', 'combo3'); y.g.state.unlockedUtensils.push('quantum'); T.setSkill('legs', 'quantum', 'combo3'); assert.equal(ids(), 'torch,hands', 'a tool alone is not enough: the skill must be learned on the tree'); a.tree.quantum = 1;
+  assert.equal(T.setSkill('head', 'quantum', 'combo3'), false, 'no gear, no slot');
+  a.equipBag.push(D.makeEquip('scrap_helm', ['sharp2', 'miss1'], 'helm'), D.makeEquip('scrap_helm', null, 'bare'), D.makeEquip('scrap_helm', ['low3'], 'helm3')); assert(T.equipItem('helm')); assert.equal(T.slots().length, 3); assert.equal(ids(), 'torch,hands');
+  T.setSkill('head', 'quantum', 'combo5'); assert.equal(T.loadout()[0].on, 'sharp2', 'only a trigger of this slot'); T.setSkill('head', 'quantum', 'miss1'); assert.equal(T.loadout()[0].on, 'miss1');
+  T.setSkill('head', 'torch', 'miss1'); assert.equal(ids(), 'torch,quantum,hands', 'a carried skill swaps places'); assert.equal(T.loadout()[1].on, 'combo3');
+  T.equipItem('bare'); assert.equal(ids(), 'quantum,hands', 'no slot, no skill'); T.equipItem('helm3'); assert.deepEqual(J(T.loadout()[0]), { id: 'torch', on: 'low3', place: 'head', rank: 1 }, 'the next piece with a slot takes the skill over');
+  T.equipItem('bare'); T.setSkill('legs', 'torch', 'combo3'); T.equipItem('helm3'); assert.equal(ids(), 'torch,hands', 'never the same skill twice');
+  y.g.adventure.renderSkillTree(y.get('tabTrip'), 'slots'); let html = y.get('tabTrip').innerHTML; assert(html.includes('data-skill="head"') && html.includes('data-gogear="head"') && html.includes('废铁头盔') && html.includes('（需要旧时代冰柜）') && html.includes('value="low3"') && !html.includes('value="sharp3"') && !html.includes('data-skill="pet"'));
+  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); html = y.get('tabTrip').innerHTML; assert(html.includes('data-goslot="head"') && !html.includes('data-goslot="pet"') && html.includes('data-place="pet"') && html.includes('data-equip="helm"') && html.includes('data-unequip="head"'));
+  T.goSlot('head'); assert(y.get('drawer').cls.has('open') && y.get('skillSlotsPane').innerHTML.includes('skill-slot pick" id="slot-head"')); T.goGear('legs'); assert(y.get('tripGearPane').innerHTML.includes('data-unequip="legs"')); y.get('drawer').cls.delete('open');
+  a.x = 9; T.setSkill('head', '', ''); assert.equal(a.skills.head, undefined, 'skills change anywhere'); a.x = 0;
+  const kept = A.normalize(JSON.parse(JSON.stringify(a))); assert.equal(JSON.stringify(kept.skills), JSON.stringify(a.skills)); assert.equal(JSON.stringify(kept.equipBag), JSON.stringify(a.equipBag), 'loading changes nothing');
+  assert.deepEqual(J(A.normalize({ ...a, skills: { head: { id: 'gone', on: 'combo3' }, legs: { id: 'torch', on: 'x' }, tail: { id: 'torch', on: 'combo3' } } }).skills), {});
+  // Saves with five slots of their own: every skill, trigger and piece stays, and there are at least five slots.
+  const five = [['torch', 'charge100'], ['hands', 'crit2'], ['mortar', 'sharp3'], ['smoker', 'alt3'], ['quantum', 'combo5']].map(([id, on]) => ({ id, on })), T0 = Object.fromEntries(Object.keys(A.TREE).map(k => [k, 1]));
+  const worn = [{}, { handR: 'pipe_wrench', body: 'plate_coat' }, { handR: 'rnd', pet: 'bot_mouse', head: 'scrap_helm', acc1: 'lucky_nail', acc2: 'glass_eye', boots: 'spring_boots', body: 'pot_vest' }];
+  const count = (n, id) => (n.gearInv[id] || 0) + n.equipBag.filter(i => i.baseId === id && !i.name.startsWith('旧')).length;
+  for (let seed = 1; seed < 60; seed++) for (const equip of worn) for (const skills of [five, [five[0], null, five[4]], []]) {
+    const save = { seed, x: 0, y: 0, skills, tree: T0, equip, gearInv: { iron_shovel: 25, pot_vest: 1 }, equipBag: [{ uid: 'rnd', baseId: 'arc_cutter', slot: 'handR', name: 'r', ico: '⚡', tier: 4, dmg: 9, rolled: true }] };
+    const n = A.normalize(JSON.parse(JSON.stringify(save))), on = Object.keys(n.equip).map(p => [p, n.equipBag.find(i => i.uid === n.equip[p])]);
+    assert.equal(JSON.stringify(n), JSON.stringify(A.normalize({ ...JSON.parse(JSON.stringify(save)), staAt: n.staAt, camp: n.camp })), 'the same save gives the same gear');
+    assert(on.every(([p, i]) => i && i.slot === p)); assert(on.filter(([, i]) => i.sk).length >= 5); assert(n.equipBag.every(i => i.sk === null || i.sk.length <= 5));
+    const carried = Object.keys(n.skills).map(p => [n.skills[p], on.find(([q]) => q === p)[1]]); assert(carried.every(([k, i]) => i.sk.includes(k.on)));
+    const order = D.EQUIP_SLOTS.map(sl => sl.id).filter(p => n.skills[p]).map(p => n.skills[p].id + n.skills[p].on); assert.deepEqual(J(order), skills.filter(Boolean).map(k => k.id + k.on), 'same skills, triggers and order');
+    assert.equal(count(n, 'iron_shovel'), 25); assert.equal(count(n, 'pot_vest'), 1 + (equip.body === 'pot_vest')); const p = D.calcEquipStats(equip, { weapon: 2, armor: 3 }, save.equipBag); assert.deepEqual(J(D.calcEquipStats(n.equip, { weapon: 2, armor: 3 }, n.equipBag)), J(p), 'same strength');
+    assert.equal(JSON.stringify(A.normalize(JSON.parse(JSON.stringify(n)))), JSON.stringify(n), 'loading again changes nothing'); }
+}
+{ const y = boot(), a = y.adv; y.g.mode('map'); y.run(2);
   // On screen: a skill set off by precise presses, shown with the foe's health.
-  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ id: 'torch', on: 'sharp2' }, null, null] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 67); assert(y.get('capSkills').innerHTML.includes('fired')); }
+  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: { legs: { id: 'torch', on: 'sharp2' } } }); a.equipBag.find(i => i.slot === 'legs').sk = ['sharp2']; y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 67); assert(y.get('capSkills').innerHTML.includes('fired')); }
 // Skill tree: the skill above first, then the tool, then points; ranks add power; old saves keep what they could use.
 { const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2);
   assert.equal(JSON.stringify(a.tree), '{"torch":1,"hands":1}'); assert.equal(A.pointsLeft(a), 0);
@@ -176,7 +206,7 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   // Field gear counts in map battles: the weapon adds damage, the armour starts with saved misses.
   const g = A.battle(9, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 18); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
 // Combos, crits, the 10 equipment slots and the four quick-use items.
-{ const D = x.g.D, S = (eq, gear) => { const b = A.battle(9, [], gear || {}, eq); b.rng = () => .99; return b; }, close = (p, q) => assert(Math.abs(p - q) < 1e-9, p + ' / ' + q), J = o => JSON.parse(JSON.stringify(o));   // J: objects made inside the game's context have another prototype
+{ const D = x.g.D, S = (eq, gear) => { const b = A.battle(9, [], gear || {}, eq); b.rng = () => .99; return b; }, close = (p, q) => assert(Math.abs(p - q) < 1e-9, p + ' / ' + q);
   // Each hit in a row adds 10 % damage.
   let b = S(); assert.deepEqual([1, 2, 3, 4].map(() => { const h = b.hp; b.press(true, false); return h - b.hp; }), [11, 12, 13, 14]);
   b = S(); assert.equal(b.press(true, false).comboMult, 1.1); assert.equal(b.press(false).comboMult, 1); assert.equal(b.combo, 0);
@@ -205,10 +235,10 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   assert.equal(S().useItem('nothing').ok, false);
   // Inventory, crafting and the screens.
   const y = boot(), a = y.adv, T = y.T, ad = y.g.adventure; y.g.mode('map'); y.run(2);
-  assert.deepEqual(J(a.equip), {}); assert.deepEqual(J(a.combatInv), { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 });
-  const n = A.normalize({ seed: 3, equip: { handR: 'iron_shovel', head: 'iron_shovel', body: 'nope' }, combatInv: { medkit: 0, stim: 'x' } }); assert.deepEqual(J(n.equip), { handR: 'iron_shovel' }); assert.deepEqual(J(n.combatInv), { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0 });
+  a.equip = {}; assert.deepEqual(J(a.combatInv), { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 });
+  const n = A.normalize({ seed: 3, equip: { handR: 'iron_shovel', head: 'iron_shovel', body: 'nope' }, combatInv: { medkit: 0, stim: 'x' } }); assert.equal(n.equip.handR, 'old_handR'); assert.equal(n.equipBag.find(i => i.uid === 'old_handR').baseId, 'iron_shovel'); assert(!('body' in n.equip)); assert.deepEqual(J(n.combatInv), { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0 });
   const sy = y.g.state; sy.gold = 500; sy.vault = { rust_plate: 3, char_wood: 2 };
-  assert(T.craftEquip('iron_shovel')); assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
+  const made = T.craftEquip('iron_shovel'); assert(a.equipBag.includes(made) && made.baseId === 'iron_shovel' && made.dmg === 3 && (made.sk === null || made.sk.length > 0)); assert(T.equipItem(made.uid)); assert(T.unequipSlot('handR')); assert(a.equipBag.includes(made)); assert.deepEqual(J(T.salvageParts(made.uid)), J(T.salvageParts('iron_shovel'))); a.gearInv.iron_shovel = 1; assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
   assert(T.equipItem('iron_shovel')); assert.equal(a.equip.handR, 'iron_shovel'); assert.deepEqual(J(a.gearInv), {}); assert.equal(T.equipItem('iron_shovel'), false);
   assert(T.unequipSlot('handR')); assert.equal(a.gearInv.iron_shovel, 1); T.equipItem('iron_shovel');
   // Salvage: spare pieces only, half the recipe back, one more part per tier on random pieces.
@@ -218,12 +248,13 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   a.equipBag = [roll('eq_weak', 1, { dmg: 2 }), roll('eq_side', 5, { dmg: 1, arc: .05 })]; a.gearInv.iron_shovel = 2;
   assert.deepEqual(J(T.salvageParts('eq_side')), { rust_plate: 3, char_wood: 3 });
   assert.deepEqual(J(T.uselessGear()), [['eq_weak', 1], ['iron_shovel', 2]], 'a piece with one better stat is kept');
+  a.equipBag[0].sk = ['combo3']; assert.deepEqual(J(T.uselessGear()), [['iron_shovel', 2]], 'a skill slot is worth keeping'); a.equipBag[0].sk = null;
   const plates = sy.vault.rust_plate || 0; assert.deepEqual(J(T.salvageGear(T.uselessGear())), { rust_plate: 3, char_wood: 3 });
   assert.equal(sy.vault.rust_plate, plates + 3); assert.deepEqual(J(a.equipBag.map(x => x.uid)), ['eq_side']); assert.deepEqual(J(a.gearInv), {}); assert.equal(a.equip.handR, 'iron_shovel');
   assert.equal(T.salvageGear([['eq_weak', 1]]), null, 'gone is gone');
   T.equipItem('eq_side'); assert.equal(T.salvageGear([['eq_side', 1]]), null, 'a worn random piece stays'); T.equipItem('iron_shovel'); assert(T.salvageGear([['eq_side', 1]])); assert.equal(a.equipBag.length, 0);
   sy.vault = { rust_plate: 2 };
-  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && html.includes('快捷道具栏') && html.includes('data-use="medkit"') && html.includes('data-unequip="pet"') && !html.includes('data-craft'));
+  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && html.includes('快捷道具栏') && html.includes('data-use="medkit"') && html.includes('data-place="pet"') && !html.includes('data-craft'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); html = y.get('tabTrip').innerHTML; assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); html = y.get('tabTrip').innerHTML; assert(html.includes('体力') && html.includes('首领记录') && html.includes('熔炉巨像'));
   a.sta = 50; a.staAt = now; r = ad.useCombatItem('medkit'); assert(r.ok); near1(a.sta, 75); assert.equal(a.combatInv.medkit, 1);
@@ -233,7 +264,7 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   b = S(); r = ad.useCombatItem('smoke_warp', b); assert(r.fledSafe && b.fledSafe); assert.equal(a.combatInv.smoke_warp, 0);
   sy.gold = 100; assert(T.buyCombat('medkit')); assert.equal(sy.gold, 40); assert.equal(T.buyCombat('stim'), false);
   sy.vault = { rotten_beef: 2, rust_plate: 1 }; assert.equal(T.craftCombat('stim'), false, 'needs seasoning too');
-  assert.equal(y.get('tabTrip').innerHTML.includes('data-node'), false); ad.renderSkillTree(y.get('tabTrip'), 'tree'); html = y.get('tabTrip').innerHTML; assert(html.includes('data-node="torch"') && !html.includes('data-skill')); ad.renderSkillTree(y.get('tabTrip'), 'slots'); assert(y.get('tabTrip').innerHTML.includes('data-skill="2"')); }
+  assert.equal(y.get('tabTrip').innerHTML.includes('data-node'), false); ad.renderSkillTree(y.get('tabTrip'), 'tree'); html = y.get('tabTrip').innerHTML; assert(html.includes('data-node="torch"') && !html.includes('data-skill')); ad.renderSkillTree(y.get('tabTrip'), 'slots'); assert(y.get('tabTrip').innerHTML.includes('身上的装备都没有技能卡槽')); }
 // A tap on the upper part of a tall thing means that thing; open ground stays open ground.
 { const y = boot(); y.g.mode('map'); y.run(2); y.T.w.thing = (i, j) => !i && !j ? { kind: 'home' } : null; Object.assign(y.adv, { x: 0, y: 1 }); const at = (i, j) => y.T.pickCell(i, j).join(); assert.equal(at(.5, -.2), '0,0'); assert.equal(at(.5, -.7), '0,-1'); assert.equal(at(2.5, .5), '2,0');
   y.adv.y = 2; y.T.pitch(); y.get('advKey0').onclick(); y.T.tap(0, 2); assert(y.T.card.title.startsWith('营地')); }

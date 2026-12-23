@@ -661,6 +661,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     4: [_t('聚变'), _t('远古')],
     5: [_t('次元'), _t('终焉')]
   };
+  // A piece of gear holds one skill slot or none (`sk`). The slot lists the triggers it offers, one to five of them.
+  // Better quality: more often a slot, and more triggers in it. The ids are those of TRIGGERS in adventure.js.
+  const SLOT_TRIGGERS = ['combo3', 'combo5', 'sharp2', 'sharp3', 'alt3', 'crit2', 'charge100', 'side4', 'react1', 'miss1', 'low3', 'start1'];
+  const SLOT_CHANCE = [0, .3, .45, .6, .75, .9];
+  const SLOT_SIZES = [[], [50, 32, 13, 4, 1], [30, 35, 22, 10, 3], [14, 27, 32, 19, 8], [5, 15, 30, 32, 18], [1, 7, 20, 34, 38]];
+  function rollTriggers(tier, rnd = Math.random, keep = []) {
+    const w = SLOT_SIZES[Math.min(5, Math.max(1, tier || 1))];
+    let r = rnd() * w.reduce((s, v) => s + v, 0), n = 1;
+    while (n < 5 && r >= w[n - 1]) { r -= w[n - 1]; n++; }
+    const got = [...keep], pool = SLOT_TRIGGERS.filter(t => !keep.includes(t));
+    while (got.length < n) got.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+    return SLOT_TRIGGERS.filter(t => got.includes(t));
+  }
+  const rollSkillSlot = (tier, rnd = Math.random) => rnd() < SLOT_CHANCE[Math.min(5, Math.max(1, tier || 1))] ? rollTriggers(tier, rnd) : null;
+  // One piece of a recipe. Two of the same kind can carry different slots, so each is its own thing.
+  function makeEquip(id, sk, uid = 'mk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)) {
+    const { craftCost, desc, ...it } = EQUIP_ITEMS[id];
+    return { ...it, id: undefined, uid, baseId: id, rolled: false, sk };
+  }
+  // Plain clothes without any stats, only for their slot: what a new player starts with, and what keeps the slots of an old save.
+  function plainEquip(slot, sk, uid) {
+    const base = Object.values(EQUIP_ITEMS).find(e => e.slot === slot);
+    return { uid, baseId: base.id, slot, name: _t`旧${base.name}`, ico: base.ico, tier: 1, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, rolled: false, sk };
+  }
   function rollRandomEquip(level = 1, minTier = 1) {
     const bases = Object.values(EQUIP_ITEMS);
     const base = bases[Math.floor(Math.random() * bases.length)];
@@ -693,7 +717,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const pref = prefs[Math.floor(Math.random() * prefs.length)];
     return {
       uid: 'eq_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
-      baseId: base.id, slot: base.slot, name: pref + ' · ' + base.name, ico: base.ico, tier, ...out, rolled: true
+      baseId: base.id, slot: base.slot, name: pref + ' · ' + base.name, ico: base.ico, tier, ...out, rolled: true, sk: rollSkillSlot(tier)
     };
   }
   function calcEquipStats(equipMap = {}, gearFallback = {}, equipBag = []) {
@@ -956,7 +980,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, thriftChance, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
+    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, SLOT_TRIGGERS, SLOT_CHANCE, rollTriggers, rollSkillSlot, makeEquip, plainEquip, rollRandomEquip, calcEquipStats,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath, evaluateDish
   };
