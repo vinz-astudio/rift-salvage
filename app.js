@@ -6796,12 +6796,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const icon = j > plots.length && j === 4 ? '<span class="wreck"></span>' : cell > 8 ? `<span class="plot-art tank" style="background-position:${(cell - 9) * 50}% 0"></span>` :
         `<span class="plot-art" style="background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></span>`;
       const drawn = q && (q.id === 'blue_corn' || q.id === 'neon_eel' || cell > 2 && cell < 6), bears = q?.end && !drawn && (ready || cell > 8);
-      return `<div class="farm-spot ${j > plots.length ? 'buried' : ''}" style="${at(spot)}"><button id="plot${j}" aria-label="${label} ${status}" class="plot ${q ? '' : 'rubble'} ${ready ? 'ripe' : q && !q.end ? 'fallow' : ''}">
+      return `<div class="farm-spot ${j > plots.length ? 'buried' : ''}" style="${at(spot)}"><button id="plot${j}" aria-label="${label} ${status.replace(/<[^>]*>/g, '')}" class="plot ${q ? '' : 'rubble'} ${ready ? 'ripe' : q && !q.end ? 'fallow' : ''}">
         ${icon}${bears ? `<span class="bears" aria-hidden="true">${`<i>${itemIco(def)}</i>`.repeat(ready ? 3 : 1)}</span>` : ''}${q?.end && (cell > 8 || q.id === 'neon_eel') ? '<i class="bubbles"></i>' : ''}
         <small id="batch${j}" data-cell="${cell}" data-item="${q?.id || ''}" data-ripe="${ready ? 1 : 0}">${status}</small></button></div>`;
     }).join('') + hallTop('make').map((y, h) => HALL_PROPS.map(([c, l, t]) => `<span class="farm-prop" style="${at([l, y + t])};${furnCell(c)}"></span>`).join('') + MAKER_SPOTS.map(([l, t], k) => {
       const j = h * F.hallMakers + k, m = makers[j], ready = m.end && m.end <= now, status = m.end ? itemIco(D.ITEMS[m.id]) + ' ' + farmTime(m) : _t('待加工');
-      return `<div class="farm-spot maker" style="${at([l, y + t])}"><button id="make${j}" aria-label="${_t('加工机')} ${status}" class="plot ${ready ? 'ripe' : m.end ? 'busy' : 'fallow'}">
+      return `<div class="farm-spot maker" style="${at([l, y + t])}"><button id="make${j}" aria-label="${_t('加工机')} ${status.replace(/<[^>]*>/g, '')}" class="plot ${ready ? 'ripe' : m.end ? 'busy' : 'fallow'}">
         <span class="maker-art" style="${furnCell(MACHINES[j % MACHINES.length])}"></span>${m.end ? `<span class="puff" aria-hidden="true">${ready ? itemIco(D.ITEMS[m.id]) : '💨'}</span>` : ''}
         <small id="mbatch${j}" data-ripe="${ready ? 1 : 0}">${status}</small></button></div>`;
     }).join('')).join('');
