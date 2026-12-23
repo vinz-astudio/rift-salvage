@@ -6113,15 +6113,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (m.end && m.end <= Date.now()) return workMaker(i, 'collect');
     openPicker('m' + i, true);
   }
-  // From an order straight to a free plot or machine that can make it.
-  function startOrder(id) {
-    const makes = D.makePlan(id) && growNeeds(id).block;
+  // From an order straight to a free plot or machine that can make it. `need`: pieces still missing.
+  function startOrder(id, need) {
+    const makes = D.makePlan(id) && !state.vault[id];      // the first sample comes from the workshop
     const free = (makes ? farmMakers() : farmPlots()).findIndex(p => !p.end && !p.auto);
     if (makes && !farmMakers().length) { toast(_t('先扩建加工坊')); return; }
     if (free < 0) { toast(makes ? _t('机器都在忙') : _t('没有空地，先收获或等一等')); return; }
     openPicker(makes ? 'm' + free : free, !!makes, id);
-    farmTimes = bulkSizes(id).find(n => n * D.growPlan(id).count >= orderLeft(id)) || bulkSizes(id).at(-1);
+    farmTimes = bulkSizes(id).find(n => n * D.growPlan(id).count >= need) || bulkSizes(id).at(-1);
     drawFarm();
+    // What cannot start yet stands far down the list: bring it into view, the key below says what is missing.
+    const list = $('farmList'), row = $('grow-' + id);
+    if (list && row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
   }
   const FARM_KEYS = { farmOrders: 'orders', farmHalls: 'halls', farmHelpers: 'helpers' };
   function markFarmKeys() { for (const [id, sheet] of Object.entries(FARM_KEYS)) { $(id).classList.toggle('open', farmOpen === sheet); $(id).setAttribute('aria-expanded', String(farmOpen === sheet)); } }
@@ -6169,9 +6172,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             (left && D.growPlan(id) ? `<button class="pill-btn" id="order-${id}">${_t('去培育')}</button>` : '') + '</div>';
         }).join('') : '<p class="farm-found">' + _t('现在没有订单，厨房材料够用。') + '</p>');
     } else {
-      body = '<p>' + _t('用收成换不能培育的材料。每天补新单，没做的不会过期，不想做就换一张。') + '</p>' + (state.swaps?.list || []).map((x, i) => {
-        const side = (o, need) => Object.entries(o).map(([id, n]) => `<span class="${need && !x.done && (state.vault[id] || 0) < n ? 'short' : ''}">${D.ITEMS[id].ico} ${D.ITEMS[id].name} ${need && !x.done ? (state.vault[id] || 0) + '/' + n : '×' + n}${
-          !need && !x.done && !state.discoveredItems.includes(id) ? ' 🆕' : ''}</span>`).join('');
+      body = '<p>' + _t('用收成换不能培育的材料。每天补新单，没做的不会过期，不想做就换一张。点食材名字，直接去空地培育。') + '</p>' + (state.swaps?.list || []).map((x, i) => {
+        const side = (o, need) => Object.entries(o).map(([id, n]) => {
+          const grow = need && !x.done && D.growPlan(id), tag = grow ? 'button' : 'span';
+          return `<${tag} ${grow ? `id="ask-${i}-${id}"` : ''} class="${need && !x.done && (state.vault[id] || 0) < n ? 'short' : ''}">${D.ITEMS[id].ico} ${D.ITEMS[id].name} ${need && !x.done ? (state.vault[id] || 0) + '/' + n : '×' + n}${
+            !need && !x.done && !state.discoveredItems.includes(id) ? ' 🆕' : ''}${grow ? ' ›' : ''}</${tag}>`;
+        }).join('');
         return `<div class="farm-card ${x.done ? 'done' : ''}"><small>${_t('交出')}</small><div class="farm-parts">${side(x.ask, true)}</div><small>${_t('换到')}</small><div class="farm-parts">${side(x.get)}</div>` +
           (x.done ? '<small>' + _t('✓ 已交换，明天补新单') + '</small>' : `<div class="swap-keys">${goKey('swap-' + i, _t('交换'), stockHas(x.ask))}<button class="batch-choice farm-upgrade" id="reroll-${i}">${_t('换一张')}</button></div>`) + '</div>';
       }).join('');
@@ -6231,8 +6237,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (i === 'orders') {
       show(orderSheet());
       for (const t of ['rest', 'swap']) $('orderTab-' + t).onclick = () => { orderTab = t; drawFarm(); $('farmList').scrollTop = 0; };
-      if (orderTab === 'rest') for (const id of Object.keys(state.farmOrder?.need || {})) on('order-' + id, () => startOrder(id));
-      else state.swaps.list.forEach((_, k) => { on('swap-' + k, () => doSwap(k)); on('reroll-' + k, () => changeSwap(k)); });
+      if (orderTab === 'rest') for (const id of Object.keys(state.farmOrder?.need || {})) on('order-' + id, () => startOrder(id, orderLeft(id)));
+      else state.swaps.list.forEach((x, k) => {
+        on('swap-' + k, () => doSwap(k)); on('reroll-' + k, () => changeSwap(k));
+        for (const [id, n] of Object.entries(x.ask)) on(`ask-${k}-${id}`, () => startOrder(id, n - (state.vault[id] || 0)));
+      });
       return;
     }
     const making = typeof i === 'string', slot = making ? Number(i.slice(1)) : i, p = (making ? farmMakers() : farmPlots())[slot], stock = state.vault;
@@ -6252,11 +6261,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<button class="batch-choice ${id === farmPick ? 'picked' : ''}" id="grow-${id}" aria-pressed="${id === farmPick}" style="--tc:${D.TIERS[it.tier].color}" ${poor || block ? 'disabled' : ''}>
         <span>${it.ico} ${it.name} ×${plan.count}</span><small>${mins(growMs(plan))}</small><b>${making ? _t('加工') : BEDS[plan.bed].action}</b><small class="farm-kitchen">${fresh ? _t('🆕 图鉴还没收录 · ') : ''}${cropKitchenNote(id)}</small><small class="farm-kitchen farm-uses">${uses}</small></button>`;
     };
-    // Tapping a row only picks it. The key under the list starts the batch.
-    if (!list.some(x => x.id === farmPick && !x.block)) farmPick = '';
+    // Tapping a row only picks it. The key under the list starts the batch, or says why it cannot (an order may pick a blocked one).
+    if (!list.some(x => x.id === farmPick)) farmPick = '';
     const picked = farmPick && (making ? D.makePlan(farmPick) : D.growPlan(farmPick)), sizes = !making && farmPick ? bulkSizes(farmPick) : [1];
     if (!sizes.includes(farmTimes)) farmTimes = 1;
-    const short = !making && farmPick && farmTimes > 1 && growNeeds(farmPick, farmTimes).block;
+    const short = farmPick && (making ? makeBlock(farmPick) : growNeeds(farmPick, farmTimes).block);
     const all = making ? MAKE_IDS : GROW_IDS;
     show('<div class="farm-head">' + closeKey() + '<b>' + (making ? _t('选择加工项目') : cost ? _t('修复并开工') + ' · 🔌 ×' + cost : _t('选择生产项目')) + '</b><p>' +
       (poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? _t('把蓝色食材做成金色，再一步步做到紫色。做出 1 份就能拿去地里培育。') : _t('收获后直接进入餐厅厨房仓库，供厨师做菜使用。')) + '</p></div><div class="farm-tabs">' +
