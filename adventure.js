@@ -1039,16 +1039,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // What waits for the player here, for the red dots: skills that can be learned, slots a learned skill could fill, better gear that is not worn.
     function todo() {
-      // Skill slots are five numbered ones, or one per worn piece that has a slot (PR 34): then a.skills is keyed by body place.
-      const a = adv(), places = Array.isArray(a.skills) ? a.skills.map((_, i) => i) : slots().map(x => x.place);
-      const carried = places.map(p => a.skills[p]?.id).filter(id => id && owns(id)), idle = Object.keys(SKILLS).some(id => owns(id) && !carried.includes(id));
-      // At least as good in every stat and in its skill slot (sk: the triggers it offers), and better in one of them.
-      const keeps = (it, on) => Object.keys(STAT_NAMES).every(k => (it[k] || 0) >= (on[k] || 0)) && (on.sk || []).every(t => it.sk?.includes(t));
+      // A slot holds one skill ({ id }) or, from PR 34 on, any number ({ ids }). An open slot with none waits; a skill left out of a filled one is a choice.
+      const a = adv(), open = a.skills.slice(0, slots()).map(k => (k?.ids || [k?.id]).filter(id => id && owns(id)));
+      const idle = Object.keys(SKILLS).some(id => owns(id) && !open.flat().includes(id));
+      // At least as good in every stat, and better in one.
+      const keeps = (it, on) => Object.keys(STAT_NAMES).every(k => (it[k] || 0) >= (on[k] || 0));
       const better = it => { const on = findEquipDef(a.equip[it.slot]); return !on || (keeps(it, on) && !keeps(on, it)); };
       const spare = [...rolledBag().filter(it => a.equip[it.slot] !== it.uid), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => D.EQUIP_ITEMS[id])];
       return {
         learn: Object.keys(TREE).filter(id => !blocked(id)),
-        slots: idle ? places.filter(p => !(a.skills[p] && owns(a.skills[p].id))) : [],
+        slots: idle ? open.flatMap((ids, i) => ids.length ? [] : [i]) : [],
         wear: spare.filter(better).map(it => ({ id: it.uid || it.id, place: it.slot }))
       };
     }

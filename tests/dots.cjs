@@ -13,7 +13,7 @@ const keysOf = thing => { const x = T.todoList().find(e => e[0] === thing); retu
 const waits = (thing, keys, why) => assert.deepEqual(keysOf(thing), keys, why || thing), done = (thing, why) => assert.equal(keysOf(thing), undefined, why || thing);
 
 // Nothing to do: no dots at all.
-s.gold = 0; s.vault = {}; s.dishes = []; s.menu = {}; s.staff = []; s.staging = []; s.cruiseActive = false; s.adv.free = 0; s.adv.bxp = 0; s.adv.tree = {}; const numbered = Array.isArray(s.adv.skills); s.adv.skills = numbered ? [null, null, null, null, null] : {};
+s.gold = 0; s.vault = {}; s.dishes = []; s.menu = {}; s.staff = []; s.staging = []; s.cruiseActive = false; s.adv.free = 0; s.adv.bxp = 0; s.adv.tree = {}; const T0 = T.adventure().test; s.adv.skills = T0.putSkill ? [0, 1, 2, 3, 4].map(() => ({ on: 'combo3', ids: [] })) : [null, null, null, null, null];
 s.adv.equip = {}; s.adv.equipBag = []; s.adv.gearInv = {}; s.farm = [1, 2].map(() => ({ id: F.free, end: now + 1e6 })); s.farmOrder = null; s.swaps = { day: 1e9, list: [] }; s.market.offers = [];
 assert.deepEqual([...T.todoList()], []);
 
@@ -43,14 +43,16 @@ s.cruiseActive = true; waits('#expedition', ['#btnModeMap']); s.cruiseActive = f
 s.staging = [{ id: 'rotten_beef', count: 1, shape: [[0, 0]] }]; waits('[data-put]', ['#btnBag', '#btnModeMap']); s.staging = [];
 s.exploreLv = 1; s.exploreXp = 1e6; waits('#btnUpExplore', ['#btnProbTable', '#btnModeMap']); s.exploreLv = 3; done('#btnUpExplore');
 s.adv.free = 1; waits('[data-node="hands"]', ['[data-branch="1"]', '[data-page="skills:tree"]', '#btnCamp', '#btnModeMap']); assert.equal(T.adventure().test.learn('hands'), true); done('[data-node="hands"]');
-// A free slot and a learned skill that is not carried. With slots on gear, a worn piece brings the slot.
-const place = D.EQUIP_SLOTS[0].id, slot = numbered ? 0 : place, row = `.skill-slot:has([data-skill="${slot}"])`, piece = (uid, x) => ({ uid, slot: place, name: uid, ico: '', tier: 1, dmg: 1, rolled: true, ...x });
-if (!numbered) { done(row, 'no slot without gear'); s.adv.equipBag = [piece('worn', { sk: ['combo3'] })]; s.adv.equip = { [place]: 'worn' }; }
-waits(row, [`[data-goslot="${slot}"]`, '[data-page="skills:slots"]', '#btnCamp', '#btnModeMap']); T.adventure().test.setSkill(slot, 'hands', 'combo3'); done(row, 'the slot is filled');
-assert(!T.todoList().some(x => /data-skill/.test(x[0])), 'every learned skill is carried');
-// Better gear: no worse in any stat or in its skill slot, and better in one.
-s.adv.equip = { [place]: 'worn' }; s.adv.equipBag = [piece('worn', { sk: ['combo3'] }), piece('same', { sk: ['combo3'] }), piece('more', { sk: ['combo3', 'crit2'] }), piece('strong', { dmg: 2, sk: ['combo3'] }), piece('noslot', { dmg: 9 }), piece('weak', { dmg: 0, sk: ['combo3', 'crit2'] })];
-assert.deepEqual([...T.adventure().todo().wear].map(x => x.id), ['more', 'strong']); s.adv.equip = {}; s.adv.equipBag = [];
+// An empty open slot waits while a learned skill is in none.
+const row = i => `.skill-slot:has([data-skill="${i}"]), [data-slotpick="${i}"]`;
+waits(row(0), ['[data-page="skills:slots"]', '#btnCamp', '#btnModeMap']); done(row(T0.slots()), 'a closed slot');
+if (T0.putSkill) T0.putSkill(0, 'hands'); else T0.setSkill(0, 'hands', 'combo3');
+assert(!T.todoList().some(x => /slotpick/.test(x[0])), 'every learned skill is carried');
+s.adv.bxp = 1e5; s.adv.tree.torch = 1; assert(T0.slots() > 1); done(row(0), 'the slot is filled'); waits(row(1), ['[data-page="skills:slots"]', '#btnCamp', '#btnModeMap']); s.adv.bxp = 0; s.adv.tree.torch = 0;
+// Better gear: no worse in any stat, and better in one.
+const place = D.EQUIP_SLOTS[0].id, piece = (uid, x) => ({ uid, slot: place, name: uid, ico: '', tier: 1, dmg: 1, arc: 1, rolled: true, ...x });
+s.adv.equip = { [place]: 'worn' }; s.adv.equipBag = [piece('worn'), piece('same'), piece('strong', { dmg: 2 }), piece('trade', { dmg: 9, arc: 0 }), piece('weak', { dmg: 0 })];
+assert.deepEqual([...T.adventure().todo().wear].map(x => x.id), ['strong']); s.adv.equip = {}; s.adv.equipBag = [];
 const gear = Object.values(D.EQUIP_ITEMS)[0]; s.adv.gearInv = { [gear.id]: 2 }; waits(`[data-equip="${gear.id}"]`, [`[data-place="${gear.slot}"]`, '[data-page="trip:store"]', '#btnTrip', '#btnModeMap']); T.adventure().test.equipItem(gear.id); done(`[data-equip="${gear.id}"]`, 'the spare one is no better');
 
 // Factory.
