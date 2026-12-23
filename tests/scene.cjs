@@ -243,9 +243,9 @@ if (require.main === module) (async () => {
   for (const id of ['btnEditLayout', ...winKeys]) assert(new RegExp('class="[^"]*win-btn[^"]*" id="' + id + '"').test(html), id);
   assert(!/win-btn[^>]*id="btnTeleBox"/.test(html));
   u.get('btnBag').onclick(); assert.equal(has['app.has-window'], true);
-  u.state.boxes = [[{ uid: 1, id: 'rotten_beef', count: 3, x: 0, y: 0, shape: [[0, 0]] }]]; u.state.teleEnergy = u.D.BOX_TELEPORT_COST; u.state.vault = {};
+  u.state.boxes = [[{ uid: 1, id: 'rotten_beef', count: 3, x: 0, y: 0, shape: [[0, 0]] }]]; u.state.energy = u.D.BOX_TELEPORT_COST; u.state.vault = {};
   u.get('btnTeleBag').onclick(); assert.equal(u.state.vault.rotten_beef, 3); assert.equal(on.btnBag, true, 'the bag stays open'); assert.equal(has['btnTeleBox.no-energy'], true); assert.equal(has['btnTeleBag.no-energy'], true);
-  u.state.teleEnergy = 12; u.get('btnAddCol'); u.state.gold = 1e5; u.get('btnAddCol').onclick(); assert.equal(has['btnTeleBox.no-energy'], false);
+  u.state.energy = 12; u.get('btnAddCol'); u.state.gold = 1e5; u.get('btnAddCol').onclick(); assert.equal(has['btnTeleBox.no-energy'], false);
   u.get('closeDrawer').onclick(); assert.equal(has['app.has-window'], false);
   // The lowest row picks the scene, the row above it belongs to the scene, and corner keys sit in the scene itself.
   const row = (from, to) => [...html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))).matchAll(/<button[^>]* id="(\w+)"/g)].map(m => m[1]).join();

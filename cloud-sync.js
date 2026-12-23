@@ -185,7 +185,7 @@ RiftCloud.social = {
 
 // The boards (boards.js): one public line of scores per player, and the list of players taken off the boards.
 // Each score has the server's time of its last change beside it; the rules check both.
-const RANKS = collection(db, 'ranks'), SCORES = ['codex', 'fame', 'fans', 'boss', 'boss2', 'boss3'];
+const RANKS = collection(db, 'ranks'), SCORES = ['codex', 'fame', 'fans', 'bossh', 'boss2h', 'boss3h', 'boss4h', 'boss5h'];
 RiftCloud.ranks = {
   // null takes the line away. A line that would say the same again is not written.
   async put(row) {

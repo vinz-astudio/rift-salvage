@@ -45,7 +45,7 @@ Object.assign(s, { vault: { cracked_bowl: 9 }, staff: [], rep: 60, autoClose: fa
 now += D.AWAY.maxHours * 3600e3; g.clock(); assert(s.gold > 0, 'earned after the first hour'); assert(s.market.hourIdx === Math.floor(now / 3600e3));
 
 // Big steps ask for one deed out of two, so neither fighters nor farmers are stuck. Gold alone is not enough.
-for (const f of D.FLOORS) { if (!f.deed) continue; assert(Object.keys(f.deed).length === 2 || f.deed.items); assert(!f.deed.boss || g.ready); }
+for (const f of D.FLOORS) { if (!f.deed) continue; assert(Object.keys(f.deed).filter(k => k !== 'grade').length === 2 || f.deed.items); assert(!f.deed.boss || g.ready); }
 const step = D.FLOORS.find(f => f.deed?.boss); Object.assign(s, { gold: 1e9, farmLv: 1, bestTimes: {} }); assert(!g.ready(step));
 s.farmLv = step.deed.farm; assert(g.ready(step)); s.farmLv = 1; s.bestTimes = { [step.deed.boss + '_1']: 9 }; assert(g.ready(step)); s.gold = step.cost - 1; assert(!g.ready(step));
 for (let i = 2; i < D.FLOORS.length; i++) assert(D.FLOORS[i].cost > D.FLOORS[i - 1].cost * 1.2, 'each step costs clearly more: ' + i);

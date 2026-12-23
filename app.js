@@ -93,11 +93,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
   // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
   // the same capacity as the old 12 x 6 to 36 x 6 case.
-  const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 2;
-  const MAX_ENERGY = 12;
-  const CRUISE_DEPART_COST = 3;
-  const REGEN_SEC = 45;
-  const MAX_TELE = 12;        // teleport energy: never comes back with time, only from an energy can or by returning from a cruise
+  const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 3;
+  // One teleport energy pays for sending the box home and for each boss challenge. More comes twice a day, at midnight and noon UTC+8 (D.ENERGY).
+  const HALF_DAY = 43200000, ZONE = 28800000;
+  const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY);
+  const refillTime = () => { const d = new Date((energySlot() + 1) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const shortEnergy = need => _t`传送能源不足（需 ${need}），${refillTime()} 补充 ${D.ENERGY.add} 点`;
   const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
   if ('serviceWorker' in navigator) {
@@ -185,9 +186,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     equip: {},
     ownedEquip: [],
     seenAt: 0,              // last second the diner was run, by the real clock
-    energy: MAX_ENERGY,     // departure energy, comes back with time
-    teleEnergy: MAX_TELE,
-    regenLeft: REGEN_SEC,
+    energy: D.ENERGY.add,   // teleport energy
     cruiseActive: false,
     bestTimes: {}
   });
@@ -252,7 +251,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const isGoods = id => !D.ITEMS[id] && !!D.goodsDef(id);
   // Largest first, each in its first free place over all turns; what fits nowhere waits in staging.
   function packBox(items, cols, save) {
-    const placed = [], occ = new Set(), turnsOf = shape => { const out = []; let t = D.normalizeShape(shape); for (let f = 0; f < 2; f++) { for (let k = 0; k < 4; k++) { out.push(t); t = D.rotateShape(t); } t = D.flipShape(t); } return out; };
+    const placed = [], occ = new Set(), turnsOf = shape => [D.normalizeShape(shape), D.rotateShape(shape)];
     const fits = (shape, x, y) => shape.every(([dx, dy]) => x + dx < cols && y + dy < BAG_ROWS && !occ.has((x + dx) + ',' + (y + dy)));
     for (const it of items.slice().sort((a, b) => boxDef(b.id).shape.length - boxDef(a.id).shape.length)) {
       let spot = null;
@@ -331,7 +330,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!D.growPlan(p?.id) || !Number.isFinite(p.end) || p.end < 0) return { id: 'blue_corn', end: 0 };
       const out = { id: p.id, end: p.end };
       if (p.n > 0 && p.ms > 0) Object.assign(out, { n: Math.min(99, Math.trunc(p.n)), ms: Math.trunc(p.ms) });
-      if (p.auto && D.ITEMS[p.id].tier <= F.helper.maxTier) Object.assign(out, { auto: true, own: D.growPlan(p.own) ? p.own : p.id });
+      if (p.auto && D.ITEMS[p.id].tier <= F.helper.maxTier) Object.assign(out, { auto: true, own: [p.own, p.id].find(id => D.growPlan(id) && !D.growPlan(id).quick) || F.free });
       return out;
     });
     // Every plot of a hall is there from the day it opens.
@@ -347,8 +346,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.cruiseActive = !!save.cruiseActive;
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
-    // Up to v13.34 one energy paid for both. Such a save starts with full teleport energy.
-    save.teleEnergy = Number.isFinite(save.teleEnergy) ? whole(save.teleEnergy, MAX_TELE) : MAX_TELE;
+    // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
+    // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
+    if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.add;
+    save.energy = whole(save.energy, D.ENERGY.most);
+    save.energyAt = Number.isFinite(save.energyAt) ? Math.min(save.energyAt, energySlot()) : energySlot();
+    delete save.teleEnergy; delete save.regenLeft;
+    const cans = list => Array.isArray(list) ? list.filter(it => { if (it?.id !== 'sup:energy') return true; save.energy = Math.min(D.ENERGY.most, save.energy + 5 * (it.count || 1)); return false; }) : list;
+    if (Array.isArray(save.boxes)) save.boxes = save.boxes.map(cans);
+    save.staging = cans(save.staging);
     if (!save.bestTimes || typeof save.bestTimes !== 'object') save.bestTimes = {};
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
@@ -357,11 +363,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Older boxes line up side by side in the long case, so every item keeps its place.
     save.boxes = Array.isArray(save.boxes) ? save.boxes : [[]];
     if (save.boxV !== BOX_VERSION) {
-      // The 6-row case becomes 9 rows with at least the same number of cells; every item is packed again with its current shape.
-      const oldCols = Math.max(12, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6);
-      save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.ceil(oldCols * 6 / BAG_ROWS)));
-      const items = save.boxes.flat().filter(it => it && boxDef(it.id));
-      save.boxes = [packBox(items, save.bagCols, save)];
+      // The 6-row case of version 1 becomes 9 rows with at least the same number of cells.
+      if (save.boxV !== 2) {
+        const oldCols = Math.max(12, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6);
+        save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.ceil(oldCols * 6 / BAG_ROWS)));
+      }
+      // Every item is stacked and packed again with its present size. Materials that no longer fit go home to the store, so nothing is lost and no trip is stopped.
+      const totals = new Map(), items = [], over = {}; let uid = Math.max(Math.trunc(Number(save.nextUid)) || 1, 1);
+      for (const it of save.boxes.flat()) if (it && boxDef(it.id)) totals.set(it.id, (totals.get(it.id) || 0) + (it.count || 1));
+      for (const [id, all] of totals) for (let left = all, cap = D.getStackCap(id); left > 0; left -= cap) items.push({ uid: uid++, id, count: Math.min(left, cap) });
+      save.nextUid = uid;
+      save.boxes = [packBox(items, Math.min(BAG_MAX, Math.max(BAG_START, Math.trunc(Number(save.bagCols)) || 0)), over)];
+      for (const st of over.staging || []) if (isGoods(st.id)) (save.staging = Array.isArray(save.staging) ? save.staging : []).push(st); else (save.vault ||= {})[st.id] = (save.vault[st.id] || 0) + st.count;
       save.staging = (Array.isArray(save.staging) ? save.staging : []).filter(st => boxDef(st.id)).map(st => ({ ...st, shape: D.normalizeShape(boxDef(st.id).shape) }));
       save.boxV = BOX_VERSION;
     }
@@ -490,6 +503,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // A lost fight costs either storage-box gold or storage-box materials. Restaurant gold is never touched.
   function loseAmbush(enemy) {
+    if (state.adv) state.adv.primed = {};
     const max = D.getDefeatLoss(state.ambush.level, state.rep);
     const plan = supplies(max.items, true);
     const gold = Math.min(state.boxGold || 0, max.gold);
@@ -513,10 +527,33 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { rewards, difficulty: D.ENCOUNTERS[level - 1] };
   }
   const threatFoe = enemy => { const A = window.RIFT_ADVENTURE; return A.FOES[enemy] && enemy < 3 ? A.FOES[enemy] : A.MIMIC; };
-  // An attack is the same fight as in a ruin: two keys, skills, gear, hearts and the item belt.
+  // An attack is the same fight as in a ruin: two keys, skills, gear and hearts.
   function fightAmbush() {
     const { enemy, level } = state.ambush, ring = window.RIFT_ADVENTURE.ringFor(threatFoe(enemy), level);
-    startCapture({ enemy: threats[enemy], rewards: ambushProfile(level).rewards, tInfo: ring, battle: adventure.fighter(ring.hp), arena: true });
+    const b = adventure.fighter(ring.hp);
+    for (const id of Object.keys(state.adv.primed || {})) b.useItem(id);      // readied on the cruise, spent when the fight ends
+    if (b.debuffUntil) b.debuffUntil += D.RING.ready;                          // its seconds start after the countdown
+    startCapture({ enemy: threats[enemy], rewards: ambushProfile(level).rewards, tInfo: ring, battle: b, arena: true });
+  }
+  // Quick items belong to the cruise: one row above the scan key, one on the card of an attack. No fight has them.
+  function paintBelt(box) {
+    if (!box || !D.COMBAT_ITEMS) return;
+    const { combatInv = {}, primed = {} } = state.adv || {};
+    const html = Object.values(D.COMBAT_ITEMS).map(it => {
+      const n = combatInv[it.id] || 0, on = !!primed[it.id];
+      return `<button class="belt-btn ${on ? 'primed' : ''}" data-belt="${it.id}" ${n > 0 || on ? '' : 'disabled'} title="${it.desc}"><b>${it.ico}</b><small>${on ? _t('已备好') : '×' + n}</small><span>${it.name}</span></button>`;
+    }).join('');
+    if (box._belt === html) return;
+    box._belt = html; box.innerHTML = html;
+    box.querySelectorAll('[data-belt]').forEach(btn => { btn.onclick = () => useBelt(btn.dataset.belt); });
+  }
+  function useBelt(id) {
+    if (mode === 'capture') return;
+    const attacked = mode === 'ambush' && !!state.ambush, res = adventure.useCombatItem(id, null, attacked);
+    if (res.fledSafe) return finishAmbush(_t('安全撤离，没有损失'));
+    toast(res.msg);
+    if (res.ok) { cue('make'); updateHUD(); }
+    paintBelt($('ambushBelt'));
   }
 
   function winAmbush(target, taps = 0) {
@@ -545,7 +582,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const bxpGain = Math.max(1, Math.round(pays.battle * rating.mult));
     state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp += xp;
-    if (state.adv) state.adv.bxp = (state.adv.bxp || 0) + bxpGain;
+    if (state.adv) { state.adv.bxp = (state.adv.bxp || 0) + bxpGain; state.adv.primed = {}; }
     const bt = state.bestTimes || (state.bestTimes = {});
     const foeKey = 'ambush_' + (target.enemy.name || 'foe') + '_' + lv;
     const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
@@ -587,8 +624,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div>战利品 2–9 份 · 品质高一级 · 连点再加<br>${odds}</div>
         <div style="color:${difficulty.color}">${adventure.hardness(ring)} · 生命 ${ring.hp} · 装备和技能都有效</div>
         <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 仅限收纳箱内的金币（最多 ${defeat.gold}）或 ${defeat.items} 份 I 到 III 级素材</div>
-        <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
+        <div class="exp-actions"><div class="combat-belt" id="ambushBelt"></div><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
+    paintBelt($('ambushBelt'));
     $('fight').onclick = () => {
       if (mode !== 'ambush' || event !== state.ambush) return;
       fightAmbush();
@@ -602,11 +640,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       finishAmbush(_t('已逃离 · ') + now.text);
     };
   }
-  // Where the attack keys and item belt were when a ring ended. A button that appears at the same height
+  // Where the attack keys were when a ring ended. A button that appears at the same height
   // waits two seconds, so leftover taps cannot press it. Buttons clear of them work at once.
   let ringZone = null;
   function noteRing() {
-    const boxes = ['triggerPad', 'rightPad', 'combatBelt'].map(id => $(id)?.getBoundingClientRect?.()).filter(r => r?.height);
+    const boxes = ['triggerPad', 'rightPad'].map(id => $(id)?.getBoundingClientRect?.()).filter(r => r?.height);
     if (boxes.length) ringZone = { top: Math.min(...boxes.map(r => r.top)), bottom: Math.max(...boxes.map(r => r.bottom)), until: Date.now() + 2000 };
   }
   function guardKeys(keys) {
@@ -628,7 +666,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function finishAmbush(message, isWin = false) {
     state.ambush = null;
     activeTarget = null;
-    mode = 'loot';
+    mode = 'loot'; lockDock();
     saveState(); updateHUD(); setScanPadVisible(false); setArSettling(true);
     $('stageBox').innerHTML = _t`
       <div class="loot-card settle-card" style="--rc:${isWin ? '#64d2a3' : '#e67665'}">
@@ -659,7 +697,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('btnExploreHole').textContent = _t('🎯 瞄准裂隙');
       $('btnExploreHole').onclick = null;
     }
-    mode = 'idle';
+    mode = 'idle'; lockDock();
     if (state.ambush) return showAmbush();
     setScanPadVisible(true);
     updateLensHud();
@@ -799,8 +837,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let raw = text;
     try {
       raw ??= localStorage.getItem(SAVE_KEY);
-      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION });
-      const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV is not in the defaults: an old save still says which case it had
+      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot() });
+      const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -1811,7 +1849,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let capHoldUntil = 0;
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
   // The field weapon widens the arc in every fight: AR ambushes and map battles.
-  const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (state.gear?.weapon || 0) * .05 : 1;
+  const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (activeTarget.weapon || 0) * .05 : 1;
   function captureSpan() {
     const b = activeTarget.battle;
     if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
@@ -1836,6 +1874,53 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (el.textContent !== text) { el.textContent = text; el.style.color = color; }
   }
   const paceQty = (pace, max) => pace === 'fast' ? max + 1 : pace === 'slow' ? 1 : 1 + Math.floor(Math.random() * max);
+  // ---- The arcs of a boss that plays its own game (`play` in adventure.js).
+  // How far the pointer still has to go to the near edge of an arc.
+  const aheadOf = (deg, span) => capDir > 0 ? (deg - capAngle + 360) % 360 : (capAngle - deg - span + 720) % 360;
+  const between = (near, far) => near + Math.random() * (far - near);
+  const FAKE = '#57d957';                    // the one thing that tells a fake arc from a real one
+  function placeArc() {
+    const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
+    const [near, far] = boss ? boss.gap(capHits) : [74, 142];
+    let gap = between(near, Math.min(far, 350 - own));
+    activeTarget.fake = null; activeTarget.leap = null;
+    const hop = Math.random() < (boss?.hop || 0) ? between(42, 64) : 0;
+    if (hop) gap = Math.min(between(165, 190), 350 - own - hop);                                      // far enough to see it leap and still aim
+    if (boss?.twin && Math.random() < boss.twin) {
+      const space = between(34, 58), first = Math.random() < .5;       // first: the fake comes first
+      gap = Math.min(gap, 350 - own * 2 - space);
+      activeTarget.fake = { deg: at(first ? gap : gap + own + space, own), span: own };
+      if (first) gap += own + space;
+    }
+    capTargetDeg = at(gap + hop, own);                                     // the colour goes by where it lands
+    rollArcZone();
+    if (hop) { capTargetDeg = at(gap, own); activeTarget.leap = { from: capTargetDeg, by: hop * capDir, wait: LEAP.wait, t: 0 }; }
+  }
+  // The arc of the beast leaps soon after it shows up, never at the last moment, and glides to its new place.
+  const LEAP = { wait: .05, time: .3 };      // seconds
+  function moveArcs(target, dt) {
+    const l = target.leap;
+    if (!l) return;
+    if (l.wait > 0) {
+      if ((l.wait -= dt) > 0) return;
+      cue('tap');
+      const foe = $('arenaFoe'); foe?.classList?.add?.('foe-dodge'); setTimeout(() => foe?.classList?.remove?.('foe-dodge'), 380);
+    }
+    l.t = Math.min(1, l.t + dt / LEAP.time);
+    capTargetDeg = (l.from + l.by * (l.t * l.t * (3 - 2 * l.t)) + 720) % 360;      // slow, fast, slow
+    if (l.t === 1) target.leap = null;
+  }
+  function paintFake(core) {
+    const f = activeTarget.fake, el = $('capFake');
+    if (!el) return;
+    const key = f ? [f.deg, f.span, core].join() : '';
+    if (activeTarget.fakeKey === key) return;
+    activeTarget.fakeKey = key;
+    const arc = f ? arcPath(180, 180, 146, f.deg, f.span) : '';
+    // Painted exactly like the real arc: edge, colour, stripes, bright centre.
+    el.innerHTML = !f ? '' : `<path d="${arc}" stroke="#4a2c22" stroke-width="50"/><path d="${arc}" stroke="${FAKE}" stroke-width="42"/><path d="${arc}" stroke="#fff" stroke-opacity=".38" stroke-width="42" stroke-dasharray="11 11"/>`
+      + `<path d="${arcPath(180, 180, 146, f.deg + f.span * (1 - core) / 2, f.span * core)}" stroke="#fffdd0" stroke-width="49"/>`;
+  }
   // The plate is painted only when the arc changes. The pointer and its face are separate layers that the
   // compositor moves, so a turning pointer costs no repaint, however long the player stays on the ring.
   let ringKey = null;
@@ -1847,6 +1932,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const arc = arcPath(180, 180, 146, capTargetDeg, span);
       for (const id of ['capArcEdge', 'capArc', 'capArcCandy']) $(id).setAttribute('d', arc);
     }
+    paintFake(core);
     const r = capAngle * Math.PI / 180;
     $('capNeedle').style.transform = `rotate(${capAngle.toFixed(2)}deg)`;
     // The face rides on the pointer tip (146 of 360 from the centre) and always looks upright.
@@ -2000,14 +2086,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const hpRing = $('enemyHpRing');
     if (hpRing) {
       const hpPct = Math.max(0, Math.min(100, b.hp * 100 / b.max));
-      hpRing.style?.setProperty?.('--hp', hpPct.toFixed(1));
-      hpRing.style?.setProperty?.('--hpc', hpPct > 50 ? '#ff6b4a' : hpPct > 25 ? '#ff9f43' : '#ff3358');
+      hpRing.style?.setProperty?.('--hp', hpPct.toFixed(2));
+      drainFoe(hpPct);
     }
     $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? boss.phases[phase - 1] : _t('遭遇战');
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
-      buffsEl.innerHTML = (boss && phase > 1 ? `<span class="foe-icon-pill is-boss">🔥 ${boss.phases[phase - 1]}</span>` : '')
-        + [['guard', '🛡️', _t('挡')], ['parry', '⚔️', _t('弹')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
+      const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
+      buffsEl.innerHTML = drill + (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
+        + (boss?.play !== 'armor' ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
+        + (b.venom > 0 ? pill('☠️', _t('中毒'), Math.ceil(b.venom)) : '')
+        + [['parry', '⚔️', _t('弹')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
           .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em>${b[k] > 1 ? ' ' + b[k] : ''}</span>`).join('')
         + [['boost', '✨', _t('倍')], ['last', '💗', _t('保')]]
           .filter(([k]) => b[k]).map(([, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em></span>`).join('');
@@ -2038,6 +2127,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       outer.classList?.toggle?.('hot', ch >= 80);
     }
     if (!rush) showHandBonus();
+    $('captureRing')?.classList?.toggle?.('armored', boss?.play === 'armor' && b.plates > 0);
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
@@ -2053,66 +2143,52 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const step = 360 / all, gap = all > 1 ? 4 : .1;
     return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
   }
+  // Both bars at the sides of a battle ring: one piece for each shield and each heart, all of one height. Without a shield there is no silver part.
+  function paintVitals(b) {
+    const wrap = $('vitalBar')?.closest?.('.capture-wrap');
+    if (!wrap) return;
+    const was = b.shown || { lives: b.lives, guard: b.guard };
+    const share = Math.max(0, b.lives - (b.drip || 0)) / b.maxLives, last = b.lives <= 1, low = b.lives > 0 && (last || share <= .34);
+    const guardNum = b.guard ? '🛡️' + b.guard : '', lifeNum = '♥' + b.lives;
+    wrap.querySelectorAll('.vital').forEach(el => {
+      el.style.setProperty('--life', share * 100 + '%');
+      el.style.setProperty('--guards', b.guard);
+      el.style.setProperty('--cells', b.maxLives);
+      el.classList.toggle('bare', !b.guard);
+      el.querySelector('.v-guard-num').textContent = guardNum;
+      el.querySelector('.v-life-num').textContent = lifeNum;
+      if (b.lives < was.lives || b.guard < was.guard) el.animate?.([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], 260);
+    });
+    wrap.classList.toggle('poisoned', b.venom > 0);
+    wrap.classList.toggle('life-low', low);
+    wrap.classList.toggle('life-last', low && last);
+    $('vitalBar').setAttribute('aria-label', _t`护盾 ${b.guard}，生命 ${b.lives}/${b.maxLives}`);
+    b.shown = { lives: b.lives, guard: b.guard };
+  }
+  // The piece a hit takes off the foe stays yellow for a moment and then drains. Quick hits add up in one yellow piece.
+  function drainFoe(pct) {
+    const el = $('enemyGhost'), t = activeTarget, was = t.hpShown;
+    t.hpShown = pct;
+    if (!el?.animate || was === undefined || pct === was) return;
+    if (pct > was) { t.drain?.cancel(); return; }
+    const seen = t.drain?.playState === 'running' ? parseFloat(getComputedStyle(el).strokeDasharray) || was : was;
+    const from = Math.min(100, Math.max(seen, was, pct + 1.6));                 // a small hit on a big foe still shows
+    t.drain?.cancel();
+    t.drain = el.animate([{ strokeDasharray: from + ' 200' }, { strokeDasharray: from + ' 200', offset: .35, easing: 'ease-in' }, { strokeDasharray: pct + ' 200' }], 1000);
+  }
   function paintScore() {
     const t = activeTarget.tInfo, b = activeTarget.battle, lives = b ? b.lives : Math.ceil(capStab / 34);
     if (b) {
       if (activeTarget.arena) paintArena();
       else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
+      if (activeTarget.arena) return paintVitals(b);
       const { SKILLS, TRIGGERS, ELEMENTS } = window.RIFT_ADVENTURE;
       const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
       const icons = ids => ids.slice(0, 3).map(o => skillIco(o.id)).join('') + (ids.length > 3 ? '+' + (ids.length - 3) : '');
-      if (activeTarget.arena) {
-        const cardState = k => {
-          const trig = TRIGGERS[k.on];
-          return {
-            fired: k.ids.some(o => b.fired?.includes(o.id)),
-            ready: trig.charge ? (b.charge || 0) >= 85 : (k.count || 0) >= trig.need - 1
-          };
-        };
-        const wingCard = k => {
-          const { fired, ready } = cardState(k);
-          const trig = TRIGGERS[k.on];
-          const more = k.ids.length > 4;                                       // four places: the first icons, then how many are left
-          const label = k.ids.length > 1
-            ? `<span class="skill-quad">${k.ids.slice(0, more ? 3 : 4).map(o => `<i>${skillIco(o.id)}</i>`).join('')}${more ? `<i class="more">+${k.ids.length - 3}</i>` : ''}</span>`
-            : k.ids.length ? `<span class="skill-one"><i>${skillIco(k.ids[0].id)}</i><span>${SKILLS[k.ids[0].id].name}</span></span>` : '—';
-          const prog = trig.charge
-            ? `<i class="wing-bar"><i style="width:${Math.round(b.charge || 0)}%"></i></i>`
-            : Array.from({ length: trig.need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('');
-          return `<div class="skill-wing-card ${fired ? 'fired' : ''} ${ready ? 'ready' : ''}"><b>${label}</b><small>${trig.tag} <span class="wing-pips">${prog}</span></small></div>`;
-        };
-        const active = b.skills.slice(0, 4);
-        const slotHtml = idx => active[idx] ? wingCard(active[idx]) : '<div class="skill-wing-card empty"></div>';
-        const leftHtml = slotHtml(0) + slotHtml(2);
-        const rightHtml = slotHtml(1) + slotHtml(3);
-        $('capSkills').innerHTML = `<div class="skill-wing left">${leftHtml}</div><div class="skill-wing right">${rightHtml}</div>`;
-        for (let i = 0; i < 4; i++) {
-          const glow = $('wingGlow' + i);
-          if (!glow?.classList) continue;
-          const k = active[i];
-          const st = k ? cardState(k) : { fired: false, ready: false };
-          if (st.fired) {
-            glow.classList.remove('burst');
-            void glow.offsetWidth;
-            glow.classList.add('burst');
-            clearTimeout(glow._burstTimer);
-            glow._burstTimer = setTimeout(() => glow.classList?.remove?.('burst'), 500);
-          }
-          if (k?.active && (b[k.active.key] || 0) > 0) {
-            const rem = Math.min(1, b[k.active.key] / Math.max(1, k.active.peak));
-            glow.style?.setProperty?.('--act-lvl', (0.3 + 0.7 * rem).toFixed(2));
-            glow.classList.add('active');
-          } else {
-            if (k) k.active = null;
-            glow.classList.remove('active');
-          }
-        }
-      } else {
-        $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
-          + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
-          + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
-          + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
-      }
+      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+        + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
+        + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
+        + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
     } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits);
     const guard = b?.guard || 0;
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
@@ -2129,7 +2205,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     target.intro -= Math.min(250, elapsed);                    // back from a locked phone: no second is skipped
     const left = Math.ceil(target.intro / 1000);
     if (target.intro > 0) {
-      if (left !== target.count) { target.count = left; showIntro(left, _t('准备')); cue('tap'); }
+      if (left !== target.count) { target.count = left; showIntro(left, target.boss?.tip || _t('准备')); cue('tap'); }
       return;
     }
     showIntro(''); cue('upgrade');
@@ -2153,6 +2229,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('triggerPad').classList.remove('favored');
       $('rightPad').classList.remove('favored');
     }
+    if (!finish) window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss);
     if (target.arena) paintArena();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
@@ -2216,6 +2293,60 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     target.finish(false);
     return true;
   }
+  // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew at no cost,
+  // quit() leaves without a result (without it, leaving is losing), note: what leaving costs.
+  // During `prep` the other screens are open, and the fight waits behind them with the gear it began with.
+  function lockDock() {
+    const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
+    if (!dock || dock.inert === on) return;
+    dock.inert = on; dock.classList?.toggle?.('battle-locked', on);
+  }
+  function pauseFight() {
+    const t = activeTarget;
+    if (mode !== 'capture' || !t?.arena || t.paused) return;
+    t.paused = true; cue('tap'); paintPause();
+  }
+  function paintPause() {
+    const t = activeTarget, el = $('pauseCard'), menu = t.menu || {};
+    if (!el) return;
+    lockDock();
+    el.hidden = !t.paused; $('btnPause').hidden = !!t.paused;
+    if (!t.paused) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="pause-card" role="dialog" aria-label="${_t('暂停')}"><b>${_t('战斗暂停')}</b>`
+      + `<div class="pause-keys"><button class="pill-btn amber" id="pauseGo">${_t('继续')}</button>`
+      + (menu.restart ? `<button class="pill-btn" id="pauseAgain">${_t('重来')}</button>` : '')
+      + `<button class="pill-btn" id="pausePrep">${_t('整备')}</button><button class="pill-btn danger" id="pauseQuit">${_t('退出')}</button></div>`
+      + `<small>${[menu.restart && !t.event ? _t('整备后换上的装备和技能，选「重来」才会生效。') : '', menu.note || ''].filter(Boolean).join('<br>')}</small></div>`;
+    const still = go => () => { if (activeTarget === t && t.paused) go(); };
+    $('pauseGo').onclick = still(resumeFight);
+    $('pausePrep').onclick = still(() => { t.prep = true; lockDock(); openDrawer('trip', 'gear'); });
+    if (menu.restart) $('pauseAgain').onclick = still(() => { t.leave(); menu.restart(); });
+    let sure = false;                                                        // leaving takes a second tap
+    $('pauseQuit').onclick = still(() => {
+      if (!sure) { sure = true; $('pauseQuit').textContent = _t('再点一次'); return; }
+      if (menu.quit) { t.leave(); return menu.quit(); }
+      if (t.finish) return t.finish(false);
+      cancelAnimationFrame(capRaf); loseAmbush(t.enemy); lockDock();
+    });
+  }
+  // The countdown runs again, so nobody is thrown into the middle of a turn.
+  function resumeFight() {
+    const t = activeTarget;
+    t.paused = t.prep = false; paintPause();
+    if (!D.RING.ready) return;
+    t.intro = D.RING.ready; t.count = 0; $('captureRing').classList.add('waiting');
+  }
+  // Poison drains the health bars bit by bit. True when it ended the fight.
+  function tickVenom(target, seconds) {
+    const b = target.battle;
+    if (!(b?.venom > 0)) return false;
+    const gone = window.RIFT_ADVENTURE.venomTick(b, seconds), step = Math.ceil(b.venom * 4);
+    if (gone) { cue('miss'); impact([60, 30, 60], true); }
+    if (gone || step !== target.venomStep) { target.venomStep = step; paintScore(); }
+    if (b.hp > 0 && b.lives > 0) return false;
+    target.finish(b.hp <= 0);
+    return true;
+  }
   function tickRush(target, elapsed) {
     const r = target.rush;
     if (r.intro > 0) { if ((r.intro -= Math.min(250, elapsed)) <= 0) openRush(target); return; }
@@ -2238,7 +2369,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintScore(); paintRing(); paintPace();
   }
   function pressCapture(right = false) {
-    if (mode !== 'capture' || capHoldUntil || activeTarget.intro > 0) return;
+    if (mode !== 'capture' || capHoldUntil || activeTarget.intro > 0 || activeTarget.paused) return;
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
   }
@@ -2250,20 +2381,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const rightBonus = () => (capTargetDeg + captureSpan() / 2) % 360 < 180;
   const rollArcZone = () => {
     if (!activeTarget?.arena) return;
+    // A boss of colours: the colour says which key, not the side of the ring.
+    if (activeTarget.boss?.play === 'colour') { activeTarget.arcZone = Math.random() < .1 ? 'purple' : Math.random() < .5 ? 'right' : 'left'; return; }
     activeTarget.arcZone = Math.random() < .22 ? 'purple' : (rightBonus() ? 'right' : 'left');
   };
+  const zoneColor = zone => zone === 'purple' ? '#c85cff' : zone === 'right' ? '#ff7849' : '#3ce8ff';
   function showHandBonus() {
     const zone = activeTarget?.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : (rightBonus() ? 'right' : 'left');
     const isPurple = zone === 'purple', right = zone === 'right';
     for (const [id, side] of [['triggerPad', false], ['rightPad', true]]) {
-      const el = $(id), on = isPurple || right === side;
+      const el = $(id), on = !activeTarget?.boss?.blind && (isPurple || right === side);
       el.classList.toggle('favored', on);
-      el.classList.toggle('purple-zone', isPurple);
+      el.classList.toggle('purple-zone', isPurple && on);
       const tip = el.querySelector('small');
-      if (tip) tip.textContent = isPurple ? _t('万能 +5') : on ? _t('方位 +5') : side ? 'R' : 'L';
+      if (tip) tip.textContent = isPurple && on ? _t('万能 +5') : on ? activeTarget?.boss?.play === 'colour' ? _t('同色 +5') : _t('方位 +5') : side ? 'R' : 'L';
     }
     if (activeTarget?.arena) {
-      const col = isPurple ? '#c85cff' : right ? '#ff7849' : '#3ce8ff';
+      const col = zoneColor(zone);
       const arcEl = $('capArc'), ringEl = $('captureRing');
       if (arcEl && arcEl.getAttribute?.('stroke') !== col) arcEl.setAttribute('stroke', col);
       if (ringEl) ringEl.style?.setProperty?.('--rc', col);
@@ -2274,21 +2408,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     mode = 'capture';
     setScanPadVisible(false);
     activeTarget = target;
+    target.weapon = state.gear?.weapon || 0;                              // changes made during a pause wait for the next fight
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
     capTravel = 0; capLaps = 0; capMissed = false;
+    if (target.boss?.play) { target.battle.plates = target.boss.plates; placeArc(); }
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${t.name}素材 · ${target.def.shape.length} 格`;
-    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : itemArtHtml(target.isChest ? { ico: '📦' } : target.def);
+    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : itemArtHtml(target.isChest ? { pic: D.PACK.goods.chest } : target.def);
     const lines = '<div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>';
     const face = `
           <svg viewBox="0 0 360 360" aria-hidden="true">
             <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
             <circle cx="180" cy="180" r="174" fill="#2f1f29" stroke="#4a2c22" stroke-width="6"/>
-            <circle cx="180" cy="180" r="146" fill="none" stroke="#4a313e" stroke-width="42"/>
+            <circle id="capTrack" cx="180" cy="180" r="146" fill="none" stroke="#4a313e" stroke-width="42"/>
             <circle cx="180" cy="180" r="146" fill="none" stroke="#93695a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 25.48"/>
+            <g id="capFake" fill="none"></g>
             <path id="capArcEdge" fill="none" stroke="#4a2c22" stroke-width="50" stroke-linecap="butt"/>
             <path id="capArc" fill="none" stroke="${t.color}" stroke-width="42" stroke-linecap="butt"/>
             <path id="capArcCandy" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="42" stroke-linecap="butt" stroke-dasharray="11 11"/>
@@ -2303,6 +2440,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
             <path id="capSweat" d="M196 22 Q199 28 196 31 Q193 28 196 22 Z" fill="#63d9ff" stroke="#366b8a" stroke-width="1" opacity="0"/></svg>`;
 
+    // The foe's health: a thick raised band around the numbers. What a hit takes off turns yellow first, then drains.
+    const foeRing = `
+          <svg class="enemy-hp-ring" id="enemyHpRing" viewBox="0 0 360 360" aria-hidden="true">
+            <defs>
+              <linearGradient id="hpRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".5" stop-color="#c88d4e"/><stop offset="1" stop-color="#6b4026"/></linearGradient>
+              <linearGradient id="hpRimIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4026"/><stop offset="1" stop-color="#ffdf9e"/></linearGradient>
+              <linearGradient id="hpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3a0"/><stop offset=".5" stop-color="#ff7d6b"/><stop offset="1" stop-color="#f4574f"/></linearGradient>
+            </defs>
+            <circle cx="180" cy="180" r="105" fill="none" stroke="#120a12" stroke-width="28"/>
+            <circle cx="180" cy="180" r="105" fill="none" stroke="#3a2430" stroke-width="20"/>
+            <g transform="rotate(-90 180 180)" fill="none">
+              <circle class="hp-ghost" id="enemyGhost" cx="180" cy="180" r="105" pathLength="100" stroke-width="20"/>
+              <circle class="hp-now" cx="180" cy="180" r="105" pathLength="100" stroke-width="20"/>
+              <circle class="hp-shade" cx="180" cy="180" r="97.5" pathLength="100" stroke-width="5"/>
+              <circle class="hp-gloss" cx="180" cy="180" r="110.5" pathLength="100" stroke-width="4"/>
+            </g>
+            <circle cx="180" cy="180" r="117" fill="none" stroke="url(#hpRim)" stroke-width="4"/>
+            <circle cx="180" cy="180" r="93" fill="none" stroke="url(#hpRimIn)" stroke-width="3"/>
+          </svg>`;
+    // One's own state, the same on both sides of the ring: silver shield on top, health below it.
+    const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b></div>`;
+
     captureStage().innerHTML = target.arena ? `
       <div class="capture-wrap arena" style="--rc:${t.color}">
         <div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene">
@@ -2312,7 +2471,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               <div class="foe-icons" id="foeBuffs"></div>
             </div>
             <div class="foe-corner right">
-              ${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}
+              <div class="foe-tools">${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
               <div class="foe-icons" id="foeDebuffs"></div>
             </div>
           </div>
@@ -2323,14 +2482,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-vfx" id="arenaVfx"></div>
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
         </div>
-        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient><linearGradient id="wingFireL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff4bd" stop-opacity=".72"/><stop offset="58%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#ffe066" stop-opacity="0"/></linearGradient><linearGradient id="wingFireR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe066" stop-opacity="0"/><stop offset="42%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#fff4bd" stop-opacity=".72"/></linearGradient><linearGradient id="wingDivL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c8a06e" stop-opacity=".85"/><stop offset="70%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#8f6f52" stop-opacity="0"/></linearGradient><linearGradient id="wingDivR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8f6f52" stop-opacity="0"/><stop offset="30%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#c8a06e" stop-opacity=".85"/></linearGradient></defs><path d="M 0 4 Q 62 8 138 10 L 262 10 Q 338 8 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/><path id="wingGlow0" class="wing-quad" d="M 0 4 Q 62 8 138 10 L 140 104 L 0 104 Z" fill="url(#wingFireL)"/><path id="wingGlow1" class="wing-quad" d="M 262 10 Q 338 8 400 4 L 400 104 L 260 104 Z" fill="url(#wingFireR)"/><path id="wingGlow2" class="wing-quad" d="M 0 104 L 140 104 L 140 169 Q 75 168 0 176 Z" fill="url(#wingFireL)"/><path id="wingGlow3" class="wing-quad" d="M 260 104 L 400 104 L 400 176 Q 325 168 260 169 Z" fill="url(#wingFireR)"/><path d="M 0 4 Q 62 8 138 10 M 262 10 Q 338 8 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg><div class="skill-wings" id="capSkills"></div>
-          <div class="ring-stage" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div><div class="enemy-hp-ring" id="enemyHpRing" aria-hidden="true"></div>${face}
+        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+          <div class="ring-stage${target.boss?.play ? ' play-' + target.boss.play : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
             <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
-        ${lines}
-        <div class="combat-belt" id="combatBelt"></div>
+        <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
         <div class="arena-keys"><button class="trigger-pad" id="triggerPad">${attackLabel(false)}</button><button class="trigger-pad" id="rightPad">${attackLabel(true)}</button></div>
+        <div class="pause-veil" id="pauseCard" hidden></div>
       </div>
     ` : `
       <div class="capture-wrap calm" style="--rc:${t.color}">
@@ -2346,34 +2505,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ringKey = null;
     paintRing(); paintPace(); paintScore();
     setFaceExpr(defaultFaceExpr());
-    function paintBelt() {
-      const belt = $('combatBelt');
-      if (!belt || !D.COMBAT_ITEMS) return;
-      const inv = state.adv?.combatInv || {};
-      belt.innerHTML = Object.values(D.COMBAT_ITEMS).map(it => {
-        const cnt = inv[it.id] || 0;
-        return `<button class="belt-btn" data-belt="${it.id}" ${cnt > 0 ? '' : 'disabled'} title="${it.desc}"><b>${it.ico}</b><span>${it.name}</span><small>×${cnt}</small></button>`;
-      }).join('');
-      belt.querySelectorAll('[data-belt]').forEach(btn => {
-        btn.onclick = () => {
-          if (!activeTarget?.battle || activeTarget.rush) return;
-          const res = adventure.useCombatItem?.(btn.dataset.belt, activeTarget.battle);
-          if (!res?.ok) { toast(res?.msg || _t('道具不足')); return; }
-          triggerArenaVfx(res.kind || 'buff');
-          showRingBanner(res.msg, res.kind === 'debuff' ? '#57d8dc' : '#9ef0aa');
-          paintBelt(); paintScore(); paintRing();
-          if (res.fledSafe && activeTarget.finish) {
-            toast(_t('安全撤离，未损失任何战利品！'));
-            activeTarget.finish(false, 'normal', activeTarget.taps || 0, true);
-          } else if (res.fledSafe) finishAmbush(_t('安全撤离，没有损失'));
-        };
-      });
-    }
-    if (target.event) {                                                    // lent gear: no items of one's own, but a way out
-      $('combatBelt').innerHTML = `<button class="belt-btn" id="eventQuit"><b>🏳️</b><span>${_t('放弃')}</span></button>`;
-      let sure = false;                                                      // a second tap, so a stray one costs no try
-      $('eventQuit').onclick = () => { if (activeTarget !== target) return; if (sure) return target.finish(false); sure = true; $('eventQuit').querySelector('span').textContent = _t('再点一次'); };
-    } else if (target.arena) paintBelt();
+    if (target.arena) $('btnPause').onclick = () => { if (activeTarget === target) pauseFight(); };
+    lockDock();
     function bindKey(id, right) {
       const button = $(id), fire = () => {
         if (activeTarget === target && !document.hidden && mainMode === origin &&
@@ -2394,7 +2527,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let last = performance.now(), lastLaps = 0;
     function loop(now) {
       if (mode !== 'capture' || activeTarget !== target) return;
-      if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open')) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
+      if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open') || target.paused) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
       if (target.intro > 0) {
         tickIntro(target, Math.max(0, now - last)); last = now;
         capRaf = requestAnimationFrame(loop);
@@ -2442,11 +2575,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
       const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * target.boss.accel : 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
-      const tide = target.boss ? 1 + target.boss.tide * Math.sin(target.clock * 2.6) : 1;
+      const c = target.clock, wild = target.boss?.play === 'wild';
+      const tide = !target.boss ? 1 : 1 + target.boss.tide * (wild ? .62 * Math.sin(c * 2.1) + .38 * Math.sin(c * 5.3 + 1.7) : Math.sin(c * 2.6));
+      if (wild) { const ring = $('captureRing').classList; ring.toggle('surge', tide > 1.2); ring.toggle('slack', tide < .8); }
       const turn = t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115 * dt;
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
-      if (target.boss && capTravel >= 720) { judgeBattle(false, false); capRaf = requestAnimationFrame(loop); return; }
+      if (target.boss && capTravel >= 720) { judgeBattle(false, false, false, true); capRaf = requestAnimationFrame(loop); return; }
+      if (target.boss?.play) moveArcs(target, dt);
+      if (target.boss && tickVenom(target, dt)) return;
       // Veiled: the arc is seen for a moment after each press, and again after a full lap without one.
       if (target.boss?.veil) $('captureRing').classList.toggle('veiled', capTravel > target.boss.veil && capTravel < 360);
       // Between taps the score only changes at a full missed revolution.
@@ -2510,12 +2647,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { transform: 'none' }
     ], heavy ? 190 : 120);
   }
-  function judgeBattle(hit, sharp, right = false) {
-    const b = activeTarget.battle, phase = bossPhase(b);
+  function judgeBattle(hit, sharp, right = false, late = false) {
+    const b = activeTarget.battle, phase = bossPhase(b), foe = activeTarget.boss?.play ? activeTarget.boss : null, fake = activeTarget.fake;
     const zone = activeTarget.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : null;
+    const decoy = !!fake && !hit && !late && (capAngle - fake.deg + 360) % 360 <= fake.span;
+    const r = foe ? window.RIFT_ADVENTURE.foePress(b, foe, { hit, sharp, right, zone, decoy, late }) : b.press(hit, sharp, right, zone);
+    if (foe) { hit = r.hit; sharp = sharp && hit; }                        // the boss may have turned the press down
+    if (decoy) activeTarget.fake = null;
     const matched = activeTarget.arena && hit && (zone === 'purple' || (zone === 'right') === right);
     capLaps += hit ? Math.floor(Math.max(0, capTravel - captureSpan()) / 360) : 0;
-    const r = b.press(hit, sharp, right, zone), names = r.fired.map(id => window.RIFT_ADVENTURE.SKILLS[id].name);
+    const names = r.fired.map(id => window.RIFT_ADVENTURE.SKILLS[id].name);
     if (activeTarget.arena) {
       b.alternating = hit ? (b.lastRight !== right ? (b.alternating || 0) + 1 : 1) : 0;
       b.lastRight = right;
@@ -2540,13 +2681,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const { boss } = activeTarget;
       if (!boss || boss.turns(phase, capHits)) capDir *= -1;
       // Place the next arc ahead in the NEW direction, with a clear gap after the press.
-      const [near, far] = boss ? boss.gap(capHits) : [74, 142], gap = near + Math.random() * (far - near);
-      capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - captureSpan()) + 360) % 360;
-      rollArcZone();
+      placeArc();
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
     let vfxFired = false;
     const react = r.reacts?.length ? window.RIFT_ADVENTURE.REACTIONS[r.reacts.at(-1)].name : '';
-    if (r.chargeFull && activeTarget.arena) {
+    const word = { bare: [_t('💥 铁甲全碎！伤害大增'), '#ffcf54'], mend: [_t('⛓️ 铁甲复原了'), '#c3cfdb'], fake: [_t('🌿 绿色是假的，被反击！'), '#9be88f'], counter: [_t('🐾 按空了，被反击！'), '#ff7a6b'], clash: [_t('☠️ 颜色不对，中毒了！'), '#c78bff'] }[r.note];
+    if (word && !r.chargeFull && activeTarget.arena) {
+      showRingBanner(...word);
+      if (r.note !== 'mend') { triggerArenaVfx(r.note === 'bare' ? 'slash' : 'debuff'); vfxFired = true; }
+    } else if (r.chargeFull && activeTarget.arena) {
       activeTarget.breakNow = true;
       showRingBanner(_t('⚡ 蓄力满槽\n破防连打！'), '#ffe066');
       triggerArenaVfx('charge'); vfxFired = true;
@@ -2570,7 +2713,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (hit) recoil(heavy, right);
     // The numbers fly over the foe: nothing may cover the ring.
-    if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: sharp ? _t('精准 ') : '' });
+    if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: r.note === 'crack' ? _t('碎甲 ') : sharp ? _t('精准 ') : '' });
     else if (r.parried) { recoil(false, right); spawnHitImpact({ dmg: r.dealt, parry: true, right }); }
     else spawnHitImpact({ miss: true, note: r.saved ? _t('挡住了') : '' });
     if (hit) window.BistroAudio.strike(capCombo, heavy);
@@ -2601,9 +2744,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Leftmost place over all turns, so the case fills from the left.
   function findFirstFit(items, shape) {
-    const occ = occupiedMap(items), turns = [];
-    let t = D.normalizeShape(shape);
-    for (let f = 0; f < 2; f++) { for (let k = 0; k < 4; k++) { turns.push(t); t = D.rotateShape(t); } t = D.flipShape(t); }
+    const occ = occupiedMap(items), turns = [D.normalizeShape(shape), D.rotateShape(shape)];
     for (let x = 0; x < state.bagCols; x++) for (const turn of turns) for (let y = 0; y < BAG_ROWS; y++) if (fitsAt(occ, turn, x, y)) return { x, y, shape: turn };
     return null;
   }
@@ -2746,7 +2887,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="ico">${bonusDef.ico}</div>
           <div class="info">
             <b>${bonusDef.isSeasoning ? _t('附带调味') : _t('附带杂物')}：${bonusDef.name} ×${bonusQty}</b>
-            <div class="sub">${bonusDef.isSeasoning ? _t('调味料可叠至 99 个') : _t`${bonusDef.shape.length}格 · 上限${D.getStackCap(bonusId)}/叠`} · ${r2.text}</div>
+            <div class="sub">${_t`${bonusDef.shape.length}格 · 上限${D.getStackCap(bonusId)}/叠`} · ${r2.text}</div>
           </div>
         </div>
         <div class="loot-actions">
@@ -3036,27 +3177,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
-  const ITEM_ART = (() => {
-    const groups = [
-      '🥩👅🫀','🍗🐦🕊️','🥓','🌭🍖🐾','🥫','🦴','🪳🦗🦂🕷️🐀🦇','🥚',
-      '🐟🐠🍣🐋🦈','🦐🦞','🦀','🦑🐙','🐚🦪🐌','🐸🦎🐍🐢🐉','🪼🦠','🐡🦔',
-      '🥬🌿🌱🍃','🍄','🥕🍠🥔🫚🫛','🌽🌾🎋','🧄🧅','🌵🪷🌺🌹🪻🍁','🌶️🫑🥒','🎃🍈',
-      '🍎🍒🫐🍇🍑🍐🌰🥜','🍊🍋🥝🥥','🧂','🛢️','🍯','🍾🍶🍷🧪🍵','🧀🧈🥛','🥣🍲✨💧🔥⭐',
-      '⚙️🔩📌','🔧','🔋🪫','🔌➰','🛡️🪟','🪵🧱🪨','🧴🫙','🥾👞🧤👒😷',
-      '🪖','🍳🫖🍽️🥄','🍱📦🛍️🪣','🏆📐⚖️','🎸💿📰🛞','💎⛺','🪢⛏️🧶','🌀🟠🟤⬛🟢🟫⚫🟨🟡⬜🟩'
-    ], map = Object.create(null);
-    groups.forEach((g, idx) => { for (const ch of [...g]) if (ch !== '\uFE0F') map[ch] = idx; });
-    return map;
-  })();
-  const CAT_ART = { meat: 0, sea: 8, plant: 16, season: 26, junk: 32 };
+  // The packed picture of an item. --u is the size of one of its cells, so the picture always fills the cells it takes.
+  function picHtml(name, unit, turned = false) {
+    const { sheet, places } = D.PACK, [x, y, w, h] = places[name] || places.cardboard, u = n => `calc(var(--u) * ${n})`;
+    return `<span class="item-pic" style="--u:${unit};width:${u(w)};height:${u(h)};background-size:${u(sheet[0])} ${u(sheet[1])};background-position:${u(-x)} ${u(-y)}${turned ? ';transform:rotate(90deg)' : ''}" aria-hidden="true"></span>`;
+  }
+  // Where a piece of furniture sits in its picture, in hundredths: left, top, right, bottom.
+  const FURN_BOX = { f_scrap_table: [3, 6, 97, 93], f_crate_table: [3, 5, 97, 95], f_iron_booth: [3, 3, 97, 97], f_velvet_booth: [3, 9, 97, 90], f_barrel_stove: [27, 3, 73, 97], f_shroom_lamp: [25, 3, 74, 97],
+    f_potted_moss: [14, 3, 86, 97], f_water_fountain: [14, 3, 85, 97], f_holo_menu: [26, 42, 73, 99], f_carpet_rug: [3, 28, 96, 76], f_gas_range: [23, 32, 77, 99], f_reactor_oven: [23, 32, 77, 99], f_neon_sign: [27, 15, 72, 99],
+    f_rust_cat: [29, 43, 71, 99], f_jukebox: [25, 21, 75, 99], f_fridge_display: [27, 24, 73, 99], f_aquarium: [20, 19, 80, 98], f_trophy_shelf: [23, 26, 77, 99], f_coffee: [25, 25, 75, 99], f_cactus: [28, 31, 72, 99] };
+  function furnPicHtml(id, w, h, unit) {
+    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, n = paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? 8 : 4;
+    const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), sx = Math.min(w * .94 / (r - l), k * 1.22), sy = Math.min(h * .94 / (b - t), k * 1.22), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
+    return `<span class="item-pic furn" style="--u:${unit};width:${u(sx * (r - l))};height:${u(sy * (b - t))};background-image:url('./art/${paired ? 'details.webp' : 'furn-icons.png'}');background-size:${u(cols * sx)} ${u(rows * sy)};background-position:${u(-(n % cols + l) * sx)} ${u(-(Math.floor(n / cols) + t) * sy)}" aria-hidden="true"></span>`;
+  }
+  // The same picture in a square of 1em.
   function itemArtHtml(def) {
-    const key = def?.ico ? [...def.ico].find(c => c !== '\uFE0F') : '';
-    const idx = key in ITEM_ART ? ITEM_ART[key] : (CAT_ART[def?.cat] ?? 42);
-    const x = (idx % 8) * 100 / 7, y = Math.floor(idx / 8) * 100 / 5;
-    return `<span class="item-sprite" style="background-position:${x.toFixed(4)}% ${y.toFixed(4)}%" aria-hidden="true"></span>`;
+    const [, , w, h] = D.PACK.places[def?.pic] || [0, 0, 2, 2];
+    return `<span class="item-art">${picHtml(def?.pic, `${1 / Math.max(w, h)}em`)}</span>`;
   }
 
   const cell = n => `calc(var(--cell) * ${n})`;
+  // The picture of a thing on the cells it takes, turned with it.
+  function boxArtHtml(def, shape) {
+    const pic = def.pic || D.PACK.goods[def.kind === 'plan' ? 'plan' : 'supply'], home = D.shapeBounds(def.shape), turned = home.w !== D.shapeBounds(shape).w;
+    return def.kind === 'furn' ? `<span${turned ? ' class="turned"' : ''}>${furnPicHtml(def.ref, home.w, home.h, 'var(--cell)')}</span>` : picHtml(pic, cell(home.w / D.PACK.places[pic][2]), turned);
+  }
   // Blocks of one item grow together: only outer edges get a border and round corners.
   function pieceHtml(it, x, y) {
     const own = new Set(it.shape.map(p => p.join())), has = (a, b) => own.has(a + ',' + b), def = boxDef(it.id);
@@ -3064,10 +3210,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const n = has(dx, dy - 1), e = has(dx + 1, dy), z = has(dx, dy + 1), w = has(dx - 1, dy), round = (a, b) => a || b ? 0 : 9;
       return `<i style="left:${cell(x + dx)};top:${cell(y + dy)};border-width:${n ? 0 : 2}px ${e ? 0 : 2}px ${z ? 0 : 2}px ${w ? 0 : 2}px;border-radius:${round(n, w)}px ${round(n, e)}px ${round(z, e)}px ${round(z, w)}px"></i>`;
     }).join('');
-    const mid = k => it.shape.reduce((sum, p) => sum + p[k], 0) / it.shape.length + .5;
-    const low = it.shape.reduce((a, p) => p[1] > a[1] || p[1] === a[1] && p[0] > a[0] ? p : a);
-    return `${blocks}<b class="bag-ico" style="left:${cell(x + mid(0))};top:${cell(y + mid(1))};font-size:calc(var(--cell) * ${it.shape.length > 3 ? .98 : it.shape.length > 1 ? .8 : .66})">${itemArtHtml(def)}</b>`
-      + ((it.count || 1) > 1 ? `<em style="left:${cell(x + low[0] + 1)};top:${cell(y + low[1] + 1)}">${it.count}</em>` : '');
+    const { w, h } = D.shapeBounds(it.shape);
+    return `${blocks}<b class="bag-ico" style="left:${cell(x + w / 2)};top:${cell(y + h / 2)}">${boxArtHtml(def, it.shape)}</b>`
+      + ((it.count || 1) > 1 ? `<em style="left:${cell(x + w)};top:${cell(y + h)}">${it.count}</em>` : '');
   }
 
   function renderBag() {
@@ -3086,10 +3231,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="exp-note">先整理、传送、扩充或丢弃，再点「放入」。不要的素材点「放弃」。处理完才能继续探索。</div>
           ${state.staging.slice().reverse().map((st, n) => {
             const idx=state.staging.length-1-n;
-            const def = boxDef(st.id);
+            const def = boxDef(st.id), size = D.shapeBounds(st.shape), cells = `<span class="stage-art" style="width:${cell(size.w)};height:${cell(size.h)}">${boxArtHtml(def, st.shape)}</span>`;
             return _t`
               <div class="staging-row">
-                ${silhouetteHtml(st.shape)}<span>${def.ico} <b>${def.name}</b> ×${st.count} (${st.shape.length}格)</span>
+                ${cells}<span class="stage-name"><b>${def.name}</b> ×${st.count} (${st.shape.length}格)</span>
                 <span style="display:flex;gap:5px;">
                   <button class="pill-btn ok" data-put="${idx}">放入</button>
                   <button class="pill-btn danger" data-dropst="${idx}">放弃</button>
@@ -3161,10 +3306,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function useGoods(it, def) {
     if (def.kind === 'plan') { if (!learnPlan(def.ref)) return; takeOne(it); cue('upgrade'); }
-    else if (def.ref === 'energy') {
-      if (state.teleEnergy >= MAX_TELE) { toast(_t('传送能量已满')); return; }
-      state.teleEnergy = Math.min(MAX_TELE, state.teleEnergy + 5); takeOne(it); cue('coin'); toast(_t`传送能量 ${state.teleEnergy}/${MAX_TELE}`);
-    } else if (def.ref === 'booster') { state.boost += 3; takeOne(it); cue('scan'); toast(_t`接下来 ${state.boost} 次扫描加大最高品质的机会`); }
+    else if (def.ref === 'booster') { state.boost += 3; takeOne(it); cue('scan'); toast(_t`接下来 ${state.boost} 次扫描加大最高品质的机会`); }
     saveState(); updateHUD(); renderBag();
   }
 
@@ -3207,7 +3349,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const more = state.bagCols < BAG_MAX;
     out.push({ key: 'column', ico: '🧰', name: _t('收纳箱加一列'), text: _t`现在 ${state.bagCols} 列 × ${BAG_ROWS} 格`, next: '', needs: more ? asNeeds(D.FIELD.column(state.bagCols)) : null, act: _t('制作'),
       make: () => { state.bagCols++; toast(_t`收纳箱现在 ${state.bagCols} 列`); } });
-    for (const k of ['energy', 'booster']) {
+    for (const k of ['booster']) {
       const s = D.SUPPLIES[k];
       out.push({ key: k, ico: s.ico, name: s.name, text: s.desc, next: '', needs: asNeeds(D.FIELD[k]()), act: _t('制作'), make: () => toast(s.name + ' · ' + addLoot('sup:' + k, 1).text) });
     }
@@ -3249,9 +3391,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     menu.hidden = !it || !!held;
     if (menu.hidden) return;
     const def = boxDef(it.id), tier = D.TIERS[def.tier];
-    const known = def.kind === 'plan' && state.plans.includes(def.ref), use = def.kind === 'plan' ? _t('学习') : def.kind === 'sup' ? _t('使用') : '';
+    const { w, h } = D.shapeBounds(def.shape), square = w === h, known = def.kind === 'plan' && state.plans.includes(def.ref), use = def.kind === 'plan' ? _t('学习') : def.kind === 'sup' ? _t('使用') : '';
     menu.innerHTML = `<div><b>${def.name} ×${it.count || 1}</b> <span style="color:${tier.color}">${tier.name}</span><br><small>${def.desc}</small>${known ? '<br><small>' + _t('已经学会了，可以丢弃。') + '</small>' : ''}<br><small>${_t('长按可以提起来移动')}</small></div>
-      <div class="item-acts">${use ? `<button class="pill-btn" id="itemUse" ${known ? 'disabled' : ''}>${use}</button>` : `<button class="pill-btn" id="itemTurn">${_t('旋转')}</button><button class="pill-btn" id="itemFlip">${_t('翻转')}</button>`}<button class="pill-btn danger" id="itemDrop">${_t('丢弃')}</button></div>`;
+      <div class="item-acts">${use ? `<button class="pill-btn" id="itemUse" ${known ? 'disabled' : ''}>${use}</button>` : `${square ? '' : `<button class="pill-btn" id="itemTurn">${_t('旋转')}</button>`}`}<button class="pill-btn danger" id="itemDrop">${_t('丢弃')}</button></div>`;
     if (use) $('itemUse').onclick = () => useGoods(it, def);
     const reshape = fn => () => {
       const next = fn(it.shape), spot = findNearestFit(activeItems(), next, it.x, it.y, it.uid);
@@ -3260,7 +3402,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       Object.assign(it, { shape: next, x: spot.x, y: spot.y });
       saveState(); renderBag();
     };
-    if (!use) { $('itemTurn').onclick = reshape(D.rotateShape); $('itemFlip').onclick = reshape(D.flipShape); }
+    if (!use && !square) $('itemTurn').onclick = reshape(D.rotateShape);
     $('itemDrop').onclick = () => {
       if (dropArmed !== it.uid) { dropArmed = it.uid; $('itemDrop').textContent = _t('再点丢弃'); return; }
       dropArmed = 0;
@@ -3347,9 +3489,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (Date.now() - afterLift < 350) return;
     const hit = bagHit(e);
     dropArmed = 0;
-    selectedUid = hit && hit.uid !== selectedUid ? hit.uid : null;
+    selectedUid = hit && selectedUid === null ? hit.uid : null;
     renderBag();
   };
+  // While the card of an item is open, a tap anywhere outside only closes it.
+  document.addEventListener('click', e => {
+    if (openWindow !== 'bag' || selectedUid === null || $('itemMenu').hidden || !e.target?.closest || e.target.closest('#itemMenu')) return;
+    e.stopPropagation(); e.preventDefault();
+    dropArmed = 0; selectedUid = null; renderBag();
+  }, true);
   $('btnAddCol').onclick = () => {
     const cost = columnCost(state.bagCols);
     if (state.bagCols >= BAG_MAX) return;
@@ -3365,8 +3513,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const boxGold = state.boxGold || 0;
     if (!all.length && !boxGold) { toast(_t('收纳箱是空的')); return; }
     if (!boxGold && all.every(it => boxDef(it.id).kind === 'sup')) { toast(_t('补给留在收纳箱里，不会传送')); return; }
-    if (state.teleEnergy < D.BOX_TELEPORT_COST) { toast(_t`传送能量不足（需 ${D.BOX_TELEPORT_COST}）。制作能量罐，或返航后补满`); return; }
-    state.teleEnergy -= D.BOX_TELEPORT_COST;
+    if (state.energy < D.BOX_TELEPORT_COST) { toast(shortEnergy(D.BOX_TELEPORT_COST)); return; }
+    state.energy -= D.BOX_TELEPORT_COST;
     let total = 0;
     const kept = [];
     for (const it of all) {
@@ -3383,7 +3531,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const waiting = state.staging; state.staging = [];
     waiting.forEach(st => addLoot(st.id, st.count));
     saveState(); updateHUD(); if (openWindow === 'bag') renderBag();
-    toast(_t`已传送 ${total} 份素材${boxGold ? _t`与 ${D.money(boxGold)} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 传送能量）`);
+    toast(_t`已传送 ${total} 份素材${boxGold ? _t`与 ${D.money(boxGold)} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 传送能源）`);
   };
   // Second tap confirms. A native confirm() would freeze the live camera behind this panel.
   let clearArmed = 0;
@@ -5003,7 +5151,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function floorDeeds(floor) {
     const d = floor?.deed || {}, boss = window.RIFT_ADVENTURE.BOSSES.find(b => b.key === d.boss), kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
     return [d.explore && [_t`探索执照升到 Lv.${d.explore}`, state.exploreLv >= d.explore],
-      boss && [_t`打败${boss.name}`, Object.keys(state.bestTimes || {}).some(k => k.startsWith(boss.key + '_'))],
+      boss && [_t`打败${window.RIFT_ADVENTURE.GRADES[d.grade].name}难度的${boss.name}`, window.RIFT_ADVENTURE.bossBeaten(state.bestTimes, boss.key, d.grade)],
       d.farm && [_t`培育工厂升到 Lv.${d.farm}`, (state.farmLv || 1) >= d.farm],
       d.items && [_t`图鉴收集 ${d.items} 种素材（现有 ${kinds}）`, kinds >= d.items]].filter(Boolean);
   }
@@ -5302,7 +5450,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const foe = f => entry(f.icon.join(''), { ico: adventure.icon(f.icon), name: f.name }, _t('野外生物'), ['foe_' + f.name, 'ambush_' + f.name], () => [_t('掉落以这一类为主：') + catName(f.cat)]);
     const mimic = threats[3];
     return [...A.FOES.map(foe), entry('foes3', { ico: mimic.icon, name: mimic.name }, _t('野外生物'), ['ambush_' + mimic.name], () => [_t('藏在宝箱里。'), _t('掉落以这一类为主：') + mimic.loot]),
-      ...A.BOSSES.map(b => entry(b.key, { ico: adventure.icon(b.icon), name: b.name }, _t('首领'), [b.key], () => [b.note, '🎁 ' + b.loot]))];
+      ...A.BOSSES.map(b => entry(b.key, { ico: adventure.icon(b.icon), name: b.name }, _t('首领'), [b.key], () => [b.trait, b.how, _t('掉落以这一类为主：') + b.kind]))];
   }
   const codexRuins = () => adventure.sites().map(x => { const ok = metBefore('site-' + x.id); return { note: '', id: 'site-' + x.id, ico: x.icon, name: x.name, known: ok, have: ok ? 1 : 0, hint: _t('在巡航探索里走进遗迹就会遇到。'), about: () => [x.text] }; });
 
@@ -5434,9 +5582,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         q.claimed = true;
         cue('coin'); state.gold += q.rewardGold;
         state.exploreXp += q.rewardXp;
-        state.energy = Math.min(MAX_ENERGY, state.energy + q.rewardEnergy);
+        const had = state.energy; state.energy = Math.min(D.ENERGY.most, state.energy + q.rewardEnergy);
         saveState(); updateHUD(); renderDaily();
-        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！`);
+        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + ` ⚡+${state.energy - had}`);
       };
     });
   }
@@ -5954,17 +6102,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   document.addEventListener('pointerdown', e => { if (!$('goldFull').hidden && !e.target?.closest?.('#goldTop')) showGold(false); });
   function updateHUD() {
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
-    for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.teleEnergy < D.BOX_TELEPORT_COST);
-    $('teleBadge').textContent = $('teleBagNum').textContent = `${state.teleEnergy}/${MAX_TELE}`;
+    for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
+    $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
-    $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
-    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 消耗 ${CRUISE_DEPART_COST} 出发能量<br><small>现有 ${state.energy}/${MAX_ENERGY}，随时间恢复</small>`;
-    if ($('btnDepartCruise')) $('btnDepartCruise').disabled = state.energy < CRUISE_DEPART_COST;
+    $('energyTop').textContent = `${state.energy}/${D.ENERGY.most}`;
+    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 传送能源 ${state.energy}/${D.ENERGY.most}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>`;
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
     if ($('repTop')) $('repTop').textContent = `${state.rep}`;
     $('specialScans').hidden = state.exploreLv < 3;
+    paintBelt($('cruiseBelt'));
     for (const lv of [4, 5]) {
       const label = [_t('四'),_t('五')][lv - 4] + _t('级探索 · ') + D.getSpecialScanCost(lv) + _t(' 金币');
       if ($('scan' + lv).textContent !== label) $('scan' + lv).textContent = label;
@@ -5990,15 +6138,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   }
 
-  function regainEnergy(seconds = 1) {
-    if (state.energy >= MAX_ENERGY) return;
-    state.regenLeft = (state.regenLeft || REGEN_SEC) - seconds;
-    while (state.regenLeft <= 0 && state.energy < MAX_ENERGY) {
-      state.energy = Math.min(MAX_ENERGY, state.energy + (state.unlockedUtensils.includes('oven') ? 2 : 1));
-      state.regenLeft += REGEN_SEC;
-    }
-    if (state.energy >= MAX_ENERGY) state.regenLeft = REGEN_SEC;
-    if (!away) { saveState(); updateHUD(); }
+  function refillEnergy(now = Date.now()) {
+    const slot = energySlot(now);
+    if (slot <= state.energyAt) return;
+    state.energy = Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * (slot - (state.energyAt ?? slot - 1)));   // every half day gone by counts
+    state.energyAt = slot;
+    saveState(); updateHUD();
   }
   // The diner runs by the real clock: in the diner, while exploring, behind a locked screen and after the game was closed.
   const spell = sec => sec >= 3600 ? Math.floor(sec / 3600) + _t(' 小时 ') + Math.floor(sec % 3600 / 60) + _t(' 分') : Math.max(1, Math.floor(sec / 60)) + _t(' 分钟');
@@ -6006,14 +6151,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const now = Date.now(), gone = Math.floor((now - state.seenAt) / 1000);
     if (!state.seenAt || gone < 0) { state.seenAt = now; return; }
     if (gone < 1) return;
+    refillEnergy(now); lockDock();
     state.seenAt = gone > 3 ? now : state.seenAt + gone * 1000;
-    if (gone <= 3) { stepStaffMinutes(now); if (stepRobots(now)) saveState(); for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(gone > 1); } return; }
+    if (gone <= 3) { stepStaffMinutes(now); if (stepRobots(now)) saveState(); for (let i = 0; i < gone; i++) stepRestaurantTick(gone > 1); return; }
     const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
     const before = { gold: state.gold, rep: state.rep };
     let served = 0;
     away = true; awayLong = long;
     try {
-      regainEnergy(counted);
       // Shifts and wages pass along with the guests, so the hours' income can pay the hours' wages.
       const ticks = Math.floor(long ? counted * rate : counted), from = now - counted * 1000;
       awayStaff = { left: [], owed: new Set() }; awayShopped = 0;
@@ -6059,6 +6204,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
+    energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
     openCruise: () => { closeDrawer(); setMainMode('ar'); },
     storeLoot: (lootMap, gold = 0) => {
@@ -6070,16 +6216,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       saveState(); updateHUD();
     },
-    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 100}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
+    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 100 / 3}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
-      startCapture({ ...target, stage: 'advStage', finish(won, pace, taps = 0, fledSafe = false) {
+      const leave = () => {
         cancelAnimationFrame(capRaf);
         noteRing();
         $('advStage').innerHTML = '';
-        mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad);
-        if (won && target.battle) advanceDailyQuest('win_fight', 1);          // catching something on the map is no fight
+        mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad); lockDock();
+      };
+      startCapture({ ...target, stage: 'advStage', leave, finish(won, pace, taps = 0, fledSafe = false) {
+        leave();
+        if (won && target.battle && !target.practice) advanceDailyQuest('win_fight', 1);          // catching something on the map is no fight
         done(won, pace, target.battle?.fired || [], taps, fledSafe);
       } });
       return true;
@@ -6107,7 +6256,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const farmCost = i => i < 2 ? 0 : i - 1;
   const farmLevel = () => F.levels[(state.farmLv || 1) - 1];
-  const known = id => F.staples.includes(id) || state.discoveredItems.includes(id);
+  const known = id => F.staples.includes(id) || F.quick.ids.includes(id) || state.discoveredItems.includes(id);
   const builtHalls = kind => F.halls.slice(0, state.farmHalls || 0).filter(h => h.kind === kind).length;
   const plotTotal = () => F.plots + builtHalls('grow') * F.hallPlots;
   function farmMakers() {
@@ -6118,8 +6267,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Batches from older saves carry no count or length.
   const batchCount = p => p.n || D.growPlan(p.id).count;
   const batchMs = p => p.ms || D.growPlan(p.id).minutes * 60000;
-  const growMs = plan => Math.round(plan.minutes * farmLevel().speed * 60000);
-  const mins = ms => ms < 3600000 ? _t`${Number((ms / 60000).toFixed(1))} 分钟` : _t`${Number((ms / 3600000).toFixed(1))} 小时`;
+  const growMs = plan => Math.round(plan.minutes * (plan.quick ? 1 : farmLevel().speed) * 60000);
+  const mins = ms => ms < 60000 ? _t`${Math.round(ms / 1000)} 秒` : ms < 3600000 ? _t`${Number((ms / 60000).toFixed(1))} 分钟` : _t`${Number((ms / 3600000).toFixed(1))} 小时`;
   const itemList = o => Object.entries(o).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、'));
   const stockHas = o => Object.entries(o).every(([id, n]) => (state.vault[id] || 0) >= n);
   const canPay = x => state.gold >= (x.gold || 0) && stockHas(x.cost);
@@ -6159,7 +6308,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Object.entries(state.vault).filter(([k, n]) => n > 0 && k !== id && !kept.has(k) && D.growPlan(k) && isParent(D.ITEMS[k], D.ITEMS[id]))
       .sort(([a, x], [b, y]) => D.ITEMS[a].tier - D.ITEMS[b].tier || y - x);
   }
-  const bulkSizes = id => D.ITEMS[id]?.tier <= F.bulk.upTo[(state.farmLv || 1) - 1] ? F.bulk.sizes : [1];
+  const bulkSizes = id => !D.growPlan(id)?.quick && D.ITEMS[id]?.tier <= F.bulk.upTo[(state.farmLv || 1) - 1] ? F.bulk.sizes : [1];
   // What a planting would take now: { block, seed, parents, feed }. block says why it cannot start, or is ''.
   function growNeeds(id, times = 1, robot = false) {
     const plan = D.growPlan(id), tier = D.ITEMS[id].tier, seeds = plan.seed * times, sample = seeds && state.vault[id] >= seeds;
@@ -6190,6 +6339,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     try {
       while (sum.fits < slots) {
         const needs = growNeeds(id, times);
+        if (D.growPlan(id).quick && farmPlots().filter(p => p.end && D.growPlan(p.id)?.quick).length + sum.fits >= F.quick.plots) { sum.block = _t`速生作物同时最多种 ${F.quick.plots} 槽`; sum.lack = 'quick'; break; }
         if (needs.block) { sum.block = needs.block; sum.lack = needs.lack; break; }
         payNeeds(id, needs);
         sum.fits++; sum.seed += needs.seed;
@@ -6200,7 +6350,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // The tapped plot first, then every other empty one. Plots of the robots stay theirs.
   const freeSlots = i => [i, ...farmPlots().flatMap((p, j) => j !== i && !p.end && !p.auto ? [j] : [])];
-  const slotsShort = (id, { fits, block, lack }) => !block || !fits ? block : lack === 'feed' ? _t`养料只够 ${fits} 槽` : D.ITEMS[id].tier > F.startTier ? _t`样本只够 ${fits} 槽` : _t`种源只够 ${fits} 槽`;
+  const slotsShort = (id, { fits, block, lack }) => !block || !fits || lack === 'quick' ? block : lack === 'feed' ? _t`养料只够 ${fits} 槽` : D.ITEMS[id].tier > F.startTier ? _t`样本只够 ${fits} 槽` : _t`种源只够 ${fits} 槽`;
   // Goods that leave the factory go to the warehouse and count for the diner's order on the way.
   function deliver(id, n) {
     state.vault[id] = (state.vault[id] || 0) + n;
@@ -6212,13 +6362,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (open && !orderLeft(id) && Object.keys(o.need).every(k => !orderLeft(k))) pushEvent(_t('🚚 餐厅这一小时要的材料，工厂全部送到了'));
     }
   }
+  const robotGrows = id => D.ITEMS[id].tier <= F.helper.maxTier && !D.growPlan(id)?.quick;
   function plantBatch(i, id, times, at, robot = false) {
     const p = state.farm[i], plan = D.growPlan(id), needs = growNeeds(id, times, robot);
     if (needs.block) return needs.block;
     payNeeds(id, needs);
     const ms = growMs(plan) * times;
     state.farm[i] = { id, end: at + ms, n: plan.count * times, ms };
-    if (p?.auto && D.ITEMS[id].tier <= F.helper.maxTier) Object.assign(state.farm[i], { auto: true, own: robot ? p.own : id });
+    if (p?.auto && robotGrows(id)) Object.assign(state.farm[i], { auto: true, own: robot ? p.own : id });
     return '';
   }
   function harvestPlot(i) {
@@ -6373,7 +6524,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Robots work by the real clock, also while the game is closed (the same hours as the diner, see D.AWAY).
   const autoPlots = () => farmPlots().filter(p => p.auto).length;
   function robotChoice(p) {
-    const easy = id => D.ITEMS[id].tier <= F.helper.maxTier && D.growPlan(id) && known(id);
+    const easy = id => D.growPlan(id) && robotGrows(id) && known(id);
     const wants = Object.keys(state.farmOrder?.need || {}).filter(id => easy(id) && orderLeft(id) > onTheWay(id)).sort((a, b) => orderLeft(b) - orderLeft(a));
     return [...wants, ...[p.own, F.free].filter(id => id && (state.vault[id] || 0) + onTheWay(id) < F.helper.enough)].find(id => !growNeeds(id, 1, true).block);
   }
@@ -6399,7 +6550,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function setRobot(i, on) {
     const p = farmPlots()[i];
-    if (!p || D.ITEMS[p.id].tier > F.helper.maxTier) return;
+    if (!p || !robotGrows(p.id)) return;
     if (on && autoPlots() >= (state.farmHelpers || 0) * F.helper.plots) { toast(_t('帮手都有活了，先收回一块地或再请一位')); return; }
     if (on) Object.assign(p, { auto: true, own: p.id }); else { delete p.auto; delete p.own; }
     farmChanged();
@@ -6682,7 +6833,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const making = typeof i === 'string', slot = making ? Number(i.slice(1)) : i, p = (making ? farmMakers() : farmPlots())[slot], stock = state.vault;
     if (p?.end) {
       if (p.end <= Date.now()) return dismissFarm();
-      const easy = !making && D.ITEMS[p.id].tier <= F.helper.maxTier && state.farmHelpers;
+      const easy = !making && robotGrows(p.id) && state.farmHelpers;
       show('<div class="farm-head">' + closeKey() + '<b>' + D.ITEMS[p.id].name + ' ×' + batchCount(p) + ' · ' + farmTime(p) + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '<br><small style="color:#7a4528;">' + cropKitchenNote(p.id) + '</small></p></div>' +
         (easy ? goKey('robotKey', p.auto ? _t('🤖 收回这块地，自己种') : _t`🤖 交给帮手（${autoPlots()}/${state.farmHelpers * F.helper.plots}）`, true) : ''));
       on('robotKey', () => setRobot(slot, !p.auto));
@@ -6693,7 +6844,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!list.some(x => x.id === farmPick)) farmPick = '';
     const picked = farmPick && (making ? D.makePlan(farmPick) : D.growPlan(farmPick)), sizes = !making && farmPick ? bulkSizes(farmPick) : [1];
     if (!sizes.includes(farmTimes)) farmTimes = 1;
-    const bulkFrom = !making && farmPick && sizes.length < 2 && F.bulk.upTo.findIndex(t => t >= D.ITEMS[farmPick].tier) + 1;
+    const bulkFrom = !making && farmPick && !picked.quick && sizes.length < 2 && F.bulk.upTo.findIndex(t => t >= D.ITEMS[farmPick].tier) + 1;
     // Several empty plots at once: farmSlots is the wish, slots what samples and feed allow. The time stays that of one plot.
     const empty = making ? 1 : freeSlots(slot).length, room = !making && farmPick ? growSlots(farmPick, farmTimes, empty) : null;
     const most = room ? room.fits : empty, slots = Math.max(1, Math.min(farmSlots, most)), total = room && growSlots(farmPick, farmTimes, slots);
@@ -6730,7 +6881,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SCENE_BARS = { restBar: ['rest'], exploreBar: ['hub', 'map', 'ar'], farmBar: ['farm'], codexBar: ['codex'] };
   function setMainMode(m) {
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
-    mainMode = m;
+    mainMode = m; lockDock();
+    if (activeTarget?.paused) paintPause();
     if (farmClock != null) { clearInterval(farmClock); farmClock = null; }
     $('farmView').style.display = m === 'farm' ? 'flex' : 'none';
     if (m === 'farm') { farmOpen = -1; refreshSwaps(); drawFarm(); farmClock = setInterval(tickFarm, 1000); }
@@ -6755,7 +6907,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         updateHUD();
       }
       if ($('btnReturnCruise')) $('btnReturnCruise').hidden = !state.cruiseActive;
-      setScanPadVisible(!!state.cruiseActive);
+      setScanPadVisible(!!state.cruiseActive && mode !== 'capture');
       if (state.cruiseActive) {
         if (mode === 'ambush') showAmbush();
         startCamera();
@@ -6799,7 +6951,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function showPage(win, page) { pageOf[win] = page; if (openWindow === win) drawWindow(); }
   function openDrawer(win = 'bag', page = '') {
-    if (adventure?.busy?.() && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
+    if (adventure?.busy?.() && !activeTarget?.prep && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
     if (page) pageOf[win] = page;
     $('drawer').classList.add('open');
     markWindow(win);
@@ -6816,6 +6968,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     stopHeating();
     $('drawer').classList.remove('open');
     markWindow(null);
+    if (activeTarget?.paused) paintPause();
     if (resume && mainMode === 'ar') {
       if (!camActive) startCamera();
       updateLensHud();
@@ -6828,10 +6981,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
   $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
-  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('hub'); };
+  // A paused attack of a cruise waits in the cruise, every other fight on the map.
+  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
-    if (state.energy < CRUISE_DEPART_COST) { toast(_t`出发能量不足（需 ${CRUISE_DEPART_COST}），会随时间恢复`); return; }
-    state.energy -= CRUISE_DEPART_COST;
     state.cruiseActive = true;
     saveState(); updateHUD();
     setMainMode('ar');
@@ -6848,12 +7000,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true;
     // Whatever was going on out there ends with the cruise: an attack, a capture, a card.
     state.cruiseActive = false;
-    state.teleEnergy = MAX_TELE;
     state.ambush = null;
     restoreExploration();
     saveState(); updateHUD();
     setMainMode('rest');
-    toast(_t('已返航回餐厅，未传送的收纳箱物资已清空，传送能量已补满。'));
+    toast(_t('已返航回餐厅，未传送的收纳箱物资已清空。'));
   }
   if ($('btnReturnCruise')) $('btnReturnCruise').onclick = () => {
     if (adventure.busy()) { toast(_t('先打完这一场')); return; }
@@ -6947,7 +7098,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('gmActions').innerHTML = enabled ? _t`
         <div class="account-card highlight">
           <div class="gm-row"><strong>${COIN}金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
-          <div class="gm-row"><strong>⚡ 能量</strong><button class="pill-btn amber" id="gmEnergy">补满能量</button></div>
+          <div class="gm-row"><strong>⚡ 传送能源</strong><button class="pill-btn amber" id="gmEnergy">补满能源</button></div>
           <div class="gm-row"><strong>📦 全部素材</strong><button class="pill-btn amber" id="gmItems">每种 +10</button></div>
           <div class="gm-hint">素材直接存入仓库，不占收纳箱空间。</div>
         </div>` : '';
@@ -6967,9 +7118,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return _t('金币 +10,000，现有 ') + D.money(state.gold);
       });
       bind('gmEnergy', () => {
-        state.energy = MAX_ENERGY; state.teleEnergy = MAX_TELE;
-        state.regenLeft = REGEN_SEC;
-        return _t('能量已补满');
+        state.energy = D.ENERGY.most;
+        return _t('传送能源已补满');
       });
       bind('gmItems', () => {
         const ids = Object.keys(D.ITEMS);
@@ -7569,7 +7719,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Factory
     const now = Date.now(), plots = farmPlots(), makers = farmMakers(), ripe = p => p.end && p.end <= now;
     const freePlot = plots.some(p => !p.end && !p.auto), freeMaker = makers.some(m => !m.end);
-    const robots = id => D.ITEMS[id].tier <= F.bulk.maxTier && autoPlots();
+    const robots = id => robotGrows(id) && autoPlots();
     plots.forEach((p, i) => { if (!p.auto && (ripe(p) || (!p.end && !growNeeds(F.free).block))) add('#plot' + i, FARM); });
     if (plots.length < F.plots && (state.vault.scrap_wire || 0) >= farmCost(plots.length)) add('#plot' + plots.length, FARM);
     const canMake = freeMaker && MAKE_IDS.some(id => !makeBlock(id));

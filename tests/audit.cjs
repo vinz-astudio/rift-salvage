@@ -28,23 +28,24 @@ function boot(save) {
   const y = boot(file); assert.equal(y.s.dishes[0].id, id, 'an old save gets its dish back'); assert.equal(y.s.menu[id].active, false); assert(y.s.events[0].includes(y.s.dishes[0].name));
   const z = boot({ ...file, dishes: y.s.dishes, menu: { [id]: { active: true, price: 9 } }, events: [] }); assert.equal(z.s.dishes.length, 1); assert.equal(z.s.menu[id].price, 9); assert.equal(z.s.events.length, 0); }
 
-// Two energies: departure energy comes back with time, teleport energy only from a can or by returning.
-{ const x = boot(), { g, s } = x; x.click('btnDepartCruise'); assert.equal(s.energy, 9); assert.equal(s.teleEnergy, 12);
-  for (let n = 0; n < 3; n++) { g.addLoot('rotten_beef', 1); x.click('btnTeleBox'); }
-  assert.equal(s.teleEnergy, 0); assert.equal(s.energy, 9, 'teleporting leaves departure energy alone');
-  g.addLoot('rotten_beef', 1); const had = s.vault.rotten_beef; x.click('btnTeleBox'); assert.equal(s.vault.rotten_beef, had, 'no energy, no teleport');
-  const file = x.saved(), y = boot({ ...file, energy: 0 });
-  y.jump(3600); assert.equal(y.s.energy, 12, 'an hour fills departure energy'); assert.equal(y.s.teleEnergy, 0, 'and not teleport energy');
-  y.click('confirmReturnCruise'); assert.equal(y.s.teleEnergy, 12, 'returning fills it');
-  const { teleEnergy, ...old } = file; assert.equal(boot(old).s.teleEnergy, 12, 'an older save starts full');
-  assert.equal(boot({ ...file, teleEnergy: 99 }).s.teleEnergy, 12); }
+// One teleport energy: it pays for teleports and boss challenges. 12 more come every half day, up to 18. Departing is free, going home gives none.
+{ const x = boot(), { g, s } = x; x.click('btnDepartCruise'); assert.equal(s.energy, 12); s.energy = 2;
+  for (let n = 0; n < 2; n++) { g.addLoot('rotten_beef', 1); x.click('btnTeleBox'); }
+  assert.equal(s.energy, 0); g.addLoot('rotten_beef', 1); const had = s.vault.rotten_beef; x.click('btnTeleBox'); assert.equal(s.vault.rotten_beef, had, 'no energy, no teleport');
+  x.click('confirmReturnCruise'); assert.equal(s.energy, 0, 'returning gives none');
+  const file = x.saved(), at = file.energyAt, y = boot(file); assert.equal(y.s.energy, 0); y.jump(12 * 3600); assert.equal(y.s.energy, 12, 'half a day brings 12'); y.jump(12 * 3600); assert.equal(y.s.energy, 18, 'and 18 is all there is room for');
+  const later = (gone, energy) => { const z = boot({ ...file, energyAt: at + 2 - gone, energy }); z.jump(2); return z.s.energy; };
+  assert.equal(later(0, 5), 5, 'filled by the clock, not by loading'); assert.equal(later(1, 3), 15); assert.equal(later(2, 0), 18, 'also after days away');
+  const { energyAt, ...old } = file, can = count => boot({ ...old, energy: 3, teleEnergy: 0, regenLeft: 9, boxes: [[{ uid: 1, id: 'sup:energy', count, x: 0, y: 0, shape: [[0, 0]] }]] }).s, o = can(1);
+  assert.equal(o.energy, 17, 'an older save starts with 12 and its cans are used'); assert(!('teleEnergy' in o)); assert.equal(o.boxes[0].length, 0); assert.equal(can(3).energy, 18);
+  assert(boot({ ...file, energyAt: at + 99 }).s.energyAt < at + 9, 'a clock that was set back'); }
 
 // Going home during an attack ends the attack. Supplies stay in the box, the rest is lost as announced.
 { const x = boot(), { g, s } = x; s.energy = 12; x.click('btnDepartCruise'); s.ambush = { level: 1, enemy: 0, elite: false }; g.showAmbush();
-  g.addLoot('sup:energy', 1); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, false, 'supplies alone need no warning');
+  g.addLoot('sup:booster', 1); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, false, 'supplies alone need no warning');
   assert.equal(s.ambush, null); assert.equal(g.mode, 'idle'); x.click('btnDepartCruise');
   g.addLoot('rotten_beef', 2); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, true); x.click('confirmReturnCruise');
-  assert.deepEqual(Array.from(s.boxes[0], i => i.id), ['sup:energy']);
+  assert.deepEqual(Array.from(s.boxes[0], i => i.id), ['sup:booster']);
   const hit = { level: 1, enemy: 0, elite: false }, file = x.saved();
   assert.equal(boot({ ...file, ambush: hit, cruiseActive: false }).s.ambush, null, 'a stuck save recovers');
   assert.equal(boot({ ...file, ambush: hit, cruiseActive: true }).g.mode, 'ambush', 'an attack on a running cruise goes on'); }
@@ -73,7 +74,7 @@ function boot(save) {
   a.equipBag = Array.from({ length: 60 }, (_, i) => piece(i === 0 ? 5 : i === 30 || i === 31 ? 1 : 3, i)); a.equip = { [a.equipBag[30].slot]: 'g30' }; a.sta = 100;
   // The daily fight task counts won fights only.
   const hunt = s.daily.quests[0] = { ...g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'win_fight'), prog: 0, claimed: false };
-  x.click('raid'); assert(g.target.boss); g.target.battle.maxCombo = 25; x.random(() => .5); const parts = () => Object.values(s.vault).reduce((n, v) => n + v, 0), before = parts();
+  x.click('raidGo'); assert(g.target.boss); g.target.battle.maxCombo = 25; x.random(() => .5); const parts = () => Object.values(s.vault).reduce((n, v) => n + v, 0), before = parts();
   g.finish(true, 'fast'); assert.equal(hunt.prog, 1); const left = a.equipBag.map(p => p.uid); assert(a.equipBag.length <= 60);
   if (g.adventure.test.card.text.includes('已拆解')) { assert(left.includes('g0') && left.includes('g30') && !left.includes('g31')); assert(parts() > before); } else assert.fail('no gear dropped: ' + g.adventure.test.card.text); }
 
@@ -81,7 +82,7 @@ function boot(save) {
 { const { g, s, get } = boot(); g.renderCodex(); const kinds = new Set([...s.layout.map(n => n.id), ...Object.keys(s.furnitureInv)]).size;
   g.openCodex('btnCodexTool', 'furn'); assert(get('codexCount').textContent.startsWith(`家具 ${kinds}/${g.D.FURNITURE.length}`));
   // Creatures count once met, and an older save knows them from its fight records.
-  const seen = () => { g.openCodex('btnCodexMore', 'beast'); return get('codexCount').textContent; }; g.state.met = []; g.state.bestTimes = {}; assert.equal(seen(), '生物 0/12');
-  g.state.bestTimes = { boss_1: 95 }; assert.equal(seen(), '生物 1/12'); g.state.met.push('foes0'); assert.equal(seen(), '生物 2/12');
+  const seen = () => { g.openCodex('btnCodexMore', 'beast'); return get('codexCount').textContent; }; g.state.met = []; g.state.bestTimes = {}; assert.equal(seen(), '生物 0/14');
+  g.state.bestTimes = { boss_1: 95 }; assert.equal(seen(), '生物 1/14'); g.state.met.push('foes0'); assert.equal(seen(), '生物 2/14');
   assert.equal(g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'place_furniture').target, 1); }
 console.log('Audit passed: UR recipes, cruise return, away wages, ruin escape, gear limit, codex count');

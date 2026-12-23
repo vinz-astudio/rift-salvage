@@ -7,17 +7,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const D = global.RIFT_DATA, A = global.RIFT_ADVENTURE, H = global.RIFT_HONORS;
   const FRESH = 600000, REST_PUSH = 1800000, OPEN_PUSH = 60000;   // keep a list 10 min; send scores every 30 min while playing, at most once a minute when looking
   const TOP = 50, FRIENDS = 90;
+  // Boss times are those at hard. Their keys end in h: times from before the grades (v13.41) were won on other rings and stay out.
+  const rankKey = key => key + 'h';
   // One line per player holds every score. at: the server's time of the last change, the earlier one wins a tie.
   const BOARDS = [
     { id: 'codex', name: _t('图鉴'), keys: ['codex'], marks: /^codex/ }, { id: 'fame', name: _t('名声'), keys: ['fame'], marks: /^fame/ },
-    { id: 'boss', name: _t('首领'), keys: A.BOSSES.map(b => b.key), marks: /^boss/ }, { id: 'fans', name: _t('人气'), keys: ['fans'], marks: /^fans/ }
+    { id: 'boss', name: _t('首领'), keys: A.BOSSES.map(b => rankKey(b.key)), marks: /^boss/ }, { id: 'fans', name: _t('人气'), keys: ['fans'], marks: /^fans/ }
   ];
   const KEYS = BOARDS.flatMap(b => b.keys), low = key => key === 'score' || key.startsWith('boss');    // score: this week's event (events.js)
-  const LEAST = { ...Object.fromEntries(A.BOSSES.map(b => [b.key, 5])), score: 20 };   // seconds; same numbers in firestore.rules
-  const FIXED = Date.UTC(2026, 11, 23, 15);   // times of the third boss from before its life was fixed (v13.40) do not count
+  const LEAST = { ...Object.fromEntries(A.BOSSES.map(b => [rankKey(b.key), 5])), score: 20 };   // seconds; same numbers in firestore.rules
   const note = {
     codex: _t('收集过的图鉴项目，自创菜不算。'), fame: _t('餐厅现在的名声。'),
-    boss: _t('最快的击败时间，限时 2 分钟。'), fans: _t('有多少位完成主线的玩家来点过餐。')
+    boss: _t('困难难度最快的击败时间，限时 2 分钟。'), fans: _t('有多少位完成主线的玩家来点过餐。')
   };
   const num = n => Math.floor(n).toLocaleString('en-US'), show = (key, v) => low(key) ? _t`${v.toFixed(1)} 秒` : num(v);
   const gap = (key, d, place) => !d ? _t`和第 ${place} 名同分，对方先到` : key === 'codex' ? _t`再收集 ${num(d)} 项追上第 ${place} 名` : key === 'fame' ? _t`名声再涨 ${num(d)} 追上第 ${place} 名`
@@ -27,7 +28,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function mine(st, who, book) {
     const h = H.of(st), row = { ...who, look: st.bossSprite ?? 8, ...H.badge(st) };
     const all = { codex: book.got, fame: Math.floor(st.rep || 0), fans: st.social?.grads?.length || 0 };
-    for (const b of A.BOSSES) if (h.best[b.key]) all[b.key] = Math.max(LEAST[b.key], Math.round(h.best[b.key] * 10) / 10);
+    for (const b of A.BOSSES) if (h.best[b.key]) all[rankKey(b.key)] = Math.max(LEAST[rankKey(b.key)], Math.round(h.best[b.key] * 10) / 10);
     for (const k of KEYS) if (all[k] > 0) row[k] = all[k];
     return row;
   }
@@ -36,7 +37,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function read(d, total) {
     if (!d || typeof d !== 'object' || !(d.uid || d.id)) return null;
     const row = { uid: String(d.uid || d.id), code: String(d.code || '').slice(0, 8), name: String(d.name || '').trim().slice(0, 20) || _t('无名店长'), look: Number.isInteger(d.look) ? d.look : 8, ...H.readBadge(d), at: {} };
-    for (const k of [...KEYS, 'score']) if (Number.isFinite(d[k]) && d[k] > 0 && !(low(k) && d[k] < LEAST[k])) { row[k] = k === 'codex' ? Math.min(total, Math.floor(d[k])) : low(k) ? d[k] : Math.floor(d[k]); row.at[k] = time(d[k + 'At']); if (k === 'boss3' && row.at[k] && row.at[k] < FIXED) delete row[k]; }
+    for (const k of [...KEYS, 'score']) if (Number.isFinite(d[k]) && d[k] > 0 && !(low(k) && d[k] < LEAST[k])) { row[k] = k === 'codex' ? Math.min(total, Math.floor(d[k])) : low(k) ? d[k] : Math.floor(d[k]); row.at[k] = time(d[k + 'At']); }
     return row;
   }
   const order = (rows, key) => rows.filter(r => r[key]).sort((a, b) => (low(key) ? a[key] - b[key] : b[key] - a[key]) || (a.at[key] || Infinity) - (b.at[key] || Infinity) || (a.uid < b.uid ? -1 : 1));
@@ -44,7 +45,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Everything it needs from social.js.
   function create({ G, user, who, friends, api, visit, raw, esc, paint }) {
     let board = 'codex', boss = A.BOSSES[0].key, all = false, lists = {}, banned = null, sent = 0, sending = null, owner = '', failed = false, turn = 0;
-    const el = id => document.getElementById(id), keyOf = () => board === 'boss' ? boss : board;
+    const el = id => document.getElementById(id), keyOf = () => board === 'boss' ? rankKey(boss) : board;
     const hidden = st => H.of(st).gm ? 'gm' : H.of(st).off ? 'off' : '';
     const book = () => G.codexBook(true);
     function sameUser() { if (owner !== user()?.uid) { owner = user()?.uid; lists = {}; banned = null; sent = 0; } }
@@ -111,7 +112,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (el('socialTabs').dataset?.page !== 'board') return;
       const chip = (attr, id, name, on) => `<button class="subtab-btn ${on ? 'active' : ''}" data-${attr}="${id}" aria-pressed="${on}">${name}</button>`;
       const picks = `<div class="subtabs">${BOARDS.map(b => chip('board', b.id, b.name, b.id === board)).join('')}</div>
-        ${board === 'boss' ? `<div class="subtabs">${A.BOSSES.map(b => chip('rboss', b.key, b.name, b.key === boss)).join('')}</div>` : ''}
+        ${board === 'boss' ? `<div class="subtabs">${A.BOSSES.map(b => chip('rboss', b.key, b.kind, b.key === boss)).join('')}</div>` : ''}
         <div class="subtabs">${chip('rall', '', _t('好友'), !all)}${chip('rall', '1', _t('全部'), all)}</div>`;
       let main;
       if (!user()) main = `<div class="social-empty">${_t('登录 Google 游戏账户后，可以看排行榜。勋章和头像框不用登录也能领取。')}</div>`;

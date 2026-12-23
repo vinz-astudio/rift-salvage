@@ -44,13 +44,13 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.vault = { mutant_rat: 9, pure_wagyu: 9 }; assert(g.needs('ember_heart').block, 'red starts from a sample only');
   s.vault.ember_heart = 1; assert.deepEqual(J(g.needs('ember_heart')), { block: '', seed: 1, parents: {}, feed: { mutant_rat: 6 } });
   g.work(1, 'ember_heart'); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 240 * 60000);
-  assert.match(g.get('farmPlots').innerHTML, /4:00:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 2);
+  assert.match(g.get('farmPlots').innerHTML, /4:00:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 3);
   // Food of the menu is not used as a starter.
   s.vault = { jerky_beef: 9, mutant_rat: 9 }; assert.equal(g.needs('monster_loin').block, '');
   s.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { jerky_beef: 1 } }]; s.menu = { 1: { active: true, price: 9 } }; assert(g.needs('monster_loin').block); s.dishes = [];
   // Several batches in one go: grey and cyan only, the same feed and time per batch.
-  s.vault = { mutant_rat: 20, monster_loin: 5 }; g.work(1, 'rotten_beef', 10); assert.equal(s.vault.mutant_rat, 10); assert.equal(s.farm[1].end - now, 25 * 60000);
-  now += 26 * 60000; g.work(1, 'collect'); assert.equal(s.vault.rotten_beef, 60); 
+  s.vault = { mutant_rat: 20, monster_loin: 5 }; g.work(1, 'rotten_beef', 10); assert.equal(s.vault.mutant_rat, 10); assert.equal(s.farm[1].end - now, 100 * 60000);
+  now += 101 * 60000; g.work(1, 'collect'); assert.equal(s.vault.rotten_beef, 60); 
   // The factory level opens better tiers, and every batch of them takes its own sample (or its own parents).
   const tried = (id, times) => { s.farm[1] = { id: 'blue_corn', end: 0 }; g.work(1, id, times); return s.farm[1].end > 0; };
   const one = { 0: 'rotten_beef', 1: 'jerky_beef', 2: 'monster_loin', 3: 'pure_wagyu', 4: 'ember_heart', 5: 'rift_steak' }, open = { 1: -1, 2: 1, 3: 2, 4: 3, 5: 5 };
@@ -63,6 +63,15 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.vault = { mutant_rat: 500, jerky_beef: 15 }; assert.deepEqual(J(g.needs('monster_loin', 5).parents), { jerky_beef: 15 }); assert(g.needs('monster_loin', 10).block);
   s.vault = { mutant_rat: 500, pure_wagyu: 6 }; s.farm = [{ id: 'blue_corn', end: 0 }]; g.open('pure_wagyu', 99); assert.equal(g.sheet().times, 5, 'an order picks no more batches than there are samples for'); assert.match(g.get('farmActions').innerHTML, /样本 ×5/, 'the picked row shows the whole price');
 }
+
+// The quick crops: 15 seconds at every level, known from the start, one piece, two plots at a time, no batches and no robots.
+{ const g = boot(), s = g.state, get = g.get, q = F.quick; g.mode('farm'); s.dishes = []; s.swaps.list = []; s.vault = {}; s.discoveredItems = [];
+  for (const id of q.ids) { assert.equal(it(id).tier, 0); const p = D.growPlan(id); assert(p.quick && p.count === 1 && !p.feed && !p.seed); }
+  for (const lv of [1, 5]) { s.farmLv = lv; s.farm = Array.from({ length: 4 }, () => ({ id: 'blue_corn', end: 0 })); g.work(0, q.ids[0]); assert.equal(s.farm[0].end - now, 15000);
+    g.work(1, q.ids[0], 5); assert(!s.farm[1].end, 'one batch at a time'); g.work(1, q.ids[1]); assert(s.farm[1].end); g.work(2, q.ids[2]); assert(!s.farm[2].end, 'two plots at a time'); assert.match(get('toast').textContent, /最多种 2 槽/); }
+  now += 15001; g.work(0, 'collect'); assert.equal(s.vault[q.ids[0]], 1); g.work(2, q.ids[2]); assert(s.farm[2].end);
+  s.farmHelpers = 4; g.robot(2, true); assert(!s.farm[2].auto, 'never by robots');
+  s.farm = Array.from({ length: 4 }, () => ({ id: 'blue_corn', end: 0 })); g.openPlot(0); get('farmTab-' + it(q.ids[0]).cat).onclick(); get('grow-' + q.ids[0]).onclick(); assert.match(get('farmActions').innerHTML, /15 秒/); assert.match(get('farmActions').innerHTML, /最多种 2 槽/); assert(!get('farmActions').innerHTML.includes('可以一次连种多批')); }
 
 // Several empty plots in one go: every plot pays its own way, robots keep theirs, and the sheet says how many plots the warehouse can fill.
 { const g = boot(), s = g.state, get = g.get, empty = () => ({ id: 'blue_corn', end: 0 }), busy = () => ({ id: 'blue_corn', end: now + 1e9, n: 1, ms: 1e9 }); g.mode('farm');
@@ -167,7 +176,7 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   g.robot(0, true); assert(!s.farm[0].auto, 'nobody hired yet'); g.hire(); s.farm[0].id = s.farm[1].id = 'neon_eel'; s.farm[2].id = 'blue_corn'; g.robot(0, true); g.robot(1, true); g.robot(2, true); assert.deepEqual(J(s.farm.map(p => !!p.auto)).filter(Boolean).length, 2);
   s.vault = { mutant_rat: 500, rotten_beef: 1 }; s.discoveredItems.push('rotten_beef'); s.farmOrder = { need: { rotten_beef: 12 }, got: {} };
   const t0 = Math.floor(now / 60000); for (let i = 1; i <= 240; i++) g.minute(t0 + i);
-  assert(s.vault.rotten_beef >= 12, 'the order first'); assert(s.vault.neon_eel > 100, 'then the crop it was given: ' + s.vault.neon_eel);
+  assert(s.vault.rotten_beef >= 12, 'the order first'); assert(s.vault.neon_eel > 60, 'then the crop it was given: ' + s.vault.neon_eel);
   s.vault.neon_eel = s.vault.blue_corn = 500; now = (t0 + 260) * 60000; g.robots(now); g.robots(now); assert(!s.farm[0].end, 'a full shelf gives them a rest');
 }
 

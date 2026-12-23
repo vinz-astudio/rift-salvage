@@ -9,6 +9,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const weekOf = ms => Math.floor((ms + EAST - 4 * DAY) / WEEK), dayOf = ms => Math.floor((ms + EAST) / DAY);   // Monday 00:00 UTC+8; firestore.rules counts the same
   const endOf = week => (week + 1) * WEEK + 4 * DAY - EAST, FIRST = weekOf(Date.UTC(2026, 11, 22));              // the first week is number 1
   const GOALS = [{ id: 'rave1', need: Infinity, text: _t('2 分钟内打败它') }, { id: 'rave2', need: 88, text: _t`${88} 秒内打败它` }, { id: 'rave3', need: 75, text: _t`${75} 秒内打败它` }];
+  // The event has its own odd rules, so its bosses play the plain ring. LIFE below was worked out for exactly these numbers.
+  const CAST = [
+    { key: 'boss', speed: 1.8, arc: 68, step: 6, accel: .14, tide: 0, turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162] },
+    { key: 'boss2', speed: 1.95, arc: 64, step: 6, accel: .14, tide: .18, turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162] },
+    { key: 'boss3', speed: 2.1, arc: 58, step: 5, accel: .15, tide: 0, turns: (phase, hits) => hits % 3 === 0, gap: hits => hits % 3 ? [80, 96] : [168, 200] }
+  ].map(c => { const { name, icon, color, phases, shouts } = A.BOSSES.find(b => b.key === c.key); return { ...c, name, icon, color, phases, shouts }; });
   // power: all damage times this. arc: the arc times this. veil: degrees until the arc fades from sight.
   const RULES = [
     { id: 'flip', name: _t('倒转'), text: _t('每次命中后，指针都会倒转。'), turns: () => true },
@@ -31,7 +37,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     boss3: { flip: [0, 11500, 6400], glass: [0, 19900, 10500], veil: [0, 10300, 6100], tiny: [0, 22000, 12800], surge: [0, 9700, 5800] }
   };
   function eventOf(week) {
-    const n = Math.max(0, week), boss = A.BOSSES[n % A.BOSSES.length], rule = RULES[n % RULES.length], fit = [0, 1, 2].filter(k => LIFE[boss.key][rule.id][k]), k = fit[Math.floor(n / 3) % fit.length];
+    const n = Math.max(0, week), boss = CAST[n % CAST.length], rule = RULES[n % RULES.length], fit = [0, 1, 2].filter(k => LIFE[boss.key][rule.id][k]), k = fit[Math.floor(n / 3) % fit.length];
     return { week, no: week - FIRST + 1, end: endOf(week), boss, rule, kit: KITS[k], life: LIFE[boss.key][rule.id][k], title: _t`${rule.name} · ${boss.name}` };
   }
   // The foe and the fighter of this week, for the ring in app.js.
@@ -158,7 +164,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (playing) return;
       const st = G.state, ev = now();
       if (real && !left(st)) return draw();
-      if (!G.frenzy({ ...setUp(ev), title: ev.title }, (won, sec, share, late) => {
+      if (!G.frenzy({ ...setUp(ev), title: ev.title, again: real ? null : () => { playing = false; play(false); } }, (won, sec, share, late) => {
         playing = false;
         if (G.state !== st) return;                          // another save was loaded meanwhile
         const best = real && won && finish(st, ev.week, sec);
@@ -175,5 +181,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  global.RIFT_EVENTS = { GOALS, RULES, KITS, LIFE, TRIES, FIRST, weekOf, dayOf, endOf, eventOf, setUp, record, left, begin, finish, waiting, claim, create };
+  global.RIFT_EVENTS = { CAST, GOALS, RULES, KITS, LIFE, TRIES, FIRST, weekOf, dayOf, endOf, eventOf, setUp, record, left, begin, finish, waiting, claim, create };
 })(typeof window !== 'undefined' ? window : globalThis);

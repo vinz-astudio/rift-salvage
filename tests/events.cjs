@@ -24,7 +24,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   const seen = new Set();
   for (let w = E.FIRST; w < E.FIRST + 60; w++) {
     const ev = E.eventOf(w), { boss, battle: b } = E.setUp(ev); seen.add(ev.title); assert(ev.life > 1000 && ev.no === w - E.FIRST + 1);
-    for (const k of ev.kit.skills) { assert(A.SKILLS[k.ids[0].id] && A.TRIGGERS[k.on]); } assert.equal(A.BOSSES.find(x => x.key === boss.key).arc, ev.boss.arc, 'the real boss stays as it is');
+    for (const k of ev.kit.skills) { assert(A.SKILLS[k.ids[0].id] && A.TRIGGERS[k.on]); } assert.equal(E.CAST.find(x => x.key === boss.key).arc, ev.boss.arc, 'the boss of the cast stays as it is'); assert(!boss.play && boss.name && boss.icon, 'the plain ring');
     if (ev.rule.hearts) assert(b.lives === 1 && !b.guard); let n = 0; while (b.hp > 0 && n++ < 900) b.press(true, n % 3 === 0, n % 2 === 0, 'purple'); assert.equal(b.hp, 0, ev.title);
     assert(ev.title !== E.eventOf(w + 1).title);
   }

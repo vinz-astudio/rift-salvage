@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.40</title>
+  <title>废土次元餐厅 · PWA v13.41</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.40" />
+  <link rel="stylesheet" href="./styles.css?v=13.41" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -122,6 +122,7 @@
             <button class="pill-btn" id="scan4">四级探索</button>
             <button class="pill-btn" id="scan5">五级探索</button>
           </div>
+          <div class="combat-belt" id="cruiseBelt"></div>
           <div class="ar-action-row">
             <button class="primary-scan-pad" id="mainScanPad">🔭 扫描 Lv.1</button>
             <button class="explore-hole-pad" id="btnExploreHole" disabled>🎯 瞄准裂隙</button>
@@ -130,8 +131,8 @@
         <div class="cruise-dock" id="cruiseDock" hidden>
           <div class="cruise-card">
             <h3>🧭 巡航探索</h3>
-            <p>扫描次元洞、次元旅商与古代遗迹。战利品暂存收纳箱，用传送能量送回仓库；直接返航会清空未传送的收纳箱物资。传送能量靠制作能量罐或返航恢复。</p>
-            <div class="cruise-cost" id="cruiseEnergyInfo">⚡ 出发消耗：3 出发能量</div>
+            <p>扫描次元洞、次元旅商与古代遗迹。战利品暂存收纳箱，用传送能源送回仓库；直接返航会清空未传送的收纳箱物资。传送能源每 12 小时补充 12 点，最多存 18 点，和首领挑战共用。</p>
+            <div class="cruise-cost" id="cruiseEnergyInfo">⚡ 传送能源</div>
             <button class="primary-scan-pad" id="btnDepartCruise">🚀 出发巡航</button>
           </div>
         </div>
@@ -169,18 +170,19 @@
         </div>
         <div id="missions" class="field-scroll" hidden>
           <div id="raidPick" role="group" aria-label="首领挑战"></div>
-          <button class="route-card raid" id="raid">
+          <div id="raidGrades" role="group" aria-label="难度"></div>
+          <div class="route-card raid" id="raid">
             <i id="raidArt" aria-hidden="true"></i>
             <small>首领挑战</small><b id="raidName"></b><span id="raidNote"></span><span id="raidLoot"></span>
-            <span id="raidCost"></span><strong id="raidGo">挑战</strong>
-          </button>
+            <span id="raidCost"></span><div class="raid-keys"><button id="raidGo">挑战</button><button id="raidTry">练习</button></div>
+          </div>
           <button class="route-card expedition" id="expedition">
             <span class="game-sprite advfoe" style="--pos:33.3333% 100%" aria-hidden="true"></span>
             <small>AR 巡航</small><b>巡航探索</b><span>扫描次元洞 · 旅商 · 遗迹</span>
-            <span>⚡ 3 出发能量</span><strong id="routeAction">出发</strong>
+            <span>出发免费</span><strong id="routeAction">出发</strong>
           </button>
           <button id="btnModeAR" hidden><span class="game-sprite" style="--pos:66.6667% 66.6667%" aria-hidden="true"></span>返回巡航扫描</button>
-          <p id="missionHint">战败会损失部分普通素材，可用烟雾弹安全撤离。</p>
+          <p id="missionHint">战败会损失部分普通素材。</p>
         </div>
         <div class="adv-card" id="advCard" role="dialog" hidden></div>
         <div class="stage adv-stage"><div class="stage-box" id="advStage"></div></div>
@@ -310,7 +312,7 @@
     </section>
 
     <!-- Bottom dock: the lowest row picks the scene, the row above holds the keys of that scene. Outside the stage, so an open window never covers them. -->
-    <footer class="bottom-dock">
+    <footer class="bottom-dock" id="bottomDock">
       <div class="sub-row" id="restBar">
         <button class="sub-btn win-btn" id="btnRest">运作经营</button>
         <button class="sub-btn win-btn" id="btnMenu">菜单设计</button>
@@ -434,19 +436,19 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.40"></script>
-  <script src="./i18n.js?v=13.40"></script>
-  <script src="./data.js?v=13.40"></script>
-  <script src="./items-extra.js?v=13.40"></script>
-  <script src="./recipes-ur.js?v=13.40"></script>
-  <script src="./iso-scene.js?v=13.40"></script>
-  <script src="./feedback.js?v=13.40"></script>
-  <script src="./adventure.js?v=13.40"></script>
+  <script src="./lang-en.js?v=13.41"></script>
+  <script src="./i18n.js?v=13.41"></script>
+  <script src="./data.js?v=13.41"></script>
+  <script src="./items-extra.js?v=13.41"></script>
+  <script src="./recipes-ur.js?v=13.41"></script>
+  <script src="./iso-scene.js?v=13.41"></script>
+  <script src="./feedback.js?v=13.41"></script>
+  <script src="./adventure.js?v=13.41"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=13.40';
+      const url = './cloud-sync.js?v=13.41';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -466,11 +468,11 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=13.40"></script>
-  <script src="./boards.js?v=13.40"></script>
-  <script src="./events.js?v=13.40"></script>
-  <script src="./app.js?v=13.40"></script>
-  <script src="./social.js?v=13.40"></script>
-  <script src="./help.js?v=13.40"></script>
+  <script src="./honors.js?v=13.41"></script>
+  <script src="./boards.js?v=13.41"></script>
+  <script src="./events.js?v=13.41"></script>
+  <script src="./app.js?v=13.41"></script>
+  <script src="./social.js?v=13.41"></script>
+  <script src="./help.js?v=13.41"></script>
 </body>
 </html>
