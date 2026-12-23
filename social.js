@@ -19,7 +19,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function S() {
     const st = G.state;
     const s = st.social && typeof st.social === 'object' ? st.social : (st.social = {});
-    for (const k of ['friends', 'requests', 'sent', 'learned', 'mail', 'gone', 'seen']) if (!Array.isArray(s[k])) s[k] = [];
+    for (const k of ['friends', 'requests', 'sent', 'learned', 'mail', 'gone', 'seen', 'grads']) if (!Array.isArray(s[k])) s[k] = [];
     if (!s.tastes || typeof s.tastes !== 'object') s.tastes = {};
     return s;
   }
@@ -214,8 +214,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.addEventListener('rift-save-synced', e => {
     const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
     if (safe.length) api()?.dropInbox(safe).catch(() => null);
-    if (!wasSynced) { wasSynced = true; poll(); }
+    if (!wasSynced) { wasSynced = true; poll(); checkGuests(); }
+    boards.rest();
   });
+  // The popularity board counts guests who finished the main line. Their diner tells: it has the last floor.
+  const guestSeen = new Set();
+  async function checkGuests() {
+    const s = S(), some = [...new Set(Object.keys(s.paid || {}).map(k => k.slice(0, k.lastIndexOf(':'))))].filter(uid => !guestSeen.has(uid) && !s.grads.includes(codeOf(uid))).slice(0, 10);
+    if (!some.length || !signedIn()) return;
+    let news = false;
+    await Promise.all(some.map(async uid => {
+      guestSeen.add(uid);
+      try { const now = S().grads, code = codeOf(uid); if (readShop(await api().shop(uid))?.floor === D.FLOORS.length - 1 && !now.includes(code) && now.length < 2000) { now.push(code); news = true; } } catch { guestSeen.delete(uid); }
+    }));
+    if (news) G.save();
+  }
   let polling = false, wasSynced = false;
   async function poll() {
     if (!signedIn() || polling || !G.synced) return;       // mail read into progress that is then replaced would be lost
@@ -228,7 +241,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (list.length < 100) S().polled = asked;          // a full page may leave older mail behind
       for (const m of list) waiting.add(m.id);
       if (news) {
-        G.touch(); G.save(); G.hud();
+        G.touch(); G.save(); G.hud(); checkGuests();
         if ($('socialModal').classList.contains('open')) render();
       }
     } catch {} finally { polling = false; }
@@ -263,7 +276,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   async function visitFriend(uid) {
     try {
       const shop = readShop(await api().shop(uid));
-      if (!shop) { G.toast(_t('这位好友还没有开店')); return; }
+      if (!shop) { G.toast(_t('找不到这家餐厅')); return; }
       const f = S().friends.find(x => x.uid === uid);
       if (f) { seenFriend(f, shop); G.save(); }
       closeModal(); enter(shop, false);
@@ -427,6 +440,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const medalRow = (ids, size) => ids?.length ? `<span class="medals">${ids.map(id => H.medal(id, size)).join('')}</span>` : '';
 
   // ---- One window for the menu, friends, mail and the player's card ----
+  const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
+    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends });
+  // The boards and the card share one window.
+  function rankTabs(page) {
+    const tabs = $('socialTabs'), tab = (id, key, name) => `<button class="subtab-btn ${page === id ? 'active' : ''}" id="${key}" aria-pressed="${page === id}">${name}</button>`;
+    $('socialTitle').textContent = _t('🏆 排行');
+    tabs.dataset.page = page;
+    tabs.innerHTML = `<div class="subtabs">${tab('board', 'rankTabBoard', _t('常驻榜'))}${tab('card', 'rankTabCard', _t('我的名片'))}</div>`;
+    $('rankTabBoard').onclick = () => openView('board'); $('rankTabCard').onclick = () => openView('card');
+  }
   let view = null, mailTab = 'official', reviewing = null;
   function openView(name) {
     if (name !== 'menu') reviewing = null;
@@ -436,15 +459,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     renderView();
     G.pageTop($('socialBody'));
     if (name === 'friends') meetFriends();
-    if (name !== 'menu' && name !== 'card') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
+    if (name === 'mail' || name === 'friends') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
   }
   function closeModal() { $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
   const render = () => { if ($('socialModal').classList.contains('open')) renderView(); };
   function renderView() {
+    $('socialTabs').dataset.page = view;
     if (view === 'mail') renderMail();
     else if (view === 'friends') renderFriends();
     else if (view === 'menu') renderMenu();
     else if (view === 'card') renderCard();
+    else if (view === 'board') { rankTabs('board'); boards.open(); }
   }
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -538,8 +563,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderCard() {
     const st = G.state, book = G.codexBook(true), marks = H.look(st, book), h = H.of(st), face = (frame, size) => H.face(st.bossSprite, frame, size);
     const frames = marks.filter(m => m.frame), medals = marks.filter(m => m.tier), have = l => l.filter(m => m.got).length;
-    $('socialTitle').textContent = _t('🪪 我的名片');
-    $('socialTabs').innerHTML = '';
+    rankTabs('card');
     // One line per mark. A mark with a frame and a medal gives both at once; the last boss frame has no medal of its own.
     const row = m => {
       const shown = h.show.includes(m.id);
@@ -551,7 +575,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     $('socialBody').innerHTML = `
       <div class="account-card my-card">${face(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b><small>⭐ ${Math.floor(st.rep || 0).toLocaleString('en-US')} · ${_t`图鉴 ${book.got} / ${book.total}`}</small>${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
-      <div class="social-note">${_t('好友列表和来访的玩家会看到这张名片。头像就是老板造型。头像框和勋章不影响任何数值，得到后永久保留。')}</div>
+      <div class="social-note">${_t('好友列表、排行和来访的玩家会看到这张名片。头像就是老板造型。头像框和勋章不影响任何数值，得到后永久保留。')}</div>
       <div class="social-sub">${_t`头像框 ${have(frames)} / ${frames.length}`}</div>
       <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${face('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
         `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${face(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>
@@ -584,14 +608,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintDock();
     if (h.told) return;
     h.told = true;
-    addMail('game', 'notice', _t('🏅 你有了自己的名片'), _t('餐厅完成了最后一次扩建。画面左下角多了「名片」：可以领取头像框和勋章，展示给好友和来访的玩家。'));
+    addMail('game', 'notice', _t('🏆 排行和名片开放了'), _t('餐厅完成了最后一次扩建。画面左下角多了「排行」：可以和好友、全部玩家比图鉴、名声、首领和人气，也可以在名片里领取头像框和勋章。'));
     G.save();
   }
 
   $('btnMail').onclick = () => openView('mail');
   $('btnStroll').onclick = stroll;
   $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast(_t('请先登录 Google 游戏账户'));
-  $('btnCard').onclick = () => openView('card');
+  // Something to claim comes first; without an account there is only the card.
+  $('btnCard').onclick = () => openView(signedIn() && !H.look(G.state, G.codexBook()).some(m => m.ready) ? 'board' : 'card');
   $('closeSocial').onclick = closeModal;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) closeModal(); };
 
@@ -615,6 +640,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, leave,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, meetFriends, renderCard, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
+      requestFriend, answer, enter, stroll, openCard, meetFriends, renderCard, checkGuests, boards, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
   };
 })();

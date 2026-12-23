@@ -26,13 +26,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const byId = Object.fromEntries(MARKS.map(m => [m.id, m]));
   const medals = MARKS.filter(m => m.tier), frames = MARKS.filter(m => m.frame);
 
+  // gm: GM gifts were taken, off: the player does not want to be seen; both keep the save off the boards (boards.js), nothing else.
   // ---- The record in the save: got { mark: when }, frame worn, medals shown, best boss times since it opened, highest fame.
   const plain = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   function normalize(h) {
     h = plain(h);
     const nums = (o, ok) => Object.fromEntries(Object.entries(plain(o)).filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0));
     const got = nums(h.got, k => Object.hasOwn(byId, k));
-    return { open: !!h.open, told: !!h.told, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, best: nums(h.best, k => A.BOSSES.some(b => b.key === k)),
+    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, best: nums(h.best, k => A.BOSSES.some(b => b.key === k)),
       frame: got[h.frame] && byId[h.frame].frame ? h.frame : '', show: (Array.isArray(h.show) ? h.show : []).filter((id, i, l) => got[id] && byId[id].tier && l.indexOf(id) === i).slice(0, SHOWN) };
   }
   const of = st => st.honors && st.honors.got ? st.honors : (st.honors = normalize(st.honors));

@@ -7,7 +7,7 @@ const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { conta
 const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
   localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
 vm.runInContext('Date.now = () => wall()', c);
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 const T = c.window.__RIFT_TEST__, s = T.getState(), D = c.window.RIFT_DATA, F = D.FARM;
 const keysOf = thing => { const x = T.todoList().find(e => e[0] === thing); return x && [...x.slice(1)]; };
 const waits = (thing, keys, why) => assert.deepEqual(keysOf(thing), keys, why || thing), done = (thing, why) => assert.equal(keysOf(thing), undefined, why || thing);

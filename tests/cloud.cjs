@@ -30,7 +30,7 @@ function device(db = {}, agent = 'Windows') {
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: listen, activeElement: null, hidden: false, title: '' },
     localStorage: store, setTimeout: (f, ms) => { timers.push([f, now + (ms || 0)]); return timers.length; }, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   vm.runInContext('Date.now = () => wall()', c);
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, saveState, sync, backups, restoreBackup, syncNow, get asking() { return pendingCloudConflict; }, get stopped() { return otherTab; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });

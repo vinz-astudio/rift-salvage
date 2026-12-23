@@ -19,7 +19,7 @@ function boot() {
     cancelAnimationFrame: noop, performance, confirm: () => { throw Error('native dialog freezes the camera'); }, console
   });
   vm.runInContext('Math.random=()=>.5',c);
-  for (const file of ['data','items-extra','recipes-ur','feedback','adventure', 'honors', 'app']) {
+  for (const file of ['data','items-extra','recipes-ur','feedback','adventure', 'honors', 'boards', 'app']) {
     let src = fs.readFileSync(file + '.js','utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);

@@ -93,7 +93,7 @@ const ctx = vm.createContext({
   performance, console, matchMedia: () => ({ matches: false, addEventListener: noop }), getComputedStyle: () => ({ getPropertyValue: () => '' }), Event: class {}
 });
 ctx.window = ctx; ctx.globalThis = ctx; ctx.addEventListener = noop; ctx.dispatchEvent = noop;
-for (const file of ['lang-en', 'i18n', 'data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'app']) {
+for (const file of ['lang-en', 'i18n', 'data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     globalThis.game = { state, D, tabs: a => { activeAccountTab = a; },

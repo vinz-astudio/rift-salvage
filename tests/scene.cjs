@@ -37,7 +37,7 @@ function boot(save) {
   });
   let skipped = 0; c.wall = () => Date.now() + skipped; vm.runInContext('Date.now = () => wall()', c);
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
-  for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'app']) {
+  for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });

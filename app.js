@@ -6611,6 +6611,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         $(id).onclick = () => {
           if (localAccount.gmEnabled !== true) return;
           cue('loot'); const message = grant(); markPlayed();
+          window.RIFT_HONORS.of(state).gm = true;            // such a save stays off the boards
           saveState();
           updateHUD();
           toast(message);
@@ -7179,7 +7180,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Diner
     if (dinerTrader) add('#traderYes', REST);
     if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', REST);      // the friends key has its own red number
-    if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#btnCard', REST);
+    if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#rankTabCard', '#btnCard', REST);
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (floor && state.gold >= floor.cost) inWindow('#btnExpand', 'rest', 'upg');

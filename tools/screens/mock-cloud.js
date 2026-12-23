@@ -19,4 +19,12 @@ window.RiftCloud = { ready: true, user: { uid: 'uid-me-123', displayName: localS
     inbox: async () => inbox, dropInbox: async ids => { inbox = inbox.filter(m => !ids.includes(m.id)); },
     notices: async () => [{ id: 'w1', title: '🎉 v13.4 上线：逛街与好友', title_en: '🎉 v13.4: Stroll and Friends', text: '现在可以拜访其他玩家的餐厅了。', text_en: 'You can now visit other players\' diners.', at: Date.now() - 3600000 }]
   } };
+// The boards: 60 diners with falling scores, one of them the friend above, and whatever this player sends.
+const ranks = Array.from({ length: 60 }, (_, i) => ({ uid: i === 2 ? bob.uid : 'uid-r' + i, code: 'RANK2345', name: i === 2 ? bob.name : i === 1 ? '外婆秘制废土深海大满汉全席餐厅老板娘二号' : '第' + i + '号食堂', look: [8, 15, 9, 10, 1, 13][i % 6],
+  frame: ['codex100', 'fame2', 'bosses', 'boss2', 'fans2', ''][i % 6], medals: ['story'], codex: 472 - i * 3, codexAt: i, fame: 9876543 - i * 160000, fameAt: i, fans: i < 9 ? 40 - i * 4 : 0, fansAt: i, boss: 61.4 + i, bossAt: i, boss2: 70 + i, boss2At: i, boss3: 90 + i, boss3At: i }));
+window.RiftCloud.ranks = {
+  put: async row => { const i = ranks.findIndex(r => r.uid === 'uid-me-123'); if (i >= 0) ranks.splice(i, 1); if (row) ranks.push({ ...row, codexAt: 99, fameAt: 99, fansAt: 99, bossAt: 99, boss2At: 99, boss3At: 99 }); },
+  top: async (key, low, n) => ranks.filter(r => r[key]).sort((a, b) => low ? a[key] - b[key] : b[key] - a[key]).slice(0, n), of: async uids => ranks.filter(r => uids.includes(r.uid)),
+  above: async (key, low, v) => ranks.filter(r => r[key] && (low ? r[key] < v : r[key] > v)).length, blocked: async () => ['uid-r5']
+};
 window.dispatchEvent(new CustomEvent('rift-cloud-change'));

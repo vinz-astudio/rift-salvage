@@ -15,7 +15,7 @@ const c = vm.createContext({
   localStorage: { getItem: noop, setItem: noop }, setTimeout: noop, clearTimeout: noop, setInterval: noop,
   requestAnimationFrame: noop, cancelAnimationFrame: noop, performance, console
 });
-for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'app']) {
+for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, touch: touchTable, admit: admitGuest, fresh: newGuest, see: staffFrame, frame: kitchenFrame, defaults: defaultState };

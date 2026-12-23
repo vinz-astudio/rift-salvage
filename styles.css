@@ -1801,3 +1801,22 @@ html.turned-left { --safe-top: max(env(safe-area-inset-left, 0px), var(--edge));
 html.turned.installed { --edge: 71px; }
 html.turned body { inset: 50% auto auto 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(90deg); }
 html.turned-left body { transform: translate(-50%, -50%) rotate(-90deg); }
+
+/* The boards (boards.js) */
+.rank{display:flex;flex:none;align-items:center;gap:9px;width:100%;min-height:58px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04);color:var(--text);text-align:left;font:inherit}
+button.rank{cursor:pointer}
+.rank.me{border:2px solid var(--amber);background:rgba(240,168,75,.14)}
+.rank-no{flex:none;min-width:22px;text-align:center;font-size:16px;font-weight:900;color:var(--muted)}
+.rank-no.n1{color:#ffd86b}.rank-no.n2{color:#dfe7f1}.rank-no.n3{color:#e0955e}
+.rank-who{flex:1;min-width:0;overflow-wrap:anywhere}
+.rank b{display:block;font-size:14px}
+.rank small{display:block;font-size:12px;line-height:1.35;color:var(--muted)}
+.rank-score{flex:none;text-align:right}
+.rank-score b{color:#ffe7b8;font-size:15px}
+.rank-next{flex:none;padding:10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04)}
+.rank-next b{font-size:14px}.rank-next small{display:block;margin-top:5px;font-size:12px;color:var(--muted)}
+.rank-switch{justify-content:space-between;flex:none;padding:4px 2px}
+.rank-switch b{display:block;font-size:14px}.rank-switch small{font-size:12px;color:var(--muted)}
+#socialBody > .subtabs{flex:none;margin-bottom:0}
+#socialBody > .subtabs .subtab-btn{min-width:0;padding-inline:3px}
+.rank-switch input{flex:none}
