@@ -652,6 +652,10 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .account-card:has(.recipe-buy) { margin-bottom: 8px; }
 .recipe-buy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .recipe-buy .pill-btn { flex-direction: column; gap: 2px; min-height: 52px; padding: 6px 4px; line-height: 1.2; white-space: normal; }
+.market-tabs { position: sticky; top: 41px; z-index: 4; margin: 0 -2px 8px 0; padding: 2px 0 6px; background: #201d25; }
+.account-card:has(#btnChefOrder) { margin-bottom: 8px; }
+.order-keys { display: flex; gap: 4px; }
+.order-key { flex-direction: column; gap: 1px; min-width: 62px; min-height: 48px; padding: 4px 6px; font-size: 12px; line-height: 1.2; }
 .auto-buy {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; margin-top: 2px;
   background: none; border: 0; color: var(--text); font-size: 14px; font-weight: 700; text-align: left; cursor: pointer;

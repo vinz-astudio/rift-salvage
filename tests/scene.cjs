@@ -104,12 +104,16 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   assert(left > 100, 'guests also arrive from the left pavement');
 
   // Every floor size, grown in place through the real button while the diner is open.
-  const e = boot(); stock(e.state); e.state.gold = 1e7;
+  const e = boot(); stock(e.state); e.state.gold = 1e9;
   await e.open(); e.run(20);
   const kept = JSON.stringify(e.state.layout);
   for (let i = 1; i < e.D.FLOORS.length; i++) {
     const { cols, rows, cost } = e.D.FLOORS[i], was = e.state.gold, prev = e.D.FLOORS[i - 1];
     assert(cost > prev.cost && cols + rows === prev.cols + prev.rows + 1);
+    if (e.D.FLOORS[i].deed) {                               // gold alone does not pay for a big step
+      Object.assign(e.state, { farmLv: 1, exploreLv: 1, bestTimes: {}, discoveredItems: [] }); e.upgrades(); e.get('btnExpand').onclick(); assert.equal(e.state.floor, i - 1);
+      e.state.farmLv = 5; e.state.discoveredItems = Object.keys(e.D.ITEMS);
+    }
     e.upgrades(); e.get('btnExpand').onclick();
     assert.equal(e.state.gold, was - cost); assert.equal(e.state.floor, i); assert.equal(JSON.stringify(e.state.layout), kept);
     e.run(25, doorOnlyAt(e, cols, rows));
