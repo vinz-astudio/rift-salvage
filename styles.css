@@ -947,7 +947,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .build-card { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; min-height: 112px; padding: 6px 2px; border: 2px solid #59444a; border-radius: 9px; background: #f3e3c4; color: #4a2c22; cursor: pointer; }
 .build-card .game-sprite { --icon: 58px; }
-.build-card b { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; line-height: 1.2; overflow-wrap: anywhere; font-size: 12px; }
+.build-card b { min-height: 2.4em; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; line-height: 1.2; overflow-wrap: anywhere; font-size: 12px; }
 .build-card small { font-size: 12px; font-weight: 700; color: #2c7a55; }
 .build-card.none { background: #a99c8b; } .build-card.none small { color: #4a2c22; }
 .build-card.on { border-color: #ffb84f; box-shadow: 0 0 0 2px #ffb84f; }

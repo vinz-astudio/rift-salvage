@@ -1,6 +1,17 @@
 // English text. Key: the Chinese text in the code (see i18n.js for the key rule).
 // tests/i18n.cjs fails when a Chinese text in the code has no entry here.
 window.RIFT_EN = {
+  "长按拖到室内或街边。点选摆设可转向或收回。": "Hold and drag indoors or to the street. Tap to turn or store.",
+  "仅室内": "Indoor only",
+  "仅室外": "Outdoor only",
+  "室内外皆可": "Indoor / outdoor",
+  "薄荷咖啡机": "Mint coffee maker",
+  "日轮仙人掌": "Sun cactus",
+  "荒原邮筒": "Wasteland postbox",
+  "黄铜街钟": "Brass street clock",
+  "名声+1 · 耐心-6%耗": "Fame +1 · Patience drain −6%",
+  "招客 +5% · 街边邮筒": "Traffic +5% · Postbox",
+  "招客 +6% · 街边时钟": "Traffic +6% · Street clock",
   "先修复标有扳手的地块": "Repair the plot marked with a wrench first.",
   "点成熟的作物或鱼池收获": "Tap a ready crop or pool to harvest",
   "点空闲地块播种或投喂": "Tap an idle plot to sow or feed",

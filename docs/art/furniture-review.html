@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>家具四向核对</title>
+<style>
+body{margin:0;background:#fff6e4;color:#47382f;font:16px system-ui}main{max-width:980px;margin:auto;padding:20px}h1{font-size:24px;margin:0}p{color:#735340}section{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;background:#f2e1c5;border-radius:12px;margin-bottom:16px;padding-bottom:10px}b{padding:9px;grid-column:1/-1;background:#5d443a;color:#fff6e4;border-radius:12px 12px 0 0}canvas{display:block;width:100%}label{display:block;margin-bottom:16px}
+</style><main><h1>家具四向核对</h1><p>地砖斜边为 26.57°。每组从左到右依次转动 90°。</p><label><input type="checkbox" checked> 显示地砖参考线</label></main>
+<script src="../../data.js"></script>
+<script>
+const main=document.querySelector('main');
+const sheets={};
+const backs={f_barrel_stove:0,f_potted_moss:4,f_water_fountain:7};
+const street={f_counter:0,o_lantern:6,o_planter:8,o_holo:12};
+const defs=[...RIFT_DATA.FURNITURE,...RIFT_DATA.OUTDOOR_ITEMS];
+Promise.all(['trophies-left','details','furn','furn-back','outdoor'].map(name=>{
+ const img=sheets[name]=new Image();
+ img.src='../../art/'+name+(name==='furn'||name==='outdoor'?'.png':'.webp');
+ return img.decode();
+})).then(()=>{
+ function render(){
+ document.querySelectorAll('section').forEach(s=>s.remove());
+ for(const d of defs){
+ const row=document.createElement('section');row.innerHTML='<b>'+d.name+'</b>';main.append(row);
+ for(let r=0;r<4;r++){
+ const box=document.createElement('div'), cv=document.createElement('canvas');cv.width=240;cv.height=260;box.append(cv,['右下 ↘','左下 ↙','左上 ↖','右上 ↗'][r]);row.append(box);
+ const c=cv.getContext('2d'),back=r>=2;
+ const sheet=d.pair!=null?sheets.details:d.id in street?sheets.outdoor:back&&d.id in backs?sheets['furn-back']:sheets.furn;
+ const i=d.pair!=null?d.pair+Number(back):d.id in street?street[d.id]+Number(back):back&&d.id in backs?backs[d.id]:defs.indexOf(d);
+ const cols=sheet.width/240;
+ const mirror=Boolean(r%2)!==(d.id==='f_water_fountain'||back&&['o_arrow','o_menu','o_planter','f_counter'].includes(d.id));
+ if(document.querySelector('input').checked){
+ c.strokeStyle='#cbb492';c.lineWidth=1;
+ for(let y=-100;y<420;y+=40)for(let slope of [-.5,.5]){c.beginPath();c.moveTo(0,y);c.lineTo(240,y+slope*240);c.stroke()}
+ }
+ if(d.id==='f_trophy_shelf'&&r===1){c.drawImage(sheets['trophies-left'],0,0);continue}
+ if(mirror){c.translate(240,0);c.scale(-1,1)}
+ c.drawImage(sheet,i%cols*240,Math.floor(i/cols)*240,240,240,0,0,240,240);
+ }
+ }}
+ document.querySelector('input').onchange=render;render()
+});
+</script>

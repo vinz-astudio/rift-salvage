@@ -223,7 +223,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const y = Math.floor(index / cols) * 100 / 3;
     return `<span aria-hidden="true" class="game-sprite${furniture?' furniture':''}" style="--pos:${x}% ${y}%"></span>`;
   }
-  const furnitureIcon = f => f?.id === 'f_counter' ? '<span aria-hidden="true" style="font-size:28px;line-height:1;">🧾</span>' : artIcon(D.FURNITURE.indexOf(f), true);
+  const areaLabel = f => f.id.startsWith('o_') ? _t('仅室外') : f.outdoor ? _t('室内外皆可') : _t('仅室内');
+  const outdoorIcons = { f_counter: 0, o_lantern: 6, o_planter: 8, o_holo: 12 };
+  const furnitureIcon = f => f?.pair != null
+    ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% 800%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / 7}%"></span>`
+    : f && f.id in outdoorIcons
+      ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
+      : artIcon(D.FURNITURE.indexOf(f), true);
   const threats = [
     // Ring, life and rewards: the same beasts as in the hub (FOES, MIMIC in adventure.js). Here: what they take from the box.
     { name: _t('裂齿兽'), icon: artIcon(0), kind: _t('怪物'), loss: 2, cat: 'meat', loot: _t('肉类'), goldLoss: _t('被咬伤，医药费'), itemLoss: _t('叼走了') },
@@ -5433,6 +5439,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const { cols, rows } = D.FLOORS[state.floor], far = p => Math.abs(p.x + .5 - cols / 2) + Math.abs(p.y + .5 - rows / 2);
       spot = Array.from({ length: cols * rows }, (_, i) => ({ x: i % cols, y: Math.floor(i / cols) })).filter(p => floorFree(p.x, p.y)).sort((a, b) => far(a) - far(b))[0];
     }
+    if (!spot && !out && isOutdoorFurn(id)) return startDraft(id, true);
     if (!spot) { toast(out ? _t('店外地面没有空位，先收回一件') : wall ? _t('墙上没有空位，先收回一件') : _t('地面没有空位，先收回家具或扩建')); return false; }
     let node;
     if (out) {
@@ -5454,7 +5461,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       : node.side ? { kind: 'wall', id: node.id, side: node.side, slot: node.slot, from: node }
       : { kind: 'floor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node });
     if (node) {
-      const cat = isOutNode ? 'front' : node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id)?.cat;
+      const cat = isOutNode ? 'decor' : node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id)?.cat;
       buildTab = cat === 'counter' ? 'decor' : (cat || 'table');
       buildPick = node.id;
     }
@@ -5479,7 +5486,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (r !== undefined) draft.rot = r;   // turn the counter so its cashier tile is free
     }
     const { kind, x, y, side, slot, from } = draft;
-    if (draftFits()) { Object.assign(from, (kind === 'floor' || kind === 'outdoor') ? { x, y, rot: draft.rot || 0 } : { side, slot }); cue('make'); saveState(); select(from); }
+    if (draftFits()) {
+      if (isOutdoorFurn(draft.id)) {
+        const target = kind === 'outdoor' ? state.front.items : state.layout;
+        const source = kind === 'outdoor' ? state.layout : state.front.items;
+        if (source.includes(from)) {
+          source.splice(source.indexOf(from), 1);
+          target.push(from);
+        }
+      }
+      Object.assign(from, (kind === 'floor' || kind === 'outdoor') ? { x, y, rot: draft.rot || 0 } : { side, slot }); cue('make'); saveState(); select(from); }
     else if (fresh) { storeDraft(); toast(_t('没有放下，已收回')); }
     else { select(from); toast(_t('放不下，已放回原位')); }
   }
@@ -5490,7 +5506,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       toast(_t('已恢复为自动站位'));
       return;
     }
-    const { kind, id, from } = draft;
+    const { id, from } = draft;
+    const kind = isOutdoorFurn(id) ? (state.front.items.includes(from) ? 'outdoor' : 'floor') : draft.kind;
     if (id === 'f_counter') { toast(_t('收银柜台是必放家具，不可收回')); return; }
     if (kind === 'outdoor') {
       state.front.items = state.front.items.filter(n => n !== from);
@@ -5505,6 +5522,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const pieceAt = at => typeof at[0] === 'string' ? state.walls.items.find(n => n.side === at[0] && at[1] >= n.slot && at[1] < n.slot + wideOf(n.id)) : state.layout.find(n => n.x === at[0] && n.y === at[1]);
   function tapOutdoor(x, y) {
     if (!editMode) return;
+    if (draft?.kind === 'floor' && isOutdoorFurn(draft.id) && outdoorFree(x, y)) {
+      dragDraft([x, y], 'outdoor'); dropDraft(); return;
+    }
     if (draft?.kind === 'outdoor' && !outdoorAt(x, y) && outdoorFree(x, y)) {
       draft.from.x = x; draft.from.y = y;
       cue('make'); saveState(); select(draft.from);
@@ -5516,6 +5536,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A tap selects or lets go. Holding lifts.
   function tapPiece(...at) {
     if (!editMode) return;
+    if (draft?.kind === 'outdoor' && isOutdoorFurn(draft.id) && typeof at[0] === 'number' && floorFree(...at)) {
+      dragDraft(at, 'floor'); dropDraft(); return;
+    }
     const pHit = postAt(at);
     if (pHit && (buildTab === 'post' || !pieceAt(at))) {
       const [role] = pHit;
@@ -5557,7 +5580,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('tap'); select(here);
     return true;
   }
-  function dragDraft(at) {
+  function dragDraft(at, zone) {
+    if (zone && draft && isOutdoorFurn(draft.id)) draft.kind = zone;
     if (!draft) return;
     if (draft.kind === 'door') {
       if (at) {
@@ -5623,15 +5647,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
-      const usedOut = id => (f.items || []).filter(n => n.id === id).length;
-      const outdoorFurns = D.FURNITURE.filter(f => f.outdoor);
-      const outGridHtml = _t`<div class="sub-head" style="margin-top:2px;">店外地面摆设（含招牌与盆栽，可拖放到门前街边）</div><div class="build-grid">${D.OUTDOOR_ITEMS.map(item => {
-        const n = stockOf(item.id);
-        return `<button class="build-card ${buildPick === item.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${item.id}"><span style="font-size:30px;line-height:1.3;">${item.ico}</span><b>${item.name}</b><small>${n ? _t('可放 ') + n : COIN + item.cost}</small></button>`;
-      }).join('')}${outdoorFurns.map(f => {
-        const n = stockOf(f.id);
-        return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${furnitureIcon(f)}<b>${f.name}</b><small>${n ? _t('可放 ') + n : COIN + f.goldCost}</small></button>`;
-      }).join('')}</div>`;
       const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices">${D.FRONT_STYLES.map(s => {
         const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
         return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></button>`;
@@ -5641,18 +5656,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ).join('')}</div>`;
       const doorChoices = _t`<div class="sub-head">门面入口位置（沿外侧两道透明墙自由拖动）</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;"><span style="font-size:12px;color:var(--muted);">当前在：<b>${f.doorSide === 'L' ? _t('左前透明墙') : _t('右前透明墙')}</b> · 点击或按住门框拖动</span><button class="pill-btn ${draft?.kind === 'door' ? 'ok' : 'amber'}" id="btnMoveDoor">${draft?.kind === 'door' ? _t('✓ 拖动入口中') : _t('🚪 拖动门面入口')}</button></div>`;
 
-      body.innerHTML = outGridHtml + styleChoices + colorChoices + doorChoices;
+      body.innerHTML = styleChoices + colorChoices + doorChoices;
       if ($('btnMoveDoor')) {
         $('btnMoveDoor').onclick = () => draft?.kind === 'door' ? select(null) : selectDoor();
       }
-      body.querySelectorAll('[data-card]').forEach(b => {
-        b.onclick = () => {
-          const id = b.dataset.card;
-          if (Date.now() - afterPull < 350) return;
-          if (stockOf(id)) startDraft(id);
-          else { draft = null; buildPick = id; renderBuild(); }
-        };
-      });
       body.querySelectorAll('[data-fstyle]').forEach(b => {
         b.onclick = () => {
           const s = D.FRONT_STYLES.find(x => x.id === b.dataset.fstyle);
@@ -5672,19 +5679,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         b.onclick = () => { f.color = b.dataset.fcolor; saveState(); renderBuild(); };
       });
 
-      const pickedOut = D.OUTDOOR_ITEMS.find(x => x.id === buildPick);
-      const pickedFurn = !pickedOut ? outdoorFurns.find(x => x.id === buildPick) : null;
-      if (pickedOut) {
-        const ok = state.gold >= pickedOut.cost;
-        info.innerHTML = _t`<div><b>${pickedOut.name}</b> · 已放 ${usedOut(pickedOut.id)} · ${pickedOut.desc}<br><small>${COIN}${D.money(pickedOut.cost)}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>购买</button>`;
-        $('buildGet').onclick = () => { if (buyOutdoorItem(pickedOut)) startDraft(pickedOut.id, true); };
-      } else if (pickedFurn) {
-        const ok = canCraft(pickedFurn);
-        info.innerHTML = _t`<div><b>${pickedFurn.name}</b> · 店外已放 ${usedOut(pickedFurn.id)} · 招客 +${Math.round((pickedFurn.lure || 0) * 100)}%<br><small>${craftText(pickedFurn)}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>制作</button>`;
-        $('buildGet').onclick = () => { if (craftFurniture(pickedFurn)) startDraft(pickedFurn.id, true); };
-      } else {
-        info.innerHTML = _t`<b>街边门面</b> · 总招客加成 <b>+${Math.round(getFrontLureBonus() * 100)}%</b> · 店外装饰摆放在地面，可拖动/转向/收回`;
-      }
+      info.innerHTML = _t`<b>街边门面</b> · 总招客加成 <b>+${Math.round(getFrontLureBonus() * 100)}%</b> · 店外装饰摆放在地面，可拖动/转向/收回`;
       return;
     }
     if (buildTab === 'look') {
@@ -5703,12 +5698,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       info.innerHTML = _t('点卡片放置或选中待命站位，点地面空位或长按拖动调位置，点「转向」调整待命朝向。');
       return;
     }
-    const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab);
-    const used = id => wall ? state.walls.items.filter(n => n.id === id).length : state.layout.filter(n => n.id === id).length;
+    const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    const used = id => wall ? state.walls.items.filter(n => n.id === id).length : [...state.layout, ...state.front.items].filter(n => n.id === id).length;
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
       const n = stockOf(f.id);
-      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${wall ? wallIcon(f) : furnitureIcon(f)}<b>${f.name}</b><small>${n ? _t('可放 ') + n : !wall && planned(f) ? _t('📜 材料制作') : COIN + (wall ? f.cost : f.goldCost)}</small></button>`;
+      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${wall ? wallIcon(f) : furnitureIcon(f)}<b>${f.name}</b><small>${areaLabel(f)}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? _t('📜 材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
     }).join('')}</div>`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => {
@@ -5719,7 +5714,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
     });
     const f = list.find(x => x.id === buildPick);
-    if (!f) { info.innerHTML = _t('点卡片放进餐厅，或长按卡片直接拖进去。餐厅里的家具：长按移动，点一下转向或收回。'); return; }
+    if (!f) { info.innerHTML = buildTab === 'decor' ? _t('长按拖到室内或街边。点选摆设可转向或收回。') : _t('点卡片放进餐厅，或长按卡片直接拖进去。餐厅里的家具：长按移动，点一下转向或收回。'); return; }
+    if (f.id.startsWith('o_')) {
+      info.innerHTML = _t`<div><b>${f.name}</b> · 已放 ${used(f.id)} · ${f.desc}<br><small>${COIN}${D.money(f.cost)}</small></div><button class="pill-btn amber" id="buildGet" ${state.gold >= f.cost ? '' : 'disabled'}>购买</button>`;
+      $('buildGet').onclick = () => { if (buyOutdoorItem(f)) startDraft(f.id); };
+      return;
+    }
     const ok = wall ? state.gold >= f.cost : canCraft(f);
     info.innerHTML = _t`<div><b>${f.name}</b> · 已放 ${used(f.id)}${wall ? _t` · 占 ${f.wide} 段墙` : ' · ' + f.bonusText}<br><small>${wall ? COIN + D.money(f.cost) : craftText(f)}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall ? _t('购买') : _t('制作')}</button>`;
     $('buildGet').onclick = () => {
@@ -7237,9 +7237,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const furnMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
       restRenderer = P.createRestaurantRenderer($('restCanvas'), () => visitScene || ({
         editMode,
-        layout: draft?.kind === 'floor' ? [...state.layout.filter(n => n !== draft.from), { ...draft, uid: 'draft' }] : state.layout,
+        layout: draft?.kind === 'floor' ? [...state.layout.filter(n => n !== draft.from), { ...draft, uid: 'draft' }] : draft?.kind === 'outdoor' ? state.layout.filter(n => n !== draft.from) : state.layout,
         aim: draft ? (draft.kind === 'post' ? 'floor' : draft.kind === 'door' ? 'outdoor' : draft.kind) : buildTab === 'wall' ? 'wall' : buildTab === 'front' ? 'outdoor' : buildTab === 'look' ? '' : 'floor',
-        draft: draft && { kind: draft.kind, role: draft.role, x: draft.x, y: draft.y, id: draft.id, rot: draft.rot, side: draft.side, slot: draft.slot, ok: draftFits() },
+        draft: draft && { both: isOutdoorFurn(draft.id), kind: draft.kind, role: draft.role, x: draft.x, y: draft.y, id: draft.id, rot: draft.rot, side: draft.side, slot: draft.slot, ok: draftFits() },
         posts: draft?.kind === 'post' ? { ...visiblePosts(), [draft.role]: { x: draft.x, y: draft.y, rot: draft.rot || 0 } } : visiblePosts(),
         floor: D.FLOORS[state.floor],
         floorStyle: state.floorStyle || 'checker',
@@ -7252,7 +7252,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         checkoutQueue: state.checkoutQueue,
         receipts: receipts.filter(x=>x.until>Date.now()),
         dayPhase: (Date.now()%3600000)/900000-.5,
-        front: draft?.kind === 'outdoor' ? { ...state.front, items: [...(state.front?.items || []).filter(n => n !== draft.from), { ...draft, uid: 'draft' }] } : state.front,
+        front: draft?.kind === 'outdoor' ? { ...state.front, items: [...(state.front?.items || []).filter(n => n !== draft.from), { ...draft, uid: 'draft' }] } : draft?.kind === 'floor' ? { ...state.front, items: state.front.items.filter(n => n !== draft.from) } : state.front,
         frontLure: getFrontLureBonus(),
         staff: state.staff,
         hasFullStaff: hasFullStaff(),

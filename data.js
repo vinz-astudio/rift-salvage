@@ -116,11 +116,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['#d49929', _t('蜂蜜')], ['#7c5442', _t('胡桃')], ['#4a5e78', _t('铁蓝')]
   ].map(([id, name]) => ({ id, name, color: id, cost: 0 }));
   const OUTDOOR_ITEMS = [
-    { id: 'o_menu',    name: _t('立式菜单牌'),   ico: '📋', cost: 350,  lure: 0.08, desc: _t('招客 +8% · 地面摆设') },
-    { id: 'o_sign',    name: _t('招客霓虹立牌'), ico: '🪧', cost: 650,  lure: 0.10, glow: '#42ffea', desc: _t('招客 +10% · 夜间发光') },
+    { id: 'o_postbox', name: _t('荒原邮筒'), pair: 20, ico: '📮', cost: 420, lure: 0.05, desc: _t('招客 +5% · 街边邮筒') },
+    { id: 'o_clock', name: _t('黄铜街钟'), pair: 22, ico: '🕰️', cost: 500, lure: 0.06, desc: _t('招客 +6% · 街边时钟') },
+    { id: 'o_menu', pair: 0,    name: _t('立式菜单牌'),   ico: '📋', cost: 350,  lure: 0.08, desc: _t('招客 +8% · 地面摆设') },
+    { id: 'o_sign', pair: 2,    name: _t('招客霓虹立牌'), ico: '🪧', cost: 650,  lure: 0.10, glow: '#42ffea', desc: _t('招客 +10% · 夜间发光') },
     { id: 'o_lantern', name: _t('铁灯笼立柱'),   ico: '🏮', cost: 500,  lure: 0.06, glow: '#ffb84a', desc: _t('招客 +6% · 暖光照明') },
     { id: 'o_planter', name: _t('废桶苔藓盆栽'), ico: '🪴', cost: 420,  lure: 0.05, desc: _t('招客 +5% · 街边绿植') },
-    { id: 'o_arrow',   name: _t('发光指引路标'), ico: '🚦', cost: 900,  lure: 0.09, glow: '#ff8a5c', desc: _t('招客 +9% · 引导行人') },
+    { id: 'o_arrow', pair: 30,   name: _t('发光指引路标'), ico: '🚦', cost: 900,  lure: 0.09, glow: '#ff8a5c', desc: _t('招客 +9% · 引导行人') },
     { id: 'o_holo',    name: _t('全息招客柱'),   ico: '✨', cost: 2200, lure: 0.14, glow: '#a97bff', desc: _t('招客 +14% · 高阶招徕') }
   ];
 
@@ -160,20 +162,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_iron_booth',    name: _t('铆钉卡座'),     ico: '🛋️', cat: 'table', goldCost: 240,  craftCost: { rust_plate: 3, old_cloth: 2 },   patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#58697a', bonusText: _t('+1 座位 · 耐心-8%耗') },
     { id: 'f_velvet_booth',  name: _t('旧世丝绒卡座'), ico: '👑', cat: 'table', goldCost: 520,  craftCost: { tough_leather: 2, copper_coil: 1 }, patienceBonus: 0.14, speedBonus: 0,  repBonus: 2, color: '#7a3f5c', bonusText: _t('+1 座位 · 耐心-14%耗') },
     { id: 'f_barrel_stove',  name: _t('汽油桶铁灶'),   ico: '🔥', cat: 'stove', methods: ["flame","smoke","boil","solar_roast"], goldCost: 80,   craftCost: { pot_bottom: 1, char_wood: 2 },   patienceBonus: 0,    speedBonus: 0.08, repBonus: 0, color: '#a84d2c', bonusText: _t('直火、烟熏、炖煮、日烤 · 本炉速度 +8%') },
-    { id: 'f_gas_range',     name: _t('双头煤气灶台'), ico: '🍳', cat: 'stove', methods: ["boil","pan_sear","deep_fry","steam","flame"], goldCost: 260,  craftCost: { rust_plate: 2, copper_coil: 1, waste_oil: 1 }, patienceBonus: 0, speedBonus: 0.16, repBonus: 0, color: '#4f6b7a', bonusText: _t('炖煮、煎、炸、蒸、直火 · 本炉速度 +16%') },
-    { id: 'f_reactor_oven',  name: _t('微型聚变炉灶'), ico: '⚛️', cat: 'stove', methods: ["precision_bake","pulse_heat","water_bath","kiln_bake","quantum_cook","steam"], goldCost: 680,  craftCost: { old_battery: 2, scrap_wire: 2, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#39808a', bonusText: _t('烘烤、微波、水浴、窑烤、量子、蒸 · 本炉速度 +25%') },
-    { id: 'f_neon_sign',     name: _t('裂隙霓虹招牌'), ico: '🪧', cat: 'decor', outdoor: true, lure: 0.09, goldCost: 140,  craftCost: { broken_glass: 2, scrap_wire: 1 }, patienceBonus: 0.05, speedBonus: 0,   repBonus: 1, color: '#3ec7cf', bonusText: _t('名声+1 · 耐心-5%耗 · 可放店外(+9%招客)') },
+    { id: 'f_gas_range', pair: 24,     name: _t('双头煤气灶台'), ico: '🍳', cat: 'stove', methods: ["boil","pan_sear","deep_fry","steam","flame"], goldCost: 260,  craftCost: { rust_plate: 2, copper_coil: 1, waste_oil: 1 }, patienceBonus: 0, speedBonus: 0.16, repBonus: 0, color: '#4f6b7a', bonusText: _t('炖煮、煎、炸、蒸、直火 · 本炉速度 +16%') },
+    { id: 'f_reactor_oven', pair: 8,  name: _t('微型聚变炉灶'), ico: '⚛️', cat: 'stove', methods: ["precision_bake","pulse_heat","water_bath","kiln_bake","quantum_cook","steam"], goldCost: 680,  craftCost: { old_battery: 2, scrap_wire: 2, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#39808a', bonusText: _t('烘烤、微波、水浴、窑烤、量子、蒸 · 本炉速度 +25%') },
+    { id: 'f_neon_sign', pair: 10,     name: _t('裂隙霓虹招牌'), ico: '🪧', cat: 'decor', outdoor: true, lure: 0.09, goldCost: 140,  craftCost: { broken_glass: 2, scrap_wire: 1 }, patienceBonus: 0.05, speedBonus: 0,   repBonus: 1, color: '#3ec7cf', bonusText: _t('名声+1 · 耐心-5%耗 · 可放店外(+9%招客)') },
     { id: 'f_shroom_lamp',   name: _t('荧光菌菇落地灯'), ico: '🍄', cat: 'decor', outdoor: true, lure: 0.06, goldCost: 160, craftCost: { deer_mushroom: 2, broken_glass: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#7857c7', bonusText: _t('耐心-7%耗 · 可放店外(+6%招客)') },
     { id: 'f_potted_moss',   name: _t('耐辐射苔藓盆栽'), ico: '🪴', cat: 'decor', outdoor: true, lure: 0.05, goldCost: 120, craftCost: { wet_mud: 2, cracked_bowl: 1 },   patienceBonus: 0.06, speedBonus: 0,    repBonus: 0, color: '#4c8f58', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
-    { id: 'f_rust_cat',      name: _t('机械招财猫'),   ico: '🤖', cat: 'decor', outdoor: true, lure: 0.08, goldCost: 300,  craftCost: { copper_coil: 2, old_battery: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 2, color: '#d49a3a', bonusText: _t('打赏率微升 · 名声+2 · 可放店外(+8%招客)') },
-    { id: 'f_jukebox',       name: _t('废土留声点唱机'), ico: '📻', cat: 'decor', goldCost: 420, craftCost: { guitar_case: 1, scrap_wire: 2, old_battery: 1 }, patienceBonus: 0.12, speedBonus: 0, repBonus: 2, color: '#9c5243', bonusText: _t('耐心-12%耗') },
+    { id: 'f_rust_cat', pair: 12,      name: _t('机械招财猫'),   ico: '🤖', cat: 'decor', outdoor: true, lure: 0.08, goldCost: 300,  craftCost: { copper_coil: 2, old_battery: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 2, color: '#d49a3a', bonusText: _t('打赏率微升 · 名声+2 · 可放店外(+8%招客)') },
+    { id: 'f_jukebox', pair: 26,       name: _t('废土留声点唱机'), ico: '📻', cat: 'decor', goldCost: 420, craftCost: { guitar_case: 1, scrap_wire: 2, old_battery: 1 }, patienceBonus: 0.12, speedBonus: 0, repBonus: 2, color: '#9c5243', bonusText: _t('耐心-12%耗') },
     { id: 'f_water_fountain',name: _t('净水循环喷泉'), ico: '⛲', cat: 'decor', goldCost: 380,  craftCost: { cracked_pot: 1, copper_coil: 1, acid_rain: 1 }, patienceBonus: 0.10, speedBonus: 0, repBonus: 1, color: '#438ea8', bonusText: _t('耐心-10%耗') },
-    { id: 'f_fridge_display',name: _t('蓝光食材展示柜'), ico: '🧊', cat: 'decor', goldCost: 350, craftCost: { broken_glass: 2, old_battery: 1, rust_plate: 1 }, patienceBonus: 0.06, speedBonus: 0.06, repBonus: 1, color: '#589cc7', bonusText: _t('出餐+6% · 耐心-6%耗') },
-    { id: 'f_aquarium',      name: _t('荧光水母生态缸'), ico: '🪼', cat: 'decor', goldCost: 580, craftCost: { broken_glass: 3, acid_jelly: 1, old_battery: 1 }, patienceBonus: 0.14, speedBonus: 0, repBonus: 2, color: '#4b5ec7', bonusText: _t('耐心-14%耗 · 名声+2') },
-    { id: 'f_trophy_shelf',  name: _t('料理奖杯陈列架'), ico: '🏆', cat: 'decor', goldCost: 460, craftCost: { j_wood_plank: 2, porcelain_plate: 2 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 3, color: '#c7973e', bonusText: _t('名声+3') },
-    { id: 'f_holo_menu',     name: _t('全息投影菜单牌'), ico: '📽️', cat: 'decor', outdoor: true, lure: 0.12, goldCost: 490, craftCost: { scrap_wire: 2, old_battery: 2 }, patienceBonus: 0.08, speedBonus: 0.05, repBonus: 2, color: '#4bc7b5', bonusText: _t('出餐+5% · 耐心-8%耗 · 可放店外(+12%招客)') },
+    { id: 'f_fridge_display', pair: 28,name: _t('蓝光食材展示柜'), ico: '🧊', cat: 'decor', goldCost: 350, craftCost: { broken_glass: 2, old_battery: 1, rust_plate: 1 }, patienceBonus: 0.06, speedBonus: 0.06, repBonus: 1, color: '#589cc7', bonusText: _t('出餐+6% · 耐心-6%耗') },
+    { id: 'f_aquarium', pair: 4,      name: _t('荧光水母生态缸'), ico: '🪼', cat: 'decor', goldCost: 580, craftCost: { broken_glass: 3, acid_jelly: 1, old_battery: 1 }, patienceBonus: 0.14, speedBonus: 0, repBonus: 2, color: '#4b5ec7', bonusText: _t('耐心-14%耗 · 名声+2') },
+    { id: 'f_trophy_shelf', pair: 6,  name: _t('料理奖杯陈列架'), ico: '🏆', cat: 'decor', goldCost: 460, craftCost: { j_wood_plank: 2, porcelain_plate: 2 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 3, color: '#c7973e', bonusText: _t('名声+3') },
+    { id: 'f_holo_menu', pair: 14,     name: _t('全息投影菜单牌'), ico: '📽️', cat: 'decor', outdoor: true, lure: 0.12, goldCost: 490, craftCost: { scrap_wire: 2, old_battery: 2 }, patienceBonus: 0.08, speedBonus: 0.05, repBonus: 2, color: '#4bc7b5', bonusText: _t('出餐+5% · 耐心-8%耗 · 可放店外(+12%招客)') },
     { id: 'f_carpet_rug',    name: _t('拼布防尘地毯'), ico: '🧶', cat: 'decor', goldCost: 190,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#8f4754', bonusText: _t('耐心-8%耗') },
-    { id: 'f_counter',       name: _t('收银柜台'),     ico: '🧾', cat: 'counter', required: true, goldCost: 0, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, color: '#9c6b45', bonusText: _t('自带必放家具 · 结账与发薪柜台（不可收回）') }
+    { id: 'f_counter',       name: _t('收银柜台'),     ico: '🧾', cat: 'counter', required: true, goldCost: 0, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, color: '#9c6b45', bonusText: _t('自带必放家具 · 结账与发薪柜台（不可收回）') },
+    { id: 'f_coffee', name: _t('薄荷咖啡机'), pair: 16, ico: '☕', cat: 'decor', goldCost: 320, craftCost: { copper_coil: 1, scrap_wire: 2 }, patienceBonus: .06, speedBonus: 0, repBonus: 1, color: '#68a892', bonusText: _t('名声+1 · 耐心-6%耗') },
+    { id: 'f_cactus', name: _t('日轮仙人掌'), pair: 18, ico: '🌵', cat: 'decor', outdoor: true, lure: .05, goldCost: 150, craftCost: { wet_mud: 2, cracked_bowl: 1 }, patienceBonus: .06, speedBonus: 0, repBonus: 0, color: '#89a552', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') }
   ];
 
   const STAFF_TEMPLATES = [
