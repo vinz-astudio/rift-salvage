@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     openWindow = 'menu'; pageOf.menu = 'price';
-    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, finalizeCurrentStep, lab: () => lab, tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, plateDish, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -81,7 +81,7 @@ normalizeExplore({});
 console.log('Dish price cap passed');
 
 // Stock: every dish pays for its ingredients.
-const { finalizeCurrentStep, lab } = c.game;
+const { runMethod, plateDish, lab, wip } = c.game;
 Object.assign(state, { rep: 100, layout: [{ id: 'f_scrap_table', x: 1, y: 1 }, { id: 'f_scrap_table', x: 3, y: 1 }], vault: { cracked_bowl: 4, rotten_beef: 3 }, guests: [], seats: Array(8).fill(null), events: [] });
 state.dishes = [dish]; state.menu = { 1: { active: true, price: 5 } };
 let cooked = 0;
@@ -98,15 +98,23 @@ assert(state.seats.every(x => !x), 'a recipe without ingredients must not cook')
 renderRestaurantMenu();
 assert(html.includes('请重新研发'));
 // The restaurant used the chosen item while the player was still cooking.
-Object.assign(lab(), { phase: 'step', currentStep: 1, totalSteps: 1, products: [], allMaterialsUsed: [] });
-const draft = () => Object.assign(lab().stepDraft, { main: { source: 'vault', id: 'rotten_beef' }, aux: [], seasonings: [], charVal: 10 });
-draft(); state.vault = { cracked_bowl: 1, rotten_beef: 0 };
-finalizeCurrentStep();
-assert.equal(lab().products.length, 0); assert.equal(lab().allMaterialsUsed.length, 0);
-draft(); state.vault.rotten_beef = 1;
-finalizeCurrentStep();
-assert.equal(lab().allMaterialsUsed.join(), 'rotten_beef'); assert.equal(state.vault.rotten_beef, 0);
-assert.equal(lab().methods.join(), 'flame');
+const pick = (id, n = 1) => wip().pot.push({ ...D.labItem(id, n), raw: true });
+lab().method = 'quick_cure'; pick('rotten_beef'); state.vault = { cracked_bowl: 1, rotten_beef: 0 };
+runMethod();
+assert.equal(wip().pot.length, 0); assert.equal(wip().steps.length, 0);
+state.vault.rotten_beef = 3; pick('rotten_beef', 2); runMethod();
+assert.equal(state.vault.rotten_beef, 1); assert.equal(wip().steps.join(), 'quick_cure'); assert.equal(wip().pot[0].h, 25);
+runMethod(); assert.equal(wip().steps.length, 2, 'each run is a step'); assert.equal(wip().pot[0].h, 50);
+assert.equal(state.vault.rotten_beef, 1, 'food is paid for once');
+// A half-done dish is part of the save. Broken entries are dropped.
+const kept = normalizeExplore({ labDraft: { ...JSON.parse(JSON.stringify(wip())), steps: ['quick_cure', 'nope'], extra: 1, vessel: 'x' } }).labDraft;
+assert.equal(kept.steps.join(), 'quick_cure'); assert.equal(kept.vessel, ''); assert.equal(kept.pot[0].h, 50);
+assert.equal(normalizeExplore({ labDraft: { pot: [{ id: 'gone' }, null], steps: 5 } }).labDraft.pot.length, 0);
+// Food added after the last step goes on the plate raw and is paid for when serving.
+state.dishes = []; pick('rotten_beef'); plateDish();
+const made = state.dishes[0];
+assert.equal(made.materials.rotten_beef, 3); assert.equal(state.vault.rotten_beef, 0); assert.equal(made.methods.join(), 'quick_cure,quick_cure'); assert.equal(made.steps, 2);
+assert.equal(state.menu[made.id].price, D.calcSuggestedPrice(made.edibleStars, 2, false, made.materials)); assert.equal(wip().pot.length, 0);
 assert.equal(c.game.dishMethods({steps:3,utensils:['拼装煮锅','温控烘烤机']}).join(),'boil,boil,precision_bake');
 const gifts = D.UTENSILS.filter(u=>u.gift);
 assert.equal(gifts.length,3);
