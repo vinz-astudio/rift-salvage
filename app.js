@@ -3986,6 +3986,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let awayStaff = { left: [], owed: new Set() }, awayShopped = 0;
   // While the hours away are run, the market and the free gathering go by the hour being run, not by the hour of the return.
   let clockAt = 0;
+  let awayLong = false;   // past the grace: slower pace, slower wear
   const dinerNow = () => clockAt || Date.now();
   function staffQuits(idx, text) {
     state.staff.splice(idx, 1);
@@ -4030,7 +4031,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             emp.stamina = 100; emp.mood = 100;
           }
         }
-        if (emp.onDuty) {
+        if (emp.onDuty && (!awayLong || m % D.AWAY.wear === 0)) {
           if (emp.stamina > 0) emp.stamina = Math.max(0, emp.stamina - 1);
           else if (emp.mood > 0) emp.mood = Math.max(0, emp.mood - 5);
           else emp.loyalty = Math.max(0, emp.loyalty - 1);
@@ -5817,7 +5818,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
     const before = { gold: state.gold, rep: state.rep };
     let served = 0;
-    away = true;
+    away = true; awayLong = long;
     try {
       regainEnergy(counted);
       // Shifts and wages pass along with the guests, so the hours' income can pay the hours' wages.
@@ -5831,7 +5832,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         stepRestaurantTick();
         state.seats.forEach((x, i) => { if (eating[i] && !x) served++; });
       }
-    } finally { away = false; clockAt = 0; }
+    } finally { away = awayLong = false; clockAt = 0; }
     state.seats.forEach(x => { if (x) x.arrived = x.phase !== 'entering'; });
     const staffNews = [...awayStaff.left];
     const owed = [...awayStaff.owed].filter(name => state.staff.some(e => e.name === name));

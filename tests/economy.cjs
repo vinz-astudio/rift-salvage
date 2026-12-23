@@ -42,7 +42,7 @@ assert.equal(s.vault.rotten_beef, 2, 'only what is left of the hour'); s.vault =
 now += 3600e3; s.autoGatherSec = 99; g.tick(); assert.equal(s.vault.rotten_beef, 5); assert(D.gatherLimit(1) < D.gatherLimit(2));
 // Hours away are hours for the market too: free gathering is not stuck at one hour's worth.
 Object.assign(s, { vault: { cracked_bowl: 9 }, staff: [], rep: 60, autoClose: false, seenAt: now, lastStaffMin: 0 }); s.market.gathered = D.gatherLimit(5); s.wasted = 0;
-now += 4 * 3600e3; g.clock(); assert(s.gold > 0, 'earned after the first hour'); assert(s.market.hourIdx === Math.floor(now / 3600e3));
+now += D.AWAY.maxHours * 3600e3; g.clock(); assert(s.gold > 0, 'earned after the first hour'); assert(s.market.hourIdx === Math.floor(now / 3600e3));
 
 // Big steps ask for one deed out of two, so neither fighters nor farmers are stuck. Gold alone is not enough.
 for (const f of D.FLOORS) { if (!f.deed) continue; assert(Object.keys(f.deed).length === 2 || f.deed.items); assert(!f.deed.boss || g.ready); }

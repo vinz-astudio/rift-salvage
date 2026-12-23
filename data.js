@@ -541,8 +541,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
   const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
-  // While the game is closed or in the background: after a short grace the diner earns at half pace, for a few hours at most.
-  const AWAY = { maxHours: 4, rate: .5, grace: 60 };
+  // While the game is closed or in the background: after a short grace the diner runs at a quarter of its pace, for one night at most.
+  // wear: staff on duty tire every so many minutes, so nobody who starts rested quits over a single night away.
+  const AWAY = { maxHours: 8, rate: .25, grace: 60, wear: 3 };
   // Seconds at the stove: one step takes 5, every further step 3 more. Chef level and equipment shorten it, down to 1.
   const cookBase = steps => 2 + 3 * steps;
   function getCookSeconds(steps, speedMult = 1) {

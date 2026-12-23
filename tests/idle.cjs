@@ -25,9 +25,9 @@ g.get('btnModeAR').onclick(); gold = g.state.gold; g.tick(600); const exploring 
 assert(exploring > full * .7 && exploring < full * 1.4, 'exploring earns the same: ' + exploring + ' / ' + full); assert(g.get('awayCard').hidden);
 // Short switch to another app: full pace, no report.
 gold = g.state.gold; g.jump(50); assert(g.state.gold >= gold); assert(g.get('awayCard').hidden);
-// Locked for ten minutes: half pace, one save, silent, reported.
-gold = g.state.gold; const heard = g.sounds, writes = g.writes; g.jump(600); const half = g.state.gold - gold;
-assert(half > full * .25 && half < full * .8, 'half pace: ' + half + ' / ' + full); assert.equal(g.sounds, heard); assert.equal(g.writes, writes + 1);
+// Locked for ten minutes: a quarter of the pace, one save, silent, reported.
+gold = g.state.gold; const heard = g.sounds, writes = g.writes; g.jump(600); const part = g.state.gold - gold;
+assert(part > full * .08 && part < full * .45, 'a quarter of the pace: ' + part + ' / ' + full); assert.equal(g.sounds, heard); assert.equal(g.writes, writes + 1);
 assert.equal(g.get('awayCard').hidden, false); assert(g.get('awayText').innerHTML.includes('10 分钟')); g.get('awayClose').onclick(); assert(g.get('awayCard').hidden);
 // Closed and opened again.
 g.tick(1); const file = g.saved(); now += 3600e3; const again = boot(file);
@@ -39,7 +39,10 @@ const mailed = { ...again.saved(), social: { mail: [{ tab: 'game', title: '🌙 
 assert.equal(boot(mailed).state.social.mail.map(m => m.title).join(), '💡 领悟了菜谱,🌙 夜间维护');
 // Never more than the limit, and quick even then.
 const base = again.saved(), earn = h => { now = base.seenAt + h * 3600e3; const t = performance.now(), x = boot(base); return [x.state.gold - base.gold, performance.now() - t]; };
-const [four] = earn(4), [week, ms] = earn(168); assert(Math.abs(week / four - 1) < .15, 'limit: ' + four + ' / ' + week); assert(ms < 4000, 'catch-up took ' + ms);
+const [four] = earn(4), [night] = earn(8), [week, ms] = earn(168); assert(night > four * 1.5, 'a night counts in full: ' + four + ' / ' + night); assert(Math.abs(week / night - 1) < .15, 'limit: ' + night + ' / ' + week); assert(ms < 4000, 'catch-up took ' + ms);
+// A slow night away wears staff on both shifts no more than four open hours: nobody quits over it.
+now = base.seenAt + 8 * 3600e3; const crew = boot({ ...base, menu: {}, gold: 1e6, lastStaffMin: Math.floor(base.seenAt / 60000), staff: [{ uid: 'w', id: 'w', role: 'waiter', name: 'w', skill: 1, greetBonus: .1, wage: 40, shiftMorning: true, shiftEvening: true, onDuty: true, stamina: 100, mood: 100, loyalty: 100, restStartMin: null }] });
+assert.equal(crew.state.staff.length, 1, 'stays through the night'); assert(crew.state.staff[0].stamina < 100, 'but tires');
 now = base.seenAt - 5000e3; assert.equal(boot(base).state.gold, base.gold, 'a clock set back pays nothing');
 assert.equal(boot({ ...base, seenAt: undefined }).state.gold, base.gold, 'older saves start counting now');
 assert(/state\.seenAt = Date\.now\(\);\s+\/\/ an old file/.test(fs.readFileSync('app.js', 'utf8')), 'imported files earn nothing for their age');
@@ -50,4 +53,4 @@ assert.equal(ups({ seats: 6 }).thrift, 6); assert.equal(ups({}).thrift, 1); asse
 // An exported file from before the change is converted at once too, not only after a reload.
 const guest = boot(); guest.get('importSaveInput').onchange({ target: { files: [JSON.stringify({ state: { ...base, boxes: [[]], upgrades: { chef: 3, seats: 4 } } })] } });
 assert.equal(guest.state.upgrades.thrift, 4); assert.equal(guest.state.upgrades.chef, 3); assert.equal(guest.state.upgrades.seats, undefined);
-console.log('Idle passed: 10 min open', full, 'exploring', exploring, 'locked', half, '| 4 h', four, 'in', Math.round(ms), 'ms');
+console.log('Idle passed: 10 min open', full, 'exploring', exploring, 'locked', part, '| 4 h', four, '| 8 h', night, 'in', Math.round(ms), 'ms');
