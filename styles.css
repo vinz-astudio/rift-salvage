@@ -1490,7 +1490,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .route-card.locked .game-sprite { filter:brightness(.12); opacity:.8; }
 .route-card.locked strong { background:#cfc3b4; padding-inline:14px; font-size:14px; }
 #raidPick { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
-#raidPick button { display:flex; flex-direction:column; align-items:center; gap:1px; min-height:44px; padding:4px 1px 6px; font-size:13px; line-height:1.15; background:#cdb999; }
+#raidPick button { display:flex; flex-direction:column; align-items:center; gap:1px; min-height:44px; padding:4px 1px 6px; font-size:min(13px,calc(3.6 * var(--vw))); line-height:1.15; background:#cdb999; }
 #raidPick i { display:block; width:44px; height:44px; pointer-events:none; } #raidPick .game-sprite { --icon:44px; position:static; transform:none; }
 #raidGrades { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
 #raidGrades button { min-height:44px; padding:4px; font-size:14px; line-height:1.15; background:color-mix(in srgb,var(--gc) 28%,#cdb999); }
@@ -1630,7 +1630,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .ring-intro b { font-size:calc(var(--ring)*.27); line-height:1; font-weight:900; text-shadow:0 0 14px #ff9d3b; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); }
 .ring-intro b { margin-bottom:.08em; }
 .rushing .ring-intro b { font-size:calc(var(--ring)*.125); white-space:nowrap; }
-.ring-intro small { font-size:max(12px,calc(var(--ring)*.055)); font-weight:900; color:#fff5db; }
+.ring-intro small { font-size:max(12px,calc(var(--ring)*.055)); font-weight:900; color:#fff5db; text-wrap:balance; }
 .waiting .cap-hand { opacity:.55; }
 .capture-wrap:has(.waiting) .trigger-pad { filter:saturate(.45) brightness(.72); }
 @keyframes intro-pop { from { transform:scale(1.9); opacity:0; } }

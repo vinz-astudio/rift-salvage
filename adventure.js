@@ -396,7 +396,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
     // Colour: the arc has the colour of one key, wherever it lies. swap: how often it changes on the way. blind: the keys no longer light up.
     { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('变色串味'),
-      how: _t('目标有颜色：蓝色按左击，橙色按右击，紫色都行。按错颜色会受伤。'), tip: _t('蓝色左击，橙色右击'),
+      how: _t('目标有颜色：蓝色按左击，橙色按右击，紫色都行。按错颜色会受伤。'), tip: _t('看颜色选按键'),
       turns: (phase, hits) => hits % 2 === 0, gap: () => [100, 165],
       grades: [{ hp: 7200, par: 70, speed: 1.8, arc: 68, swap: 0 }, { hp: 16000, par: 85, speed: 1.9, arc: 63, swap: .25 }, { hp: 25000, par: 105, speed: 2.05, arc: 60, swap: .4, blind: true }],
       phases: [_t('一阶 · 微辣'), _t('二阶 · 爆香'), _t('三阶 · 五味乱')], shouts: ['', _t('🌶️ 二阶 · 爆香！'), _t('🌈 三阶 · 五味乱！')] }
