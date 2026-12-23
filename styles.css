@@ -377,6 +377,9 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
   border-radius: 999px; padding: 1px 6px; font-weight: 900;
 }
 
+#btnTeleBag { flex-direction:column; gap:0; }
+#teleBagNum { font-size:11px; line-height:1.1; opacity:.8; }
+
 /* Drawer */
 .drawer {
   position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end;
@@ -890,7 +893,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .has-window .win-btn:not(.open), .no-energy { color:#a9a3a0; border-color:#4b4547; }
 .has-window .win-btn:not(.open)::before, .no-energy::before { filter:grayscale(1) brightness(.85); }
 .win-btn.open { color:#ffe2a4; border-color:#df9450; background:#5a3728; box-shadow:inset 0 2px #805033,inset 0 -3px #341d1a; }
-#bagBadge { position:absolute; top:-5px; right:-3px; padding:0 4px; background:#211924; color:#ffd492; border:1px solid #c38450; border-radius:8px; font-size:10px; }
+#bagBadge, #teleBadge { position:absolute; top:-5px; right:-3px; padding:0 4px; background:#211924; color:#ffd492; border:1px solid #c38450; border-radius:8px; font-size:10px; }
 #bagBadge:empty { display:none; }
 .drawer-sheet,.merchant-sheet { border-radius:8px 8px 0 0; }
 .subtab-btn,.craft-btn,.pill-btn,.account-card,.card-row,.cand,.exp-event { border-radius:5px; }

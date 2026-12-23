@@ -100,7 +100,7 @@
           <button class="pill-btn" id="btnRetryCam" style="display:none;" aria-label="开启镜头" title="开启镜头">📷</button>
           <div class="corner-keys" id="arKeys">
             <button class="corner-key win-btn" id="btnBag">收纳<span class="badge-num" id="bagBadge">0</span></button>
-            <button class="corner-key" id="btnTeleBox">传送</button>
+            <button class="corner-key" id="btnTeleBox">传送<span class="badge-num" id="teleBadge">12/12</span></button>
             <button class="corner-key" id="btnReturnCruise">返航</button>
           </div>
         </div>
@@ -128,8 +128,8 @@
         <div class="cruise-dock" id="cruiseDock" hidden>
           <div class="cruise-card">
             <h3>🧭 巡航探索</h3>
-            <p>扫描次元洞、次元旅商与古代遗迹。战利品暂存收纳箱，需消耗能源传送回餐厅；直接返航会清空未传送的收纳箱物资。</p>
-            <div class="cruise-cost" id="cruiseEnergyInfo">⚡ 出发消耗：3 能源</div>
+            <p>扫描次元洞、次元旅商与古代遗迹。战利品暂存收纳箱，用传送能量送回仓库；直接返航会清空未传送的收纳箱物资。传送能量靠制作能量罐或返航恢复。</p>
+            <div class="cruise-cost" id="cruiseEnergyInfo">⚡ 出发消耗：3 出发能量</div>
             <button class="primary-scan-pad" id="btnDepartCruise">🚀 出发巡航</button>
           </div>
         </div>
@@ -169,7 +169,7 @@
           <button class="route-card expedition" id="expedition">
             <span class="game-sprite advfoe" style="--pos:33.3333% 100%" aria-hidden="true"></span>
             <small>AR 巡航</small><b>巡航探索</b><span>扫描次元洞 · 旅商 · 遗迹</span>
-            <span>⚡ 3 能源出发</span><strong id="routeAction">出发</strong>
+            <span>⚡ 3 出发能量</span><strong id="routeAction">出发</strong>
           </button>
           <button id="btnModeAR" hidden><span class="game-sprite" style="--pos:66.6667% 66.6667%" aria-hidden="true"></span>返回巡航扫描</button>
           <p id="missionHint">战败会损失部分普通素材，可用烟雾弹安全撤离。</p>
@@ -216,7 +216,7 @@
             <div class="bag-tools">
               <button class="pill-btn on" id="btnAutoSort">自动整理</button>
               <button class="pill-btn amber" id="btnField">🔧 制作</button>
-              <button class="pill-btn" id="btnTeleBag">传送</button>
+              <button class="pill-btn" id="btnTeleBag">传送 <span id="teleBagNum">12/12</span></button>
               <button class="pill-btn danger" id="btnClearAll">清空</button>
             </div>
             <div class="filter-bar" id="bagFilter"></div>

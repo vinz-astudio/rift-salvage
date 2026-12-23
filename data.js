@@ -596,7 +596,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const TALL = ['f_jukebox', 'f_water_fountain', 'f_fridge_display', 'f_aquarium', 'f_trophy_shelf', 'f_neon_sign', 'f_holo_menu', 'f_carpet_rug'];
   const costTier = gold => gold < 100 ? 0 : gold < 250 ? 1 : gold < 500 ? 2 : 3;
   const SUPPLIES = {
-    energy: { name: _t('能量罐'), ico: '🔋', tier: 1, desc: _t('使用：能源 +5。') },
+    energy: { name: _t('能量罐'), ico: '🔋', tier: 1, desc: _t('使用：传送能量 +5。') },
     booster: { name: _t('信号增幅器'), ico: '📡', tier: 2, desc: _t('使用：接下来 3 次扫描，最高品质的机会加大。') }
   };
   function goodsDef(id) {
