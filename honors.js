@@ -6,9 +6,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const D = global.RIFT_DATA, A = global.RIFT_ADVENTURE;
   const PACE = .72;           // the share of the par time that already earns full speed points in rateBattle (adventure.js)
   const FAN_MAX = 2000, SHOWN = 3;
-  const bossTime = key => { const b = A.BOSSES.find(x => x.key === key); return Math.round(b.par * PACE); };
+  const bossTime = key => { const b = A.BOSSES.find(x => x.key === key); return Math.round(b.grades[2].par * PACE); };   // at hard
   const boss = (key, ico, name) => ({ id: key, ico, tier: 'silver', frame: key, name, low: true, need: bossTime(key), now: f => f.best[key] || 0,
-    how: _t`${bossTime(key)} 秒内击败${A.BOSSES.find(x => x.key === key).name}` });
+    how: _t`${bossTime(key)} 秒内击败困难难度的${A.BOSSES.find(x => x.key === key).name}` });
   const codex = (pct, tier, name, frame) => ({ id: 'codex' + pct, ico: '📖', tier, frame: frame && 'codex' + pct, name, need: f => Math.ceil(f.total * pct / 100), now: f => f.codex, how: _t`图鉴收集到 ${pct}%` });
   const wan = n => n.toLocaleString('en-US');
   const fame = (id, need, tier, name, frame) => ({ id, ico: '⭐', tier, frame: frame && id, name, need, now: f => f.rep, how: _t`名声达到 ${wan(need)}` });
@@ -20,8 +20,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'story', ico: '🏗️', tier: 'gold', frame: 'story', name: _t('店成之日'), need: 1, now: f => +f.story, how: _t('完成餐厅的最后一次扩建') },
     codex(50, 'bronze', _t('半部图鉴'), true), codex(75, 'silver', _t('博闻强识')), codex(90, 'gold', _t('只差几页')), codex(100, 'gold', _t('全部图鉴'), true),
     fame('fame1', 100000, 'silver', _t('名声在外')), fame('fame2', 1000000, 'gold', _t('名声远播'), true),
-    boss('boss', '🔥', _t('巨像克星')), boss('boss2', '🐙', _t('章皇克星')), boss('boss3', '🌺', _t('魔花克星')),
-    { id: 'bosses', frame: 'bosses', name: _t('三首领'), need: 3, now: f => A.BOSSES.filter(b => f.best[b.key] && f.best[b.key] <= bossTime(b.key)).length, how: _t('三位首领的时间全部达标') },
+    boss('boss', '🔥', _t('巨像克星')), boss('boss2', '🐙', _t('章皇克星')), boss('boss3', '🌺', _t('魔花克星')), boss('boss4', '🐾', _t('兽王克星')), boss('boss5', '🌶️', _t('魔坛克星')),
+    { id: 'bosses', frame: 'bosses', name: _t('五首领'), need: 5, now: f => A.BOSSES.filter(b => f.best[b.key] && f.best[b.key] <= bossTime(b.key)).length, how: _t('五位首领困难难度的时间全部达标') },
     fans('fans1', 5, 'silver', _t('小有人气')), fans('fans2', 20, 'gold', _t('门庭若市'), true),
     rave('rave1', 'bronze', _t('狂想·铜'), _t('打败首领')), rave('rave2', 'silver', _t('狂想·银'), _t('达到银档时间')), rave('rave3', 'gold', _t('狂想·金'), _t('达到金档时间'), true)
   ];
@@ -34,20 +34,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ids = l => (Array.isArray(l) ? l : []).filter((id, i, a) => Object.hasOwn(byId, id) && byId[id].event && a.indexOf(id) === i);
   // The week under way: best and sent in seconds, tries used on that day, marks claimed.
   const week = e => { e = plain(e); const n = k => Number.isFinite(e[k]) && e[k] > 0 ? e[k] : 0; return { week: n('week'), best: n('best'), sent: n('sent'), day: n('day'), used: n('used'), got: ids(e.got) }; };
-  // Until v13.39 boss life grew with the licence. The third boss had a third less of it, so its old times would never be beaten
-  // and start again; a medal that was reached under the old times is given first.
-  const OLD_TIMES = { boss: 97, boss2: 117, boss3: 136 };
-  function settle(best, got) {
-    for (const [key, sec] of Object.entries(OLD_TIMES)) if (best[key] && best[key] <= sec) got[key] = got[key] || Date.now();
-    if (A.BOSSES.every(b => best[b.key] && best[b.key] <= OLD_TIMES[b.key])) got.bosses = got.bosses || Date.now();
-    delete best.boss3;
+  // Boss times are those at hard since v13.41, on new rings, so older times start again. A medal reached under the rules of its day
+  // is given first: up to v13.39 life grew with the licence (fixed: missing), in v13.40 there was one grade (fixed: true).
+  const OLD_TIMES = { boss: 97, boss2: 117, boss3: 136 }, ONE_GRADE = { boss: 50, boss2: 61, boss3: 79 };
+  function settle(best, got, times) {
+    for (const [key, sec] of Object.entries(times)) { if (best[key] && best[key] <= sec) got[key] = got[key] || Date.now(); }
+    if (Object.entries(times).every(([key, sec]) => best[key] && best[key] <= sec)) got.bosses = got.bosses || Date.now();
+    for (const key of Object.keys(best)) delete best[key];
   }
   function normalize(h) {
     h = plain(h);
     const nums = (o, ok) => Object.fromEntries(Object.entries(plain(o)).filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0));
     const got = nums(h.got, k => Object.hasOwn(byId, k)), best = nums(h.best, k => A.BOSSES.some(b => b.key === k));
-    if (!h.fixed) settle(best, got);
-    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, fixed: true, best, times: nums(h.times, k => byId[k]?.event), event: week(h.event), past: plain(h.past).week > 0 ? { week: +h.past.week, asked: !!h.past.asked } : null,
+    if (h.fixed !== 2) settle(best, got, h.fixed ? ONE_GRADE : OLD_TIMES);
+    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, fixed: 2, best, times: nums(h.times, k => byId[k]?.event), event: week(h.event), past: plain(h.past).week > 0 ? { week: +h.past.week, asked: !!h.past.asked } : null,
       given: ids(h.given), engraved: (Array.isArray(h.engraved) ? h.engraved : []).filter(x => x && Number.isInteger(x.week) && [1, 2, 3].includes(x.place)).slice(-30),
       frame: got[h.frame] && byId[h.frame].frame ? h.frame : '', show: (Array.isArray(h.show) ? h.show : []).filter((id, i, l) => got[id] && byId[id].tier && l.indexOf(id) === i).slice(0, SHOWN) };
   }
@@ -105,7 +105,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   const RING = {
     '': ['#8a7263', '#3a2a2c'], story: ['#f2ae55', '#7a3f1c', 'gear', 8, '#f2ae55'], codex50: ['#57d8dc', '#1f5a66', 'dot', 12, '#e8ffff'], codex100: ['#6fe3d2', '#1b4b63', 'star', 8, '#ffe58a'],
-    fame2: ['#ffd86b', '#7b5410', 'leaf', 10, '#ffd86b'], boss: ['#ff8a4c', '#6e1e28', 'spike', 8, '#ff7046'], boss2: ['#a77be0', '#3b2468', 'wave', 7, '#5fd0c6'], boss3: ['#7ccf6b', '#2a5a35', 'petal', 9, '#f08bd0'],
+    fame2: ['#ffd86b', '#7b5410', 'leaf', 10, '#ffd86b'], boss: ['#ff8a4c', '#6e1e28', 'spike', 8, '#ff7046'], boss2: ['#a77be0', '#3b2468', 'wave', 7, '#5fd0c6'], boss3: ['#7ccf6b', '#2a5a35', 'petal', 9, '#f08bd0'], boss4: ['#e8746a', '#5c1f22', 'spike', 6, '#fff0d2'], boss5: ['#f2c14e', '#6b3a1a', 'dot', 9, '#e8583e'],
     bosses: ['#e8505b', '#5a1420', 'crown', 6, '#ffd86b'], fans2: ['#ff9fb2', '#7a2c47', 'heart', 8, '#ff6f91'], rave3: ['#c58bff', '#3b2468', 'bolt', 8, '#ffe066']
   };
   const METAL = { gold: ['#ffd86b', '#a5701a'], silver: ['#dfe7f1', '#76859a'], bronze: ['#e0955e', '#7c4322'] };

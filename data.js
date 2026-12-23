@@ -4,7 +4,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- One measure for everything that is played on the ring, on a cruise and in the hub.
   // How hard a press is = how long the pointer stays on the arc: windowMs(). grade() turns it into 1 (easy) to 10.
   // Order at the same level: gather < search < fish < fights < locks < chests < bosses. Rare materials climb the same scale.
-  // Nothing is harder to press than the second boss, and ordinary fights stay below the first. tests/adventure.cjs checks all of it.
+  // Ordinary fights stay below every boss, finds below the last phase of a boss at normal. tests/adventure.cjs checks all of it.
   // accel: how much each hit speeds the pointer up. widen: degrees the arc grows with each hit in a row.
   // Rarity: grey, green, blue, purple, gold, red. Players see it as I to VI in that colour, never by another name.
   const TIERS = [
@@ -80,8 +80,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The floor is the main line: the first steps take minutes, later ones half a day, the last ones two to six days of income,
   // about a month in all, with skills and factory halls, at two hours of play and two absences of four hours a day. tests/economy.cjs holds the measure.
   // `deed`: what else a big step asks for. Either half will do, so both explorers and farmers can go on.
-  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,30000],[7,5,100000],[8,5,300000,{ explore: 2, farm: 2 }],[8,6,650000],[9,6,1250000,{ boss: 'boss', farm: 3 }],
-    [9,7,3000000],[10,7,7000000,{ boss: 'boss2', farm: 4 }],[10,8,10000000],[11,8,14000000,{ boss: 'boss3', farm: 5 }],[12,8,18000000],[12,9,24000000,{ items: 200 }]]
+  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,30000],[7,5,100000],[8,5,300000,{ explore: 2, farm: 2 }],[8,6,650000],[9,6,1250000,{ boss: 'boss', grade: 0, farm: 3 }],
+    [9,7,3000000],[10,7,7000000,{ boss: 'boss2', grade: 1, farm: 4 }],[10,8,10000000],[11,8,14000000,{ boss: 'boss3', grade: 2, farm: 5 }],[12,8,18000000],[12,9,24000000,{ items: 200 }]]
     .map(([cols, rows, cost, deed]) => ({ cols, rows, cost, deed }));
 
   // Wall looks are bought once. Decorations are bought one by one. None of them changes income.

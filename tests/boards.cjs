@@ -9,7 +9,7 @@ vm.runInContext('Date.now = () => wall()', c);
 const server = { ranks: {}, shops: {}, blocked: [] }, list = () => Object.values(server.ranks);
 const say = (name, f) => async (...a) => { calls.push(name); if (fails) throw new Error('offline'); return f(...a); };
 c.window.RiftCloud = { user: { uid }, social: { shop: say('shop', async id => server.shops[id] || null), inbox: async () => [], notices: async () => [] }, ranks: {
-  put: say('put', row => { if (row) server.ranks[row.uid] = JSON.parse(JSON.stringify({ ...row, ...Object.fromEntries(['codex', 'fame', 'fans', 'boss'].map(k => [k + 'At', now])) })); else delete server.ranks[uid]; }),
+  put: say('put', row => { if (row) server.ranks[row.uid] = JSON.parse(JSON.stringify({ ...row, ...Object.fromEntries(['codex', 'fame', 'fans', 'bossh'].map(k => [k + 'At', now])) })); else delete server.ranks[uid]; }),
   top: say('top', (k, low, n) => list().filter(r => r[k]).sort((a, b) => low ? a[k] - b[k] : b[k] - a[k]).slice(0, n)), of: say('of', ids => list().filter(r => ids.includes(r.uid))),
   above: say('above', (k, low, v) => list().filter(r => low ? r[k] < v : r[k] > v).length), eventPut: async () => {}, blocked: say('blocked', () => server.blocked) } };
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
@@ -25,14 +25,14 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
   // The rules know the size of the codex and the fastest boss times. A new entry in the game changes the number there too, and the rules go out first.
   const rules = fs.readFileSync('firestore.rules', 'utf8');
   assert(rules.includes(`scoreOk('codex', 1, ${total})`), 'firestore.rules needs the codex total ' + total);
-  for (const [k, v] of Object.entries(B.LEAST)) if (k !== 'score') { assert(rules.includes(`scoreOk('${k}', ${v}, 3600)`), k); assert(v < H.bossTime(k) / 2); }
+  for (const [k, v] of Object.entries(B.LEAST)) if (k !== 'score') { assert(rules.includes(`scoreOk('${k}', ${v}, 3600)`), k); assert(v < H.bossTime(k.replace(/h$/, '')) / 2); }
   const cloud = fs.readFileSync('cloud-sync.js', 'utf8'); for (const k of B.KEYS) { assert(cloud.match(/SCORES = \[(.*?)\]/)[1].includes(`'${k}'`), k); assert(rules.includes(`'${k}', '${k}At'`), k); }
 
   // Before the main line ends nothing is sent.
   await boards.rest(); assert.deepEqual(calls, []);
   s.floor = D.FLOORS.length - 1; s.rep = 5000.7; G.save(); synced = false; await boards.rest(); assert.deepEqual(calls, []); synced = true;   // nor while it is open which save counts
   await boards.rest(); assert.deepEqual(calls, ['put']); let mine = server.ranks[uid];
-  assert.equal(mine.fame, 5000); assert(mine.codex > 0); assert(!('fans' in mine) && !('boss' in mine), 'no score, no line'); assert.equal(mine.code, T.codeOf(uid));
+  assert.equal(mine.fame, 5000); assert(mine.codex > 0); assert(!('fans' in mine) && !('bossh' in mine), 'no score, no line'); assert.equal(mine.code, T.codeOf(uid));
   now += 1700000; await boards.rest(); assert.equal(calls.length, 1); now += 200000; await boards.rest(); assert.equal(calls.length, 2, 'every half hour at most');
 
   // Friends first. Equal scores: the earlier one is ahead. Our own line is always the one of now.
@@ -44,8 +44,8 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
   html = await see('codex', false); assert(html.includes(`<b>${total}</b>`), 'never more than there is'); 
   html = await see('fame', true); assert.equal(names(html).length, 4);
 
-  // Bosses: the fastest first, impossible times are not shown.
-  other('b1', { boss: 70, bossAt: 1 }); other('b2', { boss: 65.5, bossAt: 1 }); other('b3', { boss: 3, bossAt: 1 }); H.bossWon(s, 'boss', 68.04);
+  // Bosses: the fastest first, impossible times are not shown, nor those from before the grades (b4).
+  other('b1', { bossh: 70, bosshAt: 1 }); other('b2', { bossh: 65.5, bosshAt: 1 }); other('b3', { bossh: 3, bosshAt: 1 }); other('b4', { boss: 20, bossAt: 1 }); H.bossWon(s, 'boss', 68.04);
   html = await see('boss', true, 'boss'); assert.deepEqual(names(html), ['1:店 b2', '2:废土店长', '3:店 b1']); assert(html.includes('再快 2.5 秒追上第 1 名'));
 
   // Outside the first 50 the server counts the place.

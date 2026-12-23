@@ -9,7 +9,7 @@ const found = new Map(), errors = [], seenScreens = new Set();
 fs.mkdirSync(out, { recursive: true });
 // The battle and AR cards are private to app.js. The copy served to this check hands them out; the game file stays as it is.
 const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, get t() { return activeTarget; }, set hold(v) { capHoldUntil = v; }, set angle(v) { capAngle = v; }, set combo(v) { capCombo = v; }, set travel(v) { capTravel = v; }, set mode(v) { mode = v; }, set holes(v) { riftHoles = v; },
-  rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, catchItem, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
+  rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, placeArc, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, catchItem, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
 
 // Meant to be so: the numbers of empty plots slide sideways; a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened.
 const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|^\d+ <#slots-\d+> @/;
@@ -69,7 +69,7 @@ async function part(browser, size, name, run) {
       s.adv.bxp = 3000; const all = Object.keys(T); s.adv.skills = ['start1', 'low3', 'charge100', 'side4', 'combo5'].map((on, i) => ({ on, ids: i === 3 ? ['overcharge'] : all.filter((id, j) => id !== 'overcharge' && j % 5 === i) }));
       s.adv.skillPresets = [1, 2, 3, 4, 5, 6, 7, 8].map(no => ({ no, skills: s.adv.skills.map(k => ({ on: k.on, ids: no === 8 ? [...k.ids] : k.ids.slice(0, 1) })) }));
       s.adv.equip = Object.fromEntries(D.EQUIP_SLOTS.map(sl => [sl.id, Object.values(D.EQUIP_ITEMS).filter(e => e.slot === sl.id).sort((p, q) => q.name.length - p.name.length)[0].id])); s.adv.presets = [1, 2, 3, 4, 5, 6, 7, 8].map(no => ({ no, equip: no === 8 ? { ...s.adv.equip } : { head: 'scrap_helm' } }));
-      for (const k of ['boss_3', 'boss2_3', 'boss3_3']) s.bestTimes[k] = 12.3;
+      for (const b of RIFT_ADVENTURE.BOSSES) for (const g of [0, 1, 2]) s.bestTimes[RIFT_ADVENTURE.bossKey(b.key, g)] = 112.3;
       G.save(); G.hud();
     });
     await run({ page, wait, js, tap, look, scan, w, h });
@@ -88,7 +88,7 @@ const PARTS = {
     for (const t of await js(() => [...document.querySelectorAll('[data-mtab2]')].map(b => b.dataset.mtab2))) { await tap(`[data-mtab2=${t}]`); await scan('mail-' + t, '#socialBody'); }
     await tap('#closeSocial'); await tap('#btnFriends'); await scan('friends', '#socialBody'); await tap('#closeSocial');
     // The card in its three states: some marks claimed, some waiting, some far off.
-    await js(() => { const G = window.RIFT_GAME, s = G.state, H = window.RIFT_HONORS; s.floor = G.D.FLOORS.length - 1; s.rep = 684200; G.save(); for (const k of ['boss', 'boss2']) H.bossWon(s, k, 3, 80); H.bossWon(s, 'boss3', 3, 178.4); for (const id of ['story', 'codex50', 'fame1', 'boss']) H.claim(s, id, G.codexBook(true));
+    await js(() => { const G = window.RIFT_GAME, s = G.state, H = window.RIFT_HONORS; s.floor = G.D.FLOORS.length - 1; s.rep = 684200; G.save(); for (const k of ['boss', 'boss2']) H.bossWon(s, k, 70); H.bossWon(s, 'boss3', 118.4); for (const k of ['boss4', 'boss5']) H.bossWon(s, k, 99.9); for (const id of ['story', 'codex50', 'fame1', 'boss']) H.claim(s, id, G.codexBook(true));
       s.social.friends = [{ uid: 'uid-long', code: 'CATS2345', name: document.documentElement.lang.startsWith('en') ? 'Wasteland Grandmothers' : '外婆秘制废土深海大满汉全席餐厅老板娘二号', rep: 1234567, look: 15, badge: { frame: 'codex100', medals: ['codex100', 'boss3', 'fans2'] } }]; G.save(); window.RIFT_SOCIAL._test.openCard(); });
     await look('dock-card'); await tap('#btnCard'); await scan('card', '#socialBody'); await tap('#rankTabBoard'); await scan('board-friends', '#socialBody'); await tap('[data-rall="1"]'); for (const b of ['codex', 'fame', 'boss', 'fans']) { await tap(`[data-board=${b}]`); await scan('board-' + b, '#socialBody'); } await tap('#rankTabEvent'); await js(() => { const E = window.RIFT_EVENTS, s = window.RIFT_GAME.state; E.finish(s, E.record(s).week, 80.4); }); await tap('#rankTabEvent'); await scan('event', '#socialBody'); await tap('#closeSocial'); await tap('#btnFriends'); await scan('friends-faces', '#socialBody'); await tap('#closeSocial');
     await tap('#btnStroll', 1500); await look('visit');
@@ -150,8 +150,8 @@ const PARTS = {
   },
   async explore({ tap, scan, js, look, wait }) {
     await tap('#btnModeMap', 400); await look('missions');
-    for (const i of [0, 1, 2]) { await tap(`[data-raid="${i}"]`); await scan('raid-' + i, '#missions'); }
-    await js(() => { const s = RIFT_GAME.state; for (const k of Object.keys(s.bestTimes)) delete s.bestTimes[k]; }); for (const i of [0, 1, 2]) { await tap(`[data-raid="${i}"]`); await look('raid-locked-' + i); }
+    for (const i of [0, 1, 2, 3, 4]) { await tap(`[data-raid="${i}"]`); await scan('raid-' + i, '#missions'); }
+    await js(() => { const s = RIFT_GAME.state; for (const k of Object.keys(s.bestTimes)) delete s.bestTimes[k]; }); for (const i of [0, 1, 2, 3, 4]) { await tap(`[data-raid="${i}"]`); await tap(`[data-grade="${1 + i % 2}"]`); await look('raid-locked-' + i); }
     for (const [key, box, pages] of [['btnTrip', 'tabTrip', ['trip:stats', 'trip:gear', 'trip:store']], ['btnCamp', 'tabSkills', ['skills:tree', 'skills:slots']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); if (p === 'skills:slots') { await tap('[data-slotpick="0"]'); await scan('slots-pick', '#' + box); await js(() => { RIFT_GAME.state.adv.bxp = 0; }); await tap('[data-page="skills:slots"]'); await scan('slots-lv1', '#' + box); } if (p === 'skills:tree') for (const b of [0, 1, 2, 3]) { await tap(`[data-branch="${b}"]`); for (const id of await js(() => [...document.querySelectorAll('[data-node]')].map(x => x.dataset.node))) { await tap(`[data-node="${id}"]`, 60); await look('tree-' + id); } } } } await tap('#btnProbTable'); await scan('licence', '#tabExplore'); await tap('#btnProbTable');
   },
   async bag({ tap, scan, js, look, wait }) {
@@ -198,7 +198,7 @@ const PARTS = {
   async ring({ tap, js, look, wait }) {
     await tap('#btnModeMap', 400);
     const names = await js(() => Object.keys(RIFT_ADVENTURE.SKILLS)), long = await js(() => Object.entries(RIFT_ADVENTURE.SKILLS).sort((a, b) => b[1].name.length - a[1].name.length).slice(0, 5).map(x => x[0]));
-    for (const i of [0, 1, 2]) {
+    for (const i of [0, 1, 2, 3, 4]) {
       await js(() => { RIFT_GAME.state.adv.sta = 100; RIFT_GAME.state.adv.staAt = Date.now(); }); await tap(`[data-raid="${i}"]`); const n = 'boss' + (i + 1);
       await js(() => __open(() => document.getElementById('raid').click())); await look(n + '-ready');
       await js(() => { __UI.t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); window.__keys = ['triggerPad', 'rightPad'].map(id => document.getElementById(id).innerHTML); __open(() => __UI.beginRush(__UI.t, false)); }); await look(n + '-rush-ready');
@@ -208,13 +208,16 @@ const PARTS = {
       const press = (o) => js(o => { const u = __UI, t = u.t, b = t.battle; u.hold = 0; t.rush = null; t.breakNow = false; document.querySelectorAll('.hit-pop').forEach(p => p.remove()); document.getElementById('ringBanner').hidden = true;
         if (o.hp) b.hp = Math.round(b.max * o.hp); u.combo = o.combo ?? 0; b.combo = o.combo ?? 0; b.comboL = b.comboR = o.lr ?? 0; b.charge = o.charge ?? 0; b.guard = o.guard ?? 0; b.parry = o.parry ?? 0; b.lives = 3; t.arcZone = o.zone || 'left';
         for (const k of ['burn', 'open', 'wide', 'slow', 'fever', 'vuln', 'sureCrit', 'lock', 'zap', 'steam', 'stew', 'boost', 'last']) b[k] = o.states ? 12 : 0; b.mark = o.states ? 'shock' : null;
-        const real = b.press; b.press = (...a) => { const r = real.apply(b, a); return Object.assign(r, { crit: !!o.crit, fired: o.fired || [], all: !!o.all, chargeFull: !!o.full, chargeFired: !!o.fire, reacts: o.reacts || [] }); }; const hurt = b.hurt; if (o.dealt) b.hurt = () => { b.dealt = o.dealt; };
+        const real = b.press; if (t.boss?.play === 'colour') t.arcZone = 'purple'; b.press = (...a) => { const r = real.apply(b, a); return Object.assign(r, { crit: !!o.crit, fired: o.fired || [], all: !!o.all, chargeFull: !!o.full, chargeFired: !!o.fire, reacts: o.reacts || [] }); }; const hurt = b.hurt; if (o.dealt) b.hurt = () => { b.dealt = o.dealt; };
         u.angle = o.angle ?? 0; b.alternating = o.alt ? 2 : 0; b.lastRight = true; u.judgeBattle(o.hit !== false, !!o.sharp, false); b.press = real; b.hurt = hurt; }, o);
       for (const a of [0, 45, 90, 135, 180, 225, 270, 315]) { await press({ angle: a, crit: true, combo: 98, lr: 99, dealt: 12345, zone: 'purple', hp: .99 }); await look(`${n}-crit-${a}`); }
       for (const zone of ['left', 'right', 'purple']) { await press({ combo: 0, zone, hp: 1 }); await look(`${n}-zone-${zone}`); await press({ combo: 122, lr: 122, zone, hp: 1, sharp: true, dealt: 999 }); await look(`${n}-combo-${zone}`); }
       await press({ hit: false }); await look(n + '-miss'); await press({ hit: false, guard: 9 }); await look(n + '-guard'); await press({ hit: false, parry: 2, dealt: 999 }); await look(n + '-parry');
       if (!i) for (const s of names) { await press({ combo: 9, lr: 9, fired: [s], sharp: true, dealt: 1234 }); await look('skill-' + s); }
       if (!i) for (const k of await js(() => Object.keys(RIFT_ADVENTURE.REACTIONS))) { await press({ combo: 9, lr: 9, fired: long.slice(0, 3), reacts: [k], dealt: 1234 }); await look('react-' + k.replace('+', '-')); }
+      // The boss's own game: its words, its marks, the fake arc.
+      for (const zone of ['left', 'right']) { await js(z => { const t = __UI.t; t.arcZone = z; t.battle.spore = 3; if (t.boss.twin) { t.fake = null; for (let k = 0; k < 60 && !t.fake; k++) __UI.placeArc(); } __UI.paintScore(); __UI.paintRing(); }, zone); await look(`${n}-play-${zone}`); }
+      for (const note of ['bare', 'mend', 'spore', 'counter', 'clash']) { await js(note => { const A = RIFT_ADVENTURE, real = A.foePress; A.foePress = (...a) => Object.assign(real(...a), { note }); __UI.hold = 0; __UI.t.battle.lives = 3; __UI.judgeBattle(note === 'bare' || note === 'mend', false, false); A.foePress = real; }, note); await look(`${n}-note-${note}`); }
       await press({ combo: 9, lr: 9, fired: long, all: true, dealt: 1234 }); await look(n + '-all');
       await press({ combo: 9, lr: 9, fired: long.slice(0, 2), alt: true, sharp: true, dealt: 1234 }); await look(n + '-skills-2');
       await press({ combo: 9, lr: 9, fired: long, full: true, alt: true, states: true, guard: 9, dealt: 12345 }); await look(n + '-full-charge');

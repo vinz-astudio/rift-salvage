@@ -1449,7 +1449,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 
 /* Field terminals and the greenhouse share the diner's painted controls. */
 .field-scroll .game-sprite.advfoe { background-image:url('./art/advfoes.png'); background-size:400% 200%; }
-.game-sprite.bosses,.field-scroll .game-sprite.bosses,.exp-icon .game-sprite.bosses { background-image:url('./art/bosses.webp'); background-size:200% 100%; }
+.game-sprite.bosses,.field-scroll .game-sprite.bosses,.exp-icon .game-sprite.bosses { background-image:url('./art/bosses.webp'); background-size:400% 100%; }
 .field-scroll .game-sprite.prop,.ring-center .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 
 .mission-view,.farm-view {
@@ -1482,13 +1482,22 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 }
 #missions .raid[data-boss="boss2"] { background:radial-gradient(circle at 82% 62%,#b9f5e6 0 19%,#3f9fa3 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#17324a,#276d80); border-color:#6ad6d0; }
 #missions .raid[data-boss="boss3"] { background:radial-gradient(circle at 82% 62%,#f0c6ff 0 19%,#9050b5 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#321a4d,#6b2f78); border-color:#d08cf0; }
-#missions .raid { min-height:max(192px,24 * var(--vh)); }
+#missions .raid[data-boss="boss4"] { background:radial-gradient(circle at 82% 62%,#ffd2b0 0 19%,#d8583f 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#4a1518,#8f2f2a); border-color:#ff8f73; }
+#missions .raid[data-boss="boss5"] { background:radial-gradient(circle at 82% 62%,#fff0b0 0 19%,#d99a35 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#4b2a12,#8a5a20); border-color:#ffcf54; }
+#missions .raid { min-height:max(216px,27 * var(--vh)); }
 .route-card.raid span:not(.game-sprite) { max-width:62%; }   /* the words end where the boss begins */
-.route-card.raid .bosses { transform:none; --icon:min(48 * var(--vw),225px); right:-2%; bottom:-3%; }
+.route-card.raid .game-sprite { transform:none; --icon:min(42 * var(--vw),205px); right:-2%; bottom:-3%; }
 .route-card.locked .game-sprite { filter:brightness(.12); opacity:.8; }
 .route-card.locked strong { background:#cfc3b4; padding-inline:14px; font-size:14px; }
-#raidPick { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-#raidPick button { min-height:44px; padding:4px; font-size:14px; line-height:1.15; background:#cdb999; }
+#raidPick { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+#raidPick button { display:flex; flex-direction:column; align-items:center; gap:1px; min-height:44px; padding:4px 1px 6px; font-size:13px; line-height:1.15; background:#cdb999; }
+#raidPick i { display:block; width:44px; height:44px; pointer-events:none; } #raidPick .game-sprite { --icon:44px; position:static; transform:none; }
+#raidGrades { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+#raidGrades button { min-height:44px; padding:4px; font-size:14px; line-height:1.15; background:color-mix(in srgb,var(--gc) 28%,#cdb999); }
+#raidGrades button[aria-pressed="true"] { background:var(--gc); border-color:#fff3d8; }
+.route-card.raid #raidNote { line-height:1.35; max-width:59%; } .route-card.raid #raidNote em { display:block; width:max-content; max-width:100%; margin-bottom:3px; padding:1px 8px; border-radius:99px; background:#fff3d8; color:#4a2620; font-style:normal; font-weight:900; text-shadow:none; }
+.grade-tag { display:table; margin:0 auto 6px; padding:2px 12px; border-radius:99px; background:#2b1a22; color:var(--gc); font-weight:900; }
+.grade-time { display:inline-block; color:var(--gc); } .stat-line:has(.grade-time) { align-items:flex-start; } .stat-line b:has(.grade-time) { text-align:right; }
 #raidPick button[aria-pressed="true"] { background:#ffd477; border-color:#ea964e; }
 #missions .expedition {
   background:radial-gradient(circle at 82% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#173939,#346766);
@@ -1532,6 +1541,20 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena-scene[data-boss="boss3"] { background:radial-gradient(ellipse at 50% 56%,#dff0b0,#6f9a5a 28%,#46395f 58%,#1b1628 86%); }
 .arena-scene[data-boss="boss3"][data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffc6e4,#b8478e 36%,#3c2059 64%,#1b1628 88%); }
 .arena-scene[data-boss="boss3"][data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#c9fbff,#7a3fd0 38%,#24104a 68%,#120c1e 88%); }
+.arena-scene[data-boss="boss4"] { background:radial-gradient(ellipse at 50% 56%,#ffe0b8,#d0694a 30%,#5a2430 60%,#1b1220 88%); }
+.arena-scene[data-boss="boss4"][data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffc27a,#c23b2c 38%,#4a1626 66%,#190f1c 88%); }
+.arena-scene[data-boss="boss4"][data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#ff8a7a,#9a1226 44%,#2c0a18 88%); }
+.arena-scene[data-boss="boss5"] { background:radial-gradient(ellipse at 50% 56%,#fff2c0,#c99a4a 30%,#4f3a5a 60%,#181526 88%); }
+.arena-scene[data-boss="boss5"][data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffd9a0,#d8692f 36%,#54284a 64%,#181526 88%); }
+.arena-scene[data-boss="boss5"][data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#fff,#e0559a 26%,#4fa0b8 50%,#2a1c4a 74%,#120e1e 90%); }
+/* Each boss changes the ring in its own way. */
+.play-counter #capTrack { stroke:#6b2230; }   /* everything outside the arc bites */
+.play-wild #capTrack { stroke:#2c4a5c; transition:stroke .15s; } .play-wild.surge #capTrack { stroke:#2f93a8; } .play-wild.slack #capTrack { stroke:#2a2c48; }
+.armored #capArc { stroke:#8f9daa; } .armored #capArcCandy { stroke:#3d4752; stroke-opacity:.5; }   /* plates: only the bright centre gives way */
+.arc-flash { animation:arc-flash .3s ease-out; } @keyframes arc-flash { from { stroke-opacity:1; } }
+.foe-icon-pill.is-grade { border-color:var(--gc); color:var(--gc); }
+#arenaFoe.foe-dodge { animation:foe-dodge .24s ease-out; } @keyframes foe-dodge { 45% { transform:translateX(34px) skewX(-10deg); } }
+@media (prefers-reduced-motion:reduce) { #arenaFoe.foe-dodge,.arc-flash { animation:none; } }
 .foe-corners { position:absolute; top:6px; left:8px; right:8px; z-index:4; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; pointer-events:none; }
 .foe-corner { display:flex; flex-direction:column; align-items:flex-start; gap:4px; flex:none; max-width:66%; }
 .foe-corner.right { align-items:flex-end; flex:0 1 auto; min-width:0; max-width:46%; }
