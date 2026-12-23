@@ -1349,7 +1349,7 @@ window.RIFT_EN = {
   "<div class=\"scan-hint\">信号消散了……点下方 SCAN 重新扫描</div>": "<div class=\"scan-hint\">Signal faded... tap SCAN below to rescan</div>",
   "捕获失稳，信号逃逸": "Capture unstable, signal escaped",
   "⚡ 暴击！\n连击 ×2": "⚡ Crit!\nCombo ×2",
-  "⚡ 暴击！\n+2★": "⚡ Crit!\n+2★",
+  "⚡ 暴击！进度 +2": "⚡ Crit! Progress +2",
   "已放入收纳箱": "Stored in box",
   " 份放不下": " didn't fit",
   "收纳箱满了，请先整理后放入，或放弃素材": "Storage box is full! Organize it or discard items",
