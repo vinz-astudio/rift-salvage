@@ -9,7 +9,7 @@ const found = new Map(), errors = [], seenScreens = new Set();
 fs.mkdirSync(out, { recursive: true });
 // The battle and AR cards are private to app.js. The copy served to this check hands them out; the game file stays as it is.
 const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, get t() { return activeTarget; }, set hold(v) { capHoldUntil = v; }, set angle(v) { capAngle = v; }, set combo(v) { capCombo = v; }, set travel(v) { capTravel = v; }, set mode(v) { mode = v; }, set holes(v) { riftHoles = v; },
-  rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, startBurst, get burst() { return burstTap; }, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
+  rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, catchItem, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
 
 // Meant to be so: a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened.
 const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol/;
@@ -65,6 +65,7 @@ async function part(browser, size, name, run) {
       s.adv.free = 500; s.adv.gold = 12345;
       const T = RIFT_ADVENTURE.TREE; s.adv.tree = Object.fromEntries(Object.keys(T).map(k => [k, 3]));
       s.adv.bxp = 3000; const all = Object.keys(T); s.adv.skills = ['start1', 'low3', 'charge100', 'side4', 'combo5'].map((on, i) => ({ on, ids: i === 3 ? ['overcharge'] : all.filter((id, j) => id !== 'overcharge' && j % 5 === i) }));
+      s.adv.skillPresets = [1, 2, 3, 4, 5, 6, 7, 8].map(no => ({ no, skills: s.adv.skills.map(k => ({ on: k.on, ids: no === 8 ? [...k.ids] : k.ids.slice(0, 1) })) }));
       s.adv.equip = Object.fromEntries(D.EQUIP_SLOTS.map(sl => [sl.id, Object.values(D.EQUIP_ITEMS).filter(e => e.slot === sl.id).sort((p, q) => q.name.length - p.name.length)[0].id])); s.adv.presets = [1, 2, 3, 4, 5, 6, 7, 8].map(no => ({ no, equip: no === 8 ? { ...s.adv.equip } : { head: 'scrap_helm' } }));
       for (const k of ['boss_3', 'boss2_3', 'boss3_3']) s.bestTimes[k] = 12.3;
       G.save(); G.hud();
@@ -155,15 +156,15 @@ const PARTS = {
     const D = 'RIFT_DATA';
     for (const type of ['merchant', 'ruin', 'rift']) { await js(t => { const h = { id: 'x', portalType: t, color: '#f5b841', cat: 'season', charged: true, level: 5, tierInfo: RIFT_DATA.TIERS[4] }; __UI.holes = [h]; __UI.renderHoleReadout(h, 12.3); }, type); await look('ar-lock-' + type); }
     for (let i = 0; i < 6; i++) { await js(i => { const m = RIFT_DATA.MERCHANT_TYPES[i]; if (m) __UI.showMerchantPrompt({ level: 5, color: '#fff', tierInfo: RIFT_DATA.TIERS[4], merchantTarget: { merchantType: m, merchantLv: 5 } }); }, i); await look('ar-merchant-' + i); }
-    for (let i = 0; i < await js(() => __UI.threats.length); i++) { await js(i => { RIFT_GAME.state.ambush = { level: 5, enemy: i, elite: true }; __UI.showAmbush(); }, i); await look('ambush-' + i); await tap('#fight'); await look('ambush-ring-' + i); await js(() => { __UI.angle = 90; __UI.judgeCaptureTap(__UI.t && 90); }); await look('ambush-hit-' + i); await js(() => __UI.winAmbush(__UI.t)); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('ambush-won-' + i); await js(() => __UI.restoreExploration()); }
-    await js(() => __UI.startChest(5, RIFT_DATA.TIERS[5])); await look('chest-ring');
+    for (let i = 0; i < await js(() => __UI.threats.length); i++) { await js(i => { RIFT_GAME.state.ambush = { level: 5, enemy: i, elite: true }; __UI.showAmbush(); }, i); await look('ambush-' + i); await tap('#fight'); await look('ambush-ring-' + i); await js(() => { __UI.angle = 90; __UI.judgeCaptureTap(__UI.t && 90); }); await look('ambush-hit-' + i); await js(() => { __UI.beginRush(__UI.t, true); for (let i = 0; i < 11; i++) __UI.rushPress(__UI.t); __UI.rush(10); }); await look('ambush-rush-' + i); await js(() => __UI.winAmbush(__UI.t, 12)); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('ambush-won-' + i); await js(() => __UI.restoreExploration()); }
+    await js(() => __UI.startChest(5, RIFT_DATA.TIERS[5])); await look('chest-ring'); await js(() => { __UI.beginRush(__UI.t, true); for (let i = 0; i < 11; i++) __UI.rushPress(__UI.t); __UI.rush(10); }); await look('chest-rush');
     await js(() => { const r = Math.random; let n = 0; Math.random = () => n++ ? .01 : .9; __UI.winChest(__UI.t); Math.random = r; }); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('chest-won'); await js(() => __UI.restoreExploration());
     const ids = await js(() => { const I = RIFT_DATA.ITEMS, k = Object.keys(I); return [k.sort((a, b) => I[b].name.length - I[a].name.length)[0], k.sort((a, b) => I[b].shape.length - I[a].shape.length)[0], k.find(x => I[x].tier === 5)]; });
     for (const [i, id] of ids.entries()) {
       await js(id => { const def = RIFT_DATA.ITEMS[id]; __UI.startCapture({ isMerchant: false, level: 5, itemId: id, tier: def.tier, def, tInfo: RIFT_DATA.TIERS[def.tier] }); }, id); await look('catch-' + i);
       for (const pace of [400, 1200, 2400]) { await js(t => { __UI.travel = t; __UI.paintPace(); }, pace); await look('catch-pace-' + pace); }
       await js(() => { const r = Math.random; Math.random = () => .01; __UI.angle = 0; for (const a of [0, 45, 90, 135, 180, 225, 270, 315]) { __UI.hold = 0; __UI.judgeCaptureTap(a); } Math.random = r; }); await look('catch-crit-' + i);
-      await js(() => { __UI.travel = 0; __UI.startBurst(__UI.t); }); await look('burst-' + i); await js(() => { for (let i = 0; i < 45; i++) __UI.burst(); }); await look('burst-taps-' + i);
+      await js(() => { __UI.travel = 0; __UI.beginRush(__UI.t, true); __UI.rush(10); }); await look('rush-' + i); await js(() => { for (let i = 0; i < 45; i++) __UI.rushPress(__UI.t); __UI.rush(200); }); await look('rush-taps-' + i);
       await js(() => __UI.onCaptureSuccess({ ...__UI.t, quantity: 135 })); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('caught-' + i); await js(() => __UI.restoreExploration());
     }
   },

@@ -1,20 +1,39 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
 // Single Source of Truth for Wasteland Rift Bistro (v5)
 (function (global) {
+  // ---- One measure for everything that is played on the ring, on a cruise and in the hub.
+  // How hard a press is = how long the pointer stays on the arc: windowMs(). grade() turns it into 1 (easy) to 10.
+  // Order at the same level: gather < search < fish < fights < locks < chests < bosses. Rare materials climb the same scale.
+  // Nothing is harder to press than the second boss, and ordinary fights stay below the first. tests/adventure.cjs checks all of it.
+  // accel: how much each hit speeds the pointer up. widen: degrees the arc grows with each hit in a row.
   const TIERS = [
-    { id: 0, name: _t('废土级'), color: '#9daab8', tag: 'N', hits: 2, arcDeg: 78, speed: 1.4 },
-    { id: 1, name: _t('精良级'), color: '#57d8dc', tag: 'R', hits: 3, arcDeg: 58, speed: 1.8 },
-    { id: 2, name: _t('异变珍品'), color: '#659aff', tag: 'SR', hits: 4, arcDeg: 44, speed: 2.2 },
-    { id: 3, name: _t('旧世遗珍'), color: '#ffb648', tag: 'SSR', hits: 5, arcDeg: 34, speed: 2.55 },
-    { id: 4, name: _t('赤曜遗珍'), color: '#ff5757', tag: _t('红'), hits: 5, arcDeg: 32, speed: 2.6 },
-    { id: 5, name: _t('紫极奇珍'), color: '#c080ff', tag: _t('紫'), hits: 6, arcDeg: 30, speed: 2.7 },
-  ];
+    { id: 0, name: _t('废土级'), color: '#9daab8', tag: 'N', hits: 2, arcDeg: 84, speed: 1.30 },
+    { id: 1, name: _t('精良级'), color: '#57d8dc', tag: 'R', hits: 3, arcDeg: 76, speed: 1.41 },
+    { id: 2, name: _t('异变珍品'), color: '#659aff', tag: 'SR', hits: 4, arcDeg: 66, speed: 1.50 },
+    { id: 3, name: _t('旧世遗珍'), color: '#ffb648', tag: 'SSR', hits: 5, arcDeg: 60, speed: 1.63 },
+    { id: 4, name: _t('赤曜遗珍'), color: '#ff5757', tag: _t('红'), hits: 5, arcDeg: 55, speed: 1.74 },
+    { id: 5, name: _t('紫极奇珍'), color: '#c080ff', tag: _t('紫'), hits: 6, arcDeg: 51, speed: 1.81 },
+  ].map(t => ({ ...t, accel: .05, widen: 1 }));
 
-  // Rings of ordinary fights by level: attacks on a cruise and beasts. accel: how much each hit speeds the pointer up.
-  // Every one is easier than the first boss at any moment. TIERS above stays the measure for catching materials.
+  // Ordinary fights by level: attacks on a cruise, beasts and ruins. hp: life of a common foe. par: seconds for a good time.
+  // hits: after this many the pointer is at its top speed.
   const ENCOUNTERS = [
-    [_t('入门'), 88, 1.10], [_t('普通'), 85, 1.16], [_t('进阶'), 82, 1.22], [_t('困难'), 79, 1.28], [_t('凶险'), 76, 1.34]
-  ].map(([name, arcDeg, speed], i) => ({ ...TIERS[i + 1], name, arcDeg, speed, accel: .03 }));
+    [_t('入门'), 88, 1.20, 260, 9], [_t('普通'), 84, 1.25, 420, 11.5], [_t('进阶'), 80, 1.31, 700, 14], [_t('困难'), 76, 1.375, 1050, 17], [_t('凶险'), 72, 1.44, 1450, 20]
+  ].map(([name, arcDeg, speed, hp, par], i) => ({ ...TIERS[i + 1], name, arcDeg, speed, hp, par, hits: 5, accel: .02, widen: 4 }));
+
+  // Finding things: ring at level 1, stamina, items found, explore experience. Each level makes the ring harder and the finds better.
+  const JOBS = {
+    gather:   { hits: 2, arcDeg: 128, speed: 1.35, cost: 6, items: 2, xp: 5 },
+    search:   { hits: 3, arcDeg: 118, speed: 1.42, cost: 5, items: 2, xp: 6 },
+    fish:     { hits: 3, arcDeg: 110, speed: 1.52, cost: 6, items: 2, xp: 6 },
+    pickLock: { hits: 4, arcDeg: 88,  speed: 1.40, cost: 7, items: 3, xp: 8 }
+  };
+  const atLevel = (ring, lv) => ({ ...ring, accel: .05, widen: 0, arcDeg: ring.arcDeg * (1 - .04 * (lv - 1)), speed: ring.speed * (1 + .05 * (lv - 1)) });
+  const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);
+  // A chest is the same lock with a narrower gap. Above level 2 it takes one more turn.
+  const chestRing = (lv = 1) => { const r = jobRing('pickLock', lv); return { ...r, hits: lv > 2 ? 5 : 4, arcDeg: r.arcDeg * .72, widen: 1 }; };
+  const windowMs = (ring, k = 0) => ring.arcDeg / (ring.speed * (1 + k * (ring.accel || 0)) * 115) * 1000;
+  const grade = ms => Math.max(1, Math.min(10, Math.round((820 - ms) / 62)));
 
   const BOX_TELEPORT_COST = 4;
 
@@ -1004,7 +1023,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ordersPerDay: 3, payBackDays: 30, dayShift: 8 * 3600000 };
 
   global.RIFT_DATA = {
-    TIERS, ENCOUNTERS, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL, AUTO_BUY,

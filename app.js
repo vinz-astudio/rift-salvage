@@ -219,6 +219,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const furnitureIcon = f => f?.id === 'f_counter' ? '<span aria-hidden="true" style="font-size:28px;line-height:1;">🧾</span>' : artIcon(D.FURNITURE.indexOf(f), true);
   const threats = [
+    // Ring, life and rewards: the same beasts as in the hub (FOES, MIMIC in adventure.js). Here: what they take from the box.
     { name: _t('裂齿兽'), icon: artIcon(0), kind: _t('怪物'), loss: 2, cat: 'meat', loot: _t('肉类'), goldLoss: _t('被咬伤，医药费'), itemLoss: _t('叼走了') },
     { name: _t('噬粮蜂群'), icon: artIcon(1), kind: _t('生物'), loss: 3, cat: 'plant', loot: _t('菌植'), goldLoss: _t('被蜇伤，医药费'), itemLoss: _t('吃掉了') },
     { name: _t('荒原劫匪'), icon: artIcon(2), kind: _t('敌人'), gold: 25, cat: 'sea', loot: _t('掠来的水产'), goldLoss: _t('被抢走'), itemLoss: _t('抢走了') },
@@ -494,14 +495,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const rewards = level===5 ? D.TOP_AMBUSH : D.getExploreLevelDef(level+1);
     return { rewards, difficulty: D.ENCOUNTERS[level - 1] };
   }
+  const threatFoe = enemy => { const A = window.RIFT_ADVENTURE; return A.FOES[enemy] && enemy < 3 ? A.FOES[enemy] : A.MIMIC; };
+  // An attack is the same fight as in a ruin: two keys, skills, gear, hearts and the item belt.
+  function fightAmbush() {
+    const { enemy, level } = state.ambush, ring = window.RIFT_ADVENTURE.ringFor(threatFoe(enemy), level);
+    startCapture({ enemy: threats[enemy], rewards: ambushProfile(level).rewards, tInfo: ring, battle: adventure.fighter(ring.hp), arena: true });
+  }
 
-  function winAmbush(target) {
-    const pace = capturePace();
+  function winAmbush(target, taps = 0) {
+    const A = window.RIFT_ADVENTURE, b = target.battle, lv = state.ambush.level;
     const elapsedSec = Math.max(.1, (Date.now() - (target.startedAt || Date.now())) / 1000);
-    const lv = state.ambush.level;
-    const rating = window.RIFT_ADVENTURE?.rateBattle?.({ elapsedSec, maxCombo: capMaxCombo, hits: target.tInfo.hits, boss: false, level: lv, misses: capMissed ? 1 : 0 }) || { grade: 'A', mult: 1 };
-    const xp = Math.max(2, Math.round((10 + lv * 2) * rating.mult));
-    const dropCount = Math.max(1, Math.round((pace === 'fast' ? 3 : 2) * rating.mult));
+    const rating = A.rateBattle({ elapsedSec, maxCombo: b.maxCombo, hits: b.hits, level: lv, misses: b.misses, par: target.tInfo.par });
+    const pays = A.fightXp(lv), xp = Math.max(2, Math.round(pays.explore * rating.mult));
+    const dropCount = Math.max(1, Math.round(A.FIGHT_LOOT * rating.mult)) + A.tapBonus(taps);
     const picked = new Set();
     const drops = [];
     let overflowed = false;
@@ -512,14 +518,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!pool.length) pool = itemsByTier[tier];
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
-      const qty = pace === 'fast' ? 2 : 1;
+      const qty = 1;
       const result = addLoot(id, qty);
       if (result.overflowed) overflowed = true;
       markDiscoveredItem(id);
       drops.push({ id, tier, qty, result });
     }
     const goldGain = Math.round((10 + lv * 8) * rating.mult);
-    const bxpGain = Math.max(1, Math.round((8 + lv * 5) * rating.mult));
+    const bxpGain = Math.max(1, Math.round(pays.battle * rating.mult));
     state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp += xp;
     if (state.adv) state.adv.bxp = (state.adv.bxp || 0) + bxpGain;
@@ -529,7 +535,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (isNewRecord) bt[foeKey] = elapsedSec;
     drops.sort((a, b) => b.tier - a.tier);
     cue('loot');
-    finishAmbush(_t('🏆 击退 ') + target.enemy.name + _t` · 评级 ${rating.grade}` + ` · ⏱️ ${elapsedSec.toFixed(1)}s` + (isNewRecord ? ' ✨ NEW RECORD' : '') + _t(' · 经验 +') + xp + _t(' · 金币 +') + goldGain + (pace === 'fast' ? _t(' · 极速') : ''), true);
+    finishAmbush(_t('🏆 击退 ') + target.enemy.name + _t` · 评级 ${rating.grade}` + ` · ⏱️ ${elapsedSec.toFixed(1)}s` + (isNewRecord ? ' ✨ NEW RECORD' : '') + _t(' · 经验 +') + xp + _t(' · 金币 +') + goldGain, true);
     const card = $('stageBox').firstElementChild;
     for (const d of drops) {
       const item = D.ITEMS[d.id];
@@ -553,21 +559,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     setScanPadVisible(false);
     const loss = fleeCost(enemy);
     const defeat = D.getDefeatLoss(event.level, state.rep);
-    const { rewards, difficulty } = ambushProfile(event.level);
+    const { rewards, difficulty } = ambushProfile(event.level), ring = window.RIFT_ADVENTURE.ringFor(threatFoe(event.enemy), event.level);
     const odds = rewards.probs.map((p,i) => i >= 3 && p ? ['','','',_t('金'),_t('红'),_t('紫')][i] + ' ' + p + '%' : '').filter(Boolean).join(' · ');
     $('stageBox').innerHTML = _t`
       <div class="exp-event">
         <div class="exp-alert">⚠ 遭遇袭击 · Lv.${event.level}</div>
         <div class="exp-icon ${event.elite ? 'apex' : ''}">${enemy.icon}</div>
         <strong>${enemy.kind}「${enemy.name}」正在袭击你！</strong>
-        <div>击退获得多份战利品（2–3种），极速击退每种 ×2 · 探索经验 +${10 + event.level * 2}<br>${odds}</div>
-        <div style="color:${difficulty.color}">${difficulty.name}难度 · 命中 ${difficulty.hits} 次 · 失误 3 次落败</div>
+        <div>战利品 2–7 份 · 品质高一级 · 连点再加<br>${odds}</div>
+        <div style="color:${difficulty.color}">${adventure.hardness(ring)} · 生命 ${ring.hp} · 装备和技能都有效</div>
         <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 仅限收纳箱内的金币（最多 ${defeat.gold}）或 ${defeat.items} 份灰、青、蓝素材</div>
         <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
     $('fight').onclick = () => {
       if (mode !== 'ambush' || event !== state.ambush) return;
-      startCapture({ enemy, rewards, tInfo: difficulty });
+      fightAmbush();
     };
     $('flee').onclick = () => {
       if (mode !== 'ambush' || event !== state.ambush) return;
@@ -642,7 +648,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('stageBox').innerHTML = _t('<div class="scan-hint">对准环境，点击下方「🔭 扫描」探测裂隙</div>');
   }
   function specialScan(level) {
-    if (state.exploreLv < 3 || state.ambush || ['burst','capture'].includes(mode) || settleStaging()) return;
+    if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
     const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) { toast(_t('金币不足，Lv.') + level + _t(' 探索需要 ') + cost + _t(' 金币')); return; }
     if (state.feeAgreed === todayKey()) { runScan(level); toast(_t('花费 ') + cost + _t(' 金币')); return; }
@@ -1299,7 +1305,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   function runScan(level = state.exploreLv) {
-    if (['burst','capture'].includes(mode) || state.ambush) return;
+    if (mode === 'capture' || state.ambush) return;
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
     if (settleStaging()) return;
     const lvDef = D.getExploreLevelDef(level);
@@ -1536,18 +1542,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   function startChest(level, dispTInfo) {
-    const chestTInfo = {
-      ...(dispTInfo || D.TIERS[1]),
-      name: _t`Lv.${level} 宝箱`,
-      arcDeg: Math.max(16, 26 - level * 2),
-      speed: Math.max(0.55, 0.72 + level * 0.08),
-      hits: Math.min(5, 2 + Math.ceil(level / 2)),
-      color: dispTInfo?.color || '#f0a84b'
-    };
+    const chestTInfo = { ...(dispTInfo || D.TIERS[1]), name: _t`Lv.${level} 宝箱`, ...D.chestRing(level), color: dispTInfo?.color || '#f0a84b' };
     startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
-  function winChest(target) {
+  function winChest(target, taps = 0) {
     if (Math.random() < 0.25) {
       state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
       saveState();
@@ -1558,7 +1557,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       toast(_t('⚠ 竟然是裂隙宝箱怪！'));
       return;
     }
-    const pace = capturePace();
+    const pace = capturePace(), extra = window.RIFT_ADVENTURE.tapBonus(taps);
     const matCount = 2 + Math.min(2, Math.floor(target.level / 2));
     const picked = new Set();
     const drops = [];
@@ -1569,7 +1568,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!pool.length) pool = itemsByTier[tier];
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
-      const qty = 2 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0);
+      const qty = 1 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0);
       const res = addLoot(id, qty);
       if (res.overflowed) overflowed = true;
       markDiscoveredItem(id);
@@ -1645,7 +1644,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (hole.portalType === 'ruin' || hole.kind === 'ruin') {
       mode = 'idle';
       setMainMode('hub');
-      adventure.startRuinRoute?.();
+      adventure.startRuinRoute?.(hole.level);
     } else if (hole.kind === 'ambush') {
       state.ambush = { level: hole.level, enemy: Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3 };
       saveState();
@@ -1778,18 +1777,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return `M ${cx + r * Math.cos(s)} ${cy + r * Math.sin(s)} A ${r} ${r} 0 ${spanDeg > 180 ? 1 : 0} 1 ${cx + r * Math.cos(e)} ${cy + r * Math.sin(e)}`;
   }
 
-  let capHoldUntil = 0, capGuard = 0;
+  let capHoldUntil = 0;
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
   // The field weapon widens the arc in every fight: AR ambushes and map battles.
-  const weaponArc = () => activeTarget.enemy ? 1 + (state.gear?.weapon || 0) * .05 : 1;
+  const weaponArc = () => activeTarget.battle ? 1 + (state.gear?.weapon || 0) * .05 : 1;
   function captureSpan() {
     const b = activeTarget.battle;
-    if (activeTarget.job) return activeTarget.tInfo.arcDeg;
     if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
-    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * 4) * b.arc() * weaponArc());
-    if (activeTarget.enemy) return Math.min(92, (activeTarget.tInfo.arcDeg + capCombo * 4) * weaponArc());
-    if (activeTarget.isChest) return Math.min(34, activeTarget.tInfo.arcDeg + capCombo * 1.5);
-    return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * 4);
+    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
+    return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
   function capturePace() {
@@ -1799,8 +1795,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const PACE = { fast: [_t('⚡ 极速 · 额外数量'), '#98ffae'], normal: [_t('普通数量'), '#ffe7b8'], slow: [_t('迟缓 · 最低数量'), '#ff9d8a'] };
   function paintPace() {
     const el = $('capPaceTxt');
-    if (activeTarget.boss) {
-      const alert = capTravel >= 360;
+    if (activeTarget.battle) {                                              // fights are rated at the end, only finds go by laps
+      const alert = activeTarget.boss && capTravel >= 360;
       el.textContent = alert ? _t('当心！下圈受击') : _t('破防蓄力 ') + Math.floor(activeTarget.battle.charge || 0) + '%';
       el.style.color = alert ? '#ff9986' : '#ffdf84';
       return;
@@ -1950,11 +1946,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
         + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
     } else $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
-    const guard = b ? b.guard : capGuard;
+    const guard = b?.guard || 0;
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
   }
-  let burstTap=null;
   // One frame loop owns the timer, including when a drawer pauses a rush.
   function beginRush(target, finish) {
     const duration = finish ? 1800 : 2200;
@@ -1986,12 +1981,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else $('capHitsTxt').textContent = '×' + r.taps;
     cue('hit'); impact(r.taps % 4 === 0 ? 55 : 34, r.taps % 4 === 0);
   }
+  // Rolled once per catch: the goal line shows it before the tapping is over.
+  const baseOf = target => target.base ??= captureQuantity(target.def);
+  const tapWorth = target => target.def && perfect ? baseOf(target) : 1;
   // What the taps have earned so far and the next step. Taps from earlier rushes of the same fight count too.
   function rushGoal(target) {
-    if (target.boss) return target.rush.taps >= 6 ? _t('回复就绪') : target.rush.taps + '/6';
+    if (!target.rush.finish) return target.rush.taps >= 6 ? _t('回复就绪') : target.rush.taps + '/6';
     const { TAP_STEPS, tapBonus } = window.RIFT_ADVENTURE, taps = (target.taps || 0) + target.rush.taps;
     const won = tapBonus(taps), next = TAP_STEPS[won];
-    return [won && _t`奖励 +${won}`, next && taps + '/' + next].filter(Boolean).join(' · ');
+    return [won && _t`奖励 +${won * tapWorth(target)}`, next && taps + '/' + next].filter(Boolean).join(' · ');
+  }
+  // Every won ring ends here, after the same rapid taps.
+  function finishRing(target) {
+    const taps = target.taps || 0;
+    if (target.finish) return target.finish(true, capturePace(), taps);
+    if (target.battle) return winAmbush(target, taps);
+    if (target.isChest) return winChest(target, taps);
+    catchItem(target, taps);
   }
   function tickRush(target, elapsed) {
     const r = target.rush;
@@ -2005,7 +2011,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (r.left > 0) return;
     target.taps = (target.taps || 0) + r.taps;
     target.rush = null;
-    if (r.finish || !target.battle.hp) return target.finish(true, capturePace(), target.taps);
+    if (r.finish || !target.battle.hp) return finishRing(target);
     if (r.taps >= 6) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
     $('captureRing').classList.remove('rushing');
     $('triggerPad').innerHTML = attackLabel(false);
@@ -2013,7 +2019,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintScore(); paintRing(); paintPace();
   }
   function pressCapture(right = false) {
-    if(mode==='burst') return burstTap?.();
     if (mode !== 'capture' || capHoldUntil) return;
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
@@ -2055,14 +2060,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
     capTravel = 0; capLaps = 0; capMissed = false;
-    capGuard = target.enemy && !target.battle ? D.armorGuard(state.gear?.armor || 0) : 0;   // map battles count the armour in battle()
     const t = target.tInfo;
 
     captureStage().innerHTML = `
       ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div><div class="arena-vfx" id="arenaVfx"></div></div>` : ''}
       <div class="capture-wrap ${target.arena ? 'arena' : ''}" style="--rc:${t.color}">
         <div class="cap-stats">
-          <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.enemy ? _t('迎战 · ') + target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : _t`${t.name}素材 · ${target.def.shape.length} 格`}</span>
+          <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : _t`${t.name}素材 · ${target.def.shape.length} 格`}</span>
           <span class="cap-stars" id="capHitsTxt"></span>
         </div>
         ${target.battle ? '<div class="skill-row" id="capSkills"></div>' : ''}
@@ -2080,7 +2084,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>
-          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.enemy ? '<span class="exp-icon '+(!target.battle&&state.ambush?.elite?'apex':'')+'">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
             <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
@@ -2089,7 +2093,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
         ${target.arena ? '<div class="arena-keys">' : ''}
-        <button class="trigger-pad" id="triggerPad" ${target.arena ? '' : `style="--rc:${t.color}"`}>${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.enemy ? _t('反击！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
+        <button class="trigger-pad" id="triggerPad" ${target.arena ? '' : `style="--rc:${t.color}"`}>${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
         ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button></div><div class="combat-belt" id="combatBelt"></div>' : ''}
       </div>
     `;
@@ -2115,7 +2119,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (res.fledSafe && activeTarget.finish) {
             toast(_t('安全撤离，未损失任何战利品！'));
             activeTarget.finish(false, 'normal', activeTarget.taps || 0, true);
-          }
+          } else if (res.fledSafe) finishAmbush(_t('安全撤离，没有损失'));
         };
       });
     }
@@ -2150,7 +2154,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           capHoldUntil = 0; lastLaps = 0;
           const b = activeTarget.battle;
           const cleared = b ? b.hp <= 0 : capHits >= t.hits;
-          if ((cleared && (target.job || (target.arena && !target.boss))) ||
+          if ((cleared && !target.boss) ||
               (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
             beginRush(target, cleared);
@@ -2158,12 +2162,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             return;
           }
           if (cleared) {
-            if (activeTarget.finish) return activeTarget.finish(true, capturePace(), activeTarget.taps || 0);
-            if (activeTarget.enemy) winAmbush(activeTarget);
-            else if (activeTarget.isChest) winChest(activeTarget);
-            else if(perfect) startBurst(activeTarget);
-            else onCaptureSuccess(activeTarget);
-            return;
+            return finishRing(target);
           }
           if (b ? b.lives <= 0 : capStab <= 0) {
             if (activeTarget.finish) return activeTarget.finish(false);
@@ -2183,7 +2182,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       // Never fast-forward across a target after a stalled frame or a suspended tab.
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
-      const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * target.boss.accel : 1 + Math.min(capHits, t.hits - 1) * (t.accel ?? .14);
+      const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * target.boss.accel : 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
       const tide = target.boss ? 1 + target.boss.tide * Math.sin(target.clock * 2.6) : 1;
       const turn = t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115 * dt;
@@ -2226,7 +2225,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         badge.className = 'crit-flash';
         badge.style.left = rp.left + '%';
         badge.style.top = rp.top + '%';
-        badge.textContent = activeTarget.enemy ? _t('⚡ 暴击！\n连击 ×2') : _t('⚡ 暴击！\n+2★');
+        badge.textContent = _t('⚡ 暴击！\n+2★');
         $('captureRing')?.appendChild(badge);
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([55, 22, 85], true);
@@ -2236,8 +2235,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else {
       capMissed = true;
       capCombo = 0;
-      if (capGuard > 0) { capGuard--; toast(_t('护甲挡住了这次失误')); }      // the field armour takes the miss
-      else capStab = Math.max(0, capStab - 34);
+      capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([60, 30, 60], true);
     }
     paintPace(); paintScore();
@@ -2323,7 +2321,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   window.addEventListener('keydown', e => {
-    if ((e.code === 'Space' || (activeTarget?.arena && ['KeyF','KeyJ'].includes(e.code))) && (mode === 'capture' || mode === 'burst') && (activeTarget?.finish ? ['map','hub'].includes(mainMode) : mainMode === 'ar') && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(e.code === 'KeyJ'); }
+    if ((e.code === 'Space' || (activeTarget?.arena && ['KeyF','KeyJ'].includes(e.code))) && mode === 'capture' && (activeTarget?.finish ? ['map','hub'].includes(mainMode) : mainMode === 'ar') && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(e.code === 'KeyJ'); }
   });
 
   // ---- Grid Collision & Stacking ----
@@ -2434,41 +2432,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function captureQuantity(def) {
     return paceQty(capturePace(), def.cat==='junk' ? 1 : def.isSeasoning ? 2 : 3);
   }
-  function startBurst(target) {
-    mode='burst';
-    const base=captureQuantity(target.def), end=performance.now()+3000;
-    let taps=0;
-    const pad=$('triggerPad'), ring=$('captureRing');
-    // Keep the button and iOS switch in place, including their existing press handlers.
-    pad.classList.add('burst-active');
-    pad.textContent=_t('连续点击！');
-    ring.innerHTML=_t('<div class="burst-meter"><span>完美命中 · 连点下方</span><strong id="burstTotal"></strong><span id="burstTime"></span></div>');
-    const quantity=()=>base*Math.max(1,taps);
-    function paint(){
-      $('burstTotal').textContent=taps ? taps+' × '+base+' = '+quantity() : _t('保底 ')+base+_t(' 份');
-    }
-    burstTap=()=>{
-      if(performance.now()>=end || activeTarget!==target) return;
-      taps++;
-      paint();
-      cue('hit'); impact(12);
-    };
-    paint();
-    function frame(){
-      if(mode!=='burst'||activeTarget!==target)return;
-      const left=end-performance.now();
-      if(left>0){
-        $('burstTime').textContent=(Math.ceil(left/100)/10).toFixed(1)+_t(' 秒');
-        capRaf=requestAnimationFrame(frame);
-        return;
-      }
-      burstTap=null;
-      const evolved=target.def.tier<5 && taps>0 && Math.random()<1-Math.pow(.96,taps);
-      const itemId=target.itemId+(evolved?'__up':'');
-      const def=D.ITEMS[itemId];
-      onCaptureSuccess({...target,itemId,def,tier:def.tier,tInfo:D.TIERS[def.tier],quantity:quantity()});
-    }
-    frame();
+  // A caught material: each tap step adds one, or the whole amount again when every press was precise.
+  // Only a precise catch can turn into the next tier, 4 % per tap up to the last step.
+  function catchItem(target, taps) {
+    const { TAP_STEPS, tapBonus } = window.RIFT_ADVENTURE, quantity = baseOf(target) + tapBonus(taps) * tapWorth(target);
+    const evolved = perfect && target.def.tier < 5 && taps > 0 && Math.random() < 1 - Math.pow(.96, Math.min(taps, TAP_STEPS.at(-1)));
+    const itemId = target.itemId + (evolved ? '__up' : ''), def = D.ITEMS[itemId];
+    onCaptureSuccess({ ...target, itemId, def, tier: def.tier, tInfo: D.TIERS[def.tier], quantity });
   }
   function onCaptureSuccess(target) {
     const def = target.def, t = target.tInfo;
@@ -4885,7 +4855,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <thead><tr><th>等级</th>${[_t('灰'),_t('青'),_t('蓝'),_t('金'),_t('红'),_t('紫')].map((name,i) => `<th style="color:${D.TIERS[i].color}">${name}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv-1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。共鸣保底金色，只选一洞。普通选洞 20% 宝箱，连续五次未遇下次必遇，15% 故事。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从最高占比档扣除。模拟侦测不加成。单位为 %。普通选洞时判定遇袭。每次在两圈内命中亮色核心，全部完美即可连点 3 秒，份数为连点次数 × 基础数量，没点也保留基础数量。结束时按每次 4% 的累计机会判定进化，最多升一级，数量保留。紫色最稀有。击退时按高一级的洞概率掉落两份战利品，极速击退掉落三份。五级击退概率为金 42%、红 23%、紫 8%。迎战难度取可掉落的最高品质。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
+      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。共鸣保底金色，只选一洞。普通选洞 20% 宝箱，连续五次未遇下次必遇，15% 故事。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从最高占比档扣除。模拟侦测不加成。单位为 %。普通选洞时判定遇袭。抓到后连点 4、8、12 下，各多得 1 份。每次都在两圈内按中亮色核心，就是完美：每一档改为多得一整份基础数量，并按每下 4% 的累计机会进化，最多升一级。遇袭就是一场战斗，难度看等级，装备和技能都有效。击退后按高一级的洞概率掉落 2 至 5 份战利品，看评级。五级击退概率为金 42%、红 23%、紫 8%。落败会损失金币，或收纳箱里的灰、青、蓝素材。</p>
     `;
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -5682,7 +5652,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 100}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
-      if (['capture', 'burst'].includes(mode)) { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
+      if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
       startCapture({ ...target, stage: 'advStage', finish(won, pace, taps = 0, fledSafe = false) {
         cancelAnimationFrame(capRaf);
@@ -6406,7 +6376,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.cruiseActive = false;
     state.teleEnergy = MAX_TELE;
     state.ambush = null;
-    burstTap = null;
     restoreExploration();
     saveState(); updateHUD();
     setMainMode('rest');
@@ -6870,7 +6839,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The question waits for the end of a fight.
   function askWhichSave() {
     if (!pendingCloudConflict || leaving) return;
-    if (['capture', 'burst'].includes(mode) || adventure.busy()) { setTimeout(askWhichSave, 3000); return; }
+    if (mode === 'capture' || adventure.busy()) { setTimeout(askWhichSave, 3000); return; }
     openAccountModal('account');
   }
   function queueSync() {

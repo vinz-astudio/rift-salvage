@@ -1012,12 +1012,6 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .signal-odds div+div{border-left:1px solid #ffffff33}
 .signal-odds small{margin:0;font-size:11px;color:#acdeda}
 .stage-box:has(.signal-preview){margin-top:auto;margin-bottom:4px;pointer-events:none}
-.trigger-pad.burst-active,.tap-pad:has(.burst-active){transform:scale(1.035,1.2);transform-origin:center}
-.tap-pad>.trigger-pad.burst-active{transform:none}
-.trigger-pad.burst-active{touch-action:none;letter-spacing:.05em;background:linear-gradient(#fff4ae,#ffad36);color:#502222;box-shadow:inset 0 -6px #a5412844,0 4px #512732,0 0 18px #ffbd4690}
-.burst-meter{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:10px;color:#fff3cd;font-size:clamp(15px,4.7 * var(--vw),21px);font-weight:900;text-shadow:0 2px 4px #1d0e25;background:radial-gradient(ellipse,#2e1938e8 20%,#211530ac 54%,transparent 71%)}
-.burst-meter>*{max-width:76%;text-align:center;text-wrap:balance}
-.burst-meter strong{font-size:calc(var(--ring)*.11);color:#ffd36c;font-variant-numeric:tabular-nums}
 /* Spatial AR Lens HUD & Rift Holes */
 .ar-lens-hud { position: absolute; inset: 0; pointer-events: none; z-index: 7; overflow: hidden; }
 .ar-lens-hud.hidden { display: none; }
@@ -1474,8 +1468,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .pill-btn.key-wait::after { content:''; position:absolute; left:0; right:0; bottom:0; height:6px; background:currentColor; transform-origin:left; animation:key-wait var(--wait,2s) linear both; }
 @keyframes key-wait { from { transform:scaleX(0); } to { transform:scaleX(1); } }
 .adv-card.settle .battle-time, .adv-card.settle .rating-badge { display:table; margin-inline:auto; }
-.adv-stage:has(.arena) { background:#212030; padding:8px 10px 12px; }
-.adv-stage:has(.arena) #advStage { margin-block:auto 0; }
+.stage:has(.arena) { background:#212030; padding:8px 10px 12px; }
+.stage:has(.arena) > .stage-box { margin-block:auto 0; }
 .arena-scene { position:absolute; inset:0; display:flex; justify-content:center; overflow:hidden; pointer-events:none;
   background:radial-gradient(ellipse at 50% 28%,#ffdd88,#d8874b 25%,#683e45 51%,#19182a 78%); }
 .arena-scene[data-phase="2"] { background:radial-gradient(ellipse at 50% 28%,#ffba4e,#a63222 43%,#24182a 80%); }
@@ -1491,8 +1485,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena-scene.giant .exp-icon { top:-10%; }
 .arena-scene.giant .game-sprite { --icon:min(121cqw,78cqh); }
 .arena-scene::after { content:''; position:absolute; inset:0; background:linear-gradient(transparent 32%,#161323cf 73%); }
-.adv-stage .capture-wrap.arena { position:relative; --ring:max(150px,min(76cqw,48cqh,360px)); gap:6px; }
-.adv-stage .arena .cap-stats { position:absolute; bottom:calc(100% + 4px); padding:2px 12px; font-size:13px; }
+.capture-wrap.arena { position:relative; --ring:max(150px,min(76cqw,48cqh,360px)); gap:6px; }
+.arena .cap-stats { position:absolute; bottom:calc(100% + 4px); padding:2px 12px; font-size:13px; }
 .arena .cap-stats #capHitsTxt { display:none; }
 .arena .ring-center { animation:none; }
 .arena-meter { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; justify-items:stretch; width:55%; text-align:center; color:#4a2c22; font-size:max(11px,calc(var(--ring)*.048)); font-weight:900; font-variant-numeric:tabular-nums; }
@@ -1514,7 +1508,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .rushing .cap-hand { visibility:hidden; }
 .rushing::after { content:''; position:absolute; inset:0; border-radius:50%; background:conic-gradient(#ffdb5c var(--remaining,100%),#623136 0); mask:radial-gradient(transparent 47%,black 48% 65%,transparent 66%); }
 @container (max-height:510px) {
-  .adv-stage .capture-wrap.arena { --ring:min(66cqw,48cqh); gap:3px; }
+  .capture-wrap.arena { --ring:min(66cqw,48cqh); gap:3px; }
   .arena .skill-chip b { display:none; }
   .arena .cap-stats, .arena-meter #enemyPhase { display:none; }
   .arena .skill-state { padding:1px 6px; font-size:11px; }

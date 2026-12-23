@@ -86,17 +86,15 @@ const h=g.holes[0];
 g.enterRiftHole(h.id);
 assert.equal(g.holes.length,0);
 for(let i=0;i<h.itemTarget.tInfo.hits;i++)g.center();
-assert.equal(g.mode,'burst');
+assert(g.target.rush,'every caught material ends in rapid taps');
 b.roll(0);
-const base=Number(b.get('burstTotal').textContent.match(/\d+/)[0]);
-for(let i=1;i<=8;i++){
- b.get('triggerPad').onpointerdown({preventDefault:noop,isPrimary:true,button:0});
- assert.equal(b.get('burstTotal').textContent,i+' × '+base+' = '+i*base);
-}
+for(let i=1;i<=8;i++) b.get('triggerPad').onpointerdown({preventDefault:noop,isPrimary:true,button:0});
+b.c.frame(performance.now()+450);
+const worth=Number(b.get('capPaceTxt').textContent.match(/奖励 \+(\d+)/)[1]);
+assert(worth>=2,'two steps, each a whole base amount');
 assert.equal(g.inBox(h.itemTarget.itemId+'__up'),0);
-b.c.performance={now:()=>performance.now()+4000};
-b.c.frame();
-assert.equal(g.inBox(h.itemTarget.itemId+'__up'),8*base);
+b.c.frame(performance.now()+4000);
+assert.equal(g.inBox(h.itemTarget.itemId+'__up'),worth/2*3);
 assert(boot().D.ITEMS[h.itemTarget.itemId+'__up'].tier===h.itemTarget.def.tier+1);
 console.log('Fees, odds, chest guarantee, story, resonance, perfect burst, evolution passed');
 const id=h.itemTarget.itemId+'__up';
@@ -120,34 +118,33 @@ for(const fault of ['edge','late','miss']){
  if(fault==='edge')x.quick();
  else if(fault==='late')x.hit();
  else x.miss();
- for(let n=0;n<h.itemTarget.tInfo.hits && x.mode==='capture';n++)x.center();
+ for(let n=0;n<h.itemTarget.tInfo.hits && !x.target.rush;n++)x.center();
+ for(let i=0;i<30;i++)x.pressCapture();
+ reload.c.frame(performance.now()+5000);
  assert.equal(x.mode,'loot',fault);
 }
 console.log('Save round trip, shape, edge hits, late hits and missed taps passed');
 
-for(const taps of [0,8]){
+// base, taps, precise: a precise catch gives the whole base again at 4, 8 and 12 taps, any other catch one item. No end-less tapping.
+for(const [taps,precise,want] of [[0,true,3],[3,true,3],[4,true,6],[8,true,9],[12,true,12],[60,true,12],[8,false,5],[60,false,6]]){
  const t=boot(), x=t.game, itemId='acid_rain', def=x.D.ITEMS[itemId];
  x.state.boxes=[[]]; x.state.staging=[];
  t.roll(.5);
- let time=100;
- t.c.performance={now:()=>time};
  x.startCapture({itemId,def,tier:0,level:1,tInfo:x.D.TIERS[0]});
  const pad=t.get('triggerPad'), press=pad.onpointerdown;
- x.center();x.center();
- assert.equal(x.mode,'burst');
+ if(precise){x.center();x.center();}else{x.quick();x.quick();}
+ assert(x.target.rush);
  assert.equal(pad.onpointerdown,press);
- t.roll(taps?0:.5);
+ t.roll(.999);
  for(let i=0;i<taps;i++)x.pressCapture();
- if(taps) assert.equal(t.get('burstTotal').textContent,'8 × 3 = 24');
- time+=3000;
- x.pressCapture(); // late tap is ignored, even before the next repaint
- t.c.frame();
- assert.equal(x.inBox(taps?'acid_rain__up':itemId),taps?24:3);
+ t.c.frame(performance.now()+5000);
+ x.pressCapture(); // a late tap is ignored
+ assert.equal(x.inBox(itemId),want,taps+' taps '+precise);
  assert.equal(x.mode,'loot');
 }
-console.log('Original pad, 8 × 3 = 24 after evolution, timeout and zero-tap minimum passed');
+console.log('Tap steps on a catch passed: at most four times the base amount');
 
 const css=fs.readFileSync('styles.css','utf8');
 assert(css.includes('.stage-box:has(.signal-preview){margin-top:auto;margin-bottom:4px;pointer-events:none}'));
 assert(!css.includes('.signal-preview) .ar-reticle{visibility:hidden}'));
-assert(css.includes('.tap-pad:has(.burst-active)'));
+
