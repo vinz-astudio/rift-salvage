@@ -128,8 +128,8 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   assert(T.blocked('mortar').includes('烟雾扰敌'), 'a skill opens below the one above it');
   assert(T.blocked('boil_pot').includes('需要厨具'));
   y.g.state.unlockedUtensils.push('boil_pot'); assert(T.blocked('boil_pot').includes('技能点不够'));
-  a.bxp = 40; assert.equal(A.pointsLeft(a), 1); assert.equal(T.learn('boil_pot'), false, 'row 2 costs 2 points');
-  a.bxp = 127; assert.equal(A.combatLevelInfo(a.bxp).lv, 3); assert(T.learn('boil_pot')); assert.equal(a.tree.boil_pot, 1); assert.equal(A.pointsLeft(a), 0);
+  a.bxp = 39; assert.equal(A.pointsLeft(a), 0); a.bxp = 40; assert.equal(A.pointsLeft(a), 5, 'a combat level gives 5 points');
+  a.bxp = 127; assert.equal(A.combatLevelInfo(a.bxp).lv, 3); assert(T.learn('boil_pot')); assert.equal(a.tree.boil_pot, 1); assert.equal(A.pointsLeft(a), 8, 'row 2 costs 2 points');
   a.bxp = 127 + A.xpForCombatLevel(3) + A.xpForCombatLevel(4); assert.equal(A.combatLevelInfo(a.bxp).lv, 5); assert(T.learn('torch')); assert(T.learn('torch')); assert.equal(a.tree.torch, 3); assert.equal(T.blocked('torch'), '已满级'); assert.equal(T.learn('torch'), false);
   assert.equal(T.loadout().find(k => k.id === 'torch').rank, 3);
   const hit3 = rank => { const b = A.battle(9, [{ id: 'torch', on: 'combo3', rank }]); b.rng = () => .99; [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
@@ -138,12 +138,15 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   const old = A.grow(A.normalize({ seed: 7, skills: [] }), ['torch', 'hands', 'mortar']);
   assert.equal(JSON.stringify(old.tree), '{"torch":1,"hands":1,"mortar":1,"smoker":1}'); assert.equal(A.pointsLeft(old), 0, 'what an old save could use is free');
   const kept = A.grow(A.normalize(JSON.parse(JSON.stringify(old))), []); assert.equal(JSON.stringify(kept.tree), JSON.stringify(old.tree), 'loading twice changes nothing');
-  // Points bought at the old rate (5 experience each) must not leave a debt: 60 experience was 12 points, now it is one level.
+  // Reset: every point back, nothing learned, the slots keep their picks for later. Loading keeps the empty tree.
+  const total = A.pointsLeft(a) + 6; assert(T.resetTree()); assert.equal(JSON.stringify(a.tree), '{}'); assert.equal(A.pointsLeft(a), total); assert.equal(T.loadout().length, 0); assert.equal(T.resetTree(), false, 'nothing left to reset');
+  assert.equal(JSON.stringify(A.grow(A.normalize(JSON.parse(JSON.stringify(a))), ['mortar']).tree), '{}'); assert(T.learn('torch')); assert.equal(T.loadout()[0].id, 'torch');
+  // Points bought at the old rate (5 experience each) must not leave a debt: 60 experience was 12 points, now it is one level (5).
   const load = v => A.grow(A.normalize(JSON.parse(JSON.stringify(v))), []);
   const debt = load({ ...A.fresh(), bxp: 60, tree: { torch: 3, hands: 1, boil_pot: 3, smoker: 3, mortar: 1 } });
   assert.equal(A.pointsLeft(debt), 0, 'no negative points'); assert.equal(debt.tree.boil_pot, 3, 'learned skills stay');
-  assert.equal(load(debt).free, debt.free, 'the debt is cleared once'); debt.bxp = 127; assert.equal(A.pointsLeft(load(debt)), 1, 'the next level gives a point at once');
-  assert.equal(A.pointsLeft(load({ ...A.fresh(), bxp: 127 })), 2, 'a save without debt gains nothing');
+  assert.equal(load(debt).free, debt.free, 'the debt is cleared once'); debt.bxp = 127; assert.equal(A.pointsLeft(load(debt)), 5, 'the next level gives points at once');
+  assert.equal(A.pointsLeft(load({ ...A.fresh(), bxp: 127 })), 10, 'a save without debt gains nothing');
   // Field gear counts in map battles: the weapon adds damage, the armour starts with saved misses.
   const g = A.battle(9, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 18); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
 // Combos, crits, the 10 equipment slots and the four quick-use items.

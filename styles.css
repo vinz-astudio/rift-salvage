@@ -1321,6 +1321,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .tree-node.pick { outline: 3px solid #fff3d8; outline-offset: 1px; }
 .tree-detail .rec-desc { line-height: 1.35; }
 .tree-why { color: #ff9da8; }
+.tree-reset { margin-top: 8px; }
 .tree-detail .pill-btn { flex: none; min-width: 70px; line-height: 1.2; }
 
 /* Field terminals and the greenhouse share the diner's painted controls. */
