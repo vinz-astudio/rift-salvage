@@ -304,5 +304,68 @@
   "size_asked": "1536x1024",
   "size_made": "1774x887",
   "still_wrong": []
+ },
+ {
+  "id": "fix-3x1",
+  "file": "fix-3x1.png",
+  "tool": "Codex image_generation (codex-call.mjs, default model)",
+  "tries": 2,
+  "kept": 2,
+  "other_try": "fix-3x1.try1.png",
+  "size_asked": "1024x1024",
+  "size_made": "1254x1254",
+  "still_wrong": [
+   "red fish 2.14:1, catfish 2.23:1, salmon 2.37:1 instead of 3:1; the others are 2.68-2.98:1",
+   "eels got larger fins than asked",
+   "sand worm is orange-red and has a round toothed mouth",
+   "try1 is the opposite: all 3.9-6:1, too thin"
+  ]
+ },
+ {
+  "id": "fix-1x3",
+  "file": "fix-1x3.png",
+  "tool": "Codex image_generation (codex-call.mjs, default model)",
+  "tries": 2,
+  "kept": 2,
+  "other_try": "fix-1x3.try1.png",
+  "size_asked": "1536x1024",
+  "size_made": "2048x768",
+  "still_wrong": [
+   "yam 1:3.97 including root hairs, still slimmer than 1:3; root hairs are thin lines",
+   "coal shovel 1:2.66 and shorter than the others",
+   "taro bundle also has green leaves on top",
+   "gaps between neighbours are narrow"
+  ]
+ },
+ {
+  "id": "fix-1x1",
+  "file": "fix-1x1.png",
+  "tool": "Codex image_generation (codex-call.mjs, default model)",
+  "tries": 2,
+  "kept": 2,
+  "other_try": "fix-1x1.try1.png",
+  "size_asked": "1024x1024",
+  "size_made": "1448x1086",
+  "still_wrong": [
+   "silver bowl w/h 1.17 with its handles",
+   "scale pan is higher than wide (w/h 0.82): chains take about half the height; in try1 it is w/h 1.00",
+   "holes between the chains, in the ring and in the bowl handles are white and need cutting out"
+  ]
+ },
+ {
+  "id": "fix-1x2",
+  "file": "fix-1x2.png",
+  "tool": "Codex image_generation (codex-call.mjs, default model)",
+  "tries": 2,
+  "kept": 2,
+  "other_try": "fix-1x2.try1.png",
+  "size_asked": "1536x1024",
+  "size_made": "2172x724",
+  "still_wrong": [
+   "only five berries, with gaps between them; try1 has seven, denser, h/w 1.84",
+   "one of the sparkles is faint, one berry has none",
+   "crow wing h/w 1.84",
+   "test tube glass is cream, not clear"
+  ]
  }
 ]
