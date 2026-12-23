@@ -327,7 +327,7 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
   // The hardest press of a find never passes the last phase of a boss at normal.
   const top = Math.max(...A.BOSSES.map(b => bossRing(b.grades[1], 2, b.grades[1].tide / 2)[0])) * 1000; for (const r of [...D0.TIERS, ...lv.map(l => D0.chestRing(l))]) assert(ms(r, r.hits - 1) > top, r.name + ' ' + ms(r, r.hits - 1) + ' / ' + top);
   assert.deepEqual([D0.grade(2000), D0.grade(1)], [1, 10]);
-  // What the stamina buys, at list price and a plain rating: more for a fight than for a find, more for a boss than for a fight.
+  // What the stamina buys, at list price and a plain rating: more for a fight than for a find, a boss costs no stamina but one of twelve energies and pays more than a fight.
   // A win against a boss also keeps up with ordinary fights by the clock, counted at its par time.
   const V = D0.getItemBasePrice, IDS = Object.keys(D0.ITEMS).filter(id => !id.endsWith('__up')), avg = a => a.reduce((n, v) => n + v, 0) / a.length;
   const tierWorth = (t, cats) => { const all = IDS.filter(id => D0.ITEMS[id].tier === t), fit = all.filter(id => cats.includes(D0.ITEMS[id].cat)); return avg((fit.length ? fit : all).map(V)); };   // as roll() picks
@@ -336,9 +336,9 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
     const fight = A.FIGHT_LOOT * worth(l, FOOD), wire = V('scrap_wire'), J0 = D0.JOBS;
     const find = [(wire + worth(l, ['plant'])) / J0.gather.cost, (wire + worth(l, ['junk', 'season'])) / J0.search.cost, 2 * worth(l, ['sea']) / J0.fish.cost, 3 * worth(l, ['junk', 'season', 'plant', 'meat']) / J0.pickLock.cost];
     for (const f of find) assert(fight / A.RULES.cost.fight > f, 'a fight pays more than a find, level ' + l);
-    for (const base of A.BOSSES) { let last = fight / A.RULES.cost.fight; for (const b of base.grades) {
+    for (const base of A.BOSSES) { let last = fight; for (const b of base.grades) {
       const won = A.bossGold(l, b) + b.own * worth(l + b.up, [b.cat]) + (b.count - b.own) * worth(l + b.up, FOOD);
-      assert(won / b.cost > last, b.name + ' level ' + l); last = won / b.cost;
+      assert(won > last, b.name + ' level ' + l); last = won;
       assert(won / b.par > .7 * fight / (D0.ENCOUNTERS[l - 1].par + 6), b.name + ' by the clock, level ' + l);
       assert(A.bossGold(l, b) * A.BOSS_SOLACE < won / 2, 'losing never pays like winning');
     } }
@@ -360,7 +360,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(y.get('cruiseDock').hidden, false);
   click('btnDepartCruise');
   assert.equal(y.g.state.cruiseActive, true);
-  assert.equal(y.g.state.energy, 9);
+  assert.equal(y.g.state.energy, 12, 'departing is free');
   click('btnReturnCruise');
   assert.equal(y.g.state.cruiseActive, false);
   y.g.mode('hub');
@@ -374,7 +374,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(kinds.size,5);
   y.rnd(.99);                                                  // no random crits in the exact damage checks below
   assert.equal(y.get('btnGoHome').hidden, true);
-  y.g.state.adv.skills[0].ids = ['torch']; click('raid'); assert(y.g.adventure.busy()); assert.equal(y.g.target.boss.play, 'armor');
+  y.g.state.adv.skills[0].ids = ['torch']; click('raidGo'); assert(y.g.adventure.busy()); assert.equal(y.g.target.boss.play, 'armor');
   { const t = y.g.target; t.boss = { ...t.boss, play: undefined }; t.battle.max = t.battle.hp = 8000; }   // the plain ring, as in the weekly event
   const hp0 = y.g.target.battle.hp;
   const side = y.g.bonus; y.g.press(true, side); const hp = y.g.target.battle.hp;
@@ -431,7 +431,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   }
   assert(sawFull && hitsToCharge >= 24 && hitsToCharge <= 34, 'charge takes ~30 hits (' + hitsToCharge + ') and resets to 0');
   assert.deepEqual([a.x, a.y, Object.keys(a.done).length], [12, 4, 0]);
-  click('advKey0'); click('raid');
+  click('advKey0'); click('raidGo');
   for (let i = 0; i < 6; i++) { y.g.press(false); y.run(3); }
   assert.equal(a.x, 12); assert(!y.g.adventure.busy()); click('advKey0');
   const before = a.sta;
@@ -508,14 +508,14 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.boxes[0].length, 0);
   console.log('Direct battles, stop time, jobs, camp, harvest, feeding, repairs and offline saves passed');
 }
-// Five bosses, three grades each: all easy ones are open, each win opens the next grade of the same boss, costs its own stamina and drops mostly its own kind.
+// Five bosses, three grades each: all easy ones are open, each win opens the next grade of the same boss, costs one energy and drops mostly its own kind.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; s.bestTimes = {};
   const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); };
   for (const [i, base] of y.A.BOSSES.entries()) for (const boss of base.grades) {
-    y.rnd(.6); for (let g = boss.grade + 1; g < 3; g++) { pick(i, g); a.sta = 100; y.get('raid').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(a.sta, 100); }
-    pick(i, boss.grade); a.sta = 100; a.equipBag = []; const vault = { ...s.vault }, gold = s.gold;
-    y.get('raid').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100 - boss.cost);
+    y.rnd(.6); for (let g = boss.grade + 1; g < 3; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }
+    pick(i, boss.grade); a.sta = 100; s.energy = 12; a.equipBag = []; const vault = { ...s.vault }, gold = s.gold;
+    y.get('raidGo').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100); assert.equal(s.energy, 11, 'one energy, no stamina');
     const b = y.g.target.battle; assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
     for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
     const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock');
@@ -530,12 +530,12 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   // Wins from before the grades: the three old bosses were as strong as easy, normal and hard are now.
   const B = y.A.bossBeaten; assert(B({ boss_3: 9 }, 'boss', 0) && !B({ boss_fixed: 9 }, 'boss', 1)); assert(B({ boss2_fixed: 9 }, 'boss2', 1) && !B({ boss2_1: 9 }, 'boss2', 2)); assert(B({ boss3_1: 9 }, 'boss3', 2)); assert(!B({ boss2_1: 9 }, 'boss') && !B({}, 'boss5') && !B(undefined, 'boss')); assert(B({ boss4_d2: 9 }, 'boss4', 1) && !B({ boss4_d2: 9 }, 'boss4', 2));
   // Without a pick the hardest open grade is shown.
-  a.raid = 1; delete a.raidGrade; s.bestTimes = { boss2_fixed: 60 }; y.g.mode('hub'); y.get('raid').onclick(); assert.equal(y.g.target.boss.grade, 2);
+  a.raid = 1; delete a.raidGrade; s.bestTimes = { boss2_fixed: 60 }; y.g.mode('hub'); y.get('raidGo').onclick(); assert.equal(y.g.target.boss.grade, 2);
 }
 // The arcs: a fake never touches the real one, both fit on the ring, and what changes on the way does so with room to react.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss3_1: 9, boss4_d3: 9, boss5_d3: 9 };
-  const go = i => { a.raid = i; a.raidGrade = 2; y.g.mode('hub'); a.sta = 100; y.get('raid').onclick(); y.run(1); return y.g.target; };
+  const go = i => { a.raid = i; a.raidGrade = 2; y.g.mode('hub'); s.energy = 12; y.get('raidGo').onclick(); y.run(1); return y.g.target; };
   const t = go(2); t.battle.guard = 9999; let fakes = 0; t.battle.max = t.battle.hp = 1e9; for (const k of [0, .05]) for (let n = 0; n < 150; n++) { t.battle.stats.arc = k * 9; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); const f = t.fake; if (!f) continue; fakes++;
     const span = y.g.ring.span, real = y.g.ring.angle, gapA = (f.deg - real - span + 720) % 360, gapB = (real - f.deg - f.span + 720) % 360; assert(gapA > 8 && gapB > 8 && gapA + gapB + span + f.span < 360.01, [gapA, gapB, span, f.span].join()); }
   assert(fakes > 150);
@@ -543,17 +543,44 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
 // A lost boss fight pays half the gold and battle experience of the damage done, and nothing for no damage.
 for (const part of [0, .6]) {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.raid = 0; y.g.mode('hub'); a.sta = 100;
-  const boss = y.A.BOSSES[0].grades[0], gold = s.gold, bxp = a.bxp || 0; y.get('raid').onclick();
+  const boss = y.A.BOSSES[0].grades[0], gold = s.gold, bxp = a.bxp || 0; y.get('raidGo').onclick();
   const b = y.g.target.battle; b.hp = b.max * (1 - part); b.guard = 0; b.lives = 1;
   for (let n = 0; n < 4000 && y.g.adventure.busy(); n++) y.run(5);
   assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('打输了'), 'the boss wins'); near1(s.gold - gold, y.A.bossGold(3, boss) * part / 2); near1(a.bxp - bxp, y.A.bossXp(3, boss).battle * part / 2);
 }
 // Two minutes, then it is lost, also in the middle of rapid taps; time out of sight does not count.
 {
-  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); a.raid = 0; y.g.mode('hub'); a.sta = 100; y.get('raid').onclick();
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); a.raid = 0; y.g.mode('hub'); s.energy = 12; y.get('raidGo').onclick();
   const t = y.g.target; t.battle.guard = 9999; t.battle.lives = 3; y.run(5); assert(t.battle.spent > 0 && t.battle.spent < 1000); assert(y.get('foeClock').textContent.startsWith('⏱ 1:5') || y.get('foeClock').textContent === '⏱ 2:00');
   t.battle.spent = (y.A.BOSS_LIMIT - .05) * 1000; t.rush = { duration: 2200, left: 2200, taps: 0 }; y.run(8);
   assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('时间到')); assert(!s.bestTimes.boss_d1);
+}
+// Practice pays nothing and writes nothing down. A pause stops the clock; restart, prepare and leave.
+{
+  const y = boot(), a = y.adv, s = y.g.state; a.raid = 0; a.raidGrade = 0; y.g.mode('hub'); s.energy = 0; a.sta = 50;
+  const seen = () => JSON.stringify([s.gold, s.vault, s.bestTimes, a.bxp, a.equipBag, s.exploreXp, { ...s.honors, rep: 0 }, s.dailyQuests, s.energy]), old = seen();
+  y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'no energy, no challenge');
+  y.get('raidTry').onclick(); assert(y.g.adventure.busy()); y.run(3); const t = y.g.target; t.battle.bonus += 900; near1(a.sta, 50);
+  for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
+  const text = y.get('advCard').innerHTML; assert(text.includes('练习完成') && text.includes('评级') && !text.includes('NEW RECORD')); assert.equal(seen(), old, 'nothing changes');
+  y.get('advKey0').onclick(); assert(y.g.adventure.busy(), 'again at once'); y.run(3);
+  const p = y.g.target, dock = y.get('bottomDock'); assert.equal(dock.inert, true, 'the dock is locked in a fight');
+  y.get('btnPause').onclick(); assert(p.paused); const spent = p.battle.spent; y.run(50); assert.equal(p.battle.spent, spent, 'the clock stands');
+  assert.equal(dock.inert, true); y.get('pausePrep').onclick(); assert.equal(dock.inert, false); assert(!y.T.setTrigger(0, 'nothing')); assert(y.T.setTrigger(0, 'miss1'), 'gear and skills can change meanwhile'); s.gear = { weapon: 4, armor: 4 }; const guard = p.battle.guard, skills = JSON.stringify(p.battle.skills), span = y.g.ring.span;
+  y.g.mode('rest'); y.run(5); y.g.mode('hub'); assert(p.paused && y.g.target === p); y.get('pauseGo').onclick(); assert(!p.paused && !p.prep); assert.equal(dock.inert, true); y.run(4);
+  assert.equal(p.battle.guard, guard); assert.equal(JSON.stringify(p.battle.skills), skills); assert.equal(y.g.ring.span, span, 'the fight keeps what it began with');
+  y.get('btnPause').onclick(); y.get('pauseAgain').onclick(); const q = y.g.target; assert(q !== p && q.practice && q.battle.guard > guard, 'a restart takes the new gear');
+  y.get('btnPause').onclick(); y.get('pauseQuit').onclick(); assert(y.g.adventure.busy(), 'a second tap leaves'); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(dock.inert, false);
+  s.energy = 2; y.get('raidGo').onclick(); assert.equal(s.energy, 1); y.run(2); y.get('btnPause').onclick(); y.get('pauseAgain').onclick(); assert.equal(s.energy, 1); y.get('pauseAgain').onclick(); assert.equal(s.energy, 0, 'each formal try costs one');
+  y.get('btnPause').onclick(); const now = y.g.target; y.get('pauseAgain').onclick(); y.get('pauseAgain').onclick(); assert(y.g.target === now, 'no energy, no restart');
+  const gold = s.gold; y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(s.energy, 0, 'nothing comes back'); assert.equal(s.gold, gold);
+}
+// The target of the beast leaps early and glides: no frame moves it far, and it stands still well before the pointer arrives.
+{
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9 }; a.raid = 3; a.raidGrade = 2; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1); const t = y.g.target; t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; let leaps = 0;
+  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap; let was = y.g.ring.angle, k = 0;
+    while (t.leap && k++ < 60) { t.rush = null; y.run(1); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 12, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap && Math.abs(by) > 38 && Math.abs(by) < 66, 'moves ' + by); assert(Math.abs((y.g.ring.angle - from - by + 1260) % 360 - 180) < .01, 'lands where it should'); }
+  assert(leaps > 30, leaps);
 }
 console.log('Bosses passed: five kinds, three grades, their games, unlock, stamina, loot, old wins');
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.

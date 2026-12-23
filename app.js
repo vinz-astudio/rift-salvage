@@ -94,10 +94,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
   // the same capacity as the old 12 x 6 to 36 x 6 case.
   const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 2;
-  const MAX_ENERGY = 12;
-  const CRUISE_DEPART_COST = 3;
-  const REGEN_SEC = 45;
-  const MAX_TELE = 12;        // teleport energy: never comes back with time, only from an energy can or by returning from a cruise
+  const MAX_ENERGY = 12, ENERGY_KEEP = 99;   // a refill goes up to 12, rewards may go beyond
+  // One teleport energy pays for sending the box home and for each boss challenge. It fills up twice a day, at midnight and noon UTC+8.
+  const HALF_DAY = 43200000, ZONE = 28800000;
+  const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY);
+  const refillTime = () => { const d = new Date((energySlot() + 1) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const shortEnergy = need => _t`传送能源不足（需 ${need}），${refillTime()} 补满`;
   const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
   if ('serviceWorker' in navigator) {
@@ -185,9 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     equip: {},
     ownedEquip: [],
     seenAt: 0,              // last second the diner was run, by the real clock
-    energy: MAX_ENERGY,     // departure energy, comes back with time
-    teleEnergy: MAX_TELE,
-    regenLeft: REGEN_SEC,
+    energy: MAX_ENERGY,     // teleport energy
     cruiseActive: false,
     bestTimes: {}
   });
@@ -347,8 +347,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.cruiseActive = !!save.cruiseActive;
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
-    // Up to v13.34 one energy paid for both. Such a save starts with full teleport energy.
-    save.teleEnergy = Number.isFinite(save.teleEnergy) ? whole(save.teleEnergy, MAX_TELE) : MAX_TELE;
+    // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts full.
+    // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
+    if (!Number.isFinite(save.energyAt)) save.energy = MAX_ENERGY;
+    save.energy = whole(save.energy, ENERGY_KEEP);
+    save.energyAt = Number.isFinite(save.energyAt) ? Math.min(save.energyAt, energySlot()) : energySlot();
+    delete save.teleEnergy; delete save.regenLeft;
+    const cans = list => Array.isArray(list) ? list.filter(it => { if (it?.id !== 'sup:energy') return true; save.energy = Math.min(ENERGY_KEEP, save.energy + 5 * (it.count || 1)); return false; }) : list;
+    if (Array.isArray(save.boxes)) save.boxes = save.boxes.map(cans);
+    save.staging = cans(save.staging);
     if (!save.bestTimes || typeof save.bestTimes !== 'object') save.bestTimes = {};
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
@@ -631,7 +638,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // waits two seconds, so leftover taps cannot press it. Buttons clear of them work at once.
   let ringZone = null;
   function noteRing() {
-    const boxes = ['triggerPad', 'rightPad', 'eventQuit'].map(id => $(id)?.getBoundingClientRect?.()).filter(r => r?.height);
+    const boxes = ['triggerPad', 'rightPad'].map(id => $(id)?.getBoundingClientRect?.()).filter(r => r?.height);
     if (boxes.length) ringZone = { top: Math.min(...boxes.map(r => r.top)), bottom: Math.max(...boxes.map(r => r.bottom)), until: Date.now() + 2000 };
   }
   function guardKeys(keys) {
@@ -653,7 +660,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function finishAmbush(message, isWin = false) {
     state.ambush = null;
     activeTarget = null;
-    mode = 'loot';
+    mode = 'loot'; lockDock();
     saveState(); updateHUD(); setScanPadVisible(false); setArSettling(true);
     $('stageBox').innerHTML = _t`
       <div class="loot-card settle-card" style="--rc:${isWin ? '#64d2a3' : '#e67665'}">
@@ -684,7 +691,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('btnExploreHole').textContent = _t('🎯 瞄准裂隙');
       $('btnExploreHole').onclick = null;
     }
-    mode = 'idle';
+    mode = 'idle'; lockDock();
     if (state.ambush) return showAmbush();
     setScanPadVisible(true);
     updateLensHud();
@@ -824,8 +831,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let raw = text;
     try {
       raw ??= localStorage.getItem(SAVE_KEY);
-      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION });
-      const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV is not in the defaults: an old save still says which case it had
+      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot() });
+      const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -1836,7 +1843,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let capHoldUntil = 0;
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
   // The field weapon widens the arc in every fight: AR ambushes and map battles.
-  const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (state.gear?.weapon || 0) * .05 : 1;
+  const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (activeTarget.weapon || 0) * .05 : 1;
   function captureSpan() {
     const b = activeTarget.battle;
     if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
@@ -1870,24 +1877,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
     const [near, far] = boss ? boss.gap(capHits) : [74, 142];
     let gap = between(near, Math.min(far, 350 - own));
-    activeTarget.fake = null; activeTarget.slide = 0;
-    activeTarget.hop = Math.random() < (boss?.hop || 0);
+    activeTarget.fake = null; activeTarget.leap = null;
+    const hop = Math.random() < (boss?.hop || 0) ? between(42, 64) : 0;
+    if (hop) gap = Math.min(between(165, 190), 350 - own - hop);                                      // far enough to see it leap and still aim
     if (boss?.twin && Math.random() < boss.twin) {
       const space = between(34, 58), first = Math.random() < .5;       // first: the fake comes first
       gap = Math.min(gap, 350 - own * 2 - space);
       activeTarget.fake = { deg: at(first ? gap : gap + own + space, own), span: own };
       if (first) gap += own + space;
     }
-    capTargetDeg = at(gap, own);
+    capTargetDeg = at(gap + hop, own);                                     // the colour goes by where it lands
     rollArcZone();
+    if (hop) { capTargetDeg = at(gap, own); activeTarget.leap = { from: capTargetDeg, by: hop * capDir, wait: LEAP.wait, t: 0 }; }
   }
-  // Every frame: what changes while the pointer is on its way.
+  // The arc of the beast leaps soon after it shows up, never at the last moment, and glides to its new place.
+  const LEAP = { wait: .05, time: .3 };      // seconds
   function moveArcs(target, dt) {
-    if (target.hop && aheadOf(capTargetDeg, captureSpan()) <= 78) {
-      target.hop = false; target.slide = between(42, 64); cue('tap');
-      const foe = $('arenaFoe'); foe?.classList?.add?.('foe-dodge'); setTimeout(() => foe?.classList?.remove?.('foe-dodge'), 260);
+    const l = target.leap;
+    if (!l) return;
+    if (l.wait > 0) {
+      if ((l.wait -= dt) > 0) return;
+      cue('tap');
+      const foe = $('arenaFoe'); foe?.classList?.add?.('foe-dodge'); setTimeout(() => foe?.classList?.remove?.('foe-dodge'), 380);
     }
-    if (target.slide > 0) { const d = Math.min(target.slide, 480 * dt); target.slide -= d; capTargetDeg = (capTargetDeg + capDir * d + 360) % 360; }
+    l.t = Math.min(1, l.t + dt / LEAP.time);
+    capTargetDeg = (l.from + l.by * (l.t * l.t * (3 - 2 * l.t)) + 720) % 360;      // slow, fast, slow
+    if (l.t === 1) target.leap = null;
   }
   function paintFake(core) {
     const f = activeTarget.fake, el = $('capFake');
@@ -2071,8 +2086,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? boss.phases[phase - 1] : _t('遭遇战');
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
-      const pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
-      buffsEl.innerHTML = (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
+      const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
+      buffsEl.innerHTML = drill + (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
         + (boss?.play !== 'armor' ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
         + (b.venom > 0 ? pill('☠️', _t('中毒'), Math.ceil(b.venom)) : '')
         + [['parry', '⚔️', _t('弹')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
@@ -2271,6 +2286,50 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     target.finish(false);
     return true;
   }
+  // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew, block() says why that is not possible now,
+  // cost: energy for it, quit() leaves without a result (without it, leaving is losing), note: what leaving costs.
+  // During `prep` the other screens are open, and the fight waits behind them with the gear it began with.
+  function lockDock() {
+    const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
+    if (!dock || dock.inert === on) return;
+    dock.inert = on; dock.classList?.toggle?.('battle-locked', on);
+  }
+  function pauseFight() {
+    const t = activeTarget;
+    if (mode !== 'capture' || !t?.arena || t.paused) return;
+    t.paused = true; cue('tap'); paintPause();
+  }
+  function paintPause() {
+    const t = activeTarget, el = $('pauseCard'), menu = t.menu || {};
+    if (!el) return;
+    lockDock();
+    el.hidden = !t.paused; $('btnPause').hidden = !!t.paused;
+    if (!t.paused) { el.innerHTML = ''; return; }
+    const why = menu.restart ? menu.block?.() || '' : '';
+    el.innerHTML = `<div class="pause-card" role="dialog" aria-label="${_t('暂停')}"><b>${_t('战斗暂停')}</b>`
+      + `<div class="pause-keys"><button class="pill-btn amber" id="pauseGo">${_t('继续')}</button>`
+      + (menu.restart ? `<button class="pill-btn" id="pauseAgain" ${why ? 'disabled' : ''}>${_t('重来')}${menu.cost ? ' ⚡−' + menu.cost : ''}</button>` : '')
+      + `<button class="pill-btn" id="pausePrep">${_t('整备')}</button><button class="pill-btn danger" id="pauseQuit">${_t('退出')}</button></div>`
+      + `<small>${[why, menu.restart && !t.event ? _t('整备后换上的装备和技能，选「重来」才会生效。') : '', menu.note || ''].filter(Boolean).join('<br>')}</small></div>`;
+    const still = go => () => { if (activeTarget === t && t.paused) go(); };
+    // Leaving, or a restart that costs energy, takes a second tap.
+    const twice = (id, go) => { let sure = false; $(id).onclick = still(() => { if (sure) return go(); sure = true; $(id).textContent = _t('再点一次'); }); };
+    $('pauseGo').onclick = still(resumeFight);
+    $('pausePrep').onclick = still(() => { t.prep = true; lockDock(); openDrawer('trip', 'gear'); });
+    if (menu.restart) { const again = () => { if (menu.block?.()) return paintPause(); t.leave(); menu.restart(); }; if (menu.cost) twice('pauseAgain', again); else $('pauseAgain').onclick = still(again); }
+    twice('pauseQuit', () => {
+      if (menu.quit) { t.leave(); return menu.quit(); }
+      if (t.finish) return t.finish(false);
+      cancelAnimationFrame(capRaf); loseAmbush(t.enemy); lockDock();
+    });
+  }
+  // The countdown runs again, so nobody is thrown into the middle of a turn.
+  function resumeFight() {
+    const t = activeTarget;
+    t.paused = t.prep = false; paintPause();
+    if (!D.RING.ready) return;
+    t.intro = D.RING.ready; t.count = 0; $('captureRing').classList.add('waiting');
+  }
   // Poison drains the health bars bit by bit. True when it ended the fight.
   function tickVenom(target, seconds) {
     const b = target.battle;
@@ -2304,7 +2363,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintScore(); paintRing(); paintPace();
   }
   function pressCapture(right = false) {
-    if (mode !== 'capture' || capHoldUntil || activeTarget.intro > 0) return;
+    if (mode !== 'capture' || capHoldUntil || activeTarget.intro > 0 || activeTarget.paused) return;
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
   }
@@ -2343,6 +2402,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     mode = 'capture';
     setScanPadVisible(false);
     activeTarget = target;
+    target.weapon = state.gear?.weapon || 0;                              // changes made during a pause wait for the next fight
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
@@ -2405,6 +2465,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               <div class="foe-icons" id="foeBuffs"></div>
             </div>
             <div class="foe-corner right">
+              <button class="pause-key" id="btnPause" aria-label="${_t('暂停')}">⏸</button>
               ${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}
               <div class="foe-icons" id="foeDebuffs"></div>
             </div>
@@ -2422,8 +2483,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
-        ${target.event ? `<div class="combat-belt"><button class="belt-btn" id="eventQuit"><b>🏳️</b><span>${_t('放弃')}</span></button></div>` : ''}
         <div class="arena-keys"><button class="trigger-pad" id="triggerPad">${attackLabel(false)}</button><button class="trigger-pad" id="rightPad">${attackLabel(true)}</button></div>
+        <div class="pause-veil" id="pauseCard" hidden></div>
       </div>
     ` : `
       <div class="capture-wrap calm" style="--rc:${t.color}">
@@ -2439,10 +2500,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ringKey = null;
     paintRing(); paintPace(); paintScore();
     setFaceExpr(defaultFaceExpr());
-    if (target.event) {                                                    // lent gear: no items of one's own, but a way out
-      let sure = false;                                                      // a second tap, so a stray one costs no try
-      $('eventQuit').onclick = () => { if (activeTarget !== target) return; if (sure) return target.finish(false); sure = true; $('eventQuit').querySelector('span').textContent = _t('再点一次'); };
-    }
+    if (target.arena) $('btnPause').onclick = () => { if (activeTarget === target) pauseFight(); };
+    lockDock();
     function bindKey(id, right) {
       const button = $(id), fire = () => {
         if (activeTarget === target && !document.hidden && mainMode === origin &&
@@ -2463,7 +2522,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let last = performance.now(), lastLaps = 0;
     function loop(now) {
       if (mode !== 'capture' || activeTarget !== target) return;
-      if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open')) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
+      if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open') || target.paused) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
       if (target.intro > 0) {
         tickIntro(target, Math.max(0, now - last)); last = now;
         capRaf = requestAnimationFrame(loop);
@@ -3240,10 +3299,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function useGoods(it, def) {
     if (def.kind === 'plan') { if (!learnPlan(def.ref)) return; takeOne(it); cue('upgrade'); }
-    else if (def.ref === 'energy') {
-      if (state.teleEnergy >= MAX_TELE) { toast(_t('传送能量已满')); return; }
-      state.teleEnergy = Math.min(MAX_TELE, state.teleEnergy + 5); takeOne(it); cue('coin'); toast(_t`传送能量 ${state.teleEnergy}/${MAX_TELE}`);
-    } else if (def.ref === 'booster') { state.boost += 3; takeOne(it); cue('scan'); toast(_t`接下来 ${state.boost} 次扫描加大最高品质的机会`); }
+    else if (def.ref === 'booster') { state.boost += 3; takeOne(it); cue('scan'); toast(_t`接下来 ${state.boost} 次扫描加大最高品质的机会`); }
     saveState(); updateHUD(); renderBag();
   }
 
@@ -3286,7 +3342,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const more = state.bagCols < BAG_MAX;
     out.push({ key: 'column', ico: '🧰', name: _t('收纳箱加一列'), text: _t`现在 ${state.bagCols} 列 × ${BAG_ROWS} 格`, next: '', needs: more ? asNeeds(D.FIELD.column(state.bagCols)) : null, act: _t('制作'),
       make: () => { state.bagCols++; toast(_t`收纳箱现在 ${state.bagCols} 列`); } });
-    for (const k of ['energy', 'booster']) {
+    for (const k of ['booster']) {
       const s = D.SUPPLIES[k];
       out.push({ key: k, ico: s.ico, name: s.name, text: s.desc, next: '', needs: asNeeds(D.FIELD[k]()), act: _t('制作'), make: () => toast(s.name + ' · ' + addLoot('sup:' + k, 1).text) });
     }
@@ -3426,9 +3482,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (Date.now() - afterLift < 350) return;
     const hit = bagHit(e);
     dropArmed = 0;
-    selectedUid = hit && hit.uid !== selectedUid ? hit.uid : null;
+    selectedUid = hit && selectedUid === null ? hit.uid : null;
     renderBag();
   };
+  // While the card of an item is open, a tap anywhere outside only closes it.
+  document.addEventListener('click', e => {
+    if (openWindow !== 'bag' || selectedUid === null || $('itemMenu').hidden || !e.target?.closest || e.target.closest('#itemMenu')) return;
+    e.stopPropagation(); e.preventDefault();
+    dropArmed = 0; selectedUid = null; renderBag();
+  }, true);
   $('btnAddCol').onclick = () => {
     const cost = columnCost(state.bagCols);
     if (state.bagCols >= BAG_MAX) return;
@@ -3444,8 +3506,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const boxGold = state.boxGold || 0;
     if (!all.length && !boxGold) { toast(_t('收纳箱是空的')); return; }
     if (!boxGold && all.every(it => boxDef(it.id).kind === 'sup')) { toast(_t('补给留在收纳箱里，不会传送')); return; }
-    if (state.teleEnergy < D.BOX_TELEPORT_COST) { toast(_t`传送能量不足（需 ${D.BOX_TELEPORT_COST}）。制作能量罐，或返航后补满`); return; }
-    state.teleEnergy -= D.BOX_TELEPORT_COST;
+    if (state.energy < D.BOX_TELEPORT_COST) { toast(shortEnergy(D.BOX_TELEPORT_COST)); return; }
+    state.energy -= D.BOX_TELEPORT_COST;
     let total = 0;
     const kept = [];
     for (const it of all) {
@@ -3462,7 +3524,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const waiting = state.staging; state.staging = [];
     waiting.forEach(st => addLoot(st.id, st.count));
     saveState(); updateHUD(); if (openWindow === 'bag') renderBag();
-    toast(_t`已传送 ${total} 份素材${boxGold ? _t`与 ${D.money(boxGold)} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 传送能量）`);
+    toast(_t`已传送 ${total} 份素材${boxGold ? _t`与 ${D.money(boxGold)} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 传送能源）`);
   };
   // Second tap confirms. A native confirm() would freeze the live camera behind this panel.
   let clearArmed = 0;
@@ -5513,7 +5575,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         q.claimed = true;
         cue('coin'); state.gold += q.rewardGold;
         state.exploreXp += q.rewardXp;
-        state.energy = Math.min(MAX_ENERGY, state.energy + q.rewardEnergy);
+        state.energy = Math.min(ENERGY_KEEP, state.energy + q.rewardEnergy);
         saveState(); updateHUD(); renderDaily();
         toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！`);
       };
@@ -6033,12 +6095,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   document.addEventListener('pointerdown', e => { if (!$('goldFull').hidden && !e.target?.closest?.('#goldTop')) showGold(false); });
   function updateHUD() {
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
-    for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.teleEnergy < D.BOX_TELEPORT_COST);
-    $('teleBadge').textContent = $('teleBagNum').textContent = `${state.teleEnergy}/${MAX_TELE}`;
+    for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
+    $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${MAX_ENERGY}`;
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
-    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 消耗 ${CRUISE_DEPART_COST} 出发能量<br><small>现有 ${state.energy}/${MAX_ENERGY}，随时间恢复</small>`;
-    if ($('btnDepartCruise')) $('btnDepartCruise').disabled = state.energy < CRUISE_DEPART_COST;
+    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 传送能源 ${state.energy}/${MAX_ENERGY}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>`;
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
@@ -6070,15 +6131,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   }
 
-  function regainEnergy(seconds = 1) {
-    if (state.energy >= MAX_ENERGY) return;
-    state.regenLeft = (state.regenLeft || REGEN_SEC) - seconds;
-    while (state.regenLeft <= 0 && state.energy < MAX_ENERGY) {
-      state.energy = Math.min(MAX_ENERGY, state.energy + (state.unlockedUtensils.includes('oven') ? 2 : 1));
-      state.regenLeft += REGEN_SEC;
-    }
-    if (state.energy >= MAX_ENERGY) state.regenLeft = REGEN_SEC;
-    if (!away) { saveState(); updateHUD(); }
+  function refillEnergy(now = Date.now()) {
+    const slot = energySlot(now);
+    if (slot <= state.energyAt) return;
+    state.energyAt = slot; state.energy = Math.max(state.energy, MAX_ENERGY);   // rewards on top of a full bar stay
+    saveState(); updateHUD();
   }
   // The diner runs by the real clock: in the diner, while exploring, behind a locked screen and after the game was closed.
   const spell = sec => sec >= 3600 ? Math.floor(sec / 3600) + _t(' 小时 ') + Math.floor(sec % 3600 / 60) + _t(' 分') : Math.max(1, Math.floor(sec / 60)) + _t(' 分钟');
@@ -6086,14 +6143,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const now = Date.now(), gone = Math.floor((now - state.seenAt) / 1000);
     if (!state.seenAt || gone < 0) { state.seenAt = now; return; }
     if (gone < 1) return;
+    refillEnergy(now); lockDock();
     state.seenAt = gone > 3 ? now : state.seenAt + gone * 1000;
-    if (gone <= 3) { stepStaffMinutes(now); if (stepRobots(now)) saveState(); for (let i = 0; i < gone; i++) { regainEnergy(); stepRestaurantTick(gone > 1); } return; }
+    if (gone <= 3) { stepStaffMinutes(now); if (stepRobots(now)) saveState(); for (let i = 0; i < gone; i++) stepRestaurantTick(gone > 1); return; }
     const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
     const before = { gold: state.gold, rep: state.rep };
     let served = 0;
     away = true; awayLong = long;
     try {
-      regainEnergy(counted);
       // Shifts and wages pass along with the guests, so the hours' income can pay the hours' wages.
       const ticks = Math.floor(long ? counted * rate : counted), from = now - counted * 1000;
       awayStaff = { left: [], owed: new Set() }; awayShopped = 0;
@@ -6139,6 +6196,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
+    energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
     openCruise: () => { closeDrawer(); setMainMode('ar'); },
     storeLoot: (lootMap, gold = 0) => {
@@ -6154,12 +6212,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     fight(target, done) {
       if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
-      startCapture({ ...target, stage: 'advStage', finish(won, pace, taps = 0, fledSafe = false) {
+      const leave = () => {
         cancelAnimationFrame(capRaf);
         noteRing();
         $('advStage').innerHTML = '';
-        mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad);
-        if (won && target.battle) advanceDailyQuest('win_fight', 1);          // catching something on the map is no fight
+        mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad); lockDock();
+      };
+      startCapture({ ...target, stage: 'advStage', leave, finish(won, pace, taps = 0, fledSafe = false) {
+        leave();
+        if (won && target.battle && !target.practice) advanceDailyQuest('win_fight', 1);          // catching something on the map is no fight
         done(won, pace, target.battle?.fired || [], taps, fledSafe);
       } });
       return true;
@@ -6810,7 +6871,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SCENE_BARS = { restBar: ['rest'], exploreBar: ['hub', 'map', 'ar'], farmBar: ['farm'], codexBar: ['codex'] };
   function setMainMode(m) {
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
-    mainMode = m;
+    mainMode = m; lockDock();
+    if (activeTarget?.paused) paintPause();
     if (farmClock != null) { clearInterval(farmClock); farmClock = null; }
     $('farmView').style.display = m === 'farm' ? 'flex' : 'none';
     if (m === 'farm') { farmOpen = -1; refreshSwaps(); drawFarm(); farmClock = setInterval(tickFarm, 1000); }
@@ -6835,7 +6897,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         updateHUD();
       }
       if ($('btnReturnCruise')) $('btnReturnCruise').hidden = !state.cruiseActive;
-      setScanPadVisible(!!state.cruiseActive);
+      setScanPadVisible(!!state.cruiseActive && mode !== 'capture');
       if (state.cruiseActive) {
         if (mode === 'ambush') showAmbush();
         startCamera();
@@ -6879,7 +6941,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function showPage(win, page) { pageOf[win] = page; if (openWindow === win) drawWindow(); }
   function openDrawer(win = 'bag', page = '') {
-    if (adventure?.busy?.() && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
+    if (adventure?.busy?.() && !activeTarget?.prep && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
     if (page) pageOf[win] = page;
     $('drawer').classList.add('open');
     markWindow(win);
@@ -6896,6 +6958,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     stopHeating();
     $('drawer').classList.remove('open');
     markWindow(null);
+    if (activeTarget?.paused) paintPause();
     if (resume && mainMode === 'ar') {
       if (!camActive) startCamera();
       updateLensHud();
@@ -6908,10 +6971,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
   $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
-  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode('hub'); };
+  // A paused attack of a cruise waits in the cruise, every other fight on the map.
+  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && activeTarget.enemy ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
-    if (state.energy < CRUISE_DEPART_COST) { toast(_t`出发能量不足（需 ${CRUISE_DEPART_COST}），会随时间恢复`); return; }
-    state.energy -= CRUISE_DEPART_COST;
     state.cruiseActive = true;
     saveState(); updateHUD();
     setMainMode('ar');
@@ -6928,12 +6990,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = true;
     // Whatever was going on out there ends with the cruise: an attack, a capture, a card.
     state.cruiseActive = false;
-    state.teleEnergy = MAX_TELE;
     state.ambush = null;
     restoreExploration();
     saveState(); updateHUD();
     setMainMode('rest');
-    toast(_t('已返航回餐厅，未传送的收纳箱物资已清空，传送能量已补满。'));
+    toast(_t('已返航回餐厅，未传送的收纳箱物资已清空。'));
   }
   if ($('btnReturnCruise')) $('btnReturnCruise').onclick = () => {
     if (adventure.busy()) { toast(_t('先打完这一场')); return; }
@@ -7027,7 +7088,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('gmActions').innerHTML = enabled ? _t`
         <div class="account-card highlight">
           <div class="gm-row"><strong>${COIN}金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
-          <div class="gm-row"><strong>⚡ 能量</strong><button class="pill-btn amber" id="gmEnergy">补满能量</button></div>
+          <div class="gm-row"><strong>⚡ 传送能源</strong><button class="pill-btn amber" id="gmEnergy">补满能源</button></div>
           <div class="gm-row"><strong>📦 全部素材</strong><button class="pill-btn amber" id="gmItems">每种 +10</button></div>
           <div class="gm-hint">素材直接存入仓库，不占收纳箱空间。</div>
         </div>` : '';
@@ -7047,9 +7108,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return _t('金币 +10,000，现有 ') + D.money(state.gold);
       });
       bind('gmEnergy', () => {
-        state.energy = MAX_ENERGY; state.teleEnergy = MAX_TELE;
-        state.regenLeft = REGEN_SEC;
-        return _t('能量已补满');
+        state.energy = MAX_ENERGY;
+        return _t('传送能源已补满');
       });
       bind('gmItems', () => {
         const ids = Object.keys(D.ITEMS);

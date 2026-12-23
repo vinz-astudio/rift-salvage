@@ -66,7 +66,7 @@ async function phone(browser, part) {
     // A fight: the ring keeps running on its side and the big key takes every touch.
     await js(() => { window.__slow = false; }); await click('#btnModeMap');
     for (const s of ['left', 'right']) {
-      await turnTo(s); await click('#raid'); await wait(3900);   // after the countdown
+      await turnTo(s); await click('#raidGo'); await wait(3900);   // after the countdown
       await js(() => { window.__hits = 0; document.getElementById('triggerPad').addEventListener('pointerdown', e => { const r = e.currentTarget.getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) window.__hits++; }, true); });
       const spin = () => js(() => document.getElementById('captureRing').innerHTML), before = await spin();
       for (let k = 0; k < 3; k++) await tap('#triggerPad');
@@ -78,7 +78,7 @@ async function phone(browser, part) {
     await js(() => { document.getElementById('btnDepartCruise')?.click(); }); await wait(1500);
     await click('#mainScanPad'); await wait(2500); await shot('scan');
     const pans = {}, moved = {};
-    for (const s of Object.keys(SIDES)) { await turnTo(s); await js(() => { const p = window.__RIFT_AR3D__.ar3d.pan; p.yaw = p.pitch = 0; }); await drag(60, 540, 110, -55); pans[s] = await js(() => { const p = window.__RIFT_AR3D__.ar3d.pan; return [p.yaw, p.pitch].map(v => Math.round(v)); }); }
+    for (const s of Object.keys(SIDES)) { await turnTo(s); await js(() => { const p = window.__RIFT_AR3D__.ar3d.pan; p.yaw = p.pitch = 0; }); await drag(60, 460, 110, -55); pans[s] = await js(() => { const p = window.__RIFT_AR3D__.ar3d.pan; return [p.yaw, p.pitch].map(v => Math.round(v)); }); }
     check('looking around by finger', pans.upright.every(Boolean) && String(pans.left) === String(pans.upright) && String(pans.right) === String(pans.upright), JSON.stringify(pans));
     for (const s of Object.keys(SIDES)) {
       await turnTo(s);

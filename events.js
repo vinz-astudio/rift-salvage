@@ -164,7 +164,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (playing) return;
       const st = G.state, ev = now();
       if (real && !left(st)) return draw();
-      if (!G.frenzy({ ...setUp(ev), title: ev.title }, (won, sec, share, late) => {
+      if (!G.frenzy({ ...setUp(ev), title: ev.title, again: real ? null : () => { playing = false; play(false); } }, (won, sec, share, late) => {
         playing = false;
         if (G.state !== st) return;                          // another save was loaded meanwhile
         const best = real && won && finish(st, ev.week, sec);

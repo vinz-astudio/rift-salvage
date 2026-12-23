@@ -28,23 +28,23 @@ function boot(save) {
   const y = boot(file); assert.equal(y.s.dishes[0].id, id, 'an old save gets its dish back'); assert.equal(y.s.menu[id].active, false); assert(y.s.events[0].includes(y.s.dishes[0].name));
   const z = boot({ ...file, dishes: y.s.dishes, menu: { [id]: { active: true, price: 9 } }, events: [] }); assert.equal(z.s.dishes.length, 1); assert.equal(z.s.menu[id].price, 9); assert.equal(z.s.events.length, 0); }
 
-// Two energies: departure energy comes back with time, teleport energy only from a can or by returning.
-{ const x = boot(), { g, s } = x; x.click('btnDepartCruise'); assert.equal(s.energy, 9); assert.equal(s.teleEnergy, 12);
+// One teleport energy: it pays for teleports and boss challenges and fills up twice a day. Departing is free, going home gives none.
+{ const x = boot(), { g, s } = x; x.click('btnDepartCruise'); assert.equal(s.energy, 12);
   for (let n = 0; n < 3; n++) { g.addLoot('rotten_beef', 1); x.click('btnTeleBox'); }
-  assert.equal(s.teleEnergy, 0); assert.equal(s.energy, 9, 'teleporting leaves departure energy alone');
-  g.addLoot('rotten_beef', 1); const had = s.vault.rotten_beef; x.click('btnTeleBox'); assert.equal(s.vault.rotten_beef, had, 'no energy, no teleport');
-  const file = x.saved(), y = boot({ ...file, energy: 0 });
-  y.jump(3600); assert.equal(y.s.energy, 12, 'an hour fills departure energy'); assert.equal(y.s.teleEnergy, 0, 'and not teleport energy');
-  y.click('confirmReturnCruise'); assert.equal(y.s.teleEnergy, 12, 'returning fills it');
-  const { teleEnergy, ...old } = file; assert.equal(boot(old).s.teleEnergy, 12, 'an older save starts full');
-  assert.equal(boot({ ...file, teleEnergy: 99 }).s.teleEnergy, 12); }
+  assert.equal(s.energy, 0); g.addLoot('rotten_beef', 1); const had = s.vault.rotten_beef; x.click('btnTeleBox'); assert.equal(s.vault.rotten_beef, had, 'no energy, no teleport');
+  x.click('confirmReturnCruise'); assert.equal(s.energy, 0, 'returning gives none');
+  const file = x.saved(), y = boot(file); assert.equal(y.s.energy, 0); y.jump(12 * 3600); assert.equal(y.s.energy, 12, 'half a day fills it');
+  assert.equal(boot({ ...file, energyAt: file.energyAt - 5 }).s.energy, 12, 'also after days away'); const z = boot({ ...file, energyAt: file.energyAt - 1, energy: 15 }); z.jump(2); assert.equal(z.s.energy, 15, 'rewards on top stay');
+  const { energyAt, ...old } = file; const o = boot({ ...old, energy: 3, teleEnergy: 0, regenLeft: 9, boxes: [[{ uid: 1, id: 'sup:energy', count: 2, x: 0, y: 0, shape: [[0, 0]] }]] }).s;
+  assert.equal(o.energy, 22, 'an older save starts full and its cans are used'); assert(!('teleEnergy' in o)); assert.equal(o.boxes[0].length, 0);
+  assert(boot({ ...file, energyAt: file.energyAt + 99 }).s.energyAt < file.energyAt + 9, 'a clock that was set back'); }
 
 // Going home during an attack ends the attack. Supplies stay in the box, the rest is lost as announced.
 { const x = boot(), { g, s } = x; s.energy = 12; x.click('btnDepartCruise'); s.ambush = { level: 1, enemy: 0, elite: false }; g.showAmbush();
-  g.addLoot('sup:energy', 1); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, false, 'supplies alone need no warning');
+  g.addLoot('sup:booster', 1); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, false, 'supplies alone need no warning');
   assert.equal(s.ambush, null); assert.equal(g.mode, 'idle'); x.click('btnDepartCruise');
   g.addLoot('rotten_beef', 2); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, true); x.click('confirmReturnCruise');
-  assert.deepEqual(Array.from(s.boxes[0], i => i.id), ['sup:energy']);
+  assert.deepEqual(Array.from(s.boxes[0], i => i.id), ['sup:booster']);
   const hit = { level: 1, enemy: 0, elite: false }, file = x.saved();
   assert.equal(boot({ ...file, ambush: hit, cruiseActive: false }).s.ambush, null, 'a stuck save recovers');
   assert.equal(boot({ ...file, ambush: hit, cruiseActive: true }).g.mode, 'ambush', 'an attack on a running cruise goes on'); }
@@ -73,7 +73,7 @@ function boot(save) {
   a.equipBag = Array.from({ length: 60 }, (_, i) => piece(i === 0 ? 5 : i === 30 || i === 31 ? 1 : 3, i)); a.equip = { [a.equipBag[30].slot]: 'g30' }; a.sta = 100;
   // The daily fight task counts won fights only.
   const hunt = s.daily.quests[0] = { ...g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'win_fight'), prog: 0, claimed: false };
-  x.click('raid'); assert(g.target.boss); g.target.battle.maxCombo = 25; x.random(() => .5); const parts = () => Object.values(s.vault).reduce((n, v) => n + v, 0), before = parts();
+  x.click('raidGo'); assert(g.target.boss); g.target.battle.maxCombo = 25; x.random(() => .5); const parts = () => Object.values(s.vault).reduce((n, v) => n + v, 0), before = parts();
   g.finish(true, 'fast'); assert.equal(hunt.prog, 1); const left = a.equipBag.map(p => p.uid); assert(a.equipBag.length <= 60);
   if (g.adventure.test.card.text.includes('已拆解')) { assert(left.includes('g0') && left.includes('g30') && !left.includes('g31')); assert(parts() > before); } else assert.fail('no gear dropped: ' + g.adventure.test.card.text); }
 

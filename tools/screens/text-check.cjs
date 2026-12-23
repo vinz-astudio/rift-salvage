@@ -199,11 +199,20 @@ const PARTS = {
     await tap('#btnModeMap', 400);
     const names = await js(() => Object.keys(RIFT_ADVENTURE.SKILLS)), long = await js(() => Object.entries(RIFT_ADVENTURE.SKILLS).sort((a, b) => b[1].name.length - a[1].name.length).slice(0, 5).map(x => x[0]));
     for (const i of [0, 1, 2, 3, 4]) {
-      await js(() => { RIFT_GAME.state.adv.sta = 100; RIFT_GAME.state.adv.staAt = Date.now(); }); await tap(`[data-raid="${i}"]`); const n = 'boss' + (i + 1);
-      await js(() => __open(() => document.getElementById('raid').click())); await look(n + '-ready');
+      await js(() => { RIFT_GAME.state.adv.sta = 100; RIFT_GAME.state.adv.staAt = Date.now(); RIFT_GAME.state.energy = 12; }); await tap(`[data-raid="${i}"]`); const n = 'boss' + (i + 1);
+      await js(() => __open(() => document.getElementById('raidGo').click())); await look(n + '-ready');
       await js(() => { __UI.t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); window.__keys = ['triggerPad', 'rightPad'].map(id => document.getElementById(id).innerHTML); __open(() => __UI.beginRush(__UI.t, false)); }); await look(n + '-rush-ready');
       await js(() => { ['triggerPad', 'rightPad'].forEach((id, i) => { document.getElementById(id).innerHTML = __keys[i]; }); __UI.t.rush = null; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting', 'rushing'); });
       await look(n + '-start');
+      if (!i) {   // the pause card: a challenge, with and without energy, then practice and its result
+        await tap('#btnPause'); await look('pause'); await tap('#pauseAgain'); await look('pause-again'); await tap('#pauseQuit'); await look('pause-quit');
+        await js(() => { RIFT_GAME.state.energy = 0; }); await tap('#pauseAgain'); await look('pause-no-energy'); await tap('#pausePrep'); await look('pause-prep');
+        await tap('#btnModeRest', 400); await look('pause-prep-diner'); await tap('#btnModeMap', 400); await look('pause-prep-back');
+        await tap('#pauseQuit'); await tap('#pauseQuit', 300); await look('raid-no-energy');
+        for (const won of [true, false]) { await tap('#raidTry', 300); await js(() => { __UI.t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); }); await look('practice'); await tap('#btnPause'); await look('practice-pause'); await tap('#pauseGo');
+          await js(won => { const b = __UI.t.battle; b.spent = 99900; b.maxCombo = 99; __UI.t.finish(won, 'fast', 12); }, won); await wait(50); await look('practice-end-' + won); await js(() => { const k = document.getElementById('advKey1'); k.disabled = false; k.click(); }); }
+        await js(() => { RIFT_GAME.state.energy = 12; RIFT_GAME.state.adv.sta = 100; }); await tap('[data-raid="0"]'); await tap('#raidGo', 300); await js(() => { __UI.t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); });
+      }
       // One press with everything decided by the check: where the pointer is, what fires, how strong it is.
       const press = (o) => js(o => { const u = __UI, t = u.t, b = t.battle; u.hold = 0; t.rush = null; t.breakNow = false; document.querySelectorAll('.hit-pop').forEach(p => p.remove()); document.getElementById('ringBanner').hidden = true;
         if (o.hp) b.hp = Math.round(b.max * o.hp); u.combo = o.combo ?? 0; b.combo = o.combo ?? 0; b.comboL = b.comboR = o.lr ?? 0; b.charge = o.charge ?? 0; b.guard = o.guard ?? 0; b.parry = o.parry ?? 0; b.lives = 3; t.arcZone = o.zone || 'left';
