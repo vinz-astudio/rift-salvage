@@ -144,7 +144,7 @@ const times = [1, 5, 10].map(cookFor);
 { // Wishes: a guest whose wish is on the menu always gets it. A missing one may end the visit, unhappy: no stock used, reputation -1.
   const beef = { ...dish, id: 1, name: 'beef' }, fish = { ...dish, id: 2, name: 'fish', materials: { rad_fish: 1 } };
   const visit = (wish, dishes) => {
-    Object.assign(state, { queue:[],dirtyTables:[],checkoutQueue:[],rep: 100, events: [], vault: { cracked_bowl: 1, rotten_beef: 5, rad_fish: 5 }, guests: [], seats: Array(8).fill(null), dishes, menu: Object.fromEntries(dishes.map(d => [d.id, { active: true, price: 5 }])) });
+    Object.assign(state, { queue:[],dirtyTables:[],checkoutQueue:[],rep: 100, fameLoss: null, events: [], vault: { cracked_bowl: 1, rotten_beef: 5, rad_fish: 5 }, guests: [], seats: Array(8).fill(null), dishes, menu: Object.fromEntries(dishes.map(d => [d.id, { active: true, price: 5 }])) });
     const s = untilSeated(); s.wish = wish; s.thinkDuration = 3;
     const stock = () => state.vault.rotten_beef + state.vault.rad_fish;
     assert.equal(stock(), 10, 'nothing is taken before the order'); assert.equal(s.dishName, undefined);
@@ -276,14 +276,15 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   };
   assert.equal(seated(0), 0, 'a little-known diner waits for guests');
   assert.equal(seated(200), 1, 'a famous diner fills the seat at once');
-  // Every unhappy guest costs one reputation at checkout, even when they pay; a content guest still adds reputation.
-  const pay = unhappy => {
-    Object.assign(state, { guests: [], seats: Array(8).fill(null), queue: [], dirtyTables: [], rep: 50, vault: {},
-      checkoutQueue: [{ uid: 1, custName: 'g', dishName: 'd', price: 10, edibleStars: 1, darkStars: 0, unhappy, patienceMax: 100, patienceLeft: 100, patienceSec: 60, elapsed: 0 }] });
+  // At checkout bad food costs one reputation, good food that came late changes nothing, a content guest adds some.
+  const pay = (unhappy, tasteResult) => {
+    Object.assign(state, { guests: [], seats: Array(8).fill(null), queue: [], dirtyTables: [], rep: 50, fameLoss: null, vault: {},
+      checkoutQueue: [{ uid: 1, custName: 'g', dishName: 'd', price: 10, edibleStars: 1, darkStars: 0, unhappy, tasteResult, patienceMax: 100, patienceLeft: 100, patienceSec: 60, elapsed: 0 }] });
     const gold = state.gold; tick(); return [state.rep - 50, state.gold - gold];
   };
-  assert.deepEqual(pay(true), [-1, 10], 'unhappy guest pays but costs 1 reputation');
-  assert(pay(false)[0] > 0, 'content guest adds reputation');
+  assert.deepEqual(pay(true, 'broken'), [-1, 10], 'bad food is paid for but costs 1 reputation');
+  assert.deepEqual(pay(true, 'love'), [0, 10], 'late food is paid for and costs nothing');
+  assert(pay(false, 'love')[0] > 0, 'content guest adds reputation');
   c.__r = random; vm.runInContext('Math.random = __r', c);
   console.log('Reputation footfall and unhappy-guest penalty passed');
 }

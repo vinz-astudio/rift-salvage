@@ -103,6 +103,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     dirtyTables: [],
     queue: [],
     guests: [],             // on their feet inside: walking to a table, or waiting for one
+    fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
     autoClose: false,       // the player's switch: close while nothing can be cooked
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
@@ -3716,14 +3717,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!ready.length) loseOrder(dishes);
     if (!ready.length && state.autoClose) return false;   // closing: nobody is blamed
     if (!ready.length) {
-      pushSeatPopup(i, _t('卖完了…'), '#d9c39a'); displease(_t`😞 ${s.custName} 想点餐，但食材或器皿用完了，不满意地离开了（名声 -1）`);
+      pushSeatPopup(i, _t('卖完了…'), '#d9c39a'); displease(_t`😞 ${s.custName} 想点餐，但食材或器皿用完了，不满意地离开了`);
       return false;
     }
     const wished = s.wish ? ready.filter(d => hasFood(d, s.wish)) : ready;
     if (!wished.length && Math.random() < D.GUESTS.leave) {
       loseOrder(dishes.filter(d => hasFood(d, s.wish)));
       const name = D.GUESTS.names[s.wish];
-      pushSeatPopup(i, _t`想吃${name}…`, '#d9c39a'); displease(_t`😞 ${s.custName} 想吃${name}，但现在点不到，不满意地离开了（名声 -1）`);
+      pushSeatPopup(i, _t`想吃${name}…`, '#d9c39a'); displease(_t`😞 ${s.custName} 想吃${name}，但现在点不到，不满意地离开了`);
       return false;
     }
     const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
@@ -3980,7 +3981,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Nobody books a table. Guests walk to one that is empty now, and whoever touches it first sits down.
   // The others turn to another empty table, or wait where they stand while their patience runs.
   let guestPos = {};      // floor tiles, as the live view last saw them
-  const displease = text => { state.rep = Math.max(0, state.rep - 1); pushEvent(text); };
+  // An unhappy guest costs one reputation, but only so much is lost per minute, and never below what a new diner starts with.
+  function displease(text) {
+    const hurts = state.rep > D.FAME_LOSS.floor && state.fameLoss.left > 0;
+    if (hurts) { state.rep--; state.fameLoss.left--; }
+    pushEvent(text + (hurts ? _t('（名声 -1）') : ''));
+  }
   const tableCount = () => getLayoutBonuses().tables;
   const tableVacant = i => Number.isInteger(i) && i < tableCount() && !state.seats[i] && !state.dirtyTables.includes(i);
   const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(i => !state.seats[i] && !state.dirtyTables.includes(i));
@@ -4048,7 +4054,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!state.guests.includes(g)) continue;
       if (g.waited && g.phase !== 'escort' && waitOneSecond(g)) {
         state.guests.splice(state.guests.indexOf(g), 1);
-        displease(_t`😠 ${g.custName} 在店里等不到座位，生气离开了（名声 -1）`);
+        displease(_t`😠 ${g.custName} 在店里等不到座位，生气离开了`);
         continue;
       }
       g.elapsed++;
@@ -4081,6 +4087,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function stepRestaurantTick(catchUp = false) {
     let changed = false;
+    if (!state.fameLoss || ++state.fameLoss.sec >= 60) state.fameLoss = { sec: 0, left: D.FAME_LOSS.perMinute(state.rep) };
     const activeDishes = getActiveMenuDishes();
     const equipped = d => !missingStations(dishMethods(d)).length;
     const affordableDishes = activeDishes.filter(equipped);
@@ -4126,9 +4133,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;
         if (s.patienceLeft <= max / 3) s.unhappy = true;
         if (!s.patienceLeft) {
-          state.rep = Math.max(0, state.rep - 1);
           pushSeatPopup(i, _t('💢 气走了'), '#eb6f7f');
-          pushEvent(_t`😠 ${s.custName} 等不及「${s.dishName}」气走了！（损失食材，名声 -1）`);
+          displease(_t`😠 ${s.custName} 等不及「${s.dishName}」气走了，食材浪费了`);
           state.seats[i] = null;
           continue;
         }
@@ -4211,8 +4217,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm / Math.max(1, c.patienceSec)));
       if (c.patienceLeft <= c.patienceMax / 3) c.unhappy = true;
       if (c.patienceLeft <= 0) {
-        state.rep = Math.max(0, state.rep - 1);
-        pushEvent(_t`😠 ${c.custName} 结账等太久，生气逃单了！（名声 -1）`);
+        displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`);
         state.checkoutQueue.splice(k, 1);
         changed = true;
       }
@@ -4255,9 +4260,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`);
         if (!poisoned && front.unhappy) {
-          // Every guest who leaves unhappy costs one reputation, however much they paid.
-          state.rep = Math.max(0, state.rep - 1);
-          pushEvent(_t`😞 ${front.custName} 不满意，名声 -1`);
+          // A paid bill still cheers the staff a little. Without it a diner above its cooks' level works them out of the job.
+          for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + 1);
+          // Bad food costs reputation. Good food that came late earns none, but costs none either.
+          if (front.tasteResult === 'broken') displease(_t`😞 ${front.custName} 觉得不好吃，不满意`);
+          else pushEvent(_t`😐 ${front.custName} 等得有点久，名声不变`);
         } else if (!poisoned) {
           if (!front.unhappy) {
             repGain *= 3;
@@ -4275,8 +4282,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (let q = state.queue.length - 1; q >= 0; q--) {
       const w = state.queue[q];
       if (waitOneSecond(w)) {
-        state.rep = Math.max(0, state.rep - 1);
-        pushEvent(_t`🚶 ${w.custName} 在门外排队等太久离开了（名声 -1）`);
+        displease(_t`🚶 ${w.custName} 在门外排队等太久离开了`);
         state.queue.splice(q, 1);
         changed = true;
       }
@@ -4630,7 +4636,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const sellable = getActiveMenuDishes().filter(equipOk);
     const totalPortions = sellable.reduce((sum, d) => sum + portionsOf(d), 0);
     if (!state.autoClose && sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
-      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，每位名声 -1。可以打开「缺料自动停业」` + `</div>`;
+      html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，还会扣名声。可以打开「缺料自动停业」` + `</div>`;
     }
     html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} 缺料自动停业：没有菜可做时不接客，也不扣名声。补到料自动恢复</span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
     const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; saveState(); renderRestaurantMenu(); }; };
@@ -4640,7 +4646,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return;
     }
     html += _t`
-      <div class="rec-desc">接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时损失食材，名声 -1。</div>
+      <div class="rec-desc">接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时损失食材，还会扣名声。</div>
       <div class="card-list">
         ${state.dishes.map(d => {
           const m = state.menu[d.id] || { active: false, price: 20 };
