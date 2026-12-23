@@ -1637,8 +1637,6 @@ window.RIFT_EN = {
   "<b>你离开了 {0}</b><p>接待 {1} 位客人</p><p>{2}{3} · 名声 {4}</p>": "<b>Away for {0}</b><p>Served {1} guests</p><p>{2}{3} · Rep {4}</p>",
   "<p>没有客人用餐。检查菜单、食材和器皿。</p>": "<p>No guests dined. Check menu, ingredients, and vessels.</p>",
   "<small>最多计算 {0} 小时</small>": "<small>Capped at {0} hrs</small>",
-  "🌙 离店营业结算": "🌙 Offline Diner Summary",
-  "离开 {0}，接待 {1} 位客人，金币 {2}，名声 {3}。": "Away {0}: served {1} guests, gold {2}, Rep {3}.",
   "先完成 AR 探索里正在进行的捕获": "Finish the active AR Explore capture first",
   "经营": "Manage",
   "收纳": "Storage",
