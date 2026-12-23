@@ -840,8 +840,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { speed: .5, cost: { j_glass_tube: 24, old_battery: 14, j_crystal_dish: 8 } }
     ],
     scrap: 'p_rotten_leaf', scrapEvery: 3,
-    // One planting may hold several batches of grey or cyan food: more feed and time, one harvest.
-    bulk: { sizes: [1, 5, 10], maxTier: 1, lv: 2 },
+    // One planting may hold several batches: more samples, feed and time, one harvest.
+    // upTo: the best tier that may be planted this way, by factory level (-1: none yet).
+    bulk: { sizes: [1, 5, 10], upTo: [-1, 1, 2, 3, 5] },
     // New halls, built in this order. A hall holds four plots or two workshop machines.
     plots: 6, hallPlots: 4, hallMakers: 2,
     halls: [
@@ -852,7 +853,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { kind: 'grow', lv: 5, gold: 100000, cost: { j_glass_tube: 10, j_crystal_dish: 2 } }
     ],
     // Robots harvest and plant grey and cyan food on their own. They rest once `enough` pieces are in stock.
-    helper: { plots: 2, enough: 200, lv: 2, hire: [
+    helper: { maxTier: 1, plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 20000, cost: { j_circuit_board: 5, old_battery: 3 } }, { gold: 50000, cost: { j_spark_plug: 8, old_battery: 6 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.

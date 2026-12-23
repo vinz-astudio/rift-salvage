@@ -1621,6 +1621,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5vw,23px); }
 .order-row { grid-template-columns:1fr auto auto; align-items:center; column-gap:8px; border-left:6px solid var(--tc); }
 .order-row small { grid-column:1 / 3; }
 #farmActions .order-row button { grid-column:3; grid-row:1 / 3; width:auto; padding:0 14px; color:#fff6d5; background:#23604c; }
+.order-dish { display:block; margin:12px 2px 0; overflow-wrap:anywhere; }
 .swap-keys { display:grid; grid-template-columns:2fr 1fr; gap:6px; }
 .farm-uses .lack { color:#b3452f; }
 .farm-sizes { margin-top:6px; }
