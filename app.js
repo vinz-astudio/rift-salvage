@@ -1892,8 +1892,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
       const { SKILLS, TRIGGERS, ELEMENTS } = window.RIFT_ADVENTURE;
       const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
-      $('capSkills').classList.toggle('many', b.skills.length > 5);
-      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${skillIco(k.id)}<span> ${SKILLS[k.id].name}</span></b><small><span>${TRIGGERS[k.on].tag} </span>${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+      const icons = ids => ids.slice(0, 3).map(o => skillIco(o.id)).join('') + (ids.length > 3 ? '+' + (ids.length - 3) : '');
+      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
         + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
         + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
         + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
@@ -2241,6 +2241,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else if (r.chargeFired && activeTarget.arena) {
       showRingBanner(_t('🌊 蓄力爆发！') + (names.length ? '\n' + firedText(names) : ''), '#79f2ff');
       triggerArenaVfx('charge'); vfxFired = true;
+    } else if (r.all && activeTarget.arena) {
+      showRingBanner(_t`🎆 全部触发！` + '\n' + firedText(names), '#ffd35c');
+      triggerArenaVfx('react'); vfxFired = true;
     } else if (react && activeTarget.arena) {
       showRingBanner(_t`💥 ${react}！` + (names.length ? '\n' + firedText(names) : ''), '#ff9ad5');
       triggerArenaVfx('react'); vfxFired = true;
@@ -4974,7 +4977,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
     return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
         have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).filter(x => x.baseId === e.id).length,
-        about: () => [statText(e), _t('有没有技能卡槽、有几种触发条件，每件都不同。'), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${e.craftCost.gold}`, _t('打败首领也会掉落。')] })),
+        about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${e.craftCost.gold}`, _t('打败首领也会掉落。')] })),
       ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
@@ -5694,7 +5697,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pity = state.urPity; state.urPity = 40;                       // a find in a ruin is certain and leaves the AR counter alone
       const found = rollURRecipe(1); state.urPity = pity; return found;
     },
-    guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), openSkills: page => openDrawer('skills', page), met: markMet,
+    guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
     openCruise: () => { closeDrawer(); setMainMode('ar'); },
     storeLoot: (lootMap, gold = 0) => {
       if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
