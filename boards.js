@@ -12,8 +12,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'codex', name: _t('图鉴'), keys: ['codex'], marks: /^codex/ }, { id: 'fame', name: _t('名声'), keys: ['fame'], marks: /^fame/ },
     { id: 'boss', name: _t('首领'), keys: A.BOSSES.map(b => b.key), marks: /^boss/ }, { id: 'fans', name: _t('人气'), keys: ['fans'], marks: /^fans/ }
   ];
-  const KEYS = BOARDS.flatMap(b => b.keys), low = key => key.startsWith('boss');
-  const LEAST = Object.fromEntries(A.BOSSES.map(b => [b.key, Math.round(30 * b.hp)]));   // seconds; same numbers in firestore.rules
+  const KEYS = BOARDS.flatMap(b => b.keys), low = key => key === 'score' || key.startsWith('boss');    // score: this week's event (events.js)
+  const LEAST = { ...Object.fromEntries(A.BOSSES.map(b => [b.key, Math.round(30 * b.hp)])), score: 20 };   // seconds; same numbers in firestore.rules
   const note = {
     codex: _t('收集过的图鉴项目，自创菜不算。'), fame: _t('餐厅现在的名声。'),
     boss: _t('三级探索执照下最快的击败时间。'), fans: _t('有多少位完成主线的玩家来点过餐。')
@@ -35,13 +35,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function read(d, total) {
     if (!d || typeof d !== 'object' || !(d.uid || d.id)) return null;
     const row = { uid: String(d.uid || d.id), code: String(d.code || '').slice(0, 8), name: String(d.name || '').trim().slice(0, 20) || _t('无名店长'), look: Number.isInteger(d.look) ? d.look : 8, ...H.readBadge(d), at: {} };
-    for (const k of KEYS) if (Number.isFinite(d[k]) && d[k] > 0 && !(low(k) && d[k] < LEAST[k])) { row[k] = k === 'codex' ? Math.min(total, Math.floor(d[k])) : low(k) ? d[k] : Math.floor(d[k]); row.at[k] = time(d[k + 'At']); }
+    for (const k of [...KEYS, 'score']) if (Number.isFinite(d[k]) && d[k] > 0 && !(low(k) && d[k] < LEAST[k])) { row[k] = k === 'codex' ? Math.min(total, Math.floor(d[k])) : low(k) ? d[k] : Math.floor(d[k]); row.at[k] = time(d[k + 'At']); }
     return row;
   }
   const order = (rows, key) => rows.filter(r => r[key]).sort((a, b) => (low(key) ? a[key] - b[key] : b[key] - a[key]) || (a.at[key] || Infinity) - (b.at[key] || Infinity) || (a.uid < b.uid ? -1 : 1));
 
   // Everything it needs from social.js.
-  function create({ G, user, who, friends, api, visit, raw, esc }) {
+  function create({ G, user, who, friends, api, visit, raw, esc, paint }) {
     let board = 'codex', boss = A.BOSSES[0].key, all = false, lists = {}, banned = null, sent = 0, sending = null, owner = '', failed = false, turn = 0;
     const el = id => document.getElementById(id), keyOf = () => board === 'boss' ? boss : board;
     const hidden = st => H.of(st).gm ? 'gm' : H.of(st).off ? 'off' : '';
@@ -55,13 +55,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (sending && !wait) return sending.then(() => push(0));      // the switch was turned again meanwhile
       if (!user() || !api() || !G.synced || !H.isOpen(st) || sending || Date.now() - sent < wait) return sending;
       sent = Date.now();
-      sending = api().put(hidden(st) ? null : mine(st, who(), book())).catch(() => null).finally(() => { sending = null; });
+      sending = (hidden(st) ? Promise.all([api().put(null), api().eventPut(global.RIFT_EVENTS.weekOf(Date.now()), null)]) : api().put(mine(st, who(), book()))).catch(() => null).finally(() => { sending = null; });
       return sending;
+    }
+    async function listBanned() {
+      if (!banned || Date.now() - banned.when >= FRESH) banned = { when: Date.now(), uids: new Set(await api().blocked()) };
+      return banned.uids;
     }
     async function fetchList(name) {
       const old = lists[name]; if (old && Date.now() - old.when < FRESH) return old;
       const total = book().total, uid = user().uid;
-      if (!banned || Date.now() - banned.when >= FRESH) banned = { when: Date.now(), uids: new Set(await api().blocked()) };
+      await listBanned();
       const docs = name === 'friends' ? await api().of([uid, ...friends().map(f => f.uid)].slice(0, FRIENDS)) : await api().top(name, low(name), TOP);
       return lists[name] = { when: Date.now(), rows: docs.map(d => read(d, total)).filter(r => r && !banned.uids.has(r.uid)) };
     }
@@ -89,8 +93,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (my === turn) draw();
     }
 
+    const bind = () => document.querySelectorAll('[data-rgo]').forEach(b => { b.onclick = () => visit(b.dataset.rgo); });
     function lineOf(r, i, rows, key, place) {
-      const me = r.uid === user().uid, up = rows[i - 1], sub = me && up && place === i + 1 ? gap(key, Math.round(Math.abs(up[key] - r[key]) * 10) / 10, i) : key === 'fame' ? (r.codex ? _t`图鉴 ${num(r.codex)}` : '') : `⭐ ${num(r.fame || 0)}`;
+      const me = r.uid === user().uid, up = rows[i - 1], sub = me && up && place === i + 1 ? gap(key, Math.round(Math.abs(up[key] - r[key]) * 10) / 10, i) : key === 'fame' ? (r.codex ? _t`图鉴 ${num(r.codex)}` : '') : r.fame ? `⭐ ${num(r.fame)}` : '';
       const tag = me ? 'div' : 'button';
       return `<${tag} class="rank ${me ? 'me' : ''}" ${me ? '' : `data-rgo="${esc(r.uid)}"`}><span class="rank-no n${place}">${place}</span>${H.face(r.look, r.frame, 42)}<span class="rank-who"><b>${raw(r.name)}</b><small>${sub}</small></span><span class="rank-score"><b>${show(key, r[key])}</b>${me ? '' : `<small>${_t('拜访')} ›</small>`}</span></${tag}>`;
     }
@@ -127,12 +132,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       body.innerHTML = `${user() ? picks : ''}${user() ? `<div class="social-note">${note[board]}</div>` : ''}${main}`;
       const pick = (attr, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); failed = false; G.cue('tap'); draw(); load(); }; });
       pick('board', v => { board = v; }); pick('rboss', v => { boss = v; }); pick('rall', v => { all = !!v; });
-      document.querySelectorAll('[data-rgo]').forEach(b => { b.onclick = () => visit(b.dataset.rgo); });
+      bind();
       const sw = el('rankOn');
-      if (user() && sw) { global.BistroAudio?.nativeToggle?.(sw); sw.onchange = () => { H.of(st).off = !sw.checked; sent = 0; G.touch(); G.save(); draw(); push(0); }; }
+      if (user() && sw) { global.BistroAudio?.nativeToggle?.(sw); sw.onchange = () => { H.of(st).off = !sw.checked; H.of(st).event.sent = 0; sent = 0; G.touch(); G.save(); draw(); push(0); }; }
     }
     // rest: called after every cloud save, so scores also move while nobody looks at the boards.
-    return { open() { draw(); if (user()) load(); }, rest: () => push(REST_PUSH), _test: { withMe, load, pick(b, a, k) { board = b; all = a; if (k) boss = k; }, forget() { lists = {}; banned = null; sent = 0; } } };
+    return { line: lineOf, bind, paint, hidden: () => hidden(G.state), banned: listBanned, me: () => { const { uid, code, name, look, frame, medals } = mine(G.state, who(), book()); return { uid, code, name, look, frame, medals }; },
+      open() { draw(); if (user()) load(); }, rest: () => push(REST_PUSH), _test: { withMe, load, pick(b, a, k) { board = b; all = a; if (k) boss = k; }, forget() { lists = {}; banned = null; sent = 0; } } };
   }
 
   global.RIFT_BOARDS = { BOARDS, KEYS, LEAST, TOP, mine, read, order, create };

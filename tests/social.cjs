@@ -33,7 +33,7 @@ function player(uid, name) {
     setTimeout: () => 0, clearTimeout: noop, setInterval: noop
   });
   ctx.globalThis = ctx;
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'adventure', 'honors', 'boards']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), ctx, { filename: f + '.js' });
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'adventure', 'honors', 'boards', 'events']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), ctx, { filename: f + '.js' });
   const D = ctx.window.RIFT_DATA;
   const state = {
     gold: 1000, rep: 50, floor: 2, posts: { boss: null, chef: null, waiter: null }, staff: [{ uid: 9, role: 'chef', onDuty: true, spriteId: 6, name: 'x', wage: 99 }],

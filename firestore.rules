@@ -73,6 +73,23 @@ service cloud.firestore {
         && scoreOk('codex', 1, 472) && scoreOk('fame', 1, 1000000000) && scoreOk('fans', 1, 2000)
         && scoreOk('boss', 30, 3600) && scoreOk('boss2', 36, 3600) && scoreOk('boss3', 42, 3600);
     }
+    // Weekly events (events.js). A line can only be written during its week, Monday 00:00 UTC+8, with ten minutes for a fight that ends late,
+    // and only to better it. The week number counts from Monday 5 January 1970.
+    function weekAt(ms) { return int(math.floor((ms - 316800000) / 604800000.0)); }
+    match /weeks/{week}/scores/{uid} {
+      allow read: if signedIn();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !blocked(uid)
+        && (week == string(weekAt(request.time.toMillis())) || week == string(weekAt(request.time.toMillis() - 600000)))
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'name', 'look', 'frame', 'medals', 'score', 'scoreAt'])
+        && request.resource.data.uid == uid && request.resource.data.scoreAt == request.time
+        && request.resource.data.score is number && request.resource.data.score >= 20 && request.resource.data.score <= 3600
+        && (resource == null || request.resource.data.score < resource.data.score)
+        && request.resource.data.code is string && request.resource.data.code.size() == 8
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.look is int && request.resource.data.frame is string && request.resource.data.frame.size() <= 16
+        && request.resource.data.medals is list && request.resource.data.medals.size() <= 3;
+    }
     match /boards/{id} {
       allow read: if signedIn();
       allow write: if false;

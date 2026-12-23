@@ -14,6 +14,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const wan = n => n.toLocaleString('en-US');
   const fame = (id, need, tier, name, frame) => ({ id, ico: '⭐', tier, frame: frame && id, name, need, now: f => f.rep, how: _t`名声达到 ${wan(need)}` });
   const fans = (id, need, tier, name, frame) => ({ id, ico: '🤝', tier, frame: frame && id, name, need, now: f => f.fans, how: _t`有 ${need} 位不同的玩家来点过餐` });
+  // Weekly event marks are claimed on the event's own page (events.js), again every time they are reached.
+  const rave = (id, tier, name, goal, frame) => ({ id, ico: '🌀', tier, frame: frame && id, name, event: true, need: 1, now: f => f.times[id] || 0, how: _t`每周活动「首领狂想」：${goal}` });
   // Order: as shown. need and now: a number, or worked out from the facts below. low: less is better, 0 means not done yet.
   const MARKS = [
     { id: 'story', ico: '🏗️', tier: 'gold', frame: 'story', name: _t('店成之日'), need: 1, now: f => +f.story, how: _t('完成餐厅的最后一次扩建') },
@@ -21,7 +23,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     fame('fame1', 100000, 'silver', _t('名声在外')), fame('fame2', 1000000, 'gold', _t('名声远播'), true),
     boss('boss', '🔥', _t('巨像克星')), boss('boss2', '🐙', _t('章皇克星')), boss('boss3', '🌺', _t('魔花克星')),
     { id: 'bosses', frame: 'bosses', name: _t('三首领'), need: 3, now: f => A.BOSSES.filter(b => f.best[b.key] && f.best[b.key] <= bossTime(b.key)).length, how: _t('三位首领的时间全部达标') },
-    fans('fans1', 5, 'silver', _t('小有人气')), fans('fans2', 20, 'gold', _t('门庭若市'), true)
+    fans('fans1', 5, 'silver', _t('小有人气')), fans('fans2', 20, 'gold', _t('门庭若市'), true),
+    rave('rave1', 'bronze', _t('狂想·铜'), _t('打败首领')), rave('rave2', 'silver', _t('狂想·银'), _t('达到银档时间')), rave('rave3', 'gold', _t('狂想·金'), _t('达到金档时间'), true)
   ];
   const byId = Object.fromEntries(MARKS.map(m => [m.id, m]));
   const medals = MARKS.filter(m => m.tier), frames = MARKS.filter(m => m.frame);
@@ -29,11 +32,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // gm: GM gifts were taken, off: the player does not want to be seen; both keep the save off the boards (boards.js), nothing else.
   // ---- The record in the save: got { mark: when }, frame worn, medals shown, best boss times since it opened, highest fame.
   const plain = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const ids = l => (Array.isArray(l) ? l : []).filter((id, i, a) => Object.hasOwn(byId, id) && byId[id].event && a.indexOf(id) === i);
+  // The week under way: best and sent in seconds, tries used on that day, marks claimed.
+  const week = e => { e = plain(e); const n = k => Number.isFinite(e[k]) && e[k] > 0 ? e[k] : 0; return { week: n('week'), best: n('best'), sent: n('sent'), day: n('day'), used: n('used'), got: ids(e.got) }; };
   function normalize(h) {
     h = plain(h);
     const nums = (o, ok) => Object.fromEntries(Object.entries(plain(o)).filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0));
     const got = nums(h.got, k => Object.hasOwn(byId, k));
-    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, best: nums(h.best, k => A.BOSSES.some(b => b.key === k)),
+    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, best: nums(h.best, k => A.BOSSES.some(b => b.key === k)), times: nums(h.times, k => byId[k]?.event), event: week(h.event), past: plain(h.past).week > 0 ? { week: +h.past.week, asked: !!h.past.asked } : null,
+      given: ids(h.given), engraved: (Array.isArray(h.engraved) ? h.engraved : []).filter(x => x && Number.isInteger(x.week) && [1, 2, 3].includes(x.place)).slice(-30),
       frame: got[h.frame] && byId[h.frame].frame ? h.frame : '', show: (Array.isArray(h.show) ? h.show : []).filter((id, i, l) => got[id] && byId[id].tier && l.indexOf(id) === i).slice(0, SHOWN) };
   }
   const of = st => st.honors && st.honors.got ? st.honors : (st.honors = normalize(st.honors));
@@ -54,12 +61,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Array.isArray(s.fans)) s.fans = [];
     if (!s.fans.includes(code) && s.fans.length < FAN_MAX) s.fans.push(code);
   }
-  const facts = (st, book) => { const h = of(st); return { story: h.open, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, fans: st.social?.fans?.length || 0 }; };
+  const facts = (st, book) => { const h = of(st); return { story: h.open, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, fans: st.social?.fans?.length || 0, times: h.times }; };
   function look(st, book) {
     const f = facts(st, book), h = of(st);
     return MARKS.map(m => {
       const need = typeof m.need === 'function' ? m.need(f) : m.need, now = m.now(f), met = m.low ? now > 0 && now <= need : now >= need;
-      return { ...m, need, now, got: !!h.got[m.id], ready: h.open && met && !h.got[m.id], share: met ? 1 : m.low ? (now ? need / now : 0) : now / need };
+      return { ...m, need, now, got: !!h.got[m.id], ready: h.open && met && !m.event && !h.got[m.id], share: met ? 1 : m.low ? (now ? need / now : 0) : now / need };
     });
   }
   // The first frame is put on and the first medals are shown at once; later ones wait for the player.
@@ -86,12 +93,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     gear: '<rect x="43" y="-1" width="14" height="13" rx="2"/>', dot: '<circle cx="50" cy="6" r="5"/>', spike: '<path d="M42 12L50 -3L58 12z"/>',
     star: '<path d="M50 -3l3.4 6.6 7.4 1-5.4 5.2 1.3 7.2-6.7-3.4-6.7 3.4 1.3-7.2-5.4-5.2 7.4-1z"/>', leaf: '<path d="M50 -2q12 8 0 17q-12 -9 0 -17z"/>',
     wave: '<path d="M39 11q3 -13 11 -13t9 7q-6 -3 -8 1t4 5z"/>', petal: '<ellipse cx="50" cy="5" rx="9" ry="7"/>',
-    crown: '<path d="M39 13V0l6 5 5 -8 5 8 6 -5v13z"/>', heart: '<path d="M50 14c-14 -9 -9 -17 -4 -16q3 0 4 3q1 -3 4 -3c5 2 10 7 -4 16z"/>'
+    bolt: '<path d="M54 -4L41 7H49L45 16L60 4H52z"/>', crown: '<path d="M39 13V0l6 5 5 -8 5 8 6 -5v13z"/>', heart: '<path d="M50 14c-14 -9 -9 -17 -4 -16q3 0 4 3q1 -3 4 -3c5 2 10 7 -4 16z"/>'
   };
   const RING = {
     '': ['#8a7263', '#3a2a2c'], story: ['#f2ae55', '#7a3f1c', 'gear', 8, '#f2ae55'], codex50: ['#57d8dc', '#1f5a66', 'dot', 12, '#e8ffff'], codex100: ['#6fe3d2', '#1b4b63', 'star', 8, '#ffe58a'],
     fame2: ['#ffd86b', '#7b5410', 'leaf', 10, '#ffd86b'], boss: ['#ff8a4c', '#6e1e28', 'spike', 8, '#ff7046'], boss2: ['#a77be0', '#3b2468', 'wave', 7, '#5fd0c6'], boss3: ['#7ccf6b', '#2a5a35', 'petal', 9, '#f08bd0'],
-    bosses: ['#e8505b', '#5a1420', 'crown', 6, '#ffd86b'], fans2: ['#ff9fb2', '#7a2c47', 'heart', 8, '#ff6f91']
+    bosses: ['#e8505b', '#5a1420', 'crown', 6, '#ffd86b'], fans2: ['#ff9fb2', '#7a2c47', 'heart', 8, '#ff6f91'], rave3: ['#c58bff', '#3b2468', 'bolt', 8, '#ffe066']
   };
   const METAL = { gold: ['#ffd86b', '#a5701a'], silver: ['#dfe7f1', '#76859a'], bronze: ['#e0955e', '#7c4322'] };
   function face(sprite, frame, size = 44) {

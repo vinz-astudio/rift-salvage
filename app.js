@@ -1799,7 +1799,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let capHoldUntil = 0;
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
   // The field weapon widens the arc in every fight: AR ambushes and map battles.
-  const weaponArc = () => activeTarget.battle ? 1 + (state.gear?.weapon || 0) * .05 : 1;
+  const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (state.gear?.weapon || 0) * .05 : 1;
   function captureSpan() {
     const b = activeTarget.battle;
     if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
@@ -2142,7 +2142,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         };
       });
     }
-    if (target.arena) paintBelt();
+    if (target.event) {                                                    // lent gear: no items of one's own, but a way out
+      $('combatBelt').innerHTML = `<button class="belt-btn" id="eventQuit"><b>🏳️</b><span>${_t('放弃')}</span></button>`;
+      let sure = false;                                                      // a second tap, so a stray one costs no try
+      $('eventQuit').onclick = () => { if (activeTarget !== target) return; if (sure) return target.finish(false); sure = true; $('eventQuit').querySelector('span').textContent = _t('再点一次'); };
+    } else if (target.arena) paintBelt();
     function bindKey(id, right) {
       const button = $(id), fire = () => {
         if (activeTarget === target && !document.hidden && mainMode === origin &&
@@ -2208,6 +2212,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
       if (target.boss && capTravel >= 720) { judgeBattle(false, false); capRaf = requestAnimationFrame(loop); return; }
+      // Veiled: the arc is seen for a moment after each press, and again after a full lap without one.
+      if (target.boss?.veil) $('captureRing').classList.toggle('veiled', capTravel > target.boss.veil && capTravel < 360);
       // Between taps the score only changes at a full missed revolution.
       paintRing();
       const laps = Math.floor(Math.max(0, capTravel - (target.boss ? 0 : ringKey.span)) / 360);
@@ -7181,6 +7187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (dinerTrader) add('#traderYes', REST);
     if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', REST);      // the friends key has its own red number
     if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#rankTabCard', '#btnCard', REST);
+    for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#rankTabEvent', '#btnCard', REST);
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (floor && state.gold >= floor.cost) inWindow('#btnExpand', 'rest', 'upg');
@@ -7260,6 +7267,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     account: () => localAccount,
     activeDishes: getActiveMenuDishes,
     save: saveState,
+    icon: v => adventure.icon(v),
+    // A weekly event fight. It is held where all boss fights are and comes back to the diner.
+    frenzy(spec, done) {
+      if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }
+      setMainMode('hub');
+      if (adventure.frenzy(spec, (...r) => { setMainMode('rest'); done(...r); })) return true;
+      setMainMode('rest'); toast(_t('先处理完探险里的事')); return false;
+    },
     touch: markPlayed,
     // False while it is open which progress this device goes on with.
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },

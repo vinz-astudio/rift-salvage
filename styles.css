@@ -1820,3 +1820,21 @@ button.rank{cursor:pointer}
 #socialBody > .subtabs{flex:none;margin-bottom:0}
 #socialBody > .subtabs .subtab-btn{min-width:0;padding-inline:3px}
 .rank-switch input{flex:none}
+
+/* Weekly event (events.js) */
+.veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){transition:opacity .12s}
+.veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){opacity:0}
+.event-card{flex:none;border-color:#c38450}
+.event-head{display:flex;gap:12px;align-items:center;text-align:left}
+.event-head i{flex:none;line-height:0}
+.event-head i .game-sprite{--icon:84px}
+.event-head > div{min-width:0}
+.event-head b{display:block;font-size:18px;color:#ffe7b8}
+.event-card small{font-size:12px;color:var(--muted);line-height:1.4}
+.event-head p{margin:5px 0 0;font-size:13px;line-height:1.45}
+.event-card .skill-row{justify-content:flex-start;flex-wrap:wrap}
+.event-card > .pill-btn{min-height:46px}
+.event-last{color:#ffe7b8;font-size:13px}
+.engraved{display:block;color:#ffd86b!important}
+.event-card .skill-chip small{color:#4a2c22}
+#eventQuit{width:auto;padding-inline:10px}#eventQuit span{display:inline!important}

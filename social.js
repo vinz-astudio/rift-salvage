@@ -215,7 +215,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
     if (safe.length) api()?.dropInbox(safe).catch(() => null);
     if (!wasSynced) { wasSynced = true; poll(); checkGuests(); }
-    boards.rest();
+    boards.rest(); events.rest();
   });
   // The popularity board counts guests who finished the main line. Their diner tells: it has the last floor.
   const guestSeen = new Set();
@@ -441,14 +441,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- One window for the menu, friends, mail and the player's card ----
   const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
-    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends });
+    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => paintDock() });
+  const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal() });
   // The boards and the card share one window.
   function rankTabs(page) {
     const tabs = $('socialTabs'), tab = (id, key, name) => `<button class="subtab-btn ${page === id ? 'active' : ''}" id="${key}" aria-pressed="${page === id}">${name}</button>`;
     $('socialTitle').textContent = _t('🏆 排行');
     tabs.dataset.page = page;
-    tabs.innerHTML = `<div class="subtabs">${tab('board', 'rankTabBoard', _t('常驻榜'))}${tab('card', 'rankTabCard', _t('我的名片'))}</div>`;
-    $('rankTabBoard').onclick = () => openView('board'); $('rankTabCard').onclick = () => openView('card');
+    tabs.innerHTML = `<div class="subtabs">${tab('board', 'rankTabBoard', _t('常驻榜'))}${tab('event', 'rankTabEvent', _t('本周活动'))}${tab('card', 'rankTabCard', _t('我的名片'))}</div>`;
+    $('rankTabBoard').onclick = () => openView('board'); $('rankTabEvent').onclick = () => openView('event'); $('rankTabCard').onclick = () => openView('card');
   }
   let view = null, mailTab = 'official', reviewing = null;
   function openView(name) {
@@ -470,6 +471,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (view === 'menu') renderMenu();
     else if (view === 'card') renderCard();
     else if (view === 'board') { rankTabs('board'); boards.open(); }
+    else if (view === 'event') { rankTabs('event'); events.open(); }
   }
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -569,9 +571,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const shown = h.show.includes(m.id);
       const key = m.ready ? `<button class="pill-btn ok" data-claim="${m.id}">${_t('领取')}</button>`
         : m.got ? (m.tier ? `<button class="pill-btn ${shown ? 'on' : ''}" data-show="${m.id}" aria-pressed="${shown}">${shown ? _t('展示中') : _t('展示')}</button>` : `<span class="mark-got">✓</span>`)
-        : `<span class="mark-now">${m.low && !m.now ? '—' : amount(m, m.now)}<small>/ ${amount(m, m.need)}</small></span>`;
-      return `<div class="mark ${m.got ? 'got' : m.ready ? 'ready' : ''}">${m.tier ? H.medal(m.id, 34) : face(m.frame, 40)}<div class="mark-text"><b>${m.name}</b><small>${m.how}${m.tier && m.frame ? _t(' · 附头像框') : ''}</small>
-        ${m.got || m.ready ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
+        : m.event ? `<button class="pill-btn" data-goevent>${_t('去活动')}</button>` : `<span class="mark-now">${m.low && !m.now ? '—' : amount(m, m.now)}<small>/ ${amount(m, m.need)}</small></span>`;
+      return `<div class="mark ${m.got ? 'got' : m.ready ? 'ready' : ''}">${m.tier ? H.medal(m.id, 34) : face(m.frame, 40)}<div class="mark-text"><b>${m.name}${h.times[m.id] > 1 ? ' ×' + h.times[m.id] : ''}</b><small>${m.how}${m.tier && m.frame ? _t(' · 附头像框') : ''}</small>
+        ${m.id === 'rave3' && h.engraved.length ? `<small class="engraved">${h.engraved.slice(-3).map(x => _t`第 ${x.week - window.RIFT_EVENTS.FIRST + 1} 周 第 ${x.place} 名`).join(' · ')}</small>` : ''}${m.got || m.ready || m.event ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
     };
     $('socialBody').innerHTML = `
       <div class="account-card my-card">${face(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b><small>⭐ ${Math.floor(st.rep || 0).toLocaleString('en-US')} · ${_t`图鉴 ${book.got} / ${book.total}`}</small>${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
@@ -583,6 +585,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ${marks.map(row).join('')}`;
     const act = (attr, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); G.save(); renderCard(); paintDock(); }; });
     act('claim', id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(m.tier && m.frame ? _t`🏅 获得勋章和头像框「${m.name}」` : m.tier ? _t`🏅 获得勋章「${m.name}」` : _t`🏅 获得头像框「${m.name}」`); } });
+    document.querySelectorAll('[data-goevent]').forEach(b => { b.onclick = () => openView('event'); });
     act('show', id => { H.show(st, id); G.cue('tap'); });
     act('frame', id => { if (id && !h.got[id]) { G.toast(H.MARKS.find(m => m.id === id).how); return; } H.wear(st, id); G.cue('tap'); });
   }
@@ -615,8 +618,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnMail').onclick = () => openView('mail');
   $('btnStroll').onclick = stroll;
   $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast(_t('请先登录 Google 游戏账户'));
-  // Something to claim comes first; without an account there is only the card.
-  $('btnCard').onclick = () => openView(signedIn() && !H.look(G.state, G.codexBook()).some(m => m.ready) ? 'board' : 'card');
+  // Something to claim comes first; without an account there is no board, but there is the event.
+  $('btnCard').onclick = () => openView(H.look(G.state, G.codexBook()).some(m => m.ready) ? 'card' : window.RIFT_EVENTS.waiting(G.state).length || !signedIn() ? 'event' : 'board');
   $('closeSocial').onclick = closeModal;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) closeModal(); };
 
@@ -640,6 +643,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, leave,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, meetFriends, renderCard, checkGuests, boards, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
+      requestFriend, answer, enter, stroll, openCard, meetFriends, renderCard, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
   };
 })();

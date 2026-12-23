@@ -11,8 +11,8 @@ const say = (name, f) => async (...a) => { calls.push(name); if (fails) throw ne
 c.window.RiftCloud = { user: { uid }, social: { shop: say('shop', async id => server.shops[id] || null), inbox: async () => [], notices: async () => [] }, ranks: {
   put: say('put', row => { if (row) server.ranks[row.uid] = JSON.parse(JSON.stringify({ ...row, ...Object.fromEntries(['codex', 'fame', 'fans', 'boss'].map(k => [k + 'At', now])) })); else delete server.ranks[uid]; }),
   top: say('top', (k, low, n) => list().filter(r => r[k]).sort((a, b) => low ? a[k] - b[k] : b[k] - a[k]).slice(0, n)), of: say('of', ids => list().filter(r => ids.includes(r.uid))),
-  above: say('above', (k, low, v) => list().filter(r => low ? r[k] < v : r[k] > v).length), blocked: say('blocked', () => server.blocked) } };
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+  above: say('above', (k, low, v) => list().filter(r => low ? r[k] < v : r[k] > v).length), eventPut: async () => {}, blocked: say('blocked', () => server.blocked) } };
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 const G = c.window.RIFT_GAME, wrapped = Object.create(G, { synced: { get: () => synced } }); c.window.RIFT_GAME = wrapped;
 vm.runInContext(fs.readFileSync('social.js', 'utf8'), c, { filename: 'social.js' });
 const { RIFT_HONORS: H, RIFT_BOARDS: B, RIFT_SOCIAL } = c.window, s = G.state, D = G.D, T = RIFT_SOCIAL._test, boards = T.boards, page = () => get('socialBody').innerHTML, total = G.codexBook(true).total;
@@ -25,7 +25,7 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
   // The rules know the size of the codex and the fastest boss times. A new entry in the game changes the number there too, and the rules go out first.
   const rules = fs.readFileSync('firestore.rules', 'utf8');
   assert(rules.includes(`scoreOk('codex', 1, ${total})`), 'firestore.rules needs the codex total ' + total);
-  for (const [k, v] of Object.entries(B.LEAST)) { assert(rules.includes(`scoreOk('${k}', ${v}, 3600)`), k); assert(v < H.bossTime(k) / 2); }
+  for (const [k, v] of Object.entries(B.LEAST)) if (k !== 'score') { assert(rules.includes(`scoreOk('${k}', ${v}, 3600)`), k); assert(v < H.bossTime(k) / 2); }
   const cloud = fs.readFileSync('cloud-sync.js', 'utf8'); for (const k of B.KEYS) { assert(cloud.match(/SCORES = \[(.*?)\]/)[1].includes(`'${k}'`), k); assert(rules.includes(`'${k}', '${k}At'`), k); }
 
   // Before the main line ends nothing is sent.

@@ -202,6 +202,17 @@ RiftCloud.ranks = {
     const parts = []; for (let i = 0; i < uids.length; i += 30) parts.push(uids.slice(i, i + 30));
     return (await Promise.all(parts.map(p => getDocs(query(RANKS, where(documentId(), 'in', p)))))).flatMap(rows);
   },
+  // One line per player and week for the weekly event: seconds, less is better.
+  async eventPut(week, row) {
+    const u = me(); if (!u) return;
+    const ref = doc(db, 'weeks', String(week), 'scores', u.uid);
+    return row ? setDoc(ref, { ...row, uid: u.uid, scoreAt: serverTimestamp() }) : deleteDoc(ref);
+  },
+  async eventTop(week, n) { return rows(await getDocs(query(collection(db, 'weeks', String(week), 'scores'), orderBy('score'), limit(n)))); },
+  async eventOf(week, uids) {
+    const parts = []; for (let i = 0; i < uids.length; i += 30) parts.push(uids.slice(i, i + 30));
+    return (await Promise.all(parts.map(p => getDocs(query(collection(db, 'weeks', String(week), 'scores'), where(documentId(), 'in', p)))))).flatMap(rows);
+  },
   async above(key, low, score) { return (await getCountFromServer(query(RANKS, where(key, low ? '<' : '>', score)))).data().count; },
   // Kept by hand in the Firebase console: document boards/blocked with a list of account ids named uids.
   async blocked() { const snap = await getDoc(doc(db, 'boards', 'blocked')), list = snap.exists() ? snap.data().uids : null; return Array.isArray(list) ? list : []; }

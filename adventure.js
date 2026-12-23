@@ -693,6 +693,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       fighting = true; card = null; paint();
     }
 
+    // The weekly event: a lent fighter against an odd boss. Nothing is paid, won or lost here; events.js keeps the result.
+    function frenzy({ boss, battle: b, title }, done) {
+      if (fighting || card || !direct) return false;
+      const startedAt = Date.now();
+      const tInfo = { name: title, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 };
+      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true }, won => {
+        fighting = false; paint(); cue(won ? 'loot' : 'miss');
+        done(won, Math.max(.1, (Date.now() - startedAt) / 1000), Math.max(0, 1 - b.hp / b.max));
+      })) return false;
+      fighting = true; card = null; paint();
+      return true;
+    }
+
     // ---- walking
     function routeTo(tx, ty) {
       const { x, y } = adv(), from = key(x, y), goal = key(tx, ty), prev = new Map([[from, null]]), queue = [[x, y]];
@@ -1405,7 +1418,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, fighter, hardness, busy: () => fighting,
+      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, frenzy, fighter, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
