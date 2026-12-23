@@ -1148,6 +1148,47 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .social-empty{text-align:center;padding:18px 6px}
 .learned{color:#ffe066;font-weight:900}
 
+/* The player's card: face, frames and medals (honors.js draws them, --s is their size) */
+.social-btn[hidden]{display:none}
+#cardFace{display:inline-flex;margin:-2px 0}
+.face,.medal{position:relative;display:inline-block;flex:none;width:var(--s);height:var(--s)}
+.face i{position:absolute;inset:10%;border-radius:50%;background:#4a5a66 url('./art/people.png?v=13.11') no-repeat;background-size:calc(var(--s) * 9.6) calc(var(--s) * 4.8);background-position:calc(var(--s) * (-1.2 * var(--c) - .19)) calc(var(--s) * (-1.2 * var(--r) - .02))}
+.face svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.medal{height:calc(var(--s) * 1.18)}
+.medal svg{display:block;width:100%;height:100%}
+.medal em{position:absolute;left:0;right:0;top:calc(var(--s) * .72);transform:translateY(-50%);text-align:center;font-style:normal;line-height:1;font-size:calc(var(--s) * .4)}
+.medals{display:inline-flex;gap:6px;flex:none}
+.friend-card:has(.friend-who){flex-wrap:wrap}
+.friend-who{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
+.friend-who small{display:block}
+.friend-who .medals{display:flex;margin-top:4px}
+.friend-who + .friend-keys{flex:0 1 auto;margin-left:auto}
+.visit-who{display:flex;align-items:center;gap:10px}
+.visit-who .visit-name{flex:1;min-width:0}
+.my-card{display:flex;flex-direction:row;flex:none;align-items:center;gap:14px;text-align:left}
+.my-card-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+.my-card-text b{font-size:18px;color:#ffe7b8}
+.my-card-text small{font-size:12px;color:var(--muted)}
+.my-card .medals{gap:10px}
+.frame-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:7px}
+.frame-pick{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 4px 8px;border:2px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04);color:var(--text);cursor:pointer}
+.frame-pick small{font-size:12px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+.frame-pick.on{border-color:var(--amber);background:rgba(240,168,75,.14)}
+.frame-pick.locked .face{opacity:.45;filter:grayscale(.7)}
+.frame-pick.locked small{color:var(--muted)}
+.mark{display:flex;flex:none;align-items:center;gap:10px;min-height:60px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04)}
+.mark.ready{border-color:var(--green);background:rgba(114,207,130,.12)}
+.mark:not(.got):not(.ready) :is(.medal,.face){opacity:.45;filter:grayscale(.7)}
+.mark-text{flex:1;min-width:0}
+.mark-text b{display:block;font-size:14px}
+.mark-text small{font-size:12px;color:var(--muted);line-height:1.35}
+.mark-bar{display:block;height:6px;margin-top:5px;border-radius:3px;background:#120e17;overflow:hidden}
+.mark-bar i{display:block;height:100%;background:var(--cyan)}
+.mark .pill-btn{flex:none;min-width:64px;min-height:44px}
+.mark-now{flex:none;text-align:right;font-size:13px;font-weight:800;color:#ffe7b8}
+.mark-now small{display:block;font-size:11px;font-weight:600;color:var(--muted)}
+.mark-got{flex:none;width:44px;text-align:center;color:var(--green);font-weight:900}
+
 /* AR settlement overlay: covers everything, .bottom-dock (z-index: 25) and the corner keys (26) included */
 #app.ar-settling .stage {
   position: fixed;
@@ -1771,3 +1812,40 @@ html.turned-left { --safe-top: max(env(safe-area-inset-left, 0px), var(--edge));
 html.turned.installed { --edge: 71px; }
 html.turned body { inset: 50% auto auto 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(90deg); }
 html.turned-left body { transform: translate(-50%, -50%) rotate(-90deg); }
+
+/* The boards (boards.js) */
+.rank{display:flex;flex:none;align-items:center;gap:9px;width:100%;min-height:58px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04);color:var(--text);text-align:left;font:inherit}
+button.rank{cursor:pointer}
+.rank.me{border:2px solid var(--amber);background:rgba(240,168,75,.14)}
+.rank-no{flex:none;min-width:22px;text-align:center;font-size:16px;font-weight:900;color:var(--muted)}
+.rank-no.n1{color:#ffd86b}.rank-no.n2{color:#dfe7f1}.rank-no.n3{color:#e0955e}
+.rank-who{flex:1;min-width:0;overflow-wrap:anywhere}
+.rank b{display:block;font-size:14px}
+.rank small{display:block;font-size:12px;line-height:1.35;color:var(--muted)}
+.rank-score{flex:none;text-align:right}
+.rank-score b{color:#ffe7b8;font-size:15px}
+.rank-next{flex:none;padding:10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04)}
+.rank-next b{font-size:14px}.rank-next small{display:block;margin-top:5px;font-size:12px;color:var(--muted)}
+.rank-switch{justify-content:space-between;flex:none;padding:4px 2px}
+.rank-switch b{display:block;font-size:14px}.rank-switch small{font-size:12px;color:var(--muted)}
+#socialBody > .subtabs{flex:none;margin-bottom:0}
+#socialBody > .subtabs .subtab-btn{min-width:0;padding-inline:3px}
+.rank-switch input{flex:none}
+
+/* Weekly event (events.js) */
+.veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){transition:opacity .12s}
+.veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){opacity:0}
+.event-card{flex:none;border-color:#c38450}
+.event-head{display:flex;gap:12px;align-items:center;text-align:left}
+.event-head i{flex:none;line-height:0}
+.event-head i .game-sprite{--icon:84px}
+.event-head > div{min-width:0}
+.event-head b{display:block;font-size:18px;color:#ffe7b8}
+.event-card small{font-size:12px;color:var(--muted);line-height:1.4}
+.event-head p{margin:5px 0 0;font-size:13px;line-height:1.45}
+.event-card .skill-row{justify-content:flex-start;flex-wrap:wrap}
+.event-card > .pill-btn{min-height:46px}
+.event-last{color:#ffe7b8;font-size:13px}
+.engraved{display:block;color:#ffd86b!important}
+.event-card .skill-chip small{color:#4a2c22}
+#eventQuit{width:auto;padding-inline:10px}#eventQuit span{display:inline!important}

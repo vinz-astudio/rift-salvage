@@ -1,6 +1,6 @@
 // Mock RiftCloud: signed in, one other diner on the street, one notice and some inbox mail.
 const bob = { uid: 'uid-bob', code: 'BOBX2345', name: '老鲍的废土面馆', rep: 320, at: Date.now(), cardJson: JSON.stringify({
-  floor: 4, posts: {}, staff: [{ uid: 1, role: 'chef', onDuty: true, spriteId: 6 }],
+  floor: 4, bossSprite: 9, badge: { frame: 'bosses', medals: ['bosses', 'boss', 'boss2', 'fame2'] }, posts: {}, staff: [{ uid: 1, role: 'chef', onDuty: true, spriteId: 6 }],
   layout: [{ id: 'f_counter', x: 1, y: 1, rot: 0 }, { id: 'f_scrap_table', x: 3, y: 3 }, { id: 'f_scrap_table', x: 1, y: 3 }, { id: 'f_barrel_stove', x: 0, y: 0 }, { id: 'f_jukebox', x: 5, y: 0 }],
   walls: { base: 'brick', paper: 'stripe', color: 'teal', items: [{ id: 'w_window', side: 'R', slot: 1 }, { id: 'w_neon', side: 'L', slot: 0 }] },
   front: { door: .5, style: 3, styleId: 'neon', color: '#6658ac', items: [{ id: 'o_menu', x: 6, y: 1 }] },
@@ -19,4 +19,15 @@ window.RiftCloud = { ready: true, user: { uid: 'uid-me-123', displayName: localS
     inbox: async () => inbox, dropInbox: async ids => { inbox = inbox.filter(m => !ids.includes(m.id)); },
     notices: async () => [{ id: 'w1', title: '🎉 v13.4 上线：逛街与好友', title_en: '🎉 v13.4: Stroll and Friends', text: '现在可以拜访其他玩家的餐厅了。', text_en: 'You can now visit other players\' diners.', at: Date.now() - 3600000 }]
   } };
+// The boards: 60 diners with falling scores, one of them the friend above, and whatever this player sends.
+const ranks = Array.from({ length: 60 }, (_, i) => ({ uid: i === 2 ? bob.uid : 'uid-r' + i, code: 'RANK2345', name: i === 2 ? bob.name : i === 1 ? '外婆秘制废土深海大满汉全席餐厅老板娘二号' : '第' + i + '号食堂', look: [8, 15, 9, 10, 1, 13][i % 6],
+  frame: ['codex100', 'fame2', 'bosses', 'boss2', 'fans2', ''][i % 6], medals: ['story'], codex: 472 - i * 3, codexAt: i, fame: 9876543 - i * 160000, fameAt: i, fans: i < 9 ? 40 - i * 4 : 0, fansAt: i, boss: 61.4 + i, bossAt: i, boss2: 70 + i, boss2At: i, boss3: 90 + i, boss3At: i }));
+const scores = ranks.slice(0, 20).map((r, i) => ({ uid: r.uid, code: r.code, name: r.name, look: r.look, frame: i % 3 ? r.frame : 'rave3', medals: [], score: 61.3 + i * 2.7, scoreAt: i }));
+window.RiftCloud.ranks = {
+  put: async row => { const i = ranks.findIndex(r => r.uid === 'uid-me-123'); if (i >= 0) ranks.splice(i, 1); if (row) ranks.push({ ...row, codexAt: 99, fameAt: 99, fansAt: 99, bossAt: 99, boss2At: 99, boss3At: 99 }); },
+  top: async (key, low, n) => ranks.filter(r => r[key]).sort((a, b) => low ? a[key] - b[key] : b[key] - a[key]).slice(0, n), of: async uids => ranks.filter(r => uids.includes(r.uid)),
+  above: async (key, low, v) => ranks.filter(r => r[key] && (low ? r[key] < v : r[key] > v)).length, blocked: async () => ['uid-r5'],
+  eventPut: async (week, row) => { const i = scores.findIndex(r => r.uid === 'uid-me-123'); if (i >= 0) scores.splice(i, 1); if (row) scores.push({ ...row, scoreAt: 99 }); },
+  eventTop: async (week, n) => [...scores].sort((a, b) => a.score - b.score).slice(0, n), eventOf: async (week, uids) => scores.filter(r => uids.includes(r.uid))
+};
 window.dispatchEvent(new CustomEvent('rift-cloud-change'));

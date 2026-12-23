@@ -137,6 +137,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     arLastCat: null,
     discoveredItems: ['rotten_beef', 'rad_fish', 'deer_mushroom', 'rotten_boot', 'cracked_bowl', 'rust_plate', 'char_wood', 'ash_salt', 'acid_rain'],
     discoveredMerchants: [],
+    had: {},   // codex entries that can leave again (furniture, gear, skills, machines), once owned: 'tab:id'
+    honors: window.RIFT_HONORS.normalize(),
     met: [],   // creatures, bosses and ruin sites the player ran into, for the codex
     furnitureInv: { f_scrap_table: 1 },
     layout: [
@@ -336,6 +338,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const swaps = obj(save.swaps) && Array.isArray(save.swaps.list) ? save.swaps : { day: 0, list: [] };
     save.swaps = { day: Number(swaps.day) || 0, list: swaps.list.map(o => ({ ask: goods(o?.ask), get: goods(o?.get), ...(o?.done ? { done: true } : {}) })).filter(o => Object.keys(o.ask).length && Object.keys(o.get).length) };
     save.cruiseActive = !!save.cruiseActive;
+    save.had = obj(save.had) ? save.had : {};
+    save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.34 one energy paid for both. Such a save starts with full teleport energy.
     save.teleEnergy = Number.isFinite(save.teleEnergy) ? whole(save.teleEnergy, MAX_TELE) : MAX_TELE;
     if (!save.bestTimes || typeof save.bestTimes !== 'object') save.bestTimes = {};
@@ -824,8 +828,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   let away = false;         // running the time the player was gone, without sound, messages or redraws
   let leaving = false;
+  let goneAgain = null;      // the lists noteOwned looks through, set with the codex
   function saveState() {
     if (away) return;
+    noteOwned();
     try {
       if (leaving || otherTab) return;                       // a cloud save was just written and the page is about to reload
       const tab = localStorage.getItem(TAB_KEY);
@@ -1809,7 +1815,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let capHoldUntil = 0;
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
   // The field weapon widens the arc in every fight: AR ambushes and map battles.
-  const weaponArc = () => activeTarget.battle ? 1 + (state.gear?.weapon || 0) * .05 : 1;
+  const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (state.gear?.weapon || 0) * .05 : 1;
   function captureSpan() {
     const b = activeTarget.battle;
     if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
@@ -2152,7 +2158,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         };
       });
     }
-    if (target.arena) paintBelt();
+    if (target.event) {                                                    // lent gear: no items of one's own, but a way out
+      $('combatBelt').innerHTML = `<button class="belt-btn" id="eventQuit"><b>🏳️</b><span>${_t('放弃')}</span></button>`;
+      let sure = false;                                                      // a second tap, so a stray one costs no try
+      $('eventQuit').onclick = () => { if (activeTarget !== target) return; if (sure) return target.finish(false); sure = true; $('eventQuit').querySelector('span').textContent = _t('再点一次'); };
+    } else if (target.arena) paintBelt();
     function bindKey(id, right) {
       const button = $(id), fire = () => {
         if (activeTarget === target && !document.hidden && mainMode === origin &&
@@ -2218,6 +2228,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
       if (target.boss && capTravel >= 720) { judgeBattle(false, false); capRaf = requestAnimationFrame(loop); return; }
+      // Veiled: the arc is seen for a moment after each press, and again after a full lap without one.
+      if (target.boss?.veil) $('captureRing').classList.toggle('veiled', capTravel > target.boss.veil && capTravel < 360);
       // Between taps the score only changes at a full missed revolution.
       paintRing();
       const laps = Math.floor(Math.max(0, capTravel - (target.boss ? 0 : ringKey.span)) / 360);
@@ -5155,6 +5167,29 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     btnCodexWar: [['gear', tabName(_t('装备'), 'Gear'), codexGear], ['skill', _t('技能'), codexSkills]],
     btnCodexMore: [['trader', _t('旅商'), codexTraders], ['beast', tabName(_t('生物'), 'Creatures'), codexBeasts], ['ruin', _t('遗迹'), codexRuins]]
   };
+  // What was owned once stays collected, also after it is sold, taken apart or reset.
+  goneAgain = [['furn', codexFurniture], ['gear', codexGear], ['skill', codexSkills], ['machine', codexMachines]];
+  function noteOwned() {
+    if (!goneAgain) return;                                    // the game is still loading
+    try {
+      const had = state.had ||= {};
+      for (const [tab, list] of goneAgain) for (const e of list()) if (e.have) had[tab + ':' + e.id] = 1;
+      window.RIFT_HONORS.note(state);
+    } catch (err) { console.warn(err); }                       // never in the way of saving
+  }
+  const hadOnce = (tab, e) => !!(e.have || state.had?.[tab + ':' + e.id]);
+  const collected = (tab, e) => ['food', 'build'].includes(tab) ? e.known : hadOnce(tab, e);
+  // The whole codex without the player's own dishes, which have no end. Counted again after 5 seconds at the earliest.
+  let bookSeen = null;
+  function codexBook(fresh = false) {
+    if (!fresh && bookSeen && bookSeen.of === state && Math.abs(Date.now() - bookSeen.at) < 5000) return bookSeen;
+    let got = 0, total = 0;
+    for (const [tab, , list] of Object.values(CODEX).flat()) for (const e of list()) {
+      if (tab === 'recipe' && !D.UR_RECIPES.some(r => r.id === e.id)) continue;
+      total++; got += collected(tab, e);
+    }
+    return bookSeen = { got, total, of: state, at: Date.now() };
+  }
   const CODEX_SORTS = [['tier', _t('品质高→低')], ['count', _t('数量多→少')], ['name', _t('名称')]], CODEX_STATES = [['', _t('全部')], ['have', _t('持有')], ['new', _t('未获得')]];
   const codexView = { key: 'btnCodexMat', tab: 'food', cat: '', tier: '', q: '', show: '', sort: 'tier', open: null };
   const codexTab = () => CODEX[codexView.key].find(([id]) => id === codexView.tab);
@@ -5192,7 +5227,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const body = $('codexBody'), v = codexView, all = codexList(), q = v.q.trim().toLowerCase();
     codexDrawn = codexStock();
     pageTop($('codexScroll'), [v.tab, v.cat, v.tier, v.sort, v.show, v.q].join());
-    const got = all.filter(counted() && v.key !== 'btnCodexMat' ? e => e.have : e => e.known && (e.have || v.key === 'btnCodexMat')).length, stock = all.reduce((n, e) => n + e.have, 0);
+    const got = all.filter(e => collected(v.tab, e)).length, stock = all.reduce((n, e) => n + e.have, 0);
     $('codexCount').textContent = `${codexTab()[1]} ${got}/${all.length}` + (counted() ? _t` · 共 ${stock} 件` : '');
     // What is there comes first, then what is known, then the unknown.
     const rank = e => e.have ? 0 : e.known ? 1 : 2;
@@ -5209,7 +5244,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!e) return;
     const box = document.createElement('div'), tier = e.tier !== undefined ? D.TIERS[e.tier] : null;
     box.className = 'vault-detail';
-    const facts = [tier && `<span style="color:${tier.color}">${tier.name}</span>`, e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : _t('未获得'))].filter(Boolean).join(' · ');
+    const facts = [tier && `<span style="color:${tier.color}">${tier.name}</span>`, e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : hadOnce(v.tab, e) ? _t('曾经拥有') : _t('未获得'))].filter(Boolean).join(' · ');
     box.innerHTML = `<div class="vault-detail-head"><span class="vault-ico">${e.known ? e.ico : '❓'}</span><div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
       ${(e.known ? e.about() : [e.hint]).filter(Boolean).map(x => `<p>${x}</p>`).join('')}`;
     // Right under the row of the card that was tapped, so it is in view.
@@ -6710,6 +6745,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         $(id).onclick = () => {
           if (localAccount.gmEnabled !== true) return;
           cue('loot'); const message = grant(); markPlayed();
+          window.RIFT_HONORS.of(state).gm = true;            // such a save stays off the boards
           saveState();
           updateHUD();
           toast(message);
@@ -7008,13 +7044,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   }
   // ---- Syncing with the account. Progress that holds something the player did is never replaced without asking.
-  let seenUid = null, settledUid = null, syncing = null, syncTimer = null, lastTry = 0;
+  let seenUid = null, settledUid = null, syncing = null, syncTimer = null, lastTry = 0, lastPush = 0;
   const entered = () => !!$('coverScreen')?.classList.contains('hidden');
   // What to do with the account copy: 'push' ours over it, 'load' it, 'ask' the player, or 'keep' both as they are.
+  // Each write costs two of the 20,000 that are free per day for all players together. What the player did goes up
+  // at the next look, 45 seconds at most; what the diner earned by itself waits up to 5 minutes. Looking costs one read.
+  const IDLE_PUSH = 300000;
   function judgeCopy(copy, uid, idle) {
     if (!copy) return 'push';
     const own = sync.uid === uid, stamped = !!copy.rev && copy.revAt === copy.updatedAt;
-    if (own && copy.updatedAt === sync.at) return sync.played || idle ? 'push' : 'keep';   // nobody wrote since
+    if (own && copy.updatedAt === sync.at) return sync.played || (idle && Math.abs(Date.now() - lastPush) >= IDLE_PUSH) ? 'push' : 'keep';   // nobody wrote since
     if (stamped && sync.trying.includes(copy.rev)) return 'push';               // our own write, only its answer got lost
     // kin: every write since then was made on top of the copy we had. Older game versions write blindly and break this.
     const kin = own && stamped && !!copy.line && copy.line === sync.line;
@@ -7044,6 +7083,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { verdict, copy, old } = out;
     if (verdict === 'keep') { sync.trying = []; keepSync(); settle(uid, mail); return 'keep'; }
     if (verdict === 'push') {
+      lastPush = Date.now();
       // What another device earned while standing open gives way to what the player did here.
       if (old && !over && old.updatedAt !== sync.at && !sync.trying.includes(old.rev)) keepBackup('auto', 'idle', { gold: old.summary?.gold, rep: old.summary?.rep, lv: old.summary?.exploreLv, data: old.stateJson });
       Object.assign(sync, { uid, at: copy.updatedAt, line: copy.line, play: copy.play, played: plays !== before, trying: [] }); keepSync();
@@ -7274,6 +7314,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Diner
     if (dinerTrader) add('#traderYes', REST);
     if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', REST);      // the friends key has its own red number
+    if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#rankTabCard', '#btnCard', REST);
+    for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#rankTabEvent', '#btnCard', REST);
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (floorReady(floor)) inWindow('#btnExpand', 'rest', 'upg');
@@ -7345,7 +7387,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, pageTop,
+    D, COIN, toast, cue, pageTop, codexBook,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },
@@ -7353,6 +7395,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     account: () => localAccount,
     activeDishes: getActiveMenuDishes,
     save: saveState,
+    icon: v => adventure.icon(v),
+    // A weekly event fight. It is held where all boss fights are and comes back to the diner.
+    frenzy(spec, done) {
+      if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }
+      setMainMode('hub');
+      if (adventure.frenzy(spec, (...r) => { setMainMode('rest'); done(...r); })) return true;
+      setMainMode('rest'); toast(_t('先处理完探险里的事')); return false;
+    },
     touch: markPlayed,
     // False while it is open which progress this device goes on with.
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
