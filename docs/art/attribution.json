@@ -1,5 +1,5 @@
 {
-  "source": "Original artwork for 废土次元餐厅 · 2026-12-21 · Google Gemini image generation (travelling camp and lunch box, diner walls, characters 0-7, 11 furniture items, bowl, cover, app icon) and OpenAI image generation (landscape, characters 8-15, sitting, eating and cooking poses, 7 furniture items, backpack, wall decorations, interface icons); boss sheet drawn as vectors in tools/build-bosses.cjs by Claude, 2026-12-22",
+  "source": "Original artwork for 废土次元餐厅 · 2026-12-21 · Google Gemini image generation (travelling camp and lunch box, diner walls, characters 0-7, 11 furniture items, bowl, cover, app icon, and regenerated bosses.webp) and OpenAI image generation (landscape, characters 8-15, sitting, eating and cooking poses, 7 furniture items, backpack, wall decorations, interface icons)",
   "reference": "docs/art/samples/isometric-cute-v2.jpg · internal style guide",
   "assets": [
     { "file": "trophies-left.webp", "cols": 1, "rows": 1, "cell": 240, "key": "alpha", "group": "paired" },
