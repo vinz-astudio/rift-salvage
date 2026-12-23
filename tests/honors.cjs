@@ -9,7 +9,7 @@ vm.runInContext('Date.now = () => wall()', c);
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app', 'social']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 const { RIFT_GAME: G, RIFT_HONORS: H, RIFT_SOCIAL, RIFT_ADVENTURE: A } = c.window, s = G.state, D = G.D, social = RIFT_SOCIAL._test;
 const book = () => G.codexBook(true), mark = id => H.look(s, book()).find(m => m.id === id), json = v => JSON.stringify(v);
-const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[2] === '#btnCard').map(x => x[0]);
+const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[2] === '#btnMe').map(x => x[0]);
 
 // Every mark can be drawn and each frame looks different.
 assert.equal(H.medals.length, 17); assert.equal(H.frames.length, 12); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
@@ -17,10 +17,14 @@ assert.equal(new Set(H.frames.map(m => H.face(8, m.frame, 40))).size, 12); for (
 for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
 
 // Closed until the last floor: nothing to claim, and boss times before that do not count.
+// The player's pages are there from the start; boards and event say how far away they are, and nothing can be claimed.
+const page = () => get('socialBody').innerHTML, visit = v => { get('btnMe').onclick(); assert.equal(get('socialTabs').dataset.page, 'me'); social.openView(v); assert.equal(get('socialTabs').dataset.page, v); return page(); };
+assert(get('btnMe').innerHTML.includes('class="face"'), 'the face is drawn with the numbers on top');
+for (const v of ['marks', 'board', 'event']) assert(visit(v).includes(`再扩建 ${D.FLOORS.length - 1 - s.floor} 次开放`), v);
+assert(!visit('marks').includes('data-claim') && !page().includes('data-goevent')); assert(visit('me').includes('id="meLook"')); assert(visit('friends').includes('id="meSignIn"'), 'friends need an account');
 G.save(); assert(!H.isOpen(s)); assert.equal(waits().length, 0); social.openCard(); assert.equal(s.social?.mail?.length || 0, 0);
 s.rep = 150000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
-s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('btnCard').hidden, false);
-assert.equal(get('socialDock').hidden, false, 'without an account too'); assert.equal(get('btnFriends').hidden, true);
+s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('socialDock').hidden, true, 'strolling and friends need an account');
 
 // Fame that fell again still counts. A claim gives medal and frame once.
 assert(mark('fame1').ready); assert.deepEqual(waits(), ['[data-claim="story"]', '[data-claim="fame1"]']);
@@ -54,7 +58,9 @@ assert.equal(json(H.badge(s)), '{"frame":"bosses","medals":["codex50","boss"]}')
 assert.equal(json(H.readBadge({ frame: '"><img>', medals: ['bosses', 'story', 'story', '__proto__', 7] })), '{"frame":"","medals":["story"]}'); assert.equal(json(H.readBadge(null)), '{"frame":"","medals":[]}');
 
 // The card draws every state.
-social.renderCard(); const page = get('socialBody').innerHTML; for (const x of ['data-claim="fans1"', 'data-show="boss"', 'data-frame="fame2"', '展示中']) assert(page.includes(x), x);
+for (const x of ['data-claim="fans1"', 'data-show="boss"', '展示中']) assert(visit('marks').includes(x), x);
+assert(visit('me').includes('data-frame="fame2"')); assert(!visit('board').includes('次开放')); assert(!visit('event').includes('次开放'));
+{ G.hud(); const drawn = get('btnMe').innerHTML; H.wear(s, ''); G.hud(); assert.notEqual(get('btnMe').innerHTML, drawn, 'the frame worn shows on the top bar'); s.bossSprite = 3; const bare = get('btnMe').innerHTML; G.hud(); assert.notEqual(get('btnMe').innerHTML, bare, 'and the look'); }
 console.log('Honors passed: opening, marks, codex record, claims, card, other players');
 { // Old boss times: a medal reached under the rules of its day is given, then all times start again, once.
   const old = best => ({ open: true, got: { story: 1 }, best }), h = H.normalize(old({ boss: 90, boss2: 130, boss3: 100 })); assert(h.got.boss && h.got.boss3 && !h.got.boss2 && !h.got.bosses); assert.equal(json(h.best), '{}');

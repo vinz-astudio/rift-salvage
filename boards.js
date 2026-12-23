@@ -105,7 +105,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const at = BOARDS.find(b => b.id === board), m = H.look(G.state, book()).find(x => at.marks.test(x.id) && !x.got && (board !== 'boss' || x.id === boss));
       if (!m) return '';
       const val = n => m.low ? _t`${n.toFixed(1)} 秒` : num(n);
-      return `<div class="rank-next"><b>${m.ready ? _t`「${m.name}」已达标，去名片领取` : _t`下一个目标：${m.name}`}</b><span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span><small>${m.how}${m.ready || (m.low && !m.now) ? '' : _t` · 现在 ${val(m.now)}`}</small></div>`;
+      return `<div class="rank-next"><b>${m.ready ? _t`「${m.name}」已达标，去「成就」领取` : _t`下一个目标：${m.name}`}</b><span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span><small>${m.how}${m.ready || (m.low && !m.now) ? '' : _t` · 现在 ${val(m.now)}`}</small></div>`;
     }
     function draw() {
       const body = el('socialBody'), st = G.state;

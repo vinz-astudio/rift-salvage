@@ -108,7 +108,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const out = await boards.banned(), uid = user().uid, top = B().order((await api().eventTop(p.week, 10)).map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid)), 'score').slice(0, 3), place = top.findIndex(r => r.uid === uid) + 1;
         if (place) {
           h.engraved = [...(h.engraved || []), { week: p.week, place }].slice(-30);
-          mail(_t`🏅 第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, _t('名次已经刻在你的勋章上，在「我的名片」里可以看到。'));
+          mail(_t`🏅 第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, _t('名次已经刻在你的勋章上，在「成就」里可以看到。'));
         }
         G.save();
       } catch { p.asked = false; }

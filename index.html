@@ -42,6 +42,7 @@
 
     <!-- Compact Top Bar -->
     <header class="top-bar" id="topBar">
+      <button type="button" class="me-key" id="btnMe" aria-label="个人主页" title="个人主页"></button>
       <div class="top-chips">
         <button type="button" class="top-chip gold" id="goldTop" aria-label="金币" aria-expanded="false">100</button>
         <span class="top-chip rep" id="repTop">⭐ 20</span>
@@ -69,7 +70,6 @@
           <div class="social-dock" id="socialDock" hidden>
             <button class="social-btn" id="btnStroll">逛街</button>
             <button class="social-btn" id="btnFriends">好友<span class="badge-num" id="friendBadge" hidden>0</span></button>
-            <button class="social-btn" id="btnCard" hidden><span id="cardFace"></span>排行</button>
           </div>
           <div class="visit-bar" id="visitBar" hidden></div>
           <div class="trader-call" id="traderCall" hidden></div>
@@ -364,7 +364,7 @@
       </div>
     </div>
 
-    <!-- Strolling menu, friends and mail -->
+    <!-- The player's own pages (card, marks, boards, event, friends), the strolling menu and mail -->
     <div class="merchant-modal" id="socialModal">
       <div class="merchant-sheet">
         <div class="drawer-head">
