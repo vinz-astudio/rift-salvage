@@ -9,7 +9,7 @@ const acorn = require('internal/deps/acorn/acorn/dist/acorn');
 const walk = require('internal/deps/acorn/acorn-walk/dist/walk');
 
 const ROOT = path.join(__dirname, '..');
-const FILES = ['data.js', 'items-extra.js', 'recipes-ur.js', 'iso-scene.js', 'feedback.js', 'adventure.js', 'cloud-sync.js', 'app.js', 'social.js', 'help.js'];
+const FILES = ['data.js', 'items-extra.js', 'recipes-ur.js', 'iso-scene.js', 'feedback.js', 'adventure.js', 'honors.js', 'boards.js', 'events.js', 'cloud-sync.js', 'app.js', 'social.js', 'help.js'];
 const HAN = /[\u3400-\u9fff\uff01-\uff5e\u3001-\u3011]/;
 const HEAD = "var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });";
 

@@ -45,37 +45,43 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // Chance that an ordered dish uses up none of its ingredients.
   const thriftChance = lv => (lv || 0) * .05;
+  // Auto-gather is free, so it covers a small diner and only part of a big one. Pieces per hour by level of its yield.
+  const gatherLimit = lv => 240 + 60 * ((lv || 1) - 1);
   const UPGRADES = {
     chef: {
       name: _t('厨师厨艺'), ico: '👨‍🍳', max: 10,
-      baseCost: 120, mult: 1.75,
+      baseCost: 120, mult: 2.9,
       desc: lv => _t`每级缩短 8% 烹饪耗时（当前耗时 ${Math.round((1 - (lv - 1) * 0.08) * 100)}%）`
     },
     thrift: {
       name: _t('节省食材'), ico: '♻️', max: 6,
-      baseCost: 220, mult: 2.15,
+      baseCost: 220, mult: 6,
       desc: lv => _t`客人点的每道菜有 ${Math.round(thriftChance(lv) * 100)}% 几率不消耗食材`
     },
     decor: {
       name: _t('餐厅装潢'), ico: '🛋️', max: 6,
-      baseCost: 160, mult: 1.85,
+      baseCost: 160, mult: 4.5,
       desc: lv => _t`降低 ${Math.min(60, lv * 10)}% 客人耐心消耗速度，提高消费意愿`
     },
     gatherSpeed: {
       name: _t('自采频率'), ico: '⚡', max: 6,
-      baseCost: 500, mult: 3,
+      baseCost: 500, mult: 4,
       desc: lv => _t`缺料时自动采集间隔：${Math.max(4, 12 - (lv - 1) * 1.6).toFixed(1)} 秒/次`
     },
     gatherQty: {
       name: _t('自采数量'), ico: '📦', max: 5,
-      baseCost: 800, mult: 3,
-      desc: lv => _t`每次自动采集带回 ${lv} 份灰、青或蓝色食材`
+      baseCost: 800, mult: 5,
+      desc: lv => _t`每次自动采集带回 ${lv} 份灰、青或蓝色食材，每小时最多 ${gatherLimit(lv)} 份`
     }
   };
 
   // Diner floor, step by step. It grows toward the street, so placed furniture never moves.
-  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,4000],[7,5,7000],[8,5,12000],[8,6,20000],[9,6,30000],
-    [9,7,45000],[10,7,65000],[10,8,90000],[11,8,120000],[12,8,160000],[12,9,200000]].map(([cols, rows, cost]) => ({ cols, rows, cost }));
+  // The floor is the main line: the first steps take minutes, later ones half a day, the last ones two to six days of income,
+  // about a month in all, with skills and factory halls, at two hours of play and two absences of four hours a day. tests/economy.cjs holds the measure.
+  // `deed`: what else a big step asks for. Either half will do, so both explorers and farmers can go on.
+  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,30000],[7,5,100000],[8,5,300000,{ explore: 2, farm: 2 }],[8,6,650000],[9,6,1250000,{ boss: 'boss', farm: 3 }],
+    [9,7,3000000],[10,7,7000000,{ boss: 'boss2', farm: 4 }],[10,8,10000000],[11,8,14000000,{ boss: 'boss3', farm: 5 }],[12,8,18000000],[12,9,24000000,{ items: 200 }]]
+    .map(([cols, rows, cost, deed]) => ({ cols, rows, cost, deed }));
 
   // Wall looks are bought once. Decorations are bought one by one. None of them changes income.
   const WALL_BASES = [
@@ -196,6 +202,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.round(14 + Math.min(60, (rep || 0) * 0.25));
   }
 
+  // Only tasks that can be done again every day, for ever: nothing that ends at a top level, such as upgrades.
   const DAILY_QUEST_TEMPLATES = [
     { id: 'dq_scan',    type: 'explore_scan',    title: _t('废土巡逻扫描'),   desc: _t('完成 3 次 AR 探索扫描'), target: 3, rewardGold: 90,  rewardXp: 35, rewardEnergy: 2 },
     { id: 'dq_capture', type: 'capture',         title: _t('裂隙物资回收'),   desc: _t('成功捕获 4 件物资'),     target: 4, rewardGold: 130, rewardXp: 50, rewardEnergy: 2 },
@@ -204,7 +211,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'dq_trade',   type: 'trade_merchant',  title: _t('荒原商队交易'),   desc: _t('与旅游商人完成 1 次交易'), target: 1, rewardGold: 120, rewardXp: 35, rewardEnergy: 1 },
     { id: 'dq_gold',    type: 'earn_gold',       title: _t('日进斗金'),       desc: _t('餐厅营业累计赚取 200 金币'), target: 200, rewardGold: 140, rewardXp: 40, rewardEnergy: 1 },
     { id: 'dq_furn',    type: 'place_furniture', title: _t('餐厅空间布置'),   desc: _t('制作或摆放 1 件餐厅家具'), target: 1, rewardGold: 140, rewardXp: 35, rewardEnergy: 2 },
-    { id: 'dq_upg',     type: 'upgrade_any',     title: _t('店面设施升级'),   desc: _t('升级任意 1 项餐厅或探索等级'), target: 1, rewardGold: 180, rewardXp: 50, rewardEnergy: 2 }
+    { id: 'dq_fight',   type: 'win_fight',       title: _t('废土清剿行动'),   desc: _t('打赢 2 场战斗，遇袭、遗迹和首领都算'), target: 2, rewardGold: 180, rewardXp: 50, rewardEnergy: 2 }
   ];
 
   // 42 Wasteland Materials: Meat, Seafood, Fungi/Plants, Seasonings (Liquid/Powder), Junk/Vessels/Utensil Raw Parts
@@ -534,8 +541,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
   const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
-  // While the game is closed or in the background: after a short grace the diner earns at half pace, for a few hours at most.
-  const AWAY = { maxHours: 4, rate: .5, grace: 60 };
+  // While the game is closed or in the background: after a short grace the diner runs at a quarter of its pace, for one night at most.
+  // wear: staff on duty tire every so many minutes, so nobody who starts rested quits over a single night away.
+  const AWAY = { maxHours: 8, rate: .25, grace: 60, wear: 3 };
   // Seconds at the stove: one step takes 5, every further step 3 more. Chef level and equipment shorten it, down to 1.
   const cookBase = steps => 2 + 3 * steps;
   function getCookSeconds(steps, speedMult = 1) {
@@ -868,14 +876,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     halls: [
       { kind: 'make', lv: 2, gold: 2000, cost: { rust_plate: 6, copper_coil: 4 } },
       { kind: 'grow', lv: 2, gold: 6000, cost: { j_rust_pipe: 6, broken_glass: 6 } },
-      { kind: 'make', lv: 3, gold: 18000, cost: { j_gear: 8, old_battery: 4 } },
-      { kind: 'grow', lv: 4, gold: 45000, cost: { j_circuit_board: 8, j_steel_tray: 3 } },
-      { kind: 'grow', lv: 5, gold: 100000, cost: { j_glass_tube: 10, j_crystal_dish: 2 } }
+      { kind: 'make', lv: 3, gold: 200000, cost: { j_gear: 8, old_battery: 4 } },
+      { kind: 'grow', lv: 4, gold: 1000000, cost: { j_circuit_board: 8, j_steel_tray: 3 } },
+      { kind: 'grow', lv: 5, gold: 3000000, cost: { j_glass_tube: 10, j_crystal_dish: 2 } }
     ],
     // Robots harvest and plant grey and cyan food on their own. They rest once `enough` pieces are in stock.
     helper: { maxTier: 1, plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
-      { gold: 20000, cost: { j_circuit_board: 5, old_battery: 3 } }, { gold: 50000, cost: { j_spark_plug: 8, old_battery: 6 } } ] },
+      { gold: 200000, cost: { j_circuit_board: 5, old_battery: 3 } }, { gold: 1500000, cost: { j_spark_plug: 8, old_battery: 6 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
     make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 240, main: 3, extra: 1, count: 1 }, 5: { minutes: 720, main: 3, extra: 2, count: 1 } },
     // Swap orders: `base` + factory level on the board, refilled each day. They ask `ask` times the value they give.
@@ -964,6 +972,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Buying by recipe: portions kept of each dish, most of one item, the share of the gold the chef may spend
   // on his own each hour, and the highest tier the market sells.
   const AUTO_BUY = { portions: 5, itemMax: 30, share: 0.2, maxTier: 3 };
+  // Ordering a chosen material. The price starts at `start` times its worth and rises by `rise` for every `lot` pieces of the
+  // same kind bought within the hour, so gold always buys materials, but never without end. The chef orders only while a dish
+  // still earns `keep` of its price after the ingredients, and has `ahead` portions ready.
+  const ORDER = { start: 2.5, rise: .1, lot: 10, maxTier: 3, keep: .2, ahead: 2 };
+  function orderPrice(id, bought) { return Math.round(getItemBasePrice(id) * (ORDER.start + ORDER.rise * Math.floor((bought || 0) / ORDER.lot))); }
+  function orderCost(id, bought, qty) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, (bought || 0) + i); return sum; }
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
   const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 40,
     mailKeep: 80, pollSec: 60, noticeSec: 1800,
@@ -971,11 +985,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Payer and diner must agree on the day, so it is the same everywhere: it starts at midnight UTC+8.
     ordersPerDay: 3, payBackDays: 30, dayShift: 8 * 3600000 };
 
+  // Gold in full, with commas; and short for narrow places (12.3k, 1.23m, 4.5b), rounded down so it never shows more than there is.
+  const money = n => (Number(n) || 0).toLocaleString('en-US');
+  function shortMoney(n) {
+    n = Math.floor(Number(n) || 0);
+    if (Math.abs(n) < 1e5) return money(n);
+    const [unit, mark] = Math.abs(n) >= 1e9 ? [1e9, 'b'] : Math.abs(n) >= 1e6 ? [1e6, 'm'] : [1e3, 'k'];
+    const step = Math.abs(n) >= 100 * unit ? 1 : Math.abs(n) >= 10 * unit ? 10 : 100;
+    return money(Math.trunc(n / (unit / step)) / step) + mark;
+  }
+
   global.RIFT_DATA = {
+    money, shortMoney,
     TIERS, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
-    UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL, AUTO_BUY,
+    UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile,
