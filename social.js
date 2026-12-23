@@ -507,7 +507,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return;
     }
     const left = ordersLeft(shop.uid);
-    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.state.gold}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map(d => {
+    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.D.money(G.state.gold)}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map(d => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
       return _t`<div class="friend-card"><div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;

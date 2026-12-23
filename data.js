@@ -196,6 +196,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.round(14 + Math.min(60, (rep || 0) * 0.25));
   }
 
+  // Only tasks that can be done again every day, for ever: nothing that ends at a top level, such as upgrades.
   const DAILY_QUEST_TEMPLATES = [
     { id: 'dq_scan',    type: 'explore_scan',    title: _t('废土巡逻扫描'),   desc: _t('完成 3 次 AR 探索扫描'), target: 3, rewardGold: 90,  rewardXp: 35, rewardEnergy: 2 },
     { id: 'dq_capture', type: 'capture',         title: _t('裂隙物资回收'),   desc: _t('成功捕获 4 件物资'),     target: 4, rewardGold: 130, rewardXp: 50, rewardEnergy: 2 },
@@ -204,7 +205,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'dq_trade',   type: 'trade_merchant',  title: _t('荒原商队交易'),   desc: _t('与旅游商人完成 1 次交易'), target: 1, rewardGold: 120, rewardXp: 35, rewardEnergy: 1 },
     { id: 'dq_gold',    type: 'earn_gold',       title: _t('日进斗金'),       desc: _t('餐厅营业累计赚取 200 金币'), target: 200, rewardGold: 140, rewardXp: 40, rewardEnergy: 1 },
     { id: 'dq_furn',    type: 'place_furniture', title: _t('餐厅空间布置'),   desc: _t('制作或摆放 1 件餐厅家具'), target: 1, rewardGold: 140, rewardXp: 35, rewardEnergy: 2 },
-    { id: 'dq_upg',     type: 'upgrade_any',     title: _t('店面设施升级'),   desc: _t('升级任意 1 项餐厅或探索等级'), target: 1, rewardGold: 180, rewardXp: 50, rewardEnergy: 2 }
+    { id: 'dq_fight',   type: 'win_fight',       title: _t('废土清剿行动'),   desc: _t('打赢 2 场战斗，遇袭、遗迹和首领都算'), target: 2, rewardGold: 180, rewardXp: 50, rewardEnergy: 2 }
   ];
 
   // 42 Wasteland Materials: Meat, Seafood, Fungi/Plants, Seasonings (Liquid/Powder), Junk/Vessels/Utensil Raw Parts
@@ -971,7 +972,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Payer and diner must agree on the day, so it is the same everywhere: it starts at midnight UTC+8.
     ordersPerDay: 3, payBackDays: 30, dayShift: 8 * 3600000 };
 
+  // Gold in full, with commas; and short for narrow places (12.3k, 1.23m, 4.5b), rounded down so it never shows more than there is.
+  const money = n => (Number(n) || 0).toLocaleString('en-US');
+  function shortMoney(n) {
+    n = Math.floor(Number(n) || 0);
+    if (Math.abs(n) < 1e5) return money(n);
+    const [unit, mark] = Math.abs(n) >= 1e9 ? [1e9, 'b'] : Math.abs(n) >= 1e6 ? [1e6, 'm'] : [1e3, 'k'];
+    const step = Math.abs(n) >= 100 * unit ? 1 : Math.abs(n) >= 10 * unit ? 10 : 100;
+    return money(Math.trunc(n / (unit / step)) / step) + mark;
+  }
+
   global.RIFT_DATA = {
+    money, shortMoney,
     TIERS, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,

@@ -43,11 +43,12 @@
     <!-- Compact Top Bar -->
     <header class="top-bar" id="topBar">
       <div class="top-chips">
-        <span class="top-chip gold" id="goldTop">100</span>
+        <button type="button" class="top-chip gold" id="goldTop" aria-label="金币" aria-expanded="false">100</button>
         <span class="top-chip rep" id="repTop">⭐ 20</span>
         <span class="top-chip exp" id="expTop">🔭 Lv.1</span>
         <span class="top-chip energy" id="energyTop">⚡ 12/12</span>
       </div>
+      <div class="gold-full" id="goldFull" role="status" hidden></div>
       <div class="top-actions">
         <button class="top-icon-btn mail-key" id="btnMail" aria-label="信息" title="信息"><span class="badge-num" id="mailBadge" hidden>0</span></button>
         <button class="pill-btn amber" id="btnAccount" aria-label="设置" title="设置"></button>

@@ -66,7 +66,7 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
     const fresh = device({}, 'iPhone'); fresh.play(123); await fresh.login('a');
     assert(fresh.g.asking); fresh.g.saveState(); await fresh.wait(); await fresh.away(); await fresh.back();
     assert.equal(cloudGold('a'), 88888, 'the open question writes nothing');
-    assert(fresh.get('cloudSyncInner').innerHTML.includes('88888') && fresh.get('cloudSyncInner').innerHTML.includes('Windows'));
+    assert(fresh.get('cloudSyncInner').innerHTML.includes('88,888') && fresh.get('cloudSyncInner').innerHTML.includes('Windows'));
     // Closing the game without an answer asks again.
     const later = fresh.again(); await later.login('a'); assert(later.g.asking); assert.equal(cloudGold('a'), 88888);
     await later.pick('btnUseCloudSave'); assert.equal(later.gold(), 88888); assert.equal(later.reloads, 1);

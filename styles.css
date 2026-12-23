@@ -823,6 +823,13 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 }
 .top-chip { --icon:22px; }
 #goldTop { --pos:0 66.6667%; }
+#goldTop { font-family:inherit; font-weight:800; line-height:inherit; cursor:pointer; }
+/* The whole sum, opened by a tap on the short one. It hangs below the row, over the scene. */
+.top-bar { position:relative; }
+.gold-full { position:absolute; left:8px; top:calc(100% + 4px); padding:7px 12px; border:1px solid #906345; border-radius:8px; background:#201d25; color:#ffe9c6;
+  font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; box-shadow:0 4px 12px #0009; }
+.gold-full[hidden] { display:none; }
+.top-bar:has(.gold-full:not([hidden])) { z-index:45; }   /* above an open window */
 #repTop { --pos:33.3333% 66.6667%; }
 #expTop { --pos:66.6667% 66.6667%; }
 #energyTop { --pos:100% 66.6667%; }

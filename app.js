@@ -532,6 +532,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const foeKey = 'ambush_' + (target.enemy.name || 'foe') + '_' + lv;
     const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
     if (isNewRecord) bt[foeKey] = elapsedSec;
+    advanceDailyQuest('win_fight', 1);
     drops.sort((a, b) => b.tier - a.tier);
     cue('loot');
     finishAmbush(_t('🏆 击退 ') + target.enemy.name + _t` · 评级 ${rating.grade}` + ` · ⏱️ ${elapsedSec.toFixed(1)}s` + (isNewRecord ? ' ✨ NEW RECORD' : '') + _t(' · 经验 +') + xp + _t(' · 金币 +') + goldGain, true);
@@ -881,7 +882,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function ensureDailyQuests() {
     const today = todayKey();
-    if (state.daily.date === today && Array.isArray(state.daily.quests) && state.daily.quests.length === 4) return;
+    if (state.daily.date === today && Array.isArray(state.daily.quests) && state.daily.quests.length === 4) {
+      // A task that is no longer given out (upgrades, which end at the top level) makes way for another, unless it is already done.
+      const stale = q => !D.DAILY_QUEST_TEMPLATES.some(t => t.type === q.type) && !q.claimed && q.prog < q.target;
+      if (!state.daily.quests.some(stale)) return;
+      state.daily.quests.forEach((q, i, all) => {
+        if (!stale(q)) return;
+        const free = D.DAILY_QUEST_TEMPLATES.filter(t => !all.some(x => x.type === t.type));
+        all[i] = { ...free[Math.floor(Math.random() * free.length)], prog: 0, claimed: false };
+      });
+      saveState();
+      return;
+    }
     const pool = [...D.DAILY_QUEST_TEMPLATES];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -2566,7 +2578,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { type, lv, offer, furnOffer } = activeMerchant;
     if ($('merchantTitle')) $('merchantTitle').textContent = `${type.ico} ${type.name} (Lv.${lv})`;
     if ($('merchantDesc')) $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`;
-    $('merchantGoldBar').textContent = _t`金币：${state.gold}`;
+    $('merchantGoldBar').textContent = _t`金币：${D.money(state.gold)}`;
     if ($('btnBuyAll')) $('btnBuyAll').style.display = activeMerchantTab === 'buy' ? 'inline-flex' : 'none';
     if ($('btnSellAll')) $('btnSellAll').style.display = activeMerchantTab === 'sell' ? 'inline-flex' : 'none';
 
@@ -2582,7 +2594,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="rec-ico">${furnitureIcon(def)}</div>
             <div class="rec-info">
               <div class="rec-title" style="color:var(--amber);">[家具] ${def.name}</div>
-              <div class="rec-desc">${def.bonusText} · 售价 ${COIN}${f.price} · 余 ${f.stock}</div>
+              <div class="rec-desc">${def.bonusText} · 售价 ${COIN}${D.money(f.price)} · 余 ${f.stock}</div>
             </div>
             <button class="craft-btn" data-fbuy="${fIdx}" ${can ? '' : 'disabled'}>购买</button>
           </div>
@@ -2596,7 +2608,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="rec-ico">${def.ico}</div>
             <div class="rec-info">
               <div class="rec-title" style="color:${ti.color}">${def.name} <span style="font-size:12px;color:var(--muted);">(${ti.name})</span></div>
-              <div class="rec-desc">单价 ${COIN}${m.price} · 余量 ${m.stock}</div>
+              <div class="rec-desc">单价 ${COIN}${D.money(m.price)} · 余量 ${m.stock}</div>
             </div>
             <div style="display:flex;gap:4px;">
               <button class="craft-btn" data-mbuy="${idx}" data-qty="1" ${can1?'':'disabled'}>买1</button>
@@ -2672,7 +2684,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           advanceDailyQuest('trade_merchant', 1);
           saveState(); updateHUD(); renderMerchant();
           if (openWindow === 'bag') renderBag();
-          cue('coin'); toast(_t`卖出获得 +${qty * sellPrice} 金币`);
+          cue('coin'); toast(_t`卖出获得 +${D.money(qty * sellPrice)} 金币`);
         };
       });
     }
@@ -2694,7 +2706,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (bought > 0) advanceDailyQuest('trade_merchant', 1);
     saveState(); updateHUD(); renderMerchant();
-    toast(bought > 0 ? _t`一键全买 ${bought} 件，花费 ${spent} 金币` : _t('金币不足或货物已空'));
+    toast(bought > 0 ? _t`一键全买 ${bought} 件，花费 ${D.money(spent)} 金币` : _t('金币不足或货物已空'));
   };
   $('btnSellAll').onclick = () => {
     if (!activeMerchant) return;
@@ -2711,7 +2723,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       saveState(); updateHUD(); renderMerchant();
       if (openWindow === 'bag') renderBag();
     }
-    toast(sold > 0 ? _t`一键清仓卖出 ${sold} 件，获得 +${earned} 金币` : _t('收纳箱为空'));
+    toast(sold > 0 ? _t`一键清仓卖出 ${sold} 件，获得 +${D.money(earned)} 金币` : _t('收纳箱为空'));
   };
   $('closeMerchant').onclick = () => {
     $('merchantModal').classList.remove('open');
@@ -2810,7 +2822,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const total = state.bagCols * BAG_ROWS, full = Array(state.bagCols).fill(0);
     for (const it of bag) for (const [dx] of it.shape) full[it.x + dx]++;
     $('bagFill').innerHTML = full.map(n => `<i style="--full:${Math.round(n / BAG_ROWS * 100)}%"></i>`).join('');
-    $('bagNote').textContent = _t`还空 ${total - usedCells(bag)} 格，共 ${total} 格` + (state.boxGold ? _t` · 箱内金币 ${state.boxGold}` : '') + (filtering(bagFilter) ? _t` · 符合 ${hits} 份` : '');
+    $('bagNote').textContent = _t`还空 ${total - usedCells(bag)} 格，共 ${total} 格` + (state.boxGold ? _t` · 箱内金币 ${D.money(state.boxGold)}` : '') + (filtering(bagFilter) ? _t` · 符合 ${hits} 份` : '');
 
     const sa = $('stagingArea');
     if (state.staging.length) {
@@ -3087,7 +3099,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnAddCol').onclick = () => {
     const cost = columnCost(state.bagCols);
     if (state.bagCols >= BAG_MAX) return;
-    if (state.gold < cost) { toast(_t`金币不足（需 ${cost} 金币）`); return; }
+    if (state.gold < cost) { toast(_t`金币不足（需 ${D.money(cost)} 金币）`); return; }
     state.gold -= cost; state.bagCols++;
     saveState(); updateHUD(); renderBag();
     $('bagScroll').scrollLeft = $('bagScroll').scrollWidth;
@@ -3117,7 +3129,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const waiting = state.staging; state.staging = [];
     waiting.forEach(st => addLoot(st.id, st.count));
     saveState(); updateHUD(); if (openWindow === 'bag') renderBag();
-    toast(_t`已传送 ${total} 份素材${boxGold ? _t`与 ${boxGold} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 传送能量）`);
+    toast(_t`已传送 ${total} 份素材${boxGold ? _t`与 ${D.money(boxGold)} 金币` : ''}到仓库（-${D.BOX_TELEPORT_COST} 传送能量）`);
   };
   // Second tap confirms. A native confirm() would freeze the live camera behind this panel.
   let clearArmed = 0;
@@ -3142,7 +3154,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const have = state.vault[k] || 0;
         return `<span style="color:${have>=n?'#9ef0aa':'#ff9da8'}">${D.ITEMS[k].ico}${D.ITEMS[k].name} ${have}/${n}</span>`;
       }).join(' · ');
-      const goldTxt = u.goldCost ? ` <span style="color:${hasGold?'#ffe2ad':'#ff9da8'}">${COIN}${u.goldCost}</span>` : '';
+      const goldTxt = u.goldCost ? ` <span style="color:${hasGold?'#ffe2ad':'#ff9da8'}">${COIN}${D.money(u.goldCost)}</span>` : '';
       const row = document.createElement('div');
       row.className = `card-row ${owned ? 'done' : ''}`;
       row.innerHTML = `
@@ -3180,10 +3192,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const hasFloor = f => !f.price || (state.ownedFloors || ['checker']).includes(f.id);
     const floorGroup = floors.length ? _t`<div class="sub-head">地面材质</div><div class="wall-choices">${floors.map(f => `
       <button class="${state.floorStyle === f.id ? 'on' : ''}" aria-pressed="${state.floorStyle === f.id}" data-flrid="${f.id}" ${hasFloor(f) || state.gold >= f.price ? '' : 'disabled'} title="${f.desc}">
-        <i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>${f.name}<small>${state.floorStyle === f.id ? _t('使用中') : hasFloor(f) ? _t('已拥有') : COIN + f.price}</small></button>`).join('')}</div>` : '';
+        <i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>${f.name}<small>${state.floorStyle === f.id ? _t('使用中') : hasFloor(f) ? _t('已拥有') : COIN + D.money(f.price)}</small></button>`).join('')}</div>` : '';
     const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${list.map(x => `
       <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
-        ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? _t('使用中') : has(x) ? _t('已拥有') : COIN + x.cost}</small></button>`).join('')}</div>`;
+        ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? _t('使用中') : has(x) ? _t('已拥有') : COIN + D.money(x.cost)}</small></button>`).join('')}</div>`;
     root.innerHTML = floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS);
     root.querySelectorAll('[data-flrid]').forEach(b => {
       b.onclick = () => {
@@ -4473,8 +4485,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     m.autoBudget -= spent;
     m.autoSpent = (m.autoSpent || 0) + spent;
     const nowTxt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    m.lastAutoLog = _t`最近自动采购（${nowTxt}）：${bought}（共 ${spent} 金币）`;
-    pushEvent(_t`🧑‍🍳 厨师在食材市场自动采购：${bought}（-${spent} 金币）`);
+    m.lastAutoLog = _t`最近自动采购（${nowTxt}）：${bought}（共 ${D.money(spent)} 金币）`;
+    pushEvent(_t`🧑‍🍳 厨师在食材市场自动采购：${bought}（-${D.money(spent)} 金币）`);
     return true;
   }
   function refreshMaterialMarket(nowMs = Date.now()) {
@@ -4793,7 +4805,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="rec-title">扩建店面 <span style="color:var(--amber);">${now.cols} × ${now.rows}</span></div>
             <div class="rec-desc">可摆放 ${now.cols * now.rows} 格${next ? _t` → ${next.cols} × ${next.rows}，共 ${next.cols * next.rows} 格` : ''}</div>
           </div>
-          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${next && state.gold >= next.cost ? '' : 'disabled'}>${next ? _t`${COIN}${next.cost} 扩建` : _t('已满级')}</button>
+          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${next && state.gold >= next.cost ? '' : 'disabled'}>${next ? _t`${COIN}${D.money(next.cost)} 扩建` : _t('已满级')}</button>
         </div>` + Object.entries(D.UPGRADES).map(([key, u]) => {
       const lv = state.upgrades[key];
       const isMax = lv >= u.max;
@@ -4808,7 +4820,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="rec-desc">${u.desc(lv)}</div>
           </div>
           <button class="craft-btn ${isMax ? 'built' : ''}" data-upg="${key}" ${can ? '' : 'disabled'}>
-            ${isMax ? _t('已满级') : _t`${COIN}${cost} 升级`}
+            ${isMax ? _t('已满级') : _t`${COIN}${D.money(cost)} 升级`}
           </button>
         </div>
       `;
@@ -4820,7 +4832,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       state.gold -= next.cost;
       state.floor += 1;
       moveFrontOut(state, now, next);
-      cue('upgrade'); advanceDailyQuest('upgrade_any', 1);
+      cue('upgrade');
       saveState(); updateHUD(); renderRestaurantUpgrades();
       toast(_t`店面扩建到 ${next.cols} × ${next.rows}` + (next.cols + next.rows > 14 ? _t('，可拖动画面查看') : ''));
     };
@@ -4833,7 +4845,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (state.gold < cost) { toast(_t('金币不足')); return; }
         state.gold -= cost;
         cue('upgrade'); state.upgrades[key] = lv + 1;
-        advanceDailyQuest('upgrade_any', 1);
         saveState(); updateHUD(); renderRestaurantUpgrades();
         toast(_t`${u.name} 升至 Lv.${lv + 1}！`);
       };
@@ -4860,7 +4871,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       `;
     } else {
       const count = getAutoBuyDishes().length, once = planRecipeBuy(state.gold), all = planRecipeBuy(state.gold, true);
-      const cost = p => p.lines.length ? `${COIN}${p.cost}` : (p.short ? _t('金币不足') : _t('无需购买'));
+      const cost = p => p.lines.length ? `${COIN}${D.money(p.cost)}` : (p.short ? _t('金币不足') : _t('无需购买'));
       const m = state.market, waits = m.hourIdx < (m.autoFrom || 0);
       autoCardHtml = _t`
         <div class="account-card highlight">
@@ -4871,7 +4882,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </div>
           <div style="font-size:12px;color:var(--muted);line-height:1.5;">一次：每道菜补到 ${portions} 份。全部：买光本轮市场里这些菜要用的材料。只算贩卖中并在「菜单定价」打勾的菜。</div>
           ${once.short || all.short ? _t('<div style="font-size:12px;color:#ffbd6b;">金币不够买齐，会买到金币用完为止</div>') : ''}
-          <div style="font-size:12px;color:var(--muted);line-height:1.5;">${waits ? _t('自动采购从下个整点开始') : _t`自动采购本小时已花 ${m.autoSpent || 0}，还可花 ${m.autoBudget || 0}`}（每小时最多用 ${share}% 的金币）</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;">${waits ? _t('自动采购从下个整点开始') : _t`自动采购本小时已花 ${D.money(m.autoSpent)}，还可花 ${D.money(m.autoBudget)}`}（每小时最多用 ${share}% 的金币）</div>
           ${m.lastAutoLog ? `<div style="font-size:12px;color:#bdf2c5;">${m.lastAutoLog}</div>` : ''}
         </div>
       `;
@@ -4889,7 +4900,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="rec-ico">${def.ico}</div>
           <div class="rec-info">
             <div class="rec-title" style="color:${ti.color}">${def.name} <span style="font-size:12px;color:var(--muted);">(${ti.name})</span>${needBadge}</div>
-            <div class="rec-desc">单价 ${COIN}${m.price} · 余量 ${m.stock}/${m.maxStock} · 仓库余 ${inVault}</div>
+            <div class="rec-desc">单价 ${COIN}${D.money(m.price)} · 余量 ${m.stock}/${m.maxStock} · 仓库余 ${inVault}</div>
           </div>
           <div style="display:flex;gap:4px;">
             <button class="craft-btn" data-mkt-buy="${idx}" data-qty="1" ${canBuy ? '' : 'disabled'}>买1</button>
@@ -4916,7 +4927,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const bought = buyPlan(plan);
         cue('coin');
         saveState(); updateHUD(); renderMaterialMarket();
-        toast(_t`购入 ${bought}，花费 ${plan.cost} 金币`);
+        toast(_t`购入 ${bought}，花费 ${D.money(plan.cost)} 金币`);
       };
     }
     pane.querySelectorAll('[data-mkt-buy]').forEach(b => {
@@ -4948,7 +4959,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <span style="color:var(--cyan);font-size:13px;">经验 ${state.exploreXp}${next ? '/' + next.xpNeed : _t(' (满级)')}</span>
         </div>
         <div style="font-size:12px;color:var(--muted);">常规捕获领悟 UR 菜谱概率：<b>${(cur.urRate * 100).toFixed(1)}%</b>（保底进度 ${state.urPity || 0}/40）</div>
-        ${next ? _t`<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${COIN}${next.licenseCost}）</button>` : _t`<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
+        ${next ? _t`<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${COIN}${D.money(next.licenseCost)}）</button>` : _t`<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
       </div>
       <p class="exp-note">常规探索最高三级。满级后，四级每次花费 ${D.getSpecialScanCost(4)} 金币，五级 ${D.getSpecialScanCost(5)} 金币。费用固定，不随名声变化。四、五级捕获领悟 UR 菜谱的概率分别为 2.7% 和 4.5%。</p>
       <div class="exp-table"><table class="prob-table">
@@ -4962,7 +4973,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!next || state.exploreXp < next.xpNeed || state.gold < next.licenseCost) return;
         state.gold -= next.licenseCost;
         state.exploreLv += 1;
-        advanceDailyQuest('upgrade_any', 1);
         saveState(); updateHUD(); renderExploreLicense();
         toast(_t`探索执照升至 Lv.${state.exploreLv}！`);
       };
@@ -5017,7 +5027,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
     return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
         have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).filter(x => x.baseId === e.id).length,
-        about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${e.craftCost.gold}`, _t('打败首领也会掉落。')] })),
+        about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`, _t('打败首领也会掉落。')] })),
       ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
@@ -5464,7 +5474,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const craftText = f => Object.entries(f.craftCost).map(([k, n]) => {
     const have = state.vault[k] || 0;
     return `<span style="color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${D.ITEMS[k].name} ${have}/${n}</span>`;
-  }).join(' · ') + (planned(f) ? _t(' · 📜 已有图纸，不用金币') : ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${f.goldCost}</span>`);
+  }).join(' · ') + (planned(f) ? _t(' · 📜 已有图纸，不用金币') : ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${D.money(f.goldCost)}</span>`);
 
   function renderBuild() {
     paintDraftBar();
@@ -5486,7 +5496,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }).join('')}</div>`;
       const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices">${D.FRONT_STYLES.map(s => {
         const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
-        return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${s.cost} · ${s.desc}`}</small></button>`;
+        return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></button>`;
       }).join('')}</div>`;
       const colorChoices = _t`<div class="sub-head">门面涂装</div><div class="wall-choices">${D.FRONT_COLORS.map(c =>
         `<button class="${f.color === c.color ? 'on' : ''}" data-fcolor="${c.color}"><i class="wall-swatch" style="background:${c.color}"></i>${c.name}<small>${f.color === c.color ? _t('使用中') : _t('免费')}</small></button>`
@@ -5528,7 +5538,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pickedFurn = !pickedOut ? outdoorFurns.find(x => x.id === buildPick) : null;
       if (pickedOut) {
         const ok = state.gold >= pickedOut.cost;
-        info.innerHTML = _t`<div><b>${pickedOut.name}</b> · 已放 ${usedOut(pickedOut.id)} · ${pickedOut.desc}<br><small>${COIN}${pickedOut.cost}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>购买</button>`;
+        info.innerHTML = _t`<div><b>${pickedOut.name}</b> · 已放 ${usedOut(pickedOut.id)} · ${pickedOut.desc}<br><small>${COIN}${D.money(pickedOut.cost)}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>购买</button>`;
         $('buildGet').onclick = () => { if (buyOutdoorItem(pickedOut)) startDraft(pickedOut.id, true); };
       } else if (pickedFurn) {
         const ok = canCraft(pickedFurn);
@@ -5573,7 +5583,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const f = list.find(x => x.id === buildPick);
     if (!f) { info.innerHTML = _t('点卡片放进餐厅，或长按卡片直接拖进去。餐厅里的家具：长按移动，点一下转向或收回。'); return; }
     const ok = wall ? state.gold >= f.cost : canCraft(f);
-    info.innerHTML = _t`<div><b>${f.name}</b> · 已放 ${used(f.id)}${wall ? _t` · 占 ${f.wide} 段墙` : ' · ' + f.bonusText}<br><small>${wall ? COIN + f.cost : craftText(f)}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall ? _t('购买') : _t('制作')}</button>`;
+    info.innerHTML = _t`<div><b>${f.name}</b> · 已放 ${used(f.id)}${wall ? _t` · 占 ${f.wide} 段墙` : ' · ' + f.bonusText}<br><small>${wall ? COIN + D.money(f.cost) : craftText(f)}</small></div><button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall ? _t('购买') : _t('制作')}</button>`;
     $('buildGet').onclick = () => {
       if (wall ? buyWallItem(f) : craftFurniture(f)) startDraft(f.id);
     };
@@ -5635,6 +5645,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('buildBody').addEventListener('touchmove', e => { if (pull?.live) e.preventDefault(); }, { passive: false });
 
   // ---- Global Timers & HUD ----
+  // The top row shortens large sums. A tap on the gold shows all of it, until the next tap or a few seconds later.
+  const paintGold = () => { $('goldFull').innerHTML = `${COIN}${D.money(state.gold)}`; };
+  let goldTimer = 0;
+  function showGold(on) {
+    clearTimeout(goldTimer);
+    if (on) { paintGold(); goldTimer = setTimeout(() => showGold(false), 5000); }
+    $('goldFull').hidden = !on;
+    $('goldTop').setAttribute?.('aria-expanded', String(on));
+  }
+  $('goldTop').onclick = () => showGold($('goldFull').hidden);
+  document.addEventListener('pointerdown', e => { if (!$('goldFull').hidden && !e.target?.closest?.('#goldTop')) showGold(false); });
   function updateHUD() {
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
     for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.teleEnergy < D.BOX_TELEPORT_COST);
@@ -5643,7 +5664,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
     if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 消耗 ${CRUISE_DEPART_COST} 出发能量<br><small>现有 ${state.energy}/${MAX_ENERGY}，随时间恢复</small>`;
     if ($('btnDepartCruise')) $('btnDepartCruise').disabled = state.energy < CRUISE_DEPART_COST;
-    $('goldTop').textContent = state.gold >= 1e7 ? Math.floor(state.gold / 1e5) / 10 + 'M' : `${state.gold}`;   // eight digits would push the energy to a second row
+    $('goldTop').textContent = D.shortMoney(state.gold);
+    $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
+    if (!$('goldFull').hidden) paintGold();
     if ($('repTop')) $('repTop').textContent = `${state.rep}`;
     $('specialScans').hidden = state.exploreLv < 3;
     for (const lv of [4, 5]) {
@@ -5714,9 +5737,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState(); updateHUD();
     if (!long) return;
     const shopped = (state.market.autoSpent || 0) - (state.market.hourIdx === before.round ? before.spent : 0);
-    const sign = n => (n < 0 ? '−' : '+') + Math.abs(n);
+    const sign = n => (n < 0 ? '−' : '+') + D.money(Math.abs(n));
     $('awayText').innerHTML = _t`<b>你离开了 ${spell(gone)}</b><p>接待 ${served} 位客人</p><p>${COIN}${sign(state.gold - before.gold)} · 名声 ${sign(state.rep - before.rep)}</p>`
-      + (shopped ? _t`<p>其中自动采购花了 ${shopped} 金币</p>` : '')
+      + (shopped ? _t`<p>其中自动采购花了 ${D.money(shopped)} 金币</p>` : '')
       + (served ? '' : _t('<p>没有客人用餐。检查菜单、食材和器皿。</p>')) + (gone > counted ? _t`<small>最多计算 ${maxHours} 小时</small>` : '');
     if (staffNews.length) $('awayText').innerHTML += staffNews.map(x => `<p class="away-staff">${x}</p>`).join('');
     $('awayCard').hidden = false;
@@ -5759,6 +5782,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         noteRing();
         $('advStage').innerHTML = '';
         mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad);
+        if (won && target.battle) advanceDailyQuest('win_fight', 1);          // catching something on the map is no fight
         done(won, pace, target.battle?.fired || [], taps, fledSafe);
       } });
       return true;
@@ -5806,7 +5830,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.gold -= x.gold || 0;
     for (const [id, n] of Object.entries(x.cost)) state.vault[id] -= n;
   }
-  const partChips = x => '<div class="farm-parts">' + (x.gold ? `<span class="${state.gold >= x.gold ? '' : 'short'}">${COIN} ${x.gold}</span>` : '') +
+  const partChips = x => '<div class="farm-parts">' + (x.gold ? `<span class="${state.gold >= x.gold ? '' : 'short'}">${COIN} ${D.money(x.gold)}</span>` : '') +
     Object.entries(x.cost).map(([id, n]) => `<span class="${(state.vault[id] || 0) >= n ? '' : 'short'}">${D.ITEMS[id].ico} ${D.ITEMS[id].name} ${state.vault[id] || 0}/${n}</span>`).join('') + '</div>';
 
   // ---- Starting and finishing batches
@@ -6589,7 +6613,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       bind('gmGold', () => {
         state.gold += 10000;
-        return _t('金币 +10,000，现有 ') + state.gold;
+        return _t('金币 +10,000，现有 ') + D.money(state.gold);
       });
       bind('gmEnergy', () => {
         state.energy = MAX_ENERGY; state.teleEnergy = MAX_TELE;
@@ -6683,7 +6707,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('🗂 存档备份')}</div>
         <div style="font-size:12px;color:var(--muted);">${_t('进度被换掉之前，会自动在这台设备留一份备份。导出的文件可以自己保管。')}</div>
         ${backups().map(b => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;">
-          <span style="flex:1;min-width:150px;line-height:1.5;"><b>${backupName(b)}</b><br>${new Date(b.at).toLocaleString()}${b.why === 'broken' ? '' : ` · 💰 ${Number(b.gold) || 0} · ⭐ ${Number(b.rep) || 0} · Lv.${Number(b.lv) || 1}`}</span>
+          <span style="flex:1;min-width:150px;line-height:1.5;"><b>${backupName(b)}</b><br>${new Date(b.at).toLocaleString()}${b.why === 'broken' ? '' : ` · 💰 ${D.money(b.gold)} · ⭐ ${Number(b.rep) || 0} · Lv.${Number(b.lv) || 1}`}</span>
           ${b.why === 'broken' ? '' : `<button class="pill-btn ok" data-backup="${b.id}">${_t('恢复')}</button>`}
           <button class="pill-btn" data-backup-file="${b.id}">${_t('导出')}</button>
         </div>`).join('')}
@@ -6710,8 +6734,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       cloudBox.innerHTML = `
         <div style="font-size:13px;color:#ffd49d;">${_t('账户里和这台设备上的进度不一样。请选择要继续玩哪一份：')}</div>
         <div style="font-size:12px;color:var(--text);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;line-height:1.6;">
-          <div>${_t`☁️ <b>账户里的进度</b>（${cloudDevice}${cTime}）：💰 ${cSum.gold ?? 0} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
-          <div>${_t`📱 <b>这台设备的进度</b>：💰 ${state.gold || 0} · ⭐ ${state.rep || 0} · Lv.${state.exploreLv || 1}`}</div>
+          <div>${_t`☁️ <b>账户里的进度</b>（${cloudDevice}${cTime}）：💰 ${D.money(cSum.gold)} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
+          <div>${_t`📱 <b>这台设备的进度</b>：💰 ${D.money(state.gold)} · ⭐ ${state.rep || 0} · Lv.${state.exploreLv || 1}`}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="pill-btn ok" id="btnUseCloudSave">${_t('☁️ 用账户里的进度')}</button>
