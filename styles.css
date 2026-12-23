@@ -897,7 +897,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 /* Red dots: something here waits for the player (todoList in app.js). */
 :where(.todo) { position:relative; }
 .todo::after { content:''; position:absolute; z-index:4; top:-3px; right:-3px; width:12px; height:12px; box-sizing:border-box; border-radius:50%; background:#f03e3e; border:2px solid #fff3dc; pointer-events:none; }
-.todo:is(.subtab-btn,.card-row,.staff-card,.tree-node,.route-card,.build-card)::after { top:3px; right:3px; }
+.todo:is(.subtab-btn,.gear-tile,.gear-socket,.card-row,.staff-card,.tree-node,.route-card,.build-card)::after { top:3px; right:3px; }
 #btnBag.todo::after { right:auto; left:-3px; }                 /* the right corner shows how full the case is */
 .tree-node.todo::after { right:auto; left:3px; }
 .plot.todo::after { top:14%; right:14%; width:16px; height:16px; }
