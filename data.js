@@ -389,7 +389,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     {
       id: 'mortar', name: _t('研钵搅拌器'), ico: '🥣', starter: false, goldCost: 90,
-      desc: _t('破瓷碗+烧焦木块：把锅里的素材磨成细粉，可食范围放宽 25。'),
+      desc: _t('破瓷碗+烧焦木块：把锅里的素材磨成细粉，口感变糯。'),
       cost: { cracked_bowl: 1, char_wood: 1 },
       methods: [{ id: 'grind', name: _t('研磨粉碎'), kind: 'instant', charDelta: 15, makesSeasoning: true, setsLiquid: false, widen: 25 }]
     },
@@ -449,7 +449,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     {
       id: 'quantum', name: _t('裂隙量子料理台'), ico: '⚛️', starter: false, goldCost: 1200,
-      desc: _t('旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意目标焦度，且污染降 30%、宽容度+65！'),
+      desc: _t('旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意目标焦度，污染降 30%，还会补上一种合适的口感！'),
       cost: { old_battery: 3, copper_coil: 2, broken_glass: 2 },
       methods: [{ id: 'quantum_cook', name: _t('量子精控'), kind: 'target_heat', limitMult: 1.7, pollMult: 0.7, widen: 65 }]
     }
@@ -809,47 +809,107 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Dish lab: one pot. Vinz's rule since v4: every item, building materials too, hides an edible range of char, a best
   // char and its pollution. None of the three is shown while cooking; only the stars come out when the dish is served.
-  // Everything in the pot goes through each step after it was put in, so char, tolerance and cleaning add up step by step.
+  // Seasonings and techniques move the edible range of the food: right ones widen it, wrong ones narrow it.
+  // The edible stars are the mean of all food in the pot (seasonings left out), the pollution is the plain sum of everything.
   const LAB = {
     maxFood: 7, maxSteps: 8, over: 80,
     food: 26, fine: 36, junk: 12,       // edible points at the best char: common food, blue and above, building materials
-    star: 22, dark: 28,                 // points per star
-    aux: .7                             // pollution share of everything but the first item
+    star: 7.2, dark: 28,                // mean points and summed pollution per star
+    spice: 20, spiceTier: 5,            // a liked flavour widens each side by this, plus this per tier of the seasoning
+    tex: 20, wrong: .5,                 // a liked texture, unless the technique has its own `widen`; a wrong one narrows by half
+    smell: 15, least: 5,                // a strong smell narrows all other food; the range keeps this much around the best char
+    noPoison: .4, noSmell: .6           // pollution left once poison or smell has been removed
   };
-  const LAB_METHODS = Object.fromEntries(UTENSILS.flatMap(u => u.methods.map(m => [m.id, m])));
+  const FLAVORS = { S: _t('酸'), W: _t('甜'), B: _t('苦'), H: _t('辣'), T: _t('咸'), O: _t('油'), N: _t('麻') };
+  const TEXTURES = { c: _t('焦'), h: _t('硬'), r: _t('脆'), d: _t('干'), e: _t('弹'), g: _t('糯'), s: _t('软'), w: _t('湿') };
+  const TRAITS = { p: _t('带毒'), n: _t('带麻'), m: _t('味重'), P: _t('祛毒'), M: _t('祛腥'), N: _t('消麻') };
+  const TEX_OPPOSITE = { h: 's', s: 'h', d: 'w', w: 'd', r: 'g', g: 'r' };
+  // Textures a technique gives. '?' brings out one liked texture the food does not have yet.
+  const METHOD_TEX = {
+    flame: 'c', coat: 'w', quick_cure: 'e', pan_sear: 'r', boil: 'sw', deep_fry: 'cr', precision_bake: 'd', freeze: 'h', grind: 'g', deep_pickle: 's',
+    smoke: 'dh', steam: 'gw', water_bath: 'se', pulse_heat: 'es', cryo_blast: 'hr', solar_roast: 'dc', purify_spin: 'd', kiln_bake: 'ch', quantum_cook: '?'
+  };
+  const LAB_METHODS = Object.fromEntries(UTENSILS.flatMap(u => u.methods.map(m => [m.id, Object.assign(m, { tex: METHOD_TEX[m.id] })])));
   const isSpice = id => !!ITEMS[id]?.isSeasoning;
-  // One entry of the pot: char h, widen w, char limit factor k, pollution factor p, pollution added a.
-  const labItem = (id, n = 1) => ({ id, n, h: 0, w: 0, k: 1, p: 1, a: 0 });
+  // Filled in items-extra.js. Better food has more suitable ways, and the codex always keeps 1 to 3 of them back.
+  const TASTE = {}, NO_TASTE = { flav: '', tex: '', own: '', traits: '' }, HIDDEN_WAYS = [1, 1, 2, 2, 3, 3];
+  const tasteOf = id => TASTE[id.replace(/__up$/, '')] || NO_TASTE;
+  function knownTaste(id) {
+    const t = tasteOf(id), hidden = t.tex ? HIDDEN_WAYS[ITEMS[id].tier] : 0;
+    return { ...t, hidden, tex: t.tex.slice(0, t.tex.length - Math.ceil(hidden / 2)), flav: t.flav.slice(0, t.flav.length - Math.floor(hidden / 2)) };
+  }
+  // One entry of the pot: char h, char limit factor k, pollution factor p, pollution added a, textures gained x (letter: strength).
+  const labItem = (id, n = 1) => ({ id, n, h: 0, k: 1, p: 1, a: 0, x: {} });
   const labLimit = it => Math.round(ITEMS[it.id].charLimit * it.k);
+  const labTextures = it => [...new Set([...tasteOf(it.id).own].filter(t => !it.x[TEX_OPPOSITE[t]]).concat(Object.keys(it.x)))];
   function labHeat(it, char) {
     const top = Math.max(it.h, labLimit(it) + LAB.over);
     it.h = Math.max(0, Math.min(top, it.h + char));
   }
   // Puts the pot through a technique. Char from a flame or a set temperature is added with labHeat.
+  // Char, char limit and cleaning add up step by step. The same texture twice counts once, and a new one drives out its opposite.
   function labApply(pot, methodId) {
     const m = LAB_METHODS[methodId];
     pot.forEach((it, i) => {
-      it.w += m.widen || 0; it.k *= m.limitMult || 1; it.p *= m.pollMult ?? 1; it.a *= m.pollMult ?? 1;
+      it.k *= m.limitMult || 1; it.p *= m.pollMult ?? 1; it.a *= m.pollMult ?? 1;
       if (!i) it.a += m.pollAdd || 0;
       if (m.kind === 'instant') labHeat(it, m.charDelta || 0);
+      const taste = tasteOf(it.id), gives = m.tex === '?' ? [...taste.tex].filter(t => !it.x[t]).slice(0, 1) : [...m.tex];
+      for (const t of isSpice(it.id) ? [] : gives) {
+        delete it.x[TEX_OPPOSITE[t]];
+        it.x[t] = Math.max(it.x[t] || 0, (m.widen || LAB.tex) / gives.length);
+      }
     });
   }
-  // Edible points of one item: none outside its hidden range, more the closer to its best char.
-  function ediblePoints(it) {
-    const def = ITEMS[it.id], lo = Math.max(0, def.edibleRange[0] - it.w), hi = def.edibleRange[1] + it.w, h = Math.round(it.h);
+  // What the whole pot shares: flavours, strong smells, and what removes them. Burnt seasonings and removers no longer help.
+  function labAir(pot) {
+    const fresh = it => it.h <= ITEMS[it.id].edibleRange[1], removes = t => pot.some(it => fresh(it) && tasteOf(it.id).traits.includes(t)), flav = {};
+    for (const it of pot.filter(x => isSpice(x.id))) for (const f of tasteOf(it.id).flav) {
+      const size = LAB.spice + LAB.spiceTier * ITEMS[it.id].tier, was = flav[f] || { good: 0, bad: 0 };
+      flav[f] = { good: Math.max(was.good, fresh(it) ? size : 0), bad: Math.max(was.bad, size * LAB.wrong) };
+    }
+    const noSmell = removes('M'), noPoison = removes('P'), noNumb = removes('N'), having = t => [...new Set(pot.filter(it => tasteOf(it.id).traits.includes(t)).map(it => it.id))];
+    if (noNumb) delete flav.N;
+    return { flav, noSmell, noPoison, noNumb, smelly: noSmell ? [] : having('m'), numbing: noNumb ? [] : having('n').filter(id => !isSpice(id)) };
+  }
+  // The edible range of one item in this pot, with how many of its likes were met (`secret`: ones the codex keeps back) and how many clashed.
+  function labRange(it, air) {
+    const def = ITEMS[it.id], taste = tasteOf(it.id), known = knownTaste(it.id), out = { good: 0, secret: 0, bad: 0 };
+    let wide = 0;
+    const count = (likes, open, key, good, bad) => {
+      if (!likes.includes(key)) { wide -= bad; out.bad++; } else if (good) { wide += good; out.good++; if (!open.includes(key)) out.secret++; }
+    };
+    if (!isSpice(it.id)) {
+      const flav = { ...air.flav };
+      if (!flav.N && air.numbing.some(id => id !== it.id)) flav.N = { good: LAB.spice, bad: LAB.spice * LAB.wrong };
+      for (const [f, { good, bad }] of Object.entries(flav)) count(taste.flav, known.flav, f, good, bad);
+      for (const [t, size] of Object.entries(it.x)) if (!taste.own.includes(t)) count(taste.tex, known.tex, t, size, size * LAB.wrong);
+      if (air.smelly.some(id => id !== it.id)) { wide -= LAB.smell; out.bad++; }
+    }
+    const [lo, hi] = def.edibleRange, best = def.ediblePeak;
+    out.lo = Math.round(Math.max(0, Math.min(lo - wide, Math.max(lo, best - LAB.least))));
+    out.hi = Math.round(Math.max(Math.min(hi + wide, Math.max(hi, labLimit(it))), Math.min(hi, best + LAB.least)));
+    return out;
+  }
+  // Edible points of one item: none outside its range, more the closer to its best char.
+  function ediblePoints(it, air = labAir([it])) {
+    const def = ITEMS[it.id], { lo, hi } = labRange(it, air), h = Math.round(it.h);
     if (h < lo || h > hi) return 0;
     const half = Math.max(10, (hi - lo) / 2), ratio = Math.max(.25, 1 - Math.abs(h - def.ediblePeak) / (half * 1.4));
     return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : LAB.food) * ratio);
   }
-  // Each step brings out one item, as one main ingredient per step always did: the best ones count, as many as there were steps.
-  function evaluateDish(pot, steps) {
-    const points = pot.flatMap(it => Array(it.n).fill(ediblePoints(it))).sort((a, b) => b - a);
-    const edibleSum = points.slice(0, steps).reduce((a, p) => a + p, 0);
-    let pollSum = pot.reduce((sum, it, i) => sum + ITEMS[it.id].pollution * it.p * (LAB.aux * it.n + (i ? 0 : 1 - LAB.aux)) + it.a, 0);
-    if (pot.some((it, i) => i && it.id === 'black_garlic')) pollSum *= .88;
-    pollSum = Math.round(pollSum);
+  function labPollution(it, air) {
+    const { traits } = tasteOf(it.id);
+    return ITEMS[it.id].pollution * it.p * it.n * (air.noPoison && traits.includes('p') ? LAB.noPoison : 1) * (air.noSmell && traits.includes('m') ? LAB.noSmell : 1) + it.a;
+  }
+  // Every piece of food counts, however many steps there were. A pot of nothing but seasonings is judged by the seasonings.
+  function evaluateDish(pot) {
+    const air = labAir(pot), food = pot.some(it => !isSpice(it.id)) ? pot.filter(it => !isSpice(it.id)) : pot;
+    const pieces = food.reduce((n, it) => n + it.n, 0), edible = food.reduce((sum, it) => sum + ediblePoints(it, air) * it.n, 0) / (pieces || 1);
+    const pollution = Math.round(pot.reduce((sum, it) => sum + labPollution(it, air), 0)), fit = { good: 0, secret: 0, bad: 0 };
+    for (const it of food) { const r = labRange(it, air); for (const k in fit) fit[k] += r[k]; }
     const stars = v => Math.max(0, Math.min(5, Math.round(v)));
-    return { edibleSum, pollSum, edibleStars: stars(edibleSum / LAB.star), darkStars: stars(pollSum / LAB.dark) };
+    return { edible, pollution, fit, edibleStars: stars(edible / LAB.star), darkStars: stars(pollution / LAB.dark) };
   }
 
   // ---- Factory: the slow and certain way to the materials of the map. Three ways to get one:
@@ -1001,6 +1061,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
-    LAB, LAB_METHODS, isSpice, labItem, labLimit, labHeat, labApply, ediblePoints, evaluateDish
+    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);

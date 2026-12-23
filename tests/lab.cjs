@@ -5,39 +5,67 @@ const c = vm.createContext({ console }); c.window = c;
 for (const f of ['data', 'items-extra', 'recipes-ur']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c);
 const D = c.RIFT_DATA, food = (id, h = 0, more = {}) => ({ ...D.labItem(id), h, ...more }), best = id => food(id, D.ITEMS[id].ediblePeak);
 
-// The formula of v4 to v13.35, copied here so that it cannot drift.
-function v4(products) {
-  let edibleSum = 0, pollSum = 0;
-  for (const p of products) {
-    const def = D.ITEMS[p.baseId], widen = p.widen || 0, minC = Math.max(0, def.edibleRange[0] - widen), maxC = def.edibleRange[1] + widen;
-    if (p.char >= minC && p.char <= maxC) {
-      const half = Math.max(10, (maxC - minC) / 2), ratio = Math.max(0.25, 1 - Math.abs(p.char - def.ediblePeak) / (half * 1.4));
-      edibleSum += Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : 26) * ratio);
-    }
-    pollSum += Math.max(0, Math.round(p.pollution));
-  }
-  const s = v => Math.max(0, Math.min(5, Math.round(v)));
-  return [s(edibleSum / 22), s(pollSum / 28)];
+// Points of one item as in v4 to v13.35, copied here so that they cannot drift.
+function v4(def, char) {
+  const [minC, maxC] = def.edibleRange;
+  if (char < minC || char > maxC) return 0;
+  const half = Math.max(10, (maxC - minC) / 2), ratio = Math.max(0.25, 1 - Math.abs(char - def.ediblePeak) / (half * 1.4));
+  return Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : 26) * ratio);
 }
+// Left alone, every item keeps its own hidden range, best char and pollution.
+for (const [id, def] of Object.entries(D.ITEMS)) for (let h = 0; h <= def.charLimit + 40; h += 7) {
+  const now = D.evaluateDish([food(id, h)]);
+  assert.equal(now.edible, v4(def, h), `${id} at ${h}`); if (!'PM'.split('').some(t => D.tasteOf(id).traits.includes(t))) assert.equal(now.pollution, def.pollution, id);
+}
+// The taste table: complete, clean, and with 1 to 3 likes kept back by the codex.
+const OPP = { h: 's', s: 'h', d: 'w', w: 'd', r: 'g', g: 'r' }, likes = [];
 for (const [id, def] of Object.entries(D.ITEMS)) {
-  assert(D.ediblePoints(best(id)) >= 12, id + ' can be edible');
-  assert.equal(D.ediblePoints(food(id, def.edibleRange[1] + 1)), 0, id); if (def.edibleRange[0]) assert.equal(D.ediblePoints(food(id, def.edibleRange[0] - 1)), 0, id);
-  for (const w of [0, 25, 60]) for (let h = 0; h <= def.charLimit; h += 7) {
-    const now = D.evaluateDish([food(id, h, { w })], 1);
-    assert.deepEqual([now.edibleStars, now.darkStars], v4([{ baseId: id, char: h, widen: w, pollution: def.pollution }]), `${id} at ${h}`);
-  }
+  const t = D.TASTE[id], k = D.knownTaste(id), base = Math.min(def.tier, 5);
+  assert(t && t.flav, id + ' has a taste');
+  assert([...t.flav].every(f => D.FLAVORS[f]) && [...t.tex, ...t.own].every(x => D.TEXTURES[x]) && [...t.traits].every(x => D.TRAITS[x]), id);
+  for (const x of [t.flav, t.tex, t.own, t.traits]) assert.equal(new Set(x).size, x.length, id);
+  if (def.isSeasoning) { assert.equal(t.tex + t.own, '', id); assert.equal(k.hidden, 0); continue; }
+  assert(t.own.length, id + ' has a texture of its own');
+  assert([...t.tex].every(x => !t.own.includes(x) && !t.tex.includes(OPP[x])), id + ' can have all it likes');
+  assert(k.hidden >= 1 && k.hidden <= 3 && k.flav && k.tex, id); assert.equal(t.flav.length + t.tex.length - k.flav.length - k.tex.length, k.hidden, id);
+  (likes[base] ||= []).push(t.flav.length + t.tex.length);
 }
-// Building materials keep their narrow place in the design.
-assert.equal(D.ediblePoints(food('broken_glass', 962)), 12); assert.equal(D.ediblePoints(food('broken_glass', 940)), 0);
-assert(D.evaluateDish(['tough_leather', 'wet_mud', 'banana_leaf', 'broken_glass'].map(best), 4).edibleStars >= 2);
-// One item per step counts, as one main ingredient per step did. The others only add pollution, at 70%.
-const three = ['rust_potato', 'smog_onion', 'rad_turnip'].map(best);
-assert.equal(D.evaluateDish(three, 1).edibleSum, 26); assert.equal(D.evaluateDish(three, 3).edibleSum, 78);
-assert.equal(D.evaluateDish(three, 3).pollSum, Math.round(14 + .7 * (28 + 22)));
-// Steps add up: char, tolerance, char limit and cleaning.
+for (let i = 1; i < 6; i++) assert(Math.min(...likes[i]) > Math.max(...likes[i - 1]), 'better food has more suitable ways');
+assert.deepEqual({ ...D.tasteOf('titan_bone__up') }, { ...D.TASTE.titan_bone });
+for (const t of Object.keys(D.TEXTURES)) assert(Object.values(D.LAB_METHODS).some(m => m.tex.includes(t)), t);
+for (const [t, by] of [['p', 'P'], ['m', 'M'], ['n', 'N']]) for (const x of [t, by]) assert(Object.keys(D.ITEMS).some(id => D.tasteOf(id).traits.includes(x)), x);
+
+const size = (it, pot) => { const r = D.labRange(it, D.labAir(pot)); return r.hi - r.lo; }, wide = (it, ...rest) => size(it, [it, ...rest]);
+// Seasoning: the right flavour widens, a wrong one narrows, the same one twice counts once, a burnt one is no help.
+const beef = food('jerky_beef', 300), plain = wide(beef), hot = food('smoked_paprika'), sour = food('z_vinegar_rice');
+assert(wide(beef, hot) > plain); assert(wide(beef, sour) < plain); assert.equal(wide(beef, hot, food('smoked_paprika')), wide(beef, hot));
+assert.equal(wide(beef, food('smoked_paprika', 500)), plain);
+// Technique: a liked texture widens, a wrong one narrows, repeating it adds nothing, its opposite drives it out.
+const via = (id, ...ways) => { const it = food(id); for (const w of ways) D.labApply([it], w); return it; };
+assert(wide(via('jerky_beef', 'boil')) > plain); assert(wide(via('jerky_beef', 'grind')) < plain);
+assert.equal(wide(via('jerky_beef', 'boil', 'boil')), wide(via('jerky_beef', 'boil')));
+assert.deepEqual(D.labTextures(via('jerky_beef', 'boil')).join(''), 'sw'); assert.deepEqual(D.labTextures(via('jerky_beef', 'boil', 'smoke')).sort().join(''), 'dh');
+// However wrong, the best char itself still works; however right, never past the char limit.
+for (const [id, def] of Object.entries(D.ITEMS)) if (!def.isSeasoning) {
+  const it = best(id), all = ['S', 'W', 'B', 'H', 'T', 'O', 'N'], air = good => ({ ...D.labAir([it]), smelly: good ? [] : ['x'], flav: Object.fromEntries(all.filter(f => D.tasteOf(id).flav.includes(f) === good).map(f => [f, { good: 35, bad: 17 }])) });
+  assert(D.ediblePoints(it, air(false)) > 0, id); const r = D.labRange(it, air(true)); assert(r.hi <= Math.max(def.edibleRange[1], def.charLimit) && r.lo >= 0, id); assert.equal(r.good, D.tasteOf(id).flav.length);
+}
+// Edible stars are the mean of all food; seasonings are left out of the mean.
+const mean = (...pot) => D.evaluateDish(pot);
+assert.equal(mean(best('rust_potato'), best('p_rad_cabbage')).edible, 26); assert.equal(mean(best('rust_potato'), food('p_rad_cabbage', 999)).edible, 13);
+assert.equal(mean({ ...best('rust_potato'), n: 3 }, food('p_rad_cabbage', 999)).edible, 19.5); assert.equal(mean(best('rust_potato'), food('z_sesame_paste')).edible, 26);
+assert.equal(mean(best('rust_potato')).edibleStars, 4); assert.equal(mean(best('mutant_wagyu')).edibleStars, 5); assert.equal(mean(best('broken_glass')).edibleStars, 2);
+// Pollution is a plain sum, seasonings too. Only a remover takes some away.
+assert.equal(mean(food('rust_potato'), { ...food('p_rad_cabbage'), n: 2 }, food('z_sesame_paste')).pollution, 14 + 32 + 8);
+assert.equal(mean(food('s_puffer')).pollution, 78); assert.equal(mean(food('s_puffer'), food('z_tea_oil')).pollution, Math.round(78 * .4 + 2)); assert.equal(mean(food('s_puffer'), food('z_tea_oil', 600)).pollution, 80);
+assert.equal(mean(food('rotten_beef'), food('z_ginger_juice')).pollution, Math.round(62 * .6 + 10));
+// Smell narrows the others until it is removed; a numbing item makes the pot numbing until that is.
+assert(wide(beef, food('rotten_beef')) < plain); assert.equal(wide(beef, food('rotten_beef'), food('p_white_radish')), plain);
+assert(wide(beef, food('wire_octopus')) < plain); assert.equal(wide(beef, food('wire_octopus'), food('p_milk_shroom')), plain);
+// Steps add up: char, char limit and cleaning.
 const it = food('rotten_beef'); D.labApply([it], 'deep_pickle'); D.labApply([it], 'deep_pickle'); D.labHeat(it, 200);
-assert.deepEqual([it.h, it.w, it.p], [280, 80, .5625]); D.labApply([it], 'freeze'); assert.equal(it.h, 200); assert.equal(D.labLimit(it), 675);
+assert.deepEqual([it.h, it.p], [280, .5625]); D.labApply([it], 'freeze'); assert.equal(it.h, 200); assert.equal(D.labLimit(it), 675);
 // Tough first, tender later beats all at once.
-const cook = stages => { const pot = []; for (const [ids, heat] of stages) { pot.push(...ids.map(id => food(id))); D.labApply(pot, 'flame'); for (const x of pot) D.labHeat(x, heat); } return D.evaluateDish(pot, 2).edibleSum; };
+const cook = stages => { const pot = []; for (const [ids, heat] of stages) { pot.push(...ids.map(id => food(id))); D.labApply(pot, 'flame'); for (const x of pot) D.labHeat(x, heat); } return D.evaluateDish(pot).edible; };
 assert(cook([[['titan_bone'], 350], [['glacier_uni'], 80]]) > cook([[['titan_bone', 'glacier_uni'], 430], [[], 0]]));
 console.log('Hidden edible rules passed');
