@@ -4,14 +4,14 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
 const noop = () => {}; let now = 1.8e12;
 function boot() {
   const els = {}, db = {};
-  const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
+  const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, getBoundingClientRect: () => ({ top: 0 }), addEventListener: noop, appendChild: noop };
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, get };
@@ -50,7 +50,45 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { jerky_beef: 1 } }]; s.menu = { 1: { active: true, price: 9 } }; assert(g.needs('monster_loin').block); s.dishes = [];
   // Several batches in one go: grey and cyan only, the same feed and time per batch.
   s.vault = { mutant_rat: 20, monster_loin: 5 }; g.work(1, 'rotten_beef', 10); assert.equal(s.vault.mutant_rat, 10); assert.equal(s.farm[1].end - now, 25 * 60000);
-  now += 26 * 60000; g.work(1, 'collect'); assert.equal(s.vault.rotten_beef, 60); g.work(1, 'monster_loin', 10); assert.equal(s.farm[1].end, 0, 'blue is planted one batch at a time');
+  now += 26 * 60000; g.work(1, 'collect'); assert.equal(s.vault.rotten_beef, 60); 
+  // The factory level opens better tiers, and every batch of them takes its own sample (or its own parents).
+  const tried = (id, times) => { s.farm[1] = { id: 'blue_corn', end: 0 }; g.work(1, id, times); return s.farm[1].end > 0; };
+  const one = { 0: 'rotten_beef', 1: 'jerky_beef', 2: 'monster_loin', 3: 'pure_wagyu', 4: 'ember_heart', 5: 'rift_steak' }, open = { 1: -1, 2: 1, 3: 2, 4: 3, 5: 5 };
+  for (const [lv, top] of Object.entries(open)) for (const [tier, id] of Object.entries(one)) {
+    s.farmLv = Number(lv); s.vault = { mutant_rat: 500, [id]: 50 }; s.discoveredItems.push(id); assert.equal(it(id).tier, Number(tier));
+    assert.equal(tried(id, 10), tier <= top, `ten batches of tier ${tier} at Lv.${lv}`);
+    if (tier <= top) assert.equal(s.vault[id], D.growPlan(id).seed ? 40 : 50);
+  }
+  s.vault = { mutant_rat: 500, pure_wagyu: 4 }; assert.match(g.needs('pure_wagyu', 5).block, /样本不够，需要 5 份/); assert(!tried('pure_wagyu', 5)); assert(tried('pure_wagyu', 1)); assert.equal(s.vault.pure_wagyu, 3);
+  s.vault = { mutant_rat: 500, jerky_beef: 15 }; assert.deepEqual(J(g.needs('monster_loin', 5).parents), { jerky_beef: 15 }); assert(g.needs('monster_loin', 10).block);
+  s.vault = { mutant_rat: 500, pure_wagyu: 6 }; s.farm = [{ id: 'blue_corn', end: 0 }]; g.open('pure_wagyu', 99); assert.equal(g.sheet().times, 5, 'an order picks no more batches than there are samples for'); assert.match(g.get('farmActions').innerHTML, /样本 ×5/, 'the picked row shows the whole price');
+}
+
+// The diner's order can be sorted by what is missing most, by dish and by rarity.
+{ const g = boot(), s = g.state, get = g.get; g.mode('farm'); const dish = (id, name, materials) => ({ id, name, steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials });
+  s.dishes = [dish(1, '甲', { rotten_beef: 1, pure_wagyu: 1 }), dish(2, '乙', { rotten_beef: 1, monster_loin: 1 }), dish(3, '丙', { neon_eel: 1 })]; s.menu = { 1: { active: true, price: 9 }, 2: { active: true, price: 9 } }; s.vault = {};
+  s.farmOrder = { need: { pure_wagyu: 2, rotten_beef: 9, monster_loin: 5, neon_eel: 30, blue_corn: 40 }, got: { blue_corn: 40 } };
+  g.rest(); const rows = () => [...get('farmActions').innerHTML.matchAll(/🍳 ([^<]+)<|order-row[^>]*><b>\S+ ([^<]+)</g)].map(m => m[1] || m[2]), n = id => it(id).name;
+  assert.deepEqual(rows(), ['neon_eel', 'rotten_beef', 'monster_loin', 'pure_wagyu', 'blue_corn'].map(n));
+  get('orderSort-tier').onclick(); assert.deepEqual(rows(), ['pure_wagyu', 'monster_loin', 'neon_eel', 'rotten_beef', 'blue_corn'].map(n), 'what has arrived stays last');
+  get('orderSort-dish').onclick(); assert.deepEqual(rows(), ['乙', n('rotten_beef'), n('monster_loin'), '甲', n('rotten_beef'), n('pure_wagyu'), '已不在菜单上', n('neon_eel'), n('blue_corn')]);
+  assert.match(get('farmActions').innerHTML, /2 道菜共用/);
+  s.farm = [{ id: 'blue_corn', end: 0 }]; s.farmLv = 2; s.vault = { mutant_rat: 90 }; s.discoveredItems.push('rotten_beef'); get('order-1-rotten_beef').onclick(); assert.deepEqual(J(g.sheet()), { at: 0, pick: 'rotten_beef', times: 5 }, 'the second mention of a shared food works too');
+  s.farmOrder = null; g.rest(); assert(!get('farmActions').innerHTML.includes('orderSort-'), 'nothing to sort without an order');
+}
+
+// A food name on a swap order leads to a free plot with that food picked, enough batches for what is missing, and the reason when it cannot start.
+{ const g = boot(), s = g.state, get = g.get; g.mode('farm'); s.farmLv = 2; s.dishes = []; s.discoveredItems = ['rotten_beef'];
+  s.vault = { rotten_beef: 2, mutant_rat: 50 }; s.farm = [{ id: 'blue_corn', end: now + 1e6 }, { id: 'blue_corn', end: 0, auto: true }, { id: 'blue_corn', end: 0 }];
+  s.swaps.list = [{ ask: { rotten_beef: 14, monster_loin: 3 }, get: { scrap_wire: 5 } }, { ask: { rotten_beef: 1 }, get: { scrap_wire: 5 }, done: true }];
+  g.orders(); const html = get('farmActions').innerHTML; assert.match(html, /<button id="ask-0-rotten_beef"/); assert(!html.includes('ask-1-'), 'a finished order has no way to the plots');
+  get('ask-0-rotten_beef').onclick(); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'rotten_beef', times: 5 }, 'past the busy and the robot plot; 12 missing takes 5 batches of 6');
+  get('farmGo').onclick(); assert.equal(s.farm[2].id, 'rotten_beef'); assert(s.farm[2].end > now); assert.equal(s.vault.mutant_rat, 45);
+  g.orders(); get('ask-0-monster_loin').onclick(); assert.equal(g.sheet().at, 'orders', 'no free plot: the orders stay open'); assert.match(get('toast').textContent, /没有空地/);
+  s.farm[2] = { id: 'blue_corn', end: 0 }; get('ask-0-monster_loin').onclick(); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'monster_loin', times: 1 });
+  assert.match(get('farmActions').innerHTML, /id="farmGo" disabled>缺种源/); get('farmGo').onclick(); assert.equal(s.farm[2].end, 0, 'nothing starts without a starter');
+  s.farmLv = 4; s.vault = {}; g.open('pure_wagyu', 1); assert.match(get('toast').textContent, /加工坊/); s.farmHalls = 1; g.open('pure_wagyu', 1); assert.equal(g.sheet().at, 'm0', 'no sample yet: to the workshop');
+  s.vault = { pure_wagyu: 1 }; g.open('pure_wagyu', 2); assert.equal(g.sheet().at, 2); assert.match(get('farmActions').innerHTML, /disabled>养料不够/);
 }
 
 // The diner's order: what an hour of lost orders was short of. Nothing is paid, unfinished ones are withdrawn.

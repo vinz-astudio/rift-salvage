@@ -33,6 +33,10 @@ assert.equal(g.get('awayCard').hidden, false); assert(g.get('awayText').innerHTM
 g.tick(1); const file = g.saved(); now += 3600e3; const again = boot(file);
 assert(again.state.gold > file.gold + full, 'closed for an hour: ' + (again.state.gold - file.gold)); assert(again.get('awayText').innerHTML.includes('1 小时 0 分')); assert.equal(again.state.energy, 12);
 assert.equal(boot(again.saved()).state.gold, again.state.gold, 'opening twice pays once');
+// The report is a card, not mail: nothing is stored, and copies from older saves go. Other mail stays.
+assert(!again.saved().social?.mail?.length, 'no mail about the time away');
+const mailed = { ...again.saved(), social: { mail: [{ tab: 'game', title: '🌙 离店营业结算' }, { tab: 'game', title: '🌙 Offline Diner Summary' }, { tab: 'game', title: '💡 领悟了菜谱' }, { tab: 'official', title: '🌙 夜间维护' }] } };
+assert.equal(boot(mailed).state.social.mail.map(m => m.title).join(), '💡 领悟了菜谱,🌙 夜间维护');
 // Never more than the limit, and quick even then.
 const base = again.saved(), earn = h => { now = base.seenAt + h * 3600e3; const t = performance.now(), x = boot(base); return [x.state.gold - base.gold, performance.now() - t]; };
 const [four] = earn(4), [week, ms] = earn(168); assert(Math.abs(week / four - 1) < .15, 'limit: ' + four + ' / ' + week); assert(ms < 4000, 'catch-up took ' + ms);

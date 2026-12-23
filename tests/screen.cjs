@@ -22,4 +22,17 @@ const css = fs.readFileSync('styles.css', 'utf8');
 assert.equal(css.split('height: var(--app-h, 100%)').length, 3);
 assert(/html\.fill body, html\.fill \.app \{ position: absolute;/.test(css) && css.indexOf('html.fill body') > css.indexOf('html, body {'));
 assert(css.indexOf('html.fill body, html.fill .app') < css.length);
+// A phone on its side turns the page back. Upright phones, open keyboards, tablets and computers do not.
+const from = src.indexOf('  function phoneTurn()'), side = src.slice(from, src.indexOf('  // The browser reports fingers', from));
+const turned = ({ w, h, angle, old = true, touch = true, sw = 390, sh = 844 }) => { const window = { matchMedia: () => ({ matches: touch }), orientation: old ? angle : undefined };
+  return vm.runInNewContext(side + 'phoneTurn()', { window, screen: { width: sw, height: sh, orientation: old ? undefined : { angle } }, innerWidth: w, innerHeight: h }); };
+assert.deepEqual([90, -90].map(angle => turned({ w: 844, h: 390, angle })), [90, -90]);
+assert.deepEqual([90, 270].map(angle => turned({ w: 844, h: 390, angle, old: false })), [90, -90]);
+assert.equal(turned({ w: 390, h: 844, angle: 0 }), 0);
+assert.equal(turned({ w: 390, h: 330, angle: 0 }), 0, 'keyboard open');
+assert.equal(turned({ w: 390, h: 844, angle: 90 }), 0, 'the angle came before the size');
+assert.equal(turned({ w: 1180, h: 820, angle: 90, sw: 820, sh: 1180 }), 0, 'tablet');
+assert.equal(turned({ w: 900, h: 400, angle: 90, touch: false, sw: 1366, sh: 768 }), 0, 'computer');
+const plain = css.replace(/\/\*[^]*?\*\//g, '').split('\n').filter(l => !/^html\.turned|^  --vw:/.test(l)).join('\n');
+assert.deepEqual(plain.match(/[^\s:(,]*\d(dvh|vh|vw)\b/g), null, 'sizes use var(--vw), var(--vh) or var(--dvh), or a turned phone gets them wrong');
 console.log('Screen passed');

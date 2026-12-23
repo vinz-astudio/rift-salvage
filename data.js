@@ -507,7 +507,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
   // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
   const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.25 };
-  const POISON_REP = 30;
+  const POISON_REP = 10;
+  // Unhappy guests cost one reputation each: at most 1 per minute, 1 more for every 500 reputation, 10 at most.
+  // They never push a diner below the 20 it starts with. Poison is not limited.
+  const FAME_LOSS = { floor: 20, perMinute: rep => Math.min(10, 1 + Math.floor((rep || 0) / 500)) };
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
   const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
@@ -593,7 +596,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const TALL = ['f_jukebox', 'f_water_fountain', 'f_fridge_display', 'f_aquarium', 'f_trophy_shelf', 'f_neon_sign', 'f_holo_menu', 'f_carpet_rug'];
   const costTier = gold => gold < 100 ? 0 : gold < 250 ? 1 : gold < 500 ? 2 : 3;
   const SUPPLIES = {
-    energy: { name: _t('能量罐'), ico: '🔋', tier: 1, desc: _t('使用：能源 +5。') },
+    energy: { name: _t('能量罐'), ico: '🔋', tier: 1, desc: _t('使用：传送能量 +5。') },
     booster: { name: _t('信号增幅器'), ico: '📡', tier: 2, desc: _t('使用：接下来 3 次扫描，最高品质的机会加大。') }
   };
   function goodsDef(id) {
@@ -670,14 +673,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (let i = 1; i < minT; i++) w[i] = 0;
     let r = Math.random() * w.reduce((s, v) => s + v, 0), tier = 1;
     while (tier < 5 && r >= w[tier]) { r -= w[tier]; tier++; }
-    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };   // multi: chance that a whole skill slot goes off
     for (const k of Object.keys(out)) {
       if (!base[k]) continue;
       if (k === 'dmg' || k === 'petDmg') out[k] = Math.max(1, Math.round(base[k] * (0.85 + tier * 0.25)));
       else if (k === 'guard' || k === 'lives') out[k] = base[k];
       else out[k] = Number((base[k] * (0.85 + tier * 0.25)).toFixed(2));
     }
-    const pool = ['dmg', 'arc', 'crit', 'guard', 'lives', 'comboDmg', 'petDmg'];
+    const pool = ['dmg', 'arc', 'crit', 'guard', 'lives', 'comboDmg', 'petDmg', 'multi'];
     const affixCount = 1 + Math.min(2, Math.floor((tier + 1) / 2));
     for (let i = 0; i < affixCount; i++) {
       const k = pool[Math.floor(Math.random() * pool.length)];
@@ -687,6 +690,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else if (k === 'guard') out.guard += (tier >= 3 && Math.random() < 0.5 ? 2 : 1);
       else if (k === 'lives') { if (tier >= 4) out.lives += 1; else out.dmg += Math.max(1, tier); }
       else if (k === 'comboDmg') out.comboDmg = Number((out.comboDmg + (0.01 + Math.random() * 0.01) * Math.min(3, tier)).toFixed(2));
+      else if (k === 'multi') out.multi = Number((out.multi + (0.01 + Math.random() * 0.008) * tier).toFixed(2));
       else if (k === 'petDmg') out.petDmg += Math.round((1 + Math.random() * 1.5) * tier);
     }
     const prefs = EQUIP_PREFIXES[tier] || EQUIP_PREFIXES[1];
@@ -697,7 +701,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
   function calcEquipStats(equipMap = {}, gearFallback = {}, equipBag = []) {
-    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
     equipMap = equipMap || {}; gearFallback = gearFallback || {};
     const bag = Array.isArray(equipBag) ? equipBag : [];
     const resolve = id => !id ? null : (EQUIP_ITEMS[id] || bag.find(x => x && x.uid === id) || null);
@@ -837,8 +841,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { speed: .5, cost: { j_glass_tube: 24, old_battery: 14, j_crystal_dish: 8 } }
     ],
     scrap: 'p_rotten_leaf', scrapEvery: 3,
-    // One planting may hold several batches of grey or cyan food: more feed and time, one harvest.
-    bulk: { sizes: [1, 5, 10], maxTier: 1, lv: 2 },
+    // One planting may hold several batches: more samples, feed and time, one harvest.
+    // upTo: the best tier that may be planted this way, by factory level (-1: none yet).
+    bulk: { sizes: [1, 5, 10], upTo: [-1, 1, 2, 3, 5] },
     // New halls, built in this order. A hall holds four plots or two workshop machines.
     plots: 6, hallPlots: 4, hallMakers: 2,
     halls: [
@@ -849,7 +854,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { kind: 'grow', lv: 5, gold: 100000, cost: { j_glass_tube: 10, j_crystal_dish: 2 } }
     ],
     // Robots harvest and plant grey and cyan food on their own. They rest once `enough` pieces are in stock.
-    helper: { plots: 2, enough: 200, lv: 2, hire: [
+    helper: { maxTier: 1, plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 20000, cost: { j_circuit_board: 5, old_battery: 3 } }, { gold: 50000, cost: { j_spark_plug: 8, old_battery: 6 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
@@ -954,7 +959,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL, AUTO_BUY,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, thriftChance, COUNTER_BACK, cashierTile,
+    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
     FARM, FARM_RECIPES, growPlan, makePlan,

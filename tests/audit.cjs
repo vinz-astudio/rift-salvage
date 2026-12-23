@@ -28,6 +28,17 @@ function boot(save) {
   const y = boot(file); assert.equal(y.s.dishes[0].id, id, 'an old save gets its dish back'); assert.equal(y.s.menu[id].active, false); assert(y.s.events[0].includes(y.s.dishes[0].name));
   const z = boot({ ...file, dishes: y.s.dishes, menu: { [id]: { active: true, price: 9 } }, events: [] }); assert.equal(z.s.dishes.length, 1); assert.equal(z.s.menu[id].price, 9); assert.equal(z.s.events.length, 0); }
 
+// Two energies: departure energy comes back with time, teleport energy only from a can or by returning.
+{ const x = boot(), { g, s } = x; x.click('btnDepartCruise'); assert.equal(s.energy, 9); assert.equal(s.teleEnergy, 12);
+  for (let n = 0; n < 3; n++) { g.addLoot('rotten_beef', 1); x.click('btnTeleBox'); }
+  assert.equal(s.teleEnergy, 0); assert.equal(s.energy, 9, 'teleporting leaves departure energy alone');
+  g.addLoot('rotten_beef', 1); const had = s.vault.rotten_beef; x.click('btnTeleBox'); assert.equal(s.vault.rotten_beef, had, 'no energy, no teleport');
+  const file = x.saved(), y = boot({ ...file, energy: 0 });
+  y.jump(3600); assert.equal(y.s.energy, 12, 'an hour fills departure energy'); assert.equal(y.s.teleEnergy, 0, 'and not teleport energy');
+  y.click('confirmReturnCruise'); assert.equal(y.s.teleEnergy, 12, 'returning fills it');
+  const { teleEnergy, ...old } = file; assert.equal(boot(old).s.teleEnergy, 12, 'an older save starts full');
+  assert.equal(boot({ ...file, teleEnergy: 99 }).s.teleEnergy, 12); }
+
 // Going home during an attack ends the attack. Supplies stay in the box, the rest is lost as announced.
 { const x = boot(), { g, s } = x; s.energy = 12; x.click('btnDepartCruise'); s.ambush = { level: 1, enemy: 0, elite: false }; g.showAmbush();
   g.addLoot('sup:energy', 1); x.click('btnReturnCruise'); assert.equal(s.cruiseActive, false, 'supplies alone need no warning');

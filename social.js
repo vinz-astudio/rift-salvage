@@ -138,7 +138,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (mailTab && $('socialModal').classList.contains('open') && view === 'mail') renderMail();
     return m;
   }
-  function note(title, text) { addMail('game', 'notice', title, text); G.save(); }
   function openMail(id) { const m = S().mail.find(x => x.id === id); if (m) m.read = true; }
   function removeMail(id) {
     const s = S(), m = s.mail.find(x => x.id === id);
@@ -545,7 +544,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   paintBadges(); paintDock();
 
   window.RIFT_SOCIAL = {
-    card, note, leave,
+    card, leave,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
       requestFriend, answer, enter, stroll, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
   };

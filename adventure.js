@@ -75,46 +75,88 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // ---- Skills. Each comes from a kitchen tool or tactical mastery. The player picks what sets it off; harder triggers hit harder.
+  // tag: the short word on the battle chip.
   const TRIGGERS = {
-    combo3: { name: _t('连续按中 3 次'), need: 3, power: 1 }, combo5: { name: _t('连续按中 5 次'), need: 5, power: 2 },
-    sharp2: { name: _t('连续精准 2 次'), need: 2, power: 1.6, sharp: true }, sharp3: { name: _t('连续精准 3 次'), need: 3, power: 2.7, sharp: true },
-    alt3: { name: _t('交替左右 3 次'), need: 3, power: 1.5, alt: true }, crit2: { name: _t('累计暴击 2 次'), need: 2, power: 2.0, crit: true },
-    charge100: { name: _t('环内蓄力满槽'), need: 100, power: 2.4, charge: true }
+    combo3: { name: _t('连续按中 3 次'), tag: _t('连中'), need: 3, power: 1 }, combo5: { name: _t('连续按中 5 次'), tag: _t('连中'), need: 5, power: 2 },
+    sharp2: { name: _t('连续精准 2 次'), tag: _t('精准'), need: 2, power: 1.6, sharp: true }, sharp3: { name: _t('连续精准 3 次'), tag: _t('精准'), need: 3, power: 2.7, sharp: true },
+    alt3: { name: _t('交替左右 3 次'), tag: _t('交替'), need: 3, power: 1.5, alt: true }, crit2: { name: _t('累计暴击 2 次'), tag: _t('暴击'), need: 2, power: 1.6, crit: true },
+    charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 2.4, charge: true },
+    side4: { name: _t('连续按对方位 4 次'), tag: _t('方位'), need: 4, power: 1.7, side: true }, react1: { name: _t('引发一次属性反应'), tag: _t('连锁'), need: 1, power: 1.4, react: true },
+    miss1: { name: _t('每次失误时'), tag: _t('失误'), need: 1, power: 1.5, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 2.4, low: true },
+    start1: { name: _t('开场第一次按中（每场一次）'), tag: _t('开场'), need: 1, power: 3.2, start: true }
   };
+  // ---- Tastes. Many skills leave one on the foe. A different one on top uses both up in a reaction, so the pair and the order matter.
+  const ELEMENTS = { heat: { name: _t('热'), ico: '🔥' }, cold: { name: _t('冷'), ico: '❄️' }, oil: { name: _t('油'), ico: '🛢️' }, shock: { name: _t('电'), ico: '⚡' } };
+  // p: power of the skill that set it off. x: 2 after a flash freeze, else 1. Keys hold the two tastes in alphabetical order.
+  const REACTIONS = {
+    'heat+oil': { name: _t('爆燃'), text: _t('造成 24 伤害，每连中 1 次再加 2'), go: (b, p, x) => b.hurt((24 + 2 * Math.min(20, b.combo)) * p * x) },
+    'cold+heat': { name: _t('热胀冷缩'), text: _t('接下来 4 次命中敌人受伤 +30%'), go: (b, p, x) => { b.vuln = Math.max(b.vuln, 4 * x); } },
+    'heat+shock': { name: _t('过载'), text: _t('接下来 3 次命中必暴击'), go: (b, p, x) => { b.zap = Math.max(b.zap, 3 * x); } },
+    'cold+oil': { name: _t('凝脂'), text: _t('接下来 5 次，指针慢三成半，按中范围加宽四成'), go: (b, p, x) => { b.slow = Math.max(b.slow, 5 * x); b.wide = Math.max(b.wide, 5 * x); } },
+    'oil+shock': { name: _t('电炸'), text: _t('造成 16 伤害，蓄力 +12%'), go: (b, p, x) => { b.hurt(16 * p * x); b.fill(12 * x); } },
+    'cold+shock': { name: _t('超导'), text: _t('每一格的触发进度 +1'), go: (b, p, x) => b.prep(x) }
+  };
+  const DARK = [                                                          // what a dark dish can turn out to be
+    (b, p) => b.hurt(44 * p), (b, p) => { b.heal(times(p)); b.guard = Math.max(b.guard, times(p)); },
+    (b, p) => { b.slow = Math.max(b.slow, turns(p)); b.wide = Math.max(b.wide, turns(p)); }, (b, p) => { b.hurt(14 * p); b.fill(15 * p); }
+  ];
   const turns = p => Math.round(3 * p), times = p => Math.max(1, Math.round(p));
   const SKILLS = {
-    torch: { name: _t('火把猛击'), ico: '🔥', text: p => _t`造成 ${Math.round(20 * p)} 伤害`, go: (b, p) => b.hurt(20 * p) },
+    torch: { name: _t('火把猛击'), ico: '🔥', el: 'heat', text: p => _t`造成 ${Math.round(20 * p)} 伤害`, go: (b, p) => b.hurt(20 * p) },
     hands: { name: _t('掌心回气'), ico: '🧤', text: p => _t`恢复 ${times(p)} 颗心，满心时改为 ${Math.round(12 * p)} 伤害`, go: (b, p) => b.lives < b.maxLives ? b.heal(times(p)) : b.hurt(12 * p) },
     iron_plate: { name: _t('铁板挡击'), ico: '🛡️', text: p => _t`接下来 ${times(p)} 次失误不掉心`, go: (b, p) => { b.guard = Math.max(b.guard, times(p)); } },
-    boil_pot: { name: _t('热汤泼洒'), ico: '🍲', text: p => _t`接下来 ${turns(p)} 次按中各加 9 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
+    boil_pot: { name: _t('热汤泼洒'), ico: '🍲', el: 'heat', text: p => _t`接下来 ${turns(p)} 次按中各加 9 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
     mortar: { name: _t('研磨破绽'), ico: '🪨', text: p => _t`接下来 ${turns(p)} 次按中，精准范围变大`, go: (b, p) => { b.open = Math.max(b.open, turns(p)); } },
     smoker: { name: _t('烟雾扰敌'), ico: '💨', text: p => _t`接下来 ${turns(p)} 次，按中范围加宽四成`, go: (b, p) => { b.wide = Math.max(b.wide, turns(p)); } },
-    freezer: { name: _t('冰霜减速'), ico: '❄️', text: p => _t`接下来 ${turns(p)} 次，指针慢三成半`, go: (b, p) => { b.slow = Math.max(b.slow, turns(p)); } },
-    fry_drum: { name: _t('滚油爆发'), ico: '🛢️', text: p => _t`造成 ${Math.round(16 * p)} 伤害，敌人过半血时加倍`, go: (b, p) => b.hurt(16 * p * (b.hp > b.max / 2 ? 2 : 1)) },
-    microwave: { name: _t('脉冲连击'), ico: '📡', text: p => _t`造成 ${Math.round(12 * p)} 伤害，每连中 1 次再加 3`, go: (b, p) => b.hurt(12 * p + 3 * b.combo) },
+    freezer: { name: _t('冰霜减速'), ico: '❄️', el: 'cold', text: p => _t`接下来 ${turns(p)} 次，指针慢三成半`, go: (b, p) => { b.slow = Math.max(b.slow, turns(p)); } },
+    fry_drum: { name: _t('滚油爆发'), ico: '🛢️', el: 'oil', text: p => _t`造成 ${Math.round(16 * p)} 伤害，敌人过半血时加倍`, go: (b, p) => b.hurt(16 * p * (b.hp > b.max / 2 ? 2 : 1)) },
+    microwave: { name: _t('脉冲连击'), ico: '📡', el: 'shock', text: p => _t`造成 ${Math.round(12 * p)} 伤害，每连中 1 次再加 3（最多算 20 次）`, go: (b, p) => b.hurt(12 * p + 3 * Math.min(20, b.combo)) },
     quantum: { name: _t('裂隙斩'), ico: '⚛️', text: p => _t`造成 ${Math.round(34 * p)} 伤害`, go: (b, p) => b.hurt(34 * p) },
-    overcharge: { name: _t('蓄能必爆'), ico: '⚡', text: p => _t`接下来 ${times(p)} 次命中必暴击，且附带 4×连击伤害`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
+    overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: p => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 3 伤害（最多算 10 次）`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
     vamp_feast: { name: _t('嗜血盛宴'), ico: '🩸', text: p => _t`造成 ${Math.round(18 * p)} 伤害，4 连击以上时额外回 1 心`, go: (b, p) => { b.hurt(18 * p); if (b.combo >= 4 && b.lives < b.maxLives) b.heal(1); } },
     counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: p => _t`接下来 ${times(p)} 次失误免伤并反击 ${Math.round(25 * p)} 伤害`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); b.parryDmg = Math.max(b.parryDmg || 0, Math.round(25 * p)); } },
-    fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +55%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
-    armor_break: { name: _t('破甲重击'), ico: '💥', text: p => _t`造成 ${Math.round(18 * p)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +45%`, go: (b, p) => { b.hurt(18 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
-    combo_lock: { name: _t('磁力锁连'), ico: '🧲', text: p => _t`接下来 ${times(p)} 次失误不断连击，并加宽下一次判定`, go: (b, p) => { b.lock = Math.max(b.lock, times(p)); } }
+    fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +40%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
+    armor_break: { name: _t('破甲重击'), ico: '💥', text: p => _t`造成 ${Math.round(18 * p)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +30%`, go: (b, p) => { b.hurt(18 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
+    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: p => _t`接下来 ${times(p)} 次失误不断连击，并加宽下一次判定`, go: (b, p) => { b.lock = Math.max(b.lock, times(p)); } },
+    oven: { name: _t('淋油烘烤'), ico: '♨️', el: 'oil', text: p => _t`造成 ${Math.round(18 * p)} 伤害，蓄力 +${Math.round(5 * p)}%`, go: (b, p) => { b.hurt(18 * p); b.fill(5 * p); } },
+    kiln: { name: _t('窑变重压'), ico: '🧱', el: 'heat', text: p => _t`造成 ${Math.round(20 * p)} 伤害，敌人身上有冷、油或电时加倍`, go: (b, p) => b.hurt(20 * p * (b.mark && b.mark !== 'heat' ? 2 : 1)) },
+    solar: { name: _t('聚光终结'), ico: '☀️', el: 'heat', text: p => _t`造成 ${Math.round(26 * p)} 伤害，敌人血量低于三成半时变 2.5 倍`, go: (b, p) => b.hurt(26 * p * (b.hp < b.max * .35 ? 2.5 : 1)) },
+    jar: { name: _t('盐壳护体'), ico: '🏺', text: p => _t`格挡 +1（最多补到 2），每层格挡造成 ${Math.round(9 * p)} 伤害`, go: (b, p) => { b.guard = Math.max(b.guard, Math.min(2, b.guard + 1)); b.hurt(9 * p * Math.min(5, b.guard)); } },
+    steamer: { name: _t('层层蒸汤'), ico: '🥟', text: p => _t`接下来 3 次按中各加 ${Math.round(6 * p)} 伤害，中途不失误就恢复 ${times(p)} 颗心并得 1 次格挡`, go: (b, p) => { b.steam = 3; b.steamDmg = 6 * p; b.steamHeal = times(p); } },
+    last_bite: { name: _t('最后一口'), ico: '🍙', text: p => _t`每场一次：致命失误时改为回到 2 颗心，并造成 ${Math.round(60 * p)} 伤害。用过后改为 ${Math.round(16 * p)} 伤害`, go: (b, p) => { if (b.saved) b.hurt(16 * p); else b.last = Math.max(b.last, Math.round(60 * p)); } },
+    cryo: { name: _t('速冻锁鲜'), ico: '🧊', el: 'cold', text: p => _t`造成 ${Math.round(14 * p)} 伤害，下一次属性反应效果加倍`, go: (b, p) => { b.hurt(14 * p); b.boost = 1; } },
+    sousvide: { name: _t('慢煮入味'), ico: '🌡️', text: p => _t`接下来 ${turns(p)} 次按中，把四成伤害另外存进锅里，煮好或再次发动时一起放出`, go: (b, p) => { b.serve(); b.stew = turns(p); } },
+    centrifuge: { name: _t('离心回响'), ico: '🧬', text: p => _t`把上一个发动的技能再放一次，威力 ${Math.round(80 * p)}%`, go: (b, p) => { const was = b.prior; if (!was) return b.hurt(16 * p); b.cast(was.id, was.p * .8 * p); b.prior = was; } },
+    dark_dish: { name: _t('黑暗料理'), ico: '☠️', el: b => Object.keys(ELEMENTS)[Math.floor(b.rng() * 4)], text: p => _t`随机一种：${Math.round(44 * p)} 伤害、回心加格挡、减速加宽、伤害加蓄力。属性也随机`, go: (b, p) => DARK[Math.floor(b.rng() * DARK.length)](b, p) },
+    prep: { name: _t('提前备料'), ico: '🔪', text: p => _t`其他格的触发进度 +${times(p)}，蓄力 +${Math.round(8 * p)}%`, go: (b, p, self) => { b.prep(times(p), self); b.fill(8 * p); } },
+    feast: { name: _t('满汉全席'), ico: '🍱', text: p => _t`随机 3 个其他出战技能各发动一次，威力 ${Math.round(50 * p)}%`, go: (b, p) => { const pool = b.skills.flatMap(s => s.ids).filter(k => !COPIES.includes(k.id)); for (let i = 0; i < 3 && pool.length && b.hp > 0; i++) { const [k] = pool.splice(Math.floor(b.rng() * pool.length), 1); b.cast(k.id, .5 * p * rankPower(k.rank)); } } }
   };
-  // ---- Skill tree. Four branches; a skill opens when the one above it is learned and its kitchen tool (if any) is owned.
+  const COPIES = ['centrifuge', 'feast', 'prep'];                          // these work on other skills and are never copied themselves
+  // ---- Skill tree. Four branches, each with two lanes below its first skill; a skill opens when the one above it is learned and its kitchen tool (if any) is owned.
   // Each rank costs as many points as its row; ranks 2 and 3 add a quarter of the power each. Points come from map battles won.
   const TREE = {
     torch: { col: 0, row: 1 }, boil_pot: { col: 0, row: 2, from: 'torch' }, fry_drum: { col: 0, row: 3, from: 'boil_pot' }, overcharge: { col: 0, row: 4, from: 'fry_drum' },
     hands: { col: 1, row: 1 }, iron_plate: { col: 1, row: 2, from: 'hands' }, microwave: { col: 1, row: 3, from: 'iron_plate' }, quantum: { col: 1, row: 4, from: 'microwave' },
     smoker: { col: 2, row: 1 }, mortar: { col: 2, row: 2, from: 'smoker' }, freezer: { col: 2, row: 3, from: 'mortar' }, vamp_feast: { col: 2, row: 4, from: 'freezer' },
-    counter_parry: { col: 3, row: 1 }, fever_beat: { col: 3, row: 2, from: 'counter_parry' }, armor_break: { col: 3, row: 3, from: 'fever_beat' }, combo_lock: { col: 3, row: 4, from: 'armor_break' }
+    counter_parry: { col: 3, row: 1 }, fever_beat: { col: 3, row: 2, from: 'counter_parry' }, armor_break: { col: 3, row: 3, from: 'fever_beat' }, combo_lock: { col: 3, row: 4, from: 'armor_break' },
+    oven: { col: 0, row: 2, lane: 1, from: 'torch' }, kiln: { col: 0, row: 3, lane: 1, from: 'oven' }, solar: { col: 0, row: 4, lane: 1, from: 'kiln' },
+    jar: { col: 1, row: 2, lane: 1, from: 'hands' }, steamer: { col: 1, row: 3, lane: 1, from: 'jar' }, last_bite: { col: 1, row: 4, lane: 1, from: 'steamer' },
+    cryo: { col: 2, row: 2, lane: 1, from: 'smoker' }, sousvide: { col: 2, row: 3, lane: 1, from: 'cryo' }, centrifuge: { col: 2, row: 4, lane: 1, from: 'sousvide' },
+    dark_dish: { col: 3, row: 2, lane: 1, from: 'counter_parry' }, prep: { col: 3, row: 3, lane: 1, from: 'dark_dish' }, feast: { col: 3, row: 4, lane: 1, from: 'prep' }
   };
   const BRANCHES = [_t('攻击'), _t('续战'), _t('巧技'), _t('奇谋')];
-  const TREE_RULES = { maxRank: 3, rankStep: .25 };
+  // Skill slots: one at combat level 1, one more every two levels, five at most. A slot has one trigger and any number of skills.
+  // Going off, it plays one of them, each as likely as the others. Now and then all of them: the base chance plus the gear's `multi`.
+  // All at once shares the power of three, so a slot stuffed with every skill is not stronger than a chosen one.
+  const SLOT_RULES = { most: 5, levels: 2, all: .05, allMost: .5, share: 3 };
+  const slotsAt = lv => Math.min(SLOT_RULES.most, 1 + Math.floor((lv - 1) / SLOT_RULES.levels));
+  const allChance = stats => Math.min(SLOT_RULES.allMost, SLOT_RULES.all + (stats?.multi || 0));
+  const TREE_RULES = { maxRank: 3, rankStep: .25, levelPoints: 5 };       // levelPoints: skill points per combat level
   const xpForCombatLevel = lv => 40 + (lv - 1) * 35 + Math.floor((lv - 1) * (lv - 1) * 12);
   function combatLevelInfo(bxp = 0) {
     let lv = 1, rem = Math.max(0, Math.floor(bxp || 0));
     while (rem >= xpForCombatLevel(lv)) { rem -= xpForCombatLevel(lv); lv++; }
-    return { lv, cur: rem, need: xpForCombatLevel(lv), earned: lv - 1 };
+    return { lv, cur: rem, need: xpForCombatLevel(lv), earned: (lv - 1) * TREE_RULES.levelPoints };
   }
   const rankPower = rank => 1 + TREE_RULES.rankStep * (Math.max(1, rank) - 1);
   const rankCost = (id, ranks) => TREE[id].row * ranks;                     // points for the first `ranks` ranks
@@ -125,11 +167,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const id of Object.keys(a.tree)) if (!TREE[id]) delete a.tree[id]; else a.tree[id] = Math.max(0, Math.min(TREE_RULES.maxRank, Math.trunc(a.tree[id]) || 0));
     } else {
       a.tree = { torch: 1, hands: 1 };
-      for (const id of Object.keys(TREE)) if (tools.includes(id)) for (let k = id; k; k = TREE[k].from) a.tree[k] = Math.max(1, a.tree[k] || 0);
+      for (const id of Object.keys(TREE)) if (!TREE[id].lane && tools.includes(id)) for (let k = id; k; k = TREE[k].from) a.tree[k] = Math.max(1, a.tree[k] || 0);
       a.free = spentOn(a.tree);
     }
     if (!Number.isFinite(a.free)) a.free = 2;
     if (!Number.isFinite(a.bxp)) a.bxp = 0;
+    // Until v13.23 every 5 experience gave a point. Skills bought at that rate stay learned; the difference counts as free points.
+    a.free += Math.max(0, -pointsLeft(a));
     return a;
   }
   const pointsLeft = a => combatLevelInfo(a.bxp || 0).earned + (a.free || 0) - spentOn(a.tree);
@@ -158,14 +202,33 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
+  // picked: the skill slots, { on, ids: [{ id, rank }] }; { id, on, rank } is a slot with one skill.
   function battle(hits, picked, gear = {}, equip, equipBag = []) {
-    const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+    const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
     const b = {
       max: hits * RULES.hp, hp: hits * RULES.hp, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
       vuln: 0, sureCrit: 0, parry: 0, parryDmg: 25, fever: 0, lock: 0, altLastRight: null,
+      mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, stats, rng: Math.random,
-      skills: picked.map(k => ({ id: k.id, on: k.on, rank: k.rank || 1, count: 0 })),
+      skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
       hurt(n) { n = Math.round(n); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { b.lives = Math.min(b.maxLives, b.lives + n); },
+      fill(n) { b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
+      // Moves the other slots on, but the last step always takes a press.
+      prep(n, self) { for (const k of b.skills) { const on = TRIGGERS[k.on]; if (!k.ids.some(o => o.id === self) && !on.charge && !on.start) k.count = Math.max(k.count, Math.min(on.need - 1, k.count + n)); } },
+      serve() { const n = b.pot; b.pot = 0; b.stew = 0; if (n) b.hurt(n); },
+      cast(id, p) {
+        const k = SKILLS[id];
+        k.go(b, p, id);
+        if (!COPIES.includes(id)) b.prior = { id, p };
+        const el = typeof k.el === 'function' ? k.el(b) : k.el;
+        if (el) b.taste(el, p);
+      },
+      taste(el, p) {
+        if (!b.mark || b.mark === el) { b.mark = el; return; }
+        const key = [b.mark, el].sort().join('+'), x = b.boost ? 2 : 1;
+        b.mark = null; b.boost = 0; b.reacts.push(key);
+        REACTIONS[key].go(b, p, x);
+      },
       speed: () => (b.slow ? .65 : 1) * (b.fever ? 1.2 : 1) * (Date.now() < b.debuffUntil ? .7 : 1), arc: () => (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
       useItem(id) {
         if (b.hp <= 0 || b.lives <= 0) return { ok: false, kind: id, msg: _t('战斗已经结束'), fledSafe: false };
@@ -179,18 +242,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return { ok: false, kind: id, msg: _t('不能在战斗中使用'), fledSafe: false };
       },
       press(hit, sharp, right = false, zone = null) {
-        b.dealt = 0; const fired = [];
-        let saved = false, parried = false, chargeFired = false, chargeFull = false, comboMult = 1;
+        b.dealt = 0; b.reacts = []; const fired = [];
+        let all = false, saved = false, parried = false, chargeFired = false, chargeFull = false, comboMult = 1;
         const wasAlt = hit && b.altLastRight !== null && b.altLastRight !== right;
         if (hit) b.altLastRight = right;
         for (const k of ['slow', 'wide']) if (b[k]) b[k]--;
         if (!hit) {
           b.lastCrit = false;
-          b.misses++;
+          b.misses++; b.steam = 0;
           if (b.lock) { b.lock--; b.wide = Math.max(b.wide, 1); }
           else { b.combo = 0; b.comboL = 0; b.comboR = 0; }
           if (b.parry) { b.parry--; saved = true; parried = true; b.hurt(b.parryDmg || 25); }
           else if (b.guard) { b.guard--; saved = true; }
+          else if (b.lives === 1 && b.last) { b.hurt(b.last); b.last = 0; b.lives = Math.min(2, b.maxLives); b.saved = saved = true; }
           else b.lives--;
         } else {
           const step = b.fever ? 2 : 1;
@@ -206,33 +270,46 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           comboMult = 1 + normalPct + leftPct + rightPct + Math.min(5, b.combo) * (stats.comboDmg || 0);
           const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
           let dmg = ((sharp ? 15 : 10) + b.bonus) * comboMult;
-          b.lastCrit = b.sureCrit > 0 || b.rng() < critChance;
-          if (b.sureCrit > 0) { b.sureCrit--; dmg += 4 * b.combo; }
+          b.lastCrit = b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
+          const extra = b.sureCrit > 0 ? 3 * Math.min(10, b.combo) : 0;           // on top, never multiplied
+          if (b.sureCrit > 0) b.sureCrit--;
+          if (b.zap) b.zap--;
           if (b.lastCrit) dmg *= 1.6;
-          if (b.fever > 0) { b.fever--; dmg *= 1.55; }
-          if (b.vuln > 0) { b.vuln--; dmg *= 1.45; }
+          if (b.fever > 0) { b.fever--; dmg *= 1.4; }
+          if (b.vuln > 0) { b.vuln--; dmg *= 1.3; }
           if (b.buffHits > 0) { dmg *= 1.5; b.buffHits--; }
           if (Date.now() < b.debuffUntil) dmg *= 1.3;
-          b.hurt(dmg); if (b.burn) { b.burn--; b.hurt(9); }
+          b.hurt(dmg + extra); if (b.burn) { b.burn--; b.hurt(9); }
+          if (b.steam) { b.hurt(b.steamDmg); if (!--b.steam) { b.heal(b.steamHeal); b.guard = Math.max(b.guard, 1); } }
+          if (b.stew) { b.pot += Math.round(dmg * .4); if (!--b.stew) b.serve(); }
           const matched = zone === 'purple' || (zone === 'left' && !right) || (zone === 'right' && right);
           b.charge = Math.min(100, b.charge + (sharp ? 3.8 : 3.0) + (matched ? 0.4 : 0));
           chargeFull = b.charge >= 100 && b.hp > 0;
         }
+        const fire = (k, on) => {
+          const many = k.ids.length > 1 && b.rng() < allChance(stats), share = many ? Math.min(1, SLOT_RULES.share / k.ids.length) : 1;
+          if (many) all = true;
+          for (const o of many ? k.ids : [k.ids[k.ids.length > 1 ? Math.floor(b.rng() * k.ids.length) : 0]]) { if (b.hp <= 0) break; b.cast(o.id, on.power * share * rankPower(o.rank)); fired.push(o.id); }
+        };
+        const side = zone === null || zone === 'purple' || (zone === 'right') === right;
         for (const k of b.skills) {
           const on = TRIGGERS[k.on];
+          if (on.react) continue;                                            // they wait until the others are done
+          if (on.start) { if (hit && !k.count && b.hp > 0) { k.count = 1; fire(k, on); } continue; }
           if (on.charge) {
             if (hit && b.charge >= on.need && b.hp > 0) {
-              SKILLS[k.id].go(b, on.power * rankPower(k.rank));
-              fired.push(k.id); chargeFired = true;
+              fire(k, on); chargeFired = true;
             }
             continue;
           }
-          const ok = on.crit ? (hit && b.lastCrit) : on.alt ? (hit && (wasAlt || k.count === 0)) : (hit && (sharp || !on.sharp));
+          const ok = on.miss ? !hit && b.lives > 0 : on.low ? hit && b.lives === 1 : on.side ? hit && side : on.crit ? (hit && b.lastCrit) : on.alt ? (hit && (wasAlt || k.count === 0)) : (hit && (sharp || !on.sharp));
           k.count = ok ? k.count + 1 : (on.crit && hit ? k.count : 0);
-          if (k.count >= on.need && b.hp > 0) { k.count = 0; SKILLS[k.id].go(b, on.power * rankPower(k.rank)); fired.push(k.id); }
+          if (k.count >= on.need && b.hp > 0) { k.count = 0; fire(k, on); }
         }
+        // Each once per press at most, so reactions cannot feed each other without end.
+        if (b.reacts.length) for (const k of b.skills) if (TRIGGERS[k.on].react && b.hp > 0) fire(k, TRIGGERS[k.on]);
         if (chargeFull || chargeFired) b.charge = 0;
-        return { fired, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
+        return { fired, all, reacts: b.reacts, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
       }
     };
     return b;
@@ -469,11 +546,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const base = D.ENCOUNTERS[level - 1];
       return { ...base, hits: Math.max(2, base.hits + foe.hits), speed: base.speed * foe.speed, arcDeg: base.arcDeg * foe.arc };
     }
-    const slots = () => 5;
+    const slots = () => slotsAt(combatLevelInfo(adv().bxp || 0).lv);
     const hasTool = id => !!SKILLS[id] && (!D.UTENSILS.some(u => u.id === id) || api.state().unlockedUtensils.includes(id));
     const rankOf = id => adv().tree?.[id] || 0;
     const owns = id => hasTool(id) && rankOf(id) > 0;                     // a skill is carried once it is learned on the tree
-    const loadout = () => adv().skills.slice(0, slots()).filter(k => k && owns(k.id)).map(k => ({ ...k, rank: rankOf(k.id) }));
+    const loadout = () => adv().skills.slice(0, slots()).map(k => ({ on: k.on, ids: k.ids.filter(owns).map(id => ({ id, rank: rankOf(id) })) })).filter(k => k.ids.length);
+    const carried = () => loadout().flatMap(k => k.ids.map(o => o.id));
     // Why a tree skill cannot take its next rank now, or '' when it can.
     function blocked(id) {
       const node = TREE[id], r = rankOf(id);
@@ -487,6 +565,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function learn(id) {
       if (!TREE[id] || blocked(id)) return false;
       adv().tree[id] = rankOf(id) + 1; api.save(); cue('upgrade');
+      return true;
+    }
+    // Forget every skill and get all points back. The slots remember their picks, so a skill learned again is back in its place.
+    function resetTree() {
+      if (fighting || !spentOn(adv().tree)) return false;
+      adv().tree = {}; api.save(); cue('upgrade');
       return true;
     }
     const lightLoot = () => Object.entries(adv().loot).flatMap(([id, n]) => D.ITEMS[id].tier <= 2 ? Array(n).fill(id) : []);
@@ -523,7 +607,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
           const text = take(Array.from({ length: count }, (_, i) => roll(level + (boss ? boss.up : 0), i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
           const gold = foe.gold ? Math.round(foe.gold * level * rating.mult) : 0;
-          const before = pointsLeft(trip);
+          const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
           const baseBxp = boss ? (18 + level * 8) * boss.xp : (8 + level * 5);
           const bxpGain = Math.max(1, Math.round(baseBxp * rating.mult));
           trip.bxp = (trip.bxp || 0) + bxpGain;
@@ -556,7 +640,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const result = {
             outcome: 'win',
             title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''),
-            text: timeHtml + rateHtml + gearDropHtml + (fired.length ? '⚡ ' + fired.map(id => SKILLS[id].name).join(' + ') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + _t`<br>战斗经验 +${bxpGain}` + (gained > 0 ? _t`<br>🎉 战斗等级升至 Lv.${combatLv} · 技能点 +${gained}` : ''),
+            text: timeHtml + rateHtml + gearDropHtml + (fired.length ? '⚡ ' + fired.slice(0, 3).map(id => SKILLS[id].name).join(' + ') + (fired.length > 3 ? ' …' : '') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + _t`<br>战斗经验 +${bxpGain}` + (gained > 0 ? _t`<br>🎉 战斗等级升至 Lv.${combatLv} · 技能点 +${gained}` : '') + (slotsAt(combatLv) > hadSlots ? _t`<br>🔓 技能卡槽增加到 ${slotsAt(combatLv)} 格` : ''),
             keys: [[_t('继续'), close]]
           };
           if (opened) result.text += '<br>' + _t`🔓 新首领「${opened.name}」可以挑战了`;
@@ -890,42 +974,70 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       api.hud();
     }
     const canSwitch = () => !fighting;
-    function setSkill(i, id, on) {
-      const list = adv().skills;
-      if (!canSwitch() || i >= slots() || (id && (!owns(id) || !TRIGGERS[on]))) return;
-      if (id) { const other = list.findIndex((k, j) => j !== i && k?.id === id); if (other >= 0) list[other] = list[i]; }   // already carried: the two slots swap
-      list[i] = id ? { id, on } : null; api.save();
+    function setTrigger(i, on) {
+      if (!canSwitch() || !(i >= 0 && i < slots()) || !TRIGGERS[on]) return false;
+      adv().skills[i].on = on; api.save(); return true;
     }
-    const skillRows = () => [0, 1, 2, 3, 4].map(i => {
-      const k = adv().skills[i], id = k && owns(k.id) ? k.id : '', on = k?.on || 'combo3', off = canSwitch() ? '' : 'disabled';
-      const tool = u => D.UTENSILS.find(n => n.id === u);
-      const ico = u => tool(u)?.ico || SKILLS[u]?.ico || '⚡';
-      const why = u => owns(u) ? '' : hasTool(u) ? _t('（未学会）') : _t`（需要${tool(u)?.name || ''}）`;
-      return _t`<div class="card-row skill-slot"><div class="rec-info"><label>第 ${i + 1} 格<select data-skill="${i}" ${off}><option value="">不带技能</option>${Object.entries(SKILLS).map(([u, v]) => `<option value="${u}" ${u === id ? 'selected' : ''} ${owns(u) ? '' : 'disabled'}>${ico(u)} ${v.name}${owns(u) ? ' Lv.' + rankOf(u) : why(u)}</option>`).join('')}</select></label>
-        ${id ? _t`<label>触发<select data-trigger="${i}" ${off}>${Object.entries(TRIGGERS).map(([t, v]) => `<option value="${t}" ${t === on ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label><div class="rec-desc">${SKILLS[id].text(TRIGGERS[on].power * rankPower(rankOf(id)))}</div>` : ''}</div></div>`;
-    }).join('');
+    // Puts a learned skill into a slot, out of the one it was in; a second time takes it out.
+    function putSkill(i, id) {
+      if (!canSwitch() || !(i >= 0 && i < slots()) || !owns(id)) return false;
+      const here = adv().skills[i].ids.includes(id);
+      for (const k of adv().skills) k.ids = k.ids.filter(x => x !== id);
+      if (!here) adv().skills[i].ids.push(id);
+      api.save(); return true;
+    }
+    const skillIco = u => D.UTENSILS.find(n => n.id === u)?.ico || SKILLS[u]?.ico || '⚡';
+    let slotPick = -1;                                                       // the slot whose skill list is open
+    const pct = n => (n >= 10 || n === Math.round(n) ? Math.round(n) : n.toFixed(1)) + '%';
+    function skillRows() {
+      const off = canSwitch() ? '' : 'disabled', open = slots(), known = Object.keys(SKILLS).filter(owns), at = id => adv().skills.findIndex((k, j) => j < open && k.ids.includes(id));
+      return adv().skills.map((k, i) => {
+        const head = `<b class="slot-no">${_t`第 ${i + 1} 格`}</b>`;
+        if (i >= open) return `<div class="card-row skill-slot locked" id="slot-${i}">${head}<span>🔒 ${_t`战斗 Lv.${1 + i * SLOT_RULES.levels} 开放`}</span></div>`;
+        const ids = k.ids.filter(owns), on = TRIGGERS[k.on];
+        const rows = ids.map(id => `<div class="slot-skill"><span>${skillIco(id)}</span><div><b>${SKILLS[id].name} Lv.${rankOf(id)}<small>${pct(100 / ids.length)}</small></b><div class="rec-desc">${tasteOf(id) ? tasteOf(id) + ' · ' : ''}${SKILLS[id].text(on.power * rankPower(rankOf(id)))}</div></div><button class="pill-btn" data-put="${i}:${id}" aria-label="${_t('拿出来')}" ${off}>✕</button></div>`).join('');
+        const list = slotPick !== i ? '' : `<div class="slot-list">${known.map(id => { const w = at(id); return `<button class="slot-chip ${w === i ? 'on' : ''}" data-put="${i}:${id}" ${off}>${skillIco(id)} ${SKILLS[id].name}${w >= 0 && w !== i ? `<small>${_t`第 ${w + 1} 格`}</small>` : ''}</button>`; }).join('')}</div>`;
+        return `<div class="card-row skill-slot" id="slot-${i}"><div class="rec-info">
+          <label>${head}<select data-trigger="${i}" aria-label="${_t('触发')}" ${off}>${Object.entries(TRIGGERS).map(([t, v]) => `<option value="${t}" ${t === k.on ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label>
+          ${rows || `<p class="exp-note">${_t('这一格还没有技能。')}</p>`}
+          <button class="pill-btn slot-add ${slotPick === i ? '' : 'amber'}" data-slotpick="${i}">${slotPick === i ? _t('选好了') : _t('选技能')}</button>${list}</div></div>`;
+      }).join('');
+    }
+    const tasteOf = id => { const el = SKILLS[id].el; return typeof el === 'function' ? _t('🎲 随机属性') : el ? _t`${ELEMENTS[el].ico} 留下「${ELEMENTS[el].name}」` : ''; };
+    const reactName = key => key.split('+').map(el => ELEMENTS[el].ico + ELEMENTS[el].name).join(' + ');
+    // Every reaction, with the ones the carried skills can set off marked.
+    function reactHtml() {
+      const els = carried().map(id => SKILLS[id].el), any = els.filter(el => typeof el === 'function').length, has = new Set(els.filter(el => typeof el === 'string'));
+      const ready = key => key.split('+').filter(el => !has.has(el)).length <= any;
+      return `<h3 class="trip-head">${_t('属性反应')}</h3><p class="exp-note">${_t('带属性的技能会在敌人身上留下属性。再打上另一种属性，两种一起用掉，引发反应。亮起的是现在这套技能能引发的。')}</p>
+        <div class="react-list">${Object.entries(REACTIONS).map(([key, r]) => `<div class="react-row ${ready(key) ? 'on' : ''}"><b>${r.name}</b><small>${reactName(key)}</small><span>${r.text}</span></div>`).join('')}</div>`;
+    }
     let treePick = 'torch';
     function treeHtml() {
-      const a = adv(), tool = u => D.UTENSILS.find(n => n.id === u), ico = u => tool(u)?.ico || SKILLS[u]?.ico || '⚡', pts = pointsLeft(a);
+      const a = adv(), tool = u => D.UTENSILS.find(n => n.id === u), ico = u => tool(u)?.ico || SKILLS[u]?.ico || '⚡', pts = pointsLeft(a), id = treePick, n = TREE[id];
       const node = id => {
-        const r = rankOf(id), look = r ? 'learned' : blocked(id) ? 'locked' : 'open';
+        const r = rankOf(id), look = r ? 'learned' : blocked(id) ? 'locked' : 'open', el = SKILLS[id].el;
         const from = TREE[id].from, line = from ? ` has-from ${rankOf(from) ? 'linked' : ''}` : '';   // the line up to the skill above it
-        return `<button class="tree-node ${look}${line} ${id === treePick ? 'pick' : ''}" data-node="${id}" style="grid-row:${TREE[id].row + 1}"><span class="tree-ico">${ico(id)}</span><b>${SKILLS[id].name}</b><span class="tree-pips">${'●'.repeat(r)}${'○'.repeat(TREE_RULES.maxRank - r)}</span></button>`;
+        const place = `grid-row:${TREE[id].row};grid-column:${TREE[id].row === 1 ? '1 / 3' : (TREE[id].lane || 0) + 1}`;
+        return `<button class="tree-node ${look}${line} ${id === treePick ? 'pick' : ''}" data-node="${id}" style="${place}"><span class="tree-ico">${ico(id)}</span><b>${SKILLS[id].name}</b><span class="tree-pips">${'●'.repeat(r)}${'○'.repeat(TREE_RULES.maxRank - r)}</span>${el ? `<i class="tree-el">${ELEMENTS[el]?.ico || '🎲'}</i>` : ''}</button>`;
       };
-      const cols = BRANCHES.map((name, c) => `<div class="tree-col"><span class="tree-branch">${name}</span>${Object.keys(TREE).filter(id => TREE[id].col === c).map(node).join('')}</div>`).join('');
-      const id = treePick, r = rankOf(id), why = blocked(id), n = TREE[id];
+      const tabs = BRANCHES.map((name, c) => { const list = Object.keys(TREE).filter(k => TREE[k].col === c); return `<button class="subtab-btn ${c === n.col ? 'active' : ''}" data-branch="${c}">${name}<small>${list.filter(rankOf).length}/${list.length}</small></button>`; }).join('');
+      const nodes = Object.keys(TREE).filter(k => TREE[k].col === n.col).map(node).join('');
+      const r = rankOf(id), why = blocked(id), taste = tasteOf(id);
       const now = r ? _t`现在 Lv.${r}：` + SKILLS[id].text(rankPower(r)) : _t('还没学会');
       const next = r < TREE_RULES.maxRank ? (r ? _t`Lv.${r + 1}：` : _t('学会后：')) + SKILLS[id].text(rankPower(r + 1)) : '';
       const lvInfo = combatLevelInfo(a.bxp || 0), xpPct = Math.min(100, Math.round(lvInfo.cur * 100 / lvInfo.need));
-      return _t`<h3 class="trip-head">技能树 · 战斗 Lv.${lvInfo.lv} · 剩 ${pts} 点</h3>
+      return `<h3 class="trip-head">${_t`技能树 · 战斗 Lv.${lvInfo.lv} · 剩 ${pts} 点`}</h3>
         <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
-        <p class="exp-note">战斗积累经验升级（当前 ${lvInfo.cur}/${lvInfo.need}，每升 1 级得 1 技能点）。S/SS 评级挑战首领掉落随机词条装备。</p>
-        <div class="skill-tree">${cols}</div>
-        <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${ico(id)} ${SKILLS[id].name} · ${BRANCHES[n.col]}</div><div class="rec-desc">${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`;
+        <p class="exp-note">${_t`战斗积累经验升级（当前 ${lvInfo.cur}/${lvInfo.need}，每升 1 级得 ${TREE_RULES.levelPoints} 技能点）。`}</p>
+        <div class="subtabs tree-tabs">${tabs}</div>
+        <div class="skill-tree">${nodes}</div>
+        <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${ico(id)} ${SKILLS[id].name}</div><div class="rec-desc">${taste ? taste + '<br>' : ''}${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`
+        + `<div class="card-row tree-reset"><div class="rec-info"><div class="rec-desc">${_t`重置后退回已用的 ${spentOn(a.tree)} 点，不花钱，技能要重新学。`}</div></div><button class="pill-btn danger" id="btnResetTree" ${spentOn(a.tree) && !fighting ? '' : 'disabled'}>${_t('重置')}</button></div>`;
     }
     // ---- equipment and quick-use belt
     const gearBag = () => adv().gearInv, belt = () => adv().combatInv;
-    const STAT_NAMES = { dmg: _t('伤害'), arc: _t('判定范围'), crit: _t('暴击'), guard: _t('护盾'), lives: _t('生命'), comboDmg: _t('连击加成'), petDmg: _t('伴物伤害') };
+    const STAT_NAMES = { dmg: _t('伤害'), arc: _t('判定范围'), crit: _t('暴击'), guard: _t('护盾'), lives: _t('生命'), comboDmg: _t('连击加成'), petDmg: _t('伴物伤害'), multi: _t('全部触发') };
     const statLine = it => Object.keys(STAT_NAMES).filter(k => it[k]).map(k => STAT_NAMES[k] + ' +' + (Number.isInteger(it[k]) ? it[k] : Math.round(it[k] * 100) + '%')).join(' · ') || '—';
     // Take `need` units of materials from the warehouse: { itemId: n } exactly, or { cat: n } from the lowest tiers up.
     function vaultTake(need, dry) {
@@ -1003,16 +1115,45 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // The bag holds 60 random-affix pieces. The lowest quality goes first, the oldest among equals, and is salvaged like by hand.
     function trimGear() {
-      const worn = Object.values(adv().equip || {}), spare = rolledBag().filter(x => !worn.includes(x.uid)).sort((p, q) => (p.tier || 0) - (q.tier || 0));
+      const worn = Object.values(adv().equip || {}), spare = rolledBag().filter(x => !worn.includes(x.uid) && !inPreset(x.uid)).sort((p, q) => (p.tier || 0) - (q.tier || 0));
       const out = spare.slice(0, Math.max(0, rolledBag().length - 60)), names = out.map(x => x.name).join(_t('、'));
       const got = out.length && salvageGear(out.map(x => [x.uid, 1]));
       return got ? _t`装备满 60 件，已拆解品质最低的 ${names}，得到 ${partsText(got)}` : '';
     }
+    // Pieces of a preset are never in the list.
     // Useless = the piece worn in the same slot is at least as good in every stat.
     function uselessGear() {
       const useless = it => { const on = findEquipDef(adv().equip[it.slot]); return !!on && on !== it && Object.keys(STAT_NAMES).every(k => (on[k] || 0) >= (it[k] || 0)); };
-      return [...rolledBag().filter(useless).map(it => [it.uid, 1]),
-        ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && (adv().equip[D.EQUIP_ITEMS[id].slot] === id || useless(D.EQUIP_ITEMS[id]))).map(id => [id, gearBag()[id]])];
+      return [...rolledBag().filter(it => useless(it) && !inPreset(it.uid)).map(it => [it.uid, 1]),
+        ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && (adv().equip[D.EQUIP_ITEMS[id].slot] === id || useless(D.EQUIP_ITEMS[id]))).map(id => [id, gearBag()[id] - (inPreset(id) && adv().equip[D.EQUIP_ITEMS[id].slot] !== id ? 1 : 0)]).filter(([, n]) => n > 0)];
+    }
+    // ---- gear presets: what is worn, by place. Loading one changes every place it can; pieces that are gone leave theirs as it is.
+    let gearPick = 'head';   // the place picked on the gear page
+    const PRESETS = 8, presets = () => adv().presets;
+    const sameGear = p => D.EQUIP_SLOTS.every(sl => (p.equip[sl.id] || '') === (adv().equip[sl.id] || ''));
+    const inPreset = id => presets().some(p => Object.values(p.equip).includes(id));
+    function savePreset() {
+      if (presets().length >= PRESETS || !Object.keys(adv().equip).length || presets().some(sameGear)) return false;
+      let n = 1; while (presets().some(p => p.no === n)) n++;
+      presets().push({ no: n, equip: { ...adv().equip } }); api.save(); cue('make');
+      return true;
+    }
+    function loadPreset(no) {
+      const p = presets().find(x => x.no === no), eq = adv().equip;
+      if (!p || fighting) return null;
+      let gone = 0;
+      for (const { id: place } of D.EQUIP_SLOTS) {
+        const want = p.equip[place];
+        if (want === eq[place]) continue;
+        if (!want) unequipSlot(place);
+        else if (!equipItem(want)) gone++;
+      }
+      api.save(); return { gone };
+    }
+    function dropPreset(no) {
+      const i = presets().findIndex(p => p.no === no);
+      if (i < 0) return false;
+      presets().splice(i, 1); api.save(); return true;
     }
     function buyCombat(id) {
       const it = D.COMBAT_ITEMS[id], s = api.state();
@@ -1037,13 +1178,29 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (r.ok) { belt()[id]--; api.save(); }
       return r;
     }
+    // What waits for the player here, for the red dots: skills that can be learned, slots a learned skill could fill, better gear that is not worn.
+    function todo() {
+      // A slot holds one skill ({ id }) or, from PR 34 on, any number ({ ids }). An open slot with none waits; a skill left out of a filled one is a choice.
+      const a = adv(), open = a.skills.slice(0, slots()).map(k => (k?.ids || [k?.id]).filter(id => id && owns(id)));
+      const idle = Object.keys(SKILLS).some(id => owns(id) && !open.flat().includes(id));
+      // At least as good in every stat, and better in one.
+      const keeps = (it, on) => Object.keys(STAT_NAMES).every(k => (it[k] || 0) >= (on[k] || 0));
+      const better = it => { const on = findEquipDef(a.equip[it.slot]); return !on || (keeps(it, on) && !keeps(on, it)); };
+      const spare = [...rolledBag().filter(it => a.equip[it.slot] !== it.uid), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => D.EQUIP_ITEMS[id])];
+      return {
+        learn: Object.keys(TREE).filter(id => !blocked(id)),
+        slots: idle ? open.flatMap((ids, i) => ids.length ? [] : [i]) : [],
+        wear: spare.filter(better).map(it => ({ id: it.uid || it.id, place: it.slot }))
+      };
+    }
     // The three pages of the window: stats, gear (what is worn, and the belt), store (what is held, and crafting).
     function renderEquip(pane, page) {
       sync(); path = [];
       const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { f(); renderEquip(pane, page); paint(); };
       if (page === 'stats') return renderStats(pane, stats);
-      const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]), rc = it?.rolled ? (D.TIERS[it.tier]?.color || '#ffe066') : '';
-        return `<button class="pill-btn ${it ? 'amber' : ''}" data-unequip="${sl.id}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-width:0${rc ? ';border-color:' + rc : ''}"><span style="font-size:20px">${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
+      const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeName = D.EQUIP_SLOTS.find(sl => sl.id === gearPick).name;
+      const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]);
+        return `<button class="gear-tile ${sl.id === gearPick ? 'pick' : ''}" style="--gc:${it ? tierColor(it) : '#5a4a42'}" data-place="${sl.id}"><span>${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
       const salvageNote = id => `<div class="rec-desc">${_t`拆解得 ${partsText(salvageParts(id))}`}</div>`;
       const ownedKeys = id => `<div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button></div>`;
       const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0);
@@ -1057,30 +1214,51 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const ownedHtml = (rolledHtml + staticHtml) || `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`;
       const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name}</div><div class="rec-desc">${statLine(it)}<br>${it.desc}<br>🪙${it.craftCost.gold} · ${mats}</div></div><button class="pill-btn" data-craft="${it.id}" ${ok ? '' : 'disabled'}>${_t('制作')}</button></div>`; }).join('');
+      // The picked place: what is worn there, and what else could be.
+      const pickHtml = () => {
+        const it = findEquipDef(a.equip[gearPick]), others = [...rolledOwned.filter(x => x.slot === gearPick).map(x => [x.uid, x]), ...owned.filter(id => D.EQUIP_ITEMS[id].slot === gearPick).map(id => [id, D.EQUIP_ITEMS[id]])];
+        const row = (x, key) => `<div class="card-row" style="border-color:${tierColor(x)}"><div class="rec-ico">${x.ico}</div><div class="rec-info"><div class="rec-title">${x.name}</div><div class="rec-desc">${statLine(x)}</div></div>${key}</div>`;
+        return `<div class="card-list" id="gearPick"><h3 class="trip-head">${placeName}</h3>${it ? row(it, `<button class="pill-btn" data-unequip="${gearPick}">${_t('卸下')}</button>`) : `<p class="exp-note">${_t('这个部位还空着。')}</p>`}
+          ${others.map(([id, x]) => row(x, `<button class="pill-btn amber" data-equip="${id}">${it ? _t('换上') : _t('装备')}</button>`)).join('') || `<button class="pill-btn" id="btnToStore">${_t('没有可换的，去「装备仓库」制作')} ›</button>`}</div>`;
+      };
+      const presetHtml = () => {
+        const list = presets(), now = list.find(sameGear), full = list.length >= PRESETS, bare = !Object.keys(a.equip).length;
+        return `<h3 class="trip-head">${_t('装备预设')}</h3><div class="preset-row">${list.map(p => `<button class="pill-btn ${p === now ? 'amber' : ''}" data-preset="${p.no}" aria-pressed="${p === now}">${_t`预设 ${p.no}`}<small>${_t`${Object.keys(p.equip).length} 件`}</small></button>`).join('')}</div>
+          <div class="preset-keys"><button class="pill-btn" id="btnSavePreset" ${now || full || bare ? 'disabled' : ''}>${full && !now ? _t`预设已满 ${PRESETS} 个` : _t('记录当前装备')}</button>${now ? `<button class="pill-btn danger" id="btnDropPreset">${_t`删除预设 ${now.no}`}</button>` : ''}</div>`;
+      };
       const beltHtml = Object.values(D.COMBAT_ITEMS).map(it => { const mats = Object.entries(it.craftCost).map(([c, n]) => CATS[c] + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${belt()[it.id] || 0}</div><div class="rec-desc">${it.desc}<br>🪙${it.goldCost} · ${mats}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn" data-buy="${it.id}" ${s.gold < it.goldCost ? 'disabled' : ''}>${_t('购买')}</button><button class="pill-btn" data-ccraft="${it.id}" ${vaultTake(it.craftCost, true) ? '' : 'disabled'}>${_t('制作')}</button>${it.id === 'medkit' ? `<button class="pill-btn amber" data-use="${it.id}" ${belt()[it.id] > 0 && !fighting ? '' : 'disabled'}>${_t('使用')}</button>` : ''}</div></div>`; }).join('');
       pane.innerHTML = page === 'gear' ? `<div class="account-card highlight"><b>${_t('装备总加成')}</b><br><small>${statLine(stats)}</small></div>
-        <h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点已装备的格子可以卸下，点空格子去「装备仓库」挑选。')}</p>
-        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${slotsHtml}</div>
+        ${presetHtml()}<h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点部位可以更换或卸下装备。')}</p>
+        <div class="gear-places">${slotsHtml}</div>${pickHtml()}
         <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="card-list">${beltHtml}</div>`
         : `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="card-row" style="margin-bottom:8px"><div class="rec-info"><div class="rec-desc">${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</div></div><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}<div class="card-list">${ownedHtml}</div>
         <h3 class="trip-head">${_t('制作装备')}</h3><div class="card-list">${craftHtml}</div>`;
-      pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = a.equip[b.dataset.unequip] ? again(() => unequipSlot(b.dataset.unequip)) : () => api.openTrip('store'); });
+      pane.querySelectorAll('[data-place]').forEach(b => { b.onclick = again(() => { gearPick = b.dataset.place; }); });
+      pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = again(() => unequipSlot(b.dataset.unequip)); });
+      pane.querySelectorAll('[data-preset]').forEach(b => { b.onclick = again(() => { const no = Number(b.dataset.preset), r = loadPreset(no); if (r) toast(r.gone ? _t`已换上预设 ${no}，有 ${r.gone} 件已经不在了` : _t`已换上预设 ${no}`); }); });
+      if (page === 'gear') {
+        if ($('btnToStore')) $('btnToStore').onclick = () => api.openTrip('store');
+        if ($('btnSavePreset')) $('btnSavePreset').onclick = again(() => { if (savePreset()) toast(_t('已记录为新预设')); });
+        const now = presets().find(sameGear);
+        if (now && $('btnDropPreset')) twice($('btnDropPreset'), again(() => { if (dropPreset(now.no)) toast(_t`预设 ${now.no} 已删除，装备还在`); }));
+      }
       pane.querySelectorAll('[data-equip]').forEach(b => { b.onclick = again(() => equipItem(b.dataset.equip)); });
-      // Salvage cannot be undone, so the same key has to be tapped twice within 3 seconds.
-      const salvageKey = (b, list) => {
-        let armed = 0; const label = b.textContent;
-        b.onclick = () => {
-          if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = _t('再点确认'); setTimeout(() => { if (Date.now() - armed >= 3000) b.textContent = label; }, 3050); return; }
-          again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); })();
-        };
-      };
+      const salvageKey = (b, list) => twice(b, again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); }));
       pane.querySelectorAll('[data-salvage]').forEach(b => salvageKey(b, [[b.dataset.salvage, 1]]));
       if (uselessCount && page === 'store') salvageKey(pane.querySelector('#btnSalvageAll'), useless);
       pane.querySelectorAll('[data-craft]').forEach(b => { b.onclick = again(() => craftEquip(b.dataset.craft)); });
       pane.querySelectorAll('[data-buy]').forEach(b => { b.onclick = again(() => buyCombat(b.dataset.buy)); });
       pane.querySelectorAll('[data-ccraft]').forEach(b => { b.onclick = again(() => craftCombat(b.dataset.ccraft)); });
       pane.querySelectorAll('[data-use]').forEach(b => { b.onclick = again(() => { const r = useCombatItem(b.dataset.use); toast(r.msg); }); });
+    }
+    // For what cannot be undone: the same key has to be tapped twice within 3 seconds.
+    function twice(b, go) {
+      let armed = 0; const label = b.textContent;
+      b.onclick = () => {
+        if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = _t('再点确认'); setTimeout(() => { if (Date.now() - armed >= 3000) b.textContent = label; }, 3050); return; }
+        go();
+      };
     }
     function renderStats(pane, stats) {
       const a = adv(), lv = combatLevelInfo(a.bxp || 0), sta = Math.floor(stamina()), best = api.state().bestTimes || {};
@@ -1096,15 +1274,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       sync(); path = [];
       const draw = () => renderSkillTree(pane, page), again = f => () => { f(); draw(); paint(); };
       if (page === 'slots') {
-        pane.innerHTML = `<h3 class="trip-head">${_t('出战技能')}</h3><p class="exp-note">${_t('从学会的技能里选。触发条件越难，效果越强。')}</p><div class="card-list">${skillRows()}</div>`;
-        const slot = i => adv().skills[i] || { on: 'combo3' };
-        pane.querySelectorAll('[data-skill]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.skill); setSkill(i, b.value, slot(i).on); }); });
-        pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => { const i = Number(b.dataset.trigger); setSkill(i, slot(i).id, b.value); }); });
+        const stats = D.calcEquipStats(adv().equip, api.gear?.() || {}, adv().equipBag);
+        pane.innerHTML = `<h3 class="trip-head">${_t`出战技能 · ${slots()}/${SLOT_RULES.most} 格`}</h3><p class="exp-note">${_t`每一格选 1 个触发条件，可以放任意多个技能，触发时平均抽 1 个。另有 ${pct(allChance(stats) * 100)} 机会全部触发，超过 ${SLOT_RULES.share} 个时会分摊威力。每个技能只能放在一格里。`}</p><div class="card-list">${skillRows()}</div>${reactHtml()}`;
+        pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => setTrigger(Number(b.dataset.trigger), b.value)); });
+        pane.querySelectorAll('[data-put]').forEach(b => { b.onclick = again(() => { const [i, id] = b.dataset.put.split(':'); putSkill(Number(i), id); }); });
+        pane.querySelectorAll('[data-slotpick]').forEach(b => { b.onclick = again(() => { const i = Number(b.dataset.slotpick); slotPick = slotPick === i ? -1 : i; }); });
         return;
       }
       pane.innerHTML = treeHtml();
       pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; draw(); }; });
+      pane.querySelectorAll('[data-branch]').forEach(b => { b.onclick = () => { treePick = Object.keys(TREE).find(k => TREE[k].col === Number(b.dataset.branch) && TREE[k].row === 1); draw(); }; });
       if ($('btnLearn')) $('btnLearn').onclick = again(() => { if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); });
+      twice($('btnResetTree'), again(() => { if (resetTree()) toast(_t('技能树已重置，点数全部退回')); }));
     }
     // What a ruin can hold, for the codex.
     const sites = () => [
@@ -1133,6 +1314,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.addEventListener('visibilitychange', () => { if (document.hidden && lit) saveMap(true); });
 
     return {
+      todo,
       open(hub = false) {
         if (statusClock != null) { clearInterval(statusClock); statusClock = null; }
         direct = hub;
@@ -1155,7 +1337,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, busy: () => fighting,
+      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
@@ -1163,10 +1345,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} }
         seedNow = null; lit = null; step = null;
       },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setSkill, loadout, slots, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, savePreset, loadPreset, dropPreset, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
     };
   }
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ id: 'torch', on: 'combo3' }, { id: 'hands', on: 'combo5' }, null, null, null], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3, 4].map(() => ({ on: 'combo3', ids: [] }))], presets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  // Until v13.33 there were five slots of one skill each, { id, on }. They keep their order and trigger as far as slots are open;
+  // the skills that are left join those slots in turn, so none of them stops working.
+  function slotList(list, open) {
+    const out = [0, 1, 2, 3, 4].map(() => ({ on: 'combo3', ids: [] })), seen = new Set(), fresh = id => SKILLS[id] && !seen.has(id) && !!seen.add(id);
+    if (list.some(k => k?.id)) list.filter(k => k && TRIGGERS[k.on] && fresh(k.id)).forEach((k, i) => { const s = out[i % open]; if (i < open) s.on = k.on; s.ids.push(k.id); });
+    else out.forEach((s, i) => { const k = list[i]; if (!k) return; if (TRIGGERS[k.on]) s.on = k.on; if (Array.isArray(k.ids)) s.ids = k.ids.filter(fresh); });
+    return out;
+  }
   function normalize(a) {
     if (!a || !Number.isInteger(a.seed)) return fresh();
     const base = fresh(), n = { ...base, ...a }, obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -1183,7 +1373,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     n.combatInv = obj(a.combatInv) ? { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0, ...counts(a.combatInv, k => !RD?.COMBAT_ITEMS || RD.COMBAT_ITEMS[k]) } : base.combatInv;
     n.camp = { ...base.camp, ...(obj(n.camp) ? n.camp : {}) }; n.camp.lv = Math.min(CAMPS.length, Math.max(1, Math.trunc(n.camp.lv) || 1));
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
-    n.skills = [0, 1, 2, 3, 4].map(i => { const k = (Array.isArray(n.skills) ? n.skills : base.skills)[i]; return k && SKILLS[k.id] && TRIGGERS[k.on] ? { id: k.id, on: k.on } : null; });
+    n.skills = slotList(Array.isArray(a.skills) ? a.skills : base.skills, slotsAt(combatLevelInfo(a.bxp || 0).lv));
+    n.presets = (Array.isArray(a.presets) ? a.presets : []).filter((p, i, all) => p && Number.isInteger(p.no) && obj(p.equip) && all.findIndex(q => q?.no === p.no) === i).slice(0, 8)
+      .map(p => ({ no: p.no, equip: Object.fromEntries(Object.entries(p.equip).filter(([place, id]) => typeof id === 'string' && (!RD?.EQUIP_SLOTS || RD.EQUIP_SLOTS.some(sl => sl.id === place)))) }));
     const r = n.route;
     if (!r || !Array.isArray(r.events) || r.events.length < 3 || r.events.length > 5 ||
         !r.events.every(e => EVENTS.includes(e)) || !Number.isInteger(r.index) || r.index < 0 || r.index >= r.events.length ||
@@ -1192,5 +1384,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, TREE, TREE_RULES, BRANCHES, battle, rollRoute, bossHealth, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, bossHealth, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

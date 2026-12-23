@@ -32,7 +32,7 @@ function setup({ tables = 2, staff = [], beef = 99, bowls = 9, rep = 500 } = {})
   Object.assign(D.FOOTFALL, { seat: () => 0, queue: () => 0, rival: 0 });
   Object.assign(state, { floor: 3, rep, layout: [{ uid: 1, id: 'f_counter', x: 5, y: 0 }, { uid: 2, id: 'f_barrel_stove', x: 0, y: 0 }, ...Array.from({ length: tables }, (_, i) => ({ uid: 10 + i, id: 'f_scrap_table', x: i * 2, y: 2 }))],
     vault: { cracked_bowl: bowls, rotten_beef: beef }, dishes: [{ id: 1, name: 'd', steps: 1, methods: ['flame'], edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }], menu: { 1: { active: true, price: 5 } },
-    seats: Array(8).fill(null), queue: [], guests: [], checkoutQueue: [], dirtyTables: [], cleaners: {}, events: [], staff });
+    seats: Array(8).fill(null), queue: [], guests: [], checkoutQueue: [], dirtyTables: [], cleaners: {}, events: [], fameLoss: null, staff });
   Object.assign(state.upgrades, { thrift: 0, decor: 0, chef: 5 });
   see({ cook: new Set(), clean: new Set(), pos: {}, guests: {} });
 }
@@ -119,7 +119,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   assert.equal(state.vault.rotten_beef, 0); tick(); assert.equal(events('用完了，不满意'), 0); assert.equal(state.guests.length + state.queue.length, 0); D.GUESTS.wish = wish;
   // The same empty pantry with the switch off keeps costing reputation.
   setup({ tables: 2, beef: 0 }); state.autoClose = false; state.autoGatherSec = -1e9; D.FOOTFALL.seat = () => 1;
-  for (let i = 0; i < 300; i++) tick(); assert(state.rep < 490, 'rep ' + state.rep);
+  for (let i = 0; i < 300; i++) tick(); assert.equal(state.rep, 494, 'two in the first minute, then one a minute');
 }
 { // Guests cannot see the pantry. They come, find nothing, and leave unhappy.
   for (const lack of [{ beef: 0 }, { bowls: 0 }]) {
@@ -138,7 +138,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   for (let i = 0; i < 5; i++) tick();
   assert.equal(state.seats[1].elapsed, 0); state.seats[0] = null; tick(); tick(); assert(state.seats[1].elapsed > 0);
 }
-{ // At the counter: one reputation for any unhappy guest, 30 for poison and nothing on top. A long meal pays a quarter more.
+{ // At the counter: one reputation for bad food, none for good food that came late, 10 for poison and nothing on top. A long meal pays a quarter more.
   const random = vm.runInContext('Math.random', c);
   const pay = over => {
     setup(); state.gold = 1000;
@@ -147,9 +147,21 @@ const events = word => state.events.filter(e => e.includes(word)).length;
     return [state.rep - 500, state.gold - 1000];
   };
   assert.deepEqual(pay({ unhappy: true, tasteResult: 'broken' }), [-1, 100]);
-  assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-30, -200]);
+  assert.deepEqual(pay({ unhappy: true, tasteResult: 'love' }), [0, 100]);
+  assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-10, -200]);
   assert.deepEqual(pay({}), [3, 100]); assert.deepEqual(pay({ linger: true }), [3, 125]);
   const { chance } = D.LINGER; assert.equal(chance(0), 0); assert.equal(chance(1000), .05); assert.equal(chance(10000), .5); assert.equal(chance(1e6), .5);
+}
+{ // However many guests leave unhappy, a diner loses only so much per minute, and nothing below 20.
+  assert.deepEqual([0, 499, 500, 3000, 1e6].map(D.FAME_LOSS.perMinute), [1, 1, 2, 7, 10]);
+  const empty = (rep, sec) => {
+    setup({ tables: 4, beef: 0, rep }); state.autoGatherSec = -1e9; D.FOOTFALL.seat = () => 1; let left = 0;
+    for (let i = 0; i < sec; i++) { const e = state.events[0]; tick(); if (state.events[0] !== e) left++; }
+    return [state.rep, left];
+  };
+  const [rep, left] = empty(3000, 600); assert.equal(rep, 2939, 'seven, then six a minute'); assert(left > 90, 'many more left: ' + left);
+  assert.equal(empty(25, 1200)[0], 20); assert.equal(empty(7, 300)[0], 7, 'below 20 nothing is lost');
+  assert(!state.events.some(e => e.includes('名声 -1')), 'the ticker names a loss only when there is one');
 }
 { // With real arrivals nobody is lost or counted twice, and every seat change keeps its guest.
   setup({ tables: 4, staff: [worker('c1', 'chef'), worker('w1', 'waiter')], rep: 5000 }); Object.assign(D.FOOTFALL, flow);
