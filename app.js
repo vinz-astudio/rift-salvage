@@ -1914,19 +1914,82 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     hands: 'heal', vamp_feast: 'heal'
   };
   const vfxKindForSkill = id => SKILL_VFX[id] || 'atk';
+  function spawnHitImpact({ dmg = 0, crit = false, miss = false, parry = false, right = false } = {}) {
+    const vfx = $('arenaVfx');
+    const foe = $('arenaFoe');
+    if (miss) {
+      if (foe?.classList) {
+        foe.classList.remove('foe-lunge');
+        void foe.offsetWidth;
+        foe.classList.add('foe-lunge');
+        setTimeout(() => foe.classList?.remove?.('foe-lunge'), 260);
+      }
+      if (vfx?.appendChild) {
+        while ((vfx.querySelectorAll?.('.dmg-pop')?.length || 0) >= 5) vfx.querySelector?.('.dmg-pop')?.remove?.();
+        const pop = document.createElement('div');
+        pop.className = 'dmg-pop miss';
+        pop.textContent = _t('失误');
+        vfx.appendChild(pop);
+        setTimeout(() => pop.remove?.(), 640);
+      }
+      return;
+    }
+    if (vfx?.appendChild) {
+      while ((vfx.querySelectorAll?.('.vfx-impact')?.length || 0) >= 5) vfx.querySelector?.('.vfx-impact')?.remove?.();
+      while ((vfx.querySelectorAll?.('.dmg-pop')?.length || 0) >= 5) vfx.querySelector?.('.dmg-pop')?.remove?.();
+      const imp = document.createElement('div');
+      const dirClass = crit ? 'slash-x' : (right ? 'slash-r' : 'slash-l');
+      imp.className = 'vfx-impact ' + dirClass + (crit ? ' is-crit' : '') + (parry ? ' is-parry' : '');
+      const sparks = Array.from({ length: crit ? 8 : 6 }, (_, i) => {
+        const deg = i * (crit ? 45 : 60) + (right ? 14 : -14);
+        const rad = deg * Math.PI / 180;
+        const dist = crit ? 92 : 66;
+        return `<i class="vfx-streak" style="--dx:${Math.round(Math.cos(rad) * dist)}px;--dy:${Math.round(Math.sin(rad) * dist)}px;--ang:${deg}deg"></i>`;
+      }).join('');
+      const slashSvg = `<svg class="vfx-slash-arc" viewBox="0 0 160 160" aria-hidden="true"><path d="M22 126 Q78 30 140 24 Q92 64 34 136 Z"/></svg>${crit ? '<svg class="vfx-slash-arc arc2" viewBox="0 0 160 160" aria-hidden="true"><path d="M22 126 Q78 30 140 24 Q92 64 34 136 Z"/></svg>' : ''}`;
+      imp.innerHTML = `${slashSvg}<div class="vfx-impact-ring"></div>${sparks}`;
+      vfx.appendChild(imp);
+      setTimeout(() => imp.remove?.(), 420);
+
+      if (dmg > 0) {
+        const pop = document.createElement('div');
+        pop.className = 'dmg-pop' + (crit ? ' crit' : '') + (parry ? ' parry' : '');
+        pop.style.setProperty?.('--px', ((right ? 12 : -12) + Math.round((Math.random() - 0.5) * 26)) + 'px');
+        pop.textContent = (crit ? '💥 −' : parry ? '⚔️ −' : '−') + dmg;
+        vfx.appendChild(pop);
+        setTimeout(() => pop.remove?.(), 640);
+      }
+    }
+    if (foe?.classList && crit) {
+      foe.classList.remove('foe-crit');
+      void foe.offsetWidth;
+      foe.classList.add('foe-crit');
+      setTimeout(() => foe.classList?.remove?.('foe-crit'), 220);
+    }
+  }
   function triggerArenaVfx(kind = 'atk') {
     const vfx = $('arenaVfx');
     if (vfx && vfx.appendChild) {
-      while ((vfx.children?.length || 0) >= 3) vfx.firstElementChild?.remove?.();
+      while ((vfx.querySelectorAll?.('.vfx-layer')?.length || 0) >= 3) vfx.querySelector?.('.vfx-layer')?.remove?.();
       const layer = document.createElement('div');
       layer.className = 'vfx-layer vfx-' + kind;
-      const sparks = Array.from({ length: 6 }, (_, i) => {
-        const a = (i * 60 + 18) * Math.PI / 180;
-        return `<i class="vfx-spark" style="--dx:${Math.round(Math.cos(a) * 92)}px;--dy:${Math.round(Math.sin(a) * 92)}px;--rot:${i * 60}deg"></i>`;
+      const sparks = Array.from({ length: 8 }, (_, i) => {
+        const a = (i * 45 + 18) * Math.PI / 180;
+        return `<i class="vfx-spark" style="--dx:${Math.round(Math.cos(a) * 108)}px;--dy:${Math.round(Math.sin(a) * 108)}px;--rot:${i * 45}deg"></i>`;
       }).join('');
-      layer.innerHTML = `<div class="vfx-flash"></div><div class="vfx-ring"></div><div class="vfx-beam"></div>${sparks}`;
+      let sig = '<div class="vfx-beam"></div>';
+      if (kind === 'bolt' || kind === 'charge') {
+        sig = '<svg class="vfx-sig-svg vfx-bolt-svg" viewBox="0 0 120 180" aria-hidden="true"><path d="M68 4 L34 86 L62 86 L40 174 L92 74 L62 74 Z"/></svg>';
+      } else if (kind === 'ice') {
+        sig = '<svg class="vfx-sig-svg vfx-ice-svg" viewBox="0 0 140 140" aria-hidden="true"><path d="M70 8 L78 52 L122 36 L88 70 L122 104 L78 88 L70 132 L62 88 L18 104 L52 70 L18 36 L62 52 Z"/></svg>';
+      } else if (kind === 'slash' || kind === 'crit') {
+        sig = '<svg class="vfx-sig-svg vfx-cross-svg" viewBox="0 0 160 160" aria-hidden="true"><path d="M18 134 Q78 26 144 20 Q92 66 28 142 Z"/><path d="M142 134 Q82 26 16 20 Q68 66 132 142 Z"/></svg>';
+      } else if (kind === 'fire' || kind === 'oil') {
+        sig = '<div class="vfx-beam"></div><div class="vfx-flame-core"></div>';
+      }
+      layer.innerHTML = `<div class="vfx-flash"></div><div class="vfx-ring"></div>${sig}${sparks}`;
       vfx.appendChild(layer);
-      setTimeout(() => layer.remove?.(), 580);
+      setTimeout(() => layer.remove?.(), 600);
     }
     const foe = $('arenaFoe');
     if (foe && kind !== 'buff' && kind !== 'heal' && kind !== 'shield') {
@@ -1940,11 +2003,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const bossPhase = b => b.hp * 3 > b.max * 2 ? 1 : b.hp * 3 > b.max ? 2 : 3;
   function paintArena() {
     const { battle: b, boss, rush } = activeTarget;
+    const { ELEMENTS } = window.RIFT_ADVENTURE;
     const phase = bossPhase(b);
     const life = b.hp + ' / ' + b.max;
-    if ($('enemyLife').textContent !== life) $('enemyLife').textContent = life;
-    $('enemyFill').style.width = b.hp * 100 / b.max + '%';
+    const hpEl = $('enemyLife');
+    if (hpEl && hpEl.textContent !== life) hpEl.textContent = life;
+    const fill = $('enemyFill');
+    if (fill) fill.style.width = b.hp * 100 / b.max + '%';
+    const hpRing = $('enemyHpRing');
+    if (hpRing) {
+      const hpPct = Math.max(0, Math.min(100, b.hp * 100 / b.max));
+      hpRing.style?.setProperty?.('--hp', hpPct.toFixed(1));
+      hpRing.style?.setProperty?.('--hpc', hpPct > 50 ? '#ff6b4a' : hpPct > 25 ? '#ff9f43' : '#ff3358');
+    }
     $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? boss.phases[phase - 1] : _t('遭遇战');
+    const buffsEl = $('foeBuffs');
+    if (buffsEl) {
+      buffsEl.innerHTML = (boss && phase > 1 ? `<span class="foe-icon-pill is-boss">🔥 ${boss.phases[phase - 1]}</span>` : '')
+        + [['guard', '🛡️', _t('挡')], ['parry', '⚔️', _t('弹')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
+          .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} ${name}${b[k] > 1 ? ' ' + b[k] : ''}</span>`).join('')
+        + [['boost', '✨', _t('倍')], ['last', '💗', _t('保')]]
+          .filter(([k]) => b[k]).map(([, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} ${name}</span>`).join('');
+    }
+    const debuffsEl = $('foeDebuffs');
+    if (debuffsEl) {
+      debuffsEl.innerHTML = (rush ? `<span class="foe-icon-pill is-debuff">💫 ${_t('破防')}</span>` : '')
+        + (b.mark ? `<span class="foe-icon-pill taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
+        + [['burn', '🔥', _t('烫')], ['open', '🎯', _t('破绽')], ['slow', '❄️', _t('缓')], ['vuln', '💔', _t('破甲')], ['zap', '⚡', _t('过载')], ['steam', '💨', _t('蒸')], ['stew', '🍲', _t('慢煮')]]
+          .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-debuff">${ico} ${name} ${b[k]}</span>`).join('');
+    }
     const zone = activeTarget.arcZone || (rightBonus() ? 'right' : 'left');
     const dirMark = zone === 'purple' ? '◆ ' : zone === 'right' ? ' ▶' : '◀ ';
     const cb = $('arenaCombo');
@@ -1985,10 +2072,55 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const { SKILLS, TRIGGERS, ELEMENTS } = window.RIFT_ADVENTURE;
       const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
       const icons = ids => ids.slice(0, 3).map(o => skillIco(o.id)).join('') + (ids.length > 3 ? '+' + (ids.length - 3) : '');
-      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
-        + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
-        + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
-        + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
+      if (activeTarget.arena) {
+        const cardState = k => {
+          const trig = TRIGGERS[k.on];
+          return {
+            fired: k.ids.some(o => b.fired?.includes(o.id)),
+            ready: trig.charge ? (b.charge || 0) >= 85 : (k.count || 0) >= trig.need - 1
+          };
+        };
+        const wingCard = k => {
+          const { fired, ready } = cardState(k);
+          const trig = TRIGGERS[k.on];
+          const label = k.ids.length > 1 ? icons(k.ids) : (k.ids.length === 1 ? skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name : '—');
+          const prog = trig.charge
+            ? `<i class="wing-bar"><i style="width:${Math.round(b.charge || 0)}%"></i></i>`
+            : Array.from({ length: trig.need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('');
+          return `<div class="skill-wing-card ${fired ? 'fired' : ''} ${ready ? 'ready' : ''}"><b>${label}</b><small>${trig.tag} <span class="wing-pips">${prog}</span></small></div>`;
+        };
+        const active = b.skills.slice(0, 4);
+        const slotHtml = idx => active[idx] ? wingCard(active[idx]) : '<div class="skill-wing-card empty"></div>';
+        const leftHtml = slotHtml(0) + slotHtml(2);
+        const rightHtml = slotHtml(1) + slotHtml(3);
+        $('capSkills').innerHTML = `<div class="skill-wing left">${leftHtml}</div><div class="skill-wing right">${rightHtml}</div>`;
+        for (let i = 0; i < 4; i++) {
+          const glow = $('wingGlow' + i);
+          if (!glow?.classList) continue;
+          const k = active[i];
+          const st = k ? cardState(k) : { fired: false, ready: false };
+          if (st.fired) {
+            glow.classList.remove('burst');
+            void glow.offsetWidth;
+            glow.classList.add('burst');
+            clearTimeout(glow._burstTimer);
+            glow._burstTimer = setTimeout(() => glow.classList?.remove?.('burst'), 500);
+          }
+          if (k?.active && (b[k.active.key] || 0) > 0) {
+            const rem = Math.min(1, b[k.active.key] / Math.max(1, k.active.peak));
+            glow.style?.setProperty?.('--act-lvl', (0.3 + 0.7 * rem).toFixed(2));
+            glow.classList.add('active');
+          } else {
+            if (k) k.active = null;
+            glow.classList.remove('active');
+          }
+        }
+      } else {
+        $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+          + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
+          + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
+          + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
+      }
     } else $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
     const guard = b?.guard || 0;
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
@@ -2001,6 +2133,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('captureRing').style.setProperty?.('--remaining', '100%');
     $('captureRing').classList.add('rushing');
     if (target.arena) {
+      $('arenaScene')?.classList?.add?.('rushing-foe');
       $('triggerPad').classList.remove('favored');
       $('rightPad').classList.remove('favored');
     }
@@ -2014,16 +2147,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const r = target.rush;
     if (r.left <= 0) return;
     r.taps++;
+    let hitRes = { dealt: 0, crit: r.taps % 4 === 0 };
     if (target.arena && target.battle && !r.finish) {
       const b = target.battle;
-      b.hurt(target.boss ? 6 : 4);
+      hitRes = b.rushHit(r.taps % 4 === 0);
       if (!b.hp) r.left = 0;
     }
     if (target.arena) {
       paintArena();
-      recoil(r.taps % 4 === 0);
+      recoil(hitRes.crit, r.taps % 2 === 1);
+      spawnHitImpact({ dmg: r.finish ? 0 : hitRes.dealt, crit: hitRes.crit, right: r.taps % 2 === 1 });
     } else $('capHitsTxt').textContent = '×' + r.taps;
-    cue('hit'); impact(r.taps % 4 === 0 ? 55 : 34, r.taps % 4 === 0);
+    cue('hit'); impact(hitRes.crit ? 55 : 34, hitRes.crit);
   }
   // Rolled once per catch: the goal line shows it before the tapping is over.
   const baseOf = target => target.base ??= captureQuantity(target.def);
@@ -2058,6 +2193,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (r.finish || !target.battle.hp) return finishRing(target);
     if (r.taps >= 6) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
     $('captureRing').classList.remove('rushing');
+    $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('triggerPad').innerHTML = attackLabel(false);
     $('rightPad').innerHTML = attackLabel(true);
     paintScore(); paintRing(); paintPace();
@@ -2107,38 +2243,54 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = target.tInfo;
 
     captureStage().innerHTML = `
-      ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene"><div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div><div class="arena-vfx" id="arenaVfx"></div></div>` : ''}
       <div class="capture-wrap ${target.arena ? 'arena' : ''}" style="--rc:${t.color}">
+        ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene">
+          <div class="foe-corners">
+            <div class="foe-corner left">
+              <div class="foe-title"><b>${target.enemy.name}</b><small id="enemyPhase"></small></div>
+              <div class="foe-icons" id="foeBuffs"></div>
+            </div>
+            <div class="foe-corner right">
+              <div class="foe-icons" id="foeDebuffs"></div>
+            </div>
+          </div>
+          <div class="arena-foe-stage">
+            <div class="arena-foe-shadow" aria-hidden="true"></div>
+            <div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div>
+          </div>
+          <div class="arena-vfx" id="arenaVfx"></div>
+        </div>` : ''}
         <div class="cap-stats">
           <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : _t`${t.name}素材 · ${target.def.shape.length} 格`}</span>
           <span class="cap-stars" id="capHitsTxt"></span>
         </div>
-        ${target.battle ? '<div class="skill-row" id="capSkills"></div>' : ''}
+        ${target.arena ? `<div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div><div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient><linearGradient id="wingFireL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff4bd" stop-opacity=".72"/><stop offset="58%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#ffe066" stop-opacity="0"/></linearGradient><linearGradient id="wingFireR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe066" stop-opacity="0"/><stop offset="42%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#fff4bd" stop-opacity=".72"/></linearGradient><linearGradient id="wingDivL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c8a06e" stop-opacity=".85"/><stop offset="70%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#8f6f52" stop-opacity="0"/></linearGradient><linearGradient id="wingDivR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8f6f52" stop-opacity="0"/><stop offset="30%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#c8a06e" stop-opacity=".85"/></linearGradient></defs><path d="M 0 4 Q 62 34 138 46 L 262 46 Q 338 34 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/><path id="wingGlow0" class="wing-quad" d="M 0 4 Q 62 34 138 46 L 140 104 L 0 104 Z" fill="url(#wingFireL)"/><path id="wingGlow1" class="wing-quad" d="M 262 46 Q 338 34 400 4 L 400 104 L 260 104 Z" fill="url(#wingFireR)"/><path id="wingGlow2" class="wing-quad" d="M 0 104 L 140 104 L 140 169 Q 75 168 0 176 Z" fill="url(#wingFireL)"/><path id="wingGlow3" class="wing-quad" d="M 260 104 L 400 104 L 400 176 Q 325 168 260 169 Z" fill="url(#wingFireR)"/><path d="M 0 4 Q 62 34 138 46 M 262 46 Q 338 34 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><rect x="8" y="103" width="100" height="1.8" rx="1" fill="url(#wingDivL)"/><rect x="292" y="103" width="100" height="1.8" rx="1" fill="url(#wingDivR)"/><path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg><div class="skill-wings" id="capSkills"></div>` : (target.battle ? '<div class="skill-row" id="capSkills"></div>' : '')}
         <div class="ring-stage" id="captureRing">
-          ${target.arena ? '<div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>' : ''}
+          ${target.arena ? '<div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div><div class="enemy-hp-ring" id="enemyHpRing" aria-hidden="true"></div>' : ''}
           <svg viewBox="0 0 360 360" aria-hidden="true">
             <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
-            <circle cx="180" cy="180" r="174" fill="#fff3d8" stroke="#4a2c22" stroke-width="6"/>
-            <circle cx="180" cy="180" r="146" fill="none" stroke="#6d4a3c" stroke-width="42"/>
+            <circle cx="180" cy="180" r="174" fill="${target.arena ? '#2f1f29' : '#fff3d8'}" stroke="#4a2c22" stroke-width="6"/>
+            <circle cx="180" cy="180" r="146" fill="none" stroke="${target.arena ? '#4a313e' : '#6d4a3c'}" stroke-width="42"/>
             <circle cx="180" cy="180" r="146" fill="none" stroke="#93695a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 25.48"/>
             <path id="capArcEdge" fill="none" stroke="#4a2c22" stroke-width="50" stroke-linecap="butt"/>
             <path id="capArc" fill="none" stroke="${t.color}" stroke-width="42" stroke-linecap="butt"/>
             <path id="capArcCandy" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="42" stroke-linecap="butt" stroke-dasharray="11 11"/>
             <path id="capCore" fill="none" stroke="#fffdd0" stroke-width="49"/>
-            <circle cx="180" cy="180" r="117" fill="#fbe3b6" stroke="#4a2c22" stroke-width="5"/>
-            <circle cx="180" cy="180" r="104" fill="none" stroke="#e2674f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
+            <circle cx="180" cy="180" r="117" fill="${target.arena ? '#241720' : '#fbe3b6'}" stroke="${target.arena ? '#c88d4e' : '#4a2c22'}" stroke-width="5"/>
+            <circle cx="180" cy="180" r="104" fill="none" stroke="${target.arena ? '#ffcf70' : '#e2674f'}" stroke-opacity="${target.arena ? '.35' : '1'}" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>
-          <div class="ring-center">${target.arena ? '<div class="arena-meter"><small id="enemyPhase"></small><b id="enemyLife"></b><i><i id="enemyFill"></i></i><strong id="arenaCombo"></strong><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center">${target.arena ? '<div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
             <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
             <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
             <path id="capSweat" d="M196 22 Q199 28 196 31 Q193 28 196 22 Z" fill="#63d9ff" stroke="#366b8a" stroke-width="1" opacity="0"/></svg>
         </div>
+        ${target.arena ? '</div>' : ''}
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
-        ${target.arena ? '<div class="arena-keys">' : ''}
+        ${target.arena ? '<div class="combat-belt" id="combatBelt"></div><div class="arena-keys">' : ''}
         <button class="trigger-pad" id="triggerPad" ${target.arena ? '' : `style="--rc:${t.color}"`}>${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
-        ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button></div><div class="combat-belt" id="combatBelt"></div>' : ''}
+        ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button></div>' : ''}
       </div>
     `;
     ringKey = null;
@@ -2292,11 +2444,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // A battle: every press deals or takes damage, and runs of presses set off skills.
-  function recoil(heavy) {
+  function recoil(heavy, right = false) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const foe = activeTarget.arena ? $('arenaFoe') : $('captureRing').querySelector('.exp-icon');
     activeTarget.kick?.cancel();
-    activeTarget.kick = foe?.animate?.([{ transform: 'none' }, { transform: 'translate(' + (heavy ? 13 : 6) + 'px,-5px) rotate(4deg) scale(.95)', offset: .22 }, { transform: 'none' }], heavy ? 175 : 115);
+    const dx = (right ? -1 : 1) * (heavy ? 12 : 6), rot = (right ? -1 : 1) * (heavy ? 5 : 2.5);
+    activeTarget.kick = foe?.animate?.([
+      { transform: 'none' },
+      { transform: `translate(${dx}px,-6px) rotate(${rot}deg) scale(${heavy ? '1.14,0.86' : '1.07,0.93'})`, offset: .22 },
+      { transform: 'none' }
+    ], heavy ? 190 : 120);
   }
   function judgeBattle(hit, sharp, right = false) {
     const b = activeTarget.battle, phase = bossPhase(b);
@@ -2363,7 +2520,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pop.style.top = rp.top + '%';
     pop.innerHTML = (r.crit ? '<small>' + _t('💥 暴击！') + '</small>' : sharp ? '<small>' + _t('精准 ') + '</small>' : '') + (hit ? '−' + r.dealt : r.parried ? _t`弹反 −${r.dealt}` : r.saved ? _t('挡住了') : _t('失误'));
     $('captureRing').appendChild(pop); setTimeout(() => pop.remove(), 540);
-    if (hit) recoil(heavy);
+    if (hit) {
+      recoil(heavy, right);
+      if (activeTarget.arena) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right });
+    } else if (activeTarget.arena) {
+      if (r.parried) {
+        recoil(false, right);
+        spawnHitImpact({ dmg: r.dealt, parry: true, right });
+      } else {
+        spawnHitImpact({ miss: true });
+      }
+    }
     if (hit) window.BistroAudio.strike(capCombo, heavy);
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));

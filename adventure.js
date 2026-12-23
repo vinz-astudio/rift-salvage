@@ -149,7 +149,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Skill slots: one at combat level 1, one more every two levels, five at most. A slot has one trigger and any number of skills.
   // Going off, it plays one of them, each as likely as the others. Now and then all of them: the base chance plus the gear's `multi`.
   // All at once shares the power of three, so a slot stuffed with every skill is not stronger than a chosen one.
-  const SLOT_RULES = { most: 5, levels: 2, all: .05, allMost: .5, share: 3 };
+  const SLOT_RULES = { most: 4, levels: 2, all: .05, allMost: .5, share: 3 };
   const slotsAt = lv => Math.min(SLOT_RULES.most, 1 + Math.floor((lv - 1) / SLOT_RULES.levels));
   const allChance = stats => Math.min(SLOT_RULES.allMost, SLOT_RULES.all + (stats?.multi || 0));
   const TREE_RULES = { maxRank: 3, rankStep: .25, levelPoints: 5 };       // levelPoints: skill points per combat level
@@ -290,10 +290,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           b.charge = Math.min(100, b.charge + (sharp ? 3.8 : 3.0) + (matched ? 0.4 : 0));
           chargeFull = b.charge >= 100 && b.hp > 0;
         }
+        const DUR_KEYS = ['burn', 'open', 'wide', 'slow', 'vuln', 'sureCrit', 'parry', 'fever', 'lock', 'zap', 'steam', 'stew', 'boost', 'last'];
         const fire = (k, on) => {
           const many = k.ids.length > 1 && b.rng() < allChance(stats), share = many ? Math.min(1, SLOT_RULES.share / k.ids.length) : 1;
           if (many) all = true;
+          const before = DUR_KEYS.map(key => b[key] || 0);
           for (const o of many ? k.ids : [k.ids[k.ids.length > 1 ? Math.floor(b.rng() * k.ids.length) : 0]]) { if (b.hp <= 0) break; b.cast(o.id, on.power * share * rankPower(o.rank)); fired.push(o.id); }
+          let bestKey = null, bestVal = 0;
+          DUR_KEYS.forEach((key, j) => {
+            const v = b[key] || 0;
+            if (v > before[j] && v > bestVal) { bestKey = key; bestVal = v; }
+          });
+          if (bestKey) k.active = { key: bestKey, peak: bestVal };
         };
         const side = zone === null || zone === 'purple' || (zone === 'right') === right;
         for (const k of b.skills) {
@@ -314,6 +322,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (b.reacts.length) for (const k of b.skills) if (TRIGGERS[k.on].react && b.hp > 0) fire(k, TRIGGERS[k.on]);
         if (chargeFull || chargeFired) b.charge = 0;
         return { fired, all, reacts: b.reacts, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
+      },
+      rushHit(forceCrit = false) {
+        const comboMult = 1 + Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1) + Math.min(5, b.combo) * (stats.comboDmg || 0);
+        const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
+        const crit = forceCrit || b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
+        let dmg = (10 + b.bonus) * comboMult;
+        if (crit) dmg *= 1.6;
+        if (b.fever > 0) dmg *= 1.4;
+        if (b.vuln > 0) dmg *= 1.3;
+        if (b.buffHits > 0) dmg *= 1.5;
+        if (Date.now() < b.debuffUntil) dmg *= 1.3;
+        b.dealt = 0;
+        b.hurt(dmg);
+        return { dealt: b.dealt, crit };
       }
     };
     return b;
@@ -1429,13 +1451,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
     };
   }
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3, 4].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
   // Until v13.33 there were five slots of one skill each, { id, on }. They keep their order and trigger as far as slots are open;
   // the skills that are left join those slots in turn, so none of them stops working.
   function slotList(list, open) {
-    const out = [0, 1, 2, 3, 4].map(() => ({ on: 'combo3', ids: [] })), seen = new Set(), fresh = id => SKILLS[id] && !seen.has(id) && !!seen.add(id);
+    const out = Array.from({ length: SLOT_RULES.most }, () => ({ on: 'combo3', ids: [] })), seen = new Set(), fresh = id => SKILLS[id] && !seen.has(id) && !!seen.add(id);
     if (list.some(k => k?.id)) list.filter(k => k && TRIGGERS[k.on] && fresh(k.id)).forEach((k, i) => { const s = out[i % open]; if (i < open) s.on = k.on; s.ids.push(k.id); });
-    else out.forEach((s, i) => { const k = list[i]; if (!k) return; if (TRIGGERS[k.on]) s.on = k.on; if (Array.isArray(k.ids)) s.ids = k.ids.filter(fresh); });
+    else list.forEach((k, i) => {
+      if (!k) return;
+      const targetIdx = i < out.length ? i : Math.max(0, Math.min(open, out.length) - 1);
+      const s = out[targetIdx];
+      if (i < out.length && TRIGGERS[k.on]) s.on = k.on;
+      if (Array.isArray(k.ids)) s.ids.push(...k.ids.filter(fresh));
+    });
     return out;
   }
   function normalize(a) {

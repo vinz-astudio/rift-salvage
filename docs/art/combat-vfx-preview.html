@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>废土次元餐厅 · 战斗表现、环心排版与 VFX 互动预览</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+  body { margin: 0; background: #14121d; color: #fff5db; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 16px; gap: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; max-width: 520px; justify-content: center; }
+  .controls button { border: 2px solid #8a6048; background: #2d1f26; color: #ffe7b3; padding: 6px 11px; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 12px; }
+  .controls button:hover { background: #462c38; border-color: #ffe066; }
+  .phone-frame { width: 390px; height: 740px; border: 3px solid #593b39; border-radius: 26px; overflow: hidden; background: #181626; display: flex; flex-direction: column; }
+  .phone-frame .stage { position: relative; flex: 1; min-height: 0; display: flex; container-type: size; }
+  .arena-foe-stage .game-sprite { display: inline-block; width: var(--icon, 164px); height: var(--icon, 164px); background-repeat: no-repeat; }
+  .arena-foe-stage .game-sprite.bosses { background-image: url('../../art/bosses.webp'); background-size: 200% 100%; }
+  .arena-foe-stage .game-sprite.advfoe { background-image: url('../../art/advfoes.png'); background-size: 400% 200%; }
+</style>
+<h2 style="margin:0">无框怪物舞台 · 翼卡技能 · 环心外环血条 · GPU 特效预览</h2>
+<div class="controls">
+  <button onclick="setFoe('boss2')">Boss: 沸锅章皇</button>
+  <button onclick="setFoe('boss3')">Boss: 裂隙魔花</button>
+  <button onclick="setFoe('adv')">普通怪: 废铁蟹</button>
+  <button onclick="hit(false,false)">左击命中</button>
+  <button onclick="hit(true,false)">右击命中</button>
+  <button onclick="hit(false,true)">紫色暴击!</button>
+  <button onclick="miss()">失误 (敌扑击)</button>
+  <button onclick="toggleRush()">切换破防连打</button>
+  <button onclick="skill('fire', '🔥 爆炒烈焰')">🔥 火焰柱</button>
+  <button onclick="skill('ice', '❄️ 急冻冰星')">❄️ 冰星阵</button>
+  <button onclick="skill('bolt', '⚡ 高压电弧')">⚡ 雷击</button>
+  <button onclick="skill('slash', '⚔️ 双重切斩')">⚔️ 双重斩</button>
+  <button onclick="skill('react', '💥 焦香反应！')">💥 反应爆</button>
+  <button onclick="skill('shield', '🛡️ 铁锅护盾')">🛡️ 护盾</button>
+  <button onclick="skill('heal', '💚 热汤回血')">💚 治疗</button>
+  <button onclick="skill('debuff', '🟣 破甲调味')">🟣 诅咒</button>
+</div>
+<div class="phone-frame">
+  <div class="stage">
+    <div class="stage-box">
+      <div class="capture-wrap arena" style="--rc:#3ce8ff">
+        <div class="arena-scene giant" data-boss="boss2" id="arenaScene">
+          <div class="foe-corners">
+            <div class="foe-corner left">
+              <div class="foe-title"><b id="foeName">沸锅章皇</b><small id="enemyPhase">一阶段</small></div>
+              <div class="foe-icons" id="foeBuffs">
+                <span class="foe-icon-pill is-buff">🛡️ 挡 2</span>
+                <span class="foe-icon-pill is-buff">⚔️ 弹</span>
+              </div>
+            </div>
+            <div class="foe-corner right">
+              <div class="foe-icons" id="foeDebuffs">
+                <span class="foe-icon-pill">🌶️ 辣</span>
+                <span class="foe-icon-pill is-debuff">🔥 烫 3</span>
+                <span class="foe-icon-pill is-debuff">💔 破甲 2</span>
+              </div>
+            </div>
+          </div>
+          <div class="arena-foe-stage">
+            <div class="arena-foe-shadow"></div>
+            <div id="arenaFoe" class="exp-icon"><span class="game-sprite bosses" style="background-position:0% 0%"></span></div>
+          </div>
+          <div class="arena-vfx" id="arenaVfx"></div>
+        </div>
+        <div class="arena-banner-slot">
+          <div class="ring-banner" id="ringBanner" hidden></div>
+        </div>
+        <div class="arena-ring-deck">
+          <svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient>
+              <linearGradient id="wingFireL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff4bd" stop-opacity=".72"/><stop offset="58%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#ffe066" stop-opacity="0"/></linearGradient>
+              <linearGradient id="wingFireR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe066" stop-opacity="0"/><stop offset="42%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#fff4bd" stop-opacity=".72"/></linearGradient>
+              <linearGradient id="wingDivL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c8a06e" stop-opacity=".85"/><stop offset="70%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#8f6f52" stop-opacity="0"/></linearGradient>
+              <linearGradient id="wingDivR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8f6f52" stop-opacity="0"/><stop offset="30%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#c8a06e" stop-opacity=".85"/></linearGradient>
+            </defs>
+            <path d="M 0 4 Q 62 34 138 46 L 262 46 Q 338 34 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/>
+            <path id="wingGlow0" class="wing-quad" d="M 0 4 Q 62 34 138 46 L 140 104 L 0 104 Z" fill="url(#wingFireL)"/>
+            <path id="wingGlow1" class="wing-quad" d="M 262 46 Q 338 34 400 4 L 400 104 L 260 104 Z" fill="url(#wingFireR)"/>
+            <path id="wingGlow2" class="wing-quad" d="M 0 104 L 140 104 L 140 169 Q 75 168 0 176 Z" fill="url(#wingFireL)"/>
+            <path id="wingGlow3" class="wing-quad" d="M 260 104 L 400 104 L 400 176 Q 325 168 260 169 Z" fill="url(#wingFireR)"/>
+            <path d="M 0 4 Q 62 34 138 46 M 262 46 Q 338 34 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/>
+            <rect x="8" y="103" width="100" height="1.8" rx="1" fill="url(#wingDivL)"/>
+            <rect x="292" y="103" width="100" height="1.8" rx="1" fill="url(#wingDivR)"/>
+            <path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/>
+          </svg>
+          <div class="skill-wings" id="capSkills">
+            <div class="skill-wing left">
+              <div class="skill-wing-card ready" id="wing0"><b>🔥 喷火</b><small>连3 <span class="wing-pips"><i class="on"></i><i class="on"></i><i></i></span></small></div>
+              <div class="skill-wing-card" id="wing2"><b>❄️ 急冻</b><small>暴2 <span class="wing-pips"><i class="on"></i><i></i></span></small></div>
+            </div>
+            <div class="skill-wing right">
+              <div class="skill-wing-card" id="wing1"><b>⚡ 过载</b><small>蓄力 <span class="wing-pips"><i class="wing-bar"><i style="width:72%"></i></i></span></small></div>
+              <div class="skill-wing-card" id="wing3"><b>🛡️ 锅盖</b><small>精3 <span class="wing-pips"><i class="on"></i><i class="on"></i><i></i></span></small></div>
+            </div>
+          </div>
+          <div class="ring-stage" id="captureRing">
+            <div class="outer-charge-ring" style="--charge:72"></div>
+            <div class="enemy-hp-ring" id="enemyHpRing" style="--hp:100;--hpc:#ff6b4a"></div>
+            <svg viewBox="0 0 360 360">
+              <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
+              <circle cx="180" cy="180" r="174" fill="#2f1f29" stroke="#4a2c22" stroke-width="6"/>
+              <circle cx="180" cy="180" r="146" fill="none" stroke="#4a313e" stroke-width="42"/>
+              <path fill="none" stroke="#4a2c22" stroke-width="50" d="M 180 34 A 146 146 0 0 1 306 107"/>
+              <path fill="none" stroke="#3ce8ff" stroke-width="42" d="M 180 34 A 146 146 0 0 1 306 107"/>
+              <circle cx="180" cy="180" r="117" fill="#241720" stroke="#c88d4e" stroke-width="5"/>
+              <circle cx="180" cy="180" r="104" fill="none" stroke="#ffcf70" stroke-opacity=".35" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
+            </svg>
+            <div class="ring-center">
+              <div class="arena-meter">
+                <span class="center-hp" id="enemyLife">180 / 180</span>
+                <strong id="arenaCombo" class="combo-t3">
+                  <span class="combo-main">×12 ▶</span>
+                  <span class="combo-lr"><i class="c-l">L×6</i><i class="c-r">R×6</i></span>
+                  <small class="combo-sub">增伤 +120%</small>
+                </strong>
+              </div>
+            </div>
+            <svg class="cap-hand" style="transform:rotate(32deg)" viewBox="0 0 360 360"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
+          </div>
+        </div>
+        <div class="cap-line"><span class="cap-lives"><i>♥</i><i>♥</i><i>♥</i></span><span class="cap-pace">连击节奏 100%</span></div>
+        <div class="combat-belt" id="combatBelt">
+          <button class="belt-btn"><b>🩹</b><span>急救包 ×2</span></button>
+          <button class="belt-btn"><b>⚡</b><span>肾上腺 ×1</span></button>
+          <button class="belt-btn"><b>🔋</b><span>电磁雷 ×1</span></button>
+          <button class="belt-btn"><b>💨</b><span>烟雾弹 ×1</span></button>
+        </div>
+        <div class="arena-keys">
+          <button class="trigger-pad favored" id="triggerPad" onclick="hit(false,false)">左击<small>方位 +5</small></button>
+          <button class="trigger-pad" id="rightPad" onclick="hit(true,false)">右击<small>R</small></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let hp = 180, max = 180, combo = 12, rushing = false, bannerTimer = null;
+function showBanner(txt, col = '#ffe066') {
+  const el = document.getElementById('ringBanner');
+  el.textContent = txt; el.style.borderColor = col; el.style.color = col; el.hidden = false;
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { el.hidden = true; }, 1400);
+}
+function syncHp() {
+  const pct = Math.max(0, Math.min(100, hp * 100 / max));
+  const ring = document.getElementById('enemyHpRing');
+  ring.style.setProperty('--hp', pct.toFixed(1));
+  ring.style.setProperty('--hpc', pct > 50 ? '#ff6b4a' : pct > 25 ? '#ff9f43' : '#ff3358');
+  document.getElementById('enemyLife').textContent = hp + ' / ' + max;
+}
+function setFoe(k) {
+  const sc = document.getElementById('arenaScene'), f = document.getElementById('arenaFoe');
+  hp = max = 180; syncHp();
+  if (k === 'boss2') { sc.className = 'arena-scene giant'; sc.dataset.boss = 'boss2'; document.getElementById('foeName').textContent = '沸锅章皇'; f.innerHTML = '<span class="game-sprite bosses" style="background-position:0% 0%"></span>'; }
+  else if (k === 'boss3') { sc.className = 'arena-scene giant'; sc.dataset.boss = 'boss3'; document.getElementById('foeName').textContent = '裂隙魔花'; f.innerHTML = '<span class="game-sprite bosses" style="background-position:100% 0%"></span>'; }
+  else { sc.className = 'arena-scene'; sc.dataset.boss = ''; document.getElementById('foeName').textContent = '废铁钳蟹'; f.innerHTML = '<span class="game-sprite advfoe" style="background-position:0% 0%"></span>'; }
+}
+function hit(right, crit) {
+  const dmg = crit ? 42 : rushing ? 28 : 18; hp = Math.max(0, hp - dmg); combo++; syncHp();
+  const vfx = document.getElementById('arenaVfx'), imp = document.createElement('div');
+  imp.className = 'vfx-impact ' + (crit ? 'slash-x is-crit' : right ? 'slash-r' : 'slash-l');
+  const sparks = Array.from({length: crit ? 8 : 6}, (_, i) => { const d = i * (crit ? 45 : 60), r = d * Math.PI / 180; return `<i class="vfx-streak" style="--dx:${Math.round(Math.cos(r)*75)}px;--dy:${Math.round(Math.sin(r)*75)}px;--ang:${d}deg"></i>`; }).join('');
+  imp.innerHTML = `<svg class="vfx-slash-arc" viewBox="0 0 160 160"><path d="M22 126 Q78 30 140 24 Q92 64 34 136 Z"/></svg>${crit ? '<svg class="vfx-slash-arc arc2" viewBox="0 0 160 160"><path d="M22 126 Q78 30 140 24 Q92 64 34 136 Z"/></svg>' : ''}<div class="vfx-impact-ring"></div>${sparks}`;
+  vfx.appendChild(imp); setTimeout(() => imp.remove(), 420);
+  const pop = document.createElement('div'); pop.className = 'dmg-pop' + (crit ? ' crit' : ''); pop.textContent = (crit ? '💥 −' : '−') + dmg;
+  vfx.appendChild(pop); setTimeout(() => pop.remove(), 640);
+  const foe = document.getElementById('arenaFoe');
+  foe.animate([{transform:'none'},{transform:`translate(${(right?-1:1)*(crit?12:6)}px,-6px) rotate(${(right?-1:1)*(crit?5:2.5)}deg) scale(${crit?'1.14,0.86':'1.07,0.93'})`,offset:.22},{transform:'none'}], crit?190:120);
+  if (crit) showBanner('⚡ 暴击触发！急冻星阵', '#ffe066');
+}
+function miss() {
+  const foe = document.getElementById('arenaFoe'), vfx = document.getElementById('arenaVfx');
+  foe.classList.remove('foe-lunge'); void foe.offsetWidth; foe.classList.add('foe-lunge');
+  const pop = document.createElement('div'); pop.className = 'dmg-pop miss'; pop.textContent = '失误';
+  vfx.appendChild(pop); setTimeout(() => pop.remove(), 640);
+}
+function toggleRush() {
+  rushing = !rushing;
+  document.getElementById('arenaScene').classList.toggle('rushing-foe', rushing);
+  document.getElementById('captureRing').classList.toggle('rushing', rushing);
+  if (rushing) showBanner('⚡ 蓄力满槽 · 破防连打！', '#ffe066');
+}
+let wingFadeTimers = [];
+function skill(kind, label) {
+  showBanner(label || '⚡ 技能触发！', kind === 'react' ? '#ff9ad5' : '#ffe066');
+  const w = document.getElementById('wing0'), wg = document.getElementById('wingGlow0');
+  wingFadeTimers.forEach(clearTimeout); wingFadeTimers = [];
+  w.classList.add('fired');
+  wg.classList.remove('burst', 'active'); void wg.offsetWidth; wg.classList.add('burst');
+  wingFadeTimers.push(setTimeout(() => { w.classList.remove('fired'); wg.classList.remove('burst'); }, 480));
+  if (['fire', 'ice', 'shield', 'debuff', 'bolt'].includes(kind)) {
+    wg.style.setProperty('--act-lvl', '1.0'); wg.classList.add('active');
+    wingFadeTimers.push(setTimeout(() => wg.style.setProperty('--act-lvl', '0.65'), 1200));
+    wingFadeTimers.push(setTimeout(() => wg.style.setProperty('--act-lvl', '0.35'), 2400));
+    wingFadeTimers.push(setTimeout(() => wg.classList.remove('active'), 3600));
+  }
+  const vfx = document.getElementById('arenaVfx'), layer = document.createElement('div');
+  layer.className = 'vfx-layer vfx-' + kind;
+  const sparks = Array.from({length:8}, (_,i)=>{const a=(i*45+18)*Math.PI/180;return `<i class="vfx-spark" style="--dx:${Math.round(Math.cos(a)*108)}px;--dy:${Math.round(Math.sin(a)*108)}px;--rot:${i*45}deg"></i>`;}).join('');
+  let sig = '<div class="vfx-beam"></div>';
+  if (kind==='bolt') sig = '<svg class="vfx-sig-svg vfx-bolt-svg" viewBox="0 0 120 180"><path d="M68 4 L34 86 L62 86 L40 174 L92 74 L62 74 Z"/></svg>';
+  else if (kind==='ice') sig = '<svg class="vfx-sig-svg vfx-ice-svg" viewBox="0 0 140 140"><path d="M70 8 L78 52 L122 36 L88 70 L122 104 L78 88 L70 132 L62 88 L18 104 L52 70 L18 36 L62 52 Z"/></svg>';
+  else if (kind==='slash') sig = '<svg class="vfx-sig-svg vfx-cross-svg" viewBox="0 0 160 160"><path d="M18 134 Q78 26 144 20 Q92 66 28 142 Z"/><path d="M142 134 Q82 26 16 20 Q68 66 132 142 Z"/></svg>';
+  else if (kind==='fire') sig = '<div class="vfx-beam"></div><div class="vfx-flame-core"></div>';
+  layer.innerHTML = `<div class="vfx-flash"></div><div class="vfx-ring"></div>${sig}${sparks}`;
+  vfx.appendChild(layer); setTimeout(() => layer.remove(), 600);
+}
+</script>
+</html>

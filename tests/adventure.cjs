@@ -140,19 +140,20 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
 }
 const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game's context have another prototype
 // Skill slots: by combat level, one trigger and any number of skills each, a skill in one slot only.
-{ assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 30].map(A.slotsAt), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5]);
+{ assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 30].map(A.slotsAt), [1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4]);
+  assert(Object.values(A.SKILLS).every(s => [...s.name].length <= 4), 'all skill names must be <= 4 chars');
   const lvXp = lv => { let n = 0; for (let i = 1; i < lv; i++) n += A.xpForCombatLevel(i); return n; };
   const y = boot(), a = y.adv, T = y.T, ids = () => T.loadout().map(k => k.on + ':' + k.ids.map(o => o.id)).join(' '); y.g.mode('map'); y.run(2); assert.equal(T.slots(), 1); assert.equal(ids(), 'combo3:torch,hands', 'a new player has both skills in the one slot');
   y.g.state.unlockedUtensils.push('quantum'); assert.equal(T.putSkill(0, 'quantum'), false, 'a tool alone is not enough: the skill must be learned on the tree'); a.tree.quantum = 1; a.tree.freezer = 1;
   assert.equal(T.putSkill(1, 'quantum'), false, 'slot 2 is still closed'); assert.equal(T.setTrigger(1, 'crit2'), false); a.bxp = lvXp(5); assert.equal(T.slots(), 3);
   assert(T.putSkill(1, 'quantum') && T.setTrigger(1, 'sharp3')); assert(T.putSkill(1, 'torch')); assert.equal(ids(), 'combo3:hands sharp3:quantum,torch', 'moving takes it out of the other slot'); assert(T.putSkill(1, 'torch')); assert.equal(ids(), 'combo3:hands sharp3:quantum'); assert.equal(T.setTrigger(0, 'nope'), false); assert.equal(T.putSkill(3, 'torch'), false); assert.equal(T.putSkill(0, 'freezer'), false, 'learned once, but the tool is gone');
-  y.g.adventure.renderSkillTree(y.get('tabTrip'), 'slots'); const html = y.get('tabTrip').innerHTML; assert(html.includes('data-put="1:quantum"') && html.includes('战斗 Lv.7 开放') && html.includes('战斗 Lv.9 开放') && !html.includes('战斗 Lv.5 开放') && html.includes('100%') && html.includes('5% 机会全部触发') && !html.includes('冰霜减速'));
+  y.g.adventure.renderSkillTree(y.get('tabTrip'), 'slots'); const html = y.get('tabTrip').innerHTML; assert(html.includes('data-put="1:quantum"') && html.includes('战斗 Lv.7 开放') && !html.includes('战斗 Lv.9 开放') && !html.includes('战斗 Lv.5 开放') && html.includes('100%') && html.includes('5% 机会全部触发') && !html.includes('冰霜减速'));
   // Loading keeps everything; what is broken is dropped.
   assert.equal(JSON.stringify(A.normalize(J(a)).skills), JSON.stringify(a.skills));
-  assert.deepEqual(J(A.normalize({ ...J(a), skills: [{ on: 'x', ids: ['torch', 'gone', 'torch'] }, null, { on: 'crit2', ids: ['torch', 'hands'] }, 5] }).skills), [{ on: 'combo3', ids: ['torch'] }, { on: 'combo3', ids: [] }, { on: 'crit2', ids: ['hands'] }, { on: 'combo3', ids: [] }, { on: 'combo3', ids: [] }]);
+  assert.deepEqual(J(A.normalize({ ...J(a), skills: [{ on: 'x', ids: ['torch', 'gone', 'torch'] }, null, { on: 'crit2', ids: ['torch', 'hands'] }, 5] }).skills), [{ on: 'combo3', ids: ['torch'] }, { on: 'combo3', ids: [] }, { on: 'crit2', ids: ['hands'] }, { on: 'combo3', ids: [] }]);
   // The five single slots of v13.33: open slots keep skill and trigger, the rest share them, none is lost.
   const five = [['torch', 'charge100'], ['hands', 'crit2'], ['mortar', 'sharp3'], ['smoker', 'alt3'], ['quantum', 'combo5']].map(([id, on]) => ({ id, on })), say = (skills, lv) => A.normalize({ ...J(A.fresh()), bxp: lvXp(lv), skills }).skills.filter(k => k.ids.length).map(k => k.on + ':' + k.ids).join(' ');
-  assert.equal(say(five, 1), 'charge100:torch,hands,mortar,smoker,quantum'); assert.equal(say(five, 5), 'charge100:torch,smoker crit2:hands,quantum sharp3:mortar'); assert.equal(say(five, 9), 'charge100:torch crit2:hands sharp3:mortar alt3:smoker combo5:quantum'); assert.equal(say([null, five[1], null, { id: 'gone', on: 'combo3' }, five[4]], 3), 'crit2:hands combo5:quantum');
+  assert.equal(say(five, 1), 'charge100:torch,hands,mortar,smoker,quantum'); assert.equal(say(five, 5), 'charge100:torch,smoker crit2:hands,quantum sharp3:mortar'); assert.equal(say(five, 9), 'charge100:torch,quantum crit2:hands sharp3:mortar alt3:smoker'); assert.equal(say([null, five[1], null, { id: 'gone', on: 'combo3' }, five[4]], 3), 'crit2:hands combo5:quantum');
   const old = A.normalize({ ...J(A.fresh()), skills: undefined }); assert.deepEqual(J(old.skills[0]), { on: 'combo3', ids: ['torch', 'hands'] }); }
 // One of several goes off, each as likely; sometimes all, and then more than three share the power.
 { const many = ids => A.battle(18e6, [{ on: 'combo3', ids: ids.map(id => ({ id, rank: 1 })) }]); let seed = 3; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -164,7 +165,9 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(burst(['quantum', 'torch']), 54); assert.equal(burst(['quantum', 'torch', 'solar', 'kiln', 'vamp_feast']), 20 + 12 + 16 + 12 + 11, 'five share the power of three');
   assert.equal(x.g.D.calcEquipStats({ pet: 'p' }, {}, [{ uid: 'p', slot: 'pet', multi: .07 }]).multi, .07); const rolled = Array.from({ length: 600 }, () => x.g.D.rollRandomEquip(5, 5)).filter(e => e.multi); assert(rolled.length > 60 && rolled.every(e => e.multi >= .05 && e.multi <= .27)); }
 // The old 25-second boss build: its bonuses have limits now, and an echo never grows by echoing itself.
-{ const b = A.battle(18e6, []); b.rng = () => .99; b.combo = 500; b.cast('overcharge', 1); let hp = b.hp; b.press(true, false); assert.equal(hp - b.hp, Math.round(10 * 1.5 * 1.6 + 30)); hp = b.hp; b.cast('microwave', 1); assert.equal(hp - b.hp >= 72, true); b.cast('torch', 1); for (let i = 0; i < 9; i++) b.cast('centrifuge', 3); assert.equal(b.prior.p, 1); }
+{ const b = A.battle(18e6, []); b.rng = () => .99; b.combo = 500; b.cast('overcharge', 1); let hp = b.hp; b.press(true, false); assert.equal(hp - b.hp, Math.round(10 * 1.5 * 1.6 + 30)); hp = b.hp; b.cast('microwave', 1); assert.equal(hp - b.hp >= 72, true); b.cast('torch', 1); for (let i = 0; i < 9; i++) b.cast('centrifuge', 3); assert.equal(b.prior.p, 1);
+  const rh = A.battle(5000, []); rh.rng = () => .99; assert.equal(rh.rushHit(false).dealt, 10, 'rush hit deals at least normal attack damage');
+  rh.combo = 5; rh.bonus = 6; rh.fever = 2; rh.vuln = 1; const buffed = rh.rushHit(true); assert(buffed.crit && buffed.dealt > 60, 'rush hit scales with combo, bonus, buffs and crit'); }
 // Gear presets: record, load, delete; pieces that are gone leave the place as it is; preset pieces are never swept away.
 { const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2); assert.equal(T.savePreset(), false, 'nothing worn');
   a.gearInv = { iron_shovel: 2, pot_vest: 1, scrap_helm: 1 }; a.equipBag = [{ uid: 'r1', baseId: 'arc_cutter', slot: 'handR', name: 'r1', ico: 'x', tier: 1, dmg: 1, rolled: true }];
@@ -179,18 +182,18 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
 // Skill presets: record, load, delete; skills that cannot be used now wait in the preset and in their slots.
 { const y = boot(), a = y.adv, T = y.T, lvXp = lv => { let n = 0; for (let i = 1; i < lv; i++) n += A.xpForCombatLevel(i); return n; }; y.g.mode('map'); y.run(2); a.bxp = lvXp(3); a.tree = { torch: 1, hands: 1, oven: 1 }; y.g.state.unlockedUtensils.push('oven');
   a.skills.forEach(k => { k.ids = []; }); assert.equal(T.saveSkillPreset(), false, 'nothing carried'); T.putSkill(0, 'torch'); T.putSkill(0, 'hands'); T.putSkill(1, 'oven'); T.setTrigger(1, 'crit2');
-  assert(T.saveSkillPreset()); assert.equal(T.saveSkillPreset(), false, 'the same set only once'); T.setTrigger(4, 'miss1'); const one = J(a.skillPresets[0]); assert.deepEqual(one.skills.slice(0, 2), [{ on: 'combo3', ids: ['torch', 'hands'] }, { on: 'crit2', ids: ['oven'] }]);
+  assert(T.saveSkillPreset()); assert.equal(T.saveSkillPreset(), false, 'the same set only once'); T.setTrigger(3, 'miss1'); const one = J(a.skillPresets[0]); assert.deepEqual(one.skills.slice(0, 2), [{ on: 'combo3', ids: ['torch', 'hands'] }, { on: 'crit2', ids: ['oven'] }]);
   T.putSkill(1, 'torch'); assert.equal(T.skillPresetNow(), undefined); assert(T.saveSkillPreset()); assert.deepEqual(J(T.loadSkillPreset(1)), { idle: 0 }); assert.deepEqual(J(a.skills), one.skills); T.putSkill(0, 'hands'); assert.deepEqual(J(a.skillPresets[0]), one, 'changing a slot leaves the preset alone');
   assert(T.resetTree()); assert.deepEqual(J(T.loadSkillPreset(1)), { idle: 3 }); assert.equal(T.loadout().length, 0); assert.equal(T.skillPresetNow().no, 1); assert.equal(T.saveSkillPreset(), false, 'nothing learned, nothing to save');
   a.tree = { torch: 1 }; assert.deepEqual(J(T.loadout()), [{ on: 'combo3', ids: [{ id: 'torch', rank: 1 }] }], 'a skill learned again is back in its slot');
   a.tree = { torch: 1, hands: 1, oven: 1 }; a.bxp = 0; assert.deepEqual(J(T.loadSkillPreset(1)), { idle: 1 }, 'slot 2 is closed'); assert.equal(T.loadout().length, 1); a.bxp = lvXp(3); assert.equal(T.loadout().length, 2, 'and works once it is open');
   y.g.adventure.renderSkillTree(y.get('tabSkills'), 'slots'); const html = y.get('tabSkills').innerHTML; assert(html.includes('data-skillset="2"') && html.includes('btnSaveSkills') && html.includes('删除预设 1'));
-  assert.deepEqual(J(A.normalize(J(a)).skillPresets), J(a.skillPresets)); assert.deepEqual(J(A.normalize({ ...J(a), skillPresets: [null, { no: 1 }, { no: 2, skills: [{ on: 'zz', ids: ['torch', 'nope', 'torch'] }, null, { on: 'crit2', ids: ['torch'] }] }, { no: 2, skills: [] }, { no: 3, skills: [] }] }).skillPresets).map(p => [p.no, p.skills.length, p.skills[0], p.skills[2].ids]), [[2, 5, { on: 'combo3', ids: ['torch'] }, []]]);
+  assert.deepEqual(J(A.normalize(J(a)).skillPresets), J(a.skillPresets)); assert.deepEqual(J(A.normalize({ ...J(a), skillPresets: [null, { no: 1 }, { no: 2, skills: [{ on: 'zz', ids: ['torch', 'nope', 'torch'] }, null, { on: 'crit2', ids: ['torch'] }] }, { no: 2, skills: [] }, { no: 3, skills: [] }] }).skillPresets).map(p => [p.no, p.skills.length, p.skills[0], p.skills[2].ids]), [[2, 4, { on: 'combo3', ids: ['torch'] }, []]]);
   const old = J(a); delete old.skillPresets; assert.deepEqual(J(A.normalize(old).skillPresets), []); assert(T.dropSkillPreset(1)); assert.equal(T.dropSkillPreset(1), false); assert.equal(T.loadout().length, 2, 'deleting keeps the slots');
   a.sta = 100; T.w.thing = (p, q) => p === 2 && !q ? { kind: 'beast', foe: 1 } : null; T.tap(1, 0); y.run(10); T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy()); assert.equal(T.loadSkillPreset(2), null, 'not during a fight'); }
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2);
   // On screen: a skill set off by precise presses, shown with the foe's health.
-  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ on: 'sharp2', ids: ['torch'] }, ...[1, 2, 3, 4].map(() => ({ on: 'combo3', ids: [] }))] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 67); assert(y.get('capSkills').innerHTML.includes('fired')); }
+  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ on: 'sharp2', ids: ['torch'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 67); assert(y.get('capSkills').innerHTML.includes('fired')); }
 // Skill tree: the skill above first, then the tool, then points; ranks add power; old saves keep what they could use.
 { const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2);
   assert.equal(JSON.stringify(a.tree), '{"torch":1,"hands":1}'); assert.equal(A.pointsLeft(a), 0);
@@ -373,7 +376,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
       }
       const prev = battle.hp;
       for (let j=0;j<10;j++) y.g.rush(j%2 === 0);
-      assert.equal(battle.hp,Math.max(0,prev-60));
+      assert(battle.hp <= Math.max(0,prev-100), '10 rush taps deal buff-scaled damage (>=10/tap)');
       breaks++; y.run(58);
     } else { y.g.press(true); assert(y.g.stop <= 80); y.run(2); }
   }
