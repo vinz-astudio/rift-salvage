@@ -344,13 +344,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const UTENSILS = [
     {
       id: 'torch', name: _t('原始火把'), ico: '🔥', starter: true, goldCost: 0,
-      desc: _t('初始厨具：点一次开始直火炙烤（每秒 300 火候），再点一次停止。'),
+      desc: _t('初始厨具：点一次开始直火炙烤（300焦/秒），再点一次停止。'),
       cost: {},
       methods: [{ id: 'flame', name: _t('直火炙烤'), kind: 'manual_heat', rate: 300, limitMult: 1.0, setsLiquid: false }]
     },
     {
       id: 'hands', name: _t('徒手处理'), ico: '🧤', starter: true, goldCost: 0,
-      desc: _t('初始手法：涂抹酱料不加火候，简易腌制加 25 火候并去污 10%。'),
+      desc: _t('初始手法：直接涂抹酱料或简易腌渍，不产生焦化。'),
       cost: {},
       methods: [
         { id: 'coat', name: _t('徒手涂抹'), kind: 'instant', charDelta: 0, pollMult: 1.0, widen: 10 },
@@ -359,37 +359,37 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     {
       id: 'iron_plate', name: _t('破铁煎板'), ico: '🍳', starter: false, goldCost: 45,
-      desc: _t('生锈铁板+烧焦木块：中速铁板煎制（每秒 140 火候），更好控火。'),
+      desc: _t('生锈铁板+烧焦木块：中速铁板煎制（140焦/秒），更好控火。'),
       cost: { rust_plate: 1, char_wood: 1 },
       methods: [{ id: 'pan_sear', name: _t('铁板煎制'), kind: 'manual_heat', rate: 140, limitMult: 1.1, setsLiquid: false }]
     },
     {
       id: 'boil_pot', gift: 'f_gas_range', name: _t('拼装煮锅'), ico: '🍲', starter: false, goldCost: 70,
-      desc: _t('破铁锅底+生锈铁板：水煮炖煮（每秒 90 火候），耐火上限 ×1.3 且产出带汤汁。'),
+      desc: _t('破铁锅底+生锈铁板：水煮炖煮（90焦/秒），耐焦上限 ×1.3 且产出带汤汁。'),
       cost: { pot_bottom: 1, rust_plate: 1 },
       methods: [{ id: 'boil', name: _t('水煮炖煮'), kind: 'manual_heat', rate: 90, limitMult: 1.3, setsLiquid: true }]
     },
     {
       id: 'fry_drum', name: _t('废土油炸桶'), ico: '🛢️', starter: false, goldCost: 110,
-      desc: _t('破铁锅底+废机油滴：高温油炸（每秒 220 火候），大幅拓宽酥脆可食区间。'),
+      desc: _t('破铁锅底+废机油滴：高温油炸（220焦/秒），大幅拓宽酥脆可食区间。'),
       cost: { pot_bottom: 1, waste_oil: 1 },
       methods: [{ id: 'deep_fry', name: _t('高温油炸'), kind: 'manual_heat', rate: 220, limitMult: 1.15, pollAdd: 6, widen: 45, setsLiquid: false }]
     },
     {
       id: 'oven', gift: 'f_reactor_oven', name: _t('温控烘烤机'), ico: '♨️', starter: false, goldCost: 180,
-      desc: _t('铁板+旧电池+废电线：可设定这一步加多少火候，自动停火！'),
+      desc: _t('铁板+旧电池+废电线：可设定精确目标焦度，自动停火！'),
       cost: { rust_plate: 1, old_battery: 1, scrap_wire: 1 },
       methods: [{ id: 'precision_bake', name: _t('精准烘烤'), kind: 'target_heat', limitMult: 1.2 }]
     },
     {
       id: 'freezer', name: _t('旧时代冰柜'), ico: '❄️', starter: false, goldCost: 220,
-      desc: _t('旧电池+废电线+碎玻璃：急速冷冻，耐火上限 ×1.5，之后先抵消 80 火候才开始变熟。'),
+      desc: _t('旧电池+废电线+碎玻璃：急速冷冻，使食材耐焦上限 ×1.5 并降温。'),
       cost: { old_battery: 1, scrap_wire: 1, broken_glass: 1 },
       methods: [{ id: 'freeze', name: _t('急速冷冻'), kind: 'instant', charDelta: -80, limitMult: 1.5, pollMult: 0.92, widen: 15 }]
     },
     {
       id: 'mortar', name: _t('研钵搅拌器'), ico: '🥣', starter: false, goldCost: 90,
-      desc: _t('破瓷碗+烧焦木块：把锅里的素材磨细，受热更均匀，容错 +25。'),
+      desc: _t('破瓷碗+烧焦木块：把锅里的素材磨成细粉，可食范围放宽 25。'),
       cost: { cracked_bowl: 1, char_wood: 1 },
       methods: [{ id: 'grind', name: _t('研磨粉碎'), kind: 'instant', charDelta: 15, makesSeasoning: true, setsLiquid: false, widen: 25 }]
     },
@@ -401,37 +401,37 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     {
       id: 'smoker', gift: 'f_barrel_stove', name: _t('铁皮烟熏箱'), ico: '💨', starter: false, goldCost: 140,
-      desc: _t('空罐头盒+烧焦木块：慢速烟熏（每秒 75 火候），增香并提高耐火上限。'),
+      desc: _t('空罐头盒+烧焦木块：慢速烟熏（75焦/秒），增香并延长耐焦。'),
       cost: { empty_can: 2, char_wood: 2 },
       methods: [{ id: 'smoke', name: _t('慢火烟熏'), kind: 'manual_heat', rate: 75, limitMult: 1.25, widen: 35, setsLiquid: false }]
     },
     {
       id: 'steamer', name: _t('多层铝蒸笼'), ico: '🥟', starter: false, goldCost: 160,
-      desc: _t('缺口铝水壶+大芭蕉叶：温和蒸汽（每秒 65 火候），降低 12% 污染并保持嫩度。'),
+      desc: _t('缺口铝水壶+大芭蕉叶：温和蒸汽（65焦/秒），降低 12% 污染并保持嫩度。'),
       cost: { broken_kettle: 1, banana_leaf: 2 },
       methods: [{ id: 'steam', name: _t('蒸汽慢蒸'), kind: 'manual_heat', rate: 65, limitMult: 1.35, pollMult: 0.88, widen: 30, setsLiquid: true }]
     },
     {
       id: 'sousvide', name: _t('恒温水浴机'), ico: '🌡️', starter: false, goldCost: 340,
-      desc: _t('缺口铝水壶+旧电池+废电线：低温精准水浴，可设定火候并产出嫩滑汤汁。'),
+      desc: _t('缺口铝水壶+旧电池+废电线：低温精准水浴，可设定焦度并产出嫩滑汤汁。'),
       cost: { broken_kettle: 1, old_battery: 1, scrap_wire: 2 },
       methods: [{ id: 'water_bath', name: _t('低温慢煮'), kind: 'target_heat', limitMult: 1.4, pollMult: 0.9, widen: 35, setsLiquid: true }]
     },
     {
       id: 'microwave', name: _t('改装微波箱'), ico: '📡', starter: false, goldCost: 290,
-      desc: _t('旧电池+废旧铜丝团+生锈铁板：超快脉冲加热（每秒 340 火候），适合极限抢火候。'),
+      desc: _t('旧电池+废旧铜丝团+生锈铁板：超快脉冲加热（340焦/秒），适合极限抢火候。'),
       cost: { old_battery: 2, copper_coil: 1, rust_plate: 1 },
       methods: [{ id: 'pulse_heat', name: _t('脉冲微波'), kind: 'manual_heat', rate: 340, limitMult: 1.05, widen: 20, setsLiquid: false }]
     },
     {
       id: 'cryo', name: _t('液氮速冻筒'), ico: '🧊', starter: false, goldCost: 420,
-      desc: _t('空罐头盒+旧电池+碎玻璃：极寒结晶，耐火上限 ×1.8，之后先抵消 140 火候才开始变熟。'),
+      desc: _t('空罐头盒+旧电池+碎玻璃：极寒结晶，耐焦上限 ×1.8 并大幅降温。'),
       cost: { empty_can: 2, old_battery: 2, broken_glass: 2 },
       methods: [{ id: 'cryo_blast', name: _t('极寒急冻'), kind: 'instant', charDelta: -140, limitMult: 1.8, pollMult: 0.85, widen: 25 }]
     },
     {
       id: 'solar', name: _t('聚光太阳能灶'), ico: '☀️', starter: false, goldCost: 260,
-      desc: _t('碎玻璃片+油桶铁圆盖：聚焦日光炙烤（每秒 120 火候），降低 15% 污染。'),
+      desc: _t('碎玻璃片+油桶铁圆盖：聚焦日光炙烤（120焦/秒），几乎零额外污染。'),
       cost: { broken_glass: 2, oil_drum_lid: 1 },
       methods: [{ id: 'solar_roast', name: _t('日光聚焦'), kind: 'manual_heat', rate: 120, limitMult: 1.2, pollMult: 0.85, widen: 30 }]
     },
@@ -443,13 +443,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     {
       id: 'kiln', name: _t('耐火砖窑炉'), ico: '🧱', starter: false, goldCost: 480,
-      desc: _t('裂纹砂锅+生锈铁板+烧焦木块：高温窑烤（每秒 180 火候），大幅拓宽硬质素材可食区。'),
+      desc: _t('裂纹砂锅+生锈铁板+烧焦木块：高温窑烤（180焦/秒），大幅拓宽硬质素材可食区。'),
       cost: { cracked_pot: 1, rust_plate: 2, char_wood: 2 },
       methods: [{ id: 'kiln_bake', name: _t('高温窑烤'), kind: 'manual_heat', rate: 180, limitMult: 1.45, widen: 60 }]
     },
     {
       id: 'quantum', name: _t('裂隙量子料理台'), ico: '⚛️', starter: false, goldCost: 1200,
-      desc: _t('旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意火候，且污染降 30%、容错 +65！'),
+      desc: _t('旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意目标焦度，且污染降 30%、宽容度+65！'),
       cost: { old_battery: 3, copper_coil: 2, broken_glass: 2 },
       methods: [{ id: 'quantum_cook', name: _t('量子精控'), kind: 'target_heat', limitMult: 1.7, pollMult: 0.7, widen: 65 }]
     }
@@ -807,82 +807,49 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  // ---- Dish lab: one pot. Everything in the pot goes through each step after it was put in, so its heat adds up:
-  // tough food goes in first, tender food later. A step is one technique, with or without new ingredients.
-  // Edible value, 0 to 100 = food (average quality x doneness) + mix (different foods) + spice + craft (different techniques).
-  // Doneness counts in all four, so burnt or raw food earns nothing anywhere.
+  // ---- Dish lab: one pot. Vinz's rule since v4: every item, building materials too, hides an edible range of char, a best
+  // char and its pollution. None of the three is shown while cooking; only the stars come out when the dish is served.
+  // Everything in the pot goes through each step after it was put in, so char, tolerance and cleaning add up step by step.
   const LAB = {
-    maxFood: 8, maxSpice: 3, maxSteps: 8, over: 80,
-    food: [36, 44, 52, 60, 68, 76], junk: 8,   // what perfectly done food is worth, by tier
-    mix: 5, mixMax: 4,                         // each further kind of food
-    spice: 2,                                  // each seasoning: this plus its tier
-    craft: 5, craftMax: 3,                     // each further technique
-    edge: .4,                                  // quality left at the edge of the edible range
-    taint: .4                                  // the most polluted ingredient counts in full, the others with this share
+    maxFood: 7, maxSteps: 8, over: 80,
+    food: 26, fine: 36, junk: 12,       // edible points at the best char: common food, blue and above, building materials
+    star: 22, dark: 28,                 // points per star
+    aux: .7                             // pollution share of everything but the first item
   };
   const LAB_METHODS = Object.fromEntries(UTENSILS.flatMap(u => u.methods.map(m => [m.id, m])));
   const isSpice = id => !!ITEMS[id]?.isSeasoning;
-  // What the techniques did to one ingredient. The same technique works once, only its heat adds up.
-  function labRange(it) {
-    const def = ITEMS[it.id], ms = it.m.map(id => LAB_METHODS[id]).filter(Boolean);
-    const widen = ms.reduce((n, m) => n + (m.widen || 0), 0);
-    const limit = Math.round(def.charLimit * Math.max(1, ...ms.map(m => m.limitMult || 1)));
-    return { peak: def.ediblePeak, lo: Math.max(0, def.edibleRange[0] - widen), hi: Math.min(limit - 1, def.edibleRange[1] + widen), limit };
+  // One entry of the pot: char h, widen w, char limit factor k, pollution factor p, pollution added a.
+  const labItem = (id, n = 1) => ({ id, n, h: 0, w: 0, k: 1, p: 1, a: 0 });
+  const labLimit = it => Math.round(ITEMS[it.id].charLimit * it.k);
+  function labHeat(it, char) {
+    const top = Math.max(it.h, labLimit(it) + LAB.over);
+    it.h = Math.max(0, Math.min(top, it.h + char));
   }
-  // 1 at the best heat, LAB.edge at both ends of the edible range, 0 when raw or burnt.
-  function labQuality(it) {
-    const { peak, lo, hi, limit } = labRange(it), h = it.h, E = LAB.edge;
-    if (h >= limit) return 0;
-    if (h < lo) return E * h / lo;
-    if (h > hi) return E * (limit - h) / (limit - hi);
-    const side = h < peak ? peak - lo : hi - peak;
-    return side ? 1 - (1 - E) * ((h - peak) / side) ** 2 : 1;
-  }
-  function labPollution(it) {
-    return it.m.reduce((p, id) => p * (LAB_METHODS[id]?.pollMult ?? 1), ITEMS[it.id].pollution);
-  }
-  // Frozen food thaws before it cooks: the cold takes up heat first. Freezing does not make burnt food good again.
-  function labHeat(it, heat) {
-    const thaw = Math.min(it.cold || 0, heat);
-    it.cold = (it.cold || 0) - thaw;
-    it.h = Math.min(Math.max(it.h, labRange(it).limit + LAB.over), it.h + heat - thaw);
-  }
-  // Puts the pot through a technique. Heat from a flame or a set temperature is added with labHeat.
+  // Puts the pot through a technique. Char from a flame or a set temperature is added with labHeat.
   function labApply(pot, methodId) {
     const m = LAB_METHODS[methodId];
-    for (const it of pot) {
-      if (!it.m.includes(methodId)) it.m.push(methodId);
-      if (m.kind === 'instant' && m.charDelta > 0) labHeat(it, m.charDelta);
-      if (m.kind === 'instant' && m.charDelta < 0) it.cold = Math.max(it.cold || 0, -m.charDelta);
-    }
+    pot.forEach((it, i) => {
+      it.w += m.widen || 0; it.k *= m.limitMult || 1; it.p *= m.pollMult ?? 1; it.a *= m.pollMult ?? 1;
+      if (!i) it.a += m.pollAdd || 0;
+      if (m.kind === 'instant') labHeat(it, m.charDelta || 0);
+    });
   }
-  function rateDish(pot, steps) {
-    const best = new Map(), spices = new Map();
-    let sum = 0, n = 0, done = 0, all = 0;
-    for (const it of pot) {
-      const def = ITEMS[it.id], q = labQuality(it);
-      done += q * it.n; all += it.n;
-      if (def.isSeasoning) { spices.set(it.id, Math.max(spices.get(it.id) || 0, q)); continue; }
-      sum += (def.cat === 'junk' ? LAB.junk : LAB.food[def.tier]) * q * it.n; n += it.n;
-      if (def.cat !== 'junk') best.set(it.id, Math.max(best.get(it.id) || 0, q));
-    }
-    const kinds = [...best.values()].sort((a, b) => b - a).slice(1, 1 + LAB.mixMax);
-    const food = n ? sum / n : 0;
-    const mix = LAB.mix * kinds.reduce((a, q) => a + q, 0);
-    const spice = n ? [...spices].map(([id, q]) => (LAB.spice + ITEMS[id].tier) * q).sort((a, b) => b - a).slice(0, LAB.maxSpice).reduce((a, v) => a + v, 0) : 0;
-    const craft = n ? LAB.craft * Math.min(LAB.craftMax, Math.max(0, new Set(steps).size - 1)) * done / all : 0;
-    const parts = { food: Math.round(food), mix: Math.round(mix), spice: Math.round(spice), craft: Math.round(craft) };
-    const value = Math.min(100, parts.food + parts.mix + parts.spice + parts.craft);
-
-    const taints = pot.flatMap(it => Array(it.n).fill(labPollution(it))).sort((a, b) => b - a);
-    let taint = taints.reduce((a, p, i) => a + p * (i ? LAB.taint : 1), 0);
-    for (const id of new Set(steps)) taint += LAB_METHODS[id]?.pollAdd || 0;
-    if (pot.some(it => it.id === 'black_garlic')) taint *= .88;
-    return {
-      ...parts, value, taint: Math.round(taint),
-      edibleStars: Math.min(5, Math.floor((value + 10) / 20)),
-      darkStars: Math.max(0, Math.min(5, Math.round(taint / 28)))
-    };
+  // Edible points of one item: none outside its hidden range, more the closer to its best char.
+  function ediblePoints(it) {
+    const def = ITEMS[it.id], lo = Math.max(0, def.edibleRange[0] - it.w), hi = def.edibleRange[1] + it.w, h = Math.round(it.h);
+    if (h < lo || h > hi) return 0;
+    const half = Math.max(10, (hi - lo) / 2), ratio = Math.max(.25, 1 - Math.abs(h - def.ediblePeak) / (half * 1.4));
+    return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : LAB.food) * ratio);
+  }
+  // Each step brings out one item, as one main ingredient per step always did: the best ones count, as many as there were steps.
+  function evaluateDish(pot, steps) {
+    const points = pot.flatMap(it => Array(it.n).fill(ediblePoints(it))).sort((a, b) => b - a);
+    const edibleSum = points.slice(0, steps).reduce((a, p) => a + p, 0);
+    let pollSum = pot.reduce((sum, it, i) => sum + ITEMS[it.id].pollution * it.p * (LAB.aux * it.n + (i ? 0 : 1 - LAB.aux)) + it.a, 0);
+    if (pot.some((it, i) => i && it.id === 'black_garlic')) pollSum *= .88;
+    pollSum = Math.round(pollSum);
+    const stars = v => Math.max(0, Math.min(5, Math.round(v)));
+    return { edibleSum, pollSum, edibleStars: stars(edibleSum / LAB.star), darkStars: stars(pollSum / LAB.dark) };
   }
 
   // ---- Factory: the slow and certain way to the materials of the map. Three ways to get one:
@@ -1034,6 +1001,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
-    LAB, LAB_METHODS, isSpice, labRange, labQuality, labPollution, labHeat, labApply, rateDish
+    LAB, LAB_METHODS, isSpice, labItem, labLimit, labHeat, labApply, ediblePoints, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -323,7 +323,7 @@ console.log('Special fees and defeat losses passed');
   assert(b.get('bagNote').textContent.includes('符合 7 份'));
   assert.equal(b.get('itemLayer').innerHTML.split('filtered-out').length-1,1);
   press('bagFilter','tier',5);assert(b.get('bagNote').textContent.includes('符合 0 份'));
-  b.game.step([{id:'rad_fish',n:1,h:0,cold:0,m:[],raw:true}]);
+  b.game.step([{...b.D.labItem('rad_fish'),raw:true}]);
   press('labFilter','cat','meat');
   const html=()=>b.get('labRoot').innerHTML;
   assert(html().includes('data-pick="rotten_beef"')&&html().includes('data-pick="rad_fish"')&&!html().includes('data-pick="ash_salt"'));

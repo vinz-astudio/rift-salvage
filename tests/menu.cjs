@@ -98,23 +98,23 @@ assert(state.seats.every(x => !x), 'a recipe without ingredients must not cook')
 renderRestaurantMenu();
 assert(html.includes('请重新研发'));
 // The restaurant used the chosen item while the player was still cooking.
-const pick = (id, n = 1) => wip().pot.push({ id, n, h: 0, cold: 0, m: [], raw: true });
+const pick = (id, n = 1) => wip().pot.push({ ...D.labItem(id, n), raw: true });
 lab().method = 'quick_cure'; pick('rotten_beef'); state.vault = { cracked_bowl: 1, rotten_beef: 0 };
 runMethod();
 assert.equal(wip().pot.length, 0); assert.equal(wip().steps.length, 0);
 state.vault.rotten_beef = 3; pick('rotten_beef', 2); runMethod();
 assert.equal(state.vault.rotten_beef, 1); assert.equal(wip().steps.join(), 'quick_cure'); assert.equal(wip().pot[0].h, 25);
-runMethod(); assert.equal(wip().steps.length, 1, 'the same technique on the same food goes on with the step'); assert.equal(wip().pot[0].h, 50);
+runMethod(); assert.equal(wip().steps.length, 2, 'each run is a step'); assert.equal(wip().pot[0].h, 50);
 assert.equal(state.vault.rotten_beef, 1, 'food is paid for once');
 // A half-done dish is part of the save. Broken entries are dropped.
-const kept = normalizeExplore({ labDraft: { ...JSON.parse(JSON.stringify(wip())), steps: ['quick_cure', 'nope'], vessel: 'x' } }).labDraft;
+const kept = normalizeExplore({ labDraft: { ...JSON.parse(JSON.stringify(wip())), steps: ['quick_cure', 'nope'], extra: 1, vessel: 'x' } }).labDraft;
 assert.equal(kept.steps.join(), 'quick_cure'); assert.equal(kept.vessel, ''); assert.equal(kept.pot[0].h, 50);
 assert.equal(normalizeExplore({ labDraft: { pot: [{ id: 'gone' }, null], steps: 5 } }).labDraft.pot.length, 0);
 // Food added after the last step goes on the plate raw and is paid for when serving.
 state.dishes = []; pick('rotten_beef'); plateDish();
 const made = state.dishes[0];
-assert.equal(made.materials.rotten_beef, 3); assert.equal(state.vault.rotten_beef, 0); assert.equal(made.methods.join(), 'quick_cure'); assert.equal(made.steps, 1);
-assert.equal(state.menu[made.id].price, D.calcSuggestedPrice(made.edibleStars, 1, false, made.materials)); assert.equal(wip().pot.length, 0);
+assert.equal(made.materials.rotten_beef, 3); assert.equal(state.vault.rotten_beef, 0); assert.equal(made.methods.join(), 'quick_cure,quick_cure'); assert.equal(made.steps, 2);
+assert.equal(state.menu[made.id].price, D.calcSuggestedPrice(made.edibleStars, 2, false, made.materials)); assert.equal(wip().pot.length, 0);
 assert.equal(c.game.dishMethods({steps:3,utensils:['拼装煮锅','温控烘烤机']}).join(),'boil,boil,precision_bake');
 const gifts = D.UTENSILS.filter(u=>u.gift);
 assert.equal(gifts.length,3);

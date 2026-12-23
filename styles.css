@@ -561,36 +561,25 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .heat-btn small { display: block; font-size: 12px; font-weight: 700; opacity: .8; }
 .heat-btn.serve { border-color: var(--green); background: linear-gradient(135deg, #72cf8255, #57d8dc33); }
 .heat-btn.back { border-color: var(--line); background: rgba(255,255,255,.07); }
-/* Score: one number, its four parts, then the facts that follow from it. */
 .lab-score { display: grid; gap: 7px; }
-.lab-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
-.lab-value { font-size: 30px; line-height: 1; color: var(--amber); font-variant-numeric: tabular-nums; }
-.lab-value small { font-size: 13px; color: var(--muted); }
-.lab-word { font-size: 13px; font-weight: 800; }
-.lab-stars { margin-left: auto; font-size: 17px; white-space: nowrap; }
-.lab-stars s { text-decoration: none; filter: grayscale(1); opacity: .28; }
-.lab-parts { display: flex; height: 9px; border-radius: 9px; overflow: hidden; background: rgba(255,255,255,.1); }
-.lab-parts .food { background: var(--amber); } .lab-parts .mix { background: var(--green); } .lab-parts .spice { background: var(--violet); } .lab-parts .craft { background: var(--cyan); }
-.lab-legend, .lab-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.lab-legend .food { color: var(--amber); } .lab-legend .mix { color: var(--green); } .lab-legend .spice { color: var(--violet); } .lab-legend .craft { color: var(--cyan); }
+.lab-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .lab-facts { color: var(--muted); }
 .lab-line { display: flex; align-items: center; gap: 8px; min-height: 34px; }
 .lab-line > .pill-btn { margin-left: auto; }
+.lab-line > b { white-space: nowrap; }
 .lab-steps { min-width: 0; font-size: 14px; color: var(--muted); }
 .lab-tip { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
-/* The pot: per ingredient the edible range (green), the best heat (line) and where it is now (dot). */
+/* The pot: how far each item is on its way to burning. Its edible range is a secret, so the bar has no marks. */
 .pot-row { display: grid; grid-template-columns: 1fr auto auto 34px; align-items: center; gap: 2px 8px; padding: 5px 0; }
 .pot-row.raw .pot-name { opacity: .75; }
 .pot-name { min-width: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
-.pot-cold { font-size: 12px; color: var(--cyan); }
+.pot-char { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pot-state:not(:has(+ button)) { grid-column: 3 / 5; }
 .pot-state { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pot-state.near { color: var(--amber); } .pot-state.good { color: var(--green); } .pot-state.burnt { color: var(--rose); }
+.pot-state.near { color: var(--amber); } .pot-state.burnt { color: var(--rose); }
 .pot-out { width: 34px; height: 30px; border: 0; border-radius: 8px; background: rgba(255,255,255,.08); color: var(--muted); font-size: 14px; cursor: pointer; }
-.pot-bar { grid-column: 1 / -1; position: relative; height: 10px; border-radius: 10px; background: linear-gradient(90deg, #57d8dc33, #f0a84b33 65%, #eb6f7f88); }
+.pot-bar { grid-column: 1 / -1; position: relative; height: 10px; border-radius: 10px; background: linear-gradient(90deg, #57d8dc55, #72cf8255 35%, #f0a84b66 65%, #eb6f7f99 90%, #4a2025); }
 .pot-bar i { position: absolute; top: 0; bottom: 0; }
-.pot-bar .zone { border-radius: 6px; background: #72cf8277; }
-.pot-bar .peak { width: 2px; margin-left: -1px; background: #d8ffe0; }
 .pot-bar .now, .pot-bar .ghost { top: -2px; bottom: -2px; width: 14px; margin-left: -7px; border-radius: 9px; background: #fff3de; box-shadow: 0 0 0 2px #201d25; }
 .pot-bar .ghost { background: transparent; border: 2px dashed #fff3de; box-shadow: none; opacity: .75; }
 .lab-add { width: 100%; min-height: 44px; margin-top: 6px; border: 1.5px dashed var(--green); border-radius: 12px; background: #72cf8218; color: var(--text); font-size: 15px; font-weight: 800; cursor: pointer; }
@@ -614,10 +603,9 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .pick-less { width: 46px; border: 0; border-left: 1px solid var(--line); background: rgba(240,168,75,.2); color: #ffe7bc; font-size: 15px; font-weight: 900; cursor: pointer; }
 .way-card { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 1px 8px; align-items: center; min-height: 52px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.05); color: var(--text); text-align: left; cursor: pointer; }
 .way-card.on { border-color: var(--amber); background: rgba(240,168,75,.2); }
-.way-card span { grid-row: 1 / span 2; font-size: 22px; } .way-card b { font-size: 15px; } .way-card b i { font-style: normal; font-size: 12px; color: var(--muted); }
+.way-card span { grid-row: 1 / span 2; font-size: 22px; } .way-card b { font-size: 15px; }
 .way-card small { grid-column: 2; font-size: 12px; color: var(--muted); } .way-card .lack { color: #ffd392; }
 @media (max-height: 700px) {
-  .lab-score { gap: 4px; padding-block: 8px; } .lab-value { font-size: 24px; }
   .lab-method { min-height: 40px; } .lab-method small { display: none; } .lab-method span { font-size: 18px; }
   .lab-dock { gap: 5px; } .lab-keys .heat-btn { padding-block: 9px; } .lab-target input { height: 26px; }
 }

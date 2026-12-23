@@ -1,41 +1,43 @@
 // Run from the game root: node tests/lab.cjs
-// Rules of the dish lab: heat adds up over the steps, and the edible value follows from food, mix, spice and craft.
+// The hidden edible rules (since v4): every item, building materials too, has an edible char range, a best char and pollution.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const c = vm.createContext({ console }); c.window = c;
 for (const f of ['data', 'items-extra', 'recipes-ur']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c);
-const D = c.RIFT_DATA, food = (id, h = 0, m = []) => ({ id, n: 1, h, cold: 0, m });
-const best = id => food(id, D.ITEMS[id].ediblePeak), rate = (pot, steps = ['flame']) => D.rateDish(pot, steps);
+const D = c.RIFT_DATA, food = (id, h = 0, more = {}) => ({ ...D.labItem(id), h, ...more }), best = id => food(id, D.ITEMS[id].ediblePeak);
 
-for (const [id, def] of Object.entries(D.ITEMS)) {
-  const at = h => D.labQuality(food(id, h));
-  assert.equal(at(def.ediblePeak), 1, id); assert.equal(at(def.charLimit), 0, id);
-  let last = def.edibleRange[0] ? 0 : D.LAB.edge - 1e-9;
-  for (let h = 0; h <= def.ediblePeak; h += 5) { assert(at(h) >= last - 1e-9, `${id} gets worse on the way to its best heat (${h})`); last = at(h); }
-  last = 1;
-  for (let h = def.ediblePeak; h <= def.charLimit; h += 5) { assert(at(h) <= last + 1e-9, `${id} gets better past its best heat (${h})`); last = at(h); }
+// The formula of v4 to v13.35, copied here so that it cannot drift.
+function v4(products) {
+  let edibleSum = 0, pollSum = 0;
+  for (const p of products) {
+    const def = D.ITEMS[p.baseId], widen = p.widen || 0, minC = Math.max(0, def.edibleRange[0] - widen), maxC = def.edibleRange[1] + widen;
+    if (p.char >= minC && p.char <= maxC) {
+      const half = Math.max(10, (maxC - minC) / 2), ratio = Math.max(0.25, 1 - Math.abs(p.char - def.ediblePeak) / (half * 1.4));
+      edibleSum += Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : 26) * ratio);
+    }
+    pollSum += Math.max(0, Math.round(p.pollution));
+  }
+  const s = v => Math.max(0, Math.min(5, Math.round(v)));
+  return [s(edibleSum / 22), s(pollSum / 28)];
 }
-// The value is the sum of its four parts, never above 100, and stars follow from it.
-const pot = ['rust_potato', 'smog_onion', 'rotten_beef', 'ash_salt'].map(best), r = rate(pot, ['flame', 'boil']);
-assert.equal(r.value, r.food + r.mix + r.spice + r.craft); assert.equal(r.edibleStars, Math.floor((r.value + 10) / 20));
-assert.equal(r.food, 36); assert.equal(r.mix, 10); assert.equal(r.spice, 3); assert.equal(r.craft, 5);
-// More kinds, a seasoning and a new technique each help; the same technique again does not, and neither does burnt food.
-assert(rate(pot.slice(0, 2)).value > rate(pot.slice(0, 1)).value);
-assert.equal(rate(pot, ['flame', 'boil', 'flame', 'boil']).value, r.value);
-const burnt = food('blue_corn', 9999); assert(rate([...pot, burnt], ['flame', 'boil']).value < r.value);
-assert.equal(rate([burnt], ['flame', 'boil', 'steam']).value, 0);
-assert(rate([best('pure_wagyu')]).value > rate([best('rotten_beef')]).value, 'better food makes a better dish');
-// Tough food first, tender food later beats throwing all in at once.
-const cook = (stages) => { const p = []; for (const [ids, heat] of stages) { p.push(...ids.map(id => food(id))); D.labApply(p, 'flame'); for (const it of p) D.labHeat(it, heat); } return rate(p).value; };
-const hard = 'titan_bone', soft = 'glacier_uni', gap = D.ITEMS[hard].ediblePeak - D.ITEMS[soft].ediblePeak;
-assert(cook([[[hard], gap], [[soft], D.ITEMS[soft].ediblePeak]]) > cook([[[hard, soft], D.ITEMS[hard].ediblePeak]]) + 20);
-// Techniques work once per ingredient; cold takes up heat first and does not undo it.
-const one = food('rotten_beef'); D.labApply([one], 'deep_pickle'); const clean = D.labPollution(one); D.labApply([one], 'deep_pickle');
-assert.equal(D.labPollution(one), clean); assert.equal(clean, D.ITEMS.rotten_beef.pollution * .75); assert.equal(one.h, 80);
-D.labApply([one], 'freeze'); assert.equal(one.h, 80); D.labHeat(one, 50); assert.equal(one.h, 80); D.labHeat(one, 50); assert.equal(one.h, 100);
-// Dark stars: dirtier and more food is darker, cleaning makes it lighter.
-assert(rate([best('rotten_beef'), best('rad_fish')]).taint > rate([best('rad_fish')]).taint);
-assert(rate([{ ...best('rad_fish'), m: ['purify_spin', 'deep_pickle'] }]).darkStars < rate([best('rad_fish')]).darkStars);
-// What a player can reach: grey food four stars at most, blue food five.
-const full = tier => { const of = s => Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier && D.ITEMS[id].cat !== 'junk' && !!D.ITEMS[id].isSeasoning === s); return rate([...of(false).slice(0, 5), ...of(true).slice(0, 3)].map(best), ['flame', 'boil', 'steam', 'smoke']); };
-assert.equal(full(0).edibleStars, 4); assert.equal(full(2).edibleStars, 5);
-console.log('Dish lab rules passed');
+for (const [id, def] of Object.entries(D.ITEMS)) {
+  assert(D.ediblePoints(best(id)) >= 12, id + ' can be edible');
+  assert.equal(D.ediblePoints(food(id, def.edibleRange[1] + 1)), 0, id); if (def.edibleRange[0]) assert.equal(D.ediblePoints(food(id, def.edibleRange[0] - 1)), 0, id);
+  for (const w of [0, 25, 60]) for (let h = 0; h <= def.charLimit; h += 7) {
+    const now = D.evaluateDish([food(id, h, { w })], 1);
+    assert.deepEqual([now.edibleStars, now.darkStars], v4([{ baseId: id, char: h, widen: w, pollution: def.pollution }]), `${id} at ${h}`);
+  }
+}
+// Building materials keep their narrow place in the design.
+assert.equal(D.ediblePoints(food('broken_glass', 962)), 12); assert.equal(D.ediblePoints(food('broken_glass', 940)), 0);
+assert(D.evaluateDish(['tough_leather', 'wet_mud', 'banana_leaf', 'broken_glass'].map(best), 4).edibleStars >= 2);
+// One item per step counts, as one main ingredient per step did. The others only add pollution, at 70%.
+const three = ['rust_potato', 'smog_onion', 'rad_turnip'].map(best);
+assert.equal(D.evaluateDish(three, 1).edibleSum, 26); assert.equal(D.evaluateDish(three, 3).edibleSum, 78);
+assert.equal(D.evaluateDish(three, 3).pollSum, Math.round(14 + .7 * (28 + 22)));
+// Steps add up: char, tolerance, char limit and cleaning.
+const it = food('rotten_beef'); D.labApply([it], 'deep_pickle'); D.labApply([it], 'deep_pickle'); D.labHeat(it, 200);
+assert.deepEqual([it.h, it.w, it.p], [280, 80, .5625]); D.labApply([it], 'freeze'); assert.equal(it.h, 200); assert.equal(D.labLimit(it), 675);
+// Tough first, tender later beats all at once.
+const cook = stages => { const pot = []; for (const [ids, heat] of stages) { pot.push(...ids.map(id => food(id))); D.labApply(pot, 'flame'); for (const x of pot) D.labHeat(x, heat); } return D.evaluateDish(pot, 2).edibleSum; };
+assert(cook([[['titan_bone'], 350], [['glacier_uni'], 80]]) > cook([[['titan_bone', 'glacier_uni'], 430], [[], 0]]));
+console.log('Hidden edible rules passed');
