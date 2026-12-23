@@ -1144,6 +1144,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.addEventListener('visibilitychange', () => { if (document.hidden && lit) saveMap(true); });
 
     return {
+      todo,
       open(hub = false) {
         if (statusClock != null) { clearInterval(statusClock); statusClock = null; }
         direct = hub;
@@ -1166,7 +1167,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      todo, renderEquip, renderSkillTree, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, busy: () => fighting,
+      renderEquip, renderSkillTree, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
