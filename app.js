@@ -2280,7 +2280,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
         ${target.arena ? '<div class="combat-belt" id="combatBelt"></div>' : ''}
         <div class="arena-keys">
-        <button class="trigger-pad" id="triggerPad" ${target.arena ? '' : `style="--rc:${t.color}"`}>${target.arena ? attackLabel(false) : target.job ? target.job.action : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
+        <button class="trigger-pad" id="triggerPad" ${target.arena ? '' : `style="--rc:${t.color}"`}>${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
         ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button>' : ''}
         </div>
       </div>
@@ -2986,6 +2986,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+  const ITEM_ART = (() => {
+    const groups = [
+      '🥩👅🫀','🍗🐦🕊️','🥓','🌭🍖🐾','🥫','🦴','🪳🦗🦂🕷️🐀🦇','🥚',
+      '🐟🐠🍣🐋🦈','🦐🦞','🦀','🦑🐙','🐚🦪🐌','🐸🦎🐍🐢🐉','🪼🦠','🐡🦔',
+      '🥬🌿🌱🍃','🍄','🥕🍠🥔🫚🫛','🌽🌾🎋','🧄🧅','🌵🪷🌺🌹🪻🍁','🌶️🫑🥒','🎃🍈',
+      '🍎🍒🫐🍇🍑🍐🌰🥜','🍊🍋🥝🥥','🧂','🛢️','🍯','🍾🍶🍷🧪🍵','🧀🧈🥛','🥣🍲✨💧🔥⭐',
+      '⚙️🔩📌','🔧','🔋🪫','🔌➰','🛡️🪟','🪵🧱🪨','🧴🫙','🥾👞🧤👒😷',
+      '🪖','🍳🫖🍽️🥄','🍱📦🛍️🪣','🏆📐⚖️','🎸💿📰🛞','💎⛺','🪢⛏️🧶','🌀🟠🟤⬛🟢🟫⚫🟨🟡⬜🟩'
+    ], map = Object.create(null);
+    groups.forEach((g, idx) => { for (const ch of [...g]) if (ch !== '\uFE0F') map[ch] = idx; });
+    return map;
+  })();
+  const CAT_ART = { meat: 0, sea: 8, plant: 16, season: 26, junk: 32 };
+  function itemArtHtml(def) {
+    const key = def?.ico ? [...def.ico].find(c => c !== '\uFE0F') : '';
+    const idx = key in ITEM_ART ? ITEM_ART[key] : (CAT_ART[def?.cat] ?? 42);
+    const x = (idx % 8) * 100 / 7, y = Math.floor(idx / 8) * 100 / 5;
+    return `<span class="item-sprite" style="background-position:${x.toFixed(4)}% ${y.toFixed(4)}%" aria-hidden="true"></span>`;
+  }
+
   const cell = n => `calc(var(--cell) * ${n})`;
   // Blocks of one item grow together: only outer edges get a border and round corners.
   function pieceHtml(it, x, y) {
@@ -2996,7 +3016,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).join('');
     const mid = k => it.shape.reduce((sum, p) => sum + p[k], 0) / it.shape.length + .5;
     const low = it.shape.reduce((a, p) => p[1] > a[1] || p[1] === a[1] && p[0] > a[0] ? p : a);
-    return `${blocks}<b class="bag-ico" style="left:${cell(x + mid(0))};top:${cell(y + mid(1))};font-size:calc(var(--cell) * ${it.shape.length > 3 ? .98 : it.shape.length > 1 ? .8 : .66})">${def.ico}</b>`
+    return `${blocks}<b class="bag-ico" style="left:${cell(x + mid(0))};top:${cell(y + mid(1))};font-size:calc(var(--cell) * ${it.shape.length > 3 ? .98 : it.shape.length > 1 ? .8 : .66})">${itemArtHtml(def)}</b>`
       + ((it.count || 1) > 1 ? `<em style="left:${cell(x + low[0] + 1)};top:${cell(y + low[1] + 1)}">${it.count}</em>` : '');
   }
 
