@@ -33,7 +33,7 @@ function player(uid, name) {
     setTimeout: () => 0, clearTimeout: noop, setInterval: noop
   });
   ctx.globalThis = ctx;
-  for (const f of ['data', 'items-extra', 'recipes-ur']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), ctx, { filename: f + '.js' });
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'adventure', 'honors', 'boards', 'events']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), ctx, { filename: f + '.js' });
   const D = ctx.window.RIFT_DATA;
   const state = {
     gold: 1000, rep: 50, floor: 2, posts: { boss: null, chef: null, waiter: null }, staff: [{ uid: 9, role: 'chef', onDuty: true, spriteId: 6, name: 'x', wage: 99 }],
@@ -48,7 +48,7 @@ function player(uid, name) {
   ctx.window.RIFT_GAME = {
     D, COIN: '¤', toast: t => log.toasts.push(t), cue: noop, state, mainMode: 'rest', editMode: false,
     account: () => ({ nickname: name }), activeDishes: () => state.dishes.filter(d => state.menu[d.id]?.active),
-    save: () => log.saves++, hud: noop, toRest: noop, pageTop: noop, visit: s => { log.scene = s; }
+    save: () => log.saves++, hud: noop, toRest: noop, pageTop: noop, codexBook: () => ({ got: 300, total: 460 }), visit: s => { log.scene = s; }
   };
   ctx.window.RiftCloud = { user: { uid }, social: {
     recentShops: async () => Object.values(server.shops),

@@ -87,6 +87,10 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
   await tap('#btnKitchen'); await fresh('market', '#tabKitchen', '[data-page="kitchen:market"]');
   await pinned('kitchen-market', '#tabKitchen', '[data-page^=kitchen]');
   await stays('kitchen-market', '#tabKitchen', () => page.evaluate(() => [...document.querySelectorAll('[data-mkt-buy]:not(:disabled)')].at(-2).click()));
+  await fresh('market orders', '#tabKitchen', '[data-order-tab="1"]'); await tap('[data-order-cat="meat"]');
+  await pinned('kitchen-orders', '#tabKitchen', '[data-order-cat]');
+  await stays('kitchen-orders', '#tabKitchen', () => page.evaluate(() => [...document.querySelectorAll('[data-order-id]:not(:disabled)')].at(-2).click()));
+  await swipe('#tabKitchen'); await fresh('orders, other kind', '#tabKitchen', '[data-order-cat="sea"]');
   await fresh('market to tools', '#tabKitchen', '[data-page="kitchen:tools"]');
   await pinned('kitchen-tools', '#tabKitchen', '[data-page^=kitchen]');
   await stays('kitchen-tools', '#tabKitchen', () => page.evaluate(() => [...document.querySelectorAll('#utensilList .craft-btn:not(:disabled)')].at(-1).click()));

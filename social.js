@@ -3,7 +3,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 // Server side lives in cloud-sync.js (RiftCloud.social) and firestore.rules. Numbers: data.js SOCIAL.
 (function () {
   'use strict';
-  const G = window.RIFT_GAME, D = G.D, R = D.SOCIAL;
+  const G = window.RIFT_GAME, D = G.D, R = D.SOCIAL, H = window.RIFT_HONORS;
   const $ = id => document.getElementById(id);
   const api = () => window.RiftCloud?.social || null;
   const user = () => window.RiftCloud?.user || null;
@@ -19,7 +19,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function S() {
     const st = G.state;
     const s = st.social && typeof st.social === 'object' ? st.social : (st.social = {});
-    for (const k of ['friends', 'requests', 'sent', 'learned', 'mail', 'gone', 'seen']) if (!Array.isArray(s[k])) s[k] = [];
+    for (const k of ['friends', 'requests', 'sent', 'learned', 'mail', 'gone', 'seen', 'grads']) if (!Array.isArray(s[k])) s[k] = [];
     if (!s.tastes || typeof s.tastes !== 'object') s.tastes = {};
     return s;
   }
@@ -44,7 +44,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       id: String(d.id), name: clip(d.name, 24), price: D.getMenuPrice(d, st.menu[d.id], st.rep), recipe: d
     }));
     const body = {
-      floor: st.floor, floorStyle: st.floorStyle || 'checker', bossSprite: st.bossSprite ?? 8, layout: st.layout, posts: st.posts,
+      floor: st.floor, floorStyle: st.floorStyle || 'checker', bossSprite: st.bossSprite ?? 8, badge: H.badge(st), layout: st.layout, posts: st.posts,
       walls: { base: w.base, paper: w.paper, color: w.color, items: w.items },
       front: { door: f.door, doorSide: f.doorSide === 'L' ? 'L' : 'R', style: f.style, styleId: f.styleId, color: f.color, items: f.items },
       staff: (st.staff || []).map(e => ({ uid: e.uid, role: e.role, onDuty: !!e.onDuty, spriteId: e.spriteId })),
@@ -92,7 +92,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!uid) return null;
     const floorStyle = D.FLOOR_STYLES?.some(f => f.id === body.floorStyle) ? body.floorStyle : 'checker';
     const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
-    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, layout, walls, front, posts, staff, menu };
+    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -181,6 +181,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const pay = payFor(dish, m.amount);
         if (!pay || !countOrder('paid', who.uid, at)) continue;
         G.state.gold += pay;
+        H.addFan(G.state, codeOf(who.uid));
         addMail('player', 'record', _t`💰 ${who.name} 点了「${dish}」`, _t`支付 ${pay} 金币，已入账。`, { at });
       } else if (m.type === 'review') {
         addMail('player', 'review', _t`📝 ${who.name} 评价了「${dish}」`, clip(m.text, R.reviewMax), { at });
@@ -213,8 +214,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.addEventListener('rift-save-synced', e => {
     const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
     if (safe.length) api()?.dropInbox(safe).catch(() => null);
-    if (!wasSynced) { wasSynced = true; poll(); }
+    if (!wasSynced) { wasSynced = true; poll(); checkGuests(); }
+    boards.rest(); events.rest();
   });
+  // The popularity board counts guests who finished the main line. Their diner tells: it has the last floor.
+  const guestSeen = new Set();
+  async function checkGuests() {
+    const s = S(), some = [...new Set(Object.keys(s.paid || {}).map(k => k.slice(0, k.lastIndexOf(':'))))].filter(uid => !guestSeen.has(uid) && !s.grads.includes(codeOf(uid))).slice(0, 10);
+    if (!some.length || !signedIn()) return;
+    let news = false;
+    await Promise.all(some.map(async uid => {
+      guestSeen.add(uid);
+      try { const now = S().grads, code = codeOf(uid); if (readShop(await api().shop(uid))?.floor === D.FLOORS.length - 1 && !now.includes(code) && now.length < 2000) { now.push(code); news = true; } } catch { guestSeen.delete(uid); }
+    }));
+    if (news) G.save();
+  }
   let polling = false, wasSynced = false;
   async function poll() {
     if (!signedIn() || polling || !G.synced) return;       // mail read into progress that is then replaced would be lost
@@ -227,7 +241,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (list.length < 100) S().polled = asked;          // a full page may leave older mail behind
       for (const m of list) waiting.add(m.id);
       if (news) {
-        G.touch(); G.save(); G.hud();
+        G.touch(); G.save(); G.hud(); checkGuests();
         if ($('socialModal').classList.contains('open')) render();
       }
     } catch {} finally { polling = false; }
@@ -262,11 +276,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   async function visitFriend(uid) {
     try {
       const shop = readShop(await api().shop(uid));
-      if (!shop) { G.toast(_t('这位好友还没有开店')); return; }
+      if (!shop) { G.toast(_t('找不到这家餐厅')); return; }
       const f = S().friends.find(x => x.uid === uid);
-      if (f) { f.name = shop.name; f.rep = shop.rep; G.save(); }
+      if (f) { seenFriend(f, shop); G.save(); }
       closeModal(); enter(shop, false);
     } catch (err) { G.toast(_t('拜访失败：') + (err?.message || _t('请稍后重试'))); }
+  }
+  function seenFriend(f, shop) { f.name = shop.name; f.rep = shop.rep; f.look = shop.bossSprite; f.badge = shop.badge; }
+  // Friends never visited have no face yet. Each is asked for once per session, a few at a time.
+  const asked = new Set();
+  async function meetFriends() {
+    const some = S().friends.filter(f => f.look === undefined && !asked.has(f.uid)).slice(0, 10);
+    if (!some.length || !signedIn()) return;
+    let news = false;
+    await Promise.all(some.map(async f => {
+      asked.add(f.uid);
+      try { const shop = readShop(await api().shop(f.uid)), now = S().friends.find(x => x.uid === f.uid); if (shop && now) { seenFriend(now, shop); news = true; } } catch {}
+    }));
+    if (news) { G.save(); if (view === 'friends' && !$('friendIdInput').value) renderFriends(); }
   }
   function enter(shop, fromStroll) {
     G.toRest();
@@ -288,7 +315,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!visiting) { bar.hidden = true; return; }
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
-    bar.innerHTML = _t`<div class="visit-name">🏪 ${raw(v.name)} 的餐厅 <small>⭐ ${v.rep} · ID ${esc(v.code)}</small></div>
+    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">🏪 ${raw(v.name)} 的餐厅 <small>⭐ ${v.rep} · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
         ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
@@ -410,7 +437,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     G.save(); render();
   }
 
-  // ---- One window for the menu, friends and mail ----
+  const medalRow = (ids, size) => ids?.length ? `<span class="medals">${ids.map(id => H.medal(id, size)).join('')}</span>` : '';
+
+  // ---- One window for the menu, friends, mail and the player's card ----
+  const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
+    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => paintDock() });
+  const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal() });
+  // The boards and the card share one window.
+  function rankTabs(page) {
+    const tabs = $('socialTabs'), tab = (id, key, name) => `<button class="subtab-btn ${page === id ? 'active' : ''}" id="${key}" aria-pressed="${page === id}">${name}</button>`;
+    $('socialTitle').textContent = _t('🏆 排行');
+    tabs.dataset.page = page;
+    tabs.innerHTML = `<div class="subtabs">${tab('board', 'rankTabBoard', _t('常驻榜'))}${tab('event', 'rankTabEvent', _t('本周活动'))}${tab('card', 'rankTabCard', _t('我的名片'))}</div>`;
+    $('rankTabBoard').onclick = () => openView('board'); $('rankTabEvent').onclick = () => openView('event'); $('rankTabCard').onclick = () => openView('card');
+  }
   let view = null, mailTab = 'official', reviewing = null;
   function openView(name) {
     if (name !== 'menu') reviewing = null;
@@ -419,14 +459,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     G.cue('tap');
     renderView();
     G.pageTop($('socialBody'));
-    if (name !== 'menu') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
+    if (name === 'friends') meetFriends();
+    if (name === 'mail' || name === 'friends') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
   }
   function closeModal() { $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
   const render = () => { if ($('socialModal').classList.contains('open')) renderView(); };
   function renderView() {
+    $('socialTabs').dataset.page = view;
     if (view === 'mail') renderMail();
     else if (view === 'friends') renderFriends();
     else if (view === 'menu') renderMenu();
+    else if (view === 'card') renderCard();
+    else if (view === 'board') { rankTabs('board'); boards.open(); }
+    else if (view === 'event') { rankTabs('event'); events.open(); }
   }
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -470,7 +515,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="friend-keys"><button class="pill-btn ok" data-fyes="${esc(r.uid)}">同意</button><button class="pill-btn" data-fno="${esc(r.uid)}">拒绝</button></div></div>`).join('') : ''}
       <div class="social-sub">我的好友（${s.friends.length}）</div>
       ${s.friends.length ? s.friends.map(f => _t`
-        <div class="friend-card"><div><b>${raw(f.name)}</b><small>ID ${esc(f.code)}${f.rep !== undefined ? ` · ⭐ ${f.rep}` : ''}</small></div>
+        <div class="friend-card">${H.face(f.look, H.readBadge(f.badge).frame, 46)}<div class="friend-who"><b>${raw(f.name)}</b><small>ID ${esc(f.code)}${f.rep !== undefined ? ` · ⭐ ${f.rep}` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26)}</div>
           <div class="friend-keys"><button class="pill-btn ok" data-fgo="${esc(f.uid)}">拜访餐厅</button><button class="pill-btn danger" data-fdel="${esc(f.uid)}">删除</button></div></div>`).join('')
         : _t('<div class="social-empty">还没有好友。输入 ID 申请，或在逛街时向店主申请。</div>')}
       ${s.sent.length ? _t`<div class="social-note">已送出 ${s.sent.length} 个申请，等待对方同意。</div>` : ''}`;
@@ -507,12 +552,42 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return;
     }
     const left = ordersLeft(shop.uid);
-    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.state.gold}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map(d => {
+    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.D.money(G.state.gold)}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map(d => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
       return _t`<div class="friend-card"><div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
     }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     document.querySelectorAll('[data-order]').forEach(b => b.onclick = () => order(shop.menu.find(d => d.id === b.dataset.order)));
+  }
+
+  // ---- The player's card: face, frame and three medals, and everything there is to collect ----
+  const amount = (m, n) => m.low ? _t`${Number(n).toFixed(1)} 秒` : Math.floor(n).toLocaleString('en-US');
+  function renderCard() {
+    const st = G.state, book = G.codexBook(true), marks = H.look(st, book), h = H.of(st), face = (frame, size) => H.face(st.bossSprite, frame, size);
+    const frames = marks.filter(m => m.frame), medals = marks.filter(m => m.tier), have = l => l.filter(m => m.got).length;
+    rankTabs('card');
+    // One line per mark. A mark with a frame and a medal gives both at once; the last boss frame has no medal of its own.
+    const row = m => {
+      const shown = h.show.includes(m.id);
+      const key = m.ready ? `<button class="pill-btn ok" data-claim="${m.id}">${_t('领取')}</button>`
+        : m.got ? (m.tier ? `<button class="pill-btn ${shown ? 'on' : ''}" data-show="${m.id}" aria-pressed="${shown}">${shown ? _t('展示中') : _t('展示')}</button>` : `<span class="mark-got">✓</span>`)
+        : m.event ? `<button class="pill-btn" data-goevent>${_t('去活动')}</button>` : `<span class="mark-now">${m.low && !m.now ? '—' : amount(m, m.now)}<small>/ ${amount(m, m.need)}</small></span>`;
+      return `<div class="mark ${m.got ? 'got' : m.ready ? 'ready' : ''}">${m.tier ? H.medal(m.id, 34) : face(m.frame, 40)}<div class="mark-text"><b>${m.name}${h.times[m.id] > 1 ? ' ×' + h.times[m.id] : ''}</b><small>${m.how}${m.tier && m.frame ? _t(' · 附头像框') : ''}</small>
+        ${m.id === 'rave3' && h.engraved.length ? `<small class="engraved">${h.engraved.slice(-3).map(x => _t`第 ${x.week - window.RIFT_EVENTS.FIRST + 1} 周 第 ${x.place} 名`).join(' · ')}</small>` : ''}${m.got || m.ready || m.event ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
+    };
+    $('socialBody').innerHTML = `
+      <div class="account-card my-card">${face(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b><small>⭐ ${Math.floor(st.rep || 0).toLocaleString('en-US')} · ${_t`图鉴 ${book.got} / ${book.total}`}</small>${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
+      <div class="social-note">${_t('好友列表、排行和来访的玩家会看到这张名片。头像就是老板造型。头像框和勋章不影响任何数值，得到后永久保留。')}</div>
+      <div class="social-sub">${_t`头像框 ${have(frames)} / ${frames.length}`}</div>
+      <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${face('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
+        `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${face(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>
+      <div class="social-sub">${_t`勋章 ${have(medals)} / ${medals.length} · 最多展示 ${H.SHOWN} 枚`}</div>
+      ${marks.map(row).join('')}`;
+    const act = (attr, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); G.save(); renderCard(); paintDock(); }; });
+    act('claim', id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(m.tier && m.frame ? _t`🏅 获得勋章和头像框「${m.name}」` : m.tier ? _t`🏅 获得勋章「${m.name}」` : _t`🏅 获得头像框「${m.name}」`); } });
+    document.querySelectorAll('[data-goevent]').forEach(b => { b.onclick = () => openView('event'); });
+    act('show', id => { H.show(st, id); G.cue('tap'); });
+    act('frame', id => { if (id && !h.got[id]) { G.toast(H.MARKS.find(m => m.id === id).how); return; } H.wear(st, id); G.cue('tap'); });
   }
 
   // ---- Keys on the live view ----
@@ -521,11 +596,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     m.hidden = !n; m.textContent = n > 99 ? '99+' : n;
     f.hidden = !req; f.textContent = req;
   }
-  function paintDock() { $('socialDock').hidden = !signedIn() || !!visiting; }
+  // The card also belongs to players without an account; strolling and friends need one.
+  function paintDock() {
+    const card = H.isOpen(G.state), h = H.of(G.state);
+    $('socialDock').hidden = !!visiting || !(signedIn() || card);
+    $('btnStroll').hidden = $('btnFriends').hidden = !signedIn();
+    $('btnCard').hidden = !card;
+    if (card) $('cardFace').innerHTML = H.face(G.state.bossSprite, h.frame, 28);
+  }
+  // It appears with the last floor, as a present for finishing it.
+  function openCard() {
+    if (!H.isOpen(G.state)) return;
+    const h = H.of(G.state);
+    paintDock();
+    if (h.told) return;
+    h.told = true;
+    addMail('game', 'notice', _t('🏆 排行和名片开放了'), _t('餐厅完成了最后一次扩建。画面左下角多了「排行」：可以和好友、全部玩家比图鉴、名声、首领和人气，也可以在名片里领取头像框和勋章。'));
+    G.save();
+  }
 
   $('btnMail').onclick = () => openView('mail');
   $('btnStroll').onclick = stroll;
   $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast(_t('请先登录 Google 游戏账户'));
+  // Something to claim comes first; without an account there is no board, but there is the event.
+  $('btnCard').onclick = () => openView(H.look(G.state, G.codexBook()).some(m => m.ready) ? 'card' : window.RIFT_EVENTS.waiting(G.state).length || !signedIn() ? 'event' : 'board');
   $('closeSocial').onclick = closeModal;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) closeModal(); };
 
@@ -540,12 +634,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   });
   setInterval(() => { if (!document.hidden) poll(); }, R.pollSec * 1000);
   setInterval(() => { if (!document.hidden) pollNotices(); }, R.noticeSec * 1000);
+  setInterval(() => { if (!document.hidden) openCard(); }, 4000);
   setTimeout(pollNotices, 3000);
+  // Orders of the last 30 days are still in the book of payments, so those guests count from the start.
+  for (const k of Object.keys(S().paid || {})) H.addFan(G.state, codeOf(k.slice(0, k.lastIndexOf(':'))));
   paintBadges(); paintDock();
 
   window.RIFT_SOCIAL = {
     card, leave,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
+      requestFriend, answer, enter, stroll, openCard, meetFriends, renderCard, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
   };
 })();

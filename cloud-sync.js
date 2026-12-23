@@ -22,7 +22,10 @@ import {
   where,
   orderBy,
   limit,
-  getDocs
+  getDocs,
+  documentId,
+  getCountFromServer,
+  serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -175,6 +178,44 @@ RiftCloud.social = {
   async notices() {
     return rows(await getDocs(query(collection(db, 'notices'), orderBy('at', 'desc'), limit(20))));
   }
+};
+
+// The boards (boards.js): one public line of scores per player, and the list of players taken off the boards.
+// Each score has the server's time of its last change beside it; the rules check both.
+const RANKS = collection(db, 'ranks'), SCORES = ['codex', 'fame', 'fans', 'boss', 'boss2', 'boss3'];
+RiftCloud.ranks = {
+  // null takes the line away. A line that would say the same again is not written.
+  async put(row) {
+    const u = me(); if (!u) return;
+    const ref = doc(RANKS, u.uid);
+    if (!row) return deleteDoc(ref);
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(ref), old = snap.exists() ? snap.data() : null;
+      if (old && Object.keys(row).every(k => JSON.stringify(row[k]) === JSON.stringify(old[k])) && SCORES.every(k => k in row || !(k in old))) return;
+      const next = { ...row, uid: u.uid, at: serverTimestamp() };
+      for (const k of SCORES) if (k in row) next[k + 'At'] = old && old[k] === row[k] ? old[k + 'At'] : serverTimestamp();
+      tx.set(ref, next);
+    });
+  },
+  async top(key, low, n) { return rows(await getDocs(query(RANKS, orderBy(key, low ? 'asc' : 'desc'), limit(n)))); },
+  async of(uids) {
+    const parts = []; for (let i = 0; i < uids.length; i += 30) parts.push(uids.slice(i, i + 30));
+    return (await Promise.all(parts.map(p => getDocs(query(RANKS, where(documentId(), 'in', p)))))).flatMap(rows);
+  },
+  // One line per player and week for the weekly event: seconds, less is better.
+  async eventPut(week, row) {
+    const u = me(); if (!u) return;
+    const ref = doc(db, 'weeks', String(week), 'scores', u.uid);
+    return row ? setDoc(ref, { ...row, uid: u.uid, scoreAt: serverTimestamp() }) : deleteDoc(ref);
+  },
+  async eventTop(week, n) { return rows(await getDocs(query(collection(db, 'weeks', String(week), 'scores'), orderBy('score'), limit(n)))); },
+  async eventOf(week, uids) {
+    const parts = []; for (let i = 0; i < uids.length; i += 30) parts.push(uids.slice(i, i + 30));
+    return (await Promise.all(parts.map(p => getDocs(query(collection(db, 'weeks', String(week), 'scores'), where(documentId(), 'in', p)))))).flatMap(rows);
+  },
+  async above(key, low, score) { return (await getCountFromServer(query(RANKS, where(key, low ? '<' : '>', score)))).data().count; },
+  // Kept by hand in the Firebase console: document boards/blocked with a list of account ids named uids.
+  async blocked() { const snap = await getDoc(doc(db, 'boards', 'blocked')), list = snap.exists() ? snap.data().uids : null; return Array.isArray(list) ? list : []; }
 };
 
 window.RiftCloud = RiftCloud;

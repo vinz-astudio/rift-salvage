@@ -1,6 +1,7 @@
 rules_version = '2';
 // Firestore rules for rift-salvage. Deployed by hand or with `firebase deploy --only firestore:rules`.
 // saves: one private save per player. shops: public diner cards. inbox: messages between players. notices: official.
+// ranks: one public line of scores per player. boards/blocked: players taken off the boards, kept by hand in the console.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -44,6 +45,54 @@ service cloud.firestore {
         && (!('dish' in request.resource.data) || (request.resource.data.dish is string && request.resource.data.dish.size() <= 24))
         && (!('text' in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 200))
         && (!('amount' in request.resource.data) || (request.resource.data.amount is int && request.resource.data.amount >= 0 && request.resource.data.amount <= 99999));
+    }
+
+    // The boards. The game counts on the player's own device, so this only keeps out what cannot be true; the block list does the rest.
+    // Each score k has kAt, the server's time of its last change: the earlier one wins a tie, so nobody may set it.
+    function scoreOk(k, least, most) {
+      return !(k in request.resource.data) ? !((k + 'At') in request.resource.data)
+        : request.resource.data[k] is number && request.resource.data[k] >= least && request.resource.data[k] <= most
+          && request.resource.data[k + 'At'] == (resource != null && k in resource.data && resource.data[k] == request.resource.data[k] ? resource.data[k + 'At'] : request.time);
+    }
+    function blocked(uid) {
+      return exists(/databases/$(database)/documents/boards/blocked) && uid in get(/databases/$(database)/documents/boards/blocked).data.uids;
+    }
+    match /ranks/{uid} {
+      allow read: if signedIn();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !blocked(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'name', 'look', 'frame', 'medals', 'at', 'codex', 'codexAt', 'fame', 'fameAt', 'fans', 'fansAt',
+          'boss', 'bossAt', 'boss2', 'boss2At', 'boss3', 'boss3At'])
+        && request.resource.data.uid == uid && request.resource.data.at == request.time
+        && (resource == null || request.time > resource.data.at + duration.value(20, 's'))
+        && request.resource.data.code is string && request.resource.data.code.size() == 8
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.look is int && request.resource.data.frame is string && request.resource.data.frame.size() <= 16
+        && request.resource.data.medals is list && request.resource.data.medals.size() <= 3
+        // codex: the number of entries in the game (tests/boards.cjs checks it). A new entry needs this file deployed first.
+        && scoreOk('codex', 1, 474) && scoreOk('fame', 1, 1000000000) && scoreOk('fans', 1, 2000)
+        && scoreOk('boss', 30, 3600) && scoreOk('boss2', 36, 3600) && scoreOk('boss3', 42, 3600);
+    }
+    // Weekly events (events.js). A line can only be written during its week, Monday 00:00 UTC+8, with ten minutes for a fight that ends late,
+    // and only to better it. The week number counts from Monday 5 January 1970.
+    function weekAt(ms) { return int(math.floor((ms - 316800000) / 604800000.0)); }
+    match /weeks/{week}/scores/{uid} {
+      allow read: if signedIn();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !blocked(uid)
+        && (week == string(weekAt(request.time.toMillis())) || week == string(weekAt(request.time.toMillis() - 600000)))
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'name', 'look', 'frame', 'medals', 'score', 'scoreAt'])
+        && request.resource.data.uid == uid && request.resource.data.scoreAt == request.time
+        && request.resource.data.score is number && request.resource.data.score >= 20 && request.resource.data.score <= 3600
+        && (resource == null || request.resource.data.score < resource.data.score)
+        && request.resource.data.code is string && request.resource.data.code.size() == 8
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.look is int && request.resource.data.frame is string && request.resource.data.frame.size() <= 16
+        && request.resource.data.medals is list && request.resource.data.medals.size() <= 3;
+    }
+    match /boards/{id} {
+      allow read: if signedIn();
+      allow write: if false;
     }
 
     match /notices/{id} {

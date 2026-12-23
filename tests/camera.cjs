@@ -25,7 +25,7 @@ const c = vm.createContext({
   document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: listen, activeElement: null },
   localStorage: { getItem: noop, setItem: noop }, setTimeout: f => timers.push(f), clearTimeout: noop, setInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop
 });
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure','app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 const flush = async () => { for (let i = 0; i < 8; i++) await null; };
 const pass = async ms => { for (let t = 0; t < ms; t += 40) { now += 40; if (playing && !stalled) video.currentTime += .04; const q = timers; timers = []; q.forEach(f => f()); await flush(); } };
 const surface=get('cameraSurface');

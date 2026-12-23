@@ -33,13 +33,13 @@ function boot(save) {
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; } },
     setTimeout: f => timers.push(f), clearTimeout: n => { delete timers[n - 1]; }, setInterval: noop, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop,
-    Image: class { set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
+    Image: class { set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.complete = true; this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
   });
   let skipped = 0; c.wall = () => Date.now() + skipped; vm.runInContext('Date.now = () => wall()', c);
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
-  for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure','app']) {
+  for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -54,7 +54,8 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   st.menu = { 1: { active: true, price: 40 } };
 };
 
-(async () => {
+module.exports = boot;
+if (require.main === module) (async () => {
   // Tap geometry, and routes that never cross furniture.
   const { px, tileAt, route } = boot().S, COLS = 8, ROWS = 6;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) for (const [u, v] of [[.5, .5], [.05, .05], [.95, .05], [.05, .95], [.95, .95]]) {
@@ -104,12 +105,16 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   assert(left > 100, 'guests also arrive from the left pavement');
 
   // Every floor size, grown in place through the real button while the diner is open.
-  const e = boot(); stock(e.state); e.state.gold = 1e7;
+  const e = boot(); stock(e.state); e.state.gold = 1e9;
   await e.open(); e.run(20);
   const kept = JSON.stringify(e.state.layout);
   for (let i = 1; i < e.D.FLOORS.length; i++) {
     const { cols, rows, cost } = e.D.FLOORS[i], was = e.state.gold, prev = e.D.FLOORS[i - 1];
     assert(cost > prev.cost && cols + rows === prev.cols + prev.rows + 1);
+    if (e.D.FLOORS[i].deed) {                               // gold alone does not pay for a big step
+      Object.assign(e.state, { farmLv: 1, exploreLv: 1, bestTimes: {}, discoveredItems: [] }); e.upgrades(); e.get('btnExpand').onclick(); assert.equal(e.state.floor, i - 1);
+      e.state.farmLv = 5; e.state.discoveredItems = Object.keys(e.D.ITEMS);
+    }
     e.upgrades(); e.get('btnExpand').onclick();
     assert.equal(e.state.gold, was - cost); assert.equal(e.state.floor, i); assert.equal(JSON.stringify(e.state.layout), kept);
     e.run(25, doorOnlyAt(e, cols, rows));
@@ -208,7 +213,7 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   body.onpointerdown(finger({ clientX: 60, clientY: 700 })); body.onpointermove(finger({ clientX: 60, clientY: 660 })); r.wait(); body.onpointerup(finger({ clientX: 60, clientY: 660 })); assert.equal(r.state.layout.length, count - 1, 'scrolling the catalogue pulls nothing');
   r.state.gold = 0; assert(!r.craft(r.D.FURNITURE[0])); r.state.gold = 1e5; Object.keys(r.D.FURNITURE[0].craftCost).forEach(k => { r.state.vault[k] = 9; });
   const had = r.state.furnitureInv.f_scrap_table; assert(r.craft(r.D.FURNITURE[0])); assert.equal(r.state.furnitureInv.f_scrap_table, had + 1);
-  for (const [tab, n] of [['table', 4], ['stove', 3], ['decor', 11], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
+  for (const [tab, n] of [['table', 4], ['stove', 3], ['decor', 21], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
   press('btnBuildDone'); assert.equal(r.get('buildPanel').hidden, true);
 
   // The picture follows the shape of its space: no stretching, floor and road in view, taps still exact.
@@ -268,7 +273,7 @@ const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted c
   f.state.floor = 7;
   f.state.layout = f.D.FURNITURE.map((d, i) => ({ uid: i, id: d.id, x: i % 8, y: Math.floor(i / 8) }));
   f.frames(2);
-  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter').length);
+  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter' && f.pair == null).length);
   f.state.layout = []; f.state.furnitureInv = { f_scrap_table: 48 };
   f.get('btnEditLayout').onclick(); f.frames(1);
   const view = f.get('restCanvas');

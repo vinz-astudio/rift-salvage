@@ -35,20 +35,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SCALE = 1.5;                                  // canvas pixels per scene unit, for sharp phone screens
   const CELL = 200, SIZE = .68, ITEM = 160, ITEM_PX = 240;
   const FURN = Object.fromEntries(global.RIFT_DATA.FURNITURE.map((f, i) => [f.id, i])), BOWL = 18;
-  const FURN_BACK = { f_barrel_stove: 0, f_gas_range: 1, f_reactor_oven: 2, f_neon_sign: 3,
-    f_potted_moss: 4, f_rust_cat: 5, f_jukebox: 6, f_water_fountain: 7,
-    f_fridge_display: 8, f_aquarium: 9, f_trophy_shelf: 10, f_holo_menu: 11 };
+  const FURN_BACK = { f_barrel_stove: 0, f_potted_moss: 4, f_water_fountain: 7 };
+  const PAIRS = Object.fromEntries([...global.RIFT_DATA.FURNITURE, ...(global.RIFT_DATA.OUTDOOR_ITEMS || [])].filter(f => f.pair != null).map(f => [f.id, f.pair]));
   const OUTDOOR_ART = { f_counter: [0, 1], o_menu: [2, 3], o_sign: [4, 5], o_lantern: [6, 7], o_planter: [8, 9], o_arrow: [10, 11], o_holo: [12, 13] };
   // Native facing rotation matching COUNTER_BACK[(rot+2)%4]:
   // 0 = down-right (+x), 1 = down-left (+y), 2 = up-left (-x, back on down-right), 3 = up-right (-y, back on down-left)
-  const FRONT_NATIVE = { f_water_fountain: 1, o_menu: 1, o_holo: 1 };
-  const BACK_NATIVE = { f_neon_sign: 3, o_menu: 3 };
+  // A visible right panel faces +x on a front sprite or -x on a rear sprite.
+  const FRONT_NATIVE = { f_water_fountain: 1 };
+  const BACK_NATIVE = { o_menu: 3, o_planter: 3, o_arrow: 3, f_water_fountain: 3 };
   const FIXTURES_3D = new Set(['w_lamp', 'w_lantern', 'w_neon']);
   const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0' };
-  const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [5, 8, 6, 10, 11, 7, 9, 13, 12, 15];
+  const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
   const LEG = 25;
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
   // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
@@ -144,7 +144,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.png'), load('outdoor', 'outdoor.png')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -217,7 +217,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return;
       }
       air = { x, y };
-      if (d?.kind === 'outdoor') {
+      if (d?.both) {
+        const hit = outdoorTileAt(x, y, getState().front);
+        on.drag(hit ? [hit[1], hit[2]] : tileAt(x, y), hit ? 'outdoor' : 'floor');
+      } else if (d?.kind === 'outdoor') {
         const hit = outdoorTileAt(x, y, getState().front);
         on.drag(hit ? [hit[1], hit[2]] : null);
       } else {
@@ -727,11 +730,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (id === 'f_counter') {
         if (images.outdoor?.complete && images.outdoor.naturalWidth) {
           const back = r >= 2;
-          const mirror = back ? (r !== 2) : (r !== 0);
+          const mirror = back ? (r !== 3) : (r !== 0);
           drawSheetCell(images.outdoor, 4, back ? 1 : 0, x, y + 4, alpha, mirror, 136, shade);
           return;
         }
         drawCounter(x, y, rot);
+        return;
+      }
+      // The cup must stay to the left of the star when the cabinet turns.
+      if (id === 'f_trophy_shelf' && r === 1) {
+        drawSheetCell(images.trophiesLeft, 1, 0, x, y, alpha, false, ITEM, shade);
+        return;
+      }
+      const pair = PAIRS[id];
+      if (pair != null) {
+        drawSheetCell(images.details, 4, pair + Number(r >= 2), x, y, alpha, !!(r % 2), ITEM, shade);
         return;
       }
       if (r >= 2 && FURN_BACK[id] !== undefined && images.furnBack?.complete && images.furnBack.naturalWidth) {
@@ -740,7 +753,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return;
       }
       const frontBase = FRONT_NATIVE[id] ?? 0;
-      const mirror = cat !== 'table' && r !== frontBase;
+      const mirror = r % 2 !== frontBase;
       item(FURN[id], x, y, alpha, mirror, shade);
     }
     function puff(x, y, age, k) {
@@ -766,7 +779,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return { lean: .035 * Math.sin(beat * 2) + .07 * glance, lift: 2 * Math.sin(beat * 2.7) - 5 * glance };
     }
     function person(a, moving, seated = false, carry = false, act = false, idle = false, service = '') {
-      const p = px(a.x, a.y), sx = a.id % 8 * CELL, sy = (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
+      const travelers = a.id === 16 || a.id === 17;
+      const sheet = travelers ? images.travelers : images.people;
+      const p = px(a.x, a.y), sx = travelers ? ((a.id - 16) * 2 + Number(!!a.back)) * CELL : a.id % 8 * CELL;
+      const sy = travelers ? 0 : (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
       const phase = a.walk || 0, swing = moving ? Math.sin(phase) : 0;
       const bob = moving ? Math.abs(Math.cos(phase)) * 5 : Math.sin(t * 2.4 + a.id) * 1.2;
       if (!seated) shadow(p.x, p.y, 27);
@@ -794,8 +810,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const toss = Math.sin(t * 10 + a.id), hop = Math.abs(toss) * 5;
         c.rotate(toss * .07);
         const cutH = CELL - 4 - LEG;
-        for (const side of [0, 1]) c.drawImage(images.people, sx + side * 100, sy + cutH, 100, CELL - cutH, -100 + side * 100, -LEG - 4, 100, CELL - cutH);
-        c.drawImage(images.people, sx, sy, CELL, cutH + 3, -100, -CELL - hop, CELL, cutH + 3);
+        for (const side of [0, 1]) c.drawImage(sheet, sx + side * 100, sy + cutH, 100, CELL - cutH, -100 + side * 100, -LEG - 4, 100, CELL - cutH);
+        c.drawImage(sheet, sx, sy, CELL, cutH + 3, -100, -CELL - hop, CELL, cutH + 3);
         if(service==='clean'||service==='greet'){
           c.font='38px sans-serif';
           c.fillText(service==='clean'?'🧽':'👋',40+Math.sin(t*15)*20,(service==='clean'?-36:-86)-hop);
@@ -810,7 +826,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const cut = CELL - 4 - LEG;
       for (const side of [0, 1]) {
         const s = side ? swing : -swing;
-        c.drawImage(images.people, sx + side * 100, sy + cut, 100, CELL - cut,
+        c.drawImage(sheet, sx + side * 100, sy + cut, 100, CELL - cut,
           -100 + side * 100 + s * 7, -LEG - 4 - Math.max(0, s) * 11, 100, CELL - cut);
       }
       if (idle) {
@@ -821,7 +837,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       const bowl = () => item(BOWL, 34, -46 - bob);
       if (carry && a.back) bowl();
-      c.drawImage(images.people, sx, sy, CELL, cut + 3, -100, -CELL + 0 - bob, CELL, cut + 3);
+      c.drawImage(sheet, sx, sy, CELL, cut + 3, -100, -CELL + 0 - bob, CELL, cut + 3);
       if (carry && !a.back) bowl();
       c.restore();
     }
@@ -834,43 +850,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function drawOutdoorItem(id, x, y, rot = 0, alpha = 1) {
       const r = ((rot || 0) % 4 + 4) % 4;
       const backView = r >= 2;
-      if (OUTDOOR_ART[id] && images.outdoor?.complete && images.outdoor.naturalWidth) {
-        const [frontIdx, backIdx] = OUTDOOR_ART[id];
-        if (id === 'o_arrow') {
-          const idx = backView ? backIdx : frontIdx;
-          const mirror = backView ? (r !== 3) : (r !== 0);
-          drawSheetCell(images.outdoor, 4, idx, x, y + 6, alpha, mirror, 104, 24);
+      if ((OUTDOOR_ART[id] || PAIRS[id] != null && id.startsWith('o_')) && images.outdoor?.complete && images.outdoor.naturalWidth) {
+        const [frontIdx, backIdx] = OUTDOOR_ART[id] || [];
+        const pair = PAIRS[id];
+        if (pair != null) {
+          drawSheetCell(images.details, 4, pair + Number(backView), x, y, alpha, r !== (backView ? BACK_NATIVE[id] ?? 2 : 0), 104, 24);
           return;
         }
         const native = backView ? (BACK_NATIVE[id] ?? 2) : (FRONT_NATIVE[id] ?? 0);
         const mirror = r !== native;
         drawSheetCell(images.outdoor, 4, backView ? backIdx : frontIdx, x, y + 6, alpha, mirror, 104, 24);
-        if (!backView && mirror && (id === 'o_menu' || id === 'o_sign')) {
-          c.save();
-          c.globalAlpha = alpha;
-          if (id === 'o_menu') {
-            c.translate(x + 1, y - 67);
-            c.transform(1, -0.42, 0, 1, 0, 0);
-            c.fillStyle = '#36383e';
-            c.fillRect(-14, -6, 28, 12);
-            c.fillStyle = '#f4ead4';
-            c.font = 'bold 8px sans-serif';
-            c.textAlign = 'center';
-            c.fillText('MENU', 0, 3);
-          } else {
-            c.translate(x, y - 52);
-            c.transform(1, 0.42, 0, 1, 0, 0);
-            c.fillStyle = '#1f2b38';
-            c.fillRect(-17, -9, 34, 17);
-            c.fillStyle = '#6cf6ff';
-            c.shadowColor = '#3ce8ff';
-            c.shadowBlur = 4;
-            c.font = 'bold 11px sans-serif';
-            c.textAlign = 'center';
-            c.fillText('OPEN', 0, 4);
-          }
-          c.restore();
-        }
         return;
       }
       if (FURN[id] !== undefined) {
@@ -1063,7 +1052,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (let n = 0; n < count; n++) {
         const lane = n % LANES.length, [k, forward, speed] = LANES[lane], way = street(k, forward);
         const inLane = Math.ceil((count - lane) / LANES.length), length = way.slice(1).reduce((sum, p, i) => sum + Math.abs(p.x - way[i].x) + Math.abs(p.y - way[i].y), 0);
-        const a = { ...way[0], id: n%2 ? WALKERS[n % WALKERS.length] : GUESTS[(n/2)%GUESTS.length], path: way.slice(1), speed, walk: n, lane };
+        const a = { ...way[0], id: n % 2 ? WALKERS[(n - 1) / 2] : GUESTS[(n / 2) % GUESTS.length], path: way.slice(1), speed, walk: n, lane };
         advance(a, (Math.floor(n / LANES.length) / inLane * length + lane * 3.1) % length);
         crowd.push(a);
       }
@@ -1198,7 +1187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           draw: () => drawOutdoorItem(node.id, op.x, op.y + (node.uid === 'draft' ? 8 : 16), node.rot || 0, st.editMode && st.draft && node.uid !== 'draft' ? .8 : 1)
         });
       }
-      fillCrowd(WALKERS.length);
+      fillCrowd(10);
       for (const a of crowd) {
         if (a.pause > 0) {
           a.pause = Math.max(0, a.pause - dt);
@@ -1213,6 +1202,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           if (advance(a, reduced ? 0 : dt * a.speed)) {
             const way = street(...LANES[a.lane]);
+            const walker = WALKERS.indexOf(a.id);
+            if (walker >= 0) a.id = WALKERS[(walker + 5) % WALKERS.length];
             Object.assign(a, way[0], { path: way.slice(1), considered: false, pause: 0 });
           }
         }
@@ -1664,7 +1655,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
       }
 
-      if (st.editMode && st.aim === 'floor') {
+      if (st.editMode && (st.aim === 'floor' || st.draft?.both)) {
         c.lineWidth = 2;
         for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) {
           const p = px(gx, gy), hot = pressed && pressed[0] === gx && pressed[1] === gy;
@@ -1735,7 +1726,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           });
         }
       }
-      if (st.editMode && st.aim === 'outdoor') {
+      if (st.editMode && (st.aim === 'outdoor' || st.draft?.both)) {
         c.lineWidth = 2;
         const outItems = front?.items || [];
         for (let gy = 0; gy <= ROWS; gy++) for (let gx = 0; gx <= COLS; gx++) {
