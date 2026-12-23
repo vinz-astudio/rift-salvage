@@ -1383,7 +1383,6 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 @media (max-width:359px){.ar-top-strip{padding-inline:6px;gap:4px}.ar-top-strip .ar-lv-pill{padding:3px 5px;font-size:10.5px;text-align:center}.ar-top-strip #btnRetryCam{padding-inline:6px;min-width:0}}
 html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 /* Map battle: foe health, skills and their progress */
-.adv-stage .capture-wrap { --ring: max(180px, min(84cqw, calc(100cqh - 296px), 400px)); }
 .foe-hp { display: block; min-width: 132px; padding: 1px 10px; border: 2px solid #4a2c22; border-radius: 999px; font-size: 14px; text-align: center; background: linear-gradient(90deg, #ff8d7d var(--hp), #d9c39a var(--hp)); }
 .skill-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 50px; }
 .skill-chip { padding: 4px 10px; border: 2px solid #4a2c22; border-radius: 12px; background: #fff3d8; color: #4a2c22; text-align: center; transition: transform .15s; }
@@ -1530,8 +1529,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena-scene[data-boss="boss3"][data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffc6e4,#b8478e 36%,#3c2059 64%,#1b1628 88%); }
 .arena-scene[data-boss="boss3"][data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#c9fbff,#7a3fd0 38%,#24104a 68%,#120c1e 88%); }
 .foe-corners { position:absolute; top:6px; left:8px; right:8px; z-index:4; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; pointer-events:none; }
-.foe-corner { display:flex; flex-direction:column; gap:4px; max-width:52%; }
-.foe-corner.right { align-items:flex-end; max-width:46%; }
+.foe-corner { display:flex; flex-direction:column; align-items:flex-start; gap:4px; flex:none; max-width:66%; }
+.foe-corner.right { align-items:flex-end; flex:0 1 auto; min-width:0; max-width:46%; }
 .foe-title { display:flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:rgba(18,12,24,.78); border:1.5px solid rgba(255,214,140,.32); }
 .foe-title b { font-size:12px; font-weight:900; color:#ffe49e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .foe-title small { padding:1px 6px; border-radius:999px; background:#5d3430; color:#ffd7b3; font-size:10px; font-weight:800; flex:none; }
@@ -1586,7 +1585,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .skill-wing.left .skill-wing-card { align-items:flex-start; text-align:left; }
 .skill-wing.right .skill-wing-card { align-items:flex-end; text-align:right; }
 .skill-wing-card.empty { opacity:0; }
-.skill-wing-card b { font-size:11.5px; font-weight:800; letter-spacing:0; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; color:#efe0cb; }
+.skill-wing-card b { font-size:11.5px; font-weight:800; letter-spacing:0; line-height:1.2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; max-width:100%; color:#efe0cb; }
 .skill-wing-card small { display:inline-flex; align-items:center; flex-wrap:nowrap; gap:4px; max-width:100%; white-space:nowrap; font-size:10px; color:#a79284; font-weight:700; font-variant-numeric:tabular-nums; }
 .skill-wing.right .skill-wing-card small { justify-content:flex-end; }
 .wing-pips { display:inline-flex; align-items:center; gap:2.5px; flex:none; }
@@ -1613,7 +1612,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .rushing .cap-hand { visibility:hidden; }
 .rushing::after { content:''; position:absolute; inset:0; border-radius:50%; background:conic-gradient(#ffdb5c var(--remaining,100%),#623136 0); mask:radial-gradient(transparent 47%,black 48% 65%,transparent 66%); }
 @container (max-height:510px) {
-  .capture-wrap.arena { --ring:min(44cqw,29cqh,180px); gap:3px; }
+  .capture-wrap.arena { --ring:max(112px,min(44cqw,29cqh,180px)); gap:3px; }
   .arena-scene { min-height:140px; margin-bottom:-48px; }
   .arena-foe-stage { padding-bottom:34px; }
   .arena-foe-shadow { bottom:30px; }
@@ -1626,7 +1625,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   .skill-wing.right { padding:16px 6px 6px 2px; }
   .skill-wing-card { padding:2px; gap:2px; }
   .skill-wing-card b { font-size:10.5px; }
-  .skill-wing-card small { font-size:9.5px; }
+  .skill-wing-card small { font-size:10px; }
   .arena .cap-stats, .arena-meter #enemyPhase { display:none; }
   .arena .skill-state { padding:1px 6px; font-size:11px; }
   .arena .cap-line { flex-wrap:nowrap; gap:10px; padding:1px 12px; white-space:nowrap; }
@@ -1655,6 +1654,31 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   0% { transform:translateX(-45%); opacity:.55; }
   50% { opacity:1; }
   100% { transform:translateX(45%); opacity:.55; }
+}
+
+/* Finds, chests and field work: the battle's stage and ring in the same places. The one key is as tall as the battle's items and keys together. */
+.stage:has(.calm) { background:none; }
+.adv-stage:has(.calm) { background:#181626; }
+.calm .arena-scene { background:none; }
+.adv-stage .calm .arena-scene { background:radial-gradient(ellipse at 50% 56%,color-mix(in srgb,var(--rc) 72%,#fff),color-mix(in srgb,var(--rc) 46%,#2a2233) 30%,#2b2436 60%,#181626 86%); }
+.calm .foe-title b { font-size:14px; }
+#app:has(.calm) .ar-cam-badge { visibility:hidden; }
+.arena .crit-flash { padding:2px 8px; font-size:13px; }
+.calm .wing-console-svg > rect { display:none; }
+.calm .arena-scene .exp-icon { font-size:min(40cqw,22cqh,150px); line-height:1; }
+.calm .arena-scene .sil-grid { gap:4px; padding-bottom:14px; }
+.calm .arena-scene .sil-cell { width:min(9cqw,5cqh,38px); height:min(9cqw,5cqh,38px); border:3px solid #4a2c22; border-radius:26%; background:var(--rc); box-shadow:inset 0 4px 0 #ffffff66; }
+.calm .arena-scene .sil-cell.e { background:none; border-color:transparent; box-shadow:none; }
+.arena-scene .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
+.arena-meter .cap-stars { font-size:calc(var(--ring)*.15); line-height:1.1; color:#ffe7b3; }
+.arena-meter .cap-stars i { font-size:calc(var(--ring)*.1); color:#6b5260; }
+.arena-meter .cap-stars i.got { color:#ffcf54; -webkit-text-stroke:0; text-shadow:0 0 8px #ffb648; }
+.calm .arena-keys { grid-template-columns:1fr; }
+.calm .arena-keys .trigger-pad { max-width:none; min-height:calc(clamp(54px,12cqh,86px) + 72px); font-size:26px; letter-spacing:.12em; }
+@media (min-width:700px) { .calm .arena-keys .trigger-pad { min-height:calc(clamp(54px,12cqh,86px) + 60px); } }
+@container (max-height:510px) {
+  .calm .arena-keys .trigger-pad { min-height:83px; }
+  .calm .arena-scene .exp-icon { font-size:min(28cqw,18cqh,96px); }
 }
 
 /* Dynamic Combo Tiers & Ring Skill Banner */
@@ -1709,6 +1733,10 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .ring-banner[hidden] { display:none; }
 @container (max-height:510px) {
   .ring-banner { padding:2px 8px; font-size:11px; }
+  /* A small ring: health, combo and bonus stay on the plate, clear of the health ring and the hit zones. */
+  .center-hp { font-size:10px; letter-spacing:-.05em; word-spacing:-.15em; padding:0 3px; }
+  .arena-meter strong[class] .combo-main, .arena-meter strong .combo-main { font-size:1.2em; letter-spacing:0; }
+  .arena-meter strong .combo-sub { font-size:10px; letter-spacing:-.03em; padding:0 4px; }
 }
 
 /* Monster Skill & Hit Impact VFX Overlay (Multi-Layer GPU Composited: transform & opacity only) */
@@ -1945,14 +1973,6 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .rift-hole.portal-ruin .rift-portal-tag { background: #2a173beb; color: #e9b8ff; border-color: #c96bff; }
 #farmActions .batch-choice small.farm-kitchen { display: block; grid-column: 1 / -1; color: #7a4528; font-size: 11px; font-weight: 700; margin-top: 2px; }
 
-/* Short phones: the catch ring gives way, so the key under it always shows whole. */
-@container (max-height:430px) {
-  .capture-wrap:not(.arena) { --ring:max(150px,min(88cqw,calc(100cqh - 176px),420px)); gap:5px; }
-  .capture-wrap:not(.arena) .cap-stats { gap:8px; padding:2px 10px; font-size:13px; white-space:nowrap; }
-  .capture-wrap:not(.arena) .cap-stars i { font-size:15px; }
-  .capture-wrap:not(.arena) .trigger-pad { min-height:58px; }
-  .capture-wrap:not(.arena) .cap-lives i { font-size:20px; }
-}
 /* Narrow phones: all four numbers of the top bar stay on one row. */
 @media(max-width:360px) {
   #btnMail { min-width:32px; --icon:25px; }

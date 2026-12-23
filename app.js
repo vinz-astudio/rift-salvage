@@ -2228,9 +2228,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
     capTravel = 0; capLaps = 0; capMissed = false;
     const t = target.tInfo;
+    // Finds, chests and field work use the battle's stage, ring and key place, without its skills, items and second key.
+    const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${t.name}素材 · ${target.def.shape.length} 格`;
+    const thing = target.battle ? target.enemy.icon : target.job ? target.job.icon : target.isChest ? '🧰' : silhouetteHtml(target.def.shape);
 
     captureStage().innerHTML = `
-      <div class="capture-wrap ${target.arena ? 'arena' : ''}" style="--rc:${t.color}">
+      <div class="capture-wrap arena ${target.arena ? '' : 'calm'}" style="--rc:${t.color}">
         ${target.arena ? `<div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene">
           <div class="foe-corners">
             <div class="foe-corner left">
@@ -2246,38 +2249,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div>
           </div>
           <div class="arena-vfx" id="arenaVfx"></div>
-        </div>` : ''}
-        <div class="cap-stats">
-          <span style="color:${t.color}">${target.job ? t.name : target.battle ? target.enemy.name : target.isChest ? (_t('🔐 撬锁 · ') + t.name) : _t`${t.name}素材 · ${target.def.shape.length} 格`}</span>
-          <span class="cap-stars" id="capHitsTxt"></span>
-        </div>
-        ${target.arena ? `<div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div><div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient><linearGradient id="wingFireL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff4bd" stop-opacity=".72"/><stop offset="58%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#ffe066" stop-opacity="0"/></linearGradient><linearGradient id="wingFireR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe066" stop-opacity="0"/><stop offset="42%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#fff4bd" stop-opacity=".72"/></linearGradient><linearGradient id="wingDivL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c8a06e" stop-opacity=".85"/><stop offset="70%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#8f6f52" stop-opacity="0"/></linearGradient><linearGradient id="wingDivR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8f6f52" stop-opacity="0"/><stop offset="30%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#c8a06e" stop-opacity=".85"/></linearGradient></defs><path d="M 0 4 Q 62 34 138 46 L 262 46 Q 338 34 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/><path id="wingGlow0" class="wing-quad" d="M 0 4 Q 62 34 138 46 L 140 104 L 0 104 Z" fill="url(#wingFireL)"/><path id="wingGlow1" class="wing-quad" d="M 262 46 Q 338 34 400 4 L 400 104 L 260 104 Z" fill="url(#wingFireR)"/><path id="wingGlow2" class="wing-quad" d="M 0 104 L 140 104 L 140 169 Q 75 168 0 176 Z" fill="url(#wingFireL)"/><path id="wingGlow3" class="wing-quad" d="M 260 104 L 400 104 L 400 176 Q 325 168 260 169 Z" fill="url(#wingFireR)"/><path d="M 0 4 Q 62 34 138 46 M 262 46 Q 338 34 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><rect x="8" y="103" width="100" height="1.8" rx="1" fill="url(#wingDivL)"/><rect x="292" y="103" width="100" height="1.8" rx="1" fill="url(#wingDivR)"/><path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg><div class="skill-wings" id="capSkills"></div>` : (target.battle ? '<div class="skill-row" id="capSkills"></div>' : '')}
+        </div>` : `<div class="arena-scene">
+          <div class="foe-corners"><div class="foe-corner left"><div class="foe-title"><b>${what}</b></div></div></div>
+          <div class="arena-foe-stage"><div class="arena-foe-shadow" aria-hidden="true"></div><div class="exp-icon">${thing}</div></div>
+        </div>`}
+        <div class="arena-banner-slot">${target.arena ? '<div class="ring-banner" id="ringBanner" role="status" hidden></div>' : ''}</div>
+        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient><linearGradient id="wingFireL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff4bd" stop-opacity=".72"/><stop offset="58%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#ffe066" stop-opacity="0"/></linearGradient><linearGradient id="wingFireR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe066" stop-opacity="0"/><stop offset="42%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#fff4bd" stop-opacity=".72"/></linearGradient><linearGradient id="wingDivL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c8a06e" stop-opacity=".85"/><stop offset="70%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#8f6f52" stop-opacity="0"/></linearGradient><linearGradient id="wingDivR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8f6f52" stop-opacity="0"/><stop offset="30%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#c8a06e" stop-opacity=".85"/></linearGradient></defs><path d="M 0 4 Q 62 34 138 46 L 262 46 Q 338 34 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/><path id="wingGlow0" class="wing-quad" d="M 0 4 Q 62 34 138 46 L 140 104 L 0 104 Z" fill="url(#wingFireL)"/><path id="wingGlow1" class="wing-quad" d="M 262 46 Q 338 34 400 4 L 400 104 L 260 104 Z" fill="url(#wingFireR)"/><path id="wingGlow2" class="wing-quad" d="M 0 104 L 140 104 L 140 169 Q 75 168 0 176 Z" fill="url(#wingFireL)"/><path id="wingGlow3" class="wing-quad" d="M 260 104 L 400 104 L 400 176 Q 325 168 260 169 Z" fill="url(#wingFireR)"/><path d="M 0 4 Q 62 34 138 46 M 262 46 Q 338 34 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><rect x="8" y="103" width="100" height="1.8" rx="1" fill="url(#wingDivL)"/><rect x="292" y="103" width="100" height="1.8" rx="1" fill="url(#wingDivR)"/><path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${target.battle ? '<div class="skill-wings" id="capSkills"></div>' : ''}
         <div class="ring-stage" id="captureRing">
           ${target.arena ? '<div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div><div class="enemy-hp-ring" id="enemyHpRing" aria-hidden="true"></div>' : ''}
           <svg viewBox="0 0 360 360" aria-hidden="true">
             <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
-            <circle cx="180" cy="180" r="174" fill="${target.arena ? '#2f1f29' : '#fff3d8'}" stroke="#4a2c22" stroke-width="6"/>
-            <circle cx="180" cy="180" r="146" fill="none" stroke="${target.arena ? '#4a313e' : '#6d4a3c'}" stroke-width="42"/>
+            <circle cx="180" cy="180" r="174" fill="#2f1f29" stroke="#4a2c22" stroke-width="6"/>
+            <circle cx="180" cy="180" r="146" fill="none" stroke="#4a313e" stroke-width="42"/>
             <circle cx="180" cy="180" r="146" fill="none" stroke="#93695a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 25.48"/>
             <path id="capArcEdge" fill="none" stroke="#4a2c22" stroke-width="50" stroke-linecap="butt"/>
             <path id="capArc" fill="none" stroke="${t.color}" stroke-width="42" stroke-linecap="butt"/>
             <path id="capArcCandy" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="42" stroke-linecap="butt" stroke-dasharray="11 11"/>
             <path id="capCore" fill="none" stroke="#fffdd0" stroke-width="49"/>
-            <circle cx="180" cy="180" r="117" fill="${target.arena ? '#241720' : '#fbe3b6'}" stroke="${target.arena ? '#c88d4e' : '#4a2c22'}" stroke-width="5"/>
-            <circle cx="180" cy="180" r="104" fill="none" stroke="${target.arena ? '#ffcf70' : '#e2674f'}" stroke-opacity="${target.arena ? '.35' : '1'}" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
+            <circle cx="180" cy="180" r="117" fill="#241720" stroke="#c88d4e" stroke-width="5"/>
+            <circle cx="180" cy="180" r="104" fill="none" stroke="#ffcf70" stroke-opacity=".35" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>
-          <div class="ring-center">${target.arena ? '<div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.isChest ? '<span class="exp-icon">🧰</span>' : silhouetteHtml(target.def.shape)}</div>
+          <div class="ring-center"><div class="arena-meter">${target.arena ? '<span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong>' : '<span class="cap-stars" id="capHitsTxt"></span>'}</div></div>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
             <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
             <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
             <path id="capSweat" d="M196 22 Q199 28 196 31 Q193 28 196 22 Z" fill="#63d9ff" stroke="#366b8a" stroke-width="1" opacity="0"/></svg>
         </div>
-        ${target.arena ? '</div>' : ''}
+        </div>
         <div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>
-        ${target.arena ? '<div class="combat-belt" id="combatBelt"></div><div class="arena-keys">' : ''}
-        <button class="trigger-pad" id="triggerPad" ${target.arena ? '' : `style="--rc:${t.color}"`}>${target.arena ? attackLabel(false) : target.job ? target.job.action : target.battle ? _t('出手！') : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
-        ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button></div>' : ''}
+        ${target.arena ? '<div class="combat-belt" id="combatBelt"></div>' : ''}
+        <div class="arena-keys">
+        <button class="trigger-pad" id="triggerPad" ${target.arena ? '' : `style="--rc:${t.color}"`}>${target.arena ? attackLabel(false) : target.job ? target.job.action : target.isChest ? _t('撬锁！') : _t('抓住！')}</button>
+        ${target.arena ? '<button class="trigger-pad" id="rightPad">' + attackLabel(true) + '</button>' : ''}
+        </div>
       </div>
     `;
     ringKey = null;
