@@ -1813,9 +1813,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const SKILL_VFX = {
     quantum: 'slash', armor_break: 'slash', overcharge: 'slash', fry_drum: 'slash',
-    torch: 'fire', boil_pot: 'fire',
+    torch: 'fire', boil_pot: 'fire', kiln: 'fire', solar: 'fire', feast: 'fire', oven: 'oil',
+    cryo: 'ice', sousvide: 'ice', centrifuge: 'bolt', prep: 'buff', dark_dish: 'debuff',
     freezer: 'ice', smoker: 'ice', mortar: 'ice',
     microwave: 'bolt', fever_beat: 'bolt',
+    jar: 'shield', last_bite: 'shield', steamer: 'heal',
     iron_plate: 'shield', counter_parry: 'shield', combo_lock: 'shield',
     hands: 'heal', vamp_feast: 'heal'
   };
@@ -1888,10 +1890,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (b) {
       if (activeTarget.arena) paintArena();
       else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
-      const { SKILLS, TRIGGERS } = window.RIFT_ADVENTURE;
+      const { SKILLS, TRIGGERS, ELEMENTS } = window.RIFT_ADVENTURE;
       const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
-      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${skillIco(k.id)} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].charge ? _t('蓄力') + ' ' + Math.round(b.charge || 0) + '%' : (TRIGGERS[k.on].sharp ? _t('精准') : TRIGGERS[k.on].alt ? _t('交替') : TRIGGERS[k.on].crit ? _t('暴击') : _t('连中')) + ' ' + Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
-        + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('');
+      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${b.fired?.includes(k.id) ? 'fired' : ''}"><b>${skillIco(k.id)} ${SKILLS[k.id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+        + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
+        + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
+        + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
     } else $('capHitsTxt').innerHTML = Array.from({ length: t.hits }, (_, i) => `<i class="${i < capHits ? 'got' : ''}">★</i>`).join('');
     const guard = b ? b.guard : capGuard;
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
@@ -2228,6 +2232,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       rollArcZone();
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
     let vfxFired = false;
+    const react = r.reacts?.length ? window.RIFT_ADVENTURE.REACTIONS[r.reacts.at(-1)].name : '';
     if (r.chargeFull && activeTarget.arena) {
       activeTarget.breakNow = true;
       showRingBanner(_t('⚡ 蓄力满槽\n破防连打！'), '#ffe066');
@@ -2235,6 +2240,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else if (r.chargeFired && activeTarget.arena) {
       showRingBanner(_t('🌊 蓄力爆发！') + (names.length ? '\n' + firedText(names) : ''), '#79f2ff');
       triggerArenaVfx('charge'); vfxFired = true;
+    } else if (react && activeTarget.arena) {
+      showRingBanner(_t`💥 ${react}！` + (names.length ? '\n' + firedText(names) : ''), '#ff9ad5');
+      triggerArenaVfx('react'); vfxFired = true;
     } else if (names.length && activeTarget.arena) {
       showRingBanner('⚡ ' + firedText(names), '#ffe066');
       triggerArenaVfx(r.fired.length ? vfxKindForSkill(r.fired[0]) : 'slash'); vfxFired = true;
@@ -4969,7 +4977,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
-    return { id, ico: D.UTENSILS.find(u => u.id === id)?.ico || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
+    return { id, ico: D.UTENSILS.find(u => u.id === id)?.ico || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
   const codexTraders = () => D.MERCHANT_TYPES.map(m => { const ok = state.discoveredMerchants.includes(m.id); return { note: '', id: m.id, ico: m.ico, name: m.name, known: ok, have: ok ? 1 : 0, hint: _t('探索中偶遇，也会走进餐厅。'), about: () => [m.desc] }; });
   // Older saves did not note whom the player met, but their records name the ones already beaten.
   const metBefore = (id, records = []) => state.met.includes(id) || Object.keys(state.bestTimes || {}).some(k => records.some(r => k.startsWith(r + '_')));

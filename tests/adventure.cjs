@@ -114,6 +114,30 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   for (let i = 0; i < 5; i++) b.press(true, false, false, 'left');
   for (let i = 0; i < 5; i++) { const rz = b.press(true, false, true, 'purple'); assert.equal(b.comboL, 5, 'purple never breaks left combo'); if (i === 4) assert(Math.abs(rz.comboMult - 2.5) < 1e-6, '3x50% = +150% comboMult'); }
   assert(b.charge === 0 || b.charge >= 20, 'charge100 fires and resets'); }
+// Tastes and reactions, the second lane, and the triggers of v13.35.
+{ const S = (list, hits = 60) => { const b = A.battle(hits, list.map(([id, on]) => ({ id, on }))); b.rng = () => .99; return b; }, go = (b, keys) => [...keys].map(k => b.press(k !== 'x', k === 's'));
+  assert.equal(Object.keys(A.SKILLS).length, 28); assert.deepEqual(Object.keys(A.SKILLS).sort(), Object.keys(A.TREE).sort());
+  for (const [id, n] of Object.entries(A.TREE)) { if (!n.from) continue; assert.equal(A.TREE[n.from].col, n.col, id); assert.equal(A.TREE[n.from].row, n.row - 1, id); }
+  const els = Object.keys(A.ELEMENTS); for (const p of els) for (const q of els) if (p !== q) assert(A.REACTIONS[[p, q].sort().join('+')], p + q);
+  // Same taste twice only refreshes; a different one uses both up.
+  let b = S([]); b.cast('torch', 1); b.cast('boil_pot', 1); assert.equal(b.mark, 'heat'); let hp = b.hp; b.cast('oven', 1); assert.equal(b.mark, null); assert.equal(b.reacts.join(), 'heat+oil'); assert.equal(hp - b.hp, 18 + 24);
+  b = S([]); b.cast('torch', 1); b.cast('cryo', 1); assert.equal(b.vuln, 8, 'a flash freeze doubles the reaction'); assert.equal(b.boost, 0);
+  b = S([]); b.cast('torch', 1); b.cast('overcharge', 1); assert.equal(b.zap, 3); b.sureCrit = 0; assert(go(b, 'hhhh').map(r => r.crit).join() === 'true,true,true,false');
+  // A reaction trigger fires in the same press, once, and what it sets off does not feed it again.
+  b = S([['torch', 'combo3'], ['oven', 'combo3'], ['kiln', 'react1'], ['fry_drum', 'react1']]); assert.equal(go(b, 'hhh')[2].fired.join(), 'torch,oven,kiln,fry_drum');
+  b = S([['torch', 'start1']]); assert.equal(go(b, 'xhhxh').map(r => r.fired.length).join(''), '01000', 'the opening skill fires once a fight');
+  b = S([['torch', 'miss1']]); assert.equal(go(b, 'hxh').map(r => r.fired.length).join(''), '010'); b = S([['torch', 'miss1']]); assert.equal(go(b, 'xxx')[2].fired.length, 0, 'not on the miss that ends the fight');
+  b = S([['torch', 'low3']]); assert.equal(go(b, 'hhhxxhhh').map(r => r.fired.length).join(''), '00000001');
+  b = S([['torch', 'side4']]); assert.equal([0, 0, 1, 0, 0, 0, 0].map(right => b.press(true, false, !!right, 'left').fired.length).join(''), '0000001');
+  b = S([['last_bite', 'start1']]); go(b, 'hxx'); hp = b.hp; assert(b.press(false).saved); assert.equal(b.lives, 2); assert(hp - b.hp >= 60); go(b, 'xx'); assert.equal(b.lives, 0, 'only once');
+  b = S([]); b.lives = 1; b.cast('steamer', 1); go(b, 'hhh'); assert.deepEqual([b.lives, b.guard], [2, 1]); b.cast('steamer', 1); go(b, 'hxh'); assert.equal(b.steam, 0); assert.equal(b.lives, 2, 'a miss spoils the soup');
+  b = S([]); b.cast('sousvide', 1); hp = b.hp; const stew = go(b, 'hhh'); assert.equal(stew[0].dealt, 11); assert.equal(stew[2].dealt, 13 + 4 + 5 + 5); assert.equal(b.pot, 0);
+  b = S([['prep', 'combo3'], ['torch', 'combo5'], ['iron_plate', 'charge100']]); assert.equal(go(b, 'hhh')[2].fired.join(), 'prep'); assert(go(b, 'h')[0].fired.includes('torch'), 'prep moves the others on'); for (let i = 0; i < 40; i++) b.cast('prep', 3, 'prep'); assert(b.charge <= 99);
+  b = S([['feast', 'combo3'], ['centrifuge', 'combo5'], ['torch', 'combo5'], ['jar', 'combo5']]); hp = b.hp; go(b, 'hhh'); assert.equal(b.guard, 1); assert.equal(b.prior.id, 'jar', 'the feast plays every carried skill, never a copy');
+  for (const v of [0, .3, .6, .9]) { b = S([]); b.lives = 1; b.rng = () => v; hp = b.hp; b.cast('dark_dish', 1); assert(b.hp < hp || b.lives > 1 || b.slow, 'every dark dish does something'); assert(b.mark); }
+  // Every pair of skills on the busiest triggers ends a fight without running away.
+  const ids = Object.keys(A.SKILLS); for (const p of ids) for (const q of ids) if (p !== q) { b = S([[p, 'react1'], [q, 'combo3'], ['feast', 'crit2'], ['prep', 'side4']].filter(([k], i) => i < 2 || (k !== p && k !== q)), 40); for (let i = 0; i < 300 && b.hp; i++) b.press(true, i % 2 === 0, i % 2 === 1); assert.equal(b.hp, 0); assert(Number.isInteger(b.lives) && Number.isFinite(b.charge)); }
+}
 // Loadout: only owned tools, changed at the diner or the camp, one skill once, third slot with technology.
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2); assert.equal(y.T.loadout().map(k => k.id).join(), 'torch,hands'); y.T.setSkill(0, 'quantum', 'combo3'); assert.equal(a.skills[0].id, 'torch'); y.g.state.unlockedUtensils.push('quantum');
   y.T.setSkill(0, 'quantum', 'sharp2'); assert.equal(a.skills[0].id, 'torch', 'a tool alone is not enough: the skill must be learned on the tree'); a.tree.quantum = 1;
@@ -134,9 +158,10 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   assert.equal(T.loadout().find(k => k.id === 'torch').rank, 3);
   const hit3 = rank => { const b = A.battle(9, [{ id: 'torch', on: 'combo3', rank }]); b.rng = () => .99; [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
   assert.equal(hit3(3) - hit3(1), 10, 'rank 3 torch: 20 x 1.5 = 30 damage instead of 20');
-  y.g.adventure.renderSkillTree(y.get('tabTrip'), 'tree'); const html = y.get('tabTrip').innerHTML; assert(html.includes('skill-tree') && html.includes('data-node="quantum"') && html.includes('技能树'));
+  y.g.adventure.renderSkillTree(y.get('tabTrip'), 'tree'); const html = y.get('tabTrip').innerHTML; assert(html.includes('skill-tree') && html.includes('data-node="boil_pot"') && html.includes('data-node="solar"') && !html.includes('data-node="quantum"') && html.includes('data-branch="3"') && html.includes('技能树'), 'one branch at a time');
   const old = A.grow(A.normalize({ seed: 7, skills: [] }), ['torch', 'hands', 'mortar']);
   assert.equal(JSON.stringify(old.tree), '{"torch":1,"hands":1,"mortar":1,"smoker":1}'); assert.equal(A.pointsLeft(old), 0, 'what an old save could use is free');
+  assert(!A.grow(A.normalize({ seed: 7, skills: [] }), ['solar']).tree.solar, 'the second lane is not given for free');
   const kept = A.grow(A.normalize(JSON.parse(JSON.stringify(old))), []); assert.equal(JSON.stringify(kept.tree), JSON.stringify(old.tree), 'loading twice changes nothing');
   // Field gear counts in map battles: the weapon adds damage, the armour starts with saved misses.
   const g = A.battle(9, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 18); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }

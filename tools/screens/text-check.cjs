@@ -137,7 +137,7 @@ const PARTS = {
     await tap('#btnModeMap', 400); await look('missions');
     for (const i of [0, 1, 2]) { await tap(`[data-raid="${i}"]`); await scan('raid-' + i, '#missions'); }
     await js(() => { const s = RIFT_GAME.state; for (const k of Object.keys(s.bestTimes)) delete s.bestTimes[k]; }); for (const i of [0, 1, 2]) { await tap(`[data-raid="${i}"]`); await look('raid-locked-' + i); }
-    for (const [key, box, pages] of [['btnTrip', 'tabTrip', ['trip:stats', 'trip:gear', 'trip:store']], ['btnCamp', 'tabSkills', ['skills:tree', 'skills:slots']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); } } await tap('#btnProbTable'); await scan('licence', '#tabExplore'); await tap('#btnProbTable');
+    for (const [key, box, pages] of [['btnTrip', 'tabTrip', ['trip:stats', 'trip:gear', 'trip:store']], ['btnCamp', 'tabSkills', ['skills:tree', 'skills:slots']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); if (p === 'skills:tree') for (const b of [0, 1, 2, 3]) { await tap(`[data-branch="${b}"]`); for (const id of await js(() => [...document.querySelectorAll('[data-node]')].map(x => x.dataset.node))) { await tap(`[data-node="${id}"]`, 60); await look('tree-' + id); } } } } await tap('#btnProbTable'); await scan('licence', '#tabExplore'); await tap('#btnProbTable');
   },
   async bag({ tap, scan, js, look, wait }) {
     await js(() => { RIFT_GAME.state.cruiseActive = true; __UI.setMainMode('ar'); const D = RIFT_DATA; for (const id of Object.keys(D.ITEMS).sort((a, b) => D.ITEMS[b].name.length - D.ITEMS[a].name.length).slice(0, 25)) __RIFT_TEST__.addLoot(id, 20); __RIFT_TEST__.addLoot('plan:f_jukebox', 1); }); await wait(500);
@@ -187,13 +187,14 @@ const PARTS = {
       // One press with everything decided by the check: where the pointer is, what fires, how strong it is.
       const press = (o) => js(o => { const u = __UI, t = u.t, b = t.battle; u.hold = 0; t.rush = null; t.breakNow = false; document.querySelectorAll('.hit-pop').forEach(p => p.remove()); document.getElementById('ringBanner').hidden = true;
         if (o.hp) b.hp = Math.round(b.max * o.hp); u.combo = o.combo ?? 0; b.combo = o.combo ?? 0; b.comboL = b.comboR = o.lr ?? 0; b.charge = o.charge ?? 0; b.guard = o.guard ?? 0; b.parry = o.parry ?? 0; b.lives = 3; t.arcZone = o.zone || 'left';
-        for (const k of ['burn', 'open', 'wide', 'slow', 'fever', 'vuln', 'sureCrit', 'lock']) b[k] = o.states ? 12 : 0;
-        const real = b.press; b.press = (...a) => { const r = real.apply(b, a); return Object.assign(r, { crit: !!o.crit, fired: o.fired || [], chargeFull: !!o.full, chargeFired: !!o.fire }); }; const hurt = b.hurt; if (o.dealt) b.hurt = () => { b.dealt = o.dealt; };
+        for (const k of ['burn', 'open', 'wide', 'slow', 'fever', 'vuln', 'sureCrit', 'lock', 'zap', 'steam', 'stew', 'boost', 'last']) b[k] = o.states ? 12 : 0; b.mark = o.states ? 'shock' : null;
+        const real = b.press; b.press = (...a) => { const r = real.apply(b, a); return Object.assign(r, { crit: !!o.crit, fired: o.fired || [], chargeFull: !!o.full, chargeFired: !!o.fire, reacts: o.reacts || [] }); }; const hurt = b.hurt; if (o.dealt) b.hurt = () => { b.dealt = o.dealt; };
         u.angle = o.angle ?? 0; b.alternating = o.alt ? 2 : 0; b.lastRight = true; u.judgeBattle(o.hit !== false, !!o.sharp, false); b.press = real; b.hurt = hurt; }, o);
       for (const a of [0, 45, 90, 135, 180, 225, 270, 315]) { await press({ angle: a, crit: true, combo: 98, lr: 99, dealt: 12345, zone: 'purple', hp: .99 }); await look(`${n}-crit-${a}`); }
       for (const zone of ['left', 'right', 'purple']) { await press({ combo: 0, zone, hp: 1 }); await look(`${n}-zone-${zone}`); await press({ combo: 122, lr: 122, zone, hp: 1, sharp: true, dealt: 999 }); await look(`${n}-combo-${zone}`); }
       await press({ hit: false }); await look(n + '-miss'); await press({ hit: false, guard: 9 }); await look(n + '-guard'); await press({ hit: false, parry: 2, dealt: 999 }); await look(n + '-parry');
       if (!i) for (const s of names) { await press({ combo: 9, lr: 9, fired: [s], sharp: true, dealt: 1234 }); await look('skill-' + s); }
+      if (!i) for (const k of await js(() => Object.keys(RIFT_ADVENTURE.REACTIONS))) { await press({ combo: 9, lr: 9, fired: long.slice(0, 3), reacts: [k], dealt: 1234 }); await look('react-' + k.replace('+', '-')); }
       await press({ combo: 9, lr: 9, fired: long.slice(0, 2), alt: true, sharp: true, dealt: 1234 }); await look(n + '-skills-2');
       await press({ combo: 9, lr: 9, fired: long, full: true, alt: true, states: true, guard: 9, dealt: 12345 }); await look(n + '-full-charge');
       await press({ combo: 9, lr: 9, fired: long.slice(0, 3), fire: true, states: true, dealt: 1234 }); await look(n + '-charge-skills');

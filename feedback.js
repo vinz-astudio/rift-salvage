@@ -115,7 +115,7 @@ window.BistroAudio = (() => {
   // Rich synthesized skill SFX + haptic pattern for skill activations, crits, buffs, debuffs & safe escape.
   function skillFx(kind = 'atk') {
     if (prefs.vibration && navigator.vibrate) {
-      const pat = (kind === 'charge' || kind === 'crit' || kind === 'slash' || kind === 'bolt') ? [70, 28, 120, 28, 90]
+      const pat = (kind === 'charge' || kind === 'crit' || kind === 'slash' || kind === 'bolt' || kind === 'react') ? [70, 28, 120, 28, 90]
         : (kind === 'ice' || kind === 'debuff' || kind === 'escape') ? [60, 25, 60, 25, 80]
         : (kind === 'shield' || kind === 'buff' || kind === 'heal') ? [45, 22, 75]
         : [55, 25, 95];
@@ -135,7 +135,7 @@ window.BistroAudio = (() => {
     const notes = (kind === 'buff' || kind === 'shield' || kind === 'heal') ? [67, 71, 74, 79]
       : (kind === 'debuff' || kind === 'ice') ? [72, 66, 58, 49]
       : kind === 'escape' ? [64, 59, 52]
-      : (kind === 'crit' || kind === 'charge' || kind === 'slash') ? [79, 86, 91, 96]
+      : (kind === 'crit' || kind === 'charge' || kind === 'slash' || kind === 'react') ? [79, 86, 91, 96]
       : kind === 'bolt' ? [76, 83, 88, 95]
       : [64, 71, 76, 83];
     notes.forEach((n, i) => {
