@@ -167,9 +167,9 @@ for (let level=1;level<=5;level++) {
       roll((lower+p/2)/100);g.hit();
       assert.equal(s.ambush,null);
       assert(s.exploreXp >= before + Math.round((10 + 2 * level) * 0.55));
-      assert(s.boxes[0].length >= 1 && s.boxes[0].length <= 5);
+      assert(s.boxes[0].length >= 1 && s.boxes[0].length <=7);
       const item=s.boxes[0][0];
-      assert(item.count >= 1 && item.count <= 2);
+      assert(item.count >= 1 && item.count <= 4);
       assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
       assert.equal(D.ITEMS[item.id].tier,tier);
       assert(s.discoveredItems.includes(item.id));
@@ -373,7 +373,7 @@ s.boxes=[Array.from({length:72},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%8,y:Math.
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
 g.win();
-assert(s.staging.length >= 2 && s.staging.length <= 5);
+assert(s.staging.length >= 2 && s.staging.length <= 7);
 assert.equal(s.staging[0].id,'rift_steak');
 assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('放不下'));
 s.boxGold=0;for(const action of ['fight','flee']){

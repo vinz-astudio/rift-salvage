@@ -23,7 +23,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const MIMIC = { name: _t('裂隙宝箱怪'), icon: ['foes', 3], cat: 'junk', speed: 1, arc: .9, tough: 1.2 };   // only out of a chest
   const RULES = { sight: 2, beastSight: 4, ring: 25, beast: .045, junk: .025, ruin: .005, junkDays: 3, lose: .3,
     // Stamina is a bar of 100 that fills by the real clock, also while the game is closed.
-    stamina: 100, cost: { walk: .4, fight: 10, junk: 6, ruin: 8 },
+    stamina: 100, cost: { walk: .4, fight: 8, junk: 6, ruin: 7 },
     slowMin: 480, homeMin: 60,                                             // minutes from empty to full: on the road, in the diner
     bag: 5, heal: 20, healStar: 8 };
   // minutes to full, minutes until it can be pitched again, boxes sent from the diner per day, price of this level
@@ -325,30 +325,33 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { ...base, hp: Math.round(base.hp * foe.tough / 10) * 10, par: base.par * foe.tough, speed: base.speed * foe.speed, arcDeg: base.arcDeg * foe.arc };
   }
   // What an ordinary win pays, for a beast on the map, a ruin and an attack on a cruise alike.
-  const FIGHT_LOOT = 3, fightXp = lv => ({ explore: 10 + lv * 2, battle: 8 + lv * 5 });
+  const FIGHT_LOOT = 4, fightXp = lv => ({ explore: 10 + lv * 2, battle: 8 + lv * 5 });
   const EVENTS = ['search', 'fish', 'gather', 'pickLock', 'duel'];
   // Bosses, weakest first; winning against one opens the next. Records are kept under key + '_' + level.
   // Ring: speed, arc (less step in each phase, more accel). tide: the pointer swells and slackens.
   // turns: does the pointer turn round after this hit. gap: degrees to the next arc, [least, most].
   // Loot: count items, own of them from cat, rolled up levels higher. gear: lowest tier with S, extra tiers with SS.
   const BOSSES = [
-    { key: 'boss', name: _t('熔炉巨像'), icon: ['advfoes', 4], cat: 'junk', gold: 160, note: _t('三阶段 · 约 1–2 分钟'), loot: _t('杂物 · 随机词条装备'),
+    { key: 'boss', name: _t('熔炉巨像'), icon: ['advfoes', 4], cat: 'junk', gold: 300, note: _t('三阶段 · 约 1–2 分钟'), loot: _t('杂物 · 随机词条装备'),
       hp: 1, guard: 3, cost: 20, speed: 1.8, arc: 68, step: 6, accel: .14, tide: 0, color: '#ffaf52',
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
-      count: 10, own: 4, up: 0, gear: [1, 0], xp: 1,
+      count: 18, own: 7, up: 0, gear: [1, 0], xp: 1,
       phases: [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')], shouts: ['', _t('🔥 二阶 · 过热！'), _t('⚡ 三阶 · 狂暴！')] },
-    { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', gold: 260, note: _t('指针忽快忽慢 · 约 1–3 分钟'), loot: _t('水产为主 · 蓝色起的装备'),
+    { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', gold: 420, note: _t('指针忽快忽慢 · 约 1–3 分钟'), loot: _t('水产为主 · 蓝色起的装备'),
       hp: 1.2, guard: 2, cost: 25, speed: 1.95, arc: 64, step: 6, accel: .14, tide: .18, color: '#5fd0c6',
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
-      count: 13, own: 6, up: 1, gear: [2, 0], xp: 1.4,
+      count: 21, own: 9, up: 1, gear: [2, 0], xp: 1.4,
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
-    { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', gold: 400, note: _t('短、短、长节拍 · 约 1–3 分钟'), loot: _t('菌植为主 · 金色起的装备'),
+    { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', gold: 600, note: _t('短、短、长节拍 · 约 1–3 分钟'), loot: _t('菌植为主 · 金色起的装备'),
       hp: 1.4, guard: 1, cost: 30, speed: 2.1, arc: 58, step: 5, accel: .15, tide: 0, color: '#d58bff',
       turns: (phase, hits) => hits % 3 === 0, gap: hits => hits % 3 ? [80, 96] : [168, 200],
-      count: 16, own: 8, up: 2, gear: [3, 1], xp: 1.8,
+      count: 24, own: 11, up: 2, gear: [3, 1], xp: 1.8,
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] }
   ];
   const bossHealth = (level, boss = BOSSES[0]) => Math.round((7200 + (level - 1) * 3000) * boss.hp);
+  // A boss takes minutes, so its experience is that of as many ordinary fights. A lost one still pays for the damage done: half of that share.
+  const bossGold = (level, boss) => boss.gold * (level + 1), bossXp = (level, boss) => ({ explore: (60 + level * 20) * boss.xp, battle: (80 + level * 30) * boss.xp });
+  const BOSS_SOLACE = .5;
   function rollRoute() {
     const total = 3 + Math.floor(Math.random() * 3), events = [];
     while (events.length < total) {
@@ -524,7 +527,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function take(ids) {
       const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
       for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
-      return sorted.map(id => `<span style="color:${D.TIERS[D.ITEMS[id].tier].color}">● ${D.TIERS[D.ITEMS[id].tier].name} · ${D.ITEMS[id].name}</span>`).join('<br>');
+      const mark = (id, text) => `<span style="color:${D.TIERS[D.ITEMS[id].tier].color}">● ${D.TIERS[D.ITEMS[id].tier].name} · ${text}</span>`;
+      if (sorted.length <= 10) return sorted.map(id => mark(id, D.ITEMS[id].name)).join('<br>');
+      // A boss drops dozens: one line per quality.
+      const byTier = {};
+      for (const id of sorted) { const t = byTier[D.ITEMS[id].tier] ||= {}; t[id] = (t[id] || 0) + 1; }
+      return Object.keys(byTier).sort((a, b) => b - a).map(t => mark(Object.keys(byTier[t])[0], Object.entries(byTier[t]).map(([id, n]) => D.ITEMS[id].name + (n > 1 ? ' ×' + n : '')).join(_t('、')))).join('<br>');
     }
     function finishCell(x, y) {
       const done = adv().done, day = dayOf();
@@ -615,9 +623,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
           const text = take(Array.from({ length: count }, (_, i) => roll(level + (boss ? boss.up : 0), i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
-          const gold = foe.gold ? Math.round(foe.gold * level * rating.mult) : 0;
+          const gold = foe.gold ? Math.round((boss ? bossGold(level, boss) : foe.gold * level) * rating.mult) : 0;
           const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
-          const baseBxp = boss ? (40 + level * 12) * boss.xp : fightXp(level).battle;
+          const baseBxp = boss ? bossXp(level, boss).battle : fightXp(level).battle;
           const bxpGain = Math.max(1, Math.round(baseBxp * rating.mult));
           trip.bxp = (trip.bxp || 0) + bxpGain;
           const gained = pointsLeft(trip) - before;
@@ -640,7 +648,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉落装备，SS 必掉高阶装备')}</small></div>`;
             }
           }
-          trip.gold += gold; api.xp(Math.max(2, Math.round((boss ? (40 + level * 10) * boss.xp : fightXp(level).explore) * rating.mult)));
+          trip.gold += gold; api.xp(Math.max(2, Math.round((boss ? bossXp(level, boss) : fightXp(level)).explore * rating.mult)));
           if (!direct) finishCell(x, y);
           cue('loot');
           const timeHtml = `<div class="battle-time">⏱️ ${_t('用时')} <b>${elapsedSec.toFixed(1)}s</b>${isNewRecord ? ' <span class="new-record">✨ NEW RECORD</span>' : ''}</div>`;
@@ -664,12 +672,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (let n = Math.ceil(light.length * RULES.lose); n > 0; n--) { const id = light.splice(Math.floor(Math.random() * light.length), 1)[0]; lost[id] = (lost[id] || 0) + 1; if (!--trip.loot[id]) delete trip.loot[id]; }
         const a = adv(), back = !direct && a.prev && !blocks(thingAt(a.prev.x, a.prev.y)) && Math.abs(a.prev.x - a.x) + Math.abs(a.prev.y - a.y) === 1 ? a.prev : null;
         if (back) { stamina(); a.x = back.x; a.y = back.y; }
+        const names = Object.entries(lost).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
+        let solace = '';
+        if (boss) {
+          const share = Math.max(0, 1 - b.hp / b.max), part = share * BOSS_SOLACE, pays = bossXp(level, boss);
+          const gold = Math.round(bossGold(level, boss) * part), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
+          trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
+          storeAll();
+          solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}`;
+        }
         // A lost fight ends the route. What is left goes home now, there is no other key for it.
         const rest = direct && !boss && lootCount() > 0;
         if (direct && !boss) { delete trip.route; storeAll(); }
         api.save(); cue('miss');
-        const names = Object.entries(lost).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
-        show({ outcome: 'lose', title: _t('打输了'), text: (names ? _t('丢掉了：') + names : _t('没有东西可丢')) + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), close]] });
+        show({ outcome: 'lose', title: _t('打输了'), text: (names ? _t('丢掉了：') + names : boss ? '' : _t('没有东西可丢')) + solace + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), close]] });
       });
       if (!started) return;
       spend(cost); api.save();
@@ -1398,5 +1414,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, bossHealth, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, bossHealth, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

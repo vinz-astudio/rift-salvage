@@ -61,7 +61,7 @@ const at = (id, top) => { x.get(id).getBoundingClientRect = () => ({ top, bottom
 assert(x.get('advKey0').disabled && x.get('advKey0').cls.has('key-wait'));
 assert(x.T.card.title.includes('打输了')); assert(x.get('advCard').cls.has('settle')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
 x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); for (const id of ['triggerPad', 'rightPad', 'combatBelt']) at(id, 500); at('advKey0', 440); x.get('advKey0').disabled = false; const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
-assert(x.T.card.title.includes('打赢了')); assert(!x.get('advKey0').disabled); assert(x.get('advCard').cls.has('settle')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 2 && got <= 5); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
+assert(x.T.card.title.includes('打赢了')); assert(!x.get('advKey0').disabled); assert(x.get('advCard').cls.has('settle')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 2 && got <= 7); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
 x.g.cap = 'capture'; delete x.adv.done['3,0']; x.T.tap(3, 0); x.get('advKey0').onclick(); assert(!x.g.adventure.busy()); x.g.cap = 'idle'; x.get('advKey1').onclick();
@@ -288,8 +288,23 @@ assert(bossRing(A.BOSSES[2], 2)[0] > .13); assert.deepEqual(Array.from(A.BOSSES,
   // The hardest press of a find never passes the last phase of the second boss.
   const top = bossRing(A.BOSSES[1], 2)[0] * 1000; for (const r of [...D0.TIERS, ...lv.map(l => D0.chestRing(l))]) assert(ms(r, r.hits - 1) > top, r.name + ' ' + ms(r, r.hits - 1) + ' / ' + top);
   assert.deepEqual([D0.grade(2000), D0.grade(1)], [1, 10]);
-  // Stamina buys about the same everywhere: 2.5 to 3.5 for one find, less for a boss, which takes minutes.
-  for (const id of jobs) { const j = D0.JOBS[id], per = j.cost / j.items; assert(per >= 2.5 && per <= 3.5, id); } const per = A.RULES.cost.fight / A.FIGHT_LOOT; assert(per >= 2.5 && per <= 3.5); for (const b of A.BOSSES) assert(b.cost / b.count < 2.5 && b.cost > A.RULES.cost.fight);
+  // What the stamina buys, at list price and a plain rating: more for a fight than for a find, more for a boss than for a fight.
+  // A win against a boss also keeps up with ordinary fights by the clock, counted at its par time.
+  const V = D0.getItemBasePrice, IDS = Object.keys(D0.ITEMS).filter(id => !id.endsWith('__up')), avg = a => a.reduce((n, v) => n + v, 0) / a.length;
+  const tierWorth = (t, cats) => { const all = IDS.filter(id => D0.ITEMS[id].tier === t), fit = all.filter(id => cats.includes(D0.ITEMS[id].cat)); return avg((fit.length ? fit : all).map(V)); };   // as roll() picks
+  const worth = (l, cats) => D0.getExploreLevelDef(Math.min(5, l)).probs.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), FOOD = ['meat', 'sea', 'plant', 'season'];
+  for (const l of lv) {
+    const fight = A.FIGHT_LOOT * worth(l, FOOD), wire = V('scrap_wire'), J0 = D0.JOBS;
+    const find = [(wire + worth(l, ['plant'])) / J0.gather.cost, (wire + worth(l, ['junk', 'season'])) / J0.search.cost, 2 * worth(l, ['sea']) / J0.fish.cost, 3 * worth(l, ['junk', 'season', 'plant', 'meat']) / J0.pickLock.cost];
+    for (const f of find) assert(fight / A.RULES.cost.fight > f, 'a fight pays more than a find, level ' + l);
+    let last = fight / A.RULES.cost.fight;
+    for (const b of A.BOSSES) {
+      const won = A.bossGold(l, b) + b.own * worth(l + b.up, [b.cat]) + (b.count - b.own) * worth(l + b.up, FOOD);
+      assert(won / b.cost > last, b.name + ' level ' + l); last = won / b.cost;
+      assert(won / (60 + l * 25) / b.hp > .7 * fight / (D0.ENCOUNTERS[l - 1].par + 6), b.name + ' by the clock, level ' + l);
+      assert(A.bossGold(l, b) * A.BOSS_SOLACE < won / 2, 'losing never pays like winning');
+    }
+  }
   // A strong build ends a fight in few presses. That never costs it its rating.
   const rate = (hits, sec) => A.rateBattle({ elapsedSec: sec, maxCombo: hits, hits, par: 14, level: 3 }).score; assert.equal(rate(4, 6), 100); assert(rate(4, 6) >= rate(12, 12)); }
 assert.equal(A.FOES.length, 8);
@@ -463,12 +478,20 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     assert(!y.g.adventure.busy()); assert(s.bestTimes[boss.key + '_3'] > 0);
     const text = y.get('advCard').innerHTML, next = y.A.BOSSES[i + 1];
     assert.equal(text.includes('新首领'), !!next); if (next) assert(text.includes(next.name));
-    assert(s.gold >= gold + boss.gold * 3 * .55);
+    assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
     const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = n - (vault[id] || 0); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
     assert(got.all >= Math.round(boss.count * .55) && got.own >= Math.min(boss.own, got.all), JSON.stringify(got));
     for (const eq of a.equipBag) assert(eq.tier >= boss.gear[0]);
     y.get('advKey0').onclick();
   }
+}
+// A lost boss fight pays half the gold and battle experience of the damage done, and nothing for no damage.
+for (const part of [0, .6]) {
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.raid = 0; y.g.mode('hub'); a.sta = 100;
+  const boss = y.A.BOSSES[0], gold = s.gold, bxp = a.bxp || 0; y.get('raid').onclick();
+  const b = y.g.target.battle; b.hp = b.max * (1 - part); b.guard = 0; b.lives = 1;
+  for (let n = 0; n < 4000 && y.g.adventure.busy(); n++) y.run(5);
+  assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('打输了'), 'the boss wins'); near1(s.gold - gold, y.A.bossGold(3, boss) * part / 2); near1(a.bxp - bxp, y.A.bossXp(3, boss).battle * part / 2);
 }
 console.log('Bosses passed: three in order, unlock, stamina, loot');
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.

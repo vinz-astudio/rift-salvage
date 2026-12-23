@@ -1581,7 +1581,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!pool.length) pool = itemsByTier[tier];
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
-      const qty = 2 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0);
+      const qty = 1 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0);
       const res = addLoot(id, qty);
       if (res.overflowed) overflowed = true;
       markDiscoveredItem(id);
