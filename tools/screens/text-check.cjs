@@ -216,8 +216,8 @@ const PARTS = {
       if (!i) for (const s of names) { await press({ combo: 9, lr: 9, fired: [s], sharp: true, dealt: 1234 }); await look('skill-' + s); }
       if (!i) for (const k of await js(() => Object.keys(RIFT_ADVENTURE.REACTIONS))) { await press({ combo: 9, lr: 9, fired: long.slice(0, 3), reacts: [k], dealt: 1234 }); await look('react-' + k.replace('+', '-')); }
       // The boss's own game: its words, its marks, the fake arc.
-      for (const zone of ['left', 'right']) { await js(z => { const t = __UI.t; t.arcZone = z; t.battle.spore = 3; if (t.boss.twin) { t.fake = null; for (let k = 0; k < 60 && !t.fake; k++) __UI.placeArc(); } __UI.paintScore(); __UI.paintRing(); }, zone); await look(`${n}-play-${zone}`); }
-      for (const note of ['bare', 'mend', 'spore', 'counter', 'clash']) { await js(note => { const A = RIFT_ADVENTURE, real = A.foePress; A.foePress = (...a) => Object.assign(real(...a), { note }); __UI.hold = 0; __UI.t.battle.lives = 3; __UI.judgeBattle(note === 'bare' || note === 'mend', false, false); A.foePress = real; }, note); await look(`${n}-note-${note}`); }
+      for (const zone of ['left', 'right']) { await js(z => { const t = __UI.t; t.arcZone = z; t.battle.venom = 12; t.battle.drip = .5; if (t.boss.twin) { t.fake = null; for (let k = 0; k < 60 && !t.fake; k++) __UI.placeArc(); } __UI.paintScore(); __UI.paintRing(); }, zone); await look(`${n}-play-${zone}`); }
+      for (const note of ['bare', 'mend', 'fake', 'counter', 'clash']) { await js(note => { const A = RIFT_ADVENTURE, real = A.foePress; A.foePress = (...a) => Object.assign(real(...a), { note }); __UI.hold = 0; __UI.t.battle.lives = 3; __UI.judgeBattle(note === 'bare' || note === 'mend', false, false); A.foePress = real; }, note); await look(`${n}-note-${note}`); }
       await press({ combo: 9, lr: 9, fired: long, all: true, dealt: 1234 }); await look(n + '-all');
       await press({ combo: 9, lr: 9, fired: long.slice(0, 2), alt: true, sharp: true, dealt: 1234 }); await look(n + '-skills-2');
       await press({ combo: 9, lr: 9, fired: long, full: true, alt: true, states: true, guard: 9, dealt: 12345 }); await look(n + '-full-charge');

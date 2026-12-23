@@ -1865,45 +1865,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // How far the pointer still has to go to the near edge of an arc.
   const aheadOf = (deg, span) => capDir > 0 ? (deg - capAngle + 360) % 360 : (capAngle - deg - span + 720) % 360;
   const between = (near, far) => near + Math.random() * (far - near);
-  const NEAR = 130;                          // degrees before an arc where its last change is settled, so there is time to react
+  const FAKE = '#57d957';                    // the one thing that tells a fake arc from a real one
   function placeArc() {
     const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
-    let gap = boss ? between(...boss.gap(capHits)) : between(74, 142);
+    const [near, far] = boss ? boss.gap(capHits) : [74, 142];
+    let gap = between(near, Math.min(far, 350 - own));
     activeTarget.fake = null; activeTarget.slide = 0;
     activeTarget.hop = Math.random() < (boss?.hop || 0);
-    activeTarget.swap = Math.random() < (boss?.swap || 0);
     if (boss?.twin && Math.random() < boss.twin) {
-      const span = Math.min(own, 60), space = between(34, 58), first = Math.random() < .5;       // first: the fake comes first
-      if (boss.tell === 2) gap = between(140, 165);
-      gap = Math.min(gap, 350 - own - span - space);
-      activeTarget.fake = { deg: at(first ? gap : gap + own + space, span), span, known: !boss.tell, lead: first };
-      if (first) gap += span + space;
+      const space = between(34, 58), first = Math.random() < .5;       // first: the fake comes first
+      gap = Math.min(gap, 350 - own * 2 - space);
+      activeTarget.fake = { deg: at(first ? gap : gap + own + space, own), span: own };
+      if (first) gap += own + space;
     }
     capTargetDeg = at(gap, own);
     rollArcZone();
   }
   // Every frame: what changes while the pointer is on its way.
   function moveArcs(target, dt) {
-    const f = target.fake, ahead = aheadOf(capTargetDeg, captureSpan());
-    if (target.hop && ahead <= 78) {
+    if (target.hop && aheadOf(capTargetDeg, captureSpan()) <= 78) {
       target.hop = false; target.slide = between(42, 64); cue('tap');
       const foe = $('arenaFoe'); foe?.classList?.add?.('foe-dodge'); setTimeout(() => foe?.classList?.remove?.('foe-dodge'), 260);
     }
     if (target.slide > 0) { const d = Math.min(target.slide, 480 * dt); target.slide -= d; capTargetDeg = (capTargetDeg + capDir * d + 360) % 360; }
-    if (target.swap && ahead <= NEAR) { target.swap = false; if (target.arcZone !== 'purple') { target.arcZone = target.arcZone === 'right' ? 'left' : 'right'; paintArena(); cue('tap'); flashArc(); } }
-    if (f && !f.known && target.boss.tell === 2 && Math.min(ahead, aheadOf(f.deg, f.span)) <= NEAR) { f.known = true; ringKey = null; }
   }
-  function flashArc() { const el = $('capArcCandy'); el.classList?.remove?.('arc-flash'); el.getBoundingClientRect?.(); el.classList?.add?.('arc-flash'); }
-  function paintFake() {
+  function paintFake(core) {
     const f = activeTarget.fake, el = $('capFake');
     if (!el) return;
-    const key = f ? [f.deg, f.span, f.known, activeTarget.arcZone].join() : '';
+    const key = f ? [f.deg, f.span, core].join() : '';
     if (activeTarget.fakeKey === key) return;
     activeTarget.fakeKey = key;
-    const tell = activeTarget.boss?.tell, arc = f ? arcPath(180, 180, 146, f.deg, f.span) : '', bare = f && (f.known || tell === 1);
-    el.innerHTML = !f ? '' : `<path d="${arc}" stroke="#4a2c22" stroke-width="50"/><path d="${arc}" stroke="${f.known ? '#4b2a63' : zoneColor(activeTarget.arcZone)}" stroke-width="42"/>`
-      + `<path d="${arc}" stroke="${f.known ? '#a06bd0' : '#fff'}" stroke-opacity="${f.known ? .9 : .38}" stroke-width="42" stroke-dasharray="${f.known ? '4 12' : '11 11'}"/>`
-      + (bare ? '' : `<path d="${arcPath(180, 180, 146, f.deg + f.span * .3, f.span * .4)}" stroke="#fffdd0" stroke-width="49"/>`);
+    const arc = f ? arcPath(180, 180, 146, f.deg, f.span) : '';
+    // Painted exactly like the real arc: edge, colour, stripes, bright centre.
+    el.innerHTML = !f ? '' : `<path d="${arc}" stroke="#4a2c22" stroke-width="50"/><path d="${arc}" stroke="${FAKE}" stroke-width="42"/><path d="${arc}" stroke="#fff" stroke-opacity=".38" stroke-width="42" stroke-dasharray="11 11"/>`
+      + `<path d="${arcPath(180, 180, 146, f.deg + f.span * (1 - core) / 2, f.span * core)}" stroke="#fffdd0" stroke-width="49"/>`;
   }
   // The plate is painted only when the arc changes. The pointer and its face are separate layers that the
   // compositor moves, so a turning pointer costs no repaint, however long the player stays on the ring.
@@ -1916,7 +1911,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const arc = arcPath(180, 180, 146, capTargetDeg, span);
       for (const id of ['capArcEdge', 'capArc', 'capArcCandy']) $(id).setAttribute('d', arc);
     }
-    paintFake();
+    paintFake(core);
     const r = capAngle * Math.PI / 180;
     $('capNeedle').style.transform = `rotate(${capAngle.toFixed(2)}deg)`;
     // The face rides on the pointer tip (146 of 360 from the centre) and always looks upright.
@@ -2079,7 +2074,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
       buffsEl.innerHTML = (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
         + (boss?.play !== 'armor' ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
-        + (b.spore ? pill('☠️', _t('中毒'), b.spore) : '')
+        + (b.venom > 0 ? pill('☠️', _t('中毒'), Math.ceil(b.venom)) : '')
         + [['parry', '⚔️', _t('弹')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
           .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em>${b[k] > 1 ? ' ' + b[k] : ''}</span>`).join('')
         + [['boost', '✨', _t('倍')], ['last', '💗', _t('保')]]
@@ -2132,7 +2127,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const wrap = $('vitalBar')?.closest?.('.capture-wrap');
     if (!wrap) return;
     const was = b.shown || { lives: b.lives, guard: b.guard }, peak = b.guardPeak = Math.max(b.guardPeak || 0, b.guard);
-    const share = b.lives / b.maxLives, last = b.lives <= 1, low = b.lives > 0 && (last || share <= .34);
+    const share = Math.max(0, b.lives - (b.drip || 0)) / b.maxLives, last = b.lives <= 1, low = b.lives > 0 && (last || share <= .34);
     const guardNum = b.guard ? '🛡️' + b.guard : '', lifeNum = '♥' + b.lives;
     wrap.querySelectorAll('.vital').forEach(el => {
       el.style.setProperty('--life', share * 100 + '%');
@@ -2142,6 +2137,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el.querySelector('.v-life-num').textContent = lifeNum;
       if (b.lives < was.lives || b.guard < was.guard) el.animate?.([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], 260);
     });
+    wrap.classList.toggle('poisoned', b.venom > 0);
     wrap.classList.toggle('life-low', low);
     wrap.classList.toggle('life-last', low && last);
     $('vitalBar').setAttribute('aria-label', _t`护盾 ${b.guard}，生命 ${b.lives}/${b.maxLives}`);
@@ -2273,6 +2269,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (left) return false;
     b.timeUp = true;
     target.finish(false);
+    return true;
+  }
+  // Poison drains the health bars bit by bit. True when it ended the fight.
+  function tickVenom(target, seconds) {
+    const b = target.battle;
+    if (!(b?.venom > 0)) return false;
+    const gone = window.RIFT_ADVENTURE.venomTick(b, seconds), step = Math.ceil(b.venom * 4);
+    if (gone) { cue('miss'); impact([60, 30, 60], true); }
+    if (gone || step !== target.venomStep) { target.venomStep = step; paintScore(); }
+    if (b.hp > 0 && b.lives > 0) return false;
+    target.finish(b.hp <= 0);
     return true;
   }
   function tickRush(target, elapsed) {
@@ -2512,6 +2519,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capTravel += turn;
       if (target.boss && capTravel >= 720) { judgeBattle(false, false, false, true); capRaf = requestAnimationFrame(loop); return; }
       if (target.boss?.play) moveArcs(target, dt);
+      if (target.boss && tickVenom(target, dt)) return;
       // Veiled: the arc is seen for a moment after each press, and again after a full lap without one.
       if (target.boss?.veil) $('captureRing').classList.toggle('veiled', capTravel > target.boss.veil && capTravel < 360);
       // Between taps the score only changes at a full missed revolution.
@@ -2613,7 +2621,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
     let vfxFired = false;
     const react = r.reacts?.length ? window.RIFT_ADVENTURE.REACTIONS[r.reacts.at(-1)].name : '';
-    const word = { bare: [_t('💥 铁甲全碎！伤害大增'), '#ffcf54'], mend: [_t('⛓️ 铁甲复原了'), '#c3cfdb'], spore: [_t('☠️ 是假花苞！中毒了'), '#c78bff'], counter: [_t('🐾 按空了，被反击！'), '#ff7a6b'], clash: [_t('🌶️ 颜色不对，串味了！'), '#ffcf54'] }[r.note];
+    const word = { bare: [_t('💥 铁甲全碎！伤害大增'), '#ffcf54'], mend: [_t('⛓️ 铁甲复原了'), '#c3cfdb'], fake: [_t('🌿 绿色是假的，被反击！'), '#9be88f'], counter: [_t('🐾 按空了，被反击！'), '#ff7a6b'], clash: [_t('☠️ 颜色不对，中毒了！'), '#c78bff'] }[r.note];
     if (word && !r.chargeFull && activeTarget.arena) {
       showRingBanner(...word);
       if (r.note !== 'mend') { triggerArenaVfx(r.note === 'bare' ? 'slash' : 'debuff'); vfxFired = true; }

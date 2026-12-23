@@ -308,12 +308,16 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
   const of = (i, g = 0, hp = 9000) => { const foe = A.BOSSES[i].grades[g], b = A.battle(hp, [], {}, {}); b.rng = () => .99; b.guard = foe.guard; return [foe, b]; }, right = { hit: true, zone: 'right', right: true };
   { const [foe, b] = of(0), dull = A.foePress(b, foe, right).dealt; assert.equal(b.plates, 2); assert.equal(A.foePress(b, foe, { ...right, sharp: true }).note, 'crack'); assert.equal(A.foePress(b, foe, { ...right, sharp: true }).note, 'bare');
     const bare = A.foePress(b, foe, right).dealt; assert(bare > 2 * dull); let n = 1; while (A.foePress(b, foe, right).note !== 'mend') n++; assert.equal(n + 1, foe.bare); assert.equal(b.plates, 2); A.foeBreak(b, foe); assert(!b.plates && b.taken === foe.soft); }
-  { const [foe, b] = of(2, 1), w = b.arc(), r = A.foePress(b, foe, { hit: false, decoy: true, zone: 'left' }); assert(!r.hit && r.note === 'spore' && b.guard === foe.guard - 1 && b.arc() < w); for (let i = 0; i < foe.spore; i++) A.foePress(b, foe, right); assert.equal(b.arc(), w, 'the poison wears off'); }
+  { const [foe, b] = of(2), r = A.foePress(b, foe, { hit: false, decoy: true, zone: 'left' }); assert(!r.hit && r.note === 'fake' && b.guard === foe.guard - 1); assert.equal(A.foePress(b, foe, { hit: false, zone: 'left' }).note, '', 'a plain miss is no fake'); }
+  { const [foe, b] = of(2, 1); A.foePress(b, foe, { hit: false, decoy: true }); assert.deepEqual([b.guard, b.lives], [foe.guard, 2], 'from normal on the fake strikes past the shield'); }
   { const [foe, b] = of(3); b.hp = 6100; A.foePress(b, foe, { hit: false }); assert.equal(b.hp, 6280); b.hp = 5950; A.foePress(b, foe, { hit: false }); assert.equal(b.hp, 6000, 'never back into the phase before');
     const hp = b.hp = 5000; assert.equal(A.foePress(b, foe, { hit: false, late: true }).note, ''); assert.equal(b.hp, hp, 'waiting is not answered');
     b.parry = 1; assert(A.foePress(b, foe, { hit: false }).parried); assert(b.hp < hp, 'a parry beats the answer'); }
   { const [foe, b] = of(3, 2); b.guard = 2; A.foePress(b, foe, { hit: false }); assert.equal(b.guard, 2); assert.equal(b.lives, 2, 'at hard a shield does not stop the answer'); }
-  { const [foe, b] = of(4); assert(A.foePress(b, foe, { hit: true, zone: 'purple', right: false }).hit); const r = A.foePress(b, foe, { hit: true, zone: 'right', right: false }); assert(!r.hit && r.note === 'clash' && !r.dealt); assert.equal(b.guard, foe.guard - 1); }
+  { const [foe, b] = of(4); assert(A.foePress(b, foe, { hit: true, zone: 'purple', right: false }).hit); const r = A.foePress(b, foe, { hit: true, zone: 'right', right: false }); assert(!r.hit && r.note === 'clash' && !r.dealt); assert.deepEqual([b.guard, b.lives, b.venom], [foe.guard, 3, foe.venom], 'the wrong key takes nothing at once');
+    A.venomTick(b, foe.venom); assert.equal(b.venom, 0); assert.equal(b.drip, foe.venom / A.VENOM.heart); assert.equal(b.lives, 3); b.heal(1); assert.equal(b.drip, 0, 'healing mends the heart');
+    b.venom = 99; let s = 0; while (b.lives > 0) { A.venomTick(b, .1); s += .1; } assert(Math.abs(s - 3 * A.VENOM.heart) < .5, 'one heart after another'); b.lives = 3; b.venom = 0; b.parry = 1; A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, 0, 'a parry stops the poison');
+    for (let i = 0; i < 9; i++) A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, A.VENOM.most); }
 }
 // One scale for the whole exploration. At every level: gather < search < fish and fights < locks < chests; each level is harder; rare materials climb the same scale.
 { const lv = [1, 2, 3, 4, 5], ms = (r, k = 0) => D0.windowMs(r, k), jobs = ['gather', 'search', 'fish', 'pickLock'];

@@ -1551,10 +1551,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .play-counter #capTrack { stroke:#6b2230; }   /* everything outside the arc bites */
 .play-wild #capTrack { stroke:#2c4a5c; transition:stroke .15s; } .play-wild.surge #capTrack { stroke:#2f93a8; } .play-wild.slack #capTrack { stroke:#2a2c48; }
 .armored #capArc { stroke:#8f9daa; } .armored #capArcCandy { stroke:#3d4752; stroke-opacity:.5; }   /* plates: only the bright centre gives way */
-.arc-flash { animation:arc-flash .3s ease-out; } @keyframes arc-flash { from { stroke-opacity:1; } }
 .foe-icon-pill.is-grade { border-color:var(--gc); color:var(--gc); }
 #arenaFoe.foe-dodge { animation:foe-dodge .24s ease-out; } @keyframes foe-dodge { 45% { transform:translateX(34px) skewX(-10deg); } }
-@media (prefers-reduced-motion:reduce) { #arenaFoe.foe-dodge,.arc-flash { animation:none; } }
+@media (prefers-reduced-motion:reduce) { #arenaFoe.foe-dodge { animation:none; } }
 .foe-corners { position:absolute; top:6px; left:8px; right:8px; z-index:4; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; pointer-events:none; }
 .foe-corner { display:flex; flex-direction:column; align-items:flex-start; gap:4px; flex:none; max-width:66%; }
 .foe-corner.right { align-items:flex-end; flex:0 1 auto; min-width:0; max-width:46%; }
@@ -1601,6 +1600,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .v-fill { transition:clip-path .22s ease-out; }
 .v-guard .v-fill { clip-path:inset(calc(100% - var(--guard,0%)) 0 0 0); background:linear-gradient(90deg,#8d9bab,#fff 38%,#c3cedb 60%,#75818f); }
 .v-life .v-fill { clip-path:inset(calc(100% - var(--life,100%)) 0 0 0); background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(255,255,255,.5) 34%,transparent 58%,rgba(0,0,0,.3)), linear-gradient(#3ddc6b,#a6e04a 34%,#ffd23f 56%,#ff7a35 76%,#f0323c); }
+.poisoned .v-life { box-shadow:0 0 0 2px #b46bff,0 0 12px #b46bff; } .poisoned .v-life .v-fill { filter:hue-rotate(20deg) saturate(.8); }
 .v-ghost { clip-path:inset(calc(100% - var(--life,100%)) 0 0 0); background:#fff0b8; transition:clip-path .5s ease-in .3s; }
 .v-life::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(to top,transparent 0 calc(100%/var(--cells,3) - 2px),#0d0812 calc(100%/var(--cells,3) - 2px) calc(100%/var(--cells,3))); }
 .v-num { height:14px; font-size:12px; line-height:14px; font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums; color:#ff9d8f; } .v-guard-num { color:#e6eef8; }

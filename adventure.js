@@ -215,9 +215,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
       vuln: 0, sureCrit: 0, parry: 0, parryDmg: 25, fever: 0, lock: 0, altLastRight: null,
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
-      buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, broken: false, taken: 1, spore: 0, stats, rng: Math.random,
+      buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
       skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
-      hurt(n) { n = Math.round(n * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { b.lives = Math.min(b.maxLives, b.lives + n); },
+      hurt(n) { n = Math.round(n * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
       fill(n) { b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
       // Moves the other slots on, but the last step always takes a press.
       prep(n, self) { for (const k of b.skills) { const on = TRIGGERS[k.on]; if (!k.ids.some(o => o.id === self) && !on.charge && !on.start) k.count = Math.max(k.count, Math.min(on.need - 1, k.count + n)); } },
@@ -235,7 +235,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         b.mark = null; b.boost = 0; b.reacts.push(key);
         REACTIONS[key].go(b, p, x);
       },
-      speed: () => (b.slow ? .65 : 1) * (b.fever ? 1.2 : 1) * (Date.now() < b.debuffUntil ? .7 : 1), arc: () => (b.wide ? 1.4 : 1) * (b.spore ? .8 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
+      speed: () => (b.slow ? .65 : 1) * (b.fever ? 1.2 : 1) * (Date.now() < b.debuffUntil ? .7 : 1), arc: () => (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
       useItem(id) {
         if (b.hp <= 0 || b.lives <= 0) return { ok: false, kind: id, msg: _t('战斗已经结束'), fledSafe: false };
         if (id === 'medkit') {
@@ -380,12 +380,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
       grades: [{ hp: 7200, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 16000, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 26000, par: 105, speed: 1.8, arc: 68, tide: .65 }],
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
-    // Decoy: two arcs, one of them a fake that poisons. twin: how often. tell: how the fake gives itself away, 0 dark thorns,
-    // 1 only the bright centre is missing, 2 the same until the pointer comes near. spore: presses with a narrower arc.
+    // Decoy: two arcs of the same shape, the green one is a fake that strikes back. twin: how often there are two.
+    // pierce: a shield does not stop the answer.
     { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', kind: _t('菌植'), color: '#d58bff', play: 'decoy', trait: _t('真假难辨'),
-      how: _t('会同时亮出两个目标，有一个是假花苞。按错会受伤并中毒，范围变窄。'), tip: _t('没有亮心的是假的'),
+      how: _t('会亮出两个一模一样的目标，只有颜色不同。绿色是假花苞，按到会立刻被反击。'), tip: _t('绿色的是假的'),
       turns: (phase, hits) => hits % 3 === 0, gap: () => [74, 104],
-      grades: [{ hp: 7200, par: 70, speed: 1.8, arc: 67, twin: .5, tell: 0, spore: 2 }, { hp: 16000, par: 85, speed: 1.95, arc: 62, twin: .8, tell: 1, spore: 3 }, { hp: 25000, par: 105, speed: 2.05, arc: 60, twin: .9, tell: 2, spore: 3 }],
+      grades: [{ hp: 7200, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 16000, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 25000, par: 105, speed: 2.05, arc: 60, twin: .9, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
     // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc jumps away
     // when the pointer comes near. pierce: a shield does not stop the answer.
@@ -394,11 +394,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
       grades: [{ hp: 6500, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 13500, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 21000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .3, pierce: true }],
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
-    // Colour: the arc has the colour of one key, wherever it lies. swap: how often it changes on the way. blind: the keys no longer light up.
-    { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('变色串味'),
-      how: _t('目标有颜色：蓝色按左击，橙色按右击，紫色都行。按错颜色会受伤。'), tip: _t('看颜色选按键'),
-      turns: (phase, hits) => hits % 2 === 0, gap: () => [100, 165],
-      grades: [{ hp: 7200, par: 70, speed: 1.8, arc: 68, swap: 0 }, { hp: 16000, par: 85, speed: 1.9, arc: 63, swap: .25 }, { hp: 25000, par: 105, speed: 2.05, arc: 60, swap: .4, blind: true }],
+    // Colour: the arc has the colour of one key and turns up anywhere on the ring. The wrong key poisons: life drains slowly, past the shield.
+    // venom: seconds of poison for one wrong key (VENOM). blind: the keys no longer light up.
+    { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('神出鬼没'),
+      how: _t('目标在圆环上随机出现。蓝色按左击，橙色按右击，紫色都行。按错颜色会中毒，慢慢扣血。'), tip: _t('看颜色选按键'),
+      turns: () => Math.random() < .5, gap: () => [55, 360],
+      grades: [{ hp: 7200, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 16000, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 25000, par: 105, speed: 2.05, arc: 60, venom: 8, blind: true }],
       phases: [_t('一阶 · 微辣'), _t('二阶 · 爆香'), _t('三阶 · 五味乱')], shouts: ['', _t('🌶️ 二阶 · 爆香！'), _t('🌈 三阶 · 五味乱！')] }
   ];
   for (const b of BOSSES) b.grades = b.grades.map((g, i) => ({ tide: 0, ...b, ...GRADES[i], ...g, name: b.name, color: b.color, key: b.key, grade: i, gradeName: GRADES[i].name, gradeColor: GRADES[i].color, grades: null }));
@@ -409,7 +410,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return own.some(k => /_d[1-3]$/.test(k) ? +k.at(-1) > grade : FORMER[key] >= grade);
   }
   // One press against a boss, with its own game on top of the ordinary rules. decoy: the press fell on the fake arc. late: nobody pressed for two laps.
-  // Returns what battle.press returns, with hit as it counted in the end and note: crack, bare, mend, clash, spore or counter.
+  // Returns what battle.press returns, with hit as it counted in the end and note: crack, bare, mend, clash, fake or counter.
   const bossFloor = b => b.hp * 3 > b.max * 2 ? b.max : b.hp * 3 > b.max ? Math.floor(b.max * 2 / 3) : Math.floor(b.max / 3);
   function foePress(b, foe, { hit, sharp = false, right = false, zone = null, decoy = false, late = false }) {
     let note = '', guard = 0;
@@ -419,24 +420,38 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else b.taken = b.plates ? foe.dull : foe.soft;
     }
     if (foe.play === 'colour' && hit && zone !== 'purple' && (zone === 'right') !== right) { hit = false; note = 'clash'; }
-    if (foe.play === 'decoy' && decoy) { hit = false; note = 'spore'; }
-    const counter = foe.play === 'counter' && !hit && !late;
+    if (foe.play === 'decoy' && decoy) hit = false;
+    const clash = note === 'clash', fake = foe.play === 'decoy' && decoy, counter = fake || (foe.play === 'counter' && !hit && !late);
     if (counter && foe.pierce && !b.parry) { guard = b.guard; b.guard = 0; }
+    if (clash && !b.parry) b.guard++;                                         // the wrong key takes nothing at once, the poison does
     const r = b.press(hit, hit && sharp, right, zone);
     b.guard += guard;
+    if (clash && !r.parried) { r.saved = false; b.venom = Math.min(VENOM.most, b.venom + foe.venom); }
     if (counter && !r.parried) {                                            // a parry beats the answer
-      note = 'counter';
-      if (b.hp > 0) b.hp = Math.max(b.hp, Math.min(bossFloor(b), b.hp + Math.round(b.max * foe.feed)));   // never back into the phase before
+      note = fake ? 'fake' : 'counter';
+      if (b.hp > 0 && foe.feed) b.hp = Math.max(b.hp, Math.min(bossFloor(b), b.hp + Math.round(b.max * foe.feed)));   // never back into the phase before
     }
     if (foe.play === 'armor' && hit) {
       if (!b.plates && --b.bare <= 0) { b.plates = foe.plates; note = 'mend'; }
       b.taken = b.plates ? foe.dull : foe.soft;
     }
-    if (note === 'spore') b.spore = foe.spore; else if (b.spore) b.spore--;
     return Object.assign(r, { hit, note });
   }
   // Rapid taps against a broken guard knock all plates off.
   function foeBreak(b, foe) { if (foe?.play === 'armor') { b.plates = 0; b.bare = foe.bare; b.taken = foe.soft; } }
+  // Poison: seconds left, at most `most` in all, and it takes one heart in `heart` seconds. drip: the share of the present heart already gone.
+  const VENOM = { heart: 8, most: 16 };
+  // Time passes in a fight. True when a heart is gone.
+  function venomTick(b, seconds) {
+    const t = Math.min(b.venom, seconds);
+    if (!(t > 0) || b.lives <= 0) return false;
+    b.venom -= t; b.drip += t / VENOM.heart;
+    if (b.drip < .999) return false;                                        // many small steps never add up to exactly 1
+    b.drip = 0;
+    if (b.lives === 1 && b.last) { b.dealt = 0; b.hurt(b.last); b.last = 0; b.lives = Math.min(2, b.maxLives); b.saved = true; }
+    else b.lives--;
+    return true;
+  }
   const BOSS_LIMIT = 120;
   // A boss takes minutes, so its experience is that of as many ordinary fights. A lost one still pays for the damage done: half of that share.
   const bossGold = (level, boss) => boss.gold * (level + 1), bossXp = (level, boss) => ({ explore: (60 + level * 20) * boss.xp, battle: (80 + level * 30) * boss.xp });
@@ -1578,5 +1593,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, BOSS_LIMIT, GRADES, bossKey, bossBeaten, foePress, foeBreak, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, BOSS_LIMIT, GRADES, bossKey, bossBeaten, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);
