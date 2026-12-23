@@ -66,7 +66,7 @@ async function phone(browser, part) {
     // A fight: the ring keeps running on its side and the big key takes every touch.
     await js(() => { window.__slow = false; }); await click('#btnModeMap');
     for (const s of ['left', 'right']) {
-      await turnTo(s); await click('#raid'); await wait(700);
+      await turnTo(s); await click('#raid'); await wait(3900);   // after the countdown
       await js(() => { window.__hits = 0; document.getElementById('triggerPad').addEventListener('pointerdown', e => { const r = e.currentTarget.getBoundingClientRect(); if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) window.__hits++; }, true); });
       const spin = () => js(() => document.getElementById('captureRing').innerHTML), before = await spin();
       for (let k = 0; k < 3; k++) await tap('#triggerPad');

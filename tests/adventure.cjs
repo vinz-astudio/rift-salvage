@@ -13,6 +13,7 @@ function boot(db = {}) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit, right = false) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20, right); }, rush: pressCapture, get bonus() {return rightBonus()}, edge(right) { judgeCaptureTap(capTargetDeg+1,right); }, get stop() { return capHoldUntil - performance.now(); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
+    if (f === 'data') Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0 });   // the openings have their own test in v12.cjs
   }
   const run = n => { for (let i = 0; i < n; i++) { ms += 40; now += 40; const list = [...frames.values()]; frames.clear(); list.forEach(f => f(ms)); } };
   const g = c.game;
@@ -61,7 +62,7 @@ const at = (id, top) => { x.get(id).getBoundingClientRect = () => ({ top, bottom
 assert(x.get('advKey0').disabled && x.get('advKey0').cls.has('key-wait'));
 assert(x.T.card.title.includes('打输了')); assert(x.get('advCard').cls.has('settle')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
 x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); for (const id of ['triggerPad', 'rightPad', 'combatBelt']) at(id, 500); at('advKey0', 440); x.get('advKey0').disabled = false; const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
-assert(x.T.card.title.includes('打赢了')); assert(!x.get('advKey0').disabled); assert(x.get('advCard').cls.has('settle')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 2 && got <= 7); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
+assert(x.T.card.title.includes('打赢了')); assert(!x.get('advKey0').disabled); assert(x.get('advCard').cls.has('settle')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 2 && got <= 9); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
 x.g.cap = 'capture'; delete x.adv.done['3,0']; x.T.tap(3, 0); x.get('advKey0').onclick(); assert(!x.g.adventure.busy()); x.g.cap = 'idle'; x.get('advKey1').onclick();
@@ -295,7 +296,7 @@ for (const r of rings) { const top = windowOf(r, r.hits - 1); assert(top > first
 const least = Math.min(...rings.map(r => windowOf(r, r.hits - 1)));
 for (let l = 1; l < 5; l++) assert(windowOf(D0.ENCOUNTERS[l], 0) < windowOf(D0.ENCOUNTERS[l - 1], 0));
 for (let phase = 0; phase < 3; phase++) for (let i = 1; i < 3; i++) assert(bossRing(A.BOSSES[i], phase)[0] < bossRing(A.BOSSES[i - 1], phase)[0], 'boss ' + i + ' phase ' + phase);
-assert(bossRing(A.BOSSES[2], 2)[0] > .13); assert.deepEqual(Array.from(A.BOSSES, b => A.bossHealth(3, b)), [13200, 15840, 18480]);
+assert(bossRing(A.BOSSES[2], 2)[0] > .13); assert.deepEqual(Array.from(A.BOSSES, b => b.hp), [8000, 16000, 28000]);
 // One scale for the whole exploration. At every level: gather < search < fish and fights < locks < chests; each level is harder; rare materials climb the same scale.
 { const lv = [1, 2, 3, 4, 5], ms = (r, k = 0) => D0.windowMs(r, k), jobs = ['gather', 'search', 'fish', 'pickLock'];
   for (const l of lv) { const row = [...jobs.map(id => ms(D0.jobRing(id, l))), ms(D0.chestRing(l))]; for (let i = 1; i < row.length; i++) assert(row[i] < row[i - 1], 'level ' + l + ': ' + row.map(Math.round)); assert(ms(D0.ENCOUNTERS[l - 1]) < row[1] && ms(D0.ENCOUNTERS[l - 1]) > row[3], 'fights sit between searching and locks'); }
@@ -317,7 +318,7 @@ assert(bossRing(A.BOSSES[2], 2)[0] > .13); assert.deepEqual(Array.from(A.BOSSES,
     for (const b of A.BOSSES) {
       const won = A.bossGold(l, b) + b.own * worth(l + b.up, [b.cat]) + (b.count - b.own) * worth(l + b.up, FOOD);
       assert(won / b.cost > last, b.name + ' level ' + l); last = won / b.cost;
-      assert(won / (60 + l * 25) / b.hp > .7 * fight / (D0.ENCOUNTERS[l - 1].par + 6), b.name + ' by the clock, level ' + l);
+      assert(won / b.par > .7 * fight / (D0.ENCOUNTERS[l - 1].par + 6), b.name + ' by the clock, level ' + l);
       assert(A.bossGold(l, b) * A.BOSS_SOLACE < won / 2, 'losing never pays like winning');
     }
   }
@@ -382,10 +383,15 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   }
   assert.equal(stages.size,3); assert(breaks>=3);
   assert(!y.g.adventure.busy()); assert(a.bxp >= 10);
-  const rSS = y.A.rateBattle({ elapsedSec: 30, maxCombo: 25, hits: 10, boss: true, level: 2, misses: 0 });
-  const rS = y.A.rateBattle({ elapsedSec: 90, maxCombo: 18, hits: 10, boss: true, level: 2, misses: 0 });
-  const rA = y.A.rateBattle({ elapsedSec: 120, maxCombo: 15, hits: 10, boss: true, level: 2, misses: 0 });
-  const rC = y.A.rateBattle({ elapsedSec: 220, maxCombo: 2, hits: 10, boss: true, level: 2, misses: 4 });
+  const rSS = y.A.rateBattle({ elapsedSec: 30, maxCombo: 25, hits: 10, boss: true, level: 2, misses: 0, par: 110 });
+  const rS = y.A.rateBattle({ elapsedSec: 90, maxCombo: 18, hits: 10, boss: true, level: 2, misses: 0, par: 110 });
+  const rA = y.A.rateBattle({ elapsedSec: 119, maxCombo: 15, hits: 10, boss: true, level: 2, misses: 0, par: 110 });
+  const rC = y.A.rateBattle({ elapsedSec: 220, maxCombo: 2, hits: 10, boss: true, level: 2, misses: 4, par: 110 });
+  // SSS: full speed, no slip, and no combo broken: not the whole one, not the left, not the right.
+  const best = { elapsedSec: 30, maxCombo: 25, hits: 25, boss: true, level: 2, par: 110, flawless: true }, gradeOf = x => y.A.rateBattle({ ...best, ...x }).grade;
+  assert.equal(gradeOf({}), 'SSS'); assert.equal(gradeOf({ flawless: false }), 'SS'); assert.equal(gradeOf({ misses: 1 }), 'SS'); assert.notEqual(gradeOf({ elapsedSec: 80 }), 'SSS'); assert.equal(y.A.rateBattle(best).gearDrops, 3);
+  const ring = () => y.A.battle(1e6, []), run1 = (...l) => { const b = ring(); for (const p of l) b.press(...p); return b.broken; }, L = [true, true, false, 'left'], R = [true, true, true, 'right'];
+  assert.equal(run1(L, R, L, [true, true, true, 'purple']), false); assert.equal(run1(L, [true, true, true, 'left']), true, 'wrong side after a left combo'); assert.equal(run1(R, [true, true, false, 'right']), true); assert.equal(run1([false, false, false, 'left']), true);
   assert.equal(rSS.grade, 'SS'); assert.equal(rSS.gearDrops, 2); assert(rSS.minTier >= 3); assert.equal(rSS.mult, 1.8);
   assert.equal(rS.grade, 'S'); assert.equal(rS.gearDrops, 1); assert.equal(rS.minTier, 1);
   assert.equal(rA.grade, 'A'); assert.equal(rA.gearDrops, 0);
@@ -489,9 +495,9 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   for (const [i, boss] of y.A.BOSSES.entries()) {
     y.rnd(.6); pick(i); a.sta = 100; a.equipBag = []; const vault = { ...s.vault }, gold = s.gold;
     y.get('raid').onclick(); assert(y.g.adventure.busy(), boss.name + ' opens'); near1(a.sta, 100 - boss.cost);
-    const b = y.g.target.battle; assert.equal(b.max, y.A.bossHealth(3, boss)); assert.equal(b.guard, boss.guard);
+    const b = y.g.target.battle; assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 60;   // strong enough for the two minutes
     for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, true); y.run(2); } }
-    assert(!y.g.adventure.busy()); assert(s.bestTimes[boss.key + '_3'] > 0);
+    assert(!y.g.adventure.busy()); assert(s.bestTimes[boss.key + '_fixed'] > 0); assert.equal(s.bestTimes[boss.key + '_fixed'], b.spent / 1000, 'timed by its own clock');
     const text = y.get('advCard').innerHTML, next = y.A.BOSSES[i + 1];
     assert.equal(text.includes('新首领'), !!next); if (next) assert(text.includes(next.name));
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
@@ -508,6 +514,13 @@ for (const part of [0, .6]) {
   const b = y.g.target.battle; b.hp = b.max * (1 - part); b.guard = 0; b.lives = 1;
   for (let n = 0; n < 4000 && y.g.adventure.busy(); n++) y.run(5);
   assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('打输了'), 'the boss wins'); near1(s.gold - gold, y.A.bossGold(3, boss) * part / 2); near1(a.bxp - bxp, y.A.bossXp(3, boss).battle * part / 2);
+}
+// Two minutes, then it is lost, also in the middle of rapid taps; time out of sight does not count.
+{
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); a.raid = 0; y.g.mode('hub'); a.sta = 100; y.get('raid').onclick();
+  const t = y.g.target; t.battle.guard = 9999; t.battle.lives = 3; y.run(5); assert(t.battle.spent > 0 && t.battle.spent < 1000); assert(y.get('foeClock').textContent.startsWith('⏱ 1:5') || y.get('foeClock').textContent === '⏱ 2:00');
+  t.battle.spent = (y.A.BOSS_LIMIT - .05) * 1000; t.rush = { duration: 2200, left: 2200, taps: 0 }; y.run(8);
+  assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('时间到')); assert(!s.bestTimes.boss_fixed);
 }
 console.log('Bosses passed: three in order, unlock, stamina, loot');
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.

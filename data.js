@@ -6,13 +6,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Order at the same level: gather < search < fish < fights < locks < chests < bosses. Rare materials climb the same scale.
   // Nothing is harder to press than the second boss, and ordinary fights stay below the first. tests/adventure.cjs checks all of it.
   // accel: how much each hit speeds the pointer up. widen: degrees the arc grows with each hit in a row.
+  // Rarity: grey, green, blue, purple, gold, red. Players see it as I to VI in that colour, never by another name.
   const TIERS = [
-    { id: 0, name: _t('废土级'), color: '#9daab8', tag: 'N', hits: 2, arcDeg: 84, speed: 1.30 },
-    { id: 1, name: _t('精良级'), color: '#57d8dc', tag: 'R', hits: 3, arcDeg: 76, speed: 1.41 },
-    { id: 2, name: _t('异变珍品'), color: '#659aff', tag: 'SR', hits: 4, arcDeg: 66, speed: 1.50 },
-    { id: 3, name: _t('旧世遗珍'), color: '#ffb648', tag: 'SSR', hits: 5, arcDeg: 60, speed: 1.63 },
-    { id: 4, name: _t('赤曜遗珍'), color: '#ff5757', tag: _t('红'), hits: 5, arcDeg: 55, speed: 1.74 },
-    { id: 5, name: _t('紫极奇珍'), color: '#c080ff', tag: _t('紫'), hits: 6, arcDeg: 51, speed: 1.81 },
+    { id: 0, name: _t('I 级'), color: '#9daab8', tag: 'I', hits: 2, arcDeg: 84, speed: 1.30 },
+    { id: 1, name: _t('II 级'), color: '#6fd07f', tag: 'II', hits: 3, arcDeg: 76, speed: 1.41 },
+    { id: 2, name: _t('III 级'), color: '#659aff', tag: 'III', hits: 4, arcDeg: 66, speed: 1.50 },
+    { id: 3, name: _t('IV 级'), color: '#c080ff', tag: 'IV', hits: 5, arcDeg: 60, speed: 1.63 },
+    { id: 4, name: _t('V 级'), color: '#ffb648', tag: 'V', hits: 5, arcDeg: 55, speed: 1.74 },
+    { id: 5, name: _t('VI 级'), color: '#ff5757', tag: 'VI', hits: 6, arcDeg: 51, speed: 1.81 },
   ].map(t => ({ ...t, accel: .05, widen: 1 }));
 
   // Ordinary fights by level: attacks on a cruise, beasts and ruins. hp: life of a common foe. par: seconds for a good time.
@@ -71,7 +72,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     gatherQty: {
       name: _t('自采数量'), ico: '📦', max: 5,
       baseCost: 800, mult: 5,
-      desc: lv => _t`每次自动采集带回 ${lv} 份灰、青或蓝色食材，每小时最多 ${gatherLimit(lv)} 份`
+      desc: lv => _t`每次自动采集带回 ${lv} 份 I 到 III 级食材，每小时最多 ${gatherLimit(lv)} 份`
     }
   };
 
@@ -1128,7 +1129,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function orderPrice(id, bought) { return Math.round(getItemBasePrice(id) * (ORDER.start + ORDER.rise * Math.floor((bought || 0) / ORDER.lot))); }
   function orderCost(id, bought, qty) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, (bought || 0) + i); return sum; }
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
-  const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 40,
+  const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 20,
     mailKeep: 80, pollSec: 60, noticeSec: 1800,
     // Paid orders one player can place at one diner per day, and how far back late ones are counted.
     // Payer and diner must agree on the day, so it is the same everywhere: it starts at midnight UTC+8.
@@ -1144,8 +1145,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return money(Math.trunc(n / (unit / step)) / step) + mark;
   }
 
+  // Milliseconds before a ring starts, and before a burst of rapid taps.
+  const RING = { ready: 3000, rush: 800 };
+
   global.RIFT_DATA = {
-    money, shortMoney,
+    money, shortMoney, RING,
     TIERS, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,

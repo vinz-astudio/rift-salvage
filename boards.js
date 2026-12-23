@@ -13,10 +13,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'boss', name: _t('首领'), keys: A.BOSSES.map(b => b.key), marks: /^boss/ }, { id: 'fans', name: _t('人气'), keys: ['fans'], marks: /^fans/ }
   ];
   const KEYS = BOARDS.flatMap(b => b.keys), low = key => key === 'score' || key.startsWith('boss');    // score: this week's event (events.js)
-  const LEAST = { ...Object.fromEntries(A.BOSSES.map(b => [b.key, Math.round(30 * b.hp)])), score: 20 };   // seconds; same numbers in firestore.rules
+  const LEAST = { ...Object.fromEntries(A.BOSSES.map(b => [b.key, 5])), score: 20 };   // seconds; same numbers in firestore.rules
+  const FIXED = Date.UTC(2026, 11, 23, 15);   // times of the third boss from before its life was fixed (v13.40) do not count
   const note = {
     codex: _t('收集过的图鉴项目，自创菜不算。'), fame: _t('餐厅现在的名声。'),
-    boss: _t('三级探索执照下最快的击败时间。'), fans: _t('有多少位完成主线的玩家来点过餐。')
+    boss: _t('最快的击败时间，限时 2 分钟。'), fans: _t('有多少位完成主线的玩家来点过餐。')
   };
   const num = n => Math.floor(n).toLocaleString('en-US'), show = (key, v) => low(key) ? _t`${v.toFixed(1)} 秒` : num(v);
   const gap = (key, d, place) => !d ? _t`和第 ${place} 名同分，对方先到` : key === 'codex' ? _t`再收集 ${num(d)} 项追上第 ${place} 名` : key === 'fame' ? _t`名声再涨 ${num(d)} 追上第 ${place} 名`
@@ -35,7 +36,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function read(d, total) {
     if (!d || typeof d !== 'object' || !(d.uid || d.id)) return null;
     const row = { uid: String(d.uid || d.id), code: String(d.code || '').slice(0, 8), name: String(d.name || '').trim().slice(0, 20) || _t('无名店长'), look: Number.isInteger(d.look) ? d.look : 8, ...H.readBadge(d), at: {} };
-    for (const k of [...KEYS, 'score']) if (Number.isFinite(d[k]) && d[k] > 0 && !(low(k) && d[k] < LEAST[k])) { row[k] = k === 'codex' ? Math.min(total, Math.floor(d[k])) : low(k) ? d[k] : Math.floor(d[k]); row.at[k] = time(d[k + 'At']); }
+    for (const k of [...KEYS, 'score']) if (Number.isFinite(d[k]) && d[k] > 0 && !(low(k) && d[k] < LEAST[k])) { row[k] = k === 'codex' ? Math.min(total, Math.floor(d[k])) : low(k) ? d[k] : Math.floor(d[k]); row.at[k] = time(d[k + 'At']); if (k === 'boss3' && row.at[k] && row.at[k] < FIXED) delete row[k]; }
     return row;
   }
   const order = (rows, key) => rows.filter(r => r[key]).sort((a, b) => (low(key) ? a[key] - b[key] : b[key] - a[key]) || (a.at[key] || Infinity) - (b.at[key] || Infinity) || (a.uid < b.uid ? -1 : 1));

@@ -8,7 +8,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const WEEK = 604800000, DAY = 86400000, EAST = 8 * 3600000, TRIES = 3;
   const weekOf = ms => Math.floor((ms + EAST - 4 * DAY) / WEEK), dayOf = ms => Math.floor((ms + EAST) / DAY);   // Monday 00:00 UTC+8; firestore.rules counts the same
   const endOf = week => (week + 1) * WEEK + 4 * DAY - EAST, FIRST = weekOf(Date.UTC(2026, 11, 22));              // the first week is number 1
-  const GOALS = [{ id: 'rave1', need: Infinity, text: _t('打败它') }, { id: 'rave2', need: 88, text: _t`${88} 秒内打败它` }, { id: 'rave3', need: 75, text: _t`${75} 秒内打败它` }];
+  const GOALS = [{ id: 'rave1', need: Infinity, text: _t('2 分钟内打败它') }, { id: 'rave2', need: 88, text: _t`${88} 秒内打败它` }, { id: 'rave3', need: 75, text: _t`${75} 秒内打败它` }];
   // power: all damage times this. arc: the arc times this. veil: degrees until the arc fades from sight.
   const RULES = [
     { id: 'flip', name: _t('倒转'), text: _t('每次命中后，指针都会倒转。'), turns: () => true },
@@ -158,11 +158,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (playing) return;
       const st = G.state, ev = now();
       if (real && !left(st)) return draw();
-      if (!G.frenzy({ ...setUp(ev), title: ev.title }, (won, sec, share) => {
+      if (!G.frenzy({ ...setUp(ev), title: ev.title }, (won, sec, share, late) => {
         playing = false;
         if (G.state !== st) return;                          // another save was loaded meanwhile
         const best = real && won && finish(st, ev.week, sec);
-        last = (real ? '' : _t('练习：')) + (won ? _t`打赢了，用时 ${pay(sec)}` + (best ? _t(' · 本周最好成绩！') : '') : _t`打输了，打掉了它 ${Math.round(share * 100)}% 的生命`);
+        last = (real ? '' : _t('练习：')) + (won ? _t`打赢了，用时 ${pay(sec)}` + (best ? _t(' · 本周最好成绩！') : '') : (late ? _t('时间到，') : '') + _t`打输了，打掉了它 ${Math.round(share * 100)}% 的生命`);
         G.touch(); G.save(); open();
       })) return;
       playing = true;

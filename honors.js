@@ -4,12 +4,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 (function (global) {
   'use strict';
   const D = global.RIFT_DATA, A = global.RIFT_ADVENTURE;
-  const TOP_LEVEL = 3;        // boss times count at the highest exploration level only
   const PACE = .72;           // the share of the par time that already earns full speed points in rateBattle (adventure.js)
   const FAN_MAX = 2000, SHOWN = 3;
-  const bossTime = key => { const b = A.BOSSES.find(x => x.key === key); return Math.round((60 + TOP_LEVEL * 25) * b.hp * PACE); };
+  const bossTime = key => { const b = A.BOSSES.find(x => x.key === key); return Math.round(b.par * PACE); };
   const boss = (key, ico, name) => ({ id: key, ico, tier: 'silver', frame: key, name, low: true, need: bossTime(key), now: f => f.best[key] || 0,
-    how: _t`三级探索执照下，${bossTime(key)} 秒内击败${A.BOSSES.find(x => x.key === key).name}` });
+    how: _t`${bossTime(key)} 秒内击败${A.BOSSES.find(x => x.key === key).name}` });
   const codex = (pct, tier, name, frame) => ({ id: 'codex' + pct, ico: '📖', tier, frame: frame && 'codex' + pct, name, need: f => Math.ceil(f.total * pct / 100), now: f => f.codex, how: _t`图鉴收集到 ${pct}%` });
   const wan = n => n.toLocaleString('en-US');
   const fame = (id, need, tier, name, frame) => ({ id, ico: '⭐', tier, frame: frame && id, name, need, now: f => f.rep, how: _t`名声达到 ${wan(need)}` });
@@ -35,11 +34,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ids = l => (Array.isArray(l) ? l : []).filter((id, i, a) => Object.hasOwn(byId, id) && byId[id].event && a.indexOf(id) === i);
   // The week under way: best and sent in seconds, tries used on that day, marks claimed.
   const week = e => { e = plain(e); const n = k => Number.isFinite(e[k]) && e[k] > 0 ? e[k] : 0; return { week: n('week'), best: n('best'), sent: n('sent'), day: n('day'), used: n('used'), got: ids(e.got) }; };
+  // Until v13.39 boss life grew with the licence. The third boss had a third less of it, so its old times would never be beaten
+  // and start again; a medal that was reached under the old times is given first.
+  const OLD_TIMES = { boss: 97, boss2: 117, boss3: 136 };
+  function settle(best, got) {
+    for (const [key, sec] of Object.entries(OLD_TIMES)) if (best[key] && best[key] <= sec) got[key] = got[key] || Date.now();
+    if (A.BOSSES.every(b => best[b.key] && best[b.key] <= OLD_TIMES[b.key])) got.bosses = got.bosses || Date.now();
+    delete best.boss3;
+  }
   function normalize(h) {
     h = plain(h);
     const nums = (o, ok) => Object.fromEntries(Object.entries(plain(o)).filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0));
-    const got = nums(h.got, k => Object.hasOwn(byId, k));
-    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, best: nums(h.best, k => A.BOSSES.some(b => b.key === k)), times: nums(h.times, k => byId[k]?.event), event: week(h.event), past: plain(h.past).week > 0 ? { week: +h.past.week, asked: !!h.past.asked } : null,
+    const got = nums(h.got, k => Object.hasOwn(byId, k)), best = nums(h.best, k => A.BOSSES.some(b => b.key === k));
+    if (!h.fixed) settle(best, got);
+    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, fixed: true, best, times: nums(h.times, k => byId[k]?.event), event: week(h.event), past: plain(h.past).week > 0 ? { week: +h.past.week, asked: !!h.past.asked } : null,
       given: ids(h.given), engraved: (Array.isArray(h.engraved) ? h.engraved : []).filter(x => x && Number.isInteger(x.week) && [1, 2, 3].includes(x.place)).slice(-30),
       frame: got[h.frame] && byId[h.frame].frame ? h.frame : '', show: (Array.isArray(h.show) ? h.show : []).filter((id, i, l) => got[id] && byId[id].tier && l.indexOf(id) === i).slice(0, SHOWN) };
   }
@@ -51,10 +59,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (st.rep > h.rep) h.rep = st.rep;
   }
   const isOpen = st => of(st).open;
-  function bossWon(st, key, level, sec) {
+  function bossWon(st, key, sec) {
     note(st);
     const h = of(st);
-    if (h.open && level >= TOP_LEVEL && sec > 0 && !(h.best[key] <= sec)) h.best[key] = sec;
+    if (h.open && sec > 0 && !(h.best[key] <= sec)) h.best[key] = sec;
   }
   function addFan(st, code) {
     const s = st.social; if (!s || !code) return;
@@ -111,5 +119,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return `<span class="medal" title="${m.name}" style="--s:${size}px"><svg viewBox="0 0 100 118" aria-hidden="true"><path d="M28 0H50V44H28z" fill="#a8323f"/><path d="M50 0H72V44H50z" fill="#d8565f"/><circle cx="50" cy="72" r="43" fill="${edge}"/><circle cx="50" cy="72" r="36" fill="${fill}"/></svg><em>${m.ico}</em></span>`;
   }
 
-  global.RIFT_HONORS = { MARKS, medals, frames, SHOWN, TOP_LEVEL, bossTime, normalize, of, note, isOpen, bossWon, addFan, look, claim, wear, show, badge, readBadge, face, medal };
+  global.RIFT_HONORS = { MARKS, medals, frames, SHOWN, bossTime, normalize, of, note, isOpen, bossWon, addFan, look, claim, wear, show, badge, readBadge, face, medal };
 })(typeof window !== 'undefined' ? window : globalThis);

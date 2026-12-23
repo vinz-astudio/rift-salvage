@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const noop = () => {};
 const db = {};
-function boot() {
+function boot(openings = false) {
   const elements = {};
   const get = id => elements[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop },
@@ -30,6 +30,7 @@ function boot() {
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
+    if (file === 'data' && !openings) Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0 });   // their own test is in v12.cjs
   }
   return { ...c.game, game:c.game, get, c, roll: n => vm.runInContext('Math.random = () => '+ n,c) };
 }
@@ -148,3 +149,28 @@ const css=fs.readFileSync('styles.css','utf8');
 assert(css.includes('.stage-box:has(.signal-preview){margin-top:auto;margin-bottom:4px;pointer-events:none}'));
 assert(!css.includes('.signal-preview) .ar-reticle{visibility:hidden}'));
 
+// Every ring counts down from 3, every burst of rapid taps has a short opening. No press counts before either is over.
+for (const battle of [false, true]) {
+  const x = boot(true), t = x.game; x.roll(.5);
+  let now = performance.now();
+  const run = ms => { for (let n = 0; n < ms; n += 50) x.c.frame(now += 50); };
+  if (battle) { x.state.ambush = { level: 2, enemy: 0 }; t.restoreExploration(); x.get('fight').onclick(); }
+  else { t.runScan(1); t.startCapture(t.holes.find(h => h.itemTarget).itemTarget); }
+  now = performance.now();
+  const target = t.target;
+  assert.match(x.get('ringIntro').innerHTML, /<b>3</, 'the count shows at once');
+  t.pressCapture(); run(1500);
+  assert.match(x.get('ringIntro').innerHTML, /<b>2</);
+  t.pressCapture(); assert.equal(t.hits, 0); assert.equal(t.stability, 100);
+  if (battle) assert(!target.battle.spent, 'the clock of the fight waits for the countdown');
+  run(1700);
+  assert(target.intro <= 0 && x.get('ringIntro').hidden);
+  for (let i = 0; i < 60 && !target.rush; i++) { if (battle) target.battle.hp = Math.min(target.battle.hp, 1); t.center(); now = performance.now() + 200; x.c.frame(now); }
+  assert(target.rush.intro > 0 && !x.get('ringIntro').hidden, 'an opening before the taps');
+  const { left } = target.rush;
+  t.pressCapture(); run(500); t.pressCapture();
+  assert.equal(target.rush.taps, 0); assert.equal(target.rush.left, left, 'no time is lost to the opening');
+  run(400); t.pressCapture();
+  assert.equal(target.rush.taps, 1); assert(x.get('ringIntro').hidden);
+}
+console.log('Countdown and tap opening passed');

@@ -29,7 +29,7 @@ async function part(browser, size, name, run) {
   await page.goto('http://127.0.0.1:8765/');
   await page.evaluate(l => { localStorage.clear(); localStorage.setItem('rift_lang_v1', l); localStorage.setItem('rift_boss_look_picked', '1'); }, lang);
   await page.reload(); await page.waitForTimeout(900);
-  await page.addStyleTag({ content: '.todo::after{display:none!important}*,*::before,*::after{animation-delay:0s!important;animation-play-state:paused!important;transition:none!important}.hit-pop,.crit-flash,.vfx-layer,.ring-center,.toast{animation:none!important}.vfx-layer{display:none}' });
+  await page.addStyleTag({ content: '.todo::after{display:none!important}*,*::before,*::after{animation-delay:0s!important;animation-play-state:paused!important;transition:none!important}.hit-pop,.crit-flash,.vfx-layer,.ring-center,.ring-intro b,.toast{animation:none!important}.vfx-layer{display:none}' });
   const wait = ms => page.waitForTimeout(ms), js = (f, a) => page.evaluate(f, a);
   const tap = async (sel, ms = 150) => { await js(s => { const el = document.querySelector(s); if (!el) throw new Error('no ' + s); el.disabled = false; el.click(); }, sel); await wait(ms); };
   const look = async screen => {
@@ -52,6 +52,8 @@ async function part(browser, size, name, run) {
     if (name === 'cover') await look('cover');
     await tap('#btnEnterGame', 1200); await js(() => document.getElementById('closeBossLook')?.click());
     await js(() => {
+      // Countdowns are off, except inside __open.
+      Object.assign(RIFT_DATA.RING, { ready: 0, rush: 0 }); window.__open = f => { RIFT_DATA.RING.ready = 3000; RIFT_DATA.RING.rush = 800; f(); RIFT_DATA.RING.ready = RIFT_DATA.RING.rush = 0; };
       const G = window.RIFT_GAME, D = G.D, s = G.state, by = a => [...a].sort((x, y) => y.name.length - x.name.length);
       s.gold = 98765432; s.rep = 9876; s.energy = 12; s.exploreLv = 3; s.exploreXp = 123456; s.boxGold = 987654;
       for (const id of Object.keys(D.ITEMS)) { s.vault[id] = 9999; if (!s.discoveredItems.includes(id)) s.discoveredItems.push(id); }
@@ -171,6 +173,8 @@ const PARTS = {
     await js(() => { const r = Math.random; let n = 0; Math.random = () => n++ ? .01 : .9; __UI.winChest(__UI.t); Math.random = r; }); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('chest-won'); await js(() => __UI.restoreExploration());
     const ids = await js(() => { const I = RIFT_DATA.ITEMS, k = Object.keys(I); return [k.sort((a, b) => I[b].name.length - I[a].name.length)[0], k.sort((a, b) => I[b].shape.length - I[a].shape.length)[0], k.find(x => I[x].tier === 5)]; });
     for (const [i, id] of ids.entries()) {
+      await js(() => __open(() => __UI.startChest(5, RIFT_DATA.TIERS[5]))); await look('calm-ready-' + i);
+      await js(() => __open(() => __UI.beginRush(__UI.t, true))); await look('calm-rush-ready-' + i);
       await js(id => { const def = RIFT_DATA.ITEMS[id]; __UI.startCapture({ isMerchant: false, level: 5, itemId: id, tier: def.tier, def, tInfo: RIFT_DATA.TIERS[def.tier] }); }, id); await look('catch-' + i);
       for (const pace of [400, 1200, 2400]) { await js(t => { __UI.travel = t; __UI.paintPace(); }, pace); await look('catch-pace-' + pace); }
       await js(() => { const r = Math.random; Math.random = () => .01; __UI.angle = 0; for (const a of [0, 45, 90, 135, 180, 225, 270, 315]) { __UI.hold = 0; __UI.judgeCaptureTap(a); } Math.random = r; }); await look('catch-crit-' + i);
@@ -195,7 +199,10 @@ const PARTS = {
     await tap('#btnModeMap', 400);
     const names = await js(() => Object.keys(RIFT_ADVENTURE.SKILLS)), long = await js(() => Object.entries(RIFT_ADVENTURE.SKILLS).sort((a, b) => b[1].name.length - a[1].name.length).slice(0, 5).map(x => x[0]));
     for (const i of [0, 1, 2]) {
-      await js(() => { RIFT_GAME.state.adv.sta = 100; RIFT_GAME.state.adv.staAt = Date.now(); }); await tap(`[data-raid="${i}"]`); await tap('#raid', 200); const n = 'boss' + (i + 1);
+      await js(() => { RIFT_GAME.state.adv.sta = 100; RIFT_GAME.state.adv.staAt = Date.now(); }); await tap(`[data-raid="${i}"]`); const n = 'boss' + (i + 1);
+      await js(() => __open(() => document.getElementById('raid').click())); await look(n + '-ready');
+      await js(() => { __UI.t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); window.__keys = ['triggerPad', 'rightPad'].map(id => document.getElementById(id).innerHTML); __open(() => __UI.beginRush(__UI.t, false)); }); await look(n + '-rush-ready');
+      await js(() => { ['triggerPad', 'rightPad'].forEach((id, i) => { document.getElementById(id).innerHTML = __keys[i]; }); __UI.t.rush = null; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting', 'rushing'); });
       await look(n + '-start');
       // One press with everything decided by the check: where the pointer is, what fires, how strong it is.
       const press = (o) => js(o => { const u = __UI, t = u.t, b = t.battle; u.hold = 0; t.rush = null; t.breakNow = false; document.querySelectorAll('.hit-pop').forEach(p => p.remove()); document.getElementById('ringBanner').hidden = true;
@@ -217,7 +224,7 @@ const PARTS = {
       await js(() => { const t = __UI.t; t.rush = null; __UI.beginRush(t, false); __UI.rush(10); }); await look(n + '-rush'); await js(() => { for (let i = 0; i < 28; i++) __UI.rushPress(__UI.t); __UI.t.rush.taps = 128; __UI.rush(110); __UI.rushPress(__UI.t); }); await look(n + '-rush-taps');
       await js(() => { __UI.t.rush = null; document.getElementById('captureRing').classList.remove('rushing'); });
       for (const k of await js(() => Object.keys(RIFT_DATA.COMBAT_ITEMS))) { if (k === 'smoke_warp') continue; await js(k => { __UI.t.battle.lives = 2; document.querySelector(`[data-belt=${k}]`).click(); }, k); await look(n + '-item-' + k); }
-      await js(i => { __UI.t.startedAt = 0; const b = __UI.t.battle; b.maxCombo = 99; __UI.t.finish(i !== 1, 'fast', 12); }, i); await wait(50); await look(n + '-end');
+      await js(i => { const b = __UI.t.battle; b.spent = 99900; b.maxCombo = 99; __UI.t.finish(i !== 1, 'fast', 12); }, i); await wait(50); await look(n + '-end');
       await js(() => { const k = document.getElementById('advKey1') || document.getElementById('advKey0'); k.disabled = false; k.click(); }); await js(() => { const k = document.getElementById('advKey0'); if (k?.offsetParent) { k.disabled = false; k.click(); } });
     }
   }

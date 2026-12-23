@@ -21,7 +21,7 @@ try {
   assert.equal(report.victory,true);
   assert.equal(report.missed,0);
   assert.equal(report.lostTaps,0);
-  assert(report.seconds >= 120 && report.seconds <= 240);
+  assert(report.seconds <= 135);
   assert.equal(report.phases.length,3);
   assert.equal(report.live,0);
   assert.equal(report.camera,false);
@@ -66,6 +66,7 @@ async function play() {
     phases.add(phase);
     if (last) frames[phase-1].push(now-last);
     last=now;
+    if(el('captureRing').classList.contains('waiting')) continue;   // a countdown or an opening
     if(el('captureRing').classList.contains('rushing')){
       if(!burst){burst=true;rushes++;}
       if(now-lastTap>=135) {
