@@ -1588,6 +1588,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .skill-wing.right .skill-wing-card { align-items:flex-end; text-align:right; }
 .skill-wing-card.empty { opacity:0; }
 .skill-wing-card b { font-size:11.5px; font-weight:800; letter-spacing:0; line-height:1.2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; max-width:100%; color:#efe0cb; }
+html[lang="en"] .skill-wing-card b { font-size:10.5px; }
 .skill-wing-card small { display:inline-flex; align-items:center; flex-wrap:nowrap; gap:4px; max-width:100%; white-space:nowrap; font-size:10px; color:#a79284; font-weight:700; font-variant-numeric:tabular-nums; }
 .skill-wing.right .skill-wing-card small { justify-content:flex-end; }
 .wing-pips { display:inline-flex; align-items:center; gap:2.5px; flex:none; }
