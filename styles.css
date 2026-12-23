@@ -1532,22 +1532,22 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .stage:has(.arena) { background:#181626; padding:0 0 8px; }
 .stage:has(.arena) > .stage-box { width:100%; height:100%; max-width:520px; display:flex; flex-direction:column; margin:0 auto; }
 .capture-wrap.arena { position:relative; flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; --ring:max(168px,min(74cqw,47cqh,440px)); gap:4px; }
-.arena-scene { position:relative; width:100%; flex:1 1 0; min-height:0; margin-bottom:-10px; max-height:none; border:0; border-radius:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; overflow:hidden; pointer-events:none; padding:0; box-sizing:border-box;
-  background:radial-gradient(ellipse at 50% 56%,#ffdd88,#d8874b 28%,#683e45 58%,#19182a 86%); }
-.arena-scene[data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffba4e,#a63222 44%,#24182a 86%); }
-.arena-scene[data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#ff8475,#94223b 46%,#201322 86%); }
-.arena-scene[data-boss="boss2"] { background:radial-gradient(ellipse at 50% 56%,#d6fff0,#4fa9a8 28%,#28506b 56%,#171a2c 86%); }
-.arena-scene[data-boss="boss2"][data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffe2a0,#d0784a 32%,#28506b 60%,#171a2c 88%); }
-.arena-scene[data-boss="boss2"][data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#9df3ff,#1f6fb0 42%,#141735 86%); }
-.arena-scene[data-boss="boss3"] { background:radial-gradient(ellipse at 50% 56%,#dff0b0,#6f9a5a 28%,#46395f 58%,#1b1628 86%); }
-.arena-scene[data-boss="boss3"][data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffc6e4,#b8478e 36%,#3c2059 64%,#1b1628 88%); }
-.arena-scene[data-boss="boss3"][data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#c9fbff,#7a3fd0 38%,#24104a 68%,#120c1e 88%); }
-.arena-scene[data-boss="boss4"] { background:radial-gradient(ellipse at 50% 56%,#ffe0b8,#d0694a 30%,#5a2430 60%,#1b1220 88%); }
-.arena-scene[data-boss="boss4"][data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffc27a,#c23b2c 38%,#4a1626 66%,#190f1c 88%); }
-.arena-scene[data-boss="boss4"][data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#ff8a7a,#9a1226 44%,#2c0a18 88%); }
-.arena-scene[data-boss="boss5"] { background:radial-gradient(ellipse at 50% 56%,#fff2c0,#c99a4a 30%,#4f3a5a 60%,#181526 88%); }
-.arena-scene[data-boss="boss5"][data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffd9a0,#d8692f 36%,#54284a 64%,#181526 88%); }
-.arena-scene[data-boss="boss5"][data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#fff,#e0559a 26%,#4fa0b8 50%,#2a1c4a 74%,#120e1e 90%); }
+.arena-scene { position:relative; width:100%; flex:1 1 0; min-height:0; --under:calc(var(--ring)*.42); margin-bottom:calc(var(--under)*-1); max-height:none; border:0; border-radius:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; overflow:hidden; pointer-events:none; padding:0 0 var(--under); box-sizing:border-box;   /* its lower end always lies behind the plate of the ring */
+  background:radial-gradient(ellipse at 50% 40%,#ffdd88,#d8874b 28%,#683e45 58%,#19182a 86%); }
+.arena-scene[data-phase="2"] { background:radial-gradient(ellipse at 50% 40%,#ffba4e,#a63222 44%,#24182a 86%); }
+.arena-scene[data-phase="3"] { background:radial-gradient(ellipse at 50% 40%,#ff8475,#94223b 46%,#201322 86%); }
+.arena-scene[data-boss="boss2"] { background:radial-gradient(ellipse at 50% 40%,#d6fff0,#4fa9a8 28%,#28506b 56%,#171a2c 86%); }
+.arena-scene[data-boss="boss2"][data-phase="2"] { background:radial-gradient(ellipse at 50% 40%,#ffe2a0,#d0784a 32%,#28506b 60%,#171a2c 88%); }
+.arena-scene[data-boss="boss2"][data-phase="3"] { background:radial-gradient(ellipse at 50% 40%,#9df3ff,#1f6fb0 42%,#141735 86%); }
+.arena-scene[data-boss="boss3"] { background:radial-gradient(ellipse at 50% 40%,#dff0b0,#6f9a5a 28%,#46395f 58%,#1b1628 86%); }
+.arena-scene[data-boss="boss3"][data-phase="2"] { background:radial-gradient(ellipse at 50% 40%,#ffc6e4,#b8478e 36%,#3c2059 64%,#1b1628 88%); }
+.arena-scene[data-boss="boss3"][data-phase="3"] { background:radial-gradient(ellipse at 50% 40%,#c9fbff,#7a3fd0 38%,#24104a 68%,#120c1e 88%); }
+.arena-scene[data-boss="boss4"] { background:radial-gradient(ellipse at 50% 40%,#ffe0b8,#d0694a 30%,#5a2430 60%,#1b1220 88%); }
+.arena-scene[data-boss="boss4"][data-phase="2"] { background:radial-gradient(ellipse at 50% 40%,#ffc27a,#c23b2c 38%,#4a1626 66%,#190f1c 88%); }
+.arena-scene[data-boss="boss4"][data-phase="3"] { background:radial-gradient(ellipse at 50% 40%,#ff8a7a,#9a1226 44%,#2c0a18 88%); }
+.arena-scene[data-boss="boss5"] { background:radial-gradient(ellipse at 50% 40%,#fff2c0,#c99a4a 30%,#4f3a5a 60%,#181526 88%); }
+.arena-scene[data-boss="boss5"][data-phase="2"] { background:radial-gradient(ellipse at 50% 40%,#ffd9a0,#d8692f 36%,#54284a 64%,#181526 88%); }
+.arena-scene[data-boss="boss5"][data-phase="3"] { background:radial-gradient(ellipse at 50% 40%,#fff,#e0559a 26%,#4fa0b8 50%,#2a1c4a 74%,#120e1e 90%); }
 /* Each boss changes the ring in its own way. */
 .play-counter #capTrack { stroke:#6b2230; }   /* everything outside the arc bites */
 .play-wild #capTrack { stroke:#2c4a5c; transition:stroke .15s; } .play-wild.surge #capTrack { stroke:#2f93a8; } .play-wild.slack #capTrack { stroke:#2a2c48; }
@@ -1565,8 +1565,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .foe-corner.right .foe-icons { justify-content:flex-end; }
 .foe-icon-pill { display:inline-flex; align-items:center; gap:2px; padding:2px 7px; border-radius:999px; background:rgba(18,12,24,.82); border:1.5px solid rgba(255,255,255,.22); color:#fff5db; font-size:11px; font-weight:800; font-variant-numeric:tabular-nums; }
 .foe-icon-pill em { font-style:normal; }
-.foe-clock { padding:2px 9px; border-radius:999px; background:rgba(18,12,24,.86); border:1.5px solid rgba(255,214,140,.5); color:#ffe49e; font-size:14px; font-weight:900; line-height:1.2; font-variant-numeric:tabular-nums; }
-.pause-key { pointer-events:auto; width:44px; height:36px; min-height:0; padding:0; border-radius:12px; background:rgba(18,12,24,.86); border:1.5px solid rgba(255,214,140,.7); color:#ffe49e; font-size:17px; line-height:1; } .pause-key[hidden] { display:none; }
+.foe-tools { display:flex; align-items:stretch; gap:6px; height:38px; } .foe-tools > * { box-sizing:border-box; height:100%; border-radius:12px; background:rgba(18,12,24,.86); border:1.5px solid rgba(255,214,140,.7); color:#ffe49e; }
+.foe-clock { display:flex; align-items:center; padding:0 10px; font-size:18px; font-weight:900; line-height:1; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pause-key { pointer-events:auto; width:44px; min-height:0; padding:0; display:grid; place-items:center; } .pause-key i { width:14px; height:18px; box-sizing:border-box; border:solid currentColor; border-width:0 5px; } .pause-key[hidden] { display:none; }
 .pause-veil { position:absolute; inset:0; z-index:12; display:grid; place-items:center; padding:12px; background:#0f0b16d9; } .pause-veil[hidden] { display:none; }
 .pause-card { width:min(100%,320px); box-sizing:border-box; padding:16px; border-radius:18px; border:3px solid #ea964e; background:#fff3d8; color:#4a2620; text-align:center; } .pause-card > b { font-size:20px; } .pause-card small { display:block; font-size:13px; line-height:1.5; text-wrap:balance; }
 .pause-keys { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0; } .pause-keys .pill-btn { min-height:48px; padding:4px; font-size:16px; font-weight:900; background:#ecd5a8; color:#4a2c22; border-color:#4a2c22; } .pause-keys .pill-btn.amber { background:#f2ae55; } .pause-keys .pill-btn.danger { background:#f3b4a0; } .pause-keys .pill-btn:disabled { opacity:.45; } .pause-keys button:first-child:nth-last-child(3) { grid-column:1 / -1; }
@@ -1578,12 +1579,15 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .foe-icon-pill.is-buff { border-color:#5ce0c8; color:#c8fff4; }
 .foe-icon-pill.is-boss { border-color:#ff7849; color:#ffd2b8; background:rgba(68,18,16,.86); }
 .foe-icon-pill.is-debuff { border-color:#ff84a0; color:#ffd6e0; }
-.arena-foe-stage { position:relative; flex:1; min-height:0; width:100%; display:grid; place-items:end center; z-index:1; padding-bottom:6px; }
-.arena-foe-shadow { position:absolute; bottom:2px; width:46%; max-width:190px; height:18px; border-radius:50%; background:radial-gradient(ellipse, rgba(12,8,18,.68), transparent 72%); }
-.arena-scene .exp-icon { position:relative; top:0; line-height:0; will-change:transform; }
-.arena-scene .exp-icon .game-sprite { --icon:min(48cqw,24cqh,210px); animation:foe-idle 2.1s ease-in-out infinite; }
-.arena-scene.giant .exp-icon { top:4px; }
-.arena-scene.giant .game-sprite { --icon:min(74cqw,30cqh,300px); }
+/* The stage is what can be seen above the plate. A common foe stands on it whole and small; a boss is far bigger, and the plate hides its lower quarter. */
+.arena-foe-stage { position:relative; flex:1; min-height:0; width:100%; container-type:size; z-index:1; }
+.arena-foe-shadow { position:absolute; left:50%; translate:-50% 0; bottom:0; width:min(44cqh,42cqw);  height:18px; border-radius:50%; background:radial-gradient(ellipse, rgba(12,8,18,.68), transparent 72%); }
+.arena-scene.giant .arena-foe-shadow { display:none; }
+.arena-scene .exp-icon { position:absolute; left:0; right:0; bottom:6px; top:auto; display:grid; justify-content:center; line-height:0; will-change:transform; }
+.arena-scene .exp-icon .game-sprite { --icon:min(46cqw,60cqh,190px); animation:foe-idle 2.1s ease-in-out infinite; }
+.arena-scene.giant .exp-icon { bottom:calc(var(--giant)*-.33); }
+.arena-scene.giant .arena-foe-stage > * { --giant:min(100cqw,128cqh,460px); }
+.arena-scene.giant .exp-icon .game-sprite { --icon:var(--giant); }
 .arena-scene::after { content:''; position:absolute; inset:0; background:none; pointer-events:none; z-index:2; }
 .arena .cap-stats { display:none; }
 .arena .ring-center { animation:none; }
@@ -1593,12 +1597,12 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .enemy-hp-ring [pathLength] { stroke-dasharray:var(--hp,100) 200; }
 .hp-now { stroke:url(#hpFill); } .hp-ghost { stroke:#ffdc32; } .hp-gloss { stroke:#fff; stroke-opacity:.6; } .hp-shade { stroke:#7c1420; stroke-opacity:.38; }
 .arena .ring-intro { inset:24.5%; }
-.arena-banner-slot { position:absolute; z-index:6; left:0; right:0; bottom:20px; display:flex; justify-content:center; padding:0 10px; pointer-events:none; }
+.arena-banner-slot { position:absolute; z-index:6; left:0; right:0; bottom:calc(var(--under) + 20px); display:flex; justify-content:center; padding:0 10px; pointer-events:none; }
 .arena-ring-deck { position:relative; z-index:3; width:100%; max-width:520px; margin-top:0; display:grid; place-items:center; padding:16px 0; box-sizing:border-box; }
 .wing-console-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .arena-ring-deck > .ring-stage { position:relative; z-index:4; border-radius:50%; box-shadow:0 10px 28px rgba(0,0,0,.82), 0 0 0 8px rgba(16,12,24,.92); }
 /* One's own shield and health, the same bar on both sides of the ring. Empties from the top. */
-.vital { position:absolute; top:14px; bottom:12px; z-index:2; width:min(38px,9.8cqw); display:flex; flex-direction:column; align-items:center; gap:3px; pointer-events:none; }
+.vital { position:absolute; top:calc(8% + 12px); bottom:calc(4% + 12px); z-index:2; width:min(38px,9.8cqw); display:flex; flex-direction:column; align-items:center; gap:3px; pointer-events:none; }
 .vital.left { left:3px; } .vital.right { right:3px; }
 .v-tube { flex:1; min-height:0; width:min(30px,7.6cqw); display:flex; flex-direction:column; gap:3px; padding:3px; box-sizing:border-box; border-radius:12px; background:#0d0812; border:2px solid #b99364; box-shadow:0 3px 8px rgba(0,0,0,.6), inset 0 0 5px #000; }
 .v-cell { position:relative; min-height:0; overflow:hidden; background:#2a1c26; }
@@ -1610,7 +1614,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .poisoned .v-life { box-shadow:0 0 0 2px #b46bff,0 0 12px #b46bff; } .poisoned .v-life .v-fill { filter:hue-rotate(20deg) saturate(.8); }
 .v-ghost { clip-path:inset(calc(100% - var(--life,100%)) 0 0 0); background:#fff0b8; transition:clip-path .5s ease-in .3s; }
 .v-life::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(to top,transparent 0 calc(100%/var(--cells,3) - 2px),#0d0812 calc(100%/var(--cells,3) - 2px) calc(100%/var(--cells,3))); }
-.v-num { height:14px; font-size:12px; line-height:14px; font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums; color:#ff9d8f; } .v-guard-num { color:#e6eef8; }
+.v-num { height:21px; font-size:18px; line-height:21px; letter-spacing:-.04em; font-weight:900; white-space:nowrap; font-variant-numeric:tabular-nums; color:#ff9d8f; } .v-guard-num { color:#e6eef8; }
+.vital .v-num { align-self:flex-start; min-width:100%; text-align:center; } .vital.right .v-num { align-self:flex-end; }   /* two digits grow towards the ring, never off the screen */
 /* Nearly beaten: the bars and the edge of the screen breathe red. */
 .capture-wrap.arena::after { content:''; position:absolute; inset:0 0 -8px; z-index:5; pointer-events:none; opacity:0; box-shadow:inset 0 0 46px 6px #ff2338; }
 .life-low.arena::after { animation:life-low 1.5s ease-in-out infinite; } .life-last.arena::after { animation-duration:.95s; }
@@ -1623,7 +1628,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena .skill-chip { padding:2px 5px; }
 .arena .skill-chip b,.arena .skill-chip small { font-size:11px; }
 .arena .skill-chip i { width:7px; height:7px; }
-.arena .cap-line { margin:0; }
+.arena .cap-line { margin:0; position:relative; z-index:3; }
 .arena .hit-pop { font-size:19px; }
 .arena-keys { display:grid; width:100%; max-width:480px; grid-template-columns:1fr 1fr; gap:10px; padding:0 10px; box-sizing:border-box; }
 .arena-keys .trigger-pad { position:relative; overflow:hidden; min-height:clamp(54px,12cqh,86px); font-size:clamp(16px,5 * var(--vw),22px); letter-spacing:0; padding:0 4px; border-radius:20px; touch-action:none; }
@@ -1652,10 +1657,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   .arena-ring-deck { padding:12px 0; }
   .foe-icon-pill em { display:none; } .foe-icon-pill { padding:1px 6px; }
   .foe-corner.right { flex-flow:row-reverse wrap; justify-content:flex-start; align-items:center; gap:3px; } .foe-corner.right .foe-icons { display:contents; }   /* clock and signs share the rows */
-  .foe-clock { font-size:13px; padding:1px 8px; }
+  .foe-tools { height:34px; } .foe-clock { font-size:16px; padding:0 8px; } .pause-key { width:40px; } .pause-key i { height:16px; }
   .foe-corners:has(.right .foe-icons > :nth-child(6)) .left { flex:0 1 43%; } .foe-corners:has(.right .foe-icons > :nth-child(6)) .right { max-width:56%; }
-  .arena-scene.giant .exp-icon { top:0; } .arena-scene.giant .exp-icon .game-sprite { --icon:min(54cqw,23cqh); }
-  .vital { top:10px; bottom:8px; }
+  .vital { top:calc(8% + 7px); bottom:calc(4% + 7px); }
   .arena .cap-stats, .arena-meter #enemyPhase { display:none; }
   .arena .skill-state { padding:1px 6px; font-size:11px; }
   .arena .cap-line { flex-wrap:nowrap; gap:10px; padding:1px 12px; white-space:nowrap; }
@@ -1663,7 +1667,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 }
 
 .arena-keys .trigger-pad small { display:block; margin-top:2px; font-size:12px; letter-spacing:0; }
-.arena .cap-pace { font-variant-numeric:tabular-nums; }
+.arena .cap-pace { text-align:center; font-variant-numeric:tabular-nums; }
 
 .arena-keys .favored {
   border-color:#fff3a6;
@@ -1764,8 +1768,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 }
 
 /* Monster Skill & Hit Impact VFX Overlay (Multi-Layer GPU Composited: transform & opacity only) */
-.arena-vfx { position:absolute; inset:0; pointer-events:none; z-index:3; overflow:hidden; }
-.vfx-impact { position:absolute; left:50%; top:58%; width:160px; height:160px; margin:-80px 0 0 -80px; pointer-events:none; --ic:#79f2ff; }
+.arena-vfx { --y:calc((100% - var(--under))*.55); position:absolute; inset:0; pointer-events:none; z-index:3; overflow:hidden; }
+.vfx-impact { position:absolute; left:50%; top:var(--y); width:160px; height:160px; margin:-80px 0 0 -80px; pointer-events:none; --ic:#79f2ff; }
 .vfx-impact.slash-r { --ic:#ff8c5a; }
 .vfx-impact.is-crit { --ic:#ffe066; }
 .vfx-impact.is-parry { --ic:#79f2d0; }
@@ -1782,15 +1786,15 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .dmg-pop.miss { font-size:19px; color:#ff7b7b; }
 
 .vfx-layer { position:absolute; inset:0; pointer-events:none; --vc:#ffe066; --vc2:#ff7849; }
-.vfx-flash { position:absolute; inset:0; background:radial-gradient(circle at 50% 58%, color-mix(in srgb, var(--vc) 88%, #fff), color-mix(in srgb, var(--vc2) 50%, transparent) 44%, transparent 72%); animation:vfx-burst .48s ease-out forwards; }
-.vfx-ring { position:absolute; left:50%; top:58%; width:150px; height:150px; margin:-75px 0 0 -75px; border-radius:50%; border:4px solid var(--vc); box-shadow:0 0 18px var(--vc); animation:vfx-ring-exp .52s ease-out forwards; }
-.vfx-beam { position:absolute; left:50%; top:58%; width:180px; height:14px; margin:-7px 0 0 -90px; border-radius:999px; background:linear-gradient(90deg, transparent, #fff, var(--vc), transparent); box-shadow:0 0 14px var(--vc); animation:vfx-slash-go .38s ease-out forwards; }
-.vfx-sig-svg { position:absolute; left:50%; top:58%; width:160px; height:160px; margin:-80px 0 0 -80px; fill:var(--vc); }
+.vfx-flash { position:absolute; inset:0; background:radial-gradient(circle at 50% var(--y), color-mix(in srgb, var(--vc) 88%, #fff), color-mix(in srgb, var(--vc2) 50%, transparent) 44%, transparent 72%); animation:vfx-burst .48s ease-out forwards; }
+.vfx-ring { position:absolute; left:50%; top:var(--y); width:150px; height:150px; margin:-75px 0 0 -75px; border-radius:50%; border:4px solid var(--vc); box-shadow:0 0 18px var(--vc); animation:vfx-ring-exp .52s ease-out forwards; }
+.vfx-beam { position:absolute; left:50%; top:var(--y); width:180px; height:14px; margin:-7px 0 0 -90px; border-radius:999px; background:linear-gradient(90deg, transparent, #fff, var(--vc), transparent); box-shadow:0 0 14px var(--vc); animation:vfx-slash-go .38s ease-out forwards; }
+.vfx-sig-svg { position:absolute; left:50%; top:var(--y); width:160px; height:160px; margin:-80px 0 0 -80px; fill:var(--vc); }
 .vfx-bolt-svg { width:130px; height:190px; margin:-110px 0 0 -65px; fill:#fff7a8; animation:vfx-pillar-go .4s ease-out forwards; }
 .vfx-ice-svg { fill:#b8fbff; animation:vfx-ice-spin .5s ease-out forwards; }
 .vfx-cross-svg { fill:var(--vc); animation:vfx-burst .42s ease-out forwards; }
-.vfx-flame-core { position:absolute; left:50%; top:58%; width:76px; height:120px; margin:-78px 0 0 -38px; border-radius:50% 50% 35% 35%; background:radial-gradient(circle at 50% 65%, #fff8b8, #ff9440 50%, transparent 74%); animation:vfx-pillar-go .46s ease-out forwards; }
-.vfx-spark { position:absolute; left:50%; top:58%; width:9px; height:9px; margin:-4px 0 0 -4px; border-radius:50%; background:var(--vc); box-shadow:0 0 8px #fff; animation:vfx-spark-fly .52s ease-out forwards; }
+.vfx-flame-core { position:absolute; left:50%; top:var(--y); width:76px; height:120px; margin:-78px 0 0 -38px; border-radius:50% 50% 35% 35%; background:radial-gradient(circle at 50% 65%, #fff8b8, #ff9440 50%, transparent 74%); animation:vfx-pillar-go .46s ease-out forwards; }
+.vfx-spark { position:absolute; left:50%; top:var(--y); width:9px; height:9px; margin:-4px 0 0 -4px; border-radius:50%; background:var(--vc); box-shadow:0 0 8px #fff; animation:vfx-spark-fly .52s ease-out forwards; }
 .vfx-fire { --vc:#ff9440; --vc2:#ff2e1f; }
 .vfx-fire .vfx-beam { width:34px; height:160px; margin:-90px 0 0 -17px; background:linear-gradient(180deg, transparent, #fff7b2, var(--vc), var(--vc2), transparent); animation:vfx-pillar-go .45s ease-out forwards; }
 .vfx-oil { --vc:#ffd76a; --vc2:#8a5a1c; }

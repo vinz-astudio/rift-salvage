@@ -36,7 +36,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const windowMs = (ring, k = 0) => ring.arcDeg / (ring.speed * (1 + k * (ring.accel || 0)) * 115) * 1000;
   const grade = ms => Math.max(1, Math.min(10, Math.round((820 - ms) / 62)));
 
-  const BOX_TELEPORT_COST = 4;
+  // Teleport energy: `add` more at midnight and at noon (UTC+8), at most `most` in store. A boss costs 1, a box sent home costs BOX_TELEPORT_COST.
+  // How the three ways to materials compare, by base price of what comes in less what goes in (tests/balance.cjs):
+  //   bosses: a short burst. Most per minute, held back by energy.
+  //   cruises: middling. More per energy than a boss of the same stage, but several times the minutes.
+  //   factory: no energy and hardly a minute of play, but real hours of waiting. A day of it is worth less than a day of energy.
+  const ENERGY = { add: 12, most: 18 };
+  const BOX_TELEPORT_COST = 1;
 
   const DARK_CUSTOMER_TYPES = [
     { id: 'dark_gourmet', name: _t('暗黑老饕'),   ico: '☠️', isDarkLover: true },
@@ -998,13 +1004,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Better food needs a first piece from the workshop or from exploring.
   const FARM = {
     byTier: [
-      { minutes: 5,  count: 6, seed: 0, feed: 1, lv: 1 },
-      { minutes: 10, count: 5, seed: 0, feed: 1, lv: 1 },
-      { minutes: 25, count: 4, seed: 1, feed: 2, lv: 2 },
-      { minutes: 60, count: 3, seed: 1, feed: 3, lv: 3 },
-      { minutes: 480, count: 2, seed: 1, feed: 6, lv: 4 },
-      { minutes: 1440, count: 2, seed: 1, feed: 10, lv: 5 }
+      { minutes: 20, count: 6, seed: 0, feed: 1, lv: 1 },
+      { minutes: 40, count: 5, seed: 0, feed: 1, lv: 1 },
+      { minutes: 60, count: 5, seed: 1, feed: 2, lv: 2 },
+      { minutes: 90, count: 3, seed: 1, feed: 3, lv: 3 },
+      { minutes: 480, count: 3, seed: 1, feed: 6, lv: 4 },
+      { minutes: 1440, count: 3, seed: 1, feed: 10, lv: 5 }
     ],
+    // A first taste for new players: a few grey foods ripen in 15 seconds at every factory level. One piece, no feed, in `plots` plots at a time, never by robots.
+    quick: { ids: ['rust_potato', 'p_ash_sprout', 's_silver_bait', 'canned_spam'], minutes: .25, count: 1, plots: 2 },
     parents: 3, startTier: 2,
     // Always known, and corn needs no feed, so a new or empty warehouse can start from it.
     staples: ['blue_corn', 'deer_mushroom', 'neon_eel'], free: 'blue_corn',
@@ -1064,6 +1072,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const it = ITEMS[id], base = it && FARM.byTier[it.tier];
     if (!base || id.endsWith('__up') || it.cat === 'junk' || it.cat === 'season' && it.pollution > 30) return null;
     const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
+    if (FARM.quick.ids.includes(id)) return { ...base, minutes: FARM.quick.minutes, count: FARM.quick.count, feed: 0, bed, quick: true };
     return { ...base, feed: id === FARM.free ? 0 : base.feed, bed };
   }
   function makePlan(id) {
@@ -1151,7 +1160,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     TIERS, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
-    UR_RECIPES: [], BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
+    UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,

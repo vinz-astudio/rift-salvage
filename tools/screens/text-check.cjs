@@ -141,6 +141,7 @@ const PARTS = {
     for (const k of ['farmOrders', 'farmHalls', 'farmHelpers', 'farmUp']) { await tap('#' + k, 200); await scan(k, await js(() => document.getElementById('farmList') ? '#farmList' : '#farmActions')); if (k === 'farmOrders') for (const t of ['dish', 'tier']) { await tap('#orderSort-' + t); await scan(k + '-' + t, '#farmList'); } await js(() => document.getElementById('closeFarm')?.click()); }
     await js(() => { RIFT_GAME.state.farmLv = 2; }); await tap('#farmUp', 200); await look('farmUp-2'); await js(() => { document.getElementById('closeFarm')?.click(); const s = RIFT_GAME.state, p = s.farm[0]; p.id = 'blue_corn'; p.end = 0; }); await wait(1200);
     await js(() => { const s = document.getElementById('farmSheet'); if (!s.hidden) s.click(); }); await tap('#plot0', 200); await tap('#farmTab-meat'); await js(() => [...document.querySelectorAll('[id^=grow-]')].find(b => RIFT_DATA.ITEMS[b.id.slice(5)].tier === 2).click()); await look('plot-bulk-locked'); await js(() => { document.getElementById('closeFarm')?.click(); RIFT_GAME.state.farmLv = 5; });
+    await js(() => { RIFT_GAME.state.farm.forEach(p => { p.id = 'blue_corn'; p.end = 0; delete p.auto; }); }); await wait(1200); await tap('#plot0', 200); await tap('#farmTab-plant'); await js(() => document.getElementById('grow-' + RIFT_DATA.FARM.quick.ids[0]).click()); await look('plot-quick'); await js(() => { const l = document.getElementById('farmList'), r = document.getElementById('grow-' + RIFT_DATA.FARM.quick.ids[0]); l.scrollTop += r.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; }); await look('plot-quick-row'); await js(() => document.getElementById('closeFarm')?.click());
     // Every plot empty, feed for a few of them only.
     const keep = await js(() => { const s = RIFT_GAME.state, keep = JSON.stringify([s.farm, s.vault]); s.farm.forEach(p => { p.id = 'blue_corn'; p.end = 0; delete p.auto; }); for (const k in s.vault) if (k !== 'rotten_beef') s.vault[k] = 0; s.vault.rotten_beef = 150; s.dishes.forEach(d => { d.was = d.materials; d.materials = {}; }); return keep; }); await wait(1200);
     await tap('#plot0', 200); await look('slots-none'); await tap('#farmTab-meat'); await js(() => document.querySelector('[id^=grow-]:not(:disabled)').click()); await tap('#slots-3'); await look('slots-3'); await tap('#size-10'); await tap('#slotsMost'); await look('slots-most');
@@ -204,9 +205,8 @@ const PARTS = {
       await js(() => { __UI.t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); window.__keys = ['triggerPad', 'rightPad'].map(id => document.getElementById(id).innerHTML); __open(() => __UI.beginRush(__UI.t, false)); }); await look(n + '-rush-ready');
       await js(() => { ['triggerPad', 'rightPad'].forEach((id, i) => { document.getElementById(id).innerHTML = __keys[i]; }); __UI.t.rush = null; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting', 'rushing'); });
       await look(n + '-start');
-      if (!i) {   // the pause card: a challenge, with and without energy, then practice and its result
-        await tap('#btnPause'); await look('pause'); await tap('#pauseAgain'); await look('pause-again'); await tap('#pauseQuit'); await look('pause-quit');
-        await js(() => { RIFT_GAME.state.energy = 0; }); await tap('#pauseAgain'); await look('pause-no-energy'); await tap('#pausePrep'); await look('pause-prep');
+      if (!i) {   // the pause card of a challenge, no energy for another one, then practice and its result
+        await tap('#btnPause'); await look('pause'); await js(() => { RIFT_GAME.state.energy = 0; }); await tap('#pauseAgain', 300); await look('pause-restarted'); await tap('#btnPause'); await tap('#pauseQuit'); await look('pause-quit'); await tap('#pausePrep'); await look('pause-prep');
         await tap('#btnModeRest', 400); await look('pause-prep-diner'); await tap('#btnModeMap', 400); await look('pause-prep-back');
         await tap('#pauseQuit'); await tap('#pauseQuit', 300); await look('raid-no-energy');
         for (const won of [true, false]) { await tap('#raidTry', 300); await js(() => { __UI.t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); }); await look('practice'); await tap('#btnPause'); await look('practice-pause'); await tap('#pauseGo');
@@ -236,7 +236,7 @@ const PARTS = {
       await js(() => { const t = __UI.t; t.rush = null; __UI.beginRush(t, false); __UI.rush(10); }); await look(n + '-rush'); await js(() => { for (let i = 0; i < 28; i++) __UI.rushPress(__UI.t); __UI.t.rush.taps = 128; __UI.rush(110); __UI.rushPress(__UI.t); }); await look(n + '-rush-taps');
       await js(() => { __UI.t.rush = null; document.getElementById('captureRing').classList.remove('rushing'); });
       for (const lives of [2, 1]) { await js(v => { const b = __UI.t.battle; b.lives = v; b.guard = 3; __UI.paintScore(); }, lives); await look(n + '-lives-' + lives); }
-      await js(i => { const b = __UI.t.battle; b.spent = 99900; b.maxCombo = 99; __UI.t.finish(i !== 1, 'fast', 12); }, i); await wait(50); await look(n + '-end');
+      await js(i => { const b = __UI.t.battle; b.spent = 99900; b.maxCombo = 99; if (i === 1) b.hp = b.max * .02; __UI.t.finish(i !== 1, 'fast', 12); }, i); await wait(50); await look(n + '-end');
       await js(() => { const k = document.getElementById('advKey1') || document.getElementById('advKey0'); k.disabled = false; k.click(); }); await js(() => { const k = document.getElementById('advKey0'); if (k?.offsetParent) { k.disabled = false; k.click(); } });
     }
   }

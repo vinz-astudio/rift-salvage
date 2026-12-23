@@ -478,15 +478,15 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   click('farmUp'); click('farmUpgrade'); assert.equal(y.g.state.farmLv, 1, 'no parts, no upgrade');
   Object.assign(stock, F.levels[1].cost); stock.scrap_wire = 20; click('farmUpgrade');
   assert.equal(y.g.state.farmLv, 2); assert.equal(stock.rust_plate, 0); assert.equal(stock.scrap_wire, 16);
-  click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); click('farmGo'); assert.equal(stock.mutant_wagyu, 0); assert.equal(y.g.state.farm[3].end - now, 20 * 60000);
+  click('plot3'); click('farmTab-meat'); click('grow-mutant_wagyu'); click('farmGo'); assert.equal(stock.mutant_wagyu, 0); assert.equal(y.g.state.farm[3].end - now, 48 * 60000);
   click('plot4'); click('farmTab-meat'); assert(y.get('farmActions').innerHTML.includes('缺种源'));
   click('grow-mutant_wagyu'); click('farmGo'); assert.equal(y.g.state.farm.length, 4, 'no sample left'); click('closeFarm');
   // tests/farm.cjs plays the factory through.
   assert.equal(plan('nothing'), null);
-  now += 21 * 60000;
+  now += 49 * 60000;
   const z = boot({ ...y.db }); z.get('btnFarm').onclick(); z.get('plot1').onclick();
   assert.equal(z.g.state.vault.neon_eel, eels + 5);
-  z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 4);
+  z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 5);
   assert.equal(z.g.state.farm[1].end, 0); assert.equal(z.g.state.farmLv, 2);
   assert(z.get('farmStock').textContent.includes('养料') && z.get('farmStock').textContent.includes('🔌'));
   // Old saves: batches without a count still ripen, unknown ones become an empty corn bed.
@@ -544,9 +544,10 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
 for (const part of [0, .6]) {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.raid = 0; y.g.mode('hub'); a.sta = 100;
   const boss = y.A.BOSSES[0].grades[0], gold = s.gold, bxp = a.bxp || 0; y.get('raidGo').onclick();
-  const b = y.g.target.battle; b.hp = b.max * (1 - part); b.guard = 0; b.lives = 1;
+  const b = y.g.target.battle, had = Object.values(s.vault).reduce((m, n) => m + n, 0); b.hp = b.max * (1 - part); b.guard = 0; b.lives = 1;
   for (let n = 0; n < 4000 && y.g.adventure.busy(); n++) y.run(5);
   assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('打输了'), 'the boss wins'); near1(s.gold - gold, y.A.bossGold(3, boss) * part / 2); near1(a.bxp - bxp, y.A.bossXp(3, boss).battle * part / 2);
+  const got = Object.values(s.vault).reduce((m, n) => m + n, 0) - had; assert.equal(got, Math.floor(boss.count * part / 2), 'materials for the damage done'); assert(got < boss.count * .55, 'less than the poorest win');
 }
 // Two minutes, then it is lost, also in the middle of rapid taps; time out of sight does not count.
 {
@@ -571,8 +572,8 @@ for (const part of [0, .6]) {
   assert.equal(p.battle.guard, guard); assert.equal(JSON.stringify(p.battle.skills), skills); assert.equal(y.g.ring.span, span, 'the fight keeps what it began with');
   y.get('btnPause').onclick(); y.get('pauseAgain').onclick(); const q = y.g.target; assert(q !== p && q.practice && q.battle.guard > guard, 'a restart takes the new gear');
   y.get('btnPause').onclick(); y.get('pauseQuit').onclick(); assert(y.g.adventure.busy(), 'a second tap leaves'); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(dock.inert, false);
-  s.energy = 2; y.get('raidGo').onclick(); assert.equal(s.energy, 1); y.run(2); y.get('btnPause').onclick(); y.get('pauseAgain').onclick(); assert.equal(s.energy, 1); y.get('pauseAgain').onclick(); assert.equal(s.energy, 0, 'each formal try costs one');
-  y.get('btnPause').onclick(); const now = y.g.target; y.get('pauseAgain').onclick(); y.get('pauseAgain').onclick(); assert(y.g.target === now, 'no energy, no restart');
+  s.energy = 1; y.get('raidGo').onclick(); assert.equal(s.energy, 0); y.run(2); for (let n = 0; n < 2; n++) { const now = y.g.target; y.get('btnPause').onclick(); y.get('pauseAgain').onclick(); assert(y.g.target !== now && !y.g.target.practice, 'a restart costs nothing more'); assert.equal(s.energy, 0); }
+  y.get('btnPause').onclick();
   const gold = s.gold; y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(s.energy, 0, 'nothing comes back'); assert.equal(s.gold, gold);
 }
 // The target of the beast leaps early and glides: no frame moves it far, and it stands still well before the pointer arrives.

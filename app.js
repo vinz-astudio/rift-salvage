@@ -94,12 +94,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
   // the same capacity as the old 12 x 6 to 36 x 6 case.
   const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 2;
-  const MAX_ENERGY = 12, ENERGY_KEEP = 99;   // a refill goes up to 12, rewards may go beyond
-  // One teleport energy pays for sending the box home and for each boss challenge. It fills up twice a day, at midnight and noon UTC+8.
+  // One teleport energy pays for sending the box home and for each boss challenge. More comes twice a day, at midnight and noon UTC+8 (D.ENERGY).
   const HALF_DAY = 43200000, ZONE = 28800000;
   const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY);
   const refillTime = () => { const d = new Date((energySlot() + 1) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const shortEnergy = need => _t`传送能源不足（需 ${need}），${refillTime()} 补满`;
+  const shortEnergy = need => _t`传送能源不足（需 ${need}），${refillTime()} 补充 ${D.ENERGY.add} 点`;
   const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
   if ('serviceWorker' in navigator) {
@@ -187,7 +186,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     equip: {},
     ownedEquip: [],
     seenAt: 0,              // last second the diner was run, by the real clock
-    energy: MAX_ENERGY,     // teleport energy
+    energy: D.ENERGY.add,   // teleport energy
     cruiseActive: false,
     bestTimes: {}
   });
@@ -331,7 +330,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!D.growPlan(p?.id) || !Number.isFinite(p.end) || p.end < 0) return { id: 'blue_corn', end: 0 };
       const out = { id: p.id, end: p.end };
       if (p.n > 0 && p.ms > 0) Object.assign(out, { n: Math.min(99, Math.trunc(p.n)), ms: Math.trunc(p.ms) });
-      if (p.auto && D.ITEMS[p.id].tier <= F.helper.maxTier) Object.assign(out, { auto: true, own: D.growPlan(p.own) ? p.own : p.id });
+      if (p.auto && D.ITEMS[p.id].tier <= F.helper.maxTier) Object.assign(out, { auto: true, own: [p.own, p.id].find(id => D.growPlan(id) && !D.growPlan(id).quick) || F.free });
       return out;
     });
     // Every plot of a hall is there from the day it opens.
@@ -347,13 +346,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.cruiseActive = !!save.cruiseActive;
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
-    // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts full.
+    // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
     // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
-    if (!Number.isFinite(save.energyAt)) save.energy = MAX_ENERGY;
-    save.energy = whole(save.energy, ENERGY_KEEP);
+    if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.add;
+    save.energy = whole(save.energy, D.ENERGY.most);
     save.energyAt = Number.isFinite(save.energyAt) ? Math.min(save.energyAt, energySlot()) : energySlot();
     delete save.teleEnergy; delete save.regenLeft;
-    const cans = list => Array.isArray(list) ? list.filter(it => { if (it?.id !== 'sup:energy') return true; save.energy = Math.min(ENERGY_KEEP, save.energy + 5 * (it.count || 1)); return false; }) : list;
+    const cans = list => Array.isArray(list) ? list.filter(it => { if (it?.id !== 'sup:energy') return true; save.energy = Math.min(D.ENERGY.most, save.energy + 5 * (it.count || 1)); return false; }) : list;
     if (Array.isArray(save.boxes)) save.boxes = save.boxes.map(cans);
     save.staging = cans(save.staging);
     if (!save.bestTimes || typeof save.bestTimes !== 'object') save.bestTimes = {};
@@ -2286,8 +2285,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     target.finish(false);
     return true;
   }
-  // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew, block() says why that is not possible now,
-  // cost: energy for it, quit() leaves without a result (without it, leaving is losing), note: what leaving costs.
+  // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew at no cost,
+  // quit() leaves without a result (without it, leaving is losing), note: what leaving costs.
   // During `prep` the other screens are open, and the fight waits behind them with the gear it began with.
   function lockDock() {
     const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
@@ -2305,19 +2304,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     lockDock();
     el.hidden = !t.paused; $('btnPause').hidden = !!t.paused;
     if (!t.paused) { el.innerHTML = ''; return; }
-    const why = menu.restart ? menu.block?.() || '' : '';
     el.innerHTML = `<div class="pause-card" role="dialog" aria-label="${_t('暂停')}"><b>${_t('战斗暂停')}</b>`
       + `<div class="pause-keys"><button class="pill-btn amber" id="pauseGo">${_t('继续')}</button>`
-      + (menu.restart ? `<button class="pill-btn" id="pauseAgain" ${why ? 'disabled' : ''}>${_t('重来')}${menu.cost ? ' ⚡−' + menu.cost : ''}</button>` : '')
+      + (menu.restart ? `<button class="pill-btn" id="pauseAgain">${_t('重来')}</button>` : '')
       + `<button class="pill-btn" id="pausePrep">${_t('整备')}</button><button class="pill-btn danger" id="pauseQuit">${_t('退出')}</button></div>`
-      + `<small>${[why, menu.restart && !t.event ? _t('整备后换上的装备和技能，选「重来」才会生效。') : '', menu.note || ''].filter(Boolean).join('<br>')}</small></div>`;
+      + `<small>${[menu.restart && !t.event ? _t('整备后换上的装备和技能，选「重来」才会生效。') : '', menu.note || ''].filter(Boolean).join('<br>')}</small></div>`;
     const still = go => () => { if (activeTarget === t && t.paused) go(); };
-    // Leaving, or a restart that costs energy, takes a second tap.
-    const twice = (id, go) => { let sure = false; $(id).onclick = still(() => { if (sure) return go(); sure = true; $(id).textContent = _t('再点一次'); }); };
     $('pauseGo').onclick = still(resumeFight);
     $('pausePrep').onclick = still(() => { t.prep = true; lockDock(); openDrawer('trip', 'gear'); });
-    if (menu.restart) { const again = () => { if (menu.block?.()) return paintPause(); t.leave(); menu.restart(); }; if (menu.cost) twice('pauseAgain', again); else $('pauseAgain').onclick = still(again); }
-    twice('pauseQuit', () => {
+    if (menu.restart) $('pauseAgain').onclick = still(() => { t.leave(); menu.restart(); });
+    let sure = false;                                                        // leaving takes a second tap
+    $('pauseQuit').onclick = still(() => {
+      if (!sure) { sure = true; $('pauseQuit').textContent = _t('再点一次'); return; }
       if (menu.quit) { t.leave(); return menu.quit(); }
       if (t.finish) return t.finish(false);
       cancelAnimationFrame(capRaf); loseAmbush(t.enemy); lockDock();
@@ -2465,8 +2463,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               <div class="foe-icons" id="foeBuffs"></div>
             </div>
             <div class="foe-corner right">
-              <button class="pause-key" id="btnPause" aria-label="${_t('暂停')}">⏸</button>
-              ${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}
+              <div class="foe-tools">${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
               <div class="foe-icons" id="foeDebuffs"></div>
             </div>
           </div>
@@ -2477,7 +2474,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-vfx" id="arenaVfx"></div>
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
         </div>
-        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 4 Q 62 8 138 10 L 262 10 Q 338 8 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/><path d="M 0 4 Q 62 8 138 10 M 262 10 Q 338 8 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 11 Q 70 14 140 22 L 260 22 Q 330 14 400 11 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 11 Q 70 14 140 22 M 260 22 Q 330 14 400 11" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           <div class="ring-stage${target.boss?.play ? ' play-' + target.boss.play : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
             <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
@@ -5575,9 +5572,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         q.claimed = true;
         cue('coin'); state.gold += q.rewardGold;
         state.exploreXp += q.rewardXp;
-        state.energy = Math.min(ENERGY_KEEP, state.energy + q.rewardEnergy);
+        const had = state.energy; state.energy = Math.min(D.ENERGY.most, state.energy + q.rewardEnergy);
         saveState(); updateHUD(); renderDaily();
-        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！`);
+        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + ` ⚡+${state.energy - had}`);
       };
     });
   }
@@ -6096,10 +6093,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function updateHUD() {
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
     for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
-    $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${MAX_ENERGY}`;
+    $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
-    $('energyTop').textContent = `${state.energy}/${MAX_ENERGY}`;
-    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 传送能源 ${state.energy}/${MAX_ENERGY}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>`;
+    $('energyTop').textContent = `${state.energy}/${D.ENERGY.most}`;
+    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 传送能源 ${state.energy}/${D.ENERGY.most}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>`;
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
@@ -6134,7 +6131,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function refillEnergy(now = Date.now()) {
     const slot = energySlot(now);
     if (slot <= state.energyAt) return;
-    state.energyAt = slot; state.energy = Math.max(state.energy, MAX_ENERGY);   // rewards on top of a full bar stay
+    state.energy = Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * (slot - (state.energyAt ?? slot - 1)));   // every half day gone by counts
+    state.energyAt = slot;
     saveState(); updateHUD();
   }
   // The diner runs by the real clock: in the diner, while exploring, behind a locked screen and after the game was closed.
@@ -6248,7 +6246,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const farmCost = i => i < 2 ? 0 : i - 1;
   const farmLevel = () => F.levels[(state.farmLv || 1) - 1];
-  const known = id => F.staples.includes(id) || state.discoveredItems.includes(id);
+  const known = id => F.staples.includes(id) || F.quick.ids.includes(id) || state.discoveredItems.includes(id);
   const builtHalls = kind => F.halls.slice(0, state.farmHalls || 0).filter(h => h.kind === kind).length;
   const plotTotal = () => F.plots + builtHalls('grow') * F.hallPlots;
   function farmMakers() {
@@ -6259,8 +6257,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Batches from older saves carry no count or length.
   const batchCount = p => p.n || D.growPlan(p.id).count;
   const batchMs = p => p.ms || D.growPlan(p.id).minutes * 60000;
-  const growMs = plan => Math.round(plan.minutes * farmLevel().speed * 60000);
-  const mins = ms => ms < 3600000 ? _t`${Number((ms / 60000).toFixed(1))} 分钟` : _t`${Number((ms / 3600000).toFixed(1))} 小时`;
+  const growMs = plan => Math.round(plan.minutes * (plan.quick ? 1 : farmLevel().speed) * 60000);
+  const mins = ms => ms < 60000 ? _t`${Math.round(ms / 1000)} 秒` : ms < 3600000 ? _t`${Number((ms / 60000).toFixed(1))} 分钟` : _t`${Number((ms / 3600000).toFixed(1))} 小时`;
   const itemList = o => Object.entries(o).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、'));
   const stockHas = o => Object.entries(o).every(([id, n]) => (state.vault[id] || 0) >= n);
   const canPay = x => state.gold >= (x.gold || 0) && stockHas(x.cost);
@@ -6300,7 +6298,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Object.entries(state.vault).filter(([k, n]) => n > 0 && k !== id && !kept.has(k) && D.growPlan(k) && isParent(D.ITEMS[k], D.ITEMS[id]))
       .sort(([a, x], [b, y]) => D.ITEMS[a].tier - D.ITEMS[b].tier || y - x);
   }
-  const bulkSizes = id => D.ITEMS[id]?.tier <= F.bulk.upTo[(state.farmLv || 1) - 1] ? F.bulk.sizes : [1];
+  const bulkSizes = id => !D.growPlan(id)?.quick && D.ITEMS[id]?.tier <= F.bulk.upTo[(state.farmLv || 1) - 1] ? F.bulk.sizes : [1];
   // What a planting would take now: { block, seed, parents, feed }. block says why it cannot start, or is ''.
   function growNeeds(id, times = 1, robot = false) {
     const plan = D.growPlan(id), tier = D.ITEMS[id].tier, seeds = plan.seed * times, sample = seeds && state.vault[id] >= seeds;
@@ -6331,6 +6329,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     try {
       while (sum.fits < slots) {
         const needs = growNeeds(id, times);
+        if (D.growPlan(id).quick && farmPlots().filter(p => p.end && D.growPlan(p.id)?.quick).length + sum.fits >= F.quick.plots) { sum.block = _t`速生作物同时最多种 ${F.quick.plots} 槽`; sum.lack = 'quick'; break; }
         if (needs.block) { sum.block = needs.block; sum.lack = needs.lack; break; }
         payNeeds(id, needs);
         sum.fits++; sum.seed += needs.seed;
@@ -6341,7 +6340,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // The tapped plot first, then every other empty one. Plots of the robots stay theirs.
   const freeSlots = i => [i, ...farmPlots().flatMap((p, j) => j !== i && !p.end && !p.auto ? [j] : [])];
-  const slotsShort = (id, { fits, block, lack }) => !block || !fits ? block : lack === 'feed' ? _t`养料只够 ${fits} 槽` : D.ITEMS[id].tier > F.startTier ? _t`样本只够 ${fits} 槽` : _t`种源只够 ${fits} 槽`;
+  const slotsShort = (id, { fits, block, lack }) => !block || !fits || lack === 'quick' ? block : lack === 'feed' ? _t`养料只够 ${fits} 槽` : D.ITEMS[id].tier > F.startTier ? _t`样本只够 ${fits} 槽` : _t`种源只够 ${fits} 槽`;
   // Goods that leave the factory go to the warehouse and count for the diner's order on the way.
   function deliver(id, n) {
     state.vault[id] = (state.vault[id] || 0) + n;
@@ -6353,13 +6352,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (open && !orderLeft(id) && Object.keys(o.need).every(k => !orderLeft(k))) pushEvent(_t('🚚 餐厅这一小时要的材料，工厂全部送到了'));
     }
   }
+  const robotGrows = id => D.ITEMS[id].tier <= F.helper.maxTier && !D.growPlan(id)?.quick;
   function plantBatch(i, id, times, at, robot = false) {
     const p = state.farm[i], plan = D.growPlan(id), needs = growNeeds(id, times, robot);
     if (needs.block) return needs.block;
     payNeeds(id, needs);
     const ms = growMs(plan) * times;
     state.farm[i] = { id, end: at + ms, n: plan.count * times, ms };
-    if (p?.auto && D.ITEMS[id].tier <= F.helper.maxTier) Object.assign(state.farm[i], { auto: true, own: robot ? p.own : id });
+    if (p?.auto && robotGrows(id)) Object.assign(state.farm[i], { auto: true, own: robot ? p.own : id });
     return '';
   }
   function harvestPlot(i) {
@@ -6514,7 +6514,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Robots work by the real clock, also while the game is closed (the same hours as the diner, see D.AWAY).
   const autoPlots = () => farmPlots().filter(p => p.auto).length;
   function robotChoice(p) {
-    const easy = id => D.ITEMS[id].tier <= F.helper.maxTier && D.growPlan(id) && known(id);
+    const easy = id => D.growPlan(id) && robotGrows(id) && known(id);
     const wants = Object.keys(state.farmOrder?.need || {}).filter(id => easy(id) && orderLeft(id) > onTheWay(id)).sort((a, b) => orderLeft(b) - orderLeft(a));
     return [...wants, ...[p.own, F.free].filter(id => id && (state.vault[id] || 0) + onTheWay(id) < F.helper.enough)].find(id => !growNeeds(id, 1, true).block);
   }
@@ -6540,7 +6540,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function setRobot(i, on) {
     const p = farmPlots()[i];
-    if (!p || D.ITEMS[p.id].tier > F.helper.maxTier) return;
+    if (!p || !robotGrows(p.id)) return;
     if (on && autoPlots() >= (state.farmHelpers || 0) * F.helper.plots) { toast(_t('帮手都有活了，先收回一块地或再请一位')); return; }
     if (on) Object.assign(p, { auto: true, own: p.id }); else { delete p.auto; delete p.own; }
     farmChanged();
@@ -6823,7 +6823,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const making = typeof i === 'string', slot = making ? Number(i.slice(1)) : i, p = (making ? farmMakers() : farmPlots())[slot], stock = state.vault;
     if (p?.end) {
       if (p.end <= Date.now()) return dismissFarm();
-      const easy = !making && D.ITEMS[p.id].tier <= F.helper.maxTier && state.farmHelpers;
+      const easy = !making && robotGrows(p.id) && state.farmHelpers;
       show('<div class="farm-head">' + closeKey() + '<b>' + D.ITEMS[p.id].name + ' ×' + batchCount(p) + ' · ' + farmTime(p) + '</b><p>' + _t('离线继续生长，成熟后不会枯萎。') + '<br><small style="color:#7a4528;">' + cropKitchenNote(p.id) + '</small></p></div>' +
         (easy ? goKey('robotKey', p.auto ? _t('🤖 收回这块地，自己种') : _t`🤖 交给帮手（${autoPlots()}/${state.farmHelpers * F.helper.plots}）`, true) : ''));
       on('robotKey', () => setRobot(slot, !p.auto));
@@ -6834,7 +6834,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!list.some(x => x.id === farmPick)) farmPick = '';
     const picked = farmPick && (making ? D.makePlan(farmPick) : D.growPlan(farmPick)), sizes = !making && farmPick ? bulkSizes(farmPick) : [1];
     if (!sizes.includes(farmTimes)) farmTimes = 1;
-    const bulkFrom = !making && farmPick && sizes.length < 2 && F.bulk.upTo.findIndex(t => t >= D.ITEMS[farmPick].tier) + 1;
+    const bulkFrom = !making && farmPick && !picked.quick && sizes.length < 2 && F.bulk.upTo.findIndex(t => t >= D.ITEMS[farmPick].tier) + 1;
     // Several empty plots at once: farmSlots is the wish, slots what samples and feed allow. The time stays that of one plot.
     const empty = making ? 1 : freeSlots(slot).length, room = !making && farmPick ? growSlots(farmPick, farmTimes, empty) : null;
     const most = room ? room.fits : empty, slots = Math.max(1, Math.min(farmSlots, most)), total = room && growSlots(farmPick, farmTimes, slots);
@@ -6972,7 +6972,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
   $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
   // A paused attack of a cruise waits in the cruise, every other fight on the map.
-  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && activeTarget.enemy ? 'ar' : 'hub'); };
+  $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
     state.cruiseActive = true;
     saveState(); updateHUD();
@@ -7108,7 +7108,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return _t('金币 +10,000，现有 ') + D.money(state.gold);
       });
       bind('gmEnergy', () => {
-        state.energy = MAX_ENERGY;
+        state.energy = D.ENERGY.most;
         return _t('传送能源已补满');
       });
       bind('gmItems', () => {
@@ -7709,7 +7709,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Factory
     const now = Date.now(), plots = farmPlots(), makers = farmMakers(), ripe = p => p.end && p.end <= now;
     const freePlot = plots.some(p => !p.end && !p.auto), freeMaker = makers.some(m => !m.end);
-    const robots = id => D.ITEMS[id].tier <= F.bulk.maxTier && autoPlots();
+    const robots = id => robotGrows(id) && autoPlots();
     plots.forEach((p, i) => { if (!p.auto && (ripe(p) || (!p.end && !growNeeds(F.free).block))) add('#plot' + i, FARM); });
     if (plots.length < F.plots && (state.vault.scrap_wire || 0) >= farmCost(plots.length)) add('#plot' + plots.length, FARM);
     const canMake = freeMaker && MAKE_IDS.some(id => !makeBlock(id));

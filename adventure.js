@@ -360,9 +360,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // turns: does the pointer turn round after this hit. gap: degrees to the next arc, [least, most].
   // Loot: count items, own of them from cat, rolled up levels higher. gear: lowest tier with S, extra tiers with SS.
   const GRADES = [
-    { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 18, own: 12, up: 0, gear: [1, 0], xp: 1, step: 6, accel: .14 },
-    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 22, own: 15, up: 1, gear: [2, 0], xp: 1.4, step: 6, accel: .14 },
-    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 27, own: 18, up: 2, gear: [3, 1], xp: 1.8, step: 5, accel: .15 }
+    { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 26, own: 17, up: 1, least: 3, gear: [1, 0], xp: 1, step: 6, accel: .14 },
+    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 26, own: 17, up: 1, least: 4, gear: [2, 0], xp: 1.4, step: 6, accel: .14 },
+    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 32, own: 21, up: 2, gear: [3, 1], xp: 1.8, step: 5, accel: .15 }
   ];
   const BOSSES = [
     // Armour: the most life and the slowest pointer. Only a precise hit cracks a plate; without plates it is wide open.
@@ -453,9 +453,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return true;
   }
   const BOSS_LIMIT = 120, BOSS_ENERGY = 1;   // seconds, teleport energy for one challenge
-  // A boss takes minutes, so its experience is that of as many ordinary fights. A lost one still pays for the damage done: half of that share.
+  // A boss takes minutes, so its experience is that of as many ordinary fights. A lost one still pays for the damage done: half of that share,
+  // in gold, experience and materials. Half is always less than the poorest win.
   const bossGold = (level, boss) => boss.gold * (level + 1), bossXp = (level, boss) => ({ explore: (60 + level * 20) * boss.xp, battle: (80 + level * 30) * boss.xp });
-  const BOSS_SOLACE = .5;
+  // least: easy drops like level 3 at least, normal like level 4, or a new player would do better on a cruise.
+  const bossLoot = (boss, level) => Math.max(boss.least || 1, level + boss.up);
+  const BOSS_SOLACE = .5, bossSolace = (boss, share) => Math.floor(boss.count * share * BOSS_SOLACE);   // materials
   function rollRoute() {
     const total = 3 + Math.floor(Math.random() * 3), events = [];
     while (events.length < total) {
@@ -699,19 +702,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Skills and gear rest during a fight, except while it is paused to prepare. The fight itself keeps what it began with.
     const busyNow = () => fighting && !api.prepping?.();
     const lightLoot = () => Object.entries(adv().loot).flatMap(([id, n]) => D.ITEMS[id].tier <= 2 ? Array(n).fill(id) : []);
+    // paid: started over from the pause menu, which costs nothing again.
     // practice: the same boss for nothing. It is rated, but nothing is paid, won, lost or written down.
-    function fight(x, y, foe, level, tInfo, practice = false) {
+    function fight(x, y, foe, level, tInfo, practice = false, paid = false) {
       if (fighting) return;
-      const boss = foe.grade !== undefined && foe, cost = boss ? 0 : RULES.cost.fight, energy = boss && !practice ? BOSS_ENERGY : 0;
+      const boss = foe.grade !== undefined && foe, cost = boss || paid ? 0 : RULES.cost.fight, energy = boss && !practice && !paid ? BOSS_ENERGY : 0;
       if (energy && api.energy() < energy) { toast(api.shortEnergy(energy)); return; }
       if (cost && tired(cost)) return;
       const mine = adv(), b = fighter(boss ? boss.hp : tInfo.hp);
       if (boss) b.guard += boss.guard;
       const foeKey = boss ? bossKey(boss.key, boss.grade) : 'foe_' + foe.name + '_' + level;   // a boss is the same at every level
       if (!practice) api.met?.(boss ? boss.key : foe.icon.join(''));
-      const again = () => { fighting = false; fight(x, y, foe, level, tInfo, practice); };
-      const menu = { cost: energy, restart: again, block: () => energy && api.energy() < energy ? api.shortEnergy(energy) : cost && stamina() < cost ? _t`体力不够重来（需 ${cost}）` : '',
-        quit: boss && (() => { fighting = false; api.save(); paint(); }), note: practice ? '' : boss ? _t('退出不返还传送能源，也没有奖励。') : _t('退出算打输。') };
+      const again = () => { fighting = false; fight(x, y, foe, level, tInfo, practice, true); };
+      const menu = { restart: again, quit: boss && (() => { fighting = false; api.save(); paint(); }), note: practice ? '' : boss ? _t('退出不返还传送能源，也没有奖励。') : _t('退出算打输。') };
       const target = { enemy: { name: foe.name, icon: api.icon(foe.icon) }, tInfo, battle: b, boss, arena: direct, practice, menu };
       const started = api.fight(target, (won, pace, fired = [], taps = 0) => {
         fighting = false;
@@ -741,7 +744,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.par : tInfo.par, flawless: !b.broken });
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
-          const text = take(Array.from({ length: count }, (_, i) => roll(level + (boss ? boss.up : 0), i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
+          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? bossLoot(boss, level) : level, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
           const gold = foe.gold ? Math.round((boss ? bossGold(level, boss) : foe.gold * level) * rating.mult) : 0;
           const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
           const baseBxp = boss ? bossXp(level, boss).battle : fightXp(level).battle;
@@ -795,10 +798,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         let solace = '';
         if (boss) {
           const share = Math.max(0, 1 - b.hp / b.max), part = share * BOSS_SOLACE, pays = bossXp(level, boss);
-          const gold = Math.round(bossGold(level, boss) * part), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
+          const gold = Math.round(bossGold(level, boss) * part), count = bossSolace(boss, share), own = Math.round(count * boss.own / boss.count), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
           trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
+          const found = count ? take(Array.from({ length: count }, (_, i) => roll(bossLoot(boss, level), i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season']))) : '';
           storeAll();
-          solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}`;
+          solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + _t('战利品已存入仓库') : '');
         }
         // A lost fight ends the route. What is left goes home now, there is no other key for it.
         const rest = direct && !boss && lootCount() > 0;
@@ -1613,5 +1617,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, bossLoot, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);
