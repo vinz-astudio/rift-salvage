@@ -1341,16 +1341,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!it || !vaultTake(it.craftCost, true)) return false;
       vaultTake(it.craftCost); belt()[id] = (belt()[id] || 0) + 1; api.save(); cue('make'); return true;
     }
-    // Uses one quick item. In a battle the battle decides; outside only the medkit works (+25 stamina).
-    function useCombatItem(id, b) {
+    // Uses one quick item. Players have them on a cruise only: the medkit gives stamina, two are readied for the next attack,
+    // and the smoke bomb ends an attack (`attacked`) before it is fought. Given a battle, the battle decides.
+    function useCombatItem(id, b, attacked = false) {
       if (!D.COMBAT_ITEMS[id]) return { ok: false, kind: id, msg: _t('没有这个道具'), fledSafe: false };
-      if (!(belt()[id] > 0)) return { ok: false, kind: id, msg: _t('库存不足'), fledSafe: false };
+      if (!(belt()[id] > 0) && !(!b && adv().primed?.[id])) return { ok: false, kind: id, msg: _t('库存不足'), fledSafe: false };
       let r;
       if (b) r = b.useItem(id);
       else if (id === 'medkit') {
         if (stamina() >= RULES.stamina - 1) r = { ok: false, kind: id, msg: _t('体力是满的，先留着'), fledSafe: false };
         else { adv().sta = Math.min(RULES.stamina, adv().sta + 25); r = { ok: true, kind: id, msg: _t('体力 +25'), fledSafe: false }; }
-      } else r = { ok: false, kind: id, msg: _t('只能在战斗中使用'), fledSafe: false };
+      } else if (id === 'smoke_warp') r = attacked ? { ok: true, kind: id, msg: _t('安全撤离'), fledSafe: true } : { ok: false, kind: id, msg: _t('遇袭时才能用'), fledSafe: false };
+      else if (adv().primed?.[id]) r = { ok: false, kind: id, msg: _t('已经备好了，下次遇袭生效'), fledSafe: false };
+      else { adv().primed = { ...adv().primed, [id]: true }; r = { ok: true, kind: id, msg: attacked ? _t('备好了，迎战时生效') : _t('备好了，下次遇袭生效'), fledSafe: false }; }
       if (r.ok) { belt()[id]--; api.save(); }
       return r;
     }
@@ -1529,7 +1532,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
     };
   }
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], primed: {}, combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
   // Until v13.33 there were five slots of one skill each, { id, on }. They keep their order and trigger as far as slots are open;
   // the skills that are left join those slots in turn, so none of them stops working.
   function slotList(list, open) {
@@ -1558,6 +1561,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     n.equip = Object.fromEntries(Object.entries(obj(n.equip) ? n.equip : {}).filter(([slot, id]) => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[id]?.slot === slot || n.equipBag.some(x => x.uid === id && x.slot === slot)));
     n.gearInv = counts(n.gearInv, k => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[k]);
     n.combatInv = obj(a.combatInv) ? { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0, ...counts(a.combatInv, k => !RD?.COMBAT_ITEMS || RD.COMBAT_ITEMS[k]) } : base.combatInv;
+    n.primed = Object.fromEntries(['stim', 'emp_trap'].filter(id => obj(a.primed) && a.primed[id]).map(id => [id, true]));
     n.camp = { ...base.camp, ...(obj(n.camp) ? n.camp : {}) }; n.camp.lv = Math.min(CAMPS.length, Math.max(1, Math.trunc(n.camp.lv) || 1));
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
     n.skills = slotList(Array.isArray(a.skills) ? a.skills : base.skills, slotsAt(combatLevelInfo(a.bxp || 0).lv));
