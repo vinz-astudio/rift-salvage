@@ -61,7 +61,7 @@ x.get('btnGoHome').onclick(); assert.equal(x.adv.x, 2); x.get('btnCamp').onclick
 const at = (id, top) => { x.get(id).getBoundingClientRect = () => ({ top, bottom: top + 48, height: 48 }); };
 assert(x.get('advKey0').disabled && x.get('advKey0').cls.has('key-wait'));
 assert(x.T.card.title.includes('打输了')); assert(x.get('advCard').cls.has('settle')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
-x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); for (const id of ['triggerPad', 'rightPad', 'combatBelt']) at(id, 500); at('advKey0', 440); x.get('advKey0').disabled = false; const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
+x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); for (const id of ['triggerPad', 'rightPad', 'eventQuit']) at(id, 500); at('advKey0', 440); x.get('advKey0').disabled = false; const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
 assert(x.T.card.title.includes('打赢了')); assert(!x.get('advKey0').disabled); assert(x.get('advCard').cls.has('settle')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 2 && got <= 9); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
@@ -277,7 +277,10 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); html = y.get('tabTrip').innerHTML; assert(html.includes('体力') && html.includes('首领记录') && html.includes('熔炉巨像'));
   a.sta = 50; a.staAt = now; r = ad.useCombatItem('medkit'); assert(r.ok); near1(a.sta, 75); assert.equal(a.combatInv.medkit, 1);
   a.sta = 100; assert.equal(ad.useCombatItem('medkit').ok, false); assert.equal(a.combatInv.medkit, 1, 'a refused item is kept');
-  assert.equal(ad.useCombatItem('stim').ok, false, 'only the medkit works outside a fight'); assert.equal(a.combatInv.stim, 1);
+  // On a cruise two items are readied for the next attack, once each, and the smoke bomb waits for an attack.
+  a.combatInv.stim = 2; assert(ad.useCombatItem('stim').ok); assert.deepEqual(J(a.primed), { stim: true }); assert.equal(ad.useCombatItem('stim').ok, false); assert.equal(a.combatInv.stim, 1, 'a second one is kept');
+  assert.deepEqual(J(A.normalize({ ...J(a), primed: { stim: 1, medkit: 1 } }).primed), { stim: true }); assert.deepEqual(J(A.normalize({ seed: 3 }).primed), {}); a.primed = {};
+  assert.equal(ad.useCombatItem('smoke_warp').ok, false); assert.equal(a.combatInv.smoke_warp, 1); assert(ad.useCombatItem('smoke_warp', null, true).fledSafe); assert.equal(a.combatInv.smoke_warp, 0); a.combatInv.smoke_warp = 1;
   b = S(); r = ad.useCombatItem('stim', b); assert(r.ok); assert.equal(a.combatInv.stim, 0); assert.equal(ad.useCombatItem('stim', b).ok, false);
   b = S(); r = ad.useCombatItem('smoke_warp', b); assert(r.fledSafe && b.fledSafe); assert.equal(a.combatInv.smoke_warp, 0);
   sy.gold = 100; assert(T.buyCombat('medkit')); assert.equal(sy.gold, 40); assert.equal(T.buyCombat('stim'), false);

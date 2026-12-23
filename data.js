@@ -748,12 +748,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ].forEach(([id, slot, name, ico, tier, st, gold, items, desc]) => {
     EQUIP_ITEMS[id] = { id, slot, name, ico, tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
   });
-  // Four quick-use items for battle and exploration.
+  // Four quick-use items for the cruise.
   const COMBAT_ITEMS = {
-    medkit: { id: 'medkit', name: _t('急救包'), ico: '🩹', goldCost: 60, craftCost: { plant: 2, season: 1 }, desc: _t('战斗中回复 1 颗心；探索中恢复 25 点体力') },
-    stim: { id: 'stim', name: _t('肾上腺素'), ico: '💉', goldCost: 90, craftCost: { meat: 2, season: 1 }, desc: _t('接下来 4 次命中伤害 +50%，暴击率 +25%') },
-    emp_trap: { id: 'emp_trap', name: _t('电磁减速弹'), ico: '⚡', goldCost: 95, craftCost: { junk: 2, sea: 1 }, desc: _t('敌人环速 -30% 且受伤 +30%，持续 5 秒') },
-    smoke_warp: { id: 'smoke_warp', name: _t('次元烟雾弹'), ico: '💨', goldCost: 80, craftCost: { junk: 1, plant: 2 }, desc: _t('不损失任何进度与战利品，强制安全撤离战斗') }
+    medkit: { id: 'medkit', name: _t('急救包'), ico: '🩹', goldCost: 60, craftCost: { plant: 2, season: 1 }, desc: _t('恢复 25 点体力') },
+    stim: { id: 'stim', name: _t('肾上腺素'), ico: '💉', goldCost: 90, craftCost: { meat: 2, season: 1 }, desc: _t('巡航时备好：下次遇袭，头 4 次命中伤害 +50%，暴击率 +25%') },
+    emp_trap: { id: 'emp_trap', name: _t('电磁减速弹'), ico: '⚡', goldCost: 95, craftCost: { junk: 2, sea: 1 }, desc: _t('巡航时备好：下次遇袭，敌人头 5 秒环速 -30%，受伤 +30%') },
+    smoke_warp: { id: 'smoke_warp', name: _t('次元烟雾弹'), ico: '💨', goldCost: 80, craftCost: { junk: 1, plant: 2 }, desc: _t('遇袭时使用：不用迎战，安全撤离，什么都不损失') }
   };
   const EQUIP_PREFIXES = {
     1: [_t('改装'), _t('加固')],

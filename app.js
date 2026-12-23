@@ -490,6 +490,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // A lost fight costs either storage-box gold or storage-box materials. Restaurant gold is never touched.
   function loseAmbush(enemy) {
+    if (state.adv) state.adv.primed = {};
     const max = D.getDefeatLoss(state.ambush.level, state.rep);
     const plan = supplies(max.items, true);
     const gold = Math.min(state.boxGold || 0, max.gold);
@@ -513,10 +514,33 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { rewards, difficulty: D.ENCOUNTERS[level - 1] };
   }
   const threatFoe = enemy => { const A = window.RIFT_ADVENTURE; return A.FOES[enemy] && enemy < 3 ? A.FOES[enemy] : A.MIMIC; };
-  // An attack is the same fight as in a ruin: two keys, skills, gear, hearts and the item belt.
+  // An attack is the same fight as in a ruin: two keys, skills, gear and hearts.
   function fightAmbush() {
     const { enemy, level } = state.ambush, ring = window.RIFT_ADVENTURE.ringFor(threatFoe(enemy), level);
-    startCapture({ enemy: threats[enemy], rewards: ambushProfile(level).rewards, tInfo: ring, battle: adventure.fighter(ring.hp), arena: true });
+    const b = adventure.fighter(ring.hp);
+    for (const id of Object.keys(state.adv.primed || {})) b.useItem(id);      // readied on the cruise, spent when the fight ends
+    if (b.debuffUntil) b.debuffUntil += D.RING.ready;                          // its seconds start after the countdown
+    startCapture({ enemy: threats[enemy], rewards: ambushProfile(level).rewards, tInfo: ring, battle: b, arena: true });
+  }
+  // Quick items belong to the cruise: one row above the scan key, one on the card of an attack. No fight has them.
+  function paintBelt(box) {
+    if (!box || !D.COMBAT_ITEMS) return;
+    const { combatInv = {}, primed = {} } = state.adv || {};
+    const html = Object.values(D.COMBAT_ITEMS).map(it => {
+      const n = combatInv[it.id] || 0, on = !!primed[it.id];
+      return `<button class="belt-btn ${on ? 'primed' : ''}" data-belt="${it.id}" ${n > 0 || on ? '' : 'disabled'} title="${it.desc}"><b>${it.ico}</b><small>${on ? _t('已备好') : '×' + n}</small><span>${it.name}</span></button>`;
+    }).join('');
+    if (box._belt === html) return;
+    box._belt = html; box.innerHTML = html;
+    box.querySelectorAll('[data-belt]').forEach(btn => { btn.onclick = () => useBelt(btn.dataset.belt); });
+  }
+  function useBelt(id) {
+    if (mode === 'capture') return;
+    const attacked = mode === 'ambush' && !!state.ambush, res = adventure.useCombatItem(id, null, attacked);
+    if (res.fledSafe) return finishAmbush(_t('安全撤离，没有损失'));
+    toast(res.msg);
+    if (res.ok) { cue('make'); updateHUD(); }
+    paintBelt($('ambushBelt'));
   }
 
   function winAmbush(target, taps = 0) {
@@ -545,7 +569,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const bxpGain = Math.max(1, Math.round(pays.battle * rating.mult));
     state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp += xp;
-    if (state.adv) state.adv.bxp = (state.adv.bxp || 0) + bxpGain;
+    if (state.adv) { state.adv.bxp = (state.adv.bxp || 0) + bxpGain; state.adv.primed = {}; }
     const bt = state.bestTimes || (state.bestTimes = {});
     const foeKey = 'ambush_' + (target.enemy.name || 'foe') + '_' + lv;
     const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
@@ -587,8 +611,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div>战利品 2–9 份 · 品质高一级 · 连点再加<br>${odds}</div>
         <div style="color:${difficulty.color}">${adventure.hardness(ring)} · 生命 ${ring.hp} · 装备和技能都有效</div>
         <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 仅限收纳箱内的金币（最多 ${defeat.gold}）或 ${defeat.items} 份 I 到 III 级素材</div>
-        <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
+        <div class="exp-actions"><div class="combat-belt" id="ambushBelt"></div><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
+    paintBelt($('ambushBelt'));
     $('fight').onclick = () => {
       if (mode !== 'ambush' || event !== state.ambush) return;
       fightAmbush();
@@ -602,11 +627,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       finishAmbush(_t('已逃离 · ') + now.text);
     };
   }
-  // Where the attack keys and item belt were when a ring ended. A button that appears at the same height
+  // Where the attack keys were when a ring ended. A button that appears at the same height
   // waits two seconds, so leftover taps cannot press it. Buttons clear of them work at once.
   let ringZone = null;
   function noteRing() {
-    const boxes = ['triggerPad', 'rightPad', 'combatBelt'].map(id => $(id)?.getBoundingClientRect?.()).filter(r => r?.height);
+    const boxes = ['triggerPad', 'rightPad', 'eventQuit'].map(id => $(id)?.getBoundingClientRect?.()).filter(r => r?.height);
     if (boxes.length) ringZone = { top: Math.min(...boxes.map(r => r.top)), bottom: Math.max(...boxes.map(r => r.bottom)), until: Date.now() + 2000 };
   }
   function guardKeys(keys) {
@@ -2000,14 +2025,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const hpRing = $('enemyHpRing');
     if (hpRing) {
       const hpPct = Math.max(0, Math.min(100, b.hp * 100 / b.max));
-      hpRing.style?.setProperty?.('--hp', hpPct.toFixed(1));
-      hpRing.style?.setProperty?.('--hpc', hpPct > 50 ? '#ff6b4a' : hpPct > 25 ? '#ff9f43' : '#ff3358');
+      hpRing.style?.setProperty?.('--hp', hpPct.toFixed(2));
+      drainFoe(hpPct);
     }
     $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? boss.phases[phase - 1] : _t('遭遇战');
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
       buffsEl.innerHTML = (boss && phase > 1 ? `<span class="foe-icon-pill is-boss">🔥 ${boss.phases[phase - 1]}</span>` : '')
-        + [['guard', '🛡️', _t('挡')], ['parry', '⚔️', _t('弹')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
+        + [['parry', '⚔️', _t('弹')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
           .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em>${b[k] > 1 ? ' ' + b[k] : ''}</span>`).join('')
         + [['boost', '✨', _t('倍')], ['last', '💗', _t('保')]]
           .filter(([k]) => b[k]).map(([, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em></span>`).join('');
@@ -2053,66 +2078,50 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const step = 360 / all, gap = all > 1 ? 4 : .1;
     return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
   }
+  // Both bars at the sides of a battle ring. The shield part keeps its place, so a new shield never moves the health.
+  function paintVitals(b) {
+    const wrap = $('vitalBar')?.closest?.('.capture-wrap');
+    if (!wrap) return;
+    const was = b.shown || { lives: b.lives, guard: b.guard }, peak = b.guardPeak = Math.max(b.guardPeak || 0, b.guard);
+    const share = b.lives / b.maxLives, last = b.lives <= 1, low = b.lives > 0 && (last || share <= .34);
+    const guardNum = b.guard ? '🛡️' + b.guard : '', lifeNum = '♥' + b.lives;
+    wrap.querySelectorAll('.vital').forEach(el => {
+      el.style.setProperty('--life', share * 100 + '%');
+      el.style.setProperty('--guard', (peak ? b.guard / peak * 100 : 0) + '%');
+      el.style.setProperty('--cells', b.maxLives);
+      el.querySelector('.v-guard-num').textContent = guardNum;
+      el.querySelector('.v-life-num').textContent = lifeNum;
+      if (b.lives < was.lives || b.guard < was.guard) el.animate?.([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], 260);
+    });
+    wrap.classList.toggle('life-low', low);
+    wrap.classList.toggle('life-last', low && last);
+    $('vitalBar').setAttribute('aria-label', _t`护盾 ${b.guard}，生命 ${b.lives}/${b.maxLives}`);
+    b.shown = { lives: b.lives, guard: b.guard };
+  }
+  // The piece a hit takes off the foe stays yellow for a moment and then drains. Quick hits add up in one yellow piece.
+  function drainFoe(pct) {
+    const el = $('enemyGhost'), t = activeTarget, was = t.hpShown;
+    t.hpShown = pct;
+    if (!el?.animate || was === undefined || pct === was) return;
+    if (pct > was) { t.drain?.cancel(); return; }
+    const seen = t.drain?.playState === 'running' ? parseFloat(getComputedStyle(el).strokeDasharray) || was : was;
+    const from = Math.min(100, Math.max(seen, was, pct + 1.6));                 // a small hit on a big foe still shows
+    t.drain?.cancel();
+    t.drain = el.animate([{ strokeDasharray: from + ' 200' }, { strokeDasharray: from + ' 200', offset: .35, easing: 'ease-in' }, { strokeDasharray: pct + ' 200' }], 1000);
+  }
   function paintScore() {
     const t = activeTarget.tInfo, b = activeTarget.battle, lives = b ? b.lives : Math.ceil(capStab / 34);
     if (b) {
       if (activeTarget.arena) paintArena();
       else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
+      if (activeTarget.arena) return paintVitals(b);
       const { SKILLS, TRIGGERS, ELEMENTS } = window.RIFT_ADVENTURE;
       const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
       const icons = ids => ids.slice(0, 3).map(o => skillIco(o.id)).join('') + (ids.length > 3 ? '+' + (ids.length - 3) : '');
-      if (activeTarget.arena) {
-        const cardState = k => {
-          const trig = TRIGGERS[k.on];
-          return {
-            fired: k.ids.some(o => b.fired?.includes(o.id)),
-            ready: trig.charge ? (b.charge || 0) >= 85 : (k.count || 0) >= trig.need - 1
-          };
-        };
-        const wingCard = k => {
-          const { fired, ready } = cardState(k);
-          const trig = TRIGGERS[k.on];
-          const more = k.ids.length > 4;                                       // four places: the first icons, then how many are left
-          const label = k.ids.length > 1
-            ? `<span class="skill-quad">${k.ids.slice(0, more ? 3 : 4).map(o => `<i>${skillIco(o.id)}</i>`).join('')}${more ? `<i class="more">+${k.ids.length - 3}</i>` : ''}</span>`
-            : k.ids.length ? `<span class="skill-one"><i>${skillIco(k.ids[0].id)}</i><span>${SKILLS[k.ids[0].id].name}</span></span>` : '—';
-          const prog = trig.charge
-            ? `<i class="wing-bar"><i style="width:${Math.round(b.charge || 0)}%"></i></i>`
-            : Array.from({ length: trig.need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('');
-          return `<div class="skill-wing-card ${fired ? 'fired' : ''} ${ready ? 'ready' : ''}"><b>${label}</b><small>${trig.tag} <span class="wing-pips">${prog}</span></small></div>`;
-        };
-        const active = b.skills.slice(0, 4);
-        const slotHtml = idx => active[idx] ? wingCard(active[idx]) : '<div class="skill-wing-card empty"></div>';
-        const leftHtml = slotHtml(0) + slotHtml(2);
-        const rightHtml = slotHtml(1) + slotHtml(3);
-        $('capSkills').innerHTML = `<div class="skill-wing left">${leftHtml}</div><div class="skill-wing right">${rightHtml}</div>`;
-        for (let i = 0; i < 4; i++) {
-          const glow = $('wingGlow' + i);
-          if (!glow?.classList) continue;
-          const k = active[i];
-          const st = k ? cardState(k) : { fired: false, ready: false };
-          if (st.fired) {
-            glow.classList.remove('burst');
-            void glow.offsetWidth;
-            glow.classList.add('burst');
-            clearTimeout(glow._burstTimer);
-            glow._burstTimer = setTimeout(() => glow.classList?.remove?.('burst'), 500);
-          }
-          if (k?.active && (b[k.active.key] || 0) > 0) {
-            const rem = Math.min(1, b[k.active.key] / Math.max(1, k.active.peak));
-            glow.style?.setProperty?.('--act-lvl', (0.3 + 0.7 * rem).toFixed(2));
-            glow.classList.add('active');
-          } else {
-            if (k) k.active = null;
-            glow.classList.remove('active');
-          }
-        }
-      } else {
-        $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
-          + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
-          + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
-          + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
-      }
+      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+        + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
+        + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
+        + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
     } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits);
     const guard = b?.guard || 0;
     $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
@@ -2303,6 +2312,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
             <path id="capSweat" d="M196 22 Q199 28 196 31 Q193 28 196 22 Z" fill="#63d9ff" stroke="#366b8a" stroke-width="1" opacity="0"/></svg>`;
 
+    // The foe's health: a thick raised band around the numbers. What a hit takes off turns yellow first, then drains.
+    const foeRing = `
+          <svg class="enemy-hp-ring" id="enemyHpRing" viewBox="0 0 360 360" aria-hidden="true">
+            <defs>
+              <linearGradient id="hpRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".5" stop-color="#c88d4e"/><stop offset="1" stop-color="#6b4026"/></linearGradient>
+              <linearGradient id="hpRimIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4026"/><stop offset="1" stop-color="#ffdf9e"/></linearGradient>
+              <linearGradient id="hpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3a0"/><stop offset=".5" stop-color="#ff7d6b"/><stop offset="1" stop-color="#f4574f"/></linearGradient>
+            </defs>
+            <circle cx="180" cy="180" r="105" fill="none" stroke="#120a12" stroke-width="28"/>
+            <circle cx="180" cy="180" r="105" fill="none" stroke="#3a2430" stroke-width="20"/>
+            <g transform="rotate(-90 180 180)" fill="none">
+              <circle class="hp-ghost" id="enemyGhost" cx="180" cy="180" r="105" pathLength="100" stroke-width="20"/>
+              <circle class="hp-now" cx="180" cy="180" r="105" pathLength="100" stroke-width="20"/>
+              <circle class="hp-shade" cx="180" cy="180" r="97.5" pathLength="100" stroke-width="5"/>
+              <circle class="hp-gloss" cx="180" cy="180" r="110.5" pathLength="100" stroke-width="4"/>
+            </g>
+            <circle cx="180" cy="180" r="117" fill="none" stroke="url(#hpRim)" stroke-width="4"/>
+            <circle cx="180" cy="180" r="93" fill="none" stroke="url(#hpRimIn)" stroke-width="3"/>
+          </svg>`;
+    // One's own state, the same on both sides of the ring: silver shield on top, health below it.
+    const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"><i class="v-fill"></i></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b></div>`;
+
     captureStage().innerHTML = target.arena ? `
       <div class="capture-wrap arena" style="--rc:${t.color}">
         <div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene">
@@ -2323,13 +2354,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-vfx" id="arenaVfx"></div>
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
         </div>
-        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient><linearGradient id="wingFireL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff4bd" stop-opacity=".72"/><stop offset="58%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#ffe066" stop-opacity="0"/></linearGradient><linearGradient id="wingFireR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffe066" stop-opacity="0"/><stop offset="42%" stop-color="#ffcf54" stop-opacity=".32"/><stop offset="100%" stop-color="#fff4bd" stop-opacity=".72"/></linearGradient><linearGradient id="wingDivL" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#c8a06e" stop-opacity=".85"/><stop offset="70%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#8f6f52" stop-opacity="0"/></linearGradient><linearGradient id="wingDivR" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8f6f52" stop-opacity="0"/><stop offset="30%" stop-color="#b99364" stop-opacity=".65"/><stop offset="100%" stop-color="#c8a06e" stop-opacity=".85"/></linearGradient></defs><path d="M 0 4 Q 62 8 138 10 L 262 10 Q 338 8 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/><path id="wingGlow0" class="wing-quad" d="M 0 4 Q 62 8 138 10 L 140 104 L 0 104 Z" fill="url(#wingFireL)"/><path id="wingGlow1" class="wing-quad" d="M 262 10 Q 338 8 400 4 L 400 104 L 260 104 Z" fill="url(#wingFireR)"/><path id="wingGlow2" class="wing-quad" d="M 0 104 L 140 104 L 140 169 Q 75 168 0 176 Z" fill="url(#wingFireL)"/><path id="wingGlow3" class="wing-quad" d="M 260 104 L 400 104 L 400 176 Q 325 168 260 169 Z" fill="url(#wingFireR)"/><path d="M 0 4 Q 62 8 138 10 M 262 10 Q 338 8 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg><div class="skill-wings" id="capSkills"></div>
-          <div class="ring-stage" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div><div class="enemy-hp-ring" id="enemyHpRing" aria-hidden="true"></div>${face}
+        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 4 Q 62 8 138 10 L 262 10 Q 338 8 400 4 L 400 176 Q 310 166 200 168 Q 90 166 0 176 Z" fill="url(#wingGrad)"/><path d="M 0 4 Q 62 8 138 10 M 262 10 Q 338 8 400 4" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 176 Q 90 166 200 168 Q 310 166 400 176" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+          <div class="ring-stage" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
             <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
-        ${lines}
-        <div class="combat-belt" id="combatBelt"></div>
+        <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
+        ${target.event ? `<div class="combat-belt"><button class="belt-btn" id="eventQuit"><b>🏳️</b><span>${_t('放弃')}</span></button></div>` : ''}
         <div class="arena-keys"><button class="trigger-pad" id="triggerPad">${attackLabel(false)}</button><button class="trigger-pad" id="rightPad">${attackLabel(true)}</button></div>
       </div>
     ` : `
@@ -2346,34 +2377,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ringKey = null;
     paintRing(); paintPace(); paintScore();
     setFaceExpr(defaultFaceExpr());
-    function paintBelt() {
-      const belt = $('combatBelt');
-      if (!belt || !D.COMBAT_ITEMS) return;
-      const inv = state.adv?.combatInv || {};
-      belt.innerHTML = Object.values(D.COMBAT_ITEMS).map(it => {
-        const cnt = inv[it.id] || 0;
-        return `<button class="belt-btn" data-belt="${it.id}" ${cnt > 0 ? '' : 'disabled'} title="${it.desc}"><b>${it.ico}</b><span>${it.name}</span><small>×${cnt}</small></button>`;
-      }).join('');
-      belt.querySelectorAll('[data-belt]').forEach(btn => {
-        btn.onclick = () => {
-          if (!activeTarget?.battle || activeTarget.rush) return;
-          const res = adventure.useCombatItem?.(btn.dataset.belt, activeTarget.battle);
-          if (!res?.ok) { toast(res?.msg || _t('道具不足')); return; }
-          triggerArenaVfx(res.kind || 'buff');
-          showRingBanner(res.msg, res.kind === 'debuff' ? '#57d8dc' : '#9ef0aa');
-          paintBelt(); paintScore(); paintRing();
-          if (res.fledSafe && activeTarget.finish) {
-            toast(_t('安全撤离，未损失任何战利品！'));
-            activeTarget.finish(false, 'normal', activeTarget.taps || 0, true);
-          } else if (res.fledSafe) finishAmbush(_t('安全撤离，没有损失'));
-        };
-      });
-    }
     if (target.event) {                                                    // lent gear: no items of one's own, but a way out
-      $('combatBelt').innerHTML = `<button class="belt-btn" id="eventQuit"><b>🏳️</b><span>${_t('放弃')}</span></button>`;
       let sure = false;                                                      // a second tap, so a stray one costs no try
       $('eventQuit').onclick = () => { if (activeTarget !== target) return; if (sure) return target.finish(false); sure = true; $('eventQuit').querySelector('span').textContent = _t('再点一次'); };
-    } else if (target.arena) paintBelt();
+    }
     function bindKey(id, right) {
       const button = $(id), fire = () => {
         if (activeTarget === target && !document.hidden && mainMode === origin &&
@@ -5965,6 +5972,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!$('goldFull').hidden) paintGold();
     if ($('repTop')) $('repTop').textContent = `${state.rep}`;
     $('specialScans').hidden = state.exploreLv < 3;
+    paintBelt($('cruiseBelt'));
     for (const lv of [4, 5]) {
       const label = [_t('四'),_t('五')][lv - 4] + _t('级探索 · ') + D.getSpecialScanCost(lv) + _t(' 金币');
       if ($('scan' + lv).textContent !== label) $('scan' + lv).textContent = label;
