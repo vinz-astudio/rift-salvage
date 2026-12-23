@@ -11,7 +11,7 @@ function boot() {
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, get };
@@ -62,6 +62,42 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.vault = { mutant_rat: 500, pure_wagyu: 4 }; assert.match(g.needs('pure_wagyu', 5).block, /样本不够，需要 5 份/); assert(!tried('pure_wagyu', 5)); assert(tried('pure_wagyu', 1)); assert.equal(s.vault.pure_wagyu, 3);
   s.vault = { mutant_rat: 500, jerky_beef: 15 }; assert.deepEqual(J(g.needs('monster_loin', 5).parents), { jerky_beef: 15 }); assert(g.needs('monster_loin', 10).block);
   s.vault = { mutant_rat: 500, pure_wagyu: 6 }; s.farm = [{ id: 'blue_corn', end: 0 }]; g.open('pure_wagyu', 99); assert.equal(g.sheet().times, 5, 'an order picks no more batches than there are samples for'); assert.match(g.get('farmActions').innerHTML, /样本 ×5/, 'the picked row shows the whole price');
+}
+
+// Several empty plots in one go: every plot pays its own way, robots keep theirs, and the sheet says how many plots the warehouse can fill.
+{ const g = boot(), s = g.state, get = g.get, empty = () => ({ id: 'blue_corn', end: 0 }), busy = () => ({ id: 'blue_corn', end: now + 1e9, n: 1, ms: 1e9 }); g.mode('farm');
+  const html = () => get('farmActions').innerHTML, dead = id => new RegExp(`id="${id}"[^>]*disabled`).test(html()), pick = id => { get('farmTab-' + it(id).cat).onclick(); get('grow-' + id).onclick(); }, planted = id => s.farm.flatMap((p, i) => p.end && p.id === id ? [i] : []);
+  s.farmLv = 5; s.dishes = []; s.swaps.list = []; s.discoveredItems = ['rotten_beef', 'pure_wagyu', 'monster_loin'];
+  s.farm = [empty(), busy(), empty(), { ...empty(), auto: true, own: 'blue_corn' }, empty()]; s.vault = { mutant_rat: 25, pure_wagyu: 2 };
+  g.openPlot(2); assert.match(html(), /共 3 个/); assert(!/id="slots-4"/.test(html()), 'a plot of the robots is not offered');
+  get('slots-3').onclick(); pick('rotten_beef'); assert.match(html(), /播种|培养/); assert.match(html(), /3 槽 · [^<]*×18 ·/);
+  get('size-10').onclick(); assert.match(html(), /养料只够 2 槽/); assert(dead('slots-3') && !dead('slots-2')); assert.match(html(), /每槽 10 批/); assert.match(html(), /2 槽 · [^<]*×120 ·/);
+  get('size-5').onclick(); assert.match(html(), /3 槽 · [^<]*×90 ·/, 'the wish comes back when there is enough');
+  get('farmGo').onclick(); assert.deepEqual(planted('rotten_beef'), [0, 2, 4]); assert.equal(s.vault.mutant_rat, 10); assert(s.farm[3].auto && !s.farm[3].end);
+  for (const i of [0, 2, 4]) assert.equal(s.farm[i].end, s.farm[0].end, 'side by side, not one after another');
+  // Samples: two for three plots. A gold food has no other start.
+  s.farm = [empty(), empty(), empty()]; s.vault.mutant_rat = 90; g.openPlot(0); pick('pure_wagyu'); assert.match(html(), /样本只够 2 槽/); assert(dead('slots-3'));
+  get('slots-2').onclick(); assert.match(html(), /样本 ×2/, 'the picked row shows the price of all plots');
+  s.vault.pure_wagyu = 1; get('farmGo').onclick(); assert.deepEqual(planted('pure_wagyu'), [], 'nothing is planted when the warehouse has changed'); assert.match(html(), /样本 ×1/);
+  // Blue: the sample first, then starters of its kind, the way the plots are really planted.
+  s.vault = { mutant_rat: 90, monster_loin: 1, jerky_beef: 4 }; g.openPlot(0); pick('monster_loin'); assert.match(html(), /种源只够 2 槽/); get('slots-2').onclick(); get('farmGo').onclick();
+  assert.deepEqual(planted('monster_loin'), [0, 1]); assert.equal(s.vault.monster_loin, 0); assert.equal(s.vault.jerky_beef, 1);
+  // Repairing a plot may plant the empty ones too; the wire is paid once.
+  s.farm = [empty(), busy(), empty()]; s.vault = { mutant_rat: 9, scrap_wire: 5 }; g.openPlot(3); get('slots-3').onclick(); pick('rotten_beef'); get('farmGo').onclick();
+  assert.deepEqual(planted('rotten_beef'), [0, 2, 3]); assert.equal(s.vault.scrap_wire, 3);
+  s.farm = [empty(), busy()]; g.openPlot(0); assert(!html().includes('slots-'), 'one empty plot has nothing to choose');
+  // Eighteen plots: a key for the most there can be.
+  s.farmHalls = F.halls.length; s.farm = Array.from({ length: g.plots() }, empty); s.vault = { mutant_rat: 12 }; g.openPlot(5); pick('rotten_beef'); assert.match(html(), /最多 12</); get('slots-12').offsetLeft = 0; get('slotsMost').onclick(); get('farmGo').onclick();
+  assert.equal(planted('rotten_beef').length, 12); assert.equal(s.vault.mutant_rat, 0); assert(planted('rotten_beef').includes(5));
+}
+
+// The basket collects every ripe plot and machine, and nothing else.
+{ const g = boot(), s = g.state, get = g.get; s.farmHalls = 1; s.farm = [{ id: 'blue_corn', end: now - 1, n: 6, ms: 1 }, { id: 'blue_corn', end: now + 1e6, n: 6, ms: 1e6 }, { id: 'rotten_beef', end: now - 1, n: 5, ms: 1, auto: true, own: 'rotten_beef' }, { id: 'blue_corn', end: 0 }];
+  s.makers = [{ id: 'pure_wagyu', end: now - 1, n: 2, ms: 1 }, { id: 'pure_wagyu', end: now + 1e6, n: 2, ms: 1e6 }]; s.vault = {}; s.farmOrder = { need: { blue_corn: 4 }, got: {} };
+  g.mode('farm'); assert.equal(get('collectBadge').textContent, 3); assert(!get('farmCollect').disabled);
+  get('farmCollect').onclick(); assert.deepEqual(J(s.vault), { blue_corn: 6, rotten_beef: 5, pure_wagyu: 2 }); assert.equal(s.farmOrder.got.blue_corn, 4, 'the order gets its share');
+  assert.deepEqual(s.farm.map(p => p.end > 0), [false, true, false, false]); assert(s.farm[2].auto && s.farm[2].own); assert.deepEqual(s.makers.map(m => m.end > 0), [false, true]);
+  assert(get('farmCollect').disabled && get('collectBadge').hidden); get('farmCollect').onclick(); assert.equal(s.vault.blue_corn, 6, 'a second tap gives nothing');
 }
 
 // The diner's order can be sorted by what is missing most, by dish and by rarity.
