@@ -9,22 +9,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'shore', name: _t('废水滩'), ground: ['#7fb6ad', '#76ada5'], props: [8, 9, 1, 7], foes: [5, 6], cat: 'sea' },
     { id: 'city', name: _t('废城'), ground: ['#a79c98', '#9e938f'], props: [10, 11, 8, 3], foes: [2, 7], cat: 'junk' }
   ];
-  // icon: [sheet, cell]. speed, arc and hits bend the ring, so every beast plays differently.
+  // icon: [sheet, cell]. speed and arc bend the ring, tough scales the life, so every beast plays differently.
   const FOES = [
-    { name: _t('裂齿兽'), icon: ['foes', 0], cat: 'meat', speed: 1.05, arc: 1, hits: 0 },
-    { name: _t('噬粮蜂群'), icon: ['foes', 1], cat: 'plant', speed: 1.12, arc: 1.15, hits: 0 },
-    { name: _t('荒原劫匪'), icon: ['foes', 2], cat: 'junk', speed: 1.1, arc: .92, hits: 0, gold: 25 },
-    { name: _t('沙涡虫'), icon: ['advfoes', 3], cat: 'meat', speed: .85, arc: .88, hits: 0 },
-    { name: _t('泡泡沼蛙'), icon: ['advfoes', 0], cat: 'plant', speed: .9, arc: 1.1, hits: 1 },
-    { name: _t('铁钳罐蟹'), icon: ['advfoes', 1], cat: 'sea', speed: .8, arc: .95, hits: 1 },
-    { name: _t('电光鳗'), icon: ['advfoes', 2], cat: 'sea', speed: 1.15, arc: 1.05, hits: -1 },
-    { name: _t('废铁傀儡'), icon: ['advfoes', 4], cat: 'junk', speed: .7, arc: .85, hits: 2 }
+    { name: _t('裂齿兽'), icon: ['foes', 0], cat: 'meat', speed: 1.05, arc: 1, tough: 1 },
+    { name: _t('噬粮蜂群'), icon: ['foes', 1], cat: 'plant', speed: 1.12, arc: 1.15, tough: .85 },
+    { name: _t('荒原劫匪'), icon: ['foes', 2], cat: 'junk', speed: 1.1, arc: .92, tough: 1, gold: 25 },
+    { name: _t('沙涡虫'), icon: ['advfoes', 3], cat: 'meat', speed: .85, arc: .88, tough: 1 },
+    { name: _t('泡泡沼蛙'), icon: ['advfoes', 0], cat: 'plant', speed: .9, arc: 1.1, tough: 1.15 },
+    { name: _t('铁钳罐蟹'), icon: ['advfoes', 1], cat: 'sea', speed: .8, arc: .95, tough: 1.2 },
+    { name: _t('电光鳗'), icon: ['advfoes', 2], cat: 'sea', speed: 1.15, arc: 1.05, tough: .8 },
+    { name: _t('废铁傀儡'), icon: ['advfoes', 4], cat: 'junk', speed: .7, arc: .85, tough: 1.35 }
   ];
+  const MIMIC = { name: _t('裂隙宝箱怪'), icon: ['foes', 3], cat: 'junk', speed: 1, arc: .9, tough: 1.2 };   // only out of a chest
   const RULES = { sight: 2, beastSight: 4, ring: 25, beast: .045, junk: .025, ruin: .005, junkDays: 3, lose: .3,
     // Stamina is a bar of 100 that fills by the real clock, also while the game is closed.
-    stamina: 100, cost: { walk: .4, fight: 12, junk: 6, ruin: 10 },
+    stamina: 100, cost: { walk: .4, fight: 8, junk: 6, ruin: 7 },
     slowMin: 480, homeMin: 60,                                             // minutes from empty to full: on the road, in the diner
-    bag: 5, heal: 20, healStar: 8, hp: 18 };
+    bag: 5, heal: 20, healStar: 8 };
   // minutes to full, minutes until it can be pitched again, boxes sent from the diner per day, price of this level
   const CAMPS = [
     { rest: 60, wait: 60, boxes: 2, cost: 0 }, { rest: 45, wait: 45, boxes: 3, cost: 4000 }, { rest: 30, wait: 30, boxes: 4, cost: 12000 },
@@ -177,12 +178,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return a;
   }
   const pointsLeft = a => combatLevelInfo(a.bxp || 0).earned + (a.free || 0) - spentOn(a.tree);
-  function rateBattle({ elapsedSec = 999, maxCombo = 0, hits = 10, boss = false, level = 1, misses = 0, par = 1 } = {}) {
-    const parSec = boss ? (70 + level * 15) * par : (10 + Math.max(1, hits) * 1.6);
-    const speedScore = elapsedSec <= parSec * 0.72 ? 55 : elapsedSec <= parSec ? 44 : elapsedSec <= parSec * 1.35 ? 30 : 16;
-    const targetCombo = boss ? 25 : Math.max(4, Math.round(Math.max(1, hits) * 0.75));
+  // par: seconds for a good time. hits: presses that landed; the combo is measured against them, so a strong build that needs
+  // few presses is not marked down for a short combo. A slip weighs less in a boss fight, which has many more presses.
+  function rateBattle({ elapsedSec = 999, maxCombo = 0, hits = 10, boss = false, level = 1, misses = 0, par = 0 } = {}) {
+    const parSec = boss ? (60 + level * 25) * (par || 1) : par || (10 + Math.max(1, hits) * 1.6);
+    const speedScore = elapsedSec <= parSec * 0.72 ? 55 : elapsedSec <= parSec ? 42 : elapsedSec <= parSec * 1.35 ? 30 : 16;
+    const targetCombo = boss ? 25 : Math.max(2, Math.min(25, Math.round(Math.max(1, hits) * 0.9)));
     const comboScore = Math.min(45, Math.round((Math.min(maxCombo, targetCombo) / targetCombo) * 45));
-    const score = Math.max(0, Math.min(100, speedScore + comboScore - (misses || 0) * 8));
+    const score = Math.max(0, Math.min(100, speedScore + comboScore - (misses || 0) * (boss ? 2 : 6)));
     if (score >= 88) return { grade: 'SS', score, mult: 1.8, gearDrops: 2, minTier: Math.min(5, Math.max(3, (level || 1) + 1)), note: _t('必掉高阶随机词条装备') };
     if (score >= 72) return { grade: 'S', score, mult: 1.4, gearDrops: 1, minTier: 1, note: _t('掉落随机词条装备') };
     if (score >= 55) return { grade: 'A', score, mult: 1.0, gearDrops: 0, minTier: 0, note: _t('常规全额战利品') };
@@ -203,10 +206,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
   // picked: the skill slots, { on, ids: [{ id, rank }] }; { id, on, rank } is a slot with one skill.
-  function battle(hits, picked, gear = {}, equip, equipBag = []) {
+  function battle(life, picked, gear = {}, equip, equipBag = []) {
     const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
     const b = {
-      max: hits * RULES.hp, hp: hits * RULES.hp, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
+      max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
       vuln: 0, sureCrit: 0, parry: 0, parryDmg: 25, fever: 0, lock: 0, altLastRight: null,
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, stats, rng: Math.random,
@@ -258,6 +261,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           else b.lives--;
         } else {
           const step = b.fever ? 2 : 1;
+          b.hits++;
           b.combo += step;
           b.maxCombo = Math.max(b.maxCombo, b.combo);
           if (zone === 'purple') { if (right) b.comboR += step; else b.comboL += step; }
@@ -315,29 +319,39 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return b;
   }
 
+  // One ring and one life for a foe of a level, wherever it is met.
+  function ringFor(foe, level) {
+    const base = global.RIFT_DATA.ENCOUNTERS[level - 1];
+    return { ...base, hp: Math.round(base.hp * foe.tough / 10) * 10, par: base.par * foe.tough, speed: base.speed * foe.speed, arcDeg: base.arcDeg * foe.arc };
+  }
+  // What an ordinary win pays, for a beast on the map, a ruin and an attack on a cruise alike.
+  const FIGHT_LOOT = 4, fightXp = lv => ({ explore: 10 + lv * 2, battle: 8 + lv * 5 });
   const EVENTS = ['search', 'fish', 'gather', 'pickLock', 'duel'];
   // Bosses, weakest first; winning against one opens the next. Records are kept under key + '_' + level.
   // Ring: speed, arc (less step in each phase, more accel). tide: the pointer swells and slackens.
   // turns: does the pointer turn round after this hit. gap: degrees to the next arc, [least, most].
   // Loot: count items, own of them from cat, rolled up levels higher. gear: lowest tier with S, extra tiers with SS.
   const BOSSES = [
-    { key: 'boss', name: _t('熔炉巨像'), icon: ['advfoes', 4], cat: 'junk', gold: 80, note: _t('三阶段 · 约 2–4 分钟'), loot: _t('杂物 · 随机词条装备'),
-      hp: 1, guard: 3, cost: 12, speed: 1.8, arc: 68, step: 6, accel: .14, tide: 0, color: '#ffaf52',
+    { key: 'boss', name: _t('熔炉巨像'), icon: ['advfoes', 4], cat: 'junk', gold: 300, note: _t('三阶段 · 约 1–2 分钟'), loot: _t('杂物 · 随机词条装备'),
+      hp: 1, guard: 3, cost: 20, speed: 1.8, arc: 68, step: 6, accel: .14, tide: 0, color: '#ffaf52',
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
-      count: 5, own: 1, up: 0, gear: [1, 0], xp: 1,
+      count: 18, own: 7, up: 0, gear: [1, 0], xp: 1,
       phases: [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')], shouts: ['', _t('🔥 二阶 · 过热！'), _t('⚡ 三阶 · 狂暴！')] },
-    { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', gold: 140, note: _t('指针忽快忽慢 · 约 3–4 分钟'), loot: _t('水产为主 · 蓝色起的装备'),
-      hp: 1.2, guard: 2, cost: 16, speed: 1.95, arc: 64, step: 6, accel: .14, tide: .18, color: '#5fd0c6',
+    { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', gold: 420, note: _t('指针忽快忽慢 · 约 1–3 分钟'), loot: _t('水产为主 · 蓝色起的装备'),
+      hp: 1.2, guard: 2, cost: 25, speed: 1.95, arc: 64, step: 6, accel: .14, tide: .18, color: '#5fd0c6',
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
-      count: 7, own: 3, up: 1, gear: [2, 0], xp: 1.4,
+      count: 21, own: 9, up: 1, gear: [2, 0], xp: 1.4,
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
-    { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', gold: 220, note: _t('短、短、长节拍 · 约 3–4 分钟'), loot: _t('菌植为主 · 金色起的装备'),
-      hp: 1.4, guard: 1, cost: 20, speed: 2.1, arc: 58, step: 5, accel: .15, tide: 0, color: '#d58bff',
+    { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', gold: 600, note: _t('短、短、长节拍 · 约 1–3 分钟'), loot: _t('菌植为主 · 金色起的装备'),
+      hp: 1.4, guard: 1, cost: 30, speed: 2.1, arc: 58, step: 5, accel: .15, tide: 0, color: '#d58bff',
       turns: (phase, hits) => hits % 3 === 0, gap: hits => hits % 3 ? [80, 96] : [168, 200],
-      count: 9, own: 4, up: 2, gear: [3, 1], xp: 1.8,
+      count: 24, own: 11, up: 2, gear: [3, 1], xp: 1.8,
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] }
   ];
-  const bossHealth = (level, boss = BOSSES[0]) => Math.round((8100 + (level - 1) * 1350) * boss.hp);
+  const bossHealth = (level, boss = BOSSES[0]) => Math.round((7200 + (level - 1) * 3000) * boss.hp);
+  // A boss takes minutes, so its experience is that of as many ordinary fights. A lost one still pays for the damage done: half of that share.
+  const bossGold = (level, boss) => boss.gold * (level + 1), bossXp = (level, boss) => ({ explore: (60 + level * 20) * boss.xp, battle: (80 + level * 30) * boss.xp });
+  const BOSS_SOLACE = .5;
   function rollRoute() {
     const total = 3 + Math.floor(Math.random() * 3), events = [];
     while (events.length < total) {
@@ -495,7 +509,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!blocks(it)) { close(); return; }
       if (it.kind === 'beast') {
         const foe = FOES[it.foe], t = ringFor(foe, level), risk = Math.ceil(lightLoot().length * RULES.lose);
-        show({ icon: api.icon(foe.icon), title: foe.name + ' · Lv.' + level, text: _t`${land.name} · 生命 ${t.hits * RULES.hp}，失误 3 次落败 · 体力 −${RULES.cost.fight}<br>打赢得到${CATS[foe.cat]}等素材 1 至 3 份<br>` + (risk ? _t`打输会丢掉约 ${risk} 份收获，退后一格` : _t('打输会退后一格')), keys: [[_t('战斗'), () => fight(x, y, foe, level, t)], [_t('绕开'), close]] });
+        show({ icon: api.icon(foe.icon), title: foe.name + ' · Lv.' + level, text: _t`${land.name} · 生命 ${t.hp} · 体力 −${RULES.cost.fight}<br>打赢得到${CATS[foe.cat]}等素材<br>` + (risk ? _t`打输会丢掉约 ${risk} 份收获，退后一格` : _t('打输会退后一格')), keys: [[_t('战斗'), () => fight(x, y, foe, level, t)], [_t('绕开'), close]] });
       } else if (it.kind === 'junk') show({ icon: api.icon(['advfoes', 6]), title: _t('垃圾堆 · Lv.') + level, text: _t('翻一翻，可能有器物和调味料。几天后会再堆起来。体力 −') + RULES.cost.junk, keys: [[_t('搜索'), () => searchJunk(x, y, level)], [_t('离开'), close]] });
       else show({ icon: api.icon(['advfoes', 5]), title: _t('次元遗迹 · Lv.') + level, text: _t('只能搜索一次。可能有传说菜谱、家具、金币或稀有素材。体力 −') + RULES.cost.ruin, keys: [[_t('搜索'), () => searchRuin(x, y, level)], [_t('离开'), close]] });
     }
@@ -513,7 +527,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function take(ids) {
       const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
       for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
-      return sorted.map(id => `<span style="color:${D.TIERS[D.ITEMS[id].tier].color}">● ${D.TIERS[D.ITEMS[id].tier].name} · ${D.ITEMS[id].name}</span>`).join('<br>');
+      const mark = (id, text) => `<span style="color:${D.TIERS[D.ITEMS[id].tier].color}">● ${D.TIERS[D.ITEMS[id].tier].name} · ${text}</span>`;
+      if (sorted.length <= 10) return sorted.map(id => mark(id, D.ITEMS[id].name)).join('<br>');
+      // A boss drops dozens: one line per quality.
+      const byTier = {};
+      for (const id of sorted) { const t = byTier[D.ITEMS[id].tier] ||= {}; t[id] = (t[id] || 0) + 1; }
+      return Object.keys(byTier).sort((a, b) => b - a).map(t => mark(Object.keys(byTier[t])[0], Object.entries(byTier[t]).map(([id, n]) => D.ITEMS[id].name + (n > 1 ? ' ×' + n : '')).join(_t('、')))).join('<br>');
     }
     function finishCell(x, y) {
       const done = adv().done, day = dayOf();
@@ -542,10 +561,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     // ---- battle, on the same ring as everywhere else
-    function ringFor(foe, level) {
-      const base = D.ENCOUNTERS[level - 1];
-      return { ...base, hits: Math.max(2, base.hits + foe.hits), speed: base.speed * foe.speed, arcDeg: base.arcDeg * foe.arc };
-    }
+    // How hard, 1 to 10, on one scale for everything played on a ring.
+    const hardness = ring => _t`难度 ${D.grade(D.windowMs(ring))}/10`;
+    const bossRing = boss => ({ arcDeg: boss.arc, speed: boss.speed * (1 + boss.tide) });
+    // The player's side of a fight: skills, gear and hearts are the same in the hub, on the map and on a cruise.
+    const fighter = life => battle(life, loadout(), api.gear?.(), api.state().equip || adv().equip, adv().equipBag);
     const slots = () => slotsAt(combatLevelInfo(adv().bxp || 0).lv);
     const hasTool = id => !!SKILLS[id] && (!D.UTENSILS.some(u => u.id === id) || api.state().unlockedUtensils.includes(id));
     const rankOf = id => adv().tree?.[id] || 0;
@@ -578,11 +598,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (fighting) return;
       const boss = BOSSES.includes(foe) && foe, cost = boss ? boss.cost : RULES.cost.fight;
       if (tired(cost)) return;
-      const mine = adv(), b = battle(tInfo.hits, loadout(), api.gear?.(), api.state().equip || mine.equip, mine.equipBag);
-      if (boss) {
-        b.max = b.hp = bossHealth(level, boss);
-        b.guard += boss.guard;
-      }
+      const mine = adv(), b = fighter(boss ? bossHealth(level, boss) : tInfo.hp);
+      if (boss) b.guard += boss.guard;
       const startedAt = Date.now(), foeKey = (boss ? boss.key + '_' : 'foe_' + foe.name + '_') + level;
       api.met?.(boss ? boss.key : foe.icon.join(''));
       const target = { enemy: { name: foe.name, icon: api.icon(foe.icon) }, tInfo, battle: b, boss, arena: direct };
@@ -602,13 +619,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const next = boss && BOSSES[BOSSES.indexOf(boss) + 1], opened = next && !bossOpen(next) ? next : null;
           const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
           if (isNewRecord) bt[foeKey] = elapsedSec;
-          const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: tInfo.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.hp : 1 });
-          const baseCount = boss ? boss.count : 2, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
+          const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.hp : tInfo.par });
+          const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
           const text = take(Array.from({ length: count }, (_, i) => roll(level + (boss ? boss.up : 0), i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
-          const gold = foe.gold ? Math.round(foe.gold * level * rating.mult) : 0;
+          const gold = foe.gold ? Math.round((boss ? bossGold(level, boss) : foe.gold * level) * rating.mult) : 0;
           const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
-          const baseBxp = boss ? (18 + level * 8) * boss.xp : (8 + level * 5);
+          const baseBxp = boss ? bossXp(level, boss).battle : fightXp(level).battle;
           const bxpGain = Math.max(1, Math.round(baseBxp * rating.mult));
           trip.bxp = (trip.bxp || 0) + bxpGain;
           const gained = pointsLeft(trip) - before;
@@ -631,7 +648,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉落装备，SS 必掉高阶装备')}</small></div>`;
             }
           }
-          trip.gold += gold; api.xp(Math.max(2, Math.round((6 + level * 2) * rating.mult)));
+          trip.gold += gold; api.xp(Math.max(2, Math.round((boss ? bossXp(level, boss) : fightXp(level)).explore * rating.mult)));
           if (!direct) finishCell(x, y);
           cue('loot');
           const timeHtml = `<div class="battle-time">⏱️ ${_t('用时')} <b>${elapsedSec.toFixed(1)}s</b>${isNewRecord ? ' <span class="new-record">✨ NEW RECORD</span>' : ''}</div>`;
@@ -639,7 +656,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const rateHtml = `<div class="rating-badge grade-${rating.grade}">${_t`评级 ${rating.grade} · 最高连击 ×${b.maxCombo || 0} · 奖励 ${multPct}%`}</div>`;
           const result = {
             outcome: 'win',
-            title: _t('打赢了！') + (pace === 'fast' ? _t(' · 极速') : ''),
+            title: _t('打赢了！'),
             text: timeHtml + rateHtml + gearDropHtml + (fired.length ? '⚡ ' + fired.slice(0, 3).map(id => SKILLS[id].name).join(' + ') + (fired.length > 3 ? ' …' : '') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + _t`<br>战斗经验 +${bxpGain}` + (gained > 0 ? _t`<br>🎉 战斗等级升至 Lv.${combatLv} · 技能点 +${gained}` : '') + (slotsAt(combatLv) > hadSlots ? _t`<br>🔓 技能卡槽增加到 ${slotsAt(combatLv)} 格` : ''),
             keys: [[_t('继续'), close]]
           };
@@ -655,12 +672,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (let n = Math.ceil(light.length * RULES.lose); n > 0; n--) { const id = light.splice(Math.floor(Math.random() * light.length), 1)[0]; lost[id] = (lost[id] || 0) + 1; if (!--trip.loot[id]) delete trip.loot[id]; }
         const a = adv(), back = !direct && a.prev && !blocks(thingAt(a.prev.x, a.prev.y)) && Math.abs(a.prev.x - a.x) + Math.abs(a.prev.y - a.y) === 1 ? a.prev : null;
         if (back) { stamina(); a.x = back.x; a.y = back.y; }
+        const names = Object.entries(lost).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
+        let solace = '';
+        if (boss) {
+          const share = Math.max(0, 1 - b.hp / b.max), part = share * BOSS_SOLACE, pays = bossXp(level, boss);
+          const gold = Math.round(bossGold(level, boss) * part), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
+          trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
+          storeAll();
+          solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}`;
+        }
         // A lost fight ends the route. What is left goes home now, there is no other key for it.
         const rest = direct && !boss && lootCount() > 0;
         if (direct && !boss) { delete trip.route; storeAll(); }
         api.save(); cue('miss');
-        const names = Object.entries(lost).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
-        show({ outcome: 'lose', title: _t('打输了'), text: (names ? _t('丢掉了：') + names : _t('没有东西可丢')) + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), close]] });
+        show({ outcome: 'lose', title: _t('打输了'), text: (names ? _t('丢掉了：') + names : boss ? '' : _t('没有东西可丢')) + solace + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), close]] });
       });
       if (!started) return;
       spend(cost); api.save();
@@ -833,13 +858,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // ---- panels
     const jobs = {
-      search: { name: _t('废墟搜索'), action: _t('翻找'), icon: api.icon(['advfoes', 5]), hits: 2, speed: 1.3, arcDeg: 122, color: '#f5c667', cost: RULES.cost.junk },
-      pickLock: { name: _t('撬锁'), action: _t('拨动锁芯'), icon: api.icon(['advfoes', 6]), hits: 3, speed: 1.45, arcDeg: 82, color: '#f6a747', cost: RULES.cost.ruin },
-      gather: { name: _t('采集'), action: _t('采集'), icon: '<span class="game-sprite prop" style="--pos:0 50%"></span>', hits: 1, speed: 1.25, arcDeg: 134, color: '#69cf88', cost: RULES.cost.junk },
-      fish: { name: _t('垂钓'), action: _t('收线'), icon: api.icon(['advfoes', 2]), hits: 2, speed: 1.65, arcDeg: 106, color: '#54cadd', cost: RULES.cost.junk }
+      search: { name: _t('废墟搜索'), action: _t('翻找'), icon: api.icon(['advfoes', 5]), color: '#f5c667', cats: ['junk', 'season'], wire: true, quick: 'broken_glass' },
+      pickLock: { name: _t('撬锁'), action: _t('拨动锁芯'), icon: api.icon(['advfoes', 6]), color: '#f6a747', cats: ['junk', 'season', 'plant', 'meat'], quick: 'broken_glass' },
+      gather: { name: _t('采集'), action: _t('采集'), icon: '<span class="game-sprite prop" style="--pos:0 50%"></span>', color: '#69cf88', cats: ['plant'], wire: true, quick: 'blue_corn' },
+      fish: { name: _t('垂钓'), action: _t('收线'), icon: api.icon(['advfoes', 2]), color: '#54cadd', cats: ['sea'], quick: 'neon_eel' }
     };
+    const jobAt = (id, lv) => ({ ...jobs[id], ...D.jobRing(id, lv) });
+    // The level of the rift that led here, else the explore level.
+    const routeLevel = () => adv().route?.level || api.state().exploreLv;
     function startJob(id) {
-      const job = jobs[id], mine = adv();
+      const level = routeLevel(), job = jobAt(id, level), mine = adv();
       if (!direct || fighting || card || tired(job.cost)) return;
       const started = api.fight({ job, tInfo: job }, (won, pace, fired, taps) => {
         fighting = false;
@@ -849,9 +877,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return;
         }
         spend(job.cost);
-        const ids = id === 'search' ? ['scrap_wire', roll(1, ['junk','season'])] : id === 'gather' ? ['scrap_wire', roll(1, ['plant'])] :
-          id === 'fish' ? [roll(1, ['sea'])] : [roll(1, ['junk','season']), roll(1, ['plant','meat'])];
-        if (pace === 'fast') ids.push(id === 'fish' ? 'neon_eel' : id === 'gather' ? 'blue_corn' : 'broken_glass');
+        // A lock is a small chest: its first find is rolled one level up.
+        const ids = Array.from({ length: job.items }, (_, i) => job.wire && !i ? 'scrap_wire' : roll(Math.min(5, level + (id === 'pickLock' && !i ? 1 : 0)), job.cats));
+        if (pace === 'fast') ids.push(job.quick);
+        api.xp(job.xp + level);
         const extra = tapLoot(ids, taps); ids.push(...extra);
         cue('loot');
         completeEvent({ settle: true, title: job.name, text: take(ids) + (extra.length ? '<br>' + _t`连点奖励 +${extra.length}` : '') });
@@ -890,19 +919,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function reveal() {
       const r = adv().route;
       if (!r || fighting) return;
-      const id = r.events[r.index], enemy = FOES[(r.foe + r.index) % FOES.length], job = jobs[id];
-      const level = api.state().exploreLv;
+      const id = r.events[r.index], enemy = FOES[(r.foe + r.index) % FOES.length], level = routeLevel(), job = jobs[id] && jobAt(id, level), ring = job || ringFor(enemy, level);
       api.met?.('site-' + id); if (!job) api.met?.(enemy.icon.join('')); api.save();
       const play = () => {
         if (adv().route !== r || fighting) return;
         close();
         if (job) startJob(id);
-        else fight(null, null, enemy, level, ringFor(enemy, level));
+        else fight(null, null, enemy, level, ring);
       };
       show({ icon: job ? job.icon : api.icon(enemy.icon),
         title: (r.index + 1) + ' / ' + r.events.length + ' · ' + (job ? job.name : enemy.name),
-        text: (job ? _t('简易环 · 命中后连点抢收') : _t('遭遇战 · 左右都能打，同侧有加成')) +
-          '<br>⚡ −' + (job ? job.cost : RULES.cost.fight),
+        text: (job ? _t`按中 ${job.hits} 次 · 完成后连点抢收` : _t('遭遇战 · 左右都能打，同侧有加成')) +
+          '<br>' + 'Lv.' + level + ' · ' + hardness(ring) + '　⚡ −' + (job ? job.cost : RULES.cost.fight),
         keys: [[job ? job.action : _t('迎战'), play], [_t('收队'), retire]] });
     }
     const bossOpen = boss => { const i = BOSSES.indexOf(boss); return !i || Object.keys(api.state().bestTimes || {}).some(k => k.startsWith(BOSSES[i - 1].key + '_')); };
@@ -919,7 +947,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('raid').classList.toggle('locked', !open);
       $('raidArt').innerHTML = api.icon(boss.icon);
       $('raidName').textContent = boss.name; $('raidNote').textContent = boss.note; $('raidLoot').textContent = '🎁 ' + boss.loot;
-      $('raidCost').textContent = '♥ ' + bossHealth(level, boss) + '   ⚡ −' + boss.cost;
+      $('raidCost').textContent = hardness(bossRing(boss)) + '   ♥ ' + bossHealth(level, boss) + '   ⚡ −' + boss.cost;
       $('raidGo').textContent = open ? _t('挑战') : _t`先打赢「${BOSSES[BOSSES.indexOf(boss) - 1].name}」`;
     }
     function missionInfo(clockOnly = false) {
@@ -933,16 +961,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('missions').hidden = fighting;
       $('missions').inert = !!card;
     }
-    function startRuinRoute() {
+    // level: that of the rift the ruin was found through. A route under way keeps its own.
+    function startRuinRoute(level = api.state().exploreLv) {
       if (fighting || card) return;
-      if (!adv().route) { adv().route = rollRoute(); api.save(); }
+      if (!adv().route) { adv().route = { ...rollRoute(), level }; api.save(); }
       reveal();
     }
     $('raid').onclick = () => {
       if (!direct || fighting || card) return;
       const boss = picked();
       if (!bossOpen(boss)) return toast(_t`先打赢「${BOSSES[BOSSES.indexOf(boss) - 1].name}」`);
-      fight(null, null, boss, api.state().exploreLv, { ...D.TIERS[1], hits: 4, speed: boss.speed, arcDeg: boss.arc, color: boss.color });
+      fight(null, null, boss, api.state().exploreLv, { name: boss.name, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 });
     };
     $('expedition').onclick = () => {
       if (!direct || fighting || card) return;
@@ -1289,7 +1318,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // What a ruin can hold, for the codex.
     const sites = () => [
-      ...[['search', _t('翻找废墟，得到废电线和一件杂物或调味料。')], ['pickLock', _t('拨动三段锁芯，得到两份素材。')], ['gather', _t('采集野外的菌植，也会捡到废电线。')], ['fish', _t('在水潭收线两次，钓起水产。')]].map(([id, text]) => ({ id, name: jobs[id].name, icon: jobs[id].icon, text })),
+      ...[['search', _t('翻找废墟，得到废电线和一件杂物或调味料。')], ['pickLock', _t('拨动四段锁芯，得到三份素材，第一份高一级。')], ['gather', _t('采集野外的菌植，也会捡到废电线。')], ['fish', _t('在水潭收线三次，钓起水产。')]].map(([id, text]) => ({ id, name: jobs[id].name, icon: jobs[id].icon, text })),
       { id: 'duel', name: _t('遭遇战'), icon: api.icon(['advfoes', 4]), text: _t('遗迹里的生物挡住去路，击退它继续前进。') }];
 
     // ---- hands
@@ -1337,7 +1366,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, busy: () => fighting,
+      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, fighter, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
@@ -1380,9 +1409,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!r || !Array.isArray(r.events) || r.events.length < 3 || r.events.length > 5 ||
         !r.events.every(e => EVENTS.includes(e)) || !Number.isInteger(r.index) || r.index < 0 || r.index >= r.events.length ||
         !Number.isInteger(r.foe) || !FOES[r.foe]) delete n.route;
+    else if (!(Number.isInteger(r.level) && r.level >= 1 && r.level <= 5)) delete r.level;
     n.sent = { ...base.sent, ...(obj(n.sent) ? n.sent : {}) };
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, FOES, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, bossHealth, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, bossHealth, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

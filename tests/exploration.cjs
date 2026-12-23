@@ -24,10 +24,11 @@ function boot() {
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
       grabSampleRgba = () => new Uint8ClampedArray(4096);
       globalThis.setPointer=a=>{capAngle=a;capTargetDeg=350;paintRing()}; globalThis.game = { state, D, silhouetteHtml, stableSignal, sceneCategory, scanOdds, previewTest(feat){mainMode="ar";readSignal=()=>({live:true,feat});refreshPreview();readSignal=()=>{throw Error("resampled")}}, pickTierFromExplore, generateMerchantOffer, renderExploreLicense,
-        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, fieldRecipes, useGoods, openMerchant, captureSpan, get merchant(){return activeMerchant}, get guard(){return capGuard}, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
+        startCapture, runScan, restoreExploration, supplies, ambushProfile, addLoot, renderBag, fieldRecipes, useGoods, openMerchant, captureSpan, get merchant(){return activeMerchant}, redraw:id=>id==='bagFilter'?renderBag():renderLab(), step:x=>{lab.phase='step';Object.assign(lab.stepDraft,x);renderLab()}, setBox:(...a)=>{state.boxes[0]=a.map(([id,count],i)=>({uid:900+i,id,count,x:i,y:0,shape:[[0,0]]}))}, inBox:id=>state.boxes[0].filter(x=>x.id===id).reduce((n,x)=>n+x.count,0), get target(){return activeTarget},
         pressCapture, get hits(){return capHits}, get stability(){return capStab}, enterRiftHole,get holes(){return riftHoles},get candidates(){return riftHoles.map(h=>h.itemTarget)},
-        quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); }, pace: () => capturePace(), spin: d => { capTravel += d; },
-        hit: () => { capTravel = 900; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); },
+        settle: () => { if (activeTarget?.rush) globalThis.frame(performance.now()+5000); }, win: () => { for (let i = 0; i < 300 && state.ambush; i++) { game.settle(); if (state.ambush) game.quick(); } },
+        quick: () => { capTravel = 40; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); game.settle(); }, pace: () => capturePace(), spin: d => { capTravel += d; },
+        hit: () => { capTravel = 900; judgeCaptureTap(capTargetDeg); globalThis.frame(performance.now()+150); game.settle(); },
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
@@ -123,14 +124,14 @@ s.boxGold=17;s.gold=500;s.ambush={enemy:2,level:3};g.restoreExploration();
 get('flee').onclick();assert.equal(s.boxGold,0);assert.equal(s.gold,500);
 s.ambush={enemy:1,level:4};g.restoreExploration();
 get('fight').onclick();
-assert(get('stageBox').innerHTML.includes('反击'));
+assert(get('stageBox').innerHTML.includes('rightPad'),'the same two keys as in a ruin');
+assert.equal(g.target.battle.max,890,'level 4 bees: 1050 x .85, in tens');
 for(let i=0;i<3;i++)g.miss();
 assert.equal(s.ambush,null);
 const xp=s.exploreXp;
 s.arResonance=0;get('mainScanPad').onclick();roll(.46);g.enterRiftHole(g.holes[0].id);get('fight').onclick();
-for(let i=1;i<g.target.tInfo.hits;i++)g.hit();
-assert(s.ambush);
-g.hit();
+g.quick();assert(s.ambush);
+g.win();
 assert(s.exploreXp >= xp + 9 && s.exploreXp <= xp + 30);
 assert.equal(s.ambush,null);
 assert(get('scanBar').hidden);
@@ -158,16 +159,17 @@ for (let level=1;level<=5;level++) {
       const before=s.exploreXp;
       s.ambush={enemy,level};g.restoreExploration();
       get('fight').onclick();
-      assert.equal(g.target.tInfo,difficulty);
+      assert.deepEqual({...g.target.tInfo},{...vm.runInContext('window.RIFT_ADVENTURE',c).ringFor(vm.runInContext('window.RIFT_ADVENTURE',c).FOES[enemy],level)},'the same ring as in a ruin');
+      assert.equal(g.target.tInfo.name,difficulty.name);
       roll(.6);
-      for(let i=1;i<difficulty.hits;i++)g.hit();
+      g.target.battle.hp=1;
       assert.equal(s.boxes[0].length,0);
       roll((lower+p/2)/100);g.hit();
       assert.equal(s.ambush,null);
       assert(s.exploreXp >= before + Math.round((10 + 2 * level) * 0.55));
-      assert(s.boxes[0].length >= 1 && s.boxes[0].length <= 4);
+      assert(s.boxes[0].length >= 1 && s.boxes[0].length <=7);
       const item=s.boxes[0][0];
-      assert(item.count >= 1 && item.count <= 2);
+      assert(item.count >= 1 && item.count <= 4);
       assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
       assert.equal(D.ITEMS[item.id].tier,tier);
       assert(s.discoveredItems.includes(item.id));
@@ -296,8 +298,8 @@ console.log('Special fees and defeat losses passed');
   assert.equal(t.gear.weapon,2);assert.equal(t.boxes[0].length,0,'the box goes first');assert.equal(JSON.stringify(t.vault),JSON.stringify({[vessel]:1}),'then the warehouse, vessels last');
   pressed();assert.equal(t.gear.weapon,2,'nothing left to use');
   // The weapon widens the arc in a fight; the armour takes a miss.
-  t.gear={weapon:4,armor:1};G.startCapture({enemy:{name:'x',icon:'!'},tInfo:b.D.TIERS[1]});assert.equal(Math.round(G.captureSpan()),Math.round(Math.min(92,b.D.TIERS[1].arcDeg*1.2)));assert.equal(G.guard,1);
-  G.miss();assert.equal(G.stability,100,'armour took the first miss');G.miss();assert.equal(G.stability,66);
+  t.gear={weapon:4,armor:1};t.ambush={enemy:0,level:5};G.restoreExploration();b.get('fight').onclick();assert.equal(Math.round(G.captureSpan()),Math.round(Math.min(92,G.target.tInfo.arcDeg*1.2)));const f=G.target.battle;assert.equal(f.guard,1);
+  G.miss();assert.equal(f.lives,3,'armour took the first miss');G.miss();assert.equal(f.lives,2);t.ambush=null;G.restoreExploration();
   // Blueprint: one cell, learned from its menu; finished furniture: a 2 x 2 table, sent to the decor stock; supplies stay in the box.
   t.boxes=[[]];t.plans=[];G.addLoot('plan:f_jukebox',1);G.addLoot('furn:f_crate_table',1);G.addLoot('sup:energy',1);
   const plan=t.boxes[0].find(x=>x.id==='plan:f_jukebox'),table=t.boxes[0].find(x=>x.id==='furn:f_crate_table');assert.equal(plan.shape.length,1);assert.equal(table.shape.length,4);
@@ -346,10 +348,10 @@ console.log('Special fees and defeat losses passed');
   }
   b.game.startCapture(target());b.game.spin(359);assert.equal(b.game.pace(),'fast'); // the arc itself never costs the bonus
   b.game.spin(120);assert.equal(b.game.pace(),n>1?'normal':'slow');b.game.spin(360*n);assert.equal(b.game.pace(),'slow');
-  for(const [play,minWant] of [['quick',6],['hit',2]]){
+  {
     t.boxes=[[]];t.staging=[];t.ambush={enemy:0,level:1};b.game.restoreExploration();b.get('fight').onclick();
-    const hits=b.game.target.tInfo.hits;for(let i=0;i<hits;i++)b.game[play]();
-    assert.equal(t.ambush,null);assert(sum(q()) >= minWant);
+    b.game.win();
+    assert.equal(t.ambush,null);assert(sum(q()) >= 2);
   }
 }
 { // Fee card: ticking the box skips it for both levels until the next day, but never skips the gold check.
@@ -370,8 +372,8 @@ console.log('Storage boxes, filters and pace passed');
 s.boxes=[Array.from({length:72},(_,i)=>({uid:1000+i,id:'rust_nail',x:i%8,y:Math.floor(i/8),shape:[[0,0]],count:1}))];
 s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
-for(let i=0;i<6;i++)g.hit();
-assert(s.staging.length >= 2 && s.staging.length <= 4);
+g.win();
+assert(s.staging.length >= 2 && s.staging.length <= 7);
 assert.equal(s.staging[0].id,'rift_steak');
 assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('放不下'));
 s.boxGold=0;for(const action of ['fight','flee']){
@@ -391,7 +393,7 @@ console.log('Exploration checks passed');
 for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,false]]){
   const b=boot();
   vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({enemy:{name:'test',icon:'!'},tInfo:b.D.TIERS[5]});
+  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:{...b.D.TIERS[5],arcDeg:30}});
   vm.runInContext('setPointer('+angle+')',b.c);
   const arc=b.get('capArc').d, needle=b.get('capNeedle').style.transform;
   assert(b.get('stageBox').innerHTML.includes('stroke-linecap="butt"'));
@@ -409,7 +411,7 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
 }
 { // The plate: every layer of the arc shares one shape, the pointer stands on it, and stars and hearts follow the score.
   const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({enemy:{name:'test',icon:'!'},tInfo:b.D.TIERS[1]});
+  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
   for(const id of ['capArcEdge','capArcCandy'])assert.equal(b.get(id).d,b.get('capArc').d);
   // The pointer turns on its own layer and the upright face sits on its tip.
   const deg=+b.get('capNeedle').style.transform.match(/rotate\((-?[\d.]+)deg/)[1], [fx,fy]=b.get('capFace').style.transform.match(/-?[\d.]+/g).map(Number), r=deg*Math.PI/180;
@@ -422,7 +424,7 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
 console.log('Ring boundaries, frozen frame, double press passed');
 { // Smoothness that cannot wear off: a turning pointer sets no arc and repaints nothing; only its own layers move.
   const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({enemy:{name:'test',icon:'!'},tInfo:b.D.TIERS[1]});
+  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
   let sets=0;for(const id of ['capArc','capArcEdge','capArcCandy','capCore']){const el=b.get(id),o=el.setAttribute;el.setAttribute=function(k,v){sets++;return o.call(this,k,v)};}
   const n0=b.get('capNeedle').style.transform,t0=performance.now();
   for(let i=1;i<=60;i++)b.c.frame(t0+i*16);
@@ -442,13 +444,14 @@ for(const win of [true,false]){
   const b=boot(); b.roll(.5);
   b.state.ambush={level:2,enemy:0}; b.game.restoreExploration();
   b.get('fight').onclick();
-  if(win)for(let i=1;i<b.game.target.tInfo.hits;i++)b.game.hit();
+  if(win)b.game.target.battle.hp=1;
   else for(let i=0;i<2;i++)b.game.miss();
   b.c.setPointer(win?0:180);
   b.game.pressCapture();
   b.c.frame(performance.now()+20);
   assert(b.state.ambush);
   b.c.frame(performance.now()+150);
+  if(win){assert(b.game.target.rush,'a won fight ends in rapid taps');b.game.settle();}
   assert.equal(b.state.ambush,null);
 }
 console.log('Last hit and miss hold their frame before settlement');
