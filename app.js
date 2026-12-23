@@ -33,6 +33,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // iOS settles the real sizes some time after launch and after coming back.
   for (const name of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(name, fitScreen);
   for (const ms of [100, 400, 1200, 3000]) setTimeout(fitScreen, ms);
+  // The game is played upright. Only an installed Android app can hold the screen (manifest.webmanifest), so a phone
+  // lying on its side gets a cover that asks to turn it back. Computers and tablets are left alone.
+  // The shape of the page is not enough: an open keyboard makes an upright page wider than tall.
+  function onItsSide() {
+    if (typeof screen === 'undefined' || !window.matchMedia?.('(pointer: coarse)').matches || Math.min(screen.width, screen.height) >= 600) return false;
+    const turned = screen.orientation?.type ? screen.orientation.type.startsWith('landscape') : Math.abs(window.orientation || 0) === 90;
+    return turned && innerWidth > innerHeight;
+  }
+  let sideways = false;
+  function checkTurn() { sideways = onItsSide(); document.getElementById('turnPhone').hidden = !sideways; }
+  checkTurn();
+  for (const name of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(name, () => { checkTurn(); setTimeout(checkTurn, 400); });
   const SAVE_KEY = 'rift_bistro_v7';
   const ACCOUNT_KEY = 'rift_bistro_account_v1';
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
@@ -245,6 +257,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function normalizeExplore(save) {
     rescueUR(save);
     for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) d.name = plainName(d.name) || _t('无名料理');
+    // The report on the time away is only a card now. Older saves kept a copy of each one as mail.
+    if (Array.isArray(save.social?.mail)) save.social.mail = save.social.mail.filter(m => !(m?.tab === 'game' && String(m.title).startsWith('🌙')));
     // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
     const { seats: seatLv, ...ups } = save.upgrades || {};
     save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
@@ -2081,7 +2095,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let last = performance.now(), lastLaps = 0;
     function loop(now) {
       if (mode !== 'capture' || activeTarget !== target) return;
-      if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open')) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
+      if (document.hidden || sideways || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open')) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
       if (target.rush) {
         tickRush(target, Math.max(0, now - last)); last = now;
         if (activeTarget === target) capRaf = requestAnimationFrame(loop);
@@ -5665,7 +5679,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       + (served ? '' : _t('<p>没有客人用餐。检查菜单、食材和器皿。</p>')) + (gone > counted ? _t`<small>最多计算 ${maxHours} 小时</small>` : '');
     if (staffNews.length) $('awayText').innerHTML += staffNews.map(x => `<p class="away-staff">${x}</p>`).join('');
     $('awayCard').hidden = false;
-    window.RIFT_SOCIAL?.note(_t('🌙 离店营业结算'), _t`离开 ${spell(gone)}，接待 ${served} 位客人，金币 ${sign(state.gold - before.gold)}，名声 ${sign(state.rep - before.rep)}。`);
   }
   $('awayClose').onclick = () => { $('awayCard').hidden = true; };
   setInterval(refreshPreview, 400);

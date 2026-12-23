@@ -1637,8 +1637,6 @@ window.RIFT_EN = {
   "<b>你离开了 {0}</b><p>接待 {1} 位客人</p><p>{2}{3} · 名声 {4}</p>": "<b>Away for {0}</b><p>Served {1} guests</p><p>{2}{3} · Rep {4}</p>",
   "<p>没有客人用餐。检查菜单、食材和器皿。</p>": "<p>No guests dined. Check menu, ingredients, and vessels.</p>",
   "<small>最多计算 {0} 小时</small>": "<small>Capped at {0} hrs</small>",
-  "🌙 离店营业结算": "🌙 Offline Diner Summary",
-  "离开 {0}，接待 {1} 位客人，金币 {2}，名声 {3}。": "Away {0}: served {1} guests, gold {2}, Rep {3}.",
   "先完成 AR 探索里正在进行的捕获": "Finish the active AR Explore capture first",
   "经营": "Manage",
   "收纳": "Storage",
@@ -2452,5 +2450,7 @@ window.RIFT_EN = {
   "\n      <div class=\"shift-banner\">\n        <div><b>⏱ {0}</b><div style=\"font-size:12px;color:var(--muted);margin-top:2px;\">{1}</div></div>\n      </div>\n      <div class=\"sub-head\" style=\"margin-top:0;\">已聘请员工 ({2})</div>\n      {3}\n    ": "\n      <div class=\"shift-banner\">\n        <div><b>⏱ {0}</b><div style=\"font-size:12px;color:var(--muted);margin-top:2px;\">{1}</div></div>\n      </div>\n      <div class=\"sub-head\" style=\"margin-top:0;\">Hired Staff ({2})</div>\n      {3}\n    ",
   "\n      <div class=\"rep-box\"><span>⭐ 名声：<b>{0}</b></span><span>客人期望厨艺 ≥ <b>{1}</b></span></div>\n      <div class=\"sub-head\" style=\"display:flex;justify-content:space-between;align-items:center;\">\n        <span>随机人才市场（{2}分后自动刷新）</span>\n        <button class=\"pill-btn amber\" id=\"btnRefreshStaff\" {3}>🔄 刷新 {4}50</button>\n      </div>\n      <div class=\"card-list\">{5}</div>\n    ": "\n      <div class=\"rep-box\"><span>⭐ Rep: <b>{0}</b></span><span>Guests expect skill ≥ <b>{1}</b></span></div>\n      <div class=\"sub-head\" style=\"display:flex;justify-content:space-between;align-items:center;\">\n        <span>Talent Market · new in {2}m</span>\n        <button class=\"pill-btn amber\" id=\"btnRefreshStaff\" {3}>🔄 Refresh {4}50</button>\n      </div>\n      <div class=\"card-list\">{5}</div>\n    ",
   "\n      <div class=\"rep-box\">\n        <span>⭐ 名声：<b>{0}</b> ({1})</span>\n        <span>客单上限：<b>{2}{3}</b></span>\n      </div>\n      <div class=\"rep-box\" style=\"font-size:12px;\">\n        <span>🪑 实装餐桌：<b>{4}</b></span>\n        <span>🥣 器皿：<b>{5}</b> · 并发 <b>{6}</b></span>\n      </div>\n      <div class=\"rep-box\" style=\"font-size:12px;\"><span>🚶 客流：空位每秒 <b>{7}%</b> 来客</span><span>门外最多排 <b>{8}</b> 人</span></div>": "\n      <div class=\"rep-box\">\n        <span>⭐ Rep: <b>{0}</b> ({1})</span>\n        <span>Max Price: <b>{2}{3}</b></span>\n      </div>\n      <div class=\"rep-box\" style=\"font-size:12px;\">\n        <span>🪑 Tables: <b>{4}</b></span>\n        <span>🥣 Vessels: <b>{5}</b> · Concurrent <b>{6}</b></span>\n      </div>\n      <div class=\"rep-box\" style=\"font-size:12px;\"><span>🚶 Footfall: <b>{7}%</b>/s per empty seat</span><span>Queue up to <b>{8}</b></span></div>",
+  "请把手机转回竖屏": "Turn your phone upright",
+  "游戏只支持竖屏。转回来就能接着玩，战斗会等你。": "The game is played upright. Turn back to carry on. Fights wait for you.",
   "技能树": "Skill Tree",
 };

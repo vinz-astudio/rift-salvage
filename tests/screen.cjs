@@ -22,4 +22,13 @@ const css = fs.readFileSync('styles.css', 'utf8');
 assert.equal(css.split('height: var(--app-h, 100%)').length, 3);
 assert(/html\.fill body, html\.fill \.app \{ position: absolute;/.test(css) && css.indexOf('html.fill body') > css.indexOf('html, body {'));
 assert(css.indexOf('html.fill body, html.fill .app') < css.length);
+// A phone on its side is covered. Upright phones, open keyboards, tablets and computers are not.
+const from = src.indexOf('  function onItsSide()'), side = src.slice(from, src.indexOf('  let sideways', from));
+const onSide = ({ w, h, type, angle, touch = true, sw = 390, sh = 844 }) => { const window = { matchMedia: () => ({ matches: touch }), orientation: angle };
+  return vm.runInNewContext(side + 'onItsSide()', { window, screen: { width: sw, height: sh, orientation: type && { type } }, innerWidth: w, innerHeight: h }); };
+assert(onSide({ w: 844, h: 390, type: 'landscape-primary' }) && onSide({ w: 844, h: 390, angle: -90 }));
+assert(!onSide({ w: 390, h: 844, type: 'portrait-primary' }) && !onSide({ w: 390, h: 844, angle: 0 }));
+assert(!onSide({ w: 390, h: 330, type: 'portrait-primary' }), 'keyboard open');
+assert(!onSide({ w: 1180, h: 820, type: 'landscape-primary', sw: 1180, sh: 820 }), 'tablet');
+assert(!onSide({ w: 1920, h: 950, type: 'landscape-primary', touch: false, sw: 1920, sh: 1080 }) && !onSide({ w: 900, h: 400, type: 'landscape-primary', touch: false, sw: 1366, sh: 768 }), 'computer');
 console.log('Screen passed');
