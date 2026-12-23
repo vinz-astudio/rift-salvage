@@ -65,6 +65,7 @@ async function part(browser, size, name, run) {
       s.adv.free = 500; s.adv.gold = 12345;
       const T = RIFT_ADVENTURE.TREE; s.adv.tree = Object.fromEntries(Object.keys(T).map(k => [k, 3]));
       s.adv.bxp = 3000; const all = Object.keys(T); s.adv.skills = ['start1', 'low3', 'charge100', 'side4', 'combo5'].map((on, i) => ({ on, ids: i === 3 ? ['overcharge'] : all.filter((id, j) => id !== 'overcharge' && j % 5 === i) }));
+      s.adv.skillPresets = [1, 2, 3, 4, 5, 6, 7, 8].map(no => ({ no, skills: s.adv.skills.map(k => ({ on: k.on, ids: no === 8 ? [...k.ids] : k.ids.slice(0, 1) })) }));
       s.adv.equip = Object.fromEntries(D.EQUIP_SLOTS.map(sl => [sl.id, Object.values(D.EQUIP_ITEMS).filter(e => e.slot === sl.id).sort((p, q) => q.name.length - p.name.length)[0].id])); s.adv.presets = [1, 2, 3, 4, 5, 6, 7, 8].map(no => ({ no, equip: no === 8 ? { ...s.adv.equip } : { head: 'scrap_helm' } }));
       for (const k of ['boss_3', 'boss2_3', 'boss3_3']) s.bestTimes[k] = 12.3;
       G.save(); G.hud();
