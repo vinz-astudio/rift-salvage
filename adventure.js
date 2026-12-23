@@ -1128,6 +1128,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && (adv().equip[D.EQUIP_ITEMS[id].slot] === id || useless(D.EQUIP_ITEMS[id]))).map(id => [id, gearBag()[id] - (inPreset(id) && adv().equip[D.EQUIP_ITEMS[id].slot] !== id ? 1 : 0)]).filter(([, n]) => n > 0)];
     }
     // ---- gear presets: what is worn, by place. Loading one changes every place it can; pieces that are gone leave theirs as it is.
+    let gearPick = 'head';   // the place picked on the gear page
     const PRESETS = 8, presets = () => adv().presets;
     const sameGear = p => D.EQUIP_SLOTS.every(sl => (p.equip[sl.id] || '') === (adv().equip[sl.id] || ''));
     const inPreset = id => presets().some(p => Object.values(p.equip).includes(id));
@@ -1177,7 +1178,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (r.ok) { belt()[id]--; api.save(); }
       return r;
     }
-    let gearPick = 'head';
     // The three pages of the window: stats, gear (what is worn, and the belt), store (what is held, and crafting).
     function renderEquip(pane, page) {
       sync(); path = [];
