@@ -7087,7 +7087,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const next = state.exploreLv < 3 && D.getExploreLevelDef(state.exploreLv + 1);
     if (next && state.exploreXp >= next.xpNeed && state.gold >= next.licenseCost) inWindow('#btnUpExplore', 'explore', '', TRIP);
     const mine = adventure.todo();
-    for (const id of mine.learn) inWindow(`[data-node="${id}"]`, 'skills', 'tree', TRIP);
+    for (const id of mine.learn) add(`[data-node="${id}"]`, `[data-branch="${window.RIFT_ADVENTURE.TREE[id].col}"]`, '[data-page="skills:tree"]', '#btnCamp', TRIP);   // data-branch: the tree may show one branch at a time
     for (const i of mine.slots) inWindow(`.skill-slot:has([data-skill="${i}"])`, 'skills', 'slots', TRIP);
     for (const id of mine.wear) inWindow(`[data-equip="${id}"]`, 'trip', 'store', TRIP);
     // Factory
@@ -7105,7 +7105,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // An order counts while nothing is on the way and a free plot or machine could start it. Robots see to the easy ones.
     for (const id of Object.keys(state.farmOrder?.need || {})) {
       if (orderLeft(id) <= onTheWay(id) || !D.growPlan(id) || robots(id)) continue;
-      if ((freePlot && !growNeeds(id).block) || (freeMaker && D.makePlan(id) && !makeBlock(id))) add('#order-' + id, '#orderTab-rest', '#farmOrders', FARM);
+      if ((freePlot && !growNeeds(id).block) || (freeMaker && D.makePlan(id) && !makeBlock(id))) add(`[id^="order-"][id$="-${id}"]`, '#orderTab-rest', '#farmOrders', FARM);
     }
     (state.swaps?.list || []).forEach((o, i) => { if (!o.done && stockHas(o.ask)) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); });
     return out;

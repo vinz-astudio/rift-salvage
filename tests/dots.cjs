@@ -42,7 +42,7 @@ s.dishes = [];
 s.cruiseActive = true; waits('#expedition', ['#btnModeMap']); s.cruiseActive = false; done('#expedition');
 s.staging = [{ id: 'rotten_beef', count: 1, shape: [[0, 0]] }]; waits('[data-put]', ['#btnBag', '#btnModeMap']); s.staging = [];
 s.exploreLv = 1; s.exploreXp = 1e6; waits('#btnUpExplore', ['#btnProbTable', '#btnModeMap']); s.exploreLv = 3; done('#btnUpExplore');
-s.adv.free = 1; waits('[data-node="hands"]', ['[data-page="skills:tree"]', '#btnCamp', '#btnModeMap']); assert.equal(T.adventure().test.learn('hands'), true); done('[data-node="hands"]');
+s.adv.free = 1; waits('[data-node="hands"]', ['[data-branch="1"]', '[data-page="skills:tree"]', '#btnCamp', '#btnModeMap']); assert.equal(T.adventure().test.learn('hands'), true); done('[data-node="hands"]');
 waits('.skill-slot:has([data-skill="0"])', ['[data-page="skills:slots"]', '#btnCamp', '#btnModeMap']); T.adventure().test.setSkill(0, 'hands', 'combo3'); done('.skill-slot:has([data-skill="1"])', 'every learned skill is carried');
 const gear = Object.values(D.EQUIP_ITEMS)[0]; s.adv.gearInv = { [gear.id]: 2 }; waits(`[data-equip="${gear.id}"]`, ['[data-page="trip:store"]', '#btnTrip', '#btnModeMap']); T.adventure().test.equipItem(gear.id); done(`[data-equip="${gear.id}"]`, 'the spare one is no better');
 
@@ -51,7 +51,7 @@ s.gold = 0; s.vault = {}; s.farm = [{ id: F.free, end: now - 1, n: 1, ms: 1 }, {
 waits('#plot0', ['#btnFarm'], 'ripe'); waits('#plot1', ['#btnFarm'], 'empty'); done('#plot2', 'growing'); done('#plot3', 'a robot has it'); done('#plot4');
 s.vault.scrap_wire = 99; waits('#plot4', ['#btnFarm'], 'can be repaired');
 const next = F.levels[s.farmLv || 1]; s.gold = next.gold || 0; s.vault = { ...next.cost }; waits('#farmUpgrade', ['#farmUp', '#btnFarm']); s.vault = {}; done('#farmUpgrade');
-s.farm = [{ id: F.free, end: 0 }]; s.farmOrder = { need: { [F.free]: 3 }, got: {} }; const order = '#order-' + F.free, way = tab => ['#orderTab-' + tab, '#farmOrders', '#btnFarm'];
+s.farm = [{ id: F.free, end: 0 }]; s.farmOrder = { need: { [F.free]: 3 }, got: {} }; const order = `[id^="order-"][id$="-${F.free}"]`, way = tab => ['#orderTab-' + tab, '#farmOrders', '#btnFarm'];
 waits(order, way('rest')); s.farm = [{ id: F.free, end: now + 1e6, n: 9, ms: 1 }, { id: F.free, end: 0 }]; done(order, 'on the way'); s.farmOrder = null;
 s.swaps.list = [{ ask: { rotten_beef: 2 }, get: { scrap_wire: 1 } }]; done('#swap-0'); s.vault.rotten_beef = 2; waits('#swap-0', way('swap')); s.swaps.list[0].done = true; done('#swap-0');
 console.log('Dots passed: diner, exploring, factory');
