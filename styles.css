@@ -477,6 +477,8 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .bag-add { width: auto; flex: 1 0 50px; min-width: 50px; font-size: 12px; line-height: 1.4; }
 /* Goods: furniture, blueprints and supplies have a dashed edge, so they read apart from materials. */
 .bag-item.goods i { border-style: dashed; }
+.item-sprite { display:inline-block; width:1em; height:1em; vertical-align:-.12em; background:url('./art/items.webp') 0 0 / 800% 600% no-repeat; pointer-events:none; }
+.bag-ico .item-sprite { width:1.22em; height:1.22em; vertical-align:middle; }
 .cap-guard { margin-left: 6px; font-size: 18px; color: #d8f2ff; }
 .field-row .rec-ico { font-size: 26px; }
 .field-needs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
