@@ -1519,8 +1519,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .adv-card.settle .battle-time, .adv-card.settle .rating-badge { display:table; margin-inline:auto; }
 .stage:has(.arena) { background:#181626; padding:0 0 8px; }
 .stage:has(.arena) > .stage-box { width:100%; height:100%; max-width:520px; display:flex; flex-direction:column; margin:0 auto; }
-.capture-wrap.arena { position:relative; flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; --ring:max(136px,min(48cqw,31cqh,224px)); gap:4px; }
-.arena-scene { position:relative; width:100%; flex:1 1 0; min-height:180px; margin-bottom:-68px; max-height:none; border:0; border-radius:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; overflow:hidden; pointer-events:none; padding:0; box-sizing:border-box;
+.capture-wrap.arena { position:relative; flex:1; min-height:0; width:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; --ring:max(168px,min(74cqw,47cqh,440px)); gap:4px; }
+.arena-scene { position:relative; width:100%; flex:1 1 0; min-height:0; margin-bottom:-10px; max-height:none; border:0; border-radius:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; overflow:hidden; pointer-events:none; padding:0; box-sizing:border-box;
   background:radial-gradient(ellipse at 50% 56%,#ffdd88,#d8874b 28%,#683e45 58%,#19182a 86%); }
 .arena-scene[data-phase="2"] { background:radial-gradient(ellipse at 50% 56%,#ffba4e,#a63222 44%,#24182a 86%); }
 .arena-scene[data-phase="3"] { background:radial-gradient(ellipse at 50% 56%,#ff8475,#94223b 46%,#201322 86%); }
@@ -1539,15 +1539,18 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .foe-icons { display:flex; flex-wrap:wrap; gap:4px; }
 .foe-corner.right .foe-icons { justify-content:flex-end; }
 .foe-icon-pill { display:inline-flex; align-items:center; gap:2px; padding:2px 7px; border-radius:999px; background:rgba(18,12,24,.82); border:1.5px solid rgba(255,255,255,.22); color:#fff5db; font-size:11px; font-weight:800; font-variant-numeric:tabular-nums; }
+.foe-icon-pill em { font-style:normal; }
+/* Many at once: the signs and numbers only, so the list stays short. */
+.foe-icons:has(> :nth-child(4)) em { display:none; }
 .foe-icon-pill.is-buff { border-color:#5ce0c8; color:#c8fff4; }
 .foe-icon-pill.is-boss { border-color:#ff7849; color:#ffd2b8; background:rgba(68,18,16,.86); }
 .foe-icon-pill.is-debuff { border-color:#ff84a0; color:#ffd6e0; }
-.arena-foe-stage { position:relative; flex:1; min-height:0; width:100%; display:grid; place-items:end center; z-index:1; padding-bottom:48px; }
-.arena-foe-shadow { position:absolute; bottom:44px; width:46%; max-width:190px; height:18px; border-radius:50%; background:radial-gradient(ellipse, rgba(12,8,18,.68), transparent 72%); }
+.arena-foe-stage { position:relative; flex:1; min-height:0; width:100%; display:grid; place-items:end center; z-index:1; padding-bottom:6px; }
+.arena-foe-shadow { position:absolute; bottom:2px; width:46%; max-width:190px; height:18px; border-radius:50%; background:radial-gradient(ellipse, rgba(12,8,18,.68), transparent 72%); }
 .arena-scene .exp-icon { position:relative; top:0; line-height:0; will-change:transform; }
-.arena-scene .exp-icon .game-sprite { --icon:min(52cqw,28cqh,196px); animation:foe-idle 2.1s ease-in-out infinite; }
-.arena-scene.giant .exp-icon { top:14px; }
-.arena-scene.giant .game-sprite { --icon:min(82cqw,44cqh,300px); }
+.arena-scene .exp-icon .game-sprite { --icon:min(48cqw,24cqh,210px); animation:foe-idle 2.1s ease-in-out infinite; }
+.arena-scene.giant .exp-icon { top:4px; }
+.arena-scene.giant .game-sprite { --icon:min(74cqw,30cqh,300px); }
 .arena-scene::after { content:''; position:absolute; inset:0; background:none; pointer-events:none; z-index:2; }
 .arena .cap-stats { display:none; }
 .arena .ring-center { animation:none; }
@@ -1559,8 +1562,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
   mask:radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
 }
-.arena-banner-slot { position:relative; z-index:6; width:100%; max-width:500px; height:28px; min-height:28px; margin-top:0; margin-bottom:-28px; display:flex; align-items:center; justify-content:center; padding:0 10px; box-sizing:border-box; pointer-events:none; }
-.arena-ring-deck { position:relative; z-index:3; width:100%; max-width:520px; margin-top:0; display:grid; place-items:center; padding:8px 0 6px; box-sizing:border-box; }
+.arena-banner-slot { position:absolute; z-index:6; left:0; right:0; bottom:20px; display:flex; justify-content:center; padding:0 10px; pointer-events:none; }
+.arena-ring-deck { position:relative; z-index:3; width:100%; max-width:520px; margin-top:0; display:grid; place-items:center; padding:16px 0; box-sizing:border-box; }
 .wing-console-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
 .wing-quad { opacity:0; }
 .wing-quad.active { animation:wing-breathe 2.4s ease-in-out infinite; }
@@ -1570,27 +1573,26 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   50% { opacity:calc(var(--act-lvl, .6) * .48); }
 }
 @keyframes wing-burst {
-  0% { opacity:1; }
-  28% { opacity:.95; }
+  0% { opacity:.6; }
+  28% { opacity:.55; }
   100% { opacity:0; }
 }
 .arena-ring-deck > .ring-stage { position:relative; z-index:4; border-radius:50%; box-shadow:0 10px 28px rgba(0,0,0,.82), 0 0 0 8px rgba(16,12,24,.92); }
-.skill-wings { position:absolute; inset:0; display:grid; grid-template-columns:minmax(0,1fr) calc(var(--ring) + 18px) minmax(0,1fr); align-items:stretch; pointer-events:none; z-index:2; }
-.skill-wing { display:grid; grid-template-rows:1.08fr 0.92fr; row-gap:4px; height:100%; min-width:0; box-sizing:border-box; }
-.skill-wing.left { grid-column:1; padding:30px 2px 12px 8px; }
-.skill-wing.right { grid-column:3; padding:30px 8px 12px 2px; }
-.skill-wing-card {
-  position:relative; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:4px 2px;
-  background:transparent; border:0; border-radius:0; box-shadow:none;
-  color:#efe0cb; min-width:0; min-height:0; box-sizing:border-box; opacity:.88; transition:opacity .15s ease;
-}
-.skill-wing.left .skill-wing-card { align-items:flex-start; text-align:left; }
-.skill-wing.right .skill-wing-card { align-items:flex-end; text-align:right; }
+/* Four skill places in the corners the round ring leaves free. A name or its icons stand as a small two by two block. */
+.skill-wings { position:absolute; inset:0; display:flex; justify-content:space-between; pointer-events:none; z-index:2; }
+.skill-wing { display:flex; flex-direction:column; justify-content:space-between; padding:18px 7px 14px; }
+.skill-wing-card { display:flex; flex-direction:column; align-items:flex-start; gap:4px; color:#efe0cb; opacity:.9; transition:opacity .15s ease; }
+.skill-wing.right .skill-wing-card { align-items:flex-end; }
 .skill-wing-card.empty { opacity:0; }
-.skill-wing-card b { font-size:11.5px; font-weight:800; letter-spacing:0; line-height:1.2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; max-width:100%; color:#efe0cb; }
-html[lang="en"] .skill-wing-card b { font-size:10.5px; }
-.skill-wing-card small { display:inline-flex; align-items:center; flex-wrap:nowrap; gap:4px; max-width:100%; white-space:nowrap; font-size:10px; color:#a79284; font-weight:700; font-variant-numeric:tabular-nums; }
-.skill-wing.right .skill-wing-card small { justify-content:flex-end; }
+.skill-wing-card b { font-size:14px; font-weight:800; line-height:1.15; color:#efe0cb; }
+.skill-wing-card i { font-style:normal; }
+.skill-one { display:flex; align-items:center; gap:3px; } .skill-one > i { font-size:18px; }
+.skill-one > span { width:2.1em; word-break:break-all; }
+html[lang="en"] .skill-one { flex-direction:column; align-items:inherit; gap:0; } html[lang="en"] .skill-one > span { width:min-content; font-size:11px; word-break:normal; }
+.skill-wing.right .skill-one { flex-direction:row-reverse; text-align:right; } html[lang="en"] .skill-wing.right .skill-one { flex-direction:column; align-items:flex-end; } html[lang="en"] .skill-wing.left .skill-one { align-items:flex-start; }
+.skill-quad { display:grid; grid-template-columns:repeat(2,20px); gap:2px 3px; justify-items:center; font-size:16px; } .skill-quad .more { align-self:center; font-size:12px; }
+.skill-wing-card small { display:flex; align-items:center; gap:4px; white-space:nowrap; font-size:11px; color:#b8a294; font-weight:700; }
+.skill-wing.right .skill-wing-card small { flex-direction:row-reverse; }
 .wing-pips { display:inline-flex; align-items:center; gap:2.5px; flex:none; }
 .wing-pips > i:not(.wing-bar) { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.15); }
 .wing-pips > i.on { background:#ffd866; box-shadow:0 0 6px rgba(255,216,102,.7); }
@@ -1612,31 +1614,27 @@ html[lang="en"] .skill-wing-card b { font-size:10.5px; }
 .arena-keys #triggerPad { --rc:#3ce8ff; }
 .arena-keys #rightPad { --rc:#ff7849; }
 .arena-keys .tap-pad input { touch-action:none; }
-.rushing .cap-hand { visibility:hidden; }
+.rushing :is(.cap-hand,#capArcEdge,#capArc,#capArcCandy,#capCore) { visibility:hidden; }
 .rushing::after { content:''; position:absolute; inset:0; border-radius:50%; background:conic-gradient(#ffdb5c var(--remaining,100%),#623136 0); mask:radial-gradient(transparent 47%,black 48% 65%,transparent 66%); }
-@container (max-height:510px) {
-  .capture-wrap.arena { --ring:max(112px,min(44cqw,29cqh,180px)); gap:3px; }
-  .arena-scene { min-height:140px; margin-bottom:-48px; }
-  .arena-foe-stage { padding-bottom:34px; }
-  .arena-foe-shadow { bottom:30px; }
-  .arena-scene .exp-icon .game-sprite { --icon:min(38cqw,22cqh,128px); }
-  .arena-scene.giant .game-sprite { --icon:min(54cqw,28cqh,172px); }
-  .arena-meter { width:68%; } .arena-meter strong { min-height:0; }
-  .arena-meter strong .combo-lr { display:none; }
-  .arena-ring-deck { margin-top:0; padding:4px 0; }
-  .skill-wing.left { padding:16px 2px 6px 6px; }
-  .skill-wing.right { padding:16px 6px 6px 2px; }
-  .skill-wing-card { padding:2px; gap:2px; }
-  .skill-wing-card b { font-size:10.5px; }
-  .skill-wing-card small { font-size:10px; }
+@container (max-height:560px) {
+  .capture-wrap.arena { gap:3px; }
+  .arena-keys .trigger-pad { min-height:50px; font-size:16px; line-height:1; } .arena-keys .trigger-pad small { margin-top:3px; font-size:11px; }
+  .foe-title small { display:none; }
+  .foe-title { max-width:37cqw; border-radius:12px; } .foe-title b { white-space:normal; line-height:1.15; text-align:left; }
+  .foe-corner:has(.foe-icons > :nth-child(4)) .foe-title b { white-space:nowrap; }
+  .foe-icons:has(> :nth-child(6)) { gap:3px 2px; } .foe-icons:has(> :nth-child(6)) .foe-icon-pill { padding:0 4px; gap:1px; font-size:10px; border-width:1px; }
+  .arena-ring-deck { padding:12px 0; }
+  .foe-icon-pill em { display:none; } .foe-icon-pill { padding:1px 6px; }
+  .arena-scene.giant .exp-icon { top:0; } .arena-scene.giant .exp-icon .game-sprite { --icon:min(54cqw,23cqh); }
+  .skill-wing { padding:12px 5px 10px; } .skill-wing-card { gap:2px; } .skill-wing-card b { font-size:12px; } .skill-one > i { font-size:15px; } .skill-wing-card small { font-size:10px; gap:3px; }
+  .skill-quad { grid-template-columns:repeat(2,16px); font-size:13px; gap:1px 2px; } .skill-quad .more { font-size:11px; }
   .arena .cap-stats, .arena-meter #enemyPhase { display:none; }
   .arena .skill-state { padding:1px 6px; font-size:11px; }
   .arena .cap-line { flex-wrap:nowrap; gap:10px; padding:1px 12px; white-space:nowrap; }
   .arena .cap-lives i { font-size:20px; }
   .arena .cap-pace { min-width:104px; font-size:14px; }
-  .arena-keys .trigger-pad { min-height:48px; }
-  .arena .belt-btn { flex-direction:row; padding:4px 2px; min-height:30px; }
-  .arena .belt-btn span { display:none; }
+  .arena .belt-btn.belt-btn { padding:4px 2px; min-height:28px; }
+  .arena .belt-btn.belt-btn span { display:none; }
 }
 
 .arena-keys .trigger-pad small { display:block; margin-top:2px; font-size:12px; letter-spacing:0; }
@@ -1659,30 +1657,22 @@ html[lang="en"] .skill-wing-card b { font-size:10.5px; }
   100% { transform:translateX(45%); opacity:.55; }
 }
 
-/* Finds, chests and field work: the battle's stage and ring in the same places. The one key is as tall as the battle's items and keys together. */
-.stage:has(.calm) { background:none; }
-.adv-stage:has(.calm) { background:#181626; }
-.calm .arena-scene { background:none; }
-.adv-stage .calm .arena-scene { background:radial-gradient(ellipse at 50% 56%,color-mix(in srgb,var(--rc) 72%,#fff),color-mix(in srgb,var(--rc) 46%,#2a2233) 30%,#2b2436 60%,#181626 86%); }
-.calm .foe-title b { font-size:14px; }
-#app:has(.calm) .ar-cam-badge { visibility:hidden; }
-.arena .crit-flash { padding:2px 8px; font-size:13px; }
-.calm .wing-console-svg > rect { display:none; }
-.calm .arena-scene .exp-icon { font-size:min(40cqw,22cqh,150px); line-height:1; }
-.calm .arena-scene .sil-grid { gap:4px; padding-bottom:14px; }
-.calm .arena-scene .sil-cell { width:min(9cqw,5cqh,38px); height:min(9cqw,5cqh,38px); border:3px solid #4a2c22; border-radius:26%; background:var(--rc); box-shadow:inset 0 4px 0 #ffffff66; }
-.calm .arena-scene .sil-cell.e { background:none; border-color:transparent; box-shadow:none; }
-.arena-scene .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
-.arena-meter .cap-stars { font-size:calc(var(--ring)*.15); line-height:1.1; color:#ffe7b3; }
-.arena-meter .cap-stars i { font-size:calc(var(--ring)*.1); color:#6b5260; }
-.arena-meter .cap-stars i.got { color:#ffcf54; -webkit-text-stroke:0; text-shadow:0 0 8px #ffb648; }
-.calm .arena-keys { grid-template-columns:1fr; }
-.calm .arena-keys .trigger-pad { max-width:none; min-height:calc(clamp(54px,12cqh,86px) + 72px); font-size:26px; letter-spacing:.12em; }
-@media (min-width:700px) { .calm .arena-keys .trigger-pad { min-height:calc(clamp(54px,12cqh,86px) + 60px); } }
-@container (max-height:510px) {
-  .calm .arena-keys .trigger-pad { min-height:83px; }
-  .calm .arena-scene .exp-icon { font-size:min(28cqw,18cqh,96px); }
-}
+/* Finds, chests and field work: one large ring, the picture and the progress in it, the key at the bottom where a battle has its keys. */
+.stage:has(.calm) { padding:8px 10px; } .adv-stage:has(#advStage .capture-wrap) { background:#181626; }
+.stage:has(.calm) > .stage-box { height:100%; margin:0 auto; }
+.capture-wrap.calm { --ring:max(150px,min(94cqw,calc(100cqh - 176px),460px)); height:100%; justify-content:space-between; gap:6px; }
+.calm .cap-stats { position:relative; }
+.calm .trigger-pad { max-width:480px; min-height:clamp(58px,12cqh,86px); }
+#app:has(.stage :is(.arena,.calm)) :is(.ar-cam-badge,.ar-bracket) { visibility:hidden; }
+#app:has(.stage :is(.arena,.calm)) :is(.ar-top-strip,.ar-streak-strip) { display:none; }
+.calm .ring-center { padding-bottom:9%; }
+.calm .ring-center .item-sprite { width:calc(var(--ring)*.4); height:calc(var(--ring)*.4); }
+.calm .ring-center .game-sprite { --icon:calc(var(--ring)*.43); }
+.cap-progress { position:absolute; inset:0; }
+.cap-progress path { fill:none; stroke:#8a6d7c; stroke-width:9; } .cap-progress path.got { stroke:#ffcf54; }
+.cap-progress b { position:absolute; left:0; right:0; top:67.5%; text-align:center; font-size:calc(var(--ring)*.075); line-height:1.1; font-weight:900; color:#ffe7b3; font-variant-numeric:tabular-nums; }
+.calm .crit-flash { left:50%; top:50%; padding:4px 14px; }
+@container (max-height:430px) { .capture-wrap.calm { --ring:max(150px,min(94cqw,calc(100cqh - 138px))); gap:4px; } .calm .cap-stats { padding:2px 10px; font-size:13px; } }
 
 /* Dynamic Combo Tiers & Ring Skill Banner */
 .arena-keys #triggerPad.purple-zone, .arena-keys #rightPad.purple-zone, .arena-keys .favored.purple-zone { --rc:#c85cff !important; border-color:#f0c2ff; box-shadow:inset 0 -7px #572a2433, inset 0 0 0 2.5px #f5d6ff, 0 0 18px #c85cffcc, 0 4px #593622; }
@@ -1727,7 +1717,7 @@ html[lang="en"] .skill-wing-card b { font-size:10.5px; }
 .arena-meter strong.combo-t3 .combo-main { color:#ff6242; font-size:1.7em; text-shadow:0 0 12px #ff7b3b, 0 1px 0 #fff8d6; }
 .arena-meter strong.combo-t4 .combo-main { color:#f27dff; font-size:1.82em; text-shadow:0 0 14px #ffe066, 0 0 6px #ff5ce6; }
 .ring-banner {
-  max-width:100%; box-sizing:border-box; padding:3px 12px; border-radius:999px;
+  max-width:100%; box-sizing:border-box; padding:4px 14px; border-radius:999px;
   background:#22131e; border:1.5px solid #ffe066; color:#fff6c7; font-size:12px; line-height:1.2;
   font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none;
   box-shadow:0 2px 10px rgba(255,224,102,.25);
@@ -1823,6 +1813,8 @@ html[lang="en"] .skill-wing-card b { font-size:10.5px; }
 }
 
 /* Quick-Use Combat Utility Belt */
+.arena .belt-btn { display:grid; grid-template-columns:auto auto; justify-content:center; align-content:center; gap:0 4px; padding:3px 2px; min-height:38px; } .arena .belt-btn span { grid-area:2 / 1 / 3 / 3; font-size:10px; line-height:1.15; }
+.arena .belt-btn#eventQuit { grid-column:1 / -1; display:flex; flex-direction:row; gap:6px; min-height:32px; } .arena .belt-btn#eventQuit span { display:inline; font-size:13px; }
 .combat-belt {
   display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px;
   width:100%; max-width:480px; margin-bottom:2px; padding:0 10px; box-sizing:border-box;
