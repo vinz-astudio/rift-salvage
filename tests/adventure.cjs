@@ -138,6 +138,12 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   const old = A.grow(A.normalize({ seed: 7, skills: [] }), ['torch', 'hands', 'mortar']);
   assert.equal(JSON.stringify(old.tree), '{"torch":1,"hands":1,"mortar":1,"smoker":1}'); assert.equal(A.pointsLeft(old), 0, 'what an old save could use is free');
   const kept = A.grow(A.normalize(JSON.parse(JSON.stringify(old))), []); assert.equal(JSON.stringify(kept.tree), JSON.stringify(old.tree), 'loading twice changes nothing');
+  // Points bought at the old rate (5 experience each) must not leave a debt: 60 experience was 12 points, now it is one level.
+  const load = v => A.grow(A.normalize(JSON.parse(JSON.stringify(v))), []);
+  const debt = load({ ...A.fresh(), bxp: 60, tree: { torch: 3, hands: 1, boil_pot: 3, smoker: 3, mortar: 1 } });
+  assert.equal(A.pointsLeft(debt), 0, 'no negative points'); assert.equal(debt.tree.boil_pot, 3, 'learned skills stay');
+  assert.equal(load(debt).free, debt.free, 'the debt is cleared once'); debt.bxp = 127; assert.equal(A.pointsLeft(load(debt)), 1, 'the next level gives a point at once');
+  assert.equal(A.pointsLeft(load({ ...A.fresh(), bxp: 127 })), 2, 'a save without debt gains nothing');
   // Field gear counts in map battles: the weapon adds damage, the armour starts with saved misses.
   const g = A.battle(9, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 18); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
 // Combos, crits, the 10 equipment slots and the four quick-use items.

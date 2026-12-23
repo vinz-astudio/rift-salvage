@@ -130,6 +130,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!Number.isFinite(a.free)) a.free = 2;
     if (!Number.isFinite(a.bxp)) a.bxp = 0;
+    // Until v13.23 every 5 experience gave a point. Skills bought at that rate stay learned; the difference counts as free points.
+    a.free += Math.max(0, -pointsLeft(a));
     return a;
   }
   const pointsLeft = a => combatLevelInfo(a.bxp || 0).earned + (a.free || 0) - spentOn(a.tree);
