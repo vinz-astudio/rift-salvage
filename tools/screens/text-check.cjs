@@ -93,15 +93,14 @@ const PARTS = {
     await tap('#btnDaily'); await scan('daily', '#tabDaily'); await tap('#btnDaily');
   },
   async lab({ tap, scan, js, look, wait }) {
-    await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await scan('lab', '#tabMenu'); await tap('#btnStartLab'); await scan('lab-step', '#tabMenu', 4);
-    for (let i = 0; i < 3; i++) {
-      await js(i => { const chips = [...document.querySelectorAll('#poolMain .mat-chip')]; (i ? chips[0] : chips.sort((a, b) => b.textContent.length - a.textContent.length)[0]).click(); }, i);
-      const keys = await js(() => [...document.querySelectorAll('#poolMethods [data-mkey]')].map(b => b.dataset.mkey));
-      if (!i) for (const [n, k] of keys.entries()) { await tap(`[data-mkey="${k}"]`); await js(() => document.getElementById('cookOpZone').scrollIntoView({ block: 'center' })); await look('lab-method-' + n); }
-      await tap(`[data-mkey="${await js(() => { const c = [...document.querySelectorAll('#poolMethods [data-mkey]')]; for (const b of c) { b.click(); if (document.getElementById('btnInstantOp')) return b.dataset.mkey; } })}"]`);
-      await tap('#btnInstantOp'); await js(() => document.getElementById('btnFinishStep').scrollIntoView()); await look('lab-cooked'); await tap('#btnFinishStep');
-    }
-    await scan('lab-serve', '#tabMenu', 4); await tap('#btnServeDish'); await scan('lab-result', '#tabMenu');
+    await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await scan('lab', '#tabMenu'); await tap('#btnLabAdd'); await scan('lab-pick', '#tabMenu', 60);
+    const longest = await js(() => { const D = RIFT_DATA, by = s => Object.keys(D.ITEMS).filter(id => D.isSpice(id) === s && D.ITEMS[id].cat !== 'junk').sort((a, b) => D.ITEMS[b].name.length - D.ITEMS[a].name.length); return [...by(false).slice(0, 8), ...by(true).slice(0, 3)]; });
+    for (const id of longest) await tap(`[data-pick="${id}"]`, 60);
+    await scan('lab-picked', '#tabMenu', 3); await tap('#btnPickDone'); await scan('lab-pot', '#tabMenu');
+    await tap('#btnLabMethod'); await scan('lab-ways', '#tabMenu'); const ways = await js(() => [...document.querySelectorAll('[data-way]')].map(b => b.dataset.way));
+    for (const w of ways) { await js(() => document.getElementById('btnLabMethod')?.click()); await tap(`[data-way="${w}"]`); await look('lab-way-' + w); }
+    for (const w of ways.filter(w => /coat|cure|bake|pickle|freeze|grind|bath|spin/.test(w)).slice(0, 8)) { await tap('#btnLabMethod'); await tap(`[data-way="${w}"]`); await tap('#btnLabRun'); await look('lab-cooked'); }
+    await scan('lab-cooked', '#tabMenu'); await tap('#btnLabServe'); await scan('lab-serve', '#tabMenu', 8); await tap('#btnServeDish'); await scan('lab-result', '#tabMenu');
   },
   async codex({ tap, scan, js }) {
     await tap('#btnCodex');

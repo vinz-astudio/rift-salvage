@@ -34,7 +34,7 @@ assert.equal(after('codexScroll', () => { g.codexView.tier = 2; g.drawCodex(); }
 assert.equal(after('codexScroll', () => g.openCodex('btnCodexTool', 'furn')), 0, 'another tab starts at the top');
 g.openDrawer('menu', 'lab');
 assert.equal(after('tabMenu', g.renderLab), 300, 'picking ingredients stays');
-assert.equal(after('tabMenu', () => { g.lab().currentStep++; g.renderLab(); }), 0, 'the next step starts at the top');
+assert.equal(after('tabMenu', () => { g.lab().view = 'pick'; g.renderLab(); }), 0, 'another step of the lab starts at the top');
 const html = fs.readFileSync('index.html', 'utf8');
 for (const key of ['data-page="rest:upg"', 'data-page="menu:price"', 'data-page="kitchen:tools"', 'data-page="trip:stats"', 'data-page="skills:tree"', 'id="codexTabs"', 'id="codexFilter"', 'id="bagFilter"'])
   assert(html.lastIndexOf('page-top', html.indexOf(key)) > html.lastIndexOf('drawer-scroll', html.indexOf(key)), key + ' must sit in the part that stays in view');

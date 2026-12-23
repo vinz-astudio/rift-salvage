@@ -93,12 +93,12 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
   await swipe('#tabKitchen'); await tap('#btnKitchen'); await fresh('kitchen closed and opened', '#tabKitchen', '#btnKitchen');
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
-  await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await tap('#btnStartLab');
-  await pinned('lab-step', '#tabMenu', '#labFilter [data-fkey]');
-  await stays('lab-step pick', '#tabMenu', () => page.evaluate(() => document.querySelectorAll('#poolAux .mat-chip')[40].click()));
-  await page.evaluate(() => document.querySelector('#poolMain .mat-chip').click()); await wait(200);
-  await page.evaluate(() => document.getElementById('btnInstantOp')?.click()); await wait(200);
-  if (await page.evaluate(() => { const b = document.getElementById('btnFinishStep'); b.scrollIntoView(); return !b.disabled; })) await fresh('lab next step', '#tabMenu', '#btnFinishStep');
+  await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await tap('#btnLabAdd');
+  await pinned('lab-pick', '#tabMenu', '#labFilter [data-fkey], #btnPickDone');
+  await stays('lab-pick one', '#tabMenu', () => page.evaluate(() => document.querySelectorAll('[data-pick]')[40].click()));
+  await fresh('lab filter', '#tabMenu', '#labFilter [data-fkey=cat]:nth-child(3)');
+  await swipe('#tabMenu'); await fresh('lab back to the pot', '#tabMenu', '#btnPickDone');
+  await tap('#btnLabMethod'); await swipe('#tabMenu'); await fresh('lab technique', '#tabMenu', '[data-way]:last-child');
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   await tap('#btnCodex');
