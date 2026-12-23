@@ -2299,7 +2299,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function lockDock() {
     const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
     if (!dock || dock.inert === on) return;
-    dock.inert = on; dock.classList?.toggle?.('battle-locked', on);
+    dock.inert = $('btnMe').inert = on;      // the player's pages lead to other diners and event fights dock.classList?.toggle?.('battle-locked', on);
   }
   function pauseFight() {
     const t = activeTarget;
@@ -6100,6 +6100,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   $('goldTop').onclick = () => showGold($('goldFull').hidden);
   document.addEventListener('pointerdown', e => { if (!$('goldFull').hidden && !e.target?.closest?.('#goldTop')) showGold(false); });
+  // The player's face in the top left corner, with the frame worn. It opens the player's own pages (social.js).
+  let meShown = '';
+  function paintMe() {
+    const H = window.RIFT_HONORS, frame = H.of(state).frame, now = state.bossSprite + '|' + frame;
+    if (now === meShown) return;
+    meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
+  }
   function updateHUD() {
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
     for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
@@ -6110,7 +6117,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
-    if ($('repTop')) $('repTop').textContent = `${state.rep}`;
+    if ($('repTop')) $('repTop').textContent = D.shortMoney(state.rep);
+    paintMe();
     $('specialScans').hidden = state.exploreLv < 3;
     paintBelt($('cruiseBelt'));
     for (const lv of [4, 5]) {
@@ -7585,6 +7593,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.bossPicked = true;
     saveState();
     $('bossLookModal').classList.remove('open');
+    updateHUD();
     cue('make');
     toast(_t('已更换老板造型！'));
   };
@@ -7681,9 +7690,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const inWindow = (thing, win, page, scene = REST) => add(thing, ...(page ? [`[data-page="${win}:${page}"]`] : []), '#' + WINDOWS[win].key, scene);
     // Diner
     if (dinerTrader) add('#traderYes', REST);
-    if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', REST);      // the friends key has its own red number
-    if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#rankTabCard', '#btnCard', REST);
-    for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#rankTabEvent', '#btnCard', REST);
+    if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', '#meTabFriends', '#btnMe', REST);      // the friends key has its own red number
+    if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#meTabMarks', '#btnMe');
+    for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#raidEvent', `[data-raid="${window.RIFT_EVENTS.raidOf()}"]`, TRIP);
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (floorReady(floor)) inWindow('#btnExpand', 'rest', 'upg');
@@ -7761,15 +7770,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get editMode() { return editMode; },
     get window() { return openWindow; },
     account: () => localAccount,
+    openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,
     save: saveState,
     icon: v => adventure.icon(v),
-    // A weekly event fight. It is held where all boss fights are and comes back to the diner.
+    // A weekly event fight. It is held where all boss fights are, and its page opens there again afterwards.
     frenzy(spec, done) {
       if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }
+      if (editMode) setBuildMode(false); if (openWindow) closeDrawer();
+      const from = mainMode;
       setMainMode('hub');
-      if (adventure.frenzy(spec, (...r) => { setMainMode('rest'); done(...r); })) return true;
-      setMainMode('rest'); toast(_t('先处理完探险里的事')); return false;
+      if (adventure.frenzy(spec, (...r) => { setMainMode('hub'); done(...r); })) return true;
+      setMainMode(from); toast(_t('先处理完探险里的事')); return false;
     },
     touch: markPlayed,
     // False while it is open which progress this device goes on with.

@@ -446,18 +446,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   const medalRow = (ids, size) => ids?.length ? `<span class="medals">${ids.map(id => H.medal(id, size)).join('')}</span>` : '';
 
-  // ---- One window for the menu, friends, mail and the player's card ----
+  // ---- One window for the menu, mail and the player's own pages ----
   const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
-    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => paintDock() });
+    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks') });
   const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal() });
-  // The boards and the card share one window.
-  function rankTabs(page) {
-    const tabs = $('socialTabs'), tab = (id, key, name) => `<button class="subtab-btn ${page === id ? 'active' : ''}" id="${key}" aria-pressed="${page === id}">${name}</button>`;
-    $('socialTitle').textContent = _t('🏆 排行');
+  // The player's own pages share one window, opened by the face in the top left corner.
+  const PAGES = { me: ['meTabCard', _t('名片')], marks: ['meTabMarks', _t('成就')], board: ['meTabBoard', _t('排行')], friends: ['meTabFriends', _t('好友')] };
+  function meTabs(page) {
+    const tabs = $('socialTabs');
+    $('socialTitle').textContent = _t('👤 个人主页');
     tabs.dataset.page = page;
-    tabs.innerHTML = `<div class="subtabs">${tab('board', 'rankTabBoard', _t('常驻榜'))}${tab('event', 'rankTabEvent', _t('本周活动'))}${tab('card', 'rankTabCard', _t('我的名片'))}</div>`;
-    $('rankTabBoard').onclick = () => openView('board'); $('rankTabEvent').onclick = () => openView('event'); $('rankTabCard').onclick = () => openView('card');
+    tabs.innerHTML = `<div class="subtabs me-tabs">${Object.entries(PAGES).map(([id, [key, name]]) => `<button class="subtab-btn ${page === id ? 'active' : ''}" id="${key}" aria-pressed="${page === id}">${name}</button>`).join('')}</div>`;
+    for (const [id, [key]] of Object.entries(PAGES)) $(key).onclick = () => { ranks = ''; openView(id); };
   }
+  // The boards of one scene, opened by the key in its top right corner. The player's own page has all of them.
+  const RANKS = { diner: [_t('🏆 餐厅排行'), ['fame', 'fans']], boss: [_t('🏆 首领排行'), ['boss']], codex: [_t('🏆 图鉴排行'), ['codex']] };
+  let ranks = '';
+  function openRanks(scene) { ranks = scene; openView('board'); }
+  // Boards, events and the claims open with the last floor. Before that, their pages say what is coming.
+  const floorsLeft = () => D.FLOORS.length - 1 - G.state.floor;
+  const closedNote = text => `<div class="account-card me-closed"><b>${_t`🔒 再扩建 ${floorsLeft()} 次开放`}</b><small>${text}</small></div>`;
   let view = null, mailTab = 'official', reviewing = null;
   function openView(name) {
     if (name !== 'menu') reviewing = null;
@@ -476,9 +484,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (view === 'mail') renderMail();
     else if (view === 'friends') renderFriends();
     else if (view === 'menu') renderMenu();
-    else if (view === 'card') renderCard();
-    else if (view === 'board') { rankTabs('board'); boards.open(); }
-    else if (view === 'event') { rankTabs('event'); events.open(); }
+    else if (view === 'me') renderMe();
+    else if (view === 'marks') renderMarks();
+    else if (view === 'board' || view === 'event') {
+      if (view === 'board' && !ranks) meTabs(view);
+      else { $('socialTitle').textContent = view === 'event' ? _t('🌀 本周活动') : RANKS[ranks][0]; $('socialTabs').innerHTML = ''; }
+      if (!H.isOpen(G.state)) $('socialBody').innerHTML = closedNote(view === 'board' ? _t('和好友、全部玩家比图鉴、名声、首领和人气。') : _t('每周一场特别规则的首领战，达标就有勋章。'));
+      else if (view === 'event') events.open();
+      else boards.open(ranks && RANKS[ranks][1], ranks === 'boss' && window.RIFT_ADVENTURE.BOSSES[G.state.adv?.raid || 0]?.key);
+    }
   }
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -510,8 +524,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function renderFriends() {
     const s = S();
-    $('socialTitle').textContent = _t('🤝 好友');
-    $('socialTabs').innerHTML = '';
+    meTabs('friends');
+    if (!signedIn()) {
+      $('socialBody').innerHTML = `<div class="social-empty">${_t('登录 Google 游戏账户后，可以加好友、逛别人的餐厅。')}</div><button class="pill-btn ok" id="meSignIn">${_t('去登录')}</button>`;
+      $('meSignIn').onclick = () => { closeModal(); G.openAccount('account'); };
+      return;
+    }
     $('socialBody').innerHTML = _t`
       <div class="account-card">
         <div class="uid-row"><span>我的 ID：<b>${esc(myCode())}</b></span><button class="pill-btn" id="copyMyId">复制</button></div>
@@ -567,34 +585,47 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.querySelectorAll('[data-order]').forEach(b => b.onclick = () => order(shop.menu.find(d => d.id === b.dataset.order)));
   }
 
-  // ---- The player's card: face, frame and three medals, and everything there is to collect ----
+  // ---- The player's card: face, frame, three medals and how far the game has come ----
   const amount = (m, n) => m.low ? _t`${Number(n).toFixed(1)} 秒` : Math.floor(n).toLocaleString('en-US');
-  function renderCard() {
-    const st = G.state, book = G.codexBook(true), marks = H.look(st, book), h = H.of(st), face = (frame, size) => H.face(st.bossSprite, frame, size);
-    const frames = marks.filter(m => m.frame), medals = marks.filter(m => m.tier), have = l => l.filter(m => m.got).length;
-    rankTabs('card');
+  const faceOf = (frame, size) => H.face(G.state.bossSprite, frame, size);
+  function renderMe() {
+    const st = G.state, book = G.codexBook(true), frames = H.look(st, book).filter(m => m.frame), h = H.of(st);
+    const facts = [[_t('名声'), Math.floor(st.rep || 0).toLocaleString('en-US')], [_t('图鉴'), `${book.got} / ${book.total}`], [_t('餐厅扩建'), `${st.floor} / ${D.FLOORS.length - 1}`],
+      [_t('探索等级'), 'Lv.' + st.exploreLv], [_t('战斗等级'), 'Lv.' + window.RIFT_ADVENTURE.combatLevelInfo(st.adv?.bxp).lv], [_t('成就'), `${Object.keys(h.got).length} / ${H.MARKS.length}`]];
+    meTabs('me');
+    $('socialBody').innerHTML = `
+      <div class="account-card my-card">${faceOf(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b>${signedIn() ? `<small>ID ${esc(myCode())}</small>` : ''}${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
+      <div class="me-keys"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
+      <div class="me-facts">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+      <div class="social-sub">${_t`头像框 ${frames.filter(m => m.got).length} / ${frames.length}`}</div>
+      <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${faceOf('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
+        `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${faceOf(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>
+      <div class="social-note">${_t('好友列表、排行和来访的玩家会看到这张名片。头像就是老板造型。头像框和勋章不影响任何数值，得到后永久保留。')}</div>`;
+    $('meLook').onclick = () => { closeModal(); G.openLook(); };
+    $('meAccount').onclick = () => { closeModal(); G.openAccount('account'); };
+    act('frame', renderMe, id => { if (id && !h.got[id]) { G.toast(H.MARKS.find(m => m.id === id).how); return; } H.wear(st, id); G.cue('tap'); });
+  }
+  const act = (attr, draw, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); G.save(); draw(); G.hud(); }; });
+
+  // ---- Everything there is to achieve ----
+  function renderMarks() {
+    const st = G.state, marks = H.look(st, G.codexBook(true)), h = H.of(st), medals = marks.filter(m => m.tier);
+    meTabs('marks');
     // One line per mark. A mark with a frame and a medal gives both at once; the last boss frame has no medal of its own.
     const row = m => {
       const shown = h.show.includes(m.id);
       const key = m.ready ? `<button class="pill-btn ok" data-claim="${m.id}">${_t('领取')}</button>`
         : m.got ? (m.tier ? `<button class="pill-btn ${shown ? 'on' : ''}" data-show="${m.id}" aria-pressed="${shown}">${shown ? _t('展示中') : _t('展示')}</button>` : `<span class="mark-got">✓</span>`)
-        : m.event ? `<button class="pill-btn" data-goevent>${_t('去活动')}</button>` : `<span class="mark-now">${m.low && !m.now ? '—' : amount(m, m.now)}<small>/ ${amount(m, m.need)}</small></span>`;
-      return `<div class="mark ${m.got ? 'got' : m.ready ? 'ready' : ''}">${m.tier ? H.medal(m.id, 34) : face(m.frame, 40)}<div class="mark-text"><b>${m.name}${h.times[m.id] > 1 ? ' ×' + h.times[m.id] : ''}</b><small>${m.how}${m.tier && m.frame ? _t(' · 附头像框') : ''}</small>
+        : m.event ? (h.open ? `<button class="pill-btn" data-goevent>${_t('去活动')}</button>` : '') : `<span class="mark-now">${m.low && !m.now ? '—' : amount(m, m.now)}<small>/ ${amount(m, m.need)}</small></span>`;
+      return `<div class="mark ${m.got ? 'got' : m.ready ? 'ready' : ''}">${m.tier ? H.medal(m.id, 34) : faceOf(m.frame, 40)}<div class="mark-text"><b>${m.name}${h.times[m.id] > 1 ? ' ×' + h.times[m.id] : ''}</b><small>${m.how}${m.tier && m.frame ? _t(' · 附头像框') : ''}</small>
         ${m.id === 'rave3' && h.engraved.length ? `<small class="engraved">${h.engraved.slice(-3).map(x => _t`第 ${x.week - window.RIFT_EVENTS.FIRST + 1} 周 第 ${x.place} 名`).join(' · ')}</small>` : ''}${m.got || m.ready || m.event ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
     };
-    $('socialBody').innerHTML = `
-      <div class="account-card my-card">${face(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b><small>⭐ ${Math.floor(st.rep || 0).toLocaleString('en-US')} · ${_t`图鉴 ${book.got} / ${book.total}`}</small>${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
-      <div class="social-note">${_t('好友列表、排行和来访的玩家会看到这张名片。头像就是老板造型。头像框和勋章不影响任何数值，得到后永久保留。')}</div>
-      <div class="social-sub">${_t`头像框 ${have(frames)} / ${frames.length}`}</div>
-      <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${face('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
-        `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${face(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>
-      <div class="social-sub">${_t`勋章 ${have(medals)} / ${medals.length} · 最多展示 ${H.SHOWN} 枚`}</div>
+    $('socialBody').innerHTML = `${h.open ? '' : closedNote(_t('开放后达到目标，就能领取勋章和头像框。首领时间从开放后开始记录。'))}
+      <div class="social-sub">${_t`勋章 ${medals.filter(m => m.got).length} / ${medals.length} · 最多展示 ${H.SHOWN} 枚`}</div>
       ${marks.map(row).join('')}`;
-    const act = (attr, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); G.save(); renderCard(); paintDock(); }; });
-    act('claim', id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(m.tier && m.frame ? _t`🏅 获得勋章和头像框「${m.name}」` : m.tier ? _t`🏅 获得勋章「${m.name}」` : _t`🏅 获得头像框「${m.name}」`); } });
+    act('claim', renderMarks, id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(m.tier && m.frame ? _t`🏅 获得勋章和头像框「${m.name}」` : m.tier ? _t`🏅 获得勋章「${m.name}」` : _t`🏅 获得头像框「${m.name}」`); } });
+    act('show', renderMarks, id => { H.show(st, id); G.cue('tap'); });
     document.querySelectorAll('[data-goevent]').forEach(b => { b.onclick = () => openView('event'); });
-    act('show', id => { H.show(st, id); G.cue('tap'); });
-    act('frame', id => { if (id && !h.got[id]) { G.toast(H.MARKS.find(m => m.id === id).how); return; } H.wear(st, id); G.cue('tap'); });
   }
 
   // ---- Keys on the live view ----
@@ -603,30 +634,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     m.hidden = !n; m.textContent = n > 99 ? '99+' : n;
     f.hidden = !req; f.textContent = req;
   }
-  // The card also belongs to players without an account; strolling and friends need one.
-  function paintDock() {
-    const card = H.isOpen(G.state), h = H.of(G.state);
-    $('socialDock').hidden = !!visiting || !(signedIn() || card);
-    $('btnStroll').hidden = $('btnFriends').hidden = !signedIn();
-    $('btnCard').hidden = !card;
-    if (card) $('cardFace').innerHTML = H.face(G.state.bossSprite, h.frame, 28);
-  }
-  // It appears with the last floor, as a present for finishing it.
+  function paintDock() { $('socialDock').hidden = !!visiting || !signedIn(); }
+  // Boards, events and claims open with the last floor, as a present for finishing it.
   function openCard() {
     if (!H.isOpen(G.state)) return;
     const h = H.of(G.state);
-    paintDock();
     if (h.told) return;
     h.told = true;
-    addMail('game', 'notice', _t('🏆 排行和名片开放了'), _t('餐厅完成了最后一次扩建。画面左下角多了「排行」：可以和好友、全部玩家比图鉴、名声、首领和人气，也可以在名片里领取头像框和勋章。'));
+    addMail('game', 'notice', _t('🏆 排行、活动和成就开放了'), _t('餐厅完成了最后一次扩建。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；探险里带「活动」标记的首领有每周活动；点左上角的头像，可以领取头像框和勋章。'));
     G.save();
   }
 
   $('btnMail').onclick = () => openView('mail');
   $('btnStroll').onclick = stroll;
   $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast(_t('请先登录 Google 游戏账户'));
-  // Something to claim comes first; without an account there is no board, but there is the event.
-  $('btnCard').onclick = () => openView(H.look(G.state, G.codexBook()).some(m => m.ready) ? 'card' : window.RIFT_EVENTS.waiting(G.state).length || !signedIn() ? 'event' : 'board');
+  $('btnMe').onclick = () => openView('me');
+  $('btnRankDiner').onclick = () => openRanks('diner');
+  $('btnRankBoss').onclick = () => openRanks('boss');
+  $('btnRankCodex').onclick = () => openRanks('codex');
+  $('raidEvent').onclick = () => openView('event');
   $('closeSocial').onclick = closeModal;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) closeModal(); };
 
@@ -650,6 +676,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, leave,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, meetFriends, renderCard, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
+      requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
   };
 })();
