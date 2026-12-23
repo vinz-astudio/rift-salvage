@@ -673,14 +673,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (let i = 1; i < minT; i++) w[i] = 0;
     let r = Math.random() * w.reduce((s, v) => s + v, 0), tier = 1;
     while (tier < 5 && r >= w[tier]) { r -= w[tier]; tier++; }
-    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };   // multi: chance that a whole skill slot goes off
     for (const k of Object.keys(out)) {
       if (!base[k]) continue;
       if (k === 'dmg' || k === 'petDmg') out[k] = Math.max(1, Math.round(base[k] * (0.85 + tier * 0.25)));
       else if (k === 'guard' || k === 'lives') out[k] = base[k];
       else out[k] = Number((base[k] * (0.85 + tier * 0.25)).toFixed(2));
     }
-    const pool = ['dmg', 'arc', 'crit', 'guard', 'lives', 'comboDmg', 'petDmg'];
+    const pool = ['dmg', 'arc', 'crit', 'guard', 'lives', 'comboDmg', 'petDmg', 'multi'];
     const affixCount = 1 + Math.min(2, Math.floor((tier + 1) / 2));
     for (let i = 0; i < affixCount; i++) {
       const k = pool[Math.floor(Math.random() * pool.length)];
@@ -690,6 +690,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else if (k === 'guard') out.guard += (tier >= 3 && Math.random() < 0.5 ? 2 : 1);
       else if (k === 'lives') { if (tier >= 4) out.lives += 1; else out.dmg += Math.max(1, tier); }
       else if (k === 'comboDmg') out.comboDmg = Number((out.comboDmg + (0.01 + Math.random() * 0.01) * Math.min(3, tier)).toFixed(2));
+      else if (k === 'multi') out.multi = Number((out.multi + (0.01 + Math.random() * 0.008) * tier).toFixed(2));
       else if (k === 'petDmg') out.petDmg += Math.round((1 + Math.random() * 1.5) * tier);
     }
     const prefs = EQUIP_PREFIXES[tier] || EQUIP_PREFIXES[1];
@@ -700,7 +701,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
   function calcEquipStats(equipMap = {}, gearFallback = {}, equipBag = []) {
-    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0 };
+    const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
     equipMap = equipMap || {}; gearFallback = gearFallback || {};
     const bag = Array.isArray(equipBag) ? equipBag : [];
     const resolve = id => !id ? null : (EQUIP_ITEMS[id] || bag.find(x => x && x.uid === id) || null);
