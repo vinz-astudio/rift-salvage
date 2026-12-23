@@ -42,6 +42,7 @@
 
     <!-- Compact Top Bar -->
     <header class="top-bar" id="topBar">
+      <div class="me-box"><button type="button" class="me-key" id="btnMe" aria-label="个人主页" title="个人主页"></button></div>
       <div class="top-chips">
         <button type="button" class="top-chip gold" id="goldTop" aria-label="金币" aria-expanded="false">100</button>
         <span class="top-chip rep" id="repTop">⭐ 20</span>
@@ -63,13 +64,13 @@
           <span id="dayLabel"></span>
           <div class="help-diner"><button class="help-btn" data-help="@stage" aria-label="功能介绍" title="功能介绍">?</button></div>
           <div class="corner-keys" id="restKeys">
-            <button class="corner-key win-btn" id="btnEditLayout">布置</button>
             <button class="corner-key win-btn" id="btnDaily">每日</button>
+            <button class="corner-key rank-key" id="btnRankDiner">排行</button>
           </div>
+          <div class="decor-key"><button class="social-btn win-btn" id="btnEditLayout">布置</button></div>
           <div class="social-dock" id="socialDock" hidden>
             <button class="social-btn" id="btnStroll">逛街</button>
             <button class="social-btn" id="btnFriends">好友<span class="badge-num" id="friendBadge" hidden>0</span></button>
-            <button class="social-btn" id="btnCard" hidden><span id="cardFace"></span>排行</button>
           </div>
           <div class="visit-bar" id="visitBar" hidden></div>
           <div class="trader-call" id="traderCall" hidden></div>
@@ -167,12 +168,14 @@
           <div class="adv-info" id="advInfo"></div>
           <button class="pill-btn adv-centre" id="btnCentre" aria-label="回到自己身边" hidden>◎ 回到我</button>
           <button class="pill-btn" id="btnGoHome" hidden>回店里</button>
+          <button class="corner-key rank-key" id="btnRankBoss">排行</button>
         </div>
         <div id="missions" class="field-scroll" hidden>
           <div id="raidPick" role="group" aria-label="首领挑战"></div>
           <div id="raidGrades" role="group" aria-label="难度"></div>
           <div class="route-card raid" id="raid">
             <i id="raidArt" aria-hidden="true"></i>
+            <button id="raidEvent" hidden></button>
             <small>首领挑战</small><b id="raidName"></b><span id="raidNote"></span><span id="raidLoot"></span>
             <span id="raidCost"></span><div class="raid-keys"><button id="raidGo">挑战</button><button id="raidTry">练习</button></div>
           </div>
@@ -193,6 +196,7 @@
         <div class="codex-head">
           <button class="help-btn" data-help="codex" aria-label="功能介绍" title="功能介绍">?</button>
           <b id="codexCount"></b>
+          <button class="corner-key rank-key" id="btnRankCodex">排行</button>
         </div>
         <div class="drawer-scroll" id="codexScroll">
           <div class="page-top">
@@ -364,7 +368,7 @@
       </div>
     </div>
 
-    <!-- Strolling menu, friends and mail -->
+    <!-- The player's own pages (card, marks, boards, event, friends), the strolling menu and mail -->
     <div class="merchant-modal" id="socialModal">
       <div class="merchant-sheet">
         <div class="drawer-head">

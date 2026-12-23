@@ -40,6 +40,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const n = Math.max(0, week), boss = CAST[n % CAST.length], rule = RULES[n % RULES.length], fit = [0, 1, 2].filter(k => LIFE[boss.key][rule.id][k]), k = fit[Math.floor(n / 3) % fit.length];
     return { week, no: week - FIRST + 1, end: endOf(week), boss, rule, kit: KITS[k], life: LIFE[boss.key][rule.id][k], title: _t`${rule.name} · ${boss.name}` };
   }
+  // Where the event of this week is found: the number of its boss on the exploring page, and the time left in words.
+  const raidOf = () => A.BOSSES.findIndex(b => b.key === eventOf(weekOf(Date.now())).boss.key);
+  const leftText = ev => { const hours = Math.max(1, Math.ceil((ev.end - Date.now()) / 3600000)); return hours > 48 ? _t`还剩 ${Math.floor(hours / 24)} 天` : _t`还剩 ${hours} 小时`; };
   // The foe and the fighter of this week, for the ring in app.js.
   function setUp(ev) {
     const r = ev.rule, boss = { ...ev.boss, arc: ev.boss.arc * (r.arc || 1), turns: r.turns || ev.boss.turns, tide: r.tide || ev.boss.tide, veil: r.veil || 0 };
@@ -108,7 +111,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const out = await boards.banned(), uid = user().uid, top = B().order((await api().eventTop(p.week, 10)).map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid)), 'score').slice(0, 3), place = top.findIndex(r => r.uid === uid) + 1;
         if (place) {
           h.engraved = [...(h.engraved || []), { week: p.week, place }].slice(-30);
-          mail(_t`🏅 第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, _t('名次已经刻在你的勋章上，在「我的名片」里可以看到。'));
+          mail(_t`🏅 第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, _t('名次已经刻在你的勋章上，在「成就」里可以看到。'));
         }
         G.save();
       } catch { p.asked = false; }
@@ -137,7 +140,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function draw() {
       if (el('socialTabs').dataset?.page !== 'event') return;
-      const st = G.state, ev = now(), e = record(st), n = left(st), r = ev.rule, SK = A.SKILLS, hours = Math.max(1, Math.ceil((ev.end - Date.now()) / 3600000)), wait = waiting(st);
+      const st = G.state, ev = now(), e = record(st), n = left(st), r = ev.rule, SK = A.SKILLS, wait = waiting(st);
       const { TRIGGERS } = A, kitText = ev.kit.skills.map(k => `<span class="skill-chip"><b>${SK[k.ids[0].id].ico} ${SK[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].name}</small></span>`).join('');
       const goal = (g, i) => { const m = H.MARKS.find(x => x.id === g.id), got = e.got.includes(g.id), ready = wait.includes(g.id);
         return `<div class="mark ${got ? 'got' : ready ? 'ready' : ''}">${H.medal(g.id, 34)}<div class="mark-text"><b>${g.text}</b><small>${[_t('铜勋章'), _t('银勋章'), _t('金勋章和头像框')][i]}${H.of(st).times[g.id] ? _t` · 得过 ${H.of(st).times[g.id]} 次` : ''}</small></div>${got ? '<span class="mark-got">✓</span>' : ready ? `<button class="pill-btn ok" data-eclaim="${m.id}">${_t('领取')}</button>` : e.best && g.need < e.best ? `<span class="mark-now">${_t`差 ${pay(e.best - g.need)}`}</span>` : ''}</div>`; };
@@ -149,7 +152,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         list = `<div class="subtabs">${chip('', _t('好友'))}${chip('1', _t('全部'))}</div>` + (lines ? lines.map((x, i) => boards.line(x, i, lines, 'score', i + 1)).join('') || `<div class="social-empty">${_t('本周还没有成绩。')}</div>` : `<div class="social-empty">${failed ? _t('排行榜暂时打不开，请稍后再试。') : _t('正在读取排行榜…')}</div>`);
       }
       el('socialBody').innerHTML = `
-        <div class="account-card event-card"><div class="event-head"><i aria-hidden="true">${G.icon(ev.boss.icon)}</i><div><b>${ev.title}</b><small>${_t`首领狂想 · 第 ${ev.no} 周`} · ${hours > 48 ? _t`还剩 ${Math.floor(hours / 24)} 天` : _t`还剩 ${hours} 小时`}</small><p>${r.text}</p></div></div>
+        <div class="account-card event-card"><div class="event-head"><i aria-hidden="true">${G.icon(ev.boss.icon)}</i><div><b>${ev.title}</b><small>${_t`首领狂想 · 第 ${ev.no} 周`} · ${leftText(ev)}</small><p>${r.text}</p></div></div>
           <button class="pill-btn ok" id="eventGo" ${n ? '' : 'disabled'}>${n ? _t`挑战（今天还有 ${n} 次）` : _t('今天的正式挑战用完了')}</button><button class="pill-btn" id="eventTry">${_t('练习（不限次数，不计成绩）')}</button>
           <div class="skill-row">${kitText}</div><small>${_t`装备和技能本周统一借给你：${ev.kit.name}。不花体力，输了不丢东西。`}</small></div>
         ${last ? `<div class="social-note event-last">${last}</div>` : ''}
@@ -181,5 +184,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  global.RIFT_EVENTS = { CAST, GOALS, RULES, KITS, LIFE, TRIES, FIRST, weekOf, dayOf, endOf, eventOf, setUp, record, left, begin, finish, waiting, claim, create };
+  global.RIFT_EVENTS = { CAST, GOALS, RULES, KITS, LIFE, TRIES, FIRST, weekOf, dayOf, endOf, eventOf, raidOf, leftText, setUp, record, left, begin, finish, waiting, claim, create };
 })(typeof window !== 'undefined' ? window : globalThis);

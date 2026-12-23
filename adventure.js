@@ -1082,12 +1082,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return base.grades[Number.isInteger(n) && GRADES[n] ? n : [2, 1, 0].find(g => bossOpen(base, g))];
     }
     let raidShown = '';
+    // The boss of the weekly event wears a tag, and its card has the key to the event (social.js opens it).
+    function eventLine() {
+      const E = global.RIFT_EVENTS, st = api.state(); if (!E) return '';
+      const left = D.FLOORS.length - 1 - st.floor, ev = E.eventOf(E.weekOf(Date.now()));
+      return `<b>${_t('🌀 本周活动')}</b><span>${global.RIFT_HONORS.isOpen(st) ? ev.rule.name + ' · ' + E.leftText(ev) : _t`🔒 再扩建 ${left} 次开放`}</span>`;
+    }
     function paintRaid() {
-      const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade), look = [boss.key, boss.grade, ...GRADES.map((_, g) => bossOpen(base, g))].join();
+      const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade), look = [boss.key, boss.grade, ...GRADES.map((_, g) => bossOpen(base, g)), eventLine()].join();
       if (look === raidShown) return;
       raidShown = look;
+      const special = global.RIFT_EVENTS ? global.RIFT_EVENTS.raidOf() : -1, here = BOSSES[special] === base;
+      $('raid').classList.toggle('has-event', here); $('raidEvent').hidden = !here; $('raidEvent').innerHTML = here ? eventLine() : '';
       const pick = change => () => { if (fighting || card) return; change(); api.save(); paintRaid(); };
-      $('raidPick').innerHTML = BOSSES.map((b, i) => `<button data-raid="${i}" aria-label="${b.kind} · ${b.name}" aria-pressed="${b === base}"><i aria-hidden="true">${api.icon(b.icon)}</i>${b.kind}</button>`).join('');
+      $('raidPick').innerHTML = BOSSES.map((b, i) => `<button data-raid="${i}" aria-label="${b.kind} · ${b.name}" aria-pressed="${b === base}"><i aria-hidden="true">${api.icon(b.icon)}</i>${b.kind}${i === special ? `<em>${_t('活动')}</em>` : ''}</button>`).join('');
       $('raidPick').querySelectorAll('[data-raid]').forEach(key => { key.onclick = pick(() => { adv().raid = Number(key.dataset.raid); delete adv().raidGrade; }); });
       $('raidGrades').innerHTML = GRADES.map((g, i) => `<button data-grade="${i}" style="--gc:${g.color}" aria-pressed="${i === boss.grade}">${bossOpen(base, i) ? '' : '🔒 '}${g.name}</button>`).join('');
       $('raidGrades').querySelectorAll('[data-grade]').forEach(key => { key.onclick = pick(() => { adv().raidGrade = Number(key.dataset.grade); }); });
