@@ -24,10 +24,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // Finding things: ring at level 1, stamina, items found, explore experience. Each level makes the ring harder and the finds better.
   const JOBS = {
-    gather:   { hits: 2, arcDeg: 128, speed: 1.35, cost: 6, items: 2, xp: 5 },
-    search:   { hits: 3, arcDeg: 118, speed: 1.42, cost: 5, items: 2, xp: 6 },
-    fish:     { hits: 3, arcDeg: 110, speed: 1.52, cost: 6, items: 2, xp: 6 },
-    pickLock: { hits: 4, arcDeg: 88,  speed: 1.40, cost: 7, items: 3, xp: 8 }
+    gather:   { hits: 2, arcDeg: 128, speed: 1.35, items: 2, xp: 5 },
+    search:   { hits: 3, arcDeg: 118, speed: 1.42, items: 2, xp: 6 },
+    fish:     { hits: 3, arcDeg: 110, speed: 1.52, items: 2, xp: 6 },
+    pickLock: { hits: 4, arcDeg: 88,  speed: 1.40, items: 3, xp: 8 }
   };
   const atLevel = (ring, lv) => ({ ...ring, accel: .05, widen: 0, arcDeg: ring.arcDeg * (1 - .04 * (lv - 1)), speed: ring.speed * (1 + .05 * (lv - 1)) });
   const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);

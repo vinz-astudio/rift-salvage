@@ -249,7 +249,7 @@ if (require.main === module) (async () => {
   u.get('closeDrawer').onclick(); assert.equal(has['app.has-window'], false);
   // The lowest row picks the scene, the row above it belongs to the scene, and corner keys sit in the scene itself.
   const row = (from, to) => [...html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from))).matchAll(/<button[^>]* id="(\w+)"/g)].map(m => m[1]).join();
-  assert.equal(row('id="restKeys"', '</div>'), 'btnDaily,btnRankDiner'); assert.equal(row('id="arKeys"', '</div>'), 'btnBag,btnTeleBox,btnReturnCruise');
+  assert.equal(row('id="restKeys"', '</div>'), 'btnDaily,btnRankDiner'); assert.equal(row('id="arKeys"', '</div>'), 'btnRetryCam,btnBag,btnTeleBox,btnReturnCruise');
   assert.equal(row('class="mode-row"', '</div>'), 'btnModeRest,btnModeMap,btnFarm,btnCodex');
   const bars = { restBar: 'btnRest,btnMenu,btnKitchen', exploreBar: 'btnTrip,btnCamp,btnProbTable', farmBar: 'farmOrders,farmHalls,farmHelpers', codexBar: 'btnCodexMat,btnCodexTool,btnCodexWar,btnCodexMore' };
   for (const [id, keys] of Object.entries(bars)) { assert.equal(row(`id="${id}"`, '</div>'), keys); assert.equal(new RegExp(`id="${id}" hidden`).test(html), id !== 'restBar', 'the page starts with the diner keys'); }

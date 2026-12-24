@@ -271,7 +271,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="social-sub event-sub"><span>${_t`自选第三环 · 第 ${RUN.joins[2]} 秒加入`}</span></div><div class="event-rings" id="eventRings">${ev.picks.map(pick).join('')}</div>`;
       // The four slots.
       const slots = kit.map((k, i) => `<li><button data-eslot="${i}" class="${useless(ev, k.id) ? 'dead' : ''}"><span class="event-pic">${D.kitPic(k.id) || SK[k.id].ico}</span><span><b>${SK[k.id].name}</b><small>${useless(ev, k.id) ? _t`本周${ev.immune.name}，带了没有用` : TRIGGERS[k.on].name}</small></span><em>${_t('更换')}</em></button></li>`).join('');
-      const kitBox = `<div class="social-sub event-sub"><span>${_t('出战技能')}</span><button class="event-advice" id="eventAdvice">${_t('推荐搭配')}</button></div><div class="event-kit"><ul>${slots}</ul><small>${_t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾、弹反和回心每场合计只能救 ${RUN.saves} 次。不花体力。`}</small></div>`;
+      const kitBox = `<div class="social-sub event-sub"><span>${_t('出战技能')}</span><button class="event-advice" id="eventAdvice">${_t('推荐搭配')}</button></div><div class="event-kit"><ul>${slots}</ul><small>${_t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾、弹反和回心每场合计只能救 ${RUN.saves} 次。`}</small></div>`;
       // The marks side by side, from bronze up, with a line that fills up to the best one reached.
       const goal = g => { const got = e.got.includes(g.id), ready = wait.includes(g.id), times = H.of(st).times[g.id];
         return `<div class="event-goal ${got ? 'got' : ready ? 'ready' : ''}">${H.medal(g.id, 40)}<b>${num(g.need)}</b><small>${g.name}${g.gift ? _t`，素材 ×${g.gift}` : ''}${times ? ` · ${_t`得过 ${times} 次`}` : ''}</small>

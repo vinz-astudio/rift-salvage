@@ -22,7 +22,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
   const MIMIC = { name: _t('裂隙宝箱怪'), icon: ['foes', 3], cat: 'junk', speed: 1, arc: .9, tough: 1.2 };   // only out of a chest
   const RULES = { sight: 2, beastSight: 4, ring: 25, beast: .045, junk: .025, ruin: .005, junkDays: 3, lose: .3,
-    // Stamina is a bar of 100 that fills by the real clock, also while the game is closed.
+    // Stamina belongs to the old walking map alone, which no key opens any more. Bosses, cruises and ruins never cost any.
     stamina: 100, cost: { walk: .4, fight: 8, junk: 6, ruin: 7 },
     slowMin: 480, homeMin: 60,                                             // minutes from empty to full: on the road, in the diner
     bag: 5, heal: 20, healStar: 8 };
@@ -763,7 +763,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // practice: the same boss for nothing. It is rated, but nothing is paid, won, lost or written down.
     function fight(x, y, foe, level, tInfo, practice = false, paid = false) {
       if (fighting) return;
-      const boss = foe.grade !== undefined && foe, cost = boss || paid ? 0 : RULES.cost.fight, energy = boss && !practice && !paid ? BOSS_ENERGY : 0;
+      const boss = foe.grade !== undefined && foe, cost = boss || paid || direct ? 0 : RULES.cost.fight, energy = boss && !practice && !paid ? BOSS_ENERGY : 0;
       if (energy && api.energy() < energy) { toast(api.shortEnergy(energy)); return; }
       if (cost && tired(cost)) return;
       const mine = adv(), b = fighter(boss ? boss.hp : tInfo.hp);
@@ -1065,15 +1065,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const routeLevel = () => adv().route?.level || api.state().exploreLv;
     function startJob(id) {
       const level = routeLevel(), job = jobAt(id, level), mine = adv();
-      if (!direct || fighting || card || tired(job.cost)) return;
+      if (!direct || fighting || card) return;
       const started = api.fight({ job, tInfo: job }, (won, pace, fired, taps) => {
         fighting = false;
         if (adv() !== mine) return;
         if (!won) {
-          show({ settle: true, title: _t('差一点！'), text: _t('再试一次不扣体力。'), keys: [[_t('重试'), () => { close(); startJob(id); }], [_t('收队'), retire]] });
+          show({ settle: true, title: _t('差一点！'), text: _t('再试一次吧。'), keys: [[_t('重试'), () => { close(); startJob(id); }], [_t('收队'), retire]] });
           return;
         }
-        spend(job.cost);
         // A lock is a small chest: its first find is rolled one level up.
         const ids = Array.from({ length: job.items }, (_, i) => job.wire && !i ? 'scrap_wire' : roll(Math.min(5, level + (id === 'pickLock' && !i ? 1 : 0)), job.cats));
         if (pace === 'fast') ids.push(job.quick);
@@ -1127,7 +1126,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       show({ icon: job ? job.icon : api.icon(enemy.icon),
         title: (r.index + 1) + ' / ' + r.events.length + ' · ' + (job ? job.name : enemy.name),
         text: (job ? _t`按中 ${job.hits} 次 · 完成后连点抢收` : _t('遭遇战 · 左右都能打，同侧有加成')) +
-          '<br>' + 'Lv.' + level + ' · ' + hardness(ring) + '　<i class="coin energy"></i>−' + (job ? job.cost : RULES.cost.fight),
+          '<br>' + 'Lv.' + level + ' · ' + hardness(ring),
         keys: [[job ? job.action : _t('迎战'), play], [_t('收队'), retire]] });
     }
     const bossOpen = (boss, grade = 0) => !grade || bossBeaten(api.state().bestTimes, boss.key, grade - 1);
@@ -1215,8 +1214,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       paintGrade(); alignSlides();
     }
     function missionInfo(clockOnly = false) {
-      const a = adv(), sta = Math.floor(stamina());
-      const info = $('advInfo'), summary = _t('体力 ') + sta + '/100 · ' + _t('收获 ') + lootCount() + (a.gold ? _t(' · 金币 +') + a.gold : '');
+      const a = adv();
+      // Only what a ruin under way has brought in so far; empty, the label is gone.
+      const info = $('advInfo'), summary = lootCount() || a.gold ? _t('收获 ') + lootCount() + (a.gold ? _t(' · 金币 +') + a.gold : '') : '';
       if (info.textContent !== summary) info.textContent = summary;
       $('btnGoHome').hidden = true;
       if (clockOnly) return;
@@ -1618,11 +1618,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
     }
     function renderStats(pane, stats) {
-      const sta = Math.floor(stamina()), best = api.state().bestTimes || {}, lv = combatLevelInfo(adv().bxp || 0);
+      const best = api.state().bestTimes || {}, lv = combatLevelInfo(adv().bxp || 0);
       const record = boss => GRADES.map((g, i) => { const key = bossKey(boss.key, i), sec = best[key], grade = api.state().bestGrades?.[key]; return `<span class="grade-pill ${sec ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${ratingOrder.includes(grade) ? grade : '—'}</b><b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
       const old = boss => !GRADES.some((g, i) => best[bossKey(boss.key, i)]) && bossBeaten(best, boss.key);
       pane.innerHTML = `${levelHead(lv)}
-        <div class="war-hero">${figure()}<div>${attackHtml()}<div class="war-xp"><div><span>${_t('体力')}</span><span>${sta}/${RULES.stamina}</span></div><div class="xp-bar-track"><div class="xp-bar-fill sta" style="width:${Math.min(100, Math.round(sta * 100 / RULES.stamina))}%"></div></div></div></div></div>
+        <div class="war-hero">${figure()}<div>${attackHtml()}</div></div>
         <h3 class="trip-head">${_t('属性加成')}</h3><p class="exp-note">${_t('来自身上穿的装备。')}</p>${statTiles(stats)}
         <h3 class="trip-head">${_t('首领记录')}</h3><div class="boss-records">${BOSSES.map(b => `<div class="boss-record">${api.icon(b.icon)}<div><b>${b.name}</b>${old(b) ? `<small>${_t('旧版打赢过')}</small>` : ''}<div class="grade-pills">${record(b)}</div></div></div>`).join('')}</div>`;
     }
