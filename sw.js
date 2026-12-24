@@ -16,6 +16,7 @@ const PRECACHE_URLS = [
   './boards.js?v=13.56',
   './events.js?v=13.56',
   './app.js?v=13.56',
+  './visit.js?v=13.56',
   './social.js?v=13.56',
   './help.js?v=13.56',
   './guide.js?v=13.56',

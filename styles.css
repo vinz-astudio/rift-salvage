@@ -1236,6 +1236,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .visit-bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:14px;background:#271d2df0;border:1px solid #c38450;color:#ffe6b7}
 .visit-name{font-size:14px;font-weight:900;overflow-wrap:anywhere}
 .visit-name small{color:#d9c39a;font-weight:700;margin-left:4px}
+.visit-news{font-size:13px;line-height:18px;height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#bff6f8;font-weight:700;font-variant-numeric:tabular-nums}
 .visit-keys{display:flex;gap:6px;flex-wrap:wrap}
 .visit-keys .pill-btn{flex:1;min-height:38px}
 .visit-tag{align-self:center;padding:4px 10px;border-radius:999px;background:rgba(99,217,200,.18);border:1px solid #63d9c8;color:#bff6f8;font-size:13px;font-weight:800}

@@ -60,6 +60,7 @@ function player(uid, name) {
     notices: async () => server.notices
   } };
   Object.assign(ctx.window.RIFT_GAME, { touch: () => { log.touched = true; }, synced: false });
+  vm.runInContext(fs.readFileSync('visit.js', 'utf8'), ctx, { filename: 'visit.js' });
   vm.runInContext(fs.readFileSync('social.js', 'utf8'), ctx, { filename: 'social.js' });
   const api = ctx.window.RIFT_SOCIAL;
   return { uid, state, log, el, api, on, game: ctx.window.RIFT_GAME, T: api._test, D, publish() { server.shops[uid] = { ...api.card(), uid, at: clock }; } };
@@ -106,7 +107,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   for (let n = 1; n <= 2; n++) await a.T.order(dish);
   for (let n = 1; n <= 4; n++) assert.equal(a.T.learnChance(n), 0);
   assert.equal(a.state.gold, 1000 - 3 * 120); assert.equal(a.T.S().tastes[b.uid + ':11'], 3); assert.equal(a.state.dishes.length, 2, 'nothing learned before the fifth order');
-  assert.equal(a.T.seats.length, 1, 'we sit down and eat'); assert.equal(a.T.seats[0].phase, 'eating');
+  same([...a.log.scene.seats, ...a.log.scene.guests].find(x => x?.me).orders?.map(d => d.name), Array(3).fill('辐射鱼汤'), 'we come in as a guest with our three orders');
   assert.equal(server.inbox[b.uid].length, 3);
   b.T.receive(server.inbox[b.uid]);
   assert.equal(b.state.gold, 1000 + 3 * 120); assert.equal(b.T.unread('player'), 3);
