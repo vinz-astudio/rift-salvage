@@ -25,7 +25,7 @@ try {
   await click('btnEditLayout', 1200); await shot('09-decorate');
   for (const t of await js(`[...document.querySelectorAll('[data-build]')].map(b => b.dataset.build)`) || []) { await click(`[data-build=${t}]`, 600); await shot('09-decorate-' + t); }
   await click('btnBuildDone', 800);
-  await click('.help-diner .help-btn', 800); await shot('10-help'); await click('helpClose', 400);
+  await click('#restaurantView .help-btn', 800); await shot('10-help'); await click('helpClose', 400);
   await click('btnMail'); await shot('11-mail'); await click('closeSocial', 400);
   await click('btnFriends'); await shot('12-friends'); await click('closeSocial', 400);
   await js(`(() => { __RIFT_TEST__.traderNow(); const r = Math.random; Math.random = () => 0; try { __RIFT_TEST__.stepRestaurantTick(); } finally { Math.random = r; } })()`); await sleep(2500);

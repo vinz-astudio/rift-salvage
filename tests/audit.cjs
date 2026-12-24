@@ -28,14 +28,14 @@ function boot(save) {
   const y = boot(file); assert.equal(y.s.dishes[0].id, id, 'an old save gets its dish back'); assert.equal(y.s.menu[id].active, false); assert(y.s.events[0].includes(y.s.dishes[0].name));
   const z = boot({ ...file, dishes: y.s.dishes, menu: { [id]: { active: true, price: 9 } }, events: [] }); assert.equal(z.s.dishes.length, 1); assert.equal(z.s.menu[id].price, 9); assert.equal(z.s.events.length, 0); }
 
-// One teleport energy: it pays for teleports and boss challenges. 12 more come every half day, up to 18. Departing is free, going home gives none.
+// One teleport energy: it pays for teleports and boss challenges. 8 more come every six hours, up to 18. Departing is free, going home gives none.
 { const x = boot(), { g, s } = x; x.click('btnDepartCruise'); assert.equal(s.energy, 12); s.energy = 2;
   for (let n = 0; n < 2; n++) { g.addLoot('rotten_beef', 1); x.click('btnTeleBox'); }
   assert.equal(s.energy, 0); g.addLoot('rotten_beef', 1); const had = s.vault.rotten_beef; x.click('btnTeleBox'); assert.equal(s.vault.rotten_beef, had, 'no energy, no teleport');
   x.click('confirmReturnCruise'); assert.equal(s.energy, 0, 'returning gives none');
-  const file = x.saved(), at = file.energyAt, y = boot(file); assert.equal(y.s.energy, 0); y.jump(12 * 3600); assert.equal(y.s.energy, 12, 'half a day brings 12'); y.jump(12 * 3600); assert.equal(y.s.energy, 18, 'and 18 is all there is room for');
-  const later = (gone, energy) => { const z = boot({ ...file, energyAt: at + 2 - gone, energy }); z.jump(2); return z.s.energy; };
-  assert.equal(later(0, 5), 5, 'filled by the clock, not by loading'); assert.equal(later(1, 3), 15); assert.equal(later(2, 0), 18, 'also after days away');
+  const file = x.saved(), at = file.energyAt, y = boot(file); assert.equal(y.s.energy, 0); for (const want of [8, 16, 18]) { y.jump(6 * 3600); assert.equal(y.s.energy, want, 'six hours bring 8, and 18 is all there is room for'); }
+  const later = (gone, energy) => { const z = boot({ ...file, energyAt: at + 1.5 - gone / 2, energy }); z.jump(2); return z.s.energy; };
+  assert.equal(later(0, 5), 5, 'filled by the clock, not by loading'); assert.equal(later(1, 3), 11); assert.equal(later(2, 1), 17); assert.equal(later(9, 0), 18, 'also after days away');
   const { energyAt, ...old } = file, can = count => boot({ ...old, energy: 3, teleEnergy: 0, regenLeft: 9, boxes: [[{ uid: 1, id: 'sup:energy', count, x: 0, y: 0, shape: [[0, 0]] }]] }).s, o = can(1);
   assert.equal(o.energy, 17, 'an older save starts with 12 and its cans are used'); assert(!('teleEnergy' in o)); assert.equal(o.boxes[0].length, 0); assert.equal(can(3).energy, 18);
   assert(boot({ ...file, energyAt: at + 99 }).s.energyAt < at + 9, 'a clock that was set back'); }

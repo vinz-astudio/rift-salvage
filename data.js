@@ -24,10 +24,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // Finding things: ring at level 1, stamina, items found, explore experience. Each level makes the ring harder and the finds better.
   const JOBS = {
-    gather:   { hits: 2, arcDeg: 128, speed: 1.35, cost: 6, items: 2, xp: 5 },
-    search:   { hits: 3, arcDeg: 118, speed: 1.42, cost: 5, items: 2, xp: 6 },
-    fish:     { hits: 3, arcDeg: 110, speed: 1.52, cost: 6, items: 2, xp: 6 },
-    pickLock: { hits: 4, arcDeg: 88,  speed: 1.40, cost: 7, items: 3, xp: 8 }
+    gather:   { hits: 2, arcDeg: 128, speed: 1.35, items: 2, xp: 5 },
+    search:   { hits: 3, arcDeg: 118, speed: 1.42, items: 2, xp: 6 },
+    fish:     { hits: 3, arcDeg: 110, speed: 1.52, items: 2, xp: 6 },
+    pickLock: { hits: 4, arcDeg: 88,  speed: 1.40, items: 3, xp: 8 }
   };
   const atLevel = (ring, lv) => ({ ...ring, accel: .05, widen: 0, arcDeg: ring.arcDeg * (1 - .04 * (lv - 1)), speed: ring.speed * (1 + .05 * (lv - 1)) });
   const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);
@@ -41,7 +41,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   //   bosses: a short burst. Most per minute, held back by energy.
   //   cruises: middling. More per energy than a boss of the same stage, but several times the minutes.
   //   factory: no energy and hardly a minute of play, but real hours of waiting. A day of it is worth less than a day of energy.
-  const ENERGY = { add: 12, most: 18 };
+  const ENERGY = { start: 12, add: 8, most: 18 };   // a new player's store; every six hours; the most it holds
   const BOX_TELEPORT_COST = 2;
 
   const DARK_CUSTOMER_TYPES = [

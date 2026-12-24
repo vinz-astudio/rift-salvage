@@ -1508,13 +1508,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const onDoorStreet = w => dg.side === 'R'
             ? (w.x >= COLS + 1 && w.x < COLS + 4.5 && w.y > 0 && w.y < ROWS + 3)
             : (w.y >= ROWS + 1 && w.y < ROWS + 4.5 && w.x > 0 && w.x < COLS + 3);
-          const pick = !g.isDark && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
+          const pick = !g.isDark && !g.me && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
           if (pick) {
             const way = street(...LANES[pick.lane]), a = { x: pick.x, y: pick.y, fromLeft, id: g.spriteId = pick.id, walk: pick.walk, path: [] };
             Object.assign(pick, way[0], { path: way.slice(1), considered: false, pause: 0 });
             return a;
           }
           return { ...sidewalk(fromLeft)[0], fromLeft, id: g.spriteId ?? (g.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: [] };
+        };
+        // The player as a guest of another diner carries a small sign at the feet.
+        const itsMe = a => {
+          const p = px(a.x, a.y);
+          labels.push(() => {
+            c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+            const half = c.measureText(_t('你')).width / 2 + 9;
+            c.fillStyle = '#ffb648'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3;
+            c.beginPath(); c.roundRect(p.x - half, p.y + 2, half * 2, 27, 13); c.fill(); c.stroke();
+            c.fillStyle = '#4a2c22'; c.fillText(_t('你'), p.x, p.y + 23);
+          });
         };
         // Guests on their feet: the first to touch an empty table gets it, the others turn away or stand and wait.
         for (const g of [...floorList]) {
@@ -1540,6 +1551,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const still = advance(a, dt * (outside(a) ? 4 : 3.2));
           a.walk += dt * 13;
           objects.push({ z: a.x + a.y, draw: () => person(a, !still, false, false, false, still) });
+          if (g.me) itsMe(a);
           if (g.waited && g.phase !== 'escort') {
             const gp = px(a.x, a.y);
             labels.push(() => drawMiniPatience(gp.x, gp.y - 122, g.patienceLeft, g.patienceMax));
@@ -1585,6 +1597,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           a.walk += dt * 13;
           if (seated) { a.back = tb.seat[2]; a.flip = tb.seat[3]; a.sat = (a.sat || 0) + dt; }
           objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated, false, seated && seat.phase === 'eating') });
+          if (seat.me) itsMe(a);
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
             if (seat.phase === 'entering' && !seat.arrived) on.seated(i);

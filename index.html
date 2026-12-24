@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="废土餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土餐厅 · PWA v13.56</title>
+  <title>废土餐厅 · PWA v13.57</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.56" />
+  <link rel="stylesheet" href="./styles.css?v=13.57" />
   <script>
     // In a browser this address shows only how to install the game (install.js). Signing in and playing need the installed app.
     // Local servers play at once, for work on the game; add ?install there to see the install page.
@@ -76,11 +76,14 @@
       <section class="rest-view" id="restaurantView">
         <div class="rest-canvas-wrap">
           <canvas id="restCanvas" width="768" height="1152"></canvas>
-          <span id="dayLabel"></span>
-          <div class="help-diner"><button class="help-btn" data-help="@stage" aria-label="功能介绍" title="功能介绍">?</button></div>
-          <div class="corner-keys" id="restKeys">
-            <button class="corner-key win-btn" id="btnDaily">每日</button>
-            <button class="corner-key rank-key" id="btnRankDiner">排行</button>
+          <!-- Every scene starts with the same row: "?", one label, corner keys at the right (.scene-head) -->
+          <div class="scene-head">
+            <button class="help-btn" data-help="@stage" aria-label="功能介绍" title="功能介绍">?</button>
+            <span class="head-tag" id="dayLabel"></span>
+            <div class="corner-keys" id="restKeys">
+              <button class="corner-key win-btn" id="btnDaily">每日</button>
+              <button class="corner-key rank-key" id="btnRankDiner">排行</button>
+            </div>
           </div>
           <div class="decor-key"><button class="social-btn win-btn" id="btnEditLayout">布置</button></div>
           <div class="social-dock" id="socialDock" hidden>
@@ -112,11 +115,11 @@
         </div>
         <div class="scan-pulse" id="scanPulse"></div>
 
-        <div class="ar-top-strip">
+        <div class="scene-head ar-top-strip">
           <button class="help-btn" data-help="ar" aria-label="功能介绍" title="功能介绍">?</button>
-          <span class="ar-lv-pill" id="arLvBadge">🔭 探索 Lv.1 · 菜谱 0.4%</span>
-          <button class="pill-btn" id="btnRetryCam" style="display:none;" aria-label="开启镜头" title="开启镜头">📷</button>
+          <span class="head-tag" id="arLvBadge">菜谱 0.4%</span>
           <div class="corner-keys" id="arKeys">
+            <button class="corner-key" id="btnRetryCam" style="display:none;" aria-label="开启镜头" title="开启镜头">镜头</button>
             <button class="corner-key win-btn" id="btnBag">收纳<span class="badge-num" id="bagBadge">0</span></button>
             <button class="corner-key" id="btnTeleBox">传送<span class="badge-num" id="teleBadge">12/12</span></button>
             <button class="corner-key" id="btnReturnCruise">返航</button>
@@ -146,7 +149,7 @@
         <div class="cruise-dock" id="cruiseDock" hidden>
           <div class="cruise-card">
             <h3>🧭 巡航探索</h3>
-            <p>扫描次元洞、次元旅商与古代遗迹。战利品暂存收纳箱，用传送能源送回仓库；直接返航会清空未传送的收纳箱物资。传送能源每 12 小时补充 12 点，最多存 18 点，和首领挑战共用。</p>
+            <p>扫描次元洞、次元旅商与古代遗迹。战利品暂存收纳箱，用传送能源送回仓库；直接返航会清空未传送的收纳箱物资。传送能源每 6 小时补充 8 点，最多存 18 点，和首领挑战共用。</p>
             <div class="cruise-cost" id="cruiseEnergyInfo"><i class="coin energy"></i>传送能源</div>
             <button class="primary-scan-pad" id="btnDepartCruise">🚀 出发巡航</button>
           </div>
@@ -164,7 +167,7 @@
       </section>
 
       <section id="farmView" class="farm-view" style="display:none">
-        <header class="field-head"><button class="help-btn" data-help="farm" aria-label="功能介绍">?</button><strong>培育工厂</strong><span id="farmStock"></span><button id="farmUp" aria-label="升级工厂"></button></header>
+        <header class="scene-head"><button class="help-btn" data-help="farm" aria-label="功能介绍">?</button><span class="head-tag" id="farmStock"></span><div class="corner-keys"><button class="corner-key" id="farmUp" aria-label="升级工厂"></button></div></header>
         <div id="farmWorld" class="farm-world"><div id="farmLand"><i class="floor-top"></i><i class="floor-halls"></i><i class="floor-end"></i><div id="farmPlots"></div><div id="farmBots" aria-hidden="true"></div></div></div>
         <div id="farmHint"></div>
         <div id="farmReap"><button id="farmCollect" aria-label="一键收取" title="一键收取" disabled>
@@ -177,12 +180,12 @@
       </section>
       <section class="adv-view" id="advView" style="display:none;">
         <canvas id="advCanvas" aria-label="次元地图"></canvas>
-        <div class="adv-top">
+        <div class="scene-head adv-top">
           <button class="help-btn help-map" data-help="map" aria-label="功能介绍" title="功能介绍">?</button>
-          <div class="adv-info" id="advInfo"></div>
+          <div class="head-tag adv-info" id="advInfo"></div>
           <button class="pill-btn adv-centre" id="btnCentre" aria-label="回到自己身边" hidden>◎ 回到我</button>
           <button class="pill-btn" id="btnGoHome" hidden>回店里</button>
-          <button class="corner-key rank-key" id="btnRankBoss">排行</button>
+          <div class="corner-keys"><button class="corner-key rank-key" id="btnRankBoss">排行</button></div>
         </div>
         <div id="missions" class="field-scroll" hidden>
           <button class="route-card" id="raidEvent" hidden></button>
@@ -208,10 +211,10 @@
 
       <!-- Codex: a scene of its own. Everything in the game, with what is in stock -->
       <section class="codex-view" id="codexView" style="display:none;">
-        <div class="codex-head">
+        <div class="scene-head">
           <button class="help-btn" data-help="codex" aria-label="功能介绍" title="功能介绍">?</button>
-          <b id="codexCount"></b>
-          <button class="corner-key rank-key" id="btnRankCodex">排行</button>
+          <b class="head-tag" id="codexCount"></b>
+          <div class="corner-keys"><button class="corner-key rank-key" id="btnRankCodex">排行</button></div>
         </div>
         <div class="drawer-scroll" id="codexScroll">
           <div class="page-top">
@@ -409,7 +412,7 @@
         <div class="drawer-head">
           <div style="font-size:16px;font-weight:900;color:var(--amber);">⚙ 设置</div>
           <span id="settingsLang"></span>
-          <button class="pill-btn" id="closeAccount">关闭</button>
+          <button class="drawer-x" id="closeAccount" aria-label="关闭窗口" title="关闭">✕</button>
         </div>
         <div class="subtabs" style="margin-bottom:0;">
           <button class="subtab-btn active" data-atab="account">账户管理</button>
@@ -468,26 +471,26 @@
       <div class="merchant-sheet lang-sheet">
         <div class="drawer-head">
           <div style="font-size:16px;font-weight:900;color:var(--amber);">🌐 <span translate="no">语言 · Language</span></div>
-          <button class="pill-btn" id="closeLang">关闭</button>
+          <button class="drawer-x" id="closeLang" aria-label="关闭窗口" title="关闭">✕</button>
         </div>
         <div id="langBody"></div>
       </div>
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.56"></script>
-  <script src="./i18n.js?v=13.56"></script>
-  <script src="./data.js?v=13.56"></script>
-  <script src="./items-extra.js?v=13.56"></script>
-  <script src="./recipes-ur.js?v=13.56"></script>
-  <script src="./iso-scene.js?v=13.56"></script>
-  <script src="./feedback.js?v=13.56"></script>
-  <script src="./adventure.js?v=13.56"></script>
+  <script src="./lang-en.js?v=13.57"></script>
+  <script src="./i18n.js?v=13.57"></script>
+  <script src="./data.js?v=13.57"></script>
+  <script src="./items-extra.js?v=13.57"></script>
+  <script src="./recipes-ur.js?v=13.57"></script>
+  <script src="./iso-scene.js?v=13.57"></script>
+  <script src="./feedback.js?v=13.57"></script>
+  <script src="./adventure.js?v=13.57"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=13.56';
+      const url = './cloud-sync.js?v=13.57';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -507,14 +510,15 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=13.56"></script>
-  <script src="./boards.js?v=13.56"></script>
-  <script src="./events.js?v=13.56"></script>
-  <script src="./app.js?v=13.56"></script>
-  <script src="./social.js?v=13.56"></script>
-  <script src="./help.js?v=13.56"></script>
-  <script src="./guide.js?v=13.56"></script>
+  <script src="./honors.js?v=13.57"></script>
+  <script src="./boards.js?v=13.57"></script>
+  <script src="./events.js?v=13.57"></script>
+  <script src="./app.js?v=13.57"></script>
+  <script src="./visit.js?v=13.57"></script>
+  <script src="./social.js?v=13.57"></script>
+  <script src="./help.js?v=13.57"></script>
+  <script src="./guide.js?v=13.57"></script>
   </template>
-  <script src="./install.js?v=13.56"></script>
+  <script src="./install.js?v=13.57"></script>
 </body>
 </html>
