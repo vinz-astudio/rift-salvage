@@ -1120,7 +1120,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const base = pickedBoss(), n = adv().raidGrade;
       return base.grades[Number.isInteger(n) && GRADES[n] ? n : [3, 2, 1, 0].find(g => bossOpen(base, g))];
     }
-    const tierSpan = (low, high) => D.rarity(low) + '\u2060–\u2060' + D.rarity(high);
+    const tierSpan = (low, high) => `<span class="tier-span">${D.rarity(low)}–${D.rarity(high)}</span>`;
     // The weekly event has a card of its own on top (social.js opens it).
     function paintEvent() {
       const E = global.RIFT_EVENTS, box = $('raidEvent'); box.hidden = !E; if (!E) return;
@@ -1137,20 +1137,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const need = GRADES[boss.grade - 1], open = bossOpen(pickedBoss(), boss.grade);
       return `<article class="route-card raid ${open ? '' : 'locked'}" data-boss="${boss.key}" data-level="${boss.grade}" style="--gc:${boss.gradeColor}">${api.icon(boss.icon)}
         <small class="slide-grade">${GRADES.map((_, i) => `<i class="${i <= boss.grade ? 'on' : ''}"></i>`).join('')}${open ? '' : '🔒 '}${boss.gradeName}</small><b>${boss.name}</b>
-        <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}</span>
-        <span>🎁 ${_t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`}</span>
-        <span class="slide-cost">♥ ${boss.hp}  ⏱ ${BOSS_LIMIT / 60}:00  ⚡ −${BOSS_ENERGY}</span></article>`;
+        <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('还会另一首领的招式') : boss.tip}</span>
+        <span class="slide-loot"><i>${_t`${boss.kind}素材`}</i>${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)}<i>${_t('各类装备')}</i>${tierSpan(...boss.gear)}</span>
+        <span class="slide-stats"><i>♥ ${boss.hp}</i><i>⏱ ${BOSS_LIMIT / 60}:00</i></span></article>`;
     }
     // Everything around the cards that goes by the grade. Leaves the cards alone, so it may run in the middle of a swipe.
     function paintGrade() {
       const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade);
-      $('raid').style.setProperty('--gc', boss.gradeColor); $('raid').style.setProperty('--at', boss.grade); $('raid').dataset.level = boss.grade;
-      $('raidGrades').querySelectorAll('[data-grade]').forEach(key => key.setAttribute('aria-pressed', Number(key.dataset.grade) === boss.grade));
+      $('raid').style.setProperty('--gc', boss.gradeColor); $('raid').dataset.level = boss.grade;
       slides.querySelectorAll('[data-level]').forEach(card => card.setAttribute('aria-hidden', Number(card.dataset.level) !== boss.grade));
       $('raidEasier').hidden = !boss.grade; $('raidHarder').hidden = boss.grade === GRADES.length - 1;
       $('raidTry').hidden = !open;
       $('raidGo').classList.toggle('shut', !open);
-      $('raidGo').textContent = open ? _t('挑战') : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
+      $('raidGo').innerHTML = open ? _t('挑战') + `<em>⚡${BOSS_ENERGY}</em>` : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
     }
     // Brings the picked card to the middle at once: after a new boss, a page that was hidden or a turned screen.
     function alignSlides() {
@@ -1194,8 +1193,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         slides.innerHTML = base.grades.map(slideOf).join('');
         $('raidPick').innerHTML = BOSSES.map((b, i) => `<button data-raid="${i}" aria-label="${b.kind} · ${b.name}" aria-pressed="${b === base}"><i aria-hidden="true">${api.icon(b.icon)}</i>${b.kind}</button>`).join('');
         $('raidPick').querySelectorAll('[data-raid]').forEach(key => { key.onclick = () => { if (fighting || card) return; adv().raid = Number(key.dataset.raid); delete adv().raidGrade; api.save(); paintRaid(); }; });
-        $('raidGrades').innerHTML = GRADES.map((g, i) => `<button data-grade="${i}" style="--gc:${g.color}">${bossOpen(base, i) ? '' : '🔒'}${g.name}</button>`).join('');
-        $('raidGrades').querySelectorAll('[data-grade]').forEach(key => { key.onclick = () => toGrade(Number(key.dataset.grade)); });
       }
       paintGrade(); alignSlides();
     }
