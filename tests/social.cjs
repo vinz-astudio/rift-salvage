@@ -169,6 +169,16 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   b.T.receive(server.inbox[b.uid]); server.inbox[b.uid] = [];
   const review = b.T.S().mail.find(x => x.kind === 'review');
   assert.equal(review.text, '鱼汤很鲜，下次还来'); assert.equal(review.tab, 'player');
+  // Emoji arrive as they were sent, also alone, and the length limit never leaves half of one.
+  assert(!a.el('socialBody').innerHTML.includes('data-emoji'), 'emoji only while writing a review');
+  const ordered = { ...a.state.social.ordered }; a.state.social.ordered = {};          // a new day's orders for this part
+  a.state.gold = 200; await a.T.order(dish);
+  assert.equal(a.el('socialBody').innerHTML.split('data-emoji=').length - 1, 10);
+  await a.T.sendReview('😋❤️'); b.T.receive(server.inbox[b.uid]); server.inbox[b.uid] = [];
+  assert(b.T.S().mail.some(x => x.kind === 'review' && x.text === '😋❤️'));
+  a.state.gold = 200; await a.T.order(dish); await a.T.sendReview('好'.repeat(79) + '😋');
+  assert.equal(server.inbox[b.uid].find(m => m.type === 'review').text, '好'.repeat(79)); server.inbox[b.uid] = [];
+  a.state.gold = 80; a.state.social.ordered = ordered;
   // Without the money nothing is ordered or sent.
   await a.T.order(dish); assert.equal(a.state.gold, 80); assert.equal(server.inbox[b.uid].length, 0);
 
