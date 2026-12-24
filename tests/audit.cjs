@@ -19,11 +19,11 @@ function boot(save) {
   return { g: c.game, s: c.game.state, get, click: id => get(id).onclick(), random: f => { c.draw = f; vm.runInContext('Math.random = () => draw()', c); }, jump: sec => { now += sec * 1000; clock(); }, saved: () => JSON.parse(db.rift_bistro_v7) };
 }
 
-// A chest has a second chance for a UR recipe. It must give the dish too.
+// A single chest roll gives the recipe and dish, initially off sale.
 { const x = boot(), { g, s } = x; let drew = false;
-  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (at.includes('rollURRecipe')) { drew = true; return .99; } return drew ? 0 : .9; });
+  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (at.includes('rollURRecipe')) { drew = true; return 0; } return drew ? 0 : .9; });
   g.winChest({ level: 1, rewards: g.D.getExploreLevelDef(2), tInfo: { id: 1, name: 'x', color: '#fff' } });
-  assert.equal(s.urUnlocked.length, 1); assert.equal(s.dishes[0]?.id, s.urUnlocked[0]); assert(s.menu[s.urUnlocked[0]].active);
+  assert.equal(s.urUnlocked.length, 1); assert.equal(s.dishes[0]?.id, s.urUnlocked[0]); assert.equal(s.menu[s.urUnlocked[0]].active, false);
   const file = x.saved(), id = file.urUnlocked[0]; file.dishes = []; file.menu = {};
   const y = boot(file); assert.equal(y.s.dishes[0].id, id, 'an old save gets its dish back'); assert.equal(y.s.menu[id].active, false); assert(y.s.events[0].includes(y.s.dishes[0].name));
   const z = boot({ ...file, dishes: y.s.dishes, menu: { [id]: { active: true, price: 9 } }, events: [] }); assert.equal(z.s.dishes.length, 1); assert.equal(z.s.menu[id].price, 9); assert.equal(z.s.events.length, 0); }
@@ -60,11 +60,11 @@ function boot(save) {
   const broke = diner(0, false), text = broke.get('awayText').innerHTML; assert.equal(broke.s.staff.length, 0);
   assert(text.includes('员工0') && text.includes('员工1') && text.includes('离职'), text); assert(broke.s.events.some(e => e.includes('离职'))); }
 
-// A smoke bomb keeps the ruin going. A lost fight sends home what is left. So does an old save.
+// A lost fight sends home what is left. So does an old save.
 { const x = boot(), { g, s } = x, a = s.adv; x.click('btnModeMap');
   const enter = () => { a.sta = 100; a.route = { events: ['duel', 'fish', 'search'], index: 0, foe: 0 }; a.loot = { ember_heart: 3 }; x.click('expedition'); x.click('advKey0'); assert(g.adventure.busy()); };
-  enter(); g.target.battle.useItem('smoke_warp'); g.finish(false, 'slow'); assert.equal(a.route.index, 0); assert.equal(a.loot.ember_heart, 3);
-  x.click('advKey0'); assert(g.adventure.test.card.title.startsWith('1 / 3')); x.click('advKey1'); assert.equal(s.vault.ember_heart, 3); assert.equal(a.route, undefined);
+  a.sta = 100; a.route = { events: ['duel', 'fish', 'search'], index: 0, foe: 0 }; a.loot = { ember_heart: 3 }; x.click('expedition');
+  assert(g.adventure.test.card.title.startsWith('1 / 3')); x.click('advKey1'); assert.equal(s.vault.ember_heart, 3); assert.equal(a.route, undefined);
   const lost = s.daily.quests[1] = { ...g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'win_fight'), prog: 0, claimed: false };
   enter(); g.finish(false, 'slow'); assert.equal(a.route, undefined); assert.equal(lost.prog, 0); assert.equal(s.vault.ember_heart, 6); assert(g.adventure.test.card.text.includes('其余战利品')); x.click('advKey0');
   a.loot = { ember_heart: 3 }; x.click('btnModeRest'); x.click('btnModeMap'); assert.equal(s.vault.ember_heart, 9);

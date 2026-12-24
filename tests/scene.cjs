@@ -24,7 +24,7 @@ function boot(save, pixelCanvas) {
     set: (t, k, v) => (t[k] = v, true)
   });
   const get = id => els[id] ??= {
-    classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: {}, dataset: {}, clientWidth: 390,
+    classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, clientWidth: 390,
     querySelectorAll: () => [], querySelector: () => ({classList:{add:noop}}), setAttribute: noop, appendChild: noop, removeEventListener: noop, getContext: () => ctx,
     addEventListener(k, f) { (this.on ??= {})[k] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 585 })
   };
@@ -105,7 +105,7 @@ if (require.main === module) (async () => {
   assert(left > 100, 'guests also arrive from the left pavement');
 
   // Every floor size, grown in place through the real button while the diner is open.
-  const e = boot(); stock(e.state); e.state.gold = 1e9;
+  const e = boot(); stock(e.state); e.state.gold = 2e9;
   await e.open(); e.run(20);
   const kept = JSON.stringify(e.state.layout);
   for (let i = 1; i < e.D.FLOORS.length; i++) {
@@ -137,11 +137,11 @@ if (require.main === module) (async () => {
   // The largest floor is wider than the view: drag reaches both far corners, a drag never places furniture, and taps still match.
   const canvas = e.get('restCanvas'), at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1 });
   e.get('btnEditLayout').onclick(); e.state.furnitureInv = { f_scrap_table: 5 }; e.frames(2);
-  for (const [dir, tile] of [[1, [0, 8]], [-1, [11, 0]]]) {
+  for (const [dir, tile] of [[1, [0, 13]], [-1, [17, 0]]]) {
     const count = e.state.layout.length;
-    canvas.on.pointerdown(at(195, 300)); canvas.on.pointermove(at(195 + dir * 400, 300)); canvas.on.pointerup(at(195 + dir * 400, 300)); e.frames(1);
+    canvas.on.pointerdown(at(195, 300)); canvas.on.pointermove(at(195 + dir * 850, 300)); canvas.on.pointerup(at(195 + dir * 850, 300)); e.frames(1);
     assert.equal(e.state.layout.length, count);
-    const p = e.S.px(tile[0] + .5, tile[1] + .5), x = (p.x + dir * (12 + 9) * 25 + dir * 60 - dir * 384) * 390 / 768;
+    const p = e.S.px(tile[0] + .5, tile[1] + .5), x = (p.x + dir * (18 + 14) * 25 + dir * 60 - dir * 384) * 390 / 768;
     assert(x > 0 && x < 390, 'corner reachable ' + x);
     e.hold('f_scrap_table');
     canvas.on.pointerdown(at(x, p.y * 585 / 1152)); canvas.on.pointerup(at(x, p.y * 585 / 1152));
@@ -155,7 +155,7 @@ if (require.main === module) (async () => {
   for (const base of w.D.WALL_BASES) for (const paper of w.D.WALL_PAPERS) for (const color of w.D.WALL_COLORS) {
     Object.assign(w.state.walls, { base: base.id, paper: paper.id, color: color.id }); w.frames(1);
   }
-  for (let i = 0; i < 15; i++) { w.state.floor = i; w.frames(1); }
+  for (let i = 0; i < w.D.FLOORS.length; i++) { w.state.floor = i; w.frames(1); }
   const look = (wkey, wid) => { const b = { dataset: { wkey, wid } }; w.looks({ querySelectorAll: () => [b] }, () => {}); b.onclick(); };
   w.state.walls = { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [] };
   let purse = w.state.gold = 5000;
@@ -217,7 +217,7 @@ if (require.main === module) (async () => {
   press('btnBuildDone'); assert.equal(r.get('buildPanel').hidden, true);
 
   // The picture follows the shape of its space: no stretching, floor and road in view, taps still exact.
-  for (const [cw, ch] of [[440, 640], [440, 500], [375, 330], [820, 900]]) for (const floor of [0, 7, 14]) {
+  for (const [cw, ch] of [[440, 640], [440, 500], [375, 330], [820, 900]]) for (const floor of [0, 7, 14, 25]) {
     const q = boot(); q.state.floor = floor; await q.open(); const cv = q.get('restCanvas');
     Object.assign(cv, { clientWidth: cw, clientHeight: ch, getBoundingClientRect: () => ({ left: 0, top: 0, width: cw, height: ch }) }); q.frames(2);
     assert(Math.abs(cv.height / cv.width - Math.min(2.2, Math.max(.6, ch / cw))) < .01, 'distorted at ' + cw + 'x' + ch);
@@ -404,5 +404,5 @@ if (require.main === module) (async () => {
     assert(!w.said.some(x => x === '🧽' || x === '🧹'), 'no cleaning sign beside the worker');
   }
   assert(html.includes('./iso-scene.js?v='));
-  console.log('Scene passed: 240 tap points,', free, 'routes, 18 items, 15 floor sizes, walls, drag, service, full floor, old save');
+  console.log('Scene passed: 240 tap points,', free, 'routes, 18 items, 26 floor sizes, walls, drag, service, full floor, old save');
 })().catch(e => { console.error(e); process.exitCode = 1; });

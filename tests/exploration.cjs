@@ -484,7 +484,7 @@ console.log('Last hit and miss hold their frame before settlement');
     t.get('stageBox').querySelector=()=>hint;
     t.c.signalFrame=feat;
     vm.runInContext('game.previewTest(signalFrame)',t.c);
-    assert(hint.innerHTML.includes('V '+(tier===3?'0.2':'0.4')+'%'));
+    assert(hint.innerHTML.includes(t.game.D.rarity(4)+' '+(tier===3?'0.2':'0.4')+'%'));
     t.roll(.997);
     t.runScan(1);
     assert(t.game.holes.every(x=>x.tierInfo.id===tier));

@@ -41,7 +41,7 @@ const near1 = (a, b, why) => assert(Math.abs(a - b) < .6, (why || '') + ' ' + a 
 const s = x.g.state; s.vault = { rotten_beef: 7 }; s.dishes = [{ id: 1, name: '牛肉汤', steps: 1, reqLevel: 1, edibleStars: 3, darkStars: 0, materials: { rotten_beef: 2 } }];
 const soup = s.dishes[0]; // A ruin can prepend a new recipe later.
 x.g.mode('map'); assert.equal(x.get('advView').style.display, 'flex'); assert.equal(x.get('restaurantView').style.display, 'none'); assert.equal(x.get('arView').style.display, 'none'); x.run(3);
-x.g.open('trip', 'gear'); assert(x.get('tripGearPane').innerHTML.includes('快捷道具栏')); x.T.packBox(soup); x.T.packBox(soup); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
+x.g.open('trip', 'gear'); assert(!x.get('tripGearPane').innerHTML.includes('快捷道具')); x.T.packBox(soup); x.T.packBox(soup); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
 x.T.eat(0); assert.equal(x.adv.bento.length, 2, 'a full bar keeps the box'); x.adv.sta = 10; x.T.eat(0); near1(x.adv.sta, 54); assert.equal(x.adv.bento.length, 1); x.adv.sta = 100; x.get('drawer').cls.delete('open');
 
 // Walk: one step per cell, light around, stops when told. A clean seed keeps the way free.
@@ -249,18 +249,10 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(D.calcEquipStats({ handR: 'iron_shovel', body: 'pot_vest' }, { weapon: 5, armor: 5 }).dmg, 10.5, 'a weaker worn weapon never makes it worse'); assert.equal(D.calcEquipStats({ handR: 'arc_cutter' }, { weapon: 2 }).dmg, 5.6); assert.equal(D.calcEquipStats({ body: 'pot_vest' }, { armor: 5 }).guard, 3);
   assert.deepEqual(J(D.calcEquipStats(undefined, undefined)), J(D.calcEquipStats({}, {})));
   b = S(all); assert.deepEqual([b.lives, b.maxLives, b.guard], [5, 5, 5]); const h0 = b.hp; b.press(true, false); assert.equal(h0 - b.hp, Math.round((28 + 9.1 + 4.2) / 3 * (1 + (.1 + .04))));
-  // Quick-use items.
-  assert.deepEqual(J(Object.keys(D.COMBAT_ITEMS)), ['medkit', 'stim', 'emp_trap', 'smoke_warp']);
-  b = S(); b.press(false); b.press(false); assert.equal(b.lives, 1); let r = b.useItem('medkit'); assert.deepEqual([r.ok, r.kind, r.fledSafe, b.lives], [true, 'medkit', false, 2]); b.useItem('medkit'); assert.equal(b.lives, 3); assert.equal(b.useItem('medkit').ok, false, 'full hearts keep the medkit');
-  b = S(); assert(b.useItem('stim').ok); assert.equal(b.buffHits, 4); let h = b.hp; b.press(true, false); assert.equal(h - b.hp, 15); assert.equal(b.buffHits, 3);
-  b = S(); assert(b.useItem('emp_trap').ok); assert.equal(b.speed(), .7); h = b.hp; b.press(true, false); assert.equal(h - b.hp, 13);
-  now += 5100; assert.equal(b.speed(), 1); h = b.hp; b.press(true, false); assert.equal(h - b.hp, 11, 'the trap wears off after 5 s'); now -= 5100;
-  b = S(); const before = { hp: b.hp, lives: b.lives }; r = b.useItem('smoke_warp'); assert.deepEqual([r.ok, r.fledSafe, b.fledSafe, b.hp, b.lives], [true, true, true, before.hp, before.lives]); assert.equal(S().fledSafe, false);
-  assert.equal(S().useItem('nothing').ok, false);
   // Inventory, crafting and the screens.
   const y = boot(), a = y.adv, T = y.T, ad = y.g.adventure; y.g.mode('map'); y.run(2);
-  assert.deepEqual(J(a.equip), {}); assert.deepEqual(J(a.combatInv), { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 });
-  const n = A.normalize({ seed: 3, equip: { handR: 'iron_shovel', head: 'iron_shovel', body: 'nope' }, combatInv: { medkit: 0, stim: 'x' } }); assert.deepEqual(J(n.equip), { handR: 'iron_shovel' }); assert.deepEqual(J(n.combatInv), { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0 });
+  assert.deepEqual(J(a.equip), {}); assert.equal(a.combatInv, undefined);
+  const n = A.normalize({ seed: 3, equip: { handR: 'iron_shovel', head: 'iron_shovel', body: 'nope' }, combatInv: { medkit: 0, stim: 'x' } }); assert.deepEqual(J(n.equip), { handR: 'iron_shovel' }); assert.equal(n.combatInv, undefined);
   const sy = y.g.state; sy.gold = 500; sy.vault = { rust_plate: 3, char_wood: 2 };
   assert(T.craftEquip('iron_shovel')); assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
   assert(T.equipItem('iron_shovel')); assert.equal(a.equip.handR, 'iron_shovel'); assert.deepEqual(J(a.gearInv), {}); assert.equal(T.equipItem('iron_shovel'), false);
@@ -291,19 +283,9 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(T.salvageGear([['eq_weak', 1]]), null, 'gone is gone');
   T.equipItem('eq_side'); assert.equal(T.salvageGear([['eq_side', 1]]), null, 'a worn random piece stays'); T.equipItem('iron_shovel'); assert(T.salvageGear([['eq_side', 1]])); assert.equal(a.equipBag.length, 0);
   sy.vault = { rust_plate: 2 };
-  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && html.includes('快捷道具栏') && html.includes('data-use="medkit"') && html.includes('data-place="pet"') && !html.includes('data-craft'));
+  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && !html.includes('data-buy') && html.includes('data-place="pet"') && !html.includes('data-craft'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); html = y.get('tabTrip').innerHTML; assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); html = y.get('tabTrip').innerHTML; assert(html.includes('体力') && html.includes('首领记录') && html.includes('熔炉巨像'));
-  a.sta = 50; a.staAt = now; r = ad.useCombatItem('medkit'); assert(r.ok); near1(a.sta, 75); assert.equal(a.combatInv.medkit, 1);
-  a.sta = 100; assert.equal(ad.useCombatItem('medkit').ok, false); assert.equal(a.combatInv.medkit, 1, 'a refused item is kept');
-  // On a cruise two items are readied for the next attack, once each, and the smoke bomb waits for an attack.
-  a.combatInv.stim = 2; assert(ad.useCombatItem('stim').ok); assert.deepEqual(J(a.primed), { stim: true }); assert.equal(ad.useCombatItem('stim').ok, false); assert.equal(a.combatInv.stim, 1, 'a second one is kept');
-  assert.deepEqual(J(A.normalize({ ...J(a), primed: { stim: 1, medkit: 1 } }).primed), { stim: true }); assert.deepEqual(J(A.normalize({ seed: 3 }).primed), {}); a.primed = {};
-  assert.equal(ad.useCombatItem('smoke_warp').ok, false); assert.equal(a.combatInv.smoke_warp, 1); assert(ad.useCombatItem('smoke_warp', null, true).fledSafe); assert.equal(a.combatInv.smoke_warp, 0); a.combatInv.smoke_warp = 1;
-  b = S(); r = ad.useCombatItem('stim', b); assert(r.ok); assert.equal(a.combatInv.stim, 0); assert.equal(ad.useCombatItem('stim', b).ok, false);
-  b = S(); r = ad.useCombatItem('smoke_warp', b); assert(r.fledSafe && b.fledSafe); assert.equal(a.combatInv.smoke_warp, 0);
-  sy.gold = 100; assert(T.buyCombat('medkit')); assert.equal(sy.gold, 40); assert.equal(T.buyCombat('stim'), false);
-  sy.vault = { rotten_beef: 2, rust_plate: 1 }; assert.equal(T.craftCombat('stim'), false, 'needs seasoning too');
   assert.equal(y.get('tabTrip').innerHTML.includes('data-node'), false); ad.renderSkillTree(y.get('tabTrip'), 'tree'); html = y.get('tabTrip').innerHTML; assert(html.includes('data-node="torch"') && !html.includes('data-trigger')); ad.renderSkillTree(y.get('tabTrip'), 'slots'); assert(y.get('tabTrip').innerHTML.includes('data-trigger="0"')); }
 // A tap on the upper part of a tall thing means that thing; open ground stays open ground.
 { const y = boot(); y.g.mode('map'); y.run(2); y.T.w.thing = (i, j) => !i && !j ? { kind: 'home' } : null; Object.assign(y.adv, { x: 0, y: 1 }); const at = (i, j) => y.T.pickCell(i, j).join(); assert.equal(at(.5, -.2), '0,0'); assert.equal(at(.5, -.7), '0,-1'); assert.equal(at(2.5, .5), '2,0');
@@ -320,6 +302,8 @@ const least = Math.min(...rings.map(r => windowOf(r, r.hits - 1)));
 for (let l = 1; l < 5; l++) assert(windowOf(D0.ENCOUNTERS[l], 0) < windowOf(D0.ENCOUNTERS[l - 1], 0));
 for (const b of A.BOSSES) for (let phase = 0; phase < 3; phase++) for (let g = 1; g < 4; g++) assert(bossRing(b.grades[g], phase)[0] < bossRing(b.grades[g - 1], phase)[0], b.name + ' grade ' + g + ' phase ' + phase);
 for (const b of A.BOSSES) { const [e, n, h, x] = b.grades; assert(x.mixed && x.hp >= 30000 && x.hp > 2 * h.hp && x.par >= h.par && x.par < A.BOSS_LIMIT && bossRing(x, 2)[0] > .1, b.name + ' in hell'); assert(bossRing(h, 2)[0] > .1, b.name); assert(e.hp < n.hp && n.hp < h.hp && h.hp >= 20000 && e.par < n.par && n.par < h.par && h.par < A.BOSS_LIMIT); }
+// The pointer is faster with every grade, at the start and at its fastest, and hell is well above easy.
+for (const b of A.BOSSES) { for (let g = 1; g < 4; g++) { assert(b.grades[g].speed / b.grades[g - 1].speed > 1.09, b.name + ' speeds up'); assert(bossRing(b.grades[g], 2)[1] > bossRing(b.grades[g - 1], 2)[1], b.name); } assert(b.grades[3].speed / b.grades[0].speed > 1.35, b.name); }
 assert.deepEqual(Array.from(A.BOSSES, b => b.cat).sort(), Object.values(D0.ITEMS).map(i => i.cat).filter((x, i, l) => l.indexOf(x) === i && D0.ITEMS.rotten_beef).sort(), 'one boss for each kind of material');
 assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its own game'); assert.equal(Math.max(...A.BOSSES.map(b => b.grades[2].hp)), A.BOSSES[0].grades[2].hp); assert.equal(Math.min(...A.BOSSES.map(b => b.grades[2].hp)), A.BOSSES[3].grades[2].hp);
 // The five games, press by press.
@@ -466,12 +450,12 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(rolledStats.dmg, rolledEq.dmg);
   const cb = y.A.battle(1080, []);
   let sawFull = false, hitsToCharge = 0;
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 55; k++) {
     hitsToCharge++;
     const res = cb.press(true, false, false, 'left');
     if (res.chargeFull) { sawFull = true; assert.equal(cb.charge, 0); break; }
   }
-  assert(sawFull && hitsToCharge >= 24 && hitsToCharge <= 34, 'charge takes ~30 hits (' + hitsToCharge + ') and resets to 0');
+  assert(sawFull && hitsToCharge === 50, 'charge takes 50 hits (' + hitsToCharge + ') and resets to 0');
   assert.deepEqual([a.x, a.y, Object.keys(a.done).length], [12, 4, 0]);
   click('advKey0'); click('raidGo');
   for (let i = 0; i < 6; i++) { y.g.press(false); y.run(3); }
@@ -560,7 +544,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     y.get('raidGo').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100); assert.equal(s.energy, 11, 'one energy, no stamina');
     const b = y.g.target.battle, also = y.g.target.boss.also; assert.equal(!!also, boss.grade === 3, 'only hell mixes'); if (also) assert.notEqual(also.key, boss.key); assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
     for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
-    const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock');
+    const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert(['C','B','A','S','SS','SSS'].includes(s.bestGrades[rec])); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock');
     const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName + (also ? ' + ' + also.name : '')));
     assert.equal(text.includes('难度可以挑战了'), boss.grade < 3);
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
@@ -629,13 +613,13 @@ for (const part of [0, .6]) {
   const gold = s.gold; y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(s.energy, 0, 'nothing comes back'); assert.equal(s.gold, gold);
 }
 // The target of the beast leaps when 36 degrees remain, away or towards it, and glides: no frame moves it far. Towards the pointer there is time to press.
-{
-  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9 }; a.raid = 3; a.raidGrade = 2; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1); const t = y.g.target; t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; let leaps = 0; const ways = [];
-  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap, dir = y.g.ring.dir, own = y.g.ring.span, way = () => ((y.g.ring.angle - y.g.ring.pointer) * dir - (dir < 0 ? own : 0) + 720) % 360; let was = y.g.ring.angle, k = 0; const last = way() - t.leap.wait; assert(Math.abs(last - 36) < .001, 'starts at 36 degrees: ' + last);
-    while (t.leap && k++ < 60) { t.rush = null; const near = way(), still = t.leap.wait > 0; y.run(1); if (still && y.g.ring.angle !== was) assert(near < last + 12 && way() < last + 66, 'moves late: ' + near); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 14, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap, 'glides to its end'); ways.push(by * dir > 0);
+for (const grade of [0, 1, 2, 3]) {
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9, boss4_d4: 9 }; a.raid = 3; a.raidGrade = grade; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1); const t = y.g.target; t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; let leaps = 0; const ways = [];
+  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; t.battle.venom = 0; y.g.press(true, t.arcZone === 'right'); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap, dir = y.g.ring.dir, own = y.g.ring.span, way = () => ((y.g.ring.angle - y.g.ring.pointer) * dir - (dir < 0 ? own : 0) + 720) % 360; let was = y.g.ring.angle, k = 0; const last = way() - t.leap.wait; assert.equal(t.boss.grade, grade); if (grade < 2) assert(last > .4 * 180 && last < .4 * 241, 'easy and normal leap early: ' + last); else assert(Math.abs(last - 36 * t.boss.speed / 2.2) < .001 && last < 44, 'starts at 36 degrees, a little sooner for a fast pointer: ' + last);
+    while (t.leap && k++ < 60) { t.rush = null; const near = way(), still = t.leap.wait > 0; y.run(1); if (still && y.g.ring.angle !== was) assert(near < last + 16 && way() < last + 66, 'moves late: ' + near); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 14, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap, 'glides to its end'); ways.push(by * dir > 0);
     if (by * dir > 0) assert(Math.abs(by) >= 42 && Math.abs(by) <= 64, 'away ' + by); else assert(Math.abs(by) <= 64 && (Math.abs(by) <= own * .35 + .01 || (last - Math.abs(by) + own) / (t.boss.speed * 115) >= .42 - .01), 'towards ' + by); assert(Math.abs((y.g.ring.angle - from - by + 1260) % 360 - 180) < .01, 'lands where it should'); }
-  assert(ways.filter(Boolean).length > 10 && ways.filter(w => !w).length > 10, 'both ways');
-  assert(leaps > 30, leaps);
+  assert(ways.filter(Boolean).length > 2 && ways.filter(w => !w).length > 2, 'both ways');
+  assert(leaps > 80 * t.boss.hop, leaps);
 }
 console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, stamina, loot, old wins');
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.

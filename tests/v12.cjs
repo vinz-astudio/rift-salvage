@@ -168,9 +168,9 @@ for (const battle of [false, true]) {
   for (let i = 0; i < 60 && !target.rush; i++) { if (battle) target.battle.hp = Math.min(target.battle.hp, 1); t.center(); now = performance.now() + 200; x.c.frame(now); }
   assert(target.rush.intro > 0 && !x.get('ringIntro').hidden, 'an opening before the taps');
   const { left } = target.rush;
-  t.pressCapture(); run(500); t.pressCapture();
+  t.pressCapture(); run(400); t.pressCapture();
   assert.equal(target.rush.taps, 0); assert.equal(target.rush.left, left, 'no time is lost to the opening');
-  run(400); t.pressCapture();
+  run(150); t.pressCapture();
   assert.equal(target.rush.taps, 1); assert(x.get('ringIntro').hidden);
 }
 console.log('Countdown and tap opening passed');

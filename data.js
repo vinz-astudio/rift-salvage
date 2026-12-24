@@ -86,8 +86,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The floor is the main line: the first steps take minutes, later ones half a day, the last ones two to six days of income,
   // about a month in all, with skills and factory halls, at two hours of play and two absences of four hours a day. tests/economy.cjs holds the measure.
   // `deed`: what else a big step asks for. Either half will do, so both explorers and farmers can go on.
+  // The text and border share the tier colour on a fixed dark background.
+  function rarity(id) {
+    const t = TIERS[id];
+    return t ? `<span class="rarity" style="--rarity:${t.color}">${t.tag}</span>` : '';
+  }
+  // Only for game-authored tier explanations, never names entered by players.
+  function rarityText(text) {
+    return text.replace(/<span class="rarity"[^>]*>[IV]+<\/span>|<[^>]+>|\b(VI|IV|V|III|II|I)\b/g,
+      (part, tag) => tag ? rarity(TIERS.find(t => t.tag === tag).id) : part);
+  }
   const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,30000],[7,5,100000],[8,5,300000,{ explore: 2, farm: 2 }],[8,6,650000],[9,6,1250000,{ boss: 'boss', grade: 0, farm: 3 }],
-    [9,7,3000000],[10,7,7000000,{ boss: 'boss2', grade: 1, farm: 4 }],[10,8,10000000],[11,8,14000000,{ boss: 'boss3', grade: 2, farm: 5 }],[12,8,18000000],[12,9,24000000,{ items: 200 }]]
+    [9,7,3000000],[10,7,7000000,{ boss: 'boss2', grade: 1, farm: 4 }],[10,8,10000000],[11,8,14000000,{ boss: 'boss3', grade: 2, farm: 5 }],[12,8,18000000],[12,9,24000000,{ items: 200 }],
+    [13,9,30000000],[13,10,38000000],[14,10,47000000],[14,11,58000000],[15,11,71000000],[15,12,86000000],
+    [16,12,104000000],[16,13,125000000],[17,13,151000000],[17,14,182000000],[18,14,219000000]]
     .map(([cols, rows, cost, deed]) => ({ cols, rows, cost, deed }));
 
   // Wall looks are bought once. Decorations are bought one by one. None of them changes income.
@@ -134,11 +146,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   const EXPLORE_LEVELS = [
-    { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.8,.2,0], urRate: .005, attack: .05 },
-    { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,5,.95,.05], urRate: .009, attack: .07 },
-    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [0,54,31,12,2.7,.3], urRate: .014, attack: .09 },
-    { lv: 4, fee: 50, probs: [0,21,51,22,5,1], urRate: .027, attack: .12 },
-    { lv: 5, fee: 100, probs: [0,0,46,35,15,4], urRate: .045, attack: .15 }
+    { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.8,.2,0], urRate: .004, attack: .05 },
+    { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,5,.95,.05], urRate: .006, attack: .07 },
+    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [0,54,31,12,2.7,.3], urRate: .008, attack: .09 },
+    { lv: 4, fee: 50, probs: [0,21,51,22,5,1], urRate: .010, attack: .12 },
+    { lv: 5, fee: 100, probs: [0,0,46,35,15,4], urRate: .012, attack: .15 }
   ];
   // Victory bonus only. There is no sixth exploration level.
   const TOP_AMBUSH = { probs: [0,0,27,42,23,8] };
@@ -773,14 +785,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ].forEach(([id, slot, name, ico, tier, st, gold, items, desc]) => {
     EQUIP_ITEMS[id] = { id, slot, name, ico, tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
   });
-  // Four quick-use items for the cruise.
-  const COMBAT_ITEMS = {
-    medkit: { id: 'medkit', name: _t('急救包'), ico: '🩹', goldCost: 60, craftCost: { plant: 2, season: 1 }, desc: _t('恢复 25 点体力') },
-    stim: { id: 'stim', name: _t('肾上腺素'), ico: '💉', goldCost: 90, craftCost: { meat: 2, season: 1 }, desc: _t('巡航时备好：下次遇袭，头 4 次命中伤害 +50%，暴击率 +25%') },
-    emp_trap: { id: 'emp_trap', name: _t('电磁减速弹'), ico: '⚡', goldCost: 95, craftCost: { junk: 2, sea: 1 }, desc: _t('巡航时备好：下次遇袭，敌人头 5 秒环速 -30%，受伤 +30%') },
-    smoke_warp: { id: 'smoke_warp', name: _t('次元烟雾弹'), ico: '💨', goldCost: 80, craftCost: { junk: 1, plant: 2 }, desc: _t('遇袭时使用：不用迎战，安全撤离，什么都不损失') }
-  };
-  // Pictures of skills, gear, quick items, triggers and stats: art/kit.webp, 8 in a row, in this order.
+  // Pictures of skills, gear, the quick items of old versions, triggers and stats: art/kit.webp, 8 in a row, in this order.
   const KIT = ('torch hands iron_plate boil_pot mortar smoker freezer fry_drum microwave quantum overcharge vamp_feast counter_parry fever_beat armor_break combo_lock '
     + 'oven kiln solar jar steamer last_bite cryo sousvide centrifuge dark_dish prep feast heat cold oil shock '
     + 'scrap_helm rad_goggles pot_vest plate_coat patch_pants rivet_greaves rubber_boots spring_boots work_gloves wire_fists lid_shield mirror_buckler iron_shovel pipe_wrench arc_cutter lucky_nail '
@@ -1185,11 +1190,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // Milliseconds before a ring starts, and before a burst of rapid taps.
-  const RING = { ready: 3000, rush: 800 };
+  const RING = { ready: 3000, rush: 500 };
 
   global.RIFT_DATA = {
     money, shortMoney, RING,
-    TIERS, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
@@ -1197,7 +1202,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, KIT, kitPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, KIT, kitPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish

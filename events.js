@@ -28,7 +28,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
   // One run. joins: the second at which each ring joins. pace: the pointer gets faster by this share until the end; shrink: the arc loses so many
   // degrees. see: a target of random place leaves the pointer so many seconds. saves: how often a shield, a parry or a heart back helps, in all.
-  const RUN = { joins: [0, 20, 40], speed: 1.9, arc: 64, pace: 1, shrink: 24, see: .5, attack: 90, crit: .15, hearts: 3, saves: 2, rank: 2 };
+  // speed: as fast as a boss in hell. The first week was played with a slower start, and its scores stay comparable: the new speed holds from week 2 (EARLY).
+  const RUN = { joins: [0, 20, 40], speed: 2.55, arc: 64, pace: .49, shrink: 24, see: .5, attack: 90, crit: .15, hearts: 3, saves: 2, rank: 2 };
+  const EARLY = { speed: 1.9, pace: 1, reach: 48 }, paceOf = ev => ev.week <= FIRST ? EARLY : RUN;
   // The marks. need: damage in a week in which a skilled player with the advised kit reaches 45,000. gift: how many materials, and their tiers.
   const MARKS = [
     { id: 'rave1', need: 10000, name: _t('铜勋章'), gift: 10, tiers: [1, 2] }, { id: 'rave2', need: 20000, name: _t('银勋章'), gift: 10, tiers: [2, 3] },
@@ -36,18 +38,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
   // What that player reaches in each of the 40 weeks, in thousands, from the simulator. Rings and rules come round again after 40 weeks.
   // Changing RUN, RINGS, DAMP or any damage number: work these out again.
-  const REACH = [48, 36, 45, 37, 41, 38, 46, 35, 45, 36, 50, 39, 42, 36, 39, 41, 48, 36, 45, 36, 47, 36, 42, 38, 42, 38, 50, 35, 44, 35, 46, 40, 43, 37, 41, 39, 47, 35, 42, 38];
-  const goalsOf = n => MARKS.map(g => ({ ...g, need: Math.round(g.need * REACH[n % 40] / 45 / 500) * 500 }));
+  const REACH = [52, 34, 48, 40, 44, 38, 50, 39, 49, 34, 54, 42, 45, 34, 41, 44, 52, 33, 49, 40, 50, 34, 45, 41, 45, 38, 53, 38, 47, 34, 50, 43, 46, 34, 44, 42, 50, 33, 45, 40];
+  const goalsOf = n => MARKS.map(g => ({ ...g, need: Math.round(g.need * (n ? REACH[n % 40] : EARLY.reach) / 45 / 500) * 500 }));
 
+  // icon: the undying form of the boss, art/bosses-event.webp, in the order of BOSSES.
   // The first ring belongs to the boss of the week. 20 weeks bring every pair in both orders, and the rules turn at another beat.
   function eventOf(week) {
     const n = Math.max(0, week - FIRST), first = n % 5, second = (first + 1 + Math.floor(n / 5) % 4) % 5, rings = [RINGS[first], RINGS[second]], { boss } = rings[0];
-    const ev = { week, no: week - FIRST + 1, end: endOf(week), boss, rings, picks: RINGS.filter(r => !rings.includes(r)), immune: IMMUNE[n % 4], damp: DAMP[(n + Math.floor(n / 4)) % 2], title: _t`不死的${boss.name}` };
+    const ev = { week, no: week - FIRST + 1, end: endOf(week), boss, icon: ['undying', first], rings, picks: RINGS.filter(r => !rings.includes(r)), immune: IMMUNE[n % 4], damp: DAMP[(n + Math.floor(n / 4)) % 2], title: _t`不死的${boss.name}` };
     ev.goals = goalsOf(n);
     return ev;
   }
-  // Where the event of this week is found: the number of its boss on the exploring page, and the time left in words.
-  const raidOf = () => A.BOSSES.indexOf(eventOf(weekOf(Date.now())).boss);
+  // The time left in words.
   const leftText = ev => { const hours = Math.max(1, Math.ceil((ev.end - Date.now()) / 3600000)); return hours > 48 ? _t`还剩 ${Math.floor(hours / 24)} 天` : _t`还剩 ${hours} 小时`; };
 
   // ---- What the player brings: four slots, each skill and each trigger once. Kept in the save (honors.kit, honors.ring).
@@ -67,8 +69,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function setUp(ev, third, kit) {
     const all = [...ev.rings, third], tag = r => ({ name: r.name, color: r.color });
     const rules = [{ name: ev.immune.ico + ' ' + ev.immune.name, color: '#8fdcff' }, { name: ev.damp.ico + ' ' + ev.damp.name, color: '#c3cfdb' }];
-    const boss = { ...ev.boss, grades: null, tide: 0, hp: undefined, color: ev.boss.color, speed: RUN.speed, arc: RUN.arc, step: 0, accel: 0, pace: 1, shrink: 0, see: RUN.see, endless: true, games: [], tags: [],
-      gap: () => [92, 162], turns: (phase, hits) => hits % 3 === 0 || Math.random() < .4, tip: all.map(r => r.name).join(' → '), goals: ev.goals };
+    const boss = { ...ev.boss, icon: ev.icon, grades: null, tide: 0, hp: undefined, color: ev.boss.color, speed: paceOf(ev).speed, arc: RUN.arc, step: 0, accel: 0, pace: 1, shrink: 0, see: RUN.see, endless: true, games: [], tags: [],
+      gap: () => [92, 162], turns: (phase, hits) => hits % 3 === 0 || Math.random() < .4, tip: all.map(r => r.name).join('<br>'), goals: ev.goals };
     const b = A.battle(1e9, kit.map(k => ({ on: k.on, ids: [{ id: k.id, rank: RUN.rank }] })), {}, {});
     b.bonus = RUN.attack - A.ATTACK.base; b.stats.crit = RUN.crit; b.maxLives = b.lives = RUN.hearts; b.guard = 0;
     b.total = b.skill = 0; b.split = [0, 0, 0]; b.saves = RUN.saves; b.phase = 1;
@@ -89,7 +91,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Called with every frame. True when a ring has joined.
     boss.grow = seconds => {
       const share = Math.min(1, seconds / A.BOSS_LIMIT), n = RUN.joins.filter(at => seconds >= at).length;
-      boss.pace = 1 + share * RUN.pace; boss.shrink = share * RUN.shrink;
+      boss.pace = 1 + share * paceOf(ev).pace; boss.shrink = share * RUN.shrink;
       b.hp = Math.ceil(b.max * Math.max(.01, 1 - share));                      // skills that ask for the foe's life go by the time left
       if (n === boss.games.length) return false;
       for (const r of all.slice(boss.games.length, n)) { Object.assign(boss, r.foe); boss.games.push(r.id); if (r.id === 'armor') b.plates = r.foe.plates; }
@@ -118,7 +120,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return e;
   }
   const reached = (e, g) => e.best > 0 && e.best >= g.need;
-  // The marks reached this week, for the ticket on the boss card. Only looks: a new week is settled by record().
+  // The marks reached this week, for the event card on the exploring page. Only looks: a new week is settled by record().
   const met = st => { const e = H.of(st).event; return e.week === weekOf(Date.now()) && e.scale === SCALE ? eventOf(e.week).goals.filter(g => reached(e, g)).map(g => g.id) : []; };
   // owed: marks whose materials are still to be handed over (hand, below).
   function grant(h, id, gift = true) {
@@ -258,7 +260,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const e = record(st), n = left(st), wait = waiting(st), third = thirdOf(st, ev), kit = kitOf(st, ev);
       // The poster: the boss, what it is about, and the keys to fight it.
       const keys = `<div class="event-keys"><div><button id="eventGo" ${n ? '' : 'disabled'}><b>${_t('挑战')}</b><small>${n ? _t`今天还有 ${n} 次` : _t('今天的次数用完了')}</small></button></div><div><button id="eventTry"><b>${_t('练习')}</b><small>${_t('不限次数')}</small></button></div></div>`;
-      const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.boss.icon)}</i>
+      const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.icon)}</i>
         <div class="event-top"><span>${_t`首领狂想 · 第 ${ev.no} 周`}</span><span class="event-time">⏳ ${leftText(ev)}</span></div>
         <div class="event-name"><b>${ev.boss.name}</b><span>${_t('打不死，比总伤害')}</span></div><p>${_t('2 分钟内尽量多打。撑得越久，战环叠得越多。')}</p>${keys}</div>`;
       const rules = `<div class="social-sub event-sub"><span>${_t('本周词条')}</span></div><div class="event-rules">${[ev.immune, ev.damp].map(r => `<div><b>${r.ico} ${r.name}</b><small>${r.text}</small></div>`).join('')}</div>`;
@@ -360,5 +362,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, weekOf, dayOf, endOf, eventOf, raidOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, create };
+  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, weekOf, dayOf, endOf, eventOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, create };
 })(typeof window !== 'undefined' ? window : globalThis);

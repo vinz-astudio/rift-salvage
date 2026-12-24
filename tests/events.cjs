@@ -26,7 +26,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   const seen = new Set();
   for (let w = E.FIRST; w < E.FIRST + 80; w++) {
     const ev = E.eventOf(w); seen.add(ev.rings.map(r => r.id).join()); assert(ev.no === w - E.FIRST + 1 && ev.boss !== E.eventOf(w + 1).boss);
-    assert.equal(new Set([...ev.rings, ...ev.picks]).size, 5); assert.equal(E.raidOf() >= 0, true);
+    assert.equal(new Set([...ev.rings, ...ev.picks]).size, 5); assert.equal(ev.icon.join(), 'undying,' + A.BOSSES.indexOf(ev.boss));
     const kit = E.advise(ev); assert.equal(kit.length, 4); assert(kit.every(k => !E.useless(ev, k.id))); assert.equal(new Set(kit.map(k => k.on)).size, 4);
     ev.goals.forEach((g, i) => assert(g.need > (i ? ev.goals[i - 1].need : 5000)));
     for (const third of ev.picks) {
@@ -40,6 +40,10 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     }
   }
   assert.equal(seen.size, 20);
+  // The pointer starts as fast as in hell. The first week keeps the speed and the marks its scores were made with.
+  { const at = w => { const ev = E.eventOf(w), b = E.setUp(ev, ev.picks[0], E.advise(ev)).boss, start = b.speed * b.pace; b.grow(120); return [start, b.speed * b.pace]; }, hell = A.BOSSES.map(b => b.grades[3].speed);
+    assert.deepEqual(at(E.FIRST), [1.9, 3.8]); assert.deepEqual(Array.from(E.eventOf(E.FIRST).goals, g => g.need), [10500, 21500, 42500, 58500]);
+    for (const w of [1, 7, 40]) { const [start, end] = at(E.FIRST + w); assert(start >= Math.min(...hell) && start <= Math.max(...hell)); assert(Math.abs(end - 3.8) < .01, 'no faster in the end than before'); } }
   // The rules of the week, the saves, and the poison of a wrong colour.
   {
     const ev = E.eventOf(E.FIRST), find = (l, id) => l.find(x => x.id === id), third = find(E.RINGS, 'colour'), kit = [{ on: 'combo3', id: 'torch' }, { on: 'sharp2', id: 'counter_parry' }, { on: 'alt3', id: 'hands' }, { on: 'crit2', id: 'jar' }];
@@ -69,7 +73,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss.endless && fight.spec.battle.total === 0); run(need[0] - 1); assert.equal(E.record(s).best, need[0] - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('撑了 71 秒，到第 3 环')); assert.equal(page().match(/class="event-goal /g).length, 4); assert.equal(E.met(s).length, 0);
   T.play(true); run(need[1] + 7); assert.equal(E.record(s).best, need[1] + 7); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]'); assert.equal(E.met(s).join(), 'rave1,rave2');
   T.play(true); run(need[1]); assert.equal(E.record(s).best, need[1] + 7); assert.equal(E.left(s), 0); fight = null; T.play(true); assert.equal(fight, null); now += 86400000; assert.equal(E.left(s), 3);
-  assert(c.window.__RIFT_TEST__.todoList().some(x => x[0] === '[data-eclaim="rave2"]' && x[1] === '#raidEvent' && x[2] === `[data-raid="${E.raidOf()}"]`));
+  assert(c.window.__RIFT_TEST__.todoList().some(x => x[0] === '[data-eclaim="rave2"]' && x[1] === '#raidEvent' && x[2] === '#btnModeMap'));
 
   // Every run ends on the result card: letter, advice, the way to the next medal. Practice says that nothing is kept.
   { const ev = E.eventOf(E.FIRST), kit = E.advise(ev), card = () => get('advCard').innerHTML, b = o => ({ total: 1000, skill: 900, phase: 3, misses: 0, ...o });

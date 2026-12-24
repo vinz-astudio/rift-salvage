@@ -83,7 +83,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     combo3: { name: _t('连续按中 3 次'), tag: _t('连中'), need: 3, power: 1, every: 3 }, combo5: { name: _t('连续按中 5 次'), tag: _t('连中'), need: 5, power: 1.8, every: 6 },
     sharp2: { name: _t('连续精准 2 次'), tag: _t('精准'), need: 2, power: 1.2, every: 5, sharp: true }, sharp3: { name: _t('连续精准 3 次'), tag: _t('精准'), need: 3, power: 2, every: 10, sharp: true },
     alt3: { name: _t('交替左右 3 次'), tag: _t('交替'), need: 3, power: 2, every: 9, alt: true }, crit2: { name: _t('累计暴击 2 次'), tag: _t('暴击'), need: 2, power: 1.6, every: 7, crit: true },
-    charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 6, every: 31, charge: true },
+    charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 6, every: 50, charge: true },
     side4: { name: _t('连续按对方位 4 次'), tag: _t('方位'), need: 4, power: 2, every: 8, side: true }, react1: { name: _t('引发一次属性反应'), tag: _t('连锁'), need: 1, power: 1.2, every: 5, react: true },
     miss1: { name: _t('每次失误时'), tag: _t('失误'), need: 1, power: 2, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 3, low: true },
     start1: { name: _t('开场第一次按中（每场一次）'), tag: _t('开场'), need: 1, power: 5, start: true }
@@ -226,12 +226,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // picked: the skill slots, { on, ids: [{ id, rank }] }; { id, on, rank } is a slot with one skill.
   function battle(life, picked, gear = {}, equip, equipBag = [], level = 1) {
     const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 2.1 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
-    const weak = () => (b.vuln > 0 ? 1.2 : 1) * (Date.now() < b.debuffUntil ? 1.3 : 1);
+    const weak = () => (b.vuln > 0 ? 1.2 : 1);
     const b = {
       max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: attackOf(stats, level) - ATTACK.base, amp: 1,
       dealt: 0, vuln: 0, sureCrit: 0, parry: 0, parryDmg: 115, fever: 0, lock: 0, altLastRight: null,
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
-      buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
+      lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
       skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
       might: () => (ATTACK.base + b.bonus) / ATTACK.base,
       hurt(n) { n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
@@ -253,18 +253,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         b.mark = null; b.boost = 0; b.reacts.push(key);
         REACTIONS[key].go(b, p, x);
       },
-      speed: () => (b.slow ? .65 : 1) * (b.fever ? 1.2 : 1) * (Date.now() < b.debuffUntil ? .7 : 1), arc: () => (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
-      useItem(id) {
-        if (b.hp <= 0 || b.lives <= 0) return { ok: false, kind: id, msg: _t('战斗已经结束'), fledSafe: false };
-        if (id === 'medkit') {
-          if (b.lives >= b.maxLives) return { ok: false, kind: id, msg: _t('心已经是满的'), fledSafe: false };
-          b.heal(1); return { ok: true, kind: id, msg: _t('回复 1 颗心'), fledSafe: false };
-        }
-        if (id === 'stim') { b.buffHits = 4; return { ok: true, kind: id, msg: _t('接下来 4 次命中更强'), fledSafe: false }; }
-        if (id === 'emp_trap') { b.debuffUntil = Date.now() + 5000; return { ok: true, kind: id, msg: _t('敌人减速并更易受伤 5 秒'), fledSafe: false }; }
-        if (id === 'smoke_warp') { b.fledSafe = true; return { ok: true, kind: id, msg: _t('安全撤离'), fledSafe: true }; }
-        return { ok: false, kind: id, msg: _t('不能在战斗中使用'), fledSafe: false };
-      },
+      speed: () => (b.slow ? .65 : 1) * (b.fever ? 1.2 : 1), arc: () => (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
       press(hit, sharp, right = false, zone = null) {
         b.dealt = 0; b.reacts = []; const fired = [];
         b.amp = weak();                                                      // everything this press does strikes a weakened foe harder, skills too
@@ -294,7 +283,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const leftPct = Math.min(.5, b.comboL * .1);
           const rightPct = Math.min(.5, b.comboR * .1);
           comboMult = 1 + normalPct + leftPct + rightPct + Math.min(5, b.combo) * (stats.comboDmg || 0);
-          const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
+          const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04);
           let dmg = (sharp ? ATTACK.sharp : ATTACK.press) * comboMult;
           b.lastCrit = b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
           const extra = b.sureCrit > 0 ? 10 * Math.min(10, b.combo) : 0;           // on top, never multiplied
@@ -303,12 +292,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (b.lastCrit) dmg *= 1.6;
           if (b.fever > 0) { b.fever--; dmg *= 1.15; }
           if (b.vuln > 0) b.vuln--;
-          if (b.buffHits > 0) { dmg *= 1.5; b.buffHits--; }
           b.hurt(dmg + extra); if (b.burn) { b.burn--; b.hurt(40); }
           if (b.steam) { b.hurt(b.steamDmg); if (!--b.steam) { b.heal(b.steamHeal); b.guard = Math.max(b.guard, 1); } }
           if (b.stew) { b.pot += Math.round(dmg * .4); if (!--b.stew) b.serve(); }
           const matched = zone === 'purple' || (zone === 'left' && !right) || (zone === 'right' && right);
-          b.charge = Math.min(100, b.charge + (sharp ? 3.8 : 3.0) + (matched ? 0.4 : 0));
+          b.charge = Math.min(100, b.charge + (sharp ? 2.375 : 1.875) + (matched ? 0.125 : 0));
           chargeFull = b.charge >= 100 && b.hp > 0;
         }
         const DUR_KEYS = ['burn', 'open', 'wide', 'slow', 'vuln', 'sureCrit', 'parry', 'fever', 'lock', 'zap', 'steam', 'stew', 'boost', 'last'];
@@ -346,12 +334,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       },
       rushHit(forceCrit = false) {
         const comboMult = 1 + Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1) + Math.min(5, b.combo) * (stats.comboDmg || 0);
-        const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
+        const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04);
         const crit = forceCrit || b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
         let dmg = ATTACK.press * comboMult; b.amp = weak();
         if (crit) dmg *= 1.6;
         if (b.fever > 0) dmg *= 1.15;
-        if (b.buffHits > 0) dmg *= 1.5;
         b.dealt = 0;
         b.hurt(dmg);
         return { dealt: b.dealt, crit };
@@ -372,16 +359,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // a grade makes that game harder and pays more. Winning a grade opens the next one of the same boss.
   // hp is fixed, whatever the licence. par: seconds for a good time; BOSS_LIMIT ends the fight.
   // Both from simulated players: tests/adventure.cjs holds the numbers together.
-  // Ring: speed, arc (less step in each phase, more accel). tide: how far the pointer swells and slackens.
+  // Ring: speed, arc (less step in each phase, more accel). The speed climbs by about an eighth from grade to grade (Vinz: the higher, the faster).
+  // Hell starts so fast that it speeds up less in its phases: at the worst moment the pointer still needs about a tenth of a second to cross the arc. tide: how far the pointer swells and slackens.
   // turns: does the pointer turn round after this hit. gap: degrees to the next arc, [least, most].
   // Loot: count items, own of them from cat, in quality by loot: percent for tier I, II and so on up to the best one. gear: the two tiers of its gear, [usual, best].
   // Neither goes by licence, rating or build: every grade has a best tier of its own that no easier grade can drop. The rating only decides how
   // much there is, and how likely gear is of the better tier (GEAR_BEST).
+  const ratingOrder = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const GRADES = [
     { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
     { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
     { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 36, own: 24, loot: [0, 0, 38, 45, 17], gear: [3, 4], xp: 1.8, step: 5, accel: .15 },
-    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, loot: [0, 0, 18, 47, 28, 7], gear: [4, 5], xp: 2.3, step: 5, accel: .15, mixed: true }
+    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, loot: [0, 0, 18, 47, 28, 7], gear: [4, 5], xp: 2.3, step: 5, accel: .1, mixed: true }
   ], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
   // Hell: more than twice the life of hard, about a minute for full gear at the top level. A boss keeps its own game, and each fight lays the game of another boss, drawn by lot, on top (mixBoss).
   // At hard and hell the game of a boss comes up 30 % more often than it was first made (bare, flow, twin, hop, bite); two targets show every time, which is the most there is.
@@ -392,40 +381,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       how: _t('身披铁甲。按中亮心才能敲碎铁甲，敲光后短时间内伤害大增。'), tip: _t('瞄准亮心碎甲'),
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
       grades: [{ hp: 6500, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
-        { hp: 38000, par: 85, speed: 1.9, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
-        { hp: 78000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 6 },
-        { hp: 165000, par: 110, speed: 2.2, arc: 58, plates: 4, dull: .5, soft: 1.7, bare: 6 }],
+        { hp: 38000, par: 85, speed: 2, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
+        { hp: 78000, par: 105, speed: 2.2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 6 },
+        { hp: 165000, par: 110, speed: 2.55, arc: 58, plates: 4, dull: .5, soft: 1.7, bare: 6 }],
       phases: [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')], shouts: ['', _t('🔥 二阶 · 过热！'), _t('⚡ 三阶 · 狂暴！')] },
     // Current: the pointer rushes and stalls without a rhythm. tide: how much, flow: how often (1 if not given).
     { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', kind: _t('水产'), color: '#5fd0c6', play: 'wild', trait: _t('水流难测'),
       how: _t('指针被水流带着走，忽快忽慢，差别很大。看准流速再出手。'), tip: _t('指针忽快忽慢'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
-      grades: [{ hp: 4200, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 24000, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 43000, par: 105, speed: 1.8, arc: 68, tide: .65, flow: 1.3 },
-        { hp: 92000, par: 110, speed: 2, arc: 63, tide: .68, flow: 1.3 }],
+      grades: [{ hp: 4200, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 24000, par: 85, speed: 1.8, arc: 71, tide: .55 }, { hp: 43000, par: 105, speed: 2, arc: 68, tide: .65, flow: 1.3 },
+        { hp: 92000, par: 110, speed: 2.25, arc: 63, tide: .68, flow: 1.3 }],
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
     // Decoy: two arcs of the same shape, the green one is a fake that strikes back. twin: how often there are two.
     // pierce: a shield does not stop the answer.
     { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', kind: _t('菌植'), color: '#d58bff', play: 'decoy', trait: _t('真假难辨'),
       how: _t('会亮出两个一模一样的目标，只有颜色不同。绿色是假花苞，按到会立刻被反击。'), tip: _t('绿色的是假的'),
       turns: (phase, hits) => hits % 3 === 0, gap: () => [74, 104],
-      grades: [{ hp: 3600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.05, arc: 60, twin: 1, pierce: true },
-        { hp: 88000, par: 110, speed: 2.15, arc: 58, twin: 1, pierce: true }],
+      grades: [{ hp: 3600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 2, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.25, arc: 60, twin: 1, pierce: true },
+        { hp: 88000, par: 110, speed: 2.5, arc: 58, twin: 1, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
     // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps
-    // away or towards the pointer when that comes near (LEAP in app.js). pierce: a shield does not stop the answer.
+    // away or towards the pointer when that comes near (LEAP in app.js), early: at which share of its way, for the easier grades. pierce: a shield does not stop the answer.
     { key: 'boss4', name: _t('獠牙兽王'), icon: ['bosses', 2], cat: 'meat', kind: _t('肉类'), color: '#ff7a6b', play: 'counter', trait: _t('敏捷凶猛'),
       how: _t('动作最快，指针快到时，目标有时会突然滑开，或迎面滑来。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
-      grades: [{ hp: 3400, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .39, pierce: true },
-        { hp: 80000, par: 105, speed: 2.25, arc: 66, feed: .025, hop: .39, pierce: true }],
+      grades: [{ hp: 3400, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15, early: .4 }, { hp: 20000, par: 80, speed: 2.15, arc: 68, feed: .025, hop: .25, early: .4 }, { hp: 35000, par: 100, speed: 2.4, arc: 67, feed: .03, hop: .39, pierce: true },
+        { hp: 80000, par: 105, speed: 2.65, arc: 66, feed: .025, hop: .39, pierce: true }],
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
     // Colour: the arc has the colour of one key and turns up anywhere on the ring. The wrong key poisons: life drains slowly, past the shield.
     // venom: seconds of poison for one wrong key (VENOM), bite: how fast it takes hearts (1 if not given). blind: the keys no longer light up.
     { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('神出鬼没'),
       how: _t('目标在圆环上随机出现。蓝色按左击，橙色按右击，紫色都行。按错颜色会中毒，慢慢扣血。'), tip: _t('看颜色选按键'),
       turns: () => Math.random() < .5, gap: () => [55, 360],
-      grades: [{ hp: 4000, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 23500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 42000, par: 105, speed: 2.05, arc: 60, venom: 8, bite: 1.3, blind: true },
-        { hp: 92000, par: 110, speed: 2.2, arc: 58, venom: 8, bite: 1.3, blind: true }],
+      grades: [{ hp: 4000, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 23500, par: 85, speed: 2, arc: 63, venom: 6 }, { hp: 42000, par: 105, speed: 2.25, arc: 60, venom: 8, bite: 1.3, blind: true },
+        { hp: 92000, par: 110, speed: 2.55, arc: 58, venom: 8, bite: 1.3, blind: true }],
       phases: [_t('一阶 · 微辣'), _t('二阶 · 爆香'), _t('三阶 · 五味乱')], shouts: ['', _t('🌶️ 二阶 · 爆香！'), _t('🌈 三阶 · 五味乱！')] }
   ];
   for (const b of BOSSES) b.grades = b.grades.map((g, i) => ({ tide: 0, ...b, ...GRADES[i], ...g, name: b.name, color: b.color, key: b.key, grade: i, gradeName: GRADES[i].name, gradeColor: GRADES[i].color, grades: null }));
@@ -669,7 +658,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function take(ids) {
       const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
       for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
-      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">● ${D.TIERS[D.ITEMS[id].tier].name} · ${text}</span>`;
+      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)} · ${text}</span>`;
       if (sorted.length <= 10) return sorted.map(id => mark(id, D.ITEMS[id].name)).join('<br>');
       // A boss drops dozens: one line per quality.
       const byTier = {};
@@ -691,8 +680,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (tired(RULES.cost.ruin)) return;
       spend(RULES.cost.ruin);
       const s = api.state(), r = Math.random(), lines = [];
-      const recipe = r < .08 && api.recipe();
-      if (recipe) lines.push(_t('🌟 传说菜谱：') + recipe.name);
+      const recipe = api.recipe();
+      if (recipe) lines.push(D.rarity(recipe.tier) + ' ' + recipe.name);
       else if (r < .5) {
         const wall = Math.random() < .5, list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.goldCost <= 200 + level * 130), f = pick(list);
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
@@ -781,12 +770,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             + _t('练习不记录成绩，也没有奖励。'), keys: [[_t('再练一次'), () => { close(); again(); }], [_t('完成'), close]] });
           return;
         }
-        if (!won && b.fledSafe) {                                 // smoke bomb: nothing lost, no step back
-          const onRoute = direct && !boss && trip.route;
-          api.save(); cue('make');
-          show({ settle: true, title: _t('安全撤离'), text: _t('烟雾散去，进度与战利品都没有损失。'), keys: onRoute ? [[_t('继续遗迹'), reveal], [_t('收队'), retire]] : [[_t('继续'), close]] });
-          return;
-        }
         if (won) {
           const elapsedSec = secondsOf(b);
           const bt = api.state().bestTimes || (api.state().bestTimes = {});
@@ -795,6 +778,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (isNewRecord) bt[foeKey] = elapsedSec;
           if (boss?.grade === 2) global.RIFT_HONORS?.bossWon(api.state(), boss.key, elapsedSec);   // boards and medals: hard only
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.par : tInfo.par, flawless: !b.broken });
+          if (boss) {
+            const grades = api.state().bestGrades ||= {};
+            if (ratingOrder.indexOf(rating.grade) > ratingOrder.indexOf(grades[foeKey])) grades[foeKey] = rating.grade;
+          }
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
           const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
@@ -814,7 +801,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               const packed = trimGear();
               gearDropHtml = drops.map(eq => {
                 const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
-                const tName = D.TIERS[eq.tier]?.name || '';
+                const tName = D.rarity(eq.tier);
                 const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
                 return `<div class="gear-drop-box" style="--gc:${tCol}"><b><span class="gear-drop-pic">${D.kitPic(eq.baseId || eq.id) || eq.ico}</span> ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
               }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
@@ -1133,34 +1120,84 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const base = pickedBoss(), n = adv().raidGrade;
       return base.grades[Number.isInteger(n) && GRADES[n] ? n : [3, 2, 1, 0].find(g => bossOpen(base, g))];
     }
-    const tierSpan = (low, high) => D.TIERS[low].tag + '\u2060–\u2060' + D.TIERS[high].tag;
-    let raidShown = '';
-    // The boss of the weekly event wears a tag, and its card has a ticket to the event (social.js opens it).
-    function eventLine() {
-      const E = global.RIFT_EVENTS, st = api.state(); if (!E) return '';
-      const ev = E.eventOf(E.weekOf(Date.now())), H = global.RIFT_HONORS, met = E.met(st);
-      return `<span class="ticket-text"><small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b></span>`
-        + `<span class="ticket-side"><span class="ticket-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${H.medal(g.id, 22)}</i>`).join('')}</span><em>${_t('进入')}</em></span>`;
+    const tierSpan = (low, high) => D.rarity(low) + '\u2060–\u2060' + D.rarity(high);
+    // The weekly event has a card of its own on top (social.js opens it).
+    function paintEvent() {
+      const E = global.RIFT_EVENTS, box = $('raidEvent'); box.hidden = !E; if (!E) return;
+      const ev = E.eventOf(E.weekOf(Date.now())), met = E.met(api.state());
+      const html = `${api.icon(ev.icon)}<small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b><span>${_t('打不死，比总伤害')}</span>`
+        + `<span class="event-foot"><em>${_t('进入')}</em><span class="raid-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${global.RIFT_HONORS.medal(g.id, 26)}</i>`).join('')}</span></span>`;
+      if (html === eventShown) return;
+      eventShown = html; box.dataset.boss = ev.boss.key; box.innerHTML = html;
     }
-    function paintRaid() {
-      const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade), look = [boss.key, boss.grade, ...GRADES.map((_, g) => bossOpen(base, g)), eventLine()].join();
-      if (look === raidShown) return;
-      raidShown = look;
-      const special = global.RIFT_EVENTS ? global.RIFT_EVENTS.raidOf() : -1, here = BOSSES[special] === base;
-      $('raid').classList.toggle('has-event', here); $('raidEvent').hidden = !here; $('raidEvent').innerHTML = here ? eventLine() : '';
-      const pick = change => () => { if (fighting || card) return; change(); api.save(); paintRaid(); };
-      $('raidPick').innerHTML = BOSSES.map((b, i) => `<button data-raid="${i}" aria-label="${b.kind} · ${b.name}" aria-pressed="${b === base}"><i aria-hidden="true">${api.icon(b.icon)}</i>${b.kind}${i === special ? `<em>${_t('活动')}</em>` : ''}</button>`).join('');
-      $('raidPick').querySelectorAll('[data-raid]').forEach(key => { key.onclick = pick(() => { adv().raid = Number(key.dataset.raid); delete adv().raidGrade; }); });
-      $('raidGrades').innerHTML = GRADES.map((g, i) => `<button data-grade="${i}" style="--gc:${g.color}" aria-pressed="${i === boss.grade}">${bossOpen(base, i) ? '' : '🔒 '}${g.name}</button>`).join('');
-      $('raidGrades').querySelectorAll('[data-grade]').forEach(key => { key.onclick = pick(() => { adv().raidGrade = Number(key.dataset.grade); }); });
-      $('raid').dataset.boss = boss.key;
-      $('raid').classList.toggle('locked', !open);
-      $('raidArt').innerHTML = api.icon(boss.icon);
-      $('raidName').textContent = boss.name; $('raidNote').innerHTML = `<em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}`;
-      $('raidLoot').textContent = '🎁 ' + _t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`;
-      $('raidCost').textContent = '♥ ' + boss.hp + '   ⏱ ' + BOSS_LIMIT / 60 + ':00   ⚡ −' + BOSS_ENERGY;
+    // The boss: one card for each grade side by side, swiped sideways. The card in the middle is the grade that is picked; the keys below it stay put.
+    let raidShown = '', eventShown = '', slidesWide = 0, raidSaver = 0;
+    const slides = $('raidSlides'), stepWide = () => (slides.scrollWidth - slides.clientWidth) / (GRADES.length - 1);
+    function slideOf(boss) {
+      const need = GRADES[boss.grade - 1], open = bossOpen(pickedBoss(), boss.grade);
+      return `<article class="route-card raid ${open ? '' : 'locked'}" data-boss="${boss.key}" data-level="${boss.grade}" style="--gc:${boss.gradeColor}">${api.icon(boss.icon)}
+        <small class="slide-grade">${GRADES.map((_, i) => `<i class="${i <= boss.grade ? 'on' : ''}"></i>`).join('')}${open ? '' : '🔒 '}${boss.gradeName}</small><b>${boss.name}</b>
+        <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}</span>
+        <span>🎁 ${_t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`}</span>
+        <span class="slide-cost">♥ ${boss.hp}  ⏱ ${BOSS_LIMIT / 60}:00  ⚡ −${BOSS_ENERGY}</span></article>`;
+    }
+    // Everything around the cards that goes by the grade. Leaves the cards alone, so it may run in the middle of a swipe.
+    function paintGrade() {
+      const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade);
+      $('raid').style.setProperty('--gc', boss.gradeColor); $('raid').style.setProperty('--at', boss.grade); $('raid').dataset.level = boss.grade;
+      $('raidGrades').querySelectorAll('[data-grade]').forEach(key => key.setAttribute('aria-pressed', Number(key.dataset.grade) === boss.grade));
+      slides.querySelectorAll('[data-level]').forEach(card => card.setAttribute('aria-hidden', Number(card.dataset.level) !== boss.grade));
+      $('raidEasier').hidden = !boss.grade; $('raidHarder').hidden = boss.grade === GRADES.length - 1;
       $('raidTry').hidden = !open;
+      $('raidGo').classList.toggle('shut', !open);
       $('raidGo').textContent = open ? _t('挑战') : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
+    }
+    // Brings the picked card to the middle at once: after a new boss, a page that was hidden or a turned screen.
+    function alignSlides() {
+      if (!slides.clientWidth) return;
+      slidesWide = slides.clientWidth;
+      const left = picked().grade * stepWide(); if (Math.abs(slides.scrollLeft - left) > 2) slides.scrollLeft = left;
+    }
+    function toGrade(n) {
+      if (fighting || card || !GRADES[n]) return;
+      adv().raidGrade = n; api.save(); paintGrade();
+      slides.scrollTo?.({ left: n * stepWide(), behavior: 'smooth' });
+    }
+    slides.onscroll = () => {
+      if (!slides.clientWidth) return;
+      if (slides.clientWidth !== slidesWide) return alignSlides();       // the screen changed, not the finger
+      const n = Math.max(0, Math.min(GRADES.length - 1, Math.round(slides.scrollLeft / stepWide())));
+      if (fighting || card || n === picked().grade) return;
+      adv().raidGrade = n; paintGrade();
+      clearTimeout(raidSaver); raidSaver = setTimeout(() => api.save(), 400);
+    };
+    // A mouse drags the cards as a finger swipes them.
+    slides.onpointerdown = e => {
+      if (e.pointerType !== 'mouse' || e.button) return;
+      const x = e.clientX, from = slides.scrollLeft, at = picked().grade; let dx = 0;
+      slides.setPointerCapture(e.pointerId); slides.classList.add('dragged');
+      slides.onpointermove = m => { dx = m.clientX - x; slides.scrollLeft = from - dx; };
+      slides.onpointerup = slides.onpointercancel = () => {
+        slides.onpointermove = slides.onpointerup = slides.onpointercancel = null; 
+        toGrade(Math.max(0, Math.min(GRADES.length - 1, Math.abs(dx) > 40 ? at - Math.sign(dx) : at)));
+        setTimeout(() => slides.classList.remove('dragged'), 450);          // snapping would cut the glide short
+      };
+    };
+    $('raidEasier').onclick = () => toGrade(picked().grade - 1);
+    $('raidHarder').onclick = () => toGrade(picked().grade + 1);
+    function paintRaid() {
+      paintEvent();
+      const boss = picked(), base = pickedBoss(), look = [boss.key, ...GRADES.map((_, g) => bossOpen(base, g))].join();
+      if (look !== raidShown) {
+        raidShown = look;
+        $('raid').dataset.boss = boss.key;
+        slides.innerHTML = base.grades.map(slideOf).join('');
+        $('raidPick').innerHTML = BOSSES.map((b, i) => `<button data-raid="${i}" aria-label="${b.kind} · ${b.name}" aria-pressed="${b === base}"><i aria-hidden="true">${api.icon(b.icon)}</i>${b.kind}</button>`).join('');
+        $('raidPick').querySelectorAll('[data-raid]').forEach(key => { key.onclick = () => { if (fighting || card) return; adv().raid = Number(key.dataset.raid); delete adv().raidGrade; api.save(); paintRaid(); }; });
+        $('raidGrades').innerHTML = GRADES.map((g, i) => `<button data-grade="${i}" style="--gc:${g.color}">${bossOpen(base, i) ? '' : '🔒'}${g.name}</button>`).join('');
+        $('raidGrades').querySelectorAll('[data-grade]').forEach(key => { key.onclick = () => toGrade(Number(key.dataset.grade)); });
+      }
+      paintGrade(); alignSlides();
     }
     function missionInfo(clockOnly = false) {
       const a = adv(), sta = Math.floor(stamina());
@@ -1168,10 +1205,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (info.textContent !== summary) info.textContent = summary;
       $('btnGoHome').hidden = true;
       if (clockOnly) return;
-      paintRaid();
       $('routeAction').textContent = a.route ? _t('继续遗迹') + ' ' + (a.route.index + 1) + '/' + a.route.events.length : api.state().cruiseActive ? _t('继续巡航') : _t('出发');
       $('missions').hidden = fighting;
       $('missions').inert = !!card;
+      paintRaid();          // after the page shows, as the cards need their width
     }
     // level: that of the rift the ruin was found through. A route under way keeps its own.
     function startRuinRoute(level = api.state().exploreLv) {
@@ -1355,8 +1392,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           ${r ? line(_t`现在 Lv.${r}`, r) : ''}${more ? line(r ? `Lv.${r + 1}` : _t('学会后'), r + 1, true) : ''}${why && more ? `<div class="tree-why">${why}</div>` : ''}</div>
         <div class="tree-reset"><span>${_t`重置后退回已用的 ${spentOn(a.tree)} 点，不花钱，技能要重新学。`}</span><button class="pill-btn danger" id="btnResetTree" ${spentOn(a.tree) && !fighting ? '' : 'disabled'}>${_t('重置')}</button></div>`;
     }
-    // ---- equipment and quick-use belt
-    const gearBag = () => adv().gearInv, belt = () => adv().combatInv;
+    // ---- equipment
+    const gearBag = () => adv().gearInv;
     const STAT_NAMES = { dmg: _t('攻击力'), arc: _t('判定范围'), crit: _t('暴击'), guard: _t('护盾'), lives: _t('生命'), comboDmg: _t('连击加成'), petDmg: _t('伴物攻击力'), multi: _t('全部触发') };
     const statLine = it => Object.keys(STAT_NAMES).filter(k => it[k]).map(k => STAT_NAMES[k] + ' +' + statText(k, it[k])).join(' · ') || '—';
     // Take `need` units of materials from the warehouse: { itemId: n } exactly, or { cat: n } from the lowest tiers up.
@@ -1476,32 +1513,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (i < 0) return false;
       presets().splice(i, 1); api.save(); return true;
     }
-    function buyCombat(id) {
-      const it = D.COMBAT_ITEMS[id], s = api.state();
-      if (!it || s.gold < it.goldCost) return false;
-      s.gold -= it.goldCost; belt()[id] = (belt()[id] || 0) + 1; api.save(); cue('make'); return true;
-    }
-    function craftCombat(id) {
-      const it = D.COMBAT_ITEMS[id];
-      if (!it || !vaultTake(it.craftCost, true)) return false;
-      vaultTake(it.craftCost); belt()[id] = (belt()[id] || 0) + 1; api.save(); cue('make'); return true;
-    }
-    // Uses one quick item. Players have them on a cruise only: the medkit gives stamina, two are readied for the next attack,
-    // and the smoke bomb ends an attack (`attacked`) before it is fought. Given a battle, the battle decides.
-    function useCombatItem(id, b, attacked = false) {
-      if (!D.COMBAT_ITEMS[id]) return { ok: false, kind: id, msg: _t('没有这个道具'), fledSafe: false };
-      if (!(belt()[id] > 0) && !(!b && adv().primed?.[id])) return { ok: false, kind: id, msg: _t('库存不足'), fledSafe: false };
-      let r;
-      if (b) r = b.useItem(id);
-      else if (id === 'medkit') {
-        if (stamina() >= RULES.stamina - 1) r = { ok: false, kind: id, msg: _t('体力是满的，先留着'), fledSafe: false };
-        else { adv().sta = Math.min(RULES.stamina, adv().sta + 25); r = { ok: true, kind: id, msg: _t('体力 +25'), fledSafe: false }; }
-      } else if (id === 'smoke_warp') r = attacked ? { ok: true, kind: id, msg: _t('安全撤离'), fledSafe: true } : { ok: false, kind: id, msg: _t('遇袭时才能用'), fledSafe: false };
-      else if (adv().primed?.[id]) r = { ok: false, kind: id, msg: _t('已经备好了，下次遇袭生效'), fledSafe: false };
-      else { adv().primed = { ...adv().primed, [id]: true }; r = { ok: true, kind: id, msg: attacked ? _t('备好了，迎战时生效') : _t('备好了，下次遇袭生效'), fledSafe: false }; }
-      if (r.ok) { belt()[id]--; api.save(); }
-      return r;
-    }
     // What waits for the player here, for the red dots: skills that can be learned, slots a learned skill could fill, better gear that is not worn.
     function todo() {
       // A slot holds one skill ({ id }) or, from PR 34 on, any number ({ ids }). An open slot with none waits; a skill left out of a filled one is a choice.
@@ -1528,38 +1539,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <small>${_t('普通攻击、技能和属性反应的伤害都跟着攻击力涨。')}</small></div>`;
     }
     let storePick = '';      // the piece opened in the store: 'own:<id>' or 'new:<id>'
-    // The three pages of the window: stats, gear (what is worn, and the belt), store (what is held, and crafting).
+    // The three pages of the window: stats, gear (what is worn), store (what is held, and crafting).
     function renderEquip(pane, page) {
       sync(); path = [];
       const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { f(); renderEquip(pane, page); paint(); };
       if (page === 'stats') return renderStats(pane, stats);
-      const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeOf = id => D.EQUIP_SLOTS.find(sl => sl.id === id), tierName = it => D.TIERS[it.tier]?.name || '';
+      const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeOf = id => D.EQUIP_SLOTS.find(sl => sl.id === id), tierName = it => D.rarity(it.tier);
       const wornIds = new Set(Object.values(a.equip || {}));
       const rolledOwned = rolledBag().filter(it => !wornIds.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
       const owned = [...rolledOwned.map(it => [it.uid, it, 1]), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => [id, D.EQUIP_ITEMS[id], gearBag()[id]])];
-      const face = it => `<span class="gear-face" style="--gc:${tierColor(it)}">${gearPic(it)}</span>`;
+      const face = it => `<span class="gear-face" style="--gc:${tierColor(it)}">${gearPic(it)}${D.rarity(it.tier)}</span>`;
       const mats = cost => Object.entries(cost.items).map(([id, n]) => { const have = s.vault[id] || 0; return `<span class="${have < n ? 'short' : ''}">${api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id]?.ico || ''} ${D.ITEMS[id]?.name || id} ${D.money(have)}/${n}</span>`; }).join('') + `<span class="${s.gold < cost.gold ? 'short' : ''}">🪙 ${D.money(cost.gold)}</span>`;
       if (page === 'gear') {
         const order = ['head', 'body', 'legs', 'handR', 'handL', 'gloves', 'boots', 'acc1', 'acc2', 'pet'];
         const tile = id => { const sl = placeOf(id), it = findEquipDef(a.equip[id]), ghost = Object.values(D.EQUIP_ITEMS).find(x => x.slot === id);
-          return `<button class="gear-tile ${id === gearPick ? 'pick' : ''} ${it ? '' : 'bare'}" style="grid-area:${id};--gc:${it ? tierColor(it) : '#6d5a50'}" data-place="${id}" aria-pressed="${id === gearPick}" aria-label="${sl.name} ${it ? it.name : _t('空')}">${gearPic(it || ghost)}<small>${sl.name}</small></button>`; };
+          return `<button class="gear-tile ${id === gearPick ? 'pick' : ''} ${it ? '' : 'bare'}" style="grid-area:${id};--gc:${it ? tierColor(it) : '#6d5a50'}" data-place="${id}" aria-pressed="${id === gearPick}" aria-label="${sl.name} ${it ? it.name : _t('空')}">${gearPic(it || ghost)}${it ? D.rarity(it.tier) : ''}<small>${sl.name}</small></button>`; };
         const it = findEquipDef(a.equip[gearPick]), others = owned.filter(([, x]) => x.slot === gearPick);
         const row = (x, chips, key) => `<div class="gear-row" style="--gc:${tierColor(x)}">${face(x)}<div><b>${x.name}</b>${chips}</div>${key}</div>`;
         const list = presets(), now = list.find(sameGear), old = gearPresetNow(), full = list.length >= PRESETS;
-        const belts = Object.values(D.COMBAT_ITEMS).map(c => `<div class="belt-row"><span class="gear-face">${pic(c.id, c.ico)}<em>${D.money(belt()[c.id] || 0)}</em></span><div><b>${c.name}</b><p>${c.desc}</p></div>
-          <div class="belt-keys"><button class="pill-btn" data-buy="${c.id}" ${s.gold < c.goldCost ? 'disabled' : ''}>${_t('购买')}<small>🪙 ${c.goldCost}</small></button><button class="pill-btn" data-ccraft="${c.id}" ${vaultTake(c.craftCost, true) ? '' : 'disabled'}>${_t('制作')}<small>${Object.entries(c.craftCost).map(([k, n]) => CATS[k] + '×' + n).join(_t('、'))}</small></button>${c.id === 'medkit' ? `<button class="pill-btn amber" data-use="${c.id}" ${belt()[c.id] > 0 && !fighting ? '' : 'disabled'}>${_t('使用')}</button>` : ''}</div></div>`).join('');
         pane.innerHTML = `<div class="gear-doll" aria-label="${_t('装备栏')}">${order.map(tile).join('')}<div class="doll-mid">${figure()}<div class="doll-attack">${pic('s_dmg', '⚔️')}<b>${attackInfo().total}</b><small>${_t('总攻击力')}</small></div></div></div>
           <div class="card-list" id="gearPick"><h3 class="trip-head">${placeOf(gearPick).name}</h3>${it ? row(it, statChips(it), `<button class="pill-btn" data-unequip="${gearPick}">${_t('卸下')}</button>`) : `<p class="exp-note">${_t('这个部位还空着。')}</p>`}
             ${others.map(([id, x]) => row(x, diffChips(id), `<button class="pill-btn amber" data-equip="${id}">${it ? _t('换上') : _t('装备')}</button>`)).join('') || `<button class="pill-btn" id="btnToStore">${_t('没有可换的，去「装备仓库」制作')} ›</button>`}</div>
           ${setsHtml({ title: _t('装备预设'), attr: 'data-preset', saveId: 'btnSavePreset', full: full && !now, saveOff: now || full || !Object.keys(a.equip).length, sets: list.map(p => ({ name: p.name, no: p.no, now: p === now, count: _t`${Object.keys(p.equip).length} 件` })), drop: old ? `<button class="text-key" id="btnRenamePreset">${_t('预设改名')}</button><button class="text-key danger" id="btnDropPreset">${_t`删除预设 ${old.no}`}</button>` : '' })}
-          <h3 class="trip-head">${_t('装备总加成')}</h3>${statTiles(stats)}
-          <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="belt-list">${belts}</div>`;
+          <h3 class="trip-head">${_t('装备总加成')}</h3>${statTiles(stats)}`;
       } else {
         const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0), makes = Object.values(D.EQUIP_ITEMS), canMake = it => s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true);
         const has = k => { const [kind, ...rest] = k.split(':'), id = rest.join(':'); return kind === 'own' ? owned.some(x => x[0] === id) : !!D.EQUIP_ITEMS[id]; };
         if (!storePick || !has(storePick)) storePick = owned.length ? 'own:' + owned[0][0] : 'new:' + makes[0].id;
         const mine = storePick.startsWith('own:'), id = storePick.slice(4), it = findEquipDef(id);
-        const tile = (key, attr, x, mark, dim) => `<button class="store-tile ${storePick === key ? 'pick' : ''} ${dim ? 'dim' : ''}" ${attr} style="--gc:${tierColor(x)}" aria-pressed="${storePick === key}" aria-label="${x.name}">${gearPic(x)}${mark ? `<em>${mark}</em>` : ''}</button>`;
+        const tile = (key, attr, x, mark, dim) => `<button class="store-tile ${storePick === key ? 'pick' : ''} ${dim ? 'dim' : ''}" ${attr} style="--gc:${tierColor(x)}" aria-pressed="${storePick === key}" aria-label="${x.name}">${gearPic(x)}${D.rarity(x.tier)}${mark ? `<em>${mark}</em>` : ''}</button>`;
         const foot = mine ? `<div class="foot-lines">${diffChips(id)}<small>${_t`拆解得 ${partsText(salvageParts(id), api.itemIco || undefined)}`}</small></div><div class="foot-keys"><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button><button class="gold-key" data-equip="${id}"><b>${_t('装备')}</b></button></div>`
           : `<div class="foot-lines"><small class="flavour">${it.desc}</small><div class="foot-mats">${mats(it.craftCost)}</div></div><div class="foot-keys"><button class="gold-key" data-craft="${id}" ${canMake(it) ? '' : 'disabled'}><b>${_t('制作')}</b></button></div>`;
         pane.innerHTML = `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="sweep-row"><span>${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</span><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}
@@ -1585,9 +1593,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       each('[data-equip]', b => equipItem(b.dataset.equip));
       pane.querySelectorAll('[data-salvage]').forEach(b => salvageKey(b, [[b.dataset.salvage, 1]]));
       each('[data-craft]', b => craftEquip(b.dataset.craft));
-      each('[data-buy]', b => buyCombat(b.dataset.buy));
-      each('[data-ccraft]', b => craftCombat(b.dataset.ccraft));
-      each('[data-use]', b => toast(useCombatItem(b.dataset.use).msg));
     }
     // For what cannot be undone: the same key has to be tapped twice within 3 seconds.
     function twice(b, go) {
@@ -1599,7 +1604,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function renderStats(pane, stats) {
       const sta = Math.floor(stamina()), best = api.state().bestTimes || {}, lv = combatLevelInfo(adv().bxp || 0);
-      const record = boss => GRADES.map((g, i) => { const sec = best[bossKey(boss.key, i)]; return `<span class="grade-pill ${sec ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
+      const record = boss => GRADES.map((g, i) => { const key = bossKey(boss.key, i), sec = best[key], grade = api.state().bestGrades?.[key]; return `<span class="grade-pill ${sec ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${ratingOrder.includes(grade) ? grade : '—'}</b><b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
       const old = boss => !GRADES.some((g, i) => best[bossKey(boss.key, i)]) && bossBeaten(best, boss.key);
       pane.innerHTML = `${levelHead(lv)}
         <div class="war-hero">${figure()}<div>${attackHtml()}<div class="war-xp"><div><span>${_t('体力')}</span><span>${sta}/${RULES.stamina}</span></div><div class="xp-bar-track"><div class="xp-bar-fill sta" style="width:${Math.min(100, Math.round(sta * 100 / RULES.stamina))}%"></div></div></div></div></div>
@@ -1682,7 +1687,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, frenzy, settle, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
+      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, startRuinRoute, frenzy, settle, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
@@ -1690,12 +1695,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} }
         seedNow = null; lit = null; step = null;
       },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear }
     };
   }
   const presetName = value => Array.from(typeof value === 'string' ? value.trim() : '').slice(0, 12).join('');
   const named = value => presetName(value) ? { name: presetName(value) } : {};
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], primed: {}, combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [] });
   // Until v13.33 there were five slots of one skill each, { id, on }. They keep their order and trigger as far as slots are open;
   // the skills that are left join those slots in turn, so none of them stops working.
   function slotList(list, open) {
@@ -1723,8 +1728,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     n.equipBag = Array.isArray(a.equipBag) ? a.equipBag.filter(x => x && typeof x.uid === 'string' && (!RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[x.baseId])).map(x => RD?.cutGear ? RD.cutGear(x) : x) : [];
     n.equip = Object.fromEntries(Object.entries(obj(n.equip) ? n.equip : {}).filter(([slot, id]) => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[id]?.slot === slot || n.equipBag.some(x => x.uid === id && x.slot === slot)));
     n.gearInv = counts(n.gearInv, k => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[k]);
-    n.combatInv = obj(a.combatInv) ? { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0, ...counts(a.combatInv, k => !RD?.COMBAT_ITEMS || RD.COMBAT_ITEMS[k]) } : base.combatInv;
-    n.primed = Object.fromEntries(['stim', 'emp_trap'].filter(id => obj(a.primed) && a.primed[id]).map(id => [id, true]));
+    delete n.combatInv; delete n.primed;                                     // quick items, until v13.50: paid back in normalizeExplore
     n.camp = { ...base.camp, ...(obj(n.camp) ? n.camp : {}) }; n.camp.lv = Math.min(CAMPS.length, Math.max(1, Math.trunc(n.camp.lv) || 1));
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
     n.skills = slotList(Array.isArray(a.skills) ? a.skills : base.skills, slotsAt(combatLevelInfo(a.bxp || 0).lv));

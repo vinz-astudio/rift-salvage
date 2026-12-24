@@ -53,4 +53,9 @@ assert.equal(ups({ seats: 6 }).thrift, 6); assert.equal(ups({}).thrift, 1); asse
 // An exported file from before the change is converted at once too, not only after a reload.
 const guest = boot(); guest.get('importSaveInput').onchange({ target: { files: [JSON.stringify({ state: { ...base, boxes: [[]], upgrades: { chef: 3, seats: 4 } } })] } });
 assert.equal(guest.state.upgrades.thrift, 4); assert.equal(guest.state.upgrades.chef, 3); assert.equal(guest.state.upgrades.seats, undefined);
+// Quick items of saves up to v13.50 are bought back once, with a letter; readied ones count too.
+{ const adv = { seed: 3, combatInv: { medkit: 2, stim: 1, emp_trap: 'x', smoke_warp: 1 }, primed: { emp_trap: true } }, plain = boot({ ...base, seenAt: now, adv: { seed: 3 } }).state, paid = boot({ ...base, seenAt: now, adv }).state;
+  assert.equal(paid.gold - plain.gold, 2 * 60 + 90 + 95 + 80); assert.equal(paid.adv.combatInv, undefined); assert.equal(paid.adv.primed, undefined);
+  assert.equal(paid.social.mail.filter(m => m.id === 'belt-repaid').length, 1); assert(!plain.social?.mail?.some(m => m.id === 'belt-repaid'));
+  const again = boot({ ...JSON.parse(JSON.stringify(paid)), seenAt: now }).state; assert.equal(again.gold, paid.gold); assert.equal(again.social.mail.filter(m => m.id === 'belt-repaid').length, 1); }
 console.log('Idle passed: 10 min open', full, 'exploring', exploring, 'locked', part, '| 4 h', four, '| 8 h', night, 'in', Math.round(ms), 'ms');

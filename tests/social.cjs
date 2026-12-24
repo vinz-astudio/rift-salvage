@@ -151,6 +151,16 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   assert.equal(a.T.readShop({ ...server.shops[b.uid], rep: 10 }).menu[0].price, b.D.getMaxAcceptablePrice(10));
   b.T.S().mail = b.T.S().mail.slice(-3);
 
+  {
+    const t = player('uid-taste-0099', '试吃'), shop = { uid: 'shop', name: 'test' };
+    const recipe = t.D.UR_RECIPES[0], special = { id: recipe.id, recipe: { isUR: true } };
+    t.T.S().tastes['shop:' + recipe.id] = 99;
+    assert.equal(t.T.tryLearn(shop, special, .001), null);
+    assert.equal(t.T.tryLearn(shop, special, 0).id, recipe.id);
+    assert.equal(t.state.menu[recipe.id].active, false);
+    t.T.S().tastes['other:' + recipe.id] = 99;
+    assert.equal(t.T.tryLearn({ uid: 'other' }, special, 0), null);
+  }
   // From the fifth order of the same dish the recipe can be learned, once.
   assert.equal(a.T.learnChance(5), 0.05); assert(a.T.learnChance(6) > 0.05); assert.equal(a.T.learnChance(99), 0.15);
   a.T.S().tastes[b.uid + ':11'] = 5;
