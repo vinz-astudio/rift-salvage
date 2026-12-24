@@ -534,9 +534,13 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.boxes[0].length, 0);
   console.log('Direct battles, stop time, jobs, camp, harvest, feeding, repairs and offline saves passed');
 }
+// Until the first win of the main quest the easy bosses are gentler. After it, or without the quest, they are as made.
+{ const y = boot(), s = y.g.state, base = y.A.BOSSES[0].grades[0]; const open = () => { y.adv.raid = 0; y.adv.raidGrade = 0; y.g.mode('hub'); s.energy = 9; y.get('raidTry').onclick(); return y.g.target; };
+  const t = open(); assert.equal(t.battle.max, base.hp / 2); assert(t.boss.speed < base.speed && t.boss.arc > base.arc && t.battle.guard > base.guard); assert.equal(y.A.BOSSES[0].grades[0].hp, base.hp, 'the boss itself is unchanged'); }
+{ const y = boot(), s = y.g.state, base = y.A.BOSSES[0].grades[0]; s.bestTimes = { boss_d1: 50 }; y.adv.raid = 0; y.adv.raidGrade = 0; y.g.mode('hub'); y.get('raidTry').onclick(); assert.equal(y.g.target.battle.max, base.hp); }
 // Five bosses, four grades each: all easy ones are open, each win opens the next grade of the same boss, costs one energy and drops mostly its own kind.
 {
-  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; s.bestTimes = {};
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; s.bestTimes = {}; s.guide.done = true;
   const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); };
   for (const [i, base] of y.A.BOSSES.entries()) for (const boss of base.grades) {
     y.rnd(.6); for (let g = boss.grade + 1; g < 4; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }

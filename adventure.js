@@ -365,6 +365,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Loot: count items, own of them from cat, in quality by loot: percent for tier I, II and so on up to the best one. gear: the two tiers of its gear, [usual, best].
   // Neither goes by licence, rating or build: every grade has a best tier of its own that no easier grade can drop. The rating only decides how
   // much there is, and how likely gear is of the better tier (GEAR_BEST).
+  // Until the first win a new player meets the easy bosses slower, wider and with less life.
+  const LEARNER = b => ({ hp: Math.round(b.hp * .5), speed: b.speed * .75, arc: Math.min(86, b.arc * 1.25), guard: b.guard + 4 });
   const ratingOrder = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const GRADES = [
     { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
@@ -1215,8 +1217,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function challenge(practice) {
       if (!direct || fighting || card) return;
-      const boss = picked();
+      const boss = { ...picked() };
       if (!bossOpen(boss, boss.grade)) return toast(_t`先打赢${GRADES[boss.grade - 1].name}难度`);
+      const s = api.state(), learner = s.guide && !s.guide.done && !boss.grade && !Object.keys(s.bestTimes || {}).some(k => /^boss/.test(k));
+      if (learner) Object.assign(boss, LEARNER(boss));
       // The draw stands for this fight: starting over from the pause menu meets the same two games.
       fight(null, null, boss.mixed ? mixBoss(boss, drawGuest(boss)) : boss, api.state().exploreLv, { name: boss.name, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 }, practice);
     }

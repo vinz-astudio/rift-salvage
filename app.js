@@ -187,7 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: D.ENERGY.add,   // teleport energy
     cruiseActive: false,
-    guide: { v: 3, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet
+    guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet
     bestGrades: {}, bestTimes: {}
   });
 
@@ -362,9 +362,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.cruiseActive = !!save.cruiseActive;
     const g = obj(save.guide) ? save.guide : {};
     // v13.52 had 11 steps in one line: the first three are the opening now, the next four begin the diner's set. What else was done counts at once.
-    const was = whole(g.at, 10), sets = g.v === 3 && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [4, Math.min(4, was - 3), 0, 0];
-    const seen = g.v === 3 && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
-    save.guide = { v: 3, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}) };
+    const was = whole(g.at, 10), now = g.v === 3 || g.v === 4, sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [4, Math.min(4, was - 3), 0, 0];
+    const seen = now && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
+    if (g.v === 3 && sets[1] > 3) { sets[1]++; delete seen[1]; }   // v13.54 had no step for buying food, the fifth of the diner
+    save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}) };
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
@@ -825,7 +826,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot() });
       const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
       // Whoever already runs a diner needs no first steps.
-      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 3, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
+      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 4, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -4264,7 +4265,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seat.elapsed = 0;
     seat.carrier = null;
     const baseExp = D.getExpectedChefSkill(state.rep);
-    const expected = Math.max(1, baseExp + (Math.random() < 0.35 ? 1 : 0));
+    // Now and then a guest is pickier. Not the very first ones: a new player could not tell what was wrong with the dish.
+    const picky = state.guide.done || state.guide.at[0] >= 4;
+    const expected = Math.max(1, baseExp + (picky && Math.random() < 0.35 ? 1 : 0));
     if ((seat.cookSkill ?? getActiveChefSkill()) >= expected) seat.tasteResult = 'love';
     else { seat.tasteResult = 'broken'; seat.unhappy = true; }
     if (byBoss) { chefReady = false; state.returnTrip = 1; }
@@ -5307,7 +5310,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       b.onclick = () => {
         const id = b.dataset.orderId, qty = Number(b.dataset.qty), cost = orderIn(id, qty);
         if (!cost) { toast(_t('金币不足')); return; }
-        cue('coin'); saveState(); updateHUD(); renderMaterialMarket();
+        noteGuide('recipe_buy'); cue('coin'); saveState(); updateHUD(); renderMaterialMarket();
         toast(_t`订购 ${D.ITEMS[id].name} ×${qty}，花费 ${D.money(cost)} 金币`);
       };
     });
@@ -5388,7 +5391,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const plan = planRecipeBuy(state.gold, everything);
         if (!plan.lines.length) return;
         const bought = buyPlan(plan);
-        cue('coin');
+        noteGuide('recipe_buy'); cue('coin');
         saveState(); updateHUD(); renderMaterialMarket();
         toast(_t`购入 ${bought}，花费 ${D.money(plan.cost)} 金币`);
       };
@@ -5644,10 +5647,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         q.claimed = true;
         cue('coin'); state.gold += q.rewardGold;
         state.exploreXp += q.rewardXp;
-        const had = state.energy; state.energy = Math.min(D.ENERGY.most, state.energy + q.rewardEnergy);
+        // During the main quest what does not fit waits like its other rewards, so the guide never leads to a lost one.
+        const had = state.energy, quest = !state.guide.done;
+        if (quest) giveEnergy(q.rewardEnergy); else state.energy = Math.min(D.ENERGY.most, state.energy + q.rewardEnergy);
         noteGuide('daily');
         saveState(); updateHUD(); renderDaily();
-        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + ` ⚡+${state.energy - had}`);
+        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + ` ⚡+${quest ? q.rewardEnergy : state.energy - had}`);
       };
     });
   }
@@ -6599,6 +6604,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (day <= s.day) return;
     s.day = day;
     s.list = s.list.filter(o => !o.done);
+    // The first order of a new player asks for what the greenhouse has from the start, so it can be done within one harvest.
+    if (!state.guide.done && !state.guide.n.swap && !s.list.length) s.list.push({ ask: { blue_corn: 5, deer_mushroom: 3 }, get: { scrap_wire: 5, rust_plate: 5 } });
     while (s.list.length < F.swap.base + (state.farmLv || 1)) s.list.push(newSwap(s.list));
   }
   function doSwap(i) {
