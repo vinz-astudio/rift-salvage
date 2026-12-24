@@ -122,6 +122,8 @@
   if (!dict || !g.document) return;
   document.documentElement.lang = 'en';
   document.title = any(document.title);
+  const homeName = document.querySelector('meta[name="apple-mobile-web-app-title"]');   // the name iOS offers for the home screen
+  if (homeName) homeName.content = any(homeName.content);
   if (document.body) fixNode(document.body);
   if (g.MutationObserver) new MutationObserver(list => {
     for (const m of list) {

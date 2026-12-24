@@ -188,6 +188,7 @@
     $('guideBody').innerHTML = lines(s.why) + (s.tip ? `<p class="lab-tip">💡 ${s.tip}</p>` : '') + gift(s);
     $('guideGo').textContent = _t('好，带我去做');
     $('guideGo').onclick = closeCard;
+    $('toast').classList.remove('show');   // it would lie over the title
     $('guideSkip').hidden = false; $('guideSkip').textContent = _t('不需要指引');
     $('guideModal').classList.add('open');
     G.pageTop($('guideBody'));

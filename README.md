@@ -1,4 +1,6 @@
-# 废土次元餐厅 · PWA
+# 废土餐厅 · Badlands Bistro
+
+> 2026-12-24 起的正式名称，旧名“废土次元餐厅 / Wasteland Rift Bistro”。仓库名、网址、Firebase 项目（`rift-salvage`）以及 `rift_*` 存档键名、`rift-bistro-*` 缓存名是内部标识，不要跟着改，否则玩家会丢存档或打不开游戏。manifest 的 `start_url`、`scope` 也不要改，也不要新增不同的 `id`。
 
 可离线安装的手机 WebAR 探索与末日餐厅经营游戏（支持 Safari / Chrome 添加到主屏幕）：
 
