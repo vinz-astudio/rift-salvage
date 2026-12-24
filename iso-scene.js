@@ -151,7 +151,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -693,6 +693,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.beginPath(); c.arc(x + Math.sin(t * 6) * 10, y - 14 + Math.cos(t * 5) * 4, 2.5, 0, Math.PI * 2); c.fill();
       c.restore();
     }
+    // The cloth of the storage box, rubbed in circles over the table top.
+    const clearOf = a => a.back ? (a.flip ? -8 : 8) : 0;   // somebody seen from behind stands in front of the table
+    function drawWiping(x, aside, y) {
+      const { sheet, places } = global.RIFT_DATA.PACK, [cx, cy, w, h] = places.cloth, u = images.pack.naturalWidth / sheet[0], a = t * 7;
+      drawDirtyPlates(x, y - 5);
+      c.save();
+      c.translate(x + aside + Math.cos(a) * 15, y + 1 + Math.sin(a) * 6);
+      c.rotate(Math.cos(a) * .12);
+      c.drawImage(images.pack, cx * u, cy * u, w * u, h * u, -21, -13, 42, 21);
+      c.restore();
+    }
     function drawMiniPatience(x, y, left, max) {
       const pct = Math.max(0, Math.min(1, left / Math.max(1, max)));
       c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - 24, y, 48, 10, 5); c.fill();
@@ -814,6 +825,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const sy = travelers ? 0 : (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
       const phase = a.walk || 0, swing = moving ? Math.sin(phase) : 0;
       const bob = moving ? Math.abs(Math.cos(phase)) * 5 : Math.sin(t * 2.4 + a.id) * 1.2;
+      if (service === 'clean') {          // one step up to the table, on the side the person faces
+        p.x += a.flip ? -12 : 12; p.y += a.back ? -6 : 6;
+      }
       if (!seated) shadow(p.x, p.y, 27);
       c.save();
       c.translate(p.x, p.y + 4);
@@ -841,9 +855,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const cutH = CELL - 4 - LEG;
         for (const side of [0, 1]) c.drawImage(sheet, sx + side * 100, sy + cutH, 100, CELL - cutH, -100 + side * 100, -LEG - 4, 100, CELL - cutH);
         c.drawImage(sheet, sx, sy, CELL, cutH + 3, -100, -CELL - hop, CELL, cutH + 3);
-        if(service==='clean'||service==='greet'){
+        if(service==='greet'){
           c.font='38px sans-serif';
-          c.fillText(service==='clean'?'🧽':'👋',40+Math.sin(t*15)*20,(service==='clean'?-36:-86)-hop);
+          c.fillText('👋',40+Math.sin(t*15)*20,-86-hop);
           c.restore(); return;
         }
         item(BOWL, 38, -50 - hop * 1.4);
@@ -858,6 +872,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.drawImage(sheet, sx + side * 100, sy + cut, 100, CELL - cut,
           -100 + side * 100 + s * 7, -LEG - 4 - Math.max(0, s) * 11, 100, CELL - cut);
       }
+      if (service === 'clean') c.rotate(.07 + Math.cos(t * 7) * .03);   // bent over the table, in time with the cloth
       if (idle) {
         const pose = idlePose(a);
         c.translate(0, -LEG - pose.lift);
@@ -1135,11 +1150,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (GLOW[node.id]) halo(p.x, p.y - 42, 58, GLOW[node.id], .2 + .07 * Math.sin(5 * t + p.x));
         } });
       }
-      const dirtySet = new Set(st.dirtyTables || []);
+      const dirtySet = new Set(st.dirtyTables || []), wiped = new Map();   // tables somebody is wiping, and how far the cloth moves aside to stay in sight
       tables.forEach((tb, ti) => {
         if (!dirtySet.has(ti)) return;
         const p = px(tb.gx + .5, tb.gy + .5);
         objects.push({ z: tb.gx + tb.gy + 1.03, draw() {
+          if (wiped.has(ti)) return drawWiping(p.x, wiped.get(ti), p.y - tb.top + 8);
           item(BOWL, p.x, p.y - tb.top + 6);
           drawDirtyPlates(p.x, p.y - tb.top + 8);
         } });
@@ -1241,6 +1257,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const POST_META = { boss: [_t('👑 老板'), '#f0a84b', st.bossSprite != null ? st.bossSprite : 8], chef: [_t('👨‍🍳 厨师'), '#ff8a5c', 5], waiter: [_t('🏃 服务员'), '#57d8dc', 10] };
       if (!st.editMode) {
         catchUp(st.diner || '');
+        const faceTarget = (a, tx, ty) => {
+          const dx = tx + .5 - a.x, dy = ty + .5 - a.y;
+          if (Math.abs(dx) >= Math.abs(dy)) { a.back = dx < 0; a.flip = dx < 0; }
+          else { a.back = dy < 0; a.flip = dy > 0; }
+        };
         const del = !returning && st.job?.phase === 'delivering' ? st.seats.indexOf(st.job) : -1;
         const table = st.staff?.some(e=>e.onDuty && e.role==="waiter") ? null : tables[del];
         const dirtyIdx = st.bossDirty !== undefined ? Number(st.bossDirty) : (st.tasks ? undefined : (st.dirtyTables || [])[0]);
@@ -1251,7 +1272,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const bossAtCounter = st.hasFullStaff || (st.checkoutQueue?.length > 0 && !table);
         const bossClean = !st.hasFullStaff && !hasWaiterOnDuty && !bossAtCounter && !table && st.job?.phase !== 'cooking' && dirtyIdx !== undefined && tables[dirtyIdx];
         const bossIdle = bossAtCounter ? !(st.checkoutQueue?.length > 0) : (!table && !bossClean && st.job?.phase !== 'cooking');
-        const goal = (bossAtCounter && counter) ? counterGoal : (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : bossClean ? beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy) : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
+        const goal = (bossAtCounter && counter) ? counterGoal : (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : bossClean ? beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy, tables[dirtyIdx].seat) : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
         const goalKey = goal + (bossAtCounter ? 'c' : (bossIdle && bossPost) ? 'p' + (bossPost.rot || 0) : bossClean ? 'cl' : table ? 'd' : 's');
         if (moved || goalKey !== chef.goal) { chef.goal = goalKey; chef.path = route(inside(chef), goal, blocked); }
         settle(chef);
@@ -1281,7 +1302,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             for (let k = 0; k < 4; k++) puff(p.x + 6 * Math.sin(k * 2.1), p.y - 74, (t * .6 + k / 4) % 1, k);
           } });
         }
-        objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy, home && !busy) });
+        const wiping = cleanIdx >= 0;
+        if (wiping) { faceTarget(chef, tables[cleanIdx].gx, tables[cleanIdx].gy); wiped.set(cleanIdx, clearOf(chef)); }
+        objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy, home && !busy && !wiping, wiping ? 'clean' : '') });
 
         // Hired staff sprites. Each one follows its own task from the game (st.tasks), so two workers
         // never take the same order, table or guest. Off-duty staff walk out the door.
@@ -1291,11 +1314,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const postOf = (role, n) => {
           const p = st.posts?.[n ? role + (n + 1) : role];
           return p && p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS ? p : null;
-        };
-        const faceTarget = (a, tx, ty) => {
-          const dx = tx + .5 - a.x, dy = ty + .5 - a.y;
-          if (Math.abs(dx) >= Math.abs(dy)) { a.back = dx < 0; a.flip = dx < 0; }
-          else { a.back = dy < 0; a.flip = dy > 0; }
         };
         const carried = new Set(), cookAt = new Set(), cleanAt = new Set(), roleCount = { chef: 0, waiter: 0 };
         // One spot beside a stove per task, chosen once, so a worker does not hop between sides while walking.
@@ -1330,7 +1348,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             }
           } else if (task?.kind === 'clean' && tables[task.table]) {
             const tb = tables[task.table];
-            gTile = beside(tb.gx, tb.gy); kind = 'clean'; key = 'clean' + task.table;
+            gTile = beside(tb.gx, tb.gy, tb.seat); kind = 'clean'; key = 'clean' + task.table;
             faceGoal = [tb.gx, tb.gy];
           } else if (task?.kind === 'escort' && floorActors.has(task.guest)) {
             // Walk to the guest who found no table, then lead them out to the head of the queue.
@@ -1376,10 +1394,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (reached && kind === 'del' && seatObj) { on.serveDish?.(seatObj); a.pickedJob = null; }
           if (reached && kind === 'greet') st.seats[task.seat].welcomed = true;
           if (reached && kind === 'fetch') floorActors.get(task.guest).led = true;
-          if (reached && kind === 'clean') cleanAt.add(task.table);
+          if (reached && kind === 'clean') { cleanAt.add(task.table); wiped.set(task.table, clearOf(a)); }
           if (reached && kind === 'cook') cookAt.add(task.seat);
           if (emp.onDuty || !reached) {
-            const acting = reached && (kind === 'cook' || kind === 'clean' || kind === 'greet');
+            const acting = reached && (kind === 'cook' || kind === 'greet');
             if (acting && kind === 'cook' && task.station) {
               const p = px(task.station.x + .5, task.station.y + .5);
               objects.push({ z: task.station.x + task.station.y + 1.02, draw() {
@@ -1388,16 +1406,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               } });
             }
             const service = kind === 'clean' || kind === 'greet' ? kind : '';
-            objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting, service) });
+            objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
               labels.push(() => { c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText('🙋', wp.x, wp.y - 122); });
             }
-            if (reached && service) {
+            if (reached && service === 'greet') {
               const wp = px(a.x, a.y);
               labels.push(() => {
                 c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
-                c.fillText(service === 'clean' ? '🧹' : '👋', wp.x, wp.y - 122);
+                c.fillText('👋', wp.x, wp.y - 122);
               });
             }
           }

@@ -60,13 +60,14 @@ const stock = st => {
  s.upgrades.decor=6;
  s.rep=220;
  await g.open();
+ let wiped=false;   // the cloth on a table top
  for(let style=0;style<3;style++){
    s.front={door:style/2,style,sign:true,menu:true,color:'#6658ac'};
-   g.run(40);
+   g.run(40,calls=>{wiped||=calls.some(k=>k[0]==='pack.webp');});
  }
- console.log(g.said.filter(x=>typeof x==='string'&&/金币|🧹|👋/.test(x)).filter((x,i,a)=>a.indexOf(x)===i));
+ console.log(g.said.filter(x=>typeof x==='string'&&/金币|👋/.test(x)).filter((x,i,a)=>a.indexOf(x)===i));
  assert(g.said.some(x=>String(x).includes('金币')));
- assert(g.said.includes('🧹'));
+ assert(wiped);
  assert(g.said.includes('👋'));
  console.log('Street, 3 doors, waiter, counter passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
