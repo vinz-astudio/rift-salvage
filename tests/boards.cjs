@@ -30,6 +30,9 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
 
   // Before the main line ends nothing is sent.
   await boards.rest(); assert.deepEqual(calls, []);
+  // The event is open earlier, so its page can take a new player off the lists.
+  assert(boards.toggle().includes('id="rankOn"')); get('rankOn').checked = false; boards.bindToggle(() => {}); get('rankOn').onchange(); await new Promise(r => setImmediate(r)); assert.equal(boards.hidden(), 'off'); assert(calls.length > 0 && !server.ranks[uid]);
+  get('rankOn').checked = true; get('rankOn').onchange(); await new Promise(r => setImmediate(r)); assert.equal(boards.hidden(), ''); assert(!server.ranks[uid], 'not on the boards before the last floor'); calls.length = 0;
   s.floor = D.FLOORS.length - 1; s.rep = 5000.7; G.save(); synced = false; await boards.rest(); assert.deepEqual(calls, []); synced = true;   // nor while it is open which save counts
   await boards.rest(); assert.deepEqual(calls, ['put']); let mine = server.ranks[uid];
   assert.equal(mine.fame, 5000); assert(mine.codex > 0); assert(!('fans' in mine) && !('bossh' in mine), 'no score, no line'); assert.equal(mine.code, T.codeOf(uid));
