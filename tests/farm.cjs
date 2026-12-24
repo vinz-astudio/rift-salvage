@@ -146,10 +146,19 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   const gold = s.gold; s.farm[0] = { id: 'rotten_beef', end: 1, n: 6, ms: 1 }; g.work(0, 'collect');
   assert.equal(s.farmOrder.got.rotten_beef, 6); assert.equal(s.vault.rotten_beef, 8); assert.equal(s.gold, gold, 'no reward');
   s.vault = {}; g.lose([{ ...dish, materials: { neon_eel: 3 } }]); g.minute(m + 120); assert.deepEqual(J(s.farmOrder), { need: { neon_eel: 3 }, got: {} }, 'the old order gives way to the new one');
-  g.minute(m + 180); assert.equal(s.farmOrder, null);
+  s.vault = { neon_eel: 9 }; g.minute(m + 180); assert.equal(s.farmOrder, null);
+  // What the chef paid for is ordered too, though no guest left hungry; not what the factory cannot grow yet.
+  const locked = Object.keys(D.ITEMS).find(id => D.growPlan(id)?.lv === 3); s.farmBought = { neon_eel: 4, [locked]: 9, rust_plate: 2 }; g.minute(m + 180);
+  assert.deepEqual(J(s.farmOrder.need), { neon_eel: 4 }); assert.deepEqual(J(s.farmBought), {});
+  // A big kitchen asks for no more than the plots can bring in an hour, in no more kinds than there are plots.
+  const greys = Object.keys(D.ITEMS).filter(id => D.growPlan(id)?.lv === 1 && !D.growPlan(id).quick).slice(0, 12); s.farmBought = Object.fromEntries(greys.map((id, i) => [id, 300 + i])); g.minute(m + 180);
+  const asked = Object.entries(s.farmOrder.need), hours = asked.reduce((sum, [id, n]) => sum + n * D.growPlan(id).minutes / 60 / D.growPlan(id).count, 0);
+  assert.equal(asked.length, F.plots); assert(hours <= F.plots && hours > F.plots * .8, 'about one hour of all plots: ' + hours);
   // Thousands of guests can leave hungry in an hour; the order stays within what the tables could serve.
-  s.vault = {}; for (let i = 0; i < 5000; i++) g.lose([dish]); g.minute(m + 240); const full = g.tables() * 3600 / D.FOOTFALL.visitSec;
-  assert.deepEqual(J(s.farmOrder.need), { rotten_beef: Math.ceil(2 * full), blue_corn: Math.ceil(full) });
+  // What the factory cannot grow is not cut down to the plots.
+  s.vault = {}; for (let i = 0; i < 5000; i++) g.lose([{ ...dish, materials: { ...dish.materials, rust_plate: 2 } }]); g.minute(m + 240); const full = g.tables() * 3600 / D.FOOTFALL.visitSec;
+  const { rust_plate, rotten_beef, blue_corn } = J(s.farmOrder.need); assert.equal(rust_plate, Math.ceil(2 * full));
+  assert(rotten_beef < 2 * full && Math.abs(rotten_beef - 2 * blue_corn) <= 2, 'cut by the same share');
 }
 
 // Swap orders: grown food for what cannot be grown. They stay until done, and can be changed.

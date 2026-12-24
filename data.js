@@ -1156,11 +1156,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // on his own each hour, and the highest tier the market sells.
   const AUTO_BUY = { portions: 5, itemMax: 30, share: 0.2, maxTier: 3 };
   // Ordering a chosen material. The price starts at `start` times its worth and rises by `rise` for every `lot` pieces of the
-  // same kind bought within the hour, so gold always buys materials, but never without end. The chef orders only while a dish
+  // same kind bought within the hour, so gold always buys materials, but never without end. All kinds
+  // share a second rise, once for every `allLot` pieces of anything, so a wide menu does not dodge it. The chef orders only while a dish
   // still earns `keep` of its price after the ingredients, and has `ahead` portions ready.
-  const ORDER = { start: 2.5, rise: .1, lot: 10, maxTier: 3, keep: .2, ahead: 2 };
-  function orderPrice(id, bought) { return Math.round(getItemBasePrice(id) * (ORDER.start + ORDER.rise * Math.floor((bought || 0) / ORDER.lot))); }
-  function orderCost(id, bought, qty) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, (bought || 0) + i); return sum; }
+  const ORDER = { start: 2.5, rise: .1, lot: 10, allLot: 150, maxTier: 3, keep: .2, ahead: 2 };
+  // bought: pieces of this kind ordered this hour; all: pieces of every kind.
+  function orderPrice(id, bought = 0, all = bought) { return Math.round(getItemBasePrice(id) * (ORDER.start + ORDER.rise * (Math.floor(bought / ORDER.lot) + Math.floor(all / ORDER.allLot)))); }
+  function orderCost(id, bought = 0, qty = 1, all = bought) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, bought + i, all + i); return sum; }
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
   const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 20,
     mailKeep: 80, pollSec: 60, noticeSec: 1800,
