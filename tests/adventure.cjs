@@ -466,12 +466,12 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(rolledStats.dmg, rolledEq.dmg);
   const cb = y.A.battle(1080, []);
   let sawFull = false, hitsToCharge = 0;
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 55; k++) {
     hitsToCharge++;
     const res = cb.press(true, false, false, 'left');
     if (res.chargeFull) { sawFull = true; assert.equal(cb.charge, 0); break; }
   }
-  assert(sawFull && hitsToCharge >= 24 && hitsToCharge <= 34, 'charge takes ~30 hits (' + hitsToCharge + ') and resets to 0');
+  assert(sawFull && hitsToCharge === 50, 'charge takes 50 hits (' + hitsToCharge + ') and resets to 0');
   assert.deepEqual([a.x, a.y, Object.keys(a.done).length], [12, 4, 0]);
   click('advKey0'); click('raidGo');
   for (let i = 0; i < 6; i++) { y.g.press(false); y.run(3); }
@@ -560,7 +560,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     y.get('raidGo').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100); assert.equal(s.energy, 11, 'one energy, no stamina');
     const b = y.g.target.battle, also = y.g.target.boss.also; assert.equal(!!also, boss.grade === 3, 'only hell mixes'); if (also) assert.notEqual(also.key, boss.key); assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
     for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
-    const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock');
+    const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert(['C','B','A','S','SS','SSS'].includes(s.bestGrades[rec])); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock');
     const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName + (also ? ' + ' + also.name : '')));
     assert.equal(text.includes('难度可以挑战了'), boss.grade < 3);
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);

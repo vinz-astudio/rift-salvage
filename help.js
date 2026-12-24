@@ -21,7 +21,7 @@
       _t('「人员管理」：看体力、心情和忠诚，排早晚班，或解雇员工。')] },
     { id: 'menu', ico: '🍲', title: _t('菜单设计'), lines: [
       _t('「菜单定价」：选要卖的菜和价格，最高是建议价的 1.5 倍；名声不足时上限更低。点「设为最高」一键填好。'),
-      _t('不要的菜可以在「菜单定价」点「删除」，删了找不回来。UR 菜谱不能删，只能暂停贩卖。'),
+      _t('不要的菜可以在「菜单定价」点「删除」，删了找不回来。收藏菜谱不能删，只能暂停贩卖。'),
       _t('有厨师时，贩卖中的菜会自动买材料，每小时最多用 20% 的金币。不想买，就在「菜单定价」取消那道菜的「自动购买材料」。'),
       _t('「菜品实验」：一口锅做到底。放食材和调味、选手法、加热，可以重复最多 8 步，再出菜。加热时点一下开始，再点一下停止。'),
       _t('每样素材都有自己藏着的可食焦度，建材也有。焦度越接近最佳，可食分越高；烧过头或没到，就没有分。数值不会显示，要靠实验找出来。'),
@@ -105,7 +105,7 @@
     const i = TOPICS.indexOf(tp);
     $('helpTitle').textContent = `${tp.ico} ${tp.title}`;
     $('helpBody').innerHTML = `<img class="help-shot" src="${pic(id)}" alt="${tp.title}" loading="lazy" onerror="this.hidden=true">
-      <ul class="help-lines">${tp.lines.map(l => `<li>${l}</li>`).join('')}</ul>`;
+      <ul class="help-lines">${tp.lines.map(l => `<li>${/\b[IV]+\b/.test(l) && window.RIFT_DATA ? window.RIFT_DATA.rarityText(l) : l}</li>`).join('')}</ul>`;
     $('helpPrev').disabled = i === 0;
     $('helpNext').disabled = i === TOPICS.length - 1;
     $('helpModal').classList.add('open');

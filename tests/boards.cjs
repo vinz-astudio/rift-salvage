@@ -24,6 +24,7 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
 (async () => {
   // The rules know the size of the codex and the fastest boss times. A new entry in the game changes the number there too, and the rules go out first.
   const rules = fs.readFileSync('firestore.rules', 'utf8');
+  assert.equal(total, 489 - 32 + 108);
   assert(rules.includes(`scoreOk('codex', 1, ${total})`), 'firestore.rules needs the codex total ' + total);
   for (const [k, v] of Object.entries(B.LEAST)) if (k !== 'score') { assert(rules.includes(`scoreOk('${k}', ${v}, 3600)`), k); assert(v < H.bossTime(k.replace(/h$/, '')) / 2); }
   const cloud = fs.readFileSync('cloud-sync.js', 'utf8'); for (const k of B.KEYS) { assert(cloud.match(/SCORES = \[(.*?)\]/)[1].includes(`'${k}'`), k); assert(rules.includes(`'${k}', '${k}At'`), k); }

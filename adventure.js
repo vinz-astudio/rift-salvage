@@ -83,7 +83,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     combo3: { name: _t('连续按中 3 次'), tag: _t('连中'), need: 3, power: 1, every: 3 }, combo5: { name: _t('连续按中 5 次'), tag: _t('连中'), need: 5, power: 1.8, every: 6 },
     sharp2: { name: _t('连续精准 2 次'), tag: _t('精准'), need: 2, power: 1.2, every: 5, sharp: true }, sharp3: { name: _t('连续精准 3 次'), tag: _t('精准'), need: 3, power: 2, every: 10, sharp: true },
     alt3: { name: _t('交替左右 3 次'), tag: _t('交替'), need: 3, power: 2, every: 9, alt: true }, crit2: { name: _t('累计暴击 2 次'), tag: _t('暴击'), need: 2, power: 1.6, every: 7, crit: true },
-    charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 6, every: 31, charge: true },
+    charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 6, every: 50, charge: true },
     side4: { name: _t('连续按对方位 4 次'), tag: _t('方位'), need: 4, power: 2, every: 8, side: true }, react1: { name: _t('引发一次属性反应'), tag: _t('连锁'), need: 1, power: 1.2, every: 5, react: true },
     miss1: { name: _t('每次失误时'), tag: _t('失误'), need: 1, power: 2, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 3, low: true },
     start1: { name: _t('开场第一次按中（每场一次）'), tag: _t('开场'), need: 1, power: 5, start: true }
@@ -308,7 +308,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (b.steam) { b.hurt(b.steamDmg); if (!--b.steam) { b.heal(b.steamHeal); b.guard = Math.max(b.guard, 1); } }
           if (b.stew) { b.pot += Math.round(dmg * .4); if (!--b.stew) b.serve(); }
           const matched = zone === 'purple' || (zone === 'left' && !right) || (zone === 'right' && right);
-          b.charge = Math.min(100, b.charge + (sharp ? 3.8 : 3.0) + (matched ? 0.4 : 0));
+          b.charge = Math.min(100, b.charge + (sharp ? 2.375 : 1.875) + (matched ? 0.125 : 0));
           chargeFull = b.charge >= 100 && b.hp > 0;
         }
         const DUR_KEYS = ['burn', 'open', 'wide', 'slow', 'vuln', 'sureCrit', 'parry', 'fever', 'lock', 'zap', 'steam', 'stew', 'boost', 'last'];
@@ -377,6 +377,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Loot: count items, own of them from cat, in quality by loot: percent for tier I, II and so on up to the best one. gear: the two tiers of its gear, [usual, best].
   // Neither goes by licence, rating or build: every grade has a best tier of its own that no easier grade can drop. The rating only decides how
   // much there is, and how likely gear is of the better tier (GEAR_BEST).
+  const ratingOrder = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const GRADES = [
     { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
     { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
@@ -669,7 +670,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function take(ids) {
       const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
       for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
-      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">● ${D.TIERS[D.ITEMS[id].tier].name} · ${text}</span>`;
+      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)} · ${text}</span>`;
       if (sorted.length <= 10) return sorted.map(id => mark(id, D.ITEMS[id].name)).join('<br>');
       // A boss drops dozens: one line per quality.
       const byTier = {};
@@ -691,8 +692,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (tired(RULES.cost.ruin)) return;
       spend(RULES.cost.ruin);
       const s = api.state(), r = Math.random(), lines = [];
-      const recipe = r < .08 && api.recipe();
-      if (recipe) lines.push(_t('🌟 传说菜谱：') + recipe.name);
+      const recipe = api.recipe();
+      if (recipe) lines.push(D.rarity(recipe.tier) + ' ' + recipe.name);
       else if (r < .5) {
         const wall = Math.random() < .5, list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.goldCost <= 200 + level * 130), f = pick(list);
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
@@ -795,6 +796,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (isNewRecord) bt[foeKey] = elapsedSec;
           if (boss?.grade === 2) global.RIFT_HONORS?.bossWon(api.state(), boss.key, elapsedSec);   // boards and medals: hard only
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.par : tInfo.par, flawless: !b.broken });
+          if (boss) {
+            const grades = api.state().bestGrades ||= {};
+            if (ratingOrder.indexOf(rating.grade) > ratingOrder.indexOf(grades[foeKey])) grades[foeKey] = rating.grade;
+          }
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
           const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
@@ -814,7 +819,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               const packed = trimGear();
               gearDropHtml = drops.map(eq => {
                 const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
-                const tName = D.TIERS[eq.tier]?.name || '';
+                const tName = D.rarity(eq.tier);
                 const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
                 return `<div class="gear-drop-box" style="--gc:${tCol}"><b><span class="gear-drop-pic">${D.kitPic(eq.baseId || eq.id) || eq.ico}</span> ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
               }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
@@ -1133,7 +1138,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const base = pickedBoss(), n = adv().raidGrade;
       return base.grades[Number.isInteger(n) && GRADES[n] ? n : [3, 2, 1, 0].find(g => bossOpen(base, g))];
     }
-    const tierSpan = (low, high) => D.TIERS[low].tag + '\u2060–\u2060' + D.TIERS[high].tag;
+    const tierSpan = (low, high) => D.rarity(low) + '–' + D.rarity(high);
     let raidShown = '';
     // The boss of the weekly event wears a tag, and its card has a ticket to the event (social.js opens it).
     function eventLine() {
@@ -1157,7 +1162,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('raid').classList.toggle('locked', !open);
       $('raidArt').innerHTML = api.icon(boss.icon);
       $('raidName').textContent = boss.name; $('raidNote').innerHTML = `<em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}`;
-      $('raidLoot').textContent = '🎁 ' + _t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`;
+      $('raidLoot').innerHTML = '🎁 ' + _t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`;
       $('raidCost').textContent = '♥ ' + boss.hp + '   ⏱ ' + BOSS_LIMIT / 60 + ':00   ⚡ −' + BOSS_ENERGY;
       $('raidTry').hidden = !open;
       $('raidGo').textContent = open ? _t('挑战') : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
@@ -1533,16 +1538,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       sync(); path = [];
       const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { f(); renderEquip(pane, page); paint(); };
       if (page === 'stats') return renderStats(pane, stats);
-      const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeOf = id => D.EQUIP_SLOTS.find(sl => sl.id === id), tierName = it => D.TIERS[it.tier]?.name || '';
+      const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeOf = id => D.EQUIP_SLOTS.find(sl => sl.id === id), tierName = it => D.rarity(it.tier);
       const wornIds = new Set(Object.values(a.equip || {}));
       const rolledOwned = rolledBag().filter(it => !wornIds.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
       const owned = [...rolledOwned.map(it => [it.uid, it, 1]), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => [id, D.EQUIP_ITEMS[id], gearBag()[id]])];
-      const face = it => `<span class="gear-face" style="--gc:${tierColor(it)}">${gearPic(it)}</span>`;
+      const face = it => `<span class="gear-face" style="--gc:${tierColor(it)}">${gearPic(it)}${D.rarity(it.tier)}</span>`;
       const mats = cost => Object.entries(cost.items).map(([id, n]) => { const have = s.vault[id] || 0; return `<span class="${have < n ? 'short' : ''}">${api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id]?.ico || ''} ${D.ITEMS[id]?.name || id} ${D.money(have)}/${n}</span>`; }).join('') + `<span class="${s.gold < cost.gold ? 'short' : ''}">🪙 ${D.money(cost.gold)}</span>`;
       if (page === 'gear') {
         const order = ['head', 'body', 'legs', 'handR', 'handL', 'gloves', 'boots', 'acc1', 'acc2', 'pet'];
         const tile = id => { const sl = placeOf(id), it = findEquipDef(a.equip[id]), ghost = Object.values(D.EQUIP_ITEMS).find(x => x.slot === id);
-          return `<button class="gear-tile ${id === gearPick ? 'pick' : ''} ${it ? '' : 'bare'}" style="grid-area:${id};--gc:${it ? tierColor(it) : '#6d5a50'}" data-place="${id}" aria-pressed="${id === gearPick}" aria-label="${sl.name} ${it ? it.name : _t('空')}">${gearPic(it || ghost)}<small>${sl.name}</small></button>`; };
+          return `<button class="gear-tile ${id === gearPick ? 'pick' : ''} ${it ? '' : 'bare'}" style="grid-area:${id};--gc:${it ? tierColor(it) : '#6d5a50'}" data-place="${id}" aria-pressed="${id === gearPick}" aria-label="${sl.name} ${it ? it.name : _t('空')}">${gearPic(it || ghost)}${it ? D.rarity(it.tier) : ''}<small>${sl.name}</small></button>`; };
         const it = findEquipDef(a.equip[gearPick]), others = owned.filter(([, x]) => x.slot === gearPick);
         const row = (x, chips, key) => `<div class="gear-row" style="--gc:${tierColor(x)}">${face(x)}<div><b>${x.name}</b>${chips}</div>${key}</div>`;
         const list = presets(), now = list.find(sameGear), old = gearPresetNow(), full = list.length >= PRESETS;
@@ -1559,7 +1564,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const has = k => { const [kind, ...rest] = k.split(':'), id = rest.join(':'); return kind === 'own' ? owned.some(x => x[0] === id) : !!D.EQUIP_ITEMS[id]; };
         if (!storePick || !has(storePick)) storePick = owned.length ? 'own:' + owned[0][0] : 'new:' + makes[0].id;
         const mine = storePick.startsWith('own:'), id = storePick.slice(4), it = findEquipDef(id);
-        const tile = (key, attr, x, mark, dim) => `<button class="store-tile ${storePick === key ? 'pick' : ''} ${dim ? 'dim' : ''}" ${attr} style="--gc:${tierColor(x)}" aria-pressed="${storePick === key}" aria-label="${x.name}">${gearPic(x)}${mark ? `<em>${mark}</em>` : ''}</button>`;
+        const tile = (key, attr, x, mark, dim) => `<button class="store-tile ${storePick === key ? 'pick' : ''} ${dim ? 'dim' : ''}" ${attr} style="--gc:${tierColor(x)}" aria-pressed="${storePick === key}" aria-label="${x.name}">${gearPic(x)}${D.rarity(x.tier)}${mark ? `<em>${mark}</em>` : ''}</button>`;
         const foot = mine ? `<div class="foot-lines">${diffChips(id)}<small>${_t`拆解得 ${partsText(salvageParts(id), api.itemIco || undefined)}`}</small></div><div class="foot-keys"><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button><button class="gold-key" data-equip="${id}"><b>${_t('装备')}</b></button></div>`
           : `<div class="foot-lines"><small class="flavour">${it.desc}</small><div class="foot-mats">${mats(it.craftCost)}</div></div><div class="foot-keys"><button class="gold-key" data-craft="${id}" ${canMake(it) ? '' : 'disabled'}><b>${_t('制作')}</b></button></div>`;
         pane.innerHTML = `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="sweep-row"><span>${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</span><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}
@@ -1599,7 +1604,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function renderStats(pane, stats) {
       const sta = Math.floor(stamina()), best = api.state().bestTimes || {}, lv = combatLevelInfo(adv().bxp || 0);
-      const record = boss => GRADES.map((g, i) => { const sec = best[bossKey(boss.key, i)]; return `<span class="grade-pill ${sec ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
+      const record = boss => GRADES.map((g, i) => { const key = bossKey(boss.key, i), sec = best[key], grade = api.state().bestGrades?.[key]; return `<span class="grade-pill ${sec ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${ratingOrder.includes(grade) ? grade : '—'}</b><b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
       const old = boss => !GRADES.some((g, i) => best[bossKey(boss.key, i)]) && bossBeaten(best, boss.key);
       pane.innerHTML = `${levelHead(lv)}
         <div class="war-hero">${figure()}<div>${attackHtml()}<div class="war-xp"><div><span>${_t('体力')}</span><span>${sta}/${RULES.stamina}</span></div><div class="xp-bar-track"><div class="xp-bar-fill sta" style="width:${Math.min(100, Math.round(sta * 100 / RULES.stamina))}%"></div></div></div></div></div>

@@ -354,11 +354,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function tryLearn(shop, dish, roll = Math.random()) {
     const s = S(), key = tasteKey(shop, dish);
     if (s.learned.includes(key) || roll >= learnChance(s.tastes[key] || 0)) return null;
-    const r = dish.recipe, mine = { ...r, id: Date.now() + Math.floor(Math.random() * 1000), learnedFrom: shop.name };
+    // A visit can unlock a collection recipe only once across all restaurants.
+    // Use the local recipe, never ingredient counts supplied by the other shop.
+    const collection = D.UR_RECIPES.find(r => r.id === dish.id);
+    if (dish.recipe.isUR && !collection) return null;
+    if (collection) {
+      const known = G.state.urUnlocked ||= [];
+      if (known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
+      known.push(collection.id);
+    }
+    const mine = collection ? { ...collection, isUR: true, learnedFrom: shop.name }
+      : { ...dish.recipe, id: Date.now() + Math.floor(Math.random() * 1000), learnedFrom: shop.name };
     for (const k of Object.keys(mine)) if (mine[k] === undefined) delete mine[k];
     G.state.dishes.unshift(mine);
-    G.state.menu[mine.id] = { active: true, price: D.calcSuggestedPrice(mine.edibleStars, mine.steps, mine.isUR, mine.materials) };
+    G.state.menu[mine.id] = { active: !collection, price: D.calcSuggestedPrice(mine.edibleStars, mine.steps, mine.isUR, mine.materials) };
     s.learned.push(key); s.learnedAs[mine.id] = key;
+    if (collection) {
+      addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t('收藏菜谱已收录，可在菜单定价中上架。'));
+      return mine;
+    }
     addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
     return mine;
   }
@@ -590,7 +604,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('socialBody').innerHTML = _t`
         <div class="account-card highlight">
           <div>你吃了「${esc(r.dish.name)}」，支付 ${G.COIN}${r.dish.price}。</div>
-          ${r.learned ? _t`<div class="learned">💡 你领悟了这道菜的菜谱！已加入你的菜单。</div>` : ''}
+          ${r.learned?.isUR ? _t('收藏菜谱已收录，可在菜单定价中上架。') : r.learned ? _t`<div class="learned">💡 你领悟了这道菜的菜谱！已加入你的菜单。</div>` : ''}
           <textarea id="reviewText" maxlength="${R.reviewMax}" rows="3" placeholder="写一句评价给店主（最多 ${R.reviewMax} 字）"></textarea>
           <div class="review-emoji" role="group" aria-label="表情">${REVIEW_EMOJI.map(e => `<button type="button" class="pill-btn" data-emoji="${e}">${e}</button>`).join('')}</div>
           <div class="friend-keys"><button class="pill-btn ok" id="reviewSend">送出评价</button><button class="pill-btn" id="reviewSkip">不写了</button></div>
