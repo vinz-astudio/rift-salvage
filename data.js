@@ -19,7 +19,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Ordinary fights by level: attacks on a cruise, beasts and ruins. hp: life of a common foe. par: seconds for a good time.
   // hits: after this many the pointer is at its top speed.
   const ENCOUNTERS = [
-    [_t('入门'), 88, 1.20, 260, 9], [_t('普通'), 84, 1.25, 420, 11.5], [_t('进阶'), 80, 1.31, 700, 14], [_t('困难'), 76, 1.375, 1050, 17], [_t('凶险'), 72, 1.44, 1450, 20]
+    [_t('入门'), 88, 1.20, 260, 9], [_t('普通'), 84, 1.25, 420, 11.5], [_t('进阶'), 80, 1.31, 700, 14], [_t('困难'), 76, 1.375, 1150, 17], [_t('凶险'), 72, 1.44, 1700, 20]
   ].map(([name, arcDeg, speed, hp, par], i) => ({ ...TIERS[i + 1], name, arcDeg, speed, hp, par, hits: 5, accel: .02, widen: 4 }));
 
   // Finding things: ring at level 1, stamina, items found, explore experience. Each level makes the ring harder and the finds better.
@@ -732,8 +732,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // ---- Field equipment. Its level counts in every ring fight: AR ambushes and map battles.
   const GEAR = {
-    weapon: { name: _t('拼装铁铲'), ico: '🔨', max: 5, text: lv => _t`战斗时按中范围 +${lv * 5}%，地图战斗每次按中再加 ${lv * 3} 伤害` },
-    armor: { name: _t('锅盖护甲'), ico: '🛡️', max: 5, text: lv => _t`每场战斗前 ${armorGuard(lv)} 次失误不扣心` }
+    weapon: { name: _t('拼装铁铲'), ico: '🔨', max: 5, text: lv => _t`战斗时按中范围 +${lv * 5}%，攻击力 +${lv * 3}（右手武器更强时用武器的）` },
+    armor: { name: _t('锅盖护甲'), ico: '🛡️', max: 5, text: lv => _t`每场战斗前 ${armorGuard(lv)} 次失误不扣心（上身装备更强时用装备的）` }
   };
   function armorGuard(lv) { return lv >= 5 ? 3 : lv >= 3 ? 2 : lv >= 1 ? 1 : 0; }
   // ---- 10-slot equipment. Old GEAR levels stay as a fallback for the weapon (handR) and armour (body) slots.
@@ -777,6 +777,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     emp_trap: { id: 'emp_trap', name: _t('电磁减速弹'), ico: '⚡', goldCost: 95, craftCost: { junk: 2, sea: 1 }, desc: _t('巡航时备好：下次遇袭，敌人头 5 秒环速 -30%，受伤 +30%') },
     smoke_warp: { id: 'smoke_warp', name: _t('次元烟雾弹'), ico: '💨', goldCost: 80, craftCost: { junk: 1, plant: 2 }, desc: _t('遇袭时使用：不用迎战，安全撤离，什么都不损失') }
   };
+  // Pictures of skills, gear, quick items, triggers and stats: art/kit.webp, 8 in a row, in this order.
+  const KIT = ('torch hands iron_plate boil_pot mortar smoker freezer fry_drum microwave quantum overcharge vamp_feast counter_parry fever_beat armor_break combo_lock '
+    + 'oven kiln solar jar steamer last_bite cryo sousvide centrifuge dark_dish prep feast heat cold oil shock '
+    + 'scrap_helm rad_goggles pot_vest plate_coat patch_pants rivet_greaves rubber_boots spring_boots work_gloves wire_fists lid_shield mirror_buckler iron_shovel pipe_wrench arc_cutter lucky_nail '
+    + 'battery_charm radio_ring glass_eye bot_mouse scav_drone medkit stim emp_trap smoke_warp s_dmg s_arc s_crit s_guard s_lives s_combo s_pet '
+    + 't_combo3 t_combo5 t_sharp2 t_sharp3 t_alt3 t_crit2 t_charge100 t_side4 t_react1 t_miss1 t_low3 t_start1 s_multi point hanger lock').split(' ');
+  // As wide and high as the font size of its place; '' for a thing without a picture.
+  const kitPic = id => { const i = KIT.indexOf(id); return i < 0 ? '' : `<span class="kit" aria-hidden="true" style="--x:${i % 8};--y:${i >> 3}"></span>`; };
   const EQUIP_PREFIXES = {
     1: [_t('改装'), _t('加固')],
     2: [_t('精工'), _t('高频')],
@@ -784,13 +792,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     4: [_t('聚变'), _t('远古')],
     5: [_t('次元'), _t('终焉')]
   };
-  function rollRandomEquip(level = 1, minTier = 1) {
+  function rollRandomEquip(level = 1, minTier = 1, maxTier = 5) {
     const bases = Object.values(EQUIP_ITEMS);
     const base = bases[Math.floor(Math.random() * bases.length)];
     const lv = Math.min(5, Math.max(1, Math.round(level || 1)));
     const minT = Math.min(5, Math.max(1, Math.round(minTier || 1)));
     const w = [0, 36 - lv * 5, 28, 16 + lv * 3, 6 + lv * 3, 2 + lv * 2];
-    for (let i = 1; i < minT; i++) w[i] = 0;
+    for (let i = 1; i <= 5; i++) if (i < minT || i > Math.max(minT, maxTier)) w[i] = 0;
     let r = Math.random() * w.reduce((s, v) => s + v, 0), tier = 1;
     while (tier < 5 && r >= w[tier]) { r -= w[tier]; tier++; }
     const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };   // multi: chance that a whole skill slot goes off
@@ -830,9 +838,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!it || it.slot !== slot.id) continue;
       for (const k of Object.keys(out)) out[k] += it[k] || 0;
     }
-    const has = id => resolve(equipMap[id])?.slot === id;
-    if (!has('handR')) out.dmg += 3 * (gearFallback.weapon || 0);
-    if (!has('body')) out.guard += armorGuard(gearFallback.armor || 0);
+    // The field-crafted weapon and armour count whenever they beat the worn piece, so putting something on never makes a player weaker.
+    const worn = (id, k) => { const it = resolve(equipMap[id]); return it?.slot === id ? it[k] || 0 : 0; };
+    out.dmg += Math.max(0, 3 * (gearFallback.weapon || 0) - worn('handR', 'dmg'));
+    out.guard += Math.max(0, armorGuard(gearFallback.armor || 0) - worn('body', 'guard'));
     return out;
   }
   // What a field recipe takes from the box: [category, lowest tier, units]. Lower tiers are used first.
@@ -1182,7 +1191,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
+    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, KIT, kitPic, rollRandomEquip, calcEquipStats,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish

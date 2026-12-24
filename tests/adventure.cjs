@@ -100,13 +100,13 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
 // Skills: runs of hits or of precise hits set them off, a miss or a loose hit starts the count again.
 { const S = (list, hits = 9) => { const b = A.battle(hits * 18, list.map(([id, on]) => ({ id, on }))); b.rng = () => .99; return b; }, go = (b, keys) => [...keys].map(k => b.press(k !== 'x', k === 's'));
   // Each hit in a row adds 10 % (no crit here): 10 x 1.1 + 15 x 1.2.
-  let b = S([]); go(b, 'hs'); assert.equal(b.max - b.hp, 29); b = S([['torch', 'combo3']]); assert.equal(go(b, 'hhxhhh').map(r => r.fired.length).join(''), '000001'); assert.equal(b.max - b.hp, 79); assert.equal(b.lives, 2);
+  let b = S([]); go(b, 'hs'); assert.equal(b.max - b.hp, 29); b = S([['torch', 'combo3']]); assert.equal(go(b, 'hhxhhh').map(r => r.fired.length).join(''), '000001'); assert.equal(b.max - b.hp, 80); assert.equal(b.lives, 2);
   b = S([['torch', 'sharp2']]); assert.equal(go(b, 'shssss').map(r => r.fired.length).join(''), '000101');
   b = S([['hands', 'combo3']]); go(b, 'xhhh'); assert.equal(b.lives, 3); b = S([['iron_plate', 'combo3']]); assert(go(b, 'hhhx')[3].saved); assert.equal(b.lives, 3); go(b, 'x'); assert.equal(b.lives, 2);
   b = S([['freezer', 'combo3'], ['smoker', 'combo3'], ['mortar', 'combo3']]); assert.deepEqual([b.speed(), b.arc(), b.core()], [1, 1, .4]); go(b, 'hhh'); assert(b.speed() < 1 && b.arc() > 1 && b.core() > .4); go(b, 'xhxh'); assert.deepEqual([b.speed(), b.arc()], [1, 1]);
   for (const [id, k] of Object.entries(A.SKILLS)) { assert(x.g.D.UTENSILS.some(u => u.id === id) || k.ico, id); assert(k.text(1) && k.text(2.7)); for (const on of Object.keys(A.TRIGGERS)) { b = S([[id, on]], 2); go(b, 'ssssssssss'); assert.equal(b.hp, 0); } }
   // New v13.19 skills & triggers: parry reflects miss, combo_lock preserves combo, fever speeds & boosts, overcharge crits, alt3 & crit2 trigger.
-  b = S([['counter_parry', 'combo3']], 9); go(b, 'hhh'); const hpPre = b.hp; const rP = b.press(false); assert(rP.parried && rP.saved && b.lives === 3 && hpPre - b.hp === 25);
+  b = S([['counter_parry', 'combo3']], 9); go(b, 'hhh'); const hpPre = b.hp; const rP = b.press(false); assert(rP.parried && rP.saved && b.lives === 3 && hpPre - b.hp === 35);
   b = S([['combo_lock', 'combo3']], 9); go(b, 'hhh'); assert.equal(b.combo, 3); b.press(false); assert.equal(b.combo, 3, 'combo_lock preserves combo on miss');
   b = S([['fever_beat', 'alt3']], 9); b.press(true, false, false); b.press(true, false, true); const rAlt = b.press(true, false, false); assert(rAlt.fired.includes('fever_beat') && b.speed() > 1);
   b = S([['armor_break', 'crit2']], 9); b.rng = () => 0; b.press(true, true, false); const rCr = b.press(true, true, false); assert(rCr.fired.includes('armor_break') && b.vuln > 0);
@@ -163,12 +163,12 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   [c, all] = tally(many(['torch']), 500); assert.deepEqual([c.torch, all], [500, 0], 'one skill goes off every time');
   const geared = many(['torch', 'quantum']); geared.stats.multi = .2; assert(Math.abs(tally(geared, 20000)[1] / 20000 - .25) < .015, 'gear adds to it'); assert.equal(A.allChance({ multi: 3 }), .5, 'half at most');
   const burst = ids => { const b = many(ids); b.rng = () => 0; b.press(true, false); b.press(true, false); const hp = b.hp, plain = many([]); plain.skills = []; plain.rng = () => 0; plain.press(true, false); plain.press(true, false); const q = plain.hp; const r = b.press(true, false); plain.press(true, false); assert.deepEqual(J(r.fired), ids); return (hp - b.hp) - (q - plain.hp); };
-  assert.equal(burst(['quantum', 'torch']), 54); assert.equal(burst(['quantum', 'torch', 'solar', 'kiln', 'vamp_feast']), 20 + 12 + 16 + 12 + 11, 'five share the power of three');
+  assert.equal(burst(['quantum', 'torch']), 68); assert.equal(burst(['quantum', 'torch', 'solar', 'kiln', 'vamp_feast']), 28 + 13 + 19 + 15 + 21, 'five share the power of three');
   assert.equal(x.g.D.calcEquipStats({ pet: 'p' }, {}, [{ uid: 'p', slot: 'pet', multi: .07 }]).multi, .07); const rolled = Array.from({ length: 600 }, () => x.g.D.rollRandomEquip(5, 5)).filter(e => e.multi); assert(rolled.length > 60 && rolled.every(e => e.multi >= .05 && e.multi <= .27)); }
 // The old 25-second boss build: its bonuses have limits now, and an echo never grows by echoing itself.
-{ const b = A.battle(18e6, []); b.rng = () => .99; b.combo = 500; b.cast('overcharge', 1); let hp = b.hp; b.press(true, false); assert.equal(hp - b.hp, Math.round(10 * 1.5 * 1.6 + 30)); hp = b.hp; b.cast('microwave', 1); assert.equal(hp - b.hp >= 72, true); b.cast('torch', 1); for (let i = 0; i < 9; i++) b.cast('centrifuge', 3); assert.equal(b.prior.p, 1);
+{ const b = A.battle(18e6, []); b.rng = () => .99; b.combo = 500; b.cast('overcharge', 1); let hp = b.hp; b.press(true, false); assert.equal(hp - b.hp, Math.round(10 * 1.5 * 1.6 + 30)); hp = b.hp; b.cast('microwave', 1); assert.equal(hp - b.hp, 54, 'twenty in a row at most'); b.cast('torch', 1); for (let i = 0; i < 9; i++) b.cast('centrifuge', 3); assert.equal(b.prior.p, 1);
   const rh = A.battle(5000, []); rh.rng = () => .99; assert.equal(rh.rushHit(false).dealt, 10, 'rush hit deals at least normal attack damage');
-  rh.combo = 5; rh.bonus = 6; rh.fever = 2; rh.vuln = 1; const buffed = rh.rushHit(true); assert(buffed.crit && buffed.dealt > 60, 'rush hit scales with combo, bonus, buffs and crit'); }
+  rh.combo = 5; rh.bonus = 6; rh.fever = 2; rh.vuln = 1; const buffed = rh.rushHit(true); assert(buffed.crit && buffed.dealt === 40, 'rush hit scales with combo, bonus, buffs and crit'); }
 // Gear presets: record, load, delete; pieces that are gone leave the place as it is; preset pieces are never swept away.
 { const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2); assert.equal(T.savePreset(), false, 'nothing worn');
   a.gearInv = { iron_shovel: 2, pot_vest: 1, scrap_helm: 1 }; a.equipBag = [{ uid: 'r1', baseId: 'arc_cutter', slot: 'handR', name: 'r1', ico: 'x', tier: 1, dmg: 1, rolled: true }];
@@ -194,7 +194,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   a.sta = 100; T.w.thing = (p, q) => p === 2 && !q ? { kind: 'beast', foe: 1 } : null; T.tap(1, 0); y.run(10); T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy()); assert.equal(T.loadSkillPreset(2), null, 'not during a fight'); }
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2);
   // On screen: a skill set off by precise presses, shown with the foe's health.
-  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ on: 'sharp2', ids: ['torch'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 67); assert(y.get('capSkills').innerHTML.includes('fired')); }
+  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ on: 'sharp2', ids: ['torch'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 60); assert(y.get('capSkills').innerHTML.includes('fired')); }
 // Skill tree: the skill above first, then the tool, then points; ranks add power; old saves keep what they could use.
 { const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2);
   assert.equal(JSON.stringify(a.tree), '{"torch":1,"hands":1}'); assert.equal(A.pointsLeft(a), 0);
@@ -206,7 +206,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   a.bxp = 127 + A.xpForCombatLevel(3) + A.xpForCombatLevel(4); assert.equal(A.combatLevelInfo(a.bxp).lv, 5); assert(T.learn('torch')); assert(T.learn('torch')); assert.equal(a.tree.torch, 3); assert.equal(T.blocked('torch'), '已满级'); assert.equal(T.learn('torch'), false);
   assert.equal(T.loadout()[0].ids.find(k => k.id === 'torch').rank, 3);
   const hit3 = rank => { const b = A.battle(162, [{ id: 'torch', on: 'combo3', rank }]); b.rng = () => .99; [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
-  assert.equal(hit3(3) - hit3(1), 10, 'rank 3 torch: 20 x 1.5 = 30 damage instead of 20');
+  assert.equal(hit3(3) - hit3(1), 11, 'rank 3 torch: 105 % of the attack instead of 70 %');
   y.g.adventure.renderSkillTree(y.get('tabTrip'), 'tree'); const html = y.get('tabTrip').innerHTML; assert(html.includes('skill-tree') && html.includes('data-node="boil_pot"') && html.includes('data-node="solar"') && !html.includes('data-node="quantum"') && html.includes('data-branch="3"') && html.includes('技能树'), 'one branch at a time');
   const old = A.grow(A.normalize({ seed: 7, skills: [] }), ['torch', 'hands', 'mortar']);
   assert.equal(JSON.stringify(old.tree), '{"torch":1,"hands":1,"mortar":1,"smoker":1}'); assert.equal(A.pointsLeft(old), 0, 'what an old save could use is free');
@@ -223,7 +223,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(load(debt).free, debt.free, 'the debt is cleared once'); debt.bxp = 127; assert.equal(A.pointsLeft(load(debt)), 5, 'the next level gives points at once');
   assert.equal(A.pointsLeft(load({ ...A.fresh(), bxp: 127 })), 10, 'a save without debt gains nothing');
   // Field gear counts in map battles: the weapon adds damage, the armour starts with saved misses.
-  const g = A.battle(162, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 18); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
+  const g = A.battle(162, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 13, '10 x 1.1 x 36/30'); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
 // Combos, crits, the 10 equipment slots and the four quick-use items.
 { const D = x.g.D, S = (eq, gear) => { const b = A.battle(162, [], gear || {}, eq); b.rng = () => .99; return b; }, close = (p, q) => assert(Math.abs(p - q) < 1e-9, p + ' / ' + q);
   // Each hit in a row adds 10 % damage.
@@ -233,17 +233,17 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   // Crit chance grows with the combo: 5 % + 4 % per hit. A roll of .2 misses at 17 % (3 hits) and lands at 21 % (4 hits).
   b = S(); b.rng = () => .2; const rs = [1, 2, 3, 4].map(() => { const h = b.hp, r = b.press(true, false); return [r.crit, h - b.hp]; });
   assert.deepEqual(rs, [[false, 11], [false, 12], [false, 13], [true, 22]]);
-  // Equipment: all ten slots add up, the old field gear only fills an empty weapon or body slot.
+  // Equipment: all ten slots add up, the field-crafted weapon and armour count when they beat the worn piece.
   assert.equal(D.EQUIP_SLOTS.length, 10); assert.deepEqual(J(D.EQUIP_SLOTS.map(s => s.id)), ['head', 'body', 'legs', 'boots', 'gloves', 'handL', 'handR', 'acc1', 'acc2', 'pet']);
   assert(Object.keys(D.EQUIP_ITEMS).length >= 20);
   for (const s of D.EQUIP_SLOTS) assert(Object.values(D.EQUIP_ITEMS).filter(i => i.slot === s.id).length >= 2, s.id);
   for (const it of Object.values(D.EQUIP_ITEMS)) { assert(D.EQUIP_SLOTS.some(s => s.id === it.slot) && it.name && it.ico && it.desc, it.id); for (const m of Object.keys(it.craftCost.items)) assert(D.ITEMS[m], it.id + ' needs ' + m); }
   const all = { head: 'scrap_helm', body: 'plate_coat', legs: 'rivet_greaves', boots: 'spring_boots', gloves: 'wire_fists', handL: 'mirror_buckler', handR: 'arc_cutter', acc1: 'battery_charm', acc2: 'glass_eye', pet: 'scav_drone' };
-  const st = D.calcEquipStats(all, { weapon: 5, armor: 5 }); assert.deepEqual([st.dmg, st.guard, st.lives, st.petDmg], [13, 5, 2, 6]); close(st.crit, .15); close(st.comboDmg, .04); close(st.arc, 0);
+  const st = D.calcEquipStats(all, { weapon: 5, armor: 5 }); assert.deepEqual([st.dmg, st.guard, st.lives, st.petDmg], [20, 6, 2, 6]); close(st.crit, .15); close(st.comboDmg, .04); close(st.arc, 0);
   assert.deepEqual(J(D.calcEquipStats({}, { weapon: 2, armor: 5 })), { dmg: 6, arc: 0, crit: 0, guard: 3, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 });
-  assert.equal(D.calcEquipStats({ handR: 'iron_shovel', body: 'pot_vest' }, { weapon: 5, armor: 5 }).dmg, 3); assert.equal(D.calcEquipStats({ body: 'pot_vest' }, { armor: 5 }).guard, 1);
+  assert.equal(D.calcEquipStats({ handR: 'iron_shovel', body: 'pot_vest' }, { weapon: 5, armor: 5 }).dmg, 15, 'a weaker worn weapon never makes it worse'); assert.equal(D.calcEquipStats({ handR: 'arc_cutter' }, { weapon: 2 }).dmg, 8); assert.equal(D.calcEquipStats({ body: 'pot_vest' }, { armor: 5 }).guard, 3);
   assert.deepEqual(J(D.calcEquipStats(undefined, undefined)), J(D.calcEquipStats({}, {})));
-  b = S(all); assert.deepEqual([b.lives, b.maxLives, b.guard], [5, 5, 5]); const h0 = b.hp; b.press(true, false); assert.equal(h0 - b.hp, Math.round((10 + 13 + 6) * (1 + (.1 + .04))));
+  b = S(all); assert.deepEqual([b.lives, b.maxLives, b.guard], [5, 5, 5]); const h0 = b.hp; b.press(true, false); assert.equal(h0 - b.hp, Math.round(10 * (30 + 13 + 6) / 30 * (1 + (.1 + .04))));
   // Quick-use items.
   assert.deepEqual(J(Object.keys(D.COMBAT_ITEMS)), ['medkit', 'stim', 'emp_trap', 'smoke_warp']);
   b = S(); b.press(false); b.press(false); assert.equal(b.lives, 1); let r = b.useItem('medkit'); assert.deepEqual([r.ok, r.kind, r.fledSafe, b.lives], [true, 'medkit', false, 2]); b.useItem('medkit'); assert.equal(b.lives, 3); assert.equal(b.useItem('medkit').ok, false, 'full hearts keep the medkit');
@@ -259,6 +259,20 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   const sy = y.g.state; sy.gold = 500; sy.vault = { rust_plate: 3, char_wood: 2 };
   assert(T.craftEquip('iron_shovel')); assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
   assert(T.equipItem('iron_shovel')); assert.equal(a.equip.handR, 'iron_shovel'); assert.deepEqual(J(a.gearInv), {}); assert.equal(T.equipItem('iron_shovel'), false);
+  // Worn gear and the combat level count in a real fight. Once an empty field of the save hid all worn gear.
+  assert.deepEqual(J(sy.equip), {}); { const f = () => ad.fighter(1e6), hurt = b => { b.hurt(100); return b.dealt; }, was = a.bxp; sy.gear.weapon = 0; assert.equal(f().stats.dmg, 3, 'the worn weapon counts'); assert.equal(hurt(f()), 33, 'a hundred percent is the attack itself');
+    a.bxp = 1e4; const lv = A.combatLevelInfo(1e4).lv; assert.equal(f().bonus, 3 + lv - 1); assert.equal(hurt(f()), 32 + lv, 'a level adds to all damage'); a.bxp = was;
+    // Presses, skills, reactions and rapid taps all grow by the same share.
+    const at = (lv, go) => { const b = A.battle(1e7, [], {}, {}, [], lv); b.rng = () => .99; b.dealt = 0; go(b); return b.max - b.hp; };
+    for (const go of [b => b.press(true, false), b => b.cast('dark_dish', 1.5), b => b.cast('microwave', 3), b => { b.cast('torch', 1); b.cast('oven', 1); }, b => b.rushHit(), b => { b.cast('counter_parry', 1); b.press(false); }]) assert(Math.abs(at(31, go) - 2 * at(1, go)) <= 2, 'thirty levels double it');
+    // No skill holds a fixed number: with twice the attack each one, and what it leaves behind for the next presses, does twice the damage.
+    for (const id of Object.keys(A.SKILLS)) for (const v of [.1, .9]) { const go = b => { b.rng = () => v; b.lives = 2; b.mark = 'oil'; b.combo = 5; b.cast(id, 1.5); for (let i = 0; i < 4; i++) b.press(true, false); b.press(false); }; assert(Math.abs(at(31, go) - 2 * at(1, go)) <= 14, id); assert(!/\d 伤害/.test(A.SKILLS[id].text(1)), id + ' names a fixed number'); }
+    const soft = b => { b.vuln = 1; b.skills = [{ on: 'start1', ids: [{ id: 'quantum', rank: 1 }], count: 0 }]; b.press(true, false); }; assert.equal(at(1, soft), Math.round(11 * 1.2) + Math.round(1.55 * 30 * 5 * 1.2), 'a weakened foe takes more from skills too'); }
+  // The numbers the pages show are the numbers of a fight.
+  { sy.gear.weapon = 2; const i = ad.attackInfo(); assert.equal(i.total, 30 + ad.fighter(9).bonus); assert.equal(i.base + i.level + i.weapon + i.gear + i.pet, i.total); assert(i.crafted && i.weapon === 6);
+    a.gearInv.wire_fists = 1; assert.deepEqual(J(ad.gearDiff('wire_fists')), { dmg: 3, crit: .02 }); delete a.gearInv.wire_fists; assert.deepEqual(J(ad.gearDiff('iron_shovel')), {});
+    for (const id of Object.keys(A.SKILLS)) { const b = ad.fighter(1e6), s = ad.skillInfo(id, 'sharp3', 3); b.hp = b.hp / 2; b.lives--; b.rng = () => .3; const hp = b.hp; if (A.SKILL_HIT[id]) { b.mark = null; b.cast(id, s.power); assert(Math.abs(hp - b.hp - s.hit) <= 1, id); } }
+    assert.equal(ad.skillInfo('torch', 'sharp3', 3).power, 1.5 * A.TRIGGERS.sharp3.power); sy.gear.weapon = 0; }
   assert(T.unequipSlot('handR')); assert.equal(a.gearInv.iron_shovel, 1); T.equipItem('iron_shovel');
   // Salvage: spare pieces only, half the recipe back, one more part per tier on random pieces.
   assert.equal(T.salvageGear([['iron_shovel', 1]]), null, 'a worn piece stays'); assert.equal(a.equip.handR, 'iron_shovel');
@@ -299,8 +313,8 @@ const EASY = A.BOSSES.map(b => b.grades[0]), firstBoss = Math.max(...EASY.map(b 
 for (const r of rings) { const top = windowOf(r, r.hits - 1); assert(top > firstBoss, r.name + ' window ' + top); assert(r.speed * (1 + (r.hits - 1) * r.accel) < firstSpeed, r.name + ' is faster than the boss'); }
 const least = Math.min(...rings.map(r => windowOf(r, r.hits - 1)));
 for (let l = 1; l < 5; l++) assert(windowOf(D0.ENCOUNTERS[l], 0) < windowOf(D0.ENCOUNTERS[l - 1], 0));
-for (const b of A.BOSSES) for (let phase = 0; phase < 3; phase++) for (let g = 1; g < 3; g++) assert(bossRing(b.grades[g], phase)[0] < bossRing(b.grades[g - 1], phase)[0], b.name + ' grade ' + g + ' phase ' + phase);
-for (const b of A.BOSSES) { const [e, n, h] = b.grades; assert(bossRing(h, 2)[0] > .1, b.name); assert(e.hp < n.hp && n.hp < h.hp && h.hp >= 20000 && e.par < n.par && n.par < h.par && h.par < A.BOSS_LIMIT); }
+for (const b of A.BOSSES) for (let phase = 0; phase < 3; phase++) for (let g = 1; g < 4; g++) assert(bossRing(b.grades[g], phase)[0] < bossRing(b.grades[g - 1], phase)[0], b.name + ' grade ' + g + ' phase ' + phase);
+for (const b of A.BOSSES) { const [e, n, h, x] = b.grades; assert(x.mixed && x.hp >= 30000 && x.hp > 2 * h.hp && x.par >= h.par && x.par < A.BOSS_LIMIT && bossRing(x, 2)[0] > .1, b.name + ' in hell'); assert(bossRing(h, 2)[0] > .1, b.name); assert(e.hp < n.hp && n.hp < h.hp && h.hp >= 20000 && e.par < n.par && n.par < h.par && h.par < A.BOSS_LIMIT); }
 assert.deepEqual(Array.from(A.BOSSES, b => b.cat).sort(), Object.values(D0.ITEMS).map(i => i.cat).filter((x, i, l) => l.indexOf(x) === i && D0.ITEMS.rotten_beef).sort(), 'one boss for each kind of material');
 assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its own game'); assert.equal(Math.max(...A.BOSSES.map(b => b.grades[2].hp)), A.BOSSES[0].grades[2].hp); assert.equal(Math.min(...A.BOSSES.map(b => b.grades[2].hp)), A.BOSSES[3].grades[2].hp);
 // The five games, press by press.
@@ -319,6 +333,19 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
     b.venom = 99; let s = 0; while (b.lives > 0) { A.venomTick(b, .1); s += .1; } assert(Math.abs(s - 3 * A.VENOM.heart) < .5, 'one heart after another'); b.lives = 3; b.venom = 0; b.parry = 1; A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, 0, 'a parry stops the poison');
     for (let i = 0; i < 9; i++) A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, A.VENOM.most); }
 }
+// Drops climb with the grade: each has a best tier no easier one reaches, for materials and gear alike, whatever the licence, and the shares add up.
+A.GRADES.forEach((g, i) => { assert.equal(g.loot.reduce((n, p) => n + p, 0), 100); assert.equal(g.loot.length - 1, i + 2); assert.deepEqual(Array.from(g.gear), [i + 1, i + 2]); });
+for (const g of A.GRADES) for (const t of g.gear) for (let i = 0; i < 200; i++) assert.equal(x.g.D.rollRandomEquip(5, t, t).tier, t);
+// Hell: two games on one ring, every pair of them.
+for (const base of A.BOSSES) for (const guest of A.BOSSES) if (guest !== base) {
+  const foe = A.mixBoss(base.grades[3], guest), name = base.play + ' + ' + guest.play, has = g => A.plays(foe, g), start = () => { const b = A.battle(9000, [], {}, {}); b.rng = () => .99; b.guard = 5; b.plates = foe.plates; return b; };
+  assert(has(base.play) && has(guest.play) && ['armor', 'wild', 'decoy', 'counter', 'colour'].filter(has).length === 2, name); assert.deepEqual([foe.key, foe.hp, foe.grade], [base.key, base.grades[3].hp, 3], name); assert(!has('armor') || foe.plates > 0); assert(!has('wild') || foe.tide > .3); assert(!has('decoy') || foe.twin > 0); assert(!has('counter') || foe.hop > 0 && foe.feed > 0); assert(!has('colour') || foe.venom > 0);
+  let b = start(), r = A.foePress(b, foe, { hit: true, sharp: true, zone: 'right', right: false });     // the wrong key on a precise hit
+  if (has('colour')) { assert.equal(r.note, 'clash', name); assert(!r.hit && b.venom > 0 && b.hp === 9000, name); assert.equal(b.plates, foe.plates, name + ': the wrong key cracks nothing'); assert.deepEqual([b.guard, b.lives], [5, 3], name + ': poison only, no bite on top'); } else assert(r.hit, name);
+  b = start(); r = A.foePress(b, foe, { hit: false, decoy: true, zone: 'left' }); assert.equal(r.note, has('decoy') ? 'fake' : has('counter') ? 'counter' : '', name);
+  b = start(); r = A.foePress(b, foe, { hit: true, sharp: true, zone: 'right', right: true }); assert(r.hit && r.dealt > 0, name); if (has('armor')) assert.equal(b.plates, foe.plates - 1, name);
+}
+for (const b of A.BOSSES) for (const g of b.grades) assert(!g.also, 'a second game is only laid on for one fight');
 // One scale for the whole exploration. At every level: gather < search < fish and fights < locks < chests; each level is harder; rare materials climb the same scale.
 { const lv = [1, 2, 3, 4, 5], ms = (r, k = 0) => D0.windowMs(r, k), jobs = ['gather', 'search', 'fish', 'pickLock'];
   for (const l of lv) { const row = [...jobs.map(id => ms(D0.jobRing(id, l))), ms(D0.chestRing(l))]; for (let i = 1; i < row.length; i++) assert(row[i] < row[i - 1], 'level ' + l + ': ' + row.map(Math.round)); assert(ms(D0.ENCOUNTERS[l - 1]) < row[1] && ms(D0.ENCOUNTERS[l - 1]) > row[3], 'fights sit between searching and locks'); }
@@ -331,13 +358,13 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
   // A win against a boss also keeps up with ordinary fights by the clock, counted at its par time.
   const V = D0.getItemBasePrice, IDS = Object.keys(D0.ITEMS).filter(id => !id.endsWith('__up')), avg = a => a.reduce((n, v) => n + v, 0) / a.length;
   const tierWorth = (t, cats) => { const all = IDS.filter(id => D0.ITEMS[id].tier === t), fit = all.filter(id => cats.includes(D0.ITEMS[id].cat)); return avg((fit.length ? fit : all).map(V)); };   // as roll() picks
-  const worth = (l, cats) => D0.getExploreLevelDef(Math.min(5, l)).probs.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), FOOD = ['meat', 'sea', 'plant', 'season'];
+  const worth = (l, cats) => D0.getExploreLevelDef(Math.min(5, l)).probs.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), lootWorth = (b, cats) => b.loot.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), FOOD = ['meat', 'sea', 'plant', 'season'];
   for (const l of lv) {
     const fight = A.FIGHT_LOOT * worth(l, FOOD), wire = V('scrap_wire'), J0 = D0.JOBS;
     const find = [(wire + worth(l, ['plant'])) / J0.gather.cost, (wire + worth(l, ['junk', 'season'])) / J0.search.cost, 2 * worth(l, ['sea']) / J0.fish.cost, 3 * worth(l, ['junk', 'season', 'plant', 'meat']) / J0.pickLock.cost];
     for (const f of find) assert(fight / A.RULES.cost.fight > f, 'a fight pays more than a find, level ' + l);
     for (const base of A.BOSSES) { let last = fight; for (const b of base.grades) {
-      const won = A.bossGold(l, b) + b.own * worth(l + b.up, [b.cat]) + (b.count - b.own) * worth(l + b.up, FOOD);
+      const won = A.bossGold(l, b) + b.own * lootWorth(b, [b.cat]) + (b.count - b.own) * lootWorth(b, FOOD);
       assert(won > last, b.name + ' level ' + l); last = won;
       assert(won / b.par > .7 * fight / (D0.ENCOUNTERS[l - 1].par + 6), b.name + ' by the clock, level ' + l);
       assert(A.bossGold(l, b) * A.BOSS_SOLACE < won / 2, 'losing never pays like winning');
@@ -414,8 +441,8 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(gradeOf({}), 'SSS'); assert.equal(gradeOf({ flawless: false }), 'SS'); assert.equal(gradeOf({ misses: 1 }), 'SS'); assert.notEqual(gradeOf({ elapsedSec: 80 }), 'SSS'); assert.equal(y.A.rateBattle(best).gearDrops, 3);
   const ring = () => y.A.battle(1e6, []), run1 = (...l) => { const b = ring(); for (const p of l) b.press(...p); return b.broken; }, L = [true, true, false, 'left'], R = [true, true, true, 'right'];
   assert.equal(run1(L, R, L, [true, true, true, 'purple']), false); assert.equal(run1(L, [true, true, true, 'left']), true, 'wrong side after a left combo'); assert.equal(run1(R, [true, true, false, 'right']), true); assert.equal(run1([false, false, false, 'left']), true);
-  assert.equal(rSS.grade, 'SS'); assert.equal(rSS.gearDrops, 2); assert(rSS.minTier >= 3); assert.equal(rSS.mult, 1.8);
-  assert.equal(rS.grade, 'S'); assert.equal(rS.gearDrops, 1); assert.equal(rS.minTier, 1);
+  assert.equal(rSS.grade, 'SS'); assert.equal(rSS.gearDrops, 2); assert.equal(rSS.mult, 1.8);
+  assert.equal(rS.grade, 'S'); assert.equal(rS.gearDrops, 1);
   assert.equal(rA.grade, 'A'); assert.equal(rA.gearDrops, 0);
   assert.equal(rC.grade, 'C'); assert.equal(rC.gearDrops, 0);
   const rolledEq = y.g.D.rollRandomEquip(1, 3);
@@ -508,29 +535,39 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.boxes[0].length, 0);
   console.log('Direct battles, stop time, jobs, camp, harvest, feeding, repairs and offline saves passed');
 }
-// Five bosses, three grades each: all easy ones are open, each win opens the next grade of the same boss, costs one energy and drops mostly its own kind.
+// Five bosses, four grades each: all easy ones are open, each win opens the next grade of the same boss, costs one energy and drops mostly its own kind.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; s.bestTimes = {};
   const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); };
   for (const [i, base] of y.A.BOSSES.entries()) for (const boss of base.grades) {
-    y.rnd(.6); for (let g = boss.grade + 1; g < 3; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }
+    y.rnd(.6); for (let g = boss.grade + 1; g < 4; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }
     pick(i, boss.grade); a.sta = 100; s.energy = 12; a.equipBag = []; const vault = { ...s.vault }, gold = s.gold;
     y.get('raidGo').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100); assert.equal(s.energy, 11, 'one energy, no stamina');
-    const b = y.g.target.battle; assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
+    const b = y.g.target.battle, also = y.g.target.boss.also; assert.equal(!!also, boss.grade === 3, 'only hell mixes'); if (also) assert.notEqual(also.key, boss.key); assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
     for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
     const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock');
-    const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName));
-    assert.equal(text.includes('难度可以挑战了'), boss.grade < 2);
+    const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName + (also ? ' + ' + also.name : '')));
+    assert.equal(text.includes('难度可以挑战了'), boss.grade < 3);
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
     const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = n - (vault[id] || 0); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
     assert(got.all >= Math.round(boss.count * .55) && got.own >= Math.min(boss.own, got.all), JSON.stringify(got));
-    for (const eq of a.equipBag) assert(eq.tier >= boss.gear[0]);
+    for (const eq of a.equipBag) assert(boss.gear.includes(eq.tier));
+    for (const id of Object.keys(s.vault)) if (s.vault[id] > (vault[id] || 0)) assert(boss.loot[y.g.D.ITEMS[id].tier] > 0, id);
     y.get('advKey0').onclick();
   }
   // Wins from before the grades: the three old bosses were as strong as easy, normal and hard are now.
   const B = y.A.bossBeaten; assert(B({ boss_3: 9 }, 'boss', 0) && !B({ boss_fixed: 9 }, 'boss', 1)); assert(B({ boss2_fixed: 9 }, 'boss2', 1) && !B({ boss2_1: 9 }, 'boss2', 2)); assert(B({ boss3_1: 9 }, 'boss3', 2)); assert(!B({ boss2_1: 9 }, 'boss') && !B({}, 'boss5') && !B(undefined, 'boss')); assert(B({ boss4_d2: 9 }, 'boss4', 1) && !B({ boss4_d2: 9 }, 'boss4', 2));
   // Without a pick the hardest open grade is shown.
   a.raid = 1; delete a.raidGrade; s.bestTimes = { boss2_fixed: 60 }; y.g.mode('hub'); y.get('raidGo').onclick(); assert.equal(y.g.target.boss.grade, 2);
+}
+// In hell the draw changes from fight to fight, a restart keeps it, and no arc ever leaps onto a fake.
+{
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9 }; a.raid = 3; a.raidGrade = 3; y.g.mode('hub'); s.energy = 1; const seen = new Set();
+  for (const roll of [0, .3, .6, .9]) { y.rnd(roll); y.get('raidTry').onclick(); y.run(1); const t = y.g.target; seen.add(t.boss.also.key); y.get('btnPause').onclick(); y.get('pauseAgain').onclick(); assert.equal(y.g.target.boss.also.key, t.boss.also.key); y.get('btnPause').onclick(); y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); }
+  assert.deepEqual([...seen].sort(), ['boss', 'boss2', 'boss3', 'boss5']); assert.equal(Object.keys(s.bestTimes).length, 1);
+  y.rnd(.6); y.get('raidTry').onclick(); y.run(1); const t = y.g.target; assert.equal(t.boss.also.key, 'boss3'); t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; y.rnd(null); let fakes = 0, leaps = 0;
+  for (let n = 0; n < 300; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); assert(!(t.fake && t.leap)); fakes += !!t.fake; leaps += !!t.leap; }
+  assert(fakes > 50 && leaps > 30, fakes + ' ' + leaps);
 }
 // The arcs: a fake never touches the real one, both fit on the ring, and what changes on the way does so with room to react.
 {
@@ -583,7 +620,7 @@ for (const part of [0, .6]) {
     while (t.leap && k++ < 60) { t.rush = null; y.run(1); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 12, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap && Math.abs(by) > 38 && Math.abs(by) < 66, 'moves ' + by); assert(Math.abs((y.g.ring.angle - from - by + 1260) % 360 - 180) < .01, 'lands where it should'); }
   assert(leaps > 30, leaps);
 }
-console.log('Bosses passed: five kinds, three grades, their games, unlock, stamina, loot, old wins');
+console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, stamina, loot, old wins');
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.route = null; delete a.route;
@@ -595,3 +632,7 @@ console.log('Bosses passed: five kinds, three grades, their games, unlock, stami
   assert.equal(A.normalize({ seed: 5, route: { events: ['fish', 'duel', 'gather'], index: 0, foe: 0 } }).route.index, 0, 'a route from before levels goes on');
 }
 console.log('One difficulty scale and rift levels passed');
+// The skill page names the trigger's multiplier, the share of the attack and the damage it makes now, all read from the rules.
+{ const y = boot(); y.g.open?.('trip', 'gear'); const ad = y.g.adventure, a = y.adv, pane = y.get('tabSkills'); a.tree = { torch: 1, counter_parry: 1, dark_dish: 2 }; a.bxp = 0; a.skills = [{ on: 'sharp3', ids: ['dark_dish'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))];
+  ad.renderSkillTree(pane, 'slots'); const html = pane.innerHTML, x = ad.skillInfo('dark_dish', 'sharp3');
+  assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html)); }

@@ -541,7 +541,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { combatInv = {}, primed = {} } = state.adv || {};
     const html = Object.values(D.COMBAT_ITEMS).map(it => {
       const n = combatInv[it.id] || 0, on = !!primed[it.id];
-      return `<button class="belt-btn ${on ? 'primed' : ''}" data-belt="${it.id}" ${n > 0 || on ? '' : 'disabled'} title="${it.desc}"><b>${it.ico}</b><small>${on ? _t('已备好') : '×' + n}</small><span>${it.name}</span></button>`;
+      return `<button class="belt-btn ${on ? 'primed' : ''}" data-belt="${it.id}" ${n > 0 || on ? '' : 'disabled'} title="${it.desc}"><b>${D.kitPic(it.id) || it.ico}</b><small>${on ? _t('已备好') : '×' + n}</small><span>${it.name}</span></button>`;
     }).join('');
     if (box._belt === html) return;
     box._belt = html; box.innerHTML = html;
@@ -1879,6 +1879,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const aheadOf = (deg, span) => capDir > 0 ? (deg - capAngle + 360) % 360 : (capAngle - deg - span + 720) % 360;
   const between = (near, far) => near + Math.random() * (far - near);
   const FAKE = '#57d957';                    // the one thing that tells a fake arc from a real one
+  const hasGame = (boss, game) => window.RIFT_ADVENTURE.plays(boss, game);      // a boss in hell plays two games at once
   function placeArc() {
     const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
     const [near, far] = boss ? boss.gap(capHits) : [74, 142];
@@ -1886,7 +1887,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     activeTarget.fake = null; activeTarget.leap = null;
     const hop = Math.random() < (boss?.hop || 0) ? between(42, 64) : 0;
     if (hop) gap = Math.min(between(165, 190), 350 - own - hop);                                      // far enough to see it leap and still aim
-    if (boss?.twin && Math.random() < boss.twin) {
+    if (!hop && boss?.twin && Math.random() < boss.twin) {
       const space = between(34, 58), first = Math.random() < .5;       // first: the fake comes first
       gap = Math.min(gap, 350 - own * 2 - space);
       activeTarget.fake = { deg: at(first ? gap : gap + own + space, own), span: own };
@@ -2094,7 +2095,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
       buffsEl.innerHTML = drill + (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
-        + (boss?.play !== 'armor' ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
+        + (boss?.also ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.also.color}">+ ${boss.also.name}</span>` : '')
+        + (!hasGame(boss, 'armor') ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
         + (b.venom > 0 ? pill('☠️', _t('中毒'), Math.ceil(b.venom)) : '')
         + [['parry', '⚔️', _t('弹')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
           .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em>${b[k] > 1 ? ' ' + b[k] : ''}</span>`).join('')
@@ -2127,7 +2129,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       outer.classList?.toggle?.('hot', ch >= 80);
     }
     if (!rush) showHandBonus();
-    $('captureRing')?.classList?.toggle?.('armored', boss?.play === 'armor' && b.plates > 0);
+    $('captureRing')?.classList?.toggle?.('armored', hasGame(boss, 'armor') && b.plates > 0);
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
@@ -2183,7 +2185,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
       if (activeTarget.arena) return paintVitals(b);
       const { SKILLS, TRIGGERS, ELEMENTS } = window.RIFT_ADVENTURE;
-      const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
+      const skillIco = id => D.kitPic(id) || SKILLS[id]?.ico || '⚡';
       const icons = ids => ids.slice(0, 3).map(o => skillIco(o.id)).join('') + (ids.length > 3 ? '+' + (ids.length - 3) : '');
       $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
         + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
@@ -2382,7 +2384,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const rollArcZone = () => {
     if (!activeTarget?.arena) return;
     // A boss of colours: the colour says which key, not the side of the ring.
-    if (activeTarget.boss?.play === 'colour') { activeTarget.arcZone = Math.random() < .1 ? 'purple' : Math.random() < .5 ? 'right' : 'left'; return; }
+    if (hasGame(activeTarget.boss, 'colour')) { activeTarget.arcZone = Math.random() < .1 ? 'purple' : Math.random() < .5 ? 'right' : 'left'; return; }
     activeTarget.arcZone = Math.random() < .22 ? 'purple' : (rightBonus() ? 'right' : 'left');
   };
   const zoneColor = zone => zone === 'purple' ? '#c85cff' : zone === 'right' ? '#ff7849' : '#3ce8ff';
@@ -2394,7 +2396,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el.classList.toggle('favored', on);
       el.classList.toggle('purple-zone', isPurple && on);
       const tip = el.querySelector('small');
-      if (tip) tip.textContent = isPurple && on ? _t('万能 +5') : on ? activeTarget?.boss?.play === 'colour' ? _t('同色 +5') : _t('方位 +5') : side ? 'R' : 'L';
+      if (tip) tip.textContent = isPurple && on ? _t('万能 +5') : on ? hasGame(activeTarget?.boss, 'colour') ? _t('同色 +5') : _t('方位 +5') : side ? 'R' : 'L';
     }
     if (activeTarget?.arena) {
       const col = zoneColor(zone);
@@ -2483,7 +2485,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
         </div>
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
-          <div class="ring-stage${target.boss?.play ? ' play-' + target.boss.play : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
+          <div class="ring-stage${target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
             <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
@@ -2575,7 +2577,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
       const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * target.boss.accel : 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
-      const c = target.clock, wild = target.boss?.play === 'wild';
+      const c = target.clock, wild = hasGame(target.boss, 'wild');
       const tide = !target.boss ? 1 : 1 + target.boss.tide * (wild ? .62 * Math.sin(c * 2.1) + .38 * Math.sin(c * 5.3 + 1.7) : Math.sin(c * 2.6));
       if (wild) { const ring = $('captureRing').classList; ring.toggle('surge', tide > 1.2); ring.toggle('slack', tide < .8); }
       const turn = t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115 * dt;
@@ -2660,9 +2662,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeTarget.arena) {
       b.alternating = hit ? (b.lastRight !== right ? (b.alternating || 0) + 1 : 1) : 0;
       b.lastRight = right;
-      if (matched) b.hurt(5);
+      if (matched) b.hurt(window.RIFT_ADVENTURE.ATTACK.side);
       if (b.alternating === 3) {
-        b.hurt(12); b.alternating = 0;
+        b.hurt(window.RIFT_ADVENTURE.ATTACK.weave); b.alternating = 0;
         names.push(_t('交替连斩'));
       }
       r.dealt = b.dealt;
@@ -5439,13 +5441,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function codexGear() {
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
-    return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
+    return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: D.kitPic(e.id) || e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
         have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).filter(x => x.baseId === e.id).length,
         about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`, _t('打败首领也会掉落。')] })),
-      ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
+      ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: D.kitPic(c.id) || c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
-    return { id, ico: D.UTENSILS.find(u => u.id === id)?.ico || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
+    return { id, ico: D.kitPic(id) || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
   const codexTraders = () => D.MERCHANT_TYPES.map(m => { const ok = state.discoveredMerchants.includes(m.id); return { note: '', id: m.id, ico: m.ico, name: m.name, known: ok, have: ok ? 1 : 0, hint: _t('探索中偶遇，也会走进餐厅。'), about: () => [m.desc] }; });
   // Older saves did not note whom the player met, but their records name the ones already beaten.
   const metBefore = (id, records = []) => state.met.includes(id) || Object.keys(state.bestTimes || {}).some(k => records.some(r => k.startsWith(r + '_')));
@@ -7729,7 +7731,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const mine = adventure.todo();
     for (const id of mine.learn) add(`[data-node="${id}"]`, `[data-branch="${window.RIFT_ADVENTURE.TREE[id].col}"]`, '[data-page="skills:tree"]', '#btnCamp', TRIP);   // data-branch: the tree may show one branch at a time
     for (const i of mine.slots) add(`.skill-slot:has([data-skill="${i}"]), [data-slotpick="${i}"]`, '[data-page="skills:slots"]', '#btnCamp', TRIP);
-    for (const { id, place } of mine.wear) add(`[data-equip="${id}"]`, `[data-place="${place}"]`, '[data-page="trip:store"]', '#btnTrip', TRIP);
+    for (const { id, place } of mine.wear) add(`[data-own="${id}"], #gearPick [data-equip="${id}"]`, `[data-place="${place}"]`, '[data-page="trip:store"]', '#btnTrip', TRIP);
     // Factory
     const now = Date.now(), plots = farmPlots(), makers = farmMakers(), ripe = p => p.end && p.end <= now;
     const freePlot = plots.some(p => !p.end && !p.auto), freeMaker = makers.some(m => !m.end);
