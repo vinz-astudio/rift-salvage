@@ -1268,12 +1268,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // A text with its damage: the share of the attack, then what that is with the attack of now.
     const withDamage = text => text.replace(/ ?\[(\d+)\]/g, '<em class="dealt">≈$1</em>');
     const skillText = (id, on, rank) => withDamage(SKILLS[id].text(skillInfo(id, on, rank).power, might()));
+    // The share of the attack a skill has before level and trigger, also for one that strikes later or by chance (skillInfo counts only what is sure).
+    // 0 when its damage does not grow with them.
+    const baseShare = id => { const at = p => Number(SKILLS[id].text(p, 1).match(/(\d+)%[^\d[]*\[/)?.[1] || 0), n = at(1); return n && Math.abs(at(2) - 2 * n) < 2 ? n : 0; };
     // The numbers behind a skill in its slot: attack, skill, level and trigger are multiplied.
     function skillFacts(i, id, share, off) {
-      const x = skillInfo(id, adv().skills[i].on);
+      const x = skillInfo(id, adv().skills[i].on), base = baseShare(id);
       return `<div class="slot-facts"><div class="slot-facts-head"><b>${SKILLS[id].name} Lv.${rankOf(id)}</b><button class="text-key" data-put="${i}:${id}" ${off}>${_t('取下')}</button></div>
         <p>${tasteOf(id) ? tasteOf(id) + ' · ' : ''}${skillText(id, adv().skills[i].on)}</p>
-        <div class="slot-mults">${x.base ? `<span>${_t('技能倍率')}<b>${x.base}%</b></span>` : ''}<span>${_t('技能等级')}<b>${times2(x.rank)}</b></span><span class="key">${_t('触发倍率')}<b>${times2(x.trigger)}</b></span><span>${_t('攻击力')}<b>${x.attack}</b></span></div>
+        <div class="slot-mults">${base ? `<span>${_t('技能倍率')}<b>${base}%</b></span>` : ''}<span>${_t('技能等级')}<b>${times2(x.rank)}</b></span><span class="key">${_t('触发倍率')}<b>${times2(x.trigger)}</b></span><span>${_t('攻击力')}<b>${x.attack}</b></span></div>
         <small>${_t`触发时有 ${share} 机会抽到它`}</small></div>`;
     }
     function skillRows() {
@@ -1290,7 +1293,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <button class="pill-btn slot-add ${slotPick === i || !ids.length ? 'amber' : ''}" data-slotpick="${i}">${slotPick === i ? _t('选好了') : ids.length ? _t('增减技能') : _t('选技能')}</button></div></div>`;
       }).join('');
     }
-    const tasteOf = id => { const el = SKILLS[id].el; return typeof el === 'function' ? _t('🎲 随机属性') : el ? _t`${ELEMENTS[el].ico} 留下「${ELEMENTS[el].name}」` : ''; };
+    const tasteOf = id => { const el = SKILLS[id].el; return typeof el === 'function' ? _t('🎲 随机属性') : el ? _t`${D.kitPic(el) || ELEMENTS[el].ico} 留下「${ELEMENTS[el].name}」` : ''; };
     const tasteTag = el => `<i class="taste taste-${typeof el === 'function' ? 'any' : el}">${typeof el === 'function' ? '🎲' : pic(el, ELEMENTS[el].ico)}</i>`;
     // Every reaction, with the ones the carried skills can set off marked.
     function reactHtml() {

@@ -1367,6 +1367,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .vault-card.none{background:rgba(255,255,255,.015);color:#b9ada6}
 .vault-card.none .vault-ico{opacity:.5;filter:grayscale(.7)}
 .vault-card.locked{opacity:.55;border-style:dashed}
+.vault-ico .kit{font-size:48px} .belt-btn .kit{font-size:26px}
 .vault-ico .game-sprite{--icon:40px}
 .vault-ico .game-sprite.advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
 /* The codex is a scene, not a window: head, tabs, search and filters stay, the cards scroll. */
