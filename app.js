@@ -187,7 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: D.ENERGY.add,   // teleport energy
     cruiseActive: false,
-    guide: { v: 2, at: 0, n: {} },   // the main quest of a new player (guide.js): the step, what was done so far, bank: energy won that did not fit yet
+    guide: { v: 3, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet
     bestGrades: {}, bestTimes: {}
   });
 
@@ -361,9 +361,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (save.labDraft) save.labDraft = cleanDraft(save.labDraft);
     save.cruiseActive = !!save.cruiseActive;
     const g = obj(save.guide) ? save.guide : {};
-    // v13.52 had 11 steps. Each goes on at the same step of the longer quest, or at the first new one before it.
-    const step = g.v === 2 ? whole(g.at, 99) : [0, 1, 2, 3, 4, 5, 6, 9, 11, 12, 14][whole(g.at, 10)];
-    save.guide = { v: 2, at: step, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(g.v === 2 && Number.isInteger(g.seen) ? { seen: g.seen } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}) };
+    // v13.52 had 11 steps in one line: the first three are the opening now, the next four begin the diner's set. What else was done counts at once.
+    const was = whole(g.at, 10), sets = g.v === 3 && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [4, Math.min(4, was - 3), 0, 0];
+    const seen = g.v === 3 && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
+    save.guide = { v: 3, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}) };
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
@@ -824,7 +825,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot() });
       const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
       // Whoever already runs a diner needs no first steps.
-      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 2, at: 0, n: {}, done: true };
+      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 3, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -6291,6 +6292,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       saveState(); updateHUD();
     },
+    note: noteGuide,
     icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 100 / 3}% 0"></span>` : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
@@ -6604,7 +6606,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!o || o.done || !stockHas(o.ask)) return;
     for (const [id, n] of Object.entries(o.ask)) state.vault[id] -= n;
     for (const [id, n] of Object.entries(o.get)) deliver(id, n);
-    o.done = true;
+    o.done = true; noteGuide('swap');
     toast(Object.entries(o.get).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、')) + ' · ' + _t('已入库')); cue('loot');
     farmChanged();
   }

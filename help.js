@@ -8,7 +8,7 @@
   const lang = () => (window.RIFT_I18N && window.RIFT_I18N.lang) || 'zh';
   // first: the one thing to do here, shown in a box of its own.
   const TOPICS = [
-    { id: 'start', ico: '🧭', title: _t('新手上路'), first: _t('先跟着画面下方的「主线任务」走，每一步都有奖励，做完一章另有一包物资。'), lines: [
+    { id: 'start', ico: '🧭', title: _t('新手上路'), first: _t('先跟着画面下方的「主线任务」走，每一步都有奖励，开张后餐厅、探险、培育各有一套，先做哪套都行。'), lines: [
       _t('做出菜，客人付金币；用金币请人、买厨具、扩建店面，就能招待更多客人。'),
       _t('最下面一排是四个地方：「餐厅」赚钱，「探险」找素材，「培育」种食材，「图鉴」查仓库和收藏。'),
       _t('最上面一排是金币、名声、探索等级和传送能源。点金币可以看完整数字。'),
