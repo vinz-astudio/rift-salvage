@@ -49,7 +49,7 @@ window.RIFT_EN = {
   "地狱": "Hell",
   "首领掉落按难度分级，素材和装备都一样：简单最好到 III，普通到 IV，困难到 V，VI 级只有地狱才掉。评级越高，数量越多，装备也越容易是最好的那一级。": "Boss drops go by difficulty, for items and gear alike: up to III on Easy, IV on Normal, V on Hard, and VI only in Hell. A higher rating means more of them, and better odds of the best gear tier.",
   "保留自己的战环，每场再随机叠加另一位首领的战环。": "Keeps its own ring, and every fight adds the ring of another random boss.",
-  "地狱里每位首领至少 3 万血，都比困难高。除了自己的战环，每场还会随机叠加另一位首领的战环，开场倒数时会写明。重来还是同一种叠加，重新挑战才会换。": "In Hell every boss has at least 30,000 health, more than on Hard. On top of its own ring, each fight adds the ring of another random boss, named during the countdown. Restart keeps the same pair; a new challenge draws again.",
+  "地狱里每位首领的血量都是困难的两倍以上，适合满级满装再来。除了自己的战环，每场还会随机叠加另一位首领的战环，开场倒数时会写明。重来还是同一种叠加，重新挑战才会换。": "In Hell every boss has more than twice its Hard health, meant for top level and full gear. On top of its own ring, each fight adds the ring of another random boss, named during the countdown. Restart keeps the same pair; a new challenge draws again.",
   "简单": "Easy",
   "血量最厚": "Most health",
   "身披铁甲。按中亮心才能敲碎铁甲，敲光后短时间内伤害大增。": "Wears iron plates. Only hits on the bright center crack them. With all gone, your damage soars for a while.",
