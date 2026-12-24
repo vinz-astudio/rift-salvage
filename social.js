@@ -448,7 +448,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- One window for the menu, mail and the player's own pages ----
   const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
-    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks') });
+    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks'), signIn: () => { closeModal(); G.openAccount('account'); } });
   const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal() });
   // The player's own pages share one window, opened by the face in the top left corner.
   const PAGES = { me: ['meTabCard', _t('名片')], marks: ['meTabMarks', _t('成就')], board: ['meTabBoard', _t('排行')], friends: ['meTabFriends', _t('好友')] };
@@ -490,7 +490,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (view === 'board' && !ranks) meTabs(view);
       else { $('socialTitle').textContent = view === 'event' ? _t('🌀 本周活动') : RANKS[ranks][0]; $('socialTabs').innerHTML = ''; }
       if (view === 'event') events.open();
-      else if (!H.isOpen(G.state)) $('socialBody').innerHTML = closedNote(_t('和好友、全部玩家比图鉴、名声、首领和人气。'));
+      else if (!H.isOpen(G.state)) boards.closed(ranks && RANKS[ranks][1], _t`🔒 再扩建 ${floorsLeft()} 次开放`, _t('和好友、全部玩家比图鉴、名声、首领和人气。'));
       else boards.open(ranks && RANKS[ranks][1], ranks === 'boss' && window.RIFT_ADVENTURE.BOSSES[G.state.adv?.raid || 0]?.key);
     }
   }
