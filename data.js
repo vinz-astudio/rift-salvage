@@ -1071,8 +1071,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { kind: 'grow', lv: 4, gold: 1000000, cost: { j_circuit_board: 8, j_steel_tray: 3 } },
       { kind: 'grow', lv: 5, gold: 3000000, cost: { j_glass_tube: 10, j_crystal_dish: 2 } }
     ],
-    // Robots harvest and plant grey and cyan food on their own. They rest once `enough` pieces are in stock.
-    helper: { maxTier: 1, plots: 2, enough: 200, lv: 2, hire: [
+    // Robots harvest and plant on their own. They rest once `enough` pieces are in stock.
+    // upTo: the best tier they look after, by factory level: one below the best the factory grows, so never red (VI).
+    helper: { upTo: [0, 1, 2, 3, 4], plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 200000, cost: { j_circuit_board: 5, old_battery: 3 } }, { gold: 1500000, cost: { j_spark_plug: 8, old_battery: 6 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.

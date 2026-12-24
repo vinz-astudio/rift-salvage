@@ -514,7 +514,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.vault.neon_eel, eels + 5);
   z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 5);
   assert.equal(z.g.state.farm[1].end, 0); assert.equal(z.g.state.farmLv, 2);
-  assert(z.get('farmStock').textContent.includes('养料') && z.get('farmStock').textContent.includes('🔌'));
+  assert(/养料 \d.*<span>.*\d<\/span>/.test(z.get('farmStock').innerHTML));
   // Old saves: batches without a count still ripen, unknown ones become an empty corn bed.
   const old = boot({ ...y.db, rift_bistro_v7: JSON.stringify({ ...JSON.parse(y.db.rift_bistro_v7), farmLv: undefined, farm: [{ id: 'deer_mushroom', end: 1 }, { id: 'gone', end: 5 }] }) });
   assert.deepEqual(JSON.parse(JSON.stringify(old.g.state.farm)), [{ id: 'deer_mushroom', end: 1 }, { id: 'blue_corn', end: 0 }]); assert.equal(old.g.state.farmLv, 1);

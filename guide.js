@@ -77,7 +77,7 @@
     return toSheet('#hireHelper', '#farmHelpers', _t('点「帮手设置」')) || (has('#hireHelper:not(:disabled)') ? ['#hireHelper', _t('点「请一位帮手」')] : ['', _t('零件不够，「交换订单」能换到')]);
   }
   function toRobot() {
-    const i = plots().findIndex(p => p.end > Date.now() && !p.auto && D.ITEMS[p.id].tier <= D.FARM.helper.maxTier && !D.growPlan(p.id).quick);
+    const i = plots().findIndex(p => p.end > Date.now() && !p.auto && D.ITEMS[p.id].tier <= D.FARM.helper.upTo[(S().farmLv || 1) - 1] && !D.growPlan(p.id).quick);
     if (i < 0) return G.mainMode === 'farm' && !has('.plot.fallow') && has('.plot.ripe') ? toReap() : toSow(CORN);
     return toSheet('#robotKey', '#plot' + i, _t('点一块正在生长的地')) || ['#robotKey', _t('点「交给帮手」')];
   }
