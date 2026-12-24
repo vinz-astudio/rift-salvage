@@ -187,6 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: D.ENERGY.add,   // teleport energy
     cruiseActive: false,
+    guide: { at: 0, n: {} },   // first steps of a new player (guide.js): the step, what was done so far
     bestGrades: {}, bestTimes: {}
   });
 
@@ -359,6 +360,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.swaps = { day: Number(swaps.day) || 0, list: swaps.list.map(o => ({ ask: goods(o?.ask), get: goods(o?.get), ...(o?.done ? { done: true } : {}) })).filter(o => Object.keys(o.ask).length && Object.keys(o.get).length) };
     if (save.labDraft) save.labDraft = cleanDraft(save.labDraft);
     save.cruiseActive = !!save.cruiseActive;
+    const g = obj(save.guide) ? save.guide : {};
+    save.guide = { at: whole(g.at, 99), n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.seen) ? { seen: g.seen } : {}) };
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
@@ -830,7 +833,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     try {
       raw ??= localStorage.getItem(SAVE_KEY);
       if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot() });
-      const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
+      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
+      // Whoever already runs a diner needs no first steps.
+      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { at: 0, n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -945,7 +950,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     saveState();
   }
+  // What the first steps of a new player count (guide.js).
+  function noteGuide(type, amount = 1) {
+    const g = state.guide;
+    if (g && !g.done) (g.n ||= {})[type] = (g.n[type] || 0) + amount;
+  }
   function advanceDailyQuest(type, amount = 1) {
+    noteGuide(type, amount);
     ensureDailyQuests();
     let updated = false;
     for (const q of state.daily.quests) {
@@ -1552,7 +1563,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ? _t`🏛️ 古代遗迹 · <span style="color:${hole.color}">多阶段巡行与首领挑战</span>`
       : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? D.rarityText(_t("共鸣 · IV 级以上 · 仅选一洞")) : _t("未知等级")}</span>`;
     box.innerHTML = _t`
-      <div class="hole-readout" style="--rc:${hole.color}">
+      <div class="hole-readout${hole.portalType === 'merchant' || hole.portalType === 'ruin' ? ' odd' : ''}" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
         <div style="font-size:16px;font-weight:900;">${titleHtml}</div>
       </div>
@@ -3538,6 +3549,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!boxGold && all.every(it => boxDef(it.id).kind === 'sup')) { toast(_t('补给留在收纳箱里，不会传送')); return; }
     if (state.energy < D.BOX_TELEPORT_COST) { toast(shortEnergy(D.BOX_TELEPORT_COST)); return; }
     state.energy -= D.BOX_TELEPORT_COST;
+    noteGuide('teleport');
     let total = 0;
     const kept = [];
     for (const it of all) {
@@ -5100,7 +5112,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} 缺料自动停业：没有菜可做时不接客，也不扣名声。补到料自动恢复</span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
     const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; saveState(); renderRestaurantMenu(); }; };
     if (!state.dishes.length) {
-      $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「菜品实验」做菜，或去「探险」发现 收藏菜谱！</div>`;
+      $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「菜品实验」做菜，或去「探险」发现 收藏菜谱！</div>` + `<button class="craft-btn" id="btnFirstDish" style="width:100%;margin-top:12px;">${_t('去做一道菜')}</button>`;
+      $('btnFirstDish').onclick = () => showPage('menu', 'lab');
       wireAutoClose();
       return;
     }
@@ -6289,6 +6302,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
       startCapture({ ...target, stage: 'advStage', leave, finish(won, pace, taps = 0) {
         leave();
+        if (target.boss && !target.practice) noteGuide('boss');
         if (won && target.battle && !target.practice) advanceDailyQuest('win_fight', 1);          // catching something on the map is no fight
         done(won, pace, target.battle?.fired || [], taps);
       } });
@@ -6428,6 +6442,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const p = state.farm[i], plan = D.growPlan(id), needs = growNeeds(id, times, robot);
     if (needs.block) return needs.block;
     payNeeds(id, needs);
+    if (!robot) noteGuide('plant');
     const ms = growMs(plan) * times;
     state.farm[i] = { id, end: at + ms, n: plan.count * times, ms };
     if (p?.auto && robotGrows(id)) Object.assign(state.farm[i], { auto: true, own: robot ? p.own : id });
@@ -6436,6 +6451,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function harvestPlot(i) {
     const p = state.farm[i], n = batchCount(p);
     deliver(p.id, n);
+    noteGuide('harvest');
     state.farm[i] = { id: p.id, end: 0, ...(p.auto ? { auto: true, own: p.own } : {}) };
     return n;
   }
@@ -7838,6 +7854,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },
     get window() { return openWindow; },
+    get page() { return pageOf[openWindow] || ''; },
+    get visiting() { return !!visitScene; },
+    canLearn: () => adventure.todo().learn.length > 0,
+    get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     account: () => localAccount,
     openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,

@@ -117,7 +117,9 @@
   // The full list, for the tutorial tab in Settings.
   function list(root) {
     root.innerHTML = `<div class="help-intro">${_t('全部功能介绍。点一项查看说明和截图；游戏里各处的「？」也会打开对应的说明。')}</div>
+      ${window.RIFT_GUIDE?.left ? `<button class="craft-btn" id="btnGuideOn" style="width:100%;margin-bottom:10px;">${_t('打开新手指引')}</button>` : ''}
       <div class="help-grid">${TOPICS.map(t => `<button class="help-card" data-topic="${t.id}"><img src="${pic(t.id)}" alt="" loading="lazy" onerror="this.hidden=true"><b>${t.ico} ${t.title}</b></button>`).join('')}</div>`;
+    if ($('btnGuideOn')) $('btnGuideOn').onclick = () => { $('accountModal').classList.remove('open'); window.RIFT_GUIDE.resume(); };
     root.querySelectorAll('[data-topic]').forEach(b => { b.onclick = () => open(b.dataset.topic); });
   }
 

@@ -316,6 +316,9 @@
       <div class="build-body" id="buildBody"></div>
     </section>
 
+    <!-- First steps of a new player (guide.js): what to do now. In the flow above the dock, so it covers nothing. -->
+    <button class="guide-bar" id="guideBar" hidden></button>
+
     <!-- Bottom dock: the lowest row picks the scene, the row above holds the keys of that scene. Outside the stage, so an open window never covers them. -->
     <footer class="bottom-dock" id="bottomDock">
       <div class="sub-row" id="restBar">
@@ -417,6 +420,18 @@
       </div>
     </div>
 
+    <!-- One of the first steps: why, how, reward -->
+    <div class="merchant-modal" id="guideModal">
+      <div class="merchant-sheet guide-sheet" role="dialog" aria-labelledby="guideTitle">
+        <small id="guideStep"></small>
+        <h2 id="guideTitle"></h2>
+        <div class="merchant-scroll" id="guideBody"></div>
+        <button class="craft-btn" id="guideGo"></button>
+        <button class="text-key" id="guideSkip"></button>
+      </div>
+    </div>
+    <div class="guide-ring" id="guideRing" aria-hidden="true" hidden><b>👆</b></div>
+
     <!-- Feature guide: opened by the "?" keys and the tutorial tab -->
     <div class="merchant-modal" id="helpModal">
       <div class="merchant-sheet help-sheet">
@@ -479,5 +494,6 @@
   <script src="./app.js?v=13.51"></script>
   <script src="./social.js?v=13.51"></script>
   <script src="./help.js?v=13.51"></script>
+  <script src="./guide.js?v=13.51"></script>
 </body>
 </html>
