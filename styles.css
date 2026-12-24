@@ -507,14 +507,12 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .craft-btn:disabled { background: rgba(255,255,255,0.1); color: var(--muted); cursor: not-allowed; }
 .craft-btn.built { background: rgba(114,207,130,0.24); color: #bdf2c5; }
 
-/* Colored Star Badges (Orange Tangerine & Green Skulls) */
-.star-edible {
-  display: inline-flex; align-items: center; gap: 3px; color: var(--edible-orange); font-weight: 800; font-size: 14px;
-}
-.star-dark {
-  display: inline-flex; align-items: center; gap: 3px; color: var(--dark-green); font-weight: 800; font-size: 14px;
-}
-.skull-svg { width: 15px; height: 15px; vertical-align: -2px; }
+/* The two ratings of a dish: oranges over skulls in the top right corner of its card, the lit ones count */
+.star-corner { float: right; display: grid; gap: 3px; margin: 0 0 4px 10px; padding: 5px 7px; border-radius: 9px; background: #34282a; font-style: normal; }
+.star-corner > i { display: flex; gap: 2px; font-style: normal; }
+.star-corner i > i { width: 15px; height: 15px; font: normal 13px/15px sans-serif; text-align: center; }
+.star-corner .off { filter: grayscale(1); opacity: .32; }
+.skull-svg { display: block; width: 15px; height: 15px; }
 
 /* Restaurant Seats */
 .seat-grid { display: flex; flex-direction: column; gap: 8px; }
@@ -2610,7 +2608,7 @@ span.rarity {
 #restMenuPane .card-row.ur { border-color:#eabc65; }
 #restMenuPane .rec-info:has(.price-strip) { display:flex; flex-direction:column; gap:3px; }
 #restMenuPane .rec-title { font-size:17px; overflow-wrap:anywhere; }
-#restMenuPane .rec-title span { display:block; font-weight:500; margin-top:3px; }
+#restMenuPane .rec-title span { display:block; font-weight:500; margin-top:3px; white-space:normal; }
 #restMenuPane .price-strip { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:9px 0; margin-top:5px; border-block:1px dashed #88715b; }
 #restMenuPane .price-strip .pill-btn { padding-inline:8px; min-height:40px; }
 #restMenuPane .price-input { flex:1; min-width:64px; width:65px; height:40px; font-size:18px; padding:4px; background:#1b181f; border-color:#db9b4e; color:#ffcf79; }

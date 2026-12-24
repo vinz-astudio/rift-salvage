@@ -965,13 +965,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Colored Star Badges (Orange Tangerines & Green Skulls) ----
   const SKULL_SVG = `<svg class="skull-svg" viewBox="0 0 24 24" fill="#3ee864" aria-hidden="true"><path d="M12 2C7.03 2 3 5.8 3 10.5c0 2.77 1.4 5.23 3.57 6.76V20c0 1.1.9 2 2 2h6.86c1.1 0 2-.9 2-2v-2.74C19.6 15.73 21 13.27 21 10.5 21 5.8 16.97 2 12 2zm-3.2 10.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm6.4 0a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm-4.2 5.5v-2h2v2h-2z"/></svg>`;
-  function renderEdibleStars(n) {
-    if (n <= 0) return _t`<span class="star-edible">不可食 (0/5)</span>`;
-    return `<span class="star-edible">${'🍊'.repeat(n)} (${n}/5)</span>`;
-  }
-  function renderDarkStars(n) {
-    if (n <= 0) return _t`<span class="star-dark">无暗黑 (0/5)</span>`;
-    return `<span class="star-dark">${SKULL_SVG.repeat(n)} (${n}/5)</span>`;
+  // The two ratings of a dish for the top right corner of its card: five oranges over five skulls, lit up to the rating.
+  function starCorner(dish) {
+    const row = (kind, icon, n) => `<i class="${kind}">${Array.from({ length: 5 }, (_, k) => `<i${k < n ? '' : ' class="off"'}>${icon}</i>`).join('')}</i>`;
+    const good = dish.edibleStars || 0, dark = dish.darkStars || 0;
+    return `<i class="star-corner" role="img" aria-label="${_t`可食星级 ${good}/5，暗黑星级 ${dark}/5`}">${row('edible', '🍊', good)}${row('dark', SKULL_SVG, dark)}</i>`;
   }
 
   // ---- Pure AR Camera & Mathematical Explore ----
@@ -3966,10 +3964,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const row = (k, v) => `<div><b>${k}</b>${v}</div>`;
     root.innerHTML = `
       <div class="lab-box lab-score">
-        <div class="sub-head" style="margin-top:0;">🍽️ ${dish.name}</div>
+        <div class="sub-head" style="margin-top:0;">${starCorner(dish)}🍽️ ${dish.name}</div>
         <div class="lab-rows">
-          ${row(_t('可食星级：'), renderEdibleStars(dish.edibleStars))}
-          ${row(_t('暗黑星级：'), renderDarkStars(dish.darkStars))}
           ${row(_t('味道和口感：'), _t`合适 ${fit.good} 处，不合 ${fit.bad} 处`)}
           ${fit.secret ? row('✨', _t`其中 ${fit.secret} 处合适是图鉴没写的`) : ''}
           ${row(_t('卖价：'), `${priceOf(dish)} ${COIN}`)}
@@ -5237,14 +5233,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return _t`
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
-                <div class="rec-title">${d.isUR ? D.rarity(d.tier) + ' ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
+                <div class="rec-title">${starCorner(d) + (d.isUR ? D.rarity(d.tier) + ' ' : '')}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
                 ${missing.length ? _t`<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join(_t('；'))}</div>` :
                   `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || _t('备料')).join(' → ')}</div>`}
-                <details class="dish-stock" data-stock-id="${d.id}" ${expanded.has(String(d.id)) ? 'open' : ''}><summary>${hasMat ? _t('食材与星级') : _t('缺料 · 食材与星级')}</summary>
-                <div style="display:flex;gap:10px;margin:4px 0;flex-wrap:wrap;">
-                  ${renderEdibleStars(d.edibleStars)}
-                  ${renderDarkStars(d.darkStars)}
-                </div>
+                <details class="dish-stock" data-stock-id="${d.id}" ${expanded.has(String(d.id)) ? 'open' : ''}><summary>${hasMat ? _t('食材') : _t('缺料 · 食材')}</summary>
                 <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div></details>
                 ${limit < dishMax ? _t`<div style="font-size:12px;color:var(--amber);margin-top:3px;"><i class="coin rep"></i>名声不足，现在最高卖 ${limit}。名声提升后最高可卖 ${dishMax}</div>` : ''}
                 <div class="price-strip">
