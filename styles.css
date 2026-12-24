@@ -477,7 +477,9 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 /* Goods: furniture, blueprints and supplies have a dashed edge, so they read apart from materials. */
 .bag-item.goods i { border-style: dashed; }
 .item-pic { display:block; flex:none; background:url('./art/pack.webp') 0 0 no-repeat; pointer-events:none; }
-.item-art { display:inline-grid; place-items:center; width:1em; height:1em; vertical-align:-.12em; pointer-events:none; } .bag-ico .turned { display:block; transform:rotate(90deg); }
+.item-art { display:inline-grid; place-items:center; width:1em; height:1em; margin-right:.12em; font-size:1.55em; line-height:1; vertical-align:-.28em; pointer-events:none; }
+.rec-ico .item-art, .vault-ico .item-art, .loot-row .ico .item-art { font-size:38px; margin:0; vertical-align:middle; } .rec-ico:has(.item-art) { width:40px; }
+.bears .item-art, .puff .item-art, .ring-center .item-art { font-size:1em; margin:0; } .bag-ico .turned { display:block; transform:rotate(90deg); }
 .cap-guard { margin-left: 6px; font-size: 18px; color: #d8f2ff; }
 .field-row .rec-ico { font-size: 26px; }
 .field-needs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
@@ -2014,7 +2016,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 #farmActions .farm-tabs button { flex:1 1 auto; min-width:0; width:auto; padding:4px 1px; font-size:12px; white-space:nowrap; font-weight:800; color:#60371d; background:#f6cc8f; border:2px solid #5c392b; border-radius:10px; }
 #farmActions .farm-tabs button.on { color:#fff6d5; background:#5a3728; }
 .farm-parts { display:flex; flex-wrap:wrap; gap:6px; }
-.farm-parts span { padding:4px 8px; font-size:13px; font-weight:800; background:#fff5d8; border:2px solid #23604c; border-radius:10px; }
+.farm-parts span:not(.item-art):not(.item-pic) { padding:4px 8px; font-size:13px; font-weight:800; background:#fff5d8; border:2px solid #23604c; border-radius:10px; }
 .farm-parts .short { border-color:#b3452f; color:#9a3322; }
 #farmActions .farm-parts .key-wrap { width:auto; max-width:100%; }
 #farmActions .farm-parts button { width:auto; max-width:100%; padding:4px 10px; font-size:13px; font-weight:800; color:#fff6d5; background:#23604c; border:2px solid #23604c; border-radius:10px; }

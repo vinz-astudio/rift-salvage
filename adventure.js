@@ -1318,7 +1318,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       return out;
     }
-    const partsText = parts => Object.entries(parts).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、'));
+    const partsText = (parts, ico = d => d.ico) => Object.entries(parts).map(([id, n]) => ico(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、'));
     // Takes apart spare pieces only ([[id, count]]); worn ones have to come off first. Returns the parts, or null.
     function salvageGear(list) {
       if (busyNow()) return null;
@@ -1427,7 +1427,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeName = D.EQUIP_SLOTS.find(sl => sl.id === gearPick).name;
       const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]);
         return `<button class="gear-tile ${sl.id === gearPick ? 'pick' : ''}" style="--gc:${it ? tierColor(it) : '#5a4a42'}" data-place="${sl.id}"><span>${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
-      const salvageNote = id => `<div class="rec-desc">${_t`拆解得 ${partsText(salvageParts(id))}`}</div>`;
+      const salvageNote = id => `<div class="rec-desc">${_t`拆解得 ${partsText(salvageParts(id), api.itemIco || undefined)}`}</div>`;
       const ownedKeys = id => `<div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button></div>`;
       const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0);
       const equippedUids = new Set(Object.values(a.equip || {}));
@@ -1438,7 +1438,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const staticHtml = owned.map(id => { const it = D.EQUIP_ITEMS[id], sl = D.EQUIP_SLOTS.find(q => q.id === it.slot);
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div>${salvageNote(id)}</div>${ownedKeys(id)}</div>`; }).join('');
       const ownedHtml = (rolledHtml + staticHtml) || `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`;
-      const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
+      const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id] ? (api.itemIco?.(D.ITEMS[id]) || '') + D.ITEMS[id].name : id) + '×' + n).join(_t('、'));
         return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name}</div><div class="rec-desc">${statLine(it)}<br>${it.desc}<br>🪙${it.craftCost.gold} · ${mats}</div></div><button class="pill-btn" data-craft="${it.id}" ${ok ? '' : 'disabled'}>${_t('制作')}</button></div>`; }).join('');
       // The picked place: what is worn there, and what else could be.
       const pickHtml = () => {

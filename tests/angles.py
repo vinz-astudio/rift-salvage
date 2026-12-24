@@ -21,7 +21,7 @@ target = np.degrees(np.arctan2(25,50))
 checks = {
     'trophies-left': (1, {0}),
     'asym-left': (4, {0,4,5,7,8,9,10}),
-    'details': (4, set(range(32)) - {18,19,22,23}),
+    'details': (4, set(range(32)) - {18,19,22,23} | {33,34,35,36,37,38,39,48,49,52,53,54,55}),
     'furn': (5, {0,1,2,3}),
     'outdoor': (4, {0,1,8,9,12,13}),
 }

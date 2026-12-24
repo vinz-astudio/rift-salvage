@@ -113,7 +113,7 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
 { const g = boot(), s = g.state, get = g.get; g.mode('farm'); const dish = (id, name, materials) => ({ id, name, steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials });
   s.dishes = [dish(1, '甲', { rotten_beef: 1, pure_wagyu: 1 }), dish(2, '乙', { rotten_beef: 1, monster_loin: 1 }), dish(3, '丙', { neon_eel: 1 })]; s.menu = { 1: { active: true, price: 9 }, 2: { active: true, price: 9 } }; s.vault = {};
   s.farmOrder = { need: { pure_wagyu: 2, rotten_beef: 9, monster_loin: 5, neon_eel: 30, blue_corn: 40 }, got: { blue_corn: 40 } };
-  g.rest(); const rows = () => [...get('farmActions').innerHTML.matchAll(/🍳 ([^<]+)<|order-row[^>]*><b>\S+ ([^<]+)</g)].map(m => m[1] || m[2]), n = id => it(id).name;
+  g.rest(); const rows = () => [...get('farmActions').innerHTML.matchAll(/🍳 ([^<]+)<|order-row[^>]*><b>(?:<span.*?<\/span><\/span>|\S+) ([^<]+)</g)].map(m => m[1] || m[2]), n = id => it(id).name;
   assert.deepEqual(rows(), ['neon_eel', 'rotten_beef', 'monster_loin', 'pure_wagyu', 'blue_corn'].map(n));
   get('orderSort-tier').onclick(); assert.deepEqual(rows(), ['pure_wagyu', 'monster_loin', 'neon_eel', 'rotten_beef', 'blue_corn'].map(n), 'what has arrived stays last');
   get('orderSort-dish').onclick(); assert.deepEqual(rows(), ['乙', n('rotten_beef'), n('monster_loin'), '甲', n('rotten_beef'), n('pure_wagyu'), '已不在菜单上', n('neon_eel'), n('blue_corn')]);

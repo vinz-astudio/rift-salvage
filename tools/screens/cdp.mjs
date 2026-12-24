@@ -4,7 +4,7 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 let portSeq = 9400 + Math.floor(Math.random() * 300);
 export async function open({ out, lang = 'en', width = 390, height = 844, url = 'http://127.0.0.1:8765/', fresh = true, ios = false, args = [] }) {
   const port = portSeq++; fs.mkdirSync(out, { recursive: true });
-  const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/prof-' + lang + '-' + port, '--mute-audio', '--no-first-run', '--hide-scrollbars', ...args, 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [...(process.env.CHROME ? ['--no-sandbox'] : []), '--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/prof-' + lang + '-' + port, '--mute-audio', '--no-first-run', '--hide-scrollbars', ...args, 'about:blank'], { stdio: 'ignore' });
   let ws, id = 0; const waits = new Map(); const logs = [], handlers = [];
   const send = (method, params = {}, sessionId) => { const n = ++id; ws.send(JSON.stringify({ id: n, method, params, sessionId })); return new Promise(r => waits.set(n, r)); };
   let ver; for (let i = 0; i < 100; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch { await sleep(200); } }
