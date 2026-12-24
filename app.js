@@ -905,7 +905,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (away) return;
     state.events.unshift(txt);
     if (state.events.length > 4) state.events.length = 4;
-    if ($('liveTicker')) $('liveTicker').textContent = txt;
+    if ($('liveTicker') && !window.RIFT_GAME?.visiting) $('liveTicker').textContent = txt;      // on a visit the line belongs to the other diner
   }
   function markDiscoveredItem(id) {
     if (id && D.ITEMS[id] && !state.discoveredItems.includes(id)) state.discoveredItems.push(id);
@@ -7974,8 +7974,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   if ($('bossLookModal')) $('bossLookModal').onclick = e => { if (e.target === $('bossLookModal')) $('closeBossLook').click(); };
 
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
-  let visitScene = null;
-  const homeOnly = fn => (...a) => visitScene ? undefined : fn(...a);
+  let visitScene = null, lineAtHome = '';
+  // What the view reports goes to the diner it shows.
+  const byDiner = (k, fn) => (...a) => visitScene ? visitScene.on?.[k]?.(...a) : fn(...a);
   function reportPlacement() {
     const n = state.placementNotice;
     if (!n) return;
@@ -8019,7 +8020,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
         touchTable, escortDone,
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
-      }).map(([k, fn]) => [k, homeOnly(fn)])));
+      }).map(([k, fn]) => [k, byDiner(k, fn)])));
     }
   }
   $('btnEnterGame').onclick = () => {
@@ -8173,6 +8174,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {
+      if (scene && !visitScene) lineAtHome = $('liveTicker').textContent;
+      if (visitScene && !scene) $('liveTicker').textContent = state.events[0] || lineAtHome;
       visitScene = scene || null;
       $('app').classList.toggle('visiting', !!visitScene);
       if (visitScene) startRestaurantView();
