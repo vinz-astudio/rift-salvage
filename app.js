@@ -1,5 +1,5 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
-// Wasteland Rift Bistro v7
+// Badlands Bistro v7
 (function () {
   const D = window.RIFT_DATA;
   // Non-enumerable variants survive reload without entering ordinary loot pools.
@@ -7401,7 +7401,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // On iPhone the installed app cannot download a file, so the share sheet offers "Save to Files".
   async function saveFile(content) {
-    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2), name = `rift-bistro-save-${new Date().toISOString().slice(0, 10)}.json`;
+    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2), name = `badlands-bistro-save-${new Date().toISOString().slice(0, 10)}.json`;
     if (isIOS && navigator.canShare) {
       const file = new File([text], name, { type: 'application/json' });
       if (navigator.canShare({ files: [file] })) {

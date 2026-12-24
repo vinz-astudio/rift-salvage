@@ -87,7 +87,7 @@ const el = id => elements[id] ??= new Proxy({
 const store = { rift_lang_v1: 'en' };
 const ctx = vm.createContext({
   navigator: { userAgent: '', language: 'en-US' }, location: { reload: noop, search: '' }, screen: { height: 800 }, innerHeight: 800, innerWidth: 400,
-  document: { getElementById: el, createElement: el, querySelectorAll: () => [], querySelector: () => null, addEventListener: noop, activeElement: null, documentElement: el('html'), body: el('body'), title: '废土次元餐厅 · PWA', hidden: false },
+  document: { getElementById: el, createElement: el, querySelectorAll: () => [], querySelector: () => null, addEventListener: noop, activeElement: null, documentElement: el('html'), body: el('body'), title: '废土餐厅 · PWA', hidden: false },
   localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: noop },
   setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop,
   performance, console, matchMedia: () => ({ matches: false, addEventListener: noop }), getComputedStyle: () => ({ getPropertyValue: () => '' }), Event: class {}
