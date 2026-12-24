@@ -760,6 +760,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     emp_trap: { id: 'emp_trap', name: _t('电磁减速弹'), ico: '⚡', goldCost: 95, craftCost: { junk: 2, sea: 1 }, desc: _t('巡航时备好：下次遇袭，敌人头 5 秒环速 -30%，受伤 +30%') },
     smoke_warp: { id: 'smoke_warp', name: _t('次元烟雾弹'), ico: '💨', goldCost: 80, craftCost: { junk: 1, plant: 2 }, desc: _t('遇袭时使用：不用迎战，安全撤离，什么都不损失') }
   };
+  // Pictures of skills, gear, quick items, triggers and stats: art/kit.webp, 8 in a row, in this order.
+  const KIT = ('torch hands iron_plate boil_pot mortar smoker freezer fry_drum microwave quantum overcharge vamp_feast counter_parry fever_beat armor_break combo_lock '
+    + 'oven kiln solar jar steamer last_bite cryo sousvide centrifuge dark_dish prep feast heat cold oil shock '
+    + 'scrap_helm rad_goggles pot_vest plate_coat patch_pants rivet_greaves rubber_boots spring_boots work_gloves wire_fists lid_shield mirror_buckler iron_shovel pipe_wrench arc_cutter lucky_nail '
+    + 'battery_charm radio_ring glass_eye bot_mouse scav_drone medkit stim emp_trap smoke_warp s_dmg s_arc s_crit s_guard s_lives s_combo s_pet '
+    + 't_combo3 t_combo5 t_sharp2 t_sharp3 t_alt3 t_crit2 t_charge100 t_side4 t_react1 t_miss1 t_low3 t_start1 s_multi point hanger lock').split(' ');
+  // As wide and high as the font size of its place; '' for a thing without a picture.
+  const kitPic = id => { const i = KIT.indexOf(id); return i < 0 ? '' : `<span class="kit" aria-hidden="true" style="--x:${i % 8};--y:${i >> 3}"></span>`; };
   const EQUIP_PREFIXES = {
     1: [_t('改装'), _t('加固')],
     2: [_t('精工'), _t('高频')],
@@ -1166,7 +1174,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, rollRandomEquip, calcEquipStats,
+    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, KIT, kitPic, rollRandomEquip, calcEquipStats,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish

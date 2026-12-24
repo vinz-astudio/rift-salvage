@@ -795,7 +795,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                 const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
                 const tName = D.TIERS[eq.tier]?.name || '';
                 const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
-                return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
+                return `<div class="gear-drop-box" style="--gc:${tCol}"><b><span class="gear-drop-pic">${D.kitPic(eq.baseId || eq.id) || eq.ico}</span> ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
               }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
             } else {
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉落装备，SS 必掉两件高阶装备，SSS 必掉三件')}</small></div>`;
@@ -1233,60 +1233,84 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (i < 0) return false;
       skillPresets().splice(i, 1); api.save(); return true;
     }
+    // ---- the pages of skills and gear. Pictures come from art/kit.webp (D.kitPic); a thing without one keeps its sign.
+    const pic = (id, sign = '') => D.kitPic(id) || `<span class="kit-sign" aria-hidden="true">${sign}</span>`;
+    const skillPic = id => pic(id, skillIco(id)), gearPic = it => pic(it.baseId || it.id, it.ico);
+    const times2 = n => '×' + Number(n.toFixed(2));
+    const statText = (k, n) => Number.isInteger(n) && !['arc', 'crit', 'comboDmg', 'multi'].includes(k) ? String(n) : Math.round(n * 100) + '%';
+    const STAT_PIC = { dmg: 's_dmg', arc: 's_arc', crit: 's_crit', guard: 's_guard', lives: 's_lives', comboDmg: 's_combo', petDmg: 's_pet', multi: 's_multi' };
+    const STAT_SIGN = { dmg: '⚔️', arc: '🎯', crit: '💥', guard: '🛡️', lives: '❤️', comboDmg: '🔥', petDmg: '🐾', multi: '🎴' };
+    const statTiles = stats => `<div class="stat-tiles">${Object.entries(STAT_NAMES).map(([k, name]) => `<div class="stat-tile ${stats[k] ? '' : 'none'}">${pic(STAT_PIC[k], STAT_SIGN[k])}<b>${stats[k] ? '+' + statText(k, stats[k]) : '0'}</b><small>${name}</small></div>`).join('')}</div>`;
+    const statChips = it => `<div class="stat-chips">${Object.keys(STAT_NAMES).filter(k => it[k]).map(k => `<span>${pic(STAT_PIC[k], STAT_SIGN[k])}${STAT_NAMES[k]} +${statText(k, it[k])}</span>`).join('')}</div>`;
+    // What changes when a piece goes on, better and worse apart.
+    const diffChips = id => { const list = Object.entries(gearDiff(id)); return `<div class="stat-chips diff">${list.map(([k, n]) => `<span class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '▲' : '▼'} ${STAT_NAMES[k]} ${n > 0 ? '+' : '−'}${statText(k, Math.abs(n))}</span>`).join('') || `<span>${_t('和身上的一样')}</span>`}</div>`; };
+    // Saved sets, for skills and for gear: a number each, one more tile to save what is on now.
+    const setsHtml = ({ title, sets, attr, saveId, saveOff, full, drop }) => `<div class="sets"><div class="sets-head"><h3 class="trip-head">${title}</h3>${drop}</div>
+      <div class="sets-row">${sets.map(p => `<button class="set-tile ${p.now ? 'on' : ''}" ${attr}="${p.no}" aria-label="${_t`预设 ${p.no}`}" aria-pressed="${p.now}" ${p.off || ''}><b>${p.no}</b><small>${p.count}</small></button>`).join('')}<button class="set-tile save" id="${saveId}" ${saveOff ? 'disabled' : ''}>${full ? _t`预设已满 ${PRESETS} 个` : _t('＋ 记录')}</button></div></div>`;
+    const levelHead = lv => `<div class="war-head"><div class="war-lv"><small>${_t('战斗')}</small><b>Lv.${lv.lv}</b></div>
+      <div class="war-xp"><div><span>${_t('战斗经验')}</span><span>${lv.cur}/${lv.need}</span></div><div class="xp-bar-track"><div class="xp-bar-fill" style="width:${Math.min(100, Math.round(lv.cur * 100 / lv.need))}%"></div></div><small>${_t`每升 1 级得 ${TREE_RULES.levelPoints} 技能点`}</small></div>
+      <div class="war-pts">${pic('point', '⭐')}<b>${pointsLeft(adv())}</b><small>${_t('技能点')}</small></div></div>`;
     function skillPresetHtml() {
       const list = skillPresets(), now = skillPresetNow(), full = list.length >= PRESETS, off = canSwitch() ? '' : 'disabled';
       const count = p => { const all = skillCount(p.skills), can = skillCount(usable(p.skills)); return can < all ? _t`${can}/${all} 招` : _t`${all} 招`; };
-      return `<h3 class="trip-head">${_t('技能预设')}</h3><div class="preset-row">${list.map(p => `<button class="pill-btn ${p === now ? 'amber' : ''}" data-skillset="${p.no}" aria-pressed="${p === now}" ${off}>${_t`预设 ${p.no}`}<small>${count(p)}</small></button>`).join('')}</div>
-        <div class="preset-keys"><button class="pill-btn" id="btnSaveSkills" ${off || now || full || !carried().length ? 'disabled' : ''}>${full && !now ? _t`预设已满 ${PRESETS} 个` : _t('记录当前技能')}</button>${now ? `<button class="pill-btn danger" id="btnDropSkills">${_t`删除预设 ${now.no}`}</button>` : ''}</div>`;
+      return setsHtml({ title: _t('技能预设'), attr: 'data-skillset', saveId: 'btnSaveSkills', full: full && !now, saveOff: off || now || full || !carried().length,
+        sets: list.map(p => ({ no: p.no, now: p === now, count: count(p), off })), drop: now ? `<button class="text-key danger" id="btnDropSkills">${_t`删除预设 ${now.no}`}</button>` : '' });
     }
     const skillIco = u => D.UTENSILS.find(n => n.id === u)?.ico || SKILLS[u]?.ico || '⚡';
-    let slotPick = -1;                                                       // the slot whose skill list is open
+    let slotPick = -1, trigPick = -1;                                        // the slot whose skill list, or trigger list, is open
+    const slotShow = {};                                                     // per slot, the skill whose numbers are shown
     const pct = n => (n >= 10 || n === Math.round(n) ? Math.round(n) : n.toFixed(1)) + '%';
+    const trigSign = { combo3: '👊', combo5: '👊', sharp2: '🎯', sharp3: '🎯', alt3: '↔️', crit2: '💥', charge100: '🔋', side4: '🧭', react1: '⚗️', miss1: '💔', low3: '🩹', start1: '🔔' };
+    const rate = v => v.every ? _t`平均按 ${v.every} 次发动 1 次` : '';
+    // The numbers behind a skill in its slot: level, trigger and attack multiply its base.
+    function skillFacts(i, id, share, off) {
+      const x = skillInfo(id, adv().skills[i].on);
+      return `<div class="slot-facts"><div class="slot-facts-head"><b>${SKILLS[id].name} Lv.${rankOf(id)}</b><button class="text-key" data-put="${i}:${id}" ${off}>${_t('取下')}</button></div>
+        <p>${tasteOf(id) ? tasteOf(id) + ' · ' : ''}${x.text}</p>
+        <div class="slot-mults"><span>${_t('技能等级')}<b>${times2(x.rank)}</b></span><span class="key">${_t('触发倍率')}<b>${times2(x.trigger)}</b></span><span>${_t('攻击力')}<b>${times2(x.attack)}</b></span></div>
+        <small>${_t`触发时有 ${share} 机会抽到它`}</small></div>`;
+    }
     function skillRows() {
-      const off = canSwitch() ? '' : 'disabled', open = slots(), known = Object.keys(SKILLS).filter(owns), at = id => adv().skills.findIndex((k, j) => j < open && k.ids.includes(id));
+      const off = canSwitch() ? '' : 'disabled', open = slots(), known = Object.keys(TREE).filter(owns), at = id => adv().skills.findIndex((k, j) => j < open && k.ids.includes(id));
       return adv().skills.map((k, i) => {
-        const head = `<b class="slot-no">${_t`第 ${i + 1} 格`}</b>`;
-        if (i >= open) return `<div class="card-row skill-slot locked" id="slot-${i}">${head}<span>🔒 ${_t`战斗 Lv.${1 + i * SLOT_RULES.levels} 开放`}</span></div>`;
-        const ids = k.ids.filter(owns), on = TRIGGERS[k.on], m = might();
-        const rows = ids.map(id => `<div class="slot-skill"><span>${skillIco(id)}</span><div><b>${SKILLS[id].name} Lv.${rankOf(id)}<small>${pct(100 / ids.length)}</small></b><div class="rec-desc">${tasteOf(id) ? tasteOf(id) + ' · ' : ''}${SKILLS[id].text(on.power * rankPower(rankOf(id)), m)}</div></div><button class="pill-btn" data-put="${i}:${id}" aria-label="${_t('拿出来')}" ${off}>✕</button></div>`).join('');
-        const list = slotPick !== i ? '' : `<div class="slot-list">${known.map(id => { const w = at(id); return `<button class="slot-chip ${w === i ? 'on' : ''}" data-put="${i}:${id}" ${off}>${skillIco(id)} ${SKILLS[id].name}${w >= 0 && w !== i ? `<small>${_t`第 ${w + 1} 格`}</small>` : ''}</button>`; }).join('')}</div>`;
-        return `<div class="card-row skill-slot" id="slot-${i}"><div class="rec-info">
-          <label>${head}<select data-trigger="${i}" aria-label="${_t('触发')}" ${off}>${Object.entries(TRIGGERS).map(([t, v]) => `<option value="${t}" ${t === k.on ? 'selected' : ''}>${v.name} · ×${v.power}</option>`).join('')}</select></label>
-          ${rows || `<p class="exp-note">${_t('这一格还没有技能。')}</p>`}
-          <button class="pill-btn slot-add ${slotPick === i ? '' : 'amber'}" data-slotpick="${i}">${slotPick === i ? _t('选好了') : _t('选技能')}</button>${list}</div></div>`;
+        if (i >= open) return `<div class="skill-slot locked" id="slot-${i}">${pic('lock', '🔒')}<div><b class="slot-no">${_t`第 ${i + 1} 格`}</b><span>${_t`战斗 Lv.${1 + i * SLOT_RULES.levels} 开放`}</span></div></div>`;
+        const ids = k.ids.filter(owns), on = TRIGGERS[k.on], share = pct(100 / ids.length), show = ids.includes(slotShow[i]) ? slotShow[i] : ids[0];
+        const triggers = trigPick !== i ? '' : `<div class="trig-list" role="listbox" aria-label="${_t('触发')}">${Object.entries(TRIGGERS).sort((p, q) => p[1].power - q[1].power).map(([t, v]) => `<button class="trig ${t === k.on ? 'on' : ''}" role="option" aria-selected="${t === k.on}" data-on="${i}:${t}" ${off}>${pic('t_' + t, trigSign[t])}<span><b>${v.name}</b><small>${rate(v)}</small></span><em class="mult">${times2(v.power)}</em></button>`).join('')}</div>`;
+        const tiles = ids.map(id => `<button class="slot-tile ${id === show && slotPick !== i ? 'pick' : ''}" data-show="${i}:${id}" aria-pressed="${id === show}">${skillPic(id)}<b>${SKILLS[id].name}</b></button>`).join('');
+        const list = slotPick !== i ? '' : `<div class="slot-list">${known.map(id => { const w = at(id); return `<button class="slot-tile ${w === i ? 'on' : ''}" data-put="${i}:${id}" aria-pressed="${w === i}" ${off}>${skillPic(id)}<b>${SKILLS[id].name}</b>${w >= 0 ? `<small>${w === i ? '✓' : _t`第 ${w + 1} 格`}</small>` : ''}</button>`; }).join('')}</div>`;
+        return `<div class="skill-slot" id="slot-${i}">
+          <button class="slot-trigger" data-trigger="${i}" aria-expanded="${trigPick === i}" ${off}>${pic('t_' + k.on, trigSign[k.on])}<span><small class="slot-no">${_t`第 ${i + 1} 格`}</small><b>${on.name}</b><small>${rate(on)}</small></span><em class="mult"><small>${_t('倍率')}</small>${times2(on.power)}</em><i class="fold">▾</i></button>${triggers}
+          <div class="slot-body">${slotPick === i ? list : tiles ? `<div class="slot-tiles">${tiles}</div>${skillFacts(i, show, share, off)}` : `<p class="exp-note">${_t('这一格还没有技能。')}</p>`}
+          <button class="pill-btn slot-add ${slotPick === i || !ids.length ? 'amber' : ''}" data-slotpick="${i}">${slotPick === i ? _t('选好了') : ids.length ? _t('增减技能') : _t('选技能')}</button></div></div>`;
       }).join('');
     }
     const tasteOf = id => { const el = SKILLS[id].el; return typeof el === 'function' ? _t('🎲 随机属性') : el ? _t`${ELEMENTS[el].ico} 留下「${ELEMENTS[el].name}」` : ''; };
-    const reactName = key => key.split('+').map(el => ELEMENTS[el].ico + ELEMENTS[el].name).join(' + ');
+    const tasteTag = el => `<i class="taste taste-${typeof el === 'function' ? 'any' : el}">${typeof el === 'function' ? '🎲' : pic(el, ELEMENTS[el].ico)}</i>`;
     // Every reaction, with the ones the carried skills can set off marked.
     function reactHtml() {
       const els = carried().map(id => SKILLS[id].el), any = els.filter(el => typeof el === 'function').length, has = new Set(els.filter(el => typeof el === 'string'));
       const ready = key => key.split('+').filter(el => !has.has(el)).length <= any;
       return `<h3 class="trip-head">${_t('属性反应')}</h3><p class="exp-note">${_t('带属性的技能会在敌人身上留下属性。再打上另一种属性，两种一起用掉，引发反应。亮起的是现在这套技能能引发的。')}</p>
-        <div class="react-list">${Object.entries(REACTIONS).map(([key, r]) => `<div class="react-row ${ready(key) ? 'on' : ''}"><b>${r.name}</b><small>${reactName(key)}</small><span>${r.text(might())}</span></div>`).join('')}</div>`;
+        <div class="react-list">${Object.entries(REACTIONS).map(([key, r]) => `<div class="react-row ${ready(key) ? 'on' : ''}"><div class="react-mix">${key.split('+').map(el => `<span>${tasteTag(el)}<small>${ELEMENTS[el].name}</small></span>`).join('<em>+</em>')}</div><b>${r.name}</b><p>${r.text(might())}</p></div>`).join('')}</div>`;
     }
     let treePick = 'torch';
     function treeHtml() {
-      const a = adv(), tool = u => D.UTENSILS.find(n => n.id === u), ico = u => tool(u)?.ico || SKILLS[u]?.ico || '⚡', pts = pointsLeft(a), id = treePick, n = TREE[id];
+      const a = adv(), id = treePick, n = TREE[id];
+      const pips = r => `<span class="tree-pips" aria-label="Lv.${r}">${Array.from({ length: TREE_RULES.maxRank }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</span>`;
       const node = id => {
-        const r = rankOf(id), look = r ? 'learned' : blocked(id) ? 'locked' : 'open', el = SKILLS[id].el;
-        const from = TREE[id].from, line = from ? ` has-from ${rankOf(from) ? 'linked' : ''}` : '';   // the line up to the skill above it
-        const place = `grid-row:${TREE[id].row};grid-column:${TREE[id].row === 1 ? '1 / 3' : (TREE[id].lane || 0) + 1}`;
-        return `<button class="tree-node ${look}${line} ${id === treePick ? 'pick' : ''}" data-node="${id}" style="${place}"><span class="tree-ico">${ico(id)}</span><b>${SKILLS[id].name}</b><span class="tree-pips">${'●'.repeat(r)}${'○'.repeat(TREE_RULES.maxRank - r)}</span>${el ? `<i class="tree-el">${ELEMENTS[el]?.ico || '🎲'}</i>` : ''}</button>`;
+        const { row, lane = 0, from } = TREE[id], r = rankOf(id), look = r ? 'learned' : blocked(id) ? 'locked' : 'open', el = SKILLS[id].el;
+        const line = row > 2 ? ` has-from ${rankOf(from) ? 'linked' : ''}` : '';   // the line up to the skill above it; the first fork belongs to the whole tree
+        return `<button class="tree-node ${look}${line} ${id === treePick ? 'pick' : ''}" data-node="${id}" aria-pressed="${id === treePick}" style="grid-row:${row};grid-column:${row === 1 ? '1 / 3' : lane + 1}"><span class="tree-face">${skillPic(id)}${el ? tasteTag(el) : ''}</span><span class="tree-name"><b>${SKILLS[id].name}</b>${pips(r)}</span></button>`;
       };
-      const tabs = BRANCHES.map((name, c) => { const list = Object.keys(TREE).filter(k => TREE[k].col === c); return `<button class="subtab-btn ${c === n.col ? 'active' : ''}" data-branch="${c}">${name}<small>${list.filter(rankOf).length}/${list.length}</small></button>`; }).join('');
+      const tabs = BRANCHES.map((name, c) => { const list = Object.keys(TREE).filter(k => TREE[k].col === c); return `<button class="subtab-btn ${c === n.col ? 'active' : ''}" data-branch="${c}">${skillPic(list[0])}<span>${name}<small>${list.filter(rankOf).length}/${list.length}</small></span></button>`; }).join('');
       const nodes = Object.keys(TREE).filter(k => TREE[k].col === n.col).map(node).join('');
-      const r = rankOf(id), why = blocked(id), taste = tasteOf(id);
-      const now = r ? _t`现在 Lv.${r}：` + SKILLS[id].text(rankPower(r), might()) : _t('还没学会');
-      const next = r < TREE_RULES.maxRank ? (r ? _t`Lv.${r + 1}：` : _t('学会后：')) + SKILLS[id].text(rankPower(r + 1), might()) : '';
-      const lvInfo = combatLevelInfo(a.bxp || 0), xpPct = Math.min(100, Math.round(lvInfo.cur * 100 / lvInfo.need));
-      return `<h3 class="trip-head">${_t`技能树 · 战斗 Lv.${lvInfo.lv} · 剩 ${pts} 点`}</h3>
-        <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
-        <p class="exp-note">${_t`战斗积累经验升级（当前 ${lvInfo.cur}/${lvInfo.need}，每升 1 级得 ${TREE_RULES.levelPoints} 技能点）。`}</p>
+      const r = rankOf(id), why = blocked(id), taste = tasteOf(id), more = r < TREE_RULES.maxRank, line = (tag, rank, on) => `<div class="tree-line ${on ? 'next' : ''}"><em>${tag}</em><span>${skillInfo(id, null, rank).text}</span></div>`;
+      return `${levelHead(combatLevelInfo(a.bxp || 0))}
         <div class="subtabs tree-tabs">${tabs}</div>
-        <div class="skill-tree">${nodes}</div>
-        <div class="card-row tree-detail"><div class="rec-info"><div class="rec-title">${ico(id)} ${SKILLS[id].name}</div><div class="rec-desc">${taste ? taste + '<br>' : ''}${now}${next ? '<br>' + next : ''}</div>${why && r < TREE_RULES.maxRank ? `<div class="rec-desc tree-why">${why}</div>` : ''}</div>${r < TREE_RULES.maxRank ? `<button class="pill-btn amber" id="btnLearn" ${why ? 'disabled' : ''}>${r ? _t`升级<br>${n.row} 点` : _t`学会<br>${n.row} 点`}</button>` : ''}</div>`
-        + `<div class="card-row tree-reset"><div class="rec-info"><div class="rec-desc">${_t`重置后退回已用的 ${spentOn(a.tree)} 点，不花钱，技能要重新学。`}</div></div><button class="pill-btn danger" id="btnResetTree" ${spentOn(a.tree) && !fighting ? '' : 'disabled'}>${_t('重置')}</button></div>`;
+        <div class="skill-tree branch-${n.col} ${rankOf(Object.keys(TREE).find(k => TREE[k].col === n.col && TREE[k].row === 1)) ? 'begun' : ''}" aria-label="${_t('技能树')}">${nodes}</div>
+        <div class="war-foot tree-detail"><div class="war-foot-head">${skillPic(id)}<div><b>${SKILLS[id].name}</b>${pips(r)}${taste ? `<small>${taste}</small>` : ''}</div>${more ? `<button class="gold-key" id="btnLearn" ${why ? 'disabled' : ''}><b>${r ? _t('升级') : _t('学会')}</b><small>${_t`${n.row} 点`}</small></button>` : `<span class="tree-full">${_t('已满级')}</span>`}</div>
+          ${r ? line(_t`现在 Lv.${r}`, r) : ''}${more ? line(r ? `Lv.${r + 1}` : _t('学会后'), r + 1, true) : ''}${why && more ? `<div class="tree-why">${why}</div>` : ''}</div>
+        <div class="tree-reset"><span>${_t`重置后退回已用的 ${spentOn(a.tree)} 点，不花钱，技能要重新学。`}</span><button class="pill-btn danger" id="btnResetTree" ${spentOn(a.tree) && !fighting ? '' : 'disabled'}>${_t('重置')}</button></div>`;
     }
     // ---- equipment and quick-use belt
     const gearBag = () => adv().gearInv, belt = () => adv().combatInv;
@@ -1450,64 +1474,76 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         wear: spare.filter(better).map(it => ({ id: it.uid || it.id, place: it.slot }))
       };
     }
+    // The player's figure on a disc of light. bossSprite counts through art/people.png, front views in rows 1 and 3.
+    const figure = () => { const n = api.state().bossSprite ?? 8; return `<span class="war-figure" aria-hidden="true" style="background-position:${n % 8 * 100 / 7}% ${n < 8 ? 0 : 200 / 3}%"></span>`; };
+    // Where the attack comes from, as one bar in the colours of its parts.
+    function attackHtml() {
+      const x = attackInfo(), parts = [['base', _t('基础'), x.base], ['level', _t('战斗等级'), x.level], ['weapon', x.crafted ? _t('野外制作的武器') : _t('武器'), x.weapon], ['gear', _t('其他装备'), x.gear], ['pet', _t('伴物'), x.pet]];
+      return `<div class="war-attack"><div class="war-attack-head">${pic('s_dmg', '⚔️')}<b>${x.total}</b><span>${_t('总攻击力')}</span></div>
+        <div class="attack-bar">${parts.filter(p => p[2] > 0).map(([k, , n]) => `<i class="part-${k}" style="flex:${n}"></i>`).join('')}</div>
+        <div class="attack-parts">${parts.map(([k, name, n]) => `<span><i class="part-${k}"></i>${name}<b>${k === 'base' ? n : '+' + n}</b></span>`).join('')}</div>
+        <small>${_t('普通攻击、技能和属性反应的伤害都跟着攻击力涨。')}</small></div>`;
+    }
+    let storePick = '';      // the piece opened in the store: 'own:<id>' or 'new:<id>'
     // The three pages of the window: stats, gear (what is worn, and the belt), store (what is held, and crafting).
     function renderEquip(pane, page) {
       sync(); path = [];
       const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), again = f => () => { f(); renderEquip(pane, page); paint(); };
       if (page === 'stats') return renderStats(pane, stats);
-      const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeName = D.EQUIP_SLOTS.find(sl => sl.id === gearPick).name;
-      const slotsHtml = D.EQUIP_SLOTS.map(sl => { const it = findEquipDef(a.equip[sl.id]);
-        return `<button class="gear-tile ${sl.id === gearPick ? 'pick' : ''}" style="--gc:${it ? tierColor(it) : '#5a4a42'}" data-place="${sl.id}"><span>${it ? it.ico : sl.ico}</span><small>${sl.name}</small><small>${it ? it.name : _t('空')}</small></button>`; }).join('');
-      const salvageNote = id => `<div class="rec-desc">${_t`拆解得 ${partsText(salvageParts(id))}`}</div>`;
-      const ownedKeys = id => `<div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn amber" data-equip="${id}">${_t('装备')}</button><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button></div>`;
-      const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0);
-      const equippedUids = new Set(Object.values(a.equip || {}));
-      const rolledOwned = rolledBag().filter(it => !equippedUids.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
-      const rolledHtml = rolledOwned.map(it => { const sl = D.EQUIP_SLOTS.find(q => q.id === it.slot), tCol = D.TIERS[it.tier]?.color || '#ffd166', tName = D.TIERS[it.tier]?.name || '';
-        return `<div class="card-row" style="border-color:${tCol}"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title" style="color:${tCol}">${it.name} · ${tName}</div><div class="rec-desc">${sl?.name || ''} · ${statLine(it)}</div>${salvageNote(it.uid)}</div>${ownedKeys(it.uid)}</div>`; }).join('');
-      const owned = Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0);
-      const staticHtml = owned.map(id => { const it = D.EQUIP_ITEMS[id], sl = D.EQUIP_SLOTS.find(q => q.id === it.slot);
-        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${gearBag()[id]} · ${sl.name}</div><div class="rec-desc">${statLine(it)}</div>${salvageNote(id)}</div>${ownedKeys(id)}</div>`; }).join('');
-      const ownedHtml = (rolledHtml + staticHtml) || `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`;
-      const craftHtml = Object.values(D.EQUIP_ITEMS).map(it => { const ok = s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true), mats = Object.entries(it.craftCost.items).map(([id, n]) => (D.ITEMS[id]?.name || id) + '×' + n).join(_t('、'));
-        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name}</div><div class="rec-desc">${statLine(it)}<br>${it.desc}<br>🪙${it.craftCost.gold} · ${mats}</div></div><button class="pill-btn" data-craft="${it.id}" ${ok ? '' : 'disabled'}>${_t('制作')}</button></div>`; }).join('');
-      // The picked place: what is worn there, and what else could be.
-      const pickHtml = () => {
-        const it = findEquipDef(a.equip[gearPick]), others = [...rolledOwned.filter(x => x.slot === gearPick).map(x => [x.uid, x]), ...owned.filter(id => D.EQUIP_ITEMS[id].slot === gearPick).map(id => [id, D.EQUIP_ITEMS[id]])];
-        const row = (x, key) => `<div class="card-row" style="border-color:${tierColor(x)}"><div class="rec-ico">${x.ico}</div><div class="rec-info"><div class="rec-title">${x.name}</div><div class="rec-desc">${statLine(x)}</div></div>${key}</div>`;
-        return `<div class="card-list" id="gearPick"><h3 class="trip-head">${placeName}</h3>${it ? row(it, `<button class="pill-btn" data-unequip="${gearPick}">${_t('卸下')}</button>`) : `<p class="exp-note">${_t('这个部位还空着。')}</p>`}
-          ${others.map(([id, x]) => row(x, `<button class="pill-btn amber" data-equip="${id}">${it ? _t('换上') : _t('装备')}</button>`)).join('') || `<button class="pill-btn" id="btnToStore">${_t('没有可换的，去「装备仓库」制作')} ›</button>`}</div>`;
-      };
-      const presetHtml = () => {
-        const list = presets(), now = list.find(sameGear), old = gearPresetNow(), full = list.length >= PRESETS, bare = !Object.keys(a.equip).length;
-        return `<h3 class="trip-head">${_t('装备预设')}</h3><div class="preset-row">${list.map(p => `<button class="pill-btn ${p === now ? 'amber' : ''}" data-preset="${p.no}" aria-pressed="${p === now}">${_t`预设 ${p.no}`}<small>${_t`${Object.keys(p.equip).length} 件`}</small></button>`).join('')}</div>
-          <div class="preset-keys"><button class="pill-btn" id="btnSavePreset" ${now || full || bare ? 'disabled' : ''}>${full && !now ? _t`预设已满 ${PRESETS} 个` : _t('记录当前装备')}</button>${old ? `<button class="pill-btn danger" id="btnDropPreset">${_t`删除预设 ${old.no}`}</button>` : ''}</div>`;
-      };
-      const beltHtml = Object.values(D.COMBAT_ITEMS).map(it => { const mats = Object.entries(it.craftCost).map(([c, n]) => CATS[c] + '×' + n).join(_t('、'));
-        return `<div class="card-row"><div class="rec-ico">${it.ico}</div><div class="rec-info"><div class="rec-title">${it.name} ×${belt()[it.id] || 0}</div><div class="rec-desc">${it.desc}<br>🪙${it.goldCost} · ${mats}</div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="pill-btn" data-buy="${it.id}" ${s.gold < it.goldCost ? 'disabled' : ''}>${_t('购买')}</button><button class="pill-btn" data-ccraft="${it.id}" ${vaultTake(it.craftCost, true) ? '' : 'disabled'}>${_t('制作')}</button>${it.id === 'medkit' ? `<button class="pill-btn amber" data-use="${it.id}" ${belt()[it.id] > 0 && !fighting ? '' : 'disabled'}>${_t('使用')}</button>` : ''}</div></div>`; }).join('');
-      pane.innerHTML = page === 'gear' ? `<div class="account-card highlight"><b>${_t('装备总加成')}</b><br><small>${statLine(stats)}</small></div>
-        ${presetHtml()}<h3 class="trip-head">${_t('装备栏')}</h3><p class="exp-note">${_t('点部位可以更换或卸下装备。')}</p>
-        <div class="gear-places">${slotsHtml}</div>${pickHtml()}
-        <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="card-list">${beltHtml}</div>`
-        : `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="card-row" style="margin-bottom:8px"><div class="rec-info"><div class="rec-desc">${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</div></div><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}<div class="card-list">${ownedHtml}</div>
-        <h3 class="trip-head">${_t('制作装备')}</h3><div class="card-list">${craftHtml}</div>`;
-      pane.querySelectorAll('[data-place]').forEach(b => { b.onclick = again(() => { gearPick = b.dataset.place; }); });
-      pane.querySelectorAll('[data-unequip]').forEach(b => { b.onclick = again(() => unequipSlot(b.dataset.unequip)); });
-      pane.querySelectorAll('[data-preset]').forEach(b => { b.onclick = again(() => { const no = Number(b.dataset.preset), r = loadPreset(no); if (r) toast(r.gone ? _t`已换上预设 ${no}，有 ${r.gone} 件已经不在了` : _t`已换上预设 ${no}`); }); });
+      const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeOf = id => D.EQUIP_SLOTS.find(sl => sl.id === id), tierName = it => D.TIERS[it.tier]?.name || '';
+      const wornIds = new Set(Object.values(a.equip || {}));
+      const rolledOwned = rolledBag().filter(it => !wornIds.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
+      const owned = [...rolledOwned.map(it => [it.uid, it, 1]), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => [id, D.EQUIP_ITEMS[id], gearBag()[id]])];
+      const face = it => `<span class="gear-face" style="--gc:${tierColor(it)}">${gearPic(it)}</span>`;
+      const mats = cost => Object.entries(cost.items).map(([id, n]) => { const have = s.vault[id] || 0; return `<span class="${have < n ? 'short' : ''}">${api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id]?.ico || ''} ${D.ITEMS[id]?.name || id} ${D.money(have)}/${n}</span>`; }).join('') + `<span class="${s.gold < cost.gold ? 'short' : ''}">🪙 ${D.money(cost.gold)}</span>`;
+      if (page === 'gear') {
+        const order = ['head', 'body', 'legs', 'handR', 'handL', 'gloves', 'boots', 'acc1', 'acc2', 'pet'];
+        const tile = id => { const sl = placeOf(id), it = findEquipDef(a.equip[id]), ghost = Object.values(D.EQUIP_ITEMS).find(x => x.slot === id);
+          return `<button class="gear-tile ${id === gearPick ? 'pick' : ''} ${it ? '' : 'bare'}" style="grid-area:${id};--gc:${it ? tierColor(it) : '#6d5a50'}" data-place="${id}" aria-pressed="${id === gearPick}" aria-label="${sl.name} ${it ? it.name : _t('空')}">${gearPic(it || ghost)}<small>${sl.name}</small></button>`; };
+        const it = findEquipDef(a.equip[gearPick]), others = owned.filter(([, x]) => x.slot === gearPick);
+        const row = (x, chips, key) => `<div class="gear-row" style="--gc:${tierColor(x)}">${face(x)}<div><b>${x.name}</b>${chips}</div>${key}</div>`;
+        const list = presets(), now = list.find(sameGear), old = gearPresetNow(), full = list.length >= PRESETS;
+        const belts = Object.values(D.COMBAT_ITEMS).map(c => `<div class="belt-row"><span class="gear-face">${pic(c.id, c.ico)}<em>${D.money(belt()[c.id] || 0)}</em></span><div><b>${c.name}</b><p>${c.desc}</p></div>
+          <div class="belt-keys"><button class="pill-btn" data-buy="${c.id}" ${s.gold < c.goldCost ? 'disabled' : ''}>${_t('购买')}<small>🪙 ${c.goldCost}</small></button><button class="pill-btn" data-ccraft="${c.id}" ${vaultTake(c.craftCost, true) ? '' : 'disabled'}>${_t('制作')}<small>${Object.entries(c.craftCost).map(([k, n]) => CATS[k] + '×' + n).join(_t('、'))}</small></button>${c.id === 'medkit' ? `<button class="pill-btn amber" data-use="${c.id}" ${belt()[c.id] > 0 && !fighting ? '' : 'disabled'}>${_t('使用')}</button>` : ''}</div></div>`).join('');
+        pane.innerHTML = `<div class="gear-doll" aria-label="${_t('装备栏')}">${order.map(tile).join('')}<div class="doll-mid">${figure()}<div class="doll-attack">${pic('s_dmg', '⚔️')}<b>${attackInfo().total}</b><small>${_t('总攻击力')}</small></div></div></div>
+          <div class="card-list" id="gearPick"><h3 class="trip-head">${placeOf(gearPick).name}</h3>${it ? row(it, statChips(it), `<button class="pill-btn" data-unequip="${gearPick}">${_t('卸下')}</button>`) : `<p class="exp-note">${_t('这个部位还空着。')}</p>`}
+            ${others.map(([id, x]) => row(x, diffChips(id), `<button class="pill-btn amber" data-equip="${id}">${it ? _t('换上') : _t('装备')}</button>`)).join('') || `<button class="pill-btn" id="btnToStore">${_t('没有可换的，去「装备仓库」制作')} ›</button>`}</div>
+          ${setsHtml({ title: _t('装备预设'), attr: 'data-preset', saveId: 'btnSavePreset', full: full && !now, saveOff: now || full || !Object.keys(a.equip).length, sets: list.map(p => ({ no: p.no, now: p === now, count: _t`${Object.keys(p.equip).length} 件` })), drop: old ? `<button class="text-key danger" id="btnDropPreset">${_t`删除预设 ${old.no}`}</button>` : '' })}
+          <h3 class="trip-head">${_t('装备总加成')}</h3>${statTiles(stats)}
+          <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="belt-list">${belts}</div>`;
+      } else {
+        const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0), makes = Object.values(D.EQUIP_ITEMS), canMake = it => s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true);
+        const has = k => { const [kind, ...rest] = k.split(':'), id = rest.join(':'); return kind === 'own' ? owned.some(x => x[0] === id) : !!D.EQUIP_ITEMS[id]; };
+        if (!storePick || !has(storePick)) storePick = owned.length ? 'own:' + owned[0][0] : 'new:' + makes[0].id;
+        const mine = storePick.startsWith('own:'), id = storePick.slice(4), it = findEquipDef(id);
+        const tile = (key, attr, x, mark, dim) => `<button class="store-tile ${storePick === key ? 'pick' : ''} ${dim ? 'dim' : ''}" ${attr} style="--gc:${tierColor(x)}" aria-pressed="${storePick === key}" aria-label="${x.name}">${gearPic(x)}${mark ? `<em>${mark}</em>` : ''}</button>`;
+        const foot = mine ? `<div class="foot-lines">${diffChips(id)}<small>${_t`拆解得 ${partsText(salvageParts(id))}`}</small></div><div class="foot-keys"><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button><button class="gold-key" data-equip="${id}"><b>${_t('装备')}</b></button></div>`
+          : `<div class="foot-lines"><small class="flavour">${it.desc}</small><div class="foot-mats">${mats(it.craftCost)}</div></div><div class="foot-keys"><button class="gold-key" data-craft="${id}" ${canMake(it) ? '' : 'disabled'}><b>${_t('制作')}</b></button></div>`;
+        pane.innerHTML = `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="sweep-row"><span>${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</span><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}
+          ${owned.length ? `<div class="store-grid">${owned.map(([id, x, n]) => tile('own:' + id, `data-own="${id}"`, x, n > 1 ? '×' + n : '')).join('')}</div>` : `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`}
+          <h3 class="trip-head">${_t('制作装备')}</h3><div class="store-grid">${makes.map(x => tile('new:' + x.id, `data-new="${x.id}"`, x, '', !canMake(x))).join('')}</div>
+          <div class="war-foot store-detail" style="--gc:${tierColor(it)}"><div class="war-foot-head">${face(it)}<div><b>${it.name}</b><small>${placeOf(it.slot)?.name || ''} · <span class="tier">${tierName(it)}</span></small>${statChips(it)}</div></div>${foot}</div>`;
+        if (uselessCount) salvageKey(pane.querySelector('#btnSalvageAll'), useless);
+      }
+      function salvageKey(b, list) { twice(b, again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); })); }
+      const each = (sel, go) => pane.querySelectorAll(sel).forEach(b => { b.onclick = again(() => go(b)); });
+      each('[data-place]', b => { gearPick = b.dataset.place; });
+      each('[data-own]', b => { storePick = 'own:' + b.dataset.own; });
+      each('[data-new]', b => { storePick = 'new:' + b.dataset.new; });
+      each('[data-unequip]', b => unequipSlot(b.dataset.unequip));
+      each('[data-preset]', b => { const no = Number(b.dataset.preset), r = loadPreset(no); if (r) toast(r.gone ? _t`已换上预设 ${no}，有 ${r.gone} 件已经不在了` : _t`已换上预设 ${no}`); });
       if (page === 'gear') {
         if ($('btnToStore')) $('btnToStore').onclick = () => api.openTrip('store');
         if ($('btnSavePreset')) $('btnSavePreset').onclick = again(() => { if (savePreset()) toast(_t('已记录为新预设')); });
         const now = gearPresetNow();
         if (now && $('btnDropPreset')) twice($('btnDropPreset'), again(() => { if (dropPreset(now.no)) toast(_t`预设 ${now.no} 已删除，装备还在`); }));
       }
-      pane.querySelectorAll('[data-equip]').forEach(b => { b.onclick = again(() => equipItem(b.dataset.equip)); });
-      const salvageKey = (b, list) => twice(b, again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); }));
+      each('[data-equip]', b => equipItem(b.dataset.equip));
       pane.querySelectorAll('[data-salvage]').forEach(b => salvageKey(b, [[b.dataset.salvage, 1]]));
-      if (uselessCount && page === 'store') salvageKey(pane.querySelector('#btnSalvageAll'), useless);
-      pane.querySelectorAll('[data-craft]').forEach(b => { b.onclick = again(() => craftEquip(b.dataset.craft)); });
-      pane.querySelectorAll('[data-buy]').forEach(b => { b.onclick = again(() => buyCombat(b.dataset.buy)); });
-      pane.querySelectorAll('[data-ccraft]').forEach(b => { b.onclick = again(() => craftCombat(b.dataset.ccraft)); });
-      pane.querySelectorAll('[data-use]').forEach(b => { b.onclick = again(() => { const r = useCombatItem(b.dataset.use); toast(r.msg); }); });
+      each('[data-craft]', b => craftEquip(b.dataset.craft));
+      each('[data-buy]', b => buyCombat(b.dataset.buy));
+      each('[data-ccraft]', b => craftCombat(b.dataset.ccraft));
+      each('[data-use]', b => toast(useCombatItem(b.dataset.use).msg));
     }
     // For what cannot be undone: the same key has to be tapped twice within 3 seconds.
     function twice(b, go) {
@@ -1518,29 +1554,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
     }
     function renderStats(pane, stats) {
-      const a = adv(), lv = combatLevelInfo(a.bxp || 0), sta = Math.floor(stamina()), best = api.state().bestTimes || {};
-      const bar = (name, now, most) => `<div class="stat-line"><span>${name}</span><b>${now}/${most}</b></div><div class="xp-bar-track"><div class="xp-bar-fill" style="width:${Math.min(100, Math.round(now * 100 / most))}%"></div></div>`;
-      const line = (name, value) => `<div class="stat-line"><span>${name}</span><b>${value}</b></div>`;
-      const record = boss => { const own = GRADES.map((g, i) => [g, best[bossKey(boss.key, i)]]).filter(x => x[1]);
-        return own.length ? own.map(([g, sec]) => `<span class="grade-time" style="--gc:${g.color}">${g.name} ${_t`${sec.toFixed(1)} 秒`}</span>`).join(' ') : bossBeaten(best, boss.key) ? _t('旧版打赢过') : _t('还没打赢'); };
-      pane.innerHTML = `<div class="account-card highlight"><b>${_t`战斗 Lv.${lv.lv}`}</b>${bar(_t('战斗经验'), lv.cur, lv.need)}${bar(_t('体力'), sta, RULES.stamina)}${line(_t('可用技能点'), pointsLeft(a))}</div>
-        <h3 class="trip-head">${_t('属性加成')}</h3><p class="exp-note">${_t`攻击力 = 基础 ${ATTACK.base} + 战斗等级 ${lv.lv - 1} + 装备 ${stats.dmg + stats.petDmg}。普通攻击、技能和属性反应的伤害都跟着它涨。`}</p>
-        <div class="account-card">${line(_t('总攻击力'), attack())}${Object.entries(STAT_NAMES).map(([k, name]) => line(name, stats[k] ? '+' + (Number.isInteger(stats[k]) ? stats[k] : Math.round(stats[k] * 100) + '%') : '—')).join('')}</div>
-        <h3 class="trip-head">${_t('首领记录')}</h3><div class="account-card">${BOSSES.map(b => line(b.name, record(b))).join('')}</div>`;
+      const sta = Math.floor(stamina()), best = api.state().bestTimes || {}, lv = combatLevelInfo(adv().bxp || 0);
+      const record = boss => GRADES.map((g, i) => { const sec = best[bossKey(boss.key, i)]; return `<span class="grade-pill ${sec ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
+      const old = boss => !GRADES.some((g, i) => best[bossKey(boss.key, i)]) && bossBeaten(best, boss.key);
+      pane.innerHTML = `${levelHead(lv)}
+        <div class="war-hero">${figure()}<div>${attackHtml()}<div class="war-xp"><div><span>${_t('体力')}</span><span>${sta}/${RULES.stamina}</span></div><div class="xp-bar-track"><div class="xp-bar-fill sta" style="width:${Math.min(100, Math.round(sta * 100 / RULES.stamina))}%"></div></div></div></div></div>
+        <h3 class="trip-head">${_t('属性加成')}</h3><p class="exp-note">${_t('来自身上穿的装备。')}</p>${statTiles(stats)}
+        <h3 class="trip-head">${_t('首领记录')}</h3><div class="boss-records">${BOSSES.map(b => `<div class="boss-record">${api.icon(b.icon)}<div><b>${b.name}</b>${old(b) ? `<small>${_t('旧版打赢过')}</small>` : ''}<div class="grade-pills">${record(b)}</div></div></div>`).join('')}</div>`;
     }
     function renderSkillTree(pane, page) {
       sync(); path = [];
       const draw = () => renderSkillTree(pane, page), again = f => () => { f(); draw(); paint(); };
       if (page === 'slots') {
         const stats = D.calcEquipStats(adv().equip, api.gear?.() || {}, adv().equipBag);
-        pane.innerHTML = `<h3 class="trip-head">${_t`出战技能 · ${slots()}/${SLOT_RULES.most} 格`}</h3><p class="exp-note">${_t`每一格选 1 个触发条件，可以放任意多个技能，触发时平均抽 1 个。另有 ${pct(allChance(stats) * 100)} 机会全部触发，超过 ${SLOT_RULES.share} 个时会分摊威力。每个技能只能放在一格里。`}</p><p class="exp-note">${_t`技能伤害 = 基础 × 技能等级 × 触发倍率 × 攻击力。你的攻击力是 ${attack()}（×${might().toFixed(2)}），下面的数字已经算进去。越难触发，倍率越高。`}</p>${skillPresetHtml()}<div class="card-list">${skillRows()}</div>${reactHtml()}`;
-        pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => setTrigger(Number(b.dataset.trigger), b.value)); });
-        pane.querySelectorAll('[data-skillset]').forEach(b => { b.onclick = again(() => { const no = Number(b.dataset.skillset), r = loadSkillPreset(no); if (r) toast(r.idle ? _t`已换上预设 ${no}，有 ${r.idle} 招还没学会或格子没开放` : _t`已换上预设 ${no}`); }); });
+        const each = (sel, go) => pane.querySelectorAll(sel).forEach(b => { b.onclick = again(() => go(b)); }), pair = v => { const [i, id] = v.split(':'); return [Number(i), id]; };
+        pane.innerHTML = `${skillPresetHtml()}<h3 class="trip-head">${_t`出战技能 · ${slots()}/${SLOT_RULES.most} 格`}</h3><p class="exp-note">${_t`技能伤害 = 基础 × 技能等级 × 触发倍率 × 攻击力。越难触发，倍率越高。`}</p>
+          <div class="slot-cards">${skillRows()}</div><p class="exp-note">${_t`触发时平均抽 1 个技能。另有 ${pct(allChance(stats) * 100)} 机会全部触发，超过 ${SLOT_RULES.share} 个时会分摊威力。每个技能只能放在一格里。`}</p>${reactHtml()}`;
+        each('[data-trigger]', b => { const i = Number(b.dataset.trigger); trigPick = trigPick === i ? -1 : i; });
+        each('[data-on]', b => { const [i, on] = pair(b.dataset.on); setTrigger(i, on); trigPick = -1; });
+        each('[data-show]', b => { const [i, id] = pair(b.dataset.show); slotShow[i] = id; });
+        each('[data-skillset]', b => { const no = Number(b.dataset.skillset), r = loadSkillPreset(no); if (r) toast(r.idle ? _t`已换上预设 ${no}，有 ${r.idle} 招还没学会或格子没开放` : _t`已换上预设 ${no}`); });
         if ($('btnSaveSkills')) $('btnSaveSkills').onclick = again(() => { if (saveSkillPreset()) toast(_t('已记录为新预设')); });
         const now = skillPresetNow();
         if (now && $('btnDropSkills')) twice($('btnDropSkills'), again(() => { if (dropSkillPreset(now.no)) toast(_t`预设 ${now.no} 已删除，技能还在`); }));
-        pane.querySelectorAll('[data-put]').forEach(b => { b.onclick = again(() => { const [i, id] = b.dataset.put.split(':'); putSkill(Number(i), id); }); });
-        pane.querySelectorAll('[data-slotpick]').forEach(b => { b.onclick = again(() => { const i = Number(b.dataset.slotpick); slotPick = slotPick === i ? -1 : i; }); });
+        each('[data-put]', b => { const [i, id] = pair(b.dataset.put); putSkill(i, id); });
+        each('[data-slotpick]', b => { const i = Number(b.dataset.slotpick); slotPick = slotPick === i ? -1 : i; });
         return;
       }
       pane.innerHTML = treeHtml();

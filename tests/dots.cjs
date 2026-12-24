@@ -53,7 +53,7 @@ s.adv.bxp = 1e5; s.adv.tree.torch = 1; assert(T0.slots() > 1); done(row(0), 'the
 const place = D.EQUIP_SLOTS[0].id, piece = (uid, x) => ({ uid, slot: place, name: uid, ico: '', tier: 1, dmg: 1, arc: 1, rolled: true, ...x });
 s.adv.equip = { [place]: 'worn' }; s.adv.equipBag = [piece('worn'), piece('same'), piece('strong', { dmg: 2 }), piece('trade', { dmg: 9, arc: 0 }), piece('weak', { dmg: 0 })];
 assert.deepEqual([...T.adventure().todo().wear].map(x => x.id), ['strong']); s.adv.equip = {}; s.adv.equipBag = [];
-const gear = Object.values(D.EQUIP_ITEMS)[0]; s.adv.gearInv = { [gear.id]: 2 }; waits(`[data-equip="${gear.id}"]`, [`[data-place="${gear.slot}"]`, '[data-page="trip:store"]', '#btnTrip', '#btnModeMap']); T.adventure().test.equipItem(gear.id); done(`[data-equip="${gear.id}"]`, 'the spare one is no better');
+const gear = Object.values(D.EQUIP_ITEMS)[0]; s.adv.gearInv = { [gear.id]: 2 }; waits(`[data-own="${gear.id}"], #gearPick [data-equip="${gear.id}"]`, [`[data-place="${gear.slot}"]`, '[data-page="trip:store"]', '#btnTrip', '#btnModeMap']); T.adventure().test.equipItem(gear.id); done(`[data-own="${gear.id}"], #gearPick [data-equip="${gear.id}"]`, 'the spare one is no better');
 
 // Factory.
 s.gold = 0; s.vault = {}; s.farm = [{ id: F.free, end: now - 1, n: 1, ms: 1 }, { id: F.free, end: 0 }, { id: F.free, end: now + 1e6 }, { id: F.free, end: 0, auto: true }];

@@ -150,9 +150,9 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
   // ---- Exploring
   await tap('#btnModeMap');
   await tap('#btnTrip'); await tap('[data-page="trip:store"]'); await pinned('gear-store', '#tabTrip', '[data-page^=trip]'); await swipe('#tabTrip'); await shot('gear');
-  await stays('gear', '#tabTrip', () => page.evaluate(() => document.querySelectorAll('[data-equip]')[2].click()));
+  await stays('gear', '#tabTrip', () => page.evaluate(() => document.querySelectorAll('[data-own], [data-new]')[2].click()));
   await fresh('gear to skills', '#tabSkills', '#btnCamp'); await tap('[data-page="skills:slots"]'); await swipe('#tabSkills', 5); await shot('skills');
-  await stays('skills', '#tabSkills', () => page.evaluate(() => { const x = [...document.querySelectorAll('[data-trigger]')].at(0); x.selectedIndex = 1; x.onchange(); }));
+  await stays('skills', '#tabSkills', () => page.evaluate(() => { document.querySelector('[data-trigger]').click(); document.querySelector('[data-on]').click(); }));
   await fresh('skills to licence', '#tabExplore', '#btnProbTable'); await swipe('#tabExplore'); await fresh('licence to gear', '#tabTrip', '#btnTrip'); await tap('#btnTrip');
   await page.evaluate(() => { RIFT_GAME.state.cruiseActive = true; }); await tap('#btnModeAR'); await wait(400);
   await page.evaluate(() => { const D = RIFT_DATA; for (const id of Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier < 2).slice(0, 30)) __RIFT_TEST__.addLoot(id, 1); });
