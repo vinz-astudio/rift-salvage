@@ -29,7 +29,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     assert(ev.title !== E.eventOf(w + 1).title);
   }
   assert.equal(seen.size, 15);
-  const plain = A.battle(1000, [], {}, {}), glass = E.setUp({ ...E.eventOf(E.FIRST), rule: E.RULES.find(r => r.id === 'glass') }).battle; plain.hurt(100); const was = glass.hp; glass.hurt(100); assert.equal(was - glass.hp, 160);
+  const plain = A.battle(1000, [], {}, {}), glass = E.setUp({ ...E.eventOf(E.FIRST), rule: E.RULES.find(r => r.id === 'glass') }).battle; plain.hurt(100); const was = glass.hp; glass.hurt(100); assert.equal(was - glass.hp, Math.round(160 * glass.might())); assert.equal(glass.might(), 1.3, 'lent gear only: the player\'s level gives nothing here');
 
   // Closed before the last floor.
   assert.equal(E.waiting(s).length, 0); s.floor = G.D.FLOORS.length - 1; G.save(); assert(H.isOpen(s));

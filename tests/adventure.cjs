@@ -106,7 +106,7 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   b = S([['freezer', 'combo3'], ['smoker', 'combo3'], ['mortar', 'combo3']]); assert.deepEqual([b.speed(), b.arc(), b.core()], [1, 1, .4]); go(b, 'hhh'); assert(b.speed() < 1 && b.arc() > 1 && b.core() > .4); go(b, 'xhxh'); assert.deepEqual([b.speed(), b.arc()], [1, 1]);
   for (const [id, k] of Object.entries(A.SKILLS)) { assert(x.g.D.UTENSILS.some(u => u.id === id) || k.ico, id); assert(k.text(1) && k.text(2.7)); for (const on of Object.keys(A.TRIGGERS)) { b = S([[id, on]], 2); go(b, 'ssssssssss'); assert.equal(b.hp, 0); } }
   // New v13.19 skills & triggers: parry reflects miss, combo_lock preserves combo, fever speeds & boosts, overcharge crits, alt3 & crit2 trigger.
-  b = S([['counter_parry', 'combo3']], 9); go(b, 'hhh'); const hpPre = b.hp; const rP = b.press(false); assert(rP.parried && rP.saved && b.lives === 3 && hpPre - b.hp === 25);
+  b = S([['counter_parry', 'combo3']], 9); go(b, 'hhh'); const hpPre = b.hp; const rP = b.press(false); assert(rP.parried && rP.saved && b.lives === 3 && hpPre - b.hp === 35);
   b = S([['combo_lock', 'combo3']], 9); go(b, 'hhh'); assert.equal(b.combo, 3); b.press(false); assert.equal(b.combo, 3, 'combo_lock preserves combo on miss');
   b = S([['fever_beat', 'alt3']], 9); b.press(true, false, false); b.press(true, false, true); const rAlt = b.press(true, false, false); assert(rAlt.fired.includes('fever_beat') && b.speed() > 1);
   b = S([['armor_break', 'crit2']], 9); b.rng = () => 0; b.press(true, true, false); const rCr = b.press(true, true, false); assert(rCr.fired.includes('armor_break') && b.vuln > 0);
@@ -163,12 +163,12 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   [c, all] = tally(many(['torch']), 500); assert.deepEqual([c.torch, all], [500, 0], 'one skill goes off every time');
   const geared = many(['torch', 'quantum']); geared.stats.multi = .2; assert(Math.abs(tally(geared, 20000)[1] / 20000 - .25) < .015, 'gear adds to it'); assert.equal(A.allChance({ multi: 3 }), .5, 'half at most');
   const burst = ids => { const b = many(ids); b.rng = () => 0; b.press(true, false); b.press(true, false); const hp = b.hp, plain = many([]); plain.skills = []; plain.rng = () => 0; plain.press(true, false); plain.press(true, false); const q = plain.hp; const r = b.press(true, false); plain.press(true, false); assert.deepEqual(J(r.fired), ids); return (hp - b.hp) - (q - plain.hp); };
-  assert.equal(burst(['quantum', 'torch']), 54); assert.equal(burst(['quantum', 'torch', 'solar', 'kiln', 'vamp_feast']), 20 + 12 + 16 + 12 + 11, 'five share the power of three');
+  assert.equal(burst(['quantum', 'torch']), 66); assert.equal(burst(['quantum', 'torch', 'solar', 'kiln', 'vamp_feast']), 28 + 12 + 19 + 16 + 20, 'five share the power of three');
   assert.equal(x.g.D.calcEquipStats({ pet: 'p' }, {}, [{ uid: 'p', slot: 'pet', multi: .07 }]).multi, .07); const rolled = Array.from({ length: 600 }, () => x.g.D.rollRandomEquip(5, 5)).filter(e => e.multi); assert(rolled.length > 60 && rolled.every(e => e.multi >= .05 && e.multi <= .27)); }
 // The old 25-second boss build: its bonuses have limits now, and an echo never grows by echoing itself.
-{ const b = A.battle(18e6, []); b.rng = () => .99; b.combo = 500; b.cast('overcharge', 1); let hp = b.hp; b.press(true, false); assert.equal(hp - b.hp, Math.round(10 * 1.5 * 1.6 + 30)); hp = b.hp; b.cast('microwave', 1); assert.equal(hp - b.hp >= 72, true); b.cast('torch', 1); for (let i = 0; i < 9; i++) b.cast('centrifuge', 3); assert.equal(b.prior.p, 1);
+{ const b = A.battle(18e6, []); b.rng = () => .99; b.combo = 500; b.cast('overcharge', 1); let hp = b.hp; b.press(true, false); assert.equal(hp - b.hp, Math.round(10 * 1.5 * 1.6 + 30)); hp = b.hp; b.cast('microwave', 1); assert.equal(hp - b.hp, 52, 'twenty in a row at most'); b.cast('torch', 1); for (let i = 0; i < 9; i++) b.cast('centrifuge', 3); assert.equal(b.prior.p, 1);
   const rh = A.battle(5000, []); rh.rng = () => .99; assert.equal(rh.rushHit(false).dealt, 10, 'rush hit deals at least normal attack damage');
-  rh.combo = 5; rh.bonus = 6; rh.fever = 2; rh.vuln = 1; const buffed = rh.rushHit(true); assert(buffed.crit && buffed.dealt > 60, 'rush hit scales with combo, bonus, buffs and crit'); }
+  rh.combo = 5; rh.bonus = 6; rh.fever = 2; rh.vuln = 1; const buffed = rh.rushHit(true); assert(buffed.crit && buffed.dealt === 40, 'rush hit scales with combo, bonus, buffs and crit'); }
 // Gear presets: record, load, delete; pieces that are gone leave the place as it is; preset pieces are never swept away.
 { const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2); assert.equal(T.savePreset(), false, 'nothing worn');
   a.gearInv = { iron_shovel: 2, pot_vest: 1, scrap_helm: 1 }; a.equipBag = [{ uid: 'r1', baseId: 'arc_cutter', slot: 'handR', name: 'r1', ico: 'x', tier: 1, dmg: 1, rolled: true }];
@@ -194,7 +194,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   a.sta = 100; T.w.thing = (p, q) => p === 2 && !q ? { kind: 'beast', foe: 1 } : null; T.tap(1, 0); y.run(10); T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy()); assert.equal(T.loadSkillPreset(2), null, 'not during a fight'); }
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2);
   // On screen: a skill set off by precise presses, shown with the foe's health.
-  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ on: 'sharp2', ids: ['torch'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 67); assert(y.get('capSkills').innerHTML.includes('fired')); }
+  y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ on: 'sharp2', ids: ['torch'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 59); assert(y.get('capSkills').innerHTML.includes('fired')); }
 // Skill tree: the skill above first, then the tool, then points; ranks add power; old saves keep what they could use.
 { const y = boot(), a = y.adv, T = y.T; y.g.mode('map'); y.run(2);
   assert.equal(JSON.stringify(a.tree), '{"torch":1,"hands":1}'); assert.equal(A.pointsLeft(a), 0);
@@ -223,7 +223,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(load(debt).free, debt.free, 'the debt is cleared once'); debt.bxp = 127; assert.equal(A.pointsLeft(load(debt)), 5, 'the next level gives points at once');
   assert.equal(A.pointsLeft(load({ ...A.fresh(), bxp: 127 })), 10, 'a save without debt gains nothing');
   // Field gear counts in map battles: the weapon adds damage, the armour starts with saved misses.
-  const g = A.battle(162, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 18); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
+  const g = A.battle(162, [], { weapon: 2, armor: 3 }); g.rng = () => .99; g.press(true, false); assert.equal(g.max - g.hp, 13, '10 x 1.1 x 36/30'); assert.equal(g.guard, 2); g.press(false); assert.equal(g.lives, 3); }
 // Combos, crits, the 10 equipment slots and the four quick-use items.
 { const D = x.g.D, S = (eq, gear) => { const b = A.battle(162, [], gear || {}, eq); b.rng = () => .99; return b; }, close = (p, q) => assert(Math.abs(p - q) < 1e-9, p + ' / ' + q);
   // Each hit in a row adds 10 % damage.
@@ -233,17 +233,17 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   // Crit chance grows with the combo: 5 % + 4 % per hit. A roll of .2 misses at 17 % (3 hits) and lands at 21 % (4 hits).
   b = S(); b.rng = () => .2; const rs = [1, 2, 3, 4].map(() => { const h = b.hp, r = b.press(true, false); return [r.crit, h - b.hp]; });
   assert.deepEqual(rs, [[false, 11], [false, 12], [false, 13], [true, 22]]);
-  // Equipment: all ten slots add up, the old field gear only fills an empty weapon or body slot.
+  // Equipment: all ten slots add up, the field-crafted weapon and armour count when they beat the worn piece.
   assert.equal(D.EQUIP_SLOTS.length, 10); assert.deepEqual(J(D.EQUIP_SLOTS.map(s => s.id)), ['head', 'body', 'legs', 'boots', 'gloves', 'handL', 'handR', 'acc1', 'acc2', 'pet']);
   assert(Object.keys(D.EQUIP_ITEMS).length >= 20);
   for (const s of D.EQUIP_SLOTS) assert(Object.values(D.EQUIP_ITEMS).filter(i => i.slot === s.id).length >= 2, s.id);
   for (const it of Object.values(D.EQUIP_ITEMS)) { assert(D.EQUIP_SLOTS.some(s => s.id === it.slot) && it.name && it.ico && it.desc, it.id); for (const m of Object.keys(it.craftCost.items)) assert(D.ITEMS[m], it.id + ' needs ' + m); }
   const all = { head: 'scrap_helm', body: 'plate_coat', legs: 'rivet_greaves', boots: 'spring_boots', gloves: 'wire_fists', handL: 'mirror_buckler', handR: 'arc_cutter', acc1: 'battery_charm', acc2: 'glass_eye', pet: 'scav_drone' };
-  const st = D.calcEquipStats(all, { weapon: 5, armor: 5 }); assert.deepEqual([st.dmg, st.guard, st.lives, st.petDmg], [13, 5, 2, 6]); close(st.crit, .15); close(st.comboDmg, .04); close(st.arc, 0);
+  const st = D.calcEquipStats(all, { weapon: 5, armor: 5 }); assert.deepEqual([st.dmg, st.guard, st.lives, st.petDmg], [20, 6, 2, 6]); close(st.crit, .15); close(st.comboDmg, .04); close(st.arc, 0);
   assert.deepEqual(J(D.calcEquipStats({}, { weapon: 2, armor: 5 })), { dmg: 6, arc: 0, crit: 0, guard: 3, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 });
-  assert.equal(D.calcEquipStats({ handR: 'iron_shovel', body: 'pot_vest' }, { weapon: 5, armor: 5 }).dmg, 3); assert.equal(D.calcEquipStats({ body: 'pot_vest' }, { armor: 5 }).guard, 1);
+  assert.equal(D.calcEquipStats({ handR: 'iron_shovel', body: 'pot_vest' }, { weapon: 5, armor: 5 }).dmg, 15, 'a weaker worn weapon never makes it worse'); assert.equal(D.calcEquipStats({ handR: 'arc_cutter' }, { weapon: 2 }).dmg, 8); assert.equal(D.calcEquipStats({ body: 'pot_vest' }, { armor: 5 }).guard, 3);
   assert.deepEqual(J(D.calcEquipStats(undefined, undefined)), J(D.calcEquipStats({}, {})));
-  b = S(all); assert.deepEqual([b.lives, b.maxLives, b.guard], [5, 5, 5]); const h0 = b.hp; b.press(true, false); assert.equal(h0 - b.hp, Math.round((10 + 13 + 6) * (1 + (.1 + .04))));
+  b = S(all); assert.deepEqual([b.lives, b.maxLives, b.guard], [5, 5, 5]); const h0 = b.hp; b.press(true, false); assert.equal(h0 - b.hp, Math.round(10 * (30 + 13 + 6) / 30 * (1 + (.1 + .04))));
   // Quick-use items.
   assert.deepEqual(J(Object.keys(D.COMBAT_ITEMS)), ['medkit', 'stim', 'emp_trap', 'smoke_warp']);
   b = S(); b.press(false); b.press(false); assert.equal(b.lives, 1); let r = b.useItem('medkit'); assert.deepEqual([r.ok, r.kind, r.fledSafe, b.lives], [true, 'medkit', false, 2]); b.useItem('medkit'); assert.equal(b.lives, 3); assert.equal(b.useItem('medkit').ok, false, 'full hearts keep the medkit');
@@ -259,6 +259,18 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   const sy = y.g.state; sy.gold = 500; sy.vault = { rust_plate: 3, char_wood: 2 };
   assert(T.craftEquip('iron_shovel')); assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
   assert(T.equipItem('iron_shovel')); assert.equal(a.equip.handR, 'iron_shovel'); assert.deepEqual(J(a.gearInv), {}); assert.equal(T.equipItem('iron_shovel'), false);
+  // Worn gear and the combat level count in a real fight. Once an empty field of the save hid all worn gear.
+  assert.deepEqual(J(sy.equip), {}); { const f = () => ad.fighter(1e6), hurt = b => { b.hurt(100); return b.dealt; }, was = a.bxp; sy.gear.weapon = 0; assert.equal(f().stats.dmg, 3, 'the worn weapon counts'); assert.equal(hurt(f()), 110);
+    a.bxp = 1e4; const lv = A.combatLevelInfo(1e4).lv; assert.equal(f().bonus, 3 + lv - 1); assert.equal(hurt(f()), Math.round(100 * (32 + lv) / 30), 'a level adds to all damage'); a.bxp = was;
+    // Presses, skills, reactions and rapid taps all grow by the same share.
+    const at = (lv, go) => { const b = A.battle(1e7, [], {}, {}, [], lv); b.rng = () => .99; b.dealt = 0; go(b); return b.max - b.hp; };
+    for (const go of [b => b.press(true, false), b => b.cast('dark_dish', 1.5), b => b.cast('microwave', 3), b => { b.cast('torch', 1); b.cast('oven', 1); }, b => b.rushHit(), b => { b.cast('counter_parry', 1); b.press(false); }]) assert(Math.abs(at(31, go) - 2 * at(1, go)) <= 2, 'thirty levels double it');
+    const soft = b => { b.vuln = 1; b.skills = [{ on: 'start1', ids: [{ id: 'quantum', rank: 1 }], count: 0 }]; b.press(true, false); }; assert.equal(at(1, soft), Math.round(11 * 1.2) + Math.round(46 * 5 * 1.2), 'a weakened foe takes more from skills too'); }
+  // The numbers the pages show are the numbers of a fight.
+  { sy.gear.weapon = 2; const i = ad.attackInfo(); assert.equal(i.total, 30 + ad.fighter(9).bonus); assert.equal(i.base + i.level + i.weapon + i.gear + i.pet, i.total); assert(i.crafted && i.weapon === 6);
+    a.gearInv.wire_fists = 1; assert.deepEqual(J(ad.gearDiff('wire_fists')), { dmg: 3, crit: .02 }); delete a.gearInv.wire_fists; assert.deepEqual(J(ad.gearDiff('iron_shovel')), {});
+    for (const id of Object.keys(A.SKILLS)) { const b = ad.fighter(1e6), s = ad.skillInfo(id, 'sharp3', 3); b.hp = b.hp / 2; b.lives--; b.rng = () => .3; const hp = b.hp; if (A.SKILL_HIT[id]) { b.mark = null; b.cast(id, s.power); assert(Math.abs(hp - b.hp - s.hit) <= 1, id); } }
+    assert.equal(ad.skillInfo('torch', 'sharp3', 3).power, 1.5 * A.TRIGGERS.sharp3.power); sy.gear.weapon = 0; }
   assert(T.unequipSlot('handR')); assert.equal(a.gearInv.iron_shovel, 1); T.equipItem('iron_shovel');
   // Salvage: spare pieces only, half the recipe back, one more part per tier on random pieces.
   assert.equal(T.salvageGear([['iron_shovel', 1]]), null, 'a worn piece stays'); assert.equal(a.equip.handR, 'iron_shovel');

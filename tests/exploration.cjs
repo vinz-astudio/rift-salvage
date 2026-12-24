@@ -126,7 +126,7 @@ get('flee').onclick();assert.equal(s.boxGold,0);assert.equal(s.gold,500);
 s.ambush={enemy:1,level:4};g.restoreExploration();
 get('fight').onclick();
 assert(get('stageBox').innerHTML.includes('rightPad'),'the same two keys as in a ruin');
-assert.equal(g.target.battle.max,890,'level 4 bees: 1050 x .85, in tens');
+assert.equal(g.target.battle.max,980,'level 4 bees: 1150 x .85, in tens');
 for(let i=0;i<3;i++)g.miss();
 assert.equal(s.ambush,null);
 const xp=s.exploreXp;
