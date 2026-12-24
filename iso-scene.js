@@ -1508,7 +1508,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const onDoorStreet = w => dg.side === 'R'
             ? (w.x >= COLS + 1 && w.x < COLS + 4.5 && w.y > 0 && w.y < ROWS + 3)
             : (w.y >= ROWS + 1 && w.y < ROWS + 4.5 && w.x > 0 && w.x < COLS + 3);
-          const pick = !g.isDark && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
+          const pick = !g.isDark && !g.me && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
           if (pick) {
             const way = street(...LANES[pick.lane]), a = { x: pick.x, y: pick.y, fromLeft, id: g.spriteId = pick.id, walk: pick.walk, path: [] };
             Object.assign(pick, way[0], { path: way.slice(1), considered: false, pause: 0 });
