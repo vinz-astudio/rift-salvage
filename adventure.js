@@ -1241,10 +1241,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const slotKey = list => list.map(k => k.ids.length ? k.on + ':' + [...k.ids].sort() : '').join('|');   // the trigger of an empty slot does not matter
     const sameSkills = p => slotKey(p.skills) === slotKey(adv().skills) || (skillCount(usable(p.skills)) > 0 && slotKey(usable(p.skills)) === slotKey(usable(adv().skills)));
     const skillPresetNow = () => skillPresets().find(p => p.no === setPick && sameSkills(p)) || skillPresets().find(sameSkills);
-    function saveSkillPreset() {
+    function saveSkillPreset(name) {
       const skills = usable(adv().skills);
       if (!canSwitch() || skillPresets().length >= PRESETS || !skillCount(skills) || skillPresetNow()) return false;
-      setPick = freeNo(skillPresets()); skillPresets().push({ no: setPick, skills }); api.save(); cue('make');
+      setPick = freeNo(skillPresets()); skillPresets().push({ ...named(name), no: setPick, skills }); api.save(); cue('make');
       return true;
     }
     function loadSkillPreset(no) {
@@ -1270,8 +1270,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // What changes when a piece goes on, better and worse apart.
     const diffChips = id => { const list = Object.entries(gearDiff(id)); return `<div class="stat-chips diff">${list.map(([k, n]) => `<span class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '▲' : '▼'} ${STAT_NAMES[k]} ${n > 0 ? '+' : '−'}${statText(k, Math.abs(n))}</span>`).join('') || `<span>${_t('和身上的一样')}</span>`}</div>`; };
     // Saved sets, for skills and for gear: a number each, one more tile to save what is on now.
+    const askName = p => window.prompt(_t('预设名称（最多12字，留空用编号）'), p?.name || '');
+    const labelName = p => presetName(p.name).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    function bindRename(p, again, id) {
+      const button = $(id);
+      if (p && button) button.onclick = again(() => {
+        const name = askName(p);
+        if (name === null) return;
+        if (presetName(name)) p.name = presetName(name);
+        else delete p.name;
+        api.save();
+      });
+    }
     const setsHtml = ({ title, sets, attr, saveId, saveOff, full, drop }) => `<div class="sets"><div class="sets-head"><h3 class="trip-head">${title}</h3>${drop}</div>
-      <div class="sets-row">${sets.map(p => `<button class="set-tile ${p.now ? 'on' : ''}" ${attr}="${p.no}" aria-label="${_t`预设 ${p.no}`}" aria-pressed="${p.now}" ${p.off || ''}><b>${p.no}</b><small>${p.count}</small></button>`).join('')}<button class="set-tile save" id="${saveId}" ${saveOff ? 'disabled' : ''}>${full ? _t`预设已满 ${PRESETS} 个` : _t('＋ 记录')}</button></div></div>`;
+      <div class="sets-row">${sets.map(p => `<button class="set-tile ${p.now ? 'on' : ''}" ${attr}="${p.no}" aria-label="${_t`预设 ${p.no}`} ${labelName(p)}" aria-pressed="${p.now}" ${p.off || ''}><b>${p.no}</b>${p.name ? `<span class="set-name">${labelName(p)}</span>` : ''}<small>${p.count}</small></button>`).join('')}<button class="set-tile save" id="${saveId}" ${saveOff ? 'disabled' : ''}>${full ? _t`预设已满 ${PRESETS} 个` : _t('＋ 记录')}</button></div></div>`;
     const levelHead = lv => `<div class="war-head"><div class="war-lv"><small>${_t('战斗')}</small><b>Lv.${lv.lv}</b></div>
       <div class="war-xp"><div><span>${_t('战斗经验')}</span><span>${lv.cur}/${lv.need}</span></div><div class="xp-bar-track"><div class="xp-bar-fill" style="width:${Math.min(100, Math.round(lv.cur * 100 / lv.need))}%"></div></div><small>${_t`每升 1 级得 ${TREE_RULES.levelPoints} 技能点`}</small></div>
       <div class="war-pts">${pic('point', '⭐')}<b>${pointsLeft(adv())}</b><small>${_t('技能点')}</small></div></div>`;
@@ -1279,7 +1291,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const list = skillPresets(), now = skillPresetNow(), full = list.length >= PRESETS, off = canSwitch() ? '' : 'disabled';
       const count = p => { const all = skillCount(p.skills), can = skillCount(usable(p.skills)); return can < all ? _t`${can}/${all} 招` : _t`${all} 招`; };
       return setsHtml({ title: _t('技能预设'), attr: 'data-skillset', saveId: 'btnSaveSkills', full: full && !now, saveOff: off || now || full || !carried().length,
-        sets: list.map(p => ({ no: p.no, now: p === now, count: count(p), off })), drop: now ? `<button class="text-key danger" id="btnDropSkills">${_t`删除预设 ${now.no}`}</button>` : '' });
+        sets: list.map(p => ({ name: p.name, no: p.no, now: p === now, count: count(p), off })), drop: now ? `<button class="text-key" id="btnRenameSkills">${_t('预设改名')}</button><button class="text-key danger" id="btnDropSkills">${_t`删除预设 ${now.no}`}</button>` : '' });
     }
     const skillIco = u => D.UTENSILS.find(n => n.id === u)?.ico || SKILLS[u]?.ico || '⚡';
     let slotPick = -1, trigPick = -1;                                        // the slot whose skill list, or trigger list, is open
@@ -1442,9 +1454,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const sameGear = p => D.EQUIP_SLOTS.every(sl => (p.equip[sl.id] || '') === (adv().equip[sl.id] || ''));
     const gearPresetNow = () => presets().find(sameGear) || presets().find(p => p.no === gearSet);   // the one to delete; with pieces gone it never matches what is worn
     const inPreset = id => presets().some(p => Object.values(p.equip).includes(id));
-    function savePreset() {
+    function savePreset(name) {
       if (presets().length >= PRESETS || !Object.keys(adv().equip).length || presets().some(sameGear)) return false;
-      presets().push({ no: freeNo(presets()), equip: { ...adv().equip } }); api.save(); cue('make');
+      presets().push({ ...named(name), no: freeNo(presets()), equip: { ...adv().equip } }); api.save(); cue('make');
       return true;
     }
     function loadPreset(no) {
@@ -1539,7 +1551,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         pane.innerHTML = `<div class="gear-doll" aria-label="${_t('装备栏')}">${order.map(tile).join('')}<div class="doll-mid">${figure()}<div class="doll-attack">${pic('s_dmg', '⚔️')}<b>${attackInfo().total}</b><small>${_t('总攻击力')}</small></div></div></div>
           <div class="card-list" id="gearPick"><h3 class="trip-head">${placeOf(gearPick).name}</h3>${it ? row(it, statChips(it), `<button class="pill-btn" data-unequip="${gearPick}">${_t('卸下')}</button>`) : `<p class="exp-note">${_t('这个部位还空着。')}</p>`}
             ${others.map(([id, x]) => row(x, diffChips(id), `<button class="pill-btn amber" data-equip="${id}">${it ? _t('换上') : _t('装备')}</button>`)).join('') || `<button class="pill-btn" id="btnToStore">${_t('没有可换的，去「装备仓库」制作')} ›</button>`}</div>
-          ${setsHtml({ title: _t('装备预设'), attr: 'data-preset', saveId: 'btnSavePreset', full: full && !now, saveOff: now || full || !Object.keys(a.equip).length, sets: list.map(p => ({ no: p.no, now: p === now, count: _t`${Object.keys(p.equip).length} 件` })), drop: old ? `<button class="text-key danger" id="btnDropPreset">${_t`删除预设 ${old.no}`}</button>` : '' })}
+          ${setsHtml({ title: _t('装备预设'), attr: 'data-preset', saveId: 'btnSavePreset', full: full && !now, saveOff: now || full || !Object.keys(a.equip).length, sets: list.map(p => ({ name: p.name, no: p.no, now: p === now, count: _t`${Object.keys(p.equip).length} 件` })), drop: old ? `<button class="text-key" id="btnRenamePreset">${_t('预设改名')}</button><button class="text-key danger" id="btnDropPreset">${_t`删除预设 ${old.no}`}</button>` : '' })}
           <h3 class="trip-head">${_t('装备总加成')}</h3>${statTiles(stats)}
           <h3 class="trip-head">${_t('快捷道具栏')}</h3><div class="belt-list">${belts}</div>`;
       } else {
@@ -1565,8 +1577,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       each('[data-preset]', b => { const no = Number(b.dataset.preset), r = loadPreset(no); if (r) toast(r.gone ? _t`已换上预设 ${no}，有 ${r.gone} 件已经不在了` : _t`已换上预设 ${no}`); });
       if (page === 'gear') {
         if ($('btnToStore')) $('btnToStore').onclick = () => api.openTrip('store');
-        if ($('btnSavePreset')) $('btnSavePreset').onclick = again(() => { if (savePreset()) toast(_t('已记录为新预设')); });
+        if ($('btnSavePreset')) $('btnSavePreset').onclick = again(() => { const name = askName(); if (name !== null && savePreset(name)) toast(_t('已记录为新预设')); });
         const now = gearPresetNow();
+        bindRename(now, again, 'btnRenamePreset');
         if (now && $('btnDropPreset')) twice($('btnDropPreset'), again(() => { if (dropPreset(now.no)) toast(_t`预设 ${now.no} 已删除，装备还在`); }));
       }
       each('[data-equip]', b => equipItem(b.dataset.equip));
@@ -1605,8 +1618,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         each('[data-on]', b => { const [i, on] = pair(b.dataset.on); setTrigger(i, on); trigPick = -1; });
         each('[data-show]', b => { const [i, id] = pair(b.dataset.show); slotShow[i] = id; });
         each('[data-skillset]', b => { const no = Number(b.dataset.skillset), r = loadSkillPreset(no); if (r) toast(r.idle ? _t`已换上预设 ${no}，有 ${r.idle} 招还没学会或格子没开放` : _t`已换上预设 ${no}`); });
-        if ($('btnSaveSkills')) $('btnSaveSkills').onclick = again(() => { if (saveSkillPreset()) toast(_t('已记录为新预设')); });
+        if ($('btnSaveSkills')) $('btnSaveSkills').onclick = again(() => { const name = askName(); if (name !== null && saveSkillPreset(name)) toast(_t('已记录为新预设')); });
         const now = skillPresetNow();
+        bindRename(now, again, 'btnRenameSkills');
         if (now && $('btnDropSkills')) twice($('btnDropSkills'), again(() => { if (dropSkillPreset(now.no)) toast(_t`预设 ${now.no} 已删除，技能还在`); }));
         each('[data-put]', b => { const [i, id] = pair(b.dataset.put); putSkill(i, id); });
         each('[data-slotpick]', b => { const i = Number(b.dataset.slotpick); slotPick = slotPick === i ? -1 : i; });
@@ -1679,6 +1693,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, buyCombat, craftCombat }
     };
   }
+  const presetName = value => Array.from(typeof value === 'string' ? value.trim() : '').slice(0, 12).join('');
+  const named = value => presetName(value) ? { name: presetName(value) } : {};
   const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], primed: {}, combatInv: { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 } });
   // Until v13.33 there were five slots of one skill each, { id, on }. They keep their order and trigger as far as slots are open;
   // the skills that are left join those slots in turn, so none of them stops working.
@@ -1713,9 +1729,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
     n.skills = slotList(Array.isArray(a.skills) ? a.skills : base.skills, slotsAt(combatLevelInfo(a.bxp || 0).lv));
     n.skillPresets = (Array.isArray(a.skillPresets) ? a.skillPresets : []).filter((p, i, all) => p && Number.isInteger(p.no) && Array.isArray(p.skills) && all.findIndex(q => q?.no === p.no) === i)
-      .map(p => ({ no: p.no, skills: slotList(p.skills, SLOT_RULES.most) })).filter(p => p.skills.some(k => k.ids.length)).slice(0, 8);
+      .map(p => ({ ...named(p.name), no: p.no, skills: slotList(p.skills, SLOT_RULES.most) })).filter(p => p.skills.some(k => k.ids.length)).slice(0, 8);
     n.presets = (Array.isArray(a.presets) ? a.presets : []).filter((p, i, all) => p && Number.isInteger(p.no) && obj(p.equip) && all.findIndex(q => q?.no === p.no) === i).slice(0, 8)
-      .map(p => ({ no: p.no, equip: Object.fromEntries(Object.entries(p.equip).filter(([place, id]) => typeof id === 'string' && (!RD?.EQUIP_SLOTS || RD.EQUIP_SLOTS.some(sl => sl.id === place)))) }));
+      .map(p => ({ ...named(p.name), no: p.no, equip: Object.fromEntries(Object.entries(p.equip).filter(([place, id]) => typeof id === 'string' && (!RD?.EQUIP_SLOTS || RD.EQUIP_SLOTS.some(sl => sl.id === place)))) }));
     const r = n.route;
     if (!r || !Array.isArray(r.events) || r.events.length < 3 || r.events.length > 5 ||
         !r.events.every(e => EVENTS.includes(e)) || !Number.isInteger(r.index) || r.index < 0 || r.index >= r.events.length ||

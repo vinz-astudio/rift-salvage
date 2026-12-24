@@ -2620,6 +2620,8 @@ window.RIFT_EN = {
   "这个部位还空着。": "Nothing worn here yet.",
   "换上": "Swap",
   "没有可换的，去「装备仓库」制作": "Nothing to swap in. Craft in 'Store'",
+  "预设名称（最多12字，留空用编号）": "Set name (12 characters, blank for number)",
+  "预设改名": "Rename set",
   "装备预设": "Gear presets",
   "预设 {0}": "Set {0}",
   "{0} 件": "{0} pcs",

@@ -17,7 +17,7 @@ function boot(db = {}) {
   }
   const run = n => { for (let i = 0; i < n; i++) { ms += 40; now += 40; const list = [...frames.values()]; frames.clear(); list.forEach(f => f(ms)); } };
   const g = c.game;
-  return { g, rnd: v => { c.__rnd = v; }, A: c.window.RIFT_ADVENTURE, T: g.adventure.test, get, db, run, get adv() { return g.state.adv; }, get box() { return els.advStage.innerHTML; },
+  return { g, prompt: value => { c.window.prompt = () => value; }, rnd: v => { c.__rnd = v; }, A: c.window.RIFT_ADVENTURE, T: g.adventure.test, get, db, run, get adv() { return g.state.adv; }, get box() { return els.advStage.innerHTML; },
     fight(hit) { get('advKey0').onclick(); for (let i = 0; i < 40 && g.cap === 'capture' && !g.target.rush; i++) { g.press(hit); run(5); } run(60); } };
 }
 let x = boot(); const { A } = x, near = (w, r, day) => { const out = []; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const t = w.thing(i, j, day); if (t && t.kind !== 'home') out.push(i + ',' + j + t.kind + (t.foe ?? '')); } return out.join(' '); };
@@ -178,17 +178,22 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert(T.salvageGear([['r1', 1]])); assert.deepEqual(J(T.loadPreset(2)), { gone: 1 }); assert.deepEqual(J(a.equip), { handR: 'iron_shovel', body: 'pot_vest' });
   y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); assert(y.get('tabTrip').innerHTML.includes('删除预设 2'), 'a set with a lost piece can still be deleted');
   assert.deepEqual(J(A.normalize(J(a)).presets), J(a.presets)); assert.deepEqual(J(A.normalize({ ...J(a), presets: [null, { no: 1 }, { no: 2, equip: { tail: 'x', head: 'scrap_helm' } }, { no: 2, equip: {} }] }).presets), [{ no: 2, equip: { head: 'scrap_helm' } }]);
-  assert(T.dropPreset(1)); assert.equal(T.dropPreset(1), false); assert(T.savePreset()); assert.equal(a.presets[1].no, 1, 'a free number is used again');
-  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); const html = y.get('tabTrip').innerHTML; assert(html.includes('data-preset="2"') && html.includes('btnSavePreset') && html.includes('删除预设 1') && html.includes('data-place="pet"')); }
+  assert(T.dropPreset(1)); assert.equal(T.dropPreset(1), false); assert(T.savePreset('  <甲&乙>  ')); assert.equal(a.presets[1].no, 1, 'a free number is used again');
+  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); const html = y.get('tabTrip').innerHTML; assert(html.includes('data-preset="2"') && html.includes('btnSavePreset') && html.includes('删除预设 1') && html.includes('data-place="pet"'));
+  assert(html.includes('&lt;甲&amp;乙&gt;'));
+  y.prompt(null); y.get('btnRenamePreset').onclick(); assert.equal(a.presets[1].name, '<甲&乙>');
+  y.prompt('  采集  '); y.get('btnRenamePreset').onclick(); assert.equal(A.normalize(J(a)).presets[1].name, '采集');
+  y.prompt('  '); y.get('btnRenamePreset').onclick(); assert(!('name' in a.presets[1])); }
 // Skill presets: record, load, delete; skills that cannot be used now wait in the preset and in their slots.
 { const y = boot(), a = y.adv, T = y.T, lvXp = lv => { let n = 0; for (let i = 1; i < lv; i++) n += A.xpForCombatLevel(i); return n; }; y.g.mode('map'); y.run(2); a.bxp = lvXp(3); a.tree = { torch: 1, hands: 1, oven: 1 }; y.g.state.unlockedUtensils.push('oven');
   a.skills.forEach(k => { k.ids = []; }); assert.equal(T.saveSkillPreset(), false, 'nothing carried'); T.putSkill(0, 'torch'); T.putSkill(0, 'hands'); T.putSkill(1, 'oven'); T.setTrigger(1, 'crit2');
-  assert(T.saveSkillPreset()); assert.equal(T.saveSkillPreset(), false, 'the same set only once'); T.setTrigger(3, 'miss1'); const one = J(a.skillPresets[0]); assert.deepEqual(one.skills.slice(0, 2), [{ on: 'combo3', ids: ['torch', 'hands'] }, { on: 'crit2', ids: ['oven'] }]);
+  assert(T.saveSkillPreset('爆发')); assert.equal(a.skillPresets[0].name, '爆发'); assert.equal(T.saveSkillPreset(), false, 'the same set only once'); T.setTrigger(3, 'miss1'); const one = J(a.skillPresets[0]); assert.deepEqual(one.skills.slice(0, 2), [{ on: 'combo3', ids: ['torch', 'hands'] }, { on: 'crit2', ids: ['oven'] }]);
   T.putSkill(1, 'torch'); assert.equal(T.skillPresetNow(), undefined); assert(T.saveSkillPreset()); assert.deepEqual(J(T.loadSkillPreset(1)), { idle: 0 }); assert.deepEqual(J(a.skills), one.skills); T.putSkill(0, 'hands'); assert.deepEqual(J(a.skillPresets[0]), one, 'changing a slot leaves the preset alone');
   assert(T.resetTree()); assert.deepEqual(J(T.loadSkillPreset(1)), { idle: 3 }); assert.equal(T.loadout().length, 0); assert.equal(T.skillPresetNow().no, 1); assert.equal(T.saveSkillPreset(), false, 'nothing learned, nothing to save');
   a.tree = { torch: 1 }; assert.deepEqual(J(T.loadout()), [{ on: 'combo3', ids: [{ id: 'torch', rank: 1 }] }], 'a skill learned again is back in its slot');
   a.tree = { torch: 1, hands: 1, oven: 1 }; a.bxp = 0; assert.deepEqual(J(T.loadSkillPreset(1)), { idle: 1 }, 'slot 2 is closed'); assert.equal(T.loadout().length, 1); a.bxp = lvXp(3); assert.equal(T.loadout().length, 2, 'and works once it is open');
   y.g.adventure.renderSkillTree(y.get('tabSkills'), 'slots'); const html = y.get('tabSkills').innerHTML; assert(html.includes('data-skillset="2"') && html.includes('btnSaveSkills') && html.includes('删除预设 1'));
+  y.prompt('12345678901🔥x'); y.get('btnRenameSkills').onclick(); assert.equal(A.normalize(J(a)).skillPresets[0].name, '12345678901🔥');
   assert.deepEqual(J(A.normalize(J(a)).skillPresets), J(a.skillPresets)); assert.deepEqual(J(A.normalize({ ...J(a), skillPresets: [null, { no: 1 }, { no: 2, skills: [{ on: 'zz', ids: ['torch', 'nope', 'torch'] }, null, { on: 'crit2', ids: ['torch'] }] }, { no: 2, skills: [] }, { no: 3, skills: [] }] }).skillPresets).map(p => [p.no, p.skills.length, p.skills[0], p.skills[2].ids]), [[2, 4, { on: 'combo3', ids: ['torch'] }, []]]);
   const old = J(a); delete old.skillPresets; assert.deepEqual(J(A.normalize(old).skillPresets), []); assert(T.dropSkillPreset(1)); assert.equal(T.dropSkillPreset(1), false); assert.equal(T.loadout().length, 2, 'deleting keeps the slots');
   a.sta = 100; T.w.thing = (p, q) => p === 2 && !q ? { kind: 'beast', foe: 1 } : null; T.tap(1, 0); y.run(10); T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy()); assert.equal(T.loadSkillPreset(2), null, 'not during a fight'); }
@@ -623,10 +628,10 @@ for (const part of [0, .6]) {
   y.get('btnPause').onclick();
   const gold = s.gold; y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(s.energy, 0, 'nothing comes back'); assert.equal(s.gold, gold);
 }
-// The target of the beast leaps when 40 % of the pointer's way is left, away or towards it, and glides: no frame moves it far. Towards the pointer there is time to press.
+// The target of the beast leaps when 36 degrees remain, away or towards it, and glides: no frame moves it far. Towards the pointer there is time to press.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9 }; a.raid = 3; a.raidGrade = 2; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1); const t = y.g.target; t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; let leaps = 0; const ways = [];
-  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap, dir = y.g.ring.dir, own = y.g.ring.span, way = () => ((y.g.ring.angle - y.g.ring.pointer) * dir - (dir < 0 ? own : 0) + 720) % 360; let was = y.g.ring.angle, k = 0; const last = way() - t.leap.wait; assert(last > .4 * 180 && last < .4 * 241, 'starts with 40 % left: ' + last);
+  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap, dir = y.g.ring.dir, own = y.g.ring.span, way = () => ((y.g.ring.angle - y.g.ring.pointer) * dir - (dir < 0 ? own : 0) + 720) % 360; let was = y.g.ring.angle, k = 0; const last = way() - t.leap.wait; assert(Math.abs(last - 36) < .001, 'starts at 36 degrees: ' + last);
     while (t.leap && k++ < 60) { t.rush = null; const near = way(), still = t.leap.wait > 0; y.run(1); if (still && y.g.ring.angle !== was) assert(near < last + 12 && way() < last + 66, 'moves late: ' + near); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 14, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap, 'glides to its end'); ways.push(by * dir > 0);
     if (by * dir > 0) assert(Math.abs(by) >= 42 && Math.abs(by) <= 64, 'away ' + by); else assert(Math.abs(by) <= 64 && (Math.abs(by) <= own * .35 + .01 || (last - Math.abs(by) + own) / (t.boss.speed * 115) >= .42 - .01), 'towards ' + by); assert(Math.abs((y.g.ring.angle - from - by + 1260) % 360 - 180) < .01, 'lands where it should'); }
   assert(ways.filter(Boolean).length > 10 && ways.filter(w => !w).length > 10, 'both ways');

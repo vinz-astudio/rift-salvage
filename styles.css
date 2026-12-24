@@ -2347,3 +2347,6 @@ button.event-ring[aria-pressed="true"]{border-color:var(--rc);background:color-m
 @media(max-height:620px){.merchant-sheet:has(.kit-top){height:96%}}
 .engraved{display:block;color:#ffd86b!important}
 
+
+.sets-head { flex-wrap:wrap; }
+.set-name { display:block; font-size:12px; overflow-wrap:anywhere; white-space:normal; }
