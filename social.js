@@ -393,10 +393,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     visitPops.push({ seatIdx: 0, text: '😋 ' + dish.name, born: Date.now() });
     seatTimer = setTimeout(() => { visitSeats.length = 0; }, 25000);
   }
+  // Emoji for a review. They go into the text itself, so the server and older versions need nothing new.
+  const REVIEW_EMOJI = ['😋', '😍', '👍', '❤️', '🔥', '😂', '😐', '😢', '🤢', '👎'];
+  // A cut in the middle of an emoji would leave half of it behind.
+  const reviewText = t => clip(t, R.reviewMax).replace(/[\uD800-\uDBFF]$/, '');
+  function addEmoji(box, emoji) {
+    const from = box.selectionStart ?? box.value.length, to = box.selectionEnd ?? from;
+    if (box.value.length - (to - from) + emoji.length > R.reviewMax) { G.toast(_t`评价最多 ${R.reviewMax} 字`); return; }
+    box.setRangeText(emoji, from, to, 'end');
+    G.cue('tap');
+  }
   async function sendReview(text) {
     const r = reviewing, shop = visiting;
     reviewing = null;
-    const msg = clip(text, R.reviewMax);
+    const msg = reviewText(text);
     if (msg && r && shop) {
       try { await send(shop.uid, { type: 'review', dish: r.dish.name, text: msg }); G.toast(_t('评价已送给店主')); }
       catch (err) { G.toast(_t('评价没有送出：') + (err?.message || _t('请稍后重试'))); }
@@ -570,8 +580,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div>你吃了「${esc(r.dish.name)}」，支付 ${G.COIN}${r.dish.price}。</div>
           ${r.learned ? _t`<div class="learned">💡 你领悟了这道菜的菜谱！已加入你的菜单。</div>` : ''}
           <textarea id="reviewText" maxlength="${R.reviewMax}" rows="3" placeholder="写一句评价给店主（最多 ${R.reviewMax} 字）"></textarea>
+          <div class="review-emoji" role="group" aria-label="表情">${REVIEW_EMOJI.map(e => `<button type="button" class="pill-btn" data-emoji="${e}">${e}</button>`).join('')}</div>
           <div class="friend-keys"><button class="pill-btn ok" id="reviewSend">送出评价</button><button class="pill-btn" id="reviewSkip">不写了</button></div>
         </div>`;
+      document.querySelectorAll('[data-emoji]').forEach(b => {
+        b.onpointerdown = e => e.preventDefault();          // the text box keeps its cursor, and a phone's keyboard stays as it is
+        b.onclick = () => addEmoji($('reviewText'), b.dataset.emoji);
+      });
       $('reviewSend').onclick = () => sendReview($('reviewText').value);
       $('reviewSkip').onclick = () => sendReview('');
       return;
