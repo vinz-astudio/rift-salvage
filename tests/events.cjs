@@ -40,6 +40,10 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     }
   }
   assert.equal(seen.size, 20);
+  // The pointer starts as fast as in hell. The first week keeps the speed and the marks its scores were made with.
+  { const at = w => { const ev = E.eventOf(w), b = E.setUp(ev, ev.picks[0], E.advise(ev)).boss, start = b.speed * b.pace; b.grow(120); return [start, b.speed * b.pace]; }, hell = A.BOSSES.map(b => b.grades[3].speed);
+    assert.deepEqual(at(E.FIRST), [1.9, 3.8]); assert.deepEqual(Array.from(E.eventOf(E.FIRST).goals, g => g.need), [10500, 21500, 42500, 58500]);
+    for (const w of [1, 7, 40]) { const [start, end] = at(E.FIRST + w); assert(start >= Math.min(...hell) && start <= Math.max(...hell)); assert(Math.abs(end - 3.8) < .01, 'no faster in the end than before'); } }
   // The rules of the week, the saves, and the poison of a wrong colour.
   {
     const ev = E.eventOf(E.FIRST), find = (l, id) => l.find(x => x.id === id), third = find(E.RINGS, 'colour'), kit = [{ on: 'combo3', id: 'torch' }, { on: 'sharp2', id: 'counter_parry' }, { on: 'alt3', id: 'hands' }, { on: 'crit2', id: 'jar' }];

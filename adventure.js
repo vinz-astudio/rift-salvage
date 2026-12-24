@@ -372,7 +372,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // a grade makes that game harder and pays more. Winning a grade opens the next one of the same boss.
   // hp is fixed, whatever the licence. par: seconds for a good time; BOSS_LIMIT ends the fight.
   // Both from simulated players: tests/adventure.cjs holds the numbers together.
-  // Ring: speed, arc (less step in each phase, more accel). tide: how far the pointer swells and slackens.
+  // Ring: speed, arc (less step in each phase, more accel). The speed climbs by about an eighth from grade to grade (Vinz: the higher, the faster).
+  // Hell starts so fast that it speeds up less in its phases: at the worst moment the pointer still needs about a tenth of a second to cross the arc. tide: how far the pointer swells and slackens.
   // turns: does the pointer turn round after this hit. gap: degrees to the next arc, [least, most].
   // Loot: count items, own of them from cat, in quality by loot: percent for tier I, II and so on up to the best one. gear: the two tiers of its gear, [usual, best].
   // Neither goes by licence, rating or build: every grade has a best tier of its own that no easier grade can drop. The rating only decides how
@@ -381,7 +382,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
     { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
     { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 36, own: 24, loot: [0, 0, 38, 45, 17], gear: [3, 4], xp: 1.8, step: 5, accel: .15 },
-    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, loot: [0, 0, 18, 47, 28, 7], gear: [4, 5], xp: 2.3, step: 5, accel: .15, mixed: true }
+    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, loot: [0, 0, 18, 47, 28, 7], gear: [4, 5], xp: 2.3, step: 5, accel: .1, mixed: true }
   ], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
   // Hell: more than twice the life of hard, about a minute for full gear at the top level. A boss keeps its own game, and each fight lays the game of another boss, drawn by lot, on top (mixBoss).
   // At hard and hell the game of a boss comes up 30 % more often than it was first made (bare, flow, twin, hop, bite); two targets show every time, which is the most there is.
@@ -392,40 +393,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       how: _t('身披铁甲。按中亮心才能敲碎铁甲，敲光后短时间内伤害大增。'), tip: _t('瞄准亮心碎甲'),
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
       grades: [{ hp: 6500, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
-        { hp: 38000, par: 85, speed: 1.9, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
-        { hp: 78000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 6 },
-        { hp: 165000, par: 110, speed: 2.2, arc: 58, plates: 4, dull: .5, soft: 1.7, bare: 6 }],
+        { hp: 38000, par: 85, speed: 2, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
+        { hp: 78000, par: 105, speed: 2.2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 6 },
+        { hp: 165000, par: 110, speed: 2.55, arc: 58, plates: 4, dull: .5, soft: 1.7, bare: 6 }],
       phases: [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')], shouts: ['', _t('🔥 二阶 · 过热！'), _t('⚡ 三阶 · 狂暴！')] },
     // Current: the pointer rushes and stalls without a rhythm. tide: how much, flow: how often (1 if not given).
     { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', kind: _t('水产'), color: '#5fd0c6', play: 'wild', trait: _t('水流难测'),
       how: _t('指针被水流带着走，忽快忽慢，差别很大。看准流速再出手。'), tip: _t('指针忽快忽慢'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
-      grades: [{ hp: 4200, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 24000, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 43000, par: 105, speed: 1.8, arc: 68, tide: .65, flow: 1.3 },
-        { hp: 92000, par: 110, speed: 2, arc: 63, tide: .68, flow: 1.3 }],
+      grades: [{ hp: 4200, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 24000, par: 85, speed: 1.8, arc: 71, tide: .55 }, { hp: 43000, par: 105, speed: 2, arc: 68, tide: .65, flow: 1.3 },
+        { hp: 92000, par: 110, speed: 2.25, arc: 63, tide: .68, flow: 1.3 }],
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
     // Decoy: two arcs of the same shape, the green one is a fake that strikes back. twin: how often there are two.
     // pierce: a shield does not stop the answer.
     { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', kind: _t('菌植'), color: '#d58bff', play: 'decoy', trait: _t('真假难辨'),
       how: _t('会亮出两个一模一样的目标，只有颜色不同。绿色是假花苞，按到会立刻被反击。'), tip: _t('绿色的是假的'),
       turns: (phase, hits) => hits % 3 === 0, gap: () => [74, 104],
-      grades: [{ hp: 3600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.05, arc: 60, twin: 1, pierce: true },
-        { hp: 88000, par: 110, speed: 2.15, arc: 58, twin: 1, pierce: true }],
+      grades: [{ hp: 3600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 2, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.25, arc: 60, twin: 1, pierce: true },
+        { hp: 88000, par: 110, speed: 2.5, arc: 58, twin: 1, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
     // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps
     // away or towards the pointer when that comes near (LEAP in app.js). pierce: a shield does not stop the answer.
     { key: 'boss4', name: _t('獠牙兽王'), icon: ['bosses', 2], cat: 'meat', kind: _t('肉类'), color: '#ff7a6b', play: 'counter', trait: _t('敏捷凶猛'),
       how: _t('动作最快，指针快到时，目标有时会突然滑开，或迎面滑来。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
-      grades: [{ hp: 3400, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .39, pierce: true },
-        { hp: 80000, par: 105, speed: 2.25, arc: 66, feed: .025, hop: .39, pierce: true }],
+      grades: [{ hp: 3400, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.15, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.4, arc: 67, feed: .03, hop: .39, pierce: true },
+        { hp: 80000, par: 105, speed: 2.65, arc: 66, feed: .025, hop: .39, pierce: true }],
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
     // Colour: the arc has the colour of one key and turns up anywhere on the ring. The wrong key poisons: life drains slowly, past the shield.
     // venom: seconds of poison for one wrong key (VENOM), bite: how fast it takes hearts (1 if not given). blind: the keys no longer light up.
     { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('神出鬼没'),
       how: _t('目标在圆环上随机出现。蓝色按左击，橙色按右击，紫色都行。按错颜色会中毒，慢慢扣血。'), tip: _t('看颜色选按键'),
       turns: () => Math.random() < .5, gap: () => [55, 360],
-      grades: [{ hp: 4000, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 23500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 42000, par: 105, speed: 2.05, arc: 60, venom: 8, bite: 1.3, blind: true },
-        { hp: 92000, par: 110, speed: 2.2, arc: 58, venom: 8, bite: 1.3, blind: true }],
+      grades: [{ hp: 4000, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 23500, par: 85, speed: 2, arc: 63, venom: 6 }, { hp: 42000, par: 105, speed: 2.25, arc: 60, venom: 8, bite: 1.3, blind: true },
+        { hp: 92000, par: 110, speed: 2.55, arc: 58, venom: 8, bite: 1.3, blind: true }],
       phases: [_t('一阶 · 微辣'), _t('二阶 · 爆香'), _t('三阶 · 五味乱')], shouts: ['', _t('🌶️ 二阶 · 爆香！'), _t('🌈 三阶 · 五味乱！')] }
   ];
   for (const b of BOSSES) b.grades = b.grades.map((g, i) => ({ tide: 0, ...b, ...GRADES[i], ...g, name: b.name, color: b.color, key: b.key, grade: i, gradeName: GRADES[i].name, gradeColor: GRADES[i].color, grades: null }));
