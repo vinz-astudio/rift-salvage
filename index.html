@@ -171,13 +171,15 @@
           <button class="corner-key rank-key" id="btnRankBoss">排行</button>
         </div>
         <div id="missions" class="field-scroll" hidden>
-          <div id="raidPick" role="group" aria-label="首领挑战"></div>
-          <div id="raidGrades" role="group" aria-label="难度"></div>
-          <div class="route-card raid" id="raid">
-            <i id="raidArt" aria-hidden="true"></i>
-            <button id="raidEvent" hidden></button>
-            <small>首领挑战</small><b id="raidName"></b><span id="raidNote"></span><span id="raidLoot"></span>
-            <span id="raidCost"></span><div class="raid-keys"><button id="raidGo">挑战</button><button id="raidTry">练习</button></div>
+          <button class="route-card" id="raidEvent" hidden></button>
+          <div class="raid-deck" id="raid">
+            <div id="raidGrades" role="group" aria-label="难度"></div>
+            <div class="raid-stage">
+              <div id="raidSlides"></div>
+              <div class="raid-step"><button id="raidEasier" aria-label="降低难度"></button></div><div class="raid-step harder"><button id="raidHarder" aria-label="提高难度"></button></div>
+              <div class="raid-keys"><button id="raidGo">挑战</button><button id="raidTry">练习</button></div>
+            </div>
+            <div id="raidPick" role="group" aria-label="首领挑战"></div>
           </div>
           <button class="route-card expedition" id="expedition">
             <span class="game-sprite advfoe" style="--pos:33.3333% 100%" aria-hidden="true"></span>

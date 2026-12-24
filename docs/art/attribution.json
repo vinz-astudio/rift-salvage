@@ -18,6 +18,7 @@
     { "file": "foes.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advfoes.png", "cols": 4, "rows": 2, "cell": 300, "key": "magenta" },
     { "file": "bosses.webp", "cols": 4, "rows": 1, "cell": 400, "key": "magenta" },
+    { "file": "bosses-event.webp", "cols": 5, "rows": 1, "cell": 400, "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "advcamp.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advprops.png", "cols": 4, "rows": 3, "cell": 120, "key": "magenta" },
     { "file": "pack.webp", "size": [2112, 2112], "source": "OpenAI image generation (Codex), v13.41 and v13.43" },
