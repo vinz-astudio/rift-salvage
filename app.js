@@ -2092,6 +2092,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function paintScoreRing(b, boss) {
     const next = boss.goals.findIndex(g => b.total < g.need), low = next > 0 ? boss.goals[next - 1].need : 0;
     const text = _t`总伤害 ${b.total.toLocaleString('en-US')}`, el = $('enemyLife'), done = next < 0 ? boss.goals.length : next;
+    el.classList?.add?.('score');
     if (el.textContent !== text) el.textContent = text;
     $('enemyHpRing').style?.setProperty?.('--hp', next < 0 ? '100' : ((b.total - low) / (boss.goals[next].need - low) * 100).toFixed(2));
     if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`🏅 达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }

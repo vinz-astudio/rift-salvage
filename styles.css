@@ -1706,6 +1706,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena .ring-center { animation:none; }
 .arena-meter { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; justify-items:center; width:64%; text-align:center; color:#fff5db; font-size:max(12px,calc(var(--ring)*.058)); font-weight:900; font-variant-numeric:tabular-nums; }
 .center-hp { font-size:11px; line-height:1.1; font-weight:900; color:#ffd4c4; background:rgba(24,14,22,.82); border:1px solid rgba(255,140,105,.45); padding:1px 7px; border-radius:999px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.center-hp.score { font-size:14px; padding:2px 9px; color:#fff1b8; border-color:#ffe066aa; }   /* the event's total damage */
 .enemy-hp-ring { position:absolute; inset:0; pointer-events:none; }
 .enemy-hp-ring [pathLength] { stroke-dasharray:var(--hp,100) 200; }
 .hp-now { stroke:url(#hpFill); } .endless .hp-now { stroke:#b06cf0; } .endless .hp-ghost { stroke:none; } .hp-ghost { stroke:#ffdc32; } .hp-gloss { stroke:#fff; stroke-opacity:.6; } .hp-shade { stroke:#7c1420; stroke-opacity:.38; }
@@ -1877,6 +1878,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   .ring-banner { padding:2px 8px; font-size:11px; }
   /* A small ring: health, combo and bonus stay on the plate, clear of the health ring and the hit zones. */
   .center-hp { font-size:10px; letter-spacing:-.05em; word-spacing:-.15em; padding:0 3px; }
+  .center-hp.score { font-size:12px; letter-spacing:-.02em; word-spacing:0; padding:1px 6px; }
   .arena-meter strong[class] .combo-main, .arena-meter strong .combo-main { font-size:1.2em; letter-spacing:0; }
   .arena-meter strong .combo-lr { font-size:12px; gap:3px; } .arena-meter strong .combo-lr i { padding:0 4px; }
   .arena-meter strong .combo-lr.long { font-size:11px; }

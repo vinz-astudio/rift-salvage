@@ -76,7 +76,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   const stock = () => Object.values(s.vault).reduce((n, x) => n + x, 0), had = stock();
   assert(E.claim(s, 'rave1')); assert(!E.claim(s, 'rave1')); assert.equal(s.honors.times.rave1, 1); assert(s.honors.got.rave1);
   { const gifts = E.giftsOf(s.honors, 'junk'); assert.equal(Object.values(gifts).reduce((n, x) => n + x, 0), 10); assert(Object.keys(gifts).every(id => [1, 2].includes(G.D.ITEMS[id].tier) && G.D.ITEMS[id].cat === 'junk')); assert.equal(s.honors.owed.length, 0); }
-  await T.send(); assert.equal(weeks[E.FIRST][uid].score, need[1] + 7); weeks[E.FIRST].x = { uid: 'x', code: 'ABCD2345', name: 'x', look: 1, frame: '', medals: [], score: need[1] + 90, scoreAt: 1 };
+  await rest(); await T.send(); assert.equal(weeks[E.FIRST][uid].score, need[1] + 7); weeks[E.FIRST].x = { uid: 'x', code: 'ABCD2345', name: 'x', look: 1, frame: '', medals: [], score: need[1] + 90, scoreAt: 1 };
   now = monday + 5; await rest(); assert.equal(E.record(s).week, E.FIRST + 1); assert.equal(E.record(s).best, 0); assert.equal(s.honors.times.rave2, 1, 'given without a claim'); assert(!s.honors.times.rave3); assert(mails().some(t => t.includes('活动勋章')));
   assert.equal(stock(), had + 10, 'the materials come with the medal');
   assert.equal(JSON.stringify(s.honors.engraved), JSON.stringify([{ week: E.FIRST, place: 2 }])); await rest(); assert.equal(s.honors.engraved.length, 1);
