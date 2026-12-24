@@ -2031,7 +2031,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .equip-slot.selected { box-shadow:0 0 0 2px #57d8dc; }
 
 /* The floor and the crop atlas use the same portrait composition. */
-.farm-view { container-type:size; isolation:isolate; background:#d9a359; --cut:74.87cqh; --strip:36.46cqh; }
+.farm-view { container-type:size; isolation:isolate; background:#d9a359; --cut:57.10cqh; --strip:36.46cqh; }
 .farm-view .field-head { position:relative; z-index:3; color:#fff5d8; padding:8px; }
 .field-head strong { white-space:nowrap; }
 [data-unequip] small { max-width:100%; white-space:normal; }
@@ -2093,13 +2093,13 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .bears i:nth-child(3) { left:82%; top:54%; }
 .bears i:first-child:not(:only-child) { top:28%; }
 #farmUp { min-height:44px; margin-left:4px; color:#ffe69b; font-size:14px; font-weight:900; white-space:nowrap; }
-.plot small { display:block; position:absolute; white-space:nowrap; left:50%; bottom:0; transform:translateX(-50%); border-radius:12px; font-size:12px; font-weight:900; background:#402d28; color:#fff6d5; padding:3px 10px; font-variant-numeric:tabular-nums; }
+.plot small { display:flex; align-items:center; gap:5px; position:absolute; white-space:nowrap; left:50%; bottom:0; transform:translateX(-50%); border-radius:12px; font-size:12px; font-weight:900; background:#402d28; color:#fff6d5; padding:3px 10px; font-variant-numeric:tabular-nums; }
 .plot small:empty { display:none; }
 .plot.ripe small { background:#205b39; border:2px solid #ffe69b; color:white; }
 .plot.fallow small { background:#fff0c6; border:2px solid #704030; color:#60371d; }
 .plot.fallow .plot-art { filter:saturate(.7); }
 .plot.rubble small { color:#fff6ce; }
-.buried .plot { filter:saturate(.75); opacity:.85; }
+.buried .plot { filter:saturate(.75); }
 .farm-bot { position:absolute; left:50%; width:min(15cqw,9cqh); aspect-ratio:1; pointer-events:none; transform:translate(-50%,0); }
 .farm-bot .game-sprite { --icon:min(15cqw,9cqh); position:relative; background-image:url('./art/advfoes.png'); background-size:400% 200%; }
 #farmHint { position:absolute; bottom:2%; left:6px; right:calc(clamp(44px,14.4cqw,56px) + 14px); width:fit-content; margin:auto; text-align:center; font-size:13px; font-weight:900; pointer-events:none; }
