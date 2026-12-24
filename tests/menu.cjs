@@ -7,7 +7,7 @@ const noop = () => {};
 const elements = {};
 const get = id => elements[id] ??= {
   classList: { contains: () => id === 'drawer', toggle: noop, add: noop, remove: noop },
-  style: {}, dataset: {}, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop
+  style: {}, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop
 };
 const document = { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null };
 const c = vm.createContext({
@@ -356,4 +356,23 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   box.onclick(); assert.equal(state.menu[1].auto, true);
   clock.now = realNow;
   console.log('Buying by recipe passed');
+}
+
+// Deleting a dish: asks first, keeps orders already taken, and cannot touch a UR recipe.
+{
+  const keys = {}, press = (sel, data = {}) => { renderRestaurantMenu(); const b = keys[sel][0]; Object.assign(b.dataset, data); b.onclick(); };
+  get('restMenuPane').querySelectorAll = sel => (keys[sel] = [{ dataset: {} }]);
+  const urDef = D.UR_RECIPES[0], ur = { ...urDef, isUR: true }, copy = { ...dish, id: 3, isUR: true, name: 'copy' };
+  Object.assign(state, { dishes: [{ ...dish }, copy, ur], menu: { 1: { active: true, price: 5 }, 3: { active: true, price: 5 }, [ur.id]: { active: true, price: 9 } } });
+  renderRestaurantMenu();
+  assert(html.includes('data-drop-dish="1"') && html.includes('data-drop-dish="3"') && !html.includes(`data-drop-dish="${ur.id}"`) && !html.includes('drop-ask'));
+  press('[data-drop-dish]', { dropDish: '1' }); assert(html.includes('data-drop-yes="1"')); assert.equal(state.dishes.length, 3, 'the first tap only asks');
+  renderRestaurantMenu(); assert(html.includes('data-drop-yes="1"'), 'a kitchen tick keeps the question open');
+  press('[data-drop-no]'); assert(!html.includes('drop-ask')); assert.equal(state.dishes.length, 3);
+  const seat = { dishName: 'test', price: 5 }; state.seats[0] = seat; lab().last = { dish: state.dishes[0] }; lab().view = 'result';
+  press('[data-drop-dish]', { dropDish: '1' }); press('[data-drop-yes]', { dropYes: '1' });
+  assert.equal(state.dishes.map(d => d.id).join(), [3, ur.id].join()); assert(!(1 in state.menu)); assert.equal(state.seats[0], seat, 'an order already taken goes on'); assert.equal(lab().last, null);
+  press('[data-drop-yes]', { dropYes: ur.id }); assert.equal(state.dishes.length, 2, 'a UR recipe stays');
+  state.seats[0] = null; state.dishes = [copy]; press('[data-drop-yes]', { dropYes: '3' }); assert(html.includes('尚无已研发')); for (let i = 0; i < 5; i++) tick();
+  console.log('Deleting dishes passed');
 }

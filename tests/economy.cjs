@@ -23,7 +23,10 @@ const first = D.orderPrice('rotten_beef', 0); assert(first > D.getMerchantSellPr
 const ten = g.order('rotten_beef', 10); assert.equal(ten, first * 10); assert.equal(s.gold, 1e6 - ten); assert.equal(s.vault.rotten_beef, 10);
 assert(D.orderPrice('rotten_beef', 10) > first); assert.equal(D.orderPrice('rad_fish', 0), first, 'each kind has a price of its own');
 assert.equal(D.orderCost('rad_fish', 0, 25), D.orderCost('rad_fish', 0, 7) + D.orderCost('rad_fish', 7, 18));
-now += 3600e3; g.market(); assert.deepEqual({ ...s.market.ordered }, {});
+// Every kind shares a second rise, so a wide menu does not dodge it.
+s.gold = 1e9; const fishes = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier <= 1 && !id.endsWith('__up')).slice(0, 20); for (const id of fishes) g.order(id, 9);
+const total = Object.values(s.market.ordered).reduce((a, b) => a + b, 0); assert(total >= D.ORDER.allLot); assert(g.order('p_ash_sprout', 1) > D.orderPrice('p_ash_sprout', s.market.ordered.p_ash_sprout - 1, 0), 'dearer after a lot of anything');
+now += 3600e3; g.market(); assert.deepEqual({ ...s.market.ordered }, {}); s.gold = 1e6;
 // Red and purple stay for exploring and the factory. Nothing is sold on credit.
 assert(g.order(gold, 1) > 0); assert.equal(g.order(red, 1), 0); assert.equal(g.order('rotten_beef__up', 1), 0);
 s.gold = first - 1; assert.equal(g.order('rotten_beef', 1), 0); assert.equal(s.gold, first - 1);
@@ -32,7 +35,7 @@ s.gold = first - 1; assert.equal(g.order('rotten_beef', 1), 0); assert.equal(s.g
 const chef = { uid: 'c', role: 'chef', name: 'c', skill: 5, onDuty: true, shiftMorning: true, shiftEvening: true, stamina: 100, mood: 100, loyalty: 100, wage: 1 };
 const dish = { id: 1, name: 'd', steps: 1, methods: ['flame'], edibleStars: 4, darkStars: 0, materials: { rotten_beef: 1 } };
 const kitchen = over => { Object.assign(s, { gold: 1000, rep: 500, staff: [{ ...chef }], vault: { cracked_bowl: 9 }, dishes: [dish], menu: { 1: { active: true, price: 100 } }, wasted: 0, seats: Array(8).fill(null) }, over); Object.assign(s.market, { ordered: {}, chefOrder: true }); return g.chef([dish]); };
-assert(kitchen()); assert.equal(s.vault.rotten_beef, 1); assert(g.chef([dish])); assert(!g.chef([dish]), 'two portions ahead, no more');
+s.farmBought = {}; assert(kitchen()); assert.equal(s.vault.rotten_beef, 1); assert.deepEqual({ ...s.farmBought }, { rotten_beef: 1 }, 'the factory hears what was paid for'); assert(g.chef([dish])); assert(!g.chef([dish]), 'two portions ahead, no more');
 assert(!kitchen({ menu: { 1: { active: true, price: first } } }), 'not at a loss'); assert(!kitchen({ wasted: .9 }), 'not for guests who leave');
 assert(!kitchen({ staff: [] })); assert(!kitchen({ menu: { 1: { active: true, price: 100, auto: false } } })); kitchen(); s.market.chefOrder = false; s.vault.rotten_beef = 0; assert(!g.chef([dish]));
 

@@ -11,8 +11,8 @@ fs.mkdirSync(out, { recursive: true });
 const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, get t() { return activeTarget; }, set hold(v) { capHoldUntil = v; }, set angle(v) { capAngle = v; }, set combo(v) { capCombo = v; }, set travel(v) { capTravel = v; }, set mode(v) { mode = v; }, set holes(v) { riftHoles = v; },
   rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, placeArc, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, catchItem, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
 
-// Meant to be so: the numbers of empty plots slide sideways; a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened.
-const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|^\d+ <#slots-\d+> @/;
+// Meant to be so: the numbers of empty plots slide sideways; a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened; the podium of the boards cuts a name after two lines.
+const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|<span> (cut by b|in b \(cut\)|x .* <em>)$|^\d+ <#slots-\d+> @/;
 
 async function part(browser, size, name, run) {
   const [w, h] = size.split('x').map(Number);
@@ -92,12 +92,13 @@ const PARTS = {
       s.social.friends = [{ uid: 'uid-long', code: 'CATS2345', name: document.documentElement.lang.startsWith('en') ? 'Wasteland Grandmothers' : '外婆秘制废土深海大满汉全席餐厅老板娘二号', rep: 1234567, look: 15, badge: { frame: 'codex100', medals: ['codex100', 'boss3', 'fans2'] } }]; G.save(); window.RIFT_SOCIAL._test.openCard(); });
     await tap('#btnMe'); await scan('card', '#socialBody'); await tap('#meTabMarks'); await scan('marks', '#socialBody'); await tap('#meTabBoard'); await scan('board-friends', '#socialBody'); await tap('[data-rall="1"]'); for (const b of ['codex', 'fame', 'boss', 'fans']) { await tap(`[data-board=${b}]`); await scan('board-' + b, '#socialBody'); } await tap('#raidEvent'); await js(() => { const E = window.RIFT_EVENTS, s = window.RIFT_GAME.state; E.finish(s, E.record(s).week, 80.4); }); await tap('#raidEvent'); await scan('event', '#socialBody'); await tap('#closeSocial'); await tap('#btnFriends'); await scan('friends-faces', '#socialBody'); await tap('#closeSocial');
     await tap('#btnStroll', 1500); await look('visit');
-    if (await js(() => !!document.getElementById('visitOrder'))) { await tap('#visitOrder'); await scan('visit-menu', '#socialBody'); await tap('#closeSocial'); await js(() => document.getElementById('visitHome')?.click()); }
+    if (await js(() => !!document.getElementById('visitOrder'))) { await tap('#visitOrder'); await scan('visit-menu', '#socialBody'); await tap('[data-order]', 400); await look('visit-review'); await tap('#closeSocial'); await js(() => document.getElementById('visitHome')?.click()); }
   },
   async manage({ tap, scan, js, look }) {
     for (const [key, box, pages] of [['btnRest', 'tabRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', 'tabMenu', ['menu:price']], ['btnKitchen', 'tabKitchen', ['kitchen:tools', 'kitchen:market']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); } }
     await tap('#btnRest'); await tap('[data-page="rest:hire"]'); for (let i = 0; i < 2; i++) await js(() => [...document.querySelectorAll('[data-hire]:not(:disabled)')].at(-1)?.click()); await scan('staff-hired', '#tabRest'); await tap('[data-page="rest:crew"]'); await scan('crew-hired', '#tabRest');
     await tap('#btnKitchen'); await tap('[data-page="kitchen:market"]'); await tap('[data-order-tab="1"]'); await scan('market-order', '#tabKitchen'); await tap('[data-order-cat="junk"]'); await scan('market-order-parts', '#tabKitchen');
+    await tap('#btnMenu'); await tap('[data-page="menu:price"]'); await js(() => { RIFT_GAME.state.dishes.find(d => d.id === 1).learnedFrom = 'x'; }); await tap('[data-drop-dish="1"]'); await look('menu-delete'); await tap('[data-drop-no]');
     await js(() => { window.RIFT_GAME.state.floor = 7; }); await tap('#btnRest'); await tap('[data-page="rest:upg"]'); await look('upg-deed');
     await tap('#btnDaily'); await scan('daily', '#tabDaily'); await tap('#btnDaily');
   },

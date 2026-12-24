@@ -169,6 +169,16 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   b.T.receive(server.inbox[b.uid]); server.inbox[b.uid] = [];
   const review = b.T.S().mail.find(x => x.kind === 'review');
   assert.equal(review.text, '鱼汤很鲜，下次还来'); assert.equal(review.tab, 'player');
+  // Emoji arrive as they were sent, also alone, and the length limit never leaves half of one.
+  assert(!a.el('socialBody').innerHTML.includes('data-emoji'), 'emoji only while writing a review');
+  const ordered = { ...a.state.social.ordered }; a.state.social.ordered = {};          // a new day's orders for this part
+  a.state.gold = 200; await a.T.order(dish);
+  assert.equal(a.el('socialBody').innerHTML.split('data-emoji=').length - 1, 10);
+  await a.T.sendReview('😋❤️'); b.T.receive(server.inbox[b.uid]); server.inbox[b.uid] = [];
+  assert(b.T.S().mail.some(x => x.kind === 'review' && x.text === '😋❤️'));
+  a.state.gold = 200; await a.T.order(dish); await a.T.sendReview('好'.repeat(79) + '😋');
+  assert.equal(server.inbox[b.uid].find(m => m.type === 'review').text, '好'.repeat(79)); server.inbox[b.uid] = [];
+  a.state.gold = 80; a.state.social.ordered = ordered;
   // Without the money nothing is ordered or sent.
   await a.T.order(dish); assert.equal(a.state.gold, 80); assert.equal(server.inbox[b.uid].length, 0);
 
@@ -208,6 +218,17 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   assert(m.el('socialBody').innerHTML.includes('没有信息'));
   // The friends window renders, with our own ID.
   m.el('btnFriends').onclick(); assert(m.el('socialBody').innerHTML.includes(m.T.codeOf(m.uid)));
+
+  // A deleted dish can be learned again; what guests paid before our card changed still comes in, for two days.
+  {
+    const mine = a.state.dishes.find(d => d.learnedFrom), key = a.T.S().learnedAs[mine.id]; mine.name = '学来的汤';   // our own dish has the same name
+    assert.equal(a.api.lostForGood(mine), false); assert.equal(a.api.lostForGood({ id: 1, learnedFrom: 'x' }), true); assert.equal(a.api.lostForGood({ id: 1 }), false);
+    assert(a.T.S().learned.includes(key)); a.api.dropped(mine, 50); assert(!a.T.S().learned.includes(key) && !(mine.id in a.T.S().learnedAs));
+    a.state.dishes = a.state.dishes.filter(d => d !== mine);
+    const pay = from => { const had = a.state.gold; a.T.receive([forge(from, mine.name, 999)]); return a.state.gold - had; };
+    assert.equal(pay('uid-late'), 50);
+    a.T.S().dropped[0].at -= 3 * day; assert.equal(pay('uid-later'), 0);
+  }
 
   // Leaving puts our own diner back.
   a.api.leave(); assert.equal(a.log.scene, null); assert.equal(a.el('visitBar').hidden, true); assert.equal(a.el('socialDock').hidden, false);

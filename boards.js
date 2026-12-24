@@ -43,7 +43,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const order = (rows, key) => rows.filter(r => r[key]).sort((a, b) => (low(key) ? a[key] - b[key] : b[key] - a[key]) || (a.at[key] || Infinity) - (b.at[key] || Infinity) || (a.uid < b.uid ? -1 : 1));
 
   // Everything it needs from social.js.
-  function create({ G, user, who, friends, api, visit, raw, esc, paint, claims }) {
+  function create({ G, user, who, friends, api, visit, raw, esc, paint, claims, signIn }) {
     let board = 'codex', boss = A.BOSSES[0].key, all = false, lists = {}, banned = null, sent = 0, sending = null, owner = '', failed = false, turn = 0, only = null;      // only: the boards of the scene it was opened from
     const el = id => document.getElementById(id), keyOf = () => board === 'boss' ? rankKey(boss) : board;
     const hidden = st => H.of(st).gm ? 'gm' : H.of(st).off ? 'off' : '';
@@ -96,52 +96,76 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     const bind = () => document.querySelectorAll('[data-rgo]').forEach(b => { b.onclick = () => visit(b.dataset.rgo); });
+    // Pictures come from the sheets the rest of the game uses; the bosses are drawn by app.js.
+    const pic = id => id === 'boss' ? G.icon(A.BOSSES.find(b => b.key === boss).icon) : `<i class="rank-pic ${id}" aria-hidden="true"></i>`;
+    const under = (r, key) => key === 'fame' ? (r.codex ? pic('codex') + num(r.codex) : '') : r.fame ? pic('fame') + num(r.fame) : '';
+    const chase = (rows, at, key, place) => { const up = rows[at - 1]; return up && place === at + 1 ? gap(key, Math.round(Math.abs(up[key] - rows[at][key]) * 10) / 10, at) : ''; };
+    // One line of a list, here and on the event page. The event has no bar of its own for the player, so their line says how far the next one is.
     function lineOf(r, i, rows, key, place) {
-      const me = r.uid === user().uid, up = rows[i - 1], sub = me && up && place === i + 1 ? gap(key, Math.round(Math.abs(up[key] - r[key]) * 10) / 10, i) : key === 'fame' ? (r.codex ? _t`图鉴 ${num(r.codex)}` : '') : r.fame ? `⭐ ${num(r.fame)}` : '';
-      const tag = me ? 'div' : 'button';
+      const me = r.uid === user().uid, tag = me ? 'div' : 'button', sub = (me && key === 'score' && chase(rows, i, key, place)) || under(r, key);
       return `<${tag} class="rank ${me ? 'me' : ''}" ${me ? '' : `data-rgo="${esc(r.uid)}"`}><span class="rank-no n${place}">${place}</span>${H.face(r.look, r.frame, 42)}<span class="rank-who"><b>${raw(r.name)}</b><small>${sub}</small></span><span class="rank-score"><b>${show(key, r[key])}</b>${me ? '' : `<small>${_t('拜访')} ›</small>`}</span></${tag}>`;
     }
+    // The first three stand on the podium, in front of the frame they wear. Written in order, styles.css puts the first in the middle.
+    function spotOf(r, i, key) {
+      const no = i + 1;
+      if (!r) return `<div class="podium-spot p${no} bare"><span class="podium-block"><i>${no}</i><small>${_t('空位')}</small></span></div>`;
+      const me = r.uid === user().uid, tag = me ? 'div' : 'button', look = r.look >= 0 && r.look < 16 ? r.look : 8;
+      return `<${tag} class="podium-spot p${no} ${me ? 'me' : ''}" ${me ? '' : `data-rgo="${esc(r.uid)}"`}><span class="podium-stand">${H.face(look, r.frame, 80)}<i class="podium-man" style="--c:${look % 8};--r:${look < 8 ? 0 : 2}" aria-hidden="true"></i></span>
+        <span class="podium-block"><span class="rank-no n${no}">${no}</span><b>${raw(r.name)}</b><em>${show(key, r[key])}</em></span></${tag}>`;
+    }
+    const podium = inside => `<div class="podium" data-board="${board}" ${board === 'boss' ? `data-boss="${boss}"` : ''}><p>${note[board]}</p>${inside}</div>`;
+    const stand = (rows, key) => podium(`<div class="podium-row">${[0, 1, 2].map(i => spotOf(rows[i], i, key)).join('')}</div>`);
+    const wait = (text, key = '') => podium(`<div class="podium-wait">${pic(board)}<b>${text}</b>${key}</div>`);
     function nextMark() {
       const at = BOARDS.find(b => b.id === board), m = H.look(G.state, book()).find(x => at.marks.test(x.id) && !x.got && (board !== 'boss' || x.id === boss));
       if (!m) return '';
       const val = n => m.low ? _t`${n.toFixed(1)} 秒` : num(n);
-      return `<div class="rank-next"><b>${m.ready ? _t`「${m.name}」已达标` : _t`下一个目标：${m.name}`}</b><span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span><small>${m.how}${m.ready || (m.low && !m.now) ? '' : _t` · 现在 ${val(m.now)}`}</small>${m.ready ? `<button class="pill-btn ok" id="rankClaim">${_t('去成就领取')}</button>` : ''}</div>`;
+      return `<div class="rank-next ${m.ready ? 'ready' : ''}">${H.medal(m.id, 36)}<div><b>${m.ready ? _t`「${m.name}」已达标` : _t`下一个目标：${m.name}`}</b><small>${m.how}${m.ready || (m.low && !m.now) ? '' : _t` · 现在 ${val(m.now)}`}</small>${m.ready ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${m.ready ? `<button class="pill-btn ok" id="rankClaim">${_t('去领取')}</button>` : ''}</div>`;
+    }
+    // Our own place stays at the bottom of the window. A tap goes to our line in the list.
+    function mineBar(rows, at, key, place, why) {
+      const st = G.state, r = rows[at];
+      return `<div class="rank-foot"><button class="rank-mine" id="rankMine" ${r && place <= TOP ? '' : 'disabled'}><span class="rank-mine-no"><small>${_t('我的名次')}</small><b>${r ? place : '—'}</b></span>${H.face(st.bossSprite ?? 8, H.badge(st).frame, 42)}<span class="rank-who"><b>${r ? show(key, r[key]) : _t('未上榜')}</b><small>${why || chase(rows, at, key, place) || (place === 1 ? _t('现在排在最前面') : _t`前 ${TOP} 名会列在榜上`)}</small></span></button></div>`;
     }
     function draw() {
       const body = el('socialBody'), st = G.state;
       if (el('socialTabs').dataset?.page !== 'board') return;
-      const chip = (attr, id, name, on) => `<button class="subtab-btn ${on ? 'active' : ''}" data-${attr}="${id}" aria-pressed="${on}">${name}</button>`;
-      const shown = BOARDS.filter(b => !only || only.includes(b.id));
-      const picks = `${shown.length > 1 ? `<div class="subtabs">${shown.map(b => chip('board', b.id, b.name, b.id === board)).join('')}</div>` : ''}
-        ${board === 'boss' ? `<div class="subtabs">${A.BOSSES.map(b => chip('rboss', b.key, b.kind, b.key === boss)).join('')}</div>` : ''}
-        <div class="subtabs">${chip('rall', '', _t('好友'), !all)}${chip('rall', '1', _t('全部'), all)}</div>`;
+      const chip = (attr, id, name, on, ico = '') => `<button class="${ico ? 'rank-tab' : 'subtab-btn'} ${on ? 'active' : ''}" data-${attr}="${id}" aria-pressed="${on}">${ico}<span>${name}</span></button>`;
+      const shown = BOARDS.filter(b => !only || only.includes(b.id)), row = (cls, chips) => `<div class="${cls}">${chips.join('')}</div>`;
+      const picks = `<div class="page-top rank-top">${shown.length > 1 ? row('rank-tabs', shown.map(b => chip('board', b.id, b.name, b.id === board, pic(b.id)))) : ''}
+        ${board === 'boss' ? row('rank-tabs foes', A.BOSSES.map(b => chip('rboss', b.key, b.kind, b.key === boss, G.icon(b.icon)))) : ''}
+        ${row('subtabs', [chip('rall', '', _t('好友'), !all), chip('rall', '1', _t('全部'), all)])}</div>`;
       let main;
-      if (!user()) main = `<div class="social-empty">${_t('登录 Google 游戏账户后，可以看排行榜。勋章和头像框不用登录也能领取。')}</div>`;
+      if (!user()) main = wait(_t('登录 Google 游戏账户后，可以看排行榜。勋章和头像框不用登录也能领取。'), `<button class="pill-btn ok" id="rankSign">${_t('登录')}</button>`) + nextMark();
       else {
         const key = keyOf(), list = lists[all ? key : 'friends'], uid = user().uid;
-        if (failed && !list) main = `<div class="social-empty">${_t('排行榜暂时打不开，请稍后再试。')}</div>`;
-        else if (!list) main = `<div class="social-empty">${_t('正在读取排行榜…')}</div>`;
+        let lines = '', bar = '';
+        if (!list) main = wait(failed ? _t('排行榜暂时打不开，请稍后再试。') : _t('正在读取排行榜…'));
         else {
           const rows = withMe(list.rows, key), at = rows.findIndex(r => r.uid === uid), far = all && at >= TOP;
           const place = far ? Math.max(TOP + 1, list.place?.n || 0) : at + 1;
-          const lines = rows.slice(0, TOP).map((r, i) => lineOf(r, i, rows, key, i + 1)).join('') + (far ? lineOf(rows[at], at, rows, key, place) : '');
           const absent = all ? 0 : friends().filter(f => !list.rows.some(r => r.uid === f.uid)).length;
-          const why = hidden(st) === 'gm' ? _t('这个存档用过 GM 功能，所以不显示在榜上。达标奖励照样能领。') : hidden(st) ? '' : banned?.uids.has(uid) ? _t('你的账号已被移出排行榜。') : at < 0 ? _t('你在这张榜上还没有成绩。') : '';
-          main = `${why ? `<div class="social-note">${why}</div>` : ''}${lines || `<div class="social-empty">${_t('这张榜还没有成绩。')}</div>`}
-            ${absent ? `<div class="social-note">${_t`还有 ${absent} 位好友没有上榜：完成最后一次扩建后才会出现。`}</div>` : ''}`;
+          const why = hidden(st) === 'gm' ? _t('这个存档用过 GM 功能，所以不显示在榜上。达标奖励照样能领。') : hidden(st) ? _t('你关掉了「在排行榜上显示我」。') : banned?.uids.has(uid) ? _t('你的账号已被移出排行榜。') : at < 0 ? _t('你在这张榜上还没有成绩。') : '';
+          main = rows.length ? stand(rows, key) : wait(_t('这张榜还没有成绩。'));
+          lines = rows.slice(3, TOP).map((r, i) => lineOf(r, i + 3, rows, key, i + 4)).join('') + (absent ? `<div class="social-note">${_t`还有 ${absent} 位好友没有上榜：完成最后一次扩建后才会出现。`}</div>` : '');
+          bar = mineBar(rows, at, key, place, why);
         }
-        main += nextMark() + (hidden(st) === 'gm' ? '' : `<label class="gm-switch rank-switch"><span><b>${_t('在排行榜上显示我')}</b><small>${_t('关掉后别人看不到你的成绩，奖励照样能领。')}</small></span><input type="checkbox" role="switch" id="rankOn" ${H.of(st).off ? '' : 'checked'}></label>`);
+        main += nextMark() + lines + (hidden(st) === 'gm' ? '' : `<label class="gm-switch rank-switch"><span><b>${_t('在排行榜上显示我')}</b><small>${_t('关掉后别人看不到你的成绩，奖励照样能领。')}</small></span><input type="checkbox" role="switch" id="rankOn" ${H.of(st).off ? '' : 'checked'}></label>`) + bar;
       }
-      body.innerHTML = `${user() ? picks : ''}${user() ? `<div class="social-note">${note[board]}</div>` : ''}${main}`;
-      const pick = (attr, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); failed = false; G.cue('tap'); draw(); load(); }; });
+      body.innerHTML = (user() ? picks : '') + main;
+      const pick = (attr, f) => document.querySelectorAll(`#socialBody button[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); failed = false; G.cue('tap'); draw(); G.pageTop(body); load(); }; });
       pick('board', v => { board = v; }); pick('rboss', v => { boss = v; }); pick('rall', v => { all = !!v; });
       bind();
       if (el('rankClaim')) el('rankClaim').onclick = claims;
+      if (el('rankSign')) el('rankSign').onclick = signIn;
+      if (el('rankMine')) el('rankMine').onclick = () => { G.cue('tap'); body.querySelector('.podium-spot.me, .rank.me')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
       const sw = el('rankOn');
       if (user() && sw) { global.BistroAudio?.nativeToggle?.(sw); sw.onchange = () => { H.of(st).off = !sw.checked; H.of(st).event.sent = 0; sent = 0; G.touch(); G.save(); draw(); push(0); }; }
     }
     // rest: called after every cloud save, so scores also move while nobody looks at the boards.
     return { line: lineOf, bind, paint, hidden: () => hidden(G.state), banned: listBanned, me: () => { const { uid, code, name, look, frame, medals } = mine(G.state, who(), book()); return { uid, code, name, look, frame, medals }; },
+      // Before the last floor.
+      closed(list, left, text) { board = list?.[0] || 'codex'; el('socialBody').innerHTML = wait(left, `<small>${text}</small>`); },
       open(list, foe) { only = list || null; if (only && !only.includes(board)) board = only[0]; if (foe) boss = foe; draw(); if (user()) load(); }, rest: () => push(REST_PUSH), _test: { withMe, load, pick(b, a, k) { board = b; all = a; if (k) boss = k; }, forget() { lists = {}; banned = null; sent = 0; } } };
   }
 

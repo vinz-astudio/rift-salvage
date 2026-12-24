@@ -390,6 +390,19 @@ if (require.main === module) (async () => {
   o.state.layout.splice(0, 1); o.run(30, old);
   for (let i = 0; i < 40; i++) { o.state.layout.push({ uid: 900 + i, id: 'f_scrap_table', x: i % 5, y: 3 }); o.run(2, old); o.state.layout.pop(); o.run(1, old); }
   o.state.layout.length = 0; o.run(10);
+  // Clearing a table shows on the table top, whichever side the worker stands on, for a waiter and for a boss alone.
+  for (const hired of [true, false]) for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
+    const w = boot(); await w.open();
+    const at = [3, 2], walls = [[0, -1], [1, 0], [-1, 0], [0, 1]].filter(([x, y]) => x !== dx || y !== dy);
+    w.state.staff = hired ? [{ uid: 502, role: 'waiter', onDuty: true, shiftMorning: true, shiftEvening: true, spriteId: 10, name: 'w', skill: 3, stamina: 90, staminaMax: 90, mood: 90, loyalty: 90, wage: 1 }] : [];
+    w.state.layout = [{ uid: 1, id: 'f_scrap_table', x: at[0], y: at[1], rot: 0 }, ...walls.map(([x, y], i) => ({ uid: 2 + i, id: 'f_potted_moss', x: at[0] + x, y: at[1] + y, rot: 0 }))];
+    w.state.dirtyTables = [0]; w.said.length = 0;
+    const who = (hired ? 'waiter' : 'boss') + ' from ' + [dx, dy];
+    let seen = 0;
+    w.run(12, calls => { const spot = w.S.px(at[0] + .5, at[1] + .5); for (const k of calls) if (k[0] === 'pack.webp') { seen++; assert(Math.abs(k.at[0] - spot.x) < 26 && Math.abs(k.at[1] - (spot.y - 44)) < 20, who + ' wipes at ' + k.at); } });
+    assert(seen > 10, who + ' never wiped the table'); assert(!w.state.dirtyTables.includes(0), who + ' never finished');
+    assert(!w.said.some(x => x === '🧽' || x === '🧹'), 'no cleaning sign beside the worker');
+  }
   assert(html.includes('./iso-scene.js?v='));
   console.log('Scene passed: 240 tap points,', free, 'routes, 18 items, 15 floor sizes, walls, drag, service, full floor, old save');
 })().catch(e => { console.error(e); process.exitCode = 1; });

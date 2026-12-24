@@ -19,8 +19,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function S() {
     const st = G.state;
     const s = st.social && typeof st.social === 'object' ? st.social : (st.social = {});
-    for (const k of ['friends', 'requests', 'sent', 'learned', 'mail', 'gone', 'seen', 'grads']) if (!Array.isArray(s[k])) s[k] = [];
+    for (const k of ['friends', 'requests', 'sent', 'learned', 'mail', 'gone', 'seen', 'grads', 'dropped']) if (!Array.isArray(s[k])) s[k] = [];
     if (!s.tastes || typeof s.tastes !== 'object') s.tastes = {};
+    if (!s.learnedAs || typeof s.learnedAs !== 'object') s.learnedAs = {};   // our copy of a learned dish -> its key in `learned`
     return s;
   }
 
@@ -162,10 +163,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     days[key] = (days[key] || 0) + 1;
     return true;
   }
-  // Never more than our own price for a dish we really have.
+  // A deleted dish can be learned again where it came from. Guests may have paid for it before our card changed, so its price is kept for two days.
+  function dropped(dish, price) {
+    const s = S(), key = s.learnedAs[dish.id];
+    if (key) { s.learned = s.learned.filter(k => k !== key); delete s.learnedAs[dish.id]; }
+    s.dropped = [...lately(s), { name: clip(clip(dish.name, 24), 24), price, at: Date.now() }].slice(-20);
+  }
+  const lately = s => s.dropped.filter(x => x && Date.now() - x.at < 2 * 86400000);
+  // Dishes learned before this was noted down stay "learned" in the other diner.
+  const lostForGood = dish => !!dish.learnedFrom && !S().learnedAs[dish.id];
+  // Never more than our own price for a dish we really have, or had until just now.
   function payFor(dish, amount) {
     const st = G.state, most = st.dishes.filter(d => clip(clip(d.name, 24), 24) === dish).reduce((m, d) => Math.max(m, st.menu[d.id] ? D.getMenuPrice(d, st.menu[d.id], st.rep) : 0), 0);
-    return Math.min(int(amount, 0, 99999), most);
+    const past = lately(S()).filter(x => x.name === dish).reduce((m, x) => Math.max(m, int(x.price, 0, 99999)), 0);
+    return Math.min(int(amount, 0, 99999), Math.max(most, past));
   }
 
   // ---- Incoming messages ----
@@ -347,7 +358,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const k of Object.keys(mine)) if (mine[k] === undefined) delete mine[k];
     G.state.dishes.unshift(mine);
     G.state.menu[mine.id] = { active: true, price: D.calcSuggestedPrice(mine.edibleStars, mine.steps, mine.isUR, mine.materials) };
-    s.learned.push(key);
+    s.learned.push(key); s.learnedAs[mine.id] = key;
     addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
     return mine;
   }
@@ -393,10 +404,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     visitPops.push({ seatIdx: 0, text: '😋 ' + dish.name, born: Date.now() });
     seatTimer = setTimeout(() => { visitSeats.length = 0; }, 25000);
   }
+  // Emoji for a review. They go into the text itself, so the server and older versions need nothing new.
+  const REVIEW_EMOJI = ['😋', '😍', '👍', '❤️', '🔥', '😂', '😐', '😢', '🤢', '👎'];
+  // A cut in the middle of an emoji would leave half of it behind.
+  const reviewText = t => clip(t, R.reviewMax).replace(/[\uD800-\uDBFF]$/, '');
+  function addEmoji(box, emoji) {
+    const from = box.selectionStart ?? box.value.length, to = box.selectionEnd ?? from;
+    if (box.value.length - (to - from) + emoji.length > R.reviewMax) { G.toast(_t`评价最多 ${R.reviewMax} 字`); return; }
+    box.setRangeText(emoji, from, to, 'end');
+    G.cue('tap');
+  }
   async function sendReview(text) {
     const r = reviewing, shop = visiting;
     reviewing = null;
-    const msg = clip(text, R.reviewMax);
+    const msg = reviewText(text);
     if (msg && r && shop) {
       try { await send(shop.uid, { type: 'review', dish: r.dish.name, text: msg }); G.toast(_t('评价已送给店主')); }
       catch (err) { G.toast(_t('评价没有送出：') + (err?.message || _t('请稍后重试'))); }
@@ -448,7 +469,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- One window for the menu, mail and the player's own pages ----
   const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
-    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks') });
+    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks'), signIn: () => { closeModal(); G.openAccount('account'); } });
   const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal() });
   // The player's own pages share one window, opened by the face in the top left corner.
   const PAGES = { me: ['meTabCard', _t('名片')], marks: ['meTabMarks', _t('成就')], board: ['meTabBoard', _t('排行')], friends: ['meTabFriends', _t('好友')] };
@@ -490,7 +511,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (view === 'board' && !ranks) meTabs(view);
       else { $('socialTitle').textContent = view === 'event' ? _t('🌀 本周活动') : RANKS[ranks][0]; $('socialTabs').innerHTML = ''; }
       if (view === 'event') events.open();
-      else if (!H.isOpen(G.state)) $('socialBody').innerHTML = closedNote(_t('和好友、全部玩家比图鉴、名声、首领和人气。'));
+      else if (!H.isOpen(G.state)) boards.closed(ranks && RANKS[ranks][1], _t`🔒 再扩建 ${floorsLeft()} 次开放`, _t('和好友、全部玩家比图鉴、名声、首领和人气。'));
       else boards.open(ranks && RANKS[ranks][1], ranks === 'boss' && window.RIFT_ADVENTURE.BOSSES[G.state.adv?.raid || 0]?.key);
     }
   }
@@ -570,8 +591,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div>你吃了「${esc(r.dish.name)}」，支付 ${G.COIN}${r.dish.price}。</div>
           ${r.learned ? _t`<div class="learned">💡 你领悟了这道菜的菜谱！已加入你的菜单。</div>` : ''}
           <textarea id="reviewText" maxlength="${R.reviewMax}" rows="3" placeholder="写一句评价给店主（最多 ${R.reviewMax} 字）"></textarea>
+          <div class="review-emoji" role="group" aria-label="表情">${REVIEW_EMOJI.map(e => `<button type="button" class="pill-btn" data-emoji="${e}">${e}</button>`).join('')}</div>
           <div class="friend-keys"><button class="pill-btn ok" id="reviewSend">送出评价</button><button class="pill-btn" id="reviewSkip">不写了</button></div>
         </div>`;
+      document.querySelectorAll('[data-emoji]').forEach(b => {
+        b.onpointerdown = e => e.preventDefault();          // the text box keeps its cursor, and a phone's keyboard stays as it is
+        b.onclick = () => addEmoji($('reviewText'), b.dataset.emoji);
+      });
       $('reviewSend').onclick = () => sendReview($('reviewText').value);
       $('reviewSkip').onclick = () => sendReview('');
       return;
@@ -674,7 +700,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   paintBadges(); paintDock();
 
   window.RIFT_SOCIAL = {
-    card, leave,
+    card, leave, dropped, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
       requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
   };

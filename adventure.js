@@ -217,15 +217,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- One attack value for everything that takes life off a foe: presses, skills, reactions, counters and rapid taps.
   // battle.hurt() takes a percentage of the attack, and nothing else takes life off a foe. press, sharp: an ordinary and a precise hit;
   // side: extra for the right key, weave: extra for three hits with alternating keys.
-  // Combat level and gear add to it, one point each. Combos, crits and precise hits belong to the press alone.
-  const ATTACK = { base: 30, level: 1, press: 100 / 3, sharp: 50, side: 17, weave: 40 };
-  const attackOf = (stats, level = 1) => ATTACK.base + ATTACK.level * (Math.max(1, level) - 1) + (stats.dmg || 0) + (stats.petDmg || 0);
+  // Combat level (ATTACK.level a level) and gear add to it, kept to a tenth of a point. Combos, crits and precise hits belong to the press alone.
+  const ATTACK = { base: 28, level: .7, press: 100 / 3, sharp: 50, side: 17, weave: 40 };
+  const attackOf = (stats, level = 1) => Math.round((ATTACK.base + ATTACK.level * (Math.max(1, level) - 1) + (stats.dmg || 0) + (stats.petDmg || 0)) * 10) / 10;
 
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
   // picked: the skill slots, { on, ids: [{ id, rank }] }; { id, on, rank } is a slot with one skill.
   function battle(life, picked, gear = {}, equip, equipBag = [], level = 1) {
-    const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
+    const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 2.1 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
     const weak = () => (b.vuln > 0 ? 1.2 : 1) * (Date.now() < b.debuffUntil ? 1.3 : 1);
     const b = {
       max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: attackOf(stats, level) - ATTACK.base, amp: 1,
@@ -384,54 +384,55 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, loot: [0, 0, 18, 47, 28, 7], gear: [4, 5], xp: 2.3, step: 5, accel: .15, mixed: true }
   ], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
   // Hell: more than twice the life of hard, about a minute for full gear at the top level. A boss keeps its own game, and each fight lays the game of another boss, drawn by lot, on top (mixBoss).
+  // At hard and hell the game of a boss comes up 30 % more often than it was first made (bare, flow, twin, hop, bite); two targets show every time, which is the most there is.
   const BOSSES = [
     // Armour: the most life and the slowest pointer. Only a precise hit cracks a plate; without plates it is wide open.
     // plates, dull: share of damage through them, soft: share without them, bare: hits until they are back.
     { key: 'boss', name: _t('熔炉巨像'), icon: ['advfoes', 4], cat: 'junk', kind: _t('杂物'), color: '#ffaf52', play: 'armor', trait: _t('血量最厚'),
       how: _t('身披铁甲。按中亮心才能敲碎铁甲，敲光后短时间内伤害大增。'), tip: _t('瞄准亮心碎甲'),
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
-      grades: [{ hp: 10000, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
+      grades: [{ hp: 6500, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
         { hp: 38000, par: 85, speed: 1.9, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
-        { hp: 78000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 8 },
-        { hp: 165000, par: 110, speed: 2.2, arc: 58, plates: 4, dull: .5, soft: 1.7, bare: 8 }],
+        { hp: 78000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 6 },
+        { hp: 165000, par: 110, speed: 2.2, arc: 58, plates: 4, dull: .5, soft: 1.7, bare: 6 }],
       phases: [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')], shouts: ['', _t('🔥 二阶 · 过热！'), _t('⚡ 三阶 · 狂暴！')] },
-    // Current: the pointer rushes and stalls without a rhythm.
+    // Current: the pointer rushes and stalls without a rhythm. tide: how much, flow: how often (1 if not given).
     { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', kind: _t('水产'), color: '#5fd0c6', play: 'wild', trait: _t('水流难测'),
       how: _t('指针被水流带着走，忽快忽慢，差别很大。看准流速再出手。'), tip: _t('指针忽快忽慢'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
-      grades: [{ hp: 6600, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 24000, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 43000, par: 105, speed: 1.8, arc: 68, tide: .65 },
-        { hp: 92000, par: 110, speed: 2, arc: 63, tide: .68 }],
+      grades: [{ hp: 4200, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 24000, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 43000, par: 105, speed: 1.8, arc: 68, tide: .65, flow: 1.3 },
+        { hp: 92000, par: 110, speed: 2, arc: 63, tide: .68, flow: 1.3 }],
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
     // Decoy: two arcs of the same shape, the green one is a fake that strikes back. twin: how often there are two.
     // pierce: a shield does not stop the answer.
     { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', kind: _t('菌植'), color: '#d58bff', play: 'decoy', trait: _t('真假难辨'),
       how: _t('会亮出两个一模一样的目标，只有颜色不同。绿色是假花苞，按到会立刻被反击。'), tip: _t('绿色的是假的'),
       turns: (phase, hits) => hits % 3 === 0, gap: () => [74, 104],
-      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.05, arc: 60, twin: .9, pierce: true },
-        { hp: 88000, par: 110, speed: 2.15, arc: 58, twin: .9, pierce: true }],
+      grades: [{ hp: 3600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.05, arc: 60, twin: 1, pierce: true },
+        { hp: 88000, par: 110, speed: 2.15, arc: 58, twin: 1, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
-    // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps on
-    // to another place soon after it shows up (LEAP in app.js). pierce: a shield does not stop the answer.
+    // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps
+    // away or towards the pointer when that comes near (LEAP in app.js). pierce: a shield does not stop the answer.
     { key: 'boss4', name: _t('獠牙兽王'), icon: ['bosses', 2], cat: 'meat', kind: _t('肉类'), color: '#ff7a6b', play: 'counter', trait: _t('敏捷凶猛'),
-      how: _t('动作最快，目标有时会跳到前面一段。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
+      how: _t('动作最快，指针快到时，目标有时会突然滑开，或迎面滑来。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
-      grades: [{ hp: 6000, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .3, pierce: true },
-        { hp: 80000, par: 105, speed: 2.25, arc: 66, feed: .025, hop: .3, pierce: true }],
+      grades: [{ hp: 3400, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .39, pierce: true },
+        { hp: 80000, par: 105, speed: 2.25, arc: 66, feed: .025, hop: .39, pierce: true }],
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
     // Colour: the arc has the colour of one key and turns up anywhere on the ring. The wrong key poisons: life drains slowly, past the shield.
-    // venom: seconds of poison for one wrong key (VENOM). blind: the keys no longer light up.
+    // venom: seconds of poison for one wrong key (VENOM), bite: how fast it takes hearts (1 if not given). blind: the keys no longer light up.
     { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('神出鬼没'),
       how: _t('目标在圆环上随机出现。蓝色按左击，橙色按右击，紫色都行。按错颜色会中毒，慢慢扣血。'), tip: _t('看颜色选按键'),
       turns: () => Math.random() < .5, gap: () => [55, 360],
-      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 23500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 42000, par: 105, speed: 2.05, arc: 60, venom: 8, blind: true },
-        { hp: 92000, par: 110, speed: 2.2, arc: 58, venom: 8, blind: true }],
+      grades: [{ hp: 4000, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 23500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 42000, par: 105, speed: 2.05, arc: 60, venom: 8, bite: 1.3, blind: true },
+        { hp: 92000, par: 110, speed: 2.2, arc: 58, venom: 8, bite: 1.3, blind: true }],
       phases: [_t('一阶 · 微辣'), _t('二阶 · 爆香'), _t('三阶 · 五味乱')], shouts: ['', _t('🌶️ 二阶 · 爆香！'), _t('🌈 三阶 · 五味乱！')] }
   ];
   for (const b of BOSSES) b.grades = b.grades.map((g, i) => ({ tide: 0, ...b, ...GRADES[i], ...g, name: b.name, color: b.color, key: b.key, grade: i, gradeName: GRADES[i].name, gradeColor: GRADES[i].color, grades: null }));
   // What a boss brings along when its game is laid on top of another one: milder than its own fight at hard, as two games run at once.
   const GUEST = {
-    armor: { plates: 3, dull: .35, soft: 1, bare: 8 }, wild: { tide: .4 }, decoy: { twin: .5 },
-    counter: { feed: .015, hop: .2 }, colour: { venom: 5, gap: () => [55, 360] }
+    armor: { plates: 3, dull: .35, soft: 1, bare: 6 }, wild: { tide: .4, flow: 1.3 }, decoy: { twin: .65 },
+    counter: { feed: .015, hop: .26 }, colour: { venom: 5, bite: 1.3, gap: () => [55, 360] }
   };
   const plays = (foe, game) => foe?.play === game || foe?.also?.play === game;
   const mixBoss = (foe, guest) => ({ ...foe, ...GUEST[guest.play], also: { key: guest.key, play: guest.play, name: guest.name, color: guest.color }, tip: foe.tip + '<br>' + guest.tip });
@@ -459,7 +460,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (clash && !b.parry) b.guard++;                                         // the wrong key takes nothing at once, the poison does
     const r = b.press(hit, hit && sharp, right, zone);
     b.guard += guard;
-    if (clash && !r.parried) { r.saved = false; b.venom = Math.min(VENOM.most, b.venom + foe.venom); }
+    if (clash && !r.parried) { r.saved = false; b.venom = Math.min(VENOM.most, b.venom + foe.venom); b.bite = foe.bite || 1; }
     if (counter && !r.parried) {                                            // a parry beats the answer
       note = fake ? 'fake' : 'counter';
       if (b.hp > 0 && foe.feed) b.hp = Math.max(b.hp, Math.min(bossFloor(b), b.hp + Math.round(b.max * foe.feed)));   // never back into the phase before
@@ -478,7 +479,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function venomTick(b, seconds) {
     const t = Math.min(b.venom, seconds);
     if (!(t > 0) || b.lives <= 0) return false;
-    b.venom -= t; b.drip += t / VENOM.heart;
+    b.venom -= t; b.drip += t * (b.bite || 1) / VENOM.heart;
     if (b.drip < .999) return false;                                        // many small steps never add up to exactly 1
     b.drip = 0;
     if (b.lives === 1 && b.last) { b.dealt = 0; b.hurt(b.last); b.last = 0; b.lives = Math.min(2, b.maxLives); b.saved = true; }
@@ -708,8 +709,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // ---- numbers for the pages
     // Where the attack comes from: base + level + weapon + gear + pet = total. crafted: the field-crafted weapon stands in for a weaker worn one.
     function attackInfo() {
-      const a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), held = findEquipDef(a.equip?.handR)?.dmg || 0, made = 3 * (api.gear?.()?.weapon || 0), weapon = Math.max(held, made);
-      return { total: attack(), might: might(), base: ATTACK.base, level: ATTACK.level * (combatLevelInfo(a.bxp || 0).lv - 1), weapon, gear: stats.dmg - weapon, pet: stats.petDmg, crafted: made > held };
+      const a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), held = findEquipDef(a.equip?.handR)?.dmg || 0, made = D.tenth(D.WEAPON_ATTACK * (api.gear?.()?.weapon || 0)), weapon = Math.max(held, made);
+      return { total: attack(), might: might(), base: ATTACK.base, level: D.tenth(ATTACK.level * (combatLevelInfo(a.bxp || 0).lv - 1)), weapon, gear: D.tenth(stats.dmg - weapon), pet: stats.petDmg, crafted: made > held };
     }
     // One skill on one trigger (none: the bare skill). base = percent of the attack it deals directly (0: none), ratio = base x rank x trigger as a share of the attack, hit = what that is in points now, text = what it does with the real numbers.
     function skillInfo(id, on = null, rank = Math.max(1, rankOf(id))) {
@@ -1259,7 +1260,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const pic = (id, sign = '') => D.kitPic(id) || `<span class="kit-sign" aria-hidden="true">${sign}</span>`;
     const skillPic = id => pic(id, skillIco(id)), gearPic = it => pic(it.baseId || it.id, it.ico);
     const times2 = n => '×' + Number(n.toFixed(2));
-    const statText = (k, n) => Number.isInteger(n) && !['arc', 'crit', 'comboDmg', 'multi'].includes(k) ? String(n) : Math.round(n * 100) + '%';
+    const statText = (k, n) => ['arc', 'crit', 'comboDmg', 'multi'].includes(k) ? Math.round(n * 100) + '%' : String(D.tenth(n));
     const STAT_PIC = { dmg: 's_dmg', arc: 's_arc', crit: 's_crit', guard: 's_guard', lives: 's_lives', comboDmg: 's_combo', petDmg: 's_pet', multi: 's_multi' };
     const STAT_SIGN = { dmg: '⚔️', arc: '🎯', crit: '💥', guard: '🛡️', lives: '❤️', comboDmg: '🔥', petDmg: '🐾', multi: '🎴' };
     const statTiles = stats => `<div class="stat-tiles">${Object.entries(STAT_NAMES).map(([k, name]) => `<div class="stat-tile ${stats[k] ? '' : 'none'}">${pic(STAT_PIC[k], STAT_SIGN[k])}<b>${stats[k] ? '+' + statText(k, stats[k]) : '0'}</b><small>${name}</small></div>`).join('')}</div>`;
@@ -1343,7 +1344,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // ---- equipment and quick-use belt
     const gearBag = () => adv().gearInv, belt = () => adv().combatInv;
     const STAT_NAMES = { dmg: _t('攻击力'), arc: _t('判定范围'), crit: _t('暴击'), guard: _t('护盾'), lives: _t('生命'), comboDmg: _t('连击加成'), petDmg: _t('伴物攻击力'), multi: _t('全部触发') };
-    const statLine = it => Object.keys(STAT_NAMES).filter(k => it[k]).map(k => STAT_NAMES[k] + ' +' + (Number.isInteger(it[k]) ? it[k] : Math.round(it[k] * 100) + '%')).join(' · ') || '—';
+    const statLine = it => Object.keys(STAT_NAMES).filter(k => it[k]).map(k => STAT_NAMES[k] + ' +' + statText(k, it[k])).join(' · ') || '—';
     // Take `need` units of materials from the warehouse: { itemId: n } exactly, or { cat: n } from the lowest tiers up.
     function vaultTake(need, dry) {
       const v = api.state().vault, plan = {};
@@ -1701,7 +1702,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const k of ['gold', 'sta', 'staAt']) if (!Number.isFinite(n[k])) n[k] = base[k];
     if (!Array.isArray(n.bento)) n.bento = [];
     const RD = global.RIFT_DATA, counts = (v, ok) => Object.fromEntries(Object.entries(obj(v) ? v : {}).filter(([k, c]) => ok(k) && Number.isFinite(c) && c > 0).map(([k, c]) => [k, Math.trunc(c)]));
-    n.equipBag = Array.isArray(a.equipBag) ? a.equipBag.filter(x => x && typeof x.uid === 'string' && (!RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[x.baseId])) : [];
+    n.equipBag = Array.isArray(a.equipBag) ? a.equipBag.filter(x => x && typeof x.uid === 'string' && (!RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[x.baseId])).map(x => RD?.cutGear ? RD.cutGear(x) : x) : [];
     n.equip = Object.fromEntries(Object.entries(obj(n.equip) ? n.equip : {}).filter(([slot, id]) => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[id]?.slot === slot || n.equipBag.some(x => x.uid === id && x.slot === slot)));
     n.gearInv = counts(n.gearInv, k => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[k]);
     n.combatInv = obj(a.combatInv) ? { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0, ...counts(a.combatInv, k => !RD?.COMBAT_ITEMS || RD.COMBAT_ITEMS[k]) } : base.combatInv;

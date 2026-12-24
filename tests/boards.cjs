@@ -40,8 +40,8 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
   T.S().friends = [{ uid: 'f1', name: 'f1' }, { uid: 'f2', name: 'f2' }, { uid: 'f3', name: 'f3' }]; s.rep = 8000; calls.length = 0;
   let html = await see('fame', false); assert.deepEqual(names(html), ['1:店 f2', '2:店 f1', '3:废土店长']); assert(html.includes('名声再涨 1,000 追上第 2 名')); assert(html.includes('还有 1 位好友没有上榜'));
   assert.equal(calls.filter(x => x === 'of').length, 1); assert(!calls.includes('top'));
-  s.rep = 9000; html = await see('fame', false); assert.deepEqual(names(html)[2], '3:废土店长'); assert(html.includes('和第 2 名同分')); assert.equal(calls.filter(x => x === 'of').length, 1, 'kept for ten minutes');
-  html = await see('codex', false); assert(html.includes(`<b>${total}</b>`), 'never more than there is'); 
+  s.rep = 9000; html = await see('fame', false); assert.deepEqual(names(html)[2], '3:废土店长'); assert(html.includes('和第 2 名同分')); assert(html.includes('<small>我的名次</small><b>3</b>'), 'our place at the bottom'); assert.equal(calls.filter(x => x === 'of').length, 1, 'kept for ten minutes');
+  html = await see('codex', false); assert(html.includes(`<em>${total}</em>`), 'never more than there is'); 
   html = await see('fame', true); assert.equal(names(html).length, 4);
 
   // Bosses: the fastest first, impossible times are not shown, nor those from before the grades (b4).
@@ -50,7 +50,7 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
 
   // Outside the first 50 the server counts the place.
   for (let i = 0; i < 70; i++) other('m' + i, { fame: 20000 + i, fameAt: i }); boards._test.forget();
-  html = await see('fame', true); assert.equal(names(html).length, 51); assert.equal(names(html)[50], '71:废土店长'); assert.equal(calls.filter(x => x === 'above').length, 1);
+  html = await see('fame', true); assert.equal(names(html).length, 50); assert(html.includes('<small>我的名次</small><b>71</b>')); assert(/id="rankMine" disabled/.test(html), 'no line of ours to go to'); assert.equal(calls.filter(x => x === 'above').length, 1);
   calls.length = 0; await see('fame', true); assert(!calls.includes('above'));
 
   // Popularity: only guests with the last floor, each once.
