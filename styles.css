@@ -2436,7 +2436,8 @@ span.rarity {
 .quest-art.room { background:linear-gradient(transparent 0 70%,#4a2c22 70% 72%,#a8714a 72%), url('./art/walls.jpg') 50% 33.5%/100% auto; }
 .quest-art.cover { background:url('./art/cover.jpg') 50% 64%/100% auto no-repeat; }
 .quest-art i, .quest-mini i { position:absolute; width:calc(var(--art) * var(--s) / 100); height:calc(var(--art) * var(--s) / 100); transform:translateX(-50%) scaleX(var(--flip,1)); font-size:calc(var(--art) * var(--s) / 100); line-height:1; font-style:normal; filter:drop-shadow(0 3px 1px #0005); }
-.quest-art i.as-text, .quest-mini i.as-text { display:grid; place-items:center; }
+.quest-art i.as-text, .quest-mini i.as-text { display:grid; place-items:center; } .quest-mini .item-art { font-size:1em; margin:0; }
+.chef-skip { margin:8px 2px 10px; color:#ffbd6b; font-size:13px; line-height:1.45; }
 .quest-mini { --art:28px; flex:none; position:relative; width:30px; height:28px; } .guide-sheet #guideBody { flex:1; display:flex; flex-direction:column; gap:10px; } .guide-sheet #guideBody > * { flex:none; margin:0; } .guide-sheet .guide-gift:last-child { margin-top:auto !important; }
 .guide-keys { display:flex; justify-content:space-between; min-height:44px; } #guideAll[hidden], .guide-keys:not(:has(button:not([hidden]))) { display:none; } #guideAll { flex:none; }
 .guide-gift { padding:10px 12px; border-radius:10px; background:#0004; } .gift-head { display:flex; align-items:center; gap:12px; font-size:15px; } .gift-head span { flex:1; font-size:13px; font-weight:900; color:#ffcf8a; } .gift-head b { color:#ffe3a8; white-space:nowrap; }

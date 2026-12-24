@@ -12,7 +12,7 @@ function boot(db = {}) {
   return { s: c.window.__RIFT_TEST__.getState(), D: c.window.RIFT_DATA, G: c.window.RIFT_GAME };
 }
 const plain = x => JSON.parse(JSON.stringify(x)), save = s => JSON.stringify(s), load = s => plain(boot({ [KEY]: save(s) }).s.guide);
-const FIRST = { v: 3, at: [0, 0, 0, 0], seen: [], n: {} };
+const FIRST = { v: 4, at: [0, 0, 0, 0], seen: [], n: {} };
 const { s, D } = boot(), fresh = plain(s);
 assert.deepEqual(fresh.guide, FIRST, 'a new game starts with the opening');
 assert(fresh.vault.ash_salt > 0, 'the salt of the first dish is there from the start');
@@ -24,7 +24,9 @@ const old = plain(fresh); delete old.guide;
 assert.deepEqual(load(old), FIRST);
 assert.equal(load({ ...old, floor: 1 }).done, true, 'a running game is left alone');
 // Progress stays, and broken data does no harm.
-assert.deepEqual(load({ ...fresh, guide: { v: 3, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 }, floor: 1 }), { v: 3, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 });
+assert.deepEqual(load({ ...fresh, guide: { v: 4, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 }, floor: 1 }), { v: 4, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 });
+assert.deepEqual([3, 4, 8].map(at => load({ ...fresh, guide: { v: 3, at: [4, at, 0, 0], seen: [], n: {} } }).at[1]), [3, 5, 9], 'v13.54 had one step less in the diner');
+assert.deepEqual([0, 3, 9, 'x'].map(ease => load({ ...fresh, guide: { ...FIRST, ease } }).ease), [0, 3, 5, undefined], 'help against bosses is kept');
 assert.equal(load({ ...fresh, guide: { at: 2, n: {}, off: true } }).off, true, 'switched off stays off');
 for (const bad of [null, 5, 'x', [], { at: -4, n: 3 }, { at: 'x', n: { a: 'b', c: -1 } }, { v: 3, at: 7, seen: 2 }, { v: 3, at: [-1, 'x'], seen: ['a'] }]) { const g = load({ ...fresh, guide: bad }); assert(g.at.length === 4 && g.at.every(x => x >= 0) && g.n && !Object.values(g.n).some(v => !(v > 0)), JSON.stringify(bad)); }
 
@@ -34,7 +36,7 @@ assert.equal(new Set(STEPS.map(x => x[0])).size, STEPS.length);
 assert(STEPS.every(([, ch], i) => !i || ch - STEPS[i - 1][1] === 0 || ch - STEPS[i - 1][1] === 1), 'sets in order');
 assert(SETS[0].length <= 4, 'the opening stays short'); assert(SETS.slice(1).every(x => x.length >= 6), 'each scene has a set of its own');
 // The 11 steps of v13.52 go on at the same place, or at the opening when that was not over.
-['first', 'first', 'first', 'hire', 'pot', 'range', 'soup', 'upgrade', 'upgrade', 'upgrade', 'upgrade'].forEach((id, at) => { const g = load({ ...fresh, guide: { at, n: {}, seen: at } }), ch = g.at[0] < 4 ? 0 : 1; assert.equal(SETS[ch][g.at[ch]], id, 'old step ' + at); });
+['first', 'first', 'first', 'hire', 'pot', 'range', 'soup', 'stock', 'stock', 'stock', 'stock'].forEach((id, at) => { const g = load({ ...fresh, guide: { at, n: {}, seen: at } }), ch = g.at[0] < 4 ? 0 : 1; assert.equal(SETS[ch][g.at[ch]], id, 'old step ' + at); });
 // Whatever is counted is really reported by the game.
 const guide = read('guide.js'), app = read('app.js'), html = read('index.html'), all = app + html + read('adventure.js') + read('events.js') + read('iso-scene.js');
 for (const [, type] of guide.matchAll(/\bn\('([a-z_]+)'\)/g)) assert(new RegExp(`(noteGuide|advanceDailyQuest|note\\?\\.)\\('${type}'`).test(app + read('adventure.js')), 'nothing reports ' + type);

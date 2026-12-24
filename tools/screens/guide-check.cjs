@@ -22,7 +22,7 @@ fs.mkdirSync(out, { recursive: true });
     const s = await G(() => { const g = RIFT_GAME.state.guide, r = document.getElementById('guideRing'), q = r.getBoundingClientRect(), bar = document.getElementById('guideBar');
       const T = RIFT_GUIDE._test, ch = T.here(); for (const p of RIFT_GAME.state.farm || []) if (p.end > Date.now() + 5000 && !p.auto && g.at[3] !== 5) p.end = Date.now() + 3000;
       return { at: ch < 0 ? '-' : T.SETS[ch][g.at[ch]].id, sets: g.at, done: g.done, card: document.getElementById('guideModal').classList.contains('open'), ok: bar.classList.contains('ok') && !bar.hidden, bar: bar.hidden ? '' : bar.innerText.replace(/\s+/g, ' '), ring: r.hidden ? null : [q.x + q.width / 2, q.y + q.height / 2], fight: RIFT_GAME.fighting, aim: RIFT_GUIDE._test.aim, gold: RIFT_GAME.state.gold }; });
-    if (!s.card && s.sets[set] >= [4, 8, 7, 7][set] && !(set === 0 && !sets.length && s.fight)) {
+    if (!s.card && s.sets[set] >= [4, 9, 7, 7][set] && !(set === 0 && !sets.length && s.fight)) {
       if (!sets.length) break;
       set = sets.shift(); console.log('--- set ' + set); await G(() => { if (RIFT_GAME.editMode) document.getElementById('btnBuildDone').click(); if (RIFT_GAME.window) document.getElementById('closeDrawer').click(); }); await p.waitForTimeout(300); await p.evaluate(k => document.getElementById(k).click(), KEYS[set]); await p.waitForTimeout(500); continue;
     }
