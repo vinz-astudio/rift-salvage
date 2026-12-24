@@ -2933,7 +2933,7 @@ window.RIFT_EN = {
   "攻击力 = 基础 {0} + 战斗等级 {1} + 装备 {2}。普通攻击、技能和属性反应的伤害都跟着它涨。": "Attack = base {0} + combat level {1} + gear {2}. Hits, skills and reactions all grow with it.",
   "总攻击力": "Total attack",
   "技能伤害 = 基础 × 技能等级 × 触发倍率 × 攻击力。你的攻击力是 {0}（×{1}），下面的数字已经算进去。越难触发，倍率越高。": "Skill damage = base × skill level × trigger × attack. Your attack is {0} (×{1}), already counted in the numbers below. Harder triggers multiply more.",
-  "攻击力 = 基础 30，战斗等级每升 1 级加 1，再加装备。普通攻击、技能和属性反应的伤害都是攻击力的百分比，越难触发的条件倍率越高。": "Attack = base 30, +1 per combat level, plus gear. Hits, skills and reactions all deal a percentage of it. Harder triggers multiply more.",
+  "攻击力 = 基础 28，战斗等级每升 1 级加 0.7，再加装备。普通攻击、技能和属性反应的伤害都是攻击力的百分比，越难触发的条件倍率越高。": "Attack = base 28, +0.7 per combat level, plus gear. Hits, skills and reactions all deal a percentage of it. Harder triggers multiply more.",
   "攻击力 {0}%": "{0}% attack",
   "和身上的一样": "Same as what you wear",
   "＋ 记录": "+ Save",
