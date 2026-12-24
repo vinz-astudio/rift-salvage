@@ -20,7 +20,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { name: _t('电光鳗'), icon: ['advfoes', 2], cat: 'sea', speed: 1.15, arc: 1.05, tough: .8 },
     { name: _t('废铁傀儡'), icon: ['advfoes', 4], cat: 'junk', speed: .7, arc: .85, tough: 1.35 }
   ];
-  const MIMIC = { name: _t('裂隙宝箱怪'), icon: ['foes', 3], cat: 'junk', speed: 1, arc: .9, tough: 1.2 };   // only out of a chest
+  const MIMIC = { name: _t('裂隙宝箱怪'), icon: ['book', 'mimic'], met: 'foes3', cat: 'junk', speed: 1, arc: .9, tough: 1.2 };   // only out of a chest
   const RULES = { sight: 2, beastSight: 4, ring: 25, beast: .045, junk: .025, ruin: .005, junkDays: 3, lose: .3,
     // Stamina belongs to the old walking map alone, which no key opens any more. Bosses, cruises and ruins never cost any.
     stamina: 100, cost: { walk: .4, fight: 8, junk: 6, ruin: 7 },
@@ -390,7 +390,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const BOSSES = [
     // Armour: the most life and the slowest pointer. Only a precise hit cracks a plate; without plates it is wide open.
     // plates, dull: share of damage through them, soft: share without them, bare: hits until they are back.
-    { key: 'boss', name: _t('熔炉巨像'), icon: ['advfoes', 4], cat: 'junk', kind: _t('杂物'), color: '#ffaf52', play: 'armor', trait: _t('血量最厚'),
+    { key: 'boss', name: _t('熔炉巨像'), icon: ['bosses', 4], cat: 'junk', kind: _t('杂物'), color: '#ffaf52', play: 'armor', trait: _t('血量最厚'),
       how: _t('身披铁甲。按中亮心才能敲碎铁甲，敲光后短时间内伤害大增。'), tip: _t('瞄准亮心碎甲'),
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
       grades: [{ hp: 6500, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
@@ -769,7 +769,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const mine = adv(), b = fighter(boss ? boss.hp : tInfo.hp);
       if (boss) b.guard += boss.guard;
       const foeKey = boss ? bossKey(boss.key, boss.grade) : 'foe_' + foe.name + '_' + level;   // a boss is the same at every level
-      if (!practice) api.met?.(boss ? boss.key : foe.icon.join(''));
+      if (!practice) api.met?.(boss ? boss.key : foe.met || foe.icon.join(''));
       const again = () => { fighting = false; fight(x, y, foe, level, tInfo, practice, true); };
       const menu = { restart: again, quit: boss && (() => { fighting = false; api.save(); paint(); }), note: practice ? '' : boss ? _t('退出不返还传送能源，也没有奖励。') : _t('退出算打输。') };
       const target = { enemy: { name: foe.name, icon: api.icon(foe.icon) }, tInfo, battle: b, boss, arena: direct, practice, menu };
@@ -1055,10 +1055,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // ---- panels
     const jobs = {
-      search: { name: _t('废墟搜索'), action: _t('翻找'), icon: api.icon(['advfoes', 5]), color: '#f5c667', cats: ['junk', 'season'], wire: true, quick: 'broken_glass' },
-      pickLock: { name: _t('撬锁'), action: _t('拨动锁芯'), icon: api.icon(['advfoes', 6]), color: '#f6a747', cats: ['junk', 'season', 'plant', 'meat'], quick: 'broken_glass' },
-      gather: { name: _t('采集'), action: _t('采集'), icon: '<span class="game-sprite prop" style="--pos:0 50%"></span>', color: '#69cf88', cats: ['plant'], wire: true, quick: 'blue_corn' },
-      fish: { name: _t('垂钓'), action: _t('收线'), icon: api.icon(['advfoes', 2]), color: '#54cadd', cats: ['sea'], quick: 'neon_eel' }
+      search: { name: _t('废墟搜索'), action: _t('翻找'), icon: api.icon(['book', 'r_search']), color: '#f5c667', cats: ['junk', 'season'], wire: true, quick: 'broken_glass' },
+      pickLock: { name: _t('撬锁'), action: _t('拨动锁芯'), icon: api.icon(['book', 'r_pickLock']), color: '#f6a747', cats: ['junk', 'season', 'plant', 'meat'], quick: 'broken_glass' },
+      gather: { name: _t('采集'), action: _t('采集'), icon: api.icon(['book', 'r_gather']), color: '#69cf88', cats: ['plant'], wire: true, quick: 'blue_corn' },
+      fish: { name: _t('垂钓'), action: _t('收线'), icon: api.icon(['book', 'r_fish']), color: '#54cadd', cats: ['sea'], quick: 'neon_eel' }
     };
     const jobAt = (id, lv) => ({ ...jobs[id], ...D.jobRing(id, lv) });
     // The level of the rift that led here, else the explore level.
@@ -1116,7 +1116,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const r = adv().route;
       if (!r || fighting) return;
       const id = r.events[r.index], enemy = FOES[(r.foe + r.index) % FOES.length], level = routeLevel(), job = jobs[id] && jobAt(id, level), ring = job || ringFor(enemy, level);
-      api.met?.('site-' + id); if (!job) api.met?.(enemy.icon.join('')); api.save();
+      api.met?.('site-' + id); if (!job) api.met?.(enemy.met || enemy.icon.join('')); api.save();
       const play = () => {
         if (adv().route !== r || fighting) return;
         close();
@@ -1655,7 +1655,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // What a ruin can hold, for the codex.
     const sites = () => [
       ...[['search', _t('翻找废墟，得到废电线和一件杂物或调味料。')], ['pickLock', _t('拨动四段锁芯，得到三份素材，第一份高一级。')], ['gather', _t('采集野外的菌植，也会捡到废电线。')], ['fish', _t('在水潭收线三次，钓起水产。')]].map(([id, text]) => ({ id, name: jobs[id].name, icon: jobs[id].icon, text })),
-      { id: 'duel', name: _t('遭遇战'), icon: api.icon(['advfoes', 4]), text: _t('遗迹里的生物挡住去路，击退它继续前进。') }];
+      { id: 'duel', name: _t('遭遇战'), icon: api.icon(['book', 'r_duel']), text: _t('遗迹里的生物挡住去路，击退它继续前进。') }];
 
     // The stops of a ruin that can hold one material, by name, for the codex. The kinds are those startJob and fight roll from.
     const sitesOf = id => { const { cat } = D.ITEMS[id];

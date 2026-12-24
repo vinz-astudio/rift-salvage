@@ -122,6 +122,7 @@ for (const [main, lead] of [['', 'rotten_beef'], ['rad_fish', 'rad_fish'], ['ash
   Object.assign(wip(), { pot: [], steps: ['quick_cure'], main, name: '' }); for (const id of ['ash_salt', 'rotten_beef', 'rad_fish']) pick(id);
   plateDish();
   assert.equal(Object.keys(state.dishes[0].materials)[0], lead); assert.equal(Object.keys(state.dishes[0].materials).at(-1), 'ash_salt'); assert(state.dishes[0].name.includes(D.ITEMS[lead].name));
+  assert.equal(state.dishes[0].cooked[0].id, lead);   // the picture puts it in front
   state.labDraft = half; state.vault = had; state.dishes = dishes.filter(d => d !== state.dishes[0]); state.menu = menu;
 }
 // Food added after the last step goes on the plate raw and is paid for when serving.

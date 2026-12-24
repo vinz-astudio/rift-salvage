@@ -171,7 +171,8 @@
     const small = frx < vw * .3 && !v.glass, R = rng(d.seed), high = n => tall(n, 1) > .78, base = d.foods.length > 1 && !small && d.foods.find(f => f.n === 'rice') || null;
     const room = small ? (wet ? 2 : 3) : 5, rest = d.foods.filter(f => f !== base);
     if (rest.length > room) rest.sort((a, b) => (b === d.foods[0]) - (a === d.foods[0]) || hash(a.n + d.seed) - hash(b.n + d.seed));   // more than fit: the main food stays, another layout shows other sides
-    const foods = rest.slice(0, room).map(f => [f, high(f.n) * .7 + R()]).sort((a, b) => b[1] - a[1]).map(q => q[0]), slots = SLOTS[foods.length], placed = [];
+    // Tall food goes to the back, the main food (the first one) to the front.
+    const foods = rest.slice(0, room).map(f => [f, high(f.n) * .7 + R() - (f === d.foods[0]) * 9]).sort((a, b) => b[1] - a[1]).map(q => q[0]), slots = SLOTS[foods.length], placed = [];
     let bed = 0;
     // Food in broth: hidden or faint below the line, a ring along it.
     function sunk({ n, look }, x, y, w) {

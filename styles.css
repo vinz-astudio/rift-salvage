@@ -1439,6 +1439,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .vault-card.none .vault-ico{opacity:.5;filter:grayscale(.7)}
 .vault-card.locked{border-style:dashed}.vault-card.locked .vault-ico{opacity:.55}
 .vault-ico .kit{font-size:48px}
+.vault-dish{display:block;width:52px;height:52px;margin:-4px auto -2px}
 .vault-ico .game-sprite{--icon:40px}
 .vault-ico .game-sprite.advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
 /* The codex is a scene, not a window: head, tabs, search and filters stay, the cards scroll. */
@@ -1607,7 +1608,11 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 
 /* Field terminals and the greenhouse share the diner's painted controls. */
 .field-scroll .game-sprite.advfoe { background-image:url('./art/advfoes.png'); background-size:400% 200%; }
-.game-sprite.bosses,.field-scroll .game-sprite.bosses,.exp-icon .game-sprite.bosses { background-image:url('./art/bosses.webp'); background-size:400% 100%; }
+.game-sprite.bosses,.field-scroll .game-sprite.bosses,.exp-icon .game-sprite.bosses { background-image:url('./art/bosses.webp'); background-size:500% 100%; }
+:is(.kit,.game-sprite).book { background-image:url('./art/book.webp'); background-size:800% 600%; background-position:calc(var(--x) * 100% / 7) calc(var(--y) * 100% / 5); }
+.kit.dish { background:url('./art/dishes.webp') calc(var(--x) * 100% / 11) calc(var(--y) * 100% / 8) / 1200% 900% no-repeat; }
+:is(.adv-pic,.ring-center,.exp-icon,.field-scroll,.boss-record) .game-sprite.book { background-image:url('./art/book.webp'); background-size:800% 600%; }
+.rec-ico .kit { font-size:36px; } .exp-icon .kit,.sil-box .kit { font-size:74px; } .trader-ico .kit { font-size:46px; } .merchant-title:has(.kit) { display:flex; align-items:center; gap:5px; } .merchant-title .kit { font-size:30px; }
 .game-sprite.undying,.field-scroll .game-sprite.undying,.exp-icon .game-sprite.undying { background-image:url('./art/bosses-event.webp'); background-size:500% 100%; }
 .field-scroll .game-sprite.prop,.ring-center .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 
@@ -1704,8 +1709,8 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 #raidEvent[hidden] { display:none !important; }
 #missions .key-wrap:has(> #raidEvent) { display:grid; }
 #raidEvent > small { padding:1px 9px; margin-left:-3px; border-radius:99px; background:#160a2b; color:#ffe58a; font-size:12px; font-weight:800; line-height:1.5; }
-#raidEvent > b { max-width:62%; margin-top:3px; font-size:min(24px,calc(6 * var(--vw))); line-height:1.1; text-shadow:0 2px #160a2b; }
-html[lang="en"] #raidEvent > b { font-size:min(22px,calc(5.6 * var(--vw))); }
+#raidEvent > b { max-width:62%; margin-top:3px; font-size:min(22px,calc(5.5 * var(--vw))); line-height:1.1; text-shadow:0 2px #160a2b; }
+html[lang="en"] #raidEvent > b { max-width:50%; font-size:min(19px,calc(4.9 * var(--vw))); } html[lang="en"] #raidEvent > small { font-size:11px; } @media (max-width:350px) { html[lang="en"] #missions #raidEvent > span:not(.game-sprite):not(.event-foot) { font-size:12px; } }
 #missions #raidEvent > span:not(.game-sprite):not(.event-foot) { max-width:62%; text-shadow:0 1px 2px #160a2b,0 0 5px #160a2b; color:#ffe7b8; font-size:14px; font-weight:800; }
 #missions #raidEvent .event-foot { display:flex; align-items:center; gap:10px; max-width:none; margin-top:5px; }
 .event-foot > em { flex:none; white-space:nowrap; padding:7px 20px 9px; border-radius:12px; background:#ffd477; box-shadow:inset 0 -4px #0002; color:#3b2822; font-size:15px; font-style:normal; font-weight:900; line-height:1.2; text-shadow:none; }
