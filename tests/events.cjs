@@ -68,6 +68,14 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   T.play(true); run(need[1]); assert.equal(E.record(s).best, need[1] + 7); assert.equal(E.left(s), 0); fight = null; T.play(true); assert.equal(fight, null); now += 86400000; assert.equal(E.left(s), 3);
   assert(c.window.__RIFT_TEST__.todoList().some(x => x[0] === '[data-eclaim="rave2"]' && x[1] === '#raidEvent' && x[2] === `[data-raid="${E.raidOf()}"]`));
 
+  // Every run ends on the result card: letter, advice, the way to the next medal. Practice says that nothing is kept.
+  { const ev = E.eventOf(E.FIRST), kit = E.advise(ev), card = () => get('advCard').innerHTML, b = o => ({ total: 1000, skill: 900, phase: 3, misses: 0, ...o });
+    assert.equal([0, need[0] / 2, ...need].map(n => E.gradeOf(ev, n)).join(), 'C,B,A,S,SS,SSS');
+    assert(E.tipOf(ev, kit, ev.picks[0], b({ phase: 1 }), 'down').includes(ev.rings[0].name)); assert(E.tipOf(ev, [{ on: 'miss1', id: Object.keys(A.SKILLS).find(id => E.useless(ev, id)) }], ev.picks[0], b(), 'full').includes('无效'));
+    assert.equal(new Set([['left', {}], ['full', { misses: 9 }], ['full', {}], ['full', { skill: 10 }]].map(([end, o]) => E.tipOf(ev, kit, ev.picks[0], b(o), end))).size >= 3, true);
+    const best = E.record(s).best; T.play(false); run(need[2]); assert(card().includes('练习不记录成绩') && card().includes('再练一次') && card().includes('>SS<')); assert.equal(E.record(s).best, best); assert(!card().includes('endRank'));
+    T.play(true); run(best - 5); assert(card().includes('还差 5') && card().includes('领取奖励 ×2') && card().includes('endRank')); now += 86400000 * 0; }
+
   // The kit and the third ring: taking what another slot has swaps the two, and both stay in the save.
   { const ev = E.eventOf(E.FIRST), was = E.kitOf(s, ev); E.put(s, ev, 0, 'id', was[1].id); assert.equal(E.kitOf(s, ev)[1].id, was[0].id); E.put(s, ev, 2, 'on', 'miss1'); assert.equal(E.kitOf(s, ev)[2].on, 'miss1');
     s.honors.ring = ev.picks[2].id; assert.equal(E.thirdOf(s, ev), ev.picks[2]); s.honors.ring = ev.rings[0].id; assert.equal(E.thirdOf(s, ev), ev.picks[0], 'never a ring twice'); s.honors.ring = ev.picks[2].id;

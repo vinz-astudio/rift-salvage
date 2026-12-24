@@ -7860,7 +7860,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,
     save: saveState,
-    icon: v => adventure.icon(v),
+    icon: v => adventure.icon(v), itemIco,
     // A weekly event fight. It is held where all boss fights are, and its page opens there again afterwards.
     frenzy(spec, done) {
       if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }
@@ -7870,6 +7870,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (adventure.frenzy(spec, (...r) => { setMainMode('hub'); done(...r); })) return true;
       setMainMode(from); toast(_t('先处理完探险里的事')); return false;
     },
+    // The result card of that fight.
+    settle: card => adventure.settle(card),
     touch: markPlayed,
     // Materials from outside the diner go straight to the store.
     gift(items) { for (const [id, n] of Object.entries(items)) { state.vault[id] = (state.vault[id] || 0) + n; markDiscoveredItem(id); } },

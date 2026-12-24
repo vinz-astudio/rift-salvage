@@ -71,9 +71,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       gap: () => [92, 162], turns: (phase, hits) => hits % 3 === 0 || Math.random() < .4, tip: all.map(r => r.name).join(' → '), goals: ev.goals };
     const b = A.battle(1e9, kit.map(k => ({ on: k.on, ids: [{ id: k.id, rank: RUN.rank }] })), {}, {});
     b.bonus = RUN.attack - A.ATTACK.base; b.stats.crit = RUN.crit; b.maxLives = b.lives = RUN.hearts; b.guard = 0;
-    b.total = 0; b.saves = RUN.saves; b.phase = 1;
+    b.total = b.skill = 0; b.split = [0, 0, 0]; b.saves = RUN.saves; b.phase = 1;
     let casting = 0; const { hurt, cast, taste, heal, press } = b;
-    b.hurt = n => { const was = b.dealt; hurt(n * (casting ? ev.damp.cast : ev.damp.press) * (1 + third.bonus)); b.total += b.dealt - was; };
+    b.hurt = n => { const was = b.dealt; hurt(n * (casting ? ev.damp.cast : ev.damp.press) * (1 + third.bonus)); const n2 = b.dealt - was; b.total += n2; b.split[b.phase - 1] += n2; if (casting) b.skill += n2; };
     b.cast = (id, ...p) => { if (useless(ev, id)) return; casting++; cast(id, ...p); casting--; };
     b.taste = (el, p) => { if (el !== ev.immune.el) taste(el, p); };       // a dark dish may come out with any taste
     b.heal = n => { while (n-- > 0 && b.saves > 0 && b.lives < b.maxLives) { b.saves--; heal(1); } };
@@ -97,7 +97,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return true;
     };
     boss.grow(0);
-    return { boss, battle: b };
+    return { boss, battle: b, rings: all };
   }
 
   // ---- The record of this week. A new week settles the old one: marks reached but not claimed are given, nothing is lost.
@@ -148,6 +148,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (e.week !== week || !(n > e.best)) return false;
     e.best = n; return true;
   }
+  // Letters for a run. The four marks of the week are A, S, SS and SSS; half of the first is B.
+  const GRADES = ['A', 'S', 'SS', 'SSS'];
+  const gradeOf = (ev, damage) => { const n = ev.goals.filter(g => damage >= g.need).length; return n ? GRADES[n - 1] : damage * 2 >= ev.goals[0].need ? 'B' : 'C'; };
+  const PRAISE = { SSS: _t('打不死的首领，被你打怕了！'), SS: _t('三环同转也稳得住，高手！'), S: _t('打得漂亮，再稳一点就能冲金。'), A: _t('有模有样，已经上手了。'), B: _t('找到节奏了，再撑久一点。'), C: _t('热身完成，先把第一环打稳。') };
+  // The one piece of advice that helps most after this run. end: 'full', 'down' or 'left'.
+  function tipOf(ev, kit, third, b, end) {
+    const share = b.total ? b.skill / b.total : 0, all = [...ev.rings, third], best = ev.picks.reduce((x, y) => y.bonus > x.bonus ? y : x);
+    if (kit.some(k => useless(ev, k.id))) return _t`带了本周无效的技能（${ev.immune.name}），换掉它伤害会高很多。`;
+    if (end === 'left') return _t('提前退出了。心没掉光就多撑一会儿，后面的伤害更高。');
+    if (end === 'down') return _t`倒在第 ${b.phase} 环「${all[b.phase - 1].name}」：${all[b.phase - 1].text}。先用练习熟悉它。`;
+    if (ev.damp.press < 1 && share < .5) return _t('这周按键伤害减半，多带伤害技能会更高。');
+    if (ev.damp.cast < 1 && share > .5) return _t('这周技能伤害减半，多靠连击和暴击会更高。');
+    if (b.misses > 4) return _t`失误了 ${b.misses} 次，每次都会断连击。宁可慢一拍，也别按空。`;
+    if (best.bonus > third.bonus) return _t`打得很稳！第三环改选「${best.name}」，伤害还能 +${Math.round(best.bonus * 100)}%。`;
+    return _t('打得很稳！想再高，试试威力更大的触发条件。');
+  }
   const waiting = st => { const e = record(st); return eventOf(e.week).goals.filter(g => reached(e, g) && !e.got.includes(g.id)).map(g => g.id); };
   function claim(st, id) {
     if (!waiting(st).includes(id)) return false;
@@ -157,7 +173,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- The page. ctx comes from social.js; list draws the lines (boards.js).
   function create({ G, user, friends, api, boards, mail, open, close }) {
     const FRESH = 300000, el = id => document.getElementById(id), num = n => Math.floor(n).toLocaleString('en-US');
-    let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, slot = -1, part = 'id', popped = false, back = 0;
+    let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, slot = -1, part = 'id', popped = false, back = 0, handed = [];
     const now = () => eventOf(record(G.state).week);
     async function send() {
       const st = G.state, e = record(st);
@@ -189,24 +205,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // Hands over the materials that are owed and says what they were.
     function hand() {
-      const things = giftsOf(H.of(G.state), now().boss.cat), list = Object.entries(things);
+      const things = giftsOf(H.of(G.state), now().boss.cat), list = Object.entries(things); handed = list;
       if (list.length) G.gift(things);
       return list.map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
+    }
+    async function fetchList(name, ev) {
+      if (lists[name] && lists[name].week === ev.week && Date.now() - lists[name].when <= FRESH) return;
+      const out = await boards.banned(), docs = name === 'all' ? await api().eventTop(ev.week, B().TOP) : await api().eventOf(ev.week, [user().uid, ...friends().map(f => f.uid)].slice(0, 90));
+      lists[name] = { week: ev.week, when: Date.now(), rows: docs.map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid)) };
     }
     async function load() {
       const my = ++turn, ev = now(), name = all ? 'all' : 'friends';
       try {
-        await send();
-        if (!lists[name] || lists[name].week !== ev.week || Date.now() - lists[name].when > FRESH) {
-          const out = await boards.banned(), docs = all ? await api().eventTop(ev.week, B().TOP) : await api().eventOf(ev.week, [user().uid, ...friends().map(f => f.uid)].slice(0, 90));
-          lists[name] = { week: ev.week, when: Date.now(), rows: docs.map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid)) };
-        }
+        await send(); await fetchList(name, ev);
         failed = false;
       } catch { failed = true; }
       if (my === turn) draw();
     }
-    function rows() {
-      const st = G.state, e = record(st), uid = user().uid, list = lists[all ? 'all' : 'friends'].rows, old = list.find(r => r.uid === uid), rest = list.filter(r => r.uid !== uid);
+    function rows(name = all ? 'all' : 'friends') {
+      const st = G.state, e = record(st), uid = user().uid, list = lists[name].rows, old = list.find(r => r.uid === uid), rest = list.filter(r => r.uid !== uid);
       if (boards.hidden() || !e.best) return B().order(rest, 'score');
       return B().order([...rest, { ...boards.me(), score: e.best, at: { score: old?.score === e.best ? old.at.score : 0 } }], 'score');
     }
@@ -276,16 +293,57 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       document.querySelectorAll('[data-eall]').forEach(b => { b.onclick = () => { all = !!b.dataset.eall; failed = false; G.cue('tap'); draw(); load(); }; });
       boards.bind();
     }
+    // The result of a run, on the card every fight ends with. Practice gets it too, but nothing of it is kept.
+    function settle(r, calm = false) {
+      const { st, ev, run: { battle: b, rings }, real, damage } = r, e = record(st), counts = real && e.week === ev.week, fits = counts ? waiting(st) : [];
+      const end = b.timeUp || r.seconds >= A.BOSS_LIMIT ? 'full' : b.lives <= 0 ? 'down' : 'left', grade = gradeOf(ev, damage), high = real ? Math.max(e.week === ev.week ? e.best : 0, damage) : damage;
+      const next = ev.goals.findIndex(g => high < g.need), low = next > 0 ? ev.goals[next - 1].need : 0, top = Math.max(1, ...b.split);
+      const note = !real ? _t('练习不记录成绩，也没有奖励。') : !counts ? _t('打完时已经换周，这一场不计入成绩。') : r.best ? r.had ? _t`✨ 本周最高！比之前多 ${num(damage - r.had)}` : _t('✨ 本周第一个成绩！') : _t`离你的本周最高 ${num(e.best)} 还差 ${num(e.best - damage)}`;
+      const clock = `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}`, chip = (name, v) => `<span><small>${name}</small><strong>${v}</strong></span>`;
+      const ring = (x, i) => { const on = i < b.phase; return `<div class="end-ring ${on ? '' : 'off'}" style="--rc:${x.color};--w:${on ? b.split[i] / top : 0}"><span>${x.name}</span><i></i><em>${on ? num(b.split[i]) : '—'}</em></div>`; };
+      const goals = `<div class="end-goals">${ev.goals.map((g, i) => `<span class="${high >= g.need ? 'met' : ''} ${counts && r.best && r.had < g.need && damage >= g.need ? 'new' : ''}">${H.medal(g.id, 30)}</span>`).join('')}</div><div class="end-bar" style="--w:${next < 0 ? 1 : (high - low) / (ev.goals[next].need - low)}"><i></i></div>
+        <div class="end-next">${next < 0 ? _t('四枚勋章全部达标！') : real ? _t`离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}` : _t`正式挑战的话，离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}`}</div>`;
+      const text = `<div class="end-score ${calm ? 'calm' : ''}"><div><small>${_t('总伤害')}</small><strong id="endTotal">${num(damage)}</strong></div><b class="rating-badge grade-${grade}" aria-label="${_t`评级 ${grade}`}">${grade}</b></div>
+        <div class="end-note ${counts && r.best ? 'best' : ''}">${note}</div>${r.got ? `<div class="end-got" aria-label="${_t('奖励')}"><b>${_t('🎁 已放进仓库')}</b><div>${r.got}</div></div>` : ''}
+        ${goals}${counts && user() && !boards.hidden() ? `<div class="end-rank" id="endRank">${r.place || _t('正在查名次…')}</div>` : ''}
+        <div class="end-word"><strong>${PRAISE[grade]}</strong><span>${tipOf(ev, r.kit, r.third, b, end)}</span></div>
+        <div class="end-rings">${rings.map(ring).join('')}</div>
+        <div class="end-chips">${chip(_t('撑了'), clock)}${chip(_t('最高连击'), '×' + (b.maxCombo || 0))}${chip(_t('失误'), b.misses || 0)}${chip(_t('技能占比'), Math.round((damage ? b.skill / damage : 0) * 100) + '%')}</div>`;
+      const leave = () => { G.settle(null); open(); }, again = () => { G.settle(null); if (G.state === st) play(real); };
+      const take = () => { for (const id of waiting(st)) claim(st, id); hand(); r.got = handed.map(([id, n]) => `<span title="${D.ITEMS[id].name}">${G.itemIco(D.ITEMS[id])}<em>×${n}</em></span>`).join(''); G.touch(); G.save(); G.cue('loot'); G.hud?.(); settle(r, true); };
+      const first = fits.length ? [_t`领取奖励 ×${fits.length}`, take] : !real ? [_t('再练一次'), again] : left(st) ? [_t`再来一场（剩 ${left(st)} 次）`, again] : null;
+      G.settle({ event: true, calm, banner: `<div class="outcome-banner ${real ? 'win' : 'try'}">${real ? _t`🌀 首领狂想 · 第 ${ev.no} 周` : _t('🎯 练习')}</div>`, title: end === 'full' ? _t('撑满全场！') : end === 'down' ? _t('心掉光了') : _t('提前收手'), text, keys: [...(first ? [first] : []), [_t('回到活动'), leave]] });
+      if (!calm) roll(damage);
+      if (counts && !r.asked) { r.asked = true; standing(r); }
+    }
+    // The number runs up once, unless the player wants less movement.
+    function roll(to) {
+      const line = el('endTotal'), t0 = performance.now(); if (!line || !to || global.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      const step = t => { if (!line.isConnected) return; const p = Math.min(1, (t - t0) / 900); line.textContent = num(to * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
+    // Our place with the week's best, among everybody and among friends.
+    async function standing(r) {
+      if (!user() || !api() || boards.hidden()) return;
+      try {
+        const uid = user().uid, spot = name => rows(name).findIndex(x => x.uid === uid) + 1, near = friends().length > 0;
+        await send(); await fetchList('all', r.ev); if (near) await fetchList('friends', r.ev);
+        const n = spot('all');
+        r.place = _t`本周排名：全部玩家 ${n && n <= B().TOP ? _t`第 ${n} 名` : _t`${B().TOP} 名以外`}` + (near ? _t` · 好友第 ${spot('friends')} 名` : '');
+      } catch { r.place = _t('名次暂时查不到，成绩已经保存。'); }
+      if (el('endRank')) el('endRank').innerHTML = r.place;
+    }
     function play(real) {
       if (playing) return;
       const st = G.state, ev = now();
       if (real && !left(st)) return draw();
-      if (!G.frenzy({ ...setUp(ev, thirdOf(st, ev), kitOf(st, ev)), title: ev.boss.name, again: real ? null : () => { playing = false; play(false); } }, ({ damage, seconds, rings }) => {
+      const third = thirdOf(st, ev), kit = kitOf(st, ev), run = setUp(ev, third, kit), had = record(st).best;
+      if (!G.frenzy({ ...run, title: ev.boss.name, again: real ? null : () => { playing = false; play(false); } }, ({ damage, seconds, rings }) => {
         playing = false;
         if (G.state !== st) return;                          // another save was loaded meanwhile
         const best = real && finish(st, ev.week, damage), time = Math.floor(seconds);
         last = (real ? '' : _t('练习：')) + _t`总伤害 ${num(damage)}` + ' · ' + (time >= A.BOSS_LIMIT ? _t('撑满全场') : _t`撑了 ${time} 秒，到第 ${rings} 环`) + (best ? _t(' · 本周最高！') : '');
-        G.touch(); G.save(); open();
+        G.touch(); G.save(); settle({ st, ev, run, third, kit, real, best, had, damage, seconds: time });
       })) return;
       playing = true;
       if (real) { begin(st); G.touch(); G.save(); }
@@ -299,5 +357,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, weekOf, dayOf, endOf, eventOf, raidOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, record, left, begin, finish, met, waiting, claim, giftsOf, create };
+  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, weekOf, dayOf, endOf, eventOf, raidOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, create };
 })(typeof window !== 'undefined' ? window : globalThis);
