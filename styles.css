@@ -1424,10 +1424,10 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .adv-centre[hidden],#btnGoHome[hidden]{display:none !important}
 .help-sheet{max-width:430px}
 .help-title{font-size:16px;font-weight:900;color:var(--amber)}
-.help-shot{display:block;width:100%;max-height:calc(46 * var(--dvh));object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16}
+.help-shot{display:block;width:100%;max-height:calc(36 * var(--dvh));object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16}
 .help-lines{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.55;color:var(--text)}
 .help-lines li{margin-bottom:6px}
-.help-first{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:#ffd98a22;border:1px solid #ffd98a66;font-size:15px;line-height:1.5;color:var(--text)}
+.help-first{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#ffd98a22;border:1px solid #ffd98a66;font-size:15px;line-height:1.5;color:var(--text)}
 .help-first b{display:block;font-size:12.5px;color:#ffd98a}
 .help-nav{display:flex;justify-content:space-between;gap:8px}
 .help-intro{font-size:13px;color:var(--muted);margin-bottom:8px}

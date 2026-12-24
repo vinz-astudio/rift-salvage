@@ -123,8 +123,8 @@
     current = id;
     const i = TOPICS.indexOf(tp);
     $('helpTitle').textContent = `${tp.ico} ${tp.title}`;
-    $('helpBody').innerHTML = `<img class="help-shot" src="${pic(id)}" alt="${tp.title}" loading="lazy" onerror="this.hidden=true">
-      <p class="help-first"><b>${_t('先这样做')}</b>${rich(tp.first)}</p>
+    $('helpBody').innerHTML = `<p class="help-first"><b>${_t('先这样做')}</b>${rich(tp.first)}</p>
+      <img class="help-shot" src="${pic(id)}" alt="${tp.title}" loading="lazy" onerror="this.hidden=true">
       <ul class="help-lines">${tp.lines.map(l => `<li>${rich(l)}</li>`).join('')}</ul>`;
     $('helpPrev').disabled = i === 0;
     $('helpNext').disabled = i === TOPICS.length - 1;
