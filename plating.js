@@ -52,7 +52,7 @@
     for (const { id, s, c = 0 } of [...known, ...ids.filter(id => !known.some(k => k.id === id)).map(id => ({ id }))]) {
       const n = G.food[id] ? id : pic(id), look = cooked(s ? s.map(i => steps[i]).filter(Boolean) : steps, c / 100);
       if (D.isSpice(id) || seen.has(n + look) || !(G.food[n] || G.vessel[n])) continue;
-      seen.add(n + look); foods.push({ n, look });
+      seen.add(n + look); foods.push({ n, look, q: dish.materials[id] || 1, main: D.ITEMS[id].cat === 'meat' || D.ITEMS[id].cat === 'sea' });
     }
     // The rusty iron plate of the signature dishes is a building material: as a vessel it is the flat rusty pan.
     return { vessel: G.vessel[vessel] ? vessel : D.ITEMS[dish.vesselId]?.holdsLiquid ? 'bowl_empty' : 'lid', foods, broth: dish.isLiquid ? 'broth_' + (of('b') || 'clear') : null, sauce: of('s') ? 'sauce_' + of('s') : null, bits: of('g'), top: of('t'), seed: dish.look ?? hash(String(dish.id)) };
@@ -139,12 +139,36 @@
   const SLOTS = [[], [[.12, .1, 1.6]], [[-.4, -.15, 1.25], [.4, .2, 1.2]], [[.04, -.55, 1.2], [-.46, .2, 1.1], [.46, .3, 1.1]],
     [[-.36, -.55, 1.06], [.42, -.45, 1.04], [-.44, .36, 1], [.4, .45, 1]], [[.02, -.75, 1.02], [-.56, -.25, .95], [.58, -.2, .95], [-.28, .48, .92], [.34, .55, .92]]];
 
+  // How big a vessel is next to the others (1: a pot, a big plate) and how many foods one of it takes. Not listed: 1 and 5.
+  const SIZE = { tin: [.62, 1.5], tin_red: [.6, 1.5], coconut: [.64, 1.5], tube: [.64, 1.5], halfbottle: [.66, 1.5], jar_glass: [.64, 2], spoon: [.7, 1.5], brick: [.68, 2],
+    bowl_empty: [.8, 3], bowl_silver: [.8, 3], bowl_brass: [.8, 4], plate_crystal: [.8, 3], shoe: [.8, 3], mask: [.84, 3], lunchbox: [.86, 4], boot: [.9, 4], shard_white: [.84, 3], kettle: [.9, 4] };
+  // Where one, two or three of a small vessel stand, back to front: [middle, foot] as shares of the canvas.
+  const STAND = [[[.5, .9]], [[.29, .82], [.7, .92]], [[.5, .64], [.26, .93], [.74, .93]]];
+  // Small vessels holding a lot stand there two or three times. The mains are dealt first, one to each, then the rest to whichever
+  // has least; the food there is most of is repeated where one would stay empty. Broth, sauce and seasoning go into all.
+  function share(d) {
+    const [size, room] = SIZE[d.vessel] || [1, 5], all = d.foods, pieces = all.reduce((n, f) => n + (f.q || 1), 0);
+    const n = room > 2 || !all.length ? 1 : Math.min(3, Math.max(Math.ceil(all.length / room), pieces >= 8 ? 3 : pieces >= 4 ? 2 : 1)), units = Array.from({ length: n }, () => []);
+    if (n === 1) return { size, units: [all] };
+    const most = [...all].sort((a, b) => (b.q || 1) - (a.q || 1)), turn = d.seed % n + n;
+    [...all].sort((a, b) => !!b.main - !!a.main || (b.q || 1) - (a.q || 1)).forEach(f => { units.map((u, i) => [u, (i + turn) % n]).sort((a, b) => a[0].length - b[0].length || a[1] - b[1])[0][0].push(f); });
+    units.filter(u => !u.length).forEach((u, i) => u.push(most[i % most.length]));
+    return { size, units };
+  }
+
   // Draws into a square canvas of S css pixels. Returns the places, for the test.
   function paint(cv, d, S) {
     const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = cv.height = Math.round(S * dpr);
+    const { size, units } = share(d), [, , vw, vh] = G.vessel[d.vessel].at, k = Math.min(S * .9 / vw, S * .68 / vh) * size * (units.length > 1 ? Math.min(1, [.54, .48][units.length - 2] / (Math.min(.9, .68 * vw / vh) * size)) : 1);
+    return units.map((foods, i) => {
+      const [x, y] = STAND[units.length - 1][i], at = { k, x: x * S - vw * k / 2, y: (y + (units.length > 1 ? 0 : .03 * size)) * S - vh * k };
+      return d.only === undefined || d.only === i ? { ...at, ...paintOne(cv, { ...d, foods: d.empty ? [] : foods, seed: d.seed + i * 6 }, S, dpr, at) } : at;
+    });
+  }
+  function paintOne(cv, d, S, dpr, { k, x: left0, y: top0 }) {
     const ground = cv.getContext('2d'), layer = document.createElement('canvas'); layer.width = layer.height = cv.width; let c = ground;
-    const v = G.vessel[d.vessel], [, , vw, vh] = v.at, wet = !!(d.broth && (v.wet || v.drop)), k = Math.min(S * .9 / vw, S * .68 / vh);
-    for (const q of [ground, layer.getContext('2d')]) { q.scale(dpr, dpr); q.imageSmoothingQuality = 'high'; q.translate((S - vw * k) / 2, S * .93 - vh * k); q.scale(k, k); }
+    const v = G.vessel[d.vessel], [, , vw, vh] = v.at, wet = !!(d.broth && (v.wet || v.drop));
+    for (const q of [ground, layer.getContext('2d')]) { q.setTransform(dpr, 0, 0, dpr, 0, 0); q.imageSmoothingQuality = 'high'; q.translate(left0, top0); q.scale(k, k); }
     let [fx, fy, frx, fry] = wet && v.wet ? v.wet : v.dry;
     if (wet && !v.wet && !v.fit) { const { l, r } = edge(v), ys = v.rim.map(p => p[1]); fx = (l[0] + r[0]) / 2; frx = (r[0] - l[0]) / 2; fry = (Math.max(...ys) - Math.min(...ys)) / 2; fy = (Math.max(...ys) + Math.min(...ys)) / 2 + v.drop; }
     if (v.glass) { const [a, z] = wall(v, fy), n = (z - a) / 2; if (wet) { fx = (a + z) / 2; fry *= n / frx; frx = n; } else frx = Math.min(frx, n); }   // broth reaches the wall
@@ -200,11 +224,12 @@
         const { n } = food;
         const [x, y, s] = slots[i], dep = Math.max(-.85, Math.min(.85, y + (R() - .5) * .16));
         let w = s * (small ? 1.12 : v.open ? 1.08 : wet || v.shallow ? 1 : 1.12) * frx * (base ? .9 : 1) * (.96 + R() * .08);
-        w = Math.min(w, (right - left) * .92, w * Math.min(1, .95 / tall(n, 1)));   // tall pictures get no more height than others
-        const px = Math.max(left + w / 2, Math.min(right - w / 2, fx + (x * side + (R() - .5) * .16) * frx)), off = (px - fx) / frx;
+        const full = w; w = Math.min(w, [.42, .36, .32, .3, .28][foods.length - 1] * S / k);   // one ruler for all vessels: a steak on a platter is not twice the steak in a pot
+        const near = Math.min(1, w / full * 1.12); w = Math.min(w, (right - left) * .92, w * Math.min(1, .95 / tall(n, 1)));   // tall pictures get no more height than others
+        const px = Math.max(left + w / 2, Math.min(right - w / 2, fx + (x * side + (R() - .5) * .16) * frx * near)), off = (px - fx) / frx;
         // Deep vessel: food comes up from below, its foot behind the front edge. Only a back row that others stand before is higher.
         if (deep && !base) { const h = tall(n, w), low = lip(v, px - w * .3, px + w * .3); return { ...food, w, x: px, y: foods.length > 2 && dep < -.3 ? low - fry * .3 : low + h * (.2 + dep * .08) }; }
-        return { ...food, w, x: px, y: fy + dep * fry * (base ? .8 : .72) + w * .2 - bed * Math.max(.35, 1 - off * off * .9) };
+        return { ...food, w, x: px, y: fy + dep * fry * near * (base ? .8 : .72) + w * .2 - bed * Math.max(.35, 1 - off * off * .9) };
       }).sort((a, b) => a.y - b.y).forEach(f => {
         const h = tall(f.n, f.w); let top = f.y - h;
         if (wet && !base) top = sunk(f, f.x, f.y, f.w); else { if (!base && !deep) touch(f.n, f.x, f.y, f.w, f.look); under(f.n, f.x, f.y, f.w, 1, base ? .26 : .34, f.look); put(f.n, f.x, f.y, f.w, 1, f.look); }
@@ -230,7 +255,7 @@
 
   const D = () => window.RIFT_DATA;
   window.Plating = {
-    load, paint, describe,
+    load, paint, describe, share,
     // <canvas data-plate="dish id"> anywhere in `root` gets its picture; `find` turns the id into the dish.
     fill(root, find) {
       const all = [...root.querySelectorAll('canvas[data-plate]')];

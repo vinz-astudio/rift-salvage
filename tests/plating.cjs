@@ -15,4 +15,11 @@ for (const r of D.UR_RECIPES) { const own = D.ITEMS[r.vesselId]; assert(own, r.i
 const dish = { vesselId: 'cracked_bowl', methods: ['precision_bake', 'freeze'], materials: { mutant_wagyu: 1, m_frog_back: 1 } }, look = d => see(d).foods.map(f => f.look).join('|');
 assert.equal(look({ ...dish, cooked: [{ id: 'mutant_wagyu', s: [0], c: 0 }, { id: 'm_frog_back', s: [1], c: 0 }] }), 'brown:0.38|frost:1');
 assert.equal(look(dish), 'brown:0.38,frost:1|brown:0.38,frost:1');
+// Small vessels holding a lot are repeated: nothing left out, no empty one, the mains apart. A big one stays alone.
+const F = (n, q = 1, main = false) => ({ n, q, main, look: '' }), five = [F('a', 1, true), F('b', 1, true), F('c', 3), F('d'), F('e')], deal = (vessel, foods, seed = 4) => c.Plating.share({ vessel, foods, seed }).units.map(u => u.map(f => f.n));
+for (let seed = 0; seed < 9; seed++) for (let n = 1; n <= 5; n++) for (const vessel of ['tin_red', 'spoon', 'jar_glass', 'pot']) {
+  const units = deal(vessel, five.slice(0, n), seed); assert.equal(new Set(units.flat()).size, n); assert(units.every(u => u.length) && units.length <= 3);
+  if (units.length > 1 && n > 1) assert(!units.some(u => u.includes('a') && u.includes('b')), 'two mains in one small vessel');
+}
+assert.equal(deal('tin_red', [F('a')]).length, 1); assert.equal(deal('tin_red', [F('a', 5)]).length, 2); assert.equal(deal('tin_red', five).length, 3); assert.equal(deal('pot', five).length, 1);
 console.log('Plating passed: ' + Object.keys(G.vessel).length + ' vessels, ' + D.UR_RECIPES.length + ' signature dishes');
