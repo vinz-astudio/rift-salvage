@@ -148,7 +148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (e.week !== week || !(n > e.best)) return false;
     e.best = n; return true;
   }
-  const waiting = st => { if (!H.isOpen(st)) return []; const e = record(st); return eventOf(e.week).goals.filter(g => reached(e, g) && !e.got.includes(g.id)).map(g => g.id); };
+  const waiting = st => { const e = record(st); return eventOf(e.week).goals.filter(g => reached(e, g) && !e.got.includes(g.id)).map(g => g.id); };
   function claim(st, id) {
     if (!waiting(st).includes(id)) return false;
     const h = H.of(st); h.event.got.push(id); grant(h, id); return true;
@@ -227,30 +227,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function draw() {
       if (el('socialTabs').dataset?.page !== 'event') return;
-      const st = G.state, isOpen = H.isOpen(st), ev = isOpen ? now() : eventOf(weekOf(Date.now())), SK = A.SKILLS, { TRIGGERS } = A;
-      if (isOpen && slot >= 0) return drawPick(ev);
-      const e = isOpen ? record(st) : { best: 0, got: [] }, n = isOpen ? left(st) : 0, wait = waiting(st), third = thirdOf(st, ev), kit = kitOf(st, ev);
+      const st = G.state, ev = now(), SK = A.SKILLS, { TRIGGERS } = A;
+      if (slot >= 0) return drawPick(ev);
+      const e = record(st), n = left(st), wait = waiting(st), third = thirdOf(st, ev), kit = kitOf(st, ev);
       // The poster: the boss, what it is about, and the keys to fight it.
-      const keys = isOpen ? `<div class="event-keys"><div><button id="eventGo" ${n ? '' : 'disabled'}><b>${_t('挑战')}</b><small>${n ? _t`今天还有 ${n} 次` : _t('今天的次数用完了')}</small></button></div><div><button id="eventTry"><b>${_t('练习')}</b><small>${_t('不限次数')}</small></button></div></div>`
-        : `<div class="event-lock">${_t`🔒 再扩建 ${G.D.FLOORS.length - 1 - st.floor} 次开放`}</div>`;
+      const keys = `<div class="event-keys"><div><button id="eventGo" ${n ? '' : 'disabled'}><b>${_t('挑战')}</b><small>${n ? _t`今天还有 ${n} 次` : _t('今天的次数用完了')}</small></button></div><div><button id="eventTry"><b>${_t('练习')}</b><small>${_t('不限次数')}</small></button></div></div>`;
       const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.boss.icon)}</i>
         <div class="event-top"><span>${_t`首领狂想 · 第 ${ev.no} 周`}</span><span class="event-time">⏳ ${leftText(ev)}</span></div>
         <div class="event-name"><b>${ev.boss.name}</b><span>${_t('打不死，比总伤害')}</span></div><p>${_t('2 分钟内尽量多打。撑得越久，战环叠得越多。')}</p>${keys}</div>`;
       const rules = `<div class="social-sub event-sub"><span>${_t('本周词条')}</span></div><div class="event-rules">${[ev.immune, ev.damp].map(r => `<div><b>${r.ico} ${r.name}</b><small>${r.text}</small></div>`).join('')}</div>`;
       // The three rings in the order they join. The third is chosen from the three that are left.
       const ring = (r, i) => `<div class="event-ring" style="--rc:${r.color}"><small>${i ? _t`第 ${RUN.joins[i]} 秒` : _t('开场')}</small><b>${r.name}</b><small>${r.text}</small></div>`;
-      const pick = r => `<button class="event-ring" style="--rc:${r.color}" data-ering="${r.id}" aria-pressed="${r === third}" ${isOpen ? '' : 'disabled'}><b>${r.name}</b><small>${r.text}</small>${r.bonus ? `<em>${_t`伤害 +${Math.round(r.bonus * 100)}%`}</em>` : ''}</button>`;
+      const pick = r => `<button class="event-ring" style="--rc:${r.color}" data-ering="${r.id}" aria-pressed="${r === third}"><b>${r.name}</b><small>${r.text}</small>${r.bonus ? `<em>${_t`伤害 +${Math.round(r.bonus * 100)}%`}</em>` : ''}</button>`;
       const rings = `<div class="social-sub event-sub"><span>${_t('本周战环')}</span></div><div class="event-rings two">${ev.rings.map(ring).join('')}</div>
         <div class="social-sub event-sub"><span>${_t`自选第三环 · 第 ${RUN.joins[2]} 秒加入`}</span></div><div class="event-rings" id="eventRings">${ev.picks.map(pick).join('')}</div>`;
       // The four slots.
-      const slots = kit.map((k, i) => `<li><button data-eslot="${i}" ${isOpen ? '' : 'disabled'} class="${useless(ev, k.id) ? 'dead' : ''}"><span class="event-pic">${D.kitPic(k.id) || SK[k.id].ico}</span><span><b>${SK[k.id].name}</b><small>${useless(ev, k.id) ? _t`本周${ev.immune.name}，带了没有用` : TRIGGERS[k.on].name}</small></span>${isOpen ? `<em>${_t('更换')}</em>` : ''}</button></li>`).join('');
-      const kitBox = `<div class="social-sub event-sub"><span>${_t('出战技能')}</span>${isOpen ? `<button class="event-advice" id="eventAdvice">${_t('推荐搭配')}</button>` : ''}</div><div class="event-kit"><ul>${slots}</ul><small>${_t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾、弹反和回心每场合计只能救 ${RUN.saves} 次。不花体力。`}</small></div>`;
+      const slots = kit.map((k, i) => `<li><button data-eslot="${i}" class="${useless(ev, k.id) ? 'dead' : ''}"><span class="event-pic">${D.kitPic(k.id) || SK[k.id].ico}</span><span><b>${SK[k.id].name}</b><small>${useless(ev, k.id) ? _t`本周${ev.immune.name}，带了没有用` : TRIGGERS[k.on].name}</small></span><em>${_t('更换')}</em></button></li>`).join('');
+      const kitBox = `<div class="social-sub event-sub"><span>${_t('出战技能')}</span><button class="event-advice" id="eventAdvice">${_t('推荐搭配')}</button></div><div class="event-kit"><ul>${slots}</ul><small>${_t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾、弹反和回心每场合计只能救 ${RUN.saves} 次。不花体力。`}</small></div>`;
       // The marks side by side, from bronze up, with a line that fills up to the best one reached.
-      const goal = g => { const got = e.got.includes(g.id), ready = wait.includes(g.id), times = isOpen && H.of(st).times[g.id];
+      const goal = g => { const got = e.got.includes(g.id), ready = wait.includes(g.id), times = H.of(st).times[g.id];
         return `<div class="event-goal ${got ? 'got' : ready ? 'ready' : ''}">${H.medal(g.id, 40)}<b>${num(g.need)}</b><small>${g.name}${g.gift ? _t`，素材 ×${g.gift}` : ''}${times ? ` · ${_t`得过 ${times} 次`}` : ''}</small>
           <div class="event-state">${got ? `<span class="done">${_t('✓ 已领取')}</span>` : ready ? `<button class="pill-btn ok" data-eclaim="${g.id}">${_t('领取')}</button>` : e.best ? `<span>${_t`差 ${num(g.need - e.best)}`}</span>` : ''}</div></div>`; };
       const goals = `<div class="social-sub event-sub"><span>${_t('达标奖励')}</span>${e.best ? `<span>${_t`本周最高 ${num(e.best)}`}</span>` : ''}</div><div class="event-goals" style="--met:${ev.goals.filter(g => reached(e, g)).length}">${ev.goals.map(goal).join('')}</div>`;
-      if (!isOpen) { el('socialBody').innerHTML = poster + rules + rings + kitBox + goals; return; }
       let list = '';
       if (!user()) list = `<div class="social-note">${_t('登录 Google 游戏账户后，可以看本周成绩。')}</div>`;
       else {
@@ -258,7 +256,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const lines = have?.week === ev.week ? rows() : null;
         list = `<div class="subtabs">${chip('', _t('好友'))}${chip('1', _t('全部'))}</div>` + (lines ? lines.map((x, i) => boards.line(x, i, lines, 'score', i + 1)).join('') || `<div class="social-empty">${_t('本周还没有成绩。')}</div>` : `<div class="social-empty">${failed ? _t('排行榜暂时打不开，请稍后再试。') : _t('正在读取排行榜…')}</div>`);
       }
-      el('socialBody').innerHTML = poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + `<div class="social-sub">${_t('本周成绩')}</div>${list}`;
+      el('socialBody').innerHTML = poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + `<div class="social-sub">${_t('本周成绩')}</div>${list}${user() ? boards.toggle() : ''}`;
+      boards.bindToggle(draw);
       el('eventGo').onclick = () => play(true); el('eventTry').onclick = () => play(false);
       const keep = () => { G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; };
       el('eventAdvice').onclick = () => { H.of(st).kit = advise(ev); G.cue('tap'); keep(); };
@@ -284,8 +283,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       close();
     }
     return {
-      open() { slot = -1; if (!H.isOpen(G.state)) return draw(); tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
-      rest() { if (!H.isOpen(G.state)) return; record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, draw, set all(v) { all = v; } }
+      open() { slot = -1; tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
+      rest() { record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, draw, set all(v) { all = v; } }
     };
   }
 

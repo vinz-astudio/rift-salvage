@@ -55,7 +55,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const st = G.state;
       sameUser();
       if (sending && !wait) return sending.then(() => push(0));      // the switch was turned again meanwhile
-      if (!user() || !api() || !G.synced || !H.isOpen(st) || sending || Date.now() - sent < wait) return sending;
+      if (!user() || !api() || !G.synced || !(H.isOpen(st) || !wait && hidden(st)) || sending || Date.now() - sent < wait) return sending;
       sent = Date.now();
       sending = (hidden(st) ? Promise.all([api().put(null), api().eventPut(global.RIFT_EVENTS.weekOf(Date.now()), null)]) : api().put(mine(st, who(), book()))).catch(() => null).finally(() => { sending = null; });
       return sending;
@@ -150,7 +150,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           lines = rows.slice(3, TOP).map((r, i) => lineOf(r, i + 3, rows, key, i + 4)).join('') + (absent ? `<div class="social-note">${_t`还有 ${absent} 位好友没有上榜：完成最后一次扩建后才会出现。`}</div>` : '');
           bar = mineBar(rows, at, key, place, why);
         }
-        main += nextMark() + lines + (hidden(st) === 'gm' ? '' : `<label class="gm-switch rank-switch"><span><b>${_t('在排行榜上显示我')}</b><small>${_t('关掉后别人看不到你的成绩，奖励照样能领。')}</small></span><input type="checkbox" role="switch" id="rankOn" ${H.of(st).off ? '' : 'checked'}></label>`) + bar;
+        main += nextMark() + lines + toggle() + bar;
       }
       body.innerHTML = (user() ? picks : '') + main;
       const pick = (attr, f) => document.querySelectorAll(`#socialBody button[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); failed = false; G.cue('tap'); draw(); G.pageTop(body); load(); }; });
@@ -159,11 +159,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (el('rankClaim')) el('rankClaim').onclick = claims;
       if (el('rankSign')) el('rankSign').onclick = signIn;
       if (el('rankMine')) el('rankMine').onclick = () => { G.cue('tap'); body.querySelector('.podium-spot.me, .rank.me')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
-      const sw = el('rankOn');
-      if (user() && sw) { global.BistroAudio?.nativeToggle?.(sw); sw.onchange = () => { H.of(st).off = !sw.checked; H.of(st).event.sent = 0; sent = 0; G.touch(); G.save(); draw(); push(0); }; }
+      bindToggle(draw);
+    }
+    // The switch to stay off the boards. The page of the event has it too: the event is open to everybody, the boards only later.
+    const toggle = () => hidden(G.state) === 'gm' ? '' : `<label class="gm-switch rank-switch"><span><b>${_t('在排行榜上显示我')}</b><small>${_t('关掉后别人看不到你的成绩，奖励照样能领。')}</small></span><input type="checkbox" role="switch" id="rankOn" ${H.of(G.state).off ? '' : 'checked'}></label>`;
+    function bindToggle(redraw) {
+      const sw = el('rankOn'), h = H.of(G.state); if (!user() || !sw) return;
+      global.BistroAudio?.nativeToggle?.(sw); sw.onchange = () => { h.off = !sw.checked; h.event.sent = 0; sent = 0; G.touch(); G.save(); redraw(); push(0); };
     }
     // rest: called after every cloud save, so scores also move while nobody looks at the boards.
-    return { line: lineOf, bind, paint, hidden: () => hidden(G.state), banned: listBanned, me: () => { const { uid, code, name, look, frame, medals } = mine(G.state, who(), book()); return { uid, code, name, look, frame, medals }; },
+    return { line: lineOf, bind, toggle, bindToggle, paint, hidden: () => hidden(G.state), banned: listBanned, me: () => { const { uid, code, name, look, frame, medals } = mine(G.state, who(), book()); return { uid, code, name, look, frame, medals }; },
       // Before the last floor.
       closed(list, left, text) { board = list?.[0] || 'codex'; el('socialBody').innerHTML = wait(left, `<small>${text}</small>`); },
       open(list, foe) { only = list || null; if (only && !only.includes(board)) board = only[0]; if (foe) boss = foe; draw(); if (user()) load(); }, rest: () => push(REST_PUSH), _test: { withMe, load, pick(b, a, k) { board = b; all = a; if (k) boss = k; }, forget() { lists = {}; banned = null; sent = 0; } } };

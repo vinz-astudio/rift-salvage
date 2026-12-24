@@ -484,7 +484,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const RANKS = { diner: [_t('🏆 餐厅排行'), ['fame', 'fans']], boss: [_t('🏆 首领排行'), ['boss']], codex: [_t('🏆 图鉴排行'), ['codex']] };
   let ranks = '';
   function openRanks(scene) { ranks = scene; openView('board'); }
-  // Boards, events and the claims open with the last floor. Before that, their pages say what is coming.
+  // Boards and the claims open with the last floor; the weekly event is open to everybody. Before that, their pages say what is coming.
   const floorsLeft = () => D.FLOORS.length - 1 - G.state.floor;
   const closedNote = text => `<div class="account-card me-closed"><b>${_t`🔒 再扩建 ${floorsLeft()} 次开放`}</b><small>${text}</small></div>`;
   let view = null, mailTab = 'official', reviewing = null;
@@ -642,11 +642,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const shown = h.show.includes(m.id);
       const key = m.ready ? `<button class="pill-btn ok" data-claim="${m.id}">${_t('领取')}</button>`
         : m.got ? (m.tier ? `<button class="pill-btn ${shown ? 'on' : ''}" data-show="${m.id}" aria-pressed="${shown}">${shown ? _t('展示中') : _t('展示')}</button>` : `<span class="mark-got">✓</span>`)
-        : m.event ? (h.open ? `<button class="pill-btn" data-goevent>${_t('去活动')}</button>` : '') : `<span class="mark-now">${m.low && !m.now ? '—' : amount(m, m.now)}<small>/ ${amount(m, m.need)}</small></span>`;
+        : m.event ? `<button class="pill-btn" data-goevent>${_t('去活动')}</button>` : `<span class="mark-now">${m.low && !m.now ? '—' : amount(m, m.now)}<small>/ ${amount(m, m.need)}</small></span>`;
       return `<div class="mark ${m.got ? 'got' : m.ready ? 'ready' : ''}">${m.tier ? H.medal(m.id, 34) : faceOf(m.frame, 40)}<div class="mark-text"><b>${m.name}${h.times[m.id] > 1 ? ' ×' + h.times[m.id] : ''}</b><small>${m.how}${m.tier && m.frame ? _t(' · 附头像框') : ''}</small>
         ${m.id === 'rave3' && h.engraved.length ? `<small class="engraved">${h.engraved.slice(-3).map(x => _t`第 ${x.week - window.RIFT_EVENTS.FIRST + 1} 周 第 ${x.place} 名`).join(' · ')}</small>` : ''}${m.got || m.ready || m.event ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
     };
-    $('socialBody').innerHTML = `${h.open ? '' : closedNote(_t('开放后达到目标，就能领取勋章和头像框。首领时间从开放后开始记录。'))}
+    $('socialBody').innerHTML = `${h.open ? '' : closedNote(_t('开放后达到目标，就能领取勋章和头像框。首领时间从开放后开始记录。每周活动的勋章现在就能拿。'))}
       <div class="social-sub">${_t`勋章 ${medals.filter(m => m.got).length} / ${medals.length} · 最多展示 ${H.SHOWN} 枚`}</div>
       ${marks.map(row).join('')}`;
     act('claim', renderMarks, id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(m.tier && m.frame ? _t`🏅 获得勋章和头像框「${m.name}」` : m.tier ? _t`🏅 获得勋章「${m.name}」` : _t`🏅 获得头像框「${m.name}」`); } });
@@ -661,13 +661,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f.hidden = !req; f.textContent = req;
   }
   function paintDock() { $('socialDock').hidden = !!visiting || !signedIn(); }
-  // Boards, events and claims open with the last floor, as a present for finishing it.
+  // Boards and claims open with the last floor, as a present for finishing it.
   function openCard() {
     if (!H.isOpen(G.state)) return;
     const h = H.of(G.state);
     if (h.told) return;
     h.told = true;
-    addMail('game', 'notice', _t('🏆 排行、活动和成就开放了'), _t('餐厅完成了最后一次扩建。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；探险里带「活动」标记的首领有每周活动；点左上角的头像，可以领取头像框和勋章。'));
+    addMail('game', 'notice', _t('🏆 排行和成就开放了'), _t('餐厅完成了最后一次扩建。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；点左上角的头像，可以领取头像框和勋章。'));
     G.save();
   }
 

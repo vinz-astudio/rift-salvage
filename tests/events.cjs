@@ -52,9 +52,8 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     const f = E.setUp({ ...ev, rings: [third, ev.rings[0]] }, ev.picks[1], kit); f.battle.saves = 0; f.battle.press(true, false); A.foePress(f.battle, f.boss, { hit: true, right: true, zone: 'left' }); assert(f.battle.lives === 3 && f.battle.venom > 0 && f.battle.guard === 0);
   }
 
-  // Closed before the last floor.
-  get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('再扩建') && !page().includes('eventGo') && !page().includes('data-eclaim'), 'a look at the event, without keys'); assert(!s.honors?.event?.week, 'nothing is counted while closed');
-  assert.equal(E.waiting(s).length, 0); s.floor = G.D.FLOORS.length - 1; G.save(); assert(H.isOpen(s));
+  // Open to everybody from the first day; only the permanent boards wait for the last floor.
+  assert(!H.isOpen(s) && s.floor < G.D.FLOORS.length - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('eventGo') && page().includes('data-eslot') && !page().includes('再扩建') && !page().includes('data-eclaim'), 'a new player can enter');
 
   // Three tries a day, counted from the start. Practice is free and never counts.
   const need = E.eventOf(E.FIRST).goals.map(g => g.need), run = damage => fight.done({ damage, seconds: 71.4, rings: 3 });

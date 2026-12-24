@@ -2253,7 +2253,6 @@ html[lang="en"] .event-name b{font-size:min(28px,calc(7 * var(--vw)))}
 .event-keys #eventGo:disabled{background:#b9a9c4;cursor:default}
 .event-keys b{font-size:17px;line-height:1.2;font-weight:900}
 .event-keys small{font-size:12px;line-height:1.25;font-weight:700}
-.event-lock{padding:12px;border-radius:14px;background:#1c0f33;color:#ffe58a;text-align:center;font-size:15px;font-weight:900}
 .event-last{flex:none;padding:9px 12px;border-left:4px solid #c58bff;border-radius:6px;background:#8b3fd633;color:#ffe7b8;font-size:13px;line-height:1.4}
 .event-sub{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
 .event-goals{position:relative;flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 4px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
