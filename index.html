@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="次元餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土次元餐厅 · PWA v13.50</title>
+  <title>废土次元餐厅 · PWA v13.51</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.50" />
+  <link rel="stylesheet" href="./styles.css?v=13.51" />
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
@@ -99,7 +99,7 @@
 
         <div class="ar-top-strip">
           <button class="help-btn" data-help="ar" aria-label="功能介绍" title="功能介绍">?</button>
-          <span class="ar-lv-pill" id="arLvBadge">🔭 探索 Lv.1 · UR 0.5%</span>
+          <span class="ar-lv-pill" id="arLvBadge">🔭 探索 Lv.1 · 菜谱 0.4%</span>
           <button class="pill-btn" id="btnRetryCam" style="display:none;" aria-label="开启镜头" title="开启镜头">📷</button>
           <div class="corner-keys" id="arKeys">
             <button class="corner-key win-btn" id="btnBag">收纳<span class="badge-num" id="bagBadge">0</span></button>
@@ -441,19 +441,19 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.50"></script>
-  <script src="./i18n.js?v=13.50"></script>
-  <script src="./data.js?v=13.50"></script>
-  <script src="./items-extra.js?v=13.50"></script>
-  <script src="./recipes-ur.js?v=13.50"></script>
-  <script src="./iso-scene.js?v=13.50"></script>
-  <script src="./feedback.js?v=13.50"></script>
-  <script src="./adventure.js?v=13.50"></script>
+  <script src="./lang-en.js?v=13.51"></script>
+  <script src="./i18n.js?v=13.51"></script>
+  <script src="./data.js?v=13.51"></script>
+  <script src="./items-extra.js?v=13.51"></script>
+  <script src="./recipes-ur.js?v=13.51"></script>
+  <script src="./iso-scene.js?v=13.51"></script>
+  <script src="./feedback.js?v=13.51"></script>
+  <script src="./adventure.js?v=13.51"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=13.50';
+      const url = './cloud-sync.js?v=13.51';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -473,11 +473,11 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=13.50"></script>
-  <script src="./boards.js?v=13.50"></script>
-  <script src="./events.js?v=13.50"></script>
-  <script src="./app.js?v=13.50"></script>
-  <script src="./social.js?v=13.50"></script>
-  <script src="./help.js?v=13.50"></script>
+  <script src="./honors.js?v=13.51"></script>
+  <script src="./boards.js?v=13.51"></script>
+  <script src="./events.js?v=13.51"></script>
+  <script src="./app.js?v=13.51"></script>
+  <script src="./social.js?v=13.51"></script>
+  <script src="./help.js?v=13.51"></script>
 </body>
 </html>

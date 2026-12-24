@@ -19,11 +19,11 @@ function boot(save) {
   return { g: c.game, s: c.game.state, get, click: id => get(id).onclick(), random: f => { c.draw = f; vm.runInContext('Math.random = () => draw()', c); }, jump: sec => { now += sec * 1000; clock(); }, saved: () => JSON.parse(db.rift_bistro_v7) };
 }
 
-// A chest has a second chance for a UR recipe. It must give the dish too.
+// A single chest roll gives the recipe and dish, initially off sale.
 { const x = boot(), { g, s } = x; let drew = false;
-  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (at.includes('rollURRecipe')) { drew = true; return .99; } return drew ? 0 : .9; });
+  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (at.includes('rollURRecipe')) { drew = true; return 0; } return drew ? 0 : .9; });
   g.winChest({ level: 1, rewards: g.D.getExploreLevelDef(2), tInfo: { id: 1, name: 'x', color: '#fff' } });
-  assert.equal(s.urUnlocked.length, 1); assert.equal(s.dishes[0]?.id, s.urUnlocked[0]); assert(s.menu[s.urUnlocked[0]].active);
+  assert.equal(s.urUnlocked.length, 1); assert.equal(s.dishes[0]?.id, s.urUnlocked[0]); assert.equal(s.menu[s.urUnlocked[0]].active, false);
   const file = x.saved(), id = file.urUnlocked[0]; file.dishes = []; file.menu = {};
   const y = boot(file); assert.equal(y.s.dishes[0].id, id, 'an old save gets its dish back'); assert.equal(y.s.menu[id].active, false); assert(y.s.events[0].includes(y.s.dishes[0].name));
   const z = boot({ ...file, dishes: y.s.dishes, menu: { [id]: { active: true, price: 9 } }, events: [] }); assert.equal(z.s.dishes.length, 1); assert.equal(z.s.menu[id].price, 9); assert.equal(z.s.events.length, 0); }

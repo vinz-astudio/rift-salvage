@@ -1,5 +1,5 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
-// 32 Curated UR Recipes (Ultra-Rare Discoveries from AR SCAN)
+// Keep the original 32 IDs stable for existing saves.
 (function (global) {
   const UR = [
     // ---- 高可食・旧世奢华系 (8) ----
@@ -235,5 +235,59 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   ];
 
-  global.RIFT_DATA.UR_RECIPES = UR;
+  const D = global.RIFT_DATA;
+  const rare = ['rift_steak', 'nebula_eel', 'moon_bloom'];
+  for (const [i, recipe] of UR.entries()) {
+    recipe.tier = 5;
+    recipe.name = recipe.name.replace(_t('【UR】'), '').trim();
+    const main = rare[i % 3];
+    recipe.materials[main] = 2;
+  }
+
+  // Each row pairs a main ingredient with a different garnish or seasoning.
+  const collections = [
+    [6, 'canned_spam crow_wing oil_clam', 'smog_onion salt_kelp'],
+    [10, 'jerky_beef boar_belly glow_shrimp neon_eel mud_frog', 'ash_bamboo ember_pepper'],
+    [14, 'mutant_wagyu cyber_bacon frost_venison crystal_crab glass_prawn abyss_scallop mutant_squid', 'velvet_ear old_soy'],
+    [20, 'pure_wagyu phoenix_egg pure_salmon glacier_uni m_sky_pigeon', 'ruin_truffle golden_matsutake pure_sea_salt p_gold_bamboo'],
+    [26, 'ember_heart sunfin lava_cap', 'ruin_truffle golden_matsutake pure_sea_salt p_gold_bamboo amber_caviar p_saffron_bud stardust_sugar nectar_glaze phoenix_egg']
+  ];
+  const methods = [
+    [_t('煎板双拼'), _t('破铁煎板'), 'rust_plate'],
+    [_t('营火炖盅'), _t('拼装煮锅'), 'cracked_bowl'],
+    [_t('烟熏拼盘'), _t('铁皮烟熏箱'), 'porcelain_plate'],
+    [_t('清蒸小碟'), _t('多层铝蒸笼'), 'j_crystal_dish'],
+    [_t('窑烤盛宴'), _t('耐火砖窑炉'), 'j_silver_bowl']
+  ];
+  collections.forEach(([count, mains, sides], tier) => {
+    const a = mains.split(' '), b = sides.split(' ');
+    for (let i = 0; i < count; i++) {
+      const main = a[i % a.length], side = b[Math.floor(i / a.length)];
+      const [method, tool, vesselId] = methods[(i + tier) % Math.min(5, tier + 2)];
+      const first = D.ITEMS[main].name, second = D.ITEMS[side].name;
+      UR.push({
+        id: 'ur_' + String(UR.length + 1), tier, name: _t`${second}配${first}·${method}`,
+        steps: tier + 2, reqLevel: 1 + Math.floor(tier / 2), utensils: [tool],
+        materials: { [main]: tier >= 3 ? 2 : 1, [side]: 1 },
+        vesselId, vesselName: D.ITEMS[vesselId].name, isLiquid: tool === methods[1][1],
+        edibleStars: tier + 1, darkStars: 0, desc: _t`用${tool}烹制${first}，以${second}佐味。`
+      });
+    }
+  });
+  D.UR_RECIPES = UR;
+  // One roll per discovery. No duplicate recipes. Finished tiers leave the pool.
+  const tierWeights = [44, 30, 14, 7, 3.5, 1.5];
+  D.tasteRecipeChance = tier => D.EXPLORE_LEVELS[0].urRate * tierWeights[tier] / 100;
+  D.drawRecipe = (unlocked, chance, random = Math.random) => {
+    if (random() >= chance) return null;
+    const known = new Set(unlocked);
+    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !known.has(r.id)));
+    const weights = tierWeights.map((w, i) => pools[i].length ? w : 0);
+    let n = random() * weights.reduce((sum, w) => sum + w, 0);
+    for (const [i, w] of weights.entries()) {
+      if (n < w) return pools[i][Math.floor(random() * pools[i].length)];
+      n -= w;
+    }
+    return null;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
