@@ -1156,7 +1156,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .adv-card b { font-size: 19px; } .adv-card .adv-text { margin: 6px 0 12px; } .adv-card .exp-actions:has(> :only-child) { grid-template-columns: 1fr; }
 .adv-card .pill-btn { min-height: 48px; background: #ecd5a8; color: #4a2c22; border-color: #4a2c22; font-weight: 900; } .adv-card .pill-btn.amber { background: #f2ae55; }
 .adv-pic .game-sprite { --icon: 104px; } .adv-pic .game-sprite { background-image: url('./art/foes.png'); background-size: 400% 100%; }
-.adv-pic .game-sprite.advfoe, .exp-icon .game-sprite.advfoe, .ring-center .game-sprite.advfoe { background-image: url('./art/advfoes.png'); background-size: 400% 200%; }
+.adv-pic .game-sprite.advfoe, .boss-record .game-sprite.advfoe, .exp-icon .game-sprite.advfoe, .ring-center .game-sprite.advfoe { background-image: url('./art/advfoes.png'); background-size: 400% 200%; }
 .adv-stage { position: absolute; inset: 0; z-index: 7; pointer-events: none; } .adv-stage:has(#advStage:not(:empty)) { background: #17141dcc; pointer-events: auto; }
 
 /* Social: mail in top-bar next to settings, stroll and friends bottom left of the live view, visit bar while strolling */
@@ -2045,8 +2045,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 #farmLand > .floor-end { bottom:0; height:calc(100cqh - var(--cut)); background-position:0 100%; }
 #farmPlots,#farmBots { position:absolute; inset:0; }
 #farmBots { pointer-events:none; }
-.farm-prop,.maker-art { background:url('./art/furn.png') no-repeat; background-size:500% 400%; }
-.farm-prop { position:absolute; width:min(26cqw,13cqh); aspect-ratio:1; transform:translate(-50%,-50%); pointer-events:none; }
+.maker-art { background:url('./art/furn.png') no-repeat; background-size:500% 400%; }
 .maker-art { position:absolute; inset:-14%; }
 .maker .puff { position:absolute; left:50%; top:4%; font-size:min(8cqw,4cqh); transform:translateX(-50%); pointer-events:none; }
 .farm-card { margin-top:6px; padding:8px; display:grid; gap:4px; background:#fff5d8; border:2px solid #5c392b; border-radius:12px; font-size:13px; }
@@ -2084,7 +2083,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .farm-spot > .key-wrap,.farm-spot .plot { width:100%; height:100%; }
 .farm-spot .plot { display:block; position:relative; background:none; padding:0; border:0; overflow:visible; box-shadow:none; }
 .farm-spot .plot::before,.farm-bot::before { content:''; position:absolute; left:9%; right:9%; height:31%; bottom:9%; border-radius:50%; background:#6f321a55; }
-.plot-art,.wreck { position:absolute; inset:0; background:url('./art/growth.webp') no-repeat; background-size:300% 300%; }
+.plot-art { position:absolute; inset:0; background:url('./art/growth.webp') no-repeat; background-size:300% 300%; }
 .plot-art.tank { background-image:url('./art/tanks.webp'); background-size:300% 100%; }
 .bears { position:absolute; inset:20% 14% 38%; pointer-events:none; }
 .bears i { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-style:normal; font-size:min(8.5cqw,4.4cqh); line-height:1; filter:drop-shadow(0 2px 1px #3b241c99); }
@@ -2092,16 +2091,13 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .bears i:nth-child(3) { left:82%; top:54%; }
 .bears i:first-child:not(:only-child) { top:28%; }
 #farmUp { min-height:44px; margin-left:4px; color:#ffe69b; font-size:14px; font-weight:900; white-space:nowrap; }
-.wreck { background-image:url('./art/advprops.png'); background-size:400% 300%; background-position:66.6667% 100%; }
 .plot small { display:block; position:absolute; white-space:nowrap; left:50%; bottom:0; transform:translateX(-50%); border-radius:12px; font-size:12px; font-weight:900; background:#402d28; color:#fff6d5; padding:3px 10px; font-variant-numeric:tabular-nums; }
 .plot small:empty { display:none; }
 .plot.ripe small { background:#205b39; border:2px solid #ffe69b; color:white; }
 .plot.fallow small { background:#fff0c6; border:2px solid #704030; color:#60371d; }
 .plot.fallow .plot-art { filter:saturate(.7); }
 .plot.rubble small { color:#fff6ce; }
-.buried .plot { scale:.84; filter:saturate(.8); }
-.buried:nth-child(4) .plot { scale:.72; }
-.buried:nth-child(6) .plot-art { transform:scaleX(-1); }
+.buried .plot { filter:saturate(.75); opacity:.85; }
 .farm-bot { position:absolute; left:50%; width:min(15cqw,9cqh); aspect-ratio:1; pointer-events:none; transform:translate(-50%,0); }
 .farm-bot .game-sprite { --icon:min(15cqw,9cqh); position:relative; background-image:url('./art/advfoes.png'); background-size:400% 200%; }
 #farmHint { position:absolute; bottom:2%; left:6px; right:calc(clamp(44px,14.4cqw,56px) + 14px); width:fit-content; margin:auto; text-align:center; font-size:13px; font-weight:900; pointer-events:none; }

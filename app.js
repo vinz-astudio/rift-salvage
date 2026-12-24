@@ -6671,9 +6671,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   function farmTime(p) {
-    if (!p.end) return _t('待生产');
+    if (!p.end) return '+ ' + _t('待生产');
     const left = Math.ceil((p.end - Date.now()) / 1000), two = n => String(n).padStart(2, '0');
-    if (left <= 0) return _t('可收取');
+    if (left <= 0) return '✓ ' + _t('可收取');
     return (left >= 3600 ? Math.floor(left / 3600) + ':' + two(Math.floor(left / 60) % 60) : Math.floor(left / 60)) + ':' + two(left % 60);
   }
   // Growth is derived from the end time. Never advance a crop by counting timer ticks.
@@ -6848,8 +6848,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // Where things stand, in % of the visible view: [left, top]. A hall adds one strip of floor (art/hall.webp) at the cut line (styles.css: --cut, --strip).
-  const CUT = 74.87, STRIP = 36.46, SPOTS = [[27, 37], [73, 42], [27, 56], [73, 61], [27, 75], [73, 80]], HALL_SPOTS = [[27, 20], [73, 25], [27, 38], [73, 43]];
-  const MACHINES = [4, 6, 5, 6], MAKER_SPOTS = [[28, 24], [72, 30]], HALL_PROPS = [[15, 20, 42], [13, 80, 47]];
+  const CUT = 74.87, STRIP = 36.46, ROW = STRIP / 2, LEFT = 24, RIGHT = 76;
+  // Two straight rows of stations with a free path between them, one row every half strip. A hall goes on in the same rhythm.
+  const pairs = tops => tops.flatMap(t => [[LEFT, t], [RIGHT, t]]), SPOTS = pairs([CUT - 2 * ROW, CUT - ROW, CUT]), HALL_SPOTS = pairs([ROW, 2 * ROW]);
+  const MACHINES = [4, 6, 5, 6], MAKER_SPOTS = pairs([1.5 * ROW]);
   const hallTop = kind => F.halls.slice(0, state.farmHalls || 0).flatMap((h, b) => h.kind === kind ? [CUT + b * STRIP] : []);
   const farmSpots = () => [...SPOTS, ...hallTop('grow').flatMap(y => HALL_SPOTS.map(([l, t]) => [l, y + t]))];
   const at = ([l, t]) => `left:${l}%;top:${t.toFixed(2)}cqh`;
@@ -6867,14 +6869,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const q = plots[j], ready = q?.end && q.end <= now, cell = growthCell(q), def = q && D.ITEMS[q.id];
       const label = q ? BEDS[D.growPlan(q.id).bed].label + (q.end ? ' ' + def.name : '') : _t('废墟');
       const status = q ? (q.auto ? '🤖' : '') + (q.end ? itemIco(def) + ' ' : '') + farmTime(q) : j === plots.length ? '🔧 ×' + farmCost(j) : '';
-      const icon = j > plots.length && j === 4 ? '<span class="wreck"></span>' : cell > 8 ? `<span class="plot-art tank" style="background-position:${(cell - 9) * 50}% 0"></span>` :
+      const icon = cell > 8 ? `<span class="plot-art tank" style="background-position:${(cell - 9) * 50}% 0"></span>` :
         `<span class="plot-art" style="background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></span>`;
       const drawn = q && (q.id === 'blue_corn' || q.id === 'neon_eel' || cell > 2 && cell < 6), bears = q?.end && !drawn && (ready || cell > 8);
       return `<div class="farm-spot ${j > plots.length ? 'buried' : ''}" style="${at(spot)}"><button id="plot${j}" aria-label="${label} ${status.replace(/<[^>]*>/g, '')}" class="plot ${q ? '' : 'rubble'} ${ready ? 'ripe' : q && !q.end ? 'fallow' : ''}">
         ${icon}${bears ? `<span class="bears" aria-hidden="true">${`<i>${itemIco(def)}</i>`.repeat(ready ? 3 : 1)}</span>` : ''}${q?.end && (cell > 8 || q.id === 'neon_eel') ? '<i class="bubbles"></i>' : ''}
         <small id="batch${j}" data-cell="${cell}" data-item="${q?.id || ''}" data-ripe="${ready ? 1 : 0}">${status}</small></button></div>`;
-    }).join('') + hallTop('make').map((y, h) => HALL_PROPS.map(([c, l, t]) => `<span class="farm-prop" style="${at([l, y + t])};${furnCell(c)}"></span>`).join('') + MAKER_SPOTS.map(([l, t], k) => {
-      const j = h * F.hallMakers + k, m = makers[j], ready = m.end && m.end <= now, status = m.end ? itemIco(D.ITEMS[m.id]) + ' ' + farmTime(m) : _t('待加工');
+    }).join('') + hallTop('make').map((y, h) => MAKER_SPOTS.map(([l, t], k) => {
+      const j = h * F.hallMakers + k, m = makers[j], ready = m.end && m.end <= now, status = m.end ? itemIco(D.ITEMS[m.id]) + ' ' + farmTime(m) : '+ ' + _t('待加工');
       return `<div class="farm-spot maker" style="${at([l, y + t])}"><button id="make${j}" aria-label="${_t('加工机')} ${status.replace(/<[^>]*>/g, '')}" class="plot ${ready ? 'ripe' : m.end ? 'busy' : 'fallow'}">
         <span class="maker-art" style="${furnCell(MACHINES[j % MACHINES.length])}"></span>${m.end ? `<span class="puff" aria-hidden="true">${ready ? itemIco(D.ITEMS[m.id]) : '💨'}</span>` : ''}
         <small id="mbatch${j}" data-ripe="${ready ? 1 : 0}">${status}</small></button></div>`;
