@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     openWindow = 'menu'; pageOf.menu = 'price';
-    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, plateDish, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -86,7 +86,7 @@ normalizeExplore({});
 console.log('Dish price cap passed');
 
 // Stock: every dish pays for its ingredients.
-const { runMethod, plateDish, lab, wip } = c.game;
+const { runMethod, afterStep, goesOn, plateDish, lab, wip } = c.game;
 Object.assign(state, { rep: 100, layout: [{ id: 'f_scrap_table', x: 1, y: 1 }, { id: 'f_scrap_table', x: 3, y: 1 }], vault: { cracked_bowl: 4, rotten_beef: 3 }, guests: [], seats: Array(8).fill(null), events: [] });
 state.dishes = [dish]; state.menu = { 1: { active: true, price: 5 } };
 let cooked = 0;
@@ -115,11 +115,37 @@ assert.equal(state.vault.rotten_beef, 1, 'food is paid for once');
 const kept = normalizeExplore({ labDraft: { ...JSON.parse(JSON.stringify(wip())), steps: ['quick_cure', 'nope'], extra: 1, vessel: 'x' } }).labDraft;
 assert.equal(kept.steps.join(), 'quick_cure'); assert.equal(kept.vessel, ''); assert.equal(kept.pot[0].h, 50);
 assert.equal(normalizeExplore({ labDraft: { pot: [{ id: 'gone' }, null], steps: 5 } }).labDraft.pot.length, 0);
+// The first food is the main ingredient: it leads the recipe and names the dish. The player may choose another; seasonings never lead.
+for (const [main, lead] of [['', 'rotten_beef'], ['rad_fish', 'rad_fish'], ['ash_salt', 'rotten_beef']]) {
+  const half = JSON.parse(JSON.stringify(wip())), had = { ...state.vault }, dishes = state.dishes, menu = { ...state.menu };
+  Object.assign(state.vault, { ash_salt: 1, rotten_beef: 1, rad_fish: 1 });
+  Object.assign(wip(), { pot: [], steps: ['quick_cure'], main, name: '' }); for (const id of ['ash_salt', 'rotten_beef', 'rad_fish']) pick(id);
+  plateDish();
+  assert.equal(Object.keys(state.dishes[0].materials)[0], lead); assert.equal(Object.keys(state.dishes[0].materials).at(-1), 'ash_salt'); assert(state.dishes[0].name.includes(D.ITEMS[lead].name));
+  assert.equal(state.dishes[0].cooked[0].id, lead);   // the picture puts it in front
+  state.labDraft = half; state.vault = had; state.dishes = dishes.filter(d => d !== state.dishes[0]); state.menu = menu;
+}
 // Food added after the last step goes on the plate raw and is paid for when serving.
 state.dishes = []; pick('rotten_beef'); plateDish();
 const made = state.dishes[0];
 assert.equal(made.materials.rotten_beef, 3); assert.equal(state.vault.rotten_beef, 0); assert.equal(made.methods.join(), 'quick_cure,quick_cure'); assert.equal(made.steps, 2);
 assert.equal(state.menu[made.id].price, D.calcSuggestedPrice(made.edibleStars, 2, false, made.materials)); assert.equal(wip().pot.length, 0);
+// Food set aside is left alone by a step: no char, no texture, no record of it. Everything joins unless it is set aside.
+{
+  const [A, B] = ['rotten_beef', 'mutant_wagyu'], at = i => wip().pot[i]; state.unlockedUtensils = D.UTENSILS.map(u => u.id); state.vault = { cracked_bowl: 1, [A]: 9, [B]: 9 };
+  lab().method = 'precision_bake'; lab().target = 100; pick(A); runMethod(); assert.equal(at(0).h, 100);
+  const was = JSON.stringify(at(0)); lab().method = 'freeze'; afterStep(); assert.equal(JSON.stringify(at(0)), was, 'the forecast changes nothing');
+  at(0).off = true; pick(B); const seen = afterStep(); assert.equal(seen[0].h, 100); runMethod();
+  const { off, ...rest } = at(0); assert(off); assert.equal(JSON.stringify(rest), was, 'set aside: untouched'); assert.equal(at(1).s.join(), '1'); assert(at(1).x.h && !at(0).x.h);
+  // Saved and loaded in the middle: who is set aside and who took which step stay.
+  const back = normalizeExplore({ labDraft: JSON.parse(JSON.stringify(wip())) }).labDraft; assert.equal(back.pot[0].off, true); assert.equal(back.pot.map(x => x.s.join()).join('|'), '0|1');
+  // A pot from before: all of it took every step.
+  const older = normalizeExplore({ labDraft: { steps: ['flame', 'boil'], pot: [{ id: A, n: 1, h: 9 }, { id: B, n: 1, raw: true }] } }).labDraft; assert.equal(older.pot.map(x => x.s.join()).join('|'), '0,1|'); assert(!older.pot.some(x => x.off));
+  // The same fire goes on only under the same food; other food is a new step.
+  delete at(0).off; wip().steps.push('flame'); at(0).s.push(2); at(1).s.push(2); assert(goesOn('flame')); at(1).off = true; assert(!goesOn('flame')); assert(!goesOn('boil')); at(0).off = true; assert(!goesOn('flame'));
+  const n = wip().steps.length; lab().method = 'freeze'; runMethod(); assert.equal(wip().steps.length, n, 'nothing to work on: no step');
+  plateDish(); const [dish] = state.dishes; assert.equal(JSON.stringify(dish.cooked.map(x => [x.id, x.s])), JSON.stringify([[A, [0, 2]], [B, [1, 2]]])); assert.equal(dish.methods.join(), 'precision_bake,freeze,flame');
+}
 assert.equal(c.game.dishMethods({steps:3,utensils:['拼装煮锅','温控烘烤机']}).join(),'boil,boil,precision_bake');
 const gifts = D.UTENSILS.filter(u=>u.gift);
 assert.equal(gifts.length,3);

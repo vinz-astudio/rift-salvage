@@ -88,6 +88,8 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   assert.equal(a.T.readShop({ ...card, cardJson: JSON.stringify({ layout: [] }) }), null, 'a diner needs its counter');
   assert.equal(a.T.readShop({ ...card, cardJson: '{oops' }), null);
   assert.equal(a.T.readRecipe({ materials: { not_an_item: 1 } }), null);
+  // How each food was cooked travels with the recipe. Entries of food that is not in it are dropped, numbers are kept in range.
+  { const id = 'rust_potato', r = a.T.readRecipe({ id: 1, name: 'x', materials: { [id]: 1 }, methods: ['flame'], cooked: [{ id, s: [0, 99], c: 500 }, { id: 'nope', s: [0], c: 1 }, null] }); same(r.cooked, [{ id, s: [0, 31], c: 100 }]); }
 
   // Strolling finds other players only, and the live view shows their diner.
   await a.T.stroll();

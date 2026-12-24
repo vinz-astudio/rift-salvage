@@ -48,6 +48,7 @@
     if (!steps.includes(way0) && done < .86 && has('#btnLabMethod b')?.textContent !== D.LAB_METHODS[way0].name) return ['#btnLabMethod', _t`点「换手法」，选「${D.LAB_METHODS[way0].name}」`];
     if (!steps.length) return ['#btnLabRun', way0 === 'flame' ? _t('点一下开火，约 1 秒后再点一下停火') : _t('点一下开火，约 4 秒后再点一下停火')];
     if (done >= .86) return ['#btnLabReset', _t('烧焦了，没关系。点两下「重来」')];
+    if (done < .42 && food.every(it => it.off)) return [`[data-in="${pot.indexOf(food[0])}"]`, _t('点「放一旁」，让它参加这一步')];
     if (done < .42) return ['#btnLabRun', _t('还没熟，再开火一下')];
     return ['#btnLabServe', _t('熟了，点「出菜」')];
   }
@@ -326,7 +327,7 @@
 
   // ---- Pictures: small scenes put together from the game's own art, so nothing here can look different from the game.
   // SHEETS: file, columns, rows. A scene is [backdrop, ...things], a thing [sheet, cell, size, centre in %, foot in %, turned]. The size is in hundredths of the scene's height.
-  const SHEETS = { people: ['people.png', 8, 4], act: ['act.png', 6, 2], furn: ['furn.png', 5, 4], icon: ['icons.png', 4, 4], foe: ['foes.png', 4, 1], grow: ['growth.webp', 3, 3], prop: ['advprops.png', 4, 3], camp: ['advcamp.png', 4, 1], boss: ['bosses.webp', 4, 1] };
+  const SHEETS = { people: ['people.png', 8, 4], act: ['act.png', 6, 2], furn: ['furn.png', 5, 4], icon: ['icons.png', 4, 4], foe: ['foes.png', 4, 1], grow: ['growth.webp', 3, 3], prop: ['advprops.png', 4, 3], camp: ['advcamp.png', 4, 1], boss: ['bosses.webp', 5, 1] };
   const me = () => { const n = S().bossSprite ?? 8; return n < 8 ? n : n + 8; };   // front views stand in rows 1 and 3
   const TABLE_AT = 0, STOVE = 4, GAS = 5, BOWL = 18, PACK = 19, COINS = 8, MEDAL = 9, ENERGY = 11;
   const SCENES = {
@@ -334,9 +335,9 @@
     guest: ['room', ['act', 1, 88, 24, 6], ['furn', TABLE_AT, 88, 42, 0], ['act', 2, 88, 60, 6, 1], ['people', 3, 88, 86, 4, 1]],
     first: ['green', ['grow', 0, 74, 18, 4], ['grow', 2, 90, 46, 2], ['people', 'me', 88, 78, 3, 1]],
     hire: ['sand', ['people', 'me', 88, 20, 4], ['people', 0, 96, 50, 4, 1], ['people', 7, 88, 72, 4, 1], ['people', 19, 84, 91, 4, 1]],
-    pot: ['room', ['item', 'pot_bottom', 40, 15, 10], ['icon', 4, 66, 37, 6], ['kit', 'boil_pot', 78, 64, 8], ['item', 'rust_plate', 40, 88, 10]],
+    pot: ['room', ['item', 'pot_bottom', 40, 15, 10], ['icon', 4, 66, 37, 6], ['book', 'u_boil_pot', 78, 64, 8], ['item', 'rust_plate', 40, 88, 10]],
     range: ['room', ['furn', GAS, 122, 34, -2], ['people', 'me', 92, 66, 3, 1], ['icon', 13, 44, 88, 12]],
-    soup: ['room', ['item', 'ash_bamboo', 46, 14, 10], ['furn', GAS, 108, 38, -2], ['kit', 'boil_pot', 40, 38, 58], ['act', 0, 94, 66, 3, 1], ['furn', BOWL, 70, 88, 0]],
+    soup: ['room', ['item', 'ash_bamboo', 46, 14, 10], ['furn', GAS, 108, 38, -2], ['book', 'u_boil_pot', 40, 38, 58], ['act', 0, 94, 66, 3, 1], ['furn', BOWL, 70, 88, 0]],
     stock: ['room', ['people', 5, 92, 16, 3], ['item', 'blue_corn', 44, 37, 8], ['item', 'ash_bamboo', 44, 55, 8], ['item', 'ash_salt', 36, 70, 8], ['act', 0, 94, 88, 3, 1]],
     upgrade: ['room', ['icon', 13, 56, 16, 14], ['act', 0, 94, 40, 3], ['furn', 11, 100, 64, 0], ['icon', COINS, 52, 87, 8]],
     catch: ['rift', ['people', 'me', 92, 22, 4], ['icon', 15, 50, 45, 12], ['item', 'crystal_crab', 38, 64, 10], ['foe', 0, 66, 87, 6]],
@@ -367,7 +368,7 @@
   const cell = (n, of) => of > 1 ? n * 100 / (of - 1) + '%' : '0%';
   function thing([sheet, id, size, x, foot, turned]) {
     const at = `--s:${size};left:${x}%;bottom:${foot + (sheet === 'item' && foot ? 9 : 0)}%;${turned ? '--flip:-1;' : ''}`;
-    if (sheet === 'item' || sheet === 'kit') return `<i class="as-text" style="${at}">${sheet === 'item' ? G.itemIco(D.ITEMS[id]) : D.kitPic(id)}</i>`;
+    if (['item', 'kit', 'book'].includes(sheet)) return `<i class="as-text" style="${at}">${sheet === 'item' ? G.itemIco(D.ITEMS[id]) : sheet === 'book' ? D.bookPic(id) : D.kitPic(id)}</i>`;
     const [file, cols, rows] = SHEETS[sheet], n = id === 'me' ? me() : id;
     return `<i style="${at}background:url('./art/${file}') ${cell(n % cols, cols)} ${cell(Math.floor(n / cols), rows)}/${cols * 100}% ${rows * 100}%"></i>`;
   }

@@ -793,6 +793,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     + 't_combo3 t_combo5 t_sharp2 t_sharp3 t_alt3 t_crit2 t_charge100 t_side4 t_react1 t_miss1 t_low3 t_start1 s_multi point hanger lock').split(' ');
   // As wide and high as the font size of its place; '' for a thing without a picture.
   const kitPic = id => { const i = KIT.indexOf(id); return i < 0 ? '' : `<span class="kit" aria-hidden="true" style="--x:${i % 8};--y:${i >> 3}"></span>`; };
+  // Pictures of cookware (u_), factory machines (m_), ruin events (r_), travelling traders (t_), the player's own dishes (d_)
+  // and the chest that bites: art/book.webp, 8 in a row, in this order.
+  const BOOK = ('u_torch u_hands u_iron_plate u_boil_pot u_fry_drum u_oven u_freezer u_mortar u_jar u_smoker u_steamer u_sousvide u_microwave u_cryo u_solar u_centrifuge '
+    + 'u_kiln u_quantum m_bed-plant m_bed-fungi m_bed-sea m_bed-meat m_bed-season m_maker m_hall-make m_hall-grow r_search r_pickLock r_gather r_fish r_duel d_baked '
+    + 't_butcher t_fisher t_herbalist t_spice t_carpenter t_blackmarket mimic d_stew d_plate d_cold d_dark').split(' ');
+  const inBook = name => { const i = BOOK.indexOf(name); return `--x:${i % 8};--y:${i >> 3}`; };
+  const bookPic = name => `<span class="kit book" aria-hidden="true" style="${inBook(name)}"></span>`;            // as big as the font of its place
+  const bookSprite = name => `<span class="game-sprite book" aria-hidden="true" style="${inBook(name)}"></span>`;   // as big as --icon of its place
+  // A collection recipe has its own picture in art/dishes.webp, in the order of UR_RECIPES. An own dish shows what kind of dish it is.
+  const dishPic = dish => {
+    const i = global.RIFT_DATA.UR_RECIPES.findIndex(r => r.id === dish.id);
+    if (i >= 0) return `<span class="kit dish" aria-hidden="true" style="--x:${i % 12};--y:${Math.floor(i / 12)}"></span>`;
+    const ways = dish.methods || [], did = (...ids) => ids.some(id => ways.includes(id));
+    return bookPic(dish.darkStars > dish.edibleStars ? 'd_dark' : did('boil', 'water_bath', 'steam') ? 'd_stew' : did('precision_bake', 'kiln_bake') ? 'd_baked' : did('freeze', 'cryo_blast') ? 'd_cold' : 'd_plate');
+  };
   const EQUIP_PREFIXES = {
     1: [_t('改装'), _t('加固')],
     2: [_t('精工'), _t('高频')],
@@ -1203,7 +1218,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, KIT, kitPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish
