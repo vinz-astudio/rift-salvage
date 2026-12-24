@@ -45,6 +45,11 @@ assert.equal(ticks({ matches: () => false }), 5, 'menu refreshes when no price f
 assert.equal(ticks({ matches: sel => sel === '[data-price-dish]' }), 0, 'menu was rebuilt while a price was being typed');
 assert.equal(ticks(null), 5, 'menu refresh resumes after typing');
 assert(html.includes('data-price-dish="1"'));
+get('restMenuPane').querySelectorAll = sel => sel === '.dish-stock[open]' ? [{ dataset: { stockId: '1' } }] : [];
+renderRestaurantMenu();
+assert(html.includes('data-stock-id="1" open'), 'an expanded recipe stays open across menu updates');
+assert(html.includes('class="price-strip"') && html.includes('class="rule-fold menu-help"'));
+get('restMenuPane').querySelectorAll = () => [];
 console.log('Menu price field survives restaurant ticks');
 
 // Price cap: 1.5 times the suggested price, on input and in older saves.
@@ -60,7 +65,7 @@ for (const [typed, saved] of [[max + 500, max], [max, max], [7, 7], ['', 1]]) {
   field.value = typed; field.onchange();
   assert.equal(state.menu[1].price, saved);
 }
-assert(html.includes('最高 ' + max));
+assert(html.includes('设为最高<b>' + D.money(max) + '</b>'));
 // Low reputation lowers the limit. The price the owner set is kept and comes back with the reputation.
 const button = { dataset: { priceTop: '1' } }, rich = { ...dish, edibleStars: 5, steps: 5 };
 get('restMenuPane').querySelectorAll = sel => sel === '[data-price-dish]' ? [field] : sel === '[data-price-top]' ? [button] : [];
@@ -331,6 +336,18 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   setup(); now += HOUR; c.game.renderMaterialMarket(); assert.equal(state.gold, 1000); assert(state.market.autoDue); tick(); assert.equal(state.market.autoDue, false);
   // Buttons show the price, then charge exactly that. They are not bound by the hourly limit.
   let page = ''; Object.defineProperty(get('restMarketPane'), 'innerHTML', { get: () => page, set: v => { page = v; } });
+  // The quoted batch is limited by both stock and cash. Extra gold cannot increase it after display.
+  setup({ gold:45 });
+  const market = get('restMarketPane'), oldQuery = market.querySelectorAll;
+  const batch = { dataset: { mktBuy:'0', qty:'all' } };
+  market.querySelectorAll = sel => sel === '[data-mkt-buy]' ? [batch] : oldQuery(sel);
+  c.game.renderMaterialMarket();
+  const quote = page.match(/data-mkt-buy="0" data-qty="all" data-batch="(\d+)".*?<b>.*?(\d+)<\/b>/);
+  assert.deepEqual(quote.slice(1), ['4','40']);
+  batch.dataset.batch = quote[1];
+  state.gold = 105; batch.onclick();
+  assert.equal(state.gold,65); assert.equal(state.vault.rotten_beef,4);
+  market.querySelectorAll = oldQuery;
   const shown = id => Number(page.match(new RegExp(`id="${id}".*?</span><span>.*?(\\d+)</span>`, 's'))[1]);
   for (const [id, beef, fish] of [['btnBuyOnce', 5, 9], ['btnBuyMenu', 8, 9]]) {
     setup(); c.game.renderMaterialMarket();
@@ -366,7 +383,7 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   Object.assign(state, { dishes: [{ ...dish }, copy, ur], menu: { 1: { active: true, price: 5 }, 3: { active: true, price: 5 }, [ur.id]: { active: true, price: 9 } } });
   renderRestaurantMenu();
   assert(html.includes('data-drop-dish="1"') && html.includes('data-drop-dish="3"') && !html.includes(`data-drop-dish="${ur.id}"`) && !html.includes('drop-ask'));
-  press('[data-drop-dish]', { dropDish: '1' }); assert(html.includes('data-drop-yes="1"')); assert.equal(state.dishes.length, 3, 'the first tap only asks');
+  press('[data-drop-dish]', { dropDish: '1' }); assert(html.includes('data-drop-yes="1"') && html.includes('确认遗忘') && html.includes('遗忘后无法恢复菜谱') && !html.includes('删除')); assert.equal(state.dishes.length, 3, 'the first tap only asks');
   renderRestaurantMenu(); assert(html.includes('data-drop-yes="1"'), 'a kitchen tick keeps the question open');
   press('[data-drop-no]'); assert(!html.includes('drop-ask')); assert.equal(state.dishes.length, 3);
   const seat = { dishName: 'test', price: 5 }; state.seats[0] = seat; lab().last = { dish: state.dishes[0] }; lab().view = 'result';
@@ -375,4 +392,32 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   press('[data-drop-yes]', { dropYes: ur.id }); assert.equal(state.dishes.length, 2, 'a UR recipe stays');
   state.seats[0] = null; state.dishes = [copy]; press('[data-drop-yes]', { dropYes: '3' }); assert(html.includes('尚无已研发')); for (let i = 0; i < 5; i++) tick();
   console.log('Deleting dishes passed');
+}
+
+// A long menu renders one price editor and keeps the selected row through a redraw.
+{
+  const pane = get('restMenuPane'), list = { replaceChildren(f) { this.rows = f.children; } };
+  const query = { value: '', setAttribute: noop }, filter = { value: '', setAttribute: noop };
+  const parts = { input: query, select: filter, output: {}, '.dish-list': list };
+  const board = { querySelector: k => parts[k], dataset: {}, classList: { toggle: noop } };
+  pane.parentElement = { querySelector: () => board };
+  pane.querySelectorAll = () => [];
+  document.createElement = document.createDocumentFragment = () => ({ dataset: {}, children: [], setAttribute: noop, append(...a) { this.children.push(...a); } });
+  state.dishes = Array.from({length:100}, (_,i) => ({...dish, id:i+1, name:'Stew '+(i+1)}));
+  state.menu = Object.fromEntries(state.dishes.map(d => [d.id, {active:d.id%2===0, price:10}]));
+  renderRestaurantMenu();
+  assert.equal(list.rows.length,100);
+  list.scrollTop = 4000;
+  list.onclick({target:{closest:()=>list.rows[99]}});
+  renderRestaurantMenu();
+  assert.equal(list.scrollTop,4000);
+  assert.equal(html.match(/data-price-dish=/g).length,1);
+  assert(html.includes('data-price-dish="100"'));
+  query.value = 'stew 100'; query.oninput();
+  assert.equal(list.rows.length,1);
+  filter.value = 'off'; filter.onchange();
+  assert(!html.includes('data-price-dish='), 'no stale editor for empty results');
+  query.value = ''; query.oninput();
+  assert.equal(list.rows.length,50);
+  console.log('Long menu selection, search and filtering passed');
 }

@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="废土餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土餐厅 · PWA v13.54</title>
+  <title>废土餐厅 · PWA v13.55</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=13.54" />
+  <link rel="stylesheet" href="./styles.css?v=13.55" />
   <script>
     // In a browser this address shows only how to install the game (install.js). Signing in and playing need the installed app.
     // Local servers play at once, for work on the game; add ?install there to see the install page.
@@ -147,7 +147,7 @@
           <div class="cruise-card">
             <h3>🧭 巡航探索</h3>
             <p>扫描次元洞、次元旅商与古代遗迹。战利品暂存收纳箱，用传送能源送回仓库；直接返航会清空未传送的收纳箱物资。传送能源每 12 小时补充 12 点，最多存 18 点，和首领挑战共用。</p>
-            <div class="cruise-cost" id="cruiseEnergyInfo">⚡ 传送能源</div>
+            <div class="cruise-cost" id="cruiseEnergyInfo"><i class="coin energy"></i>传送能源</div>
             <button class="primary-scan-pad" id="btnDepartCruise">🚀 出发巡航</button>
           </div>
         </div>
@@ -280,6 +280,10 @@
             <button class="subtab-btn" data-page="menu:price">菜单定价</button>
             <button class="subtab-btn" data-page="menu:lab">菜品实验</button>
           </div>
+          <section id="menuBoard" hidden>
+            <div class="dish-search"><input type="search" placeholder="搜索菜名" aria-label="搜索菜名"><select aria-label="贩卖状态"><option value="">全部</option><option value="on">在售</option><option value="off">暂停</option></select><output></output></div>
+            <div class="dish-list"></div>
+          </section>
           <div id="restMenuPane"></div>
           <div class="lab-panel" id="labRoot"></div>
         </div>
@@ -375,12 +379,12 @@
         <div id="merchantDesc" style="font-size:12px;color:var(--muted);"></div>
         <div class="subtabs" style="margin-bottom:0;">
           <button class="subtab-btn active" data-mtab="buy">🛒 购买货物</button>
-          <button class="subtab-btn" data-mtab="sell">💰 出售收纳箱</button>
+          <button class="subtab-btn" data-mtab="sell"><i class="coin"></i>出售收纳箱</button>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div id="merchantGoldBar" style="font-size:14px;font-weight:800;color:#bdf2c5;"></div>
           <button class="pill-btn ok" id="btnBuyAll">🛒 一键全买</button>
-          <button class="pill-btn amber" id="btnSellAll" style="display:none;">💰 一键全卖</button>
+          <button class="pill-btn amber" id="btnSellAll" style="display:none;"><i class="coin"></i>一键全卖</button>
         </div>
         <div class="merchant-scroll" id="merchantBody"></div>
       </div>
@@ -471,19 +475,19 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=13.54"></script>
-  <script src="./i18n.js?v=13.54"></script>
-  <script src="./data.js?v=13.54"></script>
-  <script src="./items-extra.js?v=13.54"></script>
-  <script src="./recipes-ur.js?v=13.54"></script>
-  <script src="./iso-scene.js?v=13.54"></script>
-  <script src="./feedback.js?v=13.54"></script>
-  <script src="./adventure.js?v=13.54"></script>
+  <script src="./lang-en.js?v=13.55"></script>
+  <script src="./i18n.js?v=13.55"></script>
+  <script src="./data.js?v=13.55"></script>
+  <script src="./items-extra.js?v=13.55"></script>
+  <script src="./recipes-ur.js?v=13.55"></script>
+  <script src="./iso-scene.js?v=13.55"></script>
+  <script src="./feedback.js?v=13.55"></script>
+  <script src="./adventure.js?v=13.55"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=13.54';
+      const url = './cloud-sync.js?v=13.55';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -503,14 +507,14 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=13.54"></script>
-  <script src="./boards.js?v=13.54"></script>
-  <script src="./events.js?v=13.54"></script>
-  <script src="./app.js?v=13.54"></script>
-  <script src="./social.js?v=13.54"></script>
-  <script src="./help.js?v=13.54"></script>
-  <script src="./guide.js?v=13.54"></script>
+  <script src="./honors.js?v=13.55"></script>
+  <script src="./boards.js?v=13.55"></script>
+  <script src="./events.js?v=13.55"></script>
+  <script src="./app.js?v=13.55"></script>
+  <script src="./social.js?v=13.55"></script>
+  <script src="./help.js?v=13.55"></script>
+  <script src="./guide.js?v=13.55"></script>
   </template>
-  <script src="./install.js?v=13.54"></script>
+  <script src="./install.js?v=13.55"></script>
 </body>
 </html>

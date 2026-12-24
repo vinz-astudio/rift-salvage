@@ -151,7 +151,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -1664,8 +1664,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           objects.push({ z: ca.x + ca.y, draw: () => person(ca, !cStill, false, false, false, cStill) });
           labels.push(() => {
             drawMiniPatience(cp.x, cp.y - 122, co.patienceLeft, co.patienceMax);
-            c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
-            c.fillText('💰', cp.x, cp.y - 130);
+            c.textAlign = 'center';
+            c.drawImage(images.icons, 0, 192, 96, 96, cp.x - 14, cp.y - 152, 28, 28);
             if (co.payText) {
               c.font = 'bold 22px sans-serif';
               c.lineWidth = 4; c.strokeStyle = '#1a1216';
