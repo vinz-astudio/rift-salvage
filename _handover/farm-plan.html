@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>培育工厂 · 布局提案</title>
+<style>
+*{box-sizing:border-box}body{background:#211c1b;color:#f7ead1;font:16px/1.65 "Microsoft YaHei",sans-serif;margin:0 auto;padding:28px;max-width:1070px}h1,h2,p{margin:0 0 12px}h1{font-size:30px}h2{font-size:19px;color:#ffd280}main{display:grid;grid-template-columns:260px minmax(310px,1fr) 250px;gap:24px}img{width:100%;border-radius:15px}small{color:#ddc8ab}button{cursor:pointer;color:#ffe5bd;background:#392924;border:1px solid #af8860;border-radius:10px;padding:9px 12px;font:inherit}button[aria-pressed=true]{background:#ffce7a;color:#321f14}section{margin:16px 0}.plan{background:#eed4a0;color:#352620;padding:12px;border-radius:18px;border:4px solid #634431;text-align:center;box-shadow:0 5px #120e0d}.back,.row{display:grid;grid-template-columns:1fr 48px 1fr;gap:7px;align-items:center}.back{background:#594538;color:#fff1d0;border-radius:10px;padding:14px 2px}.lane{margin:0 auto;background:#ab8659;width:48px;height:18px}.row article{border:3px solid #46372d;border-radius:12px;background:#bad99e;min-height:91px;box-shadow:0 4px #a67c49;display:grid;align-content:center;padding:6px 2px;font-weight:bold}.row article.water{background:#98d4d9}.row article.fix{background:#e2caa0;border:2px dashed #765635;color:#5d422c;box-shadow:none}.row article em{font-style:normal;font-size:13px}.row strong{font-size:13px}.row{background:linear-gradient(to right,transparent calc(50% - 24px),#ab8659 0,#ab8659 calc(50% + 24px),transparent 0)}.dock{background:#604538;color:#fff1d0;padding:10px;border-radius:9px}aside p{font-size:15px}b{color:#f7c778}nav{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 18px}@media(max-width:880px){main{grid-template-columns:minmax(0,1fr)}img{max-width:260px}body{padding:18px}}
+</style>
+<header><small>废土次元餐厅　／　场景设计提案</small><h1>让水管带路，让工位一眼可认</h1><p>沿用现有六个工位。右图是布局示意，最终场景沿用斜角、粗棕线和平涂插画。</p></header>
+<main><section><h2>现有画面</h2><img src="zh-15-farm.png" alt="游戏现有培育工厂截图"><p>汽车、轮胎和废料堆都代表未修复地块，大小和方向各不相同。小机器人站在两个工位之间，和操作提示挤在一起。</p></section>
+<section><h2>建议布局</h2><nav><button aria-pressed="true">开局</button><button aria-pressed="false">六格启用</button><button aria-pressed="false">扩建后</button></nav>
+<div class="plan"><div class="back"><span>蓄水罐 · 水泵</span><span>门</span><span>配电箱 · 工具架</span></div><div id="beds"></div><div class="dock">收货台　　订单　　收取全部</div></div><p><small>示例作物可以更换。左右两侧均可接水和电，原有存档保留工位顺序与作物。</small></p></section>
+<aside><section><h2>背景只交代三件事</h2><p><b>从哪里来</b>　后墙保留水罐、门和电箱。窗外只露一小段断桥，压低花草和管线的对比度。</p><p><b>到哪里去</b>　门口直通收货台，机器人沿中线行走。两侧支管通向统一尺寸的底座，左侧蓝管供水，右侧黄线供电。</p><p><b>现在能做什么</b>　每块地只保留一个状态牌。可收取显示勾和文字，生长中显示剩余时间，空闲显示加号。只有下一块能修的地显示材料费用。</p></section><section><h2>扩建沿主路接下去</h2><p>加工坊加一对机器，温室加两对工位。给每段地面加一道横向排水沟和编号，方便滚动后判断位置。收取和订单固定在屏幕底部。</p></section></aside></main>
+<script>
+const buttons=[...document.querySelectorAll('button')];
+function show(n){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ const cell=(name,status,c='')=>'<article class="'+c+'">'+name+'<em>'+status+'</em></article>';
+ let rows=[[cell('水培槽','✓ 可收取'),cell('鱼池','＋ 待投喂','water')],[cell('菌菇舱','剩余 12 分'),cell('肉培舱','剩余 8 分','water')],[cell('发酵罐','＋ 待发酵'),cell('水培槽','✓ 可收取')]];
+ if(!n)rows=rows.map((r,i)=>i?r.map((_,j)=>cell('底座 0'+(i*2+j+1),i===1&&!j?'修复 · 废电线 ×1':'待修复','fix')):r);
+ if(n===2)rows.push([cell('加工机 A','剩余 6 分'),cell('加工机 B','＋ 待加工')],[cell('水培槽','✓ 可收取'),cell('鱼池','剩余 4 分','water')],[cell('菌菇舱','＋ 待接种'),cell('肉培舱','剩余 5 分','water')]);
+ document.getElementById('beds').innerHTML=rows.map(([a,b],i)=>'<div class="lane"></div><div class="row">'+a+'<strong>'+(['供给','通道','↓','加工','温室','↓'][i])+'</strong>'+b+'</div>').join('')+'<div class="lane"></div>';
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0)
+</script></html>
