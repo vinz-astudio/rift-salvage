@@ -541,7 +541,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { combatInv = {}, primed = {} } = state.adv || {};
     const html = Object.values(D.COMBAT_ITEMS).map(it => {
       const n = combatInv[it.id] || 0, on = !!primed[it.id];
-      return `<button class="belt-btn ${on ? 'primed' : ''}" data-belt="${it.id}" ${n > 0 || on ? '' : 'disabled'} title="${it.desc}"><b>${it.ico}</b><small>${on ? _t('已备好') : '×' + n}</small><span>${it.name}</span></button>`;
+      return `<button class="belt-btn ${on ? 'primed' : ''}" data-belt="${it.id}" ${n > 0 || on ? '' : 'disabled'} title="${it.desc}"><b>${D.kitPic(it.id) || it.ico}</b><small>${on ? _t('已备好') : '×' + n}</small><span>${it.name}</span></button>`;
     }).join('');
     if (box._belt === html) return;
     box._belt = html; box.innerHTML = html;
@@ -2185,7 +2185,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else $('capHitsTxt').innerHTML = `<span class="foe-hp" style="--hp:${b.hp / b.max * 100}%">${b.hp} / ${b.max}</span>`;
       if (activeTarget.arena) return paintVitals(b);
       const { SKILLS, TRIGGERS, ELEMENTS } = window.RIFT_ADVENTURE;
-      const skillIco = id => D.UTENSILS.find(u => u.id === id)?.ico || SKILLS[id]?.ico || '⚡';
+      const skillIco = id => D.kitPic(id) || SKILLS[id]?.ico || '⚡';
       const icons = ids => ids.slice(0, 3).map(o => skillIco(o.id)).join('') + (ids.length > 3 ? '+' + (ids.length - 3) : '');
       $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
         + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
@@ -5441,13 +5441,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function codexGear() {
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
-    return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
+    return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: D.kitPic(e.id) || e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
         have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).filter(x => x.baseId === e.id).length,
         about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`, _t('打败首领也会掉落。')] })),
-      ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
+      ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: D.kitPic(c.id) || c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
-    return { id, ico: D.UTENSILS.find(u => u.id === id)?.ico || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
+    return { id, ico: D.kitPic(id) || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
   const codexTraders = () => D.MERCHANT_TYPES.map(m => { const ok = state.discoveredMerchants.includes(m.id); return { note: '', id: m.id, ico: m.ico, name: m.name, known: ok, have: ok ? 1 : 0, hint: _t('探索中偶遇，也会走进餐厅。'), about: () => [m.desc] }; });
   // Older saves did not note whom the player met, but their records name the ones already beaten.
   const metBefore = (id, records = []) => state.met.includes(id) || Object.keys(state.bestTimes || {}).some(k => records.some(r => k.startsWith(r + '_')));
@@ -7731,7 +7731,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const mine = adventure.todo();
     for (const id of mine.learn) add(`[data-node="${id}"]`, `[data-branch="${window.RIFT_ADVENTURE.TREE[id].col}"]`, '[data-page="skills:tree"]', '#btnCamp', TRIP);   // data-branch: the tree may show one branch at a time
     for (const i of mine.slots) add(`.skill-slot:has([data-skill="${i}"]), [data-slotpick="${i}"]`, '[data-page="skills:slots"]', '#btnCamp', TRIP);
-    for (const { id, place } of mine.wear) add(`[data-equip="${id}"]`, `[data-place="${place}"]`, '[data-page="trip:store"]', '#btnTrip', TRIP);
+    for (const { id, place } of mine.wear) add(`[data-own="${id}"], #gearPick [data-equip="${id}"]`, `[data-place="${place}"]`, '[data-page="trip:store"]', '#btnTrip', TRIP);
     // Factory
     const now = Date.now(), plots = farmPlots(), makers = farmMakers(), ripe = p => p.end && p.end <= now;
     const freePlot = plots.some(p => !p.end && !p.auto), freeMaker = makers.some(m => !m.end);

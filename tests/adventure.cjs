@@ -632,3 +632,7 @@ console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, 
   assert.equal(A.normalize({ seed: 5, route: { events: ['fish', 'duel', 'gather'], index: 0, foe: 0 } }).route.index, 0, 'a route from before levels goes on');
 }
 console.log('One difficulty scale and rift levels passed');
+// The skill page names the trigger's multiplier, the share of the attack and the damage it makes now, all read from the rules.
+{ const y = boot(); y.g.open?.('trip', 'gear'); const ad = y.g.adventure, a = y.adv, pane = y.get('tabSkills'); a.tree = { torch: 1, counter_parry: 1, dark_dish: 2 }; a.bxp = 0; a.skills = [{ on: 'sharp3', ids: ['dark_dish'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))];
+  ad.renderSkillTree(pane, 'slots'); const html = pane.innerHTML, x = ad.skillInfo('dark_dish', 'sharp3');
+  assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html)); }
