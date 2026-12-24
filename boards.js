@@ -14,15 +14,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'codex', name: _t('图鉴'), keys: ['codex'], marks: /^codex/ }, { id: 'fame', name: _t('名声'), keys: ['fame'], marks: /^fame/ },
     { id: 'boss', name: _t('首领'), keys: A.BOSSES.map(b => rankKey(b.key)), marks: /^boss/ }, { id: 'fans', name: _t('人气'), keys: ['fans'], marks: /^fans/ }
   ];
-  const KEYS = BOARDS.flatMap(b => b.keys), low = key => key === 'score' || key.startsWith('boss');    // score: this week's event (events.js)
-  const LEAST = { ...Object.fromEntries(A.BOSSES.map(b => [rankKey(b.key), 5])), score: 20 };   // seconds; same numbers in firestore.rules
+  const KEYS = BOARDS.flatMap(b => b.keys), low = key => key.startsWith('boss');    // score: damage in this week's event (events.js)
+  const LEAST = { ...Object.fromEntries(A.BOSSES.map(b => [rankKey(b.key), 5])) };   // seconds; same numbers in firestore.rules
   const note = {
     codex: _t('收集过的图鉴项目，自创菜不算。'), fame: _t('餐厅现在的名声。'),
     boss: _t('困难难度最快的击败时间，限时 2 分钟。'), fans: _t('有多少位完成主线的玩家来点过餐。')
   };
   const num = n => Math.floor(n).toLocaleString('en-US'), show = (key, v) => low(key) ? _t`${v.toFixed(1)} 秒` : num(v);
   const gap = (key, d, place) => !d ? _t`和第 ${place} 名同分，对方先到` : key === 'codex' ? _t`再收集 ${num(d)} 项追上第 ${place} 名` : key === 'fame' ? _t`名声再涨 ${num(d)} 追上第 ${place} 名`
-    : key === 'fans' ? _t`再来 ${num(d)} 位客人追上第 ${place} 名` : _t`再快 ${d.toFixed(1)} 秒追上第 ${place} 名`;
+    : key === 'score' ? _t`再多打 ${num(d)} 伤害追上第 ${place} 名` : key === 'fans' ? _t`再来 ${num(d)} 位客人追上第 ${place} 名` : _t`再快 ${d.toFixed(1)} 秒追上第 ${place} 名`;
 
   // What the boards say about this player. Zero is no score: such a line is left out of that list.
   function mine(st, who, book) {

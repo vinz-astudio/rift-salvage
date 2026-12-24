@@ -1853,7 +1853,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (activeTarget.weapon || 0) * .05 : 1;
   function captureSpan() {
     const b = activeTarget.battle;
-    if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
+    if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step - (activeTarget.boss.shrink || 0) + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
@@ -1885,6 +1885,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
     const [near, far] = boss ? boss.gap(capHits) : [74, 142];
     let gap = between(near, Math.min(far, 350 - own));
+    if (boss?.see) gap = Math.min(350 - own, Math.max(gap, boss.speed * bossPace(boss, activeTarget.battle) * (activeTarget.tide || 1) * activeTarget.battle.speed() * 115 * boss.see - own / 2));   // time to see it
     activeTarget.fake = null; activeTarget.leap = null;
     const leap = Math.random() < (boss?.hop || 0);
     if (leap) gap = Math.min(between(215, 240), 350 - own - LEAP.far);                               // the same for both ways, so it gives nothing away
@@ -1905,7 +1906,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // How far it may come towards the pointer. The player keeps `react` seconds until the pointer has left the arc, at the highest speed of this phase.
   // Where the pointer is too fast for that, it comes so little that a press aimed at the old middle still hits.
   function leapBack(boss, gap, own) {
-    const b = activeTarget.battle, top = boss.speed * (1 + (bossPhase(b) - 1) * boss.accel) * (1 + boss.tide) * Math.max(1, b.speed()) * 115;
+    const b = activeTarget.battle, top = boss.speed * bossPace(boss, b) * (1 + boss.tide) * Math.max(1, b.speed()) * 115;
     return Math.min(between(LEAP.near, LEAP.far), Math.max(own * .35, gap * LEAP.left + own - top * LEAP.react));
   }
   // turn: degrees the pointer went on in this frame.
@@ -2084,27 +2085,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     window.BistroAudio.skillFx?.(kind);
   }
-  const bossPhase = b => b.hp * 3 > b.max * 2 ? 1 : b.hp * 3 > b.max ? 2 : 3;
+  // The boss of the weekly event cannot be beaten (endless): its rings and its pace go by the time (`grow` in events.js).
+  const bossPhase = b => b.phase ? b.phase : b.hp * 3 > b.max * 2 ? 1 : b.hp * 3 > b.max ? 2 : 3;
+  const bossPace = (boss, b) => boss.pace || 1 + (bossPhase(b) - 1) * boss.accel;
+  // Its score takes the place of the life: the damage so far in the middle, and on the ring the way to the next mark.
+  function paintScoreRing(b, boss) {
+    const next = boss.goals.findIndex(g => b.total < g.need), low = next > 0 ? boss.goals[next - 1].need : 0;
+    const text = _t`总伤害 ${b.total.toLocaleString('en-US')}`, el = $('enemyLife'), done = next < 0 ? boss.goals.length : next;
+    el.classList?.add?.('score');
+    if (el.textContent !== text) el.textContent = text;
+    $('enemyHpRing').style?.setProperty?.('--hp', next < 0 ? '100' : ((b.total - low) / (boss.goals[next].need - low) * 100).toFixed(2));
+    if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`🏅 达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
+  }
   function paintArena() {
     const { battle: b, boss, rush } = activeTarget;
     const { ELEMENTS } = window.RIFT_ADVENTURE;
     const phase = bossPhase(b);
     const life = b.hp + ' / ' + b.max;
-    const hpEl = $('enemyLife');
+    const hpEl = boss?.endless ? null : $('enemyLife');
     if (hpEl && hpEl.textContent !== life) hpEl.textContent = life;
     const fill = $('enemyFill');
     if (fill) fill.style.width = b.hp * 100 / b.max + '%';
     const hpRing = $('enemyHpRing');
-    if (hpRing) {
+    if (boss?.endless) paintScoreRing(b, boss);
+    else if (hpRing) {
       const hpPct = Math.max(0, Math.min(100, b.hp * 100 / b.max));
       hpRing.style?.setProperty?.('--hp', hpPct.toFixed(2));
       drainFoe(hpPct);
     }
-    $('enemyPhase').textContent = rush ? _t('破防连打') : boss ? boss.phases[phase - 1] : _t('遭遇战');
+    $('enemyPhase').textContent = rush ? _t('破防连打') : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战');
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
       buffsEl.innerHTML = drill + (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
+        + (boss?.tags || []).map(t => `<span class="foe-icon-pill is-grade" style="--gc:${t.color}">${t.name}</span>`).join('') + (boss?.endless ? pill('🛟', _t('可救'), b.saves || '0') : '')
         + (boss?.also ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.also.color}">+ ${boss.also.name}</span>` : '')
         + (!hasGame(boss, 'armor') ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
         + (b.venom > 0 ? pill('☠️', _t('中毒'), Math.ceil(b.venom)) : '')
@@ -2143,7 +2157,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
-      if (boss && phase > 1) showRingBanner(boss.shouts[phase - 1], '#ff7849');
+      if (boss && phase > 1) showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
     }
   }
   // Battle numbers sit on the ring band beside the pointer, so they stay off the score in the middle and on the screen.
@@ -2273,6 +2287,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const tapWorth = target => target.def && perfect ? baseOf(target) : 1;
   // What the taps have earned so far and the next step. Taps from earlier rushes of the same fight count too.
   function rushGoal(target) {
+    if (target.boss?.endless) return '×' + target.rush.taps;
     if (!target.rush.finish) return target.rush.taps >= 6 ? _t('回复就绪') : target.rush.taps + '/6';
     const { TAP_STEPS, tapBonus } = window.RIFT_ADVENTURE, taps = (target.taps || 0) + target.rush.taps;
     const won = tapBonus(taps), next = TAP_STEPS[won];
@@ -2299,6 +2314,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const el = $('foeClock');
       if (el) { el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); el.classList.toggle('late', left <= 20); }
       if (left === 30) showRingBanner(_t('⏱ 还剩 30 秒'), '#ff7849');
+    }
+    if (target.boss.grow?.(b.spent / 1000)) {                              // a new ring joins with the next target
+      $('captureRing').classList.add('play-' + target.boss.joined.id);
+      if (!target.rush) paintArena();
     }
     if (left) return false;
     b.timeUp = true;
@@ -2373,7 +2392,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     target.taps = (target.taps || 0) + r.taps;
     target.rush = null;
     if (r.finish || !target.battle.hp) return finishRing(target);
-    if (r.taps >= 6) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
+    if (r.taps >= 6 && !target.boss?.endless) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
     $('captureRing').classList.remove('rushing');
     $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('triggerPad').innerHTML = attackLabel(false);
@@ -2425,7 +2444,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
     capTravel = 0; capLaps = 0; capMissed = false;
-    if (target.boss?.play) { target.battle.plates = target.boss.plates; placeArc(); }
+    if (target.boss?.play) { if (!target.boss.endless) target.battle.plates = target.boss.plates; placeArc(); }
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${t.name}素材 · ${target.def.shape.length} 格`;
@@ -2495,7 +2514,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
         </div>
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
-          <div class="ring-stage${target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
+          <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
             <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
@@ -2585,10 +2604,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       // Never fast-forward across a target after a stalled frame or a suspended tab.
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
-      const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * target.boss.accel : 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
+      const acceleration = target.boss ? bossPace(target.boss, target.battle) : 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
       const c = target.clock * (target.boss?.flow || 1), wild = hasGame(target.boss, 'wild');
       const tide = !target.boss ? 1 : 1 + target.boss.tide * (wild ? .62 * Math.sin(c * 2.1) + .38 * Math.sin(c * 5.3 + 1.7) : Math.sin(c * 2.6));
+      target.tide = tide;
       if (wild) { const ring = $('captureRing').classList; ring.toggle('surge', tide > 1.2); ring.toggle('slack', tide < .8); }
       const turn = t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115 * dt;
       capAngle = (capAngle + capDir * turn + 360) % 360;
@@ -7851,6 +7871,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       setMainMode(from); toast(_t('先处理完探险里的事')); return false;
     },
     touch: markPlayed,
+    // Materials from outside the diner go straight to the store.
+    gift(items) { for (const [id, n] of Object.entries(items)) { state.vault[id] = (state.vault[id] || 0) + n; markDiscoveredItem(id); } },
     // False while it is open which progress this device goes on with.
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
     hud: updateHUD,

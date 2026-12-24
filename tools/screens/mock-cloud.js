@@ -22,12 +22,12 @@ window.RiftCloud = { ready: true, user: { uid: 'uid-me-123', displayName: localS
 // The boards: 60 diners with falling scores, one of them the friend above, and whatever this player sends.
 const ranks = Array.from({ length: 60 }, (_, i) => ({ uid: i === 2 ? bob.uid : 'uid-r' + i, code: 'RANK2345', name: i === 2 ? bob.name : i === 1 ? '外婆秘制废土深海大满汉全席餐厅老板娘二号' : '第' + i + '号食堂', look: [8, 15, 9, 10, 1, 13][i % 6],
   frame: ['codex100', 'fame2', 'bosses', 'boss2', 'fans2', ''][i % 6], medals: ['story'], codex: 472 - i * 3, codexAt: i, fame: 9876543 - i * 160000, fameAt: i, fans: i < 9 ? 40 - i * 4 : 0, fansAt: i, ...Object.fromEntries(['boss', 'boss2', 'boss3', 'boss4', 'boss5'].flatMap((b, n) => [[b + 'h', 61.4 + n * 9 + i], [b + 'hAt', i]])) }));
-const scores = ranks.slice(0, 20).map((r, i) => ({ uid: r.uid, code: r.code, name: r.name, look: r.look, frame: i % 3 ? r.frame : 'rave3', medals: [], score: 61.3 + i * 2.7, scoreAt: i }));
+const scores = ranks.slice(0, 20).map((r, i) => ({ uid: r.uid, code: r.code, name: r.name, look: r.look, frame: i % 3 ? r.frame : 'rave3', medals: [], score: 58200 - i * 2310, scoreAt: i }));
 window.RiftCloud.ranks = {
   put: async row => { const i = ranks.findIndex(r => r.uid === 'uid-me-123'); if (i >= 0) ranks.splice(i, 1); if (row) ranks.push({ ...row, codexAt: 99, fameAt: 99, fansAt: 99, bosshAt: 99, boss2hAt: 99, boss3hAt: 99, boss4hAt: 99, boss5hAt: 99 }); },
   top: async (key, low, n) => ranks.filter(r => r[key]).sort((a, b) => low ? a[key] - b[key] : b[key] - a[key]).slice(0, n), of: async uids => ranks.filter(r => uids.includes(r.uid)),
   above: async (key, low, v) => ranks.filter(r => r[key] && (low ? r[key] < v : r[key] > v)).length, blocked: async () => ['uid-r5'],
   eventPut: async (week, row) => { const i = scores.findIndex(r => r.uid === 'uid-me-123'); if (i >= 0) scores.splice(i, 1); if (row) scores.push({ ...row, scoreAt: 99 }); },
-  eventTop: async (week, n) => [...scores].sort((a, b) => a.score - b.score).slice(0, n), eventOf: async (week, uids) => scores.filter(r => uids.includes(r.uid))
+  eventTop: async (week, n) => [...scores].sort((a, b) => b.score - a.score).slice(0, n), eventOf: async (week, uids) => scores.filter(r => uids.includes(r.uid))
 };
 window.dispatchEvent(new CustomEvent('rift-cloud-change'));

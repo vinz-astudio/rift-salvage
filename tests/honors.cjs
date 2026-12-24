@@ -12,8 +12,8 @@ const book = () => G.codexBook(true), mark = id => H.look(s, book()).find(m => m
 const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[2] === '#btnMe').map(x => x[0]);
 
 // Every mark can be drawn and each frame looks different.
-assert.equal(H.medals.length, 17); assert.equal(H.frames.length, 12); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
-assert.equal(new Set(H.frames.map(m => H.face(8, m.frame, 40))).size, 12); for (const m of H.frames) { assert.equal(m.frame, m.id, 'a frame is named after its mark'); assert.notEqual(H.face(8, m.id, 40), H.face(8, '', 40)); }
+assert.equal(H.medals.length, 18); assert.equal(H.frames.length, 13); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
+assert.equal(new Set(H.frames.map(m => H.face(8, m.frame, 40))).size, 13); for (const m of H.frames) { assert.equal(m.frame, m.id, 'a frame is named after its mark'); assert.notEqual(H.face(8, m.id, 40), H.face(8, '', 40)); }
 for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
 
 // Closed until the last floor: nothing to claim, and boss times before that do not count.
@@ -51,7 +51,7 @@ for (const id of ['codex50', 'fame1', 'boss', 'bosses']) assert(H.claim(s, id, b
 assert.equal(json(s.honors.show), '["story","codex50","fame1"]'); H.show(s, 'boss'); assert.equal(json(s.honors.show), '["codex50","fame1","boss"]'); H.show(s, 'fame1'); H.show(s, 'fame2'); assert.equal(json(s.honors.show), '["codex50","boss"]');
 H.wear(s, 'fame2'); assert.equal(s.honors.frame, 'story'); H.wear(s, 'bosses'); assert.equal(s.honors.frame, 'bosses');
 assert.equal(json(H.normalize(JSON.parse(json(s.honors)))), json(s.honors));
-assert.equal(json(H.normalize({ got: { story: 1, nope: 1, constructor: 1 }, frame: 'boss', show: ['story', 'story', 'nope'], best: { x: 1, boss: 'a' } })), json({ open: false, told: false, gm: false, off: false, rep: 0, got: { story: 1 }, fixed: 2, best: {}, times: {}, event: { week: 0, best: 0, sent: 0, day: 0, used: 0, got: [] }, past: null, given: [], engraved: [], frame: '', show: ['story'] }));
+assert.equal(json(H.normalize({ got: { story: 1, nope: 1, constructor: 1 }, frame: 'boss', show: ['story', 'story', 'nope'], best: { x: 1, boss: 'a' } })), json({ open: false, told: false, gm: false, off: false, rep: 0, got: { story: 1 }, fixed: 2, best: {}, times: {}, event: { week: 0, scale: 0, best: 0, sent: 0, day: 0, used: 0, got: [] }, past: null, kit: null, ring: '', owed: [], given: [], engraved: [], frame: '', show: ['story'] }));
 
 // Other players: only known frames and medals are read from their card.
 assert.equal(json(H.badge(s)), '{"frame":"bosses","medals":["codex50","boss"]}');

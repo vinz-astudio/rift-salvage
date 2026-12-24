@@ -434,7 +434,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     armor: { plates: 3, dull: .35, soft: 1, bare: 6 }, wild: { tide: .4, flow: 1.3 }, decoy: { twin: .65 },
     counter: { feed: .015, hop: .26 }, colour: { venom: 5, bite: 1.3, gap: () => [55, 360] }
   };
-  const plays = (foe, game) => foe?.play === game || foe?.also?.play === game;
+  const plays = (foe, game) => foe?.games ? foe.games.includes(game) : foe?.play === game || foe?.also?.play === game;   // games: the weekly event (events.js)
   const mixBoss = (foe, guest) => ({ ...foe, ...GUEST[guest.play], also: { key: guest.key, play: guest.play, name: guest.name, color: guest.color }, tip: foe.tip + '<br>' + guest.tip });
   const drawGuest = foe => { const rest = BOSSES.filter(b => b.key !== foe.key); return rest[Math.floor(Math.random() * rest.length)]; };
   // Records are kept under key + '_d' + grade, 1 to 4. Before v13.41 there was one grade: the first boss was as strong as an easy one now, the third as a hard one.
@@ -457,7 +457,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (plays(foe, 'decoy') && decoy) hit = false;
     const clash = note === 'clash', fake = plays(foe, 'decoy') && decoy, counter = fake || (plays(foe, 'counter') && !hit && !late && !clash);
     if (counter && foe.pierce && !b.parry) { guard = b.guard; b.guard = 0; }
-    if (clash && !b.parry) b.guard++;                                         // the wrong key takes nothing at once, the poison does
+    if (clash && !b.parry) { b.guard++; b.free = true; }                                         // the wrong key takes nothing at once, the poison does
     const r = b.press(hit, hit && sharp, right, zone);
     b.guard += guard;
     if (clash && !r.parried) { r.saved = false; b.venom = Math.min(VENOM.most, b.venom + foe.venom); b.bite = foe.bite || 1; }
@@ -870,13 +870,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // A boss fight is timed by its own clock (app.js), which stands still while the game is out of sight.
     const secondsOf = b => Math.max(.1, (b.spent || 0) / 1000);   // counted by the ring, without countdowns
 
-    // The weekly event: a lent fighter against an odd boss. Nothing is paid, won or lost here; events.js keeps the result.
+    // The weekly event: every run ends when the time is up or the hearts are gone. Nothing is paid here; events.js keeps the result.
     function frenzy({ boss, battle: b, title, again }, done) {
       if (fighting || card || !direct) return false;
       const tInfo = { name: title, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 };
-      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true, menu: { restart: again && (() => { fighting = false; again(); }), note: again ? '' : _t('退出算打输，用掉的次数不退还。') } }, won => {
-        fighting = false; paint(); cue(won ? 'loot' : 'miss');
-        done(won, secondsOf(b), Math.max(0, 1 - b.hp / b.max), b.timeUp);
+      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true, menu: { restart: again && (() => { fighting = false; again(); }), note: again ? '' : _t('现在退出，已经打出的伤害照算，用掉的次数不退还。') } }, () => {
+        fighting = false; paint(); cue('loot');
+        done({ damage: b.total, seconds: secondsOf(b), rings: b.phase });
       })) return false;
       fighting = true; card = null; paint();
       return true;
@@ -1138,8 +1138,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const E = global.RIFT_EVENTS, st = api.state(); if (!E) return '';
       const left = D.FLOORS.length - 1 - st.floor, ev = E.eventOf(E.weekOf(Date.now()));
       const H = global.RIFT_HONORS, isOpen = H.isOpen(st), met = isOpen ? E.met(st) : [];
-      return `<span class="ticket-text"><small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.rule.name}</b>${isOpen ? '' : `<small>${_t`🔒 再扩建 ${left} 次开放`}</small>`}</span>`
-        + `<span class="ticket-side">${isOpen ? `<span class="ticket-medals">${E.GOALS.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${H.medal(g.id, 22)}</i>`).join('')}</span>` : ''}<em>${isOpen ? _t('进入') : _t('查看')}</em></span>`;
+      return `<span class="ticket-text"><small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b>${isOpen ? '' : `<small>${_t`🔒 再扩建 ${left} 次开放`}</small>`}</span>`
+        + `<span class="ticket-side">${isOpen ? `<span class="ticket-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${H.medal(g.id, 22)}</i>`).join('')}</span>` : ''}<em>${isOpen ? _t('进入') : _t('查看')}</em></span>`;
     }
     function paintRaid() {
       const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade), look = [boss.key, boss.grade, ...GRADES.map((_, g) => bossOpen(base, g)), eventLine()].join();

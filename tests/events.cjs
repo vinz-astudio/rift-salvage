@@ -1,12 +1,12 @@
 // Run from the game root: node tests/events.cjs
-// The weekly event: weeks, every boss with every rule, tries, marks, a new week, sending, places engraved.
+// The weekly event: weeks, rings and rules of every week, tries, marks, kit, materials, a new week, sending, places engraved.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const noop = () => {}; let now = Date.UTC(2026, 11, 23, 9), synced = true; const els = {}, db = {}, uid = 'uid-me';
 const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
 const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, confirm: () => true, document: { getElementById: get, createElement: get, querySelector: () => null, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
   localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
 vm.runInContext('Date.now = () => wall()', c);
-const weeks = {}, blocked = [], sorted = w => Object.values(weeks[w] || {}).sort((a, b) => a.score - b.score);
+const weeks = {}, blocked = [], sorted = w => Object.values(weeks[w] || {}).sort((a, b) => b.score - a.score);
 c.window.RiftCloud = { user: { uid }, social: { shop: async () => null, inbox: async () => [], notices: async () => [] }, ranks: { put: async () => {}, top: async () => [], of: async () => [], blocked: async () => blocked,
   eventPut: async (w, row) => { weeks[w] ??= {}; if (row) weeks[w][uid] = { ...row, scoreAt: now }; else delete weeks[w][uid]; }, eventTop: async (w, n) => sorted(w).slice(0, n), eventOf: async (w, ids) => sorted(w).filter(r => ids.includes(r.uid)) } };
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
@@ -18,45 +18,79 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
 (async () => {
   // Weeks turn on Monday 00:00 UTC+8. The rules count the same way.
   const monday = Date.UTC(2026, 11, 27, 16); assert.equal(E.weekOf(monday - 1), E.FIRST); assert.equal(E.weekOf(monday), E.FIRST + 1); assert.equal(E.endOf(E.FIRST), monday);
-  const rules = fs.readFileSync('firestore.rules', 'utf8'); assert(rules.includes('(ms - 316800000) / 604800000.0')); assert.equal(4 * 86400000 - 8 * 3600000, 316800000); assert(rules.includes(`score >= ${c.window.RIFT_BOARDS.LEAST.score} `));
+  const rules = fs.readFileSync('firestore.rules', 'utf8'); assert(rules.includes('(ms - 316800000) / 604800000.0')); assert.equal(4 * 86400000 - 8 * 3600000, 316800000); 
 
-  // Every week can be played: life, kit and rule are there, and a kit really wins.
+  assert(rules.includes('/weeks/{week}/damage/{uid}') && rules.includes('request.resource.data.score > resource.data.score') && fs.readFileSync('cloud-sync.js', 'utf8').includes("orderBy('score', 'desc')"));
+
+  // Every week can be played: three rings, all different, two rules, and a kit without a useless skill.
   const seen = new Set();
-  for (let w = E.FIRST; w < E.FIRST + 60; w++) {
-    const ev = E.eventOf(w), { boss, battle: b } = E.setUp(ev); seen.add(ev.title); assert(ev.life > 1000 && ev.no === w - E.FIRST + 1);
-    for (const k of ev.kit.skills) { assert(A.SKILLS[k.ids[0].id] && A.TRIGGERS[k.on]); } assert.equal(E.CAST.find(x => x.key === boss.key).arc, ev.boss.arc, 'the boss of the cast stays as it is'); assert(!boss.play && boss.name && boss.icon, 'the plain ring');
-    if (ev.rule.hearts) assert(b.lives === 1 && !b.guard); let n = 0; while (b.hp > 0 && n++ < 900) b.press(true, n % 3 === 0, n % 2 === 0, 'purple'); assert.equal(b.hp, 0, ev.title);
-    assert(ev.title !== E.eventOf(w + 1).title);
+  for (let w = E.FIRST; w < E.FIRST + 80; w++) {
+    const ev = E.eventOf(w); seen.add(ev.rings.map(r => r.id).join()); assert(ev.no === w - E.FIRST + 1 && ev.boss !== E.eventOf(w + 1).boss);
+    assert.equal(new Set([...ev.rings, ...ev.picks]).size, 5); assert.equal(E.raidOf() >= 0, true);
+    const kit = E.advise(ev); assert.equal(kit.length, 4); assert(kit.every(k => !E.useless(ev, k.id))); assert.equal(new Set(kit.map(k => k.on)).size, 4);
+    ev.goals.forEach((g, i) => assert(g.need > (i ? ev.goals[i - 1].need : 5000)));
+    for (const third of ev.picks) {
+      const { boss, battle: b } = E.setUp(ev, third, kit), plays = g => A.plays(boss, g);
+      assert(plays(ev.rings[0].id) && !plays(ev.rings[1].id) && !plays(third.id)); assert(!boss.grow(19.9)); assert(boss.grow(20)); assert(plays(ev.rings[1].id) && !plays(third.id));
+      const slow = boss.pace; assert(boss.grow(40)); assert(plays(third.id) && boss.games.length === 3 && b.phase === 3 && boss.pace > slow && boss.shrink > 0); assert(!boss.grow(80));
+      if (plays('armor')) assert.equal(b.plates, 3);
+      // Nothing beats it, and all damage is counted.
+      for (let i = 0; i < 900; i++) { const was = b.total; A.foePress(b, boss, { hit: true, sharp: i % 3 === 0, right: i % 2 === 0, zone: 'purple' }); assert(b.total > was); } assert(b.hp > 1e6 && Number.isInteger(b.total));
+      assert.equal(E.RINGS.find(r => r.id === third.id).boss.grades.length, 4, 'the bosses themselves stay as they are');
+    }
   }
-  assert.equal(seen.size, 15);
-  const plain = A.battle(1000, [], {}, {}), glass = E.setUp({ ...E.eventOf(E.FIRST), rule: E.RULES.find(r => r.id === 'glass') }).battle; plain.hurt(100); const was = glass.hp; glass.hurt(100); assert.equal(was - glass.hp, Math.round(1.6 * 28 * glass.might())); assert.equal(28 * glass.might(), 34.3, 'lent gear only: the player\'s level gives nothing here');
+  assert.equal(seen.size, 20);
+  // The rules of the week, the saves, and the poison of a wrong colour.
+  {
+    const ev = E.eventOf(E.FIRST), find = (l, id) => l.find(x => x.id === id), third = find(E.RINGS, 'colour'), kit = [{ on: 'combo3', id: 'torch' }, { on: 'sharp2', id: 'counter_parry' }, { on: 'alt3', id: 'hands' }, { on: 'crit2', id: 'jar' }];
+    const make = (immune, damp, ring = find(E.RINGS, 'armor')) => { const b = E.setUp({ ...ev, immune: find(E.IMMUNE, immune), damp: find(E.DAMP, damp) }, ring, kit).battle; b.rng = () => .99; return b; }, does = f => { const was = f.b.total; f.go(f.b); return f.b.total - was; };
+    const key = b => does({ b, go: b => b.press(true, false, false, 'purple') }), skill = (b, id) => does({ b, go: b => b.cast(id, 1) });
+    assert.equal(key(make('cold', 'hide')), 18); assert.equal(key(make('cold', 'hush')), 36); assert.equal(key(make('cold', 'hush', third)), 40, 'the bonus of the ring'); assert.equal(skill(make('cold', 'hide'), 'torch'), 63); assert.equal(skill(make('cold', 'hush'), 'torch'), 31);
+    const b = make('heat', 'hide'); assert.equal(skill(b, 'torch'), 0); assert.equal(b.mark, null, 'no taste either'); assert(skill(b, 'quantum') > 0);
+    for (let i = 0; i < 9; i++) { b.guard = 1; b.press(false, false); if (b.lives <= 0) break; } assert.equal(b.misses, 5, 'two saves and three hearts'); assert.equal(b.saves, 0);
+    const h = make('heat', 'hide'); h.lives = 1; h.heal(3); assert.equal(h.lives, 3); assert.equal(h.saves, 0); h.lives = 1; h.heal(1); assert.equal(h.lives, 1);
+    const f = E.setUp({ ...ev, rings: [third, ev.rings[0]] }, ev.picks[1], kit); f.battle.saves = 0; f.battle.press(true, false); A.foePress(f.battle, f.boss, { hit: true, right: true, zone: 'left' }); assert(f.battle.lives === 3 && f.battle.venom > 0 && f.battle.guard === 0);
+  }
 
   // Closed before the last floor.
   get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('再扩建') && !page().includes('eventGo') && !page().includes('data-eclaim'), 'a look at the event, without keys'); assert(!s.honors?.event?.week, 'nothing is counted while closed');
   assert.equal(E.waiting(s).length, 0); s.floor = G.D.FLOORS.length - 1; G.save(); assert(H.isOpen(s));
 
   // Three tries a day, counted from the start. Practice is free and never counts.
-  get('socialTabs').dataset.page = 'event'; T.play(false); fight.done(true, 30, 1); assert.equal(E.record(s).best, 0); assert.equal(E.left(s), 3);
-  T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss && fight.spec.battle); fight.done(false, 50, .4); assert.equal(E.record(s).best, 0); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('40%')); assert.equal(page().match(/class="event-goal /g).length, 3); assert.equal(E.met(s).length, 0);
-  T.play(true); fight.done(true, 86.04, 1); assert.equal(E.record(s).best, 86); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]'); assert.equal(E.met(s).join(), 'rave1,rave2');
-  T.play(true); fight.done(true, 99, 1); assert.equal(E.record(s).best, 86); assert.equal(E.left(s), 0); fight = null; T.play(true); assert.equal(fight, null); now += 86400000; assert.equal(E.left(s), 3);
+  const need = E.eventOf(E.FIRST).goals.map(g => g.need), run = damage => fight.done({ damage, seconds: 71.4, rings: 3 });
+  get('socialTabs').dataset.page = 'event'; T.play(false); run(99999); assert.equal(E.record(s).best, 0); assert.equal(E.left(s), 3);
+  T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss.endless && fight.spec.battle.total === 0); run(need[0] - 1); assert.equal(E.record(s).best, need[0] - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('撑了 71 秒，到第 3 环')); assert.equal(page().match(/class="event-goal /g).length, 4); assert.equal(E.met(s).length, 0);
+  T.play(true); run(need[1] + 7); assert.equal(E.record(s).best, need[1] + 7); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]'); assert.equal(E.met(s).join(), 'rave1,rave2');
+  T.play(true); run(need[1]); assert.equal(E.record(s).best, need[1] + 7); assert.equal(E.left(s), 0); fight = null; T.play(true); assert.equal(fight, null); now += 86400000; assert.equal(E.left(s), 3);
   assert(c.window.__RIFT_TEST__.todoList().some(x => x[0] === '[data-eclaim="rave2"]' && x[1] === '#raidEvent' && x[2] === `[data-raid="${E.raidOf()}"]`));
 
-  // A fight that ends in another week does not count for it.
-  assert.equal(E.finish(s, E.FIRST - 1, 20), false);
+  // The kit and the third ring: taking what another slot has swaps the two, and both stay in the save.
+  { const ev = E.eventOf(E.FIRST), was = E.kitOf(s, ev); E.put(s, ev, 0, 'id', was[1].id); assert.equal(E.kitOf(s, ev)[1].id, was[0].id); E.put(s, ev, 2, 'on', 'miss1'); assert.equal(E.kitOf(s, ev)[2].on, 'miss1');
+    s.honors.ring = ev.picks[2].id; assert.equal(E.thirdOf(s, ev), ev.picks[2]); s.honors.ring = ev.rings[0].id; assert.equal(E.thirdOf(s, ev), ev.picks[0], 'never a ring twice'); s.honors.ring = ev.picks[2].id;
+    const back = H.normalize(JSON.parse(JSON.stringify(s.honors))); assert.equal(JSON.stringify(back.kit), JSON.stringify(s.honors.kit)); assert.equal(back.ring, s.honors.ring); assert.equal(H.normalize({ kit: [{ on: 'x', id: 'torch' }] }).kit, null); }
 
-  // Claimed once a week; the next week settles what was left and counts again.
+  // A fight that ends in another week does not count for it.
+  assert.equal(E.finish(s, E.FIRST - 1, 1e5), false);
+
+  // Claimed once a week, with a few materials and never gear; the next week settles what was left and counts again.
+  const stock = () => Object.values(s.vault).reduce((n, x) => n + x, 0), had = stock();
   assert(E.claim(s, 'rave1')); assert(!E.claim(s, 'rave1')); assert.equal(s.honors.times.rave1, 1); assert(s.honors.got.rave1);
-  await T.send(); assert.equal(weeks[E.FIRST][uid].score, 86); weeks[E.FIRST].x = { uid: 'x', code: 'ABCD2345', name: 'x', look: 1, frame: '', medals: [], score: 70, scoreAt: 1 };
-  now = monday + 5; await rest(); assert.equal(E.record(s).week, E.FIRST + 1); assert.equal(E.record(s).best, 0); assert.equal(s.honors.times.rave2, 1, 'given without a claim'); assert(!s.honors.times.rave3); assert(mails().some(t => t.includes('上周活动的勋章')));
+  { const gifts = E.giftsOf(s.honors, 'junk'); assert.equal(Object.values(gifts).reduce((n, x) => n + x, 0), 10); assert(Object.keys(gifts).every(id => [1, 2].includes(G.D.ITEMS[id].tier) && G.D.ITEMS[id].cat === 'junk')); assert.equal(s.honors.owed.length, 0); }
+  await rest(); await T.send(); assert.equal(weeks[E.FIRST][uid].score, need[1] + 7); weeks[E.FIRST].x = { uid: 'x', code: 'ABCD2345', name: 'x', look: 1, frame: '', medals: [], score: need[1] + 90, scoreAt: 1 };
+  now = monday + 5; await rest(); assert.equal(E.record(s).week, E.FIRST + 1); assert.equal(E.record(s).best, 0); assert.equal(s.honors.times.rave2, 1, 'given without a claim'); assert(!s.honors.times.rave3); assert(mails().some(t => t.includes('活动勋章')));
+  assert.equal(stock(), had + 10, 'the materials come with the medal');
   assert.equal(JSON.stringify(s.honors.engraved), JSON.stringify([{ week: E.FIRST, place: 2 }])); await rest(); assert.equal(s.honors.engraved.length, 1);
-  T.play(true); fight.done(true, 60, 1); for (const id of ['rave1', 'rave2', 'rave3']) assert(E.claim(s, id)); assert.equal(s.honors.times.rave1, 2); assert.equal(s.honors.times.rave3, 1);
+  T.play(true); run(80000.7); for (const id of ['rave1', 'rave2', 'rave3', 'rave4']) assert(E.claim(s, id)); assert.equal(s.honors.times.rave1, 2); assert.equal(s.honors.times.rave4, 1);
   assert.equal(JSON.stringify(H.normalize(JSON.parse(JSON.stringify(s.honors)))), JSON.stringify(s.honors), 'survives a reload');
   RIFT_SOCIAL._test.renderMarks(); assert(page().includes('狂想·铜 ×2') && page().includes('第 1 周 第 2 名'));
 
+  // Times in seconds from v13.45 and older: their medals are given, the week starts again, the tries of the day stay used.
+  { const st = { floor: 99, rep: 0, honors: H.normalize({ open: true, event: { week: E.weekOf(now), best: 80, sent: 80, day: E.dayOf(now), used: 2, got: ['rave1'] } }) }, e = E.record(st);
+    assert.equal(e.best, 0); assert.equal(e.used, 2); assert.equal(e.scale, E.SCALE); assert.equal(JSON.stringify(st.honors.given), '["rave2"]'); assert(!st.honors.past && !st.honors.owed.length); E.record(st); assert.equal(st.honors.times.rave2, 1); }
+
   // Off the boards, and GM saves: nothing is sent, the rewards stay.
-  await rest(); delete weeks[E.FIRST + 1]; s.honors.off = true; await T.send(); assert(!weeks[E.FIRST + 1]); s.honors.off = false; await T.send(); assert.equal(weeks[E.FIRST + 1][uid].score, 60);
-  get('socialTabs').dataset.page = 'event'; await T.load(); assert(page().includes('60.0 秒')); T.draw();
+  await rest(); delete weeks[E.FIRST + 1]; s.honors.off = true; await T.send(); assert(!weeks[E.FIRST + 1]); s.honors.off = false; await T.send(); assert.equal(weeks[E.FIRST + 1][uid].score, 80000);
+  get('socialTabs').dataset.page = 'event'; await T.load(); assert(page().includes('80,000')); T.draw();
 
   // A clock set back opens no old week again.
   now -= 8 * 86400000; assert.equal(E.record(s).week, E.FIRST + 1);
