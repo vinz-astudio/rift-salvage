@@ -41,7 +41,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   //   bosses: a short burst. Most per minute, held back by energy.
   //   cruises: middling. More per energy than a boss of the same stage, but several times the minutes.
   //   factory: no energy and hardly a minute of play, but real hours of waiting. A day of it is worth less than a day of energy.
-  const ENERGY = { add: 12, most: 18 };
+  const ENERGY = { start: 12, add: 8, most: 18 };   // a new player's store; every six hours; the most it holds
   const BOX_TELEPORT_COST = 2;
 
   const DARK_CUSTOMER_TYPES = [
