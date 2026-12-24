@@ -1132,11 +1132,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const tierSpan = (low, high) => D.TIERS[low].tag + '\u2060–\u2060' + D.TIERS[high].tag;
     let raidShown = '';
-    // The boss of the weekly event wears a tag, and its card has the key to the event (social.js opens it).
+    // The boss of the weekly event wears a tag, and its card has a ticket to the event (social.js opens it).
     function eventLine() {
       const E = global.RIFT_EVENTS, st = api.state(); if (!E) return '';
       const left = D.FLOORS.length - 1 - st.floor, ev = E.eventOf(E.weekOf(Date.now()));
-      return `<b>${_t('🌀 本周活动')}</b><span>${global.RIFT_HONORS.isOpen(st) ? ev.rule.name + ' · ' + E.leftText(ev) : _t`🔒 再扩建 ${left} 次开放`}</span>`;
+      const H = global.RIFT_HONORS, isOpen = H.isOpen(st), met = isOpen ? E.met(st) : [];
+      return `<span class="ticket-text"><small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.rule.name}</b>${isOpen ? '' : `<small>${_t`🔒 再扩建 ${left} 次开放`}</small>`}</span>`
+        + `<span class="ticket-side">${isOpen ? `<span class="ticket-medals">${E.GOALS.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${H.medal(g.id, 22)}</i>`).join('')}</span>` : ''}<em>${isOpen ? _t('进入') : _t('查看')}</em></span>`;
     }
     function paintRaid() {
       const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade), look = [boss.key, boss.grade, ...GRADES.map((_, g) => bossOpen(base, g)), eventLine()].join();

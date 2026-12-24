@@ -489,8 +489,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (view === 'board' || view === 'event') {
       if (view === 'board' && !ranks) meTabs(view);
       else { $('socialTitle').textContent = view === 'event' ? _t('🌀 本周活动') : RANKS[ranks][0]; $('socialTabs').innerHTML = ''; }
-      if (!H.isOpen(G.state)) $('socialBody').innerHTML = closedNote(view === 'board' ? _t('和好友、全部玩家比图鉴、名声、首领和人气。') : _t('每周一场特别规则的首领战，达标就有勋章。'));
-      else if (view === 'event') events.open();
+      if (view === 'event') events.open();
+      else if (!H.isOpen(G.state)) $('socialBody').innerHTML = closedNote(_t('和好友、全部玩家比图鉴、名声、首领和人气。'));
       else boards.open(ranks && RANKS[ranks][1], ranks === 'boss' && window.RIFT_ADVENTURE.BOSSES[G.state.adv?.raid || 0]?.key);
     }
   }
