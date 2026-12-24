@@ -524,8 +524,9 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .seat-bar { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
 .seat-bar > i { display: block; height: 100%; border-radius: 999px; transition: width 0.3s linear; }
 
-/* Cooking Lab */
-.lab-panel { display: flex; flex-direction: column; gap: 10px; }
+/* Cooking Lab: the page is as high as the window, so its keys never move. */
+#tabMenu[style*="display: block"]:has(> #labRoot:not([style*="none"])) { display: flex !important; flex-direction: column; }
+.lab-panel { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; }
 .lab-box {
   padding: 11px; border-radius: 14px; background: rgba(255,255,255,0.045); border: 1px solid var(--line);
 }
@@ -563,63 +564,105 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .heat-btn small { display: block; font-size: 12px; font-weight: 700; opacity: .8; }
 .heat-btn.serve { border-color: var(--green); background: linear-gradient(135deg, #72cf8255, #57d8dc33); }
 .heat-btn.back { border-color: var(--line); background: rgba(255,255,255,.07); }
-.lab-score { display: grid; gap: 7px; }
-.lab-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.lab-facts { color: var(--muted); }
-.lab-line { display: flex; align-items: center; gap: 8px; min-height: 34px; }
-.lab-line > .pill-btn { margin-left: auto; }
-.lab-line > b { white-space: nowrap; }
-.lab-steps { min-width: 0; font-size: 14px; color: var(--muted); }
-.lab-tip { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--muted); }
-/* The pot: how far each item is on its way to burning. Its edible range is a secret, so the bar has no marks. */
-.pot-row { display: grid; grid-template-columns: 1fr auto auto 34px; align-items: center; gap: 2px 8px; padding: 5px 0; }
-.pot-row.raw .pot-name { opacity: .75; }
-.pot-name { min-width: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
-.pot-char { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pot-state:not(:has(+ button)) { grid-column: 3 / 5; }
-.pot-state { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pot-state.near { color: var(--amber); } .pot-state.burnt { color: var(--rose); }
+.lab-line { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.lab-line > :last-child { margin-left: auto; }
+.lab-line > b { font-size: 16px; color: #ffe7b8; }
+.lab-tip { min-height: 19px; margin-top: 8px; font-size: 13px; line-height: 1.45; color: #cbdfd8; text-align: center; }
 .tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.pot-row > .tags { grid-column: 1 / -1; } .tags > span:not(:first-child) { margin-left: 6px; }
+.tags > span:not(:first-child) { margin-left: 5px; }
 .tag { padding: 0 5px; border: 1px solid var(--line); border-radius: 7px; font-style: normal; line-height: 1.45; color: var(--text); }
 .tag.yes { border-color: var(--green); background: #72cf8238; color: #c9f5d1; } .tag.flav { border-color: var(--amber); color: #ffe7bc; }
 .tag.bad { border-color: var(--rose); color: #ffb9c2; } .tag.fix { border-color: #57d8dc; color: #bff1f3; } .tag.gone { text-decoration: line-through; opacity: .6; }
-.spice-list { display: grid; gap: 4px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
-.spice-list > b { font-size: 13px; color: var(--amber); }
-.spice-chip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 30px; } .spice-chip .pot-state { margin-left: auto; }
-.pot-out { width: 34px; height: 30px; border: 0; border-radius: 8px; background: rgba(255,255,255,.08); color: var(--muted); font-size: 14px; cursor: pointer; }
-.pot-bar { grid-column: 1 / -1; position: relative; height: 10px; border-radius: 10px; background: linear-gradient(90deg, #57d8dc55, #72cf8255 35%, #f0a84b66 65%, #eb6f7f99 90%, #4a2025); }
-.pot-bar i { position: absolute; top: 0; bottom: 0; }
-.pot-bar .now, .pot-bar .ghost { top: -2px; bottom: -2px; width: 14px; margin-left: -7px; border-radius: 9px; background: #fff3de; box-shadow: 0 0 0 2px #201d25; }
-.pot-bar .ghost { background: transparent; border: 2px dashed #fff3de; box-shadow: none; opacity: .75; }
-.lab-add { width: 100%; min-height: 44px; margin-top: 6px; border: 1.5px dashed var(--green); border-radius: 12px; background: #72cf8218; color: var(--text); font-size: 15px; font-weight: 800; cursor: pointer; }
+.tag.secret { border-style: dashed; color: #d9b9ff; border-color: #a583c9; }
+/* A picture on a plate in the colour of its rarity. */
+.lab-pic { position: relative; flex: none; display: grid; place-items: center; width: 46px; height: 46px; border: 2px solid color-mix(in srgb, var(--fc) 75%, #201d25); border-radius: 10px; background: color-mix(in srgb, var(--fc) 26%, #1c181d); }
+.lab-pic > :first-child { margin: 0; font-size: 36px; vertical-align: middle; }
+.lab-pic em { position: absolute; right: -5px; bottom: -5px; min-width: 20px; padding: 0 4px; border-radius: 8px; background: #ffe7b8; color: #392315; font-size: 12px; line-height: 18px; font-style: normal; font-weight: 900; text-align: center; }
+/* The stove board, in the look of the menu board. */
+.lab-stove { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; padding: 10px; border: 3px solid #965d38; border-radius: 13px; background: linear-gradient(115deg, #28443c, #182f30); box-shadow: inset 0 0 0 2px #43291d, 0 3px #130f18; }
+.lab-stove::after { content: ""; position: absolute; inset: auto 2px 2px; height: 45%; border-radius: 0 0 9px 9px; background: radial-gradient(ellipse at 50% 115%, #ff9b3dbb, #e8562f66 45%, transparent 72%); opacity: 0; pointer-events: none; transition: opacity .25s; }
+.lab-stove.hot::after { opacity: 1; animation: stove-glow .7s ease-in-out infinite alternate; }
+.lab-stove > * { position: relative; z-index: 1; }
+@keyframes stove-glow { to { opacity: .65; } }
+@media (prefers-reduced-motion: reduce) { .lab-stove.hot::after { animation: none; } }
+.stove-head { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid #8a826466; }
+.stove-head > div { flex: 1; min-width: 0; } .stove-head small { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: #cbdfd8; }
+.stove-head .pill-btn { min-height: 40px; } .stove-head .pill-btn:disabled { opacity: .4; }
+.lab-steps { display: grid; grid-template-columns: repeat(8, minmax(0, 28px)); gap: 4px; }
+.lab-steps i { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid #54726999; border-radius: 7px; background: #13282688; color: #86a398; font-size: 12px; font-style: normal; font-weight: 800; }
+.lab-steps i.next { border-color: #ffc26c; color: #ffdc9c; } .lab-steps .kit { width: 100%; height: 100%; }
+.pot-empty { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 130px; color: #cbdfd8; font-size: 15px; } .pot-empty .kit { font-size: 92px; opacity: .8; }
+/* How far each item is on its way to burning. Its edible range is a secret, so the bar has no marks. */
+.pot-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 9px 0; border-bottom: 1px dashed #ffffff30; }
+.pot-row > .lab-pic { grid-row: 1 / 3; } .pot-row > .tags { grid-column: 1 / -1; }
+.pot-row .lab-pic > :first-child, .spice-chip .lab-pic > :first-child { filter: brightness(calc(1 - .72 * var(--char))) saturate(calc(1 - .5 * var(--char))); }
+.pot-line { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; min-width: 0; } .pot-line:not(:has(~ .pot-out)), .pot-heat { grid-column: 2 / -1; }
+.pot-name { min-width: 0; font-size: 15px; color: #ffefcc; overflow-wrap: anywhere; }
+.pot-state { margin-left: auto; padding: 1px 8px; border-radius: 7px; background: #13282699; color: #cbdfd8; font-size: 14px; white-space: nowrap; }
+.pot-state.near { background: #ffbd60; color: #392315; } .pot-state.burnt { background: #892f3c; color: #fff5f6; }
+.hot .pot-state { font-size: 17px; }
+.pot-heat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-left: 4px; }
+.pot-char { min-width: 54px; font-size: 12px; text-align: right; color: #cbdfd8; font-variant-numeric: tabular-nums; }
+.pot-bar { position: relative; height: 10px; border-radius: 10px; background: linear-gradient(90deg, #57d8dc88, #72cf8299 35%, #f0a84bbb 65%, #eb6f7fcc 90%, #5a1f28); }
+.pot-bar i { position: absolute; top: -3px; bottom: -3px; width: 14px; margin-left: -7px; border-radius: 9px; }
+.pot-bar .now { background: #fff3de; box-shadow: 0 0 0 2px #182f30; }
+.pot-bar .ghost { border: 2px dashed #fff3de; opacity: .75; }
+.pot-out { width: 36px; height: 36px; border: 0; border-radius: 9px; background: #13282699; color: #ffefcc; font-size: 14px; cursor: pointer; }
+.spice-list { display: grid; }
+.spice-chip { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #ffffff30; } .spice-chip > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; }
+.spice-chip .lab-pic { width: 36px; height: 36px; margin: 0 5px; } .spice-chip .lab-pic > :first-child { font-size: 28px; } .spice-chip .pot-name { font-size: 14px; }
+.lab-tools { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 7px; }
+.lab-add { display: grid; align-content: center; justify-items: center; min-height: 56px; padding: 2px; border: 1.5px dashed #97ebbd; border-radius: 12px; background: #28443c; color: #e6ffef; font-size: 13px; font-weight: 800; line-height: 1.2; cursor: pointer; } .lab-add b { font-size: 22px; line-height: 1; }
 .lab-add:disabled, .lab-method:disabled { opacity: .45; }
 /* Keys of the current step stay at the bottom edge of the window. */
-.lab-dock { position: sticky; bottom: 0; z-index: 5; display: grid; gap: 7px; padding: 8px 0 4px; background: #201d25; box-shadow: 0 -5px 6px -4px #0009; }
-.lab-method { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 9px; width: 100%; min-height: 46px; padding: 5px 11px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.07); color: var(--text); font-size: 15px; cursor: pointer; }
-.lab-method > span { grid-row: 1 / 3; font-size: 22px; } .lab-method small { grid-column: 2; font-size: 12px; color: var(--muted); }
-.lab-method em { grid-column: 3; grid-row: 1 / 3; font-style: normal; font-size: 13px; font-weight: 800; color: var(--amber); }
+.lab-dock { position: sticky; bottom: 0; z-index: 5; display: grid; gap: 7px; margin-top: auto; padding: 8px 0 4px; background: #201d25; box-shadow: 0 -5px 6px -4px #0009; }
+.lab-method { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 5px 12px 5px 8px; text-align: left; border: 1px solid #7a5a45; border-radius: 12px; background: #302932; color: #ffefcc; font-size: 16px; cursor: pointer; }
+.lab-method > :is(.kit, .kit-sign) { font-size: 42px; } .lab-method small { display: block; margin-top: 2px; font-size: 12px; color: #dfc8b2; }
+.lab-method em { font-style: normal; font-size: 13px; font-weight: 800; color: #ffc26c; }
 .lab-target { display: flex; align-items: center; gap: 10px; }
-.lab-target input { flex: 1; min-width: 0; height: 32px; } .lab-target b { min-width: 46px; text-align: right; color: var(--amber); font-variant-numeric: tabular-nums; }
+.lab-target input { flex: 1; min-width: 0; height: 32px; accent-color: #ffbd60; } .lab-target b { min-width: 46px; text-align: right; color: var(--amber); font-variant-numeric: tabular-nums; }
 .lab-keys { display: grid; grid-template-columns: 1.7fr 1fr; gap: 8px; }
 .lab-keys:has(.back) { grid-template-columns: 1fr 1.7fr; }
-.lab-keys .heat-btn { padding: 12px 6px; font-size: 15px; }
+.lab-keys .heat-btn { min-height: 50px; padding: 6px; font-size: 16px; }
+#app .heat-btn.fire:enabled { background: #ffbd60; color: #392315; border: 1px solid #ffda99; box-shadow: inset 0 -3px #ce7e31; }
+#app .heat-btn.running:enabled { background: #e8562f; color: #fff; border-color: #ffb199; box-shadow: inset 0 -3px #a53519; font-size: 19px; }
+#app .heat-btn.serve:enabled { background: #235c66; color: #f4fffe; border: 1px solid #6ca6aa; box-shadow: inset 0 -3px #183c41; }
+#app .heat-btn.back { background: #413943; color: #fff1db; border: 1px solid #837482; }
+#app .lab-dock .heat-btn:disabled { background: #48424a; color: #d9d1ce; border: 1px solid #655d61; box-shadow: none; opacity: .75; }
+/* Picking food */
 .lab-pool, .lab-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.lab-ways { grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
-.pick-card { display: flex; border: 1px solid var(--line); border-left: 4px solid var(--fc); border-radius: 10px; background: rgba(255,255,255,.05); overflow: hidden; }
-.pick-card.on { border-color: var(--amber); background: rgba(240,168,75,.2); }
-.pick-add { flex: 1; min-width: 0; display: grid; align-content: start; gap: 2px; min-height: 62px; padding: 7px 8px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
-.pick-add b { font-size: 14px; overflow-wrap: anywhere; } .pick-add small, .pick-add em { font-size: 12px; font-style: normal; color: var(--muted); }
-.pick-less { width: 46px; border: 0; border-left: 1px solid var(--line); background: rgba(240,168,75,.2); color: #ffe7bc; font-size: 15px; font-weight: 900; cursor: pointer; }
-.way-card { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 1px 8px; align-items: center; min-height: 52px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.05); color: var(--text); text-align: left; cursor: pointer; }
-.way-card.on { border-color: var(--amber); background: rgba(240,168,75,.2); }
-.way-card > span { grid-row: 1 / span 2; font-size: 22px; } .way-card b { font-size: 15px; }
-.way-card small { grid-column: 2; font-size: 12px; color: var(--muted); } .way-card .lack { color: #ffd392; }
+.pick-card, .way-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 6px 9px; height: 100%; padding: 8px; border: 1px solid #564448; border-radius: 12px; background: #302a32; color: #ffefcc; font: inherit; text-align: left; cursor: pointer; }
+.pick-card b, .way-card b { display: block; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; } .pick-card > span > em { font-size: 12px; font-style: normal; color: #dfc8b2; font-variant-numeric: tabular-nums; }
+.pick-card > .tags, .way-card > .tags, .way-card > small { grid-column: 1 / -1; }
+.pick-card.on, .way-card.on { border-color: #ffc26c; background: #463428; box-shadow: inset 0 0 0 1px #ffc26c; }
+.pick-n { position: absolute; top: -4px; left: 0; min-width: 24px; padding: 0 6px; border-radius: 12px; background: #ffbd60; color: #392315; font-size: 14px; line-height: 24px; font-style: normal; font-weight: 900; text-align: center; }
+.lab-tray { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 6px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; } .lab-tray > span { margin: auto; font-size: 13px; color: var(--muted); }
+.lab-tray > * { flex: none; } .lab-tray button { position: relative; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; } .lab-tray .lab-pic { width: 42px; height: 42px; } .lab-tray .lab-pic > :first-child { font-size: 32px; }
+.lab-tray button::after { content: "−"; position: absolute; top: -4px; left: -5px; width: 17px; border-radius: 50%; background: #892f3c; color: #fff; font-size: 14px; line-height: 17px; font-weight: 900; text-align: center; }
+/* Techniques */
+.way-card > :is(.kit, .kit-sign) { font-size: 42px; } .way-card small { font-size: 12px; line-height: 1.4; color: #dfc8b2; } .way-card .lack { color: #ffc58a; }
+/* The dish on its card: naming it, and what came of it */
+.lab-card { padding: 14px; border: 2px solid #73422c; border-radius: 13px; background: #ffebc1; color: #482b23; box-shadow: inset 0 0 0 3px #ffd88e; }
+.lab-card .card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; margin: 12px 0 6px; font-size: 14px; font-weight: 900; color: #873d20; } .card-head small { font-size: 13px; font-weight: 700; color: #614332; }
+.lab-card .lab-input { background: #fff7e5; color: #47241b; border: 2px solid #c99658; font-size: 16px; font-weight: 700; } .lab-card .lab-input::placeholder { color: #8a6a55; }
+.lab-foods { display: flex; flex-wrap: wrap; gap: 9px 10px; }
+.lab-foods.named { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); } .lab-foods.named > div { display: grid; align-content: start; justify-items: center; gap: 5px; min-width: 0; font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; } .lab-foods.named small { font-size: 12px; }
+.vessel-now { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 7px 10px; border-radius: 9px; background: #f6d79c; font-size: 14px; } .vessel-now small { font-size: 13px; font-weight: 700; } .vessel-now.bad small { color: #a3261d; }
+.vessel-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 7px; margin-top: 8px; }
+.vessel-pool button { display: grid; place-items: center; height: 54px; padding: 0; border: 2px solid #d6ab6d; border-radius: 10px; background: #fff7e5; font-size: 26px; cursor: pointer; } .vessel-pool .item-art { margin: 0; font-size: 40px; }
+.vessel-pool .dry .item-art { opacity: .4; } .vessel-pool button.on { border-color: #226344; background: #cfe8c6; box-shadow: 0 0 0 2px #226344; }
+.done-name { display: flow-root; } .done-name > small { display: block; font-size: 13px; font-weight: 800; color: #226344; } .done-name > b { font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+.done-plate { display: grid; justify-items: center; gap: 6px; margin: 10px 0; padding: 12px; border-radius: 11px; background: radial-gradient(circle at 50% 40%, #fff7e5, #f2c97f); text-align: center; font-size: 15px; font-weight: 800; } .done-plate .item-art { margin: 0; font-size: 104px; } .done-plate > div { display: grid; justify-items: center; } .done-plate i { display: flex; margin-top: -40px; } .done-plate i .item-art { margin: 0 -3px; font-size: 50px; filter: drop-shadow(0 0 1px #fff7e5) drop-shadow(0 2px 2px #482b2388); }
+.done-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .done-facts > div { padding: 7px 2px; border-radius: 9px; background: #f6d79c; text-align: center; } .done-facts b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; } .done-facts small { display: block; font-size: 12px; font-weight: 700; line-height: 1.25; }
+.done-facts .good b { color: #226344; } .done-facts .bad b { color: #a3261d; } .done-facts .secret b { color: #6d3aa0; }
+.done-ways { display: flex; flex-wrap: wrap; gap: 6px; } .done-ways span:not(.kit) { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 4px; border-radius: 9px; background: #f6d79c; font-size: 13px; font-weight: 700; } .done-ways .kit { font-size: 28px; }
+.done-lack { margin-top: 12px; padding: 8px 10px; border-radius: 9px; background: #34282a; color: #ffd392; font-size: 13px; line-height: 1.45; }
+@media (max-width: 360px) { .pick-card, .way-card { column-gap: 7px; } .pick-card .lab-pic { width: 38px; height: 38px; } .pick-card .lab-pic > :first-child { font-size: 30px; } .pick-card b, .way-card b { font-size: 13px; } .way-card > .kit { font-size: 36px; } }
 @media (max-height: 700px) {
-  .lab-method { min-height: 40px; } .lab-method small { display: none; } .lab-method > span { font-size: 18px; }
-  .lab-dock { gap: 5px; } .lab-keys .heat-btn { padding-block: 9px; } .lab-target input { height: 26px; }
+  .lab-method, .lab-add { min-height: 46px; } .lab-method > :is(.kit, .kit-sign) { font-size: 34px; }
+  .lab-dock { gap: 5px; } .lab-keys .heat-btn { min-height: 44px; } .lab-target input { height: 26px; } .pot-empty .kit { font-size: 64px; }
 }
-.lab-rows { display: grid; gap: 4px; font-size: 14px; line-height: 1.5; }
+@media (max-height: 600px) { .lab-method small { display: none; } }
 
 .lab-input {
   width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line);
