@@ -1898,17 +1898,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     capTargetDeg = at(gap + hop, own);                                     // the colour goes by where it lands
     rollArcZone();
-    if (leap) { capTargetDeg = at(gap, own); activeTarget.leap = { from: capTargetDeg, by: hop * capDir, wait: Math.max(0, gap - leapEdge(boss)), t: 0 }; }
+    if (leap) { capTargetDeg = at(gap, own); activeTarget.leap = { from: capTargetDeg, by: hop * capDir, wait: Math.max(0, gap - leapEdge(boss, gap)), t: 0 }; }
   }
   // The arc of the beast leaps within 10% of a turn of the approaching edge (a little sooner where the pointer is fast, so that the time stays the same), away from the pointer or towards it, near to far degrees.
   // It glides to its new place in `time` seconds.
   const LEAP = { edge: 360 * .10, even: 2.2, near: 42, far: 64, time: .24, react: .42 };
-  const leapEdge = boss => LEAP.edge * Math.max(1, boss.speed / LEAP.even);      // even: the pointer speed up to which 10% holds
+  // even: the pointer speed up to which 10% holds. early: at easy and normal it leaps sooner, when this share of the pointer's way is left.
+  const leapEdge = (boss, gap) => boss.early ? gap * boss.early : LEAP.edge * Math.max(1, boss.speed / LEAP.even);
   // How far it may come towards the pointer. The player keeps `react` seconds until the pointer has left the arc, at the highest speed of this phase.
   // Where the pointer is too fast for that, it comes so little that a press aimed at the old middle still hits.
   function leapBack(boss, gap, own) {
     const b = activeTarget.battle, top = boss.speed * bossPace(boss, b) * (1 + boss.tide) * Math.max(1, b.speed()) * 115;
-    return Math.min(between(LEAP.near, LEAP.far), Math.max(own * .35, Math.min(gap, leapEdge(boss)) + own - top * LEAP.react));
+    return Math.min(between(LEAP.near, LEAP.far), Math.max(own * .35, Math.min(gap, leapEdge(boss, gap)) + own - top * LEAP.react));
   }
   // turn: degrees the pointer went on in this frame.
   function moveArcs(target, dt, turn) {

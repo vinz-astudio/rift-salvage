@@ -413,11 +413,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         { hp: 88000, par: 110, speed: 2.5, arc: 58, twin: 1, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
     // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps
-    // away or towards the pointer when that comes near (LEAP in app.js). pierce: a shield does not stop the answer.
+    // away or towards the pointer when that comes near (LEAP in app.js), early: at which share of its way, for the easier grades. pierce: a shield does not stop the answer.
     { key: 'boss4', name: _t('獠牙兽王'), icon: ['bosses', 2], cat: 'meat', kind: _t('肉类'), color: '#ff7a6b', play: 'counter', trait: _t('敏捷凶猛'),
       how: _t('动作最快，指针快到时，目标有时会突然滑开，或迎面滑来。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
-      grades: [{ hp: 3400, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.15, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.4, arc: 67, feed: .03, hop: .39, pierce: true },
+      grades: [{ hp: 3400, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15, early: .4 }, { hp: 20000, par: 80, speed: 2.15, arc: 68, feed: .025, hop: .25, early: .4 }, { hp: 35000, par: 100, speed: 2.4, arc: 67, feed: .03, hop: .39, pierce: true },
         { hp: 80000, par: 105, speed: 2.65, arc: 66, feed: .025, hop: .39, pierce: true }],
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
     // Colour: the arc has the colour of one key and turns up anywhere on the ring. The wrong key poisons: life drains slowly, past the shield.

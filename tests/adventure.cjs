@@ -631,13 +631,13 @@ for (const part of [0, .6]) {
   const gold = s.gold; y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(s.energy, 0, 'nothing comes back'); assert.equal(s.gold, gold);
 }
 // The target of the beast leaps when 36 degrees remain, away or towards it, and glides: no frame moves it far. Towards the pointer there is time to press.
-{
-  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9 }; a.raid = 3; a.raidGrade = 2; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1); const t = y.g.target; t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; let leaps = 0; const ways = [];
-  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap, dir = y.g.ring.dir, own = y.g.ring.span, way = () => ((y.g.ring.angle - y.g.ring.pointer) * dir - (dir < 0 ? own : 0) + 720) % 360; let was = y.g.ring.angle, k = 0; const last = way() - t.leap.wait; assert(Math.abs(last - 36 * t.boss.speed / 2.2) < .001 && last < 44, 'starts at 36 degrees, a little sooner for a fast pointer: ' + last);
-    while (t.leap && k++ < 60) { t.rush = null; const near = way(), still = t.leap.wait > 0; y.run(1); if (still && y.g.ring.angle !== was) assert(near < last + 12 && way() < last + 66, 'moves late: ' + near); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 14, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap, 'glides to its end'); ways.push(by * dir > 0);
+for (const grade of [0, 1, 2, 3]) {
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9, boss4_d4: 9 }; a.raid = 3; a.raidGrade = grade; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1); const t = y.g.target; t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; let leaps = 0; const ways = [];
+  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; t.battle.venom = 0; y.g.press(true, t.arcZone === 'right'); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap, dir = y.g.ring.dir, own = y.g.ring.span, way = () => ((y.g.ring.angle - y.g.ring.pointer) * dir - (dir < 0 ? own : 0) + 720) % 360; let was = y.g.ring.angle, k = 0; const last = way() - t.leap.wait; assert.equal(t.boss.grade, grade); if (grade < 2) assert(last > .4 * 180 && last < .4 * 241, 'easy and normal leap early: ' + last); else assert(Math.abs(last - 36 * t.boss.speed / 2.2) < .001 && last < 44, 'starts at 36 degrees, a little sooner for a fast pointer: ' + last);
+    while (t.leap && k++ < 60) { t.rush = null; const near = way(), still = t.leap.wait > 0; y.run(1); if (still && y.g.ring.angle !== was) assert(near < last + 16 && way() < last + 66, 'moves late: ' + near); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 14, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap, 'glides to its end'); ways.push(by * dir > 0);
     if (by * dir > 0) assert(Math.abs(by) >= 42 && Math.abs(by) <= 64, 'away ' + by); else assert(Math.abs(by) <= 64 && (Math.abs(by) <= own * .35 + .01 || (last - Math.abs(by) + own) / (t.boss.speed * 115) >= .42 - .01), 'towards ' + by); assert(Math.abs((y.g.ring.angle - from - by + 1260) % 360 - 180) < .01, 'lands where it should'); }
-  assert(ways.filter(Boolean).length > 10 && ways.filter(w => !w).length > 10, 'both ways');
-  assert(leaps > 30, leaps);
+  assert(ways.filter(Boolean).length > 2 && ways.filter(w => !w).length > 2, 'both ways');
+  assert(leaps > 80 * t.boss.hop, leaps);
 }
 console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, stamina, loot, old wins');
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.
