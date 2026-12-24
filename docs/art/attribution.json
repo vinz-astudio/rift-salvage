@@ -22,6 +22,8 @@
     { "file": "advcamp.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advprops.png", "cols": 4, "rows": 3, "cell": 120, "key": "magenta" },
     { "file": "pack.webp", "size": [2112, 2112], "source": "OpenAI image generation (Codex), v13.41 and v13.43" },
+    { "file": "plating-food.webp", "size": [2048, 3576], "source": "OpenAI image generation (Codex) and Google Gemini image generation, 2026-12-25" },
+    { "file": "plating-vessels.webp", "size": [2048, 1734], "source": "OpenAI image generation (Codex) and Google Gemini image generation, 2026-12-25" },
     { "file": "kit.webp", "cols": 8, "rows": 10, "cell": 112, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "icons.png", "cols": 4, "rows": 4, "cell": 96, "key": "magenta" },
     { "file": "furn-back.webp", "cols": 4, "rows": 3, "cell": 240, "key": "magenta" },

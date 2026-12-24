@@ -26,6 +26,6 @@ export async function open({ out, lang = 'en', width = 390, height = 844, url = 
   await s('Page.navigate', { url }); await sleep(2500);
   const shot = async (name, clip) => { const r = await s('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }); const f = out + '/' + lang + '-' + name + '.png'; fs.writeFileSync(f, Buffer.from(r.data, 'base64')); return f; };
   const click = async (sel, ms = 900) => { await js(`(document.getElementById(${JSON.stringify(sel)}) || document.querySelector(${JSON.stringify(sel)}))?.click()`); await sleep(ms); };
-  const enter = async () => { await click('btnEnterGame', 2500); await click('closeBossLook', 500); };
+  const enter = async () => { await click('btnEnterGame', 2500); await click('closeBossLook', 500); await sleep(800); for (const k of ['guideGo', 'guideSkip', 'guideSkip']) await click(k, 900); };   // the opening card, then 'no guide' pressed twice
   return { s, js, shot, click, enter, logs, on: f => handlers.push(f), close: () => { try { ws.close(); } catch {} chrome.kill(); } };
 }
