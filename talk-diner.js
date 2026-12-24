@@ -1,0 +1,749 @@
+// What people say about the diner, about anything at all, and to each other. One line each: Chinese | English.
+// Words in {braces} are filled in by talk.js, which also knows when each block fits.
+(function (g) {
+  const DINER = {
+    // ---- What the speaker is doing right now ----
+    pass: `
+这家店闻起来，比我住的地方看起来还好。 | This place smells better than my place looks.
+我不饿。……我的肚子说我在撒谎。 | I'm not hungry. ... My stomach says I'm lying.
+我只是路过。每天路过三次而已。 | I'm just passing by. Three times a day.
+等发了工钱，第一件事就是来这里坐下。 | First thing I'm doing on payday is sitting down in there.
+刚在前面那条街就闻到了，一路跟着味道走过来的。 | I caught the smell a street away and followed it here.
+老板，今天门口的风都是香的。 | Boss, even the wind outside your door smells good today.
+昨天有人从这里出来，一边走一边笑，我就记住这家了。 | Yesterday somebody walked out of here smiling to themselves. I remembered the place.
+我减肥，别招呼我。……你怎么不多招呼两句？ | I'm on a diet, don't tempt me. ... Why aren't you tempting me?
+从窗外看里面的人吃饭，像看一部很好的电影。 | Watching people eat through that window is like watching a very good film.
+我朋友说在这里吃过一顿，回去给锅子道了歉。 | My friend ate here once, went home and apologised to his own pots.
+不进去了，我鞋上都是沙，怕弄脏你的地。 | I won't come in. My shoes are full of sand and your floor looks clean.
+这条街从前可没这么热闹，都是开了这家店以后的事。 | This street was never this lively before the diner opened.
+我赶时间！真的赶时间！……还有位子吗？ | I'm in a hurry! A real hurry! ... Is there a table?
+里头那位吃得真慢，换我三口就没了。 | That one inside eats so slowly. I'd be done in three bites.
+老板，你认得我吗？我是上次在门口犹豫了二十分钟的那个。 | Remember me, boss? I'm the one who stood at your door for twenty minutes making up my mind.
+听说进去的人出来都会多系松一格皮带。 | I hear everyone who goes in comes out one belt hole looser.
+我在跟自己打赌：能不能走过这家店不停下。好，输了。 | I bet myself I could walk past this place without stopping. Well. I lost.
+门口这块地砖被踩得最亮，你说为什么？ | This paving stone is the shiniest on the street. Guess why.
+`,
+    queue: `
+排队的时候我最会思考了，已经想通两件人生大事。 | I do my best thinking in queues. I've settled two of life's big questions already.
+没事，好饭不怕等。我怕。但是饭不怕。 | Good food is worth waiting for. That's what I keep telling my knees.
+前面那位别磨蹭啦，我看见你偷偷回头闻了。 | Come on, you in front. I saw you lean in for a sniff.
+我是第一次排队排得这么开心。先别问我第几分钟。 | I've never enjoyed a queue so much. Ask me again in five minutes.
+排在我后面的人很多，我突然觉得自己很成功。 | There are people queueing behind me. I suddenly feel very successful.
+站着也能消化一下上一顿。 | Standing here helps me digest the last meal.
+要是现在走，前面的时间就白等了。这就是人生。 | If I leave now, all that waiting was for nothing. Story of my life.
+老板，能不能先发个勺子？我想有点参与感。 | Boss, could I have a spoon while I wait? I'd like to feel involved.
+我数过了，从这里到门口是十一步，我可以走得很快。 | I've counted. Eleven steps from here to the door. I can do them very fast.
+有没有人想听笑话？没有？那我讲了。 | Would anyone like to hear a joke? No? Here it comes.
+你们慢慢吃！……我是客气，请快一点。 | Take your time in there! ... I'm being polite. Please hurry.
+我替朋友占位子，朋友也叫我，所以是两份。 | I'm holding a place for a friend. The friend is also me. So that's two portions.
+`,
+    inside: `
+都没位子啦？我站着也行，靠墙吃我很有经验。 | No tables? I can stand. I'm experienced at eating against a wall.
+我就站在这里，不挡路，只是眼神比较热烈。 | I'll just stand here. I'm not in the way. I'm only staring a bit.
+那位大哥盘子空了，还在舔勺子，这算不算占座？ | That fellow's plate is empty and he's still licking the spoon. Does that count as using the table?
+我刚刚差一步就坐到了，就差一步！ | I was one step away from that table. One step!
+再等一会儿，我就要爱上这根柱子了。 | Any longer and I'll fall in love with this wall.
+老板，加张桌子吧，我可以自己搬。 | Boss, add a table. I'll carry it in myself.
+肚子在唱歌，已经唱到第三段了。 | My stomach's singing. We're on the third verse.
+看别人吃饭，是最残酷的一种等待。 | Watching other people eat is the cruellest kind of waiting.
+有人要走了吗？没有？我只是问问。再问一次。 | Is anyone leaving? No? Just asking. Asking again.
+腿好酸。心也酸。只有嘴巴在流口水。 | My legs ache. My heart aches. Only my mouth is having fun.
+`,
+    think: `
+让我想想……不要催我，这是今天最重要的决定。 | Let me think... Don't rush me. This is today's most important decision.
+都想吃。能不能每样来一口？ | I want everything. Can I have one bite of each?
+隔壁桌点的是什么？我要一样的。不，再想想。 | What's that table having? I'll take the same. No, wait.
+我每次都说要试新的，每次都点一样的。 | Every time I say I'll try something new. Every time I order the same.
+菜单不长，可是我的饥饿很长。 | The menu's short, but my hunger is long.
+老板，如果是你，你会点哪个？……你犹豫了。 | Boss, what would you order? ... You hesitated.
+我闭上眼睛指一个，指到的是盐罐。再来。 | I closed my eyes and pointed. I got the salt shaker. Going again.
+嗯，今天的心情适合喝点热的。 | Hmm. Today's mood calls for something hot.
+点菜跟写信一样，第一句最难。 | Ordering is like writing a letter. The first line is the hardest.
+等等，我在跟胃开会，它要求表决。 | One moment, I'm in a meeting with my stomach. It wants a vote.
+我不挑，好吃就行。这算不算很挑？ | I'm not fussy, as long as it's good. Is that fussy?
+坐下的感觉真好，光是坐下，就值一半了。 | It's so good to sit down. That alone is worth half the price.
+`,
+    cook: `
+我点的「{dish}」，听名字就很会照顾人。 | I ordered the “{dish}”. Sounds like a dish that takes care of you.
+「{dish}」……光是念出来就饿了。「{dish}」。 | “{dish}”... I get hungry just saying it. “{dish}”.
+锅里那个声音，是不是我的「{dish}」？ | That sizzling, is that my “{dish}”?
+不急，慢慢煮，我可以先吃空气，空气也很香。 | No rush. I'll have some of the air first. The air's delicious too.
+我把勺子擦了三遍，它已经准备好了，我也是。 | I've polished my spoon three times. It's ready. So am I.
+等菜的时候时间会变长，这是科学。 | Time stretches while you wait for food. That's science.
+你听，厨房在唱歌，我点的那首应该快到了。 | Listen, the kitchen's singing. I think my song's up next.
+上次我等一碗汤等到睡着，醒来汤在，被子也在。好店。 | I once fell asleep waiting for soup. Woke up to soup and a blanket. Good place, that was.
+老板，偷偷告诉我，还有几分钟？我不会生气，我只是会叹气。 | Boss, just between us, how long? I won't get angry. I'll only sigh.
+桌子我已经擦好了，餐巾也折成了一只鸟，请看。 | I've wiped the table and folded my napkin into a bird. Look.
+为了「{dish}」，我今天早饭都没吃。好吧，只吃了一点。 | I skipped breakfast for the “{dish}”. All right, I had a small one.
+我旁边这桌的味道一直飘过来，这是一种攻击。 | The smell from the next table keeps drifting over. This is an attack.
+`,
+    late: `
+老板……我的「{dish}」是不是去旅行了？ | Boss... has my “{dish}” gone travelling?
+我已经开始跟盐罐聊天了，它人不错。 | I've started talking to the salt shaker. Nice fellow.
+等到现在，我都快成这里的装潢了。 | I've waited so long I'm part of the decor.
+再不来，我就要把菜单吃了。菜单是铁的，我也吃。 | If it doesn't come soon I'll eat the menu. It's made of tin. I'll manage.
+我进来的时候胡子还没这么长。 | My beard wasn't this long when I came in.
+我没有生气。这是我的眉毛自己在动。 | I'm not angry. My eyebrows are doing this by themselves.
+是不是应该先去种菜，我现在去种还来得及吗？ | Are they still growing the vegetables? Should I go and help?
+下次我带个枕头来。 | Next time I'm bringing a pillow.
+`,
+    eat: `
+唔嗯嗯……（嘴里都是，等我一下） | Mmmf mm... (Mouth full. One second.)
+别跟我说话，我正在跟这一口道别。 | Don't talk to me. I'm saying goodbye to this bite.
+这汤有点像小时候，不是味道，是温度。 | This reminds me of being little. Not the taste. The warmth.
+我决定了，最后一口要留到最后。 | I've decided to save the last bite for last.
+碗底有字吗？让我把它吃完看看。 | Is there something written at the bottom of the bowl? Let me finish and find out.
+吃着吃着，就忘了外面是末日。 | Halfway through I forgot the world had ended.
+我吃饭不说话的。除了这句。还有这句。 | I never talk while I eat. Except for that. And this.
+老板，「{dish}」是谁想出来的？我想跟他握手。 | Boss, who came up with the “{dish}”? I'd like to shake their hand.
+一口给身体，一口给灵魂，再一口……给嘴巴。 | One bite for the body, one for the soul, and one more... just because.
+慢慢吃，慢慢吃。我在跟自己说。 | Slowly, slowly. I'm talking to myself.
+`,
+    love: `
+「{dish}」！老板，请让我先静静地感动十秒。 | The “{dish}”! Boss, give me ten seconds to be quietly moved.
+好吃到我的耳朵动了。你看，动了。 | It's so good my ears are wiggling. Look. They wiggled.
+我想把这一碗介绍给我所有的亲戚，包括不熟的。 | I want to introduce this bowl to all my relatives, even the distant ones.
+这个味道，我可以走三天的路来吃，走四天也行。 | I'd walk three days for this. Four, if I had to.
+刚刚那一口，我看见了大海，我明明没看过大海。 | That last bite, I saw the sea. I've never even seen the sea.
+厨师在哪？我要给他写一封很长的信，错字很多的那种。 | Where's the cook? I'm going to write them a long letter, full of spelling mistakes.
+我宣布，今天是好日子，从这一口开始算。 | I declare today a good day, starting from this bite.
+太好吃了，气死我了，我以前吃的都是什么？ | It's so good I'm angry. What have I been eating all my life?
+碗给我留着，我还没舔完。 | Leave the bowl. I'm not done licking it.
+眼睛有点热，不是哭，是汤的蒸汽。 | My eyes are a bit warm. I'm not crying. It's the steam.
+`,
+    bad: `
+嗯……很有想法。真的，很有想法。 | Hmm... it's got ideas. It really does have ideas.
+「{dish}」……它是不是在跟我赌气？ | This “{dish}”... is it cross with me?
+我尝到了努力。也尝到了一点锅底。 | I can taste the effort. I can also taste some of the pan.
+没关系，我的舌头已经学会了原谅。 | It's all right. My tongue has learned to forgive.
+老板，厨师今天是不是心情不好？我懂的。 | Boss, is the cook having a bad day? I understand.
+可以吃。这三个字，我说得很用力。 | It's edible. It took me some effort to say that.
+如果多练几次，它会是一道好菜。现在它是一道菜。 | With practice this will be a good dish. Right now it's a dish.
+我把它推到左边，又推到右边，它还是在那里。 | I've pushed it to the left. I've pushed it to the right. It's still there.
+`,
+    pay: `
+「{dish}」，{price} 金币。让我数数，一枚，两枚，这枚有点弯。 | “{dish}”, {price} gold. Let me count. One, two, this one's a bit bent.
+钱包轻了，人也轻了，只有肚子重了。 | Lighter wallet, lighter heart, heavier stomach.
+不用找……哦，刚好啊。那没事了。 | Keep the chan... oh, that's the exact amount. Never mind.
+记得算我的账，不要算我旁边打呼那位的。 | Just my bill, please. Not the one for the fellow snoring next to me.
+可以用故事付账吗？不行？那还是金币吧。 | Can I pay with a story? No? Gold it is, then.
+付钱的时候我一般会心痛，今天没有，奇怪。 | Paying usually hurts. Today it didn't. Strange.
+我在口袋里找到三颗纽扣、半块糖，还有够付账的钱，太好了。 | In my pocket: three buttons, half a sweet, and just enough for the bill. Phew.
+这是我最后几枚金币，花在这里，不可惜。 | These are my last coins. Spending them here is no waste.
+`,
+    leave: `
+走了走了，再不走我就要点第二份了。 | I'm off, I'm off. If I stay I'll order seconds.
+吃饱了，世界看起来都圆了一点。 | I'm full. The whole world looks a little rounder.
+下次我带我妈来，她不相信我说的。 | I'm bringing my mother next time. She doesn't believe me.
+外面的沙子还是一样，可是我不一样了。 | The sand out here is the same. I'm not.
+走慢一点，让它在肚子里多待一会儿。 | I'll walk slowly. Let it settle in.
+明天见。明天我是说……晚上。 | See you tomorrow. By tomorrow I mean... tonight.
+我把椅子推回去了，我妈教的。 | I pushed my chair back in. Mum raised me right.
+啊，忘了拿帽子。……哦，在头上。 | Ah, I forgot my hat. ... Oh. It's on my head.
+`,
+    angry: `
+哼。我走了。不要拦我。……怎么没人拦我？ | Hmph. I'm leaving. Don't try to stop me. ... Why is nobody stopping me?
+我要写一封很凶的信，等我找到笔。 | I'm going to write a very stern letter. As soon as I find a pen.
+肚子空着来，肚子空着走，只有脾气是满的。 | Came with an empty stomach, leaving with an empty stomach. Only my temper is full.
+下次再来，我会……还是会来的，可恶。 | Next time I come back I'll... I will come back. Damn it.
+别理我，我去踢一会儿石头。 | Leave me alone. I'm going to go and kick a stone.
+今天的星座说会失望，还真准。 | My horoscope said I'd be disappointed. It was spot on.
+`,
+    dark: `
+我不要「好吃」，我要「难忘」。 | I don't want “tasty”. I want “unforgettable”.
+请把火开大一点，再大一点，对，让它明白自己是谁。 | Turn up the heat. More. Yes. Let it find out what it really is.
+可惜，这里太干净了。不过，锅底有潜力。 | Pity, it's so clean in here. The bottom of that pot has potential, though.
+毒？朋友，那叫层次。 | Poison? My friend, we call that depth.
+我闻到了一丝危险。……哦，是隔壁桌的袜子。 | I smell danger. ... Oh. It's the socks at the next table.
+给我最黑的那一道。黑到看不见盘子的那种。 | Give me your darkest dish. So dark I can't see the plate.
+我的舌头去过地狱，那里的服务也不错。 | My tongue has been to hell. The service was quite good.
+苔藓、焦糖、一点点绝望，完美的平衡。 | Moss, caramel, a hint of despair. Perfect balance.
+`,
+    // ---- The diner as it is now ----
+    open: `
+{title}？名字很大，不过香味撑得起来。 | {title}? Big words. But the smell can back them up.
+菜单上那道「{dish}」，我昨晚做梦都梦到了。 | That “{dish}” on the menu, I dreamed about it last night.
+「{dish}」卖 {price} 金币？我算算……少买一双袜子就行。 | {price} gold for the “{dish}”? Let me see... I can live without new socks.
+有人跟我说，来这里一定要点「{dish}」，说完他就走了，像个高人。 | Someone told me: “Order the {dish}.” Then he walked off, like a wise man in a story.
+我跟朋友吵了一架，就为了「{dish}」该先喝汤还是先吃料。 | I fell out with a friend over the “{dish}”. Which part do you eat first?
+我给我的狗取名叫「{dish}」，它很满意。 | I named my dog “{dish}”. He's very pleased.
+隔壁镇有人学做「{dish}」，听说把屋顶学没了。 | Someone in the next town tried to copy the “{dish}”. I hear they no longer have a roof.
+如果只能再吃一道菜，我选「{dish}」。如果能吃两道，我选两份。 | If I could eat only one more dish, I'd pick the “{dish}”. If two, I'd have it twice.
+「{dish}」这名字是谁取的？听起来像一首歌。 | Who named the “{dish}”? It sounds like a song.
+我把「{dish}」写进遗嘱了，写的是：先让我吃完。 | I put the “{dish}” in my will. It says: let me finish it first.
+老板，「{dish}」能不能打包？我想在路上闻。 | Boss, can I get the “{dish}” to go? I want to smell it on the road.
+我外婆听说有「{dish}」，拐杖一扔就出门了。 | When my granny heard about the “{dish}”, she threw away her walking stick and went out.
+`,
+    small: `
+地方不大，可是大家的手肘都认识了。 | It's a small place. All our elbows know each other now.
+小店好，喊一声，全店都回头。 | I like small places. Say one word and the whole room turns round.
+现在来还能抢到位子，以后就难说了，趁早混个脸熟。 | You can still get a table here now. I'm making sure they know my face before that changes.
+我喜欢小店，端菜的不用跑，菜不会累。 | Small diners are good. The food doesn't get tired on the way to you.
+`,
+    large: `
+这店现在这么大，我刚刚差点在里面露营。 | This place is so big now I nearly set up camp in it.
+从这头走到那头，刚好够消化一碗汤。 | Walking from one end to the other is just enough to digest a bowl of soup.
+我还记得这里只有几张桌子的时候。真的，我那时候就看好你。 | I remember when this place had only a few tables. I believed in you even then.
+这么大的店，扫地的人一定有很多心事。 | Whoever sweeps a floor this size must do a lot of thinking.
+`,
+    famous: `
+三座城以外都有人知道这家店，有个人连名字都念错了，还是找来了。 | They know this place three cities away. One man had the name all wrong and still found it.
+在这里吃过饭，回去可以讲一个月。 | Eat here once and you can talk about it for a month.
+听说有人专门画了一张地图，上面只有这家店。 | I hear somebody drew a map with nothing on it but this diner.
+老板，给我签个名吧，签在勺子上。 | Boss, could I have your autograph? On this spoon, please.
+我跟人说我认识这里的老板，算吗？我们现在在说话。 | I tell people I know the boss here. That counts, right? We're talking now.
+`,
+    young: `
+新开的？那我算老客人了吧，都来看两次了。 | New place? Then I'm a regular. I've looked at it twice.
+刚开张不容易，慢慢来，锅会越用越香。 | Starting out is hard. Take your time. Pots get better with use.
+没什么人知道这里，嘘，先别告诉别人。 | Hardly anyone knows this place yet. Shh, let's keep it that way.
+新店有新店的好，椅子都还没被坐出脾气。 | New places are nice. The chairs haven't developed a temper yet.
+`,
+    crowd: `
+排这么长？前面是在发金子，还是在发汤？ | What a queue! Are they handing out gold up there, or soup?
+看到排队我就排了，排了才问在排什么。 | I saw a queue, so I joined it. Then I asked what it was for.
+这队伍里有一个人已经睡着了，大家还推着他往前走。 | Someone in that queue is asleep. The others just keep moving them along.
+有人在队伍里交到了女朋友，有人在队伍里分了手，都在同一条。 | One couple met in that queue. Another broke up in it. Same queue.
+`,
+    quiet: `
+现在人少，正好，可以听见锅在想事情。 | It's quiet now. Good. You can hear the pots thinking.
+难得清静，老板你也坐一会儿吧。 | Nice and quiet for once. Sit down a minute, boss.
+没人排队？那我是不是走进了平行世界？ | No queue? Have I walked into a parallel world?
+`,
+    dirty: `
+桌上那几个盘子，已经开始跟苍蝇做朋友了。 | Those plates on the table are making friends with the flies.
+有几张桌子还没收，不如我帮你舔干净？开玩笑的。……要吗？ | Some tables still need clearing. Want me to lick them clean? I'm joking. ... Do you?
+空盘子多，说明好吃。收得慢，说明……大家都很有感情。 | Lots of empty plates means the food's good. Leaving them there means... everyone's very attached to them.
+那堆碗快比我高了，它们在盖楼吗？ | That stack of bowls is nearly taller than me. Are they building something?
+`,
+    waiter: `
+{waiter}刚才对我笑了一下，我现在走路都带风。 | {waiter} smiled at me just now. I've been walking on air ever since.
+{waiter}一次能端几个盘子？我数过，我不信我数的。 | How many plates can {waiter} carry at once? I counted. I don't believe my count.
+我问{waiter}今天推荐什么，回答是“先坐下”。很有道理。 | I asked {waiter} what's good today. The answer was “Sit down first.” Wise words.
+{waiter}记得我爱坐哪里，我妈都不记得。 | {waiter} remembers where I like to sit. Even my mother doesn't.
+老板，给{waiter}放一天假吧，那双鞋已经在求救了。 | Boss, give {waiter} a day off. Those shoes are calling for help.
+`,
+    chef: `
+{chef}颠锅的样子，像在跟火谈判。 | The way {chef} tosses a pan looks like negotiating with the fire.
+有人看见{chef}半夜跟汤说晚安。 | Somebody saw {chef} saying goodnight to the soup.
+{chef}尝味道的时候闭着眼睛，我就知道稳了。 | {chef} closes both eyes to taste. That's how I know we're in good hands.
+听说{chef}能闻出隔壁镇在煮什么。 | They say {chef} can smell what the next town is cooking.
+{chef}切菜的节奏，我拿来当摇篮曲。 | I use the sound of {chef} chopping as a lullaby.
+`,
+    alone: `
+老板，你一个人又煮又端又收钱？你是不是有四只手？ | You cook, you serve and you take the money, all alone? How many hands have you got, boss?
+一个人顾一家店，最辛苦的是没人听你抱怨。来，跟我说。 | The hardest part of running a place alone is nobody to complain to. Go on, tell me.
+老板跑来跑去的，比我看过的戏都精彩。 | Watching the boss run back and forth is better than any play I've seen.
+`,
+    shut: `
+关门了？我站在这里等，等到地老天荒，或者等到开门。 | Closed? I'll wait here till the end of time, or till you open.
+我对着关掉的店闻了五分钟，还是有一点香。 | I've been sniffing a closed diner for five minutes. There's still a little left.
+厨房空了？那我的心也空了。 | The kitchen's empty? Then so is my heart.
+`,
+    // ---- Time of day (the light on the street) ----
+    dawn: `
+太阳刚醒，我还没醒，我们今天谁先？ | The sun just woke up. I haven't. Which one of us is ahead today?
+早上的风最干净，还没被人叹过气。 | Morning wind is the cleanest. Nobody's sighed into it yet.
+这么早起来的，不是勤劳，就是还没睡。我是第二种。 | Up this early you're either hard-working or you never went to bed. I'm the second kind.
+天亮的那一下，连废铁都像金子。 | Right when the light comes up, even scrap looks like gold.
+早。这个字今天第一次用，送你了。 | Morning. First time I've used that word today. It's yours.
+`,
+    day: `
+中午的影子最短，说明它也去吃饭了。 | Shadows are shortest at noon. They've gone to lunch too.
+这太阳，石头上都能煎蛋。谁有蛋？ | With this sun you could fry an egg on a rock. Who's got an egg?
+大白天的，连鬼故事都没力气吓人。 | It's so bright even the ghost stories have no energy.
+晒得我都要冒油了，刚好省了炒菜的。 | This heat's got me rendering fat. Saves on cooking oil.
+`,
+    dusk: `
+天边那颜色，像有人打翻了番茄汤。 | The sky looks like someone knocked over the tomato soup.
+到了这个钟点，每个人都突然想回家，没有家的也想。 | At this hour everybody wants to go home. Even those without one.
+夕阳一出来，连吵架的人都停下来看两眼。 | When the sunset's this good, even people arguing stop for a look.
+灯快亮了，我最喜欢灯亮的那一秒。 | The lamps are about to come on. That's my favourite second of the day.
+太阳下班了，你也别太累。 | The sun's clocking off. Don't you work too late either.
+`,
+    night: `
+夜里路过一家还亮着灯的店，比看到星星还高兴。 | Passing a diner with its lights still on beats seeing stars.
+嘘，月亮在值班，别让它分心。 | Shh, the moon's on duty. Don't distract it.
+晚上的废土其实很温柔，只是看不清楚而已。 | The wasteland's gentle at night. You just can't see it very well.
+这么晚了还有宵夜，文明没有白费。 | Late-night food at this hour. Civilisation wasn't for nothing.
+我怕黑，所以我假装是在散步，其实是在找灯。 | I'm afraid of the dark. I pretend I'm out for a stroll. Really I'm looking for lamps.
+刚刚有颗星星掉下来，我帮你许了愿：明天也开门。 | A star just fell. I made a wish for you: that you'll open tomorrow too.
+`,
+    // ---- Things that stand in the diner or in front of it ----
+    f_scrap_table: `
+这张废铁桌缺了一个角，刚好放我的手肘。 | This scrap table's missing a corner. My elbow fits perfectly.
+铁桌子上有人刻了字：“到此一饱”。 | Someone scratched into the iron table: “I was here, and I was full.”`,
+    f_crate_table: `
+木箱桌上还印着“小心轻放”，我吃饭的时候都不敢用力。 | The crate table still says “handle with care”. I hardly dare to chew.
+这木箱以前装过橘子，趴下来还闻得到。 | This crate used to hold oranges. Put your nose down, you can still smell them.`,
+    f_iron_booth: `
+铆钉卡座坐久了，屁股上会有花纹，很时髦。 | Sit in the riveted booth long enough and you leave with a pattern. Very stylish.
+我数过那个卡座有几颗铆钉，每次数出来都不一样。 | I've counted the rivets on that booth. I get a new number every time.`,
+    f_velvet_booth: `
+丝绒卡座！我坐下去的那一刻，以为自己有钱。 | A velvet booth! The moment I sat down I thought I was rich.
+坐过丝绒座以后，我回家的凳子跟我冷战了。 | Ever since I sat in the velvet booth, my stool at home won't speak to me.`,
+    f_spool: `
+那张圆桌是电缆盘做的吧？以前它负责通电，现在负责通肠。 | That round table's a cable drum, isn't it? It used to carry power. Now it carries dinner.
+圆桌好，坐哪里都是主位。 | Round tables are best. Every seat is the head of the table.`,
+    f_hood: `
+车盖桌我认得，那台车以前追过我。 | I know that car bonnet table. That car once chased me.
+在车盖上吃饭，总觉得下一秒会有人按喇叭。 | Eating off a car bonnet, I keep waiting for somebody to honk.`,
+    f_barrel_stove: `
+油桶灶煮出来的东西，有一种江湖味。 | Food off a barrel stove tastes like it's been places.
+那个油桶灶一响，半条街的胃都坐直了。 | When that barrel stove roars, half the stomachs on the street sit up straight.`,
+    f_gas_range: `
+两个炉头一起开的时候，像二重唱。 | Both burners going at once. It's like a duet.
+我盯着那蓝火看，看着看着就不想家了。 | I watched that blue flame for a while and stopped feeling homesick.`,
+    f_reactor_oven: `
+那个聚变炉灶安全吗？……它刚刚对我眨了眼。 | Is that fusion stove safe? ... It just blinked at me.
+用一颗小太阳来煮饭，人类终于想通了。 | Cooking dinner on a tiny sun. Humanity finally got its priorities right.`,
+    f_kiln: `
+窑炉旁边最暖和，我假装在看菜单，其实在烤手。 | It's warmest by the kiln. I'm pretending to read the menu. I'm really toasting my hands.
+砖窑会记得每一次火，所以越老越会烤。 | A brick kiln remembers every fire. That's why the old ones cook best.`,
+    f_neon_sign: `
+那块霓虹招牌把我的脸照成绿色，我觉得挺帅。 | That neon sign turns my face green. I think it suits me.
+霓虹招牌嗡嗡响，像一只吃饱了的蜜蜂。 | The neon sign hums like a well-fed bee.`,
+    f_shroom_lamp: `
+那盏蘑菇灯，我问过了，不能吃。 | That mushroom lamp. I asked. You can't eat it.
+蘑菇灯底下，谁看起来都像童话里的人。 | Everyone looks like a fairy tale under the mushroom lamp.`,
+    f_potted_moss: `
+那盆苔藓比上次胖了，它是不是也偷吃？ | That pot of moss got fatter. Has it been stealing food?
+我摸了摸那盆苔藓，它好像也摸了摸我。 | I petted the moss. I think it petted me back.`,
+    f_rust_cat: `
+那只机械招财猫一直对我招手，我已经进来三次了。 | That mechanical lucky cat keeps waving at me. I've come in three times.
+铁猫的手关节该上油了，它挥得很委屈。 | That iron cat's paw needs oil. It's waving a bit miserably.`,
+    f_jukebox: `
+点唱机刚刚那首歌，我第一次听还有头发。 | That song on the jukebox. I still had hair the first time I heard it.
+我投了一枚硬币进点唱机，它吐了回来，说这首不用钱。 | I put a coin in the jukebox and it gave it back. On the house, apparently.`,
+    f_water_fountain: `
+这里居然有喷泉！干净的水就这样流着，我看了好久。 | There's a fountain in here! Clean water, just flowing. I watched it for ages.
+有人往喷泉里丢了许愿币，愿望是“再来一碗”。 | Somebody threw a coin in the fountain. The wish was “seconds, please”.`,
+    f_fridge_display: `
+展示柜的蓝光打在肉上，像在开演唱会。 | The blue light in that display makes the meat look like it's headlining a concert.
+我隔着玻璃跟展示柜里的鱼对看，它先移开了目光。 | I had a staring contest with a fish in the display. It looked away first.`,
+    f_aquarium: `
+缸里那只水母，看久了会忘记自己有骨头。 | Watch those jellyfish long enough and you forget you have bones.
+水母没有脑子，也过得很好，给了我很大的信心。 | Jellyfish have no brains and they're doing fine. It gives me hope.`,
+    f_trophy_shelf: `
+奖杯擦得真亮，我刚刚对着它剔了牙。 | Those trophies are so shiny I just used one to check my teeth.
+那排奖杯里有没有“最佳客人奖”？我只是问问。 | Is there a “Best Customer” trophy on that shelf? Just asking.`,
+    f_holo_menu: `
+全息菜单飘在空中，我刚刚伸手去摸，被大家看到了。 | The menu floats in the air. I tried to touch it. Everyone saw.
+全息菜单字很大，终于有人想到我们老花眼了。 | The letters on that holo-menu are huge. Finally, someone thought of us old eyes.`,
+    f_carpet_rug: `
+那块地毯是拼布的吧？我好像看到我以前的裤子。 | That rug's a patchwork, isn't it? I think I see my old trousers.
+踩到地毯上那一下，脚趾头都笑了。 | The second I stepped on that rug, all my toes smiled.`,
+    f_coffee: `
+那台咖啡机冒的气有薄荷味，我鼻子通了三天。 | The steam from that coffee machine is minty. My nose has been clear for three days.
+闻一下咖啡就醒了，喝下去就开始想人生了。 | One sniff of the coffee wakes me up. One sip and I'm rethinking my life.`,
+    f_cactus: `
+那棵仙人掌开花了没？没有？那我下次再来看。 | Has that cactus flowered yet? No? I'll come back and check.
+我跟仙人掌保持距离，我们彼此尊重。 | The cactus and I keep our distance. Mutual respect.`,
+    f_vending: `
+贩卖机里最后一排的零食，看起来比我爷爷还老。 | The snacks in the back row of that vending machine look older than my grandfather.
+我踢了贩卖机一脚，掉出来一张纸条：“下次用钱”。 | I kicked the vending machine. A note fell out: “Next time, use money.”`,
+    f_arcade: `
+街机上的第一名叫“AAA”，我找这个人很多年了。 | First place on that arcade machine is “AAA”. I've been looking for that person for years.
+我在那台街机前面输掉了整个青春，还有七枚硬币。 | I lost my whole youth to that arcade machine. And seven coins.`,
+    f_bookshelf: `
+书架上那本书，最后一页被人撕了，害我编了十二个结局。 | One of the books on that shelf is missing its last page. I've made up twelve endings.
+我在书里夹了一张纸条，下一个翻到的人会笑。 | I left a note in one of those books. Whoever finds it will smile.`,
+    f_fan: `
+坐在大风扇前面说话，声音会变机器人，啊——啊—— | Talk in front of that big fan and you sound like a robot. Aaa-aaa-aaa.
+那台风扇一开，我就想起海边，还有我飞走的帽子。 | That fan always reminds me of the seaside. And of the hat I lost there.`,
+    f_heater: `
+暖炉旁边那个位子，冬天要用抢的。 | The seat next to that heater? In winter you have to fight for it.
+我的袜子就是在那种暖炉上牺牲的。 | I lost a good pair of socks to a heater like that.`,
+    f_robot: `
+我跟那个机器人侍者聊了半天，后来才知道它是摆设。 | I talked to that robot waiter for ages. Then someone told me it's a statue.
+那座机器人像刚刚是不是换了一只手拿盘子？ | Did that robot statue just switch the tray to its other hand?`,
+    f_tireflower: `
+轮胎里开花，说明路走到头了还能长出东西。 | Flowers growing in a tyre. So something can still grow where the road ends.
+那个轮胎跑了十万里，现在负责闻花香，退休得真好。 | That tyre did a hundred thousand miles and now it sits there smelling flowers. That's how to retire.`,
+    f_lampjar: `
+罐子里的萤火虫是真的吗？它们排班吗？ | Are those real fireflies in the jar lamp? Do they work shifts?
+萤火虫灯照着，汤里像有星星。 | By the light of the firefly lamp there are stars in my soup.`,
+    f_bench: `
+那条汽车座长椅，我一坐下就想系安全带。 | I sat on that car-seat bench and reached for the seat belt.
+坐在车座上吃饭，总觉得正开往很好的地方。 | Eating on a car seat feels like being driven somewhere nice.`,
+    f_counter: `
+柜台上那道划痕，是有人数零钱数到天亮留下的。 | That scratch on the counter? Somebody stood there counting change till dawn.
+我最喜欢柜台那一声“叮”，听起来像有好事发生。 | I love the ding from that counter. It sounds like good news.`,
+    f_piano: `
+那台钢琴有个键是用螺丝刀做的，声音反而最好听。 | One key on that piano is made from a screwdriver. It sounds the best of all.
+没人弹的时候，钢琴自己会叹一口气，低音的。 | When nobody's playing, that piano sighs. In the low notes.`,
+    w_window: `
+窗子开得真好，外面的末日看起来像一幅画。 | Lovely window. Through it the end of the world looks like a painting.`,
+    w_porthole: `
+那扇圆圆的船窗，让我一直觉得地板在晃。 | That porthole keeps making me feel the floor's rocking.`,
+    w_buswindow: `
+那是巴士的窗吧？我是不是在这扇窗上哈气画过笑脸？ | Isn't that a bus window? I think I once drew a smiley face on that very glass.`,
+    w_lamp: `
+铜壁灯的光黄黄的，照得每个人都像刚被原谅。 | The brass lamp gives such a warm light. Everybody looks freshly forgiven.`,
+    w_lantern: `
+琥珀挂灯里好像有只小虫，它睡了几万年，还赶上了晚饭。 | There's a tiny bug in that amber lantern. Slept for ages and still made it for dinner.`,
+    w_sunset: `
+墙上那幅断桥落日，我去过，画的人把蚊子省略了。 | I've been to that broken bridge in the picture. The painter left out the mosquitoes.`,
+    w_portrait: `
+墙上那幅机器人肖像，眼睛会跟着我走。它是不是也饿？ | The eyes in that robot portrait follow me around. Is it hungry too?`,
+    w_neon: `
+那碗霓虹面一闪一闪的，我看着它吃完了一整碗空气。 | That neon noodle bowl keeps flashing. I stared at it and ate a whole bowl of air.`,
+    w_sign: `
+墙上那副铁刀叉那么大，是给谁用的？ | Those iron knife and fork on the wall are huge. Who are they for?`,
+    w_chef: `
+海报上的厨师在对我笑，我决定相信他。 | The chef on that poster is smiling at me. I've decided to trust him.`,
+    w_rift: `
+那张裂隙海报，我盯久了，好像闻到另一边在煮饭。 | If I stare at that rift poster long enough I can smell someone cooking on the other side.`,
+    w_clock: `
+那个齿轮钟走得有点快，还是我吃得有点慢？ | Is that gear clock a bit fast, or am I eating a bit slowly?`,
+    o_postbox: `
+门口那个邮筒，我投过一封信给十年后的自己，忘了留地址。 | I posted a letter to myself in ten years in that postbox. I forgot to put an address.`,
+    o_clock: `
+街钟说现在是吃饭时间。它每个钟点都这么说。 | The street clock says it's dinner time. It says that every hour.`,
+    o_menu: `
+门口的菜单牌我都会背了，要我背给你听吗？ | I know the board outside by heart. Shall I recite it?`,
+    o_sign: `
+外面那块霓虹立牌闪得我心慌，好像错过什么大事。 | That flashing sign outside makes me feel I'm missing something big.`,
+    o_lantern: `
+门口留了一盏灯，有灯的地方就算有人在等你。 | There's a lantern by the door. Where there's a lantern, somebody's waiting for you.`,
+    o_planter: `
+门口那桶苔藓是谁在浇水？它跟我点头了。 | Who waters that tub of moss outside? It nodded at me.`,
+    o_arrow: `
+那个箭头指着这里，我这辈子难得听一次指挥。 | That arrow points right here. For once in my life I did as I was told.`,
+    o_holo: `
+全息柱转啊转的，我跟着转了三圈，现在需要坐下。 | That holo pillar keeps spinning. I went round with it three times and now I need to sit.`,
+    // ---- In somebody else's diner, or anywhere: the staff ----
+    staff_waiter: `
+托盘要端平，心情也是。 | Keep the tray level. Keep your mood level.
+我今天走了两万步，都没走出这间店。 | Twenty thousand steps today, and I never left the building.
+客人笑一下，我的脚就不疼了。真的，你试试。 | When a customer smiles my feet stop hurting. Really. Try it.
+我能同时记住六桌点的菜，就是记不住自己吃饭没有。 | I can remember six tables' orders at once. I can't remember if I've eaten.
+刚才那个盘子差点掉了，没有人看见，对吧？ | I almost dropped a plate just now. Nobody saw that, right?
+擦桌子有技巧：先哄它，再擦它。 | There's an art to wiping tables. First you sweet-talk them.
+有位客人留了一颗纽扣当小费，我收下了，刚好缺一颗。 | A customer left me a button as a tip. I kept it. I was missing one.
+老板，我不是在发呆，我是在待命。 | I'm not daydreaming, boss. I'm on standby.
+围裙口袋里有三支笔，没有一支写得出来。 | Three pens in my apron. Not one of them works.
+下班以后我想坐着，坐一整天，看别人走路。 | After work I'm going to sit down all day and watch other people walk.
+我端菜从来不看脚，脚自己认得路。 | I never look at my feet when I'm serving. They know the way.
+刚才那桌说谢谢说了四次，今天值了。 | That table said thank you four times. Made my day.
+每张桌子都有名字，那张摇晃的叫小船。 | Every table has a name. The wobbly one's called Little Boat.
+我跟碗说好了，今天谁都不许碎。 | I've had a word with the bowls. Nobody breaks today.
+`,
+    staff_chef: `
+别碰那个锅，它正在想事情。 | Don't touch that pot. It's thinking.
+火候这种东西，靠耳朵，不靠眼睛。 | You judge the heat with your ears, not your eyes.
+盐是朋友，放太多就是损友。 | Salt is a friend. Too much of it is a bad influence.
+我切洋葱从来不哭，是洋葱在哭。 | I never cry when I cut onions. The onions do.
+偷吃不叫偷吃，叫品质管理。 | It isn't snacking. It's quality control.
+每口锅都有脾气，这口最讨厌别人说“随便”。 | Every pan has its moods. This one hates it when people say “anything's fine”.
+老板，我手上的烫伤连起来，是一张地图。 | Boss, if you join up my burns, they make a map.
+有人问我秘方是什么。我说是洗手。 | People ask for my secret. I tell them it's washing my hands.
+刀要快，话要慢，汤要刚刚好。 | Sharp knife, slow words, soup just right.
+我昨晚梦见一道新菜，醒来只记得它很圆。 | I dreamed up a new dish last night. All I remember is that it was round.
+客人把盘子舔干净，比给我发奖状还好。 | A plate licked clean beats any certificate.
+这把锅铲跟了我九年，比我的感情都长。 | I've had this spatula nine years. Longer than any relationship.
+火太大了不要骂它，它只是太热情。 | When the fire's too high, don't scold it. It's just enthusiastic.
+听到“再来一份”，我可以再站八个小时。 | When I hear “one more, please”, I can stand another eight hours.
+`,
+    staff_boss: `
+（今天也没有把店烧掉，很好。） | (Didn't burn the place down today either. Good.)
+（柜台擦了又擦，其实是在想事情。） | (I've wiped the counter twice. Really I'm just thinking.)
+（每个空碗，都是一句说不出口的谢谢。） | (Every empty bowl is a thank-you nobody said out loud.)
+（有时候想关门去旅行，走到门口，闻到汤，又回来了。） | (Sometimes I want to close up and travel. I get to the door, smell the soup, and turn back.)
+（世界都这样了，还有人记得推椅子。真好。） | (After everything that's happened, people still push their chairs back in. That's something.)
+（肚子好饿。开餐厅的人为什么总是最后吃？） | (I'm starving. Why does the owner always eat last?)
+（要是有人问起，就说那个焦味是特色。） | (If anyone asks, the burnt smell is our signature.)
+（钥匙，围裙，零钱，微笑。好，都带了。） | (Keys, apron, change, smile. Good, I've got everything.)
+（等哪天不忙了，我要坐在自己店里，点一份菜。） | (One quiet day I'm going to sit down in my own diner and order something.)
+（这里从前只有一口锅，一块布，还有一个不服气的我。） | (All there was at the start: one pot, one tarp, and me, too stubborn to quit.)
+`,
+    me: `
+（出来吃别人做的饭，原来是这种感觉。） | (So this is what it's like when someone else cooks.)
+（偷偷学一下他们的摆盘。） | (Let me just take a quiet look at how they plate things.)
+（嗯，这家的椅子比我家的好坐……不行，不能认输。） | (Hm, these chairs are comfier than mine... No. I won't admit it.)
+（今天我是客人，不许去帮忙收盘子。） | (I'm a guest today. I will not get up and clear the plates.)
+`,
+    trader: `
+看看不要钱，不看才可惜！ | Looking is free. Not looking is a pity!
+我的货都有故事，故事另外收费。开玩笑的。 | Everything I carry has a story. The story costs extra. I'm joking.
+走遍废土，就这里的门槛让我愿意弯腰脱鞋。 | I've been all over the wasteland. This is the one doorstep I'd take my shoes off for.
+快一点，朋友，我的骆驼停在不能停的地方。 | Quickly, my friend. My camel's in a no-parking zone.
+`
+  };
+
+  // ---- Anything at all: anyone may say these ----
+  const ANY = `
+我觉得鸽子是上班的，你看它们那个走路的样子。 | I think pigeons have office jobs. Look at how they walk.
+如果明天是末日，那昨天那场是什么，彩排吗？ | If the world ends tomorrow, what was the last one? A rehearsal?
+我把闹钟修好了，现在它准时地吵我。 | I fixed my alarm clock. Now it annoys me on time.
+你有没有觉得，袜子永远只丢一只，是因为另一只要留下来作证？ | Ever wonder why you only lose one sock? The other one stays behind as a witness.
+我有个朋友跟自动门吵架，门赢了。 | A friend of mine had an argument with an automatic door. The door won.
+昨天学会了一个道理，今天忘了，不过心情还在。 | I learned something important yesterday. I've forgotten it, but the feeling's still there.
+听说猫有九条命，它们用在第几条的时候开始看不起人？ | Cats have nine lives. Which one is it when they start looking down on us?
+我在练习不叹气，已经坚持了……唉。 | I'm practising not sighing. I've gone a whole... sigh.
+有人把“欢迎光临”的垫子放在悬崖边上，太没礼貌了。 | Somebody put a welcome mat at the edge of a cliff. Very bad manners.
+我的影子今天比我瘦，我有点不高兴。 | My shadow's thinner than me today. I'm not happy about it.
+你说鱼知不知道自己是湿的？ | Do you think fish know they're wet?
+我决定从今天起做一个有秘密的人。啊，说出来了。 | From today I'm going to be a person with a secret. Oh. I just told you.
+昨晚停电，我跟我自己聊得很愉快。 | The power went out last night. Had a lovely chat with myself.
+有一种花只在没人的地方开，那是谁发现的？ | There's a flower that only blooms when nobody's there. So who found out?
+我想把今天折起来，放进口袋，明天再打开。 | I'd like to fold today up, put it in my pocket and open it again tomorrow.
+别人捡到钱，我捡到一只手套，然后花了一个月找另一只。 | Some people find money. I found a glove, and spent a month looking for the other one.
+打嗝打了三天，后来有人还我钱，吓好了。 | I had hiccups for three days. Then someone paid me back what they owed. Cured by shock.
+那边墙上有人写“别回头”，害我每次都回头。 | Someone wrote “Don't look back” on that wall. Now I look back every time.
+我睡午觉的时候错过了一个机会，不过那个午觉很好。 | I slept through a big opportunity. It was a very good nap, though.
+废土上最稀有的东西？一双成对的筷子。 | The rarest thing in the wasteland? A matching pair of chopsticks.
+有个人每天在街口跟大家说早安，后来他不在了，大家就轮流说。 | A man used to say good morning to everyone at that corner. When he was gone, we started taking turns.
+如果石头会说话，应该都在说“别踩了”。 | If stones could talk, they'd mostly say “ow”.
+我一直以为自己很幽默，后来才知道大家是在咳嗽。 | I always thought I was funny. Turns out people were coughing.
+今天捡到一把钥匙，现在只差一扇门。 | I found a key today. Now I just need a door.
+你看那朵云像不像一只鞋？那朵像另一只。天空掉了一双鞋。 | Doesn't that cloud look like a shoe? And that one's the other shoe. The sky's lost its shoes.
+我爷爷的爷爷见过电梯，他说那是会动的房间，没有人信。 | My great-great-grandfather saw a lift once. A room that moves, he said. Nobody believed him.
+有时候我站在路中间，忘了自己是来还是去。 | Sometimes I stop in the road and forget whether I'm coming or going.
+老鼠也有家庭，我昨天看到一只在教小的过马路。 | Rats have families too. I saw one yesterday teaching the little ones to cross the road.
+我不迷信，不过左脚先出门那天，总会踩到东西。 | I'm not superstitious. But whenever I step out left foot first, I step in something.
+据说从前的人，手里拿着一块发光的板子，就不会迷路，但也不看路。 | They say people once carried glowing slabs so they'd never get lost. They also never looked where they were going.
+上个礼拜我把愿望写在纸船上放走，昨天它又漂回来了，说地址不详。 | I put a wish on a paper boat last week. It floated back yesterday. No such address.
+有人能分清沙子的颜色，也有人能分清“没事”有几种意思。 | Some people can tell ten colours of sand. Others can tell ten kinds of “I'm fine”.
+如果我说我昨天看见一头鲸鱼从天上飞过去，你会请我吃饭吗？ | If I told you I saw a whale fly over yesterday, would you buy me dinner?
+我把烦恼写在石头上丢远远的，结果有人捡到了，说他也是。 | I wrote my worry on a stone and threw it far away. Someone found it and wrote “me too”.
+刚刚有人对我说“好久不见”，我不认识他，可是我也觉得好久不见。 | Someone just told me “long time no see”. I don't know them. But it did feel like a long time.
+旧世界留下最多的东西是椅子，可见他们很累。 | What the old world left behind most is chairs. They must have been tired.
+废土上没有交通灯，但大家还是会在那个路口停一下，习惯吧。 | There are no traffic lights anymore, but everybody still stops at that crossing. Habit, I suppose.
+你有没有试过对着井喊自己的名字？我那口井会回我“谁啊”。 | Ever shouted your name down a well? Mine answers “Who?”
+我家的门已经没了，但我还是会敲一敲再进去。 | My house has lost its door. I still knock before I go in.
+有一间学校只剩黑板，上面写着“明天小考”，写了四十年。 | There's a school with nothing left but a blackboard. “Quiz tomorrow,” it says. It's said that for forty years.
+昨天一只乌鸦偷了我的扣子，今天它还了一颗更亮的，我们算是朋友了吗？ | A crow stole my button yesterday. Today it brought me a shinier one. Are we friends now?
+我最近在学着什么都不做，比想象中难，手会痒。 | I'm learning how to do nothing. It's harder than it sounds. My hands get bored.
+那个坐在水塔上的人，我以为他在瞭望，原来他在躲他老婆。 | The man up on that water tower? I thought he was the lookout. He's hiding from his wife.
+有两个人为了一棵树的影子吵架，吵到影子走了。 | Two people were arguing over who gets the shade of a tree. They argued until the shade left.
+我的梦最近都是黑白的，可能是在省电。 | My dreams have been in black and white lately. Maybe they're saving power.
+有一次我捡到一本相册，里面的人都不认识，我还是把它放在了床头。 | I once found a photo album full of strangers. I keep it by my bed all the same.
+指甲剪是人类最伟大的发明，你去没有的地方住三个月就知道。 | Nail clippers are humanity's greatest invention. Try three months without them.
+昨天的我一定很恨今天的我，把碗都留给我洗。 | Yesterday's me must hate today's me. Left all the washing-up.
+有风的时候，那座断桥会唱歌，唱得比我好。 | When it's windy the broken bridge sings. Better than I do.
+雨停了以后，水坑里有两个天空，我都选不出来看哪个。 | After the rain there are two skies, one of them in the puddle. I can never decide which to look at.
+我每天跟同一根电线杆打招呼，有一天忘了，晚上睡不着。 | I say hello to the same lamp post every day. I forgot once and couldn't sleep.
+你闻，要变天了。也可能是我的靴子。 | Smell that? The weather's about to turn. Or it's my boots.
+有人在沙漠里开了一间伞店，大家笑他，后来大家都去那里躲太阳。 | A man opened an umbrella shop in the desert. We all laughed. Now we all go there for the shade.
+假如时间可以存起来，我想把刚才那三分钟存起来。 | If you could save up time, I'd put away the last three minutes.
+昨天有个陌生人帮我拍掉了肩膀上的灰，什么也没说。我记了一整天。 | A stranger brushed the dust off my shoulder yesterday and didn't say a word. I thought about it all day.
+我有一把椅子专门放衣服，它已经很久没见过人了。 | I have a chair that's only for clothes. It hasn't seen a person in years.
+那座铁塔顶上有个鸟巢，里面全是勺子。 | There's a nest on top of that pylon. It's full of spoons.
+我学狼叫，来了三只狗和一个推销员。 | I howled like a wolf. Three dogs and a salesman showed up.
+如果倒着走，时间会不会也害羞一下？ | If I walk backwards, does time feel a bit embarrassed?
+今天全世界都对我很好，我开始觉得可疑了。 | The whole world's been nice to me today. I'm getting suspicious.
+我们村的钟只敲十一下，因为敲钟的人觉得十二点太晚了。 | The bell in our village only strikes eleven. The bell-ringer thinks twelve is too late.
+雕像的鼻子都不见了，我怀疑有人在收集。 | All the statues have lost their noses. I think someone's collecting them.
+有个小偷偷了我的日记，第二天还回来，还帮我改了错字。 | A thief stole my diary. Brought it back the next day with the spelling corrected.
+我今天走路没有踩到任何一条裂缝，应该会有奖品吧。 | I haven't stepped on a single crack all day. There must be a prize.
+对面那栋楼每晚三楼会亮灯，可是那栋楼没有三楼。 | Every night a light comes on on the third floor over there. That building has no third floor.
+据说把耳朵贴在铁轨上，可以听见很久以前的火车。 | They say if you put your ear to the rails, you can hear trains from long ago.
+我认识一个人，专门帮别人保管秘密，后来他胖了很多。 | I know a man who keeps other people's secrets. He's put on a lot of weight.
+下次如果有人问你“在吗”，你就说“看情况”。 | Next time someone asks “are you there?”, tell them “it depends”.
+我不是在发呆，我是在让脑子放风。 | I'm not spacing out. I'm letting my brain out for some air.
+废土上的日子，一天有二十四个小时，其中三个小时在抖鞋子里的沙。 | A wasteland day has twenty-four hours. Three of them you spend shaking sand out of your shoes.
+刚才跟一只蜥蜴对视，它晒太阳的样子，比我成功。 | I just locked eyes with a lizard. It sunbathes better than I do anything.
+如果有一天我成名了，请记得我现在的样子，头发比较多。 | If I'm ever famous, remember me like this. With hair.
+`;
+
+  // ---- Lines put together from the lists below: they hardly ever come out the same twice ----
+  const MADE = `
+听说{who}在{place}{did}，你信吗？ | They say {who} {did} {place}. Do you believe that?
+昨天{who}在{place}{did}，我亲眼看见的，差不多亲眼。 | Yesterday {who} {did} {place}. I saw it with my own eyes, more or less.
+大新闻：{who}{did}，地点是{place}。 | Big news: {who} {did} {place}.
+我跟你说，{who}在{place}{did}的时候，千万不要笑。我笑了。 | Let me tell you: when {who} {did} {place}, I should not have laughed. I laughed.
+为什么没有人谈论{who}在{place}{did}的事？ | Why is nobody talking about how {who} {did} {place}?
+我昨晚梦见{who}在{place}{did}，醒来枕头上都是沙。 | I dreamed {who} {did} {place}. When I woke up there was sand on my pillow.
+那年冬天，{who}在{place}{did}，后来大家都学会了。 | That winter {who} {did} {place}. Before long everyone was doing it.
+我赌两枚金币，这是真的：{who}在{place}{did}。 | I'd bet two gold it's true: {who} {did} {place}.
+传单上写着：{who}在{place}{did}，欢迎参观。 | There was a leaflet: “{who} {did} {place}. Visitors welcome.”
+我外婆说，她年轻的时候{who}也在{place}{did}。 | Granny says that when she was young, {who} {did} {place} too.
+我丢了{thing}，如果看到，请替我跟它说声抱歉。 | I've lost {thing}. If you see it, tell it I'm sorry.
+我用{thing}换了{thing2}，现在有点后悔，又有点得意。 | I traded {thing} for {thing2}. I'm half sorry and half proud.
+口袋里只剩{thing}和{thing2}，今天也算富有。 | All I've got in my pockets is {thing} and {thing2}. I call that rich.
+在{place}捡到{thing}，旁边还放着{thing2}，这一定是个暗号。 | I found {thing} {place}, right next to {thing2}. It has to be a signal.
+有人在{place}留下{thing}，附了一张纸条：“给需要的人”。 | Somebody left {thing} {place}, with a note: “For whoever needs it.”
+如果只能带三样东西去{place2}：{thing}、{thing2}，还有晚饭。 | If I could take only three things to {place2}: {thing}, {thing2}, and dinner.
+有个商人说{thing}可以带来好运，我买了两份，运气还在路上。 | A merchant told me {thing} brings luck. I bought two. The luck's still on its way.
+我把{thing}埋在{place}，画了地图，然后把地图也埋了。 | I buried {thing} {place}. I drew a map. Then I buried the map.
+{food}放到第三天，会开始像{food2}，我不会解释我是怎么知道的。 | On the third day {food} starts to look like {food2}. I won't say how I know.
+我小时候的绰号叫「{food}」，不要问。 | My nickname as a child was “{food}”. Don't ask.
+我跟人赌「{food}」和「{food2}」哪个滚得比较快，我输了一只鞋。 | I bet on which rolls faster, {food} or {food2}. I lost a shoe.
+昨晚梦见一条「{food}」做的河，醒来嘴巴是张开的。 | I dreamed of a river of {food}. Woke up with my mouth open.
+有人拿「{food}」当枕头，说睡得很好，早上枕头不见了。 | Someone used {food} as a pillow. Slept well. By morning the pillow was gone.
+如果「{food}」会说话，第一句应该是“你看什么看”。 | If {food} could talk, the first words would be “What are you looking at?”
+我家的猫不吃「{food}」，但是会对它道歉。 | My cat won't eat {food}. She does apologise to it, though.
+两个小孩在吵架，一个要当「{food}」，一个要当「{food2}」，没人要当国王。 | Two kids were fighting over who gets to be {food} and who gets to be {food2}. Nobody wanted to be king.
+今日运势：{luck}。幸运物是{thing}。 | Today's fortune: {luck}. Lucky item: {thing}.
+算命的说我会在{place2}遇见一个人，带着{thing}，我等到现在。 | A fortune teller said I'd meet someone in {place2} carrying {thing}. I'm still waiting.
+占卜结果：{luck}。我再抽一次：{luck2}。好，我选第二个。 | My fortune says: {luck}. Drawing again: {luck2}. I'll take the second one.
+我正在往{place2}去，听说那里的人都会用{thing}打招呼。 | I'm on my way to {place2}. I hear people there greet each other with {thing}.
+有人从{place2}寄来{thing}，寄件人写着“你自己”。 | Someone sent me {thing} from {place2}. The sender's name was mine.
+我写了一首诗：“啊，{thing}。啊，{thing2}。”还没写完。 | I wrote a poem: “Oh, {thing}. Oh, {thing2}.” It isn't finished.
+`;
+  // Each word reads right inside the lines above, in both languages.
+  const LISTS = {
+    who: `
+一只戴领带的鸵鸟 | an ostrich in a tie
+隔壁镇的镇长 | the mayor of the next town
+三个穿雨衣的人 | three people in raincoats
+我二舅 | my uncle
+那只叫将军的猫 | that cat called the General
+一台会叹气的洗衣机 | a washing machine that sighs
+修水塔的双胞胎 | the twins who fix the water tower
+一个自称国王的人 | a man who says he's a king
+两只很有礼貌的老鼠 | two very polite rats
+一位迷路的邮差 | a lost postman
+卖梯子的老太太 | the old lady who sells ladders
+一头近视的骆驼 | a short-sighted camel
+废车场的看门人 | the keeper of the scrapyard
+一支只有两个人的乐队 | a two-man band
+我以前的老师 | my old teacher
+一个从不脱帽子的牙医 | a dentist who never takes off his hat
+一群下班的机器人 | a group of robots after work
+那个养蜜蜂的女孩 | the girl who keeps bees
+一只会开门的山羊 | a goat that can open doors
+自称来自未来的卖饼人 | a pancake seller who says he's from the future
+沉默的消防队长 | the silent fire chief
+一对正在搬家的蜗牛 | a pair of snails moving house
+打瞌睡的灯塔管理员 | the sleepy lighthouse keeper
+一个背着门走路的人 | a man who carries his own door
+合唱团的全体低音 | every bass in the choir
+一个数沙子的小孩 | a child who counts sand`,
+    did: `
+开了一场音乐会 | gave a concert
+举办了赛跑，自己得了第二名 | held a race and came second
+种了一整排灯泡 | planted a whole row of light bulbs
+跟自己下棋，还吵了起来 | played chess alone and ended up in an argument
+搭了一座没有台阶的楼 | built a tower and forgot the stairs
+睡了整整四天 | slept for four whole days
+教乌鸦唱歌 | taught the crows to sing
+卖起了二手影子 | started selling second-hand shadows
+把月亮画圆了 | painted the moon round again
+用汤匙挖了一条河 | dug a river with a spoon
+开了一间只收故事的旅馆 | opened an inn that only takes stories as payment
+给每块石头戴上帽子 | put a hat on every stone
+找到了一扇会打喷嚏的门 | found a door that sneezes
+办了一场给鞋子的婚礼 | held a wedding for a pair of shoes
+跳舞跳到鞋底冒烟 | danced until the shoes were smoking
+跟风签了一份合约 | signed a contract with the wind
+织了一条看不见尾巴的围巾 | knitted a scarf with no end
+煮了一锅谁都不敢掀盖的汤 | cooked a soup nobody dares to open
+宣布从此只倒着走 | announced it was backwards walking only from now on
+把钟拨慢，说大家太急了 | turned the clocks back because everyone was in too much of a hurry
+弄丢了一整个星期二 | lost an entire Tuesday
+收养了一朵云 | adopted a cloud
+对着日落鼓掌 | applauded the sunset
+成立了午睡俱乐部 | founded a napping club
+赢了一场瞪眼比赛 | won a staring contest
+用罐头堆出了一座城 | built a city out of tin cans`,
+    place: `
+旧加油站 | at the old petrol station
+断桥上 | on the broken bridge
+水塔顶上 | on top of the water tower
+废车场 | in the scrapyard
+干掉的游泳池里 | in the empty swimming pool
+地铁站的月台 | on the subway platform
+没有门的图书馆 | in the library with no doors
+三号沙丘 | on Dune Number Three
+倒掉的摩天轮旁边 | next to the fallen Ferris wheel
+沉默的钟楼里 | inside the silent bell tower
+一辆停了五十年的巴士里 | on a bus that's been parked for fifty years
+长满苔藓的电影院 | in the mossy cinema
+沙漠里的灯塔 | at the lighthouse in the desert
+空的动物园 | in the empty zoo
+铁轨的尽头 | at the end of the railway line
+仙人掌园 | in the cactus garden
+那口会回话的井边 | by the well that answers back
+没有月台的车站 | at the station with no platform
+旧银行的金库里 | in the vault of the old bank
+学校的屋顶 | on the school roof`,
+    place2: `
+看不见的城 | the Invisible City
+盐湖镇 | Salt Lake Village
+倒影谷 | Mirror Valley
+第九号绿洲 | Oasis Number Nine
+铁锈港 | Rust Harbour
+没有影子的村子 | the village with no shadows
+风的背面 | the far side of the wind
+纽扣山 | Button Mountain
+旧机场 | the old airport
+月亮下面那座岛 | the island under the moon
+回声镇 | Echo Town
+星期三市场 | the Wednesday Market`,
+    thing: `
+一把会唱歌的雨伞 | an umbrella that sings
+半副老花镜 | half a pair of reading glasses
+一只左脚的靴子 | one left boot
+一罐昨天的风 | a jar of yesterday's wind
+一颗很有主见的纽扣 | a button with strong opinions
+没有数字的钟 | a clock with no numbers
+一张去海边的旧车票 | an old ticket to the seaside
+会咬人的梳子 | a comb that bites
+一本只有结局的书 | a book with nothing but the ending
+三根弯掉的叉子 | three bent forks
+一枚两面都是正面的硬币 | a coin with two heads
+一双太大的手套 | a pair of gloves that are too big
+别人的家庭合照 | somebody else's family photo
+一只上了发条的甲虫 | a wind-up beetle
+不会融化的雪球 | a snowball that never melts
+一块写着“等我”的木牌 | a wooden sign saying “wait for me”
+一串没有锁的钥匙 | a ring of keys with no locks
+一只很轻的铁锅 | a very light iron pot
+一封没拆开的信 | an unopened letter
+半块月亮形状的肥皂 | half a bar of moon-shaped soap
+一把少了一根弦的琴 | a fiddle missing one string
+一顶会漏水的头盔 | a helmet that leaks
+一个装满哈欠的盒子 | a box full of yawns
+最后一张贴纸 | the very last sticker`,
+    luck: `
+宜慢走，忌回头 | walk slowly, don't look back
+会有人对你说真话，请先坐好 | someone will tell you the truth, so sit down first
+今天的麻烦比昨天小一号 | today's trouble is one size smaller than yesterday's
+适合原谅一把椅子 | a good day to forgive a chair
+会捡到东西，也会掉东西，打平 | you'll find something and lose something, so call it even
+有一只鸟会认错你 | a bird will mistake you for somebody else
+宜吃饱，忌想太多 | eat well, don't think too much
+左边口袋有惊喜 | there's a surprise in your left pocket
+会想起一个很久没见的人 | you'll think of someone you haven't seen in years
+大吉，但是要等到晚上 | very lucky, but not until tonight
+适合把话说出来 | a good day to finally say it
+今天的风站在你这边 | the wind is on your side today
+宜洗碗，忌许诺 | wash your dishes, make no promises
+会有人夸你的鞋子 | someone will praise your shoes`
+  };
+
+  // ---- Two people standing close: the first line gets an answer. A | A ;; B | B ----
+  const PAIRS = `
+今天天气不错。 | Nice weather today. ;; 你说的是哪一块天气？ | Which bit of it do you mean?
+你看我干什么？ | What are you looking at? ;; 你头上有只鸟。 | There's a bird on your head.
+我们是不是见过？ | Haven't we met? ;; 见过，你还欠我一个故事。 | We have. You owe me a story.
+我饿得可以吃下一头牛。 | I could eat a whole cow. ;; 刚才那头牛听到了，它走了。 | The cow heard you. It's left.
+你相信命运吗？ | Do you believe in fate? ;; 我相信晚饭。 | I believe in dinner.
+我好像忘了什么。 | I feel like I've forgotten something. ;; 裤子？没有，裤子在。那没事。 | Trousers? No, they're on. You're fine.
+你走路怎么没有声音？ | Why don't you make any noise when you walk? ;; 我的鞋底掉了。 | My soles fell off.
+借过借过！ | Excuse me, coming through! ;; 你站着没动啊。 | You're standing still.
+你说外面还有别的城吗？ | Do you think there are other cities out there? ;; 有，那边的人也在问一样的话。 | Yes. And someone over there is asking the same thing.
+我决定改过自新。 | I'm turning over a new leaf. ;; 上礼拜那片叶子呢？ | What happened to last week's leaf?
+猜我手里是什么。 | Guess what's in my hand. ;; 我不猜，上次是蜘蛛。 | No. Last time it was a spider.
+你有没有听到音乐？ | Can you hear music? ;; 那是我的肚子。 | That's my stomach.
+人为什么要吃饭？ | Why do people eat? ;; 因为汤匙会寂寞。 | So the spoons don't get lonely.
+我以前很有钱。 | I used to be rich. ;; 我以前很高。 | I used to be tall.
+你的围巾真好看。 | That's a lovely scarf. ;; 这是窗帘。 | It's a curtain.
+我刚刚许了一个愿。 | I just made a wish. ;; 实现了吗？我还在这里啊。 | Did it come true? I'm still here, you know.
+不要告诉别人我来过。 | Don't tell anyone I was here. ;; 请问你是谁？ | Who are you?
+我觉得有人在跟踪我。 | I think somebody's following me. ;; 是我，你的包开了。 | That's me. Your bag's open.
+末日那天你在做什么？ | What were you doing when the world ended? ;; 晾衣服，到现在还没干。 | Hanging out the washing. It still isn't dry.
+往海边怎么走？ | Which way to the sea? ;; 往前走，等一万年。 | Straight on, then wait ten thousand years.
+你会不会觉得今天特别长？ | Doesn't today feel really long? ;; 今天跟昨天一样长，是你比较短。 | It's as long as yesterday. Maybe you're shorter.
+我在减肥。 | I'm on a diet. ;; 你嘴边那个是什么？ | Then what's that on your chin?
+你那只猫会抓老鼠吗？ | Does your cat catch mice? ;; 会，抓来当朋友。 | Yes. To make friends with them.
+你要去哪里？ | Where are you going? ;; 跟你走反方向，刚刚决定的。 | The opposite way from you. I just decided.
+嘿，你的鞋带开了。 | Hey, your shoelace is undone. ;; 我穿的是拖鞋。 | I'm wearing slippers.
+我可以坐你旁边吗？ | May I sit next to you? ;; 可以，不过这里是街上。 | Sure. But this is a street.
+谢谢你昨天帮我。 | Thanks for helping me yesterday. ;; 那不是我，不过不客气。 | That wasn't me. But you're welcome.
+我讲个笑话：从前有一碗面。 | Here's a joke: once there was a bowl of noodles. ;; 然后呢？……它被你吃了，对吧。 | And then? ... You ate it, didn't you.
+`;
+  g.RIFT_TALK_DINER = { DINER, ANY, MADE, LISTS, PAIRS };
+})(typeof window !== 'undefined' ? window : globalThis);

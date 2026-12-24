@@ -289,6 +289,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return;
         }
       }
+      if (!st.editMode && drag && !drag.moved) talkTo(...pointer(e), st);
       const tile = pressed && !drag?.moved && locate(e);
       if (tile && tile.join() === pressed.join()) {
         if (tile[0] === 'D') on.doorTap?.();
@@ -300,6 +301,60 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cancel = () => { clearTimeout(drag?.timer); if (drag?.hold) { air = null; on.drag(null); on.drop(); } pressed = drag = null; };
     const listeners = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel };
     for (const [name, fn] of Object.entries(listeners)) canvas.addEventListener(name, fn);
+
+    // ---- Talking (talk.js) ----
+    // `folk` is everybody in the last picture and what they are doing. A tap makes the frontmost one say something.
+    let clock = 0;
+    const folk = [], WAY = .9;
+    const talking = a => !!a.talk && clock < a.talk.until;
+    const meet = (a, role, more) => folk.push({ a, role, ...more });
+    const seatRole = seat => ({ thinking: 'think', eating: seat.tasteResult === 'broken' ? 'bad' : seat.tasteResult === 'love' && Math.floor(seat.elapsed) % 2 ? 'love' : 'eat' })[seat.phase] || (seat.unhappy ? 'late' : 'cook');
+    function talkTo(x, y, st) {
+      const T = global.RIFT_TALK, wide = 34 * Math.max(1, 1 / zoom);
+      if (!T) return;
+      const hit = folk.map(f => ({ f, p: px(f.a.x, f.a.y) })).filter(({ p }) => Math.abs(x - p.x) < wide && y > p.y - 128 && y < p.y + 14)
+        .sort((m, n) => n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;
+      if (!hit) return;
+      const again = talking(hit.a);
+      for (const f of folk) f.a.talk = null;
+      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: clock + wait + line.seconds }; };
+      const stranger = f => !['waiter', 'chef', 'boss', 'me', 'trader'].includes(f.role);
+      const near = !again && stranger(hit) && folk.find(f => f !== hit && stranger(f) && Math.abs(f.a.x - hit.a.x) + Math.abs(f.a.y - hit.a.y) < 2.4);
+      const two = near && T.chat();
+      if (two) { speak(hit.a, two[0]); hit.a.talk.until += 1.5; speak(near.a, two[1], 1.4); }
+      else speak(hit.a, T.say({ id: hit.a.id, role: hit.role, dish: hit.dish && String(hit.dish).replace(_t('【UR】'), ''), price: hit.price }, hit.a.voice ||= {}, st));
+      global.BistroAudio?.cue?.('tap');
+    }
+    // The bubble keeps its size on the screen, whatever the zoom.
+    function talkBubble(a) {
+      const line = a.talk, size = clamp(400 / (canvas.clientWidth || 400), .7, 1.4), k = size / zoom, p = px(a.x, a.y), english = global.RIFT_I18N?.lang === 'en';
+      if (!line.rows) {
+        c.font = 'bold 25px sans-serif';
+        // Rows end at a comma or full stop when one comes late enough in the row. A mark never begins a row.
+        const parts = english ? line.text.split(/(?<= )/) : Array.from(line.text), rows = [''], mark = /[，。！？、；：”」）…]/, wide = text => c.measureText(text.trimEnd()).width;
+        const whole = wide(line.text), most = whole > 400 ? Math.min(400, whole / Math.ceil(whole / 400) + 45) : 400;
+        parts.forEach((part, i) => {
+          const row = rows.at(-1), ends = !english && row && mark.test(row.at(-1)) && wide(row) > most * .62 && wide(parts.slice(i).join('')) > 60;
+          if (!row || mark.test(part[0]) || (wide(row + part) <= most && !ends)) rows[rows.length - 1] += part;
+          else rows.push(part);
+        });
+        line.rows = rows; line.half = Math.max(30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
+      }
+      const h = line.rows.length * 33 + 20 + (line.more ? 12 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right] = toWorld(W, 0);
+      const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), foot = Math.max(p.y - 126, top + h * k);
+      const grow = reduced ? 1 : Math.min(1, .6 + (clock - line.from) * 4);
+      c.save();
+      c.translate(p.x, foot); c.scale(k * grow, k * grow);
+      const mid = (cx - p.x) / k;
+      c.fillStyle = '#fff6e4'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
+      c.beginPath(); c.roundRect(mid - line.half, -h - 10, line.half * 2, h, 16); c.fill(); c.stroke();
+      const tail = clamp(0, mid - line.half + 24, mid + line.half - 24);
+      c.beginPath(); c.moveTo(tail - 9, -11.5); c.lineTo(tail, 2); c.lineTo(tail + 9, -11.5); c.fill(); c.stroke();
+      c.fillStyle = '#4a2c22'; c.font = 'bold 25px sans-serif'; c.textAlign = 'center';
+      line.rows.forEach((row, i) => c.fillText(row.trimEnd(), mid, -h + 25 + i * 33));
+      if (line.more) for (let i = -1; i < 2; i++) { c.globalAlpha = Math.floor(t * 3) % 3 === i + 1 ? 1 : .35; c.beginPath(); c.ellipse(mid + i * 14, -22, 4, 4, 0, 0, Math.PI * 2); c.fill(); }   // there is more: tap again
+      c.restore();
+    }
 
     // Road, walls and floor are painted once per floor size, on an exact tile grid.
     function resize(cols, rows, walls, front, floorStyle) {
@@ -1096,7 +1151,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (document.hidden || !canvas.clientWidth) { previous = -1; return; }
       if (previous >= 0 && time - previous < 30) return;
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
-      previous = time; t += reduced ? 0 : dt;
+      previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0;
       const st = getState(), objects = [], labels = [], orders = [];
       // The picture takes the shape of the space it gets, so nothing is stretched or cut.
       const shape = Math.round(clamp(canvas.clientHeight / canvas.clientWidth || 1.5, .6, 2.2) * W);
@@ -1215,8 +1270,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         });
       }
       fillCrowd(10);
+      const togo = a => a.path.reduce((n, p, i) => { const q = i ? a.path[i - 1] : a; return n + Math.abs(p.x - q.x) + Math.abs(p.y - q.y); }, 0);
       for (const a of crowd) {
-        if (a.pause > 0) {
+        // Who talks stands still, and so does whoever comes up behind. Afterwards they walk faster until they are back in step.
+        const gone = togo(a);
+        a.held = talking(a) || crowd.some(o => o !== a && o.held && o.lane === a.lane && gone - togo(o) > 0 && gone - togo(o) < WAY);
+        if (a.held) {
+          a.lag = (a.lag || 0) + dt;
+          if (talking(a)) a.back = false;
+        } else if (a.pause > 0) {
           a.pause = Math.max(0, a.pause - dt);
           a.back = true; a.flip = dg.side === 'L';
         } else {
@@ -1227,14 +1289,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.considered = true;
             a.pause = 0.6 + Math.random() * 0.7;
           }
-          if (advance(a, reduced ? 0 : dt * a.speed)) {
+          const rush = a.lag > 0 ? 1.5 : 1;
+          if (a.lag > 0) a.lag -= dt * .5;
+          if (advance(a, reduced ? 0 : dt * a.speed * rush)) {
             const way = street(...LANES[a.lane]);
             const walker = WALKERS.indexOf(a.id);
             if (walker >= 0) a.id = WALKERS[(walker + 5) % WALKERS.length];
-            Object.assign(a, way[0], { path: way.slice(1), considered: false, pause: 0 });
+            Object.assign(a, way[0], { path: way.slice(1), considered: false, pause: 0, lag: 0, talk: null, voice: null });
           }
         }
-        objects.push({ z: a.x + a.y, draw: () => person(a, !reduced && !(a.pause > 0)) });
+        meet(a, 'pass');
+        objects.push({ z: a.x + a.y, draw: () => person(a, !reduced && !a.held && !(a.pause > 0)) });
       }
 
       const COUNTER_BACK = global.RIFT_DATA.COUNTER_BACK;
@@ -1304,6 +1369,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         const wiping = cleanIdx >= 0;
         if (wiping) { faceTarget(chef, tables[cleanIdx].gx, tables[cleanIdx].gy); wiped.set(cleanIdx, clearOf(chef)); }
+        meet(chef, 'boss');
         objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy, home && !busy && !wiping, wiping ? 'clean' : '') });
 
         // Hired staff sprites. Each one follows its own task from the game (st.tasks), so two workers
@@ -1406,6 +1472,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               } });
             }
             const service = kind === 'clean' || kind === 'greet' ? kind : '';
+            meet(a, emp.role === 'chef' ? 'chef' : 'waiter');
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
@@ -1438,7 +1505,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const start = sidewalkCorner();
           traderActor = { ...start, uid: st.trader.uid, ico: st.trader.ico, id: 7, back: true, flip: false, walk: 0, path: enterPath(start, dg.inTile, blocked) };
         } else if (!st.trader && traderActor) {
-          traderActor.path = leavePath(traderActor, blocked, dg.exitPt);
+          traderActor.path = leavePath(traderActor, blocked, dg.exitPt); traderActor.role = 'trader';
           leaving.push(traderActor); traderActor = null;
         }
         if (traderActor) {
@@ -1447,6 +1514,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const here = advance(ta, dt * 3);
           ta.walk += dt * 12;
           if (here) { ta.back = false; ta.flip = dg.side === 'R'; }
+          meet(ta, 'trader');
           objects.push({ z: ta.x + ta.y, draw: () => person(ta, !here, false, false, false, here) });
           const tp = px(ta.x, ta.y);
           labels.push(() => {
@@ -1468,7 +1536,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             queueActors.delete(uid);
             if (seatUids.has(uid) || floorUids.has(uid)) handoffFromQueue.set(uid, qa);
             else {
-              qa.path = sidewalkPath(qa, farLeft(WALK));
+              qa.path = sidewalkPath(qa, farLeft(WALK)); qa.role = 'angry';
               leaving.push(qa);
             }
           }
@@ -1478,7 +1546,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           floorActors.delete(uid);
           if (activeQUids.has(uid)) queueActors.set(uid, { ...fa, slot: -1 });
           else {
-            fa.path = [...leavePath(fa, blocked), ...sidewalk(!fa.fromLeft).reverse()];
+            fa.path = [...leavePath(fa, blocked), ...sidewalk(!fa.fromLeft).reverse()]; fa.role = 'angry';
             leaving.push(fa);
           }
         }
@@ -1498,6 +1566,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           qa.walk += dt * 12;
           if (qStill) { qa.back = true; qa.flip = dg.side === 'L'; }
           const qp = px(qa.x, qa.y);
+          meet(qa, 'queue');
           objects.push({ z: qa.x + qa.y, draw: () => person(qa, !qStill, false, false, false, qStill) });
           labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax));
         });
@@ -1505,7 +1574,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // A guest from the street: someone of the passing crowd turns to the door, else a new face comes along the pavement.
         const newcomer = g => {
           const fromLeft = serial++ % 2 === 0;
-          const onDoorStreet = w => dg.side === 'R'
+          const onDoorStreet = w => talking(w) ? false : dg.side === 'R'
             ? (w.x >= COLS + 1 && w.x < COLS + 4.5 && w.y > 0 && w.y < ROWS + 3)
             : (w.y >= ROWS + 1 && w.y < ROWS + 4.5 && w.x > 0 && w.x < COLS + 3);
           const pick = !g.isDark && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
@@ -1525,6 +1594,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             if (late && outside(a)) Object.assign(a, dg.inPt);
             floorActors.set(g.uid, a);
           }
+          meet(a, g.me ? 'me' : g.waited ? 'inside' : 'walk');
           if (g.phase !== 'escort') a.led = false;
           const tb = g.phase === 'walking' ? tables[g.target] : null;
           const goal = g.phase + (tb ? g.target : '') + (a.led ? 'led' : '');
@@ -1558,7 +1628,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.goal = '';
             checkoutActors.set(sUid, a);
           } else {
-            a.path = [...leavePath(a, blocked), ...sidewalk(!a.fromLeft).reverse()];
+            a.path = [...leavePath(a, blocked), ...sidewalk(!a.fromLeft).reverse()]; a.role = 'angry';
             leaving.push(a);
           }
         }
@@ -1581,6 +1651,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.fresh = false;
           }
           settle(a);
+          meet(a, seat.me ? 'me' : seatRole(seat), { dish: seat.dishName, price: seat.price });
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
           a.walk += dt * 13;
           if (seated) { a.back = tb.seat[2]; a.flip = tb.seat[3]; a.sat = (a.sat || 0) + dt; }
@@ -1595,7 +1666,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             }
             const waiting = seat.phase === 'cooking' || seat.phase === 'delivering';
             if (waiting) a.said = (a.said || 0) + dt;                    // the call comes with the order, not with sitting down
-            if (waiting && a.said < 2.8) orders.push([head.x, head.y - 134, seat.dishName]);
+            if (waiting && a.said < 2.8 && !talking(a)) orders.push([head.x, head.y - 134, seat.dishName]);
             if (seat.phase === 'thinking' && seat.elapsed > 0) labels.push(() => ponder(head.x, head.y - 124));
             if (seat.phase === 'eating') {
               objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 6) });
@@ -1661,6 +1732,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             }
           }
           const cp = px(ca.x, ca.y);
+          meet(ca, co.payText ? 'leave' : 'pay', { dish: co.dishName, price: co.price ?? co.pay });
           objects.push({ z: ca.x + ca.y, draw: () => person(ca, !cStill, false, false, false, cStill) });
           labels.push(() => {
             drawMiniPatience(cp.x, cp.y - 122, co.patienceLeft, co.patienceMax);
@@ -1678,9 +1750,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
         for (let i = leaving.length - 1; i >= 0; i--) {
           const a = leaving[i];
-          a.walk += dt * 13;
-          if (advance(a, dt * 3)) leaving.splice(i, 1);
-          else objects.push({ z: a.x + a.y, draw: () => person(a, true) });
+          const stay = talking(a);
+          if (!stay) a.walk += dt * 13;
+          if (!stay && advance(a, dt * 3)) { leaving.splice(i, 1); continue; }
+          meet(a, a.role || 'leave');
+          objects.push({ z: a.x + a.y, draw: () => person(a, !stay) });
         }
       }
 
@@ -1820,6 +1894,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.lineWidth = 6; c.strokeStyle = '#4a2c22'; c.strokeText(p.text, x, y);
         c.fillStyle = p.color || '#ffe08a'; c.fillText(p.text, x, y);
       }
+      if (!st.editMode) for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
     }
     ready.then(() => { if (!stopped && !paused && !raf) raf = requestAnimationFrame(frame); });
     return { active(on) {               // a hidden diner draws nothing, so other screens get the whole frame

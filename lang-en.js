@@ -2993,6 +2993,7 @@ window.RIFT_EN = {
   "客人不知道厨房缺不缺料，缺料时照样会来，点不到菜就不高兴。在「菜单定价」打开「缺料自动停业」，没有菜可做时就不接客。": "Guests can't tell when food runs short. They still come, and leave unhappy. Turn on \"Close when out of stock\" under Menu to let nobody in while nothing can be cooked.",
   "空桌谁先走到谁先坐。没有空桌的客人在店里等，等的人越多，大家越没耐心。多摆桌子、多请人就能改善。": "An empty table goes to whoever reaches it first. The others wait inside, and the more who wait, the less patient everyone gets. More tables and staff help.",
   "名声越高，客人越多，也越常慢慢吃并多付 25%。": "More fame brings more guests, and more of them take their time and pay 25% more.",
+  "点一点店里和街上的人，他们会说话。气泡下面有三个点，就是还没说完，再点一次。": "Tap the people in the diner and on the street, and they will talk. Three dots at the bottom of the bubble mean there is more: tap again.",
   "等太久、点不到菜、吃到难吃的菜，每位客人扣 1 名声，每分钟扣的有上限，也不会扣到 20 以下。中毒另扣 10。": "Waiting too long, finding nothing to order or a bad meal costs 1 fame per guest. The loss per minute is limited and never goes below 20. Poisoning costs another 10.",
   "偶尔会有旅商进店，要在 15 秒内回应。": "Now and then a trader walks in. Answer within 15 seconds.",
   "先请一位厨师。厨师会自动补买菜单缺的食材，太贵、赚不到钱时先不买。": "Hire a chef first. The chef buys missing food for your menu, unless it costs too much to earn on.",
