@@ -24,7 +24,7 @@ def sheet(file, names, wide, cell, edge):
     for i, name in enumerate(names):
         im = fit(name, cell - 2 * edge, cell - 2 * edge)
         out.paste(im, (i % wide * cell + (cell - im.width) // 2, i // wide * cell + (cell - im.height) // 2))
-    save(out, file, 74)
+    save(out, file, 68)
 
 def save(im, file, quality):
     im.save(root / 'art' / file, quality=quality, alpha_quality=88, method=6)
@@ -36,7 +36,7 @@ def bosses(file, put, count, size, foot):
     out = Image.new('RGBA', (count * 400, 400)); out.paste(old, (0, 0))
     for i, name in put.items():
         im = fit(name, *size); out.paste(Image.new('RGBA', (400, 400)), (i * 400, 0)); out.paste(im, (i * 400 + (400 - im.width) // 2, foot - im.height))
-    save(out, file, 88)
+    save(out, file, 80)
 
 data = (root / 'data.js').read_text('utf-8')
 sheet('book.webp', ''.join(re.findall(r"'([^']*)'", re.search(r'const BOOK = \((.*?)\)\.split', data, re.S).group(1))).split(), 8, 112, 3)

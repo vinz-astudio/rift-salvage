@@ -2972,7 +2972,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderMerchant() {
     if (!activeMerchant) return;
     const { type, lv, offer, furnOffer } = activeMerchant;
-    if ($('merchantTitle')) $('merchantTitle').innerHTML = `${D.bookPic('t_' + type.id)} ${type.name} (Lv.${lv})`;
+    if ($('merchantTitle')) $('merchantTitle').innerHTML = `${D.bookPic('t_' + type.id)} <span>${type.name} Lv.${lv}</span>`;
     if ($('merchantDesc')) $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`;
     $('merchantGoldBar').textContent = _t`金币：${D.money(state.gold)}`;
     if ($('btnBuyAll')) $('btnBuyAll').style.display = activeMerchantTab === 'buy' ? 'inline-flex' : 'none';
@@ -3837,7 +3837,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="stove-head"><div>${stepsHtml(d)}</div>
           <button class="pill-btn" id="btnLabReset" ${hot || !d.steps.length && !d.pot.length ? 'disabled' : ''}>${_t('重来')}</button></div>
         ${d.pot.length ? `<div class="pot-list">${d.pot.map((it, i) => D.isSpice(it.id) ? '' : potRow(it, i, next?.[i], air)).join('')}</div>${spices && `<div class="spice-list">${spices}</div>`}`
-          : `<div class="pot-empty">${D.kitPic('boil_pot')}<b>${_t('锅是空的')}</b></div>`}
+          : `<div class="pot-empty">${D.bookPic('u_boil_pot')}<b>${_t('锅是空的')}</b></div>`}
         <div class="lab-tip">${labTip(d, hot)}</div>
       </div>
       <div class="lab-dock">
