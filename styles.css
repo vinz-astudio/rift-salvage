@@ -1591,7 +1591,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 
 /* Two routes, with a separate camera shortcut. */
 .mission-view { background:radial-gradient(ellipse at 95% 8%,#804e37,transparent 48%),#252331; }
-#missions { display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content; gap:12px; }
+#missions { overflow-x:hidden; overscroll-behavior-x:none; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content; gap:12px; }
 #missions[hidden] { display:none; }
 #missions .route-card {
   position:relative; isolation:isolate; overflow:hidden; width:100%; display:flex; flex-direction:column;
@@ -1646,6 +1646,10 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 .route-card.raid .slide-loot .tier-span { max-width:none; }
 .route-card.raid .slide-stats { display:flex; gap:10px; font-weight:800; }
 /* The keys lie on the card in the middle and do not move with it. */
+@media (max-width:380px) {
+  html[lang="en"] #missions .raid-keys { left:calc(var(--peek) + 12px); gap:5px; }
+  html[lang="en"] #missions .raid-keys :is(#raidGo,#raidTry) { padding-inline:clamp(6px, 5 * var(--vw) - 10px, 14px); font-size:14px; }
+}
 .raid-keys { position:absolute; left:calc(var(--peek) + 22px); bottom:26px; display:flex; gap:8px; } #missions .raid-keys button { border:0; font-size:15px; font-weight:900; min-height:44px; margin:0; } #missions #raidTry { background:#fff3d8; padding-inline:14px; } .raid-keys [hidden] { display:none; }
 #missions #raidGo { background:color-mix(in srgb,var(--gc) 70%,#ffe08a); } #raidGo em { margin-left:7px; padding:2px 7px; border-radius:99px; background:#2b1a22; color:#ffe58a; font-size:13px; font-style:normal; } #missions #raidGo.shut { background:#cfc3b4; padding-inline:14px; font-size:14px; }
 .raid-step { position:absolute; z-index:1; left:0; top:calc(66% - 24px); width:36px; height:48px; } .raid-step.harder { left:auto; right:0; transform:scaleX(-1); }
@@ -1674,7 +1678,7 @@ html[lang="en"] #raidEvent > b { font-size:min(22px,calc(5.6 * var(--vw))); }
 .event-foot > em { flex:none; white-space:nowrap; padding:7px 20px 9px; border-radius:12px; background:#ffd477; box-shadow:inset 0 -4px #0002; color:#3b2822; font-size:15px; font-style:normal; font-weight:900; line-height:1.2; text-shadow:none; }
 #missions #raidEvent .raid-medals { display:flex; gap:3px; padding:3px 8px; border-radius:99px; background:#160a2bd9; } .raid-medals i { flex:none; width:26px; line-height:0; opacity:.55; filter:grayscale(1); } #missions #raidEvent .raid-medals .medal { max-width:none; } .raid-medals i.met { opacity:1; filter:none; }
 /* The event boss is too big for its card: the head rises over the upper edge, while the right side and the feet end at the rim. */
-#missions #raidEvent { height:164px; min-height:0; overflow:visible; margin-top:26px; }
+#missions #raidEvent { height:164px; min-height:0; overflow:clip visible; margin-top:26px; }
 .route-card#raidEvent .game-sprite { --icon:min(66 * var(--vw),226px); --cut:calc(.16 * var(--icon)); --side:var(--cut); right:calc(-1 * var(--side)); bottom:calc(-1 * var(--cut)); clip-path:inset(0 var(--side) var(--cut) 0 round 0 0 18px 0); transform:none; }
 @media (max-width:350px) { .route-card#raidEvent .game-sprite { --side:calc(.25 * var(--icon)); } }
 #missions .expedition {
