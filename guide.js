@@ -259,7 +259,8 @@
       return;
     }
     ring.hidden = false;
-    Object.assign(ring.style, { left: box.left - app.left - 4 + 'px', top: box.top - app.top - 4 + 'px', width: box.width + 8 + 'px', height: box.height + 8 + 'px' });
+    const top = Math.max(box.top - 4, view.top), bottom = Math.min(box.bottom + 4, low);   // only around what can be seen of it
+    Object.assign(ring.style, { left: box.left - app.left - 4 + 'px', top: top - app.top + 'px', width: box.width + 8 + 'px', height: bottom - top + 'px' });
   }
   $('guideBar').onclick = () => { if (reached(step())) claim(); else openCard(); };
   setInterval(tick, 250);

@@ -7,7 +7,7 @@ const [langs = 'zh,en', only = ''] = process.argv.slice(2);
 const HOOK = `window.__UI = { get t() { return activeTarget; }, set angle(v) { capAngle = v; }, set combo(v) { capCombo = v; }, setMainMode, showMerchantPrompt, restoreExploration, renderHoleReadout, renderLab, get lab() { return lab; } };\n`;
 
 async function newPage(browser, lang, fresh) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'zh-CN', permissions: ['camera'] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'zh-CN' });
   const page = await ctx.newPage(); page.setDefaultTimeout(10000); page.on('dialog', d => d.accept());
   page.on('pageerror', e => console.log('PAGE ERROR', e.message));
   await page.route('**/app.js*', async r => { const res = await r.fetch(), body = await res.text(); r.fulfill({ response: res, body: body.replace('  window.__RIFT_TEST__ = ', '  ' + HOOK + '  window.__RIFT_TEST__ = ') }); });
@@ -73,7 +73,7 @@ const SHOTS = {
 };
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const browser = await chromium.launch();
   const jobs = langs.split(',').flatMap(lang => Object.keys(SHOTS).filter(id => !only || only.split(',').includes(id)).map(id => [lang, id]));
   const work = async () => {
     for (let job; (job = jobs.shift());) {
