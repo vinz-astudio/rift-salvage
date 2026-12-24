@@ -52,7 +52,7 @@ for file in ('furn.png','furn-back.webp','outdoor.png','details.webp','trophies-
             alpha = np.packbits(im[y:y+240, x:x+240] > 140)
             masks[f'{file}:{x}:{y}'] = base64.b64encode(alpha).decode()
 rows = json.loads(subprocess.check_output(['node','-e',probe], cwd=root, input=json.dumps(masks).encode()))
-assert len(rows)==140
+assert len(rows)==208
 violations = {}
 for outside, name, rot, cols, rows_n, center, draw, at in rows:
     file, sx, sy, sw, sh, dx, dy, w, h = draw
@@ -70,7 +70,7 @@ for outside, name, rot, cols, rows_n, center, draw, at in rows:
     # Independent bottom silhouette in screen coordinates. Rear contact on
     # opaque furniture is inferred by symmetry. Rugs expose all four edges.
     rug = name == 'f_carpet_rug'
-    narrow = name in 'f_neon_sign f_holo_menu o_arrow o_lantern o_clock o_postbox f_shroom_lamp f_potted_moss f_cactus'.split()
+    narrow = name in 'f_neon_sign f_holo_menu o_arrow o_lantern o_clock o_postbox f_shroom_lamp f_potted_moss f_cactus f_fan f_lampjar'.split()
     feet = u[v >= v.max() - (1 if rug else .125 if narrow else .34)*np.ptp(v)]
     assert abs(feet.min()+feet.max()) < .01, (name,rot)
     assert abs(u).max()<25*(cols+rows_n)
@@ -79,7 +79,7 @@ for outside, name, rot, cols, rows_n, center, draw, at in rows:
         excess=max(excess,abs(v+u/2).max()-25*cols,abs(v-u/2).max()-25*rows_n)
     else:
         depth = np.ptp(feet)+w/sw
-        if name in 'f_barrel_stove f_water_fountain f_neon_sign f_shroom_lamp f_potted_moss f_cactus o_clock o_lantern'.split():
+        if name in 'f_barrel_stove f_water_fountain f_neon_sign f_shroom_lamp f_potted_moss f_cactus f_spool f_fan f_lampjar f_tireflower o_clock o_lantern'.split():
             offset=v.max()+h/sh/2-depth*.21
         else:
             offset=((v+u/2).max()+(v-u/2).max())/2+.75*h/sh-depth/4

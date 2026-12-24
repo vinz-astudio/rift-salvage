@@ -10,3 +10,4 @@
   2. `python tests/angles.py`
   3. `python tests/art-consistency.py`
 - **Canonical art spec & tooling**: See `docs/art/style-card.md` and `tools/harmonize-art.py`.
+- **Style and tools**: read the first section of `docs/art/style-card.md` before making any picture. Never draw art with code (SVG, canvas, PIL): use an image generation tool, and tell Vinz when none is available. Items look the same everywhere: `itemIco(def)`, not `def.ico`.

@@ -42,6 +42,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const FURN = Object.fromEntries(global.RIFT_DATA.FURNITURE.map((f, i) => [f.id, i])), BOWL = 18;
   const FURN_BACK = { f_barrel_stove: 0, f_potted_moss: 4, f_water_fountain: 7 };
   const PAIRS = Object.fromEntries([...global.RIFT_DATA.FURNITURE, ...(global.RIFT_DATA.OUTDOOR_ITEMS || [])].filter(f => f.pair != null).map(f => [f.id, f.pair]));
+  const TABLES = new Set(global.RIFT_DATA.FURNITURE.filter(f => f.cat === 'table').map(f => f.id));
   const OUTDOOR_ART = { f_counter: [0, 1], o_menu: [2, 3], o_sign: [4, 5], o_lantern: [6, 7], o_planter: [8, 9], o_arrow: [10, 11], o_holo: [12, 13] };
   // Native facing rotation matching COUNTER_BACK[(rot+2)%4]:
   // 0 = down-right (+x), 1 = down-left (+y), 2 = up-left (-x, back on down-right), 3 = up-right (-y, back on down-left)
@@ -53,7 +54,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
-    f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0' };
+    f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_lampjar: '#ffc85a' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
   const LEG = 25;
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
@@ -723,7 +724,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (hi>=lo) {
           const rug = id==='f_carpet_rug';
           // Ignore projecting signboards, leaves and tabletops when finding the feet.
-          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus'].includes(id) ? 0.125 : 0.34)*(yMax-top);
+          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus','f_fan','f_lampjar'].includes(id) ? 0.125 : 0.34)*(yMax-top);
           let left=N, right=-1;
           for (let x=lo;x<=hi;x++) if (bottom[x]>=yMax-band) {
             left=Math.min(left,x); right=x;
@@ -736,7 +737,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a=Math.max(a,bottom[x]+1+(x+1-cx)/2);
             b=Math.max(b,bottom[x]+1+(cx-x)/2);
           }
-          const round = ['f_barrel_stove','f_water_fountain','f_neon_sign','f_shroom_lamp','f_potted_moss','f_cactus','o_clock','o_lantern'].includes(id);
+          const round = ['f_barrel_stove','f_water_fountain','f_neon_sign','f_shroom_lamp','f_potted_moss','f_cactus','o_clock','o_lantern','f_fan','f_lampjar','f_tireflower','f_spool'].includes(id);
           const cy=rug ? (top+yMax+1)/2 : round ? yMax+1-width*.21 : (a+b)/2-width/4;
           let rx=a-cy, ry=b-cy;
           if (rug) {
@@ -779,7 +780,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const native = back ? (id==='f_counter'?3:BACK_NATIVE[id]??2) : FRONT_NATIVE[id]??0;
       if (id==='f_trophy_shelf' && r===1) return grounded(id,r,images.trophiesLeft,1,0,x,y,alpha,false);
       if (ASYM_LEFT[id]!=null && r===1) return grounded(id,r,images.asymLeft,4,ASYM_LEFT[id],x,y,alpha,false);
-      if (PAIRS[id]!=null) return grounded(id,r,images.details,4,PAIRS[id]+Number(back),x,y,alpha,r!==native);
+      if (PAIRS[id]!=null) return grounded(id,r,images.details,4,PAIRS[id]+Number(back && !TABLES.has(id)),x,y,alpha,r!==native);
       if (OUTDOOR_ART[id]) return grounded(id,r,images.outdoor,4,OUTDOOR_ART[id][Number(back)],x,y,alpha,r!==native);
       if (back && FURN_BACK[id]!=null) return grounded(id,r,images.furnBack,4,FURN_BACK[id],x,y,alpha,r!==native);
       grounded(id,r,images.furn,5,FURN[id],x,y,alpha,r%2!==native%2);
@@ -1126,7 +1127,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const index = FURN[node.id], def = st.furnitureMap[node.id];
         if (index === undefined || !def) continue;
         const p = floorCenter(node), rug = node.id === 'f_carpet_rug';
-        if (def.cat === 'table') tables.push({ gx: node.x, gy: node.y, top: TOP[index] || 44, rot: node.rot || 0 });
+        if (def.cat === 'table') tables.push({ gx: node.x, gy: node.y, top: TOP[index] || def.top || 44, rot: node.rot || 0 });
         const [w,h] = footprint(node);
         if (!rug) for (const [x,y] of floorCells(node)) blocked.add(y*COLS+x);
         objects.push({ z:rug ? -1 : node.x+node.y+(w+h)/2, draw() {
