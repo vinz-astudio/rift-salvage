@@ -7164,10 +7164,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function paintVersion() {
     const old = online.state === 'old';
-    const text = { asking: _t('正在检查更新…'), newest: _t('已是最新版'), old: _t`有新版 v${online.version}`, failed: _t('没连上网，查不到新版') }[online.state];
+    const text = { asking: _t('正在检查更新…'), newest: '', old: _t`有新版 v${online.version}`, failed: _t('没连上网，查不到新版') }[online.state];
     document.querySelectorAll('.version-line').forEach(line => {
       line.classList.toggle('old', old);
-      line.innerHTML = `<span>v${VERSION} · ${text}</span>${old ? `<button class="pill-btn amber" data-version="load">${_t('更新')}</button>` : online.state === 'failed' ? `<button class="pill-btn" data-version="ask">${_t('重试')}</button>` : ''}`;
+      line.innerHTML = `<span>v${VERSION}${text ? ' · ' + text : ''}</span>${old ? `<button class="pill-btn amber" data-version="load">${_t('更新')}</button>` : online.state === 'failed' ? `<button class="pill-btn" data-version="ask">${_t('重试')}</button>` : ''}`;
       const key = line.querySelector('button');
       if (key) key.onclick = () => { if (!old) return askVersion(); if (!leaving) saveState(); location.reload(); };
     });
