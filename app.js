@@ -234,7 +234,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { name: _t('裂齿兽'), icon: artIcon(0), kind: _t('怪物'), loss: 2, cat: 'meat', loot: _t('肉类'), goldLoss: _t('被咬伤，医药费'), itemLoss: _t('叼走了') },
     { name: _t('噬粮蜂群'), icon: artIcon(1), kind: _t('生物'), loss: 3, cat: 'plant', loot: _t('菌植'), goldLoss: _t('被蜇伤，医药费'), itemLoss: _t('吃掉了') },
     { name: _t('荒原劫匪'), icon: artIcon(2), kind: _t('敌人'), gold: 25, cat: 'sea', loot: _t('掠来的水产'), goldLoss: _t('被抢走'), itemLoss: _t('抢走了') },
-    { name: _t('裂隙宝箱怪'), icon: artIcon(3), kind: _t('拟态怪'), loss: 3, cat: 'junk', loot: _t('珍稀战利品'), goldLoss: _t('被咬伤，医药费'), itemLoss: _t('吞掉了') }
+    { name: _t('裂隙宝箱怪'), icon: D.bookSprite('mimic'), kind: _t('拟态怪'), loss: 3, cat: 'junk', loot: _t('珍稀战利品'), goldLoss: _t('被咬伤，医药费'), itemLoss: _t('吞掉了') }
   ];
 
   function grantStove(save, utensil) {
@@ -1575,7 +1575,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('stageBox').innerHTML = _t`
       <div class="exp-event" style="--rc:#f0a84b;">
         <div class="exp-alert" style="color:#ffd49d;">🧳 裂隙旅商出现 · Lv.${mLv}</div>
-        <div class="exp-icon">${mType.ico}</div>
+        <div class="exp-icon">${D.bookPic('t_' + mType.id)}</div>
         <strong>${mType.name}</strong>
         <div>${mType.desc}</div>
         <div class="exp-note">选择「进行交易」并在离开后，本批其余次元洞会随之坍缩；若「暂不交易」，将继续探索此裂隙。</div>
@@ -1805,8 +1805,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="cand-row">
         ${candidates.map((c, i) => c.isMerchant ? _t`
           <div class="cand" style="--rc:#f0a84b;border-style:dashed;" data-idx="${i}">
-            <div class="sil-box" >${artIcon(3)}</div>
-            <div class="cand-tier">${c.merchantType.ico} 神秘旅商</div>
+            <div class="sil-box" >${D.bookPic('t_' + c.merchantType.id)}</div>
+            <div class="cand-tier">神秘旅商</div>
             <div class="cand-cells">Lv.${c.merchantLv}</div>
             <div class="cand-diff">可交易</div>
           </div>
@@ -2944,7 +2944,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     box.hidden = !dinerTrader || mainMode !== 'rest' || editMode || !!visitScene;
     if (!dinerTrader) return;
     const { type, lv, left } = dinerTrader;
-    box.innerHTML = `<div class="trader-head"><span class="trader-ico">${type.ico}</span><div><b>${_t`${type.name} · Lv.${lv}`}</b><small>${_t('🧳 次元旅商来店里了，要交易吗？')}</small></div></div>
+    box.innerHTML = `<div class="trader-head"><span class="trader-ico">${D.bookPic('t_' + type.id)}</span><div><b>${_t`${type.name} · Lv.${lv}`}</b><small>${_t('🧳 次元旅商来店里了，要交易吗？')}</small></div></div>
       <div class="trader-time"><i style="width:${left / D.DINER_TRADER.waitSec * 100}%"></i></div>
       <div class="trader-keys"><button class="pill-btn amber" id="traderYes">${COIN + _t('交易')}</button><button class="pill-btn" id="traderNo">${_t('不用了')}</button></div>`;
     $('traderYes').onclick = () => openMerchant({ merchantType: type, merchantLv: lv }, null, 'diner');
@@ -2972,7 +2972,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderMerchant() {
     if (!activeMerchant) return;
     const { type, lv, offer, furnOffer } = activeMerchant;
-    if ($('merchantTitle')) $('merchantTitle').textContent = `${type.ico} ${type.name} (Lv.${lv})`;
+    if ($('merchantTitle')) $('merchantTitle').innerHTML = `${D.bookPic('t_' + type.id)} ${type.name} (Lv.${lv})`;
     if ($('merchantDesc')) $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`;
     $('merchantGoldBar').textContent = _t`金币：${D.money(state.gold)}`;
     if ($('btnBuyAll')) $('btnBuyAll').style.display = activeMerchantTab === 'buy' ? 'inline-flex' : 'none';
@@ -3611,7 +3611,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const row = document.createElement('div');
       row.className = `card-row ${owned ? 'done' : can ? 'ready' : 'waiting'}`;
       row.innerHTML = `
-        <div class="rec-ico">${u.ico}</div>
+        <div class="rec-ico">${D.bookPic('u_' + u.id)}</div>
         <div class="rec-info">
           <div class="rec-title">${u.name}</div>
           <div class="rec-desc">${u.desc}</div>
@@ -3780,7 +3780,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       + [...k.flav].map(f => tag(D.FLAVORS[f], air.flav[f]?.good || f === 'N' && numb ? 'yes' : '')).join('') + [...k.tex].map(t => tag(D.TEXTURES[t], now.includes(t) ? 'yes' : '')).join('')
       + (k.hidden ? tag('?×' + k.hidden, 'secret') : '') + (now.length ? `<span>${_t`现在${tasteWords(now, D.TEXTURES)}`}</span>` : '');
   }
-  const wayPic = id => D.kitPic(LAB_UTENSIL[id].id) || `<span class="kit-sign">${LAB_UTENSIL[id].ico}</span>`;
+  const wayPic = id => D.bookPic('u_' + LAB_UTENSIL[id].id);
   // The picture of an item on a plate in the colour of its rarity, with how many there are.
   const labPic = (id, n = 1) => `<span class="lab-pic" style="--fc:${D.TIERS[D.ITEMS[id].tier].color}">${itemIco(D.ITEMS[id])}${n > 1 ? `<em>×${n}</em>` : ''}</span>`;
   const outKey = it => it.raw ? `<button class="pot-out" data-out="${it.id}" aria-label="${_t('拿出来')}">✕</button>` : '';
@@ -5640,26 +5640,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const partList = cost => Object.entries(cost || {}).map(([id, n]) => `${itemIco(D.ITEMS[id])}${D.ITEMS[id].name}×${n}`).join(_t('、'));
   const dishStars = d => `🍊${d.edibleStars} 💀${d.darkStars}`;
   function codexRecipes() {
-    const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: '🍲', name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
+    const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: D.dishPic(d), name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
       about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
     return [...own, ...D.UR_RECIPES.map(r => { const ok = state.urUnlocked.includes(r.id);
-      return { id: r.id, ico: '🌟', tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), hint: _t('探索捕获时有机会领悟。'),
+      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), hint: _t('探索捕获时有机会领悟。'),
         about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
   }
   const codexTools = () => D.UTENSILS.map(u => { const ok = state.unlockedUtensils.includes(u.id);
-    return { id: u.id, ico: u.ico, name: u.name, have: ok ? 1 : 0, note: ok ? '✓' : '', about: () => [u.desc, !ok && _t('在「后厨管理」的「厨具管理」打造：') + partList(u.cost) + (u.goldCost ? ` ${COIN}${u.goldCost}` : '')] }; });
+    return { id: u.id, ico: D.bookPic('u_' + u.id), name: u.name, have: ok ? 1 : 0, note: ok ? '✓' : '', about: () => [u.desc, !ok && _t('在「后厨管理」的「厨具管理」打造：') + partList(u.cost) + (u.goldCost ? ` ${COIN}${u.goldCost}` : '')] }; });
   const codexFurniture = () => D.FURNITURE.map(f => {
     const n = (state.furnitureInv[f.id] || 0) + [...state.layout, ...(state.front?.items || [])].filter(x => x.id === f.id).length;
     return { id: f.id, ico: furnitureIcon(f), name: f.name, sec: BUILD_TABS.find(([key]) => key === f.cat)?.[1] || _t('摆设'), have: n, about: () => [f.bonusText, _t('在餐厅右上角的「布置」制作：') + partList(f.craftCost) + (f.goldCost ? ` ${COIN}${f.goldCost}` : '')] }; });
   // The machines of the factory. A bed counts the plots that use it now.
   function codexMachines() {
     const inUse = key => farmPlots().filter(p => D.growPlan(p.id)?.bed === key).length, build = _t('在培育工厂的「设备扩建」建造。');
-    const beds = [['plant', '🌿', _t('种蔬菜和谷物，在空地播种就会搭好。')], ['fungi', '🍄', _t('种各种菌菇，在空地接种就会搭好。')], ['sea', '🐟', _t('养水产，在空地投喂就会搭好。')], ['meat', '🥩', _t('培养肉类，在空地开工就会搭好。')], ['season', '🧂', _t('发酵调味料，在空地开工就会搭好。')]];
-    return [...beds.map(([key, ico, text]) => ({ id: 'bed-' + key, ico, name: BEDS[key].label, sec: _t('培育设备'), have: inUse(key), about: () => [text, _t('数量是现在正在使用的地块。')] })),
-      { id: 'maker', ico: '⚙️', name: _t('加工机'), sec: _t('厂房与帮手'), have: farmMakers().length, about: () => [D.rarityText(_t('把 III 级食材做成 IV 级，再一步步做到 VI 级。')), _t('每座加工坊有 2 台。') + build] },
-      { id: 'hall-make', ico: '⚗️', name: _t('加工坊'), sec: _t('厂房与帮手'), have: builtHalls('make'), about: () => [_t('放加工机的厂房。所有机器都在同一间。'), build] },
-      { id: 'hall-grow', ico: '🌱', name: _t('温室'), sec: _t('厂房与帮手'), have: builtHalls('grow'), about: () => [_t('每座多 4 块地。'), build] },
-      { id: 'robot', ico: '🤖', name: _t('帮手机器人'), sec: _t('厂房与帮手'), have: state.farmHelpers || 0, about: () => [D.rarityText(_t`自动收获、自动再种，最高到 ${D.TIERS[botTier()].tag} 级，随工厂等级提升。`), _t('在培育工厂的「帮手设置」聘请。')] }];
+    const beds = [['plant', _t('种蔬菜和谷物，在空地播种就会搭好。')], ['fungi', _t('种各种菌菇，在空地接种就会搭好。')], ['sea', _t('养水产，在空地投喂就会搭好。')], ['meat', _t('培养肉类，在空地开工就会搭好。')], ['season', _t('发酵调味料，在空地开工就会搭好。')]];
+    return [...beds.map(([key, text]) => ({ id: 'bed-' + key, ico: D.bookPic('m_bed-' + key), name: BEDS[key].label, sec: _t('培育设备'), have: inUse(key), about: () => [text, _t('数量是现在正在使用的地块。')] })),
+      { id: 'maker', ico: D.bookPic('m_maker'), name: _t('加工机'), sec: _t('厂房与帮手'), have: farmMakers().length, about: () => [D.rarityText(_t('把 III 级食材做成 IV 级，再一步步做到 VI 级。')), _t('每座加工坊有 2 台。') + build] },
+      { id: 'hall-make', ico: D.bookPic('m_hall-make'), name: _t('加工坊'), sec: _t('厂房与帮手'), have: builtHalls('make'), about: () => [_t('放加工机的厂房。所有机器都在同一间。'), build] },
+      { id: 'hall-grow', ico: D.bookPic('m_hall-grow'), name: _t('温室'), sec: _t('厂房与帮手'), have: builtHalls('grow'), about: () => [_t('每座多 4 块地。'), build] },
+      { id: 'robot', ico: adventure.icon(['advfoes', 4]), name: _t('帮手机器人'), sec: _t('厂房与帮手'), have: state.farmHelpers || 0, about: () => [D.rarityText(_t`自动收获、自动再种，最高到 ${D.TIERS[botTier()].tag} 级，随工厂等级提升。`), _t('在培育工厂的「帮手设置」聘请。')] }];
   }
   function codexGear() {
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
@@ -5669,7 +5669,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
     return { id, ico: D.kitPic(id) || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
-  const codexTraders = () => D.MERCHANT_TYPES.map(m => { const ok = state.discoveredMerchants.includes(m.id); return { note: '', id: m.id, ico: m.ico, name: m.name, known: ok, have: ok ? 1 : 0, hint: _t('探索中偶遇，也会走进餐厅。'), about: () => [m.desc] }; });
+  const codexTraders = () => D.MERCHANT_TYPES.map(m => { const ok = state.discoveredMerchants.includes(m.id); return { note: '', id: m.id, ico: D.bookPic('t_' + m.id), name: m.name, known: ok, have: ok ? 1 : 0, hint: _t('探索中偶遇，也会走进餐厅。'), about: () => [m.desc] }; });
   // Older saves did not note whom the player met, but their records name the ones already beaten.
   const metBefore = (id, records = []) => state.met.includes(id) || Object.keys(state.bestTimes || {}).some(k => records.some(r => k.startsWith(r + '_')));
   function codexBeasts() {
@@ -6467,7 +6467,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       saveState(); updateHUD();
     },
     note: noteGuide,
-    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 100 / 3}% 0"></span>` : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
+    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 25}% 0"></span>` : sheet === 'book' ? D.bookSprite(i) : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
