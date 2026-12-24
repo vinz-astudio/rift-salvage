@@ -107,7 +107,9 @@ self.addEventListener('activate', event => {
 // Network-first with cache fallback for offline PWA support
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  if (new URL(event.request.url).origin !== self.location.origin) return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.searchParams.has('newest')) return;   // the game asks which version is online (app.js): never answered from the cache
   const req = event.request.mode === 'navigate'
     ? new Request(event.request, { cache: 'no-store' })
     : event.request;

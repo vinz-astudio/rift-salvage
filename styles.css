@@ -1360,6 +1360,11 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .lang-switch button{border:0;background:none;color:#e8d9bf;font:inherit;font-size:13px;font-weight:800;padding:6px 12px;min-height:32px}
 .lang-switch button.on{background:var(--amber);color:#2a1a0e}
 .cover-lang{margin-top:6px;display:flex;justify-content:center}
+/* Which version runs, on the cover, in the settings and on the install page */
+.version-line{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:32px;font-size:13px;color:#d9cdb8;text-align:center}
+.version-line.old{color:#ffdb85;font-weight:800}
+.version-line .pill-btn{min-height:32px;padding:4px 14px}
+.cover-overlay .version-line,.web-page .version-line{text-shadow:0 1px 2px #000}
 #settingsLang{margin-left:auto;margin-right:8px}
 .lang-sheet{max-width:340px;height:auto}
 #langBody{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 8px}

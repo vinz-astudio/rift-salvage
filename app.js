@@ -7137,7 +7137,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Switching reloads the page: keep the progress first.
   window.addEventListener('rift-lang-reload', () => saveState());
+  // The version that runs is the one in this script's own address, so a release has no second number to keep in step.
+  // An app that stays open in the background keeps its old version: it asks for the newest page and offers to load it.
+  const VERSION = document.currentScript?.src?.match(/[?&]v=([\d.]+)/)?.[1] || '';
+  const online = { version: '', state: 'asking', at: 0 };      // state: asking, newest, old or failed
+  function newerThan(a, b) {
+    const x = a.split('.').map(Number), y = b.split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  }
+  function paintVersion() {
+    const old = online.state === 'old';
+    const text = { asking: _t('正在检查更新…'), newest: _t('已是最新版'), old: _t`有新版 v${online.version}`, failed: _t('没连上网，查不到新版') }[online.state];
+    document.querySelectorAll('.version-line').forEach(line => {
+      line.classList.toggle('old', old);
+      line.innerHTML = `<span>v${VERSION} · ${text}</span>${old ? `<button class="pill-btn amber" data-version="load">${_t('更新')}</button>` : online.state === 'failed' ? `<button class="pill-btn" data-version="ask">${_t('重试')}</button>` : ''}`;
+      const key = line.querySelector('button');
+      if (key) key.onclick = () => { if (!old) return askVersion(); if (!leaving) saveState(); location.reload(); };
+    });
+  }
+  async function askVersion() {
+    online.at = Date.now();
+    if (online.state === 'failed') { online.state = 'asking'; paintVersion(); }
+    try {
+      const page = await fetch('./index.html?newest', { cache: 'no-store' });
+      online.version = (await page.text()).match(/\/app\.js\?v=([\d.]+)/)[1];
+      online.state = newerThan(online.version, VERSION) ? 'old' : 'newest';
+    } catch { if (online.state !== 'old') online.state = 'failed'; }
+    paintVersion();
+  }
+  paintVersion(); askVersion();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - online.at > 60000) askVersion(); });
+  setInterval(() => { if (!document.hidden) askVersion(); }, 1800000);
   function openAccountModal(tab = 'account') {
+    if (Date.now() - online.at > 10000) askVersion();
     if (mainMode === 'ar') stopCamera();
     activeAccountTab = tab;
     document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('active', b.dataset.atab === activeAccountTab));
@@ -7733,6 +7766,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const out = [], REST = '#btnModeRest', TRIP = '#btnModeMap', FARM = '#btnFarm';
     const add = (thing, ...keys) => out.push([thing, ...keys]);
     const inWindow = (thing, win, page, scene = REST) => add(thing, ...(page ? [`[data-page="${win}:${page}"]`] : []), '#' + WINDOWS[win].key, scene);
+    if (online.state === 'old') add('#accountModal [data-version]', '#btnAccount');
     // Diner
     if (dinerTrader) add('#traderYes', REST);
     if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', '#meTabFriends', '#btnMe', REST);      // the friends key has its own red number
