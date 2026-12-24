@@ -95,14 +95,17 @@ const PARTS = {
     if (await js(() => !!document.getElementById('visitOrder'))) { await tap('#visitOrder'); await scan('visit-menu', '#socialBody'); await tap('[data-order]', 400); await look('visit-review'); await tap('#closeSocial'); await js(() => document.getElementById('visitHome')?.click()); }
   },
   // First steps of a new player: the card and the bar of every step, before and after it is done.
-  async guide({ js, look, wait, tap }) {
+  async guide({ js, look, wait, tap, scan }) {
     await js(() => { const s = RIFT_GAME.state; s.gold = 0; s.dishes = []; s.staff = []; s.layout = s.layout.filter(f => f.id !== 'f_gas_range'); s.unlockedUtensils = s.unlockedUtensils.slice(0, 1); s.adv.tree = {}; });
-    for (let i = 0; i < 11; i++) {
-      await js(i => { const g = RIFT_GAME.state.guide; delete g.done; g.at = i; g.seen = -1; g.n = {}; RIFT_GUIDE._test.tick(); }, i); await wait(300); await look('guide-card-' + i);
+    for (let i = 0; i < 17; i++) {
+      await js(i => { const g = RIFT_GAME.state.guide; delete g.done; g.at = i; g.seen = -1; g.n = {}; document.getElementById('guideModal').classList.remove('open'); RIFT_GUIDE._test.tick(); }, i); await wait(300); await look('guide-card-' + i);
       if (!i) { await tap('#guideSkip'); await look('guide-skip'); }
       await tap('#guideGo', 300); await look('guide-bar-' + i);
     }
-    await js(() => RIFT_GUIDE._test.openLast()); await look('guide-last'); await tap('#guideGo');
+    for (const ch of [0, 1, 2]) { await js(ch => RIFT_GUIDE._test.openChapter(ch), ch); await look('guide-chapter-' + ch); await tap('#guideGo', 300); await js(() => document.getElementById('guideModal').classList.remove('open')); }
+    for (const at of [0, 9]) { await js(at => { const g = RIFT_GAME.state.guide; g.at = g.seen = at; g.bank = 12; RIFT_GUIDE.openList(); }, at); await scan('guide-list-' + at, '#guideBody'); }
+    await js(() => { document.getElementById('guideModal').classList.remove('open'); }); await tap('#btnDaily'); await look('daily-quest'); await tap('#closeDrawer');
+    await js(() => RIFT_GUIDE._test.openLast()); await scan('guide-last', '#guideBody'); await tap('#guideGo');
   },
   async manage({ tap, scan, js, look }) {
     for (const [key, box, pages] of [['btnRest', 'tabRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', 'tabMenu', ['menu:price']], ['btnKitchen', 'tabKitchen', ['kitchen:tools', 'kitchen:market']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); } }

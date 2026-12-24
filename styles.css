@@ -2412,4 +2412,18 @@ span.rarity {
 @media (prefers-reduced-motion: reduce) { .guide-ring { animation:none; } }
 .guide-calm .todo::after { display:none; }      /* at first only the ring points somewhere */
 .guide-sheet { max-width:370px; } .guide-sheet > small { color:var(--amber); font-weight:900; } .guide-sheet h2 { margin:-4px 0 0; font-size:21px; color:#fff0d2; }
-.guide-sheet .help-lines { margin-top:0; font-size:15px; } .guide-sheet .craft-btn { min-height:48px; font-size:16px; } .guide-gift { margin:0; font-size:14px; } .guide-gift b { margin-left:6px; color:#ffd98a; }
+.guide-sheet .help-lines { margin-top:0; font-size:15px; } .guide-sheet .craft-btn { min-height:48px; font-size:16px; }
+
+/* Every card of the main quest is equally high, however long its text: the reward sits at the foot of the body. */
+.guide-sheet { height:min(480px, calc(var(--dvh) * 92)); } .guide-sheet #guideBody { flex:1; display:flex; flex-direction:column; gap:10px; } .guide-sheet #guideBody > * { flex:none; margin:0; } .guide-sheet .guide-gift:last-child { margin-top:auto !important; }
+.guide-keys { display:flex; justify-content:space-between; min-height:44px; } #guideAll[hidden], .guide-keys:not(:has(button:not([hidden]))) { display:none; } #guideAll { flex:none; }
+.guide-gift { padding:10px 12px; border-radius:10px; background:#0004; } .gift-head { display:flex; align-items:center; gap:12px; font-size:15px; } .gift-head span { flex:1; font-size:13px; font-weight:900; color:#ffcf8a; } .gift-head b { color:#ffe3a8; white-space:nowrap; }
+.guide-gift ul { list-style:none; margin:8px 0 0; padding:0; display:grid; grid-template-columns:1fr; } .guide-gift li { display:flex; align-items:center; gap:8px; min-height:28px; padding:2px 0; border-top:1px solid #ffffff14; font-size:14px; }
+.guide-gift ul.two { grid-template-columns:1fr 1fr; column-gap:14px; } .two li { font-size:13px; gap:5px; }
+.guide-gift li > i { flex:none; width:30px; font-style:normal; font-size:20px; line-height:1; text-align:center; } .guide-gift li > span { flex:1; min-width:0; } .guide-gift li > b { flex:none; color:#ffe3a8; }
+.guide-next { font-size:15px; font-weight:800; }
+.guide-sheet .quest-chapter { margin-bottom:8px; } .quest-chapter h3 { margin:0 0 4px; font-size:15px; color:#ffcf8a; } .quest-chapter ol { margin:0 0 6px; padding-left:28px; font-size:14px; }
+.quest-chapter li { padding:3px 0; } .quest-chapter li span { display:inline-block; width:calc(100% - 92px); vertical-align:top; } .quest-chapter li em { display:inline-block; width:92px; text-align:right; white-space:nowrap; font-style:normal; color:#ffd98a; font-weight:800; }
+.quest-chapter li.done { opacity:.6; } .quest-chapter li.now { color:#fff; font-weight:900; } .quest-chapter li.now::marker { color:#ffe066; } .quest-chapter li.now span::before { content:'▶ '; color:#ffe066; }
+.quest-row { display:flex; align-items:center; gap:10px; width:100%; min-height:54px; margin-bottom:10px; padding:8px 12px; border:2px solid #efad56; border-radius:12px; background:#3a2a22; color:#fff0d2; font:inherit; text-align:left; cursor:pointer; }
+.quest-row span { flex:1; min-width:0; display:flex; flex-direction:column; } .quest-row small { font-size:13px; } .quest-row b { font-size:15px; color:#ffcf8a; } .quest-row i { flex:none; font-style:normal; font-weight:900; }
