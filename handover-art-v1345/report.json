@@ -1,0 +1,172 @@
+[
+ {
+  "id": "skills-1",
+  "file": "skills-1.webp",
+  "tool": "Codex built-in image_generation",
+  "tries": 2,
+  "kept_try": 2,
+  "size_asked": "1024x1024",
+  "size": "1254x1254",
+  "cols": 4,
+  "rows": 4,
+  "names": [
+   "torch",
+   "hands",
+   "iron_plate",
+   "boil_pot",
+   "mortar",
+   "smoker",
+   "freezer",
+   "fry_drum",
+   "microwave",
+   "quantum",
+   "overcharge",
+   "vamp_feast",
+   "counter_parry",
+   "fever_beat",
+   "armor_break",
+   "combo_lock"
+  ],
+  "still_wrong": [
+   "Microwave pulses are drawn inside its window, not sent outward",
+   "Meat hammer plate crosses the left quarter line by about 3 px",
+   "Smoker has a wooden bellows",
+   "First try dropped: loose sparks in most cells, 1448x1086"
+  ]
+ },
+ {
+  "id": "skills-2",
+  "file": "skills-2.webp",
+  "tool": "Codex built-in image_generation",
+  "tries": 1,
+  "kept_try": 1,
+  "size_asked": "1024x1024",
+  "size": "1254x1254",
+  "cols": 4,
+  "rows": 4,
+  "names": [
+   "oven",
+   "kiln",
+   "solar",
+   "jar",
+   "steamer",
+   "last_bite",
+   "cryo",
+   "sousvide",
+   "centrifuge",
+   "dark_dish",
+   "prep",
+   "feast",
+   "heat",
+   "cold",
+   "oil",
+   "shock"
+  ],
+  "still_wrong": [
+   "Loose parts: heat waves (roast), sun and small sparks (magnifier), one bubble (dark dish)",
+   "Centrifuge echo is two teal arrows, not a spiral",
+   "Objects come within 5 px of the picture edge"
+  ]
+ },
+ {
+  "id": "gear-1",
+  "file": "gear-1.webp",
+  "tool": "Codex built-in image_generation",
+  "tries": 1,
+  "kept_try": 1,
+  "size_asked": "1024x1024",
+  "size": "1448x1086",
+  "cols": 4,
+  "rows": 4,
+  "names": [
+   "scrap_helm",
+   "rad_goggles",
+   "pot_vest",
+   "plate_coat",
+   "patch_pants",
+   "rivet_greaves",
+   "rubber_boots",
+   "spring_boots",
+   "work_gloves",
+   "wire_fists",
+   "lid_shield",
+   "mirror_buckler",
+   "iron_shovel",
+   "pipe_wrench",
+   "arc_cutter",
+   "lucky_nail"
+  ],
+  "still_wrong": [
+   "Landscape 1448x1086, so cells are 362 x 271.5 px, not square",
+   "Blue spark of the arc cutter is teal, has no brown outline and is slightly apart from the tip",
+   "Objects come within 7 px of the picture edge"
+  ]
+ },
+ {
+  "id": "gear-2",
+  "file": "gear-2.webp",
+  "tool": "Codex built-in image_generation",
+  "tries": 1,
+  "kept_try": 1,
+  "size_asked": "1024x1024",
+  "size": "1254x1254",
+  "cols": 4,
+  "rows": 4,
+  "names": [
+   "battery_charm",
+   "radio_ring",
+   "glass_eye",
+   "bot_mouse",
+   "scav_drone",
+   "medkit",
+   "stim",
+   "emp_trap",
+   "smoke_warp",
+   "s_dmg",
+   "s_arc",
+   "s_crit",
+   "s_guard",
+   "s_lives",
+   "s_combo",
+   "s_pet"
+  ],
+  "still_wrong": [
+   "Loose parts: two teal sparks without brown outline (EMP grenade), dashes beside the fists",
+   "Target ring segment is a quarter of the ring",
+   "Smoke is a plum cloud, not a clear swirl"
+  ]
+ },
+ {
+  "id": "signs",
+  "file": "signs.webp",
+  "tool": "Codex built-in image_generation",
+  "tries": 2,
+  "kept_try": 2,
+  "size_asked": "1024x1024",
+  "size": "1254x1254",
+  "cols": 4,
+  "rows": 4,
+  "names": [
+   "t_combo3",
+   "t_combo5",
+   "t_sharp2",
+   "t_sharp3",
+   "t_alt3",
+   "t_crit2",
+   "t_charge100",
+   "t_side4",
+   "t_react1",
+   "t_miss1",
+   "t_low3",
+   "t_start1",
+   "s_multi",
+   "point",
+   "hanger",
+   "lock"
+  ],
+  "still_wrong": [
+   "Gauge needle points right but slightly above the end of the scale",
+   "First try dropped: uneven rows crossing the quarter lines, 1448x1086"
+  ]
+ }
+]
