@@ -92,52 +92,54 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ELEMENTS = { heat: { name: _t('热'), ico: '🔥' }, cold: { name: _t('冷'), ico: '❄️' }, oil: { name: _t('油'), ico: '🛢️' }, shock: { name: _t('电'), ico: '⚡' } };
   // p: power of the skill that set it off. x: 2 after a flash freeze, else 1. Keys hold the two tastes in alphabetical order.
   const REACTIONS = {
-    'heat+oil': { name: _t('爆燃'), text: m => _t`造成 ${dmg(24, 1, m)} 伤害，每连中 1 次再加 ${dmg(2, 1, m)}`, go: (b, p, x) => b.hurt((24 + 2 * Math.min(20, b.combo)) * p * x) },
+    'heat+oil': { name: _t('爆燃'), text: m => _t`造成 ${dmg(80, 1, m)} 伤害，每连中 1 次再加 ${dmg(7, 1, m)}`, go: (b, p, x) => b.hurt((80 + 7 * Math.min(20, b.combo)) * p * x) },
     'cold+heat': { name: _t('热胀冷缩'), text: () => _t('接下来 4 次命中敌人受伤 +20%'), go: (b, p, x) => { b.vuln = Math.max(b.vuln, 4 * x); } },
     'heat+shock': { name: _t('过载'), text: () => _t('接下来 3 次命中必暴击'), go: (b, p, x) => { b.zap = Math.max(b.zap, 3 * x); } },
     'cold+oil': { name: _t('凝脂'), text: () => _t('接下来 5 次，指针慢三成半，按中范围加宽四成'), go: (b, p, x) => { b.slow = Math.max(b.slow, 5 * x); b.wide = Math.max(b.wide, 5 * x); } },
-    'oil+shock': { name: _t('电炸'), text: m => _t`造成 ${dmg(16, 1, m)} 伤害，蓄力 +12%`, go: (b, p, x) => { b.hurt(16 * p * x); b.fill(12 * x); } },
+    'oil+shock': { name: _t('电炸'), text: m => _t`造成 ${dmg(55, 1, m)} 伤害，蓄力 +12%`, go: (b, p, x) => { b.hurt(55 * p * x); b.fill(12 * x); } },
     'cold+shock': { name: _t('超导'), text: () => _t('每一格的触发进度 +1'), go: (b, p, x) => b.prep(x) }
   };
   const DARK = [                                                          // what a dark dish can turn out to be
-    (b, p) => b.hurt(52 * p), (b, p) => { b.heal(times(p)); b.guard = Math.max(b.guard, times(p)); },
-    (b, p) => { b.slow = Math.max(b.slow, turns(p)); b.wide = Math.max(b.wide, turns(p)); }, (b, p) => { b.hurt(36 * p); b.fill(15 * p); }
+    (b, p) => b.hurt(175 * p), (b, p) => { b.heal(times(p)); b.guard = Math.max(b.guard, times(p)); },
+    (b, p) => { b.slow = Math.max(b.slow, turns(p)); b.wide = Math.max(b.wide, turns(p)); }, (b, p) => { b.hurt(120 * p); b.fill(15 * p); }
   ];
   const turns = p => Math.round(3 * p), times = p => Math.max(1, Math.round(p));
-  // text(p, m): p is the power, m the attack over ATTACK.base, so the numbers shown are the numbers dealt.
-  const dmg = (n, p, m = 1) => Math.round(n * p * m);
+  // All damage is a percentage of the attack, never a fixed number, so a skill keeps its worth to the end of the game.
+  // text(p, m): p is the power, m the attack over ATTACK.base. It shows the percentage and, when m is given, what that comes to now.
+  const dealt = (n, p, m = 1) => Math.round(n / 100 * ATTACK.base * p * m);
+  const dmg = (n, p, m) => _t`攻击力 ${Math.round(n * p)}%` + (m ? ` [${dealt(n, p, m)}]` : '');
   const SKILLS = {
-    torch: { name: _t('火把猛击'), ico: '🔥', el: 'heat', text: (p, m) => _t`造成 ${dmg(20, p, m)} 伤害`, go: (b, p) => b.hurt(20 * p) },
-    hands: { name: _t('掌心回气'), ico: '🧤', text: (p, m) => _t`恢复 ${times(p)} 颗心，满心时改为 ${dmg(14, p, m)} 伤害`, go: (b, p) => b.lives < b.maxLives ? b.heal(times(p)) : b.hurt(14 * p) },
+    torch: { name: _t('火把猛击'), ico: '🔥', el: 'heat', text: (p, m) => _t`造成 ${dmg(70, p, m)} 伤害`, go: (b, p) => b.hurt(70 * p) },
+    hands: { name: _t('掌心回气'), ico: '🧤', text: (p, m) => _t`恢复 ${times(p)} 颗心，满心时改为 ${dmg(45, p, m)} 伤害`, go: (b, p) => b.lives < b.maxLives ? b.heal(times(p)) : b.hurt(45 * p) },
     iron_plate: { name: _t('铁板挡击'), ico: '🛡️', text: p => _t`接下来 ${times(p)} 次失误不掉心`, go: (b, p) => { b.guard = Math.max(b.guard, times(p)); } },
-    boil_pot: { name: _t('热汤泼洒'), ico: '🍲', el: 'heat', text: (p, m) => _t`接下来 ${turns(p)} 次按中各加 ${dmg(12, 1, m)} 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
+    boil_pot: { name: _t('热汤泼洒'), ico: '🍲', el: 'heat', text: (p, m) => _t`接下来 ${turns(p)} 次按中各加 ${dmg(40, 1, m)} 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
     mortar: { name: _t('研磨破绽'), ico: '🪨', text: p => _t`接下来 ${turns(p)} 次按中，精准范围变大`, go: (b, p) => { b.open = Math.max(b.open, turns(p)); } },
     smoker: { name: _t('烟雾扰敌'), ico: '💨', text: p => _t`接下来 ${turns(p)} 次，按中范围加宽四成`, go: (b, p) => { b.wide = Math.max(b.wide, turns(p)); } },
-    freezer: { name: _t('冰霜减速'), ico: '❄️', el: 'cold', text: (p, m) => _t`造成 ${dmg(48, p, m)} 伤害，接下来 ${turns(p)} 次，指针慢三成半`, go: (b, p) => { b.hurt(48 * p); b.slow = Math.max(b.slow, turns(p)); } },
-    fry_drum: { name: _t('滚油爆发'), ico: '🛢️', el: 'oil', text: (p, m) => _t`造成 ${dmg(22, p, m)} 伤害，敌人过半血时加倍`, go: (b, p) => b.hurt(22 * p * (b.hp > b.max / 2 ? 2 : 1)) },
-    microwave: { name: _t('脉冲连击'), ico: '📡', el: 'shock', text: (p, m) => _t`造成 ${dmg(12, p, m)} 伤害，每连中 1 次再加 ${dmg(2, p, m)}（最多算 20 次）`, go: (b, p) => b.hurt((12 + 2 * Math.min(20, b.combo)) * p) },
-    quantum: { name: _t('裂隙斩'), ico: '⚛️', text: (p, m) => _t`造成 ${dmg(46, p, m)} 伤害`, go: (b, p) => b.hurt(46 * p) },
-    overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: (p, m) => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 ${dmg(3, 1, m)} 伤害（最多算 10 次）`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
-    vamp_feast: { name: _t('嗜血盛宴'), ico: '🩸', text: (p, m) => _t`造成 ${dmg(34, p, m)} 伤害，4 连击以上时额外回 1 心`, go: (b, p) => { b.hurt(34 * p); if (b.combo >= 4 && b.lives < b.maxLives) b.heal(1); } },
-    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: (p, m) => _t`接下来 ${times(p)} 次失误免伤并反击 ${dmg(35, p, m)} 伤害`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); b.parryDmg = Math.max(b.parryDmg || 0, 35 * p); } },
+    freezer: { name: _t('冰霜减速'), ico: '❄️', el: 'cold', text: (p, m) => _t`造成 ${dmg(160, p, m)} 伤害，接下来 ${turns(p)} 次，指针慢三成半`, go: (b, p) => { b.hurt(160 * p); b.slow = Math.max(b.slow, turns(p)); } },
+    fry_drum: { name: _t('滚油爆发'), ico: '🛢️', el: 'oil', text: (p, m) => _t`造成 ${dmg(75, p, m)} 伤害，敌人过半血时加倍`, go: (b, p) => b.hurt(75 * p * (b.hp > b.max / 2 ? 2 : 1)) },
+    microwave: { name: _t('脉冲连击'), ico: '📡', el: 'shock', text: (p, m) => _t`造成 ${dmg(40, p, m)} 伤害，每连中 1 次再加 ${dmg(7, p, m)}（最多算 20 次）`, go: (b, p) => b.hurt((40 + 7 * Math.min(20, b.combo)) * p) },
+    quantum: { name: _t('裂隙斩'), ico: '⚛️', text: (p, m) => _t`造成 ${dmg(155, p, m)} 伤害`, go: (b, p) => b.hurt(155 * p) },
+    overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: (p, m) => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 ${dmg(10, 1, m)} 伤害（最多算 10 次）`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
+    vamp_feast: { name: _t('嗜血盛宴'), ico: '🩸', text: (p, m) => _t`造成 ${dmg(115, p, m)} 伤害，4 连击以上时额外回 1 心`, go: (b, p) => { b.hurt(115 * p); if (b.combo >= 4 && b.lives < b.maxLives) b.heal(1); } },
+    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: (p, m) => _t`接下来 ${times(p)} 次失误免伤并反击 ${dmg(115, p, m)} 伤害`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); b.parryDmg = Math.max(b.parryDmg || 0, 115 * p); } },
     fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +15%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
-    armor_break: { name: _t('破甲重击'), ico: '💥', text: (p, m) => _t`造成 ${dmg(18, p, m)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +20%`, go: (b, p) => { b.hurt(18 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
-    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(26, p, m)} 伤害，接下来 ${times(p)} 次失误不断连击，并加宽下一次判定`, go: (b, p) => { b.hurt(26 * p); b.lock = Math.max(b.lock, times(p)); } },
-    oven: { name: _t('淋油烘烤'), ico: '♨️', el: 'oil', text: (p, m) => _t`造成 ${dmg(18, p, m)} 伤害，蓄力 +${Math.round(5 * p)}%`, go: (b, p) => { b.hurt(18 * p); b.fill(5 * p); } },
-    kiln: { name: _t('窑变重压'), ico: '🧱', el: 'heat', text: (p, m) => _t`造成 ${dmg(26, p, m)} 伤害，敌人身上有冷、油或电时加倍`, go: (b, p) => b.hurt(26 * p * (b.mark && b.mark !== 'heat' ? 2 : 1)) },
-    solar: { name: _t('聚光终结'), ico: '☀️', el: 'heat', text: (p, m) => _t`造成 ${dmg(32, p, m)} 伤害，敌人血量低于三成半时变 2.5 倍`, go: (b, p) => b.hurt(32 * p * (b.hp < b.max * .35 ? 2.5 : 1)) },
-    jar: { name: _t('盐壳护体'), ico: '🏺', text: (p, m) => _t`格挡 +1（最多补到 2），每层格挡造成 ${dmg(11, p, m)} 伤害`, go: (b, p) => { b.guard = Math.max(b.guard, Math.min(2, b.guard + 1)); b.hurt(11 * p * Math.min(5, b.guard)); } },
-    steamer: { name: _t('层层蒸汤'), ico: '🥟', text: (p, m) => _t`接下来 3 次按中各加 ${dmg(10, p, m)} 伤害，中途不失误就恢复 ${times(p)} 颗心并得 1 次格挡`, go: (b, p) => { b.steam = 3; b.steamDmg = 10 * p; b.steamHeal = times(p); } },
-    last_bite: { name: _t('最后一口'), ico: '🍙', text: (p, m) => _t`每场一次：致命失误时改为回到 2 颗心，并造成 ${dmg(80, p, m)} 伤害。用过后改为 ${dmg(30, p, m)} 伤害`, go: (b, p) => { if (b.saved) b.hurt(30 * p); else b.last = Math.max(b.last, 80 * p); } },
-    cryo: { name: _t('速冻锁鲜'), ico: '🧊', el: 'cold', text: (p, m) => _t`造成 ${dmg(20, p, m)} 伤害，下一次属性反应效果加倍`, go: (b, p) => { b.hurt(20 * p); b.boost = 1; } },
+    armor_break: { name: _t('破甲重击'), ico: '💥', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +20%`, go: (b, p) => { b.hurt(60 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
+    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，接下来 ${times(p)} 次失误不断连击，并加宽下一次判定`, go: (b, p) => { b.hurt(85 * p); b.lock = Math.max(b.lock, times(p)); } },
+    oven: { name: _t('淋油烘烤'), ico: '♨️', el: 'oil', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，蓄力 +${Math.round(5 * p)}%`, go: (b, p) => { b.hurt(60 * p); b.fill(5 * p); } },
+    kiln: { name: _t('窑变重压'), ico: '🧱', el: 'heat', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，敌人身上有冷、油或电时加倍`, go: (b, p) => b.hurt(85 * p * (b.mark && b.mark !== 'heat' ? 2 : 1)) },
+    solar: { name: _t('聚光终结'), ico: '☀️', el: 'heat', text: (p, m) => _t`造成 ${dmg(105, p, m)} 伤害，敌人血量低于三成半时变 2.5 倍`, go: (b, p) => b.hurt(105 * p * (b.hp < b.max * .35 ? 2.5 : 1)) },
+    jar: { name: _t('盐壳护体'), ico: '🏺', text: (p, m) => _t`格挡 +1（最多补到 2），每层格挡造成 ${dmg(35, p, m)} 伤害`, go: (b, p) => { b.guard = Math.max(b.guard, Math.min(2, b.guard + 1)); b.hurt(35 * p * Math.min(5, b.guard)); } },
+    steamer: { name: _t('层层蒸汤'), ico: '🥟', text: (p, m) => _t`接下来 3 次按中各加 ${dmg(35, p, m)} 伤害，中途不失误就恢复 ${times(p)} 颗心并得 1 次格挡`, go: (b, p) => { b.steam = 3; b.steamDmg = 35 * p; b.steamHeal = times(p); } },
+    last_bite: { name: _t('最后一口'), ico: '🍙', text: (p, m) => _t`每场一次：致命失误时改为回到 2 颗心，并造成 ${dmg(265, p, m)} 伤害。用过后改为 ${dmg(100, p, m)} 伤害`, go: (b, p) => { if (b.saved) b.hurt(100 * p); else b.last = Math.max(b.last, 265 * p); } },
+    cryo: { name: _t('速冻锁鲜'), ico: '🧊', el: 'cold', text: (p, m) => _t`造成 ${dmg(65, p, m)} 伤害，下一次属性反应效果加倍`, go: (b, p) => { b.hurt(65 * p); b.boost = 1; } },
     sousvide: { name: _t('慢煮入味'), ico: '🌡️', text: p => _t`接下来 ${turns(p)} 次按中，把四成伤害另外存进锅里，煮好或再次发动时一起放出`, go: (b, p) => { b.serve(); b.stew = turns(p); } },
-    centrifuge: { name: _t('离心回响'), ico: '🧬', text: p => _t`把上一个发动的技能再放一次，威力 ${Math.round(100 * p)}%`, go: (b, p) => { const was = b.prior; if (!was) return b.hurt(24 * p); b.cast(was.id, was.p * p); b.prior = was; } },
-    dark_dish: { name: _t('黑暗料理'), ico: '☠️', el: b => Object.keys(ELEMENTS)[Math.floor(b.rng() * 4)], text: (p, m) => _t`随机一种：${dmg(52, p, m)} 伤害、回心加格挡、减速加宽、伤害加蓄力。属性也随机`, go: (b, p) => DARK[Math.floor(b.rng() * DARK.length)](b, p) },
+    centrifuge: { name: _t('离心回响'), ico: '🧬', text: p => _t`把上一个发动的技能再放一次，威力 ${Math.round(100 * p)}%`, go: (b, p) => { const was = b.prior; if (!was) return b.hurt(80 * p); b.cast(was.id, was.p * p); b.prior = was; } },
+    dark_dish: { name: _t('黑暗料理'), ico: '☠️', el: b => Object.keys(ELEMENTS)[Math.floor(b.rng() * 4)], text: (p, m) => _t`随机一种：${dmg(175, p, m)} 伤害、回心加格挡、减速加宽、伤害加蓄力。属性也随机`, go: (b, p) => DARK[Math.floor(b.rng() * DARK.length)](b, p) },
     prep: { name: _t('提前备料'), ico: '🔪', text: p => _t`其他格的触发进度 +${times(p)}，蓄力 +${Math.round(8 * p)}%`, go: (b, p, self) => { b.prep(times(p), self); b.fill(8 * p); } },
     feast: { name: _t('满汉全席'), ico: '🍱', text: p => _t`随机 3 个其他出战技能各发动一次，威力 ${Math.round(50 * p)}%`, go: (b, p) => { const pool = b.skills.flatMap(s => s.ids).filter(k => !COPIES.includes(k.id)); for (let i = 0; i < 3 && pool.length && b.hp > 0; i++) { const [k] = pool.splice(Math.floor(b.rng() * pool.length), 1); b.cast(k.id, .5 * p * rankPower(k.rank)); } } }
   };
-  // Damage a skill deals at once at power 1 and base attack, without its conditions. A skill not listed deals none by itself.
-  const SKILL_HIT = { torch: 20, freezer: 48, fry_drum: 22, microwave: 12, quantum: 46, vamp_feast: 34, armor_break: 18, combo_lock: 26, oven: 18, kiln: 26, solar: 32, jar: 11, cryo: 20 };
+  // Percent of the attack a skill deals at once at power 1, without its conditions. A skill not listed deals none by itself.
+  const SKILL_HIT = { torch: 70, freezer: 160, fry_drum: 75, microwave: 40, quantum: 155, vamp_feast: 115, armor_break: 60, combo_lock: 85, oven: 60, kiln: 85, solar: 105, jar: 35, cryo: 65 };
   const COPIES = ['centrifuge', 'feast', 'prep'];                          // these work on other skills and are never copied themselves
   // ---- Skill tree. Four branches, each with two lanes below its first skill; a skill opens when the one above it is learned and its kitchen tool (if any) is owned.
   // Each rank costs as many points as its row; ranks 2 and 3 add a quarter of the power each. Points come from map battles won.
@@ -213,9 +215,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // ---- One attack value for everything that takes life off a foe: presses, skills, reactions, counters and rapid taps.
-  // All damage in this file is written for ATTACK.base and grows in step with the attack: 45 instead of 30 is half as much again.
+  // battle.hurt() takes a percentage of the attack, and nothing else takes life off a foe. press, sharp: an ordinary and a precise hit;
+  // side: extra for the right key, weave: extra for three hits with alternating keys.
   // Combat level and gear add to it, one point each. Combos, crits and precise hits belong to the press alone.
-  const ATTACK = { base: 30, level: 1 };
+  const ATTACK = { base: 30, level: 1, press: 100 / 3, sharp: 50, side: 17, weave: 40 };
   const attackOf = (stats, level = 1) => ATTACK.base + ATTACK.level * (Math.max(1, level) - 1) + (stats.dmg || 0) + (stats.petDmg || 0);
 
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
@@ -226,12 +229,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const weak = () => (b.vuln > 0 ? 1.2 : 1) * (Date.now() < b.debuffUntil ? 1.3 : 1);
     const b = {
       max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: attackOf(stats, level) - ATTACK.base, amp: 1,
-      dealt: 0, vuln: 0, sureCrit: 0, parry: 0, parryDmg: 35, fever: 0, lock: 0, altLastRight: null,
+      dealt: 0, vuln: 0, sureCrit: 0, parry: 0, parryDmg: 115, fever: 0, lock: 0, altLastRight: null,
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
       skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
       might: () => (ATTACK.base + b.bonus) / ATTACK.base,
-      hurt(n) { n = Math.round(n * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
+      hurt(n) { n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
       fill(n) { b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
       // Moves the other slots on, but the last step always takes a press.
       prep(n, self) { for (const k of b.skills) { const on = TRIGGERS[k.on]; if (!k.ids.some(o => o.id === self) && !on.charge && !on.start) k.count = Math.max(k.count, Math.min(on.need - 1, k.count + n)); } },
@@ -274,7 +277,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           b.misses++; b.broken = true; b.steam = 0;
           if (b.lock) { b.lock--; b.wide = Math.max(b.wide, 1); }
           else { b.combo = 0; b.comboL = 0; b.comboR = 0; }
-          if (b.parry) { b.parry--; saved = true; parried = true; b.hurt(b.parryDmg || 35); }
+          if (b.parry) { b.parry--; saved = true; parried = true; b.hurt(b.parryDmg || 115); }
           else if (b.guard) { b.guard--; saved = true; }
           else if (b.lives === 1 && b.last) { b.hurt(b.last); b.last = 0; b.lives = Math.min(2, b.maxLives); b.saved = saved = true; }
           else b.lives--;
@@ -292,16 +295,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const rightPct = Math.min(.5, b.comboR * .1);
           comboMult = 1 + normalPct + leftPct + rightPct + Math.min(5, b.combo) * (stats.comboDmg || 0);
           const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
-          let dmg = (sharp ? 15 : 10) * comboMult;
+          let dmg = (sharp ? ATTACK.sharp : ATTACK.press) * comboMult;
           b.lastCrit = b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
-          const extra = b.sureCrit > 0 ? 3 * Math.min(10, b.combo) : 0;           // on top, never multiplied
+          const extra = b.sureCrit > 0 ? 10 * Math.min(10, b.combo) : 0;           // on top, never multiplied
           if (b.sureCrit > 0) b.sureCrit--;
           if (b.zap) b.zap--;
           if (b.lastCrit) dmg *= 1.6;
           if (b.fever > 0) { b.fever--; dmg *= 1.15; }
           if (b.vuln > 0) b.vuln--;
           if (b.buffHits > 0) { dmg *= 1.5; b.buffHits--; }
-          b.hurt(dmg + extra); if (b.burn) { b.burn--; b.hurt(12); }
+          b.hurt(dmg + extra); if (b.burn) { b.burn--; b.hurt(40); }
           if (b.steam) { b.hurt(b.steamDmg); if (!--b.steam) { b.heal(b.steamHeal); b.guard = Math.max(b.guard, 1); } }
           if (b.stew) { b.pot += Math.round(dmg * .4); if (!--b.stew) b.serve(); }
           const matched = zone === 'purple' || (zone === 'left' && !right) || (zone === 'right' && right);
@@ -345,7 +348,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const comboMult = 1 + Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1) + Math.min(5, b.combo) * (stats.comboDmg || 0);
         const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
         const crit = forceCrit || b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
-        let dmg = 10 * comboMult; b.amp = weak();
+        let dmg = ATTACK.press * comboMult; b.amp = weak();
         if (crit) dmg *= 1.6;
         if (b.fever > 0) dmg *= 1.15;
         if (b.buffHits > 0) dmg *= 1.5;
@@ -707,10 +710,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), held = findEquipDef(a.equip?.handR)?.dmg || 0, made = 3 * (api.gear?.()?.weapon || 0), weapon = Math.max(held, made);
       return { total: attack(), might: might(), base: ATTACK.base, level: ATTACK.level * (combatLevelInfo(a.bxp || 0).lv - 1), weapon, gear: stats.dmg - weapon, pet: stats.petDmg, crafted: made > held };
     }
-    // One skill on one trigger (none: the bare skill). power = rank x trigger, hit = its direct damage or 0, text = what it does with the real numbers.
+    // One skill on one trigger (none: the bare skill). base = percent of the attack it deals directly (0: none), ratio = base x rank x trigger as a share of the attack, hit = what that is in points now, text = what it does with the real numbers.
     function skillInfo(id, on = null, rank = Math.max(1, rankOf(id))) {
-      const parts = { rank: rankPower(rank), trigger: on ? TRIGGERS[on].power : 1, attack: might() }, power = parts.rank * parts.trigger;
-      return { ...parts, power, every: on ? TRIGGERS[on].every || 0 : 0, hit: dmg(SKILL_HIT[id] || 0, power, parts.attack), text: SKILLS[id].text(power, parts.attack) };
+      const base = SKILL_HIT[id] || 0, parts = { rank: rankPower(rank), trigger: on ? TRIGGERS[on].power : 1 }, power = parts.rank * parts.trigger;
+      return { base, ...parts, attack: attack(), power, ratio: base * power / 100, every: on ? TRIGGERS[on].every || 0 : 0, hit: dealt(base, power, might()), text: SKILLS[id].text(power) };
     }
     // What putting a piece on would change, stat by stat; the crafted weapon and armour are taken into account.
     function gearDiff(id) {

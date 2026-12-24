@@ -2662,9 +2662,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeTarget.arena) {
       b.alternating = hit ? (b.lastRight !== right ? (b.alternating || 0) + 1 : 1) : 0;
       b.lastRight = right;
-      if (matched) b.hurt(5);
+      if (matched) b.hurt(window.RIFT_ADVENTURE.ATTACK.side);
       if (b.alternating === 3) {
-        b.hurt(12); b.alternating = 0;
+        b.hurt(window.RIFT_ADVENTURE.ATTACK.weave); b.alternating = 0;
         names.push(_t('交替连斩'));
       }
       r.dealt = b.dealt;
