@@ -86,7 +86,7 @@ window.RIFT_EN = {
   "绿色的是假的": "Green is fake",
   "獠牙兽王": "Tusked Beast King",
   "敏捷凶猛": "Quick and fierce",
-  "动作最快，目标有时会跳到前面一段。按到目标外面会立刻被反击，它还会咬回血量。": "Fastest of all, and its target sometimes leaps ahead. Press outside it and it strikes back at once, regaining health.",
+  "动作最快，指针快到时，目标有时会突然滑开，或迎面滑来。按到目标外面会立刻被反击，它还会咬回血量。": "Fastest of all. As the pointer nears, its target may slide away or towards it. Press outside it and it strikes back at once, regaining health.",
   "按空立刻被反击": "Misses get countered",
   "一阶 · 试探": "I · Prowling",
   "二阶 · 扑杀": "II · Pouncing",

@@ -1886,9 +1886,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const [near, far] = boss ? boss.gap(capHits) : [74, 142];
     let gap = between(near, Math.min(far, 350 - own));
     activeTarget.fake = null; activeTarget.leap = null;
-    const hop = Math.random() < (boss?.hop || 0) ? between(42, 64) : 0;
-    if (hop) gap = Math.min(between(165, 190), 350 - own - hop);                                      // far enough to see it leap and still aim
-    if (!hop && boss?.twin && Math.random() < boss.twin) {
+    const leap = Math.random() < (boss?.hop || 0);
+    if (leap) gap = Math.min(between(215, 240), 350 - own - LEAP.far);                               // the same for both ways, so it gives nothing away
+    const hop = !leap ? 0 : Math.random() < .5 ? between(LEAP.near, LEAP.far) : -leapBack(boss, gap, own);
+    if (!leap && boss?.twin && Math.random() < boss.twin) {
       const space = between(34, 58), first = Math.random() < .5;       // first: the fake comes first
       gap = Math.min(gap, 350 - own * 2 - space);
       activeTarget.fake = { deg: at(first ? gap : gap + own + space, own), span: own };
@@ -1896,15 +1897,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     capTargetDeg = at(gap + hop, own);                                     // the colour goes by where it lands
     rollArcZone();
-    if (hop) { capTargetDeg = at(gap, own); activeTarget.leap = { from: capTargetDeg, by: hop * capDir, wait: LEAP.wait, t: 0 }; }
+    if (leap) { capTargetDeg = at(gap, own); activeTarget.leap = { from: capTargetDeg, by: hop * capDir, wait: gap * (1 - LEAP.left), t: 0 }; }
   }
-  // The arc of the beast leaps soon after it shows up, never at the last moment, and glides to its new place.
-  const LEAP = { wait: .05, time: .3 };      // seconds
-  function moveArcs(target, dt) {
+  // The arc of the beast leaps when `left` of the pointer's way to it is left, away from the pointer or towards it, near to far degrees.
+  // It glides to its new place in `time` seconds.
+  const LEAP = { left: .4, near: 42, far: 64, time: .24, react: .42 };
+  // How far it may come towards the pointer. The player keeps `react` seconds until the pointer has left the arc, at the highest speed of this phase.
+  // Where the pointer is too fast for that, it comes so little that a press aimed at the old middle still hits.
+  function leapBack(boss, gap, own) {
+    const b = activeTarget.battle, top = boss.speed * (1 + (bossPhase(b) - 1) * boss.accel) * (1 + boss.tide) * Math.max(1, b.speed()) * 115;
+    return Math.min(between(LEAP.near, LEAP.far), Math.max(own * .35, gap * LEAP.left + own - top * LEAP.react));
+  }
+  // turn: degrees the pointer went on in this frame.
+  function moveArcs(target, dt, turn) {
     const l = target.leap;
     if (!l) return;
     if (l.wait > 0) {
-      if ((l.wait -= dt) > 0) return;
+      if ((l.wait -= turn) > 0) return;
       cue('tap');
       const foe = $('arenaFoe'); foe?.classList?.add?.('foe-dodge'); setTimeout(() => foe?.classList?.remove?.('foe-dodge'), 380);
     }
@@ -2585,7 +2594,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
       if (target.boss && capTravel >= 720) { judgeBattle(false, false, false, true); capRaf = requestAnimationFrame(loop); return; }
-      if (target.boss?.play) moveArcs(target, dt);
+      if (target.boss?.play) moveArcs(target, dt, turn);
       if (target.boss && tickVenom(target, dt)) return;
       // Veiled: the arc is seen for a moment after each press, and again after a full lap without one.
       if (target.boss?.veil) $('captureRing').classList.toggle('veiled', capTravel > target.boss.veil && capTravel < 360);

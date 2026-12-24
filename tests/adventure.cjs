@@ -11,7 +11,7 @@ function boot(db = {}) {
   vm.runInContext('Date.now = () => wall(); { const real = Math.random; Math.random = () => globalThis.__rnd ?? real(); }', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit, right = false) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20, right); }, rush: pressCapture, get ring() { return { angle: capTargetDeg, span: captureSpan(), dir: capDir }; }, get bonus() {return rightBonus()}, edge(right) { judgeCaptureTap(capTargetDeg+1,right); }, get stop() { return capHoldUntil - performance.now(); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit, right = false) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20, right); }, rush: pressCapture, get ring() { return { angle: capTargetDeg, span: captureSpan(), dir: capDir, pointer: capAngle }; }, get bonus() {return rightBonus()}, edge(right) { judgeCaptureTap(capTargetDeg+1,right); }, get stop() { return capHoldUntil - performance.now(); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
     if (f === 'data') Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0 });   // the openings have their own test in v12.cjs
   }
@@ -623,11 +623,13 @@ for (const part of [0, .6]) {
   y.get('btnPause').onclick();
   const gold = s.gold; y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(s.energy, 0, 'nothing comes back'); assert.equal(s.gold, gold);
 }
-// The target of the beast leaps early and glides: no frame moves it far, and it stands still well before the pointer arrives.
+// The target of the beast leaps when 40 % of the pointer's way is left, away or towards it, and glides: no frame moves it far. Towards the pointer there is time to press.
 {
-  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9 }; a.raid = 3; a.raidGrade = 2; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1); const t = y.g.target; t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; let leaps = 0;
-  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap; let was = y.g.ring.angle, k = 0;
-    while (t.leap && k++ < 60) { t.rush = null; y.run(1); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 12, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap && Math.abs(by) > 38 && Math.abs(by) < 66, 'moves ' + by); assert(Math.abs((y.g.ring.angle - from - by + 1260) % 360 - 180) < .01, 'lands where it should'); }
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9 }; a.raid = 3; a.raidGrade = 2; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1); const t = y.g.target; t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; let leaps = 0; const ways = [];
+  for (let n = 0; n < 200; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); if (!t.leap) continue; leaps++; const { from, by } = t.leap, dir = y.g.ring.dir, own = y.g.ring.span, way = () => ((y.g.ring.angle - y.g.ring.pointer) * dir - (dir < 0 ? own : 0) + 720) % 360; let was = y.g.ring.angle, k = 0; const last = way() - t.leap.wait; assert(last > .4 * 180 && last < .4 * 241, 'starts with 40 % left: ' + last);
+    while (t.leap && k++ < 60) { t.rush = null; const near = way(), still = t.leap.wait > 0; y.run(1); if (still && y.g.ring.angle !== was) assert(near < last + 12 && way() < last + 66, 'moves late: ' + near); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 14, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap, 'glides to its end'); ways.push(by * dir > 0);
+    if (by * dir > 0) assert(Math.abs(by) >= 42 && Math.abs(by) <= 64, 'away ' + by); else assert(Math.abs(by) <= 64 && (Math.abs(by) <= own * .35 + .01 || (last - Math.abs(by) + own) / (t.boss.speed * 115) >= .42 - .01), 'towards ' + by); assert(Math.abs((y.g.ring.angle - from - by + 1260) % 360 - 180) < .01, 'lands where it should'); }
+  assert(ways.filter(Boolean).length > 10 && ways.filter(w => !w).length > 10, 'both ways');
   assert(leaps > 30, leaps);
 }
 console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, stamina, loot, old wins');
