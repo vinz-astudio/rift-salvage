@@ -93,7 +93,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
   // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
   // the same capacity as the old 12 x 6 to 36 x 6 case.
-  const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 3;
+  const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 4;
   // One teleport energy pays for sending the box home and for each boss challenge. More comes twice a day, at midnight and noon UTC+8 (D.ENERGY).
   const HALF_DAY = 43200000, ZONE = 28800000;
   const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY);
@@ -386,7 +386,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.boxes = Array.isArray(save.boxes) ? save.boxes : [[]];
     if (save.boxV !== BOX_VERSION) {
       // The 6-row case of version 1 becomes 9 rows with at least the same number of cells.
-      if (save.boxV !== 2) {
+      if (!(save.boxV >= 2)) {
         const oldCols = Math.max(12, Math.trunc(Number(save.bagCols)) || 0, save.boxes.length * 6);
         save.bagCols = Math.min(BAG_MAX, Math.max(BAG_START, Math.ceil(oldCols * 6 / BAG_ROWS)));
       }
@@ -3229,7 +3229,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const pic = def.pic || D.PACK.goods[def.kind === 'plan' ? 'plan' : 'supply'], home = D.shapeBounds(def.shape), turned = home.w !== D.shapeBounds(shape).w;
     return def.kind === 'furn' ? `<span${turned ? ' class="turned"' : ''}>${furnPicHtml(def.ref, home.w, home.h, 'var(--cell)')}</span>` : picHtml(pic, cell(home.w / D.PACK.places[pic][2]), turned);
   }
-  // Blocks of one item grow together: only outer edges get a border and round corners.
+  // Blocks of one item grow together: only outer edges get a border and round corners. The colour of the cells is the rarity; no numeral covers the picture.
   function pieceHtml(it, x, y) {
     const own = new Set(it.shape.map(p => p.join())), has = (a, b) => own.has(a + ',' + b), def = boxDef(it.id);
     const blocks = it.shape.map(([dx, dy]) => {
@@ -3237,7 +3237,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<i style="left:${cell(x + dx)};top:${cell(y + dy)};border-width:${n ? 0 : 2}px ${e ? 0 : 2}px ${z ? 0 : 2}px ${w ? 0 : 2}px;border-radius:${round(n, w)}px ${round(n, e)}px ${round(z, e)}px ${round(z, w)}px"></i>`;
     }).join('');
     const { w, h } = D.shapeBounds(it.shape);
-    return `${blocks}<span class="bag-rank" style="left:${cell(x + it.shape[0][0])};top:${cell(y + it.shape[0][1])}">${D.rarity(def.tier)}</span><b class="bag-ico" style="left:${cell(x + w / 2)};top:${cell(y + h / 2)}">${boxArtHtml(def, it.shape)}</b>`
+    return `${blocks}<b class="bag-ico" style="left:${cell(x + w / 2)};top:${cell(y + h / 2)}">${boxArtHtml(def, it.shape)}</b>`
       + ((it.count || 1) > 1 ? `<em style="left:${cell(x + w)};top:${cell(y + h)}">${it.count}</em>` : '');
   }
 
@@ -3257,7 +3257,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="exp-note">先整理、传送、扩充或丢弃，再点「放入」。不要的素材点「放弃」。处理完才能继续探索。</div>
           ${state.staging.slice().reverse().map((st, n) => {
             const idx=state.staging.length-1-n;
-            const def = boxDef(st.id), size = D.shapeBounds(st.shape), cells = `<span class="stage-art" style="width:${cell(size.w)};height:${cell(size.h)}">${boxArtHtml(def, st.shape)}</span>`;
+            const def = boxDef(st.id), size = D.shapeBounds(st.shape), cells = `<span class="stage-art" style="--rc:${D.TIERS[def.tier].color};width:${cell(size.w)};height:${cell(size.h)}">${boxArtHtml(def, st.shape)}</span>`;
             return _t`
               <div class="staging-row">
                 ${cells}<span class="stage-name"><b>${def.name}</b> ×${st.count} (${st.shape.length}格)</span>

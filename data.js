@@ -689,7 +689,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return _t('荒原路边摊');
   }
   // Small things stack high, big things hardly: pieces in one stack by the cells they take.
-  const STACK = { 1: 99, 2: 40, 3: 20, 4: 10, 6: 3, 9: 1 };
+  const STACK = { 1: 99, 2: 40, 3: 20, 4: 10, 6: 3, 8: 2 };
   function getStackCap(itemId) {
     const def = ITEMS[itemId] || goodsDef(itemId);
     return def ? STACK[def.shape.length] : 1;
@@ -722,9 +722,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // furn:<id> a finished piece of furniture, plan:<id> its blueprint, sup:<id> a field supply.
   // Furniture goes to the diner's stock when the box is sent home; a learned blueprint lets the player make that piece
   // from materials alone, without gold, at the diner or in the field.
-  // Cells by outline: tables and the rug lie, tall pieces stand, lamps and signs are narrow, small pieces and the biggest ones are square.
+  // Cells by outline: tables and the rug lie, tall pieces stand, lamps and signs are narrow, small pieces are square. Nothing takes more than 8 cells.
   const FURN_CELLS = { f_carpet_rug: [3, 2], f_neon_sign: [1, 2], f_shroom_lamp: [1, 2], f_cactus: [1, 2], f_fan: [1, 2], f_lampjar: [1, 2],
-    f_potted_moss: [2, 2], f_rust_cat: [2, 2], f_coffee: [2, 2], f_spool: [2, 2], f_tireflower: [2, 2], f_bench: [3, 3], f_piano: [3, 3], f_kiln: [3, 3] };
+    f_potted_moss: [2, 2], f_rust_cat: [2, 2], f_coffee: [2, 2], f_spool: [2, 2], f_tireflower: [2, 2] };
   const furnSize = f => FURN_CELLS[f.id] || (f.cat === 'table' ? [3, 2] : [2, 3]);
   const rect = ([w, h]) => Array.from({ length: w * h }, (_, i) => [i % w, Math.floor(i / w)]);
   const costTier = gold => gold < 100 ? 0 : gold < 250 ? 1 : gold < 500 ? 2 : 3;

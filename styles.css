@@ -450,11 +450,12 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .bag-add span { display: block; font-size: 26px; line-height: 1.2; }
 .bag-item { pointer-events: none; }
 .bag-item i {
-  position: absolute; width: var(--cell); height: var(--cell); box-sizing: border-box; border: 0 solid color-mix(in srgb, var(--rc) 82%, #fff);
-  background: linear-gradient(color-mix(in srgb, var(--rc) 46%, #f7ead0), color-mix(in srgb, var(--rc) 62%, #b99a74));
+  position: absolute; width: var(--cell); height: var(--cell); box-sizing: border-box; border: 0 solid color-mix(in srgb, var(--rc) 62%, #2a1a18);
+  background: color-mix(in srgb, var(--rc) 88%, #fff3d8);
 }
 .bag-ico { position: absolute; transform: translate(-50%, -50%); line-height: 1; font-weight: 400; filter: drop-shadow(0 2px 1px #0006); }
-.bag-item em { position: absolute; transform: translate(-100%, -100%); margin: -4px 0 0 -4px; padding: 0 5px; border-radius: 7px; background: #2a1a18; color: #fff3d8; font: 800 12px/18px sans-serif; }
+/* The count has no plate behind it, so it covers as little of a one-cell picture as possible. */
+.bag-item em { position: absolute; transform: translate(-100%, -100%); margin: -1px 0 0 -3px; color: #fff; font: 900 12px/13px sans-serif; -webkit-text-stroke: 3px #2a1a18; paint-order: stroke fill; }
 .bag-item.sel i { border-color: #fff; filter: brightness(1.12); }
 .bag-item.gone { opacity: .22; }
 .bag-lift { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; transform-origin: 0 0; filter: drop-shadow(0 12px 8px #0009); }
@@ -471,7 +472,6 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .item-acts .pill-btn.danger { background: #a8323f; border-color: #6e1e28; color: #fff; }
 @media (max-height: 730px) { .bag-case { --cell: 31px; } }
 @media (min-height: 900px) { .bag-case { --cell: 41px; } }
-.bag-item em { font-size: 11px; line-height: 16px; padding: 0 4px; }
 /* The add-column key takes the room left beside a short case, so it shows whole at the start. */
 .bag-add { width: auto; flex: 1 0 50px; min-width: 50px; font-size: 12px; line-height: 1.4; }
 /* Goods: furniture, blueprints and supplies have a dashed edge, so they read apart from materials. */
@@ -1142,7 +1142,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 
 #camVideo{object-position:center}
 .staging-row{flex-wrap:wrap}
-.stage-art{--cell:26px;flex:none;display:grid;place-items:center;border-radius:6px;background:repeating-linear-gradient(90deg,#0000 0 25px,#0003 25px 26px),repeating-linear-gradient(#0000 0 25px,#0003 25px 26px),#4f7a74}.stage-art .turned{display:block;transform:rotate(90deg)}
+.stage-art{--cell:26px;flex:none;display:grid;place-items:center;border-radius:6px;background:repeating-linear-gradient(90deg,#0000 0 25px,#0003 25px 26px),repeating-linear-gradient(#0000 0 25px,#0003 25px 26px),color-mix(in srgb,var(--rc) 88%,#fff3d8)}.stage-art .turned{display:block;transform:rotate(90deg)}
 .stage-name{flex:1 1 110px;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
 .front-tools{display:grid;gap:8px;padding:10px 6px 30px;overflow:auto;max-height:calc(40 * var(--dvh))}
 .front-tools button{min-height:40px;margin:3px}
@@ -2413,10 +2413,9 @@ span.rarity {
   pointer-events:none;
 }
 .gear-face { position:relative; }
-:is(.gear-tile,.gear-face,.store-tile,.vault-card) > .rarity,.bag-rank {
+:is(.gear-tile,.gear-face,.store-tile,.vault-card) > .rarity {
   position:absolute; left:2px; top:2px; z-index:2; pointer-events:none;
 }
-.bag-rank { padding:2px; line-height:1; }
 
 .store-tile.dim:has(.rarity), #farmActions .batch-choice:disabled:has(.rarity) { opacity:1; }
 .store-tile.dim .kit, #farmActions .batch-choice:disabled :is(b,small) { opacity:.65; }

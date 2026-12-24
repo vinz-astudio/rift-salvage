@@ -106,7 +106,7 @@ P = {
     'gear': (cut(largest(t[32]), [(150,384),(384,384),(384,130),(255,150),(150,300)], False), 1, 1, 0), 'battery': (t[34], 1, 2, 0), 'battery_dead': (tint(t[34], -90, .7, .7), 1, 2, 0), 'cable': (t[35], 2, 2, 0),
     'steel': (t[36], 2, 2, 0), 'brick': (largest(cut(t[37], BRICK)), 1, 1, 0), 'tin': (largest(cut(t[38], CAN)), 1, 1, 0), 'tin_red': (tint(largest(cut(t[38], CAN)), -20, 1.6, .95), 1, 1, 0), 'tin_white': (tint(largest(cut(t[38], CAN)), 150, .5, 1.05), 1, 1, 0),
     'boot': (t[39], 2, 2, 0), 'lid': (largest(cut(t[40], LID)), 2, 2, 0), 'lid_copper': (tint(largest(cut(t[40], LID)), 0, 3.2, 1, 24), 2, 2, 0), 'pan': (largest(t[41]), 2, 2, 0),
-    'crate': (largest(cut(t[42], CRATE)), 2, 2, 0), 'scroll': (largest(cut(t[43], SCROLL)), 1, 2, 38), 'paper': (tint(largest(cut(t[43], SCROLL)), 0, .3, .95), 1, 2, 38), 'guitar': (t[44], 2, 3, 14),
+    'crate': (largest(cut(t[42], CRATE)), 2, 2, 0), 'scroll': (largest(cut(t[43], SCROLL)), 1, 2, 38), 'paper': (tint(largest(cut(t[43], SCROLL)), 0, .3, .95), 1, 2, 38), 'guitar': (t[44], 2, 4, 32),
     'rope': (holes(largest(t[46])), 1, 2, 24), 'signal': (t[47], 1, 1, 0),
 }
 art = {k: fit(*v) for k, v in P.items()}
