@@ -1135,33 +1135,83 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return base.grades[Number.isInteger(n) && GRADES[n] ? n : [3, 2, 1, 0].find(g => bossOpen(base, g))];
     }
     const tierSpan = (low, high) => D.TIERS[low].tag + '\u2060–\u2060' + D.TIERS[high].tag;
-    let raidShown = '';
-    // The boss of the weekly event wears a tag, and its card has a ticket to the event (social.js opens it).
-    function eventLine() {
-      const E = global.RIFT_EVENTS, st = api.state(); if (!E) return '';
-      const ev = E.eventOf(E.weekOf(Date.now())), H = global.RIFT_HONORS, met = E.met(st);
-      return `<span class="ticket-text"><small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b></span>`
-        + `<span class="ticket-side"><span class="ticket-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${H.medal(g.id, 22)}</i>`).join('')}</span><em>${_t('进入')}</em></span>`;
+    // The weekly event has a card of its own on top (social.js opens it).
+    function paintEvent() {
+      const E = global.RIFT_EVENTS, box = $('raidEvent'); box.hidden = !E; if (!E) return;
+      const ev = E.eventOf(E.weekOf(Date.now())), met = E.met(api.state());
+      const html = `${api.icon(ev.icon)}<small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b><span>${_t('打不死，比总伤害')}</span>`
+        + `<span class="event-foot"><em>${_t('进入')}</em><span class="raid-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${global.RIFT_HONORS.medal(g.id, 26)}</i>`).join('')}</span></span>`;
+      if (html === eventShown) return;
+      eventShown = html; box.dataset.boss = ev.boss.key; box.innerHTML = html;
     }
-    function paintRaid() {
-      const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade), look = [boss.key, boss.grade, ...GRADES.map((_, g) => bossOpen(base, g)), eventLine()].join();
-      if (look === raidShown) return;
-      raidShown = look;
-      const special = global.RIFT_EVENTS ? global.RIFT_EVENTS.raidOf() : -1, here = BOSSES[special] === base;
-      $('raid').classList.toggle('has-event', here); $('raidEvent').hidden = !here; $('raidEvent').innerHTML = here ? eventLine() : '';
-      const pick = change => () => { if (fighting || card) return; change(); api.save(); paintRaid(); };
-      $('raidPick').innerHTML = BOSSES.map((b, i) => `<button data-raid="${i}" aria-label="${b.kind} · ${b.name}" aria-pressed="${b === base}"><i aria-hidden="true">${api.icon(b.icon)}</i>${b.kind}${i === special ? `<em>${_t('活动')}</em>` : ''}</button>`).join('');
-      $('raidPick').querySelectorAll('[data-raid]').forEach(key => { key.onclick = pick(() => { adv().raid = Number(key.dataset.raid); delete adv().raidGrade; }); });
-      $('raidGrades').innerHTML = GRADES.map((g, i) => `<button data-grade="${i}" style="--gc:${g.color}" aria-pressed="${i === boss.grade}">${bossOpen(base, i) ? '' : '🔒 '}${g.name}</button>`).join('');
-      $('raidGrades').querySelectorAll('[data-grade]').forEach(key => { key.onclick = pick(() => { adv().raidGrade = Number(key.dataset.grade); }); });
-      $('raid').dataset.boss = boss.key;
-      $('raid').classList.toggle('locked', !open);
-      $('raidArt').innerHTML = api.icon(boss.icon);
-      $('raidName').textContent = boss.name; $('raidNote').innerHTML = `<em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}`;
-      $('raidLoot').textContent = '🎁 ' + _t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`;
-      $('raidCost').textContent = '♥ ' + boss.hp + '   ⏱ ' + BOSS_LIMIT / 60 + ':00   ⚡ −' + BOSS_ENERGY;
+    // The boss: one card for each grade side by side, swiped sideways. The card in the middle is the grade that is picked; the keys below it stay put.
+    let raidShown = '', eventShown = '', slidesWide = 0, raidSaver = 0;
+    const slides = $('raidSlides'), stepWide = () => (slides.scrollWidth - slides.clientWidth) / (GRADES.length - 1);
+    function slideOf(boss) {
+      const need = GRADES[boss.grade - 1], open = bossOpen(pickedBoss(), boss.grade);
+      return `<article class="route-card raid ${open ? '' : 'locked'}" data-boss="${boss.key}" data-level="${boss.grade}" style="--gc:${boss.gradeColor}">${api.icon(boss.icon)}
+        <small class="slide-grade">${GRADES.map((_, i) => `<i class="${i <= boss.grade ? 'on' : ''}"></i>`).join('')}${open ? '' : '🔒 '}${boss.gradeName}</small><b>${boss.name}</b>
+        <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}</span>
+        <span>🎁 ${_t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`}</span>
+        <span class="slide-cost">♥ ${boss.hp}  ⏱ ${BOSS_LIMIT / 60}:00  ⚡ −${BOSS_ENERGY}</span></article>`;
+    }
+    // Everything around the cards that goes by the grade. Leaves the cards alone, so it may run in the middle of a swipe.
+    function paintGrade() {
+      const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade);
+      $('raid').style.setProperty('--gc', boss.gradeColor); $('raid').style.setProperty('--at', boss.grade); $('raid').dataset.level = boss.grade;
+      $('raidGrades').querySelectorAll('[data-grade]').forEach(key => key.setAttribute('aria-pressed', Number(key.dataset.grade) === boss.grade));
+      slides.querySelectorAll('[data-level]').forEach(card => card.setAttribute('aria-hidden', Number(card.dataset.level) !== boss.grade));
+      $('raidEasier').hidden = !boss.grade; $('raidHarder').hidden = boss.grade === GRADES.length - 1;
       $('raidTry').hidden = !open;
+      $('raidGo').classList.toggle('shut', !open);
       $('raidGo').textContent = open ? _t('挑战') : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
+    }
+    // Brings the picked card to the middle at once: after a new boss, a page that was hidden or a turned screen.
+    function alignSlides() {
+      if (!slides.clientWidth) return;
+      slidesWide = slides.clientWidth;
+      const left = picked().grade * stepWide(); if (Math.abs(slides.scrollLeft - left) > 2) slides.scrollLeft = left;
+    }
+    function toGrade(n) {
+      if (fighting || card || !GRADES[n]) return;
+      adv().raidGrade = n; api.save(); paintGrade();
+      slides.scrollTo?.({ left: n * stepWide(), behavior: 'smooth' });
+    }
+    slides.onscroll = () => {
+      if (!slides.clientWidth) return;
+      if (slides.clientWidth !== slidesWide) return alignSlides();       // the screen changed, not the finger
+      const n = Math.max(0, Math.min(GRADES.length - 1, Math.round(slides.scrollLeft / stepWide())));
+      if (fighting || card || n === picked().grade) return;
+      adv().raidGrade = n; paintGrade();
+      clearTimeout(raidSaver); raidSaver = setTimeout(() => api.save(), 400);
+    };
+    // A mouse drags the cards as a finger swipes them.
+    slides.onpointerdown = e => {
+      if (e.pointerType !== 'mouse' || e.button) return;
+      const x = e.clientX, from = slides.scrollLeft, at = picked().grade; let dx = 0;
+      slides.setPointerCapture(e.pointerId); slides.classList.add('dragged');
+      slides.onpointermove = m => { dx = m.clientX - x; slides.scrollLeft = from - dx; };
+      slides.onpointerup = slides.onpointercancel = () => {
+        slides.onpointermove = slides.onpointerup = slides.onpointercancel = null; 
+        toGrade(Math.max(0, Math.min(GRADES.length - 1, Math.abs(dx) > 40 ? at - Math.sign(dx) : at)));
+        setTimeout(() => slides.classList.remove('dragged'), 450);          // snapping would cut the glide short
+      };
+    };
+    $('raidEasier').onclick = () => toGrade(picked().grade - 1);
+    $('raidHarder').onclick = () => toGrade(picked().grade + 1);
+    function paintRaid() {
+      paintEvent();
+      const boss = picked(), base = pickedBoss(), look = [boss.key, ...GRADES.map((_, g) => bossOpen(base, g))].join();
+      if (look !== raidShown) {
+        raidShown = look;
+        $('raid').dataset.boss = boss.key;
+        slides.innerHTML = base.grades.map(slideOf).join('');
+        $('raidPick').innerHTML = BOSSES.map((b, i) => `<button data-raid="${i}" aria-label="${b.kind} · ${b.name}" aria-pressed="${b === base}"><i aria-hidden="true">${api.icon(b.icon)}</i>${b.kind}</button>`).join('');
+        $('raidPick').querySelectorAll('[data-raid]').forEach(key => { key.onclick = () => { if (fighting || card) return; adv().raid = Number(key.dataset.raid); delete adv().raidGrade; api.save(); paintRaid(); }; });
+        $('raidGrades').innerHTML = GRADES.map((g, i) => `<button data-grade="${i}" style="--gc:${g.color}">${bossOpen(base, i) ? '' : '🔒'}${g.name}</button>`).join('');
+        $('raidGrades').querySelectorAll('[data-grade]').forEach(key => { key.onclick = () => toGrade(Number(key.dataset.grade)); });
+      }
+      paintGrade(); alignSlides();
     }
     function missionInfo(clockOnly = false) {
       const a = adv(), sta = Math.floor(stamina());
@@ -1169,10 +1219,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (info.textContent !== summary) info.textContent = summary;
       $('btnGoHome').hidden = true;
       if (clockOnly) return;
-      paintRaid();
       $('routeAction').textContent = a.route ? _t('继续遗迹') + ' ' + (a.route.index + 1) + '/' + a.route.events.length : api.state().cruiseActive ? _t('继续巡航') : _t('出发');
       $('missions').hidden = fighting;
       $('missions').inert = !!card;
+      paintRaid();          // after the page shows, as the cards need their width
     }
     // level: that of the rift the ruin was found through. A route under way keeps its own.
     function startRuinRoute(level = api.state().exploreLv) {

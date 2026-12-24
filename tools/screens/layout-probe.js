@@ -10,6 +10,7 @@
   // Is this element the topmost thing with a body at the point? Clear layers above it do not hide it.
   const onTop = (el, x, y) => { for (const e of document.elementsFromPoint(x, y)) { if (e === el || el.contains(e) || e.contains(el)) return true; if (solid(e)) return false; } return false; };
   const visible = el => {
+    if (el.closest('#raidSlides [aria-hidden="true"]:not(.game-sprite)')) return false;      // boss cards waiting beside the one in the middle
     for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
       const cs = getComputedStyle(p);
       if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0 || p.hidden) return false;

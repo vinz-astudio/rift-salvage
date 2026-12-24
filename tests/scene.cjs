@@ -24,7 +24,7 @@ function boot(save, pixelCanvas) {
     set: (t, k, v) => (t[k] = v, true)
   });
   const get = id => els[id] ??= {
-    classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: {}, dataset: {}, clientWidth: 390,
+    classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, clientWidth: 390,
     querySelectorAll: () => [], querySelector: () => ({classList:{add:noop}}), setAttribute: noop, appendChild: noop, removeEventListener: noop, getContext: () => ctx,
     addEventListener(k, f) { (this.on ??= {})[k] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 585 })
   };
