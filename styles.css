@@ -1431,6 +1431,9 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .vault-tag{position:absolute;top:3px;left:4px;font-size:11px}
 .vault-detail{margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--amber);background:rgba(16,22,36,.95);font-size:13px}
 .vault-detail p{margin:6px 0 0;color:var(--muted)}
+.vault-detail .ways{margin:8px 0;padding:8px;border-radius:8px;background:rgba(255,255,255,.05)}
+.vault-detail .ways p{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px;color:inherit}
+.vault-detail .ways p > :first-child{color:var(--amber)}
 .vault-detail-head{display:flex;gap:8px;align-items:center}
 .vault-detail-head small{font-size:12px}
 .vault-grid > .vault-detail{grid-column:1/-1;margin-top:0}
