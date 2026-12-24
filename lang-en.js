@@ -2867,7 +2867,7 @@ window.RIFT_EN = {
   "发动技能": "Then",
   "本周无效": "No effect",
   "技能威力 {0}": "Power {0}",
-  "打不死，比总伤害": "Cannot die: damage counts",
+  "打不死，比总伤害": "Damage is your score",
   "2 分钟内尽量多打。撑得越久，战环叠得越多。": "Hit as much as you can in 2 minutes. The longer you last, the more rings pile up.",
   "本周词条": "Rules this week",
   "第 {0} 秒": "At {0} s",
