@@ -77,61 +77,69 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Skills. Each comes from a kitchen tool or tactical mastery. The player picks what sets it off; harder triggers hit harder.
   // tag: the short word on the battle chip.
+  // every: presses from one firing to the next for an ordinary player, simulated over all bosses at normal. power makes up for it, so that
+  // power / every comes out near .3 for the usual ones. miss1, low3 and start1 answer a moment and have no steady rate.
   const TRIGGERS = {
-    combo3: { name: _t('连续按中 3 次'), tag: _t('连中'), need: 3, power: 1 }, combo5: { name: _t('连续按中 5 次'), tag: _t('连中'), need: 5, power: 2 },
-    sharp2: { name: _t('连续精准 2 次'), tag: _t('精准'), need: 2, power: 1.6, sharp: true }, sharp3: { name: _t('连续精准 3 次'), tag: _t('精准'), need: 3, power: 2.7, sharp: true },
-    alt3: { name: _t('交替左右 3 次'), tag: _t('交替'), need: 3, power: 1.5, alt: true }, crit2: { name: _t('累计暴击 2 次'), tag: _t('暴击'), need: 2, power: 1.6, crit: true },
-    charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 2.4, charge: true },
-    side4: { name: _t('连续按对方位 4 次'), tag: _t('方位'), need: 4, power: 1.7, side: true }, react1: { name: _t('引发一次属性反应'), tag: _t('连锁'), need: 1, power: 1.4, react: true },
-    miss1: { name: _t('每次失误时'), tag: _t('失误'), need: 1, power: 1.5, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 2.4, low: true },
-    start1: { name: _t('开场第一次按中（每场一次）'), tag: _t('开场'), need: 1, power: 3.2, start: true }
+    combo3: { name: _t('连续按中 3 次'), tag: _t('连中'), need: 3, power: 1, every: 3 }, combo5: { name: _t('连续按中 5 次'), tag: _t('连中'), need: 5, power: 1.8, every: 6 },
+    sharp2: { name: _t('连续精准 2 次'), tag: _t('精准'), need: 2, power: 1.2, every: 5, sharp: true }, sharp3: { name: _t('连续精准 3 次'), tag: _t('精准'), need: 3, power: 2, every: 10, sharp: true },
+    alt3: { name: _t('交替左右 3 次'), tag: _t('交替'), need: 3, power: 2, every: 9, alt: true }, crit2: { name: _t('累计暴击 2 次'), tag: _t('暴击'), need: 2, power: 1.6, every: 7, crit: true },
+    charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 6, every: 31, charge: true },
+    side4: { name: _t('连续按对方位 4 次'), tag: _t('方位'), need: 4, power: 2, every: 8, side: true }, react1: { name: _t('引发一次属性反应'), tag: _t('连锁'), need: 1, power: 1.2, every: 5, react: true },
+    miss1: { name: _t('每次失误时'), tag: _t('失误'), need: 1, power: 2, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 3, low: true },
+    start1: { name: _t('开场第一次按中（每场一次）'), tag: _t('开场'), need: 1, power: 5, start: true }
   };
   // ---- Tastes. Many skills leave one on the foe. A different one on top uses both up in a reaction, so the pair and the order matter.
   const ELEMENTS = { heat: { name: _t('热'), ico: '🔥' }, cold: { name: _t('冷'), ico: '❄️' }, oil: { name: _t('油'), ico: '🛢️' }, shock: { name: _t('电'), ico: '⚡' } };
   // p: power of the skill that set it off. x: 2 after a flash freeze, else 1. Keys hold the two tastes in alphabetical order.
   const REACTIONS = {
-    'heat+oil': { name: _t('爆燃'), text: _t('造成 24 伤害，每连中 1 次再加 2'), go: (b, p, x) => b.hurt((24 + 2 * Math.min(20, b.combo)) * p * x) },
-    'cold+heat': { name: _t('热胀冷缩'), text: _t('接下来 4 次命中敌人受伤 +30%'), go: (b, p, x) => { b.vuln = Math.max(b.vuln, 4 * x); } },
-    'heat+shock': { name: _t('过载'), text: _t('接下来 3 次命中必暴击'), go: (b, p, x) => { b.zap = Math.max(b.zap, 3 * x); } },
-    'cold+oil': { name: _t('凝脂'), text: _t('接下来 5 次，指针慢三成半，按中范围加宽四成'), go: (b, p, x) => { b.slow = Math.max(b.slow, 5 * x); b.wide = Math.max(b.wide, 5 * x); } },
-    'oil+shock': { name: _t('电炸'), text: _t('造成 16 伤害，蓄力 +12%'), go: (b, p, x) => { b.hurt(16 * p * x); b.fill(12 * x); } },
-    'cold+shock': { name: _t('超导'), text: _t('每一格的触发进度 +1'), go: (b, p, x) => b.prep(x) }
+    'heat+oil': { name: _t('爆燃'), text: m => _t`造成 ${dmg(80, 1, m)} 伤害，每连中 1 次再加 ${dmg(7, 1, m)}`, go: (b, p, x) => b.hurt((80 + 7 * Math.min(20, b.combo)) * p * x) },
+    'cold+heat': { name: _t('热胀冷缩'), text: () => _t('接下来 4 次命中敌人受伤 +20%'), go: (b, p, x) => { b.vuln = Math.max(b.vuln, 4 * x); } },
+    'heat+shock': { name: _t('过载'), text: () => _t('接下来 3 次命中必暴击'), go: (b, p, x) => { b.zap = Math.max(b.zap, 3 * x); } },
+    'cold+oil': { name: _t('凝脂'), text: () => _t('接下来 5 次，指针慢三成半，按中范围加宽四成'), go: (b, p, x) => { b.slow = Math.max(b.slow, 5 * x); b.wide = Math.max(b.wide, 5 * x); } },
+    'oil+shock': { name: _t('电炸'), text: m => _t`造成 ${dmg(55, 1, m)} 伤害，蓄力 +12%`, go: (b, p, x) => { b.hurt(55 * p * x); b.fill(12 * x); } },
+    'cold+shock': { name: _t('超导'), text: () => _t('每一格的触发进度 +1'), go: (b, p, x) => b.prep(x) }
   };
   const DARK = [                                                          // what a dark dish can turn out to be
-    (b, p) => b.hurt(44 * p), (b, p) => { b.heal(times(p)); b.guard = Math.max(b.guard, times(p)); },
-    (b, p) => { b.slow = Math.max(b.slow, turns(p)); b.wide = Math.max(b.wide, turns(p)); }, (b, p) => { b.hurt(14 * p); b.fill(15 * p); }
+    (b, p) => b.hurt(175 * p), (b, p) => { b.heal(times(p)); b.guard = Math.max(b.guard, times(p)); },
+    (b, p) => { b.slow = Math.max(b.slow, turns(p)); b.wide = Math.max(b.wide, turns(p)); }, (b, p) => { b.hurt(120 * p); b.fill(15 * p); }
   ];
   const turns = p => Math.round(3 * p), times = p => Math.max(1, Math.round(p));
+  // All damage is a percentage of the attack, never a fixed number, so a skill keeps its worth to the end of the game.
+  // text(p, m): p is the power, m the attack over ATTACK.base. It shows the percentage and, when m is given, what that comes to now.
+  const dealt = (n, p, m = 1) => Math.round(n / 100 * ATTACK.base * p * m);
+  const dmg = (n, p, m) => _t`攻击力 ${Math.round(n * p)}%` + (m ? ` [${dealt(n, p, m)}]` : '');
   const SKILLS = {
-    torch: { name: _t('火把猛击'), ico: '🔥', el: 'heat', text: p => _t`造成 ${Math.round(20 * p)} 伤害`, go: (b, p) => b.hurt(20 * p) },
-    hands: { name: _t('掌心回气'), ico: '🧤', text: p => _t`恢复 ${times(p)} 颗心，满心时改为 ${Math.round(12 * p)} 伤害`, go: (b, p) => b.lives < b.maxLives ? b.heal(times(p)) : b.hurt(12 * p) },
+    torch: { name: _t('火把猛击'), ico: '🔥', el: 'heat', text: (p, m) => _t`造成 ${dmg(70, p, m)} 伤害`, go: (b, p) => b.hurt(70 * p) },
+    hands: { name: _t('掌心回气'), ico: '🧤', text: (p, m) => _t`恢复 ${times(p)} 颗心，满心时改为 ${dmg(45, p, m)} 伤害`, go: (b, p) => b.lives < b.maxLives ? b.heal(times(p)) : b.hurt(45 * p) },
     iron_plate: { name: _t('铁板挡击'), ico: '🛡️', text: p => _t`接下来 ${times(p)} 次失误不掉心`, go: (b, p) => { b.guard = Math.max(b.guard, times(p)); } },
-    boil_pot: { name: _t('热汤泼洒'), ico: '🍲', el: 'heat', text: p => _t`接下来 ${turns(p)} 次按中各加 9 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
+    boil_pot: { name: _t('热汤泼洒'), ico: '🍲', el: 'heat', text: (p, m) => _t`接下来 ${turns(p)} 次按中各加 ${dmg(40, 1, m)} 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
     mortar: { name: _t('研磨破绽'), ico: '🪨', text: p => _t`接下来 ${turns(p)} 次按中，精准范围变大`, go: (b, p) => { b.open = Math.max(b.open, turns(p)); } },
     smoker: { name: _t('烟雾扰敌'), ico: '💨', text: p => _t`接下来 ${turns(p)} 次，按中范围加宽四成`, go: (b, p) => { b.wide = Math.max(b.wide, turns(p)); } },
-    freezer: { name: _t('冰霜减速'), ico: '❄️', el: 'cold', text: p => _t`接下来 ${turns(p)} 次，指针慢三成半`, go: (b, p) => { b.slow = Math.max(b.slow, turns(p)); } },
-    fry_drum: { name: _t('滚油爆发'), ico: '🛢️', el: 'oil', text: p => _t`造成 ${Math.round(16 * p)} 伤害，敌人过半血时加倍`, go: (b, p) => b.hurt(16 * p * (b.hp > b.max / 2 ? 2 : 1)) },
-    microwave: { name: _t('脉冲连击'), ico: '📡', el: 'shock', text: p => _t`造成 ${Math.round(12 * p)} 伤害，每连中 1 次再加 3（最多算 20 次）`, go: (b, p) => b.hurt(12 * p + 3 * Math.min(20, b.combo)) },
-    quantum: { name: _t('裂隙斩'), ico: '⚛️', text: p => _t`造成 ${Math.round(34 * p)} 伤害`, go: (b, p) => b.hurt(34 * p) },
-    overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: p => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 3 伤害（最多算 10 次）`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
-    vamp_feast: { name: _t('嗜血盛宴'), ico: '🩸', text: p => _t`造成 ${Math.round(18 * p)} 伤害，4 连击以上时额外回 1 心`, go: (b, p) => { b.hurt(18 * p); if (b.combo >= 4 && b.lives < b.maxLives) b.heal(1); } },
-    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: p => _t`接下来 ${times(p)} 次失误免伤并反击 ${Math.round(25 * p)} 伤害`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); b.parryDmg = Math.max(b.parryDmg || 0, Math.round(25 * p)); } },
-    fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +40%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
-    armor_break: { name: _t('破甲重击'), ico: '💥', text: p => _t`造成 ${Math.round(18 * p)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +30%`, go: (b, p) => { b.hurt(18 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
-    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: p => _t`接下来 ${times(p)} 次失误不断连击，并加宽下一次判定`, go: (b, p) => { b.lock = Math.max(b.lock, times(p)); } },
-    oven: { name: _t('淋油烘烤'), ico: '♨️', el: 'oil', text: p => _t`造成 ${Math.round(18 * p)} 伤害，蓄力 +${Math.round(5 * p)}%`, go: (b, p) => { b.hurt(18 * p); b.fill(5 * p); } },
-    kiln: { name: _t('窑变重压'), ico: '🧱', el: 'heat', text: p => _t`造成 ${Math.round(20 * p)} 伤害，敌人身上有冷、油或电时加倍`, go: (b, p) => b.hurt(20 * p * (b.mark && b.mark !== 'heat' ? 2 : 1)) },
-    solar: { name: _t('聚光终结'), ico: '☀️', el: 'heat', text: p => _t`造成 ${Math.round(26 * p)} 伤害，敌人血量低于三成半时变 2.5 倍`, go: (b, p) => b.hurt(26 * p * (b.hp < b.max * .35 ? 2.5 : 1)) },
-    jar: { name: _t('盐壳护体'), ico: '🏺', text: p => _t`格挡 +1（最多补到 2），每层格挡造成 ${Math.round(9 * p)} 伤害`, go: (b, p) => { b.guard = Math.max(b.guard, Math.min(2, b.guard + 1)); b.hurt(9 * p * Math.min(5, b.guard)); } },
-    steamer: { name: _t('层层蒸汤'), ico: '🥟', text: p => _t`接下来 3 次按中各加 ${Math.round(6 * p)} 伤害，中途不失误就恢复 ${times(p)} 颗心并得 1 次格挡`, go: (b, p) => { b.steam = 3; b.steamDmg = 6 * p; b.steamHeal = times(p); } },
-    last_bite: { name: _t('最后一口'), ico: '🍙', text: p => _t`每场一次：致命失误时改为回到 2 颗心，并造成 ${Math.round(60 * p)} 伤害。用过后改为 ${Math.round(16 * p)} 伤害`, go: (b, p) => { if (b.saved) b.hurt(16 * p); else b.last = Math.max(b.last, Math.round(60 * p)); } },
-    cryo: { name: _t('速冻锁鲜'), ico: '🧊', el: 'cold', text: p => _t`造成 ${Math.round(14 * p)} 伤害，下一次属性反应效果加倍`, go: (b, p) => { b.hurt(14 * p); b.boost = 1; } },
+    freezer: { name: _t('冰霜减速'), ico: '❄️', el: 'cold', text: (p, m) => _t`造成 ${dmg(160, p, m)} 伤害，接下来 ${turns(p)} 次，指针慢三成半`, go: (b, p) => { b.hurt(160 * p); b.slow = Math.max(b.slow, turns(p)); } },
+    fry_drum: { name: _t('滚油爆发'), ico: '🛢️', el: 'oil', text: (p, m) => _t`造成 ${dmg(75, p, m)} 伤害，敌人过半血时加倍`, go: (b, p) => b.hurt(75 * p * (b.hp > b.max / 2 ? 2 : 1)) },
+    microwave: { name: _t('脉冲连击'), ico: '📡', el: 'shock', text: (p, m) => _t`造成 ${dmg(40, p, m)} 伤害，每连中 1 次再加 ${dmg(7, p, m)}（最多算 20 次）`, go: (b, p) => b.hurt((40 + 7 * Math.min(20, b.combo)) * p) },
+    quantum: { name: _t('裂隙斩'), ico: '⚛️', text: (p, m) => _t`造成 ${dmg(155, p, m)} 伤害`, go: (b, p) => b.hurt(155 * p) },
+    overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: (p, m) => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 ${dmg(10, 1, m)} 伤害（最多算 10 次）`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
+    vamp_feast: { name: _t('嗜血盛宴'), ico: '🩸', text: (p, m) => _t`造成 ${dmg(115, p, m)} 伤害，4 连击以上时额外回 1 心`, go: (b, p) => { b.hurt(115 * p); if (b.combo >= 4 && b.lives < b.maxLives) b.heal(1); } },
+    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: (p, m) => _t`接下来 ${times(p)} 次失误免伤并反击 ${dmg(115, p, m)} 伤害`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); b.parryDmg = Math.max(b.parryDmg || 0, 115 * p); } },
+    fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +15%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
+    armor_break: { name: _t('破甲重击'), ico: '💥', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +20%`, go: (b, p) => { b.hurt(60 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
+    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，接下来 ${times(p)} 次失误不断连击，并加宽下一次判定`, go: (b, p) => { b.hurt(85 * p); b.lock = Math.max(b.lock, times(p)); } },
+    oven: { name: _t('淋油烘烤'), ico: '♨️', el: 'oil', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，蓄力 +${Math.round(5 * p)}%`, go: (b, p) => { b.hurt(60 * p); b.fill(5 * p); } },
+    kiln: { name: _t('窑变重压'), ico: '🧱', el: 'heat', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，敌人身上有冷、油或电时加倍`, go: (b, p) => b.hurt(85 * p * (b.mark && b.mark !== 'heat' ? 2 : 1)) },
+    solar: { name: _t('聚光终结'), ico: '☀️', el: 'heat', text: (p, m) => _t`造成 ${dmg(105, p, m)} 伤害，敌人血量低于三成半时变 2.5 倍`, go: (b, p) => b.hurt(105 * p * (b.hp < b.max * .35 ? 2.5 : 1)) },
+    jar: { name: _t('盐壳护体'), ico: '🏺', text: (p, m) => _t`格挡 +1（最多补到 2），每层格挡造成 ${dmg(35, p, m)} 伤害`, go: (b, p) => { b.guard = Math.max(b.guard, Math.min(2, b.guard + 1)); b.hurt(35 * p * Math.min(5, b.guard)); } },
+    steamer: { name: _t('层层蒸汤'), ico: '🥟', text: (p, m) => _t`接下来 3 次按中各加 ${dmg(35, p, m)} 伤害，中途不失误就恢复 ${times(p)} 颗心并得 1 次格挡`, go: (b, p) => { b.steam = 3; b.steamDmg = 35 * p; b.steamHeal = times(p); } },
+    last_bite: { name: _t('最后一口'), ico: '🍙', text: (p, m) => _t`每场一次：致命失误时改为回到 2 颗心，并造成 ${dmg(265, p, m)} 伤害。用过后改为 ${dmg(100, p, m)} 伤害`, go: (b, p) => { if (b.saved) b.hurt(100 * p); else b.last = Math.max(b.last, 265 * p); } },
+    cryo: { name: _t('速冻锁鲜'), ico: '🧊', el: 'cold', text: (p, m) => _t`造成 ${dmg(65, p, m)} 伤害，下一次属性反应效果加倍`, go: (b, p) => { b.hurt(65 * p); b.boost = 1; } },
     sousvide: { name: _t('慢煮入味'), ico: '🌡️', text: p => _t`接下来 ${turns(p)} 次按中，把四成伤害另外存进锅里，煮好或再次发动时一起放出`, go: (b, p) => { b.serve(); b.stew = turns(p); } },
-    centrifuge: { name: _t('离心回响'), ico: '🧬', text: p => _t`把上一个发动的技能再放一次，威力 ${Math.round(80 * p)}%`, go: (b, p) => { const was = b.prior; if (!was) return b.hurt(16 * p); b.cast(was.id, was.p * .8 * p); b.prior = was; } },
-    dark_dish: { name: _t('黑暗料理'), ico: '☠️', el: b => Object.keys(ELEMENTS)[Math.floor(b.rng() * 4)], text: p => _t`随机一种：${Math.round(44 * p)} 伤害、回心加格挡、减速加宽、伤害加蓄力。属性也随机`, go: (b, p) => DARK[Math.floor(b.rng() * DARK.length)](b, p) },
+    centrifuge: { name: _t('离心回响'), ico: '🧬', text: p => _t`把上一个发动的技能再放一次，威力 ${Math.round(100 * p)}%`, go: (b, p) => { const was = b.prior; if (!was) return b.hurt(80 * p); b.cast(was.id, was.p * p); b.prior = was; } },
+    dark_dish: { name: _t('黑暗料理'), ico: '☠️', el: b => Object.keys(ELEMENTS)[Math.floor(b.rng() * 4)], text: (p, m) => _t`随机一种：${dmg(175, p, m)} 伤害、回心加格挡、减速加宽、伤害加蓄力。属性也随机`, go: (b, p) => DARK[Math.floor(b.rng() * DARK.length)](b, p) },
     prep: { name: _t('提前备料'), ico: '🔪', text: p => _t`其他格的触发进度 +${times(p)}，蓄力 +${Math.round(8 * p)}%`, go: (b, p, self) => { b.prep(times(p), self); b.fill(8 * p); } },
     feast: { name: _t('满汉全席'), ico: '🍱', text: p => _t`随机 3 个其他出战技能各发动一次，威力 ${Math.round(50 * p)}%`, go: (b, p) => { const pool = b.skills.flatMap(s => s.ids).filter(k => !COPIES.includes(k.id)); for (let i = 0; i < 3 && pool.length && b.hp > 0; i++) { const [k] = pool.splice(Math.floor(b.rng() * pool.length), 1); b.cast(k.id, .5 * p * rankPower(k.rank)); } } }
   };
+  // Percent of the attack a skill deals at once at power 1, without its conditions. A skill not listed deals none by itself.
+  const SKILL_HIT = { torch: 70, freezer: 160, fry_drum: 75, microwave: 40, quantum: 155, vamp_feast: 115, armor_break: 60, combo_lock: 85, oven: 60, kiln: 85, solar: 105, jar: 35, cryo: 65 };
   const COPIES = ['centrifuge', 'feast', 'prep'];                          // these work on other skills and are never copied themselves
   // ---- Skill tree. Four branches, each with two lanes below its first skill; a skill opens when the one above it is learned and its kitchen tool (if any) is owned.
   // Each rank costs as many points as its row; ranks 2 and 3 add a quarter of the power each. Points come from map battles won.
@@ -188,12 +196,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const targetCombo = boss ? 25 : Math.max(2, Math.min(25, Math.round(Math.max(1, hits) * 0.9)));
     const comboScore = Math.min(45, Math.round((Math.min(maxCombo, targetCombo) / targetCombo) * 45));
     const score = Math.max(0, Math.min(100, speedScore + comboScore - (misses || 0) * (boss ? 2 : 6)));
-    if (flawless && !misses && elapsedSec <= parSec * FAST) return { grade: 'SSS', score: 100, mult: 2.2, gearDrops: 3, minTier: Math.min(5, Math.max(4, (level || 1) + 2)), note: _t('必掉三件高阶随机词条装备') };
-    if (score >= 88) return { grade: 'SS', score, mult: 1.8, gearDrops: 2, minTier: Math.min(5, Math.max(3, (level || 1) + 1)), note: _t('必掉高阶随机词条装备') };
-    if (score >= 72) return { grade: 'S', score, mult: 1.4, gearDrops: 1, minTier: 1, note: _t('掉落随机词条装备') };
-    if (score >= 55) return { grade: 'A', score, mult: 1.0, gearDrops: 0, minTier: 0, note: _t('常规全额战利品') };
-    if (score >= 38) return { grade: 'B', score, mult: 0.75, gearDrops: 0, minTier: 0, note: _t('基础战利品') };
-    return { grade: 'C', score, mult: 0.55, gearDrops: 0, minTier: 0, note: _t('少量战利品') };
+    if (flawless && !misses && elapsedSec <= parSec * FAST) return { grade: 'SSS', score: 100, mult: 2.2, gearDrops: 3, note: _t('必掉三件高阶随机词条装备') };
+    if (score >= 88) return { grade: 'SS', score, mult: 1.8, gearDrops: 2, note: _t('必掉高阶随机词条装备') };
+    if (score >= 72) return { grade: 'S', score, mult: 1.4, gearDrops: 1, note: _t('掉落随机词条装备') };
+    if (score >= 55) return { grade: 'A', score, mult: 1.0, gearDrops: 0, note: _t('常规全额战利品') };
+    if (score >= 38) return { grade: 'B', score, mult: 0.75, gearDrops: 0, note: _t('基础战利品') };
+    return { grade: 'C', score, mult: 0.55, gearDrops: 0, note: _t('少量战利品') };
   }
 
   // Rapid taps after a won event: each step reached adds one item.
@@ -206,26 +214,36 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Array.from({ length: tapBonus(taps) }, (_, i) => from[i % from.length]);
   }
 
+  // ---- One attack value for everything that takes life off a foe: presses, skills, reactions, counters and rapid taps.
+  // battle.hurt() takes a percentage of the attack, and nothing else takes life off a foe. press, sharp: an ordinary and a precise hit;
+  // side: extra for the right key, weave: extra for three hits with alternating keys.
+  // Combat level and gear add to it, one point each. Combos, crits and precise hits belong to the press alone.
+  const ATTACK = { base: 30, level: 1, press: 100 / 3, sharp: 50, side: 17, weave: 40 };
+  const attackOf = (stats, level = 1) => ATTACK.base + ATTACK.level * (Math.max(1, level) - 1) + (stats.dmg || 0) + (stats.petDmg || 0);
+
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
   // picked: the skill slots, { on, ids: [{ id, rank }] }; { id, on, rank } is a slot with one skill.
-  function battle(life, picked, gear = {}, equip, equipBag = []) {
+  function battle(life, picked, gear = {}, equip, equipBag = [], level = 1) {
     const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 3 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
+    const weak = () => (b.vuln > 0 ? 1.2 : 1) * (Date.now() < b.debuffUntil ? 1.3 : 1);
     const b = {
-      max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: stats.dmg + stats.petDmg,
-      vuln: 0, sureCrit: 0, parry: 0, parryDmg: 25, fever: 0, lock: 0, altLastRight: null,
+      max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: attackOf(stats, level) - ATTACK.base, amp: 1,
+      dealt: 0, vuln: 0, sureCrit: 0, parry: 0, parryDmg: 115, fever: 0, lock: 0, altLastRight: null,
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       buffHits: 0, debuffUntil: 0, fledSafe: false, lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
       skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
-      hurt(n) { n = Math.round(n * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
+      might: () => (ATTACK.base + b.bonus) / ATTACK.base,
+      hurt(n) { n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
       fill(n) { b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
       // Moves the other slots on, but the last step always takes a press.
       prep(n, self) { for (const k of b.skills) { const on = TRIGGERS[k.on]; if (!k.ids.some(o => o.id === self) && !on.charge && !on.start) k.count = Math.max(k.count, Math.min(on.need - 1, k.count + n)); } },
       serve() { const n = b.pot; b.pot = 0; b.stew = 0; if (n) b.hurt(n); },
-      cast(id, p) {
+      // own: the power without the trigger's share, which is what an echo repeats.
+      cast(id, p, own = p) {
         const k = SKILLS[id];
         k.go(b, p, id);
-        if (!COPIES.includes(id)) b.prior = { id, p };
+        if (!COPIES.includes(id)) b.prior = { id, p: own };
         const el = typeof k.el === 'function' ? k.el(b) : k.el;
         if (el) b.taste(el, p);
       },
@@ -249,6 +267,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       },
       press(hit, sharp, right = false, zone = null) {
         b.dealt = 0; b.reacts = []; const fired = [];
+        b.amp = weak();                                                      // everything this press does strikes a weakened foe harder, skills too
         let all = false, saved = false, parried = false, chargeFired = false, chargeFull = false, comboMult = 1;
         const wasAlt = hit && b.altLastRight !== null && b.altLastRight !== right;
         if (hit) b.altLastRight = right;
@@ -258,7 +277,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           b.misses++; b.broken = true; b.steam = 0;
           if (b.lock) { b.lock--; b.wide = Math.max(b.wide, 1); }
           else { b.combo = 0; b.comboL = 0; b.comboR = 0; }
-          if (b.parry) { b.parry--; saved = true; parried = true; b.hurt(b.parryDmg || 25); }
+          if (b.parry) { b.parry--; saved = true; parried = true; b.hurt(b.parryDmg || 115); }
           else if (b.guard) { b.guard--; saved = true; }
           else if (b.lives === 1 && b.last) { b.hurt(b.last); b.last = 0; b.lives = Math.min(2, b.maxLives); b.saved = saved = true; }
           else b.lives--;
@@ -276,17 +295,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const rightPct = Math.min(.5, b.comboR * .1);
           comboMult = 1 + normalPct + leftPct + rightPct + Math.min(5, b.combo) * (stats.comboDmg || 0);
           const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
-          let dmg = ((sharp ? 15 : 10) + b.bonus) * comboMult;
+          let dmg = (sharp ? ATTACK.sharp : ATTACK.press) * comboMult;
           b.lastCrit = b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
-          const extra = b.sureCrit > 0 ? 3 * Math.min(10, b.combo) : 0;           // on top, never multiplied
+          const extra = b.sureCrit > 0 ? 10 * Math.min(10, b.combo) : 0;           // on top, never multiplied
           if (b.sureCrit > 0) b.sureCrit--;
           if (b.zap) b.zap--;
           if (b.lastCrit) dmg *= 1.6;
-          if (b.fever > 0) { b.fever--; dmg *= 1.4; }
-          if (b.vuln > 0) { b.vuln--; dmg *= 1.3; }
+          if (b.fever > 0) { b.fever--; dmg *= 1.15; }
+          if (b.vuln > 0) b.vuln--;
           if (b.buffHits > 0) { dmg *= 1.5; b.buffHits--; }
-          if (Date.now() < b.debuffUntil) dmg *= 1.3;
-          b.hurt(dmg + extra); if (b.burn) { b.burn--; b.hurt(9); }
+          b.hurt(dmg + extra); if (b.burn) { b.burn--; b.hurt(40); }
           if (b.steam) { b.hurt(b.steamDmg); if (!--b.steam) { b.heal(b.steamHeal); b.guard = Math.max(b.guard, 1); } }
           if (b.stew) { b.pot += Math.round(dmg * .4); if (!--b.stew) b.serve(); }
           const matched = zone === 'purple' || (zone === 'left' && !right) || (zone === 'right' && right);
@@ -298,7 +316,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const many = k.ids.length > 1 && b.rng() < allChance(stats), share = many ? Math.min(1, SLOT_RULES.share / k.ids.length) : 1;
           if (many) all = true;
           const before = DUR_KEYS.map(key => b[key] || 0);
-          for (const o of many ? k.ids : [k.ids[k.ids.length > 1 ? Math.floor(b.rng() * k.ids.length) : 0]]) { if (b.hp <= 0) break; b.cast(o.id, on.power * share * rankPower(o.rank)); fired.push(o.id); }
+          for (const o of many ? k.ids : [k.ids[k.ids.length > 1 ? Math.floor(b.rng() * k.ids.length) : 0]]) { if (b.hp <= 0) break; b.cast(o.id, on.power * share * rankPower(o.rank), share * rankPower(o.rank)); fired.push(o.id); }
           let bestKey = null, bestVal = 0;
           DUR_KEYS.forEach((key, j) => {
             const v = b[key] || 0;
@@ -330,12 +348,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const comboMult = 1 + Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1) + Math.min(5, b.combo) * (stats.comboDmg || 0);
         const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04 + (b.buffHits > 0 ? .25 : 0));
         const crit = forceCrit || b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
-        let dmg = (10 + b.bonus) * comboMult;
+        let dmg = ATTACK.press * comboMult; b.amp = weak();
         if (crit) dmg *= 1.6;
-        if (b.fever > 0) dmg *= 1.4;
-        if (b.vuln > 0) dmg *= 1.3;
+        if (b.fever > 0) dmg *= 1.15;
         if (b.buffHits > 0) dmg *= 1.5;
-        if (Date.now() < b.debuffUntil) dmg *= 1.3;
         b.dealt = 0;
         b.hurt(dmg);
         return { dealt: b.dealt, crit };
@@ -352,76 +368,93 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What an ordinary win pays, for a beast on the map, a ruin and an attack on a cruise alike.
   const FIGHT_LOOT = 4, fightXp = lv => ({ explore: 10 + lv * 2, battle: 8 + lv * 5 });
   const EVENTS = ['search', 'fish', 'gather', 'pickLock', 'duel'];
-  // Bosses: one for each kind of material, three grades each. Every boss plays its own game on the ring (`play`, see foePress);
+  // Bosses: one for each kind of material, four grades each. Every boss plays its own game on the ring (`play`, see foePress);
   // a grade makes that game harder and pays more. Winning a grade opens the next one of the same boss.
   // hp is fixed, whatever the licence. par: seconds for a good time; BOSS_LIMIT ends the fight.
   // Both from simulated players: tests/adventure.cjs holds the numbers together.
   // Ring: speed, arc (less step in each phase, more accel). tide: how far the pointer swells and slackens.
   // turns: does the pointer turn round after this hit. gap: degrees to the next arc, [least, most].
-  // Loot: count items, own of them from cat, rolled up levels higher. gear: lowest tier with S, extra tiers with SS.
+  // Loot: count items, own of them from cat, in quality by loot: percent for tier I, II and so on up to the best one. gear: the two tiers of its gear, [usual, best].
+  // Neither goes by licence, rating or build: every grade has a best tier of its own that no easier grade can drop. The rating only decides how
+  // much there is, and how likely gear is of the better tier (GEAR_BEST).
   const GRADES = [
-    { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 26, own: 17, up: 1, least: 3, gear: [1, 0], xp: 1, step: 6, accel: .14 },
-    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 26, own: 17, up: 1, least: 4, gear: [2, 0], xp: 1.4, step: 6, accel: .14 },
-    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 32, own: 21, up: 2, gear: [3, 1], xp: 1.8, step: 5, accel: .15 }
-  ];
+    { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
+    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
+    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 36, own: 24, loot: [0, 0, 38, 45, 17], gear: [3, 4], xp: 1.8, step: 5, accel: .15 },
+    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, loot: [0, 0, 18, 47, 28, 7], gear: [4, 5], xp: 2.3, step: 5, accel: .15, mixed: true }
+  ], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
+  // Hell: more than twice the life of hard, about a minute for full gear at the top level. A boss keeps its own game, and each fight lays the game of another boss, drawn by lot, on top (mixBoss).
   const BOSSES = [
     // Armour: the most life and the slowest pointer. Only a precise hit cracks a plate; without plates it is wide open.
     // plates, dull: share of damage through them, soft: share without them, bare: hits until they are back.
     { key: 'boss', name: _t('熔炉巨像'), icon: ['advfoes', 4], cat: 'junk', kind: _t('杂物'), color: '#ffaf52', play: 'armor', trait: _t('血量最厚'),
       how: _t('身披铁甲。按中亮心才能敲碎铁甲，敲光后短时间内伤害大增。'), tip: _t('瞄准亮心碎甲'),
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
-      grades: [{ hp: 11000, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
-        { hp: 25000, par: 85, speed: 1.9, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
-        { hp: 46000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 8 }],
+      grades: [{ hp: 10000, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
+        { hp: 38000, par: 85, speed: 1.9, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
+        { hp: 78000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 8 },
+        { hp: 165000, par: 110, speed: 2.2, arc: 58, plates: 4, dull: .5, soft: 1.7, bare: 8 }],
       phases: [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')], shouts: ['', _t('🔥 二阶 · 过热！'), _t('⚡ 三阶 · 狂暴！')] },
     // Current: the pointer rushes and stalls without a rhythm.
     { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', kind: _t('水产'), color: '#5fd0c6', play: 'wild', trait: _t('水流难测'),
       how: _t('指针被水流带着走，忽快忽慢，差别很大。看准流速再出手。'), tip: _t('指针忽快忽慢'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
-      grades: [{ hp: 7200, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 16000, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 26000, par: 105, speed: 1.8, arc: 68, tide: .65 }],
+      grades: [{ hp: 6600, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 24000, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 43000, par: 105, speed: 1.8, arc: 68, tide: .65 },
+        { hp: 92000, par: 110, speed: 2, arc: 63, tide: .68 }],
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
     // Decoy: two arcs of the same shape, the green one is a fake that strikes back. twin: how often there are two.
     // pierce: a shield does not stop the answer.
     { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', kind: _t('菌植'), color: '#d58bff', play: 'decoy', trait: _t('真假难辨'),
       how: _t('会亮出两个一模一样的目标，只有颜色不同。绿色是假花苞，按到会立刻被反击。'), tip: _t('绿色的是假的'),
       turns: (phase, hits) => hits % 3 === 0, gap: () => [74, 104],
-      grades: [{ hp: 7200, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 16000, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 25000, par: 105, speed: 2.05, arc: 60, twin: .9, pierce: true }],
+      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.05, arc: 60, twin: .9, pierce: true },
+        { hp: 88000, par: 110, speed: 2.15, arc: 58, twin: .9, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
     // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps on
     // to another place soon after it shows up (LEAP in app.js). pierce: a shield does not stop the answer.
     { key: 'boss4', name: _t('獠牙兽王'), icon: ['bosses', 2], cat: 'meat', kind: _t('肉类'), color: '#ff7a6b', play: 'counter', trait: _t('敏捷凶猛'),
       how: _t('动作最快，目标有时会跳到前面一段。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
-      grades: [{ hp: 6500, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 13500, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 21000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .3, pierce: true }],
+      grades: [{ hp: 6000, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .3, pierce: true },
+        { hp: 80000, par: 105, speed: 2.25, arc: 66, feed: .025, hop: .3, pierce: true }],
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
     // Colour: the arc has the colour of one key and turns up anywhere on the ring. The wrong key poisons: life drains slowly, past the shield.
     // venom: seconds of poison for one wrong key (VENOM). blind: the keys no longer light up.
     { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('神出鬼没'),
       how: _t('目标在圆环上随机出现。蓝色按左击，橙色按右击，紫色都行。按错颜色会中毒，慢慢扣血。'), tip: _t('看颜色选按键'),
       turns: () => Math.random() < .5, gap: () => [55, 360],
-      grades: [{ hp: 7200, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 16000, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 25000, par: 105, speed: 2.05, arc: 60, venom: 8, blind: true }],
+      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 23500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 42000, par: 105, speed: 2.05, arc: 60, venom: 8, blind: true },
+        { hp: 92000, par: 110, speed: 2.2, arc: 58, venom: 8, blind: true }],
       phases: [_t('一阶 · 微辣'), _t('二阶 · 爆香'), _t('三阶 · 五味乱')], shouts: ['', _t('🌶️ 二阶 · 爆香！'), _t('🌈 三阶 · 五味乱！')] }
   ];
   for (const b of BOSSES) b.grades = b.grades.map((g, i) => ({ tide: 0, ...b, ...GRADES[i], ...g, name: b.name, color: b.color, key: b.key, grade: i, gradeName: GRADES[i].name, gradeColor: GRADES[i].color, grades: null }));
-  // Records are kept under key + '_d' + grade, 1 to 3. Before v13.41 there was one grade: the first boss was as strong as an easy one now, the third as a hard one.
+  // What a boss brings along when its game is laid on top of another one: milder than its own fight at hard, as two games run at once.
+  const GUEST = {
+    armor: { plates: 3, dull: .35, soft: 1, bare: 8 }, wild: { tide: .4 }, decoy: { twin: .5 },
+    counter: { feed: .015, hop: .2 }, colour: { venom: 5, gap: () => [55, 360] }
+  };
+  const plays = (foe, game) => foe?.play === game || foe?.also?.play === game;
+  const mixBoss = (foe, guest) => ({ ...foe, ...GUEST[guest.play], also: { key: guest.key, play: guest.play, name: guest.name, color: guest.color }, tip: foe.tip + '<br>' + guest.tip });
+  const drawGuest = foe => { const rest = BOSSES.filter(b => b.key !== foe.key); return rest[Math.floor(Math.random() * rest.length)]; };
+  // Records are kept under key + '_d' + grade, 1 to 4. Before v13.41 there was one grade: the first boss was as strong as an easy one now, the third as a hard one.
   const FORMER = { boss: 0, boss2: 1, boss3: 2 }, bossKey = (key, grade) => key + '_d' + (grade + 1);
   function bossBeaten(times, key, grade = 0) {
     const own = Object.keys(times || {}).filter(k => k.startsWith(key + '_'));
-    return own.some(k => /_d[1-3]$/.test(k) ? +k.at(-1) > grade : FORMER[key] >= grade);
+    return own.some(k => /_d[1-4]$/.test(k) ? +k.at(-1) > grade : FORMER[key] >= grade);
   }
   // One press against a boss, with its own game on top of the ordinary rules. decoy: the press fell on the fake arc. late: nobody pressed for two laps.
   // Returns what battle.press returns, with hit as it counted in the end and note: crack, bare, mend, clash, fake or counter.
   const bossFloor = b => b.hp * 3 > b.max * 2 ? b.max : b.hp * 3 > b.max ? Math.floor(b.max * 2 / 3) : Math.floor(b.max / 3);
   function foePress(b, foe, { hit, sharp = false, right = false, zone = null, decoy = false, late = false }) {
     let note = '', guard = 0;
-    if (foe.play === 'armor' && hit) {
+    if (plays(foe, 'colour') && hit && zone !== 'purple' && (zone === 'right') !== right) { hit = false; note = 'clash'; }
+    if (plays(foe, 'armor') && hit) {
       if (b.plates === undefined) b.plates = foe.plates;
       if (b.plates && sharp) { b.plates--; note = b.plates ? 'crack' : 'bare'; if (!b.plates) b.bare = foe.bare + 1; b.taken = b.plates ? 1 : foe.soft; }
       else b.taken = b.plates ? foe.dull : foe.soft;
     }
-    if (foe.play === 'colour' && hit && zone !== 'purple' && (zone === 'right') !== right) { hit = false; note = 'clash'; }
-    if (foe.play === 'decoy' && decoy) hit = false;
-    const clash = note === 'clash', fake = foe.play === 'decoy' && decoy, counter = fake || (foe.play === 'counter' && !hit && !late);
+    if (plays(foe, 'decoy') && decoy) hit = false;
+    const clash = note === 'clash', fake = plays(foe, 'decoy') && decoy, counter = fake || (plays(foe, 'counter') && !hit && !late && !clash);
     if (counter && foe.pierce && !b.parry) { guard = b.guard; b.guard = 0; }
     if (clash && !b.parry) b.guard++;                                         // the wrong key takes nothing at once, the poison does
     const r = b.press(hit, hit && sharp, right, zone);
@@ -431,14 +464,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       note = fake ? 'fake' : 'counter';
       if (b.hp > 0 && foe.feed) b.hp = Math.max(b.hp, Math.min(bossFloor(b), b.hp + Math.round(b.max * foe.feed)));   // never back into the phase before
     }
-    if (foe.play === 'armor' && hit) {
+    if (plays(foe, 'armor') && hit) {
       if (!b.plates && --b.bare <= 0) { b.plates = foe.plates; note = 'mend'; }
       b.taken = b.plates ? foe.dull : foe.soft;
     }
     return Object.assign(r, { hit, note });
   }
   // Rapid taps against a broken guard knock all plates off.
-  function foeBreak(b, foe) { if (foe?.play === 'armor') { b.plates = 0; b.bare = foe.bare; b.taken = foe.soft; } }
+  function foeBreak(b, foe) { if (plays(foe, 'armor')) { b.plates = 0; b.bare = foe.bare; b.taken = foe.soft; } }
   // Poison: seconds left, at most `most` in all, and it takes one heart in `heart` seconds. drip: the share of the present heart already gone.
   const VENOM = { heart: 8, most: 16 };
   // Time passes in a fight. True when a heart is gone.
@@ -456,8 +489,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A boss takes minutes, so its experience is that of as many ordinary fights. A lost one still pays for the damage done: half of that share,
   // in gold, experience and materials. Half is always less than the poorest win.
   const bossGold = (level, boss) => boss.gold * (level + 1), bossXp = (level, boss) => ({ explore: (60 + level * 20) * boss.xp, battle: (80 + level * 30) * boss.xp });
-  // least: easy drops like level 3 at least, normal like level 4, or a new player would do better on a cruise.
-  const bossLoot = (boss, level) => Math.max(boss.least || 1, level + boss.up);
   const BOSS_SOLACE = .5, bossSolace = (boss, share) => Math.floor(boss.count * share * BOSS_SOLACE);   // materials
   function rollRoute() {
     const total = 3 + Math.floor(Math.random() * 3), events = [];
@@ -624,8 +655,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // ---- rewards
     const pick = list => list[Math.floor(Math.random() * list.length)];
-    function roll(level, cats) {
-      const probs = D.getExploreLevelDef(level).probs;
+    // from: an exploration level, or the percent for each tier.
+    function roll(from, cats) {
+      const probs = Array.isArray(from) ? from : D.getExploreLevelDef(from).probs;
       let r = Math.random() * 100, tier = 0;
       while (tier < probs.length - 1 && r >= probs[tier]) r -= probs[tier++];
       const all = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier), fit = all.filter(id => cats.includes(D.ITEMS[id].cat));
@@ -671,7 +703,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // How hard, 1 to 10, on one scale for everything played on a ring.
     const hardness = ring => _t`难度 ${D.grade(D.windowMs(ring))}/10`;
     // The player's side of a fight: skills, gear and hearts are the same in the hub, on the map and on a cruise.
-    const fighter = life => battle(life, loadout(), api.gear?.(), api.state().equip || adv().equip, adv().equipBag);
+    const fighter = life => battle(life, loadout(), api.gear?.(), adv().equip, adv().equipBag, combatLevelInfo(adv().bxp || 0).lv);
+    const attack = () => attackOf(D.calcEquipStats(adv().equip, api.gear?.() || {}, adv().equipBag), combatLevelInfo(adv().bxp || 0).lv), might = () => attack() / ATTACK.base;
+    // ---- numbers for the pages
+    // Where the attack comes from: base + level + weapon + gear + pet = total. crafted: the field-crafted weapon stands in for a weaker worn one.
+    function attackInfo() {
+      const a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag), held = findEquipDef(a.equip?.handR)?.dmg || 0, made = 3 * (api.gear?.()?.weapon || 0), weapon = Math.max(held, made);
+      return { total: attack(), might: might(), base: ATTACK.base, level: ATTACK.level * (combatLevelInfo(a.bxp || 0).lv - 1), weapon, gear: stats.dmg - weapon, pet: stats.petDmg, crafted: made > held };
+    }
+    // One skill on one trigger (none: the bare skill). base = percent of the attack it deals directly (0: none), ratio = base x rank x trigger as a share of the attack, hit = what that is in points now, text = what it does with the real numbers.
+    function skillInfo(id, on = null, rank = Math.max(1, rankOf(id))) {
+      const base = SKILL_HIT[id] || 0, parts = { rank: rankPower(rank), trigger: on ? TRIGGERS[on].power : 1 }, power = parts.rank * parts.trigger;
+      return { base, ...parts, attack: attack(), power, ratio: base * power / 100, every: on ? TRIGGERS[on].every || 0 : 0, hit: dealt(base, power, might()), text: SKILLS[id].text(power) };
+    }
+    // What putting a piece on would change, stat by stat; the crafted weapon and armour are taken into account.
+    function gearDiff(id) {
+      const it = findEquipDef(id), a = adv(), of = eq => D.calcEquipStats(eq, api.gear?.() || {}, a.equipBag); if (!it) return {};
+      const now = of(a.equip), then = of({ ...a.equip, [it.slot]: id });
+      return Object.fromEntries(Object.keys(now).map(k => [k, Math.round((then[k] - now[k]) * 100) / 100]).filter(([, n]) => n));
+    }
     const slots = () => slotsAt(combatLevelInfo(adv().bxp || 0).lv);
     const hasTool = id => !!SKILLS[id] && (!D.UTENSILS.some(u => u.id === id) || api.state().unlockedUtensils.includes(id));
     const rankOf = id => adv().tree?.[id] || 0;
@@ -744,7 +794,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.par : tInfo.par, flawless: !b.broken });
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
-          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? bossLoot(boss, level) : level, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
+          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
           const gold = foe.gold ? Math.round((boss ? bossGold(level, boss) : foe.gold * level) * rating.mult) : 0;
           const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
           const baseBxp = boss ? bossXp(level, boss).battle : fightXp(level).battle;
@@ -755,8 +805,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           let gearDropHtml = '';
           if (boss && D.rollRandomEquip) {
             if (rating.gearDrops > 0) {
-              const minTier = rating.gearDrops > 1 ? Math.min(5, rating.minTier + boss.gear[1]) : boss.gear[0];
-              const drops = Array.from({ length: rating.gearDrops }, () => D.rollRandomEquip(level + boss.up, minTier)).sort((p, q) => q.tier - p.tier);
+              const drops = Array.from({ length: rating.gearDrops }, () => { const tier = boss.gear[Math.random() < GEAR_BEST[rating.grade] ? 1 : 0]; return D.rollRandomEquip(1, tier, tier); }).sort((p, q) => q.tier - p.tier);
               if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
               for (const eq of drops) trip.equipBag.push(eq);
               const packed = trimGear();
@@ -767,7 +816,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                 return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
               }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
             } else {
-              gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉落装备，SS 必掉两件高阶装备，SSS 必掉三件')}</small></div>`;
+              gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉 1 件装备，SS 掉 2 件，SSS 掉 3 件最高品质的')}</small></div>`;
             }
           }
           trip.gold += gold; api.xp(Math.max(2, Math.round((boss ? bossXp(level, boss) : fightXp(level)).explore * rating.mult)));
@@ -800,7 +849,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const share = Math.max(0, 1 - b.hp / b.max), part = share * BOSS_SOLACE, pays = bossXp(level, boss);
           const gold = Math.round(bossGold(level, boss) * part), count = bossSolace(boss, share), own = Math.round(count * boss.own / boss.count), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
           trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
-          const found = count ? take(Array.from({ length: count }, (_, i) => roll(bossLoot(boss, level), i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season']))) : '';
+          const found = count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season']))) : '';
           storeAll();
           solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + _t('战利品已存入仓库') : '');
         }
@@ -1074,13 +1123,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         keys: [[job ? job.action : _t('迎战'), play], [_t('收队'), retire]] });
     }
     const bossOpen = (boss, grade = 0) => !grade || bossBeaten(api.state().bestTimes, boss.key, grade - 1);
-    const gradeTag = boss => `<div class="grade-tag" style="--gc:${boss.gradeColor}">${boss.name} · ${boss.gradeName}</div>`;
+    const gradeTag = boss => `<div class="grade-tag" style="--gc:${boss.gradeColor}">${boss.name} · ${boss.gradeName}${boss.also ? ' + ' + boss.also.name : ''}</div>`;
     // The boss and the grade last picked. Without a pick: the hardest grade that is open.
     const pickedBoss = () => BOSSES[adv().raid] || BOSSES[0];
     function picked() {
       const base = pickedBoss(), n = adv().raidGrade;
-      return base.grades[Number.isInteger(n) && GRADES[n] ? n : [2, 1, 0].find(g => bossOpen(base, g))];
+      return base.grades[Number.isInteger(n) && GRADES[n] ? n : [3, 2, 1, 0].find(g => bossOpen(base, g))];
     }
+    const tierSpan = (low, high) => D.TIERS[low].tag + '\u2060–\u2060' + D.TIERS[high].tag;
     let raidShown = '';
     // The boss of the weekly event wears a tag, and its card has the key to the event (social.js opens it).
     function eventLine() {
@@ -1102,8 +1152,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('raid').dataset.boss = boss.key;
       $('raid').classList.toggle('locked', !open);
       $('raidArt').innerHTML = api.icon(boss.icon);
-      $('raidName').textContent = boss.name; $('raidNote').innerHTML = `<em>${boss.trait}</em>${boss.how}`;
-      $('raidLoot').textContent = '🎁 ' + _t`${boss.kind}为主 · ${D.TIERS[boss.gear[0]].name}起的装备`;
+      $('raidName').textContent = boss.name; $('raidNote').innerHTML = `<em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}`;
+      $('raidLoot').textContent = '🎁 ' + _t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`;
       $('raidCost').textContent = '♥ ' + boss.hp + '   ⏱ ' + BOSS_LIMIT / 60 + ':00   ⚡ −' + BOSS_ENERGY;
       $('raidTry').hidden = !open;
       $('raidGo').textContent = open ? _t('挑战') : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
@@ -1129,7 +1179,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!direct || fighting || card) return;
       const boss = picked();
       if (!bossOpen(boss, boss.grade)) return toast(_t`先打赢${GRADES[boss.grade - 1].name}难度`);
-      fight(null, null, boss, api.state().exploreLv, { name: boss.name, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 }, practice);
+      // The draw stands for this fight: starting over from the pause menu meets the same two games.
+      fight(null, null, boss.mixed ? mixBoss(boss, drawGuest(boss)) : boss, api.state().exploreLv, { name: boss.name, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 }, practice);
     }
     $('raidGo').onclick = () => challenge(false);
     $('raidTry').onclick = () => challenge(true);
@@ -1216,11 +1267,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return adv().skills.map((k, i) => {
         const head = `<b class="slot-no">${_t`第 ${i + 1} 格`}</b>`;
         if (i >= open) return `<div class="card-row skill-slot locked" id="slot-${i}">${head}<span>🔒 ${_t`战斗 Lv.${1 + i * SLOT_RULES.levels} 开放`}</span></div>`;
-        const ids = k.ids.filter(owns), on = TRIGGERS[k.on];
-        const rows = ids.map(id => `<div class="slot-skill"><span>${skillIco(id)}</span><div><b>${SKILLS[id].name} Lv.${rankOf(id)}<small>${pct(100 / ids.length)}</small></b><div class="rec-desc">${tasteOf(id) ? tasteOf(id) + ' · ' : ''}${SKILLS[id].text(on.power * rankPower(rankOf(id)))}</div></div><button class="pill-btn" data-put="${i}:${id}" aria-label="${_t('拿出来')}" ${off}>✕</button></div>`).join('');
+        const ids = k.ids.filter(owns), on = TRIGGERS[k.on], m = might();
+        const rows = ids.map(id => `<div class="slot-skill"><span>${skillIco(id)}</span><div><b>${SKILLS[id].name} Lv.${rankOf(id)}<small>${pct(100 / ids.length)}</small></b><div class="rec-desc">${tasteOf(id) ? tasteOf(id) + ' · ' : ''}${SKILLS[id].text(on.power * rankPower(rankOf(id)), m)}</div></div><button class="pill-btn" data-put="${i}:${id}" aria-label="${_t('拿出来')}" ${off}>✕</button></div>`).join('');
         const list = slotPick !== i ? '' : `<div class="slot-list">${known.map(id => { const w = at(id); return `<button class="slot-chip ${w === i ? 'on' : ''}" data-put="${i}:${id}" ${off}>${skillIco(id)} ${SKILLS[id].name}${w >= 0 && w !== i ? `<small>${_t`第 ${w + 1} 格`}</small>` : ''}</button>`; }).join('')}</div>`;
         return `<div class="card-row skill-slot" id="slot-${i}"><div class="rec-info">
-          <label>${head}<select data-trigger="${i}" aria-label="${_t('触发')}" ${off}>${Object.entries(TRIGGERS).map(([t, v]) => `<option value="${t}" ${t === k.on ? 'selected' : ''}>${v.name}</option>`).join('')}</select></label>
+          <label>${head}<select data-trigger="${i}" aria-label="${_t('触发')}" ${off}>${Object.entries(TRIGGERS).map(([t, v]) => `<option value="${t}" ${t === k.on ? 'selected' : ''}>${v.name} · ×${v.power}</option>`).join('')}</select></label>
           ${rows || `<p class="exp-note">${_t('这一格还没有技能。')}</p>`}
           <button class="pill-btn slot-add ${slotPick === i ? '' : 'amber'}" data-slotpick="${i}">${slotPick === i ? _t('选好了') : _t('选技能')}</button>${list}</div></div>`;
       }).join('');
@@ -1232,7 +1283,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const els = carried().map(id => SKILLS[id].el), any = els.filter(el => typeof el === 'function').length, has = new Set(els.filter(el => typeof el === 'string'));
       const ready = key => key.split('+').filter(el => !has.has(el)).length <= any;
       return `<h3 class="trip-head">${_t('属性反应')}</h3><p class="exp-note">${_t('带属性的技能会在敌人身上留下属性。再打上另一种属性，两种一起用掉，引发反应。亮起的是现在这套技能能引发的。')}</p>
-        <div class="react-list">${Object.entries(REACTIONS).map(([key, r]) => `<div class="react-row ${ready(key) ? 'on' : ''}"><b>${r.name}</b><small>${reactName(key)}</small><span>${r.text}</span></div>`).join('')}</div>`;
+        <div class="react-list">${Object.entries(REACTIONS).map(([key, r]) => `<div class="react-row ${ready(key) ? 'on' : ''}"><b>${r.name}</b><small>${reactName(key)}</small><span>${r.text(might())}</span></div>`).join('')}</div>`;
     }
     let treePick = 'torch';
     function treeHtml() {
@@ -1246,8 +1297,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const tabs = BRANCHES.map((name, c) => { const list = Object.keys(TREE).filter(k => TREE[k].col === c); return `<button class="subtab-btn ${c === n.col ? 'active' : ''}" data-branch="${c}">${name}<small>${list.filter(rankOf).length}/${list.length}</small></button>`; }).join('');
       const nodes = Object.keys(TREE).filter(k => TREE[k].col === n.col).map(node).join('');
       const r = rankOf(id), why = blocked(id), taste = tasteOf(id);
-      const now = r ? _t`现在 Lv.${r}：` + SKILLS[id].text(rankPower(r)) : _t('还没学会');
-      const next = r < TREE_RULES.maxRank ? (r ? _t`Lv.${r + 1}：` : _t('学会后：')) + SKILLS[id].text(rankPower(r + 1)) : '';
+      const now = r ? _t`现在 Lv.${r}：` + SKILLS[id].text(rankPower(r), might()) : _t('还没学会');
+      const next = r < TREE_RULES.maxRank ? (r ? _t`Lv.${r + 1}：` : _t('学会后：')) + SKILLS[id].text(rankPower(r + 1), might()) : '';
       const lvInfo = combatLevelInfo(a.bxp || 0), xpPct = Math.min(100, Math.round(lvInfo.cur * 100 / lvInfo.need));
       return `<h3 class="trip-head">${_t`技能树 · 战斗 Lv.${lvInfo.lv} · 剩 ${pts} 点`}</h3>
         <div class="xp-bar-track"><div class="xp-bar-fill" style="width:${xpPct}%"></div></div>
@@ -1259,7 +1310,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // ---- equipment and quick-use belt
     const gearBag = () => adv().gearInv, belt = () => adv().combatInv;
-    const STAT_NAMES = { dmg: _t('伤害'), arc: _t('判定范围'), crit: _t('暴击'), guard: _t('护盾'), lives: _t('生命'), comboDmg: _t('连击加成'), petDmg: _t('伴物伤害'), multi: _t('全部触发') };
+    const STAT_NAMES = { dmg: _t('攻击力'), arc: _t('判定范围'), crit: _t('暴击'), guard: _t('护盾'), lives: _t('生命'), comboDmg: _t('连击加成'), petDmg: _t('伴物攻击力'), multi: _t('全部触发') };
     const statLine = it => Object.keys(STAT_NAMES).filter(k => it[k]).map(k => STAT_NAMES[k] + ' +' + (Number.isInteger(it[k]) ? it[k] : Math.round(it[k] * 100) + '%')).join(' · ') || '—';
     // Take `need` units of materials from the warehouse: { itemId: n } exactly, or { cat: n } from the lowest tiers up.
     function vaultTake(need, dry) {
@@ -1493,8 +1544,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const record = boss => { const own = GRADES.map((g, i) => [g, best[bossKey(boss.key, i)]]).filter(x => x[1]);
         return own.length ? own.map(([g, sec]) => `<span class="grade-time" style="--gc:${g.color}">${g.name} ${_t`${sec.toFixed(1)} 秒`}</span>`).join(' ') : bossBeaten(best, boss.key) ? _t('旧版打赢过') : _t('还没打赢'); };
       pane.innerHTML = `<div class="account-card highlight"><b>${_t`战斗 Lv.${lv.lv}`}</b>${bar(_t('战斗经验'), lv.cur, lv.need)}${bar(_t('体力'), sta, RULES.stamina)}${line(_t('可用技能点'), pointsLeft(a))}</div>
-        <h3 class="trip-head">${_t('属性加成')}</h3><p class="exp-note">${_t('来自身上穿的装备。')}</p>
-        <div class="account-card">${Object.entries(STAT_NAMES).map(([k, name]) => line(name, stats[k] ? '+' + (Number.isInteger(stats[k]) ? stats[k] : Math.round(stats[k] * 100) + '%') : '—')).join('')}</div>
+        <h3 class="trip-head">${_t('属性加成')}</h3><p class="exp-note">${_t`攻击力 = 基础 ${ATTACK.base} + 战斗等级 ${lv.lv - 1} + 装备 ${stats.dmg + stats.petDmg}。普通攻击、技能和属性反应的伤害都跟着它涨。`}</p>
+        <div class="account-card">${line(_t('总攻击力'), attack())}${Object.entries(STAT_NAMES).map(([k, name]) => line(name, stats[k] ? '+' + (Number.isInteger(stats[k]) ? stats[k] : Math.round(stats[k] * 100) + '%') : '—')).join('')}</div>
         <h3 class="trip-head">${_t('首领记录')}</h3><div class="account-card">${BOSSES.map(b => line(b.name, record(b))).join('')}</div>`;
     }
     function renderSkillTree(pane, page) {
@@ -1502,7 +1553,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const draw = () => renderSkillTree(pane, page), again = f => () => { f(); draw(); paint(); };
       if (page === 'slots') {
         const stats = D.calcEquipStats(adv().equip, api.gear?.() || {}, adv().equipBag);
-        pane.innerHTML = `<h3 class="trip-head">${_t`出战技能 · ${slots()}/${SLOT_RULES.most} 格`}</h3><p class="exp-note">${_t`每一格选 1 个触发条件，可以放任意多个技能，触发时平均抽 1 个。另有 ${pct(allChance(stats) * 100)} 机会全部触发，超过 ${SLOT_RULES.share} 个时会分摊威力。每个技能只能放在一格里。`}</p>${skillPresetHtml()}<div class="card-list">${skillRows()}</div>${reactHtml()}`;
+        pane.innerHTML = `<h3 class="trip-head">${_t`出战技能 · ${slots()}/${SLOT_RULES.most} 格`}</h3><p class="exp-note">${_t`每一格选 1 个触发条件，可以放任意多个技能，触发时平均抽 1 个。另有 ${pct(allChance(stats) * 100)} 机会全部触发，超过 ${SLOT_RULES.share} 个时会分摊威力。每个技能只能放在一格里。`}</p><p class="exp-note">${_t`技能伤害 = 基础 × 技能等级 × 触发倍率 × 攻击力。你的攻击力是 ${attack()}（×${might().toFixed(2)}），下面的数字已经算进去。越难触发，倍率越高。`}</p>${skillPresetHtml()}<div class="card-list">${skillRows()}</div>${reactHtml()}`;
         pane.querySelectorAll('[data-trigger]').forEach(b => { b.onchange = again(() => setTrigger(Number(b.dataset.trigger), b.value)); });
         pane.querySelectorAll('[data-skillset]').forEach(b => { b.onclick = again(() => { const no = Number(b.dataset.skillset), r = loadSkillPreset(no); if (r) toast(r.idle ? _t`已换上预设 ${no}，有 ${r.idle} 招还没学会或格子没开放` : _t`已换上预设 ${no}`); }); });
         if ($('btnSaveSkills')) $('btnSaveSkills').onclick = again(() => { if (saveSkillPreset()) toast(_t('已记录为新预设')); });
@@ -1568,7 +1619,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, frenzy, fighter, hardness, busy: () => fighting,
+      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, useCombatItem, startRuinRoute, frenzy, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
@@ -1625,5 +1676,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, bossLoot, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

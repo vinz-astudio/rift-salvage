@@ -30,11 +30,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     kit(_t('诡异套'), ['combo3', 'dark_dish'], ['alt3', 'smoker'], ['side4', 'centrifuge'], ['crit2', 'prep'], ['charge100', 'feast'])
   ];
   const GEAR = { weapon: 3, armor: 3 };
-  // Life for each boss, rule and kit, from a simulated ordinary player who needs about 80 seconds. The first kit has too few guards for the third boss.
+  // Life for each boss, rule and kit, from a simulated ordinary player: 45 to 70 seconds, the same as before the attack value came in. The first kit has too few guards for the third boss.
   const LIFE = {
-    boss: { flip: [10100, 10400, 5500], glass: [16800, 17300, 9000], veil: [9200, 9900, 5500], tiny: [19500, 20900, 11500], surge: [8700, 8900, 5000] },
-    boss2: { flip: [9800, 10800, 5800], glass: [17400, 18000, 9500], veil: [9000, 9800, 5600], tiny: [18700, 20800, 11800], surge: [8700, 9300, 5300] },
-    boss3: { flip: [0, 11500, 6400], glass: [0, 19900, 10500], veil: [0, 10300, 6100], tiny: [0, 22000, 12800], surge: [0, 9700, 5800] }
+    boss: { flip: [10800, 15800, 5300], glass: [18000, 26500, 8500], veil: [9700, 14400, 5100], tiny: [20700, 31300, 10800], surge: [9100, 12700, 4800] },
+    boss2: { flip: [10200, 15900, 5500], glass: [18700, 27500, 8700], veil: [9300, 14500, 5300], tiny: [19400, 30100, 11400], surge: [9100, 13600, 5100] },
+    boss3: { flip: [0, 17200, 6200], glass: [0, 30000, 10000], veil: [0, 14800, 5800], tiny: [0, 32100, 12200], surge: [0, 14300, 5400] }
   };
   function eventOf(week) {
     const n = Math.max(0, week), boss = CAST[n % CAST.length], rule = RULES[n % RULES.length], fit = [0, 1, 2].filter(k => LIFE[boss.key][rule.id][k]), k = fit[Math.floor(n / 3) % fit.length];

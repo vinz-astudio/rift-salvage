@@ -19,7 +19,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Ordinary fights by level: attacks on a cruise, beasts and ruins. hp: life of a common foe. par: seconds for a good time.
   // hits: after this many the pointer is at its top speed.
   const ENCOUNTERS = [
-    [_t('入门'), 88, 1.20, 260, 9], [_t('普通'), 84, 1.25, 420, 11.5], [_t('进阶'), 80, 1.31, 700, 14], [_t('困难'), 76, 1.375, 1050, 17], [_t('凶险'), 72, 1.44, 1450, 20]
+    [_t('入门'), 88, 1.20, 260, 9], [_t('普通'), 84, 1.25, 420, 11.5], [_t('进阶'), 80, 1.31, 700, 14], [_t('困难'), 76, 1.375, 1150, 17], [_t('凶险'), 72, 1.44, 1700, 20]
   ].map(([name, arcDeg, speed, hp, par], i) => ({ ...TIERS[i + 1], name, arcDeg, speed, hp, par, hits: 5, accel: .02, widen: 4 }));
 
   // Finding things: ring at level 1, stamina, items found, explore experience. Each level makes the ring harder and the finds better.
@@ -732,8 +732,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // ---- Field equipment. Its level counts in every ring fight: AR ambushes and map battles.
   const GEAR = {
-    weapon: { name: _t('拼装铁铲'), ico: '🔨', max: 5, text: lv => _t`战斗时按中范围 +${lv * 5}%，地图战斗每次按中再加 ${lv * 3} 伤害` },
-    armor: { name: _t('锅盖护甲'), ico: '🛡️', max: 5, text: lv => _t`每场战斗前 ${armorGuard(lv)} 次失误不扣心` }
+    weapon: { name: _t('拼装铁铲'), ico: '🔨', max: 5, text: lv => _t`战斗时按中范围 +${lv * 5}%，攻击力 +${lv * 3}（右手武器更强时用武器的）` },
+    armor: { name: _t('锅盖护甲'), ico: '🛡️', max: 5, text: lv => _t`每场战斗前 ${armorGuard(lv)} 次失误不扣心（上身装备更强时用装备的）` }
   };
   function armorGuard(lv) { return lv >= 5 ? 3 : lv >= 3 ? 2 : lv >= 1 ? 1 : 0; }
   // ---- 10-slot equipment. Old GEAR levels stay as a fallback for the weapon (handR) and armour (body) slots.
@@ -784,13 +784,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     4: [_t('聚变'), _t('远古')],
     5: [_t('次元'), _t('终焉')]
   };
-  function rollRandomEquip(level = 1, minTier = 1) {
+  function rollRandomEquip(level = 1, minTier = 1, maxTier = 5) {
     const bases = Object.values(EQUIP_ITEMS);
     const base = bases[Math.floor(Math.random() * bases.length)];
     const lv = Math.min(5, Math.max(1, Math.round(level || 1)));
     const minT = Math.min(5, Math.max(1, Math.round(minTier || 1)));
     const w = [0, 36 - lv * 5, 28, 16 + lv * 3, 6 + lv * 3, 2 + lv * 2];
-    for (let i = 1; i < minT; i++) w[i] = 0;
+    for (let i = 1; i <= 5; i++) if (i < minT || i > Math.max(minT, maxTier)) w[i] = 0;
     let r = Math.random() * w.reduce((s, v) => s + v, 0), tier = 1;
     while (tier < 5 && r >= w[tier]) { r -= w[tier]; tier++; }
     const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };   // multi: chance that a whole skill slot goes off
@@ -830,9 +830,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!it || it.slot !== slot.id) continue;
       for (const k of Object.keys(out)) out[k] += it[k] || 0;
     }
-    const has = id => resolve(equipMap[id])?.slot === id;
-    if (!has('handR')) out.dmg += 3 * (gearFallback.weapon || 0);
-    if (!has('body')) out.guard += armorGuard(gearFallback.armor || 0);
+    // The field-crafted weapon and armour count whenever they beat the worn piece, so putting something on never makes a player weaker.
+    const worn = (id, k) => { const it = resolve(equipMap[id]); return it?.slot === id ? it[k] || 0 : 0; };
+    out.dmg += Math.max(0, 3 * (gearFallback.weapon || 0) - worn('handR', 'dmg'));
+    out.guard += Math.max(0, armorGuard(gearFallback.armor || 0) - worn('body', 'guard'));
     return out;
   }
   // What a field recipe takes from the box: [category, lowest tier, units]. Lower tiers are used first.

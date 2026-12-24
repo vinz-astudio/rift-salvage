@@ -1524,8 +1524,8 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 #raidPick { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
 #raidPick button { display:flex; flex-direction:column; align-items:center; gap:1px; min-height:44px; padding:4px 1px 6px; font-size:min(13px,calc(3.6 * var(--vw))); line-height:1.15; background:#cdb999; }
 #raidPick i { display:block; width:44px; height:44px; pointer-events:none; } #raidPick .game-sprite { --icon:44px; position:static; transform:none; }
-#raidGrades { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-#raidGrades button { min-height:44px; padding:4px; font-size:14px; line-height:1.15; background:color-mix(in srgb,var(--gc) 28%,#cdb999); }
+#raidGrades { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+#raidGrades button { min-height:44px; padding:4px 1px; font-size:min(14px,calc(3.7 * var(--vw))); white-space:nowrap; line-height:1.15; background:color-mix(in srgb,var(--gc) 28%,#cdb999); }
 #raidGrades button[aria-pressed="true"] { background:var(--gc); border-color:#fff3d8; }
 .raid-keys { display:flex; gap:8px; margin-top:4px; } .raid-keys button { border:0; font-size:15px; font-weight:900; min-height:44px; } .raid-keys button:last-child { background:#fff3d8; padding-inline:14px; } .raid-keys [hidden] { display:none; }
 .route-card.raid #raidNote { line-height:1.35; max-width:59%; } .route-card.raid #raidNote em { display:block; width:max-content; max-width:100%; margin-bottom:3px; padding:1px 8px; border-radius:99px; background:#fff3d8; color:#4a2620; font-style:normal; font-weight:900; text-shadow:none; }
@@ -1593,7 +1593,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 /* Each boss changes the ring in its own way. */
 .play-counter #capTrack { stroke:#6b2230; }   /* everything outside the arc bites */
 .play-wild #capTrack { stroke:#2c4a5c; transition:stroke .15s; } .play-wild.surge #capTrack { stroke:#2f93a8; } .play-wild.slack #capTrack { stroke:#2a2c48; }
-.armored #capArc { stroke:#8f9daa; } .armored #capArcCandy { stroke:#3d4752; stroke-opacity:.5; }   /* plates: only the bright centre gives way */
+.play-counter.play-wild #capTrack { stroke:#6b2230; } .play-counter.play-wild.surge #capTrack { stroke:#a83f58; } .play-counter.play-wild.slack #capTrack { stroke:#3a1822; }
+.armored:not(.play-colour) #capArc { stroke:#8f9daa; } .armored #capArcCandy, .armored #capFake path:nth-child(3) { stroke:#3d4752; stroke-opacity:.5; }   /* plates: only the bright centre gives way */
 .foe-icon-pill.is-grade { border-color:var(--gc); color:var(--gc); }
 #arenaFoe.foe-dodge { animation:foe-dodge .24s ease-out; } @keyframes foe-dodge { 45% { transform:translateX(34px) skewX(-10deg); } }
 @media (prefers-reduced-motion:reduce) { #arenaFoe.foe-dodge { animation:none; } }
@@ -1685,6 +1686,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .ring-intro b { margin-bottom:.08em; }
 .rushing .ring-intro b { font-size:calc(var(--ring)*.125); white-space:nowrap; }
 .ring-intro small { font-size:max(12px,calc(var(--ring)*.055)); font-weight:900; color:#fff5db; text-wrap:balance; }
+/* Two bosses in one ring: two hints below a smaller count. */
+.ring-intro:has(small br) b { font-size:calc(var(--ring)*.19); } .ring-intro:has(small br) small { max-width:86%; font-size:max(11px,calc(var(--ring)*.046)); line-height:1.25; }
 .waiting .cap-hand { opacity:.55; }
 .capture-wrap:has(.waiting) .trigger-pad { filter:saturate(.45) brightness(.72); }
 @keyframes intro-pop { from { transform:scale(1.9); opacity:0; } }
