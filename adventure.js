@@ -411,10 +411,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       grades: [{ hp: 3600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.05, arc: 60, twin: 1, pierce: true },
         { hp: 88000, par: 110, speed: 2.15, arc: 58, twin: 1, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
-    // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps on
-    // to another place soon after it shows up (LEAP in app.js). pierce: a shield does not stop the answer.
+    // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps
+    // away or towards the pointer when that comes near (LEAP in app.js). pierce: a shield does not stop the answer.
     { key: 'boss4', name: _t('獠牙兽王'), icon: ['bosses', 2], cat: 'meat', kind: _t('肉类'), color: '#ff7a6b', play: 'counter', trait: _t('敏捷凶猛'),
-      how: _t('动作最快，目标有时会跳到前面一段。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
+      how: _t('动作最快，指针快到时，目标有时会突然滑开，或迎面滑来。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
       grades: [{ hp: 3400, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .39, pierce: true },
         { hp: 80000, par: 105, speed: 2.25, arc: 66, feed: .025, hop: .39, pierce: true }],
