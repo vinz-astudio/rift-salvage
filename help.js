@@ -8,7 +8,7 @@
   const lang = () => (window.RIFT_I18N && window.RIFT_I18N.lang) || 'zh';
   // first: the one thing to do here, shown in a box of its own.
   const TOPICS = [
-    { id: 'start', ico: '🧭', title: _t('新手上路'), first: _t('先跟着画面下方的「新手指引」走，每做完一步都有奖励。'), lines: [
+    { id: 'start', ico: '🧭', title: _t('新手上路'), first: _t('先跟着画面下方的「主线任务」走，每一步都有奖励，开张后餐厅、探险、培育各有一套，先做哪套都行。'), lines: [
       _t('做出菜，客人付金币；用金币请人、买厨具、扩建店面，就能招待更多客人。'),
       _t('最下面一排是四个地方：「餐厅」赚钱，「探险」找素材，「培育」种食材，「图鉴」查仓库和收藏。'),
       _t('最上面一排是金币、名声、探索等级和传送能源。点金币可以看完整数字。'),
@@ -137,9 +137,9 @@
   // The full list, for the tutorial tab in Settings.
   function list(root) {
     root.innerHTML = `<div class="help-intro">${_t('全部功能介绍。点一项查看说明和截图；游戏里各处的「？」也会打开对应的说明。')}</div>
-      ${window.RIFT_GUIDE?.left ? `<button class="craft-btn" id="btnGuideOn" style="width:100%;margin-bottom:10px;">${_t('打开新手指引')}</button>` : ''}
+      ${window.RIFT_GUIDE?.left ? `<button class="craft-btn" id="btnGuideOn" style="width:100%;margin-bottom:10px;">${_t('打开主线任务')}</button>` : ''}
       <div class="help-grid">${TOPICS.map(t => `<button class="help-card" data-topic="${t.id}"><img src="${pic(t.id)}" alt="" loading="lazy" onerror="this.hidden=true"><b>${t.ico} ${t.title}</b></button>`).join('')}</div>`;
-    if ($('btnGuideOn')) $('btnGuideOn').onclick = () => { $('accountModal').classList.remove('open'); window.RIFT_GUIDE.resume(); };
+    if ($('btnGuideOn')) $('btnGuideOn').onclick = () => { $('accountModal').classList.remove('open'); window.RIFT_GUIDE.openList(); };
     root.querySelectorAll('[data-topic]').forEach(b => { b.onclick = () => open(b.dataset.topic); });
   }
 

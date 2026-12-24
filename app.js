@@ -187,7 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: D.ENERGY.add,   // teleport energy
     cruiseActive: false,
-    guide: { at: 0, n: {} },   // first steps of a new player (guide.js): the step, what was done so far
+    guide: { v: 3, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet
     bestGrades: {}, bestTimes: {}
   });
 
@@ -361,7 +361,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (save.labDraft) save.labDraft = cleanDraft(save.labDraft);
     save.cruiseActive = !!save.cruiseActive;
     const g = obj(save.guide) ? save.guide : {};
-    save.guide = { at: whole(g.at, 99), n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.seen) ? { seen: g.seen } : {}) };
+    // v13.52 had 11 steps in one line: the first three are the opening now, the next four begin the diner's set. What else was done counts at once.
+    const was = whole(g.at, 10), sets = g.v === 3 && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [4, Math.min(4, was - 3), 0, 0];
+    const seen = g.v === 3 && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
+    save.guide = { v: 3, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}) };
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
@@ -822,7 +825,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot() });
       const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
       // Whoever already runs a diner needs no first steps.
-      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { at: 0, n: {}, done: true };
+      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 3, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -931,13 +934,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
+    // The main quest asks for one daily reward, so a new player always gets the task that fills by itself.
+    if (!state.guide.done) pool.sort((a, b) => (b.type === 'serve_customer') - (a.type === 'serve_customer'));
     state.daily = {
       date: today,
       quests: pool.slice(0, 4).map(q => ({ ...q, prog: 0, claimed: false }))
     };
     saveState();
   }
-  // What the first steps of a new player count (guide.js).
+  // What the main quest of a new player counts (guide.js).
   function noteGuide(type, amount = 1) {
     const g = state.guide;
     if (g && !g.done) (g.n ||= {})[type] = (g.n[type] || 0) + amount;
@@ -5608,7 +5613,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderDaily() {
     ensureDailyQuests();
     const body = $('dailyBody');
-    body.innerHTML = _t`
+    body.innerHTML = (window.RIFT_GUIDE?.row() || '') + _t`
       <div class="rep-box">
         <span>📋 每日任务 (${state.daily.date})</span>
         <span style="color:var(--muted);font-size:12px;">每日自动刷新</span>
@@ -5631,6 +5636,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }).join('')}
       </div>
     `;
+    if ($('questRow')) $('questRow').onclick = () => window.RIFT_GUIDE.openList();
     body.querySelectorAll('[data-dq]').forEach(b => {
       b.onclick = () => {
         const q = state.daily.quests[Number(b.dataset.dq)];
@@ -5639,6 +5645,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         cue('coin'); state.gold += q.rewardGold;
         state.exploreXp += q.rewardXp;
         const had = state.energy; state.energy = Math.min(D.ENERGY.most, state.energy + q.rewardEnergy);
+        noteGuide('daily');
         saveState(); updateHUD(); renderDaily();
         toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + ` ⚡+${state.energy - had}`);
       };
@@ -6169,7 +6176,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${D.ENERGY.most}`;
-    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 传送能源 ${state.energy}/${D.ENERGY.most}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>`;
+    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 传送能源 ${state.energy}/${D.ENERGY.most}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>` + (state.guide.bank ? `<br><small>${_t`另有 ${state.guide.bank} 点待补`}</small>` : '');
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
@@ -6201,7 +6208,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   }
 
+  // Energy won in the main quest. What does not fit waits and comes in as soon as there is room.
+  function giveEnergy(n) {
+    const g = state.guide, all = (g.bank || 0) + n, fits = Math.max(0, Math.min(all, D.ENERGY.most - state.energy));
+    state.energy += fits;
+    if (all > fits) g.bank = all - fits; else delete g.bank;
+    return fits;
+  }
   function refillEnergy(now = Date.now()) {
+    if (state.guide.bank && giveEnergy(0)) { saveState(); updateHUD(); }
     const slot = energySlot(now);
     if (slot <= state.energyAt) return;
     state.energy = Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * (slot - (state.energyAt ?? slot - 1)));   // every half day gone by counts
@@ -6277,6 +6292,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       saveState(); updateHUD();
     },
+    note: noteGuide,
     icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 100 / 3}% 0"></span>` : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
@@ -6590,7 +6606,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!o || o.done || !stockHas(o.ask)) return;
     for (const [id, n] of Object.entries(o.ask)) state.vault[id] -= n;
     for (const [id, n] of Object.entries(o.get)) deliver(id, n);
-    o.done = true;
+    o.done = true; noteGuide('swap');
     toast(Object.entries(o.get).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、')) + ' · ' + _t('已入库')); cue('loot');
     farmChanged();
   }
@@ -7816,7 +7832,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get window() { return openWindow; },
     get page() { return pageOf[openWindow] || ''; },
     get visiting() { return !!visitScene; },
-    canLearn: () => adventure.todo().learn.length > 0,
+    learnable: () => adventure.todo().learn,
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     account: () => localAccount,
     openAccount: openAccountModal, openLook: openBossLookModal,
@@ -7839,6 +7855,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     gift(items) { for (const [id, n] of Object.entries(items)) { state.vault[id] = (state.vault[id] || 0) + n; markDiscoveredItem(id); } },
     // False while it is open which progress this device goes on with.
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
+    giveEnergy,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {

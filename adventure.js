@@ -1413,7 +1413,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function craftEquip(id) {
       const it = D.EQUIP_ITEMS[id], s = api.state();
       if (!it || s.gold < it.craftCost.gold || !vaultTake(it.craftCost.items, true)) return false;
-      vaultTake(it.craftCost.items); s.gold -= it.craftCost.gold; gearBag()[id] = (gearBag()[id] || 0) + 1; api.save(); cue('make');
+      vaultTake(it.craftCost.items); s.gold -= it.craftCost.gold; gearBag()[id] = (gearBag()[id] || 0) + 1; api.note?.('craft'); api.save(); cue('make');
       return true;
     }
     function equipItem(id) {
