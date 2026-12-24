@@ -8,7 +8,7 @@ const boot = require('./scene.cjs');
   st.layout = f.D.FURNITURE.map((d,i)=>({uid:i,id:d.id,x:i%8,y:Math.floor(i/8)}));
   st.front.items = f.D.OUTDOOR_ITEMS.map((d,i)=>({uid:100+i,id:d.id,x:i,y:7}));
   const paired = all.filter(d=>d.pair!=null);
-  assert.equal(new Set(paired.map(d=>d.pair)).size,16);
+  assert.equal(new Set(paired.map(d=>d.pair)).size,29);
   for (const rot of [0,1,2,3]) {
     [...st.layout,...st.front.items].forEach(n=>n.rot=rot);
     f.frames(2);
@@ -18,7 +18,7 @@ const boot = require('./scene.cjs');
     for (const d of paired) {
       if (d.id==='f_trophy_shelf' && rot===1) assert(f.calls.some(a=>a[0]==='trophies-left.webp'));
       else if (d.id in asymLeft && rot===1) assert(asymCells.includes(asymLeft[d.id]), d.id+' asym-left rotation 1');
-      else assert(cells.includes(d.pair+Number(rot>=2)), d.id+' rotation '+rot);
+      else assert(cells.includes(d.pair+Number(rot>=2 && d.cat!=='table')), d.id+' rotation '+rot);
     }
     assert(f.calls.some(a=>a[0]==='travelers.webp'));
   }

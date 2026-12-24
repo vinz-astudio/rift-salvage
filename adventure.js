@@ -1382,7 +1382,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       return out;
     }
-    const partsText = parts => Object.entries(parts).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、'));
+    const partsText = (parts, ico = d => d.ico) => Object.entries(parts).map(([id, n]) => ico(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、'));
     // Takes apart spare pieces only ([[id, count]]); worn ones have to come off first. Returns the parts, or null.
     function salvageGear(list) {
       if (busyNow()) return null;
@@ -1526,7 +1526,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!storePick || !has(storePick)) storePick = owned.length ? 'own:' + owned[0][0] : 'new:' + makes[0].id;
         const mine = storePick.startsWith('own:'), id = storePick.slice(4), it = findEquipDef(id);
         const tile = (key, attr, x, mark, dim) => `<button class="store-tile ${storePick === key ? 'pick' : ''} ${dim ? 'dim' : ''}" ${attr} style="--gc:${tierColor(x)}" aria-pressed="${storePick === key}" aria-label="${x.name}">${gearPic(x)}${mark ? `<em>${mark}</em>` : ''}</button>`;
-        const foot = mine ? `<div class="foot-lines">${diffChips(id)}<small>${_t`拆解得 ${partsText(salvageParts(id))}`}</small></div><div class="foot-keys"><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button><button class="gold-key" data-equip="${id}"><b>${_t('装备')}</b></button></div>`
+        const foot = mine ? `<div class="foot-lines">${diffChips(id)}<small>${_t`拆解得 ${partsText(salvageParts(id), api.itemIco || undefined)}`}</small></div><div class="foot-keys"><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button><button class="gold-key" data-equip="${id}"><b>${_t('装备')}</b></button></div>`
           : `<div class="foot-lines"><small class="flavour">${it.desc}</small><div class="foot-mats">${mats(it.craftCost)}</div></div><div class="foot-keys"><button class="gold-key" data-craft="${id}" ${canMake(it) ? '' : 'disabled'}><b>${_t('制作')}</b></button></div>`;
         pane.innerHTML = `<h3 class="trip-head">${_t('持有的装备')}</h3>${uselessCount ? `<div class="sweep-row"><span>${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</span><button class="pill-btn danger" id="btnSalvageAll">${_t('全部拆解')}</button></div>` : ''}
           ${owned.length ? `<div class="store-grid">${owned.map(([id, x, n]) => tile('own:' + id, `data-own="${id}"`, x, n > 1 ? '×' + n : '')).join('')}</div>` : `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`}

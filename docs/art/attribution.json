@@ -4,7 +4,7 @@
   "assets": [
     { "file": "trophies-left.webp", "cols": 1, "rows": 1, "cell": 240, "key": "alpha", "group": "paired" },
     { "file": "asym-left.webp", "cols": 4, "rows": 4, "cell": 240, "key": "alpha", "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "group": "paired" },
-    { "file": "details.webp", "cols": 4, "rows": 8, "cell": 240, "key": "alpha", "source": "OpenAI image generation and calibrated existing furniture", "group": "paired" },
+    { "file": "details.webp", "cols": 4, "rows": 14, "cell": 240, "key": "alpha", "source": "OpenAI image generation and calibrated existing furniture; cells 32 to 55 from OpenAI image generation (Codex), v13.43", "group": "paired" },
     { "file": "travelers.webp", "cols": 4, "rows": 1, "cell": 200, "key": "alpha", "source": "OpenAI image generation", "group": "paired" },
     { "file": "plate.jpg", "size": [1152, 1728] },
     { "file": "walls.jpg", "size": [800, 1528] },
@@ -20,7 +20,7 @@
     { "file": "bosses.webp", "cols": 4, "rows": 1, "cell": 400, "key": "magenta" },
     { "file": "advcamp.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advprops.png", "cols": 4, "rows": 3, "cell": 120, "key": "magenta" },
-    { "file": "pack.webp", "size": [2112, 2112], "source": "The former painted item sheet, enlarged with Real-ESRGAN (BSD-3), cut apart and turned, plus pictures drawn by tools/pack/draw.cjs" },
+    { "file": "pack.webp", "size": [2112, 2112], "source": "OpenAI image generation (Codex), v13.41 and v13.43" },
     { "file": "kit.webp", "cols": 8, "rows": 10, "cell": 112, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "icons.png", "cols": 4, "rows": 4, "cell": 96, "key": "magenta" },
     { "file": "furn-back.webp", "cols": 4, "rows": 3, "cell": 240, "key": "magenta" },

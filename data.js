@@ -163,6 +163,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { lv: 5, minItems: 25, maxItems: 30, sellMult: 1.22 }
   ];
 
+  // details.webp: 4 columns of cells. pair is the cell of the front; the back is the next one. Tables look alike from all sides and have one cell.
+  const PAIR_ROWS = 14;
   const FURNITURE = [
     { id: 'f_scrap_table',   name: _t('废铁拼装餐桌'), ico: '🪑', cat: 'table', goldCost: 60,   craftCost: { rust_plate: 2, char_wood: 1 }, patienceBonus: 0,    speedBonus: 0,    repBonus: 0, color: '#6b7785', bonusText: _t('+1 可用座位') },
     { id: 'f_crate_table',   name: _t('木箱折叠餐桌'), ico: '📦', cat: 'table', goldCost: 110,  craftCost: { j_wood_plank: 2, rust_nail: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 0, color: '#8f6b47', bonusText: _t('+1 座位 · 耐心-4%耗') },
@@ -184,7 +186,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_carpet_rug',    name: _t('拼布防尘地毯'), ico: '🧶', cat: 'decor', goldCost: 190,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#8f4754', bonusText: _t('耐心-8%耗') },
     { id: 'f_counter',       name: _t('收银柜台'),     ico: '🧾', cat: 'counter', required: true, goldCost: 0, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, color: '#9c6b45', bonusText: _t('自带必放家具 · 结账与发薪柜台（不可收回）') },
     { id: 'f_coffee', name: _t('薄荷咖啡机'), pair: 16, ico: '☕', cat: 'decor', goldCost: 320, craftCost: { copper_coil: 1, scrap_wire: 2 }, patienceBonus: .06, speedBonus: 0, repBonus: 1, color: '#68a892', bonusText: _t('名声+1 · 耐心-6%耗') },
-    { id: 'f_cactus', name: _t('日轮仙人掌'), pair: 18, ico: '🌵', cat: 'decor', outdoor: true, lure: .05, goldCost: 150, craftCost: { wet_mud: 2, cracked_bowl: 1 }, patienceBonus: .06, speedBonus: 0, repBonus: 0, color: '#89a552', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') }
+    { id: 'f_cactus', name: _t('日轮仙人掌'), pair: 18, ico: '🌵', cat: 'decor', outdoor: true, lure: .05, goldCost: 150, craftCost: { wet_mud: 2, cracked_bowl: 1 }, patienceBonus: .06, speedBonus: 0, repBonus: 0, color: '#89a552', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
+    { id: 'f_spool', name: _t('电缆盘圆桌'), pair: 32, ico: '🛞', cat: 'table', top: 44, goldCost: 180, craftCost: { j_wood_plank: 3, scrap_wire: 1 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 0, color: '#a8743f', bonusText: _t('+1 座位 · 耐心-6%耗') },
+    { id: 'f_hood', name: _t('车盖餐桌'), pair: 33, ico: '🚗', cat: 'table', top: 44, goldCost: 360, craftCost: { rust_plate: 3, copper_coil: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#d9a13b', bonusText: _t('+1 座位 · 耐心-11%耗') },
+    { id: 'f_vending', name: _t('铁皮贩卖机'), pair: 34, ico: '🥤', cat: 'decor', goldCost: 450, craftCost: { broken_glass: 2, j_soda_can: 3, old_battery: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#c8584a', bonusText: _t('名声+1 · 耐心-11%耗') },
+    { id: 'f_arcade', name: _t('裂隙街机'), pair: 36, ico: '🕹️', cat: 'decor', goldCost: 520, craftCost: { j_circuit_board: 1, broken_glass: 1, old_battery: 1 }, patienceBonus: 0.13, speedBonus: 0, repBonus: 2, color: '#3f8f92', bonusText: _t('名声+2 · 耐心-13%耗') },
+    { id: 'f_bookshelf', name: _t('补丁书架'), pair: 38, ico: '📚', cat: 'decor', goldCost: 280, craftCost: { j_wood_plank: 3, j_newspaper: 2 }, patienceBonus: 0.09, speedBonus: 0, repBonus: 0, color: '#8f6b47', bonusText: _t('耐心-9%耗') },
+    { id: 'f_fan', name: _t('工业落地扇'), pair: 40, ico: '🌀', cat: 'decor', goldCost: 220, craftCost: { j_gear: 1, scrap_wire: 1, rust_plate: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#c07a45', bonusText: _t('耐心-7%耗') },
+    { id: 'f_heater', name: _t('油桶暖炉'), pair: 42, ico: '🔥', cat: 'decor', outdoor: true, lure: .06, goldCost: 210, craftCost: { oil_drum_lid: 1, j_charcoal: 2 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#a84d2c', bonusText: _t('耐心-7%耗 · 可放店外(+6%招客)') },
+    { id: 'f_robot', name: _t('机器人侍者像'), pair: 44, ico: '🤖', cat: 'decor', outdoor: true, lure: .1, goldCost: 460, craftCost: { j_gear: 2, j_steel_tray: 1 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 2, color: '#d8cba6', bonusText: _t('名声+2 · 耐心-6%耗 · 可放店外(+10%招客)') },
+    { id: 'f_tireflower', name: _t('轮胎花坛'), pair: 46, ico: '🌼', cat: 'decor', outdoor: true, lure: .05, goldCost: 130, craftCost: { j_tire_chunk: 1, wet_mud: 2 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
+    { id: 'f_kiln', name: _t('砖砌窑炉'), pair: 48, ico: '🧱', cat: 'stove', methods: ["kiln_bake","precision_bake","solar_roast","smoke","flame"], goldCost: 420, craftCost: { j_brick: 4, j_charcoal: 1, rust_plate: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#b8694a', bonusText: _t('窑烤、烘烤、日烤、烟熏、直火 · 本炉速度 +20%') },
+    { id: 'f_lampjar', name: _t('萤火虫落地灯'), pair: 50, ico: '🏮', cat: 'decor', outdoor: true, lure: .07, goldCost: 200, craftCost: { j_glass_jar: 1, copper_coil: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#e0b04a', bonusText: _t('名声+1 · 耐心-7%耗 · 可放店外(+7%招客)') },
+    { id: 'f_bench', name: _t('汽车座长椅'), pair: 52, ico: '🛋️', cat: 'decor', goldCost: 340, craftCost: { tough_leather: 2, j_rust_pipe: 2, j_spring: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-11%耗') },
+    { id: 'f_piano', name: _t('拼装钢琴'), pair: 54, ico: '🎹', cat: 'decor', goldCost: 640, craftCost: { j_wood_plank: 3, j_spring: 3, copper_coil: 1 }, patienceBonus: 0.15, speedBonus: 0, repBonus: 2, color: '#6b4636', bonusText: _t('名声+2 · 耐心-15%耗') }
   ];
 
   const STAFF_TEMPLATES = [
@@ -551,9 +566,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   // Room geometry is independent of the packed shape in the exploration box.
   // x,y is always the minimum corner. The long rail runs along +y at rotation 0.
+  const LONG = new Set(['f_aquarium', 'f_trophy_shelf', 'f_bench', 'f_piano']);
   function footprint({id, rot = 0}) {
     if (id === 'f_carpet_rug') return [2, 2];
-    if (id === 'f_aquarium' || id === 'f_trophy_shelf') return rot % 2 ? [2, 1] : [1, 2];
+    if (LONG.has(id)) return rot % 2 ? [2, 1] : [1, 2];
     return [1, 1];
   }
   function covers(n, x, y) {
@@ -661,7 +677,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return _t('荒原路边摊');
   }
   // Small things stack high, big things hardly: pieces in one stack by the cells they take.
-  const STACK = { 1: 99, 2: 40, 3: 20, 4: 10, 6: 3 };
+  const STACK = { 1: 99, 2: 40, 3: 20, 4: 10, 6: 3, 9: 1 };
   function getStackCap(itemId) {
     const def = ITEMS[itemId] || goodsDef(itemId);
     return def ? STACK[def.shape.length] : 1;
@@ -694,9 +710,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // furn:<id> a finished piece of furniture, plan:<id> its blueprint, sup:<id> a field supply.
   // Furniture goes to the diner's stock when the box is sent home; a learned blueprint lets the player make that piece
   // from materials alone, without gold, at the diner or in the field.
-  // Cells by outline: tables and the rug lie, tall pieces stand, lamps and signs are narrow, small pieces are square.
-  const furnSize = f => f.cat === 'table' || f.id === 'f_carpet_rug' ? [3, 2] : ['f_neon_sign', 'f_shroom_lamp', 'f_cactus'].includes(f.id) ? [1, 2]
-    : ['f_potted_moss', 'f_rust_cat', 'f_coffee'].includes(f.id) ? [2, 2] : [2, 3];
+  // Cells by outline: tables and the rug lie, tall pieces stand, lamps and signs are narrow, small pieces and the biggest ones are square.
+  const FURN_CELLS = { f_carpet_rug: [3, 2], f_neon_sign: [1, 2], f_shroom_lamp: [1, 2], f_cactus: [1, 2], f_fan: [1, 2], f_lampjar: [1, 2],
+    f_potted_moss: [2, 2], f_rust_cat: [2, 2], f_coffee: [2, 2], f_spool: [2, 2], f_tireflower: [2, 2], f_bench: [3, 3], f_piano: [3, 3], f_kiln: [3, 3] };
+  const furnSize = f => FURN_CELLS[f.id] || (f.cat === 'table' ? [3, 2] : [2, 3]);
   const rect = ([w, h]) => Array.from({ length: w * h }, (_, i) => [i % w, Math.floor(i / w)]);
   const costTier = gold => gold < 100 ? 0 : gold < 250 ? 1 : gold < 500 ? 2 : 3;
   const SUPPLIES = {
@@ -1166,7 +1183,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   global.RIFT_DATA = {
     money, shortMoney, RING,
-    TIERS, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
