@@ -94,10 +94,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
   // the same capacity as the old 12 x 6 to 36 x 6 case.
   const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 4;
-  // One teleport energy pays for sending the box home and for each boss challenge. More comes twice a day, at midnight and noon UTC+8 (D.ENERGY).
+  // One teleport energy pays for sending the box home and for each boss challenge. More comes every six hours, at 0, 6, 12 and 18 o'clock UTC+8 (D.ENERGY).
+  // Slots are counted in half days, a refill at every half of one: up to v13.56 there was one refill per half day, so those saves need no conversion.
   const HALF_DAY = 43200000, ZONE = 28800000;
-  const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY);
-  const refillTime = () => { const d = new Date((energySlot() + 1) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY * 2) / 2;
+  const refillTime = () => { const d = new Date((energySlot() + .5) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const shortEnergy = need => _t`传送能源不足（需 ${need}），${refillTime()} 补充 ${D.ENERGY.add} 点`;
   const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
@@ -185,7 +186,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     equip: {},
     ownedEquip: [],
     seenAt: 0,              // last second the diner was run, by the real clock
-    energy: D.ENERGY.add,   // teleport energy
+    energy: D.ENERGY.start,   // teleport energy
     cruiseActive: false,
     guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet, ease: help left against easy bosses (adventure.js)
     bestGrades: {}, bestTimes: {}
@@ -368,9 +369,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
-    // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
+    // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
     // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
-    if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.add;
+    if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.start;
     save.energy = whole(save.energy, D.ENERGY.most);
     save.energyAt = Number.isFinite(save.energyAt) ? Math.min(save.energyAt, energySlot()) : energySlot();
     delete save.teleEnergy; delete save.regenLeft;
@@ -6393,7 +6394,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (state.guide.bank && giveEnergy(0)) { saveState(); updateHUD(); }
     const slot = energySlot(now);
     if (slot <= state.energyAt) return;
-    state.energy = Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * (slot - (state.energyAt ?? slot - 1)));   // every half day gone by counts
+    state.energy = Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * 2 * (slot - (state.energyAt ?? slot - .5)));   // every six hours gone by count
     state.energyAt = slot;
     saveState(); updateHUD();
   }
