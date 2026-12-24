@@ -298,14 +298,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const { st, ev, run: { battle: b, rings }, real, damage } = r, e = record(st), counts = real && e.week === ev.week, fits = counts ? waiting(st) : [];
       const end = b.timeUp || r.seconds >= A.BOSS_LIMIT ? 'full' : b.lives <= 0 ? 'down' : 'left', grade = gradeOf(ev, damage), high = real ? Math.max(e.week === ev.week ? e.best : 0, damage) : damage;
       const next = ev.goals.findIndex(g => high < g.need), low = next > 0 ? ev.goals[next - 1].need : 0, top = Math.max(1, ...b.split);
-      const note = !real ? _t('练习不记录成绩，也没有奖励。') : !counts ? _t('打完时已经换周，这一场不计入成绩。') : r.best ? r.had ? _t`✨ 本周最高！比之前多 ${num(damage - r.had)}` : _t('✨ 本周第一个成绩！') : _t`离你的本周最高 ${num(e.best)} 还差 ${num(e.best - damage)}`;
+      const note = !real ? _t('练习不记录成绩，也没有奖励。') : !counts ? _t('打完时已经换周，这一场不计入成绩。') : r.best ? r.had ? _t`✨ 本周最高！比之前多 ${num(damage - r.had)}` : _t('✨ 本周第一个成绩！')
+        : !damage ? _t('本场没有造成伤害。')
+        : damage === e.best ? _t('追平了本周最高成绩！')
+        : _t`离你的本周最高 ${num(e.best)} 还差 ${num(e.best - damage)}`;
       const clock = `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}`, chip = (name, v) => `<span><small>${name}</small><strong>${v}</strong></span>`;
       const ring = (x, i) => { const on = i < b.phase; return `<div class="end-ring ${on ? '' : 'off'}" style="--rc:${x.color};--w:${on ? b.split[i] / top : 0}"><span>${x.name}</span><i></i><em>${on ? num(b.split[i]) : '—'}</em></div>`; };
       const goals = `<div class="end-goals">${ev.goals.map((g, i) => `<span class="${high >= g.need ? 'met' : ''} ${counts && r.best && r.had < g.need && damage >= g.need ? 'new' : ''}">${H.medal(g.id, 30)}</span>`).join('')}</div><div class="end-bar" style="--w:${next < 0 ? 1 : (high - low) / (ev.goals[next].need - low)}"><i></i></div>
         <div class="end-next">${next < 0 ? _t('四枚勋章全部达标！') : real ? _t`离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}` : _t`正式挑战的话，离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}`}</div>`;
       const text = `<div class="end-score ${calm ? 'calm' : ''}"><div><small>${_t('总伤害')}</small><strong id="endTotal">${num(damage)}</strong></div><b class="rating-badge grade-${grade}" aria-label="${_t`评级 ${grade}`}">${grade}</b></div>
         <div class="end-note ${counts && r.best ? 'best' : ''}">${note}</div>${r.got ? `<div class="end-got" aria-label="${_t('奖励')}"><b>${_t('🎁 已放进仓库')}</b><div>${r.got}</div></div>` : ''}
-        ${goals}${counts && user() && !boards.hidden() ? `<div class="end-rank" id="endRank">${r.place || _t('正在查名次…')}</div>` : ''}
+        ${goals}${counts && e.best > 0 && user() && !boards.hidden() ? `<div class="end-rank" id="endRank">${r.place || _t('正在查名次…')}</div>` : ''}
         <div class="end-word"><strong>${PRAISE[grade]}</strong><span>${tipOf(ev, r.kit, r.third, b, end)}</span></div>
         <div class="end-rings">${rings.map(ring).join('')}</div>
         <div class="end-chips">${chip(_t('撑了'), clock)}${chip(_t('最高连击'), '×' + (b.maxCombo || 0))}${chip(_t('失误'), b.misses || 0)}${chip(_t('技能占比'), Math.round((damage ? b.skill / damage : 0) * 100) + '%')}</div>`;
@@ -314,7 +317,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const first = fits.length ? [_t`领取奖励 ×${fits.length}`, take] : !real ? [_t('再练一次'), again] : left(st) ? [_t`再来一场（剩 ${left(st)} 次）`, again] : null;
       G.settle({ event: true, calm, banner: `<div class="outcome-banner ${real ? 'win' : 'try'}">${real ? _t`🌀 首领狂想 · 第 ${ev.no} 周` : _t('🎯 练习')}</div>`, title: end === 'full' ? _t('撑满全场！') : end === 'down' ? _t('心掉光了') : _t('提前收手'), text, keys: [...(first ? [first] : []), [_t('回到活动'), leave]] });
       if (!calm) roll(damage);
-      if (counts && !r.asked) { r.asked = true; standing(r); }
+      if (counts && e.best > 0 && !r.asked) { r.asked = true; standing(r); }
     }
     // The number runs up once, unless the player wants less movement.
     function roll(to) {
@@ -328,8 +331,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       try {
         const uid = user().uid, spot = name => rows(name).findIndex(x => x.uid === uid) + 1, near = friends().length > 0;
         await send(); await fetchList('all', r.ev); if (near) await fetchList('friends', r.ev);
-        const n = spot('all');
-        r.place = _t`本周排名：全部玩家 ${n && n <= B().TOP ? _t`第 ${n} 名` : _t`${B().TOP} 名以外`}` + (near ? _t` · 好友第 ${spot('friends')} 名` : '');
+        const n = spot('all'), friendRank = near && spot('friends');
+        r.place = _t`本周排名：全部玩家 ${n && n <= B().TOP ? _t`第 ${n} 名` : _t`${B().TOP} 名以外`}` + (friendRank ? _t` · 好友第 ${friendRank} 名` : '');
       } catch { r.place = _t('名次暂时查不到，成绩已经保存。'); }
       if (el('endRank')) el('endRank').innerHTML = r.place;
     }

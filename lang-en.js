@@ -2621,6 +2621,8 @@ window.RIFT_EN = {
   "换上": "Swap",
   "没有可换的，去「装备仓库」制作": "Nothing to swap in. Craft in 'Store'",
   "预设名称（最多12字，留空用编号）": "Set name (12 characters, blank for number)",
+  "本场没有造成伤害。": "No damage dealt this run.",
+  "追平了本周最高成绩！": "You matched your weekly best!",
   "预设改名": "Rename set",
   "装备预设": "Gear presets",
   "预设 {0}": "Set {0}",

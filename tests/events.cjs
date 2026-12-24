@@ -63,6 +63,9 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   // Three tries a day, counted from the start. Practice is free and never counts.
   const need = E.eventOf(E.FIRST).goals.map(g => g.need), run = damage => fight.done({ damage, seconds: 71.4, rings: 3 });
   get('socialTabs').dataset.page = 'event'; T.play(false); run(99999); assert.equal(E.record(s).best, 0); assert.equal(E.left(s), 3);
+  T.play(true); run(0);
+  assert(get('advCard').innerHTML.includes('本场没有造成伤害。') && !get('advCard').innerHTML.includes('endRank'));
+  E.record(s).used = 0;
   T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss.endless && fight.spec.battle.total === 0); run(need[0] - 1); assert.equal(E.record(s).best, need[0] - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('撑了 71 秒，到第 3 环')); assert.equal(page().match(/class="event-goal /g).length, 4); assert.equal(E.met(s).length, 0);
   T.play(true); run(need[1] + 7); assert.equal(E.record(s).best, need[1] + 7); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]'); assert.equal(E.met(s).join(), 'rave1,rave2');
   T.play(true); run(need[1]); assert.equal(E.record(s).best, need[1] + 7); assert.equal(E.left(s), 0); fight = null; T.play(true); assert.equal(fight, null); now += 86400000; assert.equal(E.left(s), 3);
@@ -74,6 +77,8 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     assert(E.tipOf(ev, kit, ev.picks[0], b({ phase: 1 }), 'down').includes(ev.rings[0].name)); assert(E.tipOf(ev, [{ on: 'miss1', id: Object.keys(A.SKILLS).find(id => E.useless(ev, id)) }], ev.picks[0], b(), 'full').includes('无效'));
     assert.equal(new Set([['left', {}], ['full', { misses: 9 }], ['full', {}], ['full', { skill: 10 }]].map(([end, o]) => E.tipOf(ev, kit, ev.picks[0], b(o), end))).size >= 3, true);
     const best = E.record(s).best; T.play(false); run(need[2]); assert(card().includes('练习不记录成绩') && card().includes('再练一次') && card().includes('>SS<')); assert.equal(E.record(s).best, best); assert(!card().includes('endRank'));
+    T.play(true); run(best); assert(card().includes('追平了本周最高成绩！'));
+    E.record(s).used--;
     T.play(true); run(best - 5); assert(card().includes('还差 5') && card().includes('领取奖励 ×2') && card().includes('endRank')); now += 86400000 * 0; }
 
   // The kit and the third ring: taking what another slot has swaps the two, and both stay in the save.
