@@ -5045,6 +5045,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const soldInMarket = dish => Object.keys(dish.materials || {}).every(id => D.ITEMS[id]?.tier <= D.AUTO_BUY.maxTier);
   const marketCost = dish => Object.entries(dish.materials || {}).reduce((sum, [id, n]) => sum + D.getMerchantSellPrice(id, 2) * n, 0);
 
+  // Deleting a dish is for good. A UR recipe is a find of its own that cannot come a second time, so it can only be taken off sale.
+  // Orders already taken carry their own price and stages, so the kitchen finishes them.
+  const canDrop = dish => !D.UR_RECIPES.some(r => r.id === dish.id);
+  let dropAsk = '';                                            // the dish whose card asks "really?"; redrawing the page keeps it
+  function dropDish(id) {
+    const dish = state.dishes.find(d => String(d.id) === id);
+    if (!dish || !canDrop(dish)) return;
+    window.RIFT_SOCIAL?.dropped(dish, state.menu[id] ? priceOf(dish) : 0);
+    state.dishes = state.dishes.filter(d => d !== dish);
+    delete state.menu[id];
+    if (lab.last?.dish.id === dish.id) lab.last = null;        // the lab's result page would show a dish without a price
+    dropAsk = '';
+    saveState(); updateHUD(); renderRestaurantMenu();
+    toast(_t`已删除「${dish.name}」`);
+  }
+
   function renderRestaurantMenu() {
     const lb = getLayoutBonuses(), maxSeats = tableCount(), vesselCount = getTotalVesselsInVault();
     let html = '';
@@ -5062,7 +5078,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return;
     }
     html += _t`
-      <div class="rec-desc">接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时损失食材，还会扣名声。</div>
+      <div class="rec-desc">接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时损失食材，还会扣名声。自己研发和学来的菜可以删除，UR 菜谱只能暂停贩卖。</div>
       <div class="card-list">
         ${state.dishes.map(d => {
           const m = state.menu[d.id] || { active: false, price: 20 };
@@ -5071,6 +5087,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const stages = kitchenPlan(methods, lb);
           const dishMax = D.getDishMaxPrice(d), limit = D.getPriceLimit(d, state.rep), price = priceOf(d);
           const mats = Object.entries(d.materials || {}).map(([k, n]) => _t`${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
+          const asking = dropAsk === String(d.id);
+          const dropKey = canDrop(d) ? `<button class="text-key" data-drop-dish="${d.id}" aria-expanded="${asking}">${_t('删除')}</button>` : '';
+          const dropBox = asking ? _t`<div class="drop-ask"><p>永久删除「${d.name}」？菜谱删掉后找不回来。已点的单会照常做完。${window.RIFT_SOCIAL?.lostForGood(d) ? _t('这道菜是在别家学来的，不能在那里再学一次。') : ''}</p><button class="pill-btn danger" data-drop-yes="${d.id}">永久删除</button><button class="pill-btn" data-drop-no>不删</button></div>` : '';
           return _t`
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
@@ -5090,7 +5109,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                   <span style="font-size:13px;">${COIN}</span>
                   <button class="pill-btn" data-price-top="${d.id}" ${price >= limit ? 'disabled' : ''}>设为最高 ${limit}</button>
                 </div>
-                <button class="auto-buy" role="checkbox" aria-checked="${m.auto !== false}" data-auto-dish="${d.id}" ${m.active ? '' : 'disabled'}><i aria-hidden="true"></i><span>自动购买材料 <small>${!m.active ? _t('没有贩卖，不会买') : !hasHiredChef() ? _t('聘请厨师后生效') : soldInMarket(d) ? _t`市价每份约 ${marketCost(d)} 金币` : _t('有些食材市场不卖')}</small></span></button>
+                <div class="dish-foot"><button class="auto-buy" role="checkbox" aria-checked="${m.auto !== false}" data-auto-dish="${d.id}" ${m.active ? '' : 'disabled'}><i aria-hidden="true"></i><span>自动购买材料 <small>${!m.active ? _t('没有贩卖，不会买') : !hasHiredChef() ? _t('聘请厨师后生效') : soldInMarket(d) ? _t`市价每份约 ${marketCost(d)} 金币` : _t('有些食材市场不卖')}</small></span></button>${dropKey}</div>${dropBox}
               </div>
             </div>
           `;
@@ -5115,6 +5134,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         saveState(); renderRestaurantMenu();
       };
     });
+    $('restMenuPane').querySelectorAll('[data-drop-dish]').forEach(b => {
+      b.onclick = () => { dropAsk = dropAsk === b.dataset.dropDish ? '' : b.dataset.dropDish; renderRestaurantMenu(); $('restMenuPane').querySelector('.drop-ask')?.scrollIntoView({ block: 'nearest' }); };
+    });
+    $('restMenuPane').querySelectorAll('[data-drop-no]').forEach(b => { b.onclick = () => { dropAsk = ''; renderRestaurantMenu(); }; });
+    $('restMenuPane').querySelectorAll('[data-drop-yes]').forEach(b => { b.onclick = () => dropDish(b.dataset.dropYes); });
     $('restMenuPane').querySelectorAll('[data-price-dish]').forEach(inp => {
       inp.onchange = () => {
         const id = inp.dataset.priceDish;

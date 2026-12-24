@@ -720,6 +720,9 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .auto-buy[aria-checked="true"] i::before { content: '✓'; }
 .auto-buy small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
 .auto-buy:disabled { opacity: .5; cursor: default; }
+.dish-foot { display: flex; align-items: center; gap: 8px; } .dish-foot .auto-buy { flex: 1; width: auto; min-width: 0; } .dish-foot .text-key { flex: none; color: #ffb3bd; }
+.drop-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; padding: 10px; border: 2px dashed #a8566a; border-radius: 14px; }
+.drop-ask p { grid-column: 1 / 3; margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; } .drop-ask .pill-btn { min-height: 44px; }
 .platform-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
   border-radius: 999px; font-size: 13px; font-weight: 800; align-self: flex-start;
