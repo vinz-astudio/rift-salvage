@@ -1632,7 +1632,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .route-card.raid.locked .game-sprite { filter:brightness(.14); opacity:.95; }
 .route-card .slide-grade { position:absolute; top:calc(20px - var(--line)); right:calc(21px - var(--line)); display:flex; align-items:center; gap:4px; padding:2px 12px 2px 9px; border-radius:99px; background:#1d151fdd; color:var(--gc); font-size:14px; font-weight:900; line-height:1.4; }
 .slide-grade i { width:9px; height:9px; border:1.5px solid var(--gc); transform:rotate(45deg) scale(.8); } .slide-grade i.on { background:var(--gc); } .slide-grade i:last-of-type { margin-right:4px; }
-.route-card.raid > b { max-width:60%; } html[lang="en"] .route-card.raid > b { max-width:44%; }
+.route-card.raid > b { max-width:60%; } html[lang="en"] .route-card.raid > b { max-width:47%; } @media (max-width:350px) { html[lang="en"] .route-card.raid > b { max-width:40%; } }
 .route-card.raid .slide-note { min-height:42px; font-size:14px; font-weight:800; line-height:1.35; } .slide-note em { display:block; width:max-content; max-width:100%; margin-bottom:3px; padding:1px 8px; border-radius:99px; background:#fff3d8; color:#4a2620; font-size:13px; font-style:normal; font-weight:900; text-shadow:none; }
 html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; }
 /* What it drops: a small table, one row for each sort. */
