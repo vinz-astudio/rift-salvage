@@ -98,6 +98,7 @@ const PARTS = {
     for (const [key, box, pages] of [['btnRest', 'tabRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', 'tabMenu', ['menu:price']], ['btnKitchen', 'tabKitchen', ['kitchen:tools', 'kitchen:market']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); } }
     await tap('#btnRest'); await tap('[data-page="rest:hire"]'); for (let i = 0; i < 2; i++) await js(() => [...document.querySelectorAll('[data-hire]:not(:disabled)')].at(-1)?.click()); await scan('staff-hired', '#tabRest'); await tap('[data-page="rest:crew"]'); await scan('crew-hired', '#tabRest');
     await tap('#btnKitchen'); await tap('[data-page="kitchen:market"]'); await tap('[data-order-tab="1"]'); await scan('market-order', '#tabKitchen'); await tap('[data-order-cat="junk"]'); await scan('market-order-parts', '#tabKitchen');
+    await tap('#btnMenu'); await tap('[data-page="menu:price"]'); await js(() => { RIFT_GAME.state.dishes.find(d => d.id === 1).learnedFrom = 'x'; }); await tap('[data-drop-dish="1"]'); await look('menu-delete'); await tap('[data-drop-no]');
     await js(() => { window.RIFT_GAME.state.floor = 7; }); await tap('#btnRest'); await tap('[data-page="rest:upg"]'); await look('upg-deed');
     await tap('#btnDaily'); await scan('daily', '#tabDaily'); await tap('#btnDaily');
   },

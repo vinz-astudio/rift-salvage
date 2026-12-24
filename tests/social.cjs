@@ -219,6 +219,17 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   // The friends window renders, with our own ID.
   m.el('btnFriends').onclick(); assert(m.el('socialBody').innerHTML.includes(m.T.codeOf(m.uid)));
 
+  // A deleted dish can be learned again; what guests paid before our card changed still comes in, for two days.
+  {
+    const mine = a.state.dishes.find(d => d.learnedFrom), key = a.T.S().learnedAs[mine.id]; mine.name = '学来的汤';   // our own dish has the same name
+    assert.equal(a.api.lostForGood(mine), false); assert.equal(a.api.lostForGood({ id: 1, learnedFrom: 'x' }), true); assert.equal(a.api.lostForGood({ id: 1 }), false);
+    assert(a.T.S().learned.includes(key)); a.api.dropped(mine, 50); assert(!a.T.S().learned.includes(key) && !(mine.id in a.T.S().learnedAs));
+    a.state.dishes = a.state.dishes.filter(d => d !== mine);
+    const pay = from => { const had = a.state.gold; a.T.receive([forge(from, mine.name, 999)]); return a.state.gold - had; };
+    assert.equal(pay('uid-late'), 50);
+    a.T.S().dropped[0].at -= 3 * day; assert.equal(pay('uid-later'), 0);
+  }
+
   // Leaving puts our own diner back.
   a.api.leave(); assert.equal(a.log.scene, null); assert.equal(a.el('visitBar').hidden, true); assert.equal(a.el('socialDock').hidden, false);
   console.log('Social passed: card, stroll, order, learn, review, friends, mailbox');

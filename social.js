@@ -19,8 +19,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function S() {
     const st = G.state;
     const s = st.social && typeof st.social === 'object' ? st.social : (st.social = {});
-    for (const k of ['friends', 'requests', 'sent', 'learned', 'mail', 'gone', 'seen', 'grads']) if (!Array.isArray(s[k])) s[k] = [];
+    for (const k of ['friends', 'requests', 'sent', 'learned', 'mail', 'gone', 'seen', 'grads', 'dropped']) if (!Array.isArray(s[k])) s[k] = [];
     if (!s.tastes || typeof s.tastes !== 'object') s.tastes = {};
+    if (!s.learnedAs || typeof s.learnedAs !== 'object') s.learnedAs = {};   // our copy of a learned dish -> its key in `learned`
     return s;
   }
 
@@ -162,10 +163,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     days[key] = (days[key] || 0) + 1;
     return true;
   }
-  // Never more than our own price for a dish we really have.
+  // A deleted dish can be learned again where it came from. Guests may have paid for it before our card changed, so its price is kept for two days.
+  function dropped(dish, price) {
+    const s = S(), key = s.learnedAs[dish.id];
+    if (key) { s.learned = s.learned.filter(k => k !== key); delete s.learnedAs[dish.id]; }
+    s.dropped = [...lately(s), { name: clip(clip(dish.name, 24), 24), price, at: Date.now() }].slice(-20);
+  }
+  const lately = s => s.dropped.filter(x => x && Date.now() - x.at < 2 * 86400000);
+  // Dishes learned before this was noted down stay "learned" in the other diner.
+  const lostForGood = dish => !!dish.learnedFrom && !S().learnedAs[dish.id];
+  // Never more than our own price for a dish we really have, or had until just now.
   function payFor(dish, amount) {
     const st = G.state, most = st.dishes.filter(d => clip(clip(d.name, 24), 24) === dish).reduce((m, d) => Math.max(m, st.menu[d.id] ? D.getMenuPrice(d, st.menu[d.id], st.rep) : 0), 0);
-    return Math.min(int(amount, 0, 99999), most);
+    const past = lately(S()).filter(x => x.name === dish).reduce((m, x) => Math.max(m, int(x.price, 0, 99999)), 0);
+    return Math.min(int(amount, 0, 99999), Math.max(most, past));
   }
 
   // ---- Incoming messages ----
@@ -347,7 +358,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const k of Object.keys(mine)) if (mine[k] === undefined) delete mine[k];
     G.state.dishes.unshift(mine);
     G.state.menu[mine.id] = { active: true, price: D.calcSuggestedPrice(mine.edibleStars, mine.steps, mine.isUR, mine.materials) };
-    s.learned.push(key);
+    s.learned.push(key); s.learnedAs[mine.id] = key;
     addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
     return mine;
   }
@@ -689,7 +700,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   paintBadges(); paintDock();
 
   window.RIFT_SOCIAL = {
-    card, leave,
+    card, leave, dropped, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
       requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
   };
