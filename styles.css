@@ -1614,10 +1614,12 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 #missions .raid[data-boss="boss3"] { --disc:#f0c6ff; --rim:#9050b5; --from:#321a4d; --to:#6b2f78; }
 #missions .raid[data-boss="boss4"] { --disc:#ffd2b0; --rim:#d8583f; --from:#4a1518; --to:#8f2f2a; }
 #missions .raid[data-boss="boss5"] { --disc:#fff0b0; --rim:#d99a35; --from:#4b2a12; --to:#8a5a20; }
-/* Easy: a plain green rim. Normal: brass with rivets. Hard: a glowing red and orange rim. Hell: a forbidden zone, moving warning stripes and square corners. */
+/* Easy: a plain green rim. Normal: brass with rivets. Hard: a heavy glowing red rim between white lines. Hell: a forbidden zone, moving warning stripes and square corners. */
 #missions .raid[data-level="0"] { --frame:linear-gradient(#8fe08a,#5cab62); }
 #missions .raid[data-level="1"] { --line:7px; --frame:linear-gradient(135deg,#fff0a8,#d99a26 28%,#8a5410 50%,#ffd75e 72%,#a8690f); box-shadow:inset 0 0 0 2px #5d3608; }
-#missions .raid[data-level="2"] { --line:7px; --veil:#3a0508aa; --frame:linear-gradient(135deg,#ffb45a,#ff6a30 24%,#d42a1e 50%,#ff5a2c 76%,#ffa24a); box-shadow:0 0 9px 1px #ff5a2cb0,inset 0 0 0 1px #ffc08a,inset 0 0 18px #ff4a2470; }
+#missions .raid[data-level="2"] { --line:11px; --veil:#3a0508aa; padding:9px 11px 67px; border-radius:16px;
+  --frame:linear-gradient(115deg,#a30d1c,#ff2a22 22%,#ff8a4a 31%,#ff2a22 40%,#a30d1c 58%,#ff2a22 76%,#ff8a4a 85%,#ff2a22 92%,#a30d1c);
+  box-shadow:0 0 0 2px #ffe9d6,0 0 12px 2px #ff3a22,inset 0 0 0 2px #ffe9d6,inset 0 0 24px #ff3a2290; }
 #missions .raid[data-level="3"] { --line:14px; --veil:#14020ed9; padding:7px 8px 68px; border-radius:7px;
   --frame:repeating-linear-gradient(-45deg,#ff2458 calc(var(--slide,0px) - 34px) calc(var(--slide,0px) - 17px),#12050b calc(var(--slide,0px) - 17px) var(--slide,0px));
   box-shadow:0 0 0 2px #ffe9d6,0 0 14px 3px #ff2458,inset 0 0 0 2px #ffe9d6,inset 0 0 30px #ff2458aa; }
@@ -1637,7 +1639,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .route-card.raid .slide-cost { white-space:pre-wrap; word-spacing:-1px; }
 /* The keys lie on the card in the middle and do not move with it. */
 .raid-keys { position:absolute; left:calc(var(--peek) + 22px); bottom:24px; display:flex; gap:8px; } #missions .raid-keys button { border:0; font-size:15px; font-weight:900; min-height:44px; margin:0; } #missions #raidTry { background:#fff3d8; padding-inline:14px; } .raid-keys [hidden] { display:none; }
-.raid-deck[data-level="3"] .raid-keys { bottom:31px; }
+.raid-deck[data-level="2"] .raid-keys { bottom:30px; } .raid-deck[data-level="3"] .raid-keys { bottom:31px; }
 #missions #raidGo { background:color-mix(in srgb,var(--gc) 70%,#ffe08a); } #missions #raidGo.shut { background:#cfc3b4; padding-inline:14px; font-size:14px; }
 .raid-step { position:absolute; z-index:1; left:0; top:calc(50% - 24px); width:36px; height:48px; } .raid-step.harder { left:auto; right:0; transform:scaleX(-1); }
 #missions .raid-step button { position:relative; width:36px; height:48px; padding:0; border:0; background:none; box-shadow:none; }
