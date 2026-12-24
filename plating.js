@@ -254,8 +254,23 @@
   }
 
   const D = () => window.RIFT_DATA;
+  // Small pictures for the live view, painted once per dish, one in a frame at most. null while there is none: the view shows a plain bowl.
+  const minis = new WeakMap(); let again = 0, rested = 0;
+  function mini(dish, methods, S, empty = false) {
+    const now = performance.now();
+    if (!sheets) { if (now >= again) { again = now + 20000; load().catch(() => {}); } return null; }
+    let one = minis.get(dish);
+    if (!one || one.look !== dish.look) minis.set(dish, one = { look: dish.look });
+    const key = empty ? 'empty' : 'full';
+    if (!one[key] && now >= rested) {
+      const cv = document.createElement('canvas');
+      paint(cv, { ...describe({ ...dish, methods: dish.methods?.length ? dish.methods : methods }, D()), empty }, S);
+      one[key] = cv; rested = performance.now() + 30;
+    }
+    return one[key] || null;
+  }
   window.Plating = {
-    load, paint, describe, share,
+    load, paint, describe, share, mini,
     // <canvas data-plate="dish id"> anywhere in `root` gets its picture; `find` turns the id into the dish.
     fill(root, find) {
       const all = [...root.querySelectorAll('canvas[data-plate]')];

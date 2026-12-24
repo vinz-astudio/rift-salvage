@@ -4128,7 +4128,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return recipe.length > 0 && recipe.every(([id, need]) => (state.vault[id] || 0) >= need);
   }
   // Returns true when the thrift skill saved the ingredients.
-  const GATHER_TOP = 2;   // the best tier auto-gather brings
+  const GATHER_TOP = 2, GATHER_BELOW = 5;   // the best tier auto-gather brings, and the portions of a dish below which it sets out
   function deductDishMaterials(dish) {
     const saved = Math.random() < D.thriftChance(state.upgrades.thrift);
     if (!saved) for (const [id, need] of Object.entries(dish.materials || {})) {
@@ -4183,22 +4183,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!ready.length) loseOrder(dishes);
     if (!ready.length && state.autoClose) return false;   // closing: nobody is blamed
     if (!ready.length) {
-      pushSeatPopup(i, _t('卖完了…'), '#d9c39a'); displease(_t`😞 ${s.custName} 想点餐，但食材或器皿用完了，不满意地离开了`);
+      pushSeatPopup(i, _t('卖完了…'), '#d9c39a'); displease(_t`😞 ${s.custName} 想点餐，但食材或器皿用完了，不满意地离开了`, s);
       return false;
     }
     const wished = s.wish ? ready.filter(d => hasFood(d, s.wish)) : ready;
     if (!wished.length && Math.random() < D.GUESTS.leave) {
       loseOrder(dishes.filter(d => hasFood(d, s.wish)));
       const name = D.GUESTS.names[s.wish];
-      pushSeatPopup(i, _t`想吃${name}…`, '#d9c39a'); displease(_t`😞 ${s.custName} 想吃${name}，但现在点不到，不满意地离开了`);
+      pushSeatPopup(i, _t`想吃${name}…`, '#d9c39a'); displease(_t`😞 ${s.custName} 想吃${name}，但现在点不到，不满意地离开了`, s);
       return false;
     }
+    if (!wished.length) slip(s, 'wish');
     const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
     if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
+    else s.took = { ...dish.materials };
     const methods = dishMethods(dish), stages = kitchenPlan(methods, lb);
     const stove = state.layout.find(n => n.id === stages.at(-1).id) || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
     Object.assign(s, {
-      dishName: dish.name, price: priceOf(dish),
+      dishId: dish.id, dishName: dish.name, price: priceOf(dish),
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
       methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
@@ -4347,7 +4349,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const picky = state.guide.done || state.guide.at[0] >= 4;
     const expected = Math.max(1, baseExp + (picky && Math.random() < 0.35 ? 1 : 0));
     if ((seat.cookSkill ?? getActiveChefSkill()) >= expected) seat.tasteResult = 'love';
-    else { seat.tasteResult = 'broken'; seat.unhappy = true; }
+    else { seat.tasteResult = 'broken'; seat.unhappy = true; slip(seat, 'taste'); }
     if (byBoss) { chefReady = false; state.returnTrip = 1; }
   }
   function kitchenFrame(atStove, stove, bossAtCounter = false, cleanIdx = -1) {
@@ -4448,16 +4450,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.lastStaffMin = curMin;
   }
 
+  const SLIPS = { seat: _t('等位太久'), food: _t('上菜太慢'), bill: _t('结账太慢'), taste: _t('菜不好吃'), wish: _t('没有想吃的菜') };
   const pickGuestSprite = (isDark, uid) => isDark ? 4 : [1, 2, 3, 14][Math.abs(uid || 0) % 4];
   // ---- Guests on their feet ----
   // Nobody books a table. Guests walk to one that is empty now, and whoever touches it first sits down.
   // The others turn to another empty table, or wait where they stand while their patience runs.
   let guestPos = {};      // floor tiles, as the live view last saw them
-  // An unhappy guest costs one reputation, but only so much is lost per minute, and never below what a new diner starts with.
-  function displease(text) {
-    const hurts = state.rep > D.FAME_LOSS.floor && state.fameLoss.left > 0;
-    if (hurts) { state.rep--; state.fameLoss.left--; }
-    pushEvent(text + (hurts ? _t('（名声 -1）') : ''));
+  // Small things that went wrong for one guest, each counted once. They are settled when the guest pays or walks out.
+  function slip(g, what) { if (!(g.slips ||= []).includes(what)) g.slips.push(what); }
+  // Every slip costs one reputation, and leaving angry one more. Only so much is lost per minute, and never below what a new diner starts with.
+  function displease(text, g, left = 1) {
+    const cost = Math.min((g?.slips?.length || 0) + left, state.fameLoss.left, Math.max(0, state.rep - D.FAME.floor));
+    state.rep -= cost; state.fameLoss.left -= cost;
+    pushEvent(text + (cost ? _t`（名声 -${cost}）` : ''));
   }
   const tableCount = () => getLayoutBonuses().tables;
   const tableVacant = i => Number.isInteger(i) && i < tableCount() && !state.seats[i] && !state.dirtyTables.includes(i);
@@ -4500,7 +4505,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!tableVacant(i)) { headForTable(g); return; }
     state.guests.splice(state.guests.indexOf(g), 1);
     state.seats[i] = {
-      uid, spriteId: g.spriteId, arrivedSeq: uid, custName: g.custName, custIco: g.custIco, isDark: g.isDark, unhappy: !!g.unhappy,
+      uid, spriteId: g.spriteId, arrivedSeq: uid, custName: g.custName, custIco: g.custIco, isDark: g.isDark, unhappy: !!g.unhappy, slips: g.slips || [],
       wish: Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
       phase: 'thinking', arrived: true, elapsed: 0, patienceLeft: 100, patienceMax: 100,
       thinkDuration: Math.random() < D.GUESTS.quick ? 0 : 2 + Math.floor(Math.random() * 5)
@@ -4518,7 +4523,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One second of waiting, at the door or inside. Returns true when patience has run out.
   function waitOneSecond(g) {
     g.patienceLeft = Math.max(0, g.patienceLeft - 100 / Math.max(1, g.patienceSec));
-    if (g.patienceLeft <= g.patienceMax / 3) g.unhappy = true;
+    if (g.patienceLeft <= g.patienceMax / 3) { g.unhappy = true; slip(g, 'seat'); }
     return g.patienceLeft <= 0;
   }
   function stepGuests(live) {
@@ -4526,7 +4531,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!state.guests.includes(g)) continue;
       if (g.waited && g.phase !== 'escort' && waitOneSecond(g)) {
         state.guests.splice(state.guests.indexOf(g), 1);
-        displease(_t`😠 ${g.custName} 在店里等不到座位，生气离开了`);
+        displease(_t`😠 ${g.custName} 在店里等不到座位，生气离开了`, g);
         continue;
       }
       g.elapsed++;
@@ -4538,28 +4543,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } else if (vacantTables().length) headForTable(g);
     }
   }
+  const guestsPerHour = () => D.FOOTFALL.perHour(state.rep) * (1 + getFrontLureBonus());
   // `room`: how many more guests may be let in; only limited with the switch for closing on.
   function stepArrivals(room = Infinity) {
-    const { seat, queue, queueMax, rival } = D.FOOTFALL;
     const reserved = () => state.guests.filter(g => g.held).length;
     while (state.queue[0]?.held && vacantTables().length > reserved()) admitGuest(state.queue.shift());
-    const unclaimed = () => vacantTables().length - state.guests.filter(g => g.phase !== 'escort').length;
-    let free = unclaimed();
-    const claimed = free <= 0;
-    for (; free > 0; free--) {
-      if (state.queue.length) admitGuest(state.queue.shift());
-      else if (room > 0 && Math.random() < seat(state.rep)) { admitGuest(newGuest()); room--; }
-    }
-    if (!claimed) return;
-    // Someone is already on the way to every empty table. A passer-by who sees one still empty may try for it.
-    if (room > 0 && vacantTables().length && Math.random() < seat(state.rep) * rival) { admitGuest(newGuest()); room--; }
-    for (let n = state.rep >= 1000 ? 2 : 1; n > 0; n--)
-      if (room > 0 && state.queue.length < queueMax(state.rep) && Math.random() < queue(state.rep) + getFrontLureBonus()) { state.queue.push(newGuest()); room--; }
+    const free = () => vacantTables().length - state.guests.filter(g => g.phase !== 'escort').length;
+    while (state.queue.length && free() > 0) admitGuest(state.queue.shift());
+    if (room <= 0 || Math.random() >= guestsPerHour() / 3600) return;
+    // Passers-by see a full queue and walk on.
+    if (free() > 0 || vacantTables().length && Math.random() < D.FOOTFALL.rival) admitGuest(newGuest());
+    else if (state.queue.length < D.FOOTFALL.queueMax(state.rep, tableCount())) state.queue.push(newGuest());
   }
 
   function stepRestaurantTick(catchUp = false) {
     let changed = false;
-    if (!state.fameLoss || ++state.fameLoss.sec >= 60) state.fameLoss = { sec: 0, left: D.FAME_LOSS.perMinute(state.rep) };
+    if (!state.fameLoss || ++state.fameLoss.sec >= 60) {
+      state.fameLoss = { sec: 0, left: D.FAME.perMinute(state.rep) };
+      state.wasted = (state.wasted ?? 0) * .95;     // a diner that cooks nothing gets another try
+    }
     const activeDishes = getActiveMenuDishes();
     const equipped = d => !missingStations(dishMethods(d)).length;
     const affordableDishes = activeDishes.filter(equipped);
@@ -4603,11 +4605,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const max = s.patienceMax || 100;
         const remaining = (s.patienceLeft ?? max) - max * calm / s.patienceSeconds;
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;
-        if (s.patienceLeft <= max / 3) s.unhappy = true;
+        if (s.patienceLeft <= max / 3) { s.unhappy = true; slip(s, 'food'); }
         if (!s.patienceLeft) {
           pushSeatPopup(i, _t('💢 气走了'), '#eb6f7f');
-          displease(_t`😠 ${s.custName} 等不及「${s.dishName}」气走了，食材浪费了`);
-          noteMeal(true);
+          // What has not reached the stove yet goes back to the warehouse.
+          const raw = s.phase === 'cooking' && !s.elapsed;
+          if (raw) for (const [id, n] of Object.entries(s.took || {})) state.vault[id] = (state.vault[id] || 0) + n;
+          displease(raw ? _t`😠 ${s.custName} 等不及「${s.dishName}」气走了，还没下锅的食材退回仓库` : _t`😠 ${s.custName} 等不及「${s.dishName}」气走了，食材浪费了`, s);
+          if (!raw) noteMeal(true);
           state.seats[i] = null;
           continue;
         }
@@ -4657,7 +4662,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           spriteId: s.spriteId ?? pickGuestSprite(s.isDark, cUid),
           custName: s.custName, custIco: s.custIco, isDark: !!s.isDark,
           dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
-          unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger,
+          unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [],
+          // Everything right: greeted unless ordering at once, food in good time, a dish better than this diner needs.
+          perfect: (s.greeted || !s.thinkDuration) && (s.patienceLeft ?? 100) >= (s.patienceMax || 100) / 2 && (s.edibleStars || 0) >= Math.min(5, D.FAME.stars(state.rep) + 1),
           patienceMax: 100, patienceLeft: 100, patienceSec: coPatience, elapsed: 0, seatIdx: i
         });
         state.seats[i] = null;
@@ -4688,9 +4695,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (let k = state.checkoutQueue.length - 1; k >= 0; k--) {
       const c = state.checkoutQueue[k];
       c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm / Math.max(1, c.patienceSec)));
-      if (c.patienceLeft <= c.patienceMax / 3) c.unhappy = true;
+      if (c.patienceLeft <= c.patienceMax / 3) { c.unhappy = true; slip(c, 'bill'); }
       if (c.patienceLeft <= 0) {
-        displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`);
+        displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`, c);
         noteMeal(true);
         state.checkoutQueue.splice(k, 1);
         changed = true;
@@ -4706,11 +4713,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         noteMeal(false);
         const base = Math.round(front.price * (front.linger ? D.LINGER.pay : 1));
         let poisoned = false;
-        let repGain = 0;
         if (front.isDark && front.darkStars >= 1) {
           const pay = base * front.darkStars;
           state.gold += pay; cue('coin');
-          repGain = 2;
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
           pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
@@ -4724,30 +4729,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         } else {
           let mult = 1;
           const tipProb = front.edibleStars >= 3 ? Math.min(0.15, (front.edibleStars - 2) * 0.05) : 0;
-          if (tipProb > 0 && Math.random() < tipProb) mult = Number((1.5 + Math.random() * 1.0).toFixed(2));
+          if (tipProb > 0 && Math.random() < tipProb) mult = Number((1.1 + Math.random() * .4).toFixed(2));
           const pay = Math.round(base * mult);
           state.gold += pay; cue('coin');
           advanceDailyQuest('earn_gold', pay);
-          repGain = Math.min(3, 1 + Math.floor(front.edibleStars / 3) + (lb.repBonus >= 3 ? 1 : 0));
           receipt(front, mult > 1 ? _t`🔥+${pay} 金币` : _t`+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
           if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);
           else pushEvent(_t`${front.custName} 结账「${front.dishName}」+${pay} 金币`);
         }
         if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`);
-        if (!poisoned && front.unhappy) {
-          // A paid bill still cheers the staff a little. Without it a diner above its cooks' level works them out of the job.
-          for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + 1);
-          // Bad food costs reputation. Good food that came late earns none, but costs none either.
-          if (front.tasteResult === 'broken') displease(_t`😞 ${front.custName} 觉得不好吃，不满意`);
-          else pushEvent(_t`😐 ${front.custName} 等得有点久，名声不变`);
-        } else if (!poisoned) {
-          if (!front.unhappy) {
-            repGain *= 3;
-            for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + 3);
-            if (!away && receipts.length) receipts.at(-1).payText += ' ✨×3'; // '✨ 全员赞美 声望×3', '#7ef0e6');
-            pushEvent(_t`💖 ${front.custName} 全程满意赞美了全体店员！（在岗心情+3，名声+${repGain}）`);
+        if (!poisoned) {
+          // A paid bill cheers the staff a little, a content guest more.
+          for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
+          if (front.unhappy || front.slips?.length) {
+            const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
+            displease(why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 不满意`, front, front.slips?.length ? 0 : 1);
+          } else if (Math.random() < D.FAME.chance(state.rep, front.isDark ? Math.max(front.edibleStars, front.darkStars) : front.edibleStars)) {
+            const gain = front.perfect ? D.FAME.best : D.FAME.plain;
+            state.rep += gain;
+            if (!away && receipts.length) receipts.at(-1).payText += ` ⭐+${gain}`;
+            pushEvent(front.perfect ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得满意（名声 +${gain}）`);
           }
-          state.rep += repGain;
         }
         changed = true;
       }
@@ -4757,7 +4759,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (let q = state.queue.length - 1; q >= 0; q--) {
       const w = state.queue[q];
       if (waitOneSecond(w)) {
-        displease(_t`🚶 ${w.custName} 在门外排队等太久离开了`);
+        displease(_t`🚶 ${w.custName} 在门外排队等太久离开了`, w);
         state.queue.splice(q, 1);
         changed = true;
       }
@@ -4782,7 +4784,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       changed = true;
     }
     // Closed for lack of food: guests who would have come still count as lost orders, about as many as the tables could serve.
-    if (shut && Math.random() < Math.min(D.FOOTFALL.seat(state.rep), maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
+    if (shut && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
     if (onMenu && !shut) {
       stepGuests(live);
       // With the switch on, let in only as many guests as there are portions left.
@@ -4801,25 +4803,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     // 3. Upgraded Slow Auto-Gather
-    const anyCookable = affordableDishes.some(canCookDishFromVault);
-    const anyCooking = state.seats.some(s => s && (s.phase === 'cooking' || s.phase === 'delivering'));
     const sourceDishes = (activeDishes.length ? activeDishes : state.dishes).filter(equipped);
     const gInterval = getGatherIntervalSec();
 
-    if (sourceDishes.length > 0 && !anyCookable && !anyCooking) {
+    // Free gathering starts while there is still something to cook.
+    if (sourceDishes.some(d => portionsOf(d) < GATHER_BELOW)) {
       state.autoGatherSec = (state.autoGatherSec || 0) + 1;
       if (state.autoGatherSec >= gInterval) {
         state.autoGatherSec = 0;
-        const missingIds = [], rare = [];   // gold-tier and rarer items must be found or bought
+        const outOfFood = !affordableDishes.some(canCookDishFromVault), missingIds = [], rare = [];   // gold-tier and rarer items must be found or bought
         for (const d of sourceDishes) {
           for (const [id, need] of Object.entries(d.materials || {})) {
-            if ((state.vault[id] || 0) < need) (D.ITEMS[id].tier <= GATHER_TOP ? missingIds : rare).push(id);
+            if ((state.vault[id] || 0) < need * GATHER_BELOW) (D.ITEMS[id].tier <= GATHER_TOP ? missingIds : rare).push(id);
           }
         }
         const m = state.market, limit = D.gatherLimit(state.upgrades.gatherQty), left = limit - (m.gathered || 0);
         if (missingIds.length && left <= 0) {
           const text = _t`📦 这小时的 ${limit} 份免费采集用完了，可以在「食材市场」订货`;
-          if (state.events[0] !== text) pushEvent(text);
+          if (outOfFood && state.events[0] !== text) pushEvent(text);
         } else if (missingIds.length) {
           const qty = Math.min(left, state.upgrades.gatherQty || 1), found = {};
           m.gathered = (m.gathered || 0) + qty;
@@ -4828,8 +4829,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             state.vault[pick] = (state.vault[pick] || 0) + 1;
             found[pick] = (found[pick] || 0) + 1;
           }
-          pushEvent(_t('📦 食材用完，自动采集带回 ') + Object.entries(found).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、')));
-        } else if (rare.length) {
+          pushEvent(_t('📦 自动采集带回 ') + Object.entries(found).map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、')));
+        } else if (rare.length && outOfFood) {
           const text = _t('⚠️ 缺少') + [...new Set(rare)].slice(0, 3).map(id => D.ITEMS[id].name).join(_t('、')) + _t('，请探索、培育或向旅商购买');
           if (state.events[0] !== text) pushEvent(text);
         }
@@ -4919,7 +4920,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What several materials cost together, as [id, pieces]: each one makes the next a little dearer.
   function basketCost(list) {
     let all = orderedAll(), sum = 0;
-    for (const [id, n] of list) { sum += D.orderCost(id, orderedOf(id), n, all); all += n; }
+    for (const [id, n] of list) { sum += D.orderCost(id, orderedOf(id), n, all, D.ORDER.size(state.rep)); all += n; }
     return sum;
   }
   const canOrder = id => D.ITEMS[id]?.tier <= D.ORDER.maxTier && !id.endsWith('__up');
@@ -4933,34 +4934,33 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return cost;
   }
   // Share of the latest meals that were cooked for nothing: the guest left before eating or paying.
-  function noteMeal(lost) { state.wasted = (state.wasted ?? .5) * .95 + (lost ? .05 : 0); }
-  // With the switch on, the chef orders one portion at a time for ticked dishes that run out. He stops when the dish would
-  // hardly earn anything, counting the meals that go to waste, and while orders already wait for a cook.
+  function noteMeal(lost) { state.wasted = (state.wasted ?? 0) * .95 + (lost ? .05 : 0); }
+  // With the switch on, the chef orders for ticked dishes before they run out, one portion at a time. He stops when the food costs
+  // more than the dish brings in, counting the meals that go to waste, and while orders already wait for a cook.
   const chefOrders = () => hasHiredChef() && state.market.chefOrder !== false;
-  // During the main quest he only looks at the price of the meal, so that the first dishes do not run out.
   function tooDear(d) {
     const cost = basketCost(Object.entries(d.materials || {})) * (1 - D.thriftChance(state.upgrades.thrift));
-    const learning = !state.guide.done && !state.guide.off;
-    return cost > priceOf(d) * (learning ? .9 : (1 - (state.wasted ?? .5)) * (1 - D.ORDER.keep));
+    const learning = !state.guide.done && !state.guide.off;     // the first dishes must not run out
+    return cost > priceOf(d) * (learning ? 1 : 1 - (state.wasted ?? 0));
   }
   // The dishes he leaves out for that reason, once they have run out. The player reads it where food is bought and dishes are priced.
   const chefSkips = () => chefOrders() ? getAutoBuyDishes().filter(d => Object.keys(d.materials || {}).length && !canCookDishFromVault(d) && tooDear(d)) : [];
   const skipNote = () => {
     const names = chefSkips().map(d => _t`「${d.name}」`);
-    return names.length ? `<div class="rec-desc chef-skip">${_t`${names.slice(0, 2).join('') + (names.length > 2 ? '…' : '')}的食材现在太贵，几乎赚不到钱，厨师先不订。可以自己买，或去种、去抓。`}</div>` : '';
+    return names.length ? `<div class="rec-desc chef-skip">${_t`${names.slice(0, 2).join('') + (names.length > 2 ? '…' : '')}的食材现在订货会亏本，厨师先不订。可以向旅商买，或去种、去抓。`}</div>` : '';
   };
   let toldSkip = '';
   function runChefOrders(dishes) {
-    const m = state.market, O = D.ORDER;
+    const m = state.market, ahead = D.ORDER.ahead(state.rep, dishes.length);
     if (!chefOrders()) return false;
     if (state.seats.filter(s => s?.phase === 'cooking' && !s.elapsed).length >= Math.max(1, getOnDutyStaff('chef').length)) return false;
     let spent = 0;
     for (const d of dishes) {
       const need = Object.entries(d.materials || {});
-      if (!wantsAutoBuy(d) || !need.length || portionsOf(d) >= O.ahead || !need.every(([id]) => canOrder(id))) continue;
+      if (!wantsAutoBuy(d) || !need.length || portionsOf(d) >= ahead || !need.every(([id]) => canOrder(id))) continue;
       if (tooDear(d)) {
         const now = m.hourIdx + ':' + d.id;     // told once an hour
-        if (!away && !portionsOf(d) && toldSkip !== now) { toldSkip = now; pushEvent(_t`🧑‍🍳「${d.name}」的食材现在太贵，厨师先不订`); }
+        if (!away && !portionsOf(d) && toldSkip !== now) { toldSkip = now; pushEvent(_t`🧑‍🍳「${d.name}」的食材现在订货会亏本，厨师先不订`); }
         continue;
       }
       const lack = need.map(([id, n]) => [id, Math.max(0, n * (portionsOf(d) + 1) - (state.vault[id] || 0))]).filter(([, n]) => n);
@@ -5364,7 +5364,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const dish = state.dishes.find(d => String(d.id) === id), max = D.getPriceLimit(dish, state.rep);
         const want = Math.max(1, Math.floor(Number(inp.value)) || 1);
         state.menu[id].price = Math.min(max, want);
-        if (want > max) toast(_t('这道菜最高卖 ') + max + (max < D.getDishMaxPrice(dish) ? _t(' 金币（名声提升后可以更高）') : _t(' 金币（建议价的 1.5 倍）')));
+        if (want > max) toast(_t('这道菜最高卖 ') + max + (max < D.getDishMaxPrice(dish) ? _t(' 金币（名声提升后可以更高）') : _t(' 金币（由食材和星级决定）')));
         saveState(); renderRestaurantMenu();
       };
     });
@@ -5391,7 +5391,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span>🪑 实装餐桌：<b>${lb.tables}</b></span>
         <span>🥣 器皿：<b>${vessels}</b> · 并发 <b>${Math.min(seats, vessels)}</b></span>
       </div>
-      <div class="rep-box" style="font-size:12px;"><span>🚶 客流：空位每秒 <b>${Math.round(D.FOOTFALL.seat(state.rep) * 100)}%</b> 来客</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep)}</b> 人</span></div>`
+      <div class="rep-box" style="font-size:12px;"><span>🚶 客流：每小时约 <b>${Math.round(guestsPerHour())}</b> 位</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep, seats)}</b> 人</span></div>
+      <div class="rep-box" style="font-size:12px;"><span>⭐ 名声再涨，要 <b>${D.FAME.stars(state.rep)}</b> 星以上的菜</span></div>`
       + (waiting ? _t`<div class="rec-desc" style="color:#ffbd6b;">⚠️ 店内有 ${waiting} 位客人在等座位，其他客人的耐心消耗加快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍</div>` : '')
       + (vessels < seats ? `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vessels} 件，同时最多做 ${vessels} 份菜，其他客人要等` + `</div>` : '');
   }
@@ -5474,7 +5475,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pane.querySelectorAll('[data-order-cat]').forEach(b => { b.onclick = () => go({ cat: b.dataset.orderCat }); });
   }
   function renderOrders(pane) {
-    const m = state.market, O = D.ORDER, wanted = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {})));
+    const m = state.market, O = D.ORDER, size = O.size(state.rep), lot = Math.round(O.lot * size), wanted = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {})));
     const ids = Object.keys(D.ITEMS).filter(id => canOrder(id) && (orderView.cat === 'menu' ? wanted.has(id) : D.ITEMS[id].cat === orderView.cat && (state.discoveredItems.includes(id) || wanted.has(id))))
       .sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier);
     const all = orderedAll(), key = (id, n) => { const cost = basketCost([[id, n]]);
@@ -5483,8 +5484,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pane.innerHTML = marketTabs() + `
       <div class="market-clock"><strong>${_t('本小时已订')} · ${all}</strong><span>${_t('恢复原价')} <b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b></span></div>
       <details class="rule-fold order-help" ${rulesOpen ? 'open' : ''}><summary>${_t('订货范围与涨价规则')}</summary>
-        <p>${D.rarityText(_t`见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${O.lot} 份涨价一次，所有材料合计每订 ${O.allLot} 份再一起涨一次。`)}</p>
-        ${hasHiredChef() ? `<p>${_t('厨师只订菜单中打勾的菜所需的材料。快不赚钱时停订，客人常因等太久离开时少订。')}</p>` : ''}
+        <p>${D.rarityText(_t`见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${lot} 份涨价一次，所有材料合计每订 ${Math.round(O.allLot * size)} 份再一起涨一次。名声越高，能便宜订的份数越多。`)}</p>
+        ${hasHiredChef() ? `<p>${_t('厨师只订菜单中打勾的菜所需的材料。订价高过菜价就停订，客人等不及离开、食材白费时，更早停订。')}</p>` : ''}
       </details>`
       + (hasHiredChef() ? `<div class="order-auto">
           <button class="auto-buy" id="btnChefOrder" role="checkbox" aria-checked="${chefOrders()}"><i aria-hidden="true"></i><span>${_t('缺料时厨师自动订货')}</span></button>
@@ -5492,8 +5493,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>` + skipNote() : '')
       + `<div class="card-list">${ids.map(id => { const def = D.ITEMS[id], ti = D.TIERS[def.tier], n = orderedOf(id);
         return `<div class="card-row"><div class="rec-ico">${itemIco(def)}</div><div class="rec-info"><div class="rec-title" >${D.rarity(ti.id)} ${def.name}</div>
-          <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n, all))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
-          <div class="order-keys">${key(id, 1)}${key(id, O.lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`;
+          <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n, all, size))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
+          <div class="order-keys">${key(id, 1)}${key(id, lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`;
     if ($('btnChefOrder')) $('btnChefOrder').onclick = () => { m.chefOrder = !chefOrders(); saveState(); renderMaterialMarket(); };
     pane.querySelectorAll('[data-order-id]').forEach(b => {
       b.onclick = () => {
@@ -7600,20 +7601,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           ${cloud?.user ? `<button class="pill-btn danger" id="btnGoogleSignOut">${_t('🚪 退出登录')}</button>` : ''}
         </div>
       </div>
-      <div class="account-card" id="backupCard">
-        <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('🗂 存档备份')}</div>
-        <div style="font-size:12px;color:var(--muted);">${_t('进度被换掉之前，会自动在这台设备留一份备份。导出的文件可以自己保管。')}</div>
-        ${backups().map(b => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;">
-          <span style="flex:1;min-width:150px;line-height:1.5;"><b>${backupName(b)}</b><br>${new Date(b.at).toLocaleString()}${b.why === 'broken' ? '' : ` · <i class="coin"></i>${D.money(b.gold)} · <i class="coin rep"></i>${Number(b.rep) || 0} · Lv.${Number(b.lv) || 1}`}</span>
-          ${b.why === 'broken' ? '' : `<button class="pill-btn ok" data-backup="${b.id}">${_t('恢复')}</button>`}
-          <button class="pill-btn" data-backup-file="${b.id}">${_t('导出')}</button>
-        </div>`).join('')}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="pill-btn amber" id="btnExportSave">${_t('💾 导出现在的进度')}</button>
-          <button class="pill-btn" id="btnImportSave">${_t('📂 导入存档恢复')}</button>
-          <button class="pill-btn" id="btnPasteSave">${_t('📋 粘贴进度')}</button>
-        </div>
-      </div>
       <div class="account-card gm-only">
         <div class="platform-badge ok">${_t('🟢 本地存档与显示设置')}</div>
         <div class="uid-row">
@@ -7639,10 +7626,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <button class="pill-btn ok" id="btnUseCloudSave">${_t('☁️ 用账户里的进度')}</button>
           <button class="pill-btn amber" id="btnKeepLocalSave">${_t('📱 用这台设备的进度')}</button>
         </div>
-        <div style="font-size:12px;color:var(--muted);">${_t('没选的那份会留在下面的「存档备份」，随时可以换回来。选好之前，进度只存在这台设备。')}</div>
+        <div style="font-size:12px;color:var(--muted);">${_t('没选的那份会被换掉。选好之前，进度只存在这台设备。')}</div>
       `;
-      $('btnUseCloudSave').onclick = () => applyCloudState(pendingCloudConflict, true);
+      const sure = () => confirm(_t('确定吗？没选的那份进度会被换掉，不能换回来。'));
+      $('btnUseCloudSave').onclick = () => { if (sure()) applyCloudState(pendingCloudConflict, true); };
       $('btnKeepLocalSave').onclick = async () => {
+        if (!sure()) return;
         const other = pendingCloudConflict, sum = other.summary || {};
         if (!keepBackup('choice', 'cloud', copyOf(other.state, { gold: sum.gold, rep: sum.rep, lv: sum.exploreLv })) && !confirm(NO_ROOM())) return;
         try {
@@ -7709,36 +7698,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       saveLocalAccount(); markPlayed(); saveState();
       toast(_t('已更新店长昵称：') + val);
     };
-    $('btnExportSave').onclick = () => saveFile({ version: 6.1, account: localAccount, state, map: adventure.dump() });
-    body.querySelectorAll('[data-backup]').forEach(b => { b.onclick = () => restoreBackup(b.dataset.backup); });
-    body.querySelectorAll('[data-backup-file]').forEach(b => {
-      b.onclick = () => { const one = backups().find(x => x.id === b.dataset.backupFile); if (one) saveFile(one.why === 'broken' ? one.data : { version: 6.1, state: JSON.parse(one.data) }); };
-    });
-    $('btnImportSave').onclick = () => $('importSaveInput').click();
-    $('btnPasteSave').onclick = pasteSave;
   }
 
-  // On iPhone the installed app cannot download a file, so the share sheet offers "Save to Files".
-  async function saveFile(content) {
-    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2), name = `badlands-bistro-save-${new Date().toISOString().slice(0, 10)}.json`;
-    if (isIOS && navigator.canShare) {
-      const file = new File([text], name, { type: 'application/json' });
-      if (navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); toast(_t('已导出存档')); return; } catch (err) { if (err?.name === 'AbortError') return; }
-      }
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-    toast(_t('已导出存档'));
-  }
-  const NO_ROOM = () => _t('这台设备的空间不够，无法先留备份。仍要继续吗？被换掉的进度会找不回来。');
-  const backupName = b => ({
-    cloud: _t('没选的账户进度'), device: _t('没选的这台设备进度'), newer: _t('更新成其他设备的进度之前'), idle: _t('另一台设备挂机时的进度'), import: _t('导入文件之前'),
-    restore: _t('恢复备份之前'), reset: _t('重置之前'), broken: _t('读不出来的存档')
-  })[b.why] || _t('存档备份');
+  // The copies kept on this device (keepBackup) have no page of their own: progress belongs to the account.
+  const NO_ROOM = () => _t('这台设备的空间不够。继续的话，被换掉的进度会找不回来。仍要继续吗？');
   const fullState = () => ({ ...state, map: adventure.dump() });
   // Before the player replaces what is here. False when they decide to stop.
   const backupHere = why => keepBackup('choice', why, copyOf(fullState())) || confirm(NO_ROOM());
@@ -7751,17 +7714,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     adventure.leave(map);
     setTimeout(() => location.reload(), 450);
   }
-  function restoreBackup(id) {
-    const one = backups().find(b => b.id === id);
-    if (!one || !confirm(_t('恢复这份备份？现在的进度会先留一份备份。'))) return;
-    try {
-      const full = JSON.parse(one.data);
-      if (!backupHere('restore')) return;
-      switchSave({ ...full, seenAt: Date.now() }, { played: true });    // an old copy earns nothing for its age
-      toast(_t('已恢复备份，正在刷新界面…'));
-    } catch { toast(_t('恢复备份失败')); }
-  }
-
   let pendingCloudConflict = null;
   const DEVICES = ['iPhone / iPad', 'Android', 'Windows', 'Mac'];
   const thisDevice = isIOS ? DEVICES[0] : isAndroid ? DEVICES[1] : /Windows/.test(ua) ? DEVICES[2] : /Mac/.test(ua) ? DEVICES[3] : '';
@@ -7930,49 +7882,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       renderAccountModal();
     };
   });
-  // A save as text: an exported file, or what the install page in the browser copied (install.js).
+  // A save as text: what the install page in the browser copied (install.js). Only for a game that has not begun.
   function importSave(text) {
     try {
       const parsed = JSON.parse(text || '{}');
       const nextState = parsed.state || parsed;
       if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
       const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
-      const fresh = notStarted();                         // nothing here yet that could be lost
-      if (!fresh && (!confirm(_t('用这份存档换掉现在的进度？现在的进度会先留一份备份。')) || !backupHere('import'))) return;
-      if (fresh && typeof parsed.account?.nickname === 'string' && parsed.account.nickname) { localAccount.nickname = parsed.account.nickname.slice(0, 20); saveLocalAccount(); }
+      if (!notStarted()) return;
+      if (typeof parsed.account?.nickname === 'string' && parsed.account.nickname) { localAccount.nickname = parsed.account.nickname.slice(0, 20); saveLocalAccount(); }
       markPlayed();
       state = ready; rescueFrontItems(state); restoreExploration(); setTimeout(reportPlacement, 1500);
       adventure.restore(map); setMainMode('rest');
       state.seenAt = Date.now();                          // an old file earns nothing for its age
       saveState(); updateHUD(); renderBag(); drawWindow();
       updateCoverAccountUI();
-      toast(_t('已成功导入存档！'));
+      toast(_t('已带入旧进度！'));
       renderAccountModal();
     } catch {
-      toast(_t('存档文件格式无效'));
+      toast(_t('这份进度读不出来'));
     }
   }
-  $('importSaveInput').onchange = e => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => importSave(String(reader.result || ''));
-    reader.readAsText(file);
-    e.target.value = '';
-  };
   // The installed app on an iPhone cannot read what Safari keeps, so progress from there comes over the clipboard.
   async function pasteSave() {
     let text = '';
     try { text = await navigator.clipboard.readText(); } catch {}
-    if (/^\s*\{[^]*"boxes"/.test(text)) { importSave(text); return true; }
-    toast(_t('没有读到进度。请先回浏览器打开游戏网址，点「复制进度」，再回来粘贴。'));
-    return false;
+    if (/^\s*\{[^]*"boxes"/.test(text)) { return importSave(text); }
+    toast(_t('没有读到进度。请先回浏览器打开游戏网址，点「复制进度」，再回来点这里。'));
   }
-  if ($('btnCoverMove')) $('btnCoverMove').onclick = async () => {
-    if (await pasteSave()) return;
-    openAccountModal('account');                          // a saved file can be picked there instead
-    $('backupCard')?.scrollIntoView?.({ block: 'center' });
-  };
+  if ($('btnCoverMove')) $('btnCoverMove').onclick = pasteSave;
 
   let stopCoverAnim = P && P.drawCoverArt ? P.drawCoverArt($('coverCanvas')) : null;
   let restRenderer = null;
@@ -8033,6 +7971,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         bossSprite: state.bossSprite != null ? state.bossSprite : 8,
         furnitureMap: furnMap,
         seats: state.seats,
+        dishOf: x => state.dishes.find(d => x.dishId ? d.id === x.dishId : d.name === x.dishName),
         dirtyTables: state.dirtyTables,
         queue: state.queue,
         guests: state.guests,

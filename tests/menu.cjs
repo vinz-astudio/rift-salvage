@@ -26,7 +26,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
 const { state, tick, D, normalizeExplore, renderRestaurantMenu } = c.game;
 state.upgrades.thrift = 0;   // these checks count every ingredient
 // Guest arrival depends on reputation (checked at the end). The older checks below want a guest at every free seat at once.
-const footfall = D.FOOTFALL.seat, rival = D.FOOTFALL.rival; D.FOOTFALL.seat = () => 1; D.FOOTFALL.rival = 0;
+const footfall = D.FOOTFALL.perHour, rival = D.FOOTFALL.rival; D.FOOTFALL.perHour = () => 3600; D.FOOTFALL.rival = 0;
 // Guests walk to a table first. Tick until the first of them sits.
 const untilSeated = () => { for (let i = 0; i < 20 && !state.seats.some(Boolean); i++) tick(); return state.seats.find(Boolean); };
 state.dishes = [{ id: 1, name: 'test', reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }];
@@ -52,11 +52,18 @@ assert(html.includes('class="price-strip"') && html.includes('class="rule-fold m
 get('restMenuPane').querySelectorAll = () => [];
 console.log('Menu price field survives restaurant ticks');
 
-// Price cap: 1.5 times the suggested price, on input and in older saves.
+// Price cap: what the food and the stars are worth, on input and in older saves.
 const dish = state.dishes[0], ur = { id: 'ur', isUR: true, name: 'ur', reqLevel: 1, edibleStars: 5, darkStars: 0, steps: 5, materials: { rotten_beef: 1 } };
 const max = D.getDishMaxPrice(dish);
-assert.equal(max, Math.floor(D.calcSuggestedPrice(1, undefined, false, dish.materials) * 1.5));
-assert(D.getDishMaxPrice(ur) > D.getDishMaxPrice({ ...ur, isUR: false }));
+assert.equal(max, D.calcSuggestedPrice(1, undefined, false, dish.materials));
+{ // Food that costs 100 sells for 110 with one star, 120 with three and 130 with five. Fine food cooked badly sells at a loss.
+  const grey = { rotten_beef: 20 }, gold = { [Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 4)]: 1 }, share = (stars, m) => Math.round(D.calcSuggestedPrice(stars, 1, false, m) / D.dishWorth(m) * 100);
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => share(n, grey)), [110, 115, 120, 125, 130]); assert(share(0, grey) < 100);
+  assert.deepEqual([0, 1, 3, 5].map(n => share(n, gold)), [50, 90, 120, 130]);
+  // The traders are fair, an order costs more, and more again with every lot. A bigger diner gets bigger lots.
+  for (const id of ['rotten_beef', 'mutant_wagyu']) for (let lv = 1; lv <= 5; lv++) assert(D.getMerchantSellPrice(id, lv) <= D.orderPrice(id, 0));
+  assert(D.orderPrice('mutant_wagyu', 0) > D.dishWorth({ mutant_wagyu: 1 }) * 1.1, 'a one-star dish of ordered food loses money'); assert(D.orderCost('mutant_wagyu', 0, 300) > D.orderCost('mutant_wagyu', 0, 300, 0, 5));
+}
 const field = { dataset: { priceDish: '1' } };
 get('restMenuPane').querySelectorAll = sel => sel === '[data-price-dish]' ? [field] : [];
 state.rep = 9999;
@@ -67,7 +74,7 @@ for (const [typed, saved] of [[max + 500, max], [max, max], [7, 7], ['', 1]]) {
 }
 assert(html.includes('设为最高<b>' + D.money(max) + '</b>'));
 // Low reputation lowers the limit. The price the owner set is kept and comes back with the reputation.
-const button = { dataset: { priceTop: '1' } }, rich = { ...dish, edibleStars: 5, steps: 5 };
+const button = { dataset: { priceTop: '1' } }, rich = { ...dish, edibleStars: 5, steps: 5, materials: { rotten_beef: 9 } };
 get('restMenuPane').querySelectorAll = sel => sel === '[data-price-dish]' ? [field] : sel === '[data-price-top]' ? [button] : [];
 state.dishes = [rich]; state.menu[1].price = 1; renderRestaurantMenu();
 button.onclick(); const full = D.getDishMaxPrice(rich);
@@ -163,7 +170,7 @@ state.dishes = [{ ...dish, materials: { rotten_beef: 1, [rareId]: 1 } }]; state.
 state.vault = { cracked_bowl: 4 };
 const told = new Set();   // the log keeps four lines only, guests may push this one out
 for (let i = 0; i < 200; i++) { tick(); state.events.forEach(e => told.add(e)); assert(state.seats.every(x => !x?.dishName)); }
-assert.equal(state.vault.rotten_beef, 1); assert.equal(state.vault[rareId] || 0, 0);
+assert.equal(state.vault.rotten_beef, 5, 'five portions, before anything runs out'); assert.equal(state.vault[rareId] || 0, 0);
 assert([...told].some(e => e.includes('缺少' + D.ITEMS[rareId].name)));
 console.log('Ingredient accounting passed');
 // One step takes 5 seconds, longer dishes more. Only a better chef or stove shortens it, down to 1 second.
@@ -223,13 +230,13 @@ for (const key of ['gatherSpeed', 'gatherQty']) assert(D.UPGRADES[key].mult >= 2
   assert.equal(normalizeExplore(JSON.parse(JSON.stringify(once))).furnitureInv.f_gas_range,0);
   Object.assign(state,{layout:[{id:'f_scrap_table',x:0,y:1},{id:'f_barrel_stove',x:2,y:1}],
     dishes:[{...dish,steps:1,methods:['precision_bake']}],menu:{1:{active:true,price:5}},
-    vault:{rotten_beef:3,cracked_bowl:2}, guests:[],seats:Array(8).fill(null)});
+    vault:{rotten_beef:3,cracked_bowl:2}, guests:[],seats:Array(8).fill(null),autoGatherSec:-1e9}); state.upgrades.thrift=0;
   for(let i=0;i<15;i++) tick();
   renderRestaurantMenu();
   assert(html.includes('暂停接单') && html.includes('微型聚变炉灶'));
   assert(!state.seats.some(Boolean));assert.equal(state.vault.rotten_beef,3);
   state.layout.push({id:'f_reactor_oven',x:3,y:1});
-  const order=untilSeated();order.wish=null;
+  state.autoGatherSec=-1e9;const order=untilSeated();order.wish=null;
   for(let i=0;i<12 && order.phase!=='cooking';i++)tick();
   assert.equal(order.phase,'cooking');assert.equal(state.vault.rotten_beef,2);
   state.layout.pop();c.game.refitOrders();tick();
@@ -243,7 +250,7 @@ for (const key of ['gatherSpeed', 'gatherQty']) assert(D.UPGRADES[key].mult >= 2
 // Lv.8, three pan steps: the chef promises five seconds, gas cuts work to three.
 function timedOrder(decor = 0) {
   Object.assign(state, { queue:[],checkoutQueue:[],dirtyTables:[],layout:[{id:'f_scrap_table',x:0,y:0},{id:'f_gas_range',x:2,y:0}],
-    guests:[],seats:Array(8).fill(null),vault:{rotten_beef:1,cracked_bowl:2},returnTrip:0,rep:60,
+    guests:[],seats:Array(8).fill(null),vault:{rotten_beef:1,cracked_bowl:2},returnTrip:0,rep:60,autoGatherSec:-1e9,
     dishes:[{...dish,steps:3,methods:Array(3).fill('pan_sear')}],menu:{1:{active:true,price:10}} });
   Object.assign(state.upgrades,{chef:8,decor});
   const s=untilSeated();s.wish=null;s.thinkDuration=0;
@@ -277,10 +284,10 @@ function timedOrder(decor = 0) {
   state.returnTrip=3;
   for(let i=0;i<8;i++) tick();
   assert(!state.seats.includes(s),'late order must expire');
-  assert.equal(state.rep,59);
+  assert.equal(state.rep,58,'one for the long wait, one for leaving angry');
   assert.equal(state.vault.rotten_beef,0);
-  assert(state.events.some(x=>x.includes('名声 -1')));
-  tick();assert.equal(state.rep,59,'charge only once');
+  assert(state.events.some(x=>x.includes('名声 -2')));
+  tick();assert.equal(state.rep,58,'charge only once');
 }
 console.log('Chef-only patience, queue, walking, decor, deadline and delivery passed');
 {
@@ -302,27 +309,30 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   tick();tick();tick();
   assert(!state.seats.includes(s),'deadline expires before handoff');
 }
+{ // A guest who leaves before anything reached the stove wastes nothing.
+  const s=timedOrder(); assert.equal(state.vault.rotten_beef,0); s.elapsed=0; s.patienceLeft=1; state.returnTrip=9;
+  tick(); assert(!state.seats.includes(s)); assert.equal(state.vault.rotten_beef,1,'raw food goes back');
+}
 { // Reputation brings guests: higher reputation fills seats faster and lets a longer queue form outside.
-  D.FOOTFALL.seat = footfall; D.FOOTFALL.rival = rival;
-  assert(D.FOOTFALL.seat(0) < D.FOOTFALL.seat(100) && D.FOOTFALL.seat(200) === 1, 'seat chance grows with reputation');
-  assert(D.FOOTFALL.queue(0) < D.FOOTFALL.queue(200) && D.FOOTFALL.queueMax(0) < D.FOOTFALL.queueMax(300), 'queue grows with reputation');
+  D.FOOTFALL.perHour = footfall; D.FOOTFALL.rival = rival;
+  assert(footfall(20) < footfall(300) && footfall(300) < footfall(3000) && footfall(3000) < footfall(1e5), 'more guests with more reputation');
+  assert(D.FOOTFALL.queueMax(0) < D.FOOTFALL.queueMax(300), 'queue grows with reputation'); assert.equal(D.FOOTFALL.queueMax(1e5, 5), 6, 'nobody joins a line that five tables cannot seat in time');
   const random = vm.runInContext('Math.random', c);
-  vm.runInContext('Math.random = () => .5', c);
+  vm.runInContext('Math.random = () => .2', c);
   const seated = rep => {
     Object.assign(state, { queue: [], checkoutQueue: [], dirtyTables: [], rep, layout: [{ id: 'f_scrap_table', x: 0, y: 0 }, { id: 'f_gas_range', x: 2, y: 0 }],
       guests: [], seats: Array(8).fill(null), vault: { rotten_beef: 5, cracked_bowl: 1 }, dishes: [{ ...dish }], menu: { 1: { active: true, price: 5 } } });
     tick(); return state.guests.length;
   };
   assert.equal(seated(0), 0, 'a little-known diner waits for guests');
-  assert.equal(seated(200), 1, 'a famous diner fills the seat at once');
-  // At checkout bad food costs one reputation, good food that came late changes nothing, a content guest adds some.
+  assert.equal(seated(1e5), 1, 'a famous diner fills the seat at once');
+  // At checkout bad food costs one reputation, a content guest adds some. tests/guests.cjs has the rest.
   const pay = (unhappy, tasteResult) => {
     Object.assign(state, { guests: [], seats: Array(8).fill(null), queue: [], dirtyTables: [], rep: 50, fameLoss: null, vault: {},
       checkoutQueue: [{ uid: 1, custName: 'g', dishName: 'd', price: 10, edibleStars: 1, darkStars: 0, unhappy, tasteResult, patienceMax: 100, patienceLeft: 100, patienceSec: 60, elapsed: 0 }] });
     const gold = state.gold; tick(); return [state.rep - 50, state.gold - gold];
   };
   assert.deepEqual(pay(true, 'broken'), [-1, 10], 'bad food is paid for but costs 1 reputation');
-  assert.deepEqual(pay(true, 'love'), [0, 10], 'late food is paid for and costs nothing');
   assert(pay(false, 'love')[0] > 0, 'content guest adds reputation');
   c.__r = random; vm.runInContext('Math.random = __r', c);
   console.log('Reputation footfall and unhappy-guest penalty passed');
@@ -341,7 +351,7 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
       dishes: [d1, d2], menu: { 1: { active: true, price: 5 }, 2: { active: true, price: 5 } },
       market: { hourIdx: 1000, offers: offers(), autoBudget: 200, autoSpent: 0, autoDue: true, autoFrom: 0, lastAutoLog: '' } }, over);
   };
-  D.FOOTFALL.seat = () => 0;
+  D.FOOTFALL.perHour = () => 1e-9;
   const got = id => state.vault[id] || 0;
   setup(); tick();
   assert.equal(got('rotten_beef'), 5); assert.equal(got('rad_fish'), 9); assert.equal(got('scrap_wire'), 0);

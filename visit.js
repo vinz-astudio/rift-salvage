@@ -212,17 +212,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function arrivals() {
       const F = D.FOOTFALL;
       while (s.queue[0]?.held && vacant().length > s.guests.filter(g => g.held).length) admit(s.queue.shift());
-      let free = vacant().length - s.guests.filter(g => g.phase !== 'escort').length;
-      if (free > 0) {
-        for (; free > 0; free--) if (s.queue.length) admit(s.queue.shift()); else if (Math.random() < F.seat(rep)) admit(newGuest());
-        return;
-      }
-      if (vacant().length && Math.random() < F.seat(rep) * F.rival) admit(newGuest());
-      if (s.queue.length < F.queueMax(rep) && Math.random() < F.queue(rep)) s.queue.push(newGuest());
+      const free = () => vacant().length - s.guests.filter(g => g.phase !== 'escort').length;
+      while (s.queue.length && free() > 0) admit(s.queue.shift());
+      if (Math.random() >= F.perHour(rep) / 3600) return;
+      if (free() > 0 || vacant().length && Math.random() < F.rival) admit(newGuest()); else if (s.queue.length < F.queueMax(rep, tables.length)) s.queue.push(newGuest());
     }
 
     // The diner has been open for a while when we walk in.
     for (let i = 0; i < WARM_SEC; i++) step();
+    if (isOpen && !s.seats.some(Boolean) && !s.guests.length && !s.checkout.length) admit(newGuest());   // a quiet diner still has one guest to look at
     warm = false;
 
     return {
@@ -236,7 +234,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       info: () => ({ open: isOpen, inside: s.seats.filter(Boolean).length + s.guests.length + s.checkout.length, queue: s.queue.length, chefs: chefs.length, waiters: waiters.length }),
       // The part of the live view's scene that changes (see createRestaurantRenderer), and what the view reports back.
       scene: {
-        get seats() { return s.seats; }, get guests() { return s.guests; }, get queue() { return s.queue; }, get dirtyTables() { return s.dirty; }, get checkoutQueue() { return s.checkout; },
+        get seats() { return s.seats; }, dishOf: x => x.dish?.recipe, get guests() { return s.guests; }, get queue() { return s.queue; }, get dirtyTables() { return s.dirty; }, get checkoutQueue() { return s.checkout; },
         get receipts() { return s.receipts.filter(r => r.until > Date.now()); }, popups: s.popups,
         get job() { return bossJob(); }, get station() { return stoveOf(bossJob()); }, get tasks() { return tasks(); },
         get bossDirty() { return Object.keys(cleaners).find(i => cleaners[i] === BOSS); },

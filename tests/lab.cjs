@@ -5,12 +5,12 @@ const c = vm.createContext({ console }); c.window = c;
 for (const f of ['data', 'items-extra', 'recipes-ur']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c);
 const D = c.RIFT_DATA, food = (id, h = 0, more = {}) => ({ ...D.labItem(id), h, ...more }), best = id => food(id, D.ITEMS[id].ediblePeak);
 
-// Points of one item as in v4 to v13.35, copied here so that they cannot drift.
+// Points of one item, copied here so that they cannot drift. Grey food reaches 3 stars at most, cyan 4, better food 5.
 function v4(def, char) {
   const [minC, maxC] = def.edibleRange;
   if (char < minC || char > maxC) return 0;
   const half = Math.max(10, (maxC - minC) / 2), ratio = Math.max(0.25, 1 - Math.abs(char - def.ediblePeak) / (half * 1.4));
-  return Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : 26) * ratio);
+  return Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : def.tier ? 26 : 20) * ratio);
 }
 // Left alone, every item keeps its own hidden range, best char and pollution.
 for (const [id, def] of Object.entries(D.ITEMS)) for (let h = 0; h <= def.charLimit + 40; h += 7) {
@@ -58,9 +58,9 @@ for (const [id, def] of Object.entries(D.ITEMS)) if (!def.isSeasoning) {
 }
 // Edible stars are the mean of all food; seasonings are left out of the mean.
 const mean = (...pot) => D.evaluateDish(pot);
-assert.equal(mean(best('rust_potato'), best('p_rad_cabbage')).edible, 26); assert.equal(mean(best('rust_potato'), food('p_rad_cabbage', 999)).edible, 13);
-assert.equal(mean({ ...best('rust_potato'), n: 3 }, food('p_rad_cabbage', 999)).edible, 19.5); assert.equal(mean(best('rust_potato'), food('z_sesame_paste')).edible, 26);
-assert.equal(mean(best('rust_potato')).edibleStars, 4); assert.equal(mean(best('mutant_wagyu')).edibleStars, 5); assert.equal(mean(best('broken_glass')).edibleStars, 2);
+assert.equal(mean(best('rust_potato'), best('p_rad_cabbage')).edible, 23); assert.equal(mean(best('rust_potato'), food('p_rad_cabbage', 999)).edible, 10);
+assert.equal(mean({ ...best('rust_potato'), n: 3 }, food('p_rad_cabbage', 999)).edible, 15); assert.equal(mean(best('rust_potato'), food('z_sesame_paste')).edible, 20);
+assert.equal(mean(best('rust_potato')).edibleStars, 3); assert(Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 1 && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk').every(id => mean(best(id)).edibleStars <= 4)); assert.equal(mean(best('mutant_wagyu')).edibleStars, 5); assert.equal(mean(best('broken_glass')).edibleStars, 2);
 // Pollution is a plain sum, seasonings too. Only a remover takes some away.
 assert.equal(mean(food('rust_potato'), { ...food('p_rad_cabbage'), n: 2 }, food('z_sesame_paste')).pollution, 14 + 32 + 8);
 assert.equal(mean(food('s_puffer')).pollution, 78); assert.equal(mean(food('s_puffer'), food('z_tea_oil')).pollution, Math.round(78 * .4 + 2)); assert.equal(mean(food('s_puffer'), food('z_tea_oil', 600)).pollution, 80);

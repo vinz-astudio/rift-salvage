@@ -1470,9 +1470,10 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .merchant-title{font-size:16px;font-weight:900;color:var(--amber)}
 .visiting .scene-head > :is(.help-btn,.key-wrap:has(> .help-btn)){display:none}
 .adv-centre[hidden],#btnGoHome[hidden]{display:none !important}
-.help-sheet{max-width:430px}
+/* One height for every page: the keys below stay in place, and the picture has its room before it is loaded. */
+.help-sheet{max-width:430px;height:calc(84 * var(--dvh))} .help-sheet .merchant-scroll{flex:1;min-height:0;max-height:none}
 .help-title{font-size:16px;font-weight:900;color:var(--amber)}
-.help-shot{display:block;width:100%;max-height:calc(36 * var(--dvh));object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16}
+.help-shot{display:block;width:100%;height:calc(36 * var(--dvh));object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16}
 .help-lines{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.55;color:var(--text)}
 .help-lines li{margin-bottom:6px}
 .help-first{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#ffd98a22;border:1px solid #ffd98a66;font-size:15px;line-height:1.5;color:var(--text)}
@@ -2522,6 +2523,7 @@ span.rarity {
 #socialBody:has(#friendIdInput) .social-sub { display:flex; gap:9px; align-items:center; color:#ffcf8a; font-size:15px; margin-top:8px; }
 #socialBody:has(#friendIdInput) .social-sub::after { content:""; height:1px; flex:1; background:#604b43; }
 #socialBody .friend-card { background:#352d35; padding:12px; flex-wrap:wrap; overflow-wrap:anywhere; }
+#socialBody .dish-card { flex-wrap:nowrap; padding:8px 12px 8px 8px; } .dish-card canvas { flex:none; width:76px; height:76px; border-radius:10px; background:radial-gradient(circle at 50% 40%, #fff7e5, #f2c97f); } .dish-card > div { flex:1; min-width:0; }
 #socialBody .friend-card .friend-keys { margin-left:auto; }
 #socialBody:has(#friendIdInput) .social-empty { border:1px dashed #73584b; border-radius:13px; padding:20px 16px; line-height:1.6; font-size:14px; }
 #socialBody:has(#friendIdInput) .social-empty::before { margin:0 auto 9px; background-position:50% 0; width:54px; height:54px; }

@@ -10,7 +10,7 @@ function boot(save) {
   vm.runInContext('Date.now = () => wall()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, importSave };})();');
     if (f === 'feedback') s += ';window.BistroAudio.cue = () => heard();';
     c.heard = () => { sounds++; };
     vm.runInContext(s, c, { filename: f + '.js' });
@@ -50,8 +50,8 @@ assert(/state\.seenAt = Date\.now\(\);\s+\/\/ an old file/.test(fs.readFileSync(
 const ups = u => boot({ ...base, seenAt: now, upgrades: u }).state.upgrades;
 assert.equal(ups({ chef: 3, seats: 4 }).thrift, 4); assert.equal(ups({ chef: 3, seats: 4 }).seats, undefined); assert.equal(ups({ chef: 3, seats: 4 }).chef, 3);
 assert.equal(ups({ seats: 6 }).thrift, 6); assert.equal(ups({}).thrift, 1); assert.equal(ups({ seats: 2, thrift: 5 }).thrift, 5);
-// An exported file from before the change is converted at once too, not only after a reload.
-const guest = boot(); guest.get('importSaveInput').onchange({ target: { files: [JSON.stringify({ state: { ...base, boxes: [[]], upgrades: { chef: 3, seats: 4 } } })] } });
+// Progress brought over from before the change is converted at once too, not only after a reload.
+const guest = boot(); guest.importSave(JSON.stringify({ state: { ...base, boxes: [[]], upgrades: { chef: 3, seats: 4 } } }));
 assert.equal(guest.state.upgrades.thrift, 4); assert.equal(guest.state.upgrades.chef, 3); assert.equal(guest.state.upgrades.seats, undefined);
 // Quick items of saves up to v13.50 are bought back once, with a letter; readied ones count too.
 { const adv = { seed: 3, combatInv: { medkit: 2, stim: 1, emp_trap: 'x', smoke_warp: 1 }, primed: { emp_trap: true } }, plain = boot({ ...base, seenAt: now, adv: { seed: 3 } }).state, paid = boot({ ...base, seenAt: now, adv }).state;

@@ -96,10 +96,12 @@
   // Static page text and anything rendered from saved data.
   const ATTRS = ['placeholder', 'title', 'aria-label'];
   const keep = el => el && el.closest && el.closest('[translate="no"],script,style,textarea,input');
+  // Written only when it changes: a name that stays partly Chinese would wake the watcher below for ever.
+  function fixAttr(el, a) { const v = el.getAttribute(a), t = v && HAN.test(v) ? any(v) : v; if (t !== v) el.setAttribute(a, t); }
   function fixNode(n) {
     if (n.nodeType === 3) { if (HAN.test(n.data) && !keep(n.parentElement)) { const t = any(n.data); if (t !== n.data) n.data = t; } return; }
     if (n.nodeType !== 1 || keep(n)) return;
-    for (const a of ATTRS) { const v = n.getAttribute(a); if (v && HAN.test(v)) n.setAttribute(a, any(v)); }
+    for (const a of ATTRS) fixAttr(n, a);
     for (const c of n.childNodes) fixNode(c);
   }
 
@@ -129,7 +131,7 @@
     for (const m of list) {
       if (m.type === 'childList') m.addedNodes.forEach(fixNode);
       else if (m.type === 'characterData') fixNode(m.target);
-      else if (m.type === 'attributes' && !keep(m.target)) { const v = m.target.getAttribute(m.attributeName); if (v && HAN.test(v)) m.target.setAttribute(m.attributeName, any(v)); }
+      else if (m.type === 'attributes' && !keep(m.target)) fixAttr(m.target, m.attributeName);
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   // The diner canvas draws dish names that saves keep as text.

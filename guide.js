@@ -505,8 +505,10 @@
   document.addEventListener('click', () => setTimeout(tick, 0));
 
   // For the tutorial tab in Settings: a key to go on with the first steps, while any are left.
-  function resume() { const g = S().guide; if (g.done) return; delete g.off; G.save(); tick(); }
+  // A diner from before the main quest existed was marked as done and never saw it. It can still be played there: what was done already counts at once.
+  const missed = () => !!S().guide.done && S().guide.at.every(x => !x);
+  function resume() { const g = S().guide; if (missed()) delete g.done; if (g.done) return; delete g.off; G.save(); tick(); }
   // The way in from the daily page, while the quest runs.
-  const row = () => S().guide.done ? '' : `<button class="quest-row" id="questRow"><span><b>${_t('主线任务')}</b><small>${step() ? `${CHAPTERS[here()]} · ${step().title}` : _t('别处还有任务')}</small></span><i>${total()}/${STEPS.length} ›</i></button>`;
-  window.RIFT_GUIDE = { gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get off() { return !!S().guide.off; }, _test: { STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
+  const row = () => S().guide.done && !missed() ? '' : `<button class="quest-row" id="questRow"><span><b>${_t('主线任务')}</b><small>${missed() ? _t('老店也能补做，做过的马上领奖') : step() ? `${CHAPTERS[here()]} · ${step().title}` : _t('别处还有任务')}</small></span><i>${total()}/${STEPS.length} ›</i></button>`;
+  window.RIFT_GUIDE = { gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

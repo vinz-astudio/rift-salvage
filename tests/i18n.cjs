@@ -114,3 +114,11 @@ assert.deepEqual(chinese.map(([id, v]) => id + ': ' + v.match(/.{0,30}[\u3400-\u
 assert.deepEqual([...ctx.RIFT_I18N.miss].slice(0, 15), [], 'lookups without English');
 if (errors.length) console.log('panels that need a real page (not checked here):', errors.join(' | '));
 console.log(`English game: ${written.length} texts from ${g.run.length} panels, no Chinese`);
+{ // A name that cannot be translated is written once at most: writing it again would wake the page's own watcher without end.
+  const fs = require('node:fs'), vm = require('node:vm'); let watch, writes = 0;
+  const el = { nodeType: 1, childNodes: [], closest: () => null, v: '龘龘龘', getAttribute(a) { return a === 'title' ? this.v : null; }, setAttribute(a, v) { writes++; this.v = v; } };
+  const g = { localStorage: { getItem: () => 'en', setItem() {} }, navigator: { language: 'en' }, document: { title: '', documentElement: {}, body: el, querySelector: () => null }, MutationObserver: class { constructor(f) { watch = f; } observe() {} } }; g.window = g.globalThis = g;
+  const c = vm.createContext(g); for (const f of ['lang-en.js', 'i18n.js']) vm.runInContext(fs.readFileSync(f, 'utf8'), c);
+  for (let i = 0; i < 5; i++) watch([{ type: 'attributes', target: el, attributeName: 'title' }]);
+  require('node:assert/strict').equal(writes, 0);
+}
