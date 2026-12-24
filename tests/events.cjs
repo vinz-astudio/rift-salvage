@@ -32,12 +32,13 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   const plain = A.battle(1000, [], {}, {}), glass = E.setUp({ ...E.eventOf(E.FIRST), rule: E.RULES.find(r => r.id === 'glass') }).battle; plain.hurt(100); const was = glass.hp; glass.hurt(100); assert.equal(was - glass.hp, 160);
 
   // Closed before the last floor.
+  get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('再扩建') && !page().includes('eventGo') && !page().includes('data-eclaim'), 'a look at the event, without keys'); assert(!s.honors?.event?.week, 'nothing is counted while closed');
   assert.equal(E.waiting(s).length, 0); s.floor = G.D.FLOORS.length - 1; G.save(); assert(H.isOpen(s));
 
   // Three tries a day, counted from the start. Practice is free and never counts.
   get('socialTabs').dataset.page = 'event'; T.play(false); fight.done(true, 30, 1); assert.equal(E.record(s).best, 0); assert.equal(E.left(s), 3);
-  T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss && fight.spec.battle); fight.done(false, 50, .4); assert.equal(E.record(s).best, 0); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('40%'));
-  T.play(true); fight.done(true, 86.04, 1); assert.equal(E.record(s).best, 86); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]');
+  T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss && fight.spec.battle); fight.done(false, 50, .4); assert.equal(E.record(s).best, 0); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('40%')); assert.equal(page().match(/class="event-goal /g).length, 3); assert.equal(E.met(s).length, 0);
+  T.play(true); fight.done(true, 86.04, 1); assert.equal(E.record(s).best, 86); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]'); assert.equal(E.met(s).join(), 'rave1,rave2');
   T.play(true); fight.done(true, 99, 1); assert.equal(E.record(s).best, 86); assert.equal(E.left(s), 0); fight = null; T.play(true); assert.equal(fight, null); now += 86400000; assert.equal(E.left(s), 3);
   assert(c.window.__RIFT_TEST__.todoList().some(x => x[0] === '[data-eclaim="rave2"]' && x[1] === '#raidEvent' && x[2] === `[data-raid="${E.raidOf()}"]`));
 

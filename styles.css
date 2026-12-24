@@ -1533,12 +1533,16 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 #raidPick button { position:relative; }
 #raidPick em { position:absolute; top:-7px; left:50%; transform:translateX(-50%); padding:1px 8px; border:2px solid #fff3d8; border-radius:99px; background:#8b3fd6; color:#fff; font-size:11px; font-style:normal; font-weight:900; line-height:1.25; white-space:nowrap; }
 #missions .raid.has-event { border-color:#c58bff; box-shadow:0 0 0 2px #8b3fd6,0 0 16px #a45cff99,inset 0 -6px #260e1e44; }
-#raidEvent { align-self:stretch; display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 12px; border:2px solid #e3c4ff; border-radius:12px; background:linear-gradient(100deg,#6a2bb0,#a04be0); color:#fff; text-align:left; }
+#raidEvent { position:relative; align-self:stretch; display:flex; align-items:stretch; padding:0; border:2px solid #4a2c22; border-radius:12px; background:#fff3d8; color:#4a2620; text-align:left; box-shadow:0 3px #1a0f2a66; }
 #raidEvent[hidden] { display:none; }
-.key-wrap:has(> #raidEvent:not([hidden])) { display:grid; align-self:stretch; }
-#raidEvent b { flex:none; font-size:15px !important; line-height:1.2; }
-#raidEvent span { flex:1; min-width:0; max-width:none !important; font-size:13px; font-weight:700; line-height:1.2; text-align:right; }
-#raidEvent::after { content:'›'; flex:none; font-size:20px; font-weight:900; line-height:1; }
+.key-wrap:has(> #raidEvent:not([hidden])) { display:grid; align-self:stretch; margin-bottom:4px; }
+#missions #raidEvent span { max-width:none; }
+#missions #raidEvent .ticket-text { flex:1; min-width:0; display:grid; align-content:center; gap:1px; padding:7px 10px 8px 12px; border-radius:9px 0 0 9px; background:linear-gradient(100deg,#6a2bb0,#a04be0); color:#fff; }
+#raidEvent .ticket-text small { font-size:12px; line-height:1.3; font-weight:700; color:#f3e2ff; }
+#raidEvent .ticket-text b { font-size:20px; line-height:1.2; color:#fff; }
+#missions #raidEvent .ticket-side { flex:none; display:grid; align-content:center; justify-items:center; gap:4px; padding:6px 12px; border-left:3px dashed #8b3fd6; }
+#raidEvent .ticket-medals { display:flex; gap:3px; } #raidEvent .ticket-medals i { flex:none; width:22px; line-height:0; opacity:.35; filter:grayscale(1); } #raidEvent .ticket-medals i.met { opacity:1; filter:none; }
+#raidEvent .ticket-side > em { padding:2px 14px; border-radius:99px; background:#6a2bb0; color:#fff; font-size:13px; font-style:normal; font-weight:900; line-height:1.4; }
 #raidPick button[aria-pressed="true"] { background:#ffd477; border-color:#ea964e; }
 #missions .expedition {
   background:radial-gradient(circle at 82% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#173939,#346766);
@@ -2049,7 +2053,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   #btnMail { min-width:32px; --icon:25px; }
   #btnAccount { min-width:32px; }
   .me-box { --me:44px; }
-  #missions #raidEvent { gap:5px; padding-inline:9px; } #missions #raidEvent b { font-size:13px !important; } #missions #raidEvent span { font-size:12px; }
+  #missions #raidEvent .ticket-side { padding-inline:8px; } #missions #raidEvent .ticket-text { padding-inline:9px 6px; } #raidEvent .ticket-text b { font-size:18px; } #raidEvent .ticket-text small { font-size:11.5px; letter-spacing:-.2px; } #raidEvent .ticket-medals { gap:1px; } #raidEvent .ticket-medals i { width:17px; } #raidEvent .ticket-medals .medal { --s:17px !important; }
+  .event-goals .event-goal { padding-inline:2px; } .event-goal b { font-size:13px; }
   .social-btn { padding-inline:6px 8px; font-size:13px; }
   .top-bar .top-chip.top-chip { gap:1px; padding:2px 0; font-size:11.5px; --icon:16px; }
 }
@@ -2092,17 +2097,45 @@ button.rank{cursor:pointer}
 /* Weekly event (events.js) */
 .veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){transition:opacity .12s}
 .veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){opacity:0}
-.event-card{flex:none;border-color:#c38450}
-.event-head{display:flex;gap:12px;align-items:center;text-align:left}
-.event-head i{flex:none;line-height:0}
-.event-head i .game-sprite{--icon:84px}
-.event-head > div{min-width:0}
-.event-head b{display:block;font-size:18px;color:#ffe7b8}
-.event-card small{font-size:12px;color:var(--muted);line-height:1.4}
-.event-head p{margin:5px 0 0;font-size:13px;line-height:1.45}
-.event-card .skill-row{justify-content:flex-start;flex-wrap:wrap}
-.event-card > .pill-btn{min-height:46px}
-.event-last{color:#ffe7b8;font-size:13px}
+.event-card{--ring:#ad5228;--sun:#ffce64;position:relative;isolation:isolate;overflow:hidden;flex:none;display:grid;gap:8px;padding:12px;border:3px solid #c58bff;border-radius:18px;background:radial-gradient(circle at 80% 42%,var(--sun) 0 62px,var(--ring) 63px 104px,transparent 105px),linear-gradient(115deg,#2c1552,#6a2bb0);color:#fff;text-align:left}
+.event-card[data-boss="boss2"]{--ring:#2b727b;--sun:#b9f5e6}
+.event-card[data-boss="boss3"]{--ring:#8546ab;--sun:#f0c6ff}
+.event-art{position:absolute;z-index:-1;top:36px;right:calc(20% - 66px);line-height:0}
+.event-art .game-sprite{--icon:132px}
+.event-art .advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
+html[lang="en"] .event-name b{font-size:min(28px,calc(7 * var(--vw)))}
+.event-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#f3e2ff}
+.event-time{flex:none;padding:2px 9px;border-radius:99px;background:#1c0f33;color:#ffe58a}
+.event-name{max-width:58%}
+.event-name b{display:block;font-size:min(32px,calc(8.2 * var(--vw)));line-height:1.1;font-weight:900;text-shadow:0 3px #1c0f33}
+.event-name span{display:block;margin-top:4px;font-size:15px;font-weight:800;color:#ffe7b8}
+.event-card p{max-width:58%;min-height:58px;margin:0;font-size:14px;line-height:1.4}
+.event-keys{display:grid;grid-template-columns:1.5fr 1fr;gap:8px}
+.event-keys > div{display:grid}
+.event-keys button{display:grid;align-content:center;justify-items:center;min-height:54px;padding:5px 6px;border:3px solid #412c28;border-radius:14px;background:#fff3d8;color:#4a2620;box-shadow:inset 0 -4px #0002;font:inherit;cursor:pointer}
+.event-keys #eventGo{background:#ffc95e}
+.event-keys #eventGo:disabled{background:#b9a9c4;cursor:default}
+.event-keys b{font-size:17px;line-height:1.2;font-weight:900}
+.event-keys small{font-size:12px;line-height:1.25;font-weight:700}
+.event-lock{padding:12px;border-radius:14px;background:#1c0f33;color:#ffe58a;text-align:center;font-size:15px;font-weight:900}
+.event-last{flex:none;padding:9px 12px;border-left:4px solid #c58bff;border-radius:6px;background:#8b3fd633;color:#ffe7b8;font-size:13px;line-height:1.4}
+.event-sub{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.event-goals{position:relative;flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 4px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
+.event-goals::before,.event-goals::after{content:'';position:absolute;top:42px;left:16.67%;width:66.66%;height:5px;border-radius:3px;background:#120e17}
+.event-goals::after{width:calc(33.33% * max(0,var(--met) - 1));background:#c58bff}
+.event-goal{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;min-width:0;padding:0 4px;text-align:center}
+.event-goal:not(.got):not(.ready) .medal svg{filter:grayscale(.8) brightness(.6)}
+.event-goal:not(.got):not(.ready) .medal em{opacity:.45}
+.event-goal b{margin-top:7px;font-size:15px;line-height:1.25;color:#ffe7b8}
+.event-goal small{font-size:12px;line-height:1.3;color:var(--muted)}
+.event-state{display:grid;align-content:center;justify-items:center;flex:1;width:100%;padding-top:6px;font-size:13px;font-weight:800;line-height:1.3}
+.event-state .done{color:var(--green)}
+.event-state .pill-btn{min-width:64px;min-height:44px}
+.event-kit{flex:none;padding:4px 12px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
+.event-kit ul{margin:0;padding:0;list-style:none}
+.event-kit li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:34px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.25}
+.event-kit li span{color:var(--muted)}
+.event-kit li b{flex:none;max-width:58%;text-align:right;font-size:14px;color:#ffe7b8}
+.event-kit small{display:block;margin-top:8px;font-size:12px;line-height:1.4;color:var(--muted)}
 .engraved{display:block;color:#ffd86b!important}
-.event-card .skill-chip small{color:#4a2c22}
 
