@@ -365,8 +365,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Loot: count items, own of them from cat, in quality by loot: percent for tier I, II and so on up to the best one. gear: the two tiers of its gear, [usual, best].
   // Neither goes by licence, rating or build: every grade has a best tier of its own that no easier grade can drop. The rating only decides how
   // much there is, and how likely gear is of the better tier (GEAR_BEST).
-  // Until the first win a new player meets the easy bosses slower, wider and with less life.
-  const LEARNER = b => ({ hp: Math.round(b.hp * .5), speed: b.speed * .75, arc: Math.min(86, b.arc * 1.25), guard: b.guard + 4 });
+  // A new player meets the easy bosses slower, wider and with less life. Each win takes a fifth of that help away, a loss gives a fifth back,
+  // and once it is used up it stays away. guide.ease: fifths left. It starts in the main quest, before the first boss is beaten, and outlasts the quest.
+  const EASE = 5;
+  function easeOf(s) {
+    const g = s.guide;
+    if (!g) return 0;
+    if (Number.isInteger(g.ease)) return Math.max(0, Math.min(EASE, g.ease));
+    return g.done || Object.keys(s.bestTimes || {}).some(k => /^boss/.test(k)) ? 0 : EASE;
+  }
+  function eased(b, left) {
+    const e = b.grade ? 0 : left / EASE;
+    return e ? { ...b, hp: Math.round(b.hp * (1 - .5 * e)), speed: b.speed * (1 - .25 * e), arc: Math.max(b.arc, Math.min(86, b.arc * (1 + .25 * e))), guard: b.guard + Math.round(4 * e) } : b;
+  }
   const ratingOrder = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const GRADES = [
     { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
@@ -568,6 +579,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (api.storeLoot) { const items = { ...a.loot }, gold = a.gold; a.loot = {}; a.gold = 0; api.storeLoot(items, gold); return ''; }
       return deliver();
     }
+    // Where that is: on a cruise it lands in the storage box.
+    const stored = () => api.state().cruiseActive ? _t('战利品放进了收纳箱，记得「传送」回家') : _t('战利品已存入仓库');
     function arrive() {                                                   // walking onto the camp or into the diner also sends the haul
       if (!atHome() && !atCamp()) return;
       const sent = deliver(); if (sent) { cue('loot'); toast(_t('已送回店里：') + sent); }
@@ -772,6 +785,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             + _t('练习不记录成绩，也没有奖励。'), keys: [[_t('再练一次'), () => { close(); again(); }], [_t('完成'), close]] });
           return;
         }
+        const help = boss && !boss.grade ? easeOf(api.state()) : 0;
+        if (help) api.state().guide.ease = won ? help - 1 : Math.min(EASE, help + 1);
         if (won) {
           const elapsedSec = secondsOf(b);
           const bt = api.state().bestTimes || (api.state().bestTimes = {});
@@ -824,7 +839,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             keys: [[_t('继续'), close]]
           };
           if (opened) result.text += '<br>' + _t`🔓「${boss.name}」的${opened.name}难度可以挑战了`;
-          if (!direct || boss) { storeAll(); result.text += '<br>' + _t('战利品已存入仓库'); }
+          if (!direct || boss) { storeAll(); result.text += '<br>' + stored(); }
+          if (help) result.text += '<br>' + (help > 1 ? _t('首领下次会强一点') : _t('首领下次会拿出全力'));
           if (extra) result.text += '<br>' + _t`连点奖励 +${extra}`;
           if (direct && !boss) completeEvent(result);
           else { api.save(); show(result); }
@@ -843,7 +859,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
           const found = count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season']))) : '';
           storeAll();
-          solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + _t('战利品已存入仓库') : '');
+          solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + stored() : '');
         }
         // A lost fight ends the route. What is left goes home now, there is no other key for it.
         const rest = direct && !boss && lootCount() > 0;
@@ -1116,11 +1132,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const bossOpen = (boss, grade = 0) => !grade || bossBeaten(api.state().bestTimes, boss.key, grade - 1);
     const gradeTag = boss => `<div class="grade-tag" style="--gc:${boss.gradeColor}">${boss.name} · ${boss.gradeName}${boss.also ? ' + ' + boss.also.name : ''}</div>`;
-    // The boss and the grade last picked. Without a pick: the hardest grade that is open.
+    // The boss and the grade last picked. Without a pick: the hardest grade that is open, or easy while a new player still gets help.
     const pickedBoss = () => BOSSES[adv().raid] || BOSSES[0];
     function picked() {
       const base = pickedBoss(), n = adv().raidGrade;
-      return base.grades[Number.isInteger(n) && GRADES[n] ? n : [3, 2, 1, 0].find(g => bossOpen(base, g))];
+      return base.grades[Number.isInteger(n) && GRADES[n] ? n : easeOf(api.state()) ? 0 : [3, 2, 1, 0].find(g => bossOpen(base, g))];
     }
     const tierSpan = (low, high) => `<span class="tier-span">${D.rarity(low)}–${D.rarity(high)}</span>`;
     // The weekly event has a card of its own on top (social.js opens it).
@@ -1141,7 +1157,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <small class="slide-grade">${GRADES.map((_, i) => `<i class="${i <= boss.grade ? 'on' : ''}"></i>`).join('')}${open ? '' : '🔒 '}${boss.gradeName}</small><b>${boss.name}</b>
         <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('还会另一首领的招式') : boss.tip}</span>
         <span class="slide-loot"><i>${_t`${boss.kind}素材`}</i>${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)}<i>${_t('各类装备')}</i>${tierSpan(...boss.gear)}</span>
-        <span class="slide-stats"><i>♥ ${boss.hp}</i><i>⏱ ${BOSS_LIMIT / 60}:00</i></span></article>`;
+        <span class="slide-stats"><i>♥ ${eased(boss, easeOf(api.state())).hp}</i><i>⏱ ${BOSS_LIMIT / 60}:00</i></span></article>`;
     }
     // Everything around the cards that goes by the grade. Leaves the cards alone, so it may run in the middle of a swipe.
     function paintGrade() {
@@ -1188,7 +1204,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('raidHarder').onclick = () => toGrade(picked().grade + 1);
     function paintRaid() {
       paintEvent();
-      const boss = picked(), base = pickedBoss(), look = [boss.key, ...GRADES.map((_, g) => bossOpen(base, g))].join();
+      const boss = picked(), base = pickedBoss(), look = [boss.key, easeOf(api.state()), ...GRADES.map((_, g) => bossOpen(base, g))].join();
       if (look !== raidShown) {
         raidShown = look;
         $('raid').dataset.boss = boss.key;
@@ -1217,10 +1233,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function challenge(practice) {
       if (!direct || fighting || card) return;
-      const boss = { ...picked() };
+      const boss = { ...eased(picked(), easeOf(api.state())) };
       if (!bossOpen(boss, boss.grade)) return toast(_t`先打赢${GRADES[boss.grade - 1].name}难度`);
-      const s = api.state(), learner = s.guide && !s.guide.done && !boss.grade && !Object.keys(s.bestTimes || {}).some(k => /^boss/.test(k));
-      if (learner) Object.assign(boss, LEARNER(boss));
       // The draw stands for this fight: starting over from the pause menu meets the same two games.
       fight(null, null, boss.mixed ? mixBoss(boss, drawGuest(boss)) : boss, api.state().exploreLv, { name: boss.name, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 }, practice);
     }

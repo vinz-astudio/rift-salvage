@@ -187,7 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: D.ENERGY.add,   // teleport energy
     cruiseActive: false,
-    guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet
+    guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet, ease: help left against easy bosses (adventure.js)
     bestGrades: {}, bestTimes: {}
   });
 
@@ -365,7 +365,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const was = whole(g.at, 10), now = g.v === 3 || g.v === 4, sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [4, Math.min(4, was - 3), 0, 0];
     const seen = now && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
     if (g.v === 3 && sets[1] > 3) { sets[1]++; delete seen[1]; }   // v13.54 had no step for buying food, the fifth of the diner
-    save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}) };
+    save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
@@ -4885,6 +4885,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // With the switch on, the chef orders one portion at a time for ticked dishes that run out. He stops when the dish would
   // hardly earn anything, counting the meals that go to waste, and while orders already wait for a cook.
   const chefOrders = () => hasHiredChef() && state.market.chefOrder !== false;
+  // During the main quest he only looks at the price of the meal, so that the first dishes do not run out.
+  function tooDear(d) {
+    const cost = basketCost(Object.entries(d.materials || {})) * (1 - D.thriftChance(state.upgrades.thrift));
+    const learning = !state.guide.done && !state.guide.off;
+    return cost > priceOf(d) * (learning ? .9 : (1 - (state.wasted ?? .5)) * (1 - D.ORDER.keep));
+  }
+  // The dishes he leaves out for that reason, once they have run out. The player reads it where food is bought and dishes are priced.
+  const chefSkips = () => chefOrders() ? getAutoBuyDishes().filter(d => Object.keys(d.materials || {}).length && !canCookDishFromVault(d) && tooDear(d)) : [];
+  const skipNote = () => {
+    const names = chefSkips().map(d => _t`「${d.name}」`);
+    return names.length ? `<div class="rec-desc chef-skip">${_t`${names.slice(0, 2).join('') + (names.length > 2 ? '…' : '')}的食材现在太贵，几乎赚不到钱，厨师先不订。可以自己买，或去种、去抓。`}</div>` : '';
+  };
+  let toldSkip = '';
   function runChefOrders(dishes) {
     const m = state.market, O = D.ORDER;
     if (!chefOrders()) return false;
@@ -4893,8 +4906,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const d of dishes) {
       const need = Object.entries(d.materials || {});
       if (!wantsAutoBuy(d) || !need.length || portionsOf(d) >= O.ahead || !need.every(([id]) => canOrder(id))) continue;
-      const worth = basketCost(need) * (1 - D.thriftChance(state.upgrades.thrift));
-      if (worth > priceOf(d) * (1 - (state.wasted ?? .5)) * (1 - O.keep)) continue;
+      if (tooDear(d)) {
+        const now = m.hourIdx + ':' + d.id;     // told once an hour
+        if (!away && !portionsOf(d) && toldSkip !== now) { toldSkip = now; pushEvent(_t`🧑‍🍳「${d.name}」的食材现在太贵，厨师先不订`); }
+        continue;
+      }
       const lack = need.map(([id, n]) => [id, Math.max(0, n * (portionsOf(d) + 1) - (state.vault[id] || 0))]).filter(([, n]) => n);
       if (basketCost(lack) > state.gold) continue;
       for (const [id, n] of lack) {
@@ -5216,6 +5232,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!state.autoClose && sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，还会扣名声。可以打开「缺料自动停业」` + `</div>`;
     }
+    html += skipNote();
     html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} <b>缺料自动停业</b><small>无菜时暂停接客，保住名声。补料后恢复。</small></span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
     const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; saveState(); renderRestaurantMenu(); }; };
     if (!state.dishes.length) {
@@ -5421,7 +5438,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       + (hasHiredChef() ? `<div class="order-auto">
           <button class="auto-buy" id="btnChefOrder" role="checkbox" aria-checked="${chefOrders()}"><i aria-hidden="true"></i><span>${_t('缺料时厨师自动订货')}</span></button>
           <span>${_t('本小时已花')} ${COIN}${D.money(m.orderSpent)}</span>
-        </div>` : '')
+        </div>` + skipNote() : '')
       + `<div class="card-list">${ids.map(id => { const def = D.ITEMS[id], ti = D.TIERS[def.tier], n = orderedOf(id);
         return `<div class="card-row"><div class="rec-ico">${itemIco(def)}</div><div class="rec-info"><div class="rec-title" >${D.rarity(ti.id)} ${def.name}</div>
           <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n, all))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
@@ -7255,9 +7272,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   if ($('btnReturnCruise')) $('btnReturnCruise').onclick = () => {
     if (adventure.busy()) { toast(_t('先打完这一场')); return; }
-    const count = [...activeItems(), ...state.staging].filter(it => !isSupply(it)).length;
+    const count = [...activeItems(), ...state.staging].filter(it => !isSupply(it)).reduce((sum, it) => sum + (it.count || 1), 0);
     if (!count) return finishReturnCruise();
-    if ($('cruiseReturnMsg')) $('cruiseReturnMsg').textContent = _t`收纳箱还有 ${count} 格未传送物资，直接返航将全部清空！`;
+    if ($('cruiseReturnMsg')) $('cruiseReturnMsg').textContent = _t`收纳箱还有 ${count} 件没传送，直接返航会全部清空！`;
     if ($('cruiseReturnDock')) $('cruiseReturnDock').hidden = false;
   };
   if ($('confirmReturnCruise')) $('confirmReturnCruise').onclick = finishReturnCruise;

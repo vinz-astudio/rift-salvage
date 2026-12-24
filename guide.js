@@ -122,6 +122,7 @@
   const cardOpen = () => [...document.querySelectorAll('.loot-card')].some(x => x.offsetParent);
   function toCruise() {
     if (cardOpen()) return ['', _t('看完结果，点卡片上的按钮')];
+    if (G.mainMode === 'ar' && S().ambush) return has('#fight') ? ['#fight', _t('遇到袭击了！点「迎战」，或「逃离」')] : ['', _t('遇到袭击了！')];
     if (G.editMode) return leaveWindow();
     if (!['hub', 'map', 'ar'].includes(G.mainMode)) return toScene('btnModeMap', TRIP);
     if (G.window) return leaveWindow();
@@ -256,7 +257,7 @@
     { id: 'floor', ch: 1, title: _t('第一次扩建'), gold: 500, done: () => S().floor > 0, next: toFloor, why: [
       _t('店面变大，就能放更多桌子。'),
       _t('金币不够时，多做几道菜，别让食材断货。')] },
-    { id: 'table', ch: 1, title: _t('多摆一张餐桌'), gold: 200, done: () => tables() > 2, next: () => toPlace('table', _t('餐桌'), TABLE), why: [
+    { id: 'table', ch: 1, title: _t('多摆一张餐桌'), gold: 200, done: () => tables() > 2 && !G.editMode, next: () => tables() > 2 && !has('#draftBar:not([hidden])') ? leaveWindow() || ['', ''] : toPlace('table', _t('餐桌'), TABLE), why: [
       _t('桌子越多，同时用餐的客人越多。库存里已经有一张。'),
       _t('留出走道，让人走得到。')], pack: { gold: 800, energy: 4, items: { monster_loin: 4, glow_spore_cap: 4, crystal_crab: 3, rad_chili: 3 } } },
     { id: 'gear', ch: 2, title: _t('穿上一件装备'), gold: 100, gear: ['scrap_helm'], done: () => Object.keys(S().adv.equip).length > 0, next: toGear, why: [
@@ -419,15 +420,17 @@
   }
   // Energy that did not fit is not lost.
   const bankNote = () => S().guide.bank ? `<p class="exp-note">${_t`还有 ${S().guide.bank} 点传送能源装不下，用掉一些后会自动补上。`}</p>` : '';
+  // What was caught is only safe at home.
+  const boxNote = ch => ch === 2 && S().cruiseActive && S().boxes[0].length ? `<p class="exp-note">${_t('收纳箱里还有战利品。先点「传送」送回仓库，直接返航会清空。')}</p>` : '';
   const LEFT = ch => NEXT.filter(([to]) => to !== ch && !over(to));
   function openChapter(ch) {
     // The diner has no end: say what the next bigger floor takes.
     const left = LEFT(ch), floor = ch === 1 && D.FLOORS[S().floor + 1];
-    sheet('done' + ch, CHAPTERS[ch], ch ? _t('这一套完成了！') : _t('餐厅开张了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() +
-      `<div class="guide-ways"><p class="guide-next">${ch ? _t('别处还有任务，想做再去：') : _t('接下来想玩哪个都行：')}</p>${left.map(([to, what]) => `<p><b>${CHAPTERS[to]}</b><span>${what}</span></p>`).join('')}</div>` + (floor ? `<p class="guide-next">${_t`下个目标：攒 ${D.money(floor.cost)} 金币，再扩建一次。`}</p>` : ''), _t('知道了'), closeCard);
+    sheet('done' + ch, CHAPTERS[ch], ch ? _t('这一套完成了！') : _t('餐厅开张了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + boxNote(ch) +
+      `<div class="guide-ways"><p class="guide-next">${ch ? _t('别处还有任务，想做再去：') : _t('接下来想玩哪个都行：')}</p>${left.map(([to, what]) => `<p><b>${CHAPTERS[to]}</b><span>${what}</span></p>`).join('')}</div>` + (floor ? `<p class="guide-next">${S().gold >= floor.cost ? _t('下个目标：金币够了，到「餐厅升级」再扩建一次。') : _t`下个目标：攒 ${D.money(floor.cost)} 金币，再扩建一次。`}</p>` : ''), _t('知道了'), closeCard);
   }
   function openLast(ch = 3) {
-    sheet('last', _t('主线任务完成'), _t('餐厅交给你了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + lines(LAST), _t('开始经营'), closeCard);
+    sheet('last', _t('主线任务完成'), _t('餐厅交给你了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + boxNote(ch) + lines(LAST), _t('开始经营'), closeCard);
   }
   const closeCard = () => { $('guideModal').classList.remove('open'); tick(); };
   $('guideSkip').onclick = () => {

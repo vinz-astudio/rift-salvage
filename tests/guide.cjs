@@ -26,6 +26,7 @@ assert.equal(load({ ...old, floor: 1 }).done, true, 'a running game is left alon
 // Progress stays, and broken data does no harm.
 assert.deepEqual(load({ ...fresh, guide: { v: 4, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 }, floor: 1 }), { v: 4, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 });
 assert.deepEqual([3, 4, 8].map(at => load({ ...fresh, guide: { v: 3, at: [4, at, 0, 0], seen: [], n: {} } }).at[1]), [3, 5, 9], 'v13.54 had one step less in the diner');
+assert.deepEqual([0, 3, 9, 'x'].map(ease => load({ ...fresh, guide: { ...FIRST, ease } }).ease), [0, 3, 5, undefined], 'help against bosses is kept');
 assert.equal(load({ ...fresh, guide: { at: 2, n: {}, off: true } }).off, true, 'switched off stays off');
 for (const bad of [null, 5, 'x', [], { at: -4, n: 3 }, { at: 'x', n: { a: 'b', c: -1 } }, { v: 3, at: 7, seen: 2 }, { v: 3, at: [-1, 'x'], seen: ['a'] }]) { const g = load({ ...fresh, guide: bad }); assert(g.at.length === 4 && g.at.every(x => x >= 0) && g.n && !Object.values(g.n).some(v => !(v > 0)), JSON.stringify(bad)); }
 
