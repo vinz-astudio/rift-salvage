@@ -97,7 +97,7 @@ for (const file of ['lang-en', 'i18n', 'data', 'items-extra', 'recipes-ur', 'fee
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     globalThis.game = { state, D, tabs: a => { activeAccountTab = a; },
-      run: [renderRestaurantMenu, renderRestaurantUpgrades, renderHirePane, renderCrewPane, renderMaterialMarket, function codex() { for (const [key, list] of Object.entries(CODEX)) for (const [tab] of list) { openCodex(key, tab); for (const e of codexList()) if (e.about) $('about').innerHTML = [e.name, e.sec, e.hint, ...e.about()].filter(Boolean).join(' '); } }, function gear() { for (const [win, w] of Object.entries(WINDOWS)) for (const [, pane, draw] of w.pages || []) if (['trip', 'skills'].includes(win)) draw($(pane)); }, renderDaily, renderTools, renderLab, renderBag, renderAccountModal, renderExploreLicense] };
+      run: [renderRestaurantMenu, renderRestaurantUpgrades, renderHirePane, renderCrewPane, renderMaterialMarket, function codex() { for (const [key, list] of Object.entries(CODEX)) for (const [tab] of list) { openCodex(key, tab); for (const e of codexList()) if (e.about) $('about').innerHTML = [e.name, e.sec, ...e.ways().flat(), ...e.about()].filter(Boolean).join(' '); } }, function gear() { for (const [win, w] of Object.entries(WINDOWS)) for (const [, pane, draw] of w.pages || []) if (['trip', 'skills'].includes(win)) draw($(pane)); }, renderDaily, renderTools, renderLab, renderBag, renderAccountModal, renderExploreLicense] };
   })();`);
   vm.runInContext(src, ctx, { filename: file + '.js' });
 }

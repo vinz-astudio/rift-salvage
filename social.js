@@ -48,7 +48,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       floor: st.floor, floorStyle: st.floorStyle || 'checker', bossSprite: st.bossSprite ?? 8, badge: H.badge(st), layout: st.layout, posts: st.posts,
       walls: { base: w.base, paper: w.paper, color: w.color, items: w.items },
       front: { door: f.door, doorSide: f.doorSide === 'L' ? 'L' : 'R', style: f.style, styleId: f.styleId, color: f.color, items: f.items },
-      staff: (st.staff || []).map(e => ({ uid: e.uid, role: e.role, onDuty: !!e.onDuty, spriteId: e.spriteId })),
+      staff: (st.staff || []).map(e => ({ uid: e.uid, role: e.role, onDuty: !!e.onDuty, am: e.shiftMorning, pm: e.shiftEvening, spriteId: e.spriteId })),
       menu
     };
     return { code: codeOf(u.uid), name: myName(), rep: st.rep || 0, cardJson: JSON.stringify(body) };
@@ -83,8 +83,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const post = p => p && Number.isInteger(p.x) && Number.isInteger(p.y) ? { x: p.x, y: p.y, rot: int(p.rot, 0, 3) } : null;
     const posts = { boss: post(body.posts?.boss) };
     for (const role of ['chef', 'waiter']) for (let k = 1; k <= 4; k++) { const id = k > 1 ? role + k : role; posts[id] = post(body.posts?.[id]); }
+    // The card may be days old, so the shifts say who works now: the first half of every hour is the early one.
+    const early = Date.now() % 3600000 < 1800000, works = e => { const now = early ? e.am : e.pm; return typeof now === 'boolean' ? now : !!e.onDuty; };
     const staff = (Array.isArray(body.staff) ? body.staff : []).slice(0, 8).filter(e => e && (e.role === 'chef' || e.role === 'waiter'))
-      .map((e, i) => ({ uid: 'vs' + i, role: e.role, onDuty: !!e.onDuty, spriteId: int(e.spriteId, 0, 15) || 5 }));
+      .map((e, i) => ({ uid: 'vs' + i, role: e.role, onDuty: works(e), spriteId: int(e.spriteId, 0, 15) || 5 }));
     const menu = (Array.isArray(body.menu) ? body.menu : []).slice(0, 12).map(m => {
       const recipe = readRecipe(m?.recipe);
       return recipe && { id: clip(m.id, 24), name: clip(m.name, 24) || recipe.name, price: D.getMenuPrice(recipe, m, int(doc.rep, 0, 1e9)), recipe };
@@ -116,13 +118,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What the live view draws while we stand in another diner.
   const furnitureMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
   function sceneOf(shop) {
-    return {
+    const still = {
       diner: shop.uid || shop.code, editMode: false, aim: '', draft: null, layout: shop.layout, posts: shop.posts, floor: D.FLOORS[shop.floor], floorStyle: shop.floorStyle || 'checker', bossSprite: shop.bossSprite ?? 8, furnitureMap,
-      seats: visitSeats, dirtyTables: [], queue: [], checkoutQueue: [], receipts: [], front: shop.front, frontLure: 0,
+      front: shop.front, frontLure: 0,
       staff: shop.staff, hasFullStaff: shop.staff.some(e => e.onDuty && e.role === 'chef') && shop.staff.some(e => e.onDuty && e.role === 'waiter'),
-      job: null, station: null, walls: shop.walls, popups: visitPops,
+      walls: shop.walls,
       get dayPhase() { return (Date.now() % 3600000) / 900000 - .5; }
     };
+    return Object.defineProperties(still, Object.getOwnPropertyDescriptors(life.scene));      // getters: the view reads them every frame
   }
 
   // ---- Mail: three tabs, kept in the save ----
@@ -271,7 +274,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Strolling ----
   const strolled = new Set();                              // seen on this walk; nobody comes twice before everyone else had a turn
-  let visiting = null, pool = [], visitSeats = [], visitPops = [], seatTimer = 0;
+  let visiting = null, pool = [], life = null;           // life: the diner we stand in, at work (visit.js)
   async function stroll() {
     if (!signedIn()) { G.toast(_t('请先登录 Google 游戏账户')); return; }
     G.toast(_t('正在街上寻找营业中的餐厅…'));
@@ -316,17 +319,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function enter(shop, fromStroll) {
     G.toRest();
     visiting = { ...shop, fromStroll };
-    visitSeats = []; visitPops = []; clearTimeout(seatTimer);
+    life = window.RIFT_VISIT.open(visiting, ticker);
     G.visit(sceneOf(visiting));
     G.cue('tap');
     renderVisitBar();
+    ticker(life.info().open ? _t`🏪 你走进了 ${visiting.name} 的餐厅` : _t`🔒 ${visiting.name} 的餐厅现在没有开门`);
   }
   function leave() {
     if (!visiting) return;
-    visiting = null; clearTimeout(seatTimer);
+    visiting = life = null;
     G.visit(null);
     renderVisitBar();
   }
+  const ticker = text => { $('liveTicker').textContent = text; };
+  // One line about how the diner is doing, new every second.
+  function visitNews() {
+    const v = life.info();
+    if (!v.open) return _t('🔒 没有开门');
+    const crew = v.chefs + v.waiters ? _t`厨师 ${v.chefs} · 服务员 ${v.waiters}` : _t('老板独自看店');
+    return _t`店内 ${v.inside} 人 · 排队 ${v.queue} 人 · ${crew}`;
+  }
+  setInterval(() => {
+    if (!life || document.hidden) return;
+    life.step();
+    $('visitNews').textContent = visitNews();
+  }, 1000);
   function renderVisitBar() {
     const bar = $('visitBar');
     paintDock();
@@ -334,6 +351,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
     bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">🏪 ${raw(v.name)} 的餐厅 <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
+      <div class="visit-news" id="visitNews">${visitNews()}</div>
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
         ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
@@ -406,17 +424,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     s.tastes[key] = (s.tastes[key] || 0) + 1;
     const learned = tryLearn(shop, dish);
     G.save(); G.hud(); G.cue(learned ? 'loot' : 'coin');
-    sitDown(dish);
+    if (visiting === shop) life.order(dish);
     reviewing = { dish, learned };
     renderView();
-  }
-  // We walk in, sit at the first table and eat for a while.
-  function sitDown(dish) {
-    clearTimeout(seatTimer);
-    visitSeats.length = 0;
-    visitSeats.push({ uid: 'me', phase: 'eating', arrived: true, elapsed: 0, dishName: dish.name, spriteId: 1 });
-    visitPops.push({ seatIdx: 0, text: '😋 ' + dish.name, born: Date.now() });
-    seatTimer = setTimeout(() => { visitSeats.length = 0; }, 25000);
   }
   // Emoji for a review. They go into the text itself, so the server and older versions need nothing new.
   const REVIEW_EMOJI = ['😋', '😍', '👍', '❤️', '🔥', '😂', '😐', '😢', '🤢', '👎'];
@@ -718,6 +728,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, leave, dropped, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get seats() { return visitSeats; } }
+      requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
   };
 })();

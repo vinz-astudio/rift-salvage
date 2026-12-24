@@ -22,7 +22,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
   const MIMIC = { name: _t('裂隙宝箱怪'), icon: ['book', 'mimic'], met: 'foes3', cat: 'junk', speed: 1, arc: .9, tough: 1.2 };   // only out of a chest
   const RULES = { sight: 2, beastSight: 4, ring: 25, beast: .045, junk: .025, ruin: .005, junkDays: 3, lose: .3,
-    // Stamina is a bar of 100 that fills by the real clock, also while the game is closed.
+    // Stamina belongs to the old walking map alone, which no key opens any more. Bosses, cruises and ruins never cost any.
     stamina: 100, cost: { walk: .4, fight: 8, junk: 6, ruin: 7 },
     slowMin: 480, homeMin: 60,                                             // minutes from empty to full: on the road, in the diner
     bag: 5, heal: 20, healStar: 8 };
@@ -364,7 +364,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // turns: does the pointer turn round after this hit. gap: degrees to the next arc, [least, most].
   // Loot: count items, own of them from cat, in quality by loot: percent for tier I, II and so on up to the best one. gear: the two tiers of its gear, [usual, best].
   // Neither goes by licence, rating or build: every grade has a best tier of its own that no easier grade can drop. The rating only decides how
-  // much there is, and how likely gear is of the better tier (GEAR_BEST).
+  // much there is, and how likely gear is of the better tier (GEAR_BEST). EXTRA: the kinds any fight drops besides its own.
   // A new player meets the easy bosses slower, wider and with less life. Each win takes a fifth of that help away, a loss gives a fifth back,
   // and once it is used up it stays away. guide.ease: fifths left. It starts in the main quest, before the first boss is beaten, and outlasts the quest.
   const EASE = 5;
@@ -384,7 +384,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
     { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 36, own: 24, loot: [0, 0, 38, 45, 17], gear: [3, 4], xp: 1.8, step: 5, accel: .15 },
     { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, loot: [0, 0, 18, 47, 28, 7], gear: [4, 5], xp: 2.3, step: 5, accel: .1, mixed: true }
-  ], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
+  ], EXTRA = ['meat', 'sea', 'plant', 'season'], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
   // Hell: more than twice the life of hard, about a minute for full gear at the top level. A boss keeps its own game, and each fight lays the game of another boss, drawn by lot, on top (mixBoss).
   // At hard and hell the game of a boss comes up 30 % more often than it was first made (bare, flow, twin, hop, bite); two targets show every time, which is the most there is.
   const BOSSES = [
@@ -763,7 +763,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // practice: the same boss for nothing. It is rated, but nothing is paid, won, lost or written down.
     function fight(x, y, foe, level, tInfo, practice = false, paid = false) {
       if (fighting) return;
-      const boss = foe.grade !== undefined && foe, cost = boss || paid ? 0 : RULES.cost.fight, energy = boss && !practice && !paid ? BOSS_ENERGY : 0;
+      const boss = foe.grade !== undefined && foe, cost = boss || paid || direct ? 0 : RULES.cost.fight, energy = boss && !practice && !paid ? BOSS_ENERGY : 0;
       if (energy && api.energy() < energy) { toast(api.shortEnergy(energy)); return; }
       if (cost && tired(cost)) return;
       const mine = adv(), b = fighter(boss ? boss.hp : tInfo.hp);
@@ -801,7 +801,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
-          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
+          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA)));
           const gold = foe.gold ? Math.round((boss ? bossGold(level, boss) : foe.gold * level) * rating.mult) : 0;
           const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
           const baseBxp = boss ? bossXp(level, boss).battle : fightXp(level).battle;
@@ -857,7 +857,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const share = Math.max(0, 1 - b.hp / b.max), part = share * BOSS_SOLACE, pays = bossXp(level, boss);
           const gold = Math.round(bossGold(level, boss) * part), count = bossSolace(boss, share), own = Math.round(count * boss.own / boss.count), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
           trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
-          const found = count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season']))) : '';
+          const found = count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : EXTRA))) : '';
           storeAll();
           solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + stored() : '');
         }
@@ -1065,15 +1065,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const routeLevel = () => adv().route?.level || api.state().exploreLv;
     function startJob(id) {
       const level = routeLevel(), job = jobAt(id, level), mine = adv();
-      if (!direct || fighting || card || tired(job.cost)) return;
+      if (!direct || fighting || card) return;
       const started = api.fight({ job, tInfo: job }, (won, pace, fired, taps) => {
         fighting = false;
         if (adv() !== mine) return;
         if (!won) {
-          show({ settle: true, title: _t('差一点！'), text: _t('再试一次不扣体力。'), keys: [[_t('重试'), () => { close(); startJob(id); }], [_t('收队'), retire]] });
+          show({ settle: true, title: _t('差一点！'), text: _t('再试一次吧。'), keys: [[_t('重试'), () => { close(); startJob(id); }], [_t('收队'), retire]] });
           return;
         }
-        spend(job.cost);
         // A lock is a small chest: its first find is rolled one level up.
         const ids = Array.from({ length: job.items }, (_, i) => job.wire && !i ? 'scrap_wire' : roll(Math.min(5, level + (id === 'pickLock' && !i ? 1 : 0)), job.cats));
         if (pace === 'fast') ids.push(job.quick);
@@ -1127,7 +1126,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       show({ icon: job ? job.icon : api.icon(enemy.icon),
         title: (r.index + 1) + ' / ' + r.events.length + ' · ' + (job ? job.name : enemy.name),
         text: (job ? _t`按中 ${job.hits} 次 · 完成后连点抢收` : _t('遭遇战 · 左右都能打，同侧有加成')) +
-          '<br>' + 'Lv.' + level + ' · ' + hardness(ring) + '　<i class="coin energy"></i>−' + (job ? job.cost : RULES.cost.fight),
+          '<br>' + 'Lv.' + level + ' · ' + hardness(ring),
         keys: [[job ? job.action : _t('迎战'), play], [_t('收队'), retire]] });
     }
     const bossOpen = (boss, grade = 0) => !grade || bossBeaten(api.state().bestTimes, boss.key, grade - 1);
@@ -1215,8 +1214,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       paintGrade(); alignSlides();
     }
     function missionInfo(clockOnly = false) {
-      const a = adv(), sta = Math.floor(stamina());
-      const info = $('advInfo'), summary = _t('体力 ') + sta + '/100 · ' + _t('收获 ') + lootCount() + (a.gold ? _t(' · 金币 +') + a.gold : '');
+      const a = adv();
+      // Only what a ruin under way has brought in so far; empty, the label is gone.
+      const info = $('advInfo'), summary = lootCount() || a.gold ? _t('收获 ') + lootCount() + (a.gold ? _t(' · 金币 +') + a.gold : '') : '';
       if (info.textContent !== summary) info.textContent = summary;
       $('btnGoHome').hidden = true;
       if (clockOnly) return;
@@ -1618,11 +1618,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
     }
     function renderStats(pane, stats) {
-      const sta = Math.floor(stamina()), best = api.state().bestTimes || {}, lv = combatLevelInfo(adv().bxp || 0);
+      const best = api.state().bestTimes || {}, lv = combatLevelInfo(adv().bxp || 0);
       const record = boss => GRADES.map((g, i) => { const key = bossKey(boss.key, i), sec = best[key], grade = api.state().bestGrades?.[key]; return `<span class="grade-pill ${sec ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${ratingOrder.includes(grade) ? grade : '—'}</b><b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
       const old = boss => !GRADES.some((g, i) => best[bossKey(boss.key, i)]) && bossBeaten(best, boss.key);
       pane.innerHTML = `${levelHead(lv)}
-        <div class="war-hero">${figure()}<div>${attackHtml()}<div class="war-xp"><div><span>${_t('体力')}</span><span>${sta}/${RULES.stamina}</span></div><div class="xp-bar-track"><div class="xp-bar-fill sta" style="width:${Math.min(100, Math.round(sta * 100 / RULES.stamina))}%"></div></div></div></div></div>
+        <div class="war-hero">${figure()}<div>${attackHtml()}</div></div>
         <h3 class="trip-head">${_t('属性加成')}</h3><p class="exp-note">${_t('来自身上穿的装备。')}</p>${statTiles(stats)}
         <h3 class="trip-head">${_t('首领记录')}</h3><div class="boss-records">${BOSSES.map(b => `<div class="boss-record">${api.icon(b.icon)}<div><b>${b.name}</b>${old(b) ? `<small>${_t('旧版打赢过')}</small>` : ''}<div class="grade-pills">${record(b)}</div></div></div>`).join('')}</div>`;
     }
@@ -1656,6 +1656,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const sites = () => [
       ...[['search', _t('翻找废墟，得到废电线和一件杂物或调味料。')], ['pickLock', _t('拨动四段锁芯，得到三份素材，第一份高一级。')], ['gather', _t('采集野外的菌植，也会捡到废电线。')], ['fish', _t('在水潭收线三次，钓起水产。')]].map(([id, text]) => ({ id, name: jobs[id].name, icon: jobs[id].icon, text })),
       { id: 'duel', name: _t('遭遇战'), icon: api.icon(['book', 'r_duel']), text: _t('遗迹里的生物挡住去路，击退它继续前进。') }];
+
+    // The stops of a ruin that can hold one material, by name, for the codex. The kinds are those startJob and fight roll from.
+    const sitesOf = id => { const { cat } = D.ITEMS[id];
+      return [...Object.values(jobs).filter(j => j.cats.includes(cat) || j.quick === id || j.wire && id === 'scrap_wire').map(j => j.name), ...(EXTRA.includes(cat) || FOES.some(f => f.cat === cat) ? [_t('遭遇战')] : [])]; };
 
     // ---- hands
     const canvas = $('advCanvas');
@@ -1702,7 +1706,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, icon: api.icon, startRuinRoute, frenzy, settle, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
+      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
@@ -1760,5 +1764,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

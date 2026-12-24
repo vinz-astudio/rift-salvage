@@ -285,7 +285,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   sy.vault = { rust_plate: 2 };
   y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && !html.includes('data-buy') && html.includes('data-place="pet"') && !html.includes('data-craft'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); html = y.get('tabTrip').innerHTML; assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
-  y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); html = y.get('tabTrip').innerHTML; assert(html.includes('体力') && html.includes('首领记录') && html.includes('熔炉巨像'));
+  y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); html = y.get('tabTrip').innerHTML; assert(!html.includes('体力') && html.includes('首领记录') && html.includes('熔炉巨像'));
   assert.equal(y.get('tabTrip').innerHTML.includes('data-node'), false); ad.renderSkillTree(y.get('tabTrip'), 'tree'); html = y.get('tabTrip').innerHTML; assert(html.includes('data-node="torch"') && !html.includes('data-trigger')); ad.renderSkillTree(y.get('tabTrip'), 'slots'); assert(y.get('tabTrip').innerHTML.includes('data-trigger="0"')); }
 // A tap on the upper part of a tall thing means that thing; open ground stays open ground.
 { const y = boot(); y.g.mode('map'); y.run(2); y.T.w.thing = (i, j) => !i && !j ? { kind: 'home' } : null; Object.assign(y.adv, { x: 0, y: 1 }); const at = (i, j) => y.T.pickCell(i, j).join(); assert.equal(at(.5, -.2), '0,0'); assert.equal(at(.5, -.7), '0,-1'); assert.equal(at(2.5, .5), '2,0');
@@ -353,15 +353,15 @@ for (const b of A.BOSSES) for (const g of b.grades) assert(!g.also, 'a second ga
   // The hardest press of a find never passes the last phase of a boss at normal.
   const top = Math.max(...A.BOSSES.map(b => bossRing(b.grades[1], 2, b.grades[1].tide / 2)[0])) * 1000; for (const r of [...D0.TIERS, ...lv.map(l => D0.chestRing(l))]) assert(ms(r, r.hits - 1) > top, r.name + ' ' + ms(r, r.hits - 1) + ' / ' + top);
   assert.deepEqual([D0.grade(2000), D0.grade(1)], [1, 10]);
-  // What the stamina buys, at list price and a plain rating: more for a fight than for a find, a boss costs no stamina but one of twelve energies and pays more than a fight.
+  // At list price and a plain rating a fight pays more than a find, and a boss, which costs energy, more than a fight.
   // A win against a boss also keeps up with ordinary fights by the clock, counted at its par time.
   const V = D0.getItemBasePrice, IDS = Object.keys(D0.ITEMS).filter(id => !id.endsWith('__up')), avg = a => a.reduce((n, v) => n + v, 0) / a.length;
   const tierWorth = (t, cats) => { const all = IDS.filter(id => D0.ITEMS[id].tier === t), fit = all.filter(id => cats.includes(D0.ITEMS[id].cat)); return avg((fit.length ? fit : all).map(V)); };   // as roll() picks
   const worth = (l, cats) => D0.getExploreLevelDef(Math.min(5, l)).probs.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), lootWorth = (b, cats) => b.loot.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), FOOD = ['meat', 'sea', 'plant', 'season'];
   for (const l of lv) {
-    const fight = A.FIGHT_LOOT * worth(l, FOOD), wire = V('scrap_wire'), J0 = D0.JOBS;
-    const find = [(wire + worth(l, ['plant'])) / J0.gather.cost, (wire + worth(l, ['junk', 'season'])) / J0.search.cost, 2 * worth(l, ['sea']) / J0.fish.cost, 3 * worth(l, ['junk', 'season', 'plant', 'meat']) / J0.pickLock.cost];
-    for (const f of find) assert(fight / A.RULES.cost.fight > f, 'a fight pays more than a find, level ' + l);
+    const fight = A.FIGHT_LOOT * worth(l, FOOD), wire = V('scrap_wire');
+    const find = [(wire + worth(l, ['plant'])), (wire + worth(l, ['junk', 'season'])), 2 * worth(l, ['sea']), 3 * worth(l, ['junk', 'season', 'plant', 'meat'])];
+    for (const f of find) assert(fight > f, 'a fight pays more than a find, level ' + l);
     for (const base of A.BOSSES) { let last = fight; for (const b of base.grades) {
       const won = A.bossGold(l, b) + b.own * lootWorth(b, [b.cat]) + (b.count - b.own) * lootWorth(b, FOOD);
       assert(won > last, b.name + ' level ' + l); last = won;
@@ -464,7 +464,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   a.route = { events: ['pickLock','fish','gather','duel','search'], index: 0, foe: 0 };
   click('expedition'); click('advKey0');
   for (let i = 0; i < 3; i++) { y.g.press(false); y.run(3); }
-  assert(a.sta >= before); click('advKey0');
+  assert.equal(a.sta, before, 'a ruin costs no stamina'); click('advKey0');
   // Tap steps: 4, 8 and 12 taps add 1, 2 and 3 items, best finds first, scrap wire only when alone.
   assert.deepEqual([0, 3, 4, 7, 8, 11, 12, 50].map(y.A.tapBonus), [0, 0, 1, 1, 2, 2, 3, 3]);
   const tapLoot = (...v) => Array.from(y.A.tapLoot(...v));

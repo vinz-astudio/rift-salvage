@@ -31,6 +31,9 @@
   -webkit-touch-callout: none;
   user-select: none;
 }
+/* Everything that scrolls does so without a bar, by finger, wheel or keyboard. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
 button { touch-action: manipulation; }
 input, textarea, select {
   -webkit-user-select: text;
@@ -142,17 +145,10 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 }
 #camVideo.active, #cameraSurface.ready { opacity: 1; }
 #cameraSurface { transition:none; }
-.ar-top-strip {
-  position: relative; z-index: 26; display: flex; justify-content: space-between; align-items: center;
-  padding: 10px 10px 0; gap: 6px;
-}
-.ar-lv-pill {
-  white-space: nowrap; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
-  background: rgba(14,18,28,0.85); border: 1px solid rgba(176,140,255,0.5); color: #e4d4ff;
-}
+.scene-head.ar-top-strip { z-index: 26; }
 .ar-streak-strip {
   position: relative; z-index: 9; display: flex; justify-content: space-between; align-items: center;
-  padding: 6px 10px 0; gap: 6px; pointer-events: none;
+  padding: 0 8px; gap: 6px; pointer-events: none;
 }
 .ar-res-pill, .ar-hot-pill {
   padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
@@ -222,9 +218,8 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .pill-btn:disabled { opacity: 0.38; cursor: not-allowed; }
 
 .sim-strip {
-  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px;
+  display: flex; gap: 6px; overflow-x: auto; padding: 2px;
 }
-.sim-strip::-webkit-scrollbar { display: none; }
 .sim-chip {
   display: flex; align-items: center; gap: 5px; flex-shrink: 0;
   padding: 6px 11px; border-radius: 999px; font-size: 13px; color: var(--text); font-weight: 700;
@@ -389,15 +384,18 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .drawer.open { opacity: 1; pointer-events: auto; }
 .drawer-sheet {
   background: #0f1420; border-top-left-radius: 22px; border-top-right-radius: 22px;
-  border-top: 1px solid var(--line); padding: 6px 12px 8px;
+  border-top: 1px solid var(--line); padding: 5px 12px 8px;
   height: 100%; display: flex; flex-direction: column; gap: 8px;
   transform: translateY(100%); transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 .drawer.open .drawer-sheet { transform: translateY(0); }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; flex: none; }
+/* A window that covers a scene has its "?" and "✕" exactly where the scene has its "?" and last corner key. */
+.drawer .drawer-head { height: 48px; margin: 0 -4px; }
+.drawer .drawer-x { width: 48px; height: 48px; }
 .drawer-head h2 { margin: 0 0 0 4px; font-size: 18px; color: #ffe7b8; }
-.drawer-x { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 5px; background: #3a2a2c; color: #ffe7b8; font-size: 18px; font-weight: 900; cursor: pointer; }
-.drawer-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-right: 2px; }
+.drawer-x { flex: none; width: 44px; height: 44px; border: 1px solid #c38450; border-radius: 12px; background: #271d2de6; color: #ffe7b8; font-size: 18px; font-weight: 900; cursor: pointer; }
+.drawer-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-right: 2px; } /* 2px: the edge of the last key */
 
 /* Sub-tabs inside Restaurant & Workshop */
 .subtabs { display: flex; gap: 6px; margin-bottom: 10px; }
@@ -434,7 +432,6 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
   background: linear-gradient(#c98a4e, #8f5a35); box-shadow: inset 0 0 0 2px #e6b36f, 0 4px 0 #2a1a18;
 }
 .bag-scroll { display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border: 2px solid #4a2c22; border-radius: 8px; background: #2c3f42; }
-.bag-scroll { scrollbar-width: none; } .bag-scroll::-webkit-scrollbar { display: none; }
 /* Map of the whole case: filled share of each column, and a frame around the part on screen. Drag it to move. */
 .bag-map { position: relative; height: 38px; margin-top: 10px; border: 2px solid #c98a4e; border-radius: 8px; background: #1f2f32; overflow: hidden; touch-action: none; cursor: pointer; }
 .bag-fill { position: absolute; inset: 3px; display: flex; gap: 1px; align-items: stretch; }
@@ -636,7 +633,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .pick-card > .tags, .way-card > .tags, .way-card > small { grid-column: 1 / -1; }
 .pick-card.on, .way-card.on { border-color: #ffc26c; background: #463428; box-shadow: inset 0 0 0 1px #ffc26c; }
 .pick-n { position: absolute; top: -4px; left: 0; min-width: 24px; padding: 0 6px; border-radius: 12px; background: #ffbd60; color: #392315; font-size: 14px; line-height: 24px; font-style: normal; font-weight: 900; text-align: center; }
-.lab-tray { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 6px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: none; } .lab-tray > span { margin: auto; font-size: 13px; color: var(--muted); }
+.lab-tray { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 6px; overflow: auto hidden; overscroll-behavior: contain; } .lab-tray > span { margin: auto; font-size: 13px; color: var(--muted); }
 .lab-tray > * { flex: none; } .lab-tray button { position: relative; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; } .lab-tray .lab-pic { width: 42px; height: 42px; } .lab-tray .lab-pic > :first-child { font-size: 32px; }
 .lab-tray button::after { content: "−"; position: absolute; top: -4px; left: -5px; width: 17px; border-radius: 50%; background: #892f3c; color: #fff; font-size: 14px; line-height: 17px; font-weight: 900; text-align: center; }
 /* Techniques */
@@ -968,14 +965,15 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 #btnFarm { --pos:100% 33.3333%; }
 #btnCodex { --pos:66.6667% 33.3333%; }
 #btnBag { --pos:100% 100%; }
+#btnRetryCam { --pos:66.6667% 66.6667%; }
+#farmUp { --pos:100% 33.3333%; }
 #btnTeleBox { --pos:100% 66.6667%; }
-#btnMenu::before,#btnKitchen::before,#btnCodexMat::before,#btnModeRest::before,#btnFarm::before,#btnBag::before,.game-sprite.furniture { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
+#btnMenu::before,#btnKitchen::before,#btnCodexMat::before,#btnModeRest::before,#btnFarm::before,#farmUp::before,#btnBag::before,.game-sprite.furniture { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
 #farmHelpers::before,#btnReturnCruise::before,#btnGoHome::before { content:""; width:var(--icon,24px); height:var(--icon,24px); background:url('./art/advfoes.png') var(--pos,100% 100%)/400% 200% no-repeat; }
 #farmHelpers { --pos:0 100%; }
 .game-sprite.advcamp, .game-sprite.bento, .adv-pic .game-sprite.advcamp { background-image:url('./art/advcamp.png'); background-size:400% 100%; }
 .game-sprite.bento { --pos:100% 0; --icon:44px; } .card-row .game-sprite.advcamp { --icon:72px; }
 .trip-head { margin:14px 0 4px; font-size:16px; }
-.adv-info .sta { min-width:96px; background:linear-gradient(90deg,#8fd694 var(--sta),#fff3d8 var(--sta)); } .adv-info .sta.low { background:linear-gradient(90deg,#ff9d8a var(--sta),#fff3d8 var(--sta)); }
 #btnDaily { --pos:100% 33.3333%; }
 .coin { display:inline-block; width:1.35em; height:1.35em; margin:0 .15em 0 .1em; vertical-align:-.3em; background:url('./art/icons.png') 0 66.6667%/400% 400% no-repeat; }
 /* The same pictures as in the top row, wherever fame, explore XP or teleport energy is written. */
@@ -1006,9 +1004,17 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .mode-btn:active,.sub-btn:active { transform:scale(.95); }
 .mode-btn.active,.sub-btn.open { color:#ffe2a4; border-color:#df9450; background:#5a3728; box-shadow:inset 0 2px #805033,inset 0 -3px #341d1a; }
 .sub-btn .badge-num { position:absolute; top:-5px; right:2px; }
-/* Round-about keys in the top right corner of a scene. */
-.corner-keys { display:flex; gap:5px; flex:none; }
-#restKeys { position:absolute; top:6px; right:8px; z-index:3; }
+/* The row at the top of every scene, the same everywhere: "?" at the left, one label, corner keys at the right.
+   Same height, edges and gaps, so nothing jumps when the scene changes. It lets taps through between its keys. */
+.scene-head { position:relative; z-index:4; flex:none; display:flex; align-items:center; gap:6px; height:60px; padding:0 8px; pointer-events:none; }
+.scene-head > :is(button,.key-wrap,.corner-keys) { flex:none; pointer-events:auto; }
+.rest-canvas-wrap > .scene-head { position:absolute; top:0; left:0; right:0; }
+.head-tag { flex:0 1 auto; min-width:0; min-height:30px; display:flex; align-items:center; gap:7px; padding:3px 10px; border:1px solid #c38450; border-radius:12px; background:#271d2de6; color:#ffe6b7;
+  font-size:13px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; }
+.head-tag:empty { display:none; }
+@media (max-width:359px) { .ar-top-strip { gap:4px; } .ar-top-strip .head-tag { padding-inline:5px; font-size:10.5px; } .ar-top-strip .corner-keys { gap:4px; } }
+/* Keys in the top right corner of a scene. */
+.corner-keys { display:flex; gap:5px; flex:none; margin-left:auto; }
 .corner-key { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; min-width:48px; height:48px; padding:2px 3px 3px; border:1px solid #c38450; border-radius:12px;
   background:#271d2de6; color:#ffe6b7; font-size:11px; font-weight:900; line-height:1.15; white-space:nowrap; cursor:pointer; --icon:27px; }
 .corner-key:active { transform:scale(.95); }
@@ -1192,23 +1198,10 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .exp-icon.apex .game-sprite{--icon:min(37 * var(--vw),166px);filter:drop-shadow(0 5px 2px #351328) drop-shadow(0 0 7px #ff7046);image-rendering:pixelated}
 .ring-center .exp-icon.apex .game-sprite{--icon:calc(var(--ring)*.44)}
 
-#dayLabel{position:absolute;top:18px;left:46px;pointer-events:none;background:#271d2de6;color:#ffe6b7;border:1px solid #c38450;padding:4px 10px;border-radius:12px;font-size:13px;font-weight:bold}
 
 /* Map adventure */
 .adv-view { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #17141d; display: flex; flex-direction: column; }
 #advCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-.adv-info { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 60px 0 8px; pointer-events: none; }
-.adv-info span { padding: 4px 11px; border: 2px solid #4a2c22; border-radius: 999px; background: #fff3d8; color: #4a2c22; font-size: 14px; font-weight: 800; }
-.adv-info .low { background: #ff9d8a; }
-/* "?", stamina, place and "Back to Me" share one row at the top left. */
-.adv-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 6px; padding: 8px 8px 0; pointer-events: none; }
-.adv-top > button, .adv-top > .key-wrap, .adv-top .sta { flex: none; }
-.adv-top .adv-info span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.adv-top .adv-info .sta { flex: none; }
-.adv-top .adv-info span:nth-child(2) { flex-shrink: 12; } /* the place name gives way first */
-.adv-top > button, .adv-top > .key-wrap { pointer-events: auto; }
-.adv-top .adv-info { display: contents; }
-.adv-top > :is(#btnRankBoss, .key-wrap:has(> #btnRankBoss)) { margin-left: auto; }
 .adv-centre { padding: 4px 11px; border-radius: 999px; font-size: 14px; }
 .adv-card { position: absolute; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(340px, 92%); max-height: 80%; overflow-y: auto; padding: 14px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 15px; line-height: 1.55; box-shadow: 0 10px 28px #000a; }
 .adv-card[hidden] { display: none; }
@@ -1236,6 +1229,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .visit-bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:14px;background:#271d2df0;border:1px solid #c38450;color:#ffe6b7}
 .visit-name{font-size:14px;font-weight:900;overflow-wrap:anywhere}
 .visit-name small{color:#d9c39a;font-weight:700;margin-left:4px}
+.visit-news{font-size:13px;line-height:18px;height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#bff6f8;font-weight:700;font-variant-numeric:tabular-nums}
 .visit-keys{display:flex;gap:6px;flex-wrap:wrap}
 .visit-keys .pill-btn{flex:1;min-height:38px}
 .visit-tag{align-self:center;padding:4px 10px;border-radius:999px;background:rgba(99,217,200,.18);border:1px solid #63d9c8;color:#bff6f8;font-size:13px;font-weight:800}
@@ -1275,7 +1269,6 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .me-key.todo::after{top:1px;right:1px}
 /* It hangs over the scene, so the row below starts a little lower on the left. */
 .top-bar{z-index:45}
-.farm-view .field-head{padding-top:14px}
 .rank-key::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg stroke='%233a2218' stroke-width='3.500' stroke-linejoin='round'%3E%3Cpath d='M17 14H6c0 13 5 20 15 21M47 14h11c0 13-5 20-15 21' fill='none' stroke-width='9'/%3E%3Cpath d='M17 14H6c0 13 5 20 15 21M47 14h11c0 13-5 20-15 21' fill='none' stroke='%23d9922e' stroke-width='4'/%3E%3Cpath d='M27 38h10v11H27z' fill='%23c97a24'/%3E%3Cpath d='M15 6h34v14c0 13-7 22-17 22S15 33 15 20z' fill='%23f6bd42'/%3E%3Cpath d='M18 49h28l3 10H15z' fill='%23a4482f'/%3E%3C/g%3E%3Cpath d='M20 10h5v12c0 6 2 10 5 13-7-2-10-8-10-15z' fill='%23ffe49a'/%3E%3Cpath d='M34 13l2.600 5.300 5.900.8-4.300 4.100 1 5.800-5.200-2.800-5.200 2.800 1-5.800-4.300-4.100 5.900-.8z' fill='%23fff3d0'/%3E%3C/svg%3E") center/contain no-repeat}
 .decor-key{position:absolute;right:8px;bottom:8px;z-index:3}
 #btnEditLayout::before{content:"";flex:none;width:var(--icon,24px);height:var(--icon,24px);background:url('./art/icons.png') 33.3333% 100%/400% 400% no-repeat}
@@ -1431,6 +1424,9 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .vault-tag{position:absolute;top:3px;left:4px;font-size:11px}
 .vault-detail{margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--amber);background:rgba(16,22,36,.95);font-size:13px}
 .vault-detail p{margin:6px 0 0;color:var(--muted)}
+.vault-detail .ways{margin:8px 0;padding:8px;border-radius:8px;background:rgba(255,255,255,.05)}
+.vault-detail .ways p{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px;color:inherit}
+.vault-detail .ways p > :first-child{color:var(--amber)}
 .vault-detail-head{display:flex;gap:8px;align-items:center}
 .vault-detail-head small{font-size:12px}
 .vault-grid > .vault-detail{grid-column:1/-1;margin-top:0}
@@ -1441,9 +1437,8 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .vault-ico .game-sprite{--icon:40px}
 .vault-ico .game-sprite.advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
 /* The codex is a scene, not a window: head, tabs, search and filters stay, the cards scroll. */
-.codex-view{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:8px 12px 6px;background:#201d25}
-.codex-head{display:flex;align-items:center;gap:6px;flex:none}
-.codex-head b{flex:1;min-width:0;font-size:14px;color:#ffe7b8}
+.codex-view{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:0 12px 6px;background:#201d25}
+.codex-view > .scene-head{margin:0 -12px -6px}
 .codex-find{display:flex;gap:6px;margin:6px 0}
 .codex-find select{flex:0 1 auto;min-width:0;max-width:112px;min-height:38px;background:#090d16;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 5px;font:inherit;font-size:12px}
 .codex-view .subtab-btn{padding:8px 2px}
@@ -1464,12 +1459,10 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 /* Feature guide */
 .help-btn{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #6b4a2e;background:#f6d48a;color:#4a2c22;font:inherit;font-size:16px;font-weight:900;line-height:1;cursor:pointer;padding:0}
 /* Every "?" sits at the top left: of the screen, or of the window before its title. */
-.drawer-head .help-btn{margin-right:8px}
+.drawer-head .help-btn{margin-right:6px}
 .drawer-head > :is(.help-btn, .key-wrap:has(> .help-btn)) + *{flex:1;min-width:0}
 .merchant-title{font-size:16px;font-weight:900;color:var(--amber)}
-.help-diner{position:absolute;left:8px;top:15px;z-index:4}
-.ar-top-strip > :is(.help-btn, .key-wrap:has(> .help-btn)) + .ar-lv-pill{margin-right:auto}
-.visiting .help-diner{display:none}
+.visiting .scene-head > :is(.help-btn,.key-wrap:has(> .help-btn)){display:none}
 .adv-centre[hidden],#btnGoHome[hidden]{display:none !important}
 .help-sheet{max-width:430px}
 .help-title{font-size:16px;font-weight:900;color:var(--amber)}
@@ -1483,8 +1476,6 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .help-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .help-card{display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);font:inherit;font-size:13px;cursor:pointer;text-align:left}
 .help-card img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:6px;background:#090d16}
-.ar-top-strip .ar-lv-pill{min-width:0;white-space:normal;line-height:1.25;border-radius:14px}
-@media (max-width:359px){.ar-top-strip{padding-inline:6px;gap:4px}.ar-top-strip .ar-lv-pill{padding:3px 5px;font-size:10.5px;text-align:center}.ar-top-strip #btnRetryCam{padding-inline:6px;min-width:0}}
 html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 /* Map battle: foe health, skills and their progress */
 .foe-hp { display: block; min-width: 132px; padding: 1px 10px; border: 2px solid #4a2c22; border-radius: 999px; font-size: 14px; text-align: center; background: linear-gradient(90deg, #ff8d7d var(--hp), #d9c39a var(--hp)); }
@@ -1523,7 +1514,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 /* The strip on top: level, experience, points. */
 .war-head { display:flex; align-items:center; gap:10px; padding:8px 10px; border:2px solid #c38450; border-radius:14px; background:linear-gradient(115deg,#4a2a22,#7a4128); }
 .war-lv { flex:none; display:grid; place-content:center; justify-items:center; min-width:54px; height:54px; padding:0 6px; border:3px solid #4a2c22; border-radius:14px; background:#ffc95e; color:#4a2620; line-height:1.1; } .war-lv b { font-size:18px; font-weight:900; } .war-lv small { font-size:11px; font-weight:800; }
-.war-xp { flex:1; min-width:0; } .war-xp > div:first-child { display:flex; justify-content:space-between; flex-wrap:wrap; gap:0 8px; font-size:13px; font-weight:800; color:#ffe7b8; } .war-xp > small { display:block; font-size:12px; line-height:1.3; color:#e9cdb0; } .war-xp .xp-bar-track { height:10px; margin:3px 0; } .xp-bar-fill.sta { background:linear-gradient(90deg,#4fb86a,#b7ec7a); }
+.war-xp { flex:1; min-width:0; } .war-xp > div:first-child { display:flex; justify-content:space-between; flex-wrap:wrap; gap:0 8px; font-size:13px; font-weight:800; color:#ffe7b8; } .war-xp > small { display:block; font-size:12px; line-height:1.3; color:#e9cdb0; } .war-xp .xp-bar-track { height:10px; margin:3px 0; }
 .war-pts { flex:none; display:grid; grid-template-columns:auto auto; align-items:center; justify-content:center; column-gap:3px; min-width:56px; color:#ffe58a; line-height:1.15; } .war-pts .kit,.war-pts .kit-sign { font-size:24px; } .war-pts b { font-size:19px; font-weight:900; } .war-pts small { grid-column:1 / 3; text-align:center; font-size:12px; font-weight:800; }
 /* The card that stays at the bottom while the page scrolls: what is picked, and its key. */
 .war-foot { position:sticky; bottom:0; z-index:4; display:grid; gap:7px; margin-top:12px; padding:10px 12px 12px; border:2px solid var(--gc,#c38450); border-radius:16px; background:#33241f; box-shadow:0 -8px 14px #14101a99; }
@@ -1623,11 +1614,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
   display:flex; flex:1; min-height:0; flex-direction:column; position:relative; overflow:hidden;
   color:#fff2cc; background:radial-gradient(ellipse at top,#386765,transparent 78%),#24232e;
 }
-.field-head,.mission-view .adv-top { display:flex; align-items:center; gap:10px; padding:10px 12px 4px; font-weight:900; }
-.field-head #farmStock { display:flex; align-items:center; gap:9px; margin-left:auto; font-size:14px; white-space:nowrap; }
 #farmStock span { display:inline-flex; align-items:center; gap:2px; }
-@media (max-width:380px) { .farm-view .field-head { gap:4px; } .farm-view .field-head strong,.farm-view #farmStock,.farm-view #farmUp { padding-inline:7px; font-size:13px; } .farm-view #farmStock { gap:5px; } .farm-view #farmUp { margin-left:0; } }
-@media (max-width:350px) { .farm-view .field-head { gap:4px; } .farm-view .field-head > * { flex:none; } .farm-view .field-head strong,.farm-view #farmStock,.farm-view #farmUp { padding-inline:5px; font-size:12px; } }
 .field-scroll { overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:10px 14px 18px; width:100%; max-width:600px; margin:0 auto; }
 .field-scroll button { color:#492e26; font-weight:900; background:#ffedc5; border:3px solid #412c28; border-radius:16px; box-shadow:inset 0 -5px #0002,0 3px #17151a80; }
 .field-scroll button:disabled { opacity:.65; }
@@ -1649,8 +1636,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .raid-deck { --gc:#8fe08a; --peek:16px; position:relative; margin-inline:-6px; border:3px solid color-mix(in srgb,var(--gc) 55%,#2b1a22); border-radius:26px; background:#1d151f; box-shadow:0 4px #151420; transition:border-color .25s,box-shadow .25s; }
 .raid-deck[data-level="3"] { border-color:#ff5a94; box-shadow:0 0 0 2px #4a0f2e,0 0 22px 2px #ff2f7dcc,0 4px #151420; }
 .raid-stage { position:relative; }
-#raidSlides { position:relative; display:flex; gap:8px; padding:10px var(--peek) 8px; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:none; }
-#raidSlides::-webkit-scrollbar { display:none; }
+#raidSlides { position:relative; display:flex; gap:8px; padding:10px var(--peek) 8px; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; }
 #raidSlides.dragged { scroll-snap-type:none; cursor:grabbing; user-select:none; }
 @media (hover:hover) { #raidSlides { cursor:grab; } }
 /* One fixed height for every boss and grade, and the words at the same place whatever the width of the rim (--line).
@@ -1724,9 +1710,11 @@ html[lang="en"] #raidEvent > b { max-width:50%; font-size:min(19px,calc(4.9 * va
 .event-foot > em { flex:none; white-space:nowrap; padding:7px 20px 9px; border-radius:12px; background:#ffd477; box-shadow:inset 0 -4px #0002; color:#3b2822; font-size:15px; font-style:normal; font-weight:900; line-height:1.2; text-shadow:none; }
 #missions #raidEvent .raid-medals { display:flex; gap:3px; padding:3px 8px; border-radius:99px; background:#160a2bd9; } .raid-medals i { flex:none; width:26px; line-height:0; opacity:.55; filter:grayscale(1); } #missions #raidEvent .raid-medals .medal { max-width:none; } .raid-medals i.met { opacity:1; filter:none; }
 /* The event boss is too big for its card: the head rises over the upper edge, while the right side and the feet end at the rim. */
-#missions #raidEvent { height:164px; min-height:0; overflow:clip visible; margin-top:26px; }
-.route-card#raidEvent .game-sprite { --icon:min(66 * var(--vw),226px); --cut:calc(.16 * var(--icon)); --side:var(--cut); right:calc(-1 * var(--side)); bottom:calc(-1 * var(--cut)); clip-path:inset(0 var(--side) var(--cut) 0 round 0 0 18px 0); transform:none; }
-@media (max-width:350px) { .route-card#raidEvent .game-sprite { --side:calc(.25 * var(--icon)); } }
+/* overflow stays visible: Safari on iPhone cuts the head off with "clip visible". The sprite is a window as high as the head reaches, with the bigger picture inside, so nothing sticks out sideways. */
+#missions #raidEvent { height:164px; min-height:0; overflow:visible; margin-top:34px; }
+.route-card#raidEvent .game-sprite { --icon:min(72 * var(--vw),240px); --side:.8; right:0; bottom:0; width:calc(var(--side) * var(--icon)); height:calc(.84 * var(--icon)); overflow:hidden; border-radius:0 0 18px 0; background:none; transform:none; }
+#raidEvent .game-sprite::before { content:""; display:block; width:var(--icon); height:var(--icon); background:url('./art/bosses-event.webp') var(--pos)/500% 100% no-repeat; }
+@media (max-width:350px) { .route-card#raidEvent .game-sprite { --side:.7; } }
 #missions .expedition {
   background:radial-gradient(circle at 82% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#173939,#346766);
   border-color:#73cba9;
@@ -2113,14 +2101,10 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 
 /* The floor and the crop atlas use the same portrait composition. */
 .farm-view { container-type:size; isolation:isolate; background:#d9a359; --cut:57.10cqh; --strip:36.46cqh; }
-.farm-view .field-head { position:relative; z-index:3; color:#fff5d8; padding:8px; }
-.field-head strong { white-space:nowrap; }
 [data-unequip] small { max-width:100%; white-space:normal; }
-.farm-view .field-head { gap:6px; }
-.field-head strong,#farmStock,#farmHint,#farmUp { border:1px solid #7a5a45; background:#241f29f0; padding:6px 10px; border-radius:10px; }
+#farmHint { border:1px solid #7a5a45; background:#241f29f0; padding:6px 10px; border-radius:10px; }
 /* The view scrolls over the land. The greenhouse picture is cut once; every hall puts a strip of floor in at the cut. */
-.farm-world { position:absolute; inset:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
-.farm-world::-webkit-scrollbar { display:none; }
+.farm-world { position:absolute; inset:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
 #farmLand { --halls:0; position:relative; width:100%; height:calc(100cqh + var(--halls) * var(--strip)); }
 #farmLand > i { position:absolute; left:0; right:0; background:url('./art/greenhouse.webp') 0 0 / 100% 100cqh no-repeat; }
 #farmLand > .floor-top { top:0; height:calc(var(--cut) + 1px); }
@@ -2150,7 +2134,6 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .bears i:nth-child(2) { left:18%; top:58%; }
 .bears i:nth-child(3) { left:82%; top:54%; }
 .bears i:first-child:not(:only-child) { top:28%; }
-#farmUp { min-height:44px; margin-left:4px; color:#ffdc9c; border-color:#aa7444; background:#463428; font-size:14px; font-weight:900; white-space:nowrap; }
 .plot small { display:flex; align-items:center; gap:5px; position:absolute; white-space:nowrap; left:50%; bottom:0; transform:translateX(-50%); border-radius:12px; font-size:12px; font-weight:900; background:#402d28; color:#fff6d5; padding:3px 10px; font-variant-numeric:tabular-nums; }
 .plot small:empty { display:none; }
 .plot.ripe small { background:#205b39; border:2px solid #ffe69b; color:white; }
@@ -2162,7 +2145,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .farm-bot .game-sprite { --icon:min(15cqw,9cqh); position:relative; background-image:url('./art/advfoes.png'); background-size:400% 200%; }
 #farmHint { position:absolute; bottom:2%; left:6px; right:calc(clamp(44px,14.4cqw,56px) + 14px); width:fit-content; margin:auto; text-align:center; font-size:13px; font-weight:900; pointer-events:none; }
 /* Collect everything: in the corner, clear of the plots and the hint. With nothing ripe it fades and lets taps through. */
-#farmReap { position:absolute; z-index:3; right:6px; bottom:6px; width:clamp(44px,14.4cqw,56px); aspect-ratio:1; }
+#farmReap { position:absolute; z-index:3; right:8px; bottom:8px; width:clamp(44px,14.4cqw,56px); aspect-ratio:1; }
 #farmReap .key-wrap { width:100%; height:100%; }
 #farmCollect { position:relative; width:100%; height:100%; padding:5px; border:2px solid #572f26; border-radius:16px; background:#ffe3a3; box-shadow:0 3px 0 #572f26; }
 #farmCollect svg { display:block; width:100%; height:100%; }
@@ -2744,7 +2727,6 @@ span.rarity {
   #settingsLang .lang-switch button { padding-inline:7px; font-size:12px; }
   #accountModal .drawer-head { gap:4px; flex-wrap:wrap; }
   #accountModal .drawer-head > div:first-child { white-space:nowrap; font-size:14px !important; }
-  #accountModal #closeAccount { padding-inline:7px; }
   #restCrewPane .shift-toggles button { font-size:12px; padding-inline:6px; }
 }
 
@@ -2839,7 +2821,7 @@ span.rarity {
 .farm-head { display:flex; align-items:center; gap:8px; }
 .farm-head > b { flex:1; min-width:0; display:flex; align-items:center; gap:8px; font-size:18px; line-height:1.25; color:#ffe7b8; overflow-wrap:anywhere; }
 .farm-head > b i:not([class]) { font-style:normal; color:#ffc26c; } .farm-head > b small { display:block; margin-top:2px; font-size:13px; color:#ffc26c; font-variant-numeric:tabular-nums; } .farm-head > b > span:not([class]) { min-width:0; } .farm-head .short { color:#ffac91; }
-#farmActions #closeFarm { flex:none; width:44px; height:44px; padding:0; border:1px solid var(--line); border-radius:5px; background:#3a2a2c; color:#ffe7b8; font-size:18px; font-weight:900; }
+#farmActions #closeFarm { flex:none; width:44px; height:44px; padding:0; border:1px solid #c38450; border-radius:12px; background:#271d2de6; color:#ffe7b8; font-size:18px; font-weight:900; }
 .bot-only { display:flex; align-items:center; gap:4px; height:44px; padding:0 10px 0 7px; border:1px solid #69534a; border-radius:9px; background:#302932; color:#ead9bc; font-size:13px; font-weight:800; white-space:nowrap; }
 .bot-only.on { border-color:#5f9c7f; background:#226344; color:#fff; }
 .farm-tabs { display:flex; gap:5px; }
@@ -2866,8 +2848,7 @@ span.rarity {
 .farm-dock { padding-top:8px; border-top:1px solid #46393c; }
 #farmActions .slot-note { margin:0 0 5px; } .slot-note b { color:#ffac91; }
 .slot-row { display:flex; gap:5px; }
-.slot-strip { flex:1 1 0; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; position:relative; }
-.slot-strip::-webkit-scrollbar { display:none; }
+.slot-strip { flex:1 1 0; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; position:relative; }
 .farm-tabs.slot-strip button { flex:1 0 44px; min-width:44px; font-size:14px; }
 .slot-row #slotsMost { padding-inline:10px; }
 .farm-go { display:block; width:100%; min-height:48px; margin-top:8px; padding:6px 10px; border:1px solid #ffda99; border-radius:10px; background:#ffbd60; color:#392315; box-shadow:inset 0 -3px #ce7e31; font-size:15px; font-weight:900; text-wrap:balance; cursor:pointer; }

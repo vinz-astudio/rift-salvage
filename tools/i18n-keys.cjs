@@ -10,7 +10,7 @@ const walk = require('internal/deps/acorn/acorn-walk/dist/walk');
 
 const ROOT = path.join(__dirname, '..');
 // install.js is not here: it runs without the game's texts and has its own two languages.
-const FILES = ['data.js', 'items-extra.js', 'recipes-ur.js', 'iso-scene.js', 'feedback.js', 'adventure.js', 'honors.js', 'boards.js', 'events.js', 'cloud-sync.js', 'app.js', 'social.js', 'help.js', 'guide.js'];
+const FILES = ['data.js', 'items-extra.js', 'recipes-ur.js', 'iso-scene.js', 'feedback.js', 'adventure.js', 'honors.js', 'boards.js', 'events.js', 'cloud-sync.js', 'app.js', 'visit.js', 'social.js', 'help.js', 'guide.js'];
 const HAN = /[\u3400-\u9fff\uff01-\uff5e\u3001-\u3011]/;
 const HEAD = "var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });";
 

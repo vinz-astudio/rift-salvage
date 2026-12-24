@@ -94,10 +94,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
   // the same capacity as the old 12 x 6 to 36 x 6 case.
   const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 4;
-  // One teleport energy pays for sending the box home and for each boss challenge. More comes twice a day, at midnight and noon UTC+8 (D.ENERGY).
+  // One teleport energy pays for sending the box home and for each boss challenge. More comes every six hours, at 0, 6, 12 and 18 o'clock UTC+8 (D.ENERGY).
+  // Slots are counted in half days, a refill at every half of one: up to v13.56 there was one refill per half day, so those saves need no conversion.
   const HALF_DAY = 43200000, ZONE = 28800000;
-  const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY);
-  const refillTime = () => { const d = new Date((energySlot() + 1) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY * 2) / 2;
+  const refillTime = () => { const d = new Date((energySlot() + .5) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const shortEnergy = need => _t`传送能源不足（需 ${need}），${refillTime()} 补充 ${D.ENERGY.add} 点`;
   const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
@@ -185,7 +186,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     equip: {},
     ownedEquip: [],
     seenAt: 0,              // last second the diner was run, by the real clock
-    energy: D.ENERGY.add,   // teleport energy
+    energy: D.ENERGY.start,   // teleport energy
     cruiseActive: false,
     guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet, ease: help left against easy bosses (adventure.js)
     bestGrades: {}, bestTimes: {}
@@ -368,9 +369,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
-    // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
+    // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
     // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
-    if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.add;
+    if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.start;
     save.energy = whole(save.energy, D.ENERGY.most);
     save.energyAt = Number.isFinite(save.energyAt) ? Math.min(save.energyAt, energySlot()) : energySlot();
     delete save.teleEnergy; delete save.regenLeft;
@@ -904,7 +905,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (away) return;
     state.events.unshift(txt);
     if (state.events.length > 4) state.events.length = 4;
-    if ($('liveTicker')) $('liveTicker').textContent = txt;
+    if ($('liveTicker') && !window.RIFT_GAME?.visiting) $('liveTicker').textContent = txt;      // on a visit the line belongs to the other diner
   }
   function markDiscoveredItem(id) {
     if (id && D.ITEMS[id] && !state.discoveredItems.includes(id)) state.discoveredItems.push(id);
@@ -1613,6 +1614,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
+  const inChests = f => f.id !== 'f_counter';
   function winChest(target, taps = 0) {
     if (Math.random() < 0.25) {
       state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
@@ -1643,7 +1645,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     let furnDrop = null;
     if (Math.random() < 0.35) {
-      const furnPool = D.FURNITURE.filter(f => f.id !== 'f_counter');
+      const furnPool = D.FURNITURE.filter(inChests);
       const f = furnPool[Math.floor(Math.random() * furnPool.length)];
       if (f) {
         const plan = !state.plans.includes(f.id) && Math.random() < 0.6;
@@ -2817,14 +2819,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return ur;
   }
 
+  // What a trader carries besides furniture. The codex reads this too.
+  const TRADER_TOP = 3, tradersOf = id => D.ITEMS[id].tier > TRADER_TOP ? [] : D.MERCHANT_TYPES.filter(m => m.specialty === 'all' || m.specialty === D.ITEMS[id].cat);
   function generateMerchantOffer(merchantType, merchantLv) {
     const mType = merchantType || D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
     const mLv = Math.max(1, Math.min(5, merchantLv || 1));
     const lvDef = D.MERCHANT_LEVELS[mLv - 1];
     const count = lvDef.minItems + Math.floor(Math.random() * (lvDef.maxItems - lvDef.minItems + 1));
 
-    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier < 4);
-    const specKeys = mType.specialty === 'all' ? allKeys : allKeys.filter(k => D.ITEMS[k].cat === mType.specialty);
+    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= TRADER_TOP);
+    const specKeys = allKeys.filter(k => tradersOf(k).includes(mType));
     const pool = specKeys.length >= count ? [...specKeys] : [...specKeys, ...allKeys.filter(k => !specKeys.includes(k))];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -2861,14 +2865,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const itemId = target.itemId + (evolved ? '__up' : ''), def = D.ITEMS[itemId];
     onCaptureSuccess({ ...target, itemId, def, tier: def.tier, tInfo: D.TIERS[def.tier], quantity });
   }
+  // The small extra that comes with every catch.
+  const comesAlong = id => D.ITEMS[id].isSeasoning || D.ITEMS[id].cat === 'junk' && D.ITEMS[id].tier <= 1;
   function onCaptureSuccess(target) {
     const def = target.def, t = target.tInfo;
     cue('loot'); impact([30, 35, 65]);
 
     const pace = capturePace();
     const mainQty = target.quantity ?? captureQuantity(def);
-    const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning);
-    const lowJunkKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].cat === 'junk' && D.ITEMS[k].tier <= 1);
+    const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning && comesAlong(k));
+    const lowJunkKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].cat === 'junk' && comesAlong(k));
     const pickJunk = lowJunkKeys.length && Math.random() < 0.45;
     const bonusPool = pickJunk ? lowJunkKeys : seasKeys;
     const bonusId = bonusPool[Math.floor(Math.random() * bonusPool.length)];
@@ -4091,6 +4097,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return recipe.length > 0 && recipe.every(([id, need]) => (state.vault[id] || 0) >= need);
   }
   // Returns true when the thrift skill saved the ingredients.
+  const GATHER_TOP = 2;   // the best tier auto-gather brings
   function deductDishMaterials(dish) {
     const saved = Math.random() < D.thriftChance(state.upgrades.thrift);
     if (!saved) for (const [id, need] of Object.entries(dish.materials || {})) {
@@ -4775,7 +4782,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const missingIds = [], rare = [];   // gold-tier and rarer items must be found or bought
         for (const d of sourceDishes) {
           for (const [id, need] of Object.entries(d.materials || {})) {
-            if ((state.vault[id] || 0) < need) (D.ITEMS[id].tier <= 2 ? missingIds : rare).push(id);
+            if ((state.vault[id] || 0) < need) (D.ITEMS[id].tier <= GATHER_TOP ? missingIds : rare).push(id);
           }
         }
         const m = state.market, limit = D.gatherLimit(state.upgrades.gatherQty), left = limit - (m.gathered || 0);
@@ -5611,11 +5618,43 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Total Codex & Daily Quests ----
   const hasFurniture = f => (state.furnitureInv[f.id] || 0) > 0 || [...state.layout, ...(state.front?.items || [])].some(n => n.id === f.id);
   // One list for everything, laid out like a warehouse: tabs, search, filters, cards with the stock, a detail card.
-  // Entry: { id, ico, name, sec: section, tier, known: false hides the name, have: in stock or owned, note: corner text, about: () => lines }
+  // Entry: { id, ico, name, sec: section, tier, known: false hides the name, have: in stock or owned, note: corner text, about: () => lines, ways: see below }
+  // ways: () => [[icon, where, text]], how to get it. Worked out from the same tables and rules the game rolls with, never written
+  // by hand for one entry, so a changed rule or a new item stays right. Shown for unknown entries too. tests/codex.cjs plays the sources and compares.
+  const nameList = list => list.join(_t('、'));
+  // Which boss grades it drops at, as words. Better grades leave the plain things out.
+  function gradeWords(has) {
+    const G = window.RIFT_ADVENTURE.GRADES, on = G.filter(has);
+    if (on.length === G.length) return '';
+    if (has(G.at(-1))) return on.length > 1 ? _t`，${on[0].name}以上难度` : _t`，只在${on[0].name}难度`;
+    return _t`，只在${nameList(on.map(g => g.name))}难度`;
+  }
+  function itemWays(id) {
+    const A = window.RIFT_ADVENTURE, it = D.ITEMS[id], { tier, cat } = it, F = D.FARM, out = [], known = state.discoveredItems.includes(id) || state.vault[id] > 0;
+    const odds = D.EXPLORE_LEVELS.map(l => l.probs[tier]), last = D.EXPLORE_LEVELS.filter(l => l.probs[tier] > 0).at(-1).lv;
+    out.push(['🧭', _t('巡航探索'), _t`裂隙、宝箱，还有遗迹的「${adventure.sitesOf(id).join(_t('」「'))}」。`
+      + (comesAlong(id) ? _t('抓别的素材时也常附带。') : odds.at(-1) > odds[0] ? _t('扫描等级越高越容易遇到。') : last < odds.length ? _t`主要在扫描 Lv.1 到 Lv.${last}。` : '')]);
+    const from = A.GRADES.filter(g => g.loot[tier] > 0);
+    if (from.length) {
+      const own = A.BOSSES.filter(b => b.cat === cat).map(b => b.name), grades = gradeWords(g => from.includes(g));
+      out.push(['👑', _t('首领'), (A.BOSS_EXTRA.includes(cat) ? _t`${nameList(own)}掉得最多，其他首领也会掉` : _t`${nameList(own)}会掉`) + grades + _t('。')]);
+    }
+    if (tier <= D.AUTO_BUY.maxTier) out.push(['🏪', _t('食材市场'), _t('每小时随机上架。') + (canOrder(id) ? _t('见过以后还能指定订货。') : '')]);
+    const sellers = tradersOf(id);
+    if (sellers.length) out.push(['🧳', _t('旅商'), _t`${nameList(sellers.map(m => m.name))}有时会卖。`]);
+    const grow = D.growPlan(id), make = D.makePlan(id), swap = swapLevel(id);
+    if (grow) out.push(['🌱', _t('培育'), _t`工厂 Lv.${grow.lv} 起可以种养` + (tier > F.startTier ? _t('，要先有 1 份样本') : '') + _t('。')]);
+    if (make) out.push(['⚗️', _t('加工坊'), _t`工厂 Lv.${make.lv} 起可以做` + (known ? _t('：') + partList(make.needs) : '') + _t('。')]);
+    if (swap) out.push(['📋', _t('交换订单'), _t`工厂 Lv.${swap} 起，用收成来换。`]);
+    if (id === F.scrap) out.push(['🍽️', _t('餐厅'), _t`每做 ${F.scrapEvery} 道菜留下 1 份。`]);
+    if (tier <= GATHER_TOP) out.push(['🧺', _t('自动采集'), _t('菜单上的菜用到它又缺货时，会自己带回来。')]);
+    if (window.RIFT_EVENTS.MARKS.some(g => g.gift && g.tiers.includes(tier))) out.push(['🏆', _t('首领狂想'), _t`轮到${catName(cat)}首领的那一周，达标奖励里会有。`]);
+    return out;
+  }
   const catName = cat => FILTER_CATS.find(x => x[0] === cat)?.[1] || '';
   const codexItems = want => Object.entries(D.ITEMS).filter(([, it]) => (it.cat === 'junk') === want).map(([id, it]) => ({
     id, ico: itemIco(it), name: it.name, sec: catName(it.cat), tier: it.tier, known: state.discoveredItems.includes(id) || state.vault[id] > 0, have: state.vault[id] || 0,
-    tag: D.isVessel(id) ? '🍽️' : '', about: () => itemAbout(id), hint: _t('探索、培育、交换订单或食材市场都可能遇到。')
+    tag: D.isVessel(id) ? '🍽️' : '', about: () => itemAbout(id), ways: () => itemWays(id)
   }));
   // Suggested seasoning and cooking. Better food has more suitable ways, and some are always kept back.
   function tasteAbout(id) {
@@ -5632,7 +5671,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const gear = Object.values(D.EQUIP_ITEMS).filter(e => e.craftCost.items[id]).map(e => e.name);
     const furniture = D.FURNITURE.filter(f => f.craftCost?.[id]).map(f => f.name);
     return [D.ITEMS[id].desc, ...tasteAbout(id), D.isVessel(id) && _t('🍽️ 器皿：客人点餐时用来盛菜。'),
-      D.growPlan(id) ? _t`🌱 培育工厂 Lv.${D.growPlan(id).lv} 起可以培育` : _t('📋 培育工厂的交换订单可以换到'),
       tools.length && _t('🔨 打造厨具要用：') + tools.join(_t('、')), gear.length && _t('🛡️ 制作装备要用：') + gear.join(_t('、')),
       furniture.length && _t('🪑 制作家具要用：') + furniture.join(_t('、')),
       dishes.length && _t('🍲 菜谱要用：') + dishes.slice(0, 6).join(_t('、')) + (dishes.length > 6 ? ' …' : '')];
@@ -5641,45 +5679,60 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const dishStars = d => `🍊${d.edibleStars} 💀${d.darkStars}`;
   function codexRecipes() {
     const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: D.dishPic(d), name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
-      about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
+      ways: () => [['🧪', _t('菜品实验'), _t('自己做出来，或在别的餐厅吃会的。')]], about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
     return [...own, ...D.UR_RECIPES.map(r => { const ok = state.urUnlocked.includes(r.id);
-      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), hint: _t('探索捕获时有机会领悟。'),
+      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
         about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
   }
   const codexTools = () => D.UTENSILS.map(u => { const ok = state.unlockedUtensils.includes(u.id);
-    return { id: u.id, ico: D.bookPic('u_' + u.id), name: u.name, have: ok ? 1 : 0, note: ok ? '✓' : '', about: () => [u.desc, !ok && _t('在「后厨管理」的「厨具管理」打造：') + partList(u.cost) + (u.goldCost ? ` ${COIN}${u.goldCost}` : '')] }; });
+    return { id: u.id, ico: D.bookPic('u_' + u.id), name: u.name, have: ok ? 1 : 0, note: ok ? '✓' : '', about: () => [u.desc], ways: () => [Object.keys(u.cost || {}).length ? ['🔨', _t('打造'), _t('在「后厨管理」的「厨具管理」：') + partList(u.cost) + (u.goldCost ? ` ${COIN}${D.money(u.goldCost)}` : '')] : ['🎒', _t('自带'), _t('一开始就有。')]] }; });
+  function furnitureWays(f) {
+    if (f.required) return [['🎒', _t('自带'), _t('一开始就有，也不能收走。')]];
+    const gift = D.UTENSILS.filter(u => u.gift === f.id).map(u => u.name);
+    return [['🔨', _t('制作'), _t('在餐厅右上角的「布置」：') + partList(f.craftCost) + (f.goldCost ? ` ${COIN}${D.money(f.goldCost)}` : '')],
+      gift.length && ['🎁', _t('附送'), _t`第一次打造${nameList(gift)}时送 1 个。`],
+      inChests(f) && ['🧰', _t('宝箱'), _t('巡航探索的宝箱里，有时会有成品或图纸。学会图纸后制作不用金币。')],
+      ['🧳', _t('旅商'), _t`${nameList(D.MERCHANT_TYPES.filter(m => m.sellsFurniture).map(m => m.name))}有时会卖。`]].filter(Boolean);
+  }
   const codexFurniture = () => D.FURNITURE.map(f => {
     const n = (state.furnitureInv[f.id] || 0) + [...state.layout, ...(state.front?.items || [])].filter(x => x.id === f.id).length;
-    return { id: f.id, ico: furnitureIcon(f), name: f.name, sec: BUILD_TABS.find(([key]) => key === f.cat)?.[1] || _t('摆设'), have: n, about: () => [f.bonusText, _t('在餐厅右上角的「布置」制作：') + partList(f.craftCost) + (f.goldCost ? ` ${COIN}${f.goldCost}` : '')] }; });
+    return { id: f.id, ico: furnitureIcon(f), name: f.name, sec: BUILD_TABS.find(([key]) => key === f.cat)?.[1] || _t('摆设'), have: n, about: () => [f.bonusText], ways: () => furnitureWays(f) }; });
   // The machines of the factory. A bed counts the plots that use it now.
   function codexMachines() {
-    const inUse = key => farmPlots().filter(p => D.growPlan(p.id)?.bed === key).length, build = _t('在培育工厂的「设备扩建」建造。');
+    const inUse = key => farmPlots().filter(p => D.growPlan(p.id)?.bed === key).length, build = kind => [['🏗️', _t('建造'), _t`在培育工厂的「设备扩建」，工厂 Lv.${D.FARM.halls.find(h => h.kind === kind).lv} 起。`]];
     const beds = [['plant', _t('种蔬菜和谷物，在空地播种就会搭好。')], ['fungi', _t('种各种菌菇，在空地接种就会搭好。')], ['sea', _t('养水产，在空地投喂就会搭好。')], ['meat', _t('培养肉类，在空地开工就会搭好。')], ['season', _t('发酵调味料，在空地开工就会搭好。')]];
-    return [...beds.map(([key, text]) => ({ id: 'bed-' + key, ico: D.bookPic('m_bed-' + key), name: BEDS[key].label, sec: _t('培育设备'), have: inUse(key), about: () => [text, _t('数量是现在正在使用的地块。')] })),
-      { id: 'maker', ico: D.bookPic('m_maker'), name: _t('加工机'), sec: _t('厂房与帮手'), have: farmMakers().length, about: () => [D.rarityText(_t('把 III 级食材做成 IV 级，再一步步做到 VI 级。')), _t('每座加工坊有 2 台。') + build] },
-      { id: 'hall-make', ico: D.bookPic('m_hall-make'), name: _t('加工坊'), sec: _t('厂房与帮手'), have: builtHalls('make'), about: () => [_t('放加工机的厂房。所有机器都在同一间。'), build] },
-      { id: 'hall-grow', ico: D.bookPic('m_hall-grow'), name: _t('温室'), sec: _t('厂房与帮手'), have: builtHalls('grow'), about: () => [_t('每座多 4 块地。'), build] },
-      { id: 'robot', ico: adventure.icon(['advfoes', 4]), name: _t('帮手机器人'), sec: _t('厂房与帮手'), have: state.farmHelpers || 0, about: () => [D.rarityText(_t`自动收获、自动再种，最高到 ${D.TIERS[botTier()].tag} 级，随工厂等级提升。`), _t('在培育工厂的「帮手设置」聘请。')] }];
+    return [...beds.map(([key, text]) => ({ id: 'bed-' + key, ico: D.bookPic('m_bed-' + key), name: BEDS[key].label, sec: _t('培育设备'), have: inUse(key), ways: () => [['🌱', _t('自动搭好'), text]], about: () => [_t('数量是现在正在使用的地块。')] })),
+      { id: 'maker', ico: D.bookPic('m_maker'), name: _t('加工机'), sec: _t('厂房与帮手'), have: farmMakers().length, about: () => [D.rarityText(_t('把 III 级食材做成 IV 级，再一步步做到 VI 级。')), _t`每座加工坊有 ${D.FARM.hallMakers} 台。`], ways: () => build('make') },
+      { id: 'hall-make', ico: D.bookPic('m_hall-make'), name: _t('加工坊'), sec: _t('厂房与帮手'), have: builtHalls('make'), about: () => [_t('放加工机的厂房。所有机器都在同一间。')], ways: () => build('make') },
+      { id: 'hall-grow', ico: D.bookPic('m_hall-grow'), name: _t('温室'), sec: _t('厂房与帮手'), have: builtHalls('grow'), about: () => [_t`每座多 ${D.FARM.hallPlots} 块地。`], ways: () => build('grow') },
+      { id: 'robot', ico: adventure.icon(['advfoes', 4]), name: _t('帮手机器人'), sec: _t('厂房与帮手'), have: state.farmHelpers || 0, about: () => [D.rarityText(_t`自动收获、自动再种，最高到 ${D.TIERS[botTier()].tag} 级，随工厂等级提升。`)], ways: () => [['🤝', _t('聘请'), _t`在培育工厂的「帮手设置」，工厂 Lv.${D.FARM.helper.lv} 起。`]] }];
   }
   function codexGear() {
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
     return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: D.kitPic(e.id) || e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
         have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).filter(x => x.baseId === e.id).length,
-        about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`, _t('打败首领也会掉落。')] }))];
+        about: () => [statText(e), e.desc], ways: () => [['🔨', _t('制作'), _t('在「装备属性」的「装备仓库」：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`],
+          ['👑', _t('首领'), _t('每位首领都可能掉，评级 S 以上才有。难度越高，品质越好。')], window.RIFT_GUIDE?.gifts.includes(e.id) && ['📜', _t('主线任务'), _t('途中会送 1 件。')]].filter(Boolean) }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
-    return { id, ico: D.kitPic(id) || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
-  const codexTraders = () => D.MERCHANT_TYPES.map(m => { const ok = state.discoveredMerchants.includes(m.id); return { note: '', id: m.id, ico: D.bookPic('t_' + m.id), name: m.name, known: ok, have: ok ? 1 : 0, hint: _t('探索中偶遇，也会走进餐厅。'), about: () => [m.desc] }; });
+    return { id, ico: D.kitPic(id) || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1))], ways: () => {
+      const tool = D.UTENSILS.find(u => u.id === id && Object.keys(u.cost || {}).length), from = A.TREE[id].from;
+      return [['📖', _t('技能树'), _t('在「技能配置」用技能点学习和升级。') + (from ? _t`要先学「${A.SKILLS[from].name}」。` : '') + (tool ? _t`需要厨具：${tool.name}。` : '')]];
+    } }; });
+  const codexTraders = () => D.MERCHANT_TYPES.map(m => { const ok = state.discoveredMerchants.includes(m.id); return { note: '', id: m.id, ico: D.bookPic('t_' + m.id), name: m.name, known: ok, have: ok ? 1 : 0, ways: () => [['🧭', _t('巡航探索'), _t('有的裂隙后面是旅商。')], ['🍽️', _t('餐厅'), _t('营业时偶尔会走进来，要在离开前回应。')]], about: () => [m.desc] }; });
   // Older saves did not note whom the player met, but their records name the ones already beaten.
   const metBefore = (id, records = []) => state.met.includes(id) || Object.keys(state.bestTimes || {}).some(k => records.some(r => k.startsWith(r + '_')));
   function codexBeasts() {
-    const A = window.RIFT_ADVENTURE, entry = (id, x, sec, records, about) => { const ok = metBefore(id, records); return { note: '', id, ico: x.ico, name: x.name, sec, known: ok, have: ok ? 1 : 0, about, hint: _t('在巡航、遗迹或首领挑战里遇到。') }; };
-    const foe = f => entry(f.icon.join(''), { ico: adventure.icon(f.icon), name: f.name }, _t('野外生物'), ['foe_' + f.name, 'ambush_' + f.name], () => [_t('掉落以这一类为主：') + catName(f.cat)]);
-    const mimic = threats[3];
-    return [...A.FOES.map(foe), entry('foes3', { ico: mimic.icon, name: mimic.name }, _t('野外生物'), ['ambush_' + mimic.name], () => [_t('藏在宝箱里。'), _t('掉落以这一类为主：') + mimic.loot]),
-      ...A.BOSSES.map(b => entry(b.key, { ico: adventure.icon(b.icon), name: b.name }, _t('首领'), [b.key], () => [b.trait, b.how, _t('掉落以这一类为主：') + b.kind]))];
+    const A = window.RIFT_ADVENTURE, entry = (id, x, sec, records, about, ways) => { const ok = metBefore(id, records); return { note: '', id, ico: x.ico, name: x.name, sec, known: ok, have: ok ? 1 : 0, about, ways: () => ways }; };
+    // The first find of a fight is of the creature's own kind, the rest is mixed. On a cruise it can carry another kind than in a ruin.
+    const loot = cats => _t`掉落里通常有${[...new Set(cats)].map(catName).join(_t('或'))}，其余随机。`;
+    const ambush = ['🧭', _t('巡航探索'), _t('进入裂隙时可能遇袭。')], duel = ['🏚️', _t('遗迹'), _t('巡航时走进遗迹，会在「遭遇战」碰到。')], mimic = threats[3];
+    const foe = f => { const raid = threats.slice(0, 3).find(t => t.name === f.name);
+      return entry(f.icon.join(''), { ico: adventure.icon(f.icon), name: f.name }, _t('野外生物'), ['foe_' + f.name, 'ambush_' + f.name], () => [loot(raid ? [raid.cat, f.cat] : [f.cat])], raid ? [ambush, duel] : [duel]); };
+    return [...A.FOES.map(foe), entry('foes3', { ico: mimic.icon, name: mimic.name }, _t('野外生物'), ['ambush_' + mimic.name], () => [loot([mimic.cat])], [['🧰', _t('宝箱'), _t('打开巡航探索的宝箱时，有时是它假扮的。')]]),
+      ...A.BOSSES.map(b => entry(b.key, { ico: adventure.icon(b.icon), name: b.name }, _t('首领'), [b.key], () => [b.trait, b.how, _t('掉落以这一类为主：') + b.kind], [['👑', _t('首领挑战'), _t('在「探险」页面选它挑战，练习不算。')]]))];
   }
-  const codexRuins = () => adventure.sites().map(x => { const ok = metBefore('site-' + x.id); return { note: '', id: 'site-' + x.id, ico: x.icon, name: x.name, known: ok, have: ok ? 1 : 0, hint: _t('在巡航探索里走进遗迹就会遇到。'), about: () => [x.text] }; });
+  const codexRuins = () => adventure.sites().map(x => { const ok = metBefore('site-' + x.id); return { note: '', id: 'site-' + x.id, ico: x.icon, name: x.name, known: ok, have: ok ? 1 : 0, ways: () => [['🏚️', _t('遗迹'), _t('巡航时走进遗迹，途中会随机碰到。')]], about: () => [x.text] }; });
 
   // In English, the same Chinese word is a verb on a key or a kind of foe elsewhere.
   const tabName = (zh, en) => window.RIFT_I18N?.lang === 'en' ? en : zh;
@@ -5766,9 +5819,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!e) return;
     const box = document.createElement('div'), tier = e.tier !== undefined ? D.TIERS[e.tier] : null;
     box.className = 'vault-detail';
+    const lines = (e.known ? e.about() : []).filter(Boolean).map(x => `<p>${x}</p>`), head = ['trader', 'beast', 'ruin'].includes(v.tab) ? _t('在哪里遇到') : _t('获得方式');
+    const cut = v.key === 'btnCodexMat' ? 1 : lines.length;   // a material has a long list of uses: how to get it comes first
     const facts = [tier && D.rarity(tier.id), e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : hadOnce(v.tab, e) ? _t('曾经拥有') : _t('未获得'))].filter(Boolean).join(' · ');
     box.innerHTML = `<div class="vault-detail-head">${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
-      ${(e.known ? e.about() : [e.hint]).filter(Boolean).map(x => `<p>${x}</p>`).join('')}`;
+      ${lines.slice(0, cut).join('')}<div class="ways"><b>${head}</b>${e.ways().map(([ico, name, text]) => `<p><span>${ico} ${name}</span><span>${text}</span></p>`).join('')}</div>${lines.slice(cut).join('')}`;
     // Right under the row of the card that was tapped, so it is in view.
     const at = body.querySelector(`[data-entry="${e.id}"]`), grid = at?.closest('.vault-grid');
     if (!grid) return;
@@ -6378,7 +6433,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('expTop')) $('expTop').textContent = `Lv.${state.exploreLv}`;
     if ($('arLvBadge')) {
       const lvDef = D.getExploreLevelDef(state.exploreLv);
-      $('arLvBadge').textContent = _t`🔭 常规 Lv.${lvDef.lv} · 菜谱 ${(lvDef.urRate * 100).toFixed(1)}%`;
+      $('arLvBadge').textContent = _t`菜谱 ${(lvDef.urRate * 100).toFixed(1)}%`;
     }
   }
 
@@ -6393,7 +6448,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (state.guide.bank && giveEnergy(0)) { saveState(); updateHUD(); }
     const slot = energySlot(now);
     if (slot <= state.energyAt) return;
-    state.energy = Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * (slot - (state.energyAt ?? slot - 1)));   // every half day gone by counts
+    state.energy = Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * 2 * (slot - (state.energyAt ?? slot - .5)));   // every six hours gone by count
     state.energyAt = slot;
     saveState(); updateHUD();
   }
@@ -6767,9 +6822,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (farmPlots().length < F.plots) add({ cost: { scrap_wire: farmCost(farmPlots().length) + 2 } });
     return Object.keys(want).filter(id => (state.vault[id] || 0) < want[id]);
   }
+  // The factory level from which swap orders bring it, 0 for never.
+  const swapLevel = id => D.growPlan(id) || D.ITEMS[id].tier > 3 ? 0 : Math.max(1, D.ITEMS[id].tier);
   function newSwap(others = []) {
     const lv = state.farmLv || 1, any = list => list[Math.floor(Math.random() * list.length)];
-    const offered = new Set(others.flatMap(o => Object.keys(o.get))), gives = SWAP_IDS.filter(id => D.ITEMS[id].tier <= Math.min(3, lv));
+    const offered = new Set(others.flatMap(o => Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv);
     const wanted = wantedParts().filter(id => gives.includes(id)), unseen = gives.filter(id => !state.discoveredItems.includes(id) && !offered.has(id));
     const get = {}, give = lists => {
       const id = any(lists.map(l => l.filter(k => !get[k])).find(l => l.length) || gives);
@@ -7917,8 +7974,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   if ($('bossLookModal')) $('bossLookModal').onclick = e => { if (e.target === $('bossLookModal')) $('closeBossLook').click(); };
 
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
-  let visitScene = null;
-  const homeOnly = fn => (...a) => visitScene ? undefined : fn(...a);
+  let visitScene = null, lineAtHome = '';
+  // What the view reports goes to the diner it shows.
+  const byDiner = (k, fn) => (...a) => visitScene ? visitScene.on?.[k]?.(...a) : fn(...a);
   function reportPlacement() {
     const n = state.placementNotice;
     if (!n) return;
@@ -7962,7 +8020,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
         touchTable, escortDone,
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
-      }).map(([k, fn]) => [k, homeOnly(fn)])));
+      }).map(([k, fn]) => [k, byDiner(k, fn)])));
     }
   }
   $('btnEnterGame').onclick = () => {
@@ -8116,6 +8174,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {
+      if (scene && !visitScene) lineAtHome = $('liveTicker').textContent;
+      if (visitScene && !scene) $('liveTicker').textContent = state.events[0] || lineAtHome;
       visitScene = scene || null;
       $('app').classList.toggle('visiting', !!visitScene);
       if (visitScene) startRestaurantView();

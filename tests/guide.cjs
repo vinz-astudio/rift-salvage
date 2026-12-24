@@ -62,7 +62,7 @@ for (const [, list] of src.matchAll(/items: \{([^}]*)\}/g)) for (const [, id] of
 for (const [, list] of src.matchAll(/gear: \[('[^\]]*)\](?=,| \})/g)) for (const [, id] of list.matchAll(/'(\w+)'/g)) assert(D.EQUIP_ITEMS[id], 'no gear ' + id);
 assert.equal((src.match(/pack: \{/g) || []).length, 4);
 const gold = sum(/gold: (\d+)/g), energy = sum(/energy: (\d+)/g), floors = D.FLOORS.slice(1, 4).reduce((a, f) => a + f.cost, 0);
-assert(gold >= 4000 && gold - D.FARM.helper.hire[0].gold <= floors * 1.25, 'gold ' + gold); assert(energy <= 2 * D.ENERGY.add * 1.2, 'about a day of energy: ' + energy);
+assert(gold >= 4000 && gold - D.FARM.helper.hire[0].gold <= floors * 1.25, 'gold ' + gold); assert(energy <= 4 * D.ENERGY.add, 'about a day of energy: ' + energy);
 // Energy never goes above the store. The rest waits, survives a save, and comes in once some was spent.
 { const db = {}, b = boot(db), st = b.s, most = D.ENERGY.most; st.energy = most - 2; b.G.giveEnergy(6); assert.deepEqual([st.energy, st.guide.bank], [most, 4]);
   st.energy = most - 3; b.G.giveEnergy(0); assert.deepEqual([st.energy, st.guide.bank], [most, 1]); st.energy = 0; b.G.giveEnergy(0); assert.deepEqual([st.energy, st.guide.bank], [1, undefined]); }
