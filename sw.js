@@ -19,6 +19,7 @@ const PRECACHE_URLS = [
   './social.js?v=13.52',
   './help.js?v=13.52',
   './guide.js?v=13.52',
+  './install.js?v=13.52',
   './art/plate.jpg',
   './art/greenhouse.webp',
   './art/hall.webp',

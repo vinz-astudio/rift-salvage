@@ -16,7 +16,7 @@ try {
   await js(`(() => { const st = __RIFT_TEST__.getState(); st.gold = 50000; st.rep = 400; document.getElementById('btnDemoSupply').click(); })()`); await sleep(5000);
   await shot('02-diner');
   await click('btnAccount'); await shot('03-set-account');
-  for (const t of ['feedback', 'install', 'guide']) { await click(`[data-atab=${t}]`, 500); await shot('03-set-' + t); }
+  for (const t of ['feedback', 'guide']) { await click(`[data-atab=${t}]`, 500); await shot('03-set-' + t); }
   await click('closeAccount', 400);
   for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market']]]) { await click(key); for (const t of pages) { await click(`[data-page="${t}"]`, 600); await shot('05-' + t.replace(':', '-')); } await click(key, 400); }
   await click('btnCodex'); await shot('07-codex'); await click('.vault-card', 600); await shot('07-codex-pick');
