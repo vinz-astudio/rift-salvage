@@ -115,6 +115,15 @@ assert.equal(state.vault.rotten_beef, 1, 'food is paid for once');
 const kept = normalizeExplore({ labDraft: { ...JSON.parse(JSON.stringify(wip())), steps: ['quick_cure', 'nope'], extra: 1, vessel: 'x' } }).labDraft;
 assert.equal(kept.steps.join(), 'quick_cure'); assert.equal(kept.vessel, ''); assert.equal(kept.pot[0].h, 50);
 assert.equal(normalizeExplore({ labDraft: { pot: [{ id: 'gone' }, null], steps: 5 } }).labDraft.pot.length, 0);
+// The first food is the main ingredient: it leads the recipe and names the dish. The player may choose another; seasonings never lead.
+for (const [main, lead] of [['', 'rotten_beef'], ['rad_fish', 'rad_fish'], ['ash_salt', 'rotten_beef']]) {
+  const half = JSON.parse(JSON.stringify(wip())), had = { ...state.vault }, dishes = state.dishes, menu = { ...state.menu };
+  Object.assign(state.vault, { ash_salt: 1, rotten_beef: 1, rad_fish: 1 });
+  Object.assign(wip(), { pot: [], steps: ['quick_cure'], main, name: '' }); for (const id of ['ash_salt', 'rotten_beef', 'rad_fish']) pick(id);
+  plateDish();
+  assert.equal(Object.keys(state.dishes[0].materials)[0], lead); assert.equal(Object.keys(state.dishes[0].materials).at(-1), 'ash_salt'); assert(state.dishes[0].name.includes(D.ITEMS[lead].name));
+  state.labDraft = half; state.vault = had; state.dishes = dishes.filter(d => d !== state.dishes[0]); state.menu = menu;
+}
 // Food added after the last step goes on the plate raw and is paid for when serving.
 state.dishes = []; pick('rotten_beef'); plateDish();
 const made = state.dishes[0];

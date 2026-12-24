@@ -588,7 +588,10 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .lab-steps { display: grid; grid-template-columns: repeat(8, minmax(0, 28px)); gap: 4px; }
 .lab-steps i { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid #54726999; border-radius: 7px; background: #13282688; color: #86a398; font-size: 12px; font-style: normal; font-weight: 800; }
 .lab-steps i.next { border-color: #ffc26c; color: #ffdc9c; } .lab-steps .kit { width: 100%; height: 100%; }
-.pot-empty { flex: 1; display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 130px; color: #cbdfd8; font-size: 15px; } .pot-empty .kit { font-size: 92px; opacity: .8; }
+.pot-empty { flex: 1; display: grid; align-content: center; justify-items: center; gap: 6px; width: 100%; min-height: 150px; margin-top: 10px; padding: 8px; border: 2px dashed #97ebbd99; border-radius: 10px; background: #97ebbd12; color: #e6ffef; font: inherit; cursor: pointer; } .pot-empty .kit { font-size: 92px; } .pot-empty b { font-size: 18px; } .pot-empty small { font-size: 13px; color: #cbdfd8; }
+.pot-group h4 { margin: 9px 0 0; font-size: 13px; font-weight: 900; color: #ffc26c; }
+.pot-group > :last-child { border-bottom: 0; } .pot-group + .pot-group { border-top: 1px solid #8a826466; }
+.pot-lead { margin-left: auto; min-height: 34px; padding: 0 9px; border: 1px solid #6ca6aa; border-radius: 9px; background: #235c66; color: #f4fffe; font-size: 13px; font-weight: 800; cursor: pointer; } .pot-lead:disabled { opacity: .4; }
 /* How far each item is on its way to burning. Its edible range is a secret, so the bar has no marks. */
 .pot-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 9px 0; border-bottom: 1px dashed #ffffff30; }
 .pot-row > .lab-pic { grid-row: 1 / 3; } .pot-row > .tags { grid-column: 1 / -1; }
@@ -605,11 +608,9 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .pot-bar .now { background: #fff3de; box-shadow: 0 0 0 2px #182f30; }
 .pot-bar .ghost { border: 2px dashed #fff3de; opacity: .75; }
 .pot-out { width: 36px; height: 36px; border: 0; border-radius: 9px; background: #13282699; color: #ffefcc; font-size: 14px; cursor: pointer; }
-.spice-list { display: grid; }
 .spice-chip { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #ffffff30; } .spice-chip > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; }
 .spice-chip .lab-pic { width: 36px; height: 36px; margin: 0 5px; } .spice-chip .lab-pic > :first-child { font-size: 28px; } .spice-chip .pot-name { font-size: 14px; }
-.lab-tools { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 7px; }
-.lab-add { display: grid; align-content: center; justify-items: center; min-height: 56px; padding: 2px; border: 1.5px dashed #97ebbd; border-radius: 12px; background: #28443c; color: #e6ffef; font-size: 13px; font-weight: 800; line-height: 1.2; cursor: pointer; } .lab-add b { font-size: 22px; line-height: 1; }
+.lab-add { width: 100%; min-height: 46px; margin-top: 8px; border: 1.5px dashed #97ebbd; border-radius: 10px; background: #97ebbd1c; color: #e6ffef; font-size: 15px; font-weight: 800; cursor: pointer; }
 .lab-add:disabled, .lab-method:disabled { opacity: .45; }
 /* Keys of the current step stay at the bottom edge of the window. */
 .lab-dock { position: sticky; bottom: 0; z-index: 5; display: grid; gap: 7px; margin-top: auto; padding: 8px 0 4px; background: #201d25; box-shadow: 0 -5px 6px -4px #0009; }
@@ -636,6 +637,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .lab-tray { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 6px; overflow: auto hidden; overscroll-behavior: contain; } .lab-tray > span { margin: auto; font-size: 13px; color: var(--muted); }
 .lab-tray > * { flex: none; } .lab-tray button { position: relative; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; } .lab-tray .lab-pic { width: 42px; height: 42px; } .lab-tray .lab-pic > :first-child { font-size: 32px; }
 .lab-tray button::after { content: "−"; position: absolute; top: -4px; left: -5px; width: 17px; border-radius: 50%; background: #892f3c; color: #fff; font-size: 14px; line-height: 17px; font-weight: 900; text-align: center; }
+.lab-tray button > b { position: absolute; inset: auto 2px 2px; border-radius: 0 0 8px 8px; background: #ffbd60; color: #392315; font-size: 11px; line-height: 15px; } .lab-tray button:has(> b) em { top: -5px; bottom: auto; }
 /* Techniques */
 .way-card > :is(.kit, .kit-sign) { font-size: 42px; } .way-card small { font-size: 12px; line-height: 1.4; color: #dfc8b2; } .way-card .lack { color: #ffc58a; }
 /* The dish on its card: naming it, and what came of it */
@@ -643,7 +645,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .lab-card .card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; margin: 12px 0 6px; font-size: 14px; font-weight: 900; color: #873d20; } .card-head small { font-size: 13px; font-weight: 700; color: #614332; }
 .lab-card .lab-input { background: #fff7e5; color: #47241b; border: 2px solid #c99658; font-size: 16px; font-weight: 700; } .lab-card .lab-input::placeholder { color: #8a6a55; }
 .lab-foods { display: flex; flex-wrap: wrap; gap: 9px 10px; }
-.lab-foods.named { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); } .lab-foods.named > div { display: grid; align-content: start; justify-items: center; gap: 5px; min-width: 0; font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; } .lab-foods.named small { font-size: 12px; }
+.lab-foods.named { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); } .lab-foods.named > div { display: grid; align-content: start; justify-items: center; gap: 5px; min-width: 0; font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; } .lab-foods.named small { font-size: 12px; } .lab-foods.named > div > em { font-size: 11px; font-style: normal; font-weight: 900; color: #873d20; }
 .vessel-now { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 7px 10px; border-radius: 9px; background: #f6d79c; font-size: 14px; } .vessel-now small { font-size: 13px; font-weight: 700; } .vessel-now.bad small { color: #a3261d; }
 .vessel-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 7px; margin-top: 8px; }
 .vessel-pool button { display: grid; place-items: center; height: 54px; padding: 0; border: 2px solid #d6ab6d; border-radius: 10px; background: #fff7e5; font-size: 26px; cursor: pointer; } .vessel-pool .item-art { margin: 0; font-size: 40px; }
@@ -656,7 +658,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .done-lack { margin-top: 12px; padding: 8px 10px; border-radius: 9px; background: #34282a; color: #ffd392; font-size: 13px; line-height: 1.45; }
 @media (max-width: 360px) { .pick-card, .way-card { column-gap: 7px; } .pick-card .lab-pic { width: 38px; height: 38px; } .pick-card .lab-pic > :first-child { font-size: 30px; } .pick-card b, .way-card b { font-size: 13px; } .way-card > .kit { font-size: 36px; } }
 @media (max-height: 700px) {
-  .lab-method, .lab-add { min-height: 46px; } .lab-method > :is(.kit, .kit-sign) { font-size: 34px; }
+  .lab-method { min-height: 46px; } .lab-method > :is(.kit, .kit-sign) { font-size: 34px; }
   .lab-dock { gap: 5px; } .lab-keys .heat-btn { min-height: 44px; } .lab-target input { height: 26px; } .pot-empty .kit { font-size: 64px; }
 }
 @media (max-height: 600px) { .lab-method small { display: none; } }
