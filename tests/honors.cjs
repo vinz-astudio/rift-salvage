@@ -12,8 +12,8 @@ const book = () => G.codexBook(true), mark = id => H.look(s, book()).find(m => m
 const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[2] === '#btnMe').map(x => x[0]);
 
 // Every mark can be drawn and each frame looks different.
-assert.equal(H.medals.length, 17); assert.equal(H.frames.length, 12); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
-assert.equal(new Set(H.frames.map(m => H.face(8, m.frame, 40))).size, 12); for (const m of H.frames) { assert.equal(m.frame, m.id, 'a frame is named after its mark'); assert.notEqual(H.face(8, m.id, 40), H.face(8, '', 40)); }
+assert.equal(H.medals.length, 18); assert.equal(H.frames.length, 13); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
+assert.equal(new Set(H.frames.map(m => H.face(8, m.frame, 40))).size, 13); for (const m of H.frames) { assert.equal(m.frame, m.id, 'a frame is named after its mark'); assert.notEqual(H.face(8, m.id, 40), H.face(8, '', 40)); }
 for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
 
 // Closed until the last floor: nothing to claim, and boss times before that do not count.

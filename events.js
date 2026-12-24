@@ -1,76 +1,140 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
-// Weekly events. The week is worked out from the date, so nobody has to start one. This one: the boss frenzy, a boss with
-// an odd rule, fought with gear and skills lent for the week, so it does not matter how strong the player's own are.
+// The weekly event: a boss that cannot be beaten. The score is the damage of one run of two minutes, or until the hearts are gone; the best run
+// of the week counts. Three ring games join one after the other: two are set by the week, the third is the player's choice. Two rules of the week
+// make one taste useless and halve one kind of damage. Everybody has the same attack and hearts, and picks skills freely.
+// The week is worked out from the date, so nobody has to start one.
 // The record of the week lives in the save (state.honors.event, see honors.js); medals count how often a mark was reached.
 (function (global) {
   'use strict';
-  const A = global.RIFT_ADVENTURE, H = global.RIFT_HONORS;
+  const A = global.RIFT_ADVENTURE, H = global.RIFT_HONORS, D = global.RIFT_DATA;
   const WEEK = 604800000, DAY = 86400000, EAST = 8 * 3600000, TRIES = 3;
   const weekOf = ms => Math.floor((ms + EAST - 4 * DAY) / WEEK), dayOf = ms => Math.floor((ms + EAST) / DAY);   // Monday 00:00 UTC+8; firestore.rules counts the same
   const endOf = week => (week + 1) * WEEK + 4 * DAY - EAST, FIRST = weekOf(Date.UTC(2026, 11, 22));              // the first week is number 1
-  const GOALS = [{ id: 'rave1', need: Infinity, text: _t('2 分钟内') }, { id: 'rave2', need: 88, text: _t`${88} 秒内` }, { id: 'rave3', need: 75, text: _t`${75} 秒内` }];
-  // The event has its own odd rules, so its bosses play the plain ring. LIFE below was worked out for exactly these numbers.
-  const CAST = [
-    { key: 'boss', speed: 1.8, arc: 68, step: 6, accel: .14, tide: 0, turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162] },
-    { key: 'boss2', speed: 1.95, arc: 64, step: 6, accel: .14, tide: .18, turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162] },
-    { key: 'boss3', speed: 2.1, arc: 58, step: 5, accel: .15, tide: 0, turns: (phase, hits) => hits % 3 === 0, gap: hits => hits % 3 ? [80, 96] : [168, 200] }
-  ].map(c => { const { name, icon, color, phases, shouts } = A.BOSSES.find(b => b.key === c.key); return { ...c, name, icon, color, phases, shouts }; });
-  // power: all damage times this. arc: the arc times this. veil: degrees until the arc fades from sight.
-  const RULES = [
-    { id: 'flip', name: _t('倒转'), text: _t('每次命中后，指针都会倒转。'), turns: () => true },
-    { id: 'glass', name: _t('玻璃心'), text: _t('你只有一颗心，一次失误就输。所有伤害多六成。'), hearts: 1, power: 1.6 },
-    { id: 'veil', name: _t('隐身'), text: _t('按中范围一闪就消失，要靠记忆出手。'), veil: 75 },
-    { id: 'tiny', name: _t('小靶'), text: _t('按中范围窄了四分之一，所有伤害加倍。'), arc: .75, power: 2 },
-    { id: 'surge', name: _t('乱流'), text: _t('指针忽快忽慢，比平时厉害得多。'), tide: .4 }
+  // The ring games, each brought by the boss that plays it. foe: what the game needs (adventure.js).
+  // bonus: damage on top for choosing it as the third ring, so that no choice is the only good one.
+  const RINGS = [
+    { id: 'armor', name: _t('铁甲'), text: _t('按中亮心才能碎甲'), foe: { plates: 3, dull: .35, soft: 1, bare: 6 }, bonus: 0 },
+    { id: 'wild', name: _t('乱流'), text: _t('指针忽快忽慢'), foe: { tide: .4, flow: 1.3 }, bonus: 0 },
+    { id: 'decoy', name: _t('真假'), text: _t('绿色的是假的'), foe: { twin: .65 }, bonus: .06 },
+    { id: 'counter', name: _t('反击'), text: _t('目标会滑开，按空被反击'), foe: { hop: .26 }, bonus: 0 },
+    { id: 'colour', name: _t('辨色'), text: _t('看颜色选按键，按错中毒'), foe: { venom: 5, bite: 1.3, gap: () => [55, 360] }, bonus: .1 }
+  ].map(r => { const b = A.BOSSES.find(x => x.play === r.id); return { ...r, color: b.color, boss: b }; });
+  const ringOf = id => RINGS.find(r => r.id === id);
+  // The rules of the week. press, cast: what is left of the damage of keys and of skills going off.
+  const IMMUNE = Object.entries(A.ELEMENTS).map(([el, e]) => ({ id: el, el, ico: e.ico, name: _t`免疫${e.name}`, text: _t`带「${e.name}」属性的技能完全无效` }));
+  const DAMP = [
+    { id: 'hide', ico: '🧱', name: _t('厚皮'), text: _t('按键打出的伤害减半，技能发动的不变'), press: .5, cast: 1 },
+    { id: 'hush', ico: '🔇', name: _t('封技'), text: _t('技能发动的伤害减半，按键打出的不变'), press: 1, cast: .5 }
   ];
-  const kit = (name, ...list) => ({ name, skills: list.map(([on, id]) => ({ on, ids: [{ id, rank: 2 }] })) });
-  const KITS = [
-    kit(_t('火爆套'), ['combo3', 'torch'], ['sharp2', 'fry_drum'], ['side4', 'hands'], ['alt3', 'smoker'], ['charge100', 'quantum']),
-    kit(_t('冰电套'), ['combo3', 'freezer'], ['alt3', 'microwave'], ['sharp2', 'cryo'], ['crit2', 'overcharge'], ['charge100', 'armor_break']),
-    kit(_t('诡异套'), ['combo3', 'dark_dish'], ['alt3', 'smoker'], ['side4', 'centrifuge'], ['crit2', 'prep'], ['charge100', 'feast'])
+  // One run. joins: the second at which each ring joins. pace: the pointer gets faster by this share until the end; shrink: the arc loses so many
+  // degrees. see: a target of random place leaves the pointer so many seconds. saves: how often a shield, a parry or a heart back helps, in all.
+  const RUN = { joins: [0, 20, 40], speed: 1.9, arc: 64, pace: 1, shrink: 24, see: .5, attack: 90, crit: .15, hearts: 3, saves: 2, rank: 2 };
+  // The marks. need: damage in a week in which a skilled player with the advised kit reaches 45,000. gift: how many materials, and their tiers.
+  const MARKS = [
+    { id: 'rave1', need: 10000, name: _t('铜勋章'), gift: 10, tiers: [1, 2] }, { id: 'rave2', need: 20000, name: _t('银勋章'), gift: 10, tiers: [2, 3] },
+    { id: 'rave3', need: 40000, name: _t('金勋章和头像框'), gift: 10, tiers: [3, 4] }, { id: 'rave4', need: 55000, name: _t('极限勋章和头像框'), gift: 0, tiers: [] }
   ];
-  const GEAR = { weapon: 3, armor: 3 };
-  // Life for each boss, rule and kit, from a simulated ordinary player: 45 to 70 seconds. All damage goes by the attack, so when the attack of the lent kit changes, these numbers change by the same share. The first kit has too few guards for the third boss.
-  const LIFE = {
-    boss: { flip: [9500, 13900, 4700], glass: [15800, 23300, 7500], veil: [8500, 12700, 4500], tiny: [18200, 27500, 9500], surge: [8000, 11200, 4200] },
-    boss2: { flip: [9000, 14000, 4800], glass: [16400, 24200, 7700], veil: [8200, 12800, 4700], tiny: [17100, 26500, 10000], surge: [8000, 12000, 4500] },
-    boss3: { flip: [0, 15100, 5500], glass: [0, 26400, 8800], veil: [0, 13000, 5100], tiny: [0, 28200, 10700], surge: [0, 12600, 4700] }
-  };
+  // What that player reaches in each of the 40 weeks, in thousands, from the simulator. Rings and rules come round again after 40 weeks.
+  // Changing RUN, RINGS, DAMP or any damage number: work these out again.
+  const REACH = [48, 36, 45, 37, 41, 38, 46, 35, 45, 36, 50, 39, 42, 36, 39, 41, 48, 36, 45, 36, 47, 36, 42, 38, 42, 38, 50, 35, 44, 35, 46, 40, 43, 37, 41, 39, 47, 35, 42, 38];
+  const goalsOf = n => MARKS.map(g => ({ ...g, need: Math.round(g.need * REACH[n % 40] / 45 / 500) * 500 }));
+
+  // The first ring belongs to the boss of the week. 20 weeks bring every pair in both orders, and the rules turn at another beat.
   function eventOf(week) {
-    const n = Math.max(0, week), boss = CAST[n % CAST.length], rule = RULES[n % RULES.length], fit = [0, 1, 2].filter(k => LIFE[boss.key][rule.id][k]), k = fit[Math.floor(n / 3) % fit.length];
-    return { week, no: week - FIRST + 1, end: endOf(week), boss, rule, kit: KITS[k], life: LIFE[boss.key][rule.id][k], title: _t`${rule.name} · ${boss.name}` };
+    const n = Math.max(0, week - FIRST), first = n % 5, second = (first + 1 + Math.floor(n / 5) % 4) % 5, rings = [RINGS[first], RINGS[second]], { boss } = rings[0];
+    const ev = { week, no: week - FIRST + 1, end: endOf(week), boss, rings, picks: RINGS.filter(r => !rings.includes(r)), immune: IMMUNE[n % 4], damp: DAMP[(n + Math.floor(n / 4)) % 2], title: _t`不死的${boss.name}` };
+    ev.goals = goalsOf(n);
+    return ev;
   }
   // Where the event of this week is found: the number of its boss on the exploring page, and the time left in words.
-  const raidOf = () => A.BOSSES.findIndex(b => b.key === eventOf(weekOf(Date.now())).boss.key);
+  const raidOf = () => A.BOSSES.indexOf(eventOf(weekOf(Date.now())).boss);
   const leftText = ev => { const hours = Math.max(1, Math.ceil((ev.end - Date.now()) / 3600000)); return hours > 48 ? _t`还剩 ${Math.floor(hours / 24)} 天` : _t`还剩 ${hours} 小时`; };
-  // The foe and the fighter of this week, for the ring in app.js.
-  function setUp(ev) {
-    const r = ev.rule, boss = { ...ev.boss, arc: ev.boss.arc * (r.arc || 1), turns: r.turns || ev.boss.turns, tide: r.tide || ev.boss.tide, veil: r.veil || 0 };
-    const b = A.battle(ev.life, ev.kit.skills, GEAR, {});
-    if (r.hearts) { b.maxLives = b.lives = r.hearts; b.guard = 0; }
-    if (r.power) { const hurt = b.hurt; b.hurt = n => hurt(n * r.power); }
+
+  // ---- What the player brings: four slots, each skill and each trigger once. Kept in the save (honors.kit, honors.ring).
+  const useless = (ev, id) => A.SKILLS[id].el === ev.immune.el;
+  const ADVICE = ['dark_dish', 'freezer', 'fry_drum', 'microwave', 'quantum', 'kiln'], WHEN = ['crit2', 'combo5', 'side4', 'sharp3'];
+  const advise = ev => ADVICE.filter(id => !useless(ev, id)).slice(0, 4).map((id, i) => ({ on: WHEN[i], id }));
+  const kitOf = (st, ev) => { const kit = H.of(st).kit; return kit?.length === 4 ? kit : advise(ev); };
+  const thirdOf = (st, ev) => ev.picks.find(r => r.id === H.of(st).ring) || ev.picks[0];
+  // Taking what another slot has swaps the two.
+  function put(st, ev, slot, key, value) {
+    const kit = kitOf(st, ev).map(k => ({ ...k })), other = kit.findIndex((k, i) => i !== slot && k[key] === value);
+    if (other >= 0) kit[other][key] = kit[slot][key];
+    kit[slot][key] = value; H.of(st).kit = kit;
+  }
+
+  // The foe and the fighter of one run, for the ring in app.js.
+  function setUp(ev, third, kit) {
+    const all = [...ev.rings, third], tag = r => ({ name: r.name, color: r.color });
+    const rules = [{ name: ev.immune.ico + ' ' + ev.immune.name, color: '#8fdcff' }, { name: ev.damp.ico + ' ' + ev.damp.name, color: '#c3cfdb' }];
+    const boss = { ...ev.boss, grades: null, tide: 0, hp: undefined, color: ev.boss.color, speed: RUN.speed, arc: RUN.arc, step: 0, accel: 0, pace: 1, shrink: 0, see: RUN.see, endless: true, games: [], tags: [],
+      gap: () => [92, 162], turns: (phase, hits) => hits % 3 === 0 || Math.random() < .4, tip: all.map(r => r.name).join(' → '), goals: ev.goals };
+    const b = A.battle(1e9, kit.map(k => ({ on: k.on, ids: [{ id: k.id, rank: RUN.rank }] })), {}, {});
+    b.bonus = RUN.attack - A.ATTACK.base; b.stats.crit = RUN.crit; b.maxLives = b.lives = RUN.hearts; b.guard = 0;
+    b.total = 0; b.saves = RUN.saves; b.phase = 1;
+    let casting = 0; const { hurt, cast, taste, heal, press } = b;
+    b.hurt = n => { const was = b.dealt; hurt(n * (casting ? ev.damp.cast : ev.damp.press) * (1 + third.bonus)); b.total += b.dealt - was; };
+    b.cast = (id, ...p) => { if (useless(ev, id)) return; casting++; cast(id, ...p); casting--; };
+    b.taste = (el, p) => { if (el !== ev.immune.el) taste(el, p); };       // a dark dish may come out with any taste
+    b.heal = n => { while (n-- > 0 && b.saves > 0 && b.lives < b.maxLives) { b.saves--; heal(1); } };
+    b.press = (...p) => {
+      const free = b.free;                                                     // the wrong colour poisons and takes no save
+      if (!b.saves && !free) b.guard = b.parry = b.last = 0;
+      const r = press(...p);
+      b.free = false;
+      if (r.saved && !free) b.saves = Math.max(0, b.saves - 1);
+      if (!b.saves) b.guard = b.parry = b.last = 0;
+      return r;
+    };
+    // Called with every frame. True when a ring has joined.
+    boss.grow = seconds => {
+      const share = Math.min(1, seconds / A.BOSS_LIMIT), n = RUN.joins.filter(at => seconds >= at).length;
+      boss.pace = 1 + share * RUN.pace; boss.shrink = share * RUN.shrink;
+      b.hp = Math.ceil(b.max * Math.max(.01, 1 - share));                      // skills that ask for the foe's life go by the time left
+      if (n === boss.games.length) return false;
+      for (const r of all.slice(boss.games.length, n)) { Object.assign(boss, r.foe); boss.games.push(r.id); if (r.id === 'armor') b.plates = r.foe.plates; }
+      b.phase = n; boss.tags = [...all.slice(0, n).map(tag), ...rules]; boss.joined = all[n - 1];
+      return true;
+    };
+    boss.grow(0);
     return { boss, battle: b };
   }
 
   // ---- The record of this week. A new week settles the old one: marks reached but not claimed are given, nothing is lost.
+  // Until v13.45 best was a time in seconds (scale missing): those marks are given the same way, and the week starts again with damage.
+  const SCALE = 2, OLD = { rave1: 120, rave2: 88, rave3: 75 };
   function record(st, now = Date.now()) {
-    const h = H.of(st), week = weekOf(now), e = h.event;
-    if (e.week > week) return e;                             // a clock set back changes nothing
-    if (e.week !== week) {
+    const h = H.of(st), week = weekOf(now), e = h.event, seconds = e.scale !== SCALE;
+    if (e.week > week && !seconds) return e;                 // a clock set back changes nothing
+    if (e.week !== week || seconds) {
       const old = { ...e };
-      const given = old.week ? GOALS.filter(g => reached(old, g) && !old.got.includes(g.id)).map(g => (grant(h, g.id), g.id)) : [];
-      if (old.week && old.best) h.past = { week: old.week, asked: !old.sent };
-      Object.assign(e, { week, best: 0, sent: 0, day: 0, used: 0, got: [] });
+      const given = !old.week ? [] : seconds ? Object.keys(OLD).filter(id => old.best > 0 && old.best <= OLD[id] && !old.got.includes(id))
+        : eventOf(old.week).goals.filter(g => reached(old, g) && !old.got.includes(g.id)).map(g => g.id);
+      for (const id of given) grant(h, id, !seconds);
+      if (old.week && old.best && !seconds) h.past = { week: old.week, asked: !old.sent };
+      Object.assign(e, { week: Math.max(week, old.week), scale: SCALE, best: 0, sent: 0, got: [] }, old.week === week ? {} : { day: 0, used: 0 });
       if (given.length) h.given = [...new Set([...(h.given || []), ...given])];
     }
     return e;
   }
-  const reached = (e, g) => e.best > 0 && e.best <= g.need;
+  const reached = (e, g) => e.best > 0 && e.best >= g.need;
   // The marks reached this week, for the ticket on the boss card. Only looks: a new week is settled by record().
-  const met = st => { const e = H.of(st).event; return e.week === weekOf(Date.now()) ? GOALS.filter(g => reached(e, g)).map(g => g.id) : []; };
-  function grant(h, id) {
+  const met = st => { const e = H.of(st).event; return e.week === weekOf(Date.now()) && e.scale === SCALE ? eventOf(e.week).goals.filter(g => reached(e, g)).map(g => g.id) : []; };
+  // owed: marks whose materials are still to be handed over (hand, below).
+  function grant(h, id, gift = true) {
     h.times[id] = (h.times[id] || 0) + 1;
+    if (gift && MARKS.find(g => g.id === id).gift) h.owed = [...(h.owed || []), id];
     if (!h.got[id]) { h.got[id] = Date.now(); if (h.show.length < H.SHOWN) h.show.push(id); if (H.frames.some(m => m.id === id) && !h.frame) h.frame = id; }
+  }
+  // The materials for the marks just given: of the kind of this week's boss. Never gear.
+  function giftsOf(h, cat, rnd = Math.random) {
+    const out = {};
+    for (const id of h.owed || []) {
+      const g = MARKS.find(x => x.id === id), of = Object.keys(D.ITEMS).filter(i => g.tiers.includes(D.ITEMS[i].tier)), fit = of.filter(i => D.ITEMS[i].cat === cat), pool = fit.length ? fit : of;
+      for (let n = 0; n < g.gift; n++) { const i = pool[Math.floor(rnd() * pool.length)]; out[i] = (out[i] || 0) + 1; }
+    }
+    h.owed = [];
+    return out;
   }
   const left = (st, now = Date.now()) => { const e = record(st, now); return e.day === dayOf(now) ? Math.max(0, TRIES - e.used) : TRIES; };
   // A try counts from its start, so leaving in the middle of a bad one does not bring it back.
@@ -79,12 +143,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const e = record(st, now), day = dayOf(now); if (e.day !== day) { e.day = day; e.used = 0; }
     e.used++; return true;
   }
-  function finish(st, week, sec) {
-    const e = record(st), s = Math.round(sec * 10) / 10;
-    if (e.week !== week || !(s > 0) || (e.best && e.best <= s)) return false;
-    e.best = s; return true;
+  function finish(st, week, damage) {
+    const e = record(st), n = Math.floor(damage);
+    if (e.week !== week || !(n > e.best)) return false;
+    e.best = n; return true;
   }
-  const waiting = st => { if (!H.isOpen(st)) return []; const e = record(st); return GOALS.filter(g => reached(e, g) && !e.got.includes(g.id)).map(g => g.id); };
+  const waiting = st => { if (!H.isOpen(st)) return []; const e = record(st); return eventOf(e.week).goals.filter(g => reached(e, g) && !e.got.includes(g.id)).map(g => g.id); };
   function claim(st, id) {
     if (!waiting(st).includes(id)) return false;
     const h = H.of(st); h.event.got.push(id); grant(h, id); return true;
@@ -92,10 +156,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- The page. ctx comes from social.js; list draws the lines (boards.js).
   function create({ G, user, friends, api, boards, mail, open, close }) {
-    const FRESH = 300000, el = id => document.getElementById(id);
-    let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null;
+    const FRESH = 300000, el = id => document.getElementById(id), num = n => Math.floor(n).toLocaleString('en-US');
+    let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, slot = -1, back = 0;
     const now = () => eventOf(record(G.state).week);
-    const pay = sec => _t`${sec.toFixed(1)} 秒`;
     async function send() {
       const st = G.state, e = record(st);
       if (boards.hidden()) { e.sent = 0; return; }
@@ -121,7 +184,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const B = () => global.RIFT_BOARDS;
     function tell() {
       const h = H.of(G.state); if (!h.given?.length) return;
-      mail(_t('🏅 上周活动的勋章已经发给你'), h.given.map(id => H.MARKS.find(m => m.id === id).name).join(_t('、'))); h.given = []; G.save();
+      const got = hand();
+      mail(_t('🏅 活动勋章已经发给你'), h.given.map(id => H.MARKS.find(m => m.id === id).name).join(_t('、')) + (got ? _t`。素材已放进仓库：${got}` : '')); h.given = []; G.save();
+    }
+    // Hands over the materials that are owed and says what they were.
+    function hand() {
+      const things = giftsOf(H.of(G.state), now().boss.cat), list = Object.entries(things);
+      if (list.length) G.gift(things);
+      return list.map(([id, n]) => D.ITEMS[id].name + ' ×' + n).join(_t('、'));
     }
     async function load() {
       const my = ++turn, ev = now(), name = all ? 'all' : 'friends';
@@ -140,24 +210,47 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (boards.hidden() || !e.best) return B().order(rest, 'score');
       return B().order([...rest, { ...boards.me(), score: e.best, at: { score: old?.score === e.best ? old.at.score : 0 } }], 'score');
     }
+    // One slot of the kit: first the trigger, then the skill. What another slot has is swapped.
+    function drawPick(ev) {
+      const st = G.state, kit = kitOf(st, ev), mine = kit[slot], power = 1 + A.TREE_RULES.rankStep * (RUN.rank - 1), used = key => new Set(kit.filter((_, i) => i !== slot).map(k => k[key]));
+      const ons = used('on'), ids = used('id'), might = RUN.attack / A.ATTACK.base;
+      const when = Object.entries(A.TRIGGERS).map(([id, t]) => `<button data-eon="${id}" aria-pressed="${id === mine.on}">${t.name}${ons.has(id) ? ` <i>${_t('互换')}</i>` : ''}</button>`).join('');
+      const list = Object.entries(A.SKILLS).sort(([a], [b]) => useless(ev, a) - useless(ev, b)).map(([id, k]) => {
+        const dead = useless(ev, id), taste = typeof k.el === 'string' ? A.ELEMENTS[k.el] : null;
+        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}"><span class="event-pic">${D.kitPic(id) || k.ico}</span><span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * A.TRIGGERS[mine.on].power, might)}</small></span>${ids.has(id) ? `<em>${_t('互换')}</em>` : ''}</button>`;
+      }).join('');
+      el('socialBody').innerHTML = `<button class="pill-btn event-back" id="eventBack">‹ ${_t('返回活动')}</button><div class="social-sub event-sub"><span>${_t`第 ${slot + 1} 格 · 什么时候发动`}</span></div><div class="event-when">${when}</div>
+        <div class="social-sub event-sub"><span>${_t`第 ${slot + 1} 格 · 发动什么技能`}</span></div><div class="event-skills">${list}</div>`;
+      el('eventBack').onclick = () => { slot = -1; G.cue('tap'); draw(); el('socialBody').scrollTop = back; };
+      const tap = (sel, key, attr) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => { put(st, ev, slot, key, b.dataset[attr]); G.cue('tap'); G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; }; });
+      tap('[data-eon]', 'on', 'eon'); tap('[data-eskill]', 'id', 'eskill');
+    }
     function draw() {
       if (el('socialTabs').dataset?.page !== 'event') return;
-      const st = G.state, isOpen = H.isOpen(st), ev = isOpen ? now() : eventOf(weekOf(Date.now())), r = ev.rule, SK = A.SKILLS, { TRIGGERS } = A;
-      const e = isOpen ? record(st) : { best: 0, got: [] }, n = isOpen ? left(st) : 0, wait = waiting(st);
-      // The poster: the odd rule in large letters, the boss, and the keys to fight it.
+      const st = G.state, isOpen = H.isOpen(st), ev = isOpen ? now() : eventOf(weekOf(Date.now())), SK = A.SKILLS, { TRIGGERS } = A;
+      if (isOpen && slot >= 0) return drawPick(ev);
+      const e = isOpen ? record(st) : { best: 0, got: [] }, n = isOpen ? left(st) : 0, wait = waiting(st), third = thirdOf(st, ev), kit = kitOf(st, ev);
+      // The poster: the boss, what it is about, and the keys to fight it.
       const keys = isOpen ? `<div class="event-keys"><div><button id="eventGo" ${n ? '' : 'disabled'}><b>${_t('挑战')}</b><small>${n ? _t`今天还有 ${n} 次` : _t('今天的次数用完了')}</small></button></div><div><button id="eventTry"><b>${_t('练习')}</b><small>${_t('不限次数')}</small></button></div></div>`
         : `<div class="event-lock">${_t`🔒 再扩建 ${G.D.FLOORS.length - 1 - st.floor} 次开放`}</div>`;
       const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.boss.icon)}</i>
         <div class="event-top"><span>${_t`首领狂想 · 第 ${ev.no} 周`}</span><span class="event-time">⏳ ${leftText(ev)}</span></div>
-        <div class="event-name"><b>${r.name}</b><span>${ev.boss.name}</span></div><p>${r.text}</p>${keys}</div>`;
-      // The three marks side by side, from bronze to gold, with a line that fills up to the best one reached.
-      const goal = (g, i) => { const got = e.got.includes(g.id), ready = wait.includes(g.id), times = isOpen && H.of(st).times[g.id];
-        return `<div class="event-goal ${got ? 'got' : ready ? 'ready' : ''}">${H.medal(g.id, 44)}<b>${g.text}</b><small>${[_t('铜勋章'), _t('银勋章'), _t('金勋章和头像框')][i]}${times ? ` ×${times}` : ''}</small>
-          <div class="event-state">${got ? `<span class="done">${_t('✓ 已领取')}</span>` : ready ? `<button class="pill-btn ok" data-eclaim="${g.id}">${_t('领取')}</button>` : e.best ? `<span>${_t`差 ${pay(e.best - g.need)}`}</span>` : ''}</div></div>`; };
-      const goals = `<div class="social-sub event-sub"><span>${_t('达标奖励')}</span>${e.best ? `<span>${_t`本周最好 ${pay(e.best)}`}</span>` : ''}</div><div class="event-goals" style="--met:${GOALS.filter(g => reached(e, g)).length}">${GOALS.map(goal).join('')}</div>`;
-      const kitRows = ev.kit.skills.map(k => `<li><span>${TRIGGERS[k.on].name}</span><b>${SK[k.ids[0].id].ico} ${SK[k.ids[0].id].name}</b></li>`).join('');
-      const kitBox = `<div class="social-sub event-sub"><span>${_t`本周借用：${ev.kit.name}`}</span></div><div class="event-kit"><ul>${kitRows}</ul><small>${_t('装备和技能人人相同。不花体力，输了不丢东西。')}</small></div>`;
-      if (!isOpen) { el('socialBody').innerHTML = poster + goals + kitBox; return; }
+        <div class="event-name"><b>${ev.boss.name}</b><span>${_t('打不死，比总伤害')}</span></div><p>${_t('2 分钟内尽量多打。撑得越久，战环叠得越多。')}</p>${keys}</div>`;
+      const rules = `<div class="social-sub event-sub"><span>${_t('本周词条')}</span></div><div class="event-rules">${[ev.immune, ev.damp].map(r => `<div><b>${r.ico} ${r.name}</b><small>${r.text}</small></div>`).join('')}</div>`;
+      // The three rings in the order they join. The third is chosen from the three that are left.
+      const ring = (r, i) => `<div class="event-ring" style="--rc:${r.color}"><small>${i ? _t`第 ${RUN.joins[i]} 秒` : _t('开场')}</small><b>${r.name}</b><small>${r.text}</small></div>`;
+      const pick = r => `<button class="event-ring" style="--rc:${r.color}" data-ering="${r.id}" aria-pressed="${r === third}" ${isOpen ? '' : 'disabled'}><b>${r.name}</b><small>${r.text}</small>${r.bonus ? `<em>${_t`伤害 +${Math.round(r.bonus * 100)}%`}</em>` : ''}</button>`;
+      const rings = `<div class="social-sub event-sub"><span>${_t('本周战环')}</span></div><div class="event-rings two">${ev.rings.map(ring).join('')}</div>
+        <div class="social-sub event-sub"><span>${_t`自选第三环 · 第 ${RUN.joins[2]} 秒加入`}</span></div><div class="event-rings" id="eventRings">${ev.picks.map(pick).join('')}</div>`;
+      // The four slots.
+      const slots = kit.map((k, i) => `<li><button data-eslot="${i}" ${isOpen ? '' : 'disabled'} class="${useless(ev, k.id) ? 'dead' : ''}"><span class="event-pic">${D.kitPic(k.id) || SK[k.id].ico}</span><span><b>${SK[k.id].name}</b><small>${useless(ev, k.id) ? _t`本周${ev.immune.name}，带了没有用` : TRIGGERS[k.on].name}</small></span>${isOpen ? `<em>${_t('更换')}</em>` : ''}</button></li>`).join('');
+      const kitBox = `<div class="social-sub event-sub"><span>${_t('出战技能')}</span>${isOpen ? `<button class="event-advice" id="eventAdvice">${_t('推荐搭配')}</button>` : ''}</div><div class="event-kit"><ul>${slots}</ul><small>${_t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾、弹反和回心每场合计只能救 ${RUN.saves} 次。不花体力。`}</small></div>`;
+      // The marks side by side, from bronze up, with a line that fills up to the best one reached.
+      const goal = g => { const got = e.got.includes(g.id), ready = wait.includes(g.id), times = isOpen && H.of(st).times[g.id];
+        return `<div class="event-goal ${got ? 'got' : ready ? 'ready' : ''}">${H.medal(g.id, 40)}<b>${num(g.need)}</b><small>${g.name}${g.gift ? _t`，素材 ×${g.gift}` : ''}${times ? ` · ${_t`得过 ${times} 次`}` : ''}</small>
+          <div class="event-state">${got ? `<span class="done">${_t('✓ 已领取')}</span>` : ready ? `<button class="pill-btn ok" data-eclaim="${g.id}">${_t('领取')}</button>` : e.best ? `<span>${_t`差 ${num(g.need - e.best)}`}</span>` : ''}</div></div>`; };
+      const goals = `<div class="social-sub event-sub"><span>${_t('达标奖励')}</span>${e.best ? `<span>${_t`本周最高 ${num(e.best)}`}</span>` : ''}</div><div class="event-goals" style="--met:${ev.goals.filter(g => reached(e, g)).length}">${ev.goals.map(goal).join('')}</div>`;
+      if (!isOpen) { el('socialBody').innerHTML = poster + rules + rings + kitBox + goals; return; }
       let list = '';
       if (!user()) list = `<div class="social-note">${_t('登录 Google 游戏账户后，可以看本周成绩。')}</div>`;
       else {
@@ -165,9 +258,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const lines = have?.week === ev.week ? rows() : null;
         list = `<div class="subtabs">${chip('', _t('好友'))}${chip('1', _t('全部'))}</div>` + (lines ? lines.map((x, i) => boards.line(x, i, lines, 'score', i + 1)).join('') || `<div class="social-empty">${_t('本周还没有成绩。')}</div>` : `<div class="social-empty">${failed ? _t('排行榜暂时打不开，请稍后再试。') : _t('正在读取排行榜…')}</div>`);
       }
-      el('socialBody').innerHTML = poster + (last ? `<div class="event-last">${last}</div>` : '') + goals + kitBox + `<div class="social-sub">${_t('本周成绩')}</div>${list}`;
+      el('socialBody').innerHTML = poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + `<div class="social-sub">${_t('本周成绩')}</div>${list}`;
       el('eventGo').onclick = () => play(true); el('eventTry').onclick = () => play(false);
-      document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { G.cue('loot'); G.toast(_t`🏅 获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」`); G.touch(); G.save(); boards.paint(); draw(); } }; });
+      const keep = () => { G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; };
+      el('eventAdvice').onclick = () => { H.of(st).kit = advise(ev); G.cue('tap'); keep(); };
+      document.querySelectorAll('[data-ering]').forEach(b => { b.onclick = () => { H.of(st).ring = b.dataset.ering; G.cue('tap'); keep(); }; });
+      document.querySelectorAll('[data-eslot]').forEach(b => { b.onclick = () => { back = el('socialBody').scrollTop; slot = +b.dataset.eslot; G.cue('tap'); draw(); el('socialBody').scrollTop = 0; }; });
+      document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { const got = hand(); G.cue('loot'); G.toast(_t`🏅 获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」` + (got ? _t('，素材已放进仓库') : '')); if (got) last = _t`获得素材：${got}`; boards.paint(); keep(); } }; });
       document.querySelectorAll('[data-eall]').forEach(b => { b.onclick = () => { all = !!b.dataset.eall; failed = false; G.cue('tap'); draw(); load(); }; });
       boards.bind();
     }
@@ -175,11 +272,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (playing) return;
       const st = G.state, ev = now();
       if (real && !left(st)) return draw();
-      if (!G.frenzy({ ...setUp(ev), title: ev.title, again: real ? null : () => { playing = false; play(false); } }, (won, sec, share, late) => {
+      if (!G.frenzy({ ...setUp(ev, thirdOf(st, ev), kitOf(st, ev)), title: ev.boss.name, again: real ? null : () => { playing = false; play(false); } }, ({ damage, seconds, rings }) => {
         playing = false;
         if (G.state !== st) return;                          // another save was loaded meanwhile
-        const best = real && won && finish(st, ev.week, sec);
-        last = (real ? '' : _t('练习：')) + (won ? _t`打赢了，用时 ${pay(sec)}` + (best ? _t(' · 本周最好成绩！') : '') : (late ? _t('时间到，') : '') + _t`打输了，打掉了它 ${Math.round(share * 100)}% 的生命`);
+        const best = real && finish(st, ev.week, damage), time = Math.floor(seconds);
+        last = (real ? '' : _t('练习：')) + _t`总伤害 ${num(damage)}` + ' · ' + (time >= A.BOSS_LIMIT ? _t('撑满全场') : _t`撑了 ${time} 秒，到第 ${rings} 环`) + (best ? _t(' · 本周最高！') : '');
         G.touch(); G.save(); open();
       })) return;
       playing = true;
@@ -187,10 +284,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       close();
     }
     return {
-      open() { if (!H.isOpen(G.state)) return draw(); tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
+      open() { slot = -1; if (!H.isOpen(G.state)) return draw(); tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
       rest() { if (!H.isOpen(G.state)) return; record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, draw, set all(v) { all = v; } }
     };
   }
 
-  global.RIFT_EVENTS = { CAST, GOALS, RULES, KITS, LIFE, TRIES, FIRST, weekOf, dayOf, endOf, eventOf, raidOf, leftText, setUp, record, left, begin, finish, met, waiting, claim, create };
+  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, weekOf, dayOf, endOf, eventOf, raidOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, record, left, begin, finish, met, waiting, claim, giftsOf, create };
 })(typeof window !== 'undefined' ? window : globalThis);
