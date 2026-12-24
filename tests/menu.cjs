@@ -176,8 +176,10 @@ console.log('Ingredient accounting passed');
 // One step takes 5 seconds, longer dishes more. Only a better chef or stove shortens it, down to 1 second.
 const slow = Array.from({ length: 8 }, (_, i) => D.getCookSeconds(i + 1));
 assert(slow[0] === 5 && slow.every((s, i) => !i || s > slow[i - 1]), slow.join());
-for (let steps = 1; steps <= 8; steps++) for (let level = 1; level <= 10; level++)
-  assert.equal(D.patienceSeconds(steps, level), D.getCookSeconds(steps, Math.max(.2, 1 - (level-1)*.08)) + 3);
+for (let steps = 1; steps <= 8; steps++) for (let level = 1; level <= 10; level++) {
+  assert.equal(D.patienceSeconds(steps, level), Math.ceil(D.getCookSeconds(steps, Math.max(.2, 1 - (level-1)*.08)) * 1.5) + 5);
+  assert((D.getCookSeconds(steps, Math.max(.2, 1 - (level-1)*.08)) + 2) / D.patienceSeconds(steps, level) < 2 / 3, 'a meal made and carried without delay is not late');
+}
 const cookFor = chef => {
   Object.assign(state, { layout: [{ id: 'f_scrap_table', x: 1, y: 1 }], vault: { cracked_bowl: 1, rotten_beef: 9 }, guests: [], seats: Array(8).fill(null), dishes: [{ ...dish, steps: 1 }], menu: { 1: { active: true, price: 5 } } });
   state.upgrades.chef = chef;
@@ -256,12 +258,13 @@ function timedOrder(decor = 0) {
   const s=untilSeated();s.wish=null;s.thinkDuration=0;
   tick();
   assert.equal(s.phase,'cooking');assert.equal(s.patienceLeft,100);
-  assert.equal(s.cookDuration,3);assert.equal(s.patienceSeconds,8);
+  assert.equal(s.cookDuration,3);assert.equal(s.patienceSeconds,13);
+  s.patienceSeconds=8;                 // the counts below are for eight seconds
   return s;
 }
 {
   const s=timedOrder();
-  renderRestaurantMenu();assert(html.includes('基础耐心 8 秒'));
+  renderRestaurantMenu();assert(html.includes('基础耐心 13 秒'));
   tick();tick();tick();
   assert.equal(s.phase,'delivering');assert.equal(s.patienceLeft,62.5);
   tick();tick();assert.equal(s.phase,'eating');assert.equal(s.patienceLeft,37.5);
@@ -294,7 +297,7 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   const s=timedOrder();
   delete s.patienceSeconds;
   s.drain=4.5; s.patienceLeft=80; s.elapsed=1; // old in-progress order
-  tick(); assert.equal(s.patienceLeft,67.5); assert.equal(s.patienceSeconds,8);
+  tick(); assert(Math.abs(s.patienceLeft-(80-100/13))<1e-9); assert.equal(s.patienceSeconds,13);
   tick(); assert.equal(s.phase,'delivering');
 }
 {

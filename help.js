@@ -124,7 +124,7 @@
   let current = null, shots = {};
   function shot(tp) {
     const img = new Image();
-    Object.assign(img, { className: 'help-shot', alt: tp.title, onerror() { img.hidden = true; }, src: pic(tp.id) });
+    Object.assign(img, { className: 'help-shot', alt: tp.title, onerror() { img.hidden = true; delete shots[tp.id]; }, src: pic(tp.id) });
     return img;
   }
   function open(id) {

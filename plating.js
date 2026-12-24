@@ -264,7 +264,7 @@
     const key = empty ? 'empty' : 'full';
     if (!one[key] && now >= rested) {
       const cv = document.createElement('canvas');
-      paint(cv, { ...describe({ ...dish, methods: dish.methods?.length ? dish.methods : methods }, D()), empty }, S);
+      paint(cv, { ...describe({ ...dish, methods: dish.methods?.length ? dish.methods : methods }, D()), ...(empty ? { empty, broth: null, sauce: null, bits: null, top: null } : {}) }, S);
       one[key] = cv; rested = performance.now() + 30;
     }
     return one[key] || null;

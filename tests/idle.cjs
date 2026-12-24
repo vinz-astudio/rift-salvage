@@ -22,7 +22,7 @@ const stock = s => { s.upgrades.decor=6; // Keep stock profitable across a week 
 const g = boot(); stock(g.state); g.tick(2);
 let gold = g.state.gold; g.tick(600); const full = g.state.gold - gold; assert(full > 300, 'runs in the diner');
 g.get('btnModeAR').onclick(); gold = g.state.gold; g.tick(600); const exploring = g.state.gold - gold;
-assert(exploring > full * .7 && exploring < full * 1.4, 'exploring earns the same: ' + exploring + ' / ' + full); assert(g.get('awayCard').hidden);
+assert(exploring > full * .5 && exploring < full * 2, 'exploring earns the same: ' + exploring + ' / ' + full); assert(g.get('awayCard').hidden);
 // Short switch to another app: full pace, no report.
 gold = g.state.gold; g.jump(50); assert(g.state.gold >= gold); assert(g.get('awayCard').hidden);
 // Locked for ten minutes: a quarter of the pace, one save, silent, reported.

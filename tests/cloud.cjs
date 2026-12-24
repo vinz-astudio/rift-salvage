@@ -162,7 +162,8 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
   {
     const from = device(); from.play(4321); const text = JSON.stringify({ state: JSON.parse(from.db[SAVE]) });
     const d = device(), was = d.g.state.gold; d.g.importSave('{oops'); d.g.importSave(JSON.stringify({ state: { boxes: [[]], dishes: 5 } })); assert.equal(d.g.state.gold, was);
-    d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9); d.g.importSave(text); assert.equal(d.g.state.gold, 9, 'a game that has begun is not replaced');
+    d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9); d.answer = false; d.g.importSave(text); assert.equal(d.g.state.gold, 9, 'a game that has begun is only replaced after a yes');
+    d.answer = true; d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9);
     try { d.get('btnReset').onclick(); } catch {}         // drawing the workshop needs a real page
     assert.equal(d.g.backups()[0].gold, 9);
     const app = fs.readFileSync('app.js', 'utf8'), page = fs.readFileSync('index.html', 'utf8'); for (const word of ['存档备份', '导出存档', '导入存档', 'backupCard', 'importSaveInput']) assert(!app.includes(word) && !page.includes(word), word);

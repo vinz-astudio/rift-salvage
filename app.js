@@ -188,6 +188,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: D.ENERGY.start,   // teleport energy
     cruiseActive: false,
+    priceV: 2,                    // menu prices follow the rule of v13.59
     guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet, ease: help left against easy bosses (adventure.js)
     bestGrades: {}, bestTimes: {}
   });
@@ -466,8 +467,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Older saves may hold prices above the dish cap.
     for (const d of save.dishes || []) {
       const m = save.menu?.[d.id];
-      if (m) m.price = Math.min(m.price, D.getDishMaxPrice(d));
+      if (m) m.price = save.priceV !== 2 && m.price === D.oldSuggestedPrice(d) ? D.getDishMaxPrice(d) : Math.min(m.price, D.getDishMaxPrice(d));
     }
+    save.priceV = 2;
     if (!Array.isArray(save.staff)) save.staff = [];
     if (!Array.isArray(save.dirtyTables)) save.dirtyTables = [];
     if (!Array.isArray(save.queue)) save.queue = [];
@@ -783,7 +785,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let state = loadState();
   if (saveBroken) {
     // The save could not be read. Keep the text, and never let the fresh start replace the account copy by itself.
-    keepBackup('choice', 'broken', { data: saveBroken });
+    keepBackup('broken', 'broken', { data: saveBroken });
     Object.assign(sync, { uid: null, at: 0, line: null, play: null, played: true });
   }
   keepSync();
@@ -4744,7 +4746,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (front.unhappy || front.slips?.length) {
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
             displease(why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 不满意`, front, front.slips?.length ? 0 : 1);
-          } else if (Math.random() < D.FAME.chance(state.rep, front.isDark ? Math.max(front.edibleStars, front.darkStars) : front.edibleStars)) {
+          } else if (Math.random() < (1 + Math.min(.2, lb.repBonus * .01)) * D.FAME.chance(state.rep, front.isDark ? Math.max(front.edibleStars, front.darkStars) : front.edibleStars)) {
             const gain = front.perfect ? D.FAME.best : D.FAME.plain;
             state.rep += gain;
             if (!away && receipts.length) receipts.at(-1).payText += ` ⭐+${gain}`;
@@ -5295,7 +5297,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return;
     }
     html += _t`
-      <details class="rule-fold menu-help"><summary>接单耐心与遗忘菜谱</summary><p>接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时损失食材，还会扣名声。可以遗忘自己研发或学来的菜谱，收藏菜谱只能暂停贩卖。</p></details>
+      <details class="rule-fold menu-help"><summary>接单耐心与遗忘菜谱</summary><p>接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时会扣名声，已下锅的食材也没了，还没下锅的退回仓库。可以遗忘自己研发或学来的菜谱，收藏菜谱只能暂停贩卖。</p></details>
       <div class="card-list">
         ${editing.map(d => {
           const m = state.menu[d.id] || { active: false, price: 20 };
@@ -7668,7 +7670,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('👤 游客')}</div>
         <div style="font-size:13px;color:var(--muted);">${_t('进度只保存在这台设备。用 Google 登录后会自动同步，换设备也能继续玩。')}</div>
         <button class="google-sync-btn" id="btnGoogleSync">G ${cloud?.ready ? _t('使用 Google 登录') : _t('账户服务加载中…')}</button>
+        <button class="pill-btn" id="btnMoveSave">${_t('以前在浏览器里玩过？带入旧进度')}</button>
       `;
+      $('btnMoveSave').onclick = pasteSave;
       $('btnGoogleSync').onclick = async () => {
         if (!window.RiftCloud || !window.RiftCloud.ready) {
           toast(_t('账户模块正在初始化，请稍候再试'));
@@ -7882,15 +7886,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       renderAccountModal();
     };
   });
-  // A save as text: what the install page in the browser copied (install.js). Only for a game that has not begun.
+  // A save as text: what the install page in the browser copied (install.js). It asks before it replaces a game that has begun.
   function importSave(text) {
     try {
       const parsed = JSON.parse(text || '{}');
       const nextState = parsed.state || parsed;
       if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
       const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
-      if (!notStarted()) return;
-      if (typeof parsed.account?.nickname === 'string' && parsed.account.nickname) { localAccount.nickname = parsed.account.nickname.slice(0, 20); saveLocalAccount(); }
+      const fresh = notStarted();
+      if (!fresh && (!confirm(_t('用带来的进度换掉现在的？现在的进度找不回来。')) || !backupHere('import'))) return;
+      if (fresh && typeof parsed.account?.nickname === 'string' && parsed.account.nickname) { localAccount.nickname = parsed.account.nickname.slice(0, 20); saveLocalAccount(); }
       markPlayed();
       state = ready; rescueFrontItems(state); restoreExploration(); setTimeout(reportPlacement, 1500);
       adventure.restore(map); setMainMode('rest');
@@ -7906,7 +7911,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The installed app on an iPhone cannot read what Safari keeps, so progress from there comes over the clipboard.
   async function pasteSave() {
     let text = '';
-    try { text = await navigator.clipboard.readText(); } catch {}
+    try { text = await navigator.clipboard.readText(); } catch { text = prompt(_t('读不到剪贴板。请把复制的进度粘贴在这里：')) || ''; }   // the phone said no
     if (/^\s*\{[^]*"boxes"/.test(text)) { return importSave(text); }
     toast(_t('没有读到进度。请先回浏览器打开游戏网址，点「复制进度」，再回来点这里。'));
   }

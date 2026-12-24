@@ -101,7 +101,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!r || typeof r !== 'object') return null;
     const materials = {};
     for (const [id, n] of Object.entries(r.materials || {})) {
-      if (!D.ITEMS[id]) return null;
+      if (!Object.hasOwn(D.ITEMS, id)) return null;
       materials[id] = int(n, 1, 99);
     }
     if (!Object.keys(materials).length) return null;
@@ -111,7 +111,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       name: clip(r.name, 24).replace(/[<>"]/g, '') || _t('无名料理'), isUR: !!r.isUR, steps: int(r.steps, 1, 32), reqLevel: int(r.reqLevel, 1, 10),
       utensils: (Array.isArray(r.utensils) ? r.utensils : []).filter(x => names.has(x)).slice(0, 12),
       methods: (Array.isArray(r.methods) ? r.methods : []).filter(x => methods.has(x)).slice(0, 32),
-      materials, vesselId: D.ITEMS[r.vesselId] ? r.vesselId : undefined, vesselName: clip(r.vesselName, 20),
+      materials, vesselId: Object.hasOwn(D.ITEMS, r.vesselId ?? '') ? r.vesselId : undefined, vesselName: clip(r.vesselName, 20),
       isLiquid: !!r.isLiquid, edibleStars: int(r.edibleStars, 0, 5), darkStars: int(r.darkStars, 0, 5),
       // Only for the picture (plating.js).
       cooked: (Array.isArray(r.cooked) ? r.cooked : []).filter(c => c && materials[c.id]).slice(0, 40).map(c => ({ id: c.id, s: (Array.isArray(c.s) ? c.s : []).slice(0, 32).map(i => int(i, 0, 31)), c: int(c.c, 0, 100) }))
@@ -636,7 +636,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<div class="friend-card dish-card"><canvas data-plate="${i}" data-size="76" role="img" aria-label="${esc(d.name)}"></canvas>` + _t`<div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
     }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
-    window.Plating?.fill($('socialBody'), i => shop.menu[i]?.recipe);
+    window.Plating?.fill($('socialBody'), i => { const r = shop.menu[i]?.recipe; return r && { ...r, methods: window.RIFT_VISIT.methodsOf(r) }; });
     document.querySelectorAll('[data-order]').forEach(b => b.onclick = () => order(shop.menu.find(d => d.id === b.dataset.order)));
   }
 

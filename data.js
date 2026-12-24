@@ -666,9 +666,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.max(.2, 1 - (level - 1) * .08);
   }
   function patienceSeconds(steps, level) {
-    return getCookSeconds(steps, chefSpeed(level)) + 3;
+    return Math.ceil(getCookSeconds(steps, chefSpeed(level)) * 1.5) + 5;    // room to carry the dish over: a meal made without delay is never late
   }
   // What a dish is worth, and the most it sells for: its food and its stars decide (dishRate).
+  // What v13.58 suggested. A saved price equal to it was never touched by the player and moves on to the new one.
+  function oldSuggestedPrice(d) {
+    const s = Math.max(0, Math.min(5, d.edibleStars || 0));
+    return Math.max(12, Math.round(dishWorth(d.materials) * [.45, .65, .95, 1.25, 1.55, 1.9][s]) + s * 16 + s * s * 5 + (d.steps || 1) * 3 + (d.isUR ? 55 : 0));
+  }
   function getDishMaxPrice(dish) {
     return calcSuggestedPrice(dish.edibleStars || 0, dish.steps, !!dish.isUR, dish.materials);
   }
@@ -1226,7 +1231,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, dishRate, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
+    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan,

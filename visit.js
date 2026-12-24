@@ -8,6 +8,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const pickOne = list => list[Math.floor(Math.random() * list.length)];
 
   // `tell` gets one line of text for everything worth reading.
+  // Recipes from before steps were noted, and collection recipes, only name their cookware.
+  function methodsOf(recipe) {
+    if (recipe.methods?.length) return recipe.methods;
+    const tools = (recipe.utensils || []).map(name => D.UTENSILS.find(u => u.name === name)?.methods[0].id).filter(Boolean), n = Math.max(1, recipe.steps || 1);
+    return Array.from({ length: n }, (_, i) => tools[Math.floor(i * tools.length / n)] || 'prep');
+  }
   function open(shop, tell = () => {}) {
     const { cols, rows } = D.FLOORS[shop.floor], rep = shop.rep || 0, level = Math.max(1, Math.min(10, D.getExpectedChefSkill(rep)));
     const nodes = cat => shop.layout.filter(n => furniture.get(n.id)?.cat === cat);
@@ -26,11 +32,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const far = (p, spot) => p && spot ? Math.abs(p.x - spot.x) + Math.abs(p.y - spot.y) : 0;
 
     // ---- Kitchen ----
-    function methodsOf(recipe) {
-      if (recipe.methods?.length) return recipe.methods;
-      const tools = (recipe.utensils || []).map(name => D.UTENSILS.find(u => u.name === name)?.methods[0].id).filter(Boolean), n = Math.max(1, recipe.steps || 1);
-      return Array.from({ length: n }, (_, i) => tools[Math.floor(i * tools.length / n)] || 'prep');
-    }
     const needsStove = method => D.FURNITURE.some(f => f.cat === 'stove' && f.methods.includes(method));
     const bestStove = method => stoves.filter(n => !method || furniture.get(n.id).methods.includes(method)).sort((a, b) => furniture.get(b.id).speedBonus - furniture.get(a.id).speedBonus)[0];
     // Dishes this kitchen can make. As at home, a diner without any stays closed.
@@ -145,7 +146,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function tire(x, sec) { if (!x.me) x.patienceLeft = Math.max(0, x.patienceLeft - 100 / Math.max(1, sec)); return x.patienceLeft <= 0; }
     function order(x) {
       const dish = x.me ? x.orders.shift() : pickOne(menu), job = plan(dish.recipe);
-      Object.assign(x, job, { phase: 'cooking', elapsed: 0, dish, dishName: dish.name, ticket: ++lastTicket, patienceLeft: 100, stove: null, cookWait: 0, cook: null, carrier: null, tasteResult: null,
+      Object.assign(x, job, { phase: 'cooking', elapsed: 0, dish, methods: methodsOf(dish.recipe), dishName: dish.name, ticket: ++lastTicket, patienceLeft: 100, stove: null, cookWait: 0, cook: null, carrier: null, tasteResult: null,
         linger: !x.me && Math.random() < D.LINGER.chance(rep) });
       if (x.greeted) x.patienceSec += 3 + level * 2;
       x.eatSec = x.me ? 14 : x.linger ? D.LINGER.eat + Math.floor(Math.random() * D.LINGER.spread) : 4 + Math.floor(Math.random() * 7);
@@ -247,5 +248,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     };
   }
-  window.RIFT_VISIT = { open };
+  window.RIFT_VISIT = { open, methodsOf };
 })();
