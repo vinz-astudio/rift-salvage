@@ -2200,7 +2200,7 @@ window.RIFT_EN = {
   "战败会损失部分普通素材。": "Defeat drops some common materials.",
   "交替左右 3 次": "Alternate L/R 3 times",
   "累计暴击 2 次": "Land 2 Crits total",
-  "蓄能必爆": "Overcharge Crit",
+  "蓄能必爆": "Surge Crit",
   "接下来 {0} 次命中必暴击，且附带 4×连击伤害": "Next {0} hits guaranteed Crit + 4× combo bonus DMG",
   "嗜血盛宴": "Blood Feast",
   "造成 {0} 伤害，4 连击以上时额外回 1 心": "Deal {0} DMG; heal 1 heart if combo ≥ 4",
