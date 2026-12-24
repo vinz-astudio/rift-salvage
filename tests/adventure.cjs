@@ -41,7 +41,7 @@ const near1 = (a, b, why) => assert(Math.abs(a - b) < .6, (why || '') + ' ' + a 
 const s = x.g.state; s.vault = { rotten_beef: 7 }; s.dishes = [{ id: 1, name: '牛肉汤', steps: 1, reqLevel: 1, edibleStars: 3, darkStars: 0, materials: { rotten_beef: 2 } }];
 const soup = s.dishes[0]; // A ruin can prepend a new recipe later.
 x.g.mode('map'); assert.equal(x.get('advView').style.display, 'flex'); assert.equal(x.get('restaurantView').style.display, 'none'); assert.equal(x.get('arView').style.display, 'none'); x.run(3);
-x.g.open('trip', 'gear'); assert(x.get('tripGearPane').innerHTML.includes('快捷道具栏')); x.T.packBox(soup); x.T.packBox(soup); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
+x.g.open('trip', 'gear'); assert(!x.get('tripGearPane').innerHTML.includes('快捷道具')); x.T.packBox(soup); x.T.packBox(soup); assert.equal(s.vault.rotten_beef, 3); assert.equal(x.adv.bento.length, 2);
 x.T.eat(0); assert.equal(x.adv.bento.length, 2, 'a full bar keeps the box'); x.adv.sta = 10; x.T.eat(0); near1(x.adv.sta, 54); assert.equal(x.adv.bento.length, 1); x.adv.sta = 100; x.get('drawer').cls.delete('open');
 
 // Walk: one step per cell, light around, stops when told. A clean seed keeps the way free.
@@ -249,18 +249,10 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(D.calcEquipStats({ handR: 'iron_shovel', body: 'pot_vest' }, { weapon: 5, armor: 5 }).dmg, 10.5, 'a weaker worn weapon never makes it worse'); assert.equal(D.calcEquipStats({ handR: 'arc_cutter' }, { weapon: 2 }).dmg, 5.6); assert.equal(D.calcEquipStats({ body: 'pot_vest' }, { armor: 5 }).guard, 3);
   assert.deepEqual(J(D.calcEquipStats(undefined, undefined)), J(D.calcEquipStats({}, {})));
   b = S(all); assert.deepEqual([b.lives, b.maxLives, b.guard], [5, 5, 5]); const h0 = b.hp; b.press(true, false); assert.equal(h0 - b.hp, Math.round((28 + 9.1 + 4.2) / 3 * (1 + (.1 + .04))));
-  // Quick-use items.
-  assert.deepEqual(J(Object.keys(D.COMBAT_ITEMS)), ['medkit', 'stim', 'emp_trap', 'smoke_warp']);
-  b = S(); b.press(false); b.press(false); assert.equal(b.lives, 1); let r = b.useItem('medkit'); assert.deepEqual([r.ok, r.kind, r.fledSafe, b.lives], [true, 'medkit', false, 2]); b.useItem('medkit'); assert.equal(b.lives, 3); assert.equal(b.useItem('medkit').ok, false, 'full hearts keep the medkit');
-  b = S(); assert(b.useItem('stim').ok); assert.equal(b.buffHits, 4); let h = b.hp; b.press(true, false); assert.equal(h - b.hp, 15); assert.equal(b.buffHits, 3);
-  b = S(); assert(b.useItem('emp_trap').ok); assert.equal(b.speed(), .7); h = b.hp; b.press(true, false); assert.equal(h - b.hp, 13);
-  now += 5100; assert.equal(b.speed(), 1); h = b.hp; b.press(true, false); assert.equal(h - b.hp, 11, 'the trap wears off after 5 s'); now -= 5100;
-  b = S(); const before = { hp: b.hp, lives: b.lives }; r = b.useItem('smoke_warp'); assert.deepEqual([r.ok, r.fledSafe, b.fledSafe, b.hp, b.lives], [true, true, true, before.hp, before.lives]); assert.equal(S().fledSafe, false);
-  assert.equal(S().useItem('nothing').ok, false);
   // Inventory, crafting and the screens.
   const y = boot(), a = y.adv, T = y.T, ad = y.g.adventure; y.g.mode('map'); y.run(2);
-  assert.deepEqual(J(a.equip), {}); assert.deepEqual(J(a.combatInv), { medkit: 2, stim: 1, emp_trap: 1, smoke_warp: 1 });
-  const n = A.normalize({ seed: 3, equip: { handR: 'iron_shovel', head: 'iron_shovel', body: 'nope' }, combatInv: { medkit: 0, stim: 'x' } }); assert.deepEqual(J(n.equip), { handR: 'iron_shovel' }); assert.deepEqual(J(n.combatInv), { medkit: 0, stim: 0, emp_trap: 0, smoke_warp: 0 });
+  assert.deepEqual(J(a.equip), {}); assert.equal(a.combatInv, undefined);
+  const n = A.normalize({ seed: 3, equip: { handR: 'iron_shovel', head: 'iron_shovel', body: 'nope' }, combatInv: { medkit: 0, stim: 'x' } }); assert.deepEqual(J(n.equip), { handR: 'iron_shovel' }); assert.equal(n.combatInv, undefined);
   const sy = y.g.state; sy.gold = 500; sy.vault = { rust_plate: 3, char_wood: 2 };
   assert(T.craftEquip('iron_shovel')); assert.deepEqual([sy.gold, sy.vault.rust_plate, sy.vault.char_wood], [410, 2, undefined]); assert.equal(T.craftEquip('iron_shovel'), false, 'out of wood');
   assert(T.equipItem('iron_shovel')); assert.equal(a.equip.handR, 'iron_shovel'); assert.deepEqual(J(a.gearInv), {}); assert.equal(T.equipItem('iron_shovel'), false);
@@ -291,19 +283,9 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(T.salvageGear([['eq_weak', 1]]), null, 'gone is gone');
   T.equipItem('eq_side'); assert.equal(T.salvageGear([['eq_side', 1]]), null, 'a worn random piece stays'); T.equipItem('iron_shovel'); assert(T.salvageGear([['eq_side', 1]])); assert.equal(a.equipBag.length, 0);
   sy.vault = { rust_plate: 2 };
-  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && html.includes('快捷道具栏') && html.includes('data-use="medkit"') && html.includes('data-place="pet"') && !html.includes('data-craft'));
+  y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && !html.includes('data-buy') && html.includes('data-place="pet"') && !html.includes('data-craft'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); html = y.get('tabTrip').innerHTML; assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); html = y.get('tabTrip').innerHTML; assert(html.includes('体力') && html.includes('首领记录') && html.includes('熔炉巨像'));
-  a.sta = 50; a.staAt = now; r = ad.useCombatItem('medkit'); assert(r.ok); near1(a.sta, 75); assert.equal(a.combatInv.medkit, 1);
-  a.sta = 100; assert.equal(ad.useCombatItem('medkit').ok, false); assert.equal(a.combatInv.medkit, 1, 'a refused item is kept');
-  // On a cruise two items are readied for the next attack, once each, and the smoke bomb waits for an attack.
-  a.combatInv.stim = 2; assert(ad.useCombatItem('stim').ok); assert.deepEqual(J(a.primed), { stim: true }); assert.equal(ad.useCombatItem('stim').ok, false); assert.equal(a.combatInv.stim, 1, 'a second one is kept');
-  assert.deepEqual(J(A.normalize({ ...J(a), primed: { stim: 1, medkit: 1 } }).primed), { stim: true }); assert.deepEqual(J(A.normalize({ seed: 3 }).primed), {}); a.primed = {};
-  assert.equal(ad.useCombatItem('smoke_warp').ok, false); assert.equal(a.combatInv.smoke_warp, 1); assert(ad.useCombatItem('smoke_warp', null, true).fledSafe); assert.equal(a.combatInv.smoke_warp, 0); a.combatInv.smoke_warp = 1;
-  b = S(); r = ad.useCombatItem('stim', b); assert(r.ok); assert.equal(a.combatInv.stim, 0); assert.equal(ad.useCombatItem('stim', b).ok, false);
-  b = S(); r = ad.useCombatItem('smoke_warp', b); assert(r.fledSafe && b.fledSafe); assert.equal(a.combatInv.smoke_warp, 0);
-  sy.gold = 100; assert(T.buyCombat('medkit')); assert.equal(sy.gold, 40); assert.equal(T.buyCombat('stim'), false);
-  sy.vault = { rotten_beef: 2, rust_plate: 1 }; assert.equal(T.craftCombat('stim'), false, 'needs seasoning too');
   assert.equal(y.get('tabTrip').innerHTML.includes('data-node'), false); ad.renderSkillTree(y.get('tabTrip'), 'tree'); html = y.get('tabTrip').innerHTML; assert(html.includes('data-node="torch"') && !html.includes('data-trigger')); ad.renderSkillTree(y.get('tabTrip'), 'slots'); assert(y.get('tabTrip').innerHTML.includes('data-trigger="0"')); }
 // A tap on the upper part of a tall thing means that thing; open ground stays open ground.
 { const y = boot(); y.g.mode('map'); y.run(2); y.T.w.thing = (i, j) => !i && !j ? { kind: 'home' } : null; Object.assign(y.adv, { x: 0, y: 1 }); const at = (i, j) => y.T.pickCell(i, j).join(); assert.equal(at(.5, -.2), '0,0'); assert.equal(at(.5, -.7), '0,-1'); assert.equal(at(2.5, .5), '2,0');

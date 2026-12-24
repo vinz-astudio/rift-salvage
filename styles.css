@@ -1373,7 +1373,7 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 .vault-card.none{background:rgba(255,255,255,.015);color:#b9ada6}
 .vault-card.none .vault-ico{opacity:.5;filter:grayscale(.7)}
 .vault-card.locked{opacity:.55;border-style:dashed}
-.vault-ico .kit{font-size:48px} .belt-btn .kit{font-size:26px}
+.vault-ico .kit{font-size:48px}
 .vault-ico .game-sprite{--icon:40px}
 .vault-ico .game-sprite.advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
 /* The codex is a scene, not a window: head, tabs, search and filters stay, the cards scroll. */
@@ -1525,9 +1525,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .gear-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border:2px solid var(--gc); border-radius:14px; background:#33241f; } .gear-row > div { flex:1; min-width:0; } .gear-row b { display:block; font-size:15px; line-height:1.25; color:#ffe7b8; } .gear-row .pill-btn { flex:none; min-height:46px; }
 .stat-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; } .stat-chips > span { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:99px; background:#1f171b; color:#ffe7b8; font-size:12px; font-weight:700; line-height:1.35; } .stat-chips .kit,.stat-chips .kit-sign { font-size:16px; } .stat-chips.diff .up.up { background:#24543a; color:#d8ffe2; } .stat-chips.diff .down.down { background:#5f2731; color:#ffd9dd; }
 .stat-tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:6px 0 10px; } .stat-tile { display:flex; flex-direction:column; align-items:center; min-width:0; padding:6px 2px; border:2px solid #6b4a3a; border-radius:12px; background:#33241f; line-height:1.2; text-align:center; } .stat-tile .kit,.stat-tile .kit-sign { font-size:30px; } .stat-tile b { font-size:16px; font-weight:900; color:#ffe58a; } .stat-tile small { font-size:12px; color:#d9c4ab; } .stat-tile.none { opacity:.55; }
-.belt-list { display:grid; gap:8px; } .belt-row { display:grid; grid-template-columns:58px minmax(0,1fr); gap:8px 10px; padding:10px; border:2px solid #6b4a3a; border-radius:14px; background:#33241f; } .belt-row b { font-size:15px; color:#ffe7b8; } .belt-row p { margin:2px 0 0; font-size:13px; line-height:1.4; color:#d9c4ab; }
-.belt-row em,.store-tile em { position:absolute; right:-6px; bottom:-6px; padding:0 6px; border:2px solid #33241f; border-radius:99px; background:#4a2620; color:#fff3d8; font-size:12px; font-style:normal; font-weight:900; line-height:1.4; }
-.belt-keys { grid-column:1 / 3; display:flex; gap:6px; } .belt-keys .pill-btn { flex:1 1 auto; white-space:normal; flex-direction:column; gap:0; min-width:0; min-height:48px; padding:4px; line-height:1.25; } .belt-keys small { display:block; font-size:12px; font-weight:700; opacity:.85; }
+.store-tile em { position:absolute; right:-6px; bottom:-6px; padding:0 6px; border:2px solid #33241f; border-radius:99px; background:#4a2620; color:#fff3d8; font-size:12px; font-style:normal; font-weight:900; line-height:1.4; }
 /* The store: tiles, and the picked piece at the bottom. */
 .store-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:9px; }
 .store-tile { position:relative; display:grid; place-items:center; min-width:0; aspect-ratio:1; padding:0; border:3px solid var(--gc); border-radius:14px; background:#fff3d8; color:#4a2620; font:inherit; font-size:min(48px,calc(12 * var(--vw))); cursor:pointer; } .store-tile em { border-color:#201d25; } .store-tile.dim { background:#8f8379; } .store-tile.dim .kit { opacity:.75; } .store-tile.pick { outline:3px solid #fff; outline-offset:1px; }
@@ -2023,23 +2021,6 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   0% { opacity:1; transform:translate(0,0) scale(1.2); }
   100% { opacity:0; transform:translate(var(--dx,40px), var(--dy,-40px)) scale(0.2); }
 }
-
-/* Quick-Use Combat Utility Belt */
-.belt-btn.belt-btn { display:grid; grid-template-columns:auto auto; justify-content:center; align-content:center; gap:0 4px; padding:3px 2px; min-height:40px; } .belt-btn span { grid-area:2 / 1 / 3 / 3; font-size:10px; line-height:1.15; }
-.exp-actions .combat-belt { grid-column:1 / -1; padding:0; margin:0; }
-.belt-btn.primed { border-color:#ffd166; background:#4a3414; box-shadow:0 0 8px #ffd16666; }
-.combat-belt {
-  display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px;
-  width:100%; max-width:480px; margin-bottom:2px; padding:0 10px; box-sizing:border-box;
-}
-.belt-btn {
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
-  padding:5px 4px; border-radius:12px; border:2px solid #4a2c22;
-  background:#231b26; color:#fff2d6; font-size:11px; font-weight:800; cursor:pointer;
-}
-.belt-btn:disabled { opacity:.4; cursor:not-allowed; }
-.belt-btn b { font-size:22px; line-height:1.1; }
-.belt-btn small { font-size:10px; color:#ffd166; }
 
 /* 10-Slot Equipment Grid */
 .equip-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; margin-bottom:10px; }

@@ -60,11 +60,11 @@ function boot(save) {
   const broke = diner(0, false), text = broke.get('awayText').innerHTML; assert.equal(broke.s.staff.length, 0);
   assert(text.includes('员工0') && text.includes('员工1') && text.includes('离职'), text); assert(broke.s.events.some(e => e.includes('离职'))); }
 
-// A smoke bomb keeps the ruin going. A lost fight sends home what is left. So does an old save.
+// A lost fight sends home what is left. So does an old save.
 { const x = boot(), { g, s } = x, a = s.adv; x.click('btnModeMap');
   const enter = () => { a.sta = 100; a.route = { events: ['duel', 'fish', 'search'], index: 0, foe: 0 }; a.loot = { ember_heart: 3 }; x.click('expedition'); x.click('advKey0'); assert(g.adventure.busy()); };
-  enter(); g.target.battle.useItem('smoke_warp'); g.finish(false, 'slow'); assert.equal(a.route.index, 0); assert.equal(a.loot.ember_heart, 3);
-  x.click('advKey0'); assert(g.adventure.test.card.title.startsWith('1 / 3')); x.click('advKey1'); assert.equal(s.vault.ember_heart, 3); assert.equal(a.route, undefined);
+  a.sta = 100; a.route = { events: ['duel', 'fish', 'search'], index: 0, foe: 0 }; a.loot = { ember_heart: 3 }; x.click('expedition');
+  assert(g.adventure.test.card.title.startsWith('1 / 3')); x.click('advKey1'); assert.equal(s.vault.ember_heart, 3); assert.equal(a.route, undefined);
   const lost = s.daily.quests[1] = { ...g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'win_fight'), prog: 0, claimed: false };
   enter(); g.finish(false, 'slow'); assert.equal(a.route, undefined); assert.equal(lost.prog, 0); assert.equal(s.vault.ember_heart, 6); assert(g.adventure.test.card.text.includes('其余战利品')); x.click('advKey0');
   a.loot = { ember_heart: 3 }; x.click('btnModeRest'); x.click('btnModeMap'); assert.equal(s.vault.ember_heart, 9);

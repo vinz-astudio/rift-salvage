@@ -312,6 +312,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Dish names are shown inside HTML everywhere, so characters that mean something there stay out of them.
   function plainName(text) { return String(text ?? '').replace(/[<>"]/g, ''); }
+  // Quick items left the game in v13.51. Those a player still holds, readied ones too, are bought back at their old price.
+  function repayBelt(save) {
+    const { combatInv, primed } = save.adv || {}, price = { medkit: 60, stim: 90, emp_trap: 95, smoke_warp: 80 };
+    const held = id => Math.max(0, Math.trunc(Number(combatInv?.[id])) || 0) + (primed?.[id] ? 1 : 0);
+    const gold = Object.keys(price).reduce((sum, id) => sum + held(id) * price[id], 0);
+    if (save.adv) { delete save.adv.combatInv; delete save.adv.primed; }
+    if (!gold) return;
+    save.gold = (Number(save.gold) || 0) + gold;
+    const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
+  }
   function normalizeExplore(save) {
     rescueUR(save);
     for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) d.name = plainName(d.name) || _t('无名料理');
@@ -386,6 +397,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const k of ['weapon', 'armor']) save.gear[k] = Math.max(0, Math.min(D.GEAR[k].max, Math.trunc(Number(save.gear[k])) || 0));
     save.boost = Math.max(0, Math.trunc(Number(save.boost)) || 0);
     delete save.activeBox;
+    repayBelt(save);
     save.adv = window.RIFT_ADVENTURE.grow(window.RIFT_ADVENTURE.normalize(save.adv), save.unlockedUtensils || []);
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
@@ -504,7 +516,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // A lost fight costs either storage-box gold or storage-box materials. Restaurant gold is never touched.
   function loseAmbush(enemy) {
-    if (state.adv) state.adv.primed = {};
     const max = D.getDefeatLoss(state.ambush.level, state.rep);
     const plan = supplies(max.items, true);
     const gold = Math.min(state.boxGold || 0, max.gold);
@@ -532,31 +543,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function fightAmbush() {
     const { enemy, level } = state.ambush, ring = window.RIFT_ADVENTURE.ringFor(threatFoe(enemy), level);
     const b = adventure.fighter(ring.hp);
-    for (const id of Object.keys(state.adv.primed || {})) b.useItem(id);      // readied on the cruise, spent when the fight ends
-    if (b.debuffUntil) b.debuffUntil += D.RING.ready;                          // its seconds start after the countdown
     startCapture({ enemy: threats[enemy], rewards: ambushProfile(level).rewards, tInfo: ring, battle: b, arena: true });
   }
-  // Quick items belong to the cruise: one row above the scan key, one on the card of an attack. No fight has them.
-  function paintBelt(box) {
-    if (!box || !D.COMBAT_ITEMS) return;
-    const { combatInv = {}, primed = {} } = state.adv || {};
-    const html = Object.values(D.COMBAT_ITEMS).map(it => {
-      const n = combatInv[it.id] || 0, on = !!primed[it.id];
-      return `<button class="belt-btn ${on ? 'primed' : ''}" data-belt="${it.id}" ${n > 0 || on ? '' : 'disabled'} title="${it.desc}"><b>${D.kitPic(it.id) || it.ico}</b><small>${on ? _t('已备好') : '×' + n}</small><span>${it.name}</span></button>`;
-    }).join('');
-    if (box._belt === html) return;
-    box._belt = html; box.innerHTML = html;
-    box.querySelectorAll('[data-belt]').forEach(btn => { btn.onclick = () => useBelt(btn.dataset.belt); });
-  }
-  function useBelt(id) {
-    if (mode === 'capture') return;
-    const attacked = mode === 'ambush' && !!state.ambush, res = adventure.useCombatItem(id, null, attacked);
-    if (res.fledSafe) return finishAmbush(_t('安全撤离，没有损失'));
-    toast(res.msg);
-    if (res.ok) { cue('make'); updateHUD(); }
-    paintBelt($('ambushBelt'));
-  }
-
   function winAmbush(target, taps = 0) {
     const A = window.RIFT_ADVENTURE, b = target.battle, lv = state.ambush.level;
     const elapsedSec = Math.max(.1, (target.battle?.spent || 0) / 1000);
@@ -583,7 +571,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const bxpGain = Math.max(1, Math.round(pays.battle * rating.mult));
     state.boxGold = (state.boxGold || 0) + goldGain;
     state.exploreXp += xp;
-    if (state.adv) { state.adv.bxp = (state.adv.bxp || 0) + bxpGain; state.adv.primed = {}; }
+    if (state.adv) { state.adv.bxp = (state.adv.bxp || 0) + bxpGain; }
     const bt = state.bestTimes || (state.bestTimes = {});
     const foeKey = 'ambush_' + (target.enemy.name || 'foe') + '_' + lv;
     const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
@@ -625,9 +613,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div>战利品 2–9 份 · 品质高一级 · 连点再加<br>${odds}</div>
         <div style="color:${difficulty.color}">${adventure.hardness(ring)} · 生命 ${ring.hp} · 装备和技能都有效</div>
         <div class="exp-loss">逃离损失 · ${loss.text}<br>落败损失 · 仅限收纳箱内的金币（最多 ${defeat.gold}）或 ${defeat.items} 份 I 到 III 级素材</div>
-        <div class="exp-actions"><div class="combat-belt" id="ambushBelt"></div><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
+        <div class="exp-actions"><button class="pill-btn amber" id="fight">迎战</button><button class="pill-btn" id="flee">逃离</button></div>
       </div>`;
-    paintBelt($('ambushBelt'));
     $('fight').onclick = () => {
       if (mode !== 'ambush' || event !== state.ambush) return;
       fightAmbush();
@@ -5510,8 +5497,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
     return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: D.kitPic(e.id) || e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
         have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).filter(x => x.baseId === e.id).length,
-        about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`, _t('打败首领也会掉落。')] })),
-      ...Object.values(D.COMBAT_ITEMS).map(c => ({ id: c.id, ico: D.kitPic(c.id) || c.ico, name: c.name, sec: _t('快捷道具'), have: a.combatInv?.[c.id] || 0, about: () => [c.desc, _t('在「装备属性」的「装备配置」购买或制作。')] }))];
+        about: () => [statText(e), e.desc, _t('在「装备属性」的「装备仓库」制作：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`, _t('打败首领也会掉落。')] }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
     return { id, ico: D.kitPic(id) || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1)), _t('在「技能配置」的「技能树」学习和升级。')] }; });
@@ -6193,7 +6179,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('repTop')) $('repTop').textContent = D.shortMoney(state.rep);
     paintMe();
     $('specialScans').hidden = state.exploreLv < 3;
-    paintBelt($('cruiseBelt'));
     for (const lv of [4, 5]) {
       const label = [_t('四'),_t('五')][lv - 4] + _t('级探索 · ') + D.getSpecialScanCost(lv) + _t(' 金币');
       if ($('scan' + lv).textContent !== label) $('scan' + lv).textContent = label;
@@ -6308,10 +6293,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         $('advStage').innerHTML = '';
         mode = before.mode; activeTarget = before.target; setScanPadVisible(before.pad); lockDock();
       };
-      startCapture({ ...target, stage: 'advStage', leave, finish(won, pace, taps = 0, fledSafe = false) {
+      startCapture({ ...target, stage: 'advStage', leave, finish(won, pace, taps = 0) {
         leave();
         if (won && target.battle && !target.practice) advanceDailyQuest('win_fight', 1);          // catching something on the map is no fight
-        done(won, pace, target.battle?.fired || [], taps, fledSafe);
+        done(won, pace, target.battle?.fired || [], taps);
       } });
       return true;
     }
