@@ -1223,7 +1223,7 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .building .decor-key,.visiting .decor-key{display:none}
 .me-tabs .subtab-btn{flex:1 1 auto;min-width:0;padding-inline:3px}
 .me-tabs .todo.todo::after{top:-5px;right:-4px}
-.merchant-sheet:has(.me-tabs,#socialTabs[data-page="board"]){height:min(640px,84%)}      /* one height for all of the player's pages, so the tabs stay where they are */
+.merchant-sheet:has(.me-tabs,#socialTabs[data-page="board"]){height:min(720px,88%);max-height:none}      /* one height for all of the player's pages, so the tabs stay where they are */
 .merchant-sheet:has(.me-tabs,#socialTabs[data-page="board"]) .merchant-scroll{flex:1;min-height:0;max-height:none}
 .top-bar .top-chips{flex-wrap:nowrap}
 @media(max-width:400px){.top-bar{padding-inline:6px;gap:2px}.top-actions{gap:0}#btnMail,#btnAccount{min-width:34px}.top-bar .top-chip{gap:2px;padding-inline:0;--icon:20px}}
@@ -2148,18 +2148,80 @@ html.turned body { inset: 50% auto auto 50%; width: 100dvh; height: 100dvw; tran
 html.turned-left body { transform: translate(-50%, -50%) rotate(-90deg); }
 
 /* The boards (boards.js) */
-.rank{display:flex;flex:none;align-items:center;gap:9px;width:100%;min-height:58px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04);color:var(--text);text-align:left;font:inherit}
+/* The boards (boards.js): the choices stay on top, the first three on the podium, our own place at the bottom. */
+.rank-pic{display:inline-block;flex:none;width:1em;height:1em;vertical-align:-.15em;background:url('./art/icons.png') 66.6667% 33.3333%/400% 400% no-repeat}
+.rank-pic.fame{background-position:33.3333% 66.6667%}
+.rank-pic.fans{background:url('./art/social-icons.png') 100% 0/300% 100% no-repeat}
+.rank-top{display:grid;flex:none;gap:6px;margin:0 0 1px}
+.rank-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.rank-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:58px;padding:3px 1px 5px;border:2px solid #6b4a3a;border-radius:12px;background:#33241f;color:#d9c4ab;font:inherit;font-size:13px;font-weight:900;line-height:1.15;cursor:pointer}
+.rank-tab .rank-pic{font-size:32px}.rank-tab .game-sprite{--icon:32px}
+.rank-tab:not(.active) :is(.rank-pic,.game-sprite){filter:saturate(.55) brightness(.8)}
+.rank-tab.active{border-color:#fff3d8;background:#ffc95e;color:#4a2620}
+.foes .rank-tab.active{background:#fff3d8;border-color:#ffc95e}
+:is(.rank-tab,.podium-wait) .advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
+.podium{--a:#17324a;--b:#276d80;--ring:#3f9fa3;--sun:#b9f5e6;position:relative;isolation:isolate;overflow:hidden;flex:none;padding:9px 8px 0;border:3px solid #4a2c22;border-radius:18px;background:radial-gradient(circle at 50% 84px,var(--sun) 0 62px,var(--ring) 63px 108px,transparent 109px),linear-gradient(115deg,var(--a),var(--b))}
+.podium[data-board="fame"]{--a:#602329;--b:#ab4326;--ring:#ea8544;--sun:#ffce64}
+.podium[data-board="fans"]{--a:#4a1f45;--b:#96405f;--ring:#d8697f;--sun:#ffd3cf}
+.podium[data-boss="boss"]{--a:#602329;--b:#ab4326;--ring:#ea8544;--sun:#ffce64}
+.podium[data-boss="boss3"]{--a:#321a4d;--b:#6b2f78;--ring:#9050b5;--sun:#f0c6ff}
+.podium[data-boss="boss4"]{--a:#4a1518;--b:#8f2f2a;--ring:#d8583f;--sun:#ffd2b0}
+.podium[data-boss="boss5"]{--a:#4b2a12;--b:#8a5a20;--ring:#d99a35;--sun:#fff0b0}
+.podium p{width:max-content;max-width:100%;margin:0 auto;padding:2px 10px;border-radius:99px;background:#1c1219d9;color:#ffe7b8;font-size:12px;font-weight:700;line-height:1.35;text-align:center}
+.podium-row{display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;gap:4px;margin-top:4px}
+.podium-spot{display:flex;flex-direction:column;align-items:center;min-width:0;padding:0;border:0;background:none;color:#4a2620;font:inherit;text-align:center}
+button.podium-spot{cursor:pointer}button.podium-spot:active .podium-stand{transform:translateY(2px)}
+.podium-spot.p1{order:2}.podium-spot.p2{order:1}.podium-spot.p3{order:3}
+.podium-stand{position:relative;display:grid;justify-items:center;width:100%;height:92px;margin-bottom:-3px}
+.podium-stand .face{position:absolute;top:4px;--s:74px !important}
+.p1 .podium-stand{height:108px}.p1 .podium-stand .face{--s:88px !important}
+.podium-stand .face i{background:#2b2230}
+.podium-man{--m:90px;position:absolute;bottom:0;width:var(--m);height:var(--m);background:url('./art/people.png') calc(var(--c) * 100% / 7) calc(var(--r) * 100% / 3)/800% 400% no-repeat;filter:drop-shadow(0 2px 0 #1a0f1a80)}
+.p1 .podium-man{--m:106px}
+.podium-block{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;height:92px;padding:5px 4px 0;border:3px solid #4a2c22;border-bottom:0;border-radius:10px 10px 0 0;background:linear-gradient(#f3f6fa 0 7px,#c3ccd8 7px)}
+.p1 .podium-block{height:108px;background:linear-gradient(#fff0b8 0 7px,#ffc95e 7px)}
+.p1 .podium-block b{font-size:14px}.p1 .podium-block em{font-size:17px;padding-bottom:9px}
+.p3 .podium-block{height:84px;padding-top:4px;gap:0;background:linear-gradient(#ffd9bb 0 7px,#e0955e 7px)}
+.podium-block b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;width:100%;font-size:12.5px;font-weight:900;line-height:1.2;overflow-wrap:anywhere}
+.podium-block em{margin-top:auto;padding-bottom:5px;font-size:15px;font-style:normal;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.p3 .podium-block em{padding-bottom:3px}
+.podium-spot.me .podium-block{border-color:#fff3d8}
+.podium-spot.bare .podium-block{justify-content:center;border-style:dashed;border-color:#ffffff66;background:#1c121999;color:#f3dfc4}
+.podium-block i{font-size:22px;font-style:normal;font-weight:900;line-height:1}.podium-block small{font-size:12px}
+.podium-wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:198px;padding:12px 10px;text-align:center}
+.podium-wait .rank-pic{font-size:74px}.podium-wait .game-sprite{--icon:84px}
+.podium-wait b{max-width:290px;padding:6px 14px;border-radius:14px;background:#1c1219d9;color:#fff3d8;font-size:14px;line-height:1.4}
+.podium-wait small{max-width:290px;padding:4px 12px;border-radius:12px;background:#1c1219d9;color:#ffe7b8;font-size:13px;line-height:1.4}
+.podium-wait .pill-btn{min-width:140px;min-height:46px;border:3px solid #412c28;border-radius:14px;background:#ffc95e;color:#4a2620;font-size:16px;font-weight:900}
+.rank-no{display:grid;place-items:center;flex:none;min-width:26px;height:26px;font-size:15px;font-weight:900;line-height:1;color:#d9c4ab;font-variant-numeric:tabular-nums}
+.rank-no:is(.n1,.n2,.n3){border:2px solid #4a2c22;border-radius:50%;color:#4a2620;background:#ffd86b}
+.rank-no.n2{background:#e8eef5}.rank-no.n3{background:#f0a873}
+.podium .rank-no{height:24px;min-width:24px;font-size:14px}
+.rank{display:flex;flex:none;align-items:center;gap:9px;width:100%;min-height:60px;padding:6px 11px 6px 8px;border:2px solid #5a4038;border-radius:14px;background:#33241f;color:var(--text);text-align:left;font:inherit}
 button.rank{cursor:pointer}
-.rank.me{border:2px solid var(--amber);background:rgba(240,168,75,.14)}
-.rank-no{flex:none;min-width:22px;text-align:center;font-size:16px;font-weight:900;color:var(--muted)}
-.rank-no.n1{color:#ffd86b}.rank-no.n2{color:#dfe7f1}.rank-no.n3{color:#e0955e}
+.rank.me{border-color:#ffc95e;background:linear-gradient(115deg,#5e3021,#8a4a28)}
 .rank-who{flex:1;min-width:0;overflow-wrap:anywhere}
-.rank b{display:block;font-size:14px}
-.rank small{display:block;font-size:12px;line-height:1.35;color:var(--muted)}
+:is(.rank,.rank-mine) b{display:block;font-size:14px;line-height:1.25}
+:is(.rank,.rank-mine) small{display:block;font-size:12px;line-height:1.35;color:#cdb79f}
+.rank small .rank-pic{margin-right:3px;font-size:16px;vertical-align:-3px}
 .rank-score{flex:none;text-align:right}
-.rank-score b{color:#ffe7b8;font-size:15px}
-.rank-next{flex:none;padding:10px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04)}
-.rank-next b{font-size:14px}.rank-next small{display:block;margin-top:5px;font-size:12px;color:var(--muted)}
+.rank-score b{color:#ffe7b8;font-size:16px;font-variant-numeric:tabular-nums}
+.rank-foot{position:sticky;bottom:0;z-index:4;flex:none;margin-top:auto;padding-top:5px;background:#201d25;box-shadow:0 -5px 6px -3px #0009}
+.rank-mine{display:flex;align-items:center;gap:9px;width:100%;min-height:62px;padding:6px 11px 6px 6px;border:3px solid #ffc95e;border-radius:16px;background:linear-gradient(115deg,#5e3021,#a5582d);color:#fff3d8;font:inherit;text-align:left;cursor:pointer}
+.rank-mine:disabled{cursor:default}
+.rank-mine .rank-who b{font-size:17px;font-variant-numeric:tabular-nums}.rank-mine small{color:#ffe0b5}
+.rank-mine-no{display:grid;flex:none;align-content:center;justify-items:center;min-width:52px;min-height:44px;padding:2px 5px;border-radius:10px;background:#ffc95e;color:#4a2620}
+.rank-mine-no small{font-size:11px;font-weight:800;line-height:1.15;color:#4a2620}
+.rank-mine-no b{font-size:20px;line-height:1.05;font-variant-numeric:tabular-nums}
+.rank-next{display:flex;flex:none;align-items:center;gap:10px;padding:8px 11px;border:2px solid #6b4a3a;border-radius:14px;background:#2b2a30}
+.rank-next > div{flex:1;min-width:0}
+.rank-next.ready{border-color:var(--green);background:#23382e}
+.rank-next:not(.ready) .medal svg{filter:grayscale(.6) brightness(.75)}
+.rank-next b{display:block;font-size:14px;color:#ffe7b8}.rank-next small{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:#cdb79f}
+.rank-next .pill-btn{flex:none;min-height:44px;max-width:38%}
+@media(max-width:360px){.foes{gap:3px}.foes .rank-tab{padding-inline:0;font-size:11px;letter-spacing:-.2px}.podium{padding-inline:4px}.podium-block em{font-size:13.5px}.p1 .podium-block em{font-size:15px}.rank-mine{min-height:54px}}
+/* Short screens: the first row goes without pictures, so the podium still fits. */
+@media(max-height:620px){.merchant-sheet:has(.me-tabs,#socialTabs[data-page="board"]){height:96%;padding-block:8px;gap:7px}.rank-top{gap:4px}.rank-tab{min-height:44px;font-size:12px;padding-block:1px 3px}.rank-tab .game-sprite{--icon:24px}.rank-tabs:not(.foes) .rank-tab{min-height:36px}.rank-tabs:not(.foes) :is(.rank-pic,.game-sprite){display:none}}
 .rank-switch{justify-content:space-between;flex:none;padding:4px 2px}
 .rank-switch b{display:block;font-size:14px}.rank-switch small{font-size:12px;color:var(--muted)}
 #socialBody > .subtabs{flex:none;margin-bottom:0}

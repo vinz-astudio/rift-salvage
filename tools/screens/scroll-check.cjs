@@ -137,6 +137,10 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
   for (const t of await page.evaluate(() => [...document.querySelectorAll('[data-mtab2]')].map(b => b.dataset.mtab2))) { await fresh('mail to ' + t, '#socialBody', `[data-mtab2=${t}]`); await pinned('mail-' + t, '#socialBody', '[data-mtab2], #mailOpenAll, #mailClear'); }
   await stays('mail open one', '#socialBody', () => page.evaluate(() => document.querySelectorAll('[data-mopen]')[8].click()));
   await tap('#closeSocial'); await tap('#btnMail'); check('mail opened again: starts at the top', await top('#socialBody') === 0); await tap('#closeSocial');
+  // The boards: the choices on top and our own place at the bottom.
+  await page.evaluate(() => { const G = window.RIFT_GAME; G.state.floor = G.D.FLOORS.length - 1; G.save(); });
+  await tap('#btnRankDiner'); await tap('[data-rall="1"]'); await page.waitForTimeout(400); await pinned('board', '#socialBody', '[data-board="fans"], [data-rall], #rankMine');
+  await fresh('board to fans', '#socialBody', '[data-board=fans]'); await fresh('board to friends', '#socialBody', '[data-rall=""]'); await tap('#closeSocial');
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Factory
