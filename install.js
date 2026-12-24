@@ -3,6 +3,7 @@
 // The page has its own two languages, because it must not load the game's.
 (function () {
   if (!window.RIFT_WEB) return;
+  const VERSION = document.currentScript?.src?.match(/[?&]v=([\d.]+)/)?.[1];
   const SAVE = 'rift_bistro_v7', LANG = 'rift_lang_v1';
   const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
   const chosen = () => { try { return localStorage.getItem(LANG); } catch { return null; } };
@@ -117,7 +118,8 @@
         <div class="web-keys"><button class="pill-btn amber" data-do="save">${t.copySave}</button><button class="pill-btn" data-do="file">${t.file}</button></div>
         ${shared ? '</details>' : `<p>${t.soon}</p>`}
       </section>` : ''}
-      <div class="lang-switch" role="group" aria-label="Language">${[['zh', '中文'], ['en', 'English']].map(([id, name]) => `<button type="button" class="${id === lang ? 'on' : ''}" data-lang="${id}">${name}</button>`).join('')}</div>`;
+      <div class="lang-switch" role="group" aria-label="Language">${[['zh', '中文'], ['en', 'English']].map(([id, name]) => `<button type="button" class="${id === lang ? 'on' : ''}" data-lang="${id}">${name}</button>`).join('')}</div>
+      ${VERSION ? `<div class="version-line">v${VERSION}</div>` : ''}`;
     const box = page.querySelector('textarea');
     if (box) { box.value = byHand; box.onfocus = () => box.select(); }
   }
