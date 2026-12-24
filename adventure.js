@@ -387,35 +387,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       how: _t('身披铁甲。按中亮心才能敲碎铁甲，敲光后短时间内伤害大增。'), tip: _t('瞄准亮心碎甲'),
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
       grades: [{ hp: 10000, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
-        { hp: 29000, par: 85, speed: 1.9, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
-        { hp: 57000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 8 }],
+        { hp: 38000, par: 85, speed: 1.9, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
+        { hp: 78000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 8 }],
       phases: [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')], shouts: ['', _t('🔥 二阶 · 过热！'), _t('⚡ 三阶 · 狂暴！')] },
     // Current: the pointer rushes and stalls without a rhythm.
     { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', kind: _t('水产'), color: '#5fd0c6', play: 'wild', trait: _t('水流难测'),
       how: _t('指针被水流带着走，忽快忽慢，差别很大。看准流速再出手。'), tip: _t('指针忽快忽慢'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
-      grades: [{ hp: 6600, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 18500, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 32000, par: 105, speed: 1.8, arc: 68, tide: .65 }],
+      grades: [{ hp: 6600, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 24000, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 43000, par: 105, speed: 1.8, arc: 68, tide: .65 }],
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
     // Decoy: two arcs of the same shape, the green one is a fake that strikes back. twin: how often there are two.
     // pierce: a shield does not stop the answer.
     { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', kind: _t('菌植'), color: '#d58bff', play: 'decoy', trait: _t('真假难辨'),
       how: _t('会亮出两个一模一样的目标，只有颜色不同。绿色是假花苞，按到会立刻被反击。'), tip: _t('绿色的是假的'),
       turns: (phase, hits) => hits % 3 === 0, gap: () => [74, 104],
-      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 18500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 31000, par: 105, speed: 2.05, arc: 60, twin: .9, pierce: true }],
+      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 23500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 42000, par: 105, speed: 2.05, arc: 60, twin: .9, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
     // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps on
     // to another place soon after it shows up (LEAP in app.js). pierce: a shield does not stop the answer.
     { key: 'boss4', name: _t('獠牙兽王'), icon: ['bosses', 2], cat: 'meat', kind: _t('肉类'), color: '#ff7a6b', play: 'counter', trait: _t('敏捷凶猛'),
       how: _t('动作最快，目标有时会跳到前面一段。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
-      grades: [{ hp: 6000, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 15500, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 25500, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .3, pierce: true }],
+      grades: [{ hp: 6000, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 20000, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 35000, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .3, pierce: true }],
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
     // Colour: the arc has the colour of one key and turns up anywhere on the ring. The wrong key poisons: life drains slowly, past the shield.
     // venom: seconds of poison for one wrong key (VENOM). blind: the keys no longer light up.
     { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('神出鬼没'),
       how: _t('目标在圆环上随机出现。蓝色按左击，橙色按右击，紫色都行。按错颜色会中毒，慢慢扣血。'), tip: _t('看颜色选按键'),
       turns: () => Math.random() < .5, gap: () => [55, 360],
-      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 18500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 31000, par: 105, speed: 2.05, arc: 60, venom: 8, blind: true }],
+      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 23500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 42000, par: 105, speed: 2.05, arc: 60, venom: 8, blind: true }],
       phases: [_t('一阶 · 微辣'), _t('二阶 · 爆香'), _t('三阶 · 五味乱')], shouts: ['', _t('🌶️ 二阶 · 爆香！'), _t('🌈 三阶 · 五味乱！')] }
   ];
   for (const b of BOSSES) b.grades = b.grades.map((g, i) => ({ tide: 0, ...b, ...GRADES[i], ...g, name: b.name, color: b.color, key: b.key, grade: i, gradeName: GRADES[i].name, gradeColor: GRADES[i].color, grades: null }));
