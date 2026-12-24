@@ -19,9 +19,9 @@
       _t('离开超过 1 分钟，按四分之一的速度计算，最多算 8 小时。回来时会看到收入。'),
       _t('客人不知道厨房缺不缺料，缺料时照样会来，点不到菜就不高兴。在「菜单定价」打开「缺料自动停业」，没有菜可做时就不接客。'),
       _t('空桌谁先走到谁先坐。没有空桌的客人在店里等，等的人越多，大家越没耐心。多摆桌子、多请人就能改善。'),
-      _t('名声越高，客人越多，也越常慢慢吃并多付 25%。'),
+      _t('名声越高，客人越多。名声要继续涨，菜的星级也要更高；一般满意加 1，样样满意加 3。'),
       _t('点一点店里和街上的人，他们会说话。气泡下面有三个点，就是还没说完，再点一次。'),
-      _t('等太久、点不到菜、吃到难吃的菜，每位客人扣 1 名声，每分钟扣的有上限，也不会扣到 20 以下。中毒另扣 10。'),
+      _t('等位、上菜、结账太慢，菜不好吃，没有想吃的菜：每件事扣 1 名声，气走再扣 1。不会扣到 20 以下。中毒另扣 10。'),
       _t('偶尔会有旅商进店，要在 15 秒内回应。')] },
     { id: 'manage', ico: '📋', title: _t('运作经营'), first: _t('先请一位厨师。厨师会自动补买菜单缺的食材，太贵、赚不到钱时先不买。'), lines: [
       _t('「餐厅升级」：扩建店面，提高厨艺，节省食材，加快自动采集。最上面是名声、客流和餐桌。'),
@@ -29,7 +29,7 @@
       _t('「人员管理」：排早班和晚班，看体力、心情和忠诚。两班都排会很累，太累或领不到日薪会离职。'),
       _t('日薪每小时付一次。')] },
     { id: 'menu', ico: '🍲', title: _t('菜单定价'), first: _t('在上面点一道菜，再点「设为最高」，价格就调到现在能卖的最高价。'), lines: [
-      _t('最高价是建议价的 1.5 倍。名声不足时上限更低，名声涨了再来调。'),
+      _t('卖价由食材和可食星级决定：1 星卖食材公道价的 110%，每多 1 星加 5%。高级食材做坏了会亏本。'),
       _t('菜多时可以搜索菜名，或只看在售、暂停的菜。点「贩卖中」暂停一道菜。写着「请摆放」就是少一座炉灶，到「布置」摆上。'),
       _t('菜名右边亮几个橘子，就是可食几星；亮几个骷髅，就是暗黑几星。'),
       _t('有厨师时，贩卖中的菜会自动买材料，每小时最多用 20% 的金币。不想买，就取消那道菜的「自动购买材料」。'),
@@ -45,7 +45,7 @@
     { id: 'workshop', ico: '🔨', title: _t('后厨管理'), first: _t('先打造「拼装煮锅」，会送一座煤气灶，摆好就能卖水煮的菜。'), lines: [
       _t('「厨具管理」：用素材和金币打造厨具，每一样都带来新手法，也能解锁对应的战斗技能。点「可打造」只看材料够的。'),
       _t('「食材市场」：每小时换一批。有厨师时，可以按菜谱一次买齐。'),
-      _t('「指定订货」：能订见过的素材。订得越多越贵，每小时恢复原价。')] },
+      _t('「指定订货」：最方便，但比旅商贵，订得越多越贵，每小时恢复原价。自己种、去探索最省钱。')] },
     { id: 'decorate', ico: '🛠️', title: _t('布置餐厅'), first: _t('点下方的家具卡片放进店里，拖到合适的位置，再点「完成」。'), lines: [
       _t('多摆餐桌，就能同时招待更多客人。放不下时，先到「餐厅升级」扩建店面。'),
       _t('长按店里的家具可以拖动，点一下可以转向或收回。'),
@@ -120,16 +120,23 @@
   const pic = id => `./art/help/${lang() === 'en' ? 'en' : 'zh'}/${id}.jpg`;
 
   const rich = l => /\b[IV]+\b/.test(l) && window.RIFT_DATA ? window.RIFT_DATA.rarityText(l) : l;
-  let current = null;
+  // The pictures of this page and its neighbours are kept ready, so turning a page never shows an empty place.
+  let current = null, shots = {};
+  function shot(tp) {
+    const img = new Image();
+    Object.assign(img, { className: 'help-shot', alt: tp.title, onerror() { img.hidden = true; delete shots[tp.id]; }, src: pic(tp.id) });
+    return img;
+  }
   function open(id) {
     const tp = byId[id];
     if (!tp) return;
     current = id;
     const i = TOPICS.indexOf(tp);
     $('helpTitle').textContent = `${tp.ico} ${tp.title}`;
+    shots = Object.fromEntries(TOPICS.slice(Math.max(0, i - 1), i + 2).map(t => [t.id, shots[t.id] || shot(t)]));
     $('helpBody').innerHTML = `<p class="help-first"><b>${_t('先这样做')}</b>${rich(tp.first)}</p>
-      <img class="help-shot" src="${pic(id)}" alt="${tp.title}" loading="lazy" onerror="this.hidden=true">
       <ul class="help-lines">${tp.lines.map(l => `<li>${rich(l)}</li>`).join('')}</ul>`;
+    $('helpBody').querySelector('.help-first').after(shots[id]);
     $('helpPrev').disabled = i === 0;
     $('helpNext').disabled = i === TOPICS.length - 1;
     $('helpModal').classList.add('open');
@@ -141,7 +148,7 @@
   // The full list, for the tutorial tab in Settings.
   function list(root) {
     root.innerHTML = `<div class="help-intro">${_t('全部功能介绍。点一项查看说明和截图；游戏里各处的「？」也会打开对应的说明。')}</div>
-      ${window.RIFT_GUIDE?.left ? `<button class="craft-btn" id="btnGuideOn" style="width:100%;margin-bottom:10px;">${_t('打开主线任务')}</button>` : ''}
+      ${window.RIFT_GUIDE?.left || window.RIFT_GUIDE?.missed ? `<button class="craft-btn" id="btnGuideOn" style="width:100%;margin-bottom:10px;">${_t('打开主线任务')}</button>` : ''}
       <div class="help-grid">${TOPICS.map(t => `<button class="help-card" data-topic="${t.id}"><img src="${pic(t.id)}" alt="" loading="lazy" onerror="this.hidden=true"><b>${t.ico} ${t.title}</b></button>`).join('')}</div>`;
     if ($('btnGuideOn')) $('btnGuideOn').onclick = () => { $('accountModal').classList.remove('open'); window.RIFT_GUIDE.openList(); };
     root.querySelectorAll('[data-topic]').forEach(b => { b.onclick = () => open(b.dataset.topic); });

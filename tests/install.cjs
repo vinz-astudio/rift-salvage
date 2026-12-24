@@ -63,7 +63,7 @@ assert(show('ios', { db }).includes('要自己带过去') && show('ios', { db })
 assert(show('android', { db }).includes('进度会自动跟过去'));
 assert(show('ios', { db, language: 'en-US' }).includes('以前的进度'), 'a player with a save keeps Chinese');
 assert(!show('ios', { db: { rift_bistro_v7: JSON.stringify({ boxes: [[]], bossPicked: false, dishes: [] }) } }).includes('data-do="save"'), 'an unused save is no progress');
-assert(html.includes('id="btnCoverMove"') && html.includes('id="btnEnterGame"') && app.includes("$('btnPasteSave').onclick = pasteSave"));
+assert(html.includes('id="btnCoverMove"') && html.includes('id="btnEnterGame"') && app.includes("$('btnCoverMove').onclick = pasteSave"));
 
 // 5. Nothing about installing is left in the game.
 assert(!html.includes('data-atab="install"') && !app.includes('beforeinstallprompt'));

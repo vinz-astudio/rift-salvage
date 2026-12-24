@@ -89,6 +89,7 @@ if (require.main === module) (async () => {
   });
   const doorOnly = doorOnlyAt(g, 4, 3);
   assert.equal(g.state.floor, 0); assert.equal(g.state.layout.every(n => n.x < 4 && n.y < 3), true);
+  g.D.FOOTFALL.perHour = () => 1200;      // enough guests to see everything within the run
   g.run(240, calls => {
     doorOnly(calls);
     if (g.state.seats.some(s=>s?.phase==='eating')) { assert(items(calls).includes(18)); bowls++; const pose = calls.filter(x => x[0] === 'sit.png' || x[0] === 'act.png' && x[1] >= 200); assert(pose.length, 'a guest who eats must sit'); assert(pose.every(x => x[1] >= 0)); bites += pose.some(x => x[0] === 'act.png'); }
@@ -264,7 +265,7 @@ if (require.main === module) (async () => {
   assert(html.indexOf('</main>') < html.indexOf('id="restBar"'), 'an open window must not cover its own key');
 
   const n = boot(); stock(n.state); n.state.dishes[0].name = '【UR】' + '很长的菜名'.repeat(5);
-  await n.open(); n.run(20);
+  n.D.FOOTFALL.perHour = () => 1800; await n.open(); n.run(40);
   const long = n.said.find(x => x.startsWith('来份'));
   assert(long.endsWith('…」！') && long.length <= 12 && !long.includes('UR'), long);
 
@@ -356,7 +357,7 @@ if (require.main === module) (async () => {
   console.log('Three stations, arrival timing, handoff and idle return passed');
   { // Two guests walk to the only table. The first to arrive on screen sits, the other waits on the spot, and a free waiter leads them out to the head of the queue.
     const d = boot({ layout: [['f_counter', 5, 0], ['f_barrel_stove', 0, 0], ['f_scrap_table', 1, 2]].map(([id, x, y], uid) => ({ uid, id, x, y })), floor: 3 });
-    stock(d.state); Object.assign(d.D.FOOTFALL, { seat: () => 0, queue: () => 0 }); await d.open(); d.run(3);
+    stock(d.state); d.D.FOOTFALL.perHour = () => 1e-9; await d.open(); d.run(3);
     const guest = uid => ({ uid, spriteId: 1, custName: 'g' + uid, custIco: '', phase: 'walking', target: 0, elapsed: 0, walkSec: 99, patienceLeft: 100, patienceMax: 100, patienceSec: 90 });
     const { cols, rows } = d.D.FLOORS[d.state.floor], check = doorOnlyAt(d, cols, rows);
     d.state.guests.push(guest(8001)); d.run(1, check); d.state.guests.push(guest(8002));
@@ -374,7 +375,7 @@ if (require.main === module) (async () => {
   { // Back after a while: everyone stands where they are due at once and nobody who left is still walking out. A short look away changes nothing.
     const spots = d => [...new Set(d.calls.filter(x => x[0] === 'people.png').map(x => x.at.map(n => Math.round(n)).join()))];   // one entry per person
     const back = async sec => {
-      const d = boot(); stock(d.state); Object.assign(d.D.FOOTFALL, { seat: () => 0, queue: () => 0 }); await d.open();
+      const d = boot(); stock(d.state); d.D.FOOTFALL.perHour = () => 1e-9; await d.open();
       const line = from => Array.from({ length: 6 }, (_, i) => ({ uid: from + i, spriteId: 1, custName: 'q', custIco: '', patienceLeft: 100, patienceMax: 100, patienceSec: 999 }));
       d.state.queue = line(7000); d.frames(200); const before = spots(d).length;
       d.state.queue = line(7100); d.away(sec); d.frames(1); const first = spots(d); d.frames(5); const later = spots(d);

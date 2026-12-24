@@ -51,7 +51,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   // Chance that an ordered dish uses up none of its ingredients.
-  const thriftChance = lv => (lv || 0) * .05;
+  const thriftChance = lv => (lv || 0) * .02;
   // Auto-gather is free, so it covers a small diner and only part of a big one. Pieces per hour by level of its yield.
   const gatherLimit = lv => 240 + 60 * ((lv || 1) - 1);
   const UPGRADES = {
@@ -168,11 +168,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   const MERCHANT_LEVELS = [
-    { lv: 1, minItems: 3,  maxItems: 6,  sellMult: 1.38 },
-    { lv: 2, minItems: 7,  maxItems: 12, sellMult: 1.34 },
-    { lv: 3, minItems: 13, maxItems: 18, sellMult: 1.30 },
-    { lv: 4, minItems: 19, maxItems: 24, sellMult: 1.26 },
-    { lv: 5, minItems: 25, maxItems: 30, sellMult: 1.22 }
+    // Travelling traders are the fair price a dish is measured against. Ordering costs more, for the convenience.
+    { lv: 1, minItems: 3,  maxItems: 6,  sellMult: 1.04 },
+    { lv: 2, minItems: 7,  maxItems: 12, sellMult: 1.02 },
+    { lv: 3, minItems: 13, maxItems: 18, sellMult: 1.00 },
+    { lv: 4, minItems: 19, maxItems: 24, sellMult: .98 },
+    { lv: 5, minItems: 25, maxItems: 30, sellMult: .96 }
   ];
 
   // details.webp: 4 columns of cells. pair is the cell of the front; the back is the next one. Tables look alike from all sides and have one cell.
@@ -540,41 +541,47 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.max(4, Math.round(base * mult));
   }
 
+  // What a dish sells for, as a share of what its food costs at a fair price: 110% with one star, 5% more for each further one.
+  // Fine food must be cooked well: every star below what its tier asks for takes 10% off, so spoiled gold food sells at a loss.
+  const dishWorth = materials => Object.entries(materials || {}).reduce((sum, [id, qty]) => sum + getItemBasePrice(id) * (qty || 1), 0);
+  const STARS_ASKED = [0, 0, 1, 2, 3, 3];
+  function dishRate(edibleStars, materials) {
+    const stars = Math.max(0, Math.min(5, edibleStars || 0)), worth = dishWorth(materials);
+    const tier = worth ? Math.round(Object.entries(materials).reduce((sum, [id, qty]) => sum + getItemBasePrice(id) * (qty || 1) * (ITEMS[id]?.tier || 0), 0) / worth) : 0;
+    return (stars ? 1.05 + stars * .05 : .8) - Math.max(0, STARS_ASKED[tier] - stars) * .1;
+  }
   function calcSuggestedPrice(edibleStars, steps, isUR, materials) {
-    let matCost = 0;
-    if (materials && typeof materials === 'object') {
-      for (const [id, qty] of Object.entries(materials)) {
-        matCost += getItemBasePrice(id) * (qty || 1);
-      }
-    }
-    const mult = [0.45, 0.65, 0.95, 1.25, 1.55, 1.90][Math.max(0, Math.min(5, edibleStars || 0))];
-    const starBonus = edibleStars * 16 + edibleStars * edibleStars * 5;
-    const basePart = matCost > 0 ? Math.round(matCost * mult) : (12 + edibleStars * 20);
-    return Math.max(12, basePart + starBonus + (steps || 1) * 3 + (isUR ? 55 : 0));
+    const worth = dishWorth(materials);
+    return Math.max(1, Math.round(worth ? worth * dishRate(edibleStars, materials) : 12 + (edibleStars || 0) * 20));
   }
 
   function getMaxAcceptablePrice(rep) {
     return 28 + Math.round(rep * 1.9);
   }
 
-  // How guests choose: share who order at once, share who come for one kind of food, and how often a missing wish ends the visit.
-  // Reputation brings guests. Each second an empty clean table draws one with this chance; a queue outside forms and grows with it too.
-  // `rival`: share of that chance for a table someone else is already walking to.
+  // Reputation brings guests: this many an hour for the whole diner. Tables only decide how many of them find a seat.
   const FOOTFALL = {
     visitSec: 45,          // about how long one guest keeps a table, from the door to the wiped table
-    seat: rep => Math.min(1, .3 + (rep || 0) / 200),
-    queue: rep => Math.min(.95, .15 + (rep || 0) / 300),
-    queueMax: rep => Math.min(12, 3 + Math.floor((rep || 0) / 60)),
-    rival: .3
+    perHour: rep => Math.max(240, 45 * Math.pow(rep || 0, .38)),
+    rival: .3,             // share of passers-by who try for an empty table that someone else is already walking to
+    // Nobody joins a line that a diner of this size cannot seat in good time.
+    queueMax: (rep, tables = 99) => Math.min(12, 3 + Math.floor((rep || 0) / 60), tables + 1)
   };
   // Each guest waiting inside for a table makes the patience of those being served run 20% faster, twice as fast at most.
   const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
   // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
-  const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.25 };
+  const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.1 };
   const POISON_REP = 10;
-  // Unhappy guests cost one reputation each: at most 1 per minute, 1 more for every 500 reputation, 10 at most.
-  // They never push a diner below the 20 it starts with. Poison is not limited.
-  const FAME_LOSS = { floor: 20, perMinute: rep => Math.min(10, 1 + Math.floor((rep || 0) / 500)) };
+  // Every slip costs one reputation: a long wait at the door, for the food or for the bill, food that is not to their taste, a wish
+  // that is not on the menu, and leaving angry on top of those. A diner loses about one per guest at most, and never falls below the 20 it starts with.
+  // A guest without a slip may spread the word: +1 for plain service, +3 when everything was right (`perfect` in app.js).
+  // The better known the diner, the fewer of them are news, and the more stars it takes: `tops` is the reputation that dishes of 0 to 5 stars can reach.
+  const FAME = {
+    floor: 20, tops: [0, 150, 800, 4000, 20000, Infinity], plain: 1, best: 3,
+    perMinute: rep => Math.ceil(FOOTFALL.perHour(rep) / 60),
+    stars: rep => FAME.tops.findIndex(top => rep < top),     // the fewest stars that still raise it
+    chance: (rep, stars) => { const top = FAME.tops[Math.max(0, Math.min(5, stars || 0))]; return rep >= top ? 0 : Math.min(1, Math.sqrt(150 / Math.max(1, rep))) * Math.min(1, 2 * (1 - rep / top)); }
+  };
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   // Room geometry is independent of the packed shape in the exploration box.
   // x,y is always the minimum corner. The long rail runs along +y at rotation 0.
@@ -659,13 +666,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.max(.2, 1 - (level - 1) * .08);
   }
   function patienceSeconds(steps, level) {
-    return getCookSeconds(steps, chefSpeed(level)) + 3;
+    return Math.ceil(getCookSeconds(steps, chefSpeed(level)) * 1.5) + 5;    // room to carry the dish over: a meal made without delay is never late
   }
-  // Reputation alone must not let a poor dish sell for any price.
+  // What a dish is worth, and the most it sells for: its food and its stars decide (dishRate).
+  // What v13.58 suggested. A saved price equal to it was never touched by the player and moves on to the new one.
+  function oldSuggestedPrice(d) {
+    const s = Math.max(0, Math.min(5, d.edibleStars || 0));
+    return Math.max(12, Math.round(dishWorth(d.materials) * [.45, .65, .95, 1.25, 1.55, 1.9][s]) + s * 16 + s * s * 5 + (d.steps || 1) * 3 + (d.isUR ? 55 : 0));
+  }
   function getDishMaxPrice(dish) {
-    return Math.floor(calcSuggestedPrice(dish.edibleStars || 0, dish.steps, !!dish.isUR, dish.materials) * 1.5);
+    return calcSuggestedPrice(dish.edibleStars || 0, dish.steps, !!dish.isUR, dish.materials);
   }
-  // The highest price the owner may ask now: 1.5 times the suggested price, and never above what this reputation can sell.
+  // The highest price the owner may ask now: what the dish is worth, and never above what this reputation can sell.
   function getPriceLimit(dish, rep) {
     return Math.min(getDishMaxPrice(dish), getMaxAcceptablePrice(rep || 0));
   }
@@ -946,7 +958,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The edible stars are the mean of all food in the pot (seasonings left out), the pollution is the plain sum of everything.
   const LAB = {
     maxFood: 7, maxSteps: 8, over: 80,
-    food: 26, fine: 36, junk: 12,       // edible points at the best char: common food, blue and above, building materials
+    poor: 20, food: 26, fine: 36, junk: 12,   // edible points at the best char: grey food (3 stars at most), cyan (4), blue and above (5), building materials
     star: 7.2, dark: 28,                // mean points and summed pollution per star
     spice: 20, spiceTier: 5,            // a liked flavour widens each side by this, plus this per tier of the seasoning
     tex: 20, wrong: .5,                 // a liked texture, unless the technique has its own `widen`; a wrong one narrows by half
@@ -1030,7 +1042,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const def = ITEMS[it.id], { lo, hi } = labRange(it, air), h = Math.round(it.h);
     if (h < lo || h > hi) return 0;
     const half = Math.max(10, (hi - lo) / 2), ratio = Math.max(.25, 1 - Math.abs(h - def.ediblePeak) / (half * 1.4));
-    return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : LAB.food) * ratio);
+    return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : def.tier ? LAB.food : LAB.poor) * ratio);
   }
   function labPollution(it, air) {
     const { traits } = tasteOf(it.id);
@@ -1180,14 +1192,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Buying by recipe: portions kept of each dish, most of one item, the share of the gold the chef may spend
   // on his own each hour, and the highest tier the market sells.
   const AUTO_BUY = { portions: 5, itemMax: 30, share: 0.2, maxTier: 3 };
-  // Ordering a chosen material. The price starts at `start` times its worth and rises by `rise` for every `lot` pieces of the
-  // same kind bought within the hour, so gold always buys materials, but never without end. All kinds
-  // share a second rise, once for every `allLot` pieces of anything, so a wide menu does not dodge it. The chef orders only while a dish
-  // still earns `keep` of its price after the ingredients, and has `ahead` portions ready.
-  const ORDER = { start: 2.5, rise: .1, lot: 10, allLot: 150, maxTier: 3, keep: .2, ahead: 2 };
+  // Ordering a chosen material. The price starts at `start` times the fair one and rises by `rise` for every `lot` pieces of the
+  // same kind bought within the hour, and once more for every `allLot` pieces of anything, so a wide menu does not dodge it.
+  // Both lots grow with the guests a diner has (`size`), so a big one can buy for all its tables. Ordering is easy but eats
+  // the profit: a plain dish soon earns nothing. Traders, the factory and exploring are cheaper.
+  // The chef keeps enough portions ready for `aheadMin` minutes of guests.
+  const ORDER = { start: 1.12, rise: .01, lot: 10, allLot: 150, maxTier: 3, aheadMin: 3,
+    size: rep => Math.max(1, FOOTFALL.perHour(rep) / 200),
+    ahead: (rep, dishes) => Math.max(2, Math.ceil(FOOTFALL.perHour(rep) / 60 * ORDER.aheadMin / Math.max(1, dishes))) };
   // bought: pieces of this kind ordered this hour; all: pieces of every kind.
-  function orderPrice(id, bought = 0, all = bought) { return Math.round(getItemBasePrice(id) * (ORDER.start + ORDER.rise * (Math.floor(bought / ORDER.lot) + Math.floor(all / ORDER.allLot)))); }
-  function orderCost(id, bought = 0, qty = 1, all = bought) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, bought + i, all + i); return sum; }
+  function orderPrice(id, bought = 0, all = bought, size = 1) { return Math.ceil(getItemBasePrice(id) * (ORDER.start + ORDER.rise * (Math.floor(bought / (ORDER.lot * size)) + Math.floor(all / (ORDER.allLot * size))))); }
+  function orderCost(id, bought = 0, qty = 1, all = bought, size = 1) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, bought + i, all + i, size); return sum; }
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
   const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 20,
     mailKeep: 80, pollSec: 60, noticeSec: 1800,
@@ -1216,7 +1231,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
+    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan,

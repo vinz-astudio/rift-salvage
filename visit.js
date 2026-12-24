@@ -8,6 +8,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const pickOne = list => list[Math.floor(Math.random() * list.length)];
 
   // `tell` gets one line of text for everything worth reading.
+  // Recipes from before steps were noted, and collection recipes, only name their cookware.
+  function methodsOf(recipe) {
+    if (recipe.methods?.length) return recipe.methods;
+    const tools = (recipe.utensils || []).map(name => D.UTENSILS.find(u => u.name === name)?.methods[0].id).filter(Boolean), n = Math.max(1, recipe.steps || 1);
+    return Array.from({ length: n }, (_, i) => tools[Math.floor(i * tools.length / n)] || 'prep');
+  }
   function open(shop, tell = () => {}) {
     const { cols, rows } = D.FLOORS[shop.floor], rep = shop.rep || 0, level = Math.max(1, Math.min(10, D.getExpectedChefSkill(rep)));
     const nodes = cat => shop.layout.filter(n => furniture.get(n.id)?.cat === cat);
@@ -26,11 +32,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const far = (p, spot) => p && spot ? Math.abs(p.x - spot.x) + Math.abs(p.y - spot.y) : 0;
 
     // ---- Kitchen ----
-    function methodsOf(recipe) {
-      if (recipe.methods?.length) return recipe.methods;
-      const tools = (recipe.utensils || []).map(name => D.UTENSILS.find(u => u.name === name)?.methods[0].id).filter(Boolean), n = Math.max(1, recipe.steps || 1);
-      return Array.from({ length: n }, (_, i) => tools[Math.floor(i * tools.length / n)] || 'prep');
-    }
     const needsStove = method => D.FURNITURE.some(f => f.cat === 'stove' && f.methods.includes(method));
     const bestStove = method => stoves.filter(n => !method || furniture.get(n.id).methods.includes(method)).sort((a, b) => furniture.get(b.id).speedBonus - furniture.get(a.id).speedBonus)[0];
     // Dishes this kitchen can make. As at home, a diner without any stays closed.
@@ -145,7 +146,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function tire(x, sec) { if (!x.me) x.patienceLeft = Math.max(0, x.patienceLeft - 100 / Math.max(1, sec)); return x.patienceLeft <= 0; }
     function order(x) {
       const dish = x.me ? x.orders.shift() : pickOne(menu), job = plan(dish.recipe);
-      Object.assign(x, job, { phase: 'cooking', elapsed: 0, dish, dishName: dish.name, ticket: ++lastTicket, patienceLeft: 100, stove: null, cookWait: 0, cook: null, carrier: null, tasteResult: null,
+      Object.assign(x, job, { phase: 'cooking', elapsed: 0, dish, methods: methodsOf(dish.recipe), dishName: dish.name, ticket: ++lastTicket, patienceLeft: 100, stove: null, cookWait: 0, cook: null, carrier: null, tasteResult: null,
         linger: !x.me && Math.random() < D.LINGER.chance(rep) });
       if (x.greeted) x.patienceSec += 3 + level * 2;
       x.eatSec = x.me ? 14 : x.linger ? D.LINGER.eat + Math.floor(Math.random() * D.LINGER.spread) : 4 + Math.floor(Math.random() * 7);
@@ -212,17 +213,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function arrivals() {
       const F = D.FOOTFALL;
       while (s.queue[0]?.held && vacant().length > s.guests.filter(g => g.held).length) admit(s.queue.shift());
-      let free = vacant().length - s.guests.filter(g => g.phase !== 'escort').length;
-      if (free > 0) {
-        for (; free > 0; free--) if (s.queue.length) admit(s.queue.shift()); else if (Math.random() < F.seat(rep)) admit(newGuest());
-        return;
-      }
-      if (vacant().length && Math.random() < F.seat(rep) * F.rival) admit(newGuest());
-      if (s.queue.length < F.queueMax(rep) && Math.random() < F.queue(rep)) s.queue.push(newGuest());
+      const free = () => vacant().length - s.guests.filter(g => g.phase !== 'escort').length;
+      while (s.queue.length && free() > 0) admit(s.queue.shift());
+      if (Math.random() >= F.perHour(rep) / 3600) return;
+      if (free() > 0 || vacant().length && Math.random() < F.rival) admit(newGuest()); else if (s.queue.length < F.queueMax(rep, tables.length)) s.queue.push(newGuest());
     }
 
     // The diner has been open for a while when we walk in.
     for (let i = 0; i < WARM_SEC; i++) step();
+    if (isOpen && !s.seats.some(Boolean) && !s.guests.length && !s.checkout.length) admit(newGuest());   // a quiet diner still has one guest to look at
     warm = false;
 
     return {
@@ -236,7 +235,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       info: () => ({ open: isOpen, inside: s.seats.filter(Boolean).length + s.guests.length + s.checkout.length, queue: s.queue.length, chefs: chefs.length, waiters: waiters.length }),
       // The part of the live view's scene that changes (see createRestaurantRenderer), and what the view reports back.
       scene: {
-        get seats() { return s.seats; }, get guests() { return s.guests; }, get queue() { return s.queue; }, get dirtyTables() { return s.dirty; }, get checkoutQueue() { return s.checkout; },
+        get seats() { return s.seats; }, dishOf: x => x.dish?.recipe, get guests() { return s.guests; }, get queue() { return s.queue; }, get dirtyTables() { return s.dirty; }, get checkoutQueue() { return s.checkout; },
         get receipts() { return s.receipts.filter(r => r.until > Date.now()); }, popups: s.popups,
         get job() { return bossJob(); }, get station() { return stoveOf(bossJob()); }, get tasks() { return tasks(); },
         get bossDirty() { return Object.keys(cleaners).find(i => cleaners[i] === BOSS); },
@@ -249,5 +248,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     };
   }
-  window.RIFT_VISIT = { open };
+  window.RIFT_VISIT = { open, methodsOf };
 })();

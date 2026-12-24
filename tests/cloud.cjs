@@ -32,7 +32,7 @@ function device(db = {}, agent = 'Windows') {
   vm.runInContext('Date.now = () => wall()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, saveState, sync, backups, restoreBackup, syncNow, get asking() { return pendingCloudConflict; }, get stopped() { return otherTab; } };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, saveState, sync, backups, importSave, syncNow, get asking() { return pendingCloudConflict; }, get stopped() { return otherTab; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   const auth = { currentUser: null };
@@ -73,7 +73,7 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
     later.g.saveState(); assert.equal(later.gold(), 88888, 'nothing is saved between the switch and the reload');
     // The guest progress can be taken back, and then the account copy is the backup.
     const next = later.again(), guest = next.g.backups().find(b => b.why === 'device'); assert.equal(guest.gold, 123);
-    next.g.restoreBackup(guest.id); const third = next.again(); assert.equal(third.g.state.gold, 123); assert.equal(third.g.backups()[0].gold, 88888);
+    assert.equal(JSON.parse(guest.data).gold, 123);
     // The other answer keeps the account copy as a backup.
     await fresh.pick('btnKeepLocalSave'); assert.equal(cloudGold('a'), 123); assert.equal(fresh.g.backups()[0].gold, 88888); assert.equal(fresh.g.asking, null);
     // The PC did nothing since, so it follows, with a backup.
@@ -157,14 +157,16 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
     const db = {}, one = device(db); one.play(100); const two = device(db); two.play(900); one.g.state.gold = 101; one.g.saveState();
     assert.equal(two.gold(), 900); assert(one.g.stopped); one.fire('focus'); assert.equal(one.reloads, 1);
   }
-  // Import and reset keep a backup. A bad file or a "no" changes nothing.
+  // Progress from the browser comes over only into a game that has not begun. A bad text changes nothing. Reset keeps a copy.
+  // Settings have no page for copies, files or pasting: progress belongs to the account.
   {
-    const d = device(); d.play(4321); const load = t => d.get('importSaveInput').onchange({ target: { files: [t] } }), file = JSON.stringify({ state: { ...JSON.parse(d.db[SAVE]), gold: 9 } });
-    load('{oops'); load(JSON.stringify({ state: { boxes: [[]], dishes: 5 } })); assert.equal(d.g.state.gold, 4321); assert.equal(d.g.backups().length, 0);
-    d.answer = false; load(file); assert.equal(d.g.state.gold, 4321); d.answer = true; load(file); assert.equal(d.g.state.gold, 9); assert.equal(d.g.backups()[0].gold, 4321);
+    const from = device(); from.play(4321); const text = JSON.stringify({ state: JSON.parse(from.db[SAVE]) });
+    const d = device(), was = d.g.state.gold; d.g.importSave('{oops'); d.g.importSave(JSON.stringify({ state: { boxes: [[]], dishes: 5 } })); assert.equal(d.g.state.gold, was);
+    d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9); d.answer = false; d.g.importSave(text); assert.equal(d.g.state.gold, 9, 'a game that has begun is only replaced after a yes');
+    d.answer = true; d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9);
     try { d.get('btnReset').onclick(); } catch {}         // drawing the workshop needs a real page
     assert.equal(d.g.backups()[0].gold, 9);
-    for (let i = 0; i < 5; i++) { d.play(i); load(file); } assert.equal(d.g.backups().length, 3, 'three are kept');
+    const app = fs.readFileSync('app.js', 'utf8'), page = fs.readFileSync('index.html', 'utf8'); for (const word of ['存档备份', '导出存档', '导入存档', 'backupCard', 'importSaveInput']) assert(!app.includes(word) && !page.includes(word), word);
   }
   const rules = fs.readFileSync('firestore.rules', 'utf8'); assert(rules.includes('request.resource.data.baseAt == resource.data.updatedAt'));
   console.log('Cloud passed: new device, turns, offline, lost answer, old clients, two accounts, two windows, backups');

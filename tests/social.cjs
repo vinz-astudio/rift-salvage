@@ -40,7 +40,7 @@ function player(uid, name) {
     layout: [{ uid: 1, id: 'f_counter', x: 3, y: 0, rot: 0 }, { uid: 2, id: 'f_scrap_table', x: 0, y: 2 }, { uid: 3, id: 'f_not_real', x: 1, y: 1 }, { uid: 4, id: 'f_scrap_table', x: 30, y: 1 }],
     walls: { base: 'brick', paper: 'evil', color: 'teal', owned: ['brick'], inv: {}, items: [{ id: 'w_window', side: 'R', slot: 2 }, { id: 'w_bad', side: 'L', slot: 0 }] },
     front: { door: .5, style: 1, styleId: 'arch', color: '#6658ac', ownedStyles: ['wood', 'arch'], inv: { o_menu: 2 }, items: [{ uid: 5, id: 'o_menu', x: 5, y: 1 }] },
-    dishes: [{ id: 11, name: '辐射鱼汤', steps: 3, reqLevel: 1, utensils: ['原始火把', '假工具'], methods: ['flame', 'nope'], materials: { rad_fish: 2, acid_rain: 1 }, edibleStars: 3, darkStars: 0 },
+    dishes: [{ id: 11, name: '辐射鱼汤', steps: 3, reqLevel: 1, utensils: ['原始火把', '假工具'], methods: ['flame', 'nope'], materials: { rad_fish: 6, acid_rain: 1 }, edibleStars: 3, darkStars: 0 },
       { id: 12, name: '下架菜', steps: 1, materials: { rad_fish: 1 }, edibleStars: 1 }],
     menu: { 11: { active: true, price: 120 }, 12: { active: false, price: 10 } }
   };

@@ -174,11 +174,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // After such a gap everyone is placed anew where they are due, and guests who left meanwhile are gone.
     const GAP_MS = 3000;
     let peopleAt = 0, shownDiner = null;
+    const eaten = new Map();      // what was last served at each table, for the empty dish left there
     function catchUp(diner) {
       const now = Date.now();
       if (peopleAt && (now - peopleAt > GAP_MS || diner !== shownDiner)) {
         for (const map of [actors, queueActors, floorActors, checkoutActors, staffActors]) map.clear();
-        leaving.length = 0; traderActor = null; returning = false; chef.goal = ''; warm = true;
+        eaten.clear(); leaving.length = 0; traderActor = null; returning = false; chef.goal = ''; warm = true;
       }
       peopleAt = now; shownDiner = diner;
     }
@@ -841,6 +842,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function item(index,x,y) {
       c.drawImage(images.furn,index%5*ITEM_PX,Math.floor(index/5)*ITEM_PX,ITEM_PX,ITEM_PX,x-ITEM/2,y-ITEM+2,ITEM,ITEM);
     }
+    // Food as it was cooked and plated (plating.js), standing where the plain bowl would. The bowl is for a picture that is not ready.
+    const PLATE = 82;
+    function food(plate, x, y, empty) {
+      const pic = plate && global.Plating?.mini(plate.dish, plate.methods, PLATE, empty);
+      if (pic) c.drawImage(pic, x - PLATE / 2, y - PLATE * .93, PLATE, PLATE); else item(BOWL, x, y);
+    }
     function drawFurn4(id,x,y,rot=0,alpha=1) {
       const r=((rot||0)%4+4)%4, back=r>=2;
       const native = back ? (id==='f_counter'?3:BACK_NATIVE[id]??2) : FRONT_NATIVE[id]??0;
@@ -915,7 +922,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           c.fillText('👋',40+Math.sin(t*15)*20,-86-hop);
           c.restore(); return;
         }
-        item(BOWL, 38, -50 - hop * 1.4);
+        food(a.plate, 38, -50 - hop * 1.4, true);
         c.fillStyle = '#ffb648';
         for (let k = 0; k < 2; k++) { c.beginPath(); c.arc(32 + Math.sin(t * 14 + k * 2) * 14, -84 - ((t * 40 + k * 14) % 24), 4, 0, Math.PI * 2); c.fill(); }
         c.restore();
@@ -934,7 +941,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.rotate(pose.lean);
         c.translate(0, LEG);
       }
-      const bowl = () => item(BOWL, 34, -46 - bob);
+      const bowl = () => food(a.plate, 34, -46 - bob);
       if (carry && a.back) bowl();
       c.drawImage(sheet, sx, sy, CELL, cut + 3, -100, -CELL + 0 - bob, CELL, cut + 3);
       if (carry && !a.back) bowl();
@@ -1153,6 +1160,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
       previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0;
       const st = getState(), objects = [], labels = [], orders = [];
+      const plateOf = x => { const dish = x && st.dishOf?.(x); return dish ? { dish, methods: x.methods } : null; };
       // The picture takes the shape of the space it gets, so nothing is stretched or cut.
       const shape = Math.round(clamp(canvas.clientHeight / canvas.clientWidth || 1.5, .6, 2.2) * W);
       if (Math.abs(shape - H) > 2 || !canvas.fitted) {
@@ -1211,7 +1219,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const p = px(tb.gx + .5, tb.gy + .5);
         objects.push({ z: tb.gx + tb.gy + 1.03, draw() {
           if (wiped.has(ti)) return drawWiping(p.x, wiped.get(ti), p.y - tb.top + 8);
-          item(BOWL, p.x, p.y - tb.top + 6);
+          food(eaten.get(ti), p.x, p.y - tb.top + 6, true);
           drawDirtyPlates(p.x, p.y - tb.top + 8);
         } });
       });
@@ -1369,7 +1377,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         const wiping = cleanIdx >= 0;
         if (wiping) { faceTarget(chef, tables[cleanIdx].gx, tables[cleanIdx].gy); wiped.set(cleanIdx, clearOf(chef)); }
-        meet(chef, 'boss');
+        meet(chef, 'boss'); chef.plate = plateOf(st.job);
         objects.push({ z: chef.x + chef.y, draw: () => person(chef, !still, false, carrying, busy, home && !busy && !wiping, wiping ? 'clean' : '') });
 
         // Hired staff sprites. Each one follows its own task from the game (st.tasks), so two workers
@@ -1472,7 +1480,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               } });
             }
             const service = kind === 'clean' || kind === 'greet' ? kind : '';
-            meet(a, emp.role === 'chef' ? 'chef' : 'waiter');
+            meet(a, emp.role === 'chef' ? 'chef' : 'waiter'); a.plate = plateOf(st.seats[task?.seat]);
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
@@ -1491,7 +1499,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (const [uid, tk] of Object.entries(tasks)) {
           if (tk.kind !== 'deliver' || carried.has(tk.seat) || !tk.station) continue;
           const sp = px(tk.station.x + .5, tk.station.y + .5);
-          objects.push({ z: tk.station.x + tk.station.y + 1.03, draw: () => item(BOWL, sp.x, sp.y - 44) });
+          objects.push({ z: tk.station.x + tk.station.y + 1.03, draw: () => food(plateOf(st.seats[tk.seat]), sp.x, sp.y - 44) });
         }
         // Where everyone stands, so the game gives each task to the nearest free worker.
         const pos = { boss: { x: chef.x - .5, y: chef.y - .5 } };
@@ -1682,7 +1690,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             if (waiting && a.said < 2.8 && !talking(a)) orders.push([head.x, head.y - 134, seat.dishName]);
             if (seat.phase === 'thinking' && seat.elapsed > 0) labels.push(() => ponder(head.x, head.y - 124));
             if (seat.phase === 'eating') {
-              objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => item(BOWL, p.x, p.y - tb.top + 6) });
+              const plate = plateOf(seat); eaten.set(i, plate);
+              objects.push({ z: tb.gx + tb.gy + 1.01, draw: () => food(plate, p.x, p.y - tb.top + 6) });
               if (seat.tasteResult && seat.elapsed < 3) {
                 labels.push(() => {
                   c.font = 'bold 26px sans-serif'; c.textAlign = 'center';

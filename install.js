@@ -43,7 +43,7 @@
       another: '要用别的浏览器安装？',
       move: ['先装好应用。', '回到这一页，点「复制进度」。', '打开应用，在封面点「带入旧进度」。'],
       account: '你在这里登录过 Google。已同步的进度，在应用里登录同一个账户就会回来。',
-      copySave: '复制进度', file: '存成文件', saved: '已复制，现在打开应用，点「带入旧进度」', filed: '已存成文件，在应用的「设置」里点「导入存档恢复」',
+      copySave: '复制进度', saved: '已复制，现在打开应用，点「带入旧进度」',
       soon: '请尽快带过去，浏览器可能会清掉很久没打开的网页的资料。'
     },
     en: {
@@ -67,7 +67,7 @@
       another: 'Installing with another browser?',
       move: ['Install the app first.', 'Come back to this page and tap "Copy progress".', 'Open the app and tap "Bring it here" on the cover.'],
       account: 'You signed in with Google here. Progress that was synced comes back when you sign in to the same account in the app.',
-      copySave: 'Copy progress', file: 'Save as a file', saved: 'Copied. Now open the app and tap "Bring it here"', filed: 'Saved as a file. In the app, open Settings and tap "Import save"',
+      copySave: 'Copy progress', saved: 'Copied. Now open the app and tap "Bring it here"',
       soon: 'Please do it soon: browsers may clear pages that have not been opened for a while.'
     }
   };
@@ -115,7 +115,7 @@
         <p>${shared ? t.keepShared : t.keepApart}</p>
         ${shared ? `<details${moving ? ' open' : ''}><summary>${t.another}</summary>` : ''}
         ${list(t.move)}
-        <div class="web-keys"><button class="pill-btn amber" data-do="save">${t.copySave}</button><button class="pill-btn" data-do="file">${t.file}</button></div>
+        <div class="web-keys"><button class="pill-btn amber" data-do="save">${t.copySave}</button></div>
         ${shared ? '</details>' : `<p>${t.soon}</p>`}
       </section>` : ''}
       <div class="lang-switch" role="group" aria-label="Language">${[['zh', '中文'], ['en', 'English']].map(([id, name]) => `<button type="button" class="${id === lang ? 'on' : ''}" data-lang="${id}">${name}</button>`).join('')}</div>
@@ -130,16 +130,6 @@
     try { await navigator.clipboard.writeText(text); } catch { byHand = text; what = null; }
     tell(what);
   }
-  async function file(text) {
-    const name = `rift-bistro-save-${new Date().toISOString().slice(0, 10)}.json`, blob = new File([text], name, { type: 'application/json' });
-    if (ios && navigator.canShare?.({ files: [blob] })) {          // the share sheet offers "Save to Files"
-      try { await navigator.share({ files: [blob] }); return tell('filed'); } catch (err) { if (err?.name === 'AbortError') return; }
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-    tell('filed');
-  }
   async function install() {
     if (!offer) return tell('wait');
     const ask = offer; offer = null;                            // each offer works once; the browser sends a new one after a refusal
@@ -149,7 +139,7 @@
     const b = e.target.closest('button'); if (!b) return;
     moving = !!page.querySelector('details')?.open;
     if (b.dataset.lang) { lang = b.dataset.lang; try { localStorage.setItem(LANG, lang); } catch {} return draw(); }
-    const act = { get: install, url: () => copy(location.origin + location.pathname, 'copied'), save: () => copy(old.text(), 'saved'), file: () => file(old.text()) }[b.dataset.do];
+    const act = { get: install, url: () => copy(location.origin + location.pathname, 'copied'), save: () => copy(old.text(), 'saved') }[b.dataset.do];
     act?.();
   };
 
