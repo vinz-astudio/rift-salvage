@@ -2904,7 +2904,8 @@ window.RIFT_EN = {
   "攻击力 = 基础 {0} + 战斗等级 {1} + 装备 {2}。普通攻击、技能和属性反应的伤害都跟着它涨。": "Attack = base {0} + combat level {1} + gear {2}. Hits, skills and reactions all grow with it.",
   "总攻击力": "Total attack",
   "技能伤害 = 基础 × 技能等级 × 触发倍率 × 攻击力。你的攻击力是 {0}（×{1}），下面的数字已经算进去。越难触发，倍率越高。": "Skill damage = base × skill level × trigger × attack. Your attack is {0} (×{1}), already counted in the numbers below. Harder triggers multiply more.",
-  "攻击力 = 基础 30，战斗等级每升 1 级加 1，再加装备。普通攻击、技能和属性反应都按攻击力变强，越难触发的条件倍率越高。": "Attack = base 30, +1 per combat level, plus gear. Hits, skills and reactions all grow with it. Harder triggers multiply more.",
+  "攻击力 = 基础 30，战斗等级每升 1 级加 1，再加装备。普通攻击、技能和属性反应的伤害都是攻击力的百分比，越难触发的条件倍率越高。": "Attack = base 30, +1 per combat level, plus gear. Hits, skills and reactions all deal a percentage of it. Harder triggers multiply more.",
+  "攻击力 {0}%": "{0}% attack",
   "和身上的一样": "Same as what you wear",
   "＋ 记录": "+ Save",
   "每升 1 级得 {0} 技能点": "{0} skill points per level",
@@ -2925,6 +2926,7 @@ window.RIFT_EN = {
   "武器": "Weapon",
   "其他装备": "Other gear",
   "普通攻击、技能和属性反应的伤害都跟着攻击力涨。": "Hits, skills and reactions all grow with attack.",
-  "技能伤害 = 基础 × 技能等级 × 触发倍率 × 攻击力。越难触发，倍率越高。": "Skill damage = base × skill level × trigger × attack. Harder triggers multiply more.",
-  "触发时平均抽 1 个技能。另有 {0} 机会全部触发，超过 {1} 个时会分摊威力。每个技能只能放在一格里。": "A slot plays one of its skills, each as likely. {0} of the time all of them play; above {1} skills they share the power. A skill sits in one slot only."
+  "触发时平均抽 1 个技能。另有 {0} 机会全部触发，超过 {1} 个时会分摊威力。每个技能只能放在一格里。": "A slot plays one of its skills, each as likely. {0} of the time all of them play; above {1} skills they share the power. A skill sits in one slot only.",
+  "技能倍率": "Skill",
+  "技能伤害 = 攻击力 × 技能倍率 × 技能等级 × 触发倍率。越难触发，倍率越高。≈ 后面是按你现在的攻击力算出的伤害。": "Skill damage = attack × skill × skill level × trigger. Harder triggers multiply more. After ≈ stands the damage at your attack now."
 };
