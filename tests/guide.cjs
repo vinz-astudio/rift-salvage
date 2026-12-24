@@ -44,7 +44,7 @@ const ids = new Set([...steps.matchAll(/'[^'\n]*?#([A-Za-z][\w-]*)/g)].map(m => 
 for (const [, id] of steps.matchAll(/'(btn[A-Za-z]+)'/g)) ids.add(id);
 ids.delete('none');
 assert(ids.size > 12, 'keys found in guide.js: ' + ids.size);
-for (const id of ids) assert(all.includes(`id="${id}`) || app.includes(`goKey('${id}'`) || /^(farmTab|orderTab)-/.test(id) && app.includes(`id="${id.split('-')[0]}-$`), 'no key #' + id);
+for (const id of ids) assert(all.includes(`id="${id}`) || app.includes(`goKey('${id}'`) || /^(farmTab|orderTab)-/.test(id) && app.includes(`'${id.split('-')[0]}-'`), 'no key #' + id);
 for (const [, win, page] of steps.matchAll(/toPage\('\w+', '\w+', '(\w+)', '(\w+)'/g)) assert(new RegExp(`${win}: \\{ key[^\\n]*\\['${page}'`).test(app), `no page ${win}:${page}`);
 for (const id of ['boil_pot']) assert(D.UTENSILS.some(u => u.id === id));
 assert(D.ITEMS.deer_mushroom && D.ITEMS.ash_salt && D.ITEMS.pot_bottom && D.ITEMS.rust_plate);
