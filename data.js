@@ -1,5 +1,5 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
-// Single Source of Truth for Wasteland Rift Bistro (v5)
+// Single Source of Truth for Badlands Bistro (v5)
 (function (global) {
   // ---- One measure for everything that is played on the ring, on a cruise and in the hub.
   // How hard a press is = how long the pointer stays on the arc: windowMs(). grade() turns it into 1 (easy) to 10.
@@ -245,7 +245,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'dq_scan',    type: 'explore_scan',    title: _t('废土巡逻扫描'),   desc: _t('完成 3 次 AR 探索扫描'), target: 3, rewardGold: 90,  rewardXp: 35, rewardEnergy: 2 },
     { id: 'dq_capture', type: 'capture',         title: _t('裂隙物资回收'),   desc: _t('成功捕获 4 件物资'),     target: 4, rewardGold: 130, rewardXp: 50, rewardEnergy: 2 },
     { id: 'dq_cook',    type: 'cook_dish',       title: _t('末日料理研发'),   desc: _t('在实验室出菜 1 道'),     target: 1, rewardGold: 150, rewardXp: 45, rewardEnergy: 1 },
-    { id: 'dq_serve',   type: 'serve_customer',  title: _t('次元餐厅接待'),   desc: _t('成功接待 5 位顾客用餐'), target: 5, rewardGold: 160, rewardXp: 40, rewardEnergy: 2 },
+    { id: 'dq_serve',   type: 'serve_customer',  title: _t('废土餐厅接待'),   desc: _t('成功接待 5 位顾客用餐'), target: 5, rewardGold: 160, rewardXp: 40, rewardEnergy: 2 },
     { id: 'dq_trade',   type: 'trade_merchant',  title: _t('荒原商队交易'),   desc: _t('与旅游商人完成 1 次交易'), target: 1, rewardGold: 120, rewardXp: 35, rewardEnergy: 1 },
     { id: 'dq_gold',    type: 'earn_gold',       title: _t('日进斗金'),       desc: _t('餐厅营业累计赚取 200 金币'), target: 200, rewardGold: 140, rewardXp: 40, rewardEnergy: 1 },
     { id: 'dq_furn',    type: 'place_furniture', title: _t('餐厅空间布置'),   desc: _t('制作或摆放 1 件餐厅家具'), target: 1, rewardGold: 140, rewardXp: 35, rewardEnergy: 2 },

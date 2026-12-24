@@ -128,7 +128,7 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   // ---- Settings, help, mail
   await tap('#btnAccount');
-  for (const t of ['feedback', 'install', 'guide', 'account', 'guide']) { await fresh('settings to ' + t, '#accountBody', `[data-atab=${t}]`); await pinned('settings-' + t, '#accountBody', '[data-atab]:not(.gm-only)'); }
+  for (const t of ['feedback', 'guide', 'account', 'guide']) { await fresh('settings to ' + t, '#accountBody', `[data-atab=${t}]`); await pinned('settings-' + t, '#accountBody', '[data-atab]:not(.gm-only)'); }
   await stays('settings-guide', '#accountBody', async () => { await tap('[data-topic=farm]'); await shot('help'); check('help opens over settings', (await seen('#helpNext')).every(Boolean)); await swipe('#helpBody'); await fresh('help next', '#helpBody', '#helpNext'); await tap('#helpClose'); });
   await tap('#closeAccount'); await tap('#btnAccount'); check('settings opened again: starts at the top', await top('#accountBody') === 0);
   await tap('#btnPickBossLook').catch(() => {}); await swipe('#bossLookBody'); await tap('#closeBossLook'); await fresh('boss looks again', '#bossLookBody', '#btnPickBossLook'); await tap('#closeBossLook'); await tap('#closeAccount');

@@ -7,9 +7,11 @@ const html = fs.readFileSync('index.html', 'utf8'), css = fs.readFileSync('style
 const topics = [...help.matchAll(/\{ id: '([a-z]+)', ico:/g)].map(m => m[1]);
 assert(topics.length >= 10, 'help topics');
 for (const id of topics) for (const lang of ['zh', 'en']) assert(fs.existsSync(`art/help/${lang}/${id}.jpg`), `screenshot art/help/${lang}/${id}.jpg`);
+assert.equal((help.match(/ first: _t\('/g) || []).length, topics.length, 'every topic starts with what to do first');
+for (const id of topics) for (const lang of ['zh', 'en']) assert(fs.readFileSync('sw.js', 'utf8').includes(`'./art/help/${lang}/${id}.jpg'`), `art/help/${lang}/${id}.jpg is cached offline`);
 const keys = [...html.matchAll(/data-help="([^"]+)"/g)].map(m => m[1]);
-for (const k of keys) assert(k === '@window' || k === '@stage' || topics.includes(k), 'unknown help topic ' + k);
-for (const k of ['@stage', 'ar', 'map', 'social', 'trader', '@window']) assert(keys.includes(k), 'a "?" key for ' + k);
+for (const k of keys) assert(['@window', '@stage', '@social'].includes(k) || topics.includes(k), 'unknown help topic ' + k);
+for (const k of ['@stage', 'ar', 'map', '@social', 'trader', '@window']) assert(keys.includes(k), 'a "?" key for ' + k);
 assert(/'@stage' \? \(G\.editMode \? 'decorate' : 'diner'\)/.test(help), 'the diner "?" explains decorating while the player decorates');
 // Every "?" sits at the top left: first in each window head, first in the AR strip, at the top-left corner of the diner and the map.
 const heads = [...html.matchAll(/<div class="drawer-head">([\s\S]*?)<\/div>\s*(?=<)/g)].map(m => m[1]).filter(h => h.includes('help-btn'));

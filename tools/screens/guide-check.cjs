@@ -1,0 +1,41 @@
+// Plays the first steps as a new player would: presses whatever the ring points at, claims every reward, and reports each hint.
+// 1. node tools/screens/serve.mjs . tools/screens/mock-cloud.js
+// 2. node tools/screens/guide-check.cjs <outDir> [zh|en] [390x844] [first step, 0 to 10]
+// Two things are helped along, so it ends in about two minutes: ring fights are won at once, and gold for the last step is given.
+const { chromium } = require('playwright'), fs = require('node:fs');
+const [out = '/tmp/guide', lang = 'zh', size = '390x844', from = '0'] = process.argv.slice(2), [w, h] = size.split('x').map(Number);
+fs.mkdirSync(out, { recursive: true });
+(async () => {
+  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'zh-CN', permissions: ['camera'] }), p = await c.newPage(), errors = [];
+  p.on('pageerror', e => errors.push(e.message)); p.setDefaultTimeout(8000);
+  await p.route('**/app.js*', async r => { const res = await r.fetch(), body = await res.text(); r.fulfill({ response: res, body: body.replace('  window.__RIFT_TEST__ = ', '  window.__WIN = () => { if (!activeTarget || activeTarget.intro > 0) return; if (activeTarget?.battle) { activeTarget.battle.hp = 1; } capAngle = capTargetDeg; pressCapture(false); };\n  window.__RIFT_TEST__ = ') }); });
+  await p.goto('http://127.0.0.1:8765/'); await p.evaluate(l => { localStorage.clear(); localStorage.setItem('rift_lang_v1', l); }, lang); await p.reload(); await p.waitForTimeout(900);
+  let no = 0, last = '', same = 0; const shot = k => p.screenshot({ path: `${out}/${lang}-${String(++no).padStart(2, '0')}-${k}.jpg`, type: 'jpeg', quality: 80 });
+  await p.click('#btnEnterGame'); await p.waitForTimeout(900); await p.click('#confirmBossLook'); await p.waitForTimeout(700);
+  if (+from) await p.evaluate(at => { const s = RIFT_GAME.state; s.guide.at = at; s.gold = 500; s.vault.pot_bottom = 1; s.vault.rust_plate = 1; if (at > 4) { s.unlockedUtensils.push('boil_pot'); s.furnitureInv.f_gas_range = 1; } if (at > 7) s.cruiseActive = false; document.getElementById('guideModal').classList.remove('open'); }, +from);
+  const t0 = Date.now(), G = f => p.evaluate(f);
+  for (let i = 0; i < 700 && Date.now() - t0 < 200000; i++) {
+    const s = await G(() => { const g = RIFT_GAME.state.guide, r = document.getElementById('guideRing'), q = r.getBoundingClientRect(), bar = document.getElementById('guideBar');
+      return { at: g.at, done: g.done, card: document.getElementById('guideModal').classList.contains('open'), ok: bar.classList.contains('ok') && !bar.hidden, bar: bar.hidden ? '' : bar.innerText.replace(/\s+/g, ' '), ring: r.hidden ? null : [q.x + q.width / 2, q.y + q.height / 2], fight: RIFT_GAME.fighting, aim: RIFT_GUIDE._test.aim, gold: RIFT_GAME.state.gold }; });
+    const line = s.at + ' ' + s.bar + ' -> ' + s.aim;
+    if (last === 'fight' && !s.fight) same = 0;
+    if (line !== last && s.bar) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's ' + line + ' gold ' + s.gold); last = line; same = 0; if (!s.card) await shot(s.at + '-bar'); } else same++;
+    if (s.card) { await shot(s.at + '-card'); await p.click('#guideGo'); await p.waitForTimeout(350); if (s.done) break; continue; }
+    const loot = await G(() => { const c = document.querySelector('.loot-card'), k = c?.querySelector('button:not(:disabled)'); if (!c?.offsetParent) return false; k?.click(); return true; });
+    if (loot) { await p.waitForTimeout(300); continue; }
+    if (s.ok && await G(() => { const k = document.querySelector('#advCard:not([hidden]) button:last-child'); k?.click(); return !!k; })) { await p.waitForTimeout(400); continue; }
+    if (s.ok) { await p.click('#guideBar'); await p.waitForTimeout(350); continue; }
+    if (s.fight) { last = 'fight'; if (same === 3) await shot(s.at + '-fight'); await G(() => { const k = document.querySelector('.adv-card:not([hidden]) button:last-child'); if (k) k.click(); else __WIN(); }); await p.waitForTimeout(150); continue; }
+    if (s.at === 10 && s.gold < 800) { await G(() => { RIFT_GAME.state.gold = 900; RIFT_GAME.hud(); }); await p.waitForTimeout(300); continue; }
+    if (s.ring) {
+      if (s.aim === '#btnLabRun' && !await G(() => !!document.querySelector('#btnLabRun.running'))) { await p.mouse.click(...s.ring); await p.waitForTimeout(850); await p.mouse.click(...s.ring); }
+      else if (s.aim === '.raid-keys') await p.click('#raidGo');
+      else await p.mouse.click(...s.ring);
+    } else { const k = await G(() => { const b = [...document.querySelectorAll('.adv-card:not([hidden]) button, .loot-card button, #stageBox button')].filter(x => x.offsetParent && !x.disabled); if (b.length) { b.at(-1).click(); return b.at(-1).innerText; } }); if (k) console.log('   pressed ' + k); }
+    await p.waitForTimeout(450);
+    if (s.fight) { if (same > 150) { console.log('STUCK in a fight'); await shot('stuck'); break; } } else if (same > (s.at === 1 ? 160 : 25)) { console.log('STUCK'); await shot('stuck'); break; }
+  }
+  console.log(errors.length ? 'ERRORS ' + errors.join('\n') : 'no page errors', await G(() => JSON.stringify(RIFT_GAME.state.guide)));
+  await b.close();
+})();

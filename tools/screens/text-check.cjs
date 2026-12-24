@@ -12,7 +12,8 @@ const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, 
   rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, placeArc, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, catchItem, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
 
 // Meant to be so: the numbers of empty plots slide sideways; a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened; the podium of the boards cuts a name after two lines.
-const FINE = /(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|<span> (cut by b|in b \(cut\)|x .* <em>)$|^\d+ <#slots-\d+> @/;
+// The hand of the first steps sits over the corner of the key it points at.
+const FINE = /👆|(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|<span> (cut by b|in b \(cut\)|x .* <em>)$|^\d+ <#slots-\d+> @/;
 
 async function part(browser, size, name, run) {
   const [w, h] = size.split('x').map(Number);
@@ -93,6 +94,16 @@ const PARTS = {
     await tap('#btnStroll', 1500); await look('visit');
     if (await js(() => !!document.getElementById('visitOrder'))) { await tap('#visitOrder'); await scan('visit-menu', '#socialBody'); await tap('[data-order]', 400); await look('visit-review'); await tap('#closeSocial'); await js(() => document.getElementById('visitHome')?.click()); }
   },
+  // First steps of a new player: the card and the bar of every step, before and after it is done.
+  async guide({ js, look, wait, tap }) {
+    await js(() => { const s = RIFT_GAME.state; s.gold = 0; s.dishes = []; s.staff = []; s.layout = s.layout.filter(f => f.id !== 'f_gas_range'); s.unlockedUtensils = s.unlockedUtensils.slice(0, 1); s.adv.tree = {}; });
+    for (let i = 0; i < 11; i++) {
+      await js(i => { const g = RIFT_GAME.state.guide; delete g.done; g.at = i; g.seen = -1; g.n = {}; RIFT_GUIDE._test.tick(); }, i); await wait(300); await look('guide-card-' + i);
+      if (!i) { await tap('#guideSkip'); await look('guide-skip'); }
+      await tap('#guideGo', 300); await look('guide-bar-' + i);
+    }
+    await js(() => RIFT_GUIDE._test.openLast()); await look('guide-last'); await tap('#guideGo');
+  },
   async manage({ tap, scan, js, look }) {
     for (const [key, box, pages] of [['btnRest', 'tabRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', 'tabMenu', ['menu:price']], ['btnKitchen', 'tabKitchen', ['kitchen:tools', 'kitchen:market']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); } }
     await tap('#btnRest'); await tap('[data-page="rest:hire"]'); for (let i = 0; i < 2; i++) await js(() => [...document.querySelectorAll('[data-hire]:not(:disabled)')].at(-1)?.click()); await scan('staff-hired', '#tabRest'); await tap('[data-page="rest:crew"]'); await scan('crew-hired', '#tabRest');
@@ -130,7 +141,7 @@ const PARTS = {
   },
   async settings({ tap, scan, js, look }) {
     await tap('#btnAccount');
-    for (const t of ['account', 'feedback', 'install', 'guide']) { await tap(`[data-atab=${t}]`); await scan('settings-' + t, '#accountBody'); }
+    for (const t of ['account', 'feedback', 'guide']) { await tap(`[data-atab=${t}]`); await scan('settings-' + t, '#accountBody'); }
     for (const t of await js(() => RIFT_HELP.topics)) { await js(id => RIFT_HELP.open(id), t); await scan('help-' + t, '#helpBody'); }
     await tap('#helpClose'); await tap('[data-atab=account]'); await tap('#btnPickBossLook', 300); await scan('looks', '#bossLookBody'); await tap('#closeBossLook');
   },

@@ -1,5 +1,5 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
-// Wasteland Rift Bistro v7
+// Badlands Bistro v7
 (function () {
   const D = window.RIFT_DATA;
   // Non-enumerable variants survive reload without entering ordinary loot pools.
@@ -187,6 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: D.ENERGY.add,   // teleport energy
     cruiseActive: false,
+    guide: { at: 0, n: {} },   // first steps of a new player (guide.js): the step, what was done so far
     bestGrades: {}, bestTimes: {}
   });
 
@@ -359,6 +360,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.swaps = { day: Number(swaps.day) || 0, list: swaps.list.map(o => ({ ask: goods(o?.ask), get: goods(o?.get), ...(o?.done ? { done: true } : {}) })).filter(o => Object.keys(o.ask).length && Object.keys(o.get).length) };
     if (save.labDraft) save.labDraft = cleanDraft(save.labDraft);
     save.cruiseActive = !!save.cruiseActive;
+    const g = obj(save.guide) ? save.guide : {};
+    save.guide = { at: whole(g.at, 99), n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.seen) ? { seen: g.seen } : {}) };
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts with one refill.
@@ -779,24 +782,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     Object.assign(sync, { uid: null, at: 0, line: null, play: null, played: true });
   }
   keepSync();
-  let deferredInstallPrompt = null;
-  let isInstalledStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const ua = navigator.userAgent || '';
   const isIOS = /iPhone|iPad|iPod/i.test(ua);
   const isAndroid = /Android/i.test(ua);
-  let activeAccountTab = 'install';
+  let activeAccountTab = 'account';
 
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    if ($('accountModal') && $('accountModal').classList.contains('open')) renderAccountModal();
-  });
-  window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    isInstalledStandalone = true;
-    toast(_t('已安装为桌面 PWA 应用！'));
-    if ($('accountModal') && $('accountModal').classList.contains('open')) renderAccountModal();
-  });
   let camActive = false, camStream = null;
   let mainMode = 'rest'; // rest | hub | ar | farm | codex
   let editMode = false;
@@ -830,7 +820,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     try {
       raw ??= localStorage.getItem(SAVE_KEY);
       if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot() });
-      const parsed = Object.assign(defaultState(), JSON.parse(raw));   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
+      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
+      // Whoever already runs a diner needs no first steps.
+      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { at: 0, n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -945,7 +937,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     saveState();
   }
+  // What the first steps of a new player count (guide.js).
+  function noteGuide(type, amount = 1) {
+    const g = state.guide;
+    if (g && !g.done) (g.n ||= {})[type] = (g.n[type] || 0) + amount;
+  }
   function advanceDailyQuest(type, amount = 1) {
+    noteGuide(type, amount);
     ensureDailyQuests();
     let updated = false;
     for (const q of state.daily.quests) {
@@ -1552,7 +1550,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ? _t`🏛️ 古代遗迹 · <span style="color:${hole.color}">多阶段巡行与首领挑战</span>`
       : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? D.rarityText(_t("共鸣 · IV 级以上 · 仅选一洞")) : _t("未知等级")}</span>`;
     box.innerHTML = _t`
-      <div class="hole-readout" style="--rc:${hole.color}">
+      <div class="hole-readout${hole.portalType === 'merchant' || hole.portalType === 'ruin' ? ' odd' : ''}" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
         <div style="font-size:16px;font-weight:900;">${titleHtml}</div>
       </div>
@@ -3538,6 +3536,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!boxGold && all.every(it => boxDef(it.id).kind === 'sup')) { toast(_t('补给留在收纳箱里，不会传送')); return; }
     if (state.energy < D.BOX_TELEPORT_COST) { toast(shortEnergy(D.BOX_TELEPORT_COST)); return; }
     state.energy -= D.BOX_TELEPORT_COST;
+    noteGuide('teleport');
     let total = 0;
     const kept = [];
     for (const it of all) {
@@ -5100,7 +5099,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} 缺料自动停业：没有菜可做时不接客，也不扣名声。补到料自动恢复</span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
     const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; saveState(); renderRestaurantMenu(); }; };
     if (!state.dishes.length) {
-      $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「菜品实验」做菜，或去「探险」发现 收藏菜谱！</div>`;
+      $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「菜品实验」做菜，或去「探险」发现 收藏菜谱！</div>` + `<button class="craft-btn" id="btnFirstDish" style="width:100%;margin-top:12px;">${_t('去做一道菜')}</button>`;
+      $('btnFirstDish').onclick = () => showPage('menu', 'lab');
       wireAutoClose();
       return;
     }
@@ -6289,6 +6289,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
       startCapture({ ...target, stage: 'advStage', leave, finish(won, pace, taps = 0) {
         leave();
+        if (target.boss && !target.practice) noteGuide('boss');
         if (won && target.battle && !target.practice) advanceDailyQuest('win_fight', 1);          // catching something on the map is no fight
         done(won, pace, target.battle?.fired || [], taps);
       } });
@@ -6428,6 +6429,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const p = state.farm[i], plan = D.growPlan(id), needs = growNeeds(id, times, robot);
     if (needs.block) return needs.block;
     payNeeds(id, needs);
+    if (!robot) noteGuide('plant');
     const ms = growMs(plan) * times;
     state.farm[i] = { id, end: at + ms, n: plan.count * times, ms };
     if (p?.auto && robotGrows(id)) Object.assign(state.farm[i], { auto: true, own: robot ? p.own : id });
@@ -6436,6 +6438,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function harvestPlot(i) {
     const p = state.farm[i], n = batchCount(p);
     deliver(p.id, n);
+    noteGuide('harvest');
     state.farm[i] = { id: p.id, end: 0, ...(p.auto ? { auto: true, own: p.own } : {}) };
     return n;
   }
@@ -7216,57 +7219,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeAccountTab === 'feedback') return window.BistroAudio.settings(body);
     if (activeAccountTab === 'gm' && GM_ON) return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
-    if (activeAccountTab === 'install') {
-      const platformText = isInstalledStandalone
-        ? _t('✅ 当前已以 PWA 独立应用模式运行')
-        : isIOS
-          ? _t('🍎 检测到 iPhone / iPad (iOS)')
-          : isAndroid
-            ? _t('🤖 检测到 Android 设备')
-            : _t('🌐 桌面 / 移动浏览器模式');
-      const androidHint = deferredInstallPrompt
-        ? _t('浏览器已就绪，点击下方按钮即可直接下载安装为离线 App。')
-        : _t('若点击后未自动弹出安装窗，请点 Android Chrome 右上角「⋮」→「安装应用」或「添加到主屏幕」。');
-      body.innerHTML = _t`
-        <div class="account-card">
-          <div class="platform-badge ${isInstalledStandalone ? 'ok' : ''}">${platformText}</div>
-          <div style="font-size:13px;color:var(--muted);">离线 PWA 版本支持断网游玩、本地自动存档与全屏触控体验。</div>
-        </div>
-        <div class="account-card ${isAndroid && !isInstalledStandalone ? 'highlight' : ''}">
-          <div style="font-size:15px;font-weight:900;color:#bdf2c5;">🤖 Android 下载 / 安装 PWA</div>
-          <div style="font-size:13px;color:var(--muted);">${androidHint}</div>
-          <button class="install-btn-android" id="btnAndroidInstall">📲 下载安装 PWA 应用 (Android / Chrome)</button>
-        </div>
-        <div class="account-card ${isIOS && !isInstalledStandalone ? 'highlight' : ''}">
-          <div style="font-size:15px;font-weight:900;color:#ffe7be;">🍎 iPhone (iOS Safari) 配置指示</div>
-          <div class="install-steps">
-            <div class="install-step"><span class="step-num">1</span><span>请务必使用 <b>Safari 浏览器</b> 打开本页（微信/其他 App 内置浏览器不支持添加到主屏幕）。</span></div>
-            <div class="install-step"><span class="step-num">2</span><span>点击底部工具栏中央的 <b>分享图标</b> ⬆️（方框带向上箭头）。</span></div>
-            <div class="install-step"><span class="step-num">3</span><span>向上滑动菜单，选择 <b>「添加到主屏幕」</b>（Add to Home Screen）。</span></div>
-            <div class="install-step"><span class="step-num">4</span><span>点击右上角 <b>「添加」</b>，返回桌面点击《废土次元餐厅》图标即可全屏离线游玩。</span></div>
-          </div>
-          <button class="pill-btn amber" id="btnCopyUrl" style="align-self:flex-start;">📋 复制当前网址（去 Safari 打开）</button>
-        </div>
-      `;
-      $('btnAndroidInstall').onclick = async () => {
-        if (deferredInstallPrompt) {
-          try {
-            deferredInstallPrompt.prompt();
-            const choice = await deferredInstallPrompt.userChoice;
-            deferredInstallPrompt = null;
-            toast(choice && choice.outcome === 'accepted' ? _t('正在安装 PWA 应用…') : _t('已取消安装'));
-            renderAccountModal();
-          } catch {
-            toast(_t('请使用浏览器菜单「安装应用」或「添加到主屏幕」'));
-          }
-        } else {
-          toast(_t('请点 Chrome 右上角「⋮」→「安装应用 / 添加到主屏幕」'));
-        }
-      };
-      $('btnCopyUrl').onclick = () => copyTextWithFallback(window.location.href, _t('已复制当前网址，请在 Safari 粘贴打开'));
-      return;
-    }
-
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');
     const cloud = window.RiftCloud;
     const nickRow = `
@@ -7294,6 +7246,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="pill-btn amber" id="btnExportSave">${_t('💾 导出现在的进度')}</button>
           <button class="pill-btn" id="btnImportSave">${_t('📂 导入存档恢复')}</button>
+          <button class="pill-btn" id="btnPasteSave">${_t('📋 粘贴进度')}</button>
         </div>
       </div>
       <div class="account-card gm-only">
@@ -7397,11 +7350,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       b.onclick = () => { const one = backups().find(x => x.id === b.dataset.backupFile); if (one) saveFile(one.why === 'broken' ? one.data : { version: 6.1, state: JSON.parse(one.data) }); };
     });
     $('btnImportSave').onclick = () => $('importSaveInput').click();
+    $('btnPasteSave').onclick = pasteSave;
   }
 
   // On iPhone the installed app cannot download a file, so the share sheet offers "Save to Files".
   async function saveFile(content) {
-    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2), name = `rift-bistro-save-${new Date().toISOString().slice(0, 10)}.json`;
+    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2), name = `badlands-bistro-save-${new Date().toISOString().slice(0, 10)}.json`;
     if (isIOS && navigator.canShare) {
       const file = new File([text], name, { type: 'application/json' });
       if (navigator.canShare({ files: [file] })) {
@@ -7467,10 +7421,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return false;
     }
   }
+  const notStarted = () => !state.bossPicked && !sync.played;   // the first thing a new player does is pick a look
   function updateCoverAccountUI() {
     const btn = $('btnCoverGoogle');
     const sub = $('coverAccountSub');
     if (!btn || !sub) return;
+    if ($('btnCoverMove')) $('btnCoverMove').hidden = !notStarted() || !!window.RiftCloud?.user;
     const u = window.RiftCloud?.user;
     if ($('btnEnterGame')) $('btnEnterGame').textContent = u ? _t('▶ 进入餐厅') : _t('▶ 游客进入');
     if (u) {
@@ -7609,30 +7565,48 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       renderAccountModal();
     };
   });
+  // A save as text: an exported file, or what the install page in the browser copied (install.js).
+  function importSave(text) {
+    try {
+      const parsed = JSON.parse(text || '{}');
+      const nextState = parsed.state || parsed;
+      if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
+      const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
+      const fresh = notStarted();                         // nothing here yet that could be lost
+      if (!fresh && (!confirm(_t('用这份存档换掉现在的进度？现在的进度会先留一份备份。')) || !backupHere('import'))) return;
+      if (fresh && typeof parsed.account?.nickname === 'string' && parsed.account.nickname) { localAccount.nickname = parsed.account.nickname.slice(0, 20); saveLocalAccount(); }
+      markPlayed();
+      state = ready; rescueFrontItems(state); restoreExploration(); setTimeout(reportPlacement, 1500);
+      adventure.restore(map); setMainMode('rest');
+      state.seenAt = Date.now();                          // an old file earns nothing for its age
+      saveState(); updateHUD(); renderBag(); drawWindow();
+      updateCoverAccountUI();
+      toast(_t('已成功导入存档！'));
+      renderAccountModal();
+    } catch {
+      toast(_t('存档文件格式无效'));
+    }
+  }
   $('importSaveInput').onchange = e => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        const nextState = parsed.state || parsed;
-        if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
-        const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
-        if (!confirm(_t('用这个文件换掉现在的进度？现在的进度会先留一份备份。')) || !backupHere('import')) return;
-        markPlayed();
-        state = ready; rescueFrontItems(state); restoreExploration(); setTimeout(reportPlacement, 1500);
-        adventure.restore(map); setMainMode('rest');
-        state.seenAt = Date.now();                        // an old file earns nothing for its age
-        saveState(); updateHUD(); renderBag(); drawWindow();
-        toast(_t('已成功导入存档！'));
-        renderAccountModal();
-      } catch {
-        toast(_t('存档文件格式无效'));
-      }
-    };
+    reader.onload = () => importSave(String(reader.result || ''));
     reader.readAsText(file);
     e.target.value = '';
+  };
+  // The installed app on an iPhone cannot read what Safari keeps, so progress from there comes over the clipboard.
+  async function pasteSave() {
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch {}
+    if (/^\s*\{[^]*"boxes"/.test(text)) { importSave(text); return true; }
+    toast(_t('没有读到进度。请先回浏览器打开游戏网址，点「复制进度」，再回来粘贴。'));
+    return false;
+  }
+  if ($('btnCoverMove')) $('btnCoverMove').onclick = async () => {
+    if (await pasteSave()) return;
+    openAccountModal('account');                          // a saved file can be picked there instead
+    $('backupCard')?.scrollIntoView?.({ block: 'center' });
   };
 
   let stopCoverAnim = P && P.drawCoverArt ? P.drawCoverArt($('coverCanvas')) : null;
@@ -7840,6 +7814,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },
     get window() { return openWindow; },
+    get page() { return pageOf[openWindow] || ''; },
+    get visiting() { return !!visitScene; },
+    canLearn: () => adventure.todo().learn.length > 0,
+    get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     account: () => localAccount,
     openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,

@@ -1,4 +1,6 @@
-# 废土次元餐厅 · PWA
+# 废土餐厅 · Badlands Bistro
+
+> 2026-12-24 起的正式名称，旧名“废土次元餐厅 / Wasteland Rift Bistro”。仓库名、网址、Firebase 项目（`rift-salvage`）以及 `rift_*` 存档键名、`rift-bistro-*` 缓存名是内部标识，不要跟着改，否则玩家会丢存档或打不开游戏。manifest 的 `start_url`、`scope` 也不要改，也不要新增不同的 `id`。
 
 可离线安装的手机 WebAR 探索与末日餐厅经营游戏（支持 Safari / Chrome 添加到主屏幕）：
 
@@ -12,4 +14,5 @@
 
 - **地图冒险**：每位玩家一张独有的无边界方格地图，走路点亮黑雾；生物每天刷新，垃圾堆三天后恢复，遗迹只能搜一次；走路、战斗和搜索消耗体力，营地可升级、可留在原地，便当直接恢复体力；战斗按连续按中或连续精准触发技能，技能来自已研发的厨具（`adventure.js`）。
 
+- 用浏览器打开网址只看到安装说明（`install.js`），装好的应用里才能登录和玩；本地服务器（localhost）直接进游戏，加 `?install` 看安装页。浏览器里的旧进度可用「复制进度」带进应用。
 - 线上体验：`https://vinz-astudio.github.io/rift-salvage/`
