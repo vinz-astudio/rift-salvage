@@ -112,7 +112,7 @@
     if (!canLearn()) { const go = toBoss(); return go[0] === '.raid-keys' ? [go[0], _t('还没有技能点。挑战首领升到战斗 Lv.2')] : go; }
     const way = toPage('trip', 'btnCamp', 'skills', 'tree', _t('技能配置'), _t('技能树'));
     if (way) return way;
-    return has('#btnLearn:not(:disabled)') ? ['#btnLearn', _t('点「学习」')] : has('.tree-node.todo') ? ['.tree-node.todo', _t('点一个亮着的技能')] : ['[data-branch].todo', _t('点有红点的分支')];
+    return has('#btnLearn:not(:disabled)') ? ['#btnLearn', _t('点「学习」或「升级」')] : has('.tree-node.todo') ? ['.tree-node.todo', _t('点一个亮着的技能')] : ['[data-branch].todo', _t('点有红点的分支')];
   }
   const canLearn = () => G.canLearn();
   function toFloor() {
@@ -252,14 +252,13 @@
     // Out of sight in a long page: brought into view once, then the player is free to scroll.
     let clip = el.parentElement;
     while (clip && clip !== $('app') && !(clip.scrollHeight > clip.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(clip).overflowY))) clip = clip.parentElement;
-    const view = (clip || $('app')).getBoundingClientRect(), dock = clip?.querySelector('.lab-dock'), low = dock && !dock.contains(el) ? dock.getBoundingClientRect().top : view.bottom;
+    const view = (clip || $('app')).getBoundingClientRect(), dock = clip !== $('app') && clip?.querySelector('.lab-dock'), low = dock && !dock.contains(el) ? dock.getBoundingClientRect().top : view.bottom;
     if (y < view.top + 6 || y > low - 14) {
       ring.hidden = true;
       if (!moved && clip !== $('app')) { moved = true; clip.scrollTop += y - (view.top + low) / 2; }
       return;
     }
     ring.hidden = false;
-    ring.classList.toggle('above', y > app.top + app.height * .8);
     Object.assign(ring.style, { left: box.left - app.left - 4 + 'px', top: box.top - app.top - 4 + 'px', width: box.width + 8 + 'px', height: box.height + 8 + 'px' });
   }
   $('guideBar').onclick = () => { if (reached(step())) claim(); else openCard(); };
