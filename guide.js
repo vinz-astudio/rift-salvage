@@ -48,6 +48,7 @@
     if (!steps.includes(way0) && done < .86 && has('#btnLabMethod b')?.textContent !== D.LAB_METHODS[way0].name) return ['#btnLabMethod', _t`点「换手法」，选「${D.LAB_METHODS[way0].name}」`];
     if (!steps.length) return ['#btnLabRun', way0 === 'flame' ? _t('点一下开火，约 1 秒后再点一下停火') : _t('点一下开火，约 4 秒后再点一下停火')];
     if (done >= .86) return ['#btnLabReset', _t('烧焦了，没关系。点两下「重来」')];
+    if (done < .42 && food.every(it => it.off)) return [`[data-in="${pot.indexOf(food[0])}"]`, _t('点「放一旁」，让它参加这一步')];
     if (done < .42) return ['#btnLabRun', _t('还没熟，再开火一下')];
     return ['#btnLabServe', _t('熟了，点「出菜」')];
   }

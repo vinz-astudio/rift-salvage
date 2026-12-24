@@ -596,7 +596,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .pot-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 9px 0; border-bottom: 1px dashed #ffffff30; }
 .pot-row > .lab-pic { grid-row: 1 / 3; } .pot-row > .tags { grid-column: 1 / -1; }
 .pot-row .lab-pic > :first-child, .spice-chip .lab-pic > :first-child { filter: brightness(calc(1 - .72 * var(--char))) saturate(calc(1 - .5 * var(--char))); }
-.pot-line { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; min-width: 0; } .pot-line:not(:has(~ .pot-out)), .pot-heat { grid-column: 2 / -1; }
+.pot-line { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; min-width: 0; } .pot-line:not(:has(~ :is(.pot-out, .pot-in))), .pot-heat { grid-column: 2 / -1; }
 .pot-name { min-width: 0; font-size: 15px; color: #ffefcc; overflow-wrap: anywhere; }
 .pot-state { margin-left: auto; padding: 1px 8px; border-radius: 7px; background: #13282699; color: #cbdfd8; font-size: 14px; white-space: nowrap; }
 .pot-state.near { background: #ffbd60; color: #392315; } .pot-state.burnt { background: #892f3c; color: #fff5f6; }
@@ -608,6 +608,9 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .pot-bar .now { background: #fff3de; box-shadow: 0 0 0 2px #182f30; }
 .pot-bar .ghost { border: 2px dashed #fff3de; opacity: .75; }
 .pot-out { width: 36px; height: 36px; border: 0; border-radius: 9px; background: #13282699; color: #ffefcc; font-size: 14px; cursor: pointer; }
+.pot-in { min-width: 68px; min-height: 40px; padding: 2px 8px; border: 1.5px solid #97ebbd; border-radius: 9px; background: #28443c; color: #e6ffef; font: inherit; font-size: 13px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.pot-in[aria-pressed="false"] { border: 1.5px dashed #b9a58c; background: #3a3035; color: #f0dcc0; } .pot-in:disabled { opacity: .5; }
+:is(.pot-row, .spice-chip).off > :not(.pot-in) { opacity: .5; } .own-ways { display: inline-flex; flex-wrap: wrap; gap: 1px; } .own-ways > * { font-size: 20px; }
 .spice-chip { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #ffffff30; } .spice-chip > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 7px; }
 .spice-chip .lab-pic { width: 36px; height: 36px; margin: 0 5px; } .spice-chip .lab-pic > :first-child { font-size: 28px; } .spice-chip .pot-name { font-size: 14px; }
 .lab-add { width: 100%; min-height: 46px; margin-top: 8px; border: 1.5px dashed #97ebbd; border-radius: 10px; background: #97ebbd1c; color: #e6ffef; font-size: 15px; font-weight: 800; cursor: pointer; }
@@ -651,7 +654,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .vessel-pool button { display: grid; place-items: center; height: 54px; padding: 0; border: 2px solid #d6ab6d; border-radius: 10px; background: #fff7e5; font-size: 26px; cursor: pointer; } .vessel-pool .item-art { margin: 0; font-size: 40px; }
 .vessel-pool .dry .item-art { opacity: .4; } .vessel-pool button.on { border-color: #226344; background: #cfe8c6; box-shadow: 0 0 0 2px #226344; }
 .done-name { display: flow-root; } .done-name > small { display: block; font-size: 13px; font-weight: 800; color: #226344; } .done-name > b { font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
-.done-plate { display: grid; justify-items: center; gap: 6px; margin: 10px 0; padding: 12px; border-radius: 11px; background: radial-gradient(circle at 50% 40%, #fff7e5, #f2c97f); text-align: center; font-size: 15px; font-weight: 800; } .done-plate .item-art { margin: 0; font-size: 104px; } .done-plate > div { display: grid; justify-items: center; } .done-plate i { display: flex; margin-top: -40px; } .done-plate i .item-art { margin: 0 -3px; font-size: 50px; filter: drop-shadow(0 0 1px #fff7e5) drop-shadow(0 2px 2px #482b2388); }
+.done-plate { display: grid; justify-items: center; gap: 6px; margin: 10px 0; padding: 12px; border-radius: 11px; background: radial-gradient(circle at 50% 40%, #fff7e5, #f2c97f); text-align: center; font-size: 15px; font-weight: 800; } .plate-pic { display: grid; justify-items: center; gap: 4px; } .plate-pic canvas { display: block; } .plate-pic > button.pill-btn { color: #5b3322 !important; background: #fff6dd !important; border: 2px solid #b98352 !important; font-weight: 800; } .rec-info > .plate-pic { justify-self: center; margin: 0 auto 6px; }
 .done-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .done-facts > div { padding: 7px 2px; border-radius: 9px; background: #f6d79c; text-align: center; } .done-facts b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; } .done-facts small { display: block; font-size: 12px; font-weight: 700; line-height: 1.25; }
 .done-facts .good b { color: #226344; } .done-facts .bad b { color: #a3261d; } .done-facts .secret b { color: #6d3aa0; }
 .done-ways { display: flex; flex-wrap: wrap; gap: 6px; } .done-ways span:not(.kit) { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 4px; border-radius: 9px; background: #f6d79c; font-size: 13px; font-weight: 700; } .done-ways .kit { font-size: 28px; }
