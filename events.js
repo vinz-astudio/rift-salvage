@@ -68,7 +68,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const all = [...ev.rings, third], tag = r => ({ name: r.name, color: r.color });
     const rules = [{ name: ev.immune.ico + ' ' + ev.immune.name, color: '#8fdcff' }, { name: ev.damp.ico + ' ' + ev.damp.name, color: '#c3cfdb' }];
     const boss = { ...ev.boss, grades: null, tide: 0, hp: undefined, color: ev.boss.color, speed: RUN.speed, arc: RUN.arc, step: 0, accel: 0, pace: 1, shrink: 0, see: RUN.see, endless: true, games: [], tags: [],
-      gap: () => [92, 162], turns: (phase, hits) => hits % 3 === 0 || Math.random() < .4, tip: all.map(r => r.name).join(' → '), goals: ev.goals };
+      gap: () => [92, 162], turns: (phase, hits) => hits % 3 === 0 || Math.random() < .4, tip: all.map(r => r.name).join('<br>'), goals: ev.goals };
     const b = A.battle(1e9, kit.map(k => ({ on: k.on, ids: [{ id: k.id, rank: RUN.rank }] })), {}, {});
     b.bonus = RUN.attack - A.ATTACK.base; b.stats.crit = RUN.crit; b.maxLives = b.lives = RUN.hearts; b.guard = 0;
     b.total = b.skill = 0; b.split = [0, 0, 0]; b.saves = RUN.saves; b.phase = 1;

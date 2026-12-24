@@ -2091,9 +2091,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Its score takes the place of the life: the damage so far in the middle, and on the ring the way to the next mark.
   function paintScoreRing(b, boss) {
     const next = boss.goals.findIndex(g => b.total < g.need), low = next > 0 ? boss.goals[next - 1].need : 0;
-    const text = _t`总伤害 ${b.total.toLocaleString('en-US')}`, el = $('enemyLife'), done = next < 0 ? boss.goals.length : next;
-    el.classList?.add?.('score');
-    if (el.textContent !== text) el.textContent = text;
+    const total = b.total.toLocaleString('en-US'), el = $('enemyLife'), done = next < 0 ? boss.goals.length : next;
+    if (b.scoreShown !== total) { b.scoreShown = total; el.classList?.add?.('score'); el.innerHTML = `<small>${_t('总伤害')}</small><b>${total}</b>`; }   // two rows: one long row leaves the plate
     $('enemyHpRing').style?.setProperty?.('--hp', next < 0 ? '100' : ((b.total - low) / (boss.goals[next].need - low) * 100).toFixed(2));
     if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`🏅 达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
   }
@@ -2135,13 +2134,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-debuff">${ico} <em>${name}</em> ${b[k]}</span>`).join('');
     }
     const zone = activeTarget.arcZone || (rightBonus() ? 'right' : 'left');
-    const dirMark = zone === 'purple' ? '◆ ' : zone === 'right' ? ' ▶' : '◀ ';
+    // One mark on each side, the wrong side faint: the number stays in the middle. Drawn, as an iPhone shows ◀ and ▶ as emoji.
+    const way = side => `<i class="way ${side}${zone === 'purple' ? ' both' : zone === side ? '' : ' off'}"></i>`;
     const cb = $('arenaCombo');
     const normPct = Math.min(50, capCombo * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
     cb.innerHTML = rush
       ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
-      : `<span class="combo-main">${zone === 'right' ? '' : dirMark}${capCombo > 0 ? '×' + capCombo : _t('连击 0')}${zone === 'right' ? dirMark : ''}</span>`
+      : `<span class="combo-main">${way('left')}<span>${capCombo > 0 ? '×' + capCombo : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
     cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
@@ -2224,7 +2224,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function showIntro(big, small) {
     const el = $('ringIntro');
     if (!el) return;
-    el.innerHTML = big ? `<b>${big}</b><small>${small}</small>` : '';
+    // A full-width ！ has its ink on the left of a wide box and pushes the word off centre: the word stands alone.
+    el.innerHTML = big ? `<b>${String(big).replace(/！$/, '')}</b><small>${small}</small>` : '';
     el.hidden = !big;
   }
   function tickIntro(target, elapsed) {

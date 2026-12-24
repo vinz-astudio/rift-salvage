@@ -1706,7 +1706,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena .ring-center { animation:none; }
 .arena-meter { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; justify-items:center; width:64%; text-align:center; color:#fff5db; font-size:max(12px,calc(var(--ring)*.058)); font-weight:900; font-variant-numeric:tabular-nums; }
 .center-hp { font-size:11px; line-height:1.1; font-weight:900; color:#ffd4c4; background:rgba(24,14,22,.82); border:1px solid rgba(255,140,105,.45); padding:1px 7px; border-radius:999px; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.center-hp.score { font-size:14px; padding:2px 9px; color:#fff1b8; border-color:#ffe066aa; }   /* the event's total damage */
+.center-hp.score { display:grid; justify-items:center; padding:0; border:0; background:none; color:#fff1b8; font-size:15px; line-height:1.05; } .center-hp.score small { font-size:11px; line-height:1.1; color:#ffd4c4; }   /* the event's total damage */
 .enemy-hp-ring { position:absolute; inset:0; pointer-events:none; }
 .enemy-hp-ring [pathLength] { stroke-dasharray:var(--hp,100) 200; }
 .hp-now { stroke:url(#hpFill); } .endless .hp-now { stroke:#b06cf0; } .endless .hp-ghost { stroke:none; } .hp-ghost { stroke:#ffdc32; } .hp-gloss { stroke:#fff; stroke-opacity:.6; } .hp-shade { stroke:#7c1420; stroke-opacity:.38; }
@@ -1777,6 +1777,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
   .foe-corners:has(.right .foe-icons > :nth-child(6)) .left { flex:0 1 43%; } .foe-corners:has(.right .foe-icons > :nth-child(6)) .right { max-width:56%; }
   .vital { top:calc(8% + 7px); bottom:calc(4% + 7px); }
   .arena .cap-stats, .arena-meter #enemyPhase { display:none; }
+  .center-hp { padding:0 2px; letter-spacing:-.04em; word-spacing:-.15em; }
   .arena .skill-state { padding:1px 6px; font-size:11px; }
   .arena .cap-line { flex-wrap:nowrap; gap:10px; padding:1px 12px; white-space:nowrap; }
   .arena .cap-pace { min-width:104px; font-size:14px; }
@@ -1824,7 +1825,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena-meter strong,.arena-meter > .ring-banner { grid-area:4 / 1; }
 .arena-meter strong { min-height:3.4em; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; line-height:1.05; color:#ffe7b3; transition:transform .12s ease-out, color .15s ease; }
 .arena-meter strong .combo-main { font-size:1.45em; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
-.arena-meter strong .combo-lr { display:flex; gap:5px; font-size:max(13px,calc(var(--ring)*.064)); line-height:1.1; font-weight:900; font-variant-numeric:tabular-nums; }
+.arena-meter strong .combo-main { display:inline-flex; align-items:center; gap:.28em; white-space:nowrap; }
+.way { flex:none; width:.62em; height:.78em; background:currentColor; clip-path:polygon(0 50%,100% 0,100% 100%); } .way.right { transform:scaleX(-1); } .way.both { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); } .way.off { opacity:.28; }
+.arena-meter strong .combo-lr { display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:max(13px,calc(var(--ring)*.064)); line-height:1.1; font-weight:900; font-variant-numeric:tabular-nums; }
 .arena-meter strong .combo-lr.long { gap:3px; font-size:max(11px,calc(var(--ring)*.052)); letter-spacing:-.03em; }   /* three digits */
 .arena-meter .combo-lr i { font-style:normal; }
 .arena-meter strong .combo-lr .c-l { color:#9ff6ff; background:#124b5c; border:1px solid #3ce8ff88; padding:1px 6px; border-radius:999px; }
@@ -1899,11 +1902,11 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 @container (max-height:510px) {
   .ring-banner { padding:2px 8px; font-size:11px; }
   /* A small ring: health, combo and bonus stay on the plate, clear of the health ring and the hit zones. */
-  .center-hp { font-size:10px; letter-spacing:-.05em; word-spacing:-.15em; padding:0 3px; }
-  .center-hp.score { font-size:12px; letter-spacing:-.02em; word-spacing:0; padding:1px 6px; }
+  .center-hp { font-size:10px; letter-spacing:-.05em; word-spacing:-.15em; padding:0 1px; }
+  .center-hp.score { font-size:13px; letter-spacing:-.02em; word-spacing:0; padding:0; } .center-hp.score small { font-size:10px; letter-spacing:0; }
   .arena-meter strong[class] .combo-main, .arena-meter strong .combo-main { font-size:1.2em; letter-spacing:0; }
-  .arena-meter strong .combo-lr { font-size:12px; gap:3px; } .arena-meter strong .combo-lr i { padding:0 4px; }
-  .arena-meter strong .combo-lr.long { font-size:11px; }
+  .arena-meter strong .combo-lr { font-size:12px; gap:3px; } .arena-meter strong .combo-lr i { padding:0 3px; }
+  .arena-meter strong .combo-lr.long, .endless .arena-meter strong .combo-lr { font-size:11px; } .arena-meter strong .combo-lr.long i { padding:0 2px; }
   .arena-meter strong .combo-sub { font-size:10px; letter-spacing:-.03em; padding:0 4px; }
 }
 
