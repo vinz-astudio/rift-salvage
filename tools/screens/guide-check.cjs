@@ -24,6 +24,7 @@ fs.mkdirSync(out, { recursive: true });
     if (s.card) { await shot(s.at + '-card'); await p.click('#guideGo'); await p.waitForTimeout(350); if (s.done) break; continue; }
     const loot = await G(() => { const c = document.querySelector('.loot-card'), k = c?.querySelector('button:not(:disabled)'); if (!c?.offsetParent) return false; k?.click(); return true; });
     if (loot) { await p.waitForTimeout(300); continue; }
+    if (s.ok && await G(() => { const k = document.querySelector('#advCard:not([hidden]) button:last-child'); k?.click(); return !!k; })) { await p.waitForTimeout(400); continue; }
     if (s.ok) { await p.click('#guideBar'); await p.waitForTimeout(350); continue; }
     if (s.fight) { last = 'fight'; if (same === 3) await shot(s.at + '-fight'); await G(() => { const k = document.querySelector('.adv-card:not([hidden]) button:last-child'); if (k) k.click(); else __WIN(); }); await p.waitForTimeout(150); continue; }
     if (s.at === 10 && s.gold < 800) { await G(() => { RIFT_GAME.state.gold = 900; RIFT_GAME.hud(); }); await p.waitForTimeout(300); continue; }
