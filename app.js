@@ -116,7 +116,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     gear: { weapon: 0, armor: 0 },
     farmLv: 1, farmScraps: 0,   // factory level, dishes sold since the last kitchen leaves
     farmHalls: 0, farmHelpers: 0, makers: [],   // halls built, robots hired, workshop machines
-    farmLost: {}, farmMissed: 0, farmOrder: null, swaps: { day: 0, list: [] },   // food the diner ran out of this hour, its order, swap orders
+    farmLost: {}, farmBought: {}, farmMissed: 0, farmOrder: null, swaps: { day: 0, list: [] },   // food the diner ran out of and food the chef paid for this hour, its order, swap orders
     boost: 0,               // scans left with a signal booster
     vault: {
       rotten_beef: 2, rad_fish: 2, deer_mushroom: 2, rotten_boot: 1,
@@ -338,6 +338,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.makers = (Array.isArray(save.makers) ? save.makers : []).map(m => D.makePlan(m?.id) && m.end > 0 && m.ms > 0 && m.n > 0 ? { id: m.id, end: m.end, n: Math.min(9, m.n), ms: m.ms } : { end: 0 });
     const goods = o => Object.fromEntries(Object.entries(obj(o) ? o : {}).filter(([id, n]) => D.ITEMS[id] && n > 0));
     save.farmLost = goods(save.farmLost);
+    save.farmBought = goods(save.farmBought);
     save.farmMissed = whole(save.farmMissed, 1e6);
     save.farmOrder = obj(save.farmOrder) && Object.keys(goods(save.farmOrder.need)).length ? { need: goods(save.farmOrder.need), got: goods(save.farmOrder.got) } : null;
     const swaps = obj(save.swaps) && Array.isArray(save.swaps.list) ? save.swaps : { day: 0, list: [] };
@@ -4811,9 +4812,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // ---- Ordering: any material seen before, up to gold, at a price that rises with what was ordered this hour ----
   const orderedOf = id => state.market.ordered?.[id] || 0;
+  const orderedAll = () => Object.values(state.market.ordered || {}).reduce((sum, n) => sum + n, 0);
+  // What several materials cost together, as [id, pieces]: each one makes the next a little dearer.
+  function basketCost(list) {
+    let all = orderedAll(), sum = 0;
+    for (const [id, n] of list) { sum += D.orderCost(id, orderedOf(id), n, all); all += n; }
+    return sum;
+  }
   const canOrder = id => D.ITEMS[id]?.tier <= D.ORDER.maxTier && !id.endsWith('__up');
   function orderIn(id, qty) {
-    const cost = D.orderCost(id, orderedOf(id), qty);
+    const cost = basketCost([[id, qty]]);
     if (!canOrder(id) || state.gold < cost) return 0;
     state.gold -= cost;
     (state.market.ordered ||= {})[id] = orderedOf(id) + qty;
@@ -4834,11 +4842,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const d of dishes) {
       const need = Object.entries(d.materials || {});
       if (!wantsAutoBuy(d) || !need.length || portionsOf(d) >= O.ahead || !need.every(([id]) => canOrder(id))) continue;
-      const worth = need.reduce((sum, [id, n]) => sum + D.orderCost(id, orderedOf(id), n), 0) * (1 - D.thriftChance(state.upgrades.thrift));
+      const worth = basketCost(need) * (1 - D.thriftChance(state.upgrades.thrift));
       if (worth > priceOf(d) * (1 - (state.wasted ?? .5)) * (1 - O.keep)) continue;
       const lack = need.map(([id, n]) => [id, Math.max(0, n * (portionsOf(d) + 1) - (state.vault[id] || 0))]).filter(([, n]) => n);
-      if (lack.reduce((sum, [id, n]) => sum + D.orderCost(id, orderedOf(id), n), 0) > state.gold) continue;
-      for (const [id, n] of lack) spent += orderIn(id, n);
+      if (basketCost(lack) > state.gold) continue;
+      for (const [id, n] of lack) {
+        spent += orderIn(id, n);
+        (state.farmBought ||= {})[id] = (state.farmBought[id] || 0) + n;   // the factory is asked for it next hour
+      }
     }
     m.orderSpent = (m.orderSpent || 0) + spent;
     if (away) awayShopped += spent;
@@ -5232,17 +5243,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const m = state.market, O = D.ORDER, wanted = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {})));
     const ids = Object.keys(D.ITEMS).filter(id => canOrder(id) && (orderView.cat === 'menu' ? wanted.has(id) : D.ITEMS[id].cat === orderView.cat && (state.discoveredItems.includes(id) || wanted.has(id))))
       .sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier);
-    const key = (id, n) => { const cost = D.orderCost(id, orderedOf(id), n);
+    const all = orderedAll(), key = (id, n) => { const cost = basketCost([[id, n]]);
       return `<button class="pill-btn amber order-key" data-order-id="${id}" data-qty="${n}" ${state.gold >= cost ? '' : 'disabled'}><span>${_t`订 ${n}`}</span><span>${COIN}${D.money(cost)}</span></button>`; };
     pane.innerHTML = marketTabs() + _t`
-      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${O.lot} 份就涨价一次，<b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b> 后恢复原价。</div>`
+      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${O.lot} 份涨价一次，所有材料合计每订 ${O.allLot} 份再一起涨一次（本小时已订 ${all} 份），<b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b> 后恢复原价。</div>`
       + (hasHiredChef() ? _t`<div class="account-card ${chefOrders() ? 'highlight' : ''}">
           <button class="auto-buy" id="btnChefOrder" role="checkbox" aria-checked="${chefOrders()}"><i aria-hidden="true"></i><span>缺料时厨师自动订货</span></button>
           <div style="font-size:12px;color:var(--muted);line-height:1.5;">只订「菜单定价」里打勾的菜，快要不赚钱时就停。客人常等不到菜就走时，也会少订，免得浪费。本小时已花 ${COIN}${D.money(m.orderSpent)}</div>
         </div>` : '')
       + `<div class="card-list">${ids.map(id => { const def = D.ITEMS[id], ti = D.TIERS[def.tier], n = orderedOf(id);
         return `<div class="card-row"><div class="rec-ico">${itemIco(def)}</div><div class="rec-info"><div class="rec-title" style="color:${ti.color}">${def.name}</div>
-          <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
+          <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n, all))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
           <div class="order-keys">${key(id, 1)}${key(id, O.lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`;
     if ($('btnChefOrder')) $('btnChefOrder').onclick = () => { m.chefOrder = !chefOrders(); saveState(); renderMaterialMarket(); };
     pane.querySelectorAll('[data-order-id]').forEach(b => {
@@ -6458,7 +6469,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return stockHas(plan.needs) ? '' : _t('材料不够');
   }
 
-  // ---- Orders. The diner sends what it ran out of each game day (one real hour). Delivering it pays nothing: the kitchen just needs it.
+  // ---- Orders. Each game day (one real hour) the diner sends what it ran out of and what its chef had to buy.
+  // Delivering it pays nothing, but the kitchen uses it first, so the chef buys less at a rising price.
   const orderLeft = id => Math.max(0, (state.farmOrder?.need[id] || 0) - (state.farmOrder?.got[id] || 0));
   const onTheWay = id => [...farmPlots(), ...farmMakers()].reduce((n, p) => n + (p.end && p.id === id ? batchCount(p) : 0), 0);
   // An order the diner lost because food ran out: remember everything that dish was short of.
@@ -6469,6 +6481,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const lost = state.farmLost ||= {}, dish = short[Math.floor(Math.random() * short.length)];
     for (const [id, n] of Object.entries(dish.materials)) if ((state.vault[id] || 0) < n) lost[id] = (lost[id] || 0) + n;
   }
+  // Pieces one plot can bring within the hour, 0 for what cannot be grown yet or takes longer.
+  function hourPieces(id) {
+    const plan = D.growPlan(id), ms = plan && growMs(plan);
+    return !plan || plan.quick || plan.lv > (state.farmLv || 1) || ms > 3600000 ? 0 : plan.count * 3600000 / ms;
+  }
+  // A busy diner eats far more than the factory grows. Ask for what all plots could bring in one hour: the kinds needed most,
+  // no more kinds than plots, cut by the same share. What the plots cannot bring in time stays as the diner lost it.
+  function fitOrder(need) {
+    const ids = Object.keys(need).filter(hourPieces).sort((a, b) => need[b] - need[a]);
+    for (const id of ids.splice(plotTotal())) delete need[id];
+    const share = plotTotal() / ids.reduce((sum, id) => sum + need[id] / hourPieces(id), 0);
+    if (share < 1) for (const id of ids) need[id] = Math.max(1, Math.floor(need[id] * share));
+  }
   function closeFarmHour() {
     const late = Object.keys(state.farmOrder?.need || {}).filter(orderLeft), need = {};
     // One hour of lost orders is what the next hour will ask for, less what has come in since.
@@ -6478,7 +6503,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const want = Math.ceil(n * share) - (state.vault[id] || 0);
       if (want > 0) need[id] = want;
     }
-    state.farmLost = {}; state.farmMissed = 0;
+    for (const [id, n] of Object.entries(state.farmBought || {})) if (hourPieces(id)) need[id] = (need[id] || 0) + n;
+    fitOrder(need);
+    state.farmLost = {}; state.farmBought = {}; state.farmMissed = 0;
     state.farmOrder = Object.keys(need).length ? { need, got: {} } : null;
     if (late.length) pushEvent(_t`📋 有 ${late.length} 种材料没在一小时内送到，餐厅撤了旧单`);
     if (state.farmOrder) pushEvent(_t`📋 餐厅向培育工厂下单：${Object.keys(need).slice(0, 3).map(id => D.ITEMS[id].name + '×' + need[id]).join(_t('、'))}${Object.keys(need).length > 3 ? '…' : ''}`);
@@ -6759,7 +6786,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const tabs = [['rest', _t('餐厅订单')], ['swap', _t('交换订单')]], o = state.farmOrder;
     let body;
     if (orderTab === 'rest') {
-      body = '<p>' + _t`餐厅把上一小时因缺料丢掉的单列成材料，收获和加工完会自动送过去。送到没有报酬，但厨房不会再断货。<br>距离换新单：` + ' <b id="orderClock">' + formatMMSS(getMarketTimeLeft().leftSec) + '</b></p>' +
+      body = '<p>' + _t`餐厅把上一小时缺过的、厨师花钱订过的材料列成单，数量按工厂一小时的产能定。收获和加工完会自动送过去，厨房先用这些，少花订货钱。<br>距离换新单：` + ' <b id="orderClock">' + formatMMSS(getMarketTimeLeft().leftSec) + '</b></p>' +
         (o ? orderGroups().map((g, k, all) => (g.name ? `<b class="order-dish">🍳 ${g.name}</b>` : '') + g.ids.map(id => {
           const left = orderLeft(id), way = onTheWay(id), it = D.ITEMS[id], shared = all.filter(x => x.ids.includes(id)).length;
           return `<div class="farm-card order-row ${left ? '' : 'done'}" style="--tc:${D.TIERS[it.tier].color}"><b>${itemIco(it)} ${it.name}</b><span>${o.got[id] || 0}/${o.need[id]}</span><small>${
