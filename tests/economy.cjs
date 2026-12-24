@@ -35,9 +35,9 @@ s.gold = first - 1; assert.equal(g.order('rotten_beef', 1), 0); assert.equal(s.g
 const chef = { uid: 'c', role: 'chef', name: 'c', skill: 5, onDuty: true, shiftMorning: true, shiftEvening: true, stamina: 100, mood: 100, loyalty: 100, wage: 1 };
 const dish = { id: 1, name: 'd', steps: 1, methods: ['flame'], edibleStars: 4, darkStars: 0, materials: { rotten_beef: 1 } };
 const kitchen = over => { Object.assign(s, { gold: 1000, rep: 500, staff: [{ ...chef }], vault: { cracked_bowl: 9 }, dishes: [dish], menu: { 1: { active: true, price: 100 } }, wasted: 0, seats: Array(8).fill(null) }, over); Object.assign(s.market, { ordered: {}, chefOrder: true }); return g.chef([dish]); };
-s.farmBought = {}; assert(kitchen()); assert.equal(s.vault.rotten_beef, 1); assert.deepEqual({ ...s.farmBought }, { rotten_beef: 1 }, 'the factory hears what was paid for'); assert(g.chef([dish])); assert(!g.chef([dish]), 'two portions ahead, no more');
+s.guide.done = true; s.farmBought = {}; assert(kitchen()); assert.equal(s.vault.rotten_beef, 1); assert.deepEqual({ ...s.farmBought }, { rotten_beef: 1 }, 'the factory hears what was paid for'); assert(g.chef([dish])); assert(!g.chef([dish]), 'two portions ahead, no more');
 assert(!kitchen({ menu: { 1: { active: true, price: first } } }), 'not at a loss'); assert(!kitchen({ wasted: .9 }), 'not for guests who leave');
-assert(!kitchen({ staff: [] })); assert(!kitchen({ menu: { 1: { active: true, price: 100, auto: false } } })); kitchen(); s.market.chefOrder = false; s.vault.rotten_beef = 0; assert(!g.chef([dish]));
+assert(!kitchen({ staff: [] })); s.guide.done = false; assert(kitchen({ wasted: .8 }), 'first dishes of the main quest stay in stock'); assert(!kitchen({ menu: { 1: { active: true, price: first } } })); s.guide.done = true; assert(!kitchen({ menu: { 1: { active: true, price: 100, auto: false } } })); kitchen(); s.market.chefOrder = false; s.vault.rotten_beef = 0; assert(!g.chef([dish]));
 
 // Free gathering ends at its limit, then says so, and comes back with the hour.
 Object.assign(s, { staff: [], gold: 0, vault: {}, seats: Array(8).fill(null), autoClose: true, events: [] }); s.upgrades.gatherQty = 5; s.market.gathered = D.gatherLimit(5) - 2; s.autoGatherSec = 99; g.tick();

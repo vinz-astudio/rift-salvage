@@ -457,7 +457,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   }
   assert(sawFull && hitsToCharge === 50, 'charge takes 50 hits (' + hitsToCharge + ') and resets to 0');
   assert.deepEqual([a.x, a.y, Object.keys(a.done).length], [12, 4, 0]);
-  click('advKey0'); click('raidGo');
+  click('advKey0'); y.g.state.guide.ease = 0; click('raidGo');
   for (let i = 0; i < 6; i++) { y.g.press(false); y.run(3); }
   assert.equal(a.x, 12); assert(!y.g.adventure.busy()); click('advKey0');
   const before = a.sta;
@@ -514,7 +514,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.vault.neon_eel, eels + 5);
   z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 5);
   assert.equal(z.g.state.farm[1].end, 0); assert.equal(z.g.state.farmLv, 2);
-  assert(z.get('farmStock').textContent.includes('养料') && z.get('farmStock').textContent.includes('🔌'));
+  assert(/养料 \d.*<span>.*\d<\/span>/.test(z.get('farmStock').innerHTML));
   // Old saves: batches without a count still ripen, unknown ones become an empty corn bed.
   const old = boot({ ...y.db, rift_bistro_v7: JSON.stringify({ ...JSON.parse(y.db.rift_bistro_v7), farmLv: undefined, farm: [{ id: 'deer_mushroom', end: 1 }, { id: 'gone', end: 5 }] }) });
   assert.deepEqual(JSON.parse(JSON.stringify(old.g.state.farm)), [{ id: 'deer_mushroom', end: 1 }, { id: 'blue_corn', end: 0 }]); assert.equal(old.g.state.farmLv, 1);
@@ -534,9 +534,19 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.boxes[0].length, 0);
   console.log('Direct battles, stop time, jobs, camp, harvest, feeding, repairs and offline saves passed');
 }
+// In the main quest the easy bosses start gentler. Every win takes a fifth of it away, a loss gives a fifth back, and used up is used up.
+{ const y = boot(), s = y.g.state, base = y.A.BOSSES[0].grades[0]; const open = () => { y.adv.raid = 0; y.adv.raidGrade = 0; y.g.mode('hub'); s.energy = 9; y.get('raidTry').onclick(); return y.g.target; };
+  const t = open(); assert.equal(t.battle.max, base.hp / 2); assert(t.boss.speed < base.speed && t.boss.arc > base.arc && t.battle.guard > base.guard); assert.equal(y.A.BOSSES[0].grades[0].hp, base.hp, 'the boss itself is unchanged'); }
+{ const y = boot(), s = y.g.state, base = y.A.BOSSES[0].grades[0]; s.bestTimes = { boss_d1: 50 }; y.adv.raid = 0; y.adv.raidGrade = 0; y.g.mode('hub'); y.get('raidTry').onclick(); assert.equal(y.g.target.battle.max, base.hp); }
+{ const y = boot(), s = y.g.state, base = y.A.BOSSES[0].grades[0]; y.adv.raid = 0; s.cruiseActive = true; const life = [];
+  const go = won => { delete y.adv.raidGrade; y.g.mode('hub'); s.energy = 9; y.get('raidGo').onclick(); assert.equal(y.g.target.boss.grade, 0, 'no jump to normal while there is help'); life.push(y.g.target.battle.max / base.hp); y.run(1); y.g.target.finish(won, 'slow'); const text = y.g.adventure.test.card.text; y.get('advKey0').onclick(); return text; };
+  assert(go(true).includes('收纳箱'), 'on a cruise the loot is in the box'); go(false); go(true); go(true);
+  s.guide.done = true; go(true); go(true); go(true); assert.equal(s.guide.ease, 0);
+  assert.deepEqual(life.map(x => Math.round(x * 10)), [5, 6, 5, 6, 7, 8, 9]);
+  y.adv.raidGrade = 0; y.g.mode('hub'); s.energy = 9; y.get('raidGo').onclick(); assert.equal(y.g.target.battle.max, base.hp); y.run(1); y.g.target.finish(false, 'slow'); assert.equal(s.guide.ease, 0, 'it does not come back'); }
 // Five bosses, four grades each: all easy ones are open, each win opens the next grade of the same boss, costs one energy and drops mostly its own kind.
 {
-  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; s.bestTimes = {};
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; s.bestTimes = {}; s.guide.done = true;
   const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); };
   for (const [i, base] of y.A.BOSSES.entries()) for (const boss of base.grades) {
     y.rnd(.6); for (let g = boss.grade + 1; g < 4; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }

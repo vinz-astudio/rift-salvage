@@ -12,8 +12,9 @@ const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, 
   rush: r => tickRush(activeTarget, r), judgeBattle, judgeCaptureTap, placeArc, showRingBanner, paintScore, paintPace, paintRing, beginRush, rushPress, startCapture, startChest, catchItem, winChest, onCaptureSuccess, showAmbush, winAmbush, showMerchantPrompt, restoreExploration, renderHoleReadout, specialScan, setScanPadVisible, setMainMode, finishAmbush, loseAmbush, threats, toast, renderLab, get lab() { return lab; } };\n`;
 
 // Meant to be so: the numbers of empty plots slide sideways; a battle number flies over the row above or below the ring for half a second; mail titles are cut until the mail is opened; the podium of the boards cuts a name after two lines.
+// The picked food in the lab stands in a row that slides sideways.
 // The hand of the first steps sits over the corner of the key it points at.
-const FINE = /👆|(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|<span> (cut by b|in b \(cut\)|x .* <em>)$|^\d+ <#slots-\d+> @/;
+const FINE = /👆|#labTray \(side-scroll\)|(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|<span> (cut by b|in b \(cut\)|x .* <em>)$|^\d+ <#slots-\d+> @/;
 
 async function part(browser, size, name, run) {
   const [w, h] = size.split('x').map(Number);
@@ -99,11 +100,12 @@ const PARTS = {
   async guide({ js, look, wait, tap, scan }) {
     await js(() => { const s = RIFT_GAME.state; s.gold = 0; s.dishes = []; s.staff = []; s.layout = s.layout.filter(f => f.id !== 'f_gas_range'); s.unlockedUtensils = s.unlockedUtensils.slice(0, 1); s.adv.tree = { torch: 1, boil_pot: 1 }; s.adv.skills.forEach(k => { k.ids = []; }); s.adv.equip = {}; });
     await js(() => { const s = RIFT_GAME.state; s.farmLv = 1; s.farmHelpers = 0; s.farm = s.farm.slice(0, 2); });
+    await js(() => { const g = RIFT_GAME.state.guide; delete g.done; g.at = [0, 0, 0, 0]; g.seen = []; g.n = {}; document.getElementById('guideModal').classList.remove('open'); RIFT_GUIDE._test.tick(); }); await wait(300); await look('guide-intro');
     const sizes = await js(() => RIFT_GUIDE._test.SETS.map(x => x.length)), close = () => js(() => document.getElementById('guideModal').classList.remove('open'));
     for (const [ch, key] of [[0, 'btnModeRest'], [1, 'btnModeRest'], [2, 'btnModeMap'], [3, 'btnFarm']]) {
       await close(); await tap('#' + key);
       for (let i = 0; i < sizes[ch]; i++) {
-        await js(([ch, i]) => { const g = RIFT_GAME.state.guide; delete g.done; g.at = [ch ? 4 : 0, 0, 0, 0]; g.at[ch] = i; g.seen = []; g.n = {}; document.getElementById('guideModal').classList.remove('open'); RIFT_GUIDE._test.tick(); }, [ch, i]); await wait(300); await look(`guide-card-${ch}-${i}`);
+        await js(([ch, i]) => { const g = RIFT_GAME.state.guide; delete g.done; g.at = [ch ? 4 : 0, 0, 0, 0]; g.at[ch] = i; g.seen = [-1]; g.n = {}; document.getElementById('guideModal').classList.remove('open'); RIFT_GUIDE._test.tick(); }, [ch, i]); await wait(300); await look(`guide-card-${ch}-${i}`);
         if (!ch && !i) { await tap('#guideSkip'); await look('guide-skip'); }
         await tap('#guideGo', 300); await look(`guide-bar-${ch}-${i}`);
       }

@@ -39,7 +39,7 @@ async function newPage(browser, lang, fresh) {
 const page = key => async ({ tap }) => { await tap(key[0]); if (key[1]) await tap(`[data-page="${key[1]}"]`); };
 const fightReady = async ({ js }) => js(() => { const t = __UI.t; t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); });
 const SHOTS = {
-  start: { fresh: true, async go({ tap, wait }) { await tap('#guideGo'); await wait(900); } },
+  start: { fresh: true, async go({ tap, wait }) { await tap('#guideGo'); await wait(500); await tap('#guideGo'); await wait(900); } },
   diner: { async go({ js, wait }) { await js(() => { for (let i = 0; i < 3; i++) __RIFT_TEST__.stepRestaurantTick(); }); await wait(3500); } },
   manage: { async go({ tap, js }) { await tap('#btnRest'); await tap('[data-page="rest:hire"]'); await js(() => document.querySelector('[data-hire]:not(:disabled)')?.click()); await tap('[data-page="rest:upg"]'); } },
   menu: { go: page(['#btnMenu', 'menu:price']) },

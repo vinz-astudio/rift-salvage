@@ -41,6 +41,9 @@
     }
     if (has('#btnLabRun.running')) return ['#btnLabRun', _t('变成「香熟」就马上停火！')];
     if (!food.length) return ['#btnLabAdd', _t('先往锅里放食材')];
+    // The diner cooks from the same stock and may have used the seasoning before the fire was lit.
+    const salt = foods.find(id => D.isSpice(id) && !pot.some(it => it.id === id) && S().vault[id] > 0);
+    if (!steps.length && salt) return ['#btnLabAdd', _t`还缺「${name(salt)}」，点这里放进去`];
     const done = Math.max(...food.map(it => it.h / D.labLimit(it)));
     if (!steps.includes(way0) && done < .86 && has('#btnLabMethod b')?.textContent !== D.LAB_METHODS[way0].name) return ['#btnLabMethod', _t`点「换手法」，选「${D.LAB_METHODS[way0].name}」`];
     if (!steps.length) return ['#btnLabRun', way0 === 'flame' ? _t('点一下开火，约 1 秒后再点一下停火') : _t('点一下开火，约 4 秒后再点一下停火')];
@@ -77,16 +80,18 @@
     return toSheet('#hireHelper', '#farmHelpers', _t('点「帮手设置」')) || (has('#hireHelper:not(:disabled)') ? ['#hireHelper', _t('点「请一位帮手」')] : ['', _t('零件不够，「交换订单」能换到')]);
   }
   function toRobot() {
-    const i = plots().findIndex(p => p.end > Date.now() && !p.auto && D.ITEMS[p.id].tier <= D.FARM.helper.maxTier && !D.growPlan(p.id).quick);
+    const i = plots().findIndex(p => p.end > Date.now() && !p.auto && D.ITEMS[p.id].tier <= D.FARM.helper.upTo[(S().farmLv || 1) - 1] && !D.growPlan(p.id).quick);
     if (i < 0) return G.mainMode === 'farm' && !has('.plot.fallow') && has('.plot.ripe') ? toReap() : toSow(CORN);
     return toSheet('#robotKey', '#plot' + i, _t('点一块正在生长的地')) || ['#robotKey', _t('点「交给帮手」')];
   }
   function toSwap() {
     if (has('#farmTab-plant') && !$('farmSheet').hidden) return toSow(CORN);
+    const ready = has('[id^="swap-"]:not(:disabled)');
+    if (G.mainMode === 'farm' && has('.plot.ripe') && !($('farmSheet').hidden ? false : ready)) return toReap();
     const way = toSheet('#orderTab-swap', '#farmOrders', _t('点「订单需求」'));
     if (way) return way;
     if (!has('#orderTab-swap.on')) return ['#orderTab-swap', _t('点「交换订单」')];
-    return has('[id^="swap-"]:not(:disabled)') ? ['[id^="swap-"]:not(:disabled)', _t('材料齐了，点「交换」')] : ['', _t('点缺的食材去培育，凑齐就能换')];
+    return ready ? ['[id^="swap-"]:not(:disabled)', _t('材料齐了，点「交换」')] : ['', _t('点缺的食材去培育，凑齐就能换')];
   }
   function toHire() {
     const way = toPage('rest', 'btnRest', 'rest', 'hire', _t('运作经营'), _t('人才招聘'));
@@ -113,11 +118,15 @@
     if (!has(`[data-build="${tab}"].active`)) return [`[data-build="${tab}"]`, _t`点「${tabName}」`];
     return [`#buildBody [data-card="${id}"]`, _t`点「${D.FURNITURE.find(f => f.id === id).name}」`];
   }
+  // A result card lies over the scene: it is read first.
+  const cardOpen = () => [...document.querySelectorAll('.loot-card')].some(x => x.offsetParent);
   function toCruise() {
+    if (cardOpen()) return ['', _t('看完结果，点卡片上的按钮')];
+    if (G.mainMode === 'ar' && S().ambush) return has('#fight') ? ['#fight', _t('遇到袭击了！点「迎战」，或「逃离」')] : ['', _t('遇到袭击了！')];
     if (G.editMode) return leaveWindow();
     if (!['hub', 'map', 'ar'].includes(G.mainMode)) return toScene('btnModeMap', TRIP);
     if (G.window) return leaveWindow();
-    if (G.mainMode !== 'ar') return ['#expedition', _t('往下找到「巡航探索」，点「出发」')];
+    if (G.mainMode !== 'ar') return ['#expedition', S().cruiseActive ? _t('往下找到「巡航探索」，点「继续巡航」') : _t('往下找到「巡航探索」，点「出发」')];
     if (!S().cruiseActive) return ['#btnDepartCruise', _t('点「出发巡航」，不花能源')];
     return null;
   }
@@ -137,6 +146,8 @@
     if (way) return way;
     return S().boxes[0].length || S().boxGold ? ['#btnTeleBox', _t('点右上角的「传送」')] : toCatch();
   }
+  // One trip home costs energy, so only a full box is sent before all are caught.
+  const toHaul = () => S().staging?.length ? toHome() : toCatch();
   function toBoss() {
     if (G.editMode) return leaveWindow();
     if (G.mainMode !== 'hub') return ['#btnModeMap', _t`点下方的「${TRIP}」`];
@@ -150,10 +161,19 @@
     // A new skill rather than a better old one, so that there is something to put in a slot next.
     const fresh = G.learnable().filter(id => !S().adv.tree[id]), pick = has('.tree-node.pick')?.dataset.node, near = fresh.find(id => has(`[data-node="${id}"]`));
     if (near && !fresh.includes(pick)) return [`[data-node="${near}"]`, _t('选一个还没学的技能')];
-    return has('#btnLearn:not(:disabled)') ? ['#btnLearn', _t('点「学习」或「升级」')] : has('.tree-node.todo') ? ['.tree-node.todo', _t('点一个亮着的技能')] : ['[data-branch].todo', _t('点有红点的分支')];
+    return has('#btnLearn:not(:disabled)') ? ['#btnLearn', _t('点「学会」或「升级」')] : has('.tree-node.todo') ? ['.tree-node.todo', _t('点一个亮着的技能')] : ['[data-branch].todo', _t('点有红点的分支')];
   }
   const canLearn = () => G.learnable().length > 0;
   const upCost = ([key, u]) => { const lv = S().upgrades[key]; return lv < u.max ? Math.round(u.baseCost * Math.pow(u.mult, key === 'decor' ? lv : lv - 1)) : Infinity; };
+  function toBuy() {
+    const way = toPage('rest', 'btnKitchen', 'kitchen', 'market', _t('后厨管理'), _t('食材市场'));
+    if (way) return way;
+    // This hour's market may hold none of what the menu needs. Then it is ordered.
+    if (has('#btnBuyOnce:not(:disabled)')) return ['#btnBuyOnce', _t('点「按菜谱采购一次」')];
+    if (!has('[data-order-tab="1"].on')) return ['[data-order-tab="1"]', _t('这一轮没有要的，点「指定订货」')];
+    if (!has('[data-order-cat="menu"].on')) return ['[data-order-cat="menu"]', _t('点「菜谱需要」')];
+    return has('[data-order-id]:not(:disabled)') ? ['[data-order-id]:not(:disabled)', _t('订一样菜单要用的食材')] : ['', _t('金币不够，等客人结账再来')];
+  }
   function toUpgrade() {
     const [key, u] = Object.entries(D.UPGRADES).sort((a, b) => upCost(a) - upCost(b))[0], cost = upCost([key, u]);
     if (S().gold < cost) return ['', short(cost)];
@@ -225,6 +245,9 @@
     { id: 'soup', ch: 1, title: _t('做一道水煮菜'), gold: 120, items: { ash_bamboo: 6, ash_salt: 3 }, done: () => S().dishes.some(d => d.methods?.includes('boil')), next: () => toDish(SOUP, 'boil'), why: [
       _t('菜单越丰富，客人越容易点到喜欢的。'),
       _t('竹笋加盐，手法换成「水煮炖煮」，慢慢加热。')] },
+    { id: 'stock', ch: 1, title: _t('补满厨房的食材'), gold: 120, items: { ash_bamboo: 6, ash_salt: 6 }, done: () => n('recipe_buy'), next: toBuy, why: [
+      _t('缺料时客人点不到菜，会不高兴地离开，还扣名声。'),
+      _t('先看「按菜谱采购」，市场没有的再去订。自己种的不用花钱。')] },
     { id: 'upgrade', ch: 1, title: _t('升级一次餐厅设施'), gold: 150, done: () => Object.entries(D.UPGRADES).some(([key]) => S().upgrades[key] > (key === 'decor' ? 0 : 1)), next: toUpgrade, why: [
       _t('出菜更快、客人更耐心、更省食材，选一项来升。'),
       _t('升级永久有效。')] },
@@ -234,7 +257,7 @@
     { id: 'floor', ch: 1, title: _t('第一次扩建'), gold: 500, done: () => S().floor > 0, next: toFloor, why: [
       _t('店面变大，就能放更多桌子。'),
       _t('金币不够时，多做几道菜，别让食材断货。')] },
-    { id: 'table', ch: 1, title: _t('多摆一张餐桌'), gold: 200, done: () => tables() > 2, next: () => toPlace('table', _t('餐桌'), TABLE), why: [
+    { id: 'table', ch: 1, title: _t('多摆一张餐桌'), gold: 200, done: () => tables() > 2 && !G.editMode, next: () => tables() > 2 && !has('#draftBar:not([hidden])') ? leaveWindow() || ['', ''] : toPlace('table', _t('餐桌'), TABLE), why: [
       _t('桌子越多，同时用餐的客人越多。库存里已经有一张。'),
       _t('留出走道，让人走得到。')], pack: { gold: 800, energy: 4, items: { monster_loin: 4, glow_spore_cap: 4, crystal_crab: 3, rad_chili: 3 } } },
     { id: 'gear', ch: 2, title: _t('穿上一件装备'), gold: 100, gear: ['scrap_helm'], done: () => Object.keys(S().adv.equip).length > 0, next: toGear, why: [
@@ -242,7 +265,7 @@
       _t('打首领会掉更好的装备。')] },
     { id: 'boss', ch: 2, title: _t('挑战一次首领'), gold: 150, energy: 4, done: () => n('boss'), next: toBoss, why: [
       _t('指针转到彩色区时按「左击」或「右击」，越亮伤害越高。'),
-      _t('先练习，免费。挑战打输也有奖励。')] },
+      _t('连续两圈不出手会被打。先练习，不花能源。')] },
     { id: 'skill', ch: 2, title: _t('学一个技能'), gold: 120, done: spent, next: toSkill, why: [
       _t('战斗升级就有技能点，技能会自动放出来。'),
       _t('学错了可以免费重置。')] },
@@ -255,8 +278,8 @@
     { id: 'win', ch: 2, title: _t('打赢一场战斗'), gold: 200, done: () => n('win_fight'), next: toBoss, why: [
       _t('先挑「简单」，穿好装备再上。'),
       _t('首领各有克制的打法，多练几次就熟。')] },
-    { id: 'haul', ch: 2, title: _t('一共抓到 5 份素材'), gold: 200, goal: 5, count: () => n('capture'), next: toHome, why: [
-      _t('大的素材占格子多，点「收纳」可以整理。'),
+    { id: 'haul', ch: 2, title: _t('一共抓到 5 份素材'), gold: 200, goal: 5, count: () => n('capture'), next: toHaul, why: [
+      _t('多抓一些再「传送」，更省能源。大的素材占格子多。'),
       _t('越稀有的素材，卖出的菜越贵。')], pack: { gold: 400, energy: 6, gear: ['radio_ring'], items: { titan_bone: 3, velvet_ear: 3, mutant_squid: 3 } } },
     { id: 'sow', ch: 3, title: _t('种一次速生作物'), gold: 60, done: () => n('plant'), next: () => toSow(QUICK), why: [
       _t('速生作物 15 秒就熟，适合急用。'),
@@ -314,6 +337,7 @@
     pot: ['room', ['item', 'pot_bottom', 40, 15, 10], ['icon', 4, 66, 37, 6], ['kit', 'boil_pot', 78, 64, 8], ['item', 'rust_plate', 40, 88, 10]],
     range: ['room', ['furn', GAS, 122, 34, -2], ['people', 'me', 92, 66, 3, 1], ['icon', 13, 44, 88, 12]],
     soup: ['room', ['item', 'ash_bamboo', 46, 14, 10], ['furn', GAS, 108, 38, -2], ['kit', 'boil_pot', 40, 38, 58], ['act', 0, 94, 66, 3, 1], ['furn', BOWL, 70, 88, 0]],
+    stock: ['room', ['people', 5, 92, 16, 3], ['item', 'blue_corn', 44, 37, 8], ['item', 'ash_bamboo', 44, 55, 8], ['item', 'ash_salt', 36, 70, 8], ['act', 0, 94, 88, 3, 1]],
     upgrade: ['room', ['icon', 13, 56, 16, 14], ['act', 0, 94, 40, 3], ['furn', 11, 100, 64, 0], ['icon', COINS, 52, 87, 8]],
     catch: ['rift', ['people', 'me', 92, 22, 4], ['icon', 15, 50, 45, 12], ['item', 'crystal_crab', 38, 64, 10], ['foe', 0, 66, 87, 6]],
     home: ['rift', ['item', 'mutant_squid', 42, 14, 10], ['furn', PACK, 112, 36, -4], ['icon', ENERGY, 60, 62, 10], ['furn', 7, 112, 86, 0]],
@@ -350,12 +374,12 @@
   const paint = id => { const [place, ...list] = SCENES[id]; $('guideArt').className = 'quest-art ' + place; $('guideArt').innerHTML = list.map(thing).join(''); };
   const mini = id => { const list = SCENES[id].slice(1), one = list[MINI[id] ?? 0]; return `<span class="quest-mini">${thing([one[0], one[1], 100, 50, 0])}</span>`; };
   // Which thing of a scene stands for the step in the list.
-  const MINI = { dish: 0, guest: 0, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
+  const MINI = { dish: 0, guest: 0, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
 
   // ---- The card
   // A reward: gold and energy first, then every thing in a row of its own, picture, name, number.
   const things = r => [...(r.gear || []).map(id => [D.kitPic(id), D.EQUIP_ITEMS[id].name, 1]), ...Object.entries(r.items || {}).map(([id, k]) => [G.itemIco(D.ITEMS[id]), name(id), k])];
-  const gift = (r, title) => `<div class="guide-gift"><div class="gift-head"><span>${title}</span>${r.energy ? `<b><i class="coin energy"></i>+${r.energy}</b>` : ''}<b>${COIN}${D.money(r.gold)}</b></div>${things(r).length ? `<ul${things(r).length > 4 ? ' class="two"' : ''}>${things(r).map(([ico, what, k]) => `<li><i>${ico}</i><span>${what}</span><b>×${k}</b></li>`).join('')}</ul>` : ''}</div>`;
+  const gift = (r, title) => `<div class="guide-gift"><div class="gift-head"><span>${title}</span>${r.energy ? `<b><i class="coin energy"></i>+${r.energy}</b>` : ''}<b>${COIN}${D.money(r.gold)}</b></div>${things(r).length ? `<ul${things(r).length > 3 ? ' class="two"' : ''}>${things(r).map(([ico, what, k]) => `<li><i>${ico}</i><span>${what}</span><b>×${k}</b></li>`).join('')}</ul>` : ''}</div>`;
   const packOf = ch => SETS[ch].at(-1).pack;
   const lines = list => `<ul class="help-lines">${list.map(x => `<li>${x}</li>`).join('')}</ul>`;
   let skipAsked = 0;
@@ -369,6 +393,14 @@
     $('toast').classList.remove('show');   // it would lie over the title
     $('guideModal').classList.add('open');
     G.pageTop($('guideBody'));
+  }
+  // Who you are and what for, once, before the first task.
+  function openIntro() {
+    const g = S().guide;
+    sheet('last', _t('废土餐厅'), _t('世界完了，人还是会饿'), lines([
+      _t('你在废墟里捡到一间旧餐厅，决定重新开火。'),
+      _t('种食材、闯废土、做好菜，把它开成废土最大的餐厅。')]), _t('开张！'), closeCard);
+    g.seen[0] = -1; G.save();
   }
   function openCard() {
     const s = step(), g = S().guide;
@@ -388,14 +420,17 @@
   }
   // Energy that did not fit is not lost.
   const bankNote = () => S().guide.bank ? `<p class="exp-note">${_t`还有 ${S().guide.bank} 点传送能源装不下，用掉一些后会自动补上。`}</p>` : '';
+  // What was caught is only safe at home.
+  const boxNote = ch => ch === 2 && S().cruiseActive && S().boxes[0].length ? `<p class="exp-note">${_t('收纳箱里还有战利品。先点「传送」送回仓库，直接返航会清空。')}</p>` : '';
   const LEFT = ch => NEXT.filter(([to]) => to !== ch && !over(to));
   function openChapter(ch) {
-    const left = LEFT(ch);
-    sheet('done' + ch, CHAPTERS[ch], ch ? _t('这一套完成了！') : _t('餐厅开张了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() +
-      `<div class="guide-ways"><p class="guide-next">${ch ? _t('别处还有任务，想做再去：') : _t('接下来想玩哪个都行：')}</p>${left.map(([to, what]) => `<p><b>${CHAPTERS[to]}</b><span>${what}</span></p>`).join('')}</div>`, _t('知道了'), closeCard);
+    // The diner has no end: say what the next bigger floor takes.
+    const left = LEFT(ch), floor = ch === 1 && D.FLOORS[S().floor + 1];
+    sheet('done' + ch, CHAPTERS[ch], ch ? _t('这一套完成了！') : _t('餐厅开张了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + boxNote(ch) +
+      `<div class="guide-ways"><p class="guide-next">${ch ? _t('别处还有任务，想做再去：') : _t('接下来想玩哪个都行：')}</p>${left.map(([to, what]) => `<p><b>${CHAPTERS[to]}</b><span>${what}</span></p>`).join('')}</div>` + (floor ? `<p class="guide-next">${S().gold >= floor.cost ? _t('下个目标：金币够了，到「餐厅升级」再扩建一次。') : _t`下个目标：攒 ${D.money(floor.cost)} 金币，再扩建一次。`}</p>` : ''), _t('知道了'), closeCard);
   }
   function openLast(ch = 3) {
-    sheet('last', _t('主线任务完成'), _t('餐厅交给你了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + lines(LAST), _t('开始经营'), closeCard);
+    sheet('last', _t('主线任务完成'), _t('餐厅交给你了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + boxNote(ch) + lines(LAST), _t('开始经营'), closeCard);
   }
   const closeCard = () => { $('guideModal').classList.remove('open'); tick(); };
   $('guideSkip').onclick = () => {
@@ -419,7 +454,7 @@
     if (s.pack && !s.ch) g.seen[1] = 0;   // the closing card has just said where to go: no second card on top of it
     if (CHAPTERS.every((_, ch) => over(ch))) g.done = true;
     G.cue('coin'); G.touch(); G.save(); G.hud();
-    if (g.done) openLast(s.ch); else if (s.pack) openChapter(s.ch); else if (calm()) openCard();
+    if (g.done) openLast(s.ch); else if (s.pack) openChapter(s.ch); else if (calm() && !reached(step())) openCard();
     tick();
   }
   // Burnt everything before a dish was made: a little more to try with.
@@ -443,8 +478,8 @@
     const count = s.count && !ok ? ` ${Math.min(s.goal, s.count())}/${s.goal}` : '';
     const html = `<span class="guide-no">${at(s.ch) + 1}/${SETS[s.ch].length}</span><span class="guide-text"><b>${ok ? '✓ ' : ''}${s.title}${count}</b><small>${ok ? _t('做到了！点这里领取奖励') : text}</small></span><i>${ok ? COIN + s.gold : '?'}</i>`;
     if (html !== shown) { shown = html; bar.innerHTML = html; bar.classList.toggle('ok', ok); }
-    if (S().guide.seen[s.ch] !== at(s.ch) && !ok && calm() && !$('guideModal').classList.contains('open')) openCard();
-    point(sel);
+    if (S().guide.seen[s.ch] !== at(s.ch) && !ok && calm() && !$('guideModal').classList.contains('open')) { if (!s.ch && !at(0) && S().guide.seen[0] === undefined) openIntro(); else openCard(); }
+    point(cardOpen() ? '' : sel);
   }
   function point(sel) {
     const ring = $('guideRing'), el = sel && [...document.querySelectorAll(sel)].find(x => x.offsetParent);

@@ -58,6 +58,7 @@ async function part(browser, run) {
   await page.evaluate(l => { localStorage.clear(); localStorage.setItem('rift_lang_v1', l); localStorage.setItem('rift_boss_look_picked', '1'); }, lang);
   await page.reload(); await wait(900);
   await tap('#btnEnterGame'); await wait(1200); await page.evaluate(() => document.getElementById('closeBossLook').click());
+  await page.evaluate(() => { RIFT_GAME.state.guide.done = true; document.getElementById('guideModal').classList.remove('open'); });   // the quest card would cover every list
   await page.evaluate(() => {
     const G = window.RIFT_GAME, D = G.D, s = G.state;
     s.gold = 900000; s.rep = 400; s.energy = 12;

@@ -689,7 +689,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return _t('荒原路边摊');
   }
   // Small things stack high, big things hardly: pieces in one stack by the cells they take.
-  const STACK = { 1: 99, 2: 40, 3: 20, 4: 10, 6: 3, 9: 1 };
+  const STACK = { 1: 99, 2: 40, 3: 20, 4: 10, 6: 3, 8: 2 };
   function getStackCap(itemId) {
     const def = ITEMS[itemId] || goodsDef(itemId);
     return def ? STACK[def.shape.length] : 1;
@@ -722,9 +722,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // furn:<id> a finished piece of furniture, plan:<id> its blueprint, sup:<id> a field supply.
   // Furniture goes to the diner's stock when the box is sent home; a learned blueprint lets the player make that piece
   // from materials alone, without gold, at the diner or in the field.
-  // Cells by outline: tables and the rug lie, tall pieces stand, lamps and signs are narrow, small pieces and the biggest ones are square.
+  // Cells by outline: tables and the rug lie, tall pieces stand, lamps and signs are narrow, small pieces are square. Nothing takes more than 8 cells.
   const FURN_CELLS = { f_carpet_rug: [3, 2], f_neon_sign: [1, 2], f_shroom_lamp: [1, 2], f_cactus: [1, 2], f_fan: [1, 2], f_lampjar: [1, 2],
-    f_potted_moss: [2, 2], f_rust_cat: [2, 2], f_coffee: [2, 2], f_spool: [2, 2], f_tireflower: [2, 2], f_bench: [3, 3], f_piano: [3, 3], f_kiln: [3, 3] };
+    f_potted_moss: [2, 2], f_rust_cat: [2, 2], f_coffee: [2, 2], f_spool: [2, 2], f_tireflower: [2, 2] };
   const furnSize = f => FURN_CELLS[f.id] || (f.cat === 'table' ? [3, 2] : [2, 3]);
   const rect = ([w, h]) => Array.from({ length: w * h }, (_, i) => [i % w, Math.floor(i / w)]);
   const costTier = gold => gold < 100 ? 0 : gold < 250 ? 1 : gold < 500 ? 2 : 3;
@@ -1071,8 +1071,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { kind: 'grow', lv: 4, gold: 1000000, cost: { j_circuit_board: 8, j_steel_tray: 3 } },
       { kind: 'grow', lv: 5, gold: 3000000, cost: { j_glass_tube: 10, j_crystal_dish: 2 } }
     ],
-    // Robots harvest and plant grey and cyan food on their own. They rest once `enough` pieces are in stock.
-    helper: { maxTier: 1, plots: 2, enough: 200, lv: 2, hire: [
+    // Robots harvest and plant on their own. They rest once `enough` pieces are in stock.
+    // upTo: the best tier they look after, by factory level: one below the best the factory grows, so never red (VI).
+    helper: { upTo: [0, 1, 2, 3, 4], plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 200000, cost: { j_circuit_board: 5, old_battery: 3 } }, { gold: 1500000, cost: { j_spark_plug: 8, old_battery: 6 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.

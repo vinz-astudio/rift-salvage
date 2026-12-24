@@ -113,7 +113,7 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
 { const g = boot(), s = g.state, get = g.get; g.mode('farm'); const dish = (id, name, materials) => ({ id, name, steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials });
   s.dishes = [dish(1, '甲', { rotten_beef: 1, pure_wagyu: 1 }), dish(2, '乙', { rotten_beef: 1, monster_loin: 1 }), dish(3, '丙', { neon_eel: 1 })]; s.menu = { 1: { active: true, price: 9 }, 2: { active: true, price: 9 } }; s.vault = {};
   s.farmOrder = { need: { pure_wagyu: 2, rotten_beef: 9, monster_loin: 5, neon_eel: 30, blue_corn: 40 }, got: { blue_corn: 40 } };
-  g.rest(); const rows = () => [...get('farmActions').innerHTML.matchAll(/🍳 ([^<]+)<|order-row[^>]*><b>(?:<span.*?<\/span><\/span>|\S+) ([^<]+)</g)].map(m => m[1] || m[2]), n = id => it(id).name;
+  g.rest(); const rows = () => [...get('farmActions').innerHTML.matchAll(/order-dish">([^<]+)<|order-row.*?<b><span class="rarity[^>]*>[^<]*<\/span> ([^<]+)</g)].map(m => m[1] || m[2]), n = id => it(id).name;
   assert.deepEqual(rows(), ['neon_eel', 'rotten_beef', 'monster_loin', 'pure_wagyu', 'blue_corn'].map(n));
   get('orderSort-tier').onclick(); assert.deepEqual(rows(), ['pure_wagyu', 'monster_loin', 'neon_eel', 'rotten_beef', 'blue_corn'].map(n), 'what has arrived stays last');
   get('orderSort-dish').onclick(); assert.deepEqual(rows(), ['乙', n('rotten_beef'), n('monster_loin'), '甲', n('rotten_beef'), n('pure_wagyu'), '已不在菜单上', n('neon_eel'), n('blue_corn')]);
@@ -188,6 +188,33 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   assert(s.vault.rotten_beef >= 12, 'the order first'); assert(s.vault.neon_eel > 60, 'then the crop it was given: ' + s.vault.neon_eel);
   s.vault.neon_eel = s.vault.blue_corn = 500; now = (t0 + 260) * 60000; g.robots(now); g.robots(now); assert(!s.farm[0].end, 'a full shelf gives them a rest');
 }
+
+// Robots: the best tier they look after follows the factory level, never VI. Above II they keep a sample and never turn other food into one.
+{ const g = boot(), s = g.state, get = g.get, one = ['rotten_beef', 'jerky_beef', 'monster_loin', 'pure_wagyu', 'ember_heart', 'rift_steak'], top = F.helper.upTo; g.mode('farm');
+  assert.equal(top.length, F.levels.length); assert(top.every((t, i) => !i || t > top[i - 1]) && top.at(-1) === D.TIERS.length - 2, 'one step per level, up to V');
+  s.dishes = []; s.swaps.list = []; s.farmHelpers = 4; s.discoveredItems = [...one];
+  for (let lv = F.helper.lv; lv <= F.levels.length; lv++) for (const id of one) {
+    s.farmLv = lv; s.farm = [{ id, end: now + 1e6, n: 3, ms: 1e6 }]; g.robot(0, true); assert.equal(!!s.farm[0].auto, it(id).tier <= top[lv - 1], id + ' at Lv.' + lv);
+  }
+  s.farmLv = 5; s.vault = { mutant_rat: 90, jerky_beef: 9 }; s.farm = [{ id: 'monster_loin', end: now - 1, n: 5, ms: 1, auto: true, own: 'monster_loin' }];
+  g.robots(now); assert.equal(s.farm[0].id, 'monster_loin'); assert.equal(s.vault.monster_loin, 4, 'one of five goes back into the ground');
+  s.farm = [{ id: 'monster_loin', end: 0, auto: true, own: 'monster_loin' }]; s.vault = { mutant_rat: 90, jerky_beef: 9 }; g.robots(now); assert.equal(s.farm[0].id, 'blue_corn', 'no sample: corn'); assert.equal(s.farm[0].own, 'monster_loin'); assert.equal(s.vault.jerky_beef, 9);
+  // An order that cannot be ready within the hour is not taken up.
+  s.farm = [{ id: 'blue_corn', end: 0, auto: true, own: 'blue_corn' }]; s.vault = { mutant_rat: 90, ember_heart: 9, pure_wagyu: 9 }; s.farmOrder = { need: { ember_heart: 50, pure_wagyu: 2 }, got: {} }; g.robots(now); assert.equal(s.farm[0].id, 'pure_wagyu');
+  // The list says who can be left to a robot, now or later, and can show only those.
+  s.farmOrder = null; s.farmLv = 3; s.farm = [{ id: 'blue_corn', end: 0 }]; for (const id of one) s.vault[id] = 50; g.openPlot(0); get('farmTab-meat').onclick();
+  const row = id => get('farmActions').innerHTML.split('<button ').find(x => x.includes(`id="grow-${id}"`));
+  for (const id of one.slice(0, 3)) assert.match(row(id), /bot-tag">/, id); assert.match(row('pure_wagyu'), /bot-tag later.*Lv\.4/); assert.match(row('ember_heart'), /bot-tag later.*Lv\.5/); assert(!/bot-tag/.test(row('rift_steak'))); assert(!/bot-tag/.test(row('canned_spam')));
+  get('farmBotOnly').onclick(); assert(row('monster_loin') && !row('pure_wagyu') && !row('canned_spam')); get('farmBotOnly').onclick(); assert(row('pure_wagyu')); get('closeFarm').onclick();
+  // Robots on screen are drawn once: putting them there again would make them jump.
+  get('farmBots').innerHTML = 'walking'; g.openPlot(0); get('closeFarm').onclick(); g.collect(); assert.equal(get('farmBots').innerHTML, 'walking'); s.farmHelpers = 3; g.openPlot(0); assert.notEqual(get('farmBots').innerHTML, 'walking'); }
+
+// The workshop: every machine in one room, and one recipe may start on several of them.
+{ const g = boot(), s = g.state, get = g.get; s.farmLv = 5; s.farmHalls = F.halls.length; s.farm = Array.from({ length: g.plots() }, () => ({ id: 'blue_corn', end: 0 })); s.vault = { mutant_wagyu: 10, z_herb_salt: 50 }; s.dishes = []; g.mode('farm');
+  const tops = [...get('farmPlots').innerHTML.matchAll(/farm-spot maker" style="[^"]*top:([\d.]+)cqh/g)].map(m => Number(m[1])), beds = [...get('farmPlots').innerHTML.matchAll(/farm-spot (?!maker)[^>]*top:([\d.]+)cqh/g)].map(m => Number(m[1]));
+  assert.equal(tops.length, 4); assert(Math.max(...tops) - Math.min(...tops) < 20, 'side by side'); assert(!beds.some(t => t > Math.min(...tops) && t < Math.max(...tops)), 'no bed between the machines'); assert.equal(new Set(beds).size, beds.length / 2, 'no two beds in one place');
+  get('make1').onclick(); get('farmTab-meat').onclick(); get('grow-pure_wagyu').onclick(); assert.match(get('farmActions').innerHTML, /材料只够 3 台/); get('slots-3').onclick(); assert.match(get('farmActions').innerHTML, /10\/9/);
+  get('farmGo').onclick(); assert.deepEqual(J(s.makers.map(m => m.end > 0)), [true, true, true, false]); assert.equal(s.vault.mutant_wagyu, 1); assert.equal(s.vault.z_herb_salt, 44); }
 
 // A farm-only player from a new save: never explores, fights or buys. `hours`: when the factory is visited each day.
 // The diner next door brings in some gold, which only halls need.
