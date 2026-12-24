@@ -130,7 +130,7 @@ const PARTS = {
   },
   async settings({ tap, scan, js, look }) {
     await tap('#btnAccount');
-    for (const t of ['account', 'feedback', 'install', 'guide']) { await tap(`[data-atab=${t}]`); await scan('settings-' + t, '#accountBody'); }
+    for (const t of ['account', 'feedback', 'guide']) { await tap(`[data-atab=${t}]`); await scan('settings-' + t, '#accountBody'); }
     for (const t of await js(() => RIFT_HELP.topics)) { await js(id => RIFT_HELP.open(id), t); await scan('help-' + t, '#helpBody'); }
     await tap('#helpClose'); await tap('[data-atab=account]'); await tap('#btnPickBossLook', 300); await scan('looks', '#bossLookBody'); await tap('#closeBossLook');
   },

@@ -13,6 +13,17 @@
   <link rel="preload" as="image" href="./art/cover.jpg" />
   <link rel="stylesheet" href="./styles.css?v=13.51" />
   <script>
+    // In a browser this address shows only how to install the game (install.js). Signing in and playing need the installed app.
+    // Local servers play at once, for work on the game; add ?install there to see the install page.
+    (function () {
+      var is = function (mode) { return !!window.matchMedia && matchMedia('(display-mode: ' + mode + ')').matches; };
+      var app = navigator.standalone === true || is('standalone') || is('minimal-ui') || is('window-controls-overlay');
+      // The app's window may report another mode later (full screen), so it is remembered for this window.
+      try { if (app) sessionStorage.setItem('rift_app', '1'); else app = sessionStorage.getItem('rift_app') === '1'; } catch (e) {}
+      window.RIFT_WEB = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname) ? /[?&]install\b/.test(location.search) : !app;
+    })();
+  </script>
+  <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
       b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#7f1d1d;color:#fff;padding:8px 12px;font-size:12px;';
@@ -22,6 +33,8 @@
   </script>
 </head>
 <body>
+  <!-- In a browser the whole game below stays inside a template: nothing of it is shown and none of its scripts run. -->
+  <script>if (window.RIFT_WEB) document.write('<template>');</script>
   <div class="app" id="app">
     <!-- Cover Screen -->
     <div class="cover-screen" id="coverScreen">
@@ -30,11 +43,12 @@
         <h1 class="cover-title">废土次元餐厅</h1>
         <div class="cover-actions">
           <button class="cover-enter-btn" id="btnEnterGame">▶ 进入餐厅</button>
-          <button class="pill-btn amber" id="btnCoverAccount"> 设置与安装</button>
+          <button class="pill-btn amber" id="btnCoverAccount"> 设置</button>
         </div>
         <div class="cover-account-bar">
           <button class="cover-google-btn" id="btnCoverGoogle">G 使用 Google 登录</button>
           <div class="cover-account-sub" id="coverAccountSub">游客进度只保存在这台设备 · 登录后自动同步</div>
+          <button class="cover-move" id="btnCoverMove" hidden>以前在浏览器里玩过？带入旧进度</button>
         </div>
         <div class="cover-lang" id="coverLang"></div>
       </div>
@@ -382,7 +396,7 @@
       </div>
     </div>
 
-    <!-- Account & PWA Install Modal -->
+    <!-- Settings -->
     <div class="merchant-modal" id="accountModal">
       <div class="merchant-sheet">
         <div class="drawer-head">
@@ -394,7 +408,6 @@
           <button class="subtab-btn active" data-atab="account">账户管理</button>
           <button class="subtab-btn" data-atab="feedback">声音与震动</button>
           <button class="subtab-btn gm-only" data-atab="gm">GM 功能</button>
-          <button class="subtab-btn" data-atab="install">安装 App</button>
           <button class="subtab-btn" data-atab="guide">📖 教程</button>
         </div>
         <div class="merchant-scroll" id="accountBody"></div>
@@ -479,5 +492,7 @@
   <script src="./app.js?v=13.51"></script>
   <script src="./social.js?v=13.51"></script>
   <script src="./help.js?v=13.51"></script>
+  </template>
+  <script src="./install.js?v=13.51"></script>
 </body>
 </html>

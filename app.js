@@ -779,24 +779,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     Object.assign(sync, { uid: null, at: 0, line: null, play: null, played: true });
   }
   keepSync();
-  let deferredInstallPrompt = null;
-  let isInstalledStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   const ua = navigator.userAgent || '';
   const isIOS = /iPhone|iPad|iPod/i.test(ua);
   const isAndroid = /Android/i.test(ua);
-  let activeAccountTab = 'install';
+  let activeAccountTab = 'account';
 
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    if ($('accountModal') && $('accountModal').classList.contains('open')) renderAccountModal();
-  });
-  window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    isInstalledStandalone = true;
-    toast(_t('已安装为桌面 PWA 应用！'));
-    if ($('accountModal') && $('accountModal').classList.contains('open')) renderAccountModal();
-  });
   let camActive = false, camStream = null;
   let mainMode = 'rest'; // rest | hub | ar | farm | codex
   let editMode = false;
@@ -7216,57 +7203,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeAccountTab === 'feedback') return window.BistroAudio.settings(body);
     if (activeAccountTab === 'gm' && GM_ON) return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
-    if (activeAccountTab === 'install') {
-      const platformText = isInstalledStandalone
-        ? _t('✅ 当前已以 PWA 独立应用模式运行')
-        : isIOS
-          ? _t('🍎 检测到 iPhone / iPad (iOS)')
-          : isAndroid
-            ? _t('🤖 检测到 Android 设备')
-            : _t('🌐 桌面 / 移动浏览器模式');
-      const androidHint = deferredInstallPrompt
-        ? _t('浏览器已就绪，点击下方按钮即可直接下载安装为离线 App。')
-        : _t('若点击后未自动弹出安装窗，请点 Android Chrome 右上角「⋮」→「安装应用」或「添加到主屏幕」。');
-      body.innerHTML = _t`
-        <div class="account-card">
-          <div class="platform-badge ${isInstalledStandalone ? 'ok' : ''}">${platformText}</div>
-          <div style="font-size:13px;color:var(--muted);">离线 PWA 版本支持断网游玩、本地自动存档与全屏触控体验。</div>
-        </div>
-        <div class="account-card ${isAndroid && !isInstalledStandalone ? 'highlight' : ''}">
-          <div style="font-size:15px;font-weight:900;color:#bdf2c5;">🤖 Android 下载 / 安装 PWA</div>
-          <div style="font-size:13px;color:var(--muted);">${androidHint}</div>
-          <button class="install-btn-android" id="btnAndroidInstall">📲 下载安装 PWA 应用 (Android / Chrome)</button>
-        </div>
-        <div class="account-card ${isIOS && !isInstalledStandalone ? 'highlight' : ''}">
-          <div style="font-size:15px;font-weight:900;color:#ffe7be;">🍎 iPhone (iOS Safari) 配置指示</div>
-          <div class="install-steps">
-            <div class="install-step"><span class="step-num">1</span><span>请务必使用 <b>Safari 浏览器</b> 打开本页（微信/其他 App 内置浏览器不支持添加到主屏幕）。</span></div>
-            <div class="install-step"><span class="step-num">2</span><span>点击底部工具栏中央的 <b>分享图标</b> ⬆️（方框带向上箭头）。</span></div>
-            <div class="install-step"><span class="step-num">3</span><span>向上滑动菜单，选择 <b>「添加到主屏幕」</b>（Add to Home Screen）。</span></div>
-            <div class="install-step"><span class="step-num">4</span><span>点击右上角 <b>「添加」</b>，返回桌面点击《废土次元餐厅》图标即可全屏离线游玩。</span></div>
-          </div>
-          <button class="pill-btn amber" id="btnCopyUrl" style="align-self:flex-start;">📋 复制当前网址（去 Safari 打开）</button>
-        </div>
-      `;
-      $('btnAndroidInstall').onclick = async () => {
-        if (deferredInstallPrompt) {
-          try {
-            deferredInstallPrompt.prompt();
-            const choice = await deferredInstallPrompt.userChoice;
-            deferredInstallPrompt = null;
-            toast(choice && choice.outcome === 'accepted' ? _t('正在安装 PWA 应用…') : _t('已取消安装'));
-            renderAccountModal();
-          } catch {
-            toast(_t('请使用浏览器菜单「安装应用」或「添加到主屏幕」'));
-          }
-        } else {
-          toast(_t('请点 Chrome 右上角「⋮」→「安装应用 / 添加到主屏幕」'));
-        }
-      };
-      $('btnCopyUrl').onclick = () => copyTextWithFallback(window.location.href, _t('已复制当前网址，请在 Safari 粘贴打开'));
-      return;
-    }
-
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');
     const cloud = window.RiftCloud;
     const nickRow = `
@@ -7294,6 +7230,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="pill-btn amber" id="btnExportSave">${_t('💾 导出现在的进度')}</button>
           <button class="pill-btn" id="btnImportSave">${_t('📂 导入存档恢复')}</button>
+          <button class="pill-btn" id="btnPasteSave">${_t('📋 粘贴进度')}</button>
         </div>
       </div>
       <div class="account-card gm-only">
@@ -7397,6 +7334,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       b.onclick = () => { const one = backups().find(x => x.id === b.dataset.backupFile); if (one) saveFile(one.why === 'broken' ? one.data : { version: 6.1, state: JSON.parse(one.data) }); };
     });
     $('btnImportSave').onclick = () => $('importSaveInput').click();
+    $('btnPasteSave').onclick = pasteSave;
   }
 
   // On iPhone the installed app cannot download a file, so the share sheet offers "Save to Files".
@@ -7467,10 +7405,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return false;
     }
   }
+  const notStarted = () => !state.bossPicked && !sync.played;   // the first thing a new player does is pick a look
   function updateCoverAccountUI() {
     const btn = $('btnCoverGoogle');
     const sub = $('coverAccountSub');
     if (!btn || !sub) return;
+    if ($('btnCoverMove')) $('btnCoverMove').hidden = !notStarted() || !!window.RiftCloud?.user;
     const u = window.RiftCloud?.user;
     if ($('btnEnterGame')) $('btnEnterGame').textContent = u ? _t('▶ 进入餐厅') : _t('▶ 游客进入');
     if (u) {
@@ -7609,30 +7549,48 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       renderAccountModal();
     };
   });
+  // A save as text: an exported file, or what the install page in the browser copied (install.js).
+  function importSave(text) {
+    try {
+      const parsed = JSON.parse(text || '{}');
+      const nextState = parsed.state || parsed;
+      if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
+      const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
+      const fresh = notStarted();                         // nothing here yet that could be lost
+      if (!fresh && (!confirm(_t('用这份存档换掉现在的进度？现在的进度会先留一份备份。')) || !backupHere('import'))) return;
+      if (fresh && typeof parsed.account?.nickname === 'string' && parsed.account.nickname) { localAccount.nickname = parsed.account.nickname.slice(0, 20); saveLocalAccount(); }
+      markPlayed();
+      state = ready; rescueFrontItems(state); restoreExploration(); setTimeout(reportPlacement, 1500);
+      adventure.restore(map); setMainMode('rest');
+      state.seenAt = Date.now();                          // an old file earns nothing for its age
+      saveState(); updateHUD(); renderBag(); drawWindow();
+      updateCoverAccountUI();
+      toast(_t('已成功导入存档！'));
+      renderAccountModal();
+    } catch {
+      toast(_t('存档文件格式无效'));
+    }
+  }
   $('importSaveInput').onchange = e => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        const nextState = parsed.state || parsed;
-        if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
-        const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
-        if (!confirm(_t('用这个文件换掉现在的进度？现在的进度会先留一份备份。')) || !backupHere('import')) return;
-        markPlayed();
-        state = ready; rescueFrontItems(state); restoreExploration(); setTimeout(reportPlacement, 1500);
-        adventure.restore(map); setMainMode('rest');
-        state.seenAt = Date.now();                        // an old file earns nothing for its age
-        saveState(); updateHUD(); renderBag(); drawWindow();
-        toast(_t('已成功导入存档！'));
-        renderAccountModal();
-      } catch {
-        toast(_t('存档文件格式无效'));
-      }
-    };
+    reader.onload = () => importSave(String(reader.result || ''));
     reader.readAsText(file);
     e.target.value = '';
+  };
+  // The installed app on an iPhone cannot read what Safari keeps, so progress from there comes over the clipboard.
+  async function pasteSave() {
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch {}
+    if (/^\s*\{[^]*"boxes"/.test(text)) { importSave(text); return true; }
+    toast(_t('没有读到进度。请先回浏览器打开游戏网址，点「复制进度」，再回来粘贴。'));
+    return false;
+  }
+  if ($('btnCoverMove')) $('btnCoverMove').onclick = async () => {
+    if (await pasteSave()) return;
+    openAccountModal('account');                          // a saved file can be picked there instead
+    $('backupCard')?.scrollIntoView?.({ block: 'center' });
   };
 
   let stopCoverAnim = P && P.drawCoverArt ? P.drawCoverArt($('coverCanvas')) : null;
