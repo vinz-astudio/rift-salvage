@@ -1581,7 +1581,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div>${mType.desc}</div>
         <div class="exp-note">选择「进行交易」并在离开后，本批其余次元洞会随之坍缩；若「暂不交易」，将继续探索此裂隙。</div>
         <div class="exp-actions">
-          <button class="pill-btn amber" id="btnAcceptTrade">💰 进行交易</button>
+          <button class="pill-btn amber" id="btnAcceptTrade"><i class="coin"></i>进行交易</button>
           <button class="pill-btn" id="btnDeclineTrade">🚶 暂不交易，继续探索</button>
         </div>
       </div>`;
@@ -2947,7 +2947,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { type, lv, left } = dinerTrader;
     box.innerHTML = `<div class="trader-head"><span class="trader-ico">${type.ico}</span><div><b>${_t`${type.name} · Lv.${lv}`}</b><small>${_t('🧳 次元旅商来店里了，要交易吗？')}</small></div></div>
       <div class="trader-time"><i style="width:${left / D.DINER_TRADER.waitSec * 100}%"></i></div>
-      <div class="trader-keys"><button class="pill-btn amber" id="traderYes">${_t('💰 交易')}</button><button class="pill-btn" id="traderNo">${_t('不用了')}</button></div>`;
+      <div class="trader-keys"><button class="pill-btn amber" id="traderYes">${COIN + _t('交易')}</button><button class="pill-btn" id="traderNo">${_t('不用了')}</button></div>`;
     $('traderYes').onclick = () => openMerchant({ merchantType: type, merchantLv: lv }, null, 'diner');
     $('traderNo').onclick = () => sendTraderAway('');
   }
@@ -4324,7 +4324,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (state.gold >= emp.wage) {
       state.gold -= emp.wage;
       emp.unpaidDebt = false;
-      pushEvent(_t`💵 已为「${emp.name}」结算日薪 ${emp.wage} 金币`);
+      pushEvent(_t`🧾 已为「${emp.name}」结算日薪 ${emp.wage} 金币`);
     } else {
       emp.loyalty = Math.max(0, emp.loyalty - 30);
       emp.unpaidDebt = true;
@@ -5072,7 +5072,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const secLeft = 3600 - (Math.floor(Date.now() / 1000) % 3600);
     const minLeft = Math.floor(secLeft / 60);
     pane.innerHTML = _t`
-      <div class="rep-box"><span>⭐ 名声：<b>${state.rep}</b></span><span>客人期望厨艺 ≥ <b>${D.getExpectedChefSkill(state.rep)}</b></span></div>
+      <div class="rep-box"><span><i class="coin rep"></i>名声：<b>${state.rep}</b></span><span>客人期望厨艺 ≥ <b>${D.getExpectedChefSkill(state.rep)}</b></span></div>
       <div class="sub-head" style="display:flex;justify-content:space-between;align-items:center;">
         <span>随机人才市场（${minLeft}分后自动刷新）</span>
         <button class="pill-btn amber" id="btnRefreshStaff" ${state.gold >= 50 ? '' : 'disabled'}>🔄 刷新 ${COIN}50</button>
@@ -5246,7 +5246,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                   ${renderDarkStars(d.darkStars)}
                 </div>
                 <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div></details>
-                ${limit < dishMax ? _t`<div style="font-size:12px;color:var(--amber);margin-top:3px;">⭐ 名声不足，现在最高卖 ${limit}。名声提升后最高可卖 ${dishMax}</div>` : ''}
+                ${limit < dishMax ? _t`<div style="font-size:12px;color:var(--amber);margin-top:3px;"><i class="coin rep"></i>名声不足，现在最高卖 ${limit}。名声提升后最高可卖 ${dishMax}</div>` : ''}
                 <div class="price-strip">
                   <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? (missing.length ? _t('补齐后开卖') : _t('✓ 贩卖中')) : _t('暂停贩卖')}</button>
                   <span style="font-size:13px;">卖价</span>
@@ -5313,7 +5313,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.dirtyTables = [...new Set(state.dirtyTables)].filter(idx => Number.isInteger(idx) && idx >= 0 && idx < seats && !state.seats[idx]);
     $('dinerInfo').innerHTML = _t`
       <div class="rep-box">
-        <span>⭐ 名声：<b>${state.rep}</b> (${D.getRepTitle(state.rep)})</span>
+        <span><i class="coin rep"></i>名声：<b>${state.rep}</b> (${D.getRepTitle(state.rep)})</span>
         <span>客单上限：<b>${COIN}${D.getMaxAcceptablePrice(state.rep)}</b></span>
       </div>
       <div class="rep-box" style="font-size:12px;">
@@ -5531,38 +5531,47 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+  let permitLv = 0;                       // the level looked at on the permit; 0 = the player's own
   function renderExploreLicense() {
     const pane = $('restExplorePane');
     const cur = D.getExploreLevelDef(state.exploreLv);
     const next = state.exploreLv < 3 ? D.getExploreLevelDef(state.exploreLv + 1) : null;
     const canUp = next && state.exploreXp >= next.xpNeed && state.gold >= next.licenseCost;
-    pane.innerHTML = D.rarityText(_t`
-      <div class="account-card highlight">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <b>🔭 常规探索 Lv.${cur.lv}/3</b>
-          <span style="color:var(--cyan);font-size:13px;">经验 ${state.exploreXp}${next ? '/' + next.xpNeed : _t(' (满级)')}</span>
-        </div>
-        <div style="font-size:12px;color:var(--muted);">常规捕获收藏菜谱概率：<b>${(cur.urRate * 100).toFixed(1)}%</b>（${state.urUnlocked.length}/108）</div>
-        ${next ? _t`<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${COIN}${D.money(next.licenseCost)}）</button>` : _t`<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
-      </div>
-      <section class="permit-fees"><strong>三级满级后解锁</strong><small>固定费用 · 不受名声影响</small>
-        <div>Lv.4 <b>${D.getSpecialScanCost(4)} 金币</b><span>收藏菜谱 1.0%</span></div>
-        <div>Lv.5 <b>${D.getSpecialScanCost(5)} 金币</b><span>收藏菜谱 1.2%</span></div></section>
-      <h3 class="odds-heading">洞等级与遇袭概率 (%)</h3>
-      <div class="exp-table"><table class="prob-table">
-        <thead><tr><th>等级</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>遇袭</th></tr></thead>
-        <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv-1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
-      </table></div>
-      <details class="rule-fold"><summary>素材分布与镜头加成</summary><p>主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。</p><p>表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。</p><p>镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。</p></details>
-      <details class="rule-fold"><summary>共鸣、宝箱与故事</summary><p>共鸣只选一洞，保底 IV 级。</p><p>普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。</p></details>
-      <details class="rule-fold"><summary>连点奖励与完美采集</summary><p>抓到后连点 4、8、12 下，各多得 1 份。</p><p>每次都在两圈内按中亮色核心即为完美。每档改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。</p></details>
-      <details class="rule-fold"><summary>遇袭奖励与损失</summary><p>普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。</p><p>击退后按高一级的洞概率掉落 2 至 5 份战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。</p><p>落败会损失金币，或收纳箱里的 I 到 III 级素材。</p></details>
+    const lack = next ? next.xpNeed - state.exploreXp : 0;
+    const shown = D.getExploreLevelDef(permitLv || cur.lv), chances = holeOdds[shown.lv - 1];
+    const terms = shown.fee ? _t`${COIN}${shown.fee} / 次` : shown.lv > cur.lv ? _t('升级后解锁') : _t('免费');
+    pane.innerHTML = D.rarityText(`
+      <section class="permit">
+        <div class="permit-face"><small>${_t('荒原通行证')}</small><h3>${_t`常规探索 Lv.${cur.lv}`}</h3>
+          <div class="permit-xp"><span>${_t('探索经验')}</span><b>${next ? `${state.exploreXp} / ${next.xpNeed}` : _t('已满级')}</b></div>
+          <div class="permit-track"><i style="width:${next ? Math.min(100, 100 * state.exploreXp / next.xpNeed) : 100}%"></i></div></div>
+        <div class="permit-stub">${next ? `<span><b>${_t`升至 Lv.${next.lv}`}</b><small>${lack > 0 ? _t`还差 ${lack} 经验` : state.gold < next.licenseCost ? _t('金币不够') : _t('可以升级')}</small></span>
+          <button class="craft-btn" id="btnUpExplore" ${canUp ? '' : 'disabled'}><span>${_t('升级')}</span><b>${COIN}${D.money(next.licenseCost)}</b></button>` : `<span><b>${_t('四、五级探索已解锁')}</b><small>${_t('每次扫描另付金币')}</small></span>`}</div>
+      </section>
+      <h3 class="odds-heading">${_t('各级能遇到什么')}</h3>
+      <div class="permit-levels">${D.EXPLORE_LEVELS.map(l => `<button data-permit="${l.lv}" aria-pressed="${l.lv === shown.lv}">Lv.${l.lv}${l.lv === cur.lv ? `<small>${_t('当前')}</small>` : ''}</button>`).join('')}</div>
+      <section class="permit-odds">
+        <div class="permit-row"><b>${_t('洞穴品质')}</b><span class="risk">${_t`遇袭 ${Math.round(shown.attack * 100)}%`}</span></div>
+        ${D.TIERS.map((t, i) => `<div class="permit-bar">${D.rarity(t.id)}<div class="permit-track"><i style="width:${chances[i]}%;background:${t.color}"></i></div><b>${chances[i] ? chances[i] + '%' : '—'}</b></div>`).join('')}
+        <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
+      </section>
+      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / 108</b></div>
+      <details class="rule-fold"><summary>${_t('全部等级对比')} (%)</summary>
+        <div class="exp-table"><table class="prob-table">
+          <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>
+          <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv - 1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack * 100)}</td></tr>`).join('')}</tbody>
+        </table></div></details>
+      <details class="rule-fold"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
+      <details class="rule-fold"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。')}</p></details>
+      <details class="rule-fold"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('抓到后连点 4、8、12 下，各多得 1 份。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每档改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
+      <details class="rule-fold"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 份战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
     `);
+    pane.querySelectorAll('[data-permit]').forEach(b => { b.onclick = () => { permitLv = Number(b.dataset.permit); renderExploreLicense(); }; });
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
         if (!next || state.exploreXp < next.xpNeed || state.gold < next.licenseCost) return;
         state.gold -= next.licenseCost;
-        state.exploreLv += 1;
+        state.exploreLv += 1; permitLv = 0;
         saveState(); updateHUD(); renderExploreLicense();
         toast(_t`探索执照升至 Lv.${state.exploreLv}！`);
       };
@@ -5754,7 +5763,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               <div class="rec-info">
                 <div class="rec-title">${copy.title} <span style="color:var(--amber);">(${q.prog}/${q.target})</span></div>
                 <div class="rec-desc">${copy.desc}</div>
-                <div class="rec-cost">奖励：${COIN}${q.rewardGold} · 🔭+${q.rewardXp}经验 · ⚡+${q.rewardEnergy}</div>
+                <div class="rec-cost">奖励：${COIN}${q.rewardGold} · <span class="nowrap"><i class="coin exp"></i>+${q.rewardXp}经验</span> · <span class="nowrap"><i class="coin energy"></i>+${q.rewardEnergy}</span></div>
               </div>
               <button class="craft-btn ${q.claimed ? 'built' : ''}" data-dq="${idx}" ${done && !q.claimed ? '' : 'disabled'}>
                 ${q.claimed ? _t('已领取') : (done ? _t('领取') : _t('进行中'))}
@@ -5779,7 +5788,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const had = state.energy; state.energy = Math.min(D.ENERGY.most, state.energy + q.rewardEnergy);
         noteGuide('daily');
         saveState(); updateHUD(); renderDaily();
-        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + ` ⚡+${state.energy - had}`);
+        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + (state.energy > had ? _t` 传送能源 +${state.energy - had}` : ''));
       };
     });
   }
@@ -6308,7 +6317,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${D.ENERGY.most}`;
-    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`⚡ 传送能源 ${state.energy}/${D.ENERGY.most}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>` + (state.guide.bank ? `<br><small>${_t`另有 ${state.guide.bank} 点待补`}</small>` : '');
+    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`<i class="coin energy"></i>传送能源 ${state.energy}/${D.ENERGY.most}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>` + (state.guide.bank ? `<br><small>${_t`另有 ${state.guide.bank} 点待补`}</small>` : '');
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
@@ -7361,7 +7370,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('gmActions').innerHTML = enabled ? _t`
         <div class="account-card highlight">
           <div class="gm-row"><strong>${COIN}金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
-          <div class="gm-row"><strong>⚡ 传送能源</strong><button class="pill-btn amber" id="gmEnergy">补满能源</button></div>
+          <div class="gm-row"><strong><i class="coin energy"></i>传送能源</strong><button class="pill-btn amber" id="gmEnergy">补满能源</button></div>
           <div class="gm-row"><strong>📦 全部素材</strong><button class="pill-btn amber" id="gmItems">每种 +10</button></div>
           <div class="gm-hint">素材直接存入仓库，不占收纳箱空间。</div>
         </div>` : '';
@@ -7420,7 +7429,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('🗂 存档备份')}</div>
         <div style="font-size:12px;color:var(--muted);">${_t('进度被换掉之前，会自动在这台设备留一份备份。导出的文件可以自己保管。')}</div>
         ${backups().map(b => `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;">
-          <span style="flex:1;min-width:150px;line-height:1.5;"><b>${backupName(b)}</b><br>${new Date(b.at).toLocaleString()}${b.why === 'broken' ? '' : ` · 💰 ${D.money(b.gold)} · ⭐ ${Number(b.rep) || 0} · Lv.${Number(b.lv) || 1}`}</span>
+          <span style="flex:1;min-width:150px;line-height:1.5;"><b>${backupName(b)}</b><br>${new Date(b.at).toLocaleString()}${b.why === 'broken' ? '' : ` · <i class="coin"></i>${D.money(b.gold)} · <i class="coin rep"></i>${Number(b.rep) || 0} · Lv.${Number(b.lv) || 1}`}</span>
           ${b.why === 'broken' ? '' : `<button class="pill-btn ok" data-backup="${b.id}">${_t('恢复')}</button>`}
           <button class="pill-btn" data-backup-file="${b.id}">${_t('导出')}</button>
         </div>`).join('')}
@@ -7448,8 +7457,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       cloudBox.innerHTML = `
         <div style="font-size:13px;color:#ffd49d;">${_t('账户里和这台设备上的进度不一样。请选择要继续玩哪一份：')}</div>
         <div style="font-size:12px;color:var(--text);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;line-height:1.6;">
-          <div>${_t`☁️ <b>账户里的进度</b>（${cloudDevice}${cTime}）：💰 ${D.money(cSum.gold)} · ⭐ ${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
-          <div>${_t`📱 <b>这台设备的进度</b>：💰 ${D.money(state.gold)} · ⭐ ${state.rep || 0} · Lv.${state.exploreLv || 1}`}</div>
+          <div>${_t`☁️ <b>账户里的进度</b>（${cloudDevice}${cTime}）：<i class="coin"></i>${D.money(cSum.gold)} · <i class="coin rep"></i>${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
+          <div>${_t`📱 <b>这台设备的进度</b>：<i class="coin"></i>${D.money(state.gold)} · <i class="coin rep"></i>${state.rep || 0} · Lv.${state.exploreLv || 1}`}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="pill-btn ok" id="btnUseCloudSave">${_t('☁️ 用账户里的进度')}</button>

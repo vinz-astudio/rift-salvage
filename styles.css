@@ -937,6 +937,9 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .adv-info .sta { min-width:96px; background:linear-gradient(90deg,#8fd694 var(--sta),#fff3d8 var(--sta)); } .adv-info .sta.low { background:linear-gradient(90deg,#ff9d8a var(--sta),#fff3d8 var(--sta)); }
 #btnDaily { --pos:100% 33.3333%; }
 .coin { display:inline-block; width:1.35em; height:1.35em; margin:0 .15em 0 .1em; vertical-align:-.3em; background:url('./art/icons.png') 0 66.6667%/400% 400% no-repeat; }
+/* The same pictures as in the top row, wherever fame, explore XP or teleport energy is written. */
+.coin.rep { background-position-x:33.3333%; } .coin.exp { background-position-x:66.6667%; } .coin.energy { background-position-x:100%; }
+.nowrap { white-space:nowrap; }
 .game-sprite { --icon:36px; }
 .game-sprite.wallart { background-image:url('./art/wallart.png'); background-size:400% 300%; }
 .wall-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:12px; }
@@ -2557,20 +2560,35 @@ span.rarity {
 }
 
 /* Exploration permit and price editor */
-#restExplorePane .highlight {
-  background:linear-gradient(105deg,#314949,#242e37); border:1px solid #76a99d;
-  border-radius:14px; gap:9px; padding:12px; box-shadow:inset 0 2px #fff1;
-}
-#restExplorePane .highlight > div:first-child { flex-wrap:wrap; gap:5px; }
-#restExplorePane #btnUpExplore { min-height:40px; border-radius:9px; }
-#restExplorePane #btnUpExplore:disabled { opacity:1; background:#202830; color:#c2d1cc; border:1px solid #546763; }
-.permit-fees { display:grid; grid-template-columns:1fr 1fr; gap:6px; align-items:center; margin:12px 0; font-size:14px; }
-.permit-fees small { text-align:right; color:var(--muted); }
-.permit-fees div { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:4px; padding:10px; border:1px solid #806041; border-radius:10px; color:#ffdfab; font-weight:900; background:#3d2d26; }
-.permit-fees div:last-child { background:#382a42; color:#ecd0ff; border-color:#785a87; }
-.permit-fees b { text-align:right; color:#ffcb73; }
-.permit-fees span { grid-column:1/-1; font-size:13px; font-weight:500; color:#ffeeca; }
-.odds-heading { margin:14px 0 6px; font-size:15px; }
+.permit { border:2px solid #5e3929; border-radius:14px; overflow:hidden; box-shadow:0 4px #110f16; background:#ffebc1; color:#482b23; }
+.permit-face { position:relative; padding:12px 40% 14px 14px; color:#fff2d9;
+  background:linear-gradient(90deg,#342026 0%,#392126eb 31%,#45221a00 90%),url('./art/plate.jpg') center 21%/cover; }
+.permit-face::after { content:""; position:absolute; right:2%; bottom:0; width:112px; height:112px; background:url('./art/icons.png') 100% 0/400% 400% no-repeat; }
+.permit-face small { font-size:12px; font-weight:800; color:#ffe1a0; letter-spacing:1px; }
+.permit-face h3 { margin:4px 0 8px; font-size:20px; font-weight:900; line-height:1.2; text-shadow:0 2px #392925; }
+.permit-xp, .permit-row, .permit-stub { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.permit-xp { font-size:12px; margin-bottom:4px; }
+.permit-track { height:10px; border-radius:6px; overflow:hidden; background:#1b161c; }
+.permit-track i { display:block; height:100%; min-width:0; border-radius:6px; background:#84e5b0; box-shadow:inset 0 2px #ffffff33; }
+.permit-stub { position:relative; padding:10px 14px; border-top:2px dashed #b9874e; font-size:15px; }
+.permit-stub::before, .permit-stub::after { content:""; position:absolute; top:-9px; left:-9px; width:16px; height:16px; border-radius:50%; background:#211d25; }
+.permit-stub::after { left:auto; right:-9px; }
+.permit-stub small { display:block; margin-top:2px; font-size:13px; color:#7d4d35; }
+#app #btnUpExplore { min-width:112px; min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px; border-radius:9px; }
+#app #btnUpExplore:enabled { background:#ffbd60; color:#392315; border:1px solid #b9742c; box-shadow:inset 0 -3px #ce7e31; font-weight:900; }
+#app #btnUpExplore:disabled { background:#e5cd9f; color:#6d4a35; border:1px solid #b89564; box-shadow:none; opacity:1; }
+.permit-levels { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+.permit-levels button { min-height:46px; padding:2px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:9px; border:1px solid #69504a; background:#302932; color:#e1cec2; font-size:14px; font-weight:900; }
+.permit-levels small { font-size:11px; color:#97ebbd; }
+#app .permit-levels [aria-pressed=true] { background:#463428; color:#ffdc9c; border-color:#aa7444; box-shadow:inset 0 -3px #ffc26c; }
+.permit-odds { margin:8px 0; padding:12px; border:1px solid #564448; border-radius:13px; background:#2d2932; }
+.permit-odds .risk { padding:3px 8px; border-radius:7px; background:#452d33; color:#ffb5a4; font-size:13px; font-weight:800; }
+.permit-bar { display:grid; grid-template-columns:34px minmax(0,1fr) 50px; align-items:center; gap:7px; margin-top:8px; font-size:14px; font-variant-numeric:tabular-nums; }
+.permit-bar .rarity { justify-self:center; } .permit-bar > b { text-align:right; }
+.permit-row.foot { margin-top:10px; padding-top:9px; border-top:1px dashed #675051; font-size:13px; }
+.permit-row.foot b { color:#ffcf78; }
+.permit-row.owned { padding:10px 12px; font-size:14px; }
+.odds-heading { margin:14px 0 7px; font-size:16px; }
 #restExplorePane .exp-table { border:1px solid #564642; border-radius:11px; margin-bottom:12px; background:#2c2730; }
 #restExplorePane .prob-table { margin:0; font-variant-numeric:tabular-nums; }
 #restExplorePane .prob-table :is(td,th) { padding:7px 2px; }
@@ -2600,7 +2618,6 @@ span.rarity {
 #restMenuPane .dish-foot small { display:block; margin:2px 0 0; }
 @media(max-width:365px) {
   #restExplorePane .prob-table :is(td,th) { padding-inline:1px; font-size:11px; }
-  .permit-fees div { padding:8px 6px; font-size:13px; }
 }
 @media(max-width:365px) {
   #restMenuPane .price-strip > :last-child { width:100%; }
@@ -2811,3 +2828,5 @@ span.rarity {
 #app .shift-toggles [aria-pressed=true]::before { content:"✓"; }
 
 #restMarketPane button.todo::after, #restHirePane button.todo::after { top:0; right:0; }
+@media(max-width:340px) { html[lang="en"] .route-card.raid .slide-loot { gap:5px 3px; padding:6px 5px; } html[lang="en"] .slide-loot i { font-size:12px; letter-spacing:-.2px; } }
+#dinerInfo .rep-box b { white-space:nowrap; }
