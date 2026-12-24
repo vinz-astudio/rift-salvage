@@ -2578,7 +2578,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
       const acceleration = target.boss ? 1 + (bossPhase(target.battle) - 1) * target.boss.accel : 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
-      const c = target.clock, wild = hasGame(target.boss, 'wild');
+      const c = target.clock * (target.boss?.flow || 1), wild = hasGame(target.boss, 'wild');
       const tide = !target.boss ? 1 : 1 + target.boss.tide * (wild ? .62 * Math.sin(c * 2.1) + .38 * Math.sin(c * 5.3 + 1.7) : Math.sin(c * 2.6));
       if (wild) { const ring = $('captureRing').classList; ring.toggle('surge', tide > 1.2); ring.toggle('slack', tide < .8); }
       const turn = t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115 * dt;

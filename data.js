@@ -732,7 +732,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // ---- Field equipment. Its level counts in every ring fight: AR ambushes and map battles.
   const GEAR = {
-    weapon: { name: _t('拼装铁铲'), ico: '🔨', max: 5, text: lv => _t`战斗时按中范围 +${lv * 5}%，攻击力 +${lv * 3}（右手武器更强时用武器的）` },
+    weapon: { name: _t('拼装铁铲'), ico: '🔨', max: 5, text: lv => _t`战斗时按中范围 +${lv * 5}%，攻击力 +${tenth(lv * WEAPON_ATTACK)}（右手武器更强时用武器的）` },
     armor: { name: _t('锅盖护甲'), ico: '🛡️', max: 5, text: lv => _t`每场战斗前 ${armorGuard(lv)} 次失误不扣心（上身装备更强时用装备的）` }
   };
   function armorGuard(lv) { return lv >= 5 ? 3 : lv >= 3 ? 2 : lv >= 1 ? 1 : 0; }
@@ -744,6 +744,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'pet', name: _t('伴物'), ico: '🤖' }
   ];
   const EQUIP_ITEMS = {};
+  // Attack of gear is kept to a tenth of a point. Every source of it was cut by three tenths after v13.44; rolled pieces from before (without v) are cut when a save is loaded.
+  const tenth = n => Math.round(n * 10) / 10, WEAPON_ATTACK = 2.1, GEAR_CUT = .7;
+  const cutGear = it => !it || !it.rolled || it.v >= 2 ? it : { ...it, dmg: tenth((it.dmg || 0) * GEAR_CUT), petDmg: tenth((it.petDmg || 0) * GEAR_CUT), v: 2 };
   // [id, slot, name, ico, tier, stats, gold, materials, desc]
   [
     ['scrap_helm', 'head', _t('废铁头盔'), '🪖', 1, { guard: 1 }, 80, { rust_plate: 2 }, _t('敲扁的铁桶，起码挡得住第一下。')],
@@ -751,22 +754,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['pot_vest', 'body', _t('锅盖背心'), '🦺', 1, { guard: 1 }, 100, { rust_plate: 2, old_cloth: 1 }, _t('前胸后背各绑一个锅盖。')],
     ['plate_coat', 'body', _t('铆钉重甲'), '🛡️', 3, { guard: 2, lives: 1 }, 420, { rust_plate: 4, tough_leather: 2 }, _t('沉，但是真的扛揍。')],
     ['patch_pants', 'legs', _t('补丁工装裤'), '👖', 1, { arc: .02, guard: 0 }, 70, { old_cloth: 2 }, _t('口袋很多，动作很顺。')],
-    ['rivet_greaves', 'legs', _t('铆钉护腿'), '🦵', 2, { guard: 1, dmg: 1 }, 190, { rust_plate: 2, tough_leather: 1 }, _t('护腿上的铆钉也能当武器。')],
+    ['rivet_greaves', 'legs', _t('铆钉护腿'), '🦵', 2, { guard: 1, dmg: .7 }, 190, { rust_plate: 2, tough_leather: 1 }, _t('护腿上的铆钉也能当武器。')],
     ['rubber_boots', 'boots', _t('胶底雨靴'), '🥾', 1, { arc: .03 }, 70, { old_cloth: 1, wet_mud: 1 }, _t('踩稳了，判定环更宽。')],
     ['spring_boots', 'boots', _t('弹簧战靴'), '👢', 2, { crit: .03, comboDmg: .01 }, 210, { copper_coil: 2, tough_leather: 1 }, _t('连击越久，脚步越轻快。')],
-    ['work_gloves', 'gloves', _t('帆布手套'), '🧤', 1, { dmg: 1 }, 60, { old_cloth: 2 }, _t('握得紧，出手也稳。')],
-    ['wire_fists', 'gloves', _t('铜丝拳套'), '🥊', 2, { dmg: 3, crit: .02 }, 200, { copper_coil: 1, scrap_wire: 2 }, _t('每一拳都带点电。')],
+    ['work_gloves', 'gloves', _t('帆布手套'), '🧤', 1, { dmg: .7 }, 60, { old_cloth: 2 }, _t('握得紧，出手也稳。')],
+    ['wire_fists', 'gloves', _t('铜丝拳套'), '🥊', 2, { dmg: 2.1, crit: .02 }, 200, { copper_coil: 1, scrap_wire: 2 }, _t('每一拳都带点电。')],
     ['lid_shield', 'handL', _t('锅盖盾'), '🛡️', 1, { guard: 1 }, 90, { pot_bottom: 1, rust_plate: 1 }, _t('老厨师的朋友。')],
     ['mirror_buckler', 'handL', _t('碎镜圆盾'), '🪞', 2, { guard: 1, crit: .03 }, 230, { broken_glass: 3, rust_plate: 1 }, _t('反光晃眼，敌人破绽更多。')],
-    ['iron_shovel', 'handR', _t('拼装铁铲'), '🔨', 1, { dmg: 3 }, 90, { rust_plate: 1, char_wood: 2 }, _t('拾荒者的第一把武器。')],
-    ['pipe_wrench', 'handR', _t('重型管钳'), '🔧', 2, { dmg: 5, crit: .03 }, 240, { rust_plate: 2, rust_nail: 2 }, _t('一钳下去，铁皮都会变形。')],
-    ['arc_cutter', 'handR', _t('电弧切割枪'), '⚡', 3, { dmg: 8, crit: .04, comboDmg: .01 }, 560, { old_battery: 2, copper_coil: 2, scrap_wire: 2 }, _t('旧世遗物改装，连击时火花四溅。')],
+    ['iron_shovel', 'handR', _t('拼装铁铲'), '🔨', 1, { dmg: 2.1 }, 90, { rust_plate: 1, char_wood: 2 }, _t('拾荒者的第一把武器。')],
+    ['pipe_wrench', 'handR', _t('重型管钳'), '🔧', 2, { dmg: 3.5, crit: .03 }, 240, { rust_plate: 2, rust_nail: 2 }, _t('一钳下去，铁皮都会变形。')],
+    ['arc_cutter', 'handR', _t('电弧切割枪'), '⚡', 3, { dmg: 5.6, crit: .04, comboDmg: .01 }, 560, { old_battery: 2, copper_coil: 2, scrap_wire: 2 }, _t('旧世遗物改装，连击时火花四溅。')],
     ['lucky_nail', 'acc1', _t('幸运铁钉'), '📍', 1, { crit: .05 }, 80, { rust_nail: 3 }, _t('据说钉过的东西都不会坏。')],
     ['battery_charm', 'acc1', _t('电池吊坠'), '🔋', 2, { comboDmg: .02 }, 220, { old_battery: 1, scrap_wire: 1 }, _t('连击加成更高。')],
     ['radio_ring', 'acc2', _t('无线电戒指'), '📻', 1, { arc: .05 }, 90, { scrap_wire: 2 }, _t('听得见敌人的节拍。')],
-    ['glass_eye', 'acc2', _t('玻璃义眼'), '👁️', 2, { crit: .03, dmg: 1 }, 200, { broken_glass: 2, copper_coil: 1 }, _t('总能看见最薄弱的地方。')],
-    ['bot_mouse', 'pet', _t('机械小鼠'), '🐭', 1, { petDmg: 3 }, 120, { scrap_wire: 2, old_battery: 1 }, _t('每次命中顺带咬一口。')],
-    ['scav_drone', 'pet', _t('回收无人机'), '🛸', 3, { petDmg: 6, lives: 1 }, 520, { old_battery: 2, copper_coil: 2, broken_glass: 1 }, _t('帮你输出，也帮你挡一下。')]
+    ['glass_eye', 'acc2', _t('玻璃义眼'), '👁️', 2, { crit: .03, dmg: .7 }, 200, { broken_glass: 2, copper_coil: 1 }, _t('总能看见最薄弱的地方。')],
+    ['bot_mouse', 'pet', _t('机械小鼠'), '🐭', 1, { petDmg: 2.1 }, 120, { scrap_wire: 2, old_battery: 1 }, _t('每次命中顺带咬一口。')],
+    ['scav_drone', 'pet', _t('回收无人机'), '🛸', 3, { petDmg: 4.2, lives: 1 }, 520, { old_battery: 2, copper_coil: 2, broken_glass: 1 }, _t('帮你输出，也帮你挡一下。')]
   ].forEach(([id, slot, name, ico, tier, st, gold, items, desc]) => {
     EQUIP_ITEMS[id] = { id, slot, name, ico, tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
   });
@@ -804,7 +807,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };   // multi: chance that a whole skill slot goes off
     for (const k of Object.keys(out)) {
       if (!base[k]) continue;
-      if (k === 'dmg' || k === 'petDmg') out[k] = Math.max(1, Math.round(base[k] * (0.85 + tier * 0.25)));
+      if (k === 'dmg' || k === 'petDmg') out[k] = tenth(base[k] * (0.85 + tier * 0.25));
       else if (k === 'guard' || k === 'lives') out[k] = base[k];
       else out[k] = Number((base[k] * (0.85 + tier * 0.25)).toFixed(2));
     }
@@ -812,20 +815,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const affixCount = 1 + Math.min(2, Math.floor((tier + 1) / 2));
     for (let i = 0; i < affixCount; i++) {
       const k = pool[Math.floor(Math.random() * pool.length)];
-      if (k === 'dmg') out.dmg += Math.round((1 + Math.random() * 2) * tier);
+      if (k === 'dmg') out.dmg = tenth(out.dmg + (1 + Math.random() * 2) * tier * GEAR_CUT);
       else if (k === 'arc') out.arc = Number((out.arc + (0.01 + Math.random() * 0.015) * tier).toFixed(2));
       else if (k === 'crit') out.crit = Number((out.crit + (0.01 + Math.random() * 0.018) * tier).toFixed(2));
       else if (k === 'guard') out.guard += (tier >= 3 && Math.random() < 0.5 ? 2 : 1);
-      else if (k === 'lives') { if (tier >= 4) out.lives += 1; else out.dmg += Math.max(1, tier); }
+      else if (k === 'lives') { if (tier >= 4) out.lives += 1; else out.dmg = tenth(out.dmg + tier * GEAR_CUT); }
       else if (k === 'comboDmg') out.comboDmg = Number((out.comboDmg + (0.01 + Math.random() * 0.01) * Math.min(3, tier)).toFixed(2));
       else if (k === 'multi') out.multi = Number((out.multi + (0.01 + Math.random() * 0.008) * tier).toFixed(2));
-      else if (k === 'petDmg') out.petDmg += Math.round((1 + Math.random() * 1.5) * tier);
+      else if (k === 'petDmg') out.petDmg = tenth(out.petDmg + (1 + Math.random() * 1.5) * tier * GEAR_CUT);
     }
     const prefs = EQUIP_PREFIXES[tier] || EQUIP_PREFIXES[1];
     const pref = prefs[Math.floor(Math.random() * prefs.length)];
     return {
       uid: 'eq_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
-      baseId: base.id, slot: base.slot, name: pref + ' · ' + base.name, ico: base.ico, tier, ...out, rolled: true
+      baseId: base.id, slot: base.slot, name: pref + ' · ' + base.name, ico: base.ico, tier, ...out, rolled: true, v: 2
     };
   }
   function calcEquipStats(equipMap = {}, gearFallback = {}, equipBag = []) {
@@ -840,7 +843,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // The field-crafted weapon and armour count whenever they beat the worn piece, so putting something on never makes a player weaker.
     const worn = (id, k) => { const it = resolve(equipMap[id]); return it?.slot === id ? it[k] || 0 : 0; };
-    out.dmg += Math.max(0, 3 * (gearFallback.weapon || 0) - worn('handR', 'dmg'));
+    out.dmg += Math.max(0, WEAPON_ATTACK * (gearFallback.weapon || 0) - worn('handR', 'dmg'));
+    out.dmg = tenth(out.dmg); out.petDmg = tenth(out.petDmg);
     out.guard += Math.max(0, armorGuard(gearFallback.armor || 0) - worn('body', 'guard'));
     return out;
   }
@@ -1193,7 +1197,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME_LOSS, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, KIT, kitPic, rollRandomEquip, calcEquipStats,
+    EQUIP_SLOTS, EQUIP_ITEMS, COMBAT_ITEMS, KIT, kitPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish
