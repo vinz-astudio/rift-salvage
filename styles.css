@@ -1608,15 +1608,15 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 @keyframes hell-rim { to { --turn:360deg; } }
 @media (prefers-reduced-motion:no-preference) { #missions .raid[data-level="3"] { animation:hell-rim 9s linear infinite; } }
 .route-card.raid span:not(.game-sprite) { max-width:60%; }   /* the words end where the boss begins */
-.route-card.raid .game-sprite { transform:none; --icon:min(41 * var(--vw),200px); right:-3%; bottom:-1%; }
-.route-card.raid[data-level="2"] .game-sprite { --icon:min(43 * var(--vw),212px); filter:drop-shadow(0 0 7px #ff5a3c); }
-.route-card.raid[data-level="3"] .game-sprite { --icon:min(45 * var(--vw),224px); filter:drop-shadow(0 0 10px #ff2f7d) saturate(1.15) contrast(1.06); }
+.route-card.raid .game-sprite { transform:none; --icon:min(41 * var(--vw),176px); right:-3%; bottom:-1%; }
+.route-card.raid[data-level="2"] .game-sprite { --icon:min(43 * var(--vw),182px); filter:drop-shadow(0 0 7px #ff5a3c); }
+.route-card.raid[data-level="3"] .game-sprite { --icon:min(45 * var(--vw),188px); filter:drop-shadow(0 0 10px #ff2f7d) saturate(1.15) contrast(1.06); }
 .route-card.raid.locked .game-sprite { filter:brightness(.12); opacity:.8; }
 .route-card .slide-grade { position:absolute; top:10px; right:10px; display:flex; align-items:center; gap:4px; padding:2px 12px 2px 9px; border-radius:99px; background:#1d151fdd; color:var(--gc); font-size:14px; font-weight:900; line-height:1.4; }
 .slide-grade i { width:9px; height:9px; border:1.5px solid var(--gc); transform:rotate(45deg) scale(.8); } .slide-grade i.on { background:var(--gc); } .slide-grade i:last-of-type { margin-right:4px; }
 .route-card.raid > b { max-width:60%; }
 .route-card.raid .slide-note { line-height:1.35; } .slide-note em { display:block; width:max-content; max-width:100%; margin-bottom:3px; padding:1px 8px; border-radius:99px; background:#fff3d8; color:#4a2620; font-style:normal; font-weight:900; text-shadow:none; }
-.slide-cost { white-space:pre-wrap; }
+.route-card.raid .slide-cost { white-space:pre-wrap; word-spacing:-1px; }
 /* The keys lie on the card in the middle and do not move with it. */
 .raid-keys { position:absolute; left:calc(var(--peek) + 22px); bottom:24px; display:flex; gap:8px; } #missions .raid-keys button { border:0; font-size:15px; font-weight:900; min-height:44px; margin:0; } #missions #raidTry { background:#fff3d8; padding-inline:14px; } .raid-keys [hidden] { display:none; }
 #missions #raidGo { background:color-mix(in srgb,var(--gc) 70%,#ffe08a); } #missions #raidGo.shut { background:#cfc3b4; padding-inline:14px; font-size:14px; }
@@ -1635,17 +1635,17 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .grade-time { display:inline-block; color:var(--gc); } .stat-line:has(.grade-time) { align-items:flex-start; } .stat-line b:has(.grade-time) { text-align:right; }
 /* The weekly event: a card of its own above the bosses. */
 #missions #raidEvent { min-height:142px; justify-content:center; gap:3px; padding:12px 14px; border:4px solid transparent; box-shadow:0 0 0 2px #2a1145,0 0 18px #a45cff99,0 5px #151420; color:#fff;
-  background:radial-gradient(circle at 80% 56%,#ffd9fb 0 15%,#c04be6 15.5% 29%,#7a2bc4 29.5% 42%,transparent 42.5%) padding-box,repeating-conic-gradient(from 4deg at 80% 56%,#ffffff14 0 9deg,transparent 9deg 18deg) padding-box,linear-gradient(115deg,#1f0d3d,#5a1f9c) padding-box,linear-gradient(120deg,#ffe58a,#c58bff 35%,#8b3fd6 60%,#ffe58a) border-box; }
+  background:radial-gradient(circle at 82% 56%,#fff3c4 0 17%,#ffc95e 17.5% 29%,#e08a35 29.5% 40%,transparent 40.5%) padding-box,repeating-conic-gradient(from 4deg at 80% 56%,#ffffff14 0 9deg,transparent 9deg 18deg) padding-box,linear-gradient(115deg,#1f0d3d,#5a1f9c) padding-box,linear-gradient(120deg,#ffe58a,#c58bff 35%,#8b3fd6 60%,#ffe58a) border-box; }
 #raidEvent[hidden] { display:none !important; }
 #missions .key-wrap:has(> #raidEvent) { display:grid; }
 #raidEvent > small { padding:1px 9px; margin-left:-3px; border-radius:99px; background:#160a2b; color:#ffe58a; font-size:12px; font-weight:800; line-height:1.5; }
-#raidEvent > b { max-width:62%; margin-top:3px; font-size:min(26px,calc(6.6 * var(--vw))); line-height:1.1; text-shadow:0 2px #160a2b; }
+#raidEvent > b { max-width:62%; margin-top:3px; font-size:min(24px,calc(6 * var(--vw))); line-height:1.1; text-shadow:0 2px #160a2b; }
 html[lang="en"] #raidEvent > b { font-size:min(22px,calc(5.6 * var(--vw))); }
 #missions #raidEvent > span:not(.game-sprite):not(.event-foot) { max-width:62%; color:#ffe7b8; font-size:14px; font-weight:800; }
 #missions #raidEvent .event-foot { display:flex; align-items:center; gap:10px; max-width:none; margin-top:5px; }
 .event-foot > em { flex:none; white-space:nowrap; padding:7px 20px 9px; border-radius:12px; background:#ffd477; box-shadow:inset 0 -4px #0002; color:#3b2822; font-size:15px; font-style:normal; font-weight:900; line-height:1.2; text-shadow:none; }
-#missions #raidEvent .raid-medals { display:flex; gap:3px; padding:3px 8px; border-radius:99px; background:#160a2bd9; } .raid-medals i { flex:none; width:26px; line-height:0; opacity:.55; filter:grayscale(1); } .raid-medals i.met { opacity:1; filter:none; }
-.route-card#raidEvent .game-sprite { --icon:min(43 * var(--vw),190px); right:-1%; bottom:-7%; transform:none; }
+#missions #raidEvent .raid-medals { display:flex; gap:3px; padding:3px 8px; border-radius:99px; background:#160a2bd9; } .raid-medals i { flex:none; width:26px; line-height:0; opacity:.55; filter:grayscale(1); } #missions #raidEvent .raid-medals .medal { max-width:none; } .raid-medals i.met { opacity:1; filter:none; }
+.route-card#raidEvent .game-sprite { --icon:min(39 * var(--vw),176px); right:-2%; bottom:-6%; transform:none; }
 #missions .expedition {
   background:radial-gradient(circle at 82% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#173939,#346766);
   border-color:#73cba9;
@@ -2289,9 +2289,7 @@ button.rank{cursor:pointer}
 /* Weekly event (events.js) */
 .veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){transition:opacity .12s}
 .veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){opacity:0}
-.event-card{--ring:#ad5228;--sun:#ffce64;position:relative;isolation:isolate;overflow:hidden;flex:none;display:grid;gap:8px;padding:12px;border:3px solid #c58bff;border-radius:18px;background:radial-gradient(circle at 80% 42%,var(--sun) 0 62px,var(--ring) 63px 104px,transparent 105px),linear-gradient(115deg,#2c1552,#6a2bb0);color:#fff;text-align:left}
-.event-card[data-boss="boss2"]{--ring:#2b727b;--sun:#b9f5e6}
-.event-card[data-boss="boss3"]{--ring:#8546ab;--sun:#f0c6ff}
+.event-card{--ring:#e08a35;--sun:#ffe29a;position:relative;isolation:isolate;overflow:hidden;flex:none;display:grid;gap:8px;padding:12px;border:3px solid #c58bff;border-radius:18px;background:radial-gradient(circle at 80% 42%,var(--sun) 0 62px,var(--ring) 63px 104px,transparent 105px),linear-gradient(115deg,#2c1552,#6a2bb0);color:#fff;text-align:left}
 .event-art{position:absolute;z-index:-1;top:36px;right:calc(20% - 66px);line-height:0}
 .event-art .game-sprite{--icon:132px}
 .event-art .advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
