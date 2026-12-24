@@ -3,8 +3,9 @@
 python3 tools/pack-codex.py <cut folder>
   art/book.webp      names of BOOK in data.js, 8 in a row, cells of 112
   art/dishes.webp    ur_01 to ur_108 in the order of UR_RECIPES, 12 in a row, cells of 88
-  art/bosses.webp    octopus, flower and titan into cells 0, 1 and 4; art/bosses-event.webp: titan_event into cell 0
-Only sheets whose pictures are all there are written. The boss sheets are read from git HEAD, or --base <commit>, so running twice does not wear them out.
+  art/bosses.webp    octopus, flower and titan into cells 0, 1 and 4; art/bosses-event.webp: titan, octopus, flower, boar and
+                     urn (each with _event) into cells 0 to 4; a boss without a picture stays as it is
+The first two are written only when all their pictures are there. The boss sheets are read from git HEAD, or --base <commit>, so running twice does not wear them out.
 """
 import io, re, subprocess, sys
 from pathlib import Path
@@ -31,7 +32,8 @@ def save(im, file, quality):
     print(file, im.size, (root / 'art' / file).stat().st_size // 1024, 'KB')
 
 def bosses(file, put, count, size, foot):
-    if not all((cut / (n + '.png')).exists() for n in put.values()): return print(file, 'left alone')
+    put = {i: n for i, n in put.items() if (cut / (n + '.png')).exists()}
+    if not put: return print(file, 'left alone')
     old = Image.open(io.BytesIO(subprocess.check_output(['git', 'show', f'{base}:art/{file}'], cwd=root))).convert('RGBA')
     out = Image.new('RGBA', (count * 400, 400)); out.paste(old, (0, 0))
     for i, name in put.items():
@@ -42,4 +44,4 @@ data = (root / 'data.js').read_text('utf-8')
 sheet('book.webp', ''.join(re.findall(r"'([^']*)'", re.search(r'const BOOK = \((.*?)\)\.split', data, re.S).group(1))).split(), 8, 112, 3)
 sheet('dishes.webp', [f'ur_{i:02}' for i in range(1, 109)], 12, 88, 2)
 bosses('bosses.webp', {0: 'octopus', 1: 'flower', 4: 'titan'}, 5, (376, 376), 390)
-bosses('bosses-event.webp', {0: 'titan_event'}, 5, (380, 380), 392)
+bosses('bosses-event.webp', {0: 'titan_event', 1: 'octopus_event', 2: 'flower_event', 3: 'boar_event', 4: 'urn_event'}, 5, (380, 380), 392)
