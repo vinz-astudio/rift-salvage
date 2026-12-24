@@ -1702,9 +1702,11 @@ html[lang="en"] #raidEvent > b { font-size:min(22px,calc(5.6 * var(--vw))); }
 .event-foot > em { flex:none; white-space:nowrap; padding:7px 20px 9px; border-radius:12px; background:#ffd477; box-shadow:inset 0 -4px #0002; color:#3b2822; font-size:15px; font-style:normal; font-weight:900; line-height:1.2; text-shadow:none; }
 #missions #raidEvent .raid-medals { display:flex; gap:3px; padding:3px 8px; border-radius:99px; background:#160a2bd9; } .raid-medals i { flex:none; width:26px; line-height:0; opacity:.55; filter:grayscale(1); } #missions #raidEvent .raid-medals .medal { max-width:none; } .raid-medals i.met { opacity:1; filter:none; }
 /* The event boss is too big for its card: the head rises over the upper edge, while the right side and the feet end at the rim. */
-#missions #raidEvent { height:164px; min-height:0; overflow:clip visible; margin-top:26px; }
-.route-card#raidEvent .game-sprite { --icon:min(66 * var(--vw),226px); --cut:calc(.16 * var(--icon)); --side:var(--cut); right:calc(-1 * var(--side)); bottom:calc(-1 * var(--cut)); clip-path:inset(0 var(--side) var(--cut) 0 round 0 0 18px 0); transform:none; }
-@media (max-width:350px) { .route-card#raidEvent .game-sprite { --side:calc(.25 * var(--icon)); } }
+/* overflow stays visible: Safari on iPhone cuts the head off with "clip visible". The sprite is a window as high as the head reaches, with the bigger picture inside, so nothing sticks out sideways. */
+#missions #raidEvent { height:164px; min-height:0; overflow:visible; margin-top:34px; }
+.route-card#raidEvent .game-sprite { --icon:min(72 * var(--vw),240px); --side:.8; right:0; bottom:0; width:calc(var(--side) * var(--icon)); height:calc(.84 * var(--icon)); overflow:hidden; border-radius:0 0 18px 0; background:none; transform:none; }
+#raidEvent .game-sprite::before { content:""; display:block; width:var(--icon); height:var(--icon); background:url('./art/bosses-event.webp') var(--pos)/500% 100% no-repeat; }
+@media (max-width:350px) { .route-card#raidEvent .game-sprite { --side:.7; } }
 #missions .expedition {
   background:radial-gradient(circle at 82% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#173939,#346766);
   border-color:#73cba9;
