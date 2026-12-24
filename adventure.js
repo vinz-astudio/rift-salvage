@@ -1139,7 +1139,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <small class="slide-grade">${GRADES.map((_, i) => `<i class="${i <= boss.grade ? 'on' : ''}"></i>`).join('')}${open ? '' : '🔒 '}${boss.gradeName}</small><b>${boss.name}</b>
         <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}</span>
         <span>🎁 ${_t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`}</span>
-        <span class="slide-cost">♥ ${boss.hp}  ⏱ ${BOSS_LIMIT / 60}:00  ⚡ −${BOSS_ENERGY}</span></article>`;
+        <span class="slide-cost">♥ ${boss.hp}  ⏱ ${BOSS_LIMIT / 60}:00  ⚡ −${BOSS_ENERGY}</span></article>`;
     }
     // Everything around the cards that goes by the grade. Leaves the cards alone, so it may run in the middle of a swipe.
     function paintGrade() {
