@@ -767,13 +767,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     4: [_t('聚变'), _t('远古')],
     5: [_t('次元'), _t('终焉')]
   };
-  function rollRandomEquip(level = 1, minTier = 1) {
+  function rollRandomEquip(level = 1, minTier = 1, maxTier = 5) {
     const bases = Object.values(EQUIP_ITEMS);
     const base = bases[Math.floor(Math.random() * bases.length)];
     const lv = Math.min(5, Math.max(1, Math.round(level || 1)));
     const minT = Math.min(5, Math.max(1, Math.round(minTier || 1)));
     const w = [0, 36 - lv * 5, 28, 16 + lv * 3, 6 + lv * 3, 2 + lv * 2];
-    for (let i = 1; i < minT; i++) w[i] = 0;
+    for (let i = 1; i <= 5; i++) if (i < minT || i > Math.max(minT, maxTier)) w[i] = 0;
     let r = Math.random() * w.reduce((s, v) => s + v, 0), tier = 1;
     while (tier < 5 && r >= w[tier]) { r -= w[tier]; tier++; }
     const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };   // multi: chance that a whole skill slot goes off

@@ -196,12 +196,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const targetCombo = boss ? 25 : Math.max(2, Math.min(25, Math.round(Math.max(1, hits) * 0.9)));
     const comboScore = Math.min(45, Math.round((Math.min(maxCombo, targetCombo) / targetCombo) * 45));
     const score = Math.max(0, Math.min(100, speedScore + comboScore - (misses || 0) * (boss ? 2 : 6)));
-    if (flawless && !misses && elapsedSec <= parSec * FAST) return { grade: 'SSS', score: 100, mult: 2.2, gearDrops: 3, minTier: Math.min(5, Math.max(4, (level || 1) + 2)), note: _t('必掉三件高阶随机词条装备') };
-    if (score >= 88) return { grade: 'SS', score, mult: 1.8, gearDrops: 2, minTier: Math.min(5, Math.max(3, (level || 1) + 1)), note: _t('必掉高阶随机词条装备') };
-    if (score >= 72) return { grade: 'S', score, mult: 1.4, gearDrops: 1, minTier: 1, note: _t('掉落随机词条装备') };
-    if (score >= 55) return { grade: 'A', score, mult: 1.0, gearDrops: 0, minTier: 0, note: _t('常规全额战利品') };
-    if (score >= 38) return { grade: 'B', score, mult: 0.75, gearDrops: 0, minTier: 0, note: _t('基础战利品') };
-    return { grade: 'C', score, mult: 0.55, gearDrops: 0, minTier: 0, note: _t('少量战利品') };
+    if (flawless && !misses && elapsedSec <= parSec * FAST) return { grade: 'SSS', score: 100, mult: 2.2, gearDrops: 3, note: _t('必掉三件高阶随机词条装备') };
+    if (score >= 88) return { grade: 'SS', score, mult: 1.8, gearDrops: 2, note: _t('必掉高阶随机词条装备') };
+    if (score >= 72) return { grade: 'S', score, mult: 1.4, gearDrops: 1, note: _t('掉落随机词条装备') };
+    if (score >= 55) return { grade: 'A', score, mult: 1.0, gearDrops: 0, note: _t('常规全额战利品') };
+    if (score >= 38) return { grade: 'B', score, mult: 0.75, gearDrops: 0, note: _t('基础战利品') };
+    return { grade: 'C', score, mult: 0.55, gearDrops: 0, note: _t('少量战利品') };
   }
 
   // Rapid taps after a won event: each step reached adds one item.
@@ -374,13 +374,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Both from simulated players: tests/adventure.cjs holds the numbers together.
   // Ring: speed, arc (less step in each phase, more accel). tide: how far the pointer swells and slackens.
   // turns: does the pointer turn round after this hit. gap: degrees to the next arc, [least, most].
-  // Loot: count items, own of them from cat, rolled up levels higher. gear: lowest tier with S, extra tiers with SS.
+  // Loot: count items, own of them from cat, in quality by loot: percent for tier I, II and so on up to the best one. gear: the two tiers of its gear, [usual, best].
+  // Neither goes by licence, rating or build: every grade has a best tier of its own that no easier grade can drop. The rating only decides how
+  // much there is, and how likely gear is of the better tier (GEAR_BEST).
   const GRADES = [
-    { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 26, own: 17, up: 1, least: 3, gear: [1, 0], xp: 1, step: 6, accel: .14 },
-    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 26, own: 17, up: 1, least: 4, gear: [2, 0], xp: 1.4, step: 6, accel: .14 },
-    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 32, own: 21, up: 2, gear: [3, 1], xp: 1.8, step: 5, accel: .15 },
-    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 38, own: 25, up: 2, gear: [4, 1], xp: 2.3, step: 5, accel: .15, mixed: true }
-  ];
+    { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
+    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
+    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 36, own: 24, loot: [0, 0, 38, 45, 17], gear: [3, 4], xp: 1.8, step: 5, accel: .15 },
+    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 40, own: 26, loot: [0, 0, 22, 48, 25, 5], gear: [4, 5], xp: 2.3, step: 5, accel: .15, mixed: true }
+  ], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
   // Hell: 30000 life at least and always more than at hard. A boss keeps its own game, and each fight lays the game of another boss, drawn by lot, on top (mixBoss).
   const BOSSES = [
     // Armour: the most life and the slowest pointer. Only a precise hit cracks a plate; without plates it is wide open.
@@ -487,8 +489,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A boss takes minutes, so its experience is that of as many ordinary fights. A lost one still pays for the damage done: half of that share,
   // in gold, experience and materials. Half is always less than the poorest win.
   const bossGold = (level, boss) => boss.gold * (level + 1), bossXp = (level, boss) => ({ explore: (60 + level * 20) * boss.xp, battle: (80 + level * 30) * boss.xp });
-  // least: easy drops like level 3 at least, normal like level 4, or a new player would do better on a cruise.
-  const bossLoot = (boss, level) => Math.max(boss.least || 1, level + boss.up);
   const BOSS_SOLACE = .5, bossSolace = (boss, share) => Math.floor(boss.count * share * BOSS_SOLACE);   // materials
   function rollRoute() {
     const total = 3 + Math.floor(Math.random() * 3), events = [];
@@ -655,8 +655,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // ---- rewards
     const pick = list => list[Math.floor(Math.random() * list.length)];
-    function roll(level, cats) {
-      const probs = D.getExploreLevelDef(level).probs;
+    // from: an exploration level, or the percent for each tier.
+    function roll(from, cats) {
+      const probs = Array.isArray(from) ? from : D.getExploreLevelDef(from).probs;
       let r = Math.random() * 100, tier = 0;
       while (tier < probs.length - 1 && r >= probs[tier]) r -= probs[tier++];
       const all = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier), fit = all.filter(id => cats.includes(D.ITEMS[id].cat));
@@ -793,7 +794,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.par : tInfo.par, flawless: !b.broken });
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
-          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? bossLoot(boss, level) : level, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
+          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season'])));
           const gold = foe.gold ? Math.round((boss ? bossGold(level, boss) : foe.gold * level) * rating.mult) : 0;
           const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
           const baseBxp = boss ? bossXp(level, boss).battle : fightXp(level).battle;
@@ -804,8 +805,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           let gearDropHtml = '';
           if (boss && D.rollRandomEquip) {
             if (rating.gearDrops > 0) {
-              const minTier = rating.gearDrops > 1 ? Math.min(5, rating.minTier + boss.gear[1]) : boss.gear[0];
-              const drops = Array.from({ length: rating.gearDrops }, () => D.rollRandomEquip(level + boss.up, minTier)).sort((p, q) => q.tier - p.tier);
+              const drops = Array.from({ length: rating.gearDrops }, () => { const tier = boss.gear[Math.random() < GEAR_BEST[rating.grade] ? 1 : 0]; return D.rollRandomEquip(1, tier, tier); }).sort((p, q) => q.tier - p.tier);
               if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
               for (const eq of drops) trip.equipBag.push(eq);
               const packed = trimGear();
@@ -816,7 +816,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                 return `<div class="gear-drop-box" style="--gc:${tCol}"><b>${eq.ico} ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
               }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
             } else {
-              gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉落装备，SS 必掉两件高阶装备，SSS 必掉三件')}</small></div>`;
+              gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉 1 件装备，SS 掉 2 件，SSS 掉 3 件最高品质的')}</small></div>`;
             }
           }
           trip.gold += gold; api.xp(Math.max(2, Math.round((boss ? bossXp(level, boss) : fightXp(level)).explore * rating.mult)));
@@ -849,7 +849,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const share = Math.max(0, 1 - b.hp / b.max), part = share * BOSS_SOLACE, pays = bossXp(level, boss);
           const gold = Math.round(bossGold(level, boss) * part), count = bossSolace(boss, share), own = Math.round(count * boss.own / boss.count), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
           trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
-          const found = count ? take(Array.from({ length: count }, (_, i) => roll(bossLoot(boss, level), i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season']))) : '';
+          const found = count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : ['meat', 'sea', 'plant', 'season']))) : '';
           storeAll();
           solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + _t('战利品已存入仓库') : '');
         }
@@ -1130,6 +1130,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const base = pickedBoss(), n = adv().raidGrade;
       return base.grades[Number.isInteger(n) && GRADES[n] ? n : [3, 2, 1, 0].find(g => bossOpen(base, g))];
     }
+    const tierSpan = (low, high) => D.TIERS[low].tag + '\u2060–\u2060' + D.TIERS[high].tag;
     let raidShown = '';
     // The boss of the weekly event wears a tag, and its card has the key to the event (social.js opens it).
     function eventLine() {
@@ -1152,7 +1153,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('raid').classList.toggle('locked', !open);
       $('raidArt').innerHTML = api.icon(boss.icon);
       $('raidName').textContent = boss.name; $('raidNote').innerHTML = `<em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}`;
-      $('raidLoot').textContent = '🎁 ' + _t`${boss.kind}为主 · ${D.TIERS[boss.gear[0]].name}起的装备`;
+      $('raidLoot').textContent = '🎁 ' + _t`${boss.kind}为主 · 素材 ${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)} · 装备 ${tierSpan(...boss.gear)}`;
       $('raidCost').textContent = '♥ ' + boss.hp + '   ⏱ ' + BOSS_LIMIT / 60 + ':00   ⚡ −' + BOSS_ENERGY;
       $('raidTry').hidden = !open;
       $('raidGo').textContent = open ? _t('挑战') : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
@@ -1675,5 +1676,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, bossLoot, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

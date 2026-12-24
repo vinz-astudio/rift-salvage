@@ -333,6 +333,9 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
     b.venom = 99; let s = 0; while (b.lives > 0) { A.venomTick(b, .1); s += .1; } assert(Math.abs(s - 3 * A.VENOM.heart) < .5, 'one heart after another'); b.lives = 3; b.venom = 0; b.parry = 1; A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, 0, 'a parry stops the poison');
     for (let i = 0; i < 9; i++) A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, A.VENOM.most); }
 }
+// Drops climb with the grade: each has a best tier no easier one reaches, for materials and gear alike, whatever the licence, and the shares add up.
+A.GRADES.forEach((g, i) => { assert.equal(g.loot.reduce((n, p) => n + p, 0), 100); assert.equal(g.loot.length - 1, i + 2); assert.deepEqual(Array.from(g.gear), [i + 1, i + 2]); });
+for (const g of A.GRADES) for (const t of g.gear) for (let i = 0; i < 200; i++) assert.equal(x.g.D.rollRandomEquip(5, t, t).tier, t);
 // Hell: two games on one ring, every pair of them.
 for (const base of A.BOSSES) for (const guest of A.BOSSES) if (guest !== base) {
   const foe = A.mixBoss(base.grades[3], guest), name = base.play + ' + ' + guest.play, has = g => A.plays(foe, g), start = () => { const b = A.battle(9000, [], {}, {}); b.rng = () => .99; b.guard = 5; b.plates = foe.plates; return b; };
@@ -355,13 +358,13 @@ for (const b of A.BOSSES) for (const g of b.grades) assert(!g.also, 'a second ga
   // A win against a boss also keeps up with ordinary fights by the clock, counted at its par time.
   const V = D0.getItemBasePrice, IDS = Object.keys(D0.ITEMS).filter(id => !id.endsWith('__up')), avg = a => a.reduce((n, v) => n + v, 0) / a.length;
   const tierWorth = (t, cats) => { const all = IDS.filter(id => D0.ITEMS[id].tier === t), fit = all.filter(id => cats.includes(D0.ITEMS[id].cat)); return avg((fit.length ? fit : all).map(V)); };   // as roll() picks
-  const worth = (l, cats) => D0.getExploreLevelDef(Math.min(5, l)).probs.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), FOOD = ['meat', 'sea', 'plant', 'season'];
+  const worth = (l, cats) => D0.getExploreLevelDef(Math.min(5, l)).probs.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), lootWorth = (b, cats) => b.loot.reduce((n, p, t) => n + p / 100 * tierWorth(t, cats), 0), FOOD = ['meat', 'sea', 'plant', 'season'];
   for (const l of lv) {
     const fight = A.FIGHT_LOOT * worth(l, FOOD), wire = V('scrap_wire'), J0 = D0.JOBS;
     const find = [(wire + worth(l, ['plant'])) / J0.gather.cost, (wire + worth(l, ['junk', 'season'])) / J0.search.cost, 2 * worth(l, ['sea']) / J0.fish.cost, 3 * worth(l, ['junk', 'season', 'plant', 'meat']) / J0.pickLock.cost];
     for (const f of find) assert(fight / A.RULES.cost.fight > f, 'a fight pays more than a find, level ' + l);
     for (const base of A.BOSSES) { let last = fight; for (const b of base.grades) {
-      const won = A.bossGold(l, b) + b.own * worth(l + b.up, [b.cat]) + (b.count - b.own) * worth(l + b.up, FOOD);
+      const won = A.bossGold(l, b) + b.own * lootWorth(b, [b.cat]) + (b.count - b.own) * lootWorth(b, FOOD);
       assert(won > last, b.name + ' level ' + l); last = won;
       assert(won / b.par > .7 * fight / (D0.ENCOUNTERS[l - 1].par + 6), b.name + ' by the clock, level ' + l);
       assert(A.bossGold(l, b) * A.BOSS_SOLACE < won / 2, 'losing never pays like winning');
@@ -438,8 +441,8 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(gradeOf({}), 'SSS'); assert.equal(gradeOf({ flawless: false }), 'SS'); assert.equal(gradeOf({ misses: 1 }), 'SS'); assert.notEqual(gradeOf({ elapsedSec: 80 }), 'SSS'); assert.equal(y.A.rateBattle(best).gearDrops, 3);
   const ring = () => y.A.battle(1e6, []), run1 = (...l) => { const b = ring(); for (const p of l) b.press(...p); return b.broken; }, L = [true, true, false, 'left'], R = [true, true, true, 'right'];
   assert.equal(run1(L, R, L, [true, true, true, 'purple']), false); assert.equal(run1(L, [true, true, true, 'left']), true, 'wrong side after a left combo'); assert.equal(run1(R, [true, true, false, 'right']), true); assert.equal(run1([false, false, false, 'left']), true);
-  assert.equal(rSS.grade, 'SS'); assert.equal(rSS.gearDrops, 2); assert(rSS.minTier >= 3); assert.equal(rSS.mult, 1.8);
-  assert.equal(rS.grade, 'S'); assert.equal(rS.gearDrops, 1); assert.equal(rS.minTier, 1);
+  assert.equal(rSS.grade, 'SS'); assert.equal(rSS.gearDrops, 2); assert.equal(rSS.mult, 1.8);
+  assert.equal(rS.grade, 'S'); assert.equal(rS.gearDrops, 1);
   assert.equal(rA.grade, 'A'); assert.equal(rA.gearDrops, 0);
   assert.equal(rC.grade, 'C'); assert.equal(rC.gearDrops, 0);
   const rolledEq = y.g.D.rollRandomEquip(1, 3);
@@ -548,7 +551,8 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
     const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = n - (vault[id] || 0); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
     assert(got.all >= Math.round(boss.count * .55) && got.own >= Math.min(boss.own, got.all), JSON.stringify(got));
-    for (const eq of a.equipBag) assert(eq.tier >= boss.gear[0]);
+    for (const eq of a.equipBag) assert(boss.gear.includes(eq.tier));
+    for (const id of Object.keys(s.vault)) if (s.vault[id] > (vault[id] || 0)) assert(boss.loot[y.g.D.ITEMS[id].tier] > 0, id);
     y.get('advKey0').onclick();
   }
   // Wins from before the grades: the three old bosses were as strong as easy, normal and hard are now.
