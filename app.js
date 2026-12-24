@@ -6378,7 +6378,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('expTop')) $('expTop').textContent = `Lv.${state.exploreLv}`;
     if ($('arLvBadge')) {
       const lvDef = D.getExploreLevelDef(state.exploreLv);
-      $('arLvBadge').textContent = _t`🔭 常规 Lv.${lvDef.lv} · 菜谱 ${(lvDef.urRate * 100).toFixed(1)}%`;
+      $('arLvBadge').textContent = _t`菜谱 ${(lvDef.urRate * 100).toFixed(1)}%`;
     }
   }
 
