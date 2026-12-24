@@ -193,7 +193,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!pay || !countOrder('paid', who.uid, at)) continue;
         G.state.gold += pay;
         H.addFan(G.state, codeOf(who.uid));
-        addMail('player', 'record', _t`💰 ${who.name} 点了「${dish}」`, _t`支付 ${pay} 金币，已入账。`, { at });
+        addMail('player', 'record', _t`🍽️ ${who.name} 点了「${dish}」`, _t`支付 ${pay} 金币，已入账。`, { at });
       } else if (m.type === 'review') {
         addMail('player', 'review', _t`📝 ${who.name} 评价了「${dish}」`, clip(m.text, R.reviewMax), { at });
       } else if (m.type === 'friend_req') {
@@ -333,7 +333,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!visiting) { bar.hidden = true; return; }
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
-    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">🏪 ${raw(v.name)} 的餐厅 <small>⭐ ${v.rep} · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
+    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">🏪 ${raw(v.name)} 的餐厅 <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
         ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
@@ -576,7 +576,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="friend-keys"><button class="pill-btn ok" data-fyes="${esc(r.uid)}">同意</button><button class="pill-btn" data-fno="${esc(r.uid)}">拒绝</button></div></div>`).join('') : ''}
       <div class="social-sub">我的好友（${s.friends.length}）</div>
       ${s.friends.length ? s.friends.map(f => _t`
-        <div class="friend-card">${H.face(f.look, H.readBadge(f.badge).frame, 46)}<div class="friend-who"><b>${raw(f.name)}</b><small>ID ${esc(f.code)}${f.rep !== undefined ? ` · ⭐ ${f.rep}` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26)}</div>
+        <div class="friend-card">${H.face(f.look, H.readBadge(f.badge).frame, 46)}<div class="friend-who"><b>${raw(f.name)}</b><small>ID ${esc(f.code)}${f.rep !== undefined ? ` · <span class="nowrap"><i class="coin rep"></i>${f.rep}</span>` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26)}</div>
           <div class="friend-keys"><button class="pill-btn ok" data-fgo="${esc(f.uid)}">拜访餐厅</button><button class="pill-btn danger" data-fdel="${esc(f.uid)}">删除</button></div></div>`).join('')
         : _t('<div class="social-empty">还没有好友。输入 ID 申请，或在逛街时向店主申请。</div>')}
       ${s.sent.length ? _t`<div class="social-note">已送出 ${s.sent.length} 个申请，等待对方同意。</div>` : ''}`;

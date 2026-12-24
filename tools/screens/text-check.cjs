@@ -52,6 +52,7 @@ async function part(browser, size, name, run) {
   try {
     if (name === 'cover') await look('cover');
     await tap('#btnEnterGame', 1200); await js(() => document.getElementById('closeBossLook')?.click());
+    if (name !== 'guide') await js(() => { RIFT_GAME.state.guide.done = true; document.getElementById('guideModal').classList.remove('open'); });   // the quest card would cover every screen
     await js(() => {
       // Countdowns are off, except inside __open.
       Object.assign(RIFT_DATA.RING, { ready: 0, rush: 0 }); window.__open = f => { RIFT_DATA.RING.ready = 3000; RIFT_DATA.RING.rush = 800; f(); RIFT_DATA.RING.ready = RIFT_DATA.RING.rush = 0; };
@@ -83,7 +84,7 @@ const PARTS = {
     await js(() => __UI.toast(document.documentElement.lang.startsWith('en') ? 'Salvage done. The vault got scrap wire x12, broken glass x9 and rusted plate x4' : '拆解完成，仓库获得 废铜线 ×12、碎玻璃 ×9、锈铁盘 ×4、机油蛤 ×3')); await wait(100); await look('toast');
     await js(() => { __UI.live(); __RIFT_TEST__.traderNow(); const r = Math.random; Math.random = () => 0; try { __RIFT_TEST__.stepRestaurantTick(); } finally { Math.random = r; } }); await wait(500); await look('trader-call');
     await tap('#traderYes', 500); await scan('merchant-buy', '#merchantBody'); await tap('[data-mtab=sell]'); await scan('merchant-sell', '#merchantBody'); await tap('#closeMerchant');
-    await js(() => { document.getElementById('awayText').innerHTML = document.documentElement.lang.startsWith('en') ? '<b>You were away for 23 h 59 min</b><p>Served 12345 guests</p><p>🪙+12345678 · Fame −1234</p>' : '<b>你离开了 23 小时 59 分</b><p>接待 12345 位客人</p><p>🪙+12345678 · 名声 −1234</p>'; document.getElementById('awayCard').hidden = false; }); await look('away'); await tap('#awayClose');
+    await js(() => { document.getElementById('awayText').innerHTML = document.documentElement.lang.startsWith('en') ? '<b>You were away for 23 h 59 min</b><p>Served 12345 guests</p><p><i class="coin"></i>+12345678 · Fame −1234</p>' : '<b>你离开了 23 小时 59 分</b><p>接待 12345 位客人</p><p><i class="coin"></i>+12345678 · 名声 −1234</p>'; document.getElementById('awayCard').hidden = false; }); await look('away'); await tap('#awayClose');
     await tap('#btnMail'); await scan('mail', '#socialBody');
     for (const t of await js(() => [...document.querySelectorAll('[data-mtab2]')].map(b => b.dataset.mtab2))) { await tap(`[data-mtab2=${t}]`); await scan('mail-' + t, '#socialBody'); }
     await tap('#closeSocial'); await tap('#btnFriends'); await scan('friends', '#socialBody'); for (const t of ['Card', 'Marks', 'Board']) { await tap('#meTab' + t); await look('closed-' + t); } await tap('#closeSocial');

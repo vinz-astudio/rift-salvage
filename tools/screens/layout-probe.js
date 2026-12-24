@@ -3,6 +3,20 @@
 // ring: words in the middle of a battle ring that leave its cream plate. small: text under 10 px.
 (() => {
   const W = innerWidth, H = innerHeight, han = new Set(), out = new Set(), edge = new Set(), overlap = new Set();
+  const missions = document.getElementById('missions');
+  if (missions?.clientWidth) {
+    if (missions.scrollWidth > missions.clientWidth || missions.getBoundingClientRect().right > W + 1)
+      out.add('Adventure exceeds the screen width');
+    for (const el of [missions, ...missions.querySelectorAll('*')]) {
+      if (el.id !== 'raidSlides' && el.clientWidth && el.scrollWidth > el.clientWidth &&
+          /^(auto|scroll)$/.test(getComputedStyle(el).overflowX))
+        out.add('Unexpected horizontal scroll in adventure: ' + (el.id || el.className));
+    }
+    const slides = document.getElementById('raidSlides');
+    if (slides?.clientWidth && slides.children.length > 1 &&
+        (slides.scrollWidth <= slides.clientWidth || !/^(auto|scroll)$/.test(getComputedStyle(slides).overflowX)))
+      out.add('Boss difficulty cannot scroll');
+  }
   // Layers that let taps through (the whole ring is one) are invisible to elementsFromPoint, so all take taps while measuring.
   const tapAll = document.head.appendChild(document.createElement('style')); tapAll.textContent = '*{pointer-events:auto!important}';
   const ring = new Set(), small = new Set();

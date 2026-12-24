@@ -28,12 +28,12 @@ async function line(running, answer) {
 const online = v => html.replaceAll(`?v=${now}`, `?v=${v}`);
 (async () => {
   const same = await line(now, html);
-  assert(same.text.includes(`v${now} · 已是最新版`) && !same.text.includes('<button'));
+  assert.equal(same.text, `<span>v${now}</span>`);
   assert(same.asked[0].includes('?newest') && same.asked[1] === 'no-store' && sw.includes("searchParams.has('newest')"), 'the answer never comes from a cache');
   const old = await line('13.9', online('13.10'));
   assert(old.text.includes('v13.9 · 有新版 v13.10'), '13.10 is newer than 13.9');
   assert.deepEqual(old.press(), [1, 1], 'updating saves first, then loads the page again');
-  assert((await line('13.10', online('13.9'))).text.includes('已是最新版'), 'an older page still on its way out is no update');
+  assert.equal((await line('13.10', online('13.9'))).text, '<span>v13.10</span>', 'an older page still on its way out is no update');
   assert((await line(now, null)).text.includes('data-version="ask"'), 'offline: never says it is the newest');
   console.log('Version passed');
 })();

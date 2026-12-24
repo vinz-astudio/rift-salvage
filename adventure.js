@@ -1109,7 +1109,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       show({ icon: job ? job.icon : api.icon(enemy.icon),
         title: (r.index + 1) + ' / ' + r.events.length + ' · ' + (job ? job.name : enemy.name),
         text: (job ? _t`按中 ${job.hits} 次 · 完成后连点抢收` : _t('遭遇战 · 左右都能打，同侧有加成')) +
-          '<br>' + 'Lv.' + level + ' · ' + hardness(ring) + '　⚡ −' + (job ? job.cost : RULES.cost.fight),
+          '<br>' + 'Lv.' + level + ' · ' + hardness(ring) + '　<i class="coin energy"></i>−' + (job ? job.cost : RULES.cost.fight),
         keys: [[job ? job.action : _t('迎战'), play], [_t('收队'), retire]] });
     }
     const bossOpen = (boss, grade = 0) => !grade || bossBeaten(api.state().bestTimes, boss.key, grade - 1);
@@ -1149,7 +1149,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('raidEasier').hidden = !boss.grade; $('raidHarder').hidden = boss.grade === GRADES.length - 1;
       $('raidTry').hidden = !open;
       $('raidGo').classList.toggle('shut', !open);
-      $('raidGo').innerHTML = open ? _t('挑战') + `<em>⚡${BOSS_ENERGY}</em>` : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
+      $('raidGo').innerHTML = open ? _t('挑战') + `<em><i class="coin energy"></i>${BOSS_ENERGY}</em>` : _t`先打赢${GRADES[boss.grade - 1].name}难度`;
     }
     // Brings the picked card to the middle at once: after a new boss, a page that was hidden or a turned screen.
     function alignSlides() {
@@ -1198,7 +1198,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function missionInfo(clockOnly = false) {
       const a = adv(), sta = Math.floor(stamina());
-      const info = $('advInfo'), summary = _t('体力 ') + sta + '/100 · ' + _t('收获 ') + lootCount() + (a.gold ? ' + 🪙' + a.gold : '');
+      const info = $('advInfo'), summary = _t('体力 ') + sta + '/100 · ' + _t('收获 ') + lootCount() + (a.gold ? _t(' · 金币 +') + a.gold : '');
       if (info.textContent !== summary) info.textContent = summary;
       $('btnGoHome').hidden = true;
       if (clockOnly) return;
@@ -1546,7 +1546,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const rolledOwned = rolledBag().filter(it => !wornIds.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
       const owned = [...rolledOwned.map(it => [it.uid, it, 1]), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => [id, D.EQUIP_ITEMS[id], gearBag()[id]])];
       const face = it => `<span class="gear-face" style="--gc:${tierColor(it)}">${gearPic(it)}${D.rarity(it.tier)}</span>`;
-      const mats = cost => Object.entries(cost.items).map(([id, n]) => { const have = s.vault[id] || 0; return `<span class="${have < n ? 'short' : ''}">${api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id]?.ico || ''} ${D.ITEMS[id]?.name || id} ${D.money(have)}/${n}</span>`; }).join('') + `<span class="${s.gold < cost.gold ? 'short' : ''}">🪙 ${D.money(cost.gold)}</span>`;
+      const mats = cost => Object.entries(cost.items).map(([id, n]) => { const have = s.vault[id] || 0; return `<span class="${have < n ? 'short' : ''}">${api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id]?.ico || ''} ${D.ITEMS[id]?.name || id} ${D.money(have)}/${n}</span>`; }).join('') + `<span class="${s.gold < cost.gold ? 'short' : ''}"><i class="coin"></i>${D.money(cost.gold)}</span>`;
       if (page === 'gear') {
         const order = ['head', 'body', 'legs', 'handR', 'handL', 'gloves', 'boots', 'acc1', 'acc2', 'pet'];
         const tile = id => { const sl = placeOf(id), it = findEquipDef(a.equip[id]), ghost = Object.values(D.EQUIP_ITEMS).find(x => x.slot === id);
