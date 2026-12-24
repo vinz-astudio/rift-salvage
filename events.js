@@ -157,7 +157,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- The page. ctx comes from social.js; list draws the lines (boards.js).
   function create({ G, user, friends, api, boards, mail, open, close }) {
     const FRESH = 300000, el = id => document.getElementById(id), num = n => Math.floor(n).toLocaleString('en-US');
-    let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, slot = -1, back = 0;
+    let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, slot = -1, part = 'id', popped = false, back = 0;
     const now = () => eventOf(record(G.state).week);
     async function send() {
       const st = G.state, e = record(st);
@@ -210,25 +210,34 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (boards.hidden() || !e.best) return B().order(rest, 'score');
       return B().order([...rest, { ...boards.me(), score: e.best, at: { score: old?.score === e.best ? old.at.score : 0 } }], 'score');
     }
-    // One slot of the kit: first the trigger, then the skill. What another slot has is swapped.
+    // The kit: four slots as tabs on top, under them the open slot as "trigger, then skill". A tap on either half shows the list it is picked from.
+    // What another slot has is swapped with it.
     function drawPick(ev) {
-      const st = G.state, kit = kitOf(st, ev), mine = kit[slot], power = 1 + A.TREE_RULES.rankStep * (RUN.rank - 1), used = key => new Set(kit.filter((_, i) => i !== slot).map(k => k[key]));
-      const ons = used('on'), ids = used('id'), might = RUN.attack / A.ATTACK.base;
-      const when = Object.entries(A.TRIGGERS).map(([id, t]) => `<button data-eon="${id}" aria-pressed="${id === mine.on}">${t.name}${ons.has(id) ? ` <i>${_t('互换')}</i>` : ''}</button>`).join('');
-      const list = Object.entries(A.SKILLS).sort(([a], [b]) => useless(ev, a) - useless(ev, b)).map(([id, k]) => {
+      const st = G.state, kit = kitOf(st, ev), mine = kit[slot], SK = A.SKILLS, TR = A.TRIGGERS, power = 1 + A.TREE_RULES.rankStep * (RUN.rank - 1), might = RUN.attack / A.ATTACK.base;
+      const pic = (id, sign) => `<span class="event-pic">${D.kitPic(id) || sign}</span>`, times = t => '×' + t.power;
+      const swap = (key, id) => { const i = kit.findIndex(k => k[key] === id); return i < 0 || i === slot ? '' : `<em>${_t`和第 ${i + 1} 格互换`}</em>`; };
+      const tab = (k, i) => `<button class="kit-tab ${useless(ev, k.id) ? 'dead' : ''}" data-eslot="${i}" aria-pressed="${i === slot}" aria-label="${_t`第 ${i + 1} 格`} · ${TR[k.on].name} · ${SK[k.id].name}"><i>${i + 1}</i>${pic(k.id, SK[k.id].ico)}<small>${TR[k.on].tag}</small></button>`;
+      const half = (key, art, top, name, note) => `<button class="kit-half" data-epart="${key}" aria-pressed="${part === key}">${art}<span><small>${top}</small><b>${name}</b>${note}</span></button>`;
+      el('socialTitle').textContent = _t('⚔️ 出战技能');
+      el('socialTabs').innerHTML = `<div class="kit-top"><div class="kit-tabs">${kit.map(tab).join('')}</div>
+        <div class="kit-now ${popped ? 'pop' : ''}" style="--at:${slot}">${half('on', pic('t_' + mine.on, '⏱️'), _t('触发条件'), TR[mine.on].name, '')}<i class="kit-arrow" aria-hidden="true"></i>${half('id', pic(mine.id, SK[mine.id].ico), _t('发动技能'), SK[mine.id].name, useless(ev, mine.id) ? `<small class="bad">${_t('本周无效')}</small>` : '')}</div></div>`;
+      popped = false;
+      const when = () => `<div class="event-when">${Object.entries(TR).map(([id, t]) => `<button data-eon="${id}" aria-pressed="${id === mine.on}">${pic('t_' + id, '⏱️')}<span><b>${t.name}</b><small>${_t`技能威力 ${times(t)}`}</small>${swap('on', id)}</span></button>`).join('')}</div>`;
+      const skills = () => `<div class="event-skills">${Object.entries(SK).sort(([a], [b]) => useless(ev, a) - useless(ev, b)).map(([id, k]) => {
         const dead = useless(ev, id), taste = typeof k.el === 'string' ? A.ELEMENTS[k.el] : null;
-        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}"><span class="event-pic">${D.kitPic(id) || k.ico}</span><span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * A.TRIGGERS[mine.on].power, might)}</small></span>${ids.has(id) ? `<em>${_t('互换')}</em>` : ''}</button>`;
-      }).join('');
-      el('socialBody').innerHTML = `<button class="pill-btn event-back" id="eventBack">‹ ${_t('返回活动')}</button><div class="social-sub event-sub"><span>${_t`第 ${slot + 1} 格 · 什么时候发动`}</span></div><div class="event-when">${when}</div>
-        <div class="social-sub event-sub"><span>${_t`第 ${slot + 1} 格 · 发动什么技能`}</span></div><div class="event-skills">${list}</div>`;
-      el('eventBack').onclick = () => { slot = -1; G.cue('tap'); draw(); el('socialBody').scrollTop = back; };
-      const tap = (sel, key, attr) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => { put(st, ev, slot, key, b.dataset[attr]); G.cue('tap'); G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; }; });
-      tap('[data-eon]', 'on', 'eon'); tap('[data-eskill]', 'id', 'eskill');
+        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}">${pic(id, k.ico)}<span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * TR[mine.on].power, might)}</small>${swap('id', id)}</span></button>`;
+      }).join('')}</div>`;
+      el('socialBody').innerHTML = part === 'on' ? when() : skills();
+      const all = (sel, f) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => { G.cue('tap'); f(b.dataset); }; }), top = () => { draw(); el('socialBody').scrollTop = 0; };
+      all('#socialTabs [data-eslot]', d => { slot = +d.eslot; top(); }); all('[data-epart]', d => { part = d.epart; top(); });
+      const pick = (key, id) => { popped = mine[key] !== id; put(st, ev, slot, key, id); G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; };
+      all('[data-eon]', d => pick('on', d.eon)); all('[data-eskill]', d => pick('id', d.eskill));
     }
     function draw() {
       if (el('socialTabs').dataset?.page !== 'event') return;
       const st = G.state, ev = now(), SK = A.SKILLS, { TRIGGERS } = A;
       if (slot >= 0) return drawPick(ev);
+      el('socialTitle').textContent = _t('🌀 本周活动'); el('socialTabs').innerHTML = '';
       const e = record(st), n = left(st), wait = waiting(st), third = thirdOf(st, ev), kit = kitOf(st, ev);
       // The poster: the boss, what it is about, and the keys to fight it.
       const keys = `<div class="event-keys"><div><button id="eventGo" ${n ? '' : 'disabled'}><b>${_t('挑战')}</b><small>${n ? _t`今天还有 ${n} 次` : _t('今天的次数用完了')}</small></button></div><div><button id="eventTry"><b>${_t('练习')}</b><small>${_t('不限次数')}</small></button></div></div>`;
@@ -262,7 +271,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const keep = () => { G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; };
       el('eventAdvice').onclick = () => { H.of(st).kit = advise(ev); G.cue('tap'); keep(); };
       document.querySelectorAll('[data-ering]').forEach(b => { b.onclick = () => { H.of(st).ring = b.dataset.ering; G.cue('tap'); keep(); }; });
-      document.querySelectorAll('[data-eslot]').forEach(b => { b.onclick = () => { back = el('socialBody').scrollTop; slot = +b.dataset.eslot; G.cue('tap'); draw(); el('socialBody').scrollTop = 0; }; });
+      document.querySelectorAll('[data-eslot]').forEach(b => { b.onclick = () => { back = el('socialBody').scrollTop; slot = +b.dataset.eslot; part = 'id'; G.cue('tap'); draw(); el('socialBody').scrollTop = 0; }; });
       document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { const got = hand(); G.cue('loot'); G.toast(_t`🏅 获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」` + (got ? _t('，素材已放进仓库') : '')); if (got) last = _t`获得素材：${got}`; boards.paint(); keep(); } }; });
       document.querySelectorAll('[data-eall]').forEach(b => { b.onclick = () => { all = !!b.dataset.eall; failed = false; G.cue('tap'); draw(); load(); }; });
       boards.bind();
@@ -283,8 +292,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       close();
     }
     return {
-      open() { slot = -1; tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
-      rest() { record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, draw, set all(v) { all = v; } }
+      leave() { slot = -1; },
+      // The close key in the kit goes back to the page of the event, not out of it.
+      back() { if (slot < 0) return false; slot = -1; G.cue('tap'); draw(); el('socialBody').scrollTop = back; return true; }, open() { tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
+      rest() { record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, draw, set all(v) { all = v; }, get slot() { return slot; }, set slot(v) { slot = v; } }
     };
   }
 

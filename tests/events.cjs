@@ -55,6 +55,11 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   // Open to everybody from the first day; only the permanent boards wait for the last floor.
   assert(!H.isOpen(s) && s.floor < G.D.FLOORS.length - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('eventGo') && page().includes('data-eslot') && !page().includes('再扩建') && !page().includes('data-eclaim'), 'a new player can enter');
 
+  // The kit has its four slots on top. The close key goes back to the event first and leaves only from there.
+  RIFT_SOCIAL._test.openView('event'); T.slot = 2; T.draw(); assert.equal([...get('socialTabs').innerHTML.matchAll(/class="kit-tab/g)].filter(m => m).length - 1, 4); assert(page().includes('data-eskill') && !page().includes('data-eon') && !page().includes('eventGo'));
+  get('closeSocial').onclick(); assert.equal(T.slot, -1); assert(page().includes('eventGo')); assert.equal(get('socialTabs').innerHTML, ''); assert.equal(get('socialTabs').dataset.page, 'event');
+  T.slot = 1; RIFT_SOCIAL._test.openView('event'); assert(page().includes('eventGo'), 'opened again, it starts at the event');
+
   // Three tries a day, counted from the start. Practice is free and never counts.
   const need = E.eventOf(E.FIRST).goals.map(g => g.need), run = damage => fight.done({ damage, seconds: 71.4, rings: 3 });
   get('socialTabs').dataset.page = 'event'; T.play(false); run(99999); assert.equal(E.record(s).best, 0); assert.equal(E.left(s), 3);

@@ -490,6 +490,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let view = null, mailTab = 'official', reviewing = null;
   function openView(name) {
     if (name !== 'menu') reviewing = null;
+    events.leave();
     view = name;
     $('socialModal').classList.add('open');
     G.cue('tap');
@@ -679,8 +680,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnRankBoss').onclick = () => openRanks('boss');
   $('btnRankCodex').onclick = () => openRanks('codex');
   $('raidEvent').onclick = () => openView('event');
-  $('closeSocial').onclick = closeModal;
-  $('socialModal').onclick = e => { if (e.target === $('socialModal')) closeModal(); };
+  const stepBack = () => { if (view !== 'event' || !events.back()) closeModal(); };
+  $('closeSocial').onclick = stepBack;
+  $('socialModal').onclick = e => { if (e.target === $('socialModal')) stepBack(); };
 
   let wasIn = false;
   window.addEventListener('rift-cloud-change', () => {
