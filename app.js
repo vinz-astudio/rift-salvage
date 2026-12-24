@@ -8009,6 +8009,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         hasFullStaff: hasFullStaff(),
         job: bossJob(), get station() { return workStation(this.job); },
         tasks: staffTasks(),
+        talk: () => ({ title: D.getRepTitle(state.rep), rep: state.rep, shut: !!state.shut, dishes: getActiveMenuDishes().map(d => ({ name: d.name.replace(_t('【UR】'), ''), price: priceOf(d) })) }),   // what people on the street may mention
         trader: dinerTrader && { uid: dinerTrader.uid, ico: dinerTrader.type.ico },
         bossDirty: Object.entries(state.cleaners || {}).find(([, u]) => u === BOSS)?.[0],
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
