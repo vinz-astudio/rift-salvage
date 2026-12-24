@@ -3571,6 +3571,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
 
   // ---- Kitchen tools ----
+  function filterCards(pane, selector, groups) {
+    const cards = [...pane.querySelectorAll(selector)];
+    if (!cards.length) return;
+    const bar = document.createElement('div');
+    bar.className = 'work-filters';
+    const choices = [['', _t('全部')], ...groups];
+    const accepts = (card, key) => !key || card.classList.contains(key);
+    const apply = key => {
+      pane.dataset.workFilter = key;
+      for (const card of cards) card.hidden = !accepts(card, key);
+      bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === key)));
+    };
+    for (const [key, label] of choices) {
+      const button = document.createElement('button');
+      button.dataset.group = key;
+      const count = cards.filter(c => accepts(c, key)).length;
+      button.textContent = label + ' ' + count;
+      button.disabled = !count;
+      button.onclick = () => apply(key);
+      bar.appendChild(button);
+    }
+    cards[0].before(bar);
+    apply(cards.some(c => accepts(c, pane.dataset.workFilter)) ? pane.dataset.workFilter || '' : '');
+  }
+
   function renderTools() {
     const ul = $('utensilList'); ul.innerHTML = '';
     D.UTENSILS.forEach(u => {
@@ -3585,7 +3610,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }).join(' · ');
       const goldTxt = u.goldCost ? ` <span style="color:${hasGold?'#ffe2ad':'#ff9da8'}">${COIN}${D.money(u.goldCost)}</span>` : '';
       const row = document.createElement('div');
-      row.className = `card-row ${owned ? 'done' : ''}`;
+      row.className = `card-row ${owned ? 'done' : can ? 'ready' : 'waiting'}`;
       row.innerHTML = `
         <div class="rec-ico">${u.ico}</div>
         <div class="rec-info">
@@ -3608,6 +3633,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       ul.appendChild(row);
     });
+    filterCards(ul, '.card-row', [['ready', _t('可打造')], ['done', _t('已拥有')]]);
   }
 
   // ---- Wall shop: looks are owned once, decorations are hung in layout mode ----
@@ -4970,8 +4996,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="stat-bar-item">忠诚 ${emp.loyalty}/100<div class="stat-bar-track"><div class="stat-bar-fill" style="width:${emp.loyalty}%;background:#72cf82;"></div></div></div>
           </div>
           <div class="shift-toggles">
-            <button class="pill-btn ${emp.shiftMorning ? 'on' : ''}" data-s-morn="${idx}">☀️ 早班</button>
-            <button class="pill-btn ${emp.shiftEvening ? 'on' : ''}" data-s-eve="${idx}">🌙 晚班</button>
+            <button class="pill-btn ${emp.shiftMorning ? 'on' : ''}" aria-pressed="${!!emp.shiftMorning}" data-s-morn="${idx}">☀️ 早班</button>
+            <button class="pill-btn ${emp.shiftEvening ? 'on' : ''}" aria-pressed="${!!emp.shiftEvening}" data-s-eve="${idx}">🌙 晚班</button>
             <button class="pill-btn danger" style="margin-left:auto;" data-s-fire="${idx}">解雇</button>
           </div>
         </div>
@@ -4984,6 +5010,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="sub-head" style="margin-top:0;">已聘请员工 (${state.staff.length})</div>
       ${hiredHtml}
     `;
+    if (!state.staff.length) {
+      const link = document.createElement('button');
+      link.className = 'craft-btn crew-recruit';
+      link.textContent = _t('去人才招聘');
+      link.onclick = () => showPage('rest', 'hire');
+      pane.appendChild(link);
+    }
     pane.querySelectorAll('[data-s-morn]').forEach(b => {
       b.onclick = () => {
         const emp = state.staff[Number(b.dataset.sMorn)];
@@ -5018,15 +5051,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const marketHtml = marketList.map(tpl => {
       const hired = !!tpl.hired || state.staff.some(e => e.id === tpl.id);
       const can = !hired && state.gold >= tpl.hireFee;
-      return _t`
-        <div class="card-row ${hired ? 'done' : ''}">
+      const chef = tpl.role === 'chef';
+      return `
+        <div class="candidate ${tpl.role}">
           <div class="staff-sprite-thumb" style="background-position:${spriteThumbPos(tpl.spriteId)};"></div>
-          <div class="rec-info">
-            <div class="rec-title">${tpl.name} <span style="font-size:11px;padding:1px 6px;border-radius:99px;background:rgba(255,182,72,0.18);color:var(--amber);">${tpl.trait || _t('普通')}</span> <span style="font-size:12px;color:#9de8ff;">[${tpl.role === 'chef' ? _t('厨师 · 厨艺 ') + tpl.skill : _t('服务员 · Lv.') + tpl.skill}]</span></div>
-            <div class="rec-desc">${tpl.desc}</div>
-            <div class="rec-cost">签约费 ${COIN}${tpl.hireFee} · 日薪 ${COIN}${tpl.wage}/游戏日(1小时)</div>
+          <div class="candidate-bio">
+            <strong>${tpl.name}</strong> <small>${tpl.trait || _t('普通')}</small>
+            <b>${chef ? _t('厨师 · 厨艺 ') : _t('服务员 · Lv.')}${tpl.skill}</b>
+            <div>${tpl.desc}</div>
           </div>
-          <button class="craft-btn ${hired ? 'built' : ''}" data-hire="${tpl.id}" ${can ? '' : 'disabled'}>${hired ? _t('已聘请') : _t('聘请')}</button>
+          <div class="contract">
+            <span>${_t('签约费')}<b>${COIN}${tpl.hireFee}</b></span>
+            <span>${_t('日薪（每小时）')}<b>${COIN}${tpl.wage}</b></span>
+            <button class="craft-btn ${hired ? 'built' : ''}" data-hire="${tpl.id}" ${can ? '' : 'disabled'}>${hired ? _t('已聘请') : _t('聘请')}</button>
+          </div>
         </div>
       `;
     }).join('');
@@ -5041,6 +5079,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
       <div class="card-list">${marketHtml}</div>
     `;
+    filterCards(pane, '.candidate', [['chef', _t('厨师')], ['waiter', _t('服务员')]]);
     const refreshBtn = $('btnRefreshStaff');
     if (refreshBtn) {
       refreshBtn.onclick = () => {
@@ -5089,19 +5128,92 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (lab.last?.dish.id === dish.id) lab.last = null;        // the lab's result page would show a dish without a price
     dropAsk = '';
     saveState(); updateHUD(); renderRestaurantMenu();
-    toast(_t`已删除「${dish.name}」`);
+    toast(_t`已遗忘「${dish.name}」`);
+  }
+
+
+  // The list lives outside the editor so price changes never reset its scroll or search.
+  function menuSelection(board, equipOk) {
+    const list = board.querySelector('.dish-list'), query = board.querySelector('input');
+    const filter = board.querySelector('select');
+    query.placeholder = _t('搜索菜名');
+    query.setAttribute('aria-label', query.placeholder);
+    filter.setAttribute('aria-label', _t('贩卖状态'));
+    const dishes = state.dishes;
+    board.hidden = !dishes.length;
+    if (!dishes.length) { query.value = ''; filter.selectedIndex = 0; list.replaceChildren(); board.lastRows = null; return []; }
+    const refresh = () => {
+      $('restMenuPane').scrollTop = 0;
+      list.scrollTop = 0;
+      dropAsk = '';
+      renderRestaurantMenu();
+    };
+    query.oninput = filter.onchange = refresh;
+    const term = query.value.trim().toLowerCase();
+    const matches = dishes.filter(d => (!term || d.name.toLowerCase().includes(term)) &&
+      (!filter.value || !!state.menu[d.id]?.active === (filter.value === 'on')));
+    const current = matches.find(d => String(d.id) === board.dataset.pick) || matches[0];
+    const id = current ? String(current.id) : '';
+    if (board.dataset.pick !== id) {
+      board.dataset.pick = id;
+      $('restMenuPane').scrollTop = 0;
+      list.scrollTop = 0;
+    }
+    board.querySelector('output').textContent = matches.length + ' / ' + dishes.length;
+    board.classList.toggle('short-menu', matches.length < 3);
+    const rows = matches.map(d => {
+      const active = state.menu[d.id]?.active;
+      const issue = !equipOk(d) ? _t('缺设备') : !canCookDishFromVault(d) ? _t('缺料') : '';
+      const status = active ? issue || _t('在售') : _t('暂停');
+      return [d.id, d.name, status, !active ? 'paused' : issue ? 'short' : '', D.money(priceOf(d)), d === current];
+    });
+    // Restaurant ticks should not replace a list under the player's finger.
+    const key = JSON.stringify(rows);
+    if (key === board.lastRows) return current ? [current] : [];
+    board.lastRows = key;
+    const fragment = document.createDocumentFragment();
+    for (const [id, title, label, tone, amount, selected] of rows) {
+      const row = document.createElement('button');
+      row.className = 'dish-line';
+      row.dataset.pick = String(id);
+      row.setAttribute('aria-pressed', String(selected));
+      const name = document.createElement('strong'), status = document.createElement('small'), price = document.createElement('b');
+      name.textContent = title;
+      status.textContent = label;
+      status.className = tone;
+      price.textContent = amount;
+      row.append(name, status, price);
+      fragment.append(row);
+    }
+    if (!matches.length) fragment.append(_t('没有匹配的菜品'));
+    const top = list.scrollTop;
+    list.replaceChildren(fragment);
+    list.scrollTop = top;
+    list.onclick = e => {
+      const row = e.target.closest('[data-pick]');
+      if (!row || row === board) return;
+      board.dataset.pick = row.dataset.pick;
+      dropAsk = '';
+      renderRestaurantMenu();
+      $('restMenuPane').scrollTop = 0;
+    };
+    return current ? [current] : [];
   }
 
   function renderRestaurantMenu() {
     const lb = getLayoutBonuses(), maxSeats = tableCount(), vesselCount = getTotalVesselsInVault();
     let html = '';
     const equipOk = d => !missingStations(dishMethods(d)).length;
+    const menuPane = $('restMenuPane');
+    const board = menuPane.parentElement?.querySelector('#menuBoard');
+    const editing = board ? menuSelection(board, equipOk) : state.dishes;
+    const expanded = new Set(Array.from(menuPane.querySelectorAll('.dish-stock[open]'), el => el.dataset.stockId));
     const sellable = getActiveMenuDishes().filter(equipOk);
     const totalPortions = sellable.reduce((sum, d) => sum + portionsOf(d), 0);
     if (!state.autoClose && sellable.length > 0 && totalPortions < Math.min(maxSeats, vesselCount)) {
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，还会扣名声。可以打开「缺料自动停业」` + `</div>`;
     }
-    html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} 缺料自动停业：没有菜可做时不接客，也不扣名声。补到料自动恢复</span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
+    html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} <b>缺料自动停业</b><small>无菜时暂停接客，保住名声。补料后恢复。</small></span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
     const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; saveState(); renderRestaurantMenu(); }; };
     if (!state.dishes.length) {
       $('restMenuPane').innerHTML = html + _t`<div style="font-size:14px;color:var(--muted);">尚无已研发或发现的菜品，去「菜品实验」做菜，或去「探险」发现 收藏菜谱！</div>` + `<button class="craft-btn" id="btnFirstDish" style="width:100%;margin-top:12px;">${_t('去做一道菜')}</button>`;
@@ -5110,9 +5222,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return;
     }
     html += _t`
-      <div class="rec-desc">接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时损失食材，还会扣名声。自己研发和学来的菜可以删除，收藏菜谱只能暂停贩卖。</div>
+      <details class="rule-fold menu-help"><summary>接单耐心与遗忘菜谱</summary><p>接单后排队、走动、烹调均消耗耐心，出锅即停。装潢和家具可减慢消耗。超时损失食材，还会扣名声。可以遗忘自己研发或学来的菜谱，收藏菜谱只能暂停贩卖。</p></details>
       <div class="card-list">
-        ${state.dishes.map(d => {
+        ${editing.map(d => {
           const m = state.menu[d.id] || { active: false, price: 20 };
           const hasMat = canCookDishFromVault(d);
           const methods = dishMethods(d), missing = missingStations(methods);
@@ -5120,26 +5232,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const dishMax = D.getDishMaxPrice(d), limit = D.getPriceLimit(d, state.rep), price = priceOf(d);
           const mats = Object.entries(d.materials || {}).map(([k, n]) => _t`${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
           const asking = dropAsk === String(d.id);
-          const dropKey = canDrop(d) ? `<button class="text-key" data-drop-dish="${d.id}" aria-expanded="${asking}">${_t('删除')}</button>` : '';
-          const dropBox = asking ? _t`<div class="drop-ask"><p>永久删除「${d.name}」？菜谱删掉后找不回来。已点的单会照常做完。${window.RIFT_SOCIAL?.lostForGood(d) ? _t('这道菜是在别家学来的，不能在那里再学一次。') : ''}</p><button class="pill-btn danger" data-drop-yes="${d.id}">永久删除</button><button class="pill-btn" data-drop-no>不删</button></div>` : '';
+          const dropKey = canDrop(d) ? `<button class="text-key" data-drop-dish="${d.id}" aria-expanded="${asking}">${_t('遗忘')}</button>` : '';
+          const dropBox = asking ? _t`<div class="drop-ask"><p>确定遗忘「${d.name}」？遗忘后无法恢复菜谱。已点的单会照常做完。${window.RIFT_SOCIAL?.lostForGood(d) ? _t('这道菜是在别家学来的，不能在那里再学一次。') : ''}</p><button class="pill-btn danger" data-drop-yes="${d.id}">确认遗忘</button><button class="pill-btn" data-drop-no>保留</button></div>` : '';
           return _t`
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
                 <div class="rec-title">${d.isUR ? D.rarity(d.tier) + ' ' : ''}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
                 ${missing.length ? _t`<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join(_t('；'))}</div>` :
                   `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || _t('备料')).join(' → ')}</div>`}
+                <details class="dish-stock" data-stock-id="${d.id}" ${expanded.has(String(d.id)) ? 'open' : ''}><summary>${hasMat ? _t('食材与星级') : _t('缺料 · 食材与星级')}</summary>
                 <div style="display:flex;gap:10px;margin:4px 0;flex-wrap:wrap;">
                   ${renderEdibleStars(d.edibleStars)}
                   ${renderDarkStars(d.darkStars)}
                 </div>
-                <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div>
+                <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div></details>
                 ${limit < dishMax ? _t`<div style="font-size:12px;color:var(--amber);margin-top:3px;">⭐ 名声不足，现在最高卖 ${limit}。名声提升后最高可卖 ${dishMax}</div>` : ''}
-                <div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap;">
+                <div class="price-strip">
                   <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? (missing.length ? _t('补齐后开卖') : _t('✓ 贩卖中')) : _t('暂停贩卖')}</button>
                   <span style="font-size:13px;">卖价</span>
-                  <input class="price-input" type="number" min="1" max="${limit}" value="${price}" data-price-dish="${d.id}" />
+                  <input class="price-input" aria-label="卖价" type="number" min="1" max="${limit}" value="${price}" data-price-dish="${d.id}" />
                   <span style="font-size:13px;">${COIN}</span>
-                  <button class="pill-btn" data-price-top="${d.id}" ${price >= limit ? 'disabled' : ''}>设为最高 ${limit}</button>
+                  <button class="pill-btn" data-price-top="${d.id}" ${price >= limit ? 'disabled' : ''}>设为最高<b>${D.money(limit)}</b></button>
                 </div>
                 <div class="dish-foot"><button class="auto-buy" role="checkbox" aria-checked="${m.auto !== false}" data-auto-dish="${d.id}" ${m.active ? '' : 'disabled'}><i aria-hidden="true"></i><span>自动购买材料 <small>${!m.active ? _t('没有贩卖，不会买') : !hasHiredChef() ? _t('聘请厨师后生效') : soldInMarket(d) ? _t`市价每份约 ${marketCost(d)} 金币` : _t('有些食材市场不卖')}</small></span></button>${dropKey}</div>${dropBox}
               </div>
@@ -5148,7 +5261,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }).join('')}
       </div>
     `;
-    $('restMenuPane').innerHTML = html;
+    const keepHelp = menuPane.querySelector('.menu-help')?.open;
+    menuPane.innerHTML = html;
+    if (keepHelp) menuPane.querySelector('.menu-help').open = true;
     wireAutoClose();
     $('restMenuPane').querySelectorAll('[data-toggle-dish]').forEach(b => {
       b.onclick = () => {
@@ -5229,7 +5344,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="rec-desc">可摆放 ${now.cols * now.rows} 格${next ? _t` → ${next.cols} × ${next.rows}，共 ${next.cols * next.rows} 格` : ''}</div>
             ${deeds.length ? `<div class="rec-desc">${_t('还要完成：')}${deeds.map(([text, ok]) => `<span style="color:${ok ? '#9ef0aa' : '#ffbd6b'}">${ok ? '✓ ' : ''}${text}</span>`).join(_t(' 或 '))}</div>` : ''}
           </div>
-          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${floorReady(next) ? '' : 'disabled'}>${next ? _t`${COIN}${D.money(next.cost)} 扩建` : _t('已满级')}</button>
+          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${floorReady(next) ? '' : 'disabled'}>${next ? _t`<span>扩建</span><b>${COIN}${D.money(next.cost)}</b>` : _t('已满级')}</button>
         </div>` + Object.entries(D.UPGRADES).map(([key, u]) => {
       const lv = state.upgrades[key];
       const isMax = lv >= u.max;
@@ -5241,10 +5356,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="rec-ico">${u.ico}</div>
           <div class="rec-info">
             <div class="rec-title">${u.name} <span style="color:var(--amber);">Lv.${lv}/${u.max}</span></div>
+            <div class="level-track" aria-hidden="true" style="--progress:${100 * lv / u.max}%"></div>
             <div class="rec-desc">${u.desc(lv)}</div>
           </div>
           <button class="craft-btn ${isMax ? 'built' : ''}" data-upg="${key}" ${can ? '' : 'disabled'}>
-            ${isMax ? _t('已满级') : _t`${COIN}${D.money(cost)} 升级`}
+            ${isMax ? _t('已满级') : _t`<span>升级</span><b>${COIN}${D.money(cost)}</b>`}
           </button>
         </div>
       `;
@@ -5292,11 +5408,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       .sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier);
     const all = orderedAll(), key = (id, n) => { const cost = basketCost([[id, n]]);
       return `<button class="pill-btn amber order-key" data-order-id="${id}" data-qty="${n}" ${state.gold >= cost ? '' : 'disabled'}><span>${_t`订 ${n}`}</span><span>${COIN}${D.money(cost)}</span></button>`; };
-    pane.innerHTML = marketTabs() + D.rarityText(_t`
-      <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${O.lot} 份涨价一次，所有材料合计每订 ${O.allLot} 份再一起涨一次（本小时已订 ${all} 份），<b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b> 后恢复原价。</div>`)
-      + (hasHiredChef() ? _t`<div class="account-card ${chefOrders() ? 'highlight' : ''}">
-          <button class="auto-buy" id="btnChefOrder" role="checkbox" aria-checked="${chefOrders()}"><i aria-hidden="true"></i><span>缺料时厨师自动订货</span></button>
-          <div style="font-size:12px;color:var(--muted);line-height:1.5;">只订「菜单定价」里打勾的菜，快要不赚钱时就停。客人常等不到菜就走时，也会少订，免得浪费。本小时已花 ${COIN}${D.money(m.orderSpent)}</div>
+    const rulesOpen = pane.querySelector('.order-help')?.open;
+    pane.innerHTML = marketTabs() + `
+      <div class="market-clock"><strong>${_t('本小时已订')} · ${all}</strong><span>${_t('恢复原价')} <b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b></span></div>
+      <details class="rule-fold order-help" ${rulesOpen ? 'open' : ''}><summary>${_t('订货范围与涨价规则')}</summary>
+        <p>${D.rarityText(_t`见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${O.lot} 份涨价一次，所有材料合计每订 ${O.allLot} 份再一起涨一次。`)}</p>
+        ${hasHiredChef() ? `<p>${_t('厨师只订菜单中打勾的菜所需的材料。快不赚钱时停订，客人常因等太久离开时少订。')}</p>` : ''}
+      </details>`
+      + (hasHiredChef() ? `<div class="order-auto">
+          <button class="auto-buy" id="btnChefOrder" role="checkbox" aria-checked="${chefOrders()}"><i aria-hidden="true"></i><span>${_t('缺料时厨师自动订货')}</span></button>
+          <span>${_t('本小时已花')} ${COIN}${D.money(m.orderSpent)}</span>
         </div>` : '')
       + `<div class="card-list">${ids.map(id => { const def = D.ITEMS[id], ti = D.TIERS[def.tier], n = orderedOf(id);
         return `<div class="card-row"><div class="rec-ico">${itemIco(def)}</div><div class="rec-info"><div class="rec-title" >${D.rarity(ti.id)} ${def.name}</div>
@@ -5324,15 +5445,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const share = Math.round(D.AUTO_BUY.share * 100), portions = D.AUTO_BUY.portions;
 
     let autoCardHtml = '';
+    const count = getAutoBuyDishes().length;
     if (!chefHired) {
-      autoCardHtml = _t`
-        <div class="account-card">
-          <div style="font-size:14px;font-weight:900;color:var(--muted);">🔒 按菜谱采购（未解锁）</div>
-          <div style="font-size:12px;color:var(--muted);line-height:1.5;">在「人才招聘」聘请至少 1 位厨师后，可以按菜谱采购，厨师也会给「菜单定价」里打勾的菜自动买材料。</div>
-        </div>
-      `;
+      autoCardHtml = `<details class="rule-fold market-help"><summary>${_t('按菜谱采购 · 需厨师')}</summary><p>${_t('聘请厨师后可按菜谱采购。厨师也会为菜单中已勾选的菜自动买料。')}</p></details>`;
     } else {
-      const count = getAutoBuyDishes().length, once = planRecipeBuy(state.gold), all = planRecipeBuy(state.gold, true);
+      const once = planRecipeBuy(state.gold), all = planRecipeBuy(state.gold, true);
       const cost = p => p.lines.length ? `${COIN}${D.money(p.cost)}` : (p.short ? _t('金币不足') : _t('无需购买'));
       const m = state.market, waits = m.hourIdx < (m.autoFrom || 0);
       autoCardHtml = _t`
@@ -5357,30 +5474,33 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const inVault = state.vault[m.id] || 0;
       const canBuy = m.stock > 0 && state.gold >= m.price;
       const needBadge = neededSet.has(m.id) ? _t`<span style="font-size:11px;color:#9ef0aa;margin-left:4px;">📋 菜谱需要</span>` : '';
-      return _t`
-        <div class="card-row">
+      const qty = Math.min(m.stock, Math.floor(state.gold / m.price));
+      return `
+        <div class="market-lot">
           <div class="rec-ico">${itemIco(def)}</div>
-          <div class="rec-info">
-            <div class="rec-title" >${D.rarity(ti.id)} ${def.name}${needBadge}</div>
-            <div class="rec-desc">单价 ${COIN}${D.money(m.price)} · 余量 ${m.stock}/${m.maxStock} · 仓库余 ${inVault}</div>
+          <div class="lot-name"><strong>${D.rarity(ti.id)} ${def.name}</strong>${needBadge}
+            <small>${_t('余量')} ${m.stock}/${m.maxStock}　${_t('仓库')} ${inVault}</small>
           </div>
-          <div style="display:flex;gap:4px;">
-            <button class="craft-btn" data-mkt-buy="${idx}" data-qty="1" ${canBuy ? '' : 'disabled'}>买1</button>
-            <button class="pill-btn amber" data-mkt-buy="${idx}" data-qty="all" ${canBuy ? '' : 'disabled'}>全买</button>
+          <div class="lot-prices">
+            <button class="craft-btn" data-mkt-buy="${idx}" data-qty="1" ${canBuy ? '' : 'disabled'}>${_t('买 1')} <b>${COIN}${D.money(m.price)}</b></button>
+            ${qty > 1 ? `<button class="pill-btn amber" data-mkt-buy="${idx}" data-qty="all" data-batch="${qty}">${_t('买')} ${qty} <b>${COIN}${D.money(qty*m.price)}</b></button>` : ''}
           </div>
         </div>
       `;
     }).join('');
 
-    pane.innerHTML = marketTabs() + _t`
-      <div class="rep-box">
-        <span>🛒 <b>食材市场</b>（本轮 ${offers.length} 种）</span>
-        <span>⏱ 下次刷新：<b id="marketCountdown">${formatMMSS(leftSec)}</b></span>
-      </div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">每 1 小时随机刷新 10–15 种材料，购入后直接存入仓库，库存在「图鉴」的「素材」里看。</div>
+    if (chefHired) {
+      autoCardHtml = `<details class="rule-fold market-help"><summary>${_t('按菜谱采购')} · ${_t`${count} 道菜`}</summary>${autoCardHtml}</details>`;
+    }
+    const helpOpen = pane.querySelector('.market-help')?.open;
+    pane.innerHTML = marketTabs() + `
+      <div class="market-clock"><strong>${_t('本轮市场')} · ${offers.length}</strong>
+        <span>${_t('下次刷新')} <b id="marketCountdown">${formatMMSS(leftSec)}</b></span></div>
       ${autoCardHtml}
-      <div class="card-list">${offerRows}</div>
+      <div class="market-lots">${offerRows}</div>
+      <p class="rec-desc">${_t('每小时随机刷新 10–15 种材料，购入后直接入库，可在图鉴查看。')}</p>
     `;
+    if (helpOpen) pane.querySelector('.market-help').open = true;
 
     bindMarketTabs(pane);
     for (const [id, everything] of [['btnBuyOnce', false], ['btnBuyMenu', true]]) {
@@ -5397,7 +5517,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       b.onclick = () => {
         const m = offers[Number(b.dataset.mktBuy)];
         if (!m || m.stock <= 0) return;
-        const want = b.dataset.qty === 'all' ? Math.min(m.stock, Math.floor(state.gold / m.price)) : 1;
+        const want = b.dataset.qty === 'all' ? Number(b.dataset.batch) : 1;
+        if (want > m.stock) { renderMaterialMarket(); return; }
         if (want <= 0 || state.gold < m.price * want) { toast(_t('金币不足')); return; }
         state.gold -= m.price * want;
         m.stock -= want;
@@ -5424,12 +5545,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div style="font-size:12px;color:var(--muted);">常规捕获收藏菜谱概率：<b>${(cur.urRate * 100).toFixed(1)}%</b>（${state.urUnlocked.length}/108）</div>
         ${next ? _t`<button class="pill-btn ok" id="btnUpExplore" ${canUp ? '' : 'disabled'}>升级至 Lv.${next.lv}（需经验 ${next.xpNeed} + ${COIN}${D.money(next.licenseCost)}）</button>` : _t`<span class="platform-badge ok">常规满级 · 已解锁四、五级特殊探索</span>`}
       </div>
-      <p class="exp-note">常规探索最高三级。满级后，四级每次花费 ${D.getSpecialScanCost(4)} 金币，五级 ${D.getSpecialScanCost(5)} 金币。费用固定，不随名声变化。四、五级捕获领悟 收藏菜谱的概率分别为 1.0% 和 1.2%。</p>
+      <section class="permit-fees"><strong>三级满级后解锁</strong><small>固定费用 · 不受名声影响</small>
+        <div>Lv.4 <b>${D.getSpecialScanCost(4)} 金币</b><span>收藏菜谱 1.0%</span></div>
+        <div>Lv.5 <b>${D.getSpecialScanCost(5)} 金币</b><span>收藏菜谱 1.2%</span></div></section>
+      <h3 class="odds-heading">洞等级与遇袭概率 (%)</h3>
       <div class="exp-table"><table class="prob-table">
         <thead><tr><th>等级</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>遇袭</th></tr></thead>
         <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv-1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack*100)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="exp-note">主要类别倾向 55%，其次 25%，其余合计 20%。同级缺少该类时改选其他素材。表内为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。共鸣保底 IV 级，只选一洞。普通选洞 20% 宝箱，连续五次未遇下次必遇，15% 故事。镜头纹理和明暗反差可让每级最高档概率升至基础的两倍，增量从最高占比档扣除。模拟侦测不加成。单位为 %。普通选洞时判定遇袭。抓到后连点 4、8、12 下，各多得 1 份。每次都在两圈内按中亮色核心，就是完美：每一档改为多得一整份基础数量，并按每下 4% 的累计机会进化，最多升一级。遇袭就是一场战斗，难度看等级，装备和技能都有效。击退后按高一级的洞概率掉落 2 至 5 份战利品，看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。落败会损失金币，或收纳箱里的 I 到 III 级素材。</p>
+      <details class="rule-fold"><summary>素材分布与镜头加成</summary><p>主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。</p><p>表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。</p><p>镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。</p></details>
+      <details class="rule-fold"><summary>共鸣、宝箱与故事</summary><p>共鸣只选一洞，保底 IV 级。</p><p>普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。</p></details>
+      <details class="rule-fold"><summary>连点奖励与完美采集</summary><p>抓到后连点 4、8、12 下，各多得 1 份。</p><p>每次都在两圈内按中亮色核心即为完美。每档改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。</p></details>
+      <details class="rule-fold"><summary>遇袭奖励与损失</summary><p>普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。</p><p>击退后按高一级的洞概率掉落 2 至 5 份战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。</p><p>落败会损失金币，或收纳箱里的 I 到 III 级素材。</p></details>
     `);
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -5621,11 +5748,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="card-list">
         ${state.daily.quests.map((q, idx) => {
           const done = q.prog >= q.target;
+          const copy = D.DAILY_QUEST_TEMPLATES.find(t => t.id === q.id) || q;
           return _t`
             <div class="card-row ${q.claimed ? 'done' : ''}">
               <div class="rec-info">
-                <div class="rec-title">${q.title} <span style="color:var(--amber);">(${q.prog}/${q.target})</span></div>
-                <div class="rec-desc">${q.desc}</div>
+                <div class="rec-title">${copy.title} <span style="color:var(--amber);">(${q.prog}/${q.target})</span></div>
+                <div class="rec-desc">${copy.desc}</div>
                 <div class="rec-cost">奖励：${COIN}${q.rewardGold} · 🔭+${q.rewardXp}经验 · ⚡+${q.rewardEnergy}</div>
               </div>
               <button class="craft-btn ${q.claimed ? 'built' : ''}" data-dq="${idx}" ${done && !q.claimed ? '' : 'disabled'}>
@@ -5638,6 +5766,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     `;
     if ($('questRow')) $('questRow').onclick = () => window.RIFT_GUIDE.openList();
     body.querySelectorAll('[data-dq]').forEach(b => {
+      const task = state.daily.quests[Number(b.dataset.dq)];
+      const row = b.closest('.card-row');
+      row.dataset.quest = task.type;
+      row.style.setProperty('--progress', Math.min(100, 100 * task.prog / task.target) + '%');
       b.onclick = () => {
         const q = state.daily.quests[Number(b.dataset.dq)];
         if (!q || q.claimed || q.prog < q.target) return;
