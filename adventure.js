@@ -365,7 +365,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What an ordinary win pays, for a beast on the map, a ruin and an attack on a cruise alike.
   const FIGHT_LOOT = 4, fightXp = lv => ({ explore: 10 + lv * 2, battle: 8 + lv * 5 });
   const EVENTS = ['search', 'fish', 'gather', 'pickLock', 'duel'];
-  // Bosses: one for each kind of material, three grades each. Every boss plays its own game on the ring (`play`, see foePress);
+  // Bosses: one for each kind of material, four grades each. Every boss plays its own game on the ring (`play`, see foePress);
   // a grade makes that game harder and pays more. Winning a grade opens the next one of the same boss.
   // hp is fixed, whatever the licence. par: seconds for a good time; BOSS_LIMIT ends the fight.
   // Both from simulated players: tests/adventure.cjs holds the numbers together.
@@ -375,8 +375,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const GRADES = [
     { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 26, own: 17, up: 1, least: 3, gear: [1, 0], xp: 1, step: 6, accel: .14 },
     { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 26, own: 17, up: 1, least: 4, gear: [2, 0], xp: 1.4, step: 6, accel: .14 },
-    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 32, own: 21, up: 2, gear: [3, 1], xp: 1.8, step: 5, accel: .15 }
+    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 32, own: 21, up: 2, gear: [3, 1], xp: 1.8, step: 5, accel: .15 },
+    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 38, own: 25, up: 2, gear: [4, 1], xp: 2.3, step: 5, accel: .15, mixed: true }
   ];
+  // Hell: 30000 life at least and always more than at hard. A boss keeps its own game, and each fight lays the game of another boss, drawn by lot, on top (mixBoss).
   const BOSSES = [
     // Armour: the most life and the slowest pointer. Only a precise hit cracks a plate; without plates it is wide open.
     // plates, dull: share of damage through them, soft: share without them, bare: hits until they are back.
@@ -385,56 +387,69 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       turns: (phase, hits) => phase === 1 || (phase === 2 ? hits % 2 === 0 : Math.random() < .6), gap: () => [92, 162],
       grades: [{ hp: 10000, par: 70, speed: 1.8, arc: 68, plates: 2, dull: .7, soft: 1.5, bare: 8 },
         { hp: 29000, par: 85, speed: 1.9, arc: 64, plates: 3, dull: .6, soft: 1.6, bare: 8 },
-        { hp: 57000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 8 }],
+        { hp: 57000, par: 105, speed: 2, arc: 60, plates: 4, dull: .5, soft: 1.7, bare: 8 },
+        { hp: 65000, par: 110, speed: 2.2, arc: 58, plates: 4, dull: .5, soft: 1.7, bare: 8 }],
       phases: [_t('一阶 · 蓄势'), _t('二阶 · 过热'), _t('三阶 · 狂暴')], shouts: ['', _t('🔥 二阶 · 过热！'), _t('⚡ 三阶 · 狂暴！')] },
     // Current: the pointer rushes and stalls without a rhythm.
     { key: 'boss2', name: _t('沸锅章皇'), icon: ['bosses', 0], cat: 'sea', kind: _t('水产'), color: '#5fd0c6', play: 'wild', trait: _t('水流难测'),
       how: _t('指针被水流带着走，忽快忽慢，差别很大。看准流速再出手。'), tip: _t('指针忽快忽慢'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [92, 162],
-      grades: [{ hp: 6600, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 18500, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 32000, par: 105, speed: 1.8, arc: 68, tide: .65 }],
+      grades: [{ hp: 6600, par: 70, speed: 1.6, arc: 74, tide: .45 }, { hp: 18500, par: 85, speed: 1.7, arc: 71, tide: .55 }, { hp: 32000, par: 105, speed: 1.8, arc: 68, tide: .65 },
+        { hp: 37000, par: 110, speed: 2, arc: 63, tide: .68 }],
       phases: [_t('一阶 · 涨潮'), _t('二阶 · 沸腾'), _t('三阶 · 巨浪')], shouts: ['', _t('♨️ 二阶 · 沸腾！'), _t('🌊 三阶 · 巨浪！')] },
     // Decoy: two arcs of the same shape, the green one is a fake that strikes back. twin: how often there are two.
     // pierce: a shield does not stop the answer.
     { key: 'boss3', name: _t('裂隙魔花'), icon: ['bosses', 1], cat: 'plant', kind: _t('菌植'), color: '#d58bff', play: 'decoy', trait: _t('真假难辨'),
       how: _t('会亮出两个一模一样的目标，只有颜色不同。绿色是假花苞，按到会立刻被反击。'), tip: _t('绿色的是假的'),
       turns: (phase, hits) => hits % 3 === 0, gap: () => [74, 104],
-      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 18500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 31000, par: 105, speed: 2.05, arc: 60, twin: .9, pierce: true }],
+      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, twin: .4, guard: 5 }, { hp: 18500, par: 85, speed: 1.95, arc: 62, twin: .75, pierce: true }, { hp: 31000, par: 105, speed: 2.05, arc: 60, twin: .9, pierce: true },
+        { hp: 36000, par: 110, speed: 2.15, arc: 58, twin: .9, pierce: true }],
       phases: [_t('一阶 · 含苞'), _t('二阶 · 怒放'), _t('三阶 · 噬光')], shouts: ['', _t('🌺 二阶 · 怒放！'), _t('🌌 三阶 · 噬光！')] },
     // Counter: quick and lightly built. A press outside the arc is answered at once: it bites back some life. hop: how often the arc leaps on
     // to another place soon after it shows up (LEAP in app.js). pierce: a shield does not stop the answer.
     { key: 'boss4', name: _t('獠牙兽王'), icon: ['bosses', 2], cat: 'meat', kind: _t('肉类'), color: '#ff7a6b', play: 'counter', trait: _t('敏捷凶猛'),
       how: _t('动作最快，目标有时会跳到前面一段。按到目标外面会立刻被反击，它还会咬回血量。'), tip: _t('按空立刻被反击'),
       turns: (phase, hits) => phase === 1 ? hits % 2 === 0 : Math.random() < .5, gap: () => [100, 160],
-      grades: [{ hp: 6000, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 15500, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 25500, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .3, pierce: true }],
+      grades: [{ hp: 6000, par: 65, speed: 1.95, arc: 72, feed: .02, hop: .15 }, { hp: 15500, par: 80, speed: 2.1, arc: 68, feed: .025, hop: .25 }, { hp: 25500, par: 100, speed: 2.2, arc: 67, feed: .03, hop: .3, pierce: true },
+        { hp: 30000, par: 105, speed: 2.25, arc: 66, feed: .025, hop: .3, pierce: true }],
       phases: [_t('一阶 · 试探'), _t('二阶 · 扑杀'), _t('三阶 · 血怒')], shouts: ['', _t('🐾 二阶 · 扑杀！'), _t('🩸 三阶 · 血怒！')] },
     // Colour: the arc has the colour of one key and turns up anywhere on the ring. The wrong key poisons: life drains slowly, past the shield.
     // venom: seconds of poison for one wrong key (VENOM). blind: the keys no longer light up.
     { key: 'boss5', name: _t('百味魔坛'), icon: ['bosses', 3], cat: 'season', kind: _t('调味'), color: '#ffcf54', play: 'colour', trait: _t('神出鬼没'),
       how: _t('目标在圆环上随机出现。蓝色按左击，橙色按右击，紫色都行。按错颜色会中毒，慢慢扣血。'), tip: _t('看颜色选按键'),
       turns: () => Math.random() < .5, gap: () => [55, 360],
-      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 18500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 31000, par: 105, speed: 2.05, arc: 60, venom: 8, blind: true }],
+      grades: [{ hp: 6600, par: 70, speed: 1.8, arc: 68, venom: 4 }, { hp: 18500, par: 85, speed: 1.9, arc: 63, venom: 6 }, { hp: 31000, par: 105, speed: 2.05, arc: 60, venom: 8, blind: true },
+        { hp: 36000, par: 110, speed: 2.2, arc: 58, venom: 8, blind: true }],
       phases: [_t('一阶 · 微辣'), _t('二阶 · 爆香'), _t('三阶 · 五味乱')], shouts: ['', _t('🌶️ 二阶 · 爆香！'), _t('🌈 三阶 · 五味乱！')] }
   ];
   for (const b of BOSSES) b.grades = b.grades.map((g, i) => ({ tide: 0, ...b, ...GRADES[i], ...g, name: b.name, color: b.color, key: b.key, grade: i, gradeName: GRADES[i].name, gradeColor: GRADES[i].color, grades: null }));
-  // Records are kept under key + '_d' + grade, 1 to 3. Before v13.41 there was one grade: the first boss was as strong as an easy one now, the third as a hard one.
+  // What a boss brings along when its game is laid on top of another one: milder than its own fight at hard, as two games run at once.
+  const GUEST = {
+    armor: { plates: 3, dull: .35, soft: 1, bare: 8 }, wild: { tide: .4 }, decoy: { twin: .5 },
+    counter: { feed: .015, hop: .2 }, colour: { venom: 5, gap: () => [55, 360] }
+  };
+  const plays = (foe, game) => foe?.play === game || foe?.also?.play === game;
+  const mixBoss = (foe, guest) => ({ ...foe, ...GUEST[guest.play], also: { key: guest.key, play: guest.play, name: guest.name, color: guest.color }, tip: foe.tip + '<br>' + guest.tip });
+  const drawGuest = foe => { const rest = BOSSES.filter(b => b.key !== foe.key); return rest[Math.floor(Math.random() * rest.length)]; };
+  // Records are kept under key + '_d' + grade, 1 to 4. Before v13.41 there was one grade: the first boss was as strong as an easy one now, the third as a hard one.
   const FORMER = { boss: 0, boss2: 1, boss3: 2 }, bossKey = (key, grade) => key + '_d' + (grade + 1);
   function bossBeaten(times, key, grade = 0) {
     const own = Object.keys(times || {}).filter(k => k.startsWith(key + '_'));
-    return own.some(k => /_d[1-3]$/.test(k) ? +k.at(-1) > grade : FORMER[key] >= grade);
+    return own.some(k => /_d[1-4]$/.test(k) ? +k.at(-1) > grade : FORMER[key] >= grade);
   }
   // One press against a boss, with its own game on top of the ordinary rules. decoy: the press fell on the fake arc. late: nobody pressed for two laps.
   // Returns what battle.press returns, with hit as it counted in the end and note: crack, bare, mend, clash, fake or counter.
   const bossFloor = b => b.hp * 3 > b.max * 2 ? b.max : b.hp * 3 > b.max ? Math.floor(b.max * 2 / 3) : Math.floor(b.max / 3);
   function foePress(b, foe, { hit, sharp = false, right = false, zone = null, decoy = false, late = false }) {
     let note = '', guard = 0;
-    if (foe.play === 'armor' && hit) {
+    if (plays(foe, 'colour') && hit && zone !== 'purple' && (zone === 'right') !== right) { hit = false; note = 'clash'; }
+    if (plays(foe, 'armor') && hit) {
       if (b.plates === undefined) b.plates = foe.plates;
       if (b.plates && sharp) { b.plates--; note = b.plates ? 'crack' : 'bare'; if (!b.plates) b.bare = foe.bare + 1; b.taken = b.plates ? 1 : foe.soft; }
       else b.taken = b.plates ? foe.dull : foe.soft;
     }
-    if (foe.play === 'colour' && hit && zone !== 'purple' && (zone === 'right') !== right) { hit = false; note = 'clash'; }
-    if (foe.play === 'decoy' && decoy) hit = false;
-    const clash = note === 'clash', fake = foe.play === 'decoy' && decoy, counter = fake || (foe.play === 'counter' && !hit && !late);
+    if (plays(foe, 'decoy') && decoy) hit = false;
+    const clash = note === 'clash', fake = plays(foe, 'decoy') && decoy, counter = fake || (plays(foe, 'counter') && !hit && !late && !clash);
     if (counter && foe.pierce && !b.parry) { guard = b.guard; b.guard = 0; }
     if (clash && !b.parry) b.guard++;                                         // the wrong key takes nothing at once, the poison does
     const r = b.press(hit, hit && sharp, right, zone);
@@ -444,14 +459,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       note = fake ? 'fake' : 'counter';
       if (b.hp > 0 && foe.feed) b.hp = Math.max(b.hp, Math.min(bossFloor(b), b.hp + Math.round(b.max * foe.feed)));   // never back into the phase before
     }
-    if (foe.play === 'armor' && hit) {
+    if (plays(foe, 'armor') && hit) {
       if (!b.plates && --b.bare <= 0) { b.plates = foe.plates; note = 'mend'; }
       b.taken = b.plates ? foe.dull : foe.soft;
     }
     return Object.assign(r, { hit, note });
   }
   // Rapid taps against a broken guard knock all plates off.
-  function foeBreak(b, foe) { if (foe?.play === 'armor') { b.plates = 0; b.bare = foe.bare; b.taken = foe.soft; } }
+  function foeBreak(b, foe) { if (plays(foe, 'armor')) { b.plates = 0; b.bare = foe.bare; b.taken = foe.soft; } }
   // Poison: seconds left, at most `most` in all, and it takes one heart in `heart` seconds. drip: the share of the present heart already gone.
   const VENOM = { heart: 8, most: 16 };
   // Time passes in a fight. True when a heart is gone.
@@ -1105,12 +1120,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         keys: [[job ? job.action : _t('迎战'), play], [_t('收队'), retire]] });
     }
     const bossOpen = (boss, grade = 0) => !grade || bossBeaten(api.state().bestTimes, boss.key, grade - 1);
-    const gradeTag = boss => `<div class="grade-tag" style="--gc:${boss.gradeColor}">${boss.name} · ${boss.gradeName}</div>`;
+    const gradeTag = boss => `<div class="grade-tag" style="--gc:${boss.gradeColor}">${boss.name} · ${boss.gradeName}${boss.also ? ' + ' + boss.also.name : ''}</div>`;
     // The boss and the grade last picked. Without a pick: the hardest grade that is open.
     const pickedBoss = () => BOSSES[adv().raid] || BOSSES[0];
     function picked() {
       const base = pickedBoss(), n = adv().raidGrade;
-      return base.grades[Number.isInteger(n) && GRADES[n] ? n : [2, 1, 0].find(g => bossOpen(base, g))];
+      return base.grades[Number.isInteger(n) && GRADES[n] ? n : [3, 2, 1, 0].find(g => bossOpen(base, g))];
     }
     let raidShown = '';
     // The boss of the weekly event wears a tag, and its card has the key to the event (social.js opens it).
@@ -1133,7 +1148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('raid').dataset.boss = boss.key;
       $('raid').classList.toggle('locked', !open);
       $('raidArt').innerHTML = api.icon(boss.icon);
-      $('raidName').textContent = boss.name; $('raidNote').innerHTML = `<em>${boss.trait}</em>${boss.how}`;
+      $('raidName').textContent = boss.name; $('raidNote').innerHTML = `<em>${boss.trait}</em>${boss.mixed ? _t('保留自己的战环，每场再随机叠加另一位首领的战环。') : boss.how}`;
       $('raidLoot').textContent = '🎁 ' + _t`${boss.kind}为主 · ${D.TIERS[boss.gear[0]].name}起的装备`;
       $('raidCost').textContent = '♥ ' + boss.hp + '   ⏱ ' + BOSS_LIMIT / 60 + ':00   ⚡ −' + BOSS_ENERGY;
       $('raidTry').hidden = !open;
@@ -1160,7 +1175,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!direct || fighting || card) return;
       const boss = picked();
       if (!bossOpen(boss, boss.grade)) return toast(_t`先打赢${GRADES[boss.grade - 1].name}难度`);
-      fight(null, null, boss, api.state().exploreLv, { name: boss.name, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 }, practice);
+      // The draw stands for this fight: starting over from the pause menu meets the same two games.
+      fight(null, null, boss.mixed ? mixBoss(boss, drawGuest(boss)) : boss, api.state().exploreLv, { name: boss.name, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 }, practice);
     }
     $('raidGo').onclick = () => challenge(false);
     $('raidTry').onclick = () => challenge(true);
@@ -1656,5 +1672,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, bossLoot, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, bossLoot, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

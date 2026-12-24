@@ -311,8 +311,8 @@ const EASY = A.BOSSES.map(b => b.grades[0]), firstBoss = Math.max(...EASY.map(b 
 for (const r of rings) { const top = windowOf(r, r.hits - 1); assert(top > firstBoss, r.name + ' window ' + top); assert(r.speed * (1 + (r.hits - 1) * r.accel) < firstSpeed, r.name + ' is faster than the boss'); }
 const least = Math.min(...rings.map(r => windowOf(r, r.hits - 1)));
 for (let l = 1; l < 5; l++) assert(windowOf(D0.ENCOUNTERS[l], 0) < windowOf(D0.ENCOUNTERS[l - 1], 0));
-for (const b of A.BOSSES) for (let phase = 0; phase < 3; phase++) for (let g = 1; g < 3; g++) assert(bossRing(b.grades[g], phase)[0] < bossRing(b.grades[g - 1], phase)[0], b.name + ' grade ' + g + ' phase ' + phase);
-for (const b of A.BOSSES) { const [e, n, h] = b.grades; assert(bossRing(h, 2)[0] > .1, b.name); assert(e.hp < n.hp && n.hp < h.hp && h.hp >= 20000 && e.par < n.par && n.par < h.par && h.par < A.BOSS_LIMIT); }
+for (const b of A.BOSSES) for (let phase = 0; phase < 3; phase++) for (let g = 1; g < 4; g++) assert(bossRing(b.grades[g], phase)[0] < bossRing(b.grades[g - 1], phase)[0], b.name + ' grade ' + g + ' phase ' + phase);
+for (const b of A.BOSSES) { const [e, n, h, x] = b.grades; assert(x.mixed && x.hp >= 30000 && x.hp > h.hp && x.par >= h.par && x.par < A.BOSS_LIMIT && bossRing(x, 2)[0] > .1, b.name + ' in hell'); assert(bossRing(h, 2)[0] > .1, b.name); assert(e.hp < n.hp && n.hp < h.hp && h.hp >= 20000 && e.par < n.par && n.par < h.par && h.par < A.BOSS_LIMIT); }
 assert.deepEqual(Array.from(A.BOSSES, b => b.cat).sort(), Object.values(D0.ITEMS).map(i => i.cat).filter((x, i, l) => l.indexOf(x) === i && D0.ITEMS.rotten_beef).sort(), 'one boss for each kind of material');
 assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its own game'); assert.equal(Math.max(...A.BOSSES.map(b => b.grades[2].hp)), A.BOSSES[0].grades[2].hp); assert.equal(Math.min(...A.BOSSES.map(b => b.grades[2].hp)), A.BOSSES[3].grades[2].hp);
 // The five games, press by press.
@@ -331,6 +331,16 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
     b.venom = 99; let s = 0; while (b.lives > 0) { A.venomTick(b, .1); s += .1; } assert(Math.abs(s - 3 * A.VENOM.heart) < .5, 'one heart after another'); b.lives = 3; b.venom = 0; b.parry = 1; A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, 0, 'a parry stops the poison');
     for (let i = 0; i < 9; i++) A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, A.VENOM.most); }
 }
+// Hell: two games on one ring, every pair of them.
+for (const base of A.BOSSES) for (const guest of A.BOSSES) if (guest !== base) {
+  const foe = A.mixBoss(base.grades[3], guest), name = base.play + ' + ' + guest.play, has = g => A.plays(foe, g), start = () => { const b = A.battle(9000, [], {}, {}); b.rng = () => .99; b.guard = 5; b.plates = foe.plates; return b; };
+  assert(has(base.play) && has(guest.play) && ['armor', 'wild', 'decoy', 'counter', 'colour'].filter(has).length === 2, name); assert.deepEqual([foe.key, foe.hp, foe.grade], [base.key, base.grades[3].hp, 3], name); assert(!has('armor') || foe.plates > 0); assert(!has('wild') || foe.tide > .3); assert(!has('decoy') || foe.twin > 0); assert(!has('counter') || foe.hop > 0 && foe.feed > 0); assert(!has('colour') || foe.venom > 0);
+  let b = start(), r = A.foePress(b, foe, { hit: true, sharp: true, zone: 'right', right: false });     // the wrong key on a precise hit
+  if (has('colour')) { assert.equal(r.note, 'clash', name); assert(!r.hit && b.venom > 0 && b.hp === 9000, name); assert.equal(b.plates, foe.plates, name + ': the wrong key cracks nothing'); assert.deepEqual([b.guard, b.lives], [5, 3], name + ': poison only, no bite on top'); } else assert(r.hit, name);
+  b = start(); r = A.foePress(b, foe, { hit: false, decoy: true, zone: 'left' }); assert.equal(r.note, has('decoy') ? 'fake' : has('counter') ? 'counter' : '', name);
+  b = start(); r = A.foePress(b, foe, { hit: true, sharp: true, zone: 'right', right: true }); assert(r.hit && r.dealt > 0, name); if (has('armor')) assert.equal(b.plates, foe.plates - 1, name);
+}
+for (const b of A.BOSSES) for (const g of b.grades) assert(!g.also, 'a second game is only laid on for one fight');
 // One scale for the whole exploration. At every level: gather < search < fish and fights < locks < chests; each level is harder; rare materials climb the same scale.
 { const lv = [1, 2, 3, 4, 5], ms = (r, k = 0) => D0.windowMs(r, k), jobs = ['gather', 'search', 'fish', 'pickLock'];
   for (const l of lv) { const row = [...jobs.map(id => ms(D0.jobRing(id, l))), ms(D0.chestRing(l))]; for (let i = 1; i < row.length; i++) assert(row[i] < row[i - 1], 'level ' + l + ': ' + row.map(Math.round)); assert(ms(D0.ENCOUNTERS[l - 1]) < row[1] && ms(D0.ENCOUNTERS[l - 1]) > row[3], 'fights sit between searching and locks'); }
@@ -520,19 +530,19 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(z.g.state.boxes[0].length, 0);
   console.log('Direct battles, stop time, jobs, camp, harvest, feeding, repairs and offline saves passed');
 }
-// Five bosses, three grades each: all easy ones are open, each win opens the next grade of the same boss, costs one energy and drops mostly its own kind.
+// Five bosses, four grades each: all easy ones are open, each win opens the next grade of the same boss, costs one energy and drops mostly its own kind.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; s.bestTimes = {};
   const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); };
   for (const [i, base] of y.A.BOSSES.entries()) for (const boss of base.grades) {
-    y.rnd(.6); for (let g = boss.grade + 1; g < 3; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }
+    y.rnd(.6); for (let g = boss.grade + 1; g < 4; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }
     pick(i, boss.grade); a.sta = 100; s.energy = 12; a.equipBag = []; const vault = { ...s.vault }, gold = s.gold;
     y.get('raidGo').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100); assert.equal(s.energy, 11, 'one energy, no stamina');
-    const b = y.g.target.battle; assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
+    const b = y.g.target.battle, also = y.g.target.boss.also; assert.equal(!!also, boss.grade === 3, 'only hell mixes'); if (also) assert.notEqual(also.key, boss.key); assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
     for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
     const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock');
-    const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName));
-    assert.equal(text.includes('难度可以挑战了'), boss.grade < 2);
+    const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName + (also ? ' + ' + also.name : '')));
+    assert.equal(text.includes('难度可以挑战了'), boss.grade < 3);
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
     const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = n - (vault[id] || 0); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
     assert(got.all >= Math.round(boss.count * .55) && got.own >= Math.min(boss.own, got.all), JSON.stringify(got));
@@ -543,6 +553,15 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const B = y.A.bossBeaten; assert(B({ boss_3: 9 }, 'boss', 0) && !B({ boss_fixed: 9 }, 'boss', 1)); assert(B({ boss2_fixed: 9 }, 'boss2', 1) && !B({ boss2_1: 9 }, 'boss2', 2)); assert(B({ boss3_1: 9 }, 'boss3', 2)); assert(!B({ boss2_1: 9 }, 'boss') && !B({}, 'boss5') && !B(undefined, 'boss')); assert(B({ boss4_d2: 9 }, 'boss4', 1) && !B({ boss4_d2: 9 }, 'boss4', 2));
   // Without a pick the hardest open grade is shown.
   a.raid = 1; delete a.raidGrade; s.bestTimes = { boss2_fixed: 60 }; y.g.mode('hub'); y.get('raidGo').onclick(); assert.equal(y.g.target.boss.grade, 2);
+}
+// In hell the draw changes from fight to fight, a restart keeps it, and no arc ever leaps onto a fake.
+{
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = { boss4_d3: 9 }; a.raid = 3; a.raidGrade = 3; y.g.mode('hub'); s.energy = 1; const seen = new Set();
+  for (const roll of [0, .3, .6, .9]) { y.rnd(roll); y.get('raidTry').onclick(); y.run(1); const t = y.g.target; seen.add(t.boss.also.key); y.get('btnPause').onclick(); y.get('pauseAgain').onclick(); assert.equal(y.g.target.boss.also.key, t.boss.also.key); y.get('btnPause').onclick(); y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); }
+  assert.deepEqual([...seen].sort(), ['boss', 'boss2', 'boss3', 'boss5']); assert.equal(Object.keys(s.bestTimes).length, 1);
+  y.rnd(.6); y.get('raidTry').onclick(); y.run(1); const t = y.g.target; assert.equal(t.boss.also.key, 'boss3'); t.battle.max = t.battle.hp = 1e9; t.battle.guard = 9999; y.rnd(null); let fakes = 0, leaps = 0;
+  for (let n = 0; n < 300; n++) { t.battle.spent = 0; t.battle.lives = 3; t.rush = null; t.breakNow = false; y.g.press(true, false); y.run(4); assert(!(t.fake && t.leap)); fakes += !!t.fake; leaps += !!t.leap; }
+  assert(fakes > 50 && leaps > 30, fakes + ' ' + leaps);
 }
 // The arcs: a fake never touches the real one, both fit on the ring, and what changes on the way does so with room to react.
 {
@@ -595,7 +614,7 @@ for (const part of [0, .6]) {
     while (t.leap && k++ < 60) { t.rush = null; y.run(1); const d = Math.abs((y.g.ring.angle - was + 540) % 360 - 180); assert(d < 12, 'a jump of ' + d); was = y.g.ring.angle; } assert(!t.leap && Math.abs(by) > 38 && Math.abs(by) < 66, 'moves ' + by); assert(Math.abs((y.g.ring.angle - from - by + 1260) % 360 - 180) < .01, 'lands where it should'); }
   assert(leaps > 30, leaps);
 }
-console.log('Bosses passed: five kinds, three grades, their games, unlock, stamina, loot, old wins');
+console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, stamina, loot, old wins');
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.route = null; delete a.route;
