@@ -6659,7 +6659,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Walk down to the new hall while its floor rolls out.
     $('farmLand').classList.add('built');
     setTimeout(() => $('farmLand').classList.remove('built'), 1600);
-    $('farmWorld').scrollTo?.({ top: $('farmWorld').clientHeight * (CUT + (state.farmHalls - 1) * STRIP - 25) / 100, behavior: 'smooth' });
+    $('farmWorld').scrollTo?.({ top: $('farmWorld').clientHeight * (FRONT + (state.farmHalls - 1) * STRIP - 25) / 100, behavior: 'smooth' });
   }
   function hireHelper() {
     const h = F.helper.hire[state.farmHelpers || 0];
@@ -6848,11 +6848,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // Where things stand, in % of the visible view: [left, top]. A hall adds one strip of floor (art/hall.webp) at the cut line (styles.css: --cut, --strip).
-  const CUT = 74.87, STRIP = 36.46, ROW = STRIP / 2, LEFT = 24, RIGHT = 76;
+  const FRONT = 79, STRIP = 36.46, ROW = STRIP / 2, LEFT = 24, RIGHT = 76;
   // Two straight rows of stations with a free path between them, one row every half strip. A hall goes on in the same rhythm.
-  const pairs = tops => tops.flatMap(t => [[LEFT, t], [RIGHT, t]]), SPOTS = pairs([CUT - 2 * ROW, CUT - ROW, CUT]), HALL_SPOTS = pairs([ROW, 2 * ROW]);
+  const pairs = tops => tops.flatMap(t => [[LEFT, t], [RIGHT, t]]), SPOTS = pairs([FRONT - 2 * ROW, FRONT - ROW, FRONT]), HALL_SPOTS = pairs([ROW, 2 * ROW]);
   const MACHINES = [4, 6, 5, 6], MAKER_SPOTS = pairs([1.5 * ROW]);
-  const hallTop = kind => F.halls.slice(0, state.farmHalls || 0).flatMap((h, b) => h.kind === kind ? [CUT + b * STRIP] : []);
+  const hallTop = kind => F.halls.slice(0, state.farmHalls || 0).flatMap((h, b) => h.kind === kind ? [FRONT + b * STRIP] : []);
   const farmSpots = () => [...SPOTS, ...hallTop('grow').flatMap(y => HALL_SPOTS.map(([l, t]) => [l, y + t]))];
   const at = ([l, t]) => `left:${l}%;top:${t.toFixed(2)}cqh`;
   const furnCell = c => `background-position:${c % 5 * 25}% ${Math.floor(c / 5) / 3 * 100}%`;

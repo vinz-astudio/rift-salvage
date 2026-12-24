@@ -29,7 +29,7 @@
     { "file": "social-icons.png", "cols": 3, "rows": 1, "cell": 96, "key": "magenta" },
     { "file": "growth.webp", "size": [1254, 1254] },
     { "file": "tanks.webp", "size": [600, 200] },
-    { "file": "greenhouse.webp", "size": [1024, 1536] },
-    { "file": "hall.webp", "size": [1024, 560] }
+    { "file": "greenhouse.webp", "size": [1024, 1536], "source": "Gemini image generation (agy), 2026-12-24" },
+    { "file": "hall.webp", "size": [1024, 560], "source": "cut from greenhouse.webp by tools/build-hall.py" }
   ]
 }
