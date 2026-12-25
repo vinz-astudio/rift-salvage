@@ -2930,3 +2930,29 @@ span.rarity {
 @media (max-width:350px) { #farmActions { padding:9px; } .farm-tabs button { font-size:12px; } .bot-only { padding:0 7px 0 4px; font-size:12px; } .farm-head > b { font-size:16px; } .batch-choice, .batch-choice > .farm-pic { column-gap:7px; } }
 /* On a short phone the list of foods needs the room more than the introduction. */
 @media (max-height:640px) { #farmSheet { padding:4px 6px; } #farmActions { padding-block:7px; } #farmActions.pick > p { display:none; } .farm-list { margin-top:6px; } .farm-dock { padding-top:5px; } #farmActions .slot-note { margin-bottom:3px; font-size:12px; line-height:1.2; } #farmActions.pick > .farm-tabs { margin-top:5px; } #farmActions.pick .farm-tabs button { min-height:34px; } #farmActions.pick .slot-row + .farm-tabs { margin-top:4px; } .farm-go { min-height:44px; margin-top:6px; } }
+/* The game's own question card (ASK in app.js): cream paper, brown line, dark solid keys with light words (4.5:1 or more). */
+.ask-modal { position:absolute; inset:0; z-index:63; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(20,12,10,.74); }
+.ask-modal.open { display:flex; }
+.ask-card { width:min(100%,340px); display:grid; gap:12px; padding:18px 16px 16px; border:3px solid #4a2c22; border-radius:20px; background:#fff3d8; color:#4a2620; text-align:center; box-shadow:inset 0 -6px #e6cfa6,0 5px #100e14; animation:ask-in .16s ease-out; }
+.ask-card.danger { border-color:#7a2d25; }
+.ask-icon { justify-self:center; display:grid; place-items:center; width:58px; height:58px; margin-top:-46px; border:3px solid #4a2c22; border-radius:50%; background:#ffc95e; font-size:28px; box-shadow:inset 0 -4px #0002; }
+.ask-card.danger .ask-icon { background:#ffb49a; border-color:#7a2d25; }
+.ask-card h3 { margin:0; font-size:18px; font-weight:900; line-height:1.3; color:#4a2620; overflow-wrap:anywhere; }
+.ask-card p { margin:0; max-height:calc(44 * var(--dvh)); overflow-y:auto; font-size:14px; line-height:1.55; color:#5e3d30; overflow-wrap:anywhere; }
+.ask-card p .kit,.ask-card p .kit-sign { font-size:18px; vertical-align:-3px; }
+.ask-field { width:100%; box-sizing:border-box; padding:10px 12px; border:2px solid #4a2c22; border-radius:12px; background:#fffaf0; color:#4a2620; font:inherit; font-size:16px; text-align:left; }
+textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
+.ask-keys { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.ask-keys button { min-height:48px; padding:4px 10px; border:2px solid #2b1a14; border-radius:12px; font:inherit; font-size:16px; font-weight:900; cursor:pointer; box-shadow:inset 0 -4px #0004; }
+.ask-keys button:active { transform:translateY(2px); box-shadow:inset 0 -2px #0004; }
+.ask-no { background:#6d5a50; color:#fff3d8; }
+.ask-yes { background:#2f6b45; color:#fff3d8; }
+.ask-card.danger .ask-yes { background:#a3352f; }
+@keyframes ask-in { from { transform:scale(.92); opacity:0; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .ask-card { animation:none; } }
+/* The lock after a piece's name: lit when locked, dim when not. Salvage stands under 换上. */
+.gear-name { display:flex; align-items:center; gap:4px; min-width:0; } .gear-name b { min-width:0; overflow-wrap:anywhere; }
+.gear-lock { flex:none; display:grid; place-items:center; width:44px; height:44px; margin:-8px -6px -8px 0; padding:0; border:0; background:none; font-size:18px; line-height:1; cursor:pointer; filter:grayscale(1) brightness(.75); opacity:.4; }
+.gear-lock.on { filter:drop-shadow(0 0 4px #ffc95e); opacity:1; }
+.row-keys { flex:none; display:flex; flex-direction:column; gap:6px; } .gear-row .row-keys .pill-btn { min-height:44px; }
+.store-tile .tile-lock { position:absolute; left:-6px; bottom:-6px; display:grid; place-items:center; width:22px; height:22px; border:2px solid #201d25; border-radius:50%; background:#ffc95e; font-size:12px; font-style:normal; line-height:1; }

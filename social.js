@@ -484,9 +484,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else s.requests = s.requests.filter(x => x !== r);
     G.save(); paintBadges(); render();
   }
-  function unfriend(uid) {
+  async function unfriend(uid) {
     const s = S(), f = s.friends.find(x => x.uid === uid);
-    if (!f || !confirm(_t`删除好友「${f.name}」？`)) return;
+    if (!f || !await window.RIFT_ASK.sure({ icon: '👋', title: _t`删除好友「${f.name}」？`, yes: _t('删除'), danger: true })) return;
     s.friends = s.friends.filter(x => x !== f);
     send(uid, { type: 'friend_bye' }).catch(() => null);
     G.save(); render();
@@ -563,7 +563,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>`).join('') : `<div class="social-empty">${empty}</div>`;
     document.querySelectorAll('[data-mtab2]').forEach(b => b.onclick = () => { mailTab = b.dataset.mtab2; renderMail(); });
     $('mailOpenAll').onclick = () => { openAll(mailTab); S().mail.forEach(m => { if (m.tab === mailTab) m.open = true; }); G.save(); renderMail(); paintBadges(); };
-    $('mailClear').onclick = () => { if (!list.length || !confirm(_t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`)) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
+    $('mailClear').onclick = async () => { if (!list.length || !await window.RIFT_ASK.sure({ icon: '🗑️', title: _t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`, yes: _t('清空'), danger: true })) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
     document.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => {
       const m = S().mail.find(x => x.id === b.dataset.mopen); if (!m) return;
       m.open = !m.open; openMail(m.id); G.save(); renderMail(); paintBadges();
