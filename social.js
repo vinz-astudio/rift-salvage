@@ -173,6 +173,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function dropped(dish, price) {
     const s = S(), key = s.learnedAs[dish.id];
     if (key) { s.learned = s.learned.filter(k => k !== key); delete s.learnedAs[dish.id]; }
+    renamed(dish, price);
+  }
+  // The same for the old name of a dish that gets a new one: orders arrive by name.
+  function renamed(dish, price) {
+    const s = S();
     s.dropped = [...lately(s), { name: clip(clip(dish.name, 24), 24), price, at: Date.now() }].slice(-20);
   }
   const lately = s => s.dropped.filter(x => x && Date.now() - x.at < 2 * 86400000);
@@ -733,7 +738,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   paintBadges(); paintDock();
 
   window.RIFT_SOCIAL = {
-    card, leave, dropped, lostForGood,
+    card, leave, dropped, renamed, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
       requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
   };

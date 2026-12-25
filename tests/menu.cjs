@@ -465,3 +465,22 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   assert.equal(list.rows.length,50);
   console.log('Long menu selection, search and filtering passed');
 }
+
+// Renaming: only the player's own dishes; an empty or unchanged name does nothing; orders already taken follow.
+(async () => {
+  const keys = {}, urDef = D.UR_RECIPES[0], ask = c.window.RIFT_ASK, was = ask.text, told = [];
+  get('restMenuPane').querySelectorAll = sel => (keys[sel] = [{ dataset: {} }]);
+  get('restMenuPane').parentElement = null;
+  const own = { ...dish, id: 1, name: 'old' };
+  Object.assign(state, { dishes: [own, { ...dish, id: 3, learnedFrom: 'x' }, { ...urDef, isUR: true }], menu: { 1: { active: true, price: 5 } } });
+  const to = async (id, name) => { ask.text = async () => name; renderRestaurantMenu(); const b = keys['[data-rename-dish]'][0]; b.dataset.renameDish = id; b.onclick(); await new Promise(r => setImmediate(r)); };
+  renderRestaurantMenu(); assert.equal(html.split('data-rename-dish=').length, 2, 'one key: the own dish');
+  const social = c.window.RIFT_SOCIAL; c.window.RIFT_SOCIAL = { ...social, renamed: d => told.push(d.name), lostForGood: () => false };
+  state.seats[0] = { dishId: 1, dishName: 'old', price: 5 };
+  for (const no of [null, '  ', '<>', 'old']) { await to('1', no); assert.equal(own.name, 'old'); }
+  await to('3', 'x'); await to(String(urDef.id), 'x'); assert.equal(told.length, 0);
+  await to('1', ' <b>新"名 '); assert.equal(own.name, 'b新名'); assert.equal(state.seats[0].dishName, 'b新名'); assert.deepEqual(told, ['old']); assert(html.includes('b新名'));
+  await to('1', 'x'.repeat(40)); assert.equal(own.name.length, 24);
+  ask.text = was; c.window.RIFT_SOCIAL = social; state.seats[0] = null;
+  console.log('Renaming dishes passed');
+})().catch(e => { console.error(e); process.exit(1); });

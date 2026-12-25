@@ -2703,6 +2703,7 @@ span.rarity {
 #restMenuPane .card-list .rec-info > div[style*="amber"] { color:#873d20 !important; }
 #restMenuPane .dish-stock { border-top:1px dashed #ae7e4a; }
 #restMenuPane .dish-foot .text-key { color:#91382d; }
+#restMenuPane .rec-title .text-key { color:#7a4a12; margin-block:-12px; }
 #restMenuPane .dish-stock[open] > div, #restMenuPane .rec-info > .rec-cost, #restMenuPane .drop-ask { background:#34282a; color:#fff1d3; border-radius:8px; padding:8px; }
 #restMenuPane .price-strip { border-color:#ae7e4a; }
 #restMenuPane .price-strip .pill-btn { background:#754129; color:white; }

@@ -930,7 +930,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!o.only) box.querySelector('[data-ask="no"]').onclick = () => done(null);
         box.querySelector('[data-ask="yes"]').onclick = () => done(input ? input.value : true);
         box.onclick = e => { if (e.target === box) done(null); };
-        if (input) { input.focus(); input.onkeydown = e => { if (e.key === 'Enter' && input.tagName === 'INPUT') done(input.value); }; }
+        if (input) { input.focus(); input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && input.tagName === 'INPUT') done(input.value); }; }
       });
     }
     return {
@@ -5442,6 +5442,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
 
+  // The player's own dishes can get another name at any time. Collection recipes and dishes learned from other diners keep theirs.
+  const canRename = dish => !dish.isUR && !dish.learnedFrom && canDrop(dish);
+  async function renameDish(id) {
+    const find = () => state.dishes.find(d => String(d.id) === id && canRename(d));
+    if (!find()) return;
+    const typed = await ASK.text({ title: _t('给这道菜改名'), text: _t('最多 24 个字'), value: find().name, max: 24, yes: _t('改名') });
+    const dish = find(), name = plainName(typed).trim().slice(0, 24);
+    if (!dish || !name || name === dish.name) return;
+    window.RIFT_SOCIAL?.renamed(dish, state.menu[id] ? priceOf(dish) : 0);
+    dish.name = name;
+    for (const s of state.seats) if (s?.dishId === dish.id) s.dishName = name;   // orders already taken show the new name too
+    const query = $('restMenuPane').parentElement?.querySelector('#menuBoard input');
+    if (query && !name.toLowerCase().includes(query.value.trim().toLowerCase())) query.value = '';   // the dish stays on screen
+    noteGuide('rename_dish');
+    saveState(); renderRestaurantMenu();
+    toast(_t`已改名为「${name}」`);
+  }
+
   // The list lives outside the editor so price changes never reset its scroll or search.
   function menuSelection(board, equipOk) {
     const list = board.querySelector('.dish-list'), query = board.querySelector('input');
@@ -5558,12 +5576,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const mats = Object.entries(d.materials || {}).map(([k, n]) => _t`${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
           const asking = dropAsk === String(d.id);
           const dropKey = canDrop(d) ? `<button class="text-key" data-drop-dish="${d.id}" aria-expanded="${asking}">${_t('遗忘')}</button>` : '';
+          const nameKey = canRename(d) ? ` <button class="text-key" data-rename-dish="${d.id}">${_t('改名')}</button>` : '';
           const dropBox = asking ? _t`<div class="drop-ask"><p>确定遗忘「${d.name}」？遗忘后无法恢复菜谱。已点的单会照常做完。${window.RIFT_SOCIAL?.lostForGood(d) ? _t('这道菜是在别家学来的，不能在那里再学一次。') : ''}</p><button class="pill-btn danger" data-drop-yes="${d.id}">确认遗忘</button><button class="pill-btn" data-drop-no>保留</button></div>` : '';
           return _t`
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
                 ${plateHtml(d, 150)}
-                <div class="rec-title">${starCorner(d) + (d.isUR ? D.rarity(d.tier) + ' ' : '')}${d.name} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
+                <div class="rec-title">${starCorner(d) + (d.isUR ? D.rarity(d.tier) + ' ' : '')}${d.name + nameKey} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
                 ${missing.length ? _t`<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join(_t('；'))}</div>` :
                   `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || _t('备料')).join(' → ')}</div>`}
                 <details class="dish-stock" data-stock-id="${d.id}" ${expanded.has(String(d.id)) ? 'open' : ''}><summary>${hasMat ? _t('食材') : _t('缺料 · 食材')}</summary>
@@ -5608,6 +5627,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('restMenuPane').querySelectorAll('[data-drop-dish]').forEach(b => {
       b.onclick = () => { dropAsk = dropAsk === b.dataset.dropDish ? '' : b.dataset.dropDish; renderRestaurantMenu(); $('restMenuPane').querySelector('.drop-ask')?.scrollIntoView({ block: 'nearest' }); };
     });
+    $('restMenuPane').querySelectorAll('[data-rename-dish]').forEach(b => { b.onclick = () => renameDish(b.dataset.renameDish); });
     $('restMenuPane').querySelectorAll('[data-drop-no]').forEach(b => { b.onclick = () => { dropAsk = ''; renderRestaurantMenu(); }; });
     $('restMenuPane').querySelectorAll('[data-drop-yes]').forEach(b => { b.onclick = () => dropDish(b.dataset.dropYes); });
     $('restMenuPane').querySelectorAll('[data-price-dish]').forEach(inp => {
