@@ -202,7 +202,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (m.type === 'order') {
         const pay = payFor(dish, m.amount);
         if (!pay || !countOrder('paid', who.uid, at)) continue;
-        G.state.gold += pay;
+        G.state.gold += pay; G.book?.('in', pay);
         H.addFan(G.state, codeOf(who.uid));
         addMail('player', 'record', _t`🍽️ ${who.name} 点了「${dish}」`, _t`支付 ${pay} 金币，已入账。`, { at });
       } else if (m.type === 'review') {

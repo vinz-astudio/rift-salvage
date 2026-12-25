@@ -15,14 +15,14 @@ fs.mkdirSync(out, { recursive: true });
   let no = 0, last = '', same = 0; const shot = k => p.screenshot({ path: `${out}/${lang}-${String(++no).padStart(2, '0')}-${k}.jpg`, type: 'jpeg', quality: 80 });
   await p.click('#btnEnterGame'); await p.waitForTimeout(900); await p.click('#confirmBossLook'); await p.waitForTimeout(700);
   const KEYS = ['btnModeRest', 'btnModeRest', 'btnModeMap', 'btnFarm'], sets = [...from].map(Number);
-  if (sets[0]) { await p.evaluate(() => { const s = RIFT_GAME.state; s.guide.at[0] = 4; s.gold = 700; s.vault.blue_corn = 12; s.adv.gearInv.iron_shovel = 1; document.getElementById('guideModal').classList.remove('open'); }); }
+  if (sets[0]) { await p.evaluate(() => { const s = RIFT_GAME.state; s.guide.at[0] = 5; s.gold = 700; s.vault.blue_corn = 12; s.adv.gearInv.iron_shovel = 1; document.getElementById('guideModal').classList.remove('open'); }); }
   let set = sets.shift(); await p.evaluate(k => document.getElementById(k).click(), KEYS[set]);
   const t0 = Date.now(), G = f => p.evaluate(f);
   for (let i = 0; i < 1400 && Date.now() - t0 < 400000; i++) {
     const s = await G(() => { const g = RIFT_GAME.state.guide, r = document.getElementById('guideRing'), q = r.getBoundingClientRect(), bar = document.getElementById('guideBar');
       const T = RIFT_GUIDE._test, ch = T.here(); for (const p of RIFT_GAME.state.farm || []) if (p.end > Date.now() + 5000 && !p.auto && g.at[3] !== 5) p.end = Date.now() + 3000;
       return { at: ch < 0 ? '-' : T.SETS[ch][g.at[ch]].id, sets: g.at, done: g.done, card: document.getElementById('guideModal').classList.contains('open'), ok: bar.classList.contains('ok') && !bar.hidden, bar: bar.hidden ? '' : bar.innerText.replace(/\s+/g, ' '), ring: r.hidden ? null : [q.x + q.width / 2, q.y + q.height / 2], fight: RIFT_GAME.fighting, aim: RIFT_GUIDE._test.aim, gold: RIFT_GAME.state.gold }; });
-    if (!s.card && s.sets[set] >= [4, 9, 7, 7][set] && !(set === 0 && !sets.length && s.fight)) {
+    if (!s.card && s.sets[set] >= [5, 9, 7, 7][set] && !(set === 0 && !sets.length && s.fight)) {
       if (!sets.length) break;
       set = sets.shift(); console.log('--- set ' + set); await G(() => { if (RIFT_GAME.editMode) document.getElementById('btnBuildDone').click(); if (RIFT_GAME.window) document.getElementById('closeDrawer').click(); }); await p.waitForTimeout(300); await p.evaluate(k => document.getElementById(k).click(), KEYS[set]); await p.waitForTimeout(500); continue;
     }
@@ -39,6 +39,7 @@ fs.mkdirSync(out, { recursive: true });
     if (s.at === 'swap' && !s.ring) await G(() => { const s = RIFT_GAME.state; for (const o of s.swaps?.list || []) for (const [id, n] of Object.entries(o.ask)) s.vault[id] = Math.max(s.vault[id] || 0, n); document.getElementById('closeFarm')?.click(); });
     if (s.ring) {
       if (s.aim === '#btnLabRun' && !await G(() => !!document.querySelector('#btnLabRun.running'))) { await p.mouse.click(...s.ring); await p.waitForTimeout(s.at === 'soup' ? 3700 : 850); await p.mouse.click(...s.ring); }
+      else if (s.aim === '#buildTray .ready') { const spot = [[.42, .33], [.55, .36], [.35, .36], [.5, .4]][same % 4]; await p.mouse.move(...s.ring); await p.mouse.down(); await p.waitForTimeout(350); await p.mouse.move(w * spot[0], h * spot[1], { steps: 8 }); await p.waitForTimeout(150); await p.mouse.up(); }
       else if (s.aim === '.raid-keys') await p.click('#raidGo');
       else await p.mouse.click(...s.ring);
     } else { const k = await G(() => { const b = [...document.querySelectorAll('.adv-card:not([hidden]) button, .loot-card button, #stageBox button')].filter(x => x.offsetParent && !x.disabled); if (b.length) { b.at(-1).click(); return b.at(-1).innerText; } }); if (k) console.log('   pressed ' + k); }
