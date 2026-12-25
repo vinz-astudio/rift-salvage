@@ -248,7 +248,11 @@
     Q.give({ gold: t.gold });
     if (full(list)) Q.give(levelGift(t.topic, t.lv));
     G.cue('coin'); G.touch(); G.save(); G.hud();
-    openTopic(t.topic.id, full(list) ? _t`「${LEVELS[t.lv].name}」全部完成，奖励都收下了` : _t`收下 ${t.gold} 金币`);
+    // The page is drawn again, but the row that was claimed stays where it was on screen: no jump back to the top.
+    const box = $('guideBody'), row = () => box.querySelector(`[data-row="${t.id}"]`), was = row()?.getBoundingClientRect().top;
+    const news = full(list) ? _t`「${LEVELS[t.lv].name}」全部完成，奖励都收下了` : _t`收下 ${t.gold} 金币`;
+    openTopic(t.topic.id, news);
+    if (was !== undefined && row()) { box.scrollTop += row().getBoundingClientRect().top - was; G.toast('✓ ' + news); }   // the line on top is out of sight
   }
   function start(t) {
     if (ready(t)) return claim(t);
@@ -264,7 +268,7 @@
     const done = got(t), ok = ready(t), on = current() === t;
     const part = !done && !ok && t.goal > 1 ? ` <small>${Math.max(0, Math.min(t.goal, Math.floor(t.count())))}/${t.goal}</small>` : '';
     const key = done ? `<span>✓ ${_t('已领取')}</span>` : `<button class="pill-btn ${ok ? 'ok' : 'amber'}" data-lesson="${t.id}">${ok ? _t('领取') : on ? _t('继续') : _t('去做')}</button>`;
-    return `<li class="${done ? 'done' : on ? 'now' : ''}"><div><b>${t.title}${part}</b><p>${t.how}</p></div><div class="lesson-pay"><em>${COIN}${t.gold}</em>${key}</div></li>`;
+    return `<li class="${done ? 'done' : on ? 'now' : ''}" data-row="${t.id}"><div><b>${t.title}${part}</b><p>${t.how}</p></div><div class="lesson-pay"><em>${COIN}${t.gold}</em>${key}</div></li>`;
   }
   function levelLine(topic, lv) {
     const g = levelGift(topic, lv);
