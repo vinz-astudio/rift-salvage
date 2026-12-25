@@ -1,5 +1,6 @@
 // Runs in the page. Reports visible text that leaves its box, the screen, or overlaps other text,
-// and visible Chinese in the English game. Returns { han, out, edge, overlap, uneven, ring, small }.
+// and visible Chinese in the English game. Returns { han, out, edge, overlap, uneven, ring, small, bar }.
+// bar: result cards and messages that reach the bar on top or the home bar, and anything else drawn over the bar on top.
 // ring: words in the middle of a battle ring that leave its cream plate. small: text under 10 px.
 (() => {
   const W = innerWidth, H = innerHeight, han = new Set(), out = new Set(), edge = new Set(), overlap = new Set();
@@ -135,6 +136,19 @@
       if (r.bottom > b.bottom + 4 || r.top < b.top - 4) { out.add('KEY ' + (el.textContent.trim().slice(0, 16) || name(el)) + ' cut by ' + name(q.parentElement)); break; }
     }
   }
+  const bar = new Set(), top = document.getElementById('topBar'), low = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bot')) || 0;
+  if (top && visible(top)) {
+    const b = top.getBoundingClientRect();
+    for (const el of document.querySelectorAll('.toast.show, .loot-card, .adv-card, .away-card, .pause-card, .cruise-card, .trader-call, .exp-event')) {
+      const r = el.getBoundingClientRect(); if (!r.height || !visible(el)) continue;
+      if (r.top < b.bottom) bar.add(name(el) + ' starts ' + Math.round(b.bottom - r.top) + 'px too high');
+      if (r.bottom > H - low + 1) bar.add(name(el) + ' ends ' + Math.round(r.bottom - H + low) + 'px too low');
+    }
+    for (let x = 4; x < W; x += 24) for (let y = 4; y < b.bottom - 2; y += 12) {
+      const over = document.elementsFromPoint(x, y).find(e => !e.contains(top) && (top.contains(e) || solid(e)));
+      if (over && !top.contains(over) && !over.closest('.merchant-modal, .ask-modal, .cover-screen, .drop-veil')) bar.add(name(over) + ' covers the bar on top');
+    }
+  }
   // A row of keys where one wraps to more lines than its neighbours.
   const lines = el => { const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.25; const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter(q => q.width > 1); if (!rs.length) return 0; const ys = new Set(rs.map(q => Math.round(q.top / (lh * .6)))); return ys.size; };
   const uneven = new Set();
@@ -146,5 +160,5 @@
     for (const group of byTop.values()) { if (group.length < 2) continue; const n = group.map(lines); if (Math.max(...n) > Math.min(...n) && Math.max(...n) > 1) uneven.add(group.map((k, i) => k.textContent.trim().slice(0, 14) + '(' + n[i] + ')').join(' | ')); }
   });
   tapAll.remove();
-  return { ring: [...ring], small: [...small], han: [...han], out: [...out], edge: [...edge], overlap: [...overlap], uneven: [...uneven] };
+  return { ring: [...ring], small: [...small], han: [...han], out: [...out], edge: [...edge], overlap: [...overlap], uneven: [...uneven], bar: [...bar] };
 })()

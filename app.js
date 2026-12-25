@@ -33,6 +33,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // iOS settles the real sizes some time after launch and after coming back.
   for (const name of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(name, fitScreen);
   for (const ms of [100, 400, 1200, 3000]) setTimeout(fitScreen, ms);
+  // Result cards and short messages start below the bar on top (--bar in styles.css). Its height changes with the notch and the size of the screen.
+  if (window.ResizeObserver) {
+    const bar = document.getElementById('topBar');
+    new ResizeObserver(() => { if (bar.offsetHeight) document.documentElement.style.setProperty('--bar', bar.offsetHeight + 'px'); }).observe(bar, { box: 'border-box' });
+  }
   // The game stays upright on a phone however it is turned. A web page cannot hold the screen of an iPhone, so when the
   // phone lies on its side the whole page is turned back by the same angle. Computers and tablets are left alone.
   // turn: 0 upright, 90 or -90 on its side (the way window.orientation counts).
