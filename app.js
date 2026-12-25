@@ -903,6 +903,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     el.classList.add('show');
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
   }
+  // The game's own question card, in place of the browser's confirm() and prompt(): it keeps the game's look and does not
+  // freeze the camera on iPhone. sure({ title, text, yes, danger, icon }) gives true or false;
+  // text({ title, text, value, max, lines }) gives the words typed, or null. window.RIFT_ASK lets the other files use it.
+  const ASK = (() => {
+    let box = null, done = null;
+    const esc = s => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && done) done(null); });
+    function open(o, field = '') {
+      if (done) done(null);
+      if (!box) { box = document.createElement('div'); box.className = 'ask-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); $('app').appendChild(box); }
+      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
+        + `${o.text ? `<p>${o.html ? o.text : esc(o.text)}</p>` : ''}${field}<div class="ask-keys"><button class="ask-no" data-ask="no">${esc(o.no || _t('取消'))}</button>`
+        + `<button class="ask-yes" data-ask="yes">${esc(o.yes || _t('确定'))}</button></div></div>`;
+      box.classList.add('open');
+      return new Promise(res => {
+        const input = box.querySelector('.ask-field');
+        done = v => { done = null; box.classList.remove('open'); box.innerHTML = ''; res(v); };
+        box.querySelector('[data-ask="no"]').onclick = () => done(null);
+        box.querySelector('[data-ask="yes"]').onclick = () => done(input ? input.value : true);
+        box.onclick = e => { if (e.target === box) done(null); };
+        if (input) { input.focus(); input.onkeydown = e => { if (e.key === 'Enter' && input.tagName === 'INPUT') done(input.value); }; }
+      });
+    }
+    return {
+      sure: o => open(o).then(v => v === true),
+      text: o => open(o, o.lines ? `<textarea class="ask-field" rows="4">${esc(o.value)}</textarea>` : `<input class="ask-field" type="text" maxlength="${o.max || 40}" value="${esc(o.value)}">`)
+    };
+  })();
+  window.RIFT_ASK = ASK;
   // For steps that cannot be undone: the first tap explains, a second one within 3 seconds goes ahead.
   let armedTap = { key: '', at: 0 };
   function tapTwice(key, text) {
@@ -7512,9 +7541,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const [k, n] of Object.entries(gift)) { state.vault[k] = (state.vault[k] || 0) + n; markDiscoveredItem(k); }
     saveState(); renderCodex(); toast(_t('已补充试玩素材到仓库！'));
   };
-  $('btnReset').onclick = () => {
-    if (!confirm(_t('确认重置游戏进度？（本机账户 UID 保留）'))) return;
-    if (!backupHere('reset')) return;
+  $('btnReset').onclick = async () => {
+    if (!await ASK.sure({ icon: '⚠️', title: _t('重置游戏进度？'), text: _t('全部进度从头开始。本机账户 UID 保留。'), yes: _t('重置'), danger: true })) return;
+    if (!await backupHere('reset')) return;
     markPlayed();
     state = defaultState(); restoreExploration(); adventure.restore(); setMainMode('rest'); selectedUid = null; lab = resetLabState();
     saveState(); updateHUD(); renderBag(); toast(_t('已重置游戏进度'));
@@ -7697,12 +7726,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div style="font-size:12px;color:var(--muted);">${_t('没选的那份会被换掉。选好之前，进度只存在这台设备。')}</div>
       `;
-      const sure = () => confirm(_t('确定吗？没选的那份进度会被换掉，不能换回来。'));
-      $('btnUseCloudSave').onclick = () => { if (sure()) applyCloudState(pendingCloudConflict, true); };
+      const sure = () => ASK.sure({ icon: '⚠️', title: _t('确定吗？'), text: _t('没选的那份进度会被换掉，不能换回来。'), yes: _t('确定换掉'), danger: true });
+      $('btnUseCloudSave').onclick = async () => { if (await sure() && await backupHere('device')) applyCloudState(pendingCloudConflict, true); };
       $('btnKeepLocalSave').onclick = async () => {
-        if (!sure()) return;
+        if (!await sure()) return;
         const other = pendingCloudConflict, sum = other.summary || {};
-        if (!keepBackup('choice', 'cloud', copyOf(other.state, { gold: sum.gold, rep: sum.rep, lv: sum.exploreLv })) && !confirm(NO_ROOM())) return;
+        if (!keepBackup('choice', 'cloud', copyOf(other.state, { gold: sum.gold, rep: sum.rep, lv: sum.exploreLv })) && !await noRoom()) return;
         try {
           const done = await syncNow(other);
           toast(done === 'push' ? _t('已将这台设备的进度存入你的游戏账户') : _t('账户里的进度刚刚又更新了，请再选一次'));
@@ -7772,10 +7801,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // The copies kept on this device (keepBackup) have no page of their own: progress belongs to the account.
-  const NO_ROOM = () => _t('这台设备的空间不够。继续的话，被换掉的进度会找不回来。仍要继续吗？');
+  const noRoom = () => ASK.sure({ icon: '⚠️', title: _t('这台设备的空间不够'), text: _t('继续的话，被换掉的进度会找不回来。仍要继续吗？'), yes: _t('仍要继续'), danger: true });
   const fullState = () => ({ ...state, map: adventure.dump() });
-  // Before the player replaces what is here. False when they decide to stop.
-  const backupHere = why => keepBackup('choice', why, copyOf(fullState())) || confirm(NO_ROOM());
+  // Before the player replaces what is here. False (in a promise) when they decide to stop.
+  const backupHere = async why => keepBackup('choice', why, copyOf(fullState())) || noRoom();
   // Puts another save in place and starts the game again with it. note goes into the sync record.
   function switchSave(full, note) {
     const { map, ...next } = full;
@@ -7790,11 +7819,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const thisDevice = isIOS ? DEVICES[0] : isAndroid ? DEVICES[1] : /Windows/.test(ua) ? DEVICES[2] : /Mac/.test(ua) ? DEVICES[3] : '';
   // The lit map has its own storage key, so it travels inside the cloud save and is taken out again.
   const cloudPayload = () => ({ account: localAccount, state: fullState(), shop: window.RIFT_SOCIAL?.card() || null, device: thisDevice });
-  // chosen: the player picked the account copy. Otherwise it follows by itself, and only when a backup could be kept.
+  // chosen: the player picked the account copy, and the caller kept a backup first. Otherwise it follows by itself, and only when a backup could be kept.
   function applyCloudState(cloudData, chosen = false) {
     if (!cloudData?.state) return false;
     const uid = window.RiftCloud?.user?.uid;
-    if (chosen ? !backupHere('device') : (sync.uid || sync.played) && !keepBackup('auto', 'newer', copyOf(fullState()))) return false;
+    if (!chosen && (sync.uid || sync.played) && !keepBackup('auto', 'newer', copyOf(fullState()))) return false;
     try {
       switchSave(cloudData.state, uid ? { uid, at: cloudData.updatedAt || 0, line: cloudData.line || null, play: cloudData.play || null, played: false, trying: [] } : {});
       pendingCloudConflict = null;
@@ -7954,14 +7983,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   });
   // A save as text: what the install page in the browser copied (install.js). It asks before it replaces a game that has begun.
-  function importSave(text) {
+  async function importSave(text) {
     try {
       const parsed = JSON.parse(text || '{}');
       const nextState = parsed.state || parsed;
       if (!nextState || !Array.isArray(nextState.boxes)) throw new Error('bad');
       const { map = parsed.map, ...rest } = nextState, ready = loadState(JSON.stringify(rest));   // a file it cannot read changes nothing
       const fresh = notStarted();
-      if (!fresh && (!confirm(_t('用带来的进度换掉现在的？现在的进度找不回来。')) || !backupHere('import'))) return;
+      if (!fresh && (!await ASK.sure({ icon: '⚠️', title: _t('用带来的进度换掉现在的？'), text: _t('现在的进度找不回来。'), yes: _t('换掉'), danger: true }) || !await backupHere('import'))) return;
       if (fresh && typeof parsed.account?.nickname === 'string' && parsed.account.nickname) { localAccount.nickname = parsed.account.nickname.slice(0, 20); saveLocalAccount(); }
       markPlayed();
       state = ready; rescueFrontItems(state); restoreExploration(); setTimeout(reportPlacement, 1500);
@@ -7978,7 +8007,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The installed app on an iPhone cannot read what Safari keeps, so progress from there comes over the clipboard.
   async function pasteSave() {
     let text = '';
-    try { text = await navigator.clipboard.readText(); } catch { text = prompt(_t('读不到剪贴板。请把复制的进度粘贴在这里：')) || ''; }   // the phone said no
+    try { text = await navigator.clipboard.readText(); } catch { text = await ASK.text({ title: _t('读不到剪贴板'), text: _t('请把复制的进度粘贴在这里：'), lines: true, yes: _t('带入') }) || ''; }   // the phone said no
     if (/^\s*\{[^]*"boxes"/.test(text)) { return importSave(text); }
     toast(_t('没有读到进度。请先回浏览器打开游戏网址，点「复制进度」，再回来点这里。'));
   }

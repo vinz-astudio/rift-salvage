@@ -148,7 +148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const EXPLORE_LEVELS = [
     { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.8,.2,0], urRate: .004, attack: .05 },
     { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,5,.95,.05], urRate: .006, attack: .07 },
-    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [0,54,31,12,2.7,.3], urRate: .008, attack: .09 },
+    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [8,46,31,12,2.7,.3], urRate: .008, attack: .09 },
     { lv: 4, fee: 50, probs: [0,21,51,22,5,1], urRate: .010, attack: .12 },
     { lv: 5, fee: 100, probs: [0,0,46,35,15,4], urRate: .012, attack: .15 }
   ];

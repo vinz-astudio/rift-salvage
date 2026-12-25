@@ -30,8 +30,11 @@ function device(db = {}, agent = 'Windows') {
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: listen, activeElement: null, hidden: false, title: '' },
     localStorage: store, setTimeout: (f, ms) => { timers.push([f, now + (ms || 0)]); return timers.length; }, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   vm.runInContext('Date.now = () => wall()', c);
+  c.askStub = { sure: async () => d.answer, text: async () => null };
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
+    // The game's question card needs a real page: here it answers what d.answer says, like confirm() does.
+    if (f === 'app') s = s.replace('const ASK = (() => {', 'const ASK = globalThis.askStub || (() => {');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, saveState, sync, backups, importSave, syncNow, get asking() { return pendingCloudConflict; }, get stopped() { return otherTab; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
@@ -162,8 +165,8 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
   {
     const from = device(); from.play(4321); const text = JSON.stringify({ state: JSON.parse(from.db[SAVE]) });
     const d = device(), was = d.g.state.gold; d.g.importSave('{oops'); d.g.importSave(JSON.stringify({ state: { boxes: [[]], dishes: 5 } })); assert.equal(d.g.state.gold, was);
-    d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9); d.answer = false; d.g.importSave(text); assert.equal(d.g.state.gold, 9, 'a game that has begun is only replaced after a yes');
-    d.answer = true; d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9);
+    d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9); d.answer = false; await d.g.importSave(text); assert.equal(d.g.state.gold, 9, 'a game that has begun is only replaced after a yes');
+    d.answer = true; await d.g.importSave(text); assert.equal(d.g.state.gold, 4321); d.play(9);
     try { d.get('btnReset').onclick(); } catch {}         // drawing the workshop needs a real page
     assert.equal(d.g.backups()[0].gold, 9);
     const app = fs.readFileSync('app.js', 'utf8'), page = fs.readFileSync('index.html', 'utf8'); for (const word of ['存档备份', '导出存档', '导入存档', 'backupCard', 'importSaveInput']) assert(!app.includes(word) && !page.includes(word), word);
