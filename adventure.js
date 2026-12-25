@@ -673,7 +673,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function take(ids) {
       const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
       for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
-      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)} · ${text}</span>`;
+      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)}<span>${text}</span></span>`;
       if (sorted.length <= 10) return sorted.map(id => mark(id, D.ITEMS[id].name)).join('<br>');
       // A boss drops dozens: one line per quality.
       const byTier = {};
