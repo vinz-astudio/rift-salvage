@@ -37,8 +37,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'rave3', need: 40000, name: _t('金勋章和头像框'), gift: 10, tiers: [3, 4] }, { id: 'rave4', need: 55000, name: _t('极限勋章和头像框'), gift: 0, tiers: [] }
   ];
   // What that player reaches in each of the 40 weeks, in thousands, from the simulator. Rings and rules come round again after 40 weeks.
-  // Changing RUN, RINGS, DAMP or any damage number: work these out again.
-  const REACH = [52, 34, 48, 40, 44, 38, 50, 39, 49, 34, 54, 42, 45, 34, 41, 44, 52, 33, 49, 40, 50, 34, 45, 41, 45, 38, 53, 38, 47, 34, 50, 43, 46, 34, 44, 42, 50, 33, 45, 40];
+  // Changing RUN, RINGS, DAMP, SLOW or any damage number: work these out again.
+  const REACH = [43, 34, 39, 35, 37, 40, 36, 34, 42, 32, 44, 36, 39, 34, 33, 39, 44, 33, 39, 35, 43, 35, 36, 37, 38, 40, 40, 33, 41, 33, 40, 38, 40, 34, 36, 37, 43, 33, 36, 36];
   const goalsOf = n => MARKS.map(g => ({ ...g, need: Math.round(g.need * (n ? REACH[n % 40] : EARLY.reach) / 45 / 500) * 500 }));
 
   // icon: the undying form of the boss, art/bosses-event.webp, in the order of BOSSES.
