@@ -1659,16 +1659,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           return { ...sidewalk(fromLeft)[0], fromLeft, id: g.spriteId ?? (g.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: [] };
         };
-        // The player as a guest of another diner carries a small sign at the feet.
-        const itsMe = a => {
-          const p = px(a.x, a.y);
+        // The player as a guest of another diner keeps their own look all the way and carries a small sign beside the head:
+        // at the feet it seemed to belong to whoever stood in front.
+        const itsMe = (a, look = a.id) => {
+          a.me = true; a.id = look;
+          const p = px(a.x, a.y), x = p.x - 42, y = p.y - 131;
           labels.push(() => {
             c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
             const half = c.measureText(_t('你')).width / 2 + 9;
             c.fillStyle = '#ffb648'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3;
-            c.beginPath(); c.roundRect(p.x - half, p.y + 2, half * 2, 27, 13); c.fill(); c.stroke();
-            c.fillStyle = '#4a2c22'; c.fillText(_t('你'), p.x, p.y + 23);
+            c.beginPath(); c.roundRect(x - half, y, half * 2, 27, 13); c.fill(); c.stroke();
+            c.fillStyle = '#4a2c22'; c.fillText(_t('你'), x, y + 21);
           });
+        };
+        // While waiting for a table the player stands clear of the door, where everybody else walks, and in full sight:
+        // not behind the door frame or behind furniture, or the sign would seem to belong to the guest next to them.
+        const waitTile = () => {
+          const [x0, y0] = dg.inTile, stools = new Set(tables.map(tb => (tb.gx + tb.seat[0]) + ',' + (tb.gy + tb.seat[1])));
+          const far = ([x, y]) => Math.abs(x - x0) + Math.abs(y - y0), open = [];
+          const doorX = px(...dg.mid).x, hidden = ([x, y]) => (Math.abs(px(x + .5, y + .5).x - doorX) < 110 ? 12 : 0) + 4 * [[1, 1], [1, 0], [0, 1]].filter(([dx, dy]) => blocked.has((y + dy) * COLS + x + dx) && x + dx < COLS).length;
+          for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (usable(x, y) && !stools.has(x + ',' + y) && far([x, y]) > 1) open.push([x, y]);
+          return open.map(tile => [route(dg.inTile, tile, blocked).length, tile, hidden(tile)]).filter(([steps]) => steps > 2).sort((a, b) => a[0] + a[2] - b[0] - b[2])[0]?.[1] || dg.inTile;
         };
         // Guests on their feet: the first to touch an empty table gets it, the others turn away or stand and wait.
         for (const g of [...floorList]) {
@@ -1689,13 +1700,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               const side = [tb.gx + tb.seat[0], tb.gy + tb.seat[1]], near = usable(...side) ? side : beside(tb.gx, tb.gy);
               a.path = [...(outside(a) ? enterPath(a, near, blocked) : route(inside(a), near, blocked)), tb.spot];
             } else if (a.led) a.path = leavePath(a, blocked);
+            else if (g.me) { const tile = waitTile(); a.path = outside(a) ? enterPath(a, tile, blocked) : route(inside(a), tile, blocked); }
             else a.path = outside(a) ? enterPath(a, dg.inTile, blocked) : [];    // waits right where they stand
           }
           settle(a);
           const still = advance(a, dt * (outside(a) ? 4 : 3.2));
           a.walk += dt * 13;
           objects.push({ z: a.x + a.y, draw: () => person(a, !still, false, false, false, still) });
-          if (g.me) itsMe(a);
+          if (g.me) { itsMe(a, g.spriteId); if (still && !tb) a.back = false; }      // waits with the face to us
           if (g.waited && g.phase !== 'escort') {
             const gp = px(a.x, a.y);
             labels.push(() => drawMiniPatience(gp.x, gp.y - 122, g.patienceLeft, g.patienceMax));
@@ -1714,7 +1726,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.goal = '';
             checkoutActors.set(sUid, a);
           } else {
-            a.path = [...leavePath(a, blocked), ...sidewalk(!a.fromLeft).reverse()]; a.role = 'angry';
+            a.path = [...leavePath(a, blocked), ...sidewalk(!a.fromLeft).reverse()]; a.role = a.me ? 'me' : 'angry';
             leaving.push(a);
           }
         }
@@ -1742,7 +1754,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           a.walk += dt * 13;
           if (seated) { a.back = tb.seat[2]; a.flip = tb.seat[3]; a.sat = (a.sat || 0) + dt; }
           objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated, false, seated && seat.phase === 'eating') });
-          if (seat.me) itsMe(a);
+          if (seat.me) itsMe(a, seat.spriteId);
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
             if (seat.phase === 'entering' && !seat.arrived) on.seated(i);
@@ -1843,6 +1855,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!stay && advance(a, dt * 3)) { leaving.splice(i, 1); continue; }
           meet(a, a.role || 'leave');
           objects.push({ z: a.x + a.y, draw: () => person(a, !stay) });
+          if (a.me) itsMe(a);
         }
       }
 
