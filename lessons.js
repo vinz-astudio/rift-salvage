@@ -240,14 +240,32 @@
 
   // ---- Rewards. The last task of a level also pays the level: energy, and after the third the materials of the topic.
   const levelGift = (topic, lv) => ({ gold: 0, energy: LEVELS[lv].energy, ...(lv === LEVELS.length - 1 ? { items: topic.pack } : {}) });
-  function claim(t) {
-    if (!t || !ready(t)) return;
-    const mine = S().lessons, list = t.topic.levels[t.lv];
+  function pay(t) {
+    const mine = S().lessons, gifts = [{ gold: t.gold }];
     mine.got.push(t.id);
     if (mine.on === t.id) delete mine.on;
-    Q.give({ gold: t.gold });
-    if (full(list)) Q.give(levelGift(t.topic, t.lv));
-    G.cue('coin'); G.touch(); G.save(); G.hud();
+    if (full(t.topic.levels[t.lv])) gifts.push(levelGift(t.topic, t.lv));
+    gifts.forEach(Q.give);
+    return gifts;
+  }
+  const paid = () => { G.cue('coin'); G.touch(); G.save(); G.hud(); };
+  // Everything that is ready in one go. The page stays (the hub, or the topic it was pressed on) and lists the sum of it.
+  function claimAll(topic = null) {
+    const list = (topic ? tasks(topic) : ALL).filter(ready);
+    if (!list.length) return;
+    const sum = { gold: 0, energy: 0, items: {} };
+    for (const g of list.flatMap(pay)) {
+      sum.gold += g.gold; sum.energy += g.energy || 0;
+      for (const [id, k] of Object.entries(g.items || {})) sum.items[id] = (sum.items[id] || 0) + k;
+    }
+    paid();
+    const news = _t`领取了 ${list.length} 项奖励` + `<span class="lesson-sum"><b>${COIN}+${D.money(sum.gold)}</b>${giftLine(sum)}</span>` + (sum.energy ? Q.bankNote() : '');
+    if (topic) openTopic(topic.id, news); else openHub(news);
+  }
+  function claim(t) {
+    if (!t || !ready(t)) return;
+    const list = t.topic.levels[t.lv];
+    pay(t); paid();
     // The page is drawn again, but the row that was claimed stays where it was on screen: no jump back to the top.
     const box = $('guideBody'), row = () => box.querySelector(`[data-row="${t.id}"]`), was = $('guideModal').classList.contains('open') ? row()?.getBoundingClientRect().top : undefined;   // claimed from the bar: the closed page has no place to keep
     const news = full(list) ? _t`「${LEVELS[t.lv].name}」全部完成，奖励都收下了` : _t`收下 ${t.gold} 金币`;
@@ -270,28 +288,29 @@
     const key = done ? `<span>✓ ${_t('已领取')}</span>` : `<button class="pill-btn ${ok ? 'ok' : 'amber'}" data-lesson="${t.id}">${ok ? _t('领取') : on ? _t('继续') : _t('去做')}</button>`;
     return `<li class="${done ? 'done' : on ? 'now' : ''}" data-row="${t.id}"><div><b>${t.title}${part}</b><p>${t.how}</p></div><div class="lesson-pay"><em>${COIN}${t.gold}</em>${key}</div></li>`;
   }
+  const giftLine = g => (g.energy ? `<b><i class="coin energy"></i>+${g.energy}</b>` : '') + Object.entries(g.items || {}).map(([id, k]) => `<span>${G.itemIco(D.ITEMS[id])}${D.ITEMS[id].name} ×${k}</span>`).join('');
+  const allKey = k => _t`一键领取 ${k} 项奖励`;
   function levelLine(topic, lv) {
-    const g = levelGift(topic, lv);
-    return `<p class="lesson-bonus ${full(topic.levels[lv]) ? 'done' : ''}"><span>${_t('全部完成再送')}</span><b><i class="coin energy"></i>+${g.energy}</b>${Object.entries(g.items || {}).map(([id, k]) => `<span>${G.itemIco(D.ITEMS[id])}${D.ITEMS[id].name} ×${k}</span>`).join('')}</p>`;
+    return `<p class="lesson-bonus ${full(topic.levels[lv]) ? 'done' : ''}"><span>${_t('全部完成再送')}</span>${giftLine(levelGift(topic, lv))}</p>`;
   }
   function openTopic(id, news = '') {
     const topic = topicOf[id];
     if (!topic) return openHub();
-    const list = tasks(topic), on = current(), next = list.find(ready) || (on?.topic === topic ? on : list.find(t => !got(t)));
-    Q.sheet(topic.art, _t`教程任务 · 已完成 ${taken(list)}/${list.length}`, topic.title, (news ? `<p class="lesson-news">✓ ${news}</p>` : '')
+    const list = tasks(topic), many = list.filter(ready).length, on = current(), next = list.find(ready) || (on?.topic === topic ? on : list.find(t => !got(t)));
+    Q.sheet(topic.art, _t`教程任务 · 已完成 ${taken(list)}/${list.length}`, topic.title, (news ? `<div class="lesson-news">✓ ${news}</div>` : '')
       + topic.levels.map((tier, lv) => `<section class="lesson-level"><h3><span>${LEVELS[lv].name}</span><small>${taken(tier)}/${tier.length}</small></h3><ul>${tier.map(rowOf).join('')}</ul>${levelLine(topic, lv)}</section>`).join(''),
-      next ? ready(next) ? _t`领取「${next.title}」` : _t`去做「${next.title}」` : _t('看别的功能'), next ? () => start(next) : openHub, on ? _t('先不做任务') : _t('关上'), openHub, on ? stop : Q.close);
+      many > 1 ? allKey(many) : next ? ready(next) ? _t`领取「${next.title}」` : _t`去做「${next.title}」` : _t('看别的功能'), many > 1 ? () => claimAll(topic) : next ? () => start(next) : () => openHub(), on ? _t('先不做任务') : _t('关上'), () => openHub(), on ? stop : Q.close);
     $('guideBody').querySelectorAll('[data-lesson]').forEach(b => { b.onclick = () => start(byId[b.dataset.lesson]); });
   }
   function cardOf(t) {
     const list = tasks(t), pay = list.some(ready);
     return `<button class="lesson-card ${full(list) ? 'over' : ''} ${pay ? 'pay' : ''}" data-lessons="${t.id}">${Q.mini(t.art)}<span><b>${t.title}</b><small>${pay ? _t('可以领奖') : full(list) ? _t('全部完成') : `${taken(list)}/${list.length}`}</small></span><i aria-hidden="true">${t.levels.map(x => `<u class="${full(x) ? 'on' : ''}"></u>`).join('')}</i></button>`;
   }
-  function openHub() {
-    const first = ALL.find(ready), on = current();
-    Q.sheet('floor', _t`已完成 ${taken(ALL)}/${ALL.length}`, _t('教程任务'), window.RIFT_GUIDE.row()
+  function openHub(news = '') {
+    const many = ALL.filter(ready).length, on = current();
+    Q.sheet('floor', _t`已完成 ${taken(ALL)}/${ALL.length}`, _t('教程任务'), (news ? `<div class="lesson-news">✓ ${news}</div>` : '') + window.RIFT_GUIDE.row()
       + `<p class="lesson-intro">${_t('每个功能一套，分三级，想先学哪个都行。做到了就能领奖。')}</p><div class="lesson-grid">${TOPICS.map(cardOf).join('')}</div>`,
-      first ? _t('领取完成的奖励') : on ? _t`继续「${on.title}」` : _t('继续营业'), first ? () => openTopic(first.topic.id) : Q.close, first ? _t('关上') : '', null, Q.close);
+      many ? allKey(many) : on ? _t`继续「${on.title}」` : _t('继续营业'), many ? () => claimAll() : Q.close, many ? _t('关上') : '', null, Q.close);
     if ($('questRow')) $('questRow').onclick = () => window.RIFT_GUIDE.openList();
     $('guideBody').querySelectorAll('[data-lessons]').forEach(b => { b.onclick = () => openTopic(b.dataset.lessons); });
   }
@@ -302,6 +321,6 @@
     return { text: t ? _t`这个功能的教程任务 ${taken(list)}/${list.length}` : _t`全部教程任务 ${taken(list)}/${list.length}`, pay: list.some(ready), open: () => openTopic(id) };
   }
   const row = () => `<button class="quest-row lesson-row" id="lessonRow"><span><b>${_t('教程任务')}</b><small>${ALL.some(ready) ? _t('有奖励可以领') : _t('每个功能一套，分三级，都有奖励')}</small></span><i>${taken(ALL)}/${ALL.length} ›</i></button>`;
-  $('btnLessons').onclick = openHub;
-  window.RIFT_LESSONS = { current, reached, claim, openHub, openTopic, helpKey, row, get ready() { return ALL.some(ready); }, _test: { TOPICS, ALL, LEVELS, start, stop } };
+  $('btnLessons').onclick = () => openHub();
+  window.RIFT_LESSONS = { current, reached, claim, claimAll, openHub, openTopic, helpKey, row, get ready() { return ALL.some(ready); }, _test: { TOPICS, ALL, LEVELS, start, stop } };
 })();

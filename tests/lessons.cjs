@@ -49,6 +49,22 @@ for (const guide of [undefined, { v: 4, at: [4, 9, 7, 7], seen: [], n: {}, done:
   b.s.energy = 0; b.G.note('serve_customer', 5); b.L.claim(b.L._test.ALL.find(t => t.id === 'diner.serve')); assert.equal(b.s.energy, LEVELS[0].energy);
   const again = boot(b.db); assert.deepEqual(plain(again.s.lessons.got), ['diner.talk', 'diner.serve'], 'kept in the save'); assert.equal(again.s.lessons.n.serve_customer, 5);
 }
+// One key takes everything that is ready, over all features, once; a topic's key only its own.
+{
+  const b = boot(), T = b.L._test, had = b.s.gold, [one, two] = T.TOPICS;
+  for (const t of T.ALL) t.count = () => 0;
+  const set = [...one.levels[0], ...one.levels[1], two.levels[0][0]];
+  for (const t of set) t.count = () => t.goal;
+  b.s.energy = 0; b.L.openHub(); assert(b.els.guideGo.textContent.includes(set.length));
+  b.els.guideGo.onclick();
+  assert.deepEqual(plain(b.s.lessons.got).sort(), set.map(t => t.id).sort());
+  const levels = [[one, 0], [one, 1], [two, 0]].filter(([t, lv]) => t.levels[lv].every(x => set.includes(x)));
+  assert.equal(b.s.gold, had + set.reduce((n, t) => n + t.gold, 0)); assert.equal(b.s.energy, levels.reduce((n, [, lv]) => n + LEVELS[lv].energy, 0), 'whole levels pay their bonus');
+  assert(!b.L.ready); const gold = b.s.gold; b.L.claimAll(); assert.equal(b.s.gold, gold, 'paid once');
+  for (const t of T.ALL) t.count = () => t.goal;
+  b.L.openTopic(two.id); b.els.guideGo.onclick();
+  assert(two.levels.flat().every(t => b.s.lessons.got.includes(t.id)) && !one.levels[2].some(t => b.s.lessons.got.includes(t.id)), 'only this topic');
+}
 // Broken data does no harm.
 for (const bad of [null, 5, [], { got: 3, n: 4, on: 7 }, { got: [1, 'diner.talk', 'diner.talk'], n: { x: 'y', z: -1 }, on: 'nothing' }]) { const s = { ...plain(a.s), lessons: bad }, b = boot({ [KEY]: JSON.stringify(s) }); assert(Array.isArray(b.s.lessons.got)); assert.equal(b.L.current(), null); b.G.note('talk'); assert.equal(b.s.lessons.n.talk, 1); }
 // The way in: a key in the diner, a row on the daily page and in Settings, a key on every "?" page. None of them ever goes away.

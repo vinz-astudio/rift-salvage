@@ -2490,7 +2490,7 @@ span.rarity {
 .lesson-card b { display:block; font-size:14px; line-height:1.25; } .lesson-card small { font-size:13px; color:#ffd98a; }
 .lesson-card > i { grid-column:1/-1; display:flex; gap:4px; } .lesson-card u { flex:1; height:6px; border-radius:3px; background:#ffffff26; } .lesson-card u.on { background:#8fe3a4; }
 .lesson-card .quest-mini { --art:40px; width:42px; height:40px; } .lesson-card.pay { border-color:#8fe3a4; background:#2c5a3c; } .lesson-card.over { opacity:.7; }
-.lesson-news { padding:8px 12px; border-radius:10px; background:#2c5a3c; font-size:14px; font-weight:800; }
+.lesson-news { padding:8px 12px; border-radius:10px; background:#2c5a3c; font-size:14px; font-weight:800; } .lesson-sum { display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; margin-top:4px; } .lesson-news .exp-note { margin:4px 0 0; color:#d5f0dc; }
 .lesson-level h3 { display:flex; justify-content:space-between; margin:0 0 4px; font-size:15px; color:#ffcf8a; } .lesson-level h3 small { font-size:13px; color:#fff0d2; }
 .lesson-level ul { list-style:none; margin:0; padding:0; } .lesson-level li { display:flex; gap:10px; padding:8px; border-top:1px solid #ffffff1f; border-radius:8px; }
 .lesson-level li > div:first-child { flex:1; min-width:0; } .lesson-level li b { font-size:15px; } .lesson-level li b small { color:#ffd98a; white-space:nowrap; } .lesson-level li p { margin:3px 0 0; font-size:13px; line-height:1.45; }
