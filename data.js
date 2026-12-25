@@ -148,7 +148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const EXPLORE_LEVELS = [
     { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.8,.2,0], urRate: .004, attack: .05 },
     { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,5,.95,.05], urRate: .006, attack: .07 },
-    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [0,54,31,12,2.7,.3], urRate: .008, attack: .09 },
+    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [8,46,31,12,2.7,.3], urRate: .008, attack: .09 },
     { lv: 4, fee: 50, probs: [0,21,51,22,5,1], urRate: .010, attack: .12 },
     { lv: 5, fee: 100, probs: [0,0,46,35,15,4], urRate: .012, attack: .15 }
   ];
@@ -177,7 +177,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   // details.webp: 4 columns of cells. pair is the cell of the front; the back is the next one. Tables look alike from all sides and have one cell.
-  const PAIR_ROWS = 14;
+  const PAIR_ROWS = 19;
   const FURNITURE = [
     { id: 'f_scrap_table',   name: _t('废铁拼装餐桌'), ico: '🪑', cat: 'table', goldCost: 60,   craftCost: { rust_plate: 2, char_wood: 1 }, patienceBonus: 0,    speedBonus: 0,    repBonus: 0, color: '#6b7785', bonusText: _t('+1 可用座位') },
     { id: 'f_crate_table',   name: _t('木箱折叠餐桌'), ico: '📦', cat: 'table', goldCost: 110,  craftCost: { j_wood_plank: 2, rust_nail: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 0, color: '#8f6b47', bonusText: _t('+1 座位 · 耐心-4%耗') },
@@ -212,7 +212,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_kiln', name: _t('砖砌窑炉'), pair: 48, ico: '🧱', cat: 'stove', methods: ["kiln_bake","precision_bake","solar_roast","smoke","flame"], goldCost: 420, craftCost: { j_brick: 4, j_charcoal: 1, rust_plate: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#b8694a', bonusText: _t('窑烤、烘烤、日烤、烟熏、直火 · 本炉速度 +20%') },
     { id: 'f_lampjar', name: _t('萤火虫落地灯'), pair: 50, ico: '🏮', cat: 'decor', outdoor: true, lure: .07, goldCost: 200, craftCost: { j_glass_jar: 1, copper_coil: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#e0b04a', bonusText: _t('名声+1 · 耐心-7%耗 · 可放店外(+7%招客)') },
     { id: 'f_bench', name: _t('汽车座长椅'), pair: 52, ico: '🛋️', cat: 'decor', goldCost: 340, craftCost: { tough_leather: 2, j_rust_pipe: 2, j_spring: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-11%耗') },
-    { id: 'f_piano', name: _t('拼装钢琴'), pair: 54, ico: '🎹', cat: 'decor', goldCost: 640, craftCost: { j_wood_plank: 3, j_spring: 3, copper_coil: 1 }, patienceBonus: 0.15, speedBonus: 0, repBonus: 2, color: '#6b4636', bonusText: _t('名声+2 · 耐心-15%耗') }
+    { id: 'f_piano', name: _t('拼装钢琴'), pair: 54, ico: '🎹', cat: 'decor', goldCost: 640, craftCost: { j_wood_plank: 3, j_spring: 3, copper_coil: 1 }, patienceBonus: 0.15, speedBonus: 0, repBonus: 2, color: '#6b4636', bonusText: _t('名声+2 · 耐心-15%耗') },
+    { id: 'f_tyre', name: _t('轮胎圆桌'), pair: 57, ico: '🛞', cat: 'table', top: 44, goldCost: 140, craftCost: { j_tire_chunk: 2, j_wood_plank: 1 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 0, color: '#5d4a45', bonusText: _t('+1 座位 · 耐心-5%耗') },
+    { id: 'f_roadsign', name: _t('路牌餐桌'), pair: 59, ico: '🚸', cat: 'table', top: 36, goldCost: 220, craftCost: { rust_plate: 2, j_rust_pipe: 2 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#e0a53a', bonusText: _t('+1 座位 · 耐心-7%耗') },
+    { id: 'f_manhole', name: _t('井盖圆桌'), pair: 56, ico: '🛡️', cat: 'table', top: 44, goldCost: 300, craftCost: { rust_plate: 3, copper_coil: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 0, color: '#5f7d78', bonusText: _t('+1 座位 · 耐心-10%耗') },
+    { id: 'f_mosaic', name: _t('彩瓷拼花桌'), pair: 58, ico: '💠', cat: 'table', top: 36, goldCost: 440, craftCost: { porcelain_plate: 2, j_wood_plank: 2, copper_coil: 1 }, patienceBonus: 0.13, speedBonus: 0, repBonus: 1, color: '#d9705a', bonusText: _t('+1 座位 · 耐心-13%耗') },
+    { id: 'f_grill', name: _t('油桶烧烤架'), pair: 66, ico: '🍖', cat: 'stove', methods: ["flame","smoke"], goldCost: 150, craftCost: { oil_drum_lid: 1, j_charcoal: 2, j_rust_pipe: 1 }, patienceBonus: 0, speedBonus: 0.12, repBonus: 0, color: '#d9705a', bonusText: _t('直火、烟熏 · 本炉速度 +12%') },
+    { id: 'f_steamer', name: _t('竹笼蒸灶'), pair: 62, ico: '🥟', cat: 'stove', methods: ["steam","boil","water_bath"], goldCost: 240, craftCost: { cracked_pot: 1, copper_coil: 1, j_wood_plank: 1 }, patienceBonus: 0, speedBonus: 0.18, repBonus: 0, color: '#d9a860', bonusText: _t('蒸、炖煮、水浴 · 本炉速度 +18%') },
+    { id: 'f_wok', name: _t('鼓风炒灶'), pair: 60, ico: '🍳', cat: 'stove', methods: ["flame","pan_sear","deep_fry"], goldCost: 300, craftCost: { pot_bottom: 1, j_brick: 2, j_gear: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#c8604a', bonusText: _t('直火、煎、炸 · 本炉速度 +20%') },
+    { id: 'f_fryer', name: _t('双槽油炸炉'), pair: 64, ico: '🍟', cat: 'stove', methods: ["deep_fry","pan_sear"], goldCost: 340, craftCost: { rust_plate: 2, waste_oil: 2, copper_coil: 1 }, patienceBonus: 0, speedBonus: 0.22, repBonus: 0, color: '#e0cfa8', bonusText: _t('炸、煎 · 本炉速度 +22%') },
+    { id: 'f_solar', name: _t('聚光日烤灶'), pair: 68, ico: '🌞', cat: 'stove', methods: ["solar_roast","precision_bake","water_bath"], goldCost: 380, craftCost: { j_wood_plank: 2, broken_glass: 2, j_steel_tray: 1 }, patienceBonus: 0, speedBonus: 0.23, repBonus: 0, color: '#d9a13b', bonusText: _t('日烤、烘烤、水浴 · 本炉速度 +23%') },
+    { id: 'f_pulse', name: _t('脉冲微波柜'), pair: 70, ico: '📡', cat: 'stove', methods: ["pulse_heat","precision_bake"], goldCost: 540, craftCost: { j_circuit_board: 1, old_battery: 1, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#6a9c90', bonusText: _t('微波、烘烤 · 本炉速度 +25%') },
+    // Ultra-rare (RARES): never made or sold. One drawing for all four sides.
+    { id: 'f_starglobe', name: _t('星空玻璃球'), rare: true, pair: 72, ico: '🔮', cat: 'decor', goldCost: 3000, craftCost: {}, patienceBonus: 0.15, speedBonus: 0, repBonus: 3, color: '#4c4a8c', bonusText: _t('名声+3 · 耐心-15%耗') },
+    { id: 'f_sakura', name: _t('末日最后一棵樱花'), rare: true, pair: 74, ico: '🌸', cat: 'decor', outdoor: true, lure: .1, goldCost: 3000, craftCost: {}, patienceBonus: 0.12, speedBonus: 0, repBonus: 3, color: '#e88f86', bonusText: _t('名声+3 · 耐心-12%耗 · 可放店外(+10%招客)') },
   ];
 
   const STAFF_TEMPLATES = [
@@ -228,6 +241,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'waiter_zero', role: 'waiter', name: _t('零号管家'), ico: '🎩', skill: 5, greetBonus: 12, wage: 280, hireFee: 560, spriteId: 15, desc: _t('旧世皇家管家，招呼延长 12 秒耐心。') }
   ];
 
+  // Pay for an hour: every level of skill costs a good deal more than the one before, as the dishes it can cook do.
+  const WAGE = { chef: [45, 1.7], waiter: [40, 2.1], fee: 3.2 };
+  const staffWage = (role, skill, mul = 1) => Math.round(WAGE[role][0] * WAGE[role][1] ** (skill - 1) * mul);
   function getExpectedChefSkill(rep) {
     if (rep < 40) return 1;
     if (rep < 80) return 2;
@@ -572,15 +588,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
   const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.1 };
   const POISON_REP = 10;
-  // Every slip costs one reputation: a long wait at the door, for the food or for the bill, food that is not to their taste, a wish
-  // that is not on the menu, and leaving angry on top of those. A diner loses about one per guest at most, and never falls below the 20 it starts with.
-  // A guest without a slip may spread the word: +1 for plain service, +3 when everything was right (`perfect` in app.js).
-  // The better known the diner, the fewer of them are news, and the more stars it takes: `tops` is the reputation that dishes of 0 to 5 stars can reach.
+  // Reputation is how good the diner is known to be. Every guest expects the service such a diner should give (expect: 0 to 5.5, on the scale
+  // of dish stars: 150 is 1, 750 is 2, 3750 is 3, 18750 is 4, 93750 is 5) and compares it with what they got (served: the dish's stars, less
+  // `slip` for each slip, plus `best` when everything was right; a guest who leaves without a meal got 0). About the same (closer than `even`)
+  // changes nothing. Better raises it by `up` per star of the gap. Worse lowers it by `down` per star of the gap, times 1 + expect, so a let-down
+  // costs more the higher the expectation was. The higher the reputation, the harder it is to raise. It never falls below `floor`.
   const FAME = {
-    floor: 20, tops: [0, 150, 800, 4000, 20000, Infinity], plain: 1, best: 3,
-    perMinute: rep => Math.ceil(FOOTFALL.perHour(rep) / 60),
-    stars: rep => FAME.tops.findIndex(top => rep < top),     // the fewest stars that still raise it
-    chance: (rep, stars) => { const top = FAME.tops[Math.max(0, Math.min(5, stars || 0))]; return rep >= top ? 0 : Math.min(1, Math.sqrt(150 / Math.max(1, rep))) * Math.min(1, 2 * (1 - rep / top)); }
+    floor: 20, slip: .75, best: .5, even: .25, up: 2, down: .75,
+    expect: rep => Math.max(0, Math.min(5.5, 1 + Math.log(Math.max(1, rep) / 150) / Math.log(5))),
+    served: (stars, slips, perfect) => Math.max(0, (stars || 0) - FAME.slip * (slips || 0) + (perfect ? FAME.best : 0)),
+    // The change for one guest; fractions are rounded by chance where it is used.
+    change: (rep, served) => { const e = FAME.expect(rep), gap = served - e; return Math.abs(gap) < FAME.even ? 0 : gap > 0 ? FAME.up * gap : FAME.down * gap * (1 + e); },
+    // Losses in one minute stop at about this much, so one bad spell does not wipe out a diner.
+    perMinute: rep => Math.ceil(FOOTFALL.perHour(rep) / 60 * (1 + FAME.expect(rep))),
+    stars: rep => Math.min(5, Math.ceil(FAME.expect(rep) + FAME.even)),     // the fewest dish stars that still raise it, when nothing goes wrong
+    // Once: a new dish of 0 to 5 stars, at most `newDishPerDay` a day; the same foods with the same methods never count twice, the same
+    // foods (seasoning left out) at most `sameFoods` times. A recipe that is learned: collection recipes by rarity I to VI.
+    newDish: [0, 2, 4, 8, 15, 25], newDishPerDay: 3, sameFoods: 2,
+    recipe: [3, 6, 10, 16, 25, 40]
   };
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   // Room geometry is independent of the packed shape in the exploration box.
@@ -735,7 +760,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Furniture goes to the diner's stock when the box is sent home; a learned blueprint lets the player make that piece
   // from materials alone, without gold, at the diner or in the field.
   // Cells by outline: tables and the rug lie, tall pieces stand, lamps and signs are narrow, small pieces are square. Nothing takes more than 8 cells.
-  const FURN_CELLS = { f_carpet_rug: [3, 2], f_neon_sign: [1, 2], f_shroom_lamp: [1, 2], f_cactus: [1, 2], f_fan: [1, 2], f_lampjar: [1, 2],
+  const FURN_CELLS = { f_carpet_rug: [3, 2], f_neon_sign: [1, 2], f_shroom_lamp: [1, 2], f_cactus: [1, 2], f_fan: [1, 2], f_lampjar: [1, 2], f_starglobe: [1, 2], f_sakura: [2, 2],
     f_potted_moss: [2, 2], f_rust_cat: [2, 2], f_coffee: [2, 2], f_spool: [2, 2], f_tireflower: [2, 2] };
   const furnSize = f => FURN_CELLS[f.id] || (f.cat === 'table' ? [3, 2] : [2, 3]);
   const rect = ([w, h]) => Array.from({ length: w * h }, (_, i) => [i % w, Math.floor(i / w)]);
@@ -797,6 +822,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ].forEach(([id, slot, name, ico, tier, st, gold, items, desc]) => {
     EQUIP_ITEMS[id] = { id, slot, name, ico, tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
   });
+  // Ultra-rare (RARES): never made and not a base of random gear. The recipe only says what taking it apart gives.
+  EQUIP_ITEMS.star_pan = { id: 'star_pan', slot: 'handR', name: _t('陨铁星空锅'), ico: '🍳', tier: 5, rare: true, dmg: 8.4, arc: 0, crit: .06, guard: 0, lives: 0, comboDmg: .02, petDmg: 0,
+    craftCost: { gold: 0, items: { copper_coil: 2, scrap_wire: 2 } }, desc: _t('天上掉下来的一口锅。敲一下，会听到很远的回声。') };
+  // The ultra-rare entries of the codex: 1 to 5 in 100 of every page, at least one. p: the chance each time `on` happens, until it is found.
+  // own: the thing is also a real recipe, piece of furniture or gear with this id; the others are kept in the codex only.
+  // Pictures: art/rare.webp, 5 in a row, in this order.
+  const RARES = [
+    ['x_carrot', 'food', 'plant', .002, _t('会唱歌的胡萝卜'), _t('拔起来的时候，它刚好唱到副歌。没有人舍得把它切掉。')],
+    ['x_moonfish', 'food', 'sea', .002, _t('吞月鱼'), _t('据说末日那晚的月亮，就是被它吃掉的。它的肚子到现在还在发光。')],
+    ['x_dino_egg', 'food', 'meat', .002, _t('围围巾的恐龙蛋'), _t('有人怕它冷，给它织了围巾。蛋里偶尔会传来打呼声。')],
+    ['x_gold_screw', 'build', 'junk', .002, _t('全新的螺丝'), _t('没有生锈，没有滑牙。这是整个废土唯一一颗新的。')],
+    ['ur_cake', 'recipe', 'boss', .01, '', '', 1],
+    ['ur_rice', 'recipe', 'chest', .005, '', '', 1],
+    ['x_spatula', 'tools', 'fight', .003, _t('会自己翻面的锅铲'), _t('它比任何厨师都早一秒知道该翻面了。它不听指挥，只供收藏。')],
+    ['f_starglobe', 'furn', 'chest', .004, '', '', 1],
+    ['f_sakura', 'furn', 'harvest', .001, '', '', 1],
+    ['x_hen', 'machine', 'maker', .005, _t('发条母鸡'), _t('上紧发条就会下蛋，下的是螺帽。它很骄傲，每颗都要你看过。')],
+    ['star_pan', 'gear', 'boss', .01, '', '', 1],
+    ['x_scroll', 'skill', 'fight', .003, _t('失传的第一式'), _t('卷轴上只画了一碗汤。看懂的人说，这一式叫做「先吃饱」。')],
+    ['x_cat', 'trader', 'trader', .01, _t('猫掌柜'), _t('它从不讨价还价，只看你一眼。它卖过什么，没有人记得。')],
+    ['x_cloud', 'beast', 'fight', .003, _t('云朵兽'), _t('它在战场边上睡着了，从头到尾没有醒。你走的时候，它翻了个身。')],
+    ['x_carousel', 'ruin', 'ruin', .004, _t('还在转的旋转木马'), _t('没有电，也没有人，它却一直在转。你坐了一圈，才继续赶路。')]
+  ].map(([id, tab, on, p, name, desc, own], i) => ({ id, tab, on, p, name, desc, own: !!own, i }));
+  const rarePic = id => { const i = RARES.findIndex(r => r.id === id); return i < 0 ? '' : `<span class="kit rare" aria-hidden="true" style="--x:${i % 5};--y:${Math.floor(i / 5)}"></span>`; };
   // Pictures of skills, gear, the quick items of old versions, triggers and stats: art/kit.webp, 8 in a row, in this order.
   const KIT = ('torch hands iron_plate boil_pot mortar smoker freezer fry_drum microwave quantum overcharge vamp_feast counter_parry fever_beat armor_break combo_lock '
     + 'oven kiln solar jar steamer last_bite cryo sousvide centrifuge dark_dish prep feast heat cold oil shock '
@@ -804,7 +853,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     + 'battery_charm radio_ring glass_eye bot_mouse scav_drone medkit stim emp_trap smoke_warp s_dmg s_arc s_crit s_guard s_lives s_combo s_pet '
     + 't_combo3 t_combo5 t_sharp2 t_sharp3 t_alt3 t_crit2 t_charge100 t_side4 t_react1 t_miss1 t_low3 t_start1 s_multi point hanger lock').split(' ');
   // As wide and high as the font size of its place; '' for a thing without a picture.
-  const kitPic = id => { const i = KIT.indexOf(id); return i < 0 ? '' : `<span class="kit" aria-hidden="true" style="--x:${i % 8};--y:${i >> 3}"></span>`; };
+  const kitPic = id => { const i = KIT.indexOf(id); return i < 0 ? rarePic(id) : `<span class="kit" aria-hidden="true" style="--x:${i % 8};--y:${i >> 3}"></span>`; };
   // Pictures of cookware (u_), factory machines (m_), ruin events (r_), travelling traders (t_), the player's own dishes (d_)
   // and the chest that bites: art/book.webp, 8 in a row, in this order.
   const BOOK = ('u_torch u_hands u_iron_plate u_boil_pot u_fry_drum u_oven u_freezer u_mortar u_jar u_smoker u_steamer u_sousvide u_microwave u_cryo u_solar u_centrifuge '
@@ -815,6 +864,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const bookSprite = name => `<span class="game-sprite book" aria-hidden="true" style="${inBook(name)}"></span>`;   // as big as --icon of its place
   // A collection recipe has its own picture in art/dishes.webp, in the order of UR_RECIPES. An own dish shows what kind of dish it is.
   const dishPic = dish => {
+    if (rarePic(dish.id)) return rarePic(dish.id);
     const i = global.RIFT_DATA.UR_RECIPES.findIndex(r => r.id === dish.id);
     if (i >= 0) return `<span class="kit dish" aria-hidden="true" style="--x:${i % 12};--y:${Math.floor(i / 12)}"></span>`;
     const ways = dish.methods || [], did = (...ids) => ids.some(id => ways.includes(id));
@@ -828,7 +878,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     5: [_t('次元'), _t('终焉')]
   };
   function rollRandomEquip(level = 1, minTier = 1, maxTier = 5) {
-    const bases = Object.values(EQUIP_ITEMS);
+    const bases = Object.values(EQUIP_ITEMS).filter(e => !e.rare);
     const base = bases[Math.floor(Math.random() * bases.length)];
     const lv = Math.min(5, Math.max(1, Math.round(level || 1)));
     const minT = Math.min(5, Math.max(1, Math.round(minTier || 1)));
@@ -1163,9 +1213,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   const CHEF_LOOKS = [0, 1, 5, 14];
   const WAITER_LOOKS = [2, 3, 6, 10, 12];
+  // A name goes with the picture: every look above has its own list (tests/staff.cjs).
+  const STAFF_NAMES = {
+    0: [_t('阿火'), _t('炭烤小黑'), _t('炙烤阿强'), _t('废土食神'), _t('齿轮主厨')], // young cook
+    1: [_t('老铁'), _t('烟熏老周'), _t('高压锅叔'), _t('熔炉老王'), _t('矿灯老李')], // bearded miner
+    5: [_t('炖肉阿伯'), _t('菌菇大师'), _t('酸辣老赵'), _t('荒野老陈'), _t('砂锅阿公')], // old traveller
+    14: [_t('铁锅阿妈'), _t('汤勺阿珍'), _t('辣椒婆婆'), _t('椒盐奶奶'), _t('泡菜外婆')], // grandmother
+    2: [_t('微笑小桃'), _t('甜筒小美'), _t('茶水阿兰'), _t('铃铛')], // young woman, pink hair
+    3: [_t('小灵通'), _t('风火轮'), _t('托盘七号'), _t('铁皮小福')], // robot
+    6: [_t('小跑'), _t('招财小豆'), _t('迎宾小橘'), _t('雨衣小黄')], // child in a raincoat and gas mask
+    10: [_t('礼貌阿文'), _t('闪送阿明'), _t('快脚阿飞'), _t('急先锋')], // bearded man, turban
+    12: [_t('记账小晴'), _t('托盘小乐'), _t('辫子小甜'), _t('蹦跳小雀')], // girl with pigtails
+  };
   const STAFF_POOL = {
-    chefNames: [_t('老铁'), _t('阿火'), _t('铁锅阿妈'), _t('烟熏老周'), _t('辣椒姐'), _t('高压锅叔'), _t('炭烤小黑'), _t('炖肉阿伯'), _t('齿轮主厨'), _t('菌菇大师'), _t('熔炉老王'), _t('汤勺阿珍'), _t('炙烤阿强'), _t('椒盐小妹'), _t('废土食神'), _t('酸辣老赵')],
-    waiterNames: [_t('小跑'), _t('铃铛'), _t('闪送阿明'), _t('微笑小桃'), _t('风火轮'), _t('托盘小乐'), _t('茶水阿兰'), _t('招财小豆'), _t('滑板阿杰'), _t('记账小晴'), _t('迎宾小橘'), _t('急先锋'), _t('礼貌阿文'), _t('甜筒小美'), _t('快脚阿飞'), _t('小灵通')],
     chefTraits: [
       { tag: _t('火候老道'), skillDelta: 1, staminaDelta: 0, wageMul: 1.15, desc: _t('厨艺更稳，出餐更快') },
       { tag: _t('铁人耐力'), skillDelta: 0, staminaDelta: 18, wageMul: 1.05, desc: _t('体力上限高，能扛连班') },
@@ -1195,9 +1255,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Ordering a chosen material. The price starts at `start` times the fair one and rises by `rise` for every `lot` pieces of the
   // same kind bought within the hour, and once more for every `allLot` pieces of anything, so a wide menu does not dodge it.
   // Both lots grow with the guests a diner has (`size`), so a big one can buy for all its tables. Ordering is easy but eats
-  // the profit: a plain dish soon earns nothing. Traders, the factory and exploring are cheaper.
+  // the profit. Traders, the factory and exploring are cheaper. tests/ledger.cjs runs whole diners with these numbers: no diner that
+  // is staffed for its size loses money on dishes of two stars or more, and more tables or more stars always earn more.
   // The chef keeps enough portions ready for `aheadMin` minutes of guests.
-  const ORDER = { start: 1.12, rise: .01, lot: 10, allLot: 150, maxTier: 3, aheadMin: 3,
+  const ORDER = { start: 1.08, rise: .01, lot: 10, allLot: 150, maxTier: 3, aheadMin: 3,
     size: rep => Math.max(1, FOOTFALL.perHour(rep) / 200),
     ahead: (rep, dishes) => Math.max(2, Math.ceil(FOOTFALL.perHour(rep) / 60 * ORDER.aheadMin / Math.max(1, dishes))) };
   // bought: pieces of this kind ordered this hour; all: pieces of every kind.
@@ -1226,14 +1287,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   global.RIFT_DATA = {
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
+    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
+    getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish

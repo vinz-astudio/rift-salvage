@@ -53,10 +53,10 @@ function check(sc) {
   const run = (sec, each = noop) => { for (let i = 0; i < sec * 20; i++) { ms += 50; clock += 50; const f = raf; f(ms); if (i % 20 === 19) { life.step(); check(life.scene); each(); } } };
   for (const crew of Object.keys(STAFF)) {
     const lines = []; shop = { ...shopOf(crew), uid: 'live-' + crew }; life = ctx.RIFT_VISIT.open(shop, t => lines.push(t));
-    run(20); life.order(shop.menu[0]); life.order(shop.menu[1]);
-    const mine = () => life.scene.seats.find(x => x?.me), eaten = new Set(); let gone = false;
-    run(240, () => { if (mine()?.phase === 'eating') eaten.add(mine().dishName); gone ||= eaten.size === 2 && !mine(); });
-    assert.deepEqual([...eaten].sort(), ['disha', 'dishb'], crew + ': we are served what we ordered'); assert(gone, crew + ': and we leave afterwards');
+    run(20); life.order(shop.menu[0], 13); life.order(shop.menu[1], 13);
+    const mine = () => life.scene.seats.find(x => x?.me), eaten = new Set(); let gone = false, looks = new Set();
+    run(240, () => { const me = mine() || life.scene.guests.find(x => x.me); if (me) looks.add(me.spriteId); if (mine()?.phase === 'eating') eaten.add(mine().dishName); gone ||= eaten.size === 2 && !mine(); });
+    assert.deepEqual([...eaten].sort(), ['disha', 'dishb'], crew + ': we are served what we ordered'); assert(gone, crew + ': and we leave afterwards'); assert.deepEqual([...looks], [13], crew + ': we look like ourselves the whole time');
     assert(!lines.some(t => t.includes('undefined')));
     assert(lines.filter(t => t.includes('结账')).length > 5, crew + ': guests pay in the live view: ' + lines.length);
   }

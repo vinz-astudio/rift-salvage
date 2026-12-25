@@ -19,7 +19,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, get draft() { return draft; } };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, load: loadState, minutes: stepStaffMinutes, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, crew: renderCrewPane, get draft() { return draft; } };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -134,4 +134,80 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
   g.select(null);
   Object.assign(state, keep);
   console.log('Cashier tile behind the counter passed');
+}
+
+{ // A name goes with the picture, new or from an old save.
+  const N = g.D.STAFF_NAMES, all = Object.values(N).flat(), looks = [...g.D.CHEF_LOOKS, ...g.D.WAITER_LOOKS];
+  assert.equal(new Set(all).size, all.length, 'every name belongs to one picture');
+  for (const l of looks) assert(N[l]?.length >= 4, 'names for look ' + l);
+  for (let k = 0; k < 300; k++) {
+    const used = new Set(), team = Array.from({ length: 12 }, (_, i) => g.market(i % 2 ? 'chef' : 'waiter', 500, i, used));
+    assert(team.every(t => N[t.spriteId].includes(t.name)), 'the name suits the picture');
+    assert.equal(new Set(team.map(t => t.name)).size, 12, 'no name twice');
+  }
+  const crowd = new Set(), many = Array.from({ length: 30 }, (_, i) => g.market('chef', 500, i, crowd));
+  assert(many.every(t => N[t.spriteId].includes(t.name.split('#')[0])) && crowd.size === 30, 'a number when the names run out');
+  const who = (id, name, spriteId, role = 'chef') => ({ ...worker(id, role, 3), id, name, spriteId });
+  const old = { boxes: [], staff: [who('mkt_chef_1_0', '椒盐小妹', 1), who('mkt_chef_1_1', '老铁', 1), who('mkt_chef_1_2', '老铁#3', 1), who('chef_ember', '余烬艾琳', 7)],
+    staffMarket: { hourIdx: 1, list: [who('mkt_chef_1_0', '椒盐小妹', 1), who('mkt_waiter_1_3', '礼貌阿文', 12, 'waiter')] },
+    dishes: [{ id: 1, name: 'x', materials: { blue_corn: 4 }, steps: 1, edibleStars: 1, darkStars: 0, methods: ['flame'] }], menu: { 1: { active: true, price: 0 } } };
+  old.menu[1].price = g.D.oldSuggestedPrice(old.dishes[0]);
+  for (const mark of [{}, { priceV: 2 }]) {                // 2: saved once by v13.59
+    const s = g.load(JSON.stringify({ ...old, ...mark })), [a, b, c3, d] = s.staff;
+    assert(N[1].includes(a.name) && a.name !== '老铁' && a.spriteId === 1, 'the picture stays, the name changes: ' + a.name);
+    same([b.name, c3.name, d.name], ['老铁', '老铁#3', '余烬艾琳'], 'names that fit stay');
+    assert.equal(s.staffMarket.list[0].name, a.name, 'the same person in the market'); assert(N[12].includes(s.staffMarket.list[1].name));
+    assert.equal(s.menu[1].price, g.D.getDishMaxPrice(old.dishes[0]), 'a price never touched moves to the new one');
+    s.staff[0].name = 'Miner'; assert.equal(g.load(JSON.stringify(s)).staff[0].name, 'Miner', 'only once, also after a change of language');
+  }
+  console.log('Staff names passed');
+}
+
+{ // Pay rises steeply with skill. People hired before v13.60 get the new pay once, with what their trait asked for.
+  const { staffWage, WAGE, AWAY } = g.D, pay = Array.from({ length: 10 }, (_, i) => staffWage('chef', i + 1));
+  assert(pay[0] < 60 && pay[8] > 2500 && pay.every((n, i) => !i || n > pay[i - 1] * 1.5), pay.join());
+  const at = (id, role, skill, wage) => ({ ...worker(id, role, skill), id, wage, staminaMax: 60, greetBonus: role === 'waiter' ? .5 : 0 });
+  const old = { boxes: [], staff: [at('mkt_chef_1_0', 'chef', 9, 159), at('mkt_chef_1_1', 'chef', 9, 231), at('chef_rift', 'chef', 9, 360), at('mkt_waiter_1_0', 'waiter', 1, 48)],
+    staffMarket: { hourIdx: 1, list: [{ ...at('mkt_chef_1_9', 'chef', 5, 103), hireFee: 330 }] } };
+  const s = g.load(JSON.stringify(old)), [plain, star, first, waiter] = s.staff.map(e => e.wage);
+  assert(Math.abs(plain - pay[8]) < pay[8] * .02 && star > plain * 1.4 && first === pay[8] && waiter < 60, [plain, star, first, waiter].join());
+  assert.equal(s.staffMarket.list[0].hireFee, Math.round(s.staffMarket.list[0].wage * WAGE.fee)); assert(s.payGrace > Date.now(), 'a day to get used to it');
+  same(g.load(JSON.stringify(s)).staff.map(e => e.wage), s.staff.map(e => e.wage), 'only once');
+  assert.equal(g.load(null).wageV, 1, 'a new game has the new pay from the start'); assert(AWAY.rate < 1);
+  // Whoever takes the evening shift as well after the morning was paid pays that hour once; on the first day of the raise nobody leaves over wages.
+  const H = 500000, both = { ...worker('p', 'chef', 5), wage: 100, lastPaidDay: H, shiftEvening: false }, paid = [];
+  Object.assign(state, { gold: 1e6, staff: [both], lastStaffMin: H * 60, payGrace: 0 });
+  for (let m = H * 60 + 1; m <= (H + 4) * 60; m++) { const was = state.gold; if (m === (H + 1) * 60 + 35) both.shiftEvening = true; g.minutes(m * 60000); if (state.gold < was) paid.push(m - H * 60); }
+  same(paid, [90, 180, 240], 'once an hour');
+  const rested = { stamina: 100, mood: 100, loyalty: 100 }; Object.assign(both, rested); Object.assign(state, { gold: 0, payGrace: Date.now() + 1e6 }); g.minutes((H + 5) * 3600e3); assert.equal(both.loyalty, 100); state.payGrace = 0; Object.assign(both, rested); g.minutes((H + 6) * 3600e3); assert.equal(both.loyalty, 70);
+  console.log('Pay passed');
+}
+
+// The crew pane, seen as a manager: filter by job and shift, sort by skill, wage, value, loyalty or stamina.
+{
+  const pane = get('restCrewPane'), names = () => [...pane.innerHTML.matchAll(/<b>(\w+) <small/g)].map(m => m[1]);
+  const emp = (uid, role, skill, wage, m, e, loyalty) => ({ ...worker(uid, role, skill), wage, shiftMorning: m, shiftEvening: e, loyalty, onDuty: false, restStartMin: null });
+  state.staff = [emp('Ann', 'chef', 4, 200, true, false, 80), emp('Bo', 'waiter', 5, 400, false, true, 30), emp('Cy', 'chef', 9, 3000, true, true, 60), emp('Di', 'waiter', 2, 60, false, false, 90)];
+  state.crewView = undefined; g.crew();
+  same(names(), ['Ann', 'Bo', 'Cy', 'Di'], 'first look: order of hiring');
+  assert(pane.innerHTML.includes('早班：厨师 2 · 服务员 0（缺人，老板顶上）') && pane.innerHTML.includes('晚班：厨师 1 · 服务员 1<'), 'each shift counts its chefs and waiters; a shift without a waiter is flagged');
+  Object.assign(state.crewView, { sort: 'skill', dir: -1 }); g.crew();
+  same(names(), ['Bo', 'Cy', 'Ann', 'Di'], 'skill against the job top: waiter Lv.5 is full, chef 9/10 next');
+  Object.assign(state.crewView, { sort: 'wage', dir: 1 }); g.crew();
+  same(names(), ['Di', 'Ann', 'Bo', 'Cy'], 'cheapest first');
+  Object.assign(state.crewView, { sort: 'loyalty', dir: 1 }); g.crew();
+  same(names(), ['Bo', 'Cy', 'Ann', 'Di'], 'least loyal first: who may leave');
+  Object.assign(state.crewView, { sort: 'value', dir: -1 }); g.crew();
+  const v = e => g.D.staffWage(e.role, e.skill) / e.wage, want = state.staff.slice().sort((a, b) => v(b) - v(a)).map(e => e.uid);
+  same(names(), want, 'value: market pay for that skill against the pay');
+  Object.assign(state.crewView, { sort: 'hire', dir: 1, role: 'chef' }); g.crew();
+  same(names(), ['Ann', 'Cy'], 'chefs only');
+  Object.assign(state.crewView, { role: '', shift: 'evening' }); g.crew(); same(names(), ['Bo', 'Cy'], 'evening shift');
+  state.crewView.shift = 'both'; g.crew(); same(names(), ['Cy'], 'both shifts');
+  state.crewView.shift = 'none'; g.crew(); same(names(), ['Di'], 'off the rota');
+  assert(/data-s-fire="3"/.test(pane.innerHTML), 'keys still point at the place in the staff list, not the place on screen');
+  state.staff.pop(); g.crew();
+  assert.equal(state.crewView.shift, '', 'a filter that matches nobody goes back to all'); same(names(), ['Ann', 'Bo', 'Cy']);
+  state.crewView = { role: 'x', sort: 'nope', dir: 7 }; g.crew(); same(names(), ['Ann', 'Bo', 'Cy'], 'a bad saved view falls back to the default');
+  console.log('Crew sort passed');
 }

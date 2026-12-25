@@ -21,13 +21,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     boss: _t('困难难度最快的击败时间，限时 2 分钟。'), fans: _t('有多少位完成主线的玩家来点过餐。')
   };
   const num = n => Math.floor(n).toLocaleString('en-US'), show = (key, v) => low(key) ? _t`${v.toFixed(1)} 秒` : num(v);
+  const CODEX_MOST = 565;   // the rules on the server (firestore.rules) take no higher number; the codex has grown past it. Raise both together.
   const gap = (key, d, place) => !d ? _t`和第 ${place} 名同分，对方先到` : key === 'codex' ? _t`再收集 ${num(d)} 项追上第 ${place} 名` : key === 'fame' ? _t`名声再涨 ${num(d)} 追上第 ${place} 名`
     : key === 'score' ? _t`再多打 ${num(d)} 伤害追上第 ${place} 名` : key === 'fans' ? _t`再来 ${num(d)} 位客人追上第 ${place} 名` : _t`再快 ${d.toFixed(1)} 秒追上第 ${place} 名`;
 
   // What the boards say about this player. Zero is no score: such a line is left out of that list.
   function mine(st, who, book) {
     const h = H.of(st), row = { ...who, look: st.bossSprite ?? 8, ...H.badge(st) };
-    const all = { codex: book.got, fame: Math.floor(st.rep || 0), fans: st.social?.grads?.length || 0 };
+    const all = { codex: Math.min(CODEX_MOST, book.got), fame: Math.floor(st.rep || 0), fans: st.social?.grads?.length || 0 };
     for (const b of A.BOSSES) if (h.best[b.key]) all[rankKey(b.key)] = Math.max(LEAST[rankKey(b.key)], Math.round(h.best[b.key] * 10) / 10);
     for (const k of KEYS) if (all[k] > 0) row[k] = all[k];
     return row;

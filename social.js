@@ -323,7 +323,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     G.toRest();
     visiting = { ...shop, fromStroll };
     life = window.RIFT_VISIT.open(visiting, ticker);
-    G.visit(sceneOf(visiting));
+    G.visit(sceneOf(visiting)); G.note?.('visit');
     G.cue('tap');
     renderVisitBar();
     ticker(life.info().open ? _t`🏪 你走进了 ${visiting.name} 的餐厅` : _t`🔒 ${visiting.name} 的餐厅现在没有开门`);
@@ -381,12 +381,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (dish.recipe.isUR && !collection) return null;
     if (collection) {
       const known = G.state.urUnlocked ||= [];
-      if (known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
+      if (collection.rare || known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
       known.push(collection.id);
     }
     const mine = collection ? { ...collection, isUR: true, learnedFrom: shop.name }
       : { ...dish.recipe, id: Date.now() + Math.floor(Math.random() * 1000), learnedFrom: shop.name };
     for (const k of Object.keys(mine)) if (mine[k] === undefined) delete mine[k];
+    if (collection) G.fameForRecipe?.(collection, mine); else G.fameForNew?.(mine, _t('学会的菜'));
     G.state.dishes.unshift(mine);
     G.state.menu[mine.id] = { active: !collection, price: D.calcSuggestedPrice(mine.edibleStars, mine.steps, mine.isUR, mine.materials) };
     s.learned.push(key); s.learnedAs[mine.id] = key;
@@ -397,6 +398,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
     return mine;
   }
+  // The player's own look, as set in the game. A guest in another diner and the player's card both use it.
+  const myLook = () => G.state.bossSprite ?? 8;
   let ordering = false;
   async function order(dish) {
     if (ordering) return;                                  // two quick taps must not pass the daily limit
@@ -422,12 +425,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       await send(shop.uid, { type: 'order', dish: dish.name, amount: dish.price });
     } catch (err) { G.toast(_t('点餐失败：') + (err?.message || _t('请稍后重试'))); if (btn) btn.disabled = false; return; }
     G.state.gold -= dish.price;
-    countOrder('ordered', shop.uid);
+    countOrder('ordered', shop.uid); G.note?.('visit_order');
     const s = S(), key = tasteKey(shop, dish);
     s.tastes[key] = (s.tastes[key] || 0) + 1;
     const learned = tryLearn(shop, dish);
     G.save(); G.hud(); G.cue(learned ? 'loot' : 'coin');
-    if (visiting === shop) life.order(dish);
+    if (visiting === shop) life.order(dish, myLook());
     reviewing = { dish, learned };
     renderView();
   }
@@ -446,7 +449,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     reviewing = null;
     const msg = reviewText(text);
     if (msg && r && shop) {
-      try { await send(shop.uid, { type: 'review', dish: r.dish.name, text: msg }); G.toast(_t('评价已送给店主')); }
+      try { await send(shop.uid, { type: 'review', dish: r.dish.name, text: msg }); G.note?.('review'); G.toast(_t('评价已送给店主')); }
       catch (err) { G.toast(_t('评价没有送出：') + (err?.message || _t('请稍后重试'))); }
     }
     renderView();
@@ -484,9 +487,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else s.requests = s.requests.filter(x => x !== r);
     G.save(); paintBadges(); render();
   }
-  function unfriend(uid) {
+  async function unfriend(uid) {
     const s = S(), f = s.friends.find(x => x.uid === uid);
-    if (!f || !confirm(_t`删除好友「${f.name}」？`)) return;
+    if (!f || !await window.RIFT_ASK.sure({ icon: '👋', title: _t`删除好友「${f.name}」？`, yes: _t('删除'), danger: true })) return;
     s.friends = s.friends.filter(x => x !== f);
     send(uid, { type: 'friend_bye' }).catch(() => null);
     G.save(); render();
@@ -563,7 +566,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>`).join('') : `<div class="social-empty">${empty}</div>`;
     document.querySelectorAll('[data-mtab2]').forEach(b => b.onclick = () => { mailTab = b.dataset.mtab2; renderMail(); });
     $('mailOpenAll').onclick = () => { openAll(mailTab); S().mail.forEach(m => { if (m.tab === mailTab) m.open = true; }); G.save(); renderMail(); paintBadges(); };
-    $('mailClear').onclick = () => { if (!list.length || !confirm(_t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`)) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
+    $('mailClear').onclick = async () => { if (!list.length || !await window.RIFT_ASK.sure({ icon: '🗑️', title: _t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`, yes: _t('清空'), danger: true })) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
     document.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => {
       const m = S().mail.find(x => x.id === b.dataset.mopen); if (!m) return;
       m.open = !m.open; openMail(m.id); G.save(); renderMail(); paintBadges();
@@ -642,7 +645,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- The player's card: face, frame, three medals and how far the game has come ----
   const amount = (m, n) => m.low ? _t`${Number(n).toFixed(1)} 秒` : Math.floor(n).toLocaleString('en-US');
-  const faceOf = (frame, size) => H.face(G.state.bossSprite, frame, size);
+  const faceOf = (frame, size) => H.face(myLook(), frame, size);
   function renderMe() {
     const st = G.state, book = G.codexBook(true), frames = H.look(st, book).filter(m => m.frame), h = H.of(st);
     const facts = [[_t('名声'), Math.floor(st.rep || 0).toLocaleString('en-US')], [_t('图鉴'), `${book.got} / ${book.total}`], [_t('餐厅扩建'), `${st.floor} / ${D.FLOORS.length - 1}`],

@@ -69,7 +69,7 @@ for(let i=1;i<=5;i++){
  const p=g.scanOdds(i,null).probs;
  assert.equal(p.indexOf(Math.max(...p)),[0,0,1,1,2,2][i]);
  assert(Math.abs(p.reduce((a,b)=>a+b)-100)<.001);
- assert.equal(p.findIndex(x=>x>0),[0,0,0,1,1,2][i]);
+ assert.equal(p.findIndex(x=>x>0),[0,0,0,0,1,2][i]);   // from v13.61 Lv.3 finds grey too, a little
  assert.equal(p.findLastIndex(x=>x>0),i===1?4:5);
 }
 for(let i=0;i<5;i++)assert.equal(g.encounter(1,.99),'item');

@@ -52,7 +52,7 @@ for file in ('furn.png','furn-back.webp','outdoor.png','details.webp','trophies-
             alpha = np.packbits(im[y:y+240, x:x+240] > 140)
             masks[f'{file}:{x}:{y}'] = base64.b64encode(alpha).decode()
 rows = json.loads(subprocess.check_output(['node','-e',probe], cwd=root, input=json.dumps(masks).encode()))
-assert len(rows)==208
+assert len(rows)==260
 violations = {}
 for outside, name, rot, cols, rows_n, center, draw, at in rows:
     file, sx, sy, sw, sh, dx, dy, w, h = draw
@@ -65,7 +65,7 @@ for outside, name, rot, cols, rows_n, center, draw, at in rows:
     v = dy + (y+.5)*h/sh-center['y']
     excess = max((v+u/2).max()-25*cols,(v-u/2).max()-25*rows_n)
     reversed_face = name == 'f_water_fountain' or (rot>=2 and name in ('o_menu','o_planter','o_arrow','f_counter'))
-    asym_left = {'f_counter','f_rust_cat','o_clock','f_holo_menu','o_menu','o_sign','f_coffee','f_gas_range','f_fridge_display','f_aquarium','f_neon_sign','f_water_fountain','f_barrel_stove','o_postbox'}
+    asym_left = {'f_counter','f_rust_cat','o_clock','f_holo_menu','o_menu','o_sign','f_coffee','f_gas_range','f_fridge_display','f_aquarium','f_neon_sign','f_water_fountain','f_barrel_stove','o_postbox','f_wok','f_steamer','f_fryer','f_grill','f_solar','f_pulse'}
     assert mirror == (bool(rot%2) != reversed_face and not (name=='f_trophy_shelf' and rot==1) and not (name in asym_left and rot==1)), (name,rot)
     # Independent bottom silhouette in screen coordinates. Rear contact on
     # opaque furniture is inferred by symmetry. Rugs expose all four edges.

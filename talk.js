@@ -1,7 +1,8 @@
 // What the people in the live view say when they are tapped. The lines are in talk-people.js, talk-diner.js and
 // talk-stories.js, Chinese and English side by side, so these files are not in tools/i18n-keys.cjs.
-// A line that was said does not come back before everything else that fits was said. What was said, and how far
-// each story was told, stays on this device.
+// A line that was said does not come back before everything else that fits was said. What was said, and which
+// stories were heard to the end, stays on this device. A story always begins with its first piece: only whoever is telling it goes on
+// with the next one, while the bubble is open. A story that was cut short is told again from the start.
 (function (g) {
   'use strict';
   const KEY = 'rift_talk_v1', KEEP = 1400;
@@ -9,20 +10,26 @@
   const EN = g.RIFT_I18N?.lang === 'en' ? 1 : 0;
   const code = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = h * 33 + s.charCodeAt(i) >>> 0; return h.toString(36); };
   const rows = text => text.trim().split('\n').map(line => line.split(' | '));
-  const block = text => rows(text).map(([zh, en]) => ({ id: code(zh), zh, text: EN ? en : zh }));
+  // "@dawn,night 中文 | English": the line fits only at those times of day. A line without a tag fits at any time.
+  const PHASES = ['dawn', 'day', 'dusk', 'night'], TAG = /^@([a-z,]+) /;
+  let phase = 'day';
+  const phaseOf = st => PHASES[Math.floor((((st.dayPhase ?? 1) + .5) % 4 + 4) % 4)];
+  const fits = l => !l.when || l.when.includes(phase);
+  const block = text => rows(text).map(([zh, en]) => { const when = zh.match(TAG)?.[1].split(','); zh = zh.replace(TAG, ''); return { id: code(zh), zh, text: EN ? en : zh, when }; });
   const PEOPLE = Object.fromEntries(Object.entries(g.RIFT_TALK_PEOPLE).map(([k, v]) => [k, block(v)]));
   const SAYS = Object.fromEntries(Object.entries(DINER).map(([k, v]) => [k, block(v)]));
   const any = block(ANY), made = block(MADE);
   const lists = Object.fromEntries(Object.entries(LISTS).map(([k, v]) => [k, rows(v).map(r => r[EN])]));
   lists.food = Object.values(D.ITEMS).filter(i => i.cat !== 'junk').map(i => EN ? i.name.toLowerCase() : i.name);
   const pairs = PAIRS.trim().split('\n').map(line => { const two = line.split(' ;; ').map(h => h.split(' | ')); return { id: code(line), text: two.map(h => h[EN]) }; });
-  const STORIES = Object.entries(g.RIFT_TALK_STORIES).map(([id, s]) => ({ id, who: s.who, after: s.after || [], parts: rows(s.text).map(r => r[EN]) }));
+  const STORIES = Object.entries(g.RIFT_TALK_STORIES).map(([id, s]) => ({ id, who: s.who, after: s.after || [], when: s.when, parts: rows(s.text).map(r => r[EN]) }));
 
-  const memory = { said: [], told: {} };
+  const memory = { said: [], told: {}, met: {} };   // met: the people of the street, on how many days the player talked to them
   try {
     const old = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (Array.isArray(old.said)) memory.said = old.said.filter(x => typeof x === 'string').slice(-KEEP);
     for (const s of STORIES) if (Number.isInteger(old.told?.[s.id])) memory.told[s.id] = Math.max(0, Math.min(s.parts.length, old.told[s.id]));
+    for (const [id, m] of Object.entries(old.met || {})) if (PEOPLE[id] && m?.days > 0) memory.met[id] = { days: Math.floor(m.days), day: m.day };
   } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch {} };
   function remember(id) {
@@ -68,55 +75,90 @@
     }
     put(st.talk && !onDuty.length, 'alone');
     put(home.shut, 'shut');
-    keys.push(['dawn', 'day', 'dusk', 'night'][Math.floor((((st.dayPhase ?? 1) + .5) % 4 + 4) % 4)]);
     const things = new Set([...(st.layout || []), ...(st.walls?.items || []), ...(st.front?.items || [])].map(n => n.id).filter(id => SAYS[id]));
     if (typeof words.price === 'number') words.price = D.money(words.price);
-    return { words, general: keys.flatMap(k => SAYS[k]), things: [...things].flatMap(id => SAYS[id]) };
+    const known = home.guest?.(who.id);
+    if (known) { words.days = known.days; if (known.dish) words.last = known.dish; }
+    if (st.talk && !DINERS.includes(who.id) && !STAFF[who.role]) words.days = greet(who.id);
+    return { words, known, home: st.talk ? home : null, general: keys.flatMap(k => SAYS[k]), time: SAYS[phase] || [], things: [...things].flatMap(id => SAYS[id]) };
+  }
+
+  // How one of our own staff is doing (the numbers of the staff page). Never empty for somebody in trouble.
+  function staffState(emp) {
+    if (!emp) return { keys: [], bad: false };
+    const keys = [emp.unpaidDebt && 'owed', emp.loyalty < 40 && (emp.unpaidDebt || emp.stamina <= 0 || emp.mood < 40) && 'leaving', emp.stamina <= 0 && 'spent', emp.mood < 40 && 'low', emp.stamina > 0 && emp.stamina < 30 && 'tired'].filter(Boolean);
+    const double = emp.shiftMorning && emp.shiftEvening ? ['double'] : [];   // the cure for tired legs is on the staff page
+    if (keys.length) return { keys: emp.stamina < 30 ? [...keys, ...double] : keys, bad: true };   // loyalty never rises again, so low loyalty alone is no complaint
+    return { keys: double.length ? double : emp.stamina >= 80 && emp.mood >= 90 && emp.loyalty >= 90 ? ['fresh'] : [], bad: false };
+  }
+  // What a guest remembers of this diner. `known`: days they ate here, how the last visit went (app.js, meetAgain).
+  // Most people of the street have no picture of sitting and never eat here. They remember the days on which the player talked to them.
+  const DINERS = [1, 2, 3, 4, 14], hour = () => Math.floor(Date.now() / 3600000);   // a day of the diner is an hour
+  function greet(id) {
+    const m = memory.met[id] ||= { days: 0, day: -1 };
+    if (m.day !== hour()) { m.days++; m.day = hour(); }
+    return m.days;
+  }
+  const BEFORE = ['queue', 'inside', 'think', 'cook'], CROSS = ['bad', 'late', 'angry'];
+  function memories(who, about) {
+    const { known, home } = about, days = known?.days || 0, keys = [];
+    if (!home || CROSS.includes(who.role)) return [];
+    if ((DINERS.includes(who.id) ? days : about.words.days) >= 3) keys.push('known_' + who.id);
+    if (who.role !== 'pass') {
+      if (days >= 2) keys.push(days >= 30 ? 'old' : days >= 7 ? 'often' : 'back');
+      if (!known && home.rep < 40 && ['think', 'cook', 'eat'].includes(who.role)) keys.push('first');
+      if (known && BEFORE.includes(who.role)) keys.push('last_' + known.last);
+    }
+    return keys.flatMap(k => SAYS[k + '_' + who.id] || SAYS[k] || []);
   }
 
   const STAFF = { waiter: 'staff_waiter', chef: 'staff_chef', boss: 'staff_boss', me: 'me', trader: 'trader' };
   const SHARE = {                                     // how often each kind of line comes up
-    guest: { now: 44, general: 18, things: 12, own: 13, any: 6, made: 7 },
-    pass: { now: 18, general: 20, things: 14, own: 24, any: 12, made: 12 },
-    staff: { now: 85, any: 15 }, alone: { now: 1 }
+    guest: { now: 36, known: 16, general: 12, time: 10, things: 9, own: 10, any: 4, made: 5 },
+    pass: { known: 10, now: 16, general: 14, time: 18, things: 12, own: 20, any: 10, made: 10 },
+    staff: { state: 45, now: 85, any: 15 }, alone: { now: 1 }
   };
   const length = text => [...text].length;
   const seconds = text => EN ? 2.4 + text.length * .045 : 2.2 + length(text) * .12;
   const answer = (text, more = false) => ({ text, more, seconds: seconds(text) });
 
   function tell(story, voice) {
-    const n = memory.told[story.id] || 0, text = story.parts[n];
-    memory.told[story.id] = n + 1;
+    const n = voice.story === story.id ? voice.part : 0, text = story.parts[n], more = n + 1 < story.parts.length;
+    memory.told[story.id] = Math.max(memory.told[story.id] || 0, n + 1);   // the furthest piece heard; all of them: done
     save();
-    const more = n + 1 < story.parts.length;
-    voice.story = more ? story.id : null;
+    voice.story = more ? story.id : null; voice.part = n + 1;
     return answer(text, more);
   }
   const done = s => (memory.told[s.id] || 0) >= s.parts.length;
-  const ready = s => !done(s) && s.after.every(id => done(STORIES.find(x => x.id === id)));
+  const ready = s => !done(s) && (!s.when || s.when.includes(phase)) && s.after.every(id => done(STORIES.find(x => x.id === id)));
 
-  // who: { id: picture, role, dish, price }, voice: an object kept on that one person.
+  // who: { id: picture, role, dish, price, emp: one of our staff }, voice: an object kept on that one person. voice.story: in the middle of that story.
   function say(who, voice, st) {
+    phase = phaseOf(st);
     const block = STAFF[who.role], key = ['waiter', 'chef'].includes(who.role) ? block : who.id;
     const going = STORIES.find(s => s.id === voice.story);
-    if (going && !done(going)) return tell(going, voice);
+    if (going) return tell(going, voice);
     // Bosses, traders and the player as a guest tell no stories. Staff stories speak to the player as their boss.
     if (!block || (key === block && st.talk)) {
-      const open = STORIES.filter(s => s.who.includes(key) && ready(s)), begun = open.filter(s => memory.told[s.id]);
-      if (open.length && Math.random() < (begun.length ? .4 : .14)) return tell(pick(begun.length ? begun : open), voice);
+      const open = STORIES.filter(s => s.who.includes(key) && ready(s)), fresh = open.filter(s => !memory.told[s.id]);
+      if (open.length && Math.random() < .14) return tell(pick(fresh.length ? fresh : open), voice);   // one that was cut short comes back after the others
     }
     const about = aboutDiner(who, st);
+    const how = block && st.talk ? staffState(who.emp) : { keys: [], bad: false };
     const kinds = {
+      state: how.keys.flatMap(k => SAYS[k + '_' + who.role] || []), known: block ? [] : memories(who, about),
       now: SAYS[who.id === 4 && !block && who.role !== 'pass' && Math.random() < .6 ? 'dark' : block || who.role] || [],
-      general: about.general, things: about.things, own: PEOPLE[who.id] || [], any, made
+      general: about.general, time: about.time, things: about.things, own: PEOPLE[who.id] || [], any, made
     };
     const share = block ? SHARE[key === block ? 'staff' : 'alone'] : SHARE[who.role === 'pass' ? 'pass' : 'guest'];
-    const said = new Set(memory.said), stock = [];
+    const said = new Set(memory.said), stock = [], here = l => fits(l) && (st.talk || !/老板|你家|你们/.test(l.zh)) && !(about.known?.days > 1 && /我第一次见你/.test(l.zh));
     for (const [k, weight] of Object.entries(share)) {
       // Another diner's guests do not take the player for its owner.
-      const lines = kinds[k].filter(l => st.talk || !/老板|你家|你们/.test(l.zh)), fresh = lines.filter(l => !said.has(l.id));
-      if (fresh.length) stock.push({ weight, lines: fresh, made: k === 'made' });
+      const lines = kinds[k].filter(here), fresh = lines.filter(l => !said.has(l.id));
+      if (fresh.length) stock.push({ weight: k === 'state' && !how.bad ? 12 : weight, lines: fresh, made: k === 'made' });
     }
+    // Somebody in trouble keeps saying so, the line heard longest ago first.
+    if (how.bad && stock.length && kinds.state.every(l => said.has(l.id))) stock.push({ weight: SHARE.staff.state, lines: [kinds.state.reduce((a, b) => memory.said.indexOf(b.id) < memory.said.indexOf(a.id) ? b : a)] });
     const never = !block && !stock.some(s => !s.made);
     if (never) stock.push({ weight: 9, lines: made });
     while (stock.length) {
@@ -127,7 +169,7 @@
       if (!from.lines.length) stock.splice(stock.indexOf(from), 1);
     }
     // Everything was said: the one that was said longest ago.
-    const old = Object.keys(share).flatMap(k => kinds[k]).filter(l => (st.talk || !/老板|你家|你们/.test(l.zh)) && fill(l.text, about.words)).sort((a, b) => memory.said.indexOf(a.id) - memory.said.indexOf(b.id))[0];
+    const old = Object.keys(share).flatMap(k => kinds[k]).filter(l => here(l) && fill(l.text, about.words)).sort((a, b) => memory.said.indexOf(a.id) - memory.said.indexOf(b.id))[0];
     if (!old) return answer('……');
     remember(old.id); save();
     return answer(fill(old.text, about.words));

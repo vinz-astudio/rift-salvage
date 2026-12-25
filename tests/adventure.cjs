@@ -17,9 +17,11 @@ function boot(db = {}) {
   }
   const run = n => { for (let i = 0; i < n; i++) { ms += 40; now += 40; const list = [...frames.values()]; frames.clear(); list.forEach(f => f(ms)); } };
   const g = c.game;
-  return { g, prompt: value => { c.window.prompt = () => value; }, rnd: v => { c.__rnd = v; }, A: c.window.RIFT_ADVENTURE, T: g.adventure.test, get, db, run, get adv() { return g.state.adv; }, get box() { return els.advStage.innerHTML; },
+  return { g, prompt: value => { c.window.RIFT_ASK = { sure: async () => true, text: async () => value }; }, rnd: v => { c.__rnd = v; }, A: c.window.RIFT_ADVENTURE, T: g.adventure.test, get, db, run, get adv() { return g.state.adv; }, get box() { return els.advStage.innerHTML; },
     fight(hit) { get('advKey0').onclick(); for (let i = 0; i < 40 && g.cap === 'capture' && !g.target.rush; i++) { g.press(hit); run(5); } run(60); } };
 }
+// Steps that wait for the game's question card run at the end, one after another.
+const later = [];
 let x = boot(); const { A } = x, near = (w, r, day) => { const out = []; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const t = w.thing(i, j, day); if (t && t.kind !== 'home') out.push(i + ',' + j + t.kind + (t.foe ?? '')); } return out.join(' '); };
 
 // Every map is its own, looks the same on every visit, and has no edge.
@@ -181,9 +183,10 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert(T.dropPreset(1)); assert.equal(T.dropPreset(1), false); assert(T.savePreset('  <甲&乙>  ')); assert.equal(a.presets[1].no, 1, 'a free number is used again');
   y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); const html = y.get('tabTrip').innerHTML; assert(html.includes('data-preset="2"') && html.includes('btnSavePreset') && html.includes('删除预设 1') && html.includes('data-place="pet"'));
   assert(html.includes('&lt;甲&amp;乙&gt;'));
-  y.prompt(null); y.get('btnRenamePreset').onclick(); assert.equal(a.presets[1].name, '<甲&乙>');
-  y.prompt('  采集  '); y.get('btnRenamePreset').onclick(); assert.equal(A.normalize(J(a)).presets[1].name, '采集');
-  y.prompt('  '); y.get('btnRenamePreset').onclick(); assert(!('name' in a.presets[1])); }
+  later.push(async () => {
+  y.prompt(null); await y.get('btnRenamePreset').onclick(); assert.equal(a.presets[1].name, '<甲&乙>');
+  y.prompt('  采集  '); await y.get('btnRenamePreset').onclick(); assert.equal(A.normalize(J(a)).presets[1].name, '采集');
+  y.prompt('  '); await y.get('btnRenamePreset').onclick(); assert(!('name' in a.presets[1])); }); }
 // Skill presets: record, load, delete; skills that cannot be used now wait in the preset and in their slots.
 { const y = boot(), a = y.adv, T = y.T, lvXp = lv => { let n = 0; for (let i = 1; i < lv; i++) n += A.xpForCombatLevel(i); return n; }; y.g.mode('map'); y.run(2); a.bxp = lvXp(3); a.tree = { torch: 1, hands: 1, oven: 1 }; y.g.state.unlockedUtensils.push('oven');
   a.skills.forEach(k => { k.ids = []; }); assert.equal(T.saveSkillPreset(), false, 'nothing carried'); T.putSkill(0, 'torch'); T.putSkill(0, 'hands'); T.putSkill(1, 'oven'); T.setTrigger(1, 'crit2');
@@ -193,10 +196,11 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   a.tree = { torch: 1 }; assert.deepEqual(J(T.loadout()), [{ on: 'combo3', ids: [{ id: 'torch', rank: 1 }] }], 'a skill learned again is back in its slot');
   a.tree = { torch: 1, hands: 1, oven: 1 }; a.bxp = 0; assert.deepEqual(J(T.loadSkillPreset(1)), { idle: 1 }, 'slot 2 is closed'); assert.equal(T.loadout().length, 1); a.bxp = lvXp(3); assert.equal(T.loadout().length, 2, 'and works once it is open');
   y.g.adventure.renderSkillTree(y.get('tabSkills'), 'slots'); const html = y.get('tabSkills').innerHTML; assert(html.includes('data-skillset="2"') && html.includes('btnSaveSkills') && html.includes('删除预设 1'));
-  y.prompt('12345678901🔥x'); y.get('btnRenameSkills').onclick(); assert.equal(A.normalize(J(a)).skillPresets[0].name, '12345678901🔥');
+  later.push(async () => {
+  y.prompt('12345678901🔥x'); await y.get('btnRenameSkills').onclick(); assert.equal(A.normalize(J(a)).skillPresets[0].name, '12345678901🔥');
   assert.deepEqual(J(A.normalize(J(a)).skillPresets), J(a.skillPresets)); assert.deepEqual(J(A.normalize({ ...J(a), skillPresets: [null, { no: 1 }, { no: 2, skills: [{ on: 'zz', ids: ['torch', 'nope', 'torch'] }, null, { on: 'crit2', ids: ['torch'] }] }, { no: 2, skills: [] }, { no: 3, skills: [] }] }).skillPresets).map(p => [p.no, p.skills.length, p.skills[0], p.skills[2].ids]), [[2, 4, { on: 'combo3', ids: ['torch'] }, []]]);
   const old = J(a); delete old.skillPresets; assert.deepEqual(J(A.normalize(old).skillPresets), []); assert(T.dropSkillPreset(1)); assert.equal(T.dropSkillPreset(1), false); assert.equal(T.loadout().length, 2, 'deleting keeps the slots');
-  a.sta = 100; T.w.thing = (p, q) => p === 2 && !q ? { kind: 'beast', foe: 1 } : null; T.tap(1, 0); y.run(10); T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy()); assert.equal(T.loadSkillPreset(2), null, 'not during a fight'); }
+  a.sta = 100; T.w.thing = (p, q) => p === 2 && !q ? { kind: 'beast', foe: 1 } : null; T.tap(1, 0); y.run(10); T.tap(2, 0); y.get('advKey0').onclick(); assert(y.g.adventure.busy()); assert.equal(T.loadSkillPreset(2), null, 'not during a fight'); }); }
 { const y = boot(), a = y.adv; y.g.mode('map'); y.run(2);
   // On screen: a skill set off by precise presses, shown with the foe's health.
   y.rnd(.99); Object.assign(a, { x: 1, y: 0, sta: 100, skills: [{ on: 'sharp2', ids: ['torch'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))] }); y.T.w.thing = (i, j) => i === 2 && !j ? { kind: 'beast', foe: 7 } : null; y.T.tap(2, 0); assert(y.T.card.text.includes('生命')); y.get('advKey0').onclick(); assert(y.box.includes('capSkills')); y.g.press(true); y.run(15); y.g.press(true); const b = y.g.target.battle; assert.equal(b.max - b.hp, 56); assert(y.get('capSkills').innerHTML.includes('fired')); }
@@ -282,6 +286,21 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(sy.vault.rust_plate, plates + 3); assert.deepEqual(J(a.equipBag.map(x => x.uid)), ['eq_side']); assert.deepEqual(J(a.gearInv), {}); assert.equal(a.equip.handR, 'iron_shovel');
   assert.equal(T.salvageGear([['eq_weak', 1]]), null, 'gone is gone');
   T.equipItem('eq_side'); assert.equal(T.salvageGear([['eq_side', 1]]), null, 'a worn random piece stays'); T.equipItem('iron_shovel'); assert(T.salvageGear([['eq_side', 1]])); assert.equal(a.equipBag.length, 0);
+  // Locks: a locked piece is never taken apart, by hand, in bulk or by「一键拆解」, and a save keeps the locks of pieces still held.
+  a.equipBag = [roll('eq_a', 1, { dmg: 2 }), roll('eq_b', 2, { dmg: 1 }), roll('eq_c', 1, { dmg: 1 })]; a.gearInv = { iron_shovel: 1, pot_vest: 2 };
+  assert.equal(T.toggleLock('eq_a'), true); assert(T.isLocked('eq_a')); T.toggleLock('pot_vest');
+  assert.deepEqual(J(T.spareGear()), [['eq_b', 1], ['eq_c', 1], ['iron_shovel', 1]], 'locked and worn stay out');
+  T.toggleLock('pot_vest'); a.presets.push({ no: 7, equip: { handR: 'eq_c', body: 'pot_vest' } });
+  assert.deepEqual(J(T.spareGear()), [['eq_b', 1], ['iron_shovel', 1], ['pot_vest', 1]], 'preset pieces stay; of a made one in a preset one copy stays');
+  a.presets.pop(); T.toggleLock('pot_vest');
+  assert.equal(T.salvageGear([['eq_a', 1]]), null, 'a locked piece stays'); assert.equal(T.salvageGear([['pot_vest', 2]]), null);
+  assert.deepEqual(J(A.normalize({ ...J(a), locked: ['eq_a', 'eq_a', 'gone', 7, 'pot_vest'] }).locked), ['eq_a', 'pot_vest']);
+  y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); let lk = y.get('tabTrip').innerHTML;
+  assert(lk.includes('一键拆解 3 件') && lk.includes('tile-lock') && lk.includes('data-lock='), 'one key for all spare pieces, locks on tiles and after the name');
+  T.gearPick = 'handR'; y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); lk = y.get('tabTrip').innerHTML; T.gearPick = 'head';
+  assert(lk.includes('data-salvage="eq_b"') && /data-salvage="eq_a" disabled/.test(lk) && lk.includes('gear-lock on'), 'salvage in the list, but not for a locked piece');
+  assert(T.salvageGear(T.spareGear())); assert.deepEqual(J(a.equipBag.map(x => x.uid)), ['eq_a']); assert.deepEqual(J(a.gearInv), { pot_vest: 2 }); assert.equal(a.equip.handR, 'iron_shovel');
+  T.toggleLock('eq_a'); assert(!T.isLocked('eq_a')); a.equipBag = []; a.gearInv = {}; a.locked = [];
   sy.vault = { rust_plate: 2 };
   y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && !html.includes('data-buy') && html.includes('data-place="pet"') && !html.includes('data-craft'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); html = y.get('tabTrip').innerHTML; assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
@@ -647,3 +666,5 @@ console.log('One difficulty scale and rift levels passed');
 { const y = boot(); y.g.open?.('trip', 'gear'); const ad = y.g.adventure, a = y.adv, pane = y.get('tabSkills'); a.tree = { torch: 1, counter_parry: 1, dark_dish: 2 }; a.bxp = 0; a.skills = [{ on: 'sharp3', ids: ['dark_dish'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))];
   ad.renderSkillTree(pane, 'slots'); const html = pane.innerHTML, x = ad.skillInfo('dark_dish', 'sharp3');
   assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html)); }
+
+(async () => { for (const f of later) await f(); console.log(`Adventure: ${later.length} steps with a question passed`); })().catch(e => { console.error(e); process.exit(1); });

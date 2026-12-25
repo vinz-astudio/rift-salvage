@@ -18,7 +18,7 @@ const heads = [...html.matchAll(/<div class="drawer-head">([\s\S]*?)<\/div>\s*(?
 assert(heads.length >= 3, 'window heads with a "?"');
 for (const h of heads) assert(/^\s*<button class="help-btn"/.test(h), 'the "?" comes first in a window head: ' + h.trim().slice(0, 60));
 // Every scene has the same row on top: "?", a label, then the corner keys at the right.
-const rows = [...html.matchAll(/<(div|header) class="scene-head[^"]*">\s*<button class="help-btn[^>]*>\?<\/button>\s*<(\w+) class="head-tag[^>]*>[^<]*<\/\2>([\s\S]*?)<\/\1>/g)];
+const rows = [...html.matchAll(/<(div|header) class="scene-head[^"]*">\s*<button class="help-btn[^>]*>\?<\/button>\s*<(\w+) class="head-tag[^>]*>[\s\S]*?<\/\2>([\s\S]*?)<\/\1>/g)];
 assert.equal(rows.length, 5, 'diner, cruise, factory, explore and codex start with the same row');
 assert.equal((html.match(/class="scene-head/g) || []).length, 5);
 for (const r of rows) assert(r[3].includes('class="corner-keys"'), 'corner keys at the right');

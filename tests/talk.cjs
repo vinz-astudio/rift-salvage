@@ -30,12 +30,12 @@ for (let i = 1; i <= 17; i++) assert(zh._test.PEOPLE[i].length >= 20, 'picture '
 for (const f of [...D.FURNITURE, ...D.WALL_ITEMS, ...D.OUTDOOR_ITEMS]) assert(zh._test.SAYS[f.id], 'nobody mentions ' + f.id);
 for (const p of zh._test.pairs) assert.equal(p.text.length, 2);
 
-// 2. 300 taps on the street without the same words twice, in both languages; nothing left unfilled.
+// 2. 300 taps on the street without the same words twice (only a story that nobody listened to opens again), in both languages; nothing left unfilled.
 for (const lang of ['zh', 'en']) {
   const { T, D } = boot(lang), st = sceneOf(D, { talk: home }), heard = new Set();
   for (let i = 0; i < 300; i++) {
     const { text, seconds } = T.say({ id: 1 + i % 17, role: 'pass' }, {}, st);
-    assert(!heard.has(text), 'said twice: ' + text); heard.add(text);
+    assert(!heard.has(text) || T._test.STORIES.some(s => s.parts[0] === text), 'said twice: ' + text); heard.add(text);
     assert(!/[{}]|undefined|null/.test(text) && seconds >= 2 && seconds < 14, text);
     if (lang === 'en') assert(!HAN.test(text), text);
   }
@@ -52,7 +52,7 @@ for (const lang of ['zh', 'en']) {
   }
 }
 
-// 4. A story goes on with every tap, waits for the one before it, and goes on after a restart.
+// 4. A story always begins with its first piece, goes on for whoever tells it, waits for the one before it, and is not told again once heard to the end.
 {
   const db = {}, first = boot('zh', db), st = sceneOf(first.D, { talk: home }), story = first.T._test.STORIES.find(s => s.id === 'penman');
   let voice, out;
@@ -62,13 +62,69 @@ for (const lang of ['zh', 'en']) {
   assert(out.more);
   assert.equal(first.T.say({ id: 14, role: 'pass' }, voice, st).text, letters.parts[1]);
   const later = boot('zh', db).T;
-  let next; for (let i = 0; i < 500 && next !== letters.parts[2]; i++) { next = later.say({ id: 14, role: 'pass' }, {}, st).text; assert(!letters.parts.includes(next) || next === letters.parts[2]); }
-  assert.equal(next, letters.parts[2], 'goes on where it stopped');
-  voice = { story: 'letters' };
-  for (const n of [3, 4, 5]) { out = later.say({ id: 14, role: 'pass' }, voice, st); assert.equal(out.text, letters.parts[n]); }
+  let next; for (let i = 0; i < 2000 && next !== letters.parts[0]; i++) { voice = {}; next = later.say({ id: 14, role: 'pass' }, voice, st).text; assert(!letters.parts.slice(1).includes(next), 'told from the middle'); }
+  assert.equal(next, letters.parts[0], 'cut short: told again from the start');
+  for (const n of [1, 2, 3, 4, 5]) { out = later.say({ id: 14, role: 'pass' }, voice, st); assert.equal(out.text, letters.parts[n]); }
   assert(!out.more && !voice.story);
+  for (let i = 0; i < 1000; i++) assert(!letters.parts.includes(later.say({ id: 14, role: 'pass' }, {}, st).text), 'heard to the end');
   let begun = false; for (let i = 0; i < 500 && !begun; i++) begun = later.say({ id: 3, role: 'pass' }, {}, st).text === story.parts[0];
   assert(begun, 'and now the next one opens');
+}
+// 5. Times of day: a line or story tagged for some times never comes up at another, and every time has stories of its own.
+{
+  const PH = ["dawn", "day", "dusk", "night"];
+  for (const [n, ph] of PH.entries()) {
+    const { T, D } = boot("zh"), st = sceneOf(D, { talk: home, dayPhase: n }), m = T._test;
+    const wrong = new Set([...Object.values(m.PEOPLE), ...Object.values(m.SAYS)].flat().filter(l => l.when && !l.when.includes(ph)).map(l => l.text));
+    for (const p of PH) if (p !== ph) for (const l of m.SAYS[p]) wrong.add(l.text);
+    const late = new Set(m.STORIES.filter(x => x.when && !x.when.includes(ph)).map(x => x.parts[0]));
+    let mine = 0;
+    for (let i = 0; i < 900; i++) for (const role of ["pass", "eat", "waiter", "chef"]) {
+      const { text } = T.say({ id: 1 + i % 17, role }, {}, st);
+      assert(!wrong.has(text) && !late.has(text), ph + ": " + text);
+      if (m.SAYS[ph].some(l => l.text === text)) mine++;
+    }
+    assert(mine >= 10, ph + " lines come up: " + mine);
+    assert(m.STORIES.filter(x => x.when?.includes(ph)).length >= 4, "stories for " + ph);
+  }
+}
+// 6. Our own staff say how they are doing. Trouble is told again and again, and nobody complains who has no reason to.
+{
+  const well = { stamina: 100, mood: 100, loyalty: 100, shiftMorning: true, shiftEvening: false, unpaidDebt: false };
+  const cases = { owed: { unpaidDebt: true }, leaving: { loyalty: 20, unpaidDebt: true }, spent: { stamina: 0 }, low: { mood: 10 }, tired: { stamina: 12 }, double: { shiftEvening: true }, fresh: {}, '': { stamina: 60, loyalty: 20 } };
+  for (const lang of ['zh', 'en']) for (const role of ['waiter', 'chef']) for (const [key, less] of Object.entries(cases)) {
+    const { T, D } = boot(lang), S = T._test.SAYS, st = sceneOf(D, { talk: home }), emp = { ...well, ...less };
+    const of = k => (S[k + '_' + role] || []).map(l => l.text), mine = new Set(of(key)), others = new Set(Object.keys(cases).filter(k => k !== key && !(key === 'leaving' && k === 'owed')).flatMap(of));
+    let n = 0, late = 0;
+    for (let i = 0; i < 400; i++) { const { text } = T.say({ id: 5, role, emp }, {}, st); assert(!others.has(text), key + ': ' + text); if (mine.has(text)) { n++; if (i > 200) late++; } }
+    if (key) assert(n >= 3, key + ' is told: ' + n);
+    if (key && !['double', 'fresh'].includes(key)) assert(late >= 20, key + ' is still told later: ' + late);
+    const away = sceneOf(D, { talk: undefined });
+    for (let i = 0; i < 200; i++) assert(!mine.has(T.say({ id: 5, role, emp }, {}, away).text), 'not in another diner');
+  }
+}
+// 7. Guests remember how often they came and how it went the last time, and only then.
+{
+  const lasts = ['good', 'food', 'seat', 'bill', 'taste', 'wish', 'ill'], tiers = ['first', 'back', 'often', 'old'];
+  const run = (known, role, rep = 50, id = 1) => {
+    const { T, D } = boot('zh', id === 1 ? {} : { rift_talk_v1: JSON.stringify({ met: { [id]: { days: known?.days || 0, day: 1 } } }) }), st = sceneOf(D, { talk: () => ({ ...home(), rep, guest: () => known }) }), S = T._test.SAYS, hits = new Set();
+    const where = new Map(Object.entries(S).filter(([k]) => /^(last_|known_)/.test(k) || tiers.includes(k)).flatMap(([k, ls]) => ls.map(l => [new RegExp('^' + l.zh.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$'), k])));
+    for (let i = 0; i < 700; i++) { const { text } = T.say({ id, role, dish: 'Soup', price: 3 }, {}, st); assert(!/[{}]|undefined|null/.test(text), text); for (const [a, k] of where) if (a.test(text)) hits.add(k); }
+    return [...hits].sort().join();
+  };
+  assert.equal(run(undefined, 'think', 10), 'first'); assert.equal(run(undefined, 'think', 90), '', 'an old save has met them before'); assert.equal(run(undefined, 'queue', 10), '');
+  assert.equal(run({ days: 1, last: 'fine', dish: null }, 'think', 10), '');
+  assert.equal(run({ days: 2, last: 'fine', dish: 'Pie' }, 'eat'), 'back'); assert.equal(run({ days: 8, last: 'fine', dish: 'Pie' }, 'eat'), 'known_1,often'); assert.equal(run({ days: 40, last: 'good', dish: 'Pie' }, 'pay'), 'known_1,old');
+  for (const l of lasts) { assert.equal(run({ days: 1, last: l, dish: 'Pie' }, 'queue'), 'last_' + l); assert(zh._test.SAYS['last_' + l].some(x => !/\{/.test(x.zh)), 'a dish may be gone from the menu'); run({ days: 1, last: l, dish: null }, 'queue'); }
+  for (const role of ['bad', 'late', 'angry']) assert.equal(run({ days: 40, last: 'good', dish: 'Pie' }, role), '', role);
+  assert.equal(run({ days: 9, last: 'taste', dish: 'Pie' }, 'pass'), 'known_1');
+  for (let i = 1; i <= 17; i++) assert(zh._test.SAYS['known_' + i].length >= 3 && run({ days: 5, last: 'fine', dish: null }, 'pass', 50, i) === 'known_' + i, 'picture ' + i);
+  // The pictures that eat are the ones the diner can send in (app.js), so nobody's lines are out of reach.
+  const sent = JSON.parse(/isDark \? 4 : (\[.*?\])/.exec(fs.readFileSync('app.js', 'utf8'))[1]).concat(4).sort((a, b) => a - b);
+  assert(fs.readFileSync('talk.js', 'utf8').includes(`DINERS = [${sent.join(', ')}]`));
+  const db = {}, { T, D, c } = boot('zh', db), st = sceneOf(D, { talk: home }); let now = 3.6e6 * 1000; c.now = () => now; vm.runInContext('Date.now = () => now()', c);
+  for (let d = 1; d <= 3; d++) { for (let i = 0; i < 5; i++) T.say({ id: 9, role: 'pass' }, {}, st); assert.equal(JSON.parse(db.rift_talk_v1).met[9].days, d, 'one more an hour'); now += 3.6e6; }
+  assert.equal(run({ days: 1, last: 'ill', dish: 'Pie' }, 'queue', 50, 3), 'last_ill_3', 'the robot has no stomach');
 }
 const stories = zh._test.STORIES;
 for (const s of stories) for (const id of s.after) assert(stories.some(x => x.id === id));

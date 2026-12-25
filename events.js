@@ -346,6 +346,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!G.frenzy({ ...run, title: ev.boss.name, again: real ? null : () => { playing = false; play(false); } }, ({ damage, seconds, rings }) => {
         playing = false;
         if (G.state !== st) return;                          // another save was loaded meanwhile
+        G.note?.(real ? 'event' : 'event_try');
         const best = real && finish(st, ev.week, damage), time = Math.floor(seconds);
         last = (real ? '' : _t('练习：')) + _t`总伤害 ${num(damage)}` + ' · ' + (time >= A.BOSS_LIMIT ? _t('撑满全场') : _t`撑了 ${time} 秒，到第 ${rings} 环`) + (best ? _t(' · 本周最高！') : '');
         G.touch(); G.save(); settle({ st, ev, run, third, kit, real, best, had, damage, seconds: time });

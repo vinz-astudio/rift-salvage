@@ -21,7 +21,7 @@ function boot(save) {
 
 // A single chest roll gives the recipe and dish, initially off sale.
 { const x = boot(), { g, s } = x; let drew = false;
-  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (at.includes('rollURRecipe')) { drew = true; return 0; } return drew ? 0 : .9; });
+  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (/rollRare|RARES/.test(new Error().stack)) return .9; if (at.includes('rollURRecipe')) { drew = true; return 0; } return drew ? 0 : .9; });
   g.winChest({ level: 1, rewards: g.D.getExploreLevelDef(2), tInfo: { id: 1, name: 'x', color: '#fff' } });
   assert.equal(s.urUnlocked.length, 1); assert.equal(s.dishes[0]?.id, s.urUnlocked[0]); assert.equal(s.menu[s.urUnlocked[0]].active, false);
   const file = x.saved(), id = file.urUnlocked[0]; file.dishes = []; file.menu = {};
@@ -82,7 +82,7 @@ function boot(save) {
 { const { g, s, get } = boot(); g.renderCodex(); const kinds = new Set([...s.layout.map(n => n.id), ...Object.keys(s.furnitureInv)]).size;
   g.openCodex('btnCodexTool', 'furn'); assert(get('codexCount').textContent.startsWith(`家具 ${kinds}/${g.D.FURNITURE.length}`));
   // Creatures count once met, and an older save knows them from its fight records.
-  const seen = () => { g.openCodex('btnCodexMore', 'beast'); return get('codexCount').textContent; }; g.state.met = []; g.state.bestTimes = {}; assert.equal(seen(), '生物 0/14');
-  g.state.bestTimes = { boss_1: 95 }; assert.equal(seen(), '生物 1/14'); g.state.met.push('foes0'); assert.equal(seen(), '生物 2/14');
+  const seen = () => { g.openCodex('btnCodexMore', 'beast'); return get('codexCount').textContent; }; g.state.met = []; g.state.bestTimes = {}; assert.equal(seen(), '生物 0/15'); assert.equal(get('codexPct').textContent, '0%');
+  g.state.bestTimes = { boss_1: 95 }; assert.equal(seen(), '生物 1/15'); g.state.met.push('foes0'); assert.equal(seen(), '生物 2/15');
   assert.equal(g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'place_furniture').target, 1); }
 console.log('Audit passed: UR recipes, cruise return, away wages, ruin escape, gear limit, codex count');

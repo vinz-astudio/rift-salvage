@@ -117,7 +117,7 @@
 人这一辈子，鞋子要买好的，因为不是在床上，就是在鞋上。 | Buy good shoes and a good bed. If you're not in one, you're in the other.
 有一年冬天太冷了，我的话说出口就冻住，春天才听见。 | One winter was so cold my words froze as I spoke. I heard them in spring.
 我跟一只乌龟赛跑过。友谊第一，它第一。 | I once raced a tortoise. Friendship came first. So did the tortoise.
-天上有颗星星，每到一个地方都跟着我。可能它也没别的地方去。 | There's a star that follows me everywhere. Maybe it has nowhere else to be.
+@dusk,night 天上有颗星星，每到一个地方都跟着我。可能它也没别的地方去。 | There's a star that follows me everywhere. Maybe it has nowhere else to be.
 孙子教我用全息电话，我对着烤箱讲了半小时。 | My grandson taught me to use a holo-phone. I talked to the oven for half an hour.
 你别看我走得慢，我出发得早，早了四十年。 | I may be slow, but I had a head start. Forty years of it.
 胡子留长了有个好处，吃完饭还能再吃一顿。 | The good thing about a long beard: after dinner there's still a second dinner.
@@ -223,7 +223,7 @@
 我爷爷说，好帽子会自己找到主人。我这顶是从树上掉下来的。 | Grandfather said a good hat finds its owner. Mine fell out of a tree.
 别踩我的影子，它今天刚洗。 | Mind my shadow. I just washed it.
 我收集不同地方的土，做成颜料，也不小心做成过汤。 | I collect soil from everywhere to make dye. Once, by accident, soup.
-太阳落山的时候别说话，它在收线。 | Don't talk while the sun goes down. It's winding in its thread.
+@dusk 太阳落山的时候别说话，它在收线。 | Don't talk while the sun goes down. It's winding in its thread.
 今天的天空是三号蓝，很难染的。 | Today's sky is number three blue. Very hard to dye.
 流浪的人不带钥匙，所以永远不怕忘记带钥匙。 | Wanderers carry no keys. So we never forget them.
 `;
@@ -290,10 +290,10 @@
 我会吹泡泡，最大的那个飞走了，现在应该在很远的地方上班。 | I can blow bubbles. The biggest one flew away. It probably has a job somewhere by now.
 跳格子跳到第七格会变聪明，我跳过六格。 | If you hop to square seven you get clever. I've reached six.
 你看起来像会给小朋友糖的人。只是说说。 | You look like someone who gives sweets to children. Just saying.
-我跟月亮玩一二三木头人，它每次都赢。 | I play statues with the moon. It always wins.
+@night 我跟月亮玩一二三木头人，它每次都赢。 | I play statues with the moon. It always wins.
 这个蝴蝶结很厉害，绑上就跑得比较快。 | This ribbon is powerful. I run faster with it on.
 我有两个朋友别人看不见，一个很有礼貌，一个会踢人。 | I have two friends nobody else can see. One is very polite. The other one kicks.
-奶奶打瞌睡的时候，我负责看着太阳，不让它跑太快。 | When Grandma naps, it's my job to watch the sun so it doesn't run too fast.
+@day 奶奶打瞌睡的时候，我负责看着太阳，不让它跑太快。 | When Grandma naps, it's my job to watch the sun so it doesn't run too fast.
 为什么洋葱要让人哭？它有什么难过的事吗？ | Why do onions make people cry? Did something sad happen to them?
 我把种子藏在鼻子里过，长不出来，别试。 | I once hid a seed up my nose. It doesn't grow. Don't try it.
 今天是我的生日！……的前两百天。 | Today is my birthday! ... minus two hundred days.
@@ -314,7 +314,7 @@
 我妈说我这样穿找不到工作。我说妈，工作都没了。 | Mum said I'd never get a job dressed like this. I said Mum, there are no jobs.
 我写了一首歌叫《别碰我的汤》，全长四秒。 | I wrote a song called “Don't Touch My Soup”. It's four seconds long.
 裤子上的洞是设计，袜子上的洞是事故。 | The holes in my trousers are fashion. The holes in my socks are an accident.
-昨晚有人投诉我太吵，今晚他来要了签名。 | Someone complained about the noise last night. Tonight he asked for an autograph.
+@night 昨晚有人投诉我太吵，今晚他来要了签名。 | Someone complained about the noise last night. Tonight he asked for an autograph.
 吉他只剩两根弦，刚好，我只会两个和弦。 | My guitar has two strings left. Perfect. I know two chords.
 别跟别人说你看到我在喂流浪猫。 | You didn't see me feeding that stray cat. Got it?
 染发剂用的是藻类，所以我一紧张就有点海味。 | I dye it with algae. So when I'm nervous I smell like the sea.
@@ -387,7 +387,7 @@
 有朵花只在有人经过的时候假装没在开。 | There's a flower that pretends it isn't blooming whenever somebody walks past.
 我种下去的东西，一半长出来了，另一半在考虑。 | Half of what I plant comes up. The other half is thinking about it.
 蚯蚓是地底下的面条厨师，一直在揉。 | Worms are the noodle chefs of the underground. Always kneading.
-晒太阳算工作，至少我的同事们都这么干。 | Sunbathing counts as work. All my colleagues do it.
+@dawn,day 晒太阳算工作，至少我的同事们都这么干。 | Sunbathing counts as work. All my colleagues do it.
 昨天有只蜜蜂停在我鼻子上，我们都很尴尬。 | A bee landed on my nose yesterday. It was awkward for both of us.
 下一场雨会是甜的，叶子说的，叶子有时候也骗人。 | The next rain will be sweet. The leaves told me. Leaves do lie sometimes.
 耐心是最好的肥料，牛粪排第二。 | Patience is the best fertiliser. Dung comes second.
