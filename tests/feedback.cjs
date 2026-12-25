@@ -126,14 +126,14 @@ check(!/^\.key-wrap\s*\{[^}]*pointer-events:\s*auto/m.test(css) && css.includes(
 }
 // Rapid presses are felt without a gap. trusted: how iOS up to 26.4 (true) and from 26.5 (false) sees the click of the stand-in label.
 function rapid({ android = false, trusted = true, vibration = true } = {}) {
-  let now = 0, timers = [], ticks = 0; const pulses = [], made = [];
+  let now = 0, timers = [], ticks = 0; const pulses = [], made = [], on = {};
   const element = () => { const e = { style:{}, classList:{contains:()=>false,add:noop,remove:noop}, setAttribute:noop, toggleAttribute:noop, querySelectorAll:()=>[], closest:()=>null, textContent:'', isConnected:true, kids:[],
     append(...k){ e.kids.push(...k); }, replaceWith:noop, click(){ const i = e.kids[0]; ticks += trusted; i.onclick({ isTrusted: trusted }); } }; made.push(e); return e; };
-  const document = { hidden:false, body:element(), createElement:t => Object.assign(element(), t === 'input' && !android ? { switch:false } : {}), addEventListener:noop, querySelectorAll:()=>[], getElementById:element };
+  const document = { hidden:false, body:element(), createElement:t => Object.assign(element(), t === 'input' && !android ? { switch:false } : {}), addEventListener:(k, f) => { on[k] = f; }, querySelector:() => ({}), querySelectorAll:()=>[], getElementById:element };
   const window = {}; vm.runInNewContext(src, { window, document, performance:{ now:()=>now }, setTimeout:(f, ms)=>timers.push([now + ms, f]), MutationObserver:class { observe(){} },
     navigator:{ userAgent: android ? 'Android' : 'iPhone', maxTouchPoints:5, ...(android ? { vibrate:p=>pulses.push([now, JSON.stringify(p)]) } : {}) }, localStorage:{ getItem:()=>JSON.stringify({ music:false, effects:false, shake:false, vibration }), setItem:noop } });
   const go = ms => { now += ms; const due = timers.filter(t => t[0] <= now); timers = timers.filter(t => t[0] > now); due.forEach(t => t[1]()); };
-  return { a: window.BistroAudio, made, pulses, go, ticks: () => ticks, element };
+  return { a: window.BistroAudio, made, pulses, go, ticks: () => ticks, element, on };
 }
 { const x = rapid(), pads = [0, 1].map(() => { x.a.tapPad(x.element(), noop, true, true); return x.made.filter(e => e.onpointerup).at(-1); }), press = (pad, click) => { pad.onpointerdown({ isPrimary:false, button:0 }); pad.onpointerup({}); if (click) pad.onclick({}); };
   for (let i = 0; i < 10; i++) { press(pads[i % 2], true); x.go(250); } assert.equal(x.ticks(), 0, 'a clean tap keeps the one tap of the switch');
@@ -143,6 +143,13 @@ function rapid({ android = false, trusted = true, vibration = true } = {}) {
   // Twelve taps a second: the iPhone would play none, so every third asks for one, whichever key it is on. Every tap still counts.
   const asked = []; let hits = 0; const fast = [0, 1].map(() => { x.a.tapPad(x.element(), () => hits++, true, true); const p = x.made.filter(e => e.onpointerup).at(-1); p.toggleAttribute = (k, on) => asked.push(on); return p; });
   for (let i = 0; i < 12; i++) { press(fast[i % 2], true); x.go(80); } assert.equal(asked.filter(Boolean).length, 4); assert.equal(asked.length, 12); assert.equal(x.ticks(), 13); }
+// Within a second of a lifted finger a press is felt on the way down, once; later, or from iOS 26.5, on the lift as before.
+for (const trusted of [true, false]) {
+  const x = rapid({ trusted }); let hits = 0, sw = null; x.a.tapPad(x.element(), () => hits++, true, true); const pad = x.made.filter(e => e.onpointerup).at(-1); pad.toggleAttribute = (k, v) => { sw = v; };
+  const down = () => pad.onpointerdown({ isPrimary:true, button:0 }), up = () => { pad.onpointerup({}); if (sw) pad.onclick({}); x.on.touchend({ isTrusted:true }); };
+  down(); assert.equal(sw, true, 'the first press: nothing to go on, the switch taps on the lift'); up(); x.go(300); assert.equal(x.ticks(), 0);
+  down(); x.go(10); assert.equal(x.ticks(), Number(trusted), 'felt before the finger lifts'); assert.equal(sw, !trusted, 'one tap only: down or lift'); x.go(80); up(); x.go(300); assert.equal(x.ticks(), Number(trusted));
+  x.go(1200); down(); assert.equal(sw, true, 'the right has run out: on the lift'); assert.equal(hits, 3); }
 { const x = rapid({ trusted:false }); x.a.tapPad(x.element(), noop, true, true); const pad = x.made.find(e => e.onpointerup), before = x.made.length; for (let i = 0; i < 5; i++) { pad.onpointerup({}); x.go(130); } assert.equal(x.ticks(), 0); assert.equal(x.made.length, before + 2, 'iOS 26.5: tried once, then left alone'); }
 { const x = rapid({ vibration:false }); x.a.tapPad(x.element(), noop, true, true); x.made.find(e => e.onpointerup).onpointerup({}); x.go(130); assert.equal(x.ticks(), 0, 'switched off is off'); }
 { const x = rapid({ android:true }); for (let i = 0; i < 8; i++) { x.a.impact(45); x.go(100); } assert.equal(x.pulses.length, 8);
