@@ -76,14 +76,37 @@
     put(home.shut, 'shut');
     const things = new Set([...(st.layout || []), ...(st.walls?.items || []), ...(st.front?.items || [])].map(n => n.id).filter(id => SAYS[id]));
     if (typeof words.price === 'number') words.price = D.money(words.price);
-    return { words, general: keys.flatMap(k => SAYS[k]), time: SAYS[phase] || [], things: [...things].flatMap(id => SAYS[id]) };
+    const known = home.guest?.(who.id);
+    if (known) { words.days = known.days; if (known.dish) words.last = known.dish; }
+    return { words, known, home: st.talk ? home : null, general: keys.flatMap(k => SAYS[k]), time: SAYS[phase] || [], things: [...things].flatMap(id => SAYS[id]) };
+  }
+
+  // How one of our own staff is doing (the numbers of the staff page). Never empty for somebody in trouble.
+  function staffState(emp) {
+    if (!emp) return { keys: [], bad: false };
+    const keys = [emp.unpaidDebt && 'owed', emp.loyalty < 40 && 'leaving', emp.stamina <= 0 && 'spent', emp.mood < 40 && 'low', emp.stamina > 0 && emp.stamina < 30 && 'tired'].filter(Boolean);
+    if (keys.length) return { keys, bad: true };
+    return { keys: emp.shiftMorning && emp.shiftEvening ? ['double'] : emp.stamina >= 80 && emp.mood >= 90 && emp.loyalty >= 90 ? ['fresh'] : [], bad: false };
+  }
+  // What a guest remembers of this diner. `known`: days they ate here, how the last visit went (app.js, meetAgain).
+  const BEFORE = ['queue', 'inside', 'think', 'cook'], CROSS = ['bad', 'late', 'angry'];
+  function memories(who, about) {
+    const { known, home } = about, days = known?.days || 0, keys = [];
+    if (!home || CROSS.includes(who.role)) return [];
+    if (days >= 3) keys.push('known_' + who.id);
+    if (who.role !== 'pass') {
+      if (days >= 2) keys.push(days >= 30 ? 'old' : days >= 7 ? 'often' : 'back');
+      if (!known && home.rep < 40 && ['think', 'cook', 'eat'].includes(who.role)) keys.push('first');
+      if (known && BEFORE.includes(who.role)) keys.push('last_' + known.last);
+    }
+    return keys.flatMap(k => SAYS[k] || []);
   }
 
   const STAFF = { waiter: 'staff_waiter', chef: 'staff_chef', boss: 'staff_boss', me: 'me', trader: 'trader' };
   const SHARE = {                                     // how often each kind of line comes up
-    guest: { now: 40, general: 14, time: 12, things: 11, own: 12, any: 5, made: 6 },
-    pass: { now: 16, general: 14, time: 18, things: 12, own: 20, any: 10, made: 10 },
-    staff: { now: 85, any: 15 }, alone: { now: 1 }
+    guest: { now: 36, known: 16, general: 12, time: 10, things: 9, own: 10, any: 4, made: 5 },
+    pass: { known: 10, now: 16, general: 14, time: 18, things: 12, own: 20, any: 10, made: 10 },
+    staff: { state: 45, now: 85, any: 15 }, alone: { now: 1 }
   };
   const length = text => [...text].length;
   const seconds = text => EN ? 2.4 + text.length * .045 : 2.2 + length(text) * .12;
@@ -99,7 +122,7 @@
   const done = s => (memory.told[s.id] || 0) >= s.parts.length;
   const ready = s => !done(s) && (!s.when || s.when.includes(phase)) && s.after.every(id => done(STORIES.find(x => x.id === id)));
 
-  // who: { id: picture, role, dish, price }, voice: an object kept on that one person. voice.story: in the middle of that story.
+  // who: { id: picture, role, dish, price, emp: one of our staff }, voice: an object kept on that one person. voice.story: in the middle of that story.
   function say(who, voice, st) {
     phase = phaseOf(st);
     const block = STAFF[who.role], key = ['waiter', 'chef'].includes(who.role) ? block : who.id;
@@ -111,17 +134,21 @@
       if (open.length && Math.random() < .14) return tell(pick(fresh.length ? fresh : open), voice);   // one that was cut short comes back after the others
     }
     const about = aboutDiner(who, st);
+    const how = block && st.talk ? staffState(who.emp) : { keys: [], bad: false };
     const kinds = {
+      state: how.keys.flatMap(k => SAYS[k + '_' + who.role] || []), known: block ? [] : memories(who, about),
       now: SAYS[who.id === 4 && !block && who.role !== 'pass' && Math.random() < .6 ? 'dark' : block || who.role] || [],
       general: about.general, time: about.time, things: about.things, own: PEOPLE[who.id] || [], any, made
     };
     const share = block ? SHARE[key === block ? 'staff' : 'alone'] : SHARE[who.role === 'pass' ? 'pass' : 'guest'];
-    const said = new Set(memory.said), stock = [];
+    const said = new Set(memory.said), stock = [], here = l => fits(l) && (st.talk || !/老板|你家|你们/.test(l.zh)) && !(about.known?.days > 1 && /我第一次见你/.test(l.zh));
     for (const [k, weight] of Object.entries(share)) {
       // Another diner's guests do not take the player for its owner.
-      const lines = kinds[k].filter(l => fits(l) && (st.talk || !/老板|你家|你们/.test(l.zh))), fresh = lines.filter(l => !said.has(l.id));
-      if (fresh.length) stock.push({ weight, lines: fresh, made: k === 'made' });
+      const lines = kinds[k].filter(here), fresh = lines.filter(l => !said.has(l.id));
+      if (fresh.length) stock.push({ weight: k === 'state' && !how.bad ? 12 : weight, lines: fresh, made: k === 'made' });
     }
+    // Somebody in trouble keeps saying so, the line heard longest ago first.
+    if (how.bad && stock.length && kinds.state.every(l => said.has(l.id))) stock.push({ weight: SHARE.staff.state, lines: [kinds.state.reduce((a, b) => memory.said.indexOf(b.id) < memory.said.indexOf(a.id) ? b : a)] });
     const never = !block && !stock.some(s => !s.made);
     if (never) stock.push({ weight: 9, lines: made });
     while (stock.length) {
@@ -132,7 +159,7 @@
       if (!from.lines.length) stock.splice(stock.indexOf(from), 1);
     }
     // Everything was said: the one that was said longest ago.
-    const old = Object.keys(share).flatMap(k => kinds[k]).filter(l => fits(l) && (st.talk || !/老板|你家|你们/.test(l.zh)) && fill(l.text, about.words)).sort((a, b) => memory.said.indexOf(a.id) - memory.said.indexOf(b.id))[0];
+    const old = Object.keys(share).flatMap(k => kinds[k]).filter(l => here(l) && fill(l.text, about.words)).sort((a, b) => memory.said.indexOf(a.id) - memory.said.indexOf(b.id))[0];
     if (!old) return answer('……');
     remember(old.id); save();
     return answer(fill(old.text, about.words));

@@ -15,7 +15,7 @@ function books([tables, rep, tier, per, steps, crew, skill, wskill, chef, thrift
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, wall: () => now, localStorage: { getItem: () => null, setItem: noop },
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: true },
     setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
-  vm.runInContext('Date.now = () => wall()', c);
+  vm.runInContext('Date.now = () => wall(); let seed = 20261; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647', c);   // the same luck in every run: a failure means the numbers changed
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
     let src = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, market: refreshMaterialMarket }; })();');

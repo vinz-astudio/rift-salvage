@@ -162,6 +162,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     dirtyTables: [],
     queue: [],
     guests: [],             // on their feet inside: walking to a table, or waiting for one
+    regulars: {},           // by picture: on how many of the diner's days they ate here, and how the last visit went
     fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
     autoClose: false,       // the player's switch: close while nothing can be cooked
     checkoutQueue: [],
@@ -4513,7 +4514,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Small things that went wrong for one guest, each counted once. They are settled when the guest pays or walks out.
   function slip(g, what) { if (!(g.slips ||= []).includes(what)) g.slips.push(what); }
   // Every slip costs one reputation, and leaving angry one more. Only so much is lost per minute, and never below what a new diner starts with.
+  // The people remember this diner: on how many of its days they ate here, and how the last visit went (talk.js).
+  // last: a key of SLIPS, 'ill', 'good' (everything right) or 'fine'.
+  function meetAgain(g, last, ate) {
+    if (!Number.isInteger(g?.spriteId)) return;
+    const all = state.regulars, r = all[g.spriteId] ||= { days: 0, day: -1 }, day = Math.floor(dinerNow() / 3600000);
+    if (ate && r.day !== day) { r.days++; r.day = day; }
+    r.last = last; r.dish = g.dishId || null;
+  }
   function displease(text, g, left = 1) {
+    if (left && (g?.phase === 'thinking' || g?.slips?.length)) meetAgain(g, g.phase === 'thinking' ? 'wish' : g.slips.at(-1), false);
     const cost = Math.min((g?.slips?.length || 0) + left, state.fameLoss.left, Math.max(0, state.rep - D.FAME.floor));
     state.rep -= cost; state.fameLoss.left -= cost;
     pushEvent(text + (cost ? _t`（名声 -${cost}）` : ''));
@@ -4715,7 +4725,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           uid: cUid,
           spriteId: s.spriteId ?? pickGuestSprite(s.isDark, cUid),
           custName: s.custName, custIco: s.custIco, isDark: !!s.isDark,
-          dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
+          dishId: s.dishId, dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
           unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [],
           // Everything right: greeted unless ordering at once, food in good time, a dish better than this diner needs.
           perfect: (s.greeted || !s.thinkDuration) && (s.patienceLeft ?? 100) >= (s.patienceMax || 100) / 2 && (s.edibleStars || 0) >= Math.min(5, D.FAME.stars(state.rep) + 1),
@@ -4791,6 +4801,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);
           else pushEvent(_t`${front.custName} 结账「${front.dishName}」+${pay} 金币`);
         }
+        meetAgain(front, poisoned ? 'ill' : front.slips?.at(-1) || (front.perfect ? 'good' : 'fine'), true);
         if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`);
         if (!poisoned) {
           // A paid bill cheers the staff a little, a content guest more.
@@ -8102,7 +8113,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         hasFullStaff: hasFullStaff(),
         job: bossJob(), get station() { return workStation(this.job); },
         tasks: staffTasks(),
-        talk: () => ({ title: D.getRepTitle(state.rep), rep: state.rep, shut: !!state.shut, dishes: getActiveMenuDishes().map(d => ({ name: d.name.replace(_t('【UR】'), ''), price: priceOf(d) })) }),   // what people on the street may mention
+        talk: () => ({ title: D.getRepTitle(state.rep), rep: state.rep, shut: !!state.shut, dishes: getActiveMenuDishes().map(d => ({ name: d.name.replace(_t('【UR】'), ''), price: priceOf(d) })),
+          guest: id => { const r = state.regulars[id], d = r?.dish && state.dishes.find(x => x.id === r.dish); return r && { days: r.days, last: r.last, dish: d ? d.name.replace(_t('【UR】'), '') : null }; } }),   // what people on the street may mention
         trader: dinerTrader && { uid: dinerTrader.uid, ico: dinerTrader.type.ico },
         bossDirty: Object.entries(state.cleaners || {}).find(([, u]) => u === BOSS)?.[0],
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,

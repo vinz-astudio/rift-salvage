@@ -203,4 +203,14 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   const at = x => drain(() => { const g = add(); c.game.frame(false, null); see({ cook: new Set(), clean: new Set(), pos: {}, guests: { [g.uid]: { x, y: 1 } } }); });
   assert.equal(at(99), 1); assert.equal(at(2), 1.2);
 }
+{ // The people remember the diner: one more day at most once an hour, the last visit as it went.
+  const pay = over => { state.checkoutQueue = [{ uid: 5, spriteId: 9, custName: 'x', dishId: 1, dishName: 'd', price: 5, edibleStars: 3, darkStars: 0, slips: [], patienceMax: 100, patienceLeft: 100, patienceSec: 999, elapsed: 5, seatIdx: 0, arrived: true, ...over }]; for (let i = 0; i < 3 && state.checkoutQueue.length; i++) tick(); };
+  setup(); state.regulars = {};
+  pay({ perfect: true }); assert.deepEqual({ ...state.regulars[9], day: 0 }, { days: 1, day: 0, last: 'good', dish: 1 });
+  pay({}); assert.equal(state.regulars[9].days, 1); assert.equal(state.regulars[9].last, 'fine');
+  state.regulars[9].day--; pay({ slips: ['food'] }); assert.equal(state.regulars[9].days, 2); assert.equal(state.regulars[9].last, 'food');
+  setup({ tables: 1, bowls: 0 }); state.autoClose = false; state.regulars = {};
+  state.seats[0] = { uid: 8, spriteId: 12, phase: 'thinking', arrived: true, elapsed: 5, thinkDuration: 0, custName: 'y', slips: [] };
+  tick(); assert.equal(state.regulars[12].last, 'wish', 'nothing to eat'); assert.equal(state.regulars[12].days, 0);
+}
 console.log('Guests passed: first touch, waiting inside, escorts, crowding, empty pantry, bowls, unhappy, poison, long meals');

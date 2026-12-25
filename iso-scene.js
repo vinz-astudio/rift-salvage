@@ -324,7 +324,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function talkTo(x, y, st) {
       const T = global.RIFT_TALK, wide = 34 * Math.max(1, 1 / zoom);
       if (!T) return;
-      const sayTo = f => T.say({ id: f.a.id, role: f.role, dish: f.dish && String(f.dish).replace(_t('【UR】'), ''), price: f.price }, f.a.voice ||= {}, st);
+      const sayTo = f => T.say({ id: f.a.id, role: f.role, dish: f.dish && String(f.dish).replace(_t('【UR】'), ''), price: f.price, emp: f.emp }, f.a.voice ||= {}, st);
       const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: clock + wait + line.seconds + (line.more ? 15 : 0) }; };   // time to read, then to find "next"
       // The bubble lies over everything: a tap on it goes on with the story, or closes it at the end.
       const open = folk.filter(f => talking(f.a) && f.a.talk.box).reverse().find(({ a: { talk: { box: q } } }) => x > q[0] && x < q[2] && y > q[1] && y < q[3]);
@@ -1505,7 +1505,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               } });
             }
             const service = kind === 'clean' || kind === 'greet' ? kind : '';
-            meet(a, emp.role === 'chef' ? 'chef' : 'waiter'); a.plate = plateOf(st.seats[task?.seat]);
+            meet(a, emp.role === 'chef' ? 'chef' : 'waiter', { emp }); a.plate = plateOf(st.seats[task?.seat]);
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
