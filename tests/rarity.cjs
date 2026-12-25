@@ -23,7 +23,7 @@ assert.equal(D.RING.rush, 500);
 
 require('../items-extra.js');
 require('../recipes-ur.js');
-const recipes = D.UR_RECIPES;
+const recipes = D.UR_RECIPES.filter(r => !r.rare);
 assert.equal(new Set(recipes.map(r => r.id)).size, 108);
 assert.equal(new Set(recipes.map(r => r.name)).size, 108);
 assert.equal(D.rarityText(D.rarity(4)), D.rarity(4));

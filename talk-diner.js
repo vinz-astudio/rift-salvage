@@ -357,6 +357,12 @@
     f_mosaic: `
 那张桌子上的花是用碎盘子拼的，碎了也能开花。 | The flower on that table is made of broken plates. So broken things can bloom.
 我舍不得把盘子放上去，会挡到那朵花。 | I hate to put my plate down there. It covers the flower.`,
+    f_starglobe: `
+那颗玻璃球里有一片星空，我找到我家了。 | There's a whole night sky in that glass globe. I found my home in it.
+我对着那颗玻璃球许了愿，里面有一颗星星眨眼了。 | I made a wish at that glass globe, and one of the stars winked.`,
+    f_sakura: `
+这棵樱花开得这么好，它不知道末日来过。 | That cherry tree blooms so well. Nobody told it the world ended.
+有一片花瓣掉进我碗里，我舍不得吃。 | A petal fell into my bowl. I can't bring myself to eat it.`,
     f_grill: `
 烧烤架那边的烟一直跟着我，它知道谁饿。 | The smoke from that grill keeps following me. It knows who's hungry.
 油桶切一半就能烤肉，另一半去哪里了？ | Half an oil drum makes a grill. Where did the other half go?`,

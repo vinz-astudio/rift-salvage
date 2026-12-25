@@ -274,6 +274,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       });
     }
   });
+  // Ultra-rare (D.RARES): never drawn like the others, and not taught in other diners.
+  UR.push({ id: 'ur_cake', rare: true, tier: 5, name: _t('【UR】末日前最后一块蛋糕'), steps: 7, reqLevel: 3, utensils: [_t('研钵搅拌器'), _t('温控烘烤机')],
+    materials: { phoenix_egg: 2, stardust_sugar: 1, z_butter_cream: 2, z_vanilla_bean: 1 }, vesselId: 'porcelain_plate', vesselName: _t('缺角白瓷盘'), isLiquid: false, edibleStars: 5, darkStars: 0,
+    desc: _t('蜡烛还没有吹。没有人知道那天是谁的生日，所以每个人都可以许愿。') },
+  { id: 'ur_rice', rare: true, tier: 5, name: _t('【UR】妈妈的蛋炒饭'), steps: 5, reqLevel: 3, utensils: [_t('破铁煎板')],
+    materials: { p_moss_rice: 2, phoenix_egg: 2, z_onion_oil: 1, z_truffle_salt: 1 }, vesselId: 'cracked_bowl', vesselName: D.ITEMS.cracked_bowl.name, isLiquid: false, edibleStars: 5, darkStars: 0,
+    desc: _t('材料很普通，火候也不难。可是谁来炒，都差一点点。只有这一份食谱没有差。') });
   D.UR_RECIPES = UR;
   // One roll per discovery. No duplicate recipes. Finished tiers leave the pool.
   const tierWeights = [44, 30, 14, 7, 3.5, 1.5];
@@ -281,7 +288,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   D.drawRecipe = (unlocked, chance, random = Math.random) => {
     if (random() >= chance) return null;
     const known = new Set(unlocked);
-    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !known.has(r.id)));
+    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !r.rare && !known.has(r.id)));
     const weights = tierWeights.map((w, i) => pools[i].length ? w : 0);
     let n = random() * weights.reduce((sum, w) => sum + w, 0);
     for (const [i, w] of weights.entries()) {

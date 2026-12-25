@@ -55,7 +55,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
-    f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a' };
+    f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
   const LEG = 25;
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first

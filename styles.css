@@ -1644,6 +1644,10 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .field-scroll .game-sprite.advfoe { background-image:url('./art/advfoes.png'); background-size:400% 200%; }
 .game-sprite.bosses,.field-scroll .game-sprite.bosses,.exp-icon .game-sprite.bosses { background-image:url('./art/bosses.webp'); background-size:500% 100%; }
 :is(.kit,.game-sprite).book { background-image:url('./art/book.webp'); background-size:800% 600%; background-position:calc(var(--x) * 100% / 7) calc(var(--y) * 100% / 5); }
+.kit.rare { background:url('./art/rare.webp') calc(var(--x) * 100% / 4) calc(var(--y) * 100% / 2) / 500% 300% no-repeat; }
+.ask-card.rare { border-color:#a86a12; background:#fff0c2; }
+.ask-card.rare .ask-icon { width:132px; height:132px; margin-top:-74px; border-color:#a86a12; background:#fff9e6; font-size:112px; }
+.ask-card.rare .ask-keys { grid-template-columns:1fr; }
 .kit.dish { background:url('./art/dishes.webp') calc(var(--x) * 100% / 11) calc(var(--y) * 100% / 8) / 1200% 900% no-repeat; }
 :is(.adv-pic,.ring-center,.exp-icon,.field-scroll,.boss-record) .game-sprite.book { background-image:url('./art/book.webp'); background-size:800% 600%; }
 .rec-ico .kit { font-size:36px; } .exp-icon .kit,.sil-box .kit { font-size:74px; } .trader-ico .kit { font-size:46px; } .merchant-title:has(.kit) { display:flex; align-items:center; gap:5px; } .merchant-title .kit { font-size:30px; }

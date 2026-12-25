@@ -15,7 +15,8 @@ root = Path(__file__).resolve().parents[1]; src = Path(sys.argv[1]); S = 240
 NEW = {'spool': (32, 138, 130), 'hood': (33, 138, 130), 'vending': (34, 112, 178), 'arcade': (36, 106, 178), 'bookshelf': (38, 118, 170), 'fan': (40, 104, 168), 'heater': (42, 108, 134), 'robot': (44, 104, 168),
        'tireflower': (46, 130, 116), 'kiln': (48, 134, 172), 'lampjar': (50, 84, 178), 'bench': (52, 190, 150), 'piano': (54, 186, 178),
        'manhole': (56, 138, 130), 'tyre': (57, 138, 130), 'mosaic': (58, 138, 130), 'roadsign': (59, 138, 130),      # tables: one view for all four sides
-       'wok': (60, 134, 160), 'steamer': (62, 126, 178), 'fryer': (64, 138, 170), 'grill': (66, 130, 206), 'solar': (68, 126, 216), 'pulse': (70, 100, 204)}
+       'wok': (60, 134, 160), 'steamer': (62, 126, 178), 'fryer': (64, 138, 170), 'grill': (66, 130, 206), 'solar': (68, 126, 216), 'pulse': (70, 100, 204),
+       'starglobe': (72, 120, 200), 'sakura': (74, 130, 180)}      # ultra-rare: the back is a copy of the front
 # Drawn for the left as well: cell in asym-left.webp. Their files are called <name>_left.
 TURNED = {'wok': 14, 'steamer': 15, 'fryer': 16, 'grill': 17, 'solar': 18, 'pulse': 19}
 LEFT = {'f_coffee': 6, 'o_clock': 2, 'o_postbox': 13, 'f_holo_menu': 3}
@@ -56,7 +57,7 @@ def put(sheet, i, cols, s, im, foot):
 def save(sheet, name, q):
     a = np.asarray(sheet).copy(); a[a[..., 3] < 8] = 0; Image.fromarray(a).save(root / 'art' / name, quality=q, alpha_quality=60, method=6); print(name, sheet.size, (root / 'art' / name).stat().st_size)
 
-old = Image.open(root / 'art/details.webp').convert('RGBA'); details = Image.new('RGBA', (4 * S, 18 * S)); details.paste(clean(old), (0, 0))
+old = Image.open(root / 'art/details.webp').convert('RGBA'); details = Image.new('RGBA', (4 * S, 19 * S)); details.paste(clean(old), (0, 0))
 for n, (i, w, h) in NEW.items():
     views = [v for v in (piece(n), piece(n + '_back')) if v]
     if not views: print('missing', n); continue

@@ -21,7 +21,7 @@ function boot(save) {
 
 // A single chest roll gives the recipe and dish, initially off sale.
 { const x = boot(), { g, s } = x; let drew = false;
-  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (at.includes('rollURRecipe')) { drew = true; return 0; } return drew ? 0 : .9; });
+  x.random(() => { const at = new Error().stack.split('\n').slice(2, 5).join(); if (/rollRare|RARES/.test(new Error().stack)) return .9; if (at.includes('rollURRecipe')) { drew = true; return 0; } return drew ? 0 : .9; });
   g.winChest({ level: 1, rewards: g.D.getExploreLevelDef(2), tInfo: { id: 1, name: 'x', color: '#fff' } });
   assert.equal(s.urUnlocked.length, 1); assert.equal(s.dishes[0]?.id, s.urUnlocked[0]); assert.equal(s.menu[s.urUnlocked[0]].active, false);
   const file = x.saved(), id = file.urUnlocked[0]; file.dishes = []; file.menu = {};

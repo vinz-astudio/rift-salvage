@@ -381,7 +381,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (dish.recipe.isUR && !collection) return null;
     if (collection) {
       const known = G.state.urUnlocked ||= [];
-      if (known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
+      if (collection.rare || known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
       known.push(collection.id);
     }
     const mine = collection ? { ...collection, isUR: true, learnedFrom: shop.name }

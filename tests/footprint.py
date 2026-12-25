@@ -52,7 +52,7 @@ for file in ('furn.png','furn-back.webp','outdoor.png','details.webp','trophies-
             alpha = np.packbits(im[y:y+240, x:x+240] > 140)
             masks[f'{file}:{x}:{y}'] = base64.b64encode(alpha).decode()
 rows = json.loads(subprocess.check_output(['node','-e',probe], cwd=root, input=json.dumps(masks).encode()))
-assert len(rows)==248
+assert len(rows)==260
 violations = {}
 for outside, name, rot, cols, rows_n, center, draw, at in rows:
     file, sx, sy, sw, sh, dx, dy, w, h = draw

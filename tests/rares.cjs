@@ -1,0 +1,37 @@
+// Run from the game root: node tests/rares.cjs
+// The ultra-rare entries of the codex: 1 to 5 in 100 of every page (one on a small page), hidden until found, never from an ordinary source.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), noop = () => {}, later = [];
+const els = {}, get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, getBoundingClientRect: () => ({ top: 0 }), addEventListener: noop, appendChild: noop };
+const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
+  localStorage: { getItem: () => null, setItem: noop }, setTimeout: f => { later.push(f); }, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
+let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+vm.runInContext('Math.random = () => dice()', c);
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
+  let s = fs.readFileSync(f + '.js', 'utf8');
+  if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, CODEX, rollRare, codexBook, itemsByTier, generateMerchantOffer, inChests, };\n})();');
+  vm.runInContext(s, c, { filename: f + '.js' });
+}
+const g = c.game, { D, state } = g, pages = Object.values(g.CODEX).flat(), rows = tab => pages.find(p => p[0] === tab)[2]();
+assert.equal(pages.length, 11);
+for (const [tab, , list] of pages) {
+  const all = list(), mine = all.filter(e => D.RARES.some(r => r.id === e.id)), share = mine.length / all.length;
+  assert(mine.length >= 1 && (mine.length === 1 || share <= .05), tab + ' ' + share); assert(all.length < 60 || share >= .01, tab + ' ' + share);
+  assert.equal(new Set(all.map(e => e.id)).size, all.length, tab + ': no entry twice');
+  for (const e of mine) { assert(!e.known && !e.have && e.ways()[0][2].includes('%') && e.ico.includes('kit rare'), e.id); assert(D.RARES.find(r => r.id === e.id).p <= .01, e.id); }
+}
+// No ordinary source has them.
+const rare = new Set(D.RARES.map(r => r.id));
+for (let i = 0; i < 4000; i++) { assert(!rare.has(D.rollRandomEquip(5).baseId)); for (const m of D.MERCHANT_TYPES) assert(!g.generateMerchantOffer(m, 5).furnOffer.some(f => rare.has(f.id))); }
+assert(!D.FURNITURE.some(f => f.rare && g.inChests(f)) && ![...rare].some(id => id.startsWith('x_') && D.ITEMS[id]));
+for (const known of [[], D.UR_RECIPES.filter(r => !r.rare).map(r => r.id)]) for (let i = 0; i < 3000; i++) assert(!rare.has(D.drawRecipe(known, 1)?.id));
+// Every one of them turns up about as often as its page says, once only.
+const { got: before } = g.codexBook(true);
+for (const r of D.RARES) { let n = 0; const others = D.RARES.filter(x => x !== r).map(x => x.id);
+  for (let i = 0; i < 40000; i++) { state.rares = [...others]; if (g.rollRare(r.on)) { n++; if (r.own && r.tab === 'recipe') state.urUnlocked = state.urUnlocked.filter(id => id !== r.id); } }
+  assert(Math.abs(n / 40000 / r.p - 1) < .45, r.id + ' ' + n / 40000 + ' for ' + r.p); state.rares.push(r.id); }
+state.rares = []; state.dishes = []; state.urUnlocked = []; state.furnitureInv = {}; state.adv.gearInv = {}; state.adv.locked = []; state.had = {};
+vm.runInContext('Math.random = () => 0', c);
+for (const r of D.RARES) assert(g.rollRare(r.on)); assert.equal(new Set(state.rares).size, D.RARES.length); for (const r of D.RARES) assert.equal(g.rollRare(r.on), null);
+assert(['ur_cake', 'ur_rice'].every(id => state.urUnlocked.includes(id) && state.dishes.some(d => d.id === id))); assert(state.furnitureInv.f_sakura === 1 && state.furnitureInv.f_starglobe === 1); assert(state.adv.gearInv.star_pan === 1 && state.adv.locked.includes('star_pan'));
+for (const [tab] of pages) for (const e of rows(tab)) if (rare.has(e.id)) assert(e.known && e.have === 1 && e.about().every(x => typeof x === 'string' && !x.includes('undefined')), e.id);
+console.log('Rares passed: ' + D.RARES.length + ' on 11 pages');

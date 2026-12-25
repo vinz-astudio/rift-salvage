@@ -698,7 +698,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const recipe = api.recipe();
       if (recipe) lines.push(D.rarity(recipe.tier) + ' ' + recipe.name);
       else if (r < .5) {
-        const wall = Math.random() < .5, list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.goldCost <= 200 + level * 130), f = pick(list);
+        const wall = Math.random() < .5, list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => !f.rare && f.goldCost <= 200 + level * 130), f = pick(list);
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
         lines.push((wall ? _t('挂饰：') : _t('家具：')) + f.name + _t('，已送回餐厅'));
       } else { const gold = Math.round((60 + Math.random() * 80) * level * level); adv().gold += gold; lines.push(_t('金币 +') + gold); }
@@ -844,6 +844,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (extra) result.text += '<br>' + _t`连点奖励 +${extra}`;
           if (direct && !boss) completeEvent(result);
           else { api.save(); show(result); }
+          api.rare?.(boss ? 'boss' : 'fight');
           return;
         }
         // Lose part of this trip's common finds and step back. Gold-tier and rarer finds stay.
@@ -1116,7 +1117,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const r = adv().route;
       if (!r || fighting) return;
       const id = r.events[r.index], enemy = FOES[(r.foe + r.index) % FOES.length], level = routeLevel(), job = jobs[id] && jobAt(id, level), ring = job || ringFor(enemy, level);
-      api.met?.('site-' + id); if (!job) api.met?.(enemy.met || enemy.icon.join('')); api.save();
+      api.met?.('site-' + id); if (!job) api.met?.(enemy.met || enemy.icon.join('')); api.save(); api.rare?.('ruin');
       const play = () => {
         if (adv().route !== r || fighting) return;
         close();
@@ -1429,7 +1430,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const findEquipDef = id => !id ? null : (D.EQUIP_ITEMS[id] || rolledBag().find(x => x && x.uid === id) || null);
     function craftEquip(id) {
       const it = D.EQUIP_ITEMS[id], s = api.state();
-      if (!it || s.gold < it.craftCost.gold || !vaultTake(it.craftCost.items, true)) return false;
+      if (!it || it.rare || s.gold < it.craftCost.gold || !vaultTake(it.craftCost.items, true)) return false;
       vaultTake(it.craftCost.items); s.gold -= it.craftCost.gold; gearBag()[id] = (gearBag()[id] || 0) + 1; api.note?.('craft'); api.save(); cue('make');
       return true;
     }
@@ -1593,7 +1594,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           ${setsHtml({ title: _t('装备预设'), attr: 'data-preset', saveId: 'btnSavePreset', full: full && !now, saveOff: now || full || !Object.keys(a.equip).length, sets: list.map(p => ({ name: p.name, no: p.no, now: p === now, count: _t`${Object.keys(p.equip).length} 件` })), drop: old ? `<button class="text-key" id="btnRenamePreset">${_t('预设改名')}</button><button class="text-key danger" id="btnDropPreset">${_t`删除预设 ${old.no}`}</button>` : '' })}
           <h3 class="trip-head">${_t('装备总加成')}</h3>${statTiles(stats)}`;
       } else {
-        const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0), makes = Object.values(D.EQUIP_ITEMS), canMake = it => s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true);
+        const useless = uselessGear(), uselessCount = useless.reduce((n, [, c]) => n + c, 0), makes = Object.values(D.EQUIP_ITEMS).filter(x => !x.rare), canMake = it => s.gold >= it.craftCost.gold && !!vaultTake(it.craftCost.items, true);
         const has = k => { const [kind, ...rest] = k.split(':'), id = rest.join(':'); return kind === 'own' ? owned.some(x => x[0] === id) : !!D.EQUIP_ITEMS[id]; };
         if (!storePick || !has(storePick)) storePick = owned.length ? 'own:' + owned[0][0] : 'new:' + makes[0].id;
         const mine = storePick.startsWith('own:'), id = storePick.slice(4), it = findEquipDef(id);

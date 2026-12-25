@@ -140,6 +140,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     discoveredMerchants: [],
     had: {},   // codex entries that can leave again (furniture, gear, skills, machines), once owned: 'tab:id'
     honors: window.RIFT_HONORS.normalize(),
+    rares: [],   // ids of D.RARES that were found
     met: [],   // creatures, bosses and ruin sites the player ran into, for the codex
     furnitureInv: { f_scrap_table: 1 },
     layout: [
@@ -615,6 +616,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       card.appendChild(dest);
     }
     if (overflowed) settleStaging();
+    rollRare('fight');
   }
 
   function showAmbush() {
@@ -846,6 +848,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!Array.isArray(parsed.discoveredItems)) parsed.discoveredItems = [];
       if (!Array.isArray(parsed.discoveredMerchants)) parsed.discoveredMerchants = [];
       if (!Array.isArray(parsed.met)) parsed.met = [];
+      if (!Array.isArray(parsed.rares)) parsed.rares = [];
       if (!parsed.furnitureInv || typeof parsed.furnitureInv !== 'object') parsed.furnitureInv = {};
       if (!Array.isArray(parsed.layout)) parsed.layout = defaultState().layout;
       parsed.layout.forEach((n, i) => { if (n.uid === undefined) n.uid = 'old' + i; });
@@ -914,14 +917,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function open(o, field = '') {
       if (done) done(null);
       if (!box) { box = document.createElement('div'); box.className = 'ask-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); $('app').appendChild(box); }
-      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
-        + `${o.text ? `<p>${o.html ? o.text : esc(o.text)}</p>` : ''}${field}<div class="ask-keys"><button class="ask-no" data-ask="no">${esc(o.no || _t('取消'))}</button>`
+      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
+        + `${o.text ? `<p>${o.html ? o.text : esc(o.text)}</p>` : ''}${field}<div class="ask-keys">${o.only ? '' : `<button class="ask-no" data-ask="no">${esc(o.no || _t('取消'))}</button>`}`
         + `<button class="ask-yes" data-ask="yes">${esc(o.yes || _t('确定'))}</button></div></div>`;
       box.classList.add('open');
       return new Promise(res => {
         const input = box.querySelector('.ask-field');
         done = v => { done = null; box.classList.remove('open'); box.innerHTML = ''; res(v); };
-        box.querySelector('[data-ask="no"]').onclick = () => done(null);
+        if (!o.only) box.querySelector('[data-ask="no"]').onclick = () => done(null);
         box.querySelector('[data-ask="yes"]').onclick = () => done(input ? input.value : true);
         box.onclick = e => { if (e.target === box) done(null); };
         if (input) { input.focus(); input.onkeydown = e => { if (e.key === 'Enter' && input.tagName === 'INPUT') done(input.value); }; }
@@ -940,6 +943,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     armedTap = { key, at: Date.now() };
     toast(text);
     return false;
+  }
+  // Something ultra-rare may turn up each time `on` happens, one at a time, and never the same one twice. A card tells of it once the result is on the screen.
+  const rareText = r => { const x = !r.own ? r : r.tab === 'recipe' ? D.UR_RECIPES.find(y => y.id === r.id) : r.tab === 'furn' ? D.FURNITURE.find(y => y.id === r.id) : D.EQUIP_ITEMS[r.id];
+    return { name: x.name.replace(_t('【UR】'), ''), desc: x.desc || x.bonusText }; };
+  function rollRare(on) {
+    const r = D.RARES.find(x => x.on === on && !state.rares.includes(x.id) && Math.random() < x.p);
+    if (!r) return null;
+    state.rares.push(r.id);
+    if (r.tab === 'recipe' && !state.urUnlocked.includes(r.id)) learnUR(D.UR_RECIPES.find(x => x.id === r.id));
+    if (r.own && r.tab === 'furn') state.furnitureInv[r.id] = (state.furnitureInv[r.id] || 0) + 1;
+    if (r.own && r.tab === 'gear') { state.adv.gearInv[r.id] = (state.adv.gearInv[r.id] || 0) + 1; if (!state.adv.locked.includes(r.id)) state.adv.locked.push(r.id); }
+    saveState();
+    const { name, desc } = rareText(r), page = Object.values(CODEX).flat().find(([tab]) => tab === r.tab)[1];
+    const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
+    pushEvent(_t`✨ 找到奇珍「${name}」`);
+    setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }); }, 700);
+    return r;
   }
   function pushEvent(txt) {
     if (away) return;
@@ -1658,7 +1678,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
-  const inChests = f => f.id !== 'f_counter';
+  const inChests = f => f.id !== 'f_counter' && !f.rare;
   function winChest(target, taps = 0) {
     if (Math.random() < 0.25) {
       state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
@@ -1727,6 +1747,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnCloseLoot').onclick = () => restoreExploration();
     $('btnConfirmLoot').onclick = () => restoreExploration();
     if (overflowed) settleStaging();
+    rollRare('chest');
   }
 
   function enterRiftHole(holeId) {
@@ -2891,7 +2912,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     const furnOffer = [];
     if (mType.sellsFurniture) {
-      const fPool = [...D.FURNITURE];
+      const fPool = D.FURNITURE.filter(f => !f.rare);
       for (let i = fPool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [fPool[i], fPool[j]] = [fPool[j], fPool[i]];
@@ -2974,6 +2995,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnCloseLoot').onclick = () => restoreExploration();
     $('btnConfirmLoot').onclick = () => restoreExploration();
     if (r1.overflowed + r2.overflowed > 0) settleStaging();
+    rollRare(def.cat === 'season' ? 'plant' : def.cat);
   }
 
   // ---- Traveling Merchant Modal (5 Levels, 6 Types, Buy/Sell All, Disappears on Leave) ----
@@ -3023,6 +3045,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('merchantModal').classList.add('open');
     pageTop($('merchantBody'));
     renderMerchant();
+    rollRare('trader');
   }
   function renderMerchant() {
     if (!activeMerchant) return;
@@ -3266,7 +3289,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_spool: [23, 44, 77, 99], f_hood: [21, 47, 79, 99], f_vending: [28, 24, 72, 99], f_arcade: [28, 24, 72, 99], f_bookshelf: [27, 28, 73, 99], f_fan: [31, 29, 69, 99], f_heater: [31, 43, 69, 99], f_robot: [31, 29, 69, 99],
     f_tireflower: [23, 52, 77, 99], f_kiln: [22, 35, 78, 99], f_lampjar: [35, 24, 65, 99], f_bench: [21, 36, 79, 99], f_piano: [18, 24, 82, 99],
     f_manhole: [23, 44, 77, 99], f_tyre: [22, 44, 78, 99], f_mosaic: [21, 52, 79, 99], f_roadsign: [21, 51, 79, 99], f_wok: [23, 33, 77, 99], f_steamer: [26, 27, 74, 99],
-    f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99] };
+    f_starglobe: [25, 25, 75, 99], f_sakura: [23, 32, 77, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99] };
   function furnPicHtml(id, w, h, unit) {
     const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, n = paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? D.PAIR_ROWS : 4;
     const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), sx = Math.min(w * .94 / (r - l), k * 1.22), sy = Math.min(h * .94 / (b - t), k * 1.22), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
@@ -5810,7 +5833,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function itemAbout(id) {
     const tools = D.UTENSILS.filter(u => u.cost[id] && !state.unlockedUtensils.includes(u.id)).map(u => u.name);
     const dishes = (state.dishes || []).filter(d => d.materials && d.materials[id]).map(d => d.name);
-    const gear = Object.values(D.EQUIP_ITEMS).filter(e => e.craftCost.items[id]).map(e => e.name);
+    const gear = Object.values(D.EQUIP_ITEMS).filter(e => !e.rare && e.craftCost.items[id]).map(e => e.name);
     const furniture = D.FURNITURE.filter(f => f.craftCost?.[id]).map(f => f.name);
     return [D.ITEMS[id].desc, ...tasteAbout(id), D.isVessel(id) && _t('🍽️ 器皿：客人点餐时用来盛菜。'),
       tools.length && _t('🔨 打造厨具要用：') + tools.join(_t('、')), gear.length && _t('🛡️ 制作装备要用：') + gear.join(_t('、')),
@@ -5876,6 +5899,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const codexRuins = () => adventure.sites().map(x => { const ok = metBefore('site-' + x.id); return { note: '', id: 'site-' + x.id, ico: x.icon, name: x.name, known: ok, have: ok ? 1 : 0, ways: () => [['🏚️', _t('遗迹'), _t('巡航时走进遗迹，途中会随机碰到。')]], about: () => [x.text] }; });
 
+  // The ultra-rare entries stand in a section of their own on every page. What they are stays hidden until they are found; where, and how rarely, does not.
+  const RARE_WAYS = {
+    plant: ['🧭', _t('巡航探索'), _t('捕获菌植或调味素材时')], sea: ['🧭', _t('巡航探索'), _t('捕获水产素材时')], meat: ['🧭', _t('巡航探索'), _t('捕获肉类素材时')], junk: ['🧭', _t('巡航探索'), _t('捕获杂物素材时')],
+    chest: ['🧰', _t('宝箱'), _t('打开巡航探索的宝箱时')], fight: ['⚔️', _t('战斗'), _t('击退巡航或遗迹里的敌人时')], boss: ['👑', _t('首领'), _t('打败首领时，练习不算')],
+    trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')] };
+  const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, when] = RARE_WAYS[r.on];
+    return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
+      ways: () => [[ico, name, when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。`]] }; };
+  const withRares = (tab, list) => () => { const rows = list(), of = D.RARES.filter(r => r.tab === tab), ids = new Set(of.map(r => r.id));
+    return [...rows.filter(e => !ids.has(e.id)), ...of.map(r => rareRow(r, rows.find(e => e.id === r.id)))]; };
   // In English, the same Chinese word is a verb on a key or a kind of foe elsewhere.
   const tabName = (zh, en) => window.RIFT_I18N?.lang === 'en' ? en : zh;
   const CODEX = {
@@ -5885,6 +5918,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     btnCodexMore: [['trader', _t('旅商'), codexTraders], ['beast', tabName(_t('生物'), 'Creatures'), codexBeasts], ['ruin', _t('遗迹'), codexRuins]]
   };
   // What was owned once stays collected, also after it is sold, taken apart or reset.
+  for (const pages of Object.values(CODEX)) for (const page of pages) page[2] = withRares(page[0], page[2]);
   goneAgain = [['furn', codexFurniture], ['gear', codexGear], ['skill', codexSkills], ['machine', codexMachines]];
   function noteOwned() {
     if (!goneAgain) return;                                    // the game is still loading
@@ -5894,7 +5928,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       window.RIFT_HONORS.note(state);
     } catch (err) { console.warn(err); }                       // never in the way of saving
   }
-  const hadOnce = (tab, e) => !!(e.have || state.had?.[tab + ':' + e.id]);
+  const hadOnce = (tab, e) => !!(e.have || state.rares.includes(e.id) || state.had?.[tab + ':' + e.id]);
   const collected = (tab, e) => ['food', 'build'].includes(tab) ? e.known : hadOnce(tab, e);
   const inBook = (tab, e) => tab !== 'recipe' || D.UR_RECIPES.some(r => r.id === e.id);
   // The whole codex without the player's own dishes, which have no end. Counted again after 5 seconds at the earliest.
@@ -6369,7 +6403,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const planned = f => state.plans?.includes(f.id);
   const craftGold = f => planned(f) ? 0 : f.goldCost;                  // a learned blueprint: materials only
-  const canCraft = f => state.gold >= craftGold(f) && Object.entries(f.craftCost).every(([k, n]) => (state.vault[k] || 0) >= n);
+  const canCraft = f => !f.rare && state.gold >= craftGold(f) && Object.entries(f.craftCost).every(([k, n]) => (state.vault[k] || 0) >= n);
   function craftFurniture(f) {
     if (!canCraft(f)) { toast(_t('金币或材料不足')); return false; }
     Object.entries(f.craftCost).forEach(([k, n]) => { state.vault[k] -= n; });
@@ -6398,8 +6432,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), n = stockOf(f.id), ok = wall || out ? state.gold >= f.cost : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
     tray.innerHTML = `<div class="tray-card ${n ? 'ready' : ''}" data-tray="${f.id}">${buildPic(f)}<div><b>${f.name}</b><br>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`} · ${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}${
-      n ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : `<span class="tray-cost">${wall || out ? COIN + D.money(f.cost) : craftText(f)}</span>`}</div>${n ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall || out ? _t('购买') : _t('制作')}</button>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
-    if (!n) $('buildGet').onclick = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); };
+      n ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : f.rare ? '' : `<span class="tray-cost">${wall || out ? COIN + D.money(f.cost) : craftText(f)}</span>`}</div>${n || f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall || out ? _t('购买') : _t('制作')}</button>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+    if (!n && !f.rare) $('buildGet').onclick = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); };
     $('trayClose').onclick = () => { buildPick = null; select(null); };
   }
   function renderBuild() {
@@ -6464,7 +6498,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       info.innerHTML = _t('点卡片放置或选中待命站位，点地面空位或长按拖动调位置，点「转向」调整待命朝向。');
       return;
     }
-    const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
       const n = stockOf(f.id);
@@ -6679,7 +6713,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
     openCruise: () => { closeDrawer(); setMainMode('ar'); },
-    storeLoot: (lootMap, gold = 0) => {
+    rare: rollRare, storeLoot: (lootMap, gold = 0) => {
       if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
       if (gold) state.gold += gold;
       for (const [id, n] of Object.entries(lootMap || {})) if (n > 0) {
@@ -6860,13 +6894,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function harvestPlot(i, robot = false) {
     const p = state.farm[i], n = batchCount(p);
     deliver(p.id, n);
-    if (!robot) noteGuide('harvest');
+    if (!robot) { noteGuide('harvest'); rollRare('harvest'); }
     state.farm[i] = { id: p.id, end: 0, ...(p.auto ? { auto: true, own: p.own } : {}) };
     return n;
   }
   function harvestMaker(i) {
     const m = state.makers[i];
-    deliver(m.id, m.n);
+    deliver(m.id, m.n); rollRare('maker');
     state.makers[i] = { end: 0 };
     return m.n;
   }

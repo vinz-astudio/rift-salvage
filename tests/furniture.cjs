@@ -8,7 +8,7 @@ const boot = require('./scene.cjs');
   st.layout = f.D.FURNITURE.map((d,i)=>({uid:i,id:d.id,x:i%8,y:Math.floor(i/8)}));
   st.front.items = f.D.OUTDOOR_ITEMS.map((d,i)=>({uid:100+i,id:d.id,x:i,y:7}));
   const paired = all.filter(d=>d.pair!=null);
-  assert.equal(new Set(paired.map(d=>d.pair)).size,39);
+  assert.equal(new Set(paired.map(d=>d.pair)).size,41);
   for (const rot of [0,1,2,3]) {
     [...st.layout,...st.front.items].forEach(n=>n.rot=rot);
     f.frames(2);
@@ -27,7 +27,7 @@ const boot = require('./scene.cjs');
   f.tab('decor');
   const html=f.get('buildBody').innerHTML;
   for(const d of all.filter(d=>d.cat==='decor'||d.id.startsWith('o_')))
-    assert.equal(html.split('data-card="'+d.id+'"').length,2,d.id);
+    assert.equal(html.split('data-card="'+d.id+'"').length,d.rare?1:2,d.id);   // an ultra-rare piece is on no list until it is found
   for (const cat of ['table','stove','decor']) assert(all.filter(d=>d.cat===cat).length>=10, 'at least ten designs: '+cat);
   assert(f.D.WALL_ITEMS.length>=10);
   for(const label of ['仅室内','仅室外','室内外皆可']) assert(html.includes(label));
