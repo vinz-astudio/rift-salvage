@@ -22,6 +22,12 @@
 听说进去的人出来都会多系松一格皮带。 | I hear everyone who goes in comes out one belt hole looser.
 我在跟自己打赌：能不能走过这家店不停下。好，输了。 | I bet myself I could walk past this place without stopping. Well. I lost.
 门口这块地砖被踩得最亮，你说为什么？ | This paving stone is the shiniest on the street. Guess why.
+@dawn 赶早班，闻一下就走，下班再来。 | Off to the early shift. One sniff and I'm gone. I'll be back after work.
+@dawn 一大早就这么香，这条街今天开了个好头。 | Smells this good so early. The street's off to a good start.
+@day 午休只有半小时，我在算排队来不来得及。 | I've only got half an hour for lunch. Working out if the queue's worth it.
+@dusk 收工路过，脚自己就往这边拐了。 | Walking home from work and my feet just turned this way.
+@night 这么晚还亮着灯，我就放心回家了。 | Lights still on this late. Now I can walk home easy.
+@night 我在巡夜，顺便巡一下你家的香味。 | I'm on night patrol. Patrolling your smells while I'm at it.
 `,
     queue: `
 排队的时候我最会思考了，已经想通两件人生大事。 | I do my best thinking in queues. I've settled two of life's big questions already.
@@ -36,6 +42,9 @@
 有没有人想听笑话？没有？那我讲了。 | Would anyone like to hear a joke? No? Here it comes.
 你们慢慢吃！……我是客气，请快一点。 | Take your time in there! ... I'm being polite. Please hurry.
 我替朋友占位子，朋友也叫我，所以是两份。 | I'm holding a place for a friend. The friend is also me. So that's two portions.
+@dawn 一大早就排队，我是不是太爱这里了？ | Queueing this early. Do I love this place too much?
+@dusk 排在我前面的都是刚下班的，大家脸上都写着饿。 | Everyone ahead of me just got off work. You can read hungry on every face.
+@night 半夜还来排队的人，都是真心的。 | Anyone queueing at midnight really means it.
 `,
     inside: `
 都没位子啦？我站着也行，靠墙吃我很有经验。 | No tables? I can stand. I'm experienced at eating against a wall.
@@ -74,7 +83,7 @@
 上次我等一碗汤等到睡着，醒来汤在，被子也在。好店。 | I once fell asleep waiting for soup. Woke up to soup and a blanket. Good place, that was.
 老板，偷偷告诉我，还有几分钟？我不会生气，我只是会叹气。 | Boss, just between us, how long? I won't get angry. I'll only sigh.
 桌子我已经擦好了，餐巾也折成了一只鸟，请看。 | I've wiped the table and folded my napkin into a bird. Look.
-为了「{dish}」，我今天早饭都没吃。好吧，只吃了一点。 | I skipped breakfast for the “{dish}”. All right, I had a small one.
+@day,dusk,night 为了「{dish}」，我今天早饭都没吃。好吧，只吃了一点。 | I skipped breakfast for the “{dish}”. All right, I had a small one.
 我旁边这桌的味道一直飘过来，这是一种攻击。 | The smell from the next table keeps drifting over. This is an attack.
 `,
     late: `
@@ -98,6 +107,10 @@
 老板，「{dish}」是谁想出来的？我想跟他握手。 | Boss, who came up with the “{dish}”? I'd like to shake their hand.
 一口给身体，一口给灵魂，再一口……给嘴巴。 | One bite for the body, one for the soul, and one more... just because.
 慢慢吃，慢慢吃。我在跟自己说。 | Slowly, slowly. I'm talking to myself.
+@dawn 早上吃这么好，今天一定会顺。 | Eating this well in the morning. Today's bound to go right.
+@day 午饭吃饱，下午干活都有力气。 | A full lunch. I'll have strength for the whole afternoon.
+@dusk 一天的累，一口就化了。 | A whole day's tiredness, gone in one bite.
+@night 宵夜不算热量，月亮说的。 | Late-night food has no calories. The moon said so.
 `,
     love: `
 「{dish}」！老板，请让我先静静地感动十秒。 | The “{dish}”! Boss, give me ten seconds to be quietly moved.
@@ -247,12 +260,28 @@
 这么早起来的，不是勤劳，就是还没睡。我是第二种。 | Up this early you're either hard-working or you never went to bed. I'm the second kind.
 天亮的那一下，连废铁都像金子。 | Right when the light comes up, even scrap looks like gold.
 早。这个字今天第一次用，送你了。 | Morning. First time I've used that word today. It's yours.
+早餐还没好也没关系，我先闻着。 | Breakfast isn't ready? That's fine. I'll start by smelling it.
+露水把我的帽子打湿了，我就当是洗过了。 | The dew soaked my hat. I'm counting that as a wash.
+天刚亮的时候最安静，连乌鸦都还在打哈欠。 | First light is the quietest time. Even the crows are still yawning.
+早上的第一口热汤，像有人从里面给你盖了被子。 | The first hot soup of the morning is like someone tucking you in from the inside.
+刚开门就有香味飘出来，你们几点起来的？ | It smells good already and you've only just opened. What time do you people get up?
+晨雾还没散，我差点跟路灯握手。 | The morning fog hasn't lifted. I nearly shook hands with a lamp post.
+天一亮，昨天的倒霉事就算过去了。规矩是这样的。 | Once it's light, yesterday's bad luck is over. That's the rule.
+鸡还没叫，我的肚子先叫了。 | The rooster hasn't crowed yet. My stomach beat it to it.
 `,
     day: `
 中午的影子最短，说明它也去吃饭了。 | Shadows are shortest at noon. They've gone to lunch too.
 这太阳，石头上都能煎蛋。谁有蛋？ | With this sun you could fry an egg on a rock. Who's got an egg?
 大白天的，连鬼故事都没力气吓人。 | It's so bright even the ghost stories have no energy.
 晒得我都要冒油了，刚好省了炒菜的。 | This heat's got me rendering fat. Saves on cooking oil.
+午饭时间到了，整条街的肚子都在开会。 | Lunchtime. Every stomach on the street is in a meeting.
+大中午的，连沙子都烫脚，只有这里凉快。 | At noon even the sand burns your feet. Only in here is it cool.
+太阳这么大，我的影子都躲到我脚底下了。 | The sun's so strong my shadow is hiding under my feet.
+上午的活干完了，下午的活还没来，这一段最适合吃饭。 | Morning work's done, afternoon work hasn't come yet. Best time to eat.
+吃完午饭就想睡，这是身体在给厨师鼓掌。 | Eat lunch and you want a nap. That's your body applauding the cook.
+白天人多，晚上鬼多，我还是白天来比较好。 | Lots of people by day, lots of ghosts by night. Daytime suits me.
+一碗凉的东西，就能让这个中午原谅我。 | One cold bowl and this noon might forgive me.
+下午三点，人最没精神，也最想吃点心。 | Three in the afternoon. Lowest energy, highest need for a snack.
 `,
     dusk: `
 天边那颜色，像有人打翻了番茄汤。 | The sky looks like someone knocked over the tomato soup.
@@ -260,6 +289,14 @@
 夕阳一出来，连吵架的人都停下来看两眼。 | When the sunset's this good, even people arguing stop for a look.
 灯快亮了，我最喜欢灯亮的那一秒。 | The lamps are about to come on. That's my favourite second of the day.
 太阳下班了，你也别太累。 | The sun's clocking off. Don't you work too late either.
+下班了！今天的我，可以吃一顿好的了。 | Clocked off! Today's me has earned a good dinner.
+天黑以前要找到吃饭的地方，这是废土第一条规矩。 | Find somewhere to eat before dark. That's the first rule of the wasteland.
+家家户户开始冒烟了，这是我最喜欢的一种烟。 | Smoke from every chimney. That's my favourite kind of smoke.
+晚饭吃什么，是每天最难的问题。来这里就不难了。 | What's for dinner is the hardest question of the day. Not if you come here.
+太阳慢慢下去，整条街都变成了橘子的颜色。 | The sun's going down and the whole street is turning orange.
+今天累坏了，还没坐下，我的腿先说谢谢。 | Worn out today. My legs said thank you before I even sat down.
+远处有人在喊小孩回家吃饭，听着心里暖暖的。 | Somebody far off is calling the kids in for dinner. Warms you up just hearing it.
+黄昏的风有饭菜的味道，你闻到了吗？ | The evening wind smells like cooking. Can you smell it?
 `,
     night: `
 夜里路过一家还亮着灯的店，比看到星星还高兴。 | Passing a diner with its lights still on beats seeing stars.
@@ -268,6 +305,14 @@
 这么晚了还有宵夜，文明没有白费。 | Late-night food at this hour. Civilisation wasn't for nothing.
 我怕黑，所以我假装是在散步，其实是在找灯。 | I'm afraid of the dark. I pretend I'm out for a stroll. Really I'm looking for lamps.
 刚刚有颗星星掉下来，我帮你许了愿：明天也开门。 | A star just fell. I made a wish for you: that you'll open tomorrow too.
+这个钟点还开着，老板你不睡觉的吗？ | Still open at this hour? Boss, do you ever sleep?
+睡不着，出来走走，走着走着就走到这里了。 | Couldn't sleep, went for a walk, and the walk brought me here.
+夜里的风会偷走热气，所以要快点吃。 | Night wind steals the heat, so eat fast.
+今晚星星特别多，像谁把盐撒了一桌。 | So many stars tonight. Like someone spilled the salt all over the table.
+夜班刚下，现在是我的中午。 | Just off the night shift. For me this is lunchtime.
+半夜的一碗汤，比白天的三碗都香。 | One bowl at midnight beats three in the daytime.
+外面黑漆漆的，只有你们这扇窗是亮的。 | It's pitch black out there. Your window's the only one lit.
+吃完这碗，我就回去睡。这次是真的。 | One more bowl and I'm off to bed. Really, this time.
 `,
     // ---- Things that stand in the diner or in front of it ----
     f_scrap_table: `
@@ -428,6 +473,10 @@
 刚才那桌说谢谢说了四次，今天值了。 | That table said thank you four times. Made my day.
 每张桌子都有名字，那张摇晃的叫小船。 | Every table has a name. The wobbly one's called Little Boat.
 我跟碗说好了，今天谁都不许碎。 | I've had a word with the bowls. Nobody breaks today.
+@dawn 椅子一张一张放下来，店就醒了。 | The chairs come down one by one, and the diner wakes up.
+@day 中午这一阵最忙，老板，我走路都带风。 | Noon rush, boss. I'm making my own breeze.
+@dusk 点灯的时候，我最喜欢看第一桌晚饭客人进门。 | When the lamps come on, I love watching the first dinner guests walk in.
+@night 最后一桌吃完，我会把灯留到他走过街角。 | When the last table's done, I leave the light on till they turn the corner.
 `,
     staff_chef: `
 别碰那个锅，它正在想事情。 | Don't touch that pot. It's thinking.
@@ -444,6 +493,10 @@
 这把锅铲跟了我九年，比我的感情都长。 | I've had this spatula nine years. Longer than any relationship.
 火太大了不要骂它，它只是太热情。 | When the fire's too high, don't scold it. It's just enthusiastic.
 听到“再来一份”，我可以再站八个小时。 | When I hear “one more, please”, I can stand another eight hours.
+@dawn 炉子要先暖一暖，跟人一样，刚起床脾气大。 | The stove needs warming up. Like people, it's grumpy first thing.
+@day 中午火不能停，锅铲比我的心跳还快。 | The fire can't stop at noon. My spatula's faster than my heartbeat.
+@dusk 晚饭的汤从下午就开始炖了，现在刚好。 | The dinner soup has been going since the afternoon. It's just right now.
+@night 关火之前，我会再尝一口，确定它今天过得不错。 | Before I turn the heat off I taste it once more, to make sure it had a good day.
 `,
     staff_boss: `
 （今天也没有把店烧掉，很好。） | (Didn't burn the place down today either. Good.)
@@ -456,6 +509,8 @@
 （钥匙，围裙，零钱，微笑。好，都带了。） | (Keys, apron, change, smile. Good, I've got everything.)
 （等哪天不忙了，我要坐在自己店里，点一份菜。） | (One quiet day I'm going to sit down in my own diner and order something.)
 （这里从前只有一口锅，一块布，还有一个不服气的我。） | (All there was at the start: one pot, one tarp, and me, too stubborn to quit.)
+@dawn （开门前这十分钟，是一天里唯一安静的时候。） | (These ten minutes before opening are the only quiet ones all day.)
+@night （打烊了。数完钱，数星星。） | (Closed. Counted the money. Now the stars.)
 `,
     me: `
 （出来吃别人做的饭，原来是这种感觉。） | (So this is what it's like when someone else cooks.)
@@ -543,7 +598,7 @@
 下次如果有人问你“在吗”，你就说“看情况”。 | Next time someone asks “are you there?”, tell them “it depends”.
 我不是在发呆，我是在让脑子放风。 | I'm not spacing out. I'm letting my brain out for some air.
 废土上的日子，一天有二十四个小时，其中三个小时在抖鞋子里的沙。 | A wasteland day has twenty-four hours. Three of them you spend shaking sand out of your shoes.
-刚才跟一只蜥蜴对视，它晒太阳的样子，比我成功。 | I just locked eyes with a lizard. It sunbathes better than I do anything.
+@day 刚才跟一只蜥蜴对视，它晒太阳的样子，比我成功。 | I just locked eyes with a lizard. It sunbathes better than I do anything.
 如果有一天我成名了，请记得我现在的样子，头发比较多。 | If I'm ever famous, remember me like this. With hair.
 `;
 

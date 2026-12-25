@@ -70,6 +70,24 @@ for (const lang of ['zh', 'en']) {
   let begun = false; for (let i = 0; i < 500 && !begun; i++) begun = later.say({ id: 3, role: 'pass' }, {}, st).text === story.parts[0];
   assert(begun, 'and now the next one opens');
 }
+// 5. Times of day: a line or story tagged for some times never comes up at another, and every time has stories of its own.
+{
+  const PH = ["dawn", "day", "dusk", "night"];
+  for (const [n, ph] of PH.entries()) {
+    const { T, D } = boot("zh"), st = sceneOf(D, { talk: home, dayPhase: n }), m = T._test;
+    const wrong = new Set([...Object.values(m.PEOPLE), ...Object.values(m.SAYS)].flat().filter(l => l.when && !l.when.includes(ph)).map(l => l.text));
+    for (const p of PH) if (p !== ph) for (const l of m.SAYS[p]) wrong.add(l.text);
+    const late = new Set(m.STORIES.filter(x => x.when && !x.when.includes(ph)).map(x => x.parts[0]));
+    let mine = 0;
+    for (let i = 0; i < 900; i++) for (const role of ["pass", "eat", "waiter", "chef"]) {
+      const { text } = T.say({ id: 1 + i % 17, role }, {}, st);
+      assert(!wrong.has(text) && !late.has(text), ph + ": " + text);
+      if (m.SAYS[ph].some(l => l.text === text)) mine++;
+    }
+    assert(mine >= 10, ph + " lines come up: " + mine);
+    assert(m.STORIES.filter(x => x.when?.includes(ph)).length >= 4, "stories for " + ph);
+  }
+}
 const stories = zh._test.STORIES;
 for (const s of stories) for (const id of s.after) assert(stories.some(x => x.id === id));
 console.log(`Talk passed: ${texts.length} lines, ${zh._test.pairs.length} exchanges, ${stories.length} stories`);

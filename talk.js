@@ -10,14 +10,19 @@
   const EN = g.RIFT_I18N?.lang === 'en' ? 1 : 0;
   const code = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = h * 33 + s.charCodeAt(i) >>> 0; return h.toString(36); };
   const rows = text => text.trim().split('\n').map(line => line.split(' | '));
-  const block = text => rows(text).map(([zh, en]) => ({ id: code(zh), zh, text: EN ? en : zh }));
+  // "@dawn,night 中文 | English": the line fits only at those times of day. A line without a tag fits at any time.
+  const PHASES = ['dawn', 'day', 'dusk', 'night'], TAG = /^@([a-z,]+) /;
+  let phase = 'day';
+  const phaseOf = st => PHASES[Math.floor((((st.dayPhase ?? 1) + .5) % 4 + 4) % 4)];
+  const fits = l => !l.when || l.when.includes(phase);
+  const block = text => rows(text).map(([zh, en]) => { const when = zh.match(TAG)?.[1].split(','); zh = zh.replace(TAG, ''); return { id: code(zh), zh, text: EN ? en : zh, when }; });
   const PEOPLE = Object.fromEntries(Object.entries(g.RIFT_TALK_PEOPLE).map(([k, v]) => [k, block(v)]));
   const SAYS = Object.fromEntries(Object.entries(DINER).map(([k, v]) => [k, block(v)]));
   const any = block(ANY), made = block(MADE);
   const lists = Object.fromEntries(Object.entries(LISTS).map(([k, v]) => [k, rows(v).map(r => r[EN])]));
   lists.food = Object.values(D.ITEMS).filter(i => i.cat !== 'junk').map(i => EN ? i.name.toLowerCase() : i.name);
   const pairs = PAIRS.trim().split('\n').map(line => { const two = line.split(' ;; ').map(h => h.split(' | ')); return { id: code(line), text: two.map(h => h[EN]) }; });
-  const STORIES = Object.entries(g.RIFT_TALK_STORIES).map(([id, s]) => ({ id, who: s.who, after: s.after || [], parts: rows(s.text).map(r => r[EN]) }));
+  const STORIES = Object.entries(g.RIFT_TALK_STORIES).map(([id, s]) => ({ id, who: s.who, after: s.after || [], when: s.when, parts: rows(s.text).map(r => r[EN]) }));
 
   const memory = { said: [], told: {} };
   try {
@@ -69,16 +74,15 @@
     }
     put(st.talk && !onDuty.length, 'alone');
     put(home.shut, 'shut');
-    keys.push(['dawn', 'day', 'dusk', 'night'][Math.floor((((st.dayPhase ?? 1) + .5) % 4 + 4) % 4)]);
     const things = new Set([...(st.layout || []), ...(st.walls?.items || []), ...(st.front?.items || [])].map(n => n.id).filter(id => SAYS[id]));
     if (typeof words.price === 'number') words.price = D.money(words.price);
-    return { words, general: keys.flatMap(k => SAYS[k]), things: [...things].flatMap(id => SAYS[id]) };
+    return { words, general: keys.flatMap(k => SAYS[k]), time: SAYS[phase] || [], things: [...things].flatMap(id => SAYS[id]) };
   }
 
   const STAFF = { waiter: 'staff_waiter', chef: 'staff_chef', boss: 'staff_boss', me: 'me', trader: 'trader' };
   const SHARE = {                                     // how often each kind of line comes up
-    guest: { now: 44, general: 18, things: 12, own: 13, any: 6, made: 7 },
-    pass: { now: 18, general: 20, things: 14, own: 24, any: 12, made: 12 },
+    guest: { now: 40, general: 14, time: 12, things: 11, own: 12, any: 5, made: 6 },
+    pass: { now: 16, general: 14, time: 18, things: 12, own: 20, any: 10, made: 10 },
     staff: { now: 85, any: 15 }, alone: { now: 1 }
   };
   const length = text => [...text].length;
@@ -93,10 +97,11 @@
     return answer(text, more);
   }
   const done = s => (memory.told[s.id] || 0) >= s.parts.length;
-  const ready = s => !done(s) && s.after.every(id => done(STORIES.find(x => x.id === id)));
+  const ready = s => !done(s) && (!s.when || s.when.includes(phase)) && s.after.every(id => done(STORIES.find(x => x.id === id)));
 
   // who: { id: picture, role, dish, price }, voice: an object kept on that one person. voice.story: in the middle of that story.
   function say(who, voice, st) {
+    phase = phaseOf(st);
     const block = STAFF[who.role], key = ['waiter', 'chef'].includes(who.role) ? block : who.id;
     const going = STORIES.find(s => s.id === voice.story);
     if (going) return tell(going, voice);
@@ -108,13 +113,13 @@
     const about = aboutDiner(who, st);
     const kinds = {
       now: SAYS[who.id === 4 && !block && who.role !== 'pass' && Math.random() < .6 ? 'dark' : block || who.role] || [],
-      general: about.general, things: about.things, own: PEOPLE[who.id] || [], any, made
+      general: about.general, time: about.time, things: about.things, own: PEOPLE[who.id] || [], any, made
     };
     const share = block ? SHARE[key === block ? 'staff' : 'alone'] : SHARE[who.role === 'pass' ? 'pass' : 'guest'];
     const said = new Set(memory.said), stock = [];
     for (const [k, weight] of Object.entries(share)) {
       // Another diner's guests do not take the player for its owner.
-      const lines = kinds[k].filter(l => st.talk || !/老板|你家|你们/.test(l.zh)), fresh = lines.filter(l => !said.has(l.id));
+      const lines = kinds[k].filter(l => fits(l) && (st.talk || !/老板|你家|你们/.test(l.zh))), fresh = lines.filter(l => !said.has(l.id));
       if (fresh.length) stock.push({ weight, lines: fresh, made: k === 'made' });
     }
     const never = !block && !stock.some(s => !s.made);
@@ -127,7 +132,7 @@
       if (!from.lines.length) stock.splice(stock.indexOf(from), 1);
     }
     // Everything was said: the one that was said longest ago.
-    const old = Object.keys(share).flatMap(k => kinds[k]).filter(l => (st.talk || !/老板|你家|你们/.test(l.zh)) && fill(l.text, about.words)).sort((a, b) => memory.said.indexOf(a.id) - memory.said.indexOf(b.id))[0];
+    const old = Object.keys(share).flatMap(k => kinds[k]).filter(l => fits(l) && (st.talk || !/老板|你家|你们/.test(l.zh)) && fill(l.text, about.words)).sort((a, b) => memory.said.indexOf(a.id) - memory.said.indexOf(b.id))[0];
     if (!old) return answer('……');
     remember(old.id); save();
     return answer(fill(old.text, about.words));
