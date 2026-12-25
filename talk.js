@@ -24,11 +24,12 @@
   const pairs = PAIRS.trim().split('\n').map(line => { const two = line.split(' ;; ').map(h => h.split(' | ')); return { id: code(line), text: two.map(h => h[EN]) }; });
   const STORIES = Object.entries(g.RIFT_TALK_STORIES).map(([id, s]) => ({ id, who: s.who, after: s.after || [], when: s.when, parts: rows(s.text).map(r => r[EN]) }));
 
-  const memory = { said: [], told: {} };
+  const memory = { said: [], told: {}, met: {} };   // met: the people of the street, on how many days the player talked to them
   try {
     const old = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (Array.isArray(old.said)) memory.said = old.said.filter(x => typeof x === 'string').slice(-KEEP);
     for (const s of STORIES) if (Number.isInteger(old.told?.[s.id])) memory.told[s.id] = Math.max(0, Math.min(s.parts.length, old.told[s.id]));
+    for (const [id, m] of Object.entries(old.met || {})) if (PEOPLE[id] && m?.days > 0) memory.met[id] = { days: Math.floor(m.days), day: m.day };
   } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(memory)); } catch {} };
   function remember(id) {
@@ -78,28 +79,37 @@
     if (typeof words.price === 'number') words.price = D.money(words.price);
     const known = home.guest?.(who.id);
     if (known) { words.days = known.days; if (known.dish) words.last = known.dish; }
+    if (st.talk && !DINERS.includes(who.id) && !STAFF[who.role]) words.days = greet(who.id);
     return { words, known, home: st.talk ? home : null, general: keys.flatMap(k => SAYS[k]), time: SAYS[phase] || [], things: [...things].flatMap(id => SAYS[id]) };
   }
 
   // How one of our own staff is doing (the numbers of the staff page). Never empty for somebody in trouble.
   function staffState(emp) {
     if (!emp) return { keys: [], bad: false };
-    const keys = [emp.unpaidDebt && 'owed', emp.loyalty < 40 && 'leaving', emp.stamina <= 0 && 'spent', emp.mood < 40 && 'low', emp.stamina > 0 && emp.stamina < 30 && 'tired'].filter(Boolean);
-    if (keys.length) return { keys, bad: true };
-    return { keys: emp.shiftMorning && emp.shiftEvening ? ['double'] : emp.stamina >= 80 && emp.mood >= 90 && emp.loyalty >= 90 ? ['fresh'] : [], bad: false };
+    const keys = [emp.unpaidDebt && 'owed', emp.loyalty < 40 && (emp.unpaidDebt || emp.stamina <= 0 || emp.mood < 40) && 'leaving', emp.stamina <= 0 && 'spent', emp.mood < 40 && 'low', emp.stamina > 0 && emp.stamina < 30 && 'tired'].filter(Boolean);
+    const double = emp.shiftMorning && emp.shiftEvening ? ['double'] : [];   // the cure for tired legs is on the staff page
+    if (keys.length) return { keys: emp.stamina < 30 ? [...keys, ...double] : keys, bad: true };   // loyalty never rises again, so low loyalty alone is no complaint
+    return { keys: double.length ? double : emp.stamina >= 80 && emp.mood >= 90 && emp.loyalty >= 90 ? ['fresh'] : [], bad: false };
   }
   // What a guest remembers of this diner. `known`: days they ate here, how the last visit went (app.js, meetAgain).
+  // Most people of the street have no picture of sitting and never eat here. They remember the days on which the player talked to them.
+  const DINERS = [1, 2, 3, 4, 14], hour = () => Math.floor(Date.now() / 3600000);   // a day of the diner is an hour
+  function greet(id) {
+    const m = memory.met[id] ||= { days: 0, day: -1 };
+    if (m.day !== hour()) { m.days++; m.day = hour(); }
+    return m.days;
+  }
   const BEFORE = ['queue', 'inside', 'think', 'cook'], CROSS = ['bad', 'late', 'angry'];
   function memories(who, about) {
     const { known, home } = about, days = known?.days || 0, keys = [];
     if (!home || CROSS.includes(who.role)) return [];
-    if (days >= 3) keys.push('known_' + who.id);
+    if ((DINERS.includes(who.id) ? days : about.words.days) >= 3) keys.push('known_' + who.id);
     if (who.role !== 'pass') {
       if (days >= 2) keys.push(days >= 30 ? 'old' : days >= 7 ? 'often' : 'back');
       if (!known && home.rep < 40 && ['think', 'cook', 'eat'].includes(who.role)) keys.push('first');
       if (known && BEFORE.includes(who.role)) keys.push('last_' + known.last);
     }
-    return keys.flatMap(k => SAYS[k] || []);
+    return keys.flatMap(k => SAYS[k + '_' + who.id] || SAYS[k] || []);
   }
 
   const STAFF = { waiter: 'staff_waiter', chef: 'staff_chef', boss: 'staff_boss', me: 'me', trader: 'trader' };

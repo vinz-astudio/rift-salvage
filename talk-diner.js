@@ -544,7 +544,7 @@
 `,
     // How the staff are doing, worst first in talk.js: pay missed, about to leave, no strength left, low mood, tired, both shifts, well.
     owed_waiter: `
-老板，上次的日薪我没领到。我不急，我的房东急。 | Boss, I never got my last day's pay. I'm not worried. My landlord is.
+老板，上次的日薪我没领到。我不急，我的房东急。 | Boss, I never got my pay last time. I'm not worried. My landlord is.
 我今天笑得比较省，等领到日薪再笑全套的。 | I'm saving on smiles today. You get the full set on payday.
 再有一次领不到日薪，我可能真的要去别家端盘子了。 | One more payday like that and I may really go and carry plates somewhere else.
 下次发日薪的时候，要留够金币哦。我先提醒，这样大家都不尴尬。 | Please keep enough gold for the next payday. I'm saying it now so nobody has to feel awkward.
@@ -570,13 +570,13 @@
     spent_waiter: `
 老板，我的腿先下班了，剩我一个人在这里。 | Boss, my legs have clocked off. It's just me here now.
 我刚才对着一张空椅子说了“欢迎光临”。 | I just said “welcome” to an empty chair.
-我一点力气都没有了。早班和晚班，帮我划掉一个吧。 | I've got nothing left. Morning or evening, please cross one of them out.
+老板，我一点力气都没有了。让我坐一下，一下就好。 | Boss, I've got nothing left. Let me sit down. Just for a moment.
 再不让我休息，我的心情会先垮，然后就是我。 | If I don't get a rest, my mood goes first. Then I go.
 `,
     spent_chef: `
 我刚才拿着盐罐找盐，找了五分钟。 | I just spent five minutes looking for the salt. I was holding it.
 锅铲越来越重。是它长大了，还是我没力气了？ | The spatula keeps getting heavier. Is it growing, or am I running out?
-老板，给我停一个班次。睡一觉我就好了。 | Boss, take me off one shift. One good sleep and I'll be fine.
+让我睡一觉，我就好了。现在盐和糖在我眼里长得一样。 | One good sleep and I'll be fine. Right now salt and sugar look the same to me.
 我说过闭着眼睛也能炒菜，可是现在是真的睁不开。 | I always said I could cook with my eyes closed. Now I can't get them open.
 `,
     low_waiter: `
@@ -632,7 +632,7 @@
 我是新客人，请对我好一点，我很容易变成老客人。 | I'm new here. Be nice to me. I turn into a regular very easily.
 `,
     back: `
-我又来了。这次不是碰巧，是专门来的。 | I'm back. Not by chance this time. I came on purpose.
+我不是碰巧路过，我是专门来的。 | I didn't just happen to be passing. I came here on purpose.
 上次回去，我跟朋友讲你们的菜，讲到自己又饿了。 | Last time I went home and told a friend about your food, until I was hungry again.
 我记得来这里的路。我平时连回家的路都要想一下。 | I remembered the way here. Usually I have to think about the way home.
 老板，你还记得我吗？没关系，我记得这里的味道。 | Remember me, boss? It's all right. I remember how this place smells.
@@ -640,8 +640,8 @@
 `,
     often: `
 我在这里吃过 {days} 天的饭了，比我写日记的天数还多。 | I've eaten here on {days} days. I haven't kept a diary that long.
-{waiter}一看到我，就知道我想坐哪里，我还没开口呢。 | {waiter} takes one look at me and knows where I want to sit. I haven't said a word yet.
-老板，菜单我会背了。现在我只帮你们看有没有错字。 | Boss, I know the menu by heart. These days I only check it for spelling mistakes.
+{waiter}看到我来，就先去跟厨房说：那位来了，多煮一点。 | When {waiter} sees me coming, the kitchen gets told: that one's here, make extra.
+老板，我现在点菜都不看菜单，看了反而会犹豫。 | I don't look at the menu any more, boss. It only makes me hesitate.
 我家的锅很久没开火了，它可能以为我搬走了。 | I haven't used my own pot in ages. It probably thinks I've moved out.
 我跟别人见面，都约在你们门口。见完就顺便吃。 | I arrange to meet everyone at your door. Then, since we're here, we eat.
 `,
@@ -650,7 +650,7 @@
 我是老客人了。要是哪天我没来，你要派人找我。 | I'm an old regular. If I don't turn up one day, send somebody to look for me.
 新客人问我哪道菜好吃，我讲得太久，他自己都吃完了。 | A new guest asked me what's good here. I went on so long that they'd finished eating.
 看着这家店走到今天，我有点骄傲，虽然我只负责吃。 | I've watched this place come this far, and I'm a little proud. All I ever did was eat.
-老板，不用招呼我，我是自己人。……饭还是要的。 | No need to look after me, boss. I'm family. ... I still want the food, though.
+老板，不用招呼我，我是自己人。……不过饭不能少。 | No need to look after me, boss. I'm family. ... Just don't make my portion smaller.
 `,
     last_good: `
 上次上菜快，味道也好，我当然要再来。 | Last time the food was quick and it was good. Of course I came back.
@@ -663,7 +663,7 @@
 我这次带了饼干，免得又像上次等那么久。 | I brought biscuits this time, in case it takes as long as last time.
 `,
     last_seat: `
-上次一直等不到位子，我站着，把坐下的感觉回忆了一遍。 | I never got a seat last time. I stood there and tried to remember what sitting feels like.
+上次等位子等了太久，我站着，把坐下的感觉回忆了一遍。 | I waited so long for a seat last time that I tried to remember what sitting feels like.
 老板，再摆一张桌子吧，上次我等到脚都麻了。 | Put in one more table, boss. Last time I waited till my feet went numb.
 上次等位等太久，所以今天我是跑着来的。 | Last time I waited too long for a table, so today I ran here.
 `,
@@ -673,7 +673,7 @@
 这次我先把金币数好了。上次结账真的太慢。 | I've counted out my gold already. Paying took far too long last time.
 `,
     last_taste: `
-上次的「{last}」……我们都忘了它吧，今天重新来过。 | About that “{last}” last time ... let's both forget it and start again today.
+上次的「{last}」……我们都忘了它吧，今天重新来过。 | About that “{last}” last time... let's both forget it and start again today.
 上次的味道有点难懂。厨师多练练，我也多试试。 | Last time the taste was hard to understand. Let the chef practise some more, and I'll keep trying too.
 上次那道菜不太行，可是我想再相信你们一次。 | That dish last time wasn't very good. I'd like to believe in you once more, though.
 `,
@@ -687,15 +687,20 @@
 上次吃坏了肚子，我还是来了。这叫勇敢，还是叫傻？ | Last time the food made me ill, and here I am again. Is that brave or silly?
 老板，骷髅头多的菜，别再端给我了，拜托。 | Boss, no more dishes with all those skulls on them. Not for me. Please.
 `,
+    last_ill_3: `
+上次吃完以后，我重新启动了四次。今天请温柔一点。 | After last time's meal I had to restart four times. Please be gentle today.
+系统提示：上次的食物不兼容。我还是来了。原因：不明。 | System notice: last time's food was not compatible. I came anyway. Reason: unknown.
+`,
+    // Pictures 1, 2, 3, 4 and 14 eat here: their days are days with a meal. The others only pass by: days on which the player talked to them.
     known_1: `
 我在这里吃过 {days} 天了，每来一天，我就在帽子里面划一道。 | I've eaten here on {days} days. I scratch a line inside my helmet for each one.
 以前只有矿上的人会等我上来。现在你也会看着门口，我看见了。 | It used to be only the mine that waited for me to come up. Now you watch the door too. I've noticed.
 老伴问我天天往哪里挖，我说，往饭碗里挖。 | The wife asks where I'm digging these days. In a rice bowl, I tell her.
 `,
     known_2: `
-世界上有两个地方我不会迷路，一个是家，一个是这里。 | There are two places I never get lost on the way to. One's home. The other's here.
+世界上只有一个地方我不会迷路，就是这里。别的地方，我连出口都找不到。 | There's only one place I never get lost on the way to, and it's here. Everywhere else I can't even find the way out.
 以前背包里要放三天的干粮，认识你以后，我只带一双筷子。 | I used to pack three days of rations. Since I met you I just carry chopsticks.
-我跟我的猫提起过你，它想知道你们有没有鱼。 | I told my cat about you. It wants to know if you have fish.
+我跟我的猫提起过你，它想知道你们有没有鱼。 | I told my cat about you. She wants to know if you have fish.
 `,
     known_3: `
 已为这家店新建一个文件夹，名称：“喜欢”。目前有 {days} 个文件。 | I have made a folder for this diner. Name: “Things I like”. It holds {days} files.
@@ -708,38 +713,38 @@
 你们家锅底的味道，我闭着眼睛都认得出来。那是一首诗。 | I'd know the smell of your burnt pans with my eyes shut. It's a poem.
 `,
     known_5: `
-我走路从来不回头。只有你们这里，我回来了 {days} 天。 | I never turn back when I walk. Your place is the exception. {days} days now.
-年纪大了，脚会自己挑路。我的脚老是挑这一条。 | At my age your feet choose the road themselves. Mine keep choosing this one.
-我昨晚特地睡得近一点，今天就能早点来。 | I slept a bit closer last night, so I could be here sooner today.
+你跟我打过 {days} 天的招呼了。走路的人，最记得这种事。 | You've said hello to me on {days} days now. People who walk a lot remember that sort of thing.
+年纪大了，脚会自己挑路。我的脚老是挑你门口这一条。 | At my age your feet choose the road themselves. Mine keep choosing the one past your door.
+我走回头路，多半是回去找眼镜。今天不是，今天是来看看你。 | When I turn back it's mostly for my glasses. Not today. Today I came to see how you are.
 `,
     known_6: `
 别人问我最厉害的朋友是谁，我说是开餐厅的那个。就是你啦。 | They asked who my coolest friend is. I said the one with the diner. That's you.
-我给你留了一只虫……口袋破了，它走了。对不起。 | I saved a bug for you ... but my pocket has a hole, and it left. Sorry.
-我来过 {days} 天了！我会数，我数了两次。 | I've been here {days} days! I can count. I counted twice.
+我给你留了一只虫……口袋破了，它走了。对不起。 | I saved a bug for you... but my pocket has a hole, and it left. Sorry.
+你跟我讲过 {days} 天的话了！我会数，我数了两次。 | You've talked to me on {days} days! I can count. I counted twice.
 `,
     known_7: `
-你们店里哪张椅子松了，我都知道。下次我带扳手来。 | I know every loose chair in your place. I'll bring a spanner next time.
+你们门口有一颗螺丝松了，我路过就看见了。下次我带扳手来。 | There's a loose screw by your door. I spotted it walking past. I'll bring a wrench next time.
 我跟我妹说我认识你，她第一次相信我讲的话。 | I told my sister I know you. First time she's ever believed me.
-常来的店跟开惯的机器一样，听到声音就安心。 | A place you know is like a machine you know. You hear it running and you relax.
+熟人跟开惯的机器一样，听到声音就安心。 | A friend is like a machine you know well. You hear the sound and you relax.
 `,
     known_8: `
 天黑的时候，我先找你们店的灯，再找跑道。 | When it gets dark I look for your lights first, and the runway second.
-飞行日志上写着：在这里平安降落 {days} 天。 | It's in my logbook: landed here safely on {days} days.
-塔台问我怎么又往这边飞，我说是顺风。哪里有风。 | The tower asked why I'm flying this way again. Tailwind, I said. There wasn't any wind.
+飞行日志上写着：跟开餐厅的朋友说过话，{days} 天。这一页我折了角。 | It's in my logbook: talked to my friend with the diner, {days} days. I've folded the corner of that page.
+油表问我怎么又往这边飞，我说是顺风。其实今天一点风都没有。 | The fuel gauge asked why I'm flying this way again. Tailwind, I said. There isn't any wind today.
 `,
     known_9: `
 我给这家店织了一个方块，就在披风左边，闻起来有点油。 | I've woven a square for this diner. It's on the left of my poncho. It smells a little of cooking oil.
-羊问我最近怎么胖了，我说我认识了一个开餐厅的。 | The sheep asked why I've put on weight. I said I'd met someone who runs a diner.
-我妈问我在外面有没有人照应。我说有，那里天天有热饭。 | My mother asked if anyone out here looks after me. I said yes, and there's hot food every day.
+羊问我最近老是往哪里跑，我说去看一个开餐厅的朋友。 | The sheep asked where I keep going these days. To see a friend with a diner, I said.
+我妈问我在外面有没有人照应。我说有，有个开餐厅的，见到我就打招呼。 | My mother asked if anyone out here looks after me. I said yes, someone with a diner who always says hello.
 `,
     known_10: `
-朋友！我来了 {days} 天，一次都没跟你讲价。你知道这对我有多难吗？ | My friend! {days} days, and I haven't haggled with you once. Do you know how hard that is for me?
-我跟客人说我的货好，跟自己说你的菜好。第二句是真的。 | I tell customers my goods are good. I tell myself your food is good. The second one is true.
-老朋友之间不谈生意。……那口锅卖不卖？ | Old friends don't talk business. ... Is that pan for sale?
+朋友！认识你 {days} 天，我一次都没跟你推销。你知道这对我有多难吗？ | My friend! {days} days I've known you, and I haven't tried to sell you a thing. Do you know how hard that is for me?
+我跟客人说我的货好，跟自己说你的人好。第二句是真的。 | I tell customers my goods are good. I tell myself you're good. The second one is true.
+老朋友之间不谈生意。……你那口锅卖不卖？ | Old friends don't talk business. ... Is that pan of yours for sale?
 `,
     known_11: `
-常去地址第一名：这里。第二名：充电站。 | Most visited address: here. Second place: the charging station.
-我绕路经过这里，系统问我原因，我填了“想念”。 | I took a detour past here. The system asked for a reason. I entered “missed it”.
+最常经过的地址，第一名：你们门口。第二名：充电站。 | Address passed most often: your door. Second place: the charging station.
+我绕路经过这里，系统问我原因，我填了“想念”。 | I took a detour past here. The system asked for a reason. I entered “missed you”.
 那只追我的狗也学会来这里的路了。对不起。 | The dog that chases me has learned the way here too. Sorry.
 `,
     known_12: `
@@ -748,7 +753,7 @@
 我又有一颗牙在摇了。这颗送给你，不卖。 | I've got another wobbly tooth. This one's for you. Not for sale.
 `,
     known_13: `
-我才没有喜欢这家店。我只是来了 {days} 天而已。 | I don't like this place, all right? I've just been here on {days} days.
+我才没有喜欢跟你聊天。我只是聊了 {days} 天而已。 | I don't like talking to you, all right? I've done it on {days} days, that's all.
 谁敢说你家难吃，我就瞪他。我对着镜子练过了。 | If anyone calls your food bad, I'll glare at them. I've practised in the mirror.
 我写了一首歌骂全世界，你们店我没有写进去。 | I wrote a song insulting the whole world. I left your diner out.
 `,
@@ -758,18 +763,18 @@
 我想给你也织一朵花。告诉奶奶，你喜欢什么颜色？ | I'd like to knit a flower for you too. Tell Granny, what colour do you like?
 `,
     known_15: `
-从天上往下看，我现在认得出你们的屋顶。 | Looking down from up there, I can pick out your roof now.
-任务日志，第 {days} 天：食物充足，老板友善，不想返航。 | Mission log, day {days}: food plentiful, owner friendly, no wish to return.
+等我哪天真的上了天，往下看，第一个要找的就是你们的屋顶。 | When I really do get up there, the first thing I'll look for down here is your roof.
+任务日志：跟开餐厅的人通话 {days} 天。对方友善，有厨房。不想返航。 | Mission log: contact with the diner owner on {days} days. Friendly. Has a kitchen. No wish to return.
 不是我爱来，是重力把我拉过来的。要怪就怪重力。 | I don't come here because I want to. Gravity pulls me. Blame gravity.
 `,
     known_16: `
-小绿看到你会转过来。它平时只转向太阳。 | Sprout turns towards you when you're near. It usually only does that for the sun.
+小绿看到你会转过来。它平时只转向太阳。 | Sprig turns towards you when you're near. It usually only does that for the sun.
 我在你们街角埋了一颗种子，等它长出来，你就知道是哪里了。 | I planted a seed on your corner. You'll know where when it comes up.
-老客人就像老根，看不见，可是拔不走。 | Old regulars are like old roots. You don't see them, but you can't pull them out.
+老朋友就像老根，看不见，可是拔不走。 | Old friends are like old roots. You don't see them, but you can't pull them out.
 `,
     known_17: `
 地图更新：这家店已从“餐厅”改为“会回来的地方”。 | Map update: this diner has been changed from “restaurant” to “place I come back to”.
-到访记录：{days} 天。别的地方都没有这个数字。 | Visits on record: {days} days. No other place has a number like that.
+记录：我们说过话的日子，{days} 天。别的地方都没有这个数字。 | On record: days we have talked, {days}. No other place has a number like that.
 有人问路，我都从这里开始讲。从这里开始，我不会讲错。 | When people ask me the way, I always start from here. Starting from here, I never get it wrong.
 `,
     me: `

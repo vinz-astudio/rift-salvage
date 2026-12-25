@@ -91,10 +91,10 @@ for (const lang of ['zh', 'en']) {
 // 6. Our own staff say how they are doing. Trouble is told again and again, and nobody complains who has no reason to.
 {
   const well = { stamina: 100, mood: 100, loyalty: 100, shiftMorning: true, shiftEvening: false, unpaidDebt: false };
-  const cases = { owed: { unpaidDebt: true }, leaving: { loyalty: 20 }, spent: { stamina: 0 }, low: { mood: 10 }, tired: { stamina: 12 }, double: { shiftEvening: true }, fresh: {}, '': { stamina: 60 } };
+  const cases = { owed: { unpaidDebt: true }, leaving: { loyalty: 20, unpaidDebt: true }, spent: { stamina: 0 }, low: { mood: 10 }, tired: { stamina: 12 }, double: { shiftEvening: true }, fresh: {}, '': { stamina: 60, loyalty: 20 } };
   for (const lang of ['zh', 'en']) for (const role of ['waiter', 'chef']) for (const [key, less] of Object.entries(cases)) {
     const { T, D } = boot(lang), S = T._test.SAYS, st = sceneOf(D, { talk: home }), emp = { ...well, ...less };
-    const of = k => (S[k + '_' + role] || []).map(l => l.text), mine = new Set(of(key)), others = new Set(Object.keys(cases).filter(k => k !== key).flatMap(of));
+    const of = k => (S[k + '_' + role] || []).map(l => l.text), mine = new Set(of(key)), others = new Set(Object.keys(cases).filter(k => k !== key && !(key === 'leaving' && k === 'owed')).flatMap(of));
     let n = 0, late = 0;
     for (let i = 0; i < 400; i++) { const { text } = T.say({ id: 5, role, emp }, {}, st); assert(!others.has(text), key + ': ' + text); if (mine.has(text)) { n++; if (i > 200) late++; } }
     if (key) assert(n >= 3, key + ' is told: ' + n);
@@ -106,19 +106,25 @@ for (const lang of ['zh', 'en']) {
 // 7. Guests remember how often they came and how it went the last time, and only then.
 {
   const lasts = ['good', 'food', 'seat', 'bill', 'taste', 'wish', 'ill'], tiers = ['first', 'back', 'often', 'old'];
-  const run = (known, role, rep = 50, id = 7) => {
-    const { T, D } = boot('zh'), st = sceneOf(D, { talk: () => ({ ...home(), rep, guest: () => known }) }), S = T._test.SAYS, hits = new Set();
+  const run = (known, role, rep = 50, id = 1) => {
+    const { T, D } = boot('zh', id === 1 ? {} : { rift_talk_v1: JSON.stringify({ met: { [id]: { days: known?.days || 0, day: 1 } } }) }), st = sceneOf(D, { talk: () => ({ ...home(), rep, guest: () => known }) }), S = T._test.SAYS, hits = new Set();
     const where = new Map(Object.entries(S).filter(([k]) => /^(last_|known_)/.test(k) || tiers.includes(k)).flatMap(([k, ls]) => ls.map(l => [new RegExp('^' + l.zh.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$'), k])));
     for (let i = 0; i < 700; i++) { const { text } = T.say({ id, role, dish: 'Soup', price: 3 }, {}, st); assert(!/[{}]|undefined|null/.test(text), text); for (const [a, k] of where) if (a.test(text)) hits.add(k); }
     return [...hits].sort().join();
   };
   assert.equal(run(undefined, 'think', 10), 'first'); assert.equal(run(undefined, 'think', 90), '', 'an old save has met them before'); assert.equal(run(undefined, 'queue', 10), '');
   assert.equal(run({ days: 1, last: 'fine', dish: null }, 'think', 10), '');
-  assert.equal(run({ days: 2, last: 'fine', dish: 'Pie' }, 'eat'), 'back'); assert.equal(run({ days: 8, last: 'fine', dish: 'Pie' }, 'eat'), 'known_7,often'); assert.equal(run({ days: 40, last: 'good', dish: 'Pie' }, 'pay'), 'known_7,old');
+  assert.equal(run({ days: 2, last: 'fine', dish: 'Pie' }, 'eat'), 'back'); assert.equal(run({ days: 8, last: 'fine', dish: 'Pie' }, 'eat'), 'known_1,often'); assert.equal(run({ days: 40, last: 'good', dish: 'Pie' }, 'pay'), 'known_1,old');
   for (const l of lasts) { assert.equal(run({ days: 1, last: l, dish: 'Pie' }, 'queue'), 'last_' + l); assert(zh._test.SAYS['last_' + l].some(x => !/\{/.test(x.zh)), 'a dish may be gone from the menu'); run({ days: 1, last: l, dish: null }, 'queue'); }
   for (const role of ['bad', 'late', 'angry']) assert.equal(run({ days: 40, last: 'good', dish: 'Pie' }, role), '', role);
-  assert.equal(run({ days: 9, last: 'taste', dish: 'Pie' }, 'pass'), 'known_7');
-  for (let i = 1; i <= 17; i++) assert(zh._test.SAYS['known_' + i].length >= 3 && run({ days: 5, last: 'fine', dish: null }, 'cook', 50, i).includes('known_' + i));
+  assert.equal(run({ days: 9, last: 'taste', dish: 'Pie' }, 'pass'), 'known_1');
+  for (let i = 1; i <= 17; i++) assert(zh._test.SAYS['known_' + i].length >= 3 && run({ days: 5, last: 'fine', dish: null }, 'pass', 50, i) === 'known_' + i, 'picture ' + i);
+  // The pictures that eat are the ones the diner can send in (app.js), so nobody's lines are out of reach.
+  const sent = JSON.parse(/isDark \? 4 : (\[.*?\])/.exec(fs.readFileSync('app.js', 'utf8'))[1]).concat(4).sort((a, b) => a - b);
+  assert(fs.readFileSync('talk.js', 'utf8').includes(`DINERS = [${sent.join(', ')}]`));
+  const db = {}, { T, D, c } = boot('zh', db), st = sceneOf(D, { talk: home }); let now = 3.6e6 * 1000; c.now = () => now; vm.runInContext('Date.now = () => now()', c);
+  for (let d = 1; d <= 3; d++) { for (let i = 0; i < 5; i++) T.say({ id: 9, role: 'pass' }, {}, st); assert.equal(JSON.parse(db.rift_talk_v1).met[9].days, d, 'one more an hour'); now += 3.6e6; }
+  assert.equal(run({ days: 1, last: 'ill', dish: 'Pie' }, 'queue', 50, 3), 'last_ill_3', 'the robot has no stomach');
 }
 const stories = zh._test.STORIES;
 for (const s of stories) for (const id of s.after) assert(stories.some(x => x.id === id));
