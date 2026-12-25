@@ -127,7 +127,7 @@
     memory.told[story.id] = Math.max(memory.told[story.id] || 0, n + 1);   // the furthest piece heard; all of them: done
     save();
     voice.story = more ? story.id : null; voice.part = n + 1;
-    return answer(text, more);
+    return { ...answer(text, more), end: !more };   // end: the last piece of a story; the bubble says so
   }
   const done = s => (memory.told[s.id] || 0) >= s.parts.length;
   const ready = s => !done(s) && (!s.when || s.when.includes(phase)) && s.after.every(id => done(STORIES.find(x => x.id === id)));
