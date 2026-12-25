@@ -526,6 +526,6 @@
   // The way in from the daily page, while the quest runs.
   const row = () => S().guide.done && !missed() ? '' : `<button class="quest-row" id="questRow"><span><b>${_t('主线任务')}</b><small>${missed() ? _t('老店也能补做，做过的马上领奖') : step() ? `${CHAPTERS[here()]} · ${step().title}` : _t('别处还有任务')}</small></span><i>${total()}/${STEPS.length} ›</i></button>`;
   // What the lessons (lessons.js) share with the main quest.
-  const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
+  const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, bankNote, give, close: closeCard };
   window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();
