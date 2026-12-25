@@ -21,7 +21,10 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bot: env(safe-area-inset-bottom, 0px);
   --vw: 1vw; --vh: 1vh; --dvh: 1dvh; /* 1% of the page. Write calc(84 * var(--dvh)), not 84dvh: on a phone lying on its side the page is turned */
-  --card-room: calc(100 * var(--dvh) - 24px - 2 * max(var(--safe-top), var(--safe-bot))); /* tallest card that is centred and clear of the notch and home bar */
+  --bar: calc(56px + var(--safe-top)); /* height of the bar on top, measured in app.js. Whatever floats over a page starts below it */
+  --card-gap: 10px;
+  --card-room: calc(var(--app-h, calc(100 * var(--dvh))) - var(--bar) - var(--card-gap) - max(var(--card-gap), var(--safe-bot))); /* tallest result card: between the bar on top and the home bar */
+  --card-mid: calc(var(--bar) + var(--card-gap) + var(--card-room) / 2); /* the middle of that room */
 }
 
 * {
@@ -675,7 +678,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 }
 
 .toast {
-  position: absolute; top: 86px; left: 50%; transform: translateX(-50%); z-index: 60;
+  position: absolute; top: calc(var(--bar) + 60px); left: 50%; transform: translateX(-50%); z-index: 60; /* below the bar and the row of a scene */
   padding: 8px 16px; border-radius: 999px; background: #2b2129f7;
   border: 1.5px solid var(--amber); font-size: 14px; font-weight: 700; color: #ffe7b8;
   opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; white-space: nowrap;
@@ -1121,7 +1124,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .draft-bar .pill-btn { min-height: 44px; white-space: nowrap; }
 
 /* Report after time away */
-.away-card { position: absolute; z-index: 45; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(300px, 84%); padding: 18px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 16px; line-height: 1.5; box-shadow: 0 10px 30px #000a; }
+.away-card { position: absolute; z-index: 45; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 84%); max-height: calc(100% - 20px); overflow-y: auto; padding: 18px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 16px; line-height: 1.5; box-shadow: 0 10px 30px #000a; }
 .away-card[hidden] { display: none; }
 .away-card .away-staff { font-size: 14px; color: #a3382a; } .away-card b { font-size: 18px; } .away-card p { margin: 6px 0; font-weight: 700; } .away-card small { color: #7a5a48; }
 .away-card .pill-btn { width: 100%; min-height: 48px; margin-top: 10px; background: #63c9ba; color: #20332f; border-color: #4a2c22; font-weight: 900; }
@@ -1376,22 +1379,23 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 /* AR settlement overlay: covers everything, .bottom-dock (z-index: 25) and the corner keys (26) included */
 #app.ar-settling .stage {
   position: fixed;
-  top: 0; left: 0; right: 0; bottom: 0;
+  top: 0; left: 0; right: 0; height: var(--app-h, 100%);
   z-index: 30;
   background: rgba(9, 12, 18, 0.80);
-  
   pointer-events: auto;
-  padding: 0 14px;
+  padding: calc(var(--bar) + var(--card-gap)) 14px max(var(--card-gap), var(--safe-bot));
   justify-content: center;
   overflow-y: auto;
 }
 .settle-card { display: flex; flex-direction: column; gap: 10px; }
 .settle-card .settle-foot { order: 99; }
-/* Result cards sit in the middle of the screen. A long list scrolls above the confirm button. */
+/* Result cards sit in the middle of the room below the bar on top. A long list scrolls between the title and the confirm button. */
 #app.ar-settling .stage-box { margin-block: auto; }
-#app.ar-settling .loot-card { max-height: var(--card-room); overflow-y: auto; padding-bottom: 0; }
+#app.ar-settling .loot-card { max-height: var(--card-room); overflow-y: auto; padding-block: 0; }
+#app.ar-settling .loot-card > * { flex: none; }
+#app.ar-settling .loot-head { position: sticky; top: 0; z-index: 1; padding: 14px 0 4px; background: #201a23; }
 #app.ar-settling #btnCloseLoot { display: none; } /* same as confirm, but level with the attack key on short cards */
-#app.ar-settling .loot-actions { position: sticky; bottom: 0; padding: 4px 0 14px; background: #101624; }
+#app.ar-settling .loot-actions { position: sticky; bottom: 0; padding: 4px 0 14px; background: #201a23; }
 #app.ar-settling .loot-actions .pill-btn { min-height: 48px; font-size: 15px; }
 .loot-actions .pill-btn { width: 100%; }
 
@@ -1793,12 +1797,16 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .adv-pic .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 .mission-view:has(.adv-card:not([hidden])) #missions { opacity:.25; }
 .mission-view .adv-card { bottom:50%; transform:translate(-50%,50%); }
-/* The result card after a ring: middle of the screen, long text scrolls above the buttons. */
-.adv-view .adv-card.settle:not([hidden]) { position:fixed; z-index:26; top:50%; bottom:auto; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; max-height:var(--card-room); overflow:hidden; box-shadow:0 0 0 100vmax #0b0d14a6; }
+/* The result card after a ring: middle of the room below the bar on top, long text scrolls above the buttons. */
+.adv-view .adv-card.settle:not([hidden]) { position:fixed; z-index:26; top:var(--card-mid); bottom:auto; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; max-height:var(--card-room); overflow:hidden; box-shadow:0 0 0 100vmax #0b0d14a6; }
 .adv-card.settle > * { flex:none; }
 .adv-card.settle .adv-text { flex:0 1 auto; min-height:0; width:100%; overflow-y:auto; }
 .adv-card.settle .exp-actions { width:100%; }
 .adv-card.settle .loot-line { color:color-mix(in srgb,var(--q) 52%,#2b1a12); font-weight:700; }   /* quality colours stay readable on cream */
+/* Loot reads as a list: quality at the left edge, names in a column of their own. What follows it (gold, experience) starts at the same edge. */
+.loot-line { display:inline-grid; grid-template-columns:28px minmax(0,1fr); gap:6px; align-items:baseline; width:100%; padding:2px 0; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+.loot-line > .rarity { justify-self:start; }
+.adv-card.settle:has(.loot-line,.gear-drop-box) .adv-text, .adv-card.settle .end-got { text-align:left; } .adv-card.settle .adv-text :is(.grade-tag,.battle-time,.rating-badge,.rating-tip) { text-align:center; }
 /* Not ready yet: dimmed, with a bar that fills up until the button can be pressed. */
 .pill-btn.key-wait { position:relative; overflow:hidden; opacity:.6; cursor:wait; }
 .pill-btn.key-wait::after { content:''; position:absolute; left:0; right:0; bottom:0; height:6px; background:currentColor; transform-origin:left; animation:key-wait var(--wait,2s) linear both; }
@@ -2022,7 +2030,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .rating-tip { margin:-2px 0 6px; font-size:12px; opacity:.8; }
 /* The result card of the weekly event. */
 .outcome-banner.try { background:#d9c9a5; color:#4a2c22; }
-.adv-view .adv-card.settle.event-card-end:not([hidden]) { width:min(360px,94%); padding:12px; max-height:calc(var(--card-room) - 76px); }   /* clear of the bar on top */
+.adv-view .adv-card.settle.event-card-end:not([hidden]) { width:min(360px,94%); padding:12px; }
  .adv-card.settle.event-card-end .adv-text { margin:4px 0 10px; }
 .end-score { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 12px; border-radius:14px; background:#2b1822; color:#fff6d6; text-align:left; }
 .end-score small { display:block; font-size:12px; color:#e2c9a6; } .end-score strong { display:block; font-size:34px; line-height:1.1; font-variant-numeric:tabular-nums; color:#ffe066; }
@@ -2030,7 +2038,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 @keyframes end-stamp { from { transform:rotate(14deg) scale(2.4); opacity:0; } }
 .end-note { margin-top:6px; font-size:13px; font-weight:800; } .end-note.best { padding:3px 10px; border-radius:99px; background:#ffe066; color:#2b1408; }
 .end-got { margin-top:6px; padding:6px 8px; border-radius:10px; background:#d8efc9; color:#234018; } .adv-card .end-got b { font-size:13px; }
-.end-got div { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 6px; } .end-got span { position:relative; display:inline-grid; place-items:center; width:38px; height:38px; font-size:30px; line-height:1; } .end-got em { position:absolute; right:-3px; bottom:-1px; padding:0 3px; border-radius:6px; background:#234018; color:#fff; font-size:12px; font-style:normal; font-weight:800; line-height:1.15; }
+.end-got div { display:flex; flex-wrap:wrap; gap:2px 6px; } .end-got span { position:relative; display:inline-grid; place-items:center; width:38px; height:38px; font-size:30px; line-height:1; } .end-got em { position:absolute; right:-3px; bottom:-1px; padding:0 3px; border-radius:6px; background:#234018; color:#fff; font-size:12px; font-style:normal; font-weight:800; line-height:1.15; }
 .end-score.calm .rating-badge.rating-badge.rating-badge.rating-badge, .end-score.calm ~ .end-goals .new > .medal, .end-score.calm ~ .end-bar i, .end-score.calm ~ .end-rings .end-ring i::after { animation:none; }
 .end-word { margin-top:8px; padding:7px 10px; border-left:4px solid #b06ad8; border-radius:8px; background:#f0dfc0; text-align:left; } .end-word strong { display:block; font-size:14px; } .end-word span { display:block; margin-top:2px; font-size:12px; line-height:1.4; }
 .end-rings { display:grid; gap:4px; margin-top:8px; }

@@ -19,7 +19,7 @@ assert(run({ page: 956 }).startsWith('956px|71px|24px|true|')); // full probe, c
 assert(run({ typing: true, page: 600 }).startsWith('|||false|'));                                      // keyboard open: leave the layout alone
 for (const other of [{ app: false }, { ua: 'Android' }, { wide: 1000 }]) assert(run(other).startsWith('|||false|'));
 const css = fs.readFileSync('styles.css', 'utf8');
-assert.equal(css.split('height: var(--app-h, 100%)').length, 3);
+assert.equal(css.split('height: var(--app-h, 100%)').length, 4);                                            // the page, the game, the layer behind a result card
 assert(/html\.fill body, html\.fill \.app \{ position: absolute;/.test(css) && css.indexOf('html.fill body') > css.indexOf('html, body {'));
 assert(css.indexOf('html.fill body, html.fill .app') < css.length);
 // A phone on its side turns the page back. Upright phones, open keyboards, tablets and computers do not.
