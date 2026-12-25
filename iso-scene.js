@@ -1352,7 +1352,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // One spot beside a stove per task, chosen once, so a worker does not hop between sides while walking.
       const spotFor = (a, key, gx, gy, ok) => { if (moved || a.spotKey !== key) { a.spotKey = key; a.spot = nearestBeside(gx, gy, a, ok); } return a.spot; };
       // A cook works in front of the stove. Only when that tile is blocked, or another cook stands on it, it is the nearest free side.
-      // Nor does anyone cook on the cashier tile.
+      // Nor does anyone cook on the cashier tile, unless no other side of the stove is free: food must still be cooked.
       const till = counter && global.RIFT_DATA.cashierTile(counter), cookable = (x, y) => usable(x, y) && !(till && till.x === x && till.y === y);
       const workTile = (a, node, taken) => {
         const { x, y } = global.RIFT_DATA.stoveTile(node);
