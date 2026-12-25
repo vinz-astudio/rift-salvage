@@ -215,6 +215,26 @@ window.BistroAudio = (() => {
     }
     standIn.click();
   }
+  // The switch taps when the finger LIFTS, so a hit is felt as late as the finger stays down. iOS lets a script ask for a tap only on behalf of a
+  // lifted finger, for one second, and timers started in it inherit that right. So a chain of short timers runs for that second, and the next
+  // press-down in it is felt at once. From iOS 26.5 the stand-in is refused (see tick) and the tap stays on the lift.
+  let chain = 0, chainEnd = -1e9, asked = null;
+  function keepChain() {
+    if (!prefs.vibration || !standInWorks || !document.querySelector('.tap-pad')) return;
+    const id = ++chain; chainEnd = performance.now() + 900;
+    (function step() {
+      if (id !== chain || !standInWorks || performance.now() > chainEnd) return;
+      if (asked) { const refused = asked; asked = null; tick(); if (!standInWorks) return refused(); }
+      setTimeout(step, 8);
+    })();
+  }
+  // True: the tap comes now. `refused` runs when iOS turns it down after all, so the press can still be felt on the lift.
+  function tapNow(refused) {
+    if (!standInWorks || performance.now() > chainEnd - 50) return false;
+    asked = refused;
+    return true;
+  }
+  if (iosTap) for (const type of ['touchend', 'click']) document.addEventListener(type, e => { if (e.isTrusted) keepChain(); }, true);
   // Taps that follow each other within about a tenth of a second are all clicked, yet the iPhone plays none of them (measured by the human,
   // 2026-12-25: 33 taps, 33 clicks, nothing felt). So under fast tapping only some presses ask for a tap: a checkbox without `switch` is silent.
   const TAP_GAP = 240;
@@ -236,6 +256,8 @@ window.BistroAudio = (() => {
       input.onpointerdown = e => {
         const now = performance.now();
         felt = now - lastTap >= TAP_GAP; if (felt) lastTap = now;
+        // Felt on the way down: the lift stays silent.
+        if (felt && tapNow(() => { felt = true; input.toggleAttribute('switch', true); })) felt = false;
         input.toggleAttribute('switch', felt);
         if ((dual || e.isPrimary) && e.button === 0) activate();
         // The last hit of a ring can take the key away while the finger is still down: no lift and no click will come.
