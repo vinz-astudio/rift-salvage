@@ -19,7 +19,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, get draft() { return draft; } };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, load: loadState, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, get draft() { return draft; } };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -134,4 +134,31 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
   g.select(null);
   Object.assign(state, keep);
   console.log('Cashier tile behind the counter passed');
+}
+
+{ // A name goes with the picture, new or from an old save.
+  const N = g.D.STAFF_NAMES, all = Object.values(N).flat(), looks = [...g.D.CHEF_LOOKS, ...g.D.WAITER_LOOKS];
+  assert.equal(new Set(all).size, all.length, 'every name belongs to one picture');
+  for (const l of looks) assert(N[l]?.length >= 4, 'names for look ' + l);
+  for (let k = 0; k < 300; k++) {
+    const used = new Set(), team = Array.from({ length: 12 }, (_, i) => g.market(i % 2 ? 'chef' : 'waiter', 500, i, used));
+    assert(team.every(t => N[t.spriteId].includes(t.name)), 'the name suits the picture');
+    assert.equal(new Set(team.map(t => t.name)).size, 12, 'no name twice');
+  }
+  const crowd = new Set(), many = Array.from({ length: 30 }, (_, i) => g.market('chef', 500, i, crowd));
+  assert(many.every(t => N[t.spriteId].includes(t.name.split('#')[0])) && crowd.size === 30, 'a number when the names run out');
+  const who = (id, name, spriteId, role = 'chef') => ({ ...worker(id, role, 3), id, name, spriteId });
+  const old = { boxes: [], staff: [who('mkt_chef_1_0', '椒盐小妹', 1), who('mkt_chef_1_1', '老铁', 1), who('mkt_chef_1_2', '老铁#3', 1), who('chef_ember', '余烬艾琳', 7)],
+    staffMarket: { hourIdx: 1, list: [who('mkt_chef_1_0', '椒盐小妹', 1), who('mkt_waiter_1_3', '礼貌阿文', 12, 'waiter')] },
+    dishes: [{ id: 1, name: 'x', materials: { blue_corn: 4 }, steps: 1, edibleStars: 1, darkStars: 0, methods: ['flame'] }], menu: { 1: { active: true, price: 0 } } };
+  old.menu[1].price = g.D.oldSuggestedPrice(old.dishes[0]);
+  for (const mark of [{}, { priceV: 2 }]) {                // 2: saved once by v13.59
+    const s = g.load(JSON.stringify({ ...old, ...mark })), [a, b, c3, d] = s.staff;
+    assert(N[1].includes(a.name) && a.name !== '老铁' && a.spriteId === 1, 'the picture stays, the name changes: ' + a.name);
+    same([b.name, c3.name, d.name], ['老铁', '老铁#3', '余烬艾琳'], 'names that fit stay');
+    assert.equal(s.staffMarket.list[0].name, a.name, 'the same person in the market'); assert(N[12].includes(s.staffMarket.list[1].name));
+    assert.equal(s.menu[1].price, g.D.getDishMaxPrice(old.dishes[0]), 'a price never touched moves to the new one');
+    s.staff[0].name = 'Miner'; assert.equal(g.load(JSON.stringify(s)).staff[0].name, 'Miner', 'only once, also after a change of language');
+  }
+  console.log('Staff names passed');
 }

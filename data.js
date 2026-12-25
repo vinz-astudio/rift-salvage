@@ -1163,9 +1163,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   const CHEF_LOOKS = [0, 1, 5, 14];
   const WAITER_LOOKS = [2, 3, 6, 10, 12];
+  // A name goes with the picture: every look above has its own list (tests/staff.cjs).
+  const STAFF_NAMES = {
+    0: [_t('阿火'), _t('炭烤小黑'), _t('炙烤阿强'), _t('废土食神'), _t('齿轮主厨')], // young cook
+    1: [_t('老铁'), _t('烟熏老周'), _t('高压锅叔'), _t('熔炉老王'), _t('矿灯老李')], // bearded miner
+    5: [_t('炖肉阿伯'), _t('菌菇大师'), _t('酸辣老赵'), _t('荒野老陈'), _t('砂锅阿公')], // old traveller
+    14: [_t('铁锅阿妈'), _t('汤勺阿珍'), _t('辣椒婆婆'), _t('椒盐奶奶'), _t('泡菜外婆')], // grandmother
+    2: [_t('微笑小桃'), _t('甜筒小美'), _t('茶水阿兰'), _t('铃铛')], // young woman, pink hair
+    3: [_t('小灵通'), _t('风火轮'), _t('托盘七号'), _t('铁皮小福')], // robot
+    6: [_t('小跑'), _t('招财小豆'), _t('迎宾小橘'), _t('雨衣小黄')], // child in a raincoat and gas mask
+    10: [_t('礼貌阿文'), _t('闪送阿明'), _t('快脚阿飞'), _t('急先锋')], // bearded man, turban
+    12: [_t('记账小晴'), _t('托盘小乐'), _t('辫子小甜'), _t('蹦跳小雀')], // girl with pigtails
+  };
   const STAFF_POOL = {
-    chefNames: [_t('老铁'), _t('阿火'), _t('铁锅阿妈'), _t('烟熏老周'), _t('辣椒姐'), _t('高压锅叔'), _t('炭烤小黑'), _t('炖肉阿伯'), _t('齿轮主厨'), _t('菌菇大师'), _t('熔炉老王'), _t('汤勺阿珍'), _t('炙烤阿强'), _t('椒盐小妹'), _t('废土食神'), _t('酸辣老赵')],
-    waiterNames: [_t('小跑'), _t('铃铛'), _t('闪送阿明'), _t('微笑小桃'), _t('风火轮'), _t('托盘小乐'), _t('茶水阿兰'), _t('招财小豆'), _t('滑板阿杰'), _t('记账小晴'), _t('迎宾小橘'), _t('急先锋'), _t('礼貌阿文'), _t('甜筒小美'), _t('快脚阿飞'), _t('小灵通')],
     chefTraits: [
       { tag: _t('火候老道'), skillDelta: 1, staminaDelta: 0, wageMul: 1.15, desc: _t('厨艺更稳，出餐更快') },
       { tag: _t('铁人耐力'), skillDelta: 0, staminaDelta: 18, wageMul: 1.05, desc: _t('体力上限高，能扛连班') },
@@ -1226,7 +1236,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   global.RIFT_DATA = {
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_POOL,
+    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,

@@ -188,7 +188,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seenAt: 0,              // last second the diner was run, by the real clock
     energy: D.ENERGY.start,   // teleport energy
     cruiseActive: false,
-    priceV: 2,                    // menu prices follow the rule of v13.59
     guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet, ease: help left against easy bosses (adventure.js)
     bestGrades: {}, bestTimes: {}
   });
@@ -467,10 +466,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Older saves may hold prices above the dish cap.
     for (const d of save.dishes || []) {
       const m = save.menu?.[d.id];
-      if (m) m.price = save.priceV !== 2 && m.price === D.oldSuggestedPrice(d) ? D.getDishMaxPrice(d) : Math.min(m.price, D.getDishMaxPrice(d));
+      if (m) m.price = save.priceV !== 3 && m.price === D.oldSuggestedPrice(d) ? D.getDishMaxPrice(d) : Math.min(m.price, D.getDishMaxPrice(d));
     }
-    save.priceV = 2;
+    save.priceV = 3;   // v13.59 wrote 2 without moving the prices
     if (!Array.isArray(save.staff)) save.staff = [];
+    matchStaffNames(save);
     if (!Array.isArray(save.dirtyTables)) save.dirtyTables = [];
     if (!Array.isArray(save.queue)) save.queue = [];
     if (!Array.isArray(save.guests)) save.guests = [];
@@ -826,8 +826,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let raw = text;
     try {
       raw ??= localStorage.getItem(SAVE_KEY);
-      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot() });
-      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV and energyAt are not in the defaults: an old save still says which case and energy it had
+      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot(), priceV: 3, staffNamesV: 1 });
+      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV and staffNamesV are not in the defaults: an old save still says what it had
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 4, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
@@ -5003,15 +5003,29 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return `${(col / 7 * 100).toFixed(2)}% ${(row / 3 * 100).toFixed(2)}%`;
   };
 
+  function staffName(look, used, idx) {
+    const all = D.STAFF_NAMES[look], free = all.filter(n => !used.has(n)), list = free.length ? free : all;
+    const name = list[Math.floor(Math.random() * list.length)] + (free.length ? '' : `#${idx + 1}`);
+    used.add(name);
+    return name;
+  }
+  // Names and pictures were drawn apart before v13.60. The picture stays; a name that belongs to another one is changed, once.
+  function matchStaffNames(save) {
+    if (save.staffNamesV) return;
+    save.staffNamesV = 1;
+    const all = [...save.staff, ...save.staffMarket.list].filter(e => String(e?.id).startsWith('mkt_') && D.STAFF_NAMES[e.spriteId]);
+    const fits = e => D.STAFF_NAMES[e.spriteId].includes(String(e.name).split('#')[0]);
+    const used = new Set(all.filter(fits).map(e => e.name)), given = {};
+    all.forEach((e, i) => { if (!fits(e)) e.name = given[e.id] ??= staffName(e.spriteId, used, i); });   // someone hired is in both lists
+  }
+
   function generateStaffCandidate(role, rep, idx, usedNames) {
     const pool = D.STAFF_POOL || {};
     const looks = role === 'chef' ? (D.CHEF_LOOKS || [0, 1, 5, 14]) : (D.WAITER_LOOKS || [2, 3, 6, 10, 12]);
-    const names = (role === 'chef' ? pool.chefNames : pool.waiterNames) || [_t('废土帮手')];
     const traits = (role === 'chef' ? pool.chefTraits : pool.waiterTraits) || [{ tag: _t('多面手'), skillDelta: 0, greetDelta: 0, staminaDelta: 0, wageMul: 1, desc: _t('踏实肯干') }];
-    const availNames = names.filter(n => !usedNames.has(n));
-    const name = availNames.length ? availNames[Math.floor(Math.random() * availNames.length)] : `${names[Math.floor(Math.random() * names.length)]}#${idx + 1}`;
-    usedNames.add(name);
-    const spriteId = looks[Math.floor(Math.random() * looks.length)];
+    // The picture first, then a name that suits it. Looks whose names are all taken wait.
+    const free = looks.filter(l => D.STAFF_NAMES[l].some(n => !usedNames.has(n))), from = free.length ? free : looks;
+    const spriteId = from[Math.floor(Math.random() * from.length)], name = staffName(spriteId, usedNames, idx);
     const trait = traits[Math.floor(Math.random() * traits.length)];
     // Reputation lifts the whole pool: chefs reach the Lv.10 cap of the chef upgrade, waiters Lv.5.
     const repBonus = Math.min(6, Math.floor((rep || 0) / 200));
