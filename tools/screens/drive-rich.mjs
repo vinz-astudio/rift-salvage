@@ -8,7 +8,7 @@ const S = '__RIFT_TEST__.getState()', page = async (key, id, ms = 500) => { awai
 try {
   await p.enter();
   await js(`(() => { const s = ${S}, D = RIFT_DATA; s.gold = 5e6; s.guide.done = true; s.rep = 900; for (const id in D.ITEMS) if (!id.endsWith('__up')) s.vault[id] = 12; s.discoveredItems = Object.keys(D.ITEMS);
-    const m = (uid, role, i, look, skill) => ({ uid, id: uid, role, name: D.STAFF_NAMES[i][0], ico: 'x', spriteId: look, trait: _t('夜猫子厨神'), desc: _t('精力充沛，越晚越精神'), skill, staminaMax: 90, stamina: 60, mood: 90, loyalty: 90, wage: 30, hireFee: 1, hired: true, onDuty: true, shiftMorning: true, shiftEvening: true, greetBonus: .4 });
+    const m = (uid, role, i, look, skill) => ({ uid, id: uid, role, name: D.STAFF_NAMES[i][0], ico: 'x', spriteId: look, trait: _t('细心周到'), desc: _t('精力充沛，越晚越精神'), skill, staminaMax: 90, stamina: 60, mood: 90, loyalty: 90, wage: 30, hireFee: 1, hired: true, onDuty: true, shiftMorning: true, shiftEvening: true, greetBonus: .4 });
     s.staff.push(m('c1', 'chef', 0, 0, 6), m('c2', 'chef', 1, 1, 3), m('w1', 'waiter', 2, 2, 3)); s.floor = 10; s.farmLv = 5; s.farmHalls = 2; s.exploreLv = 3;
     [['荧光玉米沙拉', { blue_corn: 1 }], ['炭烤牛肉', { rotten_beef: 1 }], ['霜火莲镜蟹锅', { p_frost_lotus: 1, s_mirror_crab: 1 }]].forEach(([name, materials], i) => { s.dishes.push({ id: i + 1, name: _t.any(name), isUR: false, reqLevel: 1, steps: 1, edibleStars: 3, darkStars: 0, methods: ['flame'], utensils: [], materials }); s.menu[i + 1] = { active: true, price: 60 }; });
     s.dishes.push({ id: 'u1', ...D.UR_RECIPES[0], isUR: true }); for (const id of Object.keys(D.EQUIP_ITEMS).slice(0, 9)) s.adv.gearInv[id] = 1; s.adv.sp = 9; })()`);

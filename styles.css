@@ -3068,7 +3068,6 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .drop-list button[style]::before { width:18px; height:18px; margin:0 -1px; box-sizing:border-box; border:2px solid #4a2c22; border-radius:5px; background:var(--pc); font-size:11px; line-height:14px; }
 .store-view .drop-key { padding:4px 17px 6px 6px; } .store-view .drop-key::after { right:5px; }
 @media (max-width:365px) { .store-view { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media (max-width:430px) { html[lang="en"] .store-view { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @keyframes drop-in { from { transform:translateY(-6px); opacity:0; } to { transform:none; opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .drop-list { animation:none; } .gm-switch::after { transition:none; } }
 .lab-target input { -webkit-appearance:none; appearance:none; margin:0; background:none; cursor:pointer; }
@@ -3091,7 +3090,7 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 #accountModal .tune-list, #accountModal .volume-row[data-volume=effects] { padding-bottom:10px; border-bottom:1px dashed #73574b; }
 /* ---- Nothing jumps ----
    The card about the thing just tapped keeps one height, whatever is tapped (both languages). */
-.tray-card:has(.tray-keys) { min-height:130px; }
+.tray-card:has(.tray-keys) { min-height:153px; } @media (max-width:369px) { .tray-card:has(.tray-keys) { min-height:172px; } }
 .war-foot.tree-detail { min-height:154px; align-content:start; }
 .war-foot.store-detail { min-height:251px; grid-template-rows:auto 1fr auto; }
 /* English names may take two lines. Cards of one list are then all as tall as the tallest, and names keep room for two lines. */
@@ -3100,7 +3099,8 @@ html[lang="en"] #merchantBody .rec-title { min-height:2.5em; line-height:1.25; }
 html[lang="en"] #merchantBody .rec-desc { white-space:nowrap; }
 html[lang="en"] .vault-name { min-height:2.4em; display:grid; align-content:center; }
 html[lang="en"] .batch-choice :is(.crop-name,.farm-uses) { font-stretch:75%; letter-spacing:-.2px; }
-html[lang="en"] .tray-card:has(.tray-keys) { min-height:146px; }
+html[lang="en"] .tray-card { font-stretch:78%; } html[lang="en"] .tray-card:has(.tray-keys) { min-height:172px; }
+html[lang="en"] .candidate { min-height:168px; }
 html[lang="en"] #guideBody li { min-height:95px; }
 html[lang="en"] .order-key, html[lang="en"] #restMarketPane .card-row .rec-info .rec-desc { white-space:nowrap; }
 html[lang="en"] .vault-card { min-height:95px; }
@@ -3109,5 +3109,4 @@ html[lang="en"] .build-card[data-card] { min-height:159px; }
 html[lang="en"] .batch-choice { min-height:94px; }
 html[lang="en"] #buildBody button:not(.build-card):has(small) { min-height:62px; }
 html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate-bio) { font-stretch:78%; }
-@media (max-width:389px) { html[lang="en"] .tray-card:has(.tray-keys) { min-height:162px; } }
-@media (max-width:369px) { html[lang="en"] .tray-card:has(.tray-keys) { min-height:179px; } html[lang="en"] .war-foot.tree-detail { min-height:164px; } }
+@media (max-width:369px) { html[lang="en"] .tray-card:has(.tray-keys) { min-height:188px; } html[lang="en"] .war-foot.tree-detail { min-height:164px; } }
