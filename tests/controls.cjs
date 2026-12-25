@@ -10,4 +10,5 @@ for (const f of ['index.html', ...fs.readdirSync('.').filter(f => f.endsWith('.j
 }
 assert(app.includes('return { key, fill };') && /\.drop-key \{/.test(css) && /\.drop-list \{/.test(css), 'the drop-down is there');
 assert(!/#090d16/.test(css.replace(/\.help-[^}]*\}/g, '')), 'no field or key is nearly black any more');
+assert(css.includes(':is(.filter-plate,.store-view,.work-filters,.filter-bar):not(.filter-plate *)') && /class="filter-plate">\s*<div class="codex-find">/.test(fs.readFileSync('index.html', 'utf8')), 'search, drop-downs and filters stand on the copper board');
 console.log('Controls passed');
