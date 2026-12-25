@@ -39,7 +39,7 @@ function boot(save, pixelCanvas) {
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; liftSheet(true); renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, where: () => staffPos, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; liftSheet(true); renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -367,6 +367,13 @@ if (require.main === module) (async () => {
   assert.equal(kitchen.plan(['steam'])[0].id,'f_reactor_oven');
   assert.equal(kitchen.plan(['grind'])[0].id,undefined);
   console.log('Three stations, arrival timing, handoff and idle return passed');
+  // The cook works in front of the stove, whichever way it faces, also when another side is nearer. A covered front: the nearest free side.
+  for (const [rot, x, y] of [[0, 3, 2], [1, 2, 3], [2, 1, 2], [3, 2, 1]]) for (const shut of [false, true]) {
+    const k = boot({ layout: [{ uid: 1, id: 'f_grill', x: 2, y: 2, rot }, { uid: 2, id: 'f_scrap_table', x: 5, y: 3, rot: 0 }, ...(shut ? [{ uid: 3, id: 'f_scrap_table', x, y, rot: 0 }] : [])], floor: 3 });
+    await k.open(); k.frames(120); const at = k.where().boss, p = [Math.round(at.x), Math.round(at.y)];
+    assert.equal(p + '' === x + ',' + y, !shut, `stove facing ${rot}${shut ? ', covered' : ''}: ${p}`); assert.equal(Math.abs(p[0] - 2) + Math.abs(p[1] - 2), 1, 'beside the stove');
+  }
+  console.log('Cooks stand in front of the stove');
   { // Two guests walk to the only table. The first to arrive on screen sits, the other waits on the spot, and a free waiter leads them out to the head of the queue.
     const d = boot({ layout: [['f_counter', 5, 0], ['f_barrel_stove', 0, 0], ['f_scrap_table', 1, 2]].map(([id, x, y], uid) => ({ uid, id, x, y })), floor: 3 });
     stock(d.state); d.D.FOOTFALL.perHour = () => 1e-9; await d.open(); d.run(3);

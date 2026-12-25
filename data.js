@@ -681,6 +681,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
   const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
+  // Where the cook works: in front of the stove, the side its face shows.
+  const stoveTile = node => cashierTile({ ...node, rot: (node.rot || 0) + 2 });
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
   // While the game is closed or in the background: after a short grace the diner runs at a quarter of its pace, for one night at most.
   // wear: staff on duty tire every so many minutes, so nobody who starts rested quits over a single night away.
@@ -1318,7 +1320,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
+    getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,

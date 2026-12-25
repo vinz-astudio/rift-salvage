@@ -1304,6 +1304,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return best;
       }
 
+      // One spot beside a stove per task, chosen once, so a worker does not hop between sides while walking.
+      const spotFor = (a, key, gx, gy) => { if (moved || a.spotKey !== key) { a.spotKey = key; a.spot = nearestBeside(gx, gy, a); } return a.spot; };
+      // A cook works in front of the stove. Only when that tile is blocked, or another cook stands on it, it is the nearest free side.
+      const workTile = (a, node, taken) => {
+        const { x, y } = global.RIFT_DATA.stoveTile(node);
+        return usable(x, y) && !taken ? [x, y] : spotFor(a, 'work' + node.x + ',' + node.y, node.x, node.y);
+      };
+
       const dg = DG = doorGeom(COLS, ROWS, front);
       const curDoorKey = dg.side + ':' + dg.pos.toFixed(2);
       const doorMoved = curDoorKey !== doorKey;
@@ -1389,7 +1397,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const bossAtCounter = !bossOut && (st.hasFullStaff || (st.checkoutQueue?.length > 0 && !table));
         const bossClean = !bossOut && !st.hasFullStaff && !hasWaiterOnDuty && !bossAtCounter && !table && st.job?.phase !== 'cooking' && dirtyIdx !== undefined && tables[dirtyIdx];
         const bossIdle = bossAtCounter ? !(st.checkoutQueue?.length > 0) : (!table && !bossClean && st.job?.phase !== 'cooking');
-        const goal = (bossAtCounter && counter) ? counterGoal : (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : bossClean ? beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy, tables[dirtyIdx].seat) : table ? beside(table.gx, table.gy, table.seat) : stove ? beside(stove.x, stove.y) : inside(chef);
+        const goal = (bossAtCounter && counter) ? counterGoal : (bossIdle && bossPost) ? [bossPost.x, bossPost.y] : bossAtCounter ? counterGoal : bossClean ? beside(tables[dirtyIdx].gx, tables[dirtyIdx].gy, tables[dirtyIdx].seat) : table ? beside(table.gx, table.gy, table.seat) : stove ? workTile(chef, stove, staffList.some(e => e.role === 'chef' && e.onDuty && !e.out)) : inside(chef);
         const goalKey = bossOut ? 'out' : goal + (bossAtCounter ? 'c' : (bossIdle && bossPost) ? 'p' + (bossPost.rot || 0) : bossClean ? 'cl' : table ? 'd' : 's');
         if (moved || doorMoved || goalKey !== chef.goal) {      // out shopping: through the door and out of sight, and back the same way
           chef.goal = goalKey;
@@ -1445,8 +1453,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return p && p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS ? p : null;
         };
         const carried = new Set(), cookAt = new Set(), cleanAt = new Set(), roleCount = { chef: 0, waiter: 0 };
-        // One spot beside a stove per task, chosen once, so a worker does not hop between sides while walking.
-        const spotFor = (a, key, gx, gy) => { if (a.spotKey !== key) { a.spotKey = key; a.spot = nearestBeside(gx, gy, a); } return a.spot; };
+        const cooking = new Set(Object.values(tasks).filter(k => k.kind === 'cook' && k.station).map(k => k.station.x + ',' + k.station.y));
         for (const emp of staffList) {
           let a = staffActors.get(emp.uid);
           const fresh = !a;
@@ -1462,7 +1469,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.pickedJob = null;
           } else if (task?.kind === 'cook' && task.station) {
             const sv = task.station;
-            gTile = spotFor(a, 'cook' + task.seat + sv.x + ',' + sv.y, sv.x, sv.y); kind = 'cook'; key = 'cook' + task.seat;
+            gTile = workTile(a, sv); kind = 'cook'; key = 'cook' + task.seat;
             faceGoal = [sv.x, sv.y];
           } else if (task?.kind === 'deliver' && tables[task.seat] && st.seats[task.seat]?.phase === 'delivering') {
             seatObj = st.seats[task.seat];
@@ -1491,7 +1498,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             gTile = [myPost.x, myPost.y]; kind = 'post'; key = 'post' + (myPost.rot || 0);
             idlePost = myPost;
           } else if (emp.role === 'chef') {
-            gTile = stove ? spotFor(a, 'idle', stove.x, stove.y) : [1, 1]; kind = 'idle'; key = 'idlecook';
+            gTile = stove ? workTile(a, stove, cooking.has(stove.x + ',' + stove.y)) : [1, 1]; if (stove) cooking.add(stove.x + ',' + stove.y); kind = 'idle'; key = 'idlecook';
             faceGoal = stove ? [stove.x, stove.y] : null;
           } else {
             // Idle staff wait at the nearest side of the counter, never on the cashier tile.
@@ -1894,19 +1901,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.restore();
       }
       // In build mode the cashier tile behind the counter is always marked, so the player sees why nothing can stand there.
-      const cashNode = st.draft?.id === 'f_counter' ? st.draft : counter;
-      if (st.editMode && cashNode && cashNode.x >= 0) {
-        const { x: tx, y: ty } = global.RIFT_DATA.cashierTile(cashNode);
+      // So is the tile in front of each stove. It may be covered: the cook then takes another side, and the stove itself is marked red.
+      const cashNode = st.draft?.id === 'f_counter' ? st.draft : counter, isStove = n => st.furnitureMap[n.id]?.cat === 'stove';
+      const marks = !st.editMode ? [] : [
+        ...(cashNode ? [[cashNode, global.RIFT_DATA.cashierTile(cashNode), _t('🧾 收银位')]] : []),
+        ...layout.filter(isStove).map(n => { const at = global.RIFT_DATA.stoveTile(n), ok = usable(at.x, at.y); return [n, ok ? at : n, ok ? _t('🍳 操作位') : _t('🍳 正面被挡'), !ok]; })];
+      for (const [node, { x: tx, y: ty }, text, bad] of marks) if (node.x >= 0) {
         if (tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS) {
           const bp = px(tx, ty);
           c.save();
           c.beginPath(); c.moveTo(bp.x, bp.y); c.lineTo(bp.x + A, bp.y + B); c.lineTo(bp.x, bp.y + 2 * B); c.lineTo(bp.x - A, bp.y + B); c.closePath();
-          c.fillStyle = 'rgba(240,168,75,0.45)'; c.fill();
+          c.fillStyle = bad ? 'rgba(235,90,90,0.5)' : 'rgba(240,168,75,0.45)'; c.fill();
           c.restore();
           labels.push(() => {                              // text on top, so the counter never hides it
             c.font = 'bold 16px sans-serif'; c.textAlign = 'center';
-            c.lineWidth = 4; c.strokeStyle = '#1a1216'; c.strokeText(_t('🧾 收银位'), bp.x, bp.y + B + 6);
-            c.fillStyle = '#ffe9b0'; c.fillText(_t('🧾 收银位'), bp.x, bp.y + B + 6);
+            c.lineWidth = 4; c.strokeStyle = '#1a1216'; c.strokeText(text, bp.x, bp.y + B + 6);
+            c.fillStyle = '#ffe9b0'; c.fillText(text, bp.x, bp.y + B + 6);
           });
         }
       }
