@@ -784,11 +784,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.drawImage(images.pack, cx * u, cy * u, w * u, h * u, -21, -13, 42, 21);
       c.restore();
     }
-    function drawMiniPatience(x, y, left, max) {
+    // Over a waiter who calls guests in: how many more come.
+    function drawLure(x, y, share) {
+      const text = _t`招客 +${Math.round(share * 100)}%`;
+      c.font = 'bold 17px sans-serif'; c.textAlign = 'center';
+      const w = c.measureText(text).width + 16;
+      x = clamp(x, view[0] + w / 2 + 6, view[1] - w / 2 - 6);
+      c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - w / 2, y - 19, w, 25, 9); c.fill();
+      c.fillStyle = '#ffdb8a'; c.fillText(text, x, y);
+    }
+    function drawMiniPatience(x, y, left, max, rising = false) {
       const pct = Math.max(0, Math.min(1, left / Math.max(1, max)));
       c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - 24, y, 48, 10, 5); c.fill();
       c.fillStyle = pct <= .34 ? '#ff7a6b' : '#63d9c8';
       c.beginPath(); c.roundRect(x - 22, y + 2, 44 * pct, 6, 3); c.fill();
+      if (rising) {      // patience comes back: a green arrow that climbs beside the bar
+        const ay = y + 5 - (t * 1.2 % 1) * 7;
+        c.fillStyle = '#7dea8c'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(x + 34, ay - 7); c.lineTo(x + 41, ay + 3); c.lineTo(x + 27, ay + 3); c.closePath(); c.stroke(); c.fill();
+      }
     }
     // Measure the contact patch, not the centre of the whole illustration.
     // Source pixels are sampled once per atlas cell, including refreshed artwork.
@@ -943,7 +957,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (const side of [0, 1]) c.drawImage(sheet, sx + side * 100, sy + cutH, 100, CELL - cutH, -100 + side * 100, -LEG - 4, 100, CELL - cutH);
         c.drawImage(sheet, sx, sy, CELL, cutH + 3, -100, -CELL - hop, CELL, cutH + 3);
         if(service==='greet'){
-          c.font='38px sans-serif';
+          c.font='38px sans-serif'; c.fillStyle='#fff';      // solid: a see-through colour fades the hand too
           c.fillText('👋',40+Math.sin(t*15)*20,-86-hop);
           c.restore(); return;
         }
@@ -1463,7 +1477,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const p = st.posts?.[n ? role + (n + 1) : role];
           return p && p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS ? p : null;
         };
-        const carried = new Set(), cookAt = new Set(), cleanAt = new Set(), roleCount = { chef: 0, waiter: 0 };
+        const carried = new Set(), cookAt = new Set(), cleanAt = new Set(), doorAt = new Set(), roleCount = { chef: 0, waiter: 0 };
         const cooking = new Set(Object.values(tasks).filter(k => k.kind === 'cook' && k.station).map(k => k.station.x + ',' + k.station.y));
         for (const emp of staffList) {
           let a = staffActors.get(emp.uid);
@@ -1505,6 +1519,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             const tb = tables[task.seat];
             gTile = beside(tb.gx, tb.gy, tb.seat); kind = 'greet'; key = 'greet' + task.seat;
             faceGoal = [tb.gx, tb.gy];
+          } else if (task?.kind === 'door') {
+            // Nothing to do inside: out on the pavement, clear of the door. The first stands beside it and looks after the queue, the second calls to the street in front of it.
+            // A door near the end of its wall moves the first one closer, so nobody stands past the edge of the picture.
+            const off = WALK + (task.place ? .8 : .7), half = CX / zoom - 45, [far, room] = dg.side === 'R' ? [COLS, CX + half - TX] : [ROWS, TX - CX + half];
+            const first = clamp(far + WALK + .7 - room / A, dg.pos - .6, dg.pos + .6), along = task.place ? Math.max(dg.pos + .9, first + 1) : first;
+            gTile = dg.side === 'R' ? [COLS + off, along] : [along, ROWS + off]; kind = 'door'; key = 'door';
           } else if (myPost) {
             gTile = [myPost.x, myPost.y]; kind = 'post'; key = 'post' + (myPost.rot || 0);
             idlePost = myPost;
@@ -1523,7 +1543,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const gKey = gTile.join(',') + key;
           if (moved || doorMoved || a.goal !== gKey) {
             a.goal = gKey;
-            a.path = emp.onDuty
+            a.path = kind === 'door' ? [...(outside(a) ? [] : leavePath(a, blocked)), ...sidewalkPath(outside(a) ? a : dg.outPt, { x: gTile[0], y: gTile[1] })] : emp.onDuty
               ? (outside(a) ? enterPath(a, gTile, blocked) : route(inside(a), gTile, blocked))
               : leavePath(a, blocked, dg.exitPt);
           }
@@ -1533,6 +1553,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           a.walk += dt * 13; bag(a, emp.out, reached);
           if (reached && idlePost) { [a.back, a.flip] = POST_FACING[idlePost.rot || 0]; }
           if (reached && faceGoal) { faceTarget(a, faceGoal[0], faceGoal[1]); }
+          let calling = false;
+          if (reached && kind === 'door') {     // waves, rests, and waves again
+            doorAt.add(emp.uid); a.back = false; a.flip = (dg.side === 'R') === !!(st.queue?.length && !task.place);
+            calling = (t * .3 + task.place * .5) % 1 < .5;
+          }
           if (kind === 'pickup' && seatObj) {
             const sv = task.station || stove;
             const nextTo = sv && !outside(a) && (Math.abs(Math.round(a.x - .5) - sv.x) + Math.abs(Math.round(a.y - .5) - sv.y) === 1);
@@ -1544,7 +1569,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (reached && kind === 'clean') { cleanAt.add(task.table); wiped.set(task.table, clearOf(a)); }
           if (reached && kind === 'cook') cookAt.add(task.seat);
           if (emp.onDuty || !reached) {
-            const acting = reached && (kind === 'cook' || kind === 'greet');
+            const acting = reached && (kind === 'cook' || kind === 'greet' || calling);
             if (acting && kind === 'cook' && task.station) {
               const p = px(task.station.x + .5, task.station.y + .5);
               objects.push({ z: task.station.x + task.station.y + 1.02, draw() {
@@ -1552,14 +1577,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                 for (let k = 0; k < 4; k++) puff(p.x + 6 * Math.sin(k * 2.1), p.y - 74, (t * .6 + k / 4) % 1, k);
               } });
             }
-            const service = kind === 'clean' || kind === 'greet' ? kind : '';
+            const service = kind === 'clean' || kind === 'greet' ? kind : calling ? 'greet' : '';
             meet(a, emp.role === 'chef' ? 'chef' : 'waiter', { emp }); a.plate = plateOf(st.seats[task?.seat]);
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
               labels.push(() => { c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText('🙋', wp.x, wp.y - 122); });
             }
-            if (reached && service === 'greet') {
+            if (reached && kind === 'greet') {
               const wp = px(a.x, a.y);
               labels.push(() => {
                 c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
@@ -1567,6 +1592,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               });
             }
           }
+        }
+        if (doorAt.size) {      // one sign for all who call guests in, over the first
+          const out = [...doorAt].sort((a, b) => tasks[a].place - tasks[b].place), a = staffActors.get(out[0]), p = px(a.x, a.y);
+          labels.push(() => drawLure(p.x, p.y - 150, global.RIFT_DATA.DOOR.work(out.map(u => tasks[u].skill)).lure));
         }
         if (st.shout) {
           const a = st.shout.who === 'boss' ? chef : staffActors.get(st.shout.who);
@@ -1580,10 +1609,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         // Where everyone stands, so the game gives each task to the nearest free worker.
         const pos = outside(chef) ? {} : { boss: { x: chef.x - .5, y: chef.y - .5 } };
-        for (const [uid, a] of staffActors) if (!outside(a)) pos[uid] = { x: a.x - .5, y: a.y - .5 };
+        for (const [uid, a] of staffActors) if (!outside(a) || tasks[uid]?.kind === 'door') pos[uid] = { x: a.x - .5, y: a.y - .5 };
         const guests = {};
         for (const [uid, a] of floorActors) guests[uid] = { x: a.x - .5, y: a.y - .5 };
-        on.staffFrame?.({ cook: cookAt, clean: cleanAt, pos, guests });
+        on.staffFrame?.({ cook: cookAt, clean: cleanAt, door: doorAt, pos, guests });
 
         // A visiting trader walks in, waits just inside the door with a bubble, and walks out again.
         if (st.trader && traderActor?.uid !== st.trader.uid) {
@@ -1653,7 +1682,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const qp = px(qa.x, qa.y);
           meet(qa, 'queue');
           objects.push({ z: qa.x + qa.y, draw: () => person(qa, !qStill, false, false, false, qStill) });
-          labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax));
+          labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax, doorAt.size && q.patienceLeft < q.patienceMax));
         });
 
         // A guest from the street: someone of the passing crowd turns to the door, else a new face comes along the pavement.

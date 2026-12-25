@@ -23,9 +23,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const chefs = onDuty('chef'), waiters = onDuty('waiter');
     const cooks = chefs.length ? chefs : [BOSS], hands = waiters.length ? waiters : [BOSS], solo = !chefs.length && !waiters.length;
     const s = { seats: tables.map(() => null), guests: [], queue: [], dirty: [], checkout: [], receipts: [], popups: [] };
+    // Waiters without work, by the seconds they have had none (D.DOOR). The card tells no levels: about half the chef's.
+    let idle = {}, atDoor = { lure: 0, calm: 0 };
+    const skill = Math.ceil(level / 2), doorCrew = () => Object.keys(idle).filter(w => idle[w] >= D.DOOR.rest);
     let cleaners = {}, wiped = {}, nextUid = 1, lastTicket = 0, warm = true;
     // What the live view last reported.
-    let frameAt = -Infinity, bossStove = null, bossReady = false, bossCleans = -1, at = { cook: new Set(), clean: new Set() }, pos = {}, guestPos = {};
+    let frameAt = -Infinity, bossStove = null, bossReady = false, bossCleans = -1, at = { cook: new Set(), clean: new Set(), door: new Set() }, pos = {}, guestPos = {};
 
     const say = text => { if (!warm) tell(text); };
     const pop = (seatIdx, text, color) => { if (!warm) s.popups.push({ seatIdx, text, color, born: Date.now() }); };
@@ -80,6 +83,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         s.seats.forEach((x, i) => { if (x?.phase === 'thinking' && !x.greeted && !x.greeter) give(tables[i], w => { x.greeter = w; }); });
         if (!vacant().length) for (const g of s.guests) if (g.phase === 'waiting' && !g.me) give(guestPos[g.uid], w => { g.phase = 'escort'; g.escort = w; g.elapsed = 0; });
       }
+      idle = Object.fromEntries((isOpen ? waiters : []).filter(w => !busy.has(w)).sort((a, b) => (idle[b] || 0) - (idle[a] || 0)).slice(0, D.DOOR.max).map(w => [w, idle[w] || 0]));
       // One cook per stove. A dish that moves on to another kind of stove looks for a free one.
       const taken = new Set(), working = new Set();
       const reserve = (x, w) => {
@@ -105,6 +109,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       });
       for (const [i, w] of Object.entries(cleaners)) set(w, { kind: 'clean', table: Number(i) });
       for (const g of s.guests) if (g.phase === 'escort') set(g.escort, { kind: 'escort', guest: g.uid });
+      doorCrew().forEach((w, place) => { t[w] ||= { kind: 'door', place, skill }; });
       return t;
     }
 
@@ -161,6 +166,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function step() {
       const live = !warm && Date.now() - frameAt < 1500;
       assign();
+      for (const w of Object.keys(idle)) idle[w]++;
+      atDoor = D.DOOR.work(doorCrew().filter(w => live ? at.door?.has(w) : idle[w] >= D.DOOR.rest + D.DOOR.walk).map(() => skill));
       s.seats.forEach((x, i) => {
         if (!x) return;
         if (x.phase === 'cooking' || x.phase === 'delivering') {
@@ -199,7 +206,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!warm) s.receipts = [...s.receipts.filter(r => r.until > Date.now()), { ...payer, payText: _t`+${payer.pay} 金币`, payColor: '#72cf82', until: Date.now() + 1450 }];
         say(_t`${payer.custName} 结账「${payer.dishName}」+${payer.pay} 金币`);
       }
-      s.queue = s.queue.filter(q => !tire(q, q.patienceSec));
+      s.queue = s.queue.filter(q => !D.DOOR.wait(q, atDoor.calm));
       for (const g of [...s.guests]) {
         if (!s.guests.includes(g)) continue;
         if (g.waited && g.phase !== 'escort' && tire(g, g.patienceSec)) { s.guests.splice(s.guests.indexOf(g), 1); continue; }
@@ -215,7 +222,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       while (s.queue[0]?.held && vacant().length > s.guests.filter(g => g.held).length) admit(s.queue.shift());
       const free = () => vacant().length - s.guests.filter(g => g.phase !== 'escort').length;
       while (s.queue.length && free() > 0) admit(s.queue.shift());
-      if (Math.random() >= F.perHour(rep) / 3600) return;
+      if (Math.random() >= F.perHour(rep) * (1 + atDoor.lure) / 3600) return;
       if (free() > 0 || vacant().length && Math.random() < F.rival) admit(newGuest()); else if (s.queue.length < F.queueMax(rep, tables.length)) s.queue.push(newGuest());
     }
 

@@ -18,7 +18,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, touch: touchTable, admit: admitGuest, fresh: newGuest, see: staffFrame, frame: kitchenFrame, defaults: defaultState, fameForNew, fameForRecipe };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, touch: touchTable, admit: admitGuest, fresh: newGuest, see: staffFrame, frame: kitchenFrame, defaults: defaultState, fameForNew, fameForRecipe, guestsPerHour };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -201,6 +201,24 @@ const events = word => state.events.filter(e => e.includes(word)).length;
     assert.equal(state.seats[0].dishName, 'd'); return state.vault.rotten_beef;
   };
   assert.equal(left(6, .11), 99); assert.equal(left(6, .13), 98); assert.equal(left(1, .03), 98); assert.equal(left(1, .01), 99);
+}
+{ // A waiter with nothing to do goes to the door: the queue gets patience back, more guests come, and any work ends it at once.
+  const crew = n => Array.from({ length: n }, (_, i) => worker('w' + i, 'waiter')), kinds = () => Object.values(tasks()).map(t => t.kind).join();
+  const door = n => { setup({ tables: 1, staff: crew(n) }); state.seats[0] = { ...eating(1), eatDuration: 1e6 }; tick(); state.queue = [{ ...fresh(), patienceLeft: 25, unhappy: true, slips: ['seat'] }]; };
+  door(1); const [q] = state.queue, step = 100 / q.patienceSec, calm = c.game.guestsPerHour();
+  tick(); assert(q.patienceLeft < 25, 'still on the way: patience runs');
+  for (let i = 0; i < D.DOOR.rest + D.DOOR.walk; i++) tick();
+  assert.equal(kinds(), 'door'); let before = q.patienceLeft; tick(); assert(Math.abs(q.patienceLeft - before - step * D.DOOR.calm) < 1e-9, 'patience comes back');
+  assert(Math.abs(c.game.guestsPerHour() / calm - 1 - D.DOOR.lure(3)) < 1e-9, 'and more guests come');
+  assert.equal(q.unhappy, true); while (q.patienceLeft < 50) tick(); assert.equal(q.unhappy, false); assert.equal(q.slips.length, 0, 'the long wait is forgotten');
+  for (let i = 0; i < 300; i++) tick(); assert.equal(q.patienceLeft, 100, 'never more than full');
+  state.seats[1] = null; state.dirtyTables = [0]; state.seats[0] = null; plan(); assert.equal(kinds(), 'clean', 'work comes first');
+  before = q.patienceLeft; state.queue = [q]; tick(); assert(q.patienceLeft < before || !state.queue.length, 'nobody at the door any more'); assert.equal(c.game.guestsPerHour(), calm);
+  // Two at most, the second for half; a boss alone never; a closed diner nobody.
+  door(4); for (let i = 0; i < 9; i++) tick(); assert.equal(kinds(), 'door,door'); assert(Math.abs(c.game.guestsPerHour() / calm - 1 - D.DOOR.lure(3) * 1.5) < 1e-9);
+  door(0); for (let i = 0; i < 9; i++) tick(); assert.equal(kinds(), ''); assert.equal(c.game.guestsPerHour(), calm);
+  door(1); state.menu[1].active = false; for (let i = 0; i < 9; i++) tick(); assert.equal(kinds(), '', 'closed'); assert.equal(c.game.guestsPerHour(), calm);
+  assert.deepEqual([1, 5].map(D.DOOR.lure), [.06, .14]);
 }
 { // Last, because the live view then counts as open for a moment: a guest who finds the diner full while still outside is not waiting inside yet.
   const drain = prepare => { setup({ tables: 1 }); state.seats[0] = cooking(); prepare(); tick(); return Math.round((100 - state.seats[0].patienceLeft) * 100) / 100; };
