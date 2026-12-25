@@ -1,4 +1,6 @@
 const CACHE_NAME = 'rift-bistro-v13.64';
+// Music has its own store: it is fetched when first played and outlives a new game version. A changed tune needs a new name here.
+const MUSIC_CACHE = 'rift-music-v1';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -114,7 +116,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== MUSIC_CACHE).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -125,6 +127,16 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   if (url.searchParams.has('newest')) return;   // the game asks which version is online (app.js): never answered from the cache
+  if (url.pathname.includes('/music/')) {
+    event.respondWith(caches.open(MUSIC_CACHE).then(async cache => {
+      const kept = await cache.match(event.request);
+      if (kept) return kept;
+      const res = await fetch(event.request);
+      if (res.status === 200) event.waitUntil(cache.put(event.request, res.clone()).catch(() => {}));
+      return res;
+    }));
+    return;
+  }
   const req = event.request.mode === 'navigate'
     ? new Request(event.request, { cache: 'no-store' })
     : event.request;
