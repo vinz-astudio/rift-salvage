@@ -5950,13 +5950,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const hadOnce = (tab, e) => !!(e.have || state.had?.[tab + ':' + e.id]);
   const collected = (tab, e) => ['food', 'build'].includes(tab) ? e.known : hadOnce(tab, e);
+  const inBook = (tab, e) => tab !== 'recipe' || D.UR_RECIPES.some(r => r.id === e.id);
   // The whole codex without the player's own dishes, which have no end. Counted again after 5 seconds at the earliest.
   let bookSeen = null;
   function codexBook(fresh = false) {
     if (!fresh && bookSeen && bookSeen.of === state && Math.abs(Date.now() - bookSeen.at) < 5000) return bookSeen;
     let got = 0, total = 0;
     for (const [tab, , list] of Object.values(CODEX).flat()) for (const e of list()) {
-      if (tab === 'recipe' && !D.UR_RECIPES.some(r => r.id === e.id)) continue;
+      if (!inBook(tab, e)) continue;
       total++; got += collected(tab, e);
     }
     return bookSeen = { got, total, of: state, at: Date.now() };
@@ -5998,8 +5999,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const body = $('codexBody'), v = codexView, all = codexList(), q = v.q.trim().toLowerCase();
     codexDrawn = codexStock();
     pageTop($('codexScroll'), [v.tab, v.cat, v.tier, v.sort, v.show, v.q].join());
-    const got = all.filter(e => collected(v.tab, e)).length, stock = all.reduce((n, e) => n + e.have, 0);
-    $('codexCount').textContent = `${codexTab()[1]} ${got}/${all.length}` + (counted() ? _t` · 共 ${stock} 件` : '');
+    // How much of this page is collected. The player's own dishes have no end, so they are left out, as in codexBook.
+    const goal = all.filter(e => inBook(v.tab, e)), got = goal.filter(e => collected(v.tab, e)).length, stock = all.reduce((n, e) => n + e.have, 0);
+    const pct = got ? Math.max(1, Math.floor(got * 100 / goal.length)) : 0, fill = $('codexFill');   // 100 only when nothing is missing
+    $('codexCount').textContent = `${codexTab()[1]} ${got}/${goal.length}`; $('codexPct').textContent = pct + '%';
+    $('codexStock').textContent = counted() ? _t`共 ${stock} 件` : '';
+    fill.style.setProperty?.('--p', pct); fill.parentElement?.classList.toggle('full', pct === 100);
     // What is there comes first, then what is known, then the unknown.
     const rank = e => e.have ? 0 : e.known ? 1 : 2;
     const by = { tier: (a, b) => (b.tier ?? 0) - (a.tier ?? 0), count: (a, b) => b.have - a.have, name: () => 0 }[v.sort];

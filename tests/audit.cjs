@@ -82,7 +82,7 @@ function boot(save) {
 { const { g, s, get } = boot(); g.renderCodex(); const kinds = new Set([...s.layout.map(n => n.id), ...Object.keys(s.furnitureInv)]).size;
   g.openCodex('btnCodexTool', 'furn'); assert(get('codexCount').textContent.startsWith(`家具 ${kinds}/${g.D.FURNITURE.length}`));
   // Creatures count once met, and an older save knows them from its fight records.
-  const seen = () => { g.openCodex('btnCodexMore', 'beast'); return get('codexCount').textContent; }; g.state.met = []; g.state.bestTimes = {}; assert.equal(seen(), '生物 0/14');
+  const seen = () => { g.openCodex('btnCodexMore', 'beast'); return get('codexCount').textContent; }; g.state.met = []; g.state.bestTimes = {}; assert.equal(seen(), '生物 0/14'); assert.equal(get('codexPct').textContent, '0%');
   g.state.bestTimes = { boss_1: 95 }; assert.equal(seen(), '生物 1/14'); g.state.met.push('foes0'); assert.equal(seen(), '生物 2/14');
   assert.equal(g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'place_furniture').target, 1); }
 console.log('Audit passed: UR recipes, cruise return, away wages, ruin escape, gear limit, codex count');
