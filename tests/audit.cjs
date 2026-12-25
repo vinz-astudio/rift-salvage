@@ -36,6 +36,9 @@ function boot(save) {
   const file = x.saved(), at = file.energyAt, y = boot(file); assert.equal(y.s.energy, 0); for (const want of [8, 16, 18]) { y.jump(6 * 3600); assert.equal(y.s.energy, want, 'six hours bring 8, and 18 is all there is room for'); }
   const later = (gone, energy) => { const z = boot({ ...file, energyAt: at + 1.5 - gone / 2, energy }); z.jump(2); return z.s.energy; };
   assert.equal(later(0, 5), 5, 'filled by the clock, not by loading'); assert.equal(later(1, 3), 11); assert.equal(later(2, 1), 17); assert.equal(later(9, 0), 18, 'also after days away');
+  // Rewards may stand above 18: a teleport takes 2 off what is shown, the refill neither adds to it nor cuts it.
+  assert.equal(later(1, 27), 27); assert.equal(later(3, 17), 18); { const z = boot({ ...file, energy: 27 }); assert.equal(z.s.energy, 27); z.g.addLoot('rotten_beef', 1); z.click('btnTeleBox'); assert.equal(z.s.energy, 25); assert.equal(z.get('energyTop').textContent, '25/18'); }
+  { const z = boot({ ...file, energy: 18, guide: { ...file.guide, bank: 9 } }); assert.equal(z.s.energy, 27); assert(!('bank' in z.s.guide)); assert.equal(boot(z.saved()).s.energy, 27, 'only once'); }
   const { energyAt, ...old } = file, can = count => boot({ ...old, energy: 3, teleEnergy: 0, regenLeft: 9, boxes: [[{ uid: 1, id: 'sup:energy', count, x: 0, y: 0, shape: [[0, 0]] }]] }).s, o = can(1);
   assert.equal(o.energy, 17, 'an older save starts with 12 and its cans are used'); assert(!('teleEnergy' in o)); assert.equal(o.boxes[0].length, 0); assert.equal(can(3).energy, 18);
   assert(boot({ ...file, energyAt: at + 99 }).s.energyAt < at + 9, 'a clock that was set back'); }

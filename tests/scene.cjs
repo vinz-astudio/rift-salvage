@@ -39,7 +39,7 @@ function boot(save, pixelCanvas) {
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, where: () => staffPos, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; liftSheet(true); renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -116,6 +116,7 @@ if (require.main === module) (async () => {
       Object.assign(e.state, { farmLv: 1, exploreLv: 1, bestTimes: {}, discoveredItems: [] }); e.upgrades(); e.get('btnExpand').onclick(); assert.equal(e.state.floor, i - 1);
       e.state.farmLv = 5; e.state.discoveredItems = Object.keys(e.D.ITEMS);
     }
+    if (e.D.FLOORS[i].parts) { for (const id in e.D.FLOORS[i].parts) e.state.vault[id] = 0; e.upgrades(); e.get('btnExpand').onclick(); assert.equal(e.state.floor, i - 1, 'nor without the building materials'); for (const [id, n] of Object.entries(e.D.FLOORS[i].parts)) e.state.vault[id] = n; }
     e.upgrades(); e.get('btnExpand').onclick();
     assert.equal(e.state.gold, was - cost); assert.equal(e.state.floor, i); assert.equal(JSON.stringify(e.state.layout), kept);
     e.run(25, doorOnlyAt(e, cols, rows));
@@ -123,6 +124,14 @@ if (require.main === module) (async () => {
     assert.equal(e.S.tileAt(e.S.px(cols + .5, 1).x, e.S.px(cols + .5, 1).y), null);
   }
   e.upgrades(); assert(e.get('restUpgPane').innerHTML.includes('已满级'));
+  // Whoever is on duty looks in the diner as on their card. Look 0 (the young cook in white) was drawn as look 5 until v13.64.
+  { const keep = { floor: e.state.floor, staff: e.state.staff }; e.state.floor = 5;
+    for (const look of [...e.D.CHEF_LOOKS, ...e.D.WAITER_LOOKS]) {
+      e.state.staff = [{ uid: 900 + look, role: e.D.CHEF_LOOKS.includes(look) ? 'chef' : 'waiter', onDuty: true, spriteId: look, name: 'x', skill: 3, stamina: 90, staminaMax: 90, wage: 1 }];
+      const seen = new Set(); e.run(6, () => e.calls.forEach(([file, sx, sy, w]) => { if (/people/.test(file) && w <= 200) seen.add(Math.floor(sx / 200) + 8 * Math.floor(sy / 400)); if (/act/.test(file) && sx === 0) seen.add(0); }));
+      assert(seen.has(look), 'look ' + look + ' is in the diner, seen: ' + [...seen]);
+    }
+    Object.assign(e.state, keep); }
   // Doors on either side, off the middle of a tile, wide and narrow: guests, staff and a trader all step through the opening.
   const { doorSide, door, style } = e.state.front;
   e.state.floor = 5; e.state.staff = [{ uid: 501, role: 'chef', onDuty: true, spriteId: 6, name: 'c', skill: 3, stamina: 90, staminaMax: 90, wage: 1 }, { uid: 502, role: 'waiter', onDuty: true, spriteId: 10, name: 'w', skill: 3, stamina: 90, staminaMax: 90, wage: 1 }];
@@ -207,13 +216,13 @@ if (require.main === module) (async () => {
   tapTile(1, 0); assert.equal(r.hand().from, oven); tapTile(1, 0); assert.equal(r.hand(), null, 'a second tap closes the keys'); tapTile(1, 0); press('draftStore');
   assert.equal(r.state.layout.length, count - 1); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
   // A card of the catalogue puts the piece on the tray, not in the diner. From there it is dragged in.
-  r.tab('stove'); const tray = r.get('buildTray'), sheet = r.get('buildPanel');
+  r.tab('stove'); const tray = r.get('buildTray'), sheet = r.get('buildPanel'), up = new Set(); sheet.classList = { contains: k => up.has(k), add: k => up.add(k), remove: k => up.delete(k), toggle: (k, v) => v ? up.add(k) : up.delete(k) };
   const cardOf = { closest: q => q.startsWith('.tray-card') ? tray.innerHTML.includes('tray-card ready') ? { dataset: { tray: 'f_barrel_stove' } } : null : null }, finger = e => ({ ...e, target: cardOf, pointerId: 1 });
   const pullTo = (x, y) => { tray.onpointerdown(finger({ clientX: 60, clientY: 700 })); const cards = tray.innerHTML; tray.onpointermove(finger({ clientX: 60, clientY: 680 })); assert.equal(tray.innerHTML, cards, 'the held card must stay in the page'); tray.onpointermove(finger(spot(x, y, -34))); r.frames(1); tray.onpointerup(finger(spot(x, y, -34))); r.frames(1); };
-  r.pick('f_barrel_stove'); assert.equal(r.state.layout.length, count - 1, 'picked, not placed'); assert(tray.innerHTML.includes('tray-card ready') && !tray.hidden);
+  r.pick('f_barrel_stove'); assert.equal(r.state.layout.length, count - 1, 'picked, not placed'); assert(sheet.classList.contains('up') && tray.innerHTML.includes('id="buildGet"') && tray.innerHTML.includes('id="buildPlace"') && !tray.innerHTML.includes('tray-card ready'), 'the list is up, with a card to make or place it'); press('buildPlace'); assert(!sheet.classList.contains('up'), 'placing lowers both'); assert(tray.innerHTML.includes('tray-card ready') && !tray.hidden);
   tray.onpointerdown(finger({ clientX: 60, clientY: 700 })); tray.onpointerup(finger({ clientX: 61, clientY: 700 })); assert.equal(r.state.layout.length, count - 1, 'a tap on the card places nothing');
   pullTo(3, 2); assert.equal(r.state.layout.length, count); assert.equal([r.state.layout.at(-1).x, r.state.layout.at(-1).y].join(), '3,2'); assert.equal(r.state.furnitureInv.f_barrel_stove, 0);
-  assert(tray.innerHTML.includes('id="buildGet"'), 'none left: the card offers to make one'); press('draftStore'); r.pick('f_barrel_stove');
+  assert(tray.innerHTML.includes('id="buildGet"'), 'none left: the card offers to make one'); press('draftStore'); r.pick('f_barrel_stove'); press('buildPlace');
   pullTo(2, 1); assert.equal(r.state.layout.length, count - 1, 'dropped on furniture it goes back to the card'); assert.equal(r.state.furnitureInv.f_barrel_stove, 1); assert(tray.innerHTML.includes('tray-card ready'));
   r.state.gold = 0; assert(!r.craft(r.D.FURNITURE[0])); r.state.gold = 1e5; Object.keys(r.D.FURNITURE[0].craftCost).forEach(k => { r.state.vault[k] = 9; });
   const had = r.state.furnitureInv.f_scrap_table; assert(r.craft(r.D.FURNITURE[0])); assert.equal(r.state.furnitureInv.f_scrap_table, had + 1);
@@ -358,6 +367,13 @@ if (require.main === module) (async () => {
   assert.equal(kitchen.plan(['steam'])[0].id,'f_reactor_oven');
   assert.equal(kitchen.plan(['grind'])[0].id,undefined);
   console.log('Three stations, arrival timing, handoff and idle return passed');
+  // The cook works in front of the stove, whichever way it faces, also when another side is nearer. A covered front: the nearest free side.
+  for (const [rot, x, y] of [[0, 3, 2], [1, 2, 3], [2, 1, 2], [3, 2, 1]]) for (const shut of [false, true]) {
+    const k = boot({ layout: [{ uid: 1, id: 'f_grill', x: 2, y: 2, rot }, { uid: 2, id: 'f_scrap_table', x: 5, y: 3, rot: 0 }, ...(shut ? [{ uid: 3, id: 'f_scrap_table', x, y, rot: 0 }] : [])], floor: 3 });
+    await k.open(); k.frames(120); const at = k.where().boss, p = [Math.round(at.x), Math.round(at.y)];
+    assert.equal(p + '' === x + ',' + y, !shut, `stove facing ${rot}${shut ? ', covered' : ''}: ${p}`); assert.equal(Math.abs(p[0] - 2) + Math.abs(p[1] - 2), 1, 'beside the stove');
+  }
+  console.log('Cooks stand in front of the stove');
   { // Two guests walk to the only table. The first to arrive on screen sits, the other waits on the spot, and a free waiter leads them out to the head of the queue.
     const d = boot({ layout: [['f_counter', 5, 0], ['f_barrel_stove', 0, 0], ['f_scrap_table', 1, 2]].map(([id, x, y], uid) => ({ uid, id, x, y })), floor: 3 });
     stock(d.state); d.D.FOOTFALL.perHour = () => 1e-9; await d.open(); d.run(3);

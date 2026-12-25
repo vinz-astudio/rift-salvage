@@ -112,7 +112,7 @@ const PARTS = {
     }
     await tap('#btnModeRest');
     for (const ch of [0, 1, 2, 3]) { await js(ch => { RIFT_GAME.state.guide.at = [4, 2, 1, 0]; RIFT_GUIDE._test.openChapter(ch); }, ch); await look('guide-chapter-' + ch); await close(); }
-    for (const at of [[1, 0, 0, 0], [4, 3, 1, 0]]) { await js(at => { const g = RIFT_GAME.state.guide; g.at = at; g.seen = at.slice(); g.bank = 12; RIFT_GUIDE.openList(); }, at); await scan('guide-list-' + at[0], '#guideBody'); await close(); }
+    for (const at of [[1, 0, 0, 0], [4, 3, 1, 0]]) { await js(at => { const g = RIFT_GAME.state.guide; g.at = at; g.seen = at.slice(); RIFT_GUIDE.openList(); }, at); await scan('guide-list-' + at[0], '#guideBody'); await close(); }
     await tap('#btnDaily'); await look('daily-quest'); await tap('#closeDrawer');
     await js(() => RIFT_GUIDE._test.openLast()); await scan('guide-last', '#guideBody'); await tap('#guideGo');
   },

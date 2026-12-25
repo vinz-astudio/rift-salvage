@@ -356,28 +356,18 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
     now = start;
     Object.assign(state, { gold: 1000, events: [], staff: [{ role: 'chef', uid: 'x', id: 'x', name: 'x', loyalty: 100, mood: 100, skill: 1 }], shut: false, autoClose: false,
       layout: [{ id: 'f_scrap_table', x: 1, y: 1 }], vault: { cracked_bowl: 2 }, queue: [], guests: [], seats: Array(8).fill(null), autoGatherSec: 0,
-      dishes: [d1, d2], menu: { 1: { active: true, price: 5 }, 2: { active: true, price: 5 } },
-      market: { hourIdx: 1000, offers: offers(), autoBudget: 200, autoSpent: 0, autoDue: true, autoFrom: 0, lastAutoLog: '' } }, over);
+      dishes: [d1, d2], menu: { 1: { active: true, price: 60 }, 2: { active: true, price: 60 } },
+      market: { hourIdx: 1000, offers: offers(), batch: -1, lastAutoLog: '' } }, over);
   };
   D.FOOTFALL.perHour = () => 1e-9;
   const got = id => state.vault[id] || 0;
-  setup(); tick();
-  assert.equal(got('rotten_beef'), 5); assert.equal(got('rad_fish'), 9); assert.equal(got('scrap_wire'), 0);
-  assert.equal(state.gold, 860); assert.equal(state.market.autoSpent, 140); assert.equal(state.market.autoBudget, 60);
-  tick(); assert.equal(state.gold, 860, 'bought again with full stock');
-  state.vault.rotten_beef = 0; tick();
-  assert.equal(got('rotten_beef'), 3, 'tops up in the same hour when a dish runs out');
+  setup(); tick(); assert(got('rotten_beef') > 0 && got('rad_fish') > 0 && got('scrap_wire') === 0, 'only what the menu needs');
+  { const gold = state.gold; tick(); assert.equal(state.gold, gold, 'one delivery at a time'); }
   setup({ menu: { 1: { active: true, price: 5, auto: false }, 2: { active: false, price: 5 } } }); tick();
   assert.equal(state.gold, 1000, 'an unticked dish and one that is not on sale buy nothing');
-  setup({ staff: [] }); tick(); assert.equal(state.gold, 1000, 'needs a chef');
-  setup(); state.market.autoBudget = 35; tick(); for (let i = 0; i < 9; i++) tick();
-  assert.equal(state.gold, 970, 'never above the budget of the hour');
-  setup(); now += HOUR; tick();
-  assert(state.gold >= 800 && state.market.autoBudget + state.market.autoSpent === 200, 'a fifth of the gold each hour');
+  setup({ staff: [] }); tick(); assert.equal(state.gold, 1000, 'no delivery without a chef');
   // Restocked before the diner decides to close.
   setup({ autoClose: true }); tick(); assert(!state.shut && !state.events.some(e => e.includes('停业')));
-  // The market page may refresh the goods first; the chef still shops.
-  setup(); now += HOUR; c.game.renderMaterialMarket(); assert.equal(state.gold, 1000); assert(state.market.autoDue); tick(); assert.equal(state.market.autoDue, false);
   // Buttons show the price, then charge exactly that. They are not bound by the hourly limit.
   let page = ''; Object.defineProperty(get('restMarketPane'), 'innerHTML', { get: () => page, set: v => { page = v; } });
   // The quoted batch is limited by both stock and cash. Extra gold cannot increase it after display.
@@ -405,11 +395,10 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   const oldSave = autoBuy => ({ dishes: [d1, d2], staff: [{ role: 'chef' }], events: ['x'], menu: { 1: { active: true, price: 5 }, 2: { active: true, price: 5 } }, market: { hourIdx: 990, offers: offers(), autoBuy, lastAutoLog: '' } });
   now = start;
   let s = normalizeExplore(oldSave({ enabled: false, recipeIds: [] }));
-  assert.equal(s.market.autoFrom, 1001); assert(s.events[0].includes('下个整点')); assert.equal(s.market.autoBuy, undefined); assert.notEqual(s.menu[1].auto, false);
-  setup({ market: s.market }); tick(); assert.equal(state.gold, 1000, 'nothing is spent in the first hour'); assert.equal(state.market.hourIdx, 1000);
-  now += HOUR; tick(); assert.equal(state.market.autoBudget + state.market.autoSpent, 200);
+  assert.equal(s.market.chefOrder, false); assert(s.events[0].includes('自动进货')); assert.equal(s.market.autoBuy, undefined); assert.notEqual(s.menu[1].auto, false);
+  setup({ market: s.market }); tick(); now += HOUR; tick(); assert.equal(state.gold, 1000, 'off stays off');
   s = normalizeExplore(oldSave({ enabled: true, recipeIds: ['1'] }));
-  assert.notEqual(s.menu[1].auto, false); assert.equal(s.menu[2].auto, false); assert(!s.market.autoFrom); assert.equal(s.events.length, 1);
+  assert.notEqual(s.menu[1].auto, false); assert.equal(s.menu[2].auto, false); assert.notEqual(s.market.chefOrder, false); assert.equal(s.events.length, 1);
   // The tick in the menu.
   setup(); const box = { dataset: { autoDish: '1' } };
   get('restMenuPane').querySelectorAll = sel => sel === '[data-auto-dish]' ? [box] : [];
@@ -465,3 +454,22 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   assert.equal(list.rows.length,50);
   console.log('Long menu selection, search and filtering passed');
 }
+
+// Renaming: only the player's own dishes; an empty or unchanged name does nothing; orders already taken follow.
+(async () => {
+  const keys = {}, urDef = D.UR_RECIPES[0], ask = c.window.RIFT_ASK, was = ask.text, told = [];
+  get('restMenuPane').querySelectorAll = sel => (keys[sel] = [{ dataset: {} }]);
+  get('restMenuPane').parentElement = null;
+  const own = { ...dish, id: 1, name: 'old' };
+  Object.assign(state, { dishes: [own, { ...dish, id: 3, learnedFrom: 'x' }, { ...urDef, isUR: true }], menu: { 1: { active: true, price: 5 } } });
+  const to = async (id, name) => { ask.text = async () => name; renderRestaurantMenu(); const b = keys['[data-rename-dish]'][0]; b.dataset.renameDish = id; b.onclick(); await new Promise(r => setImmediate(r)); };
+  renderRestaurantMenu(); assert.equal(html.split('data-rename-dish=').length, 2, 'one key: the own dish');
+  const social = c.window.RIFT_SOCIAL; c.window.RIFT_SOCIAL = { ...social, renamed: d => told.push(d.name), lostForGood: () => false };
+  state.seats[0] = { dishId: 1, dishName: 'old', price: 5 };
+  for (const no of [null, '  ', '<>', 'old']) { await to('1', no); assert.equal(own.name, 'old'); }
+  await to('3', 'x'); await to(String(urDef.id), 'x'); assert.equal(told.length, 0);
+  await to('1', ' <b>新"名 '); assert.equal(own.name, 'b新名'); assert.equal(state.seats[0].dishName, 'b新名'); assert.deepEqual(told, ['old']); assert(html.includes('b新名'));
+  await to('1', 'x'.repeat(40)); assert.equal(own.name.length, 24);
+  ask.text = was; c.window.RIFT_SOCIAL = social; state.seats[0] = null;
+  console.log('Renaming dishes passed');
+})().catch(e => { console.error(e); process.exit(1); });

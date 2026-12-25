@@ -295,7 +295,13 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   a.presets.pop(); T.toggleLock('pot_vest');
   assert.equal(T.salvageGear([['eq_a', 1]]), null, 'a locked piece stays'); assert.equal(T.salvageGear([['pot_vest', 2]]), null);
   assert.deepEqual(J(A.normalize({ ...J(a), locked: ['eq_a', 'eq_a', 'gone', 7, 'pot_vest'] }).locked), ['eq_a', 'pot_vest']);
-  y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); let lk = y.get('tabTrip').innerHTML;
+  const openStore = (pick = '', view = {}) => { y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); T.storePick = pick; Object.assign(T.storeView, view); y.g.adventure.renderEquip(y.get('tabTrip'), 'store', true); return y.get('tabTrip').innerHTML; };
+  { const plain = openStore(), order = h => [...h.matchAll(/data-own="(\w+)"/g)].map(m => m[1]);      // nothing is described until it is tapped; the lists can be narrowed and ordered
+    assert(!plain.includes('store-detail') && plain.includes('store-hint') && order(plain).length > 2);
+    assert(order(openStore('', { slot: 'body' })).every(id => (T.spareGear(), id === 'pot_vest'))); assert(!openStore('', { tier: '1' }).includes('data-new="plate_coat"'));
+    assert.deepEqual(order(openStore('', { show: 'locked' })).sort(), order(plain).filter(id => T.isLocked(id)).sort()); assert(!/data-new=/.test(openStore('', { show: 'locked' })) && openStore('', { show: 'locked' }).includes('没有符合筛选'));
+    const dmg = order(openStore('', { sort: 'dmg' })).map(id => (a.equipBag.find(x => x.uid === id) || D.EQUIP_ITEMS[id]).dmg || 0); assert.deepEqual(dmg, [...dmg].sort((p, q) => q - p)); }
+  let lk = openStore('own:eq_a');
   assert(lk.includes('一键拆解 3 件') && lk.includes('tile-lock') && lk.includes('data-lock='), 'one key for all spare pieces, locks on tiles and after the name');
   T.gearPick = 'handR'; y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); lk = y.get('tabTrip').innerHTML; T.gearPick = 'head';
   assert(lk.includes('data-salvage="eq_b"') && /data-salvage="eq_a" disabled/.test(lk) && lk.includes('gear-lock on'), 'salvage in the list, but not for a locked piece');
@@ -303,7 +309,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   T.toggleLock('eq_a'); assert(!T.isLocked('eq_a')); a.equipBag = []; a.gearInv = {}; a.locked = [];
   sy.vault = { rust_plate: 2 };
   y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && !html.includes('data-buy') && html.includes('data-place="pet"') && !html.includes('data-craft'));
-  y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); html = y.get('tabTrip').innerHTML; assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
+  html = openStore('new:iron_shovel'); assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); html = y.get('tabTrip').innerHTML; assert(!html.includes('体力') && html.includes('首领记录') && html.includes('熔炉巨像'));
   assert.equal(y.get('tabTrip').innerHTML.includes('data-node'), false); ad.renderSkillTree(y.get('tabTrip'), 'tree'); html = y.get('tabTrip').innerHTML; assert(html.includes('data-node="torch"') && !html.includes('data-trigger')); ad.renderSkillTree(y.get('tabTrip'), 'slots'); assert(y.get('tabTrip').innerHTML.includes('data-trigger="0"')); }
 // A tap on the upper part of a tall thing means that thing; open ground stays open ground.

@@ -27,7 +27,7 @@
   const build = (tab, name, sel, text) => () => {
     if (!G.editMode) return toDiner() || ['#btnEditLayout', _t('点右下角的「布置」')];
     return tab && !has(`[data-build="${tab}"].active`) ? [`[data-build="${tab}"]`, _t`点「${name}」`] : !tab ? at(sel, text)
-      : has('#draftBar:not([hidden])') ? ['#draftPut', _t('拖到合适的位置，点「完成」放下')] : has('#buildTray .ready') ? ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
+      : has('#draftBar:not([hidden])') ? ['#draftPut', _t('拖到合适的位置，点「完成」放下')] : has('#buildTray .ready') ? ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')] : has('#buildPlace:not(:disabled)') ? ['#buildPlace', _t('点「摆放」')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
   };
   const farm = (key, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'farm' ? toScene('btnFarm', FARM) : at($('farmSheet').hidden ? key : '', text);
   const order = () => {
@@ -44,7 +44,7 @@
   // The street is only there for a player who signed in.
   const social = (sel, text) => toDiner() || ($('socialDock').hidden ? ['#btnAccount', _t('先登录 Google：点右上角的齿轮')] : at(sel, text));
   const stroll = text => () => G.visiting ? ['', text] : social('#btnStroll', _t('点左下角的「逛街」'));
-  const craft = () => gear('store', _t('装备仓库'), '[data-craft]:not(:disabled)', has('[data-craft]:not(:disabled)') ? _t('点「制作」') : _t('选一件材料够的装备。缺的杂物可以去巡航找，或订货'))();
+  const craft = () => gear('store', _t('装备仓库'), has('[data-craft]:not(:disabled)') ? '[data-craft]:not(:disabled)' : has('.store-tile[data-new]:not(.dim)') ? '.store-tile[data-new]:not(.dim)' : '[data-new]', has('[data-craft]:not(:disabled)') ? _t('点「制作」') : _t('选一件材料够的装备。缺的杂物可以去巡航找，或订货'))();
   const wear = () => { const way = Q.toGear(); return /data-(new|craft)/.test(way[0]) ? craft() : way; };
   // Two skills in the slots first, then a fight.
   const els = ids => new Set(ids.map(id => A.SKILLS[id]?.el).filter(Boolean)).size;
@@ -94,7 +94,8 @@
       ['pause', _t('暂停或恢复一道菜'), _t('缺食材或赚得少的菜，可以先停卖。'), () => n('menu_toggle'), 1, prices('[data-toggle-dish]', _t('点菜旁边的「贩卖中」'))]
     ], [
       ['three', _t('同时卖 3 道菜'), _t('菜单越丰富，客人越容易点到想吃的。'), onSale, 3, cook(_t('多做几道菜，出菜后会自动加进菜单'))],
-      ['close', _t('试一次「缺料自动停业」'), _t('打开后，没有菜可做时就不接客，不会扣名声。'), () => n('autoclose'), 1, prices('#btnAutoClose', _t('点「缺料自动停业」旁边的键'))]
+      ['close', _t('试一次「缺料自动停业」'), _t('打开后，没有菜可做时就不接客，不会扣名声。'), () => n('autoclose'), 1, prices('#btnAutoClose', _t('点「缺料自动停业」旁边的键'))],
+      ['rename', _t('给自己研发的菜改名'), _t('出菜以后也能改。收藏菜谱和在别家学来的菜不能改。'), () => n('rename_dish'), 1, prices('[data-rename-dish]', _t('选一道自己研发的菜，点菜名旁边的「改名」'))]
     ], [
       ['six', _t('同时卖 6 道菜'), _t('有厨师时，卖着的菜会自动买材料。'), onSale, 6, cook(_t('多做几道菜，出菜后会自动加进菜单'))],
       ['earn', _t('卖菜赚 3000 金币'), _t('菜的星级越高，卖价上限越高。'), () => n('earn_gold'), 3000, diner(_t('餐厅会自己营业，去忙别的也行'))]
@@ -113,6 +114,7 @@
       ['pot', _t('打造 1 样厨具'), _t('每样厨具都带来新手法。点「可打造」只看材料够的。'), pots, 1, tools('[data-make]:not(:disabled)', _t('材料够了就点「打造」，缺的可以在「食材市场」订'))],
       ['buy', _t('补 1 次食材'), _t('「食材市场」每小时换一批，也可以按菜谱一次买齐。'), () => n('recipe_buy'), 1, Q.toBuy]
     ], [
+      ['batch', _t('等厨师进一次货'), _t('有厨师时，每 10 分钟到一批货。中途快没料，厨师会喊出来，自己出门买。'), () => n('shop_batch'), 1, () => S().staff.some(x => x.role === 'chef') ? toPage('rest', 'btnKitchen', 'kitchen', 'market', _t('后厨管理'), _t('食材市场')) || ['', _t('这里写着下次进货的时间')] : Q.toHire()],
       ['order', _t('用一次「指定订货」'), _t('想要什么就订什么。订得越多越贵，每小时恢复原价。'), () => n('order_food'), 1, order],
       ['pots', _t('打造 3 样厨具'), _t('厨具也会解锁战斗技能。'), pots, 3, tools('[data-make]:not(:disabled)', _t('材料够了就点「打造」'))]
     ], [
@@ -122,7 +124,7 @@
       ['move', _t('移动一件家具'), _t('长按店里的家具就能拖动。'), () => n('move'), 1, build('', '', '', _t('长按一件家具，拖到别的格子'))],
       ['turn', _t('把一件家具转向'), _t('点一下家具，再点「转向」。'), () => n('turn'), 1, build('', '', '#draftBar:not([hidden]) #draftTurn', _t('点一件家具，再点「转向」'))]
     ], [
-      ['place', _t('添 1 件新家具'), _t('选一件家具，它会出现在一张单独的卡片上。按住那张卡片，拖进餐厅。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
+      ['place', _t('添 1 件新家具'), _t('选一件家具，在它的卡片上点「制作」，再点「摆放」。然后按住卡片，拖进餐厅。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
       ['style', _t('换一次墙面、地面或门面'), _t('「墙与地」和「门面」里有免费的颜色可以换。'), () => n('restyle'), 1, build('front', _t('门面'), '[data-fcolor]:not(.on)', _t('点一个颜色，换掉大门的漆'))]
     ], [
       ['tables', _t('店里摆 5 张餐桌'), _t('桌子越多，同时用餐的客人越多。要留走道。'), tables, 5, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('摆桌子，放不下时先扩建店面'))],
@@ -259,7 +261,7 @@
       for (const [id, k] of Object.entries(g.items || {})) sum.items[id] = (sum.items[id] || 0) + k;
     }
     paid();
-    const news = _t`领取了 ${list.length} 项奖励` + `<span class="lesson-sum"><b>${COIN}+${D.money(sum.gold)}</b>${giftLine(sum)}</span>` + (sum.energy ? Q.bankNote() : '');
+    const news = _t`领取了 ${list.length} 项奖励` + `<span class="lesson-sum"><b>${COIN}+${D.money(sum.gold)}</b>${giftLine(sum)}</span>`;
     if (topic) openTopic(topic.id, news); else openHub(news);
   }
   function claim(t) {
