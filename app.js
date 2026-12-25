@@ -5132,12 +5132,65 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState();
   }
 
+  // The boss looks at the crew as a manager: who is shown (job, shift) and in what order. The choice is kept in the save.
+  // Skill is compared against the job's top level, so a Lv.5 waiter ranks with a Lv.10 chef.
+  // Value: the market pay for that skill against what this worker is paid; above 1 is cheaper than the market.
+  const CREW_ROLES = [['', _t('全部职业')], ['chef', _t('厨师')], ['waiter', _t('服务员')]];
+  const CREW_SHIFTS = [['', _t('全部班次')], ['morning', _t('☀️ 早班')], ['evening', _t('🌙 晚班')], ['both', _t('两班')], ['none', _t('未排班')]];
+  const crewInShift = (e, k) => !k || (k === 'morning' ? !!e.shiftMorning : k === 'evening' ? !!e.shiftEvening : k === 'both' ? !!(e.shiftMorning && e.shiftEvening) : !e.shiftMorning && !e.shiftEvening);
+  const crewTop = e => e.role === 'chef' ? D.UPGRADES.chef.max : 5;
+  const CREW_SORTS = {
+    hire: { name: _t('聘用顺序'), up: _t('先聘 → 后聘'), down: _t('后聘 → 先聘'), dir: 1, of: (e, i) => i },
+    skill: { name: _t('能力'), of: e => (e.skill || 0) / crewTop(e) },
+    wage: { name: _t('薪水'), of: e => e.wage || 0 },
+    value: { name: _t('性价比'), of: e => e.wage > 0 && D.WAGE[e.role] ? D.staffWage(e.role, e.skill || 1) / e.wage : 0 },
+    loyalty: { name: _t('忠诚'), of: e => e.loyalty || 0 },
+    stamina: { name: _t('体力'), of: e => e.stamina || 0 }
+  };
+  function crewView() {
+    const v = state.crewView && typeof state.crewView === 'object' ? state.crewView : (state.crewView = {});
+    if (!CREW_ROLES.some(([k]) => k === v.role)) v.role = '';
+    if (!CREW_SHIFTS.some(([k]) => k === v.shift)) v.shift = '';
+    if (!CREW_SORTS[v.sort]) v.sort = 'hire';
+    if (v.dir !== 1 && v.dir !== -1) v.dir = CREW_SORTS[v.sort].dir || -1;
+    // A filter that now matches nobody (someone left or was fired) goes back to all.
+    if (!state.staff.some(e => !v.role || e.role === v.role)) v.role = '';
+    if (!state.staff.some(e => (!v.role || e.role === v.role) && crewInShift(e, v.shift))) v.shift = '';
+    return v;
+  }
+  // Who stands on each shift. A shift without a chef or a waiter makes the boss cook or serve.
+  function crewCover() {
+    return [['morning', _t('☀️ 早班')], ['evening', _t('🌙 晚班')]].map(([k, name]) => {
+      const on = state.staff.filter(e => crewInShift(e, k)), chefs = on.filter(e => e.role === 'chef').length, waiters = on.length - chefs;
+      const short = !chefs || !waiters;
+      return `<span class="crew-cover${short ? ' short' : ''}">${name}${_t`：厨师 ${chefs} · 服务员 ${waiters}`}${short ? _t('（缺人，老板顶上）') : ''}</span>`;
+    }).join('');
+  }
+  function crewBar(v, shown) {
+    const chip = (key, val, label, count) => `<button class="${v[key] === val ? 'on' : ''}" aria-pressed="${v[key] === val}" data-crew-${key}="${val}" ${count || v[key] === val ? '' : 'disabled'}>${label} ${count}</button>`;
+    const roleRow = CREW_ROLES.map(([k, n]) => chip('role', k, n, state.staff.filter(e => !k || e.role === k).length)).join('');
+    const shiftRow = CREW_SHIFTS.map(([k, n]) => chip('shift', k, n, state.staff.filter(e => (!v.role || e.role === v.role) && crewInShift(e, k)).length)).join('');
+    const s = CREW_SORTS[v.sort], order = v.dir === 1 ? (s.up || _t('低 → 高')) : (s.down || _t('高 → 低'));
+    const sortRow = Object.entries(CREW_SORTS).map(([k, o]) => `<button class="${v.sort === k ? 'on' : ''}" aria-pressed="${v.sort === k}" data-crew-sort="${k}">${o.name}${v.sort === k ? (v.dir === 1 ? ' ↑' : ' ↓') : ''}</button>`).join('');
+    const wages = shown.reduce((sum, e) => sum + (e.wage || 0), 0);
+    return `<div class="filter-bar crew-bar">
+      <div class="filter-row">${roleRow}</div>
+      <div class="filter-row">${shiftRow}</div>
+      <div class="filter-row crew-sort"><span>${_t('排序')}</span>${sortRow}</div>
+      <div class="filter-note">${_t`${s.name}：${order}（再点一次反转）`} · ${_t`显示 ${shown.length}/${state.staff.length} 人 · 日薪合计 ${COIN}${wages}/小时`}</div>
+    </div>`;
+  }
   function renderCrewPane() {
     const pane = $('restCrewPane');
     const info = getShiftInfo();
     const shiftLabel = info.shift === 'morning' ? _t`☀️ 早班 (00–29分 · 余 ${info.leftMin} 分)` : _t`🌙 晚班 (30–59分 · 余 ${info.leftMin} 分)`;
     const bossRole = hasFullStaff() ? _t('🧾 专职柜台收银（厨师+服务员均已当值）') : _t('🍳 兼任后厨/服务（结账需回柜台，客人结账有2倍耐心）');
-    const hiredHtml = state.staff.length ? state.staff.map((emp, idx) => {
+    const v = crewView(), sorter = CREW_SORTS[v.sort];
+    // idx stays the place in state.staff: the shift and fire keys act on that place, whatever the order on screen.
+    const rows = state.staff.map((emp, idx) => ({ emp, idx, key: sorter.of(emp, idx) }))
+      .filter(r => (!v.role || r.emp.role === v.role) && crewInShift(r.emp, v.shift))
+      .sort((a, b) => (a.key - b.key) * v.dir || a.idx - b.idx);
+    const hiredHtml = state.staff.length ? rows.map(({ emp, idx }) => {
       const restLeft = !emp.onDuty && emp.restStartMin !== null ? Math.max(0, (emp.restNeedMin || 20) - (info.totalMin - emp.restStartMin)) : 0;
       const statusTxt = emp.onDuty ? _t('🟢 当值中') : (restLeft > 0 ? _t`💤 休息恢复中 (余 ${restLeft} 分)` : _t('✨ 已休息满血'));
       const sp = emp.spriteId != null ? emp.spriteId : (emp.role === 'chef' ? 0 : 2);
@@ -5172,8 +5225,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div><b>⏱ ${shiftLabel}</b><div style="font-size:12px;color:var(--muted);margin-top:2px;">${bossRole}</div></div>
       </div>
       <div class="sub-head" style="margin-top:0;">已聘请员工 (${state.staff.length})</div>
-      ${hiredHtml}
+      ${(state.staff.length ? `<div class="crew-covers">${crewCover()}</div>` : '') + (state.staff.length > 1 ? crewBar(v, rows.map(r => r.emp)) : '') + hiredHtml}
     `;
+    pane.querySelectorAll('[data-crew-role],[data-crew-shift]').forEach(b => {
+      b.onclick = () => {
+        if ('crewRole' in b.dataset) v.role = b.dataset.crewRole; else v.shift = b.dataset.crewShift;
+        saveState(); renderCrewPane();
+      };
+    });
+    pane.querySelectorAll('[data-crew-sort]').forEach(b => {
+      b.onclick = () => {
+        const k = b.dataset.crewSort;
+        if (v.sort === k) v.dir = -v.dir; else { v.sort = k; v.dir = CREW_SORTS[k].dir || -1; }
+        saveState(); renderCrewPane();
+      };
+    });
     if (!state.staff.length) {
       const link = document.createElement('button');
       link.className = 'craft-btn crew-recruit';

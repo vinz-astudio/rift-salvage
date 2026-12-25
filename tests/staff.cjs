@@ -19,7 +19,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, load: loadState, minutes: stepStaffMinutes, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, get draft() { return draft; } };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, load: loadState, minutes: stepStaffMinutes, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, crew: renderCrewPane, get draft() { return draft; } };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -181,4 +181,33 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
   same(paid, [90, 180, 240], 'once an hour');
   const rested = { stamina: 100, mood: 100, loyalty: 100 }; Object.assign(both, rested); Object.assign(state, { gold: 0, payGrace: Date.now() + 1e6 }); g.minutes((H + 5) * 3600e3); assert.equal(both.loyalty, 100); state.payGrace = 0; Object.assign(both, rested); g.minutes((H + 6) * 3600e3); assert.equal(both.loyalty, 70);
   console.log('Pay passed');
+}
+
+// The crew pane, seen as a manager: filter by job and shift, sort by skill, wage, value, loyalty or stamina.
+{
+  const pane = get('restCrewPane'), names = () => [...pane.innerHTML.matchAll(/<b>(\w+) <small/g)].map(m => m[1]);
+  const emp = (uid, role, skill, wage, m, e, loyalty) => ({ ...worker(uid, role, skill), wage, shiftMorning: m, shiftEvening: e, loyalty, onDuty: false, restStartMin: null });
+  state.staff = [emp('Ann', 'chef', 4, 200, true, false, 80), emp('Bo', 'waiter', 5, 400, false, true, 30), emp('Cy', 'chef', 9, 3000, true, true, 60), emp('Di', 'waiter', 2, 60, false, false, 90)];
+  state.crewView = undefined; g.crew();
+  same(names(), ['Ann', 'Bo', 'Cy', 'Di'], 'first look: order of hiring');
+  assert(pane.innerHTML.includes('早班：厨师 2 · 服务员 0（缺人，老板顶上）') && pane.innerHTML.includes('晚班：厨师 1 · 服务员 1<'), 'each shift counts its chefs and waiters; a shift without a waiter is flagged');
+  Object.assign(state.crewView, { sort: 'skill', dir: -1 }); g.crew();
+  same(names(), ['Bo', 'Cy', 'Ann', 'Di'], 'skill against the job top: waiter Lv.5 is full, chef 9/10 next');
+  Object.assign(state.crewView, { sort: 'wage', dir: 1 }); g.crew();
+  same(names(), ['Di', 'Ann', 'Bo', 'Cy'], 'cheapest first');
+  Object.assign(state.crewView, { sort: 'loyalty', dir: 1 }); g.crew();
+  same(names(), ['Bo', 'Cy', 'Ann', 'Di'], 'least loyal first: who may leave');
+  Object.assign(state.crewView, { sort: 'value', dir: -1 }); g.crew();
+  const v = e => g.D.staffWage(e.role, e.skill) / e.wage, want = state.staff.slice().sort((a, b) => v(b) - v(a)).map(e => e.uid);
+  same(names(), want, 'value: market pay for that skill against the pay');
+  Object.assign(state.crewView, { sort: 'hire', dir: 1, role: 'chef' }); g.crew();
+  same(names(), ['Ann', 'Cy'], 'chefs only');
+  Object.assign(state.crewView, { role: '', shift: 'evening' }); g.crew(); same(names(), ['Bo', 'Cy'], 'evening shift');
+  state.crewView.shift = 'both'; g.crew(); same(names(), ['Cy'], 'both shifts');
+  state.crewView.shift = 'none'; g.crew(); same(names(), ['Di'], 'off the rota');
+  assert(/data-s-fire="3"/.test(pane.innerHTML), 'keys still point at the place in the staff list, not the place on screen');
+  state.staff.pop(); g.crew();
+  assert.equal(state.crewView.shift, '', 'a filter that matches nobody goes back to all'); same(names(), ['Ann', 'Bo', 'Cy']);
+  state.crewView = { role: 'x', sort: 'nope', dir: 7 }; g.crew(); same(names(), ['Ann', 'Bo', 'Cy'], 'a bad saved view falls back to the default');
+  console.log('Crew sort passed');
 }

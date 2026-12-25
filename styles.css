@@ -2956,3 +2956,10 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .gear-lock.on { filter:drop-shadow(0 0 4px #ffc95e); opacity:1; }
 .row-keys { flex:none; display:flex; flex-direction:column; gap:6px; } .gear-row .row-keys .pill-btn { min-height:44px; }
 .store-tile .tile-lock { position:absolute; left:-6px; bottom:-6px; display:grid; place-items:center; width:22px; height:22px; border:2px solid #201d25; border-radius:50%; background:#ffc95e; font-size:12px; font-style:normal; line-height:1; }
+
+/* Crew pane: shift cover, filters and sort (manager view) */
+.crew-covers { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+.crew-cover { flex:1 1 140px; padding:6px 8px; border-radius:9px; background:rgba(114,207,130,.14); border:1px solid rgba(114,207,130,.45); color:#c9f3d0; font-size:12px; font-weight:700; }
+.crew-cover.short { background:rgba(255,110,120,.12); border-color:rgba(255,110,120,.5); color:#ffc7cc; }
+.crew-bar .filter-row button:disabled { opacity:.45; }
+.crew-sort > span { align-self:center; padding:0 4px; color:var(--muted); font-size:12px; font-weight:700; }
