@@ -1652,7 +1652,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .store-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:9px; }
 .store-tile { position:relative; display:grid; place-items:center; min-width:0; aspect-ratio:1; padding:0; border:3px solid var(--gc); border-radius:14px; background:#fff3d8; color:#4a2620; font:inherit; font-size:min(48px,calc(12 * var(--vw))); cursor:pointer; } .store-tile em { border-color:#201d25; } .store-tile.dim { background:#8f8379; } .store-tile.dim .kit { opacity:.75; } .store-tile.pick { outline:3px solid #fff; outline-offset:1px; }
 .sweep-row { display:flex; align-items:center; gap:10px; margin:4px 0 10px; padding:8px 10px; border:2px dashed #a8566a; border-radius:14px; font-size:13px; line-height:1.4; } .sweep-row span { flex:1; } .sweep-row .pill-btn { flex:none; min-height:44px; }
-.foot-lines { display:grid; gap:4px; } .foot-lines small { font-size:12px; line-height:1.4; color:#cdb79f; } .foot-lines .stat-chips { margin:0; } .foot-mats { display:flex; flex-wrap:wrap; gap:4px 6px; font-size:13px; font-weight:700; } .foot-mats > span { padding:2px 8px; border-radius:99px; background:#1f171b; } .foot-mats .short { color:#ff9da8; }
+.foot-lines { display:grid; align-content:start; gap:4px; } .foot-lines small { font-size:12px; line-height:1.4; color:#cdb79f; } .foot-lines .stat-chips { margin:0; } .foot-mats { display:flex; flex-wrap:wrap; gap:4px 6px; font-size:13px; font-weight:700; } .foot-mats > span { padding:2px 8px; border-radius:99px; background:#1f171b; } .foot-mats .short { color:#ff9da8; }
 .foot-keys { display:flex; gap:8px; } .foot-keys .gold-key { flex:2; min-height:46px; } .foot-keys .pill-btn { flex:1; min-height:46px; }
 /* Stats page. */
 .war-hero { display:grid; grid-template-columns:112px minmax(0,1fr); align-items:center; gap:4px; margin-top:10px; padding:10px 12px 12px 4px; border:3px solid #4a2c22; border-radius:18px; background:radial-gradient(circle at 60px 50%,#ffce64 0 52px,#d9823f 53px 84px,transparent 85px),linear-gradient(140deg,#3a5f5c,#24383c); } .war-hero .war-figure { width:136px; height:136px; margin-left:-12px; } .war-hero > div { position:relative; min-width:0; }
@@ -2472,6 +2472,7 @@ span.rarity {
 /* Gear not tapped yet. The tag takes the corner of the red dot: a piece shows one mark at a time. */
 :is(.gear-tile,.store-tile,.gear-face) > .new-tag { position:absolute; right:-3px; top:-6px; z-index:3; border:2px solid #201d25; line-height:1.35; pointer-events:none; }
 :is(.gear-tile,.store-tile):has(> .new-tag)::after { display:none; }
+@media (max-width:360px) { html[lang="en"] :is(.gear-tile,.store-tile) > .new-tag { padding:0 3px; font-size:9.5px; right:-5px; top:-8px; } }
 .gear-face > .new-tag { top:auto; bottom:-6px; }      /* the picture in a row is small: the quality has the top */
 .store-tile.dim:has(.rarity) { opacity:1; }
 .store-tile.dim .kit { opacity:.65; }
