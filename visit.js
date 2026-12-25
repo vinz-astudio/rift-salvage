@@ -229,7 +229,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // Our own order: we come in with our own look (look: the picture in people.png), get the next free table, and stay for everything we ordered.
       order(dish, look = 8) {
         const here = s.seats.find(x => x?.me) || s.guests.find(x => x.me);
-        if (here) here.orders.push(dish);
+        if (here) { here.orders.push(dish); here.spriteId = look; }
         else if (tables.length) admit({ ...newGuest(), uid: 'me' + nextUid++, me: true, held: true, spriteId: look, isDark: false, orders: [dish] });
       },
       info: () => ({ open: isOpen, inside: s.seats.filter(Boolean).length + s.guests.length + s.checkout.length, queue: s.queue.length, chefs: chefs.length, waiters: waiters.length }),

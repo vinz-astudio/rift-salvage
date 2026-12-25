@@ -6,8 +6,14 @@ const vm = require('node:vm');
 const noop = () => {};
 
 let clock = 1.8e12, raf = null;
-let drawn = null;
-const pen = new Proxy({}, { get: (t, k) => k in t ? t[k] : (...a) => { if (k === 'drawImage' && drawn) drawn.add([a[0].file, a[1], a[2]].join()); for (const v of a) if (typeof v === 'number') assert(Number.isFinite(v), String(k) + ' got ' + v); return k === 'measureText' ? { width: 20 } : { addColorStop: noop }; } });
+let drawn = null, people = null, signs = null, base = null;      // people: where each figure is drawn and from which picture; signs: where 你 is written
+const pen = new Proxy({}, { get: (t, k) => k in t ? t[k] : (...a) => { if (k === 'drawImage' && drawn) drawn.add([a[0].file, a[1], a[2]].join());
+  if (people) {
+    if (k === 'save') base = null; if (k === 'translate') base ||= a;
+    if (k === 'drawImage' && base && ['people.png', 'sit.png', 'act.png', 'sit-looks.webp'].includes(a[0].file)) people.push([...base, a[0].file, a[1], a[2]]);
+    if (k === 'fillText' && a[0] === '你') signs.push([a[1] + 42, a[2] + 114]);
+  }
+  for (const v of a) if (typeof v === 'number') assert(Number.isFinite(v), String(k) + ' got ' + v); return k === 'measureText' ? { width: 20 } : { addColorStop: noop }; } });
 const canvas = () => ({ clientWidth: 390, clientHeight: 585, width: 0, height: 0, getContext: () => pen, addEventListener: noop, removeEventListener: noop, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 585 }) });
 const ctx = vm.createContext({ console, Date: class extends Date { static now() { return clock; } }, document: { hidden: false, createElement: canvas },
   Image: class { set src(v) { this.file = String(v).split('/').pop(); this.naturalWidth = this.naturalHeight = 100; Promise.resolve().then(() => this.onload()); } }, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop });
@@ -66,6 +72,25 @@ assert.deepEqual(Array.from(D.BOSS_LOOKS, x => x.sprite).sort((a, b) => a - b), 
     assert(seen.length && seen.every(x => x[1] === '800'), crew + ': our own look sits at the table'); assert(seen.some(x => +x[2] >= 400) && seen.some(x => +x[2] < 400), crew + ': and eats there');
     assert(!lines.some(t => t.includes('undefined')));
     assert(lines.filter(t => t.includes('结账')).length > 5, crew + ': guests pay in the live view: ' + lines.length);
+  }
+
+  // Every look, in every frame from the street to the table and back out: the figure with the sign is the player's own.
+  for (const look of D.BOSS_LOOKS.map(l => l.sprite)) {
+    shop = { ...shopOf('full', { rep: 900 }), uid: 'look-' + look }; life = ctx.RIFT_VISIT.open(shop); run(4);
+    life.order(shop.menu[0], look);
+    const at = { waiting: 0, sitting: 0, leaving: 0 };
+    for (let i = 0; i < 90 * 20; i++) {
+      people = []; signs = []; run(.05); if (i % 20 === 19) life.step();
+      const guest = life.scene.guests.find(x => x.me), seat = life.scene.seats.find(x => x?.me);
+      assert(new Set(signs.map(p => p.map(Math.round).join())).size <= 1, 'one player'); assert(signs.length || !(guest || seat), 'the sign is always there');
+      if (!signs.length) { if (at.leaving) break; continue; }
+      const mine = people.filter(p => Math.abs(p[0] - signs[0][0]) < .01 && Math.abs(p[1] - signs[0][1]) < .01);
+      const own = ([, , file, x, y]) => file === 'people.png' ? Math.floor(x / 200) === look % 8 && Math.floor(y / 400) === Math.floor(look / 8) : file === 'sit-looks.webp' && x / 200 === [7, 8, 9, 11, 13, 15].indexOf(look);
+      assert(mine.some(own), `look ${look} is drawn as ${mine.map(p => p.slice(2).join())}`);
+      if (guest?.phase === 'waiting') at.waiting++; if (mine.some(p => p[2] === 'sit-looks.webp')) at.sitting++; if (!guest && !seat) at.leaving++;
+    }
+    people = signs = null;
+    assert(at.sitting > 100 && at.leaving > 20, `look ${look}: sits and leaves ${JSON.stringify(at)}`);
   }
 
   // One table in a crowded diner: our patience runs down while we wait, for the table and for a slow dish, but we never leave before we have eaten.
