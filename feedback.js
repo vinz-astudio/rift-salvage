@@ -344,7 +344,7 @@ window.BistroAudio = (() => {
     if (!key) return;
     cue('tap');
     if (prefs.vibration && navigator.vibrate && key.matches(targets)) {
-      try { navigator.vibrate(12); } catch {}
+      try { buzz(12, true); } catch {}
     }
   }, true);
   document.addEventListener('visibilitychange', () => {
