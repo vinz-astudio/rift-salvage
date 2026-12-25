@@ -64,6 +64,9 @@ assert(get('restExplorePane').innerHTML.includes('2.7'));
 assert.equal(get('restExplorePane').innerHTML.match(/<details class="rule-fold">/g)?.length, 5);
 assert.equal(get('restExplorePane').innerHTML.match(/data-permit=/g)?.length, 5);
 roll(.99999);
+// The first catch of a new player is food for the first dish; after the opening anything may turn up.
+get('mainScanPad').onclick(); assert(g.candidates.length && g.candidates.every(x=>x.itemId==='deer_mushroom'));
+s.guide.done=true;
 get('mainScanPad').onclick();
 assert(g.candidates.every(x=>x.tier===5));
 // Fixed fees never touch materials.

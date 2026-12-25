@@ -149,6 +149,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   };
   assert.deepEqual(pay({ unhappy: true, tasteResult: 'broken' }), [-1, 100]);
   assert.deepEqual(pay({ unhappy: true, slips: ['food'], tasteResult: 'love' }), [-1, 100], 'late food'); assert.deepEqual(pay({ unhappy: true, slips: ['seat', 'food', 'taste', 'wish'], rep: 4000, edibleStars: 4 }), [-7, 110], 'every slip counts');
+  assert.deepEqual(pay({ darkStars: 3 }), [1, 100], 'nobody falls ill in the opening of the main quest'); state.guide.done = true;
   assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-10, -200]);
   assert.deepEqual(pay({}), [1, 100]); assert.deepEqual(pay({ perfect: true, linger: true }), [2, 110]);
   assert.deepEqual(pay({ rep: 150 }), [0, 100], 'one star is what 150 promises: no change'); assert.deepEqual(pay({ perfect: true, rep: 150, edibleStars: 2 }), [3, 100]);

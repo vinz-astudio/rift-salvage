@@ -1,4 +1,4 @@
-// The ✕ on the tutorial bar above the dock stops it at once, and the bar goes away (human, 2026-12-25).
+// The ✕ on the tutorial bar above the dock stops it at once, and the bar goes away (human, 2026-12-25). Only in the opening it asks first.
 // 1. node tools/screens/serve.mjs . tools/screens/mock-cloud.js
 // 2. node tools/screens/guide-stop-check.mjs <outDir> [zh|en]
 import assert from 'node:assert/strict';
@@ -13,6 +13,10 @@ try {
   let s = await p.js(bar);
   assert(s.shown && !s.off, 'the main quest bar is up: ' + JSON.stringify(s));
   await p.shot('guide-1-bar');
+  // In the opening the ✕ asks first, and "go on" changes nothing.
+  await p.click('.guide-x', 600); await p.shot('guide-1-ask'); await p.click('[data-ask="no"]', 600);
+  s = await p.js(bar); assert(s.shown && !s.off, 'a slip on ✕ does no harm: ' + JSON.stringify(s));
+  await p.js(`(() => { const g = __RIFT_TEST__.getState().guide; g.at[0] = 5; g.seen[1] = 0; })()`); await sleep(500);
   // A tutorial task on top of the main quest: one ✕ stops both, so the bar does not just change its words.
   await p.js(`(() => { const t = RIFT_LESSONS._test.ALL.find(t => t.count() < t.goal); __RIFT_TEST__.getState().lessons.on = t.id; })()`); await sleep(500);
   s = await p.js(bar); assert(s.shown && s.lesson, 'a tutorial task fills the bar');
