@@ -64,8 +64,9 @@ for (const lang of ['zh', 'en']) {
   const later = boot('zh', db).T;
   let next; for (let i = 0; i < 2000 && next !== letters.parts[0]; i++) { voice = {}; next = later.say({ id: 14, role: 'pass' }, voice, st).text; assert(!letters.parts.slice(1).includes(next), 'told from the middle'); }
   assert.equal(next, letters.parts[0], 'cut short: told again from the start');
-  for (const n of [1, 2, 3, 4, 5]) { out = later.say({ id: 14, role: 'pass' }, voice, st); assert.equal(out.text, letters.parts[n]); }
+  for (const n of [1, 2, 3, 4, 5]) { out = later.say({ id: 14, role: 'pass' }, voice, st); assert.equal(out.text, letters.parts[n]); assert.equal(!!out.end, n === 5, 'only the last piece says it is the end'); }
   assert(!out.more && !voice.story);
+  for (let i = 0; i < 300; i++) { const o = later.say({ id: 1 + i % 13, role: 'eat' }, {}, st); assert(!o.end || T_STORY_END(later, o.text), 'an ordinary line has no end mark: ' + o.text); }
   for (let i = 0; i < 1000; i++) assert(!letters.parts.includes(later.say({ id: 14, role: 'pass' }, {}, st).text), 'heard to the end');
   let begun = false; for (let i = 0; i < 500 && !begun; i++) begun = later.say({ id: 3, role: 'pass' }, {}, st).text === story.parts[0];
   assert(begun, 'and now the next one opens');
@@ -126,6 +127,7 @@ for (const lang of ['zh', 'en']) {
   for (let d = 1; d <= 3; d++) { for (let i = 0; i < 5; i++) T.say({ id: 9, role: 'pass' }, {}, st); assert.equal(JSON.parse(db.rift_talk_v1).met[9].days, d, 'one more an hour'); now += 3.6e6; }
   assert.equal(run({ days: 1, last: 'ill', dish: 'Pie' }, 'queue', 50, 3), 'last_ill_3', 'the robot has no stomach');
 }
+function T_STORY_END(T, text) { return T._test.STORIES.some(s => s.parts.at(-1) === text); }
 const stories = zh._test.STORIES;
 for (const s of stories) for (const id of s.after) assert(stories.some(x => x.id === id));
 console.log(`Talk passed: ${texts.length} lines, ${zh._test.pairs.length} exchanges, ${stories.length} stories`);

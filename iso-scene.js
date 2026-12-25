@@ -361,9 +361,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!row || mark.test(part[0]) || (wide(row + part) <= most && !ends)) rows[rows.length - 1] += part;
           else rows.push(part);
         });
-        line.rows = rows; line.half = Math.max(line.more ? 62 : 30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
+        line.rows = rows; line.half = Math.max(line.more || line.end ? 62 : 30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
       }
-      const h = line.rows.length * 33 + 20 + (line.more ? 36 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right] = toWorld(W, 0);
+      const h = line.rows.length * 33 + 20 + (line.more || line.end ? 36 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right] = toWorld(W, 0);
       const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), foot = Math.max(p.y - 126, top + h * k);
       const grow = reduced ? 1 : Math.min(1, .6 + (clock - line.from) * 4);
       c.save();
@@ -381,6 +381,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const wide = c.measureText(next).width + 24, to = mid + line.half - 10;
         c.fillStyle = '#c9604a'; c.beginPath(); c.roundRect(to - wide, -50, wide, 32, 12); c.fill();
         c.fillStyle = '#fff6e4'; c.fillText(next, to - wide / 2, -26.5);
+      } else if (line.end) {
+        // The last piece of a story: a small mark in the same corner, plain words and no key, so the bubble closes as any other.
+        c.font = 'italic bold 19px sans-serif'; c.textAlign = 'right'; c.fillStyle = '#9a6b4f';
+        c.fillText(_t('— 完 —'), mid + line.half - 16, -27);
+        c.textAlign = 'center';
       }
       line.box = [cx - line.half * k, foot - (h + 10) * k, cx + line.half * k, foot];
       c.restore();
