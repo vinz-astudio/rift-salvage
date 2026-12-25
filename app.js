@@ -2465,7 +2465,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintScore(); paintRing(); paintPace();
   }
   function pressCapture(right = false) {
-    if (mode !== 'capture' || capHoldUntil || activeTarget.intro > 0 || activeTarget.paused) return;
+    if (mode !== 'capture' || activeTarget.paused) return;
+    if (capHoldUntil || activeTarget.intro > 0 || activeTarget.rush?.intro > 0) return void window.BistroAudio.touch?.();
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
   }

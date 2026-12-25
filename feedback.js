@@ -112,6 +112,17 @@ window.BistroAudio = (() => {
     osc.connect(amp); amp.connect(fx);
     osc.start(now); osc.stop(end);
   }
+  // A new pulse takes the place of the one that runs, so a small one never cuts a longer one short.
+  let buzzEnd = 0;
+  function buzz(pattern, small = false) {
+    if (!pattern || !prefs.vibration || !navigator.vibrate) return;
+    const now = performance.now();
+    if (small && now < buzzEnd) return;
+    buzzEnd = now + [].concat(pattern).reduce((sum, ms) => sum + ms, 0);
+    try { navigator.vibrate(pattern); } catch {}
+  }
+  // A press that does not count (the short stop after a hit, the opening of a burst) is still felt.
+  const touch = () => buzz(20, true);
   // Rich synthesized skill SFX + haptic pattern for skill activations, crits, buffs, debuffs & safe escape.
   function skillFx(kind = 'atk') {
     if (prefs.vibration && navigator.vibrate) {
@@ -119,7 +130,7 @@ window.BistroAudio = (() => {
         : (kind === 'ice' || kind === 'debuff' || kind === 'escape') ? [60, 25, 60, 25, 80]
         : (kind === 'shield' || kind === 'buff' || kind === 'heal') ? [45, 22, 75]
         : [55, 25, 95];
-      try { navigator.vibrate(pat); } catch {}
+      buzz(pat);
     }
     if (!ctx || !prefs.effects || document.hidden || ctx.state === 'closed') return;
     const sub = ctx.createOscillator(), subAmp = ctx.createGain();
@@ -173,9 +184,7 @@ window.BistroAudio = (() => {
   let shaking = null;
   function impact(pattern, strong = false) {
     if (document.hidden) return;
-    if (pattern && prefs.vibration && navigator.vibrate) {
-      try { navigator.vibrate(pattern); } catch {}
-    }
+    buzz(pattern);
     if (!prefs.shake || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const app = document.getElementById('app');
     // A script animation restarts without a forced layout of the whole page.
@@ -194,6 +203,19 @@ window.BistroAudio = (() => {
   // WebKit gives a single system tap only on direct switch interaction.
   const iosTap = !navigator.vibrate && (navigator.maxTouchPoints > 0 || /iPhone|iPod/.test(navigator.userAgent))
     && 'switch' in document.createElement('input');
+  // iPhone gives that tap only for a clean single click. While two thumbs overlap, or a finger slides a little, there is no click and the
+  // press stays silent. Up to iOS 26.4 a label may stand in for it; from 26.5 its click arrives untrusted, and then nothing is tried again.
+  let standIn = null, standInWorks = true;
+  function tick() {
+    if (!prefs.vibration || !standInWorks) return;
+    if (!standIn) {
+      standIn = document.createElement('label'); standIn.style.display = 'none'; standIn.setAttribute('aria-hidden', 'true');
+      const input = document.createElement('input'); input.type = 'checkbox'; input.setAttribute('switch', '');
+      input.onclick = e => { standInWorks = e.isTrusted; };
+      standIn.append(input); document.body.append(standIn);
+    }
+    standIn.click();
+  }
   function tapPad(button, action, onPress = false, dual = false) {
     if (!iosTap) return;
     const wrap = document.createElement('span');
@@ -208,6 +230,10 @@ window.BistroAudio = (() => {
     if (onPress) {
       // The switch still receives its native tap. Only pointer-down scores.
       input.onpointerdown = e => { if ((dual || e.isPrimary) && e.button === 0) activate(); };
+      // Every finger that lifts is owed one tap: by the switch's own click, or by the stand-in shortly after.
+      let owed = 0;
+      input.onclick = () => { owed = Math.max(0, owed - 1); };
+      input.onpointerup = () => { owed++; setTimeout(() => { if (owed) { owed--; tick(); } }, 60); };
     } else input.onchange = activate;
     button.replaceWith(wrap);
     wrap.append(button, input);
@@ -321,5 +347,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, strike, skillFx, impact, settings, tapPad, nativeToggle, enter() { entered = true; unlock(); } };
+  return { cue, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, enter() { entered = true; unlock(); } };
 })();
