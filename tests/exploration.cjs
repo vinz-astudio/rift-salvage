@@ -45,8 +45,8 @@ for (const level of D.EXPLORE_LEVELS) {
   console.log('Level',level.lv,'gold, red, purple per 10,000 slots:', totals.slice(3));
 }
 assert.equal(D.EXPLORE_LEVELS.length,5);
-assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[5]),[0,.05,.3,1,4]);
-assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[4]),[.2,.95,2.7,5,15]);
+assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[5]),[0,.06,.4,1.3,5]);
+assert.deepEqual(Array.from(D.EXPLORE_LEVELS,x=>x.probs[4]),[.26,1.24,3.5,6.5,19.5]);
 for(let n=0;n<50;n++) assert(g.generateMerchantOffer(null,5).offer.every(x=>D.ITEMS[x.id].tier<4));
 s.vault={rotten_beef:15,ember_heart:10};
 s.gold=4999;s.exploreXp=30;g.renderExploreLicense();get("btnUpExplore").onclick();assert.equal(s.exploreLv,1);
@@ -60,7 +60,7 @@ assert.equal(s.exploreLv,3);
 assert.equal(s.gold,0);
 g.renderExploreLicense();
 assert(!get('restExplorePane').innerHTML.includes('btnUpExplore'));
-assert(get('restExplorePane').innerHTML.includes('2.7'));
+assert(get('restExplorePane').innerHTML.includes("3.5"));
 assert.equal(get('restExplorePane').innerHTML.match(/<details class="rule-fold">/g)?.length, 5);
 assert.equal(get('restExplorePane').innerHTML.match(/data-permit=/g)?.length, 5);
 roll(.99999);
@@ -150,7 +150,7 @@ assert.equal(legacy.exploreXp,s.exploreXp);
 const cats = ['meat','plant','sea'];
 for (let level=1;level<=5;level++) {
   const {rewards,difficulty}=g.ambushProfile(level);
-  const expected = level===5 ? [0,0,27,42,23,8] : g.scanOdds(level+1,null).probs;
+  const expected = level===5 ? [0,0,24,36,30,10] : g.scanOdds(level+1,null).probs;
   assert.deepEqual(Array.from(rewards.probs),Array.from(expected));
   assert.equal(difficulty,D.ENCOUNTERS[level-1]);
   for (let enemy=0;enemy<3;enemy++) {
@@ -389,7 +389,7 @@ s.ambush={enemy:0,level:5};g.restoreExploration();roll(.9999);
 get('fight').onclick();
 g.win();
 assert(s.staging.length >= 2 && s.staging.length <= 9);
-assert.equal(s.staging[0].id,'rift_steak');
+assert.equal(s.staging[0].id,'m_comet_egg');
 assert(get('stageBox').firstElementChild.children.at(-1).textContent.includes('放不下'));
 s.boxGold=0;for(const action of ['fight','flee']){
   // Neither way out grants rewards. A lost fight may take box materials, never staged loot.
@@ -491,7 +491,7 @@ console.log('Last hit and miss hold their frame before settlement');
     t.get('stageBox').querySelector=()=>hint;
     t.c.signalFrame=feat;
     vm.runInContext('game.previewTest(signalFrame)',t.c);
-    assert(hint.innerHTML.includes(t.game.D.rarity(4)+' '+(tier===3?'0.2':'0.4')+'%'));
+    assert(hint.innerHTML.includes(t.game.D.rarity(4)+' '+(tier===3?'0.26':'0.52')+'%'));
     t.roll(.997);
     t.runScan(1);
     assert(t.game.holes.every(x=>x.tierInfo.id===tier));

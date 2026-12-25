@@ -243,6 +243,12 @@ const flush = () => new Promise(r => setTimeout(r, 0));
     a.T.S().dropped[0].at -= 3 * day; assert.equal(pay('uid-later'), 0);
   }
 
+  // A renamed dish: an order under the old name is still paid.
+  {
+    const d = a.state.dishes.find(x => !x.isUR && a.state.menu[x.id]), was = d.name, had = a.state.gold;
+    a.api.renamed(d, 40); d.name = '换了名字'; a.T.receive([forge('uid-renamed', was, 999)]); assert(a.state.gold - had >= 40); d.name = was;
+  }
+
   // Leaving puts our own diner back.
   a.api.leave(); assert.equal(a.log.scene, null); assert.equal(a.el('visitBar').hidden, true); assert.equal(a.el('socialDock').hidden, false);
   console.log('Social passed: card, stroll, order, learn, review, friends, mailbox');

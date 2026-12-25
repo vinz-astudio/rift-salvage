@@ -18,7 +18,8 @@
     cruet_yellow: { g: 'scallion' }, powder_cream: { b: 'cream', g: 'gold' }, jar_tan: { s: 'brown', g: 'sesame' }, cruet_amber: { g: 'scallion' }, jar_red: { b: 'red', s: 'red', g: 'chili' }, powder_brown: { g: 'brown' },
     lemon: { t: 'lemon' }, jar_amber: { s: 'brown' }, shaker_green: { g: 'white', t: 'herb' }, curry: { t: 'paste_brown' }, tin_white: { b: 'cream', t: 'cream' }, bottle_wine: { b: 'red', s: 'red' }, jar_miso: { s: 'brown', t: 'paste_brown' },
     jar_purple: { s: 'red' }, jar_yellow: { g: 'gold' }, maple: { s: 'brown' }, shaker_roe: { g: 'roe' }, cruet_gold: { g: 'gold' }, shaker_gold: { g: 'white' }, chili: { b: 'red', g: 'chili' }, flask_green: { b: 'green', t: 'lemon' },
-    oilcan_yellow: { t: 'butter' }, powder_white: { g: 'white' }, jar_pink: { s: 'red' }, tea: { b: 'clear' }, soup: { b: 'clear' }, soup_gold: { b: 'clear' }
+    oilcan_yellow: { t: 'butter' }, powder_white: { g: 'white' }, jar_pink: { s: 'red' }, tea: { b: 'clear' }, soup: { b: 'clear' }, soup_gold: { b: 'clear' },
+    shaker_ember: { b: 'red', g: 'chili' }, bottle_deep: { s: 'brown' }, jar_void: { s: 'red', g: 'violet' }
   };
   // What cooking leaves on one food, step by step in its own order. Colour and surface are kept apart:
   // browning and smoke stay for good, a fried crust covers what was on the surface, boiling softens crust and grill marks,

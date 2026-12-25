@@ -117,6 +117,7 @@
     }
     if (has('#draftBar:not([hidden])')) return ['#draftPut', _t('拖到合适的位置，点「完成」放下')];
     if (has(`#buildTray .ready[data-tray="${id}"]`)) return ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')];
+    if (has(`#buildTray [data-tray="${id}"]`) && has('#buildPlace:not(:disabled)')) return ['#buildPlace', _t('点「摆放」')];
     if (!has(`[data-build="${tab}"].active`)) return [`[data-build="${tab}"]`, _t`点「${tabName}」`];
     return [`#buildBody [data-card="${id}"]`, _t`点「${D.FURNITURE.find(f => f.id === id).name}」`];
   }
@@ -419,22 +420,20 @@
     sheet('floor', _t`已完成 ${total()}/${STEPS.length}`, _t('主线任务'), order.map(ch => {
       const locked = ch && !over(0), go = ch && !locked && !over(ch) && ch !== first;
       return `<section class="quest-chapter ${over(ch) ? 'over' : ''}"><h3><span>${CHAPTERS[ch]}</span>${go ? `<button class="pill-btn" data-quest="${ch}">${_t('去做')}</button>` : `<small>${over(ch) ? '✓' : locked ? _t`完成「${CHAPTERS[0]}」后开始` : `${at(ch)}/${SETS[ch].length}`}</small>`}</h3><ol>${SETS[ch].map((s, i) => `<li class="${i < at(ch) ? 'done' : i === at(ch) && !locked ? 'now' : ''}">${mini(s.id)}<span>${s.title}</span><em>${i < at(ch) ? '✓' : (s.energy ? `<i class="coin energy"></i>${s.energy} ` : '') + COIN + s.gold}</em></li>`).join('')}</ol>${over(ch) ? '' : gift(packOf(ch), _t('全部完成再得'))}</section>`;
-    }).join('') + bankNote(), _t('继续'), () => { resume(); closeCard(); });
+    }).join(''), _t('继续'), () => { resume(); closeCard(); });
     $('guideBody').querySelectorAll('[data-quest]').forEach(b => { b.onclick = () => { resume(); $('guideModal').classList.remove('open'); if (G.window) $('closeDrawer').click(); $(KEYS[b.dataset.quest]).click(); tick(); }; });
   }
-  // Energy that did not fit is not lost.
-  const bankNote = () => S().guide.bank ? `<p class="exp-note">${_t`还有 ${S().guide.bank} 点传送能源装不下，用掉一些后会自动补上。`}</p>` : '';
   // What was caught is only safe at home.
   const boxNote = ch => ch === 2 && S().cruiseActive && S().boxes[0].length ? `<p class="exp-note">${_t('收纳箱里还有战利品。先点「传送」送回仓库，直接返航会清空。')}</p>` : '';
   const LEFT = ch => NEXT.filter(([to]) => to !== ch && !over(to));
   function openChapter(ch) {
     // The diner has no end: say what the next bigger floor takes.
     const left = LEFT(ch), floor = ch === 1 && D.FLOORS[S().floor + 1];
-    sheet('done' + ch, CHAPTERS[ch], ch ? _t('这一套完成了！') : _t('餐厅开张了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + boxNote(ch) +
+    sheet('done' + ch, CHAPTERS[ch], ch ? _t('这一套完成了！') : _t('餐厅开张了！'), gift(packOf(ch), _t('奖励已经收下')) + boxNote(ch) +
       `<div class="guide-ways"><p class="guide-next">${ch ? _t('别处还有任务，想做再去：') : _t('接下来想玩哪个都行：')}</p>${left.map(([to, what]) => `<p><b>${CHAPTERS[to]}</b><span>${what}</span></p>`).join('')}</div>` + (floor ? `<p class="guide-next">${S().gold >= floor.cost ? _t('下个目标：金币够了，到「餐厅升级」再扩建一次。') : _t`下个目标：攒 ${D.money(floor.cost)} 金币，再扩建一次。`}</p>` : ''), _t('知道了'), closeCard);
   }
   function openLast(ch = 3) {
-    sheet('last', _t('主线任务完成'), _t('餐厅交给你了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + boxNote(ch) + lines(LAST), _t('开始经营'), closeCard);
+    sheet('last', _t('主线任务完成'), _t('餐厅交给你了！'), gift(packOf(ch), _t('奖励已经收下')) + boxNote(ch) + lines(LAST), _t('开始经营'), closeCard);
   }
   const closeCard = () => { $('guideModal').classList.remove('open'); tick(); };
   function turnOff() {
@@ -526,6 +525,6 @@
   // The way in from the daily page, while the quest runs.
   const row = () => S().guide.done && !missed() ? '' : `<button class="quest-row" id="questRow"><span><b>${_t('主线任务')}</b><small>${missed() ? _t('老店也能补做，做过的马上领奖') : step() ? `${CHAPTERS[here()]} · ${step().title}` : _t('别处还有任务')}</small></span><i>${total()}/${STEPS.length} ›</i></button>`;
   // What the lessons (lessons.js) share with the main quest.
-  const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, bankNote, give, close: closeCard };
+  const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
   window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

@@ -214,6 +214,10 @@ window.BistroAudio = (() => {
     }
     standIn.click();
   }
+  // Taps that follow each other within about a tenth of a second are all clicked, yet the iPhone plays none of them (measured by the human,
+  // 2026-12-25: 33 taps, 33 clicks, nothing felt). So under fast tapping only some presses ask for a tap: a checkbox without `switch` is silent.
+  const TAP_GAP = 240;
+  let lastTap = -1e9;
   function tapPad(button, action, onPress = false, dual = false) {
     if (!iosTap) return;
     const wrap = document.createElement('span');
@@ -227,15 +231,18 @@ window.BistroAudio = (() => {
     };
     if (onPress) {
       // The switch still receives its native tap. Only pointer-down scores.
-      let owed = 0, down = 0;
+      let owed = 0, down = 0, felt = true;
       input.onpointerdown = e => {
+        const now = performance.now();
+        felt = now - lastTap >= TAP_GAP; if (felt) lastTap = now;
+        input.toggleAttribute('switch', felt);
         if ((dual || e.isPrimary) && e.button === 0) activate();
         // The last hit of a ring can take the key away while the finger is still down: no lift and no click will come.
-        down++; setTimeout(() => { if (down && !input.isConnected) { down = 0; tick(); } }, 120);
+        down++; setTimeout(() => { if (down && !input.isConnected) { down = 0; if (felt) tick(); } }, 120);
       };
       // Every finger that lifts is owed one tap: by the switch's own click, or by the stand-in shortly after.
       input.onclick = () => { owed = Math.max(0, owed - 1); };
-      input.onpointerup = input.onpointercancel = () => { down = Math.max(0, down - 1); owed++; setTimeout(() => { if (owed) { owed--; tick(); } }, 100); };
+      input.onpointerup = input.onpointercancel = () => { down = Math.max(0, down - 1); if (!felt) return; owed++; setTimeout(() => { if (owed) { owed--; tick(); } }, 100); };
     } else input.onchange = activate;
     button.replaceWith(wrap);
     wrap.append(button, input);
