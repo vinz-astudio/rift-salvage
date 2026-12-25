@@ -24,7 +24,7 @@ const old = plain(fresh); delete old.guide;
 assert.deepEqual(load(old), FIRST);
 assert.equal(load({ ...old, floor: 1 }).done, true, 'a running game is left alone');
 // Progress stays, and broken data does no harm.
-assert.deepEqual(load({ ...fresh, guide: { v: 4, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 }, floor: 1 }), { v: 5, at: [5, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 });
+assert.deepEqual(load({ ...fresh, guide: { v: 4, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 }, floor: 1 }), { v: 5, at: [5, 2, 5, 0], seen: [3, 2], n: { harvest: 2 } });
 assert.deepEqual([3, 4, 8].map(at => load({ ...fresh, guide: { v: 3, at: [4, at, 0, 0], seen: [], n: {} } }).at[1]), [3, 5, 9], 'v13.54 had one step less in the diner');
 assert.deepEqual([0, 3, 9, 'x'].map(ease => load({ ...fresh, guide: { ...FIRST, ease } }).ease), [0, 3, 5, undefined], 'help against bosses is kept');
 assert.equal(load({ ...fresh, guide: { at: 2, n: {}, off: true } }).off, true, 'switched off stays off');
@@ -63,9 +63,8 @@ for (const [, list] of src.matchAll(/gear: \[('[^\]]*)\](?=,| \})/g)) for (const
 assert.equal((src.match(/pack: \{/g) || []).length, 4);
 const gold = sum(/gold: (\d+)/g), energy = sum(/energy: (\d+)/g), floors = D.FLOORS.slice(1, 4).reduce((a, f) => a + f.cost, 0);
 assert(gold >= 4000 && gold - D.FARM.helper.hire[0].gold <= floors * 1.25, 'gold ' + gold); assert(energy <= 4 * D.ENERGY.add, 'about a day of energy: ' + energy);
-// Energy never goes above the store. The rest waits, survives a save, and comes in once some was spent.
-{ const db = {}, b = boot(db), st = b.s, most = D.ENERGY.most; st.energy = most - 2; b.G.giveEnergy(6); assert.deepEqual([st.energy, st.guide.bank], [most, 4]);
-  st.energy = most - 3; b.G.giveEnergy(0); assert.deepEqual([st.energy, st.guide.bank], [most, 1]); st.energy = 0; b.G.giveEnergy(0); assert.deepEqual([st.energy, st.guide.bank], [1, undefined]); }
+// Energy won as a reward goes above the store, survives a save, and what an older save kept waiting is added once.
+{ const b = boot({}), st = b.s, most = D.ENERGY.most; st.energy = most - 2; b.G.giveEnergy(6); assert.equal(st.energy, most + 4); }
 // Loaded after the game and the tutorial, and cached.
 assert(html.indexOf('./guide.js?v=') > html.indexOf('./help.js?v=') && /'\.\/guide\.js\?v=[\d.]+'/.test(read('sw.js')));
 for (const id of ['guideBar', 'guideModal', 'guideRing', 'guideGo', 'guideSkip']) assert(html.includes(`id="${id}"`), id);

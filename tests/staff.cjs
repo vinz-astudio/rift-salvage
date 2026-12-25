@@ -180,6 +180,8 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
   for (let m = H * 60 + 1; m <= (H + 4) * 60; m++) { const was = state.gold; if (m === (H + 1) * 60 + 35) both.shiftEvening = true; g.minutes(m * 60000); if (state.gold < was) paid.push(m - H * 60); }
   same(paid, [90, 180, 240], 'once an hour');
   const rested = { stamina: 100, mood: 100, loyalty: 100 }; Object.assign(both, rested); Object.assign(state, { gold: 0, payGrace: Date.now() + 1e6 }); g.minutes((H + 5) * 3600e3); assert.equal(both.loyalty, 100); state.payGrace = 0; Object.assign(both, rested); g.minutes((H + 6) * 3600e3); assert.equal(both.loyalty, 70);
+  // A wage paid on time gives 1 loyalty back, never above 100.
+  Object.assign(state, { gold: 1e6 }); Object.assign(both, { stamina: 100, mood: 100 }); g.minutes((H + 7) * 3600e3); assert.equal(both.loyalty, 71); Object.assign(both, rested); g.minutes((H + 8) * 3600e3); assert.equal(both.loyalty, 100);
   console.log('Pay passed');
 }
 
