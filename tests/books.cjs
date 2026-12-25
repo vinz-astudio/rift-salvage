@@ -10,7 +10,7 @@ function boot(save) {
   vm.runInContext('Date.now = () => wall()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, clock: runClock, book, read: readBooks, info: renderDinerInfo, buy: buyWallItem };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, clock: runClock, book, read: readBooks, fame: readFame, move: moveFame, blameFor, blame, info: renderDinerInfo, buy: buyWallItem };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, get };
@@ -43,4 +43,24 @@ now -= 96 * 3600e3; assert.equal(g.read().mins, 1); g.book('in', 5); assert.equa
 const old = JSON.parse(JSON.stringify(s)); delete old.books; { const o = boot(old); assert.equal(o.read().hour.net, 0); assert.equal(o.state.gold, s.gold, 'an older save loads whole'); }
 const bad = boot({ ...old, books: { since: 'x', today: [-5, null], min: [null, ['a'], [5]] } }).read(); assert.equal(bad.today.net, 0); assert.equal(bad.hour.net, 0);
 assert.equal(boot(JSON.parse(JSON.stringify(s))).read().hour.in, 5);
+
+// The reputation has its own book: whatever moves it, gained less lost is the real change, and every loss has a reason.
+{ const f = boot(JSON.parse(JSON.stringify(s))), t = f.state, all = { wait: 0, none: 0, poor: 0, ill: 0 };
+  const real = (what, n = 3600, before = noop) => { const rep = t.rep, was = f.fame().today; for (let i = 0; i < n; i++) { now += 1000; for (const e of t.staff) e.stamina = e.mood = 100; before(); f.clock(); }
+    const is = f.fame().today, by = {}; for (const k in all) { by[k] = is[k] - was[k]; all[k] += by[k]; } assert.equal(is.net - was.net, t.rep - rep, what); assert.equal(is.down, is.wait + is.none + is.poor + is.ill); return { ...by, up: is.up - was.up }; };
+  now = new Date(2027, 5, 1, 8, 0, 5).getTime(); t.seenAt = now; t.lastStaffMin = Math.floor(now / min); t.rep = 500; t.menu = { 1: { active: true, price: 40 } };
+  t.dishes[0].darkStars = 0; t.dishes[0].edibleStars = 5; assert(real('good dishes').up > 0);
+  t.dishes[0].edibleStars = 1; t.rep = 20000; assert(real('poor dishes').poor > 0);
+  const shelf = t.vault; t.vault = {}; real('the last plates are eaten', 1200); t.rep = 20000; const none = real('sold out'); assert(none.none > 0 && !none.poor && !none.ill, JSON.stringify(none));
+  t.vault = shelf; const crewWas = t.staff; t.staff = []; t.rep = 20000; assert(real('nobody to cook').wait > 0); t.staff = crewWas;
+  t.dishes[0].edibleStars = 3; t.dishes[0].darkStars = 5; t.rep = 500; assert(real('ill guests').ill > 0);
+  const rep = t.rep, away = f.fame().today.net; now += 5 * 3600e3; f.clock(); const { hour, today } = f.fame(); assert.equal(today.net - away, t.rep - rep, 'hours away'); assert(hour.down < today.down, 'the last hour only');
+  t.rep = 4; const d = f.fame().today.down; f.move('ill', 10); assert.equal(t.rep, 0); assert.equal(f.fame().today.down - d, 4, 'only what was really lost');
+  assert.deepEqual({ ...f.blameFor(['food', 'wish'], 6) }, { wait: D.FAME.slip, none: D.FAME.slip, poor: 0 });
+  { t.rep = 500; const was = f.fame().today; f.blame({ wait: 1.5, none: .75, poor: 0 }, 3); const is = f.fame().today; assert.deepEqual([is.wait - was.wait, is.none - was.none, is.poor - was.poor, t.rep], [2, 1, 0, 497]); }
+  f.info(); assert(f.get('dinerInfo').innerHTML.includes('今天净'));
+  const again = boot(JSON.parse(JSON.stringify(t))); assert.deepEqual(JSON.parse(JSON.stringify(again.state.books)), JSON.parse(JSON.stringify(t.books)), 'kept over a restart');
+  const v1365 = JSON.parse(JSON.stringify(t)); delete v1365.books.fame; const o = boot(v1365); assert.equal(o.fame().today.net, 0); assert.equal(o.read().today.in, f.read().today.in); assert.equal(o.state.rep, t.rep); }
+// A new way to change the reputation must go through moveFame, or the card tells a wrong story.
+assert.equal(fs.readFileSync('app.js', 'utf8').match(/state\.rep\s*[-+]?=[^=]/g).length, 1);
 console.log('books ok');
