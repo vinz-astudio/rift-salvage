@@ -364,7 +364,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         line.rows = rows; line.half = Math.max(line.more || line.end ? 62 : 30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
       }
       const h = line.rows.length * 33 + 20 + (line.more || line.end ? 36 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right] = toWorld(W, 0);
-      const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), foot = Math.max(p.y - 126, top + h * k);
+      const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), foot = Math.max(p.y - 126 - (a.me ? SIGN_ROOM : 0), top + h * k);
       const grow = reduced ? 1 : Math.min(1, .6 + (clock - line.from) * 4);
       c.save();
       c.translate(p.x, foot); c.scale(k * grow, k * grow);
@@ -1123,6 +1123,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dg = doorGeom(COLS, ROWS, front), mid = px(...dg.mid);
       c.drawImage(doorPart(front, dg.side, part), mid.x - (dg.side === 'L' ? GATE.w - GATE.x : GATE.x) / 2, mid.y - GATE.y / 2, GATE.w / 2, GATE.h / 2);
     }
+    // The sign over the player's own head in another diner: its foot touches the hair.
+    const SIGN_ROOM = 33;
+    function signMe({ x, y }) {
+      c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+      const half = c.measureText(_t('你')).width / 2 + 9, top = y - 141;
+      c.fillStyle = '#ffb648'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
+      c.beginPath(); c.roundRect(x - half, top, half * 2, 27, 13); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(x - 6, top + 26); c.lineTo(x, top + 34); c.lineTo(x + 6, top + 26); c.fill(); c.stroke();
+      c.fillRect(x - 5, top + 22, 10, 5);
+      c.fillStyle = '#4a2c22'; c.fillText(_t('你'), x, top + 21);
+    }
     // Spoken order above a guest's head. Long names are shortened to fit the bubble.
     // A call of somebody at work, in one or two lines.
     function shoutOut(x, y, text) {
@@ -1202,7 +1213,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
       previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0;
       const st = getState(), objects = [], labels = [], orders = [];
-      let loud = null;
+      let loud = null, mySign = null;
       const plateOf = x => { const dish = x && st.dishOf?.(x); return dish ? { dish, methods: x.methods } : null; };
       // The picture takes the shape of the space it gets, so nothing is stretched or cut.
       const shape = Math.round(clamp(canvas.clientHeight / canvas.clientWidth || 1.5, .6, 2.2) * W);
@@ -1660,19 +1671,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           return { ...sidewalk(fromLeft)[0], fromLeft, id: g.spriteId ?? (g.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: [] };
         };
-        // The player as a guest of another diner keeps their own look all the way and carries a small sign beside the head:
-        // at the feet it seemed to belong to whoever stood in front.
-        const itsMe = (a, look = a.id) => {
-          a.me = true; a.id = look;
-          const p = px(a.x, a.y), x = p.x - 42, y = p.y - 131;
-          labels.push(() => {
-            c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
-            const half = c.measureText(_t('你')).width / 2 + 9;
-            c.fillStyle = '#ffb648'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3;
-            c.beginPath(); c.roundRect(x - half, y, half * 2, 27, 13); c.fill(); c.stroke();
-            c.fillStyle = '#4a2c22'; c.fillText(_t('你'), x, y + 21);
-          });
-        };
+        // The player as a guest of another diner keeps their own look all the way and carries a small sign right above the head.
+        // Whatever else belongs over that head (patience, thoughts, the order) moves up by SIGN_ROOM.
+        const itsMe = (a, look = a.id) => { a.me = true; a.id = look; mySign = px(a.x, a.y); };
         // While waiting for a table the player stands clear of the door, where everybody else walks, and in full sight:
         // not behind the door frame or behind furniture, or the sign would seem to belong to the guest next to them.
         const waitTile = () => {
@@ -1711,7 +1712,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (g.me) { itsMe(a, g.spriteId); if (still && !tb) a.back = false; }      // waits with the face to us
           if (g.waited && g.phase !== 'escort') {
             const gp = px(a.x, a.y);
-            labels.push(() => drawMiniPatience(gp.x, gp.y - 122, g.patienceLeft, g.patienceMax));
+            labels.push(() => drawMiniPatience(gp.x, gp.y - 122 - (g.me ? SIGN_ROOM : 0), g.patienceLeft, g.patienceMax));
           }
           if (still && tb) on.touchTable?.(g.uid);
           else if (still && a.led) on.escortDone?.(g.uid);
@@ -1758,6 +1759,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (seat.me) itsMe(a, seat.spriteId);
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
+            if (seat.me) head.y -= SIGN_ROOM;
             if (seat.phase === 'entering' && !seat.arrived) on.seated(i);
             if (!hasWaiterOnDuty && i === del && still && seat === st.job) {
               on.serveDish(seat);
@@ -1980,11 +1982,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         on.follow(((p.x - CX) * zoom + CX + pan.x) / W, ((p.y + (isFloorDraft(st.draft) ? 40 : 90) - CY) * zoom + CY + pan.y) / H, !!air);
       }
       labels.forEach(draw => draw());
+      if (mySign) signMe(mySign);
       // Bubbles that would cover each other are stacked upward.
       const taken = loud ? [[loud[0], loud[1]], [loud[0], loud[1] - 30]] : [];
       for (const [x, y, name] of orders.sort((a, b) => b[1] - a[1])) {
         let top = y;
-        while (taken.some(([tx, ty]) => Math.abs(tx - x) < 300 && Math.abs(ty - top) < 48)) top -= 6;
+        const half = Math.min(164, (Array.from(String(name || '')).length + 5) * 12.5 + 14);
+        const onSign = () => mySign && Math.abs(mySign.x - x) < half + 26 && top + 9 > mySign.y - 157 && top - 44 < mySign.y - 104;   // nobody's order hides our sign
+        while (onSign() || taken.some(([tx, ty]) => Math.abs(tx - x) < 300 && Math.abs(ty - top) < 48)) top -= 6;
         taken.push([x, top]); speak(x, top, name);
       }
       if (loud) shoutOut(...loud);
@@ -1996,7 +2001,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (age > 2.2 || !tb) { pops.splice(i, 1); continue; }
         const at = px(tb.gx + .5, tb.gy + .5);
         c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
-        const half = c.measureText(p.text).width / 2 + 6, x = clamp(at.x, view[0] + half, view[1] - half), y = at.y - 150 - age * 30;
+        const half = c.measureText(p.text).width / 2 + 6, x = clamp(at.x, view[0] + half, view[1] - half), y = (st.seats?.[p.seatIdx]?.me ? Math.min(at.y - 150, px(tb.spot.x, tb.spot.y).y - 196) : at.y - 150) - age * 30;
         c.lineWidth = 6; c.strokeStyle = '#4a2c22'; c.strokeText(p.text, x, y);
         c.fillStyle = p.color || '#ffe08a'; c.fillText(p.text, x, y);
       }

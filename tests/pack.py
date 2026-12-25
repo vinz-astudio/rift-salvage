@@ -15,6 +15,8 @@ for id, (pic, shape, cap) in d['items'].items():
     w, h = (max(p[k] for p in shape) + 1 for k in (0, 1)); size[id] = w * h
     assert len(shape) == w * h, (id, 'is not a full rectangle'); assert cap == CAP[w * h], (id, cap)
     x, y, pw, ph = places[pic]; assert w * ph == h * pw, (id, 'picture and cells have other proportions')
+owner = {}
+for id, (pic, _, _) in d['items'].items(): assert owner.setdefault(pic, id) == id, (id, owner[pic], 'share the picture', pic)
 for pic, (x, y, w, h) in places.items():
     a = sheet[y * C:(y + h) * C, x * C:(x + w) * C]; ys, xs = np.where(a.any(1))[0], np.where(a.any(0))[0]; fx, fy = np.ptp(xs) / a.shape[1], np.ptp(ys) / a.shape[0]
     assert max(fx, fy) > .85 and min(fx, fy) > .6, (pic, round(fx, 2), round(fy, 2), 'does not fill its cells')

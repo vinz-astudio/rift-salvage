@@ -673,7 +673,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function take(ids) {
       const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
       for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
-      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)} · ${text}</span>`;
+      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)}<span>${text}</span></span>`;
       if (sorted.length <= 10) return sorted.map(id => mark(id, D.ITEMS[id].name)).join('<br>');
       // A boss drops dozens: one line per quality.
       const byTier = {};
@@ -1630,9 +1630,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       // Salvage asks first, on the game's own card, and says what comes back.
       function salvageKey(b, list, title, warn = '') {
-        sure(b, () => ({ icon: '🔧', title: title || _t`拆解「${findEquipDef(list[0][0])?.name || ''}」？`, html: true, danger: true, yes: _t('拆解'),
+        sure(b, () => ({ icon: D.kitPic('pipe_wrench'), title: title || _t`拆解「${findEquipDef(list[0][0])?.name || ''}」？`, html: true, danger: true, yes: _t('拆解'),
           text: _t`得到 ${partsText(partsOf(list), api.itemIco || undefined)}。` + (warn ? '<br>' + warn : '') + '<br>' + _t('拆了就找不回来。') }),
-        again(() => { const got = salvageGear(list); if (got) api.note?.('salvage'); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); }));
+        again(() => { const got = salvageGear(list); if (got) api.note?.('salvage'); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got, api.itemIco || undefined)}`, !!api.itemIco); }));
       }
       const each = (sel, go) => pane.querySelectorAll(sel).forEach(b => { b.onclick = again(() => go(b)); });
       each('[data-place]', b => { gearPick = b.dataset.place; });

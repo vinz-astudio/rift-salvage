@@ -25,7 +25,7 @@ function run(music, effects) {
         if(this.className==='tap-pad')pads.push(this);
         else switches.push(this);
       },
-      querySelector(){return this.input={...element(),previousElementSibling:{}}}, querySelectorAll:()=>[],
+      querySelector(){return this.input={...element(),style:{setProperty:noop},previousElementSibling:{}}}, querySelectorAll:()=>[],
       click(){events.push(this.name)}
     };
   }
@@ -54,7 +54,7 @@ function run(music, effects) {
   });
   const audio = window.BistroAudio;
   audio.enter();
-  audio.settings({firstElementChild:{appendChild:r=>r.className === 'tune-list' || rows.push(r),querySelector:()=>null,querySelectorAll:()=>rows.slice(0,4).map(r=>r.input)}});
+  audio.settings({firstElementChild:{appendChild:r=>['tune-list', 'volume-row'].includes(r.className) || rows.push(r),querySelector:()=>null,querySelectorAll:()=>rows.slice(0,4).map(r=>r.input)}});
   assert.equal(rows[3].input.checked,true);
   audio.tapPad(element(),()=>events.push('scan'));
   audio.tapPad(element(),()=>events.push('capture'),true);
@@ -150,11 +150,12 @@ function rapid({ android = false, trusted = true, vibration = true } = {}) {
 // Music: one tune at a time, the player's choice in the diner, a fight from the top, the diner goes on where it stopped.
 async function tunes() {
   const db = {}, live = new Set(), log = []; let now = 0, offline = false, clock = 0;
-  const param = () => ({ value: 0, setTargetAtTime: noop });
+  const gains = [], param = () => { const g = { value: 0, setTargetAtTime(v) { g.value = v; }, setValueAtTime: noop, linearRampToValueAtTime: noop, exponentialRampToValueAtTime: noop }; gains.push(g); return g; };
   class AudioContext { state = 'running'; get currentTime() { return now; } createGain() { return { gain: param(), connect: noop }; }
+    createOscillator() { return { connect: noop, start: noop, stop: noop, frequency: {} }; }
     createBufferSource() { const s = { connect: noop, start(_, at) { live.add(s); log.push([s.buffer, at]); }, stop() { live.delete(s); } }; return s; }
     async decodeAudioData(data) { return data; } async resume() {} async suspend() {} }
-  const keys = []; const element = () => ({ style: {}, setAttribute: noop, classList: { toggle: noop, contains: () => false }, appendChild: noop, querySelector: () => ({ setAttribute: noop, toggleAttribute: noop, previousElementSibling: {} }), querySelectorAll(sel) { if (sel !== '[data-tune]') return []; return ['swing', 'heal'].map(tune => { const k = { dataset: { tune }, classList: { toggle: noop }, setAttribute: noop }; keys.push(k); return k; }); }, set innerHTML(v) {}, firstElementChild: null });
+  const keys = [], sliders = []; const element = () => ({ dataset: {}, style: {}, setAttribute: noop, classList: { toggle: noop, contains: () => false }, appendChild: noop, querySelector(sel) { const e = { style: { setProperty: noop }, setAttribute: noop, toggleAttribute: noop, previousElementSibling: {} }; if (this.className === 'volume-row' && sel === 'input') sliders.push(e); return e; }, querySelectorAll(sel) { if (sel !== '[data-tune]') return []; return ['swing', 'heal'].map(tune => { const k = { dataset: { tune }, classList: { toggle: noop }, setAttribute: noop }; keys.push(k); return k; }); }, set innerHTML(v) {}, firstElementChild: null });
   const boot = () => { const window = { AudioContext }; vm.runInNewContext(src, { window, performance, setTimeout: noop, Date: { now: () => clock }, MutationObserver: class { observe() {} }, navigator: { userAgent: '' },
     document: { hidden: false, body: element(), createElement: element, addEventListener: noop, querySelectorAll: () => [], getElementById: element }, localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; } },
     fetch: async url => { if (offline) throw new Error('offline'); return { ok: true, arrayBuffer: async () => url.match(/music\/(\w+)\.mp3/)[1] }; } }); return window.BistroAudio; };
@@ -168,6 +169,15 @@ async function tunes() {
   a.scene('diner'); await settle(); assert.equal(last()[0], 'heal'); assert.equal(live.size, 1);
   const n = log.length; offline = true; a.scene('farm'); await settle(); assert.equal(live.size, 0); assert.equal(log.length, n); offline = false; clock = 20000; a.scene('explore'); await settle(); assert.equal(last()[0], 'explore', 'back online');
   const b = boot(); b.enter(); await settle(); assert.equal(last()[0], 'heal', 'the choice is kept');
+  // Volumes: 50 is the level the game was mixed at, the change is heard at once and kept; a broken save keeps the usual level.
+  const level = () => gains.slice(at, at + 2).map(g => +g.value.toFixed(3)); let at = gains.length;
+  const v = boot(); v.enter(); await settle(); assert.deepEqual(level(), [.18, .3]);
+  sliders.length = 0; v.settings({ firstElementChild: element() }); const [m, e] = sliders;
+  m.value = '100'; m.oninput(); e.value = '0'; e.oninput(); assert.deepEqual(level(), [0, .6]); m.onchange();
+  at = gains.length; const kept = boot(); kept.enter(); await settle(); assert.deepEqual(level(), [0, .6], 'the volumes are kept');
+  db.rift_feedback_v1 = JSON.stringify({ musicVolume: 'loud', effectsVolume: 900 }); at = gains.length; const odd = boot(); odd.enter(); await settle(); assert.deepEqual(level(), [.36, .3]);
+  // On the cover nothing plays yet: moving the slider lets the diner's tune be heard until the settings close.
+  live.clear(); const cover = boot(); sliders.length = 0; cover.settings({ firstElementChild: element() }); sliders[0].value = '40'; sliders[0].oninput(); await settle(); assert.equal(live.size, 1); cover.endTry(); await settle(); assert.equal(live.size, 0);
   // Every file is there, and as long as the code says (112 kbit/s, half a second more on both sides).
   const loops = Object.fromEntries([...src.match(/const LOOP = \{([^}]*)\}/)[1].matchAll(/(\w+): ([\d.]+)/g)].map(m => [m[1], +m[2]]));
   assert.deepEqual(fs.readdirSync('music').filter(f => f.endsWith('.mp3')).sort(), Object.keys(loops).map(k => k + '.mp3').sort());
