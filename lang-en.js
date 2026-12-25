@@ -3847,5 +3847,7 @@ window.RIFT_EN = {
   "低 → 高": "low → high",
   "高 → 低": "high → low",
   "{0}：{1}（再点一次反转）": "{0}: {1} (tap again to flip)",
-  "显示 {0}/{1} 人 · 日薪合计 {2}{3}/小时": "Showing {0}/{1} · wages {2}{3}/hr"
+  "显示 {0}/{1} 人 · 日薪合计 {2}{3}/小时": "Showing {0}/{1} · wages {2}{3}/hr",
+  "中断教程": "Stop tutorial",
+  "教程已中断，进度会保留。想继续时，到「任务」页或「设置 › 教程」再打开": "Tutorial stopped. Your progress is kept. To go on, open it again from Tasks or Settings › Tutorial"
 };
