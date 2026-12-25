@@ -981,8 +981,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function markMet(id) {
     if (!state.met.includes(id)) state.met.push(id);
   }
-  function todayKey(ms = Date.now()) {
-    const d = new Date(ms);
+  function todayKey(ms) {
+    const d = ms ? new Date(ms) : new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   function ensureDailyQuests() {
