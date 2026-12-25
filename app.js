@@ -2392,7 +2392,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew at no cost,
   // quit() leaves without a result (without it, leaving is losing), note: what leaving costs.
   // During `prep` the other screens are open, and the fight waits behind them with the gear it began with.
+  const songOf = () => mainMode === 'rest' || mainMode === 'codex' ? 'diner' : mainMode === 'farm' ? 'farm' : mode === 'capture' && activeTarget?.battle ? activeTarget.boss ? 'boss' : 'fight' : 'explore';
   function lockDock() {
+    window.BistroAudio.scene?.(songOf());
     const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
     if (!dock || dock.inert === on) return;
     dock.inert = $('btnMe').inert = on;      // the player's pages lead to other diners and event fights dock.classList?.toggle?.('battle-locked', on);
@@ -7800,6 +7802,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function closeAccountModal() {
     $('accountModal').classList.remove('open');
+    window.BistroAudio.endTry?.();
     if (cameraWanted()) startCamera();
   }
   function copyTextWithFallback(text, okMsg) {
