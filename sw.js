@@ -38,6 +38,7 @@ const PRECACHE_URLS = [
   './art/people.png',
   './art/sit.png',
   './art/act.png',
+  './art/sit-looks.webp',
   './art/furn.png',
   './art/furn-back.webp',
   './art/outdoor.png',

@@ -12,6 +12,7 @@
     { "file": "people.png", "cols": 8, "rows": 4, "cell": 200, "key": "green" },
     { "file": "sit.png", "cols": 5, "rows": 2, "cell": 200, "key": "green" },
     { "file": "act.png", "cols": 6, "rows": 2, "cell": 200, "key": "green" },
+    { "file": "sit-looks.webp", "cols": 6, "rows": 4, "cell": 200, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-25" },
     { "file": "furn.png", "cols": 5, "rows": 4, "cell": 240, "key": "magenta" },
     { "file": "furn-icons.png", "cols": 5, "rows": 4, "cell": 96, "key": "magenta" },
     { "file": "wallart.png", "cols": 4, "rows": 3, "cell": 200, "key": "magenta" },
