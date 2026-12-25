@@ -176,13 +176,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     market: {
       hourIdx: -1,
       offers: [],
-      autoBudget: 0,        // gold the chef may still spend on his own this hour
-      autoSpent: 0,
-      autoFrom: 0,          // hour from which he may buy on his own
       lastAutoLog: '',
+      used: {},             // portions ordered by guests since the last delivery, by dish; usedSec: the seconds counted
+      pace: {},             // and how many a second it was before
       ordered: {},          // pieces ordered this hour, by material
       gathered: 0,          // pieces auto-gather brought this hour
-      chefOrder: true,      // the player's switch: the chef may order what the menu lacks
+      chefOrder: true,      // the player's switch: food is bought without being asked
       orderSpent: 0
     },
     adv: window.RIFT_ADVENTURE.fresh(),   // map adventure: seed, place, trip
@@ -471,10 +470,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (enabled && picked.length) for (const d of save.dishes || []) {
         if (save.menu?.[d.id] && !picked.includes(String(d.id))) save.menu[d.id].auto = false;
       }
-      // Whoever had it off is told first; the chef starts with the next hour's market.
       if (!enabled) {
-        save.market.autoFrom = Math.floor(Date.now() / 3600000) + 1;
-        if ((save.staff || []).some(e => e.role === 'chef')) save.events = [_t('🧑‍🍳 从下个整点起，厨师会给贩卖中的菜自动买材料。不想买，就在「菜单定价」取消打勾'), ...(save.events || [])].slice(0, 4);
+        save.market.chefOrder = false;
+        if ((save.staff || []).some(e => e.role === 'chef')) save.events = [_t('🧑‍🍳 自动进货是关着的。想打开，去「食材市场」'), ...(save.events || [])].slice(0, 4);
       }
     }
     // Older saves may hold prices above the dish cap.
@@ -588,6 +586,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       let pool = itemsByTier[tier].filter(id => !picked.has(id) && (k === 0 ? D.ITEMS[id].cat === target.enemy.cat : true));
       if (!pool.length) pool = itemsByTier[tier].filter(id => !picked.has(id));
       if (!pool.length) pool = itemsByTier[tier];
+      pool = D.drawList(pool, k === 0 && pool.some(id => D.ITEMS[id].cat === target.enemy.cat) ? [target.enemy.cat] : null);
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
       const qty = 1;
@@ -1221,8 +1220,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function pickItemFromCat(cat, wantTier, seed, picked = new Set()) {
     let available = itemsByTier[wantTier].filter(k => !picked.has(k));
     if (!available.length) available = itemsByTier[wantTier];
-    const local = available.filter(k => D.ITEMS[k].cat === cat);
-    const pool = local.length ? local : available;
+    const pool = D.drawList(available, [cat]);
     return pool[seed % pool.length];
   }
   // Only the highest unlocked tier gains weight. Keep the table in data.js immutable.
@@ -1704,6 +1702,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
       let pool = itemsByTier[tier].filter(id => !picked.has(id));
       if (!pool.length) pool = itemsByTier[tier];
+      pool = D.drawList(pool);
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
       const qty = 1 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0);
@@ -3710,14 +3709,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <button class="craft-btn ${owned ? 'built' : ''}" data-make="${u.id}" ${(!can || owned) ? 'disabled' : ''}>${owned ? _t('已拥有') : _t('打造')}</button>
       `;
       if (!owned && can) {
-        row.querySelector('button').onclick = () => {
-          if (state.unlockedUtensils.includes(u.id)) return;
+        row.querySelector('button').onclick = () => mayUse(u.cost, () => {
+          if (state.unlockedUtensils.includes(u.id) || !stockHas(u.cost) || state.gold < (u.goldCost || 0)) return;
           Object.entries(u.cost).forEach(([k, n]) => { state.vault[k] -= n; });
           state.gold -= (u.goldCost || 0);
           state.unlockedUtensils.push(u.id);
           grantStove(state, u);
           saveState(); updateHUD(); renderTools(); cue('make'); toast(_t`已打造 ${u.name}${gift ? _t(" · 获赠") + gift.name : ""}！`);
-        };
+        });
       }
       ul.appendChild(row);
     });
@@ -4240,6 +4239,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const [id, cnt] of Object.entries(state.vault)) if (cnt > 0 && D.isVessel(id)) n += cnt;
     return n;
   }
+  // Vessels are building material too. Before a use that leaves fewer of them than there are tables, the player is asked.
+  function mayUse(cost, go) {
+    const used = Object.entries(cost || {}).reduce((n, [id, k]) => n + (D.isVessel(id) ? k : 0), 0), left = getTotalVesselsInVault() - used, tables = getLayoutBonuses().tables;
+    if (!used || left >= tables) go();
+    else ASK.sure({ icon: '🍽️', title: _t('器皿会不够用'), text: _t`这次会用掉 ${used} 件器皿，剩下 ${Math.max(0, left)} 件，店里有 ${tables} 张桌子。同时最多只能做 ${Math.max(0, left)} 份菜。`, yes: _t('照样使用') }).then(yes => { if (yes) go(); });
+  }
   function canCookDishFromVault(dish) {
     const recipe = Object.entries(dish.materials || {});
     return recipe.length > 0 && recipe.every(([id, need]) => (state.vault[id] || 0) >= need);
@@ -4312,6 +4317,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!wished.length) slip(s, 'wish');
     const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
+    (state.market.used ||= {})[dish.id] = (state.market.used[dish.id] || 0) + 1;
     if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
     else s.took = { ...dish.materials };
     const methods = dishMethods(dish), stages = kitchenPlan(methods, lb);
@@ -4343,7 +4349,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const BOSS = 'boss';
   function crew() {
     const chefs = getOnDutyStaff('chef'), waiters = getOnDutyStaff('waiter');
-    return { cooks: chefs.length ? chefs.map(e => e.uid) : [BOSS], hands: waiters.length ? waiters.map(e => e.uid) : [BOSS], solo: !chefs.length && !waiters.length };
+    const boss = isOut(BOSS) ? [] : [BOSS];
+    return { cooks: chefs.length ? chefs.map(e => e.uid) : boss, hands: waiters.length ? waiters.map(e => e.uid) : boss, solo: !!boss.length && !chefs.length && !waiters.length };
   }
   const nodeKey = n => n ? (n.uid ?? `${n.x},${n.y}`) : '';
   // Where each worker stands, in floor tiles, as the live view last saw it. Unseen workers count as equally near,
@@ -4487,7 +4494,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const leftMin = shift === 'morning' ? 30 - minInHour : 60 - minInHour;
     return { totalMin, dayIdx, minInHour, shift, leftMin };
   }
-  const getOnDutyStaff = role => (state.staff || []).filter(e => e.role === role && e.onDuty);
+  // Someone who is out shopping is not at work in the diner.
+  const isOut = uid => !!state.errand?.out && state.errand.who === uid;
+  const getOnDutyStaff = role => (state.staff || []).filter(e => e.role === role && e.onDuty && !isOut(e.uid));
   function getActiveChefSkill() {
     const chefs = getOnDutyStaff('chef');
     return chefs.length ? Math.max(...chefs.map(c => c.skill)) : state.upgrades.chef;
@@ -4912,22 +4921,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     }
 
-    // The chef shops before the diner decides whether it has to close.
+    // Deliveries come before the diner decides whether it has to close.
     if (refreshMaterialMarket()) changed = true;
-    if (state.market.autoDue || affordableDishes.some(d => wantsAutoBuy(d) && !canCookDishFromVault(d))) {
-      state.market.autoDue = false;
-      if (runChefMarketAutoBuy()) changed = true;
-    }
-    if (runChefOrders(affordableDishes)) changed = true;
+    if (stepShopping(affordableDishes)) changed = true;
 
     // 2. Guests walk to empty tables, wait inside, or join the queue outside.
     // With nothing on the menu the diner is closed. Missing stock keeps nobody away: guests find out at the table.
     const onMenu = affordableDishes.some(d => Object.keys(d.materials || {}).length);
     const portions = vesselCount ? affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0) : 0;
-    const shut = onMenu && state.autoClose && !portions;
-    if (shut !== !!state.shut) {
+    // 'shop': the boss, with no chef at work, closes the diner to go and buy food.
+    const shut = onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
+    if (shut !== (state.shut || false)) {
+      const shopped = shut === 'shop' || state.shut === 'shop' && !shut;
       state.shut = shut;
-      if (onMenu && state.autoClose) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
+      if (onMenu && state.autoClose && !shopped) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
       changed = true;
     }
     // Closed for lack of food: guests who would have come still count as lost orders, about as many as the tables could serve.
@@ -4955,7 +4962,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // Free gathering starts while there is still something to cook.
     // What the chef orders ahead must not hide a need: gathering is free and goes on above his stock.
-    const below = Math.max(GATHER_BELOW, chefOrders() ? 2 * D.ORDER.ahead(state.rep, sourceDishes.length) : 0);
+    const below = Math.max(GATHER_BELOW, chefOrders() ? 2 * Math.max(...sourceDishes.map(d => stockGoal(d, sourceDishes.length))) : 0);
     if (sourceDishes.some(d => portionsOf(d) < below)) {
       state.autoGatherSec = (state.autoGatherSec || 0) + 1;
       if (state.autoGatherSec >= gInterval) {
@@ -5003,6 +5010,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else if (mainMode === 'codex') refreshCodex();
     } else if (!away && onPage('kitchen', 'market') && $('marketCountdown')) {
       $('marketCountdown').textContent = formatMMSS(getMarketTimeLeft().leftSec);
+      if ($('batchCountdown')) $('batchCountdown').textContent = formatMMSS(batchLeft());
     }
   }
 
@@ -5049,20 +5057,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `${D.ITEMS[offer.id].name}×${qty}`;
     }).join(_t('、'));
   }
-  function runChefMarketAutoBuy() {
-    const m = state.market;
-    if (!hasHiredChef() || !(m.autoBudget > 0)) return false;
-    const plan = planRecipeBuy(Math.min(m.autoBudget, state.gold));
-    if (!plan.lines.length) return false;
-    const bought = buyPlan(plan), spent = plan.cost;
-    m.autoBudget -= spent;
-    m.autoSpent = (m.autoSpent || 0) + spent;
-    if (away) awayShopped += spent;
-    const nowTxt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    m.lastAutoLog = _t`最近自动采购（${nowTxt}）：${bought}（共 ${D.money(spent)} 金币）`;
-    pushEvent(_t`🧑‍🍳 厨师在食材市场自动采购：${bought}（-${D.money(spent)} 金币）`);
-    return true;
-  }
   // ---- Ordering: any material seen before, up to gold, at a price that rises with what was ordered this hour ----
   const orderedOf = id => state.market.ordered?.[id] || 0;
   const orderedAll = () => Object.values(state.market.ordered || {}).reduce((sum, n) => sum + n, 0);
@@ -5084,44 +5078,138 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Share of the latest meals that were cooked for nothing: the guest left before eating or paying.
   function noteMeal(lost) { state.wasted = (state.wasted ?? 0) * .95 + (lost ? .05 : 0); }
-  // With the switch on, the chef orders for ticked dishes before they run out, one portion at a time. He stops when the food costs
-  // more than the dish brings in, counting the meals that go to waste, and while orders already wait for a cook.
-  const chefOrders = () => hasHiredChef() && state.market.chefOrder !== false;
-  function tooDear(d) {
-    const cost = basketCost(Object.entries(d.materials || {})) * (1 - D.thriftChance(state.upgrades.thrift));
-    const learning = !state.guide.done && !state.guide.off;     // the first dishes must not run out
-    return cost > priceOf(d) * (learning ? 1 : 1 - (state.wasted ?? 0));
+  // ---- Buying food without being asked (the player's switch: market.chefOrder) ----
+  // A diner with a chef gets a delivery at fixed times of the clock, big enough for the guests until the next one.
+  // When a dish is about to run out in between, somebody calls it out and goes to buy: one of the chefs, while the others cook on
+  // (the boss covers for an only chef). With no chef at work the boss goes, once everything has sold out: the diner closes first.
+  // Both buy the hour's goods of the market where they are cheaper, and order the rest. Never at a loss: a dish is left out while
+  // its food costs more than it brings in, counting the meals that go to waste.
+  const buysFood = () => state.market.chefOrder !== false, chefOrders = () => hasHiredChef() && buysFood();
+  const learning = () => !state.guide.done && !state.guide.off;
+  // What a list of [id, pieces] costs: { cost, lots, orders }, or null when some of it cannot be bought anywhere here.
+  function quote(list) {
+    const lots = [], orders = []; let cost = 0;
+    for (const [id, n] of list) {
+      const own = canOrder(id), lot = (state.market.offers || []).find(o => o.id === id && o.stock > 0);
+      const k = lot && (!own || lot.price <= D.orderPrice(id, orderedOf(id), orderedAll(), D.ORDER.size(state.rep))) ? Math.min(n, lot.stock) : 0;
+      if (n > k && !own) return null;
+      if (k) { lots.push([lot, k]); cost += k * lot.price; }
+      if (n > k) orders.push([id, n - k]);
+    }
+    return { cost: cost + basketCost(orders), lots, orders };
   }
-  // The dishes he leaves out for that reason, once they have run out. The player reads it where food is bought and dishes are priced.
+  // What the food of one portion may cost at most.
+  const worth = d => priceOf(d) * (learning() ? 1 : 1 - (state.wasted ?? 0)) / (1 - D.thriftChance(state.upgrades.thrift));   // the first dishes must not run out
+  function tooDear(d) {
+    const q = quote(Object.entries(d.materials || {}));
+    return !!q && q.cost > worth(d);
+  }
+  // The dishes left out for that reason, once they have run out. The player reads it where food is bought and dishes are priced.
   const chefSkips = () => chefOrders() ? getAutoBuyDishes().filter(d => Object.keys(d.materials || {}).length && !canCookDishFromVault(d) && tooDear(d)) : [];
   const skipNote = () => {
     const names = chefSkips().map(d => _t`「${d.name}」`);
     return names.length ? `<div class="rec-desc chef-skip">${_t`${names.slice(0, 2).join('') + (names.length > 2 ? '…' : '')}的食材现在订货会亏本，厨师先不订。可以向旅商买，或去种、去抓。`}</div>` : '';
   };
-  let toldSkip = '';
-  function runChefOrders(dishes) {
-    const m = state.market, ahead = D.ORDER.ahead(state.rep, dishes.length);
-    if (!chefOrders()) return false;
-    if (state.seats.filter(s => s?.phase === 'cooking' && !s.elapsed).length >= Math.max(1, getOnDutyStaff('chef').length)) return false;
-    let spent = 0;
-    for (const d of dishes) {
-      const need = Object.entries(d.materials || {});
-      if (!wantsAutoBuy(d) || !need.length || portionsOf(d) >= ahead || !need.every(([id]) => canOrder(id))) continue;
-      if (tooDear(d)) {
-        const now = m.hourIdx + ':' + d.id;     // told once an hour
-        if (!away && !portionsOf(d) && toldSkip !== now) { toldSkip = now; pushEvent(_t`🧑‍🍳「${d.name}」的食材现在订货会亏本，厨师先不订`); }
-        continue;
-      }
-      const lack = need.map(([id, n]) => [id, Math.max(0, n * (portionsOf(d) + 1) - (state.vault[id] || 0))]).filter(([, n]) => n);
-      if (basketCost(lack) > state.gold) continue;
-      for (const [id, n] of lack) {
-        spent += orderIn(id, n);
-        (state.farmBought ||= {})[id] = (state.farmBought[id] || 0) + n;   // the factory is asked for it next hour
-      }
-    }
-    m.orderSpent = (m.orderSpent || 0) + spent;
+  // Portions of a dish that guests will order until the next delivery: as many as lately, or a guess from the tables and passers-by.
+  const batchTicks = () => D.SHOP.batchMin * 60 * (awayLong ? D.AWAY.rate : 1);
+  function portionsDue(d, dishes) {
+    const m = state.market, rate = m.pace?.[d.id];
+    const guess = Math.min(D.FOOTFALL.perHour(state.rep), tableCount() * 3600 / D.FOOTFALL.visitSec) / 3600 / Math.max(1, dishes);
+    return Math.max((rate ?? guess) * batchTicks(), m.used?.[d.id] || 0);
+  }
+  const stockGoal = (d, dishes) => Math.ceil(portionsDue(d, dishes) * D.SHOP.spare) + D.ORDER.ahead(state.rep, dishes);
+  // Buys for [dish, portions] pairs, a little of each in turn, so that short money still gives some of everything.
+  function stockUp(goals, budget) {
+    const need = {}, got = {}; let spent = 0;
+    for (const [d, n] of goals) for (const [id, k] of Object.entries(d.materials)) need[id] = (need[id] || 0) + k * n;
+    let open = goals.map(([d, n]) => ({ d, lot: Math.max(1, Math.ceil(n / 8)) }));
+    while (open.length) open = open.filter(g => {
+      const lack = Object.entries(g.d.materials).map(([id, k]) => [id, Math.min(k * g.lot, need[id] - (state.vault[id] || 0))]).filter(([, n]) => n > 0);
+      const q = lack.length && !tooDear(g.d) ? quote(lack) : null;
+      if (!q) return false;
+      // Prices rise while buying: a lot that is no longer worth it is tried once more as single portions.
+      if (q.cost > budget - spent || q.cost > worth(g.d) * Math.max(...lack.map(([id, n]) => n / g.d.materials[id]))) { const less = g.lot > 1; g.lot = 1; return less; }
+      for (const [lot, n] of q.lots) { lot.stock -= n; state.gold -= n * lot.price; state.vault[lot.id] = (state.vault[lot.id] || 0) + n; markDiscoveredItem(lot.id); }
+      for (const [id, n] of q.orders) { orderIn(id, n); (state.farmBought ||= {})[id] = (state.farmBought[id] || 0) + n; }   // the factory is asked for it next hour
+      for (const [id, n] of lack) got[id] = (got[id] || 0) + n;
+      spent += q.cost; return true;
+    });
+    state.market.orderSpent = (state.market.orderSpent || 0) + spent;
     if (away) awayShopped += spent;
-    return spent > 0;
+    const names = Object.entries(got).sort((a, b) => b[1] - a[1]).map(([id, n]) => D.ITEMS[id].name + '×' + n);
+    return { spent, text: names.slice(0, 4).join(_t('、')) + (names.length > 4 ? '…' : '') };
+  }
+  // Said in the live view, over the head of whoever says it.
+  let shout = null, toldSkip = '';
+  const call = (who, text) => { if (!away) shout = { who, text, until: Date.now() + D.SHOP.callSec * 1000 }; };
+  const batchNow = () => Math.floor(dinerNow() / (D.SHOP.batchMin * 60000));
+  const batchLeft = () => Math.ceil(((batchNow() + 1) * D.SHOP.batchMin * 60000 - dinerNow()) / 1000);
+  const workerName = uid => uid === BOSS ? _t('店长') : state.staff.find(e => e.uid === uid)?.name || _t('厨师');
+  function delivery(dishes) {
+    const m = state.market;
+    m.batch = batchNow();
+    // Too short a time says nothing about how a dish sells.
+    if ((m.usedSec || 0) >= 90) m.pace = Object.fromEntries(dishes.map(d => [d.id, (m.used?.[d.id] || 0) / m.usedSec]));
+    m.used = {}; m.usedSec = 0;
+    if (!chefOrders()) return;
+    const wages = state.staff.reduce((sum, e) => sum + (e.wage || 0), 0);
+    const got = stockUp(dishes.filter(d => wantsAutoBuy(d) && Object.keys(d.materials || {}).length).map(d => [d, stockGoal(d, dishes.length)]), Math.max(0, Math.min(state.gold * D.SHOP.share, state.gold - wages)));
+    if (!got.spent) return;
+    noteGuide('shop_batch');
+    m.lastAutoLog = _t`最近一次进货（${new Date(dinerNow()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}）：${got.text}（共 ${D.money(got.spent)} 金币）`;
+    pushEvent(_t`🚚 定时进货到了：${got.text}（-${D.money(got.spent)} 金币）`);
+    const chef = getOnDutyStaff('chef')[0];
+    if (chef) call(chef.uid, _t('进货到了！'));
+  }
+  function stepErrand(dishes) {
+    const e = state.errand, boss = e.who === BOSS;
+    if (state.market.chefOrder === false || !boss && !state.staff.some(x => x.uid === e.who)) { state.errand = null; return; }      // switched off, or left the diner for good
+    if (e.say > 0) { e.say--; return; }
+    if (!e.out) {
+      // The boss first serves whoever has ordered. A chef finishes the pan, but not for long.
+      if (boss ? state.seats.some(s => s?.dishName) || state.checkoutQueue.length : state.seats.some(s => s?.cook === e.who) && ++e.hold <= D.SHOP.holdSec) return;
+      e.out = true; noteGuide('shop_trip');
+      pushEvent(boss ? _t('🧺 店长关了店，出门买菜') : _t`🧺 ${workerName(e.who)} 出门买菜`);
+      return;
+    }
+    if (--e.left > 0) return;
+    state.errand = null; state.market.shopRest = D.SHOP.restSec;
+    const until = boss ? 1 : Math.min(1, batchLeft() / (D.SHOP.batchMin * 60));
+    const short = dishes.filter(d => wantsAutoBuy(d) && Object.keys(d.materials || {}).length && (boss || e.dishes.includes(d.id) || portionsOf(d) <= lowMark(d, dishes.length)));
+    const got = stockUp(short.map(d => [d, Math.ceil(portionsDue(d, dishes.length) * until) + D.ORDER.ahead(state.rep, dishes.length)]), state.gold);
+    pushEvent(got.spent ? _t`🧺 ${workerName(e.who)} 买回：${got.text}（-${D.money(got.spent)} 金币）` : _t`🧺 ${workerName(e.who)} 没买到东西`);
+    call(e.who, got.spent ? _t('买回来了！') : _t('没买到…'));
+  }
+  const lowMark = (d, dishes) => Math.max(1, Math.ceil(portionsDue(d, dishes) * D.SHOP.low));
+  function stepShopping(dishes) {
+    const m = state.market;
+    m.usedSec = (m.usedSec || 0) + 1;
+    if (m.batch !== batchNow()) { delivery(dishes); return true; }
+    if (state.errand) { stepErrand(dishes); return true; }
+    if (m.shopRest > 0) { m.shopRest--; return false; }
+    if (!buysFood() || !getTotalVesselsInVault()) return false;
+    const chefs = getOnDutyStaff('chef'), wanted = dishes.filter(d => wantsAutoBuy(d) && Object.keys(d.materials || {}).length);
+    // Closing costs guests, so the boss only goes when nothing is left to sell, and not while the first steps are being learned.
+    if (!chefs.length && (learning() && state.guide.at[0] < 4 || dishes.some(portionsOf))) return false;
+    const short = wanted.filter(d => portionsOf(d) <= (chefs.length ? lowMark(d, dishes.length) : 0)).sort((a, b) => portionsOf(a) - portionsOf(b));
+    if (!short.length) return false;
+    const cooking = new Set(state.seats.map(s => s?.cook).filter(Boolean));
+    const who = chefs.length ? [...chefs].sort((a, b) => cooking.has(a.uid) - cooking.has(b.uid) || a.skill - b.skill)[0].uid : BOSS;
+    const deals = short.map(d => ({ d, q: quote(Object.entries(d.materials)) })), fair = deals.filter(x => x.q && !tooDear(x.d)), go = fair.filter(x => x.q.cost <= state.gold);
+    m.shopRest = D.SHOP.restSec;
+    const name = (go[0] || fair[0] || deals[0]).d.name.replace(_t('【UR】'), '');
+    if (go.length) {
+      if (chefs.length && batchLeft() <= D.SHOP.waitSec) { m.shopRest = 15; call(who, _t`「${name}」\n快没料了，等进货！`); return false; }
+      state.errand = { who, say: D.SHOP.sayTicks, hold: 0, out: false, left: D.SHOP.tripSec, dishes: go.map(x => x.d.id) };
+      call(who, who === BOSS ? _t('菜卖完了，\n先关店去买菜！') : _t`「${name}」\n快没料了，我去买！`);
+      pushEvent(who === BOSS ? _t('🗣️ 店长：菜卖完了，先关店去买菜！') : _t`🗣️ ${workerName(who)}：「${name}」快没料了，我去买！`);
+      return true;
+    }
+    const why = fair.length ? _t`「${name}」\n快没料了，钱不够买！` : deals.some(x => x.q) ? _t`「${name}」\n快没料了，现在买会亏！` : _t`「${name}」\n快没料了，市场没卖！`;
+    call(who, why);
+    const now = m.hourIdx + ':' + short.map(d => d.id);     // written down once an hour
+    if (!away && toldSkip !== now) { toldSkip = now; pushEvent('🗣️ ' + workerName(who) + _t('：') + why.replace('\n', '')); }
+    return false;
   }
   function refreshMaterialMarket(nowMs = dinerNow()) {
     const { hourIdx } = getMarketTimeLeft(nowMs);
@@ -5138,10 +5226,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const stock = 3 + Math.floor(Math.random() * 8);
       return { id, price: D.getMerchantSellPrice(id, 2), stock, maxStock: stock };
     });
-    state.market.autoDue = true;   // the next restaurant tick shops, also when an open market page refreshed the goods
-    state.market.autoSpent = 0;
     Object.assign(state.market, { ordered: {}, gathered: 0, orderSpent: 0 });
-    state.market.autoBudget = hourIdx >= (state.market.autoFrom || 0) ? Math.floor(state.gold * D.AUTO_BUY.share) : 0;
     return true;
   }
 
@@ -5679,7 +5764,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       d.farm && [_t`培育工厂升到 Lv.${d.farm}`, (state.farmLv || 1) >= d.farm],
       d.items && [_t`图鉴收集 ${d.items} 种素材（现有 ${kinds}）`, kinds >= d.items]].filter(Boolean);
   }
-  const floorReady = floor => { const deeds = floorDeeds(floor); return !!floor && state.gold >= floor.cost && (!deeds.length || deeds.some(x => x[1])); };
+  const floorReady = floor => { const deeds = floorDeeds(floor); return !!floor && state.gold >= floor.cost && stockHas(floor.parts || {}) && (!deeds.length || deeds.some(x => x[1])); };
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
     const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next);
@@ -5690,6 +5775,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="rec-title">扩建店面 <span style="color:var(--amber);">${now.cols} × ${now.rows}</span></div>
             <div class="rec-desc">可摆放 ${now.cols * now.rows} 格${next ? _t` → ${next.cols} × ${next.rows}，共 ${next.cols * next.rows} 格` : ''}</div>
             ${deeds.length ? `<div class="rec-desc">${_t('还要完成：')}${deeds.map(([text, ok]) => `<span style="color:${ok ? '#9ef0aa' : '#ffbd6b'}">${ok ? '✓ ' : ''}${text}</span>`).join(_t(' 或 '))}</div>` : ''}
+            ${next?.parts ? `<div class="rec-desc">${_t('建材：')}</div>${partChips({ cost: next.parts })}` : ''}
           </div>
           <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${floorReady(next) ? '' : 'disabled'}>${next ? _t`<span>扩建</span><b>${COIN}${D.money(next.cost)}</b>` : _t('已满级')}</button>
         </div>` + Object.entries(D.UPGRADES).map(([key, u]) => {
@@ -5714,15 +5800,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).join('') + `</div>`;
     renderDinerInfo();
 
-    $('btnExpand').onclick = () => {
-      if (!floorReady(next)) return;
-      state.gold -= next.cost;
+    $('btnExpand').onclick = () => floorReady(next) && mayUse(next.parts, () => {
+      if (!floorReady(next) || D.FLOORS[state.floor + 1] !== next) return;
+      payParts({ gold: next.cost, cost: next.parts || {} });
       state.floor += 1;
       moveFrontOut(state, now, next);
       cue('upgrade');
       saveState(); updateHUD(); renderRestaurantUpgrades();
       toast(_t`店面扩建到 ${next.cols} × ${next.rows}` + (next.cols + next.rows > 14 ? _t('，可拖动画面查看') : ''));
-    };
+    });
     pane.querySelectorAll('[data-upg]').forEach(b => {
       b.onclick = () => {
         const key = b.dataset.upg, u = D.UPGRADES[key], lv = state.upgrades[key];
@@ -5749,6 +5835,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pane.querySelectorAll('[data-order-tab]').forEach(b => { b.onclick = () => go({ on: !!b.dataset.orderTab }); });
     pane.querySelectorAll('[data-order-cat]').forEach(b => { b.onclick = () => go({ cat: b.dataset.orderCat }); });
   }
+  // The switch for buying without being asked, on both pages of the market.
+  function shopBar() {
+    const m = state.market, on = buysFood(), chef = hasHiredChef(), e = state.errand;
+    const now = e?.out ? _t`🧺 ${workerName(e.who)} 正在外面买菜` : !on ? _t('已关闭。缺料时要自己买。') : chef ? _t`下次进货 ${'<b id="batchCountdown">' + formatMMSS(batchLeft()) + '</b>'}` : _t('没有厨师：菜全部卖完时，店长先关店，再去买菜。');
+    return `<div class="order-auto">
+        <button class="auto-buy" id="btnChefOrder" role="checkbox" aria-checked="${on}"><i aria-hidden="true"></i><span>${_t('自动进货')}</span></button>
+        <span>${_t('本小时已花')} ${COIN}${D.money(m.orderSpent || 0)}</span>
+      </div>
+      <div class="rec-desc shop-now">${now}${on && m.lastAutoLog ? '<br>' + m.lastAutoLog : ''}</div>
+      <details class="rule-fold shop-help"><summary>${_t('自动进货怎么运作')}</summary>
+        <p>${_t`有厨师时，每 ${D.SHOP.batchMin} 分钟到一批货，数量看最近卖了多少，每次最多用一半金币。`}</p>
+        <p>${_t('中途快没料，厨师会喊出来，派一人出门买，其他厨师继续做菜。只有一位厨师时，店长先顶上。')}</p>
+        <p>${_t('先买本轮市场里便宜的，其余按订货价买。只买菜单中打勾的菜，会亏本的不买。')}</p>
+      </details>` + skipNote();
+  }
+  function bindShopBar() { if ($('btnChefOrder')) $('btnChefOrder').onclick = () => { state.market.chefOrder = !buysFood(); saveState(); renderMaterialMarket(); }; }
   function renderOrders(pane) {
     const m = state.market, O = D.ORDER, size = O.size(state.rep), lot = Math.round(O.lot * size), wanted = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {})));
     const ids = Object.keys(D.ITEMS).filter(id => canOrder(id) && (orderView.cat === 'menu' ? wanted.has(id) : D.ITEMS[id].cat === orderView.cat && (state.discoveredItems.includes(id) || wanted.has(id))))
@@ -5760,17 +5862,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="market-clock"><strong>${_t('本小时已订')} · ${all}</strong><span>${_t('恢复原价')} <b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b></span></div>
       <details class="rule-fold order-help" ${rulesOpen ? 'open' : ''}><summary>${_t('订货范围与涨价规则')}</summary>
         <p>${D.rarityText(_t`见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${lot} 份涨价一次，所有材料合计每订 ${Math.round(O.allLot * size)} 份再一起涨一次。名声越高，能便宜订的份数越多。`)}</p>
-        ${hasHiredChef() ? `<p>${_t('厨师只订菜单中打勾的菜所需的材料。订价高过菜价就停订，客人等不及离开、食材白费时，更早停订。')}</p>` : ''}
       </details>`
-      + (hasHiredChef() ? `<div class="order-auto">
-          <button class="auto-buy" id="btnChefOrder" role="checkbox" aria-checked="${chefOrders()}"><i aria-hidden="true"></i><span>${_t('缺料时厨师自动订货')}</span></button>
-          <span>${_t('本小时已花')} ${COIN}${D.money(m.orderSpent)}</span>
-        </div>` + skipNote() : '')
+      + shopBar()
       + `<div class="card-list">${ids.map(id => { const def = D.ITEMS[id], ti = D.TIERS[def.tier], n = orderedOf(id);
         return `<div class="card-row"><div class="rec-ico">${itemIco(def)}</div><div class="rec-info"><div class="rec-title" >${D.rarity(ti.id)} ${def.name}</div>
           <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n, all, size))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
           <div class="order-keys">${key(id, 1)}${key(id, lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`;
-    if ($('btnChefOrder')) $('btnChefOrder').onclick = () => { m.chefOrder = !chefOrders(); saveState(); renderMaterialMarket(); };
+    bindShopBar();
     pane.querySelectorAll('[data-order-id]').forEach(b => {
       b.onclick = () => {
         const id = b.dataset.orderId, qty = Number(b.dataset.qty), cost = orderIn(id, qty);
@@ -5789,16 +5887,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const offers = state.market.offers || [];
     const chefHired = hasHiredChef();
     const neededSet = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {})));
-    const share = Math.round(D.AUTO_BUY.share * 100), portions = D.AUTO_BUY.portions;
+    const portions = D.AUTO_BUY.portions;
 
     let autoCardHtml = '';
     const count = getAutoBuyDishes().length;
     if (!chefHired) {
-      autoCardHtml = `<details class="rule-fold market-help"><summary>${_t('按菜谱采购 · 需厨师')}</summary><p>${_t('聘请厨师后可按菜谱采购。厨师也会为菜单中已勾选的菜自动买料。')}</p></details>`;
+      autoCardHtml = `<details class="rule-fold market-help"><summary>${_t('按菜谱采购 · 需厨师')}</summary><p>${_t('聘请厨师后可按菜谱采购。')}</p></details>`;
     } else {
       const once = planRecipeBuy(state.gold), all = planRecipeBuy(state.gold, true);
       const cost = p => p.lines.length ? `${COIN}${D.money(p.cost)}` : (p.short ? _t('金币不足') : _t('无需购买'));
-      const m = state.market, waits = m.hourIdx < (m.autoFrom || 0);
       autoCardHtml = _t`
         <div class="account-card highlight">
           <b>🧑‍🍳 按菜谱采购 · ${count} 道菜</b>
@@ -5808,8 +5905,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </div>
           <div style="font-size:12px;color:var(--muted);line-height:1.5;">一次：每道菜补到 ${portions} 份。全部：买光本轮市场里这些菜要用的材料。只算贩卖中并在「菜单定价」打勾的菜。</div>
           ${once.short || all.short ? _t('<div style="font-size:12px;color:#ffbd6b;">金币不够买齐，会买到金币用完为止</div>') : ''}
-          <div style="font-size:12px;color:var(--muted);line-height:1.5;">${waits ? _t('自动采购从下个整点开始') : _t`自动采购本小时已花 ${D.money(m.autoSpent)}，还可花 ${D.money(m.autoBudget)}`}（每小时最多用 ${share}% 的金币）</div>
-          ${m.lastAutoLog ? `<div style="font-size:12px;color:#bdf2c5;">${m.lastAutoLog}</div>` : ''}
         </div>
       `;
     }
@@ -5843,11 +5938,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pane.innerHTML = marketTabs() + `
       <div class="market-clock"><strong>${_t('本轮市场')} · ${offers.length}</strong>
         <span>${_t('下次刷新')} <b id="marketCountdown">${formatMMSS(leftSec)}</b></span></div>
+      ${shopBar()}
       ${autoCardHtml}
       <div class="market-lots">${offerRows}</div>
       <p class="rec-desc">${_t('每小时随机刷新 10–15 种材料，购入后直接入库，可在图鉴查看。')}</p>
     `;
     if (helpOpen) pane.querySelector('.market-help').open = true;
+    bindShopBar();
 
     bindMarketTabs(pane);
     for (const [id, everything] of [['btnBuyOnce', false], ['btnBuyMenu', true]]) {
@@ -5980,9 +6077,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const dishes = (state.dishes || []).filter(d => d.materials && d.materials[id]).map(d => d.name);
     const gear = Object.values(D.EQUIP_ITEMS).filter(e => !e.rare && e.craftCost.items[id]).map(e => e.name);
     const furniture = D.FURNITURE.filter(f => f.craftCost?.[id]).map(f => f.name);
+    const floors = D.FLOORS.filter((f, i) => i > state.floor && f.parts?.[id]).map(f => f.cols + ' × ' + f.rows);
+    const plant = [...F.levels, ...F.halls, ...F.helper.hire].some(x => x.cost[id]);
     return [D.ITEMS[id].desc, ...tasteAbout(id), D.isVessel(id) && _t('🍽️ 器皿：客人点餐时用来盛菜。'),
       tools.length && _t('🔨 打造厨具要用：') + tools.join(_t('、')), gear.length && _t('🛡️ 制作装备要用：') + gear.join(_t('、')),
       furniture.length && _t('🪑 制作家具要用：') + furniture.join(_t('、')),
+      floors.length && _t('🏗️ 扩建店面要用：') + floors.slice(0, 4).join(_t('、')) + (floors.length > 4 ? ' …' : ''), plant && _t('🌱 培育工厂升级和扩建要用。'),
       dishes.length && _t('🍲 菜谱要用：') + dishes.slice(0, 6).join(_t('、')) + (dishes.length > 6 ? ' …' : '')];
   }
   const partList = cost => Object.entries(cost || {}).map(([id, n]) => `${itemIco(D.ITEMS[id])}${D.ITEMS[id].name}×${n}`).join(_t('、'));
@@ -6563,19 +6663,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const FURNITURE_TABS = ['table', 'stove', 'decor', 'wall'];
   const buildPic = f => FURN_BOX[f.id] ? `<span class="build-pic">${furnPicHtml(f.id, 76, 62, '1px')}</span>` : f.id.startsWith('w_') ? wallIcon(f) : furnitureIcon(f);
   function liftSheet(on) {
+    const was = $('buildPanel').classList.contains('up');
     $('buildPanel').classList.toggle('up', on);
     $('buildLift').setAttribute?.('aria-expanded', String(on));
+    if (editMode && !!was !== on && !pull?.live) paintTray(pickedPiece());
   }
-  // The picked piece on a card of its own. It is dragged into the diner from there; one that is not owned yet is made or bought first.
+  const pickedPiece = () => FURNITURE_TABS.includes(buildTab) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter');
+  // The picked piece on a card of its own, on top of the raised list: what it does, and the keys to make it and to place it.
+  // "Place" lowers the list and the card together, and from there the card is dragged into the diner.
   function paintTray(f) {
     const tray = $('buildTray'), info = $('buildInfo');
     tray.hidden = !f; info.hidden = !!f;
     if (!f) { tray.innerHTML = ''; return; }
     const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), n = stockOf(f.id), ok = wall || out ? state.gold >= f.cost : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
-    tray.innerHTML = `<div class="tray-card ${n ? 'ready' : ''}" data-tray="${f.id}">${buildPic(f)}<div><b>${f.name}</b><br>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`} · ${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}${
-      n ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : f.rare ? '' : `<span class="tray-cost">${wall || out ? COIN + D.money(f.cost) : craftText(f)}</span>`}</div>${n || f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall || out ? _t('购买') : _t('制作')}</button>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
-    if (!n && !f.rare) $('buildGet').onclick = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); };
+    const pull = n && !$('buildPanel').classList.contains('up'), price = f.rare ? '' : `<span class="tray-cost">${wall || out ? COIN + D.money(f.cost) : craftText(f)}</span>`;
+    tray.innerHTML = `<div class="tray-card ${pull ? 'ready' : ''}" data-tray="${f.id}">${buildPic(f)}<div><b>${f.name}</b><br>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`} · ${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}${
+      pull ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : price}</div>${pull ? '' : `<div class="tray-keys">${f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall || out ? _t('购买') : _t('制作')}</button>`}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+    if (!pull) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
+    if (!pull && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (out || wall || !canCraft(f)) get(); else mayUse(f.craftCost, get); };
     $('trayClose').onclick = () => { buildPick = null; select(null); };
   }
   function renderBuild() {
@@ -6584,7 +6690,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('buildTabs').innerHTML = BUILD_TABS.map(([id, name]) => `<button class="subtab-btn ${buildTab === id ? 'active' : ''}" data-build="${id}">${name}</button>`).join('');
     $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; liftSheet(FURNITURE_TABS.includes(buildTab)); renderBuild(); }; });
     const body = $('buildBody'), info = $('buildInfo');
-    paintTray(FURNITURE_TABS.includes(buildTab) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter'));
+    paintTray(pickedPiece());
     pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
@@ -6648,11 +6754,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).join('')}</div>`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => {
-        draft = null; buildPick = b.dataset.card; liftSheet(false); renderBuild();
-        setTimeout(() => { const one = body.querySelector?.('.build-card.on'); if (one) body.scrollTop = one.offsetTop - body.offsetTop; }, 300);   // once the list is low again: the picked card stays in view
+        draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild();
+        setTimeout(() => { const one = body.querySelector?.('.build-card.on'); if (one) body.scrollTop = one.offsetTop - body.offsetTop; }, 300);   // once the list has stopped: the picked card stays in view
       };
     });
-    info.innerHTML = buildTab === 'decor' ? _t('选一件摆设，再把它的卡片拖到室内或街边。') : _t('选一件家具，再把它的卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。');
+    info.innerHTML = buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。');
   }
   function setBuildMode(on) {
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
@@ -6843,7 +6949,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Direct encounters (adventure.js). The AR state is set aside during a fight and put back afterwards.
   const adventure = window.RIFT_ADVENTURE.create({
-    itemIco,
+    itemIco, mayUse,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
@@ -7161,7 +7267,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Object.keys(want).filter(id => (state.vault[id] || 0) < want[id]);
   }
   // The factory level from which swap orders bring it, 0 for never.
-  const swapLevel = id => D.growPlan(id) || D.ITEMS[id].tier > 3 ? 0 : Math.max(1, D.ITEMS[id].tier);
+  const swapLevel = id => D.growPlan(id) || D.ITEMS[id].tier > 4 ? 0 : D.ITEMS[id].tier === 4 ? 5 : Math.max(1, D.ITEMS[id].tier);
   function newSwap(others = []) {
     const lv = state.farmLv || 1, any = list => list[Math.floor(Math.random() * list.length)];
     const offered = new Set(others.flatMap(o => Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv);
@@ -7242,7 +7348,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Growing the factory itself
   function upgradeFarm() {
     const next = F.levels[state.farmLv || 1];
-    if (mainMode !== 'farm' || !next || !canPay(next)) return;
+    const can = () => mainMode === 'farm' && next && canPay(next) && F.levels[state.farmLv || 1] === next;
+    if (can()) mayUse(next.cost, () => { if (can()) raiseFarm(next); });
+  }
+  function raiseFarm(next) {
     payParts(next);
     state.farmLv = (state.farmLv || 1) + 1;
     farmOpen = -1;
@@ -7255,7 +7364,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function buildHall() {
     const h = F.halls[state.farmHalls || 0];
-    if (mainMode !== 'farm' || !h || hallBlock(h) || !canPay(h)) return;
+    const can = () => mainMode === 'farm' && h && !hallBlock(h) && canPay(h) && F.halls[state.farmHalls || 0] === h;
+    if (can()) mayUse(h.cost, () => { if (can()) raiseHall(h); });
+  }
+  function raiseHall(h) {
     payParts(h);
     state.farmHalls = (state.farmHalls || 0) + 1;
     if (h.kind === 'grow') for (let n = 0; n < F.hallPlots; n++) state.farm.push({ id: F.free, end: 0 });
@@ -8284,7 +8396,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         dayPhase: (Date.now()%3600000)/900000-.5,
         front: draft?.kind === 'outdoor' ? { ...state.front, items: [...(state.front?.items || []).filter(n => n !== draft.from), { ...draft, uid: 'draft' }] } : draft?.kind === 'floor' ? { ...state.front, items: state.front.items.filter(n => n !== draft.from) } : state.front,
         frontLure: getFrontLureBonus(),
-        staff: state.staff,
+        staff: state.errand?.out ? state.staff.map(e => isOut(e.uid) ? { ...e, onDuty: false, out: true } : e) : state.staff,
+        bossOut: isOut(BOSS),
+        shout: shout && shout.until > Date.now() ? shout : null,
         hasFullStaff: hasFullStaff(),
         job: bossJob(), get station() { return workStation(this.job); },
         tasks: staffTasks(),

@@ -24,7 +24,7 @@ const names = html => [...html.matchAll(/class="rank-no n(\d+)".*?<b>(.*?)<\/b>/
 (async () => {
   // The rules know the size of the codex and the fastest boss times. A new entry in the game changes the number there too, and the rules go out first.
   const rules = fs.readFileSync('firestore.rules', 'utf8');
-  assert.equal(total, 489 - 32 + 108 - 4 + 10 + 15);
+  assert.equal(total, 489 - 32 + 108 - 4 + 10 + 15 + 18 + 4);
   // The rules may allow more than there is: 4 entries left the game in v13.51 and the rules on the server stayed as they were.
   const most = Number(/scoreOk\('codex', 1, (\d+)\)/.exec(rules)[1]); assert(most >= total || fs.readFileSync('boards.js', 'utf8').includes(`CODEX_MOST = ${most};`), 'more than the server takes must not be sent: ' + total);
   for (const [k, v] of Object.entries(B.LEAST)) if (k !== 'score') { assert(rules.includes(`scoreOk('${k}', ${v}, 3600)`), k); assert(v < H.bossTime(k.replace(/h$/, '')) / 2); }

@@ -96,11 +96,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return text.replace(/<span class="rarity"[^>]*>[IV]+<\/span>|<[^>]+>|\b(VI|IV|V|III|II|I)\b/g,
       (part, tag) => tag ? rarity(TIERS.find(t => t.tag === tag).id) : part);
   }
+  // Building materials for the big steps, from 10 x 7 on. Up to IV everything can be ordered; V, for the last four, is found, or swapped for in a factory of level 5.
+  const FLOOR_PARTS = [{ j_alloy_plate: 6 }, { j_alloy_plate: 8, j_servo: 4 }, { j_fiber: 8, j_stone_slab: 2 }, { j_lens: 4, j_alloy_plate: 10 }, { j_memory_core: 4, j_steel_tray: 3 },
+    { j_power_cell: 6, j_servo: 8 }, { j_lens: 6, j_crystal_dish: 2 }, { j_memory_core: 8, j_alloy_plate: 16 }, { j_power_cell: 10, j_gold_platter: 2 }, { j_lens: 10, j_fiber: 20 },
+    { j_memory_core: 12, j_silver_bowl: 4 }, { j_power_cell: 14, j_servo: 20 }, { j_star_steel: 1, j_lens: 12 }, { j_star_steel: 2, j_memory_core: 14 }, { j_rift_crystal: 2, j_power_cell: 16 }, { j_star_steel: 3, j_rift_crystal: 3 }];
   const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,30000],[7,5,100000],[8,5,300000,{ explore: 2, farm: 2 }],[8,6,650000],[9,6,1250000,{ boss: 'boss', grade: 0, farm: 3 }],
     [9,7,3000000],[10,7,7000000,{ boss: 'boss2', grade: 1, farm: 4 }],[10,8,10000000],[11,8,14000000,{ boss: 'boss3', grade: 2, farm: 5 }],[12,8,18000000],[12,9,24000000,{ items: 200 }],
     [13,9,30000000],[13,10,38000000],[14,10,47000000],[14,11,58000000],[15,11,71000000],[15,12,86000000],
     [16,12,104000000],[16,13,125000000],[17,13,151000000],[17,14,182000000],[18,14,219000000]]
-    .map(([cols, rows, cost, deed]) => ({ cols, rows, cost, deed }));
+    .map(([cols, rows, cost, deed], i) => ({ cols, rows, cost, deed, parts: FLOOR_PARTS[i - 10] }));
 
   // Wall looks are bought once. Decorations are bought one by one. None of them changes income.
   const WALL_BASES = [
@@ -146,14 +150,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   const EXPLORE_LEVELS = [
-    { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.8,.2,0], urRate: .004, attack: .05 },
-    { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,5,.95,.05], urRate: .006, attack: .07 },
-    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [8,46,31,12,2.7,.3], urRate: .008, attack: .09 },
-    { lv: 4, fee: 50, probs: [0,21,51,22,5,1], urRate: .010, attack: .12 },
-    { lv: 5, fee: 100, probs: [0,0,46,35,15,4], urRate: .012, attack: .15 }
+    { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.74,.26,0], urRate: .004, attack: .05 },
+    { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,4.7,1.24,.06], urRate: .006, attack: .07 },
+    { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [8,46,31,11.1,3.5,.4], urRate: .008, attack: .09 },
+    { lv: 4, fee: 50, probs: [0,21,50,21.2,6.5,1.3], urRate: .010, attack: .12 },
+    { lv: 5, fee: 100, probs: [0,0,42,33.5,19.5,5], urRate: .012, attack: .15 }
   ];
   // Victory bonus only. There is no sixth exploration level.
-  const TOP_AMBUSH = { probs: [0,0,27,42,23,8] };
+  const TOP_AMBUSH = { probs: [0,0,24,36,30,10] };
   function getExploreLevelDef(lv) {
     return EXPLORE_LEVELS[Math.max(0, Math.min(EXPLORE_LEVELS.length - 1, (lv || 1) - 1))];
   }
@@ -180,7 +184,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const PAIR_ROWS = 19;
   const FURNITURE = [
     { id: 'f_scrap_table',   name: _t('废铁拼装餐桌'), ico: '🪑', cat: 'table', goldCost: 60,   craftCost: { rust_plate: 2, char_wood: 1 }, patienceBonus: 0,    speedBonus: 0,    repBonus: 0, color: '#6b7785', bonusText: _t('+1 可用座位') },
-    { id: 'f_crate_table',   name: _t('木箱折叠餐桌'), ico: '📦', cat: 'table', goldCost: 110,  craftCost: { j_wood_plank: 2, rust_nail: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 0, color: '#8f6b47', bonusText: _t('+1 座位 · 耐心-4%耗') },
+    { id: 'f_crate_table',   name: _t('木箱折叠餐桌'), ico: '📦', cat: 'table', goldCost: 110,  craftCost: { j_wood_plank: 1, cardboard_box: 1, rust_nail: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 0, color: '#8f6b47', bonusText: _t('+1 座位 · 耐心-4%耗') },
     { id: 'f_iron_booth',    name: _t('铆钉卡座'),     ico: '🛋️', cat: 'table', goldCost: 240,  craftCost: { rust_plate: 3, old_cloth: 2 },   patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#58697a', bonusText: _t('+1 座位 · 耐心-8%耗') },
     { id: 'f_velvet_booth',  name: _t('旧世丝绒卡座'), ico: '👑', cat: 'table', goldCost: 520,  craftCost: { tough_leather: 2, copper_coil: 1 }, patienceBonus: 0.14, speedBonus: 0,  repBonus: 2, color: '#7a3f5c', bonusText: _t('+1 座位 · 耐心-14%耗') },
     { id: 'f_barrel_stove',  name: _t('汽油桶铁灶'),   ico: '🔥', cat: 'stove', methods: ["flame","smoke","boil","solar_roast"], goldCost: 80,   craftCost: { pot_bottom: 1, char_wood: 2 },   patienceBonus: 0,    speedBonus: 0.08, repBonus: 0, color: '#a84d2c', bonusText: _t('直火、烟熏、炖煮、日烤 · 本炉速度 +8%') },
@@ -188,39 +192,39 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_reactor_oven', pair: 8,  name: _t('微型聚变炉灶'), ico: '⚛️', cat: 'stove', methods: ["precision_bake","pulse_heat","water_bath","kiln_bake","quantum_cook","steam"], goldCost: 680,  craftCost: { old_battery: 2, scrap_wire: 2, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#39808a', bonusText: _t('烘烤、微波、水浴、窑烤、量子、蒸 · 本炉速度 +25%') },
     { id: 'f_neon_sign', pair: 10,     name: _t('裂隙霓虹招牌'), ico: '🪧', cat: 'decor', outdoor: true, lure: 0.09, goldCost: 140,  craftCost: { broken_glass: 2, scrap_wire: 1 }, patienceBonus: 0.05, speedBonus: 0,   repBonus: 1, color: '#3ec7cf', bonusText: _t('名声+1 · 耐心-5%耗 · 可放店外(+9%招客)') },
     { id: 'f_shroom_lamp',   name: _t('荧光菌菇落地灯'), ico: '🍄', cat: 'decor', outdoor: true, lure: 0.06, goldCost: 160, craftCost: { deer_mushroom: 2, broken_glass: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#7857c7', bonusText: _t('耐心-7%耗 · 可放店外(+6%招客)') },
-    { id: 'f_potted_moss',   name: _t('耐辐射苔藓盆栽'), ico: '🪴', cat: 'decor', outdoor: true, lure: 0.05, goldCost: 120, craftCost: { wet_mud: 2, cracked_bowl: 1 },   patienceBonus: 0.06, speedBonus: 0,    repBonus: 0, color: '#4c8f58', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
+    { id: 'f_potted_moss',   name: _t('耐辐射苔藓盆栽'), ico: '🪴', cat: 'decor', outdoor: true, lure: 0.05, goldCost: 120, craftCost: { wet_mud: 2, j_coconut_shell: 1 },   patienceBonus: 0.06, speedBonus: 0,    repBonus: 0, color: '#4c8f58', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
     { id: 'f_rust_cat', pair: 12,      name: _t('机械招财猫'),   ico: '🤖', cat: 'decor', outdoor: true, lure: 0.08, goldCost: 300,  craftCost: { copper_coil: 2, old_battery: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 2, color: '#d49a3a', bonusText: _t('打赏率微升 · 名声+2 · 可放店外(+8%招客)') },
-    { id: 'f_jukebox', pair: 26,       name: _t('废土留声点唱机'), ico: '📻', cat: 'decor', goldCost: 420, craftCost: { guitar_case: 1, scrap_wire: 2, old_battery: 1 }, patienceBonus: 0.12, speedBonus: 0, repBonus: 2, color: '#9c5243', bonusText: _t('耐心-12%耗') },
-    { id: 'f_water_fountain',name: _t('净水循环喷泉'), ico: '⛲', cat: 'decor', goldCost: 380,  craftCost: { cracked_pot: 1, copper_coil: 1, acid_rain: 1 }, patienceBonus: 0.10, speedBonus: 0, repBonus: 1, color: '#438ea8', bonusText: _t('耐心-10%耗') },
+    { id: 'f_jukebox', pair: 26,       name: _t('废土留声点唱机'), ico: '📻', cat: 'decor', goldCost: 420, craftCost: { guitar_case: 1, scrap_wire: 1, j_brass_tray: 1, old_battery: 1 }, patienceBonus: 0.12, speedBonus: 0, repBonus: 2, color: '#9c5243', bonusText: _t('耐心-12%耗') },
+    { id: 'f_water_fountain',name: _t('净水循环喷泉'), ico: '⛲', cat: 'decor', goldCost: 380,  craftCost: { cracked_pot: 1, copper_coil: 1, j_lotus_leaf: 1 }, patienceBonus: 0.10, speedBonus: 0, repBonus: 1, color: '#438ea8', bonusText: _t('耐心-10%耗') },
     { id: 'f_fridge_display', pair: 28,name: _t('蓝光食材展示柜'), ico: '🧊', cat: 'decor', goldCost: 350, craftCost: { broken_glass: 2, old_battery: 1, rust_plate: 1 }, patienceBonus: 0.06, speedBonus: 0.06, repBonus: 1, color: '#589cc7', bonusText: _t('出餐+6% · 耐心-6%耗') },
     { id: 'f_aquarium', pair: 4,      name: _t('荧光水母生态缸'), ico: '🪼', cat: 'decor', goldCost: 580, craftCost: { broken_glass: 3, acid_jelly: 1, old_battery: 1 }, patienceBonus: 0.14, speedBonus: 0, repBonus: 2, color: '#4b5ec7', bonusText: _t('耐心-14%耗 · 名声+2') },
-    { id: 'f_trophy_shelf', pair: 6,  name: _t('料理奖杯陈列架'), ico: '🏆', cat: 'decor', goldCost: 460, craftCost: { j_wood_plank: 2, porcelain_plate: 2 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 3, color: '#c7973e', bonusText: _t('名声+3') },
+    { id: 'f_trophy_shelf', pair: 6,  name: _t('料理奖杯陈列架'), ico: '🏆', cat: 'decor', goldCost: 460, craftCost: { j_wood_plank: 2, porcelain_plate: 1, beast_pelvis: 1 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 3, color: '#c7973e', bonusText: _t('名声+3') },
     { id: 'f_holo_menu', pair: 14,     name: _t('全息投影菜单牌'), ico: '📽️', cat: 'decor', outdoor: true, lure: 0.12, goldCost: 490, craftCost: { scrap_wire: 2, old_battery: 2 }, patienceBonus: 0.08, speedBonus: 0.05, repBonus: 2, color: '#4bc7b5', bonusText: _t('出餐+5% · 耐心-8%耗 · 可放店外(+12%招客)') },
     { id: 'f_carpet_rug',    name: _t('拼布防尘地毯'), ico: '🧶', cat: 'decor', goldCost: 190,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.08, speedBonus: 0,    repBonus: 1, color: '#8f4754', bonusText: _t('耐心-8%耗') },
     { id: 'f_counter',       name: _t('收银柜台'),     ico: '🧾', cat: 'counter', required: true, goldCost: 0, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, color: '#9c6b45', bonusText: _t('自带必放家具 · 结账与发薪柜台（不可收回）') },
-    { id: 'f_coffee', name: _t('薄荷咖啡机'), pair: 16, ico: '☕', cat: 'decor', goldCost: 320, craftCost: { copper_coil: 1, scrap_wire: 2 }, patienceBonus: .06, speedBonus: 0, repBonus: 1, color: '#68a892', bonusText: _t('名声+1 · 耐心-6%耗') },
+    { id: 'f_coffee', name: _t('薄荷咖啡机'), pair: 16, ico: '☕', cat: 'decor', goldCost: 320, craftCost: { copper_coil: 1, scrap_wire: 1, j_iron_kettle: 1 }, patienceBonus: .06, speedBonus: 0, repBonus: 1, color: '#68a892', bonusText: _t('名声+1 · 耐心-6%耗') },
     { id: 'f_cactus', name: _t('日轮仙人掌'), pair: 18, ico: '🌵', cat: 'decor', outdoor: true, lure: .05, goldCost: 150, craftCost: { wet_mud: 2, cracked_bowl: 1 }, patienceBonus: .06, speedBonus: 0, repBonus: 0, color: '#89a552', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
     { id: 'f_spool', name: _t('电缆盘圆桌'), pair: 32, ico: '🛞', cat: 'table', top: 44, goldCost: 180, craftCost: { j_wood_plank: 3, scrap_wire: 1 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 0, color: '#a8743f', bonusText: _t('+1 座位 · 耐心-6%耗') },
-    { id: 'f_hood', name: _t('车盖餐桌'), pair: 33, ico: '🚗', cat: 'table', top: 44, goldCost: 360, craftCost: { rust_plate: 3, copper_coil: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#d9a13b', bonusText: _t('+1 座位 · 耐心-11%耗') },
-    { id: 'f_vending', name: _t('铁皮贩卖机'), pair: 34, ico: '🥤', cat: 'decor', goldCost: 450, craftCost: { broken_glass: 2, j_soda_can: 3, old_battery: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#c8584a', bonusText: _t('名声+1 · 耐心-11%耗') },
+    { id: 'f_hood', name: _t('车盖餐桌'), pair: 33, ico: '🚗', cat: 'table', top: 44, goldCost: 360, craftCost: { rust_plate: 2, j_hubcap: 1, copper_coil: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#d9a13b', bonusText: _t('+1 座位 · 耐心-11%耗') },
+    { id: 'f_vending', name: _t('铁皮贩卖机'), pair: 34, ico: '🥤', cat: 'decor', goldCost: 450, craftCost: { broken_glass: 2, tin_lunchbox: 1, j_soda_can: 2, old_battery: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#c8584a', bonusText: _t('名声+1 · 耐心-11%耗') },
     { id: 'f_arcade', name: _t('裂隙街机'), pair: 36, ico: '🕹️', cat: 'decor', goldCost: 520, craftCost: { j_circuit_board: 1, broken_glass: 1, old_battery: 1 }, patienceBonus: 0.13, speedBonus: 0, repBonus: 2, color: '#3f8f92', bonusText: _t('名声+2 · 耐心-13%耗') },
-    { id: 'f_bookshelf', name: _t('补丁书架'), pair: 38, ico: '📚', cat: 'decor', goldCost: 280, craftCost: { j_wood_plank: 3, j_newspaper: 2 }, patienceBonus: 0.09, speedBonus: 0, repBonus: 0, color: '#8f6b47', bonusText: _t('耐心-9%耗') },
+    { id: 'f_bookshelf', name: _t('补丁书架'), pair: 38, ico: '📚', cat: 'decor', goldCost: 280, craftCost: { j_wood_plank: 2, j_wood_spoon: 1, j_newspaper: 2 }, patienceBonus: 0.09, speedBonus: 0, repBonus: 0, color: '#8f6b47', bonusText: _t('耐心-9%耗') },
     { id: 'f_fan', name: _t('工业落地扇'), pair: 40, ico: '🌀', cat: 'decor', goldCost: 220, craftCost: { j_gear: 1, scrap_wire: 1, rust_plate: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#c07a45', bonusText: _t('耐心-7%耗') },
-    { id: 'f_heater', name: _t('油桶暖炉'), pair: 42, ico: '🔥', cat: 'decor', outdoor: true, lure: .06, goldCost: 210, craftCost: { oil_drum_lid: 1, j_charcoal: 2 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#a84d2c', bonusText: _t('耐心-7%耗 · 可放店外(+6%招客)') },
+    { id: 'f_heater', name: _t('油桶暖炉'), pair: 42, ico: '🔥', cat: 'decor', outdoor: true, lure: .06, goldCost: 210, craftCost: { j_rust_bucket: 1, j_charcoal: 2 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#a84d2c', bonusText: _t('耐心-7%耗 · 可放店外(+6%招客)') },
     { id: 'f_robot', name: _t('机器人侍者像'), pair: 44, ico: '🤖', cat: 'decor', outdoor: true, lure: .1, goldCost: 460, craftCost: { j_gear: 2, j_steel_tray: 1 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 2, color: '#d8cba6', bonusText: _t('名声+2 · 耐心-6%耗 · 可放店外(+10%招客)') },
-    { id: 'f_tireflower', name: _t('轮胎花坛'), pair: 46, ico: '🌼', cat: 'decor', outdoor: true, lure: .05, goldCost: 130, craftCost: { j_tire_chunk: 1, wet_mud: 2 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
-    { id: 'f_kiln', name: _t('砖砌窑炉'), pair: 48, ico: '🧱', cat: 'stove', methods: ["kiln_bake","precision_bake","solar_roast","smoke","flame"], goldCost: 420, craftCost: { j_brick: 4, j_charcoal: 1, rust_plate: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#b8694a', bonusText: _t('窑烤、烘烤、日烤、烟熏、直火 · 本炉速度 +20%') },
+    { id: 'f_tireflower', name: _t('轮胎花坛'), pair: 46, ico: '🌼', cat: 'decor', outdoor: true, lure: .05, goldCost: 130, craftCost: { j_tire_chunk: 1, wet_mud: 1, rotten_boot: 1 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
+    { id: 'f_kiln', name: _t('砖砌窑炉'), pair: 48, ico: '🧱', cat: 'stove', methods: ["kiln_bake","precision_bake","solar_roast","smoke","flame"], goldCost: 420, craftCost: { j_brick: 3, j_stone_slab: 1, j_charcoal: 1, rust_plate: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#b8694a', bonusText: _t('窑烤、烘烤、日烤、烟熏、直火 · 本炉速度 +20%') },
     { id: 'f_lampjar', name: _t('萤火虫落地灯'), pair: 50, ico: '🏮', cat: 'decor', outdoor: true, lure: .07, goldCost: 200, craftCost: { j_glass_jar: 1, copper_coil: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#e0b04a', bonusText: _t('名声+1 · 耐心-7%耗 · 可放店外(+7%招客)') },
-    { id: 'f_bench', name: _t('汽车座长椅'), pair: 52, ico: '🛋️', cat: 'decor', goldCost: 340, craftCost: { tough_leather: 2, j_rust_pipe: 2, j_spring: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-11%耗') },
+    { id: 'f_bench', name: _t('汽车座长椅'), pair: 52, ico: '🛋️', cat: 'decor', goldCost: 340, craftCost: { tough_leather: 1, j_canvas_tarp: 1, j_rust_pipe: 2, j_spring: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-11%耗') },
     { id: 'f_piano', name: _t('拼装钢琴'), pair: 54, ico: '🎹', cat: 'decor', goldCost: 640, craftCost: { j_wood_plank: 3, j_spring: 3, copper_coil: 1 }, patienceBonus: 0.15, speedBonus: 0, repBonus: 2, color: '#6b4636', bonusText: _t('名声+2 · 耐心-15%耗') },
-    { id: 'f_tyre', name: _t('轮胎圆桌'), pair: 57, ico: '🛞', cat: 'table', top: 44, goldCost: 140, craftCost: { j_tire_chunk: 2, j_wood_plank: 1 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 0, color: '#5d4a45', bonusText: _t('+1 座位 · 耐心-5%耗') },
+    { id: 'f_tyre', name: _t('轮胎圆桌'), pair: 57, ico: '🛞', cat: 'table', top: 44, goldCost: 140, craftCost: { j_tire_chunk: 1, rubber_tire: 1, j_wood_plank: 1 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 0, color: '#5d4a45', bonusText: _t('+1 座位 · 耐心-5%耗') },
     { id: 'f_roadsign', name: _t('路牌餐桌'), pair: 59, ico: '🚸', cat: 'table', top: 36, goldCost: 220, craftCost: { rust_plate: 2, j_rust_pipe: 2 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#e0a53a', bonusText: _t('+1 座位 · 耐心-7%耗') },
-    { id: 'f_manhole', name: _t('井盖圆桌'), pair: 56, ico: '🛡️', cat: 'table', top: 44, goldCost: 300, craftCost: { rust_plate: 3, copper_coil: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 0, color: '#5f7d78', bonusText: _t('+1 座位 · 耐心-10%耗') },
-    { id: 'f_mosaic', name: _t('彩瓷拼花桌'), pair: 58, ico: '💠', cat: 'table', top: 36, goldCost: 440, craftCost: { porcelain_plate: 2, j_wood_plank: 2, copper_coil: 1 }, patienceBonus: 0.13, speedBonus: 0, repBonus: 1, color: '#d9705a', bonusText: _t('+1 座位 · 耐心-13%耗') },
-    { id: 'f_grill', name: _t('油桶烧烤架'), pair: 66, ico: '🍖', cat: 'stove', methods: ["flame","smoke"], goldCost: 150, craftCost: { oil_drum_lid: 1, j_charcoal: 2, j_rust_pipe: 1 }, patienceBonus: 0, speedBonus: 0.12, repBonus: 0, color: '#d9705a', bonusText: _t('直火、烟熏 · 本炉速度 +12%') },
-    { id: 'f_steamer', name: _t('竹笼蒸灶'), pair: 62, ico: '🥟', cat: 'stove', methods: ["steam","boil","water_bath"], goldCost: 240, craftCost: { cracked_pot: 1, copper_coil: 1, j_wood_plank: 1 }, patienceBonus: 0, speedBonus: 0.18, repBonus: 0, color: '#d9a860', bonusText: _t('蒸、炖煮、水浴 · 本炉速度 +18%') },
+    { id: 'f_manhole', name: _t('井盖圆桌'), pair: 56, ico: '🛡️', cat: 'table', top: 44, goldCost: 300, craftCost: { rust_plate: 2, j_rope_coil: 1, copper_coil: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 0, color: '#5f7d78', bonusText: _t('+1 座位 · 耐心-10%耗') },
+    { id: 'f_mosaic', name: _t('彩瓷拼花桌'), pair: 58, ico: '💠', cat: 'table', top: 36, goldCost: 440, craftCost: { porcelain_plate: 1, j_ceramic_shard: 2, j_wood_plank: 2, copper_coil: 1 }, patienceBonus: 0.13, speedBonus: 0, repBonus: 1, color: '#d9705a', bonusText: _t('+1 座位 · 耐心-13%耗') },
+    { id: 'f_grill', name: _t('油桶烧烤架'), pair: 66, ico: '🍖', cat: 'stove', methods: ["flame","smoke"], goldCost: 150, craftCost: { oil_drum_lid: 1, j_charcoal: 2, j_coal_shovel: 1 }, patienceBonus: 0, speedBonus: 0.12, repBonus: 0, color: '#d9705a', bonusText: _t('直火、烟熏 · 本炉速度 +12%') },
+    { id: 'f_steamer', name: _t('竹笼蒸灶'), pair: 62, ico: '🥟', cat: 'stove', methods: ["steam","boil","water_bath"], goldCost: 240, craftCost: { cracked_pot: 1, copper_coil: 1, j_bamboo_hat: 1 }, patienceBonus: 0, speedBonus: 0.18, repBonus: 0, color: '#d9a860', bonusText: _t('蒸、炖煮、水浴 · 本炉速度 +18%') },
     { id: 'f_wok', name: _t('鼓风炒灶'), pair: 60, ico: '🍳', cat: 'stove', methods: ["flame","pan_sear","deep_fry"], goldCost: 300, craftCost: { pot_bottom: 1, j_brick: 2, j_gear: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#c8604a', bonusText: _t('直火、煎、炸 · 本炉速度 +20%') },
-    { id: 'f_fryer', name: _t('双槽油炸炉'), pair: 64, ico: '🍟', cat: 'stove', methods: ["deep_fry","pan_sear"], goldCost: 340, craftCost: { rust_plate: 2, waste_oil: 2, copper_coil: 1 }, patienceBonus: 0, speedBonus: 0.22, repBonus: 0, color: '#e0cfa8', bonusText: _t('炸、煎 · 本炉速度 +22%') },
+    { id: 'f_fryer', name: _t('双槽油炸炉'), pair: 64, ico: '🍟', cat: 'stove', methods: ["deep_fry","pan_sear"], goldCost: 340, craftCost: { rust_plate: 2, waste_oil: 1, j_tin_funnel: 1, copper_coil: 1 }, patienceBonus: 0, speedBonus: 0.22, repBonus: 0, color: '#e0cfa8', bonusText: _t('炸、煎 · 本炉速度 +22%') },
     { id: 'f_solar', name: _t('聚光日烤灶'), pair: 68, ico: '🌞', cat: 'stove', methods: ["solar_roast","precision_bake","water_bath"], goldCost: 380, craftCost: { j_wood_plank: 2, broken_glass: 2, j_steel_tray: 1 }, patienceBonus: 0, speedBonus: 0.23, repBonus: 0, color: '#d9a13b', bonusText: _t('日烤、烘烤、水浴 · 本炉速度 +23%') },
     { id: 'f_pulse', name: _t('脉冲微波柜'), pair: 70, ico: '📡', cat: 'stove', methods: ["pulse_heat","precision_bake"], goldCost: 540, craftCost: { j_circuit_board: 1, old_battery: 1, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#6a9c90', bonusText: _t('微波、烘烤 · 本炉速度 +25%') },
     // Ultra-rare (RARES): never made or sold. One drawing for all four sides.
@@ -798,15 +802,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const cutGear = it => !it || !it.rolled || it.v >= 2 ? it : { ...it, dmg: tenth((it.dmg || 0) * GEAR_CUT), petDmg: tenth((it.petDmg || 0) * GEAR_CUT), v: 2 };
   // [id, slot, name, ico, tier, stats, gold, materials, desc]
   [
-    ['scrap_helm', 'head', _t('废铁头盔'), '🪖', 1, { guard: 1 }, 80, { rust_plate: 2 }, _t('敲扁的铁桶，起码挡得住第一下。')],
-    ['rad_goggles', 'head', _t('防辐射护目镜'), '🥽', 2, { crit: .04, arc: .03 }, 180, { broken_glass: 2, old_cloth: 1 }, _t('看得清弱点，判定环略宽。')],
-    ['pot_vest', 'body', _t('锅盖背心'), '🦺', 1, { guard: 1 }, 100, { rust_plate: 2, old_cloth: 1 }, _t('前胸后背各绑一个锅盖。')],
+    ['scrap_helm', 'head', _t('废铁头盔'), '🪖', 1, { guard: 1 }, 80, { rust_helmet: 1, rust_plate: 1 }, _t('敲扁的铁桶，起码挡得住第一下。')],
+    ['rad_goggles', 'head', _t('防辐射护目镜'), '🥽', 2, { crit: .04, arc: .03 }, 180, { broken_glass: 2, j_mask_shell: 1 }, _t('看得清弱点，判定环略宽。')],
+    ['pot_vest', 'body', _t('锅盖背心'), '🦺', 1, { guard: 1 }, 100, { j_skillet_lid: 2, old_cloth: 1 }, _t('前胸后背各绑一个锅盖。')],
     ['plate_coat', 'body', _t('铆钉重甲'), '🛡️', 3, { guard: 2, lives: 1 }, 420, { rust_plate: 4, tough_leather: 2 }, _t('沉，但是真的扛揍。')],
-    ['patch_pants', 'legs', _t('补丁工装裤'), '👖', 1, { arc: .02, guard: 0 }, 70, { old_cloth: 2 }, _t('口袋很多，动作很顺。')],
+    ['patch_pants', 'legs', _t('补丁工装裤'), '👖', 1, { arc: .02, guard: 0 }, 70, { old_cloth: 1, j_plastic_bag: 1 }, _t('口袋很多，动作很顺。')],
     ['rivet_greaves', 'legs', _t('铆钉护腿'), '🦵', 2, { guard: 1, dmg: .7 }, 190, { rust_plate: 2, tough_leather: 1 }, _t('护腿上的铆钉也能当武器。')],
-    ['rubber_boots', 'boots', _t('胶底雨靴'), '🥾', 1, { arc: .03 }, 70, { old_cloth: 1, wet_mud: 1 }, _t('踩稳了，判定环更宽。')],
+    ['rubber_boots', 'boots', _t('胶底雨靴'), '🥾', 1, { arc: .03 }, 70, { j_old_shoe_r: 1, old_cloth: 1 }, _t('踩稳了，判定环更宽。')],
     ['spring_boots', 'boots', _t('弹簧战靴'), '👢', 2, { crit: .03, comboDmg: .01 }, 210, { copper_coil: 2, tough_leather: 1 }, _t('连击越久，脚步越轻快。')],
-    ['work_gloves', 'gloves', _t('帆布手套'), '🧤', 1, { dmg: .7 }, 60, { old_cloth: 2 }, _t('握得紧，出手也稳。')],
+    ['work_gloves', 'gloves', _t('帆布手套'), '🧤', 1, { dmg: .7 }, 60, { j_cloth_glove: 1, old_cloth: 1 }, _t('握得紧，出手也稳。')],
     ['wire_fists', 'gloves', _t('铜丝拳套'), '🥊', 2, { dmg: 2.1, crit: .02 }, 200, { copper_coil: 1, scrap_wire: 2 }, _t('每一拳都带点电。')],
     ['lid_shield', 'handL', _t('锅盖盾'), '🛡️', 1, { guard: 1 }, 90, { pot_bottom: 1, rust_plate: 1 }, _t('老厨师的朋友。')],
     ['mirror_buckler', 'handL', _t('碎镜圆盾'), '🪞', 2, { guard: 1, crit: .03 }, 230, { broken_glass: 3, rust_plate: 1 }, _t('反光晃眼，敌人破绽更多。')],
@@ -814,13 +818,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['pipe_wrench', 'handR', _t('重型管钳'), '🔧', 2, { dmg: 3.5, crit: .03 }, 240, { rust_plate: 2, rust_nail: 2 }, _t('一钳下去，铁皮都会变形。')],
     ['arc_cutter', 'handR', _t('电弧切割枪'), '⚡', 3, { dmg: 5.6, crit: .04, comboDmg: .01 }, 560, { old_battery: 2, copper_coil: 2, scrap_wire: 2 }, _t('旧世遗物改装，连击时火花四溅。')],
     ['lucky_nail', 'acc1', _t('幸运铁钉'), '📍', 1, { crit: .05 }, 80, { rust_nail: 3 }, _t('据说钉过的东西都不会坏。')],
-    ['battery_charm', 'acc1', _t('电池吊坠'), '🔋', 2, { comboDmg: .02 }, 220, { old_battery: 1, scrap_wire: 1 }, _t('连击加成更高。')],
+    ['battery_charm', 'acc1', _t('电池吊坠'), '🔋', 2, { comboDmg: .02 }, 220, { old_battery: 1, j_battery_dead: 1 }, _t('连击加成更高。')],
     ['radio_ring', 'acc2', _t('无线电戒指'), '📻', 1, { arc: .05 }, 90, { scrap_wire: 2 }, _t('听得见敌人的节拍。')],
     ['glass_eye', 'acc2', _t('玻璃义眼'), '👁️', 2, { crit: .03, dmg: .7 }, 200, { broken_glass: 2, copper_coil: 1 }, _t('总能看见最薄弱的地方。')],
     ['bot_mouse', 'pet', _t('机械小鼠'), '🐭', 1, { petDmg: 2.1 }, 120, { scrap_wire: 2, old_battery: 1 }, _t('每次命中顺带咬一口。')],
+    // Fine pieces, from the fine building materials. They are only made; boss gear is never built on them.
+    ['servo_gloves', 'gloves', _t('伺服拳套'), '🧤', 3, { dmg: 3.5, crit: .03 }, 1800, { j_servo: 2, j_fiber: 1, j_cloth_glove: 1 }, _t('手一握紧，电机就跟着用力。')],
+    ['star_cleaver', 'handR', _t('星铁剁刀'), '🔪', 4, { dmg: 7.7, crit: .05, comboDmg: .01 }, 9000, { j_star_steel: 2, j_alloy_plate: 3, j_rope_coil: 1 }, _t('切肉不用第二刀，切别的也是。')],
+    ['alloy_coat', 'body', _t('合金护甲'), '🦺', 4, { guard: 3, lives: 1 }, 9000, { j_alloy_plate: 4, j_star_steel: 1, j_bone_plate: 1 }, _t('比铆钉重甲轻一半，结实一倍。')],
+    ['rift_compass', 'acc1', _t('裂隙罗盘'), '🧭', 4, { crit: .06, comboDmg: .02 }, 9000, { j_rift_crystal: 2, j_lens: 1, j_brass_tray: 1 }, _t('指针不指北，指敌人的破绽。')],
     ['scav_drone', 'pet', _t('回收无人机'), '🛸', 3, { petDmg: 4.2, lives: 1 }, 520, { old_battery: 2, copper_coil: 2, broken_glass: 1 }, _t('帮你输出，也帮你挡一下。')]
   ].forEach(([id, slot, name, ico, tier, st, gold, items, desc]) => {
-    EQUIP_ITEMS[id] = { id, slot, name, ico, tier, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
+    EQUIP_ITEMS[id] = { id, slot, name, ico, tier, fine: gold >= 1800, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
   });
   // Ultra-rare (RARES): never made and not a base of random gear. The recipe only says what taking it apart gives.
   EQUIP_ITEMS.star_pan = { id: 'star_pan', slot: 'handR', name: _t('陨铁星空锅'), ico: '🍳', tier: 5, rare: true, dmg: 8.4, arc: 0, crit: .06, guard: 0, lives: 0, comboDmg: .02, petDmg: 0,
@@ -851,7 +860,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     + 'oven kiln solar jar steamer last_bite cryo sousvide centrifuge dark_dish prep feast heat cold oil shock '
     + 'scrap_helm rad_goggles pot_vest plate_coat patch_pants rivet_greaves rubber_boots spring_boots work_gloves wire_fists lid_shield mirror_buckler iron_shovel pipe_wrench arc_cutter lucky_nail '
     + 'battery_charm radio_ring glass_eye bot_mouse scav_drone medkit stim emp_trap smoke_warp s_dmg s_arc s_crit s_guard s_lives s_combo s_pet '
-    + 't_combo3 t_combo5 t_sharp2 t_sharp3 t_alt3 t_crit2 t_charge100 t_side4 t_react1 t_miss1 t_low3 t_start1 s_multi point hanger lock').split(' ');
+    + 't_combo3 t_combo5 t_sharp2 t_sharp3 t_alt3 t_crit2 t_charge100 t_side4 t_react1 t_miss1 t_low3 t_start1 s_multi point hanger lock '
+    + 'servo_gloves star_cleaver alloy_coat rift_compass').split(' ');
   // As wide and high as the font size of its place; '' for a thing without a picture.
   const kitPic = id => { const i = KIT.indexOf(id); return i < 0 ? rarePic(id) : `<span class="kit" aria-hidden="true" style="--x:${i % 8};--y:${i >> 3}"></span>`; };
   // Pictures of cookware (u_), factory machines (m_), ruin events (r_), travelling traders (t_), the player's own dishes (d_)
@@ -878,7 +888,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     5: [_t('次元'), _t('终焉')]
   };
   function rollRandomEquip(level = 1, minTier = 1, maxTier = 5) {
-    const bases = Object.values(EQUIP_ITEMS).filter(e => !e.rare);
+    const bases = Object.values(EQUIP_ITEMS).filter(e => !e.rare && !e.fine);
     const base = bases[Math.floor(Math.random() * bases.length)];
     const lv = Math.min(5, Math.max(1, Math.round(level || 1)));
     const minT = Math.min(5, Math.max(1, Math.round(minTier || 1)));
@@ -1120,7 +1130,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { minutes: 40, count: 5, seed: 0, feed: 1, lv: 1 },
       { minutes: 60, count: 5, seed: 1, feed: 2, lv: 2 },
       { minutes: 90, count: 3, seed: 1, feed: 3, lv: 3 },
-      { minutes: 480, count: 3, seed: 1, feed: 6, lv: 4 },
+      { minutes: 400, count: 3, seed: 1, feed: 6, lv: 4 },
       { minutes: 1440, count: 3, seed: 1, feed: 10, lv: 5 }
     ],
     // A first taste for new players: a few grey foods ripen in 15 seconds at every factory level. One piece, no feed, in `plots` plots at a time, never by robots.
@@ -1132,8 +1142,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { speed: 1, cost: {} },
       { speed: .8, cost: { rust_plate: 6, scrap_wire: 4, broken_glass: 3 } },
       { speed: .65, cost: { rust_plate: 10, copper_coil: 6, old_battery: 4 } },
-      { speed: .55, cost: { j_circuit_board: 16, old_battery: 10, j_silver_bowl: 6 } },
-      { speed: .5, cost: { j_glass_tube: 24, old_battery: 14, j_crystal_dish: 8 } }
+      { speed: .55, cost: { j_circuit_board: 12, j_memory_core: 4, old_battery: 10, j_silver_bowl: 6 } },
+      { speed: .5, cost: { j_glass_tube: 16, j_lens: 8, j_power_cell: 8, j_crystal_dish: 8 } }
     ],
     scrap: 'p_rotten_leaf', scrapEvery: 3,
     // One planting may hold several batches: more samples, feed and time, one harvest.
@@ -1145,18 +1155,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { kind: 'make', lv: 2, gold: 2000, cost: { rust_plate: 6, copper_coil: 4 } },
       { kind: 'grow', lv: 2, gold: 6000, cost: { j_rust_pipe: 6, broken_glass: 6 } },
       { kind: 'make', lv: 3, gold: 200000, cost: { j_gear: 8, old_battery: 4 } },
-      { kind: 'grow', lv: 4, gold: 1000000, cost: { j_circuit_board: 8, j_steel_tray: 3 } },
-      { kind: 'grow', lv: 5, gold: 3000000, cost: { j_glass_tube: 10, j_crystal_dish: 2 } }
+      { kind: 'grow', lv: 4, gold: 1000000, cost: { j_circuit_board: 4, j_fiber: 6, j_steel_tray: 3 } },
+      { kind: 'grow', lv: 5, gold: 3000000, cost: { j_glass_tube: 6, j_lens: 4, j_crystal_dish: 2 } }
     ],
     // Robots harvest and plant on their own. They rest once `enough` pieces are in stock.
     // upTo: the best tier they look after, by factory level: one below the best the factory grows, so never red (VI).
     helper: { upTo: [0, 1, 2, 3, 4], plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
-      { gold: 200000, cost: { j_circuit_board: 5, old_battery: 3 } }, { gold: 1500000, cost: { j_spark_plug: 8, old_battery: 6 } } ] },
+      { gold: 200000, cost: { j_servo: 4, j_circuit_board: 2, old_battery: 3 } }, { gold: 1500000, cost: { j_servo: 6, j_spark_plug: 4, j_power_cell: 4 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
     make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 240, main: 3, extra: 1, count: 1 }, 5: { minutes: 720, main: 3, extra: 2, count: 1 } },
     // Swap orders: `base` + factory level on the board, refilled each day. They ask `ask` times the value they give.
-    swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1] }
+    swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1, 1] }
   };
   // Workshop recipes: product: [main ingredient, second ingredient]. Only materials the game already has.
   const FARM_RECIPES = {
@@ -1177,8 +1187,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     z_saffron_oil: ['z_tea_oil', 'p_red_dates'], z_pure_broth: ['monster_broth', 'titan_bone'], z_truffle_salt: ['truffle_oil', 'z_sand_salt'],
     z_rose_syrup: ['z_red_wine', 'crystal_melon'],
     ember_heart: ['m_phoenix_wing', 'nectar_glaze'], sunfin: ['s_gold_pomfret', 'z_saffron_oil'], lava_cap: ['golden_matsutake', 'z_truffle_salt'],
+    m_thunder_drum: ['m_sky_pigeon', 'z_mustard_seed'], s_mirror_crab: ['s_pure_lobster', 'z_caviar_salt'], s_dusk_clam: ['s_king_oyster', 'z_plum_sauce'],
+    p_sun_squash: ['p_gold_bamboo', 'z_maple_drop'], p_frost_lotus: ['p_saffron_bud', 'z_vanilla_bean'], z_ember_salt: ['z_truffle_salt', 'z_curry_block'], z_deep_soy: ['z_pure_broth', 'old_soy'],
+    m_comet_egg: ['m_thunder_drum', 'stardust_sugar'], p_rift_berry: ['p_frost_lotus', 'z_rose_syrup'], z_void_nectar: ['z_ember_salt', 'nectar_glaze'],
     rift_steak: ['ember_heart', 'stardust_sugar'], nebula_eel: ['sunfin', 'z_caviar_salt'], moon_bloom: ['lava_cap', 'z_rose_syrup']
   };
+  // The six finds that every collection recipe of the best kind asks for. New things share their tiers, so these weigh more in a draw:
+  // with the odds of V and VI a third higher, each of them still turns up as often as before.
+  const STAPLE_FINDS = ['ember_heart', 'sunfin', 'lava_cap', 'rift_steak', 'nebula_eel', 'moon_bloom'];
+  // What a draw may give out of `ids`, all of one tier, for the wanted kinds: every entry is equally likely.
+  function drawList(ids, cats, pure) {
+    const own = cats ? ids.filter(id => cats.includes(ITEMS[id].cat)) : ids, list = own.length ? own : ids, staple = id => STAPLE_FINDS.includes(id);
+    const out = list.flatMap(id => staple(id) ? Array(8).fill(id) : [id]);
+    return !pure && out.length && ITEMS[list[0]].tier >= 4 && !list.some(id => ['meat', 'sea', 'plant'].includes(ITEMS[id].cat)) ? out.concat(ids.filter(staple).flatMap(id => [id, id])) : out;
+  }
   // What a material needs in the factory, or null when it cannot be grown: parts, and seasonings nobody should eat.
   // Evolved finds (id__up) come from scanning only.
   function growPlan(id) {
@@ -1251,7 +1273,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A trader sometimes walks into the diner: at most one visit per gapMin minutes, chance per second after that, waits waitSec for an answer.
   // Buying by recipe: portions kept of each dish, most of one item, the share of the gold the chef may spend
   // on his own each hour, and the highest tier the market sells.
-  const AUTO_BUY = { portions: 5, itemMax: 30, share: 0.2, maxTier: 3 };
+  const AUTO_BUY = { portions: 5, itemMax: 30, maxTier: 3 };
+  // Buying food without being asked (app.js, stepShopping). batchMin: minutes between deliveries, at fixed times of the clock. spare: a little more
+  // than guests ate lately. share: of the gold, the most one delivery may cost. low: a dish is running out with this part of a delivery left.
+  // tripSec: how long somebody is out to buy. waitSec: so close to a delivery nobody goes. restSec: until somebody looks again.
+  const SHOP = { batchMin: 10, spare: 1.1, share: .5, low: .1, tripSec: 45, sayTicks: 3, callSec: 6, holdSec: 20, waitSec: 60, restSec: 60 };
   // Ordering a chosen material. The price starts at `start` times the fair one and rises by `rise` for every `lot` pieces of the
   // same kind bought within the hour, and once more for every `allLot` pieces of anything, so a wide menu does not dodge it.
   // Both lots grow with the guests a diner has (`size`), so a big one can buy for all its tables. Ordering is easy but eats
@@ -1289,13 +1315,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
-    UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, ORDER, orderPrice, orderCost, gatherLimit,
+    UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
-    FARM, FARM_RECIPES, growPlan, makePlan,
+    FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish
   };

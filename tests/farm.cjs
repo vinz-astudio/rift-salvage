@@ -33,6 +33,14 @@ for (const [id, [main, extra]] of Object.entries(D.FARM_RECIPES)) {
 }
 // Whatever costs parts takes parts a swap order can bring.
 for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.cost) assert(REST.includes(id) && it(id).tier <= 3, id);
+// Nothing in the building materials is only for looks: each one is asked for somewhere, vessels too.
+{ const asked = new Set([...F.levels, ...F.halls, ...F.helper.hire, ...D.UTENSILS].flatMap(x => Object.keys(x.cost)).concat(D.FLOORS.flatMap(f => Object.keys(f.parts || {})), D.FURNITURE.flatMap(f => Object.keys(f.craftCost || {})), Object.values(D.EQUIP_ITEMS).filter(e => !e.rare).flatMap(e => Object.keys(e.craftCost.items))));
+  assert.deepEqual(Object.keys(D.ITEMS).filter(id => it(id).cat === 'junk' && !asked.has(id)), []); }
+// The six finds of the best collection recipes turn up as often as before the fine materials shared their tiers (v13.63: one food of each kind in V and VI).
+{ const odds = { 1: [.2, 0], 2: [.95, .05], 3: [2.7, .3], 4: [5, 1], 5: [15, 4] }, cats = ['meat', 'sea', 'plant', 'season', 'junk'];
+  for (const [lv, was] of Object.entries(odds)) [4, 5].forEach((t, k) => { const ids = Object.keys(D.ITEMS).filter(id => it(id).tier === t && !id.endsWith('__up')); let now = 0;
+    for (const c of cats) { const list = D.drawList(ids, [c]); now += list.filter(id => ['ember_heart', 'sunfin', 'lava_cap', 'rift_steak', 'nebula_eel', 'moon_bloom'].includes(id)).length / list.length / 5; }
+    if (was[k]) assert(now * D.EXPLORE_LEVELS[lv - 1].probs[t] > was[k] * .95, `level ${lv}, tier ${t}: ${(now * D.EXPLORE_LEVELS[lv - 1].probs[t]).toFixed(3)} was ${was[k]}`); }); }
 
 // Starters.
 { const g = boot(), s = g.state; g.mode('farm'); s.farmLv = 5; s.dishes = []; s.swaps.list = []; s.discoveredItems = ['rotten_beef'];
@@ -43,8 +51,8 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.vault = { mutant_rat: 3 }; assert(g.needs('jerky_beef').block, 'one piece is never used twice'); s.vault.mutant_rat = 4; assert.equal(g.needs('jerky_beef').block, '');
   s.vault = { mutant_rat: 9, pure_wagyu: 9 }; assert(g.needs('ember_heart').block, 'red starts from a sample only');
   s.vault.ember_heart = 1; assert.deepEqual(J(g.needs('ember_heart')), { block: '', seed: 1, parents: {}, feed: { mutant_rat: 6 } });
-  g.work(1, 'ember_heart'); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 240 * 60000);
-  assert.match(g.get('farmPlots').innerHTML, /4:00:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 3);
+  g.work(1, 'ember_heart'); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 200 * 60000);
+  assert.match(g.get('farmPlots').innerHTML, /3:20:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 3);
   // Food of the menu is not used as a starter.
   s.vault = { jerky_beef: 9, mutant_rat: 9 }; assert.equal(g.needs('monster_loin').block, '');
   s.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { jerky_beef: 1 } }]; s.menu = { 1: { active: true, price: 9 } }; assert(g.needs('monster_loin').block); s.dishes = [];
