@@ -940,6 +940,66 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   })();
   window.RIFT_ASK = ASK;
+  // The game's own drop-down, in place of <select>: the browser draws the open list of a <select> itself, in the look of the phone.
+  // key({ list, value, name, attr }) gives the HTML of the key, fill(key, list, value) sets a key that is already on the page.
+  // list: [[value, words, colour?], ...]; the first row is the usual choice. The key keeps the choice in .value and fires "change", like a <select>.
+  const PICK = (() => {
+    const esc = s => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    const rowOf = (list, value) => list.find(([v]) => String(v) === String(value)) || list[0];
+    let menu = null, from = null;
+    function key({ list, value, name, attr = '' }) {
+      const now = rowOf(list, value);
+      return `<button type="button" class="drop-key${now === list[0] ? '' : ' set'}" ${attr} value="${esc(now[0])}" data-name="${esc(name)}" data-list="${esc(JSON.stringify(list))}" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(name)} · ${esc(now[1])}"><span>${esc(now[1])}</span></button>`;
+    }
+    function fill(el, list, value, name = el.dataset.name || '') {
+      const now = rowOf(list, value);
+      el.value = String(now[0]); el.dataset.name = name; el.dataset.list = JSON.stringify(list);
+      el.classList.toggle('set', now !== list[0]);
+      el.setAttribute('aria-label', name + ' · ' + now[1]);
+      el.innerHTML = `<span>${esc(now[1])}</span>`;
+    }
+    function close(focus) {
+      if (!menu) return;
+      menu.remove(); menu = null;
+      from.setAttribute('aria-expanded', 'false');
+      if (focus) from.focus?.({ preventScroll: true });
+    }
+    function open(el) {
+      close();
+      from = el;
+      const list = JSON.parse(el.dataset.list || '[]'), app = $('app'), room = app.getBoundingClientRect(), box = el.getBoundingClientRect();
+      menu = document.createElement('div');
+      menu.className = 'drop-veil';
+      menu.innerHTML = `<div class="drop-list" role="listbox" aria-label="${esc(el.dataset.name)}">${list.map(([v, words, colour]) => `<button type="button" role="option" aria-selected="${String(v) === el.value}" value="${esc(v)}"${colour ? ` style="--pc:${esc(colour)}"` : ''}><span>${esc(words)}</span></button>`).join('')}</div>`;
+      app.appendChild(menu);
+      el.setAttribute('aria-expanded', 'true');
+      // Under its key, or above it where there is more room; never past the edge of the page.
+      const card = menu.firstElementChild, under = room.bottom - box.bottom - 14, over = box.top - room.top - 14, up = under < Math.min(card.scrollHeight, 220) && over > under;
+      card.style.minWidth = Math.round(box.width) + 'px';
+      card.style.maxHeight = Math.round(Math.min(up ? over : under, 420)) + 'px';
+      card.style.left = Math.round(Math.max(8, Math.min(box.left - room.left, room.width - card.offsetWidth - 8))) + 'px';
+      if (up) card.style.bottom = Math.round(room.bottom - box.top + 5) + 'px'; else card.style.top = Math.round(box.bottom - room.top + 5) + 'px';
+      const rows = [...card.querySelectorAll('[role="option"]')], now = rows.find(r => r.getAttribute('aria-selected') === 'true') || rows[0];
+      now?.focus({ preventScroll: true }); now?.scrollIntoView({ block: 'nearest' });
+      menu.onclick = e => {
+        const row = e.target.closest('[role="option"]');
+        if (!row) { if (e.target === menu) close(true); return; }
+        const chosen = row.value;
+        close(true);
+        if (chosen === el.value) return;
+        fill(el, list, chosen);
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      menu.onkeydown = e => {
+        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], at = rows.indexOf(document.activeElement);
+        if (step) { e.preventDefault(); rows[(at + step + rows.length) % rows.length].focus(); }
+        else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); close(true); }
+      };
+    }
+    document.addEventListener('click', e => { const el = e.target?.closest?.('.drop-key'); if (el && !el.disabled) open(el); });
+    window.addEventListener('resize', () => close());
+    return { key, fill };
+  })();
   // For steps that cannot be undone: the first tap explains, a second one within 3 seconds goes ahead.
   let armedTap = { key: '', at: 0 };
   function tapTwice(key, text) {
@@ -5550,13 +5610,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The list lives outside the editor so price changes never reset its scroll or search.
   function menuSelection(board, equipOk) {
     const list = board.querySelector('.dish-list'), query = board.querySelector('input');
-    const filter = board.querySelector('select');
+    const filter = board.querySelector('.drop-key'), SHOWN = [['', _t('全部')], ['on', _t('在售')], ['off', _t('暂停')]];
     query.placeholder = _t('搜索菜名');
     query.setAttribute('aria-label', query.placeholder);
-    filter.setAttribute('aria-label', _t('贩卖状态'));
+    PICK.fill(filter, SHOWN, filter.value, _t('贩卖状态'));
     const dishes = state.dishes;
     board.hidden = !dishes.length;
-    if (!dishes.length) { query.value = ''; filter.selectedIndex = 0; list.replaceChildren(); board.lastRows = null; return []; }
+    if (!dishes.length) { query.value = ''; PICK.fill(filter, SHOWN, ''); list.replaceChildren(); board.lastRows = null; return []; }
     const refresh = () => {
       $('restMenuPane').scrollTop = 0;
       list.scrollTop = 0;
@@ -6202,8 +6262,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const key of Object.keys(CODEX)) { $(key).classList.toggle('open', key === codexView.key); $(key).setAttribute('aria-pressed', String(key === codexView.key)); }
     $('codexTabs').innerHTML = CODEX[codexView.key].map(([id, name]) => `<button class="subtab-btn ${id === codexView.tab ? 'active' : ''}" data-ctab="${id}">${name}</button>`).join('');
     $('codexTabs').querySelectorAll('[data-ctab]').forEach(b => { b.onclick = () => openCodex(codexView.key, b.dataset.ctab); });
-    const options = (list, now) => list.map(([v, name]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${name}</option>`).join('');
-    $('codexSort').innerHTML = options(CODEX_SORTS, codexView.sort); $('codexState').innerHTML = options(CODEX_STATES, codexView.show);
+    PICK.fill($('codexSort'), CODEX_SORTS, codexView.sort, _t('排序')); PICK.fill($('codexState'), CODEX_STATES, codexView.show, _t('显示范围'));
     $('codexSearch').value = codexView.q; $('codexSearch').placeholder = _t('搜索名称');
     $('codexSort').hidden = codexList().every(e => e.tier === undefined);
     drawCodexFilter();
@@ -6949,7 +7008,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Direct encounters (adventure.js). The AR state is set aside during a fight and put back afterwards.
   const adventure = window.RIFT_ADVENTURE.create({
-    itemIco, mayUse,
+    itemIco, mayUse, pickKey: PICK.key,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
@@ -8002,7 +8061,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cloud = window.RiftCloud;
     const nickRow = `
         <div style="display:flex;gap:6px;align-items:center;">
-          <input type="text" id="accNicknameInput" value="${String(localAccount.nickname || '').replace(/"/g, '&quot;')}" maxlength="20" aria-label="${_t('店长昵称')}" style="flex:1;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:#090d16;color:var(--text);font-size:14px;" />
+          <input type="text" id="accNicknameInput" value="${String(localAccount.nickname || '').replace(/"/g, '&quot;')}" maxlength="20" aria-label="${_t('店长昵称')}" class="type-in" />
           <button class="pill-btn ok" id="btnSaveNickname">${_t('保存昵称')}</button>
         </div>`;
     body.innerHTML = `

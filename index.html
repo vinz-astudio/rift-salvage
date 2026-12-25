@@ -222,8 +222,8 @@
             <div class="subtabs" id="codexTabs"></div>
             <div class="codex-find">
               <input type="search" id="codexSearch" class="vault-search" placeholder="搜索名称" aria-label="搜索名称" />
-              <select id="codexState" aria-label="显示范围"></select>
-              <select id="codexSort" aria-label="排序"></select>
+              <button type="button" class="drop-key" id="codexState" aria-haspopup="listbox" aria-expanded="false"></button>
+              <button type="button" class="drop-key" id="codexSort" aria-haspopup="listbox" aria-expanded="false"></button>
             </div>
             <div id="codexFilter" class="filter-bar"></div>
           </div>
@@ -285,7 +285,7 @@
             <button class="subtab-btn" data-page="menu:lab">菜品实验</button>
           </div>
           <section id="menuBoard" hidden>
-            <div class="dish-search"><input type="search" placeholder="搜索菜名" aria-label="搜索菜名"><select aria-label="贩卖状态"><option value="">全部</option><option value="on">在售</option><option value="off">暂停</option></select><output></output></div>
+            <div class="dish-search"><input type="search" placeholder="搜索菜名" aria-label="搜索菜名"><button type="button" class="drop-key" aria-haspopup="listbox" aria-expanded="false"></button><output></output></div>
             <div class="dish-list"></div>
             <button class="pill-btn amber" id="btnTopAll" type="button"></button>
           </section>
