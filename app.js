@@ -193,7 +193,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     energy: D.ENERGY.start,   // teleport energy
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
-    guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
+    guide: { v: 5, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     bestGrades: {}, bestTimes: {}
   });
 
@@ -369,11 +369,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.cruiseActive = !!save.cruiseActive;
     const g = obj(save.guide) ? save.guide : {};
     // v13.52 had 11 steps in one line: the first three are the opening now, the next four begin the diner's set. What else was done counts at once.
-    const was = whole(g.at, 10), now = g.v === 3 || g.v === 4, sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [4, Math.min(4, was - 3), 0, 0];
+    const was = whole(g.at, 10), now = [3, 4, 5].includes(g.v), sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [5, Math.min(4, was - 3), 0, 0];
     const seen = now && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
     if (g.v === 3 && sets[1] > 3) { sets[1]++; delete seen[1]; }   // v13.54 had no step for buying food, the fifth of the diner
     const owedEnergy = whole(g.bank, 99);   // up to v13.63 a reward above the store waited here
-    save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
+    if (now && g.v < 5 && sets[0] === 4) sets[0] = 5;   // up to v13.63 the opening had four steps
+    save.guide = { v: 5, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -847,7 +848,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot(), priceV: 3, staffNamesV: 1, wageV: 1 });
       const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV and wageV are not in the defaults: an old save still says what it had
       // Whoever already runs a diner needs no first steps.
-      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 4, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
+      if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -1011,6 +1012,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     saveState();
   }
+  // The opening of the main quest: guests are neither picky nor fall ill, as a new player could not tell why.
+  const firstDay = () => !state.guide.done && !state.guide.off && state.guide.at[0] < 5;
   // What the main quest of a new player counts (guide.js).
   // The lessons of each feature (lessons.js) count for everybody, always.
   function noteGuide(type, amount = 1) {
@@ -1499,6 +1502,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       state.arHotLeft = 5;
     }
 
+    // The first catch of a new player goes into the first dish (guide.js): every rift holds the same food, and nothing else comes out.
+    const lesson = firstDay() && state.guide.at[0] < 2 && !state.guide.n.capture;
     const picked = new Set();
     // Spawn holes strictly inside the current camera FOV, anchored in 3D world coordinates
     const offsets = [
@@ -1518,7 +1523,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ar3d.pos[2] + basis.forward[2] * d + basis.right[2] * ox + basis.up[2] * oy
       ];
       let portalType = 'rift';
-      if (idx > 0) {
+      if (idx > 0 && !lesson) {
         const rollP = Math.random();
         if (!isOverdrive && !hasMerchant && rollP < 0.2) { portalType = 'merchant'; hasMerchant = true; }
         else if (!hasRuin && rollP < 0.4) { portalType = 'ruin'; hasRuin = true; }
@@ -1527,13 +1532,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const rawTier = pickTierFromExplore(effOdds, Math.random() * 100);
       const dispTier = isOverdrive ? Math.max(3, rawTier) : rawTier;
       const loot = materialTier(dispTier, level, isOverdrive, Math.random());
-      const itemId = pickItemFromCat(dispCat, loot, Math.floor(Math.random() * 1000000), picked);
+      const itemId = lesson ? 'deer_mushroom' : pickItemFromCat(dispCat, loot, Math.floor(Math.random() * 1000000), picked);
       picked.add(itemId);
       const def = D.ITEMS[itemId];
       const tInfo = D.TIERS[def.tier];
       const color = portalType === 'merchant' ? '#f5b841' : portalType === 'ruin' ? '#c96bff' : (isOverdrive ? '#ffc555' : '#76e5f5');
       return {
-        id, worldPos, baseDist: d, kind: portalType === 'merchant' ? 'merchant' : portalType === 'ruin' ? 'ruin' : 'item', portalType, level, charged: isOverdrive,
+        id, worldPos, baseDist: d, sure: lesson, kind: portalType === 'merchant' ? 'merchant' : portalType === 'ruin' ? 'ruin' : 'item', portalType, level, charged: isOverdrive,
         cat: def.cat, tierInfo:D.TIERS[dispTier], color,
         itemTarget: { isMerchant: false, level, itemId, tier: def.tier, def, tInfo }
       };
@@ -1762,7 +1767,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (mode!=='holes' || idx < 0) return;
     const hole = riftHoles[idx];
     riftHoles = [];
-    if (!hole.charged && hole.portalType === 'rift') {
+    if (!hole.charged && !hole.sure && hole.portalType === 'rift') {
       const rolled = encounter(hole.level, Math.random());
       hole.kind = rolled === 'merchant' ? 'item' : rolled;
     }
@@ -3466,7 +3471,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const more = state.bagCols < BAG_MAX;
     out.push({ key: 'column', ico: '🧰', name: _t('收纳箱加一列'), text: _t`现在 ${state.bagCols} 列 × ${BAG_ROWS} 格`, next: '', needs: more ? asNeeds(D.FIELD.column(state.bagCols)) : null, act: _t('制作'),
-      make: () => { state.bagCols++; toast(_t`收纳箱现在 ${state.bagCols} 列`); } });
+      make: () => { state.bagCols++; noteGuide('bigger_box'); toast(_t`收纳箱现在 ${state.bagCols} 列`); } });
     for (const k of ['booster']) {
       const s = D.SUPPLIES[k];
       out.push({ key: k, ico: s.ico, name: s.name, text: s.desc, next: '', needs: asNeeds(D.FIELD[k]()), act: _t('制作'), make: () => toast(s.name + ' · ' + addLoot('sup:' + k, 1).text) });
@@ -3620,7 +3625,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cost = columnCost(state.bagCols);
     if (state.bagCols >= BAG_MAX) return;
     if (state.gold < cost) { toast(_t`金币不足（需 ${D.money(cost)} 金币）`); return; }
-    state.gold -= cost; state.bagCols++;
+    state.gold -= cost; state.bagCols++; noteGuide('bigger_box');
     saveState(); updateHUD(); renderBag();
     $('bagScroll').scrollLeft = $('bagScroll').scrollWidth;
   };
@@ -4474,9 +4479,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     seat.elapsed = 0;
     seat.carrier = null;
     const baseExp = D.getExpectedChefSkill(state.rep);
-    // Now and then a guest is pickier. Not the very first ones: a new player could not tell what was wrong with the dish.
-    const picky = state.guide.done || state.guide.at[0] >= 4;
-    const expected = Math.max(1, baseExp + (picky && Math.random() < 0.35 ? 1 : 0));
+    // Now and then a guest is pickier.
+    const expected = Math.max(1, baseExp + (!firstDay() && Math.random() < 0.35 ? 1 : 0));
     if ((seat.cookSkill ?? getActiveChefSkill()) >= expected) seat.tasteResult = 'love';
     else { seat.tasteResult = 'broken'; seat.unhappy = true; slip(seat, 'taste'); }
     if (byBoss) { chefReady = false; state.returnTrip = 1; }
@@ -4903,7 +4907,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
           pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
-        } else if (!front.isDark && front.darkStars >= 2 && Math.random() < front.darkStars * 0.10) {
+        } else if (!front.isDark && front.darkStars >= 2 && !firstDay() && Math.random() < front.darkStars * 0.10) {
           poisoned = true;
           const penalty = front.price * 2;
           book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);
@@ -5224,7 +5228,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!buysFood() || !getTotalVesselsInVault()) return false;
     const chefs = getOnDutyStaff('chef'), wanted = dishes.filter(d => wantsAutoBuy(d) && Object.keys(d.materials || {}).length);
     // Closing costs guests, so the boss only goes when nothing is left to sell, and not while the first steps are being learned.
-    if (!chefs.length && (learning() && state.guide.at[0] < 4 || dishes.some(portionsOf))) return false;
+    if (!chefs.length && (firstDay() || dishes.some(portionsOf))) return false;
     const short = wanted.filter(d => portionsOf(d) <= (chefs.length ? lowMark(d, dishes.length) : 0)).sort((a, b) => portionsOf(a) - portionsOf(b));
     if (!short.length) return false;
     const cooking = new Set(state.seats.map(s => s?.cook).filter(Boolean));
