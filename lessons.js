@@ -260,7 +260,7 @@
       for (const [id, k] of Object.entries(g.items || {})) sum.items[id] = (sum.items[id] || 0) + k;
     }
     paid();
-    const news = _t`领取了 ${list.length} 项奖励` + `<span class="lesson-sum"><b>${COIN}+${D.money(sum.gold)}</b>${giftLine(sum)}</span>` + (sum.energy ? Q.bankNote() : '');
+    const news = _t`领取了 ${list.length} 项奖励` + `<span class="lesson-sum"><b>${COIN}+${D.money(sum.gold)}</b>${giftLine(sum)}</span>`;
     if (topic) openTopic(topic.id, news); else openHub(news);
   }
   function claim(t) {

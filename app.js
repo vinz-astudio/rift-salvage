@@ -96,6 +96,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 4;
   // One teleport energy pays for sending the box home and for each boss challenge. More comes every six hours, at 0, 6, 12 and 18 o'clock UTC+8 (D.ENERGY).
   // Slots are counted in half days, a refill at every half of one: up to v13.56 there was one refill per half day, so those saves need no conversion.
+  const ENERGY_HELD = 999;   // rewards may go above ENERGY.most, but a broken save not above this
   const HALF_DAY = 43200000, ZONE = 28800000;
   const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY * 2) / 2;
   const refillTime = () => { const d = new Date((energySlot() + .5) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -191,7 +192,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     energy: D.ENERGY.start,   // teleport energy
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
-    guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, bank: energy won that did not fit yet, ease: help left against easy bosses (adventure.js)
+    guide: { v: 4, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     bestGrades: {}, bestTimes: {}
   });
 
@@ -369,7 +370,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const was = whole(g.at, 10), now = g.v === 3 || g.v === 4, sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [4, Math.min(4, was - 3), 0, 0];
     const seen = now && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
     if (g.v === 3 && sets[1] > 3) { sets[1]++; delete seen[1]; }   // v13.54 had no step for buying food, the fifth of the diner
-    save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
+    const owedEnergy = whole(g.bank, 99);   // up to v13.63 a reward above the store waited here
+    save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -381,10 +383,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
     // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
     if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.start;
-    save.energy = whole(save.energy, D.ENERGY.most);
+    save.energy = whole(save.energy, ENERGY_HELD) + owedEnergy;
     save.energyAt = Number.isFinite(save.energyAt) ? Math.min(save.energyAt, energySlot()) : energySlot();
     delete save.teleEnergy; delete save.regenLeft;
-    const cans = list => Array.isArray(list) ? list.filter(it => { if (it?.id !== 'sup:energy') return true; save.energy = Math.min(D.ENERGY.most, save.energy + 5 * (it.count || 1)); return false; }) : list;
+    const cans = list => Array.isArray(list) ? list.filter(it => { if (it?.id !== 'sup:energy') return true; save.energy = Math.max(save.energy, Math.min(D.ENERGY.most, save.energy + 5 * (it.count || 1))); return false; }) : list;
     if (Array.isArray(save.boxes)) save.boxes = save.boxes.map(cans);
     save.staging = cans(save.staging);
     if (!save.bestGrades || typeof save.bestGrades !== 'object' || Array.isArray(save.bestGrades)) save.bestGrades = {};
@@ -6197,13 +6199,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         q.claimed = true;
         cue('coin'); state.gold += q.rewardGold;
         state.exploreXp += q.rewardXp;
-        // During the main quest what does not fit waits like its other rewards, so the guide never leads to a lost one.
-        const had = state.energy, quest = !state.guide.done;
-        if (quest) giveEnergy(q.rewardEnergy); else state.energy = Math.min(D.ENERGY.most, state.energy + q.rewardEnergy);
+        giveEnergy(q.rewardEnergy);
         noteGuide('daily');
         saveState(); updateHUD(); renderDaily();
-        const won = quest ? q.rewardEnergy : state.energy - had;
-        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + (won > 0 ? _t` 传送能源 +${won}` : ''));
+        toast(_t`领取奖励 +${q.rewardGold} 金币 +${q.rewardXp}经验！` + _t` 传送能源 +${q.rewardEnergy}`);
       };
     });
   }
@@ -6749,7 +6748,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;
     $('bagBadge').textContent = `${usedCells(activeItems())}/${state.bagCols * BAG_ROWS}`;
     $('energyTop').textContent = `${state.energy}/${D.ENERGY.most}`;
-    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`<i class="coin energy"></i>传送能源 ${state.energy}/${D.ENERGY.most}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>` + (state.guide.bank ? `<br><small>${_t`另有 ${state.guide.bank} 点待补`}</small>` : '');
+    if ($('cruiseEnergyInfo')) $('cruiseEnergyInfo').innerHTML = _t`<i class="coin energy"></i>传送能源 ${state.energy}/${D.ENERGY.most}<br><small>出发免费，传送一次 ${D.BOX_TELEPORT_COST} 点</small>`;
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
@@ -6781,18 +6780,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   }
 
-  // Energy won in the main quest. What does not fit waits and comes in as soon as there is room.
-  function giveEnergy(n) {
-    const g = state.guide, all = (g.bank || 0) + n, fits = Math.max(0, Math.min(all, D.ENERGY.most - state.energy));
-    state.energy += fits;
-    if (all > fits) g.bank = all - fits; else delete g.bank;
-    return fits;
-  }
+  // Energy won as a reward goes on top of a full store and shows as 27/18. The refill of every six hours only fills up to `most`.
+  function giveEnergy(n) { state.energy = Math.min(ENERGY_HELD, state.energy + n); }
   function refillEnergy(now = Date.now()) {
-    if (state.guide.bank && giveEnergy(0)) { saveState(); updateHUD(); }
     const slot = energySlot(now);
     if (slot <= state.energyAt) return;
-    state.energy = Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * 2 * (slot - (state.energyAt ?? slot - .5)));   // every six hours gone by count
+    state.energy = Math.max(state.energy, Math.min(D.ENERGY.most, state.energy + D.ENERGY.add * 2 * (slot - (state.energyAt ?? slot - .5))));   // every six hours gone by count
     state.energyAt = slot;
     saveState(); updateHUD();
   }
@@ -7874,7 +7867,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return _t('金币 +10,000，现有 ') + D.money(state.gold);
       });
       bind('gmEnergy', () => {
-        state.energy = D.ENERGY.most;
+        state.energy = Math.max(state.energy, D.ENERGY.most);
         return _t('传送能源已补满');
       });
       bind('gmItems', () => {

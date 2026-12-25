@@ -36,7 +36,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const windowMs = (ring, k = 0) => ring.arcDeg / (ring.speed * (1 + k * (ring.accel || 0)) * 115) * 1000;
   const grade = ms => Math.max(1, Math.min(10, Math.round((820 - ms) / 62)));
 
-  // Teleport energy: `add` more at midnight and at noon (UTC+8), at most `most` in store. A boss costs 1, a box sent home costs BOX_TELEPORT_COST.
+  // Teleport energy: `add` more at midnight and at noon (UTC+8), filling up to `most` (rewards may go above it). A boss costs 1, a box sent home costs BOX_TELEPORT_COST.
   // How the three ways to materials compare, by base price of what comes in less what goes in (tests/balance.cjs):
   //   bosses: a short burst. Most per minute, held back by energy.
   //   cruises: middling. More per energy than a boss of the same stage, but several times the minutes.
