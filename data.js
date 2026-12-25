@@ -589,6 +589,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   // Each guest waiting inside for a table makes the patience of those being served run 20% faster, twice as fast at most.
   const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
+  // Waiters with nothing at all to do go out to the door, `max` at a time, after `rest` seconds without work; the way there takes about `walk`.
+  // While one stands there more guests come (`lure`, by level, on top of the furniture) and the queue gets patience back instead of losing it:
+  // `calm` times as fast as it would run down. The second waiter adds half as much. Back over half, a guest forgets the long wait.
+  const DOOR = {
+    max: 2, rest: 2, walk: 3, calm: .5, lure: skill => (4 + 2 * Math.max(1, Math.min(5, skill || 1))) / 100,
+    // What the waiters at the door do together, from their levels, best first.
+    work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm / (i + 1) }), { lure: 0, calm: 0 }),
+    // One second at the door for a guest in the queue. Returns true when patience has run out.
+    wait(g, calm) {
+      const step = 100 / Math.max(1, g.patienceSec);
+      g.patienceLeft = Math.max(0, Math.min(g.patienceMax, g.patienceLeft + (calm > 0 ? step * calm : -step)));
+      if (g.patienceLeft <= g.patienceMax / 3) g.unhappy = true;
+      else if (calm > 0 && g.patienceLeft >= g.patienceMax / 2) g.unhappy = false;
+      return g.patienceLeft <= 0;
+    }
+  };
   // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
   const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.1 };
   const POISON_REP = 10;
@@ -1320,7 +1336,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
+    getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,

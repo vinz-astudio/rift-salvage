@@ -4436,6 +4436,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Where each worker stands, in floor tiles, as the live view last saw it. Unseen workers count as equally near,
   // so the old order (tickets first, staff list order) still decides.
   let staffPos = {};
+  // Waiters without any work, by the seconds they have had none; after a short rest they go out to the door (D.DOOR).
+  let idleSec = {}, doorOpen = false, atDoor = { lure: 0, calm: 0 };
+  const doorCrew = () => Object.keys(idleSec).filter(u => idleSec[u] >= D.DOOR.rest);
+  // Any work calls them back at once: whoever has a task is not in the list. Those already out stay out, then the best go first.
+  function planDoor(free) {
+    const out = !doorOpen ? [] : free.filter(u => u !== BOSS).sort((a, b) => (idleSec[b] || 0) - (idleSec[a] || 0) || skillOf(b) - skillOf(a)).slice(0, D.DOOR.max);
+    idleSec = Object.fromEntries(out.map(u => [u, idleSec[u] || 0]));
+  }
+  // Once a second: who stands at the door by now, and what that is worth.
+  function stepDoor(live) {
+    for (const u of Object.keys(idleSec)) idleSec[u]++;
+    atDoor = D.DOOR.work(doorCrew().filter(u => live ? staffAt.door?.has(u) : idleSec[u] >= D.DOOR.rest + D.DOOR.walk).map(skillOf));
+  }
   const far = (uid, spot) => { const p = staffPos[uid]; return p && spot ? Math.abs(p.x - spot.x) + Math.abs(p.y - spot.y) : 0; };
   // Nearest first: of all free (task, worker) pairs, the closest pair is taken first. Equal distances keep list order.
   function matchNearest(tasks, workers, spotOf, take) {
@@ -4463,6 +4476,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const skillOf = uid => uid === BOSS ? state.upgrades.chef : (state.staff.find(e => e.uid === uid)?.skill ?? state.upgrades.chef);
   function planStaff() {
     const { cooks, hands, solo } = crew();
+    if (solo) planDoor([]);
     const seats = state.seats;
     if (!state.cleaners || typeof state.cleaners !== 'object' || Array.isArray(state.cleaners)) state.cleaners = {};
     const cleaners = state.cleaners;
@@ -4499,6 +4513,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (hands[0] !== BOSS) matchNearest(seats.filter(s => s?.phase === 'thinking' && !s.greeted && !s.greeter).sort((a, b) => (a.arrivedSeq || a.uid || 0) - (b.arrivedSeq || b.uid || 0)), free(), seatOf, (s, h) => { s.greeter = h; busy.add(h); });
     // Only a waiter with nothing else to do takes a guest without a table back to the head of the queue.
     if (hands[0] !== BOSS && !vacantTables().length) matchNearest(state.guests.filter(g => g.phase === 'waiting').sort((a, b) => a.uid - b.uid), free(), g => guestPos[g.uid], (g, h) => { g.phase = 'escort'; g.escort = h; g.elapsed = 0; busy.add(h); });
+    planDoor(free());
     const cooking = new Set(), stoves = new Set();
     // A cook on a later step of a dish moves to the free stove of that kind nearest to the cook.
     const working = seats.filter(s => s?.cook);
@@ -4537,9 +4552,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
     for (const [idx, u] of Object.entries(state.cleaners || {})) if (u !== BOSS) t[u] = { kind: 'clean', table: Number(idx) };
     for (const g of state.guests) if (g.phase === 'escort') t[g.escort] = { kind: 'escort', guest: g.uid };
+    doorCrew().forEach((u, place) => { t[u] ||= { kind: 'door', place, skill: skillOf(u) }; });
     return t;
   }
-  let staffAt = { cook: new Set(), clean: new Set() };
+  let staffAt = { cook: new Set(), clean: new Set(), door: new Set() };
   const staffFrame = at => { staffAt = at; if (at.pos) staffPos = at.pos; if (at.guests) guestPos = at.guests; };
   let chefStation = null, chefReady = false, bossAtCounterReady = false, cleanerAtTable = -1, lastKitchenFrame = -Infinity;
   function serveDish(seat) {
@@ -4778,7 +4794,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.queue.unshift({ uid, spriteId, custName, custIco, isDark, patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false, held: true });
     pushEvent(_t`🙋 服务员带 ${custName} 回到门口，排在队伍最前面`);
   }
-  // One second of waiting, at the door or inside. Returns true when patience has run out.
+  // One second of waiting inside (at the door: D.DOOR.wait). Returns true when patience has run out.
   function waitOneSecond(g) {
     g.patienceLeft = Math.max(0, g.patienceLeft - 100 / Math.max(1, g.patienceSec));
     if (g.patienceLeft <= g.patienceMax / 3) { g.unhappy = true; slip(g, 'seat'); }
@@ -4801,7 +4817,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } else if (vacantTables().length) headForTable(g);
     }
   }
-  const guestsPerHour = () => D.FOOTFALL.perHour(state.rep) * (1 + getFrontLureBonus());
+  const guestsPerHour = () => D.FOOTFALL.perHour(state.rep) * (1 + getFrontLureBonus() + atDoor.lure);
   // `room`: how many more guests may be let in; only limited with the switch for closing on.
   function stepArrivals(room = Infinity) {
     const reserved = () => state.guests.filter(g => g.held).length;
@@ -4840,6 +4856,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       performance.now() - lastKitchenFrame < 1500;
     const ready = live ? chefReady && chefStation === workStation(job) : !state.returnTrip;
     if (!live && state.returnTrip) state.returnTrip--;
+
+    stepDoor(live);
 
     // 1. Advance existing seats (entering -> thinking -> cooking -> delivering -> eating)
     // Guests waiting inside for a table make everyone who is being served less patient.
@@ -5022,7 +5040,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // 1d. Outdoor Queue patience drain
     for (let q = state.queue.length - 1; q >= 0; q--) {
       const w = state.queue[q];
-      if (waitOneSecond(w)) {
+      const gone = D.DOOR.wait(w, atDoor.calm);
+      if (w.unhappy) slip(w, 'seat'); else if (w.slips) w.slips = w.slips.filter(x => x !== 'seat');
+      if (gone) {
         displease(_t`🚶 ${w.custName} 在门外排队等太久离开了`, w, Math.max(0, D.FAME.expect(state.rep) - 1));
         state.queue.splice(q, 1);
         changed = true;
@@ -5047,7 +5067,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // Closed for lack of food: guests who would have come still count as lost orders, about as many as the tables could serve.
     if (shut && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
-    if (onMenu && !shut) {
+    doorOpen = onMenu && !shut;
+    if (doorOpen) {
       stepGuests(live);
       // With the switch on, let in only as many guests as there are portions left.
       const undecided = state.queue.length + state.guests.length + state.seats.filter(s => s && !s.dishName).length;
@@ -5475,7 +5496,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div style="display:flex;align-items:center;gap:8px;">
               <div class="staff-sprite-thumb" style="background-position:${spriteThumbPos(sp)};"></div>
               <div>
-                <b>${emp.name} <small style="color:var(--amber);">(${emp.role === 'chef' ? _t('厨师 厨艺') + emp.skill : _t('服务员 Lv.') + emp.skill})</small></b>
+                <b>${emp.name} <small style="color:var(--amber);">(${emp.role === 'chef' ? _t('厨师 厨艺') + emp.skill : _t('服务员 Lv.') + emp.skill + ' · ' + luring(emp.skill)})</small></b>
                 <div style="font-size:11px;color:var(--muted);">${emp.trait ? `[${emp.trait}] · ` : ''}日薪 ${COIN}${emp.wage}/小时</div>
               </div>
             </div>
@@ -5562,7 +5583,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="staff-sprite-thumb" style="background-position:${spriteThumbPos(tpl.spriteId)};"></div>
           <div class="candidate-bio">
             <strong>${tpl.name}</strong> <small>${tpl.trait || _t('普通')}</small>
-            <b>${chef ? _t('厨师 · 厨艺 ') : _t('服务员 · Lv.')}${tpl.skill}</b>
+            <b>${chef ? _t('厨师 · 厨艺 ') : _t('服务员 · Lv.')}${tpl.skill}${chef ? '' : ' · ' + luring(tpl.skill)}</b>
             <div>${tpl.desc}</div>
           </div>
           <div class="contract">
@@ -5846,6 +5867,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+  const luring = skill => _t`招客 +${Math.round(D.DOOR.lure(skill) * 100)}%`;      // of a waiter standing at the door
   // How the diner is doing, on top of its upgrades. The kitchen clock redraws only this part, so its height never changes.
   function renderDinerInfo() {
     const seats = tableCount(), vessels = getTotalVesselsInVault(), waiting = waitingInside(), short = D.shortMoney, H = window.RIFT_HONORS;
@@ -5853,7 +5875,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { mins, hour, today, big } = readBooks(), net = n => (n < 0 ? '−' : n > 0 ? '+' : '') + short(Math.abs(n)), sign = n => n < 0 ? 'loss' : 'gain';
     const all = Math.max(hour.in, hour.out, 1), part = (kind, n) => `<i class="${kind}" style="width:${100 * n / all}%"></i>`;
     const fact = (name, n) => `<div><small>${name}</small><b>${n}</b></div>`, key = (kind, name, n) => `<span class="${kind}">${name} <b>${short(n)}</b></span>`;
-    const warn = vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '';
+    const warn = vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
     $('dinerInfo').innerHTML = `
       <section class="diner-card">
         <div class="diner-face">${H.face(state.bossSprite, H.of(state).frame, 60)}
@@ -5866,7 +5888,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div class="books-day"><span>${today.net < 0 ? _t('今天净亏') : _t('今天净赚')} <b class="${sign(today.net)}">${net(today.net)}</b></span><span>${_t('扩建与添置')} <b>${short(big)}</b></span></div>
         <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
-        <p class="diner-tip${warn ? ' warn' : ''}">${warn || (D.FAME.expect(state.rep) < .5 ? _t('新店的客人不挑剔，招待好就涨名声') : _t`客人期待 ${D.FAME.expect(state.rep).toFixed(1)} 星，做得更好才涨名声`)}</p>
+        <p class="diner-tip${warn ? ' warn' : ''}">${warn || (out ? _t`服务员在门口招客，客流 +${out}%` : D.FAME.expect(state.rep) < .5 ? _t('新店的客人不挑剔，招待好就涨名声') : _t`客人期待 ${D.FAME.expect(state.rep).toFixed(1)} 星，做得更好才涨名声`)}</p>
       </section>`;
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.

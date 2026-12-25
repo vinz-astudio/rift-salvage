@@ -391,6 +391,21 @@ if (require.main === module) (async () => {
     assert.equal(d.state.queue[0].uid, 8002); assert(d.state.queue[0].patienceLeft > 95); assert(d.said.includes('🙋'));
     console.log('Race for a table, waiting inside and escort passed');
   }
+  for (const side of ['R', 'L']) for (const door of [0, .5, 1]) {      // Nothing to do: through the door to the pavement, in sight, and the queue calms down. A dirty table calls the waiter in.
+    const d = boot({ layout: [['f_counter', 1, 0], ['f_barrel_stove', 0, 0], ['f_scrap_table', 1, 2]].map(([id, x, y], uid) => ({ uid, id, x, y })), floor: 2 });
+    stock(d.state); d.D.FOOTFALL.perHour = () => 1e-9; Object.assign(d.state.front, { doorSide: side, door }); await d.open();
+    d.state.seats[0] = { ...seat('eating'), uid: 1, eatDuration: 999, arrived: true };
+    d.state.staff = ['w1', 'w2'].map((uid, i) => ({ uid, role: 'waiter', onDuty: true, shiftMorning: true, shiftEvening: true, spriteId: 10 + i, name: uid, skill: 3, stamina: 90, staminaMax: 90, mood: 90, loyalty: 90, wage: 1 }));
+    d.run(6); d.state.queue = [{ uid: 9, spriteId: 1, custName: 'q', patienceLeft: 40, patienceMax: 100, patienceSec: 60, unhappy: false }];
+    const { cols, rows } = d.D.FLOORS[d.state.floor], check = doorOnlyAt(d, cols, rows), out = p => p && (side === 'R' ? p.x > cols : p.y > rows);
+    d.run(14, check); assert(out(d.where().w1) && out(d.where().w2), 'both waiters stand outside'); assert(d.said.includes('招客 +15%'), 'the sign tells what it brings');
+    const first = d.S.px(d.where().w1.x + .5, d.where().w1.y + .5), two = d.S.px(d.where().w2.x + .5, d.where().w2.y + .5);
+    for (const p of [first, two]) assert(Math.abs(p.x - 384) < 384 / 1.3 - 30, `door ${side} ${door}: in the picture, not at ${p.x}`);
+    assert(Math.hypot(first.x - two.x, first.y - two.y) > 45, 'side by side, not in one spot');
+    const now = d.state.queue[0].patienceLeft; d.run(5); assert(d.state.queue[0].patienceLeft > now, 'patience comes back');
+    d.state.seats[0] = null; d.state.queue = []; d.state.dirtyTables = [0]; d.run(12, check); assert.equal(d.state.dirtyTables.length, 0, 'the table is cleared');
+  }
+  console.log('Waiters at the door passed');
   { // Back after a while: everyone stands where they are due at once and nobody who left is still walking out. A short look away changes nothing.
     const spots = d => [...new Set(d.calls.filter(x => x[0] === 'people.png').map(x => x.at.map(n => Math.round(n)).join()))];   // one entry per person
     const back = async sec => {
