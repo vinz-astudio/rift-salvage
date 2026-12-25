@@ -385,12 +385,12 @@
   const lines = list => `<ul class="help-lines">${list.map(x => `<li>${x}</li>`).join('')}</ul>`;
   let skipAsked = 0;
   // One sheet for all of it: small line, title, body, main key, and a text key or none.
-  function sheet(art, small, title, body, go, onGo, more = '', all = false) {
+  function sheet(art, small, title, body, go, onGo, more = '', all = null, onMore = turnOff) {
     skipAsked = 0;
     paint(art); $('guideStep').textContent = small; $('guideTitle').textContent = title; $('guideBody').innerHTML = body;
     $('guideGo').textContent = go; $('guideGo').onclick = onGo;
-    $('guideAll').hidden = !all;
-    $('guideSkip').hidden = !more; $('guideSkip').textContent = more;
+    $('guideAll').hidden = !all; $('guideAll').onclick = all;
+    $('guideSkip').hidden = !more; $('guideSkip').textContent = more; $('guideSkip').onclick = onMore;
     $('toast').classList.remove('show');   // it would lie over the title
     $('guideModal').classList.add('open');
     G.pageTop($('guideBody'));
@@ -406,7 +406,7 @@
   function openCard() {
     const s = step(), g = S().guide;
     if (!s) return;
-    sheet(s.id, `${CHAPTERS[s.ch]} · ${at(s.ch) + 1}/${SETS[s.ch].length}`, s.title, lines(s.why) + gift(s, _t('完成奖励')), _t('好，带我去做'), closeCard, _t('不需要指引'), true);
+    sheet(s.id, `${CHAPTERS[s.ch]} · ${at(s.ch) + 1}/${SETS[s.ch].length}`, s.title, lines(s.why) + gift(s, _t('完成奖励')), _t('好，带我去做'), closeCard, _t('不需要指引'), openList);
     if (g.seen[s.ch] !== at(s.ch)) { g.seen[s.ch] = at(s.ch); G.save(); }
   }
   // All sets: what is done, what comes, what each pays, and a way to each scene. The set of this scene stands first.
@@ -434,11 +434,10 @@
     sheet('last', _t('主线任务完成'), _t('餐厅交给你了！'), gift(packOf(ch), _t('奖励已经收下')) + bankNote() + boxNote(ch) + lines(LAST), _t('开始经营'), closeCard);
   }
   const closeCard = () => { $('guideModal').classList.remove('open'); tick(); };
-  $('guideSkip').onclick = () => {
+  function turnOff() {
     if (!skipAsked) { skipAsked = 1; $('guideSkip').textContent = _t('再点一次关闭指引。以后可以在「设置 › 教程」重新打开'); return; }
     S().guide.off = true; G.save(); closeCard();
-  };
-  $('guideAll').onclick = openList;
+  }
   $('guideModal').onclick = e => { if (e.target === $('guideModal')) closeCard(); };
 
   function give(r) {
@@ -470,16 +469,16 @@
   let shown = '', aim = '', moved = false;
   function tick() {
     if (document.hidden) return;
-    const on = active(), show = on && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting, bar = $('guideBar');
-    $('app').classList.toggle('guide-calm', on && here() === 0);
+    const lesson = window.RIFT_LESSONS?.current(), on = active(), show = (on || lesson) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting, bar = $('guideBar');
+    $('app').classList.toggle('guide-calm', on && !lesson && here() === 0);
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) { $('guideRing').hidden = true; return; }
-    refill();
-    const s = step(), ok = reached(s), [sel, text] = ok ? ['', ''] : s.next();
-    const count = s.count && !ok ? ` ${Math.min(s.goal, s.count())}/${s.goal}` : '';
-    const html = `<span class="guide-no">${at(s.ch) + 1}/${SETS[s.ch].length}</span><span class="guide-text"><b>${ok ? '✓ ' : ''}${s.title}${count}</b><small>${ok ? _t('做到了！点这里领取奖励') : text}</small></span><i>${ok ? COIN + s.gold : '?'}</i>`;
+    if (on) refill();
+    const s = lesson || step(), ok = lesson ? window.RIFT_LESSONS.reached(s) : reached(s), [sel, text] = ok ? ['', ''] : s.next();
+    const count = s.count && s.goal > 1 && !ok ? ` ${Math.max(0, Math.min(s.goal, Math.floor(s.count())))}/${s.goal}` : '', no = lesson ? _t('教程') : `${at(s.ch) + 1}/${SETS[s.ch].length}`;
+    const html = `<span class="guide-no">${no}</span><span class="guide-text"><b>${ok ? '✓ ' : ''}${s.title}${count}</b><small>${ok ? _t('做到了！点这里领取奖励') : text}</small></span><i>${ok ? COIN + s.gold : '?'}</i>`;
     if (html !== shown) { shown = html; bar.innerHTML = html; bar.classList.toggle('ok', ok); }
-    if (S().guide.seen[s.ch] !== at(s.ch) && !ok && calm() && !$('guideModal').classList.contains('open')) { if (!s.ch && !at(0) && S().guide.seen[0] === undefined) openIntro(); else openCard(); }
+    if (!lesson && S().guide.seen[s.ch] !== at(s.ch) && !ok && calm() && !$('guideModal').classList.contains('open')) { if (!s.ch && !at(0) && S().guide.seen[0] === undefined) openIntro(); else openCard(); }
     point(cardOpen() ? '' : sel);
   }
   function point(sel) {
@@ -500,7 +499,11 @@
     const top = Math.max(box.top - 4, view.top), bottom = Math.min(box.bottom + 4, low);   // only around what can be seen of it
     Object.assign(ring.style, { left: box.left - app.left - 4 + 'px', top: top - app.top + 'px', width: box.width + 8 + 'px', height: bottom - top + 'px' });
   }
-  $('guideBar').onclick = () => { if (reached(step())) claim(); else openCard(); };
+  $('guideBar').onclick = () => {
+    const L = window.RIFT_LESSONS, lesson = L?.current();
+    if (lesson) { if (L.reached(lesson)) L.claim(lesson); else L.openTopic(lesson.topic.id); return; }
+    if (reached(step())) claim(); else openCard();
+  };
   setInterval(tick, 250);
   document.addEventListener('click', () => setTimeout(tick, 0));
 
@@ -510,5 +513,7 @@
   function resume() { const g = S().guide; if (missed()) delete g.done; if (g.done) return; delete g.off; G.save(); tick(); }
   // The way in from the daily page, while the quest runs.
   const row = () => S().guide.done && !missed() ? '' : `<button class="quest-row" id="questRow"><span><b>${_t('主线任务')}</b><small>${missed() ? _t('老店也能补做，做过的马上领奖') : step() ? `${CHAPTERS[here()]} · ${step().title}` : _t('别处还有任务')}</small></span><i>${total()}/${STEPS.length} ›</i></button>`;
-  window.RIFT_GUIDE = { gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
+  // What the lessons (lessons.js) share with the main quest.
+  const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
+  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

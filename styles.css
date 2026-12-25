@@ -980,6 +980,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .game-sprite.bento { --pos:100% 0; --icon:44px; } .card-row .game-sprite.advcamp { --icon:72px; }
 .trip-head { margin:14px 0 4px; font-size:16px; }
 #btnDaily { --pos:100% 33.3333%; }
+#btnLessons { --pos:66.6667% 100%; }
 .coin { display:inline-block; width:1.35em; height:1.35em; margin:0 .15em 0 .1em; vertical-align:-.3em; background:url('./art/icons.png') 0 66.6667%/400% 400% no-repeat; }
 /* The same pictures as in the top row, wherever fame, explore XP or teleport energy is written. */
 .coin.rep { background-position-x:33.3333%; } .coin.exp { background-position-x:66.6667%; } .coin.energy { background-position-x:100%; }
@@ -2446,6 +2447,20 @@ span.rarity {
 .quest-row span { flex:1; min-width:0; display:flex; flex-direction:column; } .quest-row small { font-size:13px; } .quest-row b { font-size:15px; color:#ffcf8a; } .quest-row i { flex:none; font-style:normal; font-weight:900; }
 @media(max-height:620px){ .guide-sheet { --art:80px; height:96%; gap:6px; padding-block:9px; } .guide-sheet h2 { font-size:19px; } .guide-sheet #guideBody { gap:7px; } .guide-sheet .help-lines { font-size:14px; line-height:1.45; } .guide-sheet .help-lines li { margin-bottom:3px; } .guide-gift { padding-block:7px; } .guide-gift ul { margin-top:4px; } }
 .quest-chapter h3 { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; } .quest-chapter h3 .pill-btn { min-height:40px; } .quest-chapter h3 small { font-size:13px; color:#fff0d2; }
+/* Lessons: a page with every feature, and a page for each with its three levels */
+.lesson-intro { font-size:14px; line-height:1.4; } .lesson-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.lesson-card { display:grid; grid-template-columns:42px 1fr; align-items:center; gap:4px 8px; min-height:64px; padding:8px; border:2px solid #7a5746; border-radius:12px; background:#0003; color:#fff0d2; font:inherit; text-align:left; cursor:pointer; }
+.lesson-card b { display:block; font-size:14px; line-height:1.25; } .lesson-card small { font-size:13px; color:#ffd98a; }
+.lesson-card > i { grid-column:1/-1; display:flex; gap:4px; } .lesson-card u { flex:1; height:6px; border-radius:3px; background:#ffffff26; } .lesson-card u.on { background:#8fe3a4; }
+.lesson-card .quest-mini { --art:40px; width:42px; height:40px; } .lesson-card.pay { border-color:#8fe3a4; background:#2c5a3c; } .lesson-card.over { opacity:.7; }
+.lesson-news { padding:8px 12px; border-radius:10px; background:#2c5a3c; font-size:14px; font-weight:800; }
+.lesson-level h3 { display:flex; justify-content:space-between; margin:0 0 4px; font-size:15px; color:#ffcf8a; } .lesson-level h3 small { font-size:13px; color:#fff0d2; }
+.lesson-level ul { list-style:none; margin:0; padding:0; } .lesson-level li { display:flex; gap:10px; padding:8px; border-top:1px solid #ffffff1f; border-radius:8px; }
+.lesson-level li > div:first-child { flex:1; min-width:0; } .lesson-level li b { font-size:15px; } .lesson-level li b small { color:#ffd98a; white-space:nowrap; } .lesson-level li p { margin:3px 0 0; font-size:13px; line-height:1.45; }
+.lesson-level li.now { background:#efad5633; box-shadow:inset 0 0 0 2px #efad56; } .lesson-level li.done p { display:none; } .lesson-level li.done { opacity:.7; }
+.lesson-pay { flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:4px; } .lesson-pay em { font-style:normal; font-size:13px; font-weight:800; color:#ffe3a8; } .lesson-pay span { font-size:12px; color:#8fe3a4; } .lesson-pay .pill-btn { min-width:64px; min-height:44px; }
+.lesson-bonus { display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; margin:0; padding:7px 10px; border-radius:8px; background:#0004; font-size:13px; } .lesson-bonus.done { opacity:.6; }
+.help-quest { display:flex; align-items:center; gap:8px; width:100%; min-height:48px; margin-bottom:10px; padding:6px 12px; border:2px solid #efad56; border-radius:10px; background:#3a2a22; color:#fff0d2; font:inherit; font-size:14px; font-weight:800; text-align:left; cursor:pointer; } .help-quest span { flex:1; } .help-quest i { font-style:normal; } .help-quest.pay { border-color:#8fe3a4; background:#2c5a3c; }
 .guide-ways p { margin:0 0 4px; font-size:14px; line-height:1.4; } .guide-ways p:not(.guide-next) { display:flex; gap:10px; } .guide-ways p > b { flex:none; min-width:4.6em; color:#ffcf8a; }
 
 /* Diner ledger and the daily job board */
@@ -2619,6 +2634,7 @@ span.rarity {
 
 /* Separate scroll areas keep the price editor in reach for any menu length. */
 #menuBoard, #menuBoard[hidden] { display:none; }
+#btnTopAll { flex:none; width:100%; min-height:44px; margin-top:8px; font-size:15px; }
 #tabMenu[style*="display: block"]:has(#menuBoard:not([hidden])):has(#restMenuPane:not([style*="display: none"])) {
   display:flex !important; flex-direction:column; overflow:hidden;
 }

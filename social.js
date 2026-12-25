@@ -323,7 +323,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     G.toRest();
     visiting = { ...shop, fromStroll };
     life = window.RIFT_VISIT.open(visiting, ticker);
-    G.visit(sceneOf(visiting));
+    G.visit(sceneOf(visiting)); G.note?.('visit');
     G.cue('tap');
     renderVisitBar();
     ticker(life.info().open ? _t`🏪 你走进了 ${visiting.name} 的餐厅` : _t`🔒 ${visiting.name} 的餐厅现在没有开门`);
@@ -422,7 +422,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       await send(shop.uid, { type: 'order', dish: dish.name, amount: dish.price });
     } catch (err) { G.toast(_t('点餐失败：') + (err?.message || _t('请稍后重试'))); if (btn) btn.disabled = false; return; }
     G.state.gold -= dish.price;
-    countOrder('ordered', shop.uid);
+    countOrder('ordered', shop.uid); G.note?.('visit_order');
     const s = S(), key = tasteKey(shop, dish);
     s.tastes[key] = (s.tastes[key] || 0) + 1;
     const learned = tryLearn(shop, dish);
@@ -446,7 +446,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     reviewing = null;
     const msg = reviewText(text);
     if (msg && r && shop) {
-      try { await send(shop.uid, { type: 'review', dish: r.dish.name, text: msg }); G.toast(_t('评价已送给店主')); }
+      try { await send(shop.uid, { type: 'review', dish: r.dish.name, text: msg }); G.note?.('review'); G.toast(_t('评价已送给店主')); }
       catch (err) { G.toast(_t('评价没有送出：') + (err?.message || _t('请稍后重试'))); }
     }
     renderView();

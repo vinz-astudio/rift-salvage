@@ -290,7 +290,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return;
         }
       }
-      if (!st.editMode && drag && !drag.moved) talkTo(...pointer(e), st);
+      if (!st.editMode && drag && !drag.moved && talkTo(...pointer(e), st) === 'bubble') { pressed = drag = null; return; }
       const tile = pressed && !drag?.moved && locate(e);
       if (tile && tile.join() === pressed.join()) {
         if (tile[0] === 'D') on.doorTap?.();
@@ -313,17 +313,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function talkTo(x, y, st) {
       const T = global.RIFT_TALK, wide = 34 * Math.max(1, 1 / zoom);
       if (!T) return;
+      const sayTo = f => T.say({ id: f.a.id, role: f.role, dish: f.dish && String(f.dish).replace(_t('【UR】'), ''), price: f.price }, f.a.voice ||= {}, st);
+      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: clock + wait + line.seconds + (line.more ? 8 : 0) }; };   // time to read, then to find "next"
+      // The bubble lies over everything: a tap on it goes on with the story, or closes it at the end.
+      const open = folk.filter(f => talking(f.a) && f.a.talk.box).reverse().find(({ a: { talk: { box: q } } }) => x > q[0] && x < q[2] && y > q[1] && y < q[3]);
+      if (open) {
+        if (open.a.talk.more) { speak(open.a, sayTo(open)); global.RIFT_GAME?.note('talk_next'); } else open.a.talk = null;
+        global.BistroAudio?.cue?.('tap');
+        return 'bubble';
+      }
       const hit = folk.map(f => ({ f, p: px(f.a.x, f.a.y) })).filter(({ p }) => Math.abs(x - p.x) < wide && y > p.y - 128 && y < p.y + 14)
         .sort((m, n) => n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;
       if (!hit) return;
+      global.RIFT_GAME?.note('talk');
       const again = talking(hit.a);
       for (const f of folk) f.a.talk = null;
-      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: clock + wait + line.seconds }; };
       const stranger = f => !['waiter', 'chef', 'boss', 'me', 'trader'].includes(f.role);
       const near = !again && stranger(hit) && folk.find(f => f !== hit && stranger(f) && Math.abs(f.a.x - hit.a.x) + Math.abs(f.a.y - hit.a.y) < 2.4);
       const two = near && T.chat();
       if (two) { speak(hit.a, two[0]); hit.a.talk.until += 1.5; speak(near.a, two[1], 1.4); }
-      else speak(hit.a, T.say({ id: hit.a.id, role: hit.role, dish: hit.dish && String(hit.dish).replace(_t('【UR】'), ''), price: hit.price }, hit.a.voice ||= {}, st));
+      else speak(hit.a, sayTo(hit));
       global.BistroAudio?.cue?.('tap');
     }
     // The bubble keeps its size on the screen, whatever the zoom.
@@ -339,9 +348,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!row || mark.test(part[0]) || (wide(row + part) <= most && !ends)) rows[rows.length - 1] += part;
           else rows.push(part);
         });
-        line.rows = rows; line.half = Math.max(30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
+        line.rows = rows; line.half = Math.max(line.more ? 62 : 30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
       }
-      const h = line.rows.length * 33 + 20 + (line.more ? 12 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right] = toWorld(W, 0);
+      const h = line.rows.length * 33 + 20 + (line.more ? 36 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right] = toWorld(W, 0);
       const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), foot = Math.max(p.y - 126, top + h * k);
       const grow = reduced ? 1 : Math.min(1, .6 + (clock - line.from) * 4);
       c.save();
@@ -353,7 +362,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.beginPath(); c.moveTo(tail - 9, -11.5); c.lineTo(tail, 2); c.lineTo(tail + 9, -11.5); c.fill(); c.stroke();
       c.fillStyle = '#4a2c22'; c.font = 'bold 25px sans-serif'; c.textAlign = 'center';
       line.rows.forEach((row, i) => c.fillText(row.trimEnd(), mid, -h + 25 + i * 33));
-      if (line.more) for (let i = -1; i < 2; i++) { c.globalAlpha = Math.floor(t * 3) % 3 === i + 1 ? 1 : .35; c.beginPath(); c.ellipse(mid + i * 14, -22, 4, 4, 0, 0, Math.PI * 2); c.fill(); }   // there is more: tap again
+      if (line.more) {
+        const next = _t('下一步 ▸');
+        c.font = 'bold 21px sans-serif';
+        const wide = c.measureText(next).width + 24, to = mid + line.half - 10;
+        c.fillStyle = '#c9604a'; c.beginPath(); c.roundRect(to - wide, -50, wide, 32, 12); c.fill();
+        c.fillStyle = '#fff6e4'; c.fillText(next, to - wide / 2, -26.5);
+      }
+      line.box = [cx - line.half * k, foot - (h + 10) * k, cx + line.half * k, foot];
       c.restore();
     }
 

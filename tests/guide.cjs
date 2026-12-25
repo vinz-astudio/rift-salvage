@@ -39,7 +39,7 @@ assert(SETS[0].length <= 4, 'the opening stays short'); assert(SETS.slice(1).eve
 ['first', 'first', 'first', 'hire', 'pot', 'range', 'soup', 'stock', 'stock', 'stock', 'stock'].forEach((id, at) => { const g = load({ ...fresh, guide: { at, n: {}, seen: at } }), ch = g.at[0] < 4 ? 0 : 1; assert.equal(SETS[ch][g.at[ch]], id, 'old step ' + at); });
 // Whatever is counted is really reported by the game.
 const guide = read('guide.js'), app = read('app.js'), html = read('index.html'), all = app + html + read('adventure.js') + read('events.js') + read('iso-scene.js');
-for (const [, type] of guide.matchAll(/\bn\('([a-z_]+)'\)/g)) assert(new RegExp(`(noteGuide|advanceDailyQuest|note\\?\\.)\\('${type}'`).test(app + read('adventure.js')), 'nothing reports ' + type);
+for (const [, type] of guide.matchAll(/\bn\('([a-z_]+)'\)/g)) assert(new RegExp(`(noteGuide|advanceDailyQuest|note\\?\\.)\\([^)]*'${type}'`).test(app + read('adventure.js')), 'nothing reports ' + type);
 // Whatever is pointed at exists.
 const steps = guide.slice(guide.indexOf('function toPage'), guide.indexOf('// ---- The steps'));
 const ids = new Set([...steps.matchAll(/'[^'\n]*?#([A-Za-z][\w-]*)/g)].map(m => m[1]));

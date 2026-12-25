@@ -12,6 +12,7 @@
       _t('做出菜，客人付金币；用金币请人、买厨具、扩建店面，就能招待更多客人。'),
       _t('最下面一排是四个地方：「餐厅」赚钱，「探险」找素材，「培育」种食材，「图鉴」查仓库和收藏。'),
       _t('最上面一排是金币、名声、探索等级和传送能源。点金币可以看完整数字。'),
+      _t('餐厅右上角的「任务」是教程任务：每个功能一套，分三级，都有奖励，随时能做。'),
       _t('红点表示有事可以做：能领、能升级，或有东西熟了。'),
       _t('左上角的「?」，会打开你正在看的画面的说明。'),
       _t('进度存在这台设备。登录 Google 后会自动同步，换手机也能接着玩。')] },
@@ -20,7 +21,7 @@
       _t('客人不知道厨房缺不缺料，缺料时照样会来，点不到菜就不高兴。在「菜单定价」打开「缺料自动停业」，没有菜可做时就不接客。'),
       _t('空桌谁先走到谁先坐。没有空桌的客人在店里等，等的人越多，大家越没耐心。多摆桌子、多请人就能改善。'),
       _t('名声越高，客人越多。名声要继续涨，菜的星级也要更高；一般满意加 1，样样满意加 3。'),
-      _t('点一点店里和街上的人，他们会说话。气泡下面有三个点，就是还没说完，再点一次。'),
+      _t('点一点店里和街上的人，他们会说话。气泡右下角有「下一步」，就是还没说完，点气泡接着听。'),
       _t('等位、上菜、结账太慢，菜不好吃，没有想吃的菜：每件事扣 1 名声，气走再扣 1。不会扣到 20 以下。中毒另扣 10。'),
       _t('偶尔会有旅商进店，要在 15 秒内回应。')] },
     { id: 'manage', ico: '📋', title: _t('运作经营'), first: _t('先请一位厨师。厨师会自动补买菜单缺的食材，太贵、赚不到钱时先不买。'), lines: [
@@ -28,7 +29,7 @@
       _t('「人才招聘」：每小时换一批人。厨师做菜，服务员端菜和收拾桌子。名声越高，来应聘的厨师厨艺越高。'),
       _t('「人员管理」：排早班和晚班，看体力、心情和忠诚。两班都排会很累，太累或领不到日薪会离职。'),
       _t('日薪每小时付一次。')] },
-    { id: 'menu', ico: '🍲', title: _t('菜单定价'), first: _t('在上面点一道菜，再点「设为最高」，价格就调到现在能卖的最高价。'), lines: [
+    { id: 'menu', ico: '🍲', title: _t('菜单定价'), first: _t('在上面点一道菜，再点「设为最高」，价格就调到现在能卖的最高价。点「全部设为最高」，一次调好所有的菜。'), lines: [
       _t('卖价由食材和可食星级决定：1 星卖食材公道价的 110%，每多 1 星加 5%。高级食材做坏了会亏本。'),
       _t('菜多时可以搜索菜名，或只看在售、暂停的菜。点「贩卖中」暂停一道菜。写着「请摆放」就是少一座炉灶，到「布置」摆上。'),
       _t('菜名右边亮几个橘子，就是可食几星；亮几个骷髅，就是暗黑几星。'),
@@ -136,6 +137,11 @@
     shots = Object.fromEntries(TOPICS.slice(Math.max(0, i - 1), i + 2).map(t => [t.id, shots[t.id] || shot(t)]));
     $('helpBody').innerHTML = `<p class="help-first"><b>${_t('先这样做')}</b>${rich(tp.first)}</p>
       <ul class="help-lines">${tp.lines.map(l => `<li>${rich(l)}</li>`).join('')}</ul>`;
+    const quest = window.RIFT_LESSONS?.helpKey(id);
+    if (quest) {
+      $('helpBody').insertAdjacentHTML('afterbegin', `<button class="help-quest ${quest.pay ? 'pay' : ''}" id="helpQuest"><span>${quest.text}</span><i>${quest.pay ? _t('可以领奖') : '›'}</i></button>`);
+      $('helpQuest').onclick = () => { close(); quest.open(); };
+    }
     $('helpBody').querySelector('.help-first').after(shots[id]);
     $('helpPrev').disabled = i === 0;
     $('helpNext').disabled = i === TOPICS.length - 1;
@@ -148,9 +154,9 @@
   // The full list, for the tutorial tab in Settings.
   function list(root) {
     root.innerHTML = `<div class="help-intro">${_t('全部功能介绍。点一项查看说明和截图；游戏里各处的「？」也会打开对应的说明。')}</div>
-      ${window.RIFT_GUIDE?.left || window.RIFT_GUIDE?.missed ? `<button class="craft-btn" id="btnGuideOn" style="width:100%;margin-bottom:10px;">${_t('打开主线任务')}</button>` : ''}
+      ${window.RIFT_LESSONS?.row() || ''}
       <div class="help-grid">${TOPICS.map(t => `<button class="help-card" data-topic="${t.id}"><img src="${pic(t.id)}" alt="" loading="lazy" onerror="this.hidden=true"><b>${t.ico} ${t.title}</b></button>`).join('')}</div>`;
-    if ($('btnGuideOn')) $('btnGuideOn').onclick = () => { $('accountModal').classList.remove('open'); window.RIFT_GUIDE.openList(); };
+    if ($('lessonRow')) $('lessonRow').onclick = () => { $('accountModal').classList.remove('open'); window.RIFT_LESSONS.openHub(); };
     root.querySelectorAll('[data-topic]').forEach(b => { b.onclick = () => open(b.dataset.topic); });
   }
 

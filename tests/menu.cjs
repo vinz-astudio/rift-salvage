@@ -84,6 +84,11 @@ assert.equal(D.getMenuPrice(rich, state.menu[1], 10), low); assert.equal(D.getMe
 renderRestaurantMenu(); assert(html.includes(`value="${low}"`) && html.includes('名声不足'));
 field.value = full; field.onchange(); assert.equal(state.menu[1].price, low, 'typing cannot pass the reputation limit');
 state.menu[1].price = 1; button.onclick(); assert.equal(state.menu[1].price, low);
+// One key on the menu board sets every dish, also those off sale, and rests when nothing can be raised.
+state.rep = 9999; state.dishes = [rich, { ...rich, id: 2 }]; state.menu[1].price = 1; state.menu[2] = { active: false, price: 1 }; renderRestaurantMenu();
+assert.equal(get('btnTopAll').disabled, false); get('btnTopAll').onclick();
+assert.deepEqual([state.menu[1].price, state.menu[2].price, state.menu[2].active, get('btnTopAll').disabled], [full, full, false, true]); delete state.menu[2];
+assert(/id="menuBoard"[\s\S]*?id="btnTopAll"[\s\S]*?<\/section>/.test(fs.readFileSync('index.html', 'utf8')), 'on the board, in sight without scrolling');
 state.dishes = [dish]; state.rep = 9999;
 const old = normalizeExplore({ dishes: [dish, ur], menu: { 1: { active: true, price: 5000 }, ur: { active: false, price: 9 } } });
 assert.equal(old.menu[1].price, max);

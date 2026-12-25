@@ -1273,7 +1273,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const canSwitch = () => !busyNow();
     function setTrigger(i, on) {
       if (!canSwitch() || !(i >= 0 && i < slots()) || !TRIGGERS[on]) return false;
-      adv().skills[i].on = on; api.save(); return true;
+      adv().skills[i].on = on; api.note?.('trigger'); api.save(); return true;
     }
     // Puts a learned skill into a slot, out of the one it was in; a second time takes it out.
     function putSkill(i, id) {
@@ -1591,7 +1591,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="war-foot store-detail" style="--gc:${tierColor(it)}"><div class="war-foot-head">${face(it)}<div><b>${it.name}</b><small>${placeOf(it.slot)?.name || ''} · <span class="tier">${tierName(it)}</span></small>${statChips(it)}</div></div>${foot}</div>`;
         if (uselessCount) salvageKey(pane.querySelector('#btnSalvageAll'), useless);
       }
-      function salvageKey(b, list) { twice(b, again(() => { const got = salvageGear(list); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); })); }
+      function salvageKey(b, list) { twice(b, again(() => { const got = salvageGear(list); if (got) api.note?.('salvage'); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); })); }
       const each = (sel, go) => pane.querySelectorAll(sel).forEach(b => { b.onclick = again(() => go(b)); });
       each('[data-place]', b => { gearPick = b.dataset.place; });
       each('[data-own]', b => { storePick = 'own:' + b.dataset.own; });

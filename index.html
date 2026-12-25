@@ -81,6 +81,7 @@
             <button class="help-btn" data-help="@stage" aria-label="功能介绍" title="功能介绍">?</button>
             <span class="head-tag" id="dayLabel"></span>
             <div class="corner-keys" id="restKeys">
+              <button class="corner-key" id="btnLessons">任务</button>
               <button class="corner-key win-btn" id="btnDaily">每日</button>
               <button class="corner-key rank-key" id="btnRankDiner">排行</button>
             </div>
@@ -286,6 +287,7 @@
           <section id="menuBoard" hidden>
             <div class="dish-search"><input type="search" placeholder="搜索菜名" aria-label="搜索菜名"><select aria-label="贩卖状态"><option value="">全部</option><option value="on">在售</option><option value="off">暂停</option></select><output></output></div>
             <div class="dish-list"></div>
+            <button class="pill-btn amber" id="btnTopAll" type="button"></button>
           </section>
           <div id="restMenuPane"></div>
           <div class="lab-panel" id="labRoot"></div>
@@ -523,6 +525,7 @@
   <script src="./social.js?v=13.60"></script>
   <script src="./help.js?v=13.60"></script>
   <script src="./guide.js?v=13.60"></script>
+  <script src="./lessons.js?v=13.60"></script>
   </template>
   <script src="./install.js?v=13.60"></script>
 </body>
