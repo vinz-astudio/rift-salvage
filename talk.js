@@ -88,7 +88,7 @@
     if (!emp) return { keys: [], bad: false };
     const keys = [emp.unpaidDebt && 'owed', emp.loyalty < 40 && (emp.unpaidDebt || emp.stamina <= 0 || emp.mood < 40) && 'leaving', emp.stamina <= 0 && 'spent', emp.mood < 40 && 'low', emp.stamina > 0 && emp.stamina < 30 && 'tired'].filter(Boolean);
     const double = emp.shiftMorning && emp.shiftEvening ? ['double'] : [];   // the cure for tired legs is on the staff page
-    if (keys.length) return { keys: emp.stamina < 30 ? [...keys, ...double] : keys, bad: true };   // loyalty never rises again, so low loyalty alone is no complaint
+    if (keys.length) return { keys: emp.stamina < 30 ? [...keys, ...double] : keys, bad: true };   // loyalty rises by only 1 a paid wage, so low loyalty alone is no complaint
     return { keys: double.length ? double : emp.stamina >= 80 && emp.mood >= 90 && emp.loyalty >= 90 ? ['fresh'] : [], bad: false };
   }
   // What a guest remembers of this diner. `known`: days they ate here, how the last visit went (app.js, meetAgain).

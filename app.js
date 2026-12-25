@@ -4498,6 +4498,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (state.gold >= wage) {
       state.gold -= wage;
       emp.unpaidDebt = false;
+      emp.loyalty = Math.min(100, emp.loyalty + 1);
       pushEvent(_t`🧾 已为「${emp.name}」结算日薪 ${wage} 金币`);
     } else {
       const kept = Date.now() < (state.payGrace || 0);

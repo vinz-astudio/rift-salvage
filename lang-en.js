@@ -2973,7 +2973,7 @@ window.RIFT_EN = {
   "先请一位厨师。厨师会自动补买菜单缺的食材，太贵、赚不到钱时先不买。": "Hire a chef first. The chef buys missing food for your menu, unless it costs too much to earn on.",
   "「餐厅升级」：扩建店面，提高厨艺，节省食材，加快自动采集。最上面是名声、客流和餐桌。": "\"Upgrades\": enlarge the diner, boost skill, save food and gather faster. Fame, guests and tables are shown on top.",
   "「人才招聘」：每小时换一批人。厨师做菜，服务员端菜和收拾桌子。名声越高，来应聘的厨师厨艺越高。": "\"Hiring\": new faces every hour. Chefs cook, waiters serve and clean tables. More fame brings better chefs.",
-  "「人员管理」：排早班和晚班，看体力、心情和忠诚。两班都排会很累，太累或领不到日薪会离职。": "\"Staff\": set morning and evening shifts, check stamina, mood and loyalty. Both shifts wear people out; tired or unpaid staff quit.",
+  "「人员管理」：排早班和晚班，看体力、心情和忠诚。两班都排会很累。准时领到日薪，忠诚加 1；领不到，减 30。忠诚归零就离职。": "\"Staff\": set morning and evening shifts, check stamina, mood and loyalty. Both shifts wear people out. A wage paid on time adds 1 loyalty; a missed one takes 30. At 0 they quit.",
   "日薪每小时付一次。厨艺或等级越高，日薪涨得越快。离线超过 1 分钟时，生意按四分之一计算，日薪也一样。": "Wages are paid once an hour. The higher the skill or level, the faster they rise. When you are away for more than a minute, business runs at a quarter, and so do wages.",
   "🧾 日薪改为随厨艺和等级增加，现在全店每小时 {0} 金币。可在「人员管理」查看": "🧾 Wages now rise with skill and level: {0} gold an hour for the whole crew. See \"Staff\"",
   "⚠️ 拖欠「{0}」日薪 {1} 金币！涨薪首日不扣忠诚": "⚠️ {0} is owed {1} gold in wages. No loyalty lost on the first day of the raise",
