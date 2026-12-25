@@ -817,7 +817,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             if (rating.gearDrops > 0) {
               const drops = Array.from({ length: rating.gearDrops }, () => { const tier = boss.gear[Math.random() < GEAR_BEST[rating.grade] ? 1 : 0]; return D.rollRandomEquip(1, tier, tier); }).sort((p, q) => q.tier - p.tier);
               if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
-              for (const eq of drops) trip.equipBag.push(eq);
+              for (const eq of drops) { trip.equipBag.push(eq); markNew(trip, eq.uid); }
               const packed = trimGear();
               gearDropHtml = drops.map(eq => {
                 const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
@@ -1435,9 +1435,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function craftEquip(id) {
       const it = D.EQUIP_ITEMS[id], s = api.state();
       if (!it || it.rare || s.gold < it.craftCost.gold || !vaultTake(it.craftCost.items, true)) return false;
-      vaultTake(it.craftCost.items); s.gold -= it.craftCost.gold; gearBag()[id] = (gearBag()[id] || 0) + 1; api.note?.('craft'); api.save(); cue('make');
+      vaultTake(it.craftCost.items); s.gold -= it.craftCost.gold; gainGear(adv(), id); api.note?.('craft'); api.save(); cue('make');
       return true;
     }
+    const isNew = id => !!adv().newGear?.includes(id);
+    // The first tap on a piece takes its 新 tag away for good. True when it had one.
+    function seeGear(id) { if (!isNew(id)) return false; adv().newGear = adv().newGear.filter(x => x !== id); api.save(); return true; }
+    const newTag = () => `<i class="new-tag">${_t('新')}</i>`;
     function equipItem(id) {
       const isStatic = !!D.EQUIP_ITEMS[id], it = findEquipDef(id), eq = adv().equip;
       if (!it || busyNow()) return false;
@@ -1449,7 +1453,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       const old = eq[it.slot];
       if (old && D.EQUIP_ITEMS[old]) gearBag()[old] = (gearBag()[old] || 0) + 1;
-      eq[it.slot] = id; api.save(); cue('upgrade'); return true;
+      eq[it.slot] = id; if (!seeGear(id)) api.save(); cue('upgrade'); return true;
     }
     function unequipSlot(slot) {
       const eq = adv().equip, id = eq[slot];
@@ -1492,6 +1496,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (const [m, c] of Object.entries(salvageParts(id))) got[m] = (got[m] || 0) + c * n;
         if (!fixed) rolledBag().splice(rolledBag().findIndex(x => x.uid === id), 1);
         else if (!(gearBag()[id] -= n)) delete gearBag()[id];
+        if (!findEquipDef(id) || (fixed && !gearBag()[id])) seeGear(id);
       }
       if (!Object.keys(got).length) return null;
       const v = api.state().vault;
@@ -1586,18 +1591,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const wornIds = new Set(Object.values(a.equip || {}));
       const rolledOwned = rolledBag().filter(it => !wornIds.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
       const owned = [...rolledOwned.map(it => [it.uid, it, 1]), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => [id, D.EQUIP_ITEMS[id], gearBag()[id]])];
-      const face = it => `<span class="gear-face" style="--gc:${tierColor(it)}">${gearPic(it)}${D.rarity(it.tier)}</span>`;
+      const face = (it, fresh) => `<span class="gear-face" style="--gc:${tierColor(it)}">${gearPic(it)}${D.rarity(it.tier)}${fresh ? newTag() : ''}</span>`;
       const mats = cost => Object.entries(cost.items).map(([id, n]) => { const have = s.vault[id] || 0; return `<span class="${have < n ? 'short' : ''}">${api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id]?.ico || ''} ${D.ITEMS[id]?.name || id} ${D.money(have)}/${n}</span>`; }).join('') + `<span class="${s.gold < cost.gold ? 'short' : ''}"><i class="coin"></i>${D.money(cost.gold)}</span>`;
       if (page === 'gear') {
         const order = ['head', 'body', 'legs', 'handR', 'handL', 'gloves', 'boots', 'acc1', 'acc2', 'pet'];
         const tile = id => { const sl = placeOf(id), it = findEquipDef(a.equip[id]), ghost = Object.values(D.EQUIP_ITEMS).find(x => x.slot === id);
-          return `<button class="gear-tile ${id === gearPick ? 'pick' : ''} ${it ? '' : 'bare'}" style="grid-area:${id};--gc:${it ? tierColor(it) : '#6d5a50'}" data-place="${id}" aria-pressed="${id === gearPick}" aria-label="${sl.name} ${it ? it.name : _t('空')}">${gearPic(it || ghost)}${it ? D.rarity(it.tier) : ''}<small>${sl.name}</small></button>`; };
+          return `<button class="gear-tile ${id === gearPick ? 'pick' : ''} ${it ? '' : 'bare'}" style="grid-area:${id};--gc:${it ? tierColor(it) : '#6d5a50'}" data-place="${id}" aria-pressed="${id === gearPick}" aria-label="${sl.name} ${it ? it.name : _t('空')}">${gearPic(it || ghost)}${it ? D.rarity(it.tier) : ''}${owned.some(([k, x]) => x.slot === id && isNew(k)) ? newTag() : ''}<small>${sl.name}</small></button>`; };
         const it = findEquipDef(a.equip[gearPick]), others = owned.filter(([, x]) => x.slot === gearPick);
-        const row = (x, id, chips, key) => `<div class="gear-row" style="--gc:${tierColor(x)}">${face(x)}<div><div class="gear-name"><b>${x.name}</b>${lockKey(id)}</div>${chips}</div>${key}</div>`;
+        const row = (x, id, chips, key, fresh) => `<div class="gear-row" style="--gc:${tierColor(x)}" ${fresh ? `data-fresh="${id}"` : ''}>${face(x, fresh)}<div><div class="gear-name"><b>${x.name}</b>${lockKey(id)}</div>${chips}</div>${key}</div>`;
         const list = presets(), now = list.find(sameGear), old = gearPresetNow(), full = list.length >= PRESETS;
         pane.innerHTML = `<div class="gear-doll" aria-label="${_t('装备栏')}">${order.map(tile).join('')}<div class="doll-mid">${figure()}<div class="doll-attack">${pic('s_dmg', '⚔️')}<b>${attackInfo().total}</b><small>${_t('总攻击力')}</small></div></div></div>
           <div class="card-list" id="gearPick"><h3 class="trip-head">${placeOf(gearPick).name}</h3>${it ? row(it, a.equip[gearPick], statChips(it), `<button class="pill-btn" data-unequip="${gearPick}">${_t('卸下')}</button>`) : `<p class="exp-note">${_t('这个部位还空着。')}</p>`}
-            ${others.map(([id, x]) => row(x, id, diffChips(id), `<div class="row-keys"><button class="pill-btn amber" data-equip="${id}">${it ? _t('换上') : _t('装备')}</button><button class="pill-btn danger" data-salvage="${id}" ${isLocked(id) ? 'disabled' : ''}>${_t('拆解')}</button></div>`)).join('') || `<button class="pill-btn" id="btnToStore">${_t('没有可换的，去「装备仓库」制作')} ›</button>`}</div>
+            ${others.map(([id, x]) => row(x, id, diffChips(id), `<div class="row-keys"><button class="pill-btn amber" data-equip="${id}">${it ? _t('换上') : _t('装备')}</button><button class="pill-btn danger" data-salvage="${id}" ${isLocked(id) ? 'disabled' : ''}>${_t('拆解')}</button></div>`, isNew(id))).join('') || `<button class="pill-btn" id="btnToStore">${_t('没有可换的，去「装备仓库」制作')} ›</button>`}</div>
           ${setsHtml({ title: _t('装备预设'), attr: 'data-preset', saveId: 'btnSavePreset', full: full && !now, saveOff: now || full || !Object.keys(a.equip).length, sets: list.map(p => ({ name: p.name, no: p.no, now: p === now, count: _t`${Object.keys(p.equip).length} 件` })), drop: old ? `<button class="text-key" id="btnRenamePreset">${_t('预设改名')}</button><button class="text-key danger" id="btnDropPreset">${_t`删除预设 ${old.no}`}</button>` : '' })}
           <h3 class="trip-head">${_t('装备总加成')}</h3>${statTiles(stats)}`;
       } else {
@@ -1614,14 +1619,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const select = (key, name, list) => api.pickKey({ list, value: V[key], name, attr: `data-store-view="${key}"` });
         const views = `<div class="store-view">${select('slot', _t('部位'), [['', _t('全部部位')], ...D.EQUIP_SLOTS.map(sl => [sl.id, sl.name])])}${select('tier', _t('品质'), [['', _t('全部品质')], ...D.TIERS.map(t => [t.id, t.name, t.color])])}${select('show', _t('状态'), Object.entries(SHOWS))}${select('sort', _t('排序'), Object.entries(STORE_SORTS).map(([k, [name]]) => [k, name]))}</div>${it ? '' : `<p class="exp-note store-hint">${_t('点一件装备，看它的属性。')}</p>`}`;
         const nothing = `<p class="exp-note">${_t('没有符合筛选的装备。')}</p>`;
-        const tile = (key, attr, x, mark, dim, locked) => `<button class="store-tile ${storePick === key ? 'pick' : ''} ${dim ? 'dim' : ''}" ${attr} style="--gc:${tierColor(x)}" aria-pressed="${storePick === key}" aria-label="${x.name}${locked ? ' ' + _t('已锁定') : ''}">${gearPic(x)}${D.rarity(x.tier)}${mark ? `<em>${mark}</em>` : ''}${locked ? '<i class="tile-lock" aria-hidden="true">🔒</i>' : ''}</button>`;
+        const tile = (key, attr, x, mark, dim, locked, fresh) => `<button class="store-tile ${storePick === key ? 'pick' : ''} ${dim ? 'dim' : ''}" ${attr} style="--gc:${tierColor(x)}" aria-pressed="${storePick === key}" aria-label="${x.name}${locked ? ' ' + _t('已锁定') : ''}${fresh ? ' ' + _t('新') : ''}">${gearPic(x)}${D.rarity(x.tier)}${fresh ? newTag() : ''}${mark ? `<em>${mark}</em>` : ''}${locked ? '<i class="tile-lock" aria-hidden="true">🔒</i>' : ''}</button>`;
         const foot = !it ? '' : mine ? `<div class="foot-lines">${diffChips(id)}<small>${_t`拆解得 ${partsText(salvageParts(id), api.itemIco || undefined)}`}</small></div><div class="foot-keys"><button class="pill-btn danger" data-salvage="${id}" ${isLocked(id) ? 'disabled' : ''}>${_t('拆解')}</button><button class="gold-key" data-equip="${id}"><b>${_t('装备')}</b></button></div>`
           : `<div class="foot-lines"><small class="flavour">${it.desc}</small><div class="foot-mats">${mats(it.craftCost)}</div></div><div class="foot-keys"><button class="gold-key" data-craft="${id}" ${canMake(it) ? '' : 'disabled'}><b>${_t('制作')}</b></button></div>`;
         const spare = spareGear(), spareCount = spare.reduce((n, [, c]) => n + c, 0);
         pane.innerHTML = `${views}<div class="sets-head"><h3 class="trip-head">${_t('持有的装备')}</h3><button class="pill-btn danger" id="btnSalvageSpare" ${spareCount ? '' : 'disabled'}>${_t`一键拆解 ${spareCount} 件`}</button></div>
           <p class="exp-note">${_t('一键拆解会留下已锁定 🔒、身上穿着和装备预设里的装备。')}</p>
           ${uselessCount ? `<div class="sweep-row"><span>${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</span><button class="pill-btn danger" id="btnSalvageAll">${_t`拆解这 ${uselessCount} 件`}</button></div>` : ''}
-          ${ownList.length ? `<div class="store-grid">${ownList.map(([id, x, n]) => tile('own:' + id, `data-own="${id}"`, x, n > 1 ? '×' + n : '', false, isLocked(id))).join('')}</div>` : owned.length ? nothing : `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`}
+          ${ownList.length ? `<div class="store-grid">${ownList.map(([id, x, n]) => tile('own:' + id, `data-own="${id}"`, x, n > 1 ? '×' + n : '', false, isLocked(id), isNew(id))).join('')}</div>` : owned.length ? nothing : `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`}
           <h3 class="trip-head">${_t('制作装备')}</h3>${makeList.length ? `<div class="store-grid">${makeList.map(x => tile('new:' + x.id, `data-new="${x.id}"`, x, '', !canMake(x))).join('')}</div>` : nothing}
           ${it ? `<div class="war-foot store-detail" style="--gc:${tierColor(it)}"><div class="war-foot-head">${face(it)}<div><div class="gear-name"><b>${it.name}</b>${mine ? lockKey(id) : ''}</div><small>${placeOf(it.slot)?.name || ''} · <span class="tier">${tierName(it)}</span></small>${statChips(it)}</div><button class="store-shut" id="btnStoreShut" aria-label="${_t('收起')}">✕</button></div>${foot}</div>` : ''}`;
         pane.querySelectorAll('[data-store-view]').forEach(b => { b.onchange = again(() => { V[b.dataset.storeView] = b.value; storePick = ''; }); });
@@ -1639,12 +1644,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       const each = (sel, go) => pane.querySelectorAll(sel).forEach(b => { b.onclick = again(() => go(b)); });
       each('[data-place]', b => { gearPick = b.dataset.place; });
-      each('[data-own]', b => { const k = 'own:' + b.dataset.own; storePick = storePick === k ? '' : k; });
+      each('[data-own]', b => { seeGear(b.dataset.own); const k = 'own:' + b.dataset.own; storePick = storePick === k ? '' : k; });
       each('[data-new]', b => { const k = 'new:' + b.dataset.new; storePick = storePick === k ? '' : k; });
       each('[data-unequip]', b => unequipSlot(b.dataset.unequip));
       each('[data-lock]', b => { toast(toggleLock(b.dataset.lock) ? _t('已锁定，一键拆解和自动拆解都不会拆它') : _t('已解锁')); });
       each('[data-preset]', b => { const no = Number(b.dataset.preset), r = loadPreset(no); if (r) toast(r.gone ? _t`已换上预设 ${no}，有 ${r.gone} 件已经不在了` : _t`已换上预设 ${no}`); });
       if (page === 'gear') {
+        // Capture: a key in the row draws the page again, and by then the tag has to be gone.
+        pane.querySelectorAll('[data-fresh]').forEach(r => r.addEventListener('click', () => {
+          if (!seeGear(r.dataset.fresh)) return;
+          r.querySelector('.new-tag')?.remove();
+          if (!pane.querySelector('.gear-row .new-tag')) pane.querySelector('.gear-tile.pick .new-tag')?.remove();
+        }, true));
         if ($('btnToStore')) $('btnToStore').onclick = () => api.openTrip('store');
         if ($('btnSavePreset')) $('btnSavePreset').onclick = async () => { const name = await askName(); again(() => { if (name !== null && savePreset(name)) toast(_t('已记录为新预设')); })(); };
         const now = gearPresetNow();
@@ -1756,12 +1767,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} }
         seedNow = null; lit = null; step = null;
       },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, toggleLock, isLocked, spareGear, set gearPick(v) { gearPick = v; }, set storePick(v) { storePick = v; }, storeView, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, toggleLock, isLocked, spareGear, set gearPick(v) { gearPick = v; }, set storePick(v) { storePick = v; }, storeView, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, isNew, seeGear }
     };
   }
   const presetName = value => Array.from(typeof value === 'string' ? value.trim() : '').slice(0, 12).join('');
   const named = value => presetName(value) ? { name: presetName(value) } : {};
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, locked: [], done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [] });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, locked: [], done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, equipBag: [], newGear: [] });
   // Until v13.33 there were five slots of one skill each, { id, on }. They keep their order and trigger as far as slots are open;
   // the skills that are left join those slots in turn, so none of them stops working.
   function slotList(list, open) {
@@ -1776,6 +1787,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
     return out;
   }
+  // Pieces of gear the player has not tapped yet ([uid of a random-affix piece, or the id of a made one]) carry a 新 tag. A save from before has no list: nothing in it is new.
+  const markNew = (a, id) => { if (!Array.isArray(a.newGear)) a.newGear = []; if (!a.newGear.includes(id)) a.newGear.push(id); };
+  // Every way to get a made piece goes through here: crafting, gifts of the main quest, rare finds.
+  function gainGear(a, id) { a.gearInv[id] = (a.gearInv[id] || 0) + 1; markNew(a, id); }
   function normalize(a) {
     if (!a || !Number.isInteger(a.seed)) return fresh();
     const base = fresh(), n = { ...base, ...a }, obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -1790,6 +1805,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     n.equip = Object.fromEntries(Object.entries(obj(n.equip) ? n.equip : {}).filter(([slot, id]) => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[id]?.slot === slot || n.equipBag.some(x => x.uid === id && x.slot === slot)));
     n.gearInv = counts(n.gearInv, k => !RD?.EQUIP_ITEMS || RD.EQUIP_ITEMS[k]);
     n.locked = [...new Set(Array.isArray(a.locked) ? a.locked : [])].filter(id => typeof id === 'string' && (n.equipBag.some(x => x.uid === id) || n.gearInv[id] || Object.values(n.equip).includes(id)));
+    n.newGear = [...new Set(Array.isArray(a.newGear) ? a.newGear : [])].filter(id => typeof id === 'string' && (n.gearInv[id] || n.equipBag.some(x => x.uid === id)));
     delete n.combatInv; delete n.primed;                                     // quick items, until v13.50: paid back in normalizeExplore
     n.camp = { ...base.camp, ...(obj(n.camp) ? n.camp : {}) }; n.camp.lv = Math.min(CAMPS.length, Math.max(1, Math.trunc(n.camp.lv) || 1));
     if (!Number.isInteger(n.camp.x) || !Number.isInteger(n.camp.y)) n.camp.up = false;
@@ -1807,5 +1823,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);
