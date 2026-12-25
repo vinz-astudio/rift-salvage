@@ -109,6 +109,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+  const BOOK_KEYS = ['in', 'food', 'pay', 'fine', 'big'];   // order of state.books.today; stands here because loading a save needs it
   const defaultState = () => ({
     nextUid: 1,
     boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
@@ -164,6 +165,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     dirtyTables: [],
     queue: [],
     guests: [],             // on their feet inside: walking to a table, or waiting for one
+    books: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [] },   // the diner's gold, see book()
     regulars: {},           // by picture: on how many of the diner's days they ate here, and how the last visit went
     fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
     autoClose: false,       // the player's switch: close while nothing can be cooked
@@ -339,6 +341,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
     const { seats: seatLv, ...ups } = save.upgrades || {};
     save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
+    save.books = tidyBooks(save.books);
     save.farmLv = Math.max(1, Math.min(D.FARM.levels.length, Math.trunc(Number(save.farmLv)) || 1));
     save.farmScraps = Math.max(0, Math.trunc(Number(save.farmScraps)) || 0);
     const F = D.FARM, whole = (v, max) => Math.max(0, Math.min(max, Math.trunc(Number(v)) || 0)), obj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -977,8 +980,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function markMet(id) {
     if (!state.met.includes(id)) state.met.push(id);
   }
-  function todayKey() {
-    const d = new Date();
+  function todayKey(ms = Date.now()) {
+    const d = new Date(ms);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   function ensureDailyQuests() {
@@ -3106,7 +3109,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!f || f.stock <= 0 || state.gold < f.price) return;
           state.gold -= f.price;
           f.stock -= 1;
-          if (activeMerchant.source === 'diner') { state.furnitureInv[f.id] = (state.furnitureInv[f.id] || 0) + 1; toast(_t('购入餐厅家具！')); }
+          if (activeMerchant.source === 'diner') { book('big', f.price); state.furnitureInv[f.id] = (state.furnitureInv[f.id] || 0) + 1; toast(_t('购入餐厅家具！')); }
           else { const res = addLoot('furn:' + f.id, 1); toast(_t('家具放进收纳箱：') + res.text); }   // in the field it goes into the box
           advanceDailyQuest('trade_merchant', 1); noteGuide('trader_buy');
           saveState(); updateHUD(); renderMerchant();
@@ -3121,7 +3124,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           state.gold -= want * item.price;
           item.stock -= want;
           const home = activeMerchant.source === 'diner', res = home ? null : addLoot(item.id, want);
-          if (home) state.vault[item.id] = (state.vault[item.id] || 0) + want;
+          if (home) { state.vault[item.id] = (state.vault[item.id] || 0) + want; book('food', want * item.price); }
           markDiscoveredItem(item.id);
           advanceDailyQuest('trade_merchant', 1); noteGuide('trader_buy');
           saveState(); updateHUD(); renderMerchant();
@@ -3180,7 +3183,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (canQty <= 0) continue;
       state.gold -= canQty * m.price;
       m.stock -= canQty;
-      if (activeMerchant.source === 'diner') state.vault[m.id] = (state.vault[m.id] || 0) + canQty;
+      if (activeMerchant.source === 'diner') { state.vault[m.id] = (state.vault[m.id] || 0) + canQty; book('food', canQty * m.price); }
       else addLoot(m.id, canQty);
       markDiscoveredItem(m.id);
       bought += canQty; spent += canQty * m.price;
@@ -3712,7 +3715,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         row.querySelector('button').onclick = () => mayUse(u.cost, () => {
           if (state.unlockedUtensils.includes(u.id) || !stockHas(u.cost) || state.gold < (u.goldCost || 0)) return;
           Object.entries(u.cost).forEach(([k, n]) => { state.vault[k] -= n; });
-          state.gold -= (u.goldCost || 0);
+          state.gold -= (u.goldCost || 0); book('big', u.goldCost);
           state.unlockedUtensils.push(u.id);
           grantStove(state, u);
           saveState(); updateHUD(); renderTools(); cue('make'); toast(_t`已打造 ${u.name}${gift ? _t(" · 获赠") + gift.name : ""}！`);
@@ -3745,7 +3748,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!f) return;
         if (!hasFloor(f)) {
           if (state.gold < f.price) { toast(_t('金币不足')); return; }
-          state.gold -= f.price;
+          state.gold -= f.price; book('big', f.price);
           state.ownedFloors = [...new Set([...(state.ownedFloors || ['checker']), f.id])];
           cue('make');
         }
@@ -3758,7 +3761,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const { wkey, wid } = b.dataset, x = { base: D.WALL_BASES, paper: D.WALL_PAPERS, color: D.WALL_COLORS }[wkey].find(v => v.id === wid);
         if (!has(x)) {
           if (state.gold < x.cost) { toast(_t('金币不足')); return; }
-          state.gold -= x.cost; w.owned.push(x.id); cue('make');
+          state.gold -= x.cost; book('big', x.cost); w.owned.push(x.id); cue('make');
         }
         w[wkey] = x.id; noteGuide('restyle');
         saveState(); updateHUD(); redraw();
@@ -4497,6 +4500,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Someone who is out shopping is not at work in the diner.
   const isOut = uid => !!state.errand?.out && state.errand.who === uid;
   const getOnDutyStaff = role => (state.staff || []).filter(e => e.role === role && e.onDuty && !isOut(e.uid));
+  // ---- The diner's books: what it takes in and spends, for the last hour and for today ----
+  // The last hour is kept by the minute as [minute, in, food, pay, fines]. `big` is what is bought once (floors, upgrades, furniture, hiring):
+  // it counts for today only and never against the profit. Exploring, traders on the road and the factory are not the diner's.
+  // While the hours away are run, everything goes to the hour it happened in.
+  function tidyBooks(b) {
+    const sum = v => Math.max(0, Math.round(Number(v)) || 0), min = Array.isArray(b?.min) ? b.min.filter(x => Array.isArray(x) && x[0] > 0).slice(-60) : [];
+    return { since: sum(b?.since), day: String(b?.day || ''), today: BOOK_KEYS.map((_, i) => sum(b?.today?.[i])), min: min.map(x => Array.from({ length: 5 }, (_, i) => sum(x[i]))) };
+  }
+  function openBooks() {
+    const b = state.books, now = Math.floor(dinerNow() / 60000), day = todayKey(dinerNow());
+    if (!b.since || b.since > now) { b.since = now; b.min = []; }      // a clock set back starts a new hour
+    if (b.day !== day) { b.day = day; b.today = BOOK_KEYS.map(() => 0); }
+    b.min = b.min.filter(x => x[0] > now - 60 && x[0] <= now);
+    return { b, now };
+  }
+  function book(kind, gold) {
+    if (!(gold > 0)) return;
+    const { b, now } = openBooks(), k = BOOK_KEYS.indexOf(kind);
+    b.today[k] += gold;
+    if (kind === 'big') return;
+    if (b.min.at(-1)?.[0] !== now) b.min.push([now, 0, 0, 0, 0]);
+    b.min.at(-1)[k + 1] += gold;
+  }
+  // { mins: minutes covered, up to 60; hour and today: { in, food, pay, fine, out, net }; big: spent once today }
+  function readBooks() {
+    const { b, now } = openBooks(), sums = a => { const out = a[1] + a[2] + a[3]; return { in: a[0], food: a[1], pay: a[2], fine: a[3], out, net: a[0] - out }; };
+    return { mins: Math.min(60, now - b.since + 1), hour: sums([1, 2, 3, 4].map(i => b.min.reduce((n, x) => n + x[i], 0))), today: sums(b.today), big: b.today[4] };
+  }
+
   function getActiveChefSkill() {
     const chefs = getOnDutyStaff('chef');
     return chefs.length ? Math.max(...chefs.map(c => c.skill)) : state.upgrades.chef;
@@ -4507,7 +4539,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function settleEmployeeWage(emp) {
     const wage = awayLong ? Math.ceil(emp.wage * D.AWAY.rate) : emp.wage;
     if (state.gold >= wage) {
-      state.gold -= wage;
+      state.gold -= wage; book('pay', wage);
       emp.unpaidDebt = false;
       emp.loyalty = Math.min(100, emp.loyalty + 1);
       pushEvent(_t`🧾 已为「${emp.name}」结算日薪 ${wage} 金币`);
@@ -4865,14 +4897,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         let poisoned = false;
         if (front.isDark && front.darkStars >= 1) {
           const pay = base * front.darkStars;
-          state.gold += pay; cue('coin');
+          state.gold += pay; book('in', pay); cue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
           pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
         } else if (!front.isDark && front.darkStars >= 2 && Math.random() < front.darkStars * 0.10) {
           poisoned = true;
           const penalty = front.price * 2;
-          state.gold = Math.max(0, state.gold - penalty);
+          book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);
           state.rep = Math.max(0, state.rep - D.POISON_REP);
           receipt(front, _t`☠️ -${penalty} 金币`, '#eb6f7f');
           pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -${D.POISON_REP}`);
@@ -4881,7 +4913,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const tipProb = front.edibleStars >= 3 ? Math.min(0.15, (front.edibleStars - 2) * 0.05) : 0;
           if (tipProb > 0 && Math.random() < tipProb) mult = Number((1.1 + Math.random() * .4).toFixed(2));
           const pay = Math.round(base * mult);
-          state.gold += pay; cue('coin');
+          state.gold += pay; book('in', pay); cue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, mult > 1 ? _t`🔥+${pay} 金币` : _t`+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
           if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);
@@ -5049,7 +5081,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Pays for a plan and returns the list of what was bought.
   function buyPlan({ lines, cost }) {
-    state.gold -= cost;
+    state.gold -= cost; book('food', cost);
     return lines.map(({ offer, qty }) => {
       offer.stock -= qty;
       state.vault[offer.id] = (state.vault[offer.id] || 0) + qty;
@@ -5070,7 +5102,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function orderIn(id, qty) {
     const cost = basketCost([[id, qty]]);
     if (!canOrder(id) || state.gold < cost) return 0;
-    state.gold -= cost;
+    state.gold -= cost; book('food', cost);
     (state.market.ordered ||= {})[id] = orderedOf(id) + qty;
     state.vault[id] = (state.vault[id] || 0) + qty;
     markDiscoveredItem(id);
@@ -5129,7 +5161,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!q) return false;
       // Prices rise while buying: a lot that is no longer worth it is tried once more as single portions.
       if (q.cost > budget - spent || q.cost > worth(g.d) * Math.max(...lack.map(([id, n]) => n / g.d.materials[id]))) { const less = g.lot > 1; g.lot = 1; return less; }
-      for (const [lot, n] of q.lots) { lot.stock -= n; state.gold -= n * lot.price; state.vault[lot.id] = (state.vault[lot.id] || 0) + n; markDiscoveredItem(lot.id); }
+      for (const [lot, n] of q.lots) { lot.stock -= n; state.gold -= n * lot.price; book('food', n * lot.price); state.vault[lot.id] = (state.vault[lot.id] || 0) + n; markDiscoveredItem(lot.id); }
       for (const [id, n] of q.orders) { orderIn(id, n); (state.farmBought ||= {})[id] = (state.farmBought[id] || 0) + n; }   // the factory is asked for it next hour
       for (const [id, n] of lack) got[id] = (got[id] || 0) + n;
       spent += q.cost; return true;
@@ -5481,7 +5513,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (refreshBtn) {
       refreshBtn.onclick = () => {
         if (state.gold < 50) { toast(_t('金币不足 50')); return; }
-        state.gold -= 50;
+        state.gold -= 50; book('big', 50);
         ensureStaffMarket(true);
         cue('make'); updateHUD(); renderHirePane();
       };
@@ -5490,7 +5522,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       b.onclick = () => {
         const tpl = (state.staffMarket?.list || []).find(t => t.id === b.dataset.hire);
         if (!tpl || tpl.hired || state.staff.some(e => e.id === tpl.id) || state.gold < tpl.hireFee) return;
-        state.gold -= tpl.hireFee;
+        state.gold -= tpl.hireFee; book('big', tpl.hireFee);
         tpl.hired = true;
         const cur = getShiftInfo();
         state.staff.push({
@@ -5738,23 +5770,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
-  // How the diner is doing, on top of its upgrades. The kitchen clock redraws only this part.
+  // How the diner is doing, on top of its upgrades. The kitchen clock redraws only this part, so its height never changes.
   function renderDinerInfo() {
-    const lb = getLayoutBonuses(), seats = tableCount(), vessels = getTotalVesselsInVault(), waiting = waitingInside();
+    const seats = tableCount(), vessels = getTotalVesselsInVault(), waiting = waitingInside(), short = D.shortMoney, H = window.RIFT_HONORS;
     state.dirtyTables = [...new Set(state.dirtyTables)].filter(idx => Number.isInteger(idx) && idx >= 0 && idx < seats && !state.seats[idx]);
-    $('dinerInfo').innerHTML = _t`
-      <div class="rep-box">
-        <span><i class="coin rep"></i>名声：<b>${state.rep}</b> (${D.getRepTitle(state.rep)})</span>
-        <span>客单上限：<b>${COIN}${D.getMaxAcceptablePrice(state.rep)}</b></span>
-      </div>
-      <div class="rep-box" style="font-size:12px;">
-        <span>🪑 实装餐桌：<b>${lb.tables}</b></span>
-        <span>🥣 器皿：<b>${vessels}</b> · 并发 <b>${Math.min(seats, vessels)}</b></span>
-      </div>
-      <div class="rep-box" style="font-size:12px;"><span>🚶 客流：每小时约 <b>${Math.round(guestsPerHour())}</b> 位</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep, seats)}</b> 人</span></div>
-      <div class="rep-box" style="font-size:12px;"><span>⭐ 客人期待约 <b>${D.FAME.expect(state.rep).toFixed(1)}</b> 星：服务比期待好才涨名声，差了会扣</span></div>`
-      + (waiting ? _t`<div class="rec-desc" style="color:#ffbd6b;">⚠️ 店内有 ${waiting} 位客人在等座位，其他客人的耐心消耗加快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍</div>` : '')
-      + (vessels < seats ? `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vessels} 件，同时最多做 ${vessels} 份菜，其他客人要等` + `</div>` : '');
+    const { mins, hour, today, big } = readBooks(), net = n => (n < 0 ? '−' : n > 0 ? '+' : '') + short(Math.abs(n)), sign = n => n < 0 ? 'loss' : 'gain';
+    const all = Math.max(hour.in, hour.out, 1), part = (kind, n) => `<i class="${kind}" style="width:${100 * n / all}%"></i>`;
+    const fact = (name, n) => `<div><small>${name}</small><b>${n}</b></div>`, key = (kind, name, n) => `<span class="${kind}">${name} <b>${short(n)}</b></span>`;
+    const warn = vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '';
+    $('dinerInfo').innerHTML = `
+      <section class="diner-card">
+        <div class="diner-face">${H.face(state.bossSprite, H.of(state).frame, 60)}
+          <div><h3>${D.getRepTitle(state.rep)}</h3><p><i class="coin rep"></i><b>${D.money(state.rep)}</b></p><p>${_t('每单最多')} ${COIN}<b>${D.money(D.getMaxAcceptablePrice(state.rep))}</b></p></div></div>
+        <div class="diner-books">
+          <h4>${mins < 60 ? _t`最近 ${mins} 分钟` : _t('最近 1 小时')}</h4>
+          <div class="books-sums"><div><small>${_t('收入')}</small><b>${short(hour.in)}</b></div><div><small>${_t('开销')}</small><b>${short(hour.out)}</b></div><div class="${sign(hour.net)}"><small>${hour.net < 0 ? _t('净亏') : _t('净赚')}</small><b>${COIN}${net(hour.net)}</b></div></div>
+          <div class="books-bar" aria-hidden="true">${part('food', hour.food) + part('pay', hour.pay) + part('fine', hour.fine) + part('left', Math.max(0, hour.net))}</div>
+          <div class="books-keys">${key('food', _t('食材'), hour.food) + key('pay', _t('薪水'), hour.pay) + key('fine', _t('赔偿'), hour.fine)}</div>
+        </div>
+        <div class="books-day"><span>${today.net < 0 ? _t('今天净亏') : _t('今天净赚')} <b class="${sign(today.net)}">${net(today.net)}</b></span><span>${_t('扩建与添置')} <b>${short(big)}</b></span></div>
+        <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
+        <p class="diner-tip${warn ? ' warn' : ''}">${warn || (D.FAME.expect(state.rep) < .5 ? _t('新店的客人不挑剔，招待好就涨名声') : _t`客人期待 ${D.FAME.expect(state.rep).toFixed(1)} 星，做得更好才涨名声`)}</p>
+      </section>`;
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
   function floorDeeds(floor) {
@@ -5802,7 +5839,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     $('btnExpand').onclick = () => floorReady(next) && mayUse(next.parts, () => {
       if (!floorReady(next) || D.FLOORS[state.floor + 1] !== next) return;
-      payParts({ gold: next.cost, cost: next.parts || {} });
+      payParts({ gold: next.cost, cost: next.parts || {} }); book('big', next.cost);
       state.floor += 1;
       moveFrontOut(state, now, next);
       cue('upgrade');
@@ -5816,7 +5853,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const exp = key === 'decor' ? lv : (lv - 1);
         const cost = Math.round(u.baseCost * Math.pow(u.mult, exp));
         if (state.gold < cost) { toast(_t('金币不足')); return; }
-        state.gold -= cost;
+        state.gold -= cost; book('big', cost);
         cue('upgrade'); state.upgrades[key] = lv + 1;
         saveState(); updateHUD(); renderRestaurantUpgrades();
         toast(_t`${u.name} 升至 Lv.${lv + 1}！`);
@@ -5964,7 +6001,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const want = b.dataset.qty === 'all' ? Number(b.dataset.batch) : 1;
         if (want > m.stock) { renderMaterialMarket(); return; }
         if (want <= 0 || state.gold < m.price * want) { toast(_t('金币不足')); return; }
-        state.gold -= m.price * want;
+        state.gold -= m.price * want; book('food', m.price * want);
         m.stock -= want;
         state.vault[m.id] = (state.vault[m.id] || 0) + want;
         markDiscoveredItem(m.id);
@@ -6633,13 +6670,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function buyOutdoorItem(f) {
     if (state.gold < f.cost) { toast(_t('金币不足')); return false; }
-    state.gold -= f.cost; state.front.inv[f.id] = stockOf(f.id) + 1;
+    state.gold -= f.cost; book('big', f.cost); state.front.inv[f.id] = stockOf(f.id) + 1;
     cue('make'); saveState(); updateHUD();
     return true;
   }
   function buyWallItem(f) {
     if (state.gold < f.cost) { toast(_t('金币不足')); return false; }
-    state.gold -= f.cost; state.walls.inv[f.id] = stockOf(f.id) + 1;
+    state.gold -= f.cost; book('big', f.cost); state.walls.inv[f.id] = stockOf(f.id) + 1;
     cue('make'); saveState(); updateHUD();
     return true;
   }
@@ -6649,7 +6686,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function craftFurniture(f) {
     if (!canCraft(f)) { toast(_t('金币或材料不足')); return false; }
     Object.entries(f.craftCost).forEach(([k, n]) => { state.vault[k] -= n; });
-    state.gold -= craftGold(f); state.furnitureInv[f.id] = stockOf(f.id) + 1;
+    state.gold -= craftGold(f); book('big', craftGold(f)); state.furnitureInv[f.id] = stockOf(f.id) + 1;
     advanceDailyQuest('place_furniture', 1);
     cue('make'); saveState(); updateHUD();
     return true;
@@ -6714,7 +6751,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!doorFree({...f,style:s.style})) { toast(_t('放不下，已放回原位')); return; }
           if (s.cost > 0 && !f.ownedStyles.includes(s.id)) {
             if (state.gold < s.cost) { toast(_t('金币不足')); return; }
-            state.gold -= s.cost;
+            state.gold -= s.cost; book('big', s.cost);
             f.ownedStyles.push(s.id);
             cue('make');
           }
@@ -8543,7 +8580,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, pageTop, codexBook, fameForNew, fameForRecipe,
+    D, COIN, toast, cue, book, pageTop, codexBook, fameForNew, fameForRecipe,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },
