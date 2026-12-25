@@ -1117,7 +1117,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const r = adv().route;
       if (!r || fighting) return;
       const id = r.events[r.index], enemy = FOES[(r.foe + r.index) % FOES.length], level = routeLevel(), job = jobs[id] && jobAt(id, level), ring = job || ringFor(enemy, level);
-      api.met?.('site-' + id); if (!job) api.met?.(enemy.met || enemy.icon.join('')); api.save(); api.rare?.('ruin');
+      api.met?.('site-' + id); if (!job) api.met?.(enemy.met || enemy.icon.join('')); const fresh = r.rolled !== r.index; r.rolled = r.index; api.save();
+      if (fresh) api.rare?.('ruin');   // once for every event, not each time its card is opened again
       const play = () => {
         if (adv().route !== r || fighting) return;
         close();
