@@ -116,6 +116,7 @@
       return leaveWindow() || ['#btnEditLayout', _t('点右下角的「布置」')];
     }
     if (has('#draftBar:not([hidden])')) return ['#draftPut', _t('拖到合适的位置，点「完成」放下')];
+    if (has(`#buildTray .ready[data-tray="${id}"]`)) return ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')];
     if (!has(`[data-build="${tab}"].active`)) return [`[data-build="${tab}"]`, _t`点「${tabName}」`];
     return [`#buildBody [data-card="${id}"]`, _t`点「${D.FURNITURE.find(f => f.id === id).name}」`];
   }

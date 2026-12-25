@@ -1060,7 +1060,28 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 
 /* Build mode */
 .building .bottom-dock, .building .corner-keys, .building .live-ticker, .build-panel[hidden], .draft-bar[hidden], .draft-bar [hidden] { display: none !important; }
-.build-panel { flex: none; height: clamp(230px, 36%, 330px); display: flex; flex-direction: column; gap: 6px; padding: 8px 8px calc(4px + var(--safe-bot)); background: #201d25; border-top: 3px solid #af7142; }
+/* The panel keeps its place in the page; only the sheet inside it rises over the diner while the player looks through the catalogue. */
+.build-panel { flex: none; position: relative; z-index: 6; height: clamp(230px, 36%, 330px); }
+.build-sheet { position: absolute; inset: auto 0 0; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 0 8px calc(4px + var(--safe-bot)); background: #201d25; border-top: 3px solid #af7142; transition: height .26s cubic-bezier(.2,.8,.3,1); }
+.build-panel.up .build-sheet { height: 208%; box-shadow: 0 -10px 26px #0009; }
+.build-lift { flex: none; position: relative; height: 18px; margin-bottom: -4px; border: 0; background: none; cursor: pointer; }
+.build-lift::before { content: ''; position: absolute; inset: -14px 0 -2px; }
+.build-lift::after { content: ''; position: absolute; left: 50%; top: 7px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: #b98a5c; }
+/* The piece that was picked waits here, apart from the catalogue, until it is dragged into the diner. */
+.build-tray { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); max-width: 420px; margin: auto; display: grid; grid-template-columns: 1fr 44px; align-items: center; padding: 6px 4px 6px 6px; border: 2px solid #c98a4e; border-radius: 14px; background: #201d25f2; box-shadow: 0 6px 16px #0008; }
+.build-tray[hidden], .build-panel.up .build-tray, .build-info[hidden] { display: none !important; }
+.build-panel.pulling .build-tray { opacity: 0; }
+.tray-card { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 76px; padding: 4px 10px 4px 6px; border-radius: 10px; background: #a99c8b; color: #4a2c22; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tray-card.ready { background: #f3e3c4; outline: 2px dashed #c9742e; outline-offset: -5px; cursor: grab; touch-action: none; }
+.tray-card .game-sprite { --icon: 68px; flex: none; }
+.tray-card.ready > :first-child { animation: tray-nudge 1.8s ease-in-out infinite; }
+@keyframes tray-nudge { 0%,60%,100% { transform: none; } 30% { transform: translateY(-5px); } }
+.tray-card > div { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; }
+.tray-card b { font-size: 15px; } .tray-card em { display: block; font-style: normal; font-weight: 800; font-size: 14px; color: #8a3d12; }
+.tray-card .tray-cost { display: block; padding: 2px 6px; border-radius: 6px; background: #2a2329; color: #f3e3c4; }
+.tray-card .pill-btn { flex: none; min-width: 66px; min-height: 44px; }
+.tray-close { width: 44px; height: 44px; border: 0; background: none; color: #f3e3c4; font-size: 20px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .build-sheet { transition: none; } .tray-card.ready > :first-child { animation: none; } }
 .build-head { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 /* Seven tabs in two rows of four: every tab is in view, in both languages, with no side scrolling. */
 .build-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
@@ -1075,6 +1096,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .build-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .build-card { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; min-height: 112px; padding: 6px 2px; border: 2px solid #59444a; border-radius: 9px; background: #f3e3c4; color: #4a2c22; cursor: pointer; }
 .build-card .game-sprite { --icon: 58px; }
+.build-card .item-pic, .tray-card .item-pic { display: block; flex: none; margin: auto; } .build-pic { display: grid; place-items: center; height: 64px; }
 .build-card b { min-height: 2.4em; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; line-height: 1.2; overflow-wrap: anywhere; font-size: 12px; }
 .build-card small { font-size: 12px; font-weight: 700; color: #2c7a55; }
 .build-card.none { background: #a99c8b; } .build-card.none small { color: #4a2c22; }

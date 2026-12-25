@@ -39,7 +39,7 @@ function boot(save, pixelCanvas) {
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -206,15 +206,18 @@ if (require.main === module) (async () => {
   for (const want of [1, 2, 3, 0]) { press('draftTurn'); assert.equal(table.rot, want); r.frames(1); } press('draftTurn'); press('draftPut'); assert.equal(table.rot, 1);
   tapTile(1, 0); assert.equal(r.hand().from, oven); tapTile(1, 0); assert.equal(r.hand(), null, 'a second tap closes the keys'); tapTile(1, 0); press('draftStore');
   assert.equal(r.state.layout.length, count - 1); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
-  // Pulled straight out of the catalogue.
-  const body = r.get('buildBody'), card = { closest: () => ({ dataset: { card: 'f_barrel_stove' } }) }, finger = e => ({ ...e, target: card, pointerId: 1 });
-  const pullTo = (x, y) => { body.onpointerdown(finger({ clientX: 60, clientY: 700 })); const cards = body.innerHTML; r.wait(); assert.equal(body.innerHTML, cards, 'the held card must stay in the page'); body.onpointermove(finger(spot(x, y, -34))); r.frames(1); body.onpointerup(finger(spot(x, y, -34))); r.frames(1); };
+  // A card of the catalogue puts the piece on the tray, not in the diner. From there it is dragged in.
+  r.tab('stove'); const tray = r.get('buildTray'), sheet = r.get('buildPanel');
+  const cardOf = { closest: q => q.startsWith('.tray-card') ? tray.innerHTML.includes('tray-card ready') ? { dataset: { tray: 'f_barrel_stove' } } : null : null }, finger = e => ({ ...e, target: cardOf, pointerId: 1 });
+  const pullTo = (x, y) => { tray.onpointerdown(finger({ clientX: 60, clientY: 700 })); const cards = tray.innerHTML; tray.onpointermove(finger({ clientX: 60, clientY: 680 })); assert.equal(tray.innerHTML, cards, 'the held card must stay in the page'); tray.onpointermove(finger(spot(x, y, -34))); r.frames(1); tray.onpointerup(finger(spot(x, y, -34))); r.frames(1); };
+  r.pick('f_barrel_stove'); assert.equal(r.state.layout.length, count - 1, 'picked, not placed'); assert(tray.innerHTML.includes('tray-card ready') && !tray.hidden);
+  tray.onpointerdown(finger({ clientX: 60, clientY: 700 })); tray.onpointerup(finger({ clientX: 61, clientY: 700 })); assert.equal(r.state.layout.length, count - 1, 'a tap on the card places nothing');
   pullTo(3, 2); assert.equal(r.state.layout.length, count); assert.equal([r.state.layout.at(-1).x, r.state.layout.at(-1).y].join(), '3,2'); assert.equal(r.state.furnitureInv.f_barrel_stove, 0);
-  press('draftStore'); pullTo(2, 1); assert.equal(r.state.layout.length, count - 1, 'dropped on furniture it goes back to the catalogue'); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
-  body.onpointerdown(finger({ clientX: 60, clientY: 700 })); body.onpointermove(finger({ clientX: 60, clientY: 660 })); r.wait(); body.onpointerup(finger({ clientX: 60, clientY: 660 })); assert.equal(r.state.layout.length, count - 1, 'scrolling the catalogue pulls nothing');
+  assert(tray.innerHTML.includes('id="buildGet"'), 'none left: the card offers to make one'); press('draftStore'); r.pick('f_barrel_stove');
+  pullTo(2, 1); assert.equal(r.state.layout.length, count - 1, 'dropped on furniture it goes back to the card'); assert.equal(r.state.furnitureInv.f_barrel_stove, 1); assert(tray.innerHTML.includes('tray-card ready'));
   r.state.gold = 0; assert(!r.craft(r.D.FURNITURE[0])); r.state.gold = 1e5; Object.keys(r.D.FURNITURE[0].craftCost).forEach(k => { r.state.vault[k] = 9; });
   const had = r.state.furnitureInv.f_scrap_table; assert(r.craft(r.D.FURNITURE[0])); assert.equal(r.state.furnitureInv.f_scrap_table, had + 1);
-  for (const [tab, n] of [['table', 6], ['stove', 4], ['decor', 31], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
+  for (const [tab, n] of [['table', 10], ['stove', 10], ['decor', 31], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
   press('btnBuildDone'); assert.equal(r.get('buildPanel').hidden, true);
 
   // The picture follows the shape of its space: no stretching, floor and road in view, taps still exact.

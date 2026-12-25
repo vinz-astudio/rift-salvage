@@ -177,7 +177,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   // details.webp: 4 columns of cells. pair is the cell of the front; the back is the next one. Tables look alike from all sides and have one cell.
-  const PAIR_ROWS = 14;
+  const PAIR_ROWS = 18;
   const FURNITURE = [
     { id: 'f_scrap_table',   name: _t('废铁拼装餐桌'), ico: '🪑', cat: 'table', goldCost: 60,   craftCost: { rust_plate: 2, char_wood: 1 }, patienceBonus: 0,    speedBonus: 0,    repBonus: 0, color: '#6b7785', bonusText: _t('+1 可用座位') },
     { id: 'f_crate_table',   name: _t('木箱折叠餐桌'), ico: '📦', cat: 'table', goldCost: 110,  craftCost: { j_wood_plank: 2, rust_nail: 1 }, patienceBonus: 0.04, speedBonus: 0,    repBonus: 0, color: '#8f6b47', bonusText: _t('+1 座位 · 耐心-4%耗') },
@@ -212,7 +212,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_kiln', name: _t('砖砌窑炉'), pair: 48, ico: '🧱', cat: 'stove', methods: ["kiln_bake","precision_bake","solar_roast","smoke","flame"], goldCost: 420, craftCost: { j_brick: 4, j_charcoal: 1, rust_plate: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#b8694a', bonusText: _t('窑烤、烘烤、日烤、烟熏、直火 · 本炉速度 +20%') },
     { id: 'f_lampjar', name: _t('萤火虫落地灯'), pair: 50, ico: '🏮', cat: 'decor', outdoor: true, lure: .07, goldCost: 200, craftCost: { j_glass_jar: 1, copper_coil: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#e0b04a', bonusText: _t('名声+1 · 耐心-7%耗 · 可放店外(+7%招客)') },
     { id: 'f_bench', name: _t('汽车座长椅'), pair: 52, ico: '🛋️', cat: 'decor', goldCost: 340, craftCost: { tough_leather: 2, j_rust_pipe: 2, j_spring: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-11%耗') },
-    { id: 'f_piano', name: _t('拼装钢琴'), pair: 54, ico: '🎹', cat: 'decor', goldCost: 640, craftCost: { j_wood_plank: 3, j_spring: 3, copper_coil: 1 }, patienceBonus: 0.15, speedBonus: 0, repBonus: 2, color: '#6b4636', bonusText: _t('名声+2 · 耐心-15%耗') }
+    { id: 'f_piano', name: _t('拼装钢琴'), pair: 54, ico: '🎹', cat: 'decor', goldCost: 640, craftCost: { j_wood_plank: 3, j_spring: 3, copper_coil: 1 }, patienceBonus: 0.15, speedBonus: 0, repBonus: 2, color: '#6b4636', bonusText: _t('名声+2 · 耐心-15%耗') },
+    { id: 'f_tyre', name: _t('轮胎圆桌'), pair: 57, ico: '🛞', cat: 'table', top: 44, goldCost: 140, craftCost: { j_tire_chunk: 2, j_wood_plank: 1 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 0, color: '#5d4a45', bonusText: _t('+1 座位 · 耐心-5%耗') },
+    { id: 'f_roadsign', name: _t('路牌餐桌'), pair: 59, ico: '🚸', cat: 'table', top: 36, goldCost: 220, craftCost: { rust_plate: 2, j_rust_pipe: 2 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#e0a53a', bonusText: _t('+1 座位 · 耐心-7%耗') },
+    { id: 'f_manhole', name: _t('井盖圆桌'), pair: 56, ico: '🛡️', cat: 'table', top: 44, goldCost: 300, craftCost: { rust_plate: 3, copper_coil: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 0, color: '#5f7d78', bonusText: _t('+1 座位 · 耐心-10%耗') },
+    { id: 'f_mosaic', name: _t('彩瓷拼花桌'), pair: 58, ico: '💠', cat: 'table', top: 36, goldCost: 440, craftCost: { porcelain_plate: 2, j_wood_plank: 2, copper_coil: 1 }, patienceBonus: 0.13, speedBonus: 0, repBonus: 1, color: '#d9705a', bonusText: _t('+1 座位 · 耐心-13%耗') },
+    { id: 'f_grill', name: _t('油桶烧烤架'), pair: 66, ico: '🍖', cat: 'stove', methods: ["flame","smoke"], goldCost: 150, craftCost: { oil_drum_lid: 1, j_charcoal: 2, j_rust_pipe: 1 }, patienceBonus: 0, speedBonus: 0.12, repBonus: 0, color: '#d9705a', bonusText: _t('直火、烟熏 · 本炉速度 +12%') },
+    { id: 'f_steamer', name: _t('竹笼蒸灶'), pair: 62, ico: '🥟', cat: 'stove', methods: ["steam","boil","water_bath"], goldCost: 240, craftCost: { cracked_pot: 1, copper_coil: 1, j_wood_plank: 1 }, patienceBonus: 0, speedBonus: 0.18, repBonus: 0, color: '#d9a860', bonusText: _t('蒸、炖煮、水浴 · 本炉速度 +18%') },
+    { id: 'f_wok', name: _t('鼓风炒灶'), pair: 60, ico: '🍳', cat: 'stove', methods: ["flame","pan_sear","deep_fry"], goldCost: 300, craftCost: { pot_bottom: 1, j_brick: 2, j_gear: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#c8604a', bonusText: _t('直火、煎、炸 · 本炉速度 +20%') },
+    { id: 'f_fryer', name: _t('双槽油炸炉'), pair: 64, ico: '🍟', cat: 'stove', methods: ["deep_fry","pan_sear"], goldCost: 340, craftCost: { rust_plate: 2, waste_oil: 2, copper_coil: 1 }, patienceBonus: 0, speedBonus: 0.22, repBonus: 0, color: '#e0cfa8', bonusText: _t('炸、煎 · 本炉速度 +22%') },
+    { id: 'f_solar', name: _t('聚光日烤灶'), pair: 68, ico: '🌞', cat: 'stove', methods: ["solar_roast","precision_bake","water_bath"], goldCost: 380, craftCost: { j_wood_plank: 2, broken_glass: 2, j_steel_tray: 1 }, patienceBonus: 0, speedBonus: 0.23, repBonus: 0, color: '#d9a13b', bonusText: _t('日烤、烘烤、水浴 · 本炉速度 +23%') },
+    { id: 'f_pulse', name: _t('脉冲微波柜'), pair: 70, ico: '📡', cat: 'stove', methods: ["pulse_heat","precision_bake"], goldCost: 540, craftCost: { j_circuit_board: 1, old_battery: 1, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#6a9c90', bonusText: _t('微波、烘烤 · 本炉速度 +25%') },
   ];
 
   const STAFF_TEMPLATES = [

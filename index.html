@@ -334,9 +334,13 @@
 
     <!-- Build mode: catalogue under the live picture. It replaces the ticker, view keys and dock. -->
     <section class="build-panel" id="buildPanel" hidden>
-      <div class="build-head"><div class="build-tabs" id="buildTabs"></div><button class="pill-btn ok" id="btnBuildDone">完成</button></div>
-      <div class="build-info" id="buildInfo"></div>
-      <div class="build-body" id="buildBody"></div>
+      <div class="build-tray" id="buildTray" hidden></div>
+      <div class="build-sheet">
+        <button class="build-lift" id="buildLift" aria-expanded="false" aria-label="展开或收起家具列表"></button>
+        <div class="build-head"><div class="build-tabs" id="buildTabs"></div><button class="pill-btn ok" id="btnBuildDone">完成</button></div>
+        <div class="build-info" id="buildInfo"></div>
+        <div class="build-body" id="buildBody"></div>
+      </div>
     </section>
 
     <!-- First steps of a new player (guide.js): what to do now. In the flow above the dock, so it covers nothing. -->

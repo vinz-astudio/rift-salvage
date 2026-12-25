@@ -345,6 +345,36 @@
     f_kiln: `
 窑炉旁边最暖和，我假装在看菜单，其实在烤手。 | It's warmest by the kiln. I'm pretending to read the menu. I'm really toasting my hands.
 砖窑会记得每一次火，所以越老越会烤。 | A brick kiln remembers every fire. That's why the old ones cook best.`,
+    f_tyre: `
+那张轮胎桌软软的，我吃到一半以为自己在开车。 | That tyre table has some give. Halfway through dinner I thought I was driving.
+轮胎跑了一辈子，最后停在这里，跟我一样。 | That tyre ran all its life and stopped here in the end. Same as me.`,
+    f_roadsign: `
+路牌桌上什么字都没有，意思大概是：别走了，坐下。 | The road sign table says nothing at all. I think it means: stop walking, sit down.
+以前看到黄色路牌要减速，现在看到会流口水。 | I used to slow down for yellow signs. Now they make my mouth water.`,
+    f_manhole: `
+井盖都拿来当桌子了，那外面那个洞……算了，先吃。 | If the manhole cover's a table now, then the hole outside ... never mind. Dinner first.
+这张井盖桌真重，地震来了我就抱住它。 | That manhole table's so heavy. If the ground shakes, I'm hugging it.`,
+    f_mosaic: `
+那张桌子上的花是用碎盘子拼的，碎了也能开花。 | The flower on that table is made of broken plates. So broken things can bloom.
+我舍不得把盘子放上去，会挡到那朵花。 | I hate to put my plate down there. It covers the flower.`,
+    f_grill: `
+烧烤架那边的烟一直跟着我，它知道谁饿。 | The smoke from that grill keeps following me. It knows who's hungry.
+油桶切一半就能烤肉，另一半去哪里了？ | Half an oil drum makes a grill. Where did the other half go?`,
+    f_steamer: `
+蒸笼一打开，那团白气比我的梦还大。 | When they open that steamer, the cloud is bigger than my dreams.
+蒸笼一层一层的，像一栋住满点心的楼。 | Those steamer baskets are like a block of flats, and every floor is dumplings.`,
+    f_wok: `
+那口大锅的火声，跟起飞差不多。 | That big wok roars like something taking off.
+菜在炒锅里翻一圈，回来就变了一个人。 | One flip in that wok and the greens come back a different person.`,
+    f_fryer: `
+油炸炉滋滋响的时候，全店都会安静一秒。 | When the fryer starts to sizzle, the whole room goes quiet for a second.
+我问过了，鞋子不能炸。……我只是问问。 | I asked. They won't fry a shoe. ... I was only asking.`,
+    f_solar: `
+那面大镜子把太阳请进厨房，连房租都不收。 | That big mirror invites the sun into the kitchen and doesn't even charge rent.
+我对着日烤灶整理头发，差点把眉毛烤熟。 | I fixed my hair in the solar cooker's mirror and nearly cooked my eyebrows.`,
+    f_pulse: `
+微波柜里紫紫的光一闪，我的牙齿就有点麻。 | When that cabinet flashes violet, my teeth go a bit numb.
+它“叮”的那一声，是末日里最好听的音乐。 | The “ding” it makes is the finest music left in the world.`,
     f_neon_sign: `
 那块霓虹招牌把我的脸照成绿色，我觉得挺帅。 | That neon sign turns my face green. I think it suits me.
 霓虹招牌嗡嗡响，像一只吃饱了的蜜蜂。 | The neon sign hums like a well-fed bee.`,

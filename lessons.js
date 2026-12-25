@@ -27,7 +27,7 @@
   const build = (tab, name, sel, text) => () => {
     if (!G.editMode) return toDiner() || ['#btnEditLayout', _t('点右下角的「布置」')];
     return tab && !has(`[data-build="${tab}"].active`) ? [`[data-build="${tab}"]`, _t`点「${name}」`] : !tab ? at(sel, text)
-      : has('#draftBar:not([hidden])') ? ['#draftPut', _t('拖到合适的位置，点「完成」放下')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
+      : has('#draftBar:not([hidden])') ? ['#draftPut', _t('拖到合适的位置，点「完成」放下')] : has('#buildTray .ready') ? ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
   };
   const farm = (key, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'farm' ? toScene('btnFarm', FARM) : at($('farmSheet').hidden ? key : '', text);
   const order = () => {
@@ -122,7 +122,7 @@
       ['move', _t('移动一件家具'), _t('长按店里的家具就能拖动。'), () => n('move'), 1, build('', '', '', _t('长按一件家具，拖到别的格子'))],
       ['turn', _t('把一件家具转向'), _t('点一下家具，再点「转向」。'), () => n('turn'), 1, build('', '', '#draftBar:not([hidden]) #draftTurn', _t('点一件家具，再点「转向」'))]
     ], [
-      ['place', _t('添 1 件新家具'), _t('点下方的卡片，家具就会放进店里。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
+      ['place', _t('添 1 件新家具'), _t('选一件家具，它会出现在一张单独的卡片上。按住那张卡片，拖进餐厅。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
       ['style', _t('换一次墙面、地面或门面'), _t('「墙与地」和「门面」里有免费的颜色可以换。'), () => n('restyle'), 1, build('front', _t('门面'), '[data-fcolor]:not(.on)', _t('点一个颜色，换掉大门的漆'))]
     ], [
       ['tables', _t('店里摆 5 张餐桌'), _t('桌子越多，同时用餐的客人越多。要留走道。'), tables, 5, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('摆桌子，放不下时先扩建店面'))],
