@@ -190,6 +190,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function catchUp(diner) {
       const now = Date.now();
       if (peopleAt && (now - peopleAt > GAP_MS || diner !== shownDiner)) {
+        hush();
         for (const map of [actors, queueActors, floorActors, checkoutActors, staffActors]) map.clear();
         eaten.clear(); leaving.length = 0; traderActor = null; returning = false; chef.goal = ''; warm = true;
       }
@@ -318,16 +319,36 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // ---- Talking (talk.js) ----
     // `folk` is everybody in the last picture and what they are doing. A tap makes the frontmost one say something.
     let clock = 0;
-    const folk = [], WAY = .9;
+    // A story waits for the player: each piece stays until it is tapped, also the last one. Any other line goes by itself.
+    // Whoever tells it goes on with what they are due to do, and the bubble goes with them. Only out on the street do they stop.
+    const folk = [], WAY = .9, STAND = 20;                // seconds a talker holds up the street; then the others step around
     const talking = a => !!a.talk && clock < a.talk.until;
+    const telling = a => talking(a) && a.talk.until === Infinity;
+    // The player turned to something else (another page, building, another diner): nobody is in the middle of anything.
+    function hush() {
+      for (const a of [chef, traderActor, ...crowd, ...leaving, ...[actors, queueActors, floorActors, checkoutActors, staffActors].flatMap(m => [...m.values()])]) if (a) {
+        a.talk = null;
+        if (a.voice) a.voice.story = null;
+      }
+    }
+    // A guest who leaves in the middle of a story walks out first and stops on the pavement, clear of the door and the queue.
+    function stopOutside(a, dg) {
+      if (!a.aside) {
+        const right = dg.side === 'R';
+        if (!outside(a) || Math.abs(right ? a.y - dg.pos : a.x - dg.pos) < 1.5) return false;
+        a.aside = right ? { x: a.x + .6, y: a.y } : { x: a.x, y: a.y + .6 };
+        a.path.unshift(a.aside);
+      }
+      return a.path[0] !== a.aside || Math.abs(a.x - a.aside.x) + Math.abs(a.y - a.aside.y) < .01;
+    }
     const meet = (a, role, more) => folk.push({ a, role, ...more });
     const seatRole = seat => ({ thinking: 'think', eating: seat.tasteResult === 'broken' ? 'bad' : seat.tasteResult === 'love' && Math.floor(seat.elapsed) % 2 ? 'love' : 'eat' })[seat.phase] || (seat.unhappy ? 'late' : 'cook');
     function talkTo(x, y, st) {
       const T = global.RIFT_TALK, wide = 34 * Math.max(1, 1 / zoom);
       if (!T) return;
       const sayTo = f => T.say({ id: f.a.id, role: f.role, dish: f.dish && String(f.dish).replace(_t('【UR】'), ''), price: f.price, emp: f.emp }, f.a.voice ||= {}, st);
-      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: clock + wait + line.seconds + (line.more ? 15 : 0) }; };   // time to read, then to find "next"
-      // The bubble lies over everything: a tap on it goes on with the story, or closes it at the end.
+      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: line.more || line.end ? Infinity : clock + wait + line.seconds }; };
+      // The bubble lies over everything: a tap on it goes on with the story, or closes it.
       const open = folk.filter(f => talking(f.a) && f.a.talk.box).reverse().find(({ a: { talk: { box: q } } }) => x > q[0] && x < q[2] && y > q[1] && y < q[3]);
       if (open) {
         if (open.a.talk.more) { speak(open.a, sayTo(open)); global.RIFT_GAME?.note('talk_next'); } else open.a.talk = null;
@@ -335,10 +356,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return 'bubble';
       }
       const hit = folk.map(f => ({ f, p: px(f.a.x, f.a.y) })).filter(({ p }) => Math.abs(x - p.x) < wide && y > p.y - 128 && y < p.y + 14)
-        .sort((m, n) => n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;
+        .sort((m, n) => telling(n.f.a) - telling(m.f.a) || n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;   // a passer does not cut in on a story
       if (!hit) return;
-      global.RIFT_GAME?.note('talk');
       const again = talking(hit.a);
+      if (again && hit.a.talk.end) { hit.a.talk = null; global.BistroAudio?.cue?.('tap'); return 'bubble'; }   // the end of a story closes the same way
+      global.RIFT_GAME?.note('talk');
       if (!again && hit.a.voice) hit.a.voice.story = null;   // the bubble is gone: a story starts over
       for (const f of folk) f.a.talk = null;
       const stranger = f => !['waiter', 'chef', 'boss', 'me', 'trader'].includes(f.role);
@@ -361,10 +383,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!row || mark.test(part[0]) || (wide(row + part) <= most && !ends)) rows[rows.length - 1] += part;
           else rows.push(part);
         });
-        line.rows = rows; line.half = Math.max(line.more || line.end ? 62 : 30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
+        line.rows = rows; line.half = Math.max(line.end ? 88 : line.more ? 62 : 30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
       }
-      const h = line.rows.length * 33 + 20 + (line.more || line.end ? 36 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right] = toWorld(W, 0);
-      const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), foot = Math.max(p.y - 126 - (a.me ? SIGN_ROOM : 0), top + h * k);
+      const h = line.rows.length * 33 + 20 + (line.more || line.end ? 36 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right, bottom] = toWorld(W, H);
+      const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), head = p.y - 126 - (a.me ? SIGN_ROOM : 0), foot = Math.max(telling(a) ? Math.min(head, bottom - 10 * k) : head, top + h * k);   // a story never waits out of sight
       const grow = reduced ? 1 : Math.min(1, .6 + (clock - line.from) * 4);
       c.save();
       c.translate(p.x, foot); c.scale(k * grow, k * grow);
@@ -375,17 +397,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.beginPath(); c.moveTo(tail - 9, -11.5); c.lineTo(tail, 2); c.lineTo(tail + 9, -11.5); c.fill(); c.stroke();
       c.fillStyle = '#4a2c22'; c.font = 'bold 25px sans-serif'; c.textAlign = 'center';
       line.rows.forEach((row, i) => c.fillText(row.trimEnd(), mid, -h + 25 + i * 33));
-      if (line.more) {
-        const next = _t('下一步 ▸');
+      if (line.more || line.end) {
+        const key = line.more ? _t('下一步 ▸') : _t('关闭');
         c.font = 'bold 21px sans-serif';
-        const wide = c.measureText(next).width + 24, to = mid + line.half - 10;
+        const wide = c.measureText(key).width + 24, to = mid + line.half - 10;
         c.fillStyle = '#c9604a'; c.beginPath(); c.roundRect(to - wide, -50, wide, 32, 12); c.fill();
-        c.fillStyle = '#fff6e4'; c.fillText(next, to - wide / 2, -26.5);
-      } else if (line.end) {
-        // The last piece of a story: a small mark in the same corner, plain words and no key, so the bubble closes as any other.
-        c.font = 'italic bold 19px sans-serif'; c.textAlign = 'right'; c.fillStyle = '#9a6b4f';
-        c.fillText(_t('— 完 —'), mid + line.half - 16, -27);
-        c.textAlign = 'center';
+        c.fillStyle = '#fff6e4'; c.fillText(key, to - wide / 2, -26.5);
+        if (line.end) {
+          c.font = 'italic bold 19px sans-serif'; c.textAlign = 'left'; c.fillStyle = '#9a6b4f';
+          c.fillText(_t('— 完 —'), mid - line.half + 16, -27);
+        }
       }
       line.box = [cx - line.half * k, foot - (h + 10) * k, cx + line.half * k, foot];
       c.restore();
@@ -1359,10 +1380,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const togo = a => a.path.reduce((n, p, i) => { const q = i ? a.path[i - 1] : a; return n + Math.abs(p.x - q.x) + Math.abs(p.y - q.y); }, 0);
       for (const a of crowd) {
         // Who talks stands still, and so does whoever comes up behind. Afterwards they walk faster until they are back in step.
-        const gone = togo(a);
-        a.held = talking(a) || crowd.some(o => o !== a && o.held && o.lane === a.lane && gone - togo(o) > 0 && gone - togo(o) < WAY);
+        // A long story does not hold up the street: the others step around, and the teller joins in again where there is room.
+        const gone = togo(a), lane = crowd.filter(o => o !== a && o.lane === a.lane), ahead = (o, far = WAY) => gone - togo(o) > 0 && gone - togo(o) < far;
+        const long = o => o.stood > STAND, beside = o => Math.abs(gone - togo(o)) < WAY;
+        if (talking(a)) a.stood = (a.stood || 0) + dt;
+        else if (!long(a) || !lane.some(beside)) a.stood = 0;
+        a.held = a.stood > 0 || lane.some(o => o.held && !long(o) && ahead(o));
+        const step = !a.held && lane.some(o => long(o) && beside(o)) ? .5 : 0;
+        a.step = step + ((a.step || 0) - step) * Math.max(0, 1 - dt * 6);
         if (a.held) {
-          a.lag = (a.lag || 0) + dt;
+          a.lag = long(a) ? 0 : (a.lag || 0) + dt;
           if (talking(a)) a.back = false;
         } else if (a.pause > 0) {
           a.pause = Math.max(0, a.pause - dt);
@@ -1375,8 +1402,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.considered = true;
             a.pause = 0.6 + Math.random() * 0.7;
           }
-          const rush = a.lag > 0 ? 1.5 : 1;
-          if (a.lag > 0) a.lag -= dt * .5;
+          const rush = a.lag > 0 && !lane.some(o => !long(o) && ahead(o, WAY * 1.3)) ? 1.5 : 1;
+          if (rush > 1) a.lag -= dt * .5;
           if (advance(a, reduced ? 0 : dt * a.speed * rush)) {
             const way = street(...LANES[a.lane]);
             const walker = WALKERS.indexOf(a.id);
@@ -1385,7 +1412,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
         }
         meet(a, 'pass');
-        objects.push({ z: a.x + a.y, draw: () => person(a, !reduced && !a.held && !(a.pause > 0)) });
+        const at = a.step > .01 ? { ...a, x: a.x + a.step, y: a.y + a.step } : a;
+        objects.push({ z: at.x + at.y, draw: () => person(at, !reduced && !a.held && !(a.pause > 0)) });
       }
 
       const COUNTER_BACK = global.RIFT_DATA.COUNTER_BACK;
@@ -1569,7 +1597,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (reached && kind === 'fetch') floorActors.get(task.guest).led = true;
           if (reached && kind === 'clean') { cleanAt.add(task.table); wiped.set(task.table, clearOf(a)); }
           if (reached && kind === 'cook') cookAt.add(task.seat);
-          if (emp.onDuty || !reached) {
+          if (emp.onDuty || !reached || telling(a)) {       // off duty: out of the door and away, once the story is told
             const acting = reached && (kind === 'cook' || kind === 'greet' || calling);
             if (acting && kind === 'cook' && task.station) {
               const p = px(task.station.x + .5, task.station.y + .5);
@@ -1882,7 +1910,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
         for (let i = leaving.length - 1; i >= 0; i--) {
           const a = leaving[i];
-          const stay = talking(a);
+          const stay = telling(a) ? stopOutside(a, dg) : talking(a);
           if (!stay) a.walk += dt * 13;
           if (!stay && advance(a, dt * 3)) { leaving.splice(i, 1); continue; }
           meet(a, a.role || 'leave');
@@ -2034,13 +2062,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.lineWidth = 6; c.strokeStyle = '#4a2c22'; c.strokeText(p.text, x, y);
         c.fillStyle = p.color || '#ffe08a'; c.fillText(p.text, x, y);
       }
-      if (!st.editMode) for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
+      if (st.editMode) hush();
+      else for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
     }
     ready.then(() => { if (!stopped && !paused && !raf) raf = requestAnimationFrame(frame); });
     return { active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
       if (paused === !on) return;
       paused = !on;
-      if (paused) { cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }
+      if (paused) { hush(); cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }
     }, carry(x, y) {              // a piece pulled in from the catalogue
       if (x === null) { air = null; return; }
       const [wx, wy] = pointer({ clientX: x, clientY: y });
