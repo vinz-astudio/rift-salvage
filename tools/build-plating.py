@@ -15,7 +15,9 @@ from plating_rims import V
 
 src = Path(sys.argv[1]); tmp = Path(tempfile.mkdtemp()); jobs = json.loads((src / 'jobs.json').read_text('utf-8'))
 print(subprocess.run([sys.executable, str(here / 'cut-sheets.py'), str(src), str(src / 'sheets'), str(tmp)], capture_output=True, text=True, check=True).stdout)
-names = [n for j in jobs for n in j['names'] if not n.startswith('old') and n not in ('rice_bed', 'noodles')]
+# Shared pictures that no item is served with any more: each of those items has a food_<item id> of its own. Left out to keep the sheet small.
+UNUSED = 'mussel cricket shroom_gold clam shroom_orange shoot fillet_white gear steak steak_dark shroom_ice ham scallop skewer fishfillet fish_mud'.split()
+names = [n for j in jobs for n in j['names'] if not n.startswith('old') and n not in ('rice_bed', 'noodles', *UNUSED)]
 FOOD, VESSEL, BED = 190, 380, 340      # widest side of a picture in the sheet
 data = {'food': {}, 'vessel': {}, 'bits': {}}; pics = {'food': {}, 'vessel': {}}
 

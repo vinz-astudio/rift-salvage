@@ -395,7 +395,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     acid_rain drop, waste_oil oilcan, rust_powder powder_rust, ash_salt shaker_grey, rad_chili powder_red, black_garlic jar_black, old_soy bottle_dark,
     wild_honey honey, monster_broth soup, stardust_sugar powder_star, vinegar_dregs flask, coal_ash powder_plant=powder_black, rust_brine jar_rust,
     spore_oil cruet_spore=cruet_green, smoked_paprika powder_paprika, cheese_dust cheese, rice_wine bottle_white, wasabi_paste jar_green, truffle_oil cruet_dark,
-    bone_marrow_oil bonejelly=butter, nectar_glaze caramel=honey, pure_sea_salt shaker, z_dirty_water drop_mud, z_boiler_rust powder_grey, z_smoke_soot powder_black,
+    bone_marrow_oil bonejelly=bone_jelly, nectar_glaze caramel=honey, pure_sea_salt shaker, z_dirty_water drop_mud, z_boiler_rust powder_grey, z_smoke_soot powder_black,
     z_sour_whey jar_white, z_bitter_tea tea, z_sand_salt powder_sand, z_fish_sauce_bad bottle_gold, z_rad_pepper powder_pepper,
     z_ginger_juice cruet_yellow, z_garlic_powder powder_cream, z_bean_paste jar_tan, z_onion_oil cruet_amber, z_vinegar_rice bottle, z_chili_oil jar_red,
     z_cumin_seed powder_brown, z_lemon_juice lemon, z_malt_syrup jar_amber, z_sesame_paste jar_sesame=jar_tan, z_herb_salt shaker_green, z_oyster_sauce bottle_oyster=bottle_dark,

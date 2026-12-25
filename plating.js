@@ -14,7 +14,7 @@
   const SPICE = {
     oilcan: { s: 'brown' }, cruet_dark: { s: 'brown' }, bottle_gold: { s: 'brown' }, bottle: { s: 'brown' }, drop_mud: { s: 'brown' }, flask: { b: 'green' }, powder_rust: { g: 'brown' }, shaker_grey: { g: 'white' }, powder_red: { b: 'red', g: 'red' }, jar_black: { s: 'brown' }, bottle_dark: { s: 'brown' }, honey: { s: 'brown' },
     powder_star: { g: 'violet' }, powder_black: { g: 'black' }, jar_rust: { b: 'red', s: 'red' }, cruet_green: { b: 'green' }, powder_paprika: { b: 'red', g: 'red' }, cheese: { b: 'cream', g: 'gold' },
-    jar_green: { b: 'green', t: 'paste_green' }, butter: { t: 'butter' }, shaker: { g: 'white' }, powder_grey: { g: 'white' }, jar_white: { b: 'cream', t: 'cream' }, powder_sand: { g: 'white' }, powder_pepper: { g: 'black' },
+    jar_green: { b: 'green', t: 'paste_green' }, butter: { t: 'butter' }, bone_jelly: { t: 'bone_jelly' }, shaker: { g: 'white' }, powder_grey: { g: 'white' }, jar_white: { b: 'cream', t: 'cream' }, powder_sand: { g: 'white' }, powder_pepper: { g: 'black' },
     cruet_yellow: { g: 'scallion' }, powder_cream: { b: 'cream', g: 'gold' }, jar_tan: { s: 'brown', g: 'sesame' }, cruet_amber: { g: 'scallion' }, jar_red: { b: 'red', s: 'red', g: 'chili' }, powder_brown: { g: 'brown' },
     lemon: { t: 'lemon' }, jar_amber: { s: 'brown' }, shaker_green: { g: 'white', t: 'herb' }, curry: { t: 'paste_brown' }, tin_white: { b: 'cream', t: 'cream' }, bottle_wine: { b: 'red', s: 'red' }, jar_miso: { s: 'brown', t: 'paste_brown' },
     jar_purple: { s: 'red' }, jar_yellow: { g: 'gold' }, maple: { s: 'brown' }, shaker_roe: { g: 'roe' }, cruet_gold: { g: 'gold' }, shaker_gold: { g: 'white' }, chili: { b: 'red', g: 'chili' }, flask_green: { b: 'green', t: 'lemon' },

@@ -478,9 +478,9 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .rec-ico .item-art, .vault-ico .item-art, .loot-row .ico .item-art { font-size:38px; margin:0; vertical-align:middle; } .rec-ico:has(.item-art) { width:40px; }
 .bears .item-art, .puff .item-art, .ring-center .item-art { font-size:1em; margin:0; } .bag-ico .turned { display:block; transform:rotate(90deg); }
 .cap-guard { margin-left: 6px; font-size: 18px; color: #d8f2ff; }
-.field-row .rec-ico { font-size: 26px; }
+.field-row .rec-ico { font-size: 26px; } .field-row .rec-ico .game-sprite { --icon: 48px; margin: -4px; }
 .field-needs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.field-needs span { padding: 1px 6px; border-radius: 8px; font-size: 12px; font-weight: 800; white-space: nowrap; background: #ffffff12; }
+.field-needs > span { padding: 1px 6px; border-radius: 8px; font-size: 12px; font-weight: 800; white-space: nowrap; background: #ffffff12; }
 .field-needs .ok { color: #9ef0aa; } .field-needs .short { color: #ff9da8; }
 .field-row .craft-btn { flex: none; min-width: 64px; }
 
@@ -1666,7 +1666,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .ask-card.rare .ask-keys { grid-template-columns:1fr; }
 .kit.dish { background:url('./art/dishes.webp') calc(var(--x) * 100% / 11) calc(var(--y) * 100% / 8) / 1200% 900% no-repeat; }
 :is(.adv-pic,.ring-center,.exp-icon,.field-scroll,.boss-record) .game-sprite.book { background-image:url('./art/book.webp'); background-size:800% 600%; }
-.rec-ico .kit { font-size:36px; } .exp-icon .kit,.sil-box .kit { font-size:74px; } .trader-ico .kit { font-size:46px; } .merchant-title:has(.kit) { display:flex; align-items:center; gap:5px; } .merchant-title .kit { font-size:30px; }
+.rec-ico .kit { font-size:36px; } #btnField .kit { margin:-4px 3px -2px 0; font-size:24px; } .toast .kit { margin-right:4px; font-size:26px; } .toast .game-sprite { margin:-12px 0 -10px; vertical-align:middle; } .exp-icon .kit,.sil-box .kit { font-size:74px; } .trader-ico .kit { font-size:46px; } .merchant-title:has(.kit) { display:flex; align-items:center; gap:5px; } .merchant-title .kit { font-size:30px; }
 .game-sprite.undying,.field-scroll .game-sprite.undying,.exp-icon .game-sprite.undying { background-image:url('./art/bosses-event.webp'); background-size:500% 100%; }
 .field-scroll .game-sprite.prop,.ring-center .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 

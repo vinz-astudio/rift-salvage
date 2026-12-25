@@ -909,9 +909,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (page !== undefined) { if (pageShown.get(list) === page) return; pageShown.set(list, page); }
     list.scrollTop = 0;
   }
-  function toast(txt) {
-    const el = $('toast'); el.textContent = txt;
-    if (/\b[IV]+\s*级|\bTier [IV]+\b|\bIV\b/.test(txt)) {
+  // html: the words hold pictures of the game's own things (itemIco, kitPic). Never for words a player typed.
+  function toast(txt, html = false) {
+    const el = $('toast'); if (html) el.innerHTML = txt; else el.textContent = txt;
+    if (!html && /\b[IV]+\s*级|\bTier [IV]+\b|\bIV\b/.test(txt)) {
       el.innerHTML = D.rarityText(String(txt).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'));
     }
     el.classList.add('show');
@@ -3521,28 +3522,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const haveFor = need => craftMaterials().reduce((n, p) => meets(need, p.def, p.it.id) ? n + p.left : n, 0);
   function needText(need) {
-    const have = haveFor(need), name = need.id ? D.ITEMS[need.id].name
+    const have = haveFor(need), name = need.id ? itemIco(D.ITEMS[need.id]) + D.ITEMS[need.id].name
       : (FILTER_CATS.find(c => c[0] === need.cat)?.[1] || need.cat) + (need.min ? _t`·${D.rarity(need.min)}以上` : '');
     return `<span class="${have >= need.n ? 'ok' : 'short'}">${name} ${Math.min(have, need.n)}/${need.n}</span>`;
   }
   function fieldRecipes() {
     const out = [];
     for (const k of ['weapon', 'armor']) {
-      const g = D.GEAR[k], lv = state.gear[k];
-      out.push({ key: k, ico: D.kitPic({ weapon: 'iron_shovel', armor: 'lid_shield' }[k]), name: g.name + ' Lv.' + lv, text: lv ? g.text(lv) : _t('还没有'), next: lv < g.max ? _t`做到 Lv.${lv + 1}：` + g.text(lv + 1) : '', needs: lv < g.max ? asNeeds(D.FIELD[k](lv + 1)) : null,
-        act: lv ? _t('升级') : _t('制作'), make: () => { state.gear[k]++; toast(_t`${g.name} Lv.${state.gear[k]}`); } });
+      const g = D.GEAR[k], lv = state.gear[k], pic = D.kitPic({ weapon: 'iron_shovel', armor: 'lid_shield' }[k]);
+      out.push({ key: k, ico: pic, name: g.name + ' Lv.' + lv, text: lv ? g.text(lv) : _t('还没有'), next: lv < g.max ? _t`做到 Lv.${lv + 1}：` + g.text(lv + 1) : '', needs: lv < g.max ? asNeeds(D.FIELD[k](lv + 1)) : null,
+        act: lv ? _t('升级') : _t('制作'), make: () => { state.gear[k]++; toast(pic + _t`${g.name} Lv.${state.gear[k]}`, true); } });
     }
     const more = state.bagCols < BAG_MAX;
     out.push({ key: 'column', ico: itemArtHtml({ pic: D.PACK.goods.chest }), name: _t('收纳箱加一列'), text: _t`现在 ${state.bagCols} 列 × ${BAG_ROWS} 格`, next: '', needs: more ? asNeeds(D.FIELD.column(state.bagCols)) : null, act: _t('制作'),
       make: () => { state.bagCols++; noteGuide('bigger_box'); toast(_t`收纳箱现在 ${state.bagCols} 列`); } });
     for (const k of ['booster']) {
       const s = D.SUPPLIES[k];
-      out.push({ key: k, ico: itemIco(D.goodsDef('sup:' + k)), name: s.name, text: s.desc, next: '', needs: asNeeds(D.FIELD[k]()), act: _t('制作'), make: () => toast(s.name + ' · ' + addLoot('sup:' + k, 1).text) });
+      out.push({ key: k, ico: itemIco(D.goodsDef('sup:' + k)), name: s.name, text: s.desc, next: '', needs: asNeeds(D.FIELD[k]()), act: _t('制作'), make: () => toast(itemIco(D.goodsDef('sup:' + k)) + s.name + ' · ' + addLoot('sup:' + k, 1).text, true) });
     }
     for (const id of state.plans) {
       const f = D.FURNITURE.find(x => x.id === id);
       if (f) out.push({ key: 'furn:' + id, ico: furnitureIcon(f), name: f.name, text: f.bonusText, next: '', needs: Object.entries(f.craftCost).map(([mat, n]) => ({ id: mat, n })), act: _t('制作'),
-        make: () => toast(f.name + ' · ' + addLoot('furn:' + id, 1).text) });
+        make: () => toast(furnitureIcon(f) + f.name + ' · ' + addLoot('furn:' + id, 1).text, true) });
     }
     return out;
   }
@@ -3693,6 +3694,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('bagScroll').scrollLeft = $('bagScroll').scrollWidth;
   };
   $('btnAutoSort').onclick = autoSortBag;
+  $('btnField').innerHTML = D.kitPic('pipe_wrench') + _t('制作');
   $('btnField').onclick = () => { fieldOpen = !fieldOpen; renderField(); $('fieldPanel').style.scrollMarginTop = $('bagTop').offsetHeight + 'px'; if (fieldOpen) $('fieldPanel').scrollIntoView?.({ block: 'start', behavior: 'smooth' }); };
   $('btnTeleBox').onclick = $('btnTeleBag').onclick = () => {
     const all = activeItems();
@@ -3788,7 +3790,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           state.gold -= (u.goldCost || 0); book('big', u.goldCost);
           state.unlockedUtensils.push(u.id);
           grantStove(state, u);
-          saveState(); updateHUD(); renderTools(); cue('make'); toast(_t`已打造 ${u.name}${gift ? _t(" · 获赠") + gift.name : ""}！`);
+          saveState(); updateHUD(); renderTools(); cue('make'); toast(D.bookPic('u_' + u.id) + _t`已打造 ${u.name}${gift ? _t(" · 获赠") + gift.name : ""}！`, true);
         });
       }
       ul.appendChild(row);
@@ -6759,10 +6761,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('make'); saveState(); updateHUD();
     return true;
   }
+  const planPic = () => itemArtHtml({ pic: D.PACK.goods.plan });
   const craftText = f => Object.entries(f.craftCost).map(([k, n]) => {
     const have = state.vault[k] || 0;
-    return `<span style="color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${D.ITEMS[k].name} ${have}/${n}</span>`;
-  }).join(' · ') + (planned(f) ? _t(' · 📜 已有图纸，不用金币') : ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${D.money(f.goldCost)}</span>`);
+    return `<span style="color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name} ${have}/${n}</span>`;
+  }).join(' · ') + (planned(f) ? ' · ' + planPic() + _t('已有图纸，不用金币') : ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${D.money(f.goldCost)}</span>`);
 
   // The catalogue rises while the player looks through it, and goes down again as soon as the diner is needed.
   const FURNITURE_TABS = ['table', 'stove', 'decor', 'wall'];
@@ -6855,7 +6858,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
       const n = stockOf(f.id);
-      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? _t('📜 材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
+      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
     }).join('')}</div>`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => {
@@ -7405,7 +7408,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const [id, n] of Object.entries(o.ask)) state.vault[id] -= n;
     for (const [id, n] of Object.entries(o.get)) deliver(id, n);
     o.done = true; noteGuide('swap');
-    toast(Object.entries(o.get).map(([id, n]) => D.ITEMS[id].ico + D.ITEMS[id].name + '×' + n).join(_t('、')) + ' · ' + _t('已入库')); cue('loot');
+    toast(Object.entries(o.get).map(([id, n]) => itemIco(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、')) + ' · ' + _t('已入库'), true); cue('loot');
     farmChanged();
   }
   function changeSwap(i) {
