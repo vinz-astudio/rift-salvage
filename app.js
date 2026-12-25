@@ -899,6 +899,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   document.documentElement?.classList?.toggle('gm', GM_ON);
   const { cue: sound, impact } = window.BistroAudio;
   const cue = name => { if (!away) sound(name); };
+  // What the diner does by itself is heard only where it is seen: not while exploring, farming, in the codex or on a visit.
+  const dinerCue = name => { if (mainMode === 'rest' && !visitScene) cue(name); };
   // Another page, tab or filter starts at the top of its list. Drawing the same page again (buying, upgrading,
   // ticking) leaves the list where it is. Without a page name the list always goes to the top.
   const pageShown = new WeakMap();
@@ -3090,7 +3092,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const type = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
     const lv = 1 + Math.floor(Math.random() * Math.max(1, Math.min(D.MERCHANT_LEVELS.length, state.exploreLv || 1)));
     dinerTrader = { uid: 'trader' + Date.now(), type, lv, left: D.DINER_TRADER.waitSec };
-    cue('coin');
+    dinerCue('coin');
     paintTraderCall();
   }
   function paintTraderCall() {
@@ -4964,7 +4966,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         let poisoned = false;
         if (front.isDark && front.darkStars >= 1) {
           const pay = base * front.darkStars;
-          state.gold += pay; book('in', pay); cue('coin');
+          state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
           pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
@@ -4980,7 +4982,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const tipProb = front.edibleStars >= 3 ? Math.min(0.15, (front.edibleStars - 2) * 0.05) : 0;
           if (tipProb > 0 && Math.random() < tipProb) mult = Number((1.1 + Math.random() * .4).toFixed(2));
           const pay = Math.round(base * mult);
-          state.gold += pay; book('in', pay); cue('coin');
+          state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, mult > 1 ? _t`🔥+${pay} 金币` : _t`+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
           if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);

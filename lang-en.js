@@ -1258,6 +1258,7 @@ window.RIFT_EN = {
   "按键触感": "Haptics",
   "已开启": "On",
   "已关闭": "Off",
+  "音量": "Volume",
   "餐厅音乐": "Diner Music",
   "摇摆爵士": "Swing Jazz",
   "小酒馆的热闹夜晚": "Busy tavern night",
