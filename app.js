@@ -956,8 +956,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<button type="button" class="drop-key${now === list[0] ? '' : ' set'}" ${attr} value="${esc(now[0])}" data-name="${esc(name)}" data-list="${esc(JSON.stringify(list))}" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(name)} · ${esc(now[1])}"><span>${esc(now[1])}</span></button>`;
     }
     function fill(el, list, value, name = el.dataset.name || '') {
-      const now = rowOf(list, value);
-      el.value = String(now[0]); el.dataset.name = name; el.dataset.list = JSON.stringify(list);
+      const now = rowOf(list, value), rows = JSON.stringify(list);
+      if (el.dataset.list === rows && el.dataset.now === String(now[0]) && el.dataset.name === name) return;      // the menu asks again on every tick
+      el.value = el.dataset.now = String(now[0]); el.dataset.name = name; el.dataset.list = rows;
       el.classList.toggle('set', now !== list[0]);
       el.setAttribute('aria-label', name + ' · ' + now[1]);
       el.innerHTML = `<span>${esc(now[1])}</span>`;
