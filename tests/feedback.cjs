@@ -12,7 +12,7 @@ function check(test, message) { if (!test) failures.push(message); }
 function run(music, effects) {
   const prefs = { music, effects, shake:false, vibration:true };
   const listeners = {}, pads = [], switches = [], events = [], rows = [];
-  let streams = 0, tones = 0;
+  let songs = 0, tones = 0;
   function element() {
     return {
       switch:false, textContent:'pad', style:{}, isConnected:true, dataset:{},
@@ -25,7 +25,7 @@ function run(music, effects) {
         if(this.className==='tap-pad')pads.push(this);
         else switches.push(this);
       },
-      querySelector(){return this.input={...element(),previousElementSibling:{}}},
+      querySelector(){return this.input={...element(),previousElementSibling:{}}}, querySelectorAll:()=>[],
       click(){events.push(this.name)}
     };
   }
@@ -42,19 +42,19 @@ function run(music, effects) {
     state='running'; currentTime=0;
     createGain(){return {gain:{setTargetAtTime:noop,setValueAtTime:noop,linearRampToValueAtTime:noop,exponentialRampToValueAtTime:noop},connect:noop}}
     createBuffer(_,len){return {getChannelData:()=>new Float32Array(len)}}
-    createBufferSource(){return {connect:noop,start(){streams++}}}
+    createBufferSource(){return {connect:noop,start(){}}}
     createOscillator(){return {connect:noop,start(){tones++},stop:noop,frequency:{}}}
     async resume(){this.state='running'}
     async suspend(){this.state='suspended'}
   }
   const window = {AudioContext};
-  vm.runInNewContext(src, {performance, setTimeout: noop, window,document,navigator:{userAgent:'iPhone',maxTouchPoints:5},
+  vm.runInNewContext(src, {performance, setTimeout: noop, fetch: () => { songs++; return new Promise(noop); }, window,document,navigator:{userAgent:'iPhone',maxTouchPoints:5},
     localStorage:{getItem:()=>JSON.stringify(prefs),setItem:noop},
     MutationObserver:class {observe(){}}
   });
   const audio = window.BistroAudio;
   audio.enter();
-  audio.settings({firstElementChild:{appendChild:r=>rows.push(r),querySelectorAll:()=>rows.slice(0,4).map(r=>r.input)}});
+  audio.settings({firstElementChild:{appendChild:r=>r.className === 'tune-list' || rows.push(r),querySelector:()=>null,querySelectorAll:()=>rows.slice(0,4).map(r=>r.input)}});
   assert.equal(rows[3].input.checked,true);
   audio.tapPad(element(),()=>events.push('scan'));
   audio.tapPad(element(),()=>events.push('capture'),true);
@@ -67,14 +67,14 @@ function run(music, effects) {
     input.onchange?.();
     audio.cue('tap');
   }
-  assert.equal(streams,Number(music));
+  assert.equal(songs,Number(music));
   assert.equal(tones,effects?events.length:0);
   audio.strike(1, false); audio.strike(5, true);
   assert.equal(tones,effects ? events.length + 2 : 0, 'combat sound follows effects independently of music');
   assert(!inList.parentElement, 'a key in a scrolling list has a touch switch');
   const id='music='+music+' effects='+effects;
   check(events.join() === 'button,.cand,scan,capture', id+' missing or duplicated action: '+events);
-  console.log(id,events.join(),{streams,tones});
+  console.log(id,events.join(),{songs,tones});
   rows[3].input.checked=false;
   rows[3].input.onchange();
   for(const wrapper of [...switches,...pads])wrapper.lastElementChild.onchange?.();
@@ -147,5 +147,34 @@ function rapid({ android = false, trusted = true, vibration = true } = {}) {
 { const x = rapid({ vibration:false }); x.a.tapPad(x.element(), noop, true, true); x.made.find(e => e.onpointerup).onpointerup({}); x.go(130); assert.equal(x.ticks(), 0, 'switched off is off'); }
 { const x = rapid({ android:true }); for (let i = 0; i < 8; i++) { x.a.impact(45); x.go(100); } assert.equal(x.pulses.length, 8);
   x.a.skillFx('crit'); x.go(50); x.a.touch(); assert.equal(x.pulses.length, 9, 'a press that does not count never cuts a skill short'); x.go(400); x.a.touch(); assert.equal(x.pulses.length, 10); x.a.impact(45); assert.equal(x.pulses.length, 11, 'a hit always pulses'); }
-assert.deepEqual(failures,[]);
-console.log('Feedback routing passed');
+// Music: one tune at a time, the player's choice in the diner, a fight from the top, the diner goes on where it stopped.
+async function tunes() {
+  const db = {}, live = new Set(), log = []; let now = 0, offline = false, clock = 0;
+  const param = () => ({ value: 0, setTargetAtTime: noop });
+  class AudioContext { state = 'running'; get currentTime() { return now; } createGain() { return { gain: param(), connect: noop }; }
+    createBufferSource() { const s = { connect: noop, start(_, at) { live.add(s); log.push([s.buffer, at]); }, stop() { live.delete(s); } }; return s; }
+    async decodeAudioData(data) { return data; } async resume() {} async suspend() {} }
+  const keys = []; const element = () => ({ style: {}, setAttribute: noop, classList: { toggle: noop, contains: () => false }, appendChild: noop, querySelector: () => ({ setAttribute: noop, toggleAttribute: noop, previousElementSibling: {} }), querySelectorAll(sel) { if (sel !== '[data-tune]') return []; return ['swing', 'heal'].map(tune => { const k = { dataset: { tune }, classList: { toggle: noop }, setAttribute: noop }; keys.push(k); return k; }); }, set innerHTML(v) {}, firstElementChild: null });
+  const boot = () => { const window = { AudioContext }; vm.runInNewContext(src, { window, performance, setTimeout: noop, Date: { now: () => clock }, MutationObserver: class { observe() {} }, navigator: { userAgent: '' },
+    document: { hidden: false, body: element(), createElement: element, addEventListener: noop, querySelectorAll: () => [], getElementById: element }, localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; } },
+    fetch: async url => { if (offline) throw new Error('offline'); return { ok: true, arrayBuffer: async () => url.match(/music\/(\w+)\.mp3/)[1] }; } }); return window.BistroAudio; };
+  const settle = () => new Promise(r => setImmediate(r)), last = () => log.at(-1);
+  const a = boot(); a.enter(); await settle(); assert.deepEqual(last(), ['swing', .5]);
+  now = 200; a.scene('boss'); await settle(); assert.deepEqual(last(), ['boss', .5]); assert.equal(live.size, 1, 'one tune at a time');
+  now = 260; a.scene('diner'); await settle(); assert.equal(last()[0], 'swing'); assert(Math.abs(last()[1] - (.5 + 200 - 157.44)) < 1e-6, 'goes on where it stopped');
+  now = 300; a.scene('boss'); await settle(); assert.deepEqual(last(), ['boss', .5], 'a fight starts at the top');
+  a.scene('explore'); a.scene('fight'); a.scene('explore'); await settle(); await settle(); assert.equal(last()[0], 'explore'); assert.equal(live.size, 1, 'quick changes leave one tune');
+  a.settings({ firstElementChild: { ...element(), querySelector: () => null } }); keys[1].onclick(); await settle(); assert.equal(last()[0], 'heal', 'a chosen tune plays at once'); a.endTry(); await settle(); assert.equal(last()[0], 'explore');
+  a.scene('diner'); await settle(); assert.equal(last()[0], 'heal'); assert.equal(live.size, 1);
+  const n = log.length; offline = true; a.scene('farm'); await settle(); assert.equal(live.size, 0); assert.equal(log.length, n); offline = false; clock = 20000; a.scene('explore'); await settle(); assert.equal(last()[0], 'explore', 'back online');
+  const b = boot(); b.enter(); await settle(); assert.equal(last()[0], 'heal', 'the choice is kept');
+  // Every file is there, and as long as the code says (112 kbit/s, half a second more on both sides).
+  const loops = Object.fromEntries([...src.match(/const LOOP = \{([^}]*)\}/)[1].matchAll(/(\w+): ([\d.]+)/g)].map(m => [m[1], +m[2]]));
+  assert.deepEqual(fs.readdirSync('music').filter(f => f.endsWith('.mp3')).sort(), Object.keys(loops).map(k => k + '.mp3').sort());
+  for (const [id, s] of Object.entries(loops)) assert(Math.abs(fs.statSync(`music/${id}.mp3`).size / 14000 - s - 1) < .2, id + ' has another length');
+  const sw = fs.readFileSync('sw.js', 'utf8'); assert(sw.includes('k !== MUSIC_CACHE') && !/'\.\/music\//.test(sw), 'music outlives a new version and is not fetched ahead');
+}
+tunes().then(() => {
+  assert.deepEqual(failures,[]);
+  console.log('Feedback routing passed');
+}).catch(e => { console.error(e); process.exit(1); });

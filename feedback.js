@@ -1,13 +1,18 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
-// Local synthesis keeps the score and effects available offline.
+// Effects are synthesized here. Music is recorded in music/*.mp3 (how it is made: tools/music); sw.js keeps every tune that was played for offline use.
 window.BistroAudio = (() => {
   const key = 'rift_feedback_v1';
-  const prefs = { music: true, effects: true, shake: true, vibration: true };
+  const prefs = { music: true, effects: true, shake: true, vibration: true, tune: 'swing' };
+  // The tunes the player can choose for the diner.
+  const TUNES = { swing: [_t('摇摆爵士'), _t('小酒馆的热闹夜晚')], heal: [_t('末日治愈'), _t('雨后的钢琴与提琴')], fresh: [_t('轻快清新'), _t('口哨与尤克里里')], lofi: [_t('慵懒低保真'), _t('旧收音机里的萨克斯')], latin: [_t('沙漠拉丁'), _t('木吉他与小号')] };
+  // Length of each loop in seconds. A file also holds half a second of the loop on either side, so the delay a decoder adds is never heard.
+  const LOOP = { swing: 157.44, heal: 129.92, fresh: 128, lofi: 135.68, latin: 114.56, explore: 114.56, fight: 93.44, boss: 139.52, farm: 129.28 }, PAD = .5;
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '{}');
     for (const k of Object.keys(prefs)) if (typeof saved[k] === 'boolean') prefs[k] = saved[k];
+    if (Object.hasOwn(TUNES, saved.tune)) prefs.tune = saved.tune;
   } catch {}
-  let ctx, fx, music, loop, entered = false;
+  let ctx, fx, music, entered = false;
   const hz = n => 440 * 2 ** ((n - 69) / 12);
   const cues = {
     tap: [74], scan: [52, 59, 64, 71], hit: [76, 83], miss: [45, 38],
@@ -15,74 +20,67 @@ window.BistroAudio = (() => {
     upgrade: [62, 66, 69, 74, 81], cook: [72, 76, 79, 83, 84]
   };
 
-  // Three movements, 48 bars at 96 BPM. Each pluck fades to zero before the loop seam.
-  function score() {
-    const rate = 22050, beat = 60 / 96;
-    const buffer = ctx.createBuffer(1, rate * 120, rate);
-    const samples = buffer.getChannelData(0);
-    function pluck(start, note, duration, level) {
-      const offset = Math.round(start * beat * rate);
-      const length = Math.floor(duration * beat * rate);
-      const step = 2 * Math.PI * hz(note) / rate;
-      for (let i = 0; i < length; i++) {
-        const phase = i * step;
-        const env = Math.min(1, i / 140) * (1 - i / length) ** 2;
-        samples[offset + i] += level * env * (Math.sin(phase) + 0.15 * Math.sin(phase * 2));
-      }
+  // One tune at a time. Leaving a scene remembers the place, so the diner goes on where it stopped; a fight always starts at the top.
+  let place = 'diner', trying = '', playing = '', voice = null, turn = 0, retryAt = 0;
+  const left = {};
+  const wanted = () => trying || (place === 'diner' ? prefs.tune : place);
+  function stopTune(seconds) {
+    turn++; playing = '';
+    if (!voice) return;
+    const { id, source, gain, from, since } = voice, now = ctx.currentTime;
+    if (id !== 'fight' && id !== 'boss') left[id] = (from + now - since) % LOOP[id];
+    gain.gain.setTargetAtTime(0, now, seconds / 4);
+    source.stop(now + seconds);
+    voice = null;
+  }
+  async function playTune() {
+    const id = wanted();
+    if (id === playing || Date.now() < retryAt) return;
+    stopTune(place === 'boss' || place === 'fight' ? .5 : 1.4);
+    playing = id;
+    const mine = turn;
+    try {
+      const file = await fetch('./music/' + id + '.mp3');
+      if (!file.ok) throw new Error('no music');
+      const data = await file.arrayBuffer();
+      if (mine !== turn) return;
+      const buffer = await ctx.decodeAudioData(data);
+      if (mine !== turn) return;
+      const source = ctx.createBufferSource(), gain = ctx.createGain(), from = left[id] || 0;
+      source.buffer = buffer;
+      source.loop = true; source.loopStart = PAD; source.loopEnd = PAD + LOOP[id];
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(1, ctx.currentTime, from ? .4 : .03);
+      source.connect(gain); gain.connect(music);
+      source.start(0, PAD + from);
+      voice = { id, source, gain, from, since: ctx.currentTime };
+    } catch {
+      if (mine === turn) { playing = ''; retryAt = Date.now() + 15000; }   // offline and never heard before: silence, and another try later
     }
-    const chords = [[41,57,60,64],[40,55,59,62],[38,53,57,60],[36,52,55,59],
-      [41,57,60,64],[45,55,60,64],[38,53,57,60],[43,53,59,62]];
-    const melody = [[72,76,79,76],[74,71,67,69],[72,69,65,69],[67,64,0,67],
-      [69,72,76,79],[81,76,72,0],[74,72,69,65],[67,71,74,0],
-      [76,79,81,79],[76,74,71,0],[69,72,74,76],[72,67,64,0],
-      [65,69,72,76],[79,76,72,69],[65,69,74,72],[71,67,0,0]];
-    melody.forEach((line, bar) => {
-      const [bass, ...chord] = chords[bar % 8], t = bar * 4;
-      pluck(t, bass, 1.8, .24);
-      pluck(t + 2, bass + 7, 1.35, .16);
-      chord.forEach((note, i) => {
-        pluck(t + .5 + i * .04, note, 1.4, .085);
-        pluck(t + 2.5 + i * .04, note, 1.2, .065);
-      });
-      line.forEach((note, i) => {
-        if (note) pluck(t + [0, 1, 1.5, 3][i], note, [.95,.48,1.4,.9][i], .14);
-      });
-    });
-    // Lantern waltz and midnight shuttle, with independent bass and lead lines.
-    for(let bar=0; bar<32; bar++){
-      const night=bar>=16, t=64+bar*4;
-      const root=(night?[45,40,41,36,38,45,41,40]:[38,43,36,41,35,40,45,45])[bar%8];
-      const third=[38,40,45,35].includes(root)?3:4;
-      const notes=[12,12+third,19,24,24+third,31];
-      pluck(t,root,night?2.9:1,.21);
-      pluck(t+2,root+7,1.3,.13);
-      const line=(night?[[4,3,1,2],[3,2,1,0],[2,4,5,3],[4,2,3,1]]:[[1,3,2,4,3,2],[2,3,5,4,3,1],[3,4,2,3,1,0],[2,1,3,2,4,3]])[bar%4];
-      line.forEach((n,i)=>{
-        const at=t+(night?[0,.75,2,3.25]:[0,.66,1,2,2.66,3])[i];
-        pluck(at,root+notes[n]+(night?12:0),Math.min(t+4-at,night?1.6:.62),night?.10:.145);
-        if(i%2) pluck(at,root+12+third,.6,.07);
-      });
-    }
-    return buffer;
+  }
+  function scene(name) {
+    if (name === place) return;
+    place = name; retryAt = 0;
+    sync();
+  }
+  // In the settings a tune plays as soon as it is chosen, wherever the player is, until the settings close.
+  function tryTune(id) {
+    if (id === trying) return;
+    trying = id; retryAt = 0;
+    if (id) unlock(); else sync();
   }
 
   function sync() {
     if (!ctx) return;
     fx.gain.value = prefs.effects ? .18 : 0;
-    const play = entered && prefs.music && !document.hidden;
-    if (play && !loop) {
-      const source = ctx.createBufferSource();
-      source.buffer = score();
-      source.loop = true;
-      source.connect(music);
-      source.start();
-      loop = source;
-    }
-    music.gain.setTargetAtTime(play ? .32 : 0, ctx.currentTime, .025);
+    const play = (entered || !!trying) && prefs.music && !document.hidden;
+    if (play) playTune();
+    else if (!document.hidden) stopTune(.2);
+    music.gain.setTargetAtTime(play ? .3 : 0, ctx.currentTime, .025);
     if (document.hidden || (!prefs.effects && !play)) ctx.suspend().catch(() => {});
   }
   function unlock() {
-    if (document.hidden || !(prefs.effects || (entered && prefs.music))) return;
+    if (document.hidden || !(prefs.effects || ((entered || trying) && prefs.music))) return;
     try {
       if (!ctx) {
         const Audio = window.AudioContext || window.webkitAudioContext;
@@ -307,6 +305,22 @@ window.BistroAudio = (() => {
   function nativeToggle(input) {
     if (iosTap) input.toggleAttribute('switch', prefs.vibration);
   }
+  function tuneList() {
+    const box = document.createElement('div');
+    box.className = 'tune-list';
+    box.setAttribute('role', 'radiogroup');
+    box.setAttribute('aria-label', _t('餐厅音乐'));
+    box.hidden = !prefs.music;
+    box.innerHTML = '<b>' + _t('餐厅音乐') + '</b>' + Object.entries(TUNES).map(([id, [name, about]]) => '<button class="tune-key" role="radio" data-tune="' + id + '"><strong>' + name + '</strong><small>' + about + '</small></button>').join('');
+    const keys = box.querySelectorAll('[data-tune]'), mark = () => keys.forEach(k => { const on = k.dataset.tune === prefs.tune; k.classList.toggle('on', on); k.setAttribute('aria-checked', String(on)); });
+    keys.forEach(k => { k.onclick = () => {
+      prefs.tune = k.dataset.tune; mark();
+      try { localStorage.setItem(key, JSON.stringify(prefs)); } catch {}
+      tryTune(prefs.tune);
+    }; });
+    mark();
+    return box;
+  }
   function settings(body) {
     body.innerHTML = '<div class="account-card"></div>';
     const card = body.firstElementChild;
@@ -324,6 +338,7 @@ window.BistroAudio = (() => {
         describe();
         try { localStorage.setItem(key, JSON.stringify(prefs)); } catch {}
         if (id === 'music' || id === 'effects') {
+          if (id === 'music') { const list = card.querySelector('.tune-list'); if (list) list.hidden = !input.checked; }
           if (input.checked) unlock();
           else sync();
           if (id === 'effects' && input.checked) cue('coin');
@@ -338,10 +353,11 @@ window.BistroAudio = (() => {
         if (id === 'shake' && !input.checked) { shaking?.cancel(); document.getElementById('app').classList.remove('shake', 'bump'); }
       };
       card.appendChild(row);
+      if (id === 'music') card.appendChild(tuneList());
     }
     const hint = document.createElement('div');
     hint.className = 'gm-hint';
-    hint.textContent = _t('进入餐厅后播放音乐。画面抖动遵循系统的减少动态效果设置。') + (iosTap ? _t('按键触感独立于音乐、音效和画面抖动。轻触力度由系统决定。') : navigator.vibrate ? '' : _t('当前浏览器不支持设备震动。'));
+    hint.textContent = _t('进入餐厅后播放音乐，探索、战斗和培育各有自己的曲子。画面抖动遵循系统的减少动态效果设置。') + (iosTap ? _t('按键触感独立于音乐、音效和画面抖动。轻触力度由系统决定。') : navigator.vibrate ? '' : _t('当前浏览器不支持设备震动。'));
     card.appendChild(hint);
   }
   document.addEventListener('pointerdown', unlock, true);
@@ -358,5 +374,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, enter() { entered = true; unlock(); } };
+  return { cue, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, scene, endTry: () => tryTune(''), enter() { entered = true; unlock(); } };
 })();

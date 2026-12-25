@@ -142,8 +142,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const { spriteId, isDark, custName, patienceSec } = g;
       s.queue.unshift({ uid, spriteId, isDark, custName, patienceSec, patienceMax: 100, patienceLeft: 100, held: true });
     }
-    // One second of waiting. True when patience has run out. We ourselves wait as long as it takes.
-    function tire(x, sec) { if (!x.me) x.patienceLeft = Math.max(0, x.patienceLeft - 100 / Math.max(1, sec)); return x.patienceLeft <= 0; }
+    // One second of waiting. True when a guest has had enough and goes. The player's own patience runs down too, but they always stay until they have eaten.
+    function tire(x, sec) { x.patienceLeft = Math.max(0, x.patienceLeft - 100 / Math.max(1, sec)); return !x.me && x.patienceLeft <= 0; }
     function order(x) {
       const dish = x.me ? x.orders.shift() : pickOne(menu), job = plan(dish.recipe);
       Object.assign(x, job, { phase: 'cooking', elapsed: 0, dish, methods: methodsOf(dish.recipe), dishName: dish.name, ticket: ++lastTicket, patienceLeft: 100, stove: null, cookWait: 0, cook: null, carrier: null, tasteResult: null,
@@ -229,7 +229,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // Our own order: we come in with our own look (look: the picture in people.png), get the next free table, and stay for everything we ordered.
       order(dish, look = 8) {
         const here = s.seats.find(x => x?.me) || s.guests.find(x => x.me);
-        if (here) here.orders.push(dish);
+        if (here) { here.orders.push(dish); here.spriteId = look; }
         else if (tables.length) admit({ ...newGuest(), uid: 'me' + nextUid++, me: true, held: true, spriteId: look, isDark: false, orders: [dish] });
       },
       info: () => ({ open: isOpen, inside: s.seats.filter(Boolean).length + s.guests.length + s.checkout.length, queue: s.queue.length, chefs: chefs.length, waiters: waiters.length }),

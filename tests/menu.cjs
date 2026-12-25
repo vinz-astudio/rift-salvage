@@ -430,8 +430,8 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
 // A long menu renders one price editor and keeps the selected row through a redraw.
 {
   const pane = get('restMenuPane'), list = { replaceChildren(f) { this.rows = f.children; } };
-  const query = { value: '', setAttribute: noop }, filter = { value: '', setAttribute: noop };
-  const parts = { input: query, select: filter, output: {}, '.dish-list': list };
+  const query = { value: '', setAttribute: noop }, filter = { value: '', dataset: {}, classList: { toggle: noop }, setAttribute: noop };
+  const parts = { input: query, '.drop-key': filter, output: {}, '.dish-list': list };
   const board = { querySelector: k => parts[k], dataset: {}, classList: { toggle: noop } };
   pane.parentElement = { querySelector: () => board };
   pane.querySelectorAll = () => [];

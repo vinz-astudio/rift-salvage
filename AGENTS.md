@@ -11,3 +11,4 @@
   3. `python tests/art-consistency.py`
 - **Canonical art spec & tooling**: See `docs/art/style-card.md` and `tools/harmonize-art.py`.
 - **Style and tools**: read the first section of `docs/art/style-card.md` before making any picture. Never draw art with code (SVG, canvas, PIL): use an image generation tool, and tell Vinz when none is available. Items look the same everywhere: `itemIco(def)`, not `def.ico`.
+- **Controls**: no `<select>`, no field, switch or slider in the look of the browser. Use `PICK` (app.js) for drop-downs and the shared classes in `styles.css` ("One look for the controls"). `node tests/controls.cjs` checks it.
