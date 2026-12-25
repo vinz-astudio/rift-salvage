@@ -397,6 +397,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
     return mine;
   }
+  // The player's own look, as set in the game. A guest in another diner and the player's card both use it.
+  const myLook = () => G.state.bossSprite ?? 8;
   let ordering = false;
   async function order(dish) {
     if (ordering) return;                                  // two quick taps must not pass the daily limit
@@ -427,7 +429,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     s.tastes[key] = (s.tastes[key] || 0) + 1;
     const learned = tryLearn(shop, dish);
     G.save(); G.hud(); G.cue(learned ? 'loot' : 'coin');
-    if (visiting === shop) life.order(dish);
+    if (visiting === shop) life.order(dish, myLook());
     reviewing = { dish, learned };
     renderView();
   }
@@ -642,7 +644,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- The player's card: face, frame, three medals and how far the game has come ----
   const amount = (m, n) => m.low ? _t`${Number(n).toFixed(1)} 秒` : Math.floor(n).toLocaleString('en-US');
-  const faceOf = (frame, size) => H.face(G.state.bossSprite, frame, size);
+  const faceOf = (frame, size) => H.face(myLook(), frame, size);
   function renderMe() {
     const st = G.state, book = G.codexBook(true), frames = H.look(st, book).filter(m => m.frame), h = H.of(st);
     const facts = [[_t('名声'), Math.floor(st.rep || 0).toLocaleString('en-US')], [_t('图鉴'), `${book.got} / ${book.total}`], [_t('餐厅扩建'), `${st.floor} / ${D.FLOORS.length - 1}`],
