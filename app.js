@@ -1030,7 +1030,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.rares.push(r.id);
     if (r.tab === 'recipe' && !state.urUnlocked.includes(r.id)) learnUR(D.UR_RECIPES.find(x => x.id === r.id));
     if (r.own && r.tab === 'furn') state.furnitureInv[r.id] = (state.furnitureInv[r.id] || 0) + 1;
-    if (r.own && r.tab === 'gear') { state.adv.gearInv[r.id] = (state.adv.gearInv[r.id] || 0) + 1; if (!state.adv.locked.includes(r.id)) state.adv.locked.push(r.id); }
+    if (r.own && r.tab === 'gear') { window.RIFT_ADVENTURE.gainGear(state.adv, r.id); if (!state.adv.locked.includes(r.id)) state.adv.locked.push(r.id); }
     saveState();
     const { name, desc } = rareText(r), page = Object.values(CODEX).flat().find(([tab]) => tab === r.tab)[1];
     const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');

@@ -2469,6 +2469,10 @@ span.rarity {
   position:absolute; left:2px; top:2px; z-index:2; pointer-events:none;
 }
 
+/* Gear not tapped yet. The tag takes the corner of the red dot: a piece shows one mark at a time. */
+:is(.gear-tile,.store-tile,.gear-face) > .new-tag { position:absolute; right:-3px; top:-6px; z-index:3; border:2px solid #201d25; line-height:1.35; pointer-events:none; }
+:is(.gear-tile,.store-tile):has(> .new-tag)::after { display:none; }
+.gear-face > .new-tag { top:auto; bottom:-6px; }      /* the picture in a row is small: the quality has the top */
 .store-tile.dim:has(.rarity) { opacity:1; }
 .store-tile.dim .kit { opacity:.65; }
 
