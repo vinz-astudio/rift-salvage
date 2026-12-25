@@ -229,11 +229,15 @@ window.BistroAudio = (() => {
     };
     if (onPress) {
       // The switch still receives its native tap. Only pointer-down scores.
-      input.onpointerdown = e => { if ((dual || e.isPrimary) && e.button === 0) activate(); };
+      let owed = 0, down = 0;
+      input.onpointerdown = e => {
+        if ((dual || e.isPrimary) && e.button === 0) activate();
+        // The last hit of a ring can take the key away while the finger is still down: no lift and no click will come.
+        down++; setTimeout(() => { if (down && !input.isConnected) { down = 0; tick(); } }, 120);
+      };
       // Every finger that lifts is owed one tap: by the switch's own click, or by the stand-in shortly after.
-      let owed = 0;
       input.onclick = () => { owed = Math.max(0, owed - 1); };
-      input.onpointerup = () => { owed++; setTimeout(() => { if (owed) { owed--; tick(); } }, 60); };
+      input.onpointerup = input.onpointercancel = () => { down = Math.max(0, down - 1); owed++; setTimeout(() => { if (owed) { owed--; tick(); } }, 100); };
     } else input.onchange = activate;
     button.replaceWith(wrap);
     wrap.append(button, input);

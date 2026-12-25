@@ -48,7 +48,7 @@ function run(music, effects) {
     async suspend(){this.state='suspended'}
   }
   const window = {AudioContext};
-  vm.runInNewContext(src, {window,document,navigator:{userAgent:'iPhone',maxTouchPoints:5},
+  vm.runInNewContext(src, {setTimeout: noop, window,document,navigator:{userAgent:'iPhone',maxTouchPoints:5},
     localStorage:{getItem:()=>JSON.stringify(prefs),setItem:noop},
     MutationObserver:class {observe(){}}
   });
@@ -136,11 +136,12 @@ function rapid({ android = false, trusted = true, vibration = true } = {}) {
   return { a: window.BistroAudio, made, pulses, go, ticks: () => ticks, element };
 }
 { const x = rapid(), pads = [0, 1].map(() => { x.a.tapPad(x.element(), noop, true, true); return x.made.filter(e => e.onpointerup).at(-1); }), press = (pad, click) => { pad.onpointerdown({ isPrimary:false, button:0 }); pad.onpointerup({}); if (click) pad.onclick({}); };
-  for (let i = 0; i < 10; i++) { press(pads[i % 2], true); x.go(90); } assert.equal(x.ticks(), 0, 'a clean tap keeps the one tap of the switch');
-  for (let i = 0; i < 10; i++) { press(pads[i % 2], false); x.go(90); } assert.equal(x.ticks(), 10, 'overlapping thumbs: one tap for every press');
-  press(pads[0], false); press(pads[1], false); x.go(90); assert.equal(x.ticks(), 12); }
-{ const x = rapid({ trusted:false }); x.a.tapPad(x.element(), noop, true, true); const pad = x.made.find(e => e.onpointerup), before = x.made.length; for (let i = 0; i < 5; i++) { pad.onpointerup({}); x.go(90); } assert.equal(x.ticks(), 0); assert.equal(x.made.length, before + 2, 'iOS 26.5: tried once, then left alone'); }
-{ const x = rapid({ vibration:false }); x.a.tapPad(x.element(), noop, true, true); x.made.find(e => e.onpointerup).onpointerup({}); x.go(90); assert.equal(x.ticks(), 0, 'switched off is off'); }
+  for (let i = 0; i < 10; i++) { press(pads[i % 2], true); x.go(130); } assert.equal(x.ticks(), 0, 'a clean tap keeps the one tap of the switch');
+  for (let i = 0; i < 10; i++) { press(pads[i % 2], false); x.go(130); } assert.equal(x.ticks(), 10, 'overlapping thumbs: one tap for every press');
+  press(pads[0], false); press(pads[1], false); x.go(130); assert.equal(x.ticks(), 12);
+  pads[0].onpointerdown({ isPrimary:true, button:0 }); pads[0].isConnected = false; x.go(130); assert.equal(x.ticks(), 13, 'the key left with the last hit: still felt, once'); x.go(400); assert.equal(x.ticks(), 13); }
+{ const x = rapid({ trusted:false }); x.a.tapPad(x.element(), noop, true, true); const pad = x.made.find(e => e.onpointerup), before = x.made.length; for (let i = 0; i < 5; i++) { pad.onpointerup({}); x.go(130); } assert.equal(x.ticks(), 0); assert.equal(x.made.length, before + 2, 'iOS 26.5: tried once, then left alone'); }
+{ const x = rapid({ vibration:false }); x.a.tapPad(x.element(), noop, true, true); x.made.find(e => e.onpointerup).onpointerup({}); x.go(130); assert.equal(x.ticks(), 0, 'switched off is off'); }
 { const x = rapid({ android:true }); for (let i = 0; i < 8; i++) { x.a.impact(45); x.go(100); } assert.equal(x.pulses.length, 8);
   x.a.skillFx('crit'); x.go(50); x.a.touch(); assert.equal(x.pulses.length, 9, 'a press that does not count never cuts a skill short'); x.go(400); x.a.touch(); assert.equal(x.pulses.length, 10); x.a.impact(45); assert.equal(x.pulses.length, 11, 'a hit always pulses'); }
 assert.deepEqual(failures,[]);

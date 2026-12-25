@@ -21,6 +21,10 @@ try {
     return { scroll: box.scrollTop, y0, y1: box.querySelector("[data-row='" + id + "']").getBoundingClientRect().top }; })()`);
   assert(lesson.scroll > 0 && Math.abs(lesson.y1 - lesson.y0) < 2, 'tutorial tasks: ' + JSON.stringify(lesson));
   await p.shot('claim-lesson');
+  // Claimed from the bar while the page is closed: it opens at the top, with the news line in sight.
+  const fromBar = await p.js(`(async () => { const L = RIFT_LESSONS, box = document.getElementById('guideBody'), t = L._test.TOPICS[0].levels.flat().filter(t => !__RIFT_TEST__.getState().lessons.got.includes(t.id))[1];
+    document.getElementById('guideModal').classList.remove('open'); ${wait}; L.claim(t); ${wait}; return { top: box.scrollTop, got: __RIFT_TEST__.getState().lessons.got.includes(t.id) }; })()`);
+  assert.deepEqual(fromBar, { top: 0, got: true }, 'from the bar the page opens at the top');
   assert.deepEqual(p.logs, []);
   console.log('Claim keeps the place passed', JSON.stringify({ daily, lesson }));
 } finally { p.close(); }

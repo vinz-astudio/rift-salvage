@@ -249,7 +249,7 @@
     if (full(list)) Q.give(levelGift(t.topic, t.lv));
     G.cue('coin'); G.touch(); G.save(); G.hud();
     // The page is drawn again, but the row that was claimed stays where it was on screen: no jump back to the top.
-    const box = $('guideBody'), row = () => box.querySelector(`[data-row="${t.id}"]`), was = row()?.getBoundingClientRect().top;
+    const box = $('guideBody'), row = () => box.querySelector(`[data-row="${t.id}"]`), was = $('guideModal').classList.contains('open') ? row()?.getBoundingClientRect().top : undefined;   // claimed from the bar: the closed page has no place to keep
     const news = full(list) ? _t`「${LEVELS[t.lv].name}」全部完成，奖励都收下了` : _t`收下 ${t.gold} 金币`;
     openTopic(t.topic.id, news);
     if (was !== undefined && row()) { box.scrollTop += row().getBoundingClientRect().top - was; G.toast('✓ ' + news); }   // the line on top is out of sight
