@@ -310,6 +310,15 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert(lk.includes('data-salvage="eq_b"') && /data-salvage="eq_a" disabled/.test(lk) && lk.includes('gear-lock on'), 'salvage in the list, but not for a locked piece');
   assert(T.salvageGear(T.spareGear())); assert.deepEqual(J(a.equipBag.map(x => x.uid)), ['eq_a']); assert.deepEqual(J(a.gearInv), { pot_vest: 2 }); assert.equal(a.equip.handR, 'iron_shovel');
   T.toggleLock('eq_a'); assert(!T.isLocked('eq_a')); a.equipBag = []; a.gearInv = {}; a.locked = [];
+  // The 新 tag: on what was just made, on both pages, until the piece is tapped, worn or gone; never on what an old save holds.
+  { const N = y.g.window?.RIFT_ADVENTURE || A, gearPage = () => { T.gearPick = 'handR'; y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); T.gearPick = 'head'; return y.get('tabTrip').innerHTML; }, tags = h => h.split('new-tag').length - 1;
+    a.gearInv = { iron_shovel: 1 }; assert.equal(tags(openStore('')), 0); assert.equal(tags(gearPage()), 0);
+    N.gainGear(a, 'iron_shovel'); assert.deepEqual(J(a.newGear), ['iron_shovel']); assert.equal(tags(openStore('')), 1); assert.equal(tags(gearPage()), 2, 'the place and the row, though the same kind is worn');
+    assert.deepEqual(J(N.normalize(J(a)).newGear), ['iron_shovel'], 'kept in the save'); assert.deepEqual(J(N.normalize({ ...J(a), newGear: ['gone', 5, 'iron_shovel', 'iron_shovel'] }).newGear), ['iron_shovel']);
+    const before = J(a); delete before.newGear; assert.deepEqual(J(N.normalize(before).newGear), [], 'an old save has nothing new');
+    assert(T.seeGear('iron_shovel') && !T.seeGear('iron_shovel')); assert.equal(tags(openStore('')) + tags(gearPage()), 0);
+    N.gainGear(a, 'pot_vest'); T.equipItem('pot_vest'); assert(!T.isNew('pot_vest')); T.unequipSlot('body'); assert(!T.isNew('pot_vest'), 'taken off is not new');
+    N.gainGear(a, 'scrap_helm'); T.salvageGear([['scrap_helm', 1]]); assert.deepEqual(J(a.newGear), []); a.gearInv = {}; }
   sy.vault = { rust_plate: 2 };
   y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && !html.includes('data-buy') && html.includes('data-place="pet"') && !html.includes('data-craft'));
   html = openStore('new:iron_shovel'); assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
@@ -588,7 +597,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
     const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = n - (vault[id] || 0); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
     assert(got.all >= Math.round(boss.count * .55) && got.own >= Math.min(boss.own, got.all), JSON.stringify(got));
-    for (const eq of a.equipBag) assert(boss.gear.includes(eq.tier));
+    for (const eq of a.equipBag) assert(boss.gear.includes(eq.tier) && a.newGear.includes(eq.uid), 'a drop is marked new');
     for (const id of Object.keys(s.vault)) if (s.vault[id] > (vault[id] || 0)) assert(boss.loot[y.g.D.ITEMS[id].tier] > 0, id);
     y.get('advKey0').onclick();
   }

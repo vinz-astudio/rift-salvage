@@ -471,7 +471,7 @@
     S().gold += r.gold;
     if (r.items) G.gift(r.items);
     if (r.energy) G.giveEnergy(r.energy);
-    for (const id of r.gear || []) S().adv.gearInv[id] = (S().adv.gearInv[id] || 0) + 1;
+    for (const id of r.gear || []) window.RIFT_ADVENTURE.gainGear(S().adv, id);
   }
   function claim() {
     const s = step(), g = S().guide;

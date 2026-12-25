@@ -32,6 +32,6 @@ for (const r of D.RARES) { let n = 0; const others = D.RARES.filter(x => x !== r
 state.rares = []; state.dishes = []; state.urUnlocked = []; state.furnitureInv = {}; state.adv.gearInv = {}; state.adv.locked = []; state.had = {};
 vm.runInContext('Math.random = () => 0', c);
 for (const r of D.RARES) assert(g.rollRare(r.on)); assert.equal(new Set(state.rares).size, D.RARES.length); for (const r of D.RARES) assert.equal(g.rollRare(r.on), null);
-assert(['ur_cake', 'ur_rice'].every(id => state.urUnlocked.includes(id) && state.dishes.some(d => d.id === id))); assert(state.furnitureInv.f_sakura === 1 && state.furnitureInv.f_starglobe === 1); assert(state.adv.gearInv.star_pan === 1 && state.adv.locked.includes('star_pan'));
+assert(['ur_cake', 'ur_rice'].every(id => state.urUnlocked.includes(id) && state.dishes.some(d => d.id === id))); assert(state.furnitureInv.f_sakura === 1 && state.furnitureInv.f_starglobe === 1); assert(state.adv.gearInv.star_pan === 1 && state.adv.locked.includes('star_pan') && state.adv.newGear.includes('star_pan'));
 for (const [tab] of pages) for (const e of rows(tab)) if (rare.has(e.id)) assert(e.known && e.have === 1 && e.about().every(x => typeof x === 'string' && !x.includes('undefined')), e.id);
 console.log('Rares passed: ' + D.RARES.length + ' on 11 pages');

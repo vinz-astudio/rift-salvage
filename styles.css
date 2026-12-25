@@ -1652,7 +1652,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .store-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:9px; }
 .store-tile { position:relative; display:grid; place-items:center; min-width:0; aspect-ratio:1; padding:0; border:3px solid var(--gc); border-radius:14px; background:#fff3d8; color:#4a2620; font:inherit; font-size:min(48px,calc(12 * var(--vw))); cursor:pointer; } .store-tile em { border-color:#201d25; } .store-tile.dim { background:#8f8379; } .store-tile.dim .kit { opacity:.75; } .store-tile.pick { outline:3px solid #fff; outline-offset:1px; }
 .sweep-row { display:flex; align-items:center; gap:10px; margin:4px 0 10px; padding:8px 10px; border:2px dashed #a8566a; border-radius:14px; font-size:13px; line-height:1.4; } .sweep-row span { flex:1; } .sweep-row .pill-btn { flex:none; min-height:44px; }
-.foot-lines { display:grid; gap:4px; } .foot-lines small { font-size:12px; line-height:1.4; color:#cdb79f; } .foot-lines .stat-chips { margin:0; } .foot-mats { display:flex; flex-wrap:wrap; gap:4px 6px; font-size:13px; font-weight:700; } .foot-mats > span { padding:2px 8px; border-radius:99px; background:#1f171b; } .foot-mats .short { color:#ff9da8; }
+.foot-lines { display:grid; align-content:start; gap:4px; } .foot-lines small { font-size:12px; line-height:1.4; color:#cdb79f; } .foot-lines .stat-chips { margin:0; } .foot-mats { display:flex; flex-wrap:wrap; gap:4px 6px; font-size:13px; font-weight:700; } .foot-mats > span { padding:2px 8px; border-radius:99px; background:#1f171b; } .foot-mats .short { color:#ff9da8; }
 .foot-keys { display:flex; gap:8px; } .foot-keys .gold-key { flex:2; min-height:46px; } .foot-keys .pill-btn { flex:1; min-height:46px; }
 /* Stats page. */
 .war-hero { display:grid; grid-template-columns:112px minmax(0,1fr); align-items:center; gap:4px; margin-top:10px; padding:10px 12px 12px 4px; border:3px solid #4a2c22; border-radius:18px; background:radial-gradient(circle at 60px 50%,#ffce64 0 52px,#d9823f 53px 84px,transparent 85px),linear-gradient(140deg,#3a5f5c,#24383c); } .war-hero .war-figure { width:136px; height:136px; margin-left:-12px; } .war-hero > div { position:relative; min-width:0; }
@@ -2469,6 +2469,11 @@ span.rarity {
   position:absolute; left:2px; top:2px; z-index:2; pointer-events:none;
 }
 
+/* Gear not tapped yet. The tag takes the corner of the red dot: a piece shows one mark at a time. */
+:is(.gear-tile,.store-tile,.gear-face) > .new-tag { position:absolute; right:-3px; top:-6px; z-index:3; border:2px solid #201d25; line-height:1.35; pointer-events:none; }
+:is(.gear-tile,.store-tile):has(> .new-tag)::after { display:none; }
+@media (max-width:360px) { html[lang="en"] :is(.gear-tile,.store-tile) > .new-tag { padding:0 3px; font-size:9.5px; right:-5px; top:-8px; } }
+.gear-face > .new-tag { top:auto; bottom:-6px; }      /* the picture in a row is small: the quality has the top */
 .store-tile.dim:has(.rarity) { opacity:1; }
 .store-tile.dim .kit { opacity:.65; }
 
@@ -2591,14 +2596,15 @@ span.rarity {
 .books-bar { display:flex; height:12px; margin:6px 0 5px; border-radius:7px; overflow:hidden; background:#d9b98a; box-shadow:inset 0 0 0 1.5px #5e3929; }
 .books-bar i { display:block; height:100%; min-width:0; } .books-bar .left { background:#4fae83; }
 .books-keys { display:flex; white-space:nowrap; justify-content:space-between; gap:0 8px; font-size:13px; } .books-keys span::before { content:""; display:inline-block; width:9px; height:9px; margin-right:4px; border-radius:3px; background:var(--c); }
-.books-bar .food, .books-keys .food { --c:#e08a3c; } .books-bar .pay, .books-keys .pay { --c:#8a5a86; } .books-bar .fine, .books-keys .fine { --c:#cf4a3d; } .books-bar :is(.food,.pay,.fine) { background:var(--c); }
+.books-bar .food, .books-keys .food { --c:#e08a3c; } .books-bar .pay, .books-keys .pay { --c:#8a5a86; } .books-bar .fine, .books-keys .fine { --c:#cf4a3d; } .books-bar .wait, .books-keys .wait { --c:#e08a3c; } .books-bar .none, .books-keys .none { --c:#4f7fa3; } .books-bar .poor, .books-keys .poor { --c:#8a5a86; } .books-bar .ill, .books-keys .ill { --c:#cf4a3d; } .books-bar i:not(.left) { background:var(--c); }
+.diner-books.fame { border-top:2px solid #5e3929; } .fame .books-keys span:last-child { text-align:right; } .fame .books-keys b { display:block; font-size:14px; line-height:1.2; }
 .books-day { position:relative; display:flex; justify-content:space-between; gap:8px; padding:7px 12px; border-top:2px dashed #b9874e; font-size:13px; white-space:nowrap; }
 .books-day::before, .books-day::after { content:""; position:absolute; top:-9px; left:-10px; width:16px; height:16px; border-radius:50%; background:#211d25; } .books-day::after { left:auto; right:-10px; }
 .diner-facts { display:grid; grid-template-columns:repeat(5,auto); justify-content:space-between; gap:4px; padding:7px 12px; background:#39282a; color:#fff2d9; text-align:center; }
 .diner-facts small { display:block; font-size:12px; color:#d9bfa6; white-space:nowrap; } .diner-facts b { font-size:15px; color:#ffdb8a; }
 .diner-card .diner-tip { display:flex; align-items:center; justify-content:center; min-height:32px; padding:4px 12px; background:#2b1f23; color:#d9bfa6; font-size:12.5px; line-height:1.3; text-align:center; }
 .diner-card .diner-tip.warn { background:#5a2b22; color:#ffd9a0; font-weight:800; }
-@media (max-width:360px) { .diner-facts { padding-inline:8px; } .diner-facts small { font-size:11px; } .diner-face { background-size:auto,190px auto; background-position:0 0,right -56px; } .books-keys { font-size:11.5px; gap:0 4px; } .books-keys span::before { width:7px; height:7px; margin-right:3px; } .books-sums b { font-size:15px; } .books-sums > div:last-child b { font-size:17px; } .diner-card .diner-tip { min-height:40px; } }
+@media (max-width:360px) { .diner-facts { padding-inline:8px; } .books-day { font-size:12px; gap:6px; } .diner-facts small { font-size:11px; } .diner-face { background-size:auto,190px auto; background-position:0 0,right -56px; } .books-keys { font-size:11.5px; gap:0 4px; } .books-keys span::before { width:7px; height:7px; margin-right:3px; } .books-sums b { font-size:15px; } .books-sums > div:last-child b { font-size:17px; } .diner-card .diner-tip { min-height:40px; } }
 #dinerInfo + .card-list .rec-ico { background:#241d25; border:1px solid #78584a; border-radius:10px; width:40px; line-height:40px; }
 #dinerInfo + .card-list .card-row:first-child { border-color:#b6814a; background:linear-gradient(115deg,#503728,#352931); }
 #dinerInfo + .card-list .craft-btn { padding-inline:9px; min-height:42px; border-radius:9px; }

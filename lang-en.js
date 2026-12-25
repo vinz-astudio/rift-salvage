@@ -3996,5 +3996,14 @@ window.RIFT_EN = {
   "门外可排": "Queue",
   "客人期待 {0} 星，做得更好才涨名声": "Guests expect {0} stars. Beat that to gain Rep",
   "新店的客人不挑剔，招待好就涨名声": "Guests go easy on a new diner. Serve well to gain Rep",
-  "「餐厅升级」最上面是账本：最近 1 小时和今天的收入、开销。扩建、添置和招人只算一次，另外列出。": "The books on top of Upgrades show income and costs, for the last hour and for today. Building, buying gear and hiring are one-time costs, listed apart."
+  "「餐厅升级」最上面是账本：最近 1 小时和今天的收入、开销，还有名声的增减和原因。扩建、添置和招人只算一次，另外列出。": "The books on top of Upgrades show income, costs, and fame won and lost with the reasons, for the last hour and for today. Building, buying gear and hiring are one-time costs, listed apart.",
+  "增加": "Gained",
+  "减少": "Lost",
+  "净增": "Net gain",
+  "净减": "Net loss",
+  "今天净增": "Net today",
+  "今天净减": "Net today",
+  "等太久": "Slow",
+  "没菜吃": "No dish",
+  "菜不够好": "Bland",
 };
