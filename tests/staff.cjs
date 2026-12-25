@@ -162,3 +162,17 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
   }
   console.log('Staff names passed');
 }
+
+{ // Pay rises steeply with skill. People hired before v13.60 get the new pay once, with what their trait asked for.
+  const { staffWage, WAGE, AWAY } = g.D, pay = Array.from({ length: 10 }, (_, i) => staffWage('chef', i + 1));
+  assert(pay[0] < 60 && pay[8] > 2500 && pay.every((n, i) => !i || n > pay[i - 1] * 1.5), pay.join());
+  const at = (id, role, skill, wage) => ({ ...worker(id, role, skill), id, wage, staminaMax: 60, greetBonus: role === 'waiter' ? .5 : 0 });
+  const old = { boxes: [], staff: [at('mkt_chef_1_0', 'chef', 9, 159), at('mkt_chef_1_1', 'chef', 9, 231), at('chef_rift', 'chef', 9, 360), at('mkt_waiter_1_0', 'waiter', 1, 48)],
+    staffMarket: { hourIdx: 1, list: [{ ...at('mkt_chef_1_9', 'chef', 5, 103), hireFee: 330 }] } };
+  const s = g.load(JSON.stringify(old)), [plain, star, first, waiter] = s.staff.map(e => e.wage);
+  assert(Math.abs(plain - pay[8]) < pay[8] * .02 && star > plain * 1.4 && first === pay[8] && waiter < 60, [plain, star, first, waiter].join());
+  assert.equal(s.staffMarket.list[0].hireFee, Math.round(s.staffMarket.list[0].wage * WAGE.fee)); assert(s.events.some(e => e.includes('日薪')));
+  same(g.load(JSON.stringify(s)).staff.map(e => e.wage), s.staff.map(e => e.wage), 'only once');
+  assert.equal(g.load(null).wageV, 1, 'a new game has the new pay from the start'); assert(AWAY.rate < 1);
+  console.log('Pay passed');
+}

@@ -45,6 +45,7 @@ const PRECACHE_URLS = [
   './art/trophies-left.webp',
   './art/asym-left.webp',
   './art/travelers.webp',
+  './art/doors.webp',
   './art/furn-icons.png',
   './art/cover.jpg',
   './art/icons.png',

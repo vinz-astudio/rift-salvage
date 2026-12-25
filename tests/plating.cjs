@@ -22,4 +22,13 @@ for (let seed = 0; seed < 9; seed++) for (let n = 1; n <= 5; n++) for (const ves
   if (units.length > 1 && n > 1) assert(!units.some(u => u.includes('a') && u.includes('b')), 'two mains in one small vessel');
 }
 assert.equal(deal('tin_red', [F('a')]).length, 1); assert.equal(deal('tin_red', [F('a', 5)]).length, 2); assert.equal(deal('tin_red', five).length, 3); assert.equal(deal('pot', five).length, 1);
+// Two or three vessels stand close together: in the diner (82 across) every foot stays on the table top, 100 x 50.
+{
+  const src = fs.readFileSync('plating.js', 'utf8'), STAND = vm.runInNewContext(src.match(/const STAND = (.*?);/)[1]), S = 82;
+  const wide = vm.runInNewContext(src.match(/\[[.\d]+, [.\d]+\](?=\[units\.length - 2\])/)[0]);
+  STAND.slice(1).forEach((spots, n) => { for (const [x, y] of spots) for (const end of [-.33, .33]) {
+    const dx = (x - .5 + end * wide[n]) * S, dy = (y - .93) * S + 6 - .06 * S;   // iso-scene.js draws the canvas with .93 of its height 6 below the middle of the top
+    assert(Math.abs(dx) / 50 + Math.abs(dy) / 25 <= 1, `${n + 2} vessels: a foot past the edge (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
+  } });
+}
 console.log('Plating passed: ' + Object.keys(G.vessel).length + ' vessels, ' + D.UR_RECIPES.length + ' signature dishes');

@@ -453,6 +453,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       fr.inv.o_menu = (fr.inv.o_menu || 0) + 1;
       delete fr.menu;
     }
+    if (!Array.isArray(save.staff)) save.staff = [];
+    matchStaffNames(save);
+    raiseWages(save);
     // The market's own auto-buy switch became a tick on every dish of the menu, on by default.
     if (save.market?.autoBuy) {
       const { enabled, recipeIds } = save.market.autoBuy, picked = (Array.isArray(recipeIds) ? recipeIds : []).map(String);
@@ -472,8 +475,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (m) m.price = save.priceV !== 3 && m.price === D.oldSuggestedPrice(d) ? D.getDishMaxPrice(d) : Math.min(m.price, D.getDishMaxPrice(d));
     }
     save.priceV = 3;   // v13.59 wrote 2 without moving the prices
-    if (!Array.isArray(save.staff)) save.staff = [];
-    matchStaffNames(save);
     if (!Array.isArray(save.dirtyTables)) save.dirtyTables = [];
     if (!Array.isArray(save.queue)) save.queue = [];
     if (!Array.isArray(save.guests)) save.guests = [];
@@ -829,8 +830,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let raw = text;
     try {
       raw ??= localStorage.getItem(SAVE_KEY);
-      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot(), priceV: 3, staffNamesV: 1 });
-      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV and staffNamesV are not in the defaults: an old save still says what it had
+      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot(), priceV: 3, staffNamesV: 1, wageV: 1 });
+      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV and wageV are not in the defaults: an old save still says what it had
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 4, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
@@ -4391,16 +4392,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const hasFullStaff = () => getOnDutyStaff('chef').length > 0 && getOnDutyStaff('waiter').length > 0;
 
+  // During long hours away the diner earns at a slower pace, and the pay follows.
   function settleEmployeeWage(emp) {
-    if (state.gold >= emp.wage) {
-      state.gold -= emp.wage;
+    const wage = awayLong ? Math.ceil(emp.wage * D.AWAY.rate) : emp.wage;
+    if (state.gold >= wage) {
+      state.gold -= wage;
       emp.unpaidDebt = false;
-      pushEvent(_t`🧾 已为「${emp.name}」结算日薪 ${emp.wage} 金币`);
+      pushEvent(_t`🧾 已为「${emp.name}」结算日薪 ${wage} 金币`);
     } else {
       emp.loyalty = Math.max(0, emp.loyalty - 30);
       emp.unpaidDebt = true;
       if (away) awayStaff.owed.add(emp.name);
-      pushEvent(_t`⚠️ 拖欠「${emp.name}」日薪 ${emp.wage} 金币！忠诚 -30（余 ${emp.loyalty}）`);
+      pushEvent(_t`⚠️ 拖欠「${emp.name}」日薪 ${wage} 金币！忠诚 -30（余 ${emp.loyalty}）`);
     }
   }
 
@@ -5021,6 +5024,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     used.add(name);
     return name;
   }
+  // Before v13.60 pay hardly rose with skill. Whoever is hired or on the market gets the new pay once; what their trait asked for stays.
+  function raiseWages(save) {
+    if (save.wageV) return;
+    save.wageV = 1;
+    for (const e of [...save.staff, ...save.staffMarket.list]) {
+      if (!D.WAGE[e?.role] || !(e.wage > 0 && e.skill > 0)) continue;
+      const st = e.staminaMax || 70, old = e.role === 'chef' ? 18 + e.skill * 14 + st * .25 : 15 + e.skill * 11 + (e.greetBonus || 0) * 20 + st * .2;
+      e.wage = D.staffWage(e.role, e.skill, String(e.id).startsWith('mkt_') ? Math.max(.7, Math.min(1.5, e.wage / old || 1)) : 1);
+      if ('hireFee' in e) e.hireFee = Math.round(e.wage * D.WAGE.fee);
+    }
+    if (save.staff.some(e => e?.wage > 0) && Array.isArray(save.events)) save.events.unshift(_t('🧾 员工日薪已按厨艺和等级调整，可在「人员管理」查看'));
+  }
   // Names and pictures were drawn apart before v13.60. The picture stays; a name that belongs to another one is changed, once.
   function matchStaffNames(save) {
     if (save.staffNamesV) return;
@@ -5044,14 +5059,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const staminaMax = Math.max(45, Math.min(95, 55 + Math.floor(Math.random() * 25) + (trait.staminaDelta || 0)));
     if (role === 'chef') {
       const skill = Math.max(1, Math.min(D.UPGRADES.chef.max, 1 + repBonus + Math.floor(Math.random() * 3) + (trait.skillDelta || 0)));
-      const wage = Math.max(15, Math.round((18 + skill * 14 + staminaMax * 0.25) * (trait.wageMul || 1)));
-      const hireFee = Math.round(wage * 3.2);
+      const wage = D.staffWage(role, skill, trait.wageMul);
+      const hireFee = Math.round(wage * D.WAGE.fee);
       return { id: `mkt_chef_${Date.now()}_${idx}`, role, name, ico: '👨‍🍳', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 体力上限 ${staminaMax}`, skill, staminaMax, wage, hireFee, hired: false };
     }
     const skill = Math.max(1, Math.min(5, 1 + Math.floor(repBonus / 2) + Math.floor(Math.random() * 3)));
     const greetBonus = Math.max(0.2, Math.min(0.9, Number((0.3 + skill * 0.1 + (trait.greetDelta || 0)).toFixed(2))));
-    const wage = Math.max(12, Math.round((15 + skill * 11 + greetBonus * 20 + staminaMax * 0.2) * (trait.wageMul || 1)));
-    const hireFee = Math.round(wage * 3.0);
+    const wage = D.staffWage(role, skill, trait.wageMul);
+    const hireFee = Math.round(wage * D.WAGE.fee);
     return { id: `mkt_waiter_${Date.now()}_${idx}`, role, name, ico: '🏃', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 招待 +${Math.round(greetBonus * 100)}% · 体力 ${staminaMax}`, skill, greetBonus, staminaMax, wage, hireFee, hired: false };
   }
 
@@ -6323,7 +6338,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const f = state.front;
       const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices">${D.FRONT_STYLES.map(s => {
         const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
-        return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></button>`;
+        return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}><i class="door-pic" style="--n:${s.style}"></i>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></button>`;
       }).join('')}</div>`;
       const colorChoices = _t`<div class="sub-head">门面涂装</div><div class="wall-choices">${D.FRONT_COLORS.map(c =>
         `<button class="${f.color === c.color ? 'on' : ''}" data-fcolor="${c.color}"><i class="wall-swatch" style="background:${c.color}"></i>${c.name}<small>${f.color === c.color ? _t('使用中') : _t('免费')}</small></button>`

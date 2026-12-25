@@ -143,7 +143,8 @@
   const SIZE = { tin: [.62, 1.5], tin_red: [.6, 1.5], coconut: [.64, 1.5], tube: [.64, 1.5], halfbottle: [.66, 1.5], jar_glass: [.64, 2], spoon: [.7, 1.5], brick: [.68, 2],
     bowl_empty: [.8, 3], bowl_silver: [.8, 3], bowl_brass: [.8, 4], plate_crystal: [.8, 3], shoe: [.8, 3], mask: [.84, 3], lunchbox: [.86, 4], boot: [.9, 4], shard_white: [.84, 3], kettle: [.9, 4] };
   // Where one, two or three of a small vessel stand, back to front: [middle, foot] as shares of the canvas.
-  const STAND = [[[.5, .9]], [[.29, .82], [.7, .92]], [[.5, .64], [.26, .93], [.74, .93]]];
+  // Close together, the ones behind partly hidden: the group has to stand on one table, no foot past its edge.
+  const STAND = [[[.5, .9]], [[.36, .84], [.62, .92]], [[.5, .77], [.34, .86], [.65, .92]]];
   // Small vessels holding a lot stand there two or three times. The mains are dealt first, one to each, then the rest to whichever
   // has least; the food there is most of is repeated where one would stay empty. Broth, sauce and seasoning go into all.
   function share(d) {
@@ -159,7 +160,7 @@
   // Draws into a square canvas of S css pixels. Returns the places, for the test.
   function paint(cv, d, S) {
     const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = cv.height = Math.round(S * dpr);
-    const { size, units } = share(d), [, , vw, vh] = G.vessel[d.vessel].at, k = Math.min(S * .9 / vw, S * .68 / vh) * size * (units.length > 1 ? Math.min(1, [.54, .48][units.length - 2] / (Math.min(.9, .68 * vw / vh) * size)) : 1);
+    const { size, units } = share(d), [, , vw, vh] = G.vessel[d.vessel].at, k = Math.min(S * .9 / vw, S * .68 / vh) * size * (units.length > 1 ? Math.min(1, [.47, .43][units.length - 2] / (Math.min(.9, .68 * vw / vh) * size)) : 1);
     return units.map((foods, i) => {
       const [x, y] = STAND[units.length - 1][i], at = { k, x: x * S - vw * k / 2, y: (y + (units.length > 1 ? 0 : .03 * size)) * S - vh * k };
       return d.only === undefined || d.only === i ? { ...at, ...paintOne(cv, { ...d, foods: d.empty ? [] : foods, seed: d.seed + i * 6 }, S, dpr, at) } : at;

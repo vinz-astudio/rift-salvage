@@ -74,7 +74,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function doorHitAt(x, y, front) {
     const dp = px(...doorGeom(COLS, ROWS, front).mid);
-    return (Math.abs(x - dp.x) < 56 && y > dp.y - 165 && y < dp.y + 24) ? ['D'] : null;
+    return (Math.abs(x - dp.x) < 56 && y > dp.y - 200 && y < dp.y + 24) ? ['D'] : null;
   }
   function projectToDoorTrack(x, y, front) {
     const u = (x - TX) / A, v = (y - TY) / B;
@@ -146,12 +146,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ART = Object.fromEntries(global.RIFT_DATA.WALL_ITEMS.map((f, i) => [f.id, { i, wide: f.wide }]));
   const LAMPS = { w_window: ['#ffdf90', 60, .2], w_lamp: ['#ffb454', 52, .3], w_lantern: ['#ffa83c', 52, .3], w_neon: ['#6fe9e4', 70, .2] };
 
+  // Entrances (tools/build-doors.py): cell of the sheet, and the middle between both feet in it; two pixels to a unit.
+  // near, far: inner sides of the posts. top: where the line above the opening would meet the left edge; it rises by half.
+  // lights: [x, y, reach, colour, strength], in the cell.
+  const GATE = { w: 376, h: 580, x: 188, y: 495 }, DOOR_RED = '#c9604a', WARM = '#ffa03e', DOORS = [
+    { near: 138, far: 238, top: 310, lights: [[68, 345, 63, WARM, .68]] },
+    { near: 135, far: 235, top: 365, lights: [[110, 355, 52, WARM, .6], [286, 272, 52, WARM, .6]] },
+    { near: 140, far: 238, top: 360, lights: [[118, 268, 50, WARM, .6], [283, 187, 50, WARM, .6], [200, 228, 70, '#ffd26b', .4]] },
+    { near: 142, far: 243, top: 330, lights: [[326, 238, 58, WARM, .62], [195, 205, 85, '#42ffea', .56]] },
+    { near: 130, far: 248, top: 345, lights: [[42, 335, 63, WARM, .66], [338, 198, 63, WARM, .66], [206, 225, 60, '#8fe6ff', .5]] }];
   const images = {};
   const load = (id, file) => new Promise((resolve, reject) => {
     const img = images[id] = new Image();
     img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -682,22 +691,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         pool(p.x,p.y,78,col,.46*power);
       }
       const dg = doorGeom(COLS, ROWS, front);
-      const door = px(...dg.mid), h = front?.style===1?150:front?.style===4?158:front?.style===3?152:142;
-      for (const pt of [dg.a, dg.b]) {
-        const p = px(...pt);
-        const x = p.x + 2, y = p.y - h + 21;
-        objects.push({z: pt[0] + pt[1] + .01, draw(){
-          c.fillStyle='#42293b'; c.fillRect(x-7,y-9,14,19);
-          c.fillStyle=power>.35?'#ffbe55':'#bf8460';c.fillRect(x-5,y-6,10,13);
-          c.save();c.globalAlpha=power;c.fillStyle='#fffac5';c.fillRect(x-3,y-5,6,11);c.restore();
-        }});
-        add(x,y,63,'#ffa03e',.68);
-      }
+      const at = px(...dg.mid);
+      for (const [x, y, r, color, a] of (DOORS[front?.style] || DOORS[0]).lights)
+        add(at.x + (x - GATE.x) / 2 * (dg.side === 'L' ? -1 : 1), at.y + (y - GATE.y) / 2, r, color, a);
       const porch = dg.side === 'R' ? px(COLS + .85, dg.pos) : px(dg.pos, ROWS + .85);
       add(porch.x,porch.y,119,'#ffad48',.33);
       pool(porch.x,porch.y,118,'#ffb555',power*.65);
-      if (front?.style === 3) add(door.x, door.y - h - 22, 85, '#42ffea', .56);
-      if (front?.style === 4) add(door.x, door.y - h - 26, 98, '#ffd26b', .62);
       const outDefs = global.RIFT_DATA.OUTDOOR_ITEMS || [];
       const furnDefs = global.RIFT_DATA.FURNITURE || [];
       for (const node of (front?.items || [])) {
@@ -1074,39 +1073,45 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.restore();
     }
 
-    function post(gx, gy, front, fCfg) {
-      const dg = doorGeom(COLS, ROWS, fCfg);
-      const p = px(gx, gy), stId = fCfg?.style || 0;
-      const h = stId === 1 ? 150 : stId === 4 ? 158 : stId === 3 ? 152 : 142;
-      const baseCol = (fCfg?.color && /^#[0-9a-f]{3,8}$/i.test(fCfg.color)) ? fCfg.color : '#a8694a';
-      const darkCol = '#6e4230';
-      const dx = dg.side === 'R' ? 9 : -9;
-      board([[p.x - 7, p.y - 3], [p.x - 7, p.y - h - 3], [p.x, p.y - h], [p.x, p.y]], baseCol);
-      board([[p.x, p.y], [p.x, p.y - h], [p.x + dx, p.y - h - 4.5], [p.x + dx, p.y - 4.5]], darkCol);
-      if (!front) return;
-      const q = px(...dg.a), mid = px(...dg.mid);
-      board([[p.x - 7, p.y - h - 3], [p.x, p.y - h], [q.x + dx, q.y - h - 4], [q.x + (dg.side === 'R' ? 2 : -2), q.y - h - 7.5]], baseCol);
-      board([[p.x, p.y - h], [q.x + dx, q.y - h - 4], [q.x + dx, q.y - h + 9], [p.x, p.y - h + 13]], darkCol);
-      if (stId === 1) {
-        c.beginPath(); c.moveTo(q.x, q.y - h + 6); c.quadraticCurveTo(mid.x, mid.y - h - 18, p.x, p.y - h + 6);
-        c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.stroke();
-      } else if (stId === 2) {
-        board([[mid.x - 3, mid.y - 2], [mid.x - 3, mid.y - h + 10], [mid.x + 3, mid.y - h + 7], [mid.x + 3, mid.y - 5]], darkCol);
-      } else if (stId === 3) {
-        c.save();
-        c.transform(1, dg.side === 'R' ? -0.5 : 0.5, 0, 1, mid.x, mid.y - h - 20);
-        c.fillStyle = '#1b1d2b'; c.strokeStyle = '#42ffea'; c.lineWidth = 2.5;
-        c.beginPath(); c.roundRect(-34, -11, 68, 22, 6); c.fill(); c.stroke();
-        c.fillStyle = '#ffe588'; c.font = 'bold 11px sans-serif'; c.textAlign = 'center';
-        c.fillText('RIFT BISTRO', 0, 4);
-        c.restore();
-      } else if (stId === 4) {
-        const lx = Math.min(q.x, p.x), rx = Math.max(q.x, p.x);
-        const ly = q.x <= p.x ? q.y : p.y, ry = q.x <= p.x ? p.y : q.y;
-        board([[lx - 10, ly - h - 10], [mid.x, mid.y - h - 34], [rx + 10, ry - h - 10], [rx + 2, ry - h - 3], [lx - 2, ly - h - 3]], '#d49929');
-        c.fillStyle = '#7de0f7'; c.strokeStyle = '#4a2c22'; c.lineWidth = 2;
-        c.beginPath(); c.arc(mid.x, mid.y - h - 16, 7, 0, Math.PI * 2); c.fill(); c.stroke();
+    // One entrance in three parts, so people pass between them: 0 the far post and the threshold, 1 what is overhead, 2 the near post.
+    const doorParts = new Map();
+    function doorPart(front, side, part) {
+      const style = DOORS[front?.style] ? front.style : 0, color = front?.color || DOOR_RED, key = [style, side, color].join();
+      if (!doorParts.has(key)) {
+        if (doorParts.size > 7) doorParts.clear();
+        const { near, far, top } = DOORS[style], cut = [0, 1, 2].map(() => { const k = document.createElement('canvas'); k.width = GATE.w; k.height = GATE.h; return k; });
+        const whole = document.createElement('canvas'), g = whole.getContext('2d'); whole.width = GATE.w; whole.height = GATE.h;
+        g.drawImage(images.doors, style * GATE.w, side === 'L' ? GATE.h : 0, GATE.w, GATE.h, 0, 0, GATE.w, GATE.h);
+        if (color !== DOOR_RED) repaint(g, color);
+        // Lines as seen in the right wall; the left wall has them the other way round. Overhead reaches a little into the posts: no gap shows.
+        const X = x => side === 'L' ? GATE.w - x : x, line = x => top - x / 2, LOW = 390;
+        const areas = [
+          [[far, line(far)], [GATE.w, line(GATE.w)], [GATE.w, GATE.h], [near, GATE.h], [near, LOW], [far, LOW]],
+          [[0, 0], [GATE.w, 0], [GATE.w, line(GATE.w) + 5], [far, line(far) + 5], [far, LOW], [near, LOW], [near, line(near) + 5], [0, line(0) + 5]],
+          [[0, line(0)], [near, line(near)], [near, GATE.h], [0, GATE.h]]];
+        areas.forEach((pts, n) => {
+          const q = cut[n].getContext('2d'); q.beginPath(); pts.forEach(([x, y], m) => q[m ? 'lineTo' : 'moveTo'](X(x), y)); q.closePath(); q.clip(); q.drawImage(whole, 0, 0);
+        });
+        doorParts.set(key, cut);
       }
+      return doorParts.get(key)[part];
+    }
+    // The coral parts take the colour the player chose; light and shade stay as painted.
+    function repaint(g, color) {
+      try {
+        const p = g.getImageData(0, 0, GATE.w, GATE.h), d = p.data, to = [1, 3, 5].map(n => parseInt(color.slice(n, n + 2), 16));
+        for (let n = 0; n < d.length; n += 4) {
+          const [r, gr, b] = [d[n], d[n + 1], d[n + 2]], lo = Math.min(gr, b), span = r - lo;
+          if (!d[n + 3] || r < 120 || span < r * .42 || (gr - b) / span > .27 || b - gr > span * .1) continue;
+          const light = r / 214, pale = Math.max(0, (lo - 78) / 255);
+          for (let m = 0; m < 3; m++) d[n + m] = Math.min(255, (to[m] + (255 - to[m]) * pale) * light);
+        }
+        g.putImageData(p, 0, 0);
+      } catch {}
+    }
+    function door(front, part) {
+      const dg = doorGeom(COLS, ROWS, front), mid = px(...dg.mid);
+      c.drawImage(doorPart(front, dg.side, part), mid.x - (dg.side === 'L' ? GATE.w - GATE.x : GATE.x) / 2, mid.y - GATE.y / 2, GATE.w / 2, GATE.h / 2);
     }
     // Spoken order above a guest's head. Long names are shortened to fit the bubble.
     function speak(x, y, name) {
@@ -1282,8 +1287,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const doorMoved = curDoorKey !== doorKey;
       doorKey = curDoorKey;
       objects.push(
-        { z: dg.a[0] + dg.a[1], draw: () => post(dg.a[0], dg.a[1], false, front) },
-        { z: dg.b[0] + dg.b[1], draw: () => post(dg.b[0], dg.b[1], true, front) }
+        { z: dg.a[0] + dg.a[1], draw: () => door(front, 0) },
+        { z: dg.mid[0] + dg.mid[1] + .01, draw: () => door(front, 1) },
+        { z: dg.b[0] + dg.b[1], draw: () => door(front, 2) }
       );
       for (const node of (front?.items || [])) {
         if (!node || (flying && node.uid === 'draft')) continue;

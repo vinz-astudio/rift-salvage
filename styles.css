@@ -991,6 +991,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .wall-choices button { min-height:52px; padding:4px; border:1px solid var(--line); border-radius:5px; background:transparent; color:var(--text); font-size:13px; font-weight:700; }
 .wall-choices button.on { border-color:var(--amber); background:rgba(240,168,75,.2); }
 .wall-choices small { display:block; color:var(--muted); font-size:12px; }
+.door-pic { display:block; width:60px; aspect-ratio:376/580; margin:2px auto 4px; background:url('./art/doors.webp') calc(var(--n) * 25%) 0 / 500% 200% no-repeat; }
 .wall-swatch { display:inline-block; width:12px; height:12px; margin-right:4px; border:1px solid #4a2c22; border-radius:3px; vertical-align:-1px; }
 .exp-icon .game-sprite,.sil-box .game-sprite { --icon:74px; }
 .ring-center .game-sprite { --icon:calc(var(--ring) * .5); }
