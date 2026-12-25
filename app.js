@@ -508,6 +508,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.boxGold = Math.max(0, Math.floor(save.boxGold || 0));
     if (!save.equip || typeof save.equip !== 'object') save.equip = {};
     if (!Array.isArray(save.ownedEquip)) save.ownedEquip = [];
+    // New-dish reputation remembers what it rewarded. An old save counts the dishes it already has, without paying for them.
+    const fn = save.fameNew;
+    if (!fn || !Array.isArray(fn.seen) || !fn.foods || typeof fn.foods !== 'object') save.fameNew = seedFameNew(save.dishes);
     return save;
   }
 
@@ -2884,6 +2887,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function learnUR(ur) {
     state.urUnlocked.push(ur.id);
     const dish = urDish(ur);
+    fameForRecipe(ur, dish);
     state.dishes.unshift(dish);
     state.menu[dish.id] = { active: false, price: D.calcSuggestedPrice(ur.edibleStars, ur.steps, true, ur.materials) };
     return ur;
@@ -4072,6 +4076,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       isLiquid: !!D.ITEMS[vessel].holdsLiquid && isWet(d),
       edibleStars: r.edibleStars, darkStars: r.darkStars
     };
+    lab.fame = fameForNew(dish);
     state.dishes.unshift(dish);
     state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(dish.edibleStars, dish.steps, false, dish.materials) };
     state.labDraft = newDraft();
@@ -4134,6 +4139,39 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!best || def.speedBonus > stationDefs.get(best.id).speedBonus) best = node;
     }
     return best;
+  }
+  // ---- One-off reputation for a new dish (FAME.newDish by stars) or a learned recipe (FAME.recipe by rarity) ----
+  // A dish counts when no earlier one had the same foods with the same methods, its foods (seasoning left out) were not rewarded
+  // FAME.sameFoods times already, and fewer than FAME.newDishPerDay dishes were rewarded today. A collection recipe always counts once.
+  // Function declarations, not constants: loading a save calls them before this line is reached.
+  function foodsKey(d) { return Object.keys(d.materials || {}).filter(k => !D.isSpice(k)).sort().join('+'); }
+  function dishKey(d) { return foodsKey(d) + '|' + [...new Set(dishMethods(d))].sort().join('+'); }
+  function seedFameNew(dishes) {
+    const f = { seen: [], foods: {}, day: '', n: 0 };
+    for (const d of dishes || []) { const k = dishKey(d); if (f.seen.includes(k)) continue; f.seen.push(k); f.foods[foodsKey(d)] = (f.foods[foodsKey(d)] || 0) + 1; }
+    return f;
+  }
+  // Returns the reputation given (0 when the dish is not new enough or today's were given).
+  function fameForNew(d, why = _t('新菜')) {
+    const f = state.fameNew ||= seedFameNew(state.dishes), key = dishKey(d), foods = foodsKey(d), day = todayKey();
+    if (f.day !== day) { f.day = day; f.n = 0; }
+    if (f.seen.includes(key)) return 0;
+    f.seen.push(key);
+    if (f.seen.length > 400) f.seen.shift();
+    const gain = D.FAME.newDish[Math.max(0, Math.min(5, d.edibleStars || 0))] || 0;
+    if (!gain || (f.foods[foods] || 0) >= D.FAME.sameFoods || f.n >= D.FAME.newDishPerDay) { f.foods[foods] = (f.foods[foods] || 0) + 1; return 0; }
+    f.foods[foods] = (f.foods[foods] || 0) + 1; f.n++;
+    state.rep += gain;
+    pushEvent(_t`🌟 ${why}「${d.name}」让这家店更有名了（名声 +${gain}）`);
+    return gain;
+  }
+  function fameForRecipe(ur, dish) {
+    const f = state.fameNew ||= seedFameNew(state.dishes);
+    f.seen.push(dishKey(dish)); f.foods[foodsKey(dish)] = (f.foods[foodsKey(dish)] || 0) + 1;
+    const gain = D.FAME.recipe[Math.max(0, Math.min(5, ur.tier || 0))];
+    state.rep += gain;
+    pushEvent(_t`🌟 学会收藏菜谱「${dish.name}」（名声 +${gain}）`);
+    return gain;
   }
   function dishMethods(dish) {
     if (dish.methods?.length) return dish.methods;
@@ -4545,11 +4583,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (ate && r.day !== day) { r.days++; r.day = day; }
     r.last = last; r.dish = g.dishId || null;
   }
-  function displease(text, g, left = 1) {
-    if (left && (g?.phase === 'thinking' || g?.slips?.length)) meetAgain(g, g.phase === 'thinking' ? 'wish' : g.slips.at(-1), false);
-    const cost = Math.min((g?.slips?.length || 0) + left, state.fameLoss.left, Math.max(0, state.rep - D.FAME.floor));
+  // A fraction becomes the whole number below or above it, by chance.
+  const byChance = x => Math.floor(x) + (Math.random() < x - Math.floor(x) ? 1 : 0);
+  // What one guest makes of the diner: served (FAME.served) against what its reputation promised. Returns the change, already applied:
+  // losses within what this minute may still lose and never below the floor, gains a little more with good decor.
+  function judge(served) {
+    const change = D.FAME.change(state.rep, served);
+    if (change > 0) { const gain = byChance(change * (1 + Math.min(.2, getLayoutBonuses().repBonus * .01))); state.rep += gain; return gain; }
+    const cost = Math.min(byChance(-change), state.fameLoss.left, Math.max(0, state.rep - D.FAME.floor));
     state.rep -= cost; state.fameLoss.left -= cost;
-    pushEvent(text + (cost ? _t`（名声 -${cost}）` : ''));
+    return -cost;
+  }
+  // A guest who leaves without a meal got nothing (served 0). One who gives up at the door never came in: one star short of the promise.
+  function displease(text, g, served = 0) {
+    if (g?.phase === 'thinking' || g?.slips?.length) meetAgain(g, g.phase === 'thinking' ? 'wish' : g.slips.at(-1), false);
+    const change = judge(served);
+    pushEvent(text + (change < 0 ? _t`（名声 ${change}）` : ''));
   }
   const tableCount = () => getLayoutBonuses().tables;
   const tableVacant = i => Number.isInteger(i) && i < tableCount() && !state.seats[i] && !state.dirtyTables.includes(i);
@@ -4750,8 +4799,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           custName: s.custName, custIco: s.custIco, isDark: !!s.isDark,
           dishId: s.dishId, dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
           unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [],
-          // Everything right: greeted unless ordering at once, food in good time, a dish better than this diner needs.
-          perfect: (s.greeted || !s.thinkDuration) && (s.patienceLeft ?? 100) >= (s.patienceMax || 100) / 2 && (s.edibleStars || 0) >= Math.min(5, D.FAME.stars(state.rep) + 1),
+          // Everything right: greeted unless ordering at once, food in good time, a dish at least as good as this diner promises.
+          perfect: (s.greeted || !s.thinkDuration) && (s.patienceLeft ?? 100) >= (s.patienceMax || 100) / 2 && (s.edibleStars || 0) >= D.FAME.expect(state.rep),
           patienceMax: 100, patienceLeft: 100, patienceSec: coPatience, elapsed: 0, seatIdx: i
         });
         state.seats[i] = null;
@@ -4784,7 +4833,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm / Math.max(1, c.patienceSec)));
       if (c.patienceLeft <= c.patienceMax / 3) { c.unhappy = true; slip(c, 'bill'); }
       if (c.patienceLeft <= 0) {
-        displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`, c);
+        displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`, c, D.FAME.served(c.edibleStars, (c.slips || []).length + 1, false));
         noteMeal(true);
         state.checkoutQueue.splice(k, 1);
         changed = true;
@@ -4829,14 +4878,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!poisoned) {
           // A paid bill cheers the staff a little, a content guest more.
           for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
-          if (front.unhappy || front.slips?.length) {
+          // Measured against what the reputation promised: better raises it, worse lowers it, about the same changes nothing.
+          const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = front.isDark ? Math.max(front.edibleStars, front.darkStars) : front.edibleStars;
+          const served = D.FAME.served(stars, slips, front.perfect && !slips);
+          if (served < D.FAME.expect(state.rep) - D.FAME.even) {
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
-            displease(why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 不满意`, front, front.slips?.length ? 0 : 1);
-          } else if (Math.random() < (1 + Math.min(.2, lb.repBonus * .01)) * D.FAME.chance(state.rep, front.isDark ? Math.max(front.edibleStars, front.darkStars) : front.edibleStars)) {
-            const gain = front.perfect ? D.FAME.best : D.FAME.plain;
-            state.rep += gain; if (front.perfect) noteGuide('perfect');
-            if (!away && receipts.length) receipts.at(-1).payText += ` ⭐+${gain}`;
-            pushEvent(front.perfect ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得满意（名声 +${gain}）`);
+            displease(why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`, front, served);
+          } else {
+            const gain = judge(served);
+            if (front.perfect && !slips) noteGuide('perfect');
+            if (gain > 0) {
+              if (!away && receipts.length) receipts.at(-1).payText += ` ⭐+${gain}`;
+              pushEvent(front.perfect && !slips ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得比预想的好（名声 +${gain}）`);
+            }
           }
         }
         changed = true;
@@ -4847,7 +4901,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (let q = state.queue.length - 1; q >= 0; q--) {
       const w = state.queue[q];
       if (waitOneSecond(w)) {
-        displease(_t`🚶 ${w.custName} 在门外排队等太久离开了`, w);
+        displease(_t`🚶 ${w.custName} 在门外排队等太久离开了`, w, Math.max(0, D.FAME.expect(state.rep) - 1));
         state.queue.splice(q, 1);
         changed = true;
       }
@@ -5155,12 +5209,65 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState();
   }
 
+  // The boss looks at the crew as a manager: who is shown (job, shift) and in what order. The choice is kept in the save.
+  // Skill is compared against the job's top level, so a Lv.5 waiter ranks with a Lv.10 chef.
+  // Value: the market pay for that skill against what this worker is paid; above 1 is cheaper than the market.
+  const CREW_ROLES = [['', _t('全部职业')], ['chef', _t('厨师')], ['waiter', _t('服务员')]];
+  const CREW_SHIFTS = [['', _t('全部班次')], ['morning', _t('☀️ 早班')], ['evening', _t('🌙 晚班')], ['both', _t('两班')], ['none', _t('未排班')]];
+  const crewInShift = (e, k) => !k || (k === 'morning' ? !!e.shiftMorning : k === 'evening' ? !!e.shiftEvening : k === 'both' ? !!(e.shiftMorning && e.shiftEvening) : !e.shiftMorning && !e.shiftEvening);
+  const crewTop = e => e.role === 'chef' ? D.UPGRADES.chef.max : 5;
+  const CREW_SORTS = {
+    hire: { name: _t('聘用顺序'), up: _t('先聘 → 后聘'), down: _t('后聘 → 先聘'), dir: 1, of: (e, i) => i },
+    skill: { name: _t('能力'), of: e => (e.skill || 0) / crewTop(e) },
+    wage: { name: _t('薪水'), of: e => e.wage || 0 },
+    value: { name: _t('性价比'), of: e => e.wage > 0 && D.WAGE[e.role] ? D.staffWage(e.role, e.skill || 1) / e.wage : 0 },
+    loyalty: { name: _t('忠诚'), of: e => e.loyalty || 0 },
+    stamina: { name: _t('体力'), of: e => e.stamina || 0 }
+  };
+  function crewView() {
+    const v = state.crewView && typeof state.crewView === 'object' ? state.crewView : (state.crewView = {});
+    if (!CREW_ROLES.some(([k]) => k === v.role)) v.role = '';
+    if (!CREW_SHIFTS.some(([k]) => k === v.shift)) v.shift = '';
+    if (!CREW_SORTS[v.sort]) v.sort = 'hire';
+    if (v.dir !== 1 && v.dir !== -1) v.dir = CREW_SORTS[v.sort].dir || -1;
+    // A filter that now matches nobody (someone left or was fired) goes back to all.
+    if (!state.staff.some(e => !v.role || e.role === v.role)) v.role = '';
+    if (!state.staff.some(e => (!v.role || e.role === v.role) && crewInShift(e, v.shift))) v.shift = '';
+    return v;
+  }
+  // Who stands on each shift. A shift without a chef or a waiter makes the boss cook or serve.
+  function crewCover() {
+    return [['morning', _t('☀️ 早班')], ['evening', _t('🌙 晚班')]].map(([k, name]) => {
+      const on = state.staff.filter(e => crewInShift(e, k)), chefs = on.filter(e => e.role === 'chef').length, waiters = on.length - chefs;
+      const short = !chefs || !waiters;
+      return `<span class="crew-cover${short ? ' short' : ''}">${name}${_t`：厨师 ${chefs} · 服务员 ${waiters}`}${short ? _t('（缺人，老板顶上）') : ''}</span>`;
+    }).join('');
+  }
+  function crewBar(v, shown) {
+    const chip = (key, val, label, count) => `<button class="${v[key] === val ? 'on' : ''}" aria-pressed="${v[key] === val}" data-crew-${key}="${val}" ${count || v[key] === val ? '' : 'disabled'}>${label} ${count}</button>`;
+    const roleRow = CREW_ROLES.map(([k, n]) => chip('role', k, n, state.staff.filter(e => !k || e.role === k).length)).join('');
+    const shiftRow = CREW_SHIFTS.map(([k, n]) => chip('shift', k, n, state.staff.filter(e => (!v.role || e.role === v.role) && crewInShift(e, k)).length)).join('');
+    const s = CREW_SORTS[v.sort], order = v.dir === 1 ? (s.up || _t('低 → 高')) : (s.down || _t('高 → 低'));
+    const sortRow = Object.entries(CREW_SORTS).map(([k, o]) => `<button class="${v.sort === k ? 'on' : ''}" aria-pressed="${v.sort === k}" data-crew-sort="${k}">${o.name}${v.sort === k ? (v.dir === 1 ? ' ↑' : ' ↓') : ''}</button>`).join('');
+    const wages = shown.reduce((sum, e) => sum + (e.wage || 0), 0);
+    return `<div class="filter-bar crew-bar">
+      <div class="filter-row">${roleRow}</div>
+      <div class="filter-row">${shiftRow}</div>
+      <div class="filter-row crew-sort"><span>${_t('排序')}</span>${sortRow}</div>
+      <div class="filter-note">${_t`${s.name}：${order}（再点一次反转）`} · ${_t`显示 ${shown.length}/${state.staff.length} 人 · 日薪合计 ${COIN}${wages}/小时`}</div>
+    </div>`;
+  }
   function renderCrewPane() {
     const pane = $('restCrewPane');
     const info = getShiftInfo();
     const shiftLabel = info.shift === 'morning' ? _t`☀️ 早班 (00–29分 · 余 ${info.leftMin} 分)` : _t`🌙 晚班 (30–59分 · 余 ${info.leftMin} 分)`;
     const bossRole = hasFullStaff() ? _t('🧾 专职柜台收银（厨师+服务员均已当值）') : _t('🍳 兼任后厨/服务（结账需回柜台，客人结账有2倍耐心）');
-    const hiredHtml = state.staff.length ? state.staff.map((emp, idx) => {
+    const v = crewView(), sorter = CREW_SORTS[v.sort];
+    // idx stays the place in state.staff: the shift and fire keys act on that place, whatever the order on screen.
+    const rows = state.staff.map((emp, idx) => ({ emp, idx, key: sorter.of(emp, idx) }))
+      .filter(r => (!v.role || r.emp.role === v.role) && crewInShift(r.emp, v.shift))
+      .sort((a, b) => (a.key - b.key) * v.dir || a.idx - b.idx);
+    const hiredHtml = state.staff.length ? rows.map(({ emp, idx }) => {
       const restLeft = !emp.onDuty && emp.restStartMin !== null ? Math.max(0, (emp.restNeedMin || 20) - (info.totalMin - emp.restStartMin)) : 0;
       const statusTxt = emp.onDuty ? _t('🟢 当值中') : (restLeft > 0 ? _t`💤 休息恢复中 (余 ${restLeft} 分)` : _t('✨ 已休息满血'));
       const sp = emp.spriteId != null ? emp.spriteId : (emp.role === 'chef' ? 0 : 2);
@@ -5195,8 +5302,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div><b>⏱ ${shiftLabel}</b><div style="font-size:12px;color:var(--muted);margin-top:2px;">${bossRole}</div></div>
       </div>
       <div class="sub-head" style="margin-top:0;">已聘请员工 (${state.staff.length})</div>
-      ${hiredHtml}
+      ${(state.staff.length ? `<div class="crew-covers">${crewCover()}</div>` : '') + (state.staff.length > 1 ? crewBar(v, rows.map(r => r.emp)) : '') + hiredHtml}
     `;
+    pane.querySelectorAll('[data-crew-role],[data-crew-shift]').forEach(b => {
+      b.onclick = () => {
+        if ('crewRole' in b.dataset) v.role = b.dataset.crewRole; else v.shift = b.dataset.crewShift;
+        saveState(); renderCrewPane();
+      };
+    });
+    pane.querySelectorAll('[data-crew-sort]').forEach(b => {
+      b.onclick = () => {
+        const k = b.dataset.crewSort;
+        if (v.sort === k) v.dir = -v.dir; else { v.sort = k; v.dir = CREW_SORTS[k].dir || -1; }
+        saveState(); renderCrewPane();
+      };
+    });
     if (!state.staff.length) {
       const link = document.createElement('button');
       link.className = 'craft-btn crew-recruit';
@@ -5522,7 +5642,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span>🥣 器皿：<b>${vessels}</b> · 并发 <b>${Math.min(seats, vessels)}</b></span>
       </div>
       <div class="rep-box" style="font-size:12px;"><span>🚶 客流：每小时约 <b>${Math.round(guestsPerHour())}</b> 位</span><span>门外最多排 <b>${D.FOOTFALL.queueMax(state.rep, seats)}</b> 人</span></div>
-      <div class="rep-box" style="font-size:12px;"><span>⭐ 名声再涨，要 <b>${D.FAME.stars(state.rep)}</b> 星以上的菜</span></div>`
+      <div class="rep-box" style="font-size:12px;"><span>⭐ 客人期待约 <b>${D.FAME.expect(state.rep).toFixed(1)}</b> 星：服务比期待好才涨名声，差了会扣</span></div>`
       + (waiting ? _t`<div class="rec-desc" style="color:#ffbd6b;">⚠️ 店内有 ${waiting} 位客人在等座位，其他客人的耐心消耗加快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍</div>` : '')
       + (vessels < seats ? `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 仓库器皿仅 ${vessels} 件，同时最多做 ${vessels} 份菜，其他客人要等` + `</div>` : '');
   }
@@ -8293,7 +8413,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, pageTop, codexBook,
+    D, COIN, toast, cue, pageTop, codexBook, fameForNew, fameForRecipe,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },

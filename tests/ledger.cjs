@@ -36,7 +36,9 @@ function books([tables, rep, tier, per, steps, crew, skill, wskill, chef, thrift
   Object.assign(s.upgrades, { chef, thrift, decor }); market();
   const worth = () => s.gold + Object.entries(s.vault).reduce((n, [i, q]) => D.isVessel(i) ? n : n + q * D.getItemBasePrice(i), 0);
   let from = 0;
-  for (let i = 0; i < 7200; i++) { if (i === 3600) from = worth(); now += 1000; for (const e of staff) e.stamina = e.mood = 100; tick(); }
+  // Reputation is held where it is: these are the books of a diner at that reputation. Since v13.61 a menu below what the reputation
+  // promises loses reputation fast (FAME.expect); how it moves is checked in tests/guests.cjs.
+  for (let i = 0; i < 7200; i++) { if (i === 3600) from = worth(); now += 1000; for (const e of staff) e.stamina = e.mood = 100; s.rep = rep; tick(); }
   const pay = staff.reduce((n, e) => n + e.wage, 0);
   return { net: Math.round(worth() - from - pay), pay };
 }

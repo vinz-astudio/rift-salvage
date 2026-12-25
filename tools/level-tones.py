@@ -12,8 +12,8 @@ from PIL import Image
 
 LINE, Q = np.array([20.5, 19, 17]), [5, 25, 50, 75, 95]
 FILL, DEEP = np.array([37, 47, 57, 68, 86.]), {n: np.array([34, 42.5, 55, 68, 86.]) for n in ('titan_event', 'boar_event')}
-# Dark places that are neither line nor fill and stay dark: box in parts of the picture (top, bottom, left, right).
-HOLLOW = {'titan_event': (.36, .475, .41, .79)}
+# Dark places that are neither line nor fill and stay dark: corners of an outline around them, x and y in thousandths of the picture.
+HOLLOW = {'titan_event': [(421, 412), (436, 391), (519, 395), (579, 432), (639, 399), (696, 415), (733, 428), (725, 505), (673, 494), (471, 492), (419, 470)]}
 
 def curve(x, y):
     g = np.arange(0, 100.5, .5); k = np.exp(-.5 * (np.arange(-12, 13) / 5) ** 2)
@@ -32,8 +32,9 @@ def look(px, lab):
 def level(px, name):
     lab = cv2.cvtColor((px[..., :3] / 255).astype(np.float32), cv2.COLOR_RGB2LAB); line, w, now = look(px, lab); L, a, b = np.moveaxis(lab, 2, 0)
     if name in HOLLOW:
-        h, v = L.shape; t, u, l, r = HOLLOW[name]; box = np.zeros_like(w); box[int(t * h):int(u * h), int(l * v):int(r * v)] = 1
-        w = np.maximum(w, box * np.clip((27 - L) / 6, 0, 1) * (a > 3) * (b > -14))
+        box = np.zeros(L.shape, 'u1'); cv2.fillPoly(box, [(np.array(HOLLOW[name]) * [L.shape[1], L.shape[0]] / 1000).astype(np.int32)], 1)
+        dark = cv2.morphologyEx((box * (L < 26) * (a > 5) * (b > -18)).astype('u1'), cv2.MORPH_CLOSE, np.ones((7, 7)))
+        w = np.maximum(w, cv2.GaussianBlur(dark.astype(np.float32), (0, 0), 1))
     goal = now + (DEEP.get(name, FILL) - now) * [1, .9, .85, .8, .8]
     new = curve(np.r_[line[0] - 4, now, 100], np.r_[21 if now[0] - line[0] > 9 else 24, goal, 100])(np.clip(L, line[0] - 4, 100))
     grow = np.clip(new / np.maximum(L, 8), .8, 1.5) ** .75; chroma = np.hypot(a, b) * grow

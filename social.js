@@ -387,6 +387,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const mine = collection ? { ...collection, isUR: true, learnedFrom: shop.name }
       : { ...dish.recipe, id: Date.now() + Math.floor(Math.random() * 1000), learnedFrom: shop.name };
     for (const k of Object.keys(mine)) if (mine[k] === undefined) delete mine[k];
+    if (collection) G.fameForRecipe?.(collection, mine); else G.fameForNew?.(mine, _t('学会的菜'));
     G.state.dishes.unshift(mine);
     G.state.menu[mine.id] = { active: !collection, price: D.calcSuggestedPrice(mine.edibleStars, mine.steps, mine.isUR, mine.materials) };
     s.learned.push(key); s.learnedAs[mine.id] = key;

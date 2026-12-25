@@ -2973,3 +2973,10 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .adv-view > #missions { padding-top:6px; }
 #missions #raidEvent { height:184px; }
 .route-card#raidEvent .game-sprite { --icon:min(75 * var(--vw),256px); }
+
+/* Crew pane: shift cover, filters and sort (manager view) */
+.crew-covers { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+.crew-cover { flex:1 1 140px; padding:6px 8px; border-radius:9px; background:rgba(114,207,130,.14); border:1px solid rgba(114,207,130,.45); color:#c9f3d0; font-size:12px; font-weight:700; }
+.crew-cover.short { background:rgba(255,110,120,.12); border-color:rgba(255,110,120,.5); color:#ffc7cc; }
+.crew-bar .filter-row button:disabled { opacity:.45; }
+.crew-sort > span { align-self:center; padding:0 4px; color:var(--muted); font-size:12px; font-weight:700; }
