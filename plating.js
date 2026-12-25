@@ -48,7 +48,7 @@
   // dish.cooked: per food the steps it took (places in `methods`) and how charred it is (0-100). The same food may be there twice,
   // cooked in two ways. Dishes without that record: all food took every step.
   function describe(dish, D) {
-    const ids = Object.keys(dish.materials || {}).filter(id => D.ITEMS[id]), pic = id => D.ITEMS[id].pic, spice = ids.filter(D.isSpice), of = key => spice.map(id => SPICE[pic(id)]?.[key]).find(Boolean);
+    const ids = Object.keys(dish.materials || {}).filter(id => D.ITEMS[id]), pic = id => D.ITEMS[id].plate, spice = ids.filter(D.isSpice), of = key => spice.map(id => SPICE[pic(id)]?.[key]).find(Boolean);
     const vessel = pic(D.ITEMS[dish.vesselId] ? dish.vesselId : 'cracked_bowl'), steps = dish.methods || [], seen = new Set(), foods = [], known = Array.isArray(dish.cooked) ? dish.cooked.filter(c => ids.includes(c.id)) : [];
     for (const { id, s, c = 0 } of [...known, ...ids.filter(id => !known.some(k => k.id === id)).map(id => ({ id }))]) {
       const n = G.food[id] ? id : pic(id), look = cooked(s ? s.map(i => steps[i]).filter(Boolean) : steps, c / 100);

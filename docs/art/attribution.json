@@ -25,7 +25,7 @@
     { "file": "bosses-event.webp", "cols": 5, "rows": 1, "cell": 400, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "advcamp.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },
     { "file": "advprops.png", "cols": 4, "rows": 3, "cell": 120, "key": "magenta" },
-    { "file": "pack.webp", "size": [2112, 2288], "source": "OpenAI image generation (Codex), v13.41, v13.43 and v13.64" },
+    { "file": "pack.webp", "size": [2112, 2552], "source": "OpenAI image generation (Codex), v13.41, v13.43, v13.64 and v13.66" },
     { "file": "plating-food.webp", "size": [2048, 3754], "source": "OpenAI image generation (Codex) and Google Gemini image generation, 2026-12-25" },
     { "file": "plating-vessels.webp", "size": [2048, 1734], "source": "OpenAI image generation (Codex) and Google Gemini image generation, 2026-12-25" },
     { "file": "doors.webp", "size": [1880, 1160], "source": "OpenAI image generation (Codex), 2026-12-25; cut by tools/build-doors.py" },

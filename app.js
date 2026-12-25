@@ -3529,19 +3529,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const out = [];
     for (const k of ['weapon', 'armor']) {
       const g = D.GEAR[k], lv = state.gear[k];
-      out.push({ key: k, ico: g.ico, name: g.name + ' Lv.' + lv, text: lv ? g.text(lv) : _t('还没有'), next: lv < g.max ? _t`做到 Lv.${lv + 1}：` + g.text(lv + 1) : '', needs: lv < g.max ? asNeeds(D.FIELD[k](lv + 1)) : null,
+      out.push({ key: k, ico: D.kitPic({ weapon: 'iron_shovel', armor: 'lid_shield' }[k]), name: g.name + ' Lv.' + lv, text: lv ? g.text(lv) : _t('还没有'), next: lv < g.max ? _t`做到 Lv.${lv + 1}：` + g.text(lv + 1) : '', needs: lv < g.max ? asNeeds(D.FIELD[k](lv + 1)) : null,
         act: lv ? _t('升级') : _t('制作'), make: () => { state.gear[k]++; toast(_t`${g.name} Lv.${state.gear[k]}`); } });
     }
     const more = state.bagCols < BAG_MAX;
-    out.push({ key: 'column', ico: '🧰', name: _t('收纳箱加一列'), text: _t`现在 ${state.bagCols} 列 × ${BAG_ROWS} 格`, next: '', needs: more ? asNeeds(D.FIELD.column(state.bagCols)) : null, act: _t('制作'),
+    out.push({ key: 'column', ico: itemArtHtml({ pic: D.PACK.goods.chest }), name: _t('收纳箱加一列'), text: _t`现在 ${state.bagCols} 列 × ${BAG_ROWS} 格`, next: '', needs: more ? asNeeds(D.FIELD.column(state.bagCols)) : null, act: _t('制作'),
       make: () => { state.bagCols++; noteGuide('bigger_box'); toast(_t`收纳箱现在 ${state.bagCols} 列`); } });
     for (const k of ['booster']) {
       const s = D.SUPPLIES[k];
-      out.push({ key: k, ico: s.ico, name: s.name, text: s.desc, next: '', needs: asNeeds(D.FIELD[k]()), act: _t('制作'), make: () => toast(s.name + ' · ' + addLoot('sup:' + k, 1).text) });
+      out.push({ key: k, ico: itemIco(D.goodsDef('sup:' + k)), name: s.name, text: s.desc, next: '', needs: asNeeds(D.FIELD[k]()), act: _t('制作'), make: () => toast(s.name + ' · ' + addLoot('sup:' + k, 1).text) });
     }
     for (const id of state.plans) {
       const f = D.FURNITURE.find(x => x.id === id);
-      if (f) out.push({ key: 'furn:' + id, ico: '📜', name: f.name, text: f.bonusText, next: '', needs: Object.entries(f.craftCost).map(([mat, n]) => ({ id: mat, n })), act: _t('制作'),
+      if (f) out.push({ key: 'furn:' + id, ico: furnitureIcon(f), name: f.name, text: f.bonusText, next: '', needs: Object.entries(f.craftCost).map(([mat, n]) => ({ id: mat, n })), act: _t('制作'),
         make: () => toast(f.name + ' · ' + addLoot('furn:' + id, 1).text) });
     }
     return out;
