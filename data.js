@@ -585,15 +585,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
   const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.1 };
   const POISON_REP = 10;
-  // Every slip costs one reputation: a long wait at the door, for the food or for the bill, food that is not to their taste, a wish
-  // that is not on the menu, and leaving angry on top of those. A diner loses about one per guest at most, and never falls below the 20 it starts with.
-  // A guest without a slip may spread the word: +1 for plain service, +3 when everything was right (`perfect` in app.js).
-  // The better known the diner, the fewer of them are news, and the more stars it takes: `tops` is the reputation that dishes of 0 to 5 stars can reach.
+  // Reputation is how good the diner is known to be. Every guest expects the service such a diner should give (expect: 0 to 5.5, on the scale
+  // of dish stars: 150 is 1, 750 is 2, 3750 is 3, 18750 is 4, 93750 is 5) and compares it with what they got (served: the dish's stars, less
+  // `slip` for each slip, plus `best` when everything was right; a guest who leaves without a meal got 0). About the same (closer than `even`)
+  // changes nothing. Better raises it by `up` per star of the gap. Worse lowers it by `down` per star of the gap, times 1 + expect, so a let-down
+  // costs more the higher the expectation was. The higher the reputation, the harder it is to raise. It never falls below `floor`.
   const FAME = {
-    floor: 20, tops: [0, 150, 800, 4000, 20000, Infinity], plain: 1, best: 3,
-    perMinute: rep => Math.ceil(FOOTFALL.perHour(rep) / 60),
-    stars: rep => FAME.tops.findIndex(top => rep < top),     // the fewest stars that still raise it
-    chance: (rep, stars) => { const top = FAME.tops[Math.max(0, Math.min(5, stars || 0))]; return rep >= top ? 0 : Math.min(1, Math.sqrt(150 / Math.max(1, rep))) * Math.min(1, 2 * (1 - rep / top)); }
+    floor: 20, slip: .75, best: .5, even: .25, up: 2, down: .75,
+    expect: rep => Math.max(0, Math.min(5.5, 1 + Math.log(Math.max(1, rep) / 150) / Math.log(5))),
+    served: (stars, slips, perfect) => Math.max(0, (stars || 0) - FAME.slip * (slips || 0) + (perfect ? FAME.best : 0)),
+    // The change for one guest; fractions are rounded by chance where it is used.
+    change: (rep, served) => { const e = FAME.expect(rep), gap = served - e; return Math.abs(gap) < FAME.even ? 0 : gap > 0 ? FAME.up * gap : FAME.down * gap * (1 + e); },
+    // Losses in one minute stop at about this much, so one bad spell does not wipe out a diner.
+    perMinute: rep => Math.ceil(FOOTFALL.perHour(rep) / 60 * (1 + FAME.expect(rep))),
+    stars: rep => Math.min(5, Math.ceil(FAME.expect(rep) + FAME.even)),     // the fewest dish stars that still raise it, when nothing goes wrong
+    // Once: a new dish of 0 to 5 stars, at most `newDishPerDay` a day; the same foods with the same methods never count twice, the same
+    // foods (seasoning left out) at most `sameFoods` times. A recipe that is learned: collection recipes by rarity I to VI.
+    newDish: [0, 2, 4, 8, 15, 25], newDishPerDay: 3, sameFoods: 2,
+    recipe: [3, 6, 10, 16, 25, 40]
   };
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   // Room geometry is independent of the packed shape in the exploration box.

@@ -18,7 +18,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, touch: touchTable, admit: admitGuest, fresh: newGuest, see: staffFrame, frame: kitchenFrame, defaults: defaultState };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, touch: touchTable, admit: admitGuest, fresh: newGuest, see: staffFrame, frame: kitchenFrame, defaults: defaultState, fameForNew, fameForRecipe };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -138,8 +138,8 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   for (let i = 0; i < 5; i++) tick();
   assert.equal(state.seats[1].elapsed, 0); state.seats[0] = null; tick(); tick(); assert(state.seats[1].elapsed > 0);
 }
-{ // At the counter: one reputation for every slip, 10 for poison and nothing on top. A content guest adds 1, one who found everything right 3,
-  // but only for a dish with enough stars. A long meal pays a tenth more.
+{ // At the counter, every guest weighs what they got against what the reputation promised (FAME.expect): better raises it, worse lowers it,
+  // about the same changes nothing; poison costs 10 and nothing on top. A long meal pays a tenth more. (Math.random is 0 here: fractions round up.)
   const random = vm.runInContext('Math.random', c);
   const pay = ({ rep = 100, ...over }) => {
     setup({ rep }); D.FOOTFALL.perHour = () => 600; state.gold = 1000;
@@ -148,25 +148,28 @@ const events = word => state.events.filter(e => e.includes(word)).length;
     return [state.rep - rep, state.gold - 1000];
   };
   assert.deepEqual(pay({ unhappy: true, tasteResult: 'broken' }), [-1, 100]);
-  assert.deepEqual(pay({ unhappy: true, slips: ['food'], tasteResult: 'love' }), [-1, 100], 'late food'); assert.deepEqual(pay({ unhappy: true, slips: ['seat', 'food', 'taste', 'wish'] }), [-4, 100], 'every slip counts');
+  assert.deepEqual(pay({ unhappy: true, slips: ['food'], tasteResult: 'love' }), [-1, 100], 'late food'); assert.deepEqual(pay({ unhappy: true, slips: ['seat', 'food', 'taste', 'wish'], rep: 4000, edibleStars: 4 }), [-7, 110], 'every slip counts');
   assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-10, -200]);
-  assert.deepEqual(pay({}), [1, 100]); assert.deepEqual(pay({ perfect: true, linger: true }), [3, 110]);
-  assert.deepEqual(pay({ perfect: true, rep: 150 }), [0, 100], 'one star is no news here'); assert.deepEqual(pay({ perfect: true, rep: 150, edibleStars: 2 }), [3, 100]);
+  assert.deepEqual(pay({}), [1, 100]); assert.deepEqual(pay({ perfect: true, linger: true }), [2, 110]);
+  assert.deepEqual(pay({ rep: 150 }), [0, 100], 'one star is what 150 promises: no change'); assert.deepEqual(pay({ perfect: true, rep: 150, edibleStars: 2 }), [3, 100]);
+  assert.deepEqual(pay({ rep: 4000, edibleStars: 5, perfect: true }), [5, 110], 'far better than promised'); assert.deepEqual(pay({ rep: 20000, edibleStars: 5, perfect: true }), [3, 110], 'higher up, the same dish raises it less');
+  assert.deepEqual(pay({ rep: 4000, edibleStars: 2 }), [-4, 100], 'worse than promised'); assert.deepEqual(pay({ rep: 20000, edibleStars: 2 }), [-8, 100], 'the higher the promise, the more a let-down costs');
   const { chance } = D.LINGER; assert.equal(chance(0), 0); assert.equal(chance(1000), .05); assert.equal(chance(10000), .5); assert.equal(chance(1e6), .5);
 }
 { // However many guests leave unhappy, a diner loses only so much per minute, and nothing below 20.
-  Object.assign(D.FOOTFALL, flow); assert.deepEqual([0, 500, 3000, 1e5].map(D.FAME.perMinute), [4, 8, 16, 60]);
-  // Better known: fewer guests are news, and it takes more stars. Nothing raises it past what the dishes can reach.
+  Object.assign(D.FOOTFALL, flow); assert.deepEqual([0, 500, 3000, 1e5].map(D.FAME.perMinute), [4, 22, 61, 360]);
+  // What each reputation promises, in dish stars, and the fewest stars that still raise it. Past 5.5 nothing can.
+  assert.deepEqual([20, 150, 750, 3750, 18750, 93750, 1e6].map(r => +D.FAME.expect(r).toFixed(2)), [0, 1, 2, 3, 4, 5, 5.5]);
   assert.deepEqual([20, 150, 800, 4000, 20000, 1e6].map(D.FAME.stars), [1, 2, 3, 4, 5, 5]);
-  for (const stars of [1, 2, 3, 4, 5]) { const at = rep => D.FAME.chance(rep, stars), top = D.FAME.tops[stars]; assert(at(20) === 1 && at(100) >= at(400) && at(400) >= at(3000)); if (top < 1e9) assert.equal(at(top), 0); }
-  assert(D.FAME.chance(1e6, 5) > 0); assert.equal(D.FAME.chance(20, 0), 0);
+  assert.equal(D.FAME.change(1e6, D.FAME.served(5, 0, true)), 0);
+  for (const rep of [20, 150, 800, 4000, 20000]) assert(D.FAME.change(rep, 5.5) > D.FAME.change(rep * 5, 5.5), 'harder to raise higher up: ' + rep);
   const empty = (rep, sec) => {
     setup({ tables: 4, beef: 0, rep }); state.autoGatherSec = -1e9; Object.assign(D.FOOTFALL, flow); let left = 0;
     for (let i = 0; i < sec; i++) { const e = state.events[0]; tick(); if (state.events[0] !== e) left++; }
     return [state.rep, left];
   };
-  const [rep, left] = empty(3000, 600); assert(rep < 2950 && rep >= 3000 - 16 * 11, 'about one per guest at most: ' + rep); assert(left > 90, left);
-  assert.equal(empty(25, 1200)[0], 20); assert.equal(empty(7, 300)[0], 7, 'below 20 nothing is lost');
+  const [rep, left] = empty(3000, 600); assert(rep < 2950 && rep >= 3000 - 61 * 11, 'only so much a minute: ' + rep); assert(left > 90, left);
+  assert.equal(empty(25, 1200)[0], 25, "a diner this new promises nothing, so nothing is lost"); const low = empty(60, 1200)[0]; assert(low >= 40 && low <= 50, "a let-down costs less as the promise shrinks: " + low); assert.equal(empty(7, 300)[0], 7, 'below 20 nothing is lost');
   assert(!state.events.some(e => e.includes('名声 -1')), 'the ticker names a loss only when there is one');
 }
 { // With real arrivals nobody is lost or counted twice, and every seat change keeps its guest.
@@ -213,4 +216,20 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   state.seats[0] = { uid: 8, spriteId: 12, phase: 'thinking', arrived: true, elapsed: 5, thinkDuration: 0, custName: 'y', slips: [] };
   tick(); assert.equal(state.regulars[12].last, 'wish', 'nothing to eat'); assert.equal(state.regulars[12].days, 0);
 }
-console.log('Guests passed: first touch, waiting inside, escorts, crowding, empty pantry, bowls, unhappy, poison, long meals');
+{ // A new dish raises reputation once, by its stars; a learned collection recipe by its rarity. The same foods with the same methods never count
+  // twice, the same foods (seasoning left out) at most twice, three dishes a day. An old save's dishes count as already rewarded.
+  setup({ rep: 1000 }); const { fameForNew, fameForRecipe } = c.game, D = c.game.D;
+  const food = Object.keys(D.ITEMS).filter(k => !D.isSpice(k) && !D.isVessel(k) && D.ITEMS[k].cat !== 'junk'), salt = Object.keys(D.ITEMS).find(k => D.isSpice(k));
+  const dish = (foods, methods, stars = 3) => ({ id: Math.random(), name: 'x', edibleStars: stars, methods, steps: methods.length, materials: Object.fromEntries(foods.map(k => [k, 1])) });
+  state.fameNew = null; state.dishes = [dish([food[0]], ['flame'])];
+  assert.equal(fameForNew(dish([food[0]], ['flame'])), 0, 'an old dish is not new');
+  assert.equal(fameForNew(dish([food[1]], ['flame'], 5)), D.FAME.newDish[5]); assert.equal(state.rep, 1000 + D.FAME.newDish[5]);
+  assert.equal(fameForNew(dish([food[1], salt], ['flame'], 5)), 0, 'seasoning makes no new dish');
+  assert.equal(fameForNew(dish([food[1]], ['flame', 'flame'], 5)), 0, 'nor does the same method again');
+  assert.equal(fameForNew(dish([food[1]], ['steam'], 2)), D.FAME.newDish[2], 'the same foods another way: once more');
+  assert.equal(fameForNew(dish([food[1]], ['smoke'], 2)), 0, 'but not a third time');
+  assert.equal(fameForNew(dish([food[2]], ['flame'], 1)), D.FAME.newDish[1]); assert.equal(fameForNew(dish([food[6]], ['flame'], 4)), 0, 'three a day');
+  state.fameNew.day = 'yesterday'; assert.equal(fameForNew(dish([food[3]], ['flame'], 0)), 0, 'an inedible dish is no news'); assert.equal(fameForNew(dish([food[4]], ['flame'], 1)), D.FAME.newDish[1]);
+  const ur = D.UR_RECIPES.find(r => r.tier === 5), rep = state.rep; fameForRecipe(ur, { ...dish([food[5]], ['flame']), name: ur.name }); assert.equal(state.rep - rep, D.FAME.recipe[5]);
+}
+console.log('Guests passed: first touch, waiting inside, escorts, crowding, empty pantry, bowls, unhappy, poison, long meals, new dishes');
