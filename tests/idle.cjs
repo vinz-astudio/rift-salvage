@@ -8,6 +8,7 @@ function boot(save) {
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, confirm: () => true, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; writes++; } }, setTimeout: noop, clearTimeout: noop, setInterval: (f, ms) => { if (ms === 1000) clock = f; }, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now, FileReader: class { readAsText(text) { this.result = text; this.onload(); } } });
   vm.runInContext('Date.now = () => wall()', c);
+  vm.runInContext('{ let seed = 20261; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647; }', c);   // the same luck in every run
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, importSave };})();');
