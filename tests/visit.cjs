@@ -68,6 +68,24 @@ assert.deepEqual(Array.from(D.BOSS_LOOKS, x => x.sprite).sort((a, b) => a - b), 
     assert(lines.filter(t => t.includes('结账')).length > 5, crew + ': guests pay in the live view: ' + lines.length);
   }
 
+  // One table in a crowded diner: our patience runs down while we wait, for the table and for a slow dish, but we never leave before we have eaten.
+  {
+    let empty = 0;
+    for (let round = 0; round < 40; round++) {
+      const small = shopOf('nobody', { rep: 20, menu: [dish('slow', Array(12).fill(stove.methods[0]))] });
+      small.layout = small.layout.filter(n => n.id !== 'f_scrap_table' || n.x === 1);
+      const slow = ctx.RIFT_VISIT.open(small), me = () => slow.scene.seats.find(x => x?.me) || slow.scene.guests.find(x => x.me);
+      slow.order(small.menu[0]); let ate = false, least = 100;
+      for (let i = 0; i < 900 && !(ate && !me()); i++) {
+        slow.step(); check(slow.scene);
+        assert(ate || me(), 'we left hungry');
+        if (me()) { least = Math.min(least, me().patienceLeft); ate ||= me().phase === 'eating'; }
+      }
+      assert(ate && !me(), 'we eat, then leave'); assert(least < 100, 'patience runs down'); empty += least === 0;
+    }
+    assert(empty > 0, 'also with no patience left');
+  }
+
   // Nothing on the menu, or no stove for it: closed, as at home. Our own order still comes, if there is a table.
   for (const more of [{ menu: [] }, { menu: [dish('z', [other.methods[0]])] }]) {
     shop = shopOf('full', more); const shut = ctx.RIFT_VISIT.open(shop);
