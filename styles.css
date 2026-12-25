@@ -1471,6 +1471,13 @@ html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !imp
 /* The codex is a scene, not a window: head, tabs, search and filters stay, the cards scroll. */
 .codex-view{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:0 12px 6px;background:#201d25}
 .codex-view > .scene-head{margin:0 -12px -6px}
+.codex-bar{flex:1 1 0;display:block;height:44px;padding:5px 10px}
+.codex-bar > span{display:flex;align-items:baseline;gap:6px;line-height:18px;white-space:nowrap}
+.codex-bar b,.codex-bar small{min-width:0;overflow:hidden;text-overflow:ellipsis} .codex-bar b{flex:none;font-size:13px} .codex-bar small{flex:0 1 auto;font-size:11px;opacity:.75}
+.codex-bar em{flex:none;margin-left:auto;font-style:normal;font-weight:800;font-size:15px;color:#ffc85a}
+.codex-bar > i{--p:0;display:block;height:10px;margin-top:3px;border:1px solid #7c5738;border-radius:6px;background:linear-gradient(90deg,#d9822e,#ffc85a) 0 0/calc(var(--p)*1%) 100% no-repeat #120d15;transition:background-size .3s}
+.codex-bar.full > i{background-image:linear-gradient(90deg,#4f9a5b,#8fd98a)} .codex-bar.full em{color:#8fd98a}
+@media (prefers-reduced-motion:reduce){.codex-bar > i{transition:none}}
 .codex-find{display:flex;gap:6px;margin:6px 0}
 .codex-find select{flex:0 1 auto;min-width:0;max-width:112px;min-height:38px;background:#090d16;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 5px;font:inherit;font-size:12px}
 .codex-view .subtab-btn{padding:8px 2px}

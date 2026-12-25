@@ -2382,7 +2382,7 @@ window.RIFT_EN = {
   "遗迹": "Ruins",
   "持有": "Owned",
   "未获得": "Missing",
-  " · 共 {0} 件": " · {0} pcs",
+  "共 {0} 件": "{0} pcs",
   "没有符合条件的条目。": "Nothing matches.",
   "未发现": "Unknown",
   "零件用「交换订单」换，探索、战斗和食材市场也有。": "Get parts from swap orders, exploring, fights and the market.",
