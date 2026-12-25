@@ -13,7 +13,7 @@ from PIL import Image
 LINE, Q = np.array([20.5, 19, 17]), [5, 25, 50, 75, 95]
 FILL, DEEP = np.array([37, 47, 57, 68, 86.]), {n: np.array([34, 42.5, 55, 68, 86.]) for n in ('titan_event', 'boar_event')}
 # Dark places that are neither line nor fill and stay dark: corners of an outline around them, x and y in thousandths of the picture.
-HOLLOW = {'titan_event': [(449, 398), (588, 391), (614, 441), (676, 414), (735, 445), (789, 487), (763, 541), (643, 549), (487, 507), (446, 449)]}
+HOLLOW = {'titan_event': [(421, 412), (436, 391), (519, 395), (579, 432), (639, 399), (696, 415), (733, 428), (725, 505), (673, 494), (471, 492), (419, 470)]}
 
 def curve(x, y):
     g = np.arange(0, 100.5, .5); k = np.exp(-.5 * (np.arange(-12, 13) / 5) ** 2)
