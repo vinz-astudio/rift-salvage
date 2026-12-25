@@ -290,6 +290,9 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   a.equipBag = [roll('eq_a', 1, { dmg: 2 }), roll('eq_b', 2, { dmg: 1 }), roll('eq_c', 1, { dmg: 1 })]; a.gearInv = { iron_shovel: 1, pot_vest: 2 };
   assert.equal(T.toggleLock('eq_a'), true); assert(T.isLocked('eq_a')); T.toggleLock('pot_vest');
   assert.deepEqual(J(T.spareGear()), [['eq_b', 1], ['eq_c', 1], ['iron_shovel', 1]], 'locked and worn stay out');
+  T.toggleLock('pot_vest'); a.presets.push({ no: 7, equip: { handR: 'eq_c', body: 'pot_vest' } });
+  assert.deepEqual(J(T.spareGear()), [['eq_b', 1], ['iron_shovel', 1], ['pot_vest', 1]], 'preset pieces stay; of a made one in a preset one copy stays');
+  a.presets.pop(); T.toggleLock('pot_vest');
   assert.equal(T.salvageGear([['eq_a', 1]]), null, 'a locked piece stays'); assert.equal(T.salvageGear([['pot_vest', 2]]), null);
   assert.deepEqual(J(A.normalize({ ...J(a), locked: ['eq_a', 'eq_a', 'gone', 7, 'pot_vest'] }).locked), ['eq_a', 'pot_vest']);
   y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); let lk = y.get('tabTrip').innerHTML;

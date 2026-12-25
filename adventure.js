@@ -1507,11 +1507,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return [...rolledBag().filter(it => useless(it) && !inPreset(it.uid) && !isLocked(it.uid)).map(it => [it.uid, 1]),
         ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && !isLocked(id) && (adv().equip[D.EQUIP_ITEMS[id].slot] === id || useless(D.EQUIP_ITEMS[id]))).map(id => [id, gearBag()[id] - (inPreset(id) && adv().equip[D.EQUIP_ITEMS[id].slot] !== id ? 1 : 0)]).filter(([, n]) => n > 0)];
     }
-    // Everything spare that is not locked: what「一键拆解」takes. Pieces in a preset go too; the question says how many.
+    // What「一键拆解」takes: everything spare that is not locked and not in a gear preset. Of a made piece in a preset one stays, unless it is worn.
     function spareGear() {
       const worn = Object.values(adv().equip || {});
-      return [...rolledBag().filter(x => !worn.includes(x.uid) && !isLocked(x.uid)).map(x => [x.uid, 1]),
-        ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && !isLocked(id)).map(id => [id, gearBag()[id]])];
+      return [...rolledBag().filter(x => !worn.includes(x.uid) && !isLocked(x.uid) && !inPreset(x.uid)).map(x => [x.uid, 1]),
+        ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && !isLocked(id)).map(id => [id, gearBag()[id] - (inPreset(id) && !worn.includes(id) ? 1 : 0)]).filter(([, n]) => n > 0)];
     }
     const partsOf = list => list.reduce((all, [id, n]) => { for (const [m, c] of Object.entries(salvageParts(id))) all[m] = (all[m] || 0) + c * n; return all; }, {});
     // ---- gear presets: what is worn, by place. Loading one changes every place it can; pieces that are gone leave theirs as it is.
@@ -1602,15 +1602,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           : `<div class="foot-lines"><small class="flavour">${it.desc}</small><div class="foot-mats">${mats(it.craftCost)}</div></div><div class="foot-keys"><button class="gold-key" data-craft="${id}" ${canMake(it) ? '' : 'disabled'}><b>${_t('制作')}</b></button></div>`;
         const spare = spareGear(), spareCount = spare.reduce((n, [, c]) => n + c, 0);
         pane.innerHTML = `<div class="sets-head"><h3 class="trip-head">${_t('持有的装备')}</h3><button class="pill-btn danger" id="btnSalvageSpare" ${spareCount ? '' : 'disabled'}>${_t`一键拆解 ${spareCount} 件`}</button></div>
-          <p class="exp-note">${_t('一键拆解会留下已锁定 🔒 和身上穿着的装备。')}</p>
+          <p class="exp-note">${_t('一键拆解会留下已锁定 🔒、身上穿着和装备预设里的装备。')}</p>
           ${uselessCount ? `<div class="sweep-row"><span>${_t`有 ${uselessCount} 件每项属性都不比身上穿的强`}</span><button class="pill-btn danger" id="btnSalvageAll">${_t`拆解这 ${uselessCount} 件`}</button></div>` : ''}
           ${owned.length ? `<div class="store-grid">${owned.map(([id, x, n]) => tile('own:' + id, `data-own="${id}"`, x, n > 1 ? '×' + n : '', false, isLocked(id))).join('')}</div>` : `<p class="exp-note">${_t('还没有可穿戴的装备，打败首领会掉落，也可以在下面制作。')}</p>`}
           <h3 class="trip-head">${_t('制作装备')}</h3><div class="store-grid">${makes.map(x => tile('new:' + x.id, `data-new="${x.id}"`, x, '', !canMake(x))).join('')}</div>
           <div class="war-foot store-detail" style="--gc:${tierColor(it)}"><div class="war-foot-head">${face(it)}<div><div class="gear-name"><b>${it.name}</b>${mine ? lockKey(id) : ''}</div><small>${placeOf(it.slot)?.name || ''} · <span class="tier">${tierName(it)}</span></small>${statChips(it)}</div></div>${foot}</div>`;
         if (uselessCount) salvageKey(pane.querySelector('#btnSalvageAll'), useless, _t`拆解这 ${uselessCount} 件？`);
         if (spareCount) {
-          const kept = spare.filter(([id]) => inPreset(id)).reduce((n, [, c]) => n + c, 0);
-          salvageKey($('btnSalvageSpare'), spare, _t`一键拆解 ${spareCount} 件装备？`, kept ? _t`其中 ${kept} 件在装备预设里，拆了预设会缺件。` : '');
+          salvageKey($('btnSalvageSpare'), spare, _t`一键拆解 ${spareCount} 件装备？`);
         }
       }
       // Salvage asks first, on the game's own card, and says what comes back.
