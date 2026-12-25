@@ -52,7 +52,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const FIXTURES_3D = new Set(['w_lamp', 'w_lantern']);
   const ASYM_LEFT = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13,
     f_wok: 14, f_steamer: 15, f_fryer: 16, f_grill: 17, f_solar: 18, f_pulse: 19 };
-  const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
+  const TOP = [40, 37, 36, 37];                       // table-top height above the tile centre: 34 to 41, so a seated guest shows the whole face (tools/lower-tables.py)
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff' };
@@ -850,7 +850,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (hi>=lo) {
           const rug = id==='f_carpet_rug';
           // Ignore projecting signboards, leaves and tabletops when finding the feet.
-          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus','f_fan','f_lampjar'].includes(id) ? 0.125 : 0.34)*(yMax-top);
+          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus','f_fan','f_lampjar','f_tyre','f_manhole'].includes(id) ? 0.125 : 0.34)*(yMax-top);
           let left=N, right=-1;
           for (let x=lo;x<=hi;x++) if (bottom[x]>=yMax-band) {
             left=Math.min(left,x); right=x;
@@ -863,7 +863,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a=Math.max(a,bottom[x]+1+(x+1-cx)/2);
             b=Math.max(b,bottom[x]+1+(cx-x)/2);
           }
-          const round = ['f_barrel_stove','f_water_fountain','f_neon_sign','f_shroom_lamp','f_potted_moss','f_cactus','o_clock','o_lantern','f_fan','f_lampjar','f_tireflower','f_spool'].includes(id);
+          const round = ['f_barrel_stove','f_water_fountain','f_neon_sign','f_shroom_lamp','f_potted_moss','f_cactus','o_clock','o_lantern','f_fan','f_lampjar','f_tireflower','f_spool','f_tyre','f_manhole'].includes(id);
           const cy=rug ? (top+yMax+1)/2 : round ? yMax+1-width*.21 : (a+b)/2-width/4;
           let rx=a-cy, ry=b-cy;
           if (rug) {
