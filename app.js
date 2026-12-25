@@ -370,6 +370,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.guide = { v: 4, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(whole(g.bank, 99) ? { bank: whole(g.bank, 99) } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
+    // What the main quest counted before there were lessons is not asked for again.
+    for (const [k, n] of Object.entries(save.guide.n)) if (!(save.lessons.n[k] >= n)) save.lessons.n[k] = n;
+    const cooked = (save.dishes || []).filter(d => !d?.isUR).length;
+    if (cooked > (save.lessons.n.cook_dish || 0)) save.lessons.n.cook_dish = cooked;
     save.had = obj(save.had) ? save.had : {};
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
@@ -1571,7 +1575,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
     `;
     if (expBtn) {
-      expBtn.disabled = false;
+      expBtn.disabled = false; expBtn.dataset.kind = hole.portalType || '';
       expBtn.textContent = hole.portalType === 'merchant' ? _t('🧳 进店交易') : hole.portalType === 'ruin' ? _t('🏛️ 进入遗迹') : _t('⚡ 进入裂隙');
       expBtn.onclick = () => enterRiftHole(hole.id);
     }
@@ -2724,7 +2728,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
     let vfxFired = false;
     if (r.chargeFull) noteGuide('break');
-    if (names.length) noteGuide('skill_fire');
+    if (r.fired?.length) noteGuide('skill_fire');
+    if (activeTarget.battle) noteBest('combo', activeTarget.battle.maxCombo || 0);
     if (r.reacts?.length) noteGuide('react');
     const react = r.reacts?.length ? window.RIFT_ADVENTURE.REACTIONS[r.reacts.at(-1)].name : '';
     const word = { bare: [_t('💥 铁甲全碎！伤害大增'), '#ffcf54'], mend: [_t('⛓️ 铁甲复原了'), '#c3cfdb'], fake: [_t('🌿 绿色是假的，被反击！'), '#9be88f'], counter: [_t('🐾 按空了，被反击！'), '#ff7a6b'], clash: [_t('☠️ 颜色不对，中毒了！'), '#c78bff'] }[r.note];
@@ -4400,10 +4405,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       emp.unpaidDebt = false;
       pushEvent(_t`🧾 已为「${emp.name}」结算日薪 ${wage} 金币`);
     } else {
-      emp.loyalty = Math.max(0, emp.loyalty - 30);
+      const kept = Date.now() < (state.payGrace || 0);
+      if (!kept) emp.loyalty = Math.max(0, emp.loyalty - 30);
       emp.unpaidDebt = true;
       if (away) awayStaff.owed.add(emp.name);
-      pushEvent(_t`⚠️ 拖欠「${emp.name}」日薪 ${wage} 金币！忠诚 -30（余 ${emp.loyalty}）`);
+      pushEvent(kept ? _t`⚠️ 拖欠「${emp.name}」日薪 ${wage} 金币！涨薪首日不扣忠诚` : _t`⚠️ 拖欠「${emp.name}」日薪 ${wage} 金币！忠诚 -30（余 ${emp.loyalty}）`);
     }
   }
 
@@ -4429,8 +4435,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (let idx = state.staff.length - 1; idx >= 0; idx--) {
         const emp = state.staff[idx];
         const wantsDuty = (shift === 'morning' && emp.shiftMorning) || (shift === 'evening' && emp.shiftEvening);
-        if (emp.shiftMorning && emp.shiftEvening && emp.onDuty && emp.lastPaidDay !== dayIdx) {
-          if (emp.lastPaidDay !== undefined) settleEmployeeWage(emp);
+        if (emp.shiftMorning && emp.shiftEvening && emp.onDuty && Math.floor(emp.lastPaidDay ?? -1) !== dayIdx) {
+          if (emp.lastPaidDay !== undefined && emp.lastPaidDay !== dayIdx - .5) settleEmployeeWage(emp);   // .5: that hour was paid when its morning shift ended
           emp.lastPaidDay = dayIdx;
           if (emp.loyalty <= 0) { staffQuits(idx, _t`🚪 ${emp.name} 因欠薪忠诚归零，已离职！`); continue; }
         }
@@ -4438,8 +4444,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           emp.onDuty = false;
           emp.restStartMin = m;
           emp.restNeedMin = 15 + Math.floor(Math.random() * 16);
-          if (emp.lastPaidDay !== dayIdx) {
-            emp.lastPaidDay = dayIdx;
+          if (Math.floor(emp.lastPaidDay ?? -1) !== dayIdx) {
+            emp.lastPaidDay = dayIdx + (minInHour ? .5 : 0);
             settleEmployeeWage(emp);
             if (emp.loyalty <= 0) { staffQuits(idx, _t`🚪 ${emp.name} 因欠薪忠诚归零，已离职！`); continue; }
           }
@@ -4824,14 +4830,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const gInterval = getGatherIntervalSec();
 
     // Free gathering starts while there is still something to cook.
-    if (sourceDishes.some(d => portionsOf(d) < GATHER_BELOW)) {
+    // What the chef orders ahead must not hide a need: gathering is free and goes on above his stock.
+    const below = Math.max(GATHER_BELOW, chefOrders() ? 2 * D.ORDER.ahead(state.rep, sourceDishes.length) : 0);
+    if (sourceDishes.some(d => portionsOf(d) < below)) {
       state.autoGatherSec = (state.autoGatherSec || 0) + 1;
       if (state.autoGatherSec >= gInterval) {
         state.autoGatherSec = 0;
         const outOfFood = !affordableDishes.some(canCookDishFromVault), missingIds = [], rare = [];   // gold-tier and rarer items must be found or bought
         for (const d of sourceDishes) {
           for (const [id, need] of Object.entries(d.materials || {})) {
-            if ((state.vault[id] || 0) < need * GATHER_BELOW) (D.ITEMS[id].tier <= GATHER_TOP ? missingIds : rare).push(id);
+            if ((state.vault[id] || 0) < need * below) (D.ITEMS[id].tier <= GATHER_TOP ? missingIds : rare).push(id);
           }
         }
         const m = state.market, limit = D.gatherLimit(state.upgrades.gatherQty), left = limit - (m.gathered || 0);
@@ -5034,7 +5042,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       e.wage = D.staffWage(e.role, e.skill, String(e.id).startsWith('mkt_') ? Math.max(.7, Math.min(1.5, e.wage / old || 1)) : 1);
       if ('hireFee' in e) e.hireFee = Math.round(e.wage * D.WAGE.fee);
     }
-    if (save.staff.some(e => e?.wage > 0) && Array.isArray(save.events)) save.events.unshift(_t('🧾 员工日薪已按厨艺和等级调整，可在「人员管理」查看'));
+    if (save.staff.some(e => e?.wage > 0)) save.payGrace = Date.now() + 24 * 3600e3;   // for a day unpaid wages cost no loyalty; told once the diner is on screen (tellPay)
   }
   // Names and pictures were drawn apart before v13.60. The picture stays; a name that belongs to another one is changed, once.
   function matchStaffNames(save) {
@@ -5653,7 +5661,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         m.stock -= want;
         state.vault[m.id] = (state.vault[m.id] || 0) + want;
         markDiscoveredItem(m.id);
-        cue('coin');
+        noteGuide('recipe_buy'); cue('coin');
         saveState(); updateHUD(); renderMaterialMarket();
         toast(_t`购入 ${D.ITEMS[m.id].name} ×${want}（已入仓库）`);
       };
@@ -6336,9 +6344,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
-      const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices">${D.FRONT_STYLES.map(s => {
+      const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices door-choices">${D.FRONT_STYLES.map(s => {
         const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
-        return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}><i class="door-pic" style="--n:${s.style}"></i>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></button>`;
+        return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}><i class="door-pic" style="--n:${s.style}"></i><span>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></span></button>`;
       }).join('')}</div>`;
       const colorChoices = _t`<div class="sub-head">门面涂装</div><div class="wall-choices">${D.FRONT_COLORS.map(c =>
         `<button class="${f.color === c.color ? 'on' : ''}" data-fcolor="${c.color}"><i class="wall-swatch" style="background:${c.color}"></i>${c.name}<small>${f.color === c.color ? _t('使用中') : _t('免费')}</small></button>`
@@ -6787,10 +6795,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (p?.auto && robotGrows(id)) Object.assign(state.farm[i], { auto: true, own: robot ? p.own : id });
     return '';
   }
-  function harvestPlot(i) {
+  function harvestPlot(i, robot = false) {
     const p = state.farm[i], n = batchCount(p);
     deliver(p.id, n);
-    noteGuide('harvest');
+    if (!robot) noteGuide('harvest');
     state.farm[i] = { id: p.id, end: 0, ...(p.auto ? { auto: true, own: p.own } : {}) };
     return n;
   }
@@ -6977,7 +6985,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (let n = 0; p.auto && n < 50; n++) {
         if (p.end > at) break;
         const from = p.end ? Math.max(p.end, at - 60000) : at;
-        if (p.end) { harvestPlot(i); worked = true; }
+        if (p.end) { harvestPlot(i, true); worked = true; }
         const id = robotChoice(p);
         if (!id || plantBatch(i, id, 1, from, true)) break;
         worked = true;
@@ -8063,6 +8071,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }).map(([k, fn]) => [k, byDiner(k, fn)])));
     }
   }
+  function tellPay() {
+    if (!(state.payGrace > Date.now()) || state.payTold) return;
+    state.payTold = 1;
+    const news = _t`🧾 日薪改为随厨艺和等级增加，现在全店每小时 ${state.staff.reduce((sum, e) => sum + e.wage, 0)} 金币。可在「人员管理」查看`;
+    pushEvent(news); toast(news);
+  }
   $('btnEnterGame').onclick = () => {
     if (pendingCloudConflict) { openAccountModal('account'); return; }        // choose first, or play on the wrong one
     if (Date.now() - lastTry > 5000) syncNow().catch(() => null);
@@ -8073,6 +8087,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     setMainMode('rest');
     reportPlacement();
     if (!state.bossPicked) openBossLookModal();
+    tellPay();
   };
   $('btnCoverAccount').onclick = () => openAccountModal('feedback');
   if ($('btnCoverGoogle')) {

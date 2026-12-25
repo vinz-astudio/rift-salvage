@@ -19,7 +19,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, load: loadState, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, get draft() { return draft; } };
+    globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, plan: planStaff, tasks: staffTasks, serve: serveDish, postRoles, visiblePosts, market: generateStaffCandidate, load: loadState, minutes: stepStaffMinutes, bossJob, see: staffFrame, fixCashier, floorFree, postFree, select, get draft() { return draft; } };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -171,8 +171,14 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
     staffMarket: { hourIdx: 1, list: [{ ...at('mkt_chef_1_9', 'chef', 5, 103), hireFee: 330 }] } };
   const s = g.load(JSON.stringify(old)), [plain, star, first, waiter] = s.staff.map(e => e.wage);
   assert(Math.abs(plain - pay[8]) < pay[8] * .02 && star > plain * 1.4 && first === pay[8] && waiter < 60, [plain, star, first, waiter].join());
-  assert.equal(s.staffMarket.list[0].hireFee, Math.round(s.staffMarket.list[0].wage * WAGE.fee)); assert(s.events.some(e => e.includes('日薪')));
+  assert.equal(s.staffMarket.list[0].hireFee, Math.round(s.staffMarket.list[0].wage * WAGE.fee)); assert(s.payGrace > Date.now(), 'a day to get used to it');
   same(g.load(JSON.stringify(s)).staff.map(e => e.wage), s.staff.map(e => e.wage), 'only once');
   assert.equal(g.load(null).wageV, 1, 'a new game has the new pay from the start'); assert(AWAY.rate < 1);
+  // Whoever takes the evening shift as well after the morning was paid pays that hour once; on the first day of the raise nobody leaves over wages.
+  const H = 500000, both = { ...worker('p', 'chef', 5), wage: 100, lastPaidDay: H, shiftEvening: false }, paid = [];
+  Object.assign(state, { gold: 1e6, staff: [both], lastStaffMin: H * 60, payGrace: 0 });
+  for (let m = H * 60 + 1; m <= (H + 4) * 60; m++) { const was = state.gold; if (m === (H + 1) * 60 + 35) both.shiftEvening = true; g.minutes(m * 60000); if (state.gold < was) paid.push(m - H * 60); }
+  same(paid, [90, 180, 240], 'once an hour');
+  const rested = { stamina: 100, mood: 100, loyalty: 100 }; Object.assign(both, rested); Object.assign(state, { gold: 0, payGrace: Date.now() + 1e6 }); g.minutes((H + 5) * 3600e3); assert.equal(both.loyalty, 100); state.payGrace = 0; Object.assign(both, rested); g.minutes((H + 6) * 3600e3); assert.equal(both.loyalty, 70);
   console.log('Pay passed');
 }

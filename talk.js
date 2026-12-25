@@ -1,7 +1,8 @@
 // What the people in the live view say when they are tapped. The lines are in talk-people.js, talk-diner.js and
 // talk-stories.js, Chinese and English side by side, so these files are not in tools/i18n-keys.cjs.
-// A line that was said does not come back before everything else that fits was said. What was said, and how far
-// each story was told, stays on this device.
+// A line that was said does not come back before everything else that fits was said. What was said, and which
+// stories were heard to the end, stays on this device. A story always begins with its first piece: only whoever is telling it goes on
+// with the next one, while the bubble is open. A story that was cut short is told again from the start.
 (function (g) {
   'use strict';
   const KEY = 'rift_talk_v1', KEEP = 1400;
@@ -85,25 +86,24 @@
   const answer = (text, more = false) => ({ text, more, seconds: seconds(text) });
 
   function tell(story, voice) {
-    const n = memory.told[story.id] || 0, text = story.parts[n];
-    memory.told[story.id] = n + 1;
+    const n = voice.story === story.id ? voice.part : 0, text = story.parts[n], more = n + 1 < story.parts.length;
+    memory.told[story.id] = Math.max(memory.told[story.id] || 0, n + 1);   // the furthest piece heard; all of them: done
     save();
-    const more = n + 1 < story.parts.length;
-    voice.story = more ? story.id : null;
+    voice.story = more ? story.id : null; voice.part = n + 1;
     return answer(text, more);
   }
   const done = s => (memory.told[s.id] || 0) >= s.parts.length;
   const ready = s => !done(s) && s.after.every(id => done(STORIES.find(x => x.id === id)));
 
-  // who: { id: picture, role, dish, price }, voice: an object kept on that one person.
+  // who: { id: picture, role, dish, price }, voice: an object kept on that one person. voice.story: in the middle of that story.
   function say(who, voice, st) {
     const block = STAFF[who.role], key = ['waiter', 'chef'].includes(who.role) ? block : who.id;
     const going = STORIES.find(s => s.id === voice.story);
-    if (going && !done(going)) return tell(going, voice);
+    if (going) return tell(going, voice);
     // Bosses, traders and the player as a guest tell no stories. Staff stories speak to the player as their boss.
     if (!block || (key === block && st.talk)) {
-      const open = STORIES.filter(s => s.who.includes(key) && ready(s)), begun = open.filter(s => memory.told[s.id]);
-      if (open.length && Math.random() < (begun.length ? .4 : .14)) return tell(pick(begun.length ? begun : open), voice);
+      const open = STORIES.filter(s => s.who.includes(key) && ready(s)), fresh = open.filter(s => !memory.told[s.id]);
+      if (open.length && Math.random() < .14) return tell(pick(fresh.length ? fresh : open), voice);   // one that was cut short comes back after the others
     }
     const about = aboutDiner(who, st);
     const kinds = {

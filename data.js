@@ -1208,9 +1208,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Ordering a chosen material. The price starts at `start` times the fair one and rises by `rise` for every `lot` pieces of the
   // same kind bought within the hour, and once more for every `allLot` pieces of anything, so a wide menu does not dodge it.
   // Both lots grow with the guests a diner has (`size`), so a big one can buy for all its tables. Ordering is easy but eats
-  // the profit: a plain dish soon earns nothing. Traders, the factory and exploring are cheaper.
+  // the profit. Traders, the factory and exploring are cheaper. tests/ledger.cjs runs whole diners with these numbers: no diner that
+  // is staffed for its size loses money on dishes of two stars or more, and more tables or more stars always earn more.
   // The chef keeps enough portions ready for `aheadMin` minutes of guests.
-  const ORDER = { start: 1.12, rise: .01, lot: 10, allLot: 150, maxTier: 3, aheadMin: 3,
+  const ORDER = { start: 1.08, rise: .01, lot: 10, allLot: 150, maxTier: 3, aheadMin: 3,
     size: rep => Math.max(1, FOOTFALL.perHour(rep) / 200),
     ahead: (rep, dishes) => Math.max(2, Math.ceil(FOOTFALL.perHour(rep) / 60 * ORDER.aheadMin / Math.max(1, dishes))) };
   // bought: pieces of this kind ordered this hour; all: pieces of every kind.

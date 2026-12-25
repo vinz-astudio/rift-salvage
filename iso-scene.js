@@ -156,9 +156,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { near: 142, far: 243, top: 330, lights: [[326, 238, 58, WARM, .62], [195, 205, 85, '#42ffea', .56]] },
     { near: 130, far: 248, top: 345, lights: [[42, 335, 63, WARM, .66], [338, 198, 63, WARM, .66], [206, 225, 60, '#8fe6ff', .5]] }];
   const images = {};
-  const load = (id, file) => new Promise((resolve, reject) => {
-    const img = images[id] = new Image();
-    img.onload = resolve; img.onerror = () => reject(Error('Missing artwork: ' + file)); img.src = './art/' + file;
+  // A picture that does not arrive is asked for again, a little later each time: the diner starts as soon as the last one is there.
+  const load = (id, file) => new Promise(resolve => {
+    const img = images[id] = new Image(); let tries = 0;
+    img.onload = resolve; img.onerror = () => { console.warn('Missing artwork: ' + file); setTimeout(() => { img.src = './art/' + file; }, Math.min(15000, 1000 * 2 ** tries++)); }; img.src = './art/' + file;
   });
   const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
   function drawCoverArt(canvas) {
@@ -323,7 +324,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const T = global.RIFT_TALK, wide = 34 * Math.max(1, 1 / zoom);
       if (!T) return;
       const sayTo = f => T.say({ id: f.a.id, role: f.role, dish: f.dish && String(f.dish).replace(_t('【UR】'), ''), price: f.price }, f.a.voice ||= {}, st);
-      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: clock + wait + line.seconds + (line.more ? 8 : 0) }; };   // time to read, then to find "next"
+      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: clock + wait + line.seconds + (line.more ? 15 : 0) }; };   // time to read, then to find "next"
       // The bubble lies over everything: a tap on it goes on with the story, or closes it at the end.
       const open = folk.filter(f => talking(f.a) && f.a.talk.box).reverse().find(({ a: { talk: { box: q } } }) => x > q[0] && x < q[2] && y > q[1] && y < q[3]);
       if (open) {
@@ -336,6 +337,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!hit) return;
       global.RIFT_GAME?.note('talk');
       const again = talking(hit.a);
+      if (!again && hit.a.voice) hit.a.voice.story = null;   // the bubble is gone: a story starts over
       for (const f of folk) f.a.talk = null;
       const stranger = f => !['waiter', 'chef', 'boss', 'me', 'trader'].includes(f.role);
       const near = !again && stranger(hit) && folk.find(f => f !== hit && stranger(f) && Math.abs(f.a.x - hit.a.x) + Math.abs(f.a.y - hit.a.y) < 2.4);

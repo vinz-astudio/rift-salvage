@@ -21,7 +21,7 @@ const g = boot(), s = g.state, { D } = g, gold = Object.keys(D.ITEMS).find(id =>
 g.market(); s.gold = 1e6; s.vault = {};
 const first = D.orderPrice('rotten_beef', 0); assert(first > D.getMerchantSellPrice('rotten_beef', 2), 'dearer than the market');
 const ten = g.order('rotten_beef', 10); assert.equal(ten, first * 10); assert.equal(s.gold, 1e6 - ten); assert.equal(s.vault.rotten_beef, 10);
-assert(D.orderPrice('rotten_beef', 40) > first); assert.equal(D.orderPrice('rad_fish', 0), first, 'each kind has a price of its own');
+assert(D.orderPrice('rotten_beef', 120) > first); assert.equal(D.orderPrice('rad_fish', 0), first, 'each kind has a price of its own');
 assert.equal(D.orderCost('rad_fish', 0, 25), D.orderCost('rad_fish', 0, 7) + D.orderCost('rad_fish', 7, 18));
 // Every kind shares a second rise, so a wide menu does not dodge it.
 s.gold = 1e9; const fishes = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier <= 1 && !id.endsWith('__up')).slice(0, 20); for (const id of fishes) g.order(id, 9);
@@ -53,6 +53,6 @@ const step = D.FLOORS.find(f => f.deed?.boss); Object.assign(s, { gold: 1e9, far
 s.farmLv = step.deed.farm; assert(g.ready(step)); s.farmLv = 1; s.bestTimes = { [step.deed.boss + '_1']: 9 }; assert(g.ready(step)); s.gold = step.cost - 1; assert(!g.ready(step));
 for (let i = 2; i < D.FLOORS.length; i++) assert(D.FLOORS[i].cost > D.FLOORS[i - 1].cost * 1.2, 'each step costs clearly more: ' + i);
 // Old saves: nothing bought is taken away, and the new fields appear.
-const old = JSON.parse(JSON.stringify(s)); old.floor = 13; old.gold = 5; old.upgrades.chef = 10; old.staff = []; for (const k of ['ordered', 'gathered', 'chefOrder', 'orderSpent']) delete old.market[k]; delete old.wasted;
-const o = boot(old); assert.equal(o.state.floor, 13); assert.equal(o.state.upgrades.chef, 10); o.tick(); o.state.gold = 1e5; assert(o.order('rad_fish', 3) > 0);
+const old = JSON.parse(JSON.stringify(s)); old.floor = 13; old.gold = 5; old.upgrades.chef = 10; old.staff = [{ ...chef, wage: 90 }]; old.wageV = 0; for (const k of ['ordered', 'gathered', 'chefOrder', 'orderSpent']) delete old.market[k]; delete old.wasted;
+const o = boot(old); assert.equal(o.state.floor, 13); assert.equal(o.state.upgrades.chef, 10); assert(o.state.staff[0].wage > 90 && o.state.payGrace, 'the raise runs while the game starts'); o.tick(); o.state.gold = 1e5; assert(o.order('rad_fish', 3) > 0);
 console.log('Economy passed: orders, chef, free gathering, hours away, deeds, old saves');

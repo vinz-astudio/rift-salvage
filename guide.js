@@ -162,6 +162,7 @@
     // A new skill rather than a better old one, so that there is something to put in a slot next.
     const fresh = G.learnable().filter(id => !S().adv.tree[id]), pick = has('.tree-node.pick')?.dataset.node, near = fresh.find(id => has(`[data-node="${id}"]`));
     if (near && !fresh.includes(pick)) return [`[data-node="${near}"]`, _t('选一个还没学的技能')];
+    if (fresh.length && !near) return [`[data-branch="${window.RIFT_ADVENTURE.TREE[fresh[0]].col}"]`, _t('点有红点的分支')];
     return has('#btnLearn:not(:disabled)') ? ['#btnLearn', _t('点「学会」或「升级」')] : has('.tree-node.todo') ? ['.tree-node.todo', _t('点一个亮着的技能')] : ['[data-branch].todo', _t('点有红点的分支')];
   }
   const canLearn = () => G.learnable().length > 0;
@@ -180,7 +181,8 @@
     if (S().gold < cost) return ['', short(cost)];
     return toPage('rest', 'btnRest', 'rest', 'upg', _t('运作经营'), _t('餐厅升级')) || [`[data-upg="${key}"]`, _t`升级「${u.name}」`];
   }
-  const spareGear = () => { const a = S().adv, id = Object.keys(a.gearInv).find(k => a.gearInv[k] > 0); return id ? [id, D.EQUIP_ITEMS[id].slot] : a.equipBag[0] ? [a.equipBag[0].uid, a.equipBag[0].slot] : null; };
+  // A piece for a place that is still empty.
+  const spareGear = () => { const a = S().adv, own = Object.keys(a.gearInv).filter(k => a.gearInv[k] > 0).map(id => [id, D.EQUIP_ITEMS[id].slot]).concat(a.equipBag.map(e => [e.uid, e.slot])); return own.find(([, slot]) => !a.equip[slot]) || null; };
   function toGear() {
     const one = spareGear(), way = toPage('trip', 'btnTrip', 'trip', one ? 'gear' : 'store', _t('装备属性'), one ? _t('装备配置') : _t('装备仓库'));
     if (way) return way;

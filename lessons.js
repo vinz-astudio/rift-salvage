@@ -23,9 +23,11 @@
   const permit = page('trip', 'btnProbTable', 'explore', '', _t('探索执照'), '', '#btnUpExplore:not(:disabled)', _t('经验和金币都够了就点「升级」'));
   const toDiner = () => G.editMode ? leaveWindow() : G.mainMode !== 'rest' ? toScene('btnModeRest', DINER) : leaveWindow();
   const diner = text => () => toDiner() || ['', text];
+  // A piece in hand is put down, and one that was picked but not owned is made or bought, before the next card is asked for.
   const build = (tab, name, sel, text) => () => {
     if (!G.editMode) return toDiner() || ['#btnEditLayout', _t('点右下角的「布置」')];
-    return tab && !has(`[data-build="${tab}"].active`) ? [`[data-build="${tab}"]`, _t`点「${name}」`] : at(sel, text);
+    return tab && !has(`[data-build="${tab}"].active`) ? [`[data-build="${tab}"]`, _t`点「${name}」`] : !tab ? at(sel, text)
+      : has('#draftBar:not([hidden])') ? ['#draftPut', _t('拖到合适的位置，点「完成」放下')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
   };
   const farm = (key, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'farm' ? toScene('btnFarm', FARM) : at($('farmSheet').hidden ? key : '', text);
   const order = () => {
@@ -35,7 +37,7 @@
     return at('[data-order-id]:not(:disabled)', _t('选一样买得起的食材'));
   };
   const bag = (sel, text) => () => G.window === 'bag' ? at(sel, text) : Q.toCruise() || ['#btnBag', _t('点「收纳」')];
-  const portal = (kind, text) => () => Q.toCruise() || (has('.portal-' + kind) ? at(has('#stageBox .hole-readout.odd') ? '#btnExploreHole:not(:disabled)' : '.portal-' + kind, text) : ['#mainScanPad', _t('点「扫描」。没有出现就再扫一次')]);
+  const portal = (kind, text) => () => Q.toCruise() || (has('.portal-' + kind) ? at(has(`#btnExploreHole[data-kind="${kind}"]:not(:disabled)`) ? '#btnExploreHole' : '.portal-' + kind, text) : ['#mainScanPad', _t('点「扫描」。没有出现就再扫一次')]);
   const codex = (sel, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'codex' ? toScene('btnCodex', _t('图鉴')) : at(sel, text);
   const hub = (sel, text) => () => { const go = Q.toBoss(); return go[0] === '.raid-keys' ? at(sel, text) : go; };
   const raid = text => hub('.raid-keys', text);
@@ -45,10 +47,13 @@
   const craft = () => gear('store', _t('装备仓库'), '[data-craft]:not(:disabled)', has('[data-craft]:not(:disabled)') ? _t('点「制作」') : _t('选一件材料够的装备。缺的杂物可以去巡航找，或订货'))();
   const wear = () => { const way = Q.toGear(); return /data-(new|craft)/.test(way[0]) ? craft() : way; };
   // Two skills in the slots first, then a fight.
-  const react = () => S().adv.skills.flatMap(k => k.ids).length < 2 ? slots(has('[data-put]') ? '' : '[data-slotpick]', _t('先装上两种不同属性的技能'))() : raid(_t('进「练习」，让两种属性的技能都发动'))();
+  const els = ids => new Set(ids.map(id => A.SKILLS[id]?.el).filter(Boolean)).size;
+  const react = () => els(Object.keys(S().adv.tree).filter(id => S().adv.tree[id] > 0)) < 2 ? Q.toSkill()
+    : els(S().adv.skills.flatMap(k => k.ids)) < 2 ? slots(has('[data-put]') ? '' : '[data-slotpick]', _t('先装上两种不同属性的技能'))() : raid(_t('进「练习」，让两种属性的技能都发动'))();
 
   // ---- What the save tells by itself.
-  const stars = k => Math.max(0, ...S().dishes.map(d => d[k] || 0)), some = fit => S().dishes.some(fit) ? 1 : 0;
+  const mine = () => S().dishes.filter(d => !d.isUR);   // cooked by the player, not found as a recipe
+  const stars = k => Math.max(0, ...mine().map(d => d[k] || 0)), some = fit => mine().some(fit) ? 1 : 0;
   const onSale = () => S().dishes.filter(d => S().menu[d.id]?.active).length;
   const foods = d => Object.keys(d.materials || {}).filter(id => D.ITEMS[id] && !D.isSpice(id)).length;
   const tables = () => S().layout.filter(f => D.FURNITURE.find(x => x.id === f.id)?.cat === 'table').length;
@@ -76,7 +81,7 @@
     ]] },
     { id: 'manage', title: _t('运作经营'), art: 'hire', pack: { rust_plate: 4, scrap_wire: 4 }, levels: [[
       ['hire', _t('聘请 1 位员工'), _t('厨师做菜，服务员端菜和收拾桌子。先请厨师。'), () => S().staff.length, 1, Q.toHire],
-      ['shift', _t('改一次员工的班次'), _t('可以排早班和晚班。两班都排会很累。'), () => n('shift'), 1, crew('[data-s-morn]', _t('点一位员工的早班或晚班'))]
+      ['shift', _t('改一次员工的班次'), _t('可以排早班和晚班。两班都排会很累。'), () => n('shift'), 1, () => S().staff.length ? crew('[data-s-morn]', _t('点一位员工的早班或晚班'))() : Q.toHire()]
     ], [
       ['both', _t('厨师和服务员都有'), _t('厨师加快出菜，服务员加快上菜。'), () => ['chef', 'waiter'].filter(r => S().staff.some(x => x.role === r)).length, 2, Q.toHire],
       ['chef', _t('厨艺升到 Lv.3'), _t('厨艺越高，能做步数更多的菜。'), () => S().upgrades.chef, 3, upgrades('[data-upg="chef"]', _t('升级厨艺'))]
@@ -85,7 +90,7 @@
       ['floor', _t('扩建 2 次店面'), _t('店面变大，才放得下更多桌子和炉灶。'), () => S().floor, 2, upgrades('#btnExpand', _t('点「扩建」'))]
     ]] },
     { id: 'menu', title: _t('菜单定价'), art: 'upgrade', pack: { ash_salt: 6, rad_chili: 4 }, levels: [[
-      ['price', _t('改一次菜价'), _t('点一道菜，再点「设为最高」，就是现在能卖的最高价。'), () => n('price'), 1, prices('[data-price-top]:not(:disabled), [data-stock-id]', _t('点一道菜，再改它的价格'))],
+      ['price', _t('改一次菜价'), _t('点一道菜，在价格格里输入新的价钱。点「设为最高」就回到最高价。'), () => n('price'), 1, () => prices(has('[data-price-dish]') ? '[data-price-dish]' : '', _t('点一道菜，在价格格里输入新的价钱'))()],
       ['pause', _t('暂停或恢复一道菜'), _t('缺食材或赚得少的菜，可以先停卖。'), () => n('menu_toggle'), 1, prices('[data-toggle-dish]', _t('点菜旁边的「贩卖中」'))]
     ], [
       ['three', _t('同时卖 3 道菜'), _t('菜单越丰富，客人越容易点到想吃的。'), onSale, 3, cook(_t('多做几道菜，出菜后会自动加进菜单'))],
@@ -121,17 +126,17 @@
       ['style', _t('换一次墙面、地面或门面'), _t('「墙与地」和「门面」里有免费的颜色可以换。'), () => n('restyle'), 1, build('front', _t('门面'), '[data-fcolor]:not(.on)', _t('点一个颜色，换掉大门的漆'))]
     ], [
       ['tables', _t('店里摆 5 张餐桌'), _t('桌子越多，同时用餐的客人越多。要留走道。'), tables, 5, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('摆桌子，放不下时先扩建店面'))],
-      ['hang', _t('摆 1 件挂饰或店外摆设'), _t('店外摆设能招来更多客人。'), () => n('hang') + n('outdoor'), 1, build('front', _t('门面'), '#buildBody [data-card]:not(:disabled)', _t('在「门面」或「窗与挂饰」选一件'))]
+      ['hang', _t('摆 1 件挂饰或店外摆设'), _t('挂饰在「窗与挂饰」，店外摆设在「摆设」。店外摆设能招来更多客人。'), () => n('hang') + n('outdoor'), 1, () => build(has('[data-build="wall"].active') ? 'wall' : 'decor', _t('摆设'), has('[data-build="wall"].active') ? '#buildBody [data-card]:not(:disabled)' : D.OUTDOOR_ITEMS.map(x => `#buildBody [data-card="${x.id}"]:not(:disabled)`).join(), _t('选一件挂饰，或标着「招客」的店外摆设'))()]
     ]] },
     { id: 'farm', title: _t('培育工厂'), art: 'reap', pack: { scrap_wire: 6, copper_coil: 3, old_battery: 2 }, levels: [[
       ['plant', _t('种下 2 批作物'), _t('点空地，选一样食材。土豆、豆芽、小银鱼和午餐肉只要 15 秒。'), () => n('plant'), 2, () => Q.toSow('rust_potato')],
       ['reap', _t('收获 3 次'), _t('熟了不会枯萎。收获直接进仓库。'), () => n('harvest'), 3, Q.toReap]
     ], [
       ['swap', _t('完成 1 张交换订单'), _t('用收成换种不出来的零件。'), () => n('swap'), 1, Q.toSwap],
-      ['tier', _t('种一次 III 级食材'), _t('要 1 份样本，或 3 份同类的 II 级食材。'), () => n('plant_tier') >= 2 ? 1 : 0, 1, farm('.plot.fallow', _t('点空地，选一样 III 级食材'))],
+      ['tier', _t('种一次 III 级食材'), _t('工厂 Lv.2 开放。要 1 份样本，或 3 份同类的 II 级食材。'), () => n('plant_tier') >= 2 ? 1 : 0, 1, () => S().farmLv > 1 ? farm('.plot.fallow', _t('点空地，选一样 III 级食材'))() : Q.toFarmUp()],
       ['helper', _t('请 1 位帮手'), _t('工厂 Lv.2 开放。帮手自动收获、再种，离开游戏也会做。'), () => S().farmHelpers, 1, () => S().farmLv > 1 ? Q.toHelper() : Q.toFarmUp()]
     ], [
-      ['make', _t('用加工坊做 1 次'), _t('加工坊把 III 级食材做成 IV 级以上。先到「设备扩建」盖好它。'), () => n('make'), 1, () => farm(S().farmHalls ? '[id^="make"]' : '#farmHalls', S().farmHalls ? _t('点空着的机器') : _t('点「设备扩建」，先盖加工坊'))()],
+      ['make', _t('用加工坊做 1 次'), _t('加工坊把 III 级食材做成 IV 级以上。工厂 Lv.2 起，先到「设备扩建」盖好它。'), () => n('make'), 1, () => S().farmLv < 2 ? Q.toFarmUp() : farm(S().farmHalls ? '[id^="make"]' : '#farmHalls', S().farmHalls ? _t('点空着的机器') : _t('点「设备扩建」，先盖加工坊'))()],
       ['level', _t('工厂升到 Lv.3'), _t('等级越高，长得越快，能种的越稀有。'), () => S().farmLv, 3, Q.toFarmUp]
     ]] },
     { id: 'map', title: _t('首领挑战'), art: 'boss', pack: { titan_bone: 2, crystal_crab: 3 }, levels: [[
@@ -281,7 +286,7 @@
   function openHub() {
     const first = ALL.find(ready), on = current();
     Q.sheet('floor', _t`已完成 ${taken(ALL)}/${ALL.length}`, _t('教程任务'), window.RIFT_GUIDE.row()
-      + `<p class="lesson-intro">${_t('每个功能一套，分三级，想先学哪个都行。做过的马上能领奖。')}</p><div class="lesson-grid">${TOPICS.map(cardOf).join('')}</div>`,
+      + `<p class="lesson-intro">${_t('每个功能一套，分三级，想先学哪个都行。做到了就能领奖。')}</p><div class="lesson-grid">${TOPICS.map(cardOf).join('')}</div>`,
       first ? _t('领取完成的奖励') : on ? _t`继续「${on.title}」` : _t('继续营业'), first ? () => openTopic(first.topic.id) : Q.close, first ? _t('关上') : '', null, Q.close);
     if ($('questRow')) $('questRow').onclick = () => window.RIFT_GUIDE.openList();
     $('guideBody').querySelectorAll('[data-lessons]').forEach(b => { b.onclick = () => openTopic(b.dataset.lessons); });

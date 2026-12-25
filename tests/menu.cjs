@@ -62,7 +62,7 @@ assert.equal(max, D.calcSuggestedPrice(1, undefined, false, dish.materials));
   assert.deepEqual([0, 1, 3, 5].map(n => share(n, gold)), [50, 90, 120, 130]);
   // The traders are fair, an order costs more, and more again with every lot. A bigger diner gets bigger lots.
   for (const id of ['rotten_beef', 'mutant_wagyu']) for (let lv = 1; lv <= 5; lv++) assert(D.getMerchantSellPrice(id, lv) <= D.orderPrice(id, 0));
-  assert(D.orderPrice('mutant_wagyu', 0) > D.dishWorth({ mutant_wagyu: 1 }) * 1.1, 'a one-star dish of ordered food loses money'); assert(D.orderCost('mutant_wagyu', 0, 300) > D.orderCost('mutant_wagyu', 0, 300, 0, 5));
+  const rare = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 3 && D.ITEMS[id].cat === 'meat'); assert(D.orderPrice(rare, 0) > D.getDishMaxPrice({ edibleStars: 1, materials: { [rare]: 1 } }), 'a one-star dish of rare ordered food loses money'); assert(D.orderPrice(rare, 0) > D.getMerchantSellPrice(rare, 1)); assert(D.orderCost('mutant_wagyu', 0, 300) > D.orderCost('mutant_wagyu', 0, 300, 0, 5));
 }
 const field = { dataset: { priceDish: '1' } };
 get('restMenuPane').querySelectorAll = sel => sel === '[data-price-dish]' ? [field] : [];

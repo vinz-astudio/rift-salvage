@@ -30,12 +30,12 @@ for (let i = 1; i <= 17; i++) assert(zh._test.PEOPLE[i].length >= 20, 'picture '
 for (const f of [...D.FURNITURE, ...D.WALL_ITEMS, ...D.OUTDOOR_ITEMS]) assert(zh._test.SAYS[f.id], 'nobody mentions ' + f.id);
 for (const p of zh._test.pairs) assert.equal(p.text.length, 2);
 
-// 2. 300 taps on the street without the same words twice, in both languages; nothing left unfilled.
+// 2. 300 taps on the street without the same words twice (only a story that nobody listened to opens again), in both languages; nothing left unfilled.
 for (const lang of ['zh', 'en']) {
   const { T, D } = boot(lang), st = sceneOf(D, { talk: home }), heard = new Set();
   for (let i = 0; i < 300; i++) {
     const { text, seconds } = T.say({ id: 1 + i % 17, role: 'pass' }, {}, st);
-    assert(!heard.has(text), 'said twice: ' + text); heard.add(text);
+    assert(!heard.has(text) || T._test.STORIES.some(s => s.parts[0] === text), 'said twice: ' + text); heard.add(text);
     assert(!/[{}]|undefined|null/.test(text) && seconds >= 2 && seconds < 14, text);
     if (lang === 'en') assert(!HAN.test(text), text);
   }
@@ -52,7 +52,7 @@ for (const lang of ['zh', 'en']) {
   }
 }
 
-// 4. A story goes on with every tap, waits for the one before it, and goes on after a restart.
+// 4. A story always begins with its first piece, goes on for whoever tells it, waits for the one before it, and is not told again once heard to the end.
 {
   const db = {}, first = boot('zh', db), st = sceneOf(first.D, { talk: home }), story = first.T._test.STORIES.find(s => s.id === 'penman');
   let voice, out;
@@ -62,11 +62,11 @@ for (const lang of ['zh', 'en']) {
   assert(out.more);
   assert.equal(first.T.say({ id: 14, role: 'pass' }, voice, st).text, letters.parts[1]);
   const later = boot('zh', db).T;
-  let next; for (let i = 0; i < 500 && next !== letters.parts[2]; i++) { next = later.say({ id: 14, role: 'pass' }, {}, st).text; assert(!letters.parts.includes(next) || next === letters.parts[2]); }
-  assert.equal(next, letters.parts[2], 'goes on where it stopped');
-  voice = { story: 'letters' };
-  for (const n of [3, 4, 5]) { out = later.say({ id: 14, role: 'pass' }, voice, st); assert.equal(out.text, letters.parts[n]); }
+  let next; for (let i = 0; i < 2000 && next !== letters.parts[0]; i++) { voice = {}; next = later.say({ id: 14, role: 'pass' }, voice, st).text; assert(!letters.parts.slice(1).includes(next), 'told from the middle'); }
+  assert.equal(next, letters.parts[0], 'cut short: told again from the start');
+  for (const n of [1, 2, 3, 4, 5]) { out = later.say({ id: 14, role: 'pass' }, voice, st); assert.equal(out.text, letters.parts[n]); }
   assert(!out.more && !voice.story);
+  for (let i = 0; i < 1000; i++) assert(!letters.parts.includes(later.say({ id: 14, role: 'pass' }, {}, st).text), 'heard to the end');
   let begun = false; for (let i = 0; i < 500 && !begun; i++) begun = later.say({ id: 3, role: 'pass' }, {}, st).text === story.parts[0];
   assert(begun, 'and now the next one opens');
 }
