@@ -472,14 +472,15 @@
   let shown = '', aim = '', moved = false;
   function tick() {
     if (document.hidden) return;
-    const lesson = window.RIFT_LESSONS?.current(), on = active(), show = (on || lesson) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting, bar = $('guideBar');
+    // show must be a real true or false: it is compared with bar.hidden. A null here kept a stopped bar on screen.
+    const lesson = window.RIFT_LESSONS?.current(), on = active(), show = !!(on || lesson) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting, bar = $('guideBar');
     $('app').classList.toggle('guide-calm', on && !lesson && here() === 0);
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) { $('guideRing').hidden = true; return; }
     if (on) refill();
     const s = lesson || step(), ok = lesson ? window.RIFT_LESSONS.reached(s) : reached(s), [sel, text] = ok ? ['', ''] : s.next();
     const count = s.count && s.goal > 1 && !ok ? ` ${Math.max(0, Math.min(s.goal, Math.floor(s.count())))}/${s.goal}` : '', no = lesson ? _t('教程') : `${at(s.ch) + 1}/${SETS[s.ch].length}`;
-    const html = `<span class="guide-no">${no}</span><span class="guide-text"><b>${ok ? '✓ ' : ''}${s.title}${count}</b><small>${ok ? _t('做到了！点这里领取奖励') : text}</small></span><i>${ok ? COIN + s.gold : '?'}</i>`;
+    const html = `<span class="guide-no">${no}</span><span class="guide-text"><b>${ok ? '✓ ' : ''}${s.title}${count}</b><small>${ok ? _t('做到了！点这里领取奖励') : text}</small></span><i>${ok ? COIN + s.gold : '?'}</i><span class="guide-x" role="button" aria-label="${_t('中断教程')}">✕</span>`;
     if (html !== shown) { shown = html; bar.innerHTML = html; bar.classList.toggle('ok', ok); }
     if (!lesson && S().guide.seen[s.ch] !== at(s.ch) && !ok && calm() && !$('guideModal').classList.contains('open')) { if (!s.ch && !at(0) && S().guide.seen[0] === undefined) openIntro(); else openCard(); }
     point(cardOpen() ? '' : sel);
@@ -502,7 +503,15 @@
     const top = Math.max(box.top - 4, view.top), bottom = Math.min(box.bottom + 4, low);   // only around what can be seen of it
     Object.assign(ring.style, { left: box.left - app.left - 4 + 'px', top: top - app.top + 'px', width: box.width + 8 + 'px', height: bottom - top + 'px' });
   }
-  $('guideBar').onclick = () => {
+  // The ✕ on the bar stops what it shows at once, main quest and tutorial task alike, so the bar goes away. Progress is kept.
+  function stopAll() {
+    delete S().lessons.on;
+    if (active()) S().guide.off = true;
+    G.save(); $('guideModal').classList.remove('open'); tick();
+    G.toast(_t('教程已中断，进度会保留。想继续时，到「任务」页或「设置 › 教程」再打开'));
+  }
+  $('guideBar').onclick = e => {
+    if (e.target.closest?.('.guide-x')) { stopAll(); return; }
     const L = window.RIFT_LESSONS, lesson = L?.current();
     if (lesson) { if (L.reached(lesson)) L.claim(lesson); else L.openTopic(lesson.topic.id); return; }
     if (reached(step())) claim(); else openCard();

@@ -2465,7 +2465,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintScore(); paintRing(); paintPace();
   }
   function pressCapture(right = false) {
-    if (mode !== 'capture' || capHoldUntil || activeTarget.intro > 0 || activeTarget.paused) return;
+    if (mode !== 'capture' || activeTarget.paused) return;
+    if (capHoldUntil || activeTarget.intro > 0 || activeTarget.rush?.intro > 0) return void window.BistroAudio.touch?.();
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
   }
@@ -2610,8 +2611,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
       window.BistroAudio.tapPad(button, fire, true, target.arena);
       button.onpointerdown = e => {
-        if ((!e.isPrimary && !target.arena) || e.button !== 0) return;
-        e.preventDefault(); fire();
+        if (e.button !== 0) return;
+        e.preventDefault();
+        if (e.isPrimary || target.arena) fire(); else window.BistroAudio.touch?.();   // a second thumb on a single key does not count, but it is felt
       };
     }
     const origin = mainMode;

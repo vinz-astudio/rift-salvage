@@ -2450,6 +2450,7 @@ span.rarity {
 .guide-no { flex:none; min-width:40px; padding:3px 6px; border-radius:10px; background:#efad56; color:#301b19; font-size:12px; font-weight:900; text-align:center; }
 .guide-text { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3; } .guide-text b { font-size:12px; color:#ffcf8a; } .guide-text small { font-size:14px; font-weight:800; }
 .guide-bar > i { flex:none; min-width:28px; height:28px; padding:0 6px; border-radius:14px; background:#f6d48a; color:#4a2c22; font-style:normal; font-size:14px; font-weight:900; line-height:28px; text-align:center; }
+.guide-x { flex:none; display:grid; place-items:center; width:40px; height:40px; margin:-4px -6px -4px -2px; border-radius:50%; background:#0000004d; color:#fff0d2; font-size:17px; font-weight:900; }
 .guide-bar.ok { background:#2c5a3c; border-top-color:#8fe3a4; } .guide-bar.ok .guide-text b { color:#c9ffd6; }
 .guide-ring { position:absolute; z-index:54; box-sizing:border-box; border:3px solid #ffe066; border-radius:12px; box-shadow:0 0 0 3px #4a2c22, 0 0 16px 5px #ffe066a0; pointer-events:none; animation:guide-beat 1s ease-in-out infinite alternate; }
 .guide-ring b { position:absolute; right:-3px; bottom:-16px; font-size:26px; line-height:1; filter:drop-shadow(0 2px 2px #000a); }

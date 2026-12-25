@@ -6,10 +6,11 @@ const vm = require('node:vm');
 const noop = () => {};
 
 let clock = 1.8e12, raf = null;
-const pen = new Proxy({}, { get: (t, k) => k in t ? t[k] : (...a) => { for (const v of a) if (typeof v === 'number') assert(Number.isFinite(v), String(k) + ' got ' + v); return k === 'measureText' ? { width: 20 } : { addColorStop: noop }; } });
+let drawn = null;
+const pen = new Proxy({}, { get: (t, k) => k in t ? t[k] : (...a) => { if (k === 'drawImage' && drawn) drawn.add([a[0].file, a[1], a[2]].join()); for (const v of a) if (typeof v === 'number') assert(Number.isFinite(v), String(k) + ' got ' + v); return k === 'measureText' ? { width: 20 } : { addColorStop: noop }; } });
 const canvas = () => ({ clientWidth: 390, clientHeight: 585, width: 0, height: 0, getContext: () => pen, addEventListener: noop, removeEventListener: noop, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 585 }) });
 const ctx = vm.createContext({ console, Date: class extends Date { static now() { return clock; } }, document: { hidden: false, createElement: canvas },
-  Image: class { set src(v) { this.naturalWidth = this.naturalHeight = 100; Promise.resolve().then(() => this.onload()); } }, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop });
+  Image: class { set src(v) { this.file = String(v).split('/').pop(); this.naturalWidth = this.naturalHeight = 100; Promise.resolve().then(() => this.onload()); } }, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop });
 ctx.window = ctx.globalThis = ctx;
 for (const f of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'visit']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), ctx, { filename: f + '.js' });
 const D = ctx.RIFT_DATA, furnitureMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
@@ -31,6 +32,9 @@ function check(sc) {
   assert.equal(new Set(people).size, people.length, 'somebody is in two places');
   for (const i of sc.dirtyTables) assert(!sc.seats[i], 'a guest at a dirty table');
 }
+
+// Every look a player can choose has its own sitting pictures, in the column order the scene uses.
+assert.deepEqual(Array.from(D.BOSS_LOOKS, x => x.sprite).sort((a, b) => a - b), JSON.parse(fs.readFileSync('iso-scene.js', 'utf8').match(/SIT_LOOKS = (\[[^\]]*\])/)[1]), 'a new look needs its sitting pictures (sit-looks.webp)');
 
 (async () => {
   for (const crew of Object.keys(STAFF)) {
@@ -54,9 +58,12 @@ function check(sc) {
   for (const crew of Object.keys(STAFF)) {
     const lines = []; shop = { ...shopOf(crew), uid: 'live-' + crew }; life = ctx.RIFT_VISIT.open(shop, t => lines.push(t));
     run(20); life.order(shop.menu[0], 13); life.order(shop.menu[1], 13);
-    const mine = () => life.scene.seats.find(x => x?.me), eaten = new Set(); let gone = false, looks = new Set();
+    const mine = () => life.scene.seats.find(x => x?.me), eaten = new Set(); let gone = false, looks = new Set(); drawn = new Set();
     run(240, () => { const me = mine() || life.scene.guests.find(x => x.me); if (me) looks.add(me.spriteId); if (mine()?.phase === 'eating') eaten.add(mine().dishName); gone ||= eaten.size === 2 && !mine(); });
     assert.deepEqual([...eaten].sort(), ['disha', 'dishb'], crew + ': we are served what we ordered'); assert(gone, crew + ': and we leave afterwards'); assert.deepEqual([...looks], [13], crew + ': we look like ourselves the whole time');
+    // The picture itself, not only its number: seated and eating, front or back, column 4 of the looks (people 13).
+    const seen = [...drawn].map(x => x.split(',')).filter(x => x[0] === 'sit-looks.webp'); drawn = null;
+    assert(seen.length && seen.every(x => x[1] === '800'), crew + ': our own look sits at the table'); assert(seen.some(x => +x[2] >= 400) && seen.some(x => +x[2] < 400), crew + ': and eats there');
     assert(!lines.some(t => t.includes('undefined')));
     assert(lines.filter(t => t.includes('结账')).length > 5, crew + ': guests pay in the live view: ' + lines.length);
   }
