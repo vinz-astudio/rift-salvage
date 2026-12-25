@@ -1,9 +1,10 @@
 // Text that leaves its box, on every page, window and battle message, with a worst-case save: longest names, big numbers.
 // 1. node tools/screens/serve.mjs . tools/screens/mock-cloud.js
 // 2. node tools/screens/text-check.cjs <outDir> [zh|en] [320x568,390x844,...] [parts, such as diner,ring]      (needs Playwright with Chromium)
+// A size with an n, such as 440x956n, has the notch and home bar of an installed iPhone.
 // Prints every finding once per screen and writes <outDir>/<lang>-<size>-<screen>.png for the screens that have one ("all" as 5th word: for every screen).
 const { chromium } = require('playwright'), fs = require('node:fs'), path = require('node:path');
-const [out = '/tmp/text-check', lang = 'zh', sizes = '320x568,375x667,390x844,430x932', only = '', every = ''] = process.argv.slice(2);
+const [out = '/tmp/text-check', lang = 'zh', sizes = '320x568,375x667,390x844,430x932,440x956n', only = '', every = ''] = process.argv.slice(2);
 const probe = fs.readFileSync(path.join(__dirname, 'layout-probe.js'), 'utf8');
 const found = new Map(), errors = [], seenScreens = new Set();
 fs.mkdirSync(out, { recursive: true });
@@ -17,7 +18,7 @@ const HOOK = `window.__UI = { live() { lastKitchenFrame = performance.now(); }, 
 const FINE = /👆|#labTray \(side-scroll\)|(skill-state|<small>|<i>|capPaceTxt).* x .*(hit-pop|(精准|暴击！|Precise|CRIT!) <small>)|(hit-pop|(暴击！|精准|Precise|CRIT!) <small>).* x .*(♥|capPaceTxt|skill-state)|mail-title| x \d+\/\d+ [\d:]+ <small>|btnAddCol|<span> (cut by b|in b \(cut\)|x .* <em>)$|^\d+ <#slots-\d+> @/;
 
 async function part(browser, size, name, run) {
-  const [w, h] = size.split('x').map(Number);
+  const [w, h] = size.split('x').map(v => parseInt(v, 10));
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN', permissions: ['camera'] });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(`${size} ${name}: ${e.message}`)); page.on('dialog', d => d.accept());
@@ -31,13 +32,13 @@ async function part(browser, size, name, run) {
   await page.goto('http://127.0.0.1:8765/');
   await page.evaluate(l => { localStorage.clear(); localStorage.setItem('rift_lang_v1', l); localStorage.setItem('rift_boss_look_picked', '1'); }, lang);
   await page.reload(); await page.waitForTimeout(900);
-  await page.addStyleTag({ content: '.todo::after{display:none!important}*,*::before,*::after{animation-delay:0s!important;animation-play-state:paused!important;transition:none!important}.hit-pop,.crit-flash,.vfx-layer,.ring-center,.ring-intro b,.toast,.drop-list{animation:none!important}.vfx-layer{display:none}' });
+  await page.addStyleTag({ content: (size.endsWith('n') ? ':root{--safe-top:71px;--safe-bot:24px}' : '') + '.todo::after{display:none!important}*,*::before,*::after{animation-delay:0s!important;animation-play-state:paused!important;transition:none!important}.hit-pop,.crit-flash,.vfx-layer,.ring-center,.ring-intro b,.toast,.drop-list{animation:none!important}.vfx-layer{display:none}' });
   const wait = ms => page.waitForTimeout(ms), js = (f, a) => page.evaluate(f, a);
   const tap = async (sel, ms = 150) => { await js(s => { const el = document.querySelector(s); if (!el) throw new Error('no ' + s); el.disabled = false; el.click(); }, sel); await wait(ms); };
   const look = async screen => {
     seenScreens.add(screen);
     const r = await page.evaluate(probe), rows = [];
-    for (const kind of ['ring', 'edge', 'out', 'overlap', 'small', ...(lang === 'en' ? ['han'] : [])]) for (const x of r[kind]) if (!FINE.test(x)) rows.push(kind + ': ' + x);
+    for (const kind of ['bar', 'ring', 'edge', 'out', 'overlap', 'small', ...(lang === 'en' ? ['han'] : [])]) for (const x of r[kind]) if (!FINE.test(x)) rows.push(kind + ': ' + x);
     for (const row of rows) { const k = screen.replace(/-\d+$/, '') + ' | ' + row; found.set(k, [...(found.get(k) || []), size]); }
     if (rows.length || every === 'all') await page.screenshot({ path: `${out}/${lang}-${size}-${screen}.png` });
   };
@@ -194,7 +195,8 @@ const PARTS = {
     for (let i = 0; i < 6; i++) { await js(i => { const m = RIFT_DATA.MERCHANT_TYPES[i]; if (m) __UI.showMerchantPrompt({ level: 5, color: '#fff', tierInfo: RIFT_DATA.TIERS[4], merchantTarget: { merchantType: m, merchantLv: 5 } }); }, i); await look('ar-merchant-' + i); }
     for (let i = 0; i < await js(() => __UI.threats.length); i++) { await js(i => { RIFT_GAME.state.ambush = { level: 5, enemy: i, elite: true }; __UI.showAmbush(); }, i); await look('ambush-' + i); await tap('#fight'); await look('ambush-ring-' + i); await js(() => { __UI.angle = 90; __UI.judgeCaptureTap(__UI.t && 90); }); await look('ambush-hit-' + i); await js(() => { __UI.beginRush(__UI.t, true); for (let i = 0; i < 11; i++) __UI.rushPress(__UI.t); __UI.rush(10); }); await look('ambush-rush-' + i); await js(() => __UI.winAmbush(__UI.t, 12)); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('ambush-won-' + i); await js(() => __UI.restoreExploration()); }
     await js(() => __UI.startChest(5, RIFT_DATA.TIERS[5])); await look('chest-ring'); await js(() => { __UI.beginRush(__UI.t, true); for (let i = 0; i < 11; i++) __UI.rushPress(__UI.t); __UI.rush(10); }); await look('chest-rush');
-    await js(() => { const r = Math.random; let n = 0; Math.random = () => n++ ? .01 : .9; __UI.winChest(__UI.t); Math.random = r; }); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('chest-won'); await js(() => __UI.restoreExploration());
+    await js(() => { const r = Math.random; let n = 0; Math.random = () => n++ ? .01 : .9; __UI.winChest(__UI.t); Math.random = r; }); await wait(50); await js(() => document.querySelector('.drawer.open') && document.getElementById('closeDrawer').click()); await look('chest-won');
+    await js(() => { const row = document.querySelector('.loot-row'); for (let i = 0; i < 12; i++) row.after(row.cloneNode(true)); }); await look('chest-won-long'); await js(() => __UI.restoreExploration());
     const ids = await js(() => { const I = RIFT_DATA.ITEMS, k = Object.keys(I); return [k.sort((a, b) => I[b].name.length - I[a].name.length)[0], k.sort((a, b) => I[b].shape.length - I[a].shape.length)[0], k.find(x => I[x].tier === 5)]; });
     for (const [i, id] of ids.entries()) {
       await js(() => __open(() => __UI.startChest(5, RIFT_DATA.TIERS[5]))); await look('calm-ready-' + i);
@@ -260,6 +262,7 @@ const PARTS = {
       await js(() => { __UI.t.rush = null; document.getElementById('captureRing').classList.remove('rushing'); });
       for (const lives of [2, 1]) { await js(v => { const b = __UI.t.battle; b.lives = v; b.guard = 3; __UI.paintScore(); }, lives); await look(n + '-lives-' + lives); }
       await js(i => { const b = __UI.t.battle; b.spent = 99900; b.maxCombo = 99; if (i === 1) b.hp = b.max * .02; __UI.t.finish(i !== 1, 'fast', 12); }, i); await wait(50); await look(n + '-end');
+      await js(() => { const t = document.querySelector('.adv-card .adv-text'); t.innerHTML = t.innerHTML.repeat(8); }); await look(n + '-end-long');
       await js(() => { const k = document.getElementById('advKey1') || document.getElementById('advKey0'); k.disabled = false; k.click(); }); await js(() => { const k = document.getElementById('advKey0'); if (k?.offsetParent) { k.disabled = false; k.click(); } });
     }
   }

@@ -14,7 +14,7 @@
   const SPICE = {
     oilcan: { s: 'brown' }, cruet_dark: { s: 'brown' }, bottle_gold: { s: 'brown' }, bottle: { s: 'brown' }, drop_mud: { s: 'brown' }, flask: { b: 'green' }, powder_rust: { g: 'brown' }, shaker_grey: { g: 'white' }, powder_red: { b: 'red', g: 'red' }, jar_black: { s: 'brown' }, bottle_dark: { s: 'brown' }, honey: { s: 'brown' },
     powder_star: { g: 'violet' }, powder_black: { g: 'black' }, jar_rust: { b: 'red', s: 'red' }, cruet_green: { b: 'green' }, powder_paprika: { b: 'red', g: 'red' }, cheese: { b: 'cream', g: 'gold' },
-    jar_green: { b: 'green', t: 'paste_green' }, butter: { t: 'butter' }, shaker: { g: 'white' }, powder_grey: { g: 'white' }, jar_white: { b: 'cream', t: 'cream' }, powder_sand: { g: 'white' }, powder_pepper: { g: 'black' },
+    jar_green: { b: 'green', t: 'paste_green' }, butter: { t: 'butter' }, bone_jelly: { t: 'bone_jelly' }, shaker: { g: 'white' }, powder_grey: { g: 'white' }, jar_white: { b: 'cream', t: 'cream' }, powder_sand: { g: 'white' }, powder_pepper: { g: 'black' },
     cruet_yellow: { g: 'scallion' }, powder_cream: { b: 'cream', g: 'gold' }, jar_tan: { s: 'brown', g: 'sesame' }, cruet_amber: { g: 'scallion' }, jar_red: { b: 'red', s: 'red', g: 'chili' }, powder_brown: { g: 'brown' },
     lemon: { t: 'lemon' }, jar_amber: { s: 'brown' }, shaker_green: { g: 'white', t: 'herb' }, curry: { t: 'paste_brown' }, tin_white: { b: 'cream', t: 'cream' }, bottle_wine: { b: 'red', s: 'red' }, jar_miso: { s: 'brown', t: 'paste_brown' },
     jar_purple: { s: 'red' }, jar_yellow: { g: 'gold' }, maple: { s: 'brown' }, shaker_roe: { g: 'roe' }, cruet_gold: { g: 'gold' }, shaker_gold: { g: 'white' }, chili: { b: 'red', g: 'chili' }, flask_green: { b: 'green', t: 'lemon' },
@@ -48,7 +48,7 @@
   // dish.cooked: per food the steps it took (places in `methods`) and how charred it is (0-100). The same food may be there twice,
   // cooked in two ways. Dishes without that record: all food took every step.
   function describe(dish, D) {
-    const ids = Object.keys(dish.materials || {}).filter(id => D.ITEMS[id]), pic = id => D.ITEMS[id].pic, spice = ids.filter(D.isSpice), of = key => spice.map(id => SPICE[pic(id)]?.[key]).find(Boolean);
+    const ids = Object.keys(dish.materials || {}).filter(id => D.ITEMS[id]), pic = id => D.ITEMS[id].plate, spice = ids.filter(D.isSpice), of = key => spice.map(id => SPICE[pic(id)]?.[key]).find(Boolean);
     const vessel = pic(D.ITEMS[dish.vesselId] ? dish.vesselId : 'cracked_bowl'), steps = dish.methods || [], seen = new Set(), foods = [], known = Array.isArray(dish.cooked) ? dish.cooked.filter(c => ids.includes(c.id)) : [];
     for (const { id, s, c = 0 } of [...known, ...ids.filter(id => !known.some(k => k.id === id)).map(id => ({ id }))]) {
       const n = G.food[id] ? id : pic(id), look = cooked(s ? s.map(i => steps[i]).filter(Boolean) : steps, c / 100);

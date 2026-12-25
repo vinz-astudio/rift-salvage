@@ -11,7 +11,7 @@ const pen = new Proxy({}, { get: (t, k) => k in t ? t[k] : (...a) => { if (k ===
   if (people) {
     if (k === 'save') base = null; if (k === 'translate') base ||= a;
     if (k === 'drawImage' && base && ['people.png', 'sit.png', 'act.png', 'sit-looks.webp'].includes(a[0].file)) people.push([...base, a[0].file, a[1], a[2]]);
-    if (k === 'fillText' && a[0] === '你') signs.push([a[1] + 42, a[2] + 114]);
+    if (k === 'fillText' && a[0] === '你') signs.push([a[1], a[2] + 124]);   // right above the head
   }
   for (const v of a) if (typeof v === 'number') assert(Number.isFinite(v), String(k) + ' got ' + v); return k === 'measureText' ? { width: 20 } : { addColorStop: noop }; } });
 const canvas = () => ({ clientWidth: 390, clientHeight: 585, width: 0, height: 0, getContext: () => pen, addEventListener: noop, removeEventListener: noop, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 585 }) });
@@ -59,8 +59,8 @@ assert.deepEqual(Array.from(D.BOSS_LOOKS, x => x.sprite).sort((a, b) => a - b), 
     hasFullStaff: shop.staff.some(e => e.role === 'chef') && shop.staff.some(e => e.role === 'waiter') }, Object.getOwnPropertyDescriptors(life.scene));
   ctx.RIFT_SCENE.createRestaurantRenderer(canvas(), view, on);
   await new Promise(r => setTimeout(r, 0));
-  let ms = 0;
-  const run = (sec, each = noop) => { for (let i = 0; i < sec * 20; i++) { ms += 50; clock += 50; const f = raf; f(ms); if (i % 20 === 19) { life.step(); check(life.scene); each(); } } };
+  let ms = 0, called = 0;
+  const run = (sec, each = noop) => { for (let i = 0; i < sec * 20; i++) { ms += 50; clock += 50; const f = raf; f(ms); if (i % 20 === 19) { life.step(); check(life.scene); called += Object.values(life.scene.tasks).some(t => t.kind === 'door'); each(); } } };
   for (const crew of Object.keys(STAFF)) {
     const lines = []; shop = { ...shopOf(crew), uid: 'live-' + crew }; life = ctx.RIFT_VISIT.open(shop, t => lines.push(t));
     run(20); life.order(shop.menu[0], 13); life.order(shop.menu[1], 13);
@@ -110,6 +110,8 @@ assert.deepEqual(Array.from(D.BOSS_LOOKS, x => x.sprite).sort((a, b) => a - b), 
     }
     assert(empty > 0, 'also with no patience left');
   }
+
+  assert(called > 20, 'idle waiters go to the door on a visit too: ' + called);
 
   // Nothing on the menu, or no stove for it: closed, as at home. Our own order still comes, if there is a table.
   for (const more of [{ menu: [] }, { menu: [dish('z', [other.methods[0]])] }]) {

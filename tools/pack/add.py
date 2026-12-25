@@ -1,27 +1,29 @@
-"""Adds newly cut pictures below the ones that art/pack.webp and art/kit.webp already hold; the old ones keep their places.
+"""Puts single newly cut pictures into art/pack.webp (box items) and art/kit.webp (gear), at the places the game names; all others stay.
 
-python tools/pack/add.py <folder with one transparent PNG per name>      (cut with tools/cut-sheets.py)
-Pictures for items-extra.js PLACES stand in ROWS (name: column, row, width, height), those for KIT in data.js in GEAR (name: number in KIT).
-Run it once on the sheets as they were before: it starts from the first new row.
+python tools/pack/add.py <folder with one transparent PNG per name> [--base <lossless pack sheet.png>]      (cut with tools/cut-sheets.py)
+A name of PLACES in items-extra.js goes to the pack, a name of KIT in data.js to the kit: write it there first, and enlarge SHEET for new rows.
+Every save loses a little, so start from the lossless sheet if you have it; the new lossless sheet is written next to it as <name>-new.png.
 """
-import sys
+import json, subprocess, sys
 from pathlib import Path
 from PIL import Image
-root = Path(__file__).resolve().parents[2]; src = Path(sys.argv[1])
-ROWS = dict(crab_mirror=(0, 24, 2, 2), squash_sun=(2, 24, 2, 2), alloy=(4, 24, 2, 2), servo=(6, 24, 2, 2), drum_thunder=(8, 24, 1, 2), bottle_deep=(9, 24, 1, 2),
-    fiber=(10, 24, 1, 2), powercell=(11, 24, 1, 2), crystal_rift=(12, 24, 1, 2), ingot_star=(13, 24, 2, 1), clam_dusk=(13, 25, 1, 1), lotus_frost=(14, 25, 1, 1),
-    shaker_ember=(15, 24, 1, 1), egg_comet=(15, 25, 1, 1), berry_rift=(16, 24, 1, 1), jar_void=(16, 25, 1, 1), lens=(17, 24, 1, 1), memchip=(17, 25, 1, 1))
-GEAR = dict(servo_gloves=80, star_cleaver=81, alloy_coat=82, rift_compass=83)
+root = Path(__file__).resolve().parents[2]; args = sys.argv[1:]; base = Path(args.pop(args.index('--base') + 1)) if '--base' in args else None; src = Path(args[0])
+js = """const fs=require('fs'),vm=require('vm'),c=vm.createContext({window:{},console,document:{}});for(const f of['data','items-extra'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),c);
+const D=c.window.RIFT_DATA;console.log(JSON.stringify([D.PACK.sheet,D.PACK.places,D.KIT]))"""
+sheet, places, kit = json.loads(subprocess.check_output(['node', '-e', js], cwd=root)); names = [p.stem for p in src.glob('*.png')]
+assert all(n in places or n in kit for n in names), [n for n in names if n not in places and n not in kit]
 
 def fit(im, W, H, stretch):
     im = im.crop(im.getchannel('A').point(lambda a: 255 * (a > 50)).getbbox()); sx, sy = W / im.width, H / im.height; k = min(sx, sy)
     return im.convert('RGBa').resize((round(im.width * min(sx, k * stretch)), round(im.height * min(sy, k * stretch))), Image.LANCZOS).convert('RGBA')
-def grow(name, height, cells, size, pad, stretch, quality):
-    path = root / 'art' / name; old = Image.open(path).convert('RGBA'); out = Image.new('RGBA', (old.width, height)); out.paste(old, (0, 0))
+def put(name, rows, cells, size, pad, stretch, quality, alpha, base=None):
+    if not cells: return
+    path = root / 'art' / name; old = Image.open(base or path).convert('RGBA'); out = Image.new('RGBA', (old.width, rows * size)); out.paste(old, (0, 0))
     for n, (x, y, w, h) in cells.items():
         out.paste(Image.new('RGBA', (w * size, h * size)), (x * size, y * size))
         im = fit(Image.open(src / (n + '.png')).convert('RGBA'), w * size - 2 * pad, h * size - 2 * pad, stretch)
         out.paste(im, (x * size + (w * size - im.width) // 2, y * size + (h * size - im.height) // 2))
-    out.save(path, quality=quality, alpha_quality=90, method=6); print(name, out.size, path.stat().st_size // 1024, 'KB')
-grow('pack.webp', 26 * 88, ROWS, 88, 4, 1.22, 74)
-grow('kit.webp', 11 * 112, {n: (i % 8, i // 8, 1, 1) for n, i in GEAR.items()}, 112, 3, 1, 74)
+    if base: out.save(base.with_name(base.stem + '-new.png'))
+    out.save(path, quality=quality, alpha_quality=alpha, method=6); print(name, out.size, len(cells), 'pictures', path.stat().st_size // 1024, 'KB')
+put('pack.webp', sheet[1], {n: places[n] for n in names if n in places}, 88, 4, 1.22, 62, 60, base)
+put('kit.webp', -(-len(kit) // 8), {n: (kit.index(n) % 8, kit.index(n) // 8, 1, 1) for n in names if n in kit}, 112, 3, 1, 74, 90)

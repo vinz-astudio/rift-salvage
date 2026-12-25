@@ -25,7 +25,7 @@ function run(music, effects) {
         if(this.className==='tap-pad')pads.push(this);
         else switches.push(this);
       },
-      querySelector(){return this.input={...element(),previousElementSibling:{}}}, querySelectorAll:()=>[],
+      querySelector(){return this.input={...element(),style:{setProperty:noop},previousElementSibling:{}}}, querySelectorAll:()=>[],
       click(){events.push(this.name)}
     };
   }
@@ -54,7 +54,7 @@ function run(music, effects) {
   });
   const audio = window.BistroAudio;
   audio.enter();
-  audio.settings({firstElementChild:{appendChild:r=>r.className === 'tune-list' || rows.push(r),querySelector:()=>null,querySelectorAll:()=>rows.slice(0,4).map(r=>r.input)}});
+  audio.settings({firstElementChild:{appendChild:r=>['tune-list', 'volume-row'].includes(r.className) || rows.push(r),querySelector:()=>null,querySelectorAll:()=>rows.slice(0,4).map(r=>r.input)}});
   assert.equal(rows[3].input.checked,true);
   audio.tapPad(element(),()=>events.push('scan'));
   audio.tapPad(element(),()=>events.push('capture'),true);
@@ -126,14 +126,14 @@ check(!/^\.key-wrap\s*\{[^}]*pointer-events:\s*auto/m.test(css) && css.includes(
 }
 // Rapid presses are felt without a gap. trusted: how iOS up to 26.4 (true) and from 26.5 (false) sees the click of the stand-in label.
 function rapid({ android = false, trusted = true, vibration = true } = {}) {
-  let now = 0, timers = [], ticks = 0; const pulses = [], made = [];
+  let now = 0, timers = [], ticks = 0; const pulses = [], made = [], on = {};
   const element = () => { const e = { style:{}, classList:{contains:()=>false,add:noop,remove:noop}, setAttribute:noop, toggleAttribute:noop, querySelectorAll:()=>[], closest:()=>null, textContent:'', isConnected:true, kids:[],
     append(...k){ e.kids.push(...k); }, replaceWith:noop, click(){ const i = e.kids[0]; ticks += trusted; i.onclick({ isTrusted: trusted }); } }; made.push(e); return e; };
-  const document = { hidden:false, body:element(), createElement:t => Object.assign(element(), t === 'input' && !android ? { switch:false } : {}), addEventListener:noop, querySelectorAll:()=>[], getElementById:element };
+  const document = { hidden:false, body:element(), createElement:t => Object.assign(element(), t === 'input' && !android ? { switch:false } : {}), addEventListener:(k, f) => { on[k] = f; }, querySelector:() => ({}), querySelectorAll:()=>[], getElementById:element };
   const window = {}; vm.runInNewContext(src, { window, document, performance:{ now:()=>now }, setTimeout:(f, ms)=>timers.push([now + ms, f]), MutationObserver:class { observe(){} },
     navigator:{ userAgent: android ? 'Android' : 'iPhone', maxTouchPoints:5, ...(android ? { vibrate:p=>pulses.push([now, JSON.stringify(p)]) } : {}) }, localStorage:{ getItem:()=>JSON.stringify({ music:false, effects:false, shake:false, vibration }), setItem:noop } });
   const go = ms => { now += ms; const due = timers.filter(t => t[0] <= now); timers = timers.filter(t => t[0] > now); due.forEach(t => t[1]()); };
-  return { a: window.BistroAudio, made, pulses, go, ticks: () => ticks, element };
+  return { a: window.BistroAudio, made, pulses, go, ticks: () => ticks, element, on };
 }
 { const x = rapid(), pads = [0, 1].map(() => { x.a.tapPad(x.element(), noop, true, true); return x.made.filter(e => e.onpointerup).at(-1); }), press = (pad, click) => { pad.onpointerdown({ isPrimary:false, button:0 }); pad.onpointerup({}); if (click) pad.onclick({}); };
   for (let i = 0; i < 10; i++) { press(pads[i % 2], true); x.go(250); } assert.equal(x.ticks(), 0, 'a clean tap keeps the one tap of the switch');
@@ -143,6 +143,13 @@ function rapid({ android = false, trusted = true, vibration = true } = {}) {
   // Twelve taps a second: the iPhone would play none, so every third asks for one, whichever key it is on. Every tap still counts.
   const asked = []; let hits = 0; const fast = [0, 1].map(() => { x.a.tapPad(x.element(), () => hits++, true, true); const p = x.made.filter(e => e.onpointerup).at(-1); p.toggleAttribute = (k, on) => asked.push(on); return p; });
   for (let i = 0; i < 12; i++) { press(fast[i % 2], true); x.go(80); } assert.equal(asked.filter(Boolean).length, 4); assert.equal(asked.length, 12); assert.equal(x.ticks(), 13); }
+// Within a second of a lifted finger a press is felt on the way down, once; later, or from iOS 26.5, on the lift as before.
+for (const trusted of [true, false]) {
+  const x = rapid({ trusted }); let hits = 0, sw = null; x.a.tapPad(x.element(), () => hits++, true, true); const pad = x.made.filter(e => e.onpointerup).at(-1); pad.toggleAttribute = (k, v) => { sw = v; };
+  const down = () => pad.onpointerdown({ isPrimary:true, button:0 }), up = () => { pad.onpointerup({}); if (sw) pad.onclick({}); x.on.touchend({ isTrusted:true }); };
+  down(); assert.equal(sw, true, 'the first press: nothing to go on, the switch taps on the lift'); up(); x.go(300); assert.equal(x.ticks(), 0);
+  down(); x.go(10); assert.equal(x.ticks(), Number(trusted), 'felt before the finger lifts'); assert.equal(sw, !trusted, 'one tap only: down or lift'); x.go(80); up(); x.go(300); assert.equal(x.ticks(), Number(trusted));
+  x.go(1200); down(); assert.equal(sw, true, 'the right has run out: on the lift'); assert.equal(hits, 3); }
 { const x = rapid({ trusted:false }); x.a.tapPad(x.element(), noop, true, true); const pad = x.made.find(e => e.onpointerup), before = x.made.length; for (let i = 0; i < 5; i++) { pad.onpointerup({}); x.go(130); } assert.equal(x.ticks(), 0); assert.equal(x.made.length, before + 2, 'iOS 26.5: tried once, then left alone'); }
 { const x = rapid({ vibration:false }); x.a.tapPad(x.element(), noop, true, true); x.made.find(e => e.onpointerup).onpointerup({}); x.go(130); assert.equal(x.ticks(), 0, 'switched off is off'); }
 { const x = rapid({ android:true }); for (let i = 0; i < 8; i++) { x.a.impact(45); x.go(100); } assert.equal(x.pulses.length, 8);
@@ -150,11 +157,12 @@ function rapid({ android = false, trusted = true, vibration = true } = {}) {
 // Music: one tune at a time, the player's choice in the diner, a fight from the top, the diner goes on where it stopped.
 async function tunes() {
   const db = {}, live = new Set(), log = []; let now = 0, offline = false, clock = 0;
-  const param = () => ({ value: 0, setTargetAtTime: noop });
+  const gains = [], param = () => { const g = { value: 0, setTargetAtTime(v) { g.value = v; }, setValueAtTime: noop, linearRampToValueAtTime: noop, exponentialRampToValueAtTime: noop }; gains.push(g); return g; };
   class AudioContext { state = 'running'; get currentTime() { return now; } createGain() { return { gain: param(), connect: noop }; }
+    createOscillator() { return { connect: noop, start: noop, stop: noop, frequency: {} }; }
     createBufferSource() { const s = { connect: noop, start(_, at) { live.add(s); log.push([s.buffer, at]); }, stop() { live.delete(s); } }; return s; }
     async decodeAudioData(data) { return data; } async resume() {} async suspend() {} }
-  const keys = []; const element = () => ({ style: {}, setAttribute: noop, classList: { toggle: noop, contains: () => false }, appendChild: noop, querySelector: () => ({ setAttribute: noop, toggleAttribute: noop, previousElementSibling: {} }), querySelectorAll(sel) { if (sel !== '[data-tune]') return []; return ['swing', 'heal'].map(tune => { const k = { dataset: { tune }, classList: { toggle: noop }, setAttribute: noop }; keys.push(k); return k; }); }, set innerHTML(v) {}, firstElementChild: null });
+  const keys = [], sliders = []; const element = () => ({ dataset: {}, style: {}, setAttribute: noop, classList: { toggle: noop, contains: () => false }, appendChild: noop, querySelector(sel) { const e = { style: { setProperty: noop }, setAttribute: noop, toggleAttribute: noop, previousElementSibling: {} }; if (this.className === 'volume-row' && sel === 'input') sliders.push(e); return e; }, querySelectorAll(sel) { if (sel !== '[data-tune]') return []; return ['swing', 'heal'].map(tune => { const k = { dataset: { tune }, classList: { toggle: noop }, setAttribute: noop }; keys.push(k); return k; }); }, set innerHTML(v) {}, firstElementChild: null });
   const boot = () => { const window = { AudioContext }; vm.runInNewContext(src, { window, performance, setTimeout: noop, Date: { now: () => clock }, MutationObserver: class { observe() {} }, navigator: { userAgent: '' },
     document: { hidden: false, body: element(), createElement: element, addEventListener: noop, querySelectorAll: () => [], getElementById: element }, localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; } },
     fetch: async url => { if (offline) throw new Error('offline'); return { ok: true, arrayBuffer: async () => url.match(/music\/(\w+)\.mp3/)[1] }; } }); return window.BistroAudio; };
@@ -168,6 +176,15 @@ async function tunes() {
   a.scene('diner'); await settle(); assert.equal(last()[0], 'heal'); assert.equal(live.size, 1);
   const n = log.length; offline = true; a.scene('farm'); await settle(); assert.equal(live.size, 0); assert.equal(log.length, n); offline = false; clock = 20000; a.scene('explore'); await settle(); assert.equal(last()[0], 'explore', 'back online');
   const b = boot(); b.enter(); await settle(); assert.equal(last()[0], 'heal', 'the choice is kept');
+  // Volumes: 50 is the level the game was mixed at, the change is heard at once and kept; a broken save keeps the usual level.
+  const level = () => gains.slice(at, at + 2).map(g => +g.value.toFixed(3)); let at = gains.length;
+  const v = boot(); v.enter(); await settle(); assert.deepEqual(level(), [.18, .3]);
+  sliders.length = 0; v.settings({ firstElementChild: element() }); const [m, e] = sliders;
+  m.value = '100'; m.oninput(); e.value = '0'; e.oninput(); assert.deepEqual(level(), [0, .6]); m.onchange();
+  at = gains.length; const kept = boot(); kept.enter(); await settle(); assert.deepEqual(level(), [0, .6], 'the volumes are kept');
+  db.rift_feedback_v1 = JSON.stringify({ musicVolume: 'loud', effectsVolume: 900 }); at = gains.length; const odd = boot(); odd.enter(); await settle(); assert.deepEqual(level(), [.36, .3]);
+  // On the cover nothing plays yet: moving the slider lets the diner's tune be heard until the settings close.
+  live.clear(); const cover = boot(); sliders.length = 0; cover.settings({ firstElementChild: element() }); sliders[0].value = '40'; sliders[0].oninput(); await settle(); assert.equal(live.size, 1); cover.endTry(); await settle(); assert.equal(live.size, 0);
   // Every file is there, and as long as the code says (112 kbit/s, half a second more on both sides).
   const loops = Object.fromEntries([...src.match(/const LOOP = \{([^}]*)\}/)[1].matchAll(/(\w+): ([\d.]+)/g)].map(m => [m[1], +m[2]]));
   assert.deepEqual(fs.readdirSync('music').filter(f => f.endsWith('.mp3')).sort(), Object.keys(loops).map(k => k + '.mp3').sort());

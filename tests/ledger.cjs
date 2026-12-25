@@ -1,4 +1,4 @@
-// Run from the game root: node tests/ledger.cjs   (about half a minute; prints the table)
+// Run from the game root: node tests/ledger.cjs   (about a minute; prints the table)
 // The books of whole diners, from 3 tables to 18, with dishes of 1, 2, 3 and 5 stars. The real restaurant tick runs for two hours and the
 // second one is counted: income - food ordered by the chef + change of the stock at its fair price - an hour of pay for everybody.
 // No diner that is staffed for its size may lose money on dishes of two stars or more; more stars and more tables must not earn less.
@@ -8,14 +8,20 @@ const STARS = [1, 2, 3, 5];
 const DINERS = [[3, 60, 0, 2, 1, 1, 3, 2, 2, 1, 0], [5, 300, 1, 3, 2, 1, 6, 3, 4, 2, 2], [7, 800, 1, 3, 2, 2, 8, 4, 6, 3, 3], [9, 1500, 2, 4, 3, 3, 9, 4, 7, 3, 3],
   [10, 3000, 2, 4, 3, 3, 9, 5, 8, 4, 4], [12, 6000, 2, 4, 3, 4, 10, 5, 9, 4, 5], [15, 12000, 3, 5, 3, 6, 10, 5, 10, 5, 6], [18, 20000, 3, 5, 3, 8, 10, 5, 10, 5, 6]];
 
-function books([tables, rep, tier, per, steps, crew, skill, wskill, chef, thrift, decor], stars) {
+// One hour of a small diner swings by a tenth with the luck of the guests, so those are the average of a few hours with different luck.
+const SEEDS = [20261, 777, 4242, 91919], luck = d => d[0] < 6 ? SEEDS : SEEDS.slice(0, 1);
+function books(diner, stars) {
+  const all = luck(diner).map(seed => hour(diner, stars, seed));
+  return { net: Math.round(all.reduce((n, r) => n + r.net, 0) / all.length), pay: all[0].pay };
+}
+function hour([tables, rep, tier, per, steps, crew, skill, wskill, chef, thrift, decor], stars, seed) {
   let now = 1.8e12;
   const noop = () => {}, els = {}, get = id => els[id] ??= { innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null,
     querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, wall: () => now, localStorage: { getItem: () => null, setItem: noop },
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: true },
     setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
-  vm.runInContext('Date.now = () => wall(); let seed = 20261; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647', c);   // the same luck in every run: a failure means the numbers changed
+  vm.runInContext('Date.now = () => wall(); let seed = ' + seed + '; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647', c);   // the same luck in every run: a failure means the numbers changed
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
     let src = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, market: refreshMaterialMarket }; })();');
@@ -46,7 +52,7 @@ function books([tables, rep, tier, per, steps, crew, skill, wskill, chef, thrift
 if (process.argv[2] === 'one') process.on('message', ([id, diner, stars]) => process.send([id, books(diner, stars)]));
 else {
   const jobs = DINERS.flatMap(d => STARS.map(k => [d, k])), out = []; let next = 0, left = jobs.length;
-  for (let n = Math.max(1, Math.min(jobs.length, os.cpus().length - 2)); n--;) {
+  for (let n = Math.max(1, Math.min(jobs.length, os.cpus().length - 1)); n--;) {
     const w = fork(__filename, ['one']), give = () => next < jobs.length ? w.send([next, ...jobs[next++]]) : w.disconnect();
     w.on('message', ([id, r]) => { out[id] = r; left--; give(); }); w.on('exit', code => { if (code) process.exit(1); }); give();
   }

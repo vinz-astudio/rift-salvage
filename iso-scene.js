@@ -52,7 +52,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const FIXTURES_3D = new Set(['w_lamp', 'w_lantern']);
   const ASYM_LEFT = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13,
     f_wok: 14, f_steamer: 15, f_fryer: 16, f_grill: 17, f_solar: 18, f_pulse: 19 };
-  const TOP = [44, 44, 47, 42];                       // table-top height above the tile centre
+  const TOP = [40, 37, 36, 37];                       // table-top height above the tile centre: 34 to 41, so a seated guest shows the whole face (tools/lower-tables.py)
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff' };
@@ -190,6 +190,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function catchUp(diner) {
       const now = Date.now();
       if (peopleAt && (now - peopleAt > GAP_MS || diner !== shownDiner)) {
+        hush();
         for (const map of [actors, queueActors, floorActors, checkoutActors, staffActors]) map.clear();
         eaten.clear(); leaving.length = 0; traderActor = null; returning = false; chef.goal = ''; warm = true;
       }
@@ -318,16 +319,36 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // ---- Talking (talk.js) ----
     // `folk` is everybody in the last picture and what they are doing. A tap makes the frontmost one say something.
     let clock = 0;
-    const folk = [], WAY = .9;
+    // A story waits for the player: each piece stays until it is tapped, also the last one. Any other line goes by itself.
+    // Whoever tells it goes on with what they are due to do, and the bubble goes with them. Only out on the street do they stop.
+    const folk = [], WAY = .9, STAND = 20;                // seconds a talker holds up the street; then the others step around
     const talking = a => !!a.talk && clock < a.talk.until;
+    const telling = a => talking(a) && a.talk.until === Infinity;
+    // The player turned to something else (another page, building, another diner): nobody is in the middle of anything.
+    function hush() {
+      for (const a of [chef, traderActor, ...crowd, ...leaving, ...[actors, queueActors, floorActors, checkoutActors, staffActors].flatMap(m => [...m.values()])]) if (a) {
+        a.talk = null;
+        if (a.voice) a.voice.story = null;
+      }
+    }
+    // A guest who leaves in the middle of a story walks out first and stops on the pavement, clear of the door and the queue.
+    function stopOutside(a, dg) {
+      if (!a.aside) {
+        const right = dg.side === 'R';
+        if (!outside(a) || Math.abs(right ? a.y - dg.pos : a.x - dg.pos) < 1.5) return false;
+        a.aside = right ? { x: a.x + .6, y: a.y } : { x: a.x, y: a.y + .6 };
+        a.path.unshift(a.aside);
+      }
+      return a.path[0] !== a.aside || Math.abs(a.x - a.aside.x) + Math.abs(a.y - a.aside.y) < .01;
+    }
     const meet = (a, role, more) => folk.push({ a, role, ...more });
     const seatRole = seat => ({ thinking: 'think', eating: seat.tasteResult === 'broken' ? 'bad' : seat.tasteResult === 'love' && Math.floor(seat.elapsed) % 2 ? 'love' : 'eat' })[seat.phase] || (seat.unhappy ? 'late' : 'cook');
     function talkTo(x, y, st) {
       const T = global.RIFT_TALK, wide = 34 * Math.max(1, 1 / zoom);
       if (!T) return;
       const sayTo = f => T.say({ id: f.a.id, role: f.role, dish: f.dish && String(f.dish).replace(_t('【UR】'), ''), price: f.price, emp: f.emp }, f.a.voice ||= {}, st);
-      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: clock + wait + line.seconds + (line.more ? 15 : 0) }; };   // time to read, then to find "next"
-      // The bubble lies over everything: a tap on it goes on with the story, or closes it at the end.
+      const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: line.more || line.end ? Infinity : clock + wait + line.seconds }; };
+      // The bubble lies over everything: a tap on it goes on with the story, or closes it.
       const open = folk.filter(f => talking(f.a) && f.a.talk.box).reverse().find(({ a: { talk: { box: q } } }) => x > q[0] && x < q[2] && y > q[1] && y < q[3]);
       if (open) {
         if (open.a.talk.more) { speak(open.a, sayTo(open)); global.RIFT_GAME?.note('talk_next'); } else open.a.talk = null;
@@ -335,10 +356,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return 'bubble';
       }
       const hit = folk.map(f => ({ f, p: px(f.a.x, f.a.y) })).filter(({ p }) => Math.abs(x - p.x) < wide && y > p.y - 128 && y < p.y + 14)
-        .sort((m, n) => n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;
+        .sort((m, n) => telling(n.f.a) - telling(m.f.a) || n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;   // a passer does not cut in on a story
       if (!hit) return;
-      global.RIFT_GAME?.note('talk');
       const again = talking(hit.a);
+      if (again && hit.a.talk.end) { hit.a.talk = null; global.BistroAudio?.cue?.('tap'); return 'bubble'; }   // the end of a story closes the same way
+      global.RIFT_GAME?.note('talk');
       if (!again && hit.a.voice) hit.a.voice.story = null;   // the bubble is gone: a story starts over
       for (const f of folk) f.a.talk = null;
       const stranger = f => !['waiter', 'chef', 'boss', 'me', 'trader'].includes(f.role);
@@ -361,10 +383,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (!row || mark.test(part[0]) || (wide(row + part) <= most && !ends)) rows[rows.length - 1] += part;
           else rows.push(part);
         });
-        line.rows = rows; line.half = Math.max(line.more || line.end ? 62 : 30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
+        line.rows = rows; line.half = Math.max(line.end ? 88 : line.more ? 62 : 30, ...rows.map(r => c.measureText(r.trimEnd()).width / 2)) + 18;
       }
-      const h = line.rows.length * 33 + 20 + (line.more || line.end ? 36 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right] = toWorld(W, 0);
-      const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), foot = Math.max(p.y - 126, top + h * k);
+      const h = line.rows.length * 33 + 20 + (line.more || line.end ? 36 : 0), [left, top] = toWorld(0, 54 * W / (canvas.clientWidth || W)), [right, bottom] = toWorld(W, H);
+      const cx = clamp(p.x, left + (line.half + 8) * k, right - (line.half + 8) * k), head = p.y - 126 - (a.me ? SIGN_ROOM : 0), foot = Math.max(telling(a) ? Math.min(head, bottom - 10 * k) : head, top + h * k);   // a story never waits out of sight
       const grow = reduced ? 1 : Math.min(1, .6 + (clock - line.from) * 4);
       c.save();
       c.translate(p.x, foot); c.scale(k * grow, k * grow);
@@ -375,17 +397,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.beginPath(); c.moveTo(tail - 9, -11.5); c.lineTo(tail, 2); c.lineTo(tail + 9, -11.5); c.fill(); c.stroke();
       c.fillStyle = '#4a2c22'; c.font = 'bold 25px sans-serif'; c.textAlign = 'center';
       line.rows.forEach((row, i) => c.fillText(row.trimEnd(), mid, -h + 25 + i * 33));
-      if (line.more) {
-        const next = _t('下一步 ▸');
+      if (line.more || line.end) {
+        const key = line.more ? _t('下一步 ▸') : _t('关闭');
         c.font = 'bold 21px sans-serif';
-        const wide = c.measureText(next).width + 24, to = mid + line.half - 10;
+        const wide = c.measureText(key).width + 24, to = mid + line.half - 10;
         c.fillStyle = '#c9604a'; c.beginPath(); c.roundRect(to - wide, -50, wide, 32, 12); c.fill();
-        c.fillStyle = '#fff6e4'; c.fillText(next, to - wide / 2, -26.5);
-      } else if (line.end) {
-        // The last piece of a story: a small mark in the same corner, plain words and no key, so the bubble closes as any other.
-        c.font = 'italic bold 19px sans-serif'; c.textAlign = 'right'; c.fillStyle = '#9a6b4f';
-        c.fillText(_t('— 完 —'), mid + line.half - 16, -27);
-        c.textAlign = 'center';
+        c.fillStyle = '#fff6e4'; c.fillText(key, to - wide / 2, -26.5);
+        if (line.end) {
+          c.font = 'italic bold 19px sans-serif'; c.textAlign = 'left'; c.fillStyle = '#9a6b4f';
+          c.fillText(_t('— 完 —'), mid - line.half + 16, -27);
+        }
       }
       line.box = [cx - line.half * k, foot - (h + 10) * k, cx + line.half * k, foot];
       c.restore();
@@ -784,11 +805,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.drawImage(images.pack, cx * u, cy * u, w * u, h * u, -21, -13, 42, 21);
       c.restore();
     }
-    function drawMiniPatience(x, y, left, max) {
+    // Over a waiter who calls guests in: how many more come.
+    function drawLure(x, y, share) {
+      const text = _t`招客 +${Math.round(share * 100)}%`;
+      c.font = 'bold 17px sans-serif'; c.textAlign = 'center';
+      const w = c.measureText(text).width + 16;
+      x = clamp(x, view[0] + w / 2 + 6, view[1] - w / 2 - 6);
+      c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - w / 2, y - 19, w, 25, 9); c.fill();
+      c.fillStyle = '#ffdb8a'; c.fillText(text, x, y);
+    }
+    function drawMiniPatience(x, y, left, max, rising = false) {
       const pct = Math.max(0, Math.min(1, left / Math.max(1, max)));
       c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - 24, y, 48, 10, 5); c.fill();
       c.fillStyle = pct <= .34 ? '#ff7a6b' : '#63d9c8';
       c.beginPath(); c.roundRect(x - 22, y + 2, 44 * pct, 6, 3); c.fill();
+      if (rising) {      // patience comes back: a green arrow that climbs beside the bar
+        const ay = y + 5 - (t * 1.2 % 1) * 7;
+        c.fillStyle = '#7dea8c'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(x + 34, ay - 7); c.lineTo(x + 41, ay + 3); c.lineTo(x + 27, ay + 3); c.closePath(); c.stroke(); c.fill();
+      }
     }
     // Measure the contact patch, not the centre of the whole illustration.
     // Source pixels are sampled once per atlas cell, including refreshed artwork.
@@ -815,7 +850,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (hi>=lo) {
           const rug = id==='f_carpet_rug';
           // Ignore projecting signboards, leaves and tabletops when finding the feet.
-          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus','f_fan','f_lampjar'].includes(id) ? 0.125 : 0.34)*(yMax-top);
+          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus','f_fan','f_lampjar','f_tyre','f_manhole'].includes(id) ? 0.125 : 0.34)*(yMax-top);
           let left=N, right=-1;
           for (let x=lo;x<=hi;x++) if (bottom[x]>=yMax-band) {
             left=Math.min(left,x); right=x;
@@ -828,7 +863,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a=Math.max(a,bottom[x]+1+(x+1-cx)/2);
             b=Math.max(b,bottom[x]+1+(cx-x)/2);
           }
-          const round = ['f_barrel_stove','f_water_fountain','f_neon_sign','f_shroom_lamp','f_potted_moss','f_cactus','o_clock','o_lantern','f_fan','f_lampjar','f_tireflower','f_spool'].includes(id);
+          const round = ['f_barrel_stove','f_water_fountain','f_neon_sign','f_shroom_lamp','f_potted_moss','f_cactus','o_clock','o_lantern','f_fan','f_lampjar','f_tireflower','f_spool','f_tyre','f_manhole'].includes(id);
           const cy=rug ? (top+yMax+1)/2 : round ? yMax+1-width*.21 : (a+b)/2-width/4;
           let rx=a-cy, ry=b-cy;
           if (rug) {
@@ -943,7 +978,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (const side of [0, 1]) c.drawImage(sheet, sx + side * 100, sy + cutH, 100, CELL - cutH, -100 + side * 100, -LEG - 4, 100, CELL - cutH);
         c.drawImage(sheet, sx, sy, CELL, cutH + 3, -100, -CELL - hop, CELL, cutH + 3);
         if(service==='greet'){
-          c.font='38px sans-serif';
+          c.font='38px sans-serif'; c.fillStyle='#fff';      // solid: a see-through colour fades the hand too
           c.fillText('👋',40+Math.sin(t*15)*20,-86-hop);
           c.restore(); return;
         }
@@ -1123,6 +1158,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dg = doorGeom(COLS, ROWS, front), mid = px(...dg.mid);
       c.drawImage(doorPart(front, dg.side, part), mid.x - (dg.side === 'L' ? GATE.w - GATE.x : GATE.x) / 2, mid.y - GATE.y / 2, GATE.w / 2, GATE.h / 2);
     }
+    // The sign over the player's own head in another diner: its foot touches the hair.
+    const SIGN_ROOM = 33;
+    function signMe({ x, y }) {
+      c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+      const half = c.measureText(_t('你')).width / 2 + 9, top = y - 141;
+      c.fillStyle = '#ffb648'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
+      c.beginPath(); c.roundRect(x - half, top, half * 2, 27, 13); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(x - 6, top + 26); c.lineTo(x, top + 34); c.lineTo(x + 6, top + 26); c.fill(); c.stroke();
+      c.fillRect(x - 5, top + 22, 10, 5);
+      c.fillStyle = '#4a2c22'; c.fillText(_t('你'), x, top + 21);
+    }
     // Spoken order above a guest's head. Long names are shortened to fit the bubble.
     // A call of somebody at work, in one or two lines.
     function shoutOut(x, y, text) {
@@ -1202,7 +1248,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
       previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0;
       const st = getState(), objects = [], labels = [], orders = [];
-      let loud = null;
+      let loud = null, mySign = null;
       const plateOf = x => { const dish = x && st.dishOf?.(x); return dish ? { dish, methods: x.methods } : null; };
       // The picture takes the shape of the space it gets, so nothing is stretched or cut.
       const shape = Math.round(clamp(canvas.clientHeight / canvas.clientWidth || 1.5, .6, 2.2) * W);
@@ -1289,9 +1335,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return open.find(([x, y]) => !blocked.has(y * COLS + x)) || open[0];
       }
       // Closest open adjacent tile on any of the 4 sides of a target (used by waiters picking up food from stoves).
-      function nearestBeside(gx, gy, from) {
-        const open = [[gx, gy - 1], [gx + 1, gy], [gx - 1, gy], [gx, gy + 1]]
-          .filter(([x, y]) => usable(x, y));
+      function nearestBeside(gx, gy, from, ok = usable) {
+        const free = [[gx, gy - 1], [gx + 1, gy], [gx - 1, gy], [gx, gy + 1]].filter(([x, y]) => usable(x, y)), open = free.some(t => ok(...t)) ? free.filter(t => ok(...t)) : free;
         if (!open.length) return beside(gx, gy);
         const cur = inside(from);
         if (open.some(([x, y]) => x === cur[0] && y === cur[1])) return cur;
@@ -1305,11 +1350,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
 
       // One spot beside a stove per task, chosen once, so a worker does not hop between sides while walking.
-      const spotFor = (a, key, gx, gy) => { if (moved || a.spotKey !== key) { a.spotKey = key; a.spot = nearestBeside(gx, gy, a); } return a.spot; };
+      const spotFor = (a, key, gx, gy, ok) => { if (moved || a.spotKey !== key) { a.spotKey = key; a.spot = nearestBeside(gx, gy, a, ok); } return a.spot; };
       // A cook works in front of the stove. Only when that tile is blocked, or another cook stands on it, it is the nearest free side.
+      // Nor does anyone cook on the cashier tile, unless no other side of the stove is free: food must still be cooked.
+      const till = counter && global.RIFT_DATA.cashierTile(counter), cookable = (x, y) => usable(x, y) && !(till && till.x === x && till.y === y);
       const workTile = (a, node, taken) => {
         const { x, y } = global.RIFT_DATA.stoveTile(node);
-        return usable(x, y) && !taken ? [x, y] : spotFor(a, 'work' + node.x + ',' + node.y, node.x, node.y);
+        return cookable(x, y) && !taken ? [x, y] : spotFor(a, 'work' + node.x + ',' + node.y, node.x, node.y, cookable);
       };
 
       const dg = DG = doorGeom(COLS, ROWS, front);
@@ -1333,10 +1380,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const togo = a => a.path.reduce((n, p, i) => { const q = i ? a.path[i - 1] : a; return n + Math.abs(p.x - q.x) + Math.abs(p.y - q.y); }, 0);
       for (const a of crowd) {
         // Who talks stands still, and so does whoever comes up behind. Afterwards they walk faster until they are back in step.
-        const gone = togo(a);
-        a.held = talking(a) || crowd.some(o => o !== a && o.held && o.lane === a.lane && gone - togo(o) > 0 && gone - togo(o) < WAY);
+        // A long story does not hold up the street: the others step around, and the teller joins in again where there is room.
+        const gone = togo(a), lane = crowd.filter(o => o !== a && o.lane === a.lane), ahead = (o, far = WAY) => gone - togo(o) > 0 && gone - togo(o) < far;
+        const long = o => o.stood > STAND, beside = o => Math.abs(gone - togo(o)) < WAY;
+        if (talking(a)) a.stood = (a.stood || 0) + dt;
+        else if (!long(a) || !lane.some(beside)) a.stood = 0;
+        a.held = a.stood > 0 || lane.some(o => o.held && !long(o) && ahead(o));
+        const step = !a.held && lane.some(o => long(o) && beside(o)) ? .5 : 0;
+        a.step = step + ((a.step || 0) - step) * Math.max(0, 1 - dt * 6);
         if (a.held) {
-          a.lag = (a.lag || 0) + dt;
+          a.lag = long(a) ? 0 : (a.lag || 0) + dt;
           if (talking(a)) a.back = false;
         } else if (a.pause > 0) {
           a.pause = Math.max(0, a.pause - dt);
@@ -1349,8 +1402,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.considered = true;
             a.pause = 0.6 + Math.random() * 0.7;
           }
-          const rush = a.lag > 0 ? 1.5 : 1;
-          if (a.lag > 0) a.lag -= dt * .5;
+          const rush = a.lag > 0 && !lane.some(o => !long(o) && ahead(o, WAY * 1.3)) ? 1.5 : 1;
+          if (rush > 1) a.lag -= dt * .5;
           if (advance(a, reduced ? 0 : dt * a.speed * rush)) {
             const way = street(...LANES[a.lane]);
             const walker = WALKERS.indexOf(a.id);
@@ -1359,7 +1412,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
         }
         meet(a, 'pass');
-        objects.push({ z: a.x + a.y, draw: () => person(a, !reduced && !a.held && !(a.pause > 0)) });
+        const at = a.step > .01 ? { ...a, x: a.x + a.step, y: a.y + a.step } : a;
+        objects.push({ z: at.x + at.y, draw: () => person(at, !reduced && !a.held && !(a.pause > 0)) });
       }
 
       const COUNTER_BACK = global.RIFT_DATA.COUNTER_BACK;
@@ -1452,7 +1506,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const p = st.posts?.[n ? role + (n + 1) : role];
           return p && p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < ROWS ? p : null;
         };
-        const carried = new Set(), cookAt = new Set(), cleanAt = new Set(), roleCount = { chef: 0, waiter: 0 };
+        const carried = new Set(), cookAt = new Set(), cleanAt = new Set(), doorAt = new Set(), roleCount = { chef: 0, waiter: 0 };
         const cooking = new Set(Object.values(tasks).filter(k => k.kind === 'cook' && k.station).map(k => k.station.x + ',' + k.station.y));
         for (const emp of staffList) {
           let a = staffActors.get(emp.uid);
@@ -1494,6 +1548,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             const tb = tables[task.seat];
             gTile = beside(tb.gx, tb.gy, tb.seat); kind = 'greet'; key = 'greet' + task.seat;
             faceGoal = [tb.gx, tb.gy];
+          } else if (task?.kind === 'door') {
+            // Nothing to do inside: out on the pavement, clear of the door. The first stands beside it and looks after the queue, the second calls to the street in front of it.
+            // A door near the end of its wall moves the first one closer, so nobody stands past the edge of the picture.
+            const off = WALK + (task.place ? .8 : .7), half = CX / zoom - 45, [far, room] = dg.side === 'R' ? [COLS, CX + half - TX] : [ROWS, TX - CX + half];
+            const first = clamp(far + WALK + .7 - room / A, dg.pos - .6, dg.pos + .6), along = task.place ? Math.max(dg.pos + .9, first + 1) : first;
+            gTile = dg.side === 'R' ? [COLS + off, along] : [along, ROWS + off]; kind = 'door'; key = 'door';
           } else if (myPost) {
             gTile = [myPost.x, myPost.y]; kind = 'post'; key = 'post' + (myPost.rot || 0);
             idlePost = myPost;
@@ -1512,7 +1572,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const gKey = gTile.join(',') + key;
           if (moved || doorMoved || a.goal !== gKey) {
             a.goal = gKey;
-            a.path = emp.onDuty
+            a.path = kind === 'door' ? [...(outside(a) ? [] : leavePath(a, blocked)), ...sidewalkPath(outside(a) ? a : dg.outPt, { x: gTile[0], y: gTile[1] })] : emp.onDuty
               ? (outside(a) ? enterPath(a, gTile, blocked) : route(inside(a), gTile, blocked))
               : leavePath(a, blocked, dg.exitPt);
           }
@@ -1522,6 +1582,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           a.walk += dt * 13; bag(a, emp.out, reached);
           if (reached && idlePost) { [a.back, a.flip] = POST_FACING[idlePost.rot || 0]; }
           if (reached && faceGoal) { faceTarget(a, faceGoal[0], faceGoal[1]); }
+          let calling = false;
+          if (reached && kind === 'door') {     // waves, rests, and waves again
+            doorAt.add(emp.uid); a.back = false; a.flip = (dg.side === 'R') === !!(st.queue?.length && !task.place);
+            calling = (t * .3 + task.place * .5) % 1 < .5;
+          }
           if (kind === 'pickup' && seatObj) {
             const sv = task.station || stove;
             const nextTo = sv && !outside(a) && (Math.abs(Math.round(a.x - .5) - sv.x) + Math.abs(Math.round(a.y - .5) - sv.y) === 1);
@@ -1532,8 +1597,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (reached && kind === 'fetch') floorActors.get(task.guest).led = true;
           if (reached && kind === 'clean') { cleanAt.add(task.table); wiped.set(task.table, clearOf(a)); }
           if (reached && kind === 'cook') cookAt.add(task.seat);
-          if (emp.onDuty || !reached) {
-            const acting = reached && (kind === 'cook' || kind === 'greet');
+          if (emp.onDuty || !reached || telling(a)) {       // off duty: out of the door and away, once the story is told
+            const acting = reached && (kind === 'cook' || kind === 'greet' || calling);
             if (acting && kind === 'cook' && task.station) {
               const p = px(task.station.x + .5, task.station.y + .5);
               objects.push({ z: task.station.x + task.station.y + 1.02, draw() {
@@ -1541,14 +1606,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                 for (let k = 0; k < 4; k++) puff(p.x + 6 * Math.sin(k * 2.1), p.y - 74, (t * .6 + k / 4) % 1, k);
               } });
             }
-            const service = kind === 'clean' || kind === 'greet' ? kind : '';
+            const service = kind === 'clean' || kind === 'greet' ? kind : calling ? 'greet' : '';
             meet(a, emp.role === 'chef' ? 'chef' : 'waiter', { emp }); a.plate = plateOf(st.seats[task?.seat]);
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
               labels.push(() => { c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText('🙋', wp.x, wp.y - 122); });
             }
-            if (reached && service === 'greet') {
+            if (reached && kind === 'greet') {
               const wp = px(a.x, a.y);
               labels.push(() => {
                 c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
@@ -1556,6 +1621,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               });
             }
           }
+        }
+        if (doorAt.size) {      // one sign for all who call guests in, over the first
+          const out = [...doorAt].sort((a, b) => tasks[a].place - tasks[b].place), a = staffActors.get(out[0]), p = px(a.x, a.y);
+          labels.push(() => drawLure(p.x, p.y - 150, global.RIFT_DATA.DOOR.work(out.map(u => tasks[u].skill)).lure));
         }
         if (st.shout) {
           const a = st.shout.who === 'boss' ? chef : staffActors.get(st.shout.who);
@@ -1569,10 +1638,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         // Where everyone stands, so the game gives each task to the nearest free worker.
         const pos = outside(chef) ? {} : { boss: { x: chef.x - .5, y: chef.y - .5 } };
-        for (const [uid, a] of staffActors) if (!outside(a)) pos[uid] = { x: a.x - .5, y: a.y - .5 };
+        for (const [uid, a] of staffActors) if (!outside(a) || tasks[uid]?.kind === 'door') pos[uid] = { x: a.x - .5, y: a.y - .5 };
         const guests = {};
         for (const [uid, a] of floorActors) guests[uid] = { x: a.x - .5, y: a.y - .5 };
-        on.staffFrame?.({ cook: cookAt, clean: cleanAt, pos, guests });
+        on.staffFrame?.({ cook: cookAt, clean: cleanAt, door: doorAt, pos, guests });
 
         // A visiting trader walks in, waits just inside the door with a bubble, and walks out again.
         if (st.trader && traderActor?.uid !== st.trader.uid) {
@@ -1642,7 +1711,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const qp = px(qa.x, qa.y);
           meet(qa, 'queue');
           objects.push({ z: qa.x + qa.y, draw: () => person(qa, !qStill, false, false, false, qStill) });
-          labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax));
+          labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax, doorAt.size && q.patienceLeft < q.patienceMax));
         });
 
         // A guest from the street: someone of the passing crowd turns to the door, else a new face comes along the pavement.
@@ -1659,19 +1728,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           return { ...sidewalk(fromLeft)[0], fromLeft, id: g.spriteId ?? (g.isDark ? DARK : GUESTS[serial % GUESTS.length]), walk: 0, path: [] };
         };
-        // The player as a guest of another diner keeps their own look all the way and carries a small sign beside the head:
-        // at the feet it seemed to belong to whoever stood in front.
-        const itsMe = (a, look = a.id) => {
-          a.me = true; a.id = look;
-          const p = px(a.x, a.y), x = p.x - 42, y = p.y - 131;
-          labels.push(() => {
-            c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
-            const half = c.measureText(_t('你')).width / 2 + 9;
-            c.fillStyle = '#ffb648'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3;
-            c.beginPath(); c.roundRect(x - half, y, half * 2, 27, 13); c.fill(); c.stroke();
-            c.fillStyle = '#4a2c22'; c.fillText(_t('你'), x, y + 21);
-          });
-        };
+        // The player as a guest of another diner keeps their own look all the way and carries a small sign right above the head.
+        // Whatever else belongs over that head (patience, thoughts, the order) moves up by SIGN_ROOM.
+        const itsMe = (a, look = a.id) => { a.me = true; a.id = look; mySign = px(a.x, a.y); };
         // While waiting for a table the player stands clear of the door, where everybody else walks, and in full sight:
         // not behind the door frame or behind furniture, or the sign would seem to belong to the guest next to them.
         const waitTile = () => {
@@ -1710,7 +1769,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (g.me) { itsMe(a, g.spriteId); if (still && !tb) a.back = false; }      // waits with the face to us
           if (g.waited && g.phase !== 'escort') {
             const gp = px(a.x, a.y);
-            labels.push(() => drawMiniPatience(gp.x, gp.y - 122, g.patienceLeft, g.patienceMax));
+            labels.push(() => drawMiniPatience(gp.x, gp.y - 122 - (g.me ? SIGN_ROOM : 0), g.patienceLeft, g.patienceMax));
           }
           if (still && tb) on.touchTable?.(g.uid);
           else if (still && a.led) on.escortDone?.(g.uid);
@@ -1757,6 +1816,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (seat.me) itsMe(a, seat.spriteId);
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
+            if (seat.me) head.y -= SIGN_ROOM;
             if (seat.phase === 'entering' && !seat.arrived) on.seated(i);
             if (!hasWaiterOnDuty && i === del && still && seat === st.job) {
               on.serveDish(seat);
@@ -1850,7 +1910,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
         for (let i = leaving.length - 1; i >= 0; i--) {
           const a = leaving[i];
-          const stay = talking(a);
+          const stay = telling(a) ? stopOutside(a, dg) : talking(a);
           if (!stay) a.walk += dt * 13;
           if (!stay && advance(a, dt * 3)) { leaving.splice(i, 1); continue; }
           meet(a, a.role || 'leave');
@@ -1918,7 +1978,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const cashNode = st.draft?.id === 'f_counter' ? st.draft : counter, isStove = n => st.furnitureMap[n.id]?.cat === 'stove';
       const marks = !st.editMode ? [] : [
         ...(cashNode ? [[cashNode, global.RIFT_DATA.cashierTile(cashNode), _t('🧾 收银位')]] : []),
-        ...layout.filter(isStove).map(n => { const at = global.RIFT_DATA.stoveTile(n), ok = usable(at.x, at.y); return [n, ok ? at : n, ok ? _t('🍳 操作位') : _t('🍳 正面被挡'), !ok]; })];
+        ...layout.filter(isStove).map(n => { const at = global.RIFT_DATA.stoveTile(n), ok = cookable(at.x, at.y); return [n, ok ? at : n, ok ? _t('🍳 操作位') : _t('🍳 正面被挡'), !ok]; })];
       for (const [node, { x: tx, y: ty }, text, bad] of marks) if (node.x >= 0) {
         if (tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS) {
           const bp = px(tx, ty);
@@ -1979,11 +2039,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         on.follow(((p.x - CX) * zoom + CX + pan.x) / W, ((p.y + (isFloorDraft(st.draft) ? 40 : 90) - CY) * zoom + CY + pan.y) / H, !!air);
       }
       labels.forEach(draw => draw());
+      if (mySign) signMe(mySign);
       // Bubbles that would cover each other are stacked upward.
       const taken = loud ? [[loud[0], loud[1]], [loud[0], loud[1] - 30]] : [];
       for (const [x, y, name] of orders.sort((a, b) => b[1] - a[1])) {
         let top = y;
-        while (taken.some(([tx, ty]) => Math.abs(tx - x) < 300 && Math.abs(ty - top) < 48)) top -= 6;
+        const half = Math.min(164, (Array.from(String(name || '')).length + 5) * 12.5 + 14);
+        const onSign = () => mySign && Math.abs(mySign.x - x) < half + 26 && top + 9 > mySign.y - 157 && top - 44 < mySign.y - 104;   // nobody's order hides our sign
+        while (onSign() || taken.some(([tx, ty]) => Math.abs(tx - x) < 300 && Math.abs(ty - top) < 48)) top -= 6;
         taken.push([x, top]); speak(x, top, name);
       }
       if (loud) shoutOut(...loud);
@@ -1995,17 +2058,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (age > 2.2 || !tb) { pops.splice(i, 1); continue; }
         const at = px(tb.gx + .5, tb.gy + .5);
         c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
-        const half = c.measureText(p.text).width / 2 + 6, x = clamp(at.x, view[0] + half, view[1] - half), y = at.y - 150 - age * 30;
+        const half = c.measureText(p.text).width / 2 + 6, x = clamp(at.x, view[0] + half, view[1] - half), y = (st.seats?.[p.seatIdx]?.me ? Math.min(at.y - 150, px(tb.spot.x, tb.spot.y).y - 196) : at.y - 150) - age * 30;
         c.lineWidth = 6; c.strokeStyle = '#4a2c22'; c.strokeText(p.text, x, y);
         c.fillStyle = p.color || '#ffe08a'; c.fillText(p.text, x, y);
       }
-      if (!st.editMode) for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
+      if (st.editMode) hush();
+      else for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
     }
     ready.then(() => { if (!stopped && !paused && !raf) raf = requestAnimationFrame(frame); });
     return { active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
       if (paused === !on) return;
       paused = !on;
-      if (paused) { cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }
+      if (paused) { hush(); cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }
     }, carry(x, y) {              // a piece pulled in from the catalogue
       if (x === null) { air = null; return; }
       const [wx, wy] = pointer({ clientX: x, clientY: y });

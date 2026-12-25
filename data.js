@@ -204,8 +204,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_counter',       name: _t('收银柜台'),     ico: '🧾', cat: 'counter', required: true, goldCost: 0, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, color: '#9c6b45', bonusText: _t('自带必放家具 · 结账与发薪柜台（不可收回）') },
     { id: 'f_coffee', name: _t('薄荷咖啡机'), pair: 16, ico: '☕', cat: 'decor', goldCost: 320, craftCost: { copper_coil: 1, scrap_wire: 1, j_iron_kettle: 1 }, patienceBonus: .06, speedBonus: 0, repBonus: 1, color: '#68a892', bonusText: _t('名声+1 · 耐心-6%耗') },
     { id: 'f_cactus', name: _t('日轮仙人掌'), pair: 18, ico: '🌵', cat: 'decor', outdoor: true, lure: .05, goldCost: 150, craftCost: { wet_mud: 2, cracked_bowl: 1 }, patienceBonus: .06, speedBonus: 0, repBonus: 0, color: '#89a552', bonusText: _t('耐心-6%耗 · 可放店外(+5%招客)') },
-    { id: 'f_spool', name: _t('电缆盘圆桌'), pair: 32, ico: '🛞', cat: 'table', top: 44, goldCost: 180, craftCost: { j_wood_plank: 3, scrap_wire: 1 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 0, color: '#a8743f', bonusText: _t('+1 座位 · 耐心-6%耗') },
-    { id: 'f_hood', name: _t('车盖餐桌'), pair: 33, ico: '🚗', cat: 'table', top: 44, goldCost: 360, craftCost: { rust_plate: 2, j_hubcap: 1, copper_coil: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#d9a13b', bonusText: _t('+1 座位 · 耐心-11%耗') },
+    { id: 'f_spool', name: _t('电缆盘圆桌'), pair: 32, ico: '🛞', cat: 'table', top: 36, goldCost: 180, craftCost: { j_wood_plank: 3, scrap_wire: 1 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 0, color: '#a8743f', bonusText: _t('+1 座位 · 耐心-6%耗') },
+    { id: 'f_hood', name: _t('车盖餐桌'), pair: 33, ico: '🚗', cat: 'table', top: 37, goldCost: 360, craftCost: { rust_plate: 2, j_hubcap: 1, copper_coil: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#d9a13b', bonusText: _t('+1 座位 · 耐心-11%耗') },
     { id: 'f_vending', name: _t('铁皮贩卖机'), pair: 34, ico: '🥤', cat: 'decor', goldCost: 450, craftCost: { broken_glass: 2, tin_lunchbox: 1, j_soda_can: 2, old_battery: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 1, color: '#c8584a', bonusText: _t('名声+1 · 耐心-11%耗') },
     { id: 'f_arcade', name: _t('裂隙街机'), pair: 36, ico: '🕹️', cat: 'decor', goldCost: 520, craftCost: { j_circuit_board: 1, broken_glass: 1, old_battery: 1 }, patienceBonus: 0.13, speedBonus: 0, repBonus: 2, color: '#3f8f92', bonusText: _t('名声+2 · 耐心-13%耗') },
     { id: 'f_bookshelf', name: _t('补丁书架'), pair: 38, ico: '📚', cat: 'decor', goldCost: 280, craftCost: { j_wood_plank: 2, j_wood_spoon: 1, j_newspaper: 2 }, patienceBonus: 0.09, speedBonus: 0, repBonus: 0, color: '#8f6b47', bonusText: _t('耐心-9%耗') },
@@ -217,9 +217,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_lampjar', name: _t('萤火虫落地灯'), pair: 50, ico: '🏮', cat: 'decor', outdoor: true, lure: .07, goldCost: 200, craftCost: { j_glass_jar: 1, copper_coil: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#e0b04a', bonusText: _t('名声+1 · 耐心-7%耗 · 可放店外(+7%招客)') },
     { id: 'f_bench', name: _t('汽车座长椅'), pair: 52, ico: '🛋️', cat: 'decor', goldCost: 340, craftCost: { tough_leather: 1, j_canvas_tarp: 1, j_rust_pipe: 2, j_spring: 1 }, patienceBonus: 0.11, speedBonus: 0, repBonus: 0, color: '#d9705a', bonusText: _t('耐心-11%耗') },
     { id: 'f_piano', name: _t('拼装钢琴'), pair: 54, ico: '🎹', cat: 'decor', goldCost: 640, craftCost: { j_wood_plank: 3, j_spring: 3, copper_coil: 1 }, patienceBonus: 0.15, speedBonus: 0, repBonus: 2, color: '#6b4636', bonusText: _t('名声+2 · 耐心-15%耗') },
-    { id: 'f_tyre', name: _t('轮胎圆桌'), pair: 57, ico: '🛞', cat: 'table', top: 44, goldCost: 140, craftCost: { j_tire_chunk: 1, rubber_tire: 1, j_wood_plank: 1 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 0, color: '#5d4a45', bonusText: _t('+1 座位 · 耐心-5%耗') },
+    { id: 'f_tyre', name: _t('轮胎圆桌'), pair: 57, ico: '🛞', cat: 'table', top: 41, goldCost: 140, craftCost: { j_tire_chunk: 1, rubber_tire: 1, j_wood_plank: 1 }, patienceBonus: 0.05, speedBonus: 0, repBonus: 0, color: '#5d4a45', bonusText: _t('+1 座位 · 耐心-5%耗') },
     { id: 'f_roadsign', name: _t('路牌餐桌'), pair: 59, ico: '🚸', cat: 'table', top: 36, goldCost: 220, craftCost: { rust_plate: 2, j_rust_pipe: 2 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 0, color: '#e0a53a', bonusText: _t('+1 座位 · 耐心-7%耗') },
-    { id: 'f_manhole', name: _t('井盖圆桌'), pair: 56, ico: '🛡️', cat: 'table', top: 44, goldCost: 300, craftCost: { rust_plate: 2, j_rope_coil: 1, copper_coil: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 0, color: '#5f7d78', bonusText: _t('+1 座位 · 耐心-10%耗') },
+    { id: 'f_manhole', name: _t('井盖圆桌'), pair: 56, ico: '🛡️', cat: 'table', top: 40, goldCost: 300, craftCost: { rust_plate: 2, j_rope_coil: 1, copper_coil: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 0, color: '#5f7d78', bonusText: _t('+1 座位 · 耐心-10%耗') },
     { id: 'f_mosaic', name: _t('彩瓷拼花桌'), pair: 58, ico: '💠', cat: 'table', top: 36, goldCost: 440, craftCost: { porcelain_plate: 1, j_ceramic_shard: 2, j_wood_plank: 2, copper_coil: 1 }, patienceBonus: 0.13, speedBonus: 0, repBonus: 1, color: '#d9705a', bonusText: _t('+1 座位 · 耐心-13%耗') },
     { id: 'f_grill', name: _t('油桶烧烤架'), pair: 66, ico: '🍖', cat: 'stove', methods: ["flame","smoke"], goldCost: 150, craftCost: { oil_drum_lid: 1, j_charcoal: 2, j_coal_shovel: 1 }, patienceBonus: 0, speedBonus: 0.12, repBonus: 0, color: '#d9705a', bonusText: _t('直火、烟熏 · 本炉速度 +12%') },
     { id: 'f_steamer', name: _t('竹笼蒸灶'), pair: 62, ico: '🥟', cat: 'stove', methods: ["steam","boil","water_bath"], goldCost: 240, craftCost: { cracked_pot: 1, copper_coil: 1, j_bamboo_hat: 1 }, patienceBonus: 0, speedBonus: 0.18, repBonus: 0, color: '#d9a860', bonusText: _t('蒸、炖煮、水浴 · 本炉速度 +18%') },
@@ -589,6 +589,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   // Each guest waiting inside for a table makes the patience of those being served run 20% faster, twice as fast at most.
   const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
+  // Waiters with nothing at all to do go out to the door, `max` at a time, after `rest` seconds without work; the way there takes about `walk`.
+  // While one stands there more guests come (`lure`, by level, on top of the furniture) and the queue gets patience back instead of losing it:
+  // `calm` times as fast as it would run down. The second waiter adds half as much. Back over half, a guest forgets the long wait.
+  const DOOR = {
+    max: 2, rest: 2, walk: 3, calm: .5, lure: skill => (4 + 2 * Math.max(1, Math.min(5, skill || 1))) / 100,
+    // What the waiters at the door do together, from their levels, best first.
+    work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm / (i + 1) }), { lure: 0, calm: 0 }),
+    // One second at the door for a guest in the queue. Returns true when patience has run out.
+    wait(g, calm) {
+      const step = 100 / Math.max(1, g.patienceSec);
+      g.patienceLeft = Math.max(0, Math.min(g.patienceMax, g.patienceLeft + (calm > 0 ? step * calm : -step)));
+      if (g.patienceLeft <= g.patienceMax / 3) g.unhappy = true;
+      else if (calm > 0 && g.patienceLeft >= g.patienceMax / 2) g.unhappy = false;
+      return g.patienceLeft <= 0;
+    }
+  };
   // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
   const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.1 };
   const POISON_REP = 10;
@@ -1320,7 +1336,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
+    getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,

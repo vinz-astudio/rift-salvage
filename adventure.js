@@ -95,7 +95,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     'heat+oil': { name: _t('爆燃'), text: m => _t`造成 ${dmg(80, 1, m)} 伤害，每连中 1 次再加 ${dmg(7, 1, m)}`, go: (b, p, x) => b.hurt((80 + 7 * Math.min(20, b.combo)) * p * x) },
     'cold+heat': { name: _t('热胀冷缩'), text: () => _t('接下来 4 次命中敌人受伤 +20%'), go: (b, p, x) => { b.vuln = Math.max(b.vuln, 4 * x); } },
     'heat+shock': { name: _t('过载'), text: () => _t('接下来 3 次命中必暴击'), go: (b, p, x) => { b.zap = Math.max(b.zap, 3 * x); } },
-    'cold+oil': { name: _t('凝脂'), text: () => _t('接下来 5 次，指针慢三成半，按中范围加宽四成'), go: (b, p, x) => { b.slow = Math.max(b.slow, 5 * x); b.wide = Math.max(b.wide, 5 * x); } },
+    'cold+oil': { name: _t('凝脂'), text: () => _t('接下来 5 次，指针慢三成半，目标大小不变'), go: (b, p, x) => { b.slow = Math.max(b.slow, 5 * x); b.wide = Math.max(b.wide, 5 * x); } },
     'oil+shock': { name: _t('电炸'), text: m => _t`造成 ${dmg(55, 1, m)} 伤害，蓄力 +12%`, go: (b, p, x) => { b.hurt(55 * p * x); b.fill(12 * x); } },
     'cold+shock': { name: _t('超导'), text: () => _t('每一格的触发进度 +1'), go: (b, p, x) => b.prep(x) }
   };
@@ -103,6 +103,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     (b, p) => b.hurt(175 * p), (b, p) => { b.heal(times(p)); b.guard = Math.max(b.guard, times(p)); },
     (b, p) => { b.slow = Math.max(b.slow, turns(p)); b.wide = Math.max(b.wide, turns(p)); }, (b, p) => { b.hurt(120 * p); b.fill(15 * p); }
   ];
+  // A slowed pointer is easier to stop, so the target is smaller meanwhile (arc). It adds no damage (Vinz): fewer presses fit into the time,
+  // and that is its price. Holds for every source of `slow`.
+  const SLOW = { speed: .65, arc: .7 };
   const turns = p => Math.round(3 * p), times = p => Math.max(1, Math.round(p));
   // All damage is a percentage of the attack, never a fixed number, so a skill keeps its worth to the end of the game.
   // text(p, m): p is the power, m the attack over ATTACK.base. It shows the percentage and, when m is given, what that comes to now.
@@ -115,7 +118,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     boil_pot: { name: _t('热汤泼洒'), ico: '🍲', el: 'heat', text: (p, m) => _t`接下来 ${turns(p)} 次按中各加 ${dmg(40, 1, m)} 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
     mortar: { name: _t('研磨破绽'), ico: '🪨', text: p => _t`接下来 ${turns(p)} 次按中，精准范围变大`, go: (b, p) => { b.open = Math.max(b.open, turns(p)); } },
     smoker: { name: _t('烟雾扰敌'), ico: '💨', text: p => _t`接下来 ${turns(p)} 次，按中范围加宽四成`, go: (b, p) => { b.wide = Math.max(b.wide, turns(p)); } },
-    freezer: { name: _t('冰霜减速'), ico: '❄️', el: 'cold', text: (p, m) => _t`造成 ${dmg(160, p, m)} 伤害，接下来 ${turns(p)} 次，指针慢三成半`, go: (b, p) => { b.hurt(160 * p); b.slow = Math.max(b.slow, turns(p)); } },
+    freezer: { name: _t('冰霜减速'), ico: '❄️', el: 'cold', text: (p, m) => _t`造成 ${dmg(160, p, m)} 伤害，接下来 ${turns(p)} 次，指针慢三成半，目标窄三成`, go: (b, p) => { b.hurt(160 * p); b.slow = Math.max(b.slow, turns(p)); } },
     fry_drum: { name: _t('滚油爆发'), ico: '🛢️', el: 'oil', text: (p, m) => _t`造成 ${dmg(75, p, m)} 伤害，敌人过半血时加倍`, go: (b, p) => b.hurt(75 * p * (b.hp > b.max / 2 ? 2 : 1)) },
     microwave: { name: _t('脉冲连击'), ico: '📡', el: 'shock', text: (p, m) => _t`造成 ${dmg(40, p, m)} 伤害，每连中 1 次再加 ${dmg(7, p, m)}（最多算 20 次）`, go: (b, p) => b.hurt((40 + 7 * Math.min(20, b.combo)) * p) },
     quantum: { name: _t('裂隙斩'), ico: '⚛️', text: (p, m) => _t`造成 ${dmg(155, p, m)} 伤害`, go: (b, p) => b.hurt(155 * p) },
@@ -253,7 +256,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         b.mark = null; b.boost = 0; b.reacts.push(key);
         REACTIONS[key].go(b, p, x);
       },
-      speed: () => (b.slow ? .65 : 1) * (b.fever ? 1.2 : 1), arc: () => (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
+      speed: () => (b.slow ? SLOW.speed : 1) * (b.fever ? 1.2 : 1), arc: () => (b.slow ? SLOW.arc : 1) * (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
       press(hit, sharp, right = false, zone = null) {
         b.dealt = 0; b.reacts = []; const fired = [];
         b.amp = weak();                                                      // everything this press does strikes a weakened foe harder, skills too
@@ -673,7 +676,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function take(ids) {
       const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
       for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
-      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)} · ${text}</span>`;
+      const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)}<span>${text}</span></span>`;
       if (sorted.length <= 10) return sorted.map(id => mark(id, D.ITEMS[id].name)).join('<br>');
       // A boss drops dozens: one line per quality.
       const byTier = {};
@@ -1630,9 +1633,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       // Salvage asks first, on the game's own card, and says what comes back.
       function salvageKey(b, list, title, warn = '') {
-        sure(b, () => ({ icon: '🔧', title: title || _t`拆解「${findEquipDef(list[0][0])?.name || ''}」？`, html: true, danger: true, yes: _t('拆解'),
+        sure(b, () => ({ icon: D.kitPic('pipe_wrench'), title: title || _t`拆解「${findEquipDef(list[0][0])?.name || ''}」？`, html: true, danger: true, yes: _t('拆解'),
           text: _t`得到 ${partsText(partsOf(list), api.itemIco || undefined)}。` + (warn ? '<br>' + warn : '') + '<br>' + _t('拆了就找不回来。') }),
-        again(() => { const got = salvageGear(list); if (got) api.note?.('salvage'); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got)}`); }));
+        again(() => { const got = salvageGear(list); if (got) api.note?.('salvage'); if (got) toast(_t`拆解完成，仓库获得 ${partsText(got, api.itemIco || undefined)}`, !!api.itemIco); }));
       }
       const each = (sel, go) => pane.querySelectorAll(sel).forEach(b => { b.onclick = again(() => go(b)); });
       each('[data-place]', b => { gearPick = b.dataset.place; });
@@ -1804,5 +1807,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

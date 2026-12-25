@@ -2,7 +2,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 // Effects are synthesized here. Music is recorded in music/*.mp3 (how it is made: tools/music); sw.js keeps every tune that was played for offline use.
 window.BistroAudio = (() => {
   const key = 'rift_feedback_v1';
-  const prefs = { music: true, effects: true, shake: true, vibration: true, tune: 'swing' };
+  const prefs = { music: true, effects: true, shake: true, vibration: true, tune: 'swing', musicVolume: 50, effectsVolume: 50 };   // volumes 0 to 100; 50 is the level the game was mixed at
   // The tunes the player can choose for the diner.
   const TUNES = { swing: [_t('摇摆爵士'), _t('小酒馆的热闹夜晚')], heal: [_t('末日治愈'), _t('雨后的钢琴与提琴')], fresh: [_t('轻快清新'), _t('口哨与尤克里里')], lofi: [_t('慵懒低保真'), _t('旧收音机里的萨克斯')], latin: [_t('沙漠拉丁'), _t('木吉他与小号')] };
   // Length of each loop in seconds. A file also holds half a second of the loop on either side, so the delay a decoder adds is never heard.
@@ -11,6 +11,7 @@ window.BistroAudio = (() => {
     const saved = JSON.parse(localStorage.getItem(key) || '{}');
     for (const k of Object.keys(prefs)) if (typeof saved[k] === 'boolean') prefs[k] = saved[k];
     if (Object.hasOwn(TUNES, saved.tune)) prefs.tune = saved.tune;
+    for (const k of ['musicVolume', 'effectsVolume']) if (Number.isFinite(saved[k])) prefs[k] = Math.min(100, Math.max(0, saved[k]));
   } catch {}
   let ctx, fx, music, entered = false;
   const hz = n => 440 * 2 ** ((n - 69) / 12);
@@ -72,11 +73,11 @@ window.BistroAudio = (() => {
 
   function sync() {
     if (!ctx) return;
-    fx.gain.value = prefs.effects ? .18 : 0;
+    fx.gain.value = prefs.effects ? .18 * prefs.effectsVolume / 50 : 0;
     const play = (entered || !!trying) && prefs.music && !document.hidden;
     if (play) playTune();
     else if (!document.hidden) stopTune(.2);
-    music.gain.setTargetAtTime(play ? .3 : 0, ctx.currentTime, .025);
+    music.gain.setTargetAtTime(play ? .3 * prefs.musicVolume / 50 : 0, ctx.currentTime, .025);
     if (document.hidden || (!prefs.effects && !play)) ctx.suspend().catch(() => {});
   }
   function unlock() {
@@ -214,6 +215,26 @@ window.BistroAudio = (() => {
     }
     standIn.click();
   }
+  // The switch taps when the finger LIFTS, so a hit is felt as late as the finger stays down. iOS lets a script ask for a tap only on behalf of a
+  // lifted finger, for one second, and timers started in it inherit that right. So a chain of short timers runs for that second, and the next
+  // press-down in it is felt at once. From iOS 26.5 the stand-in is refused (see tick) and the tap stays on the lift.
+  let chain = 0, chainEnd = -1e9, asked = null;
+  function keepChain() {
+    if (!prefs.vibration || !standInWorks || !document.querySelector('.tap-pad')) return;
+    const id = ++chain; chainEnd = performance.now() + 900;
+    (function step() {
+      if (id !== chain || !standInWorks || performance.now() > chainEnd) return;
+      if (asked) { const refused = asked; asked = null; tick(); if (!standInWorks) return refused(); }
+      setTimeout(step, 8);
+    })();
+  }
+  // True: the tap comes now. `refused` runs when iOS turns it down after all, so the press can still be felt on the lift.
+  function tapNow(refused) {
+    if (!standInWorks || performance.now() > chainEnd - 50) return false;
+    asked = refused;
+    return true;
+  }
+  if (iosTap) for (const type of ['touchend', 'click']) document.addEventListener(type, e => { if (e.isTrusted) keepChain(); }, true);
   // Taps that follow each other within about a tenth of a second are all clicked, yet the iPhone plays none of them (measured by the human,
   // 2026-12-25: 33 taps, 33 clicks, nothing felt). So under fast tapping only some presses ask for a tap: a checkbox without `switch` is silent.
   const TAP_GAP = 240;
@@ -235,6 +256,8 @@ window.BistroAudio = (() => {
       input.onpointerdown = e => {
         const now = performance.now();
         felt = now - lastTap >= TAP_GAP; if (felt) lastTap = now;
+        // Felt on the way down: the lift stays silent.
+        if (felt && tapNow(() => { felt = true; input.toggleAttribute('switch', true); })) felt = false;
         input.toggleAttribute('switch', felt);
         if ((dual || e.isPrimary) && e.button === 0) activate();
         // The last hit of a ring can take the key away while the finger is still down: no lift and no click will come.
@@ -321,6 +344,26 @@ window.BistroAudio = (() => {
     mark();
     return box;
   }
+  function volumeRow(id, label) {
+    const row = document.createElement('div'), pref = id + 'Volume';
+    row.className = 'volume-row';
+    row.dataset.volume = id;
+    row.hidden = !prefs[id];
+    row.innerHTML = '<span>' + _t('音量') + '</span><input type="range" min="0" max="100" step="5" value="' + prefs[pref] + '" aria-label="' + label + ' ' + _t('音量') + '"><b></b>';
+    const input = row.querySelector('input'), number = row.querySelector('b');
+    const show = () => { number.textContent = prefs[pref]; input.style.setProperty('--fill', prefs[pref] + '%'); };
+    let heard = 0;
+    show();
+    // Heard while it is dragged: the tune follows, the effects ring now and then.
+    input.oninput = () => {
+      prefs[pref] = +input.value; show();
+      if (id === 'music' && !entered) tryTune(prefs.tune); else unlock();
+      sync();
+      if (id === 'effects' && Date.now() - heard > 220) { heard = Date.now(); cue('coin'); }
+    };
+    input.onchange = () => { try { localStorage.setItem(key, JSON.stringify(prefs)); } catch {} };
+    return row;
+  }
   function settings(body) {
     body.innerHTML = '<div class="account-card"></div>';
     const card = body.firstElementChild;
@@ -338,14 +381,14 @@ window.BistroAudio = (() => {
         describe();
         try { localStorage.setItem(key, JSON.stringify(prefs)); } catch {}
         if (id === 'music' || id === 'effects') {
-          if (id === 'music') { const list = card.querySelector('.tune-list'); if (list) list.hidden = !input.checked; }
+          card.querySelectorAll(id === 'music' ? '.tune-list, [data-volume=music]' : '[data-volume=effects]').forEach(el => { el.hidden = !input.checked; });
           if (input.checked) unlock();
           else sync();
           if (id === 'effects' && input.checked) cue('coin');
         }
         if (id === 'vibration' && iosTap) {
           updatePads();
-          card.querySelectorAll('input').forEach(nativeToggle);
+          card.querySelectorAll('[role=switch]').forEach(nativeToggle);
         }
         if (id === 'vibration' && navigator.vibrate) {
           try { navigator.vibrate(input.checked ? 30 : 0); } catch {}
@@ -353,6 +396,7 @@ window.BistroAudio = (() => {
         if (id === 'shake' && !input.checked) { shaking?.cancel(); document.getElementById('app').classList.remove('shake', 'bump'); }
       };
       card.appendChild(row);
+      if (id === 'music' || id === 'effects') card.appendChild(volumeRow(id, label));
       if (id === 'music') card.appendChild(tuneList());
     }
     const hint = document.createElement('div');
