@@ -1,0 +1,46 @@
+// Run from the game root: node tests/books.cjs
+// The diner's books on the upgrade page: they must add up to the gold that really moved, for the last hour and for today.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const noop = () => {}; let now = new Date(2027, 0, 10, 12, 0, 5).getTime();
+function boot(save) {
+  const els = {}, db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
+  const get = id => els[id] ??= { innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
+  const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: true },
+    localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
+  vm.runInContext('Date.now = () => wall()', c);
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
+    let s = fs.readFileSync(f + '.js', 'utf8');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, clock: runClock, book, read: readBooks, info: renderDinerInfo, buy: buyWallItem };})();');
+    vm.runInContext(s, c, { filename: f + '.js' });
+  }
+  return { ...c.game, get state() { return c.game.state; }, get };
+}
+const g = boot(), s = g.state, { D } = g, min = 60e3;
+const crew = role => ({ uid: role, id: role, role, name: role, skill: 5, onDuty: true, shiftMorning: true, shiftEvening: true, stamina: 100, staminaMax: 100, mood: 100, loyalty: 100, wage: 200 });
+const dish = { id: 1, name: 'd', reqLevel: 1, steps: 1, methods: ['flame'], edibleStars: 3, darkStars: 2, materials: { rotten_beef: 1 } };   // two dark stars: now and then a guest is ill
+s.guide.done = true; Object.assign(s, { rep: 500, gold: 1e6, floor: 4, vault: { cracked_bowl: 99 }, staff: [crew('chef'), crew('waiter')], dishes: [dish], menu: { 1: { active: true, price: 90 } }, seenAt: now, lastStaffMin: Math.floor(now / min),
+  layout: [{ id: 'f_counter', x: 3, y: 0 }, { id: 'f_barrel_stove', x: 0, y: 0 }, ...[1, 3, 5].map(x => ({ id: 'f_scrap_table', x, y: 2 }))] });
+
+// Two open hours, second by second: all gold that moved is in the books, whatever minute it moved in.
+const run = sec => { for (let i = 0; i < sec; i++) { now += 1000; for (const e of s.staff) e.stamina = e.mood = 100; s.rep = 500; g.clock(); } };
+const start = s.gold; run(3600);
+{ const { hour, today } = g.read(); assert.equal(today.net, s.gold - start); assert(hour.in > 0 && hour.food > 0 && hour.pay > 0 && hour.fine > 0, JSON.stringify(hour)); assert.equal(hour.out, hour.food + hour.pay + hour.fine); }
+run(1800); const mid = s.gold, at = g.read().today.net; run(1800);
+{ const { mins, hour, today } = g.read(); assert.equal(mins, 60); assert.equal(today.net, s.gold - start); assert.equal(today.net - at, s.gold - mid); assert(hour.in < today.in * .7, 'only the last hour'); assert.equal(hour.pay, 400, 'one hour of pay for everybody'); assert(s.books.min.length <= 60); }
+
+// Things bought once count for today only, never against the profit.
+{ const before = g.read(), item = D.WALL_ITEMS.find(x => x.cost > 0); assert(g.buy(item)); const after = g.read(); assert.equal(after.big, before.big + item.cost); assert.deepEqual(after.hour, before.hour); assert.equal(after.today.net, before.today.net); }
+
+// Hours away go to the hours they happened in: after five hours, the last hour holds a part of them only.
+{ const gold = s.gold, net = g.read().today.net; now += 5 * 3600e3; g.clock(); const { hour, today } = g.read(); assert.equal(today.net - net, s.gold - gold); assert(hour.in > 0 && hour.in < (today.in) / 3); }
+
+// A new day starts at zero, an hour of silence empties the hour, a clock set back starts again, and the card shows it all.
+now += 24 * 3600e3; assert.deepEqual({ ...g.read().today }, { in: 0, food: 0, pay: 0, fine: 0, out: 0, net: 0 }); assert.equal(g.read().hour.in, 0);
+g.book('in', 1234); g.book('pay', 2000); g.info(); const html = g.get('dinerInfo').innerHTML; assert(html.includes('1,234') && html.includes('净亏') && html.includes('−766'), html);
+now -= 96 * 3600e3; assert.equal(g.read().mins, 1); g.book('in', 5); assert.equal(g.read().hour.in, 5);
+
+// Older saves have no books, imported ones may hold nonsense; good ones are kept.
+const old = JSON.parse(JSON.stringify(s)); delete old.books; { const o = boot(old); assert.equal(o.read().hour.net, 0); assert.equal(o.state.gold, s.gold, 'an older save loads whole'); }
+const bad = boot({ ...old, books: { since: 'x', today: [-5, null], min: [null, ['a'], [5]] } }).read(); assert.equal(bad.today.net, 0); assert.equal(bad.hour.net, 0);
+assert.equal(boot(JSON.parse(JSON.stringify(s))).read().hour.in, 5);
+console.log('books ok');

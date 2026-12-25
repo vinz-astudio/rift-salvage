@@ -815,6 +815,14 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25
 .gm-switch:has(input:focus-visible)::after { outline: 2px solid #ffe066; outline-offset: 2px; }
 .gm-hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
 
+.tune-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.tune-list[hidden] { display: none; }
+.tune-list > b { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.tune-key { min-width: 0; min-height: 52px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 5px; background: #090d16; color: var(--text); text-align: left; cursor: pointer; }
+.tune-key strong, .tune-key small { display: block; overflow-wrap: anywhere; }
+.tune-key small { color: var(--muted); font-size: 12px; }
+.tune-key.on { border-color: var(--amber); background: rgba(240,168,75,0.16); }
+
 #accountModal, #helpModal { z-index: 61; } /* a tutorial page opens over Settings */
 #app .toast { z-index: 62; }
 /* Long messages (salvaged materials) wrap instead of running off the screen. */
@@ -2507,6 +2515,14 @@ span.rarity {
 .lesson-bonus { display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; margin:0; padding:7px 10px; border-radius:8px; background:#0004; font-size:13px; } .lesson-bonus.done { opacity:.6; }
 .help-quest { display:flex; align-items:center; gap:8px; width:100%; min-height:48px; margin-bottom:10px; padding:6px 12px; border:2px solid #efad56; border-radius:10px; background:#3a2a22; color:#fff0d2; font:inherit; font-size:14px; font-weight:800; text-align:left; cursor:pointer; } .help-quest span { flex:1; } .help-quest i { font-style:normal; } .help-quest.pay { border-color:#8fe3a4; background:#2c5a3c; }
 .guide-ways p { margin:0 0 4px; font-size:14px; line-height:1.4; } .guide-ways p:not(.guide-next) { display:flex; gap:10px; } .guide-ways p > b { flex:none; min-width:4.6em; color:#ffcf8a; }
+.guide-ways p:not(.guide-next) { align-items:center; margin:0; padding:3px 0; border-top:1px solid #ffffff14; } .guide-ways p > span { flex:1; min-width:0; } .guide-ways .pill-btn { flex:none; min-height:36px; }
+/* The three scenes and how they feed each other. */
+.guide-loop { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:6px; padding:10px; border-radius:10px; background:#0004; }
+.guide-loop section { display:grid; gap:6px; align-self:stretch; } .guide-loop section > :is(div, button) { display:flex; align-items:center; gap:7px; padding:6px 8px; border-radius:8px; background:#5a3728; --icon:32px; }
+.guide-loop button { border:1px solid #efad56; color:inherit; font:inherit; text-align:left; cursor:pointer; } .guide-loop button:active { transform:scale(.96); }
+.guide-loop p { margin:0; min-width:0; font-size:13px; line-height:1.3; } .guide-loop section p b { display:block; font-size:14px; color:#ffcf8a; } .guide-loop > i { color:#efad56; font-size:20px; font-style:normal; }
+.guide-loop > p { grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:6px; padding-top:2px; font-weight:800; color:#ffe3a8; } .guide-loop > p .coin { flex:none; }
+@media(max-width:350px){ .guide-loop section > :is(div, button) { gap:4px; padding:5px 6px; --icon:24px; } }
 
 /* Diner ledger and the daily job board */
 #dailyBody, #dinerInfo + .card-list { --ink:#211a22; --brass:#ffc475; --mint:#89dfbb; }
@@ -2546,11 +2562,30 @@ span.rarity {
 #dailyBody .card-row:has([data-dq]:enabled) { border-color:var(--brass); background:#493325; }
 #dailyBody .card-row.done { border-color:#507562; background:#233431; }
 #dinerInfo { margin-bottom:12px; }
-#dinerInfo .rep-box { border:none; border-radius:0; margin:0; padding:8px 11px; background:#273639; color:#d2e6de; }
-#dinerInfo .rep-box:first-child { background:#39494a; border-radius:12px 12px 0 0; color:#fff1cf; font-weight:800; }
-#dinerInfo .rep-box:nth-child(3) { border-top:1px dashed #58706c; border-radius:0 0 12px 12px; }
-#dinerInfo .rep-box b { color:#ffdb8a; font-size:14px; }
-#dinerInfo .rep-box span:last-child { text-align:right; }
+.diner-card { border:2px solid #5e3929; border-radius:14px; overflow:hidden; box-shadow:0 4px #110f16; background:#ffebc1; color:#482b23; font-variant-numeric:tabular-nums; }
+.diner-card h3, .diner-card h4, .diner-card p { margin:0; }
+.diner-face { display:flex; align-items:center; gap:10px; min-height:92px; padding:10px; color:#fff2d9; border-bottom:2px solid #5e3929;
+  background:linear-gradient(90deg,#342026 0%,#392126f2 45%,#45221a00 78%),url('./art/cover.jpg') right -72px/225px auto no-repeat #342026; }
+.diner-face > div { min-width:0; }
+.diner-face h3 { margin-bottom:3px; font-size:19px; font-weight:900; line-height:1.2; text-shadow:0 2px #392925; }
+.diner-face p { font-size:13px; text-shadow:0 1px 2px #1d1113, 0 0 5px #1d1113; line-height:1.55; white-space:nowrap; color:#ffe1a0; } .diner-face p b { color:#fff2d9; font-size:14px; }
+.diner-books { padding:9px 12px 8px; }
+.diner-books h4 { font-size:12px; font-weight:800; color:#7d4d35; }
+.books-sums { display:grid; grid-template-columns:1fr 1fr 1.35fr; gap:6px; margin-top:2px; }
+.books-sums > div { min-width:0; white-space:nowrap; } .books-sums > div:last-child { text-align:right; }
+.books-sums small { display:block; font-size:12px; color:#7d4d35; } .books-sums b { font-size:17px; font-weight:900; line-height:1.3; } .books-sums > div:last-child b { font-size:20px; line-height:1.1; }
+.diner-card .gain b, .diner-card b.gain { color:#22694a; } .diner-card .loss b, .diner-card b.loss { color:#b03a2c; }
+.books-bar { display:flex; height:12px; margin:6px 0 5px; border-radius:7px; overflow:hidden; background:#d9b98a; box-shadow:inset 0 0 0 1.5px #5e3929; }
+.books-bar i { display:block; height:100%; min-width:0; } .books-bar .left { background:#4fae83; }
+.books-keys { display:flex; white-space:nowrap; justify-content:space-between; gap:0 8px; font-size:13px; } .books-keys span::before { content:""; display:inline-block; width:9px; height:9px; margin-right:4px; border-radius:3px; background:var(--c); }
+.books-bar .food, .books-keys .food { --c:#e08a3c; } .books-bar .pay, .books-keys .pay { --c:#8a5a86; } .books-bar .fine, .books-keys .fine { --c:#cf4a3d; } .books-bar :is(.food,.pay,.fine) { background:var(--c); }
+.books-day { position:relative; display:flex; justify-content:space-between; gap:8px; padding:7px 12px; border-top:2px dashed #b9874e; font-size:13px; white-space:nowrap; }
+.books-day::before, .books-day::after { content:""; position:absolute; top:-9px; left:-10px; width:16px; height:16px; border-radius:50%; background:#211d25; } .books-day::after { left:auto; right:-10px; }
+.diner-facts { display:grid; grid-template-columns:repeat(5,auto); justify-content:space-between; gap:4px; padding:7px 12px; background:#39282a; color:#fff2d9; text-align:center; }
+.diner-facts small { display:block; font-size:12px; color:#d9bfa6; white-space:nowrap; } .diner-facts b { font-size:15px; color:#ffdb8a; }
+.diner-card .diner-tip { display:flex; align-items:center; justify-content:center; min-height:32px; padding:4px 12px; background:#2b1f23; color:#d9bfa6; font-size:12.5px; line-height:1.3; text-align:center; }
+.diner-card .diner-tip.warn { background:#5a2b22; color:#ffd9a0; font-weight:800; }
+@media (max-width:360px) { .diner-facts { padding-inline:8px; } .diner-facts small { font-size:11px; } .diner-face { background-size:auto,190px auto; background-position:0 0,right -56px; } .books-keys { font-size:11.5px; gap:0 4px; } .books-keys span::before { width:7px; height:7px; margin-right:3px; } .books-sums b { font-size:15px; } .books-sums > div:last-child b { font-size:17px; } .diner-card .diner-tip { min-height:40px; } }
 #dinerInfo + .card-list .rec-ico { background:#241d25; border:1px solid #78584a; border-radius:10px; width:40px; line-height:40px; }
 #dinerInfo + .card-list .card-row:first-child { border-color:#b6814a; background:linear-gradient(115deg,#503728,#352931); }
 #dinerInfo + .card-list .craft-btn { padding-inline:9px; min-height:42px; border-radius:9px; }

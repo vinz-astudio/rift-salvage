@@ -105,14 +105,14 @@ const PARTS = {
     for (const [ch, key] of [[0, 'btnModeRest'], [1, 'btnModeRest'], [2, 'btnModeMap'], [3, 'btnFarm']]) {
       await close(); await tap('#' + key);
       for (let i = 0; i < sizes[ch]; i++) {
-        await js(([ch, i]) => { const g = RIFT_GAME.state.guide; delete g.done; g.at = [ch ? 4 : 0, 0, 0, 0]; g.at[ch] = i; g.seen = [-1]; g.n = {}; document.getElementById('guideModal').classList.remove('open'); RIFT_GUIDE._test.tick(); }, [ch, i]); await wait(300); await look(`guide-card-${ch}-${i}`);
+        await js(([ch, i]) => { const g = RIFT_GAME.state.guide; delete g.done; g.at = [ch ? 5 : 0, 0, 0, 0]; g.at[ch] = i; g.seen = [-1]; g.n = {}; document.getElementById('guideModal').classList.remove('open'); RIFT_GUIDE._test.tick(); }, [ch, i]); await wait(300); await look(`guide-card-${ch}-${i}`);
         if (!ch && !i) { await tap('#guideSkip'); await look('guide-skip'); }
         await tap('#guideGo', 300); await look(`guide-bar-${ch}-${i}`);
       }
     }
     await tap('#btnModeRest');
-    for (const ch of [0, 1, 2, 3]) { await js(ch => { RIFT_GAME.state.guide.at = [4, 2, 1, 0]; RIFT_GUIDE._test.openChapter(ch); }, ch); await look('guide-chapter-' + ch); await close(); }
-    for (const at of [[1, 0, 0, 0], [4, 3, 1, 0]]) { await js(at => { const g = RIFT_GAME.state.guide; g.at = at; g.seen = at.slice(); RIFT_GUIDE.openList(); }, at); await scan('guide-list-' + at[0], '#guideBody'); await close(); }
+    for (const ch of [0, 1, 2, 3]) { await js(ch => { RIFT_GAME.state.guide.at = [5, 2, 1, 0]; RIFT_GUIDE._test.openChapter(ch); }, ch); await look('guide-chapter-' + ch); await close(); }
+    for (const at of [[1, 0, 0, 0], [5, 3, 1, 0]]) { await js(at => { const g = RIFT_GAME.state.guide; g.at = at; g.seen = at.slice(); RIFT_GUIDE.openList(); }, at); await scan('guide-list-' + at[0], '#guideBody'); await close(); }
     await tap('#btnDaily'); await look('daily-quest'); await tap('#closeDrawer');
     await js(() => RIFT_GUIDE._test.openLast()); await scan('guide-last', '#guideBody'); await tap('#guideGo');
   },
