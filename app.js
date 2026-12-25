@@ -149,7 +149,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { uid: 100, id: 'f_counter', x: 3, y: 0, rot: 0 },
       { uid: 101, id: 'f_scrap_table', x: 0, y: 2 },
       { uid: 102, id: 'f_scrap_table', x: 2, y: 2 },
-      { uid: 103, id: 'f_barrel_stove', x: 1, y: 0 }
+      { uid: 103, id: 'f_barrel_stove', x: 1, y: 0, rot: 1 }
     ],
     floor: 0,
     floorStyle: 'checker',

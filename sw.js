@@ -30,6 +30,7 @@ const PRECACHE_URLS = [
   './guide.js?v=13.65',
   './lessons.js?v=13.65',
   './install.js?v=13.65',
+  './fonts/en.woff2',
   './art/plate.jpg',
   './art/greenhouse.webp',
   './art/hall.webp',

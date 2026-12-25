@@ -41,6 +41,11 @@ input, textarea, select {
   -webkit-touch-callout: default;
 }
 
+/* English words are longer than Chinese ones. The English game brings its own narrow letters, so that every phone
+   breaks lines at the same place as the checked pictures do (tools/screens/drift.mjs). Nunito Sans, OFL: fonts/OFL.txt */
+@font-face { font-family: Diner; src: url(./fonts/en.woff2) format("woff2"); font-weight: 400 900; font-stretch: 75% 100%; font-display: block; }
+html[lang="en"] :is(body, button, input, select, textarea) { font-family: Diner, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-stretch: 87%; }
+
 html, body {
   position: fixed; inset: 0;
   margin: 0; padding: 0; width: 100%; height: var(--app-h, 100%);
@@ -531,7 +536,7 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 /* Chips size to their word, so a long English word stays inside its chip; they wrap only if the row is full. */
 .filter-row { display: flex; flex-wrap: wrap; gap: 4px; }
 /* Seven English categories do not fit one row: four and three, each row filled evenly. */
-html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 calc(25% - 4px) !important; }
+html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 auto !important; min-width: 0; padding-inline: 3px; font-size: 13px; }
 .filter-row button {
   flex: 1 1 auto; min-width: 0; white-space: nowrap; min-height: 36px; padding: 0 5px; border: 1px solid #69534a; border-radius: 9px; background: #302932;
   color: var(--fc, var(--muted)); font-size: 13px; font-weight: 700; cursor: pointer;
@@ -2631,11 +2636,6 @@ span.rarity {
 #socialBody .friend-add input::placeholder { text-transform:none; letter-spacing:normal; font-size:14px; }
 :is(#dailyBody, #socialBody, #dinerInfo + .card-list) button.todo::after { right:0; top:0; }
 @media (max-width:380px) {
-  html[lang="en"] #dinerInfo + .card-list .card-row {
-    display:grid; grid-template-columns:34px minmax(0,1fr); gap:6px 10px;
-  }
-  html[lang="en"] #dinerInfo + .card-list .rec-ico { align-self:start; width:34px; font-size:20px; line-height:32px; }
-  html[lang="en"] #dinerInfo + .card-list .card-row > :last-child { grid-column:2; justify-self:end; }
   #socialTabs .mail-tools::before { width:30px; height:30px; }
 }
 
@@ -2865,9 +2865,7 @@ span.rarity {
   #restMenuPane .price-strip [data-price-top] { min-height:40px; flex-direction:row; gap:8px; }
 }
 @media(max-width:380px) {
-  html[lang="en"] #dinerInfo + .card-list .card-row > :last-child { width:100%; }
-  html[lang="en"] #dinerInfo + .card-list .craft-btn { min-height:44px; flex-direction:row; gap:8px; }
-  html:not([lang="en"]) #dinerInfo + .card-list .card-row { grid-template-columns:32px minmax(0,1fr) 102px; }
+  #dinerInfo + .card-list .card-row { grid-template-columns:32px minmax(0,1fr) 102px; }
 }
 
 /* Gold commits resources. Teal sets values or switches a state. Red is destructive.
@@ -3064,3 +3062,25 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .lab-target input::-moz-range-track { height:8px; border:2px solid #6b4a3a; border-radius:8px; background:linear-gradient(90deg,#4b3a2a,#d9822e 60%,#e8562f); }
 .lab-target input::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; margin-top:-10px; border:3px solid #4a2c22; border-radius:50%; background:#ffc95e; box-shadow:inset 0 -4px #dc9a3a; }
 .lab-target input::-moz-range-thumb { width:22px; height:22px; border:3px solid #4a2c22; border-radius:50%; background:#ffc95e; }
+/* ---- Nothing jumps ----
+   The card about the thing just tapped keeps one height, whatever is tapped (both languages). */
+.tray-card:has(.tray-keys) { min-height:130px; }
+.war-foot.tree-detail { min-height:154px; align-content:start; }
+.war-foot.store-detail { min-height:251px; grid-template-rows:auto 1fr auto; }
+/* English names may take two lines. Cards of one list are then all as tall as the tallest, and names keep room for two lines. */
+html[lang="en"] .market-lots { display:grid; grid-auto-rows:1fr; }
+html[lang="en"] #merchantBody .rec-title { min-height:2.5em; line-height:1.25; }
+html[lang="en"] #merchantBody .rec-desc { white-space:nowrap; }
+html[lang="en"] .vault-name { min-height:2.4em; display:grid; align-content:center; }
+html[lang="en"] .batch-choice :is(.crop-name,.farm-uses) { font-stretch:75%; letter-spacing:-.2px; }
+html[lang="en"] .tray-card:has(.tray-keys) { min-height:146px; }
+html[lang="en"] #guideBody li { min-height:95px; }
+html[lang="en"] .order-key, html[lang="en"] #restMarketPane .card-row .rec-info .rec-desc { white-space:nowrap; }
+html[lang="en"] .vault-card { min-height:95px; }
+html[lang="en"] .dish-line { min-height:52px; }
+html[lang="en"] .build-card[data-card] { min-height:159px; }
+html[lang="en"] .batch-choice { min-height:94px; }
+html[lang="en"] #buildBody button:not(.build-card):has(small) { min-height:62px; }
+html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate-bio) { font-stretch:78%; }
+@media (max-width:389px) { html[lang="en"] .tray-card:has(.tray-keys) { min-height:162px; } }
+@media (max-width:369px) { html[lang="en"] .tray-card:has(.tray-keys) { min-height:179px; } html[lang="en"] .war-foot.tree-detail { min-height:164px; } }

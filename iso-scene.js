@@ -1289,9 +1289,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return open.find(([x, y]) => !blocked.has(y * COLS + x)) || open[0];
       }
       // Closest open adjacent tile on any of the 4 sides of a target (used by waiters picking up food from stoves).
-      function nearestBeside(gx, gy, from) {
-        const open = [[gx, gy - 1], [gx + 1, gy], [gx - 1, gy], [gx, gy + 1]]
-          .filter(([x, y]) => usable(x, y));
+      function nearestBeside(gx, gy, from, ok = usable) {
+        const free = [[gx, gy - 1], [gx + 1, gy], [gx - 1, gy], [gx, gy + 1]].filter(([x, y]) => usable(x, y)), open = free.some(t => ok(...t)) ? free.filter(t => ok(...t)) : free;
         if (!open.length) return beside(gx, gy);
         const cur = inside(from);
         if (open.some(([x, y]) => x === cur[0] && y === cur[1])) return cur;
@@ -1305,11 +1304,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
 
       // One spot beside a stove per task, chosen once, so a worker does not hop between sides while walking.
-      const spotFor = (a, key, gx, gy) => { if (moved || a.spotKey !== key) { a.spotKey = key; a.spot = nearestBeside(gx, gy, a); } return a.spot; };
+      const spotFor = (a, key, gx, gy, ok) => { if (moved || a.spotKey !== key) { a.spotKey = key; a.spot = nearestBeside(gx, gy, a, ok); } return a.spot; };
       // A cook works in front of the stove. Only when that tile is blocked, or another cook stands on it, it is the nearest free side.
+      // Nor does anyone cook on the cashier tile.
+      const till = counter && global.RIFT_DATA.cashierTile(counter), cookable = (x, y) => usable(x, y) && !(till && till.x === x && till.y === y);
       const workTile = (a, node, taken) => {
         const { x, y } = global.RIFT_DATA.stoveTile(node);
-        return usable(x, y) && !taken ? [x, y] : spotFor(a, 'work' + node.x + ',' + node.y, node.x, node.y);
+        return cookable(x, y) && !taken ? [x, y] : spotFor(a, 'work' + node.x + ',' + node.y, node.x, node.y, cookable);
       };
 
       const dg = DG = doorGeom(COLS, ROWS, front);
@@ -1918,7 +1919,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const cashNode = st.draft?.id === 'f_counter' ? st.draft : counter, isStove = n => st.furnitureMap[n.id]?.cat === 'stove';
       const marks = !st.editMode ? [] : [
         ...(cashNode ? [[cashNode, global.RIFT_DATA.cashierTile(cashNode), _t('🧾 收银位')]] : []),
-        ...layout.filter(isStove).map(n => { const at = global.RIFT_DATA.stoveTile(n), ok = usable(at.x, at.y); return [n, ok ? at : n, ok ? _t('🍳 操作位') : _t('🍳 正面被挡'), !ok]; })];
+        ...layout.filter(isStove).map(n => { const at = global.RIFT_DATA.stoveTile(n), ok = cookable(at.x, at.y); return [n, ok ? at : n, ok ? _t('🍳 操作位') : _t('🍳 正面被挡'), !ok]; })];
       for (const [node, { x: tx, y: ty }, text, bad] of marks) if (node.x >= 0) {
         if (tx >= 0 && ty >= 0 && tx < COLS && ty < ROWS) {
           const bp = px(tx, ty);
