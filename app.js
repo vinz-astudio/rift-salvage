@@ -5780,9 +5780,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Opens the price page on one dish. A search or filter that hides it is cleared; the order of the list stays.
   function openMenuDish(id) {
     const board = $('menuBoard'), list = board.querySelector('.dish-list');
-    board.querySelector('input').value = board.querySelector('.drop-key').value = '';
     board.dataset.pick = String(id);
-    dropAsk = '';
     showPage('menu', 'price');
     $('restMenuPane').scrollTop = 0;
     const row = list.querySelector('[aria-pressed="true"]');
@@ -8085,12 +8083,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const [page, pane, draw] of w.pages) { $(pane).style.display = page === now ? '' : 'none'; if (page === now) draw($(pane)); }
     if (now !== 'lab') pageTop($(w.box), now);       // the lab has steps of its own
   }
-  function showPage(win, page) { pageOf[win] = page; if (openWindow === win) drawWindow(); }
+  // Going to a page starts it afresh: no result card, picking list, search or question left from last time. The dish in the
+  // making stays in state.labDraft, because food already cooked is not given back.
+  function goPage(win, page) {
+    pageOf[win] = page;
+    if (page === 'lab') { Object.assign(lab, { view: 'pot', last: null, look: null }); for (const key in labFilter) labFilter[key] = ''; }
+    if (page === 'price') { dropAsk = ''; $('menuBoard').querySelector('input').value = $('menuBoard').querySelector('.drop-key').value = ''; }
+  }
+  function showPage(win, page) { goPage(win, page); if (openWindow === win) drawWindow(); }
   // A window always opens at its first tab and at the top, unless the caller names the tab.
   function openDrawer(win = 'bag', page = '') {
     if (adventure?.busy?.() && !activeTarget?.prep && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
     const { box, pages } = WINDOWS[win];
-    if (pages) pageOf[win] = page || pages[0][0];
+    if (pages) goPage(win, page || pages[0][0]);
     if (win === 'kitchen') Object.assign(orderView, { on: false, cat: 'menu' });
     $('drawer').classList.add('open');
     markWindow(win);
