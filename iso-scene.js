@@ -58,8 +58,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
   const LEG = 25;
-  // lift.webp: the figures of people.png in the same order with both hands up, feet on y = 236. HANDS: the palms of each, from the foot point (tools/build-art.py prints them).
-  const LIFT_CELL = 240, HANDS = [[0,-146],[-2,-150],[-2,-144],[-4,-147],[-4,-152],[-2,-152],[-2,-125],[-6,-154],[0,-179],[-2,-177],[-2,-174],[-6,-159],[-2,-174],[-2,-175],[-2,-138],[-6,-178],[-4,-146],[-2,-158],[-4,-157],[-8,-142],[-4,-150],[-4,-161],[-6,-151],[-2,-164],[4,-175],[-4,-176],[2,-177],[0,-159],[0,-173],[-3,-181],[0,-178],[0,-180]];
+  // lift.webp: the figures of people.png in the same order with both hands together above the head, feet on y = 236. HANDS: middle and top of the palms, from the foot point (tools/build-art.py prints them).
+  const LIFT_CELL = 240, HANDS = [[-6,-152],[-1,-173],[-2,-164],[-2,-152],[-2,-167],[-1,-175],[0,-124],[0,-177],[-4,-180],[-4,-175],[-4,-166],[-5,-150],[-4,-163],[-4,-176],[-1,-127],[-6,-176],[-2,-170],[-2,-177],[-2,-176],[-4,-141],[-3,-169],[-1,-178],[-2,-161],[-2,-169],[2,-172],[-4,-180],[2,-182],[0,-173],[-4,-176],[-4,-184],[-3,-179],[0,-181]];
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
   const SIT_LOOKS = [7, 8, 9, 11, 13, 15];            // column order of sit-looks.webp: the looks a player can choose (D.BOSS_LOOKS)
   // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
@@ -990,12 +990,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.restore();
         return;
       }
-      // Whoever brings a dish holds it up with both hands, as big as on the table and never mirrored (Vinz). It sways a little behind the steps.
+      // Whoever brings a dish holds it up on both palms, as big as on the table and never mirrored (Vinz). The palms are together under the middle,
+      // because that is the only place where every vessel, from a jar to a platter, has a bottom. It sways a little behind the steps.
       const lift = carry && !travelers && images.lift, big = lift ? LIFT_CELL : CELL, half = big / 2, at = sx / CELL + sy / CELL * 8;
       const pic = lift || sheet, ox = lift ? at % 8 * LIFT_CELL : sx, oy = lift ? Math.floor(at / 8) * LIFT_CELL : sy, cut = big - 4 - LEG;
       const dish = () => {
         const [hx, hy] = lift ? HANDS[at] : [0, -176];
-        c.save(); c.translate(hx, hy - bob - 2); c.rotate(moving ? Math.sin(phase - .9) * .06 : 0); c.scale(a.flip ? -1 / SIZE : 1 / SIZE, 1 / SIZE);
+        c.save(); c.translate(hx, hy - bob + 5); c.rotate(moving ? Math.sin(phase - .9) * .05 : 0); c.scale(a.flip ? -1 / SIZE : 1 / SIZE, 1 / SIZE);
         food(a.plate, 0, 0); c.restore();
       };
       for (const side of [0, 1]) {
@@ -1010,9 +1011,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.rotate(pose.lean);
         c.translate(0, LEG);
       }
-      if (carry && a.back) dish();                              // held away from the viewer
       c.drawImage(pic, ox, oy, big, cut + 3, -half, -big - bob, big, cut + 3);
-      if (carry && !a.back) dish();
+      if (carry) dish();
       c.restore();
     }
 
