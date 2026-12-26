@@ -8245,11 +8245,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       body = '<p>' + _t('用收成换不能培育的材料，不会过期。点食材去培育。') + '</p>' + (state.swaps?.list || []).map((x, i) => {
         const side = (o, need) => Object.entries(o).map(([id, n]) => {
           const grow = need && !x.done && D.growPlan(id), tag = grow ? 'button' : 'span';
-          return `<${tag} ${grow ? `id="ask-${i}-${id}"` : ''} class="${need && !x.done && (state.vault[id] || 0) < n ? 'short' : ''}">${itemIco(D.ITEMS[id])} ${D.ITEMS[id].name} ${need && !x.done ? (state.vault[id] || 0) + '/' + n : '×' + n}${
-            !need && !x.done && !state.discoveredItems.includes(id) ? NEW : ''}${grow ? ' ›' : ''}</${tag}>`;
+          return `<${tag} ${grow ? `id="ask-${i}-${id}"` : ''} class="${need && !x.done && (state.vault[id] || 0) < n ? 'short' : ''}">${itemIco(D.ITEMS[id])}<b>${D.ITEMS[id].name}</b><em>${need && !x.done ? (state.vault[id] || 0) + '/' + n : '×' + n}${
+            !need && !x.done && !state.discoveredItems.includes(id) ? NEW : ''}${grow ? ' ›' : ''}</em></${tag}>`;
         }).join('');
-        return `<div class="farm-card ${x.done ? 'done' : ''}"><small>${_t('交出')}</small><div class="farm-parts">${side(x.ask, true)}</div><small>${_t('换到')}</small><div class="farm-parts">${side(x.get)}</div>` +
-          (x.done ? '<small>' + _t('已交换，明天补新单') + '</small>' : `<div class="swap-keys">${goKey('swap-' + i, _t('交换'), stockHas(x.ask))}${goKey('reroll-' + i, _t('换一张'), true, 'plain')}</div>`) + '</div>';
+        return `<div class="farm-card ${x.done ? 'done' : ''}"><small>${_t('交出')}</small><div class="farm-parts swap-side">${side(x.ask, true)}</div><small>${_t('换到')}</small><div class="farm-parts swap-side">${side(x.get)}</div>` +
+          (x.done ? '<small class="swap-done">' + _t('已交换，明天补新单') + '</small>' : `<div class="swap-keys">${goKey('swap-' + i, _t('交换'), stockHas(x.ask))}${goKey('reroll-' + i, _t('换一张'), true, 'plain')}</div>`) + '</div>';
       }).join('');
     }
     return farmHead(_t('订单需求')) + farmTabs(tabs, orderTab, 'orderTab-') + (orderTab === 'rest' && o ? farmTabs(ORDER_SORTS, orderSort, 'orderSort-', 'farm-sizes') : '') +
