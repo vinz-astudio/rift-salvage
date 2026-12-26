@@ -1995,10 +1995,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
   // The field weapon widens the arc in every fight: AR ambushes and map battles.
   const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (activeTarget.weapon || 0) * .05 : 1;
+  // A battle counts its own combo (a lock keeps it through a miss, fever adds two a hit); the other rings count here.
+  const ringCombo = () => activeTarget?.battle ? activeTarget.battle.combo : capCombo;
   function captureSpan() {
     const b = activeTarget.battle;
-    if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step - (activeTarget.boss.shrink || 0) + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
-    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
+    if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step - (activeTarget.boss.shrink || 0) + Math.min(ringCombo(), 4) * 2) * b.arc() * weaponArc());
+    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, ringCombo()) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
@@ -2121,7 +2123,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = activeTarget?.battle;
     const lives = b ? b.lives : Math.ceil(capStab / 34);
     if (lives <= 1) return 'weak';
-    if (capCombo >= 5) return 'fierce';
+    if (ringCombo() >= 5) return 'fierce';
     return 'calm';
   }
   let ringBannerTimer = null;
@@ -2263,7 +2265,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
       buffsEl.innerHTML = drill + (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
-        + (boss?.tags || []).map(t => `<span class="foe-icon-pill is-grade" style="--gc:${t.color}">${t.name}</span>`).join('') + (boss?.endless ? pill('🛟', _t('可救'), b.saves || '0') : '')
+        + (boss?.tags || []).map(t => `<span class="foe-icon-pill is-grade" style="--gc:${t.color}">${t.name}</span>`).join('') + (boss?.endless && Number.isFinite(b.saves) ? pill('🛟', _t('可救'), b.saves || '0') : '')
         + (boss?.also ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.also.color}">+ ${boss.also.name}</span>` : '')
         + (!hasGame(boss, 'armor') ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
         + (b.venom > 0 ? pill('☠️', _t('中毒'), Math.ceil(b.venom)) : '')
@@ -2283,14 +2285,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // One mark on each side, the wrong side faint: the number stays in the middle. Drawn, as an iPhone shows ◀ and ▶ as emoji.
     const way = side => `<i class="way ${side}${zone === 'purple' ? ' both' : zone === side ? '' : ' off'}"></i>`;
     const cb = $('arenaCombo');
-    const normPct = Math.min(50, capCombo * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
+    const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
     cb.innerHTML = rush
       ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
-      : `<span class="combo-main">${way('left')}<span>${capCombo > 0 ? '×' + capCombo : _t('连击 0')}</span>${way('right')}</span>`
+      : `<span class="combo-main">${way('left')}<span>${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
-    cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
+    cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : ringCombo() >= 1 ? 'combo-t1' : '';
     const outer = $('outerChargeRing');
     if (outer) {
       const ch = Math.max(0, Math.min(100, b.charge || 0));
@@ -2862,13 +2864,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('capPoint').setAttribute('fill', !hit ? '#ff8d7d' : isCrit ? '#ffe066' : '#98ffae');
     setFaceExpr(!hit ? 'awkward' : isCrit ? 'fierce' : 'glad');
     if (hit) {
-      capTravel = 0; capHits++; capCombo++;
+      capTravel = 0; capHits++;
       // Each boss has its own rhythm of turns and distances.
       const { boss } = activeTarget;
       if (!boss || boss.turns(phase, capHits)) capDir *= -1;
       // Place the next arc ahead in the NEW direction, with a clear gap after the press.
       placeArc();
-    } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
+    } else { capMissed = true; if (activeTarget.boss) capTravel = 0; }
     let vfxFired = false;
     if (r.chargeFull) noteGuide('break');
     if (r.fired?.length) noteGuide('skill_fire');
@@ -2906,7 +2908,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: r.note === 'crack' ? _t('碎甲 ') : sharp ? _t('精准 ') : '' });
     else if (r.parried) { recoil(false, right); spawnHitImpact({ dmg: r.dealt, parry: true, right }); }
     else spawnHitImpact({ miss: true, note: r.saved ? _t('挡住了') : '' });
-    if (hit) window.BistroAudio.strike(capCombo, heavy);
+    if (hit) window.BistroAudio.strike(b.combo, heavy);
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();

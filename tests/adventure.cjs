@@ -622,6 +622,14 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     const span = y.g.ring.span, real = y.g.ring.angle, gapA = (f.deg - real - span + 720) % 360, gapB = (real - f.deg - f.span + 720) % 360; assert(gapA > 8 && gapB > 8 && gapA + gapB + span + f.span < 360.01, [gapA, gapB, span, f.span].join()); }
   assert(fakes > 150);
 }
+// A lock that holds through a miss keeps the combo on screen and in the width of the target.
+{
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); a.raid = 0; y.g.mode('hub'); s.energy = 12; y.get('raidGo').onclick(); y.run(1); const t = y.g.target, b = t.battle, combo = () => y.get('arenaCombo').innerHTML;
+  b.max = b.hp = 1e9; b.skills = []; for (let i = 0; i < 3; i++) { y.g.press(true, false); y.run(4); } b.wide = b.slow = 0; const span = y.g.ring.span; assert(combo().includes('×3'), combo());
+  b.lock = 1; y.g.press(false); y.run(4); b.wide = 0; assert.equal(b.combo, 3); assert(combo().includes('×3'), 'the lock held: ' + combo()); assert.equal(y.g.ring.span, span);
+  y.g.press(false); y.run(4); assert(combo().includes('连击 0'), 'without the lock it breaks'); assert(y.g.ring.span < span);
+  b.fever = 9; y.g.press(true, false); y.run(4); assert(combo().includes('×2'), 'two a hit in a fever: ' + combo());
+}
 // A lost boss fight pays half the gold and battle experience of the damage done, and nothing for no damage.
 for (const part of [0, .6]) {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.raid = 0; y.g.mode('hub'); a.sta = 100;
