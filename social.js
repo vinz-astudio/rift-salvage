@@ -535,7 +535,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (name === 'friends') meetFriends();
     if (name === 'mail' || name === 'friends') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
   }
-  function closeModal() { $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
+  function closeModal() { G.closeDishPic?.(); $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
   const render = () => { if ($('socialModal').classList.contains('open')) renderView(); };
   function renderView() {
     $('socialTabs').dataset.page = view; $('socialFoot').innerHTML = '';
@@ -642,10 +642,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const left = ordersLeft(shop.uid);
     $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.D.money(G.state.gold)}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map((d, i) => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
-      return `<div class="friend-card dish-card"><canvas data-plate="${i}" data-size="76" role="img" aria-label="${esc(d.name)}"></canvas>` + _t`<div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
+      return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
     }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     window.Plating?.fill($('socialBody'), i => { const r = shop.menu[i]?.recipe; return r && { ...r, methods: window.RIFT_VISIT.methodsOf(r) }; });
+    document.querySelectorAll('[data-zoom-plate]').forEach(b => b.onclick = () => {
+      const d = shop.menu[b.dataset.zoomPlate];
+      if (d) G.showDishPic({ ...d.recipe, name: d.name }, window.RIFT_VISIT.methodsOf(d.recipe));
+    });
     document.querySelectorAll('[data-order]').forEach(b => b.onclick = () => order(shop.menu.find(d => d.id === b.dataset.order)));
   }
 
