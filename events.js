@@ -96,22 +96,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- What the player brings: four slots, each skill and each trigger once. Kept in the save (honors.kit, honors.ring).
   // Since week 2 a parry may not be brought: on every miss it refills itself, so with no cap on saves nothing ends the run and every miss strikes
   // back, and hammering off target beat aimed play several times over (Vinz: forbid it here; the bosses of the map keep it).
-  const banned = (ev, id) => !capped(ev) && id === 'counter_parry';
-  const useless = (ev, id) => banned(ev, id) || A.SKILLS[id].el === ev.immune.el;
+  // Salt shell on every miss does the same to a smaller degree: every miss shields and strikes. Only that pair is forbidden (Vinz).
+  // on: the trigger it is brought with, when there is one.
+  const banned = (ev, id, on) => !capped(ev) && (id === 'counter_parry' || id === 'jar' && on === 'miss1');
+  const useless = (ev, id, on) => banned(ev, id, on) || A.SKILLS[id].el === ev.immune.el;
   const ADVICE = ['dark_dish', 'freezer', 'fry_drum', 'microwave', 'quantum', 'kiln'], WHEN = ['crit2', 'combo5', 'side4', 'sharp3'];
   const advise = ev => ADVICE.filter(id => !useless(ev, id)).slice(0, 4).map((id, i) => ({ on: WHEN[i], id }));
   // A saved kit that brings a forbidden skill gets another one in that slot.
   const kitOf = (st, ev) => {
     const kit = H.of(st).kit; if (kit?.length !== 4) return advise(ev);
-    const spare = () => [...ADVICE, ...Object.keys(A.SKILLS)].find(id => !useless(ev, id) && !kit.some(k => k.id === id));
-    return kit.some(k => banned(ev, k.id)) ? kit.map(k => banned(ev, k.id) ? { on: k.on, id: spare() } : k) : kit;
+    const spare = on => [...ADVICE, ...Object.keys(A.SKILLS)].find(id => !useless(ev, id, on) && !kit.some(k => k.id === id));
+    return kit.some(k => banned(ev, k.id, k.on)) ? kit.map(k => banned(ev, k.id, k.on) ? { on: k.on, id: spare(k.on) } : k) : kit;
   };
   const thirdOf = (st, ev) => ev.picks.find(r => r.id === H.of(st).ring) || ev.picks[0];
   // Taking what another slot has swaps the two.
-  function put(st, ev, slot, key, value) {
-    const kit = kitOf(st, ev).map(k => ({ ...k })), other = kit.findIndex((k, i) => i !== slot && k[key] === value);
+  const swapped = (from, slot, key, value) => {
+    const kit = from.map(k => ({ ...k })), other = kit.findIndex((k, i) => i !== slot && k[key] === value);
     if (other >= 0) kit[other][key] = kit[slot][key];
-    kit[slot][key] = value; H.of(st).kit = kit;
+    kit[slot][key] = value; return kit;
+  };
+  // A choice that would leave a forbidden pair in any slot (the other one of a swap too) cannot be taken.
+  const barred = (ev, kit, slot, key, value) => swapped(kit, slot, key, value).some(k => banned(ev, k.id, k.on));
+  function put(st, ev, slot, key, value) {
+    const kit = kitOf(st, ev);
+    if (!barred(ev, kit, slot, key, value)) H.of(st).kit = swapped(kit, slot, key, value);
   }
 
   // The foe and the fighter of one run, for the ring in app.js.
@@ -299,10 +307,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el('socialTabs').innerHTML = `<div class="kit-top"><div class="kit-limits"><small>${_t('本周限制')}</small>${limits(ev)}</div><div class="kit-tabs">${kit.map(tab).join('')}</div>
         <div class="kit-now ${popped ? 'pop' : ''}" style="--at:${slot}">${half('on', pic('t_' + mine.on, '⏱️'), _t('触发条件'), TR[mine.on].name, '')}<i class="kit-arrow" aria-hidden="true"></i>${half('id', pic(mine.id, SK[mine.id].ico), _t('发动技能'), SK[mine.id].name, useless(ev, mine.id) ? `<small class="bad">${_t('本周无效')}</small>` : '')}</div></div>`;
       popped = false;
-      const when = () => `<div class="event-when">${Object.entries(TR).map(([id, t]) => `<button data-eon="${id}" aria-pressed="${id === mine.on}">${pic('t_' + id, '⏱️')}<span><b>${t.name}</b><small>${_t`技能威力 ${times(t)}`}</small>${swap('on', id)}</span></button>`).join('')}</div>`;
+      const pair = _t('盐壳护体不能配「每次失误时」：乱按也能一直得分');
+      const when = () => `<div class="event-when">${Object.entries(TR).map(([id, t]) => { const no = barred(ev, kit, slot, 'on', id); return `<button data-eon="${id}" aria-pressed="${id === mine.on}" ${no ? 'disabled' : ''}>${pic('t_' + id, '⏱️')}<span><b>${t.name}</b><small>${no ? pair : _t`技能威力 ${times(t)}`}</small>${no ? '' : swap('on', id)}</span></button>`; }).join('')}</div>`;
       const skills = () => `<div class="event-skills">${Object.entries(SK).sort(([a], [b]) => useless(ev, a) - useless(ev, b)).map(([id, k]) => {
-        const dead = useless(ev, id), taste = typeof k.el === 'string' ? A.ELEMENTS[k.el] : null;
-        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}" ${banned(ev, id) ? 'disabled' : ''}>${pic(id, k.ico)}<span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${banned(ev, id) ? _t('活动里禁用：打不死的首领会让它一直反击') : dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * TR[mine.on].power, might)}</small>${swap('id', id)}</span></button>`;
+        const no = barred(ev, kit, slot, 'id', id), dead = no || useless(ev, id), taste = typeof k.el === 'string' ? A.ELEMENTS[k.el] : null;
+        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}" ${no ? 'disabled' : ''}>${pic(id, k.ico)}<span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${banned(ev, id) ? _t('活动里禁用：打不死的首领会让它一直反击') : no ? pair : dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * TR[mine.on].power, might)}</small>${no ? '' : swap('id', id)}</span></button>`;
       }).join('')}</div>`;
       el('socialBody').innerHTML = part === 'on' ? when() : skills();
       const all = (sel, f) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => { G.cue('tap'); f(b.dataset); }; }), top = () => { draw(); el('socialBody').scrollTop = 0; };
@@ -377,7 +386,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const slots = kit.map((k, i) => `<li><button data-eslot="${i}" class="${useless(ev, k.id) ? 'dead' : ''}"><span class="event-pic">${D.kitPic(k.id) || SK[k.id].ico}</span><span><b>${SK[k.id].name}</b><small>${useless(ev, k.id) ? _t`本周${ev.immune.name}，带了没有用` : TRIGGERS[k.on].name}</small></span><em>${_t('更换')}</em></button></li>`).join('');
       const kitBox = `<div class="social-sub event-sub"><span>${_t('出战技能')}</span><button class="event-advice" id="eventAdvice">${_t('推荐搭配')}</button></div><div class="event-kit"><ul>${slots}</ul><small>${capped(ev)
         ? _t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾、弹反和回心每场合计只能救 ${savesOf(ev)} 次。`
-        : _t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾和回心不限次数，按技能说明生效。弹反架势在活动里禁用。`}</small></div>`;
+        : _t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾和回心不限次数，按技能说明生效。弹反架势在活动里禁用，盐壳护体不能配「每次失误时」。`}</small></div>`;
       // The marks side by side, from bronze up, with a line that fills up to the best one reached.
       const goal = g => { const got = e.got.includes(g.id), ready = wait.includes(g.id), times = H.of(st).times[g.id];
         return `<div class="event-goal ${got ? 'got' : ready ? 'ready' : ''}">${H.medal(g.id, 40)}<b>${num(g.need)}</b><small>${g.name}${g.gift ? _t`，素材 ×${g.gift}` : ''}${times ? ` · ${_t`得过 ${times} 次`}` : ''}</small>

@@ -66,6 +66,12 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     // A parry may not be brought from week 2 on; a saved kit that has one gets another skill there.
     { const st = { honors: { kit: kit.map(k => ({ ...k })) } }, now = E.kitOf(st, ev); assert(E.banned(ev, 'counter_parry') && !E.banned(one, 'counter_parry') && !E.banned(ev, 'iron_plate'));
       assert.equal(E.kitOf(st, one)[1].id, 'counter_parry'); assert(now[1].id !== 'counter_parry' && now[1].on === 'sharp2' && new Set(now.map(k => k.id)).size === 4 && now.every(k => !E.useless(ev, k.id)), JSON.stringify(now));
+      // Salt shell goes with every trigger but "every miss": not chosen, not swapped into, and a saved pair gets another skill.
+      assert(E.banned(ev, 'jar', 'miss1') && !E.banned(ev, 'jar', 'combo3') && !E.banned(one, 'jar', 'miss1'));
+      const pairs = () => st.honors.kit.some(k => k.id === 'jar' && k.on === 'miss1'), set = () => { st.honors.kit = [{ on: 'miss1', id: 'torch' }, { on: 'sharp2', id: 'jar' }, { on: 'alt3', id: 'hands' }, { on: 'crit2', id: 'quantum' }]; };
+      for (const [slot, key, value] of [[0, 'id', 'jar'], [1, 'on', 'miss1'], [0, 'on', 'sharp2'], [1, 'id', 'torch']]) { set(); const was = JSON.stringify(st.honors.kit); E.put(st, ev, slot, key, value); assert(!pairs() && JSON.stringify(st.honors.kit) === was, slot + key + value); }
+      set(); E.put(st, ev, 2, 'id', 'jar'); assert.equal(st.honors.kit[2].id, 'jar', 'another trigger is fine'); set(); E.put(st, one, 0, 'id', 'jar'); assert(pairs(), 'week 1 allows it');
+      const kept = E.kitOf(st, ev); assert(kept[0].on === 'miss1' && kept[0].id !== 'jar' && new Set(kept.map(k => k.id)).size === 4, JSON.stringify(kept));
       assert(E.advise(ev).every(k => k.id !== 'counter_parry')); const x = make(); x.cast('counter_parry', 1); assert(!x.parry); }
     const p = make(); for (let i = 0; i < 6; i++) { p.parry = 1; assert(p.press(false, false).parried); } assert.equal(p.lives, 3); assert(p.total > 0, 'every parry strikes back');
     const l = make(); for (let i = 0; i < 3; i++) { l.lives = 1; l.last = 100; l.press(false, false); assert.equal(l.lives, 2, 'the last bite saves'); }
@@ -137,7 +143,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   // Off the boards, and GM saves: nothing is sent, the rewards stay.
   await rest(); delete weeks[E.FIRST + 1]; s.honors.off = true; await T.send(); assert(!weeks[E.FIRST + 1]); s.honors.off = false; await T.send(); assert.equal(weeks[E.FIRST + 1][uid].score, 80000);
   get('socialTabs').dataset.page = 'event'; await T.load(); assert(page().includes('80,000')); T.draw();
-  assert(page().includes('护盾和回心不限次数') && page().includes('弹反架势在活动里禁用') && !page().includes('只能救'), 'week 2 tells there is no cap');
+  assert(page().includes('护盾和回心不限次数') && page().includes('弹反架势在活动里禁用，盐壳护体不能配') && !page().includes('只能救'), 'week 2 tells there is no cap');
 
   // From week 2 on: no materials with the medals; the finished week pays for its best mark alone, and again for a place among the first ten.
   { const h = s.honors, wk = E.record(s).week; assert.equal(wk, E.FIRST + 1); assert(E.eventOf(wk).goals.every(g => !g.gift) && E.eventOf(E.FIRST).goals[0].gift === 10); assert.equal(h.prizes?.length || 0, 0, 'week 1 stays as it was');
