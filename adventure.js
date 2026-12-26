@@ -505,7 +505,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   const BOSS_SOLACE = .5, bossSolace = (boss, share) => Math.floor(boss.count * share * BOSS_SOLACE);   // materials
   // 速战 (quick win): a boss already beaten well is collected without a fight. It costs 2 energy, a fight 1. Per energy it pays the materials of a fight
-  // by hand at the best rating (so two fights' worth, same drop table); gold and experience are those of one fight (half per energy); gear is the piece count of one fight at that rating.
+  // by hand at the best rating (so two fights' worth, same drop table), and so are gold and the gear piece count; experience is that of one fight (half per energy).
+  // The rating is always the best one ever won by hand there (bestGrades): the weekly win by hand only keeps it open and changes the rating only when it beats it.
   // need: the best rating that opens it, for each difficulty. It never touches records, honors, help or finds that come from fights by hand.
   // most: the most quick wins in one go, so a save with hundreds of energy does not freeze the phone.
   const SWEEP = { energy: 2, most: 50, need: ['A', 'A', 'A', 'S'] };
@@ -519,11 +520,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // week: the current one; nothing known (no events.js, a broken clock) means closed.
   const weekNow = ms => { const n = global.RIFT_EVENTS?.weekOf?.(ms); return Number.isInteger(n) ? n : null; };
   const sweepHanded = (handWeeks, boss, week) => week !== null && week !== undefined && handWeeks?.[bossKey(boss.key, boss.grade)] === week;
-  // What a quick win pays for the best rating there: materials of SWEEP.energy / BOSS_ENERGY fights, the rest of one fight (see bossPay).
-  // gear: the pieces of one fight at that rating (RATING_GEAR), of the usual tier. runs quick wins at once: every amount of one, times runs.
+  // What a quick win pays for the best rating there: materials, gold and gear pieces of SWEEP.energy / BOSS_ENERGY fights, experience of one (see bossPay).
+  // gear: the pieces of that many fights at that rating (RATING_GEAR), of the usual tier. runs quick wins at once: every amount of one, times runs.
   function sweepPay(level, boss, rating, runs = 1) {
     const pay = bossPay(level, boss, RATING_MULT[rating] ?? 0), fights = SWEEP.energy / BOSS_ENERGY;
-    return { count: pay.count * fights * runs, own: pay.own * fights * runs, gold: pay.gold * runs, battle: pay.battle * runs, explore: pay.explore * runs, gear: (RATING_GEAR[rating] || 0) * runs };
+    return { count: pay.count * fights * runs, own: pay.own * fights * runs, gold: pay.gold * fights * runs, battle: pay.battle * runs, explore: pay.explore * runs, gear: (RATING_GEAR[rating] || 0) * fights * runs };
   }
   function rollRoute() {
     const total = 3 + Math.floor(Math.random() * 3), events = [];
@@ -1225,7 +1226,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function sweepNote(base, boss) {
       const state = api.state(), have = state.bestGrades?.[bossKey(boss.key, boss.grade)], rating = ratingOrder.includes(have) ? have : '', rated = sweepOpen(state.bestGrades, boss), need = SWEEP.need[boss.grade];
       const open = rated && sweepHanded(state.handWeek, boss, weekNow(Date.now()));
-      if (open) return { open, rating, head: _t`最高评级 ${rating}`, small: _t`每次 ${SWEEP.energy} 点能源，拿两场素材` };
+      if (open) return { open, rating, head: _t`最高评级 ${rating}`, small: _t`每次 ${SWEEP.energy} 点能源，经验只给一场` };
       if (rated) return { open, rating, head: _t('本周还没亲手打赢'), small: _t('亲手打赢一次，速战就开放') };   // rated well, but no win by hand this week
       const small = _t`亲手打到 ${need} 级就开放`;
       if (rating) return { open, rating, head: _t`最高评级 ${rating}`, small };
@@ -1331,17 +1332,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return { boss, note, most };
     }
     // What a quick win gives up against a fight by hand, per energy. Every number comes from SWEEP and BOSS_ENERGY; the words are what the code does:
-    // materials are those of SWEEP.energy / BOSS_ENERGY fights; gold, experience and the piece count are those of one fight (sweepPay); the gear is gear[0] never gear[1];
+    // materials, gold and the piece count are those of SWEEP.energy / BOSS_ENERGY fights; experience is that of one fight (sweepPay); the gear is gear[0] never gear[1];
+    // the rating is the best one ever won by hand (sweepNote), a fight by hand pays its own;
     // api.rare, bestTimes / bestGrades / gradeTimes, RIFT_HONORS.bossWon and the daily task win_fight only happen in the fight by hand. Static: it does not change with the number.
     function sweepVs() {
       const pct = x => Math.round(x * 100) + '%', fights = SWEEP.energy / BOSS_ENERGY, coin = n => `<i class="coin energy"></i>${n}`;
-      const mats = pct(fights * BOSS_ENERGY / SWEEP.energy), rest = pct(BOSS_ENERGY / SWEEP.energy);
+      const full = pct(fights * BOSS_ENERGY / SWEEP.energy), xp = pct(BOSS_ENERGY / SWEEP.energy);
       const rows = [
         [_t('一次花的能源'), coin(BOSS_ENERGY), coin(SWEEP.energy), 1],
+        [_t('评级'), _t('这一场的'), _t('历来最高'), 0],
         [null, _t('每点能源得到')],
-        [_t('素材'), '100%', mats, mats === '100%' ? 0 : 1],
-        [_t('金币和经验'), '100%', rest, 1],
-        [_t('装备件数'), '100%', rest, 1],
+        [_t('素材、金币、装备件数'), '100%', full, full === '100%' ? 0 : 1],
+        [_t('经验'), '100%', xp, 1],
         [_t('最高品质装备、奇珍'), _t('有机会'), _t('没有'), 1],
         [_t('成绩、排行、勋章、每日任务'), _t('计入'), _t('不计'), 1]
       ];
@@ -1357,7 +1359,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const { boss, note, most } = ready, lv = api.state().exploreLv;
       let runs = 1;
       const vs = sweepVs();
-      const sum = n => _t`${n * SWEEP.energy / BOSS_ENERGY} 场素材、${n} 场金币和经验` + (sweepPay(lv, boss, note.rating, n).gear === 1 ? _t('、1 件装备') : sweepPay(lv, boss, note.rating, n).gear ? _t`、${sweepPay(lv, boss, note.rating, n).gear} 件装备` : '');
+      const sum = n => _t`${n * SWEEP.energy / BOSS_ENERGY} 场素材和金币、${n} 场经验` + (sweepPay(lv, boss, note.rating, n).gear === 1 ? _t('、1 件装备') : sweepPay(lv, boss, note.rating, n).gear ? _t`、${sweepPay(lv, boss, note.rating, n).gear} 件装备` : '');
       const off = on => on ? '' : ' disabled';
       show({
         settle: true, title: _t('速战几次？'),
