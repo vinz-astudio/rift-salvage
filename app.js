@@ -5698,64 +5698,84 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     window.RIFT_SOCIAL?.renamed(dish, state.menu[id] ? priceOf(dish) : 0);
     dish.name = name;
     for (const s of state.seats) if (s?.dishId === dish.id) s.dishName = name;   // orders already taken show the new name too
-    const query = $('restMenuPane').parentElement?.querySelector('#menuBoard input');
-    if (query && !name.toLowerCase().includes(query.value.trim().toLowerCase())) query.value = '';   // the dish stays on screen
     noteGuide('rename_dish');
     saveState(); renderRestaurantMenu();
     toast(_t`已改名为「${name}」`);
   }
 
+  // Dishes opened since the last search or filter. They stay in the list even when a change (pausing, a new name) means they no
+  // longer match, so the list does not move and the same key can take the change back.
+  const menuKept = new Set();
+  const MENU_SORTS = [['', _t('默认顺序')], ['edible-down', _t('可食高→低')], ['edible-up', _t('可食低→高')], ['dark-down', _t('污染高→低')], ['dark-up', _t('污染低→高')]];
+  function lineStars(dish) {
+    const good = dish.edibleStars || 0, dark = dish.darkStars || 0, part = (icon, n) => `<i${n ? '' : ' class="none"'}><i>${icon}</i>×${n}</i>`;
+    return { html: part('🍊', good) + part(SKULL_SVG, dark), words: _t`可食星级 ${good}/5，暗黑星级 ${dark}/5` };
+  }
   // The list lives outside the editor so price changes never reset its scroll or search.
+  // Only a new search, filter or order goes back to the top.
   function menuSelection(board, equipOk) {
-    const list = board.querySelector('.dish-list'), query = board.querySelector('input');
+    const list = board.querySelector('.dish-list'), query = board.querySelector('input'), sort = board.querySelector('.sort-key');
     const filter = board.querySelector('.drop-key'), SHOWN = [['', _t('全部')], ['on', _t('在售')], ['off', _t('暂停')]];
     query.placeholder = _t('搜索菜名');
     query.setAttribute('aria-label', query.placeholder);
     PICK.fill(filter, SHOWN, filter.value, _t('贩卖状态'));
+    PICK.fill(sort, MENU_SORTS, sort.value, _t('排序'));
     const dishes = state.dishes;
     board.hidden = !dishes.length;
-    if (!dishes.length) { query.value = ''; PICK.fill(filter, SHOWN, ''); list.replaceChildren(); board.lastRows = null; return []; }
+    if (!dishes.length) { query.value = ''; PICK.fill(filter, SHOWN, ''); PICK.fill(sort, MENU_SORTS, ''); menuKept.clear(); list.replaceChildren(); board.lastRows = null; return []; }
     const refresh = () => {
       $('restMenuPane').scrollTop = 0;
       list.scrollTop = 0;
+      board.at = 0;
+      menuKept.clear();
       dropAsk = '';
       renderRestaurantMenu();
     };
-    query.oninput = filter.onchange = refresh;
+    query.oninput = filter.onchange = sort.onchange = refresh;
     const term = query.value.trim().toLowerCase();
-    const matches = dishes.filter(d => (!term || d.name.toLowerCase().includes(term)) &&
+    const matches = dishes.filter(d => menuKept.has(String(d.id)) || (!term || d.name.toLowerCase().includes(term)) &&
       (!filter.value || !!state.menu[d.id]?.active === (filter.value === 'on')));
-    const current = matches.find(d => String(d.id) === board.dataset.pick) || matches[0];
+    if (sort.value) {
+      const [by, way] = sort.value.split('-'), stars = d => d[by + 'Stars'] || 0;
+      matches.sort((a, b) => way === 'up' ? stars(a) - stars(b) : stars(b) - stars(a));
+    }
+    // A deleted dish hands over to the one that moves into its place.
+    const current = matches.find(d => String(d.id) === board.dataset.pick) || matches[Math.min(board.at || 0, matches.length - 1)];
     const id = current ? String(current.id) : '';
     if (board.dataset.pick !== id) {
       board.dataset.pick = id;
       $('restMenuPane').scrollTop = 0;
-      list.scrollTop = 0;
     }
+    board.at = Math.max(0, matches.indexOf(current));
+    if (id) menuKept.add(id);
     board.querySelector('output').textContent = matches.length + ' / ' + dishes.length;
     board.classList.toggle('short-menu', matches.length < 3);
     const rows = matches.map(d => {
       const active = state.menu[d.id]?.active;
       const issue = !equipOk(d) ? _t('缺设备') : !canCookDishFromVault(d) ? _t('缺料') : '';
       const status = active ? issue || _t('在售') : _t('暂停');
-      return [d.id, d.name, status, !active ? 'paused' : issue ? 'short' : '', D.money(priceOf(d)), d === current];
+      return [d.id, d.name, status, !active ? 'paused' : issue ? 'short' : '', D.money(priceOf(d)), d === current, lineStars(d)];
     });
     // Restaurant ticks should not replace a list under the player's finger.
     const key = JSON.stringify(rows);
     if (key === board.lastRows) return current ? [current] : [];
     board.lastRows = key;
     const fragment = document.createDocumentFragment();
-    for (const [id, title, label, tone, amount, selected] of rows) {
+    for (const [id, title, label, tone, amount, selected, rating] of rows) {
       const row = document.createElement('button');
       row.className = 'dish-line';
       row.dataset.pick = String(id);
       row.setAttribute('aria-pressed', String(selected));
-      const name = document.createElement('strong'), status = document.createElement('small'), price = document.createElement('b');
+      const stars = document.createElement('span'), name = document.createElement('strong'), status = document.createElement('small'), price = document.createElement('b');
+      stars.className = 'line-stars';
+      stars.setAttribute('role', 'img');
+      stars.setAttribute('aria-label', rating.words);
+      stars.innerHTML = rating.html;
       name.textContent = title;
       status.textContent = label;
       status.className = tone;
       price.textContent = amount;
-      row.append(name, status, price);
+      row.append(stars, name, status, price);
       fragment.append(row);
     }
     if (!matches.length) fragment.append(_t('没有匹配的菜品'));
@@ -7925,7 +7945,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One key per window: it opens, switches and, pressed again, closes. pages: [tab, pane, draw]
   const WINDOWS = {
     rest: { key: 'btnRest', title: _t('运作经营'), box: 'tabRest', pages: [['upg', 'restUpgPane', () => renderRestaurantUpgrades()], ['hire', 'restHirePane', () => renderHirePane()], ['crew', 'restCrewPane', () => renderCrewPane()]] },
-    menu: { key: 'btnMenu', title: _t('菜单设计'), box: 'tabMenu', pages: [['price', 'restMenuPane', () => renderRestaurantMenu()], ['lab', 'labRoot', () => renderLab()]] },
+    menu: { key: 'btnMenu', title: _t('菜单设计'), box: 'tabMenu', pages: [['price', 'restMenuPane', () => { menuKept.clear(); renderRestaurantMenu(); }], ['lab', 'labRoot', () => renderLab()]] },
     kitchen: { key: 'btnKitchen', title: _t('后厨管理'), box: 'tabKitchen', pages: [['tools', 'utensilList', () => renderTools()], ['market', 'restMarketPane', () => renderMaterialMarket()]] },
     trip: { key: 'btnTrip', title: _t('装备属性'), box: 'tabTrip', pages: [['stats', 'tripStatsPane', p => adventure.renderEquip(p, 'stats')], ['gear', 'tripGearPane', p => adventure.renderEquip(p, 'gear')], ['store', 'tripStorePane', p => adventure.renderEquip(p, 'store')]] },
     skills: { key: 'btnCamp', title: _t('技能配置'), box: 'tabSkills', pages: [['tree', 'skillTreePane', p => adventure.renderSkillTree(p, 'tree')], ['slots', 'skillSlotsPane', p => adventure.renderSkillTree(p, 'slots')]] },

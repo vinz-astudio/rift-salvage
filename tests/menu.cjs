@@ -431,7 +431,8 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
 {
   const pane = get('restMenuPane'), list = { replaceChildren(f) { this.rows = f.children; } };
   const query = { value: '', setAttribute: noop }, filter = { value: '', dataset: {}, classList: { toggle: noop }, setAttribute: noop };
-  const parts = { input: query, '.drop-key': filter, output: {}, '.dish-list': list };
+  const sort = { value: '', dataset: {}, classList: { toggle: noop }, setAttribute: noop };
+  const parts = { input: query, '.drop-key': filter, '.sort-key': sort, output: {}, '.dish-list': list };
   const board = { querySelector: k => parts[k], dataset: {}, classList: { toggle: noop } };
   pane.parentElement = { querySelector: () => board };
   pane.querySelectorAll = () => [];
@@ -452,6 +453,23 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   assert(!html.includes('data-price-dish='), 'no stale editor for empty results');
   query.value = ''; query.oninput();
   assert.equal(list.rows.length,50);
+  // Working on a dish leaves the list where it is, also when the dish no longer fits the filter or is gone.
+  const press = (sel, data) => { const b = { dataset: data }; pane.querySelectorAll = k => k === sel ? [b] : []; renderRestaurantMenu(); b.onclick(); pane.querySelectorAll = () => []; };
+  filter.value = 'on'; filter.onchange(); list.onclick({target:{closest:()=>list.rows[30]}}); list.scrollTop = 1300;
+  press('[data-toggle-dish]', {toggleDish:'62'});
+  assert(!state.menu[62].active && html.includes('data-price-dish="62"'), 'a paused dish stays open'); assert.deepEqual([list.scrollTop, list.rows.length], [1300, 50]);
+  press('[data-toggle-dish]', {toggleDish:'62'}); assert(state.menu[62].active, 'the same key takes it back');
+  press('[data-drop-yes]', {dropYes:'62'}); assert.equal(list.scrollTop, 1300); assert(html.includes('data-price-dish="64"'), 'the next dish follows a deleted one');
+  state.menu[64].active = false; filter.onchange(); assert.equal(list.scrollTop, 0); assert.equal(list.rows.length, 48, 'a new filter starts afresh');
+  // Sorting by either rating.
+  filter.value = ''; state.dishes.forEach((d, i) => { d.edibleStars = i % 6; d.darkStars = 5 - i % 6; });
+  const rated = key => list.rows.map(r => state.dishes.find(d => String(d.id) === r.dataset.pick)[key]);
+  for (const [way, key, first] of [['edible-down', 'edibleStars', 5], ['edible-up', 'edibleStars', 0], ['dark-down', 'darkStars', 5], ['dark-up', 'darkStars', 0]]) {
+    sort.value = way; sort.onchange();
+    const got = rated(key); assert.equal(got[0], first); assert.deepEqual(got, [...got].sort((a, b) => first ? b - a : a - b));
+  }
+  assert(/🍊<\/i>×5.*×0/.test(list.rows[0].children[0].innerHTML), 'ratings on the left of the row');
+  sort.value = ''; sort.onchange();
   console.log('Long menu selection, search and filtering passed');
 }
 
