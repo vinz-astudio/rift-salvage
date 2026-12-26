@@ -64,7 +64,7 @@ const at = (id, top) => { x.get(id).getBoundingClientRect = () => ({ top, bottom
 assert(x.get('advKey0').disabled && x.get('advKey0').cls.has('key-wait'));
 assert(x.T.card.title.includes('打输了')); assert(x.get('advCard').cls.has('settle')); assert.equal(x.box, ''); assert.equal(x.adv.loot.rotten_beef, 7); assert.equal(x.adv.loot[gold], 4); assert.deepEqual([x.adv.x, x.adv.y], [1, 0]); assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'the beast stays'); assert.equal(s.gold, before); assert.equal(s.vault.rotten_beef, 3, 'warehouse is safe');
 x.get('advKey0').onclick(); x.T.tap(2, 0); x.run(12); x.T.tap(3, 0); for (const id of ['triggerPad', 'rightPad', 'eventQuit']) at(id, 500); at('advKey0', 440); x.get('advKey0').disabled = false; const sum = o => Object.values(o).reduce((a, b) => a + b, 0), had = sum(x.adv.loot) + sum(s.vault), purse0 = s.gold; x.fight(true);
-assert(x.T.card.title.includes('打赢了')); assert(!x.get('advKey0').disabled); assert(x.get('advCard').cls.has('settle')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 2 && got <= 9); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
+assert(x.T.card.title.includes('打赢了')); assert(!x.get('advKey0').disabled); assert(x.get('advCard').cls.has('settle')); assert.equal(Object.keys(x.adv.loot).length, 0, 'battle rewards go straight to the warehouse'); assert(s.gold >= purse0); const got = sum(x.adv.loot) + sum(s.vault) - had; assert(got >= 2 && got <= 18); assert.equal(x.T.thingAt(3, 0), null); x.get('advKey0').onclick();
 now += 86400e3; assert.equal(x.T.thingAt(3, 0).kind, 'beast', 'back the next day'); now -= 86400e3;
 // A capture that is still open in AR is not overwritten.
 x.g.cap = 'capture'; delete x.adv.done['3,0']; x.T.tap(3, 0); x.get('advKey0').onclick(); assert(!x.g.adventure.busy()); x.g.cap = 'idle'; x.get('advKey1').onclick();
@@ -517,7 +517,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     y.run(4); const bonus = y.A.tapBonus(plan3[id]), goal = y.get('capPaceTxt').textContent;
     assert.equal(goal.includes('奖励 +' + bonus), bonus > 0, goal); assert.equal(goal.includes('/'), bonus < 3, goal);
     y.run(48); assert(!y.g.adventure.busy());
-    assert.equal(y.get('advCard').innerHTML.includes('连点奖励 +' + bonus), bonus > 0);
+    assert.equal(y.get('advCard').innerHTML.includes('连点多找到 ' + bonus + ' 样'), bonus > 0);
     if (id === 'fish') assert.equal(boot({ ...y.db }).adv.route.index,2);
   }
   assert.equal(a.route,undefined); click('advKey0');
@@ -548,8 +548,8 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   assert.equal(plan('nothing'), null);
   now += 49 * 60000;
   const z = boot({ ...y.db }); z.get('btnFarm').onclick(); z.get('plot1').onclick();
-  assert.equal(z.g.state.vault.neon_eel, eels + 5);
-  z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 5);
+  assert.equal(z.g.state.vault.neon_eel, eels + 10);
+  z.get('plot3').onclick(); assert.equal(z.g.state.vault.mutant_wagyu, 10);
   assert.equal(z.g.state.farm[1].end, 0); assert.equal(z.g.state.farmLv, 2);
   assert(/养料 \d.*<span>.*\d<\/span>/.test(z.get('farmStock').innerHTML));
   // Old saves: batches without a count still ripen, unknown ones become an empty corn bed.
@@ -595,7 +595,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName + (also ? ' + ' + also.name : '')));
     assert.equal(text.includes('难度可以挑战了'), boss.grade < 3);
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
-    const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = n - (vault[id] || 0); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
+    const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = (n - (vault[id] || 0)) / y.g.D.yieldOf(id, boss.yield); assert(Number.isInteger(d), 'every find brings the pieces of its grade'); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
     assert(got.all >= Math.round(boss.count * .55) && got.own >= Math.min(boss.own, got.all), JSON.stringify(got));
     for (const eq of a.equipBag) assert(boss.gear.includes(eq.tier) && a.newGear.includes(eq.uid), 'a drop is marked new');
     for (const id of Object.keys(s.vault)) if (s.vault[id] > (vault[id] || 0)) assert(boss.loot[y.g.D.ITEMS[id].tier] > 0, id);
@@ -627,10 +627,10 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
 for (const part of [0, .6]) {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.raid = 0; y.g.mode('hub'); a.sta = 100;
   const boss = y.A.BOSSES[0].grades[0], gold = s.gold, bxp = a.bxp || 0; y.get('raidGo').onclick();
-  const b = y.g.target.battle, had = Object.values(s.vault).reduce((m, n) => m + n, 0); b.hp = b.max * (1 - part); b.guard = 0; b.lives = 1;
+  const b = y.g.target.battle, had = { ...s.vault }; b.hp = b.max * (1 - part); b.guard = 0; b.lives = 1;
   for (let n = 0; n < 4000 && y.g.adventure.busy(); n++) y.run(5);
   assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('打输了'), 'the boss wins'); near1(s.gold - gold, y.A.bossGold(3, boss) * part / 2); near1(a.bxp - bxp, y.A.bossXp(3, boss).battle * part / 2);
-  const got = Object.values(s.vault).reduce((m, n) => m + n, 0) - had; assert.equal(got, Math.floor(boss.count * part / 2), 'materials for the damage done'); assert(got < boss.count * .55, 'less than the poorest win');
+  const got = Object.entries(s.vault).reduce((m, [id, n]) => m + (n - (had[id] || 0)) / y.g.D.yieldOf(id, boss.yield), 0); assert.equal(got, Math.floor(boss.count * part / 2), 'materials for the damage done'); assert(got < boss.count * .55, 'less than the poorest win');
 }
 // Two minutes, then it is lost, also in the middle of rapid taps; time out of sight does not count.
 {
@@ -716,9 +716,9 @@ console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, 
     wait(); y.rnd(dice); press(); y.rnd(null);
     // A find of a tier with no item of the boss's kind (junk has none at VI) is another kind, by hand too: those may be missing from the own count.
     const gap = t => !Object.values(D.ITEMS).some(it => it.tier === t && it.cat === boss.cat);
-    const strayed = Object.entries(s.vault).reduce((n, [id, v]) => n + (D.ITEMS[id] && gap(D.ITEMS[id].tier) ? v - (vault0[id] || 0) : 0), 0);
+    const found = has => Object.entries(s.vault).reduce((n, [id, v]) => n + (D.ITEMS[id] && has(D.ITEMS[id]) ? (v - (vault0[id] || 0)) / D.yieldOf(id, boss.yield) : 0), 0), strayed = found(it => gap(it.tier));
     assert.equal(s.energy, energy - 2, 'two energy'); assert(y.T.card.settle && y.T.card.title === '速战完成' && !y.g.adventure.busy());
-    assert.equal(total() - had.all, pay.count, 'the count'); assert(ownOf(boss) - had.own >= pay.own - strayed, 'own kind'); assert.equal(s.gold - had.gold, pay.gold); assert.equal((a.bxp || 0) - had.bxp, pay.battle); assert.equal(s.exploreXp - had.xp, pay.explore);
+    assert.equal(found(() => true), pay.count, 'the count'); assert(found(it => it.cat === boss.cat) >= pay.own - strayed, 'own kind'); assert.equal(s.gold - had.gold, pay.gold); assert.equal((a.bxp || 0) - had.bxp, pay.battle); assert.equal(s.exploreXp - had.xp, pay.explore);
     assert.equal(a.equipBag.length, pay.gear, 'gear'); for (const eq of a.equipBag) assert(eq.tier === boss.gear[0] && a.newGear.includes(eq.uid), 'the usual tier, marked new');
     assert.equal(still(), same, 'no record, honor, quest or find'); assert.equal(y.get('advCard').cls.has('settle'), true);
     return { boss, card: y.T.card, pay };

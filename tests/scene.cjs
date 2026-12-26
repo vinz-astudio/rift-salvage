@@ -106,7 +106,7 @@ if (require.main === module) (async () => {
   assert(left > 100, 'guests also arrive from the left pavement');
 
   // Every floor size, grown in place through the real button while the diner is open.
-  const e = boot(); stock(e.state); e.state.gold = 2e9;
+  const e = boot(); stock(e.state); e.state.gold = 5e9;
   await e.open(); e.run(20);
   const kept = JSON.stringify(e.state.layout);
   for (let i = 1; i < e.D.FLOORS.length; i++) {

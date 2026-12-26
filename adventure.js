@@ -384,10 +384,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const ratingOrder = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const GRADES = [
-    { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
-    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
-    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 36, own: 24, loot: [0, 0, 36, 42, 22], gear: [3, 4], xp: 1.8, step: 5, accel: .15 },
-    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, loot: [0, 0, 15, 41, 35, 9], gear: [4, 5], xp: 2.3, step: 5, accel: .1, mixed: true }
+    { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, yield: 2, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
+    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, yield: 3, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
+    { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 36, own: 24, yield: 8, loot: [0, 0, 36, 42, 22], gear: [3, 4], xp: 1.8, step: 5, accel: .15 },
+    { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, yield: 10, loot: [0, 0, 15, 41, 35, 9], gear: [4, 5], xp: 2.3, step: 5, accel: .1, mixed: true }
   ], EXTRA = ['meat', 'sea', 'plant', 'season'], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
   // Hell: more than twice the life of hard, about a minute for full gear at the top level. A boss keeps its own game, and each fight lays the game of another boss, drawn by lot, on top (mixBoss).
   // At hard and hell the game of a boss comes up 30 % more often than it was first made (bare, flow, twin, hop, bite); two targets show every time, which is the most there is.
@@ -687,15 +687,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const all = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier), own = pure ? all.filter(id => cats.includes(D.ITEMS[id].cat)) : [];
       return pick(own.length ? D.drawList(own, null, true) : D.drawList(all, cats));
     }
-    function take(ids) {
+    // times: pieces that come with every find, see YIELD in data.js.
+    function take(ids, times) {
       const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
-      for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + 1; api.discover(id); }
+      for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + D.yieldOf(id, times); api.discover(id); }
       const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)}<span>${text}</span></span>`;
-      if (sorted.length <= 10) return sorted.map(id => mark(id, D.ITEMS[id].name)).join('<br>');
-      // A boss drops dozens: one line per quality.
-      const byTier = {};
+      const byTier = {}, named = (id, n) => D.ITEMS[id].name + (n * D.yieldOf(id, times) > 1 ? ' ×' + n * D.yieldOf(id, times) : '');
       for (const id of sorted) { const t = byTier[D.ITEMS[id].tier] ||= {}; t[id] = (t[id] || 0) + 1; }
-      return Object.keys(byTier).sort((a, b) => b - a).map(t => mark(Object.keys(byTier[t])[0], Object.entries(byTier[t]).map(([id, n]) => D.ITEMS[id].name + (n > 1 ? ' ×' + n : '')).join(_t('、')))).join('<br>');
+      const tiers = Object.keys(byTier).sort((a, b) => b - a);
+      if (sorted.length <= 10) return tiers.flatMap(t => Object.entries(byTier[t]).map(([id, n]) => mark(id, named(id, n)))).join('<br>');
+      // A boss drops dozens: one line per quality.
+      return tiers.map(t => mark(Object.keys(byTier[t])[0], Object.entries(byTier[t]).map(([id, n]) => named(id, n)).join(_t('、')))).join('<br>');
     }
     // Gear that fell goes into the bag, marked new. Returns the boxes that show it, and what a full bag gave up.
     function bagGear(trip, drops) {
@@ -708,6 +710,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
         return `<div class="gear-drop-box" style="--gc:${tCol}"><b><span class="gear-drop-pic">${D.kitPic(eq.baseId || eq.id) || eq.ico}</span> ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
       }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
+    }
+    // A piece of gear from elsewhere, such as the weekly event. Returns what a full bag gave up.
+    function giveGear(eq) {
+      const trip = adv(); (Array.isArray(trip.equipBag) ? trip.equipBag : trip.equipBag = []).push(eq); markNew(trip, eq.uid);
+      return trimGear();
     }
     // Gold, battle experience and exploration experience of a win, by hand or quick. Returns the lines: gold, experience, a new level, a new slot.
     function payOut(trip, gold, bxp, xp) {
@@ -725,7 +732,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function searchJunk(x, y, level) {
       if (tired(RULES.cost.junk)) return;
       spend(RULES.cost.junk);
-      const text = take([roll(level, ['junk', 'season']), roll(level, ['junk', 'season'])]);
+      const text = take([roll(level, ['junk', 'season']), roll(level, ['junk', 'season'])], D.YIELD[level - 1]);
       finishCell(x, y); api.save(); cue('loot'); show({ title: _t('翻到了'), text, keys: [[_t('继续'), close]] });
     }
     function searchRuin(x, y, level) {
@@ -739,7 +746,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
         lines.push((wall ? _t('挂饰：') : _t('家具：')) + f.name + _t('，已送回餐厅'));
       } else { const gold = Math.round((60 + Math.random() * 80) * level * level); adv().gold += gold; lines.push(_t('金币 +') + gold); }
-      lines.push(take([roll(Math.min(5, level + 1), ['meat', 'sea', 'plant'])]));
+      lines.push(take([roll(Math.min(5, level + 1), ['meat', 'sea', 'plant'])], D.YIELD[level - 1]));
       finishCell(x, y); api.save(); cue('upgrade'); show({ title: _t('遗迹里有……'), text: lines.join('<br>'), keys: [[_t('继续'), close]] });
     }
 
@@ -838,7 +845,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           const baseCount = boss ? boss.count : FIGHT_LOOT, own = boss ? boss.own : 1, extra = boss ? 0 : tapBonus(taps);
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
-          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)));
+          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)), boss ? boss.yield : D.YIELD[level - 1]);
           const gold = foe.gold ? Math.round((boss ? bossGold(level, boss) : foe.gold * level) * rating.mult) : 0;
           const baseBxp = boss ? bossXp(level, boss).battle : fightXp(level).battle;
           const bxpGain = Math.max(1, Math.round(baseBxp * rating.mult));
@@ -866,7 +873,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (opened) result.text += '<br>' + _t`🔓「${boss.name}」的${opened.name}难度可以挑战了`;
           if (!direct || boss) { storeAll(); result.text += '<br>' + stored(); }
           if (help) result.text += '<br>' + (help > 1 ? _t('首领下次会强一点') : _t('首领下次会拿出全力'));
-          if (extra) result.text += '<br>' + _t`连点奖励 +${extra}`;
+          if (extra) result.text += '<br>' + _t`连点多找到 ${extra} 样`;
           if (direct && !boss) completeEvent(result);
           else { api.save(); show(result); }
           api.rare?.(boss ? 'boss' : 'fight');
@@ -883,7 +890,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const share = Math.max(0, 1 - b.hp / b.max), part = share * BOSS_SOLACE, pays = bossXp(level, boss);
           const gold = Math.round(bossGold(level, boss) * part), count = bossSolace(boss, share), own = Math.round(count * boss.own / boss.count), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
           trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
-          const found = count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : EXTRA))) : '';
+          const found = count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : EXTRA)), boss.yield) : '';
           storeAll();
           solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + stored() : '');
         }
@@ -1105,7 +1112,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         api.xp(job.xp + level);
         const extra = tapLoot(ids, taps); ids.push(...extra);
         cue('loot');
-        completeEvent({ settle: true, title: job.name, text: take(ids) + (extra.length ? '<br>' + _t`连点奖励 +${extra.length}` : '') });
+        completeEvent({ settle: true, title: job.name, text: take(ids, D.YIELD[level - 1]) + (extra.length ? '<br>' + _t`连点多找到 ${extra.length} 样` : '') });
       });
       if (started) { fighting = true; paint(); }
     }
@@ -1182,7 +1189,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<article class="route-card raid ${open ? '' : 'locked'}" data-boss="${boss.key}" data-level="${boss.grade}" style="--gc:${boss.gradeColor}">${api.icon(boss.icon)}
         <small class="slide-grade">${GRADES.map((_, i) => `<i class="${i <= boss.grade ? 'on' : ''}"></i>`).join('')}${open ? '' : '🔒 '}${boss.gradeName}</small><b>${boss.name}</b>
         <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('还会另一首领的招式') : boss.tip}</span>
-        <span class="slide-loot"><i>${_t`${boss.kind}素材`}</i>${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)}<i>${_t('各类装备')}</i>${tierSpan(...boss.gear)}</span>
+        <span class="slide-loot"><i>${_t`${boss.kind}素材`} ×${boss.yield}</i>${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)}<i>${_t('各类装备')}</i>${tierSpan(...boss.gear)}</span>
         <span class="slide-stats"><i>♥ ${eased(boss, easeOf(api.state())).hp}</i><i>⏱ ${BOSS_LIMIT / 60}:00</i></span></article>`;
     }
     // What the quick win row says for a grade: open or not, the best rating there (only a known one), and the two lines. The toast of a closed key is the second line.
@@ -1290,7 +1297,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       sweptAt = Date.now(); api.spendEnergy(SWEEP.energy);
       const trip = adv(), pay = sweepPay(api.state().exploreLv, boss, note.rating);
       const gearHtml = pay.gear && D.rollRandomEquip ? bagGear(trip, [D.rollRandomEquip(1, boss.gear[0], boss.gear[0])]) : '';   // the usual tier, never the best
-      const found = take(Array.from({ length: pay.count }, (_, i) => roll(boss.loot, i < pay.own ? [boss.cat] : EXTRA, i < pay.own)));
+      const found = take(Array.from({ length: pay.count }, (_, i) => roll(boss.loot, i < pay.own ? [boss.cat] : EXTRA, i < pay.own)), boss.yield);
       const lines = payOut(trip, pay.gold, pay.battle, pay.explore);
       storeAll(); api.save(); cue('loot');
       const again = api.energy() >= SWEEP.energy ? [[_t('再速战') + `<em><i class="coin energy"></i>${SWEEP.energy}</em>`, () => { if (Date.now() - sweptAt < 400) return; close(); sweep(); }]] : [];
@@ -1814,7 +1821,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
+      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, giveGear, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {

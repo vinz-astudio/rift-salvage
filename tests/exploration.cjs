@@ -71,9 +71,9 @@ get('mainScanPad').onclick();
 assert(g.candidates.every(x=>x.tier===5));
 // Fixed fees never touch materials.
 const [fee4,fee5]=[4,5].map(lv=>D.getSpecialScanCost(lv,s.rep));
-assert.deepEqual([fee4,fee5],[50,100]);
+assert.deepEqual([fee4,fee5],[400,1000]);
 assert.equal(D.getSpecialScanCost(3,s.rep),0);
-for(const rep of [0,20,220,10000]) assert.deepEqual([4,5].map(lv=>D.getSpecialScanCost(lv,rep)),[50,100]);
+for(const rep of [0,20,220,10000]) assert.deepEqual([4,5].map(lv=>D.getSpecialScanCost(lv,rep)),[400,1000]);
 get('stageBox').innerHTML='untouched';
 s.gold=fee4-1;get('scan4').onclick();
 assert.equal(get('stageBox').innerHTML,'untouched');
@@ -93,7 +93,7 @@ assert.equal(s.gold,2000);
 get('scan4').onclick();
 s.rep+=20;
 get('scanGo').onclick();
-assert.equal(s.gold,1950);
+assert.equal(s.gold,1600);
 s.rep-=20;
 for(const lv of [4,5]){
   get('scan'+lv).onclick();
@@ -101,7 +101,7 @@ for(const lv of [4,5]){
   assert(g.candidates.every(x=>x.tier===5));
   assert.equal(new Set(g.candidates.map(x=>x.itemId)).size,3);
 }
-assert.equal(s.gold,1800);
+assert.equal(s.gold,200);
 assert.equal(s.vault.rotten_beef,15);
 g.startCapture(g.candidates[0]);
 for(let i=0;i<6;i++)g.hit();
@@ -175,7 +175,7 @@ for (let level=1;level<=5;level++) {
       assert(s.exploreXp >= before + Math.round((10 + 2 * level) * 0.55));
       assert(s.boxes[0].length >= 1 && s.boxes[0].length <=9);
       const item=s.boxes[0][0];
-      assert(item.count >= 1 && item.count <= 9);
+      assert(item.count % D.pieces(item.id,level)===0 && item.count <= 9*D.pieces(item.id,level));
       assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
       assert.equal(D.ITEMS[item.id].tier,tier);
       assert(s.discoveredItems.includes(item.id));
@@ -196,14 +196,14 @@ function defeat(enemy,level,random){
 {
   const {gold,items}=D.getDefeatLoss(5,s.rep);
   s.vault={rotten_beef:50};
-  g.setBox(['rotten_beef',4],['ember_heart',3],['rotten_beef',30]);
+  g.setBox(['rotten_beef',4],['ember_heart',3],['rotten_beef',130]);
   s.boxGold=gold+50;s.gold=999;
   assert(defeat(2,5,.1).includes('收纳箱里的 '+gold+' 金币'));
-  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),34);
+  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),134);
   assert(defeat(0,5,.9).includes('叼走了'));
-  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),34-items);
+  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),134-items);
   s.boxGold=0;defeat(1,1,.1);
-  assert.equal(g.inBox('rotten_beef'),34-items-D.getDefeatLoss(1,s.rep).items);
+  assert.equal(g.inBox('rotten_beef'),134-items-D.getDefeatLoss(1,s.rep).items);
   g.setBox(['ember_heart',3]);s.boxGold=7;s.gold=999;defeat(1,5,.9);
   assert.equal(s.boxGold,0);assert.equal(s.gold,999);assert.equal(g.inBox('ember_heart'),3);
   assert(defeat(1,5,.9).includes('没有可损失'));
@@ -295,13 +295,13 @@ console.log('Special fees and defeat losses passed');
   t.boxes=[[nail(0,0,1)]];b.game.renderBag();assert(b.get('itemLayer').innerHTML.includes('--rc:'+b.D.TIERS[b.D.ITEMS.rust_nail.tier].color)&&!b.get('itemLayer').innerHTML.includes('rarity'));
   for(const d of[...Object.values(b.D.ITEMS),...b.D.FURNITURE.map(f=>b.D.goodsDef('furn:'+f.id)).filter(Boolean)])assert(d.shape.length<=8,d.name);
   // Version 2 to now: stacks over the new limit split, what no longer fits goes to the store, furniture waits. Nothing is lost.
-  const many=['rotten_boot','guitar_case','pure_salmon','rad_fish','rust_nail'].flatMap((id,i)=>Array.from({length:id==='pure_salmon'?14:id==='rad_fish'?14:3},(_,k)=>({uid:i*20+k+1,id,count:id.includes('fish')||id==='pure_salmon'?32:1,x:0,y:0,shape:[[0,0]]})));
+  const many=['rotten_boot','guitar_case','pure_salmon','rad_fish','rust_nail'].flatMap((id,i)=>Array.from({length:id==='pure_salmon'?14:id==='rad_fish'?14:3},(_,k)=>({uid:i*20+k+1,id,count:id.includes('fish')||id==='pure_salmon'?640:1,x:0,y:0,shape:[[0,0]]})));
   db.rift_bistro_v7=JSON.stringify({...t,boxV:2,bagCols:8,staging:[],vault:{},boxes:[[...many,{uid:900,id:'furn:f_jukebox',count:1,x:0,y:0,shape:[[0,0],[0,1]]}]]});
   const v=boot().state,sum=(list,id)=>list.filter(x=>x.id===id).reduce((n,x)=>n+x.count,0);assert.equal(v.bagCols,8);
   for(const id of new Set(many.map(x=>x.id)))assert.equal(sum(v.boxes[0],id)+(v.vault[id]||0)+sum(v.staging,id),sum(many,id),id);
   assert(Object.keys(v.vault).length>0);assert(v.staging.every(x=>x.id.startsWith('furn:')));assert.equal(sum(v.boxes[0],'furn:f_jukebox')+sum(v.staging,'furn:f_jukebox'),1);
   for(const x of v.boxes[0])assert(x.count<=b.D.getStackCap(x.id)&&x.shape.length===(b.D.ITEMS[x.id]||b.D.goodsDef(x.id)).shape.length);
-  assert.deepEqual([1,2,3,4,6,8].map(n=>b.D.getStackCap(Object.keys(b.D.ITEMS).find(id=>b.D.ITEMS[id].shape.length===n))),[99,40,20,10,3,2]);
+  assert.deepEqual([1,2,3,4,6,8].map(n=>b.D.getStackCap(Object.keys(b.D.ITEMS).find(id=>b.D.ITEMS[id].shape.length===n))),[500,400,300,200,100,50]);
 }
 { // Goods and field crafting: what is made in the field uses box materials, low tiers first; furniture and blueprints go home differently.
   const b=boot(),t=b.state,G=b.game,mat=(id,count,x)=>({uid:700+x,id,count,x,y:0,shape:[[0,0]]});
@@ -371,11 +371,11 @@ console.log('Special fees and defeat losses passed');
   for(const luck of [0,.5,.9999]){
     vm.runInContext('Math.random=()=>'+luck,b.c);
     const fast=grab(()=>{for(let i=0;i<n;i++){assert.equal(b.game.pace(),'fast');b.game.quick()}});
-    assert.equal(fast[id],4);assert.equal(sum(fast),luck<0.45?6:8);
+    assert.equal(fast[id],8);assert.equal(sum(fast),luck<0.45?10:16,'a vessel that comes along stays one a find');
     const slow=grab(()=>{for(let i=0;i<n;i++)b.game.hit()});
-    assert.equal(slow[id],1);assert.equal(sum(slow),2);
+    assert.equal(slow[id],2);assert.equal(sum(slow),luck<0.45?3:4);
     const mid=grab(()=>{b.roll(.5);b.game.quick();b.roll(luck);b.game.miss();assert.equal(b.game.pace(),'normal');for(let i=1;i<n;i++)b.game.quick()});
-    assert.equal(mid[id],1+Math.floor(luck*3));
+    assert.equal(mid[id],2*(1+Math.floor(luck*3)));
   }
   b.game.startCapture(target());b.game.spin(359);assert.equal(b.game.pace(),'fast'); // the arc itself never costs the bonus
   b.game.spin(120);assert.equal(b.game.pace(),n>1?'normal':'slow');b.game.spin(360*n);assert.equal(b.game.pace(),'slow');
@@ -393,9 +393,9 @@ console.log('Special fees and defeat losses passed');
   b.get('scan4').onclick();assert(card());b.get('feeAgree').checked=true;b.get('scanCancel').onclick();
   b.get('scan4').onclick();assert(card(),'cancel must not agree');b.get('scanGo').onclick();
   let gold=t.gold;b.get('scan5').onclick();assert(!card());assert.equal(t.gold,gold-fee(5));
-  gold=t.gold=1500;
+  gold=t.gold=14000;
   for(let i=0;i<10;i++){b.get('scan4').onclick();b.get('scan5').onclick();}
-  assert.equal(t.gold,0,'ten paired repeat scans cost 1,500');
+  assert.equal(t.gold,0,'ten paired repeat scans cost 14,000');
   gold=t.gold=fee(4)-1;b.get('scan4').onclick();assert.equal(t.gold,gold);
   t.gold=1e5;vm.runInContext('Date=RealDate',b.c);day('2026-12-22T00:01:00');b.get('scan4').onclick();assert(card(),'a new day asks again');assert.equal(t.gold,1e5);
 }
@@ -414,7 +414,7 @@ s.boxGold=0;for(const action of ['fight','flee']){
   s.ambush={enemy:2,level:3};g.restoreExploration();get(action).onclick();
   if(action==='fight')for(let i=0;i<3;i++)g.miss();
   assert.equal(rest(),before);
-  assert.equal(g.inBox('rust_nail'),nails-(action==='fight'?D.getDefeatLoss(3,s.rep).items:1)); // No gold: the robber takes one item on escape.
+  assert.equal(g.inBox('rust_nail'),nails-(action==='fight'?D.getDefeatLoss(3,s.rep).items:D.YIELD[2])); // No gold: the robber takes one find's worth on escape.
 }
 console.log('Ambush rewards: 15 matchups, all eligible tiers, overflow, defeat, escape passed');
 const html=fs.readFileSync('index.html','utf8'), cache=fs.readFileSync('sw.js','utf8');

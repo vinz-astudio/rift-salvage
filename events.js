@@ -33,9 +33,47 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const EARLY = { speed: 1.9, pace: 1, reach: 48 }, paceOf = ev => ev.week <= FIRST ? EARLY : RUN;
   // The marks. need: damage in a week in which a skilled player with the advised kit reaches 45,000. gift: how many materials, and their tiers.
   const MARKS = [
-    { id: 'rave1', need: 10000, name: _t('铜勋章'), gift: 10, tiers: [1, 2] }, { id: 'rave2', need: 20000, name: _t('银勋章'), gift: 10, tiers: [2, 3] },
-    { id: 'rave3', need: 40000, name: _t('金勋章和头像框'), gift: 10, tiers: [3, 4] }, { id: 'rave4', need: 55000, name: _t('极限勋章和头像框'), gift: 0, tiers: [] }
+    { id: 'rave1', need: 10000, name: _t('铜勋章'), short: _t('铜档'), gift: 10, tiers: [1, 2] }, { id: 'rave2', need: 20000, name: _t('银勋章'), short: _t('银档'), gift: 10, tiers: [2, 3] },
+    { id: 'rave3', need: 40000, name: _t('金勋章和头像框'), short: _t('金档'), gift: 10, tiers: [3, 4] }, { id: 'rave4', need: 55000, name: _t('极限勋章和头像框'), short: _t('极限档'), gift: 0, tiers: [] }
   ];
+  // Since week 2 the materials are paid when the week is over, for the best mark alone, and once more for a place among the first ten.
+  // hours: gold, in hours of the diner's own best hour of the week. pieces: food of the tiers, of KINDS kinds. pick: pieces of one material of the player's choice.
+  // either: pieces of a chosen VI, or one piece of VI gear for a chosen part of the body. gear: such a piece on top. crown: the frame of the champion.
+  const KINDS = 20, PAY = 1000, PLACES = 10, PICKED = 4, TOP_TIER = 5;
+  const BY_MARK = [{ hours: 1, pieces: 1500, tiers: [1, 2] }, { hours: 2, pieces: 3000, tiers: [2, 3] }, { hours: 4, pieces: 5000, tiers: [3, 4], pick: 200 }, { hours: 6, pieces: 8000, tiers: [3, 4], pick: 200, either: 100 }];
+  const BY_PLACE = [{ to: 1, best: 300, gear: 1, crown: true }, { to: 3, either: 200 }, { to: PLACES, pick: 300 }];
+  const prizeOf = p => p.place ? BY_PLACE.find(x => p.place <= x.to) : BY_MARK[p.mark];
+  const FOOD = ['meat', 'sea', 'plant', 'season'], plain = id => !id.endsWith('__up') && !D.isVessel(id);
+  // What the week can pay out: food by lot, and anything of V and VI by choice. The codex reads this too.
+  const paid = id => plain(id) && (D.ITEMS[id].tier >= PICKED || FOOD.includes(D.ITEMS[id].cat) && BY_MARK.some(x => x.tiers.includes(D.ITEMS[id].tier)));
+  // The choices of a prize: [name, tier, pieces] with 0 pieces for gear. An `either` is one choice with two ways.
+  const choicesOf = x => [x.pick && { key: 'pick', tier: PICKED, n: x.pick }, x.best && { key: 'best', tier: TOP_TIER, n: x.best }, x.either && { key: 'either', tier: TOP_TIER, n: x.either, or: true }, x.gear && { key: 'gear', tier: TOP_TIER, n: 0 }].filter(Boolean);
+  // Only what the player has seen can be picked. When there is nothing yet, one is drawn.
+  const offers = (st, tier) => Object.keys(D.ITEMS).filter(id => plain(id) && D.ITEMS[id].tier === tier && st.discoveredItems.includes(id)).sort((a, b) => ORDER.indexOf(D.ITEMS[a].cat) - ORDER.indexOf(D.ITEMS[b].cat));
+  const ORDER = [...FOOD, 'junk'];
+  // Is this choice made? picks: { key: { item } or { side: 'gear', slot } }.
+  function chosen(st, c, pick) {
+    if (!c.n || pick?.side === 'gear') return (!c.n || !!c.or) && D.EQUIP_SLOTS.some(s => s.id === pick?.slot);
+    const list = offers(st, c.tier);
+    return list.length ? list.includes(pick?.item) : !c.or || !!pick;
+  }
+  // Takes the prize out of the list and says what it holds: { gold, things, gear }. Null while a choice is open.
+  function fetchPrize(st, prize, picks = {}, rnd = Math.random) {
+    const h = H.of(st), at = h.prizes?.indexOf(prize) ?? -1, x = at >= 0 && prizeOf(prize);
+    if (!x || !choicesOf(x).every(c => chosen(st, c, picks[c.key]))) return null;
+    const things = {}, gear = [], add = (id, n) => { things[id] = (things[id] || 0) + n; }, any = l => l[Math.floor(rnd() * l.length)];
+    if (x.pieces) {
+      const pool = Object.keys(D.ITEMS).filter(id => plain(id) && FOOD.includes(D.ITEMS[id].cat) && x.tiers.includes(D.ITEMS[id].tier));
+      for (let n = 0; n < KINDS; n++) add(any(pool), x.pieces / KINDS);
+    }
+    for (const c of choicesOf(x)) {
+      const { item, slot, side } = picks[c.key] || {};
+      if (!c.n || side === 'gear') gear.push(D.rollRandomEquip(5, TOP_TIER, TOP_TIER, slot));
+      else add(item || any(Object.keys(D.ITEMS).filter(id => plain(id) && D.ITEMS[id].tier === c.tier)), c.n);
+    }
+    h.prizes.splice(at, 1);
+    return { gold: x.hours ? Math.round(x.hours * Math.max(PAY, prize.pay || 0)) : 0, things, gear };
+  }
   // What that player reaches in each of the 40 weeks, in thousands, from the simulator. Rings and rules come round again after 40 weeks.
   // Changing RUN, RINGS, DAMP, SLOW or any damage number: work these out again.
   const REACH = [43, 34, 39, 35, 37, 40, 36, 34, 42, 32, 44, 36, 39, 34, 33, 39, 44, 33, 39, 35, 43, 35, 36, 37, 38, 40, 40, 33, 41, 33, 40, 38, 40, 34, 36, 37, 43, 33, 36, 36];
@@ -46,7 +84,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function eventOf(week) {
     const n = Math.max(0, week - FIRST), first = n % 5, second = (first + 1 + Math.floor(n / 5) % 4) % 5, rings = [RINGS[first], RINGS[second]], { boss } = rings[0];
     const ev = { week, no: week - FIRST + 1, end: endOf(week), boss, icon: ['undying', first], rings, picks: RINGS.filter(r => !rings.includes(r)), immune: IMMUNE[n % 4], damp: DAMP[(n + Math.floor(n / 4)) % 2], title: _t`不死的${boss.name}` };
-    ev.goals = goalsOf(n);
+    ev.goals = goalsOf(n).map(g => n ? { ...g, gift: 0 } : g);
     return ev;
   }
   // The time left in words.
@@ -112,9 +150,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const old = { ...e };
       const given = !old.week ? [] : seconds ? Object.keys(OLD).filter(id => old.best > 0 && old.best <= OLD[id] && !old.got.includes(id))
         : eventOf(old.week).goals.filter(g => reached(old, g) && !old.got.includes(g.id)).map(g => g.id);
-      for (const id of given) grant(h, id, !seconds);
-      if (old.week && old.best && !seconds) h.past = { week: old.week, asked: !old.sent };
-      Object.assign(e, { week: Math.max(week, old.week), scale: SCALE, best: 0, sent: 0, got: [] }, old.week === week ? {} : { day: 0, used: 0 });
+      for (const id of given) grant(h, id, !seconds && old.week <= FIRST);
+      if (old.week && old.best && !seconds) {
+        const mark = eventOf(old.week).goals.filter(g => reached(old, g)).length - 1;
+        h.past = { week: old.week, asked: !old.sent, low: mark < 0 };
+        if (old.week > FIRST && mark >= 0) (h.prizes ||= []).push({ week: old.week, mark, pay: old.pay || 0 });
+      }
+      Object.assign(e, { week: Math.max(week, old.week), scale: SCALE, best: 0, sent: 0, pay: 0, got: [] }, old.week === week ? {} : { day: 0, used: 0 });
       if (given.length) h.given = [...new Set([...(h.given || []), ...given])];
     }
     return e;
@@ -169,13 +211,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const waiting = st => { const e = record(st); return eventOf(e.week).goals.filter(g => reached(e, g) && !e.got.includes(g.id)).map(g => g.id); };
   function claim(st, id) {
     if (!waiting(st).includes(id)) return false;
-    const h = H.of(st); h.event.got.push(id); grant(h, id); return true;
+    const h = H.of(st); h.event.got.push(id); grant(h, id, h.event.week <= FIRST); return true;
   }
 
   // ---- The page. ctx comes from social.js; list draws the lines (boards.js).
   function create({ G, user, friends, api, boards, mail, open, close }) {
     const FRESH = 300000, el = id => document.getElementById(id), num = n => Math.floor(n).toLocaleString('en-US');
-    let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, slot = -1, part = 'id', popped = false, back = 0, handed = [];
+    let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, prize = null, picks = {}, choice = 0, slot = -1, part = 'id', popped = false, back = 0, handed = [];
     const now = () => eventOf(record(G.state).week);
     async function send() {
       const st = G.state, e = record(st);
@@ -185,23 +227,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       sending = api().eventPut(week, { ...boards.me(), score: best }).then(() => { if (e.week === week) { e.sent = best; lists = {}; G.save(); } }).catch(() => null).finally(() => { sending = null; });
       return sending;
     }
-    // Last week's first three get a line engraved. Asked once, after the week is over.
+    // Last week's first ten get a prize, the first three also a line engraved. Asked once, after the week is over.
     async function engrave() {
       const h = H.of(G.state), p = h.past;
       if (!p || p.asked || !user() || !api() || !G.synced || boards.hidden()) return;
       p.asked = true;
       try {
-        const out = await boards.banned(), uid = user().uid, top = B().order((await api().eventTop(p.week, 10)).map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid)), 'score').slice(0, 3), place = top.findIndex(r => r.uid === uid) + 1;
-        if (place) {
-          h.engraved = [...(h.engraved || []), { week: p.week, place }].slice(-30);
-          mail(_t`🏅 第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, _t('名次已经刻在你的勋章上，在「成就」里可以看到。'));
-        }
+        const out = await boards.banned(), uid = user().uid, top = B().order((await api().eventTop(p.week, B().TOP)).map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid)), 'score').slice(0, PLACES), place = top.findIndex(r => r.uid === uid) + 1;
+        // A place counts from the bronze mark on, so a week with few players gives nothing away.
+        const pays = place && p.week > FIRST && !p.low, cut = place > 0 && place <= 3;
+        if (cut) h.engraved = [...(h.engraved || []), { week: p.week, place }].slice(-30);
+        if (pays) { (h.prizes ||= []).push({ week: p.week, place }); if (prizeOf({ place }).crown) H.crown(G.state); }
+        if (cut || pays) mail(_t`🏅 第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, (cut ? _t('名次已经刻在你的勋章上，在「成就」里可以看到。') : '') + (pays ? _t('奖励在「本周活动」里领取。') : ''));
         G.save();
       } catch { p.asked = false; }
     }
     const B = () => global.RIFT_BOARDS;
     function tell() {
-      const h = H.of(G.state); if (!h.given?.length) return;
+      const h = H.of(G.state), e = h.event, pay = Math.round(G.hourGold?.() || 0); if (e.week && pay > (e.pay || 0)) e.pay = pay;
+      if (!h.given?.length) return;
       const got = hand();
       mail(_t('🏅 活动勋章已经发给你'), h.given.map(id => H.MARKS.find(m => m.id === id).name).join(_t('、')) + (got ? _t`。素材已放进仓库：${got}` : '')); h.given = []; G.save();
     }
@@ -252,8 +296,51 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pick = (key, id) => { popped = mine[key] !== id; put(st, ev, slot, key, id); G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; };
       all('[data-eon]', d => pick('on', d.eon)); all('[data-eskill]', d => pick('id', d.eskill));
     }
+    // ---- The prizes of finished weeks
+    const prizeName = p => _t`第 ${p.week - FIRST + 1} 周` + ' · ' + (p.place ? _t`第 ${p.place} 名` : eventOf(p.week).goals[p.mark].short);
+    const tierWord = t => D.rarity(t), chip = (pic, text) => `<span class="prize-chip"><i>${pic}</i><span>${text}</span></span>`;
+    // What a prize holds, as chips. hours: in words where the sum is not known yet.
+    function chipsOf(x, gold = '') {
+      const vi = tierWord(TOP_TIER);
+      return [x.hours && chip('<span class="coin"></span>', gold || _t`${x.hours} 小时收入`), x.pieces && chip('🥬', _t`食材 ×${num(x.pieces)}`), x.pick && chip('🎯', _t`自选 ${tierWord(PICKED)} ×${x.pick}`),
+        x.best && chip('🎯', _t`自选 ${vi} ×${x.best}`), x.either && chip('🎯', _t`自选 ${vi} ×${x.either}，或 ${vi} 装备 ×1`), x.gear && chip('🛡️', _t`${vi} 装备 ×1`), x.crown && chip('👑', _t('冠军头像框一周'))].filter(Boolean).join('');
+    }
+    const goldOf = p => p.mark >= 0 ? D.money(Math.round(prizeOf(p).hours * Math.max(PAY, p.pay || 0))) : '';
+    const prizeBox = () => (H.of(G.state).prizes || []).map((p, i) => `<div class="event-prize"><div><b>🎁 ${prizeName(p)}</b><div class="prize-chips">${chipsOf(prizeOf(p), goldOf(p))}</div></div><button class="pill-btn ok" data-eprize="${i}">${choicesOf(prizeOf(p)).length ? _t('去挑选') : _t('领取')}</button></div>`).join('');
+    const prizeTable = ev => `<div class="social-sub event-sub"><span>${_t('每周结算奖励')}</span></div><div class="prize-table">${ev.goals.map((g, i) => `<div><b>${H.medal(g.id, 24)}${g.short}</b><div class="prize-chips">${chipsOf(BY_MARK[i])}</div></div>`).join('')}${
+      BY_PLACE.map((x, i) => { const from = i ? BY_PLACE[i - 1].to + 1 : 1; return `<div><b>${from === x.to ? _t`第 ${from} 名` : _t`第 ${from}–${x.to} 名`}</b><div class="prize-chips">${chipsOf(x)}</div></div>`; }).join('')}<small>${_t('周一发放。档位只发最高的一档，名次另外发，要达到铜档。')}</small></div>`;
+    function openPrize(p) {
+      const list = choicesOf(prizeOf(p));
+      if (!list.length) return takePrize(p);
+      prize = p; picks = {}; choice = 0; back = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = 0;
+    }
+    function takePrize(p) {
+      const got = fetchPrize(G.state, p, picks); if (!got) return;
+      G.state.gold += got.gold; G.gift(got.things);
+      const packed = got.gear.map(eq => G.giveGear(eq)).filter(Boolean), names = Object.entries(got.things).sort((a, b) => D.ITEMS[b[0]].tier - D.ITEMS[a[0]].tier).map(([id, n]) => D.ITEMS[id].name + ' ×' + n);
+      last = `<b>${prizeName(p)}</b><br>` + [got.gold && _t`金币 +${D.money(got.gold)}`, ...got.gear.map(eq => `${tierWord(eq.tier)} ${eq.name}`), names.join(_t('、')), ...packed].filter(Boolean).join('<br>');
+      prize = null; picks = {}; G.cue('loot'); G.toast(_t('奖励已经领取')); G.touch(); G.save(); G.hud?.(); draw(); el('socialBody').scrollTop = 0;
+    }
+    // One key for each choice on top, with what is picked; below it, everything that can be picked there.
+    function drawPrize() {
+      const st = G.state, x = prizeOf(prize), list = choicesOf(x), c = list[choice], mine = picks[c.key] || {}, gearSide = !c.n || c.or && mine.side === 'gear', open = list.some(k => !chosen(st, k, picks[k.key]));
+      const slotOf = id => D.EQUIP_SLOTS.find(s => s.id === id), what = k => k.n ? _t`${tierWord(k.tier)} ×${k.n}` : _t`${tierWord(k.tier)} 装备`;
+      const key = (k, i) => { const p = picks[k.key] || {}; return `<button data-echoice="${i}" aria-pressed="${i === choice}"><span class="prize-pic">${p.item ? G.itemIco(D.ITEMS[p.item]) : p.slot ? slotOf(p.slot).ico : '➕'}</span><span><small>${k.or && p.slot ? _t`${tierWord(k.tier)} 装备` : what(k)}</small><b>${p.item ? D.ITEMS[p.item].name : p.slot ? slotOf(p.slot).name : _t('请选择')}</b></span></button>`; };
+      el('socialTitle').textContent = _t('🎁 挑选奖励');
+      el('socialTabs').innerHTML = `<div class="prize-top"><b>${prizeName(prize)}</b><div class="prize-chips">${chipsOf({ hours: x.hours, pieces: x.pieces, crown: x.crown }, goldOf(prize))}</div><div class="prize-keys">${list.map(key).join('')}</div><button class="craft-btn" id="prizeTake" ${open ? 'disabled' : ''}>${open ? _t('先选好再领取') : _t('领取')}</button></div>`;
+      const tile = (attr, id, pic, name, on) => `<button class="prize-tile" ${attr}="${id}" aria-pressed="${on}"><span class="prize-pic">${pic}</span><small>${name}</small></button>`;
+      const items = offers(st, c.tier), side = c.or ? `<div class="subtabs">${[['', _t`${tierWord(c.tier)} 素材 ×${c.n}`], ['gear', _t`${tierWord(c.tier)} 装备 ×1`]].map(([v, name]) => `<button class="subtab-btn ${gearSide === !!v ? 'active' : ''}" data-eside="${v}" aria-pressed="${gearSide === !!v}">${name}</button>`).join('')}</div>` : '';
+      el('socialBody').innerHTML = side + (gearSide ? `<div class="social-note">${_t('选一个部位，属性随机。')}</div><div class="prize-grid">${D.EQUIP_SLOTS.map(s => tile('data-eslotpick', s.id, s.ico, s.name, mine.slot === s.id)).join('')}</div>`
+        : items.length ? `<div class="prize-grid">${items.map(id => tile('data-eitem', id, G.itemIco(D.ITEMS[id]), D.ITEMS[id].name, mine.item === id)).join('')}</div>` : `<div class="social-empty">${_t('这一级的素材你还没见过，会随机给一种。')}</div>`);
+      const all = (sel, f) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => { G.cue('tap'); const at = el('socialBody').scrollTop; f(b.dataset); draw(); el('socialBody').scrollTop = at; }; });
+      const set = (v, keep) => { picks[c.key] = v; const next = list.findIndex(k => !chosen(st, k, picks[k.key])); if (!keep && next >= 0 && next !== choice) choice = next; };
+      all('[data-echoice]', d => { choice = +d.echoice; }); all('[data-eitem]', d => set({ item: d.eitem })); all('[data-eslotpick]', d => set({ slot: d.eslotpick, side: 'gear' })); all('[data-eside]', d => set({ side: d.eside || 'item' }, true));
+      el('prizeTake').onclick = () => takePrize(prize);
+    }
     function draw() {
       if (el('socialTabs').dataset?.page !== 'event') return;
+      if (prize && !H.of(G.state).prizes?.includes(prize)) prize = null;
+      if (prize) return drawPrize();
       const st = G.state, ev = now(), SK = A.SKILLS, { TRIGGERS } = A;
       if (slot >= 0) return drawPick(ev);
       el('socialTitle').textContent = _t('🌀 本周活动'); el('socialTabs').innerHTML = '';
@@ -284,7 +371,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const lines = have?.week === ev.week ? rows() : null;
         list = `<div class="subtabs">${chip('', _t('好友'))}${chip('1', _t('全部'))}</div>` + (lines ? lines.map((x, i) => boards.line(x, i, lines, 'score', i + 1)).join('') || `<div class="social-empty">${_t('本周还没有成绩。')}</div>` : `<div class="social-empty">${failed ? _t('排行榜暂时打不开，请稍后再试。') : _t('正在读取排行榜…')}</div>`);
       }
-      el('socialBody').innerHTML = poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + `<div class="social-sub">${_t('本周成绩')}</div>${list}${user() ? boards.toggle() : ''}`;
+      el('socialBody').innerHTML = prizeBox() + poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + (ev.week > FIRST ? prizeTable(ev) : '') + `<div class="social-sub">${_t('本周成绩')}</div>${list}${user() ? boards.toggle() : ''}`;
       boards.bindToggle(draw);
       el('eventGo').onclick = () => play(true); el('eventTry').onclick = () => play(false);
       const keep = () => { G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; };
@@ -292,6 +379,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       document.querySelectorAll('[data-ering]').forEach(b => { b.onclick = () => { H.of(st).ring = b.dataset.ering; G.cue('tap'); keep(); }; });
       document.querySelectorAll('[data-eslot]').forEach(b => { b.onclick = () => { back = el('socialBody').scrollTop; slot = +b.dataset.eslot; part = 'id'; G.cue('tap'); draw(); el('socialBody').scrollTop = 0; }; });
       document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { const got = hand(); G.cue('loot'); G.toast(_t`🏅 获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」` + (got ? _t('，素材已放进仓库') : '')); if (got) last = _t`获得素材：${got}`; boards.paint(); keep(); } }; });
+      document.querySelectorAll('[data-eprize]').forEach(b => { b.onclick = () => openPrize(H.of(st).prizes[+b.dataset.eprize]); });
       document.querySelectorAll('[data-eall]').forEach(b => { b.onclick = () => { all = !!b.dataset.eall; failed = false; G.cue('tap'); draw(); load(); }; });
       boards.bind();
     }
@@ -356,12 +444,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       close();
     }
     return {
-      leave() { slot = -1; },
+      leave() { slot = -1; prize = null; },
       // The close key in the kit goes back to the page of the event, not out of it.
-      back() { if (slot < 0) return false; slot = -1; G.cue('tap'); draw(); el('socialBody').scrollTop = back; return true; }, open() { tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
-      rest() { record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, draw, set all(v) { all = v; }, get slot() { return slot; }, set slot(v) { slot = v; } }
+      back() { if (slot < 0 && !prize) return false; slot = -1; prize = null; G.cue('tap'); draw(); el('socialBody').scrollTop = back; return true; }, open() { tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
+      rest() { record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, draw, set all(v) { all = v; }, get slot() { return slot; }, set slot(v) { slot = v; }, open: openPrize, set picks(v) { picks = v; } }
     };
   }
 
-  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, weekOf, dayOf, endOf, eventOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, create };
+  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, weekOf, dayOf, endOf, eventOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, BY_MARK, BY_PLACE, PICKED, paid, prizeOf, choicesOf, offers, fetchPrize, create };
 })(typeof window !== 'undefined' ? window : globalThis);

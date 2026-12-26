@@ -5,7 +5,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   'use strict';
   const D = global.RIFT_DATA, A = global.RIFT_ADVENTURE;
   const PACE = .72;           // the share of the par time that already earns full speed points in rateBattle (adventure.js)
-  const FAN_MAX = 2000, SHOWN = 3;
+  const FAN_MAX = 2000, SHOWN = 3, CROWN = 604800000;      // CROWN: how long the frame of the week's first place may be worn
   const bossTime = key => { const b = A.BOSSES.find(x => x.key === key); return Math.round(b.grades[2].par * PACE); };   // at hard
   const boss = (key, ico, name) => ({ id: key, ico, tier: 'silver', frame: key, name, low: true, need: bossTime(key), now: f => f.best[key] || 0,
     how: _t`${bossTime(key)} 秒内击败困难难度的${A.BOSSES.find(x => x.key === key).name}` });
@@ -23,7 +23,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     boss('boss', '🔥', _t('巨像克星')), boss('boss2', '🐙', _t('章皇克星')), boss('boss3', '🌺', _t('魔花克星')), boss('boss4', '🐾', _t('兽王克星')), boss('boss5', '🌶️', _t('魔坛克星')),
     { id: 'bosses', frame: 'bosses', name: _t('五首领'), need: 5, now: f => A.BOSSES.filter(b => f.best[b.key] && f.best[b.key] <= bossTime(b.key)).length, how: _t('五位首领困难难度的时间全部达标') },
     fans('fans1', 5, 'silver', _t('小有人气')), fans('fans2', 20, 'gold', _t('门庭若市'), true),
-    rave('rave1', 'bronze', _t('狂想·铜'), _t('总伤害达到铜档')), rave('rave2', 'silver', _t('狂想·银'), _t('总伤害达到银档')), rave('rave3', 'gold', _t('狂想·金'), _t('总伤害达到金档'), true), rave('rave4', 'gold', _t('狂想·极限'), _t('总伤害达到极限档'), true)
+    rave('rave1', 'bronze', _t('狂想·铜'), _t('总伤害达到铜档')), rave('rave2', 'silver', _t('狂想·银'), _t('总伤害达到银档')), rave('rave3', 'gold', _t('狂想·金'), _t('总伤害达到金档'), true), rave('rave4', 'gold', _t('狂想·极限'), _t('总伤害达到极限档'), true),
+    { id: 'champ', frame: 'champ', name: _t('本周冠军'), event: true, need: 1, now: f => f.times.champ || 0, how: _t('每周活动「首领狂想」：拿到第 1 名，可以戴一周') }
   ];
   const byId = Object.fromEntries(MARKS.map(m => [m.id, m]));
   const medals = MARKS.filter(m => m.tier), frames = MARKS.filter(m => m.frame);
@@ -33,7 +34,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const plain = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   const ids = l => (Array.isArray(l) ? l : []).filter((id, i, a) => Object.hasOwn(byId, id) && byId[id].event && a.indexOf(id) === i);
   // The week under way: best and sent in damage (scale 2, before that in seconds), tries used on that day, marks claimed.
-  const week = e => { e = plain(e); const n = k => Number.isFinite(e[k]) && e[k] > 0 ? e[k] : 0; return { week: n('week'), scale: n('scale'), best: n('best'), sent: n('sent'), day: n('day'), used: n('used'), got: ids(e.got) }; };
+  const week = e => { e = plain(e); const n = k => Number.isFinite(e[k]) && e[k] > 0 ? e[k] : 0; return { week: n('week'), scale: n('scale'), best: n('best'), sent: n('sent'), day: n('day'), used: n('used'), pay: n('pay'), got: ids(e.got) }; };
+  // What the finished weeks paid and has not been fetched: { week, mark } for the best mark reached (0 to 3), { week, place } for a place (1 to 10). pay: gold for one hour.
+  const prizeIn = l => (Array.isArray(l) ? l : []).filter(p => p && Number.isInteger(p.week) && p.week > 0 && (Number.isInteger(p.mark) ? p.mark >= 0 && p.mark < 4 : Number.isInteger(p.place) && p.place >= 1 && p.place <= 10))
+    .map(p => Number.isInteger(p.mark) ? { week: p.week, mark: p.mark, pay: Number.isFinite(p.pay) && p.pay > 0 ? p.pay : 0 } : { week: p.week, place: p.place }).slice(-20);
   // What the player takes to the event: four slots with a trigger and a skill each, none twice, and the third ring.
   const kitIn = l => { l = (Array.isArray(l) ? l : []).filter(k => k && Object.hasOwn(A.TRIGGERS, k.on) && Object.hasOwn(A.SKILLS, k.id)).map(k => ({ on: k.on, id: k.id })); return l.length === 4 && new Set(l.map(k => k.on)).size === 4 && new Set(l.map(k => k.id)).size === 4 ? l : null; };
   // Boss times are those at hard since v13.41, on new rings, so older times start again. A medal reached under the rules of its day
@@ -49,7 +53,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const nums = (o, ok) => Object.fromEntries(Object.entries(plain(o)).filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0));
     const got = nums(h.got, k => Object.hasOwn(byId, k)), best = nums(h.best, k => A.BOSSES.some(b => b.key === k));
     if (h.fixed !== 2) settle(best, got, h.fixed ? ONE_GRADE : OLD_TIMES);
-    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, fixed: 2, best, times: nums(h.times, k => byId[k]?.event), event: week(h.event), past: plain(h.past).week > 0 ? { week: +h.past.week, asked: !!h.past.asked } : null,
+    return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, fixed: 2, best, times: nums(h.times, k => byId[k]?.event), event: week(h.event), past: plain(h.past).week > 0 ? { week: +h.past.week, asked: !!h.past.asked, low: !!h.past.low } : null,
+      prizes: prizeIn(h.prizes), before: Object.hasOwn(byId, h.before) ? h.before : '',
       kit: kitIn(h.kit), ring: A.BOSSES.some(b => b.play === h.ring) ? h.ring : '', owed: (Array.isArray(h.owed) ? h.owed : []).filter(id => byId[id]?.event).slice(0, 12), given: ids(h.given), engraved: (Array.isArray(h.engraved) ? h.engraved : []).filter(x => x && Number.isInteger(x.week) && [1, 2, 3].includes(x.place)).slice(-30),
       frame: got[h.frame] && byId[h.frame].frame ? h.frame : '', show: (Array.isArray(h.show) ? h.show : []).filter((id, i, l) => got[id] && byId[id].tier && l.indexOf(id) === i).slice(0, SHOWN) };
   }
@@ -59,6 +64,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const h = of(st);
     if (st.floor >= D.FLOORS.length - 1) h.open = true;
     if (st.rep > h.rep) h.rep = st.rep;
+    if (h.got.champ && Date.now() - h.got.champ >= CROWN) { delete h.got.champ; if (h.frame === 'champ') h.frame = h.got[h.before] ? h.before : ''; }
+  }
+  // First place of a week: its frame is put on for a week, then the old one comes back.
+  function crown(st) {
+    const h = of(st);
+    if (h.frame !== 'champ') h.before = h.frame;
+    h.got.champ = Date.now(); h.times.champ = (h.times.champ || 0) + 1; h.frame = 'champ';
   }
   const isOpen = st => of(st).open;
   function bossWon(st, key, sec) {
@@ -108,7 +120,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const RING = {
     '': ['#8a7263', '#3a2a2c'], story: ['#f2ae55', '#7a3f1c', 'gear', 8, '#f2ae55'], codex50: ['#57d8dc', '#1f5a66', 'dot', 12, '#e8ffff'], codex100: ['#6fe3d2', '#1b4b63', 'star', 8, '#ffe58a'],
     fame2: ['#ffd86b', '#7b5410', 'leaf', 10, '#ffd86b'], boss: ['#ff8a4c', '#6e1e28', 'spike', 8, '#ff7046'], boss2: ['#a77be0', '#3b2468', 'wave', 7, '#5fd0c6'], boss3: ['#7ccf6b', '#2a5a35', 'petal', 9, '#f08bd0'], boss4: ['#e8746a', '#5c1f22', 'spike', 6, '#fff0d2'], boss5: ['#f2c14e', '#6b3a1a', 'dot', 9, '#e8583e'],
-    bosses: ['#e8505b', '#5a1420', 'crown', 6, '#ffd86b'], fans2: ['#ff9fb2', '#7a2c47', 'heart', 8, '#ff6f91'], rave3: ['#c58bff', '#3b2468', 'bolt', 8, '#ffe066'], rave4: ['#ff4f8b', '#4a0f2e', 'crown', 8, '#ffd86b']
+    bosses: ['#e8505b', '#5a1420', 'crown', 6, '#ffd86b'], fans2: ['#ff9fb2', '#7a2c47', 'heart', 8, '#ff6f91'], rave3: ['#c58bff', '#3b2468', 'bolt', 8, '#ffe066'], rave4: ['#ff4f8b', '#4a0f2e', 'crown', 8, '#ffd86b'], champ: ['#ffe58a', '#8a1f2b', 'crown', 10, '#fff3c4']
   };
   const METAL = { gold: ['#ffd86b', '#a5701a'], silver: ['#dfe7f1', '#76859a'], bronze: ['#e0955e', '#7c4322'] };
   function face(sprite, frame, size = 44) {
@@ -121,5 +133,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return `<span class="medal" title="${m.name}" style="--s:${size}px"><svg viewBox="0 0 100 118" aria-hidden="true"><path d="M28 0H50V44H28z" fill="#a8323f"/><path d="M50 0H72V44H50z" fill="#d8565f"/><circle cx="50" cy="72" r="43" fill="${edge}"/><circle cx="50" cy="72" r="36" fill="${fill}"/></svg><em>${m.ico}</em></span>`;
   }
 
-  global.RIFT_HONORS = { MARKS, medals, frames, SHOWN, bossTime, normalize, of, note, isOpen, bossWon, addFan, look, claim, wear, show, badge, readBadge, face, medal };
+  global.RIFT_HONORS = { MARKS, medals, frames, SHOWN, bossTime, normalize, of, note, crown, isOpen, bossWon, addFan, look, claim, wear, show, badge, readBadge, face, medal };
 })(typeof window !== 'undefined' ? window : globalThis);
