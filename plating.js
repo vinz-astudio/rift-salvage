@@ -35,7 +35,7 @@
       else if (m === 'freeze' || m === 'cryo_blast') s.frost = 1;
       else if (m === 'quick_cure') s.cure = 1;
       else if (m === 'deep_pickle') { s.cure = s.pickle = 1; s.crust *= .45; }
-      else if (m === 'coat') s.glaze = 1;
+      else if (m === 'coat' || m === 'meld') s.glaze = 1;
       else if (m === 'purify_spin') s.glaze = s.cure = 0;
       else if (m === 'grind') s.chop = 1;
     });
