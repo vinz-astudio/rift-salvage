@@ -3269,7 +3269,7 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 @keyframes bulb-blink { 0%,100% { opacity:.9; } 50% { opacity:.5; } }
 /* The pointer's face and the strike of a press (art/tap.webp). The face lies on the tip: 146 of 360 from the centre. */
 .tap-face, .tap-fx { position:absolute; aspect-ratio:1; background:url('./art/tap.webp') 0 0/600% 200% no-repeat; }
-.tap-face { left:50%; top:9.44%; width:14%; margin:-7% 0 0 -7%; will-change:transform; }
+.tap-face { left:50%; top:9.44%; width:12.6%; margin:-6.3% 0 0 -6.3%; will-change:transform; }
 .tap-fx { visibility:hidden; opacity:0; pointer-events:none; }
 /* What breaks off (art/shards.webp): enamel of a health band, iron of the plates. */
 .chip, .plate, .bulbs { visibility:hidden; }

@@ -2116,12 +2116,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function setFaceExpr(expr) { const el = $('capPoint'); if (el) el.style.backgroundPosition = tapCell(Math.max(0, FACES.indexOf(expr)), 0); }
   // How the pointer answers a press, at once: [face, lasts ms, how far it is driven at the foe, frames of the face, size and frames of the strike].
   const PUNCH = {
-    plain: ['glad', 210, .95, ['scale(1.3,1.12)', 'scale(.94,1.06)'], .24, ['scale(.55)', 'scale(1.12)', 'scale(1.2)']],
+    plain: ['glad', 210, .95, ['scale(1.3,1.12)', 'scale(.94,1.06)'], .2, ['scale(.55)', 'scale(1.12)', 'scale(1.2)']],
     crit: ['fierce', 360, .86, ['scale(1.75,1.5)', 'scale(1.35)', 'scale(.95)'], .3, ['scale(.5) rotate(-14deg)', 'scale(1.12)', 'scale(1)']],
-    sharp: ['cut', 290, .97, ['scale(.78,1.38)', 'scale(1.16,.92)'], .42, ['scale(.25)', 'scale(1.1)', 'scale(1.16)']],
-    crack: ['fierce', 290, .92, ['scale(1.45,1.25)', 'scale(.95,1.04)'], .32, ['scale(.5)', 'scale(1.1)', 'scale(1.2)']],
-    parry: ['fierce', 320, .9, ['scale(1.5,1.3)', 'scale(.95)'], .34, ['scale(.5)', 'scale(1.12)', 'scale(1.2)']],
-    held: ['weak', 300, 1, ['translateX(-9%) scale(1.12,.88)', 'translateX(7%)', 'translateX(-4%)'], 0], miss: ['hurt', 380, 1, ['translateX(-16%) scale(1.1,.86)', 'translateX(14%) rotate(9deg)', 'translateX(-9%) rotate(-6deg)', 'translateX(5%)'], .26, ['scale(.6)', 'scale(1)', 'scale(1.1)']]
+    sharp: ['cut', 290, .97, ['scale(.82,1.25)', 'scale(1.1,.95)'], .26, ['scale(.25)', 'scale(1.1)', 'scale(1.16)']],
+    crack: ['fierce', 290, .92, ['scale(1.45,1.25)', 'scale(.95,1.04)'], .26, ['scale(.5)', 'scale(1.1)', 'scale(1.2)']],
+    parry: ['fierce', 320, .9, ['scale(1.5,1.3)', 'scale(.95)'], .28, ['scale(.5)', 'scale(1.12)', 'scale(1.2)']],
+    held: ['weak', 300, 1, ['translateX(-9%) scale(1.12,.88)', 'translateX(7%)', 'translateX(-4%)'], 0], miss: ['hurt', 380, 1, ['translateX(-16%) scale(1.1,.86)', 'translateX(14%) rotate(9deg)', 'translateX(-9%) rotate(-6deg)', 'translateX(5%)'], .19, ['scale(.6)', 'scale(1)', 'scale(1.1)']]
   };
   function tapReact(deg, kind) {
     const face = $('capPoint'); if (!face) return;
