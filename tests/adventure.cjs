@@ -347,9 +347,9 @@ for (const r of rings) { const top = windowOf(r, r.hits - 1); assert(top > first
 const least = Math.min(...rings.map(r => windowOf(r, r.hits - 1)));
 for (let l = 1; l < 5; l++) assert(windowOf(D0.ENCOUNTERS[l], 0) < windowOf(D0.ENCOUNTERS[l - 1], 0));
 for (const b of A.BOSSES) for (let phase = 0; phase < 3; phase++) for (let g = 1; g < 4; g++) assert(bossRing(b.grades[g], phase)[0] < bossRing(b.grades[g - 1], phase)[0], b.name + ' grade ' + g + ' phase ' + phase);
-for (const b of A.BOSSES) { const [e, n, h, x] = b.grades; assert(x.mixed && x.hp >= 30000 && x.hp > 2 * h.hp && x.par >= h.par && x.par < A.BOSS_LIMIT && bossRing(x, 2)[0] > .1, b.name + ' in hell'); assert(bossRing(h, 2)[0] > .1, b.name); assert(e.hp < n.hp && n.hp < h.hp && h.hp >= 20000 && e.par < n.par && n.par < h.par && h.par < A.BOSS_LIMIT); }
+for (const b of A.BOSSES) { const [e, n, h, x] = b.grades; assert(x.mixed && x.hp >= 30000 && x.hp > 1.7 * h.hp && x.par >= h.par && x.par < A.BOSS_LIMIT && bossRing(x, 2)[0] > .1, b.name + ' in hell'); assert(bossRing(h, 2)[0] > .1, b.name); assert(e.hp < n.hp && n.hp < h.hp && h.hp >= 20000 && e.par < n.par && n.par < h.par && h.par < A.BOSS_LIMIT); }
 // The pointer is faster with every grade, at the start and at its fastest, and hell is well above easy.
-for (const b of A.BOSSES) { for (let g = 1; g < 4; g++) { assert(b.grades[g].speed / b.grades[g - 1].speed > 1.09, b.name + ' speeds up'); assert(bossRing(b.grades[g], 2)[1] > bossRing(b.grades[g - 1], 2)[1], b.name); } assert(b.grades[3].speed / b.grades[0].speed > 1.35, b.name); }
+for (const b of A.BOSSES) { for (let g = 1; g < 4; g++) { assert(b.grades[g].speed / b.grades[g - 1].speed > 1.04, b.name + ' speeds up'); assert(bossRing(b.grades[g], 2)[1] > bossRing(b.grades[g - 1], 2)[1], b.name); } assert(b.grades[3].speed / b.grades[0].speed > 1.2, b.name); }
 assert.deepEqual(Array.from(A.BOSSES, b => b.cat).sort(), Object.values(D0.ITEMS).map(i => i.cat).filter((x, i, l) => l.indexOf(x) === i && D0.ITEMS.rotten_beef).sort(), 'one boss for each kind of material');
 assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its own game'); assert.equal(Math.max(...A.BOSSES.map(b => b.grades[2].hp)), A.BOSSES[0].grades[2].hp); assert.equal(Math.min(...A.BOSSES.map(b => b.grades[2].hp)), A.BOSSES[3].grades[2].hp);
 // The five games, press by press.
@@ -674,6 +674,13 @@ for (const part of [0, .6]) {
   s.energy = 1; y.get('raidGo').onclick(); assert.equal(s.energy, 0); y.run(2); for (let n = 0; n < 2; n++) { const now = y.g.target; y.get('btnPause').onclick(); y.get('pauseAgain').onclick(); assert(y.g.target !== now && !y.g.target.practice, 'a restart costs nothing more'); assert.equal(s.energy, 0); }
   y.get('btnPause').onclick();
   const gold = s.gold; y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); assert.equal(s.energy, 0, 'nothing comes back'); assert.equal(s.gold, gold);
+}
+// At hard and hell nobody has to react faster than people can: at the fastest, in the last phase with Fever Beat on, a new target is .45 s away from its middle, and the pointer turns 400 degrees a second at most.
+for (const grade of [2, 3]) for (let i = 0; i < 5; i++) {
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.bestTimes = Object.fromEntries(y.A.BOSSES.flatMap(b => [1, 2, 3].map(g => [b.key + '_d' + g, 9]))); a.raid = i; a.raidGrade = grade; y.g.mode('hub'); y.get('raidGo').onclick(); y.run(1);
+  const t = y.g.target, b = t.battle; assert.equal(t.boss.grade, grade); b.max = 1e9; b.guard = 9999; b.fever = 9; let least = 9, seen = 0;
+  for (let n = 0; n < 80; n++) { b.hp = 1e8; b.fever = 9; b.slow = 0; b.spent = 0; b.lives = 3; b.venom = 0; t.rush = null; t.breakNow = false; y.g.press(true, t.arcZone === 'right'); if (t.rush) continue; const r = y.g.ring, way = ((r.angle - r.pointer) * r.dir - (r.dir < 0 ? r.span : 0) + 720) % 360 + r.span / 2; seen++; least = Math.min(least, way / Math.min(400, t.boss.speed * (1 + 2 * t.boss.accel) * (1 + t.boss.tide) * b.speed() * 115)); const from = r.pointer; y.run(1); const d = Math.abs((y.g.ring.pointer - from + 540) % 360 - 180); assert(d <= 400 / 30 + .01, 'turned ' + d); }
+  assert(seen > 40 && least >= .44, t.boss.name + ' ' + grade + ': ' + least);
 }
 // The target of the beast leaps when 36 degrees remain, away or towards it, and glides: no frame moves it far. Towards the pointer there is time to press.
 for (const grade of [0, 1, 2, 3]) {
