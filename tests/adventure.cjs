@@ -669,6 +669,24 @@ for (const grade of [0, 1, 2, 3]) {
   assert(leaps > 80 * t.boss.hop, leaps);
 }
 console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, stamina, loot, old wins');
+// The boss record: the best rating and the fastest time at that rating, whatever faster wins with a worse rating did. bestTimes stays the fastest win of all.
+{
+  const db = {}, y = boot(db), a = y.adv, s = y.g.state, rec = 'boss_d1', far = y.A.BOSSES[0].grades[0]; s.guide.ease = 0; y.g.mode('hub');
+  const win = (sec, misses, grade) => { a.raid = 0; a.raidGrade = 0; y.g.mode('hub'); s.energy = 12; y.get('raidGo').onclick(); y.run(1); const t = y.g.target; Object.assign(t.battle, { spent: sec * 1000, maxCombo: misses ? 0 : 25, misses, broken: !!misses, hits: 30 });
+    t.finish(true, 'slow'); assert(!y.g.adventure.busy()); assert.equal(y.T.card.text.includes('grade-' + grade + '"'), true, y.T.card.text.slice(0, 300)); const fresh = y.T.card.text.includes('NEW RECORD'); y.get('advKey0').onclick(); return fresh; };
+  const pill = () => { y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); return y.get('tabTrip').innerHTML.split('grade-pill ')[1].match(/<b>.*?<\/b>/g).join('').replace(/<[^>]*>/g, ' ').trim().replace(/\s+/g, ' '); };
+  const at = (grade, time, fastest) => { assert.equal(s.bestGrades[rec], grade); assert.equal(s.gradeTimes[rec], time); assert.equal(s.bestTimes[rec], fastest); assert.equal(pill(), grade + ' ' + time.toFixed(1) + ' 秒'); };
+  assert(far.par === 70); assert.equal(pill(), '— —');
+  assert(win(30, 20, 'C')); at('C', 30, 30);
+  assert(win(48, 0, 'SSS'), 'a better rating is a record, slower or not'); at('SSS', 48, 30);
+  assert(!win(20, 20, 'C'), 'faster with a worse rating is none'); at('SSS', 48, 20);
+  assert(!win(49, 0, 'SSS')); at('SSS', 48, 20);
+  assert(win(45, 0, 'SSS')); at('SSS', 45, 20);
+  // An old save knows the rating and not its time: only the rating shows, until a win at that rating or a better one.
+  delete s.gradeTimes[rec]; assert.equal(pill(), 'SSS —'); win(25, 20, 'C'); assert.equal(pill(), 'SSS —'); win(47, 0, 'SSS'); at('SSS', 47, 20);
+  y.g.saveState(); assert.equal(boot(db).g.state.gradeTimes[rec], 47, 'kept in the save');
+}
+console.log('Boss records passed: the time goes with the best rating');
 // 速战 (quick win): opens per boss and difficulty by the best rating (A, hell S); the row key asks how many; each costs 2 energy and pays the materials of two fights and the gold and experience of one at that rating,
 // the gear pieces of one fight at that rating (of the usual tier), and writes nothing down: no time, no rating, no honors, no daily quest, no find.
 {
@@ -708,7 +726,7 @@ console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, 
   const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); }, note = () => y.get('raidSweepNote').innerHTML, shut = () => y.get('raidSweep').cls.has('shut'), toastOf = () => y.get('toast').textContent;
   const press = () => { y.get('toast').textContent = ''; y.get('raidSweep').onclick(); }, wait = () => y.run(12);   // 480 ms: past the guard against a double tap
   const total = () => Object.values(s.vault).reduce((n, v) => n + v, 0), ownOf = boss => Object.entries(s.vault).reduce((n, [id, v]) => n + (D.ITEMS[id]?.cat === boss.cat ? v : 0), 0);
-  const still = () => JSON.stringify([s.bestTimes, s.bestGrades, s.daily, s.rares, { ...s.honors, rep: 0 }, s.guide.ease, s.met]);
+  const still = () => JSON.stringify([s.bestTimes, s.bestGrades, s.gradeTimes, s.daily, s.rares, { ...s.honors, rep: 0 }, s.guide.ease, s.met]);
   const refused = why => { const was = still(), vault = total(), gold = s.gold, bxp = a.bxp || 0, energy = s.energy; wait(); press(); assert(!y.T.card && !y.g.adventure.busy(), 'no card, no fight'); assert(toastOf().includes(why), toastOf()); assert.equal(still(), was); assert.equal(total(), vault); assert.equal(s.gold, gold); assert.equal(a.bxp || 0, bxp); assert.equal(s.energy, energy); };
   s.energy = 12; s.bestTimes = {}; s.bestGrades = {}; pick(0, 0);
   assert(shut() && note().includes('速战还没开放') && note().includes('亲手打到 A 级就开放') && y.get('raidSweep').innerHTML.startsWith('🔒') && !y.get('raidSweep').innerHTML.includes('coin energy')); refused('亲手打到 A 级就开放');

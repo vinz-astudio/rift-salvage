@@ -847,13 +847,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const elapsedSec = secondsOf(b);
           const bt = api.state().bestTimes || (api.state().bestTimes = {});
           const opened = boss && GRADES[boss.grade + 1] && !bossOpen(boss, boss.grade + 1) ? GRADES[boss.grade + 1] : null;
-          const isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
+          let isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
           if (isNewRecord) bt[foeKey] = elapsedSec;
           if (boss?.grade === 2) global.RIFT_HONORS?.bossWon(api.state(), boss.key, elapsedSec);   // boards and medals: hard only
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.par : tInfo.par, flawless: !b.broken });
           if (boss) {
             const grades = api.state().bestGrades ||= {};
-            if (ratingOrder.indexOf(rating.grade) > ratingOrder.indexOf(grades[foeKey])) grades[foeKey] = rating.grade;
+            // The record shown is the best rating and the fastest time at that rating; bestTimes stays the fastest win at any rating (unlocks).
+            // An old save has a rating without its time: the next win at that rating brings one.
+            const times = api.state().gradeTimes ||= {}, step = ratingOrder.indexOf(rating.grade) - ratingOrder.indexOf(grades[foeKey]), had = times[foeKey];
+            isNewRecord = step > 0 || (step === 0 && (had ? elapsedSec < had : isNewRecord));
+            if (step > 0 || (step === 0 && !(had <= elapsedSec))) { grades[foeKey] = rating.grade; times[foeKey] = elapsedSec; }
           }
           const bp = boss ? bossPay(level, boss, rating.mult) : null, own = boss ? boss.own : 1;
           const extra = boss ? 0 : tapBonus(taps);
@@ -1790,7 +1794,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     function renderStats(pane, stats) {
       const best = api.state().bestTimes || {}, lv = combatLevelInfo(adv().bxp || 0);
-      const record = boss => GRADES.map((g, i) => { const key = bossKey(boss.key, i), sec = best[key], grade = api.state().bestGrades?.[key]; return `<span class="grade-pill ${sec ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${ratingOrder.includes(grade) ? grade : '—'}</b><b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
+      const record = boss => GRADES.map((g, i) => { const key = bossKey(boss.key, i), had = api.state().bestGrades?.[key], grade = ratingOrder.includes(had) ? had : '', sec = grade ? api.state().gradeTimes?.[key] : best[key]; return `<span class="grade-pill ${best[key] ? 'won' : ''}" style="--gc:${g.color}">${g.name}<b>${grade || '—'}</b><b>${sec ? _t`${sec.toFixed(1)} 秒` : '—'}</b></span>`; }).join('');
       const old = boss => !GRADES.some((g, i) => best[bossKey(boss.key, i)]) && bossBeaten(best, boss.key);
       pane.innerHTML = `${levelHead(lv)}
         <div class="war-hero">${figure()}<div>${attackHtml()}</div></div>
