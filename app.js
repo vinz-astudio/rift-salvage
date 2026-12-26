@@ -4233,7 +4233,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What the stars mean, in words.
   const dishWord = d => [_t('正常客人吃不下，换个火候再试'), _t('勉强能吃，还能更好'), _t('味道还行，再调一调'), _t('不错，客人会喜欢'), _t('很拿手的一道菜'), _t('完美！招牌菜就是它')][d.edibleStars] + (d.darkStars > 2 ? _t('。暗黑食客会喜欢') : '');
   // The finished dish as it is served, with a key for another way to lay it out (plating.js). The chosen way is kept with the dish.
-  const plateHtml = (dish, size) => `<div class="plate-pic"><canvas data-plate="${dish.id}" data-size="${size}" style="width:${size}px;height:${size}px" role="img" aria-label="${dish.name}"></canvas><button class="pill-btn" data-replate="${dish.id}">${_t('换一版摆法')}</button></div>`;
+  // zoom: the picture is a key that shows it large (price page).
+  const plateHtml = (dish, size, zoom = false) => {
+    const cv = `<canvas data-plate="${dish.id}" data-size="${size}" style="width:${size}px;height:${size}px" role="img" aria-label="${dish.name}"></canvas>`;
+    return `<div class="plate-pic">${zoom ? `<button class="plate-zoom" data-zoom-dish="${dish.id}" aria-label="${_t('放大看')}">${cv}</button>` : cv}<button class="pill-btn" data-replate="${dish.id}">${_t('换一版摆法')}</button></div>`;
+  };
+  // The large view of one dish picture: painted from the plating source at its own size, not a small picture made bigger.
+  let dishView = null;
+  function closeDishPic() { dishView?.remove(); dishView = null; }
+  function zoomDish(id) {
+    const dish = state.dishes.find(d => String(d.id) === id);
+    if (!dish) return;
+    closeDishPic();
+    const view = dishView = document.createElement('div');
+    view.className = 'dish-pic-view';
+    view.setAttribute('role', 'dialog');
+    view.setAttribute('aria-modal', 'true');
+    view.setAttribute('aria-label', dish.name);
+    view.innerHTML = `<div class="dish-pic-card"><canvas data-plate="${dish.id}" role="img" aria-label="${dish.name}"></canvas></div><button class="dish-pic-x" aria-label="${_t('关闭')}">✕</button>`;
+    view.onclick = closeDishPic;
+    $('app').appendChild(view);
+    const cv = view.querySelector?.('canvas'), room = Math.min(view.clientWidth || 340, view.clientHeight || 340), size = Math.max(200, Math.min(640, room - 64));
+    if (cv) { cv.dataset.size = String(size); cv.style.width = cv.style.height = size + 'px'; }
+    wirePlates(view);
+    view.querySelector?.('.dish-pic-x')?.focus();
+  }
   function wirePlates(root) {
     const find = id => state.dishes.find(d => String(d.id) === id);
     const draw = el => window.Plating?.fill(el, id => { const d = find(id); return d && { ...d, methods: dishMethods(d) }; });
@@ -5924,10 +5948,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return _t`
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
-                ${plateHtml(d, 150)}
-                <div class="rec-title">${starCorner(d) + (d.isUR ? D.rarity(d.tier) + ' ' : '')}${d.name + nameKey} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
-                ${missing.length ? _t`<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join(_t('；'))}</div>` :
-                  `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || _t('备料')).join(' → ')}</div>`}
+                <div class="dish-top">
+                  ${plateHtml(d, 104, true)}
+                  <div class="dish-facts">
+                    <div class="rec-title">${(d.isUR ? D.rarity(d.tier) + ' ' : '')}${d.name + nameKey} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
+                    ${starCorner(d)}
+                    ${missing.length ? '' : `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || _t('备料')).join(' → ')}</div>`}
+                  </div>
+                </div>
+                ${missing.length ? _t`<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join(_t('；'))}</div>` : ''}
                 <details class="dish-stock" data-stock-id="${d.id}" ${expanded.has(String(d.id)) ? 'open' : ''}><summary>${hasMat ? _t('食材') : _t('缺料 · 食材')}</summary>
                 <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div></details>
                 ${limit < dishMax ? _t`<div style="font-size:12px;color:var(--amber);margin-top:3px;"><i class="coin rep"></i>名声不足，现在最高卖 ${limit}。名声提升后最高可卖 ${dishMax}</div>` : ''}
@@ -5949,6 +5978,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     menuPane.innerHTML = html;
     if (keepHelp) menuPane.querySelector('.menu-help').open = true;
     wirePlates(menuPane);
+    menuPane.querySelectorAll('[data-zoom-dish]').forEach(b => { b.onclick = () => zoomDish(b.dataset.zoomDish); });
     wireAutoClose();
     $('restMenuPane').querySelectorAll('[data-toggle-dish]').forEach(b => {
       b.onclick = () => {
@@ -8080,6 +8110,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const w = WINDOWS[openWindow];
     if (!w) return;
     if (!onPage('menu', 'lab')) stopHeating();
+    if (!onPage('menu', 'price')) closeDishPic();
     if (!w.pages) return w.draw();
     const now = pageOf[openWindow];
     document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === openWindow + ':' + now));
@@ -8114,6 +8145,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function closeDrawer(resume = true) {
     stopHeating();
+    closeDishPic();
     $('drawer').classList.remove('open');
     markWindow(null);
     if (activeTarget?.paused) paintPause();

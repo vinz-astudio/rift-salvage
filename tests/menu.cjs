@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     openWindow = 'menu'; pageOf.menu = 'price';
-    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, likeTags, flavTags, doneness, willCancel, showLab: () => { pageOf.menu = 'lab'; }, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, likeTags, flavTags, doneness, willCancel, showLab: () => { pageOf.menu = 'lab'; }, showPrice: () => { openWindow = 'menu'; pageOf.menu = 'price'; }, closeDrawer, drawWindow, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -498,6 +498,30 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   }
   assert(/🍊<\/i>×5.*×0/.test(list.rows[0].children[0].innerHTML), 'ratings on the left of the row');
   sort.value = ''; sort.onchange();
+  // The picture opens large and closes again. The list, the search and the chosen dish stay as they were.
+  {
+    const app = get('app'), views = [], filled = [], made = document.createElement;
+    app.appendChild = v => views.push(v);
+    document.createElement = () => { const cv = { dataset: {}, style: {} }; return { className: '', innerHTML: '', setAttribute: noop, querySelector: k => k === 'canvas' ? cv : { focus: noop }, querySelectorAll: () => [], remove() { this.gone = true; }, cv }; };
+    c.window.Plating = { fill: (root, find) => { const m = /data-plate="([^"]+)"/.exec(root.innerHTML || ''); if (root.cv && m) filled.push(find(m[1])); } };
+    list.scrollTop = 777;
+    const id = board.dataset.pick, same = () => JSON.stringify([list.scrollTop, query.value, filter.value, board.dataset.pick]), before = same();
+    const open = () => { press('[data-zoom-dish]', { zoomDish: id }); return views.at(-1); };
+    let view = open();
+    assert(html.includes(`class="plate-zoom" data-zoom-dish="${id}"`) && html.includes('class="dish-top"'), 'the small picture is a key');
+    assert.equal(views.length, 1);
+    assert(view.className === 'dish-pic-view' && view.innerHTML.includes(`data-plate="${id}"`) && view.innerHTML.includes('dish-pic-x'));
+    assert.equal(JSON.stringify(filled.map(d => String(d.id))), JSON.stringify([id]), 'painted from the plating source');
+    assert(Number(view.cv.dataset.size) > 104 && view.cv.style.width === view.cv.dataset.size + 'px', 'painted at its own size');
+    assert.equal(same(), before, 'opening changes nothing behind it');
+    view.onclick();   // a tap anywhere; the ✕ sits inside the view and its tap reaches the same handler
+    assert(view.gone); assert.equal(same(), before);
+    view = open(); const first = view; view = open(); assert(first.gone && !view.gone, 'one view at a time');
+    c.game.closeDrawer(false); assert(view.gone, 'leaving closes it'); c.game.showPrice();
+    view = open(); c.game.showLab(); c.game.drawWindow(); assert(view.gone, 'another page closes it'); c.game.showPrice();
+    view = open(); view.onclick(); assert(view.gone); assert.equal(same(), before);
+    document.createElement = made; delete c.window.Plating; app.appendChild = noop;
+  }
   console.log('Long menu selection, search and filtering passed');
 }
 
