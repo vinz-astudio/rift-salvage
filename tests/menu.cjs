@@ -497,5 +497,11 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   await result(false); assert(state.dishes.includes(fresh) && state.menu[fresh.id] && lab().view === 'result');
   await result(true); assert(!state.dishes.includes(fresh) && !state.menu[fresh.id]); assert.deepEqual([lab().view, lab().last, state.dishes.length], ['pot', null, before]);
   ask.sure = sure;
+  // 「去定价」 opens the price page on that very dish, whatever was searched or filtered before.
+  const find = { value: 'nothing like it' }, status = { value: 'off' }, scroll = { scrollTop: 0, clientHeight: 140, getBoundingClientRect: () => ({ top: 100 }), querySelector: () => ({ offsetHeight: 40, getBoundingClientRect: () => ({ top: 900 }) }) };
+  const board = get('menuBoard'); board.querySelector = k => ({ input: find, '.drop-key': status, '.dish-list': scroll })[k];
+  state.vault.rotten_beef = 2; state.labDraft = { pot: [D.labItem('rotten_beef')], steps: ['quick_cure'], main: '', name: 'c', vessel: '' };
+  c.game.showLab(); plateDish(); const served = state.dishes[0]; get('btnLabPrice').onclick();
+  assert.deepEqual([board.dataset.pick, find.value, status.value, scroll.scrollTop, lab().last], [String(served.id), '', '', 750, null]);
   console.log('Forgetting a dish when it is served passed');
 })().catch(e => { console.error(e); process.exit(1); });

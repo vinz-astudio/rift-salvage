@@ -4198,7 +4198,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
       <div class="lab-dock"><div class="lab-keys"><button class="heat-btn drop" id="btnLabDrop">${_t('遗忘')}</button><button class="heat-btn back" id="btnNewCook">${_t('再做一道')}</button><button class="heat-btn serve" id="btnLabPrice">${_t('去定价')}</button></div></div>`;
     wirePlates(root);
-    $('btnLabPrice').onclick = () => { lab.last = null; lab.view = 'pot'; showPage('menu', 'price'); };
+    $('btnLabPrice').onclick = () => { lab.last = null; lab.view = 'pot'; openMenuDish(dish.id); };
     $('btnNewCook').onclick = () => { lab.last = null; setLabView('pot'); };
     $('btnLabDrop').onclick = async () => {
       if (!await ASK.sure({ title: _t`遗忘「${dish.name}」？`, text: _t('遗忘后无法恢复菜谱，用掉的食材也不会退回。'), yes: _t('遗忘'), no: _t('保留'), danger: true })) return;
@@ -5718,6 +5718,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function lineStars(dish) {
     const good = dish.edibleStars || 0, dark = dish.darkStars || 0, part = (icon, n) => `<i${n ? '' : ' class="none"'}><i>${icon}</i>×${n}</i>`;
     return { html: part('🍊', good) + part(SKULL_SVG, dark), words: _t`可食星级 ${good}/5，暗黑星级 ${dark}/5` };
+  }
+  // Opens the price page on one dish. A search or filter that hides it is cleared; the order of the list stays.
+  function openMenuDish(id) {
+    const board = $('menuBoard'), list = board.querySelector('.dish-list');
+    board.querySelector('input').value = board.querySelector('.drop-key').value = '';
+    board.dataset.pick = String(id);
+    dropAsk = '';
+    showPage('menu', 'price');
+    $('restMenuPane').scrollTop = 0;
+    const row = list.querySelector('[aria-pressed="true"]');
+    if (row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - (list.clientHeight - row.offsetHeight) / 2;
   }
   // The list lives outside the editor so price changes never reset its scroll or search.
   // Only a new search, filter or order goes back to the top.
