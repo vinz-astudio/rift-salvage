@@ -2293,7 +2293,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Row 0 iron, row 1 red enamel, row 2 plate, its two halves and a star.
   const shardAt = (x, y) => `background-position:${(x * 100 / 3).toFixed(2)}% ${y * 50}%`;
   const chips = (kind, n) => Array.from({ length: n }, (_, i) => `<i class="chip ${kind}" style="${shardAt(i % 4, kind === 'iron' ? 0 : 1)}" aria-hidden="true"></i>`).join('');
-  const lightHtml = '<i class="ring-rim" aria-hidden="true"></i><i class="ring-sweep" aria-hidden="true"></i>';
+  // The dots of the track are bulbs, every other one in one picture: they lie under the arc, over the track (see `face`).
+  const bulbs = k => `<svg class="bulbs ${k ? 'b' : 'a'}" viewBox="0 0 360 360" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-dasharray="0 50.96" stroke-dashoffset="${k ? -25.48 : 0}"><circle cx="180" cy="180" r="146" stroke-width="21" stroke-opacity=".28"/><circle cx="180" cy="180" r="146" stroke-width="12"/><circle class="hot" cx="180" cy="180" r="146" stroke-width="6"/></g></svg>`;
+  const lightHtml = '<i class="glow in" aria-hidden="true"></i>' + bulbs(0) + bulbs(1) + '<i class="ring-sweep" aria-hidden="true"></i>';
+  const arcFlash = '<svg class="arc-flash" viewBox="0 0 360 360" aria-hidden="true"><path fill="none"/></svg>';
   const ironHtml = `<div class="plate-fx" id="plateFx" aria-hidden="true">${['star', 'whole', 'left', 'right'].map((k, i) => `<i class="plate ${k}" style="${shardAt([3, 0, 1, 2][i], 2)}"></i>`).join('')}${chips('iron', 8)}</div>`;
   // Hidden until they move, so that waiting pieces cost nothing. busy: the phone falls behind (fireStep), then a common hit throws nothing.
   const seen = frames => frames.map(k => ({ visibility: 'visible', ...k })), busy = () => fire?.gap > 30;
@@ -2317,13 +2320,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const a = pct * 3.6 * Math.PI / 180, s = Math.sin(a), c = Math.cos(a);
     throwChips($('captureRing'), 'red', lost > 5 ? 5 : lost > 1.5 ? 3 : 2, { left: (50 + 29.2 * s).toFixed(2) + '%', top: (50 - 29.2 * c).toFixed(2) + '%', dx: s, dy: -c, far: 34 });
   }
-  // A hit sends a light along the track, the way the pointer came; the next arc lies on the other side.
+  // A hit lights the arc that was struck and all bulbs, and sends a light along the track, the way the pointer came; the next arc lies on the other side.
+  // A miss cuts the power for a moment.
   function sweepRing(deg, way, kind) {
+    const ring = $('captureRing'), flash = ring?.querySelector?.('.arc-flash'), lamps = ring?.querySelectorAll?.('.bulbs') || [], miss = kind === 'miss';
+    if (!flash?.animate || stillness()) return;
+    lamps.forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0 }] : seen([{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: .15 }]), miss ? 620 : 420));
+    ring.querySelectorAll('.glow').forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0, offset: .5 }, {}] : [{ opacity: 1, transform: 'scale(1.015)' }, { transform: `scale(${kind === 'crit' ? 1.05 : 1.03})`, opacity: 1, offset: .3 }, {}], miss ? 620 : kind === 'crit' ? 620 : 440));
+    if (miss) return;
+    flash.setAttribute('class', 'arc-flash ' + kind); flash.firstElementChild.setAttribute('d', $('capArc').getAttribute('d'));
+    flash.animate(seen([{ opacity: 1, transform: 'none' }, { opacity: .85, transform: 'scale(1.03)', offset: .3 }, { opacity: 0, transform: 'scale(1.1)' }]), { duration: kind === 'crit' ? 460 : 340, easing: 'ease-out' });
     const el = $('captureRing')?.querySelector?.('.ring-sweep');
     if (!el?.animate || stillness() || busy()) return;
     el.className = 'ring-sweep ' + kind;
-    const at = d => `rotate(${(deg + way * d).toFixed(1)}deg) scaleX(${way})`, far = kind === 'crit' ? 250 : 170;
-    el.animate(seen([{ opacity: kind === 'plain' ? .6 : .9, transform: at(0) }, { opacity: 0, transform: at(far) }]), { duration: kind === 'crit' ? 520 : 380, easing: 'cubic-bezier(.2,.6,.5,1)' });
+    const at = d => `rotate(${(deg + way * d).toFixed(1)}deg) scaleX(${way})`, far = kind === 'crit' ? 330 : 220;
+    el.animate(seen([{ opacity: 1, transform: at(0) }, { opacity: .9, transform: at(far * .6), offset: .5 }, { opacity: 0, transform: at(far) }]), { duration: kind === 'crit' ? 720 : 520, easing: 'cubic-bezier(.2,.6,.5,1)' });
   }
   // Iron on the foe. crack: one plate gives way; bare: the last one splits in two; mend: the halves close again.
   function plateFx(note) {
@@ -2410,7 +2421,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const step = heatOf(now), leap = hit && step > heatOf(was);
     if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
     tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : sharp ? _t('精准') : '', hit ? now : 0, parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
-    if (hit || parried) sweepRing(deg, way, crit || parried ? 'crit' : sharp ? 'sharp' : 'plain');
+    sweepRing(deg, way, crit || parried ? 'crit' : !hit ? 'miss' : sharp ? 'sharp' : 'plain');
     if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
     else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
     if (leap) heatUp(step, now);
@@ -2874,7 +2885,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="174" fill="#2f1f29" stroke="#4a2c22" stroke-width="6"/>
             <circle id="capTrack" cx="180" cy="180" r="146" fill="none" stroke="#4a313e" stroke-width="42"/>
             <circle cx="180" cy="180" r="146" fill="none" stroke="#93695a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 25.48"/>
-            <g id="capFake" fill="none"></g>
+            ${target.arena ? `</svg>${lightHtml}<svg class="ring-top" viewBox="0 0 360 360" aria-hidden="true">` : ''}<g id="capFake" fill="none"></g>
             <path id="capArcEdge" fill="none" stroke="#4a2c22" stroke-width="50" stroke-linecap="butt"/>
             <path id="capArc" fill="none" stroke="${t.color}" stroke-width="42" stroke-linecap="butt"/>
             <path id="capArcCandy" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="42" stroke-linecap="butt" stroke-dasharray="11 11"/>
@@ -2935,8 +2946,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           ${heatHtml()}
-          <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${lightHtml}${chips('red', 10)}${tipHtml}${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+          <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${arcFlash}${chips('red', 10)}${tipHtml}${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
