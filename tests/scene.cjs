@@ -77,7 +77,7 @@ if (require.main === module) (async () => {
   // Default save: the diner works end to end and nobody disappears.
   const g = boot(); stock(g.state);
   await g.open();
-  let early = 0, dots = 0, bites = 0, cooks = 0, bowls = 0, least = 99, back = 0, left = 0;
+  let early = 0, dots = 0, bites = 0, cooks = 0, bowls = 0, least = 99, back = 0, left = 0, lifts = 0;
   // Undo the projection. The strips just outside the floor may only be crossed in the middle of the door.
   const doorOnlyAt = (game, cols, rows) => calls => calls.filter(x => x[0] === 'people.png').forEach(x => {
     const o = game.S.px(0, 0), u = (x.at[0] - o.x) / 50, v = (x.at[1] - 4 - o.y) / 25, gx = (u + v) / 2, gy = (v - u) / 2;
@@ -97,9 +97,11 @@ if (require.main === module) (async () => {
     if (g.state.seats.every(s => !s || s.phase === 'entering' || s.phase === 'thinking')) early += calls.some(x => x[0] === 'act.png' && x[1] === 0);
     dots += g.state.seats.some(s => s?.phase === 'thinking');
     for (const s of g.state.seats) if (s && s.phase !== 'entering') assert(s.arrived, 'nobody chooses or orders before sitting');
+    for (const x of calls) if (x[0] === 'lift.webp') { lifts++; assert(x[3] === 120 || x[3] === 240, 'a figure that carries is drawn whole'); }
     const people = calls.filter(x => x[0] === 'people.png');
     least = Math.min(least, people.length); back += people.some(x => x[2] % 400 >= 200);
   });
+  assert(lifts > 100, 'dishes are carried with both hands up: ' + lifts);
   assert(bowls > 500, 'food is served'); assert(bites > bowls * .3 && bites < bowls * .98, 'eating alternates between bite and chew: ' + bites + '/' + bowls); assert(cooks > 300, 'the chef cooks: ' + cooks); assert.equal(early, 0, 'no cooking before an order'); assert(dots > 200, 'guests take time to choose: ' + dots); assert(least >= 20, 'walkers and chef stay visible: ' + least); assert(back > 500);
   const orders = g.said.filter(x => x.startsWith('来份'));
   assert(orders.length > 500 && orders.every(x => x === '来份「d」！'), 'guests call out the dish');

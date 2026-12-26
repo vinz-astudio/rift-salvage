@@ -127,7 +127,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: p => _t`之后 ${times(p)} 次失误不掉心，首领的反击和中毒也挡得住（触发当次不算）`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); } },
     fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +15%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
     armor_break: { name: _t('破甲重击'), ico: '💥', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +20%`, go: (b, p) => { b.hurt(60 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
-    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，之后 ${times(p)} 次失误不断连击并加宽下次判定（触发当次不算）`, go: (b, p) => { b.hurt(85 * p); b.lock = Math.max(b.lock, times(p)); } },
+    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，之后 ${times(p)} 次失误不断连击并加宽下次判定（由失误触发时无效）`, go: (b, p) => { b.hurt(85 * p); if (!b.still) b.lock = Math.max(b.lock, times(p)); } },
     oven: { name: _t('淋油烘烤'), ico: '♨️', el: 'oil', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，蓄力 +${Math.round(5 * p)}%`, go: (b, p) => { b.hurt(60 * p); b.fill(5 * p); } },
     kiln: { name: _t('窑变重压'), ico: '🧱', el: 'heat', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，敌人身上有冷、油或电时加倍`, go: (b, p) => b.hurt(85 * p * (b.mark && b.mark !== 'heat' ? 2 : 1)) },
     solar: { name: _t('聚光终结'), ico: '☀️', el: 'heat', text: (p, m) => _t`造成 ${dmg(105, p, m)} 伤害，敌人血量低于三成半时变 2.5 倍`, go: (b, p) => b.hurt(105 * p * (b.hp < b.max * .35 ? 2.5 : 1)) },
@@ -226,25 +226,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ATTACK = { base: 28, level: .7, press: 100 / 3, sharp: 50, side: 17, weave: 40 };
   const attackOf = (stats, level = 1) => Math.round((ATTACK.base + ATTACK.level * (Math.max(1, level) - 1) + (stats.dmg || 0) + (stats.petDmg || 0)) * 10) / 10;
 
-  const TIRED = { each: .2, most: 4 };   // at .15 hammering still beat an average player in some weeks (tools/event-kits.cjs)
+  // Not dying has a price that needs no extra rule: a miss does no damage, breaks the combo and fills nothing. What a blocked miss does give is this much charge,
+  // so that a player who lives on shields still gets to the rapid taps. Simulated (tools/event-kits.cjs): hammering earns 13 to 24 thousand, an average player 22 to 33.
+  const SAVED = 1.5;
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
   // picked: the skill slots, { on, ids: [{ id, rank }] }; { id, on, rank } is a slot with one skill.
   function battle(life, picked, gear = {}, equip, equipBag = [], level = 1) {
     const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 2.1 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
-    // Tiredness is the price of not dying (Vinz): each heart that a shield, a parry or a skill saves or gives back, and each combo a lock holds, adds one;
-    // each hit takes one away. Now and then it costs next to nothing, living on it all the time costs most of the damage.
-    const weak = () => (b.vuln > 0 ? 1.2 : 1) * (1 - TIRED.each * b.tired);
+    const weak = () => (b.vuln > 0 ? 1.2 : 1);
     const comboUp = () => Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1);
     const b = {
       max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: attackOf(stats, level) - ATTACK.base, amp: 1,
-      dealt: 0, vuln: 0, sureCrit: 0, parry: 0, still: false, tired: 0, owed: null, fever: 0, lock: 0, altLastRight: null,
+      dealt: 0, vuln: 0, sureCrit: 0, parry: 0, still: false, fever: 0, lock: 0, altLastRight: null,
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
       skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
       might: () => (ATTACK.base + b.bonus) / ATTACK.base,
-      hurt(n) { if (b.still) return; n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; if (b.owed !== null) b.owed += Math.min(n, b.maxLives - b.lives); b.lives = Math.min(b.maxLives, b.lives + n); },
-      fill(n) { b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
+      hurt(n) { if (b.still) return; n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
+      fill(n) { if (b.still) return; b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
       // Moves the other slots on, but the last step always takes a press.
       prep(n, self) { for (const k of b.skills) { const on = TRIGGERS[k.on]; if (!k.ids.some(o => o.id === self) && !on.charge && !on.start) k.count = Math.max(k.count, Math.min(on.need - 1, k.count + n)); } },
       serve() { if (b.still) return; const n = b.pot; b.pot = 0; b.stew = 0; if (n) b.hurt(n); },
@@ -267,7 +267,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       press(hit, sharp, right = false, zone = null) {
         b.dealt = 0; b.reacts = []; b.tasted = null; const fired = [];
         // A press that misses never does damage (Vinz): what goes off on it only protects, heals and prepares. Hammering keeps a player alive, aiming scores.
-        b.still = !hit; b.owed = 0;
+        b.still = !hit; const had = b.lives;
         b.amp = weak();                                                      // everything this press does strikes a weakened foe harder, skills too
         let all = false, saved = false, parried = false, chargeFired = false, chargeFull = false, comboMult = 1;
         const wasAlt = hit && b.altLastRight !== null && b.altLastRight !== right;
@@ -276,7 +276,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!hit) {
           b.lastCrit = false;
           b.misses++; b.broken = true; b.steam = 0;
-          if (b.lock) { b.lock--; b.owed++; b.wide = Math.max(b.wide, 1); }
+          if (b.lock) { b.lock--; b.wide = Math.max(b.wide, 1); }
           else { b.combo = 0; b.comboL = 0; b.comboR = 0; }
           if (b.parry) { b.parry--; saved = true; parried = true; }
           else if (b.guard) { b.guard--; saved = true; }
@@ -339,7 +339,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // Each once per press at most, so reactions cannot feed each other without end.
         if (b.reacts.length) for (const k of b.skills) if (TRIGGERS[k.on].react && b.hp > 0) fire(k, TRIGGERS[k.on]);
         if (chargeFull || chargeFired) b.charge = 0;
-        b.still = false; b.tired = Math.min(TIRED.most, Math.max(0, b.tired - (hit ? 1 : 0)) + b.owed + (saved ? 1 : 0)); b.owed = null;
+        b.still = false; if (!hit && b.lives >= had) b.fill(SAVED);
         return { fired, all, reacts: b.reacts, tasted: b.tasted, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
       },
       rushHit(forceCrit = false) {
@@ -1992,5 +1992,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, TIRED, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -58,8 +58,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
   const LEG = 25;
-  // Where the head of each figure starts in its cell of people.png, row by row: a carried dish stands there.
-  const HEADS = [12, 23, 32, 45, 31, 22, 69, 21, 15, 24, 33, 45, 33, 23, 71, 24, 28, 20, 24, 40, 31, 18, 30, 22, 30, 22, 25, 38, 32, 18, 31, 23];
+  // lift.webp: the figures of people.png in the same order with both hands up, feet on y = 236. HANDS: the palms of each, from the foot point (tools/build-art.py prints them).
+  const LIFT_CELL = 240, HANDS = [[0,-146],[-2,-150],[-2,-144],[-4,-147],[-4,-152],[-2,-152],[-2,-125],[-6,-154],[0,-179],[-2,-177],[-2,-174],[-6,-159],[-2,-174],[-2,-175],[-2,-138],[-6,-178],[-4,-146],[-2,-158],[-4,-157],[-8,-142],[-4,-150],[-4,-161],[-6,-151],[-2,-164],[4,-175],[-4,-176],[2,-177],[0,-159],[0,-173],[-3,-181],[0,-178],[0,-180]];
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
   const SIT_LOOKS = [7, 8, 9, 11, 13, 15];            // column order of sit-looks.webp: the looks a player can choose (D.BOSS_LOOKS)
   // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
@@ -165,7 +165,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const img = images[id] = new Image(); let tries = 0;
     img.onload = resolve; img.onerror = () => { console.warn('Missing artwork: ' + file); setTimeout(() => { img.src = './art/' + file; }, Math.min(15000, 1000 * 2 ** tries++)); }; img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -990,11 +990,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.restore();
         return;
       }
-      const cut = CELL - 4 - LEG;
+      // Whoever brings a dish holds it up with both hands, as big as on the table and never mirrored (Vinz). It sways a little behind the steps.
+      const lift = carry && !travelers && images.lift, big = lift ? LIFT_CELL : CELL, half = big / 2, at = sx / CELL + sy / CELL * 8;
+      const pic = lift || sheet, ox = lift ? at % 8 * LIFT_CELL : sx, oy = lift ? Math.floor(at / 8) * LIFT_CELL : sy, cut = big - 4 - LEG;
+      const dish = () => {
+        const [hx, hy] = lift ? HANDS[at] : [0, -176];
+        c.save(); c.translate(hx, hy - bob - 2); c.rotate(moving ? Math.sin(phase - .9) * .06 : 0); c.scale(a.flip ? -1 / SIZE : 1 / SIZE, 1 / SIZE);
+        food(a.plate, 0, 0); c.restore();
+      };
       for (const side of [0, 1]) {
         const s = side ? swing : -swing;
-        c.drawImage(sheet, sx + side * 100, sy + cut, 100, CELL - cut,
-          -100 + side * 100 + s * 7, -LEG - 4 - Math.max(0, s) * 11, 100, CELL - cut);
+        c.drawImage(pic, ox + side * half, oy + cut, half, big - cut,
+          -half + side * half + s * 7, -LEG - 4 - Math.max(0, s) * 11, half, big - cut);
       }
       if (service === 'clean') c.rotate(.07 + Math.cos(t * 7) * .03);   // bent over the table, in time with the cloth
       if (idle) {
@@ -1003,13 +1010,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.rotate(pose.lean);
         c.translate(0, LEG);
       }
-      c.drawImage(sheet, sx, sy, CELL, cut + 3, -100, -CELL + 0 - bob, CELL, cut + 3);
-      if (carry) {          // on the head, as big as on the table, never mirrored; it sways a little behind the steps (Vinz)
-        c.translate(0, (travelers ? 24 : HEADS[(sy * 8 + sx) / CELL]) - CELL - bob + 7);
-        c.rotate(Math.sin(phase - .9) * (moving ? .07 : 0));
-        c.scale(a.flip ? -1 / SIZE : 1 / SIZE, 1 / SIZE);
-        food(a.plate, 0, 0);
-      }
+      if (carry && a.back) dish();                              // held away from the viewer
+      c.drawImage(pic, ox, oy, big, cut + 3, -half, -big - bob, big, cut + 3);
+      if (carry && !a.back) dish();
       c.restore();
     }
 
