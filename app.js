@@ -1216,7 +1216,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   async function startCamera() {
     if (!cameraWanted() || camActive || camPending) return;
-    const v = $('camVideo'), retry = show => { $('btnRetryCam').style.display = show ? 'inline-flex' : 'none'; };
+    const v = $('camVideo'), retry = show => { $('btnRetryCam').style.display = show ? 'inline-flex' : 'none'; $('btnRetryCam').classList.toggle('hidden', !show); };
     if (!navigator.mediaDevices?.getUserMedia) return retry(true);
     const token = ++camEpoch;
     camPending = true;
@@ -2111,7 +2111,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // The pointer's painted faces and what a press throws up under them (art/tap.webp: 6 columns, 2 rows).
   const FACES = ['calm', 'glad', 'fierce', 'cut', 'hurt', 'weak'], STRIKES = ['crit', 'sharp', 'plain', 'miss', 'parry', 'crack'];
-  const tapCell = (x, y) => `${x * 20}% ${y * 100}%`;
+  const tapCell = (x, y) => `${x * 20}% ${y * 50}%`, TASTES = ['heat', 'cold', 'oil', 'shock'];
   let faceTimer = null, strikeTurn = 0;
   function setFaceExpr(expr) { const el = $('capPoint'); if (el) el.style.backgroundPosition = tapCell(Math.max(0, FACES.indexOf(expr)), 0); }
   // How the pointer answers a press, at once: [face, lasts ms, how far it is driven at the foe, frames of the face, size and frames of the strike].
@@ -2123,23 +2123,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     parry: ['fierce', 320, .9, ['scale(1.5,1.3)', 'scale(.95)'], .28, ['scale(.5)', 'scale(1.12)', 'scale(1.2)']],
     held: ['weak', 300, 1, ['translateX(-9%) scale(1.12,.88)', 'translateX(7%)', 'translateX(-4%)'], 0], miss: ['hurt', 380, 1, ['translateX(-16%) scale(1.1,.86)', 'translateX(14%) rotate(9deg)', 'translateX(-9%) rotate(-6deg)', 'translateX(5%)'], .19, ['scale(.6)', 'scale(1)', 'scale(1.1)']]
   };
-  function tapReact(deg, kind) {
+  // tastes: what this press put on the foe, one, or two when they react. Their wreath opens round the strike, so a crit or a cut stays as it is.
+  function tapReact(deg, kind, tastes = []) {
     const face = $('capPoint'); if (!face) return;
     const [expr, ms, push, moves, size, throwUp] = PUNCH[kind];
     setFaceExpr(expr); clearTimeout(faceTimer);
     // The look outlasts the few frames the pointer stands still, or nobody sees it.
     faceTimer = setTimeout(() => { if (activeTarget && $('capPoint')) setFaceExpr(defaultFaceExpr()); }, ms);
     if (stillness()) return;
-    face.getAnimations?.().forEach(x => x.cancel());
-    face.animate?.([...moves.map((transform, i) => ({ transform, offset: i / moves.length, easing: 'ease-out' })), { transform: 'none' }], ms * .85);
+    rerun(face, [...moves.map((transform, i) => ({ transform, offset: i / moves.length, easing: 'ease-out' })), { transform: 'none' }], ms * .85);
     // `scale` of a layer as large as the ring moves the tip towards the middle; the turning itself stays in `transform`.
     if (push < 1) for (const id of ['capNeedle', 'capFace']) $(id)?.animate?.([{ scale: push, easing: 'ease-out' }, { scale: 1 }], 130);
     const all = $('captureRing')?.querySelectorAll?.('.tap-fx');
+    const spot = { left: (50 + 40.56 * Math.sin(deg * Math.PI / 180)).toFixed(2) + '%', top: (50 - 40.56 * Math.cos(deg * Math.PI / 180)).toFixed(2) + '%' }, wreaths = $('captureRing')?.querySelectorAll?.('.tap-el');
+    if (wreaths?.length) tastes.slice(0, 2).forEach((taste, i) => {
+      const el = wreaths[i], turn = i ? 30 : 0, at = (s, r) => `translate(-50%,-50%) rotate(${turn + r}deg) scale(${s})`;
+      Object.assign(el.style, spot, { width: `calc(var(--ring)*${tastes.length > 1 ? .4 : .34})`, backgroundPosition: tapCell(TASTES.indexOf(taste), 2) });
+      rerun(el, seen([{ opacity: 1, transform: at(.45, -20), easing: 'cubic-bezier(.1,.8,.3,1)' }, { opacity: 1, transform: at(1, 0), offset: .35 }, { opacity: 1, transform: at(1.04, 4), offset: .65 }, { opacity: 0, transform: at(1.2, 10) }]), { duration: 460, delay: i * 90 });
+    });
     if (!size || !all?.length) return;
-    const el = all[strikeTurn++ % all.length], a = deg * Math.PI / 180, spin = kind === 'sharp' ? `rotate(${Math.round(deg + (strikeTurn % 2 ? 0 : 90))}deg) ` : '', at = t => `translate(-50%,-50%) ${spin}${t}`;
-    Object.assign(el.style, { left: (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top: (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', width: `calc(var(--ring)*${size})`, backgroundPosition: tapCell(STRIKES.indexOf(kind), 1), zIndex: kind === 'sharp' ? 1 : 0 });
-    el.getAnimations?.().forEach(x => x.cancel());
-    el.animate?.(seen([{ opacity: 1, transform: at(throwUp[0]), easing: 'cubic-bezier(.1,.8,.3,1)' }, { opacity: 1, transform: at(throwUp[1]), offset: .4 }, { opacity: 0, transform: at(throwUp[2]) }]), kind === 'crit' ? 300 : 220);
+    const el = all[strikeTurn++ % all.length], spin = kind === 'sharp' ? `rotate(${Math.round(deg + (strikeTurn % 2 ? 0 : 90))}deg) ` : '', at = t => `translate(-50%,-50%) ${spin}${t}`;
+    Object.assign(el.style, spot, { width: `calc(var(--ring)*${size})`, backgroundPosition: tapCell(STRIKES.indexOf(kind), 1), zIndex: kind === 'sharp' ? 1 : 0 });
+    rerun(el, seen([{ opacity: 1, transform: at(throwUp[0]), easing: 'cubic-bezier(.1,.8,.3,1)' }, { opacity: 1, transform: at(throwUp[1]), offset: .4 }, { opacity: 0, transform: at(throwUp[2]) }]), kind === 'crit' ? 300 : 220);
   }
   function defaultFaceExpr() {
     const b = activeTarget?.battle;
@@ -2175,6 +2180,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const HEAT = [5, 12, 25, 40], heatOf = n => HEAT.filter(x => n >= x).length;
   const HEAT_NAMES = [_t('热身完毕'), _t('火力全开'), _t('锅都沸了'), _t('末日狂宴')];
   const stillness = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Settings > effects off: no fire, food, light, chips or strikes. What tells the player something stays: the pointer's answer, words, numbers.
+  // Starts the animation of an element that is used again. It keeps hold of the last one: getAnimations() would lay out the page in the middle of a press.
+  const rerun = (el, frames, how) => { el?.run?.cancel?.(); if (el) el.run = el.animate?.(frames, how); };
+  const plain = () => stillness() || window.BistroAudio?.fx?.() === false;
   // Stove fire behind the ring. The flames are painted (art/heat.webp); the canvas only bends them: a wave runs from the root to the tip, two flames
   // deep, and small ones come loose. It grows with the heat and a press fans the pressed side. A crit or a new step tosses food up as well.
   // It dresses the fight: pointer, arc and foe stay the brightest things. 30 pictures a second, and none while no flame burns.
@@ -2202,7 +2211,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const f of fire.flames) if (side === null || f.right === side) { f.flare = Math.min(1, f.flare + force); f.push -= force * 9; f.next = 0; }
     burn();
   }
-  function burn() { if (fire?.el !== $('heatFire')) lightFire(); if (fire && !fire.on) { const me = fire; me.on = true; me.last = me.seen = 0; requestAnimationFrame(now => fireStep(me, now)); } }
+  function burn() { if (window.BistroAudio?.fx?.() === false) return; if (fire?.el !== $('heatFire')) lightFire(); if (fire && !fire.on) { const me = fire; me.on = true; me.last = me.seen = 0; requestAnimationFrame(now => fireStep(me, now)); } }
   // Each strip leans from where the one above ends to where the one below starts, so the outline stays one line.
   function flamePic(f, pic, col, h, t, wide, strips) {
     const { g, px } = fire, { cell, foot } = FIRE, S = f.size * h, k = S / cell * (1 + .06 * Math.sin(t * 5.3 + f.ph)), row = f.kind === 'tall' ? cell : 0, dy = foot / strips, way = f.right ? -1 : 1;
@@ -2219,7 +2228,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Bound to its own fight: a picture still due from the last fight must not drive the fire of the next one as well.
   function fireStep(f0, now) {
-    if (f0 !== fire || !f0.el.isConnected) { f0.on = false; return; }
+    if (f0 !== fire || !f0.el.isConnected || window.BistroAudio?.fx?.() === false) { f0.on = false; return; }
     const calm = stillness(), dt = f0.last ? Math.min(.13, (now - f0.last) / 1000) : .033;
     // The pointer comes first: when the screen falls behind for a while, the fire gives way (15 pictures a second, then 8).
     if (f0.seen) { f0.pace += (Math.min(100, now - f0.seen) - f0.pace) * .03; if (f0.pace > 21 && f0.gap < 125) { f0.gap = f0.gap < 60 ? 62 : 125; f0.pace = 12; $('heatFx').classList.add('slow'); } }
@@ -2264,13 +2273,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (Math.ceil(next) !== Math.ceil(heat)) setHeat(next); else t.heat = next;
   }
   function flashSides(right, strong) {
-    if (stillness()) return;
+    if (plain()) return;
     fanFire(right, strong ? .85 : .5); if (strong) { fanFire(!right, .35); toss(right, 2); }
   }
   // Food flies up from behind the ring on one side, turns over and drops back.
   function toss(right, n) {
     const box = $('heatFx')?.querySelector?.(right ? '.hf.r' : '.hf.l'), out = right ? 1 : -1;
-    if (!box || stillness()) return;
+    if (!box || plain()) return;
     const food = [...box.querySelectorAll('.hf-food')], from = activeTarget.tossed = (activeTarget.tossed || 0) + 1;
     for (let i = 0; i < n; i++) {
       const x = out * (4 + i * 17 + Math.random() * 8), y = -(74 + (i * 31) % 44 + Math.random() * 16), turn = out * (120 + Math.random() * 120);
@@ -2297,8 +2306,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     el.className = 'tip-pop ' + kind; el.textContent = word;
     Object.assign(el.style, { left, top });
     const big = kind === 'crit' ? 1.45 : 1.25, up = ['crit', 'parry', 'crack'].includes(kind) ? .045 : 0, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - var(--ring)*${y + up})) scale(${s})`;   // up: room for the face, which grows
-    el.getAnimations?.().forEach(x => x.cancel()); 
-    if (word) el.animate?.([{ opacity: 1, transform: at(0, .4), easing: 'cubic-bezier(.2,.9,.4,1)' }, { opacity: 1, transform: at(.045, big), offset: .2 }, { opacity: 1, transform: at(.04, 1), offset: .36, easing: 'ease-in' }, { opacity: 0, transform: at(.2, .85) }], kind === 'crit' ? 620 : 500);
+    if (!word) el.run?.cancel?.();
+    else rerun(el, [{ opacity: 1, transform: at(0, .4), easing: 'cubic-bezier(.2,.9,.4,1)' }, { opacity: 1, transform: at(.045, big), offset: .2 }, { opacity: 1, transform: at(.04, 1), offset: .36, easing: 'ease-in' }, { opacity: 0, transform: at(.2, .85) }], kind === 'crit' ? 620 : 500);
   }
   // Pieces that break off (art/shards.webp). Each place has its own few elements, made with the fight and used in turn, so nothing piles up in a long one.
   // Row 0 iron, row 1 red enamel, row 2 plate, its two halves and a star.
@@ -2313,7 +2322,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Throws n pieces from one spot: out along (dx, dy), then down.
   function throwChips(box, kind, n, { left, top, dx = 0, dy = -1, far = 40 }) {
     const all = box?.querySelectorAll?.(':scope > .chip.' + kind);
-    if (!all?.length || stillness()) return;
+    if (!all?.length || plain()) return;
     for (let i = 0; i < n; i++) {
       const at = box.chipTurn = ((box.chipTurn || 0) + 1) % all.length, el = all[at], go = far * (.7 + Math.random() * .6), turn = (Math.random() < .5 ? -1 : 1) * (140 + Math.random() * 200);
       const x = dx * go + (n > 3 ? ((i + .5) / n * 2 - 1) * far * 1.5 : (Math.random() - .5) * far * .9), y = dy * go + (Math.random() - .5) * far * .4, size = .75 + Math.random() * .5;
@@ -2334,7 +2343,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const lit = () => !!activeTarget?.rush;
   function pulseRing(strong) {
     const ring = $('captureRing');
-    if (stillness() || busy() || !ring?.querySelectorAll) return;
+    if (plain() || busy() || !ring?.querySelectorAll) return;
     ring.querySelectorAll('.bulbs').forEach(x => x.animate?.([{ opacity: .85 }, { opacity: .5 }], 240));
     ring.querySelectorAll('.glow').forEach(x => x.animate?.([{ opacity: strong ? .7 : .5 }, {}], strong ? 300 : 200));
   }
@@ -2365,6 +2374,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!target.arena || !D.RING.end) return go();
     const b = target.battle, endless = !!target.boss?.endless, good = won || endless, calm = stillness(), box = $('endShow'), length = D.RING.end;
     target.ending = { left: length, go }; target.rush = null;
+    if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
     $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
     if (box) {
@@ -2432,44 +2442,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const foe = $('arenaFoe');
     if (miss) {
       if (foe?.classList) {
-        foe.classList.remove('foe-lunge');
-        void foe.offsetWidth;
-        foe.classList.add('foe-lunge');
-        setTimeout(() => foe.classList?.remove?.('foe-lunge'), 260);
+        foe.animate?.([{ transform: 'none' }, { transform: 'translateY(14px) scale(1.18)', offset: .35 }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
       }
       return;                                        // the word itself stands above the pointer (pressFx)
     }
-    if (vfx?.appendChild) {
-      while ((vfx.querySelectorAll?.('.vfx-impact')?.length || 0) >= 5) vfx.querySelector?.('.vfx-impact')?.remove?.();
-      while ((vfx.querySelectorAll?.('.dmg-pop')?.length || 0) >= 5) vfx.querySelector?.('.dmg-pop')?.remove?.();
-      const imp = document.createElement('div');
-      const dirClass = crit ? 'slash-x' : (right ? 'slash-r' : 'slash-l');
-      imp.className = 'vfx-impact ' + dirClass + (crit ? ' is-crit' : '') + (parry ? ' is-parry' : '');
-      const sparks = Array.from({ length: crit ? 8 : 6 }, (_, i) => {
-        const deg = i * (crit ? 45 : 60) + (right ? 14 : -14);
-        const rad = deg * Math.PI / 180;
-        const dist = crit ? 92 : 66;
-        return `<i class="vfx-streak" style="--dx:${Math.round(Math.cos(rad) * dist)}px;--dy:${Math.round(Math.sin(rad) * dist)}px;--ang:${deg}deg"></i>`;
-      }).join('');
-      const slashSvg = `<svg class="vfx-slash-arc" viewBox="0 0 160 160" aria-hidden="true"><path d="M22 126 Q78 30 140 24 Q92 64 34 136 Z"/></svg>${crit ? '<svg class="vfx-slash-arc arc2" viewBox="0 0 160 160" aria-hidden="true"><path d="M22 126 Q78 30 140 24 Q92 64 34 136 Z"/></svg>' : ''}`;
-      imp.innerHTML = `${slashSvg}<div class="vfx-impact-ring"></div>${sparks}`;
-      vfx.appendChild(imp);
-      setTimeout(() => imp.remove?.(), 420);
-
-      if (dmg > 0) {
-        const pop = document.createElement('div');
-        pop.className = 'dmg-pop' + (crit ? ' crit' : '') + (parry ? ' parry' : '');
-        pop.style.setProperty?.('--px', ((right ? 12 : -12) + Math.round((Math.random() - 0.5) * 26)) + 'px');
-        pop.textContent = (crit ? '💥 −' : parry ? '⚔️ −' : note ? note + '−' : '−') + dmg;
-        vfx.appendChild(pop);
-        setTimeout(() => pop.remove?.(), 640);
-      }
+    if (!vfx?.appendChild) return;
+    // Rapid taps come ten a second: the same three strikes and four numbers are used in turn, nothing is made or thrown away.
+    if (!vfx.hits) {
+      const arc = more => `<svg class="vfx-slash-arc ${more}" viewBox="0 0 160 160"><path d="M22 126 Q78 30 140 24 Q92 64 34 136 Z"/></svg>`, rays = '<svg class="vfx-rays" viewBox="0 0 160 160"><circle cx="80" cy="80" r="40"/><path d="M80 24V6M128 52l16-9M128 108l16 9M80 136v18M32 108l-16 9M32 52l-16-9"/></svg>';
+      const make = (n, cls, html) => Array.from({ length: n }, () => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; el.setAttribute?.('aria-hidden', 'true'); vfx.appendChild(el); return el; });
+      vfx.hits = make(3, 'vfx-impact', arc('') + arc('arc2') + rays); vfx.pops = make(4, 'dmg-pop', ''); vfx.turn = 0;
+    }
+    const turn = vfx.turn++, play = (el, frames, ms) => rerun(el, seen(frames), { duration: ms, easing: 'cubic-bezier(.16,1,.3,1)' });
+    if (!plain()) {
+      const imp = vfx.hits[turn % 3], [one, two, rays] = imp.children || [], ms = crit ? 360 : 300;
+      imp.className = 'vfx-impact' + (right ? ' slash-r' : '') + (crit ? ' is-crit' : '') + (parry ? ' is-parry' : '');
+      const swing = side => [{ opacity: 1, transform: `scaleX(${side}) scale(.35) rotate(-18deg)` }, { opacity: 1, transform: `scaleX(${side}) scale(1.06) rotate(4deg)`, offset: .45 }, { opacity: 0, transform: `scaleX(${side}) scale(1.2) rotate(12deg)` }];
+      play(one, swing(right && !crit ? -1 : 1), ms); if (crit) play(two, swing(-1), ms);
+      play(rays, [{ opacity: 1, transform: `rotate(${right ? 14 : -14}deg) scale(.4)` }, { opacity: 0, transform: `rotate(${right ? 14 : -14}deg) scale(${crit ? 1.5 : 1.15})` }], ms);
+    }
+    if (dmg > 0) {
+      const pop = vfx.pops[turn % 4], x = `calc(-50% + ${(right ? 12 : -12) + Math.round((Math.random() - .5) * 26)}px)`;
+      pop.className = 'dmg-pop' + (crit ? ' crit' : '') + (parry ? ' parry' : ''); pop.textContent = (crit ? '💥 −' : parry ? '⚔️ −' : note ? note + '−' : '−') + dmg;
+      play(pop, [{ opacity: 0, transform: `translate(${x},10px) scale(.65)` }, { opacity: 1, transform: `translate(${x},-14px) scale(1.12)`, offset: .22 }, { opacity: 0, transform: `translate(${x},-46px) scale(.92)` }], 620);
     }
     if (foe?.classList && crit) {
-      foe.classList.remove('foe-crit');
-      void foe.offsetWidth;
-      foe.classList.add('foe-crit');
-      setTimeout(() => foe.classList?.remove?.('foe-crit'), 220);
+      foe.animate?.([{ opacity: .45 }, { opacity: 1 }], 220);     // no class that restarts: that lays out the whole page in the middle of a press; the squash is in recoil
     }
   }
   function triggerArenaVfx(kind = 'atk') {
@@ -2516,6 +2514,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('enemyHpRing').style?.setProperty?.('--hp', next < 0 ? '100' : ((b.total - low) / (boss.goals[next].need - low) * 100).toFixed(2));
     if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`🏅 达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
   }
+  const changeText = (el, text) => { if (el && el.textContent !== String(text)) el.textContent = text; };
+  const changeHtml = (el, html) => { if (el.madeOf !== html || html.includes('fired')) { el.madeOf = html; el.innerHTML = html; } };      // rapid taps repaint ten times a second; what stays the same is left alone, but a skill that fires again lights up again
   function paintArena() {
     const { battle: b, boss, rush } = activeTarget;
     const { ELEMENTS } = window.RIFT_ADVENTURE;
@@ -2532,11 +2532,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       hpRing.style?.setProperty?.('--hp', hpPct.toFixed(2));
       drainFoe(hpPct);
     }
-    $('enemyPhase').textContent = rush ? _t('破防连打') : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战');
+    changeText($('enemyPhase'), rush ? _t('破防连打') : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
-      buffsEl.innerHTML = drill + (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
+      changeHtml(buffsEl, drill + (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
         + (boss?.tags || []).map(t => `<span class="foe-icon-pill is-grade" style="--gc:${t.color}">${t.name}</span>`).join('') + (boss?.endless && Number.isFinite(b.saves) ? pill('🛟', _t('可救'), b.saves || '0') : '')
         + (boss?.also ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.also.color}">+ ${boss.also.name}</span>` : '')
         + (!hasGame(boss, 'armor') ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
@@ -2544,14 +2544,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         + [['parry', '⚔️', _t('弹反').replace(/^(\p{Script=Han}).*/u, '$1')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
           .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em>${b[k] > 1 ? ' ' + b[k] : ''}</span>`).join('')
         + [['boost', '✨', _t('倍')], ['last', '💗', _t('保')]]
-          .filter(([k]) => b[k]).map(([, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em></span>`).join('');
+          .filter(([k]) => b[k]).map(([, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em></span>`).join(''));
     }
     const debuffsEl = $('foeDebuffs');
     if (debuffsEl) {
-      debuffsEl.innerHTML = (rush ? `<span class="foe-icon-pill is-debuff">💫 ${_t('破防')}</span>` : '')
+      changeHtml(debuffsEl, (rush ? `<span class="foe-icon-pill is-debuff">💫 ${_t('破防')}</span>` : '')
         + (b.mark ? `<span class="foe-icon-pill taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
         + [['burn', '🔥', _t('烫')], ['open', '🎯', _t('破绽')], ['slow', '❄️', _t('缓')], ['vuln', '💔', _t('破甲')], ['zap', '⚡', _t('过载')], ['steam', '💨', _t('蒸')], ['stew', '🍲', _t('慢煮')]]
-          .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-debuff">${ico} <em>${name}</em> ${b[k]}</span>`).join('');
+          .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-debuff">${ico} <em>${name}</em> ${b[k]}</span>`).join(''));
     }
     const zone = activeTarget.arcZone || (rightBonus() ? 'right' : 'left');
     // One mark on each side, the wrong side faint: the number stays in the middle. Drawn, as an iPhone shows ◀ and ▶ as emoji.
@@ -2605,8 +2605,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el.style.setProperty('--guards', b.guard);
       el.style.setProperty('--cells', b.maxLives);
       el.classList.toggle('bare', !b.guard);
-      el.querySelector('.v-guard-num').textContent = guardNum;
-      el.querySelector('.v-life-num').textContent = lifeNum;
+      changeText(el.querySelector('.v-guard-num'), guardNum);
+      changeText(el.querySelector('.v-life-num'), lifeNum);
       if (b.lives < was.lives || b.guard < was.guard) el.animate?.([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], 260);
       if (b.lives < was.lives) { const cell = el.querySelector('.v-life'); throwChips(el, 'red', 2, { left: '50%', top: cell.offsetTop + cell.offsetHeight * (1 - share) + 'px', far: 26 }); }
     });
@@ -2623,9 +2623,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!el?.animate || was === undefined || pct === was) return;
     if (pct > was) { t.drain?.cancel(); return; }
     chipFoe(pct, was - pct);
-    const seen = t.drain?.playState === 'running' ? parseFloat(getComputedStyle(el).strokeDasharray) || was : was;
+    // Where the yellow end stands now, worked out: asking the page would make it lay itself out in the middle of a press.
+    const d = t.drain, gone = d?.playState === 'running' ? (d.currentTime || 0) / 1000 : 1, seen = gone < 1 ? gone < .35 ? t.drainFrom : t.drainFrom + (t.drainTo - t.drainFrom) * ((gone - .35) / .65) ** 1.7 : was;
     const from = Math.min(100, Math.max(seen, was, pct + 1.6));                 // a small hit on a big foe still shows
-    t.drain?.cancel();
+    t.drain?.cancel(); t.drainFrom = from; t.drainTo = pct;
     t.drain = el.animate([{ strokeDasharray: from + ' 200' }, { strokeDasharray: from + ' 200', offset: .35, easing: 'ease-in' }, { strokeDasharray: pct + ' 200' }], 1000);
   }
   function paintScore() {
@@ -2637,13 +2638,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const { SKILLS, TRIGGERS, ELEMENTS } = window.RIFT_ADVENTURE;
       const skillIco = id => D.kitPic(id) || SKILLS[id]?.ico || '⚡';
       const icons = ids => ids.slice(0, 3).map(o => skillIco(o.id)).join('') + (ids.length > 3 ? '+' + (ids.length - 3) : '');
-      $('capSkills').innerHTML = b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
+      changeHtml($('capSkills'), b.skills.map(k => `<span class="skill-chip ${k.ids.some(o => b.fired?.includes(o.id)) ? 'fired' : ''}"><b>${k.ids.length > 1 ? icons(k.ids) : skillIco(k.ids[0].id) + ' ' + SKILLS[k.ids[0].id].name}</b><small>${TRIGGERS[k.on].tag} ${TRIGGERS[k.on].charge ? Math.round(b.charge || 0) + '%' : Array.from({ length: TRIGGERS[k.on].need }, (_, i) => `<i class="${i < k.count ? 'on' : ''}"></i>`).join('')}</small></span>`).join('')
         + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
         + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
-        + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join('');
+        + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join(''));
     } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits);
     const guard = b?.guard || 0;
-    $('capLives').innerHTML = [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : '');
+    changeHtml($('capLives'), [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : ''));
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
   }
   // Every ring starts with a countdown, every burst of rapid taps with a short opening. Presses count for nothing until then.
@@ -2856,7 +2857,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el.classList.toggle('favored', on);
       el.classList.toggle('purple-zone', isPurple && on);
       const tip = el.querySelector('small');
-      if (tip) tip.textContent = isPurple && on ? _t('万能 +5') : on ? hasGame(activeTarget?.boss, 'colour') ? _t('同色 +5') : _t('方位 +5') : side ? 'R' : 'L';
+      changeText(tip, isPurple && on ? _t('万能 +5') : on ? hasGame(activeTarget?.boss, 'colour') ? _t('同色 +5') : _t('方位 +5') : side ? 'R' : 'L');
     }
     if (activeTarget?.arena) {
       const col = zoneColor(zone);
@@ -2896,7 +2897,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#241720" stroke="#c88d4e" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#ffcf70" stroke-opacity=".35" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>`;
-    const hands = `<i class="tap-fx" aria-hidden="true"></i><i class="tap-fx" aria-hidden="true"></i>
+    const hands = `<i class="tap-el" aria-hidden="true"></i><i class="tap-el" aria-hidden="true"></i><i class="tap-fx" aria-hidden="true"></i><i class="tap-fx" aria-hidden="true"></i>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
           <div class="cap-hand" id="capFace" aria-hidden="true"><i class="tap-face" id="capPoint"></i></div>`;
 
@@ -2995,6 +2996,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (target.arena && typeof Image !== 'undefined') endPics ||= ['end-back', 'end-' + endLang()].map(name => Object.assign(new Image(), { src: `./art/${name}.webp` }));
     function loop(now) {
       if (mode !== 'capture' || activeTarget !== target) return;
+      if (target.arena) { const g = target.gauge ||= { at: 0, n: 0, ms: 0, late: 0 }, gap = now - g.at; g.at = now; if (gap > 0 && gap < 500) { g.n++; g.ms += gap; if (gap > 25) g.late++; } }
       if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open') || target.paused) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
       if (target.ending) {
         target.ending.left -= Math.max(0, Math.min(250, now - last)); last = now;
@@ -3150,7 +3152,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const heavy = isCrit || names.length > 0;
     capHoldUntil = performance.now() + (heavy ? 72 : 48);
     const kind = r.parried ? 'parry' : !hit ? r.saved ? 'held' : 'miss' : r.crit ? 'crit' : r.note === 'crack' ? 'crack' : sharp ? 'sharp' : 'plain';
-    tapReact(deg, kind);
+    tapReact(deg, kind, r.reacts?.length ? r.reacts.at(-1).split('+') : r.tasted ? [r.tasted] : []);
     if (hit) {
       capTravel = 0; capHits++;
       // Each boss has its own rhythm of turns and distances.
@@ -3440,8 +3442,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('merchantTitle')) $('merchantTitle').innerHTML = `${D.bookPic('t_' + type.id)} <span>${type.name} Lv.${lv}</span>`;
     if ($('merchantDesc')) $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`;
     $('merchantGoldBar').textContent = _t`金币：${D.money(state.gold)}`;
-    if ($('btnBuyAll')) $('btnBuyAll').style.display = activeMerchantTab === 'buy' ? 'inline-flex' : 'none';
-    if ($('btnSellAll')) $('btnSellAll').style.display = activeMerchantTab === 'sell' ? 'inline-flex' : 'none';
+    for (const [id, tab] of [['btnBuyAll', 'buy'], ['btnSellAll', 'sell']]) if ($(id)) { $(id).style.display = activeMerchantTab === tab ? 'inline-flex' : 'none'; $(id).classList.toggle('hidden', activeMerchantTab !== tab); }
 
     const body = $('merchantBody');
     pageTop(body, activeMerchantTab);
@@ -6295,7 +6296,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                 </div>
                 ${missing.length ? _t`<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join(_t('；'))}</div>` : ''}
                 <details class="dish-stock" data-stock-id="${d.id}" ${expanded.has(String(d.id)) ? 'open' : ''}><summary>${hasMat ? _t('食材') : _t('缺料 · 食材')}</summary>
-                <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div></details>
+                <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8" data-lack="1'}">${mats}</div></details>
                 ${limit < dishMax ? _t`<div style="font-size:12px;color:var(--amber);margin-top:3px;"><i class="coin rep"></i>名声不足，现在最高卖 ${limit}。名声提升后最高可卖 ${dishMax}</div>` : ''}
                 <div class="price-strip">
                   <button class="pill-btn ${m.active ? 'ok' : ''}" data-toggle-dish="${d.id}">${m.active ? (missing.length ? _t('补齐后开卖') : _t('✓ 贩卖中')) : _t('暂停贩卖')}</button>
@@ -8462,7 +8463,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!w.pages) return w.draw();
     const now = pageOf[openWindow];
     document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === openWindow + ':' + now));
-    for (const [page, pane, draw] of w.pages) { $(pane).style.display = page === now ? '' : 'none'; if (page === now) draw($(pane)); }
+    for (const [page, pane, draw] of w.pages) { $(pane).style.display = page === now ? '' : 'none'; $(pane).classList.toggle('off', page !== now); if (page === now) draw($(pane)); }
     if (now !== 'lab') pageTop($(w.box), now);       // the lab has steps of its own
   }
   // Going to a page starts it afresh: no result card, picking list, search or question left from last time. The dish in the
@@ -8487,7 +8488,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       updateLensHud();
     }
     $('drawerTitle').textContent = WINDOWS[win].title;
-    for (const [id, { box }] of Object.entries(WINDOWS)) $(box).style.display = id === win ? 'block' : 'none';
+    for (const [id, { box }] of Object.entries(WINDOWS)) { $(box).style.display = id === win ? 'block' : 'none'; $(box).classList.toggle('on', id === win); }
     drawWindow();
     pageTop($(box));
     for (const list of $(box).querySelectorAll('*')) if (list.scrollTop) list.scrollTop = 0;   // the lists inside, such as the dishes
@@ -9126,8 +9127,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const news = _t`🧾 日薪改为随厨艺和等级增加，现在全店每小时 ${state.staff.reduce((sum, e) => sum + e.wage, 0)} 金币。可在「人员管理」查看`;
     pushEvent(news); toast(news);
   }
+  // Every sheet the diner and its pages are drawn from. The cover stays until they are here, so that nobody sees them come in piece by piece.
+  // A slow line is not held up for more than FIRST_WAIT: then the game opens and the rest follows.
+  const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
+    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'dishes.webp', 'bosses.webp', 'bosses-event.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
+  const FIRST_WAIT = 25000, arriving = { done: 0, all: FIRST_ART.length, waiting: false, enter: null, pics: [] };
+  function paintArriving() {
+    const box = $('coverLoad'), ready = arriving.done >= arriving.all; if (!box) return;
+    box.hidden = ready && !arriving.waiting;
+    box.style?.setProperty?.('--part', (arriving.done / arriving.all).toFixed(3));
+    const line = box.querySelector?.('span'); if (line) line.textContent = (arriving.waiting ? _t('马上开门') : _t('正在准备画面')) + ' ' + Math.round(arriving.done * 100 / arriving.all) + '%';
+  }
+  if (typeof Image !== 'undefined' && window.RIFT_SCENE?.ready) {
+    const arrived = () => { arriving.done++; paintArriving(); if (arriving.done === arriving.all) arriving.enter?.(); };
+    arriving.pics = FIRST_ART.map(name => { const img = new Image(); img.onload = arrived; img.onerror = arrived; img.src = './art/' + name; return img; });
+    paintArriving();
+  } else arriving.done = arriving.all;
   $('btnEnterGame').onclick = () => {
     if (pendingCloudConflict) { openAccountModal('account'); return; }        // choose first, or play on the wrong one
+    if (arriving.done < arriving.all) {
+      if (arriving.waiting) return;
+      window.BistroAudio.enter();                                             // sound needs the tap itself
+      arriving.waiting = true; $('btnEnterGame').disabled = true; paintArriving();
+      const go = () => { clearTimeout(late); arriving.enter = null; arriving.waiting = false; arriving.done = arriving.all; $('btnEnterGame').disabled = false; paintArriving(); $('btnEnterGame').onclick(); }, late = setTimeout(go, FIRST_WAIT);
+      arriving.enter = go;
+      return;
+    }
     if (Date.now() - lastTry > 5000) syncNow().catch(() => null);
     window.BistroAudio.enter();
     $('coverScreen').classList.add('hidden');

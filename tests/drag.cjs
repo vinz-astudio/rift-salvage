@@ -76,4 +76,6 @@ const root = rules.find(r => r.sel.includes('html') && r.sel.includes('body') &&
 assert(root.decl.get('overflow') === 'hidden' && root.decl.get('overscroll-behavior') === 'none' && root.decl.get('position') === 'fixed', 'html and body stay fixed, clipped, with no bounce');
 // New rules count in --vw and --dvh, not in raw vw units (a turned phone swaps them): the block above uses none.
 assert(!/\d(vw|vh|dvh|dvw)\b/.test(fs.readFileSync('styles.css', 'utf8').split('No page is dragged sideways')[1] || ''), 'raw vw/vh units in the drag block');
+// The pointer writes its style on every frame. A :has() that reads a style attribute makes the whole page be matched again each time (two thirds of a frame's work, v13.79).
+assert(!/:has\([^{]*\[style/.test(fs.readFileSync('styles.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')), ':has() must not read [style]');
 console.log(`Drag passed: ${up.length} boxes that scroll up and down clip x, ${seen.size} sideways scrollers are on the list`);

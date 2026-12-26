@@ -532,7 +532,7 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .seat-bar > i { display: block; height: 100%; border-radius: 999px; transition: width 0.3s linear; }
 
 /* Cooking Lab: the page is as high as the window, so its keys never move. */
-#tabMenu[style*="display: block"]:has(> #labRoot:not([style*="none"])) { display: flex !important; flex-direction: column; }
+#tabMenu.on:has(> #labRoot:not(.off)) { display: flex !important; flex-direction: column; }
 .lab-panel { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; }
 .lab-box {
   padding: 11px; border-radius: 14px; background: rgba(255,255,255,0.045); border: 1px solid var(--line);
@@ -874,7 +874,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 auto !i
 :where(.key-wrap) > :where(button, .cand) { width: 100%; }
 .key-wrap:has(> .subtab-btn) { flex: 1; }
 .key-wrap:has(> .heat-btn), .key-wrap:has(> .cover-enter-btn) { width: 100%; }
-.key-wrap:has(> [style*="display: none"]), .key-wrap:has(> [style*="display:none"]),
+/* Never a [style…] inside :has(): the pointer writes its style 60 times a second, and each time the whole page would be matched again (tests/drag.cjs). */
 .key-wrap:has(> [hidden]), .key-wrap:has(> .hidden) { display: none; }
 .key-wrap:active > :is(button:enabled, .cand) { filter: brightness(1.18); }
 .key-touch {
@@ -920,6 +920,8 @@ button:enabled:active, .cand:active { filter: brightness(1.18); }
 .app,.main-stage,.rest-view { background:#17161e; }
 .cover-screen { background:#18141a url('./art/cover.jpg') center center/cover no-repeat; }
 #coverCanvas { object-position:50% 46%; }
+.cover-load { position:relative; z-index:1; width:min(260px,72%); height:30px; margin:0 auto -42px; border-radius:99px; background:#1b1119; border:2px solid #c88d4e; overflow:hidden; box-sizing:border-box; display:grid; place-items:center; } .cover-load[hidden] { display:none; }
+.cover-load i { position:absolute; inset:0; background:#e79a3a; transform-origin:0 50%; transform:scaleX(var(--part,0)); transition:transform .25s; } .cover-load span { position:relative; font-size:13px; font-weight:800; color:#fff6dc; text-shadow:0 1px 2px #000,0 0 3px #000; }
 .cover-overlay { gap:12px; padding:34px 12px calc(var(--safe-bot) + 22px);
   background:linear-gradient(transparent,#120e17bb 45%,#120e17f5); }
 .cover-title { color:#ffedba; font-size:clamp(34px,10.7 * var(--vw),55px); font-weight:1000;
@@ -1749,9 +1751,9 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 @media (prefers-reduced-motion:no-preference) { #missions .raid[data-level="3"] { animation:hell-rim 2.4s linear infinite; } .raid-deck[data-level="3"] { animation:hell-glow 1.4s ease-in-out infinite alternate; } }
 .route-card.raid span:not(.game-sprite) { max-width:57%; text-shadow:0 1px 2px #1d0d14,0 0 5px #1d0d14; }   /* the words end where the boss begins */
 /* Big and cut by the rim at the right and below: about four fifths of the boss show. */
-.route-card.raid .game-sprite { transform:none; z-index:-1; --icon:min(62 * var(--vw),262px); right:calc(-.28 * var(--icon)); bottom:-10%; }
-.route-card.raid[data-level="2"] .game-sprite { --icon:min(64 * var(--vw),270px); filter:drop-shadow(0 0 7px #ff5a3c); }
-.route-card.raid[data-level="3"] .game-sprite { --icon:min(66 * var(--vw),278px); filter:drop-shadow(0 0 10px #ff2f7d) saturate(1.15) contrast(1.06); }
+.route-card.raid .game-sprite { transform:none; z-index:-1; --icon:min(57 * var(--vw),236px); right:calc(-.28 * var(--icon)); bottom:-10%; }
+.route-card.raid[data-level="2"] .game-sprite { --icon:min(58 * var(--vw),240px); filter:drop-shadow(0 0 7px #ff5a3c); }
+.route-card.raid[data-level="3"] .game-sprite { --icon:min(59.5 * var(--vw),244px); filter:drop-shadow(0 0 10px #ff2f7d) saturate(1.15) contrast(1.06); }
 .route-card.raid.locked .game-sprite { filter:brightness(.14); opacity:.95; }
 .route-card .slide-grade { position:absolute; top:calc(20px - var(--line)); right:calc(21px - var(--line)); display:flex; align-items:center; gap:4px; padding:2px 12px 2px 9px; border-radius:99px; background:#1d151fdd; color:var(--gc); font-size:14px; font-weight:900; line-height:1.4; }
 .slide-grade i { width:9px; height:9px; border:1.5px solid var(--gc); transform:rotate(45deg) scale(.8); } .slide-grade i.on { background:var(--gc); } .slide-grade i:last-of-type { margin-right:4px; }
@@ -1928,7 +1930,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena-scene.giant .exp-icon .game-sprite { --icon:var(--giant); }
 .arena-scene::after { content:''; position:absolute; inset:0; background:none; pointer-events:none; z-index:2; }
 .arena .cap-stats { display:none; }
-.arena .ring-center { animation:none; }
+.arena .ring-center { animation:none; contain:strict; } .arena .arena-vfx { contain:strict; } .arena .foe-icons { contain:layout style; }   /* a number that changes lays out its own box, not the page */
 .arena-meter { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; justify-items:center; width:64%; text-align:center; color:#fff5db; font-size:max(12px,calc(var(--ring)*.058)); font-weight:900; font-variant-numeric:tabular-nums; }
 .center-hp { font-size:11px; line-height:1.1; font-weight:900; color:#ffd4c4; background:rgba(24,14,22,.82); border:1px solid rgba(255,140,105,.45); padding:1px 7px; border-radius:999px; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .center-hp.score { display:grid; justify-items:center; padding:0; border:0; background:none; color:#fff1b8; font-size:15px; line-height:1.05; } .center-hp.score small { font-size:11px; line-height:1.1; color:#ffd4c4; }   /* the event's total damage */
@@ -1939,7 +1941,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena-banner-slot { position:absolute; z-index:6; left:0; right:0; bottom:calc(var(--under) + 20px); display:flex; justify-content:center; padding:0 10px; pointer-events:none; }
 .arena-ring-deck { position:relative; z-index:3; width:100%; max-width:520px; margin-top:0; display:grid; place-items:center; padding:16px 0; box-sizing:border-box; }
 .wing-console-svg { overflow:visible; position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
-.arena-ring-deck > .ring-stage { position:relative; z-index:4; border-radius:50%; box-shadow:0 10px 28px rgba(0,0,0,.82), 0 0 0 8px rgba(16,12,24,.92); }
+.arena-ring-deck > .ring-stage { position:relative; z-index:4; border-radius:50%; box-shadow:0 0 0 8px rgba(16,12,24,.94), 0 0 0 13px rgba(12,8,16,.62), 0 3px 26px 22px rgba(10,6,14,.72); }   /* a dark rim that fades outwards: fire and food stand behind the ring */
 /* One's own shield and health, the same bar on both sides of the ring. Empties from the top. */
 .vital { position:absolute; top:calc(8% + 12px); bottom:calc(4% + 12px); z-index:2; width:min(38px,9.8cqw); display:flex; flex-direction:column; align-items:center; gap:3px; pointer-events:none; }
 .vital.left { left:3px; } .vital.right { right:3px; }
@@ -2145,14 +2147,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .vfx-impact.slash-r { --ic:#ff8c5a; }
 .vfx-impact.is-crit { --ic:#ffe066; }
 .vfx-impact.is-parry { --ic:#79f2d0; }
-.vfx-slash-arc { position:absolute; inset:0; width:100%; height:100%; fill:#fff; opacity:0; filter:none; }
-.vfx-impact.slash-l .vfx-slash-arc { animation:vfx-arc-l .32s cubic-bezier(.16,1,.3,1) forwards; }
-.vfx-impact.slash-r .vfx-slash-arc { animation:vfx-arc-r .32s cubic-bezier(.16,1,.3,1) forwards; }
-.vfx-impact.slash-x .vfx-slash-arc { fill:var(--ic); animation:vfx-arc-l .36s cubic-bezier(.16,1,.3,1) forwards; }
-.vfx-impact.slash-x .vfx-slash-arc.arc2 { fill:#fff; animation:vfx-arc-r .36s cubic-bezier(.16,1,.3,1) forwards; }
-.vfx-impact-ring { position:absolute; left:50%; top:50%; width:92px; height:92px; margin:-46px 0 0 -46px; border-radius:50%; border:3px solid var(--ic); opacity:0; animation:vfx-ring-exp .34s ease-out forwards; }
-.vfx-streak { position:absolute; left:50%; top:50%; width:18px; height:4px; margin:-2px 0 0 -9px; border-radius:999px; background:linear-gradient(90deg, #fff, var(--ic)); animation:vfx-streak-fly .38s ease-out forwards; }
-.dmg-pop { position:absolute; left:50%; top:46%; transform:translate(-50%,0); font-size:20px; font-weight:900; color:#fff8dc; text-shadow:0 2px 0 #3a1a16, 0 0 8px rgba(0,0,0,.65); white-space:nowrap; animation:dmg-float .62s cubic-bezier(.16,1,.3,1) forwards; }
+.vfx-slash-arc, .vfx-rays { position:absolute; inset:0; width:100%; height:100%; fill:#fff; opacity:0; visibility:hidden; } .is-crit .vfx-slash-arc:not(.arc2) { fill:var(--ic); }
+.vfx-rays { fill:none; stroke:var(--ic); stroke-width:4; stroke-linecap:round; }
+.dmg-pop { position:absolute; left:50%; top:46%; transform:translate(-50%,0); font-size:20px; font-weight:900; color:#fff8dc; text-shadow:0 2px 0 #3a1a16, 0 0 8px rgba(0,0,0,.65); white-space:nowrap; opacity:0; visibility:hidden; }
 .dmg-pop.crit { font-size:26px; color:#ffe066; text-shadow:0 2px 0 #4a1c12, 0 0 12px #ff6a2b; }
 .dmg-pop.parry { font-size:22px; color:#79f2d0; }
 .dmg-pop.miss { font-size:19px; color:#ff7b7b; }
@@ -2181,17 +2178,9 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .vfx-debuff { --vc:#b983ff; --vc2:#4c2a85; }
 .vfx-crit, .vfx-slash { --vc:#fff275; --vc2:#ff4d2e; }
 #arenaFoe.foe-hit { opacity:.65; transition:opacity .08s ease; }
-#arenaFoe.foe-crit { animation:foe-crit-flash .22s ease-out; }
-#arenaFoe.foe-lunge { animation:foe-lunge-go .26s cubic-bezier(.22,1,.36,1); }
 .arena-scene.rushing-foe #arenaFoe { animation:foe-dizzy .14s linear infinite; }
 @keyframes foe-idle { 0%,100% { transform:translateY(0) scale(1); } 50% { transform:translateY(-4px) scale(1.02,.98); } }
-@keyframes foe-crit-flash { 0% { opacity:.45; transform:scale(1.16,.84); } 100% { opacity:1; transform:none; } }
-@keyframes foe-lunge-go { 0% { transform:none; } 35% { transform:translateY(14px) scale(1.18); } 100% { transform:none; } }
 @keyframes foe-dizzy { 0%,100% { transform:translate(-3px,-2px) rotate(-4deg); } 50% { transform:translate(3px,1px) rotate(4deg); } }
-@keyframes vfx-arc-l { 0% { opacity:1; transform:scale(.35) rotate(-18deg); } 45% { opacity:1; transform:scale(1.06) rotate(4deg); } 100% { opacity:0; transform:scale(1.2) rotate(12deg); } }
-@keyframes vfx-arc-r { 0% { opacity:1; transform:scaleX(-1) scale(.35) rotate(-18deg); } 45% { opacity:1; transform:scaleX(-1) scale(1.06) rotate(4deg); } 100% { opacity:0; transform:scaleX(-1) scale(1.2) rotate(12deg); } }
-@keyframes vfx-streak-fly { 0% { opacity:1; transform:rotate(var(--ang,0deg)) translateX(8px) scaleX(1.2); } 100% { opacity:0; transform:rotate(var(--ang,0deg)) translateX(74px) scaleX(.3); } }
-@keyframes dmg-float { 0% { opacity:0; transform:translate(calc(-50% + var(--px,0px)),10px) scale(.65); } 22% { opacity:1; transform:translate(calc(-50% + var(--px,0px)),-14px) scale(1.12); } 100% { opacity:0; transform:translate(calc(-50% + var(--px,0px)),-46px) scale(.92); } }
 @keyframes vfx-burst {
   0% { opacity:1; transform:scale(0.6); }
   100% { opacity:0; transform:scale(1.38); }
@@ -2780,15 +2769,15 @@ span.rarity {
 #restMenuPane .dish-stock:not([open]) > :not(summary) { display:none !important; }
 #restMenuPane .dish-stock { order:1; border-top:1px solid #ffffff17; }
 #restMenuPane .dish-stock summary { cursor:pointer; font-size:13px; color:#ffda9e; font-weight:800; padding:10px 0 4px; min-height:36px; }
-#restMenuPane .dish-stock:has(.rec-cost[style*="#ff9da8"]) summary { color:#ffacb4; }
+#restMenuPane .dish-stock:has(.rec-cost[data-lack]) summary { color:#ffacb4; }
 
 /* Separate scroll areas keep the price editor in reach for any menu length. */
 #menuBoard, #menuBoard[hidden] { display:none; }
 #btnTopAll { flex:none; width:100%; min-height:44px; margin-top:8px; font-size:15px; }
-#tabMenu[style*="display: block"]:has(#menuBoard:not([hidden])):has(#restMenuPane:not([style*="display: none"])) {
+#tabMenu.on:has(#menuBoard:not([hidden])):has(#restMenuPane:not(.off)) {
   display:flex !important; flex-direction:column; overflow:hidden;
 }
-#tabMenu:has(#restMenuPane:not([style*="display: none"])) #menuBoard:not([hidden]) {
+#tabMenu:has(#restMenuPane:not(.off)) #menuBoard:not([hidden]) {
   display:flex; flex-direction:column; flex:0 0 43%; min-height:0; padding:8px 10px 4px;
   background:linear-gradient(115deg,#28443c,#182f30); border:3px solid #965d38; border-radius:13px;
   box-shadow:inset 0 0 0 2px #43291d,0 3px #130f18; margin:0 0 10px;
@@ -2827,7 +2816,7 @@ span.rarity {
 #restMenuPane .price-strip .pill-btn.ok { background:#226344; }
 #restMenuPane .price-strip [data-price-top]:enabled { color:#fff; background:#914127; }
 #restMenuPane .price-input { background:#fff7e5; color:#47241b; border:2px solid #c99658; }
-#tabMenu:has(#restMenuPane:not([style*="display: none"])) #menuBoard.short-menu:not([hidden]) { flex-basis:auto; max-height:43%; }
+#tabMenu:has(#restMenuPane:not(.off)) #menuBoard.short-menu:not([hidden]) { flex-basis:auto; max-height:43%; }
 
 /* One dish: picture on the left, name, ratings and stations on its right. Prices and ingredients keep the full width below. */
 #restMenuPane .dish-top { order:-2; display:grid; grid-template-columns:104px minmax(0,1fr); gap:10px; align-items:start; }
@@ -3110,10 +3099,13 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .adv-view:has(> #missions:not([hidden])) > .scene-head { position:absolute; top:0; left:0; right:0; }
 .adv-view > #missions { padding-top:6px; }
 #missions #raidEvent { height:170px; margin-top:50px; }   /* clear of the round keys in the corners */
+/* A boss stands with its middle (centre of mass in its cell, measured) on the middle of the card. */
+.route-card.raid .game-sprite { bottom:auto; top:calc(50% - var(--cy,.53) * var(--icon)); } .route-card#raidEvent .game-sprite { bottom:0; height:auto; }
+[data-boss=boss] { --cy:.568; } [data-boss=boss2] { --cy:.522; } [data-boss=boss3] { --cy:.546; } [data-boss=boss4] { --cy:.543; } [data-boss=boss5] { --cy:.515; } #raidEvent { --cy:.52; }
 .route-card.raid span.slide-loot { max-width:none; width:max-content; }   /* the tiers stay inside their box */
-@media (max-width:350px) { .route-card.raid .game-sprite { --icon:calc(54 * var(--vw)) !important; right:calc(-.3 * var(--icon)); } .route-card#raidEvent .game-sprite { --icon:calc(58 * var(--vw)) !important; right:0; } .route-card.raid .slide-loot { gap:5px 6px; padding:6px 7px; } .route-card.raid .slide-stats { gap:6px; font-size:12.5px; } }   /* small phones: the words keep clear of the boss */
+@media (max-width:350px) { .route-card.raid .game-sprite { --icon:calc(54 * var(--vw)) !important; right:calc(-.3 * var(--icon)); } .route-card#raidEvent .game-sprite { right:0; } .route-card.raid .slide-loot { gap:5px 6px; padding:6px 7px; } .route-card.raid .slide-stats { gap:6px; font-size:12.5px; } }   /* small phones: the words keep clear of the boss */
 #missions #raidEvent .raid-medals { gap:0; padding-inline:5px; } #missions #raidEvent .raid-medals i { width:21px; } #missions #raidEvent .event-foot { gap:7px; }
-.route-card#raidEvent .game-sprite { --icon:min(66 * var(--vw),238px); }
+.route-card#raidEvent .game-sprite { --icon:min(47 * var(--vw),182px); }
 
 /* Crew pane: shift cover, filters and sort (manager view) */
 .crew-covers { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
@@ -3230,7 +3222,7 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .prize-keys button[aria-pressed="true"], .prize-tile[aria-pressed="true"] { border-color:#ffcf54; background:#ffcf5426; }
 
 /* The heat of a fight (app.js: HEAT, fireStep): painted stove fire behind the ring on one canvas, larger at each step; food and spice are pictures that fly. */
-.heat-fx { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.heat-fx { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:.86; } .fx-off :is(.heat-fx,.bulbs,.glow,.arena-ring-deck .chip) { display:none; }
 .heat-fx canvas { position:absolute; left:0; top:-26%; width:100%; height:128%; will-change:transform; }
 .hf { position:absolute; top:0; bottom:0; width:50%; } .hf.l { left:0; } .hf.r { right:0; }
 .heat-fx i { position:absolute; display:block; background:url('./art/heat.webp') 0 0/400% 300% no-repeat; }
@@ -3272,9 +3264,9 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 @keyframes bulb-blink { 0%,100% { opacity:.9; } 50% { opacity:.5; } }
 @media (max-width:369px) { html[lang="en"] #guideBody div > b { font-size:13.5px; letter-spacing:-.3px; } }
 /* The pointer's face and the strike of a press (art/tap.webp). The face lies on the tip: 146 of 360 from the centre. */
-.tap-face, .tap-fx { position:absolute; aspect-ratio:1; background:url('./art/tap.webp') 0 0/600% 200% no-repeat; }
+.tap-face, .tap-fx, .tap-el { position:absolute; aspect-ratio:1; background:url('./art/tap.webp') 0 0/600% 300% no-repeat; }
 .tap-face { left:50%; top:9.44%; width:12.6%; margin:-6.3% 0 0 -6.3%; will-change:transform; }
-.tap-fx { visibility:hidden; opacity:0; pointer-events:none; }
+.tap-fx, .tap-el { visibility:hidden; opacity:0; pointer-events:none; }
 /* What breaks off (art/shards.webp): enamel of a health band, iron of the plates. */
 .chip, .plate, .bulbs { visibility:hidden; }
 .chip, .plate { position:absolute; left:50%; top:50%; opacity:0; pointer-events:none; background:url('./art/shards.webp') 0 0/400% 300% no-repeat; }

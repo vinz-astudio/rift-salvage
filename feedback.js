@@ -2,7 +2,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 // Effects are synthesized here. Music is recorded in music/*.mp3 (how it is made: tools/music); sw.js keeps every tune that was played for offline use.
 window.BistroAudio = (() => {
   const key = 'rift_feedback_v1';
-  const prefs = { music: true, effects: true, shake: true, vibration: true, tune: 'swing', musicVolume: 50, effectsVolume: 50 };   // volumes 0 to 100; 50 is the level the game was mixed at
+  const prefs = { music: true, effects: true, shake: true, fx: true, vibration: true, tune: 'swing', musicVolume: 50, effectsVolume: 50 };   // volumes 0 to 100; 50 is the level the game was mixed at
   // The tunes the player can choose for the diner.
   const TUNES = { swing: [_t('摇摆爵士'), _t('小酒馆的热闹夜晚')], heal: [_t('末日治愈'), _t('雨后的钢琴与提琴')], fresh: [_t('轻快清新'), _t('口哨与尤克里里')], lofi: [_t('慵懒低保真'), _t('旧收音机里的萨克斯')], latin: [_t('沙漠拉丁'), _t('木吉他与小号')] };
   // Length of each loop in seconds. A file also holds half a second of the loop on either side, so the delay a decoder adds is never heard.
@@ -363,10 +363,12 @@ window.BistroAudio = (() => {
     input.onchange = () => { try { localStorage.setItem(key, JSON.stringify(prefs)); } catch {} };
     return row;
   }
+  function showFx() { document.documentElement?.classList?.toggle('fx-off', !prefs.fx); }
+  showFx();
   function settings(body) {
     body.innerHTML = '<div class="account-card"></div>';
     const card = body.firstElementChild;
-    for (const [id, label] of Object.entries({music:_t('背景音乐'), effects:_t('操作音效'), shake:_t('画面抖动'), vibration:_t('按键触感')})) {
+    for (const [id, label] of Object.entries({music:_t('背景音乐'), effects:_t('操作音效'), shake:_t('画面抖动'), fx:_t('战斗特效'), vibration:_t('按键触感')})) {
       const row = document.createElement('label');
       row.className = 'gm-row';
       row.innerHTML = '<strong>' + label + '</strong><span class="gm-switch"><span></span><input type="checkbox" role="switch" aria-label="' + label + '"></span>';
@@ -392,10 +394,12 @@ window.BistroAudio = (() => {
         if (id === 'vibration' && navigator.vibrate) {
           try { navigator.vibrate(input.checked ? 30 : 0); } catch {}
         }
+        if (id === 'fx') showFx();
         if (id === 'shake' && !input.checked) { shaking?.cancel(); document.getElementById('app').classList.remove('shake', 'bump'); }
       };
       card.appendChild(row);
       if (id === 'music' || id === 'effects') card.appendChild(volumeRow(id, label));
+      if (id === 'fx') { let last = null; try { last = JSON.parse(localStorage.getItem('rift_fight_fps')); } catch {} const note = document.createElement('div'); note.className = 'gm-hint fx-note'; note.textContent = _t('关闭后不显示火焰、食材、光点和碎片，指针的反应和伤害数字照常。') + (Array.isArray(last) ? _t`上一场战斗每秒 ${last[0]} 帧，${last[1]}% 的画面慢了。` : ''); card.appendChild(note); }
       if (id === 'music') card.appendChild(tuneList());
     }
     const hint = document.createElement('div');
@@ -417,5 +421,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, scene, endTry: () => tryTune(''), enter() { entered = true; unlock(); } };
+  return { cue, fx: () => prefs.fx, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, scene, endTry: () => tryTune(''), enter() { entered = true; unlock(); } };
 })();

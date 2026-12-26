@@ -54,8 +54,8 @@ function run(music, effects) {
   });
   const audio = window.BistroAudio;
   audio.enter();
-  audio.settings({firstElementChild:{appendChild:r=>['tune-list', 'volume-row'].includes(r.className) || rows.push(r),querySelector:()=>null,querySelectorAll:()=>rows.slice(0,4).map(r=>r.input)}});
-  assert.equal(rows[3].input.checked,true);
+  audio.settings({firstElementChild:{appendChild:r=>['tune-list', 'volume-row'].includes(r.className) || r.className.includes('fx-note') || rows.push(r),querySelector:()=>null,querySelectorAll:()=>rows.slice(0,5).map(r=>r.input)}});
+  assert.equal(rows[4].input.checked,true);
   audio.tapPad(element(),()=>events.push('scan'));
   audio.tapPad(element(),()=>events.push('capture'),true);
   for(const wrapper of [...switches,...pads]){
@@ -75,15 +75,15 @@ function run(music, effects) {
   const id='music='+music+' effects='+effects;
   check(events.join() === 'button,.cand,scan,capture', id+' missing or duplicated action: '+events);
   console.log(id,events.join(),{songs,tones});
-  rows[3].input.checked=false;
-  rows[3].input.onchange();
+  rows[4].input.checked=false;
+  rows[4].input.onchange();
   for(const wrapper of [...switches,...pads])wrapper.lastElementChild.onchange?.();
   assert.equal(events.length,switches.length+pads.length);
   assert(pads.every(w=>w.lastElementChild.hidden && !w.firstElementChild.inert));
   pads[1].lastElementChild.onpointerdown({isPrimary:true,button:0});
   assert.equal(events.length,4);
-  rows[3].input.checked=true;
-  rows[3].input.onchange();
+  rows[4].input.checked=true;
+  rows[4].input.onchange();
   assert(pads.every(w=>!w.lastElementChild.hidden && w.firstElementChild.inert));
   pads[1].lastElementChild.onpointerdown({isPrimary:true,button:0});
   assert.equal(events.length,5);
@@ -189,7 +189,7 @@ async function tunes() {
   const loops = Object.fromEntries([...src.match(/const LOOP = \{([^}]*)\}/)[1].matchAll(/(\w+): ([\d.]+)/g)].map(m => [m[1], +m[2]]));
   assert.deepEqual(fs.readdirSync('music').filter(f => f.endsWith('.mp3')).sort(), Object.keys(loops).map(k => k + '.mp3').sort());
   for (const [id, s] of Object.entries(loops)) assert(Math.abs(fs.statSync(`music/${id}.mp3`).size / 14000 - s - 1) < .2, id + ' has another length');
-  const sw = fs.readFileSync('sw.js', 'utf8'); assert(sw.includes('k !== MUSIC_CACHE') && !/'\.\/music\//.test(sw), 'music outlives a new version and is not fetched ahead');
+  const sw = fs.readFileSync('sw.js', 'utf8'); assert(sw.includes('[CACHE_NAME, MUSIC_CACHE, ART_CACHE].includes(k)') && !/'\.\/music\//.test(sw), 'music outlives a new version and is not fetched ahead');
 }
 tunes().then(() => {
   assert.deepEqual(failures,[]);

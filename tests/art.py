@@ -1,5 +1,5 @@
 # python tests/art.py  (Pillow, numpy). Checks the shipped art and writes docs/art/contact.png.
-import json, pathlib
+import importlib, json, pathlib, sys
 import numpy as np
 from PIL import Image
 
@@ -39,7 +39,7 @@ for a in art['assets']:
         sig = c.tobytes()
         assert sig not in seen, (name, 'duplicate')
         seen.add(sig)
-assert total < 8_400_000, total   # raised for the shards and the end letters of the fights (.43 MB), the stove fire of the fights (.1 MB), the plated foods and vessels (1.8 MB), the codex pictures and the entrances (.35 MB), ten pieces of furniture (.17 MB), the ultra-rares (.2 MB), eighteen fine materials with their served pictures and four pieces of gear (.25 MB)
+assert total < 8_600_000, total   # raised for the pointer's faces, strikes and wreaths (.15 MB), the shards and the end letters of the fights (.43 MB), the stove fire of the fights (.1 MB), the plated foods and vessels (1.8 MB), the codex pictures and the entrances (.35 MB), ten pieces of furniture (.17 MB), the ultra-rares (.2 MB), eighteen fine materials with their served pictures and four pieces of gear (.25 MB)
 sheet = Image.open(root / 'art/plate.jpg').convert('RGBA').resize((1600, 2400))
 y = 0
 for f in ('people.png', 'furn.png', 'icons.png'):
@@ -49,3 +49,6 @@ for f in ('people.png', 'furn.png', 'icons.png'):
 sheet.alpha_composite(Image.open(root / 'art/furn-icons.png').convert('RGBA'), (500, y - 384))
 sheet.convert('RGB').save(root / 'docs/art/contact.png')
 print('Art passed:', len(seen), 'sprites,', round(total / 1e6, 2), 'MB')
+# The phones fetch only pictures whose fingerprint changed, so the list must be right.
+sys.path.insert(0, str(root / 'tools'))
+assert importlib.import_module('art-sums').sums() == json.loads((root / 'art-sums.json').read_text('utf-8')), 'run python tools/art-sums.py'

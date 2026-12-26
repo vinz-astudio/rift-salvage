@@ -253,6 +253,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (el) b.taste(el, p);
       },
       taste(el, p) {
+        b.tasted = el;
         if (!b.mark || b.mark === el) { b.mark = el; return; }
         const key = [b.mark, el].sort().join('+'), x = b.boost ? 2 : 1;
         b.mark = null; b.boost = 0; b.reacts.push(key);
@@ -260,7 +261,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       },
       speed: () => (b.slow ? SLOW.speed : 1) * (b.fever ? 1.2 : 1), arc: () => (b.slow ? SLOW.arc : 1) * (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
       press(hit, sharp, right = false, zone = null) {
-        b.dealt = 0; b.reacts = []; const fired = [];
+        b.dealt = 0; b.reacts = []; b.tasted = null; const fired = [];
         b.amp = weak();                                                      // everything this press does strikes a weakened foe harder, skills too
         let all = false, saved = false, parried = false, chargeFired = false, chargeFull = false, comboMult = 1;
         const wasAlt = hit && b.altLastRight !== null && b.altLastRight !== right;
@@ -335,7 +336,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // Each once per press at most, so reactions cannot feed each other without end.
         if (b.reacts.length) for (const k of b.skills) if (TRIGGERS[k.on].react && b.hp > 0) fire(k, TRIGGERS[k.on]);
         if (chargeFull || chargeFired) b.charge = 0;
-        return { fired, all, reacts: b.reacts, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
+        return { fired, all, reacts: b.reacts, tasted: b.tasted, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
       },
       rushHit(forceCrit = false) {
         const comboMult = 1 + Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1) + Math.min(5, b.combo) * (stats.comboDmg || 0);

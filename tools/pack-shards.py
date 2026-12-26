@@ -36,10 +36,11 @@ even([f'e{i}' for i in range(1, 5)], 1, 560, 'end-en.webp')
 even(['b1', 'b2'], 2, 560, 'end-back.webp')
 
 
-# The pointer (art/tap.webp): row 0 its faces, all one size; row 1 what a press throws up, each filling its cell.
-sheet = Image.new('RGBA', (CELL * 6, CELL * 2))
-for y, row in enumerate(['f', 's']):
-    for x in range(6):
+# The pointer (art/tap.webp): row 0 its faces, all one size; row 1 what a press throws up, each filling its cell;
+# row 2 the wreaths of the four elements.
+sheet = Image.new('RGBA', (CELL * 6, CELL * 3))
+for y, (row, n) in enumerate([('f', 6), ('s', 6), ('e', 4)]):
+    for x in range(n):
         p = load(f'{row}{x + 1}'); p = fit(p, (CELL - 2 * PAD) / max(p.size))
         sheet.paste(p, (x * CELL + (CELL - p.width) // 2, y * CELL + (CELL - p.height) // 2))
 sheet.save(ART / 'tap.webp', quality=88, method=6)

@@ -9,6 +9,7 @@
   1. `python tests/art.py`
   2. `python tests/angles.py`
   3. `python tests/art-consistency.py`
+- After any change in `art/`, run `python tools/art-sums.py` (writes `art-sums.json`). Phones fetch only pictures whose fingerprint changed; without it players keep the old picture. `tests/art.py` checks it.
 - **Canonical art spec & tooling**: See `docs/art/style-card.md` and `tools/harmonize-art.py`.
 - **Style and tools**: read the first section of `docs/art/style-card.md` before making any picture. Never draw art with code (SVG, canvas, PIL): use an image generation tool, and tell Vinz when none is available. Items look the same everywhere: `itemIco(def)`, not `def.ico`.
 - **Controls**: no `<select>`, no field, switch or slider in the look of the browser. Use `PICK` (app.js) for drop-downs and the shared classes in `styles.css` ("One look for the controls"). Rows of search, drop-downs or filters stand on the shared copper board (`.filter-plate`, `.filter-bar`, `.work-filters`, `.store-view`), never on the bare page. `node tests/controls.cjs` checks it.
