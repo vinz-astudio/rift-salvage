@@ -2159,7 +2159,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const vfxKindForSkill = id => SKILL_VFX[id] || 'atk';
   // How hot a fight is: the combo decides, in HEAT steps. The number shows the combo itself; the sides, the halo and the sparks show the heat,
   // which a broken combo lowers by one step only. All of it is transform and opacity on elements that are there from the start.
-  const HEAT = [10, 25, 50, 100], heatOf = n => HEAT.filter(x => n >= x).length;
+  // 25 is a full combo in the rating (rateBattle). A boss fight without a slip has about 40 to 60 presses, a common fight about 10.
+  const HEAT = [5, 12, 25, 40], heatOf = n => HEAT.filter(x => n >= x).length;
   const HEAT_NAMES = [_t('热身完毕'), _t('火力全开'), _t('锅都沸了'), _t('末日狂宴')];
   const stillness = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // Stove fire behind the ring. The flames are painted (art/heat.webp); the canvas only bends them: a wave runs from the root to the tip, two flames
@@ -2428,8 +2429,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
     const comboHtml = rush
-      ? `<span class="combo-main"><span class="combo-num">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
-      : `<span class="combo-main">${way('left')}<span class="combo-num">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
+      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
+      : `<span class="combo-main">${way('left')}<span class="combo-num" data-n="×${ringCombo()}">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
     if (cb.comboHtml !== comboHtml) { cb.comboHtml = comboHtml; cb.innerHTML = comboHtml; }      // the same text is not drawn again: it would cut the jump short
