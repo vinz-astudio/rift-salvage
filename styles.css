@@ -3244,17 +3244,33 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .combo-t5 .combo-num::after { content:attr(data-n); position:absolute; inset:0; -webkit-text-stroke:0; color:transparent; background:linear-gradient(100deg,#ffd24a 0 14%,#ff7a6b 30% 42%,#62e0cd 58% 70%,#ffd24a 86%) 0 0/140% 100%; -webkit-background-clip:text; background-clip:text; }
 @media (prefers-reduced-motion:no-preference) { .combo-t5 .combo-num::after { animation:combo-flow 2s steps(30) infinite; } }
 @keyframes combo-flow { from { background-position:350% 0; } to { background-position:0 0; } }
-/* Light on the ring: a hit sends one along the track, and from step 2 one goes round the outer edge. Only turned and faded, never painted again. */
-.ring-sweep, .ring-rim { position:absolute; inset:0; border-radius:50%; opacity:0; pointer-events:none; }
-.ring-sweep { --c:#fff3c9; background:conic-gradient(from -80deg,transparent 0 6%,color-mix(in srgb,var(--c) 45%,transparent) 16%,var(--c) 22%,transparent 22.4%); mask:radial-gradient(closest-side,transparent 70%,#000 71% 92%,transparent 93%); }
-.ring-sweep.sharp { --c:#b9ffd0; } .ring-sweep.crit { --c:#ffd24a; }
-.ring-rim { inset:-5px; box-sizing:border-box; border:4px solid transparent; border-top-color:var(--c); border-bottom-color:var(--c); --c:#ffb03b; transition:opacity .5s; }   /* borders, not a mask: a mask that turns is worked out again for every picture */
-.heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .ring-rim { opacity:.75; }
-.heat-fx[data-heat="3"] ~ .ring-stage .ring-rim { --c:#ff7a4a; } .heat-fx[data-heat="4"] ~ .ring-stage .ring-rim { --c:#62e0cd; }
-@media (prefers-reduced-motion:no-preference) { .heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .ring-rim { animation:rim-turn 3.6s linear infinite; } }
-@keyframes rim-turn { to { transform:rotate(360deg); } }
+/* Light on the ring (app.js: lightHtml, sweepRing): the dots of the track are bulbs that go on and blink in turn as the heat rises, a struck arc flares,
+   and a light runs along the track under the next arc. Only faded and turned, never painted again. */
+.ring-top, .bulbs, .arc-flash, .ring-sweep { position:absolute; inset:0; pointer-events:none; }
+.ring-sweep { border-radius:50%; opacity:0; --c:#fff3c9; background:conic-gradient(from -122deg,transparent 0 3%,color-mix(in srgb,var(--c) 35%,transparent) 18%,color-mix(in srgb,var(--c) 75%,transparent) 29%,var(--c) 33.5%,transparent 34%); mask:radial-gradient(closest-side,transparent 69.5%,#000 70.5% 92%,transparent 93%); }
+.ring-sweep.sharp { --c:#ffe08a; } .ring-sweep.crit { --c:#ffc23a; }
+/* The glow outside each ring: the stage and the foe's health band. Close to the edge, so that it stays a rim and no haze. */
+.glow { position:absolute; border-radius:50%; pointer-events:none; }
+.glow.out { inset:-13%; --c:#e9a35c; opacity:.4; transition:opacity .5s; background:radial-gradient(closest-side,transparent 82.5%,color-mix(in srgb,var(--c) 92%,white) 83.5%,color-mix(in srgb,var(--c) 62%,transparent) 87%,color-mix(in srgb,var(--c) 22%,transparent) 93%,transparent); }
+.glow.in { inset:10.5%; opacity:.6; background:radial-gradient(closest-side,transparent 82%,#ff9a86 83%,#ff6a5a88 87%,#ff6a5a2e 94%,transparent); }
+.heat-fx[data-heat="1"] ~ .ring-stage .glow.out { --c:#ffc13d; opacity:.6; } .heat-fx[data-heat="2"] ~ .ring-stage .glow.out { --c:#ff9b38; opacity:.75; }
+.heat-fx[data-heat="3"] ~ .ring-stage .glow.out { --c:#ff6f4e; opacity:.88; } .heat-fx[data-heat="4"] ~ .ring-stage .glow.out { --c:#4fe0cb; opacity:.95; } .ring-stage.over .glow { opacity:0 !important; }
+@media (prefers-reduced-motion:no-preference) { .heat-fx:is([data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .glow { animation:glow-breathe 1.5s ease-in-out infinite; } }
+@keyframes glow-breathe { 50% { opacity:.55; } }
+.bulbs { opacity:0; stroke:#ffc13d; } .bulbs .hot { stroke:#fff6d6; }
+.heat-fx[data-heat="3"] ~ .ring-stage .bulbs.b { stroke:#ff7a4a; } .heat-fx[data-heat="4"] ~ .ring-stage .bulbs.b { stroke:#4fe0cb; }
+.heat-fx:is([data-heat="1"],[data-heat="2"],[data-heat="3"],[data-heat="4"]) ~ .ring-stage:not(.over) .bulbs { visibility:visible; }
+.heat-fx[data-heat="1"] ~ .ring-stage:not(.over) .bulbs.a { opacity:.75; }
+.heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]) ~ .ring-stage:not(.over) .bulbs { opacity:.8; }
+@media (prefers-reduced-motion:no-preference) {
+  .heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .bulbs { animation:bulb-blink 1.1s infinite; }
+  .heat-fx[data-heat="3"] ~ .ring-stage .bulbs { animation-duration:.8s !important; } .heat-fx[data-heat="4"] ~ .ring-stage .bulbs { animation-duration:.6s !important; }
+  .bulbs.b { animation-direction:reverse !important; }
+}
+@keyframes bulb-blink { 0%,42% { opacity:.95; } 50%,92% { opacity:.16; } 100% { opacity:.95; } }
+.arc-flash path { stroke:#fffbe6; stroke-width:50; } .arc-flash.sharp path { stroke:#fff0b0; } .arc-flash.crit path { stroke:#ffe26b; }
 /* What breaks off (art/shards.webp): enamel of a health band, iron of the plates. */
-.chip, .plate, .ring-sweep { visibility:hidden; }
+.chip, .plate, .ring-sweep, .arc-flash, .bulbs { visibility:hidden; }
 .chip, .plate { position:absolute; left:50%; top:50%; opacity:0; pointer-events:none; background:url('./art/shards.webp') 0 0/400% 300% no-repeat; }
 .chip { width:calc(var(--ring,300px)*.075); aspect-ratio:1; } .vital .chip { width:16px; z-index:2; }
 .plate-fx { position:absolute; z-index:5; left:0; right:0; top:20%; bottom:var(--under,0px); pointer-events:none; }
