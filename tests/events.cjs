@@ -55,6 +55,23 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     const h = make('heat', 'hide'); h.lives = 1; h.heal(3); assert.equal(h.lives, 3); assert.equal(h.saves, 0); h.lives = 1; h.heal(1); assert.equal(h.lives, 1);
     const f = E.setUp({ ...ev, rings: [third, ev.rings[0]] }, ev.picks[1], kit); f.battle.saves = 0; f.battle.press(true, false); A.foePress(f.battle, f.boss, { hit: true, right: true, zone: 'left' }); assert(f.battle.lives === 3 && f.battle.venom > 0 && f.battle.guard === 0);
   }
+  // From week 2 on there is no cap: shields, parries, hearts back and the last bite do what their texts say, as often as they go off.
+  {
+    const one = E.eventOf(E.FIRST), ev = E.eventOf(E.FIRST + 1), kit = [{ on: 'combo3', id: 'torch' }, { on: 'sharp2', id: 'counter_parry' }, { on: 'alt3', id: 'hands' }, { on: 'crit2', id: 'jar' }];
+    assert(E.capped(one) && E.savesOf(one) === 2 && E.setUp(one, one.picks[0], kit).battle.saves === 2, 'week 1 keeps its cap');
+    for (const w of [1, 2, 39, 80]) assert(!E.capped(E.eventOf(E.FIRST + w)), 'no cap in week ' + (w + 1));
+    const make = () => { const b = E.setUp(ev, ev.picks[0], kit).battle; b.rng = () => .99; return b; };
+    const b = make(); for (let i = 0; i < 9; i++) { b.guard = 1; b.press(false, false); } assert.equal(b.misses, 9); assert.equal(b.lives, 3, 'every shield holds');
+    const h = make(); for (let i = 0; i < 4; i++) { h.lives = 1; h.heal(3); assert.equal(h.lives, 3, 'every heart comes back'); }
+    // A parry may not be brought from week 2 on; a saved kit that has one gets another skill there.
+    { const st = { honors: { kit: kit.map(k => ({ ...k })) } }, now = E.kitOf(st, ev); assert(E.banned(ev, 'counter_parry') && !E.banned(one, 'counter_parry') && !E.banned(ev, 'iron_plate'));
+      assert.equal(E.kitOf(st, one)[1].id, 'counter_parry'); assert(now[1].id !== 'counter_parry' && now[1].on === 'sharp2' && new Set(now.map(k => k.id)).size === 4 && now.every(k => !E.useless(ev, k.id)), JSON.stringify(now));
+      assert(E.advise(ev).every(k => k.id !== 'counter_parry')); const x = make(); x.cast('counter_parry', 1); assert(!x.parry); }
+    const p = make(); for (let i = 0; i < 6; i++) { p.parry = 1; assert(p.press(false, false).parried); } assert.equal(p.lives, 3); assert(p.total > 0, 'every parry strikes back');
+    const l = make(); for (let i = 0; i < 3; i++) { l.lives = 1; l.last = 100; l.press(false, false); assert.equal(l.lives, 2, 'the last bite saves'); }
+    const c1 = E.setUp({ ...ev, rings: [E.RINGS.find(r => r.id === 'colour'), ev.rings[0]] }, ev.picks[1], kit); c1.battle.press(true, false); A.foePress(c1.battle, c1.boss, { hit: true, right: true, zone: 'left' });
+    assert(c1.battle.lives === 3 && c1.battle.venom > 0 && c1.battle.guard === 0, 'the wrong colour still poisons and leaves no shield');
+  }
 
   // Open to everybody from the first day; only the permanent boards wait for the last floor.
   assert(!H.isOpen(s) && s.floor < G.D.FLOORS.length - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('eventGo') && page().includes('data-eslot') && !page().includes('再扩建') && !page().includes('data-eclaim'), 'a new player can enter');
@@ -78,6 +95,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   assert(get('advCard').innerHTML.includes('本场没有造成伤害。') && !get('advCard').innerHTML.includes('endRank'));
   E.record(s).used = 0;
   T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss.endless && fight.spec.battle.total === 0); run(need[0] - 1); assert.equal(E.record(s).best, need[0] - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('撑了 71 秒，到第 3 环')); assert.equal(page().match(/class="event-goal /g).length, 4); assert.equal(E.met(s).length, 0);
+  assert(page().includes('护盾、弹反和回心每场合计只能救 2 次') && !page().includes('弹反架势在活动里禁用'), 'week 1 tells its cap');
   T.play(true); run(need[1] + 7); assert.equal(E.record(s).best, need[1] + 7); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]'); assert.equal(E.met(s).join(), 'rave1,rave2');
   T.play(true); run(need[1]); assert.equal(E.record(s).best, need[1] + 7); assert.equal(E.left(s), 0); fight = null; T.play(true); assert.equal(fight, null); now += 86400000; assert.equal(E.left(s), 3);
   assert(c.window.__RIFT_TEST__.todoList().some(x => x[0] === '[data-eclaim="rave2"]' && x[1] === '#raidEvent' && x[2] === '#btnModeMap'));
@@ -119,6 +137,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   // Off the boards, and GM saves: nothing is sent, the rewards stay.
   await rest(); delete weeks[E.FIRST + 1]; s.honors.off = true; await T.send(); assert(!weeks[E.FIRST + 1]); s.honors.off = false; await T.send(); assert.equal(weeks[E.FIRST + 1][uid].score, 80000);
   get('socialTabs').dataset.page = 'event'; await T.load(); assert(page().includes('80,000')); T.draw();
+  assert(page().includes('护盾和回心不限次数') && page().includes('弹反架势在活动里禁用') && !page().includes('只能救'), 'week 2 tells there is no cap');
 
   // From week 2 on: no materials with the medals; the finished week pays for its best mark alone, and again for a place among the first ten.
   { const h = s.honors, wk = E.record(s).week; assert.equal(wk, E.FIRST + 1); assert(E.eventOf(wk).goals.every(g => !g.gift) && E.eventOf(E.FIRST).goals[0].gift === 10); assert.equal(h.prizes?.length || 0, 0, 'week 1 stays as it was');

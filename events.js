@@ -27,10 +27,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'hush', ico: '🔇', name: _t('封技'), text: _t('技能发动的伤害减半，按键打出的不变'), press: 1, cast: .5 }
   ];
   // One run. joins: the second at which each ring joins. pace: the pointer gets faster by this share until the end; shrink: the arc loses so many
-  // degrees. see: a target of random place leaves the pointer so many seconds. saves: how often a shield, a parry or a heart back helps, in all.
+  // degrees. see: a target of random place leaves the pointer so many seconds. saves: how often a shield, a parry or a heart back helps, in all (first week only, savesOf).
   // speed: as fast as a boss in hell. The first week was played with a slower start, and its scores stay comparable: the new speed holds from week 2 (EARLY).
   const RUN = { joins: [0, 20, 40], speed: 2.55, arc: 64, pace: .49, shrink: 24, see: .5, attack: 90, crit: .15, hearts: 3, saves: 2, rank: 2 };
   const EARLY = { speed: 1.9, pace: 1, reach: 48 }, paceOf = ev => ev.week <= FIRST ? EARLY : RUN;
+  // Since week 2 there is no cap on saves (Vinz): parry, shield, `last` and heart back do what their texts say; one skill for each trigger is limit enough.
+  // The first week keeps RUN.saves, so its scores stay comparable. Infinity: nothing ever counts it down to zero.
+  const savesOf = ev => ev.week <= FIRST ? RUN.saves : Infinity, capped = ev => Number.isFinite(savesOf(ev));
   // The marks. need: damage in a week in which a skilled player with the advised kit reaches 45,000. gift: how many materials, and their tiers.
   const MARKS = [
     { id: 'rave1', need: 10000, name: _t('铜勋章'), short: _t('铜档'), gift: 10, tiers: [1, 2] }, { id: 'rave2', need: 20000, name: _t('银勋章'), short: _t('银档'), gift: 10, tiers: [2, 3] },
@@ -76,7 +79,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What that player reaches in each of the 40 weeks, in thousands, from the simulator. Rings and rules come round again after 40 weeks.
   // Changing RUN, RINGS, DAMP, SLOW or any damage number: work these out again.
-  const REACH = [43, 34, 39, 35, 37, 40, 36, 34, 42, 32, 44, 36, 39, 34, 33, 39, 44, 33, 39, 35, 43, 35, 36, 37, 38, 40, 40, 33, 41, 33, 40, 38, 40, 34, 36, 37, 43, 33, 36, 36];
+  const REACH = [45, 38, 41, 36, 37, 42, 39, 34, 42, 36, 46, 36, 39, 39, 35, 39, 45, 37, 42, 34, 43, 38, 37, 38, 39, 43, 43, 33, 42, 36, 42, 38, 41, 39, 36, 37, 44, 38, 39, 36];
   const goalsOf = n => MARKS.map(g => ({ ...g, need: Math.round(g.need * (n ? REACH[n % 40] : EARLY.reach) / 45 / 500) * 500 }));
 
   // icon: the undying form of the boss, art/bosses-event.webp, in the order of BOSSES.
@@ -91,10 +94,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const leftText = ev => { const hours = Math.max(1, Math.ceil((ev.end - Date.now()) / 3600000)); return hours > 48 ? _t`还剩 ${Math.floor(hours / 24)} 天` : _t`还剩 ${hours} 小时`; };
 
   // ---- What the player brings: four slots, each skill and each trigger once. Kept in the save (honors.kit, honors.ring).
-  const useless = (ev, id) => A.SKILLS[id].el === ev.immune.el;
+  // Since week 2 a parry may not be brought: on every miss it refills itself, so with no cap on saves nothing ends the run and every miss strikes
+  // back, and hammering off target beat aimed play several times over (Vinz: forbid it here; the bosses of the map keep it).
+  const banned = (ev, id) => !capped(ev) && id === 'counter_parry';
+  const useless = (ev, id) => banned(ev, id) || A.SKILLS[id].el === ev.immune.el;
   const ADVICE = ['dark_dish', 'freezer', 'fry_drum', 'microwave', 'quantum', 'kiln'], WHEN = ['crit2', 'combo5', 'side4', 'sharp3'];
   const advise = ev => ADVICE.filter(id => !useless(ev, id)).slice(0, 4).map((id, i) => ({ on: WHEN[i], id }));
-  const kitOf = (st, ev) => { const kit = H.of(st).kit; return kit?.length === 4 ? kit : advise(ev); };
+  // A saved kit that brings a forbidden skill gets another one in that slot.
+  const kitOf = (st, ev) => {
+    const kit = H.of(st).kit; if (kit?.length !== 4) return advise(ev);
+    const spare = () => [...ADVICE, ...Object.keys(A.SKILLS)].find(id => !useless(ev, id) && !kit.some(k => k.id === id));
+    return kit.some(k => banned(ev, k.id)) ? kit.map(k => banned(ev, k.id) ? { on: k.on, id: spare() } : k) : kit;
+  };
   const thirdOf = (st, ev) => ev.picks.find(r => r.id === H.of(st).ring) || ev.picks[0];
   // Taking what another slot has swaps the two.
   function put(st, ev, slot, key, value) {
@@ -111,7 +122,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       gap: () => [92, 162], turns: (phase, hits) => hits % 3 === 0 || Math.random() < .4, tip: all.map(r => r.name).join('<br>'), goals: ev.goals };
     const b = A.battle(1e9, kit.map(k => ({ on: k.on, ids: [{ id: k.id, rank: RUN.rank }] })), {}, {});
     b.bonus = RUN.attack - A.ATTACK.base; b.stats.crit = RUN.crit; b.maxLives = b.lives = RUN.hearts; b.guard = 0;
-    b.total = b.skill = 0; b.split = [0, 0, 0]; b.saves = RUN.saves; b.phase = 1;
+    b.total = b.skill = 0; b.split = [0, 0, 0]; b.saves = savesOf(ev); b.phase = 1;
     let casting = 0; const { hurt, cast, taste, heal, press } = b;
     b.hurt = n => { const was = b.dealt; hurt(n * (casting ? ev.damp.cast : ev.damp.press) * (1 + third.bonus)); const n2 = b.dealt - was; b.total += n2; b.split[b.phase - 1] += n2; if (casting) b.skill += n2; };
     b.cast = (id, ...p) => { if (useless(ev, id)) return; casting++; cast(id, ...p); casting--; };
@@ -291,7 +302,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const when = () => `<div class="event-when">${Object.entries(TR).map(([id, t]) => `<button data-eon="${id}" aria-pressed="${id === mine.on}">${pic('t_' + id, '⏱️')}<span><b>${t.name}</b><small>${_t`技能威力 ${times(t)}`}</small>${swap('on', id)}</span></button>`).join('')}</div>`;
       const skills = () => `<div class="event-skills">${Object.entries(SK).sort(([a], [b]) => useless(ev, a) - useless(ev, b)).map(([id, k]) => {
         const dead = useless(ev, id), taste = typeof k.el === 'string' ? A.ELEMENTS[k.el] : null;
-        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}">${pic(id, k.ico)}<span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * TR[mine.on].power, might)}</small>${swap('id', id)}</span></button>`;
+        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}" ${banned(ev, id) ? 'disabled' : ''}>${pic(id, k.ico)}<span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${banned(ev, id) ? _t('活动里禁用：打不死的首领会让它一直反击') : dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * TR[mine.on].power, might)}</small>${swap('id', id)}</span></button>`;
       }).join('')}</div>`;
       el('socialBody').innerHTML = part === 'on' ? when() : skills();
       const all = (sel, f) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => { G.cue('tap'); f(b.dataset); }; }), top = () => { draw(); el('socialBody').scrollTop = 0; };
@@ -364,7 +375,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="social-sub event-sub"><span>${_t`自选第三环 · 第 ${RUN.joins[2]} 秒加入`}</span></div><div class="event-rings" id="eventRings">${ev.picks.map(pick).join('')}</div>`;
       // The four slots.
       const slots = kit.map((k, i) => `<li><button data-eslot="${i}" class="${useless(ev, k.id) ? 'dead' : ''}"><span class="event-pic">${D.kitPic(k.id) || SK[k.id].ico}</span><span><b>${SK[k.id].name}</b><small>${useless(ev, k.id) ? _t`本周${ev.immune.name}，带了没有用` : TRIGGERS[k.on].name}</small></span><em>${_t('更换')}</em></button></li>`).join('');
-      const kitBox = `<div class="social-sub event-sub"><span>${_t('出战技能')}</span><button class="event-advice" id="eventAdvice">${_t('推荐搭配')}</button></div><div class="event-kit"><ul>${slots}</ul><small>${_t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾、弹反和回心每场合计只能救 ${RUN.saves} 次。`}</small></div>`;
+      const kitBox = `<div class="social-sub event-sub"><span>${_t('出战技能')}</span><button class="event-advice" id="eventAdvice">${_t('推荐搭配')}</button></div><div class="event-kit"><ul>${slots}</ul><small>${capped(ev)
+        ? _t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾、弹反和回心每场合计只能救 ${savesOf(ev)} 次。`
+        : _t`全部技能任选，没学过的也能用。攻击力 ${RUN.attack}、${RUN.hearts} 颗心，人人相同。护盾和回心不限次数，按技能说明生效。弹反架势在活动里禁用。`}</small></div>`;
       // The marks side by side, from bronze up, with a line that fills up to the best one reached.
       const goal = g => { const got = e.got.includes(g.id), ready = wait.includes(g.id), times = H.of(st).times[g.id];
         return `<div class="event-goal ${got ? 'got' : ready ? 'ready' : ''}">${H.medal(g.id, 40)}<b>${num(g.need)}</b><small>${g.name}${g.gift ? _t`，素材 ×${g.gift}` : ''}${times ? ` · ${_t`得过 ${times} 次`}` : ''}</small>
@@ -459,5 +472,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, weekOf, dayOf, endOf, eventOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, BY_MARK, BY_PLACE, PICKED, paid, prizeOf, choicesOf, offers, fetchPrize, create };
+  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, savesOf, capped, banned, weekOf, dayOf, endOf, eventOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, BY_MARK, BY_PLACE, PICKED, paid, prizeOf, choicesOf, offers, fetchPrize, create };
 })(typeof window !== 'undefined' ? window : globalThis);
