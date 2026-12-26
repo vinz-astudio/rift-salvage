@@ -365,10 +365,12 @@ window.BistroAudio = (() => {
   }
   function showFx() { document.documentElement?.classList?.toggle('fx-off', !prefs.fx); }
   showFx();
-  function settings(body) {
+  // part: 'feedback' for the page of sounds, 'screen' for picture, effects and touch; both without it.
+  function settings(body, part) {
     body.innerHTML = '<div class="account-card"></div>';
     const card = body.firstElementChild;
     for (const [id, label] of Object.entries({music:_t('背景音乐'), effects:_t('操作音效'), shake:_t('画面抖动'), fx:_t('战斗特效'), vibration:_t('按键触感')})) {
+      if (part && (part === 'screen') === ['music', 'effects'].includes(id)) continue;
       const row = document.createElement('label');
       row.className = 'gm-row';
       row.innerHTML = '<strong>' + label + '</strong><span class="gm-switch"><span></span><input type="checkbox" role="switch" aria-label="' + label + '"></span>';
@@ -404,7 +406,7 @@ window.BistroAudio = (() => {
     }
     const hint = document.createElement('div');
     hint.className = 'gm-hint';
-    hint.textContent = _t('进入餐厅后播放音乐，探索、战斗和培育各有自己的曲子。画面抖动遵循系统的减少动态效果设置。') + (iosTap ? _t('按键触感独立于音乐、音效和画面抖动。轻触力度由系统决定。') : navigator.vibrate ? '' : _t('当前浏览器不支持设备震动。'));
+    hint.textContent = part !== 'screen' ? _t('进入餐厅后播放音乐，探索、战斗和培育各有自己的曲子。') : _t('画面抖动遵循系统的减少动态效果设置。') + (iosTap ? _t('轻触力度由系统决定。') : navigator.vibrate ? '' : _t('当前浏览器不支持设备震动。'));
     card.appendChild(hint);
   }
   document.addEventListener('pointerdown', unlock, true);

@@ -370,6 +370,7 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   };
   const bad = pay(true, 'broken'); assert(bad[0] <= -4 && bad[0] >= -5 && bad[1] === 10, 'bad food is paid for but costs reputation: ' + bad);
   assert(pay(false, 'love', 3)[0] > 0, 'food better than promised adds reputation'); assert.equal(pay(false, 'love', 2)[0], 0, 'food as good as promised changes nothing');
+  assert.equal(pay(true, 'broken', 5)[0], 0, 'a guest who was sick never raises it, whatever the stars');
   c.__r = random; vm.runInContext('Math.random = __r', c);
   console.log('Reputation footfall and unhappy-guest penalty passed');
 }

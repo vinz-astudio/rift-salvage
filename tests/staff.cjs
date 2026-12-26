@@ -99,10 +99,12 @@ state.posts = { boss: null, chef: null, waiter: null, chef2: { x: 1, y: 1, rot: 
 same(Object.keys(g.visiblePosts()), ['boss', 'chef', 'chef2', 'waiter', 'waiter2', 'waiter3'], 'posts beyond the hired count stay hidden');
 assert.equal(g.visiblePosts().chef2.x, 1);
 
-// A sick face is only for a meal that will cost reputation; a weak cook with a dish of enough stars gets a plain face.
+// Cooking or stars below what the guest expects: a sick face, and the meal never raises the reputation (guests.cjs).
 for (const rep of [20, 100, 400, 1000, 4000, 20000]) for (const edibleStars of [0, 1, 2, 3, 4, 5]) {
   state.rep = rep; const seat = { uid: 1, phase: 'delivering', carrier: 'w', cookSkill: 0, edibleStars, darkStars: 0, isDark: false }; g.serve(seat);
-  assert.equal(seat.tasteResult, g.D.FAME.change(rep, g.D.FAME.served(edibleStars, 1, false)) < 0 ? 'broken' : 'meh', [rep, edibleStars].join()); same(seat.slips, ['taste']);
+  assert.equal(seat.tasteResult, 'broken', [rep, edibleStars].join()); same(seat.slips, ['taste']);
+  const well = { uid: 2, phase: 'delivering', carrier: 'w', cookSkill: 10, edibleStars, darkStars: 0, isDark: false }; g.serve(well);
+  assert.equal(well.tasteResult, edibleStars < g.D.FAME.expect(rep) - g.D.FAME.even ? 'broken' : 'love', 'good cook ' + [rep, edibleStars].join());
 }
 // Talent market: high reputation brings chefs up to the Lv.10 cap; so do waiters.
 let top = 0, low = 99, waiterTop = 0;
