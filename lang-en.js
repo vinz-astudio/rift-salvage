@@ -2003,7 +2003,6 @@ window.RIFT_EN = {
   "加宽": "Wide",
   "减速": "Slow",
   "出手！": "Strike!",
-  "精准 ": "Precise ",
   "挡住了": "Blocked",
   "失误": "Miss",
   "<div class=\"account-card highlight\"><b>体力 {0} / {1}</b><br><small>{2}，从零到满约 {3}。垂钓 −{4}，战斗 −{5}，采集 −{6}，撬锁 −{7}。</small></div>\n        <h3 class=\"trip-head\">便当 {8} / {9}</h3>\n        <div class=\"card-list\">{10}</div>\n        <h3 class=\"trip-head\">{11}</h3>\n        <p class=\"exp-note\">{12}</p>\n        {13}\n        <h3 class=\"trip-head\">战斗技能</h3>\n        <p class=\"exp-note\">{14}</p>\n        <div class=\"card-list\">{15}</div>\n        <h3 class=\"trip-head\">营地科技 {16} 级</h3>\n        <div class=\"card-row\"><span class=\"game-sprite advcamp\" style=\"--pos:{17}% 0\"></span><div class=\"rec-info\"><div class=\"rec-desc\">{18} 分钟恢复全部体力<br>收起后 {19} 分钟可再展开<br>每天传送 {20} 份便当{21}</div>{22}</div>{23}</div>\n        <h3 class=\"trip-head\">身上的收获 {24}{25}</h3>\n        <p class=\"exp-note\">扎营或点送回仓库。打输会丢掉约三成灰、青、蓝素材。</p>\n        <div class=\"card-list\">{26}</div>": "<div class=\"account-card highlight\"><b>Stamina {0} / {1}</b><br><small>{2}, full in ~{3}. Fish −{4}, Fight −{5}, Gather −{6}, Pick lock −{7}.</small></div>\n        <h3 class=\"trip-head\">Bento {8} / {9}</h3>\n        <div class=\"card-list\">{10}</div>\n        <h3 class=\"trip-head\">{11}</h3>\n        <p class=\"exp-note\">{12}</p>\n        {13}\n        <h3 class=\"trip-head\">Battle Skills</h3>\n        <p class=\"exp-note\">{14}</p>\n        <div class=\"card-list\">{15}</div>\n        <h3 class=\"trip-head\">Camp Tech Lv.{16}</h3>\n        <div class=\"card-row\"><span class=\"game-sprite advcamp\" style=\"--pos:{17}% 0\"></span><div class=\"rec-info\"><div class=\"rec-desc\">Full stamina in {18} min<br>Re-pitch {19} min after packing<br>Teleport {20} bento/day{21}</div>{22}</div>{23}</div>\n        <h3 class=\"trip-head\">Carried Loot {24}{25}</h3>\n        <p class=\"exp-note\">Camp or tap Send to store loot. Defeat drops ~30% of Scrap/Fine/Mutant Rare loot.</p>\n        <div class=\"card-list\">{26}</div>",
@@ -4174,4 +4173,9 @@ window.RIFT_EN = {
   "直接连点": "Just tap",
   "执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。": "Each license or rift level above 1 takes one hit off the rings of finds, chests and ruins. At 0 you just tap, and it counts as perfect.",
   "直接连点抢收": "Just tap to grab more",
+  "热身完毕": "Warmed up",
+  "火力全开": "Full blast",
+  "锅都沸了": "Boiling over",
+  "末日狂宴": "Doomsday feast",
+  "{0} 连击": "{0} combo",
 };

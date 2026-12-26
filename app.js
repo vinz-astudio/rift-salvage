@@ -2156,6 +2156,62 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     hands: 'heal', vamp_feast: 'heal'
   };
   const vfxKindForSkill = id => SKILL_VFX[id] || 'atk';
+  // How hot a fight is: the combo decides, in HEAT steps. The number shows the combo itself; the sides, the halo and the sparks show the heat,
+  // which a broken combo lowers by one step only. All of it is transform and opacity on elements that are there from the start.
+  const HEAT = [10, 25, 50, 100], heatOf = n => HEAT.filter(x => n >= x).length;
+  const HEAT_NAMES = [_t('热身完毕'), _t('火力全开'), _t('锅都沸了'), _t('末日狂宴')];
+  const stillness = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const heatHtml = () => '<div class="heat-fx" id="heatFx" aria-hidden="true"><i class="hf-rays"></i><i class="hf-side l"></i><i class="hf-side r"></i>'
+    + ['l', 'r'].map(side => [0, 1, 2].map(i => `<i class="hf-fire ${side}" style="--i:${i}"></i>`).join('')
+      + Array.from({ length: 9 }, (_, i) => `<i class="hf-ember ${side} n${i % 3}" style="--x:${(i * 37) % 21}%;--s:${4 + (i * 5) % 5}px;--t:${(1.5 + (i * 7 % 10) / 8).toFixed(2)}s;--d:-${(i * .43).toFixed(2)}s"></i>`).join('')).join('')
+    + '<i class="hf-hit l" id="heatL"></i><i class="hf-hit r" id="heatR"></i><i class="hf-halo" id="heatHalo"></i><i class="hf-flash" id="heatFlash"></i></div>';
+  const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div><i class="tip-burst" aria-hidden="true"></i><i class="tip-burst" aria-hidden="true"></i>';
+  let tipTurn = 0;
+  function setHeat(n) { activeTarget.heat = n; const fx = $('heatFx'); if (fx?.dataset) fx.dataset.heat = n; }
+  // Both sides light up at a press, the pressed one more. Hotter and harder hits are brighter.
+  function flashSides(right, strong) {
+    const heat = activeTarget.heat || 0, top = Math.min(1, .34 + heat * .13 + (strong ? .24 : 0)), calm = stillness();
+    for (const [id, mine] of [['heatL', !right], ['heatR', right]]) $(id)?.animate?.([{ opacity: mine || strong ? top : top * .4 }, { opacity: 0 }], { duration: strong ? 340 : 230, easing: 'ease-out' });
+    if (!calm) $('heatHalo')?.animate?.([{ transform: `scale(${strong ? 1.1 : 1.05})` }, { transform: 'none' }], 200);
+  }
+  // The number jumps at every hit; at a new step it leaps.
+  function bumpCombo(leap, strong) {
+    if (stillness()) return;
+    $('arenaCombo')?.querySelector?.('.combo-num')?.animate?.(leap
+      ? [{ transform: 'scale(.7)' }, { transform: 'scale(2.1) rotate(-6deg)', offset: .22 }, { transform: 'scale(.88) rotate(3deg)', offset: .5 }, { transform: 'scale(1.16)', offset: .72 }, { transform: 'none' }]
+      : [{ transform: `translateY(${strong ? -6 : -3}px) scale(${strong ? 1.42 : 1.24})` }, { transform: 'scale(.95)', offset: .6 }, { transform: 'none' }], { duration: leap ? 620 : strong ? 210 : 160, easing: 'ease-out' });
+  }
+  // What a press came to, above the pointer where it was pressed: small, and gone within half a second. The next arc lies elsewhere by then.
+  function tipPop(deg, word, count, kind) {
+    const stage = $('captureRing'), all = stage?.querySelectorAll?.('.tip-pop'), rings = stage?.querySelectorAll?.('.tip-burst');
+    if (!all?.length) return;
+    const i = tipTurn++ % all.length, a = deg * Math.PI / 180, left = (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top = (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', el = all[i], calm = stillness();
+    el.className = 'tip-pop ' + kind + ' h' + heatOf(count);
+    el.innerHTML = (word ? `<small>${word}</small>` : '') + (count ? `<b>×${count}</b>` : '');
+    Object.assign(el.style, { left, top }); Object.assign(rings[i].style, { left, top }); rings[i].className = 'tip-burst ' + kind;
+    const big = kind === 'crit' ? 1.3 : 1.12, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - ${y}px)) scale(${s})`;
+    el.getAnimations?.().forEach(x => x.cancel()); 
+    el.animate?.([{ opacity: 0, transform: at(0, .7) }, { opacity: 1, transform: at(3, big), offset: .14 }, { opacity: .95, transform: at(5, 1), offset: .4 }, { opacity: 0, transform: at(13, .96) }], { duration: kind === 'crit' ? 560 : 460, easing: 'ease-out' });
+    if (!calm) rings[i].animate?.([{ opacity: .95, transform: 'translate(-50%,-50%) scale(.45)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${kind === 'crit' ? 1.75 : 1.25})` }], { duration: 260, easing: 'ease-out' });
+  }
+  function heatUp(step, count) {
+    const el = $('heatWord');
+    if (el) { el.className = 'heat-word h' + step; el.innerHTML = `<b>${HEAT_NAMES[step - 1]}</b><small>${_t`${count} 连击`}</small>`; }
+    const calm = stillness();
+    el?.animate?.(calm ? [{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(2.2)' }, { opacity: 1, transform: 'scale(.94)', offset: .16 }, { opacity: 1, transform: 'scale(1.04)', offset: .28 }, { opacity: 1, transform: 'none', offset: .72 }, { opacity: 0, transform: 'translateY(-14px)' }], 1150);
+    $('heatFlash')?.animate?.([{ opacity: calm ? .3 : .8 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' });
+    cue('upgrade');
+  }
+  // After a press in a battle. was: the combo before it, deg: where the pointer was.
+  function pressFx({ hit, crit, parried, saved, sharp, right, was, deg, now }) {
+    const step = heatOf(now), leap = hit && step > heatOf(was);
+    if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
+    else if (now < was || !now && !parried && !saved) setHeat(Math.max(0, (activeTarget.heat || 0) - 1));
+    tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : sharp ? _t('精准') : '', hit ? now : 0, parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
+    if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
+    else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
+    if (leap) heatUp(step, now);
+  }
   function spawnHitImpact({ dmg = 0, crit = false, miss = false, parry = false, right = false, note = '' } = {}) {
     const vfx = $('arenaVfx');
     const foe = $('arenaFoe');
@@ -2166,15 +2222,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         foe.classList.add('foe-lunge');
         setTimeout(() => foe.classList?.remove?.('foe-lunge'), 260);
       }
-      if (vfx?.appendChild) {
-        while ((vfx.querySelectorAll?.('.dmg-pop')?.length || 0) >= 5) vfx.querySelector?.('.dmg-pop')?.remove?.();
-        const pop = document.createElement('div');
-        pop.className = 'dmg-pop miss';
-        pop.textContent = note || _t('失误');
-        vfx.appendChild(pop);
-        setTimeout(() => pop.remove?.(), 640);
-      }
-      return;
+      return;                                        // the word itself stands above the pointer (pressFx)
     }
     if (vfx?.appendChild) {
       while ((vfx.querySelectorAll?.('.vfx-impact')?.length || 0) >= 5) vfx.querySelector?.('.vfx-impact')?.remove?.();
@@ -2296,12 +2344,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cb = $('arenaCombo');
     const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
-    cb.innerHTML = rush
-      ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
-      : `<span class="combo-main">${way('left')}<span>${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
+    const comboHtml = rush
+      ? `<span class="combo-main"><span class="combo-num">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
+      : `<span class="combo-main">${way('left')}<span class="combo-num">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
-    cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : ringCombo() >= 1 ? 'combo-t1' : '';
+    if (cb.comboHtml !== comboHtml) { cb.comboHtml = comboHtml; cb.innerHTML = comboHtml; }      // the same text is not drawn again: it would cut the jump short
+    const comboStep = rush ? Math.max(2, activeTarget.heat || 0) : heatOf(ringCombo());
+    cb.className = ringCombo() || rush ? 'combo-t' + (comboStep + 1) : '';
     const outer = $('outerChargeRing');
     if (outer) {
       const ch = Math.max(0, Math.min(100, b.charge || 0));
@@ -2436,6 +2486,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (target.arena) {
       paintArena();
       recoil(hitRes.crit, r.taps % 2 === 1);
+      flashSides(r.taps % 2 === 1, hitRes.crit); bumpCombo(false, hitRes.crit);
       spawnHitImpact({ dmg: r.finish ? 0 : hitRes.dealt, crit: hitRes.crit, right: r.taps % 2 === 1 });
     } else $('capHitsTxt').innerHTML = '<b>×' + r.taps + '</b>';
     cue('hit'); impact(hitRes.crit ? 55 : 34, hitRes.crit);
@@ -2674,10 +2725,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </div>
           <div class="arena-vfx" id="arenaVfx"></div>
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
+          <div class="heat-word" id="heatWord" aria-hidden="true"></div>
         </div>
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+          ${heatHtml()}
           <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -2845,6 +2898,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ], heavy ? 190 : 120);
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
+    const was = activeTarget.battle.combo, deg = capAngle;
     const b = activeTarget.battle, phase = bossPhase(b), foe = activeTarget.boss?.play ? activeTarget.boss : null, fake = activeTarget.fake;
     const zone = activeTarget.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : null;
     const decoy = !!fake && !hit && !late && (capAngle - fake.deg + 360) % 360 <= fake.span;
@@ -2913,14 +2967,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       triggerArenaVfx('crit'); vfxFired = true;
     }
     if (hit) recoil(heavy, right);
-    // The numbers fly over the foe: nothing may cover the ring.
-    if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: r.note === 'crack' ? _t('碎甲 ') : sharp ? _t('精准 ') : '' });
+    // The damage flies over the foe; what the press came to stands above the pointer for a moment (pressFx).
+    if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: r.note === 'crack' ? _t('碎甲 ') : '' });
     else if (r.parried) { recoil(false, right); spawnHitImpact({ dmg: r.dealt, parry: true, right }); }
-    else spawnHitImpact({ miss: true, note: r.saved ? _t('挡住了') : '' });
+    else spawnHitImpact({ miss: true });
     if (hit) window.BistroAudio.strike(b.combo, heavy);
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
+    if (activeTarget?.arena) pressFx({ hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, now: b.combo });
   }
 
   window.addEventListener('keydown', e => {
@@ -8946,7 +9001,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const id of ['drawer', 'farmView', 'traderCall', 'buildPanel', 'socialModal']) watch.observe($(id), { childList: true, subtree: true });
   }
 
-  window.__RIFT_TEST__ = { todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
+  window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
     D, COIN, toast, cue, book, pageTop, codexBook, fameForNew, fameForRecipe,
