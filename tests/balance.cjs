@@ -1,7 +1,7 @@
 // Run from the game root: node tests/balance.cjs
 // Three ways to materials keep their places. Bosses: a short burst, most per minute, held back by energy. Cruises: several times the
 // minutes, more per energy. The factory: no energy, real hours of waiting, and a day of it brings less than a day of energy spent on bosses.
-// A quick win (速战) per energy: the materials of a fight by hand at the same rating (not above), at most half the gold, experience and pieces of gear,
+// A quick win (速战) per energy: the materials, gold and pieces of gear of a fight by hand at the same rating (not above), at most half the experience,
 // and at A less than a cruise. (At SS and SSS a fight by hand already beats a cruise.)
 // Worth is the list price of what comes in less what goes in.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
@@ -27,9 +27,10 @@ for (const [name, lv, grade, scan, cols, farmLv, plots] of [['new', 1, 0, 1, 8, 
     assert(quick(r) <= hand(r) + 1e-9, name + ' ' + r + ': materials per energy of a quick win are not above a fight by hand (' + Math.round(quick(r)) + ' / ' + Math.round(hand(r)) + ')');
     for (const x of grades) {
       const q = A.sweepPay(lv, x, r), h = A.bossPay(lv, x, A.RATING_MULT[r]), e = A.SWEEP.energy, hg = A.RATING_GEAR[r];   // hg: pieces of a fight by hand, as rateBattle gives them
-      for (const k of ['gold', 'battle', 'explore']) assert(q[k] / e <= .5 * h[k] / A.BOSS_ENERGY + 1, name + ' ' + r + ' ' + k + ': at most half of a fight by hand per energy');
-      assert(q.gear === hg && (q.gear === 0 || A.RATING_MULT[r] >= A.RATING_MULT.S), name + ' ' + r + ': the pieces of one fight, none below S');
-      assert(q.gear / e <= .5 * hg / A.BOSS_ENERGY, name + ' ' + r + ': per energy at most half the pieces of a fight by hand');
+      for (const k of ['battle', 'explore']) assert(q[k] / e <= .5 * h[k] / A.BOSS_ENERGY + 1, name + ' ' + r + ' ' + k + ': at most half of a fight by hand per energy');
+      assert.equal(q.gold / e, h.gold / A.BOSS_ENERGY, name + ' ' + r + ': gold per energy the same as a fight by hand');
+      assert(q.gear === hg * e / A.BOSS_ENERGY && (q.gear === 0 || A.RATING_MULT[r] >= A.RATING_MULT.S), name + ' ' + r + ': the pieces of two fights, none below S');
+      assert.equal(q.gear / e, hg / A.BOSS_ENERGY, name + ' ' + r + ': per energy the pieces of a fight by hand');
       const five = A.sweepPay(lv, x, r, 5);
       for (const k of Object.keys(q)) assert.equal(five[k], 5 * q[k], name + ' ' + r + ' ' + k + ': five at once pay five times one');
     }
