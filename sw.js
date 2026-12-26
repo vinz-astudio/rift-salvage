@@ -68,6 +68,7 @@ const PRECACHE_URLS = [
   './art/kit.webp',
   './art/heat.webp',
   './art/shards.webp',
+  './art/tap.webp',
   './art/end-back.webp',
   './art/end-zh.webp',
   './art/end-en.webp',
