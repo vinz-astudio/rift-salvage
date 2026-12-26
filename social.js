@@ -527,6 +527,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (name !== 'menu') reviewing = null;
     events.leave();
     view = name;
+    if (name === 'mail') mailTab = Object.keys(TABS)[0];
     $('socialModal').classList.add('open');
     G.cue('tap');
     renderView();

@@ -4884,8 +4884,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const g = state.guests.find(x => x.uid === uid);
     if (g?.phase !== 'escort') return;
     state.guests.splice(state.guests.indexOf(g), 1);
-    const { spriteId, custName, custIco, isDark } = g;
-    state.queue.unshift({ uid, spriteId, custName, custIco, isDark, patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false, held: true });
+    // The wait goes on where it was: nobody gets new patience for standing outside.
+    const { spriteId, custName, custIco, isDark, patienceMax, patienceLeft, patienceSec, unhappy, slips = [] } = g;
+    state.queue.unshift({ uid, spriteId, custName, custIco, isDark, patienceMax, patienceLeft, patienceSec, unhappy, slips, held: true });
     pushEvent(_t`🙋 服务员带 ${custName} 回到门口，排在队伍最前面`);
   }
   // One second of waiting inside (at the door: D.DOOR.wait). Returns true when patience has run out.
@@ -5594,7 +5595,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
                 <div style="font-size:11px;color:var(--muted);">${emp.trait ? `[${emp.trait}] · ` : ''}日薪 ${COIN}${emp.wage}/小时</div>
               </div>
             </div>
-            <span style="font-size:12px;color:${emp.onDuty ? '#9ef0aa' : 'var(--muted)'};">${statusTxt}</span>
+            <span style="flex:none;font-size:12px;color:${emp.onDuty ? '#9ef0aa' : 'var(--muted)'};">${statusTxt}</span>
           </div>
           <div style="font-size:12px;color:var(--muted);">${emp.unpaidDebt ? _t('<b style="color:var(--rose);">曾拖欠薪水（下次上班心情减半）</b>') : _t('薪资正常')}</div>
           <div class="stat-bars">
@@ -5992,7 +5993,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
-  const luring = skill => _t`招客 +${Math.round(D.DOOR.lure(skill) * 100)}%`;      // of a waiter standing at the door
+  const luring = skill => _t`招客 +${Math.round(D.DOOR.lure(skill) * 100)}% · 安抚 ${Math.round(D.DOOR.calm(skill) * 100)}%`;      // of a waiter standing at the door
   // How the diner is doing, on top of its upgrades. The kitchen clock redraws only this part, so its height never changes.
   function renderDinerInfo() {
     const seats = tableCount(), vessels = getTotalVesselsInVault(), waiting = waitingInside(), short = D.shortMoney, H = window.RIFT_HONORS;
@@ -6464,6 +6465,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function openCodex(key, tab = CODEX[key][0][0]) {
     Object.assign(codexView, { key, tab, cat: '', tier: '', q: '', open: null });
     renderCodex();
+    pageTop($('codexScroll'));
   }
   for (const key of Object.keys(CODEX)) $(key).onclick = () => openCodex(key);
   function renderCodex() {
@@ -7032,7 +7034,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
     draft = null;
     if (on && openWindow) closeDrawer();
-    editMode = on; buildPick = null;
+    editMode = on; buildPick = null; buildTab = BUILD_TABS[0][0];
     $('app').classList.toggle('building', on);
     $('buildPanel').hidden = !on; liftSheet(false);
     renderBuild();
@@ -7791,7 +7793,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function markFarmKeys() { for (const [id, sheet] of Object.entries(FARM_KEYS)) { $(id).classList.toggle('open', farmOpen === sheet); $(id).setAttribute('aria-expanded', String(farmOpen === sheet)); } }
   function dismissFarm() { farmOpen = -1; markFarmKeys(); $('farmSheet').hidden = true; $('farmLand').inert = false; }
   $('farmSheet').onclick = e => { if (e.target === $('farmSheet')) dismissFarm(); };
-  const farmKey = (key, sheet) => { $(key).onclick = () => { if (mainMode === 'farm') { if (farmOpen === sheet) return dismissFarm(); farmOpen = sheet; if (sheet === 'orders') refreshSwaps(); drawFarm(); if ($('farmList')) $('farmList').scrollTop = 0; } }; };
+  const farmKey = (key, sheet) => { $(key).onclick = () => { if (mainMode === 'farm') { if (farmOpen === sheet) return dismissFarm(); farmOpen = sheet; if (sheet === 'orders') { orderTab = 'rest'; refreshSwaps(); } drawFarm(); if ($('farmList')) $('farmList').scrollTop = 0; } }; };
   farmKey('farmUp', 'lv'); for (const [id, sheet] of Object.entries(FARM_KEYS)) farmKey(id, sheet);
   $('farmCollect').onclick = collectAll;
   // New plots under a finger would stop the swipe, so the scene waits until it lifts.
@@ -8032,7 +8034,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (m === 'hub') pageTop($('missions'));
     $('btnCodex').classList.toggle('active', m === 'codex');
     $('codexView').style.display = m === 'codex' ? 'flex' : 'none';
-    if (m === 'codex') renderCodex();
+    if (m === 'codex') openCodex(Object.keys(CODEX)[0]);
     for (const [id, scenes] of Object.entries(SCENE_BARS)) $(id).hidden = !scenes.includes(m);
     if (m === 'ar') {
       const dock = $('cruiseDock');
@@ -8084,9 +8086,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now !== 'lab') pageTop($(w.box), now);       // the lab has steps of its own
   }
   function showPage(win, page) { pageOf[win] = page; if (openWindow === win) drawWindow(); }
+  // A window always opens at its first tab and at the top, unless the caller names the tab.
   function openDrawer(win = 'bag', page = '') {
     if (adventure?.busy?.() && !activeTarget?.prep && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
-    if (page) pageOf[win] = page;
+    const { box, pages } = WINDOWS[win];
+    if (pages) pageOf[win] = page || pages[0][0];
+    if (win === 'kitchen') Object.assign(orderView, { on: false, cat: 'menu' });
     $('drawer').classList.add('open');
     markWindow(win);
     if (mainMode === 'ar') {
@@ -8096,7 +8101,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('drawerTitle').textContent = WINDOWS[win].title;
     for (const [id, { box }] of Object.entries(WINDOWS)) $(box).style.display = id === win ? 'block' : 'none';
     drawWindow();
-    pageTop($(WINDOWS[win].box));
+    pageTop($(box));
+    for (const list of $(box).querySelectorAll('*')) if (list.scrollTop) list.scrollTop = 0;   // the lists inside, such as the dishes
   }
   function closeDrawer(resume = true) {
     stopHeating();

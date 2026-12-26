@@ -605,11 +605,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
   // Waiters with nothing at all to do go out to the door, `max` at a time, after `rest` seconds without work; the way there takes about `walk`.
   // While one stands there more guests come (`lure`, by level, on top of the furniture) and the queue gets patience back instead of losing it:
-  // `calm` times as fast as it would run down. The second waiter adds half as much. Back over half, a guest forgets the long wait.
+  // `calm` times as fast as it would run down, also by level: a waiter of level 1 half as fast, one of level 5 a little faster. The second waiter adds half as much. Back over half, a guest forgets the long wait.
   const DOOR = {
-    max: 2, rest: 2, walk: 3, calm: .5, lure: skill => (4 + 2 * Math.max(1, Math.min(5, skill || 1))) / 100,
+    max: 2, rest: 2, walk: 3, lure: skill => (4 + 2 * Math.max(1, Math.min(5, skill || 1))) / 100, calm: skill => (35 + 15 * Math.max(1, Math.min(5, skill || 1))) / 100,
     // What the waiters at the door do together, from their levels, best first.
-    work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm / (i + 1) }), { lure: 0, calm: 0 }),
+    work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm(skill) / (i + 1) }), { lure: 0, calm: 0 }),
     // One second at the door for a guest in the queue. Returns true when patience has run out.
     wait(g, calm) {
       const step = 100 / Math.max(1, g.patienceSec);

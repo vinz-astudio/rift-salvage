@@ -16,7 +16,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { openDrawer, showPage, drawWindow, openCodex, drawCodex, codexView, renderLab, lab: () => lab };
+    globalThis.game = { get pageOf() { return pageOf; }, WINDOWS, CODEX, setMainMode, setBuildMode, orderView, build: t => t ? buildTab = t : buildTab, orders: t => t ? orderTab = t : orderTab, closeDrawer, openDrawer, showPage, drawWindow, openCodex, drawCodex, codexView, renderLab, lab: () => lab };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -38,4 +38,21 @@ assert.equal(after('tabMenu', () => { g.lab().view = 'pick'; g.renderLab(); }), 
 const html = fs.readFileSync('index.html', 'utf8');
 for (const key of ['data-page="rest:upg"', 'data-page="menu:price"', 'data-page="kitchen:tools"', 'data-page="trip:stats"', 'data-page="skills:tree"', 'id="codexTabs"', 'id="codexFilter"', 'id="bagFilter"'])
   assert(html.lastIndexOf('page-top', html.indexOf(key)) > html.lastIndexOf('drawer-scroll', html.indexOf(key)), key + ' must sit in the part that stays in view');
+// Every window, however it was left, opens again at its first tab. A key that names a tab still gets it.
+for (const [win, { key, pages }] of Object.entries(g.WINDOWS)) {
+  if (!pages) continue;
+  const names = pages.map(p => p[0]);
+  for (const page of names) {
+    g.closeDrawer(); g.openDrawer(win, page); assert.equal(g.pageOf[win], page, win + ' goes where the key says');
+    g.drawWindow(); assert.equal(g.pageOf[win], page, 'drawing again stays');
+    g.closeDrawer(); get(key).onclick(); assert.equal(g.pageOf[win], names[0], win + ' opens at the first tab after ' + page);
+  }
+}
+g.openDrawer('kitchen', 'market'); Object.assign(g.orderView, { on: true, cat: 'meat' }); g.closeDrawer(); get('btnKitchen').onclick();
+assert.equal(g.orderView.on, false); assert.equal(g.orderView.cat, 'menu'); g.closeDrawer();
+g.build('front'); g.setBuildMode(true); assert.equal(g.build(), 'table', 'decorating starts at the tables'); g.setBuildMode(false);
+g.setMainMode('farm'); g.orders('swap'); get('farmOrders').onclick(); assert.equal(g.orders(), 'rest', 'the orders start at the diner');
+g.openCodex('btnCodexWar', 'skill'); g.setMainMode('rest'); g.setMainMode('codex');
+assert.equal(g.codexView.key + g.codexView.tab, 'btnCodexMatfood', 'the codex starts at its first page');
+get('codexScroll').scrollTop = 300; get('btnCodexMat').onclick(); assert.equal(get('codexScroll').scrollTop, 0);
 console.log('Scroll position per page passed');

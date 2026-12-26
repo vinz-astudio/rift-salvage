@@ -388,7 +388,7 @@ if (require.main === module) (async () => {
     d.state.staff = [{ uid: 502, role: 'waiter', onDuty: true, shiftMorning: true, shiftEvening: true, spriteId: 10, name: 'w', skill: 3, stamina: 90, staminaMax: 90, mood: 90, loyalty: 90, wage: 1 }];
     let led = 0; for (let i = 0; i < 24 && !d.state.queue.length; i++) { d.run(1, check); led += d.state.guests[0]?.phase === 'escort'; }
     assert(led > 0, 'the waiter walks over and leads the way: ' + led);
-    assert.equal(d.state.queue[0].uid, 8002); assert(d.state.queue[0].patienceLeft > 95); assert(d.said.includes('🙋'));
+    assert.equal(d.state.queue[0].uid, 8002); assert(d.state.queue[0].patienceLeft < 100); assert(d.said.includes('🙋'));
     console.log('Race for a table, waiting inside and escort passed');
   }
   for (const side of ['R', 'L']) for (const door of [0, .5, 1]) {      // Nothing to do: through the door to the pavement, in sight, and the queue calms down. A dirty table calls the waiter in.

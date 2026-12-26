@@ -70,15 +70,16 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   assert.equal(a.target, 0); assert.equal(b.target, 0);
   touch(b.uid); assert.equal(state.seats[0].uid, b.uid); assert.equal(a.phase, 'waiting');
 }
-{ // A free waiter takes a waiting guest to the head of the queue: full patience again, and the next empty table is kept for them.
+{ // A free waiter takes a waiting guest to the head of the queue: with the patience that is left, and the next empty table is kept for them.
   setup({ tables: 1, staff: [worker('w1', 'waiter')] }); state.seats[0] = eating(1);
   state.queue = [fresh(), fresh()];
-  const a = add(); a.patienceLeft = 20; a.unhappy = true;
+  const a = add(); a.patienceLeft = 20; a.patienceSec = 1000; a.unhappy = true; a.slips = ['seat'];
   state.seats.push(); state.dirtyTables = []; plan();
   assert.equal(a.phase, 'escort'); assert.equal(tasks().w1.kind, 'escort'); assert.equal(tasks().w1.guest, a.uid);
   for (let i = 0; i < 5; i++) tick();
   assert.equal(state.queue[0].uid, a.uid, 'at the very front'); assert.equal(state.queue.length, 3);
-  assert(state.queue[0].patienceLeft > 90); assert.equal(state.queue[0].unhappy, false); assert.equal(state.rep, 500);
+  assert(state.queue[0].patienceLeft <= 20 && state.queue[0].patienceLeft > 18, 'no new patience outside'); assert.equal(state.queue[0].patienceSec, 1000);
+  assert.equal(state.queue[0].unhappy, true); assert.equal(state.queue[0].slips.join(), 'seat'); assert.equal(state.rep, 500);
   const other = add(); other.phase = 'waiting'; other.escort = null; state.staff = [];
   state.seats[0] = null; tick();
   const back = state.guests.find(g => g.uid === a.uid);
@@ -208,7 +209,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   door(1); const [q] = state.queue, step = 100 / q.patienceSec, calm = c.game.guestsPerHour();
   tick(); assert(q.patienceLeft < 25, 'still on the way: patience runs');
   for (let i = 0; i < D.DOOR.rest + D.DOOR.walk; i++) tick();
-  assert.equal(kinds(), 'door'); let before = q.patienceLeft; tick(); assert(Math.abs(q.patienceLeft - before - step * D.DOOR.calm) < 1e-9, 'patience comes back');
+  assert.equal(kinds(), 'door'); let before = q.patienceLeft; tick(); assert(Math.abs(q.patienceLeft - before - step * D.DOOR.calm(3)) < 1e-9, 'patience comes back');
   assert(Math.abs(c.game.guestsPerHour() / calm - 1 - D.DOOR.lure(3)) < 1e-9, 'and more guests come');
   assert.equal(q.unhappy, true); while (q.patienceLeft < 50) tick(); assert.equal(q.unhappy, false); assert.equal(q.slips.length, 0, 'the long wait is forgotten');
   for (let i = 0; i < 300; i++) tick(); assert.equal(q.patienceLeft, 100, 'never more than full');
@@ -219,6 +220,8 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   door(0); for (let i = 0; i < 9; i++) tick(); assert.equal(kinds(), ''); assert.equal(c.game.guestsPerHour(), calm);
   door(1); state.menu[1].active = false; for (let i = 0; i < 9; i++) tick(); assert.equal(kinds(), '', 'closed'); assert.equal(c.game.guestsPerHour(), calm);
   assert.deepEqual([1, 5].map(D.DOOR.lure), [.06, .14]);
+  assert.deepEqual([1, 2, 3, 4, 5].map(D.DOOR.calm), [.5, .65, .8, .95, 1.1], 'better waiters calm the queue faster');
+  assert(Math.abs(D.DOOR.work([1, 5]).calm - 1.35) < 1e-9, 'the best one counts in full, the second for half');
 }
 { // Last, because the live view then counts as open for a moment: a guest who finds the diner full while still outside is not waiting inside yet.
   const drain = prepare => { setup({ tables: 1 }); state.seats[0] = cooking(); prepare(); tick(); return Math.round((100 - state.seats[0].patienceLeft) * 100) / 100; };
