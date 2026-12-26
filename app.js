@@ -98,7 +98,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SYNC_CONFIG = window.RIFT_SYNC_CONFIG || { serverUrl: null, googleClientId: null };
   // One long case, 9 cells tall, widened column by column. 8 x 9 = 72 cells at the start, 24 x 9 = 216 at most,
   // the same capacity as the old 12 x 6 to 36 x 6 case.
-  const BAG_ROWS = 9, BAG_START = 8, BAG_MAX = 24, BOX_VERSION = 4;
+  const BAG_ROWS = 9, BAG_START = 8, BAG_CRAFT = 24, BOX_VERSION = 4;
+  // Columns past BAG_CRAFT are bought with gold only, at these prices (the 25th column first): a use for late gold.
+  const BAG_DEAR = [2e5, 4e5, 8e5, 15e5, 3e6, 6e6, 12e6, 24e6], BAG_MAX = BAG_CRAFT + BAG_DEAR.length;
   // One teleport energy pays for sending the box home and for each boss challenge. More comes every six hours, at 0, 6, 12 and 18 o'clock UTC+8 (D.ENERGY).
   // Slots are counted in half days, a refill at every half of one: up to v13.56 there was one refill per half day, so those saves need no conversion.
   const ENERGY_HELD = 999;   // rewards may go above ENERGY.most, but a broken save not above this
@@ -106,7 +108,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const energySlot = (now = Date.now()) => Math.floor((now + ZONE) / HALF_DAY * 2) / 2;
   const refillTime = () => { const d = new Date((energySlot() + .5) * HALF_DAY - ZONE); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const shortEnergy = need => _t`传送能源不足（需 ${need}），${refillTime()} 补充 ${D.ENERGY.add} 点`;
-  const columnCost = cols => Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
+  const columnCost = cols => BAG_DEAR[cols - BAG_CRAFT] || Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -3465,7 +3467,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).join('');
     const more = state.bagCols < BAG_MAX, cost = columnCost(state.bagCols);
     $('btnAddCol').hidden = !more;
-    if (more) $('btnAddCol').innerHTML = _t`<span>＋</span>加 1 列<br>${COIN}${cost}`;
+    if (more) $('btnAddCol').innerHTML = _t`<span>＋</span>加 1 列<br>${COIN}${D.money(cost)}`;
     renderItemMenu(picked);
     paintBagMap();
     renderField();
@@ -3543,7 +3545,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       out.push({ key: k, ico: pic, name: g.name + ' Lv.' + lv, text: lv ? g.text(lv) : _t('还没有'), next: lv < g.max ? _t`做到 Lv.${lv + 1}：` + g.text(lv + 1) : '', needs: lv < g.max ? asNeeds(D.FIELD[k](lv + 1)) : null,
         act: lv ? _t('升级') : _t('制作'), make: () => { state.gear[k]++; toast(pic + _t`${g.name} Lv.${state.gear[k]}`, true); } });
     }
-    const more = state.bagCols < BAG_MAX;
+    const more = state.bagCols < BAG_CRAFT;                       // past this only gold buys columns, at the box itself
     out.push({ key: 'column', ico: itemArtHtml({ pic: D.PACK.goods.chest }), name: _t('收纳箱加一列'), text: _t`现在 ${state.bagCols} 列 × ${BAG_ROWS} 格`, next: '', needs: more ? asNeeds(D.FIELD.column(state.bagCols)) : null, act: _t('制作'),
       make: () => { state.bagCols++; noteGuide('bigger_box'); toast(_t`收纳箱现在 ${state.bagCols} 列`); } });
     for (const k of ['booster']) {

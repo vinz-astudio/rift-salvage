@@ -239,14 +239,14 @@ console.log('Special fees and defeat losses passed');
   b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,0);
 
   // Column by column, dearer each time, up to the limit.
-  t.gold=1e6;let last=0;
-  while(t.bagCols<24){const g0=t.gold,c0=t.bagCols;b.get('btnAddCol').onclick();assert.equal(t.bagCols,c0+1);assert(g0-t.gold>last);last=g0-t.gold}
-  b.get('btnAddCol').onclick();assert.equal(t.bagCols,24);b.game.renderBag();assert(b.get('btnAddCol').hidden);
+  t.gold=6e7;let last=0;
+  while(t.bagCols<32){const g0=t.gold,c0=t.bagCols;b.get('btnAddCol').onclick();assert.equal(t.bagCols,c0+1);assert(g0-t.gold>last);last=g0-t.gold}
+  b.get('btnAddCol').onclick();assert.equal(t.bagCols,32);b.game.renderBag();assert(b.get('btnAddCol').hidden);
 
   // The map under the case always shows every column, how full it is, and the part on screen. Dragging it moves the view.
   const pane=b.get('bagScroll'),map=b.get('bagMap'),thumb=b.get('bagThumb').style;
   Object.assign(pane,{clientWidth:432,scrollLeft:0});b.get('bagGrid').offsetWidth=24*54;map.getBoundingClientRect=()=>({left:0,width:360});
-  t.boxes=[fill(3)];b.game.renderBag();
+  t.bagCols=24;t.boxes=[fill(3)];b.game.renderBag();   // the map is checked on a 24-column case
   const bars=[...b.get('bagFill').innerHTML.matchAll(/--full:(\d+)%/g)].map(m=>+m[1]);
   assert.equal(bars.length,24);assert.deepEqual(bars.slice(0,4),[100,100,100,0]);
   assert(b.get('bagNote').textContent.includes('还空 189 格'));

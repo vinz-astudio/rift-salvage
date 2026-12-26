@@ -478,7 +478,7 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 @media (max-height: 730px) { .bag-case { --cell: 31px; } }
 @media (min-height: 900px) { .bag-case { --cell: 41px; } }
 /* The add-column key takes the room left beside a short case, so it shows whole at the start. */
-.bag-add { width: auto; flex: 1 0 50px; min-width: 50px; font-size: 12px; line-height: 1.4; }
+.bag-add { width: auto; flex: 1 0 68px; min-width: 68px; font-size: 11px; line-height: 1.4; white-space: nowrap; }
 /* Goods: furniture, blueprints and supplies have a dashed edge, so they read apart from materials. */
 .bag-item.goods i { border-style: dashed; }
 .item-pic { display:block; flex:none; background:url('./art/pack.webp') 0 0 no-repeat; pointer-events:none; }
