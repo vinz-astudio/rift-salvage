@@ -1,9 +1,9 @@
 // The screens a new game does not have yet: staff, dishes, gear, farm sheets, orders, lessons, ranks, results. Same use as drive-all.mjs.
 // node tools/screens/drive-rich.mjs <outDir> <zh|en> [width] [height]   writes <lang>-r-*.png, <lang>-rich-report.json and <lang>-rich-geo.json
 import fs from 'node:fs'; import { open, sleep } from './cdp.mjs';
-const [out, lang = 'en', w = '390', h = '844'] = process.argv.slice(2), src = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), probe = src('./layout-probe.js'), geoProbe = src('./geo-probe.js');
+const [out, lang = 'en', w = '390', h = '844'] = process.argv.slice(2), src = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), probe = src('./layout-probe.js'), geoProbe = src('./geo-probe.js'), spillProbe = src('./spill-probe.js'), spill = {};
 const p = await open({ out, lang, width: +w, height: +h, ios: true }), { js, click } = p, geo = {}, report = {};
-const shot = async name => { report['r-' + name] = await js(probe); geo['r-' + name] = await js(geoProbe); await p.shot('r-' + name); };
+const shot = async name => { report['r-' + name] = await js(probe); geo['r-' + name] = await js(geoProbe); spill['r-' + name] = await js(spillProbe); await p.shot('r-' + name); };
 const S = '__RIFT_TEST__.getState()', page = async (key, id, ms = 500) => { await js(`(document.querySelector('[data-page="${id}"]')?.offsetWidth ? null : document.getElementById('${key}'))?.click()`); await sleep(400); await click(`[data-page="${id}"]`, ms); };
 try {
   await p.enter();
@@ -24,4 +24,4 @@ try {
   await js(`document.getElementById('raidTry')?.click()`); await sleep(3500); await shot('battle');
   console.log('done rich', lang);
 } catch (e) { console.log('ERR', e.message); }
-finally { fs.writeFileSync(`${out}/${lang}-rich-report.json`, JSON.stringify(report, null, 1)); fs.writeFileSync(`${out}/${lang}-rich-geo.json`, JSON.stringify(geo)); console.log(p.logs.join('\n')); p.close(); }
+finally { fs.writeFileSync(`${out}/${lang}-rich-report.json`, JSON.stringify(report, null, 1)); fs.writeFileSync(`${out}/${lang}-rich-geo.json`, JSON.stringify(geo)); fs.writeFileSync(`${out}/${lang}-rich-spill.json`, JSON.stringify(spill, null, 1)); console.log(p.logs.join('\n')); p.close(); }
