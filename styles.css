@@ -439,7 +439,8 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
   --cell: 35px; position: relative; padding: 9px; border: 3px solid #4a2c22; border-radius: 14px;
   background: linear-gradient(#c98a4e, #8f5a35); box-shadow: inset 0 0 0 2px #e6b36f, 0 4px 0 #2a1a18;
 }
-.bag-scroll { display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border: 2px solid #4a2c22; border-radius: 8px; background: #2c3f42; }
+/* The frame hugs the columns (centred when they are fewer than the room), so a box that fits has nothing to drag; more columns than fit scroll. */
+.bag-scroll { display: flex; width: fit-content; max-width: 100%; margin-inline: auto; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border: 2px solid #4a2c22; border-radius: 8px; background: #2c3f42; }
 /* Map of the whole case: filled share of each column, and a frame around the part on screen. Drag it to move. */
 .bag-map { position: relative; height: 38px; margin-top: 10px; border: 2px solid #c98a4e; border-radius: 8px; background: #1f2f32; overflow: hidden; touch-action: none; cursor: pointer; }
 .bag-fill { position: absolute; inset: 3px; display: flex; gap: 1px; align-items: stretch; }
@@ -451,8 +452,11 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
     linear-gradient(#1f2f32 2px, transparent 2px) 0 0 / var(--cell) var(--cell), #35504f;
   box-shadow: inset 0 10px 16px -8px #0009;
 }
-.bag-add { flex: none; width: 74px; border: 0; border-left: 3px dashed #c98a4e; background: #3a2a2c; color: #ffe2a4; font-size: 13px; font-weight: 800; line-height: 1.6; cursor: pointer; }
-.bag-add span { display: block; font-size: 26px; line-height: 1.2; }
+/* The add-column key stands beside the map under the case, not inside the scrolling box: inside, it made a box that fits (8 columns) stick out and drag sideways. */
+.bag-foot { display: flex; gap: 6px; margin-top: 10px; }
+.bag-foot .bag-map { flex: 1 1 0; min-width: 0; height: 44px; margin-top: 0; }
+.bag-add { flex: none; min-width: 72px; min-height: 44px; padding: 0 8px; border: 2px dashed #c98a4e; border-radius: 8px; background: #3a2a2c; color: #ffe2a4; font-size: 12px; font-weight: 800; line-height: 1.25; white-space: nowrap; cursor: pointer; }
+.bag-add span { font-size: 16px; }
 .bag-item { pointer-events: none; }
 .bag-item i {
   position: absolute; width: var(--cell); height: var(--cell); box-sizing: border-box; border: 0 solid color-mix(in srgb, var(--rc) 62%, #2a1a18);
@@ -477,8 +481,6 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 .item-acts .pill-btn.danger { background: #a8323f; border-color: #6e1e28; color: #fff; }
 @media (max-height: 730px) { .bag-case { --cell: 31px; } }
 @media (min-height: 900px) { .bag-case { --cell: 41px; } }
-/* The add-column key takes the room left beside a short case, so it shows whole at the start. */
-.bag-add { width: auto; flex: 1 0 68px; min-width: 68px; font-size: 11px; line-height: 1.4; white-space: nowrap; }
 /* Goods: furniture, blueprints and supplies have a dashed edge, so they read apart from materials. */
 .bag-item.goods i { border-style: dashed; }
 .item-pic { display:block; flex:none; background:url('./art/pack.webp') 0 0 no-repeat; pointer-events:none; }
@@ -1786,6 +1788,16 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 .adv-card .sweep-key:disabled { opacity:.4; }
 .sweep-n { flex:0 1 5.5em; min-width:0; text-align:center; font-size:22px; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .sweep-sum { box-sizing:border-box; height:2.9em; overflow:hidden; font-size:14px; line-height:1.45; text-align:center; }
+/* What a quick win gives up: it never changes with the number, so the card keeps its height. Fixed columns, labels may wrap (English), nothing reaches past the card. */
+.sweep-vs { width:100%; margin:8px 0 0; table-layout:fixed; border-collapse:collapse; font-size:12px; line-height:1.25; }
+.sweep-vs th, .sweep-vs td { padding:2px 3px; border-top:1px solid #d9c4a0; overflow-wrap:anywhere; vertical-align:middle; font-weight:700; }
+.sweep-vs thead th { border-top:0; color:#7a5a48; font-weight:900; }
+.sweep-vs tbody th { text-align:left; font-weight:700; }
+.sweep-vs th:nth-child(n+2), .sweep-vs td { width:5.4em; text-align:center; }
+.sweep-vs .vs-sub th { padding:3px 3px 1px; border-top:0; color:#7a5a48; font-size:11px; text-align:left; }
+.sweep-vs td.less { color:#a8321f; }
+.sweep-vs .coin { width:12px; height:12px; vertical-align:-2px; margin-right:2px; }
+@media (max-height:620px) { .sweep-vs { margin-top:4px; font-size:11px; line-height:1.2; } .sweep-vs th, .sweep-vs td { padding-block:1px; } .sweep-pick { margin:4px 0; } }
 /* A run of quick wins with more than 3 pieces of gear: one box, a picture each. */
 .gear-drop-box.gear-list b { display:block; margin-bottom:4px; }
 .gear-pics { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin:2px 0 4px; } .gear-pics > span { display:grid; place-items:center; aspect-ratio:1; border-radius:9px; background:#fff3d8; font-size:30px; line-height:1; }
@@ -3183,3 +3195,19 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .prize-tile { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; min-height:88px; padding:8px 4px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.04); color:inherit; font:inherit; cursor:pointer; }
 .prize-tile small { font-size:12px; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
 .prize-keys button[aria-pressed="true"], .prize-tile[aria-pressed="true"] { border-color:#ffcf54; background:#ffcf5426; }
+
+/* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
+   the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
+   Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content
+   that sticks out by a pixel (a turning pointer, a rounded width, a pop-up) then lets a finger drag it, and it springs back on release.
+   The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
+   Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
+.stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
+.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card {
+  overflow-x:hidden; overscroll-behavior-x:none;
+}
+/* The fight screen and the pages of the stage hold no row that slides: only up and down. Not on the boxes above that have a sliding row inside (a touch-action
+   is inherited by what is in the box, and would stop that row). When the phone lies on its side the screen's up and down are the page's left and right, and a
+   browser may count the axes of the screen or of the turned page: there nothing is forbidden, and the clip above does the work. */
+.stage, #app.ar-settling .stage { touch-action:pan-y; }
+html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }

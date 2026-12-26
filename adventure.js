@@ -514,6 +514,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const have = ratingOrder.indexOf(bestGrades?.[bossKey(boss.key, boss.grade)]), need = ratingOrder.indexOf(SWEEP.need[boss.grade]);
     return need >= 0 && have >= need;
   }
+  // The weekly rule: a quick win also wants a win by hand at that boss and difficulty in the current week (a practice fight or a quick win does not count).
+  // handWeeks: state.handWeek, the week number (the weekly event's weekOf, Monday 00:00 UTC+8) of the last win by hand for each boss+grade. Old saves have none: closed until the first win.
+  // week: the current one; nothing known (no events.js, a broken clock) means closed.
+  const weekNow = ms => { const n = global.RIFT_EVENTS?.weekOf?.(ms); return Number.isInteger(n) ? n : null; };
+  const sweepHanded = (handWeeks, boss, week) => week !== null && week !== undefined && handWeeks?.[bossKey(boss.key, boss.grade)] === week;
   // What a quick win pays for the best rating there: materials of SWEEP.energy / BOSS_ENERGY fights, the rest of one fight (see bossPay).
   // gear: the pieces of one fight at that rating (RATING_GEAR), of the usual tier. runs quick wins at once: every amount of one, times runs.
   function sweepPay(level, boss, rating, runs = 1) {
@@ -859,6 +864,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (boss?.grade === 2) global.RIFT_HONORS?.bossWon(api.state(), boss.key, elapsedSec);   // boards and medals: hard only
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.par : tInfo.par, flawless: !b.broken });
           if (boss) {
+            const week = weekNow(Date.now()); if (week !== null) (api.state().handWeek ||= {})[foeKey] = week;   // the week of the last win by hand: it keeps 速战 open (practice and quick wins never write it)
             const grades = api.state().bestGrades ||= {};
             // The record shown is the best rating and the fastest time at that rating; bestTimes stays the fastest win at any rating (unlocks).
             // An old save has a rating without its time: the next win at that rating brings one.
@@ -1217,8 +1223,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // What the quick win row says for a grade: open or not, the best rating there (only a known one), and the two lines. The toast of a closed key is the second line.
     function sweepNote(base, boss) {
-      const state = api.state(), have = state.bestGrades?.[bossKey(boss.key, boss.grade)], rating = ratingOrder.includes(have) ? have : '', open = sweepOpen(state.bestGrades, boss), need = SWEEP.need[boss.grade];
+      const state = api.state(), have = state.bestGrades?.[bossKey(boss.key, boss.grade)], rating = ratingOrder.includes(have) ? have : '', rated = sweepOpen(state.bestGrades, boss), need = SWEEP.need[boss.grade];
+      const open = rated && sweepHanded(state.handWeek, boss, weekNow(Date.now()));
       if (open) return { open, rating, head: _t`最高评级 ${rating}`, small: _t`每次 ${SWEEP.energy} 点能源，拿两场素材` };
+      if (rated) return { open, rating, head: _t('本周还没亲手打赢'), small: _t('亲手打赢一次，速战就开放') };   // rated well, but no win by hand this week
       const small = _t`亲手打到 ${need} 级就开放`;
       if (rating) return { open, rating, head: _t`最高评级 ${rating}`, small };
       // Old wins have a time but no rating: one more fight gives it.
@@ -1322,6 +1330,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (most < 1) return void toast(api.shortEnergy(SWEEP.energy));
       return { boss, note, most };
     }
+    // What a quick win gives up against a fight by hand, per energy. Every number comes from SWEEP and BOSS_ENERGY; the words are what the code does:
+    // materials are those of SWEEP.energy / BOSS_ENERGY fights; gold, experience and the piece count are those of one fight (sweepPay); the gear is gear[0] never gear[1];
+    // api.rare, bestTimes / bestGrades / gradeTimes, RIFT_HONORS.bossWon and the daily task win_fight only happen in the fight by hand. Static: it does not change with the number.
+    function sweepVs() {
+      const pct = x => Math.round(x * 100) + '%', fights = SWEEP.energy / BOSS_ENERGY, coin = n => `<i class="coin energy"></i>${n}`;
+      const mats = pct(fights * BOSS_ENERGY / SWEEP.energy), rest = pct(BOSS_ENERGY / SWEEP.energy);
+      const rows = [
+        [_t('一次花的能源'), coin(BOSS_ENERGY), coin(SWEEP.energy), 1],
+        [null, _t('每点能源得到')],
+        [_t('素材'), '100%', mats, mats === '100%' ? 0 : 1],
+        [_t('金币和经验'), '100%', rest, 1],
+        [_t('装备件数'), '100%', rest, 1],
+        [_t('最高品质装备、奇珍'), _t('有机会'), _t('没有'), 1],
+        [_t('成绩、排行、勋章、每日任务'), _t('计入'), _t('不计'), 1]
+      ];
+      return `<table class="sweep-vs"><thead><tr><th scope="col"></th><th scope="col">${_t('亲手打')}</th><th scope="col">${_t('速战')}</th></tr></thead><tbody>`
+        + rows.map(([name, hand, quick, worse]) => name === null ? `<tr class="vs-sub"><th colspan="3" scope="colgroup">${hand}</th></tr>`
+          : `<tr><th scope="row">${name}</th><td>${hand}</td><td${worse ? ' class="less"' : ''}>${quick}</td></tr>`).join('') + '</tbody></table>';
+    }
     // The row key: asks how many. The picked number lives here, not in the card, which paint() may rebuild at any time.
     function sweepPick() {
       if (!direct || fighting || card) return;
@@ -1329,14 +1356,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!ready) return;
       const { boss, note, most } = ready, lv = api.state().exploreLv;
       let runs = 1;
-      const sum = n => _t`${n * SWEEP.energy / BOSS_ENERGY} 场素材、${n} 场金币和经验` + (sweepPay(lv, boss, note.rating, n).gear ? _t`、${sweepPay(lv, boss, note.rating, n).gear} 件装备` : '');
+      const vs = sweepVs();
+      const sum = n => _t`${n * SWEEP.energy / BOSS_ENERGY} 场素材、${n} 场金币和经验` + (sweepPay(lv, boss, note.rating, n).gear === 1 ? _t('、1 件装备') : sweepPay(lv, boss, note.rating, n).gear ? _t`、${sweepPay(lv, boss, note.rating, n).gear} 件装备` : '');
       const off = on => on ? '' : ' disabled';
       show({
         settle: true, title: _t('速战几次？'),
         get text() {
           return gradeTag(boss) + `<div class="sweep-pick"><button class="sweep-key" id="sweepLess" aria-label="${_t('少一次')}"${off(runs > 1)}>−</button><span class="sweep-n" id="sweepN" aria-live="polite">${_t`${runs} 次`}</span>`
             + `<button class="sweep-key" id="sweepMore" aria-label="${_t('多一次')}"${off(runs < most)}>+</button><button class="sweep-key sweep-max" id="sweepMax" aria-label="${_t('最多')}"${off(runs < most)}>${_t('最多')}</button></div>`
-            + `<div class="sweep-sum" id="sweepSum">${sum(runs)}</div>`;
+            + `<div class="sweep-sum" id="sweepSum">${sum(runs)}</div>` + vs;
         },
         get keys() { return [[_t('速战') + sweepPill(runs), () => { if (Date.now() - sweptAt < 400) return; close(); sweep(runs); }], [_t('取消'), close]]; },
         // A step changes the number, the line and the pill in place: the finger is still on the key.
@@ -1952,5 +1980,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

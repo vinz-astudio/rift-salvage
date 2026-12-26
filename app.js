@@ -201,7 +201,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 5, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
-    bestGrades: {}, gradeTimes: {}, bestTimes: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating
+    bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
   function loadOrCreateLocalAccount() {
@@ -402,6 +402,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!save.bestGrades || typeof save.bestGrades !== 'object' || Array.isArray(save.bestGrades)) save.bestGrades = {};
     save.gradeTimes = Object.fromEntries(Object.entries(save.gradeTimes && typeof save.gradeTimes === 'object' ? save.gradeTimes : {}).filter(([, sec]) => Number.isFinite(sec) && sec > 0));
     if (!save.bestTimes || typeof save.bestTimes !== 'object') save.bestTimes = {};
+    save.handWeek = Object.fromEntries(Object.entries(save.handWeek && typeof save.handWeek === 'object' && !Array.isArray(save.handWeek) ? save.handWeek : {}).filter(([, week]) => Number.isInteger(week)));   // old saves have none: no record is made up
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
