@@ -1077,9 +1077,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Filled in items-extra.js. Better food has more suitable ways, and the codex always keeps 1 to 3 of them back.
   const TASTE = {}, NO_TASTE = { flav: '', tex: '', own: '', traits: '' }, HIDDEN_WAYS = [1, 1, 2, 2, 3, 3];
   const tasteOf = id => TASTE[id.replace(/__up$/, '')] || NO_TASTE;
+  // The likes the codex keeps back: the last letters of the table row. Only these can be found by the player.
+  function hiddenLikes(id) {
+    const t = tasteOf(id), hidden = t.tex ? HIDDEN_WAYS[ITEMS[id]?.tier] || 0 : 0;
+    return { f: t.flav.slice(t.flav.length - Math.floor(hidden / 2)), t: t.tex.slice(t.tex.length - Math.ceil(hidden / 2)) };
+  }
+  // What the player found by cooking, kept in the save by the app: { food: { f: flavours, t: textures, n: those not looked at yet } }.
+  // Anything that is not a hidden like of that food is ignored, so a broken record does no harm.
+  let findsNow = () => null;
+  const useFinds = fn => { findsNow = fn; };
+  function foundOf(id) {
+    let r = null; try { r = findsNow()?.[id]; } catch { r = null; }
+    const hid = hiddenLikes(id), mine = k => r && typeof r === 'object' && typeof r[k] === 'string' ? r[k] : '';
+    const f = [...hid.f].filter(x => mine('f').includes(x)).join(''), t = [...hid.t].filter(x => mine('t').includes(x)).join('');
+    return { f, t, n: [...f + t].filter(x => mine('n').includes(x)).join('') };
+  }
   function knownTaste(id) {
-    const t = tasteOf(id), hidden = t.tex ? HIDDEN_WAYS[ITEMS[id].tier] : 0;
-    return { ...t, hidden, tex: t.tex.slice(0, t.tex.length - Math.ceil(hidden / 2)), flav: t.flav.slice(0, t.flav.length - Math.floor(hidden / 2)) };
+    const t = tasteOf(id), hidden = t.tex ? HIDDEN_WAYS[ITEMS[id].tier] : 0, got = foundOf(id);
+    return { ...t, hidden: hidden - got.f.length - got.t.length, tex: t.tex.slice(0, t.tex.length - Math.ceil(hidden / 2)) + got.t, flav: t.flav.slice(0, t.flav.length - Math.floor(hidden / 2)) + got.f, found: got.f + got.t, fresh: got.n };
   }
   // One entry of the pot: char h, char limit factor k, pollution factor p, pollution added a, textures gained x (letter: strength).
   // Cancelling changes its traits and a seasoning's flavours: then t and f say what they are now.
@@ -1149,10 +1164,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // In char at the normal limit: a raised char limit moves range and best char up by the same factor (Vinz, 2026-12-26),
   // so the same place on the bar, and the same word for it, is always worth the same.
   function labRange(it, air) {
-    const def = ITEMS[it.id], taste = tasteOf(it.id), known = knownTaste(it.id), out = { good: 0, secret: 0, bad: 0 };
+    const def = ITEMS[it.id], taste = tasteOf(it.id), known = knownTaste(it.id), out = { good: 0, secret: 0, bad: 0, finds: [] };
     let wide = 0;
     const count = (likes, open, key, good, bad) => {
-      if (!likes.includes(key)) { wide -= bad; out.bad++; } else if (good) { wide += good; out.good++; if (!open.includes(key)) out.secret++; }
+      if (!likes.includes(key)) { wide -= bad; out.bad++; } else if (good) { wide += good; out.good++; if (!open.includes(key)) { out.secret++; out.finds.push(key); } }
     };
     // An item without a row in the table keeps its plain range: nothing is known to suit or spoil it.
     if (!isSpice(it.id) && taste !== NO_TASTE) {
@@ -1179,7 +1194,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const air = labAir(pot), food = pot.some(it => !isSpice(it.id)) ? pot.filter(it => !isSpice(it.id)) : pot;
     const pieces = food.reduce((n, it) => n + it.n, 0), edible = food.reduce((sum, it) => sum + ediblePoints(it, air) * it.n, 0) / (pieces || 1);
     const pollution = Math.round(pot.reduce((sum, it) => sum + labPollution(it), 0)), fit = { good: 0, secret: 0, bad: 0 };
-    for (const it of food) { const r = labRange(it, air); for (const k in fit) fit[k] += r[k]; }
+    // `secret` counts the new finds: likes the codex keeps back and the player has not found yet. `finds` names them once each: [food, letter].
+    const finds = new Map();
+    for (const it of food) { const r = labRange(it, air); for (const k in fit) fit[k] += r[k]; for (const l of r.finds) finds.set(it.id + l, [it.id, l]); }
+    fit.finds = [...finds.values()]; fit.secret = fit.finds.length;
     const stars = v => Math.max(0, Math.min(5, Math.round(v)));
     return { edible, pollution, fit, edibleStars: stars(edible / LAB.star), darkStars: stars(pollution / LAB.dark) };
   }
@@ -1390,6 +1408,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
-    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish
+    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, labTextures, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);

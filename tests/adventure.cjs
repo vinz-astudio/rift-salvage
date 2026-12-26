@@ -220,6 +220,12 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   const hit3 = rank => { const b = A.battle(162, [{ id: 'torch', on: 'combo3', rank }]); b.rng = () => .99; [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
   assert.equal(hit3(3) - hit3(1), 9, 'rank 3 torch: 105 % of the attack instead of 70 %');
   y.g.adventure.renderSkillTree(y.get('tabTrip'), 'tree'); const html = y.get('tabTrip').innerHTML; assert(html.includes('skill-tree') && html.includes('data-node="boil_pot"') && html.includes('data-node="solar"') && !html.includes('data-node="quantum"') && html.includes('data-branch="3"') && html.includes('技能树'), 'one branch at a time');
+  { const ad = y.g.adventure, keys = {}, pane = { innerHTML: '', querySelectorAll: sel => (keys[sel] ??= sel === '[data-node]' ? [{ dataset: { node: 'torch' } }] : sel === '[data-branch]' ? [{ dataset: { branch: '1' } }] : []) };
+    const shown = () => pane.innerHTML.includes('tree-detail'), pressed = () => /tree-node[^"]*pick/.test(pane.innerHTML);
+    ad.forgetTree(); ad.renderSkillTree(pane, 'tree'); assert(!shown() && !pressed() && pane.innerHTML.includes('tree-reset') && pane.innerHTML.includes('data-branch="3"'), 'no skill tapped: no panel');
+    keys['[data-node]'][0].onclick(); assert(shown() && pressed(), 'a tapped skill gets its panel'); ad.renderSkillTree(pane, 'tree'); assert(shown(), 'a redraw keeps it');
+    keys['[data-branch]'][0].onclick(); assert(!shown() && !pressed() && pane.innerHTML.includes('branch-1'), 'a branch tab is not a skill');
+    keys['[data-node]'][0].onclick(); ad.forgetTree(); ad.renderSkillTree(pane, 'tree'); assert(!shown(), 'opened again: no panel'); }
   const old = A.grow(A.normalize({ seed: 7, skills: [] }), ['torch', 'hands', 'mortar']);
   assert.equal(JSON.stringify(old.tree), '{"torch":1,"hands":1,"mortar":1,"smoker":1}'); assert.equal(A.pointsLeft(old), 0, 'what an old save could use is free');
   assert(!A.grow(A.normalize({ seed: 7, skills: [] }), ['solar']).tree.solar, 'the second lane is not given for free');
@@ -591,8 +597,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     y.get('raidGo').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100); assert.equal(s.energy, 11, 'one energy, no stamina');
     const b = y.g.target.battle, also = y.g.target.boss.also; assert.equal(!!also, boss.grade === 3, 'only hell mixes'); if (also) assert.notEqual(also.key, boss.key); assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
     for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
-    const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert(['C','B','A','S','SS','SSS'].includes(s.bestGrades[rec])); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock');
-    const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName + (also ? ' + ' + also.name : '')));
+    const rec = y.A.bossKey(boss.key, boss.grade); assert(!y.g.adventure.busy()); assert(s.bestTimes[rec] > 0); assert(['C','B','A','S','SS','SSS'].includes(s.bestGrades[rec])); assert.equal(s.bestTimes[rec], b.spent / 1000, 'timed by its own clock'); assert.equal(s.handWeek[rec], y.A.weekNow(now), 'a win by hand writes down its week');    const text = y.get('advCard').innerHTML; assert(text.includes(boss.name + ' · ' + boss.gradeName + (also ? ' + ' + also.name : '')));
     assert.equal(text.includes('难度可以挑战了'), boss.grade < 3);
     assert(s.gold >= gold + y.A.bossGold(3, boss) * .55);
     const got = Object.entries(s.vault).reduce((m, [id, n]) => { const d = (n - (vault[id] || 0)) / y.g.D.yieldOf(id, boss.yield); assert(Number.isInteger(d), 'every find brings the pieces of its grade'); m.all += d; if (y.g.D.ITEMS[id].cat === boss.cat) m.own += d; return m; }, { all: 0, own: 0 });
@@ -623,6 +628,14 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
     const span = y.g.ring.span, real = y.g.ring.angle, gapA = (f.deg - real - span + 720) % 360, gapB = (real - f.deg - f.span + 720) % 360; assert(gapA > 8 && gapB > 8 && gapA + gapB + span + f.span < 360.01, [gapA, gapB, span, f.span].join()); }
   assert(fakes > 150);
 }
+// A lock that holds through a miss keeps the combo on screen and in the width of the target.
+{
+  const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); a.raid = 0; y.g.mode('hub'); s.energy = 12; y.get('raidGo').onclick(); y.run(1); const t = y.g.target, b = t.battle, combo = () => y.get('arenaCombo').innerHTML;
+  b.max = b.hp = 1e9; b.skills = []; for (let i = 0; i < 3; i++) { y.g.press(true, false); y.run(4); } b.wide = b.slow = 0; const span = y.g.ring.span; assert(combo().includes('×3'), combo());
+  b.lock = 1; y.g.press(false); y.run(4); b.wide = 0; assert.equal(b.combo, 3); assert(combo().includes('×3'), 'the lock held: ' + combo()); assert.equal(y.g.ring.span, span);
+  y.g.press(false); y.run(4); assert(combo().includes('连击 0'), 'without the lock it breaks'); assert(y.g.ring.span < span);
+  b.fever = 9; y.g.press(true, false); y.run(4); assert(combo().includes('×2'), 'two a hit in a fever: ' + combo());
+}
 // A lost boss fight pays half the gold and battle experience of the damage done, and nothing for no damage.
 for (const part of [0, .6]) {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.raid = 0; y.g.mode('hub'); a.sta = 100;
@@ -642,7 +655,7 @@ for (const part of [0, .6]) {
 // Practice pays nothing and writes nothing down. A pause stops the clock; restart, prepare and leave.
 {
   const y = boot(), a = y.adv, s = y.g.state; a.raid = 0; a.raidGrade = 0; y.g.mode('hub'); s.energy = 0; a.sta = 50;
-  const seen = () => JSON.stringify([s.gold, s.vault, s.bestTimes, a.bxp, a.equipBag, s.exploreXp, { ...s.honors, rep: 0 }, s.dailyQuests, s.energy]), old = seen();
+  const seen = () => JSON.stringify([s.gold, s.vault, s.bestTimes, a.bxp, a.equipBag, s.exploreXp, { ...s.honors, rep: 0 }, s.dailyQuests, s.energy, s.handWeek]), old = seen();
   y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'no energy, no challenge');
   y.get('raidTry').onclick(); assert(y.g.adventure.busy()); y.run(3); const t = y.g.target; t.battle.bonus += 900; near1(a.sta, 50);
   for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
@@ -723,12 +736,14 @@ console.log('Boss records passed: the time goes with the best rating');
 
   // On the page.
   y.g.mode('hub'); s.exploreLv = lv; s.guide.done = true;
-  const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); }, note = () => y.get('raidSweepNote').innerHTML, shut = () => y.get('raidSweep').cls.has('shut'), toastOf = () => y.get('toast').textContent;
+  // pick: a win by hand this week is given for every rated boss, unless hand is false (the weekly rule has its own tests below).
+  const thisWeek = () => A.weekNow(now);
+  const pick = (i, g, hand = true) => { if (hand) s.handWeek = Object.fromEntries(Object.keys(s.bestGrades).map(k => [k, thisWeek()])); a.raid = i; a.raidGrade = g; y.g.mode('hub'); }, note = () => y.get('raidSweepNote').innerHTML, shut = () => y.get('raidSweep').cls.has('shut'), toastOf = () => y.get('toast').textContent;
   const press = () => { y.get('toast').textContent = ''; y.get('raidSweep').onclick(); }, wait = () => y.run(12);   // 480 ms: past the guard against a double tap
   const total = () => Object.values(s.vault).reduce((n, v) => n + v, 0);
   // Finds since the vault looked like `from`: the pieces over what the grade multiplies them with (vessels come single).
   const finds = (from, boss, has = () => true) => Object.entries(s.vault).reduce((n, [id, v]) => n + (D.ITEMS[id] && has(D.ITEMS[id]) ? (v - (from[id] || 0)) / D.yieldOf(id, boss.yield) : 0), 0);
-  const still = () => JSON.stringify([s.bestTimes, s.bestGrades, s.gradeTimes, s.daily, s.rares, { ...s.honors, rep: 0 }, s.guide.ease, s.met]);
+  const still = () => JSON.stringify([s.bestTimes, s.bestGrades, s.gradeTimes, s.handWeek, s.daily, s.rares, { ...s.honors, rep: 0 }, s.guide.ease, s.met]);
   const refused = why => { const was = still(), vault = total(), gold = s.gold, bxp = a.bxp || 0, energy = s.energy; wait(); press(); assert(!y.T.card && !y.g.adventure.busy(), 'no card, no fight'); assert(toastOf().includes(why), toastOf()); assert.equal(still(), was); assert.equal(total(), vault); assert.equal(s.gold, gold); assert.equal(a.bxp || 0, bxp); assert.equal(s.energy, energy); };
   s.energy = 12; s.bestTimes = {}; s.bestGrades = {}; pick(0, 0);
   assert(shut() && note().includes('速战还没开放') && note().includes('亲手打到 A 级就开放') && y.get('raidSweep').innerHTML.startsWith('🔒') && !y.get('raidSweep').innerHTML.includes('coin energy')); refused('亲手打到 A 级就开放');
@@ -776,6 +791,21 @@ console.log('Boss records passed: the time goes with the best rating');
     assert(/id="sweepLess"[^>]*disabled/.test(card.text) && !/id="sweepMore"[^>]*disabled/.test(card.text) && !/id="sweepMax"[^>]*disabled/.test(card.text) && /id="sweepLess" aria-label="[^"]+"/.test(card.text) && /id="sweepMore" aria-label="[^"]+"/.test(card.text), 'less is off at 1');
     const kept = y.get('sweepMore').onclick; y.get('sweepMore').onclick(); assert.equal(n(), '2 次'); assert(y.T.card === card, 'a step does not redraw the card'); assert(y.get('sweepMore').disabled && y.get('sweepMax').disabled && !y.get('sweepLess').disabled, 'five energy pay two at most');
     y.get('sweepMore').onclick(); assert.equal(n(), '2 次'); assert(card.text.includes('2 次') && card.text.includes('4 场素材') && card.text.includes('2 场金币和经验') && card.text.includes('2 件装备') && card.keys[0][0].includes('>4</em>'), 'text and key follow the number (a rebuild shows the same)');
+    // What a quick win gives up, before the player confirms: a table whose numbers come from the constants, the same at every count (so the card keeps its height).
+    { const table = t => (t.match(/<table class="sweep-vs">[\s\S]*<\/table>/) || [''])[0], vs = table(card.text), cells = r => (vs.match(new RegExp(`<th scope="row">${r}</th><td>(.*?)</td><td[^>]*>(.*?)</td>`)) || []).slice(1);
+      const coin = n => `<i class="coin energy"></i>${n}`, half = Math.round(100 * A.BOSS_ENERGY / A.SWEEP.energy) + '%';
+      assert(vs && vs.includes('>亲手打<') && vs.includes('>速战<'), 'two columns: by hand, quick');
+      assert.equal(J(cells('一次花的能源')), J([coin(A.BOSS_ENERGY), coin(A.SWEEP.energy)]), 'energy: 1 against 2, from the constants');
+      assert.equal(J(cells('素材')), J(['100%', '100%']), 'materials per energy are the same');
+      assert.equal(half, '50%'); assert.equal(J(cells('金币和经验')), J(['100%', half]), 'gold and experience: half per energy'); assert.equal(J(cells('装备件数')), J(['100%', half]), 'gear pieces: half per energy');
+      assert.equal(J(cells('最高品质装备、奇珍')), J(['有机会', '没有']), 'no top tier, no rares'); assert.equal(J(cells('成绩、排行、勋章、每日任务')), J(['计入', '不计']));
+      assert(!/\d/.test(vs.replace(/<tr><th scope="row">一次花的能源.*?<\/tr>/, '').replace(/<[^>]*>/g, '').replace(/\d+%/g, '')), 'no number typed in the words');
+      y.get('sweepMore').onclick(); assert.equal(table(card.text), vs, 'the table does not change with the count'); y.get('sweepLess').onclick(); assert.equal(table(card.text), vs);
+      // The claims are true: a quick win never takes the best gear tier (sweepAt above), pays half the gold per energy (sweepPay), and writes nothing (still()).
+      const b0 = at(0, 0), one = A.sweepPay(lv, b0, 'S'), hand = A.bossPay(lv, b0, A.RATING_MULT.S);
+      assert.equal(one.gold / A.SWEEP.energy, hand.gold / A.BOSS_ENERGY / 2); assert.equal(one.count / A.SWEEP.energy, hand.count / A.BOSS_ENERGY);
+      const css = fs.readFileSync('styles.css', 'utf8'); assert(/\.sweep-vs \{[^}]*table-layout:fixed/.test(css) && /\.sweep-sum \{[^}]*height:2\.9em/.test(css), 'fixed table, fixed sum line: no jump');
+      const helpText = fs.readFileSync('help.js', 'utf8'); assert(helpText.includes('不出奇珍') && helpText.includes('每日任务'), 'the boss help tells the same losses'); }
     y.get('sweepLess').onclick(); assert.equal(n(), '1 次'); assert(y.get('sweepLess').disabled && !y.get('sweepMore').disabled); y.get('sweepLess').onclick(); assert.equal(n(), '1 次');
     y.get('sweepMax').onclick(); assert.equal(n(), '2 次'); assert.equal(y.get('sweepMore').onclick, kept);
     assert.equal(s.energy, 5); y.get('advKey1').onclick(); assert(!y.T.card && s.energy === 5 && s.gold === gold && total() === vault && still() === was && (a.equipBag || []).length === 0, 'cancel costs nothing');
@@ -835,6 +865,39 @@ console.log('Boss records passed: the time goes with the best rating');
       }
       assert(paid >= 1 && J(saves[0]) !== J(before), 'the first save already holds all of it'); a.locked = []; y.get('advKey1').onclick();
     } }
+  // The weekly rule: per boss and difficulty, a win by hand in the current week (the weekly event's week) is also needed. Practice and quick wins do not count.
+  { const WEEK = 7 * 864e5, rated = (i, g, r = 'A') => { s.bestTimes = { [key(i, g)]: 50 }; s.bestGrades = { [key(i, g)]: r }; };
+    const was0 = now;
+    // The same week as the event's, whatever the device's time zone: Monday 00:00 UTC+8 is Sunday 16:00 UTC.
+    assert.equal(A.weekNow(Date.UTC(2026, 11, 27, 15, 59, 59)) + 1, A.weekNow(Date.UTC(2026, 11, 27, 16, 0, 0))); assert.equal(A.weekNow(Date.UTC(2026, 11, 27, 16, 0, 0)), A.weekNow(Date.UTC(2026, 11, 28, 15, 59, 59)));
+    assert.equal(A.sweepHanded({ [key(0, 0)]: 5 }, at(0, 0), 5), true); for (const bad of [4, 6, null, undefined, NaN, '5']) assert.equal(A.sweepHanded({ [key(0, 0)]: 5 }, at(0, 0), bad), false); for (const bad of [undefined, null, [], { [key(0, 0)]: '5' }, { [key(0, 0)]: 4 }, { [key(0, 1)]: 5 }, { [key(1, 0)]: 5 }]) assert.equal(A.sweepHanded(bad, at(0, 0), 5), false);
+    // Rated well, but no record of the week (an old save has none): closed, and the card says what is missing. Nothing is made up from old wins.
+    rated(0, 0); delete s.handWeek; pick(0, 0, false);
+    assert(shut() && note().includes('本周还没亲手打赢') && note().includes('亲手打赢一次，速战就开放') && y.get('raidSweep').innerHTML.startsWith('🔒')); refused('亲手打赢一次');
+    for (const week of [thisWeek() - 1, thisWeek() + 1, 'x', null, 1.5]) { s.handWeek = { [key(0, 0)]: week }; pick(0, 0, false); assert(shut(), String(week)); refused('亲手打赢一次'); }
+    s.handWeek = { [key(0, 1)]: thisWeek(), [key(1, 0)]: thisWeek() }; pick(0, 0, false); assert(shut(), 'another difficulty or boss does not count'); refused('亲手打赢一次');
+    s.handWeek = { [key(0, 0)]: thisWeek() }; pick(0, 0, false); assert(!shut() && note().includes('最高评级 A'));
+    // Too low a rating says so first.
+    rated(0, 0, 'B'); s.handWeek = { [key(0, 0)]: thisWeek() }; pick(0, 0, false); assert(shut() && note().includes('亲手打到 A 级就开放')); refused('亲手打到 A 级就开放');
+    // A quick win writes no week. A window opened this week and confirmed in the next is refused at the paying tap, so is a run of several, so is "Again".
+    for (const more of [0, 3]) {
+      rated(0, 0); s.handWeek = { [key(0, 0)]: thisWeek() }; s.energy = 30; a.equipBag = []; pick(0, 0, false); wait(); press(); assert(y.T.card && y.T.card.title === '速战几次？');
+      for (let k = 0; k < more; k++) y.get('sweepMore').onclick();
+      const week = J(s.handWeek), energy = s.energy, vault = total(), gold = s.gold, same = still(); now += WEEK; y.get('toast').textContent = ''; y.get('advKey0').onclick();
+      assert.equal(s.energy, energy, 'no energy'); assert.equal(total(), vault); assert.equal(s.gold, gold); assert.equal(still(), same); assert(!y.T.card || y.T.card.title !== '速战完成'); assert(toastOf().includes('亲手打赢一次'), toastOf()); assert.equal(J(s.handWeek), week);
+      now = was0; wait();
+    }
+    { rated(0, 0); s.handWeek = { [key(0, 0)]: thisWeek() }; s.energy = 30; a.equipBag = []; pick(0, 0, false); wait(); press(); wait(); y.get('advKey0').onclick(); assert(y.T.card.title === '速战完成');
+      const week = J(s.handWeek), energy = s.energy; assert.equal(week, J({ [key(0, 0)]: thisWeek() }), 'a quick win writes no week'); now += WEEK; wait(); y.get('toast').textContent = ''; y.get('advKey0').onclick();
+      assert.equal(s.energy, energy, 'again: the week is checked once more'); assert(!y.T.card || y.T.card.title !== '速战完成'); assert(toastOf().includes('亲手打赢一次')); now = was0; wait(); }
+    // The week after: closed until its first win by hand; then open again.
+    rated(0, 0); s.handWeek = { [key(0, 0)]: thisWeek() }; now += WEEK; pick(0, 0, false); assert(shut() && note().includes('本周还没亲手打赢')); s.handWeek[key(0, 0)] = thisWeek(); pick(0, 0, false); assert(!shut()); now = was0; wait();
+    // A save: no week is made up from old wins, and broken values go.
+    { y.g.saveState(); const sv = JSON.parse(db[SAVE]); delete sv.handWeek; sv.bestGrades = { [key(0, 0)]: 'SSS' }; sv.bestTimes = { [key(0, 0)]: 50 }; const old = boot({ [SAVE]: JSON.stringify(sv) });
+      assert.equal(J(old.g.state.handWeek), '{}'); old.g.mode('hub'); old.adv.raid = 0; old.adv.raidGrade = 0; old.g.mode('hub'); assert(old.get('raidSweep').cls.has('shut'), 'old save: closed');
+      sv.handWeek = { [key(0, 0)]: thisWeek(), [key(0, 1)]: 'x', [key(0, 2)]: 2.5, [key(0, 3)]: null }; assert.equal(J(boot({ [SAVE]: JSON.stringify(sv) }).g.state.handWeek), J({ [key(0, 0)]: thisWeek() }));
+      sv.handWeek = [1, 2]; assert.equal(J(boot({ [SAVE]: JSON.stringify(sv) }).g.state.handWeek), '{}'); }
+  }
   // Not during a fight, and not with a card open.
   { pick(0, 0); s.energy = 12; y.get('raidTry').onclick(); assert(y.g.adventure.busy()); y.get('raidSweep').onclick(); assert.equal(s.energy, 12); y.get('btnPause').onclick(); y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); }
 }

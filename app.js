@@ -116,7 +116,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
-  const BOOK_KEYS = ['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'];   // order of `today` in the books; stands here because loading a save needs it
+  const BOOK_KEYS = ['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'], FAME_WIDTH = 14;   // order of `today` in the books; stands here because loading a save needs it
   const defaultState = () => ({
     nextUid: 1,
     boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
@@ -151,6 +151,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     honors: window.RIFT_HONORS.normalize(),
     rares: [],   // ids of D.RARES that were found
     met: [],   // creatures, bosses and ruin sites the player ran into, for the codex
+    finds: {},   // likes the player found by cooking, only for foods that have some: { food: { f: flavours, t: textures, n: ones the codex entry has not shown yet } }
     furnitureInv: { f_scrap_table: 1 },
     layout: [
       { uid: 100, id: 'f_counter', x: 3, y: 0, rot: 0 },
@@ -201,7 +202,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 5, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
-    bestGrades: {}, gradeTimes: {}, bestTimes: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating
+    bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
   function loadOrCreateLocalAccount() {
@@ -389,6 +390,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cooked = (save.dishes || []).filter(d => !d?.isUR).length;
     if (cooked > (save.lessons.n.cook_dish || 0)) save.lessons.n.cook_dish = cooked;
     save.had = obj(save.had) ? save.had : {};
+    // Found likes: only hidden likes of real foods stay, in the order of the table. A broken record is dropped, never an error.
+    save.finds = Object.fromEntries(Object.entries(obj(save.finds) ? save.finds : {}).flatMap(([id, r]) => {
+      if (!D.ITEMS[id] || !obj(r)) return [];
+      const hid = D.hiddenLikes(id), pick = (all, k) => [...all].filter(x => typeof r[k] === 'string' && r[k].includes(x)).join('');
+      const f = pick(hid.f, 'f'), t = pick(hid.t, 't'), n = pick(f + t, 'n');
+      return f || t ? [[id, { ...(f ? { f } : {}), ...(t ? { t } : {}), ...(n ? { n } : {}) }]] : [];
+    }));
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
     // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
@@ -402,6 +410,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!save.bestGrades || typeof save.bestGrades !== 'object' || Array.isArray(save.bestGrades)) save.bestGrades = {};
     save.gradeTimes = Object.fromEntries(Object.entries(save.gradeTimes && typeof save.gradeTimes === 'object' ? save.gradeTimes : {}).filter(([, sec]) => Number.isFinite(sec) && sec > 0));
     if (!save.bestTimes || typeof save.bestTimes !== 'object') save.bestTimes = {};
+    save.handWeek = Object.fromEntries(Object.entries(save.handWeek && typeof save.handWeek === 'object' && !Array.isArray(save.handWeek) ? save.handWeek : {}).filter(([, week]) => Number.isInteger(week)));   // old saves have none: no record is made up
     for (const u of D.UTENSILS) grantStove(save, u);
     const old = Math.trunc(Number(save.exploreLv)) || 1;
     if (old > 3) save.legacyExploreLv = old;
@@ -810,6 +819,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const copyOf = (st, extra = {}) => ({ gold: st.gold || 0, rep: st.rep || 0, lv: st.exploreLv || 1, data: JSON.stringify(st), ...extra });
 
   let state = loadState();
+  D.useFinds(() => state.finds);   // what the player found counts as known wherever D.knownTaste is asked
   if (saveBroken) {
     // The save could not be read. Keep the text, and never let the fresh start replace the account copy by itself.
     keepBackup('broken', 'broken', { data: saveBroken });
@@ -1994,10 +2004,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const captureStage = () => $(activeTarget?.stage || 'stageBox');
   // The field weapon widens the arc in every fight: AR ambushes and map battles.
   const weaponArc = () => activeTarget.battle && !activeTarget.event ? 1 + (activeTarget.weapon || 0) * .05 : 1;
+  // A battle counts its own combo (a lock keeps it through a miss, fever adds two a hit); the other rings count here.
+  const ringCombo = () => activeTarget?.battle ? activeTarget.battle.combo : capCombo;
   function captureSpan() {
     const b = activeTarget.battle;
-    if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step - (activeTarget.boss.shrink || 0) + Math.min(capCombo, 4) * 2) * b.arc() * weaponArc());
-    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, capCombo) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
+    if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step - (activeTarget.boss.shrink || 0) + Math.min(ringCombo(), 4) * 2) * b.arc() * weaponArc());
+    if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, ringCombo()) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
@@ -2120,7 +2132,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = activeTarget?.battle;
     const lives = b ? b.lives : Math.ceil(capStab / 34);
     if (lives <= 1) return 'weak';
-    if (capCombo >= 5) return 'fierce';
+    if (ringCombo() >= 5) return 'fierce';
     return 'calm';
   }
   let ringBannerTimer = null;
@@ -2262,7 +2274,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
       buffsEl.innerHTML = drill + (boss?.gradeName ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.gradeColor}">${boss.gradeName}</span>` : '')
-        + (boss?.tags || []).map(t => `<span class="foe-icon-pill is-grade" style="--gc:${t.color}">${t.name}</span>`).join('') + (boss?.endless ? pill('🛟', _t('可救'), b.saves || '0') : '')
+        + (boss?.tags || []).map(t => `<span class="foe-icon-pill is-grade" style="--gc:${t.color}">${t.name}</span>`).join('') + (boss?.endless && Number.isFinite(b.saves) ? pill('🛟', _t('可救'), b.saves || '0') : '')
         + (boss?.also ? `<span class="foe-icon-pill is-grade" style="--gc:${boss.also.color}">+ ${boss.also.name}</span>` : '')
         + (!hasGame(boss, 'armor') ? '' : b.plates ? pill('⛓️', _t('铁甲'), b.plates) : pill('💥', _t('甲碎'), b.bare))
         + (b.venom > 0 ? pill('☠️', _t('中毒'), Math.ceil(b.venom)) : '')
@@ -2282,14 +2294,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // One mark on each side, the wrong side faint: the number stays in the middle. Drawn, as an iPhone shows ◀ and ▶ as emoji.
     const way = side => `<i class="way ${side}${zone === 'purple' ? ' both' : zone === side ? '' : ' off'}"></i>`;
     const cb = $('arenaCombo');
-    const normPct = Math.min(50, capCombo * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
+    const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
     cb.innerHTML = rush
       ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
-      : `<span class="combo-main">${way('left')}<span>${capCombo > 0 ? '×' + capCombo : _t('连击 0')}</span>${way('right')}</span>`
+      : `<span class="combo-main">${way('left')}<span>${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
-    cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : capCombo >= 1 ? 'combo-t1' : '';
+    cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : ringCombo() >= 1 ? 'combo-t1' : '';
     const outer = $('outerChargeRing');
     if (outer) {
       const ch = Math.max(0, Math.min(100, b.charge || 0));
@@ -2861,13 +2873,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('capPoint').setAttribute('fill', !hit ? '#ff8d7d' : isCrit ? '#ffe066' : '#98ffae');
     setFaceExpr(!hit ? 'awkward' : isCrit ? 'fierce' : 'glad');
     if (hit) {
-      capTravel = 0; capHits++; capCombo++;
+      capTravel = 0; capHits++;
       // Each boss has its own rhythm of turns and distances.
       const { boss } = activeTarget;
       if (!boss || boss.turns(phase, capHits)) capDir *= -1;
       // Place the next arc ahead in the NEW direction, with a clear gap after the press.
       placeArc();
-    } else { capMissed = true; capCombo = 0; if (activeTarget.boss) capTravel = 0; }
+    } else { capMissed = true; if (activeTarget.boss) capTravel = 0; }
     let vfxFired = false;
     if (r.chargeFull) noteGuide('break');
     if (r.fired?.length) noteGuide('skill_fire');
@@ -2905,7 +2917,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: r.note === 'crack' ? _t('碎甲 ') : sharp ? _t('精准 ') : '' });
     else if (r.parried) { recoil(false, right); spawnHitImpact({ dmg: r.dealt, parry: true, right }); }
     else spawnHitImpact({ miss: true, note: r.saved ? _t('挡住了') : '' });
-    if (hit) window.BistroAudio.strike(capCombo, heavy);
+    if (hit) window.BistroAudio.strike(b.combo, heavy);
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
@@ -4206,6 +4218,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnServeBack').onclick = () => setLabView('pot');
     $('btnServeDish').onclick = plateDish;
   }
+  // Keeps what a dish found: [food, letter] pairs that were not known before. Each is written once, and marked new until the codex entry was looked at.
+  function noteFinds(list) {
+    if (!state.finds || typeof state.finds !== 'object' || Array.isArray(state.finds)) state.finds = {};
+    for (const [id, l] of list) {
+      const hid = D.hiddenLikes(id), k = hid.f.includes(l) ? 'f' : hid.t.includes(l) ? 't' : '';
+      if (!k) continue;
+      const r = state.finds[id] ||= {};
+      if (typeof r[k] === 'string' && r[k].includes(l)) continue;
+      r[k] = (typeof r[k] === 'string' ? r[k] : '') + l; r.n = (typeof r.n === 'string' ? r.n : '') + l;
+    }
+  }
   function plateDish() {
     const d = wip();
     if (!canServe() || !takeRaw()) return;
@@ -4220,6 +4243,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       edibleStars: r.edibleStars, darkStars: r.darkStars
     };
     lab.fame = fameForNew(dish);
+    noteFinds(r.fit.finds);
     state.dishes.unshift(dish);
     state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(dish.edibleStars, dish.steps, false, dish.materials) };
     state.labDraft = newDraft();
@@ -4230,12 +4254,42 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What the stars mean, in words.
   const dishWord = d => [_t('正常客人吃不下，换个火候再试'), _t('勉强能吃，还能更好'), _t('味道还行，再调一调'), _t('不错，客人会喜欢'), _t('很拿手的一道菜'), _t('完美！招牌菜就是它')][d.edibleStars] + (d.darkStars > 2 ? _t('。暗黑食客会喜欢') : '');
   // The finished dish as it is served, with a key for another way to lay it out (plating.js). The chosen way is kept with the dish.
-  const plateHtml = (dish, size) => `<div class="plate-pic"><canvas data-plate="${dish.id}" data-size="${size}" style="width:${size}px;height:${size}px" role="img" aria-label="${dish.name}"></canvas><button class="pill-btn" data-replate="${dish.id}">${_t('换一版摆法')}</button></div>`;
+  // zoom: the picture is a key that shows it large (price page).
+  const plateHtml = (dish, size, zoom = false) => {
+    const cv = `<canvas data-plate="${dish.id}" data-size="${size}" style="width:${size}px;height:${size}px" role="img" aria-label="${dish.name}"></canvas>`;
+    return `<div class="plate-pic">${zoom ? `<button class="plate-zoom" data-zoom-dish="${dish.id}" aria-label="${_t('放大看')}">${cv}</button>` : cv}<button class="pill-btn" data-replate="${dish.id}">${_t('换一版摆法')}</button></div>`;
+  };
+  // The large view of one dish picture: painted from the plating source at its own size, not a small picture made bigger.
+  let dishView = null;
+  function closeDishPic() { dishView?.remove(); dishView = null; }
+  function zoomDish(id) {
+    const dish = state.dishes.find(d => String(d.id) === id);
+    if (!dish) return;
+    closeDishPic();
+    const view = dishView = document.createElement('div');
+    view.className = 'dish-pic-view';
+    view.setAttribute('role', 'dialog');
+    view.setAttribute('aria-modal', 'true');
+    view.setAttribute('aria-label', dish.name);
+    view.innerHTML = `<div class="dish-pic-card"><canvas data-plate="${dish.id}" role="img" aria-label="${dish.name}"></canvas></div><button class="dish-pic-x" aria-label="${_t('关闭')}">✕</button>`;
+    view.onclick = closeDishPic;
+    $('app').appendChild(view);
+    const cv = view.querySelector?.('canvas'), room = Math.min(view.clientWidth || 340, view.clientHeight || 340), size = Math.max(200, Math.min(640, room - 64));
+    if (cv) { cv.dataset.size = String(size); cv.style.width = cv.style.height = size + 'px'; }
+    wirePlates(view);
+    view.querySelector?.('.dish-pic-x')?.focus();
+  }
   function wirePlates(root) {
     const find = id => state.dishes.find(d => String(d.id) === id);
     const draw = el => window.Plating?.fill(el, id => { const d = find(id); return d && { ...d, methods: dishMethods(d) }; });
     draw(root);
     root.querySelectorAll('[data-replate]').forEach(b => { b.onclick = () => { Plating.next(find(b.dataset.replate)); saveState(); draw(b.parentElement); }; });
+  }
+  // The new finds of a dish, one short line per food: the food, then each flavour or texture it was found to like.
+  function findsHtml(finds) {
+    const by = new Map();
+    for (const [id, l] of finds || []) if (D.ITEMS[id]) by.set(id, [...(by.get(id) || []), D.FLAVORS[l] ? _t`味道：${D.FLAVORS[l]}` : _t`口感：${D.TEXTURES[l]}`]);
+    return by.size ? `<ul class="done-finds">${[...by].map(([id, words]) => `<li><b>${D.ITEMS[id].name}</b>${words.map(w => `<span>${w}</span>`).join('')}</li>`).join('')}</ul>` : '';
   }
   function renderLabResult(root) {
     const { dish, fit } = lab.last, lacks = missingStations(dish.methods);
@@ -4246,6 +4300,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="done-name">${starCorner(dish)}<small>${_t('已收进菜单')}</small><b>${dish.name}</b></div>
         <div class="done-plate">${plateHtml(dish, 220)}<span>${dishWord(dish)}</span></div>
         <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${fact(fit.good, _t('合口味'), 'good')}${fact(fit.bad, _t('不合口味'), 'bad')}${fact(fit.secret, _t('新发现'), 'secret')}</div>
+        ${findsHtml(fit.finds)}
         <div class="card-head">${_t('做法')}<small>${_t`需厨艺 Lv.${dish.reqLevel}`}</small></div>
         <div class="done-ways">${dish.methods.map(id => `<span>${wayPic(id)}${D.LAB_METHODS[id].name}</span>`).join('')}</div>
         <div class="card-head">${_t('每份用料')}</div>
@@ -4662,11 +4717,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // it counts for today only and never against the profit. Exploring, traders on the road and the factory are not the diner's.
   // books.fame is kept the same way: [minute, gained, then lost by reason: waiting, nothing to eat, dish not good enough, food poisoning].
   // While the hours away are run, everything goes to the hour it happened in.
+  // A fame minute is [minute, gained, 4 lost points, 4 times a loss happened (one event = 1), 4 lost points that have no count].
+  // Minutes saved before the counts existed (shorter than FAME_WIDTH) keep their points as "no count" so the card never invents a number.
   function tidyBook(b, width) {
     const sum = v => Math.max(0, Math.round(Number(v)) || 0), min = Array.isArray(b?.min) ? b.min.filter(x => Array.isArray(x) && x[0] > 0).slice(-60) : [];
-    return { since: sum(b?.since), day: String(b?.day || ''), today: BOOK_KEYS.map((_, i) => sum(b?.today?.[i])), min: min.map(x => Array.from({ length: width }, (_, i) => sum(x[i]))) };
+    return { since: sum(b?.since), day: String(b?.day || ''), today: BOOK_KEYS.map((_, i) => sum(b?.today?.[i])), min: min.map(x => {
+      const row = Array.from({ length: width }, (_, i) => sum(x[i]));
+      if (width !== FAME_WIDTH) return row;
+      if (x.length >= FAME_WIDTH) return row;
+      return [...row.slice(0, 6), 0, 0, 0, 0, ...row.slice(2, 6)];
+    }) };
   }
-  function tidyBooks(b) { return { ...tidyBook(b, 5), fame: tidyBook(b?.fame, 6) }; }   // a function, not a const: loading a save needs it early
+  function tidyBooks(b) { return { ...tidyBook(b, 5), fame: tidyBook(b?.fame, FAME_WIDTH) }; }   // a function, not a const: loading a save needs it early
   function openBook(b) {
     const now = Math.floor(dinerNow() / 60000), day = todayKey(dinerNow());
     if (!b.since || b.since > now) { b.since = now; b.min = []; }      // a clock set back starts a new hour
@@ -4683,12 +4745,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function book(kind, gold) { if (gold > 0) enter(state.books, BOOK_KEYS.indexOf(kind), gold, 5); }
   // Every change of the reputation goes through here: up, or down for a reason of FAME_KEYS. Never below zero.
-  function moveFame(kind, n) {
+  // Returns the points really moved. A loss is one counted event unless `silent` (blame() counts once per reason itself).
+  function moveFame(kind, n, silent) {
     n = kind === 'up' ? n : Math.min(n, state.rep);
-    if (!(n > 0)) return;
+    if (!(n > 0)) return 0;
     state.rep += kind === 'up' ? n : -n;
-    enter(state.books.fame, FAME_KEYS.indexOf(kind), n, 6);
+    enter(state.books.fame, FAME_KEYS.indexOf(kind), n, FAME_WIDTH);
+    if (kind !== 'up' && !silent) countFame(kind);
+    return n;
   }
+  function countFame(kind) { const k = FAME_KEYS.indexOf(kind); if (k > 0) state.books.fame.min.at(-1)[5 + k]++; }
   // { mins: minutes covered, up to 60; hour and today: { in, food, pay, fine, out, net }; big: spent once today }
   function readBooks() {
     const { b, mins, hour } = openBook(state.books), sums = a => { const out = a[1] + a[2] + a[3]; return { in: a[0], food: a[1], pay: a[2], fine: a[3], out, net: a[0] - out }; };
@@ -4697,7 +4763,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // { mins; hour and today: { up, wait, none, poor, ill, down, net } }
   function readFame() {
     const { b, mins, hour } = openBook(state.books.fame), sums = a => { const [up, wait, none, poor, ill] = a, down = wait + none + poor + ill; return { up, wait, none, poor, ill, down, net: up - down }; };
-    return { mins, hour: sums(FAME_KEYS.map((_, i) => hour(i))), today: sums(b.today) };
+    // times: how often each reason took points in the hour; null where some of the hour's points come from before the counts were kept
+    const times = {}; FAME_KEYS.forEach((k, i) => { if (i) times[k] = hour(8 + i) ? null : hour(4 + i); });
+    return { mins, hour: { ...sums(FAME_KEYS.map((_, i) => hour(i))), times }, today: sums(b.today) };
   }
 
   function getActiveChefSkill() {
@@ -4807,9 +4875,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // losses within what this minute may still lose and never below the floor, gains a little more with good decor.
   // Books `cost` lost points. why: a key of FAME_KEYS, or { key: weight, ... }: the points are shared out by weight, the heaviest first.
   function blame(why, cost) {
-    if (typeof why === 'string') return moveFame(why, cost);
+    if (typeof why === 'string') { moveFame(why, cost); return; }
     const all = Object.values(why).reduce((a, b) => a + b, 0) || 1, due = Object.entries(why).map(([k, w]) => [k, w / all * cost]);
-    for (let i = 0; i < cost; i++) { const top = due.reduce((a, b) => b[1] > a[1] + 1e-9 ? b : a); top[1]--; moveFame(top[0], 1); }
+    const took = new Set();
+    for (let i = 0; i < cost; i++) { const top = due.reduce((a, b) => b[1] > a[1] + 1e-9 ? b : a); top[1]--; if (moveFame(top[0], 1, true)) took.add(top[0]); }
+    took.forEach(countFame);   // one guest, one event per reason that took points
   }
   // `why` is the reason of a loss, see blame().
   function judge(served, why = 'poor') {
@@ -5780,9 +5850,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Opens the price page on one dish. A search or filter that hides it is cleared; the order of the list stays.
   function openMenuDish(id) {
     const board = $('menuBoard'), list = board.querySelector('.dish-list');
-    board.querySelector('input').value = board.querySelector('.drop-key').value = '';
     board.dataset.pick = String(id);
-    dropAsk = '';
     showPage('menu', 'price');
     $('restMenuPane').scrollTop = 0;
     const row = list.querySelector('[aria-pressed="true"]');
@@ -5923,10 +5991,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return _t`
             <div class="card-row ${d.isUR ? 'ur' : (m.active ? 'done' : '')}">
               <div class="rec-info">
-                ${plateHtml(d, 150)}
-                <div class="rec-title">${starCorner(d) + (d.isUR ? D.rarity(d.tier) + ' ' : '')}${d.name + nameKey} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
-                ${missing.length ? _t`<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join(_t('；'))}</div>` :
-                  `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || _t('备料')).join(' → ')}</div>`}
+                <div class="dish-top">
+                  ${plateHtml(d, 104, true)}
+                  <div class="dish-facts">
+                    <div class="rec-title">${(d.isUR ? D.rarity(d.tier) + ' ' : '')}${d.name + nameKey} <span style="font-size:13px;color:var(--muted);">(Lv.${d.reqLevel})${missing.length ? "" : _t(" · 烹调 ") + stages.at(-1).end + _t(" 秒 · 基础耐心 ") + D.patienceSeconds(methods.length, state.upgrades.chef) + _t(" 秒")}</span></div>
+                    ${starCorner(d)}
+                    ${missing.length ? '' : `<div class="rec-desc">${stages.map(x => stationDefs.get(x.id)?.name || _t('备料')).join(' → ')}</div>`}
+                  </div>
+                </div>
+                ${missing.length ? _t`<div class="rec-cost" style="color:#ffd392">暂停接单 · 请摆放：${missing.join(_t('；'))}</div>` : ''}
                 <details class="dish-stock" data-stock-id="${d.id}" ${expanded.has(String(d.id)) ? 'open' : ''}><summary>${hasMat ? _t('食材') : _t('缺料 · 食材')}</summary>
                 <div class="rec-cost" style="color:${hasMat ? '#c7d6e6' : '#ff9da8'}">${mats}</div></details>
                 ${limit < dishMax ? _t`<div style="font-size:12px;color:var(--amber);margin-top:3px;"><i class="coin rep"></i>名声不足，现在最高卖 ${limit}。名声提升后最高可卖 ${dishMax}</div>` : ''}
@@ -5948,6 +6021,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     menuPane.innerHTML = html;
     if (keepHelp) menuPane.querySelector('.menu-help').open = true;
     wirePlates(menuPane);
+    menuPane.querySelectorAll('[data-zoom-dish]').forEach(b => { b.onclick = () => zoomDish(b.dataset.zoomDish); });
     wireAutoClose();
     $('restMenuPane').querySelectorAll('[data-toggle-dish]').forEach(b => {
       b.onclick = () => {
@@ -6002,6 +6076,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const bar = (all, parts) => `<div class="books-bar" aria-hidden="true">${parts.map(([kind, n]) => `<i class="${kind}" style="width:${100 * n / Math.max(all, 1)}%"></i>`).join('')}</div>`;
     const span = n => n < 60 ? _t`最近 ${n} 分钟` : _t('最近 1 小时'), sums = (up, down, last, icon, a) => `<div class="books-sums"><div><small>${up}</small><b>${short(a[0])}</b></div><div><small>${down}</small><b>${short(a[1])}</b></div><div class="${sign(a[0] - a[1])}"><small>${last}</small><b>${icon}${net(a[0] - a[1])}</b></div></div>`;
     const fact = (name, n) => `<div><small>${name}</small><b>${n}</b></div>`, key = (kind, name, n) => `<span class="${kind}">${name} <b>${short(n)}</b></span>`;
+    // A lost reason: how many times and how many points; only the points when part of the hour was saved without counts.
+    const loss = (kind, name) => { const n = fame.hour.times[kind], p = fame.hour[kind]; return `<span class="${kind}">${name} <b>${n == null ? '−' + short(p) : _t`${n} 次 · ${p ? '−' + short(p) : '0'}`}</b></span>`; };
     const warn = vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
     $('dinerInfo').innerHTML = `
       <section class="diner-card">
@@ -6018,7 +6094,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <h4>${_t('名声')} · ${span(fame.mins)}</h4>
           ${sums(_t('增加'), _t('减少'), fame.hour.net < 0 ? _t('净减') : _t('净增'), '<i class="coin rep"></i>', [fame.hour.up, fame.hour.down])}
           ${bar(Math.max(fame.hour.up, fame.hour.down), [['wait', fame.hour.wait], ['none', fame.hour.none], ['poor', fame.hour.poor], ['ill', fame.hour.ill], ['left', Math.max(0, fame.hour.net)]])}
-          <div class="books-keys">${key('wait', _t('等太久'), fame.hour.wait) + key('none', _t('没菜吃'), fame.hour.none) + key('poor', _t('菜不够好'), fame.hour.poor) + key('ill', _t('中毒'), fame.hour.ill)}</div>
+          <div class="books-keys">${loss('wait', _t('等太久')) + loss('none', _t('没菜吃')) + loss('poor', _t('菜不够好')) + loss('ill', _t('中毒'))}</div>
         </div>
         <div class="books-day"><span>${fame.today.net < 0 ? _t('今天净减') : _t('今天净增')} <b class="${sign(fame.today.net)}">${net(fame.today.net)}</b></span><span>${_t('增加')} <b>${short(fame.today.up)}</b> &nbsp;${_t('减少')} <b>${short(fame.today.down)}</b></span></div>
         <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
@@ -6330,16 +6406,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const catName = cat => FILTER_CATS.find(x => x[0] === cat)?.[1] || '';
   const codexItems = want => Object.entries(D.ITEMS).filter(([, it]) => (it.cat === 'junk') === want).map(([id, it]) => ({
     id, ico: itemIco(it), name: it.name, sec: catName(it.cat), tier: it.tier, known: state.discoveredItems.includes(id) || state.vault[id] > 0, have: state.vault[id] || 0,
-    tag: D.isVessel(id) ? '🍽️' : '', about: () => itemAbout(id), ways: () => itemWays(id)
+    tag: D.isVessel(id) ? '🍽️' : '', fresh: !!D.knownTaste(id).fresh, about: () => itemAbout(id), ways: () => itemWays(id)
   }));
   // Suggested seasoning and cooking. Better food has more suitable ways, and some are always kept back.
   function tasteAbout(id) {
     const k = D.knownTaste(id), traits = k.traits && _t('⚗️ 特性：') + tasteWords(k.traits, D.TRAITS);
     if (D.isSpice(id)) return [k.flav && _t('🧂 调味料，味道：') + tasteWords(k.flav, D.FLAVORS), traits];
     if (!k.own) return [];
-    const ways = t => _t`${D.TEXTURES[t]}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t)).map(m => m.name).join(_t('、'))}）`;
-    return [_t('✋ 本来口感：') + tasteWords(k.own, D.TEXTURES), traits, _t('🧂 建议调味：') + tasteWords(k.flav, D.FLAVORS),
-      _t('🍳 建议做法：') + [...k.tex].map(ways).join(_t('、')), _t`🔒 还有 ${k.hidden} 种合适的味道或口感，要自己试出来`];
+    // A like the player found by cooking carries a small mark; a new one also the new-tag, until the entry has been looked at.
+    const mark = x => k.found.includes(x) ? ` <span class="found-mark" title="${_t('自己发现的')}">🔎</span>` + (k.fresh.includes(x) ? ` <i class="new-tag">${_t('新')}</i>` : '') : '';
+    const ways = t => _t`${D.TEXTURES[t]}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t)).map(m => m.name).join(_t('、'))}）` + mark(t);
+    return [_t('✋ 本来口感：') + tasteWords(k.own, D.TEXTURES), traits, _t('🧂 建议调味：') + [...k.flav].map(f => D.FLAVORS[f] + mark(f)).join(_t('、')),
+      _t('🍳 建议做法：') + [...k.tex].map(ways).join(_t('、')), k.hidden > 0 && _t`🔒 还有 ${k.hidden} 种合适的味道或口感，要自己试出来`];
   }
   function itemAbout(id) {
     const tools = D.UTENSILS.filter(u => u.cost[id] && !state.unlockedUtensils.includes(u.id)).map(u => u.name);
@@ -6490,7 +6568,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const codexStock = () => JSON.stringify([state.vault, state.discoveredItems.length]);
   function refreshCodex() { if (codexView.key === 'btnCodexMat' && codexStock() !== codexDrawn) drawCodex(); }
   function drawCodex() {
-    const body = $('codexBody'), v = codexView, all = codexList(), q = v.q.trim().toLowerCase();
+    const body = $('codexBody'), v = codexView, q = v.q.trim().toLowerCase();
+    // New finds of a food stay marked while its entry is open, and are taken as looked at once the player moves on.
+    if (v.looked && v.looked !== v.open) { const r = state.finds?.[v.looked]; if (r?.n) { delete r.n; saveState(); } v.looked = null; }
+    const all = codexList();
     codexDrawn = codexStock();
     pageTop($('codexScroll'), [v.tab, v.cat, v.tier, v.sort, v.show, v.q].join());
     // How much of this page is collected. The player's own dishes have no end, so they are left out, as in codexBook.
@@ -6506,13 +6587,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     list.sort((a, b) => rank(a) - rank(b) || by(a, b) || (v.sort === 'name' || a.tier !== undefined ? a.name.localeCompare(b.name) : 0));
     if (!list.length) { body.innerHTML = `<div class="vault-empty">${_t('没有符合条件的条目。')}</div>`; return; }
     const card = e => `<button class="vault-card ${v.open === e.id ? 'on' : ''} ${e.known ? e.have ? '' : 'none' : 'locked'}" style="--tc:${e.tier !== undefined ? D.TIERS[e.tier].color : '#8a7263'}" data-entry="${e.id}">
-        ${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><span class="vault-name">${e.known ? e.name : _t('未发现')}</span>${e.known && e.note ? `<span class="vault-n">${e.note}</span>` : ''}${e.known && e.tag ? `<span class="vault-tag">${e.tag}</span>` : ''}</button>`;
+        ${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><span class="vault-name">${e.known ? e.name : _t('未发现')}</span>${e.known && e.note ? `<span class="vault-n">${e.note}</span>` : ''}${e.known && e.tag ? `<span class="vault-tag">${e.tag}</span>` : ''}${e.known && e.fresh ? `<i class="new-tag">${_t('新')}</i>` : ''}</button>`;
     const secs = [...new Set(all.map(e => e.sec))].map(sec => [sec, list.filter(e => e.sec === sec)]).filter(([, l]) => l.length);
     body.innerHTML = secs.map(([sec, l]) => `<div class="vault-sec">${sec ? `<div class="sub-head">${sec} <small>${l.length}</small></div>` : ''}<div class="vault-grid">${l.map(card).join('')}</div></div>`).join('');
     body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; noteGuide('codex_open'); drawCodex(); }; });
     wirePlates(body);   // own dishes show the picture put together from their recipe
     const e = list.find(x => x.id === v.open);
     if (!e) return;
+    if (e.fresh && e.known) v.looked = e.id;
     const box = document.createElement('div'), tier = e.tier !== undefined ? D.TIERS[e.tier] : null;
     box.className = 'vault-detail';
     const lines = (e.known ? e.about() : []).filter(Boolean).map(x => `<p>${x}</p>`), head = ['trader', 'beast', 'ruin'].includes(v.tab) ? _t('在哪里遇到') : _t('获得方式');
@@ -8079,18 +8161,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const w = WINDOWS[openWindow];
     if (!w) return;
     if (!onPage('menu', 'lab')) stopHeating();
+    if (!onPage('menu', 'price')) closeDishPic();
     if (!w.pages) return w.draw();
     const now = pageOf[openWindow];
     document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === openWindow + ':' + now));
     for (const [page, pane, draw] of w.pages) { $(pane).style.display = page === now ? '' : 'none'; if (page === now) draw($(pane)); }
     if (now !== 'lab') pageTop($(w.box), now);       // the lab has steps of its own
   }
-  function showPage(win, page) { pageOf[win] = page; if (openWindow === win) drawWindow(); }
+  // Going to a page starts it afresh: no result card, picking list, search or question left from last time. The dish in the
+  // making stays in state.labDraft, because food already cooked is not given back.
+  function goPage(win, page) {
+    pageOf[win] = page;
+    if (page === 'lab') { Object.assign(lab, { view: 'pot', last: null, look: null }); for (const key in labFilter) labFilter[key] = ''; }
+    if (page === 'price') { dropAsk = ''; $('menuBoard').querySelector('input').value = $('menuBoard').querySelector('.drop-key').value = ''; }
+  }
+  function showPage(win, page) { goPage(win, page); if (openWindow === win) drawWindow(); }
   // A window always opens at its first tab and at the top, unless the caller names the tab.
   function openDrawer(win = 'bag', page = '') {
     if (adventure?.busy?.() && !activeTarget?.prep && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
     const { box, pages } = WINDOWS[win];
-    if (pages) pageOf[win] = page || pages[0][0];
+    if (pages) goPage(win, page || pages[0][0]);
+    if (win === 'skills') adventure?.forgetTree?.();
     if (win === 'kitchen') Object.assign(orderView, { on: false, cat: 'menu' });
     $('drawer').classList.add('open');
     markWindow(win);
@@ -8106,6 +8197,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function closeDrawer(resume = true) {
     stopHeating();
+    closeDishPic();
     $('drawer').classList.remove('open');
     markWindow(null);
     if (activeTarget?.paused) paintPause();

@@ -124,10 +124,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     quantum: { name: _t('裂隙斩'), ico: '⚛️', text: (p, m) => _t`造成 ${dmg(155, p, m)} 伤害`, go: (b, p) => b.hurt(155 * p) },
     overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: (p, m) => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 ${dmg(10, 1, m)} 伤害（最多算 10 次）`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
     vamp_feast: { name: _t('嗜血盛宴'), ico: '🩸', text: (p, m) => _t`造成 ${dmg(115, p, m)} 伤害，4 连击以上时额外回 1 心`, go: (b, p) => { b.hurt(115 * p); if (b.combo >= 4 && b.lives < b.maxLives) b.heal(1); } },
-    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: (p, m) => _t`接下来 ${times(p)} 次失误免伤并反击 ${dmg(115, p, m)} 伤害`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); b.parryDmg = Math.max(b.parryDmg || 0, 115 * p); } },
+    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: (p, m) => _t`之后 ${times(p)} 次失误免伤并反击 ${dmg(115, p, m)} 伤害（触发当次不算）`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); b.parryDmg = Math.max(b.parryDmg || 0, 115 * p); } },
     fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +15%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
     armor_break: { name: _t('破甲重击'), ico: '💥', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +20%`, go: (b, p) => { b.hurt(60 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
-    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，接下来 ${times(p)} 次失误不断连击，并加宽下一次判定`, go: (b, p) => { b.hurt(85 * p); b.lock = Math.max(b.lock, times(p)); } },
+    combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，之后 ${times(p)} 次失误不断连击并加宽下次判定（触发当次不算）`, go: (b, p) => { b.hurt(85 * p); b.lock = Math.max(b.lock, times(p)); } },
     oven: { name: _t('淋油烘烤'), ico: '♨️', el: 'oil', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，蓄力 +${Math.round(5 * p)}%`, go: (b, p) => { b.hurt(60 * p); b.fill(5 * p); } },
     kiln: { name: _t('窑变重压'), ico: '🧱', el: 'heat', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，敌人身上有冷、油或电时加倍`, go: (b, p) => b.hurt(85 * p * (b.mark && b.mark !== 'heat' ? 2 : 1)) },
     solar: { name: _t('聚光终结'), ico: '☀️', el: 'heat', text: (p, m) => _t`造成 ${dmg(105, p, m)} 伤害，敌人血量低于三成半时变 2.5 倍`, go: (b, p) => b.hurt(105 * p * (b.hp < b.max * .35 ? 2.5 : 1)) },
@@ -514,6 +514,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const have = ratingOrder.indexOf(bestGrades?.[bossKey(boss.key, boss.grade)]), need = ratingOrder.indexOf(SWEEP.need[boss.grade]);
     return need >= 0 && have >= need;
   }
+  // The weekly rule: a quick win also wants a win by hand at that boss and difficulty in the current week (a practice fight or a quick win does not count).
+  // handWeeks: state.handWeek, the week number (the weekly event's weekOf, Monday 00:00 UTC+8) of the last win by hand for each boss+grade. Old saves have none: closed until the first win.
+  // week: the current one; nothing known (no events.js, a broken clock) means closed.
+  const weekNow = ms => { const n = global.RIFT_EVENTS?.weekOf?.(ms); return Number.isInteger(n) ? n : null; };
+  const sweepHanded = (handWeeks, boss, week) => week !== null && week !== undefined && handWeeks?.[bossKey(boss.key, boss.grade)] === week;
   // What a quick win pays for the best rating there: materials of SWEEP.energy / BOSS_ENERGY fights, the rest of one fight (see bossPay).
   // gear: the pieces of one fight at that rating (RATING_GEAR), of the usual tier. runs quick wins at once: every amount of one, times runs.
   function sweepPay(level, boss, rating, runs = 1) {
@@ -859,6 +864,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (boss?.grade === 2) global.RIFT_HONORS?.bossWon(api.state(), boss.key, elapsedSec);   // boards and medals: hard only
           const rating = rateBattle({ elapsedSec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: !!boss, level, misses: b.misses || 0, par: boss ? boss.par : tInfo.par, flawless: !b.broken });
           if (boss) {
+            const week = weekNow(Date.now()); if (week !== null) (api.state().handWeek ||= {})[foeKey] = week;   // the week of the last win by hand: it keeps 速战 open (practice and quick wins never write it)
             const grades = api.state().bestGrades ||= {};
             // The record shown is the best rating and the fastest time at that rating; bestTimes stays the fastest win at any rating (unlocks).
             // An old save has a rating without its time: the next win at that rating brings one.
@@ -1217,8 +1223,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // What the quick win row says for a grade: open or not, the best rating there (only a known one), and the two lines. The toast of a closed key is the second line.
     function sweepNote(base, boss) {
-      const state = api.state(), have = state.bestGrades?.[bossKey(boss.key, boss.grade)], rating = ratingOrder.includes(have) ? have : '', open = sweepOpen(state.bestGrades, boss), need = SWEEP.need[boss.grade];
+      const state = api.state(), have = state.bestGrades?.[bossKey(boss.key, boss.grade)], rating = ratingOrder.includes(have) ? have : '', rated = sweepOpen(state.bestGrades, boss), need = SWEEP.need[boss.grade];
+      const open = rated && sweepHanded(state.handWeek, boss, weekNow(Date.now()));
       if (open) return { open, rating, head: _t`最高评级 ${rating}`, small: _t`每次 ${SWEEP.energy} 点能源，拿两场素材` };
+      if (rated) return { open, rating, head: _t('本周还没亲手打赢'), small: _t('亲手打赢一次，速战就开放') };   // rated well, but no win by hand this week
       const small = _t`亲手打到 ${need} 级就开放`;
       if (rating) return { open, rating, head: _t`最高评级 ${rating}`, small };
       // Old wins have a time but no rating: one more fight gives it.
@@ -1322,6 +1330,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (most < 1) return void toast(api.shortEnergy(SWEEP.energy));
       return { boss, note, most };
     }
+    // What a quick win gives up against a fight by hand, per energy. Every number comes from SWEEP and BOSS_ENERGY; the words are what the code does:
+    // materials are those of SWEEP.energy / BOSS_ENERGY fights; gold, experience and the piece count are those of one fight (sweepPay); the gear is gear[0] never gear[1];
+    // api.rare, bestTimes / bestGrades / gradeTimes, RIFT_HONORS.bossWon and the daily task win_fight only happen in the fight by hand. Static: it does not change with the number.
+    function sweepVs() {
+      const pct = x => Math.round(x * 100) + '%', fights = SWEEP.energy / BOSS_ENERGY, coin = n => `<i class="coin energy"></i>${n}`;
+      const mats = pct(fights * BOSS_ENERGY / SWEEP.energy), rest = pct(BOSS_ENERGY / SWEEP.energy);
+      const rows = [
+        [_t('一次花的能源'), coin(BOSS_ENERGY), coin(SWEEP.energy), 1],
+        [null, _t('每点能源得到')],
+        [_t('素材'), '100%', mats, mats === '100%' ? 0 : 1],
+        [_t('金币和经验'), '100%', rest, 1],
+        [_t('装备件数'), '100%', rest, 1],
+        [_t('最高品质装备、奇珍'), _t('有机会'), _t('没有'), 1],
+        [_t('成绩、排行、勋章、每日任务'), _t('计入'), _t('不计'), 1]
+      ];
+      return `<table class="sweep-vs"><thead><tr><th scope="col"></th><th scope="col">${_t('亲手打')}</th><th scope="col">${_t('速战')}</th></tr></thead><tbody>`
+        + rows.map(([name, hand, quick, worse]) => name === null ? `<tr class="vs-sub"><th colspan="3" scope="colgroup">${hand}</th></tr>`
+          : `<tr><th scope="row">${name}</th><td>${hand}</td><td${worse ? ' class="less"' : ''}>${quick}</td></tr>`).join('') + '</tbody></table>';
+    }
     // The row key: asks how many. The picked number lives here, not in the card, which paint() may rebuild at any time.
     function sweepPick() {
       if (!direct || fighting || card) return;
@@ -1329,14 +1356,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!ready) return;
       const { boss, note, most } = ready, lv = api.state().exploreLv;
       let runs = 1;
-      const sum = n => _t`${n * SWEEP.energy / BOSS_ENERGY} 场素材、${n} 场金币和经验` + (sweepPay(lv, boss, note.rating, n).gear ? _t`、${sweepPay(lv, boss, note.rating, n).gear} 件装备` : '');
+      const vs = sweepVs();
+      const sum = n => _t`${n * SWEEP.energy / BOSS_ENERGY} 场素材、${n} 场金币和经验` + (sweepPay(lv, boss, note.rating, n).gear === 1 ? _t('、1 件装备') : sweepPay(lv, boss, note.rating, n).gear ? _t`、${sweepPay(lv, boss, note.rating, n).gear} 件装备` : '');
       const off = on => on ? '' : ' disabled';
       show({
         settle: true, title: _t('速战几次？'),
         get text() {
           return gradeTag(boss) + `<div class="sweep-pick"><button class="sweep-key" id="sweepLess" aria-label="${_t('少一次')}"${off(runs > 1)}>−</button><span class="sweep-n" id="sweepN" aria-live="polite">${_t`${runs} 次`}</span>`
             + `<button class="sweep-key" id="sweepMore" aria-label="${_t('多一次')}"${off(runs < most)}>+</button><button class="sweep-key sweep-max" id="sweepMax" aria-label="${_t('最多')}"${off(runs < most)}>${_t('最多')}</button></div>`
-            + `<div class="sweep-sum" id="sweepSum">${sum(runs)}</div>`;
+            + `<div class="sweep-sum" id="sweepSum">${sum(runs)}</div>` + vs;
         },
         get keys() { return [[_t('速战') + sweepPill(runs), () => { if (Date.now() - sweptAt < 400) return; close(); sweep(runs); }], [_t('取消'), close]]; },
         // A step changes the number, the line and the pill in place: the finger is still on the key.
@@ -1520,9 +1548,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<h3 class="trip-head">${_t('属性反应')}</h3><p class="exp-note">${_t('带属性的技能会在敌人身上留下属性。再打上另一种属性，两种一起用掉，引发反应。亮起的是现在这套技能能引发的。')}</p>
         <div class="react-list">${Object.entries(REACTIONS).map(([key, r]) => `<div class="react-row ${ready(key) ? 'on' : ''}"><div class="react-mix">${key.split('+').map(el => `<span>${tasteTag(el)}<small>${ELEMENTS[el].name}</small></span>`).join('<em>+</em>')}</div><b>${r.name}</b><p>${withDamage(r.text(might()))}</p></div>`).join('')}</div>`;
     }
-    let treePick = 'torch';
+    let treePick = null, treeCol = 0;   // the tapped skill (none: no panel) and, apart from it, the branch on show
+    const forgetTree = () => { treePick = null; };   // the window opens again: no skill tapped
     function treeHtml() {
-      const a = adv(), id = treePick, n = TREE[id];
+      const a = adv(), id = treePick, n = { col: treeCol };
       const pips = r => `<span class="tree-pips" aria-label="Lv.${r}">${Array.from({ length: TREE_RULES.maxRank }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</span>`;
       const node = id => {
         const { row, lane = 0, from } = TREE[id], r = rankOf(id), look = r ? 'learned' : blocked(id) ? 'locked' : 'open', el = SKILLS[id].el;
@@ -1531,12 +1560,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
       const tabs = BRANCHES.map((name, c) => { const list = Object.keys(TREE).filter(k => TREE[k].col === c); return `<button class="subtab-btn ${c === n.col ? 'active' : ''}" data-branch="${c}">${skillPic(list[0])}<span>${name}<small>${list.filter(rankOf).length}/${list.length}</small></span></button>`; }).join('');
       const nodes = Object.keys(TREE).filter(k => TREE[k].col === n.col).map(node).join('');
-      const r = rankOf(id), why = blocked(id), taste = tasteOf(id), more = r < TREE_RULES.maxRank, line = (tag, rank, on) => `<div class="tree-line ${on ? 'next' : ''}"><em>${tag}</em><span>${skillText(id, null, rank)}</span></div>`;
+      const detail = () => {
+        const n = TREE[id], r = rankOf(id), why = blocked(id), taste = tasteOf(id), more = r < TREE_RULES.maxRank, line = (tag, rank, on) => `<div class="tree-line ${on ? 'next' : ''}"><em>${tag}</em><span>${skillText(id, null, rank)}</span></div>`;
+        return `<div class="war-foot tree-detail"><div class="war-foot-head">${skillPic(id)}<div><b>${SKILLS[id].name}</b>${pips(r)}${taste ? `<small>${taste}</small>` : ''}</div>${more ? `<button class="gold-key" id="btnLearn" ${why ? 'disabled' : ''}><b>${r ? _t('升级') : _t('学会')}</b><small>${_t`${n.row} 点`}</small></button>` : `<span class="tree-full">${_t('已满级')}</span>`}</div>
+          ${r ? line(_t`现在 Lv.${r}`, r) : ''}${more ? line(r ? `Lv.${r + 1}` : _t('学会后'), r + 1, true) : ''}${why && more ? `<div class="tree-why">${why}</div>` : ''}</div>`;
+      };
       return `${levelHead(combatLevelInfo(a.bxp || 0))}
         <div class="subtabs tree-tabs">${tabs}</div>
         <div class="skill-tree branch-${n.col} ${rankOf(Object.keys(TREE).find(k => TREE[k].col === n.col && TREE[k].row === 1)) ? 'begun' : ''}" aria-label="${_t('技能树')}">${nodes}</div>
-        <div class="war-foot tree-detail"><div class="war-foot-head">${skillPic(id)}<div><b>${SKILLS[id].name}</b>${pips(r)}${taste ? `<small>${taste}</small>` : ''}</div>${more ? `<button class="gold-key" id="btnLearn" ${why ? 'disabled' : ''}><b>${r ? _t('升级') : _t('学会')}</b><small>${_t`${n.row} 点`}</small></button>` : `<span class="tree-full">${_t('已满级')}</span>`}</div>
-          ${r ? line(_t`现在 Lv.${r}`, r) : ''}${more ? line(r ? `Lv.${r + 1}` : _t('学会后'), r + 1, true) : ''}${why && more ? `<div class="tree-why">${why}</div>` : ''}</div>
+        ${id ? detail() : ''}
         <div class="tree-reset"><span>${_t`重置后退回已用的 ${spentOn(a.tree)} 点，不花钱，技能要重新学。`}</span><button class="pill-btn danger" id="btnResetTree" ${spentOn(a.tree) && !fighting ? '' : 'disabled'}>${_t('重置')}</button></div>`;
     }
     // ---- equipment
@@ -1829,9 +1861,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return;
       }
       pane.innerHTML = treeHtml();
-      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; draw(); }; });
-      pane.querySelectorAll('[data-branch]').forEach(b => { b.onclick = () => { treePick = Object.keys(TREE).find(k => TREE[k].col === Number(b.dataset.branch) && TREE[k].row === 1); draw(); }; });
-      if ($('btnLearn')) $('btnLearn').onclick = again(() => { if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); });
+      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; treeCol = TREE[treePick].col; draw(); }; });
+      pane.querySelectorAll('[data-branch]').forEach(b => { b.onclick = () => { treeCol = Number(b.dataset.branch); treePick = null; draw(); }; });
+      if ($('btnLearn')) $('btnLearn').onclick = again(() => { if (treePick && learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); });
       sure($('btnResetTree'), { icon: '↺', title: _t('重置技能树？'), text: _t('点数全部退回，可以重新分配。'), yes: _t('重置'), danger: true }, again(() => { if (resetTree()) toast(_t('技能树已重置，点数全部退回')); }));
     }
     // What a ruin can hold, for the codex.
@@ -1888,7 +1920,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, giveGear, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
+      renderEquip, renderSkillTree, forgetTree, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, giveGear, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
@@ -1952,5 +1984,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

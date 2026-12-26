@@ -16,7 +16,7 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get pageOf() { return pageOf; }, WINDOWS, CODEX, setMainMode, setBuildMode, orderView, build: t => t ? buildTab = t : buildTab, orders: t => t ? orderTab = t : orderTab, closeDrawer, openDrawer, showPage, drawWindow, openCodex, drawCodex, codexView, renderLab, lab: () => lab };
+    globalThis.game = { get pageOf() { return pageOf; }, WINDOWS, CODEX, setMainMode, setBuildMode, orderView, build: t => t ? buildTab = t : buildTab, orders: t => t ? orderTab = t : orderTab, closeDrawer, openDrawer, showPage, drawWindow, openCodex, drawCodex, codexView, renderLab, lab: () => lab, labFilter, ask: v => v === undefined ? dropAsk : dropAsk = v, get state() { return state; } };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -50,6 +50,17 @@ for (const [win, { key, pages }] of Object.entries(g.WINDOWS)) {
 }
 g.openDrawer('kitchen', 'market'); Object.assign(g.orderView, { on: true, cat: 'meat' }); g.closeDrawer(); get('btnKitchen').onclick();
 assert.equal(g.orderView.on, false); assert.equal(g.orderView.cat, 'menu'); g.closeDrawer();
+// The dish lab opens at its first step however it was left, by its tab or by a key that names it. The dish in the making stays.
+const draft = g.state.labDraft = { steps: ['boil'], pot: [{ ...c.window.RIFT_DATA.labItem('rust_potato'), n: 2 }], name: 'half done' }, kept = JSON.stringify(draft);
+for (const go of [() => g.showPage('menu', 'lab'), () => { g.showPage('menu', 'price'); g.showPage('menu', 'lab'); }, () => { g.closeDrawer(); g.openDrawer('menu', 'lab'); }])
+  for (const view of ['pick', 'method', 'serve', 'result']) {
+    g.openDrawer('menu', 'lab'); Object.assign(g.lab(), { view, last: view === 'result' ? { dish: {} } : null, method: 'boil' }); g.labFilter.trait = 'bad'; g.labFilter.tier = 2;
+    go();
+    assert.equal(g.lab().view, 'pot', 'the lab starts at the pot after ' + view); assert.equal(g.lab().last, null); assert.equal(g.lab().look, null);
+    assert(Object.values(g.labFilter).every(v => v === ''), 'no filter is left'); assert.equal(JSON.stringify(g.state.labDraft), kept, 'the dish in the making stays');
+  }
+g.lab().view = 'method'; g.drawWindow(); assert.equal(g.lab().view, 'method', 'drawing the lab again keeps its step');
+g.ask('7'); g.closeDrawer(); get('btnMenu').onclick(); assert.equal(g.ask(), '', 'no question about a dish is left open'); g.closeDrawer();
 g.build('front'); g.setBuildMode(true); assert.equal(g.build(), 'table', 'decorating starts at the tables'); g.setBuildMode(false);
 g.setMainMode('farm'); g.orders('swap'); get('farmOrders').onclick(); assert.equal(g.orders(), 'rest', 'the orders start at the diner');
 g.openCodex('btnCodexWar', 'skill'); g.setMainMode('rest'); g.setMainMode('codex');
