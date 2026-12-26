@@ -12,7 +12,7 @@ c.window.RiftCloud = { user: { uid }, social: { shop: async () => null, inbox: a
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 let fight = null; const G = c.window.RIFT_GAME; c.window.RIFT_GAME = Object.create(G, { synced: { get: () => synced }, frenzy: { value: (spec, done) => { fight = { spec, done }; return true; } } });
 vm.runInContext(fs.readFileSync('social.js', 'utf8'), c, { filename: 'social.js' });
-const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.window, s = G.state, T = RIFT_SOCIAL._test.events._test, page = () => get('socialBody').innerHTML;
+const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.window, s = G.state, T = RIFT_SOCIAL._test.events._test, page = () => get('socialBody').innerHTML + get('socialFoot').innerHTML;
 const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () => { RIFT_SOCIAL._test.events.rest(); for (let i = 0; i < 8; i++) await null; await new Promise(setImmediate); };
 
 (async () => {
@@ -62,6 +62,13 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   // The kit has its four slots on top. The close key goes back to the event first and leaves only from there.
   RIFT_SOCIAL._test.openView('event'); T.slot = 2; T.draw(); assert.equal([...get('socialTabs').innerHTML.matchAll(/class="kit-tab/g)].filter(m => m).length - 1, 4); assert(page().includes('data-eskill') && !page().includes('data-eon') && !page().includes('eventGo'));
   get('closeSocial').onclick(); assert.equal(T.slot, -1); assert(page().includes('eventGo')); assert.equal(get('socialTabs').innerHTML, ''); assert.equal(get('socialTabs').dataset.page, 'event');
+  // The three keys stand at the foot of the window, not on the page that scrolls. The kit names both rules of the week and opens at a skill without effect.
+  { const ev = E.eventOf(E.FIRST), foot = () => get('socialFoot').innerHTML, body = () => get('socialBody').innerHTML, tabs = () => get('socialTabs').innerHTML, dead = Object.keys(A.SKILLS).find(id => E.useless(ev, id)), old = s.honors.kit;
+    for (const id of ['eventGo', 'eventTry', 'eventKit']) assert(foot().includes(`id="${id}"`) && !body().includes(`id="${id}"`));
+    assert(foot().includes('看限制')); E.put(s, ev, 2, 'id', dead); T.draw(); assert(foot().includes('1 个无效') && !foot().includes('看限制'));
+    get('eventKit').onclick(); assert.equal(T.slot, 2); assert.equal(foot(), ''); for (const r of [ev.immune, ev.damp]) assert(tabs().includes(r.name) && tabs().includes(r.text));
+    get('closeSocial').onclick(); assert.equal(T.slot, -1); assert(foot().includes('eventGo')); s.honors.kit = old; T.draw(); get('eventKit').onclick(); assert.equal(T.slot, 0);
+    RIFT_SOCIAL._test.openView('marks'); assert.equal(foot(), '', 'no other page has these keys'); }
   T.slot = 1; RIFT_SOCIAL._test.openView('event'); assert(page().includes('eventGo'), 'opened again, it starts at the event');
 
   // Three tries a day, counted from the start. Practice is free and never counts.

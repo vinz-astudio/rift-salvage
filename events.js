@@ -229,7 +229,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (boards.hidden() || !e.best) return B().order(rest, 'score');
       return B().order([...rest, { ...boards.me(), score: e.best, at: { score: old?.score === e.best ? old.at.score : 0 } }], 'score');
     }
-    // The kit: four slots as tabs on top, under them the open slot as "trigger, then skill". A tap on either half shows the list it is picked from.
+    // The two rules of the week, on the page of the event and above the kit.
+    const limits = ev => `<div class="event-rules">${[ev.immune, ev.damp].map(r => `<div><b>${r.ico} ${r.name}</b><small>${r.text}</small></div>`).join('')}</div>`;
+    // The kit: the rules of the week, four slots as tabs on top, under them the open slot as "trigger, then skill". A tap on either half shows the list it is picked from.
     // What another slot has is swapped with it.
     function drawPick(ev) {
       const st = G.state, kit = kitOf(st, ev), mine = kit[slot], SK = A.SKILLS, TR = A.TRIGGERS, power = 1 + A.TREE_RULES.rankStep * (RUN.rank - 1), might = RUN.attack / A.ATTACK.base;
@@ -238,7 +240,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const tab = (k, i) => `<button class="kit-tab ${useless(ev, k.id) ? 'dead' : ''}" data-eslot="${i}" aria-pressed="${i === slot}" aria-label="${_t`第 ${i + 1} 格`} · ${TR[k.on].name} · ${SK[k.id].name}"><i>${i + 1}</i>${pic(k.id, SK[k.id].ico)}<small>${TR[k.on].tag}</small></button>`;
       const half = (key, art, top, name, note) => `<button class="kit-half" data-epart="${key}" aria-pressed="${part === key}">${art}<span><small>${top}</small><b>${name}</b>${note}</span></button>`;
       el('socialTitle').textContent = _t('⚔️ 出战技能');
-      el('socialTabs').innerHTML = `<div class="kit-top"><div class="kit-tabs">${kit.map(tab).join('')}</div>
+      el('socialFoot').innerHTML = '';
+      el('socialTabs').innerHTML = `<div class="kit-top"><div class="kit-limits"><small>${_t('本周限制')}</small>${limits(ev)}</div><div class="kit-tabs">${kit.map(tab).join('')}</div>
         <div class="kit-now ${popped ? 'pop' : ''}" style="--at:${slot}">${half('on', pic('t_' + mine.on, '⏱️'), _t('触发条件'), TR[mine.on].name, '')}<i class="kit-arrow" aria-hidden="true"></i>${half('id', pic(mine.id, SK[mine.id].ico), _t('发动技能'), SK[mine.id].name, useless(ev, mine.id) ? `<small class="bad">${_t('本周无效')}</small>` : '')}</div></div>`;
       popped = false;
       const when = () => `<div class="event-when">${Object.entries(TR).map(([id, t]) => `<button data-eon="${id}" aria-pressed="${id === mine.on}">${pic('t_' + id, '⏱️')}<span><b>${t.name}</b><small>${_t`技能威力 ${times(t)}`}</small>${swap('on', id)}</span></button>`).join('')}</div>`;
@@ -258,12 +261,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (slot >= 0) return drawPick(ev);
       el('socialTitle').textContent = _t('🌀 本周活动'); el('socialTabs').innerHTML = '';
       const e = record(st), n = left(st), wait = waiting(st), third = thirdOf(st, ev), kit = kitOf(st, ev);
-      // The poster: the boss, what it is about, and the keys to fight it.
-      const keys = `<div class="event-keys"><div><button id="eventGo" ${n ? '' : 'disabled'}><b>${_t('挑战')}</b><small>${n ? _t`今天还有 ${n} 次` : _t('今天的次数用完了')}</small></button></div><div><button id="eventTry"><b>${_t('练习')}</b><small>${_t('不限次数')}</small></button></div></div>`;
+      // The keys stay at the foot of the window, wherever the page above them is scrolled to.
+      const dead = kit.filter(k => useless(ev, k.id)).length;
+      el('socialFoot').innerHTML = `<div class="event-keys"><div><button id="eventGo" ${n ? '' : 'disabled'}><b>${_t('挑战')}</b><small>${n ? _t`今天还有 ${n} 次` : _t('今天用完了')}</small></button></div><div><button id="eventTry"><b>${_t('练习')}</b><small>${_t('不限次数')}</small></button></div><div><button id="eventKit"><b>${_t('出战技能')}</b><small class="${dead ? 'bad' : ''}">${dead ? _t`${dead} 个无效` : _t('看限制')}</small></button></div></div>`;
+      // The poster: the boss and what it is about.
       const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.icon)}</i>
         <div class="event-top"><span>${_t`首领狂想 · 第 ${ev.no} 周`}</span><span class="event-time">⏳ ${leftText(ev)}</span></div>
-        <div class="event-name"><b>${ev.boss.name}</b><span>${_t('打不死，比总伤害')}</span></div><p>${_t('2 分钟内尽量多打。撑得越久，战环叠得越多。')}</p>${keys}</div>`;
-      const rules = `<div class="social-sub event-sub"><span>${_t('本周词条')}</span></div><div class="event-rules">${[ev.immune, ev.damp].map(r => `<div><b>${r.ico} ${r.name}</b><small>${r.text}</small></div>`).join('')}</div>`;
+        <div class="event-name"><b>${ev.boss.name}</b><span>${_t('打不死，比总伤害')}</span></div><p>${_t('2 分钟内尽量多打。撑得越久，战环叠得越多。')}</p></div>`;
+      const rules = `<div class="social-sub event-sub"><span>${_t('本周限制')}</span></div>${limits(ev)}`;
       // The three rings in the order they join. The third is chosen from the three that are left.
       const ring = (r, i) => `<div class="event-ring" style="--rc:${r.color}"><small>${i ? _t`第 ${RUN.joins[i]} 秒` : _t('开场')}</small><b>${r.name}</b><small>${r.text}</small></div>`;
       const pick = r => `<button class="event-ring" style="--rc:${r.color}" data-ering="${r.id}" aria-pressed="${r === third}"><b>${r.name}</b><small>${r.text}</small>${r.bonus ? `<em>${_t`伤害 +${Math.round(r.bonus * 100)}%`}</em>` : ''}</button>`;
@@ -287,10 +292,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el('socialBody').innerHTML = poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + `<div class="social-sub">${_t('本周成绩')}</div>${list}${user() ? boards.toggle() : ''}`;
       boards.bindToggle(draw);
       el('eventGo').onclick = () => play(true); el('eventTry').onclick = () => play(false);
+      const openKit = i => { back = el('socialBody').scrollTop; slot = i; part = 'id'; G.cue('tap'); draw(); el('socialBody').scrollTop = 0; };
+      el('eventKit').onclick = () => openKit(Math.max(0, kit.findIndex(k => useless(ev, k.id))));      // first the slot that needs another skill
       const keep = () => { G.touch(); G.save(); const at = el('socialBody').scrollTop; draw(); el('socialBody').scrollTop = at; };
       el('eventAdvice').onclick = () => { H.of(st).kit = advise(ev); G.cue('tap'); keep(); };
       document.querySelectorAll('[data-ering]').forEach(b => { b.onclick = () => { H.of(st).ring = b.dataset.ering; G.cue('tap'); keep(); }; });
-      document.querySelectorAll('[data-eslot]').forEach(b => { b.onclick = () => { back = el('socialBody').scrollTop; slot = +b.dataset.eslot; part = 'id'; G.cue('tap'); draw(); el('socialBody').scrollTop = 0; }; });
+      document.querySelectorAll('[data-eslot]').forEach(b => { b.onclick = () => openKit(+b.dataset.eslot); });
       document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { const got = hand(); G.cue('loot'); G.toast(_t`🏅 获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」` + (got ? _t('，素材已放进仓库') : '')); if (got) last = _t`获得素材：${got}`; boards.paint(); keep(); } }; });
       document.querySelectorAll('[data-eall]').forEach(b => { b.onclick = () => { all = !!b.dataset.eall; failed = false; G.cue('tap'); draw(); load(); }; });
       boards.bind();

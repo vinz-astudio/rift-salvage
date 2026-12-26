@@ -20,7 +20,7 @@ for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
 // The player's pages are there from the start; boards say how far away they are, and nothing can be claimed.
 const page = () => get('socialBody').innerHTML, visit = v => { get('btnMe').onclick(); assert.equal(get('socialTabs').dataset.page, 'me'); social.openView(v); assert.equal(get('socialTabs').dataset.page, v); return page(); };
 assert(get('btnMe').innerHTML.includes('class="face"'), 'the face is drawn with the numbers on top');
-assert(visit('event').includes('eventGo'), 'the event is open to everybody');
+visit('event'); assert(get('socialFoot').innerHTML.includes('eventGo'), 'the event is open to everybody');
 for (const v of ['marks', 'board']) assert(visit(v).includes(`再扩建 ${D.FLOORS.length - 1 - s.floor} 次开放`), v);
 assert(!visit('marks').includes('data-claim') && page().includes('data-goevent')); assert(visit('me').includes('id="meLook"')); assert(visit('friends').includes('id="meSignIn"'), 'friends need an account');
 G.save(); assert(!H.isOpen(s)); assert.equal(waits().length, 0); social.openCard(); assert.equal(s.social?.mail?.length || 0, 0);
