@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     openWindow = 'menu'; pageOf.menu = 'price';
-    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, showLab: () => { pageOf.menu = 'lab'; }, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, likeTags, flavTags, doneness, willCancel, showLab: () => { pageOf.menu = 'lab'; }, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -142,6 +142,33 @@ state.dishes = []; pick('rotten_beef'); plateDish();
 const made = state.dishes[0];
 assert.equal(made.materials.rotten_beef, 3); assert.equal(state.vault.rotten_beef, 0); assert.equal(made.methods.join(), 'quick_cure,quick_cure'); assert.equal(made.steps, 2);
 assert.equal(state.menu[made.id].price, D.calcSuggestedPrice(made.edibleStars, 2, false, made.materials)); assert.equal(wip().pot.length, 0);
+// The lab page says what the rules do. Random pots, step by step: every lit like, every word and every forecast is checked against data.js.
+{
+  const { likeTags, flavTags, doneness, willCancel } = c.game, count = (s, cls) => s.split(`tag ${cls}"`).length - 1, plain = x => JSON.stringify(x);
+  const all = Object.keys(D.ITEMS), ways = Object.values(D.LAB_METHODS), half = JSON.parse(plain(wip())), had = { ...state.vault }, tools = state.unlockedUtensils;
+  let seed = 7; const rnd = n => (seed = seed * 16807 % 2147483647) % n;
+  state.unlockedUtensils = D.UTENSILS.map(u => u.id);
+  for (let round = 0; round < 400; round++) {
+    Object.assign(wip(), { pot: [], steps: [] });
+    for (let step = 0; step < 4; step++) {
+      for (let k = 0; k < 2; k++) { const id = all[rnd(all.length)]; if (!wip().pot.some(x => x.id === id)) { state.vault[id] = 9; pick(id); } }
+      wip().pot.forEach(it => { if (!it.raw) { if (rnd(4)) delete it.off; else it.off = true; } });
+      const m = ways[rnd(ways.length)], fire = m.kind === 'manual_heat'; lab().method = m.id; lab().target = 10 + rnd(400);
+      if (!fire) { const pairs = m.cancels ? willCancel() : [], seen = afterStep(), was = wip().pot.map(it => D.labTraits(it) + '/' + D.labFlavors(it)); runMethod();
+        wip().pot.forEach((it, i) => { assert.equal(plain([it.h, it.k, it.p, it.x]), plain([seen[i].h, seen[i].k, seen[i].p, seen[i].x]), 'forecast'); if (!pairs.length || it.off) assert.equal(D.labTraits(it) + '/' + D.labFlavors(it), was[i], 'nothing cancelled'); }); }
+      else { D.labApply(wip().pot.filter(it => !it.off), m.id); for (const it of wip().pot) { delete it.raw; if (!it.off) D.labHeat(it, 60 + rnd(300)); } wip().steps.push(m.id); }
+      const pot = wip().pot, air = D.labAir(pot), lit = new Set();
+      for (const it of pot) {
+        assert.equal(doneness(it)[0] === 'burnt', !D.labFresh(it), 'the word and the rule');
+        if (D.isSpice(it.id)) { const n = count(flavTags(it), 'flav'); assert.equal(n, D.labFresh(it) ? D.labFlavors(it).length : 0); if (n) [...D.labFlavors(it)].forEach(f => lit.add(f)); continue; }
+        const r = D.labRange(it, air); assert.equal(count(likeTags(it, air), 'yes'), r.good - r.secret, it.id + ': lit likes');
+      }
+      assert.equal([...lit].sort().join(), Object.keys(air.flav).sort().join(), 'lit flavours are the flavours of the pot');
+      const back = normalizeExplore({ labDraft: JSON.parse(plain(wip())) }).labDraft; assert.equal(plain(D.evaluateDish(back.pot)), plain(D.evaluateDish(pot)), 'saved and loaded');
+    }
+  }
+  state.labDraft = half; state.vault = had; state.unlockedUtensils = tools;
+}
 // Food set aside is left alone by a step: no char, no texture, no record of it. Everything joins unless it is set aside.
 {
   const [A, B] = ['rotten_beef', 'mutant_wagyu'], at = i => wip().pot[i]; state.unlockedUtensils = D.UTENSILS.map(u => u.id); state.vault = { cracked_bowl: 1, [A]: 9, [B]: 9 };

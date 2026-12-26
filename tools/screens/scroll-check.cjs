@@ -99,8 +99,9 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await tap('#btnLabAdd');
-  await pinned('lab-pick', '#tabMenu', '#labFilter [data-fkey], #btnPickDone');
-  await stays('lab-pick one', '#tabMenu', () => page.evaluate(() => document.querySelectorAll('[data-pick]')[40].click()));
+  await pinned('lab-pick', '#tabMenu', '#labFilter [data-fkey], [data-lab-key], #btnPickDone');
+  // The chosen ones take a row on top, so the place of the tapped card on the screen counts, not the scroll position.
+  for (const n of [1, 2, 3]) { const [a, b] = await page.evaluate(i => { const all = () => document.querySelectorAll('#labList [data-pick]')[i], y = () => all().getBoundingClientRect().top, was = y(); all().click(); return [was, y()]; }, 38 + n); check('lab-pick ' + n + ': the card stays under the finger', Math.abs(a - b) <= 2, `${a} -> ${b}`); }
   await fresh('lab filter', '#tabMenu', '#labFilter [data-fkey=cat]:nth-child(3)');
   await swipe('#tabMenu'); await fresh('lab back to the pot', '#tabMenu', '#btnPickDone');
   await tap('#btnLabMethod'); await swipe('#tabMenu'); await fresh('lab technique', '#tabMenu', '[data-way]:last-child');
