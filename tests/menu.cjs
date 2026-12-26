@@ -45,6 +45,7 @@ assert.equal(ticks({ matches: () => false }), 5, 'menu refreshes when no price f
 assert.equal(ticks({ matches: sel => sel === '[data-price-dish]' }), 0, 'menu was rebuilt while a price was being typed');
 assert.equal(ticks(null), 5, 'menu refresh resumes after typing');
 assert(html.includes('data-price-dish="1"'));
+assert(html.includes(`<span class="dish-mat">${D.rarity(D.ITEMS.rotten_beef.tier)}<span>`), 'the rarity stands in front of each ingredient');
 get('restMenuPane').querySelectorAll = sel => sel === '.dish-stock[open]' ? [{ dataset: { stockId: '1' } }] : [];
 renderRestaurantMenu();
 assert(html.includes('data-stock-id="1" open'), 'an expanded recipe stays open across menu updates');

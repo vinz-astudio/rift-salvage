@@ -5857,7 +5857,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const methods = dishMethods(d), missing = missingStations(methods);
           const stages = kitchenPlan(methods, lb);
           const dishMax = D.getDishMaxPrice(d), limit = D.getPriceLimit(d, state.rep), price = priceOf(d);
-          const mats = Object.entries(d.materials || {}).map(([k, n]) => _t`${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
+          const mats = Object.entries(d.materials || {}).map(([k, n]) => `<span class="dish-mat">${D.rarity(D.ITEMS[k].tier)}<span>${_t`${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`}</span></span>`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
           const asking = dropAsk === String(d.id);
           const dropKey = canDrop(d) ? `<button class="text-key" data-drop-dish="${d.id}" aria-expanded="${asking}">${_t('遗忘')}</button>` : '';
           const nameKey = canRename(d) ? ` <button class="text-key" data-rename-dish="${d.id}">${_t('改名')}</button>` : '';
