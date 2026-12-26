@@ -2595,7 +2595,7 @@ window.RIFT_EN = {
   "💥 {0}！": "💥 {0}!",
   "每一格的触发进度 +1": "Every slot's trigger +1",
   "其他格的触发进度 +{0}，蓄力 +{1}%": "Other slots' triggers +{0}, charge +{1}%",
-  "随机 3 个其他出战技能各发动一次，威力 {0}%": "Sets off 3 random other skills at {0}% power",
+  "从所有技能格里随机抽 3 个技能各发动一次，威力 {0}%（离心回响和提前备料除外）": "Sets off 3 random skills from all slots at {0}% power (not Echo Spin or Prep Work)",
   "<br>🔓 技能卡槽增加到 {0} 格": "<br>🔓 You now have {0} skill slots",
   "第 {0} 格": "Slot {0}",
   "战斗 Lv.{0} 开放": "Opens at Combat Lv.{0}",
