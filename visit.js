@@ -144,8 +144,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const g = s.guests.find(x => x.uid === uid);
       if (g?.phase !== 'escort') return;
       s.guests.splice(s.guests.indexOf(g), 1);
-      const { spriteId, isDark, custName, patienceSec } = g;
-      s.queue.unshift({ uid, spriteId, isDark, custName, patienceSec, patienceMax: 100, patienceLeft: 100, held: true });
+      const { spriteId, isDark, custName, patienceSec, patienceMax, patienceLeft } = g;
+      s.queue.unshift({ uid, spriteId, isDark, custName, patienceSec, patienceMax, patienceLeft, held: true });
     }
     // One second of waiting. True when a guest has had enough and goes. The player's own patience runs down too, but they always stay until they have eaten.
     function tire(x, sec) { x.patienceLeft = Math.max(0, x.patienceLeft - 100 / Math.max(1, sec)); return !x.me && x.patienceLeft <= 0; }
