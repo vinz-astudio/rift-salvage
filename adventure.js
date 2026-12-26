@@ -190,6 +190,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const pointsLeft = a => combatLevelInfo(a.bxp || 0).earned + (a.free || 0) - spentOn(a.tree);
   const FAST = .72;                                                          // the share of the par time that earns full speed points
+  const RATING_MULT = { SSS: 2.2, SS: 1.8, S: 1.4, A: 1.0, B: 0.75, C: 0.55 };   // what a rating pays, against an A (rateBattle and the quick win share it)
   // SSS: nothing broke a combo from the first press to the last (flawless: no slip, no wrong side), at full speed.
   // par: seconds for a good time. hits: presses that landed; the combo is measured against them, so a strong build that needs
   // few presses is not marked down for a short combo. A slip weighs less in a boss fight, which has many more presses.
@@ -199,12 +200,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const targetCombo = boss ? 25 : Math.max(2, Math.min(25, Math.round(Math.max(1, hits) * 0.9)));
     const comboScore = Math.min(45, Math.round((Math.min(maxCombo, targetCombo) / targetCombo) * 45));
     const score = Math.max(0, Math.min(100, speedScore + comboScore - (misses || 0) * (boss ? 2 : 6)));
-    if (flawless && !misses && elapsedSec <= parSec * FAST) return { grade: 'SSS', score: 100, mult: 2.2, gearDrops: 3, note: _t('必掉三件高阶随机词条装备') };
-    if (score >= 88) return { grade: 'SS', score, mult: 1.8, gearDrops: 2, note: _t('必掉高阶随机词条装备') };
-    if (score >= 72) return { grade: 'S', score, mult: 1.4, gearDrops: 1, note: _t('掉落随机词条装备') };
-    if (score >= 55) return { grade: 'A', score, mult: 1.0, gearDrops: 0, note: _t('常规全额战利品') };
-    if (score >= 38) return { grade: 'B', score, mult: 0.75, gearDrops: 0, note: _t('基础战利品') };
-    return { grade: 'C', score, mult: 0.55, gearDrops: 0, note: _t('少量战利品') };
+    if (flawless && !misses && elapsedSec <= parSec * FAST) return { grade: 'SSS', score: 100, mult: RATING_MULT.SSS, gearDrops: 3, note: _t('必掉三件高阶随机词条装备') };
+    if (score >= 88) return { grade: 'SS', score, mult: RATING_MULT.SS, gearDrops: 2, note: _t('必掉高阶随机词条装备') };
+    if (score >= 72) return { grade: 'S', score, mult: RATING_MULT.S, gearDrops: 1, note: _t('掉落随机词条装备') };
+    if (score >= 55) return { grade: 'A', score, mult: RATING_MULT.A, gearDrops: 0, note: _t('常规全额战利品') };
+    if (score >= 38) return { grade: 'B', score, mult: RATING_MULT.B, gearDrops: 0, note: _t('基础战利品') };
+    return { grade: 'C', score, mult: RATING_MULT.C, gearDrops: 0, note: _t('少量战利品') };
   }
 
   // Rapid taps after a won event: each step reached adds one item.
@@ -496,6 +497,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // in gold, experience and materials. Half is always less than the poorest win.
   const bossGold = (level, boss) => boss.gold * (level + 1), bossXp = (level, boss) => ({ explore: (60 + level * 20) * boss.xp, battle: (80 + level * 30) * boss.xp });
   const BOSS_SOLACE = .5, bossSolace = (boss, share) => Math.floor(boss.count * share * BOSS_SOLACE);   // materials
+  // 速战 (quick win): a boss already beaten well is collected without a fight. It costs double and pays less than playing, so it only saves time.
+  // need: the best rating that opens it, for each difficulty. It never touches records, honors, help or finds that come from fights by hand.
+  const SWEEP = { energy: 2, share: .8, need: ['A', 'A', 'A', 'S'] };
+  // boss: one entry of BOSSES[i].grades. An unknown or broken rating counts as none.
+  function sweepOpen(bestGrades, boss) {
+    const have = ratingOrder.indexOf(bestGrades?.[bossKey(boss.key, boss.grade)]), need = ratingOrder.indexOf(SWEEP.need[boss.grade]);
+    return need >= 0 && have >= need;
+  }
+  // What a quick win pays for the best rating there. gear: 1 piece of the usual tier from S up, none below.
+  function sweepPay(level, boss, rating) {
+    const mult = RATING_MULT[rating] ?? 0, share = SWEEP.share, xp = bossXp(level, boss), count = Math.round(boss.count * mult * share);
+    return { count, own: Math.min(count, Math.round(boss.own * share)), gold: Math.round(bossGold(level, boss) * mult * share), battle: Math.round(xp.battle * mult * share), explore: Math.round(xp.explore * mult * share), gear: ratingOrder.indexOf(rating) >= ratingOrder.indexOf('S') ? 1 : 0 };
+  }
   function rollRoute() {
     const total = 3 + Math.floor(Math.random() * 3), events = [];
     while (events.length < total) {
@@ -683,6 +697,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const id of sorted) { const t = byTier[D.ITEMS[id].tier] ||= {}; t[id] = (t[id] || 0) + 1; }
       return Object.keys(byTier).sort((a, b) => b - a).map(t => mark(Object.keys(byTier[t])[0], Object.entries(byTier[t]).map(([id, n]) => D.ITEMS[id].name + (n > 1 ? ' ×' + n : '')).join(_t('、')))).join('<br>');
     }
+    // Gear that fell goes into the bag, marked new. Returns the boxes that show it, and what a full bag gave up.
+    function bagGear(trip, drops) {
+      if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
+      for (const eq of drops) { trip.equipBag.push(eq); markNew(trip, eq.uid); }
+      const packed = trimGear();
+      return drops.map(eq => {
+        const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
+        const tName = D.rarity(eq.tier);
+        const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
+        return `<div class="gear-drop-box" style="--gc:${tCol}"><b><span class="gear-drop-pic">${D.kitPic(eq.baseId || eq.id) || eq.ico}</span> ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
+      }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
+    }
+    // Gold, battle experience and exploration experience of a win, by hand or quick. Returns the lines: gold, experience, a new level, a new slot.
+    function payOut(trip, gold, bxp, xp) {
+      const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
+      trip.bxp = (trip.bxp || 0) + bxp;
+      const gained = pointsLeft(trip) - before, combatLv = combatLevelInfo(trip.bxp || 0).lv;
+      trip.gold += gold; api.xp(xp);
+      return (gold ? _t`<br>金币 +${gold}` : '') + _t`<br>战斗经验 +${bxp}` + (gained > 0 ? _t`<br>🎉 战斗等级升至 Lv.${combatLv} · 技能点 +${gained}` : '') + (slotsAt(combatLv) > hadSlots ? _t`<br>🔓 技能卡槽增加到 ${slotsAt(combatLv)} 格` : '');
+    }
     function finishCell(x, y) {
       const done = adv().done, day = dayOf();
       done[key(x, y)] = day;
@@ -806,30 +840,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const count = Math.max(1, Math.round(baseCount * rating.mult)) + extra;
           const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)));
           const gold = foe.gold ? Math.round((boss ? bossGold(level, boss) : foe.gold * level) * rating.mult) : 0;
-          const before = pointsLeft(trip), hadSlots = slotsAt(combatLevelInfo(trip.bxp || 0).lv);
           const baseBxp = boss ? bossXp(level, boss).battle : fightXp(level).battle;
           const bxpGain = Math.max(1, Math.round(baseBxp * rating.mult));
-          trip.bxp = (trip.bxp || 0) + bxpGain;
-          const gained = pointsLeft(trip) - before;
-          const combatLv = combatLevelInfo(trip.bxp || 0).lv;
           let gearDropHtml = '';
           if (boss && D.rollRandomEquip) {
             if (rating.gearDrops > 0) {
               const drops = Array.from({ length: rating.gearDrops }, () => { const tier = boss.gear[Math.random() < GEAR_BEST[rating.grade] ? 1 : 0]; return D.rollRandomEquip(1, tier, tier); }).sort((p, q) => q.tier - p.tier);
-              if (!Array.isArray(trip.equipBag)) trip.equipBag = [];
-              for (const eq of drops) { trip.equipBag.push(eq); markNew(trip, eq.uid); }
-              const packed = trimGear();
-              gearDropHtml = drops.map(eq => {
-                const tCol = D.TIERS[eq.tier]?.color || '#ffd166';
-                const tName = D.rarity(eq.tier);
-                const slName = D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
-                return `<div class="gear-drop-box" style="--gc:${tCol}"><b><span class="gear-drop-pic">${D.kitPic(eq.baseId || eq.id) || eq.ico}</span> ${eq.name}</b> <small>${tName} · ${slName}</small><div>${statLine(eq)}</div></div>`;
-              }).join('') + (packed ? `<div class="gear-drop-box" style="--gc:#9e8882"><small>${packed}</small></div>` : '');
+              gearDropHtml = bagGear(trip, drops);
             } else {
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉 1 件装备，SS 掉 2 件，SSS 掉 3 件最高品质的')}</small></div>`;
             }
           }
-          trip.gold += gold; api.xp(Math.max(2, Math.round((boss ? bossXp(level, boss) : fightXp(level)).explore * rating.mult)));
+          const payLines = payOut(trip, gold, bxpGain, Math.max(2, Math.round((boss ? bossXp(level, boss) : fightXp(level)).explore * rating.mult)));
           if (!direct) finishCell(x, y);
           cue('loot');
           const timeHtml = `<div class="battle-time">⏱️ ${_t('用时')} <b>${elapsedSec.toFixed(1)}s</b>${isNewRecord ? ' <span class="new-record">✨ NEW RECORD</span>' : ''}</div>`;
@@ -838,7 +860,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const result = {
             outcome: 'win',
             title: _t('打赢了！'),
-            text: (boss ? gradeTag(boss) : '') + timeHtml + rateHtml + gearDropHtml + (fired.length ? '⚡ ' + fired.slice(0, 3).map(id => SKILLS[id].name).join(' + ') + (fired.length > 3 ? ' …' : '') + '<br>' : '') + text + (gold ? _t`<br>金币 +${gold}` : '') + _t`<br>战斗经验 +${bxpGain}` + (gained > 0 ? _t`<br>🎉 战斗等级升至 Lv.${combatLv} · 技能点 +${gained}` : '') + (slotsAt(combatLv) > hadSlots ? _t`<br>🔓 技能卡槽增加到 ${slotsAt(combatLv)} 格` : ''),
+            text: (boss ? gradeTag(boss) : '') + timeHtml + rateHtml + gearDropHtml + (fired.length ? '⚡ ' + fired.slice(0, 3).map(id => SKILLS[id].name).join(' + ') + (fired.length > 3 ? ' …' : '') + '<br>' : '') + text + payLines,
             keys: [[_t('继续'), close]]
           };
           if (opened) result.text += '<br>' + _t`🔓「${boss.name}」的${opened.name}难度可以挑战了`;
@@ -1163,9 +1185,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span class="slide-loot"><i>${_t`${boss.kind}素材`}</i>${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)}<i>${_t('各类装备')}</i>${tierSpan(...boss.gear)}</span>
         <span class="slide-stats"><i>♥ ${eased(boss, easeOf(api.state())).hp}</i><i>⏱ ${BOSS_LIMIT / 60}:00</i></span></article>`;
     }
+    // What the quick win row says for a grade: open or not, the best rating there (only a known one), and the two lines. The toast of a closed key is the second line.
+    function sweepNote(base, boss) {
+      const state = api.state(), have = state.bestGrades?.[bossKey(boss.key, boss.grade)], rating = ratingOrder.includes(have) ? have : '', open = sweepOpen(state.bestGrades, boss), need = SWEEP.need[boss.grade];
+      if (open) return { open, rating, head: _t`最高评级 ${rating}`, small: _t`直接拿 ${Math.round(SWEEP.share * 100)}% 奖励` };
+      const small = _t`亲手打到 ${need} 级就开放`;
+      if (rating) return { open, rating, head: _t`最高评级 ${rating}`, small };
+      // Old wins have a time but no rating: one more fight gives it.
+      return bossBeaten(state.bestTimes, base.key, boss.grade) ? { open, rating, head: _t('还没有评级'), small: _t`再打赢一次，拿到 ${need} 级就开放` } : { open, rating, head: _t('速战还没开放'), small };
+    }
     // Everything around the cards that goes by the grade. Leaves the cards alone, so it may run in the middle of a swipe.
     function paintGrade() {
       const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade);
+      const quick = sweepNote(base, boss), key = $('raidSweep');
+      $('raidSweepNote').innerHTML = `<b>${quick.head}</b><small>${quick.small}</small>`;
+      key.classList.toggle('shut', !quick.open); key.setAttribute('aria-disabled', String(!quick.open));
+      key.innerHTML = quick.open ? _t('速战') + `<em><i class="coin energy"></i>${SWEEP.energy}</em>` : '🔒 ' + _t('速战');
       $('raid').style.setProperty('--gc', boss.gradeColor); $('raid').dataset.level = boss.grade;
       slides.querySelectorAll('[data-level]').forEach(card => card.setAttribute('aria-hidden', Number(card.dataset.level) !== boss.grade));
       $('raidEasier').hidden = !boss.grade; $('raidHarder').hidden = boss.grade === GRADES.length - 1;
@@ -1243,8 +1278,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // The draw stands for this fight: starting over from the pause menu meets the same two games.
       fight(null, null, boss.mixed ? mixBoss(boss, drawGuest(boss)) : boss, api.state().exploreLv, { name: boss.name, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 }, practice);
     }
+    // 速战: what the best rating there pays, at once and without a fight. See SWEEP for the rules.
+    let sweptAt = 0;
+    function sweep() {
+      if (!direct || fighting || card || Date.now() - sweptAt < 400) return;   // a double tap pays once
+      const boss = picked(), base = pickedBoss();
+      if (!bossOpen(base, boss.grade)) return toast(_t`先打赢${GRADES[boss.grade - 1].name}难度`);
+      const note = sweepNote(base, boss);
+      if (!note.open) return toast(note.small);
+      if (api.energy() < SWEEP.energy) { toast(api.shortEnergy(SWEEP.energy)); return; }
+      sweptAt = Date.now(); api.spendEnergy(SWEEP.energy);
+      const trip = adv(), pay = sweepPay(api.state().exploreLv, boss, note.rating);
+      const gearHtml = pay.gear && D.rollRandomEquip ? bagGear(trip, [D.rollRandomEquip(1, boss.gear[0], boss.gear[0])]) : '';   // the usual tier, never the best
+      const found = take(Array.from({ length: pay.count }, (_, i) => roll(boss.loot, i < pay.own ? [boss.cat] : EXTRA, i < pay.own)));
+      const lines = payOut(trip, pay.gold, pay.battle, pay.explore);
+      storeAll(); api.save(); cue('loot');
+      const again = api.energy() >= SWEEP.energy ? [[_t('再速战') + `<em><i class="coin energy"></i>${SWEEP.energy}</em>`, () => { if (Date.now() - sweptAt < 400) return; close(); sweep(); }]] : [];
+      show({ settle: true, title: _t('速战完成'), keys: [...again, [_t('完成'), close]],
+        text: gradeTag(boss) + `<div class="rating-badge grade-${note.rating}">${_t`最高评级 ${note.rating} · 奖励 ${Math.round(SWEEP.share * 100)}%`}</div>` + gearHtml + found + lines + '<br>' + stored() });
+    }
     $('raidGo').onclick = () => challenge(false);
     $('raidTry').onclick = () => challenge(true);
+    $('raidSweep').onclick = sweep;
     $('expedition').onclick = () => {
       if (!direct || fighting || card) return;
       if (adv().route) return startRuinRoute();
@@ -1823,5 +1878,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, sweepOpen, sweepPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -669,6 +669,83 @@ for (const grade of [0, 1, 2, 3]) {
   assert(leaps > 80 * t.boss.hop, leaps);
 }
 console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, stamina, loot, old wins');
+// 速战 (quick win): opens per boss and difficulty by the best rating (A, hell S), costs 2 energy, pays 80 % of that rating, one piece of gear of the usual tier from S up,
+// and writes nothing down: no time, no rating, no honors, no daily quest, no find.
+{
+  const y = boot(), a = y.adv, s = y.g.state, A = y.A, B = A.BOSSES, D = y.g.D, lv = 3;
+  const key = (i, g) => A.bossKey(B[i].key, g), at = (i, g) => B[i].grades[g], open = (grades, i, g) => A.sweepOpen(grades, at(i, g));
+  const J = JSON.stringify;   // values from the game live in another vm context: compare them as text
+  assert.equal(J(A.SWEEP), J({ energy: 2, share: .8, need: ['A', 'A', 'A', 'S'] })); assert.equal(A.SWEEP.energy, 2 * A.BOSS_ENERGY);
+  // The rating table is the one rateBattle pays by, and the rating itself is unchanged.
+  assert.deepEqual(['SSS', 'SS', 'S', 'A', 'B', 'C'].map(r => A.RATING_MULT[r]), [2.2, 1.8, 1.4, 1, .75, .55]);
+  const par = { elapsedSec: 1, maxCombo: 25, hits: 10, boss: true, par: 60 };
+  assert.deepEqual([A.rateBattle({ ...par, flawless: true }), A.rateBattle(par), A.rateBattle({ ...par, elapsedSec: 59, misses: 5 }), A.rateBattle({ ...par, elapsedSec: 80, maxCombo: 10 }), A.rateBattle({ ...par, elapsedSec: 80, maxCombo: 0 })].map(r => [r.grade, r.mult]), [['SSS', 2.2], ['SS', 1.8], ['S', 1.4], ['B', .75], ['C', .55]]);
+  // Closed or open, from the ratings alone. Unknown or broken values count as none.
+  for (const bad of [undefined, null, 5, 'A', [], ['A']]) assert(!open(bad, 0, 0), String(bad));
+  for (const bad of [undefined, null, 5, '', 'a', 'X', ['A'], {}, 'constructor']) assert(!open({ [key(0, 0)]: bad }, 0, 0), String(bad));
+  for (const g of [0, 1, 2, 3]) for (const r of ['C', 'B', 'A', 'S', 'SS', 'SSS']) assert.equal(open({ [key(0, g)]: r }, 0, g), A.RATING_MULT[r] >= A.RATING_MULT[A.SWEEP.need[g]], r + ' on ' + g);
+  for (let i = 0; i < B.length; i++) for (let g = 0; g < 4; g++) for (let j = 0; j < B.length; j++) for (let h = 0; h < 4; h++) assert.equal(open({ [key(i, g)]: 'SSS' }, j, h), i === j && g === h, 'a rating counts for its own boss and difficulty only');
+  // What it pays: 80 % of the best rating. Gear from S up only.
+  const b0 = at(0, 0), x = A.bossXp(lv, b0);
+  assert.equal(J(A.sweepPay(lv, b0, 'A')), J({ count: Math.round(b0.count * .8), own: Math.round(b0.own * .8), gold: Math.round(A.bossGold(lv, b0) * .8), battle: Math.round(x.battle * .8), explore: Math.round(x.explore * .8), gear: 0 }));
+  assert.deepEqual(['A', 'S', 'SS', 'SSS'].map(r => A.sweepPay(lv, b0, r).gear), [0, 1, 1, 1]);
+  assert.equal(A.sweepPay(lv, at(3, 3), 'SSS').count, Math.round(at(3, 3).count * 2.2 * .8)); assert.equal(A.sweepPay(lv, at(3, 3), 'S').gold, Math.round(A.bossGold(lv, at(3, 3)) * 1.4 * .8));
+
+  // On the page.
+  y.g.mode('hub'); s.exploreLv = lv; s.guide.done = true;
+  const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); }, note = () => y.get('raidSweepNote').innerHTML, shut = () => y.get('raidSweep').cls.has('shut'), toastOf = () => y.get('toast').textContent;
+  const press = () => { y.get('toast').textContent = ''; y.get('raidSweep').onclick(); }, wait = () => y.run(12);   // 480 ms: past the guard against a double tap
+  const total = () => Object.values(s.vault).reduce((n, v) => n + v, 0), ownOf = boss => Object.entries(s.vault).reduce((n, [id, v]) => n + (D.ITEMS[id]?.cat === boss.cat ? v : 0), 0);
+  const still = () => JSON.stringify([s.bestTimes, s.bestGrades, s.daily, s.rares, { ...s.honors, rep: 0 }, s.guide.ease, s.met]);
+  const refused = why => { const was = still(), vault = total(), gold = s.gold, bxp = a.bxp || 0, energy = s.energy; wait(); press(); assert(!y.T.card && !y.g.adventure.busy(), 'no card, no fight'); assert(toastOf().includes(why), toastOf()); assert.equal(still(), was); assert.equal(total(), vault); assert.equal(s.gold, gold); assert.equal(a.bxp || 0, bxp); assert.equal(s.energy, energy); };
+  s.energy = 12; s.bestTimes = {}; s.bestGrades = {}; pick(0, 0);
+  assert(shut() && note().includes('速战还没开放') && note().includes('亲手打到 A 级就开放') && y.get('raidSweep').innerHTML.startsWith('🔒') && !y.get('raidSweep').innerHTML.includes('coin energy')); refused('亲手打到 A 级就开放');
+  s.bestTimes = { [key(0, 0)]: 50 }; pick(0, 0);   // an old win has a time and no rating
+  assert(shut() && note().includes('还没有评级') && note().includes('再打赢一次，拿到 A 级就开放')); refused('再打赢一次');
+  s.bestGrades = { [key(0, 0)]: 'Z' }; pick(0, 0); assert(shut() && note().includes('还没有评级')); refused('再打赢一次');
+  s.bestGrades = { [key(0, 0)]: 'B' }; pick(0, 0); assert(shut() && note().includes('最高评级 B') && note().includes('亲手打到 A 级就开放')); refused('亲手打到 A 级就开放');
+  s.bestTimes = { [key(3, 3)]: 50 }; s.bestGrades = { [key(3, 3)]: 'A' }; pick(3, 3); assert(shut() && note().includes('最高评级 A') && note().includes('亲手打到 S 级就开放'), 'hell wants S'); refused('亲手打到 S 级就开放');
+  s.bestGrades = { [key(3, 3)]: 'S' }; pick(3, 3); assert(!shut() && note().includes('最高评级 S') && note().includes('直接拿 80% 奖励') && y.get('raidSweep').innerHTML.includes('coin energy') && y.get('raidSweep').innerHTML.includes('>2<'));
+  s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'A' }; pick(0, 0); assert(!shut()); pick(0, 1); assert(shut()); pick(1, 0); assert(shut(), 'another boss'); refused('亲手打到 A 级就开放');
+  s.bestTimes = {}; s.bestGrades = { [key(0, 1)]: 'S' }; pick(0, 1); assert(!shut()); refused('先打赢简单难度');   // open by the rating, but the grade itself is still locked
+
+  // Paid: two energy, 80 % of the best rating, nothing written down.
+  const sweepAt = (i, g, r, energy = 12, dice = null) => {   // dice: what Math.random says during the tap only
+    s.bestTimes = { [key(i, g)]: 50 }; s.bestGrades = { [key(i, g)]: r }; pick(i, g); s.energy = energy; a.equipBag = []; a.newGear = [];
+    const boss = at(i, g), pay = A.sweepPay(lv, boss, r), had = { gold: s.gold, bxp: a.bxp || 0, xp: s.exploreXp, all: total(), own: ownOf(boss) }, same = still(), vault0 = { ...s.vault };
+    wait(); y.rnd(dice); press(); y.rnd(null);
+    // A find of a tier with no item of the boss's kind (junk has none at VI) is another kind, by hand too: those may be missing from the own count.
+    const gap = t => !Object.values(D.ITEMS).some(it => it.tier === t && it.cat === boss.cat);
+    const strayed = Object.entries(s.vault).reduce((n, [id, v]) => n + (D.ITEMS[id] && gap(D.ITEMS[id].tier) ? v - (vault0[id] || 0) : 0), 0);
+    assert.equal(s.energy, energy - 2, 'two energy'); assert(y.T.card.settle && y.T.card.title === '速战完成' && !y.g.adventure.busy());
+    assert.equal(total() - had.all, pay.count, 'the count'); assert(ownOf(boss) - had.own >= pay.own - strayed, 'own kind'); assert.equal(s.gold - had.gold, pay.gold); assert.equal((a.bxp || 0) - had.bxp, pay.battle); assert.equal(s.exploreXp - had.xp, pay.explore);
+    assert.equal(a.equipBag.length, pay.gear, 'gear'); for (const eq of a.equipBag) assert(eq.tier === boss.gear[0] && a.newGear.includes(eq.uid), 'the usual tier, marked new');
+    assert.equal(still(), same, 'no record, honor, quest or find'); assert.equal(y.get('advCard').cls.has('settle'), true);
+    return { boss, card: y.T.card, pay };
+  };
+  for (let i = 0; i < B.length; i++) for (let g = 0; g < 4; g++) {
+    const { boss, card, pay } = sweepAt(i, g, g < 3 ? 'A' : 'S', 12);
+    assert(card.text.includes(boss.name + ' · ' + boss.gradeName) && card.text.includes(`rating-badge grade-${g < 3 ? 'A' : 'S'}`) && card.text.includes('80%') && card.text.includes('战斗经验 +' + pay.battle) && card.text.includes('战利品已存入仓库') && !card.text.includes('NEW RECORD'));
+    assert.equal(card.text.includes('金币 +' + pay.gold), true); assert.equal(card.text.includes('gear-drop-box'), g === 3, 'gear only from S up');
+    y.get('advKey1').onclick();
+  }
+  // Gear: exactly one of the usual tier at SSS, whatever the dice say (a fight by hand would take the best tier at 0).
+  for (const roll of [0, .5, .999]) for (const [i, g] of [[0, 0], [2, 2], [3, 3]]) { const { card } = sweepAt(i, g, 'SSS', 12, roll); assert.equal(card.text.split('class="gear-drop-box"').length - 1, 1, 'one box'); y.get('advKey1').onclick(); }
+  // The result card: a golden second sweep, the energy in the key, and a plain Done. A double tap pays once.
+  { const { card } = sweepAt(0, 0, 'A', 12); assert.equal(J(card.keys.map(k => k[0].replace(/<[^>]*>/g, ''))), J(['再速战2', '完成'])); assert(card.keys[0][0].includes('<em><i class="coin energy"></i>2</em>'));
+    y.get('advKey1').onclick(); assert(!y.T.card); press(); assert(!y.T.card && s.energy === 10, 'a second tap right after pays nothing');
+    wait(); const gold = s.gold; press(); assert.equal(s.energy, 8); assert(s.gold > gold);
+    wait(); y.get('advKey0').onclick(); assert.equal(s.energy, 6, 'again from the card'); assert(y.T.card.settle && y.T.card.title === '速战完成');
+    const shown = y.T.card; y.get('advKey0').onclick(); assert.equal(s.energy, 6, 'a tap on the new card within 400 ms is ignored'); assert(y.T.card === shown && y.T.card.settle, 'the card stays');
+    y.get('advKey1').onclick(); s.energy = 3; wait(); press(); assert.equal(s.energy, 1); assert.equal(J(y.T.card.keys.map(k => k[0])), J(['完成']), 'no energy for another one: Done alone'); y.get('advKey0').onclick(); assert(!y.T.card); }
+  // One energy is refused, with nothing paid. Two is enough.
+  { s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'SSS' }; pick(0, 0); s.energy = 1; const was = still(), vault = total(), gold = s.gold, bag = (a.equipBag || []).length; wait(); press();
+    assert(!y.T.card && toastOf().includes('需 2') && s.energy === 1 && total() === vault && s.gold === gold && (a.equipBag || []).length === bag && still() === was, 'refused: ' + toastOf());
+    s.energy = 2; wait(); press(); assert.equal(s.energy, 0); assert(y.T.card); assert.equal(y.T.card.keys.length, 1); y.get('advKey0').onclick(); assert(!y.T.card); }
+  // Not during a fight, and not with a card open.
+  { pick(0, 0); s.energy = 12; y.get('raidTry').onclick(); assert(y.g.adventure.busy()); y.get('raidSweep').onclick(); assert.equal(s.energy, 12); y.get('btnPause').onclick(); y.get('pauseQuit').onclick(); y.get('pauseQuit').onclick(); assert(!y.g.adventure.busy()); }
+}
+console.log('Quick win passed: open by rating and difficulty, two energy, 80 % pay, one piece of the usual gear, no records, double tap, one energy refused');
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.route = null; delete a.route;

@@ -1770,6 +1770,17 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 #raidPick i { display:block; width:44px; height:44px; pointer-events:none; } #raidPick .game-sprite { --icon:44px; position:static; transform:none; }
 #missions #raidPick button[aria-pressed="true"] { border-color:var(--gc); background:color-mix(in srgb,var(--gc) 30%,#fff3d8); color:#4a2620; }
 #raidPick button[aria-pressed="true"]::before { content:""; position:absolute; left:50%; top:-10px; border:8px solid transparent; border-top:0; border-bottom-color:var(--gc); transform:translateX(-50%); }
+/* 速战: the last row of the deck. One fixed height that fits the longest text in both languages, so nothing jumps when the grade or the boss changes;
+   the words are clipped before the key is. Closed it looks like a shut challenge key, and still takes a tap to say why. */
+.raid-sweep { display:flex; align-items:center; gap:8px; box-sizing:border-box; height:68px; padding:0 10px 6px 14px; border-top:1px solid #33262f; }
+.raid-sweep > span { flex:1 1 0; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:1px; overflow:hidden; }
+.raid-sweep b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#fff3d8; font-size:14px; line-height:1.25; }
+.raid-sweep small { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:#d9c4b0; font-size:12px; line-height:1.25; }
+#missions .raid-sweep button { flex:none; min-height:44px; margin:0; padding-inline:14px; border:0; background:#ffd477; color:#2b1a22; font-size:15px; font-weight:900; white-space:nowrap; }
+#missions .raid-sweep button.shut { background:#cfc3b4; font-size:14px; }
+.raid-sweep em, .adv-card .exp-actions .pill-btn em { white-space:nowrap; display:inline-block; margin-left:7px; padding:2px 7px; border-radius:99px; background:#2b1a22; color:#ffe58a; font-size:13px; font-style:normal; }
+.raid-sweep > .key-wrap { flex:none; }   /* the iPhone touch layer does not wrap keys inside #missions; if it ever does, the wrap sizes by the key */
+@media (max-width:380px) { html[lang="en"] .raid-sweep { gap:6px; padding-left:10px; } html[lang="en"] #missions .raid-sweep button { padding-inline:10px; font-size:14px; } }
 .grade-tag { display:table; margin:0 auto 6px; padding:2px 12px; border-radius:99px; background:#2b1a22; color:var(--gc); font-weight:900; }
 .grade-time { display:inline-block; color:var(--gc); } .stat-line:has(.grade-time) { align-items:flex-start; } .stat-line b:has(.grade-time) { text-align:right; }
 /* The weekly event: a card of its own above the bosses. */
