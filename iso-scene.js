@@ -58,6 +58,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
   const LEG = 25;
+  // Where the head of each figure starts in its cell of people.png, row by row: a carried dish stands there.
+  const HEADS = [12, 23, 32, 45, 31, 22, 69, 21, 15, 24, 33, 45, 33, 23, 71, 24, 28, 20, 24, 40, 31, 18, 30, 22, 30, 22, 25, 38, 32, 18, 31, 23];
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
   const SIT_LOOKS = [7, 8, 9, 11, 13, 15];            // column order of sit-looks.webp: the looks a player can choose (D.BOSS_LOOKS)
   // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
@@ -1001,10 +1003,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.rotate(pose.lean);
         c.translate(0, LEG);
       }
-      const bowl = () => food(a.plate, 34, -46 - bob);
-      if (carry && a.back) bowl();
       c.drawImage(sheet, sx, sy, CELL, cut + 3, -100, -CELL + 0 - bob, CELL, cut + 3);
-      if (carry && !a.back) bowl();
+      if (carry) {          // on the head, as big as on the table, never mirrored; it sways a little behind the steps (Vinz)
+        c.translate(0, (travelers ? 24 : HEADS[(sy * 8 + sx) / CELL]) - CELL - bob + 7);
+        c.rotate(Math.sin(phase - .9) * (moving ? .07 : 0));
+        c.scale(a.flip ? -1 / SIZE : 1 / SIZE, 1 / SIZE);
+        food(a.plate, 0, 0);
+      }
       c.restore();
     }
 
@@ -1607,7 +1612,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               } });
             }
             const service = kind === 'clean' || kind === 'greet' ? kind : calling ? 'greet' : '';
-            meet(a, emp.role === 'chef' ? 'chef' : 'waiter', { emp }); a.plate = plateOf(st.seats[task?.seat]);
+            meet(a, emp.role === 'chef' ? 'chef' : 'waiter', { emp }); a.plate = plateOf(st.seats[task?.seat]); a.loaded = kind === 'del';
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
@@ -1628,7 +1633,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         if (st.shout) {
           const a = st.shout.who === 'boss' ? chef : staffActors.get(st.shout.who);
-          if (a && !outside(a) && !talking(a)) { const p = px(a.x, a.y); loud = [p.x, p.y - 128, st.shout.text]; }   // last of all: no guest's bubble covers it
+          if (a && !outside(a) && !talking(a)) { const p = px(a.x, a.y); loud = [p.x, p.y - (a.loaded ? 196 : 128), st.shout.text]; }   // last of all: no guest's bubble covers it
         }
         // A finished dish waits on its stove until a waiter picks it up.
         for (const [uid, tk] of Object.entries(tasks)) {
