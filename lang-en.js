@@ -3054,6 +3054,7 @@ window.RIFT_EN = {
   "放食材，点「开火」，看到「香熟」就停火，再点「出菜」。": "Add food, light the fire, stop when it says \"Well Cooked\", then tap \"Serve\".",
   "一口锅做到底：放食材、选手法、加热，可以重复最多 8 步。步数越多，要求的厨艺越高。先放的食材是主材，菜名跟着它，也可以改选。": "One pot from start to finish: add food, pick a technique, heat it, for up to 8 steps. More steps ask for a more skilled chef. The first food is the main ingredient and names the dish; you can pick another.",
   "每样素材最好吃的焦度都不同，而且不会显示。越接近越好吃，没熟或烧过头就没有分，要靠多试。": "Every item is best at its own char, and the number is never shown. The closer you get, the better; raw or burnt earns nothing. Experiment.",
+  "「耐焦」提高后，要加更多焦度才到「香熟」，最好吃的焦度也按同样的倍数提高。所以只看焦度条的位置就行：同一样素材，同一个位置永远是同样的熟度。": "With a higher char limit, food needs more char to get done, and its best char rises by the same factor. So just watch the place on the bar: for the same food, the same place always means equally done.",
   "可食星级取所有食材的平均，调味不算。难熟的先下锅，易熟的后加。": "Edible stars are the average of all food, seasonings left out. Tough food goes in first, tender food later.",
   "可食星级越高，卖得越贵。出菜后会直接加入菜单，不满意可以当场遗忘。": "More edible stars sell for more. A finished dish goes straight onto the menu. Not happy with it? Forget it right there.",
   "先打造「拼装煮锅」，会送一座煤气灶，摆好就能卖水煮的菜。": "Craft the Scrap Boil Pot first. It comes with a gas range; place it and you can sell boiled dishes.",

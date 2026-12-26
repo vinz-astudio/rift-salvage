@@ -47,7 +47,7 @@ assert(!D.labMeets('wire_octopus', D.labAir([food('wire_octopus')])).N);
 for (const u of D.UTENSILS) { const [m] = u.methods, say = re => u.desc.match(re)?.[1]; for (const [re, v] of [[/（(\d+)焦\/秒/, m.rate], [/上限 ×([\d.]+)/, m.limitMult], [/(?:降低|污染降) (\d+)%/, Math.round((1 - m.pollMult) * 100)]]) if (say(re)) assert.equal(Number(say(re)), v, u.id); }
 // An item that is not in the table yet, food or seasoning, cooks on its plain hidden numbers and changes nothing else.
 D.ITEMS.new_food = { ...D.ITEMS.jerky_beef }; D.ITEMS.new_spice = { ...D.ITEMS.ash_salt };
-{ const it = best('new_food'); for (const m of Object.keys(D.LAB_METHODS)) D.labApply([it], m); it.h = D.ITEMS.new_food.ediblePeak;
+{ const it = best('new_food'); for (const m of Object.keys(D.LAB_METHODS)) D.labApply([it], m); it.h = D.ITEMS.new_food.ediblePeak * it.k;
   assert.equal(wide(it, hot, sour, food('rotten_beef')), D.ITEMS.new_food.edibleRange[1] - D.ITEMS.new_food.edibleRange[0]); assert.equal(D.evaluateDish([it, hot]).edible, 26);
   assert.equal(D.evaluateDish([best('new_food')]).pollution, 18); assert.equal(wide(beef, food('new_spice')), plain); assert.equal(D.knownTaste('new_food').hidden, 0); }
 delete D.ITEMS.new_food; delete D.ITEMS.new_spice;
@@ -80,6 +80,12 @@ for (const f of 'SWBHTO') assert(Object.keys(D.ITEMS).filter(id => D.tasteOf(id)
 { const pot = ['blue_corn', 'black_garlic', 'z_butter_cream'].map(id => food(id)); for (const m of ['purify_spin', 'quantum_cook', 'boil']) D.labApply(pot, m); for (const x of pot) D.labHeat(x, 549 - x.h);
   assert(pot.every(D.labFresh)); const { flav } = D.labAir(pot); assert(flav.W.good && flav.O.good); D.labHeat(pot[1], D.labLimit(pot[1]) * .86 - pot[1].h + 1); assert(!D.labAir(pot).flav.W); assert(D.labAir(pot).flav.O.good); }
 for (const id of Object.keys(D.ITEMS)) { const top = D.ITEMS[id].charLimit * D.LAB.burnt; assert(D.labFresh(food(id, top - 1)) && !D.labFresh(food(id, top + 1)), id); }
+// A raised char limit moves everything together: the same place on the bar scores the same, whatever the limit (Vinz, 2026-12-26).
+for (const id of Object.keys(D.ITEMS)) for (const k of [1.1, 1.5, 1.8, 2.21, 4]) for (let r = 0; r <= 1.1; r += .1) {
+  const h = Math.round(r * D.ITEMS[id].charLimit); assert.equal(D.ediblePoints(food(id, h * k, { k })), D.ediblePoints(food(id, h)), `${id} ×${k} at ${h}`); }
+// Vinz's corn, and freezing before the kiln: the best char is reached, at the same place as without a raised limit.
+for (const ways of [['purify_spin', 'quantum_cook', 'boil'], ['cryo_blast', 'kiln_bake']]) for (const [id, def] of Object.entries(D.ITEMS)) {
+  const it = food(id); for (const w of ways) D.labApply([it], w); it.h = def.ediblePeak * it.k; const top = D.ediblePoints(it); assert(top > 0 && top === D.ediblePoints(best(id)), id); }
 // Techniques that cancel: opposites in the step take each other away for good.
 assert.deepEqual(Object.values(D.LAB_METHODS).filter(m => m.cancels).map(m => m.id).sort(), ['boil', 'deep_pickle', 'meld', 'water_bath']);
 for (const m of ['boil', 'deep_pickle', 'meld', 'water_bath']) { const pot = [food('s_puffer'), food('z_tea_oil')]; assert.equal(D.labApply(pot, m).join('|'), 'p,P', m); assert.equal(pot.map(D.labTraits).join('|'), 'n|', m); }

@@ -1132,6 +1132,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return flav;
   }
   // The edible range of one item in this pot, with how many of its likes were met (`secret`: ones the codex keeps back) and how many clashed.
+  // In char at the normal limit: a raised char limit moves range and best char up by the same factor (Vinz, 2026-12-26),
+  // so the same place on the bar, and the same word for it, is always worth the same.
   function labRange(it, air) {
     const def = ITEMS[it.id], taste = tasteOf(it.id), known = knownTaste(it.id), out = { good: 0, secret: 0, bad: 0 };
     let wide = 0;
@@ -1146,12 +1148,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const [lo, hi] = def.edibleRange, best = def.ediblePeak;
     out.lo = Math.round(Math.max(0, Math.min(lo - wide, Math.max(lo, best - LAB.least))));
-    out.hi = Math.round(Math.max(Math.min(hi + wide, Math.max(hi, labLimit(it))), Math.min(hi, best + LAB.least)));
+    out.hi = Math.round(Math.max(Math.min(hi + wide, Math.max(hi, def.charLimit)), Math.min(hi, best + LAB.least)));
     return out;
   }
   // Edible points of one item: none outside its range, more the closer to its best char.
   function ediblePoints(it, air = labAir([it])) {
-    const def = ITEMS[it.id], { lo, hi } = labRange(it, air), h = Math.round(it.h);
+    const def = ITEMS[it.id], { lo, hi } = labRange(it, air), h = Math.round(it.h / it.k);
     if (h < lo || h > hi) return 0;
     const half = Math.max(10, (hi - lo) / 2), ratio = Math.max(.25, 1 - Math.abs(h - def.ediblePeak) / (half * 1.4));
     return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : def.tier ? LAB.food : LAB.poor) * ratio);
