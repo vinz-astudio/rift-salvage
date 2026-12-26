@@ -8,7 +8,7 @@ let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
 vm.runInContext('Math.random = () => dice()', c);
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
   let s = fs.readFileSync(f + '.js', 'utf8');
-  if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, CODEX, ways: itemWays, foes: threats, offer: generateMerchantOffer, market: refreshMaterialMarket, swap: newSwap, holes: pickItemFromCat, tierOf: materialTier, holeOdds, pickTier: pickTierFromExplore, adventure, canOrder };\n})();');
+  if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, CODEX, ways: itemWays, foes: threats, offer: generateMerchantOffer, market: refreshMaterialMarket, swap: newSwap, holes: pickItemFromCat, tierOf: materialTier, holeOdds, pickTier: pickTierFromExplore, adventure, canOrder, plateDish, normalizeExplore, tasteAbout, likeWords, potLikes, drawCodex, codexView, lab: () => lab };\n})();');
   vm.runInContext(s, c, { filename: f + '.js' });
 }
 const g = c.game, { D, state } = g, A = c.window.RIFT_ADVENTURE, E = c.window.RIFT_EVENTS, ALL = Object.keys(D.ITEMS);
@@ -50,4 +50,43 @@ same('培育', ALL.filter(id => D.growPlan(id))); same('加工坊', ALL.filter(i
 for (const id of ALL) if (way[id]['培育']) assert(way[id]['培育'].includes('Lv.' + D.growPlan(id).lv) && way[id]['培育'].includes('样本') === D.ITEMS[id].tier > D.FARM.startTier, id);
 // What an unseen product is made of stays a secret.
 { state.discoveredItems = []; state.vault = {}; const text = () => g.ways('pure_wagyu').find(w => w[1] === '加工坊')[2], main = D.ITEMS[D.FARM_RECIPES.pure_wagyu[0]].name; assert(!text().includes(main)); state.discoveredItems.push('pure_wagyu'); assert(text().includes(main)); }
+// New finds: a dish that meets a like the codex keeps back records it once, names it on the card, and from then on the codex and the lab count it as known.
+// What comes out of the game's vm is compared as JSON text.
+{
+  const J = JSON.stringify, ids = ALL.filter(i => !D.ITEMS[i].isSeasoning), id = ids.find(i => D.hiddenLikes(i).f), hid = D.hiddenLikes(id), l = hid.f[0], name = D.ITEMS[id].name;
+  const spice = ALL.find(s => D.isSpice(s) && D.tasteOf(s).flav.includes(l)), it = D.labItem(id), air = D.labAir([it]), base = D.knownTaste(id);
+  const serve = () => { state.labDraft = { pot: [{ ...D.labItem(id), h: D.ITEMS[id].ediblePeak, s: [0] }, { ...D.labItem(spice), s: [0] }], steps: ['flame'], main: '', name: 'finder', vessel: '' }; g.plateDish(); return g.lab().last; };
+  const about = () => g.tasteAbout(id).filter(Boolean).join('\n'), card = () => get('labRoot').innerHTML;
+  state.finds = {}; state.discoveredItems = [...new Set([...state.discoveredItems, id])];
+  assert(g.likeWords(it, air).includes('?×' + base.hidden) && about().includes(`还有 ${base.hidden} 种`) && !about().includes('found-mark'));
+  // The first dish finds it: named on the card, counted once, kept in the save.
+  const first = serve();
+  assert.equal(J(first.fit.finds), J([[id, l]])); assert.equal(first.fit.secret, 1);
+  assert(card().includes(`<li><b>${name}</b><span>味道：${D.FLAVORS[l]}</span></li>`), 'the card names the food and the flavour');
+  assert.equal(J(state.finds), J({ [id]: { f: l, n: l } }));
+  // The same dish again: nothing new, nothing written twice.
+  const again = serve();
+  assert.equal(J(again.fit.finds), '[]'); assert.equal(again.fit.secret, 0); assert(!card().includes('done-finds')); assert.equal(J(state.finds), J({ [id]: { f: l, n: l } }));
+  // The codex entry shows it as found, with the new mark, and the count of hidden likes drops.
+  assert(about().includes('found-mark') && about().includes('new-tag'));
+  assert.equal(D.knownTaste(id).hidden, base.hidden - 1); assert.equal(about().includes('还有'), base.hidden - 1 > 0);
+  assert(g.CODEX.btnCodexMat[0][2]().find(e => e.id === id).fresh);
+  assert(!about().includes('undefined') && !/<[a-z]+ [^>]*undefined/.test(about()));
+  // The lab: the pot's like tags, the count of the rest and potLikes.
+  assert(g.likeWords(it, air).includes(D.FLAVORS[l]) && g.likeWords(it, air).includes('?×') === (base.hidden - 1 > 0)); assert(g.potLikes('flav', [it]).has(l));
+  // Looking at the entry takes the new mark away; the finds stay.
+  Object.assign(g.codexView, { key: 'btnCodexMat', tab: 'food', cat: '', tier: '', q: '', show: '', open: id });
+  g.drawCodex(); assert(state.finds[id].n, 'still marked while it is open'); g.codexView.open = null; g.drawCodex();
+  assert.equal(J(state.finds), J({ [id]: { f: l } })); assert(!about().includes('new-tag') && about().includes('found-mark'));
+  assert(!g.CODEX.btnCodexMat[0][2]().find(e => e.id === id).fresh);
+  // Save and load: the record comes back as it was, and a save without the field loads.
+  assert.equal(J(g.normalizeExplore(JSON.parse(JSON.stringify(state))).finds), J({ [id]: { f: l } }));
+  assert.equal(J(g.normalizeExplore({}).finds), '{}');
+  // A broken field is tolerated, in a save and while playing; letters that are no hidden like of that food do not stay.
+  for (const bad of [null, 'junk', 7, [], { [id]: 'x' }, { [id]: null }, { [id]: { f: 5, t: {}, n: [] } }, { [id]: { f: 'zz', t: 'Q', n: 'z' } }, { gone: { f: l } }]) assert.equal(J(g.normalizeExplore({ finds: bad }).finds), '{}', J(bad));
+  assert.equal(J(g.normalizeExplore({ finds: { [id]: { f: l + 'Z', t: '?', n: l + 'Q' }, gone: { f: l } } }).finds), J({ [id]: { f: l, n: l } }));
+  const kept = state.finds; for (const bad of [null, 'junk', [], 5]) { state.finds = bad; assert.equal(J(D.knownTaste(id)), J(base)); assert(about().length > 0); serve(); assert.equal(J(state.finds), J({ [id]: { f: l, n: l } })); }
+  // Every hidden like found: the line about the rest is gone.
+  state.finds = { [id]: { f: hid.f, t: hid.t } }; assert(!about().includes('还有') && !g.likeWords(it, air).includes('?×')); state.finds = {};
+}
 console.log(`Codex passed: ${ALL.length} materials, every source played and compared`);

@@ -2774,6 +2774,7 @@ window.RIFT_EN = {
   "✋ 本来口感：": "✋ Natural texture: ",
   "🧂 建议调味：": "🧂 Suggested seasoning: ",
   "🍳 建议做法：": "🍳 Suggested cooking: ",
+  "自己发现的": "Found by you",
   "🔒 还有 {0} 种合适的味道或口感，要自己试出来": "🔒 {0} more fitting flavours or textures to find yourself",
   "现在{0}": "Now {0}",
   "{0} 秒内击败{1}": "Beat {1} within {0} s",
