@@ -4094,6 +4094,7 @@ window.RIFT_EN = {
   "每单最多": "Max bill",
   "最近 {0} 分钟": "Last {0} min",
   "最近 1 小时": "Last hour",
+  "{0} 次 · {1}": "{0}× · {1}",
   "收入": "Income",
   "开销": "Costs",
   "净亏": "Loss",

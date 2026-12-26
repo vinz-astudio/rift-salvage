@@ -220,6 +220,12 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   const hit3 = rank => { const b = A.battle(162, [{ id: 'torch', on: 'combo3', rank }]); b.rng = () => .99; [0, 1, 2].forEach(() => b.press(true, false)); return b.max - b.hp; };
   assert.equal(hit3(3) - hit3(1), 9, 'rank 3 torch: 105 % of the attack instead of 70 %');
   y.g.adventure.renderSkillTree(y.get('tabTrip'), 'tree'); const html = y.get('tabTrip').innerHTML; assert(html.includes('skill-tree') && html.includes('data-node="boil_pot"') && html.includes('data-node="solar"') && !html.includes('data-node="quantum"') && html.includes('data-branch="3"') && html.includes('技能树'), 'one branch at a time');
+  { const ad = y.g.adventure, keys = {}, pane = { innerHTML: '', querySelectorAll: sel => (keys[sel] ??= sel === '[data-node]' ? [{ dataset: { node: 'torch' } }] : sel === '[data-branch]' ? [{ dataset: { branch: '1' } }] : []) };
+    const shown = () => pane.innerHTML.includes('tree-detail'), pressed = () => /tree-node[^"]*pick/.test(pane.innerHTML);
+    ad.forgetTree(); ad.renderSkillTree(pane, 'tree'); assert(!shown() && !pressed() && pane.innerHTML.includes('tree-reset') && pane.innerHTML.includes('data-branch="3"'), 'no skill tapped: no panel');
+    keys['[data-node]'][0].onclick(); assert(shown() && pressed(), 'a tapped skill gets its panel'); ad.renderSkillTree(pane, 'tree'); assert(shown(), 'a redraw keeps it');
+    keys['[data-branch]'][0].onclick(); assert(!shown() && !pressed() && pane.innerHTML.includes('branch-1'), 'a branch tab is not a skill');
+    keys['[data-node]'][0].onclick(); ad.forgetTree(); ad.renderSkillTree(pane, 'tree'); assert(!shown(), 'opened again: no panel'); }
   const old = A.grow(A.normalize({ seed: 7, skills: [] }), ['torch', 'hands', 'mortar']);
   assert.equal(JSON.stringify(old.tree), '{"torch":1,"hands":1,"mortar":1,"smoker":1}'); assert.equal(A.pointsLeft(old), 0, 'what an old save could use is free');
   assert(!A.grow(A.normalize({ seed: 7, skills: [] }), ['solar']).tree.solar, 'the second lane is not given for free');

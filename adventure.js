@@ -1520,9 +1520,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<h3 class="trip-head">${_t('属性反应')}</h3><p class="exp-note">${_t('带属性的技能会在敌人身上留下属性。再打上另一种属性，两种一起用掉，引发反应。亮起的是现在这套技能能引发的。')}</p>
         <div class="react-list">${Object.entries(REACTIONS).map(([key, r]) => `<div class="react-row ${ready(key) ? 'on' : ''}"><div class="react-mix">${key.split('+').map(el => `<span>${tasteTag(el)}<small>${ELEMENTS[el].name}</small></span>`).join('<em>+</em>')}</div><b>${r.name}</b><p>${withDamage(r.text(might()))}</p></div>`).join('')}</div>`;
     }
-    let treePick = 'torch';
+    let treePick = null, treeCol = 0;   // the tapped skill (none: no panel) and, apart from it, the branch on show
+    const forgetTree = () => { treePick = null; };   // the window opens again: no skill tapped
     function treeHtml() {
-      const a = adv(), id = treePick, n = TREE[id];
+      const a = adv(), id = treePick, n = { col: treeCol };
       const pips = r => `<span class="tree-pips" aria-label="Lv.${r}">${Array.from({ length: TREE_RULES.maxRank }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</span>`;
       const node = id => {
         const { row, lane = 0, from } = TREE[id], r = rankOf(id), look = r ? 'learned' : blocked(id) ? 'locked' : 'open', el = SKILLS[id].el;
@@ -1531,12 +1532,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
       const tabs = BRANCHES.map((name, c) => { const list = Object.keys(TREE).filter(k => TREE[k].col === c); return `<button class="subtab-btn ${c === n.col ? 'active' : ''}" data-branch="${c}">${skillPic(list[0])}<span>${name}<small>${list.filter(rankOf).length}/${list.length}</small></span></button>`; }).join('');
       const nodes = Object.keys(TREE).filter(k => TREE[k].col === n.col).map(node).join('');
-      const r = rankOf(id), why = blocked(id), taste = tasteOf(id), more = r < TREE_RULES.maxRank, line = (tag, rank, on) => `<div class="tree-line ${on ? 'next' : ''}"><em>${tag}</em><span>${skillText(id, null, rank)}</span></div>`;
+      const detail = () => {
+        const n = TREE[id], r = rankOf(id), why = blocked(id), taste = tasteOf(id), more = r < TREE_RULES.maxRank, line = (tag, rank, on) => `<div class="tree-line ${on ? 'next' : ''}"><em>${tag}</em><span>${skillText(id, null, rank)}</span></div>`;
+        return `<div class="war-foot tree-detail"><div class="war-foot-head">${skillPic(id)}<div><b>${SKILLS[id].name}</b>${pips(r)}${taste ? `<small>${taste}</small>` : ''}</div>${more ? `<button class="gold-key" id="btnLearn" ${why ? 'disabled' : ''}><b>${r ? _t('升级') : _t('学会')}</b><small>${_t`${n.row} 点`}</small></button>` : `<span class="tree-full">${_t('已满级')}</span>`}</div>
+          ${r ? line(_t`现在 Lv.${r}`, r) : ''}${more ? line(r ? `Lv.${r + 1}` : _t('学会后'), r + 1, true) : ''}${why && more ? `<div class="tree-why">${why}</div>` : ''}</div>`;
+      };
       return `${levelHead(combatLevelInfo(a.bxp || 0))}
         <div class="subtabs tree-tabs">${tabs}</div>
         <div class="skill-tree branch-${n.col} ${rankOf(Object.keys(TREE).find(k => TREE[k].col === n.col && TREE[k].row === 1)) ? 'begun' : ''}" aria-label="${_t('技能树')}">${nodes}</div>
-        <div class="war-foot tree-detail"><div class="war-foot-head">${skillPic(id)}<div><b>${SKILLS[id].name}</b>${pips(r)}${taste ? `<small>${taste}</small>` : ''}</div>${more ? `<button class="gold-key" id="btnLearn" ${why ? 'disabled' : ''}><b>${r ? _t('升级') : _t('学会')}</b><small>${_t`${n.row} 点`}</small></button>` : `<span class="tree-full">${_t('已满级')}</span>`}</div>
-          ${r ? line(_t`现在 Lv.${r}`, r) : ''}${more ? line(r ? `Lv.${r + 1}` : _t('学会后'), r + 1, true) : ''}${why && more ? `<div class="tree-why">${why}</div>` : ''}</div>
+        ${id ? detail() : ''}
         <div class="tree-reset"><span>${_t`重置后退回已用的 ${spentOn(a.tree)} 点，不花钱，技能要重新学。`}</span><button class="pill-btn danger" id="btnResetTree" ${spentOn(a.tree) && !fighting ? '' : 'disabled'}>${_t('重置')}</button></div>`;
     }
     // ---- equipment
@@ -1829,9 +1833,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return;
       }
       pane.innerHTML = treeHtml();
-      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; draw(); }; });
-      pane.querySelectorAll('[data-branch]').forEach(b => { b.onclick = () => { treePick = Object.keys(TREE).find(k => TREE[k].col === Number(b.dataset.branch) && TREE[k].row === 1); draw(); }; });
-      if ($('btnLearn')) $('btnLearn').onclick = again(() => { if (learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); });
+      pane.querySelectorAll('[data-node]').forEach(b => { b.onclick = () => { treePick = b.dataset.node; treeCol = TREE[treePick].col; draw(); }; });
+      pane.querySelectorAll('[data-branch]').forEach(b => { b.onclick = () => { treeCol = Number(b.dataset.branch); treePick = null; draw(); }; });
+      if ($('btnLearn')) $('btnLearn').onclick = again(() => { if (treePick && learn(treePick)) toast(_t`${SKILLS[treePick].name} Lv.${rankOf(treePick)}`); });
       sure($('btnResetTree'), { icon: '↺', title: _t('重置技能树？'), text: _t('点数全部退回，可以重新分配。'), yes: _t('重置'), danger: true }, again(() => { if (resetTree()) toast(_t('技能树已重置，点数全部退回')); }));
     }
     // What a ruin can hold, for the codex.
@@ -1888,7 +1892,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, giveGear, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
+      renderEquip, renderSkillTree, forgetTree, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, giveGear, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {
