@@ -2033,6 +2033,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const paceQty = (pace, max) => pace === 'fast' ? max + 1 : pace === 'slow' ? 1 : 1 + Math.floor(Math.random() * max);
   // ---- The arcs of a boss that plays its own game (`play` in adventure.js).
+  // Degrees a second at this tide, with the phase and the skills.
+  const bossTurn = (boss, b, tide) => Math.min(boss.top || Infinity, boss.speed * bossPace(boss, b) * tide * (b?.speed() || 1) * 115);
   // How far the pointer still has to go to the near edge of an arc.
   const aheadOf = (deg, span) => capDir > 0 ? (deg - capAngle + 360) % 360 : (capAngle - deg - span + 720) % 360;
   const between = (near, far) => near + Math.random() * (far - near);
@@ -2042,7 +2044,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
     const [near, far] = boss ? boss.gap(capHits) : [74, 142];
     let gap = between(near, Math.min(far, 350 - own));
-    if (boss?.see) gap = Math.min(350 - own, Math.max(gap, boss.speed * bossPace(boss, activeTarget.battle) * (activeTarget.tide || 1) * activeTarget.battle.speed() * 115 * boss.see - own / 2));   // time to see it
+    if (boss?.see) gap = Math.min(350 - own, Math.max(gap, bossTurn(boss, activeTarget.battle, boss.top ? 1 + boss.tide : activeTarget.tide || 1) * boss.see - own / 2));   // time to see it
     activeTarget.fake = null; activeTarget.leap = null;
     const leap = Math.random() < (boss?.hop || 0);
     if (leap) gap = Math.min(between(215, 240), 350 - own - LEAP.far);                               // the same for both ways, so it gives nothing away
@@ -2065,7 +2067,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // How far it may come towards the pointer. The player keeps `react` seconds until the pointer has left the arc, at the highest speed of this phase.
   // Where the pointer is too fast for that, it comes so little that a press aimed at the old middle still hits.
   function leapBack(boss, gap, own) {
-    const b = activeTarget.battle, top = boss.speed * bossPace(boss, b) * (1 + boss.tide) * Math.max(1, b.speed()) * 115;
+    const b = activeTarget.battle, top = Math.min(boss.top || Infinity, boss.speed * bossPace(boss, b) * (1 + boss.tide) * Math.max(1, b.speed()) * 115);
     return Math.min(between(LEAP.near, LEAP.far), Math.max(own * .35, Math.min(gap, leapEdge(boss, gap)) + own - top * LEAP.react));
   }
   // turn: degrees the pointer went on in this frame.
@@ -3048,13 +3050,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       // Never fast-forward across a target after a stalled frame or a suspended tab.
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
-      const acceleration = target.boss ? bossPace(target.boss, target.battle) : 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
+      const acceleration = 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
       const c = target.clock * (target.boss?.flow || 1), wild = hasGame(target.boss, 'wild');
       const tide = !target.boss ? 1 : 1 + target.boss.tide * (wild ? .62 * Math.sin(c * 2.1) + .38 * Math.sin(c * 5.3 + 1.7) : Math.sin(c * 2.6));
       target.tide = tide;
       if (wild) { const ring = $('captureRing').classList; ring.toggle('surge', tide > 1.2); ring.toggle('slack', tide < .8); }
-      const turn = t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115 * dt;
+      const turn = (target.boss ? bossTurn(target.boss, target.battle, tide) : t.speed * acceleration * tide * (target.battle?.speed() || 1) * 115) * dt;
       capAngle = (capAngle + capDir * turn + 360) % 360;
       capTravel += turn;
       if (target.boss && capTravel >= 720) { judgeBattle(false, false, false, true); capRaf = requestAnimationFrame(loop); return; }
