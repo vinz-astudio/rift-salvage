@@ -2162,18 +2162,100 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const HEAT = [10, 25, 50, 100], heatOf = n => HEAT.filter(x => n >= x).length;
   const HEAT_NAMES = [_t('热身完毕'), _t('火力全开'), _t('锅都沸了'), _t('末日狂宴')];
   const stillness = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const heatHtml = () => '<div class="heat-fx" id="heatFx" aria-hidden="true"><i class="hf-rays"></i><i class="hf-side l"></i><i class="hf-side r"></i>'
-    + ['l', 'r'].map(side => [0, 1, 2].map(i => `<i class="hf-fire ${side}" style="--i:${i}"></i>`).join('')
-      + Array.from({ length: 9 }, (_, i) => `<i class="hf-ember ${side} n${i % 3}" style="--x:${(i * 37) % 21}%;--s:${4 + (i * 5) % 5}px;--t:${(1.5 + (i * 7 % 10) / 8).toFixed(2)}s;--d:-${(i * .43).toFixed(2)}s"></i>`).join('')).join('')
-    + '<i class="hf-hit l" id="heatL"></i><i class="hf-hit r" id="heatR"></i><i class="hf-halo" id="heatHalo"></i><i class="hf-flash" id="heatFlash"></i></div>';
+  // Stove fire behind the ring. The flames are painted (art/heat.webp); the canvas only bends them: a wave runs from the root to the tip, two flames
+  // deep, and small ones come loose. It grows with the heat and a press fans the pressed side. A crit or a new step tosses food up as well.
+  // It dresses the fight: pointer, arc and foe stay the brightest things. 30 pictures a second, and none while no flame burns.
+  const TOSS = [['p_flame_chili', 'p_milk_shroom', 'smog_onion'], ['ember_pepper', 'rust_snail', 'banana_leaf']];
+  const heatHtml = () => '<div class="heat-fx" id="heatFx" aria-hidden="true"><canvas id="heatFire"></canvas>' + ['l', 'r'].map((side, k) => `<div class="hf ${side}"><i class="hf-puff"></i><i class="hf-puff b"></i>`
+    + TOSS[k].map(id => `<span class="hf-food">${itemIco(D.ITEMS[id])}</span>`).join('') + '</div>').join('') + '</div>';
+  const FIRE = { cell: 200, foot: 194, low: [0, .66, .82, .96, 1.1], tall: [0, 0, .82, .96, 1.1] };
+  let firePic = null, fireDim = null, fire = null, fireGap = 30;        // ms between two pictures; longer on a phone that falls behind
+  function lightFire() {
+    const el = $('heatFire'), g = el?.getContext?.('2d'); fire = null;
+    if (!g || typeof Image === 'undefined') return;
+    if (!firePic) { firePic = new Image(); firePic.onload = () => {
+      fireDim = document.createElement('canvas'); fireDim.width = firePic.naturalWidth; fireDim.height = firePic.naturalHeight; const c = fireDim.getContext('2d');   // the flame behind: the same picture, darker
+      c.drawImage(firePic, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#2a1420a0'; c.fillRect(0, 0, fireDim.width, fireDim.height); burn();
+    }; firePic.src = './art/heat.webp'; }
+    const W = el.clientWidth, H = el.clientHeight, R = $('captureRing').clientWidth, dpr = Math.min(1.5, window.devicePixelRatio || 1), top = -el.offsetTop, deck = $('heatFx').clientHeight;
+    el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const one = (right, kind, size, y, ph) => ({ right, kind, size, x: W * .04 + size * .5, y: top + y, ph, h: 0, flare: 0, lean: 0, push: 0, next: 0 });
+    fire = { el, g, px: dpr, W, H, pace: 14, seen: 0, last: 0, t: 0, on: false, bits: [], flames: [false, true].flatMap(right => [one(right, 'tall', R * .46, R * .46 - deck * .045, right ? 2.1 : .4), one(right, 'low', R * .42, deck * .975, right ? 4.4 : 3.2)]) };
+  }
+  // side: true right, false left, null both.
+  function fanFire(side, force) {
+    if (fire?.el !== $('heatFire')) lightFire();
+    if (!fire) return;
+    for (const f of fire.flames) if (side === null || f.right === side) { f.flare = Math.min(1, f.flare + force); f.push -= force * 9; f.next = 0; }
+    burn();
+  }
+  function burn() { if (fire?.el !== $('heatFire')) lightFire(); if (fire && !fire.on) { fire.on = true; fire.last = fire.seen = 0; requestAnimationFrame(fireStep); } }
+  // Each strip leans from where the one above ends to where the one below starts, so the outline stays one line.
+  function flamePic(f, pic, col, h, t, wide, strips) {
+    const { g, px } = fire, { cell, foot } = FIRE, S = f.size * h, k = S / cell * (1 + .06 * Math.sin(t * 5.3 + f.ph)), row = f.kind === 'tall' ? cell : 0, dy = foot / strips, way = f.right ? -1 : 1;
+    const bend = v => S * Math.pow(v, 1.25) * (.085 * Math.sin(v * 5 - t * 7 + f.ph) + .035 * Math.sin(v * 9 - t * 11.5 + f.ph * 2)) + S * v * v * f.lean;
+    const X = (f.right ? fire.W - f.x : f.x) * px, Y = f.y * px, high = dy * k;
+    let x0 = bend(1);
+    for (let i = 0; i < strips; i++) {
+      const v1 = 1 - (i + 1) / strips, v = v1 + .5 / strips, x1 = bend(v1), w = S * wide * (1 + .1 * v * Math.sin(v * 6 - t * 8.4 + f.ph)), more = i < strips - 1 ? 1 : 0;
+      g.setTransform(px * way, 0, (x1 - x0) / high * px * way, px, X + x0 * px * way, Y - (foot - i * dy) * k * px);
+      g.drawImage(pic, col * cell, row + i * dy, cell, dy + more, -w / 2, 0, w, high * (dy + more) / dy);
+      x0 = x1;
+    }
+    g.setTransform(px, 0, 0, px, 0, 0);
+  }
+  function fireStep(now) {
+    const f0 = fire;
+    if (!f0 || !f0.el.isConnected) { if (f0) f0.on = false; return; }
+    const calm = stillness(), dt = f0.last ? Math.min(.13, (now - f0.last) / 1000) : .033;
+    // The pointer comes first: when the screen falls behind for a while, the fire gives way (15 pictures a second, then 8).
+    if (f0.seen) { f0.pace += (Math.min(100, now - f0.seen) - f0.pace) * .03; if (f0.pace > 21 && fireGap < 125) { fireGap = fireGap < 60 ? 62 : 125; f0.pace = 12; } }
+    f0.seen = now;
+    if (f0.last && now - f0.last < fireGap) return requestAnimationFrame(fireStep);
+    f0.last = now; if (!calm) f0.t += dt;
+    const { g, W, H, t } = f0, heat = activeTarget?.heat || 0, hot = heat >= 3 ? 2 : 0; let alive = false;
+    g.clearRect(0, 0, W, H);
+    if (fireDim) for (const f of f0.flames) {
+      const want = FIRE[f.kind][heat]; f.h += (want - f.h) * Math.min(1, dt * (want > f.h ? 7 : 2.5));
+      for (let left = dt; left > 0; left -= .03) { const d = Math.min(.03, left); f.push += (-f.lean * 190 - f.push * 13) * d; f.lean += f.push * d * .55; } f.flare *= Math.exp(-dt * 5.5);
+      const h = calm ? want : f.h + f.flare * (.34 + (want ? 0 : .28));
+      if (h < .06) continue;
+      alive = true; flamePic(f, fireDim, hot + 1, h * 1.08, t * .8 + 1.7, 1.05, 9); flamePic(f, firePic, hot, h, t, 1, 13);
+      if (!calm && heat && (f.next -= dt) <= 0 && f0.bits.length < 12) {
+        f.next = (1.5 - heat * .25) * (.6 + Math.random() * .8);
+        f0.bits.push({ right: f.right, x: f.x + (Math.random() - .6) * f.size * .3, y: f.y - f.size * h * (.55 + Math.random() * .3), s: 15 + Math.random() * 13, life: 0, max: .7 + Math.random() * .5, up: 60 + Math.random() * 50, ph: Math.random() * 6, pic: Math.random() < .6 ? [hot + (Math.random() < .5 ? 0 : 1), 1] : [heat >= 3 && Math.random() < .5 ? 1 : 0, 2] });
+      }
+    }
+    f0.bits = f0.bits.filter(b => (b.life += dt) < b.max);
+    for (const b of f0.bits) {
+      const p = b.life / b.max, s = b.s * (1 - p * .65); alive = true; g.save();
+      g.translate(b.right ? W - b.x : b.x, b.y - b.up * p); if (b.right) g.scale(-1, 1);
+      g.translate(Math.sin(b.life * 9 + b.ph) * 4, 0); g.rotate(Math.sin(b.life * 7 + b.ph) * .3); g.globalAlpha = Math.min(1, (1 - p) * 2.5) * .9;
+      g.drawImage(firePic, b.pic[0] * 200, b.pic[1] * 200, 200, 200, -s / 2, -s / 2, s, s); g.restore();
+    }
+    g.globalAlpha = 1;
+    if (alive && !calm) requestAnimationFrame(fireStep); else f0.on = false;
+  }
   const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div><i class="tip-burst" aria-hidden="true"></i><i class="tip-burst" aria-hidden="true"></i>';
   let tipTurn = 0;
-  function setHeat(n) { activeTarget.heat = n; const fx = $('heatFx'); if (fx?.dataset) fx.dataset.heat = n; }
-  // Both sides light up at a press, the pressed one more. Hotter and harder hits are brighter.
+  function setHeat(n) { activeTarget.heat = n; const fx = $('heatFx'); if (fx?.dataset) fx.dataset.heat = n; burn(); }
   function flashSides(right, strong) {
-    const heat = activeTarget.heat || 0, top = Math.min(1, .34 + heat * .13 + (strong ? .24 : 0)), calm = stillness();
-    for (const [id, mine] of [['heatL', !right], ['heatR', right]]) $(id)?.animate?.([{ opacity: mine || strong ? top : top * .4 }, { opacity: 0 }], { duration: strong ? 340 : 230, easing: 'ease-out' });
-    if (!calm) $('heatHalo')?.animate?.([{ transform: `scale(${strong ? 1.1 : 1.05})` }, { transform: 'none' }], 200);
+    if (stillness()) return;
+    fanFire(right, strong ? .85 : .5); if (strong) { fanFire(!right, .35); toss(right, 2); }
+  }
+  // Food flies up from behind the ring on one side, turns over and drops back.
+  function toss(right, n) {
+    const box = $('heatFx')?.querySelector?.(right ? '.hf.r' : '.hf.l'), out = right ? 1 : -1;
+    if (!box || stillness()) return;
+    const food = [...box.querySelectorAll('.hf-food')], from = activeTarget.tossed = (activeTarget.tossed || 0) + 1;
+    for (let i = 0; i < n; i++) {
+      const x = out * (4 + i * 17 + Math.random() * 8), y = -(74 + (i * 31) % 44 + Math.random() * 16), turn = out * (120 + Math.random() * 120);
+      food[(from + i) % food.length].animate?.([
+        { opacity: 1, transform: 'translate(0,20px) scale(.6)', easing: 'cubic-bezier(.2,.7,.4,1)' },
+        { opacity: 1, transform: `translate(${x * .7}px,${y}px) rotate(${turn * .55}deg)`, offset: .42, easing: 'cubic-bezier(.6,0,.8,.4)' },
+        { opacity: 1, transform: `translate(${x}px,${y * .2}px) rotate(${turn}deg)`, offset: .85 }, { opacity: 0, transform: `translate(${x}px,10px) rotate(${turn * 1.15}deg) scale(.8)` }], { duration: 620 + i * 70, delay: i * 35 });
+    }
+    box.querySelectorAll('.hf-puff').forEach((el, i) => el.animate?.([{ opacity: .9, transform: 'scale(.35)' }, { opacity: .8, transform: `translate(${out * (6 + i * 14)}px,${-16 - i * 12}px)`, offset: .4 }, { opacity: 0, transform: `translate(${out * (9 + i * 18)}px,${-24 - i * 14}px) scale(1.12)` }], { duration: 430, easing: 'ease-out' }));
   }
   // The number jumps at every hit; at a new step it leaps.
   function bumpCombo(leap, strong) {
@@ -2199,8 +2281,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const el = $('heatWord');
     if (el) { el.className = 'heat-word h' + step; el.innerHTML = `<b>${HEAT_NAMES[step - 1]}</b><small>${_t`${count} 连击`}</small>`; }
     const calm = stillness();
-    el?.animate?.(calm ? [{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(2.2)' }, { opacity: 1, transform: 'scale(.94)', offset: .16 }, { opacity: 1, transform: 'scale(1.04)', offset: .28 }, { opacity: 1, transform: 'none', offset: .72 }, { opacity: 0, transform: 'translateY(-14px)' }], 1150);
-    $('heatFlash')?.animate?.([{ opacity: calm ? .3 : .8 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' });
+    el?.animate?.(calm ? [{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'scale(.94)', offset: .16 }, { opacity: 1, transform: 'scale(1.04)', offset: .28 }, { opacity: 1, transform: 'none', offset: .72 }, { opacity: 0, transform: 'translateY(-10px)' }], 900);
+    fanFire(null, 1); toss(false, 3); toss(true, 3);
     cue('upgrade');
   }
   // After a press in a battle. was: the combo before it, deg: where the pointer was.
@@ -2731,7 +2813,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           ${heatHtml()}
           <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${tipHtml}${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -2895,8 +2977,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     activeTarget.kick = foe?.animate?.([
       { transform: 'none' },
       { transform: `translate(${dx}px,-6px) rotate(${rot}deg) scale(${heavy ? '1.14,0.86' : '1.07,0.93'})`, offset: .22 },
+      ...(heavy && activeTarget.arena ? [{ transform: `translate(${dx}px,-6px) rotate(${rot}deg) scale(1.14,0.86)`, offset: .55 }] : []),     // held for a moment: the hit has weight; the pointer never stops
       { transform: 'none' }
-    ], heavy ? 190 : 120);
+    ], heavy ? activeTarget.arena ? 270 : 190 : 120);
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
     const was = activeTarget.battle.combo, deg = capAngle;

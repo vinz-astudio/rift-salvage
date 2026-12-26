@@ -39,7 +39,7 @@ for a in art['assets']:
         sig = c.tobytes()
         assert sig not in seen, (name, 'duplicate')
         seen.add(sig)
-assert total < 7_800_000, total   # raised for the plated foods and vessels (1.8 MB), the codex pictures and the entrances (.35 MB), ten pieces of furniture (.17 MB), the ultra-rares (.2 MB), eighteen fine materials with their served pictures and four pieces of gear (.25 MB)
+assert total < 7_900_000, total   # raised for the stove fire of the fights (.1 MB), the plated foods and vessels (1.8 MB), the codex pictures and the entrances (.35 MB), ten pieces of furniture (.17 MB), the ultra-rares (.2 MB), eighteen fine materials with their served pictures and four pieces of gear (.25 MB)
 sheet = Image.open(root / 'art/plate.jpg').convert('RGBA').resize((1600, 2400))
 y = 0
 for f in ('people.png', 'furn.png', 'icons.png'):

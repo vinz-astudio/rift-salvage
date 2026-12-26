@@ -3218,6 +3218,30 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .prize-tile small { font-size:12px; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
 .prize-keys button[aria-pressed="true"], .prize-tile[aria-pressed="true"] { border-color:#ffcf54; background:#ffcf5426; }
 
+/* The heat of a fight (app.js: HEAT, fireStep): painted stove fire behind the ring on one canvas, larger at each step; food and spice are pictures that fly. */
+.heat-fx { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.heat-fx canvas { position:absolute; left:0; top:-26%; width:100%; height:128%; will-change:transform; }
+.hf { position:absolute; top:0; bottom:0; width:50%; } .hf.l { left:0; } .hf.r { right:0; }
+.heat-fx i { position:absolute; display:block; background:url('./art/heat.webp') 0 0/400% 300% no-repeat; }
+.heat-fx .hf-puff { width:52px; height:52px; top:9%; opacity:0; background-position:66.667% 100%; } .heat-fx .hf-puff.b { background-position-x:100%; } .hf.l .hf-puff { left:21%; } .hf.r .hf-puff { right:21%; }
+.hf-food { position:absolute; top:9%; opacity:0; font-size:34px; line-height:1; } .hf.l .hf-food { left:25%; } .hf.r .hf-food { right:25%; }
+.tip-pop { position:absolute; margin-top:calc(var(--ring)*-.1); display:flex; align-items:baseline; gap:3px; opacity:0; pointer-events:none; white-space:nowrap; font-weight:900; line-height:1; color:#fff6d8; -webkit-text-stroke:3.5px #35181d; paint-order:stroke fill; }
+.tip-pop b { font-size:16px; } .tip-pop small { font-size:14px; font-weight:900; }
+.tip-pop.h2 { color:#ffd05a; } .tip-pop.h3 { color:#ffa14a; } .tip-pop.h4 { color:#ff9df1; } .tip-pop.sharp { color:#b9ffd0; } .tip-pop.crit { color:#ffe14d; } .tip-pop.crit small { font-size:20px; } .tip-pop.crit b { font-size:18px; }
+.tip-pop.miss { color:#ff9184; } .tip-pop.held { color:#a9dcff; } .tip-pop.parry { color:#7ff5d3; } .tip-pop.parry small { font-size:18px; }
+.tip-burst { position:absolute; width:calc(var(--ring)*.17); height:calc(var(--ring)*.17); box-sizing:border-box; border:3px solid #fff3c4; border-radius:50%; opacity:0; pointer-events:none; } .tip-burst.crit { border-color:#ffe14d; border-width:5px; } .tip-burst.miss { border-color:#ff7b6d; } .tip-burst.held { border-color:#8fd0ff; } .tip-burst.parry { border-color:#7ff5d3; }
+.heat-word { position:absolute; z-index:7; left:0; right:0; bottom:calc(var(--under) + 52px); display:grid; justify-items:center; gap:3px; opacity:0; pointer-events:none; text-align:center; font-weight:900; line-height:1; color:#ffd24a; -webkit-text-stroke:5px #35141b; paint-order:stroke fill; }
+.heat-word b { font-size:26px; } .heat-word small { font-size:14px; font-weight:900; color:#fff6d8; -webkit-text-stroke-width:4px; } .heat-word.h2 { color:#ff9b38; } .heat-word.h3 { color:#ff6547; } .heat-word.h4 { color:#ff8bec; }
+.combo-num { display:inline-block; -webkit-text-stroke:.2em #4a2c22; paint-order:stroke fill; } .arena-meter .combo-main .way { font-size:max(13px,.5em); }
+.arena-meter strong.combo-t1 .combo-main { color:#fff3d6; font-size:1.55em; text-shadow:none; }
+.arena-meter strong.combo-t2 .combo-main { color:#ffd24a; font-size:1.85em; text-shadow:none; }
+.arena-meter strong.combo-t3 .combo-main { color:#ff9b38; font-size:2.1em; text-shadow:none; }
+.arena-meter strong.combo-t4 .combo-main { color:#ff7d5c; font-size:2.35em; text-shadow:none; }
+.arena-meter strong.combo-t5 .combo-main { color:#ffc83d; font-size:2.4em; text-shadow:none; }
+@container (max-height:510px) { .arena-meter strong.combo-t1 .combo-main { font-size:1.2em; } .arena-meter strong.combo-t2 .combo-main { font-size:1.3em; } .arena-meter strong:is(.combo-t3,.combo-t4,.combo-t5) .combo-main { font-size:1.45em; } .heat-word b { font-size:22px; } }
+/* The counts beside the ring stay readable over any heat. */
+.vital .v-num { -webkit-text-stroke:3.5px #1a0d14; paint-order:stroke fill; }
+
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
    Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content
@@ -3233,44 +3257,3 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
    browser may count the axes of the screen or of the turned page: there nothing is forbidden, and the clip above does the work. */
 .stage, #app.ar-settling .stage { touch-action:pan-y; }
 html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
-
-/* The heat of a fight (app.js: HEAT). Colours by step; only opacity and transform move, on a fixed number of elements. Nothing lies over the hit zones. */
-.heat-fx { --hc:#ffc64a; --hc2:#ff8a2b; --glow:0; position:absolute; inset:-82% 0 -4%; z-index:1; overflow:hidden; pointer-events:none; }
-.heat-fx[data-heat="1"] { --glow:.42; } .heat-fx[data-heat="2"] { --hc:#ff9a35; --hc2:#ff5a1f; --glow:.5; } .heat-fx[data-heat="3"] { --hc:#ff5a33; --hc2:#e3122f; --glow:.6; } .heat-fx[data-heat="4"] { --hc:#ff6be8; --hc2:#7a4dff; --glow:.68; }
-.heat-fx i { position:absolute; opacity:0; }
-.hf-side { top:0; bottom:0; width:38%; } .heat-fx[data-heat] .hf-side { opacity:var(--glow); transition:opacity .5s; }
-.hf-side.l, .hf-hit.l { left:0; background:linear-gradient(90deg,var(--hc2),color-mix(in srgb,var(--hc) 45%,transparent) 38%,transparent); }
-.hf-side.r, .hf-hit.r { right:0; background:linear-gradient(270deg,var(--hc2),color-mix(in srgb,var(--hc) 45%,transparent) 38%,transparent); }
-.hf-side, .hf-hit { -webkit-mask:linear-gradient(transparent,#000 22%,#000 78%,transparent); mask:linear-gradient(transparent,#000 22%,#000 78%,transparent); }
-.hf-hit { top:0; bottom:0; width:46%; } .hf-hit.l { background:linear-gradient(90deg,#fff3c4,var(--hc) 26%,transparent); } .hf-hit.r { background:linear-gradient(270deg,#fff3c4,var(--hc) 26%,transparent); }
-.hf-flash { inset:0; background:radial-gradient(circle at 50% 68%,#fff,var(--hc) 45%,transparent 78%); }
-.hf-halo { left:50%; bottom:calc(4% / 1.86 + 50% / 1.86); width:calc(var(--ring)*1.3); height:calc(var(--ring)*1.3); margin:0 0 calc(var(--ring)*-.65) calc(var(--ring)*-.65); border-radius:50%; background:radial-gradient(closest-side,transparent 72%,var(--hc) 78%,color-mix(in srgb,var(--hc2) 50%,transparent) 88%,transparent); }
-.heat-fx[data-heat="2"] .hf-halo { opacity:.55; } .heat-fx[data-heat="3"] .hf-halo { opacity:.9; } .heat-fx[data-heat="4"] .hf-halo { opacity:1; }
-.hf-ember { bottom:-10px; width:var(--s); height:var(--s); border-radius:50%; background:radial-gradient(#fff6c9,var(--hc) 60%,transparent); } .hf-ember.l { left:var(--x); } .hf-ember.r { right:var(--x); }
-.hf-fire { bottom:2%; width:20%; height:calc(24% + var(--i)*5%); background:radial-gradient(ellipse 50% 66% at 50% 66%,#fff2a8,var(--hc) 34%,color-mix(in srgb,var(--hc2) 70%,transparent) 62%,transparent 100%); transform-origin:50% 100%; } .hf-fire.l { left:calc(var(--i)*7% - 6%); } .hf-fire.r { right:calc(var(--i)*7% - 6%); }
-.hf-rays { left:50%; bottom:calc(54% / 1.86); width:190vmax; height:190vmax; margin:0 0 -95vmax -95vmax; background:repeating-conic-gradient(color-mix(in srgb,var(--hc) 60%,transparent) 0 6deg,transparent 12deg 24deg); -webkit-mask:radial-gradient(circle,transparent 12%,#000 20%,transparent 46%); mask:radial-gradient(circle,transparent 12%,#000 20%,transparent 46%); }
-.tip-pop { position:absolute; z-index:6; margin-top:calc(var(--ring)*-.068); display:flex; align-items:baseline; gap:3px; opacity:0; pointer-events:none; white-space:nowrap; font-weight:900; line-height:1; color:#fff6d8; -webkit-text-stroke:3.5px #35181d; paint-order:stroke fill; }
-.tip-pop b { font-size:16px; } .tip-pop small { font-size:14px; font-weight:900; }
-.tip-pop.h2 { color:#ffd05a; } .tip-pop.h3 { color:#ffa14a; } .tip-pop.h4 { color:#ff9df1; } .tip-pop.sharp { color:#b9ffd0; } .tip-pop.crit { color:#ffe14d; } .tip-pop.crit small { font-size:20px; } .tip-pop.crit b { font-size:18px; }
-.tip-pop.miss { color:#ff9184; } .tip-pop.held { color:#a9dcff; } .tip-pop.parry { color:#7ff5d3; } .tip-pop.parry small { font-size:18px; }
-.tip-burst { position:absolute; z-index:5; width:calc(var(--ring)*.17); height:calc(var(--ring)*.17); box-sizing:border-box; border:3px solid #fff3c4; border-radius:50%; opacity:0; pointer-events:none; } .tip-burst.crit { border-color:#ffe14d; border-width:5px; } .tip-burst.miss { border-color:#ff7b6d; } .tip-burst.held { border-color:#8fd0ff; } .tip-burst.parry { border-color:#7ff5d3; }
-.heat-word { position:absolute; z-index:7; left:0; right:0; bottom:calc(var(--under) + 52px); display:grid; justify-items:center; gap:3px; opacity:0; pointer-events:none; text-align:center; font-weight:900; line-height:1; color:#ffd24a; -webkit-text-stroke:6px #35141b; paint-order:stroke fill; }
-.heat-word b { font-size:38px; } .heat-word small { font-size:18px; font-weight:900; color:#fff6d8; -webkit-text-stroke-width:4px; } .heat-word.h2 { color:#ff9b38; } .heat-word.h3 { color:#ff6547; } .heat-word.h3 b { font-size:42px; } .heat-word.h4 { color:#ff8bec; } .heat-word.h4 b { font-size:46px; }
-.combo-num { display:inline-block; } .arena-meter .combo-main .way { font-size:max(13px,.5em); }
-.arena-meter strong.combo-t1 .combo-main { color:#fff3d6; font-size:1.55em; text-shadow:none; }
-.arena-meter strong.combo-t2 .combo-main { color:#ffd24a; font-size:1.85em; text-shadow:0 2px 0 #6b3412; }
-.arena-meter strong.combo-t3 .combo-main { color:#ff9b38; font-size:2.1em; text-shadow:0 2px 0 #6b1f12,0 0 12px #ff7b3b; }
-.arena-meter strong.combo-t4 .combo-main { color:#ff6a4d; font-size:2.35em; text-shadow:0 2px 0 #fff0b8,0 0 16px #ff3b1f; }
-.arena-meter strong.combo-t5 .combo-main { color:#ff9df1; font-size:2.4em; text-shadow:0 2px 0 #5a2fd0,0 0 18px #ff5ce6; }
-@container (max-height:510px) { .arena-meter strong.combo-t1 .combo-main { font-size:1.2em; } .arena-meter strong.combo-t2 .combo-main { font-size:1.3em; } .arena-meter strong:is(.combo-t3,.combo-t4,.combo-t5) .combo-main { font-size:1.45em; } .heat-word b, .heat-word[class] b { font-size:28px; } .heat-word small { font-size:14px; } }
-@media (prefers-reduced-motion:no-preference) {
-  .heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]) .hf-ember.n0, .heat-fx:is([data-heat="3"],[data-heat="4"]) .hf-ember.n1, .heat-fx[data-heat="4"] .hf-ember.n2, .heat-fx[data-heat="1"] .hf-ember.n0:nth-of-type(odd) { animation:hf-rise var(--t) linear var(--d) infinite; }
-  .heat-fx:is([data-heat="3"],[data-heat="4"]) .hf-fire { opacity:.8; animation:hf-lick calc(.5s + var(--i)*.13s) ease-in-out calc(var(--i)*-.2s) infinite alternate; }
-  .heat-fx[data-heat="4"] .hf-rays { opacity:.55; animation:hf-turn 16s linear infinite; }
-}
-@keyframes hf-rise { 0% { opacity:0; transform:none; } 12% { opacity:1; } 70% { opacity:.8; } 100% { opacity:0; transform:translate(10px,-440px) scale(.4); } }
-@keyframes hf-lick { from { transform:scale(1,.82) skewX(-4deg); } to { transform:scale(.9,1.12) skewX(5deg); } }
-@keyframes hf-turn { to { transform:rotate(360deg); } }
-
-/* The counts beside the ring stay readable over any heat. */
-.vital .v-num { -webkit-text-stroke:3.5px #1a0d14; paint-order:stroke fill; }

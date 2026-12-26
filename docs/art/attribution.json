@@ -20,6 +20,7 @@
     { "file": "advfoes.png", "cols": 4, "rows": 2, "cell": 300, "key": "magenta" },
     { "file": "bosses.webp", "cols": 5, "rows": 1, "cell": 400, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "book.webp", "cols": 8, "rows": 6, "cell": 112, "key": "alpha", "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42], "source": "OpenAI image generation (Codex), 2026-12-24" },
+    { "file": "heat.webp", "cols": 4, "rows": 3, "cell": 200, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-26" },
     { "file": "rare.webp", "cols": 5, "rows": 3, "cell": 200, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-25" },
     { "file": "dishes.webp", "cols": 12, "rows": 9, "cell": 88, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "bosses-event.webp", "cols": 5, "rows": 1, "cell": 400, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },
