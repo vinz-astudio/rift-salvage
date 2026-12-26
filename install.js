@@ -91,6 +91,7 @@
   page.className = 'web-page';
 
   function draw() {
+    moving = !!page.querySelector('details')?.open;             // a redraw of its own accord leaves the steps open too
     const t = TEXT[lang], list = items => `<ol class="install-steps">${items.map((s, i) => `<li class="install-step"><span class="step-num">${i + 1}</span><span>${s}</span></li>`).join('')}</ol>`;
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
     document.title = t.page;
@@ -137,7 +138,6 @@
   }
   page.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    moving = !!page.querySelector('details')?.open;
     if (b.dataset.lang) { lang = b.dataset.lang; try { localStorage.setItem(LANG, lang); } catch {} return draw(); }
     const act = { get: install, url: () => copy(location.origin + location.pathname, 'copied'), save: () => copy(old.text(), 'saved') }[b.dataset.do];
     act?.();

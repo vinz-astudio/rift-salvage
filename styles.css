@@ -3218,6 +3218,35 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .prize-tile small { font-size:12px; line-height:1.25; text-align:center; overflow-wrap:anywhere; }
 .prize-keys button[aria-pressed="true"], .prize-tile[aria-pressed="true"] { border-color:#ffcf54; background:#ffcf5426; }
 
+/* The heat of a fight (app.js: HEAT, fireStep): painted stove fire behind the ring on one canvas, larger at each step; food and spice are pictures that fly. */
+.heat-fx { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.heat-fx canvas { position:absolute; left:0; top:-26%; width:100%; height:128%; will-change:transform; }
+.hf { position:absolute; top:0; bottom:0; width:50%; } .hf.l { left:0; } .hf.r { right:0; }
+.heat-fx i { position:absolute; display:block; background:url('./art/heat.webp') 0 0/400% 300% no-repeat; }
+.heat-fx .hf-puff { width:52px; height:52px; top:9%; opacity:0; background-position:66.667% 100%; } .heat-fx .hf-puff.b { background-position-x:100%; } .hf.l .hf-puff { left:21%; } .hf.r .hf-puff { right:21%; }
+.hf-food { position:absolute; top:9%; opacity:0; font-size:34px; line-height:1; } .hf.l .hf-food { left:25%; } .hf.r .hf-food { right:25%; }
+.tip-pop { position:absolute; margin-top:calc(var(--ring)*-.1); display:flex; align-items:baseline; gap:3px; opacity:0; pointer-events:none; white-space:nowrap; font-weight:900; line-height:1; color:#fff6d8; -webkit-text-stroke:3.5px #35181d; paint-order:stroke fill; }
+.tip-pop b { font-size:16px; } .tip-pop small { font-size:14px; font-weight:900; }
+.tip-pop.h2 { color:#ffd05a; } .tip-pop.h3 { color:#ffa14a; } .tip-pop.h4 { color:#ffc83d; } .tip-pop.sharp { color:#b9ffd0; } .tip-pop.crit { color:#ffe14d; } .tip-pop.crit small { font-size:20px; } .tip-pop.crit b { font-size:18px; }
+.tip-pop.miss { color:#ff9184; } .tip-pop.held { color:#a9dcff; } .tip-pop.parry { color:#7ff5d3; } .tip-pop.parry small { font-size:18px; }
+.tip-burst { position:absolute; width:calc(var(--ring)*.17); height:calc(var(--ring)*.17); box-sizing:border-box; border:3px solid #fff3c4; border-radius:50%; opacity:0; pointer-events:none; } .tip-burst.crit { border-color:#ffe14d; border-width:5px; } .tip-burst.miss { border-color:#ff7b6d; } .tip-burst.held { border-color:#8fd0ff; } .tip-burst.parry { border-color:#7ff5d3; }
+.heat-word { position:absolute; z-index:7; left:0; right:0; bottom:calc(var(--under) + 52px); display:grid; justify-items:center; gap:3px; opacity:0; pointer-events:none; text-align:center; font-weight:900; line-height:1; color:#ffd24a; -webkit-text-stroke:5px #35141b; paint-order:stroke fill; }
+.heat-word b { font-size:26px; } .heat-word small { font-size:14px; font-weight:900; color:#fff6d8; -webkit-text-stroke-width:4px; } .heat-word.h2 { color:#ff9b38; } .heat-word.h3 { color:#ff6547; } .heat-word.h4 { color:#ffc83d; }
+.combo-num { display:inline-block; -webkit-text-stroke:.2em #4a2c22; paint-order:stroke fill; } .arena-meter .combo-main .way { font-size:max(13px,.5em); }
+.arena-meter strong.combo-t1 .combo-main { color:#fff3d6; font-size:1.55em; text-shadow:none; }
+.arena-meter strong.combo-t2 .combo-main { color:#ffd24a; font-size:1.85em; text-shadow:none; }
+.arena-meter strong.combo-t3 .combo-main { color:#ff9b38; font-size:2.1em; text-shadow:none; }
+.arena-meter strong.combo-t4 .combo-main { color:#ff7d5c; font-size:2.35em; text-shadow:none; }
+.arena-meter strong.combo-t5 .combo-main { color:#ffc83d; font-size:2.4em; text-shadow:none; }
+@container (max-height:510px) { .arena-meter strong.combo-t1 .combo-main { font-size:1.2em; } .arena-meter strong.combo-t2 .combo-main { font-size:1.3em; } .arena-meter strong:is(.combo-t3,.combo-t4,.combo-t5) .combo-main { font-size:1.45em; } .heat-word b { font-size:22px; } }
+/* The top step: three colours of the fire run through the number, over the dark outline of the text below. */
+.combo-t5 .combo-num { position:relative; }
+.combo-t5 .combo-num::after { content:attr(data-n); position:absolute; inset:0; -webkit-text-stroke:0; color:transparent; background:linear-gradient(100deg,#ffd24a 0 14%,#ff7a6b 30% 42%,#62e0cd 58% 70%,#ffd24a 86%) 0 0/140% 100%; -webkit-background-clip:text; background-clip:text; }
+@media (prefers-reduced-motion:no-preference) { .combo-t5 .combo-num::after { animation:combo-flow 2s steps(30) infinite; } }
+@keyframes combo-flow { from { background-position:350% 0; } to { background-position:0 0; } }
+/* The counts beside the ring stay readable over any heat. */
+.vital .v-num { -webkit-text-stroke:3.5px #1a0d14; paint-order:stroke fill; }
+
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
    Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content

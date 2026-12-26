@@ -940,17 +940,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // freeze the camera on iPhone. sure({ title, text, yes, danger, icon }) gives true or false;
   // text({ title, text, value, max, lines }) gives the words typed, or null. window.RIFT_ASK lets the other files use it.
   const ASK = (() => {
-    let box = null, done = null;
+    let box = null, done = null, last = null;
     const esc = s => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && done) done(null); });
     function open(o, field = '') {
+      if (done && o.only) return last.then(() => open(o, field));     // news, such as a rare find by a guest, waits: it must not shut a question or a name being typed
       if (done) done(null);
       if (!box) { box = document.createElement('div'); box.className = 'ask-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); $('app').appendChild(box); }
       box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
         + `${o.text ? `<p>${o.html ? o.text : esc(o.text)}</p>` : ''}${field}<div class="ask-keys">${o.only ? '' : `<button class="ask-no" data-ask="no">${esc(o.no || _t('取消'))}</button>`}`
         + `<button class="ask-yes" data-ask="yes">${esc(o.yes || _t('确定'))}</button></div></div>`;
       box.classList.add('open');
-      return new Promise(res => {
+      return last = new Promise(res => {
         const input = box.querySelector('.ask-field');
         done = v => { done = null; box.classList.remove('open'); box.innerHTML = ''; res(v); };
         if (!o.only) box.querySelector('[data-ask="no"]').onclick = () => done(null);
@@ -2156,6 +2157,145 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     hands: 'heal', vamp_feast: 'heal'
   };
   const vfxKindForSkill = id => SKILL_VFX[id] || 'atk';
+  // How hot a fight is: the combo decides, in HEAT steps. The number shows the combo itself; the sides, the halo and the sparks show the heat,
+  // which a broken combo lowers by one step only. All of it is transform and opacity on elements that are there from the start.
+  // 25 is a full combo in the rating (rateBattle). A boss fight without a slip has about 40 to 60 presses, a common fight about 10.
+  const HEAT = [5, 12, 25, 40], heatOf = n => HEAT.filter(x => n >= x).length;
+  const HEAT_NAMES = [_t('热身完毕'), _t('火力全开'), _t('锅都沸了'), _t('末日狂宴')];
+  const stillness = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Stove fire behind the ring. The flames are painted (art/heat.webp); the canvas only bends them: a wave runs from the root to the tip, two flames
+  // deep, and small ones come loose. It grows with the heat and a press fans the pressed side. A crit or a new step tosses food up as well.
+  // It dresses the fight: pointer, arc and foe stay the brightest things. 30 pictures a second, and none while no flame burns.
+  const TOSS = [['p_flame_chili', 'p_milk_shroom', 'smog_onion'], ['ember_pepper', 'rust_snail', 'banana_leaf']];
+  const heatHtml = () => '<div class="heat-fx" id="heatFx" aria-hidden="true"><canvas id="heatFire"></canvas>' + ['l', 'r'].map((side, k) => `<div class="hf ${side}"><i class="hf-puff"></i><i class="hf-puff b"></i>`
+    + TOSS[k].map(id => `<span class="hf-food">${itemIco(D.ITEMS[id])}</span>`).join('') + '</div>').join('') + '</div>';
+  const FIRE = { cell: 200, foot: 194, low: [0, .66, .82, .96, 1.1], tall: [0, 0, .82, .96, 1.1] };
+  let firePic = null, fireDim = null, fire = null;
+  function lightFire() {
+    const el = $('heatFire'), g = el?.getContext?.('2d'); fire = null;
+    if (!g || typeof Image === 'undefined') return;
+    if (!firePic) { firePic = new Image(); firePic.onload = () => {
+      fireDim = document.createElement('canvas'); fireDim.width = firePic.naturalWidth; fireDim.height = firePic.naturalHeight; const c = fireDim.getContext('2d');   // the flame behind: the same picture, darker
+      c.drawImage(firePic, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#2a1420a0'; c.fillRect(0, 0, fireDim.width, fireDim.height); burn();
+    }; firePic.src = './art/heat.webp'; }
+    const W = el.clientWidth, H = el.clientHeight, R = $('captureRing').clientWidth, dpr = Math.min(1.5, window.devicePixelRatio || 1), top = -el.offsetTop, deck = $('heatFx').clientHeight;
+    el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const one = (right, kind, size, y, ph) => ({ right, kind, size, x: W * .04 + size * .5, y: top + y, ph, h: 0, flare: 0, lean: 0, push: 0, next: 0 });
+    fire = { el, g, px: dpr, W, H, pace: 14, gap: 30, seen: 0, last: 0, t: 0, on: false, bits: [], flames: [false, true].flatMap(right => [one(right, 'tall', R * .46, R * .46 - deck * .045, right ? 2.1 : .4), one(right, 'low', R * .42, deck * .975, right ? 4.4 : 3.2)]) };
+  }
+  // side: true right, false left, null both.
+  function fanFire(side, force) {
+    if (fire?.el !== $('heatFire')) lightFire();
+    if (!fire) return;
+    for (const f of fire.flames) if (side === null || f.right === side) { f.flare = Math.min(1, f.flare + force); f.push -= force * 9; f.next = 0; }
+    burn();
+  }
+  function burn() { if (fire?.el !== $('heatFire')) lightFire(); if (fire && !fire.on) { const me = fire; me.on = true; me.last = me.seen = 0; requestAnimationFrame(now => fireStep(me, now)); } }
+  // Each strip leans from where the one above ends to where the one below starts, so the outline stays one line.
+  function flamePic(f, pic, col, h, t, wide, strips) {
+    const { g, px } = fire, { cell, foot } = FIRE, S = f.size * h, k = S / cell * (1 + .06 * Math.sin(t * 5.3 + f.ph)), row = f.kind === 'tall' ? cell : 0, dy = foot / strips, way = f.right ? -1 : 1;
+    const bend = v => S * Math.pow(v, 1.25) * (.085 * Math.sin(v * 5 - t * 7 + f.ph) + .035 * Math.sin(v * 9 - t * 11.5 + f.ph * 2)) + S * v * v * f.lean;
+    const X = (f.right ? fire.W - f.x : f.x) * px, Y = f.y * px, high = dy * k;
+    let x0 = bend(1);
+    for (let i = 0; i < strips; i++) {
+      const v1 = 1 - (i + 1) / strips, v = v1 + .5 / strips, x1 = bend(v1), w = S * wide * (1 + .1 * v * Math.sin(v * 6 - t * 8.4 + f.ph)), more = i < strips - 1 ? 1 : 0;
+      g.setTransform(px * way, 0, (x1 - x0) / high * px * way, px, X + x0 * px * way, Y - (foot - i * dy) * k * px);
+      g.drawImage(pic, col * cell, row + i * dy, cell, dy + more, -w / 2, 0, w, high * (dy + more) / dy);
+      x0 = x1;
+    }
+    g.setTransform(px, 0, 0, px, 0, 0);
+  }
+  // Bound to its own fight: a picture still due from the last fight must not drive the fire of the next one as well.
+  function fireStep(f0, now) {
+    if (f0 !== fire || !f0.el.isConnected) { f0.on = false; return; }
+    const calm = stillness(), dt = f0.last ? Math.min(.13, (now - f0.last) / 1000) : .033;
+    // The pointer comes first: when the screen falls behind for a while, the fire gives way (15 pictures a second, then 8).
+    if (f0.seen) { f0.pace += (Math.min(100, now - f0.seen) - f0.pace) * .03; if (f0.pace > 21 && f0.gap < 125) { f0.gap = f0.gap < 60 ? 62 : 125; f0.pace = 12; } }
+    f0.seen = now;
+    if (f0.last && now - f0.last < f0.gap) return requestAnimationFrame(next => fireStep(f0, next));
+    f0.last = now; if (!calm) f0.t += dt;
+    const { g, W, H, t } = f0, heat = activeTarget?.heat || 0, hot = heat >= 3 ? 2 : 0; let alive = false;
+    g.clearRect(0, 0, W, H);
+    if (fireDim) for (const f of f0.flames) {
+      const want = FIRE[f.kind][heat]; f.h += (want - f.h) * Math.min(1, dt * (want > f.h ? 7 : 2.5));
+      for (let left = dt; left > 0; left -= .03) { const d = Math.min(.03, left); f.push += (-f.lean * 190 - f.push * 13) * d; f.lean += f.push * d * .55; } f.flare *= Math.exp(-dt * 5.5);
+      const h = calm ? want : f.h + f.flare * (.34 + (want ? 0 : .28));
+      if (h < .06) continue;
+      alive = true; flamePic(f, fireDim, hot + 1, h * 1.08, t * .8 + 1.7, 1.05, 9); flamePic(f, firePic, hot, h, t, 1, 13);
+      if (!calm && heat && (f.next -= dt) <= 0 && f0.bits.length < 12) {
+        f.next = (1.5 - heat * .25) * (.6 + Math.random() * .8);
+        f0.bits.push({ right: f.right, x: f.x + (Math.random() - .6) * f.size * .3, y: f.y - f.size * h * (.55 + Math.random() * .3), s: 15 + Math.random() * 13, life: 0, max: .7 + Math.random() * .5, up: 60 + Math.random() * 50, ph: Math.random() * 6, pic: Math.random() < .6 ? [hot + (Math.random() < .5 ? 0 : 1), 1] : [heat >= 3 && Math.random() < .5 ? 1 : 0, 2] });
+      }
+    }
+    f0.bits = calm ? [] : f0.bits.filter(b => (b.life += dt) < b.max);
+    for (const b of f0.bits) {
+      const p = b.life / b.max, s = b.s * (1 - p * .65); alive = true; g.save();
+      g.translate(b.right ? W - b.x : b.x, b.y - b.up * p); if (b.right) g.scale(-1, 1);
+      g.translate(Math.sin(b.life * 9 + b.ph) * 4, 0); g.rotate(Math.sin(b.life * 7 + b.ph) * .3); g.globalAlpha = Math.min(1, (1 - p) * 2.5) * .9;
+      g.drawImage(firePic, b.pic[0] * 200, b.pic[1] * 200, 200, 200, -s / 2, -s / 2, s, s); g.restore();
+    }
+    g.globalAlpha = 1;
+    if (alive && !calm) requestAnimationFrame(next => fireStep(f0, next)); else f0.on = false;
+  }
+  const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div><i class="tip-burst" aria-hidden="true"></i><i class="tip-burst" aria-hidden="true"></i>';
+  let tipTurn = 0;
+  function setHeat(n) { activeTarget.heat = n; const fx = $('heatFx'); if (fx?.dataset) fx.dataset.heat = n; burn(); }
+  function flashSides(right, strong) {
+    if (stillness()) return;
+    fanFire(right, strong ? .85 : .5); if (strong) { fanFire(!right, .35); toss(right, 2); }
+  }
+  // Food flies up from behind the ring on one side, turns over and drops back.
+  function toss(right, n) {
+    const box = $('heatFx')?.querySelector?.(right ? '.hf.r' : '.hf.l'), out = right ? 1 : -1;
+    if (!box || stillness()) return;
+    const food = [...box.querySelectorAll('.hf-food')], from = activeTarget.tossed = (activeTarget.tossed || 0) + 1;
+    for (let i = 0; i < n; i++) {
+      const x = out * (4 + i * 17 + Math.random() * 8), y = -(74 + (i * 31) % 44 + Math.random() * 16), turn = out * (120 + Math.random() * 120);
+      food[(from + i) % food.length].animate?.([
+        { opacity: 1, transform: 'translate(0,20px) scale(.6)', easing: 'cubic-bezier(.2,.7,.4,1)' },
+        { opacity: 1, transform: `translate(${x * .7}px,${y}px) rotate(${turn * .55}deg)`, offset: .42, easing: 'cubic-bezier(.6,0,.8,.4)' },
+        { opacity: 1, transform: `translate(${x}px,${y * .2}px) rotate(${turn}deg)`, offset: .85 }, { opacity: 0, transform: `translate(${x}px,10px) rotate(${turn * 1.15}deg) scale(.8)` }], { duration: 620 + i * 70, delay: i * 35 });
+    }
+    box.querySelectorAll('.hf-puff').forEach((el, i) => el.animate?.([{ opacity: .9, transform: 'scale(.35)' }, { opacity: .8, transform: `translate(${out * (6 + i * 14)}px,${-16 - i * 12}px)`, offset: .4 }, { opacity: 0, transform: `translate(${out * (9 + i * 18)}px,${-24 - i * 14}px) scale(1.12)` }], { duration: 430, easing: 'ease-out' }));
+  }
+  // The number jumps at every hit; at a new step it leaps.
+  function bumpCombo(leap, strong) {
+    if (stillness()) return;
+    $('arenaCombo')?.querySelector?.('.combo-num')?.animate?.(leap
+      ? [{ transform: 'scale(.7)' }, { transform: 'scale(2.1) rotate(-6deg)', offset: .22 }, { transform: 'scale(.88) rotate(3deg)', offset: .5 }, { transform: 'scale(1.16)', offset: .72 }, { transform: 'none' }]
+      : [{ transform: `translateY(${strong ? -6 : -3}px) scale(${strong ? 1.42 : 1.24})` }, { transform: 'scale(.95)', offset: .6 }, { transform: 'none' }], { duration: leap ? 620 : strong ? 210 : 160, easing: 'ease-out' });
+  }
+  // What a press came to, above the pointer where it was pressed: small, and gone within half a second. The next arc lies elsewhere by then.
+  function tipPop(deg, word, count, kind) {
+    const stage = $('captureRing'), all = stage?.querySelectorAll?.('.tip-pop'), rings = stage?.querySelectorAll?.('.tip-burst');
+    if (!all?.length) return;
+    const i = tipTurn++ % all.length, a = deg * Math.PI / 180, left = (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top = (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', el = all[i], calm = stillness();
+    el.className = 'tip-pop ' + kind + ' h' + heatOf(count);
+    el.innerHTML = (word ? `<small>${word}</small>` : '') + (count ? `<b>×${count}</b>` : '');
+    Object.assign(el.style, { left, top }); Object.assign(rings[i].style, { left, top }); rings[i].className = 'tip-burst ' + kind;
+    const big = kind === 'crit' ? 1.3 : 1.12, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - ${y}px)) scale(${s})`;
+    el.getAnimations?.().forEach(x => x.cancel()); 
+    el.animate?.([{ opacity: 0, transform: at(0, .7) }, { opacity: 1, transform: at(3, big), offset: .14 }, { opacity: .95, transform: at(5, 1), offset: .4 }, { opacity: 0, transform: at(13, .96) }], { duration: kind === 'crit' ? 560 : 460, easing: 'ease-out' });
+    if (!calm) rings[i].animate?.([{ opacity: .95, transform: 'translate(-50%,-50%) scale(.45)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${kind === 'crit' ? 1.75 : 1.25})` }], { duration: 260, easing: 'ease-out' });
+  }
+  function heatUp(step, count) {
+    const el = $('heatWord');
+    if (el) { el.className = 'heat-word h' + step; el.innerHTML = `<b>${HEAT_NAMES[step - 1]}</b><small>${_t`${count} 连击`}</small>`; }
+    const calm = stillness();
+    el?.animate?.(calm ? [{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'scale(.94)', offset: .16 }, { opacity: 1, transform: 'scale(1.04)', offset: .28 }, { opacity: 1, transform: 'none', offset: .72 }, { opacity: 0, transform: 'translateY(-10px)' }], 900);
+    fanFire(null, 1); toss(false, 3); toss(true, 3);
+    cue('upgrade');
+  }
+  // After a press in a battle. was: the combo before it, deg: where the pointer was.
+  function pressFx({ hit, crit, parried, saved, sharp, right, was, deg, now }) {
+    const step = heatOf(now), leap = hit && step > heatOf(was);
+    if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
+    else if (now < was || !now && !parried && !saved) setHeat(Math.max(0, (activeTarget.heat || 0) - 1));
+    tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : sharp ? _t('精准') : '', hit ? now : 0, parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
+    if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
+    else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
+    if (leap) heatUp(step, now);
+  }
   function spawnHitImpact({ dmg = 0, crit = false, miss = false, parry = false, right = false, note = '' } = {}) {
     const vfx = $('arenaVfx');
     const foe = $('arenaFoe');
@@ -2166,15 +2306,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         foe.classList.add('foe-lunge');
         setTimeout(() => foe.classList?.remove?.('foe-lunge'), 260);
       }
-      if (vfx?.appendChild) {
-        while ((vfx.querySelectorAll?.('.dmg-pop')?.length || 0) >= 5) vfx.querySelector?.('.dmg-pop')?.remove?.();
-        const pop = document.createElement('div');
-        pop.className = 'dmg-pop miss';
-        pop.textContent = note || _t('失误');
-        vfx.appendChild(pop);
-        setTimeout(() => pop.remove?.(), 640);
-      }
-      return;
+      return;                                        // the word itself stands above the pointer (pressFx)
     }
     if (vfx?.appendChild) {
       while ((vfx.querySelectorAll?.('.vfx-impact')?.length || 0) >= 5) vfx.querySelector?.('.vfx-impact')?.remove?.();
@@ -2296,12 +2428,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cb = $('arenaCombo');
     const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
-    cb.innerHTML = rush
-      ? `<span class="combo-main">×${rush.taps}</span><small class="combo-sub">${_t('破防连打')}</small>`
-      : `<span class="combo-main">${way('left')}<span>${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
+    const comboHtml = rush
+      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
+      : `<span class="combo-main">${way('left')}<span class="combo-num" data-n="×${ringCombo()}">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
-    cb.className = totalPct >= 120 ? 'combo-t4' : totalPct >= 80 ? 'combo-t3' : totalPct >= 40 ? 'combo-t2' : ringCombo() >= 1 ? 'combo-t1' : '';
+    if (cb.comboHtml !== comboHtml) { cb.comboHtml = comboHtml; cb.innerHTML = comboHtml; }      // the same text is not drawn again: it would cut the jump short
+    const comboStep = rush ? Math.max(2, activeTarget.heat || 0) : heatOf(ringCombo());
+    cb.className = ringCombo() || rush ? 'combo-t' + (comboStep + 1) : '';
     const outer = $('outerChargeRing');
     if (outer) {
       const ch = Math.max(0, Math.min(100, b.charge || 0));
@@ -2436,6 +2570,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (target.arena) {
       paintArena();
       recoil(hitRes.crit, r.taps % 2 === 1);
+      flashSides(r.taps % 2 === 1, hitRes.crit); bumpCombo(false, hitRes.crit);
       spawnHitImpact({ dmg: r.finish ? 0 : hitRes.dealt, crit: hitRes.crit, right: r.taps % 2 === 1 });
     } else $('capHitsTxt').innerHTML = '<b>×' + r.taps + '</b>';
     cue('hit'); impact(hitRes.crit ? 55 : 34, hitRes.crit);
@@ -2674,10 +2809,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </div>
           <div class="arena-vfx" id="arenaVfx"></div>
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
+          <div class="heat-word" id="heatWord" aria-hidden="true"></div>
         </div>
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+          ${heatHtml()}
           <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${tipHtml}${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -2841,10 +2978,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     activeTarget.kick = foe?.animate?.([
       { transform: 'none' },
       { transform: `translate(${dx}px,-6px) rotate(${rot}deg) scale(${heavy ? '1.14,0.86' : '1.07,0.93'})`, offset: .22 },
+      ...(heavy && activeTarget.arena ? [{ transform: `translate(${dx}px,-6px) rotate(${rot}deg) scale(1.14,0.86)`, offset: .55 }] : []),     // held for a moment: the hit has weight; the pointer never stops
       { transform: 'none' }
-    ], heavy ? 190 : 120);
+    ], heavy ? activeTarget.arena ? 270 : 190 : 120);
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
+    const was = activeTarget.battle.combo, deg = capAngle;
     const b = activeTarget.battle, phase = bossPhase(b), foe = activeTarget.boss?.play ? activeTarget.boss : null, fake = activeTarget.fake;
     const zone = activeTarget.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : null;
     const decoy = !!fake && !hit && !late && (capAngle - fake.deg + 360) % 360 <= fake.span;
@@ -2913,14 +3052,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       triggerArenaVfx('crit'); vfxFired = true;
     }
     if (hit) recoil(heavy, right);
-    // The numbers fly over the foe: nothing may cover the ring.
-    if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: r.note === 'crack' ? _t('碎甲 ') : sharp ? _t('精准 ') : '' });
+    // The damage flies over the foe; what the press came to stands above the pointer for a moment (pressFx).
+    if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: r.note === 'crack' ? _t('碎甲 ') : '' });
     else if (r.parried) { recoil(false, right); spawnHitImpact({ dmg: r.dealt, parry: true, right }); }
-    else spawnHitImpact({ miss: true, note: r.saved ? _t('挡住了') : '' });
+    else spawnHitImpact({ miss: true });
     if (hit) window.BistroAudio.strike(b.combo, heavy);
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
+    if (activeTarget?.arena) pressFx({ hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, now: b.combo });
   }
 
   window.addEventListener('keydown', e => {
@@ -6169,6 +6309,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+  // Pages are drawn again while they are read (the market every second). Folds the player opened stay open: each has a name of its own in data-fold.
+  function drawFolds(pane, html) {
+    const open = new Set(Array.from(pane.querySelectorAll('details[data-fold][open]'), el => el.dataset.fold));
+    pane.innerHTML = html;
+    if (open.size) pane.querySelectorAll('details[data-fold]').forEach(el => { el.open = open.has(el.dataset.fold); });
+  }
   // The market page has two halves: this hour's goods, and ordering a chosen material.
   const orderView = { on: false, cat: 'menu' };
   const marketTabs = () => `<div class="market-tabs"><div class="filter-row">${[[false, _t('本轮市场')], [true, _t('指定订货')]].map(([on, name]) =>
@@ -6189,7 +6335,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span>${_t('本小时已花')} ${COIN}${D.money(m.orderSpent || 0)}</span>
       </div>
       <div class="rec-desc shop-now">${now}${on && m.lastAutoLog ? '<br>' + m.lastAutoLog : ''}</div>
-      <details class="rule-fold shop-help"><summary>${_t('自动进货怎么运作')}</summary>
+      <details class="rule-fold shop-help" data-fold="shop"><summary>${_t('自动进货怎么运作')}</summary>
         <p>${_t`有厨师时，每 ${D.SHOP.batchMin} 分钟到一批货，数量看最近卖了多少，每次最多用一半金币。`}</p>
         <p>${_t('中途快没料，厨师会喊出来，派一人出门买，其他厨师继续做菜。只有一位厨师时，店长先顶上。')}</p>
         <p>${_t('先买本轮市场里便宜的，其余按订货价买。只买菜单中打勾的菜，会亏本的不买。')}</p>
@@ -6202,17 +6348,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       .sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier);
     const all = orderedAll(), key = (id, n) => { const cost = basketCost([[id, n]]);
       return `<button class="pill-btn amber order-key" data-order-id="${id}" data-qty="${n}" ${state.gold >= cost ? '' : 'disabled'}><span>${_t`订 ${n}`}</span><span>${COIN}${D.money(cost)}</span></button>`; };
-    const rulesOpen = pane.querySelector('.order-help')?.open;
-    pane.innerHTML = marketTabs() + `
+    drawFolds(pane, marketTabs() + `
       <div class="market-clock"><strong>${_t('本小时已订')} · ${all}</strong><span>${_t('恢复原价')} <b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b></span></div>
-      <details class="rule-fold order-help" ${rulesOpen ? 'open' : ''}><summary>${_t('订货范围与涨价规则')}</summary>
+      <details class="rule-fold order-help" data-fold="order"><summary>${_t('订货范围与涨价规则')}</summary>
         <p>${D.rarityText(_t`见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${lot} 份涨价一次，所有材料合计每订 ${Math.round(O.allLot * size)} 份再一起涨一次。名声越高，能便宜订的份数越多。`)}</p>
       </details>`
       + shopBar()
       + `<div class="card-list">${ids.map(id => { const def = D.ITEMS[id], ti = D.TIERS[def.tier], n = orderedOf(id);
         return `<div class="card-row"><div class="rec-ico">${itemIco(def)}</div><div class="rec-info"><div class="rec-title" >${D.rarity(ti.id)} ${def.name}</div>
           <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n, all, size))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
-          <div class="order-keys">${key(id, 1)}${key(id, lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`;
+          <div class="order-keys">${key(id, 1)}${key(id, lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`);
     bindShopBar();
     pane.querySelectorAll('[data-order-id]').forEach(b => {
       b.onclick = () => {
@@ -6237,7 +6382,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let autoCardHtml = '';
     const count = getAutoBuyDishes().length;
     if (!chefHired) {
-      autoCardHtml = `<details class="rule-fold market-help"><summary>${_t('按菜谱采购 · 需厨师')}</summary><p>${_t('聘请厨师后可按菜谱采购。')}</p></details>`;
+      autoCardHtml = `<details class="rule-fold market-help" data-fold="market"><summary>${_t('按菜谱采购 · 需厨师')}</summary><p>${_t('聘请厨师后可按菜谱采购。')}</p></details>`;
     } else {
       const once = planRecipeBuy(state.gold), all = planRecipeBuy(state.gold, true);
       const cost = p => p.lines.length ? `${COIN}${D.money(p.cost)}` : (p.short ? _t('金币不足') : _t('无需购买'));
@@ -6277,18 +6422,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).join('');
 
     if (chefHired) {
-      autoCardHtml = `<details class="rule-fold market-help"><summary>${_t('按菜谱采购')} · ${_t`${count} 道菜`}</summary>${autoCardHtml}</details>`;
+      autoCardHtml = `<details class="rule-fold market-help" data-fold="market"><summary>${_t('按菜谱采购')} · ${_t`${count} 道菜`}</summary>${autoCardHtml}</details>`;
     }
-    const helpOpen = pane.querySelector('.market-help')?.open;
-    pane.innerHTML = marketTabs() + `
+    drawFolds(pane, marketTabs() + `
       <div class="market-clock"><strong>${_t('本轮市场')} · ${offers.length}</strong>
         <span>${_t('下次刷新')} <b id="marketCountdown">${formatMMSS(leftSec)}</b></span></div>
       ${shopBar()}
       ${autoCardHtml}
       <div class="market-lots">${offerRows}</div>
       <p class="rec-desc">${_t('每小时随机刷新 10–15 种材料，购入后直接入库，可在图鉴查看。')}</p>
-    `;
-    if (helpOpen) pane.querySelector('.market-help').open = true;
+    `);
     bindShopBar();
 
     bindMarketTabs(pane);
@@ -6329,7 +6472,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const lack = next ? next.xpNeed - state.exploreXp : 0;
     const shown = D.getExploreLevelDef(permitLv || cur.lv), chances = holeOdds[shown.lv - 1], taps = hits => D.ringHits(hits, Math.max(shown.lv, cur.lv));
     const terms = shown.fee ? _t`${COIN}${shown.fee} / 次` : shown.lv > cur.lv ? _t('升级后解锁') : _t('免费');
-    pane.innerHTML = D.rarityText(`
+    drawFolds(pane, D.rarityText(`
       <section class="permit">
         <div class="permit-face"><small>${_t('荒原通行证')}</small><h3>${_t`常规探索 Lv.${cur.lv}`}</h3>
           <div class="permit-xp"><span>${_t('探索经验')}</span><b>${next ? `${state.exploreXp} / ${next.xpNeed}` : _t('已满级')}</b></div>
@@ -6345,16 +6488,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
       </section>
       <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / 108</b></div>
-      <details class="rule-fold"><summary>${_t('全部等级对比')} (%)</summary>
+      <details class="rule-fold" data-fold="levels"><summary>${_t('全部等级对比')} (%)</summary>
         <div class="exp-table"><table class="prob-table">
           <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>
           <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv - 1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack * 100)}</td></tr>`).join('')}</tbody>
         </table></div></details>
-      <details class="rule-fold"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
-      <details class="rule-fold"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。')}</p></details>
-      <details class="rule-fold"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
-      <details class="rule-fold"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
-    `);
+      <details class="rule-fold" data-fold="loot"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
+      <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。')}</p></details>
+      <details class="rule-fold" data-fold="taps"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
+      <details class="rule-fold" data-fold="raid"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
+    `));
     pane.querySelectorAll('[data-permit]').forEach(b => { b.onclick = () => { permitLv = Number(b.dataset.permit); renderExploreLicense(); }; });
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
@@ -8946,7 +9089,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const id of ['drawer', 'farmView', 'traderCall', 'buildPanel', 'socialModal']) watch.observe($(id), { childList: true, subtree: true });
   }
 
-  window.__RIFT_TEST__ = { todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
+  window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
     D, COIN, toast, cue, book, pageTop, codexBook, fameForNew, fameForRecipe,

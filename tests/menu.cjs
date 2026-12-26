@@ -557,3 +557,10 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   assert.deepEqual([board.dataset.pick, find.value, status.value, scroll.scrollTop, lab().last], [String(served.id), '', '', 750, null]);
   console.log('Forgetting a dish when it is served passed');
 })().catch(e => { console.error(e); process.exit(1); });
+// Every fold keeps its open state when its page is drawn again: by name (drawFolds), or by its own rule (the ingredients of a dish, the menu help).
+{
+  const src = require('node:fs').readFileSync('app.js', 'utf8'), folds = src.match(/<details[^>]*>/g) || [];
+  assert(folds.length >= 9, 'the folds are found');
+  for (const tag of folds) assert(/data-fold="|data-stock-id="|menu-help/.test(tag), 'a fold without a name shuts by itself at the next drawing: ' + tag);
+}
+console.log('Folds keep their open state');

@@ -61,7 +61,7 @@ assert.equal(s.gold,0);
 g.renderExploreLicense();
 assert(!get('restExplorePane').innerHTML.includes('btnUpExplore'));
 assert(get('restExplorePane').innerHTML.includes("3.5"));
-assert.equal(get('restExplorePane').innerHTML.match(/<details class="rule-fold">/g)?.length, 5);
+assert.equal(get('restExplorePane').innerHTML.match(/<details class="rule-fold" data-fold="/g)?.length, 5);
 assert.equal(get('restExplorePane').innerHTML.match(/data-permit=/g)?.length, 5);
 roll(.99999);
 // The first catch of a new player is food for the first dish; after the opening anything may turn up.
