@@ -940,17 +940,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // freeze the camera on iPhone. sure({ title, text, yes, danger, icon }) gives true or false;
   // text({ title, text, value, max, lines }) gives the words typed, or null. window.RIFT_ASK lets the other files use it.
   const ASK = (() => {
-    let box = null, done = null;
+    let box = null, done = null, last = null;
     const esc = s => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && done) done(null); });
     function open(o, field = '') {
+      if (done && o.only) return last.then(() => open(o, field));     // news, such as a rare find by a guest, waits: it must not shut a question or a name being typed
       if (done) done(null);
       if (!box) { box = document.createElement('div'); box.className = 'ask-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); $('app').appendChild(box); }
       box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
         + `${o.text ? `<p>${o.html ? o.text : esc(o.text)}</p>` : ''}${field}<div class="ask-keys">${o.only ? '' : `<button class="ask-no" data-ask="no">${esc(o.no || _t('取消'))}</button>`}`
         + `<button class="ask-yes" data-ask="yes">${esc(o.yes || _t('确定'))}</button></div></div>`;
       box.classList.add('open');
-      return new Promise(res => {
+      return last = new Promise(res => {
         const input = box.querySelector('.ask-field');
         done = v => { done = null; box.classList.remove('open'); box.innerHTML = ''; res(v); };
         if (!o.only) box.querySelector('[data-ask="no"]').onclick = () => done(null);
@@ -6169,6 +6170,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+  // Pages are drawn again while they are read (the market every second). Folds the player opened stay open: each has a name of its own in data-fold.
+  function drawFolds(pane, html) {
+    const open = new Set(Array.from(pane.querySelectorAll('details[data-fold][open]'), el => el.dataset.fold));
+    pane.innerHTML = html;
+    if (open.size) pane.querySelectorAll('details[data-fold]').forEach(el => { el.open = open.has(el.dataset.fold); });
+  }
   // The market page has two halves: this hour's goods, and ordering a chosen material.
   const orderView = { on: false, cat: 'menu' };
   const marketTabs = () => `<div class="market-tabs"><div class="filter-row">${[[false, _t('本轮市场')], [true, _t('指定订货')]].map(([on, name]) =>
@@ -6189,7 +6196,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span>${_t('本小时已花')} ${COIN}${D.money(m.orderSpent || 0)}</span>
       </div>
       <div class="rec-desc shop-now">${now}${on && m.lastAutoLog ? '<br>' + m.lastAutoLog : ''}</div>
-      <details class="rule-fold shop-help"><summary>${_t('自动进货怎么运作')}</summary>
+      <details class="rule-fold shop-help" data-fold="shop"><summary>${_t('自动进货怎么运作')}</summary>
         <p>${_t`有厨师时，每 ${D.SHOP.batchMin} 分钟到一批货，数量看最近卖了多少，每次最多用一半金币。`}</p>
         <p>${_t('中途快没料，厨师会喊出来，派一人出门买，其他厨师继续做菜。只有一位厨师时，店长先顶上。')}</p>
         <p>${_t('先买本轮市场里便宜的，其余按订货价买。只买菜单中打勾的菜，会亏本的不买。')}</p>
@@ -6202,17 +6209,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       .sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier);
     const all = orderedAll(), key = (id, n) => { const cost = basketCost([[id, n]]);
       return `<button class="pill-btn amber order-key" data-order-id="${id}" data-qty="${n}" ${state.gold >= cost ? '' : 'disabled'}><span>${_t`订 ${n}`}</span><span>${COIN}${D.money(cost)}</span></button>`; };
-    const rulesOpen = pane.querySelector('.order-help')?.open;
-    pane.innerHTML = marketTabs() + `
+    drawFolds(pane, marketTabs() + `
       <div class="market-clock"><strong>${_t('本小时已订')} · ${all}</strong><span>${_t('恢复原价')} <b id="marketCountdown">${formatMMSS(getMarketTimeLeft().leftSec)}</b></span></div>
-      <details class="rule-fold order-help" ${rulesOpen ? 'open' : ''}><summary>${_t('订货范围与涨价规则')}</summary>
+      <details class="rule-fold order-help" data-fold="order"><summary>${_t('订货范围与涨价规则')}</summary>
         <p>${D.rarityText(_t`见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 ${lot} 份涨价一次，所有材料合计每订 ${Math.round(O.allLot * size)} 份再一起涨一次。名声越高，能便宜订的份数越多。`)}</p>
       </details>`
       + shopBar()
       + `<div class="card-list">${ids.map(id => { const def = D.ITEMS[id], ti = D.TIERS[def.tier], n = orderedOf(id);
         return `<div class="card-row"><div class="rec-ico">${itemIco(def)}</div><div class="rec-info"><div class="rec-title" >${D.rarity(ti.id)} ${def.name}</div>
           <div class="rec-desc">${_t`单价 ${COIN}${D.money(D.orderPrice(id, n, all, size))} · 仓库余 ${state.vault[id] || 0}`}${n ? _t` · 本小时已订 ${n}` : ''}</div></div>
-          <div class="order-keys">${key(id, 1)}${key(id, lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`;
+          <div class="order-keys">${key(id, 1)}${key(id, lot)}</div></div>`; }).join('') || `<div class="rec-desc">${orderView.cat === 'menu' ? _t('菜单上还没有贩卖中的菜，或用的都是订不到的素材。') : _t('还没见过这一类素材。')}</div>`}</div>`);
     bindShopBar();
     pane.querySelectorAll('[data-order-id]').forEach(b => {
       b.onclick = () => {
@@ -6237,7 +6243,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let autoCardHtml = '';
     const count = getAutoBuyDishes().length;
     if (!chefHired) {
-      autoCardHtml = `<details class="rule-fold market-help"><summary>${_t('按菜谱采购 · 需厨师')}</summary><p>${_t('聘请厨师后可按菜谱采购。')}</p></details>`;
+      autoCardHtml = `<details class="rule-fold market-help" data-fold="market"><summary>${_t('按菜谱采购 · 需厨师')}</summary><p>${_t('聘请厨师后可按菜谱采购。')}</p></details>`;
     } else {
       const once = planRecipeBuy(state.gold), all = planRecipeBuy(state.gold, true);
       const cost = p => p.lines.length ? `${COIN}${D.money(p.cost)}` : (p.short ? _t('金币不足') : _t('无需购买'));
@@ -6277,18 +6283,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).join('');
 
     if (chefHired) {
-      autoCardHtml = `<details class="rule-fold market-help"><summary>${_t('按菜谱采购')} · ${_t`${count} 道菜`}</summary>${autoCardHtml}</details>`;
+      autoCardHtml = `<details class="rule-fold market-help" data-fold="market"><summary>${_t('按菜谱采购')} · ${_t`${count} 道菜`}</summary>${autoCardHtml}</details>`;
     }
-    const helpOpen = pane.querySelector('.market-help')?.open;
-    pane.innerHTML = marketTabs() + `
+    drawFolds(pane, marketTabs() + `
       <div class="market-clock"><strong>${_t('本轮市场')} · ${offers.length}</strong>
         <span>${_t('下次刷新')} <b id="marketCountdown">${formatMMSS(leftSec)}</b></span></div>
       ${shopBar()}
       ${autoCardHtml}
       <div class="market-lots">${offerRows}</div>
       <p class="rec-desc">${_t('每小时随机刷新 10–15 种材料，购入后直接入库，可在图鉴查看。')}</p>
-    `;
-    if (helpOpen) pane.querySelector('.market-help').open = true;
+    `);
     bindShopBar();
 
     bindMarketTabs(pane);
@@ -6329,7 +6333,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const lack = next ? next.xpNeed - state.exploreXp : 0;
     const shown = D.getExploreLevelDef(permitLv || cur.lv), chances = holeOdds[shown.lv - 1], taps = hits => D.ringHits(hits, Math.max(shown.lv, cur.lv));
     const terms = shown.fee ? _t`${COIN}${shown.fee} / 次` : shown.lv > cur.lv ? _t('升级后解锁') : _t('免费');
-    pane.innerHTML = D.rarityText(`
+    drawFolds(pane, D.rarityText(`
       <section class="permit">
         <div class="permit-face"><small>${_t('荒原通行证')}</small><h3>${_t`常规探索 Lv.${cur.lv}`}</h3>
           <div class="permit-xp"><span>${_t('探索经验')}</span><b>${next ? `${state.exploreXp} / ${next.xpNeed}` : _t('已满级')}</b></div>
@@ -6345,16 +6349,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
       </section>
       <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / 108</b></div>
-      <details class="rule-fold"><summary>${_t('全部等级对比')} (%)</summary>
+      <details class="rule-fold" data-fold="levels"><summary>${_t('全部等级对比')} (%)</summary>
         <div class="exp-table"><table class="prob-table">
           <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>
           <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv - 1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack * 100)}</td></tr>`).join('')}</tbody>
         </table></div></details>
-      <details class="rule-fold"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
-      <details class="rule-fold"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。')}</p></details>
-      <details class="rule-fold"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
-      <details class="rule-fold"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
-    `);
+      <details class="rule-fold" data-fold="loot"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
+      <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。')}</p></details>
+      <details class="rule-fold" data-fold="taps"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
+      <details class="rule-fold" data-fold="raid"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
+    `));
     pane.querySelectorAll('[data-permit]').forEach(b => { b.onclick = () => { permitLv = Number(b.dataset.permit); renderExploreLicense(); }; });
     if ($('btnUpExplore')) {
       $('btnUpExplore').onclick = () => {
