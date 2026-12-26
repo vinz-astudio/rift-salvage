@@ -4550,19 +4550,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function closeDishPic() { dishView?.remove(); dishView = null; }
   function zoomDish(id) {
     const dish = state.dishes.find(d => String(d.id) === id);
-    if (!dish) return;
+    if (dish) showDishPic(dish, dishMethods(dish));
+  }
+  // Also for a dish of another diner (social.js): its name was written by another player, so it is never put in as HTML.
+  function showDishPic(dish, methods) {
     closeDishPic();
     const view = dishView = document.createElement('div');
     view.className = 'dish-pic-view';
     view.setAttribute('role', 'dialog');
     view.setAttribute('aria-modal', 'true');
     view.setAttribute('aria-label', dish.name);
-    view.innerHTML = `<div class="dish-pic-card"><canvas data-plate="${dish.id}" role="img" aria-label="${dish.name}"></canvas></div><button class="dish-pic-x" aria-label="${_t('关闭')}">✕</button>`;
+    view.innerHTML = `<div class="dish-pic-card"><canvas data-plate="${Number(dish.id) || 0}" role="img"></canvas></div><button class="dish-pic-x" aria-label="${_t('关闭')}">✕</button>`;
     view.onclick = closeDishPic;
     $('app').appendChild(view);
     const cv = view.querySelector?.('canvas'), room = Math.min(view.clientWidth || 340, view.clientHeight || 340), size = Math.max(200, Math.min(640, room - 64));
-    if (cv) { cv.dataset.size = String(size); cv.style.width = cv.style.height = size + 'px'; }
-    wirePlates(view);
+    if (cv) { cv.setAttribute('aria-label', dish.name); cv.dataset.size = String(size); cv.style.width = cv.style.height = size + 'px'; }
+    window.Plating?.fill(view, () => ({ ...dish, methods }));
     view.querySelector?.('.dish-pic-x')?.focus();
   }
   function wirePlates(root) {
@@ -9238,7 +9241,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, codexBook, fameForNew, fameForRecipe,
+    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, codexBook, fameForNew, fameForRecipe,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },
