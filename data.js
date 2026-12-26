@@ -1393,7 +1393,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // Milliseconds before a ring starts, and before a burst of rapid taps.
-  const RING = { ready: 3000, rush: 500 };
+  const RING = { ready: 3000, rush: 500, end: 2100 };   // end: the letters after a fight
 
   global.RIFT_DATA = {
     money, shortMoney, RING,
