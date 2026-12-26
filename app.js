@@ -2170,7 +2170,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const heatHtml = () => '<div class="heat-fx" id="heatFx" aria-hidden="true"><canvas id="heatFire"></canvas>' + ['l', 'r'].map((side, k) => `<div class="hf ${side}"><i class="hf-puff"></i><i class="hf-puff b"></i>`
     + TOSS[k].map(id => `<span class="hf-food">${itemIco(D.ITEMS[id])}</span>`).join('') + '</div>').join('') + '</div>';
   const FIRE = { cell: 200, foot: 194, low: [0, .66, .82, .96, 1.1], tall: [0, 0, .82, .96, 1.1] };
-  let firePic = null, fireDim = null, fire = null, fireGap = 30;        // ms between two pictures; longer on a phone that falls behind
+  let firePic = null, fireDim = null, fire = null;
   function lightFire() {
     const el = $('heatFire'), g = el?.getContext?.('2d'); fire = null;
     if (!g || typeof Image === 'undefined') return;
@@ -2181,7 +2181,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const W = el.clientWidth, H = el.clientHeight, R = $('captureRing').clientWidth, dpr = Math.min(1.5, window.devicePixelRatio || 1), top = -el.offsetTop, deck = $('heatFx').clientHeight;
     el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const one = (right, kind, size, y, ph) => ({ right, kind, size, x: W * .04 + size * .5, y: top + y, ph, h: 0, flare: 0, lean: 0, push: 0, next: 0 });
-    fire = { el, g, px: dpr, W, H, pace: 14, seen: 0, last: 0, t: 0, on: false, bits: [], flames: [false, true].flatMap(right => [one(right, 'tall', R * .46, R * .46 - deck * .045, right ? 2.1 : .4), one(right, 'low', R * .42, deck * .975, right ? 4.4 : 3.2)]) };
+    fire = { el, g, px: dpr, W, H, pace: 14, gap: 30, seen: 0, last: 0, t: 0, on: false, bits: [], flames: [false, true].flatMap(right => [one(right, 'tall', R * .46, R * .46 - deck * .045, right ? 2.1 : .4), one(right, 'low', R * .42, deck * .975, right ? 4.4 : 3.2)]) };
   }
   // side: true right, false left, null both.
   function fanFire(side, force) {
@@ -2190,7 +2190,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const f of fire.flames) if (side === null || f.right === side) { f.flare = Math.min(1, f.flare + force); f.push -= force * 9; f.next = 0; }
     burn();
   }
-  function burn() { if (fire?.el !== $('heatFire')) lightFire(); if (fire && !fire.on) { fire.on = true; fire.last = fire.seen = 0; requestAnimationFrame(fireStep); } }
+  function burn() { if (fire?.el !== $('heatFire')) lightFire(); if (fire && !fire.on) { const me = fire; me.on = true; me.last = me.seen = 0; requestAnimationFrame(now => fireStep(me, now)); } }
   // Each strip leans from where the one above ends to where the one below starts, so the outline stays one line.
   function flamePic(f, pic, col, h, t, wide, strips) {
     const { g, px } = fire, { cell, foot } = FIRE, S = f.size * h, k = S / cell * (1 + .06 * Math.sin(t * 5.3 + f.ph)), row = f.kind === 'tall' ? cell : 0, dy = foot / strips, way = f.right ? -1 : 1;
@@ -2205,14 +2205,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     g.setTransform(px, 0, 0, px, 0, 0);
   }
-  function fireStep(now) {
-    const f0 = fire;
-    if (!f0 || !f0.el.isConnected) { if (f0) f0.on = false; return; }
+  // Bound to its own fight: a picture still due from the last fight must not drive the fire of the next one as well.
+  function fireStep(f0, now) {
+    if (f0 !== fire || !f0.el.isConnected) { f0.on = false; return; }
     const calm = stillness(), dt = f0.last ? Math.min(.13, (now - f0.last) / 1000) : .033;
     // The pointer comes first: when the screen falls behind for a while, the fire gives way (15 pictures a second, then 8).
-    if (f0.seen) { f0.pace += (Math.min(100, now - f0.seen) - f0.pace) * .03; if (f0.pace > 21 && fireGap < 125) { fireGap = fireGap < 60 ? 62 : 125; f0.pace = 12; } }
+    if (f0.seen) { f0.pace += (Math.min(100, now - f0.seen) - f0.pace) * .03; if (f0.pace > 21 && f0.gap < 125) { f0.gap = f0.gap < 60 ? 62 : 125; f0.pace = 12; } }
     f0.seen = now;
-    if (f0.last && now - f0.last < fireGap) return requestAnimationFrame(fireStep);
+    if (f0.last && now - f0.last < f0.gap) return requestAnimationFrame(next => fireStep(f0, next));
     f0.last = now; if (!calm) f0.t += dt;
     const { g, W, H, t } = f0, heat = activeTarget?.heat || 0, hot = heat >= 3 ? 2 : 0; let alive = false;
     g.clearRect(0, 0, W, H);
@@ -2227,7 +2227,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         f0.bits.push({ right: f.right, x: f.x + (Math.random() - .6) * f.size * .3, y: f.y - f.size * h * (.55 + Math.random() * .3), s: 15 + Math.random() * 13, life: 0, max: .7 + Math.random() * .5, up: 60 + Math.random() * 50, ph: Math.random() * 6, pic: Math.random() < .6 ? [hot + (Math.random() < .5 ? 0 : 1), 1] : [heat >= 3 && Math.random() < .5 ? 1 : 0, 2] });
       }
     }
-    f0.bits = f0.bits.filter(b => (b.life += dt) < b.max);
+    f0.bits = calm ? [] : f0.bits.filter(b => (b.life += dt) < b.max);
     for (const b of f0.bits) {
       const p = b.life / b.max, s = b.s * (1 - p * .65); alive = true; g.save();
       g.translate(b.right ? W - b.x : b.x, b.y - b.up * p); if (b.right) g.scale(-1, 1);
@@ -2235,7 +2235,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       g.drawImage(firePic, b.pic[0] * 200, b.pic[1] * 200, 200, 200, -s / 2, -s / 2, s, s); g.restore();
     }
     g.globalAlpha = 1;
-    if (alive && !calm) requestAnimationFrame(fireStep); else f0.on = false;
+    if (alive && !calm) requestAnimationFrame(next => fireStep(f0, next)); else f0.on = false;
   }
   const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div><i class="tip-burst" aria-hidden="true"></i><i class="tip-burst" aria-hidden="true"></i>';
   let tipTurn = 0;
