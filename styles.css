@@ -3001,7 +3001,6 @@ span.rarity {
 #app .shift-toggles [aria-pressed=true]::before { content:"✓"; }
 
 #restMarketPane button.todo::after, #restHirePane button.todo::after { top:0; right:0; }
-@media(max-width:340px) { html[lang="en"] .route-card.raid .slide-loot { gap:5px 3px; padding:6px 5px; } html[lang="en"] .slide-loot i { font-size:12px; letter-spacing:-.2px; } }
 #dinerInfo .rep-box b { white-space:nowrap; }
 
 /* Factory windows, in the look of the reworked pages: dark board, chosen tab with a gold line, gold key spends, teal key sets. */
@@ -3112,6 +3111,7 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .adv-view > #missions { padding-top:6px; }
 #missions #raidEvent { height:170px; margin-top:50px; }   /* clear of the round keys in the corners */
 .route-card.raid span.slide-loot { max-width:none; width:max-content; }   /* the tiers stay inside their box */
+@media (max-width:350px) { .route-card.raid .game-sprite { --icon:calc(54 * var(--vw)) !important; right:calc(-.3 * var(--icon)); } .route-card#raidEvent .game-sprite { --icon:calc(58 * var(--vw)) !important; right:0; } .route-card.raid .slide-loot { gap:5px 6px; padding:6px 7px; } .route-card.raid .slide-stats { gap:6px; font-size:12.5px; } }   /* small phones: the words keep clear of the boss */
 #missions #raidEvent .raid-medals { gap:0; padding-inline:5px; } #missions #raidEvent .raid-medals i { width:21px; } #missions #raidEvent .event-foot { gap:7px; }
 .route-card#raidEvent .game-sprite { --icon:min(66 * var(--vw),238px); }
 

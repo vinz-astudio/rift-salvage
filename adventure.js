@@ -1219,7 +1219,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<article class="route-card raid ${open ? '' : 'locked'}" data-boss="${boss.key}" data-level="${boss.grade}" style="--gc:${boss.gradeColor}">${api.icon(boss.icon)}
         <small class="slide-grade">${GRADES.map((_, i) => `<i class="${i <= boss.grade ? 'on' : ''}"></i>`).join('')}${open ? '' : '🔒 '}${boss.gradeName}</small><b>${boss.name}</b>
         <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('还会另一首领的招式') : boss.tip}</span>
-        <span class="slide-loot"><i>${_t`${boss.kind}素材`} ×${boss.yield}</i>${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)}<i>${_t('各类装备')}</i>${tierSpan(...boss.gear)}</span>
+        <span class="slide-loot"><i>${_t`${boss.kind}素材`}</i>${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)}<i>${_t('各类装备')}</i>${tierSpan(...boss.gear)}</span>
         <span class="slide-stats"><i>♥ ${eased(boss, easeOf(api.state())).hp}</i><i>⏱ ${BOSS_LIMIT / 60}:00</i></span></article>`;
     }
     // What the quick win row says for a grade: open or not, the best rating there (only a known one), and the two lines. The toast of a closed key is the second line.
