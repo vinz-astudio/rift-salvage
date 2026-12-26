@@ -2001,7 +2001,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
   function capturePace() {
     const laps = capLaps + Math.floor(Math.max(0, capTravel - captureSpan()) / 360);
-    return laps >= activeTarget.tInfo.hits ? 'slow' : laps || capMissed ? 'normal' : 'fast';
+    return laps >= (activeTarget.tInfo.fullHits || activeTarget.tInfo.hits) ? 'slow' : laps || capMissed ? 'normal' : 'fast';
   }
   const PACE = { fast: [_t('⚡ 极速 · 额外数量'), '#98ffae'], normal: [_t('普通数量'), '#ffe7b8'], slow: [_t('迟缓 · 最低数量'), '#ff9d8a'] };
   function paintPace() {
@@ -2406,7 +2406,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('准备连点');
     $('capPaceTxt').textContent = _t('准备连点');
     $('captureRing').classList.add('waiting');
-    showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : _t('成功！'), _t('准备连点'));
+    showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
     cue('loot');
   }
   function rushPress(target) {
@@ -2590,6 +2590,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
+    if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
     capTravel = 0; capLaps = 0; capMissed = false;
     if (target.boss?.play) { if (!target.boss.endless) target.battle.plates = target.boss.plates; placeArc(); }
     const t = target.tInfo;
@@ -2701,7 +2702,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     bindKey('triggerPad', false);
     if (target.arena) bindKey('rightPad', true);
 
-    target.intro = D.RING.ready; target.count = 0;
+    const straight = !target.battle && !t.hits;                          // nothing left to aim at: the rapid taps start at once
+    target.intro = straight ? 0 : D.RING.ready; target.count = 0;
+    if (straight) beginRush(target, true);
     if (target.intro) { $('captureRing').classList.add('waiting'); tickIntro(target, 0); }
     let last = performance.now(), lastLaps = 0;
     function loop(now) {
@@ -6245,7 +6248,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const next = state.exploreLv < 3 ? D.getExploreLevelDef(state.exploreLv + 1) : null;
     const canUp = next && state.exploreXp >= next.xpNeed && state.gold >= next.licenseCost;
     const lack = next ? next.xpNeed - state.exploreXp : 0;
-    const shown = D.getExploreLevelDef(permitLv || cur.lv), chances = holeOdds[shown.lv - 1];
+    const shown = D.getExploreLevelDef(permitLv || cur.lv), chances = holeOdds[shown.lv - 1], taps = hits => D.ringHits(hits, Math.max(shown.lv, cur.lv));
     const terms = shown.fee ? _t`${COIN}${shown.fee} / 次` : shown.lv > cur.lv ? _t('升级后解锁') : _t('免费');
     pane.innerHTML = D.rarityText(`
       <section class="permit">
@@ -6259,7 +6262,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="permit-levels">${D.EXPLORE_LEVELS.map(l => `<button data-permit="${l.lv}" aria-pressed="${l.lv === shown.lv}">Lv.${l.lv}${l.lv === cur.lv ? `<small>${_t('当前')}</small>` : ''}</button>`).join('')}</div>
       <section class="permit-odds">
         <div class="permit-row"><b>${_t('洞穴品质')}</b><span class="permit-yield">${_t`素材 ×${D.YIELD[shown.lv - 1]}`}</span><span class="risk">${_t`遇袭 ${Math.round(shown.attack * 100)}%`}</span></div>
-        ${D.TIERS.map((t, i) => `<div class="permit-bar">${D.rarity(t.id)}<div class="permit-track"><i style="width:${chances[i]}%;background:${t.color}"></i></div><b>${chances[i] ? chances[i] + '%' : '—'}</b></div>`).join('')}
+        ${D.TIERS.map((t, i) => `<div class="permit-bar">${D.rarity(t.id)}<div class="permit-track"><i style="width:${chances[i]}%;background:${t.color}"></i></div><b>${chances[i] ? chances[i] + '%' : '—'}</b><small>${taps(t.hits) ? _t`按 ${taps(t.hits)} 次` : _t('直接连点')}</small></div>`).join('')}
         <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
       </section>
       <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / 108</b></div>
@@ -6270,7 +6273,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </table></div></details>
       <details class="rule-fold"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
       <details class="rule-fold"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。')}</p></details>
-      <details class="rule-fold"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
+      <details class="rule-fold"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
       <details class="rule-fold"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
     `);
     pane.querySelectorAll('[data-permit]').forEach(b => { b.onclick = () => { permitLv = Number(b.dataset.permit); renderExploreLicense(); }; });

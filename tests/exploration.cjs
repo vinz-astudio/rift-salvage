@@ -364,7 +364,7 @@ console.log('Special fees and defeat losses passed');
     t.vault={[id]:9};set('trait','');set('taste','f'+f);assert.equal(list(),'',id);set('taste','f'+b.D.knownTaste(id).flav[0]);assert.equal(list(),id);break}
 }
 { // Pace: first-lap hits earn extra, a missed tap or one extra lap is normal, repeated laps give the minimum.
-  const b=boot(),t=b.state,q=()=>{const r={};for(const it of [...t.boxes.flat(),...t.staging])r[it.id]=(r[it.id]||0)+it.count;return r};
+  const b=boot(),t=b.state;t.exploreLv=1;const q=()=>{const r={};for(const it of [...t.boxes.flat(),...t.staging])r[it.id]=(r[it.id]||0)+it.count;return r};
   const id='rotten_beef',def=b.D.ITEMS[id],target=()=>({itemId:id,def,tier:0,level:1,tInfo:b.D.TIERS[def.tier]}),n=b.D.TIERS[def.tier].hits;
   const grab=play=>{t.boxes=[[]];t.staging=[];b.game.startCapture(target());play();return q()};
   const sum=r=>Object.values(r).reduce((x,y)=>x+y,0);
@@ -424,7 +424,7 @@ console.log('Exploration checks passed');
 for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,false]]){
   const b=boot();
   vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:{...b.D.TIERS[5],arcDeg:30}});
+  b.state.exploreLv=1;b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:{...b.D.TIERS[5],arcDeg:30}});
   vm.runInContext('setPointer('+angle+')',b.c);
   const arc=b.get('capArc').d, needle=b.get('capNeedle').style.transform;
   assert(b.get('stageBox').innerHTML.includes('stroke-linecap="butt"'));
@@ -442,7 +442,7 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
 }
 { // The plate: every layer of the arc shares one shape, the pointer stands on it, and stars and hearts follow the score.
   const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
+  b.state.exploreLv=1;b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
   for(const id of ['capArcEdge','capArcCandy'])assert.equal(b.get(id).d,b.get('capArc').d);
   // The pointer turns on its own layer and the upright face sits on its tip.
   const deg=+b.get('capNeedle').style.transform.match(/rotate\((-?[\d.]+)deg/)[1], [fx,fy]=b.get('capFace').style.transform.match(/-?[\d.]+/g).map(Number), r=deg*Math.PI/180;
@@ -453,9 +453,23 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
   const css=fs.readFileSync('styles.css','utf8');assert(css.includes('--ring: max(150px, min(88cqw, calc(100cqh - 226px), 420px))')&&css.includes('.stage { container-type: size; }'));
 }
 console.log('Ring boundaries, frozen frame, double press passed');
+{ // Fewer presses by level: one less for each level of the permit or the rift, whichever is higher. At none left the rapid taps start at once.
+  const b=boot(),t=b.state,D=b.D,def=D.ITEMS.rotten_beef,rows=[1,2,3,4,5].map(lv=>D.TIERS.map(x=>D.ringHits(x.hits,lv)).join(''));
+  assert.deepEqual(rows,['234556','123445','012334','001223','000112']);
+  for(let i=1;i<rows.length;i++)for(let k=0;k<6;k++)assert(rows[i][k]<=rows[i-1][k]);
+  const start=(permit,level,tier,more={})=>{t.exploreLv=permit;b.game.startCapture({itemId:'rotten_beef',def,tier,level,tInfo:D.TIERS[tier],...more});return b.game.target};
+  assert.equal(start(1,1,2).tInfo.hits,4);assert.equal(start(3,1,2).tInfo.hits,2,'the permit counts on an easy rift');assert.equal(start(1,4,2).tInfo.hits,1,'and the rift on its own');
+  assert.equal(D.TIERS[2].hits,4,'the table itself is not changed');
+  const again=start(3,1,2);b.game.startCapture(again);assert.equal(b.game.target.tInfo.hits,2,'starting the same find again takes nothing more off');
+  for(const [lv,hits] of [[1,4],[2,3],[3,3],[4,2],[5,1]])assert.equal(start(1,lv,1,{isChest:true,tInfo:{...D.TIERS[1],...D.chestRing(lv)}}).tInfo.hits,hits,'chest Lv.'+lv);
+  // Straight to the taps: no countdown, a quick and perfect catch, taps pay whole base amounts.
+  vm.runInContext('Math.random=()=>.9999',b.c);t.boxes=[[]];t.staging=[];
+  const x=start(3,3,0);assert(x.rush&&x.rush.finish&&!x.intro&&b.game.pace()==='fast');b.game.quick();assert.equal(b.game.hits,0,'a press before the taps open does nothing');
+  assert(!start(3,3,1).rush&&b.game.target.tInfo.hits===1,'one press left: a ring to aim at');
+}
 { // Smoothness that cannot wear off: a turning pointer sets no arc and repaints nothing; only its own layers move.
   const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
+  b.state.exploreLv=1;b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
   let sets=0;for(const id of ['capArc','capArcEdge','capArcCandy','capCore']){const el=b.get(id),o=el.setAttribute;el.setAttribute=function(k,v){sets++;return o.call(this,k,v)};}
   const n0=b.get('capNeedle').style.transform,t0=performance.now();
   for(let i=1;i<=60;i++)b.c.frame(t0+i*16);

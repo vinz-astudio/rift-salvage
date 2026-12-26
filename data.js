@@ -33,6 +33,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);
   // A chest is the same lock with a narrower gap. Above level 2 it takes one more turn.
   const chestRing = (lv = 1) => { const r = jobRing('pickLock', lv); return { ...r, hits: lv > 2 ? 5 : 4, arcDeg: r.arcDeg * .72, widen: 1 }; };
+  // Presses a find, a chest or field work still asks for: one less for each level above 1. At none left, the rapid taps start at once.
+  // lv: the player's permit or the level of the rift, whichever is higher. Fights are not touched.
+  const ringHits = (hits, lv = 1) => Math.max(0, hits - (Math.max(1, Math.min(5, lv)) - 1));
   const windowMs = (ring, k = 0) => ring.arcDeg / (ring.speed * (1 + k * (ring.accel || 0)) * 115) * 1000;
   const grade = ms => Math.max(1, Math.min(10, Math.round((820 - ms) / 62)));
 
@@ -1375,7 +1378,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
-    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, yieldOf, pieces, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
+    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, yieldOf, pieces, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,

@@ -4145,4 +4145,9 @@ window.RIFT_EN = {
   "等级越高，每样素材一次给得越多。器皿固定 1 件。": "Higher levels bring more of every item. Vessels always come one at a time.",
   "每周结算的奖励里可以自选，要先见过它。": "Can be picked as a weekly event reward once you have seen it.",
   "每批收成": "Harvest per batch",
+  "到手！": "Got it!",
+  "按 {0} 次": "Hit ×{0}",
+  "直接连点": "Just tap",
+  "执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。": "Each license or rift level above 1 takes one hit off the rings of finds, chests and ruins. At 0 you just tap, and it counts as perfect.",
+  "直接连点抢收": "Just tap to grab more",
 };
