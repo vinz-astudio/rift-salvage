@@ -455,9 +455,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     {
       id: 'mortar', name: _t('研钵搅拌器'), ico: '🥣', starter: false, goldCost: 90,
-      desc: _t('破瓷碗+烧焦木块：把锅里的素材磨成细粉，口感变糯。'),
+      desc: _t('破瓷碗+烧焦木块：把锅里的素材磨成细粉，口感变糯；也能糅合搅拌，让相反的特性抵消。'),
       cost: { cracked_bowl: 1, char_wood: 1 },
-      methods: [{ id: 'grind', name: _t('研磨粉碎'), kind: 'instant', charDelta: 15, makesSeasoning: true, setsLiquid: false, widen: 25 }]
+      methods: [{ id: 'grind', name: _t('研磨粉碎'), kind: 'instant', charDelta: 15, makesSeasoning: true, setsLiquid: false, widen: 25 },
+        { id: 'meld', name: _t('糅合搅拌'), kind: 'instant', charDelta: 0, meld: true, setsLiquid: false }]
     },
     {
       id: 'jar', name: _t('腌渍陶罐'), ico: '🏺', starter: false, goldCost: 95,
@@ -1041,15 +1042,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     spice: 20, spiceTier: 5,            // a liked flavour widens each side by this, plus this per tier of the seasoning
     tex: 20, wrong: .5,                 // a liked texture, unless the technique has its own `widen`; a wrong one narrows by half
     smell: 15, least: 5,                // a strong smell narrows all other food; the range keeps this much around the best char
-    noPoison: .4, noSmell: .6           // pollution left once poison or smell has been removed
+    noPoison: .4, noSmell: .6,          // pollution left once poison or smell has been removed
+    meldPoison: .15, meldSmell: .35     // the same after both were melded in one step
   };
   const FLAVORS = { S: _t('酸'), W: _t('甜'), B: _t('苦'), H: _t('辣'), T: _t('咸'), O: _t('油'), N: _t('麻') };
   const TEXTURES = { c: _t('焦'), h: _t('硬'), r: _t('脆'), d: _t('干'), e: _t('弹'), g: _t('糯'), s: _t('软'), w: _t('湿') };
-  const TRAITS = { p: _t('带毒'), n: _t('带麻'), m: _t('味重'), P: _t('祛毒'), M: _t('祛腥'), N: _t('消麻') };
+  const TRAITS = { p: _t('带毒'), n: _t('带麻'), m: _t('味重'), P: _t('祛毒'), M: _t('祛腥'), N: _t('消麻'),
+    s: _t('祛酸'), w: _t('祛甜'), b: _t('祛苦'), h: _t('祛辣'), t: _t('祛咸'), o: _t('祛油') };
+  // What each remover takes away: traits (small letters) and flavours of seasonings (capitals).
+  const REMOVES = { P: 'p', M: 'm', N: 'nN', s: 'S', w: 'W', b: 'B', h: 'H', t: 'T', o: 'O' };
   const TEX_OPPOSITE = { h: 's', s: 'h', d: 'w', w: 'd', r: 'g', g: 'r' };
   // Textures a technique gives. '?' brings out one liked texture the food does not have yet.
   const METHOD_TEX = {
-    flame: 'c', coat: 'w', quick_cure: 'e', pan_sear: 'r', boil: 'sw', deep_fry: 'cr', precision_bake: 'd', freeze: 'h', grind: 'g', deep_pickle: 's',
+    flame: 'c', coat: 'w', quick_cure: 'e', pan_sear: 'r', boil: 'sw', deep_fry: 'cr', precision_bake: 'd', freeze: 'h', grind: 'g', meld: '', deep_pickle: 's',
     smoke: 'dh', steam: 'gw', water_bath: 'se', pulse_heat: 'es', cryo_blast: 'hr', solar_roast: 'dc', purify_spin: 'd', kiln_bake: 'ch', quantum_cook: '?'
   };
   const LAB_METHODS = Object.fromEntries(UTENSILS.flatMap(u => u.methods.map(m => [m.id, Object.assign(m, { tex: METHOD_TEX[m.id] })])));
@@ -1062,9 +1067,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { ...t, hidden, tex: t.tex.slice(0, t.tex.length - Math.ceil(hidden / 2)), flav: t.flav.slice(0, t.flav.length - Math.floor(hidden / 2)) };
   }
   // One entry of the pot: char h, char limit factor k, pollution factor p, pollution added a, textures gained x (letter: strength).
+  // Melding changes its traits and a seasoning's flavours: then t and f say what they are now.
   const labItem = (id, n = 1) => ({ id, n, h: 0, k: 1, p: 1, a: 0, x: {} });
   const labLimit = it => Math.round(ITEMS[it.id].charLimit * it.k);
   const labTextures = it => [...new Set([...tasteOf(it.id).own].filter(t => !it.x[TEX_OPPOSITE[t]]).concat(Object.keys(it.x)))];
+  const labTraits = it => it.t ?? tasteOf(it.id).traits;
+  const labFlavors = it => it.f ?? (isSpice(it.id) ? tasteOf(it.id).flav : '');
+  const labFresh = it => it.h <= ITEMS[it.id].edibleRange[1];
+  // Melding: opposites cancel each other for good, the remover is used up too. Removers with nothing to cancel pass into
+  // everything in the step, so they last as long as any of it is unburnt. Returns the letters that were cancelled.
+  function labMeld(pot) {
+    const there = new Set(pot.flatMap(it => [...labTraits(it), ...labFlavors(it)]));
+    const removers = [...new Set(pot.filter(labFresh).flatMap(it => [...labTraits(it)]))].filter(t => REMOVES[t]);
+    const met = t => [...REMOVES[t]].filter(x => there.has(x)), gone = removers.flatMap(met), used = removers.filter(t => met(t).length), left = removers.filter(t => !met(t).length);
+    for (const it of pot) {
+      const had = [...labTraits(it)];
+      if (had.includes('p') && gone.includes('p')) it.p *= LAB.meldPoison;
+      if (had.includes('m') && gone.includes('m')) it.p *= LAB.meldSmell;
+      it.f = [...labFlavors(it)].filter(x => !gone.includes(x)).join('');
+      it.t = [...new Set([...had.filter(x => !gone.includes(x) && !used.includes(x)), ...left])].join('');
+    }
+    return gone;
+  }
   function labHeat(it, char) {
     const top = Math.max(it.h, labLimit(it) + LAB.over);
     it.h = Math.max(0, Math.min(top, it.h + char));
@@ -1072,7 +1096,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Puts the pot through a technique. Char from a flame or a set temperature is added with labHeat.
   // Char, char limit and cleaning add up step by step. The same texture twice counts once, and a new one drives out its opposite.
   function labApply(pot, methodId) {
-    const m = LAB_METHODS[methodId];
+    const m = LAB_METHODS[methodId], gone = m.meld ? labMeld(pot) : [];
     pot.forEach((it, i) => {
       it.k *= m.limitMult || 1; it.p *= m.pollMult ?? 1; it.a *= m.pollMult ?? 1;
       if (!i) it.a += m.pollAdd || 0;
@@ -1083,16 +1107,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         it.x[t] = Math.max(it.x[t] || 0, (m.widen || LAB.tex) / gives.length);
       }
     });
+    return gone;
   }
   // What the whole pot shares: flavours, strong smells, and what removes them. Burnt seasonings and removers no longer help.
   function labAir(pot) {
-    const fresh = it => it.h <= ITEMS[it.id].edibleRange[1], removes = t => pot.some(it => fresh(it) && tasteOf(it.id).traits.includes(t)), flav = {};
-    for (const it of pot.filter(x => isSpice(x.id))) for (const f of tasteOf(it.id).flav) {
+    const removes = t => pot.some(it => labFresh(it) && labTraits(it).includes(t)), flav = {};
+    for (const it of pot.filter(x => isSpice(x.id))) for (const f of labFlavors(it)) {
       const size = LAB.spice + LAB.spiceTier * ITEMS[it.id].tier, was = flav[f] || { good: 0, bad: 0 };
-      flav[f] = { good: Math.max(was.good, fresh(it) ? size : 0), bad: Math.max(was.bad, size * LAB.wrong) };
+      flav[f] = { good: Math.max(was.good, labFresh(it) ? size : 0), bad: Math.max(was.bad, size * LAB.wrong) };
     }
-    const noSmell = removes('M'), noPoison = removes('P'), noNumb = removes('N'), having = t => [...new Set(pot.filter(it => tasteOf(it.id).traits.includes(t)).map(it => it.id))];
-    if (noNumb) delete flav.N;
+    const noSmell = removes('M'), noPoison = removes('P'), noNumb = removes('N'), having = t => [...new Set(pot.filter(it => labTraits(it).includes(t)).map(it => it.id))];
+    for (const [t, takes] of Object.entries(REMOVES)) if (removes(t)) for (const f of takes) delete flav[f];
     return { flav, noSmell, noPoison, noNumb, smelly: noSmell ? [] : having('m'), numbing: noNumb ? [] : having('n').filter(id => !isSpice(id)) };
   }
   // The edible range of one item in this pot, with how many of its likes were met (`secret`: ones the codex keeps back) and how many clashed.
@@ -1123,7 +1148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : def.tier ? LAB.food : LAB.poor) * ratio);
   }
   function labPollution(it, air) {
-    const { traits } = tasteOf(it.id);
+    const traits = labTraits(it);
     return ITEMS[it.id].pollution * it.p * it.n * (air.noPoison && traits.includes('p') ? LAB.noPoison : 1) * (air.noSmell && traits.includes('m') ? LAB.noSmell : 1) + it.a;
   }
   // Every piece of food counts, however many steps there were. A pot of nothing but seasonings is judged by the seasonings.
@@ -1341,6 +1366,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
-    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labHeat, labApply, labAir, labRange, ediblePoints, evaluateDish
+    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, isSpice, labItem, labLimit, labTextures, labTraits, labFlavors, labHeat, labMeld, labApply, labAir, labRange, ediblePoints, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);
