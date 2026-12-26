@@ -111,4 +111,33 @@ assert.deepEqual([it.h, it.p], [280, .5625]); D.labApply([it], 'freeze'); assert
 // Tough first, tender later beats all at once.
 const cook = stages => { const pot = []; for (const [ids, heat] of stages) { pot.push(...ids.map(id => food(id))); D.labApply(pot, 'flame'); for (const x of pot) D.labHeat(x, heat); } return D.evaluateDish(pot).edible; };
 assert(cook([[['titan_bone'], 350], [['glacier_uni'], 80]]) > cook([[['titan_bone', 'glacier_uni'], 430], [[], 0]]));
+// Finds: a hidden like that a dish met is new once. Found, it counts as known; the score and the hidden numbers do not move.
+// Values come from another vm in the app tests, here from this one: still compared as JSON text.
+{
+  const J = JSON.stringify, ids = Object.keys(D.ITEMS), id = ids.find(i => D.hiddenLikes(i).f), hid = D.hiddenLikes(id), l = hid.f[0];
+  const spice = ids.find(s => D.isSpice(s) && D.tasteOf(s).flav.includes(l)), pot = () => [best(id), food(spice)];
+  let rec = {}; D.useFinds(() => rec);
+  const base = D.knownTaste(id), before = D.evaluateDish(pot());
+  assert(!base.flav.includes(l) && base.hidden >= 1 && base.found === '' && base.fresh === '');
+  assert.equal(J(before.fit.finds), J([[id, l]])); assert.equal(before.fit.secret, 1);
+  rec = { [id]: { f: l, n: l } };
+  const now = D.knownTaste(id), after = D.evaluateDish(pot());
+  assert(now.flav.includes(l) && !now.tex.includes(l)); assert.equal(now.hidden, base.hidden - 1); assert.equal(now.found, l); assert.equal(now.fresh, l);
+  assert.equal(J(after.fit.finds), '[]'); assert.equal(after.fit.secret, 0, 'a like that is recorded is not new again');
+  assert.equal(J([after.edible, after.pollution, after.edibleStars, after.fit.good, after.fit.bad]), J([before.edible, before.pollution, before.edibleStars, before.fit.good, before.fit.bad]), 'the score does not change');
+  // Every hidden like found: nothing is left to count. The hidden range, best char and pollution are not part of what the codex says.
+  rec = { [id]: { f: hid.f, t: hid.t } }; assert.equal(D.knownTaste(id).hidden, 0); assert.equal(D.knownTaste(id).found, hid.f + hid.t);
+  assert.equal(J(Object.keys(D.knownTaste(id)).sort()), J(Object.keys(base).sort()));
+  // A texture is found the same way: the technique gives it, the dish meets it.
+  const tid = ids.find(i => D.hiddenLikes(i).t), tl = D.hiddenLikes(tid).t[0], way = Object.values(D.LAB_METHODS).find(m => m.tex.includes(tl) && m.tex !== '?');
+  rec = {}; { const it = best(tid); D.labApply([it], way.id); const fit = D.evaluateDish([it]).fit; assert(fit.finds.some(([i, x]) => i === tid && x === tl), 'texture ' + tl); assert.equal(fit.secret, fit.finds.length);
+    rec = { [tid]: { t: tl } }; assert(!D.evaluateDish([it]).fit.finds.some(([i, x]) => i === tid && x === tl)); assert(D.knownTaste(tid).tex.includes(tl)); }
+  // A broken record changes nothing: wrong types, letters that are not hidden likes of the food, foods that do not exist, a thrown error.
+  for (const bad of [null, 'junk', 7, [], { [id]: 'x' }, { [id]: null }, { [id]: { f: 5, t: {}, n: [] } }, { [id]: { f: 'zzz', t: 'Q', n: 'z' } }, { gone: { f: 'S' } }, { [id]: [l] }]) {
+    rec = bad; assert.equal(J(D.knownTaste(id)), J(base), J(bad)); assert.equal(J(D.evaluateDish(pot()).fit), J(before.fit));
+  }
+  D.useFinds(() => { throw new Error('broken'); }); assert.equal(J(D.knownTaste(id)), J(base));
+  rec = { [id]: { f: l + l + 'Z', n: 'Z' } }; D.useFinds(() => rec); assert.equal(D.knownTaste(id).flav.split(l).length - 1, 1, 'a letter is never doubled'); assert.equal(D.knownTaste(id).fresh, '');
+  D.useFinds(() => null);
+}
 console.log('Hidden edible rules passed');

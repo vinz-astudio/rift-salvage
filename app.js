@@ -151,6 +151,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     honors: window.RIFT_HONORS.normalize(),
     rares: [],   // ids of D.RARES that were found
     met: [],   // creatures, bosses and ruin sites the player ran into, for the codex
+    finds: {},   // likes the player found by cooking, only for foods that have some: { food: { f: flavours, t: textures, n: ones the codex entry has not shown yet } }
     furnitureInv: { f_scrap_table: 1 },
     layout: [
       { uid: 100, id: 'f_counter', x: 3, y: 0, rot: 0 },
@@ -389,6 +390,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cooked = (save.dishes || []).filter(d => !d?.isUR).length;
     if (cooked > (save.lessons.n.cook_dish || 0)) save.lessons.n.cook_dish = cooked;
     save.had = obj(save.had) ? save.had : {};
+    // Found likes: only hidden likes of real foods stay, in the order of the table. A broken record is dropped, never an error.
+    save.finds = Object.fromEntries(Object.entries(obj(save.finds) ? save.finds : {}).flatMap(([id, r]) => {
+      if (!D.ITEMS[id] || !obj(r)) return [];
+      const hid = D.hiddenLikes(id), pick = (all, k) => [...all].filter(x => typeof r[k] === 'string' && r[k].includes(x)).join('');
+      const f = pick(hid.f, 'f'), t = pick(hid.t, 't'), n = pick(f + t, 'n');
+      return f || t ? [[id, { ...(f ? { f } : {}), ...(t ? { t } : {}), ...(n ? { n } : {}) }]] : [];
+    }));
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
     // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
@@ -811,6 +819,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const copyOf = (st, extra = {}) => ({ gold: st.gold || 0, rep: st.rep || 0, lv: st.exploreLv || 1, data: JSON.stringify(st), ...extra });
 
   let state = loadState();
+  D.useFinds(() => state.finds);   // what the player found counts as known wherever D.knownTaste is asked
   if (saveBroken) {
     // The save could not be read. Keep the text, and never let the fresh start replace the account copy by itself.
     keepBackup('broken', 'broken', { data: saveBroken });
@@ -4209,6 +4218,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnServeBack').onclick = () => setLabView('pot');
     $('btnServeDish').onclick = plateDish;
   }
+  // Keeps what a dish found: [food, letter] pairs that were not known before. Each is written once, and marked new until the codex entry was looked at.
+  function noteFinds(list) {
+    if (!state.finds || typeof state.finds !== 'object' || Array.isArray(state.finds)) state.finds = {};
+    for (const [id, l] of list) {
+      const hid = D.hiddenLikes(id), k = hid.f.includes(l) ? 'f' : hid.t.includes(l) ? 't' : '';
+      if (!k) continue;
+      const r = state.finds[id] ||= {};
+      if (typeof r[k] === 'string' && r[k].includes(l)) continue;
+      r[k] = (typeof r[k] === 'string' ? r[k] : '') + l; r.n = (typeof r.n === 'string' ? r.n : '') + l;
+    }
+  }
   function plateDish() {
     const d = wip();
     if (!canServe() || !takeRaw()) return;
@@ -4223,6 +4243,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       edibleStars: r.edibleStars, darkStars: r.darkStars
     };
     lab.fame = fameForNew(dish);
+    noteFinds(r.fit.finds);
     state.dishes.unshift(dish);
     state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(dish.edibleStars, dish.steps, false, dish.materials) };
     state.labDraft = newDraft();
@@ -4264,6 +4285,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     draw(root);
     root.querySelectorAll('[data-replate]').forEach(b => { b.onclick = () => { Plating.next(find(b.dataset.replate)); saveState(); draw(b.parentElement); }; });
   }
+  // The new finds of a dish, one short line per food: the food, then each flavour or texture it was found to like.
+  function findsHtml(finds) {
+    const by = new Map();
+    for (const [id, l] of finds || []) if (D.ITEMS[id]) by.set(id, [...(by.get(id) || []), D.FLAVORS[l] ? _t`味道：${D.FLAVORS[l]}` : _t`口感：${D.TEXTURES[l]}`]);
+    return by.size ? `<ul class="done-finds">${[...by].map(([id, words]) => `<li><b>${D.ITEMS[id].name}</b>${words.map(w => `<span>${w}</span>`).join('')}</li>`).join('')}</ul>` : '';
+  }
   function renderLabResult(root) {
     const { dish, fit } = lab.last, lacks = missingStations(dish.methods);
     const lead = Object.keys(dish.materials).find(k => !D.isSpice(k)), roleTag = k => `<em>${D.isSpice(k) ? _t('调味') : k === lead ? _t('主材') : _t('副材')}</em>`;
@@ -4273,6 +4300,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="done-name">${starCorner(dish)}<small>${_t('已收进菜单')}</small><b>${dish.name}</b></div>
         <div class="done-plate">${plateHtml(dish, 220)}<span>${dishWord(dish)}</span></div>
         <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${fact(fit.good, _t('合口味'), 'good')}${fact(fit.bad, _t('不合口味'), 'bad')}${fact(fit.secret, _t('新发现'), 'secret')}</div>
+        ${findsHtml(fit.finds)}
         <div class="card-head">${_t('做法')}<small>${_t`需厨艺 Lv.${dish.reqLevel}`}</small></div>
         <div class="done-ways">${dish.methods.map(id => `<span>${wayPic(id)}${D.LAB_METHODS[id].name}</span>`).join('')}</div>
         <div class="card-head">${_t('每份用料')}</div>
@@ -6361,16 +6389,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const catName = cat => FILTER_CATS.find(x => x[0] === cat)?.[1] || '';
   const codexItems = want => Object.entries(D.ITEMS).filter(([, it]) => (it.cat === 'junk') === want).map(([id, it]) => ({
     id, ico: itemIco(it), name: it.name, sec: catName(it.cat), tier: it.tier, known: state.discoveredItems.includes(id) || state.vault[id] > 0, have: state.vault[id] || 0,
-    tag: D.isVessel(id) ? '🍽️' : '', about: () => itemAbout(id), ways: () => itemWays(id)
+    tag: D.isVessel(id) ? '🍽️' : '', fresh: !!D.knownTaste(id).fresh, about: () => itemAbout(id), ways: () => itemWays(id)
   }));
   // Suggested seasoning and cooking. Better food has more suitable ways, and some are always kept back.
   function tasteAbout(id) {
     const k = D.knownTaste(id), traits = k.traits && _t('⚗️ 特性：') + tasteWords(k.traits, D.TRAITS);
     if (D.isSpice(id)) return [k.flav && _t('🧂 调味料，味道：') + tasteWords(k.flav, D.FLAVORS), traits];
     if (!k.own) return [];
-    const ways = t => _t`${D.TEXTURES[t]}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t)).map(m => m.name).join(_t('、'))}）`;
-    return [_t('✋ 本来口感：') + tasteWords(k.own, D.TEXTURES), traits, _t('🧂 建议调味：') + tasteWords(k.flav, D.FLAVORS),
-      _t('🍳 建议做法：') + [...k.tex].map(ways).join(_t('、')), _t`🔒 还有 ${k.hidden} 种合适的味道或口感，要自己试出来`];
+    // A like the player found by cooking carries a small mark; a new one also the new-tag, until the entry has been looked at.
+    const mark = x => k.found.includes(x) ? ` <span class="found-mark" title="${_t('自己发现的')}">🔎</span>` + (k.fresh.includes(x) ? ` <i class="new-tag">${_t('新')}</i>` : '') : '';
+    const ways = t => _t`${D.TEXTURES[t]}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t)).map(m => m.name).join(_t('、'))}）` + mark(t);
+    return [_t('✋ 本来口感：') + tasteWords(k.own, D.TEXTURES), traits, _t('🧂 建议调味：') + [...k.flav].map(f => D.FLAVORS[f] + mark(f)).join(_t('、')),
+      _t('🍳 建议做法：') + [...k.tex].map(ways).join(_t('、')), k.hidden > 0 && _t`🔒 还有 ${k.hidden} 种合适的味道或口感，要自己试出来`];
   }
   function itemAbout(id) {
     const tools = D.UTENSILS.filter(u => u.cost[id] && !state.unlockedUtensils.includes(u.id)).map(u => u.name);
@@ -6521,7 +6551,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const codexStock = () => JSON.stringify([state.vault, state.discoveredItems.length]);
   function refreshCodex() { if (codexView.key === 'btnCodexMat' && codexStock() !== codexDrawn) drawCodex(); }
   function drawCodex() {
-    const body = $('codexBody'), v = codexView, all = codexList(), q = v.q.trim().toLowerCase();
+    const body = $('codexBody'), v = codexView, q = v.q.trim().toLowerCase();
+    // New finds of a food stay marked while its entry is open, and are taken as looked at once the player moves on.
+    if (v.looked && v.looked !== v.open) { const r = state.finds?.[v.looked]; if (r?.n) { delete r.n; saveState(); } v.looked = null; }
+    const all = codexList();
     codexDrawn = codexStock();
     pageTop($('codexScroll'), [v.tab, v.cat, v.tier, v.sort, v.show, v.q].join());
     // How much of this page is collected. The player's own dishes have no end, so they are left out, as in codexBook.
@@ -6537,13 +6570,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     list.sort((a, b) => rank(a) - rank(b) || by(a, b) || (v.sort === 'name' || a.tier !== undefined ? a.name.localeCompare(b.name) : 0));
     if (!list.length) { body.innerHTML = `<div class="vault-empty">${_t('没有符合条件的条目。')}</div>`; return; }
     const card = e => `<button class="vault-card ${v.open === e.id ? 'on' : ''} ${e.known ? e.have ? '' : 'none' : 'locked'}" style="--tc:${e.tier !== undefined ? D.TIERS[e.tier].color : '#8a7263'}" data-entry="${e.id}">
-        ${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><span class="vault-name">${e.known ? e.name : _t('未发现')}</span>${e.known && e.note ? `<span class="vault-n">${e.note}</span>` : ''}${e.known && e.tag ? `<span class="vault-tag">${e.tag}</span>` : ''}</button>`;
+        ${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><span class="vault-name">${e.known ? e.name : _t('未发现')}</span>${e.known && e.note ? `<span class="vault-n">${e.note}</span>` : ''}${e.known && e.tag ? `<span class="vault-tag">${e.tag}</span>` : ''}${e.known && e.fresh ? `<i class="new-tag">${_t('新')}</i>` : ''}</button>`;
     const secs = [...new Set(all.map(e => e.sec))].map(sec => [sec, list.filter(e => e.sec === sec)]).filter(([, l]) => l.length);
     body.innerHTML = secs.map(([sec, l]) => `<div class="vault-sec">${sec ? `<div class="sub-head">${sec} <small>${l.length}</small></div>` : ''}<div class="vault-grid">${l.map(card).join('')}</div></div>`).join('');
     body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; noteGuide('codex_open'); drawCodex(); }; });
     wirePlates(body);   // own dishes show the picture put together from their recipe
     const e = list.find(x => x.id === v.open);
     if (!e) return;
+    if (e.fresh && e.known) v.looked = e.id;
     const box = document.createElement('div'), tier = e.tier !== undefined ? D.TIERS[e.tier] : null;
     box.className = 'vault-detail';
     const lines = (e.known ? e.about() : []).filter(Boolean).map(x => `<p>${x}</p>`), head = ['trader', 'beast', 'ruin'].includes(v.tab) ? _t('在哪里遇到') : _t('获得方式');
