@@ -30,7 +30,7 @@ function boot(openings = false) {
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
-    if (file === 'data' && !openings) Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0 });   // their own test is in v12.cjs
+    if (file === 'data' && !openings) Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0, end: 0 });   // their own test is in v12.cjs
   }
   return { ...c.game, game:c.game, get, c, roll: n => vm.runInContext('Math.random = () => '+ n,c) };
 }
@@ -173,5 +173,14 @@ for (const battle of [false, true]) {
   assert.equal(target.rush.taps, 0); assert.equal(target.rush.left, left, 'no time is lost to the opening');
   run(150); t.pressCapture();
   assert.equal(target.rush.taps, 1); assert(x.get('ringIntro').hidden);
+  if (!battle) continue;
+  // The end of a fight: the letters stay for their time, presses and the pause key do nothing, and the reward comes once, after it.
+  for (let i = 0; i < 80 && !target.ending; i++) run(50);
+  const xp = x.state.exploreXp;
+  assert(target.ending && !x.get('endShow').hidden && x.state.ambush, 'the letters come before the result');
+  t.pressCapture(); x.get('btnPause').onclick(); assert(!target.paused); run(1900);
+  assert.equal(x.state.exploreXp, xp, 'no reward before the letters are gone'); assert(x.state.ambush);
+  run(300);
+  assert(!x.state.ambush && x.state.exploreXp > xp); const paid = x.state.exploreXp; run(3000); assert.equal(x.state.exploreXp, paid, 'paid once');
 }
-console.log('Countdown and tap opening passed');
+console.log('Countdown, tap opening and end of a fight passed');

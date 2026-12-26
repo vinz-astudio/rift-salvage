@@ -3244,6 +3244,34 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .combo-t5 .combo-num::after { content:attr(data-n); position:absolute; inset:0; -webkit-text-stroke:0; color:transparent; background:linear-gradient(100deg,#ffd24a 0 14%,#ff7a6b 30% 42%,#62e0cd 58% 70%,#ffd24a 86%) 0 0/140% 100%; -webkit-background-clip:text; background-clip:text; }
 @media (prefers-reduced-motion:no-preference) { .combo-t5 .combo-num::after { animation:combo-flow 2s steps(30) infinite; } }
 @keyframes combo-flow { from { background-position:350% 0; } to { background-position:0 0; } }
+/* Light on the ring: a hit sends one along the track, and from step 2 one goes round the outer edge. Only turned and faded, never painted again. */
+.ring-sweep, .ring-rim { position:absolute; inset:0; border-radius:50%; opacity:0; pointer-events:none; }
+.ring-sweep { --c:#fff3c9; background:conic-gradient(from -80deg,transparent 0 6%,color-mix(in srgb,var(--c) 45%,transparent) 16%,var(--c) 22%,transparent 22.4%); mask:radial-gradient(closest-side,transparent 70%,#000 71% 92%,transparent 93%); }
+.ring-sweep.sharp { --c:#b9ffd0; } .ring-sweep.crit { --c:#ffd24a; }
+.ring-rim { inset:-5px; box-sizing:border-box; border:4px solid transparent; border-top-color:var(--c); border-bottom-color:var(--c); --c:#ffb03b; transition:opacity .5s; }   /* borders, not a mask: a mask that turns is worked out again for every picture */
+.heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .ring-rim { opacity:.75; }
+.heat-fx[data-heat="3"] ~ .ring-stage .ring-rim { --c:#ff7a4a; } .heat-fx[data-heat="4"] ~ .ring-stage .ring-rim { --c:#62e0cd; }
+@media (prefers-reduced-motion:no-preference) { .heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .ring-rim { animation:rim-turn 3.6s linear infinite; } }
+@keyframes rim-turn { to { transform:rotate(360deg); } }
+/* What breaks off (art/shards.webp): enamel of a health band, iron of the plates. */
+.chip, .plate, .ring-sweep { visibility:hidden; }
+.chip, .plate { position:absolute; left:50%; top:50%; opacity:0; pointer-events:none; background:url('./art/shards.webp') 0 0/400% 300% no-repeat; }
+.chip { width:calc(var(--ring,300px)*.075); aspect-ratio:1; } .vital .chip { width:16px; z-index:2; }
+.plate-fx { position:absolute; z-index:5; left:0; right:0; top:20%; bottom:var(--under,0px); pointer-events:none; }
+.plate { width:min(34cqw,150px); aspect-ratio:1; } .plate-fx .chip { width:min(9cqw,40px); }
+/* The end of a fight: painted letters (art/end-zh.webp, art/end-en.webp) pop out of the middle over a burst or a cracked pan (art/end-back.webp). */
+.end-show { position:absolute; inset:0; z-index:12; display:grid; place-items:center; overflow:hidden; pointer-events:none; } .end-show[hidden] { display:none; }
+.end-veil { position:absolute; inset:0; background:#160d16; opacity:.6; animation:end-dim .3s both; } @keyframes end-dim { from { opacity:0; } }
+.end-pop { --w:min(100cqw,64cqh,460px); position:relative; width:var(--w); height:var(--w); display:grid; place-content:center; justify-items:center; }
+.end-back { position:absolute; inset:0; background:url('./art/end-back.webp') 0 0/200% 100% no-repeat; } .bad .end-back { background-position-x:100%; }
+.end-letters { position:relative; display:flex; justify-content:center; } .end-letters span, .end-letters i { display:block; }
+.end-letters span { margin:0 calc(var(--w)*-.012); } .end-letters span:nth-child(odd) { rotate:-4deg; } .end-letters span:nth-child(even) { rotate:3deg; translate:0 5%; }
+.end-zh { width:calc(var(--w)*var(--k,.36)); aspect-ratio:1; background:url('./art/end-zh.webp') 0 0/400% 300% no-repeat; } .n2 { --k:.44; } .n3 { --k:.355; } .n4 { --k:.27; } .good.n3 span:last-child { margin:0 calc(var(--w)*-.075); }
+.end-en { width:calc(var(--w)*1); aspect-ratio:560/190; background:url('./art/end-en.webp') 0 0/100% auto no-repeat; } .n1 .end-letters span { margin:0; rotate:-4deg; }
+.end-bit { position:absolute; left:50%; top:50%; width:calc(var(--w)*.15); height:calc(var(--w)*.15); margin:calc(var(--w)*-.075); display:grid; place-items:center; font-size:calc(var(--w)*.15); line-height:1; }
+.end-bit.b0 { translate:-165% 115%; rotate:-14deg; } .end-bit.b1 { translate:-85% 155%; rotate:8deg; } .end-bit.b2 { translate:0 172%; scale:1.12; } .end-bit.b3 { translate:85% 155%; rotate:-8deg; } .end-bit.b4 { translate:165% 115%; rotate:12deg; }
+.end-scrap { display:block; width:calc(var(--w)*.14); aspect-ratio:1; background:url('./art/shards.webp') 0 0/400% 300% no-repeat; }
+.ring-stage.over .cap-hand { opacity:.35; }
 /* The counts beside the ring stay readable over any heat. */
 .vital .v-num { -webkit-text-stroke:3.5px #1a0d14; paint-order:stroke fill; }
 

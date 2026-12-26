@@ -32,7 +32,7 @@ function boot(openings = false) {
         miss: () => { judgeCaptureTap((capTargetDeg+180)%360); globalThis.frame(performance.now()+150); } };
     })();`);
     vm.runInContext(src,c,{filename:file+'.js'});
-    if (file === 'data' && !openings) Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0 });   // their own test is in v12.cjs
+    if (file === 'data' && !openings) Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0, end: 0 });   // their own test is in v12.cjs
   }
   delete db.rift_tab_v1;   // these games share one save; the check for a second window is in cloud.cjs
   return { ...c.game, game:c.game, get, c, roll: n => vm.runInContext('Math.random = () => '+ n,c) };

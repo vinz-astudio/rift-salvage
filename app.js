@@ -2210,7 +2210,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (f0 !== fire || !f0.el.isConnected) { f0.on = false; return; }
     const calm = stillness(), dt = f0.last ? Math.min(.13, (now - f0.last) / 1000) : .033;
     // The pointer comes first: when the screen falls behind for a while, the fire gives way (15 pictures a second, then 8).
-    if (f0.seen) { f0.pace += (Math.min(100, now - f0.seen) - f0.pace) * .03; if (f0.pace > 21 && f0.gap < 125) { f0.gap = f0.gap < 60 ? 62 : 125; f0.pace = 12; } }
+    if (f0.seen) { f0.pace += (Math.min(100, now - f0.seen) - f0.pace) * .03; if (f0.pace > 21 && f0.gap < 125) { f0.gap = f0.gap < 60 ? 62 : 125; f0.pace = 12; $('heatFx').classList.add('slow'); } }
     f0.seen = now;
     if (f0.last && now - f0.last < f0.gap) return requestAnimationFrame(next => fireStep(f0, next));
     f0.last = now; if (!calm) f0.t += dt;
@@ -2289,6 +2289,114 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     el.animate?.([{ opacity: 0, transform: at(0, .7) }, { opacity: 1, transform: at(3, big), offset: .14 }, { opacity: .95, transform: at(5, 1), offset: .4 }, { opacity: 0, transform: at(13, .96) }], { duration: kind === 'crit' ? 560 : 460, easing: 'ease-out' });
     if (!calm) rings[i].animate?.([{ opacity: .95, transform: 'translate(-50%,-50%) scale(.45)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${kind === 'crit' ? 1.75 : 1.25})` }], { duration: 260, easing: 'ease-out' });
   }
+  // Pieces that break off (art/shards.webp). Each place has its own few elements, made with the fight and used in turn, so nothing piles up in a long one.
+  // Row 0 iron, row 1 red enamel, row 2 plate, its two halves and a star.
+  const shardAt = (x, y) => `background-position:${(x * 100 / 3).toFixed(2)}% ${y * 50}%`;
+  const chips = (kind, n) => Array.from({ length: n }, (_, i) => `<i class="chip ${kind}" style="${shardAt(i % 4, kind === 'iron' ? 0 : 1)}" aria-hidden="true"></i>`).join('');
+  const lightHtml = '<i class="ring-rim" aria-hidden="true"></i><i class="ring-sweep" aria-hidden="true"></i>';
+  const ironHtml = `<div class="plate-fx" id="plateFx" aria-hidden="true">${['star', 'whole', 'left', 'right'].map((k, i) => `<i class="plate ${k}" style="${shardAt([3, 0, 1, 2][i], 2)}"></i>`).join('')}${chips('iron', 8)}</div>`;
+  // Hidden until they move, so that waiting pieces cost nothing. busy: the phone falls behind (fireStep), then a common hit throws nothing.
+  const seen = frames => frames.map(k => ({ visibility: 'visible', ...k })), busy = () => fire?.gap > 30;
+  // Throws n pieces from one spot: out along (dx, dy), then down.
+  function throwChips(box, kind, n, { left, top, dx = 0, dy = -1, far = 40 }) {
+    const all = box?.querySelectorAll?.(':scope > .chip.' + kind);
+    if (!all?.length || stillness()) return;
+    for (let i = 0; i < n; i++) {
+      const at = box.chipTurn = ((box.chipTurn || 0) + 1) % all.length, el = all[at], go = far * (.7 + Math.random() * .6), turn = (Math.random() < .5 ? -1 : 1) * (140 + Math.random() * 200);
+      const x = dx * go + (n > 3 ? ((i + .5) / n * 2 - 1) * far * 1.5 : (Math.random() - .5) * far * .9), y = dy * go + (Math.random() - .5) * far * .4, size = .75 + Math.random() * .5;
+      if (left) Object.assign(el.style, { left, top });
+      el.animate?.(seen([{ opacity: 1, transform: `translate(-50%,-50%) scale(${size * .7})`, easing: 'cubic-bezier(.2,.7,.5,1)' },
+        { opacity: 1, transform: `translate(calc(-50% + ${x * .75}px),calc(-50% + ${y}px)) rotate(${turn * .5}deg) scale(${size})`, offset: .38, easing: 'cubic-bezier(.5,0,.9,.6)' },
+        { opacity: 1, transform: `translate(calc(-50% + ${x * 1.15}px),calc(-50% + ${y + far * 1.1}px)) rotate(${turn * .9}deg) scale(${size})`, offset: .82 },
+        { opacity: 0, transform: `translate(calc(-50% + ${x * 1.25}px),calc(-50% + ${y + far * 1.6}px)) rotate(${turn}deg) scale(${size * .8})` }]), { duration: 560 + Math.random() * 160 });
+    }
+  }
+  // The health a hit takes breaks off the band where it now ends (105 of 360 from the centre).
+  function chipFoe(pct, lost) {
+    if (busy()) return;
+    const a = pct * 3.6 * Math.PI / 180, s = Math.sin(a), c = Math.cos(a);
+    throwChips($('captureRing'), 'red', lost > 5 ? 5 : lost > 1.5 ? 3 : 2, { left: (50 + 29.2 * s).toFixed(2) + '%', top: (50 - 29.2 * c).toFixed(2) + '%', dx: s, dy: -c, far: 34 });
+  }
+  // A hit sends a light along the track, the way the pointer came; the next arc lies on the other side.
+  function sweepRing(deg, way, kind) {
+    const el = $('captureRing')?.querySelector?.('.ring-sweep');
+    if (!el?.animate || stillness() || busy()) return;
+    el.className = 'ring-sweep ' + kind;
+    const at = d => `rotate(${(deg + way * d).toFixed(1)}deg) scaleX(${way})`, far = kind === 'crit' ? 250 : 170;
+    el.animate(seen([{ opacity: kind === 'plain' ? .6 : .9, transform: at(0) }, { opacity: 0, transform: at(far) }]), { duration: kind === 'crit' ? 520 : 380, easing: 'cubic-bezier(.2,.6,.5,1)' });
+  }
+  // Iron on the foe. crack: one plate gives way; bare: the last one splits in two; mend: the halves close again.
+  function plateFx(note) {
+    const box = $('plateFx'), part = k => box?.querySelector?.('.plate.' + k), still = stillness(), mid = 'translate(-50%,-50%)';
+    if (!part('whole')?.animate) return;
+    box.querySelectorAll('.plate').forEach(el => el.getAnimations().forEach(x => x.cancel()));
+    if (still) return void part('whole').animate(seen([{ opacity: .9 }, { opacity: 0 }]), 500);
+    const show = (k, frames, duration, more) => part(k).animate(seen(frames), { duration, ...more });
+    if (note === 'mend') return void [['left', -1], ['right', 1]].forEach(([k, d]) => show(k, [{ opacity: 0, transform: `${mid} translateX(${d * 70}px) rotate(${d * 14}deg)` }, { opacity: 1, transform: mid, offset: .45, easing: 'ease-out' }, { opacity: 1, transform: mid + ' scale(1.06)', offset: .55 }, { opacity: 0, transform: mid }], 620));
+    const hit = [{ opacity: 0, transform: mid + ' scale(1.25)' }, { opacity: 1, transform: mid + ' scale(.94)', offset: .25 }, { opacity: 1, transform: mid + ' translateX(-5px)', offset: .4 }, { opacity: 1, transform: mid + ' translateX(5px)', offset: .55 }];
+    if (note === 'crack') { show('whole', [...hit, { opacity: 1, transform: mid, offset: .7 }, { opacity: 0, transform: mid + ' scale(.97)' }], 460); return throwChips(box, 'iron', 4, { far: 62 }); }
+    show('whole', [...hit, { opacity: 1, transform: mid + ' scale(1.05)', offset: .99 }, { opacity: 0, transform: mid }], 190);
+    show('star', [{ opacity: 1, transform: mid + ' scale(.4)' }, { opacity: 1, transform: mid + ' scale(1.5) rotate(12deg)', offset: .4 }, { opacity: 0, transform: mid + ' scale(1.7) rotate(16deg)' }], 340, { delay: 170 });
+    for (const [k, d] of [['left', -1], ['right', 1]]) show(k, [{ opacity: 1, transform: mid, easing: 'cubic-bezier(.15,.7,.4,1)' },
+      { opacity: 1, transform: `${mid} translate(${d * 58}px,-26px) rotate(${d * 24}deg)`, offset: .4, easing: 'cubic-bezier(.6,0,.9,.6)' },
+      { opacity: 1, transform: `${mid} translate(${d * 92}px,46px) rotate(${d * 62}deg)`, offset: .8 }, { opacity: 0, transform: `${mid} translate(${d * 104}px,84px) rotate(${d * 80}deg)` }], 820, { delay: 180 });
+    setTimeout(() => throwChips(box, 'iron', 8, { far: 96 }), 180);
+  }
+  // ---- The end of a fight: the foe goes down (or wins), big painted letters pop out of the middle, and only then the result. go: what opens the result.
+  // The frame loop counts it, so it waits behind an open window like the fight itself.
+  // Cells of art/end-zh.webp (4 x 3, a character each) and art/end-en.webp (a word each).
+  const END_WORDS = { win: [[0, 1, 2], 0], lose: [[3, 4], 1], time: [[5, 6, 7], 2], over: [[8, 9, 10, 11], 3] };
+  const endLang = () => window.RIFT_I18N?.lang === 'en' ? 'en' : 'zh';
+  let endPics = null;                                                          // fetched when a fight starts, so that the letters are there in time
+  function endFight(target, won, go) {
+    if (!target.arena || !D.RING.end) return go();
+    const b = target.battle, endless = !!target.boss?.endless, good = won || endless, calm = stillness(), box = $('endShow'), length = D.RING.end;
+    target.ending = { left: length, go }; target.rush = null;
+    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
+    $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
+    if (box) {
+      const word = endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', en = endLang() === 'en', cells = en ? [END_WORDS[word][1]] : END_WORDS[word][0];
+      box.className = `end-show ${good ? 'good' : 'bad'} n${en ? 1 : cells.length}`; box.hidden = false;
+      box.setAttribute('aria-label', endless ? _t('挑战结束') : won ? _t('胜利！') : b.timeUp ? _t('时间到') : _t('战败了'));
+      box.innerHTML = `<i class="end-veil"></i><div class="end-pop"><i class="end-back"></i><div class="end-letters">${cells.map(k => `<span><i class="${en ? 'end-en' : 'end-zh'}" style="background-position:${en ? `0 ${(9.02 + k * 27.32).toFixed(2)}%` : `${(k % 4 * 100 / 3).toFixed(2)}% ${(k >> 2) * 50}%`}"></i></span>`).join('')}</div>${(good ? ['ember_pepper', 'smog_onion', 'banana_leaf', 'rust_snail', 'p_flame_chili'] : [0, 2, 1, 3, 0]).map((x, i) => `<span class="end-bit b${i}">${good ? itemIco(D.ITEMS[x]) : `<i class="end-scrap" style="${shardAt(x, 0)}"></i>`}</span>`).join('')}</div>`;
+      if (!calm && box.animate) popEnd(box, good);
+    }
+    const foe = $('arenaFoe');
+    if (good && !calm) {
+      if (!endless) foe?.animate?.([{ transform: 'none' }, { transform: 'translateX(-9px) rotate(-3deg)', offset: .08 }, { transform: 'translateX(9px) rotate(3deg)', offset: .16 }, { transform: 'translateX(-7px) rotate(-3deg)', offset: .24 }, { transform: 'translateY(-10px) rotate(4deg)', offset: .36, easing: 'ease-in' }, { opacity: 1, offset: .62 }, { opacity: 0, transform: 'translateY(62%) rotate(16deg) scale(.92)' }], { duration: 700, fill: 'forwards' });
+      throwChips($('captureRing'), 'red', 10, { left: '50%', top: '30%', far: 80 }); toss(false, 3); toss(true, 3); fanFire(null, 1);
+    } else if (!good) {
+      setHeat(0);
+      if (!calm) foe?.animate?.([{ transform: 'none' }, { transform: 'translateY(-6px) scale(1.04)', offset: .3 }, { transform: 'translateY(8px) scale(1.16)', offset: .5, easing: 'ease-out' }, { transform: 'scale(1.08)' }], { duration: 700, fill: 'forwards' });
+    }
+    cue(good ? 'upgrade' : 'miss'); impact(good ? [60, 40, 110] : [90], true);
+    cancelAnimationFrame(capRaf); capRaf = requestAnimationFrame(target.step);
+  }
+  // Won: the burst goes off and the letters fly out of the middle one by one, too big, too small, right. Lost: they are stamped into the pan.
+  // Then they keep hopping in turn, and the whole thing jumps at the player as it goes.
+  function popEnd(box, good) {
+    const start = 220, step = good ? 90 : 130, q = s => box.querySelector(s), spring = 'cubic-bezier(.2,.8,.4,1)';
+    q('.end-back').animate(good
+      ? [{ opacity: 1, transform: 'scale(0) rotate(-50deg)', easing: spring }, { opacity: 1, transform: 'scale(1.22) rotate(9deg)', offset: .42 }, { transform: 'scale(.92) rotate(-4deg)', offset: .64 }, { transform: 'scale(1.05) rotate(2deg)', offset: .82 }, { opacity: 1, transform: 'none' }]
+      : [{ opacity: 1, transform: 'scale(0) rotate(35deg)', easing: spring }, { opacity: 1, transform: 'scale(1.12) rotate(-8deg)', offset: .4 }, { transform: 'scale(.97) rotate(4deg)', offset: .65 }, { opacity: 1, transform: 'none' }], { duration: 480, delay: start - 100, fill: 'backwards' });
+    q('.end-back').animate([{ transform: 'none' }, { transform: 'scale(1.04) rotate(2.5deg)' }, { transform: 'none' }, { transform: 'scale(1.04) rotate(-2.5deg)' }, { transform: 'none' }], { duration: 1000, delay: start + 380, iterations: 2, easing: 'ease-in-out' });
+    const all = [...box.querySelectorAll('.end-letters span')], mid = (all.length - 1) / 2;
+    all.forEach((el, i) => {
+      const from = `translate(${(mid - i) * 88}%,12%)`, tilt = (i % 2 ? 1 : -1) * 14, at = start + i * step, pic = el.firstElementChild;
+      el.animate(good
+        ? [{ opacity: 0, transform: from + ` scale(.1) rotate(${tilt * 2}deg)`, easing: spring }, { opacity: 1, transform: `translateY(-14%) scale(${all.length > 1 ? 1.42 : 1.12}) rotate(${-tilt}deg)`, offset: .4 }, { transform: `translateY(4%) scale(${all.length > 1 ? 1.12 : 1.03},.8) rotate(${tilt * .3}deg)`, offset: .62 }, { transform: 'translateY(-4%) scale(.95,1.1)', offset: .8 }, { opacity: 1, transform: 'none' }]
+        : [{ opacity: 0, transform: `scale(3) rotate(${tilt}deg)`, easing: 'ease-in' }, { opacity: 1, transform: `scale(1.1,.78) rotate(${-tilt * .3}deg)`, offset: .5 }, { transform: 'scale(.95,1.08)', offset: .72 }, { opacity: 1, transform: 'none' }], { duration: good ? 460 : 400, delay: at, fill: 'backwards' });
+      pic.animate([{ transform: 'none' }, { transform: good ? 'translateY(-9%) rotate(-3deg)' : 'rotate(-3deg)', offset: .25 }, { transform: 'none', offset: .5 }, { transform: 'none' }], { duration: 560, delay: start + all.length * step + 380 + i * 80, iterations: 3, easing: 'ease-in-out' });
+    });
+    // What lies round the letters comes out from behind them, last of all.
+    box.querySelectorAll('.end-bit').forEach((el, i) => {
+      const at = start + all.length * step + 60 + i * 70, x = [150, 80, 0, -80, -150][i], y = [-120, -190, -210, -190, -120][i], turn = i % 2 ? 200 : -200;
+      el.animate([{ opacity: 0, transform: `translate(${x}%,${y}%) scale(.2) rotate(${turn}deg)`, easing: spring }, { opacity: 1, transform: `translateY(14%) scale(1.35) rotate(${-turn * .08}deg)`, offset: .55 }, { transform: 'translateY(-6%) scale(.9)', offset: .78 }, { opacity: 1, transform: 'none' }], { duration: 420, delay: at, fill: 'backwards' });
+      el.firstElementChild?.animate([{ transform: 'none' }, { transform: 'translateY(-12%) rotate(8deg)' }, { transform: 'none' }], { duration: 640, delay: at + 420, iterations: 2, easing: 'ease-in-out' });
+    });
+  }
+  const END_OUT = 230;                                                         // started by the countdown, not by a delay: a window opened meanwhile stops only the countdown
+  function leaveEnd() { if (!stillness()) $('endShow')?.querySelector?.('.end-pop')?.animate?.([{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'scale(.94)', offset: .4 }, { opacity: 0, transform: 'scale(1.35)' }], { duration: END_OUT, easing: 'ease-in', fill: 'forwards' }); }
   function heatUp(step, count) {
     const el = $('heatWord');
     if (el) { el.className = 'heat-word h' + step; el.innerHTML = `<b>${HEAT_NAMES[step - 1]}</b><small>${_t`${count} 连击`}</small>`; }
@@ -2298,10 +2406,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
   }
   // After a press in a battle. was: the combo before it, deg: where the pointer was.
-  function pressFx({ hit, crit, parried, saved, sharp, right, was, deg, now }) {
+  function pressFx({ hit, crit, parried, saved, sharp, right, was, deg, way, now }) {
     const step = heatOf(now), leap = hit && step > heatOf(was);
     if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
     tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : sharp ? _t('精准') : '', hit ? now : 0, parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
+    if (hit || parried) sweepRing(deg, way, crit || parried ? 'crit' : sharp ? 'sharp' : 'plain');
     if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
     else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
     if (leap) heatUp(step, now);
@@ -2485,6 +2594,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el.querySelector('.v-guard-num').textContent = guardNum;
       el.querySelector('.v-life-num').textContent = lifeNum;
       if (b.lives < was.lives || b.guard < was.guard) el.animate?.([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], 260);
+      if (b.lives < was.lives) { const cell = el.querySelector('.v-life'); throwChips(el, 'red', 2, { left: '50%', top: cell.offsetTop + cell.offsetHeight * (1 - share) + 'px', far: 26 }); }
     });
     wrap.classList.toggle('poisoned', b.venom > 0);
     wrap.classList.toggle('life-low', low);
@@ -2498,6 +2608,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     t.hpShown = pct;
     if (!el?.animate || was === undefined || pct === was) return;
     if (pct > was) { t.drain?.cancel(); return; }
+    chipFoe(pct, was - pct);
     const seen = t.drain?.playState === 'running' ? parseFloat(getComputedStyle(el).strokeDasharray) || was : was;
     const from = Math.min(100, Math.max(seen, was, pct + 1.6));                 // a small hit on a big foe still shows
     t.drain?.cancel();
@@ -2557,7 +2668,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('triggerPad').classList.remove('favored');
       $('rightPad').classList.remove('favored');
     }
-    if (!finish) window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss);
+    if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
@@ -2599,8 +2710,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Every won ring ends here, after the same rapid taps.
   function finishRing(target) {
     const taps = target.taps || 0;
+    if (target.battle) return endFight(target, true, () => target.finish ? target.finish(true, capturePace(), taps) : winAmbush(target, taps));
     if (target.finish) return target.finish(true, capturePace(), taps);
-    if (target.battle) return winAmbush(target, taps);
     if (target.isChest) return winChest(target, taps);
     catchItem(target, taps);
   }
@@ -2624,7 +2735,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (left) return false;
     b.timeUp = true;
-    target.finish(false);
+    endFight(target, false, () => target.finish(false));
     return true;
   }
   // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew at no cost,
@@ -2639,7 +2750,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function pauseFight() {
     const t = activeTarget;
-    if (mode !== 'capture' || !t?.arena || t.paused) return;
+    if (mode !== 'capture' || !t?.arena || t.paused || t.ending) return;
     t.paused = true; cue('tap'); paintPause();
   }
   function paintPause() {
@@ -2680,7 +2791,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (gone) { cue('miss'); impact([60, 30, 60], true); }
     if (gone || step !== target.venomStep) { target.venomStep = step; paintScore(); }
     if (b.hp > 0 && b.lives > 0) return false;
-    target.finish(b.hp <= 0);
+    if (b.hp <= 0) finishRing(target); else endFight(target, false, () => target.finish(false));
     return true;
   }
   function tickRush(target, elapsed) {
@@ -2705,7 +2816,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintScore(); paintRing(); paintPace();
   }
   function pressCapture(right = false) {
-    if (mode !== 'capture' || activeTarget.paused) return;
+    if (mode !== 'capture' || activeTarget.paused || activeTarget.ending) return;
     if (capHoldUntil || activeTarget.intro > 0 || activeTarget.rush?.intro > 0) return void window.BistroAudio.touch?.();
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
@@ -2798,7 +2909,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="93" fill="none" stroke="url(#hpRimIn)" stroke-width="3"/>
           </svg>`;
     // One's own state, the same on both sides of the ring: silver shield on top, health below it.
-    const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b></div>`;
+    const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b>${chips('red', 4)}</div>`;
 
     captureStage().innerHTML = target.arena ? `
       <div class="capture-wrap arena" style="--rc:${t.color}">
@@ -2818,18 +2929,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div>
           </div>
           <div class="arena-vfx" id="arenaVfx"></div>
+          ${ironHtml}
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
           <div class="heat-word" id="heatWord" aria-hidden="true"></div>
         </div>
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           ${heatHtml()}
           <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${tipHtml}${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${lightHtml}${chips('red', 10)}${tipHtml}${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
         <div class="arena-keys"><button class="trigger-pad" id="triggerPad">${attackLabel(false)}</button><button class="trigger-pad" id="rightPad">${attackLabel(true)}</button></div>
         <div class="pause-veil" id="pauseCard" hidden></div>
+        <div class="end-show" id="endShow" role="img" hidden></div>
       </div>
     ` : `
       <div class="capture-wrap calm" style="--rc:${t.color}">
@@ -2867,10 +2980,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     target.intro = straight ? 0 : D.RING.ready; target.count = 0;
     if (straight) beginRush(target, true);
     if (target.intro) { $('captureRing').classList.add('waiting'); tickIntro(target, 0); }
-    let last = performance.now(), lastLaps = 0;
+    let last = performance.now(), lastLaps = 0; target.step = loop;
+    if (target.arena && typeof Image !== 'undefined') endPics ||= ['end-back', 'end-' + endLang()].map(name => Object.assign(new Image(), { src: `./art/${name}.webp` }));
     function loop(now) {
       if (mode !== 'capture' || activeTarget !== target) return;
       if (document.hidden || mainMode !== origin || $('drawer').classList.contains('open') || $('accountModal').classList.contains('open') || target.paused) { last = now; capRaf = requestAnimationFrame(loop); return; }   // out of sight: the fight waits
+      if (target.ending) {
+        target.ending.left -= Math.max(0, Math.min(250, now - last)); last = now;
+        if (target.ending.left <= 0) return target.ending.go();
+        if (target.ending.left <= END_OUT && !target.ending.out) { target.ending.out = true; leaveEnd(); }
+        capRaf = requestAnimationFrame(loop);
+        return;
+      }
       if (target.intro > 0) {
         tickIntro(target, Math.max(0, now - last)); last = now;
         capRaf = requestAnimationFrame(loop);
@@ -2879,7 +3000,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (target.battle && !(target.rush?.intro > 0) && tickLimit(target, Math.max(0, Math.min(250, now - last)))) return;
       if (target.rush) {
         tickRush(target, Math.max(0, now - last)); last = now;
-        if (activeTarget === target) capRaf = requestAnimationFrame(loop);
+        if (activeTarget === target && !target.ending) capRaf = requestAnimationFrame(loop);
         return;
       }
       if (capHoldUntil) {
@@ -2899,8 +3020,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             return finishRing(target);
           }
           if (b ? b.lives <= 0 : capStab <= 0) {
-            if (activeTarget.finish) return activeTarget.finish(false);
-            if (activeTarget.enemy) return loseAmbush(activeTarget.enemy);
+            if (b) return endFight(target, false, () => target.finish ? target.finish(false) : loseAmbush(target.enemy));
+            if (target.finish) return target.finish(false);
             if (activeTarget.isChest) { restoreExploration(); toast(_t('撬锁失败，宝箱锁死坍缩')); return; }
             mode = 'idle'; setScanPadVisible(true);
             $('stageBox').innerHTML = _t`<div class="scan-hint">信号消散了……点下方 SCAN 重新扫描</div>`;
@@ -2994,7 +3115,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ], heavy ? activeTarget.arena ? 270 : 190 : 120);
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
-    const was = activeTarget.battle.combo, deg = capAngle;
+    const was = activeTarget.battle.combo, deg = capAngle, way = capDir;
     const b = activeTarget.battle, phase = bossPhase(b), foe = activeTarget.boss?.play ? activeTarget.boss : null, fake = activeTarget.fake;
     const zone = activeTarget.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : null;
     const decoy = !!fake && !hit && !late && (capAngle - fake.deg + 360) % 360 <= fake.span;
@@ -3039,7 +3160,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const word = { bare: [_t('💥 铁甲全碎！伤害大增'), '#ffcf54'], mend: [_t('⛓️ 铁甲复原了'), '#c3cfdb'], fake: [_t('🌿 绿色是假的，被反击！'), '#9be88f'], counter: [_t('🐾 按空了，被反击！'), '#ff7a6b'], clash: [_t('☠️ 颜色不对，中毒了！'), '#c78bff'] }[r.note];
     if (word && !r.chargeFull && activeTarget.arena) {
       showRingBanner(...word);
-      if (r.note !== 'mend') { triggerArenaVfx(r.note === 'bare' ? 'slash' : 'debuff'); vfxFired = true; }
+      if (r.note === 'bare') window.BistroAudio.skillFx?.('slash'); else if (r.note !== 'mend') triggerArenaVfx('debuff');
+      if (r.note !== 'mend') vfxFired = true;
     } else if (r.chargeFull && activeTarget.arena) {
       activeTarget.breakNow = true;
       showRingBanner(_t('⚡ 蓄力满槽\n破防连打！'), '#ffe066');
@@ -3062,6 +3184,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else if (r.crit && activeTarget.arena) {
       triggerArenaVfx('crit'); vfxFired = true;
     }
+    if (activeTarget.arena && ['crack', 'bare', 'mend'].includes(r.note)) plateFx(r.note);
     if (hit) recoil(heavy, right);
     // The damage flies over the foe; what the press came to stands above the pointer for a moment (pressFx).
     if (hit) spawnHitImpact({ dmg: r.dealt, crit: isCrit, parry: r.parried, right, note: r.note === 'crack' ? _t('碎甲 ') : '' });
@@ -3071,7 +3194,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
-    if (activeTarget?.arena) pressFx({ hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, now: b.combo });
+    if (activeTarget?.arena) pressFx({ hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, way, now: b.combo });
   }
 
   window.addEventListener('keydown', e => {

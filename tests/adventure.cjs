@@ -13,7 +13,7 @@ function boot(db = {}) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit, right = false) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20, right); }, rush: pressCapture, get ring() { return { angle: capTargetDeg, span: captureSpan(), dir: capDir, pointer: capAngle }; }, get bonus() {return rightBonus()}, edge(right) { judgeCaptureTap(capTargetDeg+1,right); }, get stop() { return capHoldUntil - performance.now(); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
-    if (f === 'data') Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0 });   // the openings have their own test in v12.cjs
+    if (f === 'data') Object.assign(c.window.RIFT_DATA.RING, { ready: 0, rush: 0, end: 0 });   // the openings have their own test in v12.cjs
   }
   const run = n => { for (let i = 0; i < n; i++) { ms += 40; now += 40; const list = [...frames.values()]; frames.clear(); list.forEach(f => f(ms)); } };
   const g = c.game;
