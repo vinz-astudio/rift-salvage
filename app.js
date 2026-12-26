@@ -4196,10 +4196,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="card-head">${_t('器皿')}<small>${dish.vesselName + (dish.isLiquid ? _t('（汤菜）') : _t('（干菜）'))}</small></div>
         ${lacks.length ? `<div class="done-lack">${_t`开卖前要摆放：${lacks.join(_t('；'))}`}</div>` : ''}
       </div>
-      <div class="lab-dock"><div class="lab-keys"><button class="heat-btn back" id="btnNewCook">${_t('再做一道')}</button><button class="heat-btn serve" id="btnLabPrice">${_t('去定价')}</button></div></div>`;
+      <div class="lab-dock"><div class="lab-keys"><button class="heat-btn drop" id="btnLabDrop">${_t('遗忘')}</button><button class="heat-btn back" id="btnNewCook">${_t('再做一道')}</button><button class="heat-btn serve" id="btnLabPrice">${_t('去定价')}</button></div></div>`;
     wirePlates(root);
     $('btnLabPrice').onclick = () => { lab.last = null; lab.view = 'pot'; showPage('menu', 'price'); };
     $('btnNewCook').onclick = () => { lab.last = null; setLabView('pot'); };
+    $('btnLabDrop').onclick = async () => {
+      if (!await ASK.sure({ title: _t`遗忘「${dish.name}」？`, text: _t('遗忘后无法恢复菜谱，用掉的食材也不会退回。'), yes: _t('遗忘'), no: _t('保留'), danger: true })) return;
+      if (lab.last?.dish.id !== dish.id) return;
+      dropDish(String(dish.id)); setLabView('pot');
+    };
   }
 
   // ---- Restaurant Simulation (Furniture Layout, Slower Rep, Patience, Tips, Poison, Dark Gourmands) ----

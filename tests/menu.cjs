@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     openWindow = 'menu'; pageOf.menu = 'price';
-    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, showLab: () => { pageOf.menu = 'lab'; }, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -490,4 +490,12 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   await to('1', 'x'.repeat(40)); assert.equal(own.name.length, 24);
   ask.text = was; c.window.RIFT_SOCIAL = social; state.seats[0] = null;
   console.log('Renaming dishes passed');
+  // A finished dish can be forgotten right on its result card. It asks first, and keeping it changes nothing.
+  const sure = ask.sure, result = async yes => { ask.sure = async o => { assert(o.danger && o.title.includes('b')); return yes; }; get('btnLabDrop').onclick(); await new Promise(r => setImmediate(r)); };
+  state.vault.rotten_beef = 2; state.labDraft = { pot: [D.labItem('rotten_beef')], steps: ['quick_cure'], main: '', name: 'b', vessel: '' };
+  const before = state.dishes.length; c.game.showLab(); plateDish(); const fresh = state.dishes[0]; assert.equal(state.dishes.length, before + 1);
+  await result(false); assert(state.dishes.includes(fresh) && state.menu[fresh.id] && lab().view === 'result');
+  await result(true); assert(!state.dishes.includes(fresh) && !state.menu[fresh.id]); assert.deepEqual([lab().view, lab().last, state.dishes.length], ['pot', null, before]);
+  ask.sure = sure;
+  console.log('Forgetting a dish when it is served passed');
 })().catch(e => { console.error(e); process.exit(1); });

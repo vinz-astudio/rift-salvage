@@ -632,11 +632,13 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 auto !i
 .lab-target input { flex: 1; min-width: 0; height: 32px; } .lab-target b { min-width: 46px; text-align: right; color: var(--amber); font-variant-numeric: tabular-nums; }
 .lab-keys { display: grid; grid-template-columns: 1.7fr 1fr; gap: 8px; }
 .lab-keys:has(.back) { grid-template-columns: 1fr 1.7fr; }
+.lab-keys:has(.drop) { grid-template-columns: .8fr 1.2fr 1.3fr; }
 .lab-keys .heat-btn { min-height: 50px; padding: 6px; font-size: 16px; }
 #app .heat-btn.fire:enabled { background: #ffbd60; color: #392315; border: 1px solid #ffda99; box-shadow: inset 0 -3px #ce7e31; }
 #app .heat-btn.running:enabled { background: #e8562f; color: #fff; border-color: #ffb199; box-shadow: inset 0 -3px #a53519; font-size: 19px; }
 #app .heat-btn.serve:enabled { background: #235c66; color: #f4fffe; border: 1px solid #6ca6aa; box-shadow: inset 0 -3px #183c41; }
 #app .heat-btn.back { background: #413943; color: #fff1db; border: 1px solid #837482; }
+#app .heat-btn.drop { background: #7c2f33; color: #fff1db; border: 1px solid #c0686a; box-shadow: inset 0 -3px #56201f; }
 #app .lab-dock .heat-btn:disabled { background: #48424a; color: #d9d1ce; border: 1px solid #655d61; box-shadow: none; opacity: .75; }
 /* Picking food */
 .lab-pool, .lab-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
