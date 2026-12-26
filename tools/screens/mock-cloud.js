@@ -5,7 +5,7 @@ const bob = { uid: 'uid-bob', code: 'BOBX2345', name: '老鲍的废土面馆', r
   walls: { base: 'brick', paper: 'stripe', color: 'teal', items: [{ id: 'w_window', side: 'R', slot: 1 }, { id: 'w_neon', side: 'L', slot: 0 }] },
   front: { door: .5, style: 3, styleId: 'neon', color: '#6658ac', items: [{ id: 'o_menu', x: 6, y: 1 }] },
   menu: [{ id: '1', name: '辐射鱼汤', price: 120, recipe: { name: '辐射鱼汤', steps: 3, materials: { rad_fish: 2 }, edibleStars: 3 } },
-         { id: '2', name: '酸雨烤蘑菇', price: 80, recipe: { name: '酸雨烤蘑菇', steps: 2, materials: { deer_mushroom: 2 }, edibleStars: 2 } }] }) };
+         { id: '2', name: '酸雨烤蘑菇', price: 80, recipe: { name: '酸雨烤蘑菇', steps: 2, materials: { deer_mushroom: 2 }, edibleStars: 1, darkStars: 4 } }] }) };
 let inbox = [
   { id: 'i1', type: 'order', from: 'uid-cat', fromName: '小猫店长', fromCode: 'CATS2345', dish: '末日第1号特餐', amount: 60, at: Date.now() - 600000 },
   { id: 'i2', type: 'review', from: 'uid-cat', fromName: '小猫店长', fromCode: 'CATS2345', dish: '末日第1号特餐', text: '汤头很香，就是碗有点破。', at: Date.now() - 590000 },

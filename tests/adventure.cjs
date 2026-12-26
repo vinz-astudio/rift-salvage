@@ -108,8 +108,11 @@ Object.assign(x.adv, { x: 5, y: 5 }); x.T.fold(); assert(x.adv.camp.up, 'must st
   b = S([['freezer', 'combo3'], ['smoker', 'combo3'], ['mortar', 'combo3']]); assert.deepEqual([b.speed(), b.arc(), b.core()], [1, 1, .4]); go(b, 'hhh'); assert(b.speed() < 1 && b.wide && b.arc() > A.SLOW.arc && b.core() > .4); go(b, 'xhxh'); assert.deepEqual([b.speed(), b.arc()], [1, 1]);
   for (const [id, k] of Object.entries(A.SKILLS)) { assert(x.g.D.UTENSILS.some(u => u.id === id) || k.ico, id); assert(k.text(1) && k.text(2.7)); for (const on of Object.keys(A.TRIGGERS)) { b = S([[id, on]], 2); go(b, 'ssssssssss'); assert.equal(b.hp, 0); } }
   // New v13.19 skills & triggers: parry reflects miss, combo_lock preserves combo, fever speeds & boosts, overcharge crits, alt3 & crit2 trigger.
-  b = S([['counter_parry', 'combo3']], 9); go(b, 'hhh'); const hpPre = b.hp; const rP = b.press(false); assert(rP.parried && rP.saved && b.lives === 3 && hpPre - b.hp === 32);
-  b = S([['combo_lock', 'combo3']], 9); go(b, 'hhh'); assert.equal(b.combo, 3); b.press(false); assert.equal(b.combo, 3, 'combo_lock preserves combo on miss');
+  b = S([['counter_parry', 'combo3']], 9); go(b, 'hhh'); const hpPre = b.hp; const rP = b.press(false); assert(rP.parried && rP.saved && b.lives === 3 && hpPre === b.hp, 'a parry saves the heart and does no damage');
+  for (const id of Object.keys(A.SKILLS)) { b = S([[id, 'miss1'], ['torch', 'combo3'], ['freezer', 'crit2']], 40); go(b, 'hh'); const was = b.hp; for (let i = 0; i < 6; i++) { b.lives = 3; b.press(false); } assert.equal(b.hp, was, id + ': a miss never does damage'); assert(b.press(true).dealt > 0); }
+  b = S([['combo_lock', 'combo3']], 9); go(b, 'hhh'); assert.equal(b.combo, 3); b.press(false); assert.equal(b.combo, 3, 'combo_lock preserves combo on miss'); assert.equal(b.tired, 1, 'a held combo tires'); b.press(true); assert.equal(b.tired, 0, 'a hit rests');
+  b = S([['iron_plate', 'miss1']], 40); go(b, 'hh'); { const fresh = b.press(true).dealt; for (let i = 0; i < 9; i++) b.press(false); assert(b.lives === 2 && b.tired === 4, 'living on shields tires to the end'); go(b, 'hh'); assert.equal(b.tired, 2); }
+  b = S([['hands', 'combo3']], 40); b.lives = 1; go(b, 'hhh'); assert(b.lives === 2 && b.tired === 1, 'a heart back tires too'); b.heal(1); assert.equal(b.tired, 1, 'the heart for rapid taps is free');
   b = S([['fever_beat', 'alt3']], 9); b.press(true, false, false); b.press(true, false, true); const rAlt = b.press(true, false, false); assert(rAlt.fired.includes('fever_beat') && b.speed() > 1);
   b = S([['armor_break', 'crit2']], 9); b.rng = () => 0; b.press(true, true, false); const rCr = b.press(true, true, false); assert(rCr.fired.includes('armor_break') && b.vuln > 0);
   // v13.22: 3-track combo (+50% normal + +50% left + +50% right = +150%), purple wildcard zone, and charge100 trigger.
@@ -274,7 +277,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
     a.bxp = 1e4; const lv = A.combatLevelInfo(1e4).lv; near1(f().bonus, 2.1 + .7 * (lv - 1)); assert.equal(hurt(f()), Math.round(30.1 + .7 * (lv - 1)), 'a level adds to all damage'); a.bxp = was;
     // Presses, skills, reactions and rapid taps all grow by the same share.
     const at = (lv, go) => { const b = A.battle(1e7, [], {}, {}, [], lv); b.rng = () => .99; b.dealt = 0; go(b); return b.max - b.hp; };
-    for (const go of [b => b.press(true, false), b => b.cast('dark_dish', 1.5), b => b.cast('microwave', 3), b => { b.cast('torch', 1); b.cast('oven', 1); }, b => b.rushHit(), b => { b.cast('counter_parry', 1); b.press(false); }]) assert(Math.abs(at(41, go) - 2 * at(1, go)) <= 2, 'forty levels double it');
+    for (const go of [b => b.press(true, false), b => b.cast('dark_dish', 1.5), b => b.cast('microwave', 3), b => { b.cast('torch', 1); b.cast('oven', 1); }, b => b.rushHit()]) assert(Math.abs(at(41, go) - 2 * at(1, go)) <= 2, 'forty levels double it');
     // No skill holds a fixed number: with twice the attack each one, and what it leaves behind for the next presses, does twice the damage.
     for (const id of Object.keys(A.SKILLS)) for (const v of [.1, .9]) { const go = b => { b.rng = () => v; b.lives = 2; b.mark = 'oil'; b.combo = 5; b.cast(id, 1.5); for (let i = 0; i < 4; i++) b.press(true, false); b.press(false); }; assert(Math.abs(at(41, go) - 2 * at(1, go)) <= 14, id); assert(!/\d 伤害/.test(A.SKILLS[id].text(1)), id + ' names a fixed number'); }
     const soft = b => { b.vuln = 1; b.skills = [{ on: 'start1', ids: [{ id: 'quantum', rank: 1 }], count: 0 }]; b.press(true, false); }; assert.equal(at(1, soft), Math.round(28 / 3 * 1.1 * 1.2) + Math.round(1.55 * 28 * 5 * 1.2), 'a weakened foe takes more from skills too'); }
@@ -358,7 +361,7 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
   { const [foe, b] = of(2, 1); A.foePress(b, foe, { hit: false, decoy: true }); assert.deepEqual([b.guard, b.lives], [foe.guard, 2], 'from normal on the fake strikes past the shield'); }
   { const [foe, b] = of(3); b.hp = 6100; A.foePress(b, foe, { hit: false }); assert.equal(b.hp, 6280); b.hp = 5950; A.foePress(b, foe, { hit: false }); assert.equal(b.hp, 6000, 'never back into the phase before');
     const hp = b.hp = 5000; assert.equal(A.foePress(b, foe, { hit: false, late: true }).note, ''); assert.equal(b.hp, hp, 'waiting is not answered');
-    b.parry = 1; assert(A.foePress(b, foe, { hit: false }).parried); assert(b.hp < hp, 'a parry beats the answer'); }
+    b.parry = 1; assert(A.foePress(b, foe, { hit: false }).parried); assert.equal(b.hp, hp, 'a parry stops the answer'); }
   { const [foe, b] = of(3, 2); b.guard = 2; A.foePress(b, foe, { hit: false }); assert.equal(b.guard, 2); assert.equal(b.lives, 2, 'at hard a shield does not stop the answer'); }
   { const [foe, b] = of(4); assert(A.foePress(b, foe, { hit: true, zone: 'purple', right: false }).hit); const r = A.foePress(b, foe, { hit: true, zone: 'right', right: false }); assert(!r.hit && r.note === 'clash' && !r.dealt); assert.deepEqual([b.guard, b.lives, b.venom], [foe.guard, 3, foe.venom], 'the wrong key takes nothing at once');
     A.venomTick(b, foe.venom); assert.equal(b.venom, 0); assert.equal(b.drip, foe.venom / A.VENOM.heart); assert.equal(b.lives, 3); b.heal(1); assert.equal(b.drip, 0, 'healing mends the heart');
@@ -480,7 +483,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const rC = y.A.rateBattle({ elapsedSec: 220, maxCombo: 2, hits: 10, boss: true, level: 2, misses: 4, par: 110 });
   // SSS: full speed, no slip, and no combo broken: not the whole one, not the left, not the right.
   const best = { elapsedSec: 30, maxCombo: 25, hits: 25, boss: true, level: 2, par: 110, flawless: true }, gradeOf = x => y.A.rateBattle({ ...best, ...x }).grade;
-  assert.equal(gradeOf({}), 'SSS'); assert.equal(gradeOf({ flawless: false }), 'SS'); assert.equal(gradeOf({ misses: 1 }), 'SS'); assert.notEqual(gradeOf({ elapsedSec: 80 }), 'SSS'); assert.equal(y.A.rateBattle(best).gearDrops, 3);
+  assert.equal(gradeOf({}), 'SSS'); assert.equal(gradeOf({ flawless: false }), 'SS'); assert.equal(gradeOf({ flawless: false, misses: 7 }), 'S'); for (const misses of [15, 30, 90]) assert(['A', 'B', 'C'].includes(gradeOf({ flawless: false, misses })), 'hammering under shields earns no high rating, even at full speed'); assert.equal(gradeOf({ misses: 1 }), 'SS'); assert.notEqual(gradeOf({ elapsedSec: 80 }), 'SSS'); assert.equal(y.A.rateBattle(best).gearDrops, 3);
   const ring = () => y.A.battle(1e6, []), run1 = (...l) => { const b = ring(); for (const p of l) b.press(...p); return b.broken; }, L = [true, true, false, 'left'], R = [true, true, true, 'right'];
   assert.equal(run1(L, R, L, [true, true, true, 'purple']), false); assert.equal(run1(L, [true, true, true, 'left']), true, 'wrong side after a left combo'); assert.equal(run1(R, [true, true, false, 'right']), true); assert.equal(run1([false, false, false, 'left']), true);
   assert.equal(rSS.grade, 'SS'); assert.equal(rSS.gearDrops, 2); assert.equal(rSS.mult, 1.8);
