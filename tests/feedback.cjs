@@ -150,6 +150,10 @@ for (const trusted of [true, false]) {
   down(); assert.equal(sw, true, 'the first press: nothing to go on, the switch taps on the lift'); up(); x.go(300); assert.equal(x.ticks(), 0);
   down(); x.go(10); assert.equal(x.ticks(), Number(trusted), 'felt before the finger lifts'); assert.equal(sw, !trusted, 'one tap only: down or lift'); x.go(80); up(); x.go(300); assert.equal(x.ticks(), Number(trusted));
   x.go(1200); down(); assert.equal(sw, true, 'the right has run out: on the lift'); assert.equal(hits, 3); }
+// Quick turns: the switch is never taken away, because iOS may silence the stand-in without saying so.
+{ const x = rapid(); let kept = 0; const pads = [0, 1].map(() => { x.a.tapPad(x.element(), noop, true, true); const p = x.made.filter(e => e.onpointerup).at(-1); p.toggleAttribute = (k, v) => { p.sw = v; }; return p; });
+  for (let i = 0; i < 20; i++) { const p = pads[i % 2]; p.onpointerdown({ isPrimary:true, button:0 }); x.go(50); kept += p.sw; p.onpointerup({}); p.onclick({}); x.on.touchend({ isTrusted:true }); x.go(60); }
+  assert.equal(kept, 20, 'every quick press keeps its own tap'); assert(x.ticks() >= 19, 'and asks for one on the way down'); }
 { const x = rapid({ trusted:false }); x.a.tapPad(x.element(), noop, true, true); const pad = x.made.find(e => e.onpointerup), before = x.made.length; for (let i = 0; i < 5; i++) { pad.onpointerup({}); x.go(130); } assert.equal(x.ticks(), 0); assert.equal(x.made.length, before + 2, 'iOS 26.5: tried once, then left alone'); }
 { const x = rapid({ vibration:false }); x.a.tapPad(x.element(), noop, true, true); x.made.find(e => e.onpointerup).onpointerup({}); x.go(130); assert.equal(x.ticks(), 0, 'switched off is off'); }
 { const x = rapid({ android:true }); for (let i = 0; i < 8; i++) { x.a.impact(45); x.go(100); } assert.equal(x.pulses.length, 8);
