@@ -2276,17 +2276,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ? [{ transform: 'scale(.7)' }, { transform: 'scale(2.1) rotate(-6deg)', offset: .22 }, { transform: 'scale(.88) rotate(3deg)', offset: .5 }, { transform: 'scale(1.16)', offset: .72 }, { transform: 'none' }]
       : [{ transform: `translateY(${strong ? -6 : -3}px) scale(${strong ? 1.42 : 1.24})` }, { transform: 'scale(.95)', offset: .6 }, { transform: 'none' }], { duration: leap ? 620 : strong ? 210 : 160, easing: 'ease-out' });
   }
-  // What a press came to, above the pointer where it was pressed: small, and gone within half a second. The next arc lies elsewhere by then.
-  function tipPop(deg, word, count, kind) {
+  // What was special about a press (crit, precise, armour cracked, parry, blocked, miss): it jumps up at the pointer and is gone upwards within half a second.
+  // A plain hit says nothing here; the middle counts it.
+  function tipPop(deg, word, kind) {
     const stage = $('captureRing'), all = stage?.querySelectorAll?.('.tip-pop'), rings = stage?.querySelectorAll?.('.tip-burst');
     if (!all?.length) return;
     const i = tipTurn++ % all.length, a = deg * Math.PI / 180, left = (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top = (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', el = all[i], calm = stillness();
-    el.className = 'tip-pop ' + kind + ' h' + heatOf(count);
-    el.innerHTML = (word ? `<small>${word}</small>` : '') + (count ? `<b>×${count}</b>` : '');
+    el.className = 'tip-pop ' + kind; el.textContent = word;
     Object.assign(el.style, { left, top }); Object.assign(rings[i].style, { left, top }); rings[i].className = 'tip-burst ' + kind;
-    const big = kind === 'crit' ? 1.3 : 1.12, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - ${y}px)) scale(${s})`;
+    const big = kind === 'crit' ? 1.45 : 1.25, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - var(--ring)*${y})) scale(${s})`;
     el.getAnimations?.().forEach(x => x.cancel()); 
-    el.animate?.([{ opacity: 0, transform: at(0, .7) }, { opacity: 1, transform: at(3, big), offset: .14 }, { opacity: .95, transform: at(5, 1), offset: .4 }, { opacity: 0, transform: at(13, .96) }], { duration: kind === 'crit' ? 560 : 460, easing: 'ease-out' });
+    if (word) el.animate?.([{ opacity: 1, transform: at(0, .4), easing: 'cubic-bezier(.2,.9,.4,1)' }, { opacity: 1, transform: at(.045, big), offset: .2 }, { opacity: 1, transform: at(.04, 1), offset: .36, easing: 'ease-in' }, { opacity: 0, transform: at(.2, .85) }], kind === 'crit' ? 620 : 500);
     if (!calm) rings[i].animate?.([{ opacity: .95, transform: 'translate(-50%,-50%) scale(.45)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${kind === 'crit' ? 1.75 : 1.25})` }], { duration: 260, easing: 'ease-out' });
   }
   // Pieces that break off (art/shards.webp). Each place has its own few elements, made with the fight and used in turn, so nothing piles up in a long one.
@@ -2325,16 +2325,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function sweepRing(deg, way, kind) {
     const ring = $('captureRing'), flash = ring?.querySelector?.('.arc-flash'), lamps = ring?.querySelectorAll?.('.bulbs') || [], miss = kind === 'miss';
     if (!flash?.animate || stillness()) return;
-    lamps.forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0 }] : seen([{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: .15 }]), miss ? 620 : 420));
-    ring.querySelectorAll('.glow').forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0, offset: .5 }, {}] : [{ opacity: 1, transform: 'scale(1.015)' }, { transform: `scale(${kind === 'crit' ? 1.05 : 1.03})`, opacity: 1, offset: .3 }, {}], miss ? 620 : kind === 'crit' ? 620 : 440));
+    lamps.forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0 }] : seen([{ opacity: .7 }, { opacity: .7, offset: .3 }, { opacity: .1 }]), miss ? 620 : 360));
+    ring.querySelectorAll('.glow').forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0, offset: .5 }, {}] : [{ opacity: kind === 'crit' ? .6 : .42 }, {}], miss ? 620 : kind === 'crit' ? 480 : 320));
     if (miss) return;
     flash.setAttribute('class', 'arc-flash ' + kind); flash.firstElementChild.setAttribute('d', $('capArc').getAttribute('d'));
-    flash.animate(seen([{ opacity: 1, transform: 'none' }, { opacity: .85, transform: 'scale(1.03)', offset: .3 }, { opacity: 0, transform: 'scale(1.1)' }]), { duration: kind === 'crit' ? 460 : 340, easing: 'ease-out' });
+    flash.animate(seen([{ opacity: kind === 'crit' ? .75 : .5, transform: 'none' }, { opacity: 0, transform: 'scale(1.05)' }]), { duration: kind === 'crit' ? 340 : 240, easing: 'ease-out' });
     const el = $('captureRing')?.querySelector?.('.ring-sweep');
     if (!el?.animate || stillness() || busy()) return;
     el.className = 'ring-sweep ' + kind;
     const at = d => `rotate(${(deg + way * d).toFixed(1)}deg) scaleX(${way})`, far = kind === 'crit' ? 330 : 220;
-    el.animate(seen([{ opacity: 1, transform: at(0) }, { opacity: .9, transform: at(far * .6), offset: .5 }, { opacity: 0, transform: at(far) }]), { duration: kind === 'crit' ? 720 : 520, easing: 'cubic-bezier(.2,.6,.5,1)' });
+    el.animate(seen([{ opacity: kind === 'crit' ? .5 : .28, transform: at(0) }, { opacity: 0, transform: at(far) }]), { duration: kind === 'crit' ? 520 : 380, easing: 'cubic-bezier(.2,.6,.5,1)' });
   }
   // Iron on the foe. crack: one plate gives way; bare: the last one splits in two; mend: the halves close again.
   function plateFx(note) {
@@ -2417,10 +2417,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
   }
   // After a press in a battle. was: the combo before it, deg: where the pointer was.
-  function pressFx({ hit, crit, parried, saved, sharp, right, was, deg, way, now }) {
+  function pressFx({ note, hit, crit, parried, saved, sharp, right, was, deg, way, now }) {
     const step = heatOf(now), leap = hit && step > heatOf(was);
     if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
-    tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : sharp ? _t('精准') : '', hit ? now : 0, parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
+    const cracked = hit && !crit && note === 'crack';
+    tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : cracked ? _t('碎甲 ').trim() : sharp ? _t('精准') : '', cracked ? 'crack' : parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
     sweepRing(deg, way, crit || parried ? 'crit' : !hit ? 'miss' : sharp ? 'sharp' : 'plain');
     if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
     else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
@@ -2947,7 +2948,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           ${heatHtml()}
           <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${arcFlash}${chips('red', 10)}${tipHtml}${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${arcFlash}${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -3205,7 +3206,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
-    if (activeTarget?.arena) pressFx({ hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, way, now: b.combo });
+    if (activeTarget?.arena) pressFx({ note: r.note, hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, way, now: b.combo });
   }
 
   window.addEventListener('keydown', e => {

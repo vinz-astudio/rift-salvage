@@ -3226,9 +3226,8 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .heat-fx .hf-puff { width:52px; height:52px; top:9%; opacity:0; background-position:66.667% 100%; } .heat-fx .hf-puff.b { background-position-x:100%; } .hf.l .hf-puff { left:21%; } .hf.r .hf-puff { right:21%; }
 .hf-food { position:absolute; top:9%; opacity:0; font-size:34px; line-height:1; } .hf.l .hf-food { left:25%; } .hf.r .hf-food { right:25%; }
 .tip-pop { position:absolute; margin-top:calc(var(--ring)*-.1); display:flex; align-items:baseline; gap:3px; opacity:0; pointer-events:none; white-space:nowrap; font-weight:900; line-height:1; color:#fff6d8; -webkit-text-stroke:3.5px #35181d; paint-order:stroke fill; }
-.tip-pop b { font-size:16px; } .tip-pop small { font-size:14px; font-weight:900; }
-.tip-pop.h2 { color:#ffd05a; } .tip-pop.h3 { color:#ffa14a; } .tip-pop.h4 { color:#ffc83d; } .tip-pop.sharp { color:#b9ffd0; } .tip-pop.crit { color:#ffe14d; } .tip-pop.crit small { font-size:20px; } .tip-pop.crit b { font-size:18px; }
-.tip-pop.miss { color:#ff9184; } .tip-pop.held { color:#a9dcff; } .tip-pop.parry { color:#7ff5d3; } .tip-pop.parry small { font-size:18px; }
+.tip-pop { font-size:17px; } .tip-pop.crit { color:#ffe14d; font-size:25px; -webkit-text-stroke-width:5px; } .tip-pop.parry { color:#7ff5d3; font-size:22px; } .tip-pop.crack { color:#dbe6f0; font-size:20px; } .tip-pop.sharp { color:#b9ffd0; }
+.tip-pop.miss { color:#ff9184; } .tip-pop.held { color:#a9dcff; }
 .tip-burst { position:absolute; width:calc(var(--ring)*.17); height:calc(var(--ring)*.17); box-sizing:border-box; border:3px solid #fff3c4; border-radius:50%; opacity:0; pointer-events:none; } .tip-burst.crit { border-color:#ffe14d; border-width:5px; } .tip-burst.miss { border-color:#ff7b6d; } .tip-burst.held { border-color:#8fd0ff; } .tip-burst.parry { border-color:#7ff5d3; }
 .heat-word { position:absolute; z-index:7; left:0; right:0; bottom:calc(var(--under) + 52px); display:grid; justify-items:center; gap:3px; opacity:0; pointer-events:none; text-align:center; font-weight:900; line-height:1; color:#ffd24a; -webkit-text-stroke:5px #35141b; paint-order:stroke fill; }
 .heat-word b { font-size:26px; } .heat-word small { font-size:14px; font-weight:900; color:#fff6d8; -webkit-text-stroke-width:4px; } .heat-word.h2 { color:#ff9b38; } .heat-word.h3 { color:#ff6547; } .heat-word.h4 { color:#ffc83d; }
@@ -3249,25 +3248,24 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .ring-top, .bulbs, .arc-flash, .ring-sweep { position:absolute; inset:0; pointer-events:none; }
 .ring-sweep { border-radius:50%; opacity:0; --c:#fff3c9; background:conic-gradient(from -122deg,transparent 0 3%,color-mix(in srgb,var(--c) 35%,transparent) 18%,color-mix(in srgb,var(--c) 75%,transparent) 29%,var(--c) 33.5%,transparent 34%); mask:radial-gradient(closest-side,transparent 69.5%,#000 70.5% 92%,transparent 93%); }
 .ring-sweep.sharp { --c:#ffe08a; } .ring-sweep.crit { --c:#ffc23a; }
+/* The pointer and the arc stay the brightest things on the ring: every light here is a tint below them, and only a press lifts it for a moment. */
 /* The glow outside each ring: the stage and the foe's health band. Close to the edge, so that it stays a rim and no haze. */
 .glow { position:absolute; border-radius:50%; pointer-events:none; }
-.glow.out { inset:-13%; --c:#e9a35c; opacity:.4; transition:opacity .5s; background:radial-gradient(closest-side,transparent 82.5%,color-mix(in srgb,var(--c) 92%,white) 83.5%,color-mix(in srgb,var(--c) 62%,transparent) 87%,color-mix(in srgb,var(--c) 22%,transparent) 93%,transparent); }
-.glow.in { inset:10.5%; opacity:.6; background:radial-gradient(closest-side,transparent 82%,#ff9a86 83%,#ff6a5a88 87%,#ff6a5a2e 94%,transparent); }
-.heat-fx[data-heat="1"] ~ .ring-stage .glow.out { --c:#ffc13d; opacity:.6; } .heat-fx[data-heat="2"] ~ .ring-stage .glow.out { --c:#ff9b38; opacity:.75; }
-.heat-fx[data-heat="3"] ~ .ring-stage .glow.out { --c:#ff6f4e; opacity:.88; } .heat-fx[data-heat="4"] ~ .ring-stage .glow.out { --c:#4fe0cb; opacity:.95; } .ring-stage.over .glow { opacity:0 !important; }
-@media (prefers-reduced-motion:no-preference) { .heat-fx:is([data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .glow { animation:glow-breathe 1.5s ease-in-out infinite; } }
-@keyframes glow-breathe { 50% { opacity:.55; } }
+.glow.out { inset:-13%; --c:#e9a35c; opacity:.12; transition:opacity .5s; background:radial-gradient(closest-side,transparent 82.5%,color-mix(in srgb,var(--c) 92%,white) 83.5%,color-mix(in srgb,var(--c) 62%,transparent) 87%,color-mix(in srgb,var(--c) 22%,transparent) 93%,transparent); }
+.glow.in { inset:10.5%; opacity:.2; background:radial-gradient(closest-side,transparent 82%,#ff9a86 83%,#ff6a5a88 87%,#ff6a5a2e 94%,transparent); }
+.heat-fx[data-heat="1"] ~ .ring-stage .glow.out { --c:#ffc13d; opacity:.18; } .heat-fx[data-heat="2"] ~ .ring-stage .glow.out { --c:#ff9b38; opacity:.24; }
+.heat-fx[data-heat="3"] ~ .ring-stage .glow.out { --c:#ff6f4e; opacity:.3; } .heat-fx[data-heat="4"] ~ .ring-stage .glow.out { --c:#4fe0cb; opacity:.34; } .ring-stage.over .glow { opacity:0 !important; }
 .bulbs { opacity:0; stroke:#ffc13d; } .bulbs .hot { stroke:#fff6d6; }
 .heat-fx[data-heat="3"] ~ .ring-stage .bulbs.b { stroke:#ff7a4a; } .heat-fx[data-heat="4"] ~ .ring-stage .bulbs.b { stroke:#4fe0cb; }
 .heat-fx:is([data-heat="1"],[data-heat="2"],[data-heat="3"],[data-heat="4"]) ~ .ring-stage:not(.over) .bulbs { visibility:visible; }
-.heat-fx[data-heat="1"] ~ .ring-stage:not(.over) .bulbs.a { opacity:.75; }
-.heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]) ~ .ring-stage:not(.over) .bulbs { opacity:.8; }
+.heat-fx[data-heat="1"] ~ .ring-stage:not(.over) .bulbs.a { opacity:.4; }
+.heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]) ~ .ring-stage:not(.over) .bulbs { opacity:.42; }
 @media (prefers-reduced-motion:no-preference) {
-  .heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .bulbs { animation:bulb-blink 1.1s infinite; }
-  .heat-fx[data-heat="3"] ~ .ring-stage .bulbs { animation-duration:.8s !important; } .heat-fx[data-heat="4"] ~ .ring-stage .bulbs { animation-duration:.6s !important; }
+  .heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .bulbs { animation:bulb-blink 2s infinite; }
+  .heat-fx[data-heat="3"] ~ .ring-stage .bulbs { animation-duration:1.7s !important; } .heat-fx[data-heat="4"] ~ .ring-stage .bulbs { animation-duration:1.4s !important; }
   .bulbs.b { animation-direction:reverse !important; }
 }
-@keyframes bulb-blink { 0%,42% { opacity:.95; } 50%,92% { opacity:.16; } 100% { opacity:.95; } }
+@keyframes bulb-blink { 0%,35% { opacity:.5; } 50%,85% { opacity:.14; } 100% { opacity:.5; } }
 .arc-flash path { stroke:#fffbe6; stroke-width:50; } .arc-flash.sharp path { stroke:#fff0b0; } .arc-flash.crit path { stroke:#ffe26b; }
 /* What breaks off (art/shards.webp): enamel of a health band, iron of the plates. */
 .chip, .plate, .ring-sweep, .arc-flash, .bulbs { visibility:hidden; }
