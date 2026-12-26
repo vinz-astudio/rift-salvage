@@ -28,8 +28,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
   // One run. joins: the second at which each ring joins. pace: the pointer gets faster by this share until the end; shrink: the arc loses so many
   // degrees. see: a target of random place leaves the pointer so many seconds. saves: how often a shield, a parry or a heart back helps, in all (first week only, savesOf).
-  // speed: as fast as a boss in hell. The first week was played with a slower start, and its scores stay comparable: the new speed holds from week 2 (EARLY).
-  const RUN = { joins: [0, 20, 40], speed: 2.55, arc: 64, pace: .49, shrink: 24, see: .5, attack: 90, crit: .15, hearts: 3, saves: 2, rank: 2 };
+  // speed: as fast as a boss at hard: hell on top of three rings and two rules was too much (Vinz). A simulated skilled player scores the same as
+  // at hell's 2.55 (39,000 a week), an ordinary one a sixth more, so the marks stay. The first week was played with a slower start, and its scores stay comparable: the new speed holds from week 2 (EARLY).
+  const RUN = { joins: [0, 20, 40], speed: 2.25, arc: 64, pace: .49, shrink: 24, see: .5, attack: 90, crit: .15, hearts: 3, saves: 2, rank: 2 };
   const EARLY = { speed: 1.9, pace: 1, reach: 48 }, paceOf = ev => ev.week <= FIRST ? EARLY : RUN;
   // Since week 2 there is no cap on saves (Vinz): parry, shield, `last` and heart back do what their texts say; one skill for each trigger is limit enough.
   // The first week keeps RUN.saves, so its scores stay comparable. Infinity: nothing ever counts it down to zero.

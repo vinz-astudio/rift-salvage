@@ -4974,12 +4974,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const baseExp = D.getExpectedChefSkill(state.rep);
     // Now and then a guest is pickier.
     const expected = Math.max(1, baseExp + (!firstDay() && Math.random() < 0.35 ? 1 : 0));
-    if ((seat.cookSkill ?? getActiveChefSkill()) >= expected) seat.tasteResult = 'love';
-    else {
-      // The chef is not good enough for this guest. Sick only when the meal falls short of the reputation and will cost some; a dish of enough stars makes up for it.
-      seat.unhappy = true; slip(seat, 'taste');
-      seat.tasteResult = D.FAME.served(mealStars(seat), seat.slips.length, false) < D.FAME.expect(state.rep) - D.FAME.even ? 'broken' : 'meh';
-    }
+    const weak = (seat.cookSkill ?? getActiveChefSkill()) < expected, plain = mealStars(seat) < D.FAME.expect(state.rep) - D.FAME.even;
+    if (weak) { seat.unhappy = true; slip(seat, 'taste'); }
+    // One rule for the face and the reputation (Vinz): cooking or stars below what the guest expects make a sick face, and such a meal never raises
+    // the reputation. Good food after a slip of the service gets a plain face.
+    seat.tasteResult = weak || plain ? 'broken' : seat.unhappy || seat.slips?.length ? 'meh' : 'love';
     if (byBoss) { chefReady = false; state.returnTrip = 1; }
   }
   function kitchenFrame(atStove, stove, bossAtCounter = false, cleanIdx = -1) {
@@ -5480,12 +5479,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (served < D.FAME.expect(state.rep) - D.FAME.even) {
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
             displease(why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`, front, blameFor(front.slips, stars), served);
-          } else {
+          } else if (front.tasteResult === 'broken') pushEvent(_t`🤮 ${front.custName} 觉得厨艺不够好，名声没有增加`);
+          else {
             const gain = judge(served);
             if (front.perfect && !slips) noteGuide('perfect');
             if (gain > 0) {
               if (!away && receipts.length) receipts.at(-1).payText += ` ⭐+${gain}`;
-              pushEvent(front.perfect && !slips ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : front.slips?.includes('taste') ? _t`😐 ${front.custName} 觉得厨艺差一点，但菜的星级够高（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得比预想的好（名声 +${gain}）`);
+              pushEvent(front.perfect && !slips ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得比预想的好（名声 +${gain}）`);
             }
           }
         }
@@ -8698,7 +8698,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const body = $('accountBody');
     if (!body) return;
     pageTop(body, activeAccountTab);
-    if (activeAccountTab === 'feedback') return window.BistroAudio.settings(body);
+    if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') return window.BistroAudio.settings(body, activeAccountTab);
     if (activeAccountTab === 'gm' && GM_ON) return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');
