@@ -10,7 +10,7 @@ function v4(def, char) {
   const [minC, maxC] = def.edibleRange;
   if (char < minC || char > maxC) return 0;
   const half = Math.max(10, (maxC - minC) / 2), ratio = Math.max(0.25, 1 - Math.abs(char - def.ediblePeak) / (half * 1.4));
-  return Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : def.tier ? 26 : 20) * ratio);
+  return Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : def.tier ? 26 : 20) * ratio * .55);   // .55: nothing it likes is in the pot
 }
 // Left alone, every item keeps its own hidden range, best char and pollution.
 for (const [id, def] of Object.entries(D.ITEMS)) for (let h = 0; h <= def.charLimit + 40; h += 7) {
@@ -63,9 +63,14 @@ for (const [id, def] of Object.entries(D.ITEMS)) if (!def.isSeasoning) {
 }
 // Edible stars are the mean of all food; seasonings are left out of the mean.
 const mean = (...pot) => D.evaluateDish(pot);
-assert.equal(mean(best('rust_potato'), best('p_rad_cabbage')).edible, 23); assert.equal(mean(best('rust_potato'), food('p_rad_cabbage', 999)).edible, 10);
-assert.equal(mean({ ...best('rust_potato'), n: 3 }, food('p_rad_cabbage', 999)).edible, 15); assert.equal(mean(best('rust_potato'), food('z_sesame_paste')).edible, 20);
-assert.equal(mean(best('rust_potato')).edibleStars, 3); assert(Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 1 && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk').every(id => mean(best(id)).edibleStars <= 4)); assert.equal(mean(best('mutant_wagyu')).edibleStars, 5); assert.equal(mean(best('broken_glass')).edibleStars, 2);
+assert.equal(mean(best('rust_potato'), best('p_rad_cabbage')).edible, 12.5); assert.equal(mean(best('rust_potato'), food('p_rad_cabbage', 999)).edible, 5.5);
+assert.equal(mean({ ...best('rust_potato'), n: 3 }, food('p_rad_cabbage', 999)).edible, 8.25); assert.equal(mean(best('rust_potato'), food('z_sesame_paste', 999)).edible, 11);
+// Timing alone gives 3 stars at most. Three matches give all: 3 stars for grey food, 4 for cyan, 5 above. Each wrong one takes a little (Vinz, 2026-12-26).
+const liked = (id, n, bad = 0) => { const it = best(id), t = D.tasteOf(id), all = Object.keys(D.FLAVORS), wrong = all.filter(f => !t.flav.includes(f)).slice(0, bad); for (const x of [...t.tex].slice(0, Math.max(0, n - t.flav.length))) it.x[x] = 20;
+  return D.ediblePoints(it, { flav: Object.fromEntries([...[...t.flav].slice(0, n), ...wrong].map(f => [f, { good: 20, bad: 10 }])), smelly: [], numbing: [] }); }, starsOf = pts => Math.round(pts / D.LAB.star);
+for (const [id, def] of Object.entries(D.ITEMS)) if (!def.isSeasoning && def.cat !== 'junk') { const full = def.tier >= 2 ? 5 : def.tier ? 4 : 3;
+  assert(starsOf(liked(id, 0)) <= 3 && starsOf(liked(id, 3)) === full && liked(id, 2) < liked(id, 3), id); assert(liked(id, 1) > liked(id, 0) && liked(id, 1, 1) < liked(id, 1), id); }
+assert(Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 1 && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk').every(id => mean(best(id)).edibleStars <= 4)); assert.equal(mean(best('mutant_wagyu')).edibleStars, 3); assert.equal(mean(best('broken_glass')).edibleStars, 1);
 // Pollution is a plain sum, seasonings too. Only a remover takes some away.
 assert.equal(mean(food('rust_potato'), { ...food('p_rad_cabbage'), n: 2 }, food('z_sesame_paste')).pollution, 14 + 32 + 8);
 // Removers do nothing by lying in the same pot, nor in a step without `cancels` (Vinz, 2026-12-26).
@@ -85,7 +90,7 @@ for (const id of Object.keys(D.ITEMS)) for (const k of [1.1, 1.5, 1.8, 2.21, 4])
   const h = Math.round(r * D.ITEMS[id].charLimit); assert.equal(D.ediblePoints(food(id, h * k, { k })), D.ediblePoints(food(id, h)), `${id} ×${k} at ${h}`); }
 // Vinz's corn, and freezing before the kiln: the best char is reached, at the same place as without a raised limit.
 for (const ways of [['purify_spin', 'quantum_cook', 'boil'], ['cryo_blast', 'kiln_bake']]) for (const [id, def] of Object.entries(D.ITEMS)) {
-  const it = food(id); for (const w of ways) D.labApply([it], w); it.h = def.ediblePeak * it.k; const top = D.ediblePoints(it); assert(top > 0 && top === D.ediblePoints(best(id)), id); }
+  const it = food(id); for (const w of ways) D.labApply([it], w); it.h = def.ediblePeak * it.k; const top = D.ediblePoints(it); assert(top > 0 && top === D.ediblePoints({ ...it, h: def.ediblePeak, k: 1 }), id); }
 // Techniques that cancel: opposites in the step take each other away for good.
 assert.deepEqual(Object.values(D.LAB_METHODS).filter(m => m.cancels).map(m => m.id).sort(), ['boil', 'deep_pickle', 'meld', 'water_bath']);
 for (const m of ['boil', 'deep_pickle', 'meld', 'water_bath']) { const pot = [food('s_puffer'), food('z_tea_oil')]; assert.equal(D.labApply(pot, m).join('|'), 'p,P', m); assert.equal(pot.map(D.labTraits).join('|'), 'n|', m); }
