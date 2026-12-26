@@ -26,6 +26,7 @@ for (const id of FOOD) { const p = D.growPlan(id); assert(p.count > p.seed, id +
 assert.deepEqual(REST, ALL.filter(id => it(id).cat === 'junk'));
 // Finds grow with the stage, for everything but vessels, and a batch follows the factory's level. A batch planted before that keeps its number (p.n).
 assert.deepEqual(J(D.YIELD), [2, 2, 3, 8, 10]);
+assert.deepEqual(J(D.FOUND), [2, 2, 8, 10, 10]);                  // a cruise's own table: the factory keeps YIELD
 for (let lv = 1; lv < 5; lv++) assert(D.pieces('rotten_beef', lv + 1) >= D.pieces('rotten_beef', lv));
 assert.equal(D.pieces(ALL.find(id => D.yieldOf(id, 10) === 1), 5), 1, 'vessels stay single');
 // With so many finds, selling them to a trader must stay far below what they are worth on a plate (a dish sells for at least 1.1 times its food).

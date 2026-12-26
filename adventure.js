@@ -751,7 +751,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function searchJunk(x, y, level) {
       if (tired(RULES.cost.junk)) return;
       spend(RULES.cost.junk);
-      const text = take([roll(level, ['junk', 'season']), roll(level, ['junk', 'season'])], D.YIELD[level - 1]);
+      const text = take([roll(level, ['junk', 'season']), roll(level, ['junk', 'season'])], D.FOUND[level - 1]);
       finishCell(x, y); api.save(); cue('loot'); show({ title: _t('翻到了'), text, keys: [[_t('继续'), close]] });
     }
     function searchRuin(x, y, level) {
@@ -765,7 +765,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
         lines.push((wall ? _t('挂饰：') : _t('家具：')) + f.name + _t('，已送回餐厅'));
       } else { const gold = Math.round((60 + Math.random() * 80) * level * level); adv().gold += gold; lines.push(_t('金币 +') + gold); }
-      lines.push(take([roll(Math.min(5, level + 1), ['meat', 'sea', 'plant'])], D.YIELD[level - 1]));
+      lines.push(take([roll(Math.min(5, level + 1), ['meat', 'sea', 'plant'])], D.FOUND[level - 1]));
       finishCell(x, y); api.save(); cue('upgrade'); show({ title: _t('遗迹里有……'), text: lines.join('<br>'), keys: [[_t('继续'), close]] });
     }
 
@@ -869,7 +869,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const bp = boss ? bossPay(level, boss, rating.mult) : null, own = boss ? boss.own : 1;
           const extra = boss ? 0 : tapBonus(taps);
           const count = bp ? bp.count : Math.max(1, Math.round(FIGHT_LOOT * rating.mult)) + extra;
-          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)), boss ? boss.yield : D.YIELD[level - 1]);
+          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)), boss ? boss.yield : D.FOUND[level - 1]);
           const gold = foe.gold ? (bp ? bp.gold : Math.round(foe.gold * level * rating.mult)) : 0;
           const bxpGain = bp ? bp.battle : Math.max(1, Math.round(fightXp(level).battle * rating.mult));
           let gearDropHtml = '';
@@ -1135,7 +1135,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         api.xp(job.xp + level);
         const extra = tapLoot(ids, taps); ids.push(...extra);
         cue('loot');
-        completeEvent({ settle: true, title: job.name, text: take(ids, D.YIELD[level - 1]) + (extra.length ? '<br>' + _t`连点多找到 ${extra.length} 样` : '') });
+        completeEvent({ settle: true, title: job.name, text: take(ids, D.FOUND[level - 1]) + (extra.length ? '<br>' + _t`连点多找到 ${extra.length} 样` : '') });
       });
       if (started) { fighting = true; paint(); }
     }

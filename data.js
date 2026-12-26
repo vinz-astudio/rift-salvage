@@ -166,7 +166,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // diners eat about twenty times more at the end than at the start. Bosses have the same steps by grade (`yield`, adventure.js).
   // Pots, plates and other vessels come one at a time: they are not eaten.
   const YIELD = [2, 2, 3, 8, 10];
-  const yieldOf = (id, times) => isVessel(id) ? 1 : times, pieces = (id, lv) => yieldOf(id, YIELD[Math.max(1, Math.min(5, lv || 1)) - 1]);
+  // YIELD is the factory's. A cruise (finds, ruins, chests, road traders, ambushes) has its own table, so that its levels keep pace with the bosses (2, 3, 8, 10).
+  const FOUND = [2, 2, 8, 10, 10];
+  const yieldOf = (id, times) => isVessel(id) ? 1 : times, level5 = lv => Math.max(1, Math.min(5, lv || 1)) - 1;
+  const pieces = (id, lv) => yieldOf(id, YIELD[level5(lv)]), found = (id, lv) => yieldOf(id, FOUND[level5(lv)]);
   function getExploreLevelDef(lv) {
     return EXPLORE_LEVELS[Math.max(0, Math.min(EXPLORE_LEVELS.length - 1, (lv || 1) - 1))];
   }
@@ -748,7 +751,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return getExploreLevelDef(lv).fee || 0;
   }
   function getDefeatLoss(lv, rep) {
-    return { gold: Math.ceil(getMaxAcceptablePrice(rep) * lv / 2), items: (2 + lv) * YIELD[lv - 1] };
+    return { gold: Math.ceil(getMaxAcceptablePrice(rep) * lv / 2), items: (2 + lv) * FOUND[lv - 1] };
   }
 
   function getRepTitle(rep) {
@@ -1378,7 +1381,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
-    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, yieldOf, pieces, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
+    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,

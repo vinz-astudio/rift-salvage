@@ -567,7 +567,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     finishAmbush(_t('迎战失败 · ') + enemy.itemLoss + _t('收纳箱里的') + plan.text);
   }
   function fleeCost(enemy) {
-    const times = D.YIELD[state.ambush.level - 1], plan = supplies((enemy.loss || 0) * times);
+    const times = D.FOUND[state.ambush.level - 1], plan = supplies((enemy.loss || 0) * times);
     const gold = Math.min(state.boxGold || 0, (enemy.gold || 0) + Math.floor(plan.missing / times) * 5);
     if (enemy.gold && !gold) Object.assign(plan, supplies(times));
     return { plan, gold, text: [plan.text, gold ? _t('收纳箱里的 ') + gold + _t(' 金币') : ''].filter(Boolean).join(_t('、')) || _t('没有可损失的物资') };
@@ -601,7 +601,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       pool = D.drawList(pool, k === 0 && pool.some(id => D.ITEMS[id].cat === target.enemy.cat) ? [target.enemy.cat] : null);
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
-      const qty = D.pieces(id, lv);
+      const qty = D.found(id, lv);
       const result = addLoot(id, qty);
       if (result.overflowed) overflowed = true;
       markDiscoveredItem(id);
@@ -1785,7 +1785,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       pool = D.drawList(pool);
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
-      const qty = (1 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0)) * D.pieces(id, target.level);
+      const qty = (1 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0)) * D.found(id, target.level);
       const res = addLoot(id, qty);
       if (res.overflowed) overflowed = true;
       markDiscoveredItem(id);
@@ -2430,7 +2430,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Rolled once per catch: the goal line shows it before the tapping is over.
   const baseOf = target => target.base ??= captureQuantity(target.itemId, target.level);
-  const tapWorth = target => target.def ? perfect ? baseOf(target) : D.pieces(target.itemId, target.level) : 1;
+  const tapWorth = target => target.def ? perfect ? baseOf(target) : D.found(target.itemId, target.level) : 1;
   // What the taps have earned so far and the next step. Taps from earlier rushes of the same fight count too.
   function rushGoal(target) {
     if (target.boss?.endless) return '×' + target.rush.taps;
@@ -2999,7 +2999,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const offer = pool.slice(0, count).map(id => ({
       id,
       price: D.getMerchantSellPrice(id, mLv),
-      stock: (1 + Math.floor(Math.random() * (3 + mLv * 2))) * D.pieces(id, mLv)
+      stock: (1 + Math.floor(Math.random() * (3 + mLv * 2))) * D.found(id, mLv)
     }));
 
     const furnOffer = [];
@@ -3018,7 +3018,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function captureQuantity(id, level) {
     const def = D.ITEMS[id];
-    return paceQty(capturePace(), def.cat==='junk' ? 1 : def.isSeasoning ? 2 : 3) * D.pieces(id, level);
+    return paceQty(capturePace(), def.cat==='junk' ? 1 : def.isSeasoning ? 2 : 3) * D.found(id, level);
   }
   // A caught material: each tap step adds one portion of the level, or the whole amount again when every press was precise.
   // Only a precise catch can turn into the next tier, 4 % per tap up to the last step.
@@ -3041,7 +3041,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const pickJunk = lowJunkKeys.length && Math.random() < 0.45;
     const bonusPool = pickJunk ? lowJunkKeys : seasKeys;
     const bonusId = bonusPool[Math.floor(Math.random() * bonusPool.length)];
-    const bonusQty = paceQty(pace, pickJunk ? 1 : 3) * D.pieces(bonusId, target.level);
+    const bonusQty = paceQty(pace, pickJunk ? 1 : 3) * D.found(bonusId, target.level);
 
     markDiscoveredItem(target.itemId);
     markDiscoveredItem(bonusId);
@@ -6263,7 +6263,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <h3 class="odds-heading">${_t('各级能遇到什么')}</h3>
       <div class="permit-levels">${D.EXPLORE_LEVELS.map(l => `<button data-permit="${l.lv}" aria-pressed="${l.lv === shown.lv}">Lv.${l.lv}${l.lv === cur.lv ? `<small>${_t('当前')}</small>` : ''}</button>`).join('')}</div>
       <section class="permit-odds">
-        <div class="permit-row"><b>${_t('洞穴品质')}</b><span class="permit-yield">${_t`素材 ×${D.YIELD[shown.lv - 1]}`}</span><span class="risk">${_t`遇袭 ${Math.round(shown.attack * 100)}%`}</span></div>
+        <div class="permit-row"><b>${_t('洞穴品质')}</b><span class="permit-yield">${_t`素材 ×${D.FOUND[shown.lv - 1]}`}</span><span class="risk">${_t`遇袭 ${Math.round(shown.attack * 100)}%`}</span></div>
         ${D.TIERS.map((t, i) => `<div class="permit-bar">${D.rarity(t.id)}<div class="permit-track"><i style="width:${chances[i]}%;background:${t.color}"></i></div><b>${chances[i] ? chances[i] + '%' : '—'}</b><small>${taps(t.hits) ? _t`按 ${taps(t.hits)} 次` : _t('直接连点')}</small></div>`).join('')}
         <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
       </section>

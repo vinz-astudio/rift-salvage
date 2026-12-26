@@ -175,7 +175,7 @@ for (let level=1;level<=5;level++) {
       assert(s.exploreXp >= before + Math.round((10 + 2 * level) * 0.55));
       assert(s.boxes[0].length >= 1 && s.boxes[0].length <=9);
       const item=s.boxes[0][0];
-      assert(item.count % D.pieces(item.id,level)===0 && item.count <= 9*D.pieces(item.id,level));
+      assert(item.count % D.found(item.id,level)===0 && item.count <= 9*D.found(item.id,level));
       assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
       assert.equal(D.ITEMS[item.id].tier,tier);
       assert(s.discoveredItems.includes(item.id));
@@ -414,7 +414,7 @@ s.boxGold=0;for(const action of ['fight','flee']){
   s.ambush={enemy:2,level:3};g.restoreExploration();get(action).onclick();
   if(action==='fight')for(let i=0;i<3;i++)g.miss();
   assert.equal(rest(),before);
-  assert.equal(g.inBox('rust_nail'),nails-(action==='fight'?D.getDefeatLoss(3,s.rep).items:D.YIELD[2])); // No gold: the robber takes one find's worth on escape.
+  assert.equal(g.inBox('rust_nail'),nails-(action==='fight'?D.getDefeatLoss(3,s.rep).items:D.FOUND[2])); // No gold: the robber takes one find's worth on escape.
 }
 console.log('Ambush rewards: 15 matchups, all eligible tiers, overflow, defeat, escape passed');
 const html=fs.readFileSync('index.html','utf8'), cache=fs.readFileSync('sw.js','utf8');
