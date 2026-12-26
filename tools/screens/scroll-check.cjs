@@ -17,10 +17,10 @@ async function part(browser, run) {
   const tap = async sel => { await page.evaluate(s => { const el = document.querySelector(s); if (!el) throw new Error('no ' + s); el.click(); }, sel); await wait(120);
     for (let n = 0; n < 40 && await page.evaluate(() => { const d = document.querySelector('.drawer.open .drawer-sheet'); return d && d.getBoundingClientRect().top > d.parentElement.getBoundingClientRect().top + 1; }); n++) await wait(50);
   };
-  // In the bag it starts at the very bottom: the small map above has drags of its own.
+  // In the bag it starts at the very bottom: the small map above has drags of its own. In the dish lab it starts above the fixed keys.
   // A finger that drags the list up, a few times. Real touch events, so a page that swallows the swipe shows up here.
   const swipe = async (sel, times = 3) => {
-    const b = await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x + r.width / 2, low: r.y + r.height * (s === '#tabBag' ? .96 : .85), far: Math.min(200, r.height * .6) }; }, sel);
+    const b = await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(), dock = [...document.querySelectorAll(s + ' .lab-dock')].find(e => e.offsetParent)?.getBoundingClientRect().top; return { x: r.x + r.width / 2, low: dock ? dock - 20 : r.y + r.height * (s === '#tabBag' ? .96 : .85), far: Math.min(200, r.height * .6) }; }, sel);
     const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: b.x, y }] });
     for (let n = 0; n < times; n++) {
       await touch('touchStart', b.low);
