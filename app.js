@@ -2109,26 +2109,37 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // The face rides on the pointer tip (146 of 360 from the centre) and always looks upright.
     $('capFace').style.transform = `translate(${(146 * Math.sin(r) / 3.6).toFixed(3)}%,${(146 * (1 - Math.cos(r)) / 3.6).toFixed(3)}%)`;
   }
-  const FACE = {
-    calm: 'M174 39 Q180 45 186 39',
-    glad: 'M172 37 Q180 50 188 37 Z',
-    sad: 'M174 44 Q180 37 186 44',
-    fierce: 'M171 39 Q180 51 189 37 Z',
-    awkward: 'M173 42 Q176 38 180 42 Q184 46 187 42',
-    weak: 'M174 43 L186 42'
+  // The pointer's painted faces and what a press throws up under them (art/tap.webp: 6 columns, 2 rows).
+  const FACES = ['calm', 'glad', 'fierce', 'cut', 'hurt', 'weak'], STRIKES = ['crit', 'sharp', 'plain', 'miss', 'parry', 'crack'];
+  const tapCell = (x, y) => `${x * 20}% ${y * 100}%`;
+  let faceTimer = null, strikeTurn = 0;
+  function setFaceExpr(expr) { const el = $('capPoint'); if (el) el.style.backgroundPosition = tapCell(Math.max(0, FACES.indexOf(expr)), 0); }
+  // How the pointer answers a press, at once: [face, lasts ms, how far it is driven at the foe, frames of the face, size and frames of the strike].
+  const PUNCH = {
+    plain: ['glad', 210, .95, ['scale(1.3,1.12)', 'scale(.94,1.06)'], .24, ['scale(.55)', 'scale(1.12)', 'scale(1.2)']],
+    crit: ['fierce', 360, .86, ['scale(1.75,1.5)', 'scale(1.35)', 'scale(.95)'], .3, ['scale(.5) rotate(-14deg)', 'scale(1.12)', 'scale(1)']],
+    sharp: ['cut', 290, .97, ['scale(.78,1.38)', 'scale(1.16,.92)'], .42, ['scale(.25)', 'scale(1.1)', 'scale(1.16)']],
+    crack: ['fierce', 290, .92, ['scale(1.45,1.25)', 'scale(.95,1.04)'], .32, ['scale(.5)', 'scale(1.1)', 'scale(1.2)']],
+    parry: ['fierce', 320, .9, ['scale(1.5,1.3)', 'scale(.95)'], .34, ['scale(.5)', 'scale(1.12)', 'scale(1.2)']],
+    held: ['weak', 300, 1, ['translateX(-9%) scale(1.12,.88)', 'translateX(7%)', 'translateX(-4%)'], 0], miss: ['hurt', 380, 1, ['translateX(-16%) scale(1.1,.86)', 'translateX(14%) rotate(9deg)', 'translateX(-9%) rotate(-6deg)', 'translateX(5%)'], .26, ['scale(.6)', 'scale(1)', 'scale(1.1)']]
   };
-  const BROWS = {
-    calm: '',
-    fierce: 'M169 25 L176 28 M191 25 L184 28',
-    awkward: 'M169 27 L176 24 M191 27 L184 24',
-    weak: 'M169 28 Q173 25 176 27 M191 28 Q187 25 184 27'
-  };
-  function setFaceExpr(expr) {
-    const m = $('capMouth'), b = $('capBrows'), sw = $('capSweat'), pt = $('capPoint');
-    if (m) m.setAttribute('d', FACE[expr] || FACE.calm);
-    if (b) b.setAttribute('d', BROWS[expr] || '');
-    if (sw) sw.setAttribute('opacity', expr === 'awkward' ? '1' : '0');
-    if (pt && expr === 'weak') pt.setAttribute('fill', '#ffe5e0');
+  function tapReact(deg, kind) {
+    const face = $('capPoint'); if (!face) return;
+    const [expr, ms, push, moves, size, throwUp] = PUNCH[kind];
+    setFaceExpr(expr); clearTimeout(faceTimer);
+    // The look outlasts the few frames the pointer stands still, or nobody sees it.
+    faceTimer = setTimeout(() => { if (activeTarget && $('capPoint')) setFaceExpr(defaultFaceExpr()); }, ms);
+    if (stillness()) return;
+    face.getAnimations?.().forEach(x => x.cancel());
+    face.animate?.([...moves.map((transform, i) => ({ transform, offset: i / moves.length, easing: 'ease-out' })), { transform: 'none' }], ms * .85);
+    // `scale` of a layer as large as the ring moves the tip towards the middle; the turning itself stays in `transform`.
+    if (push < 1) for (const id of ['capNeedle', 'capFace']) $(id)?.animate?.([{ scale: push, easing: 'ease-out' }, { scale: 1 }], 130);
+    const all = $('captureRing')?.querySelectorAll?.('.tap-fx');
+    if (!size || !all?.length) return;
+    const el = all[strikeTurn++ % all.length], a = deg * Math.PI / 180, spin = kind === 'sharp' ? `rotate(${Math.round(deg + (strikeTurn % 2 ? 0 : 90))}deg) ` : '', at = t => `translate(-50%,-50%) ${spin}${t}`;
+    Object.assign(el.style, { left: (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top: (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', width: `calc(var(--ring)*${size})`, backgroundPosition: tapCell(STRIKES.indexOf(kind), 1), zIndex: kind === 'sharp' ? 1 : 0 });
+    el.getAnimations?.().forEach(x => x.cancel());
+    el.animate?.(seen([{ opacity: 1, transform: at(throwUp[0]), easing: 'cubic-bezier(.1,.8,.3,1)' }, { opacity: 1, transform: at(throwUp[1]), offset: .4 }, { opacity: 0, transform: at(throwUp[2]) }]), kind === 'crit' ? 300 : 220);
   }
   function defaultFaceExpr() {
     const b = activeTarget?.battle;
@@ -2285,7 +2296,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const i = tipTurn++ % all.length, a = deg * Math.PI / 180, left = (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top = (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', el = all[i], calm = stillness();
     el.className = 'tip-pop ' + kind; el.textContent = word;
     Object.assign(el.style, { left, top });
-    const big = kind === 'crit' ? 1.45 : 1.25, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - var(--ring)*${y})) scale(${s})`;
+    const big = kind === 'crit' ? 1.45 : 1.25, up = ['crit', 'parry', 'crack'].includes(kind) ? .045 : 0, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - var(--ring)*${y + up})) scale(${s})`;   // up: room for the face, which grows
     el.getAnimations?.().forEach(x => x.cancel()); 
     if (word) el.animate?.([{ opacity: 1, transform: at(0, .4), easing: 'cubic-bezier(.2,.9,.4,1)' }, { opacity: 1, transform: at(.045, big), offset: .2 }, { opacity: 1, transform: at(.04, 1), offset: .36, easing: 'ease-in' }, { opacity: 0, transform: at(.2, .85) }], kind === 'crit' ? 620 : 500);
   }
@@ -2408,11 +2419,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
   }
   // After a press in a battle. was: the combo before it, deg: where the pointer was.
-  function pressFx({ note, hit, crit, parried, saved, sharp, right, was, deg, now }) {
+  function pressFx({ kind, hit, crit, parried, sharp, right, was, deg, now }) {
     const step = heatOf(now), leap = hit && step > heatOf(was);
     if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
-    const cracked = hit && !crit && note === 'crack';
-    tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : cracked ? _t('碎甲 ').trim() : sharp ? _t('精准') : '', cracked ? 'crack' : parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
+    tipPop(deg, { parry: _t('弹反'), held: _t('挡住了'), miss: _t('失误'), crit: _t('暴击'), crack: _t('碎甲 ').trim(), sharp: _t('精准') }[kind] || '', kind);
     if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
     else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
     if (leap) heatUp(step, now);
@@ -2886,12 +2896,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#241720" stroke="#c88d4e" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#ffcf70" stroke-opacity=".35" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>`;
-    const hands = `
+    const hands = `<i class="tap-fx" aria-hidden="true"></i><i class="tap-fx" aria-hidden="true"></i>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
-          <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
-            <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
-            <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
-            <path id="capSweat" d="M196 22 Q199 28 196 31 Q193 28 196 22 Z" fill="#63d9ff" stroke="#366b8a" stroke-width="1" opacity="0"/></svg>`;
+          <div class="cap-hand" id="capFace" aria-hidden="true"><i class="tap-face" id="capPoint"></i></div>`;
 
     // The foe's health: a thick raised band around the numbers. What a hit takes off turns yellow first, then drains.
     const foeRing = `
@@ -3032,8 +3039,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             toast(_t('捕获失稳，信号逃逸'));
             return;
           }
-          $('capPoint').setAttribute('fill', '#fff');
-          setFaceExpr(defaultFaceExpr());
           paintRing();
         }
         capRaf = requestAnimationFrame(loop);
@@ -3076,8 +3081,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
-    $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff8d7d');
-    setFaceExpr(hit ? 'glad' : 'awkward');
     if (hit) {
       const crit = !activeTarget.job && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
@@ -3085,8 +3088,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
-        $('capPoint').setAttribute('fill', '#ffe066');
-        setFaceExpr('fierce');
+        tapReact(angle, 'crit');
         const badge = document.createElement('div');
         badge.className = 'crit-flash';
         badge.textContent = _t('⚡ 暴击！进度 +2');
@@ -3094,9 +3096,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([55, 22, 85], true);
       } else {
+        tapReact(angle, Math.abs(diff - captureSpan() / 2) <= captureSpan() * .2 ? 'sharp' : 'plain');
         cue('hit'); impact(42);
       }
     } else {
+      tapReact(angle, 'miss');
       capMissed = true;
       capCombo = 0;
       capStab = Math.max(0, capStab - 34);
@@ -3145,8 +3149,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const isCrit = !!(r.crit || sharp);
     const heavy = isCrit || names.length > 0;
     capHoldUntil = performance.now() + (heavy ? 72 : 48);
-    $('capPoint').setAttribute('fill', !hit ? '#ff8d7d' : isCrit ? '#ffe066' : '#98ffae');
-    setFaceExpr(!hit ? 'awkward' : isCrit ? 'fierce' : 'glad');
+    const kind = r.parried ? 'parry' : !hit ? r.saved ? 'held' : 'miss' : r.crit ? 'crit' : r.note === 'crack' ? 'crack' : sharp ? 'sharp' : 'plain';
+    tapReact(deg, kind);
     if (hit) {
       capTravel = 0; capHits++;
       // Each boss has its own rhythm of turns and distances.
@@ -3198,7 +3202,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
-    if (activeTarget?.arena) pressFx({ note: r.note, hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, now: b.combo });
+    if (activeTarget?.arena) pressFx({ kind, hit, crit: hit && !!r.crit, sharp, parried: r.parried, right, was, deg, now: b.combo });
   }
 
   window.addEventListener('keydown', e => {
