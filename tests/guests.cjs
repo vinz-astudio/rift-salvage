@@ -219,9 +219,9 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   door(4); for (let i = 0; i < 9; i++) tick(); assert.equal(kinds(), 'door,door'); assert(Math.abs(c.game.guestsPerHour() / calm - 1 - D.DOOR.lure(3) * 1.5) < 1e-9);
   door(0); for (let i = 0; i < 9; i++) tick(); assert.equal(kinds(), ''); assert.equal(c.game.guestsPerHour(), calm);
   door(1); state.menu[1].active = false; for (let i = 0; i < 9; i++) tick(); assert.equal(kinds(), '', 'closed'); assert.equal(c.game.guestsPerHour(), calm);
-  assert.deepEqual([1, 5].map(D.DOOR.lure), [.06, .14]);
-  assert.deepEqual([1, 2, 3, 4, 5].map(D.DOOR.calm), [.5, .65, .8, .95, 1.1], 'better waiters calm the queue faster');
-  assert(Math.abs(D.DOOR.work([1, 5]).calm - 1.35) < 1e-9, 'the best one counts in full, the second for half');
+  assert.deepEqual([2, 10].map(D.DOOR.lure), [.06, .14]);
+  assert.deepEqual([2, 4, 6, 8, 10].map(D.DOOR.calm), [.5, .65, .8, .95, 1.1], 'better waiters calm the queue faster');
+  assert(Math.abs(D.DOOR.work([2, 10]).calm - 1.35) < 1e-9, 'the best one counts in full, the second for half');
 }
 { // Last, because the live view then counts as open for a moment: a guest who finds the diner full while still outside is not waiting inside yet.
   const drain = prepare => { setup({ tables: 1 }); state.seats[0] = cooking(); prepare(); tick(); return Math.round((100 - state.seats[0].patienceLeft) * 100) / 100; };

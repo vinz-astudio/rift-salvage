@@ -483,6 +483,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!Array.isArray(save.staff)) save.staff = [];
     matchStaffNames(save);
+    splitWaiterLevels(save);
     raiseWages(save);
     // The market's own auto-buy switch became a tick on every dish of the menu, on by default.
     if (save.market?.autoBuy) {
@@ -863,8 +864,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let raw = text;
     try {
       raw ??= localStorage.getItem(SAVE_KEY);
-      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot(), priceV: 3, staffNamesV: 1, wageV: 1 });
-      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV and wageV are not in the defaults: an old save still says what it had
+      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot(), priceV: 3, staffNamesV: 1, wageV: 1, waiterV: 1 });
+      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV, wageV and waiterV are not in the defaults: an old save still says what it had
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
@@ -2323,8 +2324,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function pulseRing(strong) {
     const ring = $('captureRing');
     if (stillness() || busy() || !ring?.querySelectorAll) return;
-    ring.querySelectorAll('.bulbs').forEach(x => x.animate?.([{ opacity: 1 }, { opacity: .5 }], 200));
-    ring.querySelectorAll('.glow').forEach(x => x.animate?.([{ opacity: strong ? 1 : .8 }, {}], strong ? 300 : 200));
+    ring.querySelectorAll('.bulbs').forEach(x => x.animate?.([{ opacity: .85 }, { opacity: .5 }], 240));
+    ring.querySelectorAll('.glow').forEach(x => x.animate?.([{ opacity: strong ? .7 : .5 }, {}], strong ? 300 : 200));
   }
   // Iron on the foe. crack: one plate gives way; bare: the last one splits in two; mend: the halves close again.
   function plateFx(note) {
@@ -4555,7 +4556,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     view.onclick = closeDishPic;
     $('app').appendChild(view);
     const cv = view.querySelector?.('canvas'), room = Math.min(view.clientWidth || 340, view.clientHeight || 340), size = Math.max(200, Math.min(640, room - 64));
-    if (cv) { cv.setAttribute('aria-label', dish.name); cv.dataset.size = String(size); cv.style.width = cv.style.height = size + 'px'; }
+    if (cv) { cv.ariaLabel = dish.name; cv.dataset.size = String(size); cv.style.width = cv.style.height = size + 'px'; }
     window.Plating?.fill(view, () => ({ ...dish, methods }));
     view.querySelector?.('.dish-pic-x')?.focus();
   }
@@ -4958,6 +4959,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let staffAt = { cook: new Set(), clean: new Set(), door: new Set() };
   const staffFrame = at => { staffAt = at; if (at.pos) staffPos = at.pos; if (at.guests) guestPos = at.guests; };
   let chefStation = null, chefReady = false, bossAtCounterReady = false, cleanerAtTable = -1, lastKitchenFrame = -Infinity;
+  const mealStars = x => x.isDark ? Math.max(x.edibleStars || 0, x.darkStars || 0) : x.edibleStars || 0;
   function serveDish(seat) {
     if (seat?.phase !== 'delivering' || !seat.carrier) return;
     const byBoss = seat.carrier === BOSS;
@@ -4968,7 +4970,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Now and then a guest is pickier.
     const expected = Math.max(1, baseExp + (!firstDay() && Math.random() < 0.35 ? 1 : 0));
     if ((seat.cookSkill ?? getActiveChefSkill()) >= expected) seat.tasteResult = 'love';
-    else { seat.tasteResult = 'broken'; seat.unhappy = true; slip(seat, 'taste'); }
+    else {
+      // The chef is not good enough for this guest. Sick only when the meal falls short of the reputation and will cost some; a dish of enough stars makes up for it.
+      seat.unhappy = true; slip(seat, 'taste');
+      seat.tasteResult = D.FAME.served(mealStars(seat), seat.slips.length, false) < D.FAME.expect(state.rep) - D.FAME.even ? 'broken' : 'meh';
+    }
     if (byBoss) { chefReady = false; state.returnTrip = 1; }
   }
   function kitchenFrame(atStove, stove, bossAtCounter = false, cleanIdx = -1) {
@@ -5362,7 +5368,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } else if (s.phase === 'thinking') {
         if (s.greeter && !s.greeted && (!live || s.welcomed) && s.elapsed >= 1 && s.elapsed <= (s.thinkDuration || 0)) {
           s.greeted = true;
-          s.greetBonusSec = 3 + skillOf(s.greeter) * 2;
+          s.greetBonusSec = 3 + skillOf(s.greeter) * (s.greeter === BOSS ? 2 : 1);
           s.greeter = null;
           pushSeatPopup(i, _t('👋 热情招待'), '#7ef0e6');
         }
@@ -5400,7 +5406,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const who = state.cleaners[idx];
       if (who === undefined) continue;
       const work = state.cleanWork[idx] ||= { done: 0, wait: 0 };
-      const need = who === BOSS ? 3 : Math.max(2, 3 - Math.floor(skillOf(who) / 3));
+      const need = who === BOSS ? 3 : Math.max(2, 3 - Math.floor(skillOf(who) / 6));
       work.wait++;
       if (!live || (who === BOSS ? cleanerAtTable === idx : staffAt.clean.has(idx)) || work.wait >= 14) work.done++;
       if (work.done >= need) {
@@ -5464,7 +5470,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           // A paid bill cheers the staff a little, a content guest more.
           for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
           // Measured against what the reputation promised: better raises it, worse lowers it, about the same changes nothing.
-          const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = front.isDark ? Math.max(front.edibleStars, front.darkStars) : front.edibleStars;
+          const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = mealStars(front);
           const served = D.FAME.served(stars, slips, front.perfect && !slips);
           if (served < D.FAME.expect(state.rep) - D.FAME.even) {
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
@@ -5474,7 +5480,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             if (front.perfect && !slips) noteGuide('perfect');
             if (gain > 0) {
               if (!away && receipts.length) receipts.at(-1).payText += ` ⭐+${gain}`;
-              pushEvent(front.perfect && !slips ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得比预想的好（名声 +${gain}）`);
+              pushEvent(front.perfect && !slips ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : front.slips?.includes('taste') ? _t`😐 ${front.custName} 觉得厨艺差一点，但菜的星级够高（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得比预想的好（名声 +${gain}）`);
             }
           }
         }
@@ -5815,13 +5821,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     used.add(name);
     return name;
   }
+  // Waiters had 5 levels up to v13.76. Whoever is hired or on the market keeps what they can do and earn: level n is now level 2n.
+  function splitWaiterLevels(save) {
+    if (save.waiterV) return;
+    save.waiterV = 1;
+    for (const e of [...save.staff, ...save.staffMarket.list]) if (e?.role === 'waiter' && e.skill > 0) e.skill = Math.min(D.CREW_TOP, e.skill * 2);
+  }
   // Before v13.60 pay hardly rose with skill. Whoever is hired or on the market gets the new pay once; what their trait asked for stays.
   function raiseWages(save) {
     if (save.wageV) return;
     save.wageV = 1;
     for (const e of [...save.staff, ...save.staffMarket.list]) {
       if (!D.WAGE[e?.role] || !(e.wage > 0 && e.skill > 0)) continue;
-      const st = e.staminaMax || 70, old = e.role === 'chef' ? 18 + e.skill * 14 + st * .25 : 15 + e.skill * 11 + (e.greetBonus || 0) * 20 + st * .2;
+      const st = e.staminaMax || 70, old = e.role === 'chef' ? 18 + e.skill * 14 + st * .25 : 15 + e.skill * 5.5 + (e.greetBonus || 0) * 20 + st * .2;
       e.wage = D.staffWage(e.role, e.skill, String(e.id).startsWith('mkt_') ? Math.max(.7, Math.min(1.5, e.wage / old || 1)) : 1);
       if ('hireFee' in e) e.hireFee = Math.round(e.wage * D.WAGE.fee);
     }
@@ -5845,7 +5857,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const free = looks.filter(l => D.STAFF_NAMES[l].some(n => !usedNames.has(n))), from = free.length ? free : looks;
     const spriteId = from[Math.floor(Math.random() * from.length)], name = staffName(spriteId, usedNames, idx);
     const trait = traits[Math.floor(Math.random() * traits.length)];
-    // Reputation lifts the whole pool: chefs reach the Lv.10 cap of the chef upgrade, waiters Lv.5.
+    // Reputation lifts the whole pool: both jobs reach Lv.10 in a famous diner.
     const repBonus = Math.min(6, Math.floor((rep || 0) / 200));
     const staminaMax = Math.max(45, Math.min(95, 55 + Math.floor(Math.random() * 25) + (trait.staminaDelta || 0)));
     if (role === 'chef') {
@@ -5854,8 +5866,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const hireFee = Math.round(wage * D.WAGE.fee);
       return { id: `mkt_chef_${Date.now()}_${idx}`, role, name, ico: '👨‍🍳', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 体力上限 ${staminaMax}`, skill, staminaMax, wage, hireFee, hired: false };
     }
-    const skill = Math.max(1, Math.min(5, 1 + Math.floor(repBonus / 2) + Math.floor(Math.random() * 3)));
-    const greetBonus = Math.max(0.2, Math.min(0.9, Number((0.3 + skill * 0.1 + (trait.greetDelta || 0)).toFixed(2))));
+    const skill = Math.min(D.CREW_TOP, 1 + repBonus + Math.floor(Math.random() * 6));
+    const greetBonus = Math.max(0.2, Math.min(0.9, Number((0.3 + skill * 0.05 + (trait.greetDelta || 0)).toFixed(2))));
     const wage = D.staffWage(role, skill, trait.wageMul);
     const hireFee = Math.round(wage * D.WAGE.fee);
     return { id: `mkt_waiter_${Date.now()}_${idx}`, role, name, ico: '🏃', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 招待 +${Math.round(greetBonus * 100)}% · 体力 ${staminaMax}`, skill, greetBonus, staminaMax, wage, hireFee, hired: false };
@@ -5874,15 +5886,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // The boss looks at the crew as a manager: who is shown (job, shift) and in what order. The choice is kept in the save.
-  // Skill is compared against the job's top level, so a Lv.5 waiter ranks with a Lv.10 chef.
   // Value: the market pay for that skill against what this worker is paid; above 1 is cheaper than the market.
   const CREW_ROLES = [['', _t('全部职业')], ['chef', _t('厨师')], ['waiter', _t('服务员')]];
   const CREW_SHIFTS = [['', _t('全部班次')], ['morning', _t('☀️ 早班')], ['evening', _t('🌙 晚班')], ['both', _t('两班')], ['none', _t('未排班')]];
   const crewInShift = (e, k) => !k || (k === 'morning' ? !!e.shiftMorning : k === 'evening' ? !!e.shiftEvening : k === 'both' ? !!(e.shiftMorning && e.shiftEvening) : !e.shiftMorning && !e.shiftEvening);
-  const crewTop = e => e.role === 'chef' ? D.UPGRADES.chef.max : 5;
   const CREW_SORTS = {
     hire: { name: _t('聘用顺序'), up: _t('先聘 → 后聘'), down: _t('后聘 → 先聘'), dir: 1, of: (e, i) => i },
-    skill: { name: _t('能力'), of: e => (e.skill || 0) / crewTop(e) },
+    skill: { name: _t('能力'), of: e => e.skill || 0 },
     wage: { name: _t('薪水'), of: e => e.wage || 0 },
     value: { name: _t('性价比'), of: e => e.wage > 0 && D.WAGE[e.role] ? D.staffWage(e.role, e.skill || 1) / e.wage : 0 },
     loyalty: { name: _t('忠诚'), of: e => e.loyalty || 0 },
@@ -6873,7 +6883,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><span class="vault-name">${e.known ? e.name : _t('未发现')}</span>${e.known && e.note ? `<span class="vault-n">${e.note}</span>` : ''}${e.known && e.tag ? `<span class="vault-tag">${e.tag}</span>` : ''}${e.known && e.fresh ? `<i class="new-tag">${_t('新')}</i>` : ''}</button>`;
     const secs = [...new Set(all.map(e => e.sec))].map(sec => [sec, list.filter(e => e.sec === sec)]).filter(([, l]) => l.length);
     body.innerHTML = secs.map(([sec, l]) => `<div class="vault-sec">${sec ? `<div class="sub-head">${sec} <small>${l.length}</small></div>` : ''}<div class="vault-grid">${l.map(card).join('')}</div></div>`).join('');
-    body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; noteGuide('codex_open'); drawCodex(); }; });
+    body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; noteGuide('codex_open'); drawCodex(); body.querySelector('.vault-detail-head')?.scrollIntoView?.({ block: 'nearest' }); }; });
     wirePlates(body);   // own dishes show the picture put together from their recipe
     const e = list.find(x => x.id === v.open);
     if (!e) return;
@@ -6883,7 +6893,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const lines = (e.known ? e.about() : []).filter(Boolean).map(x => `<p>${x}</p>`), head = ['trader', 'beast', 'ruin'].includes(v.tab) ? _t('在哪里遇到') : _t('获得方式');
     const cut = v.key === 'btnCodexMat' ? 1 : lines.length;   // a material has a long list of uses: how to get it comes first
     const facts = [tier && D.rarity(tier.id), e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : hadOnce(v.tab, e) ? _t('曾经拥有') : _t('未获得'))].filter(Boolean).join(' · ');
-    box.innerHTML = `<div class="vault-detail-head">${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
+    box.innerHTML = `<div class="vault-detail-head">${e.known ? `<span class="vault-ico big">${e.ico.replace('data-size="52"', 'data-size="150"')}</span>` : '<span class="vault-ico">❓</span>'}<div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
       ${lines.slice(0, cut).join('')}<div class="ways"><b>${head}</b>${e.ways().map(([ico, name, text]) => `<p><span>${ico} ${name}</span><span>${text}</span></p>`).join('')}</div>${lines.slice(cut).join('')}`;
     // Right under the row of the card that was tapped, so it is in view.
     const at = body.querySelector(`[data-entry="${e.id}"]`), grid = at?.closest('.vault-grid');

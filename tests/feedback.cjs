@@ -140,9 +140,9 @@ function rapid({ android = false, trusted = true, vibration = true } = {}) {
   for (let i = 0; i < 10; i++) { press(pads[i % 2], false); x.go(250); } assert.equal(x.ticks(), 10, 'overlapping thumbs: one tap for every press');
   press(pads[0], false); x.go(250); press(pads[1], false); x.go(250); assert.equal(x.ticks(), 12);
   pads[0].onpointerdown({ isPrimary:true, button:0 }); pads[0].isConnected = false; x.go(130); assert.equal(x.ticks(), 13, 'the key left with the last hit: still felt, once'); x.go(400); assert.equal(x.ticks(), 13);
-  // Twelve taps a second: the iPhone would play none, so every third asks for one, whichever key it is on. Every tap still counts.
+  // Twelve taps a second: every one of them asks for a tap, and every one counts.
   const asked = []; let hits = 0; const fast = [0, 1].map(() => { x.a.tapPad(x.element(), () => hits++, true, true); const p = x.made.filter(e => e.onpointerup).at(-1); p.toggleAttribute = (k, on) => asked.push(on); return p; });
-  for (let i = 0; i < 12; i++) { press(fast[i % 2], true); x.go(80); } assert.equal(asked.filter(Boolean).length, 4); assert.equal(asked.length, 12); assert.equal(x.ticks(), 13); }
+  for (let i = 0; i < 12; i++) { press(fast[i % 2], true); x.go(80); } assert.equal(asked.filter(Boolean).length, 12); assert.equal(hits, 12); assert.equal(asked.length, 12); assert.equal(x.ticks(), 13); }
 // Within a second of a lifted finger a press is felt on the way down, once; later, or from iOS 26.5, on the lift as before.
 for (const trusted of [true, false]) {
   const x = rapid({ trusted }); let hits = 0, sw = null; x.a.tapPad(x.element(), () => hits++, true, true); const pad = x.made.filter(e => e.onpointerup).at(-1); pad.toggleAttribute = (k, v) => { sw = v; };

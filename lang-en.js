@@ -3983,6 +3983,7 @@ window.RIFT_EN = {
   "🌟 {0}「{1}」让这家店更有名了（名声 +{2}）": "🌟 {0} “{1}” made the diner better known (Rep +{2})",
   "🌟 学会收藏菜谱「{0}」（名声 +{1}）": "🌟 Learned the collection recipe “{0}” (Rep +{1})",
   "😞 {0} 觉得不如这家店的名声": "😞 {0} expected more from a diner this famous",
+  "😐 {0} 觉得厨艺差一点，但菜的星级够高（名声 +{1}）": "😐 {0} found the cooking a bit weak, but the dish has enough stars (Rep +{1})",
   "🙂 {0} 吃得比预想的好（名声 +{1}）": "🙂 {0} found it better than expected (Rep +{1})",
   "全部职业": "All jobs",
   "全部班次": "All",
