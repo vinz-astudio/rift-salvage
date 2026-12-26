@@ -7261,7 +7261,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SWAP_IDS = Object.keys(D.ITEMS).filter(id => !D.growPlan(id));
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
   // farmOpen: the open sheet. A plot number, 'm' + machine number, 'lv', 'halls', 'helpers', 'orders', or -1.
-  let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, orderTab = 'rest', orderSort = 'need', farmHeld = false;
+  let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, farmDish = '', farmSort = '', farmShow = '', orderTab = 'rest', orderSort = 'need', farmHeld = false;
   function farmPlots() {
     if (!Array.isArray(state.farm)) state.farm = [{ id: 'blue_corn', end: 1 }, { id: 'neon_eel', end: 0 }];
     return state.farm;
@@ -7327,7 +7327,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // A crop that needs a sample needs one for every batch, so planting many at once saves taps, not samples.
     const parents = F.parents * (seeds || 1);
     const needs = { block: '', seed: sample ? seeds : 0, parents: {}, feed: {} };
-    if (plan.lv > (state.farmLv || 1)) return { ...needs, block: _t`工厂 Lv.${plan.lv} 解锁` };
+    if (plan.lv > (state.farmLv || 1)) return { ...needs, lack: 'level', block: _t`工厂 Lv.${plan.lv} 解锁` };
     // Robots only grow on from what is there. Turning other food into a first sample is the player's choice.
     if (robot && seeds && !sample) return { ...needs, block: _t('缺样本') };
     if (!sample && tier > F.startTier) return { ...needs, block: times > 1 ? _t`样本不够，需要 ${seeds} 份` : _t('缺 1 份样本，先在加工坊做，或去探索') };
@@ -7335,7 +7335,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       needs.parents = takePieces(parentPiles(id), parents);
       if (!needs.parents) {
         const from = D.TIERS[Math.max(0, tier - 1)].name, kind = FARM_TABS.find(([t]) => t === D.ITEMS[id].cat)[1];
-        return { ...needs, block: plan.seed ? _t`缺种源：${seeds} 份样本，或 ${parents} 份${from}${kind}` : _t`缺种源：${parents} 份${from}${kind}` };
+        return { ...needs, lack: 'parents', block: plan.seed ? _t`缺种源：${seeds} 份样本，或 ${parents} 份${from}${kind}` : _t`缺种源：${parents} 份${from}${kind}` };
       }
     }
     needs.feed = takePieces(spareFood(id, robot), plan.feed * times, needs.parents);
@@ -7713,18 +7713,38 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (use.rank) return _t`厨房「${use.dish.name}」原料（仓库 ${stock}）`;
     return _t`仓库 ${stock}`;
   }
-  function farmChoices(tab, making) {
-    const ids = (making ? MAKE_IDS : GROW_IDS).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id));
-    const row = id => ({ id, ...(making ? { block: makeBlock(id) } : growNeeds(id)), rank: kitchenUse(id).rank, fresh: !known(id) });
+  const FARM_SORTS = [['', _t('推荐顺序')], ['tier-down', _t('高级在前')], ['tier-up', _t('低级在前')], ['time', _t('时间最短')], ['stock', _t('仓库最少')]];
+  const FARM_GROUPS = { feed: _t('缺养料'), parents: _t('缺样本或种源'), parts: _t('缺材料，先去地里种'), level: _t('工厂等级不够'), 4: _t('餐厅订单要的'), 3: _t('厨房缺料'), 2: _t('在售菜品要用'), 1: _t('其他菜谱要用'), 0: _t('菜谱没用到'), short: _t('这道菜还缺'), enough: _t('这道菜够用') };
+  // What a blocked one lacks, the nearest to solve first, and where to get it.
+  const LACKS = ['', 'feed', 'parts', 'parents', 'level'], LACK_TIPS = { feed: _t('多种些 I、II 级食材'), parents: _t('II 级可以先种，样本靠探索'), level: _t('用零件升级工厂') };
+  const dishShort = (d, id) => (state.vault[id] || 0) < d.materials[id];
+  const pickedDish = () => (state.dishes || []).find(d => d.materials && String(d.id) === farmDish);
+  // Dishes on sale first; each says how many of its materials are missing for one serving.
+  function farmDishes() {
+    const on = d => !!state.menu?.[d.id]?.active;
+    return [['', _t('全部菜谱')], ...(state.dishes || []).filter(d => Object.keys(d.materials || {}).length).sort((a, b) => on(b) - on(a)).map(d => {
+      const n = Object.keys(d.materials).filter(id => dishShort(d, id)).length;
+      return [String(d.id), d.name.replace(_t('【UR】'), '') + (n ? ' · ' + _t`缺 ${n} 样` : '')];
+    })];
+  }
+  function farmChoices(tab, making, show = farmShow) {
+    const dish = pickedDish(), tier = id => D.ITEMS[id].tier, stock = id => state.vault[id] || 0, time = id => growMs(making ? D.makePlan(id) : D.growPlan(id));
+    const ids = (making ? MAKE_IDS : GROW_IDS).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id)).filter(id => !dish || dish.materials[id] > 0);
+    const row = id => {
+      const rank = kitchenUse(id).rank, x = { id, ...(making ? { block: makeBlock(id), lack: D.makePlan(id).lv > (state.farmLv || 1) ? 'level' : 'parts' } : growNeeds(id)), rank, fresh: !known(id), short: dish ? dishShort(dish, id) : rank > 2 };
+      return { ...x, group: farmSort ? '' : x.block ? x.lack || 'parents' : !dish ? rank : x.short ? 'short' : 'enough' };
+    };
     // Below the ones that can start now: the nearest goals first.
-    return ids.map(row).sort((a, b) => !!a.block - !!b.block || b.rank - a.rank ||
-      (a.block ? 1 : -1) * (D.ITEMS[a.id].tier - D.ITEMS[b.id].tier) || a.fresh - b.fresh);
+    const far = x => x.block ? LACKS.indexOf(x.group) : 0, usual = (a, b) => !!a.block - !!b.block || far(a) - far(b) || (dish ? b.short - a.short || tier(a.id) - tier(b.id) : b.rank - a.rank) ||
+      (a.block ? 1 : -1) * (tier(a.id) - tier(b.id)) || a.fresh - b.fresh;
+    const first = { 'tier-down': (a, b) => tier(b.id) - tier(a.id), 'tier-up': (a, b) => tier(a.id) - tier(b.id), time: (a, b) => time(a.id) - time(b.id), stock: (a, b) => stock(a.id) - stock(b.id) }[farmSort];
+    return ids.map(row).filter(x => !show || (show === 'ready' ? !x.block : show === 'short' ? x.short : x.fresh)).sort((a, b) => first?.(a, b) || usual(a, b));
   }
 
   function openPicker(at, making, id = '') {
     farmOpen = at; farmPick = id; farmTimes = farmSlots = 1;
-    if (id) farmBotOnly = false;
-    farmTab = id ? D.ITEMS[id].cat : farmChoices('need', making).length ? 'need' : 'plant';
+    if (id) { farmBotOnly = false; farmDish = farmShow = ''; }
+    farmTab = id ? D.ITEMS[id].cat : pickedDish() || farmChoices('need', making, '').length ? 'need' : 'plant';
     drawFarm();
     if ($('farmList')) $('farmList').scrollTop = 0;
   }
@@ -7925,6 +7945,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       on('robotKey', () => setRobot(slot, !p.auto));
       return;
     }
+    const dish = pickedDish();
+    if (!dish) farmDish = '';
+    const dishNote = id => `<small class="farm-kitchen ${dishShort(dish, id) ? 'wanted' : ''}">${_t`这道菜要 ${dish.materials[id]} · 仓库 ${stock[id] || 0}`}</small>`;
     const cost = p ? 0 : farmCost(slot), list = farmChoices(farmTab, making), poor = (stock.scrap_wire || 0) < cost;
     // Tapping a row only picks it. The key under the list starts the batch, or says why it cannot (an order may pick a blocked one).
     if (!list.some(x => x.id === farmPick)) farmPick = '';
@@ -7938,19 +7961,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const short = farmPick && (making ? makeBlock(farmPick) : total.block);
     const choice = row => {
       // The picked row says what all its batches take together, in every plot or machine.
-      const { id, fresh, rank } = row, { block, seed, parents, feed } = id === farmPick && total?.fits ? total : row, times = making && id === farmPick ? slots : 1;
+      const { id, fresh, rank, lack } = row, { block, seed, parents, feed } = id === farmPick && total?.fits ? total : row, times = making && id === farmPick ? slots : 1;
       const it = D.ITEMS[id], plan = making ? D.makePlan(id) : D.growPlan(id);
       const uses = making ? Object.entries(plan.needs).map(([k, n]) => `<span class="${(stock[k] || 0) < n * times ? 'lack' : ''}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name} ${stock[k] || 0}/${n * times}</span>`).join(' · ') + (plan.lv > (state.farmLv || 1) ? ' · ' + block : '') :
-        block || [seed ? _t`样本 ×${seed}` : '', Object.keys(parents).length ? _t('引种：') + itemList(parents) : '', plan.feed ? _t('养料：') + itemList(feed) : _t('不用养料')].filter(Boolean).join(' · ');
+        block && block + (LACK_TIPS[lack] ? ' · ' + LACK_TIPS[lack] : '') || [seed ? _t`样本 ×${seed}` : '', Object.keys(parents).length ? _t('引种：') + itemList(parents) : '', plan.feed ? _t('养料：') + itemList(feed) : _t('不用养料')].filter(Boolean).join(' · ');
       return `<button class="batch-choice ${id === farmPick ? 'picked' : ''}" id="grow-${id}" aria-pressed="${id === farmPick}" ${poor || block ? 'disabled' : ''}>${farmPic(id)}
         <span class="crop-name">${D.rarity(it.tier)} ${it.name} ×${plan.count}${fresh ? NEW : ''}</span><span class="crop-side"><b>${mins(growMs(plan))}</b>${making ? '' : botTag(id)}</span>
-        <small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small><small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
+        ${dish ? dishNote(id) : `<small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small>`}<small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
     };
     const all = making ? MAKE_IDS : GROW_IDS, limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
+    const heading = t => `<b class="order-dish">${t}</b>`;
+    const rows = list.map((x, k) => (farmSort || x.group === list[k - 1]?.group ? '' : heading((x.block ? making ? _t('还不能做') : _t('还不能种') : making ? _t('现在能做') : _t('现在能种')) + ' · ' + FARM_GROUPS[x.group])) + choice(x)).join('');
+    // What the picked dish needs besides: say where it comes from.
+    const others = dish && farmTab === 'need' && !farmShow && (making || !farmBotOnly) ? Object.keys(dish.materials).filter(id => !all.includes(id)) : [];
+    const rest = others.length ? heading(_t('这里没有的食材')) + others.map(id => `<div class="farm-card farm-other">${farmPic(id)}<b>${D.rarity(D.ITEMS[id].tier)} ${D.ITEMS[id].name}</b>${dishNote(id)}<small>${D.growPlan(id) ? _t('去地里种') : _t('靠探索、市场或交换')}</small></div>`).join('') : '';
+    const finds = `<div class="filter-bar farm-find">${PICK.key({ list: farmDishes(), value: farmDish, name: _t('按菜谱找食材'), attr: 'id="farmDishKey"' })}${PICK.key({ list: FARM_SORTS, value: farmSort, name: _t('排序'), attr: 'id="farmSortKey"' })}${
+      PICK.key({ list: [['', _t('全部')], ['ready', making ? _t('现在能做') : _t('现在能种')], ['short', _t('正缺的')], ['new', _t('新食材')]], value: farmShow, name: _t('显示范围'), attr: 'id="farmShowKey"' })}</div>`;
     const botKey = making ? '' : `<button class="bot-only ${farmBotOnly ? 'on' : ''}" id="farmBotOnly" aria-pressed="${farmBotOnly}">${BOT}${_t('帮手能种')}</button>`;
     show(farmHead(making ? _t('选择加工项目') : cost ? _t('修复并开工') + ` <span class="${poor ? 'short' : ''}">${itemIco(D.ITEMS.scrap_wire)}×${cost}</span>` : _t('选择生产项目'),
-      poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? D.rarityText(_t('做出 1 份 IV 级以上的食材，就能拿去地里种。')) : _t('收获后直接进仓库，供厨师做菜。'), botKey) + farmTabs(FARM_TABS, farmTab, 'farmTab-') +
-      '<div class="farm-list" id="farmList">' + (list.map(choice).join('') || '<p class="farm-found">' + (farmBotOnly && !making ? _t('这一类没有帮手能种的食材。') : _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。')) + '</p>') +
+      poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? D.rarityText(_t('做出 1 份 IV 级以上的食材，就能拿去地里种。')) : _t('收获后直接进仓库，供厨师做菜。'), botKey) + farmTabs(FARM_TABS, farmTab, 'farmTab-') + finds +
+      '<div class="farm-list" id="farmList">' + (rows + rest || '<p class="farm-found">' + (dish || farmShow ? _t('没有符合条件的食材。换个分类，或把筛选改回「全部」。') : farmBotOnly && !making ? _t('这一类没有帮手能种的食材。') : _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。')) + '</p>') +
       '<p class="farm-found">' + _t`图鉴已收录 ${all.filter(id => state.discoveredItems.includes(id)).length}/${all.length} 种` + '</p></div><div class="farm-dock">' +
       (empty > 1 ? `<p class="slot-note">${making ? _t`一起开几台机器（共 ${empty} 台）` : _t`一起种几个空槽（共 ${empty} 个）`}${limit && ` <b>${limit}</b>`}</p><div class="slot-row"><div class="farm-tabs slot-strip" id="slotStrip">` +
         Array.from({ length: empty }, (_, k) => k + 1).map(n => `<button id="slots-${n}" class="${n === slots ? 'on' : ''}" aria-pressed="${n === slots}" aria-label="${making ? _t`${n} 台` : _t`${n} 槽`}" ${n > Math.max(1, most) ? 'disabled' : ''}>${n}</button>`).join('') + '</div>' +
@@ -7958,6 +7988,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       (sizes.length > 1 ? farmTabs(sizes.map(n => [n, slots > 1 ? _t`每槽 ${n} 批` : _t`连种 ${n} 批`]), farmTimes, 'size-', 'farm-sizes') : bulkFrom ? '<p class="farm-found">' + _t`工厂 Lv.${bulkFrom} 起，${D.rarity(D.ITEMS[farmPick].tier)}可以一次连种多批` + '</p>' : '') +
       goKey('farmGo', !picked ? _t('先选一个项目') : short || (making ? _t('加工') + (slots > 1 ? ' ' + _t`${slots} 台` : '') : BEDS[picked.bed].action + (slots > 1 ? ' ' + _t`${slots} 槽` : '')) + ' · ' + D.ITEMS[farmPick].name + ' ×' + picked.count * farmTimes * slots + ' · ' + mins(growMs(picked) * farmTimes), picked && !short) + '</div>', 'pick');
     for (const [t] of FARM_TABS) $('farmTab-' + t).onclick = () => { farmTab = t; farmPick = ''; drawFarm(); $('farmList').scrollTop = 0; };
+    const refind = f => e => { f(e.target.value); drawFarm(); $('farmList').scrollTop = 0; };
+    $('farmDishKey').onchange = refind(v => { farmDish = v; if (v) farmTab = 'need'; });
+    $('farmSortKey').onchange = refind(v => { farmSort = v; });
+    $('farmShowKey').onchange = refind(v => { farmShow = v; });
     on('farmBotOnly', () => { farmBotOnly = !farmBotOnly; drawFarm(); $('farmList').scrollTop = 0; });
     for (const { id } of list) $('grow-' + id).onclick = () => { if (farmOpen === i) { farmPick = id; drawFarm(); } };
     if (empty > 1) for (let n = 1; n <= empty; n++) $('slots-' + n).onclick = () => { farmSlots = n; drawFarm(); };

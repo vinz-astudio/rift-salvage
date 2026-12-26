@@ -21,9 +21,11 @@ const probe = boot(), { D } = probe, ALL = Object.keys(D.ITEMS), F = D.FARM;
 
 const FOOD = ALL.filter(id => D.growPlan(id)), REST = ALL.filter(id => !D.growPlan(id)), it = id => D.ITEMS[id], has = (s, o) => Object.entries(o).every(([id, n]) => (s.vault[id] || 0) >= n);
 
-// All food is grown; parts and spoiled seasonings come from swap orders. Better food takes longer and needs a better factory.
+// All food is grown; dirty seasonings too, parts come from swap orders. Better food takes longer and needs a better factory.
 for (const id of FOOD) { const p = D.growPlan(id); assert(p.count > p.seed, id + ' pays back its sample'); assert(p.lv <= F.levels.length, id); }
-for (const id of REST) assert(it(id).cat === 'junk' || it(id).cat === 'season' && it(id).pollution > 30, id);
+assert.deepEqual(REST, ALL.filter(id => it(id).cat === 'junk'));
+// Swap orders have parts to give at every factory level.
+for (let lv = 1; lv <= F.levels.length; lv++) assert(REST.filter(id => Math.max(1, it(id).tier) <= lv).length > 20, 'swaps at Lv.' + lv);
 for (let t = 1; t < F.byTier.length; t++) { const a = F.byTier[t - 1], b = F.byTier[t]; assert(b.minutes > a.minutes && b.count <= a.count && b.feed >= a.feed && b.lv >= a.lv, 'tier ' + t); }
 assert.equal(D.growPlan('rotten_beef__up'), null, 'evolved finds come from scanning only');
 // The workshop makes everything above blue from food one tier below, so its first sample never needs a rift.
@@ -216,6 +218,32 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   get('farmBotOnly').onclick(); assert(row('monster_loin') && !row('pure_wagyu') && !row('canned_spam')); get('farmBotOnly').onclick(); assert(row('pure_wagyu')); get('closeFarm').onclick();
   // Robots on screen are drawn once: putting them there again would make them jump.
   get('farmBots').innerHTML = 'walking'; g.openPlot(0); get('closeFarm').onclick(); g.collect(); assert.equal(get('farmBots').innerHTML, 'walking'); s.farmHelpers = 3; g.openPlot(0); assert.notEqual(get('farmBots').innerHTML, 'walking'); }
+
+// The list can be sorted and filtered, says how it is ordered, and can show only what one dish needs.
+{ const g = boot(), s = g.state, { get } = g; g.mode('farm'); s.farmLv = 5; s.farmHalls = 1; s.farmOrder = null; s.swaps.list = []; s.discoveredItems = [...FOOD];
+  const html = () => get('farmActions').innerHTML, ids = () => [...html().matchAll(/id="grow-([^"]+)"/g)].map(m => m[1]), heads = () => [...html().matchAll(/class="order-dish">([^<]+)/g)].map(m => m[1]);
+  const set = (key, v) => { const el = get(key); el.value = v; el.onchange({ target: el }); }, tier = id => it(id).tier, sorted = (list, f) => list.every((x, i) => !i || f(list[i - 1]) <= f(x)), ready = id => !new RegExp(`id="grow-${id}"[^>]*disabled`).test(html());
+  const mats = { pure_wagyu: 2, blue_corn: 1, neon_eel: 1, scrap_wire: 1 }, grown = ['blue_corn', 'neon_eel', 'pure_wagyu'];
+  s.vault = { mutant_rat: 90, blue_corn: 9, pure_wagyu: 1 }; s.farm = Array.from({ length: 4 }, () => ({ id: 'blue_corn', end: 0 }));
+  s.dishes = [{ id: 1, name: 'Stew', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: mats }, { id: 2, name: 'Rat', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { mutant_rat: 1 } }]; s.menu = { 2: { active: true, price: 9 } };
+  g.openPlot(0); assert.deepEqual(heads(), ['现在能种 · 在售菜品要用', '现在能种 · 其他菜谱要用'], 'the suggested order names its groups');
+  assert.match(html(), /Rat[\s\S]*Stew · 缺 3 样/, 'dishes on sale come first, with what is missing');
+  set('farmDishKey', '1'); assert.deepEqual(ids().sort(), grown); assert.deepEqual(heads(), ['现在能种 · 这道菜还缺', '现在能种 · 这道菜够用', '这里没有的食材']); assert.match(html(), /这道菜要 2 · 仓库 1/); assert.match(html(), /farm-other[\s\S]*靠探索、市场或交换/);
+  get('farmTab-sea').onclick(); assert.deepEqual(ids(), ['neon_eel']); assert(!html().includes('farm-other')); get('farmTab-season').onclick(); assert.match(html(), /没有符合条件的食材/);
+  get('closeFarm').onclick(); g.openPlot(1); assert.deepEqual(ids().sort(), grown, 'the dish stays for the next plot');
+  set('farmShowKey', 'short'); assert.deepEqual(ids().sort(), ['neon_eel', 'pure_wagyu']); set('farmShowKey', '');
+  get('closeFarm').onclick(); g.open('neon_eel', 2); assert(ids().length > 1, 'an order shows the whole tab again'); assert.equal(g.sheet().pick, 'neon_eel');
+  // Without a dish: strict orders, over ready and blocked ones alike.
+  get('farmTab-plant').onclick(); const all = ids(); assert(all.some(ready) && !all.every(ready)); assert.equal(heads().at(-1), '还不能种 · 缺样本或种源');
+  s.farmLv = 1; get('farmTab-plant').onclick(); assert.equal(heads().at(-1), '还不能种 · 工厂等级不够'); assert.match(html(), /解锁 · 用零件升级工厂/); assert.equal(new Set(heads()).size, heads().length, 'each group stands once'); s.farmLv = 5;
+  set('farmSortKey', 'tier-down'); assert(sorted(ids(), id => -tier(id))); assert.deepEqual(heads(), []); assert.equal(ids().length, all.length);
+  set('farmSortKey', 'tier-up'); assert(sorted(ids(), tier)); set('farmSortKey', 'time'); assert(sorted(ids(), id => D.growPlan(id).minutes * (D.growPlan(id).quick ? 1 : F.levels[4].speed)));
+  s.vault[all[0]] = 3; set('farmSortKey', 'stock'); assert(sorted(ids(), id => s.vault[id] || 0)); set('farmSortKey', '');
+  set('farmShowKey', 'ready'); assert(ids().length && ids().every(ready)); s.discoveredItems = FOOD.filter(id => id !== all.at(-1)); set('farmShowKey', 'new'); assert.deepEqual(ids(), [all.at(-1)]); set('farmShowKey', '');
+  // In the workshop: only what a machine makes, the rest of the dish says to grow it.
+  get('closeFarm').onclick(); s.farmHalls = F.halls.findIndex(h => h.kind === 'make') + 1; g.mode('farm'); set('farmDishKey', '1'); get('closeFarm').onclick(); get('make0').onclick(); assert.deepEqual(ids(), ['pure_wagyu']); assert.match(html(), /去地里种/);
+  // A dish that was forgotten no longer filters.
+  s.dishes = s.dishes.slice(1); get('closeFarm').onclick(); g.openPlot(0); get('farmTab-plant').onclick(); assert(ids().length > 3); }
 
 // The workshop: every machine in one room, and one recipe may start on several of them.
 { const g = boot(), s = g.state, get = g.get; s.farmLv = 5; s.farmHalls = F.halls.length; s.farm = Array.from({ length: g.plots() }, () => ({ id: 'blue_corn', end: 0 })); s.vault = { mutant_wagyu: 10, z_herb_salt: 50 }; s.dishes = []; g.mode('farm');

@@ -2956,6 +2956,10 @@ span.rarity {
 .farm-head + .farm-tabs { margin-top:9px; } .farm-tabs + .farm-tabs, .slot-row + .farm-tabs { margin-top:6px; }
 .farm-tabs > .key-wrap { flex:1 1 auto; }
 .farm-list { margin-top:8px; }
+.farm-find { grid-template-columns:minmax(0,1.35fr) minmax(0,1.1fr) minmax(0,.9fr); margin:7px 0 0; } .farm-find > .key-wrap { display:grid; min-width:0; }
+#farmActions .farm-find { gap:5px; padding:5px; } .farm-find .drop-key { padding:4px 17px 6px 7px; } .farm-find .drop-key::after { right:5px; }
+.farm-list > .order-dish:first-child { margin-top:2px; }
+.farm-other { grid-template-columns:46px minmax(0,1fr); gap:2px 9px; border-style:dashed; background:none; } .farm-other > .farm-pic { grid-row:1/4; align-self:start; } .farm-other > .wanted { color:#ffc58a; }
 .farm-pic { flex:none; display:grid; place-items:center; width:46px; height:46px; border:2px solid color-mix(in srgb,var(--tc) 75%,#201d25); border-radius:10px; background:color-mix(in srgb,var(--tc) 26%,#1c181d); }
 .farm-pic > :first-child { margin:0; font-size:36px; vertical-align:middle; }
 /* One food or recipe in the list */
@@ -3005,7 +3009,7 @@ span.rarity {
 .farm-parts > .short, .farm-parts button.short { border-color:#a3564a; background:#3b2527; color:#ffac91; }
 @media (max-width:350px) { #farmActions { padding:9px; } .farm-tabs button { font-size:12px; } .bot-only { padding:0 7px 0 4px; font-size:12px; } .farm-head > b { font-size:16px; } .batch-choice, .batch-choice > .farm-pic { column-gap:7px; } }
 /* On a short phone the list of foods needs the room more than the introduction. */
-@media (max-height:640px) { #farmSheet { padding:4px 6px; } #farmActions { padding-block:7px; } #farmActions.pick > p { display:none; } .farm-list { margin-top:6px; } .farm-dock { padding-top:5px; } #farmActions .slot-note { margin-bottom:3px; font-size:12px; line-height:1.2; } #farmActions.pick > .farm-tabs { margin-top:5px; } #farmActions.pick .farm-tabs button { min-height:34px; } #farmActions.pick .slot-row + .farm-tabs { margin-top:4px; } .farm-go { min-height:44px; margin-top:6px; } }
+@media (max-height:640px) { #farmSheet { padding:4px 6px; } #farmActions { padding-block:7px; } #farmActions.pick > p { display:none; } .farm-list { margin-top:6px; } .farm-find { margin-top:5px; } #farmActions .farm-find { padding:3px; } .farm-find .drop-key { min-height:36px; } .farm-dock { padding-top:5px; } #farmActions .slot-note { margin-bottom:3px; font-size:12px; line-height:1.2; } #farmActions.pick > .farm-tabs { margin-top:5px; } #farmActions.pick .farm-tabs button { min-height:34px; } #farmActions.pick .slot-row + .farm-tabs { margin-top:4px; } .farm-go { min-height:44px; margin-top:6px; } }
 /* The game's own question card (ASK in app.js): cream paper, brown line, dark solid keys with light words (4.5:1 or more). */
 .ask-modal { position:absolute; inset:0; z-index:63; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(20,12,10,.74); }
 .ask-modal.open { display:flex; }
@@ -3079,8 +3083,9 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .filter-plate { margin:6px 0 0; } .filter-plate > * { margin:0; } .filter-plate > * + .filter-bar { margin-top:6px; }
 :is(.filter-row,.work-filters) button { border-color:#2c1814; }
 .drop-veil { position:absolute; inset:0; z-index:62; }
-.drop-list { position:absolute; display:grid; gap:4px; max-width:calc(100% - 16px); overflow-y:auto; overscroll-behavior:contain; padding:6px; border:3px solid #4a2c22; border-radius:14px; background:#fff3d8; box-shadow:inset 0 -5px #e6cfa6,0 6px 18px #000a; animation:drop-in .12s ease-out; }
+.drop-list { position:absolute; display:grid; grid-template-columns:minmax(0,1fr); gap:4px; max-width:calc(100% - 16px); overflow-y:auto; overscroll-behavior:contain; padding:6px; border:3px solid #4a2c22; border-radius:14px; background:#fff3d8; box-shadow:inset 0 -5px #e6cfa6,0 6px 18px #000a; animation:drop-in .12s ease-out; }
 .drop-list button { display:flex; align-items:center; gap:8px; min-height:42px; padding:4px 12px 4px 8px; border:0; border-radius:9px; background:none; color:#4a2620; font:inherit; font-size:15px; font-weight:800; text-align:left; white-space:nowrap; cursor:pointer; outline:none; }
+.drop-list button > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .drop-list button::before { content:""; flex:none; width:16px; font-weight:900; text-align:center; }
 .drop-list button[aria-selected="true"] { background:#ffc95e; box-shadow:inset 0 -3px #dc9a3a; } .drop-list button[aria-selected="true"]::before { content:"✓"; }
 .drop-list button:focus-visible { box-shadow:inset 0 0 0 2px #873d20; }
