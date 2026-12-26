@@ -2804,6 +2804,24 @@ span.rarity {
 #restMenuPane .price-input { background:#fff7e5; color:#47241b; border:2px solid #c99658; }
 #tabMenu:has(#restMenuPane:not([style*="display: none"])) #menuBoard.short-menu:not([hidden]) { flex-basis:auto; max-height:43%; }
 
+/* One dish: picture on the left, name, ratings and stations on its right. Prices and ingredients keep the full width below. */
+#restMenuPane .dish-top { order:-2; display:grid; grid-template-columns:104px minmax(0,1fr); gap:10px; align-items:start; }
+#restMenuPane .rec-info > .rec-cost { order:-2; }
+#restMenuPane .dish-top .plate-pic { justify-self:start; width:104px; margin:0; }
+#restMenuPane .dish-top .plate-pic > .pill-btn { width:100%; min-height:34px; padding:3px 4px; font-size:12px; line-height:1.2; white-space:normal; }
+#restMenuPane .dish-facts { min-width:0; overflow-wrap:anywhere; }
+#restMenuPane .dish-facts .star-corner { float:none; width:max-content; max-width:100%; margin:6px 0 0; box-sizing:border-box; }
+#restMenuPane .dish-facts .rec-desc { margin-top:6px; }
+.plate-zoom { position:relative; display:block; width:100%; padding:0; border:0; border-radius:11px; line-height:0; cursor:zoom-in; background:radial-gradient(circle at 50% 40%,#fff7e5,#f2c97f); }
+.plate-zoom::after {   /* a plus in a disc: this picture can be opened */
+  content:""; position:absolute; right:3px; bottom:3px; width:22px; height:22px; border-radius:50%; border:1px solid #fff4d6;
+  background:linear-gradient(#fff4d6,#fff4d6) center/10px 2px no-repeat, linear-gradient(#fff4d6,#fff4d6) center/2px 10px no-repeat, #34282a;
+}
+.dish-pic-view { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:16px; box-sizing:border-box; background:rgba(18,12,16,.88); cursor:zoom-out; overscroll-behavior:contain; }
+.dish-pic-card { padding:12px; border:3px solid #73422c; border-radius:16px; background:radial-gradient(circle at 50% 40%,#fff7e5,#f2c97f); line-height:0; }
+.dish-pic-card canvas { display:block; }
+.dish-pic-x { flex:none; width:48px; height:48px; padding:0; border:2px solid #fff4d6; border-radius:50%; background:#34282a; color:#fff4d6; font-size:20px; line-height:1; }
+
 /* Staff contracts and workshop inventory */
 .work-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
 .work-filters button { padding:5px 2px; min-height:38px; background:#302932; border:1px solid #69534a; border-radius:9px; font-size:13px; font-weight:800; color:#ead9bc; }
