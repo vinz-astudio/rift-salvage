@@ -1244,11 +1244,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const out = list.flatMap(id => staple(id) ? Array(8).fill(id) : [id]);
     return !pure && out.length && ITEMS[list[0]].tier >= 4 && !list.some(id => ['meat', 'sea', 'plant'].includes(ITEMS[id].cat)) ? out.concat(ids.filter(staple).flatMap(id => [id, id])) : out;
   }
-  // What a material needs in the factory, or null when it cannot be grown: parts, and seasonings nobody should eat.
+  // What a material needs in the factory, or null when it cannot be grown: parts.
   // Evolved finds (id__up) come from scanning only.
   function growPlan(id) {
     const it = ITEMS[id], base = it && FARM.byTier[it.tier];
-    if (!base || id.endsWith('__up') || it.cat === 'junk' || it.cat === 'season' && it.pollution > 30) return null;
+    if (!base || id.endsWith('__up') || it.cat === 'junk') return null;
     const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
     if (FARM.quick.ids.includes(id)) return { ...base, minutes: FARM.quick.minutes, count: FARM.quick.count, feed: 0, bed, quick: true };
     return { ...base, feed: id === FARM.free ? 0 : base.feed, bed };
