@@ -136,7 +136,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   // Off the boards, and GM saves: nothing is sent, the rewards stay.
   await rest(); delete weeks[E.FIRST + 1]; s.honors.off = true; await T.send(); assert(!weeks[E.FIRST + 1]); s.honors.off = false; await T.send(); assert.equal(weeks[E.FIRST + 1][uid].score, 80000);
   get('socialTabs').dataset.page = 'event'; await T.load(); assert(page().includes('80,000')); T.draw();
-  assert(page().includes('护盾、弹反和回心不限次数，但每救 1 颗心就多 1 层疲劳') && !page().includes('只能救'), 'week 2 tells there is no cap');
+  assert(page().includes('护盾、弹反和回心不限次数。失误时不会造成伤害') && !page().includes('只能救'), 'week 2 tells there is no cap');
 
   // From week 2 on: no materials with the medals; the finished week pays for its best mark alone, and again for a place among the first ten.
   { const h = s.honors, wk = E.record(s).week; assert.equal(wk, E.FIRST + 1); assert(E.eventOf(wk).goals.every(g => !g.gift) && E.eventOf(E.FIRST).goals[0].gift === 10); assert.equal(h.prizes?.length || 0, 0, 'week 1 stays as it was');
