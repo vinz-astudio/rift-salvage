@@ -1,5 +1,25 @@
 # Repository Guidelines for AI Agents (`rift-salvage`)
 
+## Code: where things are, and what must pass
+- **`app.js` is made, not written.** Edit the parts in `src/app/`, then run `node tools/parts.mjs`. The parts share one function scope and run in name order; `tests/code.cjs` fails when `app.js` was edited by hand.
+- **Before every merge**: `node tools/check.mjs` must end with `READY`. GitHub runs the same on every pull request (`.github/workflows/check.yml`): wait for it with `gh pr checks --watch`, and merge only when it is green.
+  - `tests/code.cjs`: names that exist nowhere, inner names that hide a CONSTANT, functions declared twice.
+  - `tools/smoke.mjs`: plays the game in Chrome (every page, one fight) and loads old saves from `tests/saves`. Any script error, missing file or missing key fails, and so does a save that lost something.
+- **Changing what is saved** (`05-defaults-migration.js`, `loadState`): add a save written by the version before the change to `tests/saves/v<version>.json`. Never delete one.
+- **A fixed bug gets a check** that fails without the fix. If a release is bad: `git revert <commit>`, raise the version number, release again.
+
+| Part of `src/app` | What is in it |
+|---|---|
+| `00` `05` `10` `15` `20` | screen fit; default save and its upgrades; ambush; save, load and sync marks; helpers and daily tasks |
+| `25` `30` | camera; scan, rift holes and silhouettes |
+| `35` `40` | ring and its effects; the fight: score, pause, rapid taps, end |
+| `45` `50` `55` | box grid, loot and trader; bag and field crafting; kitchen tools and walls |
+| `60` | dish lab |
+| `65` `70` `75` `80` | kitchen and orders; shifts, wages and books; guests and the diner's clock; buying food |
+| `85` `90` `95` | staff pages; menu, info, upgrades and market pages; codex and daily page |
+| `A0` `A5` `B0` | layout mode; clock and top bar; factory |
+| `B5` `C0` `C5` `D0` `D5` | modes and windows; account and GM; cloud sync; looks and the live view; red dots and the interface for the other files |
+
 ## Art–Mechanics Decoupling & In-Place Pixel Replacement (v13.36+)
 - **In-place pixel replacement is the default for visual tweaks**: Any pure art adjustment (contrast, saturation, color grade, outline weight, or same-cell redraw) MUST replace pixels in place inside existing `art/*` files while keeping the exact filename, sheet dimensions, cell grid, character foot line (`y=195`), and native facing.
 - **Zero code / version coupling**: Do NOT edit `data.js`, `app.js`, `iso-scene.js`, `adventure.js`, `sw.js`, or `index.html` for pure art edits, and do NOT hardcode `?v=` query strings on `./art/*` URLs in CSS or JS. Art and gameplay work proceed in parallel without blocking each other.

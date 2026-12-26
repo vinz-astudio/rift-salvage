@@ -1,0 +1,53 @@
+// Plays the real game in a headless Chrome and fails on any script error, missing file or key that is not there.
+//   node tools/smoke.mjs            needs Chrome (another place: CHROME=/path/to/chrome)
+// 1. A new player: every page opened, one fight.
+// 2. Old saves (tests/saves, written by the versions they are named after): each loads, and nobody loses gold, fame, goods, dishes, staff or furniture.
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { fileURLToPath } from 'node:url';
+import { open, sleep } from './screens/cdp.mjs';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), faults = [], absent = new Set();
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json' };
+const server = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; if (p === '/sw.js') { r.writeHead(404); return r.end(); }
+  fs.readFile(p === '/cloud-sync.js' ? path.join(root, 'tools/screens/mock-cloud.js') : path.join(root, p), (e, b) => { if (e && p !== '/favicon.ico') absent.add(p); r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); r.end(b); });
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${server.address().port}/`, out = fs.mkdtempSync(path.join(os.tmpdir(), 'rift-smoke-'));
+const game = async (name, play) => {
+  const p = await open({ out, lang: 'zh', ios: true, url, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const press = async (sel, ms = 350) => { const there = await p.js(`(() => { const k = document.getElementById(${JSON.stringify(sel)}) || document.querySelector(${JSON.stringify(sel)}); k?.click(); return !!k; })()`); if (!there) faults.push(`${name}: no key ${sel}`); await sleep(ms); };
+  try { await play(p, press); } catch (e) { faults.push(`${name}: ${e.message}`); }
+  faults.push(...new Set(p.logs.map(l => `${name}: ${l.slice(0, 500)}`))); p.close(); console.log(name, 'done');
+};
+await game('new player', async (p, press) => {
+  await p.enter();
+  await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 50000; s.rep = 400; document.getElementById('btnDemoSupply').click(); })()`); await sleep(1500);
+  await press('btnAccount'); for (const t of ['feedback', 'screen', 'guide']) await press(`[data-atab=${t}]`); await press('closeAccount');
+  for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market']]]) { await press(key); for (const t of pages) await press(`[data-page="${t}"]`); await press(key); }
+  await press('btnCodex'); await press('.vault-card'); for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore']) await press(key); await press('btnModeRest', 600);
+  await press('btnDaily'); await press('btnDaily');
+  await press('btnEditLayout', 900); await press('btnBuildDone', 700);
+  for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
+  await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');
+  await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');
+  await press('[data-raid="0"]'); await press('raidGo', 1500);
+  if (!await p.js(`!!document.getElementById('rightPad') && !!__RIFT_TEST__.fight()`)) faults.push('new player: the fight did not open'); await sleep(3000);
+  await p.js(`(async () => { for (let i = 0; i < 60; i++) { const k = document.getElementById(i % 2 ? 'rightPad' : 'triggerPad'); if (!k) break; k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, isPrimary: true, button: 0 })); await new Promise(r => setTimeout(r, 130)); } })()`);
+  await sleep(2500);
+});
+const worth = `(() => { const s = __RIFT_TEST__.getState(), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0); return JSON.stringify({ gold: s.gold, fame: s.rep, goods: sum(s.vault), dishes: s.dishes.length, staff: s.staff.length, furniture: s.layout.length + sum(s.furnitureInv) }); })()`;
+for (const file of fs.readdirSync(path.join(root, 'tests/saves')).sort()) {
+  const save = JSON.parse(fs.readFileSync(path.join(root, 'tests/saves', file), 'utf8')), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0);
+  await game('save ' + file, async p => {
+    save.seenAt = await p.js('Date.now()');
+    // Written before any script of the game runs, or the game now open would put its own save back.
+    const { identifier } = await p.s('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('rift_bistro_v7', ${JSON.stringify(JSON.stringify(save))})` });
+    await p.s('Page.navigate', { url }); await sleep(2500); await p.s('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    const now = JSON.parse(await p.js(worth)), was = { gold: save.gold, fame: save.rep, goods: sum(save.vault), dishes: save.dishes.length, staff: save.staff?.length || 0, furniture: save.layout.length + sum(save.furnitureInv) };
+    for (const k in was) if (!(now[k] >= was[k] * (k === 'goods' ? .95 : k === 'gold' ? .97 : k === 'fame' ? .99 : 1))) faults.push(`save ${file}: ${k} ${was[k]} -> ${now[k]}`);   // the diner is open: wages, a delivery and a meal may come first
+    await p.enter(); await sleep(1500);
+  });
+}
+server.close();
+for (const f of absent) faults.push('missing file ' + f);
+if (faults.length) { console.error('\n' + faults.join('\n')); process.exit(1); }
+console.log('smoke ok'); process.exit(0);
