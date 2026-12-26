@@ -10,12 +10,12 @@ function v4(def, char) {
   const [minC, maxC] = def.edibleRange;
   if (char < minC || char > maxC) return 0;
   const half = Math.max(10, (maxC - minC) / 2), ratio = Math.max(0.25, 1 - Math.abs(char - def.ediblePeak) / (half * 1.4));
-  return Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : def.tier ? 26 : 20) * ratio);
+  return Math.round((def.cat === 'junk' ? 12 : def.tier >= 2 ? 36 : def.tier ? 26 : 20) * ratio * .55);   // .55: nothing it likes is in the pot
 }
 // Left alone, every item keeps its own hidden range, best char and pollution.
 for (const [id, def] of Object.entries(D.ITEMS)) for (let h = 0; h <= def.charLimit + 40; h += 7) {
   const now = D.evaluateDish([food(id, h)]);
-  assert.equal(now.edible, v4(def, h), `${id} at ${h}`); if (!'PM'.split('').some(t => D.tasteOf(id).traits.includes(t))) assert.equal(now.pollution, def.pollution, id);
+  assert.equal(now.edible, v4(def, h), `${id} at ${h}`); assert.equal(now.pollution, def.pollution, id);
 }
 // The taste table: complete, clean, and with 1 to 3 likes kept back by the codex.
 const OPP = { h: 's', s: 'h', d: 'w', w: 'd', r: 'g', g: 'r' }, likes = [];
@@ -39,10 +39,15 @@ const size = (it, pot) => { const r = D.labRange(it, D.labAir(pot)); return r.hi
 // Seasoning: the right flavour widens, a wrong one narrows, the same one twice counts once, a burnt one is no help.
 const beef = food('jerky_beef', 300), plain = wide(beef), hot = food('smoked_paprika'), sour = food('z_vinegar_rice');
 assert(wide(beef, hot) > plain); assert(wide(beef, sour) < plain); assert.equal(wide(beef, hot, food('smoked_paprika')), wide(beef, hot));
-assert.equal(wide(beef, food('smoked_paprika', 500)), plain);
+assert.equal(wide(beef, food('smoked_paprika', 500)), plain); assert.equal(wide(beef, food('z_vinegar_rice', 999)), plain, 'burnt: no flavour left, good or bad');
+// Whatever is tagged numbing numbs, seasoning or not, burnt or not. It never counts for itself, and never adds to another numbing one.
+{ const id = Object.keys(D.ITEMS).find(i => D.isSpice(i) && D.tasteOf(i).traits.includes('n') && !D.tasteOf(i).flav.includes('N')); assert(D.labMeets('jerky_beef', D.labAir([beef, food(id)])).N); assert(D.labMeets('jerky_beef', D.labAir([beef, food(id, 999)])).N); }
+assert(!D.labMeets('wire_octopus', D.labAir([food('wire_octopus')])).N);
+// The words of a tool say the numbers of its technique.
+for (const u of D.UTENSILS) { const [m] = u.methods, say = re => u.desc.match(re)?.[1]; for (const [re, v] of [[/（(\d+)焦\/秒/, m.rate], [/上限 ×([\d.]+)/, m.limitMult], [/(?:降低|污染降) (\d+)%/, Math.round((1 - m.pollMult) * 100)]]) if (say(re)) assert.equal(Number(say(re)), v, u.id); }
 // An item that is not in the table yet, food or seasoning, cooks on its plain hidden numbers and changes nothing else.
 D.ITEMS.new_food = { ...D.ITEMS.jerky_beef }; D.ITEMS.new_spice = { ...D.ITEMS.ash_salt };
-{ const it = best('new_food'); for (const m of Object.keys(D.LAB_METHODS)) D.labApply([it], m); it.h = D.ITEMS.new_food.ediblePeak;
+{ const it = best('new_food'); for (const m of Object.keys(D.LAB_METHODS)) D.labApply([it], m); it.h = D.ITEMS.new_food.ediblePeak * it.k;
   assert.equal(wide(it, hot, sour, food('rotten_beef')), D.ITEMS.new_food.edibleRange[1] - D.ITEMS.new_food.edibleRange[0]); assert.equal(D.evaluateDish([it, hot]).edible, 26);
   assert.equal(D.evaluateDish([best('new_food')]).pollution, 18); assert.equal(wide(beef, food('new_spice')), plain); assert.equal(D.knownTaste('new_food').hidden, 0); }
 delete D.ITEMS.new_food; delete D.ITEMS.new_spice;
@@ -58,30 +63,48 @@ for (const [id, def] of Object.entries(D.ITEMS)) if (!def.isSeasoning) {
 }
 // Edible stars are the mean of all food; seasonings are left out of the mean.
 const mean = (...pot) => D.evaluateDish(pot);
-assert.equal(mean(best('rust_potato'), best('p_rad_cabbage')).edible, 23); assert.equal(mean(best('rust_potato'), food('p_rad_cabbage', 999)).edible, 10);
-assert.equal(mean({ ...best('rust_potato'), n: 3 }, food('p_rad_cabbage', 999)).edible, 15); assert.equal(mean(best('rust_potato'), food('z_sesame_paste')).edible, 20);
-assert.equal(mean(best('rust_potato')).edibleStars, 3); assert(Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 1 && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk').every(id => mean(best(id)).edibleStars <= 4)); assert.equal(mean(best('mutant_wagyu')).edibleStars, 5); assert.equal(mean(best('broken_glass')).edibleStars, 2);
+assert.equal(mean(best('rust_potato'), best('p_rad_cabbage')).edible, 12.5); assert.equal(mean(best('rust_potato'), food('p_rad_cabbage', 999)).edible, 5.5);
+assert.equal(mean({ ...best('rust_potato'), n: 3 }, food('p_rad_cabbage', 999)).edible, 8.25); assert.equal(mean(best('rust_potato'), food('z_sesame_paste', 999)).edible, 11);
+// Timing alone gives 3 stars at most. Three matches give all: 3 stars for grey food, 4 for cyan, 5 above. Each wrong one takes a little (Vinz, 2026-12-26).
+const liked = (id, n, bad = 0) => { const it = best(id), t = D.tasteOf(id), all = Object.keys(D.FLAVORS), wrong = all.filter(f => !t.flav.includes(f)).slice(0, bad); for (const x of [...t.tex].slice(0, Math.max(0, n - t.flav.length))) it.x[x] = 20;
+  return D.ediblePoints(it, { flav: Object.fromEntries([...[...t.flav].slice(0, n), ...wrong].map(f => [f, { good: 20, bad: 10 }])), smelly: [], numbing: [] }); }, starsOf = pts => Math.round(pts / D.LAB.star);
+for (const [id, def] of Object.entries(D.ITEMS)) if (!def.isSeasoning && def.cat !== 'junk') { const full = def.tier >= 2 ? 5 : def.tier ? 4 : 3;
+  assert(starsOf(liked(id, 0)) <= 3 && starsOf(liked(id, 3)) === full && liked(id, 2) < liked(id, 3), id); assert(liked(id, 1) > liked(id, 0) && liked(id, 1, 1) < liked(id, 1), id); }
+assert(Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 1 && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk').every(id => mean(best(id)).edibleStars <= 4)); assert.equal(mean(best('mutant_wagyu')).edibleStars, 3); assert.equal(mean(best('broken_glass')).edibleStars, 1);
 // Pollution is a plain sum, seasonings too. Only a remover takes some away.
 assert.equal(mean(food('rust_potato'), { ...food('p_rad_cabbage'), n: 2 }, food('z_sesame_paste')).pollution, 14 + 32 + 8);
-assert.equal(mean(food('s_puffer')).pollution, 78); assert.equal(mean(food('s_puffer'), food('z_tea_oil')).pollution, Math.round(78 * .4 + 2)); assert.equal(mean(food('s_puffer'), food('z_tea_oil', 600)).pollution, 80);
-assert.equal(mean(food('rotten_beef'), food('z_ginger_juice')).pollution, Math.round(62 * .6 + 10));
-// Smell narrows the others until it is removed; a numbing item makes the pot numbing until that is.
-assert(wide(beef, food('rotten_beef')) < plain); assert.equal(wide(beef, food('rotten_beef'), food('p_white_radish')), plain);
-assert(wide(beef, food('wire_octopus')) < plain); assert.equal(wide(beef, food('wire_octopus'), food('p_milk_shroom')), plain);
-// Food that takes a flavour away: gone for the whole pot, unless burnt. No food takes away what it likes or a seasoning what it brings.
+// Removers do nothing by lying in the same pot, nor in a step without `cancels` (Vinz, 2026-12-26).
+assert.equal(mean(food('s_puffer')).pollution, 78); assert.equal(mean(food('s_puffer'), food('z_tea_oil')).pollution, 80);
+assert(wide(beef, food('rotten_beef')) < plain); assert.equal(wide(beef, food('rotten_beef'), food('p_white_radish')), wide(beef, food('rotten_beef')));
+assert(wide(beef, food('wire_octopus')) < plain); assert(wide(beef, food('wire_octopus'), food('p_milk_shroom')) < plain); assert(wide(beef, hot, food('p_rust_melon')) > plain);
+{ const pot = [food('s_puffer'), food('z_tea_oil')]; assert.equal(D.labApply(pot, 'flame').length, 0); assert.equal(pot.map(D.labTraits).join('|'), 'pn|P'); }
+// No food takes away what it likes or a seasoning what it brings, and every flavour has removers.
 for (const [id] of Object.entries(D.ITEMS)) for (const t of D.tasteOf(id).traits) for (const f of D.REMOVES[t] || '') if (t !== 'N') assert(!D.tasteOf(id).flav.includes(f), id + ' and ' + t);
 for (const f of 'SWBHTO') assert(Object.keys(D.ITEMS).filter(id => D.tasteOf(id).traits.includes(f.toLowerCase())).length >= 4, 'removers of ' + f);
-assert.equal(wide(beef, hot, food('p_rust_melon')), plain); assert(wide(beef, hot, food('p_rust_melon', 999)) > plain);
-// Melding: opposites cancel for good and are used up, cleaner than sharing the pot. Only what is in the step counts.
-{ const pot = [food('s_puffer'), food('z_tea_oil')], apart = D.evaluateDish(pot).pollution, gone = D.labApply(pot, 'meld');
-  assert.equal(gone.join(''), 'p'); assert.equal(D.evaluateDish(pot).pollution, Math.round(78 * .15 + 2)); assert(D.evaluateDish(pot).pollution < apart);
-  assert.equal(pot.map(D.labTraits).join('|'), 'n|'); D.labHeat(pot[1], 600); assert.equal(D.evaluateDish(pot).pollution, 14);
-  pot.push(food('s_puffer')); assert.equal(D.evaluateDish(pot).pollution, 14 + 78, 'the remover is used up'); assert.equal(D.labApply(pot, 'meld').length, 0); }
-{ const pot = [food('jerky_beef', 300), food('smoked_paprika'), food('p_rust_melon')]; assert.equal(D.labApply(pot, 'meld').join(''), 'H'); assert.equal(D.labFlavors(pot[1]), ''); assert.equal(size(pot[0], pot), plain);
+// A seasoning works until it looks burnt. Techniques that raise its char limit let it last longer (Vinz's corn, 2026-12-26).
+{ const pot = ['blue_corn', 'black_garlic', 'z_butter_cream'].map(id => food(id)); for (const m of ['purify_spin', 'quantum_cook', 'boil']) D.labApply(pot, m); for (const x of pot) D.labHeat(x, 549 - x.h);
+  assert(pot.every(D.labFresh)); const { flav } = D.labAir(pot); assert(flav.W.good && flav.O.good); D.labHeat(pot[1], D.labLimit(pot[1]) * .86 - pot[1].h + 1); assert(!D.labAir(pot).flav.W); assert(D.labAir(pot).flav.O.good); }
+for (const id of Object.keys(D.ITEMS)) { const top = D.ITEMS[id].charLimit * D.LAB.burnt; assert(D.labFresh(food(id, top - 1)) && !D.labFresh(food(id, top + 1)), id); }
+// A raised char limit moves everything together: the same place on the bar scores the same, whatever the limit (Vinz, 2026-12-26).
+for (const id of Object.keys(D.ITEMS)) for (const k of [1.1, 1.5, 1.8, 2.21, 4]) for (let r = 0; r <= 1.1; r += .1) {
+  const h = Math.round(r * D.ITEMS[id].charLimit); assert.equal(D.ediblePoints(food(id, h * k, { k })), D.ediblePoints(food(id, h)), `${id} ×${k} at ${h}`); }
+// Vinz's corn, and freezing before the kiln: the best char is reached, at the same place as without a raised limit.
+for (const ways of [['purify_spin', 'quantum_cook', 'boil'], ['cryo_blast', 'kiln_bake']]) for (const [id, def] of Object.entries(D.ITEMS)) {
+  const it = food(id); for (const w of ways) D.labApply([it], w); it.h = def.ediblePeak * it.k; const top = D.ediblePoints(it); assert(top > 0 && top === D.ediblePoints({ ...it, h: def.ediblePeak, k: 1 }), id); }
+// Techniques that cancel: opposites in the step take each other away for good.
+assert.deepEqual(Object.values(D.LAB_METHODS).filter(m => m.cancels).map(m => m.id).sort(), ['boil', 'deep_pickle', 'meld', 'water_bath']);
+for (const m of ['boil', 'deep_pickle', 'meld', 'water_bath']) { const pot = [food('s_puffer'), food('z_tea_oil')]; assert.equal(D.labApply(pot, m).join('|'), 'p,P', m); assert.equal(pot.map(D.labTraits).join('|'), 'n|', m); }
+{ const pot = [food('s_puffer'), food('z_tea_oil')]; D.labApply(pot, 'meld'); assert.equal(D.evaluateDish(pot).pollution, Math.round(78 * .15 + 2)); D.labHeat(pot[1], 600); assert.equal(D.evaluateDish(pot).pollution, 14);
+  pot.push(food('s_puffer')); assert.equal(D.labApply(pot, 'meld').length, 0, 'the remover is used up'); assert.equal(D.evaluateDish(pot).pollution, 14 + 78); }
+{ const pot = [food('rotten_beef'), food('z_ginger_juice')]; D.labApply(pot, 'meld'); assert.equal(D.evaluateDish(pot).pollution, Math.round(62 * .35 + 10)); assert.equal(wide(beef, pot[0]), plain, 'no smell left'); }
+{ const pot = [food('jerky_beef', 300), food('smoked_paprika'), food('p_rust_melon')]; assert.equal(D.labApply(pot, 'meld').join('|'), 'H,h'); assert.equal(D.labFlavors(pot[1]), ''); assert.equal(size(pot[0], pot), plain);
   assert(size(pot[0], [...pot, food('smoked_paprika')]) > plain, 'new spice works again'); }
-{ const pot = [food('jerky_beef', 300), food('z_ginger_juice')]; assert.equal(D.labApply(pot, 'meld').length, 0); assert.equal(D.labTraits(pot[0]), 'M'); assert.equal(D.labFlavors(pot[1]), 'H');   // left over: passed on
-  D.labHeat(pot[1], 900); assert(D.labAir([...pot, food('rotten_beef')]).noSmell); }
+// Nothing to cancel: a remover stays on its own item for later. A burnt one is no use. Food against numbness does not cancel itself.
+{ const pot = [food('jerky_beef', 300), food('z_ginger_juice')]; assert.equal(D.labApply(pot, 'meld').length, 0); assert.equal(pot.map(D.labTraits).join('|'), '|M'); assert.equal(D.labFlavors(pot[1]), 'H'); }
 { const pot = [food('s_puffer'), food('z_tea_oil', 600)]; assert.equal(D.labApply(pot, 'meld').length, 0, 'burnt'); }
+{ const pot = [food('p_milk_shroom')], was = D.labTraits(pot[0]); assert(was.includes('N')); assert.equal(D.labApply(pot, 'meld').length, 0); assert.equal(D.labTraits(pot[0]), was);
+  pot.push(food('wire_octopus')); assert.equal(D.labApply(pot, 'meld').join('|'), 'n,N'); assert(!D.labTraits(pot[0]).includes('N') && !D.labTraits(pot[1]).includes('n')); }
+assert(D.labOpposed(food('s_puffer'), food('z_tea_oil')) && D.labOpposed(food('z_tea_oil'), food('s_puffer')) && !D.labOpposed(food('p_milk_shroom'), food('p_milk_shroom')));
 // Steps add up: char, char limit and cleaning.
 const it = food('rotten_beef'); D.labApply([it], 'deep_pickle'); D.labApply([it], 'deep_pickle'); D.labHeat(it, 200);
 assert.deepEqual([it.h, it.p], [280, .5625]); D.labApply([it], 'freeze'); assert.equal(it.h, 200); assert.equal(D.labLimit(it), 675);

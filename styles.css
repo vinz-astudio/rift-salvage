@@ -574,7 +574,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 auto !i
 .lab-line > b { font-size: 16px; color: #ffe7b8; }
 .lab-tip { min-height: 19px; margin-top: 8px; font-size: 13px; line-height: 1.45; color: #cbdfd8; text-align: center; }
 .tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.tags > span:not(:first-child) { margin-left: 5px; }
+.tags > span:not(:first-child):not(.pot-likes), .pot-likes > span:not(:first-child) { margin-left: 5px; } .pot-likes { display: contents; }
 .tag { padding: 0 5px; border: 1px solid var(--line); border-radius: 7px; font-style: normal; line-height: 1.45; color: var(--text); }
 .tag.yes { border-color: var(--green); background: #72cf8238; color: #c9f5d1; } .tag.flav { border-color: var(--amber); color: #ffe7bc; }
 .tag.bad { border-color: var(--rose); color: #ffb9c2; } .tag.fix { border-color: #57d8dc; color: #bff1f3; } .tag.gone { text-decoration: line-through; opacity: .6; }
@@ -645,6 +645,10 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 auto !i
 .pick-card, .way-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 6px 9px; height: 100%; padding: 8px; border: 1px solid #564448; border-radius: 12px; background: #302a32; color: #ffefcc; font: inherit; text-align: left; cursor: pointer; }
 .pick-card b, .way-card b { display: block; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; } .pick-card > span > em { font-size: 12px; font-style: normal; color: #dfc8b2; font-variant-numeric: tabular-nums; }
 .pick-card > .tags, .way-card > .tags, .way-card > small { grid-column: 1 / -1; }
+.pool-head { margin: 10px 2px 6px; font-size: 14px; font-weight: 800; color: #ffe7b8; } .pool-head small { color: var(--muted); }
+/* Four drop-downs in one row, each as wide as its words need. */
+#labFilter { grid-template-columns: minmax(0, 1fr); } .pick-keys { display: flex; gap: 4px; } .pick-keys .drop-key { flex: 1 1 auto; padding: 4px 15px 6px 6px; font-size: 12px; } .pick-keys .drop-key::after { right: 4px; }
+.way-cancel { color: #9ff0c0; font-weight: 700; }
 .pick-card.on, .way-card.on { border-color: #ffc26c; background: #463428; box-shadow: inset 0 0 0 1px #ffc26c; }
 .pick-n { position: absolute; top: -4px; left: 0; min-width: 24px; padding: 0 6px; border-radius: 12px; background: #ffbd60; color: #392315; font-size: 14px; line-height: 24px; font-style: normal; font-weight: 900; text-align: center; }
 .lab-tray { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 6px; overflow: auto hidden; overscroll-behavior: contain; } .lab-tray > span { margin: auto; font-size: 13px; color: var(--muted); }
@@ -2765,6 +2769,7 @@ span.rarity {
 #restMenuPane .dish-foot .text-key { color:#91382d; }
 #restMenuPane .rec-title .text-key { color:#7a4a12; margin-block:-12px; }
 #restMenuPane .dish-stock[open] > div, #restMenuPane .rec-info > .rec-cost, #restMenuPane .drop-ask { background:#34282a; color:#fff1d3; border-radius:8px; padding:8px; }
+.dish-mat { display:inline-flex; align-items:center; gap:5px; max-width:100%; margin:2px 10px 2px 0; vertical-align:top; } .dish-mat .item-art { vertical-align:middle; }
 #restMenuPane .price-strip { border-color:#ae7e4a; }
 #restMenuPane .price-strip .pill-btn { background:#754129; color:white; }
 #restMenuPane .price-strip .pill-btn.ok { background:#226344; }
@@ -2951,6 +2956,10 @@ span.rarity {
 .farm-head + .farm-tabs { margin-top:9px; } .farm-tabs + .farm-tabs, .slot-row + .farm-tabs { margin-top:6px; }
 .farm-tabs > .key-wrap { flex:1 1 auto; }
 .farm-list { margin-top:8px; }
+.farm-find { grid-template-columns:minmax(0,1.35fr) minmax(0,1.1fr) minmax(0,.9fr); margin:7px 0 0; } .farm-find > .key-wrap { display:grid; min-width:0; }
+#farmActions .farm-find { gap:5px; padding:5px; } .farm-find .drop-key { padding:4px 17px 6px 7px; } .farm-find .drop-key::after { right:5px; }
+.farm-list > .order-dish:first-child { margin-top:2px; }
+.farm-other { grid-template-columns:46px minmax(0,1fr); gap:2px 9px; border-style:dashed; background:none; } .farm-other > .farm-pic { grid-row:1/4; align-self:start; } .farm-other > .wanted { color:#ffc58a; }
 .farm-pic { flex:none; display:grid; place-items:center; width:46px; height:46px; border:2px solid color-mix(in srgb,var(--tc) 75%,#201d25); border-radius:10px; background:color-mix(in srgb,var(--tc) 26%,#1c181d); }
 .farm-pic > :first-child { margin:0; font-size:36px; vertical-align:middle; }
 /* One food or recipe in the list */
@@ -3000,7 +3009,7 @@ span.rarity {
 .farm-parts > .short, .farm-parts button.short { border-color:#a3564a; background:#3b2527; color:#ffac91; }
 @media (max-width:350px) { #farmActions { padding:9px; } .farm-tabs button { font-size:12px; } .bot-only { padding:0 7px 0 4px; font-size:12px; } .farm-head > b { font-size:16px; } .batch-choice, .batch-choice > .farm-pic { column-gap:7px; } }
 /* On a short phone the list of foods needs the room more than the introduction. */
-@media (max-height:640px) { #farmSheet { padding:4px 6px; } #farmActions { padding-block:7px; } #farmActions.pick > p { display:none; } .farm-list { margin-top:6px; } .farm-dock { padding-top:5px; } #farmActions .slot-note { margin-bottom:3px; font-size:12px; line-height:1.2; } #farmActions.pick > .farm-tabs { margin-top:5px; } #farmActions.pick .farm-tabs button { min-height:34px; } #farmActions.pick .slot-row + .farm-tabs { margin-top:4px; } .farm-go { min-height:44px; margin-top:6px; } }
+@media (max-height:640px) { #farmSheet { padding:4px 6px; } #farmActions { padding-block:7px; } #farmActions.pick > p { display:none; } .farm-list { margin-top:6px; } .farm-find { margin-top:5px; } #farmActions .farm-find { padding:3px; } .farm-find .drop-key { min-height:36px; } .farm-dock { padding-top:5px; } #farmActions .slot-note { margin-bottom:3px; font-size:12px; line-height:1.2; } #farmActions.pick > .farm-tabs { margin-top:5px; } #farmActions.pick .farm-tabs button { min-height:34px; } #farmActions.pick .slot-row + .farm-tabs { margin-top:4px; } .farm-go { min-height:44px; margin-top:6px; } }
 /* The game's own question card (ASK in app.js): cream paper, brown line, dark solid keys with light words (4.5:1 or more). */
 .ask-modal { position:absolute; inset:0; z-index:63; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(20,12,10,.74); }
 .ask-modal.open { display:flex; }
@@ -3074,8 +3083,9 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .filter-plate { margin:6px 0 0; } .filter-plate > * { margin:0; } .filter-plate > * + .filter-bar { margin-top:6px; }
 :is(.filter-row,.work-filters) button { border-color:#2c1814; }
 .drop-veil { position:absolute; inset:0; z-index:62; }
-.drop-list { position:absolute; display:grid; gap:4px; max-width:calc(100% - 16px); overflow-y:auto; overscroll-behavior:contain; padding:6px; border:3px solid #4a2c22; border-radius:14px; background:#fff3d8; box-shadow:inset 0 -5px #e6cfa6,0 6px 18px #000a; animation:drop-in .12s ease-out; }
+.drop-list { position:absolute; display:grid; grid-template-columns:minmax(0,1fr); gap:4px; max-width:calc(100% - 16px); overflow-y:auto; overscroll-behavior:contain; padding:6px; border:3px solid #4a2c22; border-radius:14px; background:#fff3d8; box-shadow:inset 0 -5px #e6cfa6,0 6px 18px #000a; animation:drop-in .12s ease-out; }
 .drop-list button { display:flex; align-items:center; gap:8px; min-height:42px; padding:4px 12px 4px 8px; border:0; border-radius:9px; background:none; color:#4a2620; font:inherit; font-size:15px; font-weight:800; text-align:left; white-space:nowrap; cursor:pointer; outline:none; }
+.drop-list button > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .drop-list button::before { content:""; flex:none; width:16px; font-weight:900; text-align:center; }
 .drop-list button[aria-selected="true"] { background:#ffc95e; box-shadow:inset 0 -3px #dc9a3a; } .drop-list button[aria-selected="true"]::before { content:"✓"; }
 .drop-list button:focus-visible { box-shadow:inset 0 0 0 2px #873d20; }

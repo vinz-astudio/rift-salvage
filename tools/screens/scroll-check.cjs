@@ -17,10 +17,10 @@ async function part(browser, run) {
   const tap = async sel => { await page.evaluate(s => { const el = document.querySelector(s); if (!el) throw new Error('no ' + s); el.click(); }, sel); await wait(120);
     for (let n = 0; n < 40 && await page.evaluate(() => { const d = document.querySelector('.drawer.open .drawer-sheet'); return d && d.getBoundingClientRect().top > d.parentElement.getBoundingClientRect().top + 1; }); n++) await wait(50);
   };
-  // In the bag it starts at the very bottom: the small map above has drags of its own.
+  // In the bag it starts at the very bottom: the small map above has drags of its own. In the dish lab it starts above the fixed keys.
   // A finger that drags the list up, a few times. Real touch events, so a page that swallows the swipe shows up here.
   const swipe = async (sel, times = 3) => {
-    const b = await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x + r.width / 2, low: r.y + r.height * (s === '#tabBag' ? .96 : .85), far: Math.min(200, r.height * .6) }; }, sel);
+    const b = await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(), dock = [...document.querySelectorAll(s + ' .lab-dock')].find(e => e.offsetParent)?.getBoundingClientRect().top; return { x: r.x + r.width / 2, low: dock ? dock - 20 : r.y + r.height * (s === '#tabBag' ? .96 : .85), far: Math.min(200, r.height * .6) }; }, sel);
     const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: b.x, y }] });
     for (let n = 0; n < times; n++) {
       await touch('touchStart', b.low);
@@ -99,8 +99,9 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
 },
 async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen }) => {
   await tap('#btnMenu'); await tap('[data-page="menu:lab"]'); await tap('#btnLabAdd');
-  await pinned('lab-pick', '#tabMenu', '#labFilter [data-fkey], #btnPickDone');
-  await stays('lab-pick one', '#tabMenu', () => page.evaluate(() => document.querySelectorAll('[data-pick]')[40].click()));
+  await pinned('lab-pick', '#tabMenu', '#labFilter [data-fkey], [data-lab-key], #btnPickDone');
+  // The chosen ones take a row on top, so the place of the tapped card on the screen counts, not the scroll position.
+  for (const n of [1, 2, 3]) { const [a, b] = await page.evaluate(i => { const all = () => document.querySelectorAll('#labList [data-pick]')[i], y = () => all().getBoundingClientRect().top, was = y(); all().click(); return [was, y()]; }, 38 + n); check('lab-pick ' + n + ': the card stays under the finger', Math.abs(a - b) <= 2, `${a} -> ${b}`); }
   await fresh('lab filter', '#tabMenu', '#labFilter [data-fkey=cat]:nth-child(3)');
   await swipe('#tabMenu'); await fresh('lab back to the pot', '#tabMenu', '#btnPickDone');
   await tap('#btnLabMethod'); await swipe('#tabMenu'); await fresh('lab technique', '#tabMenu', '[data-way]:last-child');

@@ -842,7 +842,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What the lab page shows. The dish itself is in the save (state.labDraft).
   function resetLabState() {
     stopHeating();
-    return { view: 'pot', method: 'flame', target: 120, last: null, wants: new Set() };
+    return { view: 'pot', method: 'flame', target: 120, last: null, look: null };
   }
 
   // Also reads an imported file: then the text comes in, and a bad one throws.
@@ -3346,7 +3346,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Item filter shared by the bag and the lab ----
   const FILTER_CATS = [['', _t('全部')], ['meat', _t('肉类')], ['sea', _t('水产')], ['plant', _t('菌植')], ['season', _t('调味')], ['junk', _t('杂物')]];
   const BAG_CATS = [...FILTER_CATS, ['goods', _t('物品')]];
-  const bagFilter = { cat: '', tier: '' }, labFilter = { cat: '', tier: '' };
+  const bagFilter = { cat: '', tier: '' }, labFilter = { cat: '', tier: '', trait: '', taste: '', least: '', sort: '' };
   const passes = (f, def, anyCat = false) => (anyCat || !f.cat || def.cat === f.cat) && (f.tier === '' || def.tier === f.tier);
   const filtering = f => f.cat !== '' || f.tier !== '';
   function renderFilter(root, f, redraw, note = '', cats = FILTER_CATS, tiered = true) {
@@ -3904,7 +3904,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!inStep().length) { toast(_t('全部放在一旁了，先选要加工的')); return false; }
     if (!more && d.steps.length >= D.LAB.maxSteps) { toast(_t`最多 ${D.LAB.maxSteps} 步，可以出菜了`); return false; }
     if (!takeRaw()) return false;
-    if (!more) { for (const it of inStep()) (it.s ||= []).push(d.steps.length); d.steps.push(m.id); const gone = D.labApply(inStep(), m.id); if (gone.length) toast(_t`已抵消：${cancelWords(gone)}`); }
+    if (!more) { for (const it of inStep()) (it.s ||= []).push(d.steps.length); d.steps.push(m.id); const pairs = D.labApply(inStep(), m.id); if (pairs.length) toast(_t`已抵消：${cancelWords(pairs)}`); }
     return true;
   }
   function runMethod() {
@@ -3927,13 +3927,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Words for flavours, textures and traits. Only what the codex shows is ever named; the rest is found by cooking.
   const tasteWords = (letters, words) => [...letters].map(x => words[x]).join(_t('、'));
-  const TRAIT_KEYS = { p: 'bad', n: 'bad', m: 'bad' }, TRAIT_FIX = { p: 'noPoison', m: 'noSmell', n: 'noNumb' };
+  const TRAIT_KEYS = { p: 'bad', n: 'bad', m: 'bad' };
   const tag = (word, cls = '') => `<i class="tag ${cls}">${word}</i>`;
-  const traitTags = (it, air) => { const now = D.labTraits(it); return [...new Set(D.tasteOf(it.id).traits + now)].map(t => tag(D.TRAITS[t], !now.includes(t) || air?.[TRAIT_FIX[t]] ? 'gone' : TRAIT_KEYS[t] || 'fix')).join(''); };
-  // What melding cancelled, or would cancel, in words.
-  const cancelWords = gone => gone.map(x => D.FLAVORS[x] || D.TRAITS[x]).join(_t('、'));
+  const traitTags = it => { const now = D.labTraits(it), fresh = it.h === undefined || D.labFresh(it); return [...new Set(D.tasteOf(it.id).traits + now)].map(t => tag(D.TRAITS[t], !now.includes(t) || D.REMOVES[t] && !fresh ? 'gone' : TRAIT_KEYS[t] || 'fix')).join(''); };
+  // What cancelled each other, or would, in words.
+  const cancelWords = pairs => pairs.map(([x, by]) => `${D.FLAVORS[x] || D.TRAITS[x]} × ${D.TRAITS[by]}`).join(_t('、'));
   // What the food in the pot is known to like, to light up the seasonings and techniques that suit it.
-  const potLikes = key => new Set(wip().pot.filter(it => !D.isSpice(it.id)).flatMap(it => [...D.knownTaste(it.id)[key]]));
+  const potLikes = (key, pot = wip().pot) => new Set(pot.filter(it => !D.isSpice(it.id)).flatMap(it => [...D.knownTaste(it.id)[key]]));
   // Where the char will be after this step, for techniques with a known heat. It says nothing about the hidden range.
   function afterStep() {
     const m = labMethod(), d = wip();
@@ -3947,21 +3947,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Only what a cook can see: how charred it looks. The edible range stays hidden.
   function doneness(it) {
     const r = it.h / D.labLimit(it);
-    return r >= 1 ? ['burnt', _t('完全烧焦')] : r < .15 ? ['', _t('生鲜')] : r < .42 ? ['', _t('微熟')] : r < .68 ? ['near', _t('香熟')] : r < .86 ? ['near', _t('微焦')] : ['burnt', _t('焦黑')];
+    return r >= 1 ? ['burnt', _t('完全烧焦')] : r < .15 ? ['', _t('生鲜')] : r < .42 ? ['', _t('微熟')] : r < .68 ? ['near', _t('香熟')] : r < D.LAB.burnt ? ['near', _t('微焦')] : ['burnt', _t('焦黑')];
   }
   // One short line about what to do next.
-  const meldTip = () => { const gone = D.labMeld(inStep().map(it => ({ ...it }))); return gone.length ? _t`会抵消：${cancelWords(gone)}` : _t('这些素材没有可以抵消的特性'); };
-  const labTip = (d, hot) => hot ? _t('看准火候，香熟就停火') : d.pot.some(it => it.off) ? inStep().length ? _t`这一步只加工 ${inStep().length} 样，放一旁的不受影响` : _t('全部放在一旁了，先选要加工的') : d.pot.some(it => it.raw) ? _t('喜欢的味道和口感越多，越容易做好') : _t('可以加料、换手法，或直接出菜');
+  const willCancel = () => D.labCancel(inStep().map(it => ({ ...it })));
+  // On the technique key: its heat, and what it would cancel. Relighting the same fire cancels nothing.
+  function wayTip(m) {
+    const pairs = m.cancels && inStep().length && !goesOn(m.id) ? willCancel() : [];
+    return pairs.length ? `<span class="way-cancel">${_t`会抵消：${cancelWords(pairs)}`}</span>` : m.id === 'meld' && inStep().length ? _t('这些素材没有可以抵消的特性') : heatWord(m);
+  }
+  const labTip = (d, hot) => hot ? _t('看准火候，香熟就停火') : d.pot.some(it => it.off) ? inStep().length ? _t`这一步只加工 ${inStep().length} 样，放一旁的不受影响` : _t('全部放在一旁了，先选要加工的') : !labMethod().cancels && willCancel().length ? _t('锅里有相反的特性，用带「抵消」的手法就能去掉') : d.pot.some(it => it.raw) ? _t('喜欢的味道和口感越多，越容易做好') : _t('可以加料、换手法，或直接出菜');
   // The eight steps a dish can have, with the tools used so far.
   const stepsHtml = d => `<div class="lab-steps" role="img" aria-label="${_t`${d.steps.length}/${D.LAB.maxSteps} 步`}">${Array.from({ length: D.LAB.maxSteps }, (_, i) => `<i${i === d.steps.length ? ' class="next"' : ''}>${d.steps[i] ? wayPic(d.steps[i]) : i + 1}</i>`).join('')}</div>
     <small>${_t`${d.steps.length}/${D.LAB.maxSteps} 步`} · ${_t`需厨艺 Lv.${D.stepsToLevel(Math.max(1, d.steps.length))}`}</small>`;
   const potSpot = (it, h) => Math.max(0, Math.min(100, h / D.labLimit(it) * 100)).toFixed(1);
   const charText = it => `${Math.round(it.h)}/${D.labLimit(it)}`;
   // The known likes of one item: green once the pot has them. Those the codex keeps back are only counted.
-  function likeTags(it, air) {
-    const k = D.knownTaste(it.id), now = D.labTextures(it), numb = air.numbing.some(id => id !== it.id);
+  const likeTags = (it, air) => `<span class="pot-likes">${likeWords(it, air)}</span>`;
+  function likeWords(it, air) {
+    const k = D.knownTaste(it.id), now = D.labTextures(it), meets = D.labMeets(it.id, air);
     return (k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : '')
-      + [...k.flav].map(f => tag(D.FLAVORS[f], air.flav[f]?.good || f === 'N' && numb ? 'yes' : '')).join('') + [...k.tex].map(t => tag(D.TEXTURES[t], now.includes(t) ? 'yes' : '')).join('')
+      + [...k.flav].map(f => tag(D.FLAVORS[f], meets[f] ? 'yes' : '')).join('') + [...k.tex].map(t => tag(D.TEXTURES[t], now.includes(t) ? 'yes' : '')).join('')
       + (k.hidden ? tag('?×' + k.hidden, 'secret') : '') + (now.length ? `<span>${_t`现在${tasteWords(now, D.TEXTURES)}`}</span>` : '');
   }
   const wayPic = id => D.bookPic('u_' + LAB_UTENSIL[id].id);
@@ -3976,19 +3982,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Food gets darker the closer it is to burning, as the bar says too.
   const charred = it => Math.min(1, it.h / D.labLimit(it)).toFixed(2);
   // Seasonings only lend flavour, so they stand apart in a short list of their own.
-  function spiceChip(it, i, air) {
-    const flav = D.tasteOf(it.id).flav, now = D.labFlavors(it);
-    return `<div class="spice-chip${it.raw ? ' raw' : it.off ? ' off' : ''}" data-pot="${i}" style="--char:${charred(it)}">${labPic(it.id, it.n)}<div><b class="pot-name">${D.ITEMS[it.id].name}</b><span class="tags">${[...flav].map(f => tag(D.FLAVORS[f], now.includes(f) && air.flav[f] ? 'flav' : 'gone')).join('')}${traitTags(it, air)}</span></div>${potState(it)}${potKey(it, i)}</div>`;
+  const flavTags = it => { const now = D.labFlavors(it); return [...D.tasteOf(it.id).flav].map(f => tag(D.FLAVORS[f], now.includes(f) && D.labFresh(it) ? 'flav' : 'gone')).join(''); };
+  function spiceChip(it, i) {
+    return `<div class="spice-chip${it.raw ? ' raw' : it.off ? ' off' : ''}" data-pot="${i}" style="--char:${charred(it)}">${labPic(it.id, it.n)}<div><b class="pot-name">${D.ITEMS[it.id].name}</b><span class="tags">${flavTags(it)}${traitTags(it)}</span></div>${potState(it)}${potKey(it, i)}</div>`;
   }
   function potRow(it, i, next, air, side, hot) {
     return `<div class="pot-row${it.raw ? ' raw' : it.off ? ' off' : ''}" data-pot="${i}" style="--char:${charred(it)}">${labPic(it.id, it.n)}
-      <div class="pot-line"><b class="pot-name">${D.ITEMS[it.id].name}</b><span class="tags">${traitTags(it, air)}</span>${waysOf(it.s, wip().steps)}${potState(it)}</div>${potKey(it, i)}
+      <div class="pot-line"><b class="pot-name">${D.ITEMS[it.id].name}</b><span class="tags">${traitTags(it)}</span>${waysOf(it.s, wip().steps)}${potState(it)}</div>${potKey(it, i)}
       <div class="pot-heat"><div class="pot-bar">${next && !it.off ? `<i class="ghost" style="left:${potSpot(next, next.h)}%"></i>` : ''}<i class="now" style="left:${potSpot(it, it.h)}%"></i></div><span class="pot-char">${charText(it)}</span></div>
       <div class="tags">${likeTags(it, air)}${side ? `<button class="pot-lead" data-main="${it.id}" ${hot ? 'disabled' : ''}>${_t('设为主材')}</button>` : ''}</div>
     </div>`;
   }
   // While the fire burns only numbers and markers move. A rebuilt page would swallow the tap that stops it.
+  let labFreshNow = '';
+  const freshKey = () => wip().pot.map(it => +D.labFresh(it)).join('');
   function paintLab() {
+    // Something has just burnt: its flavour or remover is gone, and what liked it is no longer lit.
+    const turned = labFreshNow !== (labFreshNow = freshKey()), air = turned && D.labAir(wip().pot);
     wip().pot.forEach((it, i) => {
       const row = $('labRoot').querySelector(`[data-pot="${i}"]`);
       if (!row) return;
@@ -3997,16 +4007,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (now) now.style.left = potSpot(it, it.h) + '%';
       st.className = 'pot-state ' + cls; st.textContent = word; row.style.setProperty('--char', charred(it));
       if (char) char.textContent = charText(it);
+      if (!turned) return;
+      row.querySelector('.tags').innerHTML = (D.isSpice(it.id) ? flavTags(it) : '') + traitTags(it);
+      const likes = row.querySelector('.pot-likes'); if (likes) likes.innerHTML = likeWords(it, air);
     });
   }
   const heatWord = m => m.kind === 'manual_heat' ? _t`每秒 ${m.rate} 焦` : m.kind === 'target_heat' ? _t('可设焦度，自动停') : m.charDelta ? _t`${(m.charDelta > 0 ? '+' : '') + m.charDelta} 焦` : _t('不加焦度');
-  const methodPerks = m => [m.meld && _t('相反特性抵消'), m.pollMult < 1 && _t`污染 -${Math.round((1 - m.pollMult) * 100)}%`, m.pollAdd && _t`污染 +${m.pollAdd}`, m.limitMult > 1 && _t`耐焦 ×${m.limitMult}`, m.setsLiquid && _t('出汤')].filter(Boolean).join(' · ');
+  const methodPerks = m => [m.cancels && _t('相反特性抵消'), m.pollMult < 1 && _t`污染 -${Math.round((1 - m.pollMult) * 100)}%`, m.pollAdd && _t`污染 +${m.pollAdd}`, m.limitMult > 1 && _t`耐焦 ×${m.limitMult}`, m.setsLiquid && _t('出汤')].filter(Boolean).join(' · ');
 
-  const texTags = m => { const likes = potLikes('tex'); return m.tex === '?' ? tag(_t('补一种合适的口感'), 'yes') : [...m.tex].map(t => tag('+' + D.TEXTURES[t], likes.has(t) ? 'yes' : '')).join(''); };
+  // A technique gives its textures only to what joins the step.
+  const texTags = m => { const likes = potLikes('tex', inStep()); return m.tex === '?' ? tag(_t('补一种合适的口感'), 'yes') : [...m.tex].map(t => tag('+' + D.TEXTURES[t], likes.has(t) ? 'yes' : '')).join(''); };
 
   function setLabView(view) {
     stopHeating(); lab.view = view;
-    lab.wants = potLikes('flav');      // the order of the list must not change while the player picks from it
+    lab.look = null;
     renderLab();
   }
   function renderLab() {
@@ -4017,10 +4031,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function renderLabPot(root) {
     const d = wip(), m = labMethod(), hot = !!heatTimer, next = afterStep(), air = D.labAir(d.pot);
+    labFreshNow = freshKey();
     const full = !goesOn(m.id) && d.steps.length >= D.LAB.maxSteps;
     const act = hot ? _t('停火') : full ? _t('步数用完了') : m.kind === 'manual_heat' ? _t('开火') : m.name;
     const main = mainOf(d), rows = { main: '', side: '', spice: '' };
-    d.pot.forEach((it, i) => { if (D.isSpice(it.id)) rows.spice += spiceChip(it, i, air); else rows[it.id === main ? 'main' : 'side'] += potRow(it, i, next?.[i], air, it.id !== main, hot); });
+    d.pot.forEach((it, i) => { if (D.isSpice(it.id)) rows.spice += spiceChip(it, i); else rows[it.id === main ? 'main' : 'side'] += potRow(it, i, next?.[i], air, it.id !== main, hot); });
     const group = (name, html) => html && `<div class="pot-group"><h4>${name}</h4>${html}</div>`;
     root.innerHTML = `
       <div class="lab-stove${hot ? ' hot' : ''}">
@@ -4032,7 +4047,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           : `<button class="pot-empty" id="btnLabAdd">${D.bookPic('u_boil_pot')}<b>${_t('＋ 点这里放食材')}</b><small>${_t('先放主材，再加副材和调味')}</small></button>`}
       </div>
       <div class="lab-dock">
-        <button class="lab-method" id="btnLabMethod" ${hot ? 'disabled' : ''}>${wayPic(m.id)}<span><b>${m.name}</b><small>${m.meld && inStep().length ? meldTip() : heatWord(m)} <span class="tags">${texTags(m)}</span></small></span><em>${_t('换手法')} ›</em></button>
+        <button class="lab-method" id="btnLabMethod" ${hot ? 'disabled' : ''}>${wayPic(m.id)}<span><b>${m.name}</b><small>${wayTip(m)} <span class="tags">${texTags(m)}</span></small></span><em>${_t('换手法')} ›</em></button>
         ${m.kind === 'target_heat' ? `<div class="lab-target"><input type="range" id="labTarget" min="10" max="500" step="5" value="${lab.target}" aria-label="${_t('加多少焦度')}" /><b id="labTargetTxt">+${lab.target}</b></div>` : ''}
         <div class="lab-keys"><button class="heat-btn fire ${hot ? 'running' : ''}" id="btnLabRun" ${inStep().length && !full ? '' : 'disabled'}>${act}</button>
           <button class="heat-btn serve" id="btnLabServe" ${canServe() && !hot ? '' : 'disabled'}>${_t('出菜')}</button></div>
@@ -4060,31 +4075,63 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Lab: picking food ----
   const CAT_ORDER = ['meat', 'sea', 'plant', 'season', 'junk'];
-  // Seasonings that food in the pot is known to like come first.
-  const wanted = id => D.isSpice(id) && [...D.knownTaste(id).flav].some(f => lab.wants.has(f));
+  // Filters and orders use the traits, flavours and likes on the cards, never what the codex keeps back.
+  const isFix = t => !!D.REMOVES[t], letters = words => Object.entries(words);
+  const LAB_TRAITS = [['', _t('全部特性')], ['meet', _t('能和锅里抵消')], ['fix', _t('有祛味')], ['bad', _t('带毒、带麻或味重')], ...letters(D.TRAITS)];
+  const LAB_TASTES = [['', _t('全部味道')], ['like', _t('合锅里口味')], ...letters(D.FLAVORS).map(([f, w]) => ['f' + f, _t`味道：${w}`]), ...letters(D.TEXTURES).map(([t, w]) => ['t' + t, _t`口感：${w}`])];
+  const LAB_COUNTS = [['', _t('全部数量')], ...[2, 5, 10, 50].map(n => [String(n), _t`${n} 份以上`])];
+  const LAB_SORTS = [['', _t('默认顺序')], ['count-down', _t('数量多→少')], ['count-up', _t('数量少→多')], ['tier-down', _t('品质高→低')], ['tier-up', _t('品质低→高')],
+    ['meet-down', _t('能抵消的在前')], ['like-down', _t('合口味的在前')], ['fix-down', _t('祛味多的在前')], ['bad-down', _t('毒麻味重在前')]];
+  // The pot and the stock as they were when the list was opened or filtered: the list must not change while the player picks from it.
+  const lookNow = () => ({ pot: wip().pot.map(it => ({ ...it })), likes: potLikes('flav'), air: D.labAir(wip().pot), had: { ...state.vault }, top: new Set(wip().pot.map(it => it.id)) });
+  const LAB_SCORE = {
+    count: id => lab.look.had[id] ?? state.vault[id] ?? 0,
+    tier: id => D.ITEMS[id].tier,
+    meet: id => +lab.look.pot.some(it => it.id !== id && D.labOpposed(D.labItem(id), it)),
+    like: id => [...D.knownTaste(id).flav].filter(f => D.isSpice(id) ? lab.look.likes.has(f) : D.labMeets(id, lab.look.air)[f]).length,
+    fix: id => [...D.tasteOf(id).traits].filter(isFix).length,
+    bad: id => [...D.tasteOf(id).traits].filter(t => !isFix(t)).length
+  };
+  function fitsPick(id) {
+    const { trait, taste, least } = labFilter, k = D.knownTaste(id);
+    return passes(labFilter, D.ITEMS[id]) && LAB_SCORE.count(id) >= Number(least)
+      && (!trait || (LAB_SCORE[trait] ? LAB_SCORE[trait](id) > 0 : k.traits.includes(trait)))
+      && (!taste || (taste === 'like' ? LAB_SCORE.like(id) > 0 : (taste[0] === 'f' ? k.flav : k.tex).includes(taste[1])));
+  }
+  // Seasonings that food in the pot is known to like come first, unless the player chose another order.
   function labPool() {
-    return Object.keys(state.vault).filter(id => D.ITEMS[id] && (state.vault[id] > 0 || rawOf(id)) && (rawOf(id) || passes(labFilter, D.ITEMS[id])))
-      .sort((a, b) => wanted(b) - wanted(a) || CAT_ORDER.indexOf(D.ITEMS[a].cat) - CAT_ORDER.indexOf(D.ITEMS[b].cat) || D.ITEMS[b].tier - D.ITEMS[a].tier);
+    const [by, way] = labFilter.sort.split('-'), score = LAB_SCORE[by] || (id => +(D.isSpice(id) && LAB_SCORE.like(id) > 0)), turn = way === 'up' ? -1 : 1;
+    return Object.keys(state.vault).filter(id => D.ITEMS[id] && (state.vault[id] > 0 || rawOf(id)) && fitsPick(id))
+      .sort((a, b) => turn * (score(b) - score(a)) || CAT_ORDER.indexOf(D.ITEMS[a].cat) - CAT_ORDER.indexOf(D.ITEMS[b].cat) || D.ITEMS[b].tier - D.ITEMS[a].tier);
   }
   // Seasonings show the flavour they bring, food its known likes. Green: it suits what is in the pot.
   function pickTags(id, likes, air) {
-    const k = D.knownTaste(id), spice = D.isSpice(id);
-    return `<span class="tags">${spice ? `<span>${_t('调味')}</span>` : k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : ''}${[...k.flav].map(f => tag(D.FLAVORS[f], (spice ? likes.has(f) : air.flav[f]?.good) ? 'yes' : spice ? 'flav' : '')).join('')}${[...k.tex].map(t => tag(D.TEXTURES[t])).join('')}${traitTags({ id })}</span>`;
+    const k = D.knownTaste(id), spice = D.isSpice(id), meets = D.labMeets(id, air);
+    return `<span class="tags">${spice ? `<span>${_t('调味')}</span>` : k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : ''}${[...k.flav].map(f => tag(D.FLAVORS[f], (spice ? likes.has(f) : meets[f]) ? 'yes' : spice ? 'flav' : '')).join('')}${[...k.tex].map(t => tag(D.TEXTURES[t])).join('')}${traitTags({ id })}</span>`;
   }
   let labShown = '';
   function renderLabPick(root) {
+    lab.look ||= lookNow();
     const pool = labPool(), main = mainOf(wip()), raw = byRole(wip()).filter(it => it.raw), tray = $('labTray')?.scrollLeft || 0;
     labShown = pool.join(' ');
     const likes = potLikes('flav'), air = D.labAir(wip().pot);
+    const card = id => {
+      const n = rawOf(id)?.n || 0, cooked = wip().pot.reduce((sum, it) => sum + (it.id === id && !it.raw ? it.n : 0), 0);
+      return `<button class="pick-card pick-add${n ? ' on' : ''}" data-pick="${id}">${labPic(id)}<span><b>${D.ITEMS[id].name}</b><em data-left="${id}">${_t`余 ${labStock(id)}`}</em>${cooked ? `<em> · ${_t`锅里 ${cooked}`}</em>` : ''}</span>${n ? `<i class="pick-n">${n}</i>` : ''}${pickTags(id, likes, air)}</button>`;
+    };
+    // What is chosen stands on top, whatever the filter says. A card picked just now also keeps its place below until the list
+    // is opened or filtered again, so that a second tap on the same spot takes the same thing.
+    const top = [...new Set(byRole(wip()).map(it => it.id))], rest = pool.filter(id => !(top.includes(id) && lab.look.top.has(id)));
     root.innerHTML = `<div class="filter-bar" id="labFilter"></div>
-      <div class="lab-pool">${pool.map(id => {
-        const n = rawOf(id)?.n || 0;
-        return `<button class="pick-card pick-add${n ? ' on' : ''}" data-pick="${id}">${labPic(id)}<span><b>${D.ITEMS[id].name}</b><em data-left="${id}">${_t`余 ${labStock(id)}`}</em></span>${n ? `<i class="pick-n">${n}</i>` : ''}${pickTags(id, likes, air)}</button>`;
-      }).join('') || `<div class="filter-note">${_t('没有符合筛选的素材')}</div>`}</div>
+      ${top.length ? `<div class="pool-head">${_t('已选')} <small>${top.length}</small></div><div class="lab-pool" id="labTop">${top.map(card).join('')}</div><div class="pool-head">${_t('全部素材')} <small>${rest.length}</small></div>` : ''}
+      <div class="lab-pool" id="labList">${rest.map(card).join('') || `<div class="filter-note">${_t('没有符合筛选的素材')}</div>`}</div>
       <div class="lab-dock"><div class="lab-tray" id="labTray">${raw.map(it => `<button data-less="${it.id}" aria-label="${_t('少放一份')} ${D.ITEMS[it.id].name}">${labPic(it.id, it.n)}${it.id === main ? `<b>${_t('主材')}</b>` : ''}</button>`).join('') || `<span>${main ? _t('点一下，加副材或调味') : _t('先选主材，再加副材和调味')}</span>`}</div>
         <button class="heat-btn serve" id="btnPickDone">${_t('放好了')}<small>${_t`食材 ${pickedFood()}/${D.LAB.maxFood} · 调味不限`}</small></button></div>`;
     $('labTray').scrollLeft = tray;
-    renderFilter($('labFilter'), labFilter, () => { lab.wants = potLikes('flav'); renderLab(); pageTop($('tabMenu')); });
+    const again = () => { lab.look = null; renderLab(); pageTop($('tabMenu')); };
+    renderFilter($('labFilter'), labFilter, again, `<div class="pick-keys">${[['trait', LAB_TRAITS, _t('特性')], ['taste', LAB_TASTES, _t('味道和口感')], ['least', LAB_COUNTS, _t('数量')], ['sort', LAB_SORTS, _t('排序')]]
+      .map(([key, list, name]) => PICK.key({ list, value: labFilter[key], name, attr: `data-lab-key="${key}"` })).join('')}</div>`);
+    root.querySelectorAll('[data-lab-key]').forEach(b => { b.onchange = () => { labFilter[b.dataset.labKey] = b.value; again(); }; });
     root.querySelectorAll('[data-pick]').forEach(b => { b.onclick = () => pickFood(b.dataset.pick, 1); });
     root.querySelectorAll('[data-less]').forEach(b => { b.onclick = () => pickFood(b.dataset.less, -1); });
     $('btnPickDone').onclick = () => setLabView('pot');
@@ -4096,7 +4143,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!spice && pickedFood() >= D.LAB.maxFood) { toast(_t`一步最多放 ${D.LAB.maxFood} 份食材`); return; }
       if (it) it.n++; else d.pot.push({ ...D.labItem(id), raw: true });
     } else if (it && --it.n <= 0) d.pot = d.pot.filter(x => x !== it);
+    // The chosen ones on top may take another row, or one less: the list under the finger stays where it is.
+    const at = () => $('labList')?.getBoundingClientRect().top || 0, was = at();
     saveState(); renderLab();
+    $('tabMenu').scrollTop += at() - was;
   }
   // The kitchen uses the same warehouse while the player picks. Only the numbers follow it, unless something new came in.
   function refreshLabStock() {
@@ -4198,7 +4248,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
       <div class="lab-dock"><div class="lab-keys"><button class="heat-btn drop" id="btnLabDrop">${_t('遗忘')}</button><button class="heat-btn back" id="btnNewCook">${_t('再做一道')}</button><button class="heat-btn serve" id="btnLabPrice">${_t('去定价')}</button></div></div>`;
     wirePlates(root);
-    $('btnLabPrice').onclick = () => { lab.last = null; lab.view = 'pot'; showPage('menu', 'price'); };
+    $('btnLabPrice').onclick = () => { lab.last = null; lab.view = 'pot'; openMenuDish(dish.id); };
     $('btnNewCook').onclick = () => { lab.last = null; setLabView('pot'); };
     $('btnLabDrop').onclick = async () => {
       if (!await ASK.sure({ title: _t`遗忘「${dish.name}」？`, text: _t('遗忘后无法恢复菜谱，用掉的食材也不会退回。'), yes: _t('遗忘'), no: _t('保留'), danger: true })) return;
@@ -5719,6 +5769,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const good = dish.edibleStars || 0, dark = dish.darkStars || 0, part = (icon, n) => `<i${n ? '' : ' class="none"'}><i>${icon}</i>×${n}</i>`;
     return { html: part('🍊', good) + part(SKULL_SVG, dark), words: _t`可食星级 ${good}/5，暗黑星级 ${dark}/5` };
   }
+  // Opens the price page on one dish. A search or filter that hides it is cleared; the order of the list stays.
+  function openMenuDish(id) {
+    const board = $('menuBoard'), list = board.querySelector('.dish-list');
+    board.querySelector('input').value = board.querySelector('.drop-key').value = '';
+    board.dataset.pick = String(id);
+    dropAsk = '';
+    showPage('menu', 'price');
+    $('restMenuPane').scrollTop = 0;
+    const row = list.querySelector('[aria-pressed="true"]');
+    if (row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - (list.clientHeight - row.offsetHeight) / 2;
+  }
   // The list lives outside the editor so price changes never reset its scroll or search.
   // Only a new search, filter or order goes back to the top.
   function menuSelection(board, equipOk) {
@@ -5846,7 +5907,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const methods = dishMethods(d), missing = missingStations(methods);
           const stages = kitchenPlan(methods, lb);
           const dishMax = D.getDishMaxPrice(d), limit = D.getPriceLimit(d, state.rep), price = priceOf(d);
-          const mats = Object.entries(d.materials || {}).map(([k, n]) => _t`${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
+          const mats = Object.entries(d.materials || {}).map(([k, n]) => `<span class="dish-mat">${D.rarity(D.ITEMS[k].tier)}<span>${_t`${itemIco(D.ITEMS[k])}${D.ITEMS[k].name}×${n}(余${state.vault[k]||0})`}</span></span>`).join(' ') || _t('⚠️ 配方没有食材记录，请重新研发');
           const asking = dropAsk === String(d.id);
           const dropKey = canDrop(d) ? `<button class="text-key" data-drop-dish="${d.id}" aria-expanded="${asking}">${_t('遗忘')}</button>` : '';
           const nameKey = canRename(d) ? ` <button class="text-key" data-rename-dish="${d.id}">${_t('改名')}</button>` : '';
@@ -7200,7 +7261,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SWAP_IDS = Object.keys(D.ITEMS).filter(id => !D.growPlan(id));
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
   // farmOpen: the open sheet. A plot number, 'm' + machine number, 'lv', 'halls', 'helpers', 'orders', or -1.
-  let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, orderTab = 'rest', orderSort = 'need', farmHeld = false;
+  let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, farmDish = '', farmSort = '', farmShow = '', orderTab = 'rest', orderSort = 'need', farmHeld = false;
   function farmPlots() {
     if (!Array.isArray(state.farm)) state.farm = [{ id: 'blue_corn', end: 1 }, { id: 'neon_eel', end: 0 }];
     return state.farm;
@@ -7266,7 +7327,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // A crop that needs a sample needs one for every batch, so planting many at once saves taps, not samples.
     const parents = F.parents * (seeds || 1);
     const needs = { block: '', seed: sample ? seeds : 0, parents: {}, feed: {} };
-    if (plan.lv > (state.farmLv || 1)) return { ...needs, block: _t`工厂 Lv.${plan.lv} 解锁` };
+    if (plan.lv > (state.farmLv || 1)) return { ...needs, lack: 'level', block: _t`工厂 Lv.${plan.lv} 解锁` };
     // Robots only grow on from what is there. Turning other food into a first sample is the player's choice.
     if (robot && seeds && !sample) return { ...needs, block: _t('缺样本') };
     if (!sample && tier > F.startTier) return { ...needs, block: times > 1 ? _t`样本不够，需要 ${seeds} 份` : _t('缺 1 份样本，先在加工坊做，或去探索') };
@@ -7274,7 +7335,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       needs.parents = takePieces(parentPiles(id), parents);
       if (!needs.parents) {
         const from = D.TIERS[Math.max(0, tier - 1)].name, kind = FARM_TABS.find(([t]) => t === D.ITEMS[id].cat)[1];
-        return { ...needs, block: plan.seed ? _t`缺种源：${seeds} 份样本，或 ${parents} 份${from}${kind}` : _t`缺种源：${parents} 份${from}${kind}` };
+        return { ...needs, lack: 'parents', block: plan.seed ? _t`缺种源：${seeds} 份样本，或 ${parents} 份${from}${kind}` : _t`缺种源：${parents} 份${from}${kind}` };
       }
     }
     needs.feed = takePieces(spareFood(id, robot), plan.feed * times, needs.parents);
@@ -7652,18 +7713,38 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (use.rank) return _t`厨房「${use.dish.name}」原料（仓库 ${stock}）`;
     return _t`仓库 ${stock}`;
   }
-  function farmChoices(tab, making) {
-    const ids = (making ? MAKE_IDS : GROW_IDS).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id));
-    const row = id => ({ id, ...(making ? { block: makeBlock(id) } : growNeeds(id)), rank: kitchenUse(id).rank, fresh: !known(id) });
+  const FARM_SORTS = [['', _t('推荐顺序')], ['tier-down', _t('高级在前')], ['tier-up', _t('低级在前')], ['time', _t('时间最短')], ['stock', _t('仓库最少')]];
+  const FARM_GROUPS = { feed: _t('缺养料'), parents: _t('缺样本或种源'), parts: _t('缺材料，先去地里种'), level: _t('工厂等级不够'), 4: _t('餐厅订单要的'), 3: _t('厨房缺料'), 2: _t('在售菜品要用'), 1: _t('其他菜谱要用'), 0: _t('菜谱没用到'), short: _t('这道菜还缺'), enough: _t('这道菜够用') };
+  // What a blocked one lacks, the nearest to solve first, and where to get it.
+  const LACKS = ['', 'feed', 'parts', 'parents', 'level'], LACK_TIPS = { feed: _t('多种些 I、II 级食材'), parents: _t('II 级可以先种，样本靠探索'), level: _t('用零件升级工厂') };
+  const dishShort = (d, id) => (state.vault[id] || 0) < d.materials[id];
+  const pickedDish = () => (state.dishes || []).find(d => d.materials && String(d.id) === farmDish);
+  // Dishes on sale first; each says how many of its materials are missing for one serving.
+  function farmDishes() {
+    const on = d => !!state.menu?.[d.id]?.active;
+    return [['', _t('全部菜谱')], ...(state.dishes || []).filter(d => Object.keys(d.materials || {}).length).sort((a, b) => on(b) - on(a)).map(d => {
+      const n = Object.keys(d.materials).filter(id => dishShort(d, id)).length;
+      return [String(d.id), d.name.replace(_t('【UR】'), '') + (n ? ' · ' + _t`缺 ${n} 样` : '')];
+    })];
+  }
+  function farmChoices(tab, making, show = farmShow) {
+    const dish = pickedDish(), tier = id => D.ITEMS[id].tier, stock = id => state.vault[id] || 0, time = id => growMs(making ? D.makePlan(id) : D.growPlan(id));
+    const ids = (making ? MAKE_IDS : GROW_IDS).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id)).filter(id => !dish || dish.materials[id] > 0);
+    const row = id => {
+      const rank = kitchenUse(id).rank, x = { id, ...(making ? { block: makeBlock(id), lack: D.makePlan(id).lv > (state.farmLv || 1) ? 'level' : 'parts' } : growNeeds(id)), rank, fresh: !known(id), short: dish ? dishShort(dish, id) : rank > 2 };
+      return { ...x, group: farmSort ? '' : x.block ? x.lack || 'parents' : !dish ? rank : x.short ? 'short' : 'enough' };
+    };
     // Below the ones that can start now: the nearest goals first.
-    return ids.map(row).sort((a, b) => !!a.block - !!b.block || b.rank - a.rank ||
-      (a.block ? 1 : -1) * (D.ITEMS[a.id].tier - D.ITEMS[b.id].tier) || a.fresh - b.fresh);
+    const far = x => x.block ? LACKS.indexOf(x.group) : 0, usual = (a, b) => !!a.block - !!b.block || far(a) - far(b) || (dish ? b.short - a.short || tier(a.id) - tier(b.id) : b.rank - a.rank) ||
+      (a.block ? 1 : -1) * (tier(a.id) - tier(b.id)) || a.fresh - b.fresh;
+    const first = { 'tier-down': (a, b) => tier(b.id) - tier(a.id), 'tier-up': (a, b) => tier(a.id) - tier(b.id), time: (a, b) => time(a.id) - time(b.id), stock: (a, b) => stock(a.id) - stock(b.id) }[farmSort];
+    return ids.map(row).filter(x => !show || (show === 'ready' ? !x.block : show === 'short' ? x.short : x.fresh)).sort((a, b) => first?.(a, b) || usual(a, b));
   }
 
   function openPicker(at, making, id = '') {
     farmOpen = at; farmPick = id; farmTimes = farmSlots = 1;
-    if (id) farmBotOnly = false;
-    farmTab = id ? D.ITEMS[id].cat : farmChoices('need', making).length ? 'need' : 'plant';
+    if (id) { farmBotOnly = false; farmDish = farmShow = ''; }
+    farmTab = id ? D.ITEMS[id].cat : pickedDish() || farmChoices('need', making, '').length ? 'need' : 'plant';
     drawFarm();
     if ($('farmList')) $('farmList').scrollTop = 0;
   }
@@ -7864,6 +7945,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       on('robotKey', () => setRobot(slot, !p.auto));
       return;
     }
+    const dish = pickedDish();
+    if (!dish) farmDish = '';
+    const dishNote = id => `<small class="farm-kitchen ${dishShort(dish, id) ? 'wanted' : ''}">${_t`这道菜要 ${dish.materials[id]} · 仓库 ${stock[id] || 0}`}</small>`;
     const cost = p ? 0 : farmCost(slot), list = farmChoices(farmTab, making), poor = (stock.scrap_wire || 0) < cost;
     // Tapping a row only picks it. The key under the list starts the batch, or says why it cannot (an order may pick a blocked one).
     if (!list.some(x => x.id === farmPick)) farmPick = '';
@@ -7877,19 +7961,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const short = farmPick && (making ? makeBlock(farmPick) : total.block);
     const choice = row => {
       // The picked row says what all its batches take together, in every plot or machine.
-      const { id, fresh, rank } = row, { block, seed, parents, feed } = id === farmPick && total?.fits ? total : row, times = making && id === farmPick ? slots : 1;
+      const { id, fresh, rank, lack } = row, { block, seed, parents, feed } = id === farmPick && total?.fits ? total : row, times = making && id === farmPick ? slots : 1;
       const it = D.ITEMS[id], plan = making ? D.makePlan(id) : D.growPlan(id);
       const uses = making ? Object.entries(plan.needs).map(([k, n]) => `<span class="${(stock[k] || 0) < n * times ? 'lack' : ''}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name} ${stock[k] || 0}/${n * times}</span>`).join(' · ') + (plan.lv > (state.farmLv || 1) ? ' · ' + block : '') :
-        block || [seed ? _t`样本 ×${seed}` : '', Object.keys(parents).length ? _t('引种：') + itemList(parents) : '', plan.feed ? _t('养料：') + itemList(feed) : _t('不用养料')].filter(Boolean).join(' · ');
+        block && block + (LACK_TIPS[lack] ? ' · ' + LACK_TIPS[lack] : '') || [seed ? _t`样本 ×${seed}` : '', Object.keys(parents).length ? _t('引种：') + itemList(parents) : '', plan.feed ? _t('养料：') + itemList(feed) : _t('不用养料')].filter(Boolean).join(' · ');
       return `<button class="batch-choice ${id === farmPick ? 'picked' : ''}" id="grow-${id}" aria-pressed="${id === farmPick}" ${poor || block ? 'disabled' : ''}>${farmPic(id)}
         <span class="crop-name">${D.rarity(it.tier)} ${it.name} ×${plan.count}${fresh ? NEW : ''}</span><span class="crop-side"><b>${mins(growMs(plan))}</b>${making ? '' : botTag(id)}</span>
-        <small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small><small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
+        ${dish ? dishNote(id) : `<small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small>`}<small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
     };
     const all = making ? MAKE_IDS : GROW_IDS, limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
+    const heading = t => `<b class="order-dish">${t}</b>`;
+    const rows = list.map((x, k) => (farmSort || x.group === list[k - 1]?.group ? '' : heading((x.block ? making ? _t('还不能做') : _t('还不能种') : making ? _t('现在能做') : _t('现在能种')) + ' · ' + FARM_GROUPS[x.group])) + choice(x)).join('');
+    // What the picked dish needs besides: say where it comes from.
+    const others = dish && farmTab === 'need' && !farmShow && (making || !farmBotOnly) ? Object.keys(dish.materials).filter(id => !all.includes(id)) : [];
+    const rest = others.length ? heading(_t('这里没有的食材')) + others.map(id => `<div class="farm-card farm-other">${farmPic(id)}<b>${D.rarity(D.ITEMS[id].tier)} ${D.ITEMS[id].name}</b>${dishNote(id)}<small>${D.growPlan(id) ? _t('去地里种') : _t('靠探索、市场或交换')}</small></div>`).join('') : '';
+    const finds = `<div class="filter-bar farm-find">${PICK.key({ list: farmDishes(), value: farmDish, name: _t('按菜谱找食材'), attr: 'id="farmDishKey"' })}${PICK.key({ list: FARM_SORTS, value: farmSort, name: _t('排序'), attr: 'id="farmSortKey"' })}${
+      PICK.key({ list: [['', _t('全部')], ['ready', making ? _t('现在能做') : _t('现在能种')], ['short', _t('正缺的')], ['new', _t('新食材')]], value: farmShow, name: _t('显示范围'), attr: 'id="farmShowKey"' })}</div>`;
     const botKey = making ? '' : `<button class="bot-only ${farmBotOnly ? 'on' : ''}" id="farmBotOnly" aria-pressed="${farmBotOnly}">${BOT}${_t('帮手能种')}</button>`;
     show(farmHead(making ? _t('选择加工项目') : cost ? _t('修复并开工') + ` <span class="${poor ? 'short' : ''}">${itemIco(D.ITEMS.scrap_wire)}×${cost}</span>` : _t('选择生产项目'),
-      poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? D.rarityText(_t('做出 1 份 IV 级以上的食材，就能拿去地里种。')) : _t('收获后直接进仓库，供厨师做菜。'), botKey) + farmTabs(FARM_TABS, farmTab, 'farmTab-') +
-      '<div class="farm-list" id="farmList">' + (list.map(choice).join('') || '<p class="farm-found">' + (farmBotOnly && !making ? _t('这一类没有帮手能种的食材。') : _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。')) + '</p>') +
+      poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? D.rarityText(_t('做出 1 份 IV 级以上的食材，就能拿去地里种。')) : _t('收获后直接进仓库，供厨师做菜。'), botKey) + farmTabs(FARM_TABS, farmTab, 'farmTab-') + finds +
+      '<div class="farm-list" id="farmList">' + (rows + rest || '<p class="farm-found">' + (dish || farmShow ? _t('没有符合条件的食材。换个分类，或把筛选改回「全部」。') : farmBotOnly && !making ? _t('这一类没有帮手能种的食材。') : _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。')) + '</p>') +
       '<p class="farm-found">' + _t`图鉴已收录 ${all.filter(id => state.discoveredItems.includes(id)).length}/${all.length} 种` + '</p></div><div class="farm-dock">' +
       (empty > 1 ? `<p class="slot-note">${making ? _t`一起开几台机器（共 ${empty} 台）` : _t`一起种几个空槽（共 ${empty} 个）`}${limit && ` <b>${limit}</b>`}</p><div class="slot-row"><div class="farm-tabs slot-strip" id="slotStrip">` +
         Array.from({ length: empty }, (_, k) => k + 1).map(n => `<button id="slots-${n}" class="${n === slots ? 'on' : ''}" aria-pressed="${n === slots}" aria-label="${making ? _t`${n} 台` : _t`${n} 槽`}" ${n > Math.max(1, most) ? 'disabled' : ''}>${n}</button>`).join('') + '</div>' +
@@ -7897,6 +7988,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       (sizes.length > 1 ? farmTabs(sizes.map(n => [n, slots > 1 ? _t`每槽 ${n} 批` : _t`连种 ${n} 批`]), farmTimes, 'size-', 'farm-sizes') : bulkFrom ? '<p class="farm-found">' + _t`工厂 Lv.${bulkFrom} 起，${D.rarity(D.ITEMS[farmPick].tier)}可以一次连种多批` + '</p>' : '') +
       goKey('farmGo', !picked ? _t('先选一个项目') : short || (making ? _t('加工') + (slots > 1 ? ' ' + _t`${slots} 台` : '') : BEDS[picked.bed].action + (slots > 1 ? ' ' + _t`${slots} 槽` : '')) + ' · ' + D.ITEMS[farmPick].name + ' ×' + picked.count * farmTimes * slots + ' · ' + mins(growMs(picked) * farmTimes), picked && !short) + '</div>', 'pick');
     for (const [t] of FARM_TABS) $('farmTab-' + t).onclick = () => { farmTab = t; farmPick = ''; drawFarm(); $('farmList').scrollTop = 0; };
+    const refind = f => e => { f(e.target.value); drawFarm(); $('farmList').scrollTop = 0; };
+    $('farmDishKey').onchange = refind(v => { farmDish = v; if (v) farmTab = 'need'; });
+    $('farmSortKey').onchange = refind(v => { farmSort = v; });
+    $('farmShowKey').onchange = refind(v => { farmShow = v; });
     on('farmBotOnly', () => { farmBotOnly = !farmBotOnly; drawFarm(); $('farmList').scrollTop = 0; });
     for (const { id } of list) $('grow-' + id).onclick = () => { if (farmOpen === i) { farmPick = id; drawFarm(); } };
     if (empty > 1) for (let n = 1; n <= empty; n++) $('slots-' + n).onclick = () => { farmSlots = n; drawFarm(); };

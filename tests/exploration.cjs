@@ -349,6 +349,19 @@ console.log('Special fees and defeat losses passed');
   press('labFilter','cat','season');assert(html().includes('data-pick="ash_salt"')&&!html().includes('data-pick="rotten_beef"'));
   b.game.step([]);press('labFilter','tier',5);
   assert(html().includes('没有符合筛选的素材'));
+  // Traits, tastes and counts filter and sort. What is chosen stands on top, whatever the filter says.
+  press('labFilter','cat','');press('labFilter','tier','');
+  t.vault={s_puffer:3,z_tea_oil:12,rad_fish:5,ash_salt:60,jerky_beef:1};
+  const set=(key,val,pot=[])=>{const btn={dataset:{labKey:key},value:val};b.get('labRoot').querySelectorAll=s=>s==='[data-lab-key]'?[btn]:[];b.game.step(pot);btn.onchange()};
+  const list=()=>[...html().split('id="labList"')[1].matchAll(/data-pick="([^"]+)"/g)].map(m=>m[1]).join(),top=()=>[...(html().split('id="labTop"')[1]||'').split('id="labList"')[0].matchAll(/data-pick="([^"]+)"/g)].map(m=>m[1]).join();
+  set('sort','count-down');assert.equal(list(),'ash_salt,z_tea_oil,rad_fish,s_puffer,jerky_beef');
+  set('sort','count-up');assert.equal(list(),'jerky_beef,s_puffer,rad_fish,z_tea_oil,ash_salt');
+  set('least','5');assert.equal(list(),'rad_fish,z_tea_oil,ash_salt');set('least','');
+  set('trait','p');assert.equal(list(),Object.keys(t.vault).filter(i=>b.D.tasteOf(i).traits.includes('p')).sort((x,y)=>t.vault[x]-t.vault[y]).join());
+  set('trait','meet',[{...b.D.labItem('s_puffer'),raw:true}]);assert.equal(top(),'s_puffer');assert(list().includes('z_tea_oil')&&!list().includes('jerky_beef')&&!list().includes('s_puffer'));
+  // A taste the codex keeps back is not found by its filter.
+  for(const [id,x] of Object.entries(b.D.TASTE)){const def=b.D.ITEMS[id];if(!def||def.isSeasoning)continue;const f=[...x.flav].find(f=>!b.D.knownTaste(id).flav.includes(f));if(!f)continue;
+    t.vault={[id]:9};set('trait','');set('taste','f'+f);assert.equal(list(),'',id);set('taste','f'+b.D.knownTaste(id).flav[0]);assert.equal(list(),id);break}
 }
 { // Pace: first-lap hits earn extra, a missed tap or one extra lap is normal, repeated laps give the minimum.
   const b=boot(),t=b.state,q=()=>{const r={};for(const it of [...t.boxes.flat(),...t.staging])r[it.id]=(r[it.id]||0)+it.count;return r};
