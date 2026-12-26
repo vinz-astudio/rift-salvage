@@ -1,35 +1,38 @@
-const CACHE_NAME = 'rift-bistro-v13.78';
+const CACHE_NAME = 'rift-bistro-v13.79';
 // Music has its own store: it is fetched when first played and outlives a new game version. A changed tune needs a new name here.
 const MUSIC_CACHE = 'rift-music-v1';
+// Pictures have their own store too. A new version fetches only the ones that changed (art-sums.json),
+// so that an update costs a few kilobytes and not all eight megabytes again. While the game runs they come from the phone, never from the network first.
+const ART_CACHE = 'rift-art-v1', isArt = path => /\/(art|fonts)\//.test(path);
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=13.78',
-  './lang-en.js?v=13.78',
-  './i18n.js?v=13.78',
-  './data.js?v=13.78',
-  './items-extra.js?v=13.78',
-  './recipes-ur.js?v=13.78',
-  './talk-people.js?v=13.78',
-  './talk-diner.js?v=13.78',
-  './talk-stories.js?v=13.78',
-  './talk.js?v=13.78',
-  './plating-data.js?v=13.78',
-  './plating.js?v=13.78',
-  './iso-scene.js?v=13.78',
-  './feedback.js?v=13.78',
-  './adventure.js?v=13.78',
-  './cloud-sync.js?v=13.78',
-  './honors.js?v=13.78',
-  './boards.js?v=13.78',
-  './events.js?v=13.78',
-  './app.js?v=13.78',
-  './visit.js?v=13.78',
-  './social.js?v=13.78',
-  './help.js?v=13.78',
-  './guide.js?v=13.78',
-  './lessons.js?v=13.78',
-  './install.js?v=13.78',
+  './styles.css?v=13.79',
+  './lang-en.js?v=13.79',
+  './i18n.js?v=13.79',
+  './data.js?v=13.79',
+  './items-extra.js?v=13.79',
+  './recipes-ur.js?v=13.79',
+  './talk-people.js?v=13.79',
+  './talk-diner.js?v=13.79',
+  './talk-stories.js?v=13.79',
+  './talk.js?v=13.79',
+  './plating-data.js?v=13.79',
+  './plating.js?v=13.79',
+  './iso-scene.js?v=13.79',
+  './feedback.js?v=13.79',
+  './adventure.js?v=13.79',
+  './cloud-sync.js?v=13.79',
+  './honors.js?v=13.79',
+  './boards.js?v=13.79',
+  './events.js?v=13.79',
+  './app.js?v=13.79',
+  './visit.js?v=13.79',
+  './social.js?v=13.79',
+  './help.js?v=13.79',
+  './guide.js?v=13.79',
+  './lessons.js?v=13.79',
+  './install.js?v=13.79',
   './fonts/en.woff2',
   './art/plate.jpg',
   './art/greenhouse.webp',
@@ -114,21 +117,49 @@ const PRECACHE_URLS = [
   './icon-512.png'
 ];
 
+const full = url => new URL(url, self.location).href;
+async function sumOf(res) {
+  const told = res.headers.get('x-sum'); if (told) return told;
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer()))].slice(0, 8).map(n => n.toString(16).padStart(2, '0')).join('');
+}
+// Stores a picture together with its fingerprint, worked out from what really arrived: a copy that is still the old one is found again next time.
+async function keepArt(cache, url, res) {
+  const body = await res.arrayBuffer(), type = res.headers.get('content-type') || '', x = await sumOf(new Response(body));
+  await cache.put(url, new Response(body, { headers: { 'content-type': type, 'x-sum': x } }));
+}
+// Brings the stored pictures up to date: art-sums.json (tools/art-sums.py) tells which ones changed, and only those are fetched.
+async function freshArt(cache, url, sums) {
+  const kept = await cache.match(url), old = kept || await caches.match(url), want = sums[new URL(url).pathname.slice(new URL('./', self.location).pathname.length)];      // old: the store of versions up to v13.78
+  if (old && (!want || await sumOf(old) === want)) { if (!kept) await keepArt(cache, url, old); return; }
+  const res = await fetch(url, { cache: 'no-cache' }).catch(() => null);
+  if (res?.status === 200) await keepArt(cache, url, res);
+  else if (!old) throw new Error('no picture: ' + url);
+  else if (!kept) await keepArt(cache, url, old);
+}
+// Six at a time: a phone line is not blocked for the game itself.
+async function freshAll(urls) {
+  const cache = await caches.open(ART_CACHE), left = urls.map(full), sums = await fetch('./art-sums.json', { cache: 'no-store' }).then(res => res.ok ? res.json() : {}, () => ({}));
+  await Promise.all(Array.from({ length: 6 }, async () => { while (left.length) await freshArt(cache, left.shift(), sums); }));
+}
+const ART_URLS = PRECACHE_URLS.filter(isArt), CODE_URLS = PRECACHE_URLS.filter(url => !isArt(url));
+
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
+    Promise.all([caches.open(CACHE_NAME).then(cache => cache.addAll(CODE_URLS)), freshAll(ART_URLS)]).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== MUSIC_CACHE).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    for (const k of await caches.keys()) if (![CACHE_NAME, MUSIC_CACHE, ART_CACHE].includes(k)) await caches.delete(k);
+    const art = await caches.open(ART_CACHE), wanted = new Set(ART_URLS.map(full));
+    for (const req of await art.keys()) if (!wanted.has(req.url)) await art.delete(req);
+    await self.clients.claim();
+  })());
 });
 
-// Network-first with cache fallback for offline PWA support
+let compared = false;
+// The page itself: network-first with cache fallback for offline PWA support
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -142,6 +173,19 @@ self.addEventListener('fetch', event => {
       if (res.status === 200) event.waitUntil(cache.put(event.request, res.clone()).catch(() => {}));
       return res;
     }));
+    return;
+  }
+  if (isArt(url.pathname)) {
+    // From the phone at once. Once per launch the list of fingerprints is read, so a redrawn picture is there at the next launch.
+    event.respondWith(caches.open(ART_CACHE).then(async cache => {
+      const kept = await cache.match(url.href);
+      if (!compared) { compared = true; event.waitUntil(new Promise(go => setTimeout(go, 8000)).then(() => freshAll(ART_URLS)).catch(() => {})); }
+      return kept || fetch(event.request);
+    }));
+    return;
+  }
+  if (url.searchParams.get('v')) {      // a script or style names its version: what is stored under that name never changes
+    event.respondWith(caches.match(event.request).then(kept => kept || fetch(event.request)));
     return;
   }
   const req = event.request.mode === 'navigate'

@@ -22,7 +22,7 @@
     { "file": "book.webp", "cols": 8, "rows": 6, "cell": 112, "key": "alpha", "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42], "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "heat.webp", "cols": 4, "rows": 3, "cell": 200, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-26" },
     { "file": "shards.webp", "cols": 4, "rows": 3, "cell": 200, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-26" },
-    { "file": "tap.webp", "cols": 6, "rows": 2, "cell": 200, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-26" },
+    { "file": "tap.webp", "cols": 6, "rows": 3, "cell": 200, "key": "alpha", "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], "source": "OpenAI image generation (Codex), 2026-12-26" },
     { "file": "end-back.webp", "cols": 2, "rows": 1, "cell": 560, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-26" },
     { "file": "end-zh.webp", "cols": 4, "rows": 3, "cell": 240, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-26" },
     { "file": "end-en.webp", "cols": 1, "rows": 4, "cell": 560, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-26" },
