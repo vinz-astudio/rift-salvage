@@ -316,11 +316,11 @@ def scene():
 
 
 def lifting():
-    """lift.webp: the figures of people.png in the same order, both hands up. Cell 240, feet on y = 236, every figure as big as the standing one.
-    Prints HANDS for iso-scene.js: where the palms are, x and y from the foot point."""
+    """lift.webp: the figures of people.png in the same order, both hands together above the head like a shelf. Cell 240, feet on y = 236, every figure as big as the standing one.
+    Prints HANDS for iso-scene.js: the middle and the top of the palms, from the foot point."""
     people, cell, hands = np.asarray(Image.open(OUT / 'people.png').convert('RGBA')).astype(float), 240, []
     atlas = Image.new('RGBA', (cell * 8, cell * 4))
-    for row, name in enumerate(('up-front', 'up-back', 'up-front2', 'up-back2')):
+    for row, name in enumerate(('lift-front', 'lift-back', 'lift-front2', 'lift-back2')):
         for i, f in enumerate(cells(name, 4, 2, True)):
             base = np.zeros((cell, cell, 4)); base[40:, 20:220] = people[row * 200:row * 200 + 200, i * 200:i * 200 + 200]
             best = None
@@ -340,13 +340,12 @@ def lifting():
             im[..., :3] = ((grey + (im[..., :3] - grey) * sat0 / sat) * light0 / light).clip(0, 255)
             im = Image.fromarray(im.round().astype(np.uint8), 'RGBA'); atlas.alpha_composite(im, (i * cell + x, row * cell + 236 - h))
             m = np.asarray(im)[..., 3] > 100; m = np.pad(m, ((236 - h, 4), (x, cell - x - w)))
-            side = []
-            for lo, hi in ((0, 120), (120, 240)):          # the palm: the highest point near the outer edge of each side
-                cols = [k for k in range(lo, hi) if m[:236 - round(h * .62), k].any()]; edge = cols[:20] if lo == 0 else cols[-20:]
-                top = min(int(np.argmax(m[:, k])) for k in edge); at = [k for k in edge if np.argmax(m[:, k]) <= top + 6]
-                side.append((sum(at) / len(at), top))
-            hands.append([round((side[0][0] + side[1][0]) / 2 - 120), max(side[0][1], side[1][1]) - 236])
-            print(name, i, 'scale', round(s, 3), 'fit', round(best[0], 1), 'palms', side)
+            # The palms are the pale or dark line under which the green shows, level and near the middle: the height most columns there share.
+            cols = range(90, 151); tops = np.array([np.argmax(m[:, k]) for k in cols]); y = int(np.median(tops))
+            if row == 0 and i == 0: y = 236 - round(338 * s)       # the cook's hat stands higher than the hands before it: measured on the sheet
+            at = [k for k, v in zip(cols, tops) if abs(v - y) < 5] or [x + w // 2]
+            hands.append([round((min(at) + max(at)) / 2 - 120), y - 236])
+            print(name, i, 'scale', round(s, 3), 'fit', round(best[0], 1), 'palms', min(at), max(at), y)
     atlas.save(OUT / 'lift.webp', quality=88, method=6, alpha_quality=95)
     print('HANDS =', hands)
     return hands

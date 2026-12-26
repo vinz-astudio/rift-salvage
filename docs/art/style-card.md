@@ -39,7 +39,7 @@
 - 图鉴图集 `book.webp`：8 列 6 行，每格 112：厨具、培育设备、遗迹事件、旅商、自己研发的菜、宝箱怪，顺序见 `data.js` 的 `BOOK`。菜谱图集 `dishes.webp`：12 列 9 行，每格 88，顺序同 `UR_RECIPES`。两张都由 `tools/pack-codex.py` 拼成。界面里用 `D.bookPic`、`D.bookSprite`、`D.dishPic`，不用表情符号。
 - 活动首领图集 `bosses-event.webp`：5 列，每格 400，顺序同 `adventure.js` 的 BOSSES，是五位首领的不死形态：同一个角色，更大的轮廓、旧黄铜装甲和紫红裂隙光，底色各不相同（蓝黑、靛紫、深红配墨绿、黑配紫、墨绿）。只用在每周活动里。
 - 培育工厂：`greenhouse.webp` 是空温室（后墙放水罐、门和配电箱，中央通道，左蓝管供水，右黄线供电），`hall.webp` 是扩建时重复的一段地板，从排水沟切到前沿，由 `tools/build-hall.py` 从同一张图裁出。工位左右各一排，间距固定；未修复地块一律用 `growth.webp` 第 9 格的底座，不再借用餐厅家具或汽车当摆设。
-- 端菜图集 `lift.webp`：8 列 4 行，每格 240，顺序同 `people.png`，双手举高、手是空的，脚底 y = 236，大小和色调与站姿一致。菜由代码画在手上，手的位置见 `iso-scene.js` 的 HANDS（`tools/build-art.py` 的 `lifting()` 打印）。人物站姿改了，这张也要重做。
+- 端菜图集 `lift.webp`：8 列 4 行，每格 240，顺序同 `people.png`，双手在头顶正中并拢、掌心朝上成一个平台、手是空的（碗和罐的底很窄，手分开就碰不到），脚底 y = 236，大小和色调与站姿一致。菜由代码画在手上，手的位置见 `iso-scene.js` 的 HANDS（`tools/build-art.py` 的 `lifting()` 打印）。人物站姿改了，这张也要重做。
 - 走路只摆动腿和身体，不向出图模型要连续动画帧。
 
 
