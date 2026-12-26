@@ -65,14 +65,34 @@
   // Text the code did not produce (names inside old saves, other players' dishes):
   // translate known words, longest first, and keep the rest.
   let words = null, longest = 0;
+  function load() {
+    if (words) return;
+    words = new Map();
+    for (const [k, v] of Object.entries(dict)) if (k.length <= 16 && HAN.test(k) && !/[{<]/.test(k) && !/^\s|\s$/.test(k)) { words.set(k, v); longest = Math.max(longest, k.length); }
+  }
+  // Names that a player wrote stay as they are (Vinz). The names the game gives ('炭烤·辐射鱼') are made of its own words only: those are translated.
+  const own = new Set();
+  let ownRx = null;
+  _t.own = name => {
+    const n = dict && typeof name === 'string' ? name.trim() : '';
+    if (!HAN.test(n) || own.has(n)) return;
+    load();
+    if (words.has(n) || n.split(/[·的]/).every(p => !HAN.test(p) || words.has(p))) return;
+    own.add(n); ownRx = null;
+  };
   function any(text) {
     if (!dict || typeof text !== 'string' || !HAN.test(text)) return text;
+    if (own.size) {
+      ownRx ||= new RegExp('(' + [...own].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')');
+      if (ownRx.test(text)) return text.split(ownRx).map((p, i) => i % 2 ? p : some(p)).join('');
+    }
+    return some(text);
+  }
+  function some(text) {
+    if (!HAN.test(text)) return text;
     const whole = dict[text.trim()];
     if (whole != null) return text.replace(text.trim(), () => whole);
-    if (!words) {
-      words = new Map();
-      for (const [k, v] of Object.entries(dict)) if (k.length <= 16 && HAN.test(k) && !/[{<]/.test(k) && !/^\s|\s$/.test(k)) { words.set(k, v); longest = Math.max(longest, k.length); }
-    }
+    load();
     const out = [];
     let i = 0, plain = '';
     while (i < text.length) {

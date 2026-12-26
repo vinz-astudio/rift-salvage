@@ -70,6 +70,11 @@ assert.equal(got, EN[tplKey].replace('{0}', 'A').replace('{1}', 'B'), 'template 
 assert.equal(en.t.src(EN['原始火把']), '原始火把', 'English name maps back to its key');
 assert.equal(en.I.any('焦黑的原始火把'), (EN['焦黑'] ? EN['焦黑'] + ' ' : '焦黑') + EN['原始火把'], 'names in old saves are translated word by word');
 assert.equal(en.I.any('Plain text'), 'Plain text');
+{ // A name that a player wrote is never translated, alone or inside a sentence; a name the game gave is.
+  const was = en.I.any('酸雨烤蘑菇'), auto = '焦黑的原始火把'; assert.notEqual(was, '酸雨烤蘑菇');
+  en.t.own('酸雨烤蘑菇'); en.t.own(auto); en.t.own('Soup'); en.t.own(null);
+  assert.equal(en.I.any('酸雨烤蘑菇'), '酸雨烤蘑菇'); assert.equal(en.I.any('原始火把「酸雨烤蘑菇」'), EN['原始火把'] + '「酸雨烤蘑菇」'); assert(en.I.any(auto).includes(EN['原始火把']));
+}
 assert(en.I.picker().includes('translate="no"') && en.I.picker().includes('data-lang="zh"') && en.I.picker().includes('class="on" data-lang="en"'));
 let saved = 0;
 en.ctx.addEventListener('rift-lang-reload', () => saved++);

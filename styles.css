@@ -517,7 +517,9 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
 /* The two ratings of a dish: oranges over skulls in the top right corner of its card, the lit ones count */
 .star-corner { float: right; display: grid; gap: 3px; margin: 0 0 4px 10px; padding: 5px 7px; border-radius: 9px; background: #34282a; font-style: normal; }
 .star-corner > i { display: flex; gap: 2px; font-style: normal; }
-.star-corner i > i { width: 15px; height: 15px; font: normal 13px/15px sans-serif; text-align: center; }
+/* Centred by grid: a phone draws the orange wider than its cell, and centred text would push it out to the right only. */
+.star-corner i > i { display: grid; place-content: center; width: 15px; height: 15px; font: normal 11px/15px sans-serif; }
+.star-corner .skull-svg { width: 13px; height: 13px; }
 .star-corner .off { filter: grayscale(1); opacity: .32; }
 .skull-svg { display: block; width: 15px; height: 15px; }
 
@@ -2064,7 +2066,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena-meter strong .combo-lr .c-l { color:#9ff6ff; background:#124b5c; border:1px solid #3ce8ff88; padding:1px 6px; border-radius:999px; }
 .arena-meter strong .combo-lr .c-r { color:#ffd6c4; background:#5c2214; border:1px solid #ff784988; padding:1px 6px; border-radius:999px; }
 .arena-meter strong .combo-sub { font-size:11px; font-weight:800; color:#ffe7b3; background:#3b2230; border:1px solid #c88d4e66; padding:1px 7px; border-radius:999px; white-space:nowrap; }
-.arena-meter strong .combo-sub.max { background:#7b1fa2; color:#fff59d; border-color:#e040fb; box-shadow:0 0 8px #e040fb; }
+.arena-meter strong .combo-sub.tired { color:#c9b8ff; }
+.combo-sub.max { background:#7b1fa2; color:#fff59d; border-color:#e040fb; box-shadow:0 0 8px #e040fb; }
 .outer-charge-ring {
   position:absolute; inset:-10px; border-radius:50%; pointer-events:none; z-index:0;
   background:conic-gradient(var(--cc, #3ce8ff) calc(var(--charge, 0) * 1%), rgba(255,255,255,0.12) 0);
@@ -2824,6 +2827,8 @@ span.rarity {
 #restMenuPane .dish-top .plate-pic { justify-self:start; width:104px; margin:0; }
 #restMenuPane .dish-top .plate-pic > .pill-btn { width:100%; min-height:34px; padding:3px 4px; font-size:12px; line-height:1.2; white-space:normal; }
 #restMenuPane .dish-facts { min-width:0; overflow-wrap:anywhere; }
+#socialBody .dish-card .star-corner { float:none; width:max-content; margin:5px 0; }
+@media (max-width:360px) { #socialBody .dish-card .star-corner { padding:4px 5px; } #socialBody .dish-card .star-corner > i { gap:1px; } #socialBody .dish-card .star-corner i > i { width:12px; height:13px; font-size:9px; line-height:13px; } #socialBody .dish-card .star-corner .skull-svg { width:11px; height:11px; } }
 #restMenuPane .dish-facts .star-corner { float:none; width:max-content; max-width:100%; margin:6px 0 0; box-sizing:border-box; }
 #restMenuPane .dish-facts .rec-desc { margin-top:6px; }
 .plate-zoom { position:relative; display:block; width:100%; padding:0; border:0; border-radius:11px; line-height:0; cursor:zoom-in; background:radial-gradient(circle at 50% 40%,#fff7e5,#f2c97f); }

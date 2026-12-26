@@ -93,6 +93,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).filter(Boolean);
     const uid = String(doc.uid || doc.id || '');
     if (!uid) return null;
+    [clip(doc.name, 20), ...menu.filter(d => !d.recipe.isUR).map(d => d.name)].forEach(n => _t.own?.(n));
     const floorStyle = D.FLOOR_STYLES?.some(f => f.id === body.floorStyle) ? body.floorStyle : 'checker';
     const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
     return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
@@ -196,7 +197,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const m of list) {
       if (!m || !m.id || s.seen.includes(m.id) || typeof m.from !== 'string') continue;
       s.seen.push(m.id);
-      const who = { uid: m.from, code: clip(m.fromCode, 8) || codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24);
+      const who = { uid: m.from, code: clip(m.fromCode, 8) || codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24), names = [who.name, dish].filter(Boolean);
+      names.forEach(n => _t.own?.(n));
       // Mail sent before our last look was collected then, so an older date is false and must not open another day.
       const at = Math.max(Number(m.at) || Date.now(), s.polled || 0);
       if (m.type === 'order') {
@@ -204,17 +206,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!pay || !countOrder('paid', who.uid, at)) continue;
         G.state.gold += pay; G.book?.('in', pay);
         H.addFan(G.state, codeOf(who.uid));
-        addMail('player', 'record', _t`🍽️ ${who.name} 点了「${dish}」`, _t`支付 ${pay} 金币，已入账。`, { at });
+        addMail('player', 'record', _t`🍽️ ${who.name} 点了「${dish}」`, _t`支付 ${pay} 金币，已入账。`, { at, names });
       } else if (m.type === 'review') {
-        addMail('player', 'review', _t`📝 ${who.name} 评价了「${dish}」`, clip(m.text, R.reviewMax), { at });
+        addMail('player', 'review', _t`📝 ${who.name} 评价了「${dish}」`, clip(m.text, R.reviewMax), { at, names });
       } else if (m.type === 'friend_req') {
         if (s.friends.some(f => f.uid === who.uid)) continue;
         if (s.sent.includes(who.uid)) { befriend(who, true); continue; }          // both asked: no need to wait
         if (!s.requests.some(r => r.uid === who.uid)) s.requests.push({ ...who, at });
-        addMail('player', 'notice', _t`🤝 ${who.name} 申请加你为好友`, _t('打开「好友」处理申请。'), { at });
+        addMail('player', 'notice', _t`🤝 ${who.name} 申请加你为好友`, _t('打开「好友」处理申请。'), { at, names });
       } else if (m.type === 'friend_ok') {
         befriend(who, false);
-        addMail('player', 'notice', _t`🤝 ${who.name} 通过了你的好友申请`, _t`ID ${who.code}，可在「好友」里拜访。`, { at });
+        addMail('player', 'notice', _t`🤝 ${who.name} 通过了你的好友申请`, _t`ID ${who.code}，可在「好友」里拜访。`, { at, names });
       } else if (m.type === 'friend_bye') {
         s.friends = s.friends.filter(f => f.uid !== who.uid);
       }
@@ -563,6 +565,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).join('')}</div>
       <div class="mail-tools"><button class="pill-btn" id="mailOpenAll">一键打开</button><button class="pill-btn danger" id="mailClear">一键清空</button></div>`;
     const list = S().mail.filter(m => m.tab === mailTab);
+    for (const m of list) [...(m.names || []), ...[...String(m.title).matchAll(/「([^」]+)」/g)].map(q => q[1])].forEach(n => _t.own?.(n));
     const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信息。');
     $('socialBody').innerHTML = list.length ? list.map(m => _t`
       <div class="mail-item ${m.read ? '' : 'unread'} ${m.open ? 'open' : ''}" data-mail="${esc(m.id)}">
@@ -642,7 +645,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const left = ordersLeft(shop.uid);
     $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.D.money(G.state.gold)}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map((d, i) => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
-      return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b><small>${'★'.repeat(d.recipe.edibleStars) || '☆'} · 已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
+      return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b>${G.starCorner(d.recipe)}<small>已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
     }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     window.Plating?.fill($('socialBody'), i => { const r = shop.menu[i]?.recipe; return r && { ...r, methods: window.RIFT_VISIT.methodsOf(r) }; });

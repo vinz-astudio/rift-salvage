@@ -85,7 +85,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     alt3: { name: _t('交替左右 3 次'), tag: _t('交替'), need: 3, power: 2, every: 9, alt: true }, crit2: { name: _t('累计暴击 2 次'), tag: _t('暴击'), need: 2, power: 1.6, every: 7, crit: true },
     charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 6, every: 50, charge: true },
     side4: { name: _t('连续按对方位 4 次'), tag: _t('方位'), need: 4, power: 2, every: 8, side: true }, react1: { name: _t('引发一次属性反应'), tag: _t('连锁'), need: 1, power: 1.2, every: 5, react: true },
-    miss1: { name: _t('每次失误时'), tag: _t('失误'), need: 1, power: 2, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 3, low: true },
+    miss1: { name: _t('每次失误时（不造成伤害）'), tag: _t('失误'), need: 1, power: 2, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 3, low: true },
     start1: { name: _t('开场第一次按中（每场一次）'), tag: _t('开场'), need: 1, power: 5, start: true }
   };
   // ---- Tastes. Many skills leave one on the foe. A different one on top uses both up in a reaction, so the pair and the order matter.
@@ -124,7 +124,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     quantum: { name: _t('裂隙斩'), ico: '⚛️', text: (p, m) => _t`造成 ${dmg(155, p, m)} 伤害`, go: (b, p) => b.hurt(155 * p) },
     overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: (p, m) => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 ${dmg(10, 1, m)} 伤害（最多算 10 次）`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
     vamp_feast: { name: _t('嗜血盛宴'), ico: '🩸', text: (p, m) => _t`造成 ${dmg(115, p, m)} 伤害，4 连击以上时额外回 1 心`, go: (b, p) => { b.hurt(115 * p); if (b.combo >= 4 && b.lives < b.maxLives) b.heal(1); } },
-    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: (p, m) => _t`之后 ${times(p)} 次失误免伤并反击 ${dmg(115, p, m)} 伤害（触发当次不算）`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); b.parryDmg = Math.max(b.parryDmg || 0, 115 * p); } },
+    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: p => _t`之后 ${times(p)} 次失误不掉心，首领的反击和中毒也挡得住（触发当次不算）`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); } },
     fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +15%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
     armor_break: { name: _t('破甲重击'), ico: '💥', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +20%`, go: (b, p) => { b.hurt(60 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
     combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，之后 ${times(p)} 次失误不断连击并加宽下次判定（触发当次不算）`, go: (b, p) => { b.hurt(85 * p); b.lock = Math.max(b.lock, times(p)); } },
@@ -139,7 +139,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     centrifuge: { name: _t('离心回响'), ico: '🧬', text: p => _t`把上一个发动的技能再放一次，威力 ${Math.round(100 * p)}%`, go: (b, p) => { const was = b.prior; if (!was) return b.hurt(80 * p); b.cast(was.id, was.p * p); b.prior = was; } },
     dark_dish: { name: _t('黑暗料理'), ico: '☠️', el: b => Object.keys(ELEMENTS)[Math.floor(b.rng() * 4)], text: (p, m) => _t`随机一种：${dmg(175, p, m)} 伤害、回心加格挡、减速加宽、伤害加蓄力。属性也随机`, go: (b, p) => DARK[Math.floor(b.rng() * DARK.length)](b, p) },
     prep: { name: _t('提前备料'), ico: '🔪', text: p => _t`其他格的触发进度 +${times(p)}，蓄力 +${Math.round(8 * p)}%`, go: (b, p, self) => { b.prep(times(p), self); b.fill(8 * p); } },
-    feast: { name: _t('满汉全席'), ico: '🍱', text: p => _t`从所有技能格里随机抽 3 个技能各发动一次，威力 ${Math.round(50 * p)}%（离心回响和提前备料除外）`, go: (b, p) => { const pool = b.skills.flatMap(s => s.ids).filter(k => !COPIES.includes(k.id)); for (let i = 0; i < 3 && pool.length && b.hp > 0; i++) { const [k] = pool.splice(Math.floor(b.rng() * pool.length), 1); b.cast(k.id, .5 * p * rankPower(k.rank)); } } }
+    feast: { name: _t('满汉全席'), ico: '🍱', text: p => _t`从所有技能格里随机抽 3 个技能各发动一次，威力 ${Math.round(35 * p)}%（离心回响和提前备料除外）`, go: (b, p) => { const pool = b.skills.flatMap(s => s.ids).filter(k => !COPIES.includes(k.id)); for (let i = 0; i < 3 && pool.length && b.hp > 0; i++) { const [k] = pool.splice(Math.floor(b.rng() * pool.length), 1); b.cast(k.id, .35 * p * rankPower(k.rank)); } } }
   };
   // Percent of the attack a skill deals at once at power 1, without its conditions. A skill not listed deals none by itself.
   const SKILL_HIT = { torch: 70, freezer: 160, fry_drum: 75, microwave: 40, quantum: 155, vamp_feast: 115, armor_break: 60, combo_lock: 85, oven: 60, kiln: 85, solar: 105, jar: 35, cryo: 65 };
@@ -226,24 +226,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ATTACK = { base: 28, level: .7, press: 100 / 3, sharp: 50, side: 17, weave: 40 };
   const attackOf = (stats, level = 1) => Math.round((ATTACK.base + ATTACK.level * (Math.max(1, level) - 1) + (stats.dmg || 0) + (stats.petDmg || 0)) * 10) / 10;
 
+  const TIRED = { each: .2, most: 4 };   // at .15 hammering still beat an average player in some weeks (tools/event-kits.cjs)
   // One fight, without any screen. The ring reports each press and asks for speed and widths.
   // gear: the field equipment. The weapon adds damage to every hit, the armour starts the fight with saved misses.
   // picked: the skill slots, { on, ids: [{ id, rank }] }; { id, on, rank } is a slot with one skill.
   function battle(life, picked, gear = {}, equip, equipBag = [], level = 1) {
     const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 2.1 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
-    const weak = () => (b.vuln > 0 ? 1.2 : 1);
+    // Tiredness is the price of not dying (Vinz): each heart that a shield, a parry or a skill saves or gives back, and each combo a lock holds, adds one;
+    // each hit takes one away. Now and then it costs next to nothing, living on it all the time costs most of the damage.
+    const weak = () => (b.vuln > 0 ? 1.2 : 1) * (1 - TIRED.each * b.tired);
+    const comboUp = () => Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1);
     const b = {
       max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: attackOf(stats, level) - ATTACK.base, amp: 1,
-      dealt: 0, vuln: 0, sureCrit: 0, parry: 0, parryDmg: 115, fever: 0, lock: 0, altLastRight: null,
+      dealt: 0, vuln: 0, sureCrit: 0, parry: 0, still: false, tired: 0, owed: null, fever: 0, lock: 0, altLastRight: null,
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
       skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
       might: () => (ATTACK.base + b.bonus) / ATTACK.base,
-      hurt(n) { n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
+      hurt(n) { if (b.still) return; n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; if (b.owed !== null) b.owed += Math.min(n, b.maxLives - b.lives); b.lives = Math.min(b.maxLives, b.lives + n); },
       fill(n) { b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
       // Moves the other slots on, but the last step always takes a press.
       prep(n, self) { for (const k of b.skills) { const on = TRIGGERS[k.on]; if (!k.ids.some(o => o.id === self) && !on.charge && !on.start) k.count = Math.max(k.count, Math.min(on.need - 1, k.count + n)); } },
-      serve() { const n = b.pot; b.pot = 0; b.stew = 0; if (n) b.hurt(n); },
+      serve() { if (b.still) return; const n = b.pot; b.pot = 0; b.stew = 0; if (n) b.hurt(n); },
       // own: the power without the trigger's share, which is what an echo repeats.
       cast(id, p, own = p) {
         const k = SKILLS[id];
@@ -262,6 +266,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       speed: () => (b.slow ? SLOW.speed : 1) * (b.fever ? 1.2 : 1), arc: () => (b.slow ? SLOW.arc : 1) * (b.wide ? 1.4 : 1) * (1 + stats.arc), core: () => b.open ? .7 : .4,
       press(hit, sharp, right = false, zone = null) {
         b.dealt = 0; b.reacts = []; b.tasted = null; const fired = [];
+        // A press that misses never does damage (Vinz): what goes off on it only protects, heals and prepares. Hammering keeps a player alive, aiming scores.
+        b.still = !hit; b.owed = 0;
         b.amp = weak();                                                      // everything this press does strikes a weakened foe harder, skills too
         let all = false, saved = false, parried = false, chargeFired = false, chargeFull = false, comboMult = 1;
         const wasAlt = hit && b.altLastRight !== null && b.altLastRight !== right;
@@ -270,11 +276,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (!hit) {
           b.lastCrit = false;
           b.misses++; b.broken = true; b.steam = 0;
-          if (b.lock) { b.lock--; b.wide = Math.max(b.wide, 1); }
+          if (b.lock) { b.lock--; b.owed++; b.wide = Math.max(b.wide, 1); }
           else { b.combo = 0; b.comboL = 0; b.comboR = 0; }
-          if (b.parry) { b.parry--; saved = true; parried = true; b.hurt(b.parryDmg || 115); }
+          if (b.parry) { b.parry--; saved = true; parried = true; }
           else if (b.guard) { b.guard--; saved = true; }
-          else if (b.lives === 1 && b.last) { b.hurt(b.last); b.last = 0; b.lives = Math.min(2, b.maxLives); b.saved = saved = true; }
+          else if (b.lives === 1 && b.last) { b.still = false; b.hurt(b.last); b.still = true; b.last = 0; b.lives = Math.min(2, b.maxLives); b.saved = saved = true; }      // once in a fight
           else b.lives--;
         } else {
           const step = b.fever ? 2 : 1;
@@ -285,10 +291,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           else if (zone === 'left') { if (!right) b.comboL += step; else { if (b.comboL) b.broken = true; b.comboL = 0; } }
           else if (zone === 'right') { if (right) b.comboR += step; else { if (b.comboR) b.broken = true; b.comboR = 0; } }
           if (b.open) b.open--;
-          const normalPct = Math.min(.5, b.combo * .1);
-          const leftPct = Math.min(.5, b.comboL * .1);
-          const rightPct = Math.min(.5, b.comboR * .1);
-          comboMult = 1 + normalPct + leftPct + rightPct + Math.min(5, b.combo) * (stats.comboDmg || 0);
+          comboMult = 1 + comboUp() + Math.min(5, b.combo) * (stats.comboDmg || 0);
           const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04);
           let dmg = (sharp ? ATTACK.sharp : ATTACK.press) * comboMult;
           b.lastCrit = b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
@@ -336,10 +339,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // Each once per press at most, so reactions cannot feed each other without end.
         if (b.reacts.length) for (const k of b.skills) if (TRIGGERS[k.on].react && b.hp > 0) fire(k, TRIGGERS[k.on]);
         if (chargeFull || chargeFired) b.charge = 0;
+        b.still = false; b.tired = Math.min(TIRED.most, Math.max(0, b.tired - (hit ? 1 : 0)) + b.owed + (saved ? 1 : 0)); b.owed = null;
         return { fired, all, reacts: b.reacts, tasted: b.tasted, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
       },
       rushHit(forceCrit = false) {
-        const comboMult = 1 + Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1) + Math.min(5, b.combo) * (stats.comboDmg || 0);
+        const comboMult = 1 + comboUp() + Math.min(5, b.combo) * (stats.comboDmg || 0);
         const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04);
         const crit = forceCrit || b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
         let dmg = ATTACK.press * comboMult; b.amp = weak();
@@ -1987,5 +1991,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, TIRED, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

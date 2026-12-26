@@ -343,7 +343,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function normalizeExplore(save) {
     rescueUR(save);
-    for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) d.name = plainName(d.name) || _t('无名料理');
+    for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) { d.name = plainName(d.name) || _t('无名料理'); if (!d.isUR) _t.own?.(d.name); }
     // The report on the time away is only a card now. Older saves kept a copy of each one as mail.
     if (Array.isArray(save.social?.mail)) save.social.mail = save.social.mail.filter(m => !(m?.tab === 'game' && String(m.title).startsWith('🌙')));
     // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
@@ -2558,12 +2558,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const way = side => `<i class="way ${side}${zone === 'purple' ? ' both' : zone === side ? '' : ' off'}"></i>`;
     const cb = $('arenaCombo');
     const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
-    const totalPct = normPct + lPct + rPct;
+    const totalPct = normPct + lPct + rPct, tired = b.tired ? Math.round(b.tired * window.RIFT_ADVENTURE.TIRED.each * 100) : 0;
     const comboHtml = rush
       ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
       : `<span class="combo-main">${way('left')}<span class="combo-num" data-n="×${ringCombo()}">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
-      + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
+      + (tired ? `<small class="combo-sub tired">${_t`疲劳 −${tired}%`}</small>` : totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
     if (cb.comboHtml !== comboHtml) { cb.comboHtml = comboHtml; cb.innerHTML = comboHtml; }      // the same text is not drawn again: it would cut the jump short
     // Light on the ring belongs to the rapid taps. While the player aims, the track stays bare.
     const ringData = $('captureRing')?.dataset; if (ringData) ringData.lit = rush ? Math.max(2, Math.ceil(activeTarget.heat || 0)) : 0;
@@ -4516,6 +4516,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const d = wip();
     if (!canServe() || !takeRaw()) return;
     const r = D.evaluateDish(d.pot), vessel = D.ITEMS[d.vessel] ? d.vessel : 'cracked_bowl';
+    _t.own?.(plainName(d.name));
     const dish = {
       id: Date.now(), name: plainName(d.name).trim() || autoName(d), isUR: false,
       steps: d.steps.length, reqLevel: D.stepsToLevel(d.steps.length),
@@ -6127,7 +6128,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const dish = find(), name = plainName(typed).trim().slice(0, 24);
     if (!dish || !name || name === dish.name) return;
     window.RIFT_SOCIAL?.renamed(dish, state.menu[id] ? priceOf(dish) : 0);
-    dish.name = name;
+    dish.name = name; _t.own?.(name);
     for (const s of state.seats) if (s?.dishId === dish.id) s.dishName = name;   // orders already taken show the new name too
     noteGuide('rename_dish');
     saveState(); renderRestaurantMenu();
@@ -9271,7 +9272,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, codexBook, fameForNew, fameForRecipe,
+    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },
