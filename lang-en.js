@@ -1282,6 +1282,7 @@ window.RIFT_EN = {
   "进入餐厅后播放音乐，探索、战斗和培育各有自己的曲子。": "Music plays after entering the diner. Exploring, fights and the factory have their own tunes.",
   "画面抖动遵循系统的减少动态效果设置。": "Screen shake follows system Reduce Motion.",
   "轻触力度由系统决定。": " Tap strength is set by your device.",
+  "没有震动时：先取消手机的静音模式，再打开系统设置里的「触摸反馈」和「媒体震动」。Firefox 不支持震动。": "No vibration? Take the phone off silent, then turn on Touch feedback and Media vibration in the system settings. Firefox cannot vibrate.",
   "当前浏览器不支持设备震动。": " Vibration is not supported in this browser.",
   "荒漠": "Wasteland",
   "菌沼": "Spore Marsh",

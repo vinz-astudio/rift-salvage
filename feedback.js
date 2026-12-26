@@ -412,7 +412,7 @@ window.BistroAudio = (() => {
     }
     const hint = document.createElement('div');
     hint.className = 'gm-hint';
-    hint.textContent = part !== 'screen' ? _t('进入餐厅后播放音乐，探索、战斗和培育各有自己的曲子。') : _t('画面抖动遵循系统的减少动态效果设置。') + (iosTap ? _t('轻触力度由系统决定。') : navigator.vibrate ? '' : _t('当前浏览器不支持设备震动。'));
+    hint.textContent = part !== 'screen' ? _t('进入餐厅后播放音乐，探索、战斗和培育各有自己的曲子。') : _t('画面抖动遵循系统的减少动态效果设置。') + (iosTap ? _t('轻触力度由系统决定。') : navigator.vibrate ? _t('没有震动时：先取消手机的静音模式，再打开系统设置里的「触摸反馈」和「媒体震动」。Firefox 不支持震动。') : _t('当前浏览器不支持设备震动。'));
     card.appendChild(hint);
   }
   document.addEventListener('pointerdown', unlock, true);
@@ -422,7 +422,7 @@ window.BistroAudio = (() => {
     if (!key) return;
     cue('tap');
     if (prefs.vibration && navigator.vibrate && key.matches(targets)) {
-      try { buzz(12, true); } catch {}
+      try { buzz(20, true); } catch {}
     }
   }, true);
   document.addEventListener('visibilitychange', () => {
