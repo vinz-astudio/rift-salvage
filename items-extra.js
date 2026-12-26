@@ -301,9 +301,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     rad_fish:SH/cd/sw/pm rust_loach:SH/cd/sw/m glow_shrimp:ST/rwe/s/ mutant_squid:HOT/ecd/s/m crystal_crab:STO/swe/h/ pure_salmon:STHO/ehd/s/
     acid_jelly:HT/er/sw/pn oil_clam:HO/we/s/m rust_snail:HN/ce/h/m neon_eel:WT/cgd/s/ wire_octopus:HT/cre/w/n mud_frog:HN/crs/ew/m salt_kelp:ST/we/g/P
     glass_prawn:STO/rew/s/ steel_turtle:TBN/swg/h/m abyss_scallop:TOW/ehc/s/ amber_caviar:TSOW/hew/s/ glacier_uni:TSOH/ehg/sw/ mold_moss:HT/cd/sw/p
-    acid_herb:WT/ew/r/P deer_mushroom:OT/scw/e/ glow_spore_cap:TOH/cdg/w/pn sweet_tuber:WO/gcd/h/ ruin_truffle:OTWB/dch/s/ rad_turnip:TS/sw/rh/
-    thorn_cactus:ST/ce/hw/ ash_bamboo:TO/sew/r/ smog_onion:TO/sc/r/nM rust_potato:TO/cg/h/ blue_corn:WO/swc/r/ spore_lotus:TS/gsw/r/
-    ember_pepper:TS/cds/r/ velvet_ear:SHT/ehd/s/ crystal_melon:TSW/hdc/rw/ star_berry:WSO/hde/sw/ golden_matsutake:OTSW/cew/s/ rotten_boot:TO/ce/h/m
+    acid_herb:WT/ew/r/Po deer_mushroom:OT/scw/e/ glow_spore_cap:TOH/cdg/w/pn sweet_tuber:WO/gcd/h/t ruin_truffle:OTWB/dch/s/ rad_turnip:TS/sw/rh/
+    thorn_cactus:ST/ce/hw/w ash_bamboo:TO/sew/r/ smog_onion:TO/sc/r/nM rust_potato:TO/cg/h/ blue_corn:WO/swc/r/ spore_lotus:TS/gsw/r/
+    ember_pepper:TS/cds/r/ velvet_ear:SHT/ehd/s/ crystal_melon:TSW/hdc/rw/h star_berry:WSO/hde/sw/ golden_matsutake:OTSW/cew/s/ rotten_boot:TO/ce/h/m
     cracked_bowl:TS/cr/h/ guitar_case:OW/crs/hd/ rust_plate:OS/cg/hd/ tough_leather:TS/ce/hd/m wet_mud:TB/dh/sw/m old_cloth:SO/ch/sd/
     banana_leaf:TO/csw/e/M scrap_wire:SO/ces/d/pn broken_glass:WT/cg/hr/p char_wood:WO/wg/cd/M old_battery:SWT/ecd/h/pn pot_bottom:OT/cwr/h/
     empty_can:ST/cr/h/ rust_helmet:TS/cwe/h/ broken_kettle:ST/wcr/h/ tin_lunchbox:TW/wc/h/ beast_pelvis:TOB/crw/h/ cracked_pot:TO/gwc/hd/
@@ -325,10 +325,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     s_starfish:SH/cs/h/m s_barnacle:SO/cw/h/m s_river_shrimp:TH/rw/s/ s_silver_bait:TH/ew/s/ s_mud_crab:BS/gsw/h/m s_eel_bone:TH/cre/h/
     s_clam_meat:TH/wge/s/ s_ray_wing:SHN/dcs/e/pm s_halibut:SOT/wcr/s/ s_red_snapper:HST/gcs/e/ s_salmon_roe:TWS/hed/sw/ s_king_oyster:SOTH/hcd/s/
     s_moon_jelly:SHNO/hed/r/ s_abyss_pearl:TOWS/ehd/s/ p_rotten_leaf:SH/dc/sw/m p_bitter_root:WT/wc/hd/P p_ash_sprout:SH/ec/r/ p_wild_leek:TO/cg/w/M
-    p_rust_melon:TO/cg/sw/ p_sour_plum:WT/dh/s/P p_rad_cabbage:SH/wsc/r/ p_milk_shroom:TO/scw/e/N p_iron_yam:WS/gsc/r/ p_flame_chili:ST/dcs/r/n
-    p_ghost_fern:SN/dhe/g/p p_moss_rice:WT/cwr/ge/ p_honey_fig:WS/dhc/s/ p_taro_ball:WO/gsc/h/ p_pumpkin:WT/crd/g/ p_morel:TOB/swc/e/
+    p_rust_melon:TO/cg/sw/h p_sour_plum:WT/dh/s/Po p_rad_cabbage:SH/wsc/r/ p_milk_shroom:TO/scw/e/Nh p_iron_yam:WS/gsc/r/t p_flame_chili:ST/dcs/r/n
+    p_ghost_fern:SN/dhe/g/pw p_moss_rice:WT/cwr/ge/ p_honey_fig:WS/dhc/s/b p_taro_ball:WO/gsc/h/s p_pumpkin:WT/crd/g/s p_morel:TOB/swc/e/
     p_snow_pear:WBS/hgw/r/ p_emerald_pea:TWO/ghc/r/ p_purple_okra:STH/dhc/gw/ p_amber_ginger:WTS/dcs/h/M p_night_orchid:WOS/dge/r/M p_chestnut:WTO/csd/g/
-    p_red_dates:WBT/gsw/d/P p_white_radish:TSH/swg/r/M p_frost_apple:WSO/hdc/r/ p_saffron_bud:WTOB/ech/d/N p_gold_bamboo:TOWS/sec/r/
+    p_red_dates:WBT/gsw/d/P p_white_radish:TSH/swg/r/Mo p_frost_apple:WSO/hdc/r/t p_saffron_bud:WTOB/ech/d/N p_gold_bamboo:TOWS/sec/r/
     p_black_truffle:TOBW/scw/h/ p_peach_pure:WSOB/hdg/sw/ p_ginseng:WBTO/swg/h/PN p_nettle:OT/ws/hr/n p_acorn:WT/sw/hd/ p_sea_buckthorn:WT/hd/s/
     p_kelp_shoot:SO/ew/d/ p_garlic_sprout:TH/sce/r/M p_lotus_seed:WT/gsw/h/P p_taro_stem:HT/dce/r/n p_blood_orange:WBT/hdc/w/ p_cloud_ear:WST/ghd/e/P
     p_pine_nut:TWH/rdh/c/ p_kiwi_mutant:WTS/hde/sw/ p_wasabi_root:TSOW/gdh/r/MP p_cherry_pure:WBOS/hdg/s/ p_ice_mushroom:TWOS/gsd/hr/P j_soda_can:SW/cr/h/
@@ -344,14 +344,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     j_star_steel:TBOS/cwre/hd/ j_rift_crystal:SWTO/cgde/hr/n`;
   // Seasonings: id:flavours it brings/traits.
   const SPICE_TASTE = `
-    acid_rain:S/M waste_oil:O/p rust_powder:B/ ash_salt:T/ rad_chili:H/M black_garlic:W/M old_soy:T/M wild_honey:W/PN monster_broth:T/m stardust_sugar:W/N
-    vinegar_dregs:S/M coal_ash:B/MP rust_brine:T/p spore_oil:O/ smoked_paprika:H/ cheese_dust:T/N rice_wine:W/M wasabi_paste:H/nM truffle_oil:O/M
-    bone_marrow_oil:O/ nectar_glaze:W/N pure_sea_salt:T/M z_dirty_water:B/m z_boiler_rust:B/p z_smoke_soot:B/p z_sour_whey:S/mN z_bitter_tea:B/P
-    z_sand_salt:T/ z_fish_sauce_bad:T/m z_rad_pepper:NH/M z_ginger_juice:H/M z_garlic_powder:H/M z_bean_paste:T/M z_onion_oil:O/M z_vinegar_rice:S/M
-    z_chili_oil:HO/ z_cumin_seed:H/M z_lemon_juice:S/MN z_malt_syrup:W/ z_sesame_paste:O/ z_herb_salt:T/MP z_oyster_sauce:TW/ z_butter_cream:O/N
-    z_curry_block:HN/M z_coco_milk:W/N z_red_wine:BS/M z_sake_lees:W/M z_miso_paste:T/M z_plum_sauce:SW/P z_mustard_seed:HS/M z_maple_drop:W/
+    acid_rain:S/M waste_oil:O/p rust_powder:B/ ash_salt:T/ rad_chili:H/M black_garlic:W/M old_soy:T/M wild_honey:W/PNs monster_broth:T/m stardust_sugar:W/Nb
+    vinegar_dregs:S/Mw coal_ash:B/MPs rust_brine:T/p spore_oil:O/ smoked_paprika:H/ cheese_dust:T/Nh rice_wine:W/M wasabi_paste:H/nM truffle_oil:O/M
+    bone_marrow_oil:O/ nectar_glaze:W/N pure_sea_salt:T/M z_dirty_water:B/m z_boiler_rust:B/p z_smoke_soot:B/p z_sour_whey:S/mN z_bitter_tea:B/Po
+    z_sand_salt:T/b z_fish_sauce_bad:T/m z_rad_pepper:NH/M z_ginger_juice:H/M z_garlic_powder:H/M z_bean_paste:T/M z_onion_oil:O/M z_vinegar_rice:S/Mt
+    z_chili_oil:HO/ z_cumin_seed:H/M z_lemon_juice:S/MNw z_malt_syrup:W/b z_sesame_paste:O/ z_herb_salt:T/MP z_oyster_sauce:TW/ z_butter_cream:O/Nh
+    z_curry_block:HN/M z_coco_milk:W/Nh z_red_wine:BS/M z_sake_lees:W/M z_miso_paste:T/M z_plum_sauce:SW/Po z_mustard_seed:HS/M z_maple_drop:W/
     z_vanilla_bean:W/M z_caviar_salt:T/ z_saffron_oil:O/PN z_pure_broth:T/MP z_truffle_salt:TO/M z_ghost_chili:HN/n z_toxic_lime:S/pM z_motor_grease:O/p
-    z_chalk_dust:B/P z_tea_oil:O/P z_rose_syrup:W/M
+    z_chalk_dust:B/Ps z_tea_oil:O/P z_rose_syrup:W/M
     z_ember_salt:TH/M z_deep_soy:TO/M z_void_nectar:WS/PMN`;
   const TASTE = global.RIFT_DATA.TASTE;
   for (const row of FOOD_TASTE.trim().split(/\s+/)) { const [id, rest] = row.split(':'), [flav, tex, own, traits] = rest.split('/'); TASTE[id] = { flav, tex, own, traits }; }
