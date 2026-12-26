@@ -2239,7 +2239,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     g.globalAlpha = 1;
     if (alive && !calm) requestAnimationFrame(next => fireStep(f0, next)); else f0.on = false;
   }
-  const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div><i class="tip-burst" aria-hidden="true"></i><i class="tip-burst" aria-hidden="true"></i>';
+  const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div>';
   let tipTurn = 0;
   function setHeat(n) { activeTarget.heat = n; const fx = $('heatFx'); if (fx?.dataset) fx.dataset.heat = Math.ceil(n); burn(); }
   // A broken combo turns the fire down to what the combo is worth now, step by step, as a stove that is shut. COOL: seconds to leave each step.
@@ -2279,15 +2279,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What was special about a press (crit, precise, armour cracked, parry, blocked, miss): it jumps up at the pointer and is gone upwards within half a second.
   // A plain hit says nothing here; the middle counts it.
   function tipPop(deg, word, kind) {
-    const stage = $('captureRing'), all = stage?.querySelectorAll?.('.tip-pop'), rings = stage?.querySelectorAll?.('.tip-burst');
+    const stage = $('captureRing'), all = stage?.querySelectorAll?.('.tip-pop');
     if (!all?.length) return;
     const i = tipTurn++ % all.length, a = deg * Math.PI / 180, left = (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top = (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', el = all[i], calm = stillness();
     el.className = 'tip-pop ' + kind; el.textContent = word;
-    Object.assign(el.style, { left, top }); Object.assign(rings[i].style, { left, top }); rings[i].className = 'tip-burst ' + kind;
+    Object.assign(el.style, { left, top });
     const big = kind === 'crit' ? 1.45 : 1.25, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - var(--ring)*${y})) scale(${s})`;
     el.getAnimations?.().forEach(x => x.cancel()); 
     if (word) el.animate?.([{ opacity: 1, transform: at(0, .4), easing: 'cubic-bezier(.2,.9,.4,1)' }, { opacity: 1, transform: at(.045, big), offset: .2 }, { opacity: 1, transform: at(.04, 1), offset: .36, easing: 'ease-in' }, { opacity: 0, transform: at(.2, .85) }], kind === 'crit' ? 620 : 500);
-    if (!calm) rings[i].animate?.([{ opacity: .95, transform: 'translate(-50%,-50%) scale(.45)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${kind === 'crit' ? 1.75 : 1.25})` }], { duration: 260, easing: 'ease-out' });
   }
   // Pieces that break off (art/shards.webp). Each place has its own few elements, made with the fight and used in turn, so nothing piles up in a long one.
   // Row 0 iron, row 1 red enamel, row 2 plate, its two halves and a star.
@@ -2295,8 +2294,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const chips = (kind, n) => Array.from({ length: n }, (_, i) => `<i class="chip ${kind}" style="${shardAt(i % 4, kind === 'iron' ? 0 : 1)}" aria-hidden="true"></i>`).join('');
   // The dots of the track are bulbs, every other one in one picture: they lie under the arc, over the track (see `face`).
   const bulbs = k => `<svg class="bulbs ${k ? 'b' : 'a'}" viewBox="0 0 360 360" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-dasharray="0 50.96" stroke-dashoffset="${k ? -25.48 : 0}"><circle cx="180" cy="180" r="146" stroke-width="21" stroke-opacity=".28"/><circle cx="180" cy="180" r="146" stroke-width="12"/><circle class="hot" cx="180" cy="180" r="146" stroke-width="6"/></g></svg>`;
-  const lightHtml = '<i class="glow in" aria-hidden="true"></i>' + bulbs(0) + bulbs(1) + '<i class="ring-sweep" aria-hidden="true"></i>';
-  const arcFlash = '<svg class="arc-flash" viewBox="0 0 360 360" aria-hidden="true"><path fill="none"/></svg>';
+  const lightHtml = '<i class="glow in" aria-hidden="true"></i>' + bulbs(0) + bulbs(1);
   const ironHtml = `<div class="plate-fx" id="plateFx" aria-hidden="true">${['star', 'whole', 'left', 'right'].map((k, i) => `<i class="plate ${k}" style="${shardAt([3, 0, 1, 2][i], 2)}"></i>`).join('')}${chips('iron', 8)}</div>`;
   // Hidden until they move, so that waiting pieces cost nothing. busy: the phone falls behind (fireStep), then a common hit throws nothing.
   const seen = frames => frames.map(k => ({ visibility: 'visible', ...k })), busy = () => fire?.gap > 30;
@@ -2316,25 +2314,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // The health a hit takes breaks off the band where it now ends (105 of 360 from the centre).
   function chipFoe(pct, lost) {
-    if (busy()) return;
+    if (busy() || !lit()) return;
     const a = pct * 3.6 * Math.PI / 180, s = Math.sin(a), c = Math.cos(a);
     throwChips($('captureRing'), 'red', lost > 5 ? 5 : lost > 1.5 ? 3 : 2, { left: (50 + 29.2 * s).toFixed(2) + '%', top: (50 - 29.2 * c).toFixed(2) + '%', dx: s, dy: -c, far: 34 });
   }
-  // A hit lights the arc that was struck and all bulbs, and sends a light along the track, the way the pointer came; the next arc lies on the other side.
-  // A miss cuts the power for a moment.
-  function sweepRing(deg, way, kind) {
-    const ring = $('captureRing'), flash = ring?.querySelector?.('.arc-flash'), lamps = ring?.querySelectorAll?.('.bulbs') || [], miss = kind === 'miss';
-    if (!flash?.animate || stillness()) return;
-    lamps.forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0 }] : seen([{ opacity: .7 }, { opacity: .7, offset: .3 }, { opacity: .1 }]), miss ? 620 : 360));
-    ring.querySelectorAll('.glow').forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0, offset: .5 }, {}] : [{ opacity: kind === 'crit' ? .6 : .42 }, {}], miss ? 620 : kind === 'crit' ? 480 : 320));
-    if (miss) return;
-    flash.setAttribute('class', 'arc-flash ' + kind); flash.firstElementChild.setAttribute('d', $('capArc').getAttribute('d'));
-    flash.animate(seen([{ opacity: kind === 'crit' ? .75 : .5, transform: 'none' }, { opacity: 0, transform: 'scale(1.05)' }]), { duration: kind === 'crit' ? 340 : 240, easing: 'ease-out' });
-    const el = $('captureRing')?.querySelector?.('.ring-sweep');
-    if (!el?.animate || stillness() || busy()) return;
-    el.className = 'ring-sweep ' + kind;
-    const at = d => `rotate(${(deg + way * d).toFixed(1)}deg) scaleX(${way})`, far = kind === 'crit' ? 330 : 220;
-    el.animate(seen([{ opacity: kind === 'crit' ? .5 : .28, transform: at(0) }, { opacity: 0, transform: at(far) }]), { duration: kind === 'crit' ? 520 : 380, easing: 'cubic-bezier(.2,.6,.5,1)' });
+  // Light and chips on the ring come with the rapid taps only: while the player aims, nothing moves on the track but the pointer.
+  const lit = () => !!activeTarget?.rush;
+  function pulseRing(strong) {
+    const ring = $('captureRing');
+    if (stillness() || busy() || !ring?.querySelectorAll) return;
+    ring.querySelectorAll('.bulbs').forEach(x => x.animate?.([{ opacity: 1 }, { opacity: .5 }], 200));
+    ring.querySelectorAll('.glow').forEach(x => x.animate?.([{ opacity: strong ? 1 : .8 }, {}], strong ? 300 : 200));
   }
   // Iron on the foe. crack: one plate gives way; bare: the last one splits in two; mend: the halves close again.
   function plateFx(note) {
@@ -2417,12 +2407,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
   }
   // After a press in a battle. was: the combo before it, deg: where the pointer was.
-  function pressFx({ note, hit, crit, parried, saved, sharp, right, was, deg, way, now }) {
+  function pressFx({ note, hit, crit, parried, saved, sharp, right, was, deg, now }) {
     const step = heatOf(now), leap = hit && step > heatOf(was);
     if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
     const cracked = hit && !crit && note === 'crack';
     tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : cracked ? _t('碎甲 ').trim() : sharp ? _t('精准') : '', cracked ? 'crack' : parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
-    sweepRing(deg, way, crit || parried ? 'crit' : !hit ? 'miss' : sharp ? 'sharp' : 'plain');
     if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
     else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
     if (leap) heatUp(step, now);
@@ -2565,6 +2554,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
     if (cb.comboHtml !== comboHtml) { cb.comboHtml = comboHtml; cb.innerHTML = comboHtml; }      // the same text is not drawn again: it would cut the jump short
+    // Light on the ring belongs to the rapid taps. While the player aims, the track stays bare.
+    const ringData = $('captureRing')?.dataset; if (ringData) ringData.lit = rush ? Math.max(2, Math.ceil(activeTarget.heat || 0)) : 0;
     const comboStep = rush ? Math.max(2, Math.ceil(activeTarget.heat || 0)) : heatOf(ringCombo());
     cb.className = ringCombo() || rush ? 'combo-t' + (comboStep + 1) : '';
     const outer = $('outerChargeRing');
@@ -2703,7 +2694,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (target.arena) {
       paintArena();
       recoil(hitRes.crit, r.taps % 2 === 1);
-      flashSides(r.taps % 2 === 1, hitRes.crit); bumpCombo(false, hitRes.crit);
+      flashSides(r.taps % 2 === 1, hitRes.crit); pulseRing(hitRes.crit); bumpCombo(false, hitRes.crit);
       spawnHitImpact({ dmg: r.finish ? 0 : hitRes.dealt, crit: hitRes.crit, right: r.taps % 2 === 1 });
     } else $('capHitsTxt').innerHTML = '<b>×' + r.taps + '</b>';
     cue('hit'); impact(hitRes.crit ? 55 : 34, hitRes.crit);
@@ -2885,7 +2876,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
             <circle cx="180" cy="180" r="174" fill="#2f1f29" stroke="#4a2c22" stroke-width="6"/>
             <circle id="capTrack" cx="180" cy="180" r="146" fill="none" stroke="#4a313e" stroke-width="42"/>
-            <circle cx="180" cy="180" r="146" fill="none" stroke="#93695a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 25.48"/>
+            <circle cx="180" cy="180" r="146" fill="none" stroke="#694a50" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 25.48"/>
             ${target.arena ? `</svg>${lightHtml}<svg class="ring-top" viewBox="0 0 360 360" aria-hidden="true">` : ''}<g id="capFake" fill="none"></g>
             <path id="capArcEdge" fill="none" stroke="#4a2c22" stroke-width="50" stroke-linecap="butt"/>
             <path id="capArc" fill="none" stroke="${t.color}" stroke-width="42" stroke-linecap="butt"/>
@@ -2948,7 +2939,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           ${heatHtml()}
           <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${arcFlash}${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -3127,7 +3118,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ], heavy ? activeTarget.arena ? 270 : 190 : 120);
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
-    const was = activeTarget.battle.combo, deg = capAngle, way = capDir;
+    const was = activeTarget.battle.combo, deg = capAngle;
     const b = activeTarget.battle, phase = bossPhase(b), foe = activeTarget.boss?.play ? activeTarget.boss : null, fake = activeTarget.fake;
     const zone = activeTarget.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : null;
     const decoy = !!fake && !hit && !late && (capAngle - fake.deg + 360) % 360 <= fake.span;
@@ -3206,7 +3197,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
-    if (activeTarget?.arena) pressFx({ note: r.note, hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, way, now: b.combo });
+    if (activeTarget?.arena) pressFx({ note: r.note, hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, now: b.combo });
   }
 
   window.addEventListener('keydown', e => {

@@ -1882,8 +1882,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .arena-scene[data-boss="boss5"][data-phase="3"] { background:radial-gradient(ellipse at 50% 40%,#fff,#e0559a 26%,#4fa0b8 50%,#2a1c4a 74%,#120e1e 90%); }
 /* Each boss changes the ring in its own way. */
 .play-counter #capTrack { stroke:#6b2230; }   /* everything outside the arc bites */
-.play-wild #capTrack { stroke:#2c4a5c; transition:stroke .15s; } .play-wild.surge #capTrack { stroke:#2f93a8; } .play-wild.slack #capTrack { stroke:#2a2c48; }
-.play-counter.play-wild #capTrack { stroke:#6b2230; } .play-counter.play-wild.surge #capTrack { stroke:#a83f58; } .play-counter.play-wild.slack #capTrack { stroke:#3a1822; }
+.play-wild #capTrack { stroke:#2d3a4a; transition:stroke .3s; } .play-wild.surge #capTrack { stroke:#2e4f5f; } .play-wild.slack #capTrack { stroke:#292b3f; }   /* the pace shows as a shade of the track, no brighter: the eye belongs to the pointer */
+.play-counter.play-wild #capTrack { stroke:#5c2030; } .play-counter.play-wild.surge #capTrack { stroke:#7a2c42; } .play-counter.play-wild.slack #capTrack { stroke:#3f1a26; }
 .armored:not(.play-colour) #capArc { stroke:#8f9daa; } .armored #capArcCandy, .armored #capFake path:nth-child(3) { stroke:#3d4752; stroke-opacity:.5; }   /* plates: only the bright centre gives way */
 .foe-icon-pill.is-grade { border-color:var(--gc); color:var(--gc); }
 #arenaFoe.foe-dodge { animation:foe-dodge .24s ease-out; } @keyframes foe-dodge { 45% { transform:translateX(34px) skewX(-10deg); } }
@@ -3228,7 +3228,6 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .tip-pop { position:absolute; margin-top:calc(var(--ring)*-.1); display:flex; align-items:baseline; gap:3px; opacity:0; pointer-events:none; white-space:nowrap; font-weight:900; line-height:1; color:#fff6d8; -webkit-text-stroke:3.5px #35181d; paint-order:stroke fill; }
 .tip-pop { font-size:17px; } .tip-pop.crit { color:#ffe14d; font-size:25px; -webkit-text-stroke-width:5px; } .tip-pop.parry { color:#7ff5d3; font-size:22px; } .tip-pop.crack { color:#dbe6f0; font-size:20px; } .tip-pop.sharp { color:#b9ffd0; }
 .tip-pop.miss { color:#ff9184; } .tip-pop.held { color:#a9dcff; }
-.tip-burst { position:absolute; width:calc(var(--ring)*.17); height:calc(var(--ring)*.17); box-sizing:border-box; border:3px solid #fff3c4; border-radius:50%; opacity:0; pointer-events:none; } .tip-burst.crit { border-color:#ffe14d; border-width:5px; } .tip-burst.miss { border-color:#ff7b6d; } .tip-burst.held { border-color:#8fd0ff; } .tip-burst.parry { border-color:#7ff5d3; }
 .heat-word { position:absolute; z-index:7; left:0; right:0; bottom:calc(var(--under) + 52px); display:grid; justify-items:center; gap:3px; opacity:0; pointer-events:none; text-align:center; font-weight:900; line-height:1; color:#ffd24a; -webkit-text-stroke:5px #35141b; paint-order:stroke fill; }
 .heat-word b { font-size:26px; } .heat-word small { font-size:14px; font-weight:900; color:#fff6d8; -webkit-text-stroke-width:4px; } .heat-word.h2 { color:#ff9b38; } .heat-word.h3 { color:#ff6547; } .heat-word.h4 { color:#ffc83d; }
 .combo-num { display:inline-block; -webkit-text-stroke:.2em #4a2c22; paint-order:stroke fill; } .arena-meter .combo-main .way { font-size:max(13px,.5em); }
@@ -3243,32 +3242,26 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .combo-t5 .combo-num::after { content:attr(data-n); position:absolute; inset:0; -webkit-text-stroke:0; color:transparent; background:linear-gradient(100deg,#ffd24a 0 14%,#ff7a6b 30% 42%,#62e0cd 58% 70%,#ffd24a 86%) 0 0/140% 100%; -webkit-background-clip:text; background-clip:text; }
 @media (prefers-reduced-motion:no-preference) { .combo-t5 .combo-num::after { animation:combo-flow 2s steps(30) infinite; } }
 @keyframes combo-flow { from { background-position:350% 0; } to { background-position:0 0; } }
-/* Light on the ring (app.js: lightHtml, sweepRing): the dots of the track are bulbs that go on and blink in turn as the heat rises, a struck arc flares,
-   and a light runs along the track under the next arc. Only faded and turned, never painted again. */
-.ring-top, .bulbs, .arc-flash, .ring-sweep { position:absolute; inset:0; pointer-events:none; }
-.ring-sweep { border-radius:50%; opacity:0; --c:#fff3c9; background:conic-gradient(from -122deg,transparent 0 3%,color-mix(in srgb,var(--c) 35%,transparent) 18%,color-mix(in srgb,var(--c) 75%,transparent) 29%,var(--c) 33.5%,transparent 34%); mask:radial-gradient(closest-side,transparent 69.5%,#000 70.5% 92%,transparent 93%); }
-.ring-sweep.sharp { --c:#ffe08a; } .ring-sweep.crit { --c:#ffc23a; }
-/* The pointer and the arc stay the brightest things on the ring: every light here is a tint below them, and only a press lifts it for a moment. */
+/* Light on the ring (app.js: lightHtml, pulseRing), only while the player taps rapidly (data-lit = the step of the fire, 0 while aiming): the dots of the track
+   are bulbs that blink in turn, and both rings glow. Only faded, never painted again. */
+.ring-top, .bulbs { position:absolute; inset:0; pointer-events:none; }
 /* The glow outside each ring: the stage and the foe's health band. Close to the edge, so that it stays a rim and no haze. */
 .glow { position:absolute; border-radius:50%; pointer-events:none; }
-.glow.out { inset:-13%; --c:#e9a35c; opacity:.12; transition:opacity .5s; background:radial-gradient(closest-side,transparent 82.5%,color-mix(in srgb,var(--c) 92%,white) 83.5%,color-mix(in srgb,var(--c) 62%,transparent) 87%,color-mix(in srgb,var(--c) 22%,transparent) 93%,transparent); }
-.glow.in { inset:10.5%; opacity:.2; background:radial-gradient(closest-side,transparent 82%,#ff9a86 83%,#ff6a5a88 87%,#ff6a5a2e 94%,transparent); }
-.heat-fx[data-heat="1"] ~ .ring-stage .glow.out { --c:#ffc13d; opacity:.18; } .heat-fx[data-heat="2"] ~ .ring-stage .glow.out { --c:#ff9b38; opacity:.24; }
-.heat-fx[data-heat="3"] ~ .ring-stage .glow.out { --c:#ff6f4e; opacity:.3; } .heat-fx[data-heat="4"] ~ .ring-stage .glow.out { --c:#4fe0cb; opacity:.34; } .ring-stage.over .glow { opacity:0 !important; }
+.glow.out { inset:-13%; --c:#e9a35c; opacity:0; transition:opacity .4s; background:radial-gradient(closest-side,transparent 82.5%,color-mix(in srgb,var(--c) 92%,white) 83.5%,color-mix(in srgb,var(--c) 62%,transparent) 87%,color-mix(in srgb,var(--c) 22%,transparent) 93%,transparent); }
+.glow.in { inset:10.5%; opacity:0; transition:opacity .4s; background:radial-gradient(closest-side,transparent 82%,#ff9a86 83%,#ff6a5a88 87%,#ff6a5a2e 94%,transparent); }
+.ring-stage:not([data-lit="0"]) .glow.in { opacity:.45; }
+.ring-stage[data-lit="2"] .glow.out { --c:#ff9b38; opacity:.5; }
+.ring-stage[data-lit="3"] .glow.out { --c:#ff6f4e; opacity:.55; } .ring-stage[data-lit="4"] .glow.out { --c:#4fe0cb; opacity:.55; } .ring-stage.over .glow { opacity:0 !important; }
 .bulbs { opacity:0; stroke:#ffc13d; } .bulbs .hot { stroke:#fff6d6; }
-.heat-fx[data-heat="3"] ~ .ring-stage .bulbs.b { stroke:#ff7a4a; } .heat-fx[data-heat="4"] ~ .ring-stage .bulbs.b { stroke:#4fe0cb; }
-.heat-fx:is([data-heat="1"],[data-heat="2"],[data-heat="3"],[data-heat="4"]) ~ .ring-stage:not(.over) .bulbs { visibility:visible; }
-.heat-fx[data-heat="1"] ~ .ring-stage:not(.over) .bulbs.a { opacity:.4; }
-.heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]) ~ .ring-stage:not(.over) .bulbs { opacity:.42; }
+.ring-stage[data-lit="3"] .bulbs.b { stroke:#ff7a4a; } .ring-stage[data-lit="4"] .bulbs.b { stroke:#4fe0cb; }
+.ring-stage:is([data-lit="2"],[data-lit="3"],[data-lit="4"]):not(.over) .bulbs { visibility:visible; z-index:1; opacity:.9; }   /* over the band that counts the time */
 @media (prefers-reduced-motion:no-preference) {
-  .heat-fx:is([data-heat="2"],[data-heat="3"],[data-heat="4"]):not(.slow) ~ .ring-stage:not(.over) .bulbs { animation:bulb-blink 2s infinite; }
-  .heat-fx[data-heat="3"] ~ .ring-stage .bulbs { animation-duration:1.7s !important; } .heat-fx[data-heat="4"] ~ .ring-stage .bulbs { animation-duration:1.4s !important; }
+  .heat-fx:not(.slow) ~ .ring-stage:is([data-lit="2"],[data-lit="3"],[data-lit="4"]):not(.over) .bulbs { animation:bulb-blink .5s infinite; }
   .bulbs.b { animation-direction:reverse !important; }
 }
-@keyframes bulb-blink { 0%,35% { opacity:.5; } 50%,85% { opacity:.14; } 100% { opacity:.5; } }
-.arc-flash path { stroke:#fffbe6; stroke-width:50; } .arc-flash.sharp path { stroke:#fff0b0; } .arc-flash.crit path { stroke:#ffe26b; }
+@keyframes bulb-blink { 0%,40% { opacity:1; } 50%,90% { opacity:.25; } 100% { opacity:1; } }
 /* What breaks off (art/shards.webp): enamel of a health band, iron of the plates. */
-.chip, .plate, .ring-sweep, .arc-flash, .bulbs { visibility:hidden; }
+.chip, .plate, .bulbs { visibility:hidden; }
 .chip, .plate { position:absolute; left:50%; top:50%; opacity:0; pointer-events:none; background:url('./art/shards.webp') 0 0/400% 300% no-repeat; }
 .chip { width:calc(var(--ring,300px)*.075); aspect-ratio:1; } .vital .chip { width:16px; z-index:2; }
 .plate-fx { position:absolute; z-index:5; left:0; right:0; top:20%; bottom:var(--under,0px); pointer-events:none; }
