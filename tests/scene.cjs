@@ -395,7 +395,7 @@ if (require.main === module) (async () => {
     const d = boot({ layout: [['f_counter', 1, 0], ['f_barrel_stove', 0, 0], ['f_scrap_table', 1, 2]].map(([id, x, y], uid) => ({ uid, id, x, y })), floor: 2 });
     stock(d.state); d.D.FOOTFALL.perHour = () => 1e-9; Object.assign(d.state.front, { doorSide: side, door }); await d.open();
     d.state.seats[0] = { ...seat('eating'), uid: 1, eatDuration: 999, arrived: true };
-    d.state.staff = ['w1', 'w2'].map((uid, i) => ({ uid, role: 'waiter', onDuty: true, shiftMorning: true, shiftEvening: true, spriteId: 10 + i, name: uid, skill: 3, stamina: 90, staminaMax: 90, mood: 90, loyalty: 90, wage: 1 }));
+    d.state.staff = ['w1', 'w2'].map((uid, i) => ({ uid, role: 'waiter', onDuty: true, shiftMorning: true, shiftEvening: true, spriteId: 10 + i, name: uid, skill: 6, stamina: 90, staminaMax: 90, mood: 90, loyalty: 90, wage: 1 }));
     d.run(6); d.state.queue = [{ uid: 9, spriteId: 1, custName: 'q', patienceLeft: 40, patienceMax: 100, patienceSec: 60, unhappy: false }];
     const { cols, rows } = d.D.FLOORS[d.state.floor], check = doorOnlyAt(d, cols, rows), out = p => p && (side === 'R' ? p.x > cols : p.y > rows);
     d.run(14, check); assert(out(d.where().w1) && out(d.where().w2), 'both waiters stand outside'); assert(d.said.includes('招客 +15%'), 'the sign tells what it brings');

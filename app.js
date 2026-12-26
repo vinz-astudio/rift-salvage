@@ -483,6 +483,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!Array.isArray(save.staff)) save.staff = [];
     matchStaffNames(save);
+    splitWaiterLevels(save);
     raiseWages(save);
     // The market's own auto-buy switch became a tick on every dish of the menu, on by default.
     if (save.market?.autoBuy) {
@@ -863,8 +864,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let raw = text;
     try {
       raw ??= localStorage.getItem(SAVE_KEY);
-      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot(), priceV: 3, staffNamesV: 1, wageV: 1 });
-      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV and wageV are not in the defaults: an old save still says what it had
+      if (!raw) return Object.assign(defaultState(), { boxV: BOX_VERSION, energyAt: energySlot(), priceV: 3, staffNamesV: 1, wageV: 1, waiterV: 1 });
+      const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV, wageV and waiterV are not in the defaults: an old save still says what it had
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
@@ -2108,26 +2109,37 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // The face rides on the pointer tip (146 of 360 from the centre) and always looks upright.
     $('capFace').style.transform = `translate(${(146 * Math.sin(r) / 3.6).toFixed(3)}%,${(146 * (1 - Math.cos(r)) / 3.6).toFixed(3)}%)`;
   }
-  const FACE = {
-    calm: 'M174 39 Q180 45 186 39',
-    glad: 'M172 37 Q180 50 188 37 Z',
-    sad: 'M174 44 Q180 37 186 44',
-    fierce: 'M171 39 Q180 51 189 37 Z',
-    awkward: 'M173 42 Q176 38 180 42 Q184 46 187 42',
-    weak: 'M174 43 L186 42'
+  // The pointer's painted faces and what a press throws up under them (art/tap.webp: 6 columns, 2 rows).
+  const FACES = ['calm', 'glad', 'fierce', 'cut', 'hurt', 'weak'], STRIKES = ['crit', 'sharp', 'plain', 'miss', 'parry', 'crack'];
+  const tapCell = (x, y) => `${x * 20}% ${y * 100}%`;
+  let faceTimer = null, strikeTurn = 0;
+  function setFaceExpr(expr) { const el = $('capPoint'); if (el) el.style.backgroundPosition = tapCell(Math.max(0, FACES.indexOf(expr)), 0); }
+  // How the pointer answers a press, at once: [face, lasts ms, how far it is driven at the foe, frames of the face, size and frames of the strike].
+  const PUNCH = {
+    plain: ['glad', 210, .95, ['scale(1.3,1.12)', 'scale(.94,1.06)'], .2, ['scale(.55)', 'scale(1.12)', 'scale(1.2)']],
+    crit: ['fierce', 360, .86, ['scale(1.75,1.5)', 'scale(1.35)', 'scale(.95)'], .3, ['scale(.5) rotate(-14deg)', 'scale(1.12)', 'scale(1)']],
+    sharp: ['cut', 290, .97, ['scale(.82,1.25)', 'scale(1.1,.95)'], .26, ['scale(.25)', 'scale(1.1)', 'scale(1.16)']],
+    crack: ['fierce', 290, .92, ['scale(1.45,1.25)', 'scale(.95,1.04)'], .26, ['scale(.5)', 'scale(1.1)', 'scale(1.2)']],
+    parry: ['fierce', 320, .9, ['scale(1.5,1.3)', 'scale(.95)'], .28, ['scale(.5)', 'scale(1.12)', 'scale(1.2)']],
+    held: ['weak', 300, 1, ['translateX(-9%) scale(1.12,.88)', 'translateX(7%)', 'translateX(-4%)'], 0], miss: ['hurt', 380, 1, ['translateX(-16%) scale(1.1,.86)', 'translateX(14%) rotate(9deg)', 'translateX(-9%) rotate(-6deg)', 'translateX(5%)'], .19, ['scale(.6)', 'scale(1)', 'scale(1.1)']]
   };
-  const BROWS = {
-    calm: '',
-    fierce: 'M169 25 L176 28 M191 25 L184 28',
-    awkward: 'M169 27 L176 24 M191 27 L184 24',
-    weak: 'M169 28 Q173 25 176 27 M191 28 Q187 25 184 27'
-  };
-  function setFaceExpr(expr) {
-    const m = $('capMouth'), b = $('capBrows'), sw = $('capSweat'), pt = $('capPoint');
-    if (m) m.setAttribute('d', FACE[expr] || FACE.calm);
-    if (b) b.setAttribute('d', BROWS[expr] || '');
-    if (sw) sw.setAttribute('opacity', expr === 'awkward' ? '1' : '0');
-    if (pt && expr === 'weak') pt.setAttribute('fill', '#ffe5e0');
+  function tapReact(deg, kind) {
+    const face = $('capPoint'); if (!face) return;
+    const [expr, ms, push, moves, size, throwUp] = PUNCH[kind];
+    setFaceExpr(expr); clearTimeout(faceTimer);
+    // The look outlasts the few frames the pointer stands still, or nobody sees it.
+    faceTimer = setTimeout(() => { if (activeTarget && $('capPoint')) setFaceExpr(defaultFaceExpr()); }, ms);
+    if (stillness()) return;
+    face.getAnimations?.().forEach(x => x.cancel());
+    face.animate?.([...moves.map((transform, i) => ({ transform, offset: i / moves.length, easing: 'ease-out' })), { transform: 'none' }], ms * .85);
+    // `scale` of a layer as large as the ring moves the tip towards the middle; the turning itself stays in `transform`.
+    if (push < 1) for (const id of ['capNeedle', 'capFace']) $(id)?.animate?.([{ scale: push, easing: 'ease-out' }, { scale: 1 }], 130);
+    const all = $('captureRing')?.querySelectorAll?.('.tap-fx');
+    if (!size || !all?.length) return;
+    const el = all[strikeTurn++ % all.length], a = deg * Math.PI / 180, spin = kind === 'sharp' ? `rotate(${Math.round(deg + (strikeTurn % 2 ? 0 : 90))}deg) ` : '', at = t => `translate(-50%,-50%) ${spin}${t}`;
+    Object.assign(el.style, { left: (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top: (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', width: `calc(var(--ring)*${size})`, backgroundPosition: tapCell(STRIKES.indexOf(kind), 1), zIndex: kind === 'sharp' ? 1 : 0 });
+    el.getAnimations?.().forEach(x => x.cancel());
+    el.animate?.(seen([{ opacity: 1, transform: at(throwUp[0]), easing: 'cubic-bezier(.1,.8,.3,1)' }, { opacity: 1, transform: at(throwUp[1]), offset: .4 }, { opacity: 0, transform: at(throwUp[2]) }]), kind === 'crit' ? 300 : 220);
   }
   function defaultFaceExpr() {
     const b = activeTarget?.battle;
@@ -2239,7 +2251,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     g.globalAlpha = 1;
     if (alive && !calm) requestAnimationFrame(next => fireStep(f0, next)); else f0.on = false;
   }
-  const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div><i class="tip-burst" aria-hidden="true"></i><i class="tip-burst" aria-hidden="true"></i>';
+  const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div>';
   let tipTurn = 0;
   function setHeat(n) { activeTarget.heat = n; const fx = $('heatFx'); if (fx?.dataset) fx.dataset.heat = Math.ceil(n); burn(); }
   // A broken combo turns the fire down to what the combo is worth now, step by step, as a stove that is shut. COOL: seconds to leave each step.
@@ -2279,15 +2291,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What was special about a press (crit, precise, armour cracked, parry, blocked, miss): it jumps up at the pointer and is gone upwards within half a second.
   // A plain hit says nothing here; the middle counts it.
   function tipPop(deg, word, kind) {
-    const stage = $('captureRing'), all = stage?.querySelectorAll?.('.tip-pop'), rings = stage?.querySelectorAll?.('.tip-burst');
+    const stage = $('captureRing'), all = stage?.querySelectorAll?.('.tip-pop');
     if (!all?.length) return;
     const i = tipTurn++ % all.length, a = deg * Math.PI / 180, left = (50 + 40.56 * Math.sin(a)).toFixed(2) + '%', top = (50 - 40.56 * Math.cos(a)).toFixed(2) + '%', el = all[i], calm = stillness();
     el.className = 'tip-pop ' + kind; el.textContent = word;
-    Object.assign(el.style, { left, top }); Object.assign(rings[i].style, { left, top }); rings[i].className = 'tip-burst ' + kind;
-    const big = kind === 'crit' ? 1.45 : 1.25, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - var(--ring)*${y})) scale(${s})`;
+    Object.assign(el.style, { left, top });
+    const big = kind === 'crit' ? 1.45 : 1.25, up = ['crit', 'parry', 'crack'].includes(kind) ? .045 : 0, at = (y, s) => calm ? 'translate(-50%,-100%)' : `translate(-50%,calc(-100% - var(--ring)*${y + up})) scale(${s})`;   // up: room for the face, which grows
     el.getAnimations?.().forEach(x => x.cancel()); 
     if (word) el.animate?.([{ opacity: 1, transform: at(0, .4), easing: 'cubic-bezier(.2,.9,.4,1)' }, { opacity: 1, transform: at(.045, big), offset: .2 }, { opacity: 1, transform: at(.04, 1), offset: .36, easing: 'ease-in' }, { opacity: 0, transform: at(.2, .85) }], kind === 'crit' ? 620 : 500);
-    if (!calm) rings[i].animate?.([{ opacity: .95, transform: 'translate(-50%,-50%) scale(.45)' }, { opacity: 0, transform: `translate(-50%,-50%) scale(${kind === 'crit' ? 1.75 : 1.25})` }], { duration: 260, easing: 'ease-out' });
   }
   // Pieces that break off (art/shards.webp). Each place has its own few elements, made with the fight and used in turn, so nothing piles up in a long one.
   // Row 0 iron, row 1 red enamel, row 2 plate, its two halves and a star.
@@ -2295,8 +2306,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const chips = (kind, n) => Array.from({ length: n }, (_, i) => `<i class="chip ${kind}" style="${shardAt(i % 4, kind === 'iron' ? 0 : 1)}" aria-hidden="true"></i>`).join('');
   // The dots of the track are bulbs, every other one in one picture: they lie under the arc, over the track (see `face`).
   const bulbs = k => `<svg class="bulbs ${k ? 'b' : 'a'}" viewBox="0 0 360 360" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-dasharray="0 50.96" stroke-dashoffset="${k ? -25.48 : 0}"><circle cx="180" cy="180" r="146" stroke-width="21" stroke-opacity=".28"/><circle cx="180" cy="180" r="146" stroke-width="12"/><circle class="hot" cx="180" cy="180" r="146" stroke-width="6"/></g></svg>`;
-  const lightHtml = '<i class="glow in" aria-hidden="true"></i>' + bulbs(0) + bulbs(1) + '<i class="ring-sweep" aria-hidden="true"></i>';
-  const arcFlash = '<svg class="arc-flash" viewBox="0 0 360 360" aria-hidden="true"><path fill="none"/></svg>';
+  const lightHtml = '<i class="glow in" aria-hidden="true"></i>' + bulbs(0) + bulbs(1);
   const ironHtml = `<div class="plate-fx" id="plateFx" aria-hidden="true">${['star', 'whole', 'left', 'right'].map((k, i) => `<i class="plate ${k}" style="${shardAt([3, 0, 1, 2][i], 2)}"></i>`).join('')}${chips('iron', 8)}</div>`;
   // Hidden until they move, so that waiting pieces cost nothing. busy: the phone falls behind (fireStep), then a common hit throws nothing.
   const seen = frames => frames.map(k => ({ visibility: 'visible', ...k })), busy = () => fire?.gap > 30;
@@ -2316,25 +2326,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // The health a hit takes breaks off the band where it now ends (105 of 360 from the centre).
   function chipFoe(pct, lost) {
-    if (busy()) return;
+    if (busy() || !lit()) return;
     const a = pct * 3.6 * Math.PI / 180, s = Math.sin(a), c = Math.cos(a);
     throwChips($('captureRing'), 'red', lost > 5 ? 5 : lost > 1.5 ? 3 : 2, { left: (50 + 29.2 * s).toFixed(2) + '%', top: (50 - 29.2 * c).toFixed(2) + '%', dx: s, dy: -c, far: 34 });
   }
-  // A hit lights the arc that was struck and all bulbs, and sends a light along the track, the way the pointer came; the next arc lies on the other side.
-  // A miss cuts the power for a moment.
-  function sweepRing(deg, way, kind) {
-    const ring = $('captureRing'), flash = ring?.querySelector?.('.arc-flash'), lamps = ring?.querySelectorAll?.('.bulbs') || [], miss = kind === 'miss';
-    if (!flash?.animate || stillness()) return;
-    lamps.forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0 }] : seen([{ opacity: .7 }, { opacity: .7, offset: .3 }, { opacity: .1 }]), miss ? 620 : 360));
-    ring.querySelectorAll('.glow').forEach(x => x.animate(miss ? [{ opacity: 0 }, { opacity: 0, offset: .5 }, {}] : [{ opacity: kind === 'crit' ? .6 : .42 }, {}], miss ? 620 : kind === 'crit' ? 480 : 320));
-    if (miss) return;
-    flash.setAttribute('class', 'arc-flash ' + kind); flash.firstElementChild.setAttribute('d', $('capArc').getAttribute('d'));
-    flash.animate(seen([{ opacity: kind === 'crit' ? .75 : .5, transform: 'none' }, { opacity: 0, transform: 'scale(1.05)' }]), { duration: kind === 'crit' ? 340 : 240, easing: 'ease-out' });
-    const el = $('captureRing')?.querySelector?.('.ring-sweep');
-    if (!el?.animate || stillness() || busy()) return;
-    el.className = 'ring-sweep ' + kind;
-    const at = d => `rotate(${(deg + way * d).toFixed(1)}deg) scaleX(${way})`, far = kind === 'crit' ? 330 : 220;
-    el.animate(seen([{ opacity: kind === 'crit' ? .5 : .28, transform: at(0) }, { opacity: 0, transform: at(far) }]), { duration: kind === 'crit' ? 520 : 380, easing: 'cubic-bezier(.2,.6,.5,1)' });
+  // Light and chips on the ring come with the rapid taps only: while the player aims, nothing moves on the track but the pointer.
+  const lit = () => !!activeTarget?.rush;
+  function pulseRing(strong) {
+    const ring = $('captureRing');
+    if (stillness() || busy() || !ring?.querySelectorAll) return;
+    ring.querySelectorAll('.bulbs').forEach(x => x.animate?.([{ opacity: .85 }, { opacity: .5 }], 240));
+    ring.querySelectorAll('.glow').forEach(x => x.animate?.([{ opacity: strong ? .7 : .5 }, {}], strong ? 300 : 200));
   }
   // Iron on the foe. crack: one plate gives way; bare: the last one splits in two; mend: the halves close again.
   function plateFx(note) {
@@ -2417,12 +2419,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
   }
   // After a press in a battle. was: the combo before it, deg: where the pointer was.
-  function pressFx({ note, hit, crit, parried, saved, sharp, right, was, deg, way, now }) {
+  function pressFx({ kind, hit, crit, parried, sharp, right, was, deg, now }) {
     const step = heatOf(now), leap = hit && step > heatOf(was);
     if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
-    const cracked = hit && !crit && note === 'crack';
-    tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : cracked ? _t('碎甲 ').trim() : sharp ? _t('精准') : '', cracked ? 'crack' : parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
-    sweepRing(deg, way, crit || parried ? 'crit' : !hit ? 'miss' : sharp ? 'sharp' : 'plain');
+    tipPop(deg, { parry: _t('弹反'), held: _t('挡住了'), miss: _t('失误'), crit: _t('暴击'), crack: _t('碎甲 ').trim(), sharp: _t('精准') }[kind] || '', kind);
     if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
     else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
     if (leap) heatUp(step, now);
@@ -2565,6 +2565,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
     if (cb.comboHtml !== comboHtml) { cb.comboHtml = comboHtml; cb.innerHTML = comboHtml; }      // the same text is not drawn again: it would cut the jump short
+    // Light on the ring belongs to the rapid taps. While the player aims, the track stays bare.
+    const ringData = $('captureRing')?.dataset; if (ringData) ringData.lit = rush ? Math.max(2, Math.ceil(activeTarget.heat || 0)) : 0;
     const comboStep = rush ? Math.max(2, Math.ceil(activeTarget.heat || 0)) : heatOf(ringCombo());
     cb.className = ringCombo() || rush ? 'combo-t' + (comboStep + 1) : '';
     const outer = $('outerChargeRing');
@@ -2703,7 +2705,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (target.arena) {
       paintArena();
       recoil(hitRes.crit, r.taps % 2 === 1);
-      flashSides(r.taps % 2 === 1, hitRes.crit); bumpCombo(false, hitRes.crit);
+      flashSides(r.taps % 2 === 1, hitRes.crit); pulseRing(hitRes.crit); bumpCombo(false, hitRes.crit);
       spawnHitImpact({ dmg: r.finish ? 0 : hitRes.dealt, crit: hitRes.crit, right: r.taps % 2 === 1 });
     } else $('capHitsTxt').innerHTML = '<b>×' + r.taps + '</b>';
     cue('hit'); impact(hitRes.crit ? 55 : 34, hitRes.crit);
@@ -2885,7 +2887,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="184" r="174" fill="#4a2c22" opacity=".45"/>
             <circle cx="180" cy="180" r="174" fill="#2f1f29" stroke="#4a2c22" stroke-width="6"/>
             <circle id="capTrack" cx="180" cy="180" r="146" fill="none" stroke="#4a313e" stroke-width="42"/>
-            <circle cx="180" cy="180" r="146" fill="none" stroke="#93695a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 25.48"/>
+            <circle cx="180" cy="180" r="146" fill="none" stroke="#694a50" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 25.48"/>
             ${target.arena ? `</svg>${lightHtml}<svg class="ring-top" viewBox="0 0 360 360" aria-hidden="true">` : ''}<g id="capFake" fill="none"></g>
             <path id="capArcEdge" fill="none" stroke="#4a2c22" stroke-width="50" stroke-linecap="butt"/>
             <path id="capArc" fill="none" stroke="${t.color}" stroke-width="42" stroke-linecap="butt"/>
@@ -2894,12 +2896,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <circle cx="180" cy="180" r="117" fill="#241720" stroke="#c88d4e" stroke-width="5"/>
             <circle cx="180" cy="180" r="104" fill="none" stroke="#ffcf70" stroke-opacity=".35" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
           </svg>`;
-    const hands = `
+    const hands = `<i class="tap-fx" aria-hidden="true"></i><i class="tap-fx" aria-hidden="true"></i>
           <svg class="cap-hand" id="capNeedle" viewBox="0 0 360 360" aria-hidden="true"><path d="M180 -4 V72" stroke="#4a2c22" stroke-width="9"/><path d="M180 -2 V70" stroke="#fff" stroke-width="3.5"/></svg>
-          <svg class="cap-hand" id="capFace" viewBox="0 0 360 360" aria-hidden="true"><circle id="capPoint" cx="180" cy="34" r="19" fill="#fff" stroke="#4a2c22" stroke-width="4.5"/>
-            <path id="capBrows" fill="none" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
-            <circle cx="173" cy="31" r="2.8" fill="#4a2c22"/><circle cx="187" cy="31" r="2.8" fill="#4a2c22"/><circle cx="168" cy="37" r="3" fill="#ff9d8a"/><circle cx="192" cy="37" r="3" fill="#ff9d8a"/><path id="capMouth" fill="#c9503c" fill-opacity="0" stroke="#4a2c22" stroke-width="2.4" stroke-linecap="round"/>
-            <path id="capSweat" d="M196 22 Q199 28 196 31 Q193 28 196 22 Z" fill="#63d9ff" stroke="#366b8a" stroke-width="1" opacity="0"/></svg>`;
+          <div class="cap-hand" id="capFace" aria-hidden="true"><i class="tap-face" id="capPoint"></i></div>`;
 
     // The foe's health: a thick raised band around the numbers. What a hit takes off turns yellow first, then drains.
     const foeRing = `
@@ -2948,7 +2947,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           ${heatHtml()}
           <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${arcFlash}${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -3040,8 +3039,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             toast(_t('捕获失稳，信号逃逸'));
             return;
           }
-          $('capPoint').setAttribute('fill', '#fff');
-          setFaceExpr(defaultFaceExpr());
           paintRing();
         }
         capRaf = requestAnimationFrame(loop);
@@ -3084,8 +3081,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
-    $('capPoint').setAttribute('fill', hit ? '#98ffae' : '#ff8d7d');
-    setFaceExpr(hit ? 'glad' : 'awkward');
     if (hit) {
       const crit = !activeTarget.job && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
@@ -3093,8 +3088,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
-        $('capPoint').setAttribute('fill', '#ffe066');
-        setFaceExpr('fierce');
+        tapReact(angle, 'crit');
         const badge = document.createElement('div');
         badge.className = 'crit-flash';
         badge.textContent = _t('⚡ 暴击！进度 +2');
@@ -3102,9 +3096,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([55, 22, 85], true);
       } else {
+        tapReact(angle, Math.abs(diff - captureSpan() / 2) <= captureSpan() * .2 ? 'sharp' : 'plain');
         cue('hit'); impact(42);
       }
     } else {
+      tapReact(angle, 'miss');
       capMissed = true;
       capCombo = 0;
       capStab = Math.max(0, capStab - 34);
@@ -3127,7 +3123,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ], heavy ? activeTarget.arena ? 270 : 190 : 120);
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
-    const was = activeTarget.battle.combo, deg = capAngle, way = capDir;
+    const was = activeTarget.battle.combo, deg = capAngle;
     const b = activeTarget.battle, phase = bossPhase(b), foe = activeTarget.boss?.play ? activeTarget.boss : null, fake = activeTarget.fake;
     const zone = activeTarget.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : null;
     const decoy = !!fake && !hit && !late && (capAngle - fake.deg + 360) % 360 <= fake.span;
@@ -3153,8 +3149,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const isCrit = !!(r.crit || sharp);
     const heavy = isCrit || names.length > 0;
     capHoldUntil = performance.now() + (heavy ? 72 : 48);
-    $('capPoint').setAttribute('fill', !hit ? '#ff8d7d' : isCrit ? '#ffe066' : '#98ffae');
-    setFaceExpr(!hit ? 'awkward' : isCrit ? 'fierce' : 'glad');
+    const kind = r.parried ? 'parry' : !hit ? r.saved ? 'held' : 'miss' : r.crit ? 'crit' : r.note === 'crack' ? 'crack' : sharp ? 'sharp' : 'plain';
+    tapReact(deg, kind);
     if (hit) {
       capTravel = 0; capHits++;
       // Each boss has its own rhythm of turns and distances.
@@ -3206,7 +3202,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue(names.length ? 'upgrade' : hit ? isCrit ? 'loot' : 'hit' : 'miss');
     impact(vfxFired ? 0 : hit ? (isCrit ? [55, 24, 90] : 45) : [60, 30, 60], vfxFired ? 'heavy' : (!hit || isCrit));
     paintPace(); paintScore();
-    if (activeTarget?.arena) pressFx({ note: r.note, hit, crit: hit && !!r.crit, sharp, parried: r.parried, saved: r.saved, right, was, deg, way, now: b.combo });
+    if (activeTarget?.arena) pressFx({ kind, hit, crit: hit && !!r.crit, sharp, parried: r.parried, right, was, deg, now: b.combo });
   }
 
   window.addEventListener('keydown', e => {
@@ -4550,19 +4546,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function closeDishPic() { dishView?.remove(); dishView = null; }
   function zoomDish(id) {
     const dish = state.dishes.find(d => String(d.id) === id);
-    if (!dish) return;
+    if (dish) showDishPic(dish, dishMethods(dish));
+  }
+  // Also for a dish of another diner (social.js): its name was written by another player, so it is never put in as HTML.
+  function showDishPic(dish, methods) {
     closeDishPic();
     const view = dishView = document.createElement('div');
     view.className = 'dish-pic-view';
     view.setAttribute('role', 'dialog');
     view.setAttribute('aria-modal', 'true');
     view.setAttribute('aria-label', dish.name);
-    view.innerHTML = `<div class="dish-pic-card"><canvas data-plate="${dish.id}" role="img" aria-label="${dish.name}"></canvas></div><button class="dish-pic-x" aria-label="${_t('关闭')}">✕</button>`;
+    view.innerHTML = `<div class="dish-pic-card"><canvas data-plate="${Number(dish.id) || 0}" role="img"></canvas></div><button class="dish-pic-x" aria-label="${_t('关闭')}">✕</button>`;
     view.onclick = closeDishPic;
     $('app').appendChild(view);
     const cv = view.querySelector?.('canvas'), room = Math.min(view.clientWidth || 340, view.clientHeight || 340), size = Math.max(200, Math.min(640, room - 64));
-    if (cv) { cv.dataset.size = String(size); cv.style.width = cv.style.height = size + 'px'; }
-    wirePlates(view);
+    if (cv) { cv.ariaLabel = dish.name; cv.dataset.size = String(size); cv.style.width = cv.style.height = size + 'px'; }
+    window.Plating?.fill(view, () => ({ ...dish, methods }));
     view.querySelector?.('.dish-pic-x')?.focus();
   }
   function wirePlates(root) {
@@ -4964,6 +4963,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let staffAt = { cook: new Set(), clean: new Set(), door: new Set() };
   const staffFrame = at => { staffAt = at; if (at.pos) staffPos = at.pos; if (at.guests) guestPos = at.guests; };
   let chefStation = null, chefReady = false, bossAtCounterReady = false, cleanerAtTable = -1, lastKitchenFrame = -Infinity;
+  const mealStars = x => x.isDark ? Math.max(x.edibleStars || 0, x.darkStars || 0) : x.edibleStars || 0;
   function serveDish(seat) {
     if (seat?.phase !== 'delivering' || !seat.carrier) return;
     const byBoss = seat.carrier === BOSS;
@@ -4974,7 +4974,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Now and then a guest is pickier.
     const expected = Math.max(1, baseExp + (!firstDay() && Math.random() < 0.35 ? 1 : 0));
     if ((seat.cookSkill ?? getActiveChefSkill()) >= expected) seat.tasteResult = 'love';
-    else { seat.tasteResult = 'broken'; seat.unhappy = true; slip(seat, 'taste'); }
+    else {
+      // The chef is not good enough for this guest. Sick only when the meal falls short of the reputation and will cost some; a dish of enough stars makes up for it.
+      seat.unhappy = true; slip(seat, 'taste');
+      seat.tasteResult = D.FAME.served(mealStars(seat), seat.slips.length, false) < D.FAME.expect(state.rep) - D.FAME.even ? 'broken' : 'meh';
+    }
     if (byBoss) { chefReady = false; state.returnTrip = 1; }
   }
   function kitchenFrame(atStove, stove, bossAtCounter = false, cleanIdx = -1) {
@@ -5368,7 +5372,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } else if (s.phase === 'thinking') {
         if (s.greeter && !s.greeted && (!live || s.welcomed) && s.elapsed >= 1 && s.elapsed <= (s.thinkDuration || 0)) {
           s.greeted = true;
-          s.greetBonusSec = 3 + skillOf(s.greeter) * 2;
+          s.greetBonusSec = 3 + skillOf(s.greeter) * (s.greeter === BOSS ? 2 : 1);
           s.greeter = null;
           pushSeatPopup(i, _t('👋 热情招待'), '#7ef0e6');
         }
@@ -5406,7 +5410,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const who = state.cleaners[idx];
       if (who === undefined) continue;
       const work = state.cleanWork[idx] ||= { done: 0, wait: 0 };
-      const need = who === BOSS ? 3 : Math.max(2, 3 - Math.floor(skillOf(who) / 3));
+      const need = who === BOSS ? 3 : Math.max(2, 3 - Math.floor(skillOf(who) / 6));
       work.wait++;
       if (!live || (who === BOSS ? cleanerAtTable === idx : staffAt.clean.has(idx)) || work.wait >= 14) work.done++;
       if (work.done >= need) {
@@ -5470,7 +5474,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           // A paid bill cheers the staff a little, a content guest more.
           for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
           // Measured against what the reputation promised: better raises it, worse lowers it, about the same changes nothing.
-          const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = front.isDark ? Math.max(front.edibleStars, front.darkStars) : front.edibleStars;
+          const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = mealStars(front);
           const served = D.FAME.served(stars, slips, front.perfect && !slips);
           if (served < D.FAME.expect(state.rep) - D.FAME.even) {
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
@@ -5480,7 +5484,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             if (front.perfect && !slips) noteGuide('perfect');
             if (gain > 0) {
               if (!away && receipts.length) receipts.at(-1).payText += ` ⭐+${gain}`;
-              pushEvent(front.perfect && !slips ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得比预想的好（名声 +${gain}）`);
+              pushEvent(front.perfect && !slips ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : front.slips?.includes('taste') ? _t`😐 ${front.custName} 觉得厨艺差一点，但菜的星级够高（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得比预想的好（名声 +${gain}）`);
             }
           }
         }
@@ -5821,13 +5825,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     used.add(name);
     return name;
   }
+  // Waiters had 5 levels up to v13.76. Whoever is hired or on the market keeps what they can do and earn: level n is now level 2n.
+  function splitWaiterLevels(save) {
+    if (save.waiterV) return;
+    save.waiterV = 1;
+    for (const e of [...save.staff, ...save.staffMarket.list]) if (e?.role === 'waiter' && e.skill > 0) e.skill = Math.min(D.CREW_TOP, e.skill * 2);
+  }
   // Before v13.60 pay hardly rose with skill. Whoever is hired or on the market gets the new pay once; what their trait asked for stays.
   function raiseWages(save) {
     if (save.wageV) return;
     save.wageV = 1;
     for (const e of [...save.staff, ...save.staffMarket.list]) {
       if (!D.WAGE[e?.role] || !(e.wage > 0 && e.skill > 0)) continue;
-      const st = e.staminaMax || 70, old = e.role === 'chef' ? 18 + e.skill * 14 + st * .25 : 15 + e.skill * 11 + (e.greetBonus || 0) * 20 + st * .2;
+      const st = e.staminaMax || 70, old = e.role === 'chef' ? 18 + e.skill * 14 + st * .25 : 15 + e.skill * 5.5 + (e.greetBonus || 0) * 20 + st * .2;
       e.wage = D.staffWage(e.role, e.skill, String(e.id).startsWith('mkt_') ? Math.max(.7, Math.min(1.5, e.wage / old || 1)) : 1);
       if ('hireFee' in e) e.hireFee = Math.round(e.wage * D.WAGE.fee);
     }
@@ -5851,7 +5861,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const free = looks.filter(l => D.STAFF_NAMES[l].some(n => !usedNames.has(n))), from = free.length ? free : looks;
     const spriteId = from[Math.floor(Math.random() * from.length)], name = staffName(spriteId, usedNames, idx);
     const trait = traits[Math.floor(Math.random() * traits.length)];
-    // Reputation lifts the whole pool: chefs reach the Lv.10 cap of the chef upgrade, waiters Lv.5.
+    // Reputation lifts the whole pool: both jobs reach Lv.10 in a famous diner.
     const repBonus = Math.min(6, Math.floor((rep || 0) / 200));
     const staminaMax = Math.max(45, Math.min(95, 55 + Math.floor(Math.random() * 25) + (trait.staminaDelta || 0)));
     if (role === 'chef') {
@@ -5860,8 +5870,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const hireFee = Math.round(wage * D.WAGE.fee);
       return { id: `mkt_chef_${Date.now()}_${idx}`, role, name, ico: '👨‍🍳', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 体力上限 ${staminaMax}`, skill, staminaMax, wage, hireFee, hired: false };
     }
-    const skill = Math.max(1, Math.min(5, 1 + Math.floor(repBonus / 2) + Math.floor(Math.random() * 3)));
-    const greetBonus = Math.max(0.2, Math.min(0.9, Number((0.3 + skill * 0.1 + (trait.greetDelta || 0)).toFixed(2))));
+    const skill = Math.min(D.CREW_TOP, 1 + repBonus + Math.floor(Math.random() * 6));
+    const greetBonus = Math.max(0.2, Math.min(0.9, Number((0.3 + skill * 0.05 + (trait.greetDelta || 0)).toFixed(2))));
     const wage = D.staffWage(role, skill, trait.wageMul);
     const hireFee = Math.round(wage * D.WAGE.fee);
     return { id: `mkt_waiter_${Date.now()}_${idx}`, role, name, ico: '🏃', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 招待 +${Math.round(greetBonus * 100)}% · 体力 ${staminaMax}`, skill, greetBonus, staminaMax, wage, hireFee, hired: false };
@@ -5880,15 +5890,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // The boss looks at the crew as a manager: who is shown (job, shift) and in what order. The choice is kept in the save.
-  // Skill is compared against the job's top level, so a Lv.5 waiter ranks with a Lv.10 chef.
   // Value: the market pay for that skill against what this worker is paid; above 1 is cheaper than the market.
   const CREW_ROLES = [['', _t('全部职业')], ['chef', _t('厨师')], ['waiter', _t('服务员')]];
   const CREW_SHIFTS = [['', _t('全部班次')], ['morning', _t('☀️ 早班')], ['evening', _t('🌙 晚班')], ['both', _t('两班')], ['none', _t('未排班')]];
   const crewInShift = (e, k) => !k || (k === 'morning' ? !!e.shiftMorning : k === 'evening' ? !!e.shiftEvening : k === 'both' ? !!(e.shiftMorning && e.shiftEvening) : !e.shiftMorning && !e.shiftEvening);
-  const crewTop = e => e.role === 'chef' ? D.UPGRADES.chef.max : 5;
   const CREW_SORTS = {
     hire: { name: _t('聘用顺序'), up: _t('先聘 → 后聘'), down: _t('后聘 → 先聘'), dir: 1, of: (e, i) => i },
-    skill: { name: _t('能力'), of: e => (e.skill || 0) / crewTop(e) },
+    skill: { name: _t('能力'), of: e => e.skill || 0 },
     wage: { name: _t('薪水'), of: e => e.wage || 0 },
     value: { name: _t('性价比'), of: e => e.wage > 0 && D.WAGE[e.role] ? D.staffWage(e.role, e.skill || 1) / e.wage : 0 },
     loyalty: { name: _t('忠诚'), of: e => e.loyalty || 0 },
@@ -6879,7 +6887,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><span class="vault-name">${e.known ? e.name : _t('未发现')}</span>${e.known && e.note ? `<span class="vault-n">${e.note}</span>` : ''}${e.known && e.tag ? `<span class="vault-tag">${e.tag}</span>` : ''}${e.known && e.fresh ? `<i class="new-tag">${_t('新')}</i>` : ''}</button>`;
     const secs = [...new Set(all.map(e => e.sec))].map(sec => [sec, list.filter(e => e.sec === sec)]).filter(([, l]) => l.length);
     body.innerHTML = secs.map(([sec, l]) => `<div class="vault-sec">${sec ? `<div class="sub-head">${sec} <small>${l.length}</small></div>` : ''}<div class="vault-grid">${l.map(card).join('')}</div></div>`).join('');
-    body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; noteGuide('codex_open'); drawCodex(); }; });
+    body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; noteGuide('codex_open'); drawCodex(); body.querySelector('.vault-detail-head')?.scrollIntoView?.({ block: 'nearest' }); }; });
     wirePlates(body);   // own dishes show the picture put together from their recipe
     const e = list.find(x => x.id === v.open);
     if (!e) return;
@@ -6889,7 +6897,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const lines = (e.known ? e.about() : []).filter(Boolean).map(x => `<p>${x}</p>`), head = ['trader', 'beast', 'ruin'].includes(v.tab) ? _t('在哪里遇到') : _t('获得方式');
     const cut = v.key === 'btnCodexMat' ? 1 : lines.length;   // a material has a long list of uses: how to get it comes first
     const facts = [tier && D.rarity(tier.id), e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : hadOnce(v.tab, e) ? _t('曾经拥有') : _t('未获得'))].filter(Boolean).join(' · ');
-    box.innerHTML = `<div class="vault-detail-head">${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
+    box.innerHTML = `<div class="vault-detail-head">${e.known ? `<span class="vault-ico big">${e.ico.replace('data-size="52"', 'data-size="150"')}</span>` : '<span class="vault-ico">❓</span>'}<div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
       ${lines.slice(0, cut).join('')}<div class="ways"><b>${head}</b>${e.ways().map(([ico, name, text]) => `<p><span>${ico} ${name}</span><span>${text}</span></p>`).join('')}</div>${lines.slice(cut).join('')}`;
     // Right under the row of the card that was tapped, so it is in view.
     const at = body.querySelector(`[data-entry="${e.id}"]`), grid = at?.closest('.vault-grid');
@@ -9238,7 +9246,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, codexBook, fameForNew, fameForRecipe,
+    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, codexBook, fameForNew, fameForRecipe,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; },

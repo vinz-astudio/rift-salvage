@@ -1833,7 +1833,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               if (seat.tasteResult && seat.elapsed < 3) {
                 labels.push(() => {
                   c.font = 'bold 26px sans-serif'; c.textAlign = 'center';
-                  c.fillText(seat.tasteResult === 'love' ? '❤️' : '🤮', head.x, head.y - 126);
+                  c.fillText({ love: '❤️', meh: '😐' }[seat.tasteResult] || '🤮', head.x, head.y - 126);
                 });
               }
             }

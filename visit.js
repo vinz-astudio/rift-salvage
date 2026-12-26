@@ -23,9 +23,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const chefs = onDuty('chef'), waiters = onDuty('waiter');
     const cooks = chefs.length ? chefs : [BOSS], hands = waiters.length ? waiters : [BOSS], solo = !chefs.length && !waiters.length;
     const s = { seats: tables.map(() => null), guests: [], queue: [], dirty: [], checkout: [], receipts: [], popups: [] };
-    // Waiters without work, by the seconds they have had none (D.DOOR). The card tells no levels: about half the chef's.
+    // Waiters without work, by the seconds they have had none (D.DOOR). The card tells no levels: about the chef's.
     let idle = {}, atDoor = { lure: 0, calm: 0 };
-    const skill = Math.ceil(level / 2), doorCrew = () => Object.keys(idle).filter(w => idle[w] >= D.DOOR.rest);
+    const skill = level, doorCrew = () => Object.keys(idle).filter(w => idle[w] >= D.DOOR.rest);
     let cleaners = {}, wiped = {}, nextUid = 1, lastTicket = 0, warm = true;
     // What the live view last reported.
     let frameAt = -Infinity, bossStove = null, bossReady = false, bossCleans = -1, at = { cook: new Set(), clean: new Set(), door: new Set() }, pos = {}, guestPos = {};

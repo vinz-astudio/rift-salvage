@@ -99,14 +99,19 @@ state.posts = { boss: null, chef: null, waiter: null, chef2: { x: 1, y: 1, rot: 
 same(Object.keys(g.visiblePosts()), ['boss', 'chef', 'chef2', 'waiter', 'waiter2', 'waiter3'], 'posts beyond the hired count stay hidden');
 assert.equal(g.visiblePosts().chef2.x, 1);
 
-// Talent market: high reputation brings chefs up to the Lv.10 cap; waiters stay within Lv.5.
+// A sick face is only for a meal that will cost reputation; a weak cook with a dish of enough stars gets a plain face.
+for (const rep of [20, 100, 400, 1000, 4000, 20000]) for (const edibleStars of [0, 1, 2, 3, 4, 5]) {
+  state.rep = rep; const seat = { uid: 1, phase: 'delivering', carrier: 'w', cookSkill: 0, edibleStars, darkStars: 0, isDark: false }; g.serve(seat);
+  assert.equal(seat.tasteResult, g.D.FAME.change(rep, g.D.FAME.served(edibleStars, 1, false)) < 0 ? 'broken' : 'meh', [rep, edibleStars].join()); same(seat.slips, ['taste']);
+}
+// Talent market: high reputation brings chefs up to the Lv.10 cap; so do waiters.
 let top = 0, low = 99, waiterTop = 0;
 for (let i = 0; i < 400; i++) {
   top = Math.max(top, g.market('chef', 2000, i, new Set()).skill);
   low = Math.min(low, g.market('chef', 0, i, new Set()).skill);
   waiterTop = Math.max(waiterTop, g.market('waiter', 2000, i, new Set()).skill);
 }
-assert.equal(top, g.D.UPGRADES.chef.max, 'a famous diner can hire a Lv.10 chef'); assert(low <= 2); assert.equal(waiterTop, 5);
+assert.equal(top, g.D.UPGRADES.chef.max, 'a famous diner can hire a Lv.10 chef'); assert(low <= 2); assert.equal(waiterTop, g.D.CREW_TOP); assert(g.market('waiter', 0, 1, new Set()).skill <= 6);
 // Guests never expect more than Lv.9 from the chef.
 assert(g.D.getExpectedChefSkill(1e6) + 1 <= 9);
 console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, posts, market');
@@ -172,8 +177,11 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
   const s = g.load(JSON.stringify(old)), [plain, star, first, waiter] = s.staff.map(e => e.wage);
   assert(Math.abs(plain - pay[8]) < pay[8] * .02 && star > plain * 1.4 && first === pay[8] && waiter < 60, [plain, star, first, waiter].join());
   assert.equal(s.staffMarket.list[0].hireFee, Math.round(s.staffMarket.list[0].wage * WAGE.fee)); assert(s.payGrace > Date.now(), 'a day to get used to it');
+  // The 5 levels of a waiter became 10: the same person, twice the level, the same pay and work; only once.
+  same(s.staff.map(e => e.skill), [9, 9, 9, 2]); same(g.load(JSON.stringify(s)).staff.map(e => e.skill), [9, 9, 9, 2]);
+  for (let n = 1; n <= 5; n++) assert.equal(staffWage('waiter', 2 * n), Math.round(40 * 2.1 ** (n - 1)));
   same(g.load(JSON.stringify(s)).staff.map(e => e.wage), s.staff.map(e => e.wage), 'only once');
-  assert.equal(g.load(null).wageV, 1, 'a new game has the new pay from the start'); assert(AWAY.rate < 1);
+  assert.equal(g.load(null).waiterV, 1); assert.equal(g.load(null).wageV, 1, 'a new game has the new pay from the start'); assert(AWAY.rate < 1);
   // Whoever takes the evening shift as well after the morning was paid pays that hour once; on the first day of the raise nobody leaves over wages.
   const H = 500000, both = { ...worker('p', 'chef', 5), wage: 100, lastPaidDay: H, shiftEvening: false }, paid = [];
   Object.assign(state, { gold: 1e6, staff: [both], lastStaffMin: H * 60, payGrace: 0 });
@@ -189,12 +197,12 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
 {
   const pane = get('restCrewPane'), names = () => [...pane.innerHTML.matchAll(/<b>(\w+) <small/g)].map(m => m[1]);
   const emp = (uid, role, skill, wage, m, e, loyalty) => ({ ...worker(uid, role, skill), wage, shiftMorning: m, shiftEvening: e, loyalty, onDuty: false, restStartMin: null });
-  state.staff = [emp('Ann', 'chef', 4, 200, true, false, 80), emp('Bo', 'waiter', 5, 400, false, true, 30), emp('Cy', 'chef', 9, 3000, true, true, 60), emp('Di', 'waiter', 2, 60, false, false, 90)];
+  state.staff = [emp('Ann', 'chef', 4, 200, true, false, 80), emp('Bo', 'waiter', 10, 400, false, true, 30), emp('Cy', 'chef', 9, 3000, true, true, 60), emp('Di', 'waiter', 3, 60, false, false, 90)];
   state.crewView = undefined; g.crew();
   same(names(), ['Ann', 'Bo', 'Cy', 'Di'], 'first look: order of hiring');
   assert(pane.innerHTML.includes('早班：厨师 2 · 服务员 0（缺人，老板顶上）') && pane.innerHTML.includes('晚班：厨师 1 · 服务员 1<'), 'each shift counts its chefs and waiters; a shift without a waiter is flagged');
   Object.assign(state.crewView, { sort: 'skill', dir: -1 }); g.crew();
-  same(names(), ['Bo', 'Cy', 'Ann', 'Di'], 'skill against the job top: waiter Lv.5 is full, chef 9/10 next');
+  same(names(), ['Bo', 'Cy', 'Ann', 'Di'], 'best first, both jobs up to Lv.10');
   Object.assign(state.crewView, { sort: 'wage', dir: 1 }); g.crew();
   same(names(), ['Di', 'Ann', 'Bo', 'Cy'], 'cheapest first');
   Object.assign(state.crewView, { sort: 'loyalty', dir: 1 }); g.crew();

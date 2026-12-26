@@ -259,7 +259,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   // Pay for an hour: every level of skill costs a good deal more than the one before, as the dishes it can cook do.
-  const WAGE = { chef: [45, 1.7], waiter: [40, 2.1], fee: 3.2 };
+  // Both jobs have 10 levels. A waiter's are half steps of the 5 they had up to v13.76: level 2n does and costs what level n did.
+  const CREW_TOP = 10, WAGE = { chef: [45, 1.7], waiter: [40 / Math.sqrt(2.1), Math.sqrt(2.1)], fee: 3.2 };
   const staffWage = (role, skill, mul = 1) => Math.round(WAGE[role][0] * WAGE[role][1] ** (skill - 1) * mul);
   function getExpectedChefSkill(rep) {
     if (rep < 40) return 1;
@@ -605,9 +606,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
   // Waiters with nothing at all to do go out to the door, `max` at a time, after `rest` seconds without work; the way there takes about `walk`.
   // While one stands there more guests come (`lure`, by level, on top of the furniture) and the queue gets patience back instead of losing it:
-  // `calm` times as fast as it would run down, also by level: a waiter of level 1 half as fast, one of level 5 a little faster. The second waiter adds half as much. Back over half, a guest forgets the long wait.
+  // `calm` times as fast as it would run down, also by level: a waiter of level 2 half as fast, one of level 10 a little faster. The second waiter adds half as much. Back over half, a guest forgets the long wait.
   const DOOR = {
-    max: 2, rest: 2, walk: 3, lure: skill => (4 + 2 * Math.max(1, Math.min(5, skill || 1))) / 100, calm: skill => (35 + 15 * Math.max(1, Math.min(5, skill || 1))) / 100,
+    max: 2, rest: 2, walk: 3, lure: skill => (4 + Math.max(1, Math.min(CREW_TOP, skill || 1))) / 100, calm: skill => (35 + 7.5 * Math.max(1, Math.min(CREW_TOP, skill || 1))) / 100,
     // What the waiters at the door do together, from their levels, best first.
     work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm(skill) / (i + 1) }), { lure: 0, calm: 0 }),
     // One second at the door for a guest in the queue. Returns true when patience has run out.
@@ -1403,7 +1404,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
+    getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,

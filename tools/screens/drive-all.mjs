@@ -8,9 +8,10 @@ const [out, lang = 'en', w = '390', h = '844'] = process.argv.slice(2);
 const probe = fs.readFileSync(new URL('./layout-probe.js', import.meta.url), 'utf8');
 const p = await open({ out, lang, width: +w, height: +h, ios: true, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const geo = {}, geoProbe = fs.readFileSync(new URL('./geo-probe.js', import.meta.url), 'utf8');
+const spill = {}, spillProbe = fs.readFileSync(new URL('./spill-probe.js', import.meta.url), 'utf8');   // what sticks out of its box: <lang>-spill.json, must be read
 if (process.env.TRY_CSS) await p.js(`document.head.appendChild(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(fs.readFileSync(process.env.TRY_CSS, 'utf8'))} }))`);
 const report = {};
-const shot = async name => { report[name] = await p.js(probe); geo[name] = await p.js(geoProbe); await p.shot(name); };
+const shot = async name => { report[name] = await p.js(probe); geo[name] = await p.js(geoProbe); spill[name] = await p.js(spillProbe); await p.shot(name); };
 // Taps each item of a list and notes how tall the card about it gets: the list must not jump from one item to the next.
 const sweep = async (name, item, card, max = 40) => { geo['pick:' + name] = await js(`(async () => { const hs = [], ts = []; for (let i = 0; i < ${max}; i++) { const it = [...document.querySelectorAll(${JSON.stringify(item)})].filter(e => e.offsetWidth)[i]; if (!it) break; it.click(); await new Promise(r => setTimeout(r, 90)); const c = [...document.querySelectorAll(${JSON.stringify(card)})].find(e => e.offsetWidth); if (c) { hs.push(c.offsetHeight); ts.push(c.textContent.trim().replace(/\\s+/g, ' ').slice(0, 60)); } } return { ${JSON.stringify(card)}: { h: hs, n: [], t: ts } }; })()`); };
 const { click, js } = p;
@@ -43,6 +44,8 @@ try {
   await click('btnFarm', 600); await shot('15-farm');
   await click('plot1', 400); await shot('15-batches'); await click('closeFarm',200);
   await click('btnModeMap', 600); await shot('16-missions');
+  // Every boss: their names differ most in length.
+  for (let i = 0; i < 5; i++) { await click(`[data-raid="${i}"]`, 600); await shot('16-raid-' + i); } await click('[data-raid="0"]', 400);
   await click('btnTrip', 900); await shot('16-trip');
   for (const t of ['gear', 'store']) { await click(`[data-page="trip:${t}"]`, 400); await shot('16-trip-' + t); if (t === 'store') await sweep('store', '.store-tile', '.store-detail'); } await click('btnTrip', 400); await click('btnCamp', 600); await shot('16-skills'); await sweep('skills', '.tree-node', '.tree-detail'); await click('btnCamp', 400);
   await js("__RIFT_TEST__.getState().adv.route={events:['duel','fish','search'],index:0,foe:1}");
@@ -51,4 +54,4 @@ try {
   await click('raid', 600); await shot('16-battle');
   console.log('done', lang);
 } catch (e) { console.log('ERR', e.message); }
-finally { fs.writeFileSync(out + '/' + lang + '-report.json', JSON.stringify(report, null, 1)); fs.writeFileSync(out + '/' + lang + '-geo.json', JSON.stringify(geo)); console.log(p.logs.join('\n')); p.close(); }
+finally { fs.writeFileSync(out + '/' + lang + '-report.json', JSON.stringify(report, null, 1)); fs.writeFileSync(out + '/' + lang + '-geo.json', JSON.stringify(geo)); fs.writeFileSync(out + '/' + lang + '-spill.json', JSON.stringify(spill, null, 1)); console.log(p.logs.join('\n')); p.close(); }

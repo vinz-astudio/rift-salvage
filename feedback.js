@@ -235,10 +235,10 @@ window.BistroAudio = (() => {
     return true;
   }
   if (iosTap) for (const type of ['touchend', 'click']) document.addEventListener(type, e => { if (e.isTrusted) keepChain(); }, true);
-  // Taps that follow each other within about a tenth of a second are all clicked, yet the iPhone plays none of them (measured by the human,
-  // 2026-12-25: 33 taps, 33 clicks, nothing felt). So under fast tapping only some presses ask for a tap: a checkbox without `switch` is silent.
-  const TAP_GAP = 240;
-  let lastTap = -1e9;
+  // Why two thumbs in quick turns are not felt: iOS plays the tap only for what it takes for a clean tap of one finger (WebKit,
+  // WKTouchEventsGestureRecognizer: isPotentialTap). The second thumb lands before the first has lifted, so neither counts, however slow or fast;
+  // the clicks still arrive (measured by the human, 2026-12-25: 32 presses, 15 overlaps, nothing felt). A page cannot get round it, and
+  // asking for fewer taps only silences the clean ones. One thumb on one key has no overlap.
   function tapPad(button, action, onPress = false, dual = false) {
     if (!iosTap) return;
     const wrap = document.createElement('span');
@@ -254,8 +254,7 @@ window.BistroAudio = (() => {
       // The switch still receives its native tap. Only pointer-down scores.
       let owed = 0, down = 0, felt = true;
       input.onpointerdown = e => {
-        const now = performance.now();
-        felt = now - lastTap >= TAP_GAP; if (felt) lastTap = now;
+        felt = true;
         // Felt on the way down: the lift stays silent.
         if (felt && tapNow(() => { felt = true; input.toggleAttribute('switch', true); })) felt = false;
         input.toggleAttribute('switch', felt);

@@ -105,6 +105,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   // Ordering pays the owner through the inbox; the money arrives when the owner checks mail.
   const dish = a.T.visiting.menu[0];
   a.el('visitOrder').onclick(); assert(a.el('socialBody').innerHTML.includes('辐射鱼汤'), 'the menu window lists their dishes');
+  assert(a.el('socialBody').innerHTML.includes('class="plate-zoom" data-zoom-plate="0"'), 'their dish pictures open large');
   await Promise.all([a.T.order(dish), a.T.order(dish)]); assert.equal(server.inbox[b.uid].length, 1, 'a double tap orders once');
   for (let n = 1; n <= 2; n++) await a.T.order(dish);
   for (let n = 1; n <= 4; n++) assert.equal(a.T.learnChance(n), 0);
