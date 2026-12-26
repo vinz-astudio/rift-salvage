@@ -1038,6 +1038,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const LAB = {
     maxFood: 7, maxSteps: 8, over: 80,
     poor: 20, food: 26, fine: 36, junk: 12,   // edible points at the best char: grey food (3 stars at most), cyan (4), blue and above (5), building materials
+    plain: .55, match: .15, clash: .05, // share of the points without any match; each liked flavour or texture adds, each wrong one takes: three matches give all
     star: 7.2, dark: 28,                // mean points and summed pollution per star
     spice: 20, spiceTier: 5,            // a liked flavour widens each side by this, plus this per tier of the seasoning
     tex: 20, wrong: .5,                 // a liked texture, unless the technique has its own `widen`; a wrong one narrows by half
@@ -1151,12 +1152,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     out.hi = Math.round(Math.max(Math.min(hi + wide, Math.max(hi, def.charLimit)), Math.min(hi, best + LAB.least)));
     return out;
   }
-  // Edible points of one item: none outside its range, more the closer to its best char.
+  // Edible points of one item: none outside its range, more the closer to its best char and the more of its likes are met.
   function ediblePoints(it, air = labAir([it])) {
-    const def = ITEMS[it.id], { lo, hi } = labRange(it, air), h = Math.round(it.h / it.k);
+    const def = ITEMS[it.id], { lo, hi, good, bad } = labRange(it, air), h = Math.round(it.h / it.k);
     if (h < lo || h > hi) return 0;
     const half = Math.max(10, (hi - lo) / 2), ratio = Math.max(.25, 1 - Math.abs(h - def.ediblePeak) / (half * 1.4));
-    return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : def.tier ? LAB.food : LAB.poor) * ratio);
+    const fit = tasteOf(it.id) === NO_TASTE ? 1 : Math.max(.3, Math.min(1, LAB.plain + LAB.match * good - LAB.clash * bad));
+    return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : def.tier ? LAB.food : LAB.poor) * ratio * fit);
   }
   const labPollution = it => ITEMS[it.id].pollution * it.p * it.n + it.a;
   // Every piece of food counts, however many steps there were. A pot of nothing but seasonings is judged by the seasonings.
