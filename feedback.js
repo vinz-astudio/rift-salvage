@@ -218,27 +218,33 @@ window.BistroAudio = (() => {
   // The switch taps when the finger LIFTS, so a hit is felt as late as the finger stays down. iOS lets a script ask for a tap only on behalf of a
   // lifted finger, for one second, and timers started in it inherit that right. So a chain of short timers runs for that second, and the next
   // press-down in it is felt at once. From iOS 26.5 the stand-in is refused (see tick) and the tap stays on the lift.
-  let chain = 0, chainEnd = -1e9, asked = null;
+  // In quick turns iOS may take the last lift for no clean tap (see below), and then the stand-in is silent without a word. So a quick press keeps the
+  // switch too, and every chain still alive may answer: the tap of one that is silent is not the only one asked for.
+  const QUICK = 250;
+  let chain = 0, chainAt = -1e9, asks = 0, wide = false, refuse = null, lastDown = -1e9;
   function keepChain() {
     if (!prefs.vibration || !standInWorks || !document.querySelector('.tap-pad')) return;
-    const id = ++chain; chainEnd = performance.now() + 900;
+    const now = performance.now(), id = ++chain, end = now + 900, twin = now - chainAt < 30 ? id - 1 : 0; let seen = asks;   // a lift and its click are one tap
+    chainAt = now; if (twin) twins.add(twin);
     (function step() {
-      if (id !== chain || !standInWorks || performance.now() > chainEnd) return;
-      if (asked) { const refused = asked; asked = null; tick(); if (!standInWorks) return refused(); }
+      if (!standInWorks || performance.now() > end || twins.delete(id)) return;
+      if (seen !== asks) { seen = asks; if (wide || id === chain) { tick(); if (!standInWorks) { const back = refuse; refuse = null; return back?.(); } } }
       setTimeout(step, 8);
     })();
   }
-  // True: the tap comes now. `refused` runs when iOS turns it down after all, so the press can still be felt on the lift.
+  const twins = new Set();
+  // True: the tap comes now and the lift stays silent. `refused` runs when iOS turns it down after all, so the press can still be felt on the lift.
   function tapNow(refused) {
-    if (!standInWorks || performance.now() > chainEnd - 50) return false;
-    asked = refused;
-    return true;
+    const now = performance.now(), quick = now - lastDown < QUICK; lastDown = now;
+    if (!standInWorks || now > chainAt + 850) return false;
+    refuse = refused; wide = quick; asks++;
+    return !quick;
   }
   if (iosTap) for (const type of ['touchend', 'click']) document.addEventListener(type, e => { if (e.isTrusted) keepChain(); }, true);
-  // Why two thumbs in quick turns are not felt: iOS plays the tap only for what it takes for a clean tap of one finger (WebKit,
-  // WKTouchEventsGestureRecognizer: isPotentialTap). The second thumb lands before the first has lifted, so neither counts, however slow or fast;
-  // the clicks still arrive (measured by the human, 2026-12-25: 32 presses, 15 overlaps, nothing felt). A page cannot get round it, and
-  // asking for fewer taps only silences the clean ones. One thumb on one key has no overlap.
+  // Why quick turns are often not felt: iOS plays the tap only for a lift it takes for a clean tap (WebKit, WKTouchEventsGestureRecognizer:
+  // _updateTapStateWithTouches): one finger down, within 45 px and .75 s of the first touch of the sequence. The two keys are 190 px apart. The
+  // human feels nothing even when the second thumb lands after the first has left (2026-12-27), so the sequence probably does not start anew
+  // between quick presses. Not proven. A page can neither read nor change it.
   function tapPad(button, action, onPress = false, dual = false) {
     if (!iosTap) return;
     const wrap = document.createElement('span');
