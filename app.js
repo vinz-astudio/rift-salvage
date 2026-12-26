@@ -116,7 +116,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
-  const BOOK_KEYS = ['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'];   // order of `today` in the books; stands here because loading a save needs it
+  const BOOK_KEYS = ['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'], FAME_WIDTH = 14;   // order of `today` in the books; stands here because loading a save needs it
   const defaultState = () => ({
     nextUid: 1,
     boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
@@ -4717,11 +4717,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // it counts for today only and never against the profit. Exploring, traders on the road and the factory are not the diner's.
   // books.fame is kept the same way: [minute, gained, then lost by reason: waiting, nothing to eat, dish not good enough, food poisoning].
   // While the hours away are run, everything goes to the hour it happened in.
+  // A fame minute is [minute, gained, 4 lost points, 4 times a loss happened (one event = 1), 4 lost points that have no count].
+  // Minutes saved before the counts existed (shorter than FAME_WIDTH) keep their points as "no count" so the card never invents a number.
   function tidyBook(b, width) {
     const sum = v => Math.max(0, Math.round(Number(v)) || 0), min = Array.isArray(b?.min) ? b.min.filter(x => Array.isArray(x) && x[0] > 0).slice(-60) : [];
-    return { since: sum(b?.since), day: String(b?.day || ''), today: BOOK_KEYS.map((_, i) => sum(b?.today?.[i])), min: min.map(x => Array.from({ length: width }, (_, i) => sum(x[i]))) };
+    return { since: sum(b?.since), day: String(b?.day || ''), today: BOOK_KEYS.map((_, i) => sum(b?.today?.[i])), min: min.map(x => {
+      const row = Array.from({ length: width }, (_, i) => sum(x[i]));
+      if (width !== FAME_WIDTH) return row;
+      if (x.length >= FAME_WIDTH) return row;
+      return [...row.slice(0, 6), 0, 0, 0, 0, ...row.slice(2, 6)];
+    }) };
   }
-  function tidyBooks(b) { return { ...tidyBook(b, 5), fame: tidyBook(b?.fame, 6) }; }   // a function, not a const: loading a save needs it early
+  function tidyBooks(b) { return { ...tidyBook(b, 5), fame: tidyBook(b?.fame, FAME_WIDTH) }; }   // a function, not a const: loading a save needs it early
   function openBook(b) {
     const now = Math.floor(dinerNow() / 60000), day = todayKey(dinerNow());
     if (!b.since || b.since > now) { b.since = now; b.min = []; }      // a clock set back starts a new hour
@@ -4738,12 +4745,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function book(kind, gold) { if (gold > 0) enter(state.books, BOOK_KEYS.indexOf(kind), gold, 5); }
   // Every change of the reputation goes through here: up, or down for a reason of FAME_KEYS. Never below zero.
-  function moveFame(kind, n) {
+  // Returns the points really moved. A loss is one counted event unless `silent` (blame() counts once per reason itself).
+  function moveFame(kind, n, silent) {
     n = kind === 'up' ? n : Math.min(n, state.rep);
-    if (!(n > 0)) return;
+    if (!(n > 0)) return 0;
     state.rep += kind === 'up' ? n : -n;
-    enter(state.books.fame, FAME_KEYS.indexOf(kind), n, 6);
+    enter(state.books.fame, FAME_KEYS.indexOf(kind), n, FAME_WIDTH);
+    if (kind !== 'up' && !silent) countFame(kind);
+    return n;
   }
+  function countFame(kind) { const k = FAME_KEYS.indexOf(kind); if (k > 0) state.books.fame.min.at(-1)[5 + k]++; }
   // { mins: minutes covered, up to 60; hour and today: { in, food, pay, fine, out, net }; big: spent once today }
   function readBooks() {
     const { b, mins, hour } = openBook(state.books), sums = a => { const out = a[1] + a[2] + a[3]; return { in: a[0], food: a[1], pay: a[2], fine: a[3], out, net: a[0] - out }; };
@@ -4752,7 +4763,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // { mins; hour and today: { up, wait, none, poor, ill, down, net } }
   function readFame() {
     const { b, mins, hour } = openBook(state.books.fame), sums = a => { const [up, wait, none, poor, ill] = a, down = wait + none + poor + ill; return { up, wait, none, poor, ill, down, net: up - down }; };
-    return { mins, hour: sums(FAME_KEYS.map((_, i) => hour(i))), today: sums(b.today) };
+    // times: how often each reason took points in the hour; null where some of the hour's points come from before the counts were kept
+    const times = {}; FAME_KEYS.forEach((k, i) => { if (i) times[k] = hour(8 + i) ? null : hour(4 + i); });
+    return { mins, hour: { ...sums(FAME_KEYS.map((_, i) => hour(i))), times }, today: sums(b.today) };
   }
 
   function getActiveChefSkill() {
@@ -4862,9 +4875,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // losses within what this minute may still lose and never below the floor, gains a little more with good decor.
   // Books `cost` lost points. why: a key of FAME_KEYS, or { key: weight, ... }: the points are shared out by weight, the heaviest first.
   function blame(why, cost) {
-    if (typeof why === 'string') return moveFame(why, cost);
+    if (typeof why === 'string') { moveFame(why, cost); return; }
     const all = Object.values(why).reduce((a, b) => a + b, 0) || 1, due = Object.entries(why).map(([k, w]) => [k, w / all * cost]);
-    for (let i = 0; i < cost; i++) { const top = due.reduce((a, b) => b[1] > a[1] + 1e-9 ? b : a); top[1]--; moveFame(top[0], 1); }
+    const took = new Set();
+    for (let i = 0; i < cost; i++) { const top = due.reduce((a, b) => b[1] > a[1] + 1e-9 ? b : a); top[1]--; if (moveFame(top[0], 1, true)) took.add(top[0]); }
+    took.forEach(countFame);   // one guest, one event per reason that took points
   }
   // `why` is the reason of a loss, see blame().
   function judge(served, why = 'poor') {
@@ -6061,6 +6076,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const bar = (all, parts) => `<div class="books-bar" aria-hidden="true">${parts.map(([kind, n]) => `<i class="${kind}" style="width:${100 * n / Math.max(all, 1)}%"></i>`).join('')}</div>`;
     const span = n => n < 60 ? _t`最近 ${n} 分钟` : _t('最近 1 小时'), sums = (up, down, last, icon, a) => `<div class="books-sums"><div><small>${up}</small><b>${short(a[0])}</b></div><div><small>${down}</small><b>${short(a[1])}</b></div><div class="${sign(a[0] - a[1])}"><small>${last}</small><b>${icon}${net(a[0] - a[1])}</b></div></div>`;
     const fact = (name, n) => `<div><small>${name}</small><b>${n}</b></div>`, key = (kind, name, n) => `<span class="${kind}">${name} <b>${short(n)}</b></span>`;
+    // A lost reason: how many times and how many points; only the points when part of the hour was saved without counts.
+    const loss = (kind, name) => { const n = fame.hour.times[kind], p = fame.hour[kind]; return `<span class="${kind}">${name} <b>${n == null ? '−' + short(p) : _t`${n} 次 · ${p ? '−' + short(p) : '0'}`}</b></span>`; };
     const warn = vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
     $('dinerInfo').innerHTML = `
       <section class="diner-card">
@@ -6077,7 +6094,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <h4>${_t('名声')} · ${span(fame.mins)}</h4>
           ${sums(_t('增加'), _t('减少'), fame.hour.net < 0 ? _t('净减') : _t('净增'), '<i class="coin rep"></i>', [fame.hour.up, fame.hour.down])}
           ${bar(Math.max(fame.hour.up, fame.hour.down), [['wait', fame.hour.wait], ['none', fame.hour.none], ['poor', fame.hour.poor], ['ill', fame.hour.ill], ['left', Math.max(0, fame.hour.net)]])}
-          <div class="books-keys">${key('wait', _t('等太久'), fame.hour.wait) + key('none', _t('没菜吃'), fame.hour.none) + key('poor', _t('菜不够好'), fame.hour.poor) + key('ill', _t('中毒'), fame.hour.ill)}</div>
+          <div class="books-keys">${loss('wait', _t('等太久')) + loss('none', _t('没菜吃')) + loss('poor', _t('菜不够好')) + loss('ill', _t('中毒'))}</div>
         </div>
         <div class="books-day"><span>${fame.today.net < 0 ? _t('今天净减') : _t('今天净增')} <b class="${sign(fame.today.net)}">${net(fame.today.net)}</b></span><span>${_t('增加')} <b>${short(fame.today.up)}</b> &nbsp;${_t('减少')} <b>${short(fame.today.down)}</b></span></div>
         <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
@@ -8164,6 +8181,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (adventure?.busy?.() && !activeTarget?.prep && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
     const { box, pages } = WINDOWS[win];
     if (pages) goPage(win, page || pages[0][0]);
+    if (win === 'skills') adventure?.forgetTree?.();
     if (win === 'kitchen') Object.assign(orderView, { on: false, cat: 'menu' });
     $('drawer').classList.add('open');
     markWindow(win);

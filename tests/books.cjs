@@ -61,6 +61,25 @@ assert.equal(boot(JSON.parse(JSON.stringify(s))).read().hour.in, 5);
   f.info(); assert(f.get('dinerInfo').innerHTML.includes('今天净'));
   const again = boot(JSON.parse(JSON.stringify(t))); assert.deepEqual(JSON.parse(JSON.stringify(again.state.books)), JSON.parse(JSON.stringify(t.books)), 'kept over a restart');
   const v1365 = JSON.parse(JSON.stringify(t)); delete v1365.books.fame; const o = boot(v1365); assert.equal(o.fame().today.net, 0); assert.equal(o.read().today.in, f.read().today.in); assert.equal(o.state.rep, t.rep); }
+// How many times: one event is one count, however many points it took; old points have no count and are never shown as one.
+{ const f = boot(JSON.parse(JSON.stringify(s))), t = f.state, json = x => JSON.stringify(x), at = () => f.fame().hour.times;
+  now = new Date(2027, 7, 1, 9, 0, 5).getTime(); t.books.fame = { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [] }; t.rep = 5000;
+  f.move('ill', 10); f.move('ill', 10); assert.equal(json(at()), json({ wait: 0, none: 0, poor: 0, ill: 2 }), 'one poisoning = one count'); assert.equal(f.fame().hour.ill, 20);
+  f.blame({ wait: 1.5, none: .75, poor: 0 }, 3); assert.equal(json(at()), json({ wait: 1, none: 1, poor: 0, ill: 2 }), 'split blame: once per reason, not per point');
+  f.blame('poor', 0); f.move('wait', 0); assert.equal(at().poor, 0); assert.equal(at().wait, 1, 'taking nothing counts nothing');
+  t.rep = 4; f.move('ill', 10); assert.equal(t.rep, 0); assert.equal(json(at()), json({ wait: 1, none: 1, poor: 0, ill: 3 }), 'capped loss: a count, points from the reputation left'); assert.equal(f.fame().hour.ill, 24);
+  f.move('ill', 10); assert.equal(at().ill, 3, 'nothing left to lose');
+  f.info(); let html = f.get('dinerInfo').innerHTML; assert(html.includes('3 次 · −24') && html.includes('0 次 · 0'), html);
+  t.seenAt = now; t.lastStaffMin = Math.floor(now / min);   // the clock jumped months ahead of the copied save: no hours away to run on load
+  const kept = boot(JSON.parse(JSON.stringify(t))); assert.equal(json(kept.fame().hour.times), json(at()), 'counts survive a reload'); assert.equal(json(kept.state.books.fame), json(t.books.fame));
+  // An old save: points, no counts. The same minute then gets new events.
+  const o = JSON.parse(JSON.stringify(t)), m = Math.floor(now / min); o.books.fame = { since: m, day: o.books.fame.day, today: [0, 0, 0, 0, 0], min: [[m, 0, 0, 0, 0, 310]] };
+  const old2 = boot(o); assert.equal(old2.fame().hour.times.ill, null); assert.equal(old2.fame().hour.times.wait, 0, 'no loss, no doubt');
+  old2.info(); html = old2.get('dinerInfo').innerHTML; assert(html.includes('中毒 <b>−310</b>') && html.includes('等太久 <b>0 次 · 0</b>'), html);
+  old2.state.rep = 5000; old2.move('ill', 10); old2.move('wait', 5); assert.equal(old2.fame().hour.times.ill, null, 'old points and a new event in one minute'); assert.equal(old2.fame().hour.times.wait, 1);
+  old2.info(); html = old2.get('dinerInfo').innerHTML; assert(html.includes('中毒 <b>−320</b>') && html.includes('等太久 <b>1 次 · −5</b>'), html);
+  old2.state.seenAt = now; old2.state.lastStaffMin = Math.floor(now / min);
+  assert.equal(json(boot(JSON.parse(JSON.stringify(old2.state))).fame().hour.times), json(old2.fame().hour.times), 'still unknown after a reload'); }
 // A new way to change the reputation must go through moveFame, or the card tells a wrong story.
 assert.equal(fs.readFileSync('app.js', 'utf8').match(/state\.rep\s*[-+]?=[^=]/g).length, 1);
 console.log('books ok');
