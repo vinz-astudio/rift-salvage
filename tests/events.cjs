@@ -12,7 +12,7 @@ c.window.RiftCloud = { user: { uid }, social: { shop: async () => null, inbox: a
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 let fight = null; const G = c.window.RIFT_GAME; c.window.RIFT_GAME = Object.create(G, { synced: { get: () => synced }, frenzy: { value: (spec, done) => { fight = { spec, done }; return true; } } });
 vm.runInContext(fs.readFileSync('social.js', 'utf8'), c, { filename: 'social.js' });
-const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.window, s = G.state, T = RIFT_SOCIAL._test.events._test, page = () => get('socialBody').innerHTML;
+const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.window, s = G.state, T = RIFT_SOCIAL._test.events._test, page = () => get('socialBody').innerHTML + get('socialFoot').innerHTML;
 const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () => { RIFT_SOCIAL._test.events.rest(); for (let i = 0; i < 8; i++) await null; await new Promise(setImmediate); };
 
 (async () => {
@@ -62,6 +62,13 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   // The kit has its four slots on top. The close key goes back to the event first and leaves only from there.
   RIFT_SOCIAL._test.openView('event'); T.slot = 2; T.draw(); assert.equal([...get('socialTabs').innerHTML.matchAll(/class="kit-tab/g)].filter(m => m).length - 1, 4); assert(page().includes('data-eskill') && !page().includes('data-eon') && !page().includes('eventGo'));
   get('closeSocial').onclick(); assert.equal(T.slot, -1); assert(page().includes('eventGo')); assert.equal(get('socialTabs').innerHTML, ''); assert.equal(get('socialTabs').dataset.page, 'event');
+  // The three keys stand at the foot of the window, not on the page that scrolls. The kit names both rules of the week and opens at a skill without effect.
+  { const ev = E.eventOf(E.FIRST), foot = () => get('socialFoot').innerHTML, body = () => get('socialBody').innerHTML, tabs = () => get('socialTabs').innerHTML, dead = Object.keys(A.SKILLS).find(id => E.useless(ev, id)), old = s.honors.kit;
+    for (const id of ['eventGo', 'eventTry', 'eventKit']) assert(foot().includes(`id="${id}"`) && !body().includes(`id="${id}"`));
+    assert(foot().includes('看限制')); E.put(s, ev, 2, 'id', dead); T.draw(); assert(foot().includes('1 个无效') && !foot().includes('看限制'));
+    get('eventKit').onclick(); assert.equal(T.slot, 2); assert.equal(foot(), ''); for (const r of [ev.immune, ev.damp]) assert(tabs().includes(r.name) && tabs().includes(r.text));
+    get('closeSocial').onclick(); assert.equal(T.slot, -1); assert(foot().includes('eventGo')); s.honors.kit = old; T.draw(); get('eventKit').onclick(); assert.equal(T.slot, 0);
+    RIFT_SOCIAL._test.openView('marks'); assert.equal(foot(), '', 'no other page has these keys'); }
   T.slot = 1; RIFT_SOCIAL._test.openView('event'); assert(page().includes('eventGo'), 'opened again, it starts at the event');
 
   // Three tries a day, counted from the start. Practice is free and never counts.
@@ -113,7 +120,30 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   await rest(); delete weeks[E.FIRST + 1]; s.honors.off = true; await T.send(); assert(!weeks[E.FIRST + 1]); s.honors.off = false; await T.send(); assert.equal(weeks[E.FIRST + 1][uid].score, 80000);
   get('socialTabs').dataset.page = 'event'; await T.load(); assert(page().includes('80,000')); T.draw();
 
+  // From week 2 on: no materials with the medals; the finished week pays for its best mark alone, and again for a place among the first ten.
+  { const h = s.honors, wk = E.record(s).week; assert.equal(wk, E.FIRST + 1); assert(E.eventOf(wk).goals.every(g => !g.gift) && E.eventOf(E.FIRST).goals[0].gift === 10); assert.equal(h.prizes?.length || 0, 0, 'week 1 stays as it was');
+    h.event.pay = 5000; await T.send(); for (let i = 0; i < 9; i++) weeks[wk]['p' + i] = { uid: 'p' + i, code: 'ABCD2345', name: 'p', look: 1, frame: '', medals: [], score: i ? 100 + i : 90000, scoreAt: 1 };
+    H.wear(s, ''); now = E.endOf(wk) + 5; await rest(); assert.equal(JSON.stringify(h.prizes), JSON.stringify([{ week: wk, mark: 3, pay: 5000 }, { week: wk, place: 2 }])); assert.equal(h.frame, ''); assert(mails().some(t => t.includes('第 2 名'))); await rest(); assert.equal(h.prizes.length, 2, 'once');
+    assert.equal(JSON.stringify(H.normalize(JSON.parse(JSON.stringify(h))).prizes), JSON.stringify(h.prizes)); assert.equal(H.normalize({ prizes: [{ week: 3, mark: 9 }, { week: 3, place: 11 }, null, { place: 1 }] }).prizes.length, 0);
+    get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('data-eprize="1"') && page().includes('每周结算奖励') && page().includes('去挑选'));
+    // Chosen things are ones the player has seen; vessels and evolved finds are never offered.
+    const D = G.D, five = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 4 && !id.endsWith('__up')), six = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 5 && !id.endsWith('__up'));
+    s.discoveredItems = [five[0]]; const [mark, place] = h.prizes; assert.equal(E.offers(s, 4).join(), five[0]); assert.equal(E.offers(s, 5).length, 0);
+    assert.equal(E.fetchPrize(s, mark, { pick: { item: five[1] }, either: { side: 'item' } }), null, 'not seen yet'); assert.equal(E.fetchPrize(s, mark, { pick: { item: five[0] } }), null, 'both choices'); assert.equal(E.fetchPrize(s, mark, { pick: { item: five[0] }, either: { side: 'gear' } }), null, 'which part of the body');
+    const got = E.fetchPrize(s, mark, { pick: { item: five[0] }, either: { side: 'gear', slot: 'pet' } }), sum = o => Object.values(o).reduce((n, x) => n + x, 0);
+    assert.equal(got.gold, 30000, 'six hours of the diner'); assert.equal(sum(got.things), 8200); assert(got.things[five[0]] >= 200); assert(Object.keys(got.things).every(id => [3, 4].includes(D.ITEMS[id].tier) && D.ITEMS[id].cat !== 'junk')); assert(got.gear.length === 1 && got.gear[0].tier === 5 && got.gear[0].slot === 'pet');
+    assert.equal(h.prizes.length, 1); assert.equal(E.fetchPrize(s, mark, {}), null, 'gone');
+    const drawn = E.fetchPrize(s, place, { either: { side: 'item' } }); assert.equal(sum(drawn.things), 200); assert(Object.keys(drawn.things).every(id => six.includes(id)), 'nothing seen: one by lot'); assert.equal(h.prizes.length, 0);
+    // First place: the frame of the champion for a week, then the old one again. Below bronze a place pays nothing.
+    const week = E.record(s).week; E.finish(s, week, E.eventOf(week).goals[0].need + 1); await T.send(); H.wear(s, 'rave1'); const old = h.frame; now = E.endOf(week) + 5; await rest();
+    assert.equal(JSON.stringify(h.prizes.map(p => p.place ?? p.mark)), '[0,1]'); assert.equal(h.frame, 'champ'); assert(H.look(s, G.codexBook(true)).find(m => m.id === 'champ').got); H.note(s); assert.equal(h.frame, 'champ'); now += 7 * 86400000; H.note(s); assert.equal(h.frame, old); assert(!h.got.champ);
+    // The page: bronze is taken at one tap, the first place asks for a material and a part of the body.
+    T.draw(); G.touch(); G.save(); const stock = sum(s.vault), purse = s.gold; T.open(h.prizes[0]); assert.equal(sum(s.vault), stock + 1500); assert(s.gold >= purse + 1000); s.discoveredItems.push(six[0]);
+    T.open(h.prizes[0]); assert(page().includes('data-eitem="' + six[0]) && /id="prizeTake" disabled/.test(get('socialTabs').innerHTML)); T.picks = { best: { item: six[0] }, gear: { slot: 'head' } }; T.draw(); assert(!/id="prizeTake" disabled/.test(get('socialTabs').innerHTML)); const bag = s.adv.equipBag.length; get('prizeTake').onclick();
+    assert.equal(s.adv.equipBag.length, bag + 1); assert.equal(h.prizes.length, 0); assert(page().includes('event-last'));
+    const poor = E.record(s).week; E.finish(s, poor, 50); await T.send(); now = E.endOf(poor) + 5; await rest(); assert.equal(h.prizes.length, 0); assert(h.engraved.some(x => x.week === poor && x.place === 1)); }
+
   // A clock set back opens no old week again.
-  now -= 8 * 86400000; assert.equal(E.record(s).week, E.FIRST + 1);
+  { const week = E.record(s).week; now -= 8 * 86400000; assert.equal(E.record(s).week, week); }
   console.log('Events passed: weeks, rules, tries, marks, settling, engraving, sending');
 })().catch(e => { console.error(e); process.exit(1); });

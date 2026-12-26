@@ -44,7 +44,7 @@ assert(way.ember_heart['首领'].includes('困难以上难度') && ALL.filter(id
 for (const m of D.MERCHANT_TYPES) { const got = new Set(); for (let i = 0; i < 6000; i++) g.offer(m, 1 + i % 5).offer.forEach(o => got.add(o.id)); same(m.name, got, id => !!way[id]['旅商']?.includes(m.name)); }
 for (let lv = 1; lv <= 5; lv++) { const got = new Set(); state.farmLv = lv; for (let i = 0; i < 6000; i++) Object.keys(g.swap().get).forEach(id => got.add(id));
   same('交换订单 ' + lv, got, id => Number(/Lv\.(\d)/.exec(way[id]['交换订单'])?.[1] || 9) <= lv); }
-{ const got = new Set(); for (const b of A.BOSSES) for (let i = 0; i < 500; i++) Object.keys(E.giftsOf({ owed: E.MARKS.filter(m => m.gift).map(m => m.id) }, b.cat, c.dice)).forEach(id => got.add(id)); same('首领狂想', got); }
+{ const got = new Set(); const st = { honors: { got: {} }, discoveredItems: ALL }, offer = t => E.offers(st, t); for (let i = 0; i < 900; i++) { const prize = { week: 9, mark: i % 4 }; st.honors.prizes = [prize]; Object.keys(E.fetchPrize(st, prize, { pick: { item: offer(4)[(i >> 2) % offer(4).length] }, either: { item: offer(5)[(i >> 2) % offer(5).length] } }, c.dice).things).forEach(id => got.add(id)); } same('首领狂想', got); }
 // The factory.
 same('培育', ALL.filter(id => D.growPlan(id))); same('加工坊', ALL.filter(id => D.makePlan(id)));
 for (const id of ALL) if (way[id]['培育']) assert(way[id]['培育'].includes('Lv.' + D.growPlan(id).lv) && way[id]['培育'].includes('样本') === D.ITEMS[id].tier > D.FARM.startTier, id);

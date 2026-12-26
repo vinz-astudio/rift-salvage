@@ -1,7 +1,7 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
 // The permanent boards: codex, fame, bosses and popularity. social.js gives them their window and the friends;
 // cloud-sync.js (RiftCloud.ranks) reads and writes them; firestore.rules keeps impossible scores out.
-// Rewards never depend on the place on a board: honors.js gives them for reaching a mark.
+// Rewards never depend on the place on a board: honors.js gives them for reaching a mark. Only the week's event pays by place, see events.js.
 (function (global) {
   'use strict';
   const D = global.RIFT_DATA, A = global.RIFT_ADVENTURE, H = global.RIFT_HONORS;

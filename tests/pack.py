@@ -9,7 +9,7 @@ const D=c.window.RIFT_DATA;console.log(JSON.stringify({pack:D.PACK,items:Object.
 d = json.loads(subprocess.check_output(['node', '-e', js], cwd=root)); places = d['pack']['places']
 sheet = np.asarray(Image.open(root / 'art/pack.webp').convert('RGBA'))[..., 3] > 60; C = sheet.shape[1] // d['pack']['sheet'][0]
 assert sheet.shape == (d['pack']['sheet'][1] * C, d['pack']['sheet'][0] * C)
-CAP = {1: 99, 2: 40, 3: 20, 4: 10, 6: 3, 8: 2}; size = {}
+CAP = {1: 500, 2: 400, 3: 300, 4: 200, 6: 100, 8: 50}; size = {}
 for id, (pic, shape, cap) in d['items'].items():
     assert pic in places, (id, 'has no picture')
     w, h = (max(p[k] for p in shape) + 1 for k in (0, 1)); size[id] = w * h

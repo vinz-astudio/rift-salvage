@@ -527,6 +527,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (name !== 'menu') reviewing = null;
     events.leave();
     view = name;
+    if (name === 'mail') mailTab = Object.keys(TABS)[0];
     $('socialModal').classList.add('open');
     G.cue('tap');
     renderView();
@@ -537,7 +538,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function closeModal() { $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
   const render = () => { if ($('socialModal').classList.contains('open')) renderView(); };
   function renderView() {
-    $('socialTabs').dataset.page = view;
+    $('socialTabs').dataset.page = view; $('socialFoot').innerHTML = '';
     if (view === 'mail') renderMail();
     else if (view === 'friends') renderFriends();
     else if (view === 'menu') renderMenu();

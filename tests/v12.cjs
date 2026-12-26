@@ -63,8 +63,8 @@ function boot(openings = false) {
 for(const k of Object.keys(db))delete db[k];
 const b=boot(), g=b.game, s=g.state;
 s.gold=10000;
-assert.equal(g.D.getSpecialScanCost(4),50);
-assert.equal(g.D.getSpecialScanCost(5),100);
+assert.equal(g.D.getSpecialScanCost(4),400);
+assert.equal(g.D.getSpecialScanCost(5),1000);
 for(let i=1;i<=5;i++){
  const p=g.scanOdds(i,null).probs;
  assert.equal(p.indexOf(Math.max(...p)),[0,0,1,1,2,2][i]);
@@ -127,8 +127,8 @@ for(const fault of ['edge','late','miss']){
 }
 console.log('Save round trip, shape, edge hits, late hits and missed taps passed');
 
-// base, taps, precise: a precise catch gives the whole base again at 4, 8 and 12 taps, any other catch one item. No end-less tapping.
-for(const [taps,precise,want] of [[0,true,3],[3,true,3],[4,true,6],[8,true,9],[12,true,12],[60,true,12],[8,false,5],[60,false,6]]){
+// base, taps, precise: a precise catch gives the whole base again at 4, 8 and 12 taps, any other catch one portion of the level (two pieces at level 1). No end-less tapping.
+for(const [taps,precise,want] of [[0,true,6],[3,true,6],[4,true,12],[8,true,18],[12,true,24],[60,true,24],[8,false,10],[60,false,12]]){
  const t=boot(), x=t.game, itemId='acid_rain', def=x.D.ITEMS[itemId];
  x.state.boxes=[[]]; x.state.staging=[];
  t.roll(.5);

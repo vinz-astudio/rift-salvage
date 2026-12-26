@@ -71,9 +71,9 @@ get('mainScanPad').onclick();
 assert(g.candidates.every(x=>x.tier===5));
 // Fixed fees never touch materials.
 const [fee4,fee5]=[4,5].map(lv=>D.getSpecialScanCost(lv,s.rep));
-assert.deepEqual([fee4,fee5],[50,100]);
+assert.deepEqual([fee4,fee5],[400,1000]);
 assert.equal(D.getSpecialScanCost(3,s.rep),0);
-for(const rep of [0,20,220,10000]) assert.deepEqual([4,5].map(lv=>D.getSpecialScanCost(lv,rep)),[50,100]);
+for(const rep of [0,20,220,10000]) assert.deepEqual([4,5].map(lv=>D.getSpecialScanCost(lv,rep)),[400,1000]);
 get('stageBox').innerHTML='untouched';
 s.gold=fee4-1;get('scan4').onclick();
 assert.equal(get('stageBox').innerHTML,'untouched');
@@ -93,7 +93,7 @@ assert.equal(s.gold,2000);
 get('scan4').onclick();
 s.rep+=20;
 get('scanGo').onclick();
-assert.equal(s.gold,1950);
+assert.equal(s.gold,1600);
 s.rep-=20;
 for(const lv of [4,5]){
   get('scan'+lv).onclick();
@@ -101,7 +101,7 @@ for(const lv of [4,5]){
   assert(g.candidates.every(x=>x.tier===5));
   assert.equal(new Set(g.candidates.map(x=>x.itemId)).size,3);
 }
-assert.equal(s.gold,1800);
+assert.equal(s.gold,200);
 assert.equal(s.vault.rotten_beef,15);
 g.startCapture(g.candidates[0]);
 for(let i=0;i<6;i++)g.hit();
@@ -175,7 +175,7 @@ for (let level=1;level<=5;level++) {
       assert(s.exploreXp >= before + Math.round((10 + 2 * level) * 0.55));
       assert(s.boxes[0].length >= 1 && s.boxes[0].length <=9);
       const item=s.boxes[0][0];
-      assert(item.count >= 1 && item.count <= 9);
+      assert(item.count % D.found(item.id,level)===0 && item.count <= 9*D.found(item.id,level));
       assert.equal(D.ITEMS[item.id].cat,cats[enemy]);
       assert.equal(D.ITEMS[item.id].tier,tier);
       assert(s.discoveredItems.includes(item.id));
@@ -196,14 +196,14 @@ function defeat(enemy,level,random){
 {
   const {gold,items}=D.getDefeatLoss(5,s.rep);
   s.vault={rotten_beef:50};
-  g.setBox(['rotten_beef',4],['ember_heart',3],['rotten_beef',30]);
+  g.setBox(['rotten_beef',4],['ember_heart',3],['rotten_beef',130]);
   s.boxGold=gold+50;s.gold=999;
   assert(defeat(2,5,.1).includes('收纳箱里的 '+gold+' 金币'));
-  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),34);
+  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),134);
   assert(defeat(0,5,.9).includes('叼走了'));
-  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),34-items);
+  assert.equal(s.boxGold,50);assert.equal(s.gold,999);assert.equal(g.inBox('rotten_beef'),134-items);
   s.boxGold=0;defeat(1,1,.1);
-  assert.equal(g.inBox('rotten_beef'),34-items-D.getDefeatLoss(1,s.rep).items);
+  assert.equal(g.inBox('rotten_beef'),134-items-D.getDefeatLoss(1,s.rep).items);
   g.setBox(['ember_heart',3]);s.boxGold=7;s.gold=999;defeat(1,5,.9);
   assert.equal(s.boxGold,0);assert.equal(s.gold,999);assert.equal(g.inBox('ember_heart'),3);
   assert(defeat(1,5,.9).includes('没有可损失'));
@@ -239,14 +239,14 @@ console.log('Special fees and defeat losses passed');
   b.get('btnClearAll').onclick();assert.equal(t.boxes[0].length,0);
 
   // Column by column, dearer each time, up to the limit.
-  t.gold=1e6;let last=0;
-  while(t.bagCols<24){const g0=t.gold,c0=t.bagCols;b.get('btnAddCol').onclick();assert.equal(t.bagCols,c0+1);assert(g0-t.gold>last);last=g0-t.gold}
-  b.get('btnAddCol').onclick();assert.equal(t.bagCols,24);b.game.renderBag();assert(b.get('btnAddCol').hidden);
+  t.gold=6e7;let last=0;
+  while(t.bagCols<32){const g0=t.gold,c0=t.bagCols;b.get('btnAddCol').onclick();assert.equal(t.bagCols,c0+1);assert(g0-t.gold>last);last=g0-t.gold}
+  b.get('btnAddCol').onclick();assert.equal(t.bagCols,32);b.game.renderBag();assert(b.get('btnAddCol').hidden);
 
   // The map under the case always shows every column, how full it is, and the part on screen. Dragging it moves the view.
   const pane=b.get('bagScroll'),map=b.get('bagMap'),thumb=b.get('bagThumb').style;
   Object.assign(pane,{clientWidth:432,scrollLeft:0});b.get('bagGrid').offsetWidth=24*54;map.getBoundingClientRect=()=>({left:0,width:360});
-  t.boxes=[fill(3)];b.game.renderBag();
+  t.bagCols=24;t.boxes=[fill(3)];b.game.renderBag();   // the map is checked on a 24-column case
   const bars=[...b.get('bagFill').innerHTML.matchAll(/--full:(\d+)%/g)].map(m=>+m[1]);
   assert.equal(bars.length,24);assert.deepEqual(bars.slice(0,4),[100,100,100,0]);
   assert(b.get('bagNote').textContent.includes('还空 189 格'));
@@ -295,13 +295,13 @@ console.log('Special fees and defeat losses passed');
   t.boxes=[[nail(0,0,1)]];b.game.renderBag();assert(b.get('itemLayer').innerHTML.includes('--rc:'+b.D.TIERS[b.D.ITEMS.rust_nail.tier].color)&&!b.get('itemLayer').innerHTML.includes('rarity'));
   for(const d of[...Object.values(b.D.ITEMS),...b.D.FURNITURE.map(f=>b.D.goodsDef('furn:'+f.id)).filter(Boolean)])assert(d.shape.length<=8,d.name);
   // Version 2 to now: stacks over the new limit split, what no longer fits goes to the store, furniture waits. Nothing is lost.
-  const many=['rotten_boot','guitar_case','pure_salmon','rad_fish','rust_nail'].flatMap((id,i)=>Array.from({length:id==='pure_salmon'?14:id==='rad_fish'?14:3},(_,k)=>({uid:i*20+k+1,id,count:id.includes('fish')||id==='pure_salmon'?32:1,x:0,y:0,shape:[[0,0]]})));
+  const many=['rotten_boot','guitar_case','pure_salmon','rad_fish','rust_nail'].flatMap((id,i)=>Array.from({length:id==='pure_salmon'?14:id==='rad_fish'?14:3},(_,k)=>({uid:i*20+k+1,id,count:id.includes('fish')||id==='pure_salmon'?640:1,x:0,y:0,shape:[[0,0]]})));
   db.rift_bistro_v7=JSON.stringify({...t,boxV:2,bagCols:8,staging:[],vault:{},boxes:[[...many,{uid:900,id:'furn:f_jukebox',count:1,x:0,y:0,shape:[[0,0],[0,1]]}]]});
   const v=boot().state,sum=(list,id)=>list.filter(x=>x.id===id).reduce((n,x)=>n+x.count,0);assert.equal(v.bagCols,8);
   for(const id of new Set(many.map(x=>x.id)))assert.equal(sum(v.boxes[0],id)+(v.vault[id]||0)+sum(v.staging,id),sum(many,id),id);
   assert(Object.keys(v.vault).length>0);assert(v.staging.every(x=>x.id.startsWith('furn:')));assert.equal(sum(v.boxes[0],'furn:f_jukebox')+sum(v.staging,'furn:f_jukebox'),1);
   for(const x of v.boxes[0])assert(x.count<=b.D.getStackCap(x.id)&&x.shape.length===(b.D.ITEMS[x.id]||b.D.goodsDef(x.id)).shape.length);
-  assert.deepEqual([1,2,3,4,6,8].map(n=>b.D.getStackCap(Object.keys(b.D.ITEMS).find(id=>b.D.ITEMS[id].shape.length===n))),[99,40,20,10,3,2]);
+  assert.deepEqual([1,2,3,4,6,8].map(n=>b.D.getStackCap(Object.keys(b.D.ITEMS).find(id=>b.D.ITEMS[id].shape.length===n))),[500,400,300,200,100,50]);
 }
 { // Goods and field crafting: what is made in the field uses box materials, low tiers first; furniture and blueprints go home differently.
   const b=boot(),t=b.state,G=b.game,mat=(id,count,x)=>({uid:700+x,id,count,x,y:0,shape:[[0,0]]});
@@ -364,18 +364,18 @@ console.log('Special fees and defeat losses passed');
     t.vault={[id]:9};set('trait','');set('taste','f'+f);assert.equal(list(),'',id);set('taste','f'+b.D.knownTaste(id).flav[0]);assert.equal(list(),id);break}
 }
 { // Pace: first-lap hits earn extra, a missed tap or one extra lap is normal, repeated laps give the minimum.
-  const b=boot(),t=b.state,q=()=>{const r={};for(const it of [...t.boxes.flat(),...t.staging])r[it.id]=(r[it.id]||0)+it.count;return r};
+  const b=boot(),t=b.state;t.exploreLv=1;const q=()=>{const r={};for(const it of [...t.boxes.flat(),...t.staging])r[it.id]=(r[it.id]||0)+it.count;return r};
   const id='rotten_beef',def=b.D.ITEMS[id],target=()=>({itemId:id,def,tier:0,level:1,tInfo:b.D.TIERS[def.tier]}),n=b.D.TIERS[def.tier].hits;
   const grab=play=>{t.boxes=[[]];t.staging=[];b.game.startCapture(target());play();return q()};
   const sum=r=>Object.values(r).reduce((x,y)=>x+y,0);
   for(const luck of [0,.5,.9999]){
     vm.runInContext('Math.random=()=>'+luck,b.c);
     const fast=grab(()=>{for(let i=0;i<n;i++){assert.equal(b.game.pace(),'fast');b.game.quick()}});
-    assert.equal(fast[id],4);assert.equal(sum(fast),luck<0.45?6:8);
+    assert.equal(fast[id],8);assert.equal(sum(fast),luck<0.45?10:16,'a vessel that comes along stays one a find');
     const slow=grab(()=>{for(let i=0;i<n;i++)b.game.hit()});
-    assert.equal(slow[id],1);assert.equal(sum(slow),2);
+    assert.equal(slow[id],2);assert.equal(sum(slow),luck<0.45?3:4);
     const mid=grab(()=>{b.roll(.5);b.game.quick();b.roll(luck);b.game.miss();assert.equal(b.game.pace(),'normal');for(let i=1;i<n;i++)b.game.quick()});
-    assert.equal(mid[id],1+Math.floor(luck*3));
+    assert.equal(mid[id],2*(1+Math.floor(luck*3)));
   }
   b.game.startCapture(target());b.game.spin(359);assert.equal(b.game.pace(),'fast'); // the arc itself never costs the bonus
   b.game.spin(120);assert.equal(b.game.pace(),n>1?'normal':'slow');b.game.spin(360*n);assert.equal(b.game.pace(),'slow');
@@ -393,9 +393,9 @@ console.log('Special fees and defeat losses passed');
   b.get('scan4').onclick();assert(card());b.get('feeAgree').checked=true;b.get('scanCancel').onclick();
   b.get('scan4').onclick();assert(card(),'cancel must not agree');b.get('scanGo').onclick();
   let gold=t.gold;b.get('scan5').onclick();assert(!card());assert.equal(t.gold,gold-fee(5));
-  gold=t.gold=1500;
+  gold=t.gold=14000;
   for(let i=0;i<10;i++){b.get('scan4').onclick();b.get('scan5').onclick();}
-  assert.equal(t.gold,0,'ten paired repeat scans cost 1,500');
+  assert.equal(t.gold,0,'ten paired repeat scans cost 14,000');
   gold=t.gold=fee(4)-1;b.get('scan4').onclick();assert.equal(t.gold,gold);
   t.gold=1e5;vm.runInContext('Date=RealDate',b.c);day('2026-12-22T00:01:00');b.get('scan4').onclick();assert(card(),'a new day asks again');assert.equal(t.gold,1e5);
 }
@@ -414,7 +414,7 @@ s.boxGold=0;for(const action of ['fight','flee']){
   s.ambush={enemy:2,level:3};g.restoreExploration();get(action).onclick();
   if(action==='fight')for(let i=0;i<3;i++)g.miss();
   assert.equal(rest(),before);
-  assert.equal(g.inBox('rust_nail'),nails-(action==='fight'?D.getDefeatLoss(3,s.rep).items:1)); // No gold: the robber takes one item on escape.
+  assert.equal(g.inBox('rust_nail'),nails-(action==='fight'?D.getDefeatLoss(3,s.rep).items:D.FOUND[2])); // No gold: the robber takes one find's worth on escape.
 }
 console.log('Ambush rewards: 15 matchups, all eligible tiers, overflow, defeat, escape passed');
 const html=fs.readFileSync('index.html','utf8'), cache=fs.readFileSync('sw.js','utf8');
@@ -424,7 +424,7 @@ console.log('Exploration checks passed');
 for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,false]]){
   const b=boot();
   vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:{...b.D.TIERS[5],arcDeg:30}});
+  b.state.exploreLv=1;b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:{...b.D.TIERS[5],arcDeg:30}});
   vm.runInContext('setPointer('+angle+')',b.c);
   const arc=b.get('capArc').d, needle=b.get('capNeedle').style.transform;
   assert(b.get('stageBox').innerHTML.includes('stroke-linecap="butt"'));
@@ -442,7 +442,7 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
 }
 { // The plate: every layer of the arc shares one shape, the pointer stands on it, and stars and hearts follow the score.
   const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
+  b.state.exploreLv=1;b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
   for(const id of ['capArcEdge','capArcCandy'])assert.equal(b.get(id).d,b.get('capArc').d);
   // The pointer turns on its own layer and the upright face sits on its tip.
   const deg=+b.get('capNeedle').style.transform.match(/rotate\((-?[\d.]+)deg/)[1], [fx,fy]=b.get('capFace').style.transform.match(/-?[\d.]+/g).map(Number), r=deg*Math.PI/180;
@@ -453,9 +453,23 @@ for(const [angle,hit] of [[349.99,false],[350,true],[0,true],[20,true],[20.01,fa
   const css=fs.readFileSync('styles.css','utf8');assert(css.includes('--ring: max(150px, min(88cqw, calc(100cqh - 226px), 420px))')&&css.includes('.stage { container-type: size; }'));
 }
 console.log('Ring boundaries, frozen frame, double press passed');
+{ // Fewer presses by level: one less for each level of the permit or the rift, whichever is higher. At none left the rapid taps start at once.
+  const b=boot(),t=b.state,D=b.D,def=D.ITEMS.rotten_beef,rows=[1,2,3,4,5].map(lv=>D.TIERS.map(x=>D.ringHits(x.hits,lv)).join(''));
+  assert.deepEqual(rows,['234556','123445','012334','001223','000112']);
+  for(let i=1;i<rows.length;i++)for(let k=0;k<6;k++)assert(rows[i][k]<=rows[i-1][k]);
+  const start=(permit,level,tier,more={})=>{t.exploreLv=permit;b.game.startCapture({itemId:'rotten_beef',def,tier,level,tInfo:D.TIERS[tier],...more});return b.game.target};
+  assert.equal(start(1,1,2).tInfo.hits,4);assert.equal(start(3,1,2).tInfo.hits,2,'the permit counts on an easy rift');assert.equal(start(1,4,2).tInfo.hits,1,'and the rift on its own');
+  assert.equal(D.TIERS[2].hits,4,'the table itself is not changed');
+  const again=start(3,1,2);b.game.startCapture(again);assert.equal(b.game.target.tInfo.hits,2,'starting the same find again takes nothing more off');
+  for(const [lv,hits] of [[1,4],[2,3],[3,3],[4,2],[5,1]])assert.equal(start(1,lv,1,{isChest:true,tInfo:{...D.TIERS[1],...D.chestRing(lv)}}).tInfo.hits,hits,'chest Lv.'+lv);
+  // Straight to the taps: no countdown, a quick and perfect catch, taps pay whole base amounts.
+  vm.runInContext('Math.random=()=>.9999',b.c);t.boxes=[[]];t.staging=[];
+  const x=start(3,3,0);assert(x.rush&&x.rush.finish&&!x.intro&&b.game.pace()==='fast');b.game.quick();assert.equal(b.game.hits,0,'a press before the taps open does nothing');
+  assert(!start(3,3,1).rush&&b.game.target.tInfo.hits===1,'one press left: a ring to aim at');
+}
 { // Smoothness that cannot wear off: a turning pointer sets no arc and repaints nothing; only its own layers move.
   const b=boot();vm.runInContext('Math.random=()=>.5',b.c);
-  b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
+  b.state.exploreLv=1;b.game.startCapture({def:b.D.ITEMS.rotten_beef,tInfo:b.D.TIERS[1]});
   let sets=0;for(const id of ['capArc','capArcEdge','capArcCandy','capCore']){const el=b.get(id),o=el.setAttribute;el.setAttribute=function(k,v){sets++;return o.call(this,k,v)};}
   const n0=b.get('capNeedle').style.transform,t0=performance.now();
   for(let i=1;i<=60;i++)b.c.frame(t0+i*16);

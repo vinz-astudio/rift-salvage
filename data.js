@@ -33,10 +33,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);
   // A chest is the same lock with a narrower gap. Above level 2 it takes one more turn.
   const chestRing = (lv = 1) => { const r = jobRing('pickLock', lv); return { ...r, hits: lv > 2 ? 5 : 4, arcDeg: r.arcDeg * .72, widen: 1 }; };
+  // Presses a find, a chest or field work still asks for: one less for each level above 1. At none left, the rapid taps start at once.
+  // lv: the player's permit or the level of the rift, whichever is higher. Fights are not touched.
+  const ringHits = (hits, lv = 1) => Math.max(0, hits - (Math.max(1, Math.min(5, lv)) - 1));
   const windowMs = (ring, k = 0) => ring.arcDeg / (ring.speed * (1 + k * (ring.accel || 0)) * 115) * 1000;
   const grade = ms => Math.max(1, Math.min(10, Math.round((820 - ms) / 62)));
 
-  // Teleport energy: `add` more at midnight and at noon (UTC+8), filling up to `most` (rewards may go above it). A boss costs 1, a box sent home costs BOX_TELEPORT_COST.
+  // Teleport energy: `add` more at midnight and at noon (UTC+8), filling up to `most` (rewards may go above it). A boss costs 1, a quick win (速战, a boss already beaten well, collected without a fight) costs 2, a box sent home costs BOX_TELEPORT_COST.
   // How the three ways to materials compare, by base price of what comes in less what goes in (tests/balance.cjs):
   //   bosses: a short burst. Most per minute, held back by energy.
   //   cruises: middling. More per energy than a boss of the same stage, but several times the minutes.
@@ -96,14 +99,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return text.replace(/<span class="rarity"[^>]*>[IV]+<\/span>|<[^>]+>|\b(VI|IV|V|III|II|I)\b/g,
       (part, tag) => tag ? rarity(TIERS.find(t => t.tag === tag).id) : part);
   }
-  // Building materials for the big steps, from 10 x 7 on. Up to IV everything can be ordered; V, for the last four, is found, or swapped for in a factory of level 5.
-  const FLOOR_PARTS = [{ j_alloy_plate: 6 }, { j_alloy_plate: 8, j_servo: 4 }, { j_fiber: 8, j_stone_slab: 2 }, { j_lens: 4, j_alloy_plate: 10 }, { j_memory_core: 4, j_steel_tray: 3 },
-    { j_power_cell: 6, j_servo: 8 }, { j_lens: 6, j_crystal_dish: 2 }, { j_memory_core: 8, j_alloy_plate: 16 }, { j_power_cell: 10, j_gold_platter: 2 }, { j_lens: 10, j_fiber: 20 },
-    { j_memory_core: 12, j_silver_bowl: 4 }, { j_power_cell: 14, j_servo: 20 }, { j_star_steel: 1, j_lens: 12 }, { j_star_steel: 2, j_memory_core: 14 }, { j_rift_crystal: 2, j_power_cell: 16 }, { j_star_steel: 3, j_rift_crystal: 3 }];
-  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,30000],[7,5,100000],[8,5,300000,{ explore: 2, farm: 2 }],[8,6,650000],[9,6,1250000,{ boss: 'boss', grade: 0, farm: 3 }],
-    [9,7,3000000],[10,7,7000000,{ boss: 'boss2', grade: 1, farm: 4 }],[10,8,10000000],[11,8,14000000,{ boss: 'boss3', grade: 2, farm: 5 }],[12,8,18000000],[12,9,24000000,{ items: 200 }],
-    [13,9,30000000],[13,10,38000000],[14,10,47000000],[14,11,58000000],[15,11,71000000],[15,12,86000000],
-    [16,12,104000000],[16,13,125000000],[17,13,151000000],[17,14,182000000],[18,14,219000000]]
+  // Building materials for the big steps, from 10 x 7 on; many, because finds bring many (YIELD). Up to IV everything can be ordered; V, for the last four, is found, or swapped for in a factory of level 5.
+  const FLOOR_PARTS = [{ j_alloy_plate: 30 }, { j_alloy_plate: 40, j_servo: 20 }, { j_fiber: 40, j_stone_slab: 2 }, { j_lens: 20, j_alloy_plate: 50 }, { j_memory_core: 20, j_steel_tray: 3 },
+    { j_power_cell: 30, j_servo: 40 }, { j_lens: 30, j_crystal_dish: 2 }, { j_memory_core: 40, j_alloy_plate: 80 }, { j_power_cell: 50, j_gold_platter: 2 }, { j_lens: 50, j_fiber: 100 },
+    { j_memory_core: 60, j_silver_bowl: 4 }, { j_power_cell: 70, j_servo: 100 }, { j_star_steel: 5, j_lens: 60 }, { j_star_steel: 10, j_memory_core: 70 }, { j_rift_crystal: 10, j_power_cell: 80 }, { j_star_steel: 15, j_rift_crystal: 15 }];
+  // Gold: a diner that cooks what its owner finds earns two to five times more than one that buys all food, and the prices count on that.
+  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,45000],[7,5,150000],[8,5,480000,{ explore: 2, farm: 2 }],[8,6,1100000],[9,6,2400000,{ boss: 'boss', grade: 0, farm: 3 }],
+    [9,7,6000000],[10,7,15000000,{ boss: 'boss2', grade: 1, farm: 4 }],[10,8,21000000],[11,8,29000000,{ boss: 'boss3', grade: 2, farm: 5 }],[12,8,37000000],[12,9,48000000,{ items: 200 }],
+    [13,9,60000000],[13,10,76000000],[14,10,94000000],[14,11,116000000],[15,11,142000000],[15,12,172000000],
+    [16,12,208000000],[16,13,250000000],[17,13,302000000],[17,14,364000000],[18,14,438000000]]
     .map(([cols, rows, cost, deed], i) => ({ cols, rows, cost, deed, parts: FLOOR_PARTS[i - 10] }));
 
   // Wall looks are bought once. Decorations are bought one by one. None of them changes income.
@@ -153,22 +157,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.74,.26,0], urRate: .004, attack: .05 },
     { lv: 2, xpNeed: 30, licenseCost: 5000, probs: [28,49,17,4.7,1.24,.06], urRate: .006, attack: .07 },
     { lv: 3, xpNeed: 90, licenseCost: 30000, probs: [8,46,31,11.1,3.5,.4], urRate: .008, attack: .09 },
-    { lv: 4, fee: 50, probs: [0,21,50,21.2,6.5,1.3], urRate: .010, attack: .12 },
-    { lv: 5, fee: 100, probs: [0,0,42,33.5,19.5,5], urRate: .012, attack: .15 }
+    { lv: 4, fee: 400, probs: [0,21,50,21.2,6.5,1.3], urRate: .010, attack: .12 },
+    { lv: 5, fee: 1000, probs: [0,0,42,33.5,19.5,5], urRate: .012, attack: .15 }
   ];
   // Victory bonus only. There is no sixth exploration level.
   const TOP_AMBUSH = { probs: [0,0,24,36,30,10] };
+  // How many pieces one find or one harvest brings, by exploration or factory level. What is found stays the same, there is only more of it:
+  // diners eat about twenty times more at the end than at the start. Bosses have the same steps by grade (`yield`, adventure.js).
+  // Pots, plates and other vessels come one at a time: they are not eaten.
+  const YIELD = [2, 2, 3, 8, 10];
+  // YIELD is the factory's. A cruise (finds, ruins, chests, road traders, ambushes) has its own table, so that its levels keep pace with the bosses (2, 3, 8, 10).
+  const FOUND = [2, 2, 8, 10, 10];
+  const yieldOf = (id, times) => isVessel(id) ? 1 : times, level5 = lv => Math.max(1, Math.min(5, lv || 1)) - 1;
+  const pieces = (id, lv) => yieldOf(id, YIELD[level5(lv)]), found = (id, lv) => yieldOf(id, FOUND[level5(lv)]);
   function getExploreLevelDef(lv) {
     return EXPLORE_LEVELS[Math.max(0, Math.min(EXPLORE_LEVELS.length - 1, (lv || 1) - 1))];
   }
 
+  // buySpecialty, buyOther: what they pay of the worth. Cooking saves the full price of a piece, so selling is only for what is left over.
   const MERCHANT_TYPES = [
-    { id: 'butcher',     name: _t('废土肉贩老屠'),   ico: '🥩', specialty: 'meat',   sellsFurniture: false, buySpecialty: 0.82, buyOther: 0.52, desc: _t('专营各类变异兽肉，高价收购肉类库存。') },
-    { id: 'fisher',      name: _t('辐射老渔夫'),     ico: '🐟', specialty: 'sea',    sellsFurniture: false, buySpecialty: 0.82, buyOther: 0.52, desc: _t('专营水产与深海异变渔获，高价收购水产。') },
-    { id: 'herbalist',   name: _t('菌草采药人'),     ico: '🍄', specialty: 'plant',  sellsFurniture: false, buySpecialty: 0.82, buyOther: 0.52, desc: _t('专营奇异菌菇与末日植物，高价收购植物。') },
-    { id: 'spice',       name: _t('裂隙香料行商'),   ico: '🧂', specialty: 'season', sellsFurniture: false, buySpecialty: 0.82, buyOther: 0.52, desc: _t('专营液体与粉粒调味料，高价收购调味品。') },
-    { id: 'carpenter',   name: _t('废品家具匠'),     ico: '🪑', specialty: 'junk',   sellsFurniture: true,  buySpecialty: 0.82, buyOther: 0.52, desc: _t('专营金属杂物并偶售成品餐厅家具！') },
-    { id: 'blackmarket', name: _t('黑市神秘客'),     ico: '🕵️', specialty: 'all',    sellsFurniture: true,  buySpecialty: 0.76, buyOther: 0.76, desc: _t('全品类黑市收购，高概率带稀有素材与家具。') }
+    { id: 'butcher',     name: _t('废土肉贩老屠'),   ico: '🥩', specialty: 'meat',   sellsFurniture: false, buySpecialty: 0.4, buyOther: 0.25, desc: _t('专营各类变异兽肉，高价收购肉类库存。') },
+    { id: 'fisher',      name: _t('辐射老渔夫'),     ico: '🐟', specialty: 'sea',    sellsFurniture: false, buySpecialty: 0.4, buyOther: 0.25, desc: _t('专营水产与深海异变渔获，高价收购水产。') },
+    { id: 'herbalist',   name: _t('菌草采药人'),     ico: '🍄', specialty: 'plant',  sellsFurniture: false, buySpecialty: 0.4, buyOther: 0.25, desc: _t('专营奇异菌菇与末日植物，高价收购植物。') },
+    { id: 'spice',       name: _t('裂隙香料行商'),   ico: '🧂', specialty: 'season', sellsFurniture: false, buySpecialty: 0.4, buyOther: 0.25, desc: _t('专营液体与粉粒调味料，高价收购调味品。') },
+    { id: 'carpenter',   name: _t('废品家具匠'),     ico: '🪑', specialty: 'junk',   sellsFurniture: true,  buySpecialty: 0.4, buyOther: 0.25, desc: _t('专营金属杂物并偶售成品餐厅家具！') },
+    { id: 'blackmarket', name: _t('黑市神秘客'),     ico: '🕵️', specialty: 'all',    sellsFurniture: true,  buySpecialty: 0.35, buyOther: 0.35, desc: _t('全品类黑市收购，高概率带稀有素材与家具。') }
   ];
 
   const MERCHANT_LEVELS = [
@@ -559,7 +572,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const m = MERCHANT_TYPES.find(t => t.id === (merchantType && merchantType.id ? merchantType.id : merchantType)) || MERCHANT_TYPES[0];
     const isSpec = m.specialty === 'all' || (def && def.cat === m.specialty);
     const mult = isSpec ? m.buySpecialty : m.buyOther;
-    return Math.max(4, Math.round(base * mult));
+    return Math.max(1, Math.round(base * mult));
   }
 
   // What a dish sells for, as a share of what its food costs at a fair price: 110% with one star, 5% more for each further one.
@@ -592,11 +605,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const CROWD = { rush: waiting => 1 + Math.min(1, waiting * .2) };
   // Waiters with nothing at all to do go out to the door, `max` at a time, after `rest` seconds without work; the way there takes about `walk`.
   // While one stands there more guests come (`lure`, by level, on top of the furniture) and the queue gets patience back instead of losing it:
-  // `calm` times as fast as it would run down. The second waiter adds half as much. Back over half, a guest forgets the long wait.
+  // `calm` times as fast as it would run down, also by level: a waiter of level 1 half as fast, one of level 5 a little faster. The second waiter adds half as much. Back over half, a guest forgets the long wait.
   const DOOR = {
-    max: 2, rest: 2, walk: 3, calm: .5, lure: skill => (4 + 2 * Math.max(1, Math.min(5, skill || 1))) / 100,
+    max: 2, rest: 2, walk: 3, lure: skill => (4 + 2 * Math.max(1, Math.min(5, skill || 1))) / 100, calm: skill => (35 + 15 * Math.max(1, Math.min(5, skill || 1))) / 100,
     // What the waiters at the door do together, from their levels, best first.
-    work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm / (i + 1) }), { lure: 0, calm: 0 }),
+    work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm(skill) / (i + 1) }), { lure: 0, calm: 0 }),
     // One second at the door for a guest in the queue. Returns true when patience has run out.
     wait(g, calm) {
       const step = 100 / Math.max(1, g.patienceSec);
@@ -733,12 +746,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function getMenuPrice(dish, entry, rep) {
     return Math.max(1, Math.min(getPriceLimit(dish, rep), Math.floor(Number(entry?.price)) || 20));
   }
-  // Entry fees are flat. Defeat losses still depend on reputation.
+  // Entry fees are flat, set against what the level yields (YIELD). Defeat losses still depend on reputation.
   function getSpecialScanCost(lv) {
     return getExploreLevelDef(lv).fee || 0;
   }
   function getDefeatLoss(lv, rep) {
-    return { gold: Math.ceil(getMaxAcceptablePrice(rep) * lv / 2), items: 2 + lv };
+    return { gold: Math.ceil(getMaxAcceptablePrice(rep) * lv / 2), items: (2 + lv) * FOUND[lv - 1] };
   }
 
   function getRepTitle(rep) {
@@ -749,7 +762,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return _t('荒原路边摊');
   }
   // Small things stack high, big things hardly: pieces in one stack by the cells they take.
-  const STACK = { 1: 99, 2: 40, 3: 20, 4: 10, 6: 3, 8: 2 };
+  const STACK = { 1: 500, 2: 400, 3: 300, 4: 200, 6: 100, 8: 50 };
   function getStackCap(itemId) {
     const def = ITEMS[itemId] || goodsDef(itemId);
     return def ? STACK[def.shape.length] : 1;
@@ -906,8 +919,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     4: [_t('聚变'), _t('远古')],
     5: [_t('次元'), _t('终焉')]
   };
-  function rollRandomEquip(level = 1, minTier = 1, maxTier = 5) {
-    const bases = Object.values(EQUIP_ITEMS).filter(e => !e.rare && !e.fine);
+  function rollRandomEquip(level = 1, minTier = 1, maxTier = 5, slot = '') {      // slot: only for this part of the body
+    const bases = Object.values(EQUIP_ITEMS).filter(e => !e.rare && !e.fine && (!slot || e.slot === slot));
     const base = bases[Math.floor(Math.random() * bases.length)];
     const lv = Math.min(5, Math.max(1, Math.round(level || 1)));
     const minT = Math.min(5, Math.max(1, Math.round(minTier || 1)));
@@ -1211,14 +1224,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { kind: 'grow', lv: 4, gold: 1000000, cost: { j_circuit_board: 4, j_fiber: 6, j_steel_tray: 3 } },
       { kind: 'grow', lv: 5, gold: 3000000, cost: { j_glass_tube: 6, j_lens: 4, j_crystal_dish: 2 } }
     ],
-    // Robots harvest and plant on their own. They rest once `enough` pieces are in stock.
+    // Robots harvest and plant on their own. They rest once `enough` pieces are in stock, times what the level yields.
     // upTo: the best tier they look after, by factory level: one below the best the factory grows, so never red (VI).
     helper: { upTo: [0, 1, 2, 3, 4], plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 200000, cost: { j_servo: 4, j_circuit_board: 2, old_battery: 3 } }, { gold: 1500000, cost: { j_servo: 6, j_spark_plug: 4, j_power_cell: 4 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
     make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 240, main: 3, extra: 1, count: 1 }, 5: { minutes: 720, main: 3, extra: 2, count: 1 } },
-    // Swap orders: `base` + factory level on the board, refilled each day. They ask `ask` times the value they give.
+    // Swap orders: `base` + factory level on the board, refilled each day. They ask `ask` times the value they give. Both sides grow with YIELD.
     swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1, 1] }
   };
   // Workshop recipes: product: [main ingredient, second ingredient]. Only materials the game already has.
@@ -1255,17 +1268,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return !pure && out.length && ITEMS[list[0]].tier >= 4 && !list.some(id => ['meat', 'sea', 'plant'].includes(ITEMS[id].cat)) ? out.concat(ids.filter(staple).flatMap(id => [id, id])) : out;
   }
   // What a material needs in the factory, or null when it cannot be grown: parts.
+  // lv: the factory level, which decides how many pieces a batch brings (YIELD); without it the plain count of the table.
   // Evolved finds (id__up) come from scanning only.
-  function growPlan(id) {
+  function growPlan(id, lv) {
     const it = ITEMS[id], base = it && FARM.byTier[it.tier];
     if (!base || id.endsWith('__up') || it.cat === 'junk') return null;
     const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
     if (FARM.quick.ids.includes(id)) return { ...base, minutes: FARM.quick.minutes, count: FARM.quick.count, feed: 0, bed, quick: true };
-    return { ...base, feed: id === FARM.free ? 0 : base.feed, bed };
+    return { ...base, count: base.count * (lv ? pieces(id, lv) : 1), feed: id === FARM.free ? 0 : base.feed, bed };
   }
-  function makePlan(id) {
+  function makePlan(id, lv) {
     const r = FARM_RECIPES[id], tier = ITEMS[id]?.tier, m = r && FARM.make[tier];
-    return m ? { minutes: m.minutes, count: m.count, lv: FARM.byTier[tier].lv, needs: { [r[0]]: m.main, [r[1]]: m.extra } } : null;
+    return m ? { minutes: m.minutes, count: m.count * (lv ? pieces(id, lv) : 1), lv: FARM.byTier[tier].lv, needs: { [r[0]]: m.main, [r[1]]: m.extra } } : null;
   }
 
   const FLOOR_STYLES = [
@@ -1367,7 +1381,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
-    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
+    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
