@@ -2157,9 +2157,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     hands: 'heal', vamp_feast: 'heal'
   };
   const vfxKindForSkill = id => SKILL_VFX[id] || 'atk';
-  // How hot a fight is: the combo decides, in HEAT steps. The number shows the combo itself; the sides, the halo and the sparks show the heat,
-  // which a broken combo lowers by one step only. All of it is transform and opacity on elements that are there from the start.
-  // 25 is a full combo in the rating (rateBattle). A boss fight without a slip has about 40 to 60 presses, a common fight about 10.
+  // How hot a fight is: the combo decides, in HEAT steps. The number shows the combo itself; the fire shows the heat,
+  // which goes down slowly after a broken combo (coolFire). All of it is transform and opacity on elements that are there from the start.
+  // 25 is a full combo in the rating (rateBattle). A steady player lands about one press a second: 40 takes some 40 s of a boss fight (70 to 110 s).
   const HEAT = [5, 12, 25, 40], heatOf = n => HEAT.filter(x => n >= x).length;
   const HEAT_NAMES = [_t('热身完毕'), _t('火力全开'), _t('锅都沸了'), _t('末日狂宴')];
   const stillness = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -2214,14 +2214,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f0.seen = now;
     if (f0.last && now - f0.last < f0.gap) return requestAnimationFrame(next => fireStep(f0, next));
     f0.last = now; if (!calm) f0.t += dt;
-    const { g, W, H, t } = f0, heat = activeTarget?.heat || 0, hot = heat >= 3 ? 2 : 0; let alive = false;
+    const { g, W, H, t } = f0, warm = activeTarget?.heat || 0, heat = Math.ceil(warm), part = warm > 0 ? warm - heat + 1 : 0, ease = part * part * (3 - 2 * part); let alive = false;
+    const hot = heat > 3 || heat === 3 && part === 1 ? 2 : 0, blue = heat === 3 && !hot ? ease : 0;      // on the way down from step 3 the teal and plum fade
     g.clearRect(0, 0, W, H);
     if (fireDim) for (const f of f0.flames) {
-      const want = FIRE[f.kind][heat]; f.h += (want - f.h) * Math.min(1, dt * (want > f.h ? 7 : 2.5));
+      const sizes = FIRE[f.kind], want = heat ? sizes[heat - 1] + (sizes[heat] - sizes[heat - 1]) * ease : 0; f.h += (want - f.h) * Math.min(1, dt * (want > f.h ? 7 : 2.5));
       for (let left = dt; left > 0; left -= .03) { const d = Math.min(.03, left); f.push += (-f.lean * 190 - f.push * 13) * d; f.lean += f.push * d * .55; } f.flare *= Math.exp(-dt * 5.5);
       const h = calm ? want : f.h + f.flare * (.34 + (want ? 0 : .28));
       if (h < .06) continue;
       alive = true; flamePic(f, fireDim, hot + 1, h * 1.08, t * .8 + 1.7, 1.05, 9); flamePic(f, firePic, hot, h, t, 1, 13);
+      if (blue > .04) { g.globalAlpha = blue; flamePic(f, firePic, 2, h, t, 1, 13); g.globalAlpha = 1; }
       if (!calm && heat && (f.next -= dt) <= 0 && f0.bits.length < 12) {
         f.next = (1.5 - heat * .25) * (.6 + Math.random() * .8);
         f0.bits.push({ right: f.right, x: f.x + (Math.random() - .6) * f.size * .3, y: f.y - f.size * h * (.55 + Math.random() * .3), s: 15 + Math.random() * 13, life: 0, max: .7 + Math.random() * .5, up: 60 + Math.random() * 50, ph: Math.random() * 6, pic: Math.random() < .6 ? [hot + (Math.random() < .5 ? 0 : 1), 1] : [heat >= 3 && Math.random() < .5 ? 1 : 0, 2] });
@@ -2239,7 +2241,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const tipHtml = '<div class="tip-pop" aria-hidden="true"></div><div class="tip-pop" aria-hidden="true"></div><i class="tip-burst" aria-hidden="true"></i><i class="tip-burst" aria-hidden="true"></i>';
   let tipTurn = 0;
-  function setHeat(n) { activeTarget.heat = n; const fx = $('heatFx'); if (fx?.dataset) fx.dataset.heat = n; burn(); }
+  function setHeat(n) { activeTarget.heat = n; const fx = $('heatFx'); if (fx?.dataset) fx.dataset.heat = Math.ceil(n); burn(); }
+  // A broken combo turns the fire down to what the combo is worth now, step by step, as a stove that is shut. COOL: seconds to leave each step.
+  // Five new hits take about 5 s, twice that for a slow hand: the last step lasts 11 s, so a player who goes on hitting catches the fire before it is out.
+  const COOL = [0, 11, 3, 2.5, 2.5];
+  function coolFire(t, dt) {
+    const floor = heatOf(t.battle.combo), heat = t.heat || 0;
+    if (heat <= floor) return;
+    const next = Math.max(floor, heat - dt / COOL[Math.ceil(heat)]);
+    if (Math.ceil(next) !== Math.ceil(heat)) setHeat(next); else t.heat = next;
+  }
   function flashSides(right, strong) {
     if (stillness()) return;
     fanFire(right, strong ? .85 : .5); if (strong) { fanFire(!right, .35); toss(right, 2); }
@@ -2290,7 +2301,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function pressFx({ hit, crit, parried, saved, sharp, right, was, deg, now }) {
     const step = heatOf(now), leap = hit && step > heatOf(was);
     if (hit) setHeat(Math.max(activeTarget.heat || 0, step));
-    else if (now < was || !now && !parried && !saved) setHeat(Math.max(0, (activeTarget.heat || 0) - 1));
     tipPop(deg, parried ? _t('弹反') : !hit ? saved ? _t('挡住了') : _t('失误') : crit ? _t('暴击') : sharp ? _t('精准') : '', hit ? now : 0, parried ? 'parry' : !hit ? saved ? 'held' : 'miss' : crit ? 'crit' : sharp ? 'sharp' : 'plain');
     if (hit || parried) { flashSides(right, crit || leap || parried); if (hit) bumpCombo(leap, crit || sharp); }
     else if (was >= 5 && !now && !stillness()) $('arenaCombo')?.animate?.([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], 260);
@@ -2434,7 +2444,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
     if (cb.comboHtml !== comboHtml) { cb.comboHtml = comboHtml; cb.innerHTML = comboHtml; }      // the same text is not drawn again: it would cut the jump short
-    const comboStep = rush ? Math.max(2, activeTarget.heat || 0) : heatOf(ringCombo());
+    const comboStep = rush ? Math.max(2, Math.ceil(activeTarget.heat || 0)) : heatOf(ringCombo());
     cb.className = ringCombo() || rush ? 'combo-t' + (comboStep + 1) : '';
     const outer = $('outerChargeRing');
     if (outer) {
@@ -2917,6 +2927,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capTravel += turn;
       if (target.boss && capTravel >= 720) { judgeBattle(false, false, false, true); capRaf = requestAnimationFrame(loop); return; }
       if (target.boss?.play) moveArcs(target, dt, turn);
+      if (target.arena) coolFire(target, dt);
       if (target.boss && tickVenom(target, dt)) return;
       // Veiled: the arc is seen for a moment after each press, and again after a full lap without one.
       if (target.boss?.veil) $('captureRing').classList.toggle('veiled', capTravel > target.boss.veil && capTravel < 360);
