@@ -1752,10 +1752,10 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 @keyframes hell-rim { to { --slide:34px; } } @keyframes hell-glow { to { box-shadow:0 0 0 2px #4a0f2e,0 0 10px 0 #ff2f7d88,0 4px #151420; } }
 @media (prefers-reduced-motion:no-preference) { #missions .raid[data-level="3"] { animation:hell-rim 2.4s linear infinite; } .raid-deck[data-level="3"] { animation:hell-glow 1.4s ease-in-out infinite alternate; } }
 .route-card.raid span:not(.game-sprite) { max-width:57%; text-shadow:0 1px 2px #1d0d14,0 0 5px #1d0d14; }   /* the words end where the boss begins */
-/* Big and cut by the rim at the right and below: about four fifths of the boss show. */
-.route-card.raid .game-sprite { transform:none; z-index:-1; --icon:min(57 * var(--vw),236px); right:calc(-.28 * var(--icon)); bottom:-10%; }
-.route-card.raid[data-level="2"] .game-sprite { --icon:min(58 * var(--vw),240px); filter:drop-shadow(0 0 7px #ff5a3c); }
-.route-card.raid[data-level="3"] .game-sprite { --icon:min(59.5 * var(--vw),244px); filter:drop-shadow(0 0 10px #ff2f7d) saturate(1.15) contrast(1.06); }
+/* Its size and place: see "Boss posters" below. */
+.route-card.raid .game-sprite { transform:none; z-index:-1; }
+.route-card.raid[data-level="2"] .game-sprite { filter:drop-shadow(0 0 7px #ff5a3c); }
+.route-card.raid[data-level="3"] .game-sprite { filter:drop-shadow(0 0 10px #ff2f7d) saturate(1.15) contrast(1.06); }
 .route-card.raid.locked .game-sprite { filter:brightness(.14); opacity:.95; }
 .route-card .slide-grade { position:absolute; top:calc(20px - var(--line)); right:calc(21px - var(--line)); display:flex; align-items:center; gap:4px; padding:2px 12px 2px 9px; border-radius:99px; background:#1d151fdd; color:var(--gc); font-size:14px; font-weight:900; line-height:1.4; }
 .slide-grade i { width:9px; height:9px; border:1.5px solid var(--gc); transform:rotate(45deg) scale(.8); } .slide-grade i.on { background:var(--gc); } .slide-grade i:last-of-type { margin-right:4px; }
@@ -1834,15 +1834,14 @@ html[lang="en"] #raidEvent > b { max-width:none; font-size:min(16.5px,calc(4.05 
 /* The event boss is too big for its card: the head rises over the upper edge, while the right side and the feet end at the rim. */
 /* overflow stays visible: Safari on iPhone cuts the head off with "clip visible". The sprite is a window as high as the head reaches, with the bigger picture inside, so nothing sticks out sideways. */
 #missions #raidEvent { height:164px; min-height:0; overflow:visible; margin-top:34px; }
-.route-card#raidEvent .game-sprite { --icon:min(72 * var(--vw),240px); --side:.8; right:0; bottom:0; width:calc(var(--side) * var(--icon)); height:calc(.84 * var(--icon)); overflow:hidden; border-radius:0 0 18px 0; background:none; transform:none; }
+.route-card#raidEvent .game-sprite { right:0; bottom:0; overflow:hidden; border-radius:0 0 18px 0; background:none; transform:none; }
 #raidEvent .game-sprite::before { content:""; display:block; width:var(--icon); height:var(--icon); background:url('./art/bosses-event.webp') var(--pos)/500% 100% no-repeat; }
-@media (max-width:350px) { .route-card#raidEvent .game-sprite { --side:.7; } }
 #missions .expedition {
-  background:radial-gradient(circle at 82% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(115deg,#173939,#346766);
-  border-color:#73cba9;
+  background:radial-gradient(circle at 18% 62%,#c0e293 0 19%,#72af94 19.5% 34%,transparent 34.5%),linear-gradient(245deg,#173939,#346766);
+  border-color:#73cba9; padding-left:53%;   /* the picture stands at the left, the words at the right */
 }
 .route-card .game-sprite { --icon:min(52 * var(--vw),245px); position:absolute; right:-4%; bottom:-6%; z-index:-1; transform:rotate(-6deg); }
-.route-card.expedition .game-sprite { transform:none; }
+.route-card.expedition .game-sprite { transform:none; right:auto; left:-4%; } html[lang="en"] .route-card.expedition span:not(.game-sprite) { max-width:none; }
 html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .route-card small { font-size:13px; color:#ffd080; }
 .expedition small { color:#a2ffe2; }
@@ -2407,8 +2406,8 @@ button.rank{cursor:pointer}
 .veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){transition:opacity .12s}
 .veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){opacity:0}
 .event-card{--ring:#e08a35;--sun:#ffe29a;position:relative;isolation:isolate;overflow:hidden;flex:none;display:grid;gap:8px;padding:12px;border:3px solid #c58bff;border-radius:18px;background:radial-gradient(circle at 80% 42%,var(--sun) 0 62px,var(--ring) 63px 104px,transparent 105px),linear-gradient(115deg,#2c1552,#6a2bb0);color:#fff;text-align:left}
-.event-art{position:absolute;z-index:-1;top:36px;right:calc(20% - 66px);line-height:0}
-.event-art .game-sprite{--icon:132px}
+.event-art{position:absolute;z-index:-1;inset:0;line-height:0}
+.event-art .game-sprite{position:absolute;left:80%;top:50%;width:auto;height:min(66 * var(--vw),92% * var(--big));aspect-ratio:1;transform:translate(-50%,calc(-100% * var(--cy)))}   /* follows the height of the card, which the words set */
 .event-art .advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
 html[lang="en"] .event-name b{font-size:min(28px,calc(7 * var(--vw)))}
 .event-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#f3e2ff}
@@ -2416,7 +2415,7 @@ html[lang="en"] .event-name b{font-size:min(28px,calc(7 * var(--vw)))}
 .event-name{max-width:58%}
 .event-name b{display:block;font-size:min(32px,calc(8.2 * var(--vw)));line-height:1.1;font-weight:900;text-shadow:0 3px #1c0f33}
 .event-name span{display:block;margin-top:4px;font-size:15px;font-weight:800;color:#ffe7b8}
-.event-card p{max-width:58%;min-height:58px;margin:0;font-size:14px;line-height:1.4;text-shadow:0 1px 3px #1c0f33}
+.event-card p{max-width:50%;min-height:58px;margin:0;font-size:14px;line-height:1.4;text-shadow:0 1px 3px #1c0f33}
 /* The three keys at the foot of the window: the page scrolls above them. */
 #socialFoot:empty{display:none}
 .merchant-sheet:has(.event-keys){height:min(720px,88%);max-height:none} .merchant-sheet:has(.event-keys) .merchant-scroll{flex:1;min-height:0;max-height:none}
@@ -3110,13 +3109,16 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .adv-view:has(> #missions:not([hidden])) > .scene-head { position:absolute; top:0; left:0; right:0; }
 .adv-view > #missions { padding-top:6px; }
 #missions #raidEvent { height:170px; margin-top:50px; }   /* clear of the round keys in the corners */
-/* A boss stands with its middle (centre of mass in its cell, measured) on the middle of the card. */
-.route-card.raid .game-sprite { bottom:auto; top:calc(50% - var(--cy,.53) * var(--icon)); } .route-card#raidEvent .game-sprite { bottom:0; height:auto; }
-[data-boss=boss] { --cy:.568; } [data-boss=boss2] { --cy:.522; } [data-boss=boss3] { --cy:.546; } [data-boss=boss4] { --cy:.543; } [data-boss=boss5] { --cy:.515; } #raidEvent { --cy:.52; }
+/* Boss posters: the cards of the deck, the event card (outside) and the event window (inside). A boss is big: its legs go below the edge of the card.
+   --cy: its visual middle (face and chest, not the mass of the whole body), as a part of the picture, stands on the middle of the card.
+   --big: how large the picture is for a card of 1. --cx: how far its middle is from the right edge; the left half always shows. */
+[data-boss=boss] { --cy:.48; --big:1.16; } [data-boss=boss2] { --cy:.44; --big:1.08; } [data-boss=boss3] { --cy:.42; --big:1.03; } [data-boss=boss4] { --cy:.48; --big:1.16; } [data-boss=boss5] { --cy:.5; --big:1.18; }
+:is(#raidEvent,.event-card)[data-boss=boss] { --cy:.48; --big:1.3; } :is(#raidEvent,.event-card)[data-boss=boss2] { --cy:.45; --big:1.24; } :is(#raidEvent,.event-card)[data-boss=boss3] { --cy:.42; --big:1.2; } :is(#raidEvent,.event-card)[data-boss=boss4] { --cy:.47; --big:1.28; } :is(#raidEvent,.event-card)[data-boss=boss5] { --cy:.52; --big:1.34; }
+.route-card.raid .game-sprite { --icon:min(86 * var(--vw),276px * var(--big)); --cx:19%; right:calc(var(--cx) - var(--icon) / 2); bottom:auto; top:calc(50% - var(--cy) * var(--icon)); }
+.route-card#raidEvent .game-sprite { --icon:min(60 * var(--vw),170px * var(--big)); --cx:72px; top:calc(50% - var(--cy) * var(--icon)); width:calc(var(--icon) / 2 + var(--cx)); height:auto; }
 .route-card.raid span.slide-loot { max-width:none; width:max-content; }   /* the tiers stay inside their box */
-@media (max-width:350px) { .route-card.raid .game-sprite { --icon:calc(54 * var(--vw)) !important; right:calc(-.3 * var(--icon)); } .route-card#raidEvent .game-sprite { right:0; } .route-card.raid .slide-loot { gap:5px 6px; padding:6px 7px; } .route-card.raid .slide-stats { gap:6px; font-size:12.5px; } }   /* small phones: the words keep clear of the boss */
+@media (max-width:350px) { .route-card.raid .slide-loot { gap:5px 6px; padding:6px 7px; } .route-card.raid .slide-stats { gap:6px; font-size:12.5px; } }   /* small phones: the words keep clear of the boss */
 #missions #raidEvent .raid-medals { gap:0; padding-inline:5px; } #missions #raidEvent .raid-medals i { width:21px; } #missions #raidEvent .event-foot { gap:7px; }
-.route-card#raidEvent .game-sprite { --icon:min(47 * var(--vw),182px); }
 
 /* Crew pane: shift cover, filters and sort (manager view) */
 .crew-covers { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
