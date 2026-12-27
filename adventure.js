@@ -191,7 +191,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const pointsLeft = a => combatLevelInfo(a.bxp || 0).earned + (a.free || 0) - spentOn(a.tree);
   const FAST = .72;                                                          // the share of the par time that earns full speed points
   const RATING_MULT = { SSS: 2.2, SS: 1.8, S: 1.4, A: 1.0, B: 0.75, C: 0.55 };   // what a rating pays, against an A (rateBattle and the quick win share it)
-  const RATING_GEAR = { SSS: 3, SS: 2, S: 1, A: 0, B: 0, C: 0 };            // the pieces of gear a fight at that rating gives (a quick win: the same, of the usual tier)
+  const RATING_GEAR = { SSS: 3, SS: 2, S: 1, A: 0, B: 0, C: 0 };            // the pieces of gear a fight at that rating gives (a quick win: the same)
   // SSS: nothing broke a combo from the first press to the last (flawless: no slip, no wrong side), at full speed.
   // par: seconds for a good time. hits: presses that landed; the combo is measured against them, so a strong build that needs
   // few presses is not marked down for a short combo. A slip weighs less in a boss fight, which has many more presses.
@@ -527,7 +527,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const weekNow = ms => { const n = global.RIFT_EVENTS?.weekOf?.(ms); return Number.isInteger(n) ? n : null; };
   const sweepHanded = (handWeeks, boss, week) => week !== null && week !== undefined && handWeeks?.[bossKey(boss.key, boss.grade)] === week;
   // What a quick win pays for the best rating there: materials, gold and gear pieces of SWEEP.energy / BOSS_ENERGY fights, experience of one (see bossPay).
-  // gear: the pieces of that many fights at that rating (RATING_GEAR), of the usual tier. runs quick wins at once: every amount of one, times runs.
+  // gear: the pieces of that many fights at that rating (RATING_GEAR), rolled as by hand (bossGear). runs quick wins at once: every amount of one, times runs.
   function sweepPay(level, boss, rating, runs = 1) {
     const pay = bossPay(level, boss, RATING_MULT[rating] ?? 0), fights = SWEEP.energy / BOSS_ENERGY;
     return { count: pay.count * fights * runs, own: pay.own * fights * runs, gold: pay.gold * fights * runs, battle: pay.battle * runs, explore: pay.explore * runs, gear: (RATING_GEAR[rating] || 0) * fights * runs };
@@ -834,6 +834,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Skills and gear rest during a fight, except while it is paused to prepare. The fight itself keeps what it began with.
     const busyNow = () => fighting && !api.prepping?.();
     const lightLoot = () => Object.entries(adv().loot).flatMap(([id, n]) => D.ITEMS[id].tier <= 2 ? Array(n).fill(id) : []);
+    // n pieces of boss gear at a rating, the best tier first. The fight and the quick win both take them from here.
+    const bossGear = (boss, rating, n) => D.rollRandomEquip ? Array.from({ length: n }, () => { const tier = boss.gear[Math.random() < GEAR_BEST[rating] ? 1 : 0]; return D.rollRandomEquip(1, tier, tier); }).sort((p, q) => q.tier - p.tier) : [];
     // paid: started over from the pause menu, which costs nothing again.
     // practice: the same boss for nothing. It is rated, but nothing is paid, won, lost or written down.
     function fight(x, y, foe, level, tInfo, practice = false, paid = false) {
@@ -888,8 +890,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           let gearDropHtml = '';
           if (boss && D.rollRandomEquip) {
             if (rating.gearDrops > 0) {
-              const drops = Array.from({ length: rating.gearDrops }, () => { const tier = boss.gear[Math.random() < GEAR_BEST[rating.grade] ? 1 : 0]; return D.rollRandomEquip(1, tier, tier); }).sort((p, q) => q.tier - p.tier);
-              gearDropHtml = bagGear(trip, drops);
+              gearDropHtml = bagGear(trip, bossGear(boss, rating.grade, rating.gearDrops));
             } else {
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉 1 件装备，SS 掉 2 件，SSS 掉 3 件最高品质的')}</small></div>`;
             }
@@ -1338,7 +1339,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return { boss, note, most };
     }
     // What a quick win gives up against a fight by hand, per energy. Every number comes from SWEEP and BOSS_ENERGY; the words are what the code does:
-    // materials, gold and the piece count are those of SWEEP.energy / BOSS_ENERGY fights; experience is that of one fight (sweepPay); the gear is gear[0] never gear[1];
+    // materials, gold and the piece count are those of SWEEP.energy / BOSS_ENERGY fights; experience is that of one fight (sweepPay); the gear is rolled the same way (bossGear);
     // the rating is the best one ever won by hand (sweepNote), a fight by hand pays its own;
     // api.rare, bestTimes / bestGrades / gradeTimes, RIFT_HONORS.bossWon and the daily task win_fight only happen in the fight by hand. Static: it does not change with the number.
     function sweepVs() {
@@ -1348,9 +1349,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         [_t('一次花的能源'), coin(BOSS_ENERGY), coin(SWEEP.energy), 1],
         [_t('评级'), _t('这一场的'), _t('历来最高'), 0],
         [null, _t('每点能源得到')],
-        [_t('素材、金币、装备件数'), '100%', full, full === '100%' ? 0 : 1],
+        [_t('素材、金币、装备'), '100%', full, full === '100%' ? 0 : 1],
         [_t('经验'), '100%', xp, 1],
-        [_t('最高品质装备、奇珍'), _t('有机会'), _t('没有'), 1],
+        [_t('奇珍'), _t('有机会'), _t('没有'), 1],
         [_t('成绩、排行、勋章、每日任务'), _t('计入'), _t('不计'), 1]
       ];
       return `<table class="sweep-vs"><thead><tr><th scope="col"></th><th scope="col">${_t('亲手打')}</th><th scope="col">${_t('速战')}</th></tr></thead><tbody>`
@@ -1394,7 +1395,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const { boss, note } = ready, n = Math.max(1, Math.min(Math.floor(runs) || 1, ready.most));
       sweptAt = Date.now(); api.spendEnergy(n * SWEEP.energy);
       const trip = adv(), pay = sweepPay(api.state().exploreLv, boss, note.rating, n);
-      const drops = pay.gear && D.rollRandomEquip ? Array.from({ length: pay.gear }, () => D.rollRandomEquip(1, boss.gear[0], boss.gear[0])).sort((p, q) => q.tier - p.tier) : [];   // the usual tier, never the best
+      const drops = bossGear(boss, note.rating, pay.gear);
       putGear(trip, drops);
       const found = take(Array.from({ length: pay.count }, (_, i) => roll(boss.loot, i < pay.own ? [boss.cat] : EXTRA, i < pay.own)), boss.yield);
       const lines = payOut(trip, pay.gold, pay.battle, pay.explore);
