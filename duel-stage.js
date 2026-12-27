@@ -146,10 +146,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     const sums = [0, 0];
     try {
-      G.stage(true);
+      G.stage(true); foe.style.visibility = 'hidden';
       await Promise.race([load(), later(2500), halt]);
       // ---- Both walk on, then three, two, one.
-      foe.style.visibility = 'hidden';
       const gate = add(over, `<div class="ds-gate"><span class="me">${man(me.look, '')}<b>${raw(me.name)}</b></span><span class="foe">${man(film.foe.look, '')}<b>${raw(film.foe.name)}</b></span></div>`), [left, right] = gate.children;
       move(q('.ds-back'), [{ transform: 'scale(1.35)' }, { transform: 'none' }], 2400, { easing: SOFT });
       move(left, [{ transform: 'translateX(-110%)' }, { transform: 'none' }], 380, { easing: POP }); move(right, [{ transform: 'translateX(110%)' }, { transform: 'none' }], 380, { easing: POP, delay: 90 }); G.cue('scan');
