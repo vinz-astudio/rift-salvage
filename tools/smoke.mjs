@@ -29,6 +29,10 @@ await game('new player', async (p, press) => {
   for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
   await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');
   await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');
+  // Explore page: event, cruise, bosses; and every boss is big enough for its feet (97% down the picture) to go below its card.
+  const odd = await p.js(`(async () => { const top = id => document.getElementById(id).getBoundingClientRect().top, bad = top('raidEvent') < top('expedition') && top('expedition') < top('raid') ? [] : ['order of the cards'];
+    for (let i = 0; i < 5; i++) { document.querySelector('[data-raid="' + i + '"]').click(); await new Promise(r => setTimeout(r, 300)); const c = document.querySelector('.route-card.raid').getBoundingClientRect(), s = document.querySelector('.route-card.raid .game-sprite').getBoundingClientRect(); if (s.top + s.height * .97 < c.bottom) bad.push('boss ' + i + ' shows its feet'); } return bad.join(', '); })()`);
+  if (odd !== '') faults.push('explore page: ' + odd);
   await press('[data-raid="0"]'); await press('raidGo', 1500);
   if (!await p.js(`!!document.getElementById('rightPad') && !!__RIFT_TEST__.fight()`)) faults.push('new player: the fight did not open'); await sleep(3000);
   await p.js(`(async () => { for (let i = 0; i < 60; i++) { const k = document.getElementById(i % 2 ? 'rightPad' : 'triggerPad'); if (!k) break; k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, isPrimary: true, button: 0 })); await new Promise(r => setTimeout(r, 130)); } })()`);
