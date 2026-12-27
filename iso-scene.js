@@ -2087,5 +2087,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const [name, fn] of Object.entries(listeners)) canvas.removeEventListener(name, fn);
     } };
   }
-  global.RIFT_SCENE = { drawCoverArt, createRestaurantRenderer, setSize, W, get H() { return H; }, ready, tileAt, wallAt, px, route };
+  global.RIFT_SCENE = { drawCoverArt, createRestaurantRenderer, setSize, HANDS, W, get H() { return H; }, ready, tileAt, wallAt, px, route };
 })(window);

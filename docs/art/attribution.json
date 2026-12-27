@@ -35,6 +35,7 @@
     { "file": "duel-low.webp", "size": [900, 469], "source": "OpenAI image generation (Codex), 2026-12-27" },
     { "file": "duel-words.webp", "size": [1200, 600], "source": "OpenAI image generation (Codex), 2026-12-27" },
     { "file": "duel-wipe.webp", "cols": 3, "rows": 1, "cell": 600, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-27" },
+    { "file": "duel-knife.webp", "cols": 2, "rows": 1, "cell": 480, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-27" },
     { "file": "rare.webp", "cols": 5, "rows": 3, "cell": 200, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-25" },
     { "file": "dishes.webp", "cols": 12, "rows": 9, "cell": 88, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "bosses-event.webp", "cols": 5, "rows": 1, "cell": 400, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },

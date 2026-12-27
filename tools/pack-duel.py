@@ -1,5 +1,5 @@
 """Cuts the painted pictures of the knife duel show (duel-stage.js) for the game. Run from the game root: python tools/pack-duel.py <folder with the originals>
-Originals: duel-stage, duel-tofu, duel-ring, duel-frame, duel-words, duel-wipe (.png, all but the stage with a clear ground)."""
+Originals: duel-stage, duel-tofu, duel-ring, duel-frame, duel-words, duel-wipe, duel-knife (.png, all but the stage with a clear ground)."""
 import sys
 from pathlib import Path
 from PIL import Image
@@ -50,3 +50,7 @@ out = Image.new('RGBA', (1200, 600)); out.alpha_composite(word, ((1200 - word.wi
 
 im = pic('wipe'); w = im.width / 3
 save(sheet([fit(im.crop((round(i * w), 0, round((i + 1) * w), im.height)), 592, 592) for i in range(3)], 600, 600, 3), 'wipe', 82)
+
+# The keeper's knife stands upright, the handle at the foot of its cell. Beside it the glint.
+im = pic('knife'); w = im.width // 2
+save(sheet([fit(im.crop((0, 0, w, im.height)), 460, 460), fit(im.crop((w, 0, im.width, im.height)), 460, 460)], 480, 480, 2), 'knife')

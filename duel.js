@@ -179,7 +179,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function drawEdit() {
       const list = slots(n()), x = now(), one = n() === 1;
       el('socialTitle').textContent = one ? _t('🔪 踢馆') : page === 'test' ? _t('🧪 设置测试店') : _t('🔪 设置守门');
-      el('socialTabs').innerHTML = `<div class="duel-steps">${Array.from({ length: STEPS }, (_, s) => `<div class="${one ? '' : 'three'}"><small>${_t`第 ${s + 1} 步`}</small>${list.map((q, i) => q.s === s ? `<button data-dslot="${i}" class="${done(q) ? 'set' : ''}" aria-pressed="${i === at}">${q.tag}</button>` : '').join('')}</div>`).join('')}</div>`;
+      el('socialTabs').innerHTML = `<div class="duel-steps">${Array.from({ length: STEPS }, (_, s) => `<div class="${one ? '' : 'three'}"><small>${_t`第 ${s + 1} 回合`}</small>${list.map((q, i) => q.s === s ? `<button data-dslot="${i}" class="${done(q) ? 'set' : ''}" aria-pressed="${i === at}">${q.tag}</button>` : '').join('')}</div>`).join('')}</div>`;
       el('socialBody').innerHTML = `<div class="duel-say"><b>${x.k === 'c' ? _t`切割 ${one ? x.s + 1 : x.tag}` : _t`躲避 ${one ? x.s + 1 : x.tag}`}</b><span id="duelTip"></span></div><div class="duel-pad" id="duelPad"><div class="duel-board" id="duelBoard"></div></div>`;
       paintBoard(); keys();
       const box = el('duelPad');       // larger than the board: a swipe may start and end beside it
@@ -259,7 +259,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } catch (e) { news = trouble(e); page = 'home'; from = ''; }
       draw();
     }
-    function chooseTest() { from = ''; news = ''; target = { uid: '', name: _t('GM 测试店'), rep: G.state.rep, look: 8, test: true }; stake = R.stakes[1]; page = 'target'; draw(); global.RIFT_DUEL_STAGE?.load(); }
+    function chooseTest() { from = ''; news = ''; target = { uid: '', name: _t('GM 测试店'), rep: G.state.rep, look: (who().look + 1 + Math.floor(Math.random() * 15)) % 16, test: true }; stake = R.stakes[1]; page = 'target'; draw(); global.RIFT_DUEL_STAGE?.load(); }
     const offer = () => target.test ? R.stakes : stakes(G.state.rep, target.rep);
     function drawTarget() {
       el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = '';
@@ -299,18 +299,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // ---- The show (duel-stage.js), then the card. It is shown once, and the only time the keeper's moves can be seen.
     async function play() {
       const f = film, w = who(); draw();
-      const whole = !global.RIFT_DUEL_STAGE || await global.RIFT_DUEL_STAGE.play({ film: f, me: { name: w.name, look: w.look }, G, H, raw, ending: G.ending, calm: G.still });
+      const whole = !global.RIFT_DUEL_STAGE || await global.RIFT_DUEL_STAGE.play({ film: f, me: { name: w.name, look: w.look }, G, H, raw, ending: G.ending, card: cardHtml(), calm: G.still });
       if (film !== f || !whole) return;
-      f.over = true; f.mine = f.theirs = null; card();
+      f.over = true; f.mine = f.theirs = null; if (global.RIFT_DUEL_STAGE) { G.cue('tap'); back(); } else card();
+    }
+    // The card of a fight (adventure.js), for two: who, the totals, the three rounds, the fame. The stage shows it; without a stage it stands in the window.
+    function cardHtml() {
+      const { end, moved, foe, stake } = film, won = end.won === 'challenger', me = who(), top = Math.max(1, ...end.steps.flat()), gain = foe.test ? end.even ? 0 : won ? stake : -stake : moved, sign = n => (n > 0 ? '+' : '−') + Math.abs(n);
+      const side = (cls, look, frame, name, n) => `<div class="${cls}">${H.face(look, frame, 58)}<small>${name}</small><strong>${n}</strong></div>`;
+      const row = ([x, y], i) => `<div class="duel-line"><em class="${x > y ? 'on' : ''}">${x}</em><i style="--w:${x / top}"></i><span>${_t`第 ${i + 1} 回合`}</span><i class="foe" style="--w:${y / top}"></i><em class="${y > x ? 'on' : ''}">${y}</em></div>`;
+      return `<div class="adv-card settle event-card-end duel-end ${won ? 'win-card' : 'lose-card'}"><div class="outcome-banner ${won ? 'win' : 'lose'}">${won ? _t('🏆 踢馆成功') : _t('💀 踢馆失败')}</div><b>${end.even ? _t('平分，对方守住了') : won ? _t('这家店服了你的刀工') : _t('对方的刀更准')}</b>
+        <div class="adv-text"><div class="duel-vs">${side('me', me.look, me.frame, _t('你'), end.a)}<span>VS</span>${side('foe', foe.look, foe.frame, raw(foe.name), end.b)}</div><div class="duel-lines">${end.steps.map(row).join('')}</div>
+        <div class="duel-fame ${gain > 0 ? 'up' : gain ? 'down' : ''}">${FAMOUS}<span>${foe.test ? _t('正式对局的名声') : _t('名声')}</span><strong>${gain ? sign(gain) : _t('不变')}</strong></div>${foe.test ? `<div class="duel-test">${_t('这是测试赛，名声没有真的变。')}</div>` : ''}</div>
+        <div class="exp-actions"><button class="pill-btn amber" id="duelLeave">${_t('完成')}</button></div></div>`;
     }
     function card() {
-      const { end, moved, foe } = film, won = end.won === 'challenger';
-      el('socialTitle').textContent = _t('🔪 踢馆结果'); el('socialTabs').innerHTML = '';
-      el('socialBody').innerHTML = `<div class="duel-end ${won ? 'win' : 'lose'}"><b>${won ? _t('踢馆成功！') : end.even ? _t('平分，对方守住了') : _t('踢馆失败')}</b><div class="duel-sum"><span>${_t('你')}<b>${end.a}</b></span><span>${raw(foe.name)}<b>${end.b}</b></span></div>
-        <div class="duel-marks">${end.steps.map((x, i) => `<div><small>${_t`第 ${i + 1} 步`}</small><b>${x[0]} : ${x[1]}</b></div>`).join('')}</div><p>${FAMOUS}${moved ? _t`名声 ${(moved > 0 ? '+' : '−') + Math.abs(moved)}` : _t('名声不变')}</p>${foe.test ? `<div class="social-note">${end.even ? _t('测试赛。正式对局平分也不变。') : _t`测试赛。正式对局会是 ${(won ? '+' : '−') + film.stake}。`}</div>` : ''}</div>`;
-      el('socialFoot').innerHTML = `<div class="duel-keys"><button class="pill-btn ok" id="duelLeave">${_t('完成')}</button></div>`; el('duelLeave').onclick = back; G.cue(won ? 'loot' : 'tap');
+      el('socialTitle').textContent = _t('🔪 踢馆结果'); el('socialTabs').innerHTML = el('socialFoot').innerHTML = '';
+      el('socialBody').innerHTML = cardHtml(); el('duelLeave').onclick = back;
     }
-
     // ---- The first page: own door, own tries, and diners that take challenges.
     async function load() {
       if (!user() || !api()) return;
@@ -350,7 +356,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       open() { page = 'home'; from = ''; news = ''; film = null; list = null; show(); draw(); load(); rest(); }, choose, draw, back, rest,
       // The window was closed or shows another page.
       gone() { film = null; global.RIFT_DUEL_STAGE?.close(); if (!busy) { page = 'home'; from = ''; } },
-      _test: { settleOwn, settleTheirs, hang, load, edit, place, store, fight, pick, get page() { return page; }, get kit() { return kit; }, set kit(v) { kit = v; }, set hold(v) { hold = v; }, get film() { return film; }, set target(v) { target = v; }, set stake(v) { stake = v; }, set page(v) { page = v; } }
+      _test: { settleOwn, settleTheirs, hang, load, edit, place, store, fight, pick, get page() { return page; }, get kit() { return kit; }, set kit(v) { kit = v; }, set hold(v) { hold = v; }, get film() { return film; }, get target() { return target; }, set target(v) { target = v; }, set stake(v) { stake = v; }, set page(v) { page = v; } }
     };
   }
 

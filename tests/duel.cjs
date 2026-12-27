@@ -94,7 +94,7 @@ const duel = async (p, to, stake, moves, origin = '') => { await p.page.choose(t
     g.G.gm = true; g.page.draw(); assert(g.html().includes('id="duelTestSet"') && !g.html().includes('id="duelTest"'), 'set it up first'); g.el('duelTestSet').onclick(); g.T.kit = nine(mid, [0, 0, 0]); g.T.pick(0); g.T.place(); assert(g.html().includes('测试店已经设好')); assert.equal(g.store.rift_gm_duel && JSON.parse(g.store.rift_gm_duel).set.c.length, 9);
     const save = JSON.stringify(g.state);
     for (let i = 0; i < 5; i++) { g.el('duelTest').onclick(); assert(/id="duelGo" (?!disabled)/.test(g.html()), 'no own set, little fame and no limit stand in the way'); g.T.stake = 500; g.T.edit('fight'); g.T.kit = S(mid, off); g.T.pick(0); g.T.place(); for (let k = 0; k < 40; k++) await settle();
-      assert(g.html().includes('踢馆成功') && g.html().includes('名声不变') && g.html().includes('正式对局会是 +500'), g.html()); g.page.back(); await settle(); }
+      assert(g.html().includes('踢馆成功') && g.html().includes('名声没有真的变') && g.html().includes('正式对局的名声</span><strong>+500'), g.html()); g.page.back(); await settle(); }
     assert.equal(JSON.stringify(g.state), save); assert.equal(JSON.stringify(server), before); assert.equal(g.log.mail.length, 0); }
   // Offline: the set waits in the save and goes out later.
   server.down = true; await arm(b, nine([400, 2200], off)); assert(b.html().includes('网络不太顺')); const v = b.state.duel.set.v; assert.notEqual(server.signs.bob.v, v); server.down = false; await b.page.rest(); assert.equal(server.signs.bob.v, v);

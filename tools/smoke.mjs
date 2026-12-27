@@ -36,8 +36,8 @@ await game('new player', async (p, press) => {
   await p.js(`RIFT_DATA.GMS.push(RIFT_SOCIAL.code()); dispatchEvent(new CustomEvent('rift-cloud-change'))`); await want('[data-atab=gm]', true, 'the GM account does not see the page');
   await press('[data-atab=gm]'); await want('#gmGold', false, 'the switch is not off at first'); await press('gmToggle'); await want('#gmGold', true, 'the switch opens no tools'); await press('gmDuel', 700);
   await press('duelTestSet'); await press('duelFill'); await press('duelOk', 700); await press('duelTest'); await press('duelGo'); for (let i = 0; i < 6; i++) { await swipe(); await press('duelOk', 250); }
-  await sleep(5500); await press('duelSkip', 700); if (!await sees('#duelStage .end-show')) faults.push('GM: no win or lose scene after the skip'); await press('duelStage', 500);
-  if (!await p.js(`document.querySelector('.duel-end')?.textContent.includes('测试赛')`)) faults.push('GM: the test duel had no end'); await press('duelLeave'); await press('closeSocial');
+  await sleep(5500); await press('duelSkip', 700); if (!await sees('#duelStage .end-show')) faults.push('GM: no win or lose scene after the skip'); await press('duelStage', 900);
+  if (!await p.js(`document.querySelector('.duel-end')?.textContent.includes('测试赛')`)) faults.push('GM: the test duel had no end'); await press('duelLeave', 700); if (await sees('#duelStage')) faults.push('GM: the show does not close'); await press('closeSocial');
   await press('btnAccount'); await press('[data-atab=gm]'); await press('gmToggle'); await press('closeAccount'); await press('btnDuel', 500); await want('#duelTestSet', false, 'the switch is off, the test diner is still there'); await press('closeSocial');
   for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
   await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');

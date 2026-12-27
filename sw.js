@@ -85,6 +85,7 @@ const PRECACHE_URLS = [
   './art/duel-side.webp',
   './art/duel-low.webp',
   './art/duel-wipe.webp',
+  './art/duel-knife.webp',
   './art/duel-words.webp',
   './art/advcamp.png',
   './art/help/zh/start.jpg',
