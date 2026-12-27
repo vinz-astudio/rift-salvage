@@ -238,26 +238,27 @@
     farmOpen = -1;
     farmChanged(); popped.forEach(j => popPlot('plot' + j));
   }
-  // Stopping a batch early brings the share that has grown, rounded down. What was planted is not given back, so planting
-  // and stopping again never pays. It is no harvest: no rare find, no quest step.
-  function grownShare(p) {
-    const ms = batchMs(p), share = Math.max(0, Math.min(1, 1 - (p.end - Date.now()) / ms));
-    return { share, n: Math.floor(batchCount(p) * share) };
+  // Stopping a batch early, in a plot or a machine, brings the share that is done, rounded down. What went in is not given back,
+  // so starting and stopping again never pays. It is no harvest: no rare find, no quest step.
+  function doneShare(p) {
+    const share = Math.max(0, Math.min(1, 1 - (p.end - Date.now()) / batchMs(p)));
+    return { pct: Math.floor(share * 100), n: Math.floor(batchCount(p) * share) };
   }
-  async function stopPlot(i) {
-    const p = farmPlots()[i], growing = () => mainMode === 'farm' && p?.end > Date.now() && state.farm[i] === p;
-    if (!growing()) return;
-    const { share, n } = grownShare(p), name = D.ITEMS[p.id].name, pct = Math.floor(share * 100);
-    const text = (n ? _t`已长成 ${pct}%，现在取消能收 ${n}/${batchCount(p)} 份。` : _t`才长成 ${pct}%，不满 1 份，现在取消什么都收不到。`) + _t('种下的样本和养料不退。') + (p.auto ? _t('帮手也会离开这块地。') : '');
-    if (!await ASK.sure({ icon: itemIco(D.ITEMS[p.id]), title: _t`取消培育「${name}」？`, text, yes: _t('取消培育'), no: _t('继续培育'), danger: true })) return;
-    // It may have ripened, or a robot may have planted anew, while the question was open.
-    if (!growing()) { drawFarm(); return; }
-    const got = grownShare(p).n;
+  async function stopBatch(i, making = false) {
+    const list = () => making ? farmMakers() : farmPlots(), p = list()[i], busy = () => mainMode === 'farm' && p?.end > Date.now() && list()[i] === p;
+    if (!busy()) return;
+    const { pct, n } = doneShare(p), all = batchCount(p), name = D.ITEMS[p.id].name;
+    const text = making ? (n ? _t`已做好 ${pct}%，现在取消能收 ${n}/${all} 份。` : _t`才做了 ${pct}%，不满 1 份，现在取消什么都收不到。`) + _t('放进去的材料不退。') :
+      (n ? _t`已长成 ${pct}%，现在取消能收 ${n}/${all} 份。` : _t`才长成 ${pct}%，不满 1 份，现在取消什么都收不到。`) + _t('种下的样本和养料不退。') + (p.auto ? _t('帮手也会离开这块地。') : '');
+    if (!await ASK.sure({ icon: itemIco(D.ITEMS[p.id]), title: making ? _t`取消加工「${name}」？` : _t`取消培育「${name}」？`, text, yes: making ? _t('取消加工') : _t('取消培育'), no: making ? _t('继续加工') : _t('继续培育'), danger: true })) return;
+    // It may be ready, or a robot may have planted anew, while the question was open.
+    if (!busy()) { drawFarm(); return; }
+    const got = doneShare(p).n;
     if (got) deliver(p.id, got);
-    state.farm[i] = { id: p.id, end: 0 };
-    toast(got ? name + ' ×' + got + ' · ' + _t('已入库') : _t('已取消培育')); cue(got ? 'loot' : 'tap');
+    list()[i] = making ? { end: 0 } : { id: p.id, end: 0 };
+    toast(got ? name + ' ×' + got + ' · ' + _t('已入库') : making ? _t('已取消加工') : _t('已取消培育')); cue(got ? 'loot' : 'tap');
     farmOpen = -1;
-    farmChanged(); popPlot('plot' + i);
+    farmChanged(); popPlot((making ? 'make' : 'plot') + i);
   }
   // How many machines the warehouse can feed with this, up to `most`.
   const makeFits = (id, most) => makeBlock(id) ? 0 : Math.min(most, ...Object.entries(D.makePlan(id).needs).map(([k, n]) => Math.floor((state.vault[k] || 0) / n)));
@@ -757,8 +758,8 @@
       show(farmHead(farmPic(p.id) + `<span>${D.ITEMS[p.id].name} ×${batchCount(p)}<small>${farmTime(p)}</small></span>`, cropKitchenNote(p.id)) +
         (can ? goKey('robotKey', BOT + (p.auto ? _t('收回这块地，自己种') : _t`交给帮手（${autoPlots()}/${hired * F.helper.plots}）`), true, 'set') :
           making ? '' : `<div class="bot-line">${BOT}${!lv ? _t('这一种帮手不会种') : (state.farmLv || 1) >= lv ? _t('请了帮手，就能交给他') : _t`工厂 Lv.${lv} 起可以交给帮手`}</div>`) +
-        (making ? '' : goKey('stopPlot', _t('取消培育'), true, 'plain')));
-      on('robotKey', () => setRobot(slot, !p.auto)); on('stopPlot', () => stopPlot(slot));
+        goKey('stopBatch', making ? _t('取消加工') : _t('取消培育'), true, 'plain'));
+      on('robotKey', () => setRobot(slot, !p.auto)); on('stopBatch', () => stopBatch(slot, making));
       return;
     }
     const dish = pickedDish();

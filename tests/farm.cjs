@@ -11,7 +11,7 @@ function boot() {
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, stop: stopPlot, ask: f => { ASK.sure = f; }, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, stop: stopBatch, openMaker, ask: f => { ASK.sure = f; }, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, get };
@@ -324,7 +324,7 @@ console.log('Sound names passed');
   const g = boot(), s = g.state, asked = []; let answer = true, wait = () => {};
   g.ask(async o => { asked.push(o); wait(); return answer; }); g.mode('farm'); s.dishes = []; s.swaps.list = [];
   const plant = (more = {}) => { s.vault = {}; s.farm = [{ id: 'ember_heart', end: now + 1000000, n: 30, ms: 1000000, ...more }]; };
-  plant(); now += 419000; g.openPlot(0); assert.match(g.get('farmActions').innerHTML, /id="stopPlot"/);
+  plant(); now += 419000; g.openPlot(0); assert.match(g.get('farmActions').innerHTML, /id="stopBatch"/);
   answer = false; await g.stop(0); assert(s.farm[0].end > now && !s.vault.ember_heart, 'no keeps it growing'); assert.match(asked[0].text, /41%.*12\/30/); assert(asked[0].danger);
   const reaped = s.guide.n.harvest || 0;
   answer = true; await g.stop(0); assert.equal(s.vault.ember_heart, 12); assert.deepEqual(J(s.farm[0]), { id: 'ember_heart', end: 0 }); assert.equal(s.guide.n.harvest || 0, reaped);
@@ -339,5 +339,17 @@ console.log('Sound names passed');
   // Ripe, or planted anew, while the question was open: left alone.
   plant(); wait = () => { now += 1000001; }; await g.stop(0); assert(s.farm[0].end && !s.vault.ember_heart, 'a ripe batch is harvested as usual');
   plant(); wait = () => { s.farm[0] = { ...s.farm[0], id: 'blue_corn' }; }; await g.stop(0); assert.equal(s.farm[0].id, 'blue_corn'); assert(s.farm[0].end);
+  // A machine: the same rule, and its ingredients are gone. Every recipe makes several pieces at the level that opens it, so a share is worth something.
+  for (const id of Object.keys(D.FARM_RECIPES)) assert(D.makePlan(id, D.makePlan(id).lv).count > 1, id);
+  wait = () => {}; s.farmHalls = 1; s.farmLv = 5; const id = 'pure_wagyu', { needs } = D.makePlan(id), load = () => { s.makers = [{ end: 0 }, { end: 0 }]; s.vault = { ...needs }; g.make(0, id); };
+  load(); const { n, ms } = s.makers[0]; now += ms / 2; g.openMaker(0); assert.match(g.get('farmActions').innerHTML, /id="stopBatch"/); assert.match(g.get('farmActions').innerHTML, /取消加工/);
+  answer = false; await g.stop(0, true); assert(s.makers[0].end); answer = true; await g.stop(0, true); assert.match(asked.at(-1).text, /50%.*材料不退/);
+  assert.equal(s.vault[id], n / 2); assert.deepEqual(J(s.makers[0]), { end: 0 }); for (const k in needs) assert.equal(s.vault[k], 0);
+  load(); await g.stop(0, true); assert(!s.vault[id] && !s.makers[0].end); assert.match(asked.at(-1).text, /不满 1 份/);
+  load(); wait = () => { now += ms; }; await g.stop(0, true); assert(s.makers[0].end && !s.vault[id], 'a finished machine is collected as usual');
+  // Loading the save keeps a full batch whole (up to v13.95 a plot was cut to 99 pieces and a machine to 9), and an impossible number is still cut.
+  s.farmHalls = 1; s.farm = [{ id: 'blue_corn', end: 0 }]; s.vault = { mutant_rat: 99 }; g.work(0, 'rotten_beef', 10); s.makers = [{ end: 0 }, { end: 0 }]; Object.assign(s.vault, needs); g.make(0, id);
+  assert(s.farm[0].n > 99 && s.makers[0].n > 9); const kept = J(s); g.normalize(kept); assert.deepEqual([kept.farm[0].n, kept.makers[0].n], [s.farm[0].n, s.makers[0].n]);
+  kept.farm[0].n = kept.makers[0].n = 1e6; g.normalize(kept); assert.deepEqual([kept.farm[0].n, kept.makers[0].n], [s.farm[0].n, s.makers[0].n]);
   console.log('Stopping a batch passed');
 })().catch(e => { console.error(e); process.exit(1); });
