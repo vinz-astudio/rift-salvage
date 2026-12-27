@@ -47,6 +47,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The six pieces of the keeper that a match draws, by the server's time in milliseconds. firestore.rules opens exactly these (drawn).
   const drawn = ms => Array.from({ length: 6 }, (_, k) => 'ct'[k < 3 ? 0 : 1] + (k % 3 * EACH + Math.floor(ms / 3 ** k) % 3));
   const drawnOf = (set, ms) => { const ids = drawn(ms); return { c: ids.slice(0, 3).map(id => set.c[+id[1]]), t: ids.slice(3).map(id => set.t[+id[1]]) }; };
+  // Where a swipe crosses the ring: its first way in and its last way out, in tenths of a degree. A swipe that starts or ends inside goes on straight. null: too short to be a cut.
+  function crossed(l) {
+    const p = l[0], q = l.at(-1), out = v => Math.hypot(v[0], v[1]) >= ROUND, deg = v => turn(Math.atan2(v[1], v[0]) * 1800 / Math.PI, FULL), hits = [];
+    // Both places where the line through a and b meets the ring, as parts of the way from a to b.
+    const meet = (a, b) => { const d = [b[0] - a[0], b[1] - a[1]], k = d[0] * d[0] + d[1] * d[1], m = (a[0] * d[0] + a[1] * d[1]) / k, c = (a[0] * a[0] + a[1] * a[1] - ROUND * ROUND) / k, s = m * m - c; return k && s > 0 ? [-m - Math.sqrt(s), -m + Math.sqrt(s)].map(t => [t, [a[0] + d[0] * t, a[1] + d[1] * t]]) : []; };
+    for (let i = 1; i < l.length; i++) for (const [t, v] of meet(l[i - 1], l[i])) if (t >= 0 && t < 1) hits.push(v);
+    if (!hits.length && (out(p) || out(q)) || Math.hypot(q[0] - p[0], q[1] - p[1]) < ROUND * .5) return null;
+    const line = meet(p, q); if (!line.length) return null;
+    return [out(p) ? hits[0] : line[0][1], out(q) ? hits.at(-1) : line[1][1]].map(deg);
+  }
   const dayOf = ms => Math.floor((ms + D.SOCIAL.dayShift) / DAY);
   // What may be staked: never fame that either side does not have above the floor.
   const mostStake = (mine, theirs) => Math.max(0, Math.min(R.most, Math.floor(mine) - D.FAME.floor, Math.floor(theirs) - D.FAME.floor));
@@ -147,64 +157,80 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     // ---- Drawing the board. Numbers for one SVG, the rest is in styles.css (.duel-).
-    const pts = l => l.map(p => p.map(v => Math.round(v)).join()).join(' ');
-    const ARCS = Array.from({ length: 8 }, (_, i) => { const p = t => rim(t).map(v => Math.round(v * 1.08)).join(' '); return `M${p(i * ARC + 18)}A1080 1080 0 0 1 ${p((i + 1) * ARC - 18)}`; });
-    const board = (inner, hot = [], more = '') => `<svg viewBox="-1230 -1230 2460 2460" ${more}><circle class="duel-rim" r="1180"/><circle class="duel-wood" r="1000"/>${ARCS.map((d, i) => `<path class="duel-arc ${hot.includes(i) ? 'on' : ''}" d="${d}"/>`).join('')}${inner}</svg>`;
+    const CELL = Math.round(HALF * 2 / .8);       // the painted tofu fills 80% of its cell (tools/pack-duel.py)
+    const ARCS = Array.from({ length: 8 }, (_, i) => { const p = t => rim(t).map(v => Math.round(v * 1.08)).join(' '); return `M${p(i * ARC + 45)}A1080 1080 0 0 1 ${p((i + 1) * ARC - 45)}`; });
+    const board = (inner, hot = [], more = '') => `<svg viewBox="-1230 -1230 2460 2460" ${more}><circle class="duel-wood" r="1040"/><image href="./art/duel-ring.webp" x="-1230" y="-1230" width="2460" height="2460"/>${ARCS.map((d, i) => `<path class="duel-arc ${hot.includes(i) ? 'on' : ''}" d="${d}"/>`).join('')}${inner}</svg>`;
     const line = (c, cls = '') => { const [p, q] = c.map(rim); return `<line class="duel-cut ${cls}" pathLength="1" x1="${Math.round(p[0])}" y1="${Math.round(p[1])}" x2="${Math.round(q[0])}" y2="${Math.round(q[1])}"/>`; };
-    const block = (t, cls = '') => `<polygon class="duel-tofu ${cls}" points="${pts(corners(t))}"/>`;
+    const block = (t, cls = '') => `<g class="duel-tofu ${cls}" transform="translate(${t[0]} ${t[1]}) rotate(${t[2] / 10})"><svg x="${-CELL / 2}" y="${-CELL / 2}" width="${CELL}" height="${CELL}" viewBox="0 0 360 360"><image href="./art/duel-tofu.webp" x="-1080" width="1440" height="720"/></svg></g>`;
     const grip = t => [t[0] + Math.cos(rad(t[2])) * (HALF + 210), t[1] + Math.sin(rad(t[2])) * (HALF + 210)];
     const hots = c => c ? c.map(arcOf) : [];
 
     // ---- Setting the moves: 6 for a challenge, 18 for the door. One board, one key for each move on top.
     const n = () => page === 'fight' ? 1 : EACH, now = () => slots(n())[at], done = x => !!kit[x.k][x.i];
-    const START = { c: [2050, 3350], t: [0, 0, 0] };
-    function pick(i) { at = i; const x = now(); hold = kit[x.k][x.i] ? [...kit[x.k][x.i]] : [...START[x.k]]; grab = null; }
+    const START = { c: null, t: [0, 0, 0] };
+    function pick(i) { at = i; const x = now(); hold = kit[x.k][x.i] ? [...kit[x.k][x.i]] : START[x.k] && [...START[x.k]]; grab = null; }
     function edit(kind) {
       page = kind; const d = door();
       kit = kind !== 'fight' ? structuredCopy(d.draft || d.set || { c: Array(9).fill(null), t: Array(9).fill(null) }) : { c: [null, null, null], t: [null, null, null] };
       const open = slots(n()).findIndex(x => !done(x)); pick(Math.max(0, open)); draw(); el('socialBody').scrollTop = 0;
     }
     const structuredCopy = s => ({ c: s.c.map(x => x && [...x]), t: s.t.map(x => x && [...x]) });
-    let grab = null;
+    let grab = null, swipe = null;
     function drawEdit() {
       const list = slots(n()), x = now(), one = n() === 1;
       el('socialTitle').textContent = one ? _t('🔪 踢馆') : page === 'test' ? _t('🧪 设置测试店') : _t('🔪 设置守门');
       el('socialTabs').innerHTML = `<div class="duel-steps">${Array.from({ length: STEPS }, (_, s) => `<div class="${one ? '' : 'three'}"><small>${_t`第 ${s + 1} 步`}</small>${list.map((q, i) => q.s === s ? `<button data-dslot="${i}" class="${done(q) ? 'set' : ''}" aria-pressed="${i === at}">${q.tag}</button>` : '').join('')}</div>`).join('')}</div>`;
-      el('socialBody').innerHTML = `<div class="duel-say"><b>${x.k === 'c' ? _t`切割 ${one ? x.s + 1 : x.tag}` : _t`躲避 ${one ? x.s + 1 : x.tag}`}</b><span id="duelTip"></span></div><div class="duel-board" id="duelBoard"></div>`;
+      el('socialBody').innerHTML = `<div class="duel-say"><b>${x.k === 'c' ? _t`切割 ${one ? x.s + 1 : x.tag}` : _t`躲避 ${one ? x.s + 1 : x.tag}`}</b><span id="duelTip"></span></div><div class="duel-pad" id="duelPad"><div class="duel-board" id="duelBoard"></div></div>`;
       paintBoard(); keys();
-      const box = el('duelBoard');
-      box.onpointerdown = e => { e.preventDefault(); box.setPointerCapture?.(e.pointerId); take(spot(e)); }; box.onpointermove = e => { if (grab) pull(spot(e)); }; box.onpointerup = box.onpointercancel = () => { grab = null; };
+      const box = el('duelPad');       // larger than the board: a swipe may start and end beside it
+      box.onpointerdown = e => { if (e.isPrimary === false) return; e.preventDefault(); box.setPointerCapture?.(e.pointerId); const p = spot(e); if (now().k === 'c') { swipe = [p]; trail(); } else take(p); };
+      box.onpointermove = e => { if (swipe) { const all = e.getCoalescedEvents?.() || []; for (const m of all.length ? all : [e]) swipe.push(spot(m)); trail(); } else if (grab) pull(spot(e)); };
+      box.onpointerup = () => { const l = swipe; grab = swipe = null; if (l) cutBy(l); }; box.onpointercancel = () => { grab = swipe = null; trail(); };
       all('[data-dslot]', d => { G.cue('tap'); pick(+d.dslot); draw(); });
     }
     function keys() {
-      const list = slots(n()), one = n() === 1, last = list.every((q, i) => i === at || done(q)), bad = now().k === 'c' && !readCut(hold);
-      el('duelTip').textContent = bad ? _t('两端要在不同的两段') : now().k === 'c' ? _t('拖动圆点，或点外圈') : _t('拖动豆腐；拖圆点旋转');
+      const list = slots(n()), one = n() === 1, last = list.every((q, i) => i === at || done(q)), bad = now().k === 'c' && !(hold && readCut(hold));
+      el('duelTip').textContent = now().k === 't' ? _t('拖动豆腐；拖圆点旋转') : bad ? _t('用手指划过圆环，切一刀') : _t('不满意就再划一刀');
       el('socialFoot').innerHTML = `<div class="duel-keys"><button class="pill-btn" id="duelLeave">${_t('返回')}</button>${one ? '' : `<button class="pill-btn" id="duelFill">${_t('随机补完')}</button>`}<button class="pill-btn ok" id="duelOk" ${bad || busy ? 'disabled' : ''}>${busy ? _t('请稍等…') : !last ? _t('确定') : one ? _t`开始踢馆 · ${stake}` : _t('确定并保存')}</button></div>`;
       el('duelLeave').onclick = back; el('duelOk').onclick = place;
       if (!one) el('duelFill').onclick = () => { G.cue('tap'); const x = now(); if (!done(x) && !bad) kit[x.k][x.i] = hold; for (const q of list) if (!done(q)) kit[q.k][q.i] = chance(q.k); door().draft = structuredCopy(kit); stow(); pick(at); draw(); };
     }
     function paintBoard() {
       const x = now(), others = slots(n()).filter((q, i) => i !== at && q.k === x.k && q.s === x.s && done(q)).map(q => kit[q.k][q.i]), dot = (p, cls = '') => `<circle class="duel-dot ${cls}" cx="${Math.round(p[0])}" cy="${Math.round(p[1])}" r="120"/>`;
-      el('duelBoard').innerHTML = x.k === 'c' ? board(others.map(c => line(c, 'old')).join('') + line(hold) + hold.map(a => dot(rim(a).map(v => v * 1.08))).join(''), hots(hold))
-        : board(others.map(t => block(t, 'old')).join('') + block(hold) + `<line class="duel-stem" x1="${hold[0]}" y1="${hold[1]}" x2="${Math.round(grip(hold)[0])}" y2="${Math.round(grip(hold)[1])}"/>` + dot(grip(hold), 'turn'));
+      el('duelBoard').innerHTML = x.k === 'c' ? board(others.map(c => line(c, 'old')).join('') + (hold ? line(hold, fresh ? 'go' : '') + hold.map(a => dot(rim(a).map(v => v * 1.08))).join('') : '') + '<path class="duel-trail" id="duelTrail"/>', hots(hold))
+        : board(others.map(t => block(t, 'old')).join('') + `<line class="duel-stem" x1="${hold[0]}" y1="${hold[1]}" x2="${Math.round(grip(hold)[0])}" y2="${Math.round(grip(hold)[1])}"/>` + block(hold) + dot(grip(hold), 'turn'));
     }
     const spot = e => { const r = el('duelBoard').getBoundingClientRect(); return [((e.clientX - r.left) / r.width - .5) * 2460, ((e.clientY - r.top) / r.height - .5) * 2460]; };
+    // The streak behind the finger: thin at its old end.
+    let fresh = false;
+    function trail() {
+      const path = el('duelTrail'), l = (swipe || []).slice(-14); if (!path?.setAttribute) return;
+      const edge = s => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = 44 * i / l.length * s; return [p[0] - (b[1] - a[1]) / d * w, p[1] + (b[0] - a[0]) / d * w].map(Math.round).join(' '); });
+      path.setAttribute('d', l.length > 1 ? 'M' + [...edge(1), ...edge(-1).reverse()].join('L') + 'Z' : '');
+    }
+    // A swipe over the board sets the cut: the two places where it crosses the ring.
+    function cutBy(l) {
+      const ends = crossed(l), cut = ends && readCut(ends), box = el('duelBoard'); trail();
+      if (!cut) {
+        el('duelTip').textContent = ends ? _t('太靠边了，要穿过不同的两段') : _t('划长一点，从圆环一边切到另一边');
+        G.cue('miss'); box.animate?.([0, -7, 6, -4, 0].map(x => ({ transform: `translateX(${x}px)` })), 260); return;
+      }
+      hold = cut; fresh = true; paintBoard(); fresh = false; keys(); G.cue('hit'); G.feel?.(20);
+    }
     function take(p) {
       const near = q => Math.hypot(q[0] - p[0], q[1] - p[1]);
-      if (now().k === 'c') { grab = near(rim(hold[0])) < near(rim(hold[1])) ? 0 : 1; pull(p); }
-      else grab = near(grip(hold)) < 230 ? 'turn' : [hold[0] - p[0], hold[1] - p[1]];
+      grab = near(grip(hold)) < 230 ? 'turn' : [hold[0] - p[0], hold[1] - p[1]];
     }
     function pull(p) {
       const deg = (y, x) => Math.round(Math.atan2(y, x) * 1800 / Math.PI);
-      if (typeof grab === 'number') hold[grab] = turn(deg(p[1], p[0]), FULL);
       // The grip follows the finger, so the turn is kept over the whole circle here; place() brings it into a quarter.
-      else if (grab === 'turn') { const t = turn(deg(p[1] - hold[1], p[0] - hold[0]), FULL), f = fit([hold[0], hold[1], t]); hold = [f[0], f[1], t]; }
+      if (grab === 'turn') { const t = turn(deg(p[1] - hold[1], p[0] - hold[0]), FULL), f = fit([hold[0], hold[1], t]); hold = [f[0], f[1], t]; }
       else { const f = fit([p[0] + grab[0], p[1] + grab[1], hold[2]]); hold = [f[0], f[1], hold[2]]; }
       paintBoard(); keys();
     }
     function place() {
       const x = now(); if (busy) return;
-      const move = x.k === 'c' ? readCut(hold) : fit(hold); if (!move) return;
+      const move = x.k === 't' ? fit(hold) : hold && readCut(hold); if (!move) return;
       kit[x.k][x.i] = move; G.cue('tap');
       const list = slots(n()), next = list.findIndex((q, i) => i > at && !done(q)), any = next < 0 ? list.findIndex(q => !done(q)) : next;
       if (page !== 'fight') { door().draft = structuredCopy(kit); stow(); }
@@ -222,7 +248,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // ---- The challenge
     async function choose(uid, origin) {
-      from = origin; target = null; news = ''; page = 'target'; show(); draw();
+      from = origin; target = null; news = ''; page = 'target'; show(); draw(); global.RIFT_DUEL_STAGE?.load();
       try {
         const [card, sign, gate, pass] = await Promise.all([shop(uid), api().sign(uid), api().gate(uid), api().pass()]);
         if (page !== 'target') return;
@@ -233,7 +259,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } catch (e) { news = trouble(e); page = 'home'; from = ''; }
       draw();
     }
-    function chooseTest() { from = ''; news = ''; target = { uid: '', name: _t('GM 测试店'), rep: G.state.rep, look: 8, test: true }; stake = R.stakes[1]; page = 'target'; draw(); }
+    function chooseTest() { from = ''; news = ''; target = { uid: '', name: _t('GM 测试店'), rep: G.state.rep, look: 8, test: true }; stake = R.stakes[1]; page = 'target'; draw(); global.RIFT_DUEL_STAGE?.load(); }
     const offer = () => target.test ? R.stakes : stakes(G.state.rep, target.rep);
     function drawTarget() {
       el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = '';
@@ -270,30 +296,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       news = wrong || _t('对方刚换了守门，这一场不算。'); page = 'home'; from = ''; load(); draw();
     }
 
-    // ---- The film: both sets, then three times two cuts, then the card. It is shown once.
-    const wait = ms => new Promise(done => { film.skip = done; setTimeout(done, ms); });
+    // ---- The show (duel-stage.js), then the card. It is shown once, and the only time the keeper's moves can be seen.
     async function play() {
-      const f = film, live = () => film === f, body = html => { el('socialBody').innerHTML = html; };
-      el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = '';
-      const arm = () => { el('socialFoot').innerHTML = `<div class="duel-keys"><button class="pill-btn" id="duelSkip">${_t('跳过这一段')}</button></div>`; el('duelSkip').onclick = () => f.skip(); };
-      // First what each side set. This is the only time the keeper's moves can be seen.
-      const row = (set, k) => Array.from({ length: STEPS }, (_, i) => `<div class="duel-show" style="--late:${i}">${board(set[k][i] ? (k === 'c' ? line(set.c[i]) : block(set.t[i])) : '', k === 'c' ? hots(set.c[i]) : [])}</div>`).join('');
-      const side = (name, set) => `<div class="duel-side"><b>${name}</b><div class="duel-row"><small>${_t('刀')}</small>${row(set, 'c')}</div><div class="duel-row"><small>${_t('躲')}</small>${row(set, 't')}</div></div>`;
-      body(side(raw(f.foe.name), f.theirs) + side(_t('你'), f.mine) + `<div class="social-note">${_t('看好对方的摆法，之后不会再显示。')}</div>`); arm(); G.cue('tap');
-      await wait(R.showMs); if (!live()) return;
-      let a = 0, b = 0;
-      for (let i = 0; i < STEPS; i++) {
-        const cut = (c, t) => {
-          if (!c || !t) return board((t ? block(t) : '') + (c ? line(c, 'go') : ''), hots(c));
-          const { parts, n: dir, points: hit } = slice(c, t);
-          return board(parts.map((l, k) => l.length > 2 ? `<polygon class="duel-tofu half" style="--x:${hit ? Math.round(dir[0] * 90 * (k ? -1 : 1)) : 0}px;--y:${hit ? Math.round(dir[1] * 90 * (k ? -1 : 1)) : 0}px" points="${pts(l)}"/>` : '').join('') + line(c, 'go'), hots(c));
-        };
-        const [x, y] = f.end.steps[i]; a += x; b += y;
-        body(`<div class="duel-say"><b>${_t`第 ${i + 1} 步`}</b></div><div class="duel-pair"><div><small>${_t('你切对方')}</small>${cut(f.mine.c[i], f.theirs.t[i])}<strong>${x}</strong></div><div><small>${_t('对方切你')}</small>${cut(f.theirs.c[i], f.mine.t[i])}<strong>${y}</strong></div></div>
-          <div class="duel-sum"><span>${_t('你')}<b>${a}</b></span><span>${raw(f.foe.name)}<b>${b}</b></span></div>`); arm(); G.cue('tap');
-        await wait(R.stepMs); if (!live()) return;
-      }
-      f.over = true; card();
+      const f = film, w = who(); draw();
+      const whole = !global.RIFT_DUEL_STAGE || await global.RIFT_DUEL_STAGE.play({ film: f, me: { name: w.name, look: w.look }, G, H, raw, ending: G.ending, calm: G.still });
+      if (film !== f || !whole) return;
+      f.over = true; f.mine = f.theirs = null; card();
     }
     function card() {
       const { end, moved, foe } = film, won = end.won === 'challenger';
@@ -329,11 +337,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (el('duelMore')) el('duelMore').onclick = () => { news = ''; list = null; G.cue('tap'); draw(); load(); };
       all('[data-dfoe]', x => { G.cue('tap'); choose(x.dfoe, ''); });
     }
-    function draw() { if (el('socialTabs').dataset?.page !== 'duel') return; if (page === 'home') drawHome(); else if (page === 'target') drawTarget(); else if (page !== 'film') drawEdit(); else if (film?.over) card(); }
+    function draw() { if (el('socialTabs').dataset?.page !== 'duel') return; if (page === 'home') drawHome(); else if (page === 'target') drawTarget(); else if (page !== 'film') drawEdit(); else if (film?.over) card(); else for (const id of ['socialTabs', 'socialBody', 'socialFoot']) el(id).innerHTML = ''; }
     // One step back. False: nothing left to go back to, the window closes. A diner opened this from its own bar gets the player back.
     function back() {
       if (busy) return true;
-      if (page === 'film') { film = null; page = 'home'; if (from) { from = ''; leave(); return true; } news = ''; draw(); load(); return true; }
+      if (page === 'film') { if (global.RIFT_DUEL_STAGE?.on) { global.RIFT_DUEL_STAGE.skip(); return true; } film = null; page = 'home'; if (from) { from = ''; leave(); return true; } news = ''; draw(); load(); return true; }
       if (page === 'home') return false;
       if (page === 'fight') page = 'target'; else if (page === 'target' && from) { page = 'home'; from = ''; leave(); return true; } else page = 'home';
       G.cue('tap'); draw(); if (page === 'home' && !list) load(); return true;
@@ -341,10 +349,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return {
       open() { page = 'home'; from = ''; news = ''; film = null; list = null; show(); draw(); load(); rest(); }, choose, draw, back, rest,
       // The window was closed or shows another page.
-      gone() { film = null; if (!busy) { page = 'home'; from = ''; } },
+      gone() { film = null; global.RIFT_DUEL_STAGE?.close(); if (!busy) { page = 'home'; from = ''; } },
       _test: { settleOwn, settleTheirs, hang, load, edit, place, store, fight, pick, get page() { return page; }, get kit() { return kit; }, set kit(v) { kit = v; }, set hold(v) { hold = v; }, get film() { return film; }, set target(v) { target = v; }, set stake(v) { stake = v; }, set page(v) { page = v; } }
     };
   }
 
-  global.RIFT_DUEL = { STEPS, EACH, fit, readCut, readTofu, readSet, ready, slice, points, judge, drawn, drawnOf, dayOf, mostStake, stakes, normalize, of, netToday, chance, corners, arcOf, create };
+  global.RIFT_DUEL = { STEPS, EACH, fit, readCut, readTofu, readSet, ready, slice, points, judge, drawn, drawnOf, crossed, rim, dayOf, mostStake, stakes, normalize, of, netToday, chance, corners, arcOf, create };
 })(typeof window !== 'undefined' ? window : globalThis);

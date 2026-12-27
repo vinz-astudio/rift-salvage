@@ -23,6 +23,13 @@ assert.equal(U.points(null, [0, 0, 0]), 0); assert.equal(U.points(mid, null), 10
 // No single cut is best against everything, and none is worthless.
 { const rim = Array.from({ length: 72 }, (_, i) => U.fit([Math.round(1000 * Math.cos(i * Math.PI / 36)), Math.round(1000 * Math.sin(i * Math.PI / 36)), i * 50 % 900])), mean = c => rim.reduce((s, t) => s + U.points(c, t), 0) / rim.length;
   assert(mean([350, 1450]) > mean(mid), 'against tofu at the rim a cut beside the middle is better'); assert(U.points([350, 1450], [0, 0, 0]) < 20, 'against tofu in the middle it is not'); }
+// A swipe becomes the cut between the two places where it crosses the ring.
+{ const near = (a, b) => assert(a && a.every((v, i) => Math.abs(v - b[i]) <= 2), JSON.stringify([a, b])), at = l => U.crossed(l);
+  near(at([[-1200, 0], [-300, 0], [1200, 0]]), [1800, 0]); near(at([[1200, 0], [-1200, 0]]), [0, 1800]);
+  near(at([[-400, 0], [400, 0]]), [1800, 0]); near(at([[-1200, 0], [300, 0]]), [1800, 0]);                       // begun or ended inside: it goes on straight
+  { const [a, b] = at([[0, -1200], [500, 0], [0, 1200]]); assert(a > 2700 && a < 2900 && Math.abs(3600 - a - b) <= 2, 'a bent swipe counts where it crosses'); }
+  assert.equal(at([[0, 0], [100, 0]]), null, 'too short'); assert.equal(at([[-1200, 1100], [1200, 1100]]), null, 'past the ring'); assert.equal(at([[5, 5]]), null);
+  for (let i = 0; i < 300; i++) { const p = () => { const a = Math.random() * 7, r = 1000 + Math.random() * 200; return [r * Math.cos(a), r * Math.sin(a)]; }, r = at([p(), p()]); assert(!r || r.every(v => Number.isInteger(v) && v >= 0 && v < 3600)); } }
 // ---- Totals, a tie, the draw and the stakes.
 const S = (c, t) => ({ c: [c, c, c], t: [t, t, t] });
 same(U.judge(S(mid, off), S(mid, [0, 0, 0])), { steps: [[100, 0], [100, 0], [100, 0]], a: 300, b: 0, won: 'challenger', even: false });

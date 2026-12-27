@@ -2385,13 +2385,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
     $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
-    if (box) {
-      const word = endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', en = endLang() === 'en', cells = en ? [END_WORDS[word][1]] : END_WORDS[word][0];
-      box.className = `end-show ${good ? 'good' : 'bad'} n${en ? 1 : cells.length}`; box.hidden = false;
-      box.setAttribute('aria-label', endless ? _t('挑战结束') : won ? _t('胜利！') : b.timeUp ? _t('时间到') : _t('战败了'));
-      box.innerHTML = `<i class="end-veil"></i><div class="end-pop"><i class="end-back"></i><div class="end-letters">${cells.map(k => `<span><i class="${en ? 'end-en' : 'end-zh'}" style="background-position:${en ? `0 ${(9.02 + k * 27.32).toFixed(2)}%` : `${(k % 4 * 100 / 3).toFixed(2)}% ${(k >> 2) * 50}%`}"></i></span>`).join('')}</div>${(good ? ['ember_pepper', 'smog_onion', 'banana_leaf', 'rust_snail', 'p_flame_chili'] : [0, 2, 1, 3, 0]).map((x, i) => `<span class="end-bit b${i}">${good ? itemIco(D.ITEMS[x]) : `<i class="end-scrap" style="${shardAt(x, 0)}"></i>`}</span>`).join('')}</div>`;
-      if (!calm && box.animate) popEnd(box, good);
-    }
+    if (box) endLetters(box, endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', calm);
     const foe = $('arenaFoe');
     if (good && !calm) {
       if (!endless) foe?.animate?.([{ transform: 'none' }, { transform: 'translateX(-9px) rotate(-3deg)', offset: .08 }, { transform: 'translateX(9px) rotate(3deg)', offset: .16 }, { transform: 'translateX(-7px) rotate(-3deg)', offset: .24 }, { transform: 'translateY(-10px) rotate(4deg)', offset: .36, easing: 'ease-in' }, { opacity: 1, offset: .62 }, { opacity: 0, transform: 'translateY(62%) rotate(16deg) scale(.92)' }], { duration: 700, fill: 'forwards' });
@@ -2402,6 +2396,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     cue(good ? 'upgrade' : 'miss'); impact(good ? [60, 40, 110] : [90], true);
     cancelAnimationFrame(capRaf); capRaf = requestAnimationFrame(target.step);
+  }
+  // The painted letters over the burst or the cracked pan. box: an .end-show. word: a key of END_WORDS.
+  function endLetters(box, word, calm = stillness()) {
+    const en = endLang() === 'en', cells = en ? [END_WORDS[word][1]] : END_WORDS[word][0], good = word === 'win' || word === 'over';
+    box.className = `end-show ${good ? 'good' : 'bad'} n${en ? 1 : cells.length}`; box.hidden = false;
+    box.setAttribute('aria-label', { over: _t('挑战结束'), win: _t('胜利！'), time: _t('时间到'), lose: _t('战败了') }[word]);
+    box.innerHTML = `<i class="end-veil"></i><div class="end-pop"><i class="end-back"></i><div class="end-letters">${cells.map(k => `<span><i class="${en ? 'end-en' : 'end-zh'}" style="background-position:${en ? `0 ${(9.02 + k * 27.32).toFixed(2)}%` : `${(k % 4 * 100 / 3).toFixed(2)}% ${(k >> 2) * 50}%`}"></i></span>`).join('')}</div>${(good ? ['ember_pepper', 'smog_onion', 'banana_leaf', 'rust_snail', 'p_flame_chili'] : [0, 2, 1, 3, 0]).map((x, i) => `<span class="end-bit b${i}">${good ? itemIco(D.ITEMS[x]) : `<i class="end-scrap" style="${shardAt(x, 0)}"></i>`}</span>`).join('')}</div>`;
+    if (!calm && box.animate) popEnd(box, good);
   }
   // Won: the burst goes off and the letters fly out of the middle one by one, too big, too small, right. Lost: they are stamped into the pan.
   // Then they keep hopping in turn, and the whole thing jumps at the player as it goes.
@@ -9331,6 +9333,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide,
     icon: v => adventure.icon(v), itemIco,
+    // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, and stage: the fight's music and a diner that stands still while it is on.
+    ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); cue(won ? 'upgrade' : 'miss'); }, feel: impact, stage(on) { window.BistroAudio.scene?.(on ? 'fight' : songOf()); restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },
     // A weekly event fight. It is held where all boss fights are, and its page opens there again afterwards.
     frenzy(spec, done) {
       if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }

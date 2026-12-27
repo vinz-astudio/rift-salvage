@@ -2352,7 +2352,7 @@ button.podium-spot{cursor:pointer}button.podium-spot:active .podium-stand{transf
 .podium-stand .face{position:absolute;top:4px;--s:74px !important}
 .p1 .podium-stand{height:108px}.p1 .podium-stand .face{--s:88px !important}
 .podium-stand .face i{background:#2b2230}
-.podium-man{--m:90px;position:absolute;bottom:0;width:var(--m);height:var(--m);background:url('./art/people.png') calc(var(--c) * 100% / 7) calc(var(--r) * 100% / 3)/800% 400% no-repeat;filter:drop-shadow(0 2px 0 #1a0f1a80)}
+.podium-man{--m:90px;position:absolute;bottom:0;width:var(--m);height:var(--m);background:url('./art/people.png') calc(var(--c) * 100% / 7) calc(var(--row) * 100% / 3)/800% 400% no-repeat;filter:drop-shadow(0 2px 0 #1a0f1a80)}
 .p1 .podium-man{--m:106px}
 .podium-block{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;height:92px;padding:5px 4px 0;border:3px solid #4a2c22;border-bottom:0;border-radius:10px 10px 0 0;background:linear-gradient(#f3f6fa 0 7px,#c3ccd8 7px)}
 .p1 .podium-block{height:108px;background:linear-gradient(#fff0b8 0 7px,#ffc95e 7px)}
@@ -3329,22 +3329,55 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .duel-steps button{min-width:0;min-height:36px;padding:0;border:2px solid transparent;border-radius:8px;background:#120e17;color:var(--muted);font:inherit;font-size:13px;font-weight:900;cursor:pointer}
 .duel-steps .set{background:#236349;color:#f5fff6} .duel-steps [aria-pressed="true"]{border-color:#ffbd60;color:#ffe7b8}
 .duel-say{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px} .duel-say b{color:#ffe7b8;font-size:16px}
-.duel-board{flex:none;width:min(100%,calc(88 * var(--dvh) - 340px),400px);margin:0 auto;touch-action:none;cursor:grab}
-.duel-board svg,.duel-show svg,.duel-pair svg{display:block;width:100%;height:auto}
-.duel-rim{fill:#7a4a2a;stroke:#4a2c22;stroke-width:40} .duel-wood{fill:#d8a062;stroke:#4a2c22;stroke-width:24}
-.duel-arc{fill:none;stroke:#f1d3a1;stroke-width:84} .duel-arc.on{stroke:#ff6b5b}
-.duel-cut{stroke:#b3261e;stroke-width:46;stroke-linecap:round} .duel-cut.old{opacity:.3} .duel-cut.go{stroke-dasharray:1;animation:duel-go .35s ease-in backwards}
-.duel-tofu{fill:#fff6e2;stroke:#4a2c22;stroke-width:26;stroke-linejoin:round} .duel-tofu.old{opacity:.35} .duel-tofu.half{animation:duel-part .5s .35s ease-out both}
+.duel-pad{flex:1 0 auto;display:grid;place-items:center;margin:0 -14px;padding:0 14px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+.duel-board{width:min(100%,calc(88 * var(--dvh) - 340px),400px);margin:0 auto}
+.duel-board>svg{display:block;width:100%;height:auto;overflow:visible} .duel-trail{fill:#fff;stroke:#7fe9ea;stroke-width:14;stroke-linejoin:round}
+.duel-wood{fill:#3a2233}
+.duel-arc{fill:none;stroke:none} .duel-arc.on{stroke:#ff3d30;stroke-width:96;stroke-linecap:round;opacity:.6}
+.duel-cut{stroke:#ff6b5b;stroke-width:46;stroke-linecap:round} .duel-cut.old{opacity:.3} .duel-cut.go{stroke-dasharray:1;animation:duel-go .16s ease-out backwards}
+.duel-tofu.old{opacity:.35}
 .duel-dot{fill:#fff3d8;stroke:#b3261e;stroke-width:50} .duel-dot.turn{fill:#235c66;stroke:#f4fffe;stroke-width:34} .duel-stem{stroke:#235c66;stroke-width:34}
-@keyframes duel-go{from{stroke-dashoffset:1}} @keyframes duel-part{to{transform:translate(var(--x),var(--y))}} @keyframes duel-in{from{opacity:0;transform:scale(.8)}}
-.duel-side{flex:none;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)} .duel-side > b{color:#ffe7b8;font-size:14px}
-.duel-row{display:grid;grid-template-columns:22px repeat(3,minmax(0,1fr));gap:6px;align-items:center} .duel-row small{color:var(--muted);font-size:13px;text-align:center} .duel-show{width:100%;max-width:calc(20 * var(--dvh) - 76px);margin:0 auto;animation:duel-in .35s calc(var(--late) * .5s) backwards}
-.duel-pair{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center} .duel-pair small{color:var(--muted);font-size:13px} .duel-pair strong{display:block;color:#ffe7b8;font-size:30px;line-height:1.2}
+@keyframes duel-go{from{stroke-dashoffset:1}}
 .duel-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px;border-radius:12px;background:#120e17;text-align:center} .duel-sum span{color:var(--muted);font-size:13px;overflow-wrap:anywhere} .duel-sum b{display:block;color:#ffe7b8;font-size:34px;line-height:1.15}
 .duel-end{display:grid;gap:12px;padding:14px;border:3px solid #8a7263;border-radius:16px;background:#2b2129;text-align:center} .duel-end.win{border-color:#ffc95e} .duel-end > b{color:#ffe7b8;font-size:24px} .duel-end p{margin:0;color:#ffe066;font-size:20px;font-weight:900} .duel-end .coin{margin-right:5px}
 .duel-marks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} .duel-marks small{color:var(--muted);font-size:12px} .duel-marks b{display:block;font-size:15px}
-@media (max-height:620px){.merchant-sheet:has(#socialTabs[data-page="duel"]){height:96%;padding-block:8px;gap:7px} .duel-board{width:min(100%,calc(96 * var(--dvh) - 318px))} .duel-show{max-width:calc(20 * var(--dvh) - 60px)} .duel-side{padding-block:4px;gap:2px}}
-@media (prefers-reduced-motion:reduce){.duel-cut.go,.duel-show{animation:none} .duel-tofu.half{animation:none;transform:translate(var(--x),var(--y))}}
+@media (max-height:620px){.merchant-sheet:has(#socialTabs[data-page="duel"]){height:96%;padding-block:8px;gap:7px} .duel-board{width:min(100%,calc(96 * var(--dvh) - 318px))}}
+@media (prefers-reduced-motion:reduce){.duel-cut.go{animation:none}}
+/* The show of a knife duel (duel-stage.js) over the whole game. --r: 1000 units of the board, --cy: the middle of the sight, --far: where the keeper stands, --cell: one cell of the tofu. */
+.duel-stage{position:absolute;inset:0;z-index:58;overflow:hidden;container-type:size;background:#1d1424;touch-action:none;user-select:none;-webkit-user-select:none} .duel-stage[hidden]{display:none}
+.duel-stage>*,.ds-world>*,.ds-over>*{position:absolute} .duel-stage i{display:block}
+.ds-world,.ds-over,.ds-play{inset:0;pointer-events:none} .ds-world{will-change:transform}
+.ds-back{inset:-3%;background:url('./art/duel-stage.webp') 50% 40%/cover no-repeat;will-change:transform}
+.ds-rays{inset:0;opacity:.08;background:repeating-conic-gradient(from 0deg at 50% 32%,#ffd98a 0 5deg,#ffd98a00 5deg 15deg)} [data-round="3"] .ds-rays{opacity:.14} .plain .ds-rays{display:none}
+.ds-man{--m:120px;width:var(--m);height:var(--m);background:url('./art/people.png') calc(var(--c) * 100% / 7) calc(var(--row) * 100% / 3)/800% 400% no-repeat}
+.ds-man.foe{--mr:17cqh;width:var(--mr);height:var(--mr);left:calc(50% - var(--mr) / 2);top:calc(38cqh - var(--mr));transform-origin:50% 96%}
+.ds-play>*{position:absolute;left:50%;top:var(--cy)}
+.ds-sight{width:0;height:0} .ds-sight>*{position:absolute;left:calc(var(--r) * -1.23);top:calc(var(--r) * -1.23);width:calc(var(--r) * 2.46);height:calc(var(--r) * 2.46);overflow:visible}
+.ds-ring{background:url('./art/duel-ring.webp') center/100% no-repeat;opacity:.62;transition:opacity .2s} .ds-sight.done .ds-ring{opacity:.3} .ds-sight.done svg{opacity:0}
+.ds-sight line{stroke:var(--hue);stroke-width:22;stroke-dasharray:70 46;opacity:.9} .ds-sight circle{fill:#fff6e2;stroke:var(--hue);stroke-width:34}
+.duel-stage .me{--hue:#4fe0da;--deep:#2c8f92} .duel-stage .foe{--hue:#ff6b5b;--deep:#c4483c}
+.ds-tofu{width:var(--cell);height:var(--cell);margin:calc(var(--cell) * -.5);will-change:transform} .ds-tofu i,.ds-splat i{position:absolute;inset:0;background:url('./art/duel-tofu.webp') calc(var(--n) * 100% / 3) 0/400% 200% no-repeat}
+.ds-tofu i:is([style*="--n:4"],[style*="--n:5"],[style*="--n:6"],[style*="--n:7"]),.ds-splat i{background-position:calc((var(--n) - 4) * 100% / 3) 100%} .ds-tofu.ghost{opacity:.22}
+.ds-tofu em{position:absolute;height:5.5%;border:max(2px,calc(var(--cell) * .014)) solid #4a2c22;border-radius:99px;background:#f3dfba}
+.ds-blade{width:0;height:0} .ds-blade i{position:absolute;height:calc(var(--cell) * .34);top:calc(var(--cell) * -.17);background:url('./art/duel-tofu.webp') 100% 100%/400% 200%;background-size:400% auto}
+.ds-flash{inset:0;background:#fff;opacity:0} .ds-flash.soft{background:#ffd98a66} .ds-flash.milk{background:#fff6e2}
+.ds-splat{inset:0} .ds-splat i{inset:auto;left:calc(50% - 72cqw);top:calc(46% - 72cqw);width:144cqw;height:144cqw;transform-origin:50% 0} .ds-splat .drip{top:52%;left:4%;width:92cqw;height:92cqw}
+.ds-tag{left:50%;top:calc(var(--cy) + var(--r) * 1.23 + 6px);margin-left:-110px;width:220px;padding:7px 12px;border:3px solid #4a2c22;border-radius:14px;background:var(--hue);color:#2b1720;font-size:18px;font-weight:900;line-height:1.15;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-mark{left:0;right:0;top:calc(var(--cy) + var(--r) * .34);display:grid;justify-items:center;color:#ffe7b8;-webkit-text-stroke:7px #2b1720;paint-order:stroke fill;font-weight:900;line-height:1.05} .ds-mark b{font-size:clamp(46px,17cqw,84px)} .ds-mark small{font-size:clamp(20px,6.4cqw,30px)} .ds-mark.high{top:calc(var(--cy) - var(--r) * 1.02)} .ds-mark.good{color:#ffd23f} .ds-mark.bad{color:#ff8a72}
+.ds-top,.ds-low,.ds-side{left:0;right:0;pointer-events:none;background:center/100% 100% no-repeat} .ds-top{top:0;aspect-ratio:900/1010;background-image:url('./art/duel-top.webp')} .ds-low{bottom:0;aspect-ratio:900/469;background-image:url('./art/duel-low.webp')} .ds-side{top:111cqw;bottom:51cqw;background-image:url('./art/duel-side.webp')}
+.ds-score{z-index:3;left:9px;right:9px;bottom:max(8px,2.4cqw);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;pointer-events:none} .ds-score[hidden]{display:none}
+.ds-score span{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:4px 12px;border:3px solid #4a2c22;border-radius:14px;background:#2b1f2ae6;box-shadow:inset 0 -4px var(--hue)} .ds-score .foe{flex-direction:row-reverse} .ds-score small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3dfba;font-size:13px} .ds-score b{color:#fff3d8;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.2}
+.ds-score em{display:flex;gap:5px} .ds-score em i{width:12px;height:12px;border:2px solid #4a2c22;border-radius:50%;background:#2b1f2a} .ds-score em .was{background:#f0a84b} .ds-score em .now{background:#fff3d8;scale:1.25}
+.ds-skip{z-index:4;top:8px;right:10px;min-height:44px;padding-inline:14px} .ds-skip[hidden]{display:none}
+.ds-gate{inset:0} .ds-gate span{position:absolute;left:0;right:0;height:26cqh;display:flex;align-items:center;gap:12px;border-block:5px solid #4a2c22;background:repeating-linear-gradient(-58deg,#ffffff1c 0 20px,#fff0 20px 40px),var(--deep);color:#fff3d8;text-shadow:0 3px #2b1720} .ds-gate .me{bottom:12cqh;padding-left:7cqw} .ds-gate .foe{top:13cqh;padding-right:7cqw;flex-direction:row-reverse;text-align:right} .ds-gate .ds-man{--m:min(23cqh,46cqw);flex:none} .ds-gate .foe .ds-man{position:static;width:var(--m);height:var(--m);transform:none} .ds-gate b{min-width:0;font-size:clamp(20px,6.6cqw,34px);line-height:1.15;overflow-wrap:anywhere}
+.ds-stamp{inset:0;display:flex;align-items:center;justify-content:center;padding-bottom:3cqh} .ds-word{flex:none;width:min(46cqw,30cqh);aspect-ratio:1;background:url('./art/duel-words.webp') 0 100%/400% 200% no-repeat} .ds-word.round,.ds-word[style=""]{width:min(66cqw,48cqh);aspect-ratio:4;background-size:100% 200%;background-position:0 0} .ds-word[style=""]+.ds-word{width:min(27cqw,19cqh)}
+.ds-wipe{inset:0} .ds-wipe>*{position:absolute} .ds-wipe .band{inset:-2% -45%;border-inline:14px solid #4a2c22;background:#e8693f;box-shadow:inset 22px 0 #ffc95e,inset -22px 0 #ffc95e} .ds-wipe .dish{--d:min(104cqw,70cqh);left:calc(50% - var(--d) / 2);top:calc(50% - var(--d) / 2);width:var(--d);height:var(--d);background:url('./art/duel-wipe.webp') 0 0/300% 100% no-repeat}
+.ds-fire{inset:auto 0 9cqw;height:22cqh;pointer-events:none;opacity:.9} .ds-fire i{position:absolute;bottom:-3cqh;width:19cqh;height:19cqh;background:url('./art/heat.webp') 0 0/400% 300% no-repeat;transform-origin:50% 100%;animation:ds-burn .7s ease-in-out infinite alternate} .ds-fire .f0{left:-9cqh} .ds-fire .f1{left:2cqh;width:13cqh;height:13cqh;background-position-x:33.33%;animation-delay:-.3s} .ds-fire .f2{right:-9cqh;background-position-x:33.33%;animation-delay:-.5s} .ds-fire .f3{right:2cqh;width:13cqh;height:13cqh;animation-delay:-.15s} .ds-fire .f4,.ds-fire .f5{display:none;width:26cqh;height:26cqh;background-position-x:100%;animation-duration:.5s} .ds-fire .f4{left:-13cqh} .ds-fire .f5{right:-13cqh}
+[data-round="3"] .ds-fire :is(.f4,.f5){display:block} @keyframes ds-burn{from{transform:scale(1,.9) skewX(-3deg)} to{transform:scale(1.05,1.12) skewX(4deg)}}
+.ds-embers{inset:0;pointer-events:none} .ds-embers i{position:absolute;bottom:-20px;width:18px;height:18px;background:url('./art/heat.webp') 0 100%/400% 300% no-repeat;opacity:0;animation:ds-rise 4.5s linear infinite}
+.ds-embers i:nth-child(1){left:6%} .ds-embers i:nth-child(2){left:93%;animation-delay:-.7s} .ds-embers i:nth-child(3){left:14%;animation-delay:-1.6s;scale:.6} .ds-embers i:nth-child(4){left:84%;animation-delay:-2.2s;scale:.7} .ds-embers i:nth-child(5){left:2%;animation-delay:-2.9s;scale:.8} .ds-embers i:nth-child(6){left:97%;animation-delay:-3.4s;scale:.6} .ds-embers i:nth-child(7){left:22%;animation-delay:-3.9s;scale:.45} .ds-embers i:nth-child(8){left:76%;animation-delay:-1.1s;scale:.45}
+@keyframes ds-rise{8%{opacity:.95} 60%{opacity:.8} to{opacity:0;transform:translate(18px,-78cqh) scale(.3)}}
+.plain :is(.ds-fire,.ds-embers){display:none} .duel-stage.calm *{animation:none!important}
 
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
