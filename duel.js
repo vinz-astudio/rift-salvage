@@ -175,18 +175,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const open = slots(n()).findIndex(x => !done(x)); pick(Math.max(0, open)); draw(); el('socialBody').scrollTop = 0;
     }
     const structuredCopy = s => ({ c: s.c.map(x => x && [...x]), t: s.t.map(x => x && [...x]) });
+    // On top: the moves as small boards that show what was set. A move still to come is a faint knife or tofu.
+    const digit = s => `<i class="duel-digit" style="--n:${s}"></i>`;
+    const mini = (q, i) => { const m = kit[q.k][q.i]; return `<button class="${q.k} ${m ? 'set' : ''}" data-dslot="${i}" aria-pressed="${i === at}" aria-label="${_t`第 ${q.s + 1} 回合`} ${q.tag}${m ? ' ✓' : ''}">${m ? board(q.k === 'c' ? line(m) : block(m)) : '<i></i>'}</button>`; };
+    function steps(list, one) {
+      const row = s => list.map((q, i) => q.s === s ? mini(q, i) : '').join(''), of = s => list.filter(q => q.s === s);
+      if (one) return `<div class="duel-steps">${Array.from({ length: STEPS }, (_, s) => `<div class="${of(s).every(done) ? 'full' : ''}">${digit(s)}${row(s)}</div>`).join('')}</div>`;
+      return `<div class="duel-rounds">${Array.from({ length: STEPS }, (_, s) => `<button data-dround="${s}" aria-pressed="${s === now().s}" aria-label="${_t`第 ${s + 1} 回合`}">${digit(s)}<span style="--w:${of(s).filter(done).length / of(s).length}"></span></button>`).join('')}</div><div class="duel-steps wide"><div>${row(now().s)}</div></div>`;
+    }
     let grab = null, swipe = null;
     function drawEdit() {
       const list = slots(n()), x = now(), one = n() === 1;
       el('socialTitle').textContent = one ? _t('🔪 踢馆') : page === 'test' ? _t('🧪 设置测试店') : _t('🔪 设置守门');
-      el('socialTabs').innerHTML = `<div class="duel-steps">${Array.from({ length: STEPS }, (_, s) => `<div class="${one ? '' : 'three'}"><small>${_t`第 ${s + 1} 回合`}</small>${list.map((q, i) => q.s === s ? `<button data-dslot="${i}" class="${done(q) ? 'set' : ''}" aria-pressed="${i === at}">${q.tag}</button>` : '').join('')}</div>`).join('')}</div>`;
-      el('socialBody').innerHTML = `<div class="duel-say"><b>${x.k === 'c' ? _t`切割 ${one ? x.s + 1 : x.tag}` : _t`躲避 ${one ? x.s + 1 : x.tag}`}</b><span id="duelTip"></span></div><div class="duel-pad" id="duelPad"><div class="duel-board" id="duelBoard"></div></div>`;
+      el('socialTabs').innerHTML = steps(list, one);
+      el('socialBody').innerHTML = `<div class="duel-say"><b>${x.k === 'c' ? _t`切割 ${one ? x.s + 1 : x.i % EACH + 1}` : _t`躲避 ${one ? x.s + 1 : x.i % EACH + 1}`}</b><span id="duelTip"></span></div><div class="duel-pad" id="duelPad"><div class="duel-board" id="duelBoard"></div></div>`;
       paintBoard(); keys();
       const box = el('duelPad');       // larger than the board: a swipe may start and end beside it
       box.onpointerdown = e => { if (e.isPrimary === false) return; e.preventDefault(); box.setPointerCapture?.(e.pointerId); const p = spot(e); if (now().k === 'c') { swipe = [p]; trail(); } else take(p); };
       box.onpointermove = e => { if (swipe) { const all = e.getCoalescedEvents?.() || []; for (const m of all.length ? all : [e]) swipe.push(spot(m)); trail(); } else if (grab) pull(spot(e)); };
       box.onpointerup = () => { const l = swipe; grab = swipe = null; if (l) cutBy(l); }; box.onpointercancel = () => { grab = swipe = null; trail(); };
       all('[data-dslot]', d => { G.cue('tap'); pick(+d.dslot); draw(); });
+      all('[data-dround]', d => { G.cue('tap'); const mine = list.map((q, i) => i).filter(i => list[i].s === +d.dround); pick(mine.find(i => !done(list[i])) ?? mine[0]); draw(); });
     }
     function keys() {
       const list = slots(n()), one = n() === 1, last = list.every((q, i) => i === at || done(q)), bad = now().k === 'c' && !(hold && readCut(hold));
