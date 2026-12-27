@@ -298,7 +298,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const when = () => `<div class="event-when">${Object.entries(TR).map(([id, t]) => { return `<button data-eon="${id}" aria-pressed="${id === mine.on}">${pic('t_' + id, '⏱️')}<span><b>${t.name}</b><small>${_t`技能威力 ${times(t)}`}</small>${swap('on', id)}</span></button>`; }).join('')}</div>`;
       const skills = () => `<div class="event-skills">${Object.entries(SK).sort(([a], [b]) => useless(ev, a) - useless(ev, b)).map(([id, k]) => {
         const dead = useless(ev, id), taste = typeof k.el === 'string' ? A.ELEMENTS[k.el] : null;
-        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}">${pic(id, k.ico)}<span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * TR[mine.on].power, might)}</small>${swap('id', id)}</span></button>`;
+        return `<button class="event-skill ${dead ? 'dead' : ''}" data-eskill="${id}" aria-pressed="${id === mine.id}">${pic(id, k.ico)}<span><b>${k.name}${taste ? ` <i>${taste.ico}</i>` : ''}</b><small>${dead ? _t`本周${ev.immune.name}，带了没有用` : k.text(power * TR[mine.on].power, might, power)}</small>${swap('id', id)}</span></button>`;
       }).join('')}</div>`;
       el('socialBody').innerHTML = part === 'on' ? when() : skills();
       const all = (sel, f) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => { G.cue('tap'); f(b.dataset); }; }), top = () => { draw(); el('socialBody').scrollTop = 0; };

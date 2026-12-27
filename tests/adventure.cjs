@@ -933,6 +933,14 @@ console.log('One difficulty scale and rift levels passed');
 // The skill page names the trigger's multiplier, the share of the attack and the damage it makes now, all read from the rules.
 { const y = boot(); y.g.open?.('trip', 'gear'); const ad = y.g.adventure, a = y.adv, pane = y.get('tabSkills'); a.tree = { torch: 1, counter_parry: 1, dark_dish: 2 }; a.bxp = 0; a.skills = [{ on: 'sharp3', ids: ['dark_dish'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))];
   ad.renderSkillTree(pane, 'slots'); const html = pane.innerHTML, x = ad.skillInfo('dark_dish', 'sharp3');
-  assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html)); }
+  assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html));
+  // The tree shows what the next level brings: grown numbers marked, for the bare skill and for the slot it sits in, or a plain word that nothing grows.
+  const tree = (id, on) => { a.tree = { ...Object.fromEntries(Object.keys(y.A.TREE).map(k => [k, 1])) }; a.skills[0] = { on, ids: [id] }; return ad.treeNext(id); };
+  const dull = [], none = '和现在一样'; for (const id of Object.keys(y.A.TREE)) { const t = tree(id, 'combo3'); assert(t.includes('class="grown"') || t.includes(none), id); if (t.includes(none)) dull.push(id); }
+  assert.deepEqual(dull, [], 'every level brings something');
+  for (const [id, k] of Object.entries(y.A.SKILLS)) for (const [on, t] of Object.entries(y.A.TRIGGERS)) { const says = [1, 1.25, 1.5].map(lv => k.text(lv * t.power, 2, lv)); assert(says[0] !== says[1] && says[1] !== says[2], id + ' on ' + on + ': each level shows'); }
+  { const at = (id, lv) => { const b = y.A.battle(1e6, []); b.rng = () => .99; b.cast(id, lv, lv, lv); return b; }; assert.deepEqual([1, 1.25, 1.5].map(lv => at('iron_plate', lv).plate).map(n => +n.toFixed(4)), [.03, .035, .04]);
+    assert.deepEqual([1, 1.25, 1.5].map(lv => { const b = at('counter_parry', lv); b.press(false); return b.charge; }), [1.5, 2.5, 3.5]); const hit = lv => { const b = at('overcharge', lv); b.combo = 9; return b.press(true).dealt; }; assert(hit(1) < hit(1.25) && hit(1.25) < hit(1.5)); } assert(tree('torch', 'combo3').includes('<b class="grown">88</b>%') && tree('torch', 'combo3').includes('反应伤害'));
+  assert(tree('counter_parry', 'sharp3').includes('第 1 格 ×2') && tree('counter_parry', 'sharp3').includes('<b class="grown">2→3</b>'), 'two and a half presses are three'); }
 
 (async () => { for (const f of later) await f(); console.log(`Adventure: ${later.length} steps with a question passed`); })().catch(e => { console.error(e); process.exit(1); });
