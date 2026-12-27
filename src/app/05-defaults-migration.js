@@ -254,16 +254,18 @@
     save.farmHalls = whole(save.farmHalls, F.halls.length);
     save.farmHelpers = whole(save.farmHelpers, F.helper.hire.length);
     const grow = F.halls.slice(0, save.farmHalls).filter(h => h.kind === 'grow').length * F.hallPlots;
+    // The most one batch can hold: the best factory level, and for plots the longest row of batches.
+    const top = F.levels.length, mostGrown = id => D.growPlan(id, top).count * Math.max(...F.bulk.sizes), mostMade = id => D.makePlan(id, top).count;
     if (Array.isArray(save.farm)) save.farm = save.farm.slice(0, F.plots + grow).map(p => {
       if (!D.growPlan(p?.id) || !Number.isFinite(p.end) || p.end < 0) return { id: 'blue_corn', end: 0 };
       const out = { id: p.id, end: p.end };
-      if (p.n > 0 && p.ms > 0) Object.assign(out, { n: Math.min(99, Math.trunc(p.n)), ms: Math.trunc(p.ms) });
+      if (p.n > 0 && p.ms > 0) Object.assign(out, { n: Math.min(mostGrown(p.id), Math.trunc(p.n)), ms: Math.trunc(p.ms) });
       if (p.auto && D.ITEMS[p.id].tier <= F.helper.upTo[save.farmLv - 1]) Object.assign(out, { auto: true, own: [p.own, p.id].find(id => D.growPlan(id) && !D.growPlan(id).quick) || F.free });
       return out;
     });
     // Every plot of a hall is there from the day it opens.
     if (grow && Array.isArray(save.farm)) while (save.farm.length < F.plots + grow) save.farm.push({ id: F.free, end: 0 });
-    save.makers = (Array.isArray(save.makers) ? save.makers : []).map(m => D.makePlan(m?.id) && m.end > 0 && m.ms > 0 && m.n > 0 ? { id: m.id, end: m.end, n: Math.min(9, m.n), ms: m.ms } : { end: 0 });
+    save.makers = (Array.isArray(save.makers) ? save.makers : []).map(m => D.makePlan(m?.id) && m.end > 0 && m.ms > 0 && m.n > 0 ? { id: m.id, end: m.end, n: Math.min(mostMade(m.id), Math.trunc(m.n)), ms: m.ms } : { end: 0 });
     const goods = o => Object.fromEntries(Object.entries(obj(o) ? o : {}).filter(([id, n]) => D.ITEMS[id] && n > 0));
     save.farmLost = goods(save.farmLost);
     save.farmBought = goods(save.farmBought);
