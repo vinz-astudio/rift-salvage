@@ -6,6 +6,7 @@
   - `tests/code.cjs`: names that exist nowhere, inner names that hide a CONSTANT, functions declared twice.
   - `tools/smoke.mjs`: plays the game in Chrome (every page, one fight) and loads old saves from `tests/saves`. Any script error, missing file or missing key fails, and so does a save that lost something.
   - `tools/screens/guide-play.mjs`: plays the whole main quest by touch. It fails when the thing the guide points at is cut off, when a press would hit something else, or when the quest stops. After changing the guide, a page it leads to, or a sticky bar, also run it at `320x568` and in `en`, and look at the pictures.
+  - `tools/screens/stay-open.mjs`: opens every page, sheet, fold and list by touch in a busy diner. It fails when one shuts by itself or never opens.
 - **Changing what is saved** (`05-defaults-migration.js`, `loadState`): add a save written by the version before the change to `tests/saves/v<version>.json`. Never delete one.
 - **A fixed bug gets a check** that fails without the fix. If a release is bad: `git revert <commit>`, raise the version number, release again.
 

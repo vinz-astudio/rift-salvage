@@ -106,6 +106,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A slowed pointer is easier to stop, so the target is smaller meanwhile (arc). It adds no damage (Vinz): fewer presses fit into the time,
   // and that is its price. Holds for every source of `slow`.
   const SLOW = { speed: .65, arc: .7 };
+  // Griddle Guard: its shields come on top of the ones the player has, up to `most`. Once it went off, every shield held makes all damage `each` stronger until
+  // the fight ends. A miss costs a shield and so some damage: it pays the player who does not slip, where Counter Parry saves the one who does.
+  // Simulated: shields alone change nothing, .05 is the best skill of all.
+  const PLATE = { most: 6, each: .03 };
   const turns = p => Math.round(3 * p), times = p => Math.max(1, Math.round(p));
   // All damage is a percentage of the attack, never a fixed number, so a skill keeps its worth to the end of the game.
   // text(p, m): p is the power, m the attack over ATTACK.base. It shows the percentage and, when m is given, what that comes to now.
@@ -114,7 +118,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SKILLS = {
     torch: { name: _t('火把猛击'), ico: '🔥', el: 'heat', text: (p, m) => _t`造成 ${dmg(70, p, m)} 伤害`, go: (b, p) => b.hurt(70 * p) },
     hands: { name: _t('掌心回气'), ico: '🧤', text: (p, m) => _t`恢复 ${times(p)} 颗心，满心时改为 ${dmg(45, p, m)} 伤害`, go: (b, p) => b.lives < b.maxLives ? b.heal(times(p)) : b.hurt(45 * p) },
-    iron_plate: { name: _t('铁板挡击'), ico: '🛡️', text: p => _t`接下来 ${times(p)} 次失误不掉心`, go: (b, p) => { b.guard = Math.max(b.guard, times(p)); } },
+    iron_plate: { name: _t('铁板挡击'), ico: '🛡️', text: p => _t`格挡 +${times(p)}（最多叠到 ${PLATE.most}）。发动后到本场结束，每层格挡让伤害 +${Math.round(PLATE.each * 100)}%`, go: (b, p) => { b.guard = Math.max(b.guard, Math.min(PLATE.most, b.guard + times(p))); b.plate = true; } },
     boil_pot: { name: _t('热汤泼洒'), ico: '🍲', el: 'heat', text: (p, m) => _t`接下来 ${turns(p)} 次按中各加 ${dmg(40, 1, m)} 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
     mortar: { name: _t('研磨破绽'), ico: '🪨', text: p => _t`接下来 ${turns(p)} 次按中，精准范围变大`, go: (b, p) => { b.open = Math.max(b.open, turns(p)); } },
     smoker: { name: _t('烟雾扰敌'), ico: '💨', text: p => _t`接下来 ${turns(p)} 次，按中范围加宽四成`, go: (b, p) => { b.wide = Math.max(b.wide, turns(p)); } },
@@ -234,7 +238,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // picked: the skill slots, { on, ids: [{ id, rank }] }; { id, on, rank } is a slot with one skill.
   function battle(life, picked, gear = {}, equip, equipBag = [], level = 1) {
     const Dt = global.RIFT_DATA, stats = Dt?.calcEquipStats ? Dt.calcEquipStats(equip || {}, gear || {}, equipBag) : { dmg: 2.1 * ((gear || {}).weapon || 0), arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
-    const weak = () => (b.vuln > 0 ? 1.2 : 1);
+    const weak = () => (b.vuln > 0 ? 1.2 : 1) * (1 + b.plated());
     const comboUp = () => Math.min(.5, b.combo * .1) + Math.min(.5, b.comboL * .1) + Math.min(.5, b.comboR * .1);
     const b = {
       max: life, hp: life, hits: 0, maxLives: 3 + stats.lives, lives: 3 + stats.lives, combo: 0, comboL: 0, comboR: 0, maxCombo: 0, misses: 0, charge: 0, guard: stats.guard, burn: 0, open: 0, wide: 0, slow: 0, bonus: attackOf(stats, level) - ATTACK.base, amp: 1,
@@ -242,6 +246,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
       skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
+      plate: false, plated: () => b.plate ? PLATE.each * Math.min(PLATE.most, b.guard) : 0,           // what the shields add to all damage, see PLATE
       might: () => (ATTACK.base + b.bonus) / ATTACK.base,
       hurt(n) { if (b.still) return; n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
       fill(n) { if (b.still) return; b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
@@ -1993,5 +1998,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, PLATE, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);
