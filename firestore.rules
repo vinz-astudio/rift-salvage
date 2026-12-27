@@ -126,14 +126,17 @@ service cloud.firestore {
       let pass = get(/databases/$(database)/documents/passes/$(request.auth.uid)).data;
       return pass.to == to && pass.v == resource.data.v && part in drawn(pass.at.toMillis());
     }
-    function matchId(pass) { return request.auth.uid + '_' + string(pass.day) + '_' + string(pass.list.size()); }
+    // One match for each player and each set: whoever has seen a set, or filmed it, cannot come back to it. A new set opens the door again.
+    // A door on automatic has no set: its pieces come from the time of the match, so there only the daily limits count.
+    function matchId(pass) { return pass.get('auto', false) ? request.auth.uid + '_' + string(pass.day) + '_' + string(pass.list.size()) : request.auth.uid + '_v' + string(pass.v); }
 
     // The sign on the door: this diner takes challenges. v names the set of pieces behind it; a new set gets a higher one.
     match /duels/{uid} {
       allow read: if signedIn();
       allow delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['uid', 'code', 'name', 'look', 'frame', 'v'])
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'name', 'look', 'frame', 'v', 'auto'])
+        && request.resource.data.get('auto', false) is bool && (resource == null || request.resource.data.v > resource.data.v || request.resource.data.get('auto', false) == resource.data.get('auto', false))
         && request.resource.data.uid == uid
         && request.resource.data.v is int && (resource == null || request.resource.data.v >= resource.data.v)
         && request.resource.data.code is string && request.resource.data.code.size() == 8
@@ -150,9 +153,9 @@ service cloud.firestore {
 
       match /matches/{id} {
         allow read: if isOwner(uid);
-        allow get: if signedIn() && resource.data.from == request.auth.uid;
+        allow get: if signedIn() && (resource == null || resource.data.from == request.auth.uid);      // none yet: this player may still come
         allow create: if signedIn() && request.auth.uid != uid && !blocked(request.auth.uid)
-          && request.resource.data.keys().hasOnly(['from', 'fromName', 'fromCode', 'look', 'frame', 'stake', 'v', 'set', 'at'])
+          && request.resource.data.keys().hasOnly(['from', 'fromName', 'fromCode', 'look', 'frame', 'stake', 'v', 'auto', 'set', 'at'])
           && request.resource.data.from == request.auth.uid && request.resource.data.at == request.time
           && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 40
           && request.resource.data.fromCode is string && request.resource.data.fromCode.size() == 8
@@ -162,12 +165,13 @@ service cloud.firestore {
           && request.resource.data.stake is int && request.resource.data.stake >= 10 && request.resource.data.stake <= 500
           && get(/databases/$(database)/documents/shops/$(uid)).data.rep >= request.resource.data.stake + 20
           && request.resource.data.v == get(/databases/$(database)/documents/duels/$(uid)).data.v
+          && request.resource.data.get('auto', false) == get(/databases/$(database)/documents/duels/$(uid)).data.get('auto', false)
           && exists(/databases/$(database)/documents/duels/$(request.auth.uid))
           && paid(uid, id);
         // The pass and the gate are moved on in the same write.
         function paid(to, id) {
           let pass = getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data;
-          return pass.at == request.time && pass.to == to && pass.v == request.resource.data.v && id == matchId(pass)
+          return pass.at == request.time && pass.to == to && pass.v == request.resource.data.v && pass.get('auto', false) == request.resource.data.get('auto', false) && id == matchId(pass)
             && getAfter(/databases/$(database)/documents/gates/$(to)).data.at == request.time;
         }
       }
@@ -176,7 +180,7 @@ service cloud.firestore {
     match /passes/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['day', 'list', 'to', 'v', 'at'])
+        && request.resource.data.keys().hasOnly(['day', 'list', 'to', 'v', 'auto', 'at'])
         && request.resource.data.at == request.time && request.resource.data.day == today()
         && request.resource.data.to is string && request.resource.data.v is int
         && request.resource.data.list == (resource != null && resource.data.day == today() ? resource.data.list : []).concat([request.resource.data.to])
@@ -184,13 +188,15 @@ service cloud.firestore {
         && !(request.resource.data.list.size() == 3 && request.resource.data.list[0] == request.resource.data.list[1] && request.resource.data.list[1] == request.resource.data.list[2])
         && getAfter(/databases/$(database)/documents/duels/$(request.resource.data.to)/matches/$(matchId(request.resource.data))).data.at == request.time;
     }
-    // How often a diner was challenged today: at most 3. Only a challenge that is really made moves it.
+    // How often a diner was challenged today, at most 3, and the fame staked against it today, at most 500 in all. Only a challenge that is really made moves it.
     match /gates/{to} {
       allow read: if signedIn();
       allow create, update: if signedIn()
-        && request.resource.data.keys().hasOnly(['day', 'n', 'at'])
+        && request.resource.data.keys().hasOnly(['day', 'n', 'sum', 'at'])
         && request.resource.data.at == request.time && request.resource.data.day == today()
         && request.resource.data.n == (resource != null && resource.data.day == today() ? resource.data.n : 0) + 1 && request.resource.data.n <= 3
+        && request.resource.data.sum == (resource != null && resource.data.day == today() ? resource.data.get('sum', 0) : 0)
+          + getAfter(/databases/$(database)/documents/duels/$(to)/matches/$(matchId(getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data))).data.stake && request.resource.data.sum <= 500
         && getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data.at == request.time
         && getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data.to == to;
     }

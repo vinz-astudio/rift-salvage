@@ -13,13 +13,13 @@ const DAY = 86400000, today = Math.floor((Date.now() + 28800000) / DAY), code = 
 const sign = (uid, v) => ({ uid, code, name: uid, look: 8, frame: '', v }), parts = [...Array(9).keys()].flatMap(i => ['c' + i, 't' + i]);
 const keep = (db, uid, v) => { const b = writeBatch(db); b.set(doc(db, 'duels', uid), sign(uid, v)); for (const p of parts) b.set(doc(db, 'duels', uid, 'parts', p), { v, p: p[0] === 'c' ? [10, 1800] : [100, 0, 45] }); return b.commit(); };
 // What the game writes for one challenge. bend: changes for a cheat.
-async function go(uid, to, { stake = 100, list, day = today, id, gate, v, bend = {}, skip = [] } = {}) {
+async function go(uid, to, { stake = 100, list, day = today, id, gate, sum, v, auto, bend = {}, skip = [] } = {}) {
   const db = as(uid), old = (await getDoc(doc(db, 'passes', uid))).data(), g = (await getDoc(doc(db, 'gates', to))).data();
   v ??= (await getDoc(doc(db, 'duels', to))).data()?.v ?? 1; list ??= [...(old?.day === today ? old.list : []), to];
-  const b = writeBatch(db), at = serverTimestamp(); id ??= `${uid}_${day}_${list.length}`;
-  if (!skip.includes('match')) b.set(doc(db, 'duels', to, 'matches', id), { from: uid, fromName: uid, fromCode: code, look: 8, frame: '', stake, v, set: '[]', at, ...bend });
-  if (!skip.includes('pass')) b.set(doc(db, 'passes', uid), { day, list, to, v, at });
-  if (!skip.includes('gate')) b.set(doc(db, 'gates', to), { day, n: gate ?? (g?.day === today ? g.n : 0) + 1, at });
+  const b = writeBatch(db), at = serverTimestamp(); auto ??= !!(await getDoc(doc(db, 'duels', to))).data()?.auto; id ??= auto ? `${uid}_${day}_${list.length}` : `${uid}_v${v}`; sum ??= (g?.day === today ? g.sum : 0) + stake;
+  if (!skip.includes('match')) b.set(doc(db, 'duels', to, 'matches', id), { from: uid, fromName: uid, fromCode: code, look: 8, frame: '', stake, v, auto, set: '[]', at, ...bend });
+  if (!skip.includes('pass')) b.set(doc(db, 'passes', uid), { day, list, to, v, auto, at });
+  if (!skip.includes('gate')) b.set(doc(db, 'gates', to), { day, n: gate ?? (g?.day === today ? g.n : 0) + 1, sum, at });
   return b.commit();
 }
 const drawn = ms => [0, 1, 2, 3, 4, 5].map(k => 'ccc' [k] ? 'c' + (k * 3 + Math.floor(ms / 3 ** k) % 3) : 't' + ((k - 3) * 3 + Math.floor(ms / 3 ** k) % 3));
@@ -54,8 +54,9 @@ await no('own diner', go('ann', 'ann')); await no('as somebody else', go('bob', 
 await no('an old set', go('bob', 'ann', { v: 4 })); await no('another day', go('bob', 'ann', { day: today - 1 })); await no('gate not moved', go('bob', 'ann', { gate: 0 })); await no('extra field', go('bob', 'ann', { bend: { win: true } }));
 
 // ---- A real one: exactly the six drawn pieces open, to this player alone.
-await yes('challenge', go('bob', 'ann', { stake: 500 }));
-const pass = (await getDoc(doc(b, 'passes', 'bob'))).data(), open = drawn(pass.at.toMillis()), id = `bob_${today}_1`;
+await no('a sum that lies', go('bob', 'ann', { stake: 400, sum: 10 })); await no('the old name of a match', go('bob', 'ann', { id: `bob_${today}_1` })); await yes('asks whether there was a match', getDoc(doc(b, 'duels', 'ann', 'matches', 'bob_v5')));
+await yes('challenge', go('bob', 'ann', { stake: 400 })); await no('the same set again', go('bob', 'ann', { stake: 10 }));
+const pass = (await getDoc(doc(b, 'passes', 'bob'))).data(), open = drawn(pass.at.toMillis()), id = 'bob_v5';
 for (const p of parts) await (open.includes(p) ? yes : no)('piece ' + p, getDoc(doc(b, 'duels', 'ann', 'parts', p)));
 await no('a drawn piece, by a third player', getDoc(doc(as('cat'), 'duels', 'ann', 'parts', open[0])));
 await no('change the match', updateDoc(doc(b, 'duels', 'ann', 'matches', id), { set: '[1]' })); await no('take it back', deleteDoc(doc(b, 'duels', 'ann', 'matches', id))); await no('take the pass back', deleteDoc(doc(b, 'passes', 'bob')));
@@ -65,11 +66,20 @@ await no('two matches on one pass', (async () => { const w = writeBatch(b); w.se
 await yes('the keeper changes the set', keep(a, 'ann', 6)); for (const p of open) await no('the new set stays closed', getDoc(doc(b, 'duels', 'ann', 'parts', p)));
 
 // ---- Limits: 2 at one diner, 3 a day, 3 at one keeper.
-await yes('second at the same diner', go('bob', 'ann')); await no('third at the same diner', go('bob', 'ann')); await no('a list that forgets', go('bob', 'cat', { list: ['cat'] }));
+await no('more than 500 in all', go('bob', 'ann', { stake: 101 })); await yes('second at the same diner, a new set', go('bob', 'ann', { stake: 50 })); await keep(a, 'ann', 7); await no('third at the same diner', go('bob', 'ann', { stake: 10 })); await no('a list that forgets', go('bob', 'cat', { list: ['cat'] }));
 await yes('third of the day elsewhere', go('bob', 'cat')); await no('fourth of the day', go('bob', 'dan'));
-await yes('third at this keeper', go('cat', 'ann')); await no('fourth at this keeper', go('dan', 'ann')); await no('a gate pushed for nothing', setDoc(doc(as('dan'), 'gates', 'eve'), { day: today, n: 1, at: serverTimestamp() }));
-await admin(async db => { await setDoc(doc(db, 'passes', 'bob'), { day: today - 1, list: ['ann', 'ann', 'cat'], to: 'cat', v: 5, at: Timestamp.fromMillis(Date.now() - DAY) }); await setDoc(doc(db, 'gates', 'ann'), { day: today - 1, n: 3, at: Timestamp.fromMillis(Date.now() - DAY) }); await deleteDoc(doc(db, 'duels', 'ann', 'matches', `bob_${today}_1`)); });
+await yes('third at this keeper', go('cat', 'ann', { stake: 10 })); await no('fourth at this keeper', go('dan', 'ann', { stake: 10 })); await no('a gate pushed for nothing', setDoc(doc(as('dan'), 'gates', 'eve'), { day: today, n: 1, at: serverTimestamp() }));
+await admin(async db => { await setDoc(doc(db, 'passes', 'bob'), { day: today - 1, list: ['ann', 'ann', 'cat'], to: 'cat', v: 5, at: Timestamp.fromMillis(Date.now() - DAY) }); await setDoc(doc(db, 'gates', 'ann'), { day: today - 1, n: 3, sum: 500, at: Timestamp.fromMillis(Date.now() - DAY) }); await deleteDoc(doc(db, 'duels', 'ann', 'matches', `bob_${today}_1`)); });
 await yes('a new day', go('bob', 'ann'));
+// ---- A door on automatic: no pieces to read, and the same player may come twice a day.
+const fay = as('fay'); await setDoc(doc(fay, 'shops', 'fay'), shop('fay', 1000)); await yes('an automatic door', setDoc(doc(fay, 'duels', 'fay'), { ...sign('fay', 5), auto: true })); await no('automatic is yes or no', setDoc(doc(fay, 'duels', 'fay'), { ...sign('fay', 6), auto: 'x' })); await no('another kind of door under the same version', setDoc(doc(fay, 'duels', 'fay'), sign('fay', 5)));
+await yes('a door needs no set to challenge', go('fay', 'eve', { stake: 10 })); await no('says there is a set', go('eve', 'fay', { stake: 10, auto: false })); await no('says automatic where there is a set', go('eve', 'cat', { stake: 10, auto: true }));
+await yes('challenge', go('eve', 'fay', { stake: 100 })); await no('the name of a set match', go('eve', 'fay', { stake: 10, id: 'eve_v5' })); await yes('once more', go('eve', 'fay', { stake: 100 })); await no('no third', go('eve', 'fay', { stake: 10 }));
+await keep(fay, 'fay', 7); for (const p of parts) await no('a set hung later stays closed', getDoc(doc(as('eve'), 'duels', 'fay', 'parts', p)));
+// What v13.94 to v13.96 write: hanging the sign goes on, a challenge is refused as a whole and nothing is staked.
+await yes('an old game hangs its sign', keep(as('dan'), 'dan', 9));
+await no('an old game challenges', (async () => { const db = as('dan'), at = serverTimestamp(), w = writeBatch(db); w.set(doc(db, 'duels', 'eve', 'matches', `dan_${today}_1`), { from: 'dan', fromName: 'dan', fromCode: code, look: 8, frame: '', stake: 10, v: 5, set: '[]', at }); w.set(doc(db, 'passes', 'dan'), { day: today, list: ['eve'], to: 'eve', v: 5, at }); const g = (await getDoc(doc(db, 'gates', 'eve'))).data(); w.set(doc(db, 'gates', 'eve'), { day: today, n: (g?.n || 0) + 1, at }); return w.commit(); })());
+if ((await getDoc(doc(as('dan'), 'passes', 'dan'))).exists()) throw new Error('the refused challenge used up a try');
 await admin(db => setDoc(doc(db, 'boards', 'blocked'), { uids: ['dan'] })); await no('a blocked player', go('dan', 'eve'));
 // ---- The draw is fair and the rules agree with the game on it.
 const seen = {}; for (let ms = 1.8e12; ms < 1.8e12 + 729; ms++) for (const p of drawn(ms)) seen[p] = (seen[p] || 0) + 1; for (const p of parts) if (seen[p] !== 243) throw new Error('uneven draw ' + p);

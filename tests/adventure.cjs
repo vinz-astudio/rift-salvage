@@ -399,6 +399,9 @@ for (const b of A.BOSSES) for (const g of b.grades) assert(!g.also, 'a second ga
   for (const l of lv) { const row = [...jobs.map(id => ms(D0.jobRing(id, l))), ms(D0.chestRing(l))]; for (let i = 1; i < row.length; i++) assert(row[i] < row[i - 1], 'level ' + l + ': ' + row.map(Math.round)); assert(ms(D0.ENCOUNTERS[l - 1]) < row[1] && ms(D0.ENCOUNTERS[l - 1]) > row[3], 'fights sit between searching and locks'); }
   for (let l = 2; l <= 5; l++) { for (const id of jobs) assert(ms(D0.jobRing(id, l)) < ms(D0.jobRing(id, l - 1))); assert(ms(D0.chestRing(l)) < ms(D0.chestRing(l - 1))); assert(D0.ENCOUNTERS[l - 1].hp > D0.ENCOUNTERS[l - 2].hp && D0.ENCOUNTERS[l - 1].par > D0.ENCOUNTERS[l - 2].par); }
   for (let i = 1; i < 6; i++) assert(ms(D0.TIERS[i]) < ms(D0.TIERS[i - 1]));
+  // A chest is slow and small: slower than the lock of the same level on a smaller target, and between the two chests there were before (v13.38 and v13.96).
+  for (const l of lv) { const c = D0.chestRing(l), lock = D0.jobRing('pickLock', l); assert(c.speed < lock.speed && c.arcDeg < lock.arcDeg / 2, 'slow and small'); assert(ms(c) > [261, 217, 181, 151, 124][l - 1] && ms(c) < [394, 360, 329, 301, 275][l - 1], 'chest Lv.' + l + ' ' + ms(c)); }
+  assert.deepEqual(lv.map(l => D0.chestRing(l).coreDeg), [24, 22, 20, 18, 16]); assert(lv.every(l => D0.chestRing(l).hits === 3 && D0.chestRing(l).coreDeg < D0.chestRing(l).arcDeg * .61));
   // The hardest press of a find never passes the last phase of a boss at normal.
   const top = Math.max(...A.BOSSES.map(b => bossRing(b.grades[1], 2, b.grades[1].tide / 2)[0])) * 1000; for (const r of [...D0.TIERS, ...lv.map(l => D0.chestRing(l))]) assert(ms(r, r.hits - 1) > top, r.name + ' ' + ms(r, r.hits - 1) + ' / ' + top);
   assert.deepEqual([D0.grade(2000), D0.grade(1)], [1, 10]);
@@ -933,6 +936,14 @@ console.log('One difficulty scale and rift levels passed');
 // The skill page names the trigger's multiplier, the share of the attack and the damage it makes now, all read from the rules.
 { const y = boot(); y.g.open?.('trip', 'gear'); const ad = y.g.adventure, a = y.adv, pane = y.get('tabSkills'); a.tree = { torch: 1, counter_parry: 1, dark_dish: 2 }; a.bxp = 0; a.skills = [{ on: 'sharp3', ids: ['dark_dish'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))];
   ad.renderSkillTree(pane, 'slots'); const html = pane.innerHTML, x = ad.skillInfo('dark_dish', 'sharp3');
-  assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html)); }
+  assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html));
+  // The tree shows what the next level brings: grown numbers marked, for the bare skill and for the slot it sits in, or a plain word that nothing grows.
+  const tree = (id, on) => { a.tree = { ...Object.fromEntries(Object.keys(y.A.TREE).map(k => [k, 1])) }; a.skills[0] = { on, ids: [id] }; return ad.treeNext(id); };
+  const dull = [], none = '和现在一样'; for (const id of Object.keys(y.A.TREE)) { const t = tree(id, 'combo3'); assert(t.includes('class="grown"') || t.includes(none), id); if (t.includes(none)) dull.push(id); }
+  assert.deepEqual(dull, [], 'every level brings something');
+  for (const [id, k] of Object.entries(y.A.SKILLS)) for (const [on, t] of Object.entries(y.A.TRIGGERS)) { const says = [1, 1.25, 1.5].map(lv => k.text(lv * t.power, 2, lv)); assert(says[0] !== says[1] && says[1] !== says[2], id + ' on ' + on + ': each level shows'); }
+  { const at = (id, lv) => { const b = y.A.battle(1e6, []); b.rng = () => .99; b.cast(id, lv, lv, lv); return b; }; assert.deepEqual([1, 1.25, 1.5].map(lv => at('iron_plate', lv).plate).map(n => +n.toFixed(4)), [.03, .035, .04]);
+    assert.deepEqual([1, 1.25, 1.5].map(lv => { const b = at('counter_parry', lv); b.press(false); return b.charge; }), [1.5, 2.5, 3.5]); const hit = lv => { const b = at('overcharge', lv); b.combo = 9; return b.press(true).dealt; }; assert(hit(1) < hit(1.25) && hit(1.25) < hit(1.5)); } assert(tree('torch', 'combo3').includes('<b class="grown">88</b>%') && tree('torch', 'combo3').includes('反应伤害'));
+  assert(tree('counter_parry', 'sharp3').includes('第 1 格 ×2') && tree('counter_parry', 'sharp3').includes('<b class="grown">2→3</b>'), 'two and a half presses are three'); }
 
 (async () => { for (const f of later) await f(); console.log(`Adventure: ${later.length} steps with a question passed`); })().catch(e => { console.error(e); process.exit(1); });

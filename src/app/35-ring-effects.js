@@ -17,6 +17,8 @@
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, ringCombo()) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
+  // The share of the arc, around its middle, that counts as precise.
+  const coreShare = () => activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
   function capturePace() {
     const laps = capLaps + Math.floor(Math.max(0, capTravel - captureSpan()) / 360);
@@ -101,7 +103,7 @@
   // compositor moves, so a turning pointer costs no repaint, however long the player stays on the ring.
   let ringKey = null;
   function paintRing() {
-    const core = activeTarget.battle?.core() || .4, span = captureSpan();  // core: share of the arc that counts as precise
+    const core = coreShare(), span = captureSpan();
     if (!ringKey || ringKey.angle !== capTargetDeg || ringKey.span !== span || ringKey.core !== core) {
       ringKey = { angle: capTargetDeg, span, core };
       $('capCore').setAttribute('d', arcPath(180, 180, 146, capTargetDeg + span * (1 - core) / 2, span * core));

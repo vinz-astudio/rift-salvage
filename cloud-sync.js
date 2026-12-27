@@ -234,7 +234,7 @@ RiftCloud.duel = {
     const get = (...how) => getDocs(query(collection(db, 'duels'), ...how)).then(rows), list = await get(where('code', '>=', from), orderBy('code'), limit(n));
     return list.length < n ? [...list, ...await get(where('code', '<', from), orderBy('code'), limit(n - list.length))] : list;
   },
-  // set: null when only the name or the look changed. All or nothing, so a sign never stands before half a set.
+  // set: null (or true) when only the name or the look changed. All or nothing, so a sign never stands before half a set.
   async put(sign, set) {
     const job = writeBatch(db); job.set(D_(sign.uid), sign);
     if (set) for (const k of ['c', 't']) set[k].forEach((p, i) => job.set(D_(sign.uid, 'parts', k + i), { v: sign.v, p }));
@@ -250,8 +250,8 @@ RiftCloud.duel = {
     const u = me(), pass = doc(db, 'passes', u.uid), gate = doc(db, 'gates', to), at = serverTimestamp();
     await runTransaction(db, async tx => {
       const [p, g] = [(await tx.get(pass)).data(), (await tx.get(gate)).data()], list = [...(p?.day === day ? p.list : []), to];
-      tx.set(D_(to, 'matches', `${u.uid}_${day}_${list.length}`), { ...match, at });
-      tx.set(pass, { day, list, to, v: match.v, at }); tx.set(gate, { day, n: (g?.day === day ? g.n : 0) + 1, at });
+      tx.set(D_(to, 'matches', match.auto ? `${u.uid}_${day}_${list.length}` : `${u.uid}_v${match.v}`), { ...match, at });
+      tx.set(pass, { day, list, to, v: match.v, auto: match.auto, at }); tx.set(gate, { day, n: (g?.day === day ? g.n : 0) + 1, sum: (g?.day === day ? g.sum || 0 : 0) + match.stake, at });
     });
   }
 };

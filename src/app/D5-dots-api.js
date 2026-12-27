@@ -37,8 +37,12 @@
       else (state.market.offers || []).forEach((o, i) => { if (o.stock > 0 && state.gold >= o.price && ready.some(d => (d.materials?.[o.id] || 0) > (state.vault[o.id] || 0))) inWindow(`[data-mkt-buy="${i}"][data-qty="1"]`, 'kitchen', 'market'); });
     }
     // Exploring
-    if (mainMode !== 'ar' && (state.cruiseActive || state.adv.route)) add('#expedition', TRIP);
-    if (state.staging.length) inWindow('[data-put]', 'bag', '', TRIP);
+    // A ruin half done waits. A cruise left open does not: it has no end of its own, so its dot would never go out.
+    if (mainMode !== 'ar' && state.adv.route) add('#expedition', TRIP);
+    // Loot that did not fit: only while it fits now, or the box can be sent home to make room. The bag key is inside the cruise.
+    const box = activeItems(), room = st => box.some(it => it.id === st.id && it.count < D.getStackCap(st.id)) || findFirstFit(box, boxDef(st.id).shape);
+    state.staging.forEach((st, i) => { if (room(st)) add(`[data-put="${i}"]`, '#btnBag', '#expedition', TRIP); });
+    if (state.staging.length && state.energy >= D.BOX_TELEPORT_COST && (state.boxGold || box.some(it => !isSupply(it)))) add('#btnTeleBag', '#btnBag', '#expedition', TRIP);
     const next = state.exploreLv < 3 && D.getExploreLevelDef(state.exploreLv + 1);
     if (next && state.exploreXp >= next.xpNeed && state.gold >= next.licenseCost) inWindow('#btnUpExplore', 'explore', '', TRIP);
     const mine = adventure.todo();
@@ -99,6 +103,9 @@
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide,
     icon: v => adventure.icon(v), itemIco,
+    // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.
+    ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); window.BistroAudio.foley?.(won ? 'win' : 'lose'); }, feel: impact, foley: name => window.BistroAudio.foley?.(name),
+    song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },
     // A weekly event fight. It is held where all boss fights are, and its page opens there again afterwards.
     frenzy(spec, done) {
       if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }

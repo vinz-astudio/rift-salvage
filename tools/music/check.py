@@ -26,7 +26,7 @@ for p,y in st:
     ps=[q[2]+p.transpose for q in p.notes]
     print(f'{p.name:12s} notes {len(p.notes):5d} range {min(ps)}-{max(ps)} rms {20*np.log10(np.sqrt((y**2).mean())+1e-9):6.1f} attack50 {np.median(lat) if lat else 0:5.0f}ms missing {len(bad)} {bad[:4]}')
 # is the lead on top? energy near lead harmonics vs everything else, 300-5000 Hz
-leads={"diner":["clarinet","mutetrumpet","violin","gtrsolo","vibes"],"heal":["piano","violin","cello"],"fresh":["whistle","flute"],"lofi":["tenor","jazzgtr"],"latin":["nylonlead","trumpet","flute"],"boss":["twang","lead","cello","brass"],"fight":["odgtr","lead"],"explore":["twang","harmonica","cello"],"farm":["flute","kalimba"]}[name]
+leads={"diner":["clarinet","mutetrumpet","violin","gtrsolo","vibes"],"heal":["piano","violin","cello"],"fresh":["whistle","flute"],"lofi":["tenor","jazzgtr"],"latin":["nylonlead","trumpet","flute"],"boss":["twang","lead","cello","brass"],"fight":["odgtr","lead"],"explore":["twang","harmonica","cello"],"farm":["flute","kalimba"],"duel":["shamisen","trumpet"],"prep":["clarinet"]}[name]
 def bp(x): return sosfilt(butter(3,[300,5000],'bp',fs=SR,output='sos'),x)
 L=bp(sum(y for p,y in st if p.name in leads)[n:2*n].mean(1)); O=bp(sum(y for p,y in st if p.name not in leads)[n:2*n].mean(1))
 bl=int(S.sec(16)*SR); k=n//bl

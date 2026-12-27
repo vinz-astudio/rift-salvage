@@ -72,9 +72,24 @@ for(let i=1;i<=5;i++){
  assert.equal(p.findIndex(x=>x>0),[0,0,0,0,1,2][i]);   // from v13.61 Lv.3 finds grey too, a little
  assert.equal(p.findLastIndex(x=>x>0),i===1?4:5);
 }
-for(let i=0;i<5;i++)assert.equal(g.encounter(1,.99),'item');
-assert.equal(g.encounter(1,.99),'chest');
-assert.equal(g.encounter(1,.25),'merchant');
+assert.equal(g.encounter(1,.99),'item');assert.equal(g.encounter(1,.46),'ambush');
+{ // Chests: a golden rift seen in the scan, settled once a trip, certain after five trips without one; traders in half as many scans as up to v13.96.
+ s.guide.done=true;vm.runInContext('globalThis.realRandom=Math.random;{let seed=7;Math.random=()=>(seed=seed*16807%2147483647)/2147483647}',b.c);
+ const kinds=()=>g.holes.map(h=>h.portalType),scan=()=>{s.arResonance=0;s.staging=[];s.boxes=[[]];s.ambush=null;g.restoreExploration();g.runScan(1);return kinds()};
+ s.chestMisses=0;s.chestAhead=false;for(let i=0;i<40;i++)assert(!scan().includes('chest'),'scanning again brings no chest');
+ s.chestAhead=null;s.chestMisses=5;for(let i=0;i<5;i++){const k=scan();assert.equal(k.filter(x=>x==='chest').length,1,'five trips without: one is there, and stays');assert.equal(k[0],'rift')}
+ const chest=g.holes.find(h=>h.portalType==='chest');g.enterRiftHole(chest.id);assert(g.target.isChest);
+ // Three turns in the bright middle open the rapid taps; one beside it, or one miss, and the chest just opens.
+ const lock=plan=>{g.restoreExploration();s.ambush=null;s.staging=[];s.boxes=[[]];g.startCapture({isChest:true,level:3,rewards:g.ambushProfile(3).rewards,tInfo:{...g.D.TIERS[1],...g.D.chestRing(3)}});const t=g.target;for(const k of plan){assert.equal(t.rush,undefined);g[k]()}return t};
+ assert(lock(['center','center','center']).rush,'three sharp');
+ for(const plan of [['center','quick','center'],['center','miss','center','center'],['quick','quick','quick']]){const t=lock(plan);assert(!t.rush,plan.join());assert(['loot','ambush'].includes(g.mode),'the chest opens: '+g.mode)}
+ g.restoreExploration();s.ambush=null;
+ assert.equal(s.chestMisses,0);assert.equal(s.chestAhead,null);
+ let traders=0,ruins=0,chests=0,n=3000,dry=0;
+ for(let i=0;i<n;i++){const k=scan();traders+=k.includes('merchant');ruins+=k.includes('ruin');const has=k.includes('chest');chests+=has;dry=has?0:dry+1;assert(dry<=5,'never more than five trips without a chest');g.enterRiftHole(g.holes[0].id)}
+ assert(Math.abs(traders/n-.21)<.03,'traders '+traders/n);assert(Math.abs(ruins/n-.47)<.03,'ruins '+ruins/n);assert(Math.abs(chests/n-.30)<.03,'chests '+chests/n);
+ vm.runInContext('Math.random=realRandom',b.c);s.ambush=null;g.restoreExploration();s.gold=10000;s.boxes=[[]];s.staging=[];
+}
 b.roll(.1);
 s.guide.done=true;   // the opening has its own first catch
 s.arResonance=5;

@@ -21,7 +21,7 @@ const duel = async (p, to, stake, c, t) => { await p.page.choose(to, ''); assert
 const mid = [0, 1800], rim = [0, 640, 0], a = player('ann', 1000), b = player('bob', 1000); await a.card(); await b.card();
 await arm(a, mid, rim); await arm(b, mid, [0, 0, 0]);
 await a.T.load(); assert(a.html().includes('data-dfoe="bob"') && !a.html().includes('data-dfoe="ann"'), 'the list shows the other diner');
-await duel(a, 'bob', 500, mid, rim); assert.equal(a.state.rep, 1500); await b.page.rest(); assert.equal(b.state.rep, 500); assert.equal(b.log.length, 1); await b.page.rest(); await a.page.rest(); assert.deepEqual([a.state.rep, b.state.rep], [1500, 500]);
-await b.card(); await arm(b, mid, rim); await duel(a, 'bob', 100, [350, 1450], [0, 0, 0]); assert.equal(a.state.rep, 1400); await b.page.rest(); assert.equal(b.state.rep, 600);
-await duel(b, 'ann', 200, [350, 1450], [0, 0, 0]); assert.equal(b.state.rep, 400); await a.page.rest(); assert.equal(a.state.rep, 1600);
-await a.page.choose('bob', ''); assert(a.html().includes('今天已经踢过这家店 2 次')); console.log('Two games passed', a.log, b.log); await env.cleanup(); process.exit(0);
+await duel(a, 'bob', 200, mid, rim); assert.equal(a.state.rep, 1200); await b.page.rest(); assert.equal(b.state.rep, 800); assert.equal(b.log.length, 1); await b.page.rest(); await a.page.rest(); assert.deepEqual([a.state.rep, b.state.rep], [1200, 800]);
+await b.card(); await arm(b, mid, rim); await duel(a, 'bob', 100, [350, 1450], [0, 0, 0]); assert.equal(a.state.rep, 1100); await b.page.rest(); assert.equal(b.state.rep, 900);
+await duel(b, 'ann', 200, [350, 1450], [0, 0, 0]); assert.equal(b.state.rep, 700); await a.page.rest(); assert.equal(a.state.rep, 1300);
+await a.page.choose('bob', ''); assert(a.html().includes('这套守门你已经踢过了')); const c = player('cid', 1000); await c.card(); await b.page.rest(); c.T.goAuto(); await c.T.hang(); await b.card(); const all = b.state.rep + c.state.rep; await duel(b, 'cid', 100, mid, rim); await c.page.rest(); assert.equal(c.log.length, 1); assert.equal(b.state.rep + c.state.rep, all, 'an automatic door: both games work out the same'); console.log('Two games passed', a.log, b.log); await env.cleanup(); process.exit(0);

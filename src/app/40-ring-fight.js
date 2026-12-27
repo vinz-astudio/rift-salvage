@@ -11,13 +11,7 @@
     if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
     $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
-    if (box) {
-      const word = endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', en = endLang() === 'en', cells = en ? [END_WORDS[word][1]] : END_WORDS[word][0];
-      box.className = `end-show ${good ? 'good' : 'bad'} n${en ? 1 : cells.length}`; box.hidden = false;
-      box.setAttribute('aria-label', endless ? _t('挑战结束') : won ? _t('胜利！') : b.timeUp ? _t('时间到') : _t('战败了'));
-      box.innerHTML = `<i class="end-veil"></i><div class="end-pop"><i class="end-back"></i><div class="end-letters">${cells.map(k => `<span><i class="${en ? 'end-en' : 'end-zh'}" style="background-position:${en ? `0 ${(9.02 + k * 27.32).toFixed(2)}%` : `${(k % 4 * 100 / 3).toFixed(2)}% ${(k >> 2) * 50}%`}"></i></span>`).join('')}</div>${(good ? ['ember_pepper', 'smog_onion', 'banana_leaf', 'rust_snail', 'p_flame_chili'] : [0, 2, 1, 3, 0]).map((x, i) => `<span class="end-bit b${i}">${good ? itemIco(D.ITEMS[x]) : `<i class="end-scrap" style="${shardAt(x, 0)}"></i>`}</span>`).join('')}</div>`;
-      if (!calm && box.animate) popEnd(box, good);
-    }
+    if (box) endLetters(box, endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', calm);
     const foe = $('arenaFoe');
     if (good && !calm) {
       if (!endless) foe?.animate?.([{ transform: 'none' }, { transform: 'translateX(-9px) rotate(-3deg)', offset: .08 }, { transform: 'translateX(9px) rotate(3deg)', offset: .16 }, { transform: 'translateX(-7px) rotate(-3deg)', offset: .24 }, { transform: 'translateY(-10px) rotate(4deg)', offset: .36, easing: 'ease-in' }, { opacity: 1, offset: .62 }, { opacity: 0, transform: 'translateY(62%) rotate(16deg) scale(.92)' }], { duration: 700, fill: 'forwards' });
@@ -28,6 +22,14 @@
     }
     cue(good ? 'upgrade' : 'miss'); impact(good ? [60, 40, 110] : [90], true);
     cancelAnimationFrame(capRaf); capRaf = requestAnimationFrame(target.step);
+  }
+  // The painted letters over the burst or the cracked pan. box: an .end-show. word: a key of END_WORDS.
+  function endLetters(box, word, calm = stillness()) {
+    const en = endLang() === 'en', cells = en ? [END_WORDS[word][1]] : END_WORDS[word][0], good = word === 'win' || word === 'over';
+    box.className = `end-show ${good ? 'good' : 'bad'} n${en ? 1 : cells.length}`; box.hidden = false;
+    box.setAttribute('aria-label', { over: _t('挑战结束'), win: _t('胜利！'), time: _t('时间到'), lose: _t('战败了') }[word]);
+    box.innerHTML = `<i class="end-veil"></i><div class="end-pop"><i class="end-back"></i><div class="end-letters">${cells.map(k => `<span><i class="${en ? 'end-en' : 'end-zh'}" style="background-position:${en ? `0 ${(9.02 + k * 27.32).toFixed(2)}%` : `${(k % 4 * 100 / 3).toFixed(2)}% ${(k >> 2) * 50}%`}"></i></span>`).join('')}</div>${(good ? ['ember_pepper', 'smog_onion', 'banana_leaf', 'rust_snail', 'p_flame_chili'] : [0, 2, 1, 3, 0]).map((x, i) => `<span class="end-bit b${i}">${good ? itemIco(D.ITEMS[x]) : `<i class="end-scrap" style="${shardAt(x, 0)}"></i>`}</span>`).join('')}</div>`;
+    if (!calm && box.animate) popEnd(box, good);
   }
   // Won: the burst goes off and the letters fly out of the middle one by one, too big, too small, right. Lost: they are stamped into the pan.
   // Then they keep hopping in turn, and the whole thing jumps at the player as it goes.
@@ -223,10 +225,10 @@
   // The middle of the ring has room for one name: "Iron plate, 2 more". Every skill that fired also lights up in the row above.
   const firedText = names => names.length > 1 ? _t`${names[0]}，另 ${names.length - 1} 招` : names[0] || '';
   // Progress of a catch or a job: one piece of the inner circle per hit still needed, and the count under the picture.
-  function progressHtml(done, all) {
+  function progressHtml(done, all, sharp = []) {
     const at = deg => { const a = (deg - 90) * Math.PI / 180; return (180 + 111 * Math.cos(a)).toFixed(1) + ' ' + (180 + 111 * Math.sin(a)).toFixed(1); };
     const step = 360 / all, gap = all > 1 ? 4 : .1;
-    return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
+    return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? sharp[i] ? 'got sharp' : 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
   }
   // Both bars at the sides of a battle ring: one piece for each shield and each heart, all of one height. Without a shield there is no silver part.
   function paintVitals(b) {
@@ -277,10 +279,35 @@
         + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
         + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
         + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join(''));
-    } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits);
+    } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits, activeTarget.turns);
+    if (activeTarget.isChest) paintChest();
     const guard = b?.guard || 0;
     changeHtml($('capLives'), [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : ''));
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
+  }
+  // The lid lifts with the last turn of the lock and stays up through the rapid taps.
+  function paintChest() {
+    const box = $('ringChest'), t = activeTarget.tInfo, look = activeTarget.rush || capHits >= t.hits ? 'ajar' : 'shut';
+    box?.style?.setProperty?.('--glow', (.35 + .65 * (t.hits ? capHits / t.hits : 1)).toFixed(2));
+    if (!box || box.dataset.look === look) return;
+    box.dataset.look = look;
+    const pic = box.querySelector?.('.chest'); if (pic) pic.outerHTML = D.chestPic(look);
+  }
+  const allSharp = target => !target.slipped && target.turns.length >= target.tInfo.hits && target.turns.every(Boolean);
+  function turnLock(sharp) {
+    const t = activeTarget;
+    t.turns.push(sharp); shakeChest(sharp);
+    if (!sharp || t.slipped || !t.turns.every(Boolean)) return;
+    const badge = document.createElement('div');
+    badge.className = 'crit-flash';
+    badge.textContent = allSharp(t) ? _t('三次精准！连点！') : _t`精准 ${t.turns.length}/${t.tInfo.hits}`;
+    $('capName')?.appendChild(badge);
+    setTimeout(() => badge.remove(), 750);
+  }
+  function shakeChest(strong) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const a = strong ? 7 : 4;
+    $('ringChest')?.animate?.([{ transform: 'none' }, { transform: `rotate(-${a}deg) scale(1.06)`, offset: .25 }, { transform: `rotate(${a}deg)`, offset: .6 }, { transform: 'none' }], strong ? 240 : 150);
   }
   // Every ring starts with a countdown, every burst of rapid taps with a short opening. Presses count for nothing until then.
   function showIntro(big, small) {
@@ -320,6 +347,7 @@
     }
     if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
+    if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
     for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('准备连点');
@@ -332,6 +360,7 @@
     const r = target.rush;
     if (r.intro > 0 || r.left <= 0) return;
     r.taps++;
+    if (target.isChest) shakeChest(r.taps % 4 === 0);
     let hitRes = { dealt: 0, crit: r.taps % 4 === 0 };
     if (target.arena && target.battle && !r.finish) {
       const b = target.battle;
@@ -391,7 +420,8 @@
   // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew at no cost,
   // quit() leaves without a result (without it, leaving is losing), note: what leaving costs.
   // During `prep` the other screens are open, and the fight waits behind them with the gear it began with.
-  const songOf = () => mainMode === 'rest' || mainMode === 'codex' ? 'diner' : mainMode === 'farm' ? 'farm' : mode === 'capture' && activeTarget?.battle ? activeTarget.boss ? 'boss' : 'fight' : 'explore';
+  let duelSong = '';      // 'prep' while the moves of a knife duel are set, 'duel' in its show
+  const songOf = () => duelSong ? duelSong : mainMode === 'rest' || mainMode === 'codex' ? 'diner' : mainMode === 'farm' ? 'farm' : mode === 'capture' && activeTarget?.battle ? activeTarget.boss ? 'boss' : 'fight' : 'explore';
   function lockDock() {
     window.BistroAudio.scene?.(songOf());
     const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
@@ -510,13 +540,14 @@
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
-    if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
+    if (target.isChest) target.turns = [];                                 // each turn of the lock: was it in the bright middle
+    else if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
     capTravel = 0; capLaps = 0; capMissed = false;
     if (target.boss?.play) { if (!target.boss.endless) target.battle.plates = target.boss.plates; placeArc(); }
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${D.rarity(t.id)}素材 · ${target.def.shape.length} 格`;
-    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : itemArtHtml(target.isChest ? { pic: D.PACK.goods.chest } : target.def);
+    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.isChest ? '<span id="ringChest" class="ring-chest"><i class="chest-rays" aria-hidden="true"></i>' + D.chestPic('shut') + '</span>' : itemArtHtml(target.def);
     const lines = '<div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>';
     const face = `
           <svg viewBox="0 0 360 360" aria-hidden="true">
@@ -593,7 +624,7 @@
       </div>
     ` : `
       <div class="capture-wrap calm" style="--rc:${t.color}">
-        <div class="cap-stats" id="capName"><span>${what}</span></div>
+        <div class="cap-stats" id="capName"><span>${what}</span>${target.isChest ? `<small>${_t('3 次都按在亮心里，才能连点多拿')}</small>` : ''}</div>
         <div class="ring-stage" id="captureRing">${face}
           <div class="ring-center">${thing}</div><div class="cap-progress" id="capHitsTxt"></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
         </div>
@@ -657,7 +688,7 @@
           capHoldUntil = 0; lastLaps = 0;
           const b = activeTarget.battle;
           const cleared = b ? b.hp <= 0 : capHits >= t.hits;
-          if ((cleared && !target.boss) ||
+          if ((cleared && !target.boss && !(target.turns && !allSharp(target))) ||
               (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
             beginRush(target, cleared);
@@ -718,10 +749,12 @@
     if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
+    const sharp = hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * coreShare() / 2;
     if (hit) {
-      const crit = !activeTarget.job && Math.random() < 0.15;
+      const crit = !activeTarget.job && !activeTarget.isChest && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
       capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
+      if (activeTarget.isChest) turnLock(sharp);
       capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
@@ -733,12 +766,13 @@
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([55, 22, 85], true);
       } else {
-        tapReact(angle, Math.abs(diff - captureSpan() / 2) <= captureSpan() * .2 ? 'sharp' : 'plain');
+        tapReact(angle, sharp ? 'sharp' : 'plain');
         cue('hit'); impact(42);
       }
     } else {
       tapReact(angle, 'miss');
       capMissed = true;
+      if (activeTarget.isChest) activeTarget.slipped = true;
       capCombo = 0;
       capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([60, 30, 60], true);

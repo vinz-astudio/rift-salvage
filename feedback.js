@@ -6,7 +6,7 @@ window.BistroAudio = (() => {
   // The tunes the player can choose for the diner.
   const TUNES = { swing: [_t('摇摆爵士'), _t('小酒馆的热闹夜晚')], heal: [_t('末日治愈'), _t('雨后的钢琴与提琴')], fresh: [_t('轻快清新'), _t('口哨与尤克里里')], lofi: [_t('慵懒低保真'), _t('旧收音机里的萨克斯')], latin: [_t('沙漠拉丁'), _t('木吉他与小号')] };
   // Length of each loop in seconds. A file also holds half a second of the loop on either side, so the delay a decoder adds is never heard.
-  const LOOP = { swing: 157.44, heal: 129.92, fresh: 128, lofi: 135.68, latin: 114.56, explore: 114.56, fight: 93.44, boss: 139.52, farm: 129.28 }, PAD = .5;
+  const LOOP = { swing: 157.44, heal: 129.92, fresh: 128, lofi: 135.68, latin: 114.56, explore: 114.56, fight: 93.44, boss: 139.52, farm: 129.28, prep: 49.92, duel: 68.48 }, PAD = .5;
   try {
     const saved = JSON.parse(localStorage.getItem(key) || '{}');
     for (const k of Object.keys(prefs)) if (typeof saved[k] === 'boolean') prefs[k] = saved[k];
@@ -29,7 +29,7 @@ window.BistroAudio = (() => {
     turn++; playing = '';
     if (!voice) return;
     const { id, source, gain, from, since } = voice, now = ctx.currentTime;
-    if (id !== 'fight' && id !== 'boss') left[id] = (from + now - since) % LOOP[id];
+    if (id !== 'fight' && id !== 'boss' && id !== 'duel') left[id] = (from + now - since) % LOOP[id];
     gain.gain.setTargetAtTime(0, now, seconds / 4);
     source.stop(now + seconds);
     voice = null;
@@ -37,7 +37,7 @@ window.BistroAudio = (() => {
   async function playTune() {
     const id = wanted();
     if (id === playing || Date.now() < retryAt) return;
-    stopTune(place === 'boss' || place === 'fight' ? .5 : 1.4);
+    stopTune(['boss', 'fight', 'duel'].includes(place) ? .5 : 1.4);
     playing = id;
     const mine = turn;
     try {
@@ -63,6 +63,7 @@ window.BistroAudio = (() => {
     if (name === place) return;
     place = name; retryAt = 0;
     sync();
+    if (name === 'prep' && prefs.music) fetch('./music/duel.mp3').catch(() => {});      // the show comes next: its tune should be there at once
   }
   // In the settings a tune plays as soon as it is chosen, wherever the player is, until the settings close.
   function tryTune(id) {
@@ -176,6 +177,57 @@ window.BistroAudio = (() => {
       osc.start(t);
       osc.stop(end);
     });
+  }
+  // The sounds of a knife duel: air, steel, skins and tofu. Three kinds of sound put together; times in seconds, pitches in Hz.
+  let hiss = null;
+  const FOLEY = {
+    // air(at, length, from, to, loudness, narrowness), steel(at, length, base, loudness), body(at, length, from, to, loudness, shape)
+    gate(k) { k.air(0, .34, 300, 2600, .5); k.air(.09, .34, 300, 2600, .5); k.skin(.36, 1); k.skin(.47, .8); },
+    count(k) { k.skin(0, .8); k.body(0, .05, 1900, 1500, .35, 'square'); },
+    round(k) { k.gong(0, 1.9, .5); k.skin(0, 1); k.skin(.17, .6); k.skin(.3, .9); },
+    sight(k) { k.air(0, .3, 300, 900, .45); k.body(.28, .07, 1500, 1500, .4, 'triangle'); k.body(.37, .1, 2000, 2000, .4, 'triangle'); },
+    draw(k) { k.air(0, .3, 1800, 7000, .5, 2.5); k.steel(.2, .75, 2350, .34); },
+    throw(k) { k.air(0, .5, 350, 2400, .9, 1.2); k.body(0, .2, 260, 620, .5); },
+    cut(k) { k.air(0, .12, 8000, 1400, .9, .8); k.steel(0, .3, 3100, .2); k.body(.02, .1, 420, 90, .75); k.air(.07, .16, 900, 260, .7, 2); },
+    whiff(k) { k.air(0, .2, 5200, 700, .7, 1.2); k.steel(0, .22, 3100, .1); },
+    perfect(k) { [1319, 1568, 2093, 2637].forEach((f, i) => k.body(.12 + i * .065, .34, f, f, .5)); },
+    splat(k) { k.body(0, .22, 190, 45, 1); k.air(0, .2, 1700, 320, .95, .7); k.air(.1, .3, 700, 180, .7, 3); k.body(.34, .09, 260, 520, .28); k.body(.55, .08, 300, 640, .22); k.body(.8, .08, 280, 560, .16); },
+    dodge(k) { k.body(0, .16, 700, 1500, .3); k.air(.05, .16, 1500, 350, .7, .8); k.body(.05, .14, 240, 70, .7); k.body(.26, .1, 330, 700, .2); },
+    wipe(k) { k.air(0, .5, 250, 1800, .55, .9); k.steel(.36, .8, 640, .3); k.air(.5, .42, 1800, 250, .45, .9); },
+    slash(k) { k.air(0, .2, 1500, 7000, .5, 1.3); k.steel(.05, .34, 2700, .16); },
+    refuse(k) { k.body(0, .1, 330, 230, .7, 'triangle'); k.body(.12, .14, 260, 160, .7, 'triangle'); },
+    lift(k) { k.body(0, .09, 320, 640, .6); }, drop(k) { k.body(0, .1, 420, 150, .5); k.air(0, .07, 900, 300, .3); },
+    lock(k) { k.body(0, .05, 980, 760, .5, 'triangle'); k.skin(.03, .5); },
+    card(k) { k.air(0, .2, 500, 1600, .3); [0, 1, 2].forEach(i => k.body(.3 + i * .11, .09, 900 + i * 240, 900 + i * 240, .5, 'triangle')); },
+    win(k) { k.skin(0, 1); k.gong(0, 1.6, .3); [[0, 523], [.13, 523], [.26, 523], [.39, 698], [.62, 659], [.75, 698], [.88, 880]].forEach(([t, f], i, l) => { const d = i > 5 ? .8 : i === 3 ? .24 : .13; k.horn(t, d, f, .34); k.horn(t, d, f * .75, .2); }); k.skin(.88, 1); k.gong(.88, 1.5, .3); },
+    lose(k) { k.skin(0, .9); [[0, 392], [.3, 370], [.6, 349]].forEach(([t, f]) => k.horn(t, .27, f, .32)); k.horn(.9, .95, 330, .34, 294); k.skin(.9, .7); }
+  };
+  const kit = {
+    amp(at, end, loud, rise = .004) {
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + rise); g.gain.exponentialRampToValueAtTime(.0001, end); g.connect(fx); return g;
+    },
+    body(at, len, from, to, loud, shape = 'sine') {
+      const t = ctx.currentTime + at, osc = ctx.createOscillator(); osc.type = shape;
+      osc.frequency.setValueAtTime(from, t); osc.frequency.exponentialRampToValueAtTime(to, t + len); osc.connect(kit.amp(t, t + len, loud)); osc.start(t); osc.stop(t + len);
+    },
+    air(at, len, from, to, loud, narrow = 1) {
+      if (!hiss) { hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const t = ctx.currentTime + at, src = ctx.createBufferSource(), band = ctx.createBiquadFilter(); src.buffer = hiss; src.loop = true;
+      band.type = 'bandpass'; band.Q.value = narrow; band.frequency.setValueAtTime(from, t); band.frequency.exponentialRampToValueAtTime(to, t + len);
+      src.connect(band); band.connect(kit.amp(t, t + len, loud * 2.6, to > from ? len * .55 : .006)); src.start(t, Math.random() * .5); src.stop(t + len);
+    },
+    steel(at, len, base, loud) { [1, 1.51, 2.17, 2.83].forEach((m, i) => kit.body(at, len / (1 + i * .35), base * m, base * m * .995, loud / (1 + i * .6))); },
+    skin(at, loud) { kit.body(at, .32, 230, 55, loud * .8); kit.body(at, .07, 520, 210, loud * .4, 'triangle'); kit.air(at, .06, 1800, 500, loud * .5); },
+    gong(at, len, loud) { [98, 147, 211, 292, 431, 587].forEach((f, i) => kit.body(at, len / (1 + i * .25), f, f * .985, loud / (1 + i * .45))); },
+    horn(at, len, f, loud, to = f) {
+      const t = ctx.currentTime + at, low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.setValueAtTime(700, t); low.frequency.linearRampToValueAtTime(2600, t + .05); low.frequency.linearRampToValueAtTime(1200, t + len);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + .02); g.gain.setValueAtTime(loud * .8, t + len * .7); g.gain.linearRampToValueAtTime(0, t + len); low.connect(g); g.connect(fx);
+      for (const c of [.996, 1.004]) { const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.setValueAtTime(f * c, t); if (to !== f) osc.frequency.linearRampToValueAtTime(to * c, t + len); osc.connect(low); osc.start(t); osc.stop(t + len); }
+    }
+  };
+  function foley(name) {
+    if (!ctx || !prefs.effects || document.hidden || ctx.state === 'closed') return;
+    FOLEY[name](kit);
   }
   const HEAVY_SHAKE = [{ transform: 'none' }, { transform: 'translate(-7px,3px)' }, { transform: 'translate(7px,-3px)' }, { transform: 'translate(-5px,-2px)' }, { transform: 'translate(5px,2px)' }, { transform: 'none' }];
   const SHAKE = [{ transform: 'none' }, { transform: 'translate(-5px,2px)' }, { transform: 'translate(5px,-2px)' }, { transform: 'translate(-4px,-1px)' }, { transform: 'none' }];
@@ -429,5 +481,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, fx: () => prefs.fx, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, scene, endTry: () => tryTune(''), enter() { entered = true; unlock(); } };
+  return { cue, foley, fx: () => prefs.fx, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, scene, endTry: () => tryTune(''), enter() { entered = true; unlock(); } };
 })();
