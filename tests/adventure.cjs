@@ -710,7 +710,7 @@ console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, 
 }
 console.log('Boss records passed: the time goes with the best rating');
 // 速战 (quick win): opens per boss and difficulty by the best rating (A, hell S); the row key asks how many; each costs 2 energy and pays the materials, gold and gear pieces of two fights and the experience of one at the best rating ever,
-// the gear of the usual tier, and writes nothing down: no time, no rating, no honors, no daily quest, no find.
+// the gear rolled as by hand, and writes nothing down: no time, no rating, no honors, no daily quest, no find.
 {
   const writes = [], SAVE = 'rift_bistro_v7', db = new Proxy({}, { set(t, k, v) { writes.push([k, v]); t[k] = v; return true; } });   // every write to localStorage, in order
   const y = boot(db), a = y.adv, s = y.g.state, A = y.A, B = A.BOSSES, D = y.g.D, lv = 3;
@@ -780,7 +780,9 @@ console.log('Boss records passed: the time goes with the best rating');
     assert.equal(s.energy, energy - 2 * runs, 'two energy each'); assert(y.T.card.settle && y.T.card.title === '速战完成' && !y.g.adventure.busy());
     assert.equal(finds(vault0, boss), pay.count, 'the count'); assert(finds(vault0, boss, it => it.cat === boss.cat) >= pay.own - strayed, 'own kind'); assert.equal(s.gold - had.gold, pay.gold); assert.equal((a.bxp || 0) - had.bxp, pay.battle); assert.equal(s.exploreXp - had.xp, pay.explore);
     assert.equal(a.equipBag.length, pay.gear, 'gear: the pieces of two fights at that rating, times the number (the bag was empty and stays under 60)');
-    for (const eq of a.equipBag) assert(eq.tier === boss.gear[0] && eq.tier !== boss.gear[1] && a.newGear.includes(eq.uid), 'the usual tier, never the best, marked new');
+    for (const eq of a.equipBag) assert(boss.gear.includes(eq.tier) && a.newGear.includes(eq.uid), 'a tier of that difficulty, marked new');
+    const best = a.equipBag.filter(eq => eq.tier === boss.gear[1]).length;
+    if (r === 'SSS' || dice === 0) assert.equal(best, pay.gear, 'all of the best tier, as by hand'); else if (dice !== null) assert.equal(best, dice < (A.GEAR_BEST[r] || 0) ? pay.gear : 0, 'the odds of a fight by hand');
     assert.equal(still(), same, 'no record, honor, quest or find'); assert.equal(y.get('advCard').cls.has('settle'), true);
     return { boss, card: y.T.card, pay };
   };
@@ -790,9 +792,9 @@ console.log('Boss records passed: the time goes with the best rating');
     assert.equal(card.text.includes('金币 +' + pay.gold), true); assert.equal(card.text.includes('gear-drop-box'), g === 3, 'gear only from S up');
     y.get('advKey1').onclick();
   }
-  // Gear: six of the usual tier at SSS (two fights of three), whatever the dice say (a fight by hand would take the best tier at 0). SS four, S two.
+  // Gear: six of the best tier at SSS (two fights of three), whatever the dice say, as by hand. SS four, S two.
   for (const roll of [0, .5, .999]) for (const [i, g] of [[0, 0], [2, 2], [3, 3]]) { const { card } = sweepAt(i, g, 'SSS', 12, roll); assert.equal(card.text.split('class="gear-drop-pic"').length - 1, 6, 'six pieces (four and up come as one list)'); y.get('advKey1').onclick(); }
-  for (const [r, n] of [['SS', 4], ['S', 2]]) for (const roll of [0, .999]) { const { card } = sweepAt(0, 0, r, 12, roll); assert.equal(card.text.split('class="gear-drop-pic"').length - 1, n, r); y.get('advKey1').onclick(); }
+  for (const [r, n] of [['SS', 4], ['S', 2]]) for (const roll of [0, .24, .26, .49, .51, .999]) { const { card } = sweepAt(0, 0, r, 12, roll); assert.equal(card.text.split('class="gear-drop-pic"').length - 1, n, r); y.get('advKey1').onclick(); }
   // The picker: starts at 1, the stepper stops at both ends, 最多 takes the energy's worth, cancel costs nothing and shows no result.
   { s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'S' }; pick(0, 0); s.energy = 5; a.equipBag = []; wait(); const was = still(), gold = s.gold, vault = total(); press();
     const card = y.T.card, n = () => y.get('sweepN').textContent;
@@ -807,22 +809,22 @@ console.log('Boss records passed: the time goes with the best rating');
       assert(vs && vs.includes('>亲手打<') && vs.includes('>速战<'), 'two columns: by hand, quick');
       assert.equal(J(cells('一次花的能源')), J([coin(A.BOSS_ENERGY), coin(A.SWEEP.energy)]), 'energy: 1 against 2, from the constants');
       assert.equal(J(cells('评级')), J(['这一场的', '历来最高']), 'the rating is the best ever');
-      assert.equal(J(cells('素材、金币、装备件数')), J(['100%', '100%']), 'materials, gold and gear pieces per energy are the same');
+      assert.equal(J(cells('素材、金币、装备')), J(['100%', '100%']), 'materials, gold and gear per energy are the same');
       assert.equal(half, '50%'); assert.equal(J(cells('经验')), J(['100%', half]), 'experience: half per energy');
-      assert.equal(J(cells('最高品质装备、奇珍')), J(['有机会', '没有']), 'no top tier, no rares'); assert.equal(J(cells('成绩、排行、勋章、每日任务')), J(['计入', '不计']));
+      assert.equal(J(cells('奇珍')), J(['有机会', '没有']), 'no rares'); assert.equal(J(cells('成绩、排行、勋章、每日任务')), J(['计入', '不计']));
       assert(!/\d/.test(vs.replace(/<tr><th scope="row">一次花的能源.*?<\/tr>/, '').replace(/<[^>]*>/g, '').replace(/\d+%/g, '')), 'no number typed in the words');
       y.get('sweepMore').onclick(); assert.equal(table(card.text), vs, 'the table does not change with the count'); y.get('sweepLess').onclick(); assert.equal(table(card.text), vs);
-      // The claims are true: a quick win never takes the best gear tier (sweepAt above), pays the same gold and half the experience per energy (sweepPay), and writes nothing (still()).
+      // The claims are true: a quick win rolls its gear as by hand (sweepAt above), pays the same gold and half the experience per energy (sweepPay), and writes nothing (still()).
       const b0 = at(0, 0), one = A.sweepPay(lv, b0, 'S'), hand = A.bossPay(lv, b0, A.RATING_MULT.S);
       assert.equal(one.gold / A.SWEEP.energy, hand.gold / A.BOSS_ENERGY); assert.equal(one.battle / A.SWEEP.energy, hand.battle / A.BOSS_ENERGY / 2); assert.equal(one.gear / A.SWEEP.energy, A.RATING_GEAR.S / A.BOSS_ENERGY); assert.equal(one.count / A.SWEEP.energy, hand.count / A.BOSS_ENERGY);
       const css = fs.readFileSync('styles.css', 'utf8'); assert(/\.sweep-vs \{[^}]*table-layout:fixed/.test(css) && /\.sweep-sum \{[^}]*height:2\.9em/.test(css), 'fixed table, fixed sum line: no jump');
-      const helpText = fs.readFileSync('help.js', 'utf8'); assert(helpText.includes('不出奇珍') && helpText.includes('每日任务') && helpText.includes('经验只给一场') && helpText.includes('最高纪录'), 'the boss help tells the same losses and the rating rule'); }
+      const helpText = fs.readFileSync('help.js', 'utf8'); assert(helpText.includes('机率与亲手打相同') && helpText.includes('不出奇珍') && helpText.includes('每日任务') && helpText.includes('经验只给一场') && helpText.includes('最高纪录'), 'the boss help tells the same losses and the rating rule'); }
     y.get('sweepLess').onclick(); assert.equal(n(), '1 次'); assert(y.get('sweepLess').disabled && !y.get('sweepMore').disabled); y.get('sweepLess').onclick(); assert.equal(n(), '1 次');
     y.get('sweepMax').onclick(); assert.equal(n(), '2 次'); assert.equal(y.get('sweepMore').onclick, kept);
     assert.equal(s.energy, 5); y.get('advKey1').onclick(); assert(!y.T.card && s.energy === 5 && s.gold === gold && total() === vault && still() === was && (a.equipBag || []).length === 0, 'cancel costs nothing');
     // 50 at most in one go, however much energy there is: stepped by 最多.
     s.energy = 400; wait(); press(); y.get('sweepMax').onclick(); assert.equal(y.get('sweepN').textContent, '50 次'); assert(y.T.card.keys[0][0].includes('>100</em>')); y.get('advKey1').onclick(); assert.equal(s.energy, 400); }
-  // Several at once: energy, count, own, gold, both experiences, all pieces of gear[0] (also at dice 0, where a fight by hand would take the best), the same as single ones together.
+  // Several at once: energy, count, own, gold, both experiences, all pieces of gear, the same as single ones together.
   for (const roll of [null, 0]) for (const [i, g, r, n] of [[0, 0, 'SSS', 4], [1, 1, 'SS', 5], [3, 3, 'S', 7], [2, 2, 'A', 9]]) {
     const { boss, card, pay } = sweepAt(i, g, r, 40, roll, n);
     assert(card.text.includes(`速战 ${n} 次`) && card.text.includes(`rating-badge grade-${r}`) && card.text.includes('金币 +' + pay.gold) && card.text.includes('战斗经验 +' + pay.battle) && card.text.includes('战利品已存入仓库'));
@@ -855,10 +857,10 @@ console.log('Boss records passed: the time goes with the best rating');
   { s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'SSS' }; pick(0, 0); s.energy = 1; const was = still(), vault = total(), gold = s.gold, bag = (a.equipBag || []).length; wait(); press();
     assert(!y.T.card && toastOf().includes('需 2') && s.energy === 1 && total() === vault && s.gold === gold && (a.equipBag || []).length === bag && still() === was, 'refused: ' + toastOf());
     s.energy = 3; wait(); press(); y.get('sweepMore').onclick(); assert.equal(y.get('sweepN').textContent, '1 次', 'three energy pay one'); y.get('advKey0').onclick(); assert.equal(s.energy, 1); assert(y.T.card); assert.equal(y.T.card.keys.length, 1); y.get('advKey0').onclick(); assert(!y.T.card); }
-  // A full bag: over 60 is trimmed after the store, the lowest first, nothing of the best tier; with more than 3 taken apart the text gives the number.
+  // A full bag: over 60 is trimmed after the store, the lowest first, the best tier stays; with more than 3 taken apart the text gives the number.
   { const filler = () => Array.from({ length: 58 }, () => D.rollRandomEquip(1, 1, 1)), boss = at(0, 0); s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'SSS' }; pick(0, 0); s.energy = 20; a.equipBag = filler(); a.locked = []; a.newGear = []; wait(); press(); for (let k = 1; k < 4; k++) y.get('sweepMore').onclick(); wait();
     const first = a.equipBag.slice(); y.get('advKey0').onclick(); const card = y.T.card;
-    assert.equal(a.equipBag.length, 60, 'trimmed to 60'); assert(!a.equipBag.some(eq => eq.tier === boss.gear[1]), 'none of the best tier'); assert(card.text.includes('装备满 60 件，已拆解品质最低的 22 件，得到'), 'the number, not the names: ' + card.text.replace(/<[^>]*>/g, ' '));
+    assert.equal(a.equipBag.length, 60, 'trimmed to 60'); assert.equal(a.equipBag.filter(eq => eq.tier === boss.gear[1]).length, 24, 'all of the best tier are kept'); assert(card.text.includes('装备满 60 件，已拆解品质最低的 22 件，得到'), 'the number, not the names: ' + card.text.replace(/<[^>]*>/g, ' '));
     assert(first.length === 58 && card.text.includes('装备 ×24'));
     // 1 to 3 taken apart: the names, as before.
     s.energy = 20; a.equipBag = filler(); a.equipBag.push(D.rollRandomEquip(1, 1, 1)); wait(); y.get('advKey1').onclick(); s.bestGrades = { [key(0, 0)]: 'SS' }; pick(0, 0); wait(); press(); wait(); y.get('advKey0').onclick();
