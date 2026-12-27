@@ -79,13 +79,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // tag: the short word on the battle chip.
   // every: presses from one firing to the next for an ordinary player, simulated over all bosses at normal. power makes up for it, so that
   // power / every comes out near .3 for the usual ones. miss1, low3 and start1 answer a moment and have no steady rate.
+  // miss1 is ready from the start. Once it has gone off it needs `need` hits in a row to be ready again: free misses that a miss hands out
+  // would otherwise never run dry, and tapping without looking would beat every boss.
   const TRIGGERS = {
     combo3: { name: _t('连续按中 3 次'), tag: _t('连中'), need: 3, power: 1, every: 3 }, combo5: { name: _t('连续按中 5 次'), tag: _t('连中'), need: 5, power: 1.8, every: 6 },
     sharp2: { name: _t('连续精准 2 次'), tag: _t('精准'), need: 2, power: 1.2, every: 5, sharp: true }, sharp3: { name: _t('连续精准 3 次'), tag: _t('精准'), need: 3, power: 2, every: 10, sharp: true },
     alt3: { name: _t('交替左右 3 次'), tag: _t('交替'), need: 3, power: 2, every: 9, alt: true }, crit2: { name: _t('累计暴击 2 次'), tag: _t('暴击'), need: 2, power: 1.6, every: 7, crit: true },
     charge100: { name: _t('环内蓄力满槽'), tag: _t('蓄力'), need: 100, power: 6, every: 50, charge: true },
     side4: { name: _t('连续按对方位 4 次'), tag: _t('方位'), need: 4, power: 2, every: 8, side: true }, react1: { name: _t('引发一次属性反应'), tag: _t('连锁'), need: 1, power: 1.2, every: 5, react: true },
-    miss1: { name: _t('每次失误时（不造成伤害）'), tag: _t('失误'), need: 1, power: 2, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 3, low: true },
+    miss1: { name: _t('失误时，连中 3 次后可再触发（不造成伤害）'), tag: _t('失误'), need: 3, power: 2, miss: true }, low3: { name: _t('只剩 1 颗心时按中 3 次'), tag: _t('绝境'), need: 3, power: 3, low: true },
     start1: { name: _t('开场第一次按中（每场一次）'), tag: _t('开场'), need: 1, power: 5, start: true }
   };
   // ---- Tastes. Many skills leave one on the foe. A different one on top uses both up in a reaction, so the pair and the order matter.
@@ -248,7 +250,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       dealt: 0, vuln: 0, sureCrit: 0, parry: 0, still: false, fever: 0, lock: 0, altLastRight: null,
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
-      skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
+      skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: TRIGGERS[k.on].miss ? TRIGGERS[k.on].need : 0 })),
       plate: 0, surge: 0, parryFill: 0, plated: () => b.plate * Math.min(PLATE.most, b.guard),           // what the shields add to all damage, see PLATE
       might: () => (ATTACK.base + b.bonus) / ATTACK.base,
       hurt(n) { if (b.still) return; n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
@@ -340,7 +342,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             }
             continue;
           }
-          const ok = on.miss ? !hit && b.lives > 0 : on.low ? hit && b.lives === 1 : on.side ? hit && side : on.crit ? (hit && b.lastCrit) : on.alt ? (hit && (wasAlt || k.count === 0)) : (hit && (sharp || !on.sharp));
+          if (on.miss) {                                                     // the count is how ready it is
+            if (hit) k.count = Math.min(on.need, k.count + 1);
+            else { const ready = k.count >= on.need && b.lives > 0; k.count = 0; if (ready) fire(k, on); }
+            continue;
+          }
+          const ok = on.low ? hit && b.lives === 1 : on.side ? hit && side : on.crit ? (hit && b.lastCrit) : on.alt ? (hit && (wasAlt || k.count === 0)) : (hit && (sharp || !on.sharp));
           k.count = ok ? k.count + 1 : (on.crit && hit ? k.count : 0);
           if (k.count >= on.need && b.hp > 0) { k.count = 0; fire(k, on); }
         }

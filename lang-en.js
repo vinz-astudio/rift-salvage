@@ -2549,7 +2549,7 @@ window.RIFT_EN = {
   "连续按对方位 4 次": "4 hits in a row on the lit side",
   "方位": "Side",
   "引发一次属性反应": "Set off a reaction",
-  "每次失误时（不造成伤害）": "On every miss (no damage)",
+  "失误时，连中 3 次后可再触发（不造成伤害）": "On a miss; ready again after 3 hits in a row (no damage)",
   "只剩 1 颗心时按中 3 次": "3 hits with 1 heart left",
   "绝境": "1 heart",
   "连锁": "React",
