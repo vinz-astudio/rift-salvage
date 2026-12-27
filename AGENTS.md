@@ -7,6 +7,7 @@
   - `tools/smoke.mjs`: plays the game in Chrome (every page, one fight) and loads old saves from `tests/saves`. Any script error, missing file or missing key fails, and so does a save that lost something.
   - `tools/screens/guide-play.mjs`: plays the whole main quest by touch. It fails when the thing the guide points at is cut off, when a press would hit something else, or when the quest stops. After changing the guide, a page it leads to, or a sticky bar, also run it at `320x568` and in `en`, and look at the pictures.
 - **Changing what is saved** (`05-defaults-migration.js`, `loadState`): add a save written by the version before the change to `tests/saves/v<version>.json`. Never delete one.
+- **Changing `firestore.rules`**: run `tests/rules/duel.mjs` and `tests/rules/duel-game.mjs` on the Firestore emulator (how: first lines of `duel.mjs`). New rules go live before the game version that needs them.
 - **A fixed bug gets a check** that fails without the fix. If a release is bad: `git revert <commit>`, raise the version number, release again.
 
 | Part of `src/app` | What is in it |

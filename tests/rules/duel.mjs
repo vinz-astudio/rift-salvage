@@ -1,0 +1,81 @@
+// The database rules on the Firestore emulator, never on the live data. Not part of tools/check.mjs: it needs Java and two packages.
+//   In an empty folder:  npm i firebase-tools firebase@10.14.1 @firebase/rules-unit-testing@3   then, from that folder:
+//   npx firebase emulators:exec --only firestore --project demo-rift "node duel.mjs <game root>"     (with this file copied there)
+import fs from 'node:fs'; import path from 'node:path';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, collection, query, where, orderBy, limit, writeBatch, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+const root = process.argv[2] || '.', rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
+const env = await initializeTestEnvironment({ projectId: 'demo-rift', firestore: { rules, host: '127.0.0.1', port: 8080 } });
+const as = uid => env.authenticatedContext(uid).firestore(), nobody = env.unauthenticatedContext().firestore(), admin = f => env.withSecurityRulesDisabled(c => f(c.firestore()));
+let n = 0; const yes = async (what, p) => { try { await assertSucceeds(p); n++; } catch (e) { throw new Error('should be allowed: ' + what + '\n' + e.message); } };
+const no = async (what, p) => { try { await assertFails(p); n++; } catch { throw new Error('should be refused: ' + what); } };
+const DAY = 86400000, today = Math.floor((Date.now() + 28800000) / DAY), code = 'ABCD2345';
+const sign = (uid, v) => ({ uid, code, name: uid, look: 8, frame: '', v }), parts = [...Array(9).keys()].flatMap(i => ['c' + i, 't' + i]);
+const keep = (db, uid, v) => { const b = writeBatch(db); b.set(doc(db, 'duels', uid), sign(uid, v)); for (const p of parts) b.set(doc(db, 'duels', uid, 'parts', p), { v, p: p[0] === 'c' ? [10, 1800] : [100, 0, 45] }); return b.commit(); };
+// What the game writes for one challenge. bend: changes for a cheat.
+async function go(uid, to, { stake = 100, list, day = today, id, gate, v, bend = {}, skip = [] } = {}) {
+  const db = as(uid), old = (await getDoc(doc(db, 'passes', uid))).data(), g = (await getDoc(doc(db, 'gates', to))).data();
+  v ??= (await getDoc(doc(db, 'duels', to))).data()?.v ?? 1; list ??= [...(old?.day === today ? old.list : []), to];
+  const b = writeBatch(db), at = serverTimestamp(); id ??= `${uid}_${day}_${list.length}`;
+  if (!skip.includes('match')) b.set(doc(db, 'duels', to, 'matches', id), { from: uid, fromName: uid, fromCode: code, look: 8, frame: '', stake, v, set: '[]', at, ...bend });
+  if (!skip.includes('pass')) b.set(doc(db, 'passes', uid), { day, list, to, v, at });
+  if (!skip.includes('gate')) b.set(doc(db, 'gates', to), { day, n: gate ?? (g?.day === today ? g.n : 0) + 1, at });
+  return b.commit();
+}
+const drawn = ms => [0, 1, 2, 3, 4, 5].map(k => 'ccc' [k] ? 'c' + (k * 3 + Math.floor(ms / 3 ** k) % 3) : 't' + ((k - 3) * 3 + Math.floor(ms / 3 ** k) % 3));
+
+// ---- What the game did before must go on.
+const a = as('ann'), b = as('bob');
+const save = at => ({ stateJson: '{}', updatedAt: at, rev: 'r', revAt: at, baseAt: 0 }), shop = (uid, rep) => ({ uid, code, name: uid, rep, cardJson: '{}', at: 1 });
+await yes('own save', setDoc(doc(a, 'saves', 'ann'), save(1000))); await yes('own save again', setDoc(doc(a, 'saves', 'ann'), { ...save(3000), baseAt: 1000 }, { merge: true }));
+await no('blind save', setDoc(doc(a, 'saves', 'ann'), save(4000), { merge: true })); await no('save of another', getDoc(doc(b, 'saves', 'ann')));
+for (const [uid, rep] of [['ann', 1000], ['bob', 1000], ['cat', 1000], ['dan', 1000], ['eve', 1000], ['poor', 60]]) await yes('shop card', setDoc(doc(as(uid), 'shops', uid), shop(uid, rep)));
+await yes('visit', getDoc(doc(b, 'shops', 'ann'))); await yes('stroll', getDocs(query(collection(b, 'shops'), where('code', '>=', 'A'), orderBy('code'), limit(20)))); await no('card of another', setDoc(doc(b, 'shops', 'ann'), shop('ann', 5)));
+await yes('order', addDoc(collection(b, 'inbox', 'ann', 'msgs'), { type: 'order', from: 'bob', fromName: 'b', fromCode: code, dish: 'x', amount: 50, at: Date.now() }));
+await yes('friend', addDoc(collection(b, 'inbox', 'ann', 'msgs'), { type: 'friend_req', from: 'bob', fromName: 'b', fromCode: code, at: Date.now() }));
+await yes('read the inbox', getDocs(query(collection(a, 'inbox', 'ann', 'msgs'), limit(100)))); await no('inbox of another', getDocs(collection(b, 'inbox', 'ann', 'msgs')));
+const line = { uid: 'ann', code, name: 'a', look: 8, frame: '', medals: [], at: serverTimestamp(), fame: 1000, fameAt: serverTimestamp() };
+await yes('board line', setDoc(doc(a, 'ranks', 'ann'), line)); await no('board line of another', setDoc(doc(b, 'ranks', 'ann'), line)); await yes('boards', getDocs(query(collection(b, 'ranks'), orderBy('fame', 'desc'), limit(50))));
+await yes('notices without signing in', getDocs(collection(nobody, 'notices')));
+
+// ---- The keeper's set.
+for (const uid of ['ann', 'bob', 'cat', 'dan', 'eve']) await yes('hang out the sign', keep(as(uid), uid, 5));
+await no('a sign for another', setDoc(doc(b, 'duels', 'ann'), sign('ann', 9))); await no('an older set', setDoc(doc(a, 'duels', 'ann'), sign('ann', 4))); await no('without signing in', getDoc(doc(nobody, 'duels', 'ann')));
+await yes('own set', getDoc(doc(a, 'duels', 'ann', 'parts', 'c0'))); await yes('sign', getDoc(doc(b, 'duels', 'ann')));
+for (const p of parts) await no('peek before the challenge ' + p, getDoc(doc(b, 'duels', 'ann', 'parts', p)));
+await no('list the pieces', getDocs(collection(b, 'duels', 'ann', 'parts'))); await no('write a piece of another', setDoc(doc(b, 'duels', 'ann', 'parts', 'c0'), { v: 5, p: [1, 2] }));
+
+// ---- Half a challenge or a false one.
+for (const part of ['match', 'pass', 'gate']) await no('without the ' + part, go('bob', 'ann', { skip: [part] }));
+await no('stake too high', go('bob', 'ann', { stake: 501 })); await no('stake too low', go('bob', 'ann', { stake: 9 })); await no('stake with a fraction', go('bob', 'ann', { stake: 20.5 }));
+await no('the keeper has too little', (async () => { await keep(as('poor'), 'poor', 1); return go('bob', 'poor', { stake: 50 }); })());
+await no('no own set', (async () => { await setDoc(doc(as('zed'), 'shops', 'zed'), shop('zed', 900)); return go('zed', 'ann'); })());
+await no('own diner', go('ann', 'ann')); await no('as somebody else', go('bob', 'ann', { bend: { from: 'cat' } })); await no('own time', go('bob', 'ann', { bend: { at: Timestamp.fromMillis(Date.now()) } }));
+await no('an old set', go('bob', 'ann', { v: 4 })); await no('another day', go('bob', 'ann', { day: today - 1 })); await no('gate not moved', go('bob', 'ann', { gate: 0 })); await no('extra field', go('bob', 'ann', { bend: { win: true } }));
+
+// ---- A real one: exactly the six drawn pieces open, to this player alone.
+await yes('challenge', go('bob', 'ann', { stake: 500 }));
+const pass = (await getDoc(doc(b, 'passes', 'bob'))).data(), open = drawn(pass.at.toMillis()), id = `bob_${today}_1`;
+for (const p of parts) await (open.includes(p) ? yes : no)('piece ' + p, getDoc(doc(b, 'duels', 'ann', 'parts', p)));
+await no('a drawn piece, by a third player', getDoc(doc(as('cat'), 'duels', 'ann', 'parts', open[0])));
+await no('change the match', updateDoc(doc(b, 'duels', 'ann', 'matches', id), { set: '[1]' })); await no('take it back', deleteDoc(doc(b, 'duels', 'ann', 'matches', id))); await no('take the pass back', deleteDoc(doc(b, 'passes', 'bob')));
+await yes('own match', getDoc(doc(b, 'duels', 'ann', 'matches', id))); await no('match of others', getDoc(doc(as('cat'), 'duels', 'ann', 'matches', id)));
+await yes('the keeper looks for matches', getDocs(query(collection(a, 'duels', 'ann', 'matches'), where('at', '>', Timestamp.fromMillis(0)), orderBy('at'), limit(20)))); await no('a player lists them', getDocs(collection(b, 'duels', 'ann', 'matches')));
+await no('two matches on one pass', (async () => { const w = writeBatch(b); w.set(doc(b, 'duels', 'ann', 'matches', `bob_${today}_9`), { from: 'bob', fromName: 'b', fromCode: code, look: 8, frame: '', stake: 100, v: 5, set: '[]', at: serverTimestamp() }); return w.commit(); })());
+await yes('the keeper changes the set', keep(a, 'ann', 6)); for (const p of open) await no('the new set stays closed', getDoc(doc(b, 'duels', 'ann', 'parts', p)));
+
+// ---- Limits: 2 at one diner, 3 a day, 3 at one keeper.
+await yes('second at the same diner', go('bob', 'ann')); await no('third at the same diner', go('bob', 'ann')); await no('a list that forgets', go('bob', 'cat', { list: ['cat'] }));
+await yes('third of the day elsewhere', go('bob', 'cat')); await no('fourth of the day', go('bob', 'dan'));
+await yes('third at this keeper', go('cat', 'ann')); await no('fourth at this keeper', go('dan', 'ann')); await no('a gate pushed for nothing', setDoc(doc(as('dan'), 'gates', 'eve'), { day: today, n: 1, at: serverTimestamp() }));
+await admin(async db => { await setDoc(doc(db, 'passes', 'bob'), { day: today - 1, list: ['ann', 'ann', 'cat'], to: 'cat', v: 5, at: Timestamp.fromMillis(Date.now() - DAY) }); await setDoc(doc(db, 'gates', 'ann'), { day: today - 1, n: 3, at: Timestamp.fromMillis(Date.now() - DAY) }); await deleteDoc(doc(db, 'duels', 'ann', 'matches', `bob_${today}_1`)); });
+await yes('a new day', go('bob', 'ann'));
+await admin(db => setDoc(doc(db, 'boards', 'blocked'), { uids: ['dan'] })); await no('a blocked player', go('dan', 'eve'));
+// ---- The draw is fair and the rules agree with the game on it.
+const seen = {}; for (let ms = 1.8e12; ms < 1.8e12 + 729; ms++) for (const p of drawn(ms)) seen[p] = (seen[p] || 0) + 1; for (const p of parts) if (seen[p] !== 243) throw new Error('uneven draw ' + p);
+for (let i = 0; i < 25; i++) {
+  const ms = Date.now() - Math.floor(Math.random() * 1e9), want = drawn(ms);
+  await admin(db => setDoc(doc(db, 'passes', 'eve'), { day: 1, list: ['cat'], to: 'cat', v: 5, at: Timestamp.fromMillis(ms) }));
+  for (const p of parts) await (want.includes(p) ? yes : no)(`draw ${ms} ${p}`, getDoc(doc(as('eve'), 'duels', 'cat', 'parts', p)));
+}
+console.log(`Rules passed: ${n} checks`); await env.cleanup(); process.exit(0);

@@ -93,6 +93,7 @@
     get visiting() { return !!visitScene; },
     learnable: () => adventure.todo().learn,
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
+    stake: stakeFame,
     account: () => localAccount,
     openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,

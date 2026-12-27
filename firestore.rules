@@ -1,7 +1,7 @@
 rules_version = '2';
 // Firestore rules for rift-salvage. Deployed by hand or with `firebase deploy --only firestore:rules`.
 // saves: one private save per player. shops: public diner cards. inbox: messages between players. notices: official.
-// ranks: one public line of scores per player. boards/blocked: players taken off the boards, kept by hand in the console.
+// duels, passes, gates: one diner challenges another with the knife (duel.js). ranks: one public line of scores per player. boards/blocked: players taken off the boards, kept by hand in the console.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -111,6 +111,88 @@ service cloud.firestore {
     match /boards/{id} {
       allow read: if signedIn();
       allow write: if false;
+    }
+
+    // ---- Knife duels between diners (duel.js) ----
+    // The keeper stores 9 cuts (c0 to c8) and 9 places for the tofu (t0 to t8), three of each for every step. Nobody else can read them.
+    // A challenger commits a whole challenge first, in one write: the match with the own 3 cuts and 3 places, the own pass, and the gate of the keeper.
+    // Only then the six pieces drawn for it open to that challenger. The draw comes from the server's time of the match, so neither side can choose it.
+    // A match can never be changed or taken back. Each game works out the result by itself from the same data.
+    function dayAt(ms) { return int(math.floor((ms + 28800000) / 86400000.0)); }      // starts at midnight UTC+8, as the daily limits of orders do
+    function today() { return dayAt(request.time.toMillis()); }
+    function draw(ms, step, k) { return string(step * 3 + int(math.floor(ms / k)) % 3); }
+    function drawn(ms) { return ['c' + draw(ms, 0, 1.0), 'c' + draw(ms, 1, 3.0), 'c' + draw(ms, 2, 9.0), 't' + draw(ms, 0, 27.0), 't' + draw(ms, 1, 81.0), 't' + draw(ms, 2, 243.0)]; }
+    function opened(to, part) {
+      let pass = get(/databases/$(database)/documents/passes/$(request.auth.uid)).data;
+      return pass.to == to && pass.v == resource.data.v && part in drawn(pass.at.toMillis());
+    }
+    function matchId(pass) { return request.auth.uid + '_' + string(pass.day) + '_' + string(pass.list.size()); }
+
+    // The sign on the door: this diner takes challenges. v names the set of pieces behind it; a new set gets a higher one.
+    match /duels/{uid} {
+      allow read: if signedIn();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'name', 'look', 'frame', 'v'])
+        && request.resource.data.uid == uid
+        && request.resource.data.v is int && (resource == null || request.resource.data.v >= resource.data.v)
+        && request.resource.data.code is string && request.resource.data.code.size() == 8
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.look is int && request.resource.data.frame is string && request.resource.data.frame.size() <= 16;
+
+      match /parts/{part} {
+        allow read, delete: if isOwner(uid);
+        allow get: if signedIn() && opened(uid, part);
+        allow create, update: if isOwner(uid) && part.matches('[ct][0-8]')
+          && request.resource.data.keys().hasOnly(['v', 'p']) && request.resource.data.v is int
+          && request.resource.data.p is list && request.resource.data.p.size() <= 3;
+      }
+
+      match /matches/{id} {
+        allow read: if isOwner(uid);
+        allow get: if signedIn() && resource.data.from == request.auth.uid;
+        allow create: if signedIn() && request.auth.uid != uid && !blocked(request.auth.uid)
+          && request.resource.data.keys().hasOnly(['from', 'fromName', 'fromCode', 'look', 'frame', 'stake', 'v', 'set', 'at'])
+          && request.resource.data.from == request.auth.uid && request.resource.data.at == request.time
+          && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 40
+          && request.resource.data.fromCode is string && request.resource.data.fromCode.size() == 8
+          && request.resource.data.look is int && request.resource.data.frame is string && request.resource.data.frame.size() <= 16
+          && request.resource.data.set is string && request.resource.data.set.size() <= 200
+          // The stake: at least 10, at most 500, and the keeper has it above the 20 that nobody loses (DUEL in data.js).
+          && request.resource.data.stake is int && request.resource.data.stake >= 10 && request.resource.data.stake <= 500
+          && get(/databases/$(database)/documents/shops/$(uid)).data.rep >= request.resource.data.stake + 20
+          && request.resource.data.v == get(/databases/$(database)/documents/duels/$(uid)).data.v
+          && exists(/databases/$(database)/documents/duels/$(request.auth.uid))
+          && paid(uid, id);
+        // The pass and the gate are moved on in the same write.
+        function paid(to, id) {
+          let pass = getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data;
+          return pass.at == request.time && pass.to == to && pass.v == request.resource.data.v && id == matchId(pass)
+            && getAfter(/databases/$(database)/documents/gates/$(to)).data.at == request.time;
+        }
+      }
+    }
+    // The challenges a player made today: at most 3, and at most 2 of them at one diner.
+    match /passes/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['day', 'list', 'to', 'v', 'at'])
+        && request.resource.data.at == request.time && request.resource.data.day == today()
+        && request.resource.data.to is string && request.resource.data.v is int
+        && request.resource.data.list == (resource != null && resource.data.day == today() ? resource.data.list : []).concat([request.resource.data.to])
+        && request.resource.data.list.size() <= 3
+        && !(request.resource.data.list.size() == 3 && request.resource.data.list[0] == request.resource.data.list[1] && request.resource.data.list[1] == request.resource.data.list[2])
+        && getAfter(/databases/$(database)/documents/duels/$(request.resource.data.to)/matches/$(matchId(request.resource.data))).data.at == request.time;
+    }
+    // How often a diner was challenged today: at most 3. Only a challenge that is really made moves it.
+    match /gates/{to} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['day', 'n', 'at'])
+        && request.resource.data.at == request.time && request.resource.data.day == today()
+        && request.resource.data.n == (resource != null && resource.data.day == today() ? resource.data.n : 0) + 1 && request.resource.data.n <= 3
+        && getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data.at == request.time
+        && getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data.to == to;
     }
 
     match /notices/{id} {

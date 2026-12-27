@@ -16,6 +16,8 @@ import {
   setDoc,
   addDoc,
   runTransaction,
+  writeBatch,
+  Timestamp,
   deleteDoc,
   collection,
   query,
@@ -219,6 +221,39 @@ RiftCloud.ranks = {
   async above(key, low, score) { return (await getCountFromServer(query(RANKS, where(key, low ? '<' : '>', score)))).data().count; },
   // Kept by hand in the Firebase console: document boards/blocked with a list of account ids named uids.
   async blocked() { const snap = await getDoc(doc(db, 'boards', 'blocked')), list = snap.exists() ? snap.data().uids : null; return Array.isArray(list) ? list : []; }
+};
+
+// Knife duels (duel.js). duels/{uid}: the sign on the door, with parts (the keeper's secret set) and matches below it.
+// passes/{uid}: the challenges a player made today, gates/{uid}: how often a diner was challenged today. firestore.rules checks all of it.
+const D_ = (...path) => doc(db, 'duels', ...path), read = async ref => { const snap = await getDoc(ref); return snap.exists() ? snap.data() : null; };
+const inMs = x => x && { ...x, at: x.at?.toMillis?.() || 0 };
+RiftCloud.duel = {
+  sign: uid => read(D_(uid)),
+  async signs(uids) { return rows(await getDocs(query(collection(db, 'duels'), where(documentId(), 'in', uids)))); },
+  async some(from, n) {
+    const get = (...how) => getDocs(query(collection(db, 'duels'), ...how)).then(rows), list = await get(where('code', '>=', from), orderBy('code'), limit(n));
+    return list.length < n ? [...list, ...await get(where('code', '<', from), orderBy('code'), limit(n - list.length))] : list;
+  },
+  // set: null when only the name or the look changed. All or nothing, so a sign never stands before half a set.
+  async put(sign, set) {
+    const job = writeBatch(db); job.set(D_(sign.uid), sign);
+    if (set) for (const k of ['c', 't']) set[k].forEach((p, i) => job.set(D_(sign.uid, 'parts', k + i), { v: sign.v, p }));
+    await job.commit();
+  },
+  part: async (uid, id) => (await read(D_(uid, 'parts', id)))?.p || null,
+  match: (uid, id) => read(D_(uid, 'matches', id)),
+  async pass() { const u = me(); return u ? inMs(await read(doc(db, 'passes', u.uid))) : null; },
+  gate: uid => read(doc(db, 'gates', uid)),
+  async incoming(uid, since) { return rows(await getDocs(query(collection(db, 'duels', uid, 'matches'), where('at', '>', Timestamp.fromMillis(since)), orderBy('at'), limit(30)))).map(inMs); },
+  // The match, the pass and the gate in one write. The moves are on the server before anything of the keeper can be read.
+  async challenge(to, match, day) {
+    const u = me(), pass = doc(db, 'passes', u.uid), gate = doc(db, 'gates', to), at = serverTimestamp();
+    await runTransaction(db, async tx => {
+      const [p, g] = [(await tx.get(pass)).data(), (await tx.get(gate)).data()], list = [...(p?.day === day ? p.list : []), to];
+      tx.set(D_(to, 'matches', `${u.uid}_${day}_${list.length}`), { ...match, at });
+      tx.set(pass, { day, list, to, v: match.v, at }); tx.set(gate, { day, n: (g?.day === day ? g.n : 0) + 1, at });
+    });
+  }
 };
 
 window.RiftCloud = RiftCloud;

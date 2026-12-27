@@ -6,7 +6,7 @@ const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { conta
 const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, confirm: () => true, document: { getElementById: get, createElement: get, querySelector: () => null, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
   localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
 vm.runInContext('Date.now = () => wall()', c);
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app', 'social']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app', 'social']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 const { RIFT_GAME: G, RIFT_HONORS: H, RIFT_SOCIAL, RIFT_ADVENTURE: A } = c.window, s = G.state, D = G.D, social = RIFT_SOCIAL._test;
 const book = () => G.codexBook(true), mark = id => H.look(s, book()).find(m => m.id === id), json = v => JSON.stringify(v);
 const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[2] === '#btnMe').map(x => x[0]);

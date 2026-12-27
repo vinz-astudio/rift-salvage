@@ -13,7 +13,7 @@ const c = vm.createContext({
   localStorage: { getItem: noop, setItem: noop }, setTimeout: noop, clearTimeout: noop, setInterval: noop,
   requestAnimationFrame: noop, cancelAnimationFrame: noop, performance, console
 });
-for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
+for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     globalThis.game = { get pageOf() { return pageOf; }, WINDOWS, CODEX, setMainMode, setBuildMode, orderView, build: t => t ? buildTab = t : buildTab, orders: t => t ? orderTab = t : orderTab, closeDrawer, openDrawer, showPage, drawWindow, openCodex, drawCodex, codexView, renderLab, lab: () => lab, labFilter, ask: v => v === undefined ? dropAsk : dropAsk = v, get state() { return state; } };

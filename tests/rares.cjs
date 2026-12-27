@@ -6,7 +6,7 @@ const c = vm.createContext({ window: { addEventListener: noop }, navigator: { us
   localStorage: { getItem: () => null, setItem: noop }, setTimeout: f => { later.push(f); }, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
 let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
 vm.runInContext('Math.random = () => dice()', c);
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
   let s = fs.readFileSync(f + '.js', 'utf8');
   if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, CODEX, rollRare, codexBook, itemsByTier, generateMerchantOffer, inChests, };\n})();');
   vm.runInContext(s, c, { filename: f + '.js' });

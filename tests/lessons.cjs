@@ -9,7 +9,7 @@ function boot(db = {}) {
   const get = id => els[id] ??= make();
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: make, querySelector: () => null, querySelectorAll: list, addEventListener: noop, activeElement: null, body: make(), documentElement: make() },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app', 'guide', 'lessons']) vm.runInContext(read(f + '.js'), c, { filename: f + '.js' });
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app', 'guide', 'lessons']) vm.runInContext(read(f + '.js'), c, { filename: f + '.js' });
   return { s: c.window.__RIFT_TEST__.getState(), D: c.window.RIFT_DATA, G: c.window.RIFT_GAME, L: c.window.RIFT_LESSONS, els, db };
 }
 const plain = x => JSON.parse(JSON.stringify(x)), a = boot(), { TOPICS, ALL, LEVELS, start } = a.L._test;
