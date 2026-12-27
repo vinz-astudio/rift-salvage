@@ -94,7 +94,7 @@
     learnable: () => adventure.todo().learn,
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
-    account: () => localAccount,
+    account: () => localAccount, get gm() { return gmOn(); }, paintGM,
     openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide,

@@ -4,10 +4,10 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
 const same = (a, b, msg) => assert.equal(JSON.stringify(a), JSON.stringify(b), msg), copy = x => JSON.parse(JSON.stringify(x));
 let clock = 1.8e12;
 function game() {
-  const els = {}, el = id => els[id] ??= { id, innerHTML: '', textContent: '', dataset: {}, scrollTop: 0, classList: { add() {}, remove() {} } };
-  const c = vm.createContext({ console, Math, Date: class extends Date { static now() { return clock; } }, setTimeout: f => { f(); return 0; }, document: { getElementById: el, querySelectorAll: () => [] } });
+  const store = {}, els = {}, el = id => els[id] ??= { id, innerHTML: '', textContent: '', dataset: {}, scrollTop: 0, classList: { add() {}, remove() {} } };
+  const c = vm.createContext({ console, Math, Date: class extends Date { static now() { return clock; } }, setTimeout: f => { f(); return 0; }, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, document: { getElementById: el, querySelectorAll: () => [] } });
   c.window = c; for (const f of ['data', 'items-extra', 'recipes-ur', 'adventure', 'honors', 'duel']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
-  return { c, el };
+  return { c, el, store };
 }
 const { RIFT_DUEL: U, RIFT_DATA: D } = game().c;
 
@@ -37,7 +37,7 @@ same(U.normalize(null), { set: null, past: [], draft: null, sent: '', day: 0, ne
 // ---- Two players on one fake server, which hides what the real rules hide.
 const server = { signs: {}, parts: {}, matches: {}, passes: {}, gates: {}, asked: [] }, denied = () => Object.assign(new Error('Missing or insufficient permissions'), { code: 'permission-denied' });
 function player(uid, rep) {
-  const { c, el } = game(), log = { mail: [], left: 0 }, state = { rep, duel: undefined }, own = c.RIFT_DUEL, H = c.RIFT_HONORS; el('socialTabs').dataset.page = 'duel';
+  const { c, el, store } = game(), log = { mail: [], left: 0 }, state = { rep, duel: undefined }, own = c.RIFT_DUEL, H = c.RIFT_HONORS; el('socialTabs').dataset.page = 'duel';
   const api = {
     sign: async id => copy(server.signs[id] || null), signs: async () => [], some: async () => Object.values(server.signs).map(copy), gate: async id => server.gates[id] || null, pass: async () => copy(server.passes[uid] || null),
     put: async (sign, set) => { if (server.down) throw new Error('offline'); server.signs[uid] = copy(sign); if (set) server.parts[uid] = { v: sign.v, ...copy(set) }; },
@@ -49,7 +49,7 @@ function player(uid, rep) {
   const G = { state, synced: true, touch() {}, save() {}, hud() {}, cue() {}, toast() {}, stake(n) { const moved = Math.max(n, Math.min(0, 20 - state.rep)); state.rep += moved; return moved; } };
   const page = own.create({ G, H, user: () => ({ uid }), raw: x => x, esc: x => x, api: () => api, friends: () => [], who: () => ({ uid, code: 'ABCD2345', name: uid, look: 8, frame: '' }),
     shop: async id => ({ uid: id, name: id, rep: players[id].state.rep, bossSprite: 8 }), mail: (title, text) => log.mail.push(title + ' ' + text), show() {}, leave() { log.left++; } });
-  return players[uid] = { uid, state, page, T: page._test, el, log, html: () => el('socialTabs').innerHTML + el('socialBody').innerHTML + el('socialFoot').innerHTML };
+  return players[uid] = { uid, state, page, G, store, T: page._test, el, log, html: () => el('socialTabs').innerHTML + el('socialBody').innerHTML + el('socialFoot').innerHTML };
 }
 const players = {}, nine = (c, t) => ({ c: Array(9).fill(c), t: Array(9).fill(t) }), settle = () => new Promise(r => setImmediate(() => setImmediate(() => setImmediate(r))));
 const arm = async (p, set) => { p.T.edit('keep'); p.T.kit = copy(set); p.T.pick(0); p.T.place(); await settle(); };
@@ -82,6 +82,13 @@ const duel = async (p, to, stake, moves, origin = '') => { await p.page.choose(t
   // A false match cannot take more than the most, nor fame below the floor; one for a set this save never had does nothing.
   server.matches.bob.push({ id: 'x1', from: 'x', stake: 1e9, v: server.signs.bob.v, set: JSON.stringify([[350, 1450], [350, 1450], [350, 1450], off, off, off]), at: ++clock }, { id: 'x2', from: 'x', stake: 100, v: 1, set: '[]', at: ++clock });
   const was = b.state.rep; await b.page.rest(); assert(b.state.rep >= 20 && b.state.rep <= was + 500);
+  // The test diner of a GM: nobody else sees it, and a match against it leaves the server, the save and the fame alone.
+  { const g = player('gm', 25), before = JSON.stringify(server); await g.page.open(); await settle(); assert(!g.html().includes('duelTestSet'), 'an ordinary player sees nothing of it');
+    g.G.gm = true; g.page.draw(); assert(g.html().includes('id="duelTestSet"') && !g.html().includes('id="duelTest"'), 'set it up first'); g.el('duelTestSet').onclick(); g.T.kit = nine(mid, [0, 0, 0]); g.T.pick(0); g.T.place(); assert(g.html().includes('测试店已经设好')); assert.equal(g.store.rift_gm_duel && JSON.parse(g.store.rift_gm_duel).set.c.length, 9);
+    const save = JSON.stringify(g.state);
+    for (let i = 0; i < 5; i++) { g.el('duelTest').onclick(); assert(/id="duelGo" (?!disabled)/.test(g.html()), 'no own set, little fame and no limit stand in the way'); g.T.stake = 500; g.T.edit('fight'); g.T.kit = S(mid, off); g.T.pick(0); g.T.place(); for (let k = 0; k < 40; k++) await settle();
+      assert(g.html().includes('踢馆成功') && g.html().includes('名声不变') && g.html().includes('正式对局会是 +500'), g.html()); g.page.back(); await settle(); }
+    assert.equal(JSON.stringify(g.state), save); assert.equal(JSON.stringify(server), before); assert.equal(g.log.mail.length, 0); }
   // Offline: the set waits in the save and goes out later.
   server.down = true; await arm(b, nine([400, 2200], off)); assert(b.html().includes('网络不太顺')); const v = b.state.duel.set.v; assert.notEqual(server.signs.bob.v, v); server.down = false; await b.page.rest(); assert.equal(server.signs.bob.v, v);
   console.log('Duel passed');

@@ -909,16 +909,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } catch {}
   }
   const $ = id => document.getElementById(id);
-  // GM tools and local save files are for testing only: open the game once with ?gm=1 to show them, ?gm=0 to hide.
-  const GM_ON = (() => {
-    try {
-      const q = new URLSearchParams(location.search || '').get('gm');
-      if (q === '1') localStorage.setItem('rift_gm', '1');
-      if (q === '0') localStorage.removeItem('rift_gm');
-      return localStorage.getItem('rift_gm') === '1';
-    } catch { return false; }
-  })();
-  document.documentElement?.classList?.toggle('gm', GM_ON);
+  // GM tools: only for the player IDs in D.GMS, and only while their switch in Settings is on. The ID comes from the signed-in account.
+  // This check runs on the device, and a changed page can pass it. So a GM tool may touch the own save or this device, never the server's data of others.
+  const gmAccount = () => D.GMS.includes(window.RIFT_SOCIAL?.code()), gmOn = () => gmAccount() && localAccount.gmEnabled === true;
+  function paintGM() { const on = document.documentElement?.classList; on?.toggle('gm-account', gmAccount()); on?.toggle('gm', gmOn()); }
   const { cue: sound, impact } = window.BistroAudio;
   const cue = name => { if (!away) sound(name); };
   // What the diner does by itself is heard only where it is seen: not while exploring, farming, in the codex or on a visit.
@@ -8687,10 +8681,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     body.innerHTML = _t`
       <div class="account-card">
         <label class="gm-row">
-          <strong>GM 快速领取</strong>
-          <span class="gm-switch"><span id="gmStatus"></span><input type="checkbox" role="switch" aria-label="GM 快速领取" id="gmToggle"></span>
+          <strong>GM 功能</strong>
+          <span class="gm-switch"><span id="gmStatus"></span><input type="checkbox" role="switch" aria-label="GM 功能" id="gmToggle"></span>
         </label>
-        <div class="gm-hint">开启后可重复领取资源。关闭后保留已领取的资源。</div>
+        <div class="gm-hint">只有 GM 账号看得到这一页。关闭后，游戏和普通玩家的一样。</div>
       </div>
       <div id="gmActions"></div>`;
     const toggle = $('gmToggle');
@@ -8698,23 +8692,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     toggle.checked = localAccount.gmEnabled === true;
     toggle.onchange = () => {
       localAccount.gmEnabled = toggle.checked;
-      saveLocalAccount();
+      saveLocalAccount(); paintGM();
       refreshActions();
     };
     function refreshActions() {
-      const enabled = localAccount.gmEnabled === true;
+      const enabled = gmOn();
       $('gmStatus').textContent = enabled ? _t('已开启') : _t('已关闭');
       $('gmActions').innerHTML = enabled ? _t`
+        <div class="account-card highlight">
+          <div class="gm-row"><strong>🔪 踢馆测试店</strong><button class="pill-btn amber" id="gmDuel">去踢馆</button></div>
+          <div class="gm-hint">自己摆好一家假的守门店，再去踢它。不限次数，名声不变。</div>
+        </div>
         <div class="account-card highlight">
           <div class="gm-row"><strong>${COIN}金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
           <div class="gm-row"><strong><i class="coin energy"></i>传送能源</strong><button class="pill-btn amber" id="gmEnergy">补满能源</button></div>
           <div class="gm-row"><strong>📦 全部素材</strong><button class="pill-btn amber" id="gmItems">每种 +10</button></div>
-          <div class="gm-hint">素材直接存入仓库，不占收纳箱空间。</div>
+          <div class="gm-hint">素材直接存入仓库，不占收纳箱空间。领过之后，这个存档不再显示在排行榜上。</div>
         </div>` : '';
       if (!enabled) return;
+      $('gmDuel').onclick = () => { closeAccountModal(); window.RIFT_SOCIAL.open('duel'); };
       function bind(id, grant) {
         $(id).onclick = () => {
-          if (localAccount.gmEnabled !== true) return;
+          if (!gmOn()) return;
           cue('loot'); const message = grant(); markPlayed();
           window.RIFT_HONORS.of(state).gm = true;            // such a save stays off the boards
           saveState();
@@ -8742,9 +8741,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderAccountModal() {
     const body = $('accountBody');
     if (!body) return;
+    if (activeAccountTab === 'gm' && !gmAccount()) return openAccountModal();      // signed out on that page
     pageTop(body, activeAccountTab);
     if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') return window.BistroAudio.settings(body, activeAccountTab);
-    if (activeAccountTab === 'gm' && GM_ON) return renderGM(body);
+    if (activeAccountTab === 'gm') return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');
     const cloud = window.RiftCloud;
@@ -9007,7 +9007,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   window.addEventListener('rift-cloud-change', () => {
     const cloud = window.RiftCloud;
-    updateCoverAccountUI();
+    updateCoverAccountUI(); paintGM();
     if (cloud?.user && seenUid !== cloud.user.uid) handlePostGoogleSignIn();
     if ($('accountModal').classList.contains('open') && document.activeElement?.id !== 'accNicknameInput') renderAccountModal();
   });
@@ -9326,7 +9326,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     learnable: () => adventure.todo().learn,
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
-    account: () => localAccount,
+    account: () => localAccount, get gm() { return gmOn(); }, paintGM,
     openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide,

@@ -835,6 +835,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 auto !i
 .gm-switch:has(input:checked)::after { background-color: #3f9a63; background-position: 100% 50%; border-color: #8fd9a5; }
 .gm-switch input { position: absolute; right: 0; top: 50%; width: 54px; height: 44px; margin: -22px 0 0; opacity: 0; cursor: pointer; }
 .gm-switch:has(input:focus-visible)::after { outline: 2px solid #ffe066; outline-offset: 2px; }
+#gmActions { display: grid; gap: 10px; }
 .gm-hint { font-size: 13px; color: var(--muted); line-height: 1.6; }
 
 .tune-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
@@ -1482,8 +1483,8 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .lang-note{font-size:13px;color:var(--muted);text-align:center}
 /* English words are wider than two Chinese characters: size the build tabs to their words. */
 html[lang="en"] .build-tabs .subtab-btn{font-size:12px}
-/* Testing tools show only with ?gm=1 (see GM_ON in app.js). */
-html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !important}
+/* The GM page of the settings shows only to GM accounts, the tools only while their switch is on (paintGM in app.js). */
+html:not(.gm-account) .gm-tab,html:not(.gm-account) .key-wrap:has(> .gm-tab),html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !important}
 /* Diner vault */
 .vault-search{width:100%;padding:6px 10px;font-size:16px}
 .vault-sec{margin-top:8px}

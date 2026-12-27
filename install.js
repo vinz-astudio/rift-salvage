@@ -148,12 +148,6 @@
   // On a computer the tab itself can turn into the app's window.
   window.matchMedia?.('(display-mode: standalone)').addEventListener?.('change', e => { if (e.matches) location.reload(); });
 
-  // The GM switch of the game (app.js) is set by address, and only a browser has one.
-  try {
-    const gm = new URLSearchParams(location.search).get('gm');
-    if (gm === '1') localStorage.setItem('rift_gm', '1');
-    if (gm === '0') localStorage.removeItem('rift_gm');
-  } catch {}
   // Loads the whole game ahead of the first start, where the app will find it.
   if (shared && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 
