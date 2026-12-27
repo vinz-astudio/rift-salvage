@@ -2557,6 +2557,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         + (b.venom > 0 ? pill('☠️', _t('中毒'), Math.ceil(b.venom)) : '')
         + [['parry', '⚔️', _t('弹反').replace(/^(\p{Script=Han}).*/u, '$1')], ['wide', '🎯', _t('宽')], ['fever', '🔥', _t('狂')], ['sureCrit', '💥', _t('爆')], ['lock', '🔒', _t('锁')]]
           .filter(([k]) => b[k]).map(([k, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em>${b[k] > 1 ? ' ' + b[k] : ''}</span>`).join('')
+        + (b.plate && b.guard ? `<span class="foe-icon-pill is-buff">🛡️ <em>+${Math.round(b.plated() * 100)}%</em></span>` : '')
         + [['boost', '✨', _t('倍')], ['last', '💗', _t('保')]]
           .filter(([k]) => b[k]).map(([, ico, name]) => `<span class="foe-icon-pill is-buff">${ico} <em>${name}</em></span>`).join(''));
     }
@@ -6663,7 +6664,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ${D.TIERS.map((t, i) => `<div class="permit-bar">${D.rarity(t.id)}<div class="permit-track"><i style="width:${chances[i]}%;background:${t.color}"></i></div><b>${chances[i] ? chances[i] + '%' : '—'}</b><small>${taps(t.hits) ? _t`按 ${taps(t.hits)} 次` : _t('直接连点')}</small></div>`).join('')}
         <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
       </section>
-      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / 108</b></div>
+      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / ${D.UR_RECIPES.length}</b></div>
       <details class="rule-fold" data-fold="levels"><summary>${_t('全部等级对比')} (%)</summary>
         <div class="exp-table"><table class="prob-table">
           <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>
@@ -7859,6 +7860,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     farmOpen = -1;
     farmChanged(); popped.forEach(j => popPlot('plot' + j));
   }
+  // Stopping a batch early brings the share that has grown, rounded down. What was planted is not given back, so planting
+  // and stopping again never pays. It is no harvest: no rare find, no quest step.
+  function grownShare(p) {
+    const ms = batchMs(p), share = Math.max(0, Math.min(1, 1 - (p.end - Date.now()) / ms));
+    return { share, n: Math.floor(batchCount(p) * share) };
+  }
+  async function stopPlot(i) {
+    const p = farmPlots()[i], growing = () => mainMode === 'farm' && p?.end > Date.now() && state.farm[i] === p;
+    if (!growing()) return;
+    const { share, n } = grownShare(p), name = D.ITEMS[p.id].name, pct = Math.floor(share * 100);
+    const text = (n ? _t`已长成 ${pct}%，现在取消能收 ${n}/${batchCount(p)} 份。` : _t`才长成 ${pct}%，不满 1 份，现在取消什么都收不到。`) + _t('种下的样本和养料不退。') + (p.auto ? _t('帮手也会离开这块地。') : '');
+    if (!await ASK.sure({ icon: itemIco(D.ITEMS[p.id]), title: _t`取消培育「${name}」？`, text, yes: _t('取消培育'), no: _t('继续培育'), danger: true })) return;
+    // It may have ripened, or a robot may have planted anew, while the question was open.
+    if (!growing()) { drawFarm(); return; }
+    const got = grownShare(p).n;
+    if (got) deliver(p.id, got);
+    state.farm[i] = { id: p.id, end: 0 };
+    toast(got ? name + ' ×' + got + ' · ' + _t('已入库') : _t('已取消培育')); cue(got ? 'loot' : 'tap');
+    farmOpen = -1;
+    farmChanged(); popPlot('plot' + i);
+  }
   // How many machines the warehouse can feed with this, up to `most`.
   const makeFits = (id, most) => makeBlock(id) ? 0 : Math.min(most, ...Object.entries(D.makePlan(id).needs).map(([k, n]) => Math.floor((state.vault[k] || 0) / n)));
   const freeMakers = i => [i, ...farmMakers().flatMap((m, j) => j !== i && !m.end ? [j] : [])];
@@ -8356,8 +8378,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const lv = making ? 0 : botLevel(p.id), hired = state.farmHelpers || 0, can = !making && robotGrows(p.id) && hired;
       show(farmHead(farmPic(p.id) + `<span>${D.ITEMS[p.id].name} ×${batchCount(p)}<small>${farmTime(p)}</small></span>`, cropKitchenNote(p.id)) +
         (can ? goKey('robotKey', BOT + (p.auto ? _t('收回这块地，自己种') : _t`交给帮手（${autoPlots()}/${hired * F.helper.plots}）`), true, 'set') :
-          making ? '' : `<div class="bot-line">${BOT}${!lv ? _t('这一种帮手不会种') : (state.farmLv || 1) >= lv ? _t('请了帮手，就能交给他') : _t`工厂 Lv.${lv} 起可以交给帮手`}</div>`));
-      on('robotKey', () => setRobot(slot, !p.auto));
+          making ? '' : `<div class="bot-line">${BOT}${!lv ? _t('这一种帮手不会种') : (state.farmLv || 1) >= lv ? _t('请了帮手，就能交给他') : _t`工厂 Lv.${lv} 起可以交给帮手`}</div>`) +
+        (making ? '' : goKey('stopPlot', _t('取消培育'), true, 'plain')));
+      on('robotKey', () => setRobot(slot, !p.auto)); on('stopPlot', () => stopPlot(slot));
       return;
     }
     const dish = pickedDish();

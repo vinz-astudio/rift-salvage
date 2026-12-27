@@ -11,7 +11,7 @@ function boot() {
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, stop: stopPlot, ask: f => { ASK.sure = f; }, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, get };
@@ -318,3 +318,26 @@ console.log(`farm: all ${ALL.length} materials, ${FOOD.length} grown and ${REST.
 const cues = [...require('node:fs').readFileSync('feedback.js', 'utf8').match(/const cues = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): \[/g)].map(m => m[1]);
 for (const file of ['app.js', 'adventure.js', 'social.js']) for (const [call, name] of require('node:fs').readFileSync(file, 'utf8').matchAll(/cue\('(\w+)'\)/g)) if (!cues.includes(name)) throw new Error(file + ': unknown sound ' + call);
 console.log('Sound names passed');
+
+// Stopping a batch early: asked first, the grown share rounded down, nothing planted comes back, and it counts as no harvest.
+(async () => {
+  const g = boot(), s = g.state, asked = []; let answer = true, wait = () => {};
+  g.ask(async o => { asked.push(o); wait(); return answer; }); g.mode('farm'); s.dishes = []; s.swaps.list = [];
+  const plant = (more = {}) => { s.vault = {}; s.farm = [{ id: 'ember_heart', end: now + 1000000, n: 30, ms: 1000000, ...more }]; };
+  plant(); now += 419000; g.openPlot(0); assert.match(g.get('farmActions').innerHTML, /id="stopPlot"/);
+  answer = false; await g.stop(0); assert(s.farm[0].end > now && !s.vault.ember_heart, 'no keeps it growing'); assert.match(asked[0].text, /41%.*12\/30/); assert(asked[0].danger);
+  const reaped = s.guide.n.harvest || 0;
+  answer = true; await g.stop(0); assert.equal(s.vault.ember_heart, 12); assert.deepEqual(J(s.farm[0]), { id: 'ember_heart', end: 0 }); assert.equal(s.guide.n.harvest || 0, reaped);
+  await g.stop(0); assert.equal(s.vault.ember_heart, 12, 'an empty plot has nothing to stop');
+  plant(); now += 33000; await g.stop(0); assert(!s.vault.ember_heart && !s.farm[0].end, 'less than one piece brings nothing'); assert.match(asked.at(-1).text, /不满 1 份/);
+  // A clock set back never gives a negative number.
+  plant({ end: now + 5000000 }); await g.stop(0); assert(!s.vault.ember_heart);
+  // Planting and stopping again only costs: feed and sample are gone.
+  s.farmLv = 5; s.farm = [{ id: 'blue_corn', end: 0 }]; s.vault = { mutant_rat: 9, ember_heart: 1 }; g.work(0, 'ember_heart'); await g.stop(0); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.vault.ember_heart, 0);
+  // The robot leaves the plot, or it would plant the same again within a minute.
+  plant({ auto: true, own: 'blue_corn' }); await g.stop(0); assert.match(asked.at(-1).text, /帮手/); assert(!s.farm[0].auto);
+  // Ripe, or planted anew, while the question was open: left alone.
+  plant(); wait = () => { now += 1000001; }; await g.stop(0); assert(s.farm[0].end && !s.vault.ember_heart, 'a ripe batch is harvested as usual');
+  plant(); wait = () => { s.farm[0] = { ...s.farm[0], id: 'blue_corn' }; }; await g.stop(0); assert.equal(s.farm[0].id, 'blue_corn'); assert(s.farm[0].end);
+  console.log('Stopping a batch passed');
+})().catch(e => { console.error(e); process.exit(1); });
