@@ -52,6 +52,12 @@
     if (kind !== 'up' && !silent) countFame(kind);
     return n;
   }
+  // Fame won or lost in a knife duel (duel.js), never below the floor. The rows by reason are about guests; today's sum of the duels stands beside them (RIFT_DUEL.netToday). Returns the points really moved.
+  function stakeFame(n) {
+    const moved = Math.max(n, Math.min(0, D.FAME.floor - state.rep));
+    if (moved) { state.rep += moved; pushEvent(moved > 0 ? _t`🔪 踢馆赢了，名声 +${moved}` : _t`🔪 踢馆输了，名声 −${-moved}`); }
+    return moved;
+  }
   function countFame(kind) { const k = FAME_KEYS.indexOf(kind); if (k > 0) state.books.fame.min.at(-1)[5 + k]++; }
   // { mins: minutes covered, up to 60; hour and today: { in, food, pay, fine, out, net }; big: spent once today }
   function readBooks() {

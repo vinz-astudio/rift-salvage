@@ -1,0 +1,88 @@
+// Run from the game root: node tests/duel.cjs
+// Knife duels: the geometry, the draw, and two players on one fake server. The database rules have their own test: tests/rules/duel.mjs.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const same = (a, b, msg) => assert.equal(JSON.stringify(a), JSON.stringify(b), msg), copy = x => JSON.parse(JSON.stringify(x));
+let clock = 1.8e12;
+function game() {
+  const els = {}, el = id => els[id] ??= { id, innerHTML: '', textContent: '', dataset: {}, scrollTop: 0, classList: { add() {}, remove() {} } };
+  const c = vm.createContext({ console, Math, Date: class extends Date { static now() { return clock; } }, setTimeout: f => { f(); return 0; }, document: { getElementById: el, querySelectorAll: () => [] } });
+  c.window = c; for (const f of ['data', 'items-extra', 'recipes-ur', 'adventure', 'honors', 'duel']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+  return { c, el };
+}
+const { RIFT_DUEL: U, RIFT_DATA: D } = game().c;
+
+// ---- The board. The tofu is a square whose diagonal is the radius, so no cut hits every place.
+const mid = [0, 1800], off = U.fit([0, 900, 0]), side = t => { const [a, b] = U.corners(t); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+assert(Math.abs(side([0, 0, 0]) * Math.SQRT2 - 1000) < 1); { const q = U.corners([100, 50, 333]), d = (i, j) => Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]); assert(Math.abs(d(0, 1) - d(1, 2)) < 1e-6 && Math.abs(d(0, 2) - d(1, 3)) < 1e-6, 'a square'); }
+assert.equal(U.points(mid, [0, 0, 0]), 100, 'through the middle: two equal halves'); assert.equal(U.points(mid, [0, 0, 270]), 100); assert.equal(U.points(mid, off), 0, 'at the rim the cut through the middle misses');
+assert.equal(U.points([1800, 0], off), 0, 'either way round'); assert(U.points(mid, [0, 150, 0]) > U.points(mid, [0, 250, 0]) && U.points(mid, [0, 250, 0]) > 0, 'nearer to half scores more');
+for (let i = 0; i < 500; i++) { const t = U.chance('t'), c = U.chance('c'); assert(U.corners(t).every(p => Math.hypot(...p) <= 1003)); same(U.fit(t), t, 'a place on the board stays'); assert.notEqual(U.arcOf(c[0]), U.arcOf(c[1])); const p = U.points(c, t); assert(Number.isInteger(p) && p >= 0 && p <= 100); }
+assert.equal(U.readCut([10, 400]), null, 'both ends on one arc'); assert.equal(U.readCut([10, 1e9]), null); assert.equal(U.readCut('x'), null); assert.equal(U.readTofu([1, 2]), null); assert.equal(U.readTofu([0, NaN, 0]), null);
+assert(U.corners(U.readTofu([3000, 3000, 0])).every(p => Math.hypot(...p) <= 1003), 'a place outside is pulled onto the board');
+assert.equal(U.points(null, [0, 0, 0]), 0); assert.equal(U.points(mid, null), 100, 'whoever hides a broken place bears it');
+// No single cut is best against everything, and none is worthless.
+{ const rim = Array.from({ length: 72 }, (_, i) => U.fit([Math.round(1000 * Math.cos(i * Math.PI / 36)), Math.round(1000 * Math.sin(i * Math.PI / 36)), i * 50 % 900])), mean = c => rim.reduce((s, t) => s + U.points(c, t), 0) / rim.length;
+  assert(mean([350, 1450]) > mean(mid), 'against tofu at the rim a cut beside the middle is better'); assert(U.points([350, 1450], [0, 0, 0]) < 20, 'against tofu in the middle it is not'); }
+// ---- Totals, a tie, the draw and the stakes.
+const S = (c, t) => ({ c: [c, c, c], t: [t, t, t] });
+same(U.judge(S(mid, off), S(mid, [0, 0, 0])), { steps: [[100, 0], [100, 0], [100, 0]], a: 300, b: 0, won: 'challenger', even: false });
+{ const tie = U.judge(S(mid, [0, 0, 0]), S(mid, [0, 0, 0])); assert(tie.even && tie.won === 'keeper'); }
+{ const seen = {}; for (let ms = 1.8e12; ms < 1.8e12 + 729; ms++) { const d = U.drawn(ms); d.forEach((id, k) => assert(id[0] === (k < 3 ? 'c' : 't') && Math.floor(id[1] / 3) === k % 3)); seen[d] = (seen[d] || 0) + 1; } assert.equal(Object.keys(seen).length, 729, 'every mix comes up, each as often'); }
+same(U.stakes(2500, 320), [10, 50, 100, 200]); same(U.stakes(1e6, 1e6), [10, 50, 100, 200, 500]); same(U.stakes(29, 5000), []);
+{ const rules = fs.readFileSync('firestore.rules', 'utf8'), R = D.DUEL; assert.equal(Math.max(...R.stakes), R.most);
+  for (const t of [`stake >= ${R.stakes[0]}`, `stake <= ${R.most}`, `stake + ${D.FAME.floor}`, `list.size() <= ${R.perDay}`, `data.n <= ${R.atKeeper}`]) assert(rules.includes(t), 'the rules say the same: ' + t); assert(R.perDiner === 2 && R.perDay === 3, 'the rules refuse three at one diner'); }
+// ---- The save.
+same(U.normalize(null), { set: null, past: [], draft: null, sent: '', day: 0, net: 0, done: 0, last: 0, seen: [] }); assert.equal(U.normalize({ set: { v: 5, c: [], t: [] } }).set, null, 'half a set is none');
+
+// ---- Two players on one fake server, which hides what the real rules hide.
+const server = { signs: {}, parts: {}, matches: {}, passes: {}, gates: {}, asked: [] }, denied = () => Object.assign(new Error('Missing or insufficient permissions'), { code: 'permission-denied' });
+function player(uid, rep) {
+  const { c, el } = game(), log = { mail: [], left: 0 }, state = { rep, duel: undefined }, own = c.RIFT_DUEL, H = c.RIFT_HONORS; el('socialTabs').dataset.page = 'duel';
+  const api = {
+    sign: async id => copy(server.signs[id] || null), signs: async () => [], some: async () => Object.values(server.signs).map(copy), gate: async id => server.gates[id] || null, pass: async () => copy(server.passes[uid] || null),
+    put: async (sign, set) => { if (server.down) throw new Error('offline'); server.signs[uid] = copy(sign); if (set) server.parts[uid] = { v: sign.v, ...copy(set) }; },
+    part: async (to, id) => { const p = server.passes[uid]; server.asked.push(id); if (p?.to !== to || p.v !== server.parts[to].v || !own.drawn(p.at).includes(id)) throw denied(); const x = server.parts[to][id[0]][+id[1]]; if (!x) throw denied(); return copy(x); },
+    match: async (to, id) => copy(server.matches[to]?.find(m => m.id === id) || null), incoming: async (id, since) => (server.matches[id] || []).filter(m => m.at > since).map(copy),
+    challenge: async (to, m, day) => { if (server.down) throw new Error('offline'); if (m.v !== server.signs[to].v) throw denied(); clock += 5; const p = server.passes[uid], list = [...(p?.day === day ? p.list : []), to]; if (list.length > 3 || list.filter(x => x === to).length > 2) throw denied();
+      server.passes[uid] = { day, list, to, v: m.v, at: clock }; (server.matches[to] ??= []).push({ ...copy(m), at: clock, id: `${uid}_${day}_${list.length}` }); if (server.lost) throw new Error('no answer'); }
+  };
+  const G = { state, synced: true, touch() {}, save() {}, hud() {}, cue() {}, toast() {}, stake(n) { const moved = Math.max(n, Math.min(0, 20 - state.rep)); state.rep += moved; return moved; } };
+  const page = own.create({ G, H, user: () => ({ uid }), raw: x => x, esc: x => x, api: () => api, friends: () => [], who: () => ({ uid, code: 'ABCD2345', name: uid, look: 8, frame: '' }),
+    shop: async id => ({ uid: id, name: id, rep: players[id].state.rep, bossSprite: 8 }), mail: (title, text) => log.mail.push(title + ' ' + text), show() {}, leave() { log.left++; } });
+  return players[uid] = { uid, state, page, T: page._test, el, log, html: () => el('socialTabs').innerHTML + el('socialBody').innerHTML + el('socialFoot').innerHTML };
+}
+const players = {}, nine = (c, t) => ({ c: Array(9).fill(c), t: Array(9).fill(t) }), settle = () => new Promise(r => setImmediate(() => setImmediate(() => setImmediate(r))));
+const arm = async (p, set) => { p.T.edit('keep'); p.T.kit = copy(set); p.T.pick(0); p.T.place(); await settle(); };
+const duel = async (p, to, stake, moves, origin = '') => { await p.page.choose(to, origin); p.T.stake = stake; p.T.edit('fight'); p.T.kit = copy(moves); p.T.pick(0); p.T.place(); for (let i = 0; i < 40; i++) await settle(); };
+(async () => {
+  const a = player('ann', 1000), b = player('bob', 300);
+  await a.page.choose('bob', ''); assert(a.html().includes('现在不接受踢馆'), 'a diner without a set cannot be challenged');
+  await arm(b, nine(mid, [0, 0, 0])); assert(server.signs.bob && b.state.duel.set && !b.state.duel.draft); same(Object.keys(server.signs.bob).sort(), ['code', 'frame', 'look', 'name', 'uid', 'v'], 'the sign tells nothing about the set');
+  await a.page.choose('bob', ''); assert(a.html().includes('先设好自己的守门') && !a.html().includes('id="duelGo"'), 'no challenge without an own set'); await arm(a, nine(mid, off));
+
+  // The challenger wins; the keeper pays when the game is opened again, once.
+  await duel(a, 'bob', 200, S(mid, off), 'visit');
+  assert.equal(a.state.rep, 1200); assert(a.html().includes('踢馆成功') && a.html().includes('300')); assert.equal(server.asked.length, 6, 'only the six drawn pieces are read');
+  assert(!/duel-tofu|duel-cut/.test(a.html()), 'the card shows no moves'); for (const word of ['theirs', '"c":[[0,1800]']) assert(!JSON.stringify({ ...a.state.duel, set: 0 }).includes(word), 'the save keeps nothing of the keeper');
+  a.page.back(); assert.equal(a.log.left, 1, 'back to the diner it was opened from');
+  assert.equal(b.state.rep, 300); await b.page.rest(); assert.equal(b.state.rep, 100); assert(b.log.mail[0].includes('ann') && b.log.mail[0].includes('−200') && !/刀 |躲 /.test(b.log.mail[0])); await b.page.rest(); assert.equal(b.state.rep, 100); await a.page.rest(); assert.equal(a.state.rep, 1200, 'nobody is paid twice'); assert.equal(U.netToday(a.state), 200); assert.equal(U.netToday(b.state), -200);
+
+  // The keeper wins. A stake above what the keeper has is not offered. An answer that gets lost does not lose the duel.
+  await arm(b, nine(mid, off)); clock += 1000; assert.equal(b.state.duel.past.length, 1);
+  await a.page.choose('bob', ''); assert(/data-dstake="100"[^>]*disabled/.test(a.html()) && !/data-dstake="50"[^>]*disabled/.test(a.html()));
+  server.lost = true; await duel(a, 'bob', 50, S([350, 1450], [0, 0, 0])); server.lost = false; assert(a.html().includes('踢馆失败'), a.html()); assert.equal(a.state.rep, 1150); await b.page.rest(); assert.equal(b.state.rep, 150);
+  a.page.back(); await a.page.choose('bob', ''); assert(a.html().includes('今天已经踢过这家店 2 次')); assert(/id="duelGo" disabled/.test(a.html()));
+
+  // A tie moves nothing. A keeper who changed the set after a match still settles it with the old one.
+  const c = player('cat', 500); await arm(c, nine(mid, [0, 0, 0])); await duel(a, 'cat', 100, S(mid, [0, 0, 0])); assert(a.html().includes('平分')); assert.equal(a.state.rep, 1150);
+  await arm(c, nine(mid, off)); await c.page.rest(); assert.equal(c.state.rep, 500); assert(c.log.mail[0].includes('守住')); a.page.back(); await a.page.choose('cat', ''); assert(a.html().includes('今天的 3 次用完了'));
+  // Another day. The game was closed after the challenge was sent: the end comes by mail.
+  clock += 86400000; const day = U.dayOf(clock); server.passes.cat = { day, list: ['bob'], to: 'bob', v: server.signs.bob.v, at: ++clock }; server.matches.bob.push({ id: `cat_${day}_1`, from: 'cat', fromName: 'cat', stake: 100, v: server.signs.bob.v, set: JSON.stringify([mid, mid, mid, [0, 0, 0], [0, 0, 0], [0, 0, 0]]), at: clock });
+  await c.page.rest(); assert.equal(c.state.rep, 400); assert(c.log.mail.some(x => x.includes('上次踢馆失败'))); await b.page.rest(); assert.equal(b.state.rep, 250);
+  // A false match cannot take more than the most, nor fame below the floor; one for a set this save never had does nothing.
+  server.matches.bob.push({ id: 'x1', from: 'x', stake: 1e9, v: server.signs.bob.v, set: JSON.stringify([[350, 1450], [350, 1450], [350, 1450], off, off, off]), at: ++clock }, { id: 'x2', from: 'x', stake: 100, v: 1, set: '[]', at: ++clock });
+  const was = b.state.rep; await b.page.rest(); assert(b.state.rep >= 20 && b.state.rep <= was + 500);
+  // Offline: the set waits in the save and goes out later.
+  server.down = true; await arm(b, nine([400, 2200], off)); assert(b.html().includes('网络不太顺')); const v = b.state.duel.set.v; assert.notEqual(server.signs.bob.v, v); server.down = false; await b.page.rest(); assert.equal(server.signs.bob.v, v);
+  console.log('Duel passed');
+})().catch(e => { console.error(e); process.exit(1); });

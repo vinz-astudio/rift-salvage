@@ -149,6 +149,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     discoveredMerchants: [],
     had: {},   // codex entries that can leave again (furniture, gear, skills, machines), once owned: 'tab:id'
     honors: window.RIFT_HONORS.normalize(),
+    duel: window.RIFT_DUEL.normalize(),   // knife duels with other diners: the set behind the own door, and which duels were settled (duel.js)
     rares: [],   // ids of D.RARES that were found
     met: [],   // creatures, bosses and ruin sites the player ran into, for the codex
     finds: {},   // likes the player found by cooking, only for foods that have some: { food: { f: flavours, t: textures, n: ones the codex entry has not shown yet } }
@@ -399,6 +400,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return f || t ? [[id, { ...(f ? { f } : {}), ...(t ? { t } : {}), ...(n ? { n } : {}) }]] : [];
     }));
     save.honors = window.RIFT_HONORS.normalize(save.honors);
+    save.duel = window.RIFT_DUEL.normalize(save.duel);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
     // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
     if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.start;
@@ -5058,6 +5060,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (kind !== 'up' && !silent) countFame(kind);
     return n;
   }
+  // Fame won or lost in a knife duel (duel.js), never below the floor. The rows by reason are about guests; today's sum of the duels stands beside them (RIFT_DUEL.netToday). Returns the points really moved.
+  function stakeFame(n) {
+    const moved = Math.max(n, Math.min(0, D.FAME.floor - state.rep));
+    if (moved) { state.rep += moved; pushEvent(moved > 0 ? _t`🔪 踢馆赢了，名声 +${moved}` : _t`🔪 踢馆输了，名声 −${-moved}`); }
+    return moved;
+  }
   function countFame(kind) { const k = FAME_KEYS.indexOf(kind); if (k > 0) state.books.fame.min.at(-1)[5 + k]++; }
   // { mins: minutes covered, up to 60; hour and today: { in, food, pay, fine, out, net }; big: spent once today }
   function readBooks() {
@@ -6381,7 +6389,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderDinerInfo() {
     const seats = tableCount(), vessels = getTotalVesselsInVault(), waiting = waitingInside(), short = D.shortMoney, H = window.RIFT_HONORS;
     state.dirtyTables = [...new Set(state.dirtyTables)].filter(idx => Number.isInteger(idx) && idx >= 0 && idx < seats && !state.seats[idx]);
-    const { mins, hour, today, big } = readBooks(), fame = readFame(), net = n => (n < 0 ? '−' : n > 0 ? '+' : '') + short(Math.abs(n)), sign = n => n < 0 ? 'loss' : 'gain';
+    const { mins, hour, today, big } = readBooks(), fame = readFame(), duels = window.RIFT_DUEL.netToday(state), net = n => (n < 0 ? '−' : n > 0 ? '+' : '') + short(Math.abs(n)), sign = n => n < 0 ? 'loss' : 'gain';
     const bar = (all, parts) => `<div class="books-bar" aria-hidden="true">${parts.map(([kind, n]) => `<i class="${kind}" style="width:${100 * n / Math.max(all, 1)}%"></i>`).join('')}</div>`;
     const span = n => n < 60 ? _t`最近 ${n} 分钟` : _t('最近 1 小时'), sums = (up, down, last, icon, a) => `<div class="books-sums"><div><small>${up}</small><b>${short(a[0])}</b></div><div><small>${down}</small><b>${short(a[1])}</b></div><div class="${sign(a[0] - a[1])}"><small>${last}</small><b>${icon}${net(a[0] - a[1])}</b></div></div>`;
     const fact = (name, n) => `<div><small>${name}</small><b>${n}</b></div>`, key = (kind, name, n) => `<span class="${kind}">${name} <b>${short(n)}</b></span>`;
@@ -6405,7 +6413,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           ${bar(Math.max(fame.hour.up, fame.hour.down), [['wait', fame.hour.wait], ['none', fame.hour.none], ['poor', fame.hour.poor], ['ill', fame.hour.ill], ['left', Math.max(0, fame.hour.net)]])}
           <div class="books-keys">${loss('wait', _t('等太久')) + loss('none', _t('没菜吃')) + loss('poor', _t('菜不够好')) + loss('ill', _t('中毒'))}</div>
         </div>
-        <div class="books-day"><span>${fame.today.net < 0 ? _t('今天净减') : _t('今天净增')} <b class="${sign(fame.today.net)}">${net(fame.today.net)}</b></span><span>${_t('增加')} <b>${short(fame.today.up)}</b> &nbsp;${_t('减少')} <b>${short(fame.today.down)}</b></span></div>
+        <div class="books-day"><span>${fame.today.net < 0 ? _t('今天净减') : _t('今天净增')} <b class="${sign(fame.today.net)}">${net(fame.today.net)}</b></span><span>${_t('增加')} <b>${short(fame.today.up)}</b> &nbsp;${_t('减少')} <b>${short(fame.today.down)}</b></span>${duels ? `<span>${_t('踢馆')} <b class="${sign(duels)}">${net(duels)}</b></span>` : ''}</div>
         <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
         <p class="diner-tip${warn ? ' warn' : ''}">${warn || (out ? _t`服务员在门口招客，客流 +${out}%` : D.FAME.expect(state.rep) < .5 ? _t('新店的客人不挑剔，招待好就涨名声') : _t`客人期待 ${D.FAME.expect(state.rep).toFixed(1)} 星，做得更好才涨名声`)}</p>
       </section>`;
@@ -9317,6 +9325,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get visiting() { return !!visitScene; },
     learnable: () => adventure.todo().learn,
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
+    stake: stakeFame,
     account: () => localAccount,
     openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,

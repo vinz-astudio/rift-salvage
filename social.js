@@ -239,7 +239,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
     if (safe.length) api()?.dropInbox(safe).catch(() => null);
     if (!wasSynced) { wasSynced = true; poll(); checkGuests(); }
-    boards.rest(); events.rest();
+    boards.rest(); events.rest(); duel.rest();
   });
   // The popularity board counts guests who finished the main line. Their diner tells: it has the last floor.
   const guestSeen = new Set();
@@ -332,8 +332,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     life = window.RIFT_VISIT.open(visiting, ticker);
     G.visit(sceneOf(visiting)); G.note?.('visit');
     G.cue('tap');
-    renderVisitBar();
+    renderVisitBar(); askDoor(visiting);
     ticker(life.info().open ? _t`🏪 你走进了 ${visiting.name} 的餐厅` : _t`🔒 ${visiting.name} 的餐厅现在没有开门`);
+  }
+  // The key for a challenge shows only at a diner that takes them.
+  async function askDoor(shop) {
+    try { shop.duel = !!await window.RiftCloud?.duel?.sign(shop.uid); } catch { return; }
+    if (visiting === shop && shop.duel && $('visitDuel')) $('visitDuel').hidden = false;
   }
   function leave() {
     if (!visiting) return;
@@ -365,12 +370,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
         ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
+        <button class="pill-btn" id="visitDuel" ${v.duel ? '' : 'hidden'}>踢馆</button>
         ${v.fromStroll ? _t('<button class="pill-btn" id="visitNext">下一家</button>') : ''}
         <button class="pill-btn amber" id="visitHome">回自己店</button>
       </div>`;
     $('visitOrder').onclick = () => openView('menu');
     if ($('visitAdd')) $('visitAdd').onclick = () => requestFriend(v);
     if ($('visitNext')) $('visitNext').onclick = stroll;
+    $('visitDuel').onclick = () => duel.choose(v.uid, 'visit');
     $('visitHome').onclick = leave;
   }
 
@@ -508,6 +515,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
     who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks'), signIn: () => { closeModal(); G.openAccount('account'); } });
   const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal() });
+  const duel = window.RIFT_DUEL.create({ G, H, user, raw, esc, api: () => window.RiftCloud?.duel, friends: () => S().friends, shop: async uid => readShop(await api().shop(uid)),
+    who: () => ({ uid: user().uid, code: myCode(), name: myName(), look: myLook(), frame: H.badge(G.state).frame }), mail: (title, text, extra) => addMail('player', 'record', title, text, extra),
+    show: () => openWindow('duel'), leave: () => closeModal() });
   // The player's own pages share one window, opened by the face in the top left corner.
   const PAGES = { me: ['meTabCard', _t('名片')], marks: ['meTabMarks', _t('成就')], board: ['meTabBoard', _t('排行')], friends: ['meTabFriends', _t('好友')] };
   function meTabs(page) {
@@ -525,25 +535,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const floorsLeft = () => D.FLOORS.length - 1 - G.state.floor;
   const closedNote = text => `<div class="account-card me-closed"><b>${_t`🔒 再扩建 ${floorsLeft()} 次开放`}</b><small>${text}</small></div>`;
   let view = null, mailTab = 'official', reviewing = null;
-  function openView(name) {
-    if (name !== 'menu') reviewing = null;
-    events.leave();
+  function openWindow(name) {
+    events.leave(); if (view === 'duel' && name !== 'duel') duel.gone();
     view = name;
     if (name === 'mail') mailTab = Object.keys(TABS)[0];
+    $('socialTabs').dataset.page = view;
     $('socialModal').classList.add('open');
+  }
+  function openView(name) {
+    if (name !== 'menu') reviewing = null;
+    if (name === 'duel') return duel.open();
+    openWindow(name);
     G.cue('tap');
     renderView();
     G.pageTop($('socialBody'));
     if (name === 'friends') meetFriends();
     if (name === 'mail' || name === 'friends') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
   }
-  function closeModal() { G.closeDishPic?.(); $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
+  function closeModal() { G.closeDishPic?.(); duel.gone(); $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
   const render = () => { if ($('socialModal').classList.contains('open')) renderView(); };
   function renderView() {
     $('socialTabs').dataset.page = view; $('socialFoot').innerHTML = '';
     if (view === 'mail') renderMail();
     else if (view === 'friends') renderFriends();
     else if (view === 'menu') renderMenu();
+    else if (view === 'duel') duel.draw();
     else if (view === 'me') renderMe();
     else if (view === 'marks') renderMarks();
     else if (view === 'board' || view === 'event') {
@@ -718,13 +734,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   $('btnMail').onclick = () => openView('mail');
   $('btnStroll').onclick = stroll;
+  $('btnDuel').onclick = () => openView('duel');
   $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast(_t('请先登录 Google 游戏账户'));
   $('btnMe').onclick = () => openView('me');
   $('btnRankDiner').onclick = () => openRanks('diner');
   $('btnRankBoss').onclick = () => openRanks('boss');
   $('btnRankCodex').onclick = () => openRanks('codex');
   $('raidEvent').onclick = () => openView('event');
-  const stepBack = () => { if (view !== 'event' || !events.back()) closeModal(); };
+  const stepBack = () => { if (view === 'event' ? !events.back() : view === 'duel' ? !duel.back() : true) closeModal(); };
   $('closeSocial').onclick = stepBack;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) stepBack(); };
 
@@ -739,6 +756,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   });
   setInterval(() => { if (!document.hidden) poll(); }, R.pollSec * 1000);
   setInterval(() => { if (!document.hidden) pollNotices(); }, R.noticeSec * 1000);
+  setInterval(() => { if (!document.hidden) duel.rest(); }, R.pollSec * 5000);
   setInterval(() => { if (!document.hidden) openCard(); }, 4000);
   setTimeout(pollNotices, 3000);
   // Orders of the last 30 days are still in the book of payments, so those guests count from the start.
@@ -748,6 +766,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, leave, dropped, renamed, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
+      requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
   };
 })();

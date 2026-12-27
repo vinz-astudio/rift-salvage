@@ -46,6 +46,7 @@
     discoveredMerchants: [],
     had: {},   // codex entries that can leave again (furniture, gear, skills, machines), once owned: 'tab:id'
     honors: window.RIFT_HONORS.normalize(),
+    duel: window.RIFT_DUEL.normalize(),   // knife duels with other diners: the set behind the own door, and which duels were settled (duel.js)
     rares: [],   // ids of D.RARES that were found
     met: [],   // creatures, bosses and ruin sites the player ran into, for the codex
     finds: {},   // likes the player found by cooking, only for foods that have some: { food: { f: flavours, t: textures, n: ones the codex entry has not shown yet } }
@@ -296,6 +297,7 @@
       return f || t ? [[id, { ...(f ? { f } : {}), ...(t ? { t } : {}), ...(n ? { n } : {}) }]] : [];
     }));
     save.honors = window.RIFT_HONORS.normalize(save.honors);
+    save.duel = window.RIFT_DUEL.normalize(save.duel);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
     // Cans still in the box are used up at once. A clock that was set back does not lock the refill.
     if (!Number.isFinite(save.energyAt)) save.energy = D.ENERGY.start;

@@ -9,7 +9,7 @@ vm.runInContext('Date.now = () => wall()', c);
 const weeks = {}, blocked = [], sorted = w => Object.values(weeks[w] || {}).sort((a, b) => b.score - a.score);
 c.window.RiftCloud = { user: { uid }, social: { shop: async () => null, inbox: async () => [], notices: async () => [] }, ranks: { put: async () => {}, top: async () => [], of: async () => [], blocked: async () => blocked,
   eventPut: async (w, row) => { weeks[w] ??= {}; if (row) weeks[w][uid] = { ...row, scoreAt: now }; else delete weeks[w][uid]; }, eventTop: async (w, n) => sorted(w).slice(0, n), eventOf: async (w, ids) => sorted(w).filter(r => ids.includes(r.uid)) } };
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 let fight = null; const G = c.window.RIFT_GAME; c.window.RIFT_GAME = Object.create(G, { synced: { get: () => synced }, frenzy: { value: (spec, done) => { fight = { spec, done }; return true; } } });
 vm.runInContext(fs.readFileSync('social.js', 'utf8'), c, { filename: 'social.js' });
 const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.window, s = G.state, T = RIFT_SOCIAL._test.events._test, page = () => get('socialBody').innerHTML + get('socialFoot').innerHTML;

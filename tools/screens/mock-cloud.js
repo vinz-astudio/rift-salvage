@@ -30,4 +30,13 @@ window.RiftCloud.ranks = {
   eventPut: async (week, row) => { const i = scores.findIndex(r => r.uid === 'uid-me-123'); if (i >= 0) scores.splice(i, 1); if (row) scores.push({ ...row, scoreAt: 99 }); },
   eventTop: async (week, n) => [...scores].sort((a, b) => b.score - a.score).slice(0, n), eventOf: async (week, uids) => scores.filter(r => uids.includes(r.uid))
 };
+// Knife duels: two keepers with the same set, and this player's own door.
+const door = {}, passes = [], DAYNOW = () => Math.floor((Date.now() + 28800000) / 86400000), signs = [bob, ranks[0]].map(r => ({ id: r.uid, uid: r.uid, code: r.code, name: r.name, look: 9, frame: '', v: 1 }));
+const keeperSet = { c: [[2000, 200], [1500, 3300], [900, 2700], [100, 1500], [2300, 500], [1800, 3200], [700, 2000], [3000, 1000], [400, 2100]], t: [[400, 300, 200], [-500, 0, 0], [0, 0, 450], [300, -400, 100], [0, 600, 0], [-300, -300, 300], [500, 100, 800], [0, -500, 450], [-200, 400, 600]] };
+let duelMatch = null;
+window.RiftCloud.duel = {
+  sign: async uid => signs.find(x => x.uid === uid) || door.sign || null, signs: async uids => signs.filter(x => uids.includes(x.uid)), some: async () => signs,
+  put: async (sign, set) => { door.sign = sign; if (set) door.set = set; }, part: async (uid, id) => keeperSet[id[0]][+id[1]], match: async () => duelMatch, pass: async () => passes.at(-1) || null, gate: async () => null, incoming: async () => [],
+  challenge: async (to, match, day) => { duelMatch = match; passes.push({ day, list: [...(passes.at(-1)?.list || []), to], to, v: match.v, at: Date.now() }); }
+};
 window.dispatchEvent(new CustomEvent('rift-cloud-change'));

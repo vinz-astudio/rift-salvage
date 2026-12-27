@@ -8,9 +8,9 @@ function boot(save) {
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: true },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   vm.runInContext('Date.now = () => wall()', c);
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, clock: runClock, book, read: readBooks, fame: readFame, move: moveFame, blameFor, blame, info: renderDinerInfo, buy: buyWallItem };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, clock: runClock, book, read: readBooks, fame: readFame, move: moveFame, stake: stakeFame, blameFor, blame, info: renderDinerInfo, buy: buyWallItem };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, get };
@@ -80,6 +80,8 @@ assert.equal(boot(JSON.parse(JSON.stringify(s))).read().hour.in, 5);
   old2.info(); html = old2.get('dinerInfo').innerHTML; assert(html.includes('中毒 <b>−320</b>') && html.includes('等太久 <b>1 次 · −5</b>'), html);
   old2.state.seenAt = now; old2.state.lastStaffMin = Math.floor(now / min);
   assert.equal(json(boot(JSON.parse(JSON.stringify(old2.state))).fame().hour.times), json(old2.fame().hour.times), 'still unknown after a reload'); }
-// A new way to change the reputation must go through moveFame, or the card tells a wrong story.
-assert.equal(fs.readFileSync('app.js', 'utf8').match(/state\.rep\s*[-+]?=[^=]/g).length, 1);
+// A new way to change the reputation must go through moveFame, or the card tells a wrong story. Knife duels (stakeFame) are the one other way: the card shows their sum of the day.
+assert.equal(fs.readFileSync('app.js', 'utf8').match(/state\.rep\s*[-+]?=[^=]/g).length, 2);
+{ const g = boot(); g.info(); assert(!g.get('dinerInfo').innerHTML.includes('踢馆')); g.state.rep = 500; assert.equal(g.stake(-600), -480, 'never below the floor'); assert.equal(g.stake(200), 200); assert.equal(g.state.rep, 220);
+  g.state.duel.day = Math.floor((now + 28800000) / 86400000); g.state.duel.net = -50; g.info(); assert(/踢馆 <b class="loss">−50/.test(g.get('dinerInfo').innerHTML)); }
 console.log('books ok');

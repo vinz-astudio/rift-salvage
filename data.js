@@ -1383,6 +1383,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Payer and diner must agree on the day, so it is the same everywhere: it starts at midnight UTC+8.
     ordersPerDay: 3, payBackDays: 30, dayShift: 8 * 3600000 };
 
+  // Knife duels between diners (duel.js). stakes: fame the challenger can put up; most and the daily limits are checked by the server too (firestore.rules).
+  // perDay: challenges a player makes, perDiner: at the same diner, atKeeper: how often one diner can be challenged. shown: diners offered at once.
+  // showMs: how long both sets can be seen; stepMs: one step of the cutting.
+  const DUEL = { stakes: [10, 50, 100, 200, 500], most: 500, perDay: 3, perDiner: 2, atKeeper: 3, shown: 8, showMs: 7000, stepMs: 2800 };
+
   // Gold in full, with commas; and short for narrow places (12.3k, 1.23m, 4.5b), rounded down so it never shows more than there is.
   const money = n => (Number(n) || 0).toLocaleString('en-US');
   function shortMoney(n) {
@@ -1401,7 +1406,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
-    UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
+    UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,

@@ -37,7 +37,7 @@ function boot(save, pixelCanvas) {
   });
   let skipped = 0; c.wall = () => Date.now() + skipped; vm.runInContext('Date.now = () => wall()', c);
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
-  for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'events', 'app']) {
+  for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
     if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, where: () => staffPos, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; liftSheet(true); renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });

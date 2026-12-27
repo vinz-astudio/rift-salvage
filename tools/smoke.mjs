@@ -26,6 +26,8 @@ await game('new player', async (p, press) => {
   await press('btnCodex'); await press('.vault-card'); for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore']) await press(key); await press('btnModeRest', 600);
   await press('btnDaily'); await press('btnDaily');
   await press('btnEditLayout', 900); await press('btnBuildDone', 700);
+  // A set for the own door, every piece placed or drawn, then a diner to challenge.
+  await press('btnDuel', 500); await press('duelSet'); await press('duelOk'); await press('duelFill'); await press('duelOk', 700); if (!await p.js('__RIFT_TEST__.getState().duel.set?.t.length === 9')) faults.push('new player: the duel set was not kept'); await press('[data-dfoe]', 700); await press('[data-dstake="50"]'); await press('duelLeave'); await press('closeSocial');
   for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
   await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');
   await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');
