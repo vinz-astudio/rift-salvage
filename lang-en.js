@@ -1977,7 +1977,7 @@ window.RIFT_EN = {
   "掌心回气": "Palm Breath",
   "恢复 {0} 颗心，满心时改为 {1} 伤害": "Restore {0} heart(s); at full hearts, deal {1} damage",
   "铁板挡击": "Griddle Guard",
-  "接下来 {0} 次失误不掉心": "Next {0} miss(es) cost no heart",
+  "格挡 +{0}（最多叠到 {1}）。发动后到本场结束，每层格挡让伤害 +{2}%": "Block +{0} (stacks up to {1}). From then until the fight ends, each block gives +{2}% damage",
   "热汤泼洒": "Hot Soup Splash",
   "接下来 {0} 次按中各加 9 伤害": "Next {0} hits deal +9 damage each",
   "研磨破绽": "Grind Opening",
