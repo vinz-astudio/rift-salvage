@@ -1528,6 +1528,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // A text with its damage: the share of the attack, then what that is with the attack of now.
     const withDamage = text => text.replace(/ ?\[(\d+)\]/g, '<em class="dealt">≈$1</em>');
     const skillText = (id, on, rank) => withDamage(SKILLS[id].text(skillInfo(id, on, rank).power, might()));
+    // What the next level makes of a skill on this trigger (none: the bare skill): its text with every number that grows marked (on a trigger: from → to, as the page shows no line of now for it), and whether any does.
+    // Counts are whole, so a level can leave a number as it is: then the page says so instead of showing the same line twice.
+    function nextText(id, on, rank) {
+      const cut = /(\d+(?:\.\d+)?)/, was = skillText(id, on, rank).split(cut); let grows = false;
+      const html = skillText(id, on, rank + 1).split(cut).map((part, i) => i % 2 && part !== was[i] ? (grows = true, `<b class="grown">${on ? was[i] + '→' : ''}${part}</b>`) : part).join('');
+      return { html, grows };
+    }
+    // The reactions whose damage goes by the level of the skill that sets them off (REACTIONS: the ones that use p).
+    const LEVELLED = { heat: ['heat+oil'], oil: ['heat+oil', 'oil+shock'], shock: ['oil+shock'] };
     // The share of the attack a skill has before level and trigger, also for one that strikes later or by chance (skillInfo counts only what is sure).
     // 0 when its damage does not grow with them.
     const baseShare = id => { const at = p => Number(SKILLS[id].text(p, 1).match(/(\d+)%[^\d[]*\[/)?.[1] || 0), n = at(1); return n && Math.abs(at(2) - 2 * n) < 2 ? n : 0; };
@@ -1562,6 +1571,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<h3 class="trip-head">${_t('属性反应')}</h3><p class="exp-note">${_t('带属性的技能会在敌人身上留下属性。再打上另一种属性，两种一起用掉，引发反应。亮起的是现在这套技能能引发的。')}</p>
         <div class="react-list">${Object.entries(REACTIONS).map(([key, r]) => `<div class="react-row ${ready(key) ? 'on' : ''}"><div class="react-mix">${key.split('+').map(el => `<span>${tasteTag(el)}<small>${ELEMENTS[el].name}</small></span>`).join('<em>+</em>')}</div><b>${r.name}</b><p>${withDamage(r.text(might()))}</p></div>`).join('')}</div>`;
     }
+    // The next level: the bare skill, the slots it sits in with their triggers, and the reactions it sets off.
+    function treeNext(id) {
+      const react = typeof SKILLS[id].el === 'string' && LEVELLED[SKILLS[id].el];
+      const r = rankOf(id), next = (tag, on) => { const x = nextText(id, on, r); return `<div class="tree-line next"><em>${tag}</em><span>${x.grows ? x.html : react ? _t('技能本身和现在一样') : _t('和现在一样，这一级没有提升')}</span></div>`; };
+      const used = adv().skills.slice(0, slots()).map((k, i) => k.ids.includes(id) && TRIGGERS[k.on].power !== 1 ? next(_t`第 ${i + 1} 格 ${times2(TRIGGERS[k.on].power)}`, k.on) : '').join('');
+      return next(`Lv.${r + 1}`, null) + used + (react ? `<div class="tree-line next"><em>${_t('反应伤害')}</em><span>${react.map(k => REACTIONS[k].name).join(' / ')} ${times2(rankPower(r))} → <b class="grown">${times2(rankPower(r + 1))}</b></span></div>` : '');
+    }
     let treePick = null, treeCol = 0;   // the tapped skill (none: no panel) and, apart from it, the branch on show
     const forgetTree = () => { treePick = null; };   // the window opens again: no skill tapped
     function treeHtml() {
@@ -1577,7 +1593,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const detail = () => {
         const n = TREE[id], r = rankOf(id), why = blocked(id), taste = tasteOf(id), more = r < TREE_RULES.maxRank, line = (tag, rank, on) => `<div class="tree-line ${on ? 'next' : ''}"><em>${tag}</em><span>${skillText(id, null, rank)}</span></div>`;
         return `<div class="war-foot tree-detail"><div class="war-foot-head">${skillPic(id)}<div><b>${SKILLS[id].name}</b>${pips(r)}${taste ? `<small>${taste}</small>` : ''}</div>${more ? `<button class="gold-key" id="btnLearn" ${why ? 'disabled' : ''}><b>${r ? _t('升级') : _t('学会')}</b><small>${_t`${n.row} 点`}</small></button>` : `<span class="tree-full">${_t('已满级')}</span>`}</div>
-          ${r ? line(_t`现在 Lv.${r}`, r) : ''}${more ? line(r ? `Lv.${r + 1}` : _t('学会后'), r + 1, true) : ''}${why && more ? `<div class="tree-why">${why}</div>` : ''}</div>`;
+          ${r ? line(_t`现在 Lv.${r}`, r) : ''}${more ? r ? treeNext(id) : line(_t('学会后'), 1, true) : ''}${why && more ? `<div class="tree-why">${why}</div>` : ''}</div>`;
       };
       return `${levelHead(combatLevelInfo(a.bxp || 0))}
         <div class="subtabs tree-tabs">${tabs}</div>
@@ -1934,7 +1950,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         shown = true; sync(); paint(); last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
       },
       close() { if (statusClock != null) { clearInterval(statusClock); statusClock = null; } shown = false; path = []; if (step) { step = null; look(); } cancelAnimationFrame(raf); if (lit) saveMap(true); },
-      renderEquip, renderSkillTree, forgetTree, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, giveGear, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
+      renderEquip, renderSkillTree, forgetTree, treeNext, tasteOf, statLine, rankOf, sites, sitesOf, icon: api.icon, startRuinRoute, frenzy, settle, giveGear, fighter, attackInfo, skillInfo, gearDiff, hardness, busy: () => fighting,
       dump() { sync(); return { seed: seedNow, lit: lit.dump() }; },
       leave(map) { left = true; if (map) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} } },
       restore(map) {

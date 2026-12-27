@@ -933,6 +933,11 @@ console.log('One difficulty scale and rift levels passed');
 // The skill page names the trigger's multiplier, the share of the attack and the damage it makes now, all read from the rules.
 { const y = boot(); y.g.open?.('trip', 'gear'); const ad = y.g.adventure, a = y.adv, pane = y.get('tabSkills'); a.tree = { torch: 1, counter_parry: 1, dark_dish: 2 }; a.bxp = 0; a.skills = [{ on: 'sharp3', ids: ['dark_dish'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))];
   ad.renderSkillTree(pane, 'slots'); const html = pane.innerHTML, x = ad.skillInfo('dark_dish', 'sharp3');
-  assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html)); }
+  assert(html.includes('×' + y.A.TRIGGERS.sharp3.power + '</em>') && html.includes('触发倍率') && html.includes('×' + x.rank + '</b>') && html.includes('技能倍率') && /class="dealt">≈\d+</.test(html));
+  // The tree shows what the next level brings: grown numbers marked, for the bare skill and for the slot it sits in, or a plain word that nothing grows.
+  const tree = (id, on) => { a.tree = { ...Object.fromEntries(Object.keys(y.A.TREE).map(k => [k, 1])) }; a.skills[0] = { on, ids: [id] }; return ad.treeNext(id); };
+  const dull = [], none = '和现在一样'; for (const id of Object.keys(y.A.TREE)) { const t = tree(id, 'combo3'); assert(t.includes('class="grown"') || t.includes(none), id); if (t.includes(none)) dull.push(id); }
+  assert.deepEqual(dull.sort(), ['counter_parry', 'iron_plate', 'overcharge'], 'only whole counts can stand still'); assert(tree('torch', 'combo3').includes('<b class="grown">88</b>%') && tree('torch', 'combo3').includes('反应伤害'));
+  assert(tree('counter_parry', 'sharp3').includes('第 1 格 ×2') && tree('counter_parry', 'sharp3').includes('<b class="grown">2→3</b>'), 'two and a half presses are three'); }
 
 (async () => { for (const f of later) await f(); console.log(`Adventure: ${later.length} steps with a question passed`); })().catch(e => { console.error(e); process.exit(1); });

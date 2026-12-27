@@ -4349,4 +4349,8 @@ window.RIFT_EN = {
   "测试赛。正式对局会是 {0}。": "Test match. A real duel would be {0}.",
   "只在这台设备，不限次数，名声不变": "On this device only. No limit, Rep unchanged",
   "先替它摆好 9 刀 9 躲，再去踢它": "Place its 9 cuts and 9 hides, then challenge it",
+  "反应伤害": "Reaction damage",
+  "第 {0} 格 {1}": "Slot {0} {1}",
+  "技能本身和现在一样": "The skill itself stays as it is now",
+  "和现在一样，这一级没有提升": "Same as now: this level adds nothing",
 };
