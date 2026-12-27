@@ -6656,7 +6656,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ${D.TIERS.map((t, i) => `<div class="permit-bar">${D.rarity(t.id)}<div class="permit-track"><i style="width:${chances[i]}%;background:${t.color}"></i></div><b>${chances[i] ? chances[i] + '%' : '—'}</b><small>${taps(t.hits) ? _t`按 ${taps(t.hits)} 次` : _t('直接连点')}</small></div>`).join('')}
         <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
       </section>
-      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / 108</b></div>
+      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / ${D.UR_RECIPES.length}</b></div>
       <details class="rule-fold" data-fold="levels"><summary>${_t('全部等级对比')} (%)</summary>
         <div class="exp-table"><table class="prob-table">
           <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>
