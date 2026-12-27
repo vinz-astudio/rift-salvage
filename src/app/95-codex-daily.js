@@ -103,7 +103,7 @@
           ['👑', _t('首领'), _t('每位首领都可能掉，评级 S 以上才有。难度越高，品质越好。')], window.RIFT_GUIDE?.gifts.includes(e.id) && ['📜', _t('主线任务'), _t('途中会送 1 件。')]].filter(Boolean) }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;
-    return { id, ico: D.kitPic(id) || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1))], ways: () => {
+    return { id, ico: D.kitPic(id) || k.ico, name: k.name, sec: A.BRANCHES[A.TREE[id].col], have: lv, note: lv ? 'Lv.' + lv : '', about: () => [adventure.tasteOf(id), k.text(1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1), undefined, 1 + A.TREE_RULES.rankStep * Math.max(0, lv - 1))], ways: () => {
       const tool = D.UTENSILS.find(u => u.id === id && Object.keys(u.cost || {}).length), from = A.TREE[id].from;
       return [['📖', _t('技能树'), _t('在「技能配置」用技能点学习和升级。') + (from ? _t`要先学「${A.SKILLS[from].name}」。` : '') + (tool ? _t`需要厨具：${tool.name}。` : '')]];
     } }; });

@@ -109,8 +109,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Griddle Guard: its shields come on top of the ones the player has, up to `most`. Once it went off, every shield held makes all damage `each` stronger until
   // the fight ends. A miss costs a shield and so some damage: it pays the player who does not slip, where Counter Parry saves the one who does.
   // Simulated: shields alone change nothing, .05 is the best skill of all.
-  const PLATE = { most: 6, each: .03 };
-  const turns = p => Math.round(3 * p), times = p => Math.max(1, Math.round(p));
+  const PLATE = { most: 6, each: .03, grow: .02 }, plateEach = lv => PLATE.each + PLATE.grow * (lv - 1);
+  // Whole counts can stand still from one level to the next, so the skills that give nothing but a count have a second number that grows with the level alone
+  // (lv: rankPower, 1 to 1.5). Surge Crit: more damage per hit in a row. Counter Parry: more charge for a miss it stops.
+  const surgeOf = lv => Math.round(10 + 12 * (lv - 1)), parryFill = lv => SAVED + 4 * (lv - 1);
+  const turns = p => Math.ceil(3 * p - 1e-9), times = p => Math.max(1, Math.round(p));
   // All damage is a percentage of the attack, never a fixed number, so a skill keeps its worth to the end of the game.
   // text(p, m): p is the power, m the attack over ATTACK.base. It shows the percentage and, when m is given, what that comes to now.
   const dealt = (n, p, m = 1) => Math.round(n / 100 * ATTACK.base * p * m);
@@ -118,7 +121,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SKILLS = {
     torch: { name: _t('火把猛击'), ico: '🔥', el: 'heat', text: (p, m) => _t`造成 ${dmg(70, p, m)} 伤害`, go: (b, p) => b.hurt(70 * p) },
     hands: { name: _t('掌心回气'), ico: '🧤', text: (p, m) => _t`恢复 ${times(p)} 颗心，满心时改为 ${dmg(45, p, m)} 伤害`, go: (b, p) => b.lives < b.maxLives ? b.heal(times(p)) : b.hurt(45 * p) },
-    iron_plate: { name: _t('铁板挡击'), ico: '🛡️', text: p => _t`格挡 +${times(p)}（最多叠到 ${PLATE.most}）。发动后到本场结束，每层格挡让伤害 +${Math.round(PLATE.each * 100)}%`, go: (b, p) => { b.guard = Math.max(b.guard, Math.min(PLATE.most, b.guard + times(p))); b.plate = true; } },
+    iron_plate: { name: _t('铁板挡击'), ico: '🛡️', text: (p, m, lv = 1) => _t`格挡 +${times(p)}（最多叠到 ${PLATE.most}）。发动后到本场结束，每层格挡让伤害 +${Math.round(plateEach(lv) * 1000) / 10}%`, go: (b, p, self, lv = 1) => { b.guard = Math.max(b.guard, Math.min(PLATE.most, b.guard + times(p))); b.plate = Math.max(b.plate, plateEach(lv)); } },
     boil_pot: { name: _t('热汤泼洒'), ico: '🍲', el: 'heat', text: (p, m) => _t`接下来 ${turns(p)} 次按中各加 ${dmg(40, 1, m)} 伤害`, go: (b, p) => { b.burn = Math.max(b.burn, turns(p)); } },
     mortar: { name: _t('研磨破绽'), ico: '🪨', text: p => _t`接下来 ${turns(p)} 次按中，精准范围变大`, go: (b, p) => { b.open = Math.max(b.open, turns(p)); } },
     smoker: { name: _t('烟雾扰敌'), ico: '💨', text: p => _t`接下来 ${turns(p)} 次，按中范围加宽四成`, go: (b, p) => { b.wide = Math.max(b.wide, turns(p)); } },
@@ -126,9 +129,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     fry_drum: { name: _t('滚油爆发'), ico: '🛢️', el: 'oil', text: (p, m) => _t`造成 ${dmg(75, p, m)} 伤害，敌人过半血时加倍`, go: (b, p) => b.hurt(75 * p * (b.hp > b.max / 2 ? 2 : 1)) },
     microwave: { name: _t('脉冲连击'), ico: '📡', el: 'shock', text: (p, m) => _t`造成 ${dmg(40, p, m)} 伤害，每连中 1 次再加 ${dmg(7, p, m)}（最多算 20 次）`, go: (b, p) => b.hurt((40 + 7 * Math.min(20, b.combo)) * p) },
     quantum: { name: _t('裂隙斩'), ico: '⚛️', text: (p, m) => _t`造成 ${dmg(155, p, m)} 伤害`, go: (b, p) => b.hurt(155 * p) },
-    overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: (p, m) => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 ${dmg(10, 1, m)} 伤害（最多算 10 次）`, go: (b, p) => { b.sureCrit = Math.max(b.sureCrit, times(p)); } },
+    overcharge: { name: _t('蓄能必爆'), ico: '⚡', el: 'shock', text: (p, m, lv = 1) => _t`接下来 ${times(p)} 次命中必暴击，每连中 1 次再加 ${dmg(surgeOf(lv), 1, m)} 伤害（最多算 10 次）`, go: (b, p, self, lv = 1) => { b.surge = b.sureCrit ? Math.max(b.surge, surgeOf(lv)) : surgeOf(lv); b.sureCrit = Math.max(b.sureCrit, times(p)); } },
     vamp_feast: { name: _t('嗜血盛宴'), ico: '🩸', text: (p, m) => _t`造成 ${dmg(115, p, m)} 伤害，4 连击以上时额外回 1 心`, go: (b, p) => { b.hurt(115 * p); if (b.combo >= 4 && b.lives < b.maxLives) b.heal(1); } },
-    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: p => _t`之后 ${times(p)} 次失误不掉心，首领的反击和中毒也挡得住（触发当次不算）`, go: (b, p) => { b.parry = Math.max(b.parry, times(p)); } },
+    counter_parry: { name: _t('弹反架势'), ico: '⚔️', text: (p, m, lv = 1) => _t`之后 ${times(p)} 次失误不掉心，首领的反击和中毒也挡得住（触发当次不算）。每挡住 1 次，蓄力 +${parryFill(lv)}%`, go: (b, p, self, lv = 1) => { b.parryFill = b.parry ? Math.max(b.parryFill, parryFill(lv)) : parryFill(lv); b.parry = Math.max(b.parry, times(p)); } },
     fever_beat: { name: _t('狂热节拍'), ico: '🎵', text: p => _t`接下来 ${turns(p)} 次命中加快节奏、连击 +2 且伤害 +15%`, go: (b, p) => { b.fever = Math.max(b.fever, turns(p)); } },
     armor_break: { name: _t('破甲重击'), ico: '💥', text: (p, m) => _t`造成 ${dmg(60, p, m)} 伤害，接下来 ${turns(p)} 次命中敌人受伤 +20%`, go: (b, p) => { b.hurt(60 * p); b.vuln = Math.max(b.vuln, turns(p)); } },
     combo_lock: { name: _t('磁力锁连'), ico: '🧲', el: 'shock', text: (p, m) => _t`造成 ${dmg(85, p, m)} 伤害，之后 ${times(p)} 次失误不断连击并加宽下次判定（由失误触发时无效）`, go: (b, p) => { b.hurt(85 * p); if (!b.still) b.lock = Math.max(b.lock, times(p)); } },
@@ -140,10 +143,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     last_bite: { name: _t('最后一口'), ico: '🍙', text: (p, m) => _t`每场一次：致命失误时改为回到 2 颗心，并造成 ${dmg(265, p, m)} 伤害。用过后改为 ${dmg(100, p, m)} 伤害`, go: (b, p) => { if (b.saved) b.hurt(100 * p); else b.last = Math.max(b.last, 265 * p); } },
     cryo: { name: _t('速冻锁鲜'), ico: '🧊', el: 'cold', text: (p, m) => _t`造成 ${dmg(65, p, m)} 伤害，下一次属性反应效果加倍`, go: (b, p) => { b.hurt(65 * p); b.boost = 1; } },
     sousvide: { name: _t('慢煮入味'), ico: '🌡️', text: p => _t`接下来 ${turns(p)} 次按中，把四成伤害另外存进锅里，煮好或再次发动时一起放出`, go: (b, p) => { b.serve(); b.stew = turns(p); } },
-    centrifuge: { name: _t('离心回响'), ico: '🧬', text: p => _t`把上一个发动的技能再放一次，威力 ${Math.round(100 * p)}%`, go: (b, p) => { const was = b.prior; if (!was) return b.hurt(80 * p); b.cast(was.id, was.p * p); b.prior = was; } },
+    centrifuge: { name: _t('离心回响'), ico: '🧬', text: p => _t`把上一个发动的技能再放一次，威力 ${Math.round(100 * p)}%`, go: (b, p) => { const was = b.prior; if (!was) return b.hurt(80 * p); b.cast(was.id, was.p * p, was.p * p, was.lv); b.prior = was; } },
     dark_dish: { name: _t('黑暗料理'), ico: '☠️', el: b => Object.keys(ELEMENTS)[Math.floor(b.rng() * 4)], text: (p, m) => _t`随机一种：${dmg(175, p, m)} 伤害、回心加格挡、减速加宽、伤害加蓄力。属性也随机`, go: (b, p) => DARK[Math.floor(b.rng() * DARK.length)](b, p) },
     prep: { name: _t('提前备料'), ico: '🔪', text: p => _t`其他格的触发进度 +${times(p)}，蓄力 +${Math.round(8 * p)}%`, go: (b, p, self) => { b.prep(times(p), self); b.fill(8 * p); } },
-    feast: { name: _t('满汉全席'), ico: '🍱', text: p => _t`从所有技能格里随机抽 3 个技能各发动一次，威力 ${Math.round(35 * p)}%（离心回响和提前备料除外）`, go: (b, p) => { const pool = b.skills.flatMap(s => s.ids).filter(k => !COPIES.includes(k.id)); for (let i = 0; i < 3 && pool.length && b.hp > 0; i++) { const [k] = pool.splice(Math.floor(b.rng() * pool.length), 1); b.cast(k.id, .35 * p * rankPower(k.rank)); } } }
+    feast: { name: _t('满汉全席'), ico: '🍱', text: p => _t`从所有技能格里随机抽 3 个技能各发动一次，威力 ${Math.round(35 * p)}%（离心回响和提前备料除外）`, go: (b, p) => { const pool = b.skills.flatMap(s => s.ids).filter(k => !COPIES.includes(k.id)); for (let i = 0; i < 3 && pool.length && b.hp > 0; i++) { const [k] = pool.splice(Math.floor(b.rng() * pool.length), 1); { const own = .35 * p * rankPower(k.rank); b.cast(k.id, own, own, rankPower(k.rank)); } } } }
   };
   // Percent of the attack a skill deals at once at power 1, without its conditions. A skill not listed deals none by itself.
   const SKILL_HIT = { torch: 70, freezer: 160, fry_drum: 75, microwave: 40, quantum: 155, vamp_feast: 115, armor_break: 60, combo_lock: 85, oven: 60, kiln: 85, solar: 105, jar: 35, cryo: 65 };
@@ -246,18 +249,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       mark: null, reacts: [], zap: 0, boost: 0, prior: null, steam: 0, steamDmg: 0, steamHeal: 0, stew: 0, pot: 0, last: 0, saved: false,
       lastCrit: false, broken: false, taken: 1, venom: 0, drip: 0, stats, rng: Math.random,
       skills: picked.map(k => ({ on: k.on, ids: k.ids || [{ id: k.id, rank: k.rank || 1 }], count: 0 })),
-      plate: false, plated: () => b.plate ? PLATE.each * Math.min(PLATE.most, b.guard) : 0,           // what the shields add to all damage, see PLATE
+      plate: 0, surge: 0, parryFill: 0, plated: () => b.plate * Math.min(PLATE.most, b.guard),           // what the shields add to all damage, see PLATE
       might: () => (ATTACK.base + b.bonus) / ATTACK.base,
       hurt(n) { if (b.still) return; n = Math.round(n / 100 * ATTACK.base * b.might() * b.amp * b.taken); b.hp = Math.max(0, b.hp - n); b.dealt += n; }, heal(n) { if (b.lives + n > b.maxLives) b.drip = 0; b.lives = Math.min(b.maxLives, b.lives + n); },
       fill(n) { if (b.still) return; b.charge = Math.max(b.charge, Math.min(99, b.charge + n)); },                     // a skill never tops the bar up by itself
       // Moves the other slots on, but the last step always takes a press.
       prep(n, self) { for (const k of b.skills) { const on = TRIGGERS[k.on]; if (!k.ids.some(o => o.id === self) && !on.charge && !on.start) k.count = Math.max(k.count, Math.min(on.need - 1, k.count + n)); } },
       serve() { if (b.still) return; const n = b.pot; b.pot = 0; b.stew = 0; if (n) b.hurt(n); },
-      // own: the power without the trigger's share, which is what an echo repeats.
-      cast(id, p, own = p) {
+      // own: the power without the trigger's share, which is what an echo repeats. lv: the power of the level alone.
+      cast(id, p, own = p, lv = 1) {
         const k = SKILLS[id];
-        k.go(b, p, id);
-        if (!COPIES.includes(id)) b.prior = { id, p: own };
+        k.go(b, p, id, lv);
+        if (!COPIES.includes(id)) b.prior = { id, p: own, lv };
         const el = typeof k.el === 'function' ? k.el(b) : k.el;
         if (el) b.taste(el, p);
       },
@@ -300,7 +303,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const critChance = Math.min(.65, .05 + (stats.crit || 0) + Math.min(10, b.combo) * .04);
           let dmg = (sharp ? ATTACK.sharp : ATTACK.press) * comboMult;
           b.lastCrit = b.sureCrit > 0 || b.zap > 0 || b.rng() < critChance;
-          const extra = b.sureCrit > 0 ? 10 * Math.min(10, b.combo) : 0;           // on top, never multiplied
+          const extra = b.sureCrit > 0 ? (b.surge || surgeOf(1)) * Math.min(10, b.combo) : 0;           // on top, never multiplied
           if (b.sureCrit > 0) b.sureCrit--;
           if (b.zap) b.zap--;
           if (b.lastCrit) dmg *= 1.6;
@@ -318,7 +321,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const many = k.ids.length > 1 && b.rng() < allChance(stats), share = many ? Math.min(1, SLOT_RULES.share / k.ids.length) : 1;
           if (many) all = true;
           const before = DUR_KEYS.map(key => b[key] || 0);
-          for (const o of many ? k.ids : [k.ids[k.ids.length > 1 ? Math.floor(b.rng() * k.ids.length) : 0]]) { if (b.hp <= 0) break; b.cast(o.id, on.power * share * rankPower(o.rank), share * rankPower(o.rank)); fired.push(o.id); }
+          for (const o of many ? k.ids : [k.ids[k.ids.length > 1 ? Math.floor(b.rng() * k.ids.length) : 0]]) { if (b.hp <= 0) break; b.cast(o.id, on.power * share * rankPower(o.rank), share * rankPower(o.rank), rankPower(o.rank)); fired.push(o.id); }
           let bestKey = null, bestVal = 0;
           DUR_KEYS.forEach((key, j) => {
             const v = b[key] || 0;
@@ -344,7 +347,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // Each once per press at most, so reactions cannot feed each other without end.
         if (b.reacts.length) for (const k of b.skills) if (TRIGGERS[k.on].react && b.hp > 0) fire(k, TRIGGERS[k.on]);
         if (chargeFull || chargeFired) b.charge = 0;
-        b.still = false; if (!hit && b.lives >= had) b.fill(SAVED);
+        b.still = false; if (!hit && b.lives >= had) b.fill(parried ? b.parryFill || SAVED : SAVED);
         return { fired, all, reacts: b.reacts, tasted: b.tasted, dealt: b.dealt, saved, parried, crit: b.lastCrit, combo: b.combo, comboL: b.comboL, comboR: b.comboR, charge: b.charge, chargeFired, chargeFull, comboMult };
       },
       rushHit(forceCrit = false) {
@@ -801,7 +804,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // One skill on one trigger (none: the bare skill). base = percent of the attack it deals directly (0: none), ratio = base x rank x trigger as a share of the attack, hit = what that is in points now, text = what it does with the real numbers.
     function skillInfo(id, on = null, rank = Math.max(1, rankOf(id))) {
       const base = SKILL_HIT[id] || 0, parts = { rank: rankPower(rank), trigger: on ? TRIGGERS[on].power : 1 }, power = parts.rank * parts.trigger;
-      return { base, ...parts, attack: attack(), power, ratio: base * power / 100, every: on ? TRIGGERS[on].every || 0 : 0, hit: dealt(base, power, might()), text: SKILLS[id].text(power) };
+      return { base, ...parts, attack: attack(), power, ratio: base * power / 100, every: on ? TRIGGERS[on].every || 0 : 0, hit: dealt(base, power, might()), text: SKILLS[id].text(power, undefined, parts.rank) };
     }
     // What putting a piece on would change, stat by stat; the crafted weapon and armour are taken into account.
     function gearDiff(id) {
@@ -1527,7 +1530,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const rate = v => v.every ? _t`平均按 ${v.every} 次发动 1 次` : '';
     // A text with its damage: the share of the attack, then what that is with the attack of now.
     const withDamage = text => text.replace(/ ?\[(\d+)\]/g, '<em class="dealt">≈$1</em>');
-    const skillText = (id, on, rank) => withDamage(SKILLS[id].text(skillInfo(id, on, rank).power, might()));
+    const skillText = (id, on, rank) => withDamage(SKILLS[id].text(skillInfo(id, on, rank).power, might(), rankPower(rank)));
     // What the next level makes of a skill on this trigger (none: the bare skill): its text with every number that grows marked (on a trigger: from → to, as the page shows no line of now for it), and whether any does.
     // Counts are whole, so a level can leave a number as it is: then the page says so instead of showing the same line twice.
     function nextText(id, on, rank) {
