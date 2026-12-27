@@ -686,7 +686,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 auto !i
   .lab-method { min-height: 46px; } .lab-method > :is(.kit, .kit-sign) { font-size: 34px; }
   .lab-dock { gap: 5px; } .lab-keys .heat-btn { min-height: 44px; } .lab-target input { height: 26px; } .pot-empty .kit { font-size: 64px; }
 }
-@media (max-height: 600px) { .lab-method small { display: none; } }
+@media (max-height: 600px) { .lab-method small { display: none; } #labFilter { position: static; } #btnPickDone { min-height: 44px; } #btnPickDone small { display: inline; margin-left: 8px; } .pot-empty { min-height: 96px; } .pot-empty .kit { font-size: 44px; } }
 
 .lab-input {
   width: 100%; padding: 9px 11px; font-size: 16px;
@@ -1100,6 +1100,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .build-sheet { position: absolute; inset: auto 0 0; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 0 8px calc(4px + var(--safe-bot)); background: #201d25; border-top: 3px solid #af7142; transition: height .26s cubic-bezier(.2,.8,.3,1); }
 .build-panel.up .build-sheet { height: 208%; box-shadow: 0 -10px 26px #0009; }
 .build-panel.up:has(.build-tray:not([hidden])) .build-sheet { height: 172%; } .build-panel.up .build-tray { bottom: calc(172% + 8px); }
+@media (max-height: 600px) { .build-panel.up:has(.build-tray:not([hidden])) .build-sheet { height: 112%; } .build-panel.up .build-tray { bottom: calc(112% + 8px); } }
 .tray-card .tray-keys { flex: none; display: grid; gap: 6px; }
 .tray-card .tray-keys .pill-btn { border: 2px solid #6b4026; background: #ffbd4a; color: #3a2016; opacity: 1; }
 .tray-card .tray-keys .pill-btn.ok { border-color: #1f3f2c; background: #2f6b45; color: #fff; }
@@ -1110,7 +1111,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 /* The piece that was picked waits here, apart from the catalogue, until it is dragged into the diner. */
 .build-tray { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); max-width: 420px; margin: auto; display: grid; grid-template-columns: 1fr 44px; align-items: center; padding: 6px 4px 6px 6px; border: 2px solid #c98a4e; border-radius: 14px; background: #201d25f2; box-shadow: 0 6px 16px #0008; transition: bottom .26s cubic-bezier(.2,.8,.3,1); }
 .build-tray[hidden], .build-info[hidden] { display: none !important; }
-.build-panel.pulling .build-tray { opacity: 0; }
+.build-panel.pulling .build-tray { opacity: 0; } #app:has(.draft-bar:not([hidden])) .build-panel:not(.pulling) .build-tray { display: none; }   /* a piece that waits for its place must be seen */
 .tray-card { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 76px; padding: 4px 10px 4px 6px; border-radius: 10px; background: #a99c8b; color: #4a2c22; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .tray-card.ready { background: #f3e3c4; outline: 2px dashed #c9742e; outline-offset: -5px; cursor: grab; touch-action: none; }
 .tray-card .game-sprite { --icon: 68px; flex: none; }
@@ -2539,6 +2540,16 @@ span.rarity {
 .guide-ring b { position:absolute; right:-3px; bottom:-16px; font-size:26px; line-height:1; filter:drop-shadow(0 2px 2px #000a); }
 @keyframes guide-beat { from { opacity:.65; } to { opacity:1; } }
 @media (prefers-reduced-motion: reduce) { .guide-ring { animation:none; } }
+/* The dark round the thing to press, and the words beside it. The dark lets every press through; only a talk holds them (.guide-catch). */
+.guide-veil { position:absolute; inset:0; z-index:53; background:#0b0710; opacity:.66; pointer-events:none; animation:guide-dark .22s ease-out; } .guide-catch { position:absolute; inset:0; z-index:55; }
+.guide-veil[hidden], .guide-catch[hidden], .guide-talk[hidden] { display:none; } @keyframes guide-dark { from { opacity:0; } }
+.guide-ring.talking b { display:none; }
+.guide-talk { position:absolute; z-index:56; box-sizing:border-box; width:min(300px, calc(100% - 20px)); padding:12px 12px 10px 14px; border:3px solid #efad56; border-radius:16px; background:#fff3d8; color:#3b2822; box-shadow:0 5px #0b071066, 0 8px 22px #000a; }
+.guide-talk p { margin:0 0 8px; font-size:16px; font-weight:800; line-height:1.45; } .guide-talk > div { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; }
+.guide-talk .text-key { min-width:72px; padding-left:0; color:#7a5a48; text-align:left; } .guide-talk .text-key[hidden] { display:block; visibility:hidden; } .guide-talk .pill-btn { min-width:78px; min-height:40px; }
+.guide-talk span { display:flex; gap:5px; } .guide-talk span i { width:7px; height:7px; border-radius:50%; background:#d9c4a0; } .guide-talk span i.on { background:#c9601f; }
+.guide-talk[data-side]::before { content:""; position:absolute; left:calc(var(--tip) - 9px); width:14px; height:14px; border:3px solid #efad56; background:#fff3d8; transform:rotate(45deg); }
+.guide-talk[data-side=""]::before { display:none; } .guide-talk[data-side="below"]::before { top:-11px; border-right-color:transparent; border-bottom-color:transparent; clip-path:polygon(0 0,100% 0,0 100%); } .guide-talk[data-side="above"]::before { bottom:-11px; border-left-color:transparent; border-top-color:transparent; clip-path:polygon(100% 0,100% 100%,0 100%); }
 .guide-calm .todo::after { display:none; }      /* at first only the ring points somewhere */
 .guide-sheet { max-width:370px; } .guide-sheet > small { color:var(--amber); font-weight:900; } .guide-sheet h2 { margin:-4px 0 0; font-size:21px; color:#fff0d2; }
 .guide-sheet .help-lines { margin-top:0; font-size:15px; } .guide-sheet .craft-btn { min-height:48px; font-size:16px; }

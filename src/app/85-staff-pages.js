@@ -232,7 +232,7 @@
           <div class="contract">
             <span>${_t('签约费')}<b>${COIN}${tpl.hireFee}</b></span>
             <span>${_t('日薪（每小时）')}<b>${COIN}${tpl.wage}</b></span>
-            <button class="craft-btn ${hired ? 'built' : ''}" data-hire="${tpl.id}" ${can ? '' : 'disabled'}>${hired ? _t('已聘请') : _t('聘请')}</button>
+            <button class="craft-btn ${hired ? 'built' : ''}" data-hire="${tpl.id}" ${hired ? '' : `data-fee="${tpl.hireFee}"`} ${can ? '' : 'disabled'}>${hired ? _t('已聘请') : _t('聘请')}</button>
           </div>
         </div>
       `;

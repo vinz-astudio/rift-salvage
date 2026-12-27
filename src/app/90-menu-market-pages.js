@@ -309,7 +309,7 @@
   const floorReady = floor => { const deeds = floorDeeds(floor); return !!floor && state.gold >= floor.cost && stockHas(floor.parts || {}) && (!deeds.length || deeds.some(x => x[1])); };
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
-    const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next);
+    const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next), fee = next && floorReady({ ...next, cost: 0 }) ? `data-fee="${next.cost}"` : '';
     pane.innerHTML = '<div id="dinerInfo"></div>' + _t`<div class="card-list">
         <div class="card-row ${next ? '' : 'done'}">
           <div class="rec-ico">🏗️</div>
@@ -319,7 +319,7 @@
             ${deeds.length ? `<div class="rec-desc">${_t('还要完成：')}${deeds.map(([text, ok]) => `<span style="color:${ok ? '#9ef0aa' : '#ffbd6b'}">${ok ? '✓ ' : ''}${text}</span>`).join(_t(' 或 '))}</div>` : ''}
             ${next?.parts ? `<div class="rec-desc">${_t('建材：')}</div>${partChips({ cost: next.parts })}` : ''}
           </div>
-          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${floorReady(next) ? '' : 'disabled'}>${next ? _t`<span>扩建</span><b>${COIN}${D.money(next.cost)}</b>` : _t('已满级')}</button>
+          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${fee} ${floorReady(next) ? '' : 'disabled'}>${next ? _t`<span>扩建</span><b>${COIN}${D.money(next.cost)}</b>` : _t('已满级')}</button>
         </div>` + Object.entries(D.UPGRADES).map(([key, u]) => {
       const lv = state.upgrades[key];
       const isMax = lv >= u.max;
@@ -334,7 +334,7 @@
             <div class="level-track" aria-hidden="true" style="--progress:${100 * lv / u.max}%"></div>
             <div class="rec-desc">${u.desc(lv)}</div>
           </div>
-          <button class="craft-btn ${isMax ? 'built' : ''}" data-upg="${key}" ${can ? '' : 'disabled'}>
+          <button class="craft-btn ${isMax ? 'built' : ''}" data-upg="${key}" ${isMax ? '' : `data-fee="${cost}"`} ${can ? '' : 'disabled'}>
             ${isMax ? _t('已满级') : _t`<span>升级</span><b>${COIN}${D.money(cost)}</b>`}
           </button>
         </div>

@@ -8,5 +8,5 @@ const failed = [], run = ([cmd, file]) => new Promise(done => {
   job.on('close', code => { clearTimeout(stop); if (code) { failed.push(file); console.log(`FAIL ${file}\n${text.trim().split('\n').slice(-25).join('\n')}\n`); } else console.log('ok   ' + file); done(); });
 });
 const queue = [...jobs]; await Promise.all([1, 2, 3].map(async () => { while (queue.length) await run(queue.shift()); }));
-if (!quick) await run([process.execPath, 'tools/smoke.mjs']);
-console.log(failed.length ? `\nNOT READY: ${failed.join(', ')}` : `\nREADY: ${jobs.length + !quick} checks in ${Math.round((Date.now() - started) / 1000)} s`); process.exit(failed.length ? 1 : 0);
+if (!quick) await Promise.all(['tools/smoke.mjs', 'tools/screens/guide-play.mjs'].map(file => run([process.execPath, file])));
+console.log(failed.length ? `\nNOT READY: ${failed.join(', ')}` : `\nREADY: ${jobs.length + (quick ? 0 : 2)} checks in ${Math.round((Date.now() - started) / 1000)} s`); process.exit(failed.length ? 1 : 0);

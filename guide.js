@@ -129,7 +129,7 @@
     if (G.editMode) return leaveWindow();
     if (!['hub', 'map', 'ar'].includes(G.mainMode)) return toScene('btnModeMap', TRIP);
     if (G.window) return leaveWindow();
-    if (G.mainMode !== 'ar') return ['#expedition', S().cruiseActive ? _t('往下滑，点「继续巡航」') : _t('往下找到「巡航探索」，点「出发」')];
+    if (G.mainMode !== 'ar') return ['#expedition', S().cruiseActive ? _t('点「继续巡航」') : _t('点「巡航探索」的「出发」')];
     if (!S().cruiseActive) return ['#btnDepartCruise', _t('点「出发巡航」，不花能源')];
     return null;
   }
@@ -344,6 +344,48 @@
   // Nothing else is open that the player has to answer first.
   const calm = () => $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && $('awayCard').hidden && $('advCard').hidden && !has('.merchant-modal.open:not(#guideModal)');
 
+  // ---- What is said the first time the way leads to a thing. aim: the selector of that step. Each line: [what it lights up, '' = the thing itself; the words].
+  // '@.x' = the box .x the thing stands in; a * at the end of aim = whatever begins like that. in: only in these steps. Short lines, one idea each. Numbers come from the rules of the game.
+  const TALKS = [
+    { id: 'places', aim: '#btnFarm', in: ['first'], pages: [['.mode-row', _t('这一排是四个地方：餐厅、探险、培育、图鉴。')], ['', _t('食材从「培育」种出来，先去那里看看。')]] },
+    { id: 'plot', aim: '.plot.ripe', in: ['first'], pages: [['', _t('这是一块地。种下食材，过一会儿就熟。')], ['', _t('熟了不会枯萎，随时可以收，直接进仓库。')]] },
+    { id: 'trip', aim: '#btnModeMap', in: ['catch'], pages: [['', _t('想要更多种类的食材，就要出门去抓。')]] },
+    { id: 'cruise', aim: '#expedition', in: ['catch'], pages: [['', _t('巡航会打开相机，在你身边找次元洞。不开相机也能玩。')], ['', _t('洞里有食材，路上还会遇到旅商和遗迹。')],
+      ['#energyTop', _t`这是传送能源。把抓到的东西送回家，每次用 ${D.BOX_TELEPORT_COST} 点。`], ['#energyTop', _t`挑战首领也用它。每 6 小时补 ${D.ENERGY.add} 点，最多补到 ${D.ENERGY.most} 点。`], ['', _t('出发不花能源。点它，出门吧！')]] },
+    { id: 'scan', aim: '#mainScanPad', pages: [['', _t('「扫描」会找出附近的次元洞。')], ['', _t('画面的颜色，会影响扫到哪一类食材。')]] },
+    { id: 'rift', aim: '#btnExploreHole', pages: [['.hole-readout', _t('对准画面中间的次元洞，这里会写出它是哪一类。')], ['', _t('进去以后，指针转到亮色区，就按「抓住！」。')]] },
+    { id: 'haul', aim: '#btnTeleBox', pages: [['#btnBag', _t('抓到的东西先放在收纳箱里，还没有到家。')], ['#btnReturnCruise', _t('没传送就「返航」，箱子里的东西会丢掉。')], ['', _t`点「传送」，全部送回仓库，用 ${D.BOX_TELEPORT_COST} 点能源。`]] },
+    { id: 'menu', aim: '#btnMenu', in: ['dish'], pages: [['', _t('「菜单设计」：研究新菜，也在这里定价。')]] },
+    { id: 'pot', aim: '#btnLabAdd', in: ['dish'], pages: [['', _t('这是你的锅。先放进去的是主材，菜名跟着它。')]] },
+    { id: 'pick', aim: '[data-pick=*', in: ['dish'], pages: [['', _t('「余」是仓库里还有几份。')], ['', _t('「喜欢」是它合适的味道和口感。合得越多，菜越好吃。')]] },
+    { id: 'fire', aim: '#btnLabRun', in: ['dish'], pages: [['.pot-row', _t('开火以后，圆点往右走，食材越来越熟。')], ['.pot-row', _t('写着「香熟」就停火，再过去会烧焦。')], ['', _t('点一下开火，再点一下停火。烧焦了可以重来。')]] },
+    { id: 'serve', aim: '#btnServeDish', in: ['dish'], pages: [['', _t('出菜以后就写进菜单，客人来了就能点。')]] },
+    { id: 'quick', aim: '#grow-*', in: ['sow'], pages: [['', _t('速生作物 15 秒就熟，急用时种它。')]] },
+    { id: 'sow', aim: '#grow-*', in: ['guest', 'fix'], pages: [['', _t('这里写着能收几份、要种多久、用什么养料。')], ['', _t('关掉游戏，它也会继续长。')]] },
+    { id: 'guest', aim: '', in: ['guest'], when: () => G.mainMode === 'rest' && !G.window, pages: [['#goldTop', _t('客人吃完会付金币，加在这里。')], ['#repTop', _t('吃得满意会加名声。名声越高，客人越多。')], ['', _t('关掉游戏，餐厅也会继续营业，只是比较慢。')]] },
+    { id: 'box', aim: '#btnAddCol', pages: [['', _t`箱子越宽，一次带回家的越多，一样只用 ${D.BOX_TELEPORT_COST} 点能源。`]] },
+    { id: 'hire', aim: '[data-hire=*', pages: [['@.candidate', _t('厨师做菜，服务员端菜和收桌子。')], ['@.candidate', _t('签约费只付一次，日薪每小时付一次。')], ['@.candidate', _t('付不出日薪，忠诚会下降，降到零就离职。')]] },
+    { id: 'tools', aim: '[data-make=*', pages: [['@.card-row', _t('每件厨具都带来新的手法，能做出新的菜。')], ['@.card-row', _t('下面是要用的材料：绿色够了，红色还缺。')]] },
+    { id: 'layout', aim: '#btnEditLayout', pages: [['', _t('「布置」可以摆放、移动和收回家具。')]] },
+    { id: 'drag', aim: '#buildTray .ready', pages: [['', _t('按住这张卡片，拖到店里的空格，再放手。')]] },
+    { id: 'way', aim: '#btnLabMethod', in: ['soup'], pages: [['', _t('手法决定口感，也决定熟得多快。')], ['', _t('直火很快，容易焦。水煮比较慢，好控制。')]] },
+    { id: 'buy', aim: '#btnBuyOnce:not(:disabled)', pages: [['', _t('照菜单的需要，一次买齐。请了厨师，也会定时自动进货。')]] },
+    { id: 'order', aim: '[data-order-tab="1"]', pages: [['', _t('市场每小时换一批，不一定有你要的。')], ['', _t('「指定订货」想要什么都能订，但比较贵。')]] },
+    { id: 'upgrade', aim: '[data-upg=*', pages: [['@.card-row', _t('设施升级永久有效，越往上越贵。')]] },
+    { id: 'daily', aim: '#btnDaily', pages: [['', _t('每天有 4 个任务，平常玩就会完成。')], ['', _t('奖励当天要领，过了就换新的。')]] },
+    { id: 'floor', aim: '#btnExpand', pages: [['@.card-row', _t('扩建以后店面变大，放得下更多桌子。')], ['@.card-row', _t('越往后，除了金币还要建材和目标。')]] },
+    { id: 'wear', aim: '[data-place=*', pages: [['', _t('每个格子穿一件，穿上就变强。')]] },
+    { id: 'boss', aim: '.raid-keys', pages: [['#raidPick', _t('五位首领，各掉一类素材。点头像换首领。')], ['.raid-stage', _t('左右滑动卡片换难度。越难，掉得越多。')], ['#raidTry', _t('先「练习」：不花能源，也没有奖励。')], ['#raidGo', _t`「挑战」花 ${window.RIFT_ADVENTURE.BOSS_ENERGY} 点能源，要在 2 分钟内打完。`], ['', _t('评级越高掉得越多，S 级以上才掉装备。')]] },
+    { id: 'learn', aim: '#btnLearn', pages: [['', _t('战斗每升 1 级，给 5 点技能点。')], ['', _t('学会以后，还要放进格子才会发动。')]] },
+    { id: 'slot', aim: '[data-slotpick="0"]', pages: [['@.skill-slot', _t('每个格子有一个触发条件。')], ['@.skill-slot', _t('战斗中做到了，格子里的技能就自动放出来。')]] },
+    { id: 'craft', aim: '[data-craft]', pages: [['', _t('杂物可以做成装备，材料够了就能做。')]] },
+    { id: 'fix', aim: '#plot*', in: ['fix'], pages: [['', _t('荒废的地用废电线修好，就能多种一份。')]] },
+    { id: 'level', aim: '#farmUpgrade', pages: [['', _t('工厂升级后，能种更高级的食材，每批也收得更多。')]] },
+    { id: 'helper', aim: '#hireHelper', pages: [['', _t('帮手会替你收获，再种上，离线也会做。')]] },
+    { id: 'robot', aim: '#robotKey', pages: [['', _t('交给帮手以后，这块地会自动收、自动种。')]] },
+    { id: 'swap', aim: '[id^="swap-"]*', pages: [['', _t('用收成换零件，零件可以修地和升级工厂。')], ['', _t('交换订单不会过期，可以慢慢凑。')]] }
+  ];
+
   // ---- Pictures: small scenes put together from the game's own art, so nothing here can look different from the game.
   // SHEETS: file, columns, rows. A scene is [backdrop, ...things], a thing [sheet, cell, size, centre in %, foot in %, turned]. The size is in hundredths of the scene's height.
   const SHEETS = { people: ['people.png', 8, 4], act: ['act.png', 6, 2], furn: ['furn.png', 5, 4], icon: ['icons.png', 4, 4], foe: ['foes.png', 4, 1], grow: ['growth.webp', 3, 3], prop: ['advprops.png', 4, 3], camp: ['advcamp.png', 4, 1], boss: ['bosses.webp', 5, 1] };
@@ -460,7 +502,7 @@
   function openLast(ch = 3) {
     sheet('last', _t('主线任务完成'), _t('餐厅交给你了！'), gift(packOf(ch), _t('奖励已经收下')) + boxNote(ch) + lines(LAST), _t('开始经营'), closeCard);
   }
-  const closeCard = () => { $('guideModal').classList.remove('open'); tick(); };
+  const closeCard = () => { lifted = null; $('guideModal').classList.remove('open'); tick(); };
   function turnOff() {
     if (!skipAsked) { skipAsked = 1; $('guideSkip').textContent = _t('再点一次关闭指引。以后可以在「设置 › 教程」重新打开'); return; }
     S().guide.off = true; G.save(); closeCard();
@@ -500,33 +542,139 @@
     const lesson = window.RIFT_LESSONS?.current(), on = active(), show = !!(on || lesson) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting, bar = $('guideBar');
     $('app').classList.toggle('guide-calm', on && !lesson && here() === 0);
     if (bar.hidden === show) bar.hidden = !show;
-    if (!show) { $('guideRing').hidden = true; return; }
+    if (!show) { hush(false); hide(); return; }
     if (on) refill();
     const s = lesson || step(), ok = lesson ? window.RIFT_LESSONS.reached(s) : reached(s), [sel, text] = ok ? ['', ''] : s.next();
     const count = s.count && s.goal > 1 && !ok ? ` ${Math.max(0, Math.min(s.goal, Math.floor(s.count())))}/${s.goal}` : '', no = lesson ? _t('教程') : `${at(s.ch) + 1}/${SETS[s.ch].length}`;
     const html = `<span class="guide-no">${no}</span><span class="guide-text"><b>${ok ? '✓ ' : ''}${s.title}${count}</b><small>${ok ? _t('做到了！点这里领取奖励') : text}</small></span><i>${ok ? COIN + s.gold : '?'}</i><span class="guide-x" role="button" aria-label="${_t('中断教程')}">✕</span>`;
     if (html !== shown) { shown = html; bar.innerHTML = html; bar.classList.toggle('ok', ok); }
     if (!lesson && S().guide.seen[s.ch] !== at(s.ch) && !ok && calm() && !$('guideModal').classList.contains('open')) { if (!s.ch && !at(0) && S().guide.seen[0] === undefined) openIntro(); else openCard(); }
-    point(cardOpen() ? '' : sel);
+    if (talk) { if (!calm() || $('guideModal').classList.contains('open')) hush(false); else { const at = talk.pages[talk.i][0]; if (at) point(at); place(at); return; } }   // a panel may still be sliding: the light goes with it
+    const free = !cardOpen(), there = point(free ? sel : ''), t = on && !lesson && !ok && free && calm() && !$('guideModal').classList.contains('open') && (!sel || there) && talkFor(sel, s);
+    if (t) begin(t, sel);
   }
-  function point(sel) {
-    const ring = $('guideRing'), el = sel && [...document.querySelectorAll(sel)].find(x => x.offsetParent);
-    if (!el || has('.merchant-modal.open')) { ring.hidden = true; aim = ''; return; }
-    if (aim !== sel) { aim = sel; moved = false; }
-    const box = el.getBoundingClientRect(), app = $('app').getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
-    // Out of sight in a long page: brought into view once, then the player is free to scroll.
-    let clip = el.parentElement;
-    while (clip && clip !== $('app') && !(clip.scrollHeight > clip.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(clip).overflowY))) clip = clip.parentElement;
-    const view = (clip || $('app')).getBoundingClientRect(), dock = clip !== $('app') && clip?.querySelector('.lab-dock, .store-detail'), low = dock && !dock.contains(el) ? dock.getBoundingClientRect().top : view.bottom;
-    if (y < view.top + 6 || y > low - 14) {
-      ring.hidden = true;
-      if (!moved && clip !== $('app')) { moved = true; clip.scrollTop += y - (view.top + low) / 2; }
-      return;
+  // The part of the screen where el can be seen: inside every box that cuts it off, and clear of what lies over it (sticky keys, tabs).
+  const OWN = '#guideVeil, #guideRing, #guideTalk, #guideCatch, #toast';
+  const onKey = (el, x) => el.contains(x) || !!x.closest?.('.key-wrap, .tap-pad')?.contains(el);   // on an iPhone a touch layer lies over every key (feedback.js)
+  function windowOf(el, app) {
+    const v = { top: app.top, bottom: app.bottom, left: app.left, right: app.right };
+    let sy = null, sx = null;
+    for (let p = el.parentElement; p && p !== $('app'); p = p.parentElement) {
+      const css = getComputedStyle(p), r = p.getBoundingClientRect(), y = css.overflowY !== 'visible', x = css.overflowX !== 'visible';
+      if (y) { v.top = Math.max(v.top, r.top); v.bottom = Math.min(v.bottom, r.bottom); }
+      if (x) { v.left = Math.max(v.left, r.left); v.right = Math.min(v.right, r.right); }
+      if (!sy && /auto|scroll/.test(css.overflowY) && p.scrollHeight > p.clientHeight + 4) sy = p;
+      if (!sx && /auto|scroll/.test(css.overflowX) && p.scrollWidth > p.clientWidth + 4) sx = p;
     }
-    ring.hidden = false;
-    const top = Math.max(box.top - 4, view.top), bottom = Math.min(box.bottom + 4, low);   // only around what can be seen of it
-    Object.assign(ring.style, { left: box.left - app.left - 4 + 'px', top: top - app.top + 'px', width: box.width + 8 + 'px', height: bottom - top + 'px' });
+    const b = el.getBoundingClientRect(), tall = v.bottom - v.top;
+    for (const y of [Math.max(b.top, v.top) + 3, Math.min(b.bottom, v.bottom) - 3]) for (const f of [.2, .5, .8]) {
+      let over = document.elementsFromPoint(b.left + b.width * f, y).find(x => !x.closest(OWN));
+      if (!over || over.contains(el) || onKey(el, over)) continue;
+      while (over.parentElement && !over.parentElement.contains(el) && over.parentElement.getBoundingClientRect().height < tall * .6) over = over.parentElement;
+      const o = over.getBoundingClientRect();
+      if (o.height > tall * .6) continue;
+      if (o.top + o.height / 2 > (v.top + v.bottom) / 2) v.bottom = Math.min(v.bottom, Math.max(o.top, v.top)); else v.top = Math.max(v.top, Math.min(o.bottom, v.bottom));
+    }
+    return { v, sy, sx };
   }
+  // Puts all of el into that part, in its middle. Too big for it: its top. True when nothing had to move.
+  function bring(el, app) {
+    // A bar that lies over the list is only noticed while the thing is under it: what was found is kept, or it swings between two places.
+    const { v, sy, sx } = windowOf(el, app); if (tries) { v.top = Math.max(v.top, edge.top); v.bottom = Math.min(v.bottom, edge.bottom); } edge = v;
+    const b = el.getBoundingClientRect(), tall = v.bottom - v.top;
+    let still = true;
+    if (sy && (b.top < v.top + 5 || b.bottom > v.bottom - 5)) { const was = sy.scrollTop; sy.scrollTop += b.height + 12 > tall ? b.top - v.top - 6 : (b.top + b.bottom - v.top - v.bottom) / 2; if (Math.abs(sy.scrollTop - was) > 1) still = false; }
+    if (sx && (b.left < v.left - 1 || b.right > v.right + 1)) { const was = sx.scrollLeft; sx.scrollLeft += (b.left + b.right - v.left - v.right) / 2; if (Math.abs(sx.scrollLeft - was) > 1) still = false; }
+    return still;
+  }
+  // The thing a selector means: the first one on screen; 'key@.box' = the box around that key.
+  function find(sel) {
+    const [key, box] = sel.split('@'), el = [...document.querySelectorAll(key)].find(x => x.offsetParent);
+    return el && box ? el.closest(box) || el : el;
+  }
+  // Round the thing to press, and dark over the rest. No dark where the player has to watch the scene: a pan on the fire, a rift, a piece of furniture on its way.
+  const WATCH = ['#draftPut', '#buildTray .ready', '#buildPlace', '#btnExploreHole', '#stageBox .cand', '#fight'], watching = sel => WATCH.includes(sel) || sel.startsWith('.rift-hole') || !!has('#btnLabRun.running');
+  // A press beside the light takes the dark away: in the opening until the next thing to press, later until the next step. The ring stays.
+  let lifted = null, tries = 0, edge = null, light = null;
+  const liftKey = () => !active() || here() ? 'step' : aim;
+  const hide = () => { $('guideRing').hidden = $('guideVeil').hidden = true; light = null; };
+  function point(sel) {
+    const el = sel && find(sel);
+    if (!el || has('.merchant-modal.open')) { hide(); if (!talk) aim = ''; return false; }
+    if (aim !== sel) { aim = sel; moved = false; tries = 0; }
+    const app = $('app').getBoundingClientRect();
+    // Brought into view once, then the player is free to scroll.
+    if (!moved && sel.startsWith('#buildBody ')) G.liftBuild();   // the low list shows only half a card
+    if (!moved) { if (bring(el, app)) moved = true; else if (++tries > 4) moved = true; }
+    const { v } = windowOf(el, app), box = el.getBoundingClientRect(), y = box.top + box.height / 2, x = box.left + box.width / 2;
+    const top = Math.max(box.top - 4, v.top), bottom = Math.min(box.bottom + 4, v.bottom), left = Math.max(box.left - 4, app.left + 1), right = Math.min(box.right + 4, app.right - 1);   // only around what can be seen of it
+    if (bottom - top < Math.min(24, box.height * .5) || x < v.left || x > v.right) { hide(); return false; }
+    const hole = { left: left - app.left, top: top - app.top, width: right - left, height: bottom - top };
+    Object.assign($('guideRing').style, Object.fromEntries(Object.entries(hole).map(([k, n]) => [k, n + 'px'])));
+    $('guideRing').hidden = false; light = el;
+    veil(app, talk || (!watching(sel) && lifted !== liftKey()) ? hole : null);
+    return moved;
+  }
+  // One dark sheet with holes: round the thing, and (when it is not talking) round the bar that says what to do.
+  const hollow = (l, t, w, h, r) => `M${l + r} ${t}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+  function veil(app, hole) {
+    const sheet = $('guideVeil');
+    if (!hole) { sheet.hidden = true; return; }
+    const bar = $('guideBar').getBoundingClientRect(), r = Math.min(12, hole.width / 2, hole.height / 2);
+    sheet.style.clipPath = `path(evenodd, "M0 0H${app.width}V${app.height}H0Z${hollow(hole.left, hole.top, hole.width, hole.height, r)}${talk || !bar.height ? '' : hollow(bar.left - app.left, bar.top - app.top, bar.width, bar.height, 0)}")`;
+    sheet.hidden = false;
+  }
+
+  // ---- A talk: a few short lines beside the thing they are about, one press each, the first time the way leads there.
+  // While it runs nothing else can be pressed. A line may light up something else (the energy above) and come back.
+  let talk = null;
+  const told = id => (S().guide.talk || []).includes(id);
+  const fits = (aim, sel) => aim.endsWith('*') ? sel.startsWith(aim.slice(0, -1)) : aim === sel;
+  function talkFor(sel, s) { return TALKS.find(t => fits(t.aim, sel) && (!t.in || t.in.includes(s.id)) && !told(t.id) && (!t.when || t.when())); }
+  function begin(t, sel) {
+    const pages = t.pages.map(([at, text]) => [at[0] === '@' ? sel + at : at || sel, text]).filter(([at]) => !at || find(at));
+    talk = { id: t.id, pages, i: 0, back: sel }; $('toast').classList.remove('show'); say();
+  }
+  function say() {
+    const { pages, i } = talk, [at, text] = pages[i], last = i === pages.length - 1, box = $('guideTalk');
+    $('guideRing').classList.add('talking'); $('guideCatch').hidden = false;
+    box.innerHTML = `<p>${text}</p><div><button class="text-key" id="talkSkip">${last ? '' : _t('跳过讲解')}</button><span aria-hidden="true">${pages.length > 1 ? pages.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('') : ''}</span><button class="pill-btn amber" id="talkNext">${last ? _t('知道了') : _t('下一句')}</button></div>`;
+    $('talkSkip').hidden = last; box.hidden = false;
+    $('talkSkip').onclick = e => { e.stopPropagation(); hush(true); }; $('talkNext').onclick = e => { e.stopPropagation(); next(); };
+    moved = false; tries = 0;
+    for (let k = 0; at && k < 5 && !point(at); k++);
+    if (!at) { hide(); $('guideVeil').style.clipPath = 'none'; $('guideVeil').hidden = false; }
+    place(at);
+  }
+  // Above or below the light, wherever there is more room.
+  function place(at) {
+    const box = $('guideTalk'), app = $('app').getBoundingClientRect(), r = at && light ? light.getBoundingClientRect() : null, ring = $('guideRing').getBoundingClientRect();
+    const h = box.offsetHeight, w = box.offsetWidth, x = r ? ring.left + ring.width / 2 - app.left : app.width / 2, left = Math.max(10, Math.min(app.width - w - 10, x - w / 2));
+    let top = (app.height - h) / 2; box.dataset.side = '';
+    if (r) {
+      const above = ring.top - app.top, below = app.bottom - ring.bottom;
+      if (below >= h + 20 && (below >= above || above < h + 20)) { top = ring.bottom - app.top + 14; box.dataset.side = 'below'; }
+      else if (above >= h + 20) { top = above - h - 14; box.dataset.side = 'above'; }
+      else top = below > above ? app.height - h - 10 : 10;
+    }
+    Object.assign(box.style, { left: left + 'px', top: top + 'px' }); box.style.setProperty('--tip', Math.max(16, Math.min(w - 16, x - left)) + 'px');
+  }
+  function next() { if (!talk) return; if (++talk.i < talk.pages.length) say(); else hush(true); }
+  // done: it was heard, so it never comes again. Else (a fight broke in) it comes back later.
+  function hush(done) {
+    if (!talk) return;
+    if (done) { (S().guide.talk ||= []).push(talk.id); G.save(); }
+    talk = null; aim = ''; lifted = null; $('guideTalk').hidden = $('guideCatch').hidden = true; $('guideRing').classList.remove('talking'); hide();
+    if (done) tick();
+  }
+  $('guideCatch').onclick = next;
+  document.addEventListener('pointerdown', e => {
+    if (talk || $('guideVeil').hidden || !light || onKey(light, e.target) || e.target.closest?.('#guideBar')) return;
+    lifted = liftKey(); $('guideVeil').hidden = true;
+  }, true);
+  // The light stays on its thing while a page is scrolled.
+  let frame = 0;
+  document.addEventListener('scroll', () => { if (!light || frame) return; frame = requestAnimationFrame(() => { frame = 0; if (light && !talk && aim) point(aim); }); }, true);
   // In the opening a slip of the finger would leave a new player with nothing: there the ✕ asks first.
   async function askStop() {
     if (!active() || here() !== 0) { stopAll(); return; }
@@ -556,5 +704,5 @@
   const row = () => S().guide.done && !missed() ? '' : `<button class="quest-row" id="questRow"><span><b>${_t('主线任务')}</b><small>${missed() ? _t('老店也能补做，做过的马上领奖') : step() ? `${CHAPTERS[here()]} · ${step().title}` : _t('别处还有任务')}</small></span><i>${total()}/${STEPS.length} ›</i></button>`;
   // What the lessons (lessons.js) share with the main quest.
   const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
-  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
+  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

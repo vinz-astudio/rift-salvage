@@ -382,7 +382,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (g.v === 3 && sets[1] > 3) { sets[1]++; delete seen[1]; }   // v13.54 had no step for buying food, the fifth of the diner
     const owedEnergy = whole(g.bank, 99);   // up to v13.63 a reward above the store waited here
     if (now && g.v < 5 && sets[0] === 4) sets[0] = 5;   // up to v13.63 the opening had four steps
-    save.guide = { v: 5, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}) };
+    save.guide = { v: 5, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
+      ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -6061,7 +6062,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="contract">
             <span>${_t('签约费')}<b>${COIN}${tpl.hireFee}</b></span>
             <span>${_t('日薪（每小时）')}<b>${COIN}${tpl.wage}</b></span>
-            <button class="craft-btn ${hired ? 'built' : ''}" data-hire="${tpl.id}" ${can ? '' : 'disabled'}>${hired ? _t('已聘请') : _t('聘请')}</button>
+            <button class="craft-btn ${hired ? 'built' : ''}" data-hire="${tpl.id}" ${hired ? '' : `data-fee="${tpl.hireFee}"`} ${can ? '' : 'disabled'}>${hired ? _t('已聘请') : _t('聘请')}</button>
           </div>
         </div>
       `;
@@ -6419,7 +6420,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const floorReady = floor => { const deeds = floorDeeds(floor); return !!floor && state.gold >= floor.cost && stockHas(floor.parts || {}) && (!deeds.length || deeds.some(x => x[1])); };
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
-    const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next);
+    const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next), fee = next && floorReady({ ...next, cost: 0 }) ? `data-fee="${next.cost}"` : '';
     pane.innerHTML = '<div id="dinerInfo"></div>' + _t`<div class="card-list">
         <div class="card-row ${next ? '' : 'done'}">
           <div class="rec-ico">🏗️</div>
@@ -6429,7 +6430,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             ${deeds.length ? `<div class="rec-desc">${_t('还要完成：')}${deeds.map(([text, ok]) => `<span style="color:${ok ? '#9ef0aa' : '#ffbd6b'}">${ok ? '✓ ' : ''}${text}</span>`).join(_t(' 或 '))}</div>` : ''}
             ${next?.parts ? `<div class="rec-desc">${_t('建材：')}</div>${partChips({ cost: next.parts })}` : ''}
           </div>
-          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${floorReady(next) ? '' : 'disabled'}>${next ? _t`<span>扩建</span><b>${COIN}${D.money(next.cost)}</b>` : _t('已满级')}</button>
+          <button class="craft-btn ${next ? '' : 'built'}" id="btnExpand" ${fee} ${floorReady(next) ? '' : 'disabled'}>${next ? _t`<span>扩建</span><b>${COIN}${D.money(next.cost)}</b>` : _t('已满级')}</button>
         </div>` + Object.entries(D.UPGRADES).map(([key, u]) => {
       const lv = state.upgrades[key];
       const isMax = lv >= u.max;
@@ -6444,7 +6445,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="level-track" aria-hidden="true" style="--progress:${100 * lv / u.max}%"></div>
             <div class="rec-desc">${u.desc(lv)}</div>
           </div>
-          <button class="craft-btn ${isMax ? 'built' : ''}" data-upg="${key}" ${can ? '' : 'disabled'}>
+          <button class="craft-btn ${isMax ? 'built' : ''}" data-upg="${key}" ${isMax ? '' : `data-fee="${cost}"`} ${can ? '' : 'disabled'}>
             ${isMax ? _t('已满级') : _t`<span>升级</span><b>${COIN}${D.money(cost)}</b>`}
           </button>
         </div>
@@ -7489,7 +7490,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('buildBody').onwheel = () => { browsing = Date.now(); };
   $('buildBody').onscroll = () => { if (Date.now() - browsing < 1500 && FURNITURE_TABS.includes(buildTab)) { browsing = 0; liftSheet(true); } };
   $('buildLift').onclick = () => liftSheet(!$('buildPanel').classList.contains('up'));
-  document.addEventListener('pointerdown', e => { if (editMode && !e.target?.closest?.('#buildPanel')) liftSheet(false); });
+  document.addEventListener('pointerdown', e => { if (editMode && !e.target?.closest?.('#buildPanel, #guideTalk, #guideCatch')) liftSheet(false); });
 
   // ---- Global Timers & HUD ----
   // The top row shortens large sums. A tap on the gold shows all of it, until the next tap or a few seconds later.
@@ -7520,6 +7521,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
+    document.querySelectorAll('#tabRest [data-fee]').forEach(b => { b.disabled = state.gold < Number(b.dataset.fee); });   // a guest may pay while the page is open: the keys wake up
     if ($('repTop')) $('repTop').textContent = D.shortMoney(state.rep);
     paintMe();
     $('specialScans').hidden = state.exploreLv < 3;
@@ -9286,7 +9288,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe,
     get state() { return state; },
     get mainMode() { return mainMode; },
-    get editMode() { return editMode; },
+    get editMode() { return editMode; }, liftBuild: () => liftSheet(true),
     get window() { return openWindow; },
     get page() { return pageOf[openWindow] || ''; },
     get visiting() { return !!visitScene; },

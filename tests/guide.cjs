@@ -65,7 +65,16 @@ const gold = sum(/gold: (\d+)/g), energy = sum(/energy: (\d+)/g), floors = D.FLO
 assert(gold >= 4000 && gold - D.FARM.helper.hire[0].gold <= floors * 1.25, 'gold ' + gold); assert(energy <= 4 * D.ENERGY.add, 'about a day of energy: ' + energy);
 // Energy won as a reward goes above the store, survives a save, and what an older save kept waiting is added once.
 { const b = boot({}), st = b.s, most = D.ENERGY.most; st.energy = most - 2; b.G.giveEnergy(6); assert.equal(st.energy, most + 4); }
+// The talks beside the light: each heard once and kept in the save, short lines, and only things that exist.
+{ const list = [...guide.slice(guide.indexOf('const TALKS = ['), guide.indexOf('// ---- Pictures')).matchAll(/\{ id: '(\w+)', aim: '([^\n]*?)', (?:in: \[([^\]]*)\], )?(?:when: [^\n]*?, )?pages: \[([\s\S]*?)\]\] \}/g)], names = new Set(STEPS.map(x => x[0]));
+  assert(list.length > 30 && list.length === (guide.match(/\{ id: '\w+', aim: /g) || []).length, 'talks: ' + list.length); assert.equal(new Set(list.map(x => x[1])).size, list.length, 'one name each');
+  for (const [, id, aim, only, pages] of list) {
+    for (const [, step] of (only || '').matchAll(/'(\w+)'/g)) assert(names.has(step), id + ': no step ' + step);
+    const texts = [...pages.matchAll(/_t(?:\('([^']+)'\)|`([^`]+)`)/g)].map(x => x[1] || x[2]); assert(texts.length && texts.length <= 5, id + ': at most five lines'); for (const x of texts) assert(x.replace(/\$\{[^}]*\}/g, '9').length <= 30, id + ': too long: ' + x);
+    for (const [, key] of (aim + ' ' + pages).matchAll(/#([A-Za-z]+)(?=[' \]:]|$)/g)) assert(all.includes(`id="${key}`) || app.includes(`goKey('${key}'`), id + ': no key #' + key);
+    for (const [, box] of pages.matchAll(/'@?\.([\w-]+)'/g)) assert(all.includes(box), id + ': nothing is called .' + box); }
+  assert.deepEqual(load({ ...fresh, guide: { ...FIRST, talk: ['cruise', 'cruise', 5, 'x'.repeat(50)] } }).talk, ['cruise'], 'heard once, and broken entries go'); }
 // Loaded after the game and the tutorial, and cached.
 assert(html.indexOf('./guide.js?v=') > html.indexOf('./help.js?v=') && /'\.\/guide\.js\?v=[\d.]+'/.test(read('sw.js')));
-for (const id of ['guideBar', 'guideModal', 'guideRing', 'guideGo', 'guideSkip']) assert(html.includes(`id="${id}"`), id);
+for (const id of ['guideBar', 'guideModal', 'guideRing', 'guideVeil', 'guideCatch', 'guideTalk', 'guideGo', 'guideSkip']) assert(html.includes(`id="${id}"`), id);
 console.log(`Guide passed: new and old saves, ${ids.size} keys, counts reported`);

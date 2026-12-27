@@ -519,5 +519,5 @@
   $('buildBody').onwheel = () => { browsing = Date.now(); };
   $('buildBody').onscroll = () => { if (Date.now() - browsing < 1500 && FURNITURE_TABS.includes(buildTab)) { browsing = 0; liftSheet(true); } };
   $('buildLift').onclick = () => liftSheet(!$('buildPanel').classList.contains('up'));
-  document.addEventListener('pointerdown', e => { if (editMode && !e.target?.closest?.('#buildPanel')) liftSheet(false); });
+  document.addEventListener('pointerdown', e => { if (editMode && !e.target?.closest?.('#buildPanel, #guideTalk, #guideCatch')) liftSheet(false); });
 
