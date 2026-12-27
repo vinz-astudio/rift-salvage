@@ -39,8 +39,14 @@ const u = D.UTENSILS.find(x => !s.unlockedUtensils.includes(x.id)); Object.assig
 s.dishes = [];
 
 // Exploring.
-s.cruiseActive = true; waits('#expedition', ['#btnModeMap']); s.cruiseActive = false; done('#expedition');
-s.staging = [{ id: 'rotten_beef', count: 1, shape: [[0, 0]] }]; waits('[data-put]', ['#btnBag', '#btnModeMap']); s.staging = [];
+// A cruise left open is no task, whatever energy is left; a ruin half done is one.
+for (const energy of [0, 1, 18]) { s.cruiseActive = true; s.energy = energy; assert.deepEqual([...T.todoList()], [], 'an open cruise, energy ' + energy); } s.cruiseActive = false;
+s.adv.route = { events: ['duel', 'fish'], index: 0, foe: 0 }; waits('#expedition', ['#btnModeMap']); delete s.adv.route; done('#expedition');
+// Loot that did not fit waits while there is room for it, or energy to send the full box home.
+const toBag = ['#btnBag', '#expedition', '#btnModeMap'], bagWas = s.boxes[0].splice(0), one = { id: 'rotten_beef', count: 1, shape: [[0, 0]] };
+s.staging = [one]; s.energy = 1; waits('[data-put="0"]', toBag); done('#btnTeleBag');
+while (!s.staging[1]) T.addLoot('rotten_beef', 99); s.staging = [one]; done('[data-put="0"]', 'the box is full'); done('#btnTeleBag', 'too little energy'); assert.deepEqual([...T.todoList()], []);
+s.energy = D.BOX_TELEPORT_COST; waits('#btnTeleBag', toBag); s.staging = []; done('#btnTeleBag'); s.boxes[0].splice(0, 1e9, ...bagWas);
 s.exploreLv = 1; s.exploreXp = 1e6; waits('#btnUpExplore', ['#btnProbTable', '#btnModeMap']); s.exploreLv = 3; done('#btnUpExplore');
 s.adv.free = 1; waits('[data-node="hands"]', ['[data-branch="1"]', '[data-page="skills:tree"]', '#btnCamp', '#btnModeMap']); assert.equal(T.adventure().test.learn('hands'), true); done('[data-node="hands"]');
 // An empty open slot waits while a learned skill is in none.
