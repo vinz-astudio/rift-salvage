@@ -4261,4 +4261,13 @@ window.RIFT_EN = {
   "锅都沸了": "Boiling over",
   "末日狂宴": "Doomsday feast",
   "{0} 连击": "{0} combo",
+  "已长成 {0}%，现在取消能收 {1}/{2} 份。": "{0}% grown. Stop now and you get {1} of {2}. ",
+  "才长成 {0}%，不满 1 份，现在取消什么都收不到。": "Only {0}% grown, less than 1 piece: stop now and you get nothing. ",
+  "种下的样本和养料不退。": "Samples and feed are not returned. ",
+  "帮手也会离开这块地。": "The helper leaves this plot too.",
+  "取消培育「{0}」？": "Stop growing {0}?",
+  "取消培育": "Stop growing",
+  "继续培育": "Keep growing",
+  "已取消培育": "Growing stopped",
+  "种错了，或想换别的：点正在长的地，再点「取消培育」。按长成的比例收，不满 1 份不给，样本和养料不退。": "Planted the wrong thing? Tap the growing plot, then \"Stop growing\". You get the share that has grown, nothing below 1 piece. Samples and feed are not returned.",
 };
