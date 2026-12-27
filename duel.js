@@ -47,6 +47,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The six pieces of the keeper that a match draws, by the server's time in milliseconds. firestore.rules opens exactly these (drawn).
   const drawn = ms => Array.from({ length: 6 }, (_, k) => 'ct'[k < 3 ? 0 : 1] + (k % 3 * EACH + Math.floor(ms / 3 ** k) % 3));
   const drawnOf = (set, ms) => { const ids = drawn(ms); return { c: ids.slice(0, 3).map(id => set.c[+id[1]]), t: ids.slice(3).map(id => set.t[+id[1]]) }; };
+  // A door on automatic: the server's time of the match makes all six pieces, for both games the same. The challenger has long committed by then, so there is nothing to find out beforehand and nothing to film.
+  function autoOf(ms) {
+    let s = 0; for (const ch of 'duel' + Math.round(ms)) s = Math.imul(s ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+    const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const three = k => Array.from({ length: STEPS }, () => chance(k, rnd)); return { c: three('c'), t: three('t') };
+  }
   // Where a swipe crosses the ring: its first way in and its last way out, in tenths of a degree. A swipe that starts or ends inside goes on straight. null: too short to be a cut.
   function crossed(l) {
     const p = l[0], q = l.at(-1), out = v => Math.hypot(v[0], v[1]) >= ROUND, deg = v => turn(Math.atan2(v[1], v[0]) * 1800 / Math.PI, FULL), hits = [];
@@ -62,12 +68,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const mostStake = (mine, theirs) => Math.max(0, Math.min(R.most, Math.floor(mine) - D.FAME.floor, Math.floor(theirs) - D.FAME.floor));
   const stakes = (mine, theirs) => R.stakes.filter(n => n <= mostStake(mine, theirs));
   // ---- In the save. set: what stands behind the door, v names it. past: the sets before it, for matches fought while the game was closed.
+  // auto: the version of a door on automatic; 0 while the own set stands there (or no door yet).
   // draft: a set that is being changed. sent: the server has it. day, net: fame moved by duels on that day. done: the server's time of the last own challenge that was settled. last, seen: the same for those of others.
   const plain = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, time = v => Number.isFinite(v) && v > 0 ? v : 0, KEPT = 10;
   const setIn = s => { s = plain(s); const x = { v: time(s.v), ...readSet(s.c, s.t, STEPS * EACH) }; return x.v && ready(x, STEPS * EACH) ? x : null; };
   function normalize(d) {
     d = plain(d);
-    return { set: setIn(d.set), past: (Array.isArray(d.past) ? d.past : []).map(setIn).filter(Boolean).slice(-KEPT), draft: d.draft ? readSet(d.draft.c, d.draft.t, STEPS * EACH) : null, sent: typeof d.sent === 'string' ? d.sent : '',
+    return { auto: time(d.auto), set: setIn(d.set), past: (Array.isArray(d.past) ? d.past : []).map(setIn).filter(Boolean).slice(-KEPT), draft: d.draft ? readSet(d.draft.c, d.draft.t, STEPS * EACH) : null, sent: typeof d.sent === 'string' ? d.sent : '',
       day: time(d.day), net: Number.isFinite(d.net) ? d.net : 0, done: time(d.done), last: time(d.last), seen: (Array.isArray(d.seen) ? d.seen : []).filter(x => typeof x === 'string').slice(-60) };
   }
   const of = st => st.duel && 'past' in st.duel ? st.duel : (st.duel = normalize(st.duel));
@@ -86,7 +93,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const el = id => document.getElementById(id), S = () => of(G.state), all = (sel, f) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => f(b.dataset); });
     const FAMOUS = '<i class="coin rep"></i>', shut = e => /permission|insufficient/i.test((e?.code || '') + (e?.message || ''));
     let page = 'home', from = '', list = null, test = null, tries = null, target = null, stake = 0, kit = null, at = 0, hold = null, busy = false, news = '', film = null;
-    const slots = n => Array.from({ length: STEPS }, (_, s) => ['c', 't'].flatMap(k => Array.from({ length: n }, (_, j) => ({ k, s, i: s * n + j, tag: n > 1 ? (k === 'c' ? 'ABCDEFGHI'[s * n + j] : String(s * n + j + 1)) : k === 'c' ? _t`刀 ${s + 1}` : _t`躲 ${s + 1}` })))).flat();
+    const slots = n => Array.from({ length: STEPS }, (_, s) => ['c', 't'].flatMap(k => Array.from({ length: n }, (_, j) => ({ k, s, i: s * n + j, tag: n > 1 ? (k === 'c' ? 'ABCDEFGHI'[s * n + j] : String(s * n + j + 1)) : k === 'c' ? _t`刀 ${s + 1}` : _t`丢 ${s + 1}` })))).flat();
     const left = () => tries && tries.day === dayOf(Date.now()) ? Math.max(0, R.perDay - tries.list.length) : R.perDay;
     const leftAt = uid => tries && tries.day === dayOf(Date.now()) ? Math.max(0, R.perDiner - tries.list.filter(x => x === uid).length) : R.perDiner;
     const full = g => g?.day === dayOf(Date.now()) && g.n >= R.atKeeper;
@@ -98,19 +105,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const door = () => page === 'test' ? testDoor() : S();
     const stow = () => { if (page !== 'test') return keep(); try { localStorage.setItem(TEST, JSON.stringify({ set: test.set, draft: test.draft })); } catch {} };
 
+    // The door that stands now: automatic from the first visit to this page on, until the player sets the moves by hand.
+    const doorNow = () => { const d = S(); return d.auto ? { auto: true, v: d.auto } : d.set; };
+    const nextV = d => Math.max(Date.now(), (d.set?.v || 0) + 1, (d.auto || 0) + 1, ...d.past.map(x => x.v + 1));
+    function goAuto() { const d = S(); if (d.auto) return; if (d.set) d.past = [...d.past.filter(x => x.v !== d.set.v), d.set].slice(-KEPT); d.auto = nextV(d); keep(); }
+
     // ---- Settling. Each side does it once, for itself.
     const fame = n => note(G.state, G.stake(n));
     async function pieces(to, pass) {
+      if (pass.auto) return autoOf(pass.at);
       const got = await Promise.all(drawn(pass.at).map(id => api().part(to, id).catch(e => { if (shut(e)) return null; throw e; })));
       // A piece that cannot be read: either the keeper has a new set by now, or the piece is missing, and then the keeper bears it.
       if (got.some(x => !x) && (await api().sign(to))?.v !== pass.v) return null;
       return { c: got.slice(0, 3).map(readCut), t: got.slice(3).map(readTofu) };
     }
+    // One match for each player and each set of a keeper. The second name is that of matches before v13.98.
+    const idOf = v => `${user().uid}_v${v}`;
     // The last challenge of this player, when the save does not know its end yet. Returns what the film needs.
     async function settleOwn() {
       const st = G.state, pass = await api().pass(); tries = pass;
       if (!pass || pass.at === S().done) return null;
-      const m = S().set && await api().match(pass.to, `${user().uid}_${pass.day}_${pass.list.length}`), theirs = m && await pieces(pass.to, pass);
+      const m = (!pass.auto && await api().match(pass.to, idOf(pass.v)) || await api().match(pass.to, `${user().uid}_${pass.day}_${pass.list.length}`).catch(() => null)), theirs = m && await pieces(pass.to, pass);
       if (G.state !== st || S().done === pass.at) return null;
       S().done = pass.at;
       if (!theirs) { keep(); return null; }
@@ -120,26 +135,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const readMoves = text => { let x; try { x = JSON.parse(text); } catch {} return readSet(Array.isArray(x) ? x.slice(0, 3) : [], Array.isArray(x) ? x.slice(3, 6) : [], STEPS); };
     // Challenges others made while we were away.
     async function settleTheirs() {
-      const st = G.state, d = S(); if (!d.set || !d.sent) return;
+      const st = G.state, d = S(); if (!d.sent) return;
       const fresh = await api().incoming(user().uid, Math.max(0, d.last - 60000));
       if (G.state !== st) return;
       let any = false;
       for (const m of fresh) {
         if (d.seen.includes(m.id)) continue;
         d.seen.push(m.id); d.last = Math.max(d.last, m.at); any = true;
-        const set = [d.set, ...d.past].find(s => s.v === m.v); if (!set || !Number.isInteger(m.stake)) continue;      // a set this save never had
-        const end = judge(readMoves(m.set), drawnOf(set, m.at)), n = Math.max(0, Math.min(R.most, m.stake)), moved = end.even ? 0 : fame(end.won === 'keeper' ? n : -n), name = String(m.fromName || '').trim().slice(0, 20) || _t('路过的店长');
+        const set = [d.set, ...d.past].find(s => s?.v === m.v); if (!set && m.auto !== true || !Number.isInteger(m.stake)) continue;      // a set this save never had
+        const end = judge(readMoves(m.set), m.auto === true ? autoOf(m.at) : drawnOf(set, m.at)), n = Math.max(0, Math.min(R.most, m.stake)), moved = end.even ? 0 : fame(end.won === 'keeper' ? n : -n), name = String(m.fromName || '').trim().slice(0, 20) || _t('路过的店长');
         mail(end.won === 'keeper' ? _t`🔪 ${name} 来踢馆，你守住了` : _t`🔪 ${name} 踢馆成功`, _t`比分：你 ${end.b}，对方 ${end.a}。` + (moved ? _t`名声 ${(moved > 0 ? '+' : '−') + Math.abs(moved)}。` : _t('平分算守住，名声不变。')), { at: m.at, names: [name] });
       }
       if (any) { d.seen = d.seen.slice(-60); keep(); G.hud(); }
     }
     // The sign on the server: again when the set, the name or the look changed.
-    const signOf = () => { const w = who(); return { uid: w.uid, code: w.code, name: w.name, look: w.look, frame: w.frame, v: S().set.v }; };
+    const signOf = () => { const w = who(); return { uid: w.uid, code: w.code, name: w.name, look: w.look, frame: w.frame, v: doorNow().v, auto: !!doorNow().auto }; };
     async function hang() {
-      const d = S(); if (!d.set) return true;
+      const d = S(); if (!doorNow()) return true;
       const sign = signOf(), text = JSON.stringify(sign); if (d.sent === text) return true;
       const old = d.sent && JSON.parse(d.sent);
-      await api().put(sign, old && old.v === sign.v && old.uid === sign.uid ? null : d.set);
+      await api().put(sign, sign.auto || old && old.v === sign.v && old.uid === sign.uid ? null : d.set);
       if (G.state.duel === d) { d.sent = text; keep(); }
       return true;
     }
@@ -183,23 +198,29 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (one) return `<div class="duel-steps">${Array.from({ length: STEPS }, (_, s) => `<div class="${of(s).every(done) ? 'full' : ''}">${digit(s)}${row(s)}</div>`).join('')}</div>`;
       return `<div class="duel-rounds">${Array.from({ length: STEPS }, (_, s) => `<button data-dround="${s}" aria-pressed="${s === now().s}" aria-label="${_t`第 ${s + 1} 回合`}">${digit(s)}<span style="--w:${of(s).filter(done).length / of(s).length}"></span></button>`).join('')}</div><div class="duel-steps wide"><div>${row(now().s)}</div></div>`;
     }
-    let grab = null, swipe = null;
+    // The opponent behind the ring, as in the show: with a tofu in the hands while the player sets a cut, with the knife up while the player
+    // throws. Who comes to one's own door is not known yet: a shadow. Nothing is mirrored: a place on this board is the same place in the show.
+    function rival(k) {
+      const known = page === 'fight' && Number.isInteger(target?.look) && target.look >= 0 && target.look < 16, look = known ? target.look : 9, palm = global.RIFT_SCENE?.HANDS?.[look < 8 ? look : look + 8] || [0, -170];
+      return `<div class="duel-rival ${known ? '' : 'shade'}"><div class="ds-foe" data-pose="up" style="--hx:calc(var(--tall) * ${palm[0] / 200});--hy:calc(var(--tall) * ${palm[1] / 200})"><i class="${k === 'c' ? 'duel-held' : 'ds-knife'}"></i><i class="ds-lift" style="--c:${look % 8};--row:${look < 8 ? 0 : 2}"></i></div></div>`;
+    }
+    let grab = null, swipe = null, touched = false;
     function drawEdit() {
       const list = slots(n()), x = now(), one = n() === 1;
       el('socialTitle').textContent = one ? _t('🔪 踢馆') : page === 'test' ? _t('🧪 设置测试店') : _t('🔪 设置守门');
       el('socialTabs').innerHTML = steps(list, one);
-      el('socialBody').innerHTML = `<div class="duel-say"><b>${x.k === 'c' ? _t`切割 ${one ? x.s + 1 : x.i % EACH + 1}` : _t`躲避 ${one ? x.s + 1 : x.i % EACH + 1}`}</b><span id="duelTip"></span></div><div class="duel-pad" id="duelPad"><div class="duel-board" id="duelBoard"></div></div>`;
-      paintBoard(); keys();
+      el('socialBody').innerHTML = `<div class="duel-say"><b>${x.k === 'c' ? _t`出刀 ${one ? x.s + 1 : x.i % EACH + 1}` : _t`丢豆腐 ${one ? x.s + 1 : x.i % EACH + 1}`}</b><span id="duelTip"></span></div><div class="duel-pad" id="duelPad"><div class="duel-board">${rival(x.k)}<div id="duelBoard"></div></div></div>`;
+      touched = false; paintBoard(); keys();
       const box = el('duelPad');       // larger than the board: a swipe may start and end beside it
       box.onpointerdown = e => { if (e.isPrimary === false) return; e.preventDefault(); box.setPointerCapture?.(e.pointerId); const p = spot(e); if (now().k === 'c') { swipe = [p]; trail(); } else take(p); };
       box.onpointermove = e => { if (swipe) { const all = e.getCoalescedEvents?.() || []; for (const m of all.length ? all : [e]) swipe.push(spot(m)); trail(); } else if (grab) pull(spot(e)); };
-      box.onpointerup = () => { const l = swipe; grab = swipe = null; if (l) cutBy(l); }; box.onpointercancel = () => { grab = swipe = null; trail(); };
+      box.onpointerup = () => { const l = swipe; if (grab) G.foley?.('drop'); grab = swipe = null; if (l) cutBy(l); }; box.onpointercancel = () => { grab = swipe = null; trail(); };
       all('[data-dslot]', d => { G.cue('tap'); pick(+d.dslot); draw(); });
       all('[data-dround]', d => { G.cue('tap'); const mine = list.map((q, i) => i).filter(i => list[i].s === +d.dround); pick(mine.find(i => !done(list[i])) ?? mine[0]); draw(); });
     }
     function keys() {
       const list = slots(n()), one = n() === 1, last = list.every((q, i) => i === at || done(q)), bad = now().k === 'c' && !(hold && readCut(hold));
-      el('duelTip').textContent = now().k === 't' ? _t('拖动豆腐；拖圆点旋转') : bad ? _t('用手指划过圆环，切一刀') : _t('不满意就再划一刀');
+      el('duelTip').textContent = now().k === 't' ? touched ? _t('拖圆点可以旋转') : _t('把豆腐丢到对方切不准的地方') : bad ? _t('用手指划过圆环，切一刀') : _t('不满意就再划一刀');
       el('socialFoot').innerHTML = `<div class="duel-keys"><button class="pill-btn" id="duelLeave">${_t('返回')}</button>${one ? '' : `<button class="pill-btn" id="duelFill">${_t('随机补完')}</button>`}<button class="pill-btn ok" id="duelOk" ${bad || busy ? 'disabled' : ''}>${busy ? _t('请稍等…') : !last ? _t('确定') : one ? _t`开始踢馆 · ${stake}` : _t('确定并保存')}</button></div>`;
       el('duelLeave').onclick = back; el('duelOk').onclick = place;
       if (!one) el('duelFill').onclick = () => { G.cue('tap'); const x = now(); if (!done(x) && !bad) kit[x.k][x.i] = hold; for (const q of list) if (!done(q)) kit[q.k][q.i] = chance(q.k); door().draft = structuredCopy(kit); stow(); pick(at); draw(); };
@@ -211,7 +232,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const spot = e => { const r = el('duelBoard').getBoundingClientRect(); return [((e.clientX - r.left) / r.width - .5) * 2460, ((e.clientY - r.top) / r.height - .5) * 2460]; };
     // The streak behind the finger: thin at its old end.
-    let fresh = false;
+    let fresh = false, flying = false;
     function trail() {
       const path = el('duelTrail'), l = (swipe || []).slice(-14); if (!path?.setAttribute) return;
       const edge = s => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = 44 * i / l.length * s; return [p[0] - (b[1] - a[1]) / d * w, p[1] + (b[0] - a[0]) / d * w].map(Math.round).join(' '); });
@@ -222,13 +243,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const ends = crossed(l), cut = ends && readCut(ends), box = el('duelBoard'); trail();
       if (!cut) {
         el('duelTip').textContent = ends ? _t('太靠边了，要穿过不同的两段') : _t('划长一点，从圆环一边切到另一边');
-        G.cue('miss'); box.animate?.([0, -7, 6, -4, 0].map(x => ({ transform: `translateX(${x}px)` })), 260); return;
+        G.foley?.('refuse'); box.animate?.([0, -7, 6, -4, 0].map(x => ({ transform: `translateX(${x}px)` })), 260); return;
       }
-      hold = cut; fresh = true; paintBoard(); fresh = false; keys(); G.cue('hit'); G.feel?.(20);
+      hold = cut; fresh = true; paintBoard(); fresh = false; keys(); G.foley?.('slash'); G.feel?.(20);
     }
     function take(p) {
       const near = q => Math.hypot(q[0] - p[0], q[1] - p[1]);
-      grab = near(grip(hold)) < 230 ? 'turn' : [hold[0] - p[0], hold[1] - p[1]];
+      grab = near(grip(hold)) < 230 ? 'turn' : [hold[0] - p[0], hold[1] - p[1]]; touched = true; G.foley?.('lift');
     }
     function pull(p) {
       const deg = (y, x) => Math.round(Math.atan2(y, x) * 1800 / Math.PI);
@@ -238,9 +259,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       paintBoard(); keys();
     }
     function place() {
-      const x = now(); if (busy) return;
+      const x = now(); if (busy || flying) return;
       const move = x.k === 't' ? fit(hold) : hold && readCut(hold); if (!move) return;
-      kit[x.k][x.i] = move; G.cue('tap');
+      kit[x.k][x.i] = move; G.foley?.('lock');
+      if (x.k === 't') toss(move, next); else next();
+    }
+    // The tofu flies from the player to the very place where it was put.
+    function toss(t, then) {
+      const box = el('duelBoard'), was = [page, at]; if (!box.animate || G.still) return then();
+      box.insertAdjacentHTML('beforeend', `<i class="duel-toss" style="left:${50 + t[0] / 24.6}%;top:${50 + t[1] / 24.6}%;width:${CELL / 24.6}%"></i>`); box.classList.add('tossing'); G.foley?.('throw');
+      const turn = `rotate(${t[2] / 10}deg)`; flying = true;
+      box.lastElementChild.animate([{ transform: `translate(-50%,-50%) translateY(420%) scale(2.6) ${turn} rotate(-260deg)` }, { transform: `translate(-50%,-50%) ${turn}` }], { duration: 400, easing: 'cubic-bezier(.12,.75,.3,1)', fill: 'both' });
+      setTimeout(() => { flying = false; if (page === was[0] && at === was[1]) then(); }, 520);
+    }
+    function next() {
       const list = slots(n()), next = list.findIndex((q, i) => i > at && !done(q)), any = next < 0 ? list.findIndex(q => !done(q)) : next;
       if (page !== 'fight') { door().draft = structuredCopy(kit); stow(); }
       if (any >= 0) { pick(any); draw(); } else if (page !== 'fight') store(); else fight();
@@ -248,7 +280,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     async function store() {
       if (page === 'test') { test.set = { v: 1, ...structuredCopy(kit) }; test.draft = null; stow(); page = 'home'; news = _t('✓ 测试店已经设好，可以去踢了。'); G.cue('loot'); return draw(); }
       const d = S(), same = d.set && JSON.stringify([d.set.c, d.set.t]) === JSON.stringify([kit.c, kit.t]);
-      if (!same) { if (d.set) d.past = [...d.past, d.set].slice(-KEPT); d.set = { v: Math.max(Date.now(), (d.set?.v || 0) + 1), ...structuredCopy(kit) }; }
+      if (!same || d.auto) { const v = nextV(d); if (d.set) d.past = [...d.past.filter(x => x.v !== d.set.v), d.set].slice(-KEPT); d.set = { v, ...structuredCopy(kit) }; d.auto = 0; }
       d.draft = null; keep(); busy = true; keys();
       try { await hang(); news = _t('✓ 守门已经设好，其他店长可以来踢馆了。'); G.cue('loot'); } catch (e) { news = trouble(e); }
       busy = false; if (page === 'keep') { page = 'home'; draw(); }
@@ -260,34 +292,34 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       from = origin; target = null; news = ''; page = 'target'; show(); draw(); global.RIFT_DUEL_STAGE?.load();
       try {
         const [card, sign, gate, pass] = await Promise.all([shop(uid), api().sign(uid), api().gate(uid), api().pass()]);
+        const met = sign && !sign.auto && await api().match(uid, idOf(sign.v)).catch(e => { if (shut(e)) return null; throw e; });
         if (page !== 'target') return;
         tries = pass;
         if (!card || !sign) { news = _t('这家店现在不接受踢馆。'); page = 'home'; from = ''; if (!list) load(); return draw(); }
-        target = { uid, name: card.name, rep: card.rep, look: card.bossSprite, frame: card.badge?.frame, v: sign.v, full: full(gate) };
-        const can = stakes(G.state.rep, target.rep); stake = can.includes(stake) ? stake : can[Math.min(1, can.length - 1)] || 0;
+        target = { uid, name: card.name, rep: card.rep, look: card.bossSprite, frame: card.badge?.frame, v: sign.v, auto: !!sign.auto, full: full(gate), met: !!met, room: R.sumAtKeeper - (gate?.day === dayOf(Date.now()) ? gate.sum || 0 : 0) };
+        const can = offer(); stake = can.includes(stake) ? stake : can[Math.min(1, can.length - 1)] || 0;
       } catch (e) { news = trouble(e); page = 'home'; from = ''; }
       draw();
     }
     function chooseTest() { from = ''; news = ''; target = { uid: '', name: _t('GM 测试店'), rep: G.state.rep, look: (who().look + 1 + Math.floor(Math.random() * 15)) % 16, test: true }; stake = R.stakes[1]; page = 'target'; draw(); global.RIFT_DUEL_STAGE?.load(); }
-    const offer = () => target.test ? R.stakes : stakes(G.state.rep, target.rep);
+    const offer = () => target.test ? R.stakes : stakes(G.state.rep, target.rep).filter(n => n <= target.room);
     function drawTarget() {
       el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = '';
       if (!target) { el('socialBody').innerHTML = `<div class="social-empty">${_t('正在打听这家店…')}</div>`; el('socialFoot').innerHTML = ''; return; }
-      const can = offer(), why = target.test ? '' : !S().set ? _t('先设好自己的守门，才能去踢馆。') : !left() ? _t`今天的 ${R.perDay} 次用完了，明天再来。` : !leftAt(target.uid) ? _t`今天已经踢过这家店 ${R.perDiner} 次了。` : target.full ? _t('这家店今天被踢够了，明天再来。') : !can.length ? _t`双方的名声都要在 ${R.stakes[0] + D.FAME.floor} 以上。` : '';
+      const can = offer(), why = target.test ? '' : !left() ? _t`今天的 ${R.perDay} 次用完了，明天再来。` : target.met ? _t('这套守门你已经踢过了，等这位店长换了守门再来。') : !leftAt(target.uid) ? _t`今天已经踢过这家店 ${R.perDiner} 次了。` : target.full || target.room < R.stakes[0] ? _t('这家店今天被踢够了，明天再来。') : !can.length ? _t`双方的名声都要在 ${R.stakes[0] + D.FAME.floor} 以上。` : '';
       el('socialBody').innerHTML = `<div class="friend-card">${H.face(target.look, target.frame, 54)}<div class="friend-who"><b>${raw(target.name)}</b><small>${FAMOUS}${D.money(target.rep)}</small></div></div>
         <div class="social-sub">${_t('押多少名声？')}</div><div class="duel-stakes">${R.stakes.map(v => `<button data-dstake="${v}" aria-pressed="${v === stake}" ${can.includes(v) ? '' : 'disabled'}>${FAMOUS}<b>${v}</b></button>`).join('')}</div>
         <div class="social-note">${_t('输的一方把押的名声送给对方，平分算对方守住。')}</div>
-        <div class="social-note">${target.test ? _t('测试赛：不限次数，名声不会真的变。') : _t`今天还能踢 ${left()} / ${R.perDay} 次，这家店还能踢 ${Math.min(left(), leftAt(target.uid))} 次。`}</div>${why ? `<div class="duel-note">${why}</div>` : ''}`;
-      el('socialFoot').innerHTML = `<div class="duel-keys"><button class="pill-btn" id="duelLeave">${_t('返回')}</button>${S().set || target.test ? `<button class="pill-btn ok" id="duelGo" ${why ? 'disabled' : ''}>${_t('去设 3 刀 3 躲')}</button>` : `<button class="pill-btn ok" id="duelKeep">${_t('去设守门')}</button>`}</div>`;
+        <div class="social-note">${target.test ? _t('测试赛：不限次数，名声不会真的变。') : _t`今天还能踢 ${left()} / ${R.perDay} 次，这家店今天还能押 ${Math.max(0, target.room)} 名声。`}</div><div class="social-note">${target.auto || target.test && !testDoor().set ? _t('这家店自动守门，每场现场随机。') : _t('这家店的守门是店长亲手设的，同一套只能踢一次。')}</div>${why ? `<div class="duel-note">${why}</div>` : ''}`;
+      el('socialFoot').innerHTML = `<div class="duel-keys"><button class="pill-btn" id="duelLeave">${_t('返回')}</button><button class="pill-btn ok" id="duelGo" ${why ? 'disabled' : ''}>${_t('去出刀和丢豆腐')}</button></div>`;
       el('duelLeave').onclick = back;
-      if (el('duelGo')) el('duelGo').onclick = () => { G.cue('tap'); edit('fight'); };
-      if (el('duelKeep')) el('duelKeep').onclick = () => { G.cue('tap'); from = ''; edit('keep'); };
+      el('duelGo').onclick = () => { G.cue('tap'); edit('fight'); };
       all('[data-dstake]', d => { stake = +d.dstake; G.cue('tap'); draw(); });
     }
     async function fight() {
       if (busy || !offer().includes(stake)) return;
       if (target.test) {
-        const mine = readMoves(JSON.stringify([...kit.c, ...kit.t])), theirs = drawnOf(testDoor().set, Date.now());
+        const mine = readMoves(JSON.stringify([...kit.c, ...kit.t])), theirs = testDoor().set ? drawnOf(testDoor().set, Date.now()) : autoOf(Date.now());
         film = { mine, theirs, end: judge(mine, theirs), moved: 0, foe: target, stake }; page = 'film'; show(); play(); return;
       }
       if (!G.synced) { G.toast(_t('进度还在同步，请等一下再开始')); return; }
@@ -296,7 +328,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       try {
         await hang(); await settleOwn();
         const w = who();
-        await api().challenge(foe.uid, { from: w.uid, fromName: w.name, fromCode: w.code, look: w.look, frame: w.frame, stake, v: foe.v, set: JSON.stringify([...kit.c, ...kit.t]) }, dayOf(Date.now()));
+        await api().challenge(foe.uid, { from: w.uid, fromName: w.name, fromCode: w.code, look: w.look, frame: w.frame, stake, v: foe.v, auto: foe.auto, set: JSON.stringify([...kit.c, ...kit.t]) }, dayOf(Date.now()));
       } catch (e) { wrong = shut(e) ? _t('没有踢成：对方刚换了守门，或今天的次数用完了。') : trouble(e); }
       // The server may have taken it even when its answer got lost, so its own note decides.
       try { end = await settleOwn(); } catch (e) { wrong ||= _t('踢馆已经送出，结果会放进信箱。'); }
@@ -329,6 +361,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // ---- The first page: own door, own tries, and diners that take challenges.
     async function load() {
       if (!user() || !api()) return;
+      if (G.synced && !doorNow()) goAuto();
+      if (G.synced) hang().catch(() => {});
       try {
         const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', start = Array.from({ length: 8 }, () => letters[Math.floor(Math.random() * 32)]).join('');
         const near = friends().map(f => f.uid).slice(0, 30), [pass, some, known] = await Promise.all([api().pass(), api().some(start, R.shown + 1), near.length ? api().signs(near) : []]), seen = new Set([user().uid]);
@@ -341,18 +375,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const d = S(), t = G.gm ? testDoor() : null;
       el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = ''; el('socialFoot').innerHTML = '';
       const line = x => `<div class="friend-card">${H.face(x.look, H.readBadge({ frame: x.frame }).frame, 46)}<div class="friend-who"><b>${raw(String(x.name || '').slice(0, 20) || _t('无名店长'))}</b><small>${x.friend ? _t('好友') : 'ID ' + raw(String(x.code || '').slice(0, 8))}</small></div><button class="pill-btn ok" data-dfoe="${esc(x.uid)}">${_t('踢馆')}</button></div>`;
+      // One door: automatic, or set by hand.
+      const gate = (name, id, set, draft, more = '') => `<div class="friend-card duel-door"><div class="friend-who"><b>${name}</b><small>${draft ? _t('还没设完，先用原来的守门') : set ? _t('亲手设的：每回合从你的 3 种里随机出一个，同一个人只能踢一次') : _t('每场现场随机，谁也摸不透')}</small></div>${more}<div class="duel-mode" role="group"><button id="${id}Auto" aria-pressed="${!set}">${_t('自动')}</button><button id="${id}Set" aria-pressed="${!!set}">${set || draft ? _t('亲手设 · 修改') : _t('亲手设')}</button></div></div>`;
       el('socialBody').innerHTML = `${news ? `<div class="duel-note">${news}</div>` : ''}<div class="social-note">${_t('比刀工：互切三次豆腐，切得越接近对半分越高。总分高的赢走押上的名声。')}</div>
-        <div class="friend-card"><div class="friend-who"><b>${_t('我的守门')}</b><small>${d.draft ? _t('还没设完') : d.set ? _t('已设好 9 刀 9 躲，每步随机出一个') : _t('还没设。设好 9 刀 9 躲，才能去踢馆，也才会被踢。')}</small></div><button class="pill-btn ${d.set ? '' : 'ok'}" id="duelSet">${d.set && !d.draft ? _t('修改') : _t('去设置')}</button></div>
-        ${t ? `<div class="friend-card"><div class="friend-who"><b>${_t('🧪 GM 测试店')}</b><small>${t.draft ? _t('还没设完') : t.set ? _t('只在这台设备，不限次数，名声不变') : _t('先替它摆好 9 刀 9 躲，再去踢它')}</small></div><button class="pill-btn ${t.set ? '' : 'ok'}" id="duelTestSet">${t.set && !t.draft ? _t('修改') : _t('去设置')}</button>${t.set ? `<button class="pill-btn ok" id="duelTest">${_t('踢馆')}</button>` : ''}</div>` : ''}
+        ${gate(_t('我的守门'), 'duel', d.auto ? null : d.set, d.draft)}
+        ${t ? gate(_t('🧪 GM 测试店'), 'duelTest', t.set, t.draft, `<button class="pill-btn ok" id="duelTest">${_t('踢馆')}</button>`) : ''}
         <div class="social-sub event-sub"><span>${_t('可以踢的店')}</span><span>${_t`今天还能踢 ${left()} / ${R.perDay} 次`}</span></div>
-        ${!list ? `<div class="social-empty">${_t('正在街上打听…')}</div>` : list.map(line).join('') || `<div class="social-empty">${_t('还没有店长设好守门。你可以先设，再请好友来踢。')}</div>`}${list?.length ? `<button class="pill-btn" id="duelMore">${_t('换一批')}</button>` : ''}`;
+        ${!list ? `<div class="social-empty">${_t('正在街上打听…')}</div>` : list.map(line).join('') || `<div class="social-empty">${_t('附近还没有可以踢的店，过一会儿再来看看。')}</div>`}${list?.length ? `<button class="pill-btn" id="duelMore">${_t('换一批')}</button>` : ''}`;
       el('duelSet').onclick = () => { news = ''; G.cue('tap'); edit('keep'); };
+      el('duelAuto').onclick = () => { if (d.auto) return; news = _t('✓ 改成自动守门了。'); G.cue('tap'); goAuto(); draw(); hang().catch(e => { news = trouble(e); draw(); }); };
+      if (t) el('duelTestAuto').onclick = () => { news = ''; G.cue('tap'); t.set = t.draft = null; try { localStorage.setItem(TEST, JSON.stringify({ set: null, draft: null })); } catch {} draw(); };
       if (t) el('duelTestSet').onclick = () => { news = ''; G.cue('tap'); edit('test'); };
-      if (t?.set) el('duelTest').onclick = () => { G.cue('tap'); chooseTest(); };
+      if (t) el('duelTest').onclick = () => { G.cue('tap'); chooseTest(); };
       if (el('duelMore')) el('duelMore').onclick = () => { news = ''; list = null; G.cue('tap'); draw(); load(); };
       all('[data-dfoe]', x => { G.cue('tap'); choose(x.dfoe, ''); });
     }
-    function draw() { if (el('socialTabs').dataset?.page !== 'duel') return; if (page === 'home') drawHome(); else if (page === 'target') drawTarget(); else if (page !== 'film') drawEdit(); else if (film?.over) card(); else for (const id of ['socialTabs', 'socialBody', 'socialFoot']) el(id).innerHTML = ''; }
+    function draw() { if (el('socialTabs').dataset?.page !== 'duel') return; if (page !== 'film') G.song?.(['fight', 'keep', 'test'].includes(page) ? 'prep' : ''); if (page === 'home') drawHome(); else if (page === 'target') drawTarget(); else if (page !== 'film') drawEdit(); else if (film?.over) card(); else for (const id of ['socialTabs', 'socialBody', 'socialFoot']) el(id).innerHTML = ''; }
     // One step back. False: nothing left to go back to, the window closes. A diner opened this from its own bar gets the player back.
     function back() {
       if (busy) return true;
@@ -364,10 +402,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return {
       open() { page = 'home'; from = ''; news = ''; film = null; list = null; show(); draw(); load(); rest(); }, choose, draw, back, rest,
       // The window was closed or shows another page.
-      gone() { film = null; global.RIFT_DUEL_STAGE?.close(); if (!busy) { page = 'home'; from = ''; } },
-      _test: { settleOwn, settleTheirs, hang, load, edit, place, store, fight, pick, get page() { return page; }, get kit() { return kit; }, set kit(v) { kit = v; }, set hold(v) { hold = v; }, get film() { return film; }, get target() { return target; }, set target(v) { target = v; }, set stake(v) { stake = v; }, set page(v) { page = v; } }
+      gone() { film = null; global.RIFT_DUEL_STAGE?.close(); G.song?.(); if (!busy) { page = 'home'; from = ''; } },
+      _test: { testDoor, goAuto, settleOwn, settleTheirs, hang, load, edit, place, store, fight, pick, get page() { return page; }, get kit() { return kit; }, set kit(v) { kit = v; }, set hold(v) { hold = v; }, get film() { return film; }, get target() { return target; }, set target(v) { target = v; }, set stake(v) { stake = v; }, set page(v) { page = v; } }
     };
   }
 
-  global.RIFT_DUEL = { STEPS, EACH, fit, readCut, readTofu, readSet, ready, slice, points, judge, drawn, drawnOf, crossed, rim, dayOf, mostStake, stakes, normalize, of, netToday, chance, corners, arcOf, create };
+  global.RIFT_DUEL = { STEPS, EACH, fit, readCut, readTofu, readSet, ready, slice, points, judge, drawn, drawnOf, autoOf, crossed, rim, dayOf, mostStake, stakes, normalize, of, netToday, chance, corners, arcOf, create };
 })(typeof window !== 'undefined' ? window : globalThis);

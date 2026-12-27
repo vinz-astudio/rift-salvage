@@ -393,7 +393,8 @@
   // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew at no cost,
   // quit() leaves without a result (without it, leaving is losing), note: what leaving costs.
   // During `prep` the other screens are open, and the fight waits behind them with the gear it began with.
-  const songOf = () => mainMode === 'rest' || mainMode === 'codex' ? 'diner' : mainMode === 'farm' ? 'farm' : mode === 'capture' && activeTarget?.battle ? activeTarget.boss ? 'boss' : 'fight' : 'explore';
+  let duelSong = '';      // 'prep' while the moves of a knife duel are set, 'duel' in its show
+  const songOf = () => duelSong ? duelSong : mainMode === 'rest' || mainMode === 'codex' ? 'diner' : mainMode === 'farm' ? 'farm' : mode === 'capture' && activeTarget?.battle ? activeTarget.boss ? 'boss' : 'fight' : 'explore';
   function lockDock() {
     window.BistroAudio.scene?.(songOf());
     const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');

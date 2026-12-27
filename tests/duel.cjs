@@ -37,9 +37,9 @@ same(U.judge(S(mid, off), S(mid, [0, 0, 0])), { steps: [[100, 0], [100, 0], [100
 { const seen = {}; for (let ms = 1.8e12; ms < 1.8e12 + 729; ms++) { const d = U.drawn(ms); d.forEach((id, k) => assert(id[0] === (k < 3 ? 'c' : 't') && Math.floor(id[1] / 3) === k % 3)); seen[d] = (seen[d] || 0) + 1; } assert.equal(Object.keys(seen).length, 729, 'every mix comes up, each as often'); }
 same(U.stakes(2500, 320), [10, 50, 100, 200]); same(U.stakes(1e6, 1e6), [10, 50, 100, 200, 500]); same(U.stakes(29, 5000), []);
 { const rules = fs.readFileSync('firestore.rules', 'utf8'), R = D.DUEL; assert.equal(Math.max(...R.stakes), R.most);
-  for (const t of [`stake >= ${R.stakes[0]}`, `stake <= ${R.most}`, `stake + ${D.FAME.floor}`, `list.size() <= ${R.perDay}`, `data.n <= ${R.atKeeper}`]) assert(rules.includes(t), 'the rules say the same: ' + t); assert(R.perDiner === 2 && R.perDay === 3, 'the rules refuse three at one diner'); }
+  for (const t of [`stake >= ${R.stakes[0]}`, `stake <= ${R.most}`, `stake + ${D.FAME.floor}`, `list.size() <= ${R.perDay}`, `data.n <= ${R.atKeeper}`, `data.sum <= ${R.sumAtKeeper}`]) assert(rules.includes(t), 'the rules say the same: ' + t); assert(R.perDiner === 2 && R.perDay === 3, 'the rules refuse three at one diner'); }
 // ---- The save.
-same(U.normalize(null), { set: null, past: [], draft: null, sent: '', day: 0, net: 0, done: 0, last: 0, seen: [] }); assert.equal(U.normalize({ set: { v: 5, c: [], t: [] } }).set, null, 'half a set is none');
+same(U.normalize(null), { auto: 0, set: null, past: [], draft: null, sent: '', day: 0, net: 0, done: 0, last: 0, seen: [] }); assert.equal(U.normalize({ set: { v: 5, c: [], t: [] } }).set, null, 'half a set is none');
 
 // ---- Two players on one fake server, which hides what the real rules hide.
 const server = { signs: {}, parts: {}, matches: {}, passes: {}, gates: {}, asked: [] }, denied = () => Object.assign(new Error('Missing or insufficient permissions'), { code: 'permission-denied' });
@@ -50,8 +50,8 @@ function player(uid, rep) {
     put: async (sign, set) => { if (server.down) throw new Error('offline'); server.signs[uid] = copy(sign); if (set) server.parts[uid] = { v: sign.v, ...copy(set) }; },
     part: async (to, id) => { const p = server.passes[uid]; server.asked.push(id); if (p?.to !== to || p.v !== server.parts[to].v || !own.drawn(p.at).includes(id)) throw denied(); const x = server.parts[to][id[0]][+id[1]]; if (!x) throw denied(); return copy(x); },
     match: async (to, id) => copy(server.matches[to]?.find(m => m.id === id) || null), incoming: async (id, since) => (server.matches[id] || []).filter(m => m.at > since).map(copy),
-    challenge: async (to, m, day) => { if (server.down) throw new Error('offline'); if (m.v !== server.signs[to].v) throw denied(); clock += 5; const p = server.passes[uid], list = [...(p?.day === day ? p.list : []), to]; if (list.length > 3 || list.filter(x => x === to).length > 2) throw denied();
-      server.passes[uid] = { day, list, to, v: m.v, at: clock }; (server.matches[to] ??= []).push({ ...copy(m), at: clock, id: `${uid}_${day}_${list.length}` }); if (server.lost) throw new Error('no answer'); }
+    challenge: async (to, m, day) => { if (server.down) throw new Error('offline'); if (m.v !== server.signs[to].v) throw denied(); clock += 5; const p = server.passes[uid], list = [...(p?.day === day ? p.list : []), to]; const g = server.gates[to]?.day === day ? server.gates[to] : { n: 0, sum: 0 }, id = m.auto ? `${uid}_${day}_${list.length}` : `${uid}_v${m.v}`; if (m.auto !== server.signs[to].auto) throw denied(); if (list.length > 3 || list.filter(x => x === to).length > 2 || server.matches[to]?.some(x => x.id === id) || g.sum + m.stake > 500) throw denied(); server.gates[to] = { day, n: g.n + 1, sum: g.sum + m.stake };
+      server.passes[uid] = { day, list, to, v: m.v, auto: m.auto, at: clock }; (server.matches[to] ??= []).push({ ...copy(m), at: clock, id }); if (server.lost) throw new Error('no answer'); }
   };
   const G = { state, synced: true, touch() {}, save() {}, hud() {}, cue() {}, toast() {}, stake(n) { const moved = Math.max(n, Math.min(0, 20 - state.rep)); state.rep += moved; return moved; } };
   const page = own.create({ G, H, user: () => ({ uid }), raw: x => x, esc: x => x, api: () => api, friends: () => [], who: () => ({ uid, code: 'ABCD2345', name: uid, look: 8, frame: '' }),
@@ -64,21 +64,23 @@ const duel = async (p, to, stake, moves, origin = '') => { await p.page.choose(t
 (async () => {
   const a = player('ann', 1000), b = player('bob', 300);
   await a.page.choose('bob', ''); assert(a.html().includes('现在不接受踢馆'), 'a diner without a set cannot be challenged');
-  await arm(b, nine(mid, [0, 0, 0])); assert(server.signs.bob && b.state.duel.set && !b.state.duel.draft); same(Object.keys(server.signs.bob).sort(), ['code', 'frame', 'look', 'name', 'uid', 'v'], 'the sign tells nothing about the set');
-  await a.page.choose('bob', ''); assert(a.html().includes('先设好自己的守门') && !a.html().includes('id="duelGo"'), 'no challenge without an own set'); await arm(a, nine(mid, off));
+  await arm(b, nine(mid, [0, 0, 0])); assert(server.signs.bob && b.state.duel.set && !b.state.duel.draft); same(Object.keys(server.signs.bob).sort(), ['auto', 'code', 'frame', 'look', 'name', 'uid', 'v'], 'the sign tells nothing about the set');
+  await a.page.choose('bob', ''); assert(/id="duelGo" (?!disabled)/.test(a.html()), 'no own set is needed to challenge'); await arm(a, nine(mid, off));
 
   // The challenger wins; the keeper pays when the game is opened again, once.
   await duel(a, 'bob', 200, S(mid, off), 'visit');
   assert.equal(a.state.rep, 1200); assert(a.html().includes('踢馆成功') && a.html().includes('300')); assert.equal(server.asked.length, 6, 'only the six drawn pieces are read');
   assert(!/duel-tofu|duel-cut/.test(a.html()), 'the card shows no moves'); for (const word of ['theirs', '"c":[[0,1800]']) assert(!JSON.stringify({ ...a.state.duel, set: 0 }).includes(word), 'the save keeps nothing of the keeper');
+  { const z = player('zoe', 9000), rep = b.state.rep; await arm(z, nine(mid, off)); b.state.rep = 5000; await z.page.choose('bob', ''); assert(/data-dstake="500"[^>]*disabled/.test(z.html()) && !/data-dstake="200"[^>]*disabled/.test(z.html()) && z.html().includes('还能押 300 名声'), 'at most 500 a day against one diner'); b.state.rep = rep; }
   a.page.back(); assert.equal(a.log.left, 1, 'back to the diner it was opened from');
-  assert.equal(b.state.rep, 300); await b.page.rest(); assert.equal(b.state.rep, 100); assert(b.log.mail[0].includes('ann') && b.log.mail[0].includes('−200') && !/刀 |躲 /.test(b.log.mail[0])); await b.page.rest(); assert.equal(b.state.rep, 100); await a.page.rest(); assert.equal(a.state.rep, 1200, 'nobody is paid twice'); assert.equal(U.netToday(a.state), 200); assert.equal(U.netToday(b.state), -200);
+  assert.equal(b.state.rep, 300); await b.page.rest(); assert.equal(b.state.rep, 100); assert(b.log.mail[0].includes('ann') && b.log.mail[0].includes('−200') && !/刀 |丢 /.test(b.log.mail[0])); await b.page.rest(); assert.equal(b.state.rep, 100); await a.page.rest(); assert.equal(a.state.rep, 1200, 'nobody is paid twice'); assert.equal(U.netToday(a.state), 200); assert.equal(U.netToday(b.state), -200);
 
   // The keeper wins. A stake above what the keeper has is not offered. An answer that gets lost does not lose the duel.
   await arm(b, nine(mid, off)); clock += 1000; assert.equal(b.state.duel.past.length, 1);
   await a.page.choose('bob', ''); assert(/data-dstake="100"[^>]*disabled/.test(a.html()) && !/data-dstake="50"[^>]*disabled/.test(a.html()));
   server.lost = true; await duel(a, 'bob', 50, S([350, 1450], [0, 0, 0])); server.lost = false; assert(a.html().includes('踢馆失败'), a.html()); assert.equal(a.state.rep, 1150); await b.page.rest(); assert.equal(b.state.rep, 150);
-  a.page.back(); await a.page.choose('bob', ''); assert(a.html().includes('今天已经踢过这家店 2 次')); assert(/id="duelGo" disabled/.test(a.html()));
+  a.page.back(); await a.page.choose('bob', ''); assert(a.html().includes('这套守门你已经踢过了') && /id="duelGo" disabled/.test(a.html()), 'what was seen cannot be used again');
+  await arm(b, nine(mid, [0, 0, 10])); await a.page.choose('bob', ''); assert(a.html().includes('今天已经踢过这家店 2 次')); await arm(b, nine(mid, off)); assert(/id="duelGo" disabled/.test(a.html()));
 
   // A tie moves nothing. A keeper who changed the set after a match still settles it with the old one.
   const c = player('cat', 500); await arm(c, nine(mid, [0, 0, 0])); await duel(a, 'cat', 100, S(mid, [0, 0, 0])); assert(a.html().includes('平分')); assert.equal(a.state.rep, 1150);
@@ -90,12 +92,21 @@ const duel = async (p, to, stake, moves, origin = '') => { await p.page.choose(t
   server.matches.bob.push({ id: 'x1', from: 'x', stake: 1e9, v: server.signs.bob.v, set: JSON.stringify([[350, 1450], [350, 1450], [350, 1450], off, off, off]), at: ++clock }, { id: 'x2', from: 'x', stake: 100, v: 1, set: '[]', at: ++clock });
   const was = b.state.rep; await b.page.rest(); assert(b.state.rep >= 20 && b.state.rep <= was + 500);
   // The test diner of a GM: nobody else sees it, and a match against it leaves the server, the save and the fame alone.
-  { const g = player('gm', 25), before = JSON.stringify(server); await g.page.open(); await settle(); assert(!g.html().includes('duelTestSet'), 'an ordinary player sees nothing of it');
-    g.G.gm = true; g.page.draw(); assert(g.html().includes('id="duelTestSet"') && !g.html().includes('id="duelTest"'), 'set it up first'); g.el('duelTestSet').onclick(); g.T.kit = nine(mid, [0, 0, 0]); g.T.pick(0); g.T.place(); assert(g.html().includes('测试店已经设好')); assert.equal(g.store.rift_gm_duel && JSON.parse(g.store.rift_gm_duel).set.c.length, 9);
+  { const g = player('gm', 25), before0 = await g.page.open(), before = (await settle(), JSON.stringify(server)); assert(!g.html().includes('duelTestSet'), 'an ordinary player sees nothing of it'); assert(g.state.duel.auto && server.signs.gm.auto === true && !server.parts.gm, 'the first visit puts the door on automatic, without any piece on the server');
+    g.G.gm = true; g.page.draw(); assert(g.html().includes('id="duelTestSet"') && g.html().includes('id="duelTest"'), 'ready on automatic'); g.el('duelTestSet').onclick(); g.T.kit = nine(mid, [0, 0, 0]); g.T.pick(0); g.T.place(); assert(g.html().includes('测试店已经设好')); assert.equal(g.store.rift_gm_duel && JSON.parse(g.store.rift_gm_duel).set.c.length, 9);
     const save = JSON.stringify(g.state);
     for (let i = 0; i < 5; i++) { g.el('duelTest').onclick(); assert(/id="duelGo" (?!disabled)/.test(g.html()), 'no own set, little fame and no limit stand in the way'); g.T.stake = 500; g.T.edit('fight'); g.T.kit = S(mid, off); g.T.pick(0); g.T.place(); for (let k = 0; k < 40; k++) await settle();
       assert(g.html().includes('踢馆成功') && g.html().includes('名声没有真的变') && g.html().includes('正式对局的名声</span><strong>+500'), g.html()); g.page.back(); await settle(); }
     assert.equal(JSON.stringify(g.state), save); assert.equal(JSON.stringify(server), before); assert.equal(g.log.mail.length, 0); }
+  // Doors on automatic: every match draws anew, both sides see the same moves, and one may come back; the own set can be put up again, under a new version.
+  { const k = player('kim', 5000), z = players.zoe; clock += 86400000; await k.page.open(); await settle(); assert(k.html().includes('id="duelAuto" aria-pressed="true"'));
+    const seen = new Set(), sum = z.state.rep + k.state.rep;
+    for (const stake of [100, 200]) { server.asked.length = 0; await duel(z, 'kim', stake, S([350, 1450], off)); assert(z.html().includes('duel-end'), z.html()); z.page.back(); await settle(); assert.equal(server.asked.length, 0, 'nothing of the keeper is read'); seen.add(JSON.stringify(U.autoOf(server.passes.zoe.at))); await k.page.rest(); assert.equal(z.state.rep + k.state.rep, sum, 'both sides settle it the same way'); }
+    assert.equal(seen.size, 2); assert.equal(k.log.mail.length, 2); await z.page.choose('kim', ''); assert(z.html().includes('今天已经踢过这家店 2 次') && z.html().includes('还能押 200 名声'));
+    await arm(k, nine(mid, off)); assert(server.signs.kim.auto === false && k.state.duel.auto === 0 && server.parts.kim.v === server.signs.kim.v); const v = server.signs.kim.v; k.T.goAuto(); await k.T.hang(); assert(server.signs.kim.auto && server.signs.kim.v > v);
+    await arm(k, nine(mid, off)); assert(!server.signs.kim.auto && server.signs.kim.v > v && k.state.duel.past.some(x => x.v === v), 'the same moves again get a new version'); }
+  { const n = 3000, made = Array.from({ length: n }, (_, i) => U.autoOf(1.8e12 + i)); assert(made.every(x => x.c.every(c => U.readCut(c)) && x.t.every(t => String(U.fit(t)) === String(t)))); same(U.autoOf(1.8e12), made[0]); assert.equal(new Set(made.map(x => JSON.stringify(x))).size, n);
+    const lefts = made.flatMap(x => x.t).filter(t => t[0] < 0).length / n / 3; assert(lefts > .45 && lefts < .55); }
   // Offline: the set waits in the save and goes out later.
   server.down = true; await arm(b, nine([400, 2200], off)); assert(b.html().includes('网络不太顺')); const v = b.state.duel.set.v; assert.notEqual(server.signs.bob.v, v); server.down = false; await b.page.rest(); assert.equal(server.signs.bob.v, v);
   console.log('Duel passed');

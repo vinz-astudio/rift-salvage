@@ -2769,7 +2769,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Pause. target.menu, from whoever started the fight: restart() starts it anew at no cost,
   // quit() leaves without a result (without it, leaving is losing), note: what leaving costs.
   // During `prep` the other screens are open, and the fight waits behind them with the gear it began with.
-  const songOf = () => mainMode === 'rest' || mainMode === 'codex' ? 'diner' : mainMode === 'farm' ? 'farm' : mode === 'capture' && activeTarget?.battle ? activeTarget.boss ? 'boss' : 'fight' : 'explore';
+  let duelSong = '';      // 'prep' while the moves of a knife duel are set, 'duel' in its show
+  const songOf = () => duelSong ? duelSong : mainMode === 'rest' || mainMode === 'codex' ? 'diner' : mainMode === 'farm' ? 'farm' : mode === 'capture' && activeTarget?.battle ? activeTarget.boss ? 'boss' : 'fight' : 'explore';
   function lockDock() {
     window.BistroAudio.scene?.(songOf());
     const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
@@ -9336,8 +9337,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide,
     icon: v => adventure.icon(v), itemIco,
-    // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, and stage: the fight's music and a diner that stands still while it is on.
-    ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); cue(won ? 'upgrade' : 'miss'); }, feel: impact, stage(on) { window.BistroAudio.scene?.(on ? 'fight' : songOf()); restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },
+    // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.
+    ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); window.BistroAudio.foley?.(won ? 'win' : 'lose'); }, feel: impact, foley: name => window.BistroAudio.foley?.(name),
+    song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },
     // A weekly event fight. It is held where all boss fights are, and its page opens there again afterwards.
     frenzy(spec, done) {
       if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }

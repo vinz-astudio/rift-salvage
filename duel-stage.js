@@ -66,7 +66,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const [ends, turn] = [cut?.map(U.rim), tofu ? tofu[2] / 10 : 0], spot = tofu || [0, 0, 0], hue = mine ? 'me' : 'foe';
       const sight = add(field, `<div class="ds-sight ${hue}"><i class="ds-ring"></i><svg viewBox="-1230 -1230 2460 2460">${ends ? `<line x1="${ends[0][0]}" y1="${ends[0][1]}" x2="${ends[1][0]}" y2="${ends[1][1]}"/>${ends.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="62"/>`).join('')}` : ''}</svg></div>`);
       const tag = add(over, `<b class="ds-tag ${hue}">${mine ? _t('你来切') : _t`${raw(film.foe.name)} 来切`}</b>`);
-      move(sight, [{ opacity: 0, transform: 'scale(1.7) rotate(-50deg)' }, { opacity: 1, transform: 'none' }], T.sight, { easing: SOFT }); move(tag, [{ opacity: 0, transform: `translateX(${mine ? -60 : 60}px)` }, { opacity: 1, transform: 'none' }], 240, { easing: SOFT });
+      move(sight, [{ opacity: 0, transform: 'scale(1.7) rotate(-50deg)' }, { opacity: 1, transform: 'none' }], T.sight, { easing: SOFT }); G.foley?.(mine ? 'sight' : 'draw'); move(tag, [{ opacity: 0, transform: `translateX(${mine ? -60 : 60}px)` }, { opacity: 1, transform: 'none' }], 240, { easing: SOFT });
       const away = `translate(${px(hands.x)},${px(hands.y - cell * SIDE * .2)})`, held = .42 * tall / (cell * SIDE);
       const block = add(field, `<div class="ds-tofu"><i style="--n:${mine ? FACE.fierce : FACE.smug}"></i></div>`);
       if (mine) {      // the keeper holds the tofu up, bends the knees and throws
@@ -80,15 +80,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const middle = mine ? `translate(${px(hands.x * .5 + spot[0] * r / 1000 * .4)},${px(hands.y * .6 + spot[1] * r / 1000 * .3 - r * .35)}) scale(${(held * 1.25).toFixed(3)}) rotate(${((turn - 0) * .5 + 180).toFixed(1)}deg)` : null;
       const path = [{ transform: from }, ...(middle ? [{ transform: middle, offset: .55 }] : []), { transform: `${home} rotate(${turn + spin}deg)` }];
       if (!plain) for (const late of [50, 100]) move(add(field, `<div class="ds-tofu ghost"><i style="--n:${FACE.plain}"></i></div>`), path, time, { delay: late, easing: mine ? FLY : SOFT }).finished.then(a => a.effect.target.remove(), () => {});
-      field.append(block); move(block, path, time, { easing: mine ? FLY : SOFT });
+      G.foley?.('throw'); field.append(block); move(block, path, time, { easing: mine ? FLY : SOFT });
       await wait(time);
       const hit = points > 0 || (cut && !tofu);
       block.firstElementChild.style.setProperty('--n', hit ? FACE.scared : mine ? FACE.fierce : FACE.smug);
       if (cut) blade(ends, hue); if (!mine) swing(ends);
-      G.cue('hit'); if (hit) { flash(); G.feel(34, true); await wait(T.freeze); part(block, ends, spot, turn, hue); shake(7); } else await miss(block, there, mine);
+      G.foley?.(hit ? 'cut' : 'whiff'); if (points >= 95) G.foley?.('perfect'); if (hit) { flash(); G.feel(34, true); await wait(T.freeze); part(block, ends, spot, turn, hue); shake(7); } else await miss(block, there, mine);
       sight.classList.add('done');
       // The score of this cut jumps out beside the ring.
-      const say = points >= 95 ? _t('完美对半！') : points >= 70 ? _t('漂亮！') : points >= 35 ? _t('切到了') : hit ? _t('只削到边') : mine ? _t('没切到！') : _t('躲开了！');
+      const say = points >= 95 ? _t('完美对半！') : points >= 70 ? _t('漂亮！') : points >= 35 ? _t('切到了') : hit ? _t('只削到边') : mine ? _t('没切到！') : _t('对方切空了！');
       const mark = add(over, `<div class="ds-mark ${mine ? points >= 70 ? 'good' : hit ? '' : 'bad' : hit ? 'bad' : 'good'}"><b>+${points}</b><small>${say}</small></div>`);
       move(mark, [{ opacity: 0, transform: 'scale(.3) rotate(-10deg)' }, { opacity: 1, transform: 'scale(1.25) rotate(3deg)', offset: .55 }, { opacity: 1, transform: 'none' }], 340, { easing: 'ease-out' });
       sums[mine ? 0 : 1] += points; const num = q(`.ds-score .${mine ? 'me' : 'foe'} b`); num.textContent = sums[mine ? 0 : 1]; move(num, [{ transform: 'none' }, { transform: 'scale(1.5)' }, { transform: 'none' }], 320);
@@ -122,7 +122,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     async function miss(block, there, mine) {
       if (mine) {
         move(block, [{ transform: there }, { transform: `translate(0px,${px(h * .44 - cy)}) scale(${(w / cell * 1.25).toFixed(2)}) rotate(20deg)` }], 170, { easing: 'ease-in' }); await wait(170);
-        block.remove(); flash('milk'); shake(16, 480); G.cue('miss'); G.feel([70, 30, 40], true);
+        block.remove(); flash('milk'); shake(16, 480); G.foley?.('splat'); G.feel([70, 30, 40], true);
         const splat = add(over, `<div class="ds-splat"><i style="--n:${FACE.splat}"></i><i class="drip" style="--n:${FACE.drips}"></i></div>`);
         move(splat.firstElementChild, [{ transform: 'scale(1.35)' }, { transform: 'scale(.96)', offset: .12 }, { transform: 'scale(1)', offset: .2 }, { transform: 'translateY(3%) scale(1,1.05)' }], 1200);
         move(splat.lastElementChild, [{ opacity: 0, transform: 'translateY(-12%) scaleY(.4)' }, { opacity: 1, offset: .2 }, { opacity: 1, transform: 'translateY(22%) scaleY(1.15)' }], 1250);
@@ -130,7 +130,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } else {
         const goal = `translate(${px(face.x)},${px(face.y)})`, wide = tall / cell;
         move(block, [{ transform: there }, { transform: `${goal} scale(${(wide * .4).toFixed(2)}) rotate(-200deg)` }], 230, { easing: 'ease-in' }); await wait(230);
-        block.remove(); G.cue('miss'); G.feel(30);
+        block.remove(); G.foley?.('dodge'); G.feel(30);
         const splat = add(field, `<div class="ds-tofu"><i style="--n:${FACE.splat}"></i></div>`); move(splat, [{ transform: `${goal} scale(${(wide * .3).toFixed(2)})` }, { transform: `${goal} scale(${(wide * .82).toFixed(2)})`, offset: .15 }, { transform: `${goal} scale(${(wide * .68).toFixed(2)})`, offset: .3 }, { opacity: 1, transform: `${goal} scale(${(wide * .7).toFixed(2)})`, offset: .8 }, { opacity: 0, transform: `${goal} translateY(${px(tall * .12)}) scale(${(wide * .66).toFixed(2)})` }], 1000);
         move(foe, [{ transform: 'none' }, { transform: 'translateX(-10%) rotate(-14deg)', offset: .12 }, { transform: 'translateX(8%) rotate(9deg)', offset: .3 }, { transform: 'translateX(-5%) rotate(-5deg)', offset: .5 }, { transform: 'none' }], 900);
       }
@@ -139,28 +139,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     async function wipe(i) {
       const el = add(over, `<div class="ds-wipe"><i class="band"></i><i class="dish" style="background-position:${i % 3 * 50}% 0"></i></div>`), back = i % 2 ? -1 : 1; el.style.setProperty('--way', back);
       if (calm) { el.remove(); field.innerHTML = ''; return; }
-      move(el.firstElementChild, [{ transform: `translateX(${-150 * back}%) skewX(-12deg)` }, { transform: 'translateX(0) skewX(-12deg)', offset: .42 }, { transform: 'translateX(0) skewX(-12deg)', offset: .58 }, { transform: `translateX(${150 * back}%) skewX(-12deg)` }], T.wipe * 1.5, { easing: 'ease-in-out' });
+      G.foley?.('wipe'); move(el.firstElementChild, [{ transform: `translateX(${-150 * back}%) skewX(-12deg)` }, { transform: 'translateX(0) skewX(-12deg)', offset: .42 }, { transform: 'translateX(0) skewX(-12deg)', offset: .58 }, { transform: `translateX(${150 * back}%) skewX(-12deg)` }], T.wipe * 1.5, { easing: 'ease-in-out' });
       move(el.lastElementChild, [{ transform: `translateX(${-160 * back}%) rotate(${-300 * back}deg)` }, { transform: 'none', offset: .45 }, { transform: `rotate(${14 * back}deg)`, offset: .55 }, { transform: `translateX(${160 * back}%) rotate(${320 * back}deg)` }], T.wipe * 1.5, { easing: 'ease-in-out' }).finished.then(() => el.remove(), () => {});
       await wait(T.wipe * .75); field.innerHTML = ''; pose('');
     }
 
     const sums = [0, 0];
     try {
-      G.stage(true); foe.style.visibility = 'hidden';
+      G.stage(true); G.song?.('duel'); foe.style.visibility = 'hidden';
       await Promise.race([load(), later(2500), halt]);
       // ---- Both walk on, then three, two, one.
       const gate = add(over, `<div class="ds-gate"><span class="me">${man(me.look, '')}<b>${raw(me.name)}</b></span><span class="foe">${man(film.foe.look, '')}<b>${raw(film.foe.name)}</b></span></div>`), [left, right] = gate.children;
       move(q('.ds-back'), [{ transform: 'scale(1.35)' }, { transform: 'none' }], 2400, { easing: SOFT });
-      move(left, [{ transform: 'translateX(-110%)' }, { transform: 'none' }], 380, { easing: POP }); move(right, [{ transform: 'translateX(110%)' }, { transform: 'none' }], 380, { easing: POP, delay: 90 }); G.cue('scan');
+      move(left, [{ transform: 'translateX(-110%)' }, { transform: 'none' }], 380, { easing: POP }); move(right, [{ transform: 'translateX(110%)' }, { transform: 'none' }], 380, { easing: POP, delay: 90 }); G.foley?.('gate');
       await wait(T.face + 200);
       const stamp = (html, ms, cls = '') => { const el = add(over, `<div class="ds-stamp ${cls}">${html}</div>`); move(el, [{ opacity: 0, transform: 'scale(2.6)' }, { opacity: 1, transform: 'scale(.9)', offset: .22 }, { opacity: 1, transform: 'none', offset: .34 }, { opacity: 1, transform: 'none', offset: .78 }, { opacity: 0, transform: 'scale(.6)' }], ms); return el; };
-      for (const n of ['3', '2', '1']) { const el = stamp(word(n), T.count); G.cue('tap'); shake(4, 180); await wait(T.count); el.remove(); }
+      for (const n of ['3', '2', '1']) { const el = stamp(word(n), T.count); G.foley?.('count'); shake(4, 180); await wait(T.count); el.remove(); }
       move(left, [{ transform: 'none' }, { transform: 'translateX(-115%)' }], 260, { easing: 'ease-in' }); move(right, [{ transform: 'none' }, { transform: 'translateX(115%)' }], 260, { easing: 'ease-in' });
       foe.style.visibility = ''; move(foe, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, { easing: POP });
       await wait(200); gate.remove(); score.hidden = false; move(score, [{ transform: 'translateY(-120%)' }, { transform: 'none' }], 300, { easing: POP });
       for (let i = 0; i < U.STEPS; i++) {
         box.dataset.round = i + 1; q('.ds-score em').innerHTML = Array.from({ length: U.STEPS }, (_, k) => `<i class="${k < i ? 'was' : k === i ? 'now' : ''}"></i>`).join('');
-        const el = stamp(word('round') + word(String(i + 1)), T.round, 'low'); G.cue('upgrade'); flash('soft'); await wait(T.round); el.remove();
+        const el = stamp(word('round') + word(String(i + 1)), T.round, 'low'); G.foley?.('round'); flash('soft'); await wait(T.round); el.remove();
         await throwOne(film.mine.c[i], film.theirs.t[i], film.end.steps[i][0], true);
         await throwOne(film.theirs.c[i], film.mine.t[i], film.end.steps[i][1], false);
         if (i < U.STEPS - 1) await wipe(i);
@@ -179,7 +179,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (card) {
       score.hidden = true; box.onclick = null; if (!calm) q('.end-pop')?.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.35)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
       await later(calm ? 0 : 180); if (run.gone) return false;
-      q('.end-pop')?.remove(); const el = add(box, `<div class="ds-room">${card}</div>`).firstElementChild; G.pageTop?.(el);
+      q('.end-pop')?.remove(); const el = add(box, `<div class="ds-room">${card}</div>`).firstElementChild; G.pageTop?.(el); G.foley?.('card');
       move(el, [{ opacity: 0, transform: 'translateY(30px) scale(.9)' }, { opacity: 1, transform: 'translateY(-4px) scale(1.02)', offset: .6 }, { opacity: 1, transform: 'none' }], 300, { easing: 'ease-out' });
       await new Promise(done => { run.next = done; later(350).then(() => { if (q('#duelLeave')) q('#duelLeave').onclick = done; }); });
       if (run.gone) return false;
@@ -189,7 +189,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Takes everything away. Called when the show is over and when its window is closed.
   function close(run = show) {
     if (!run || run !== show) return;
-    show = null; run.gone = true; run.stop?.(); run.next?.(); run.box.onclick = null; run.box.hidden = true; run.box.innerHTML = ''; delete run.box.dataset.round; run.G.stage(false);
+    show = null; run.gone = true; run.stop?.(); run.next?.(); run.box.onclick = null; run.box.hidden = true; run.box.innerHTML = ''; delete run.box.dataset.round; run.G.stage(false); run.G.song?.();
   }
   global.RIFT_DUEL_STAGE = { load, play, close, skip: () => { if (!show) return false; if (show.next) show.next(); else { show.skip = true; show.stop(); } return true; }, get on() { return !!show; } };
 })(typeof window !== 'undefined' ? window : globalThis);

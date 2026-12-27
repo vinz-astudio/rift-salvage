@@ -35,9 +35,27 @@ await game('new player', async (p, press) => {
   await press('btnAccount'); await want('[data-atab=gm]', false, 'an ordinary account sees the page');
   await p.js(`RIFT_DATA.GMS.push(RIFT_SOCIAL.code()); dispatchEvent(new CustomEvent('rift-cloud-change'))`); await want('[data-atab=gm]', true, 'the GM account does not see the page');
   await press('[data-atab=gm]'); await want('#gmGold', false, 'the switch is not off at first'); await press('gmToggle'); await want('#gmGold', true, 'the switch opens no tools'); await press('gmDuel', 700);
-  await press('duelTestSet'); await press('duelFill'); await press('duelOk', 700); await press('duelTest'); await press('duelGo'); for (let i = 0; i < 6; i++) { await swipe(); await press('duelOk', 250); }
+  // Where a tofu is thrown is where it comes down and is cut, turned the same way and in the same round, for both sides; the score follows the picture. Nothing is mirrored.
+  const DUEL_PLACES = `(async () => {
+    const T = RIFT_SOCIAL._test.duel._test, U = RIFT_DUEL, near = (a, b, by) => Math.abs(a - b) <= by, wrong = [], wait = ms => new Promise(r => setTimeout(r, ms));
+    const mine = { c: [[300, 1900], [500, 2300], [1000, 2600]], t: [[430, -210, 170], [-380, 260, 640], [150, 420, 310]] }, theirs = { c: [[200, 1700], [800, 2500], [100, 2000]], t: [[-450, -160, 250], [330, 300, 520], [-120, -430, 80]] };
+    if ([...mine.t, ...theirs.t].some(t => String(U.fit(t)) !== String(t)) || [...mine.c, ...theirs.c].some(c => !U.readCut(c))) return 'the test moves are not legal';
+    // On the board of the player: the middle and the turn of what was put down.
+    const middle = q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+    T.edit('fight'); const seen = [];
+    for (let i = 0; i < 3; i++) { T.kit = mine; T.pick(2 * i + 1); document.querySelectorAll('[data-dslot]')[2 * i + 1].click(); const b = middle('#duelBoard'), m = document.querySelector('#duelBoard>svg>.duel-tofu').getScreenCTM(); seen.push([(m.e - b[0]) / b[2] * 2460, (m.f - b[1]) / b[2] * 2460, Math.atan2(m.b, m.a) * 1800 / Math.PI]); }
+    mine.t.forEach((t, i) => { if (!t.every((v, k) => near(v, seen[i][k], 12))) wrong.push('board ' + i + ': ' + t + ' shown at ' + seen[i].map(Math.round)); });
+    const three = l => l.flatMap(x => [x, x, x]); T.testDoor().set = { v: 1, c: three(theirs.c), t: three(theirs.t) }; T.kit = mine;
+    const shown = [], real = Element.prototype.animate; Element.prototype.animate = function (f, o) { const a = real.call(this, f, o); if (this.matches('.ds-tofu:not(.ghost,.bit,.half)') && f.at(-1).transform?.match(/^translate\\(.*rotate/) && !/scale/.test(f.at(-1).transform)) { const m = new DOMMatrix(f.at(-1).transform), k = document.querySelector('.ds-sight svg').clientWidth / 2460; shown.push([m.e / k, m.f / k, (Math.atan2(m.b, m.a) * 1800 / Math.PI + 3600) % 3600]); } return a; };
+    T.fight(); const film = T.film; for (let i = 0; i < 300 && shown.length < 6; i++) await wait(100); await wait(400); Element.prototype.animate = real;
+    [0, 1, 2].forEach(i => { for (const [who, cut, tofu, at, got] of [['player', mine.c[i], theirs.t[i], shown[2 * i], film.end.steps[i][0]], ['keeper', theirs.c[i], mine.t[i], shown[2 * i + 1], film.end.steps[i][1]]]) {
+      if (!at || !tofu.every((v, k) => near(v, at[k], 12))) wrong.push(who + ' cuts in round ' + (i + 1) + ': ' + tofu + ' shown at ' + at?.map(Math.round));
+      else { const pic = U.points(cut, U.fit(at.map(Math.round))); if (!near(pic, got, 4) || U.points(cut, tofu) !== got) wrong.push(who + ' round ' + (i + 1) + ' scored ' + got + ', the picture says ' + pic); } } });
+    return wrong.join('; ') || 'ok ' + film.end.steps.join(' / ');
+  })()`;
+  await press('duelTestSet'); await press('duelFill'); await press('duelOk', 700); await press('duelTest'); await press('duelGo'); for (let i = 0; i < 6; i++) { await swipe(); await press('duelOk', 700); }
   await sleep(5500); await press('duelSkip', 700); if (!await sees('#duelStage .end-show')) faults.push('GM: no win or lose scene after the skip'); await press('duelStage', 900);
-  if (!await p.js(`document.querySelector('.duel-end')?.textContent.includes('测试赛')`)) faults.push('GM: the test duel had no end'); await press('duelLeave', 700); if (await sees('#duelStage')) faults.push('GM: the show does not close'); await press('closeSocial');
+  if (!await p.js(`document.querySelector('.duel-end')?.textContent.includes('测试赛')`)) faults.push('GM: the test duel had no end'); await press('duelLeave', 700); if (await sees('#duelStage')) faults.push('GM: the show does not close'); await press('duelTest'); const places = await p.js(DUEL_PLACES); console.log('duel places', places); if (!/^ok/.test(places)) faults.push('duel: ' + places); await press('duelSkip', 700); await press('duelStage', 900); await press('duelLeave', 700); await press('closeSocial');
   await press('btnAccount'); await press('[data-atab=gm]'); await press('gmToggle'); await press('closeAccount'); await press('btnDuel', 500); await want('#duelTestSet', false, 'the switch is off, the test diner is still there'); await press('closeSocial');
   for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
   await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');

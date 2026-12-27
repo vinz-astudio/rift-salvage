@@ -1387,7 +1387,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // perDay: challenges a player makes, perDiner: at the same diner, atKeeper: how often one diner can be challenged. shown: diners offered at once.
   // showMs: how long both sets can be seen; stepMs: one step of the cutting.
   const GMS = ['LZ39ZCVY'];      // player IDs that see the GM page in Settings (gmAccount in app.js)
-  const DUEL = { stakes: [10, 50, 100, 200, 500], most: 500, perDay: 3, perDiner: 2, atKeeper: 3, shown: 8 };
+  const DUEL = { stakes: [10, 50, 100, 200, 500], most: 500, perDay: 3, perDiner: 2, atKeeper: 3, sumAtKeeper: 500, shown: 8 };
 
   // Gold in full, with commas; and short for narrow places (12.3k, 1.23m, 4.5b), rounded down so it never shows more than there is.
   const money = n => (Number(n) || 0).toLocaleString('en-US');
