@@ -2293,8 +2293,24 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .cruise-card p { margin: 0; font-size: 13px; line-height: 1.5; color: #d6c5b3; }
 .cruise-cost { font-size: 15px; font-weight: 900; color: #68ecff; }
 .rift-portal-tag { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 900; white-space: nowrap; background: #1c1522eb; color: var(--hc, #76e5f5); border: 1.5px solid var(--hc, #76e5f5); pointer-events: none; }
-.rift-hole.portal-merchant .rift-portal-tag { background: #36240fe8; color: #ffd470; border-color: #f5b841; }
+.rift-hole.portal-merchant .rift-portal-tag { background: #3a2015e8; color: #ffc39c; border-color: #ff9a5c; }
 .rift-hole.portal-ruin .rift-portal-tag { background: #2a173beb; color: #e9b8ff; border-color: #c96bff; }
+
+/* The chest of a cruise: in its golden rift, inside the ring, and open over what it held. */
+:is(.game-sprite,.exp-icon .game-sprite,.ring-center .game-sprite).chest { background:url('./art/chest.webp') calc(var(--x) * 100% / 3) 0 / 400% 100% no-repeat; }
+.chest-rays { position:absolute; inset:-12%; border-radius:50%; pointer-events:none; background:repeating-conic-gradient(#ffe27a99 0 12deg,#0000 12deg 30deg); -webkit-mask:radial-gradient(circle,#000 18%,#0000 68%); mask:radial-gradient(circle,#000 18%,#0000 68%); animation:riftSpin 14s linear infinite; }
+.rift-hole.portal-chest { width:112px; height:112px; margin:-56px 0 0 -56px; }
+.rift-hole.portal-chest .game-sprite.chest { --icon:92px; position:absolute; animation:chest-bob 2.2s ease-in-out infinite; }
+.rift-hole.portal-chest .rift-portal-tag { background:#ffd23f; color:#4a2c22; border-color:#fff3c0; font-size:13px; }
+.ring-chest { position:relative; display:grid; place-items:center; } .ring-chest .chest { position:relative; }
+.kit.chest { background:url('./art/chest.webp') calc(var(--x) * 100% / 3) 0 / 400% 100% no-repeat; margin-right:3px; font-size:1.5em; vertical-align:-.4em; }
+.calm .ring-chest .chest { --icon:calc(var(--ring)*.46); } .ring-chest .chest-rays { opacity:var(--glow,.35); inset:-8%; }
+.chest-won { position:relative; flex:none; display:grid; place-items:center; height:132px; overflow:hidden; } .chest-won .chest { --icon:128px; position:relative; animation:chest-pop .5s cubic-bezier(.2,1.5,.4,1) both; }
+.chest-won .chest-rays { inset:auto; width:240px; height:240px; }
+.ar-chest-pill { border-color:#c88d4e; color:#ffe2ad; } .ar-streak-strip { flex-wrap:wrap; }
+@keyframes chest-bob { 0%,100% { transform:translateY(2px) rotate(-2deg); } 50% { transform:translateY(-4px) rotate(2deg); } }
+@keyframes chest-pop { from { transform:scale(.6); } }
+@media (prefers-reduced-motion:reduce) { .chest-rays,.portal-chest .game-sprite.chest,.chest-won .chest { animation:none !important; } }
 
 /* Narrow phones: all four numbers of the top bar stay on one row. */
 @media(max-width:360px) {

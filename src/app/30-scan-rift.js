@@ -23,13 +23,17 @@
     return Math.max(floor, Math.min(ceiling, tier + (roll < .18 ? -1 : roll > .94 ? 1 : 0)));
   }
   function encounter(level, roll) {
-    if ((state.chestMisses || 0) >= 5 || roll < .20) {
-      state.chestMisses = 0;
-      return 'chest';
-    }
-    state.chestMisses = (state.chestMisses || 0) + 1;
-    if (roll < .30) return 'merchant';
     return roll >= .45 && roll < .45 + D.getExploreLevelDef(level).attack ? 'ambush' : 'item';
+  }
+
+  // A chest is seen before it is chosen: a golden rift of its own. Whether one is there is settled once a trip, so scanning again does not bring one.
+  function chestAhead() {
+    state.chestAhead ??= (state.chestMisses || 0) >= D.PORTALS.sure || Math.random() < D.PORTALS.chest;
+    return state.chestAhead;
+  }
+  function tripDone() {
+    state.chestMisses = state.chestAhead ? 0 : Math.min(D.PORTALS.sure, (state.chestMisses || 0) + 1);
+    state.chestAhead = null;
   }
 
   function scanOdds(level, feat) {
@@ -300,8 +304,10 @@
       [0.24 + (Math.random() * 0.08 - 0.04), 0.24 + (Math.random() * 0.08 - 0.04), 2.05]
     ];
     const holeCount = isOverdrive ? (4 + (Math.random() < 0.5 ? 1 : 0)) : (3 + (Math.random() < 0.45 ? 1 : 0));
+    const chestAt = !isOverdrive && !lesson && chestAhead() ? holeCount : -1;   // one more rift, in nobody's place
     let hasMerchant = false, hasRuin = false;
-    riftHoles = offsets.slice(0, holeCount).map(([ox, oy, d], idx) => {
+    if (chestAt >= 0) offsets[chestAt] = [Math.random() * .24 - .12, .42 + Math.random() * .05, 1.6];   // above the others, clear of them
+    riftHoles = offsets.slice(0, chestAt < 0 ? holeCount : holeCount + 1).map(([ox, oy, d], idx) => {
       const id = 'hole_' + Date.now() + '_' + idx;
       const worldPos = [
         ar3d.pos[0] + basis.forward[0] * d + basis.right[0] * ox + basis.up[0] * oy,
@@ -309,10 +315,11 @@
         ar3d.pos[2] + basis.forward[2] * d + basis.right[2] * ox + basis.up[2] * oy
       ];
       let portalType = 'rift';
-      if (idx > 0 && !lesson) {
-        const rollP = Math.random();
-        if (!isOverdrive && !hasMerchant && rollP < 0.2) { portalType = 'merchant'; hasMerchant = true; }
-        else if (!hasRuin && rollP < 0.4) { portalType = 'ruin'; hasRuin = true; }
+      if (idx === chestAt) portalType = 'chest';
+      else if (idx > 0 && !lesson) {
+        const rollP = Math.random(), { trader, ruin } = D.PORTALS;
+        if (!isOverdrive && !hasMerchant && rollP < trader) { portalType = 'merchant'; hasMerchant = true; }
+        else if (!hasRuin && (isOverdrive ? rollP < .4 : rollP >= trader && rollP < trader + ruin)) { portalType = 'ruin'; hasRuin = true; }
       }
       const dispCat = sceneCategory(signal, Math.random());
       const rawTier = pickTierFromExplore(effOdds, Math.random() * 100);
@@ -322,9 +329,9 @@
       picked.add(itemId);
       const def = D.ITEMS[itemId];
       const tInfo = D.TIERS[def.tier];
-      const color = portalType === 'merchant' ? '#f5b841' : portalType === 'ruin' ? '#c96bff' : (isOverdrive ? '#ffc555' : '#76e5f5');
+      const color = portalType === 'chest' ? '#ffd23f' : portalType === 'merchant' ? '#ff9a5c' : portalType === 'ruin' ? '#c96bff' : (isOverdrive ? '#ffc555' : '#76e5f5');
       return {
-        id, worldPos, baseDist: d, sure: lesson, kind: portalType === 'merchant' ? 'merchant' : portalType === 'ruin' ? 'ruin' : 'item', portalType, level, charged: isOverdrive,
+        id, worldPos, baseDist: portalType === 'chest' ? 1.5 : d, sure: lesson, kind: portalType === 'chest' ? 'chest' : portalType === 'merchant' ? 'merchant' : portalType === 'ruin' ? 'ruin' : 'item', portalType, level, charged: isOverdrive,
         cat: def.cat, tierInfo:D.TIERS[dispTier], color,
         itemTarget: { isMerchant: false, level, itemId, tier: def.tier, def, tInfo }
       };
@@ -337,6 +344,7 @@
     setScanPadVisible(true);
     updateLensHud();
     mountRiftHoles();
+    if (chestAt >= 0) { toast(_t('发现宝箱！转到金色裂隙')); cue('upgrade'); }
     renderHoleReadout(null);
     renderRiftHolesLoop();
   }
@@ -345,8 +353,8 @@
     const layer = $('arHoleLayer');
     if (!layer) return;
     layer.innerHTML = riftHoles.map(h => {
-      const cls = h.portalType === 'merchant' ? ' portal-merchant' : h.portalType === 'ruin' ? ' portal-ruin' : '';
-      const tag = h.portalType === 'merchant' ? _t('🧳 旅商') : h.portalType === 'ruin' ? _t('🏛️ 遗迹') : (h.charged ? '⚡' : '🌀');
+      const cls = h.portalType === 'chest' ? ' portal-chest' : h.portalType === 'merchant' ? ' portal-merchant' : h.portalType === 'ruin' ? ' portal-ruin' : '';
+      const tag = h.portalType === 'chest' ? D.chestIco + _t('宝箱') : h.portalType === 'merchant' ? _t('🧳 旅商') : h.portalType === 'ruin' ? _t('🏛️ 遗迹') : (h.charged ? '⚡' : '🌀');
       return `<div class="rift-hole${cls}" data-hid="${h.id}" style="--hc:${h.color};left:50%;top:46%;">
         <svg class="rift-svg" viewBox="0 0 80 80" aria-hidden="true">
           <defs>
@@ -366,7 +374,7 @@
             <path d="M40 8 L44 21 L52 27 L46 37 L53 49 L43 58 L39 72 L35 56 L27 48 L34 36 L28 24 L37 19 Z" fill="#06040e" stroke="${h.color}" stroke-width="2" stroke-linejoin="round"/>
             <path d="M40 13 L42 25 L48 31 L42 39 L47 49 L40 55 L39 66 M34 28 L39 36 L33 45" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.72" stroke-linecap="round"/>
           </g>
-        </svg>
+        </svg>${h.portalType === 'chest' ? '<i class="chest-rays" aria-hidden="true"></i>' + D.chestPic('shut') : ''}
         <span class="rift-portal-tag">${tag}</span>
       </div>`;
     }).join('');
@@ -410,20 +418,22 @@
     const catIco = sceneIcons[hole.cat] || '❓';
     const distTxt = distMeters != null ? ` · ${distMeters.toFixed(1)}m` : '';
     box.classList.add('ar-bottom-dock');
-    const titleHtml = hole.portalType === 'merchant'
+    const titleHtml = hole.portalType === 'chest'
+      ? D.chestIco + _t`裂隙宝箱 · <span style="color:${hole.color}">撬开锁，一次拿好几样</span>`
+      : hole.portalType === 'merchant'
       ? _t`🧳 次元旅商 · <span style="color:${hole.color}">可直接交易补给或卖货</span>`
       : hole.portalType === 'ruin'
       ? _t`🏛️ 古代遗迹 · <span style="color:${hole.color}">多阶段巡行与首领挑战</span>`
       : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? D.rarityText(_t("共鸣 · IV 级以上 · 仅选一洞")) : _t("未知等级")}</span>`;
     box.innerHTML = _t`
-      <div class="hole-readout${hole.portalType === 'merchant' || hole.portalType === 'ruin' ? ' odd' : ''}" style="--rc:${hole.color}">
+      <div class="hole-readout${hole.portalType !== 'rift' ? ' odd' : ''}" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
         <div style="font-size:16px;font-weight:900;">${titleHtml}</div>
       </div>
     `;
     if (expBtn) {
       expBtn.disabled = false; expBtn.dataset.kind = hole.portalType || '';
-      expBtn.textContent = hole.portalType === 'merchant' ? _t('🧳 进店交易') : hole.portalType === 'ruin' ? _t('🏛️ 进入遗迹') : _t('⚡ 进入裂隙');
+      expBtn.textContent = hole.portalType === 'chest' ? _t('去撬宝箱') : hole.portalType === 'merchant' ? _t('🧳 进店交易') : hole.portalType === 'ruin' ? _t('🏛️ 进入遗迹') : _t('⚡ 进入裂隙');
       expBtn.onclick = () => enterRiftHole(hole.id);
     }
   }
@@ -471,7 +481,7 @@
   }
 
   function startChest(level, dispTInfo) {
-    const chestTInfo = { ...(dispTInfo || D.TIERS[1]), name: _t`Lv.${level} 宝箱`, ...D.chestRing(level), color: dispTInfo?.color || '#f0a84b' };
+    const chestTInfo = { ...(dispTInfo || D.TIERS[1]), name: _t`Lv.${level} 宝箱`, ...D.chestRing(level), color: '#ffd23f' };
     startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
@@ -529,9 +539,10 @@
     $('stageBox').innerHTML = _t`
       <div class="loot-card" style="--rc:${target.tInfo.color}">
         <div class="loot-head">
-          <div class="loot-title">🧰 ${target.tInfo.name}开启成功！ (+${xpGain} 探索经验 · 收纳箱金币 +${goldGain})</div>
+          <div class="loot-title">${target.tInfo.name}开启成功！ (+${xpGain} 探索经验 · 收纳箱金币 +${goldGain})</div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
+        <div class="chest-won"><i class="chest-rays" aria-hidden="true"></i>${D.chestPic('open')}</div>
         ${foundUR ? _t`<div class="ur-banner">🌟 宝箱发现收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : ''}
         ${drops.map(d => {
           const def = D.ITEMS[d.id];
@@ -554,9 +565,9 @@
     const hole = riftHoles[idx];
     riftHoles = [];
     if (!hole.charged && !hole.sure && hole.portalType === 'rift') {
-      const rolled = encounter(hole.level, Math.random());
-      hole.kind = rolled === 'merchant' ? 'item' : rolled;
+      hole.kind = encounter(hole.level, Math.random());
     }
+    if (!hole.charged && !hole.sure && hole.portalType !== 'merchant') tripDone();   // looking in at a trader is no trip
     saveState();
     lockedHoleId = null;
     cancelAnimationFrame(holeRaf);

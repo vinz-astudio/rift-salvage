@@ -31,8 +31,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   const atLevel = (ring, lv) => ({ ...ring, accel: .05, widen: 0, arcDeg: ring.arcDeg * (1 - .04 * (lv - 1)), speed: ring.speed * (1 + .05 * (lv - 1)) });
   const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);
-  // A chest is the same lock with a narrower gap. Above level 2 it takes one more turn.
-  const chestRing = (lv = 1) => { const r = jobRing('pickLock', lv); return { ...r, hits: lv > 2 ? 5 : 4, arcDeg: r.arcDeg * .72, widen: 1 }; };
+  // A chest is a slow pointer on a small target, so it feels like a lock and not like a catch. Above level 2 it takes one more turn.
+  // Up to v13.38 that was 24 degrees at .8 (261 ms at level 1), then 63 at 1.4 (394 ms). Now 40 at 1.0: 348 ms, a small step harder.
+  const chestRing = (lv = 1) => ({ ...atLevel({ arcDeg: 40, speed: 1 }, lv), hits: lv > 2 ? 5 : 4, widen: 1 });
+  // What a scan shows besides ordinary rifts. trader, ruin: chance of each rift but the first, one of a kind at most: a trader in 21 % of scans (42 % up to v13.96), a ruin in 47 %.
+  // chest: chance that a golden rift with a chest stands there as well; after `sure` trips without one it is certain. That makes 30 chests in 100 trips.
+  const PORTALS = { trader: .092, ruin: .233, chest: .25, sure: 5 };
   // Presses a find, a chest or field work still asks for: one less for each level above 1. At none left, the rapid taps start at once.
   // lv: the player's permit or the level of the rift, whichever is higher. Fights are not touched.
   const ringHits = (hits, lv = 1) => Math.max(0, hits - (Math.max(1, Math.min(5, lv)) - 1));
@@ -905,6 +909,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const inBook = name => { const i = BOOK.indexOf(name); return `--x:${i % 8};--y:${i >> 3}`; };
   const bookPic = name => `<span class="kit book" aria-hidden="true" style="${inBook(name)}"></span>`;            // as big as the font of its place
   const bookSprite = name => `<span class="game-sprite book" aria-hidden="true" style="${inBook(name)}"></span>`;   // as big as --icon of its place
+  // The chest of a cruise, the one on the poster: art/chest.webp. As big as --icon of its place.
+  const CHEST = ['shut', 'ajar', 'open', 'mimic'];
+  const chestPic = look => `<span class="game-sprite chest" aria-hidden="true" style="--x:${CHEST.indexOf(look)}"></span>`;
+  const chestIco = '<span class="kit chest" aria-hidden="true" style="--x:0"></span>';                             // as big as the font of its place
   // A collection recipe has its own picture in art/dishes.webp, in the order of UR_RECIPES. An own dish shows what kind of dish it is.
   const dishPic = dish => {
     if (rarePic(dish.id)) return rarePic(dish.id);
@@ -1404,7 +1412,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   global.RIFT_DATA = {
     money, shortMoney, RING,
-    TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
@@ -1412,7 +1420,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, labTextures, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish

@@ -399,6 +399,8 @@ for (const b of A.BOSSES) for (const g of b.grades) assert(!g.also, 'a second ga
   for (const l of lv) { const row = [...jobs.map(id => ms(D0.jobRing(id, l))), ms(D0.chestRing(l))]; for (let i = 1; i < row.length; i++) assert(row[i] < row[i - 1], 'level ' + l + ': ' + row.map(Math.round)); assert(ms(D0.ENCOUNTERS[l - 1]) < row[1] && ms(D0.ENCOUNTERS[l - 1]) > row[3], 'fights sit between searching and locks'); }
   for (let l = 2; l <= 5; l++) { for (const id of jobs) assert(ms(D0.jobRing(id, l)) < ms(D0.jobRing(id, l - 1))); assert(ms(D0.chestRing(l)) < ms(D0.chestRing(l - 1))); assert(D0.ENCOUNTERS[l - 1].hp > D0.ENCOUNTERS[l - 2].hp && D0.ENCOUNTERS[l - 1].par > D0.ENCOUNTERS[l - 2].par); }
   for (let i = 1; i < 6; i++) assert(ms(D0.TIERS[i]) < ms(D0.TIERS[i - 1]));
+  // A chest is slow and small: slower than the lock of the same level on a smaller target, and between the two chests there were before (v13.38 and v13.96).
+  for (const l of lv) { const c = D0.chestRing(l), lock = D0.jobRing('pickLock', l); assert(c.speed < lock.speed && c.arcDeg < lock.arcDeg / 2, 'slow and small'); assert(ms(c) > [261, 217, 181, 151, 124][l - 1] && ms(c) < [394, 360, 329, 301, 275][l - 1], 'chest Lv.' + l + ' ' + ms(c)); }
   // The hardest press of a find never passes the last phase of a boss at normal.
   const top = Math.max(...A.BOSSES.map(b => bossRing(b.grades[1], 2, b.grades[1].tide / 2)[0])) * 1000; for (const r of [...D0.TIERS, ...lv.map(l => D0.chestRing(l))]) assert(ms(r, r.hits - 1) > top, r.name + ' ' + ms(r, r.hits - 1) + ' / ' + top);
   assert.deepEqual([D0.grade(2000), D0.grade(1)], [1, 10]);

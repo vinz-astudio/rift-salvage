@@ -121,7 +121,7 @@
     saveState(); updateHUD();
     setMainMode('ar');
     cue('upgrade');
-    toast(_t('已出发巡航！扫描次元洞、旅商或遗迹'));
+    toast(_t('已出发巡航！扫描裂隙，找到金色的宝箱'));
   };
   const isSupply = it => boxDef(it.id)?.kind === 'sup';
   function finishReturnCruise() {

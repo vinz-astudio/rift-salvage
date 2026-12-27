@@ -278,9 +278,23 @@
         + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
         + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join(''));
     } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits);
+    if (activeTarget.isChest) paintChest();
     const guard = b?.guard || 0;
     changeHtml($('capLives'), [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : ''));
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
+  }
+  // The lid lifts with the last turn of the lock and stays up through the rapid taps.
+  function paintChest() {
+    const box = $('ringChest'), t = activeTarget.tInfo, look = activeTarget.rush || capHits >= t.hits ? 'ajar' : 'shut';
+    box?.style?.setProperty?.('--glow', (.35 + .65 * (t.hits ? capHits / t.hits : 1)).toFixed(2));
+    if (!box || box.dataset.look === look) return;
+    box.dataset.look = look;
+    const pic = box.querySelector?.('.chest'); if (pic) pic.outerHTML = D.chestPic(look);
+  }
+  function shakeChest(strong) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const a = strong ? 7 : 4;
+    $('ringChest')?.animate?.([{ transform: 'none' }, { transform: `rotate(-${a}deg) scale(1.06)`, offset: .25 }, { transform: `rotate(${a}deg)`, offset: .6 }, { transform: 'none' }], strong ? 240 : 150);
   }
   // Every ring starts with a countdown, every burst of rapid taps with a short opening. Presses count for nothing until then.
   function showIntro(big, small) {
@@ -320,6 +334,7 @@
     }
     if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
+    if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
     for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('准备连点');
@@ -332,6 +347,7 @@
     const r = target.rush;
     if (r.intro > 0 || r.left <= 0) return;
     r.taps++;
+    if (target.isChest) shakeChest(r.taps % 4 === 0);
     let hitRes = { dealt: 0, crit: r.taps % 4 === 0 };
     if (target.arena && target.battle && !r.finish) {
       const b = target.battle;
@@ -516,7 +532,7 @@
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${D.rarity(t.id)}素材 · ${target.def.shape.length} 格`;
-    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : itemArtHtml(target.isChest ? { pic: D.PACK.goods.chest } : target.def);
+    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.isChest ? '<span id="ringChest" class="ring-chest"><i class="chest-rays" aria-hidden="true"></i>' + D.chestPic('shut') + '</span>' : itemArtHtml(target.def);
     const lines = '<div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>';
     const face = `
           <svg viewBox="0 0 360 360" aria-hidden="true">
@@ -722,6 +738,7 @@
       const crit = !activeTarget.job && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
       capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
+      if (activeTarget.isChest) shakeChest(crit);
       capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
