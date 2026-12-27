@@ -27,6 +27,7 @@
     $('goldTop').textContent = D.shortMoney(state.gold);
     $('goldTop').setAttribute?.('aria-label', `${_t('金币')} ${D.money(state.gold)}`);
     if (!$('goldFull').hidden) paintGold();
+    document.querySelectorAll('#tabRest [data-fee]').forEach(b => { b.disabled = state.gold < Number(b.dataset.fee); });   // a guest may pay while the page is open: the keys wake up
     if ($('repTop')) $('repTop').textContent = D.shortMoney(state.rep);
     paintMe();
     $('specialScans').hidden = state.exploreLv < 3;

@@ -1,0 +1,53 @@
+// Plays the main quest as a new player would, in the Chrome of cdp.mjs: presses what the light is on, reads every talk, claims every reward.
+// node tools/screens/guide-play.mjs <outDir> [zh|en] [390x844] [sets, e.g. 0123: opening, diner, expedition, factory]
+// It starts serve.mjs itself. tools/check.mjs runs it before every merge.
+// Helped along, so it ends in minutes: fights are won at once, gold is given where a step waits for it, crops ripen in seconds.
+// It fails when a target is cut off, when the light is not on what a press would hit, or when the quest stops.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { open, sleep } from './cdp.mjs';
+const [out = fs.mkdtempSync(path.join(os.tmpdir(), 'rift-guide-')), lang = 'zh', size = '390x844', from = '0123'] = process.argv.slice(2), [w, h] = size.split('x').map(Number);
+const here = path.dirname(fileURLToPath(import.meta.url)), port = 9100 + process.pid % 800, url = `http://127.0.0.1:${port}/`, server = spawn(process.execPath, [here + '/serve.mjs', path.join(here, '../..'), here + '/mock-cloud.js', port]);
+process.on('exit', () => server.kill()); await sleep(700);
+fs.mkdirSync(out, { recursive: true }); for (const f of fs.readdirSync(out)) if (f.startsWith(lang + '-g')) fs.unlinkSync(out + '/' + f);
+const p = await open({ out, lang, ios: true, width: w, height: h, url, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }), { js } = p, bad = [];
+let no = 0; const shot = k => p.shot('g' + String(++no).padStart(3, '0') + '-' + k.replace(/[^\w-]/g, '').slice(0, 30));
+const mouse = (type, [x, y]) => p.s('Input.dispatchTouchEvent', { type: { mousePressed: 'touchStart', mouseMoved: 'touchMove', mouseReleased: 'touchEnd' }[type], touchPoints: type === 'mouseReleased' ? [] : [{ x, y }] }), tap = async at => { await mouse('mousePressed', at); await sleep(50); await mouse('mouseReleased', at); };
+await p.click('btnEnterGame', 2500); await p.click('confirmBossLook', 700); await sleep(600);
+const sets = [...from].map(Number), KEYS = ['btnModeRest', 'btnModeRest', 'btnModeMap', 'btnFarm'], SIZE = [5, 9, 7, 7];
+if (sets[0]) await js(`(() => { const s = RIFT_GAME.state; s.guide.at[0] = 5; s.gold = 700; s.vault.blue_corn = 12; s.adv.gearInv.iron_shovel = 1; document.getElementById('guideModal').classList.remove('open'); })()`);
+let set = sets.shift(); if (set) await js(`document.getElementById('${KEYS[set]}').click()`);
+const look = `(() => { const $ = id => document.getElementById(id), S = RIFT_GAME.state, g = S.guide, T = RIFT_GUIDE._test, ch = T.here(), r = $('guideRing'), q = r.getBoundingClientRect(), bar = $('guideBar');
+  for (const f of S.farm || []) if (f.end > Date.now() + 5000 && !f.auto && g.at[3] !== 5) f.end = Date.now() + 3000;
+  const el = T.aim && !r.hidden && T.find(T.aim), b = el && el.getBoundingClientRect(), mid = [q.x + q.width / 2, q.y + q.height / 2], hit = el && document.elementsFromPoint(...mid).find(x => !x.closest('#guideVeil, #guideRing, #guideTalk, #guideCatch, #toast'));
+  return { at: ch < 0 ? '-' : T.SETS[ch][g.at[ch]].id, sets: g.at, done: g.done, card: $('guideModal').classList.contains('open'), ok: bar.classList.contains('ok') && !bar.hidden, bar: bar.hidden ? '' : bar.innerText.replace(/\\s+/g, ' '), ring: r.hidden ? null : mid,
+    dark: !$('guideVeil').hidden, cut: b ? Math.round(Math.max(q.top + 4 - b.top, b.bottom - q.bottom + 4, 0)) : 0, high: b ? Math.round(b.height) : 0, miss: el && hit && !el.contains(hit) && !hit.contains(el) && !hit.closest('.key-wrap, .tap-pad')?.contains(el) ? hit.id || hit.className : '', fight: RIFT_GAME.fighting, aim: T.aim, gold: S.gold, talk: T.talk && { id: T.talk.id, i: T.talk.i, n: T.talk.pages.length, text: $('guideTalk').querySelector('p').textContent } }; })()`;
+const WIN = `window.__WIN?.()`;   // serve.mjs puts it into app.js
+let last = '', same = 0, fought = 0; const seen = new Set(), t0 = Date.now();
+for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
+  const s = await js(look); if (!s) { bad.push('no answer from the page'); break; }
+  if (!s.card && !s.talk && s.sets[set] >= SIZE[set]) {
+    if (!sets.length) break;
+    set = sets.shift(); console.log('--- set ' + set); await js(`(() => { if (RIFT_GAME.editMode) btnBuildDone.click(); if (RIFT_GAME.window) closeDrawer.click(); })()`); await sleep(300); await js(`document.getElementById('${KEYS[set]}').click()`); await sleep(500); continue;
+  }
+  if (s.talk) { await sleep(120); await shot(`${s.at}-talk-${s.talk.id}-${s.talk.i}`); console.log(`   “${s.talk.id} ${s.talk.i + 1}/${s.talk.n}: ${s.talk.text}”` + (s.ring ? '' : ' (no light)')); await js(`talkNext.click()`); await sleep(250); same = 0; continue; }
+  const line = s.at + ' ' + s.bar + ' -> ' + s.aim;
+  if (line !== last && s.bar) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's ' + line + (s.dark ? ' [dark]' : '')); last = line; same = 0; if (!s.card) { await sleep(300); const z = await js(look); if (z.aim === s.aim && z.ring && !seen.has(z.at + z.aim)) { seen.add(z.at + z.aim); await shot(z.at + z.aim); if (z.cut > 5 + z.high * .08 && z.high < h * .5) bad.push(`${z.at} ${z.aim}: ${z.cut}px of ${z.high} cut off`); if (z.miss) bad.push(`${z.at} ${z.aim}: a press hits ${z.miss}`); } continue; } } else same++;
+  if (s.card) { await shot(s.at + '-card'); await js('guideGo.click()'); await sleep(400); if (s.done) break; same = 0; continue; }
+  if (await js(`(() => { const c = document.querySelector('.loot-card'), k = c?.querySelector('button:not(:disabled)'); if (!c?.offsetParent) return false; k?.click(); return true; })()`)) { await sleep(350); continue; }
+  if (s.ok && await js(`(() => { const k = document.querySelector('#advCard:not([hidden]) button:last-child'); k?.click(); return !!k; })()`)) { await sleep(400); continue; }
+  if (s.ok) { await js('guideBar.click()'); await sleep(400); continue; }
+  if (s.fight) { same = 0; await js(`(() => { const k = document.querySelector('.adv-card:not([hidden]) button:last-child'); if (k) k.click(); })()`); await js(WIN); await sleep(140); if (++fought > 900) { bad.push('stuck in a fight at ' + s.at); await shot('stuck'); break; } continue; }
+  if (['upgrade', 'floor', 'hire', 'pot'].includes(s.at) && !s.ring && s.gold < 1200) { await js(`(() => { RIFT_GAME.state.gold = 1500; RIFT_GAME.hud(); })()`); await sleep(300); continue; }
+  if (s.at === 'swap' && !s.ring) await js(`(() => { const s = RIFT_GAME.state; for (const o of s.swaps?.list || []) for (const [id, n] of Object.entries(o.ask)) s.vault[id] = Math.max(s.vault[id] || 0, n); document.getElementById('closeFarm')?.click(); })()`);
+  if (s.at === 'daily' && !s.ring) await js(`(() => { const q = RIFT_GAME.state.daily.quests[0]; q.prog = q.target; })()`);
+  if (s.at === 'guest' && !s.ring) await js(`(() => { for (let k = 0; k < 6; k++) __RIFT_TEST__.stepRestaurantTick(); })()`);   // the wait for guests, in fast motion
+  if (s.ring) {
+    if (s.aim === '#btnLabRun' && !await js(`!!document.querySelector('#btnLabRun.running')`)) { await tap(s.ring); await sleep(s.at === 'soup' ? 3700 : 850); if (!no || !seen.has('run' + s.at)) { seen.add('run' + s.at); } await tap(s.ring); }
+    else if (s.aim === '#buildTray .ready') { const f = [[.42, .33], [.55, .36], [.35, .36], [.5, .4]][same % 4]; await mouse('mousePressed', s.ring); await sleep(350); for (let k = 1; k < 9; k++) { await mouse('mouseMoved', [s.ring[0] + (w * f[0] - s.ring[0]) * k / 8, s.ring[1] + (h * f[1] - s.ring[1]) * k / 8]); await sleep(20); } await sleep(150); await mouse('mouseReleased', [w * f[0], h * f[1]]); }
+    else if (s.aim === '.raid-keys') await js('raidGo.click()');
+    else await tap(s.ring);
+  } else { const k = await js(`(() => { const b = [...document.querySelectorAll('.adv-card:not([hidden]) button, .loot-card button, #stageBox button')].filter(x => x.offsetParent && !x.disabled); if (b.length) { b.at(-1).click(); return b.at(-1).innerText; } })()`); if (k) console.log('   pressed ' + k); }
+  await sleep(450);
+  if (same > (s.at === 'guest' || s.at === 'daily' ? 200 : 25)) { bad.push('stuck at ' + line); await shot('stuck'); break; }
+}
+console.log(await js('JSON.stringify(RIFT_GAME.state.guide)')); bad.push(...p.logs.map(l => l.slice(0, 300))); p.close();
+console.log(bad.length ? 'FAULTS\n' + bad.join('\n') : 'guide played through, no faults'); process.exit(bad.length ? 1 : 0);

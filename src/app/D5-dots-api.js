@@ -87,7 +87,7 @@
     D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe,
     get state() { return state; },
     get mainMode() { return mainMode; },
-    get editMode() { return editMode; },
+    get editMode() { return editMode; }, liftBuild: () => liftSheet(true),
     get window() { return openWindow; },
     get page() { return pageOf[openWindow] || ''; },
     get visiting() { return !!visitScene; },
