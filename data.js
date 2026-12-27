@@ -31,9 +31,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   const atLevel = (ring, lv) => ({ ...ring, accel: .05, widen: 0, arcDeg: ring.arcDeg * (1 - .04 * (lv - 1)), speed: ring.speed * (1 + .05 * (lv - 1)) });
   const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);
-  // A chest is a slow pointer on a small target, so it feels like a lock and not like a catch. Above level 2 it takes one more turn.
-  // Up to v13.38 that was 24 degrees at .8 (261 ms at level 1), then 63 at 1.4 (394 ms). Now 40 at 1.0: 348 ms, a small step harder.
-  const chestRing = (lv = 1) => ({ ...atLevel({ arcDeg: 40, speed: 1 }, lv), hits: lv > 2 ? 5 : 4, widen: 1 });
+  // A chest is a slow pointer on a small target, so it feels like a lock and not like a catch. Always three turns, whatever the level or the permit.
+  // Up to v13.38 the target was 24 degrees at .8 (261 ms at level 1), then 63 at 1.4 (394 ms). Now 40 at 1.0: 348 ms, a small step harder.
+  // coreDeg: the bright middle, as small as the whole target was up to v13.38. All three in it, without a miss, and the rapid taps follow; otherwise the chest just opens.
+  const chestRing = (lv = 1) => ({ ...atLevel({ arcDeg: 40, speed: 1 }, lv), hits: 3, coreDeg: 26 - 2 * lv });
   // What a scan shows besides ordinary rifts. trader, ruin: chance of each rift but the first, one of a kind at most: a trader in 21 % of scans (42 % up to v13.96), a ruin in 47 %.
   // chest: chance that a golden rift with a chest stands there as well; after `sure` trips without one it is certain. That makes 30 chests in 100 trips.
   const PORTALS = { trader: .092, ruin: .233, chest: .25, sure: 5 };

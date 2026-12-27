@@ -2024,6 +2024,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, ringCombo()) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
+  // The share of the arc, around its middle, that counts as precise.
+  const coreShare = () => activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
   function capturePace() {
     const laps = capLaps + Math.floor(Math.max(0, capTravel - captureSpan()) / 360);
@@ -2108,7 +2110,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // compositor moves, so a turning pointer costs no repaint, however long the player stays on the ring.
   let ringKey = null;
   function paintRing() {
-    const core = activeTarget.battle?.core() || .4, span = captureSpan();  // core: share of the arc that counts as precise
+    const core = coreShare(), span = captureSpan();
     if (!ringKey || ringKey.angle !== capTargetDeg || ringKey.span !== span || ringKey.core !== core) {
       ringKey = { angle: capTargetDeg, span, core };
       $('capCore').setAttribute('d', arcPath(180, 180, 146, capTargetDeg + span * (1 - core) / 2, span * core));
@@ -2610,10 +2612,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The middle of the ring has room for one name: "Iron plate, 2 more". Every skill that fired also lights up in the row above.
   const firedText = names => names.length > 1 ? _t`${names[0]}，另 ${names.length - 1} 招` : names[0] || '';
   // Progress of a catch or a job: one piece of the inner circle per hit still needed, and the count under the picture.
-  function progressHtml(done, all) {
+  function progressHtml(done, all, sharp = []) {
     const at = deg => { const a = (deg - 90) * Math.PI / 180; return (180 + 111 * Math.cos(a)).toFixed(1) + ' ' + (180 + 111 * Math.sin(a)).toFixed(1); };
     const step = 360 / all, gap = all > 1 ? 4 : .1;
-    return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
+    return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? sharp[i] ? 'got sharp' : 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
   }
   // Both bars at the sides of a battle ring: one piece for each shield and each heart, all of one height. Without a shield there is no silver part.
   function paintVitals(b) {
@@ -2664,7 +2666,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
         + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
         + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join(''));
-    } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits);
+    } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits, activeTarget.turns);
     if (activeTarget.isChest) paintChest();
     const guard = b?.guard || 0;
     changeHtml($('capLives'), [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : ''));
@@ -2677,6 +2679,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!box || box.dataset.look === look) return;
     box.dataset.look = look;
     const pic = box.querySelector?.('.chest'); if (pic) pic.outerHTML = D.chestPic(look);
+  }
+  const allSharp = target => !target.slipped && target.turns.length >= target.tInfo.hits && target.turns.every(Boolean);
+  function turnLock(sharp) {
+    const t = activeTarget;
+    t.turns.push(sharp); shakeChest(sharp);
+    if (!sharp || t.slipped || !t.turns.every(Boolean)) return;
+    const badge = document.createElement('div');
+    badge.className = 'crit-flash';
+    badge.textContent = allSharp(t) ? _t('三次精准！连点！') : _t`精准 ${t.turns.length}/${t.tInfo.hits}`;
+    $('capName')?.appendChild(badge);
+    setTimeout(() => badge.remove(), 750);
   }
   function shakeChest(strong) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -2913,7 +2926,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
-    if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
+    if (target.isChest) target.turns = [];                                 // each turn of the lock: was it in the bright middle
+    else if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
     capTravel = 0; capLaps = 0; capMissed = false;
     if (target.boss?.play) { if (!target.boss.endless) target.battle.plates = target.boss.plates; placeArc(); }
     const t = target.tInfo;
@@ -2996,7 +3010,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
     ` : `
       <div class="capture-wrap calm" style="--rc:${t.color}">
-        <div class="cap-stats" id="capName"><span>${what}</span></div>
+        <div class="cap-stats" id="capName"><span>${what}</span>${target.isChest ? `<small>${_t('3 次都按在亮心里，才能连点多拿')}</small>` : ''}</div>
         <div class="ring-stage" id="captureRing">${face}
           <div class="ring-center">${thing}</div><div class="cap-progress" id="capHitsTxt"></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
         </div>
@@ -3060,7 +3074,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           capHoldUntil = 0; lastLaps = 0;
           const b = activeTarget.battle;
           const cleared = b ? b.hp <= 0 : capHits >= t.hits;
-          if ((cleared && !target.boss) ||
+          if ((cleared && !target.boss && !(target.turns && !allSharp(target))) ||
               (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
             beginRush(target, cleared);
@@ -3121,11 +3135,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
+    const sharp = hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * coreShare() / 2;
     if (hit) {
-      const crit = !activeTarget.job && Math.random() < 0.15;
+      const crit = !activeTarget.job && !activeTarget.isChest && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
       capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
-      if (activeTarget.isChest) shakeChest(crit);
+      if (activeTarget.isChest) turnLock(sharp);
       capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
@@ -3137,12 +3152,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([55, 22, 85], true);
       } else {
-        tapReact(angle, Math.abs(diff - captureSpan() / 2) <= captureSpan() * .2 ? 'sharp' : 'plain');
+        tapReact(angle, sharp ? 'sharp' : 'plain');
         cue('hit'); impact(42);
       }
     } else {
       tapReact(angle, 'miss');
       capMissed = true;
+      if (activeTarget.isChest) activeTarget.slipped = true;
       capCombo = 0;
       capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([60, 30, 60], true);
@@ -6696,7 +6712,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </table></div></details>
       <details class="rule-fold" data-fold="loot"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
       <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('宝箱在金色裂隙里，扫描时就看得见，平均每 100 次探索约 30 个。连续五次没有，下次扫描必有。重新扫描不会换出宝箱。')}</p></details>
-      <details class="rule-fold" data-fold="taps"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
+      <details class="rule-fold" data-fold="taps"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('宝箱固定按 3 次。三次都按在亮心里、中途没有按空，才会进入连点；否则直接打开。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
       <details class="rule-fold" data-fold="raid"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
     `));
     pane.querySelectorAll('[data-permit]').forEach(b => { b.onclick = () => { permitLv = Number(b.dataset.permit); renderExploreLicense(); }; });
