@@ -1,14 +1,8 @@
   const $ = id => document.getElementById(id);
-  // GM tools and local save files are for testing only: open the game once with ?gm=1 to show them, ?gm=0 to hide.
-  const GM_ON = (() => {
-    try {
-      const q = new URLSearchParams(location.search || '').get('gm');
-      if (q === '1') localStorage.setItem('rift_gm', '1');
-      if (q === '0') localStorage.removeItem('rift_gm');
-      return localStorage.getItem('rift_gm') === '1';
-    } catch { return false; }
-  })();
-  document.documentElement?.classList?.toggle('gm', GM_ON);
+  // GM tools: only for the player IDs in D.GMS, and only while their switch in Settings is on. The ID comes from the signed-in account.
+  // This check runs on the device, and a changed page can pass it. So a GM tool may touch the own save or this device, never the server's data of others.
+  const gmAccount = () => D.GMS.includes(window.RIFT_SOCIAL?.code()), gmOn = () => gmAccount() && localAccount.gmEnabled === true;
+  function paintGM() { const on = document.documentElement?.classList; on?.toggle('gm-account', gmAccount()); on?.toggle('gm', gmOn()); }
   const { cue: sound, impact } = window.BistroAudio;
   const cue = name => { if (!away) sound(name); };
   // What the diner does by itself is heard only where it is seen: not while exploring, farming, in the codex or on a visit.

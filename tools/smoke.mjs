@@ -28,6 +28,14 @@ await game('new player', async (p, press) => {
   await press('btnEditLayout', 900); await press('btnBuildDone', 700);
   // A set for the own door, every piece placed or drawn, then a diner to challenge.
   await press('btnDuel', 500); await press('duelSet'); await press('duelOk'); await press('duelFill'); await press('duelOk', 700); if (!await p.js('__RIFT_TEST__.getState().duel.set?.t.length === 9')) faults.push('new player: the duel set was not kept'); await press('[data-dfoe]', 700); await press('[data-dstake="50"]'); await press('duelLeave'); await press('closeSocial');
+  // GM: an ordinary account sees no trace. A GM account gets the page, and with its switch on a test diner to challenge.
+  const sees = sel => p.js(`!!document.querySelector(${JSON.stringify(sel)})?.getClientRects().length`), want = async (sel, yes, what) => { if (await sees(sel) !== yes) faults.push('GM: ' + what); };
+  await press('btnAccount'); await want('[data-atab=gm]', false, 'an ordinary account sees the page');
+  await p.js(`RIFT_DATA.GMS.push(RIFT_SOCIAL.code()); dispatchEvent(new CustomEvent('rift-cloud-change'))`); await want('[data-atab=gm]', true, 'the GM account does not see the page');
+  await press('[data-atab=gm]'); await want('#gmGold', false, 'the switch is not off at first'); await press('gmToggle'); await want('#gmGold', true, 'the switch opens no tools'); await press('gmDuel', 700);
+  await press('duelTestSet'); await press('duelFill'); await press('duelOk', 700); await press('duelTest'); await press('duelGo'); for (let i = 0; i < 6; i++) await press('duelOk', 250); for (let i = 0; i < 4; i++) await press('duelSkip', 250);
+  if (!await p.js(`document.querySelector('.duel-end')?.textContent.includes('测试赛')`)) faults.push('GM: the test duel had no end'); await press('duelLeave'); await press('closeSocial');
+  await press('btnAccount'); await press('[data-atab=gm]'); await press('gmToggle'); await press('closeAccount'); await press('btnDuel', 500); await want('#duelTestSet', false, 'the switch is off, the test diner is still there'); await press('closeSocial');
   for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
   await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');
   await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');

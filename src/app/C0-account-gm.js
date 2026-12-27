@@ -51,10 +51,10 @@
     body.innerHTML = _t`
       <div class="account-card">
         <label class="gm-row">
-          <strong>GM 快速领取</strong>
-          <span class="gm-switch"><span id="gmStatus"></span><input type="checkbox" role="switch" aria-label="GM 快速领取" id="gmToggle"></span>
+          <strong>GM 功能</strong>
+          <span class="gm-switch"><span id="gmStatus"></span><input type="checkbox" role="switch" aria-label="GM 功能" id="gmToggle"></span>
         </label>
-        <div class="gm-hint">开启后可重复领取资源。关闭后保留已领取的资源。</div>
+        <div class="gm-hint">只有 GM 账号看得到这一页。关闭后，游戏和普通玩家的一样。</div>
       </div>
       <div id="gmActions"></div>`;
     const toggle = $('gmToggle');
@@ -62,23 +62,28 @@
     toggle.checked = localAccount.gmEnabled === true;
     toggle.onchange = () => {
       localAccount.gmEnabled = toggle.checked;
-      saveLocalAccount();
+      saveLocalAccount(); paintGM();
       refreshActions();
     };
     function refreshActions() {
-      const enabled = localAccount.gmEnabled === true;
+      const enabled = gmOn();
       $('gmStatus').textContent = enabled ? _t('已开启') : _t('已关闭');
       $('gmActions').innerHTML = enabled ? _t`
+        <div class="account-card highlight">
+          <div class="gm-row"><strong>🔪 踢馆测试店</strong><button class="pill-btn amber" id="gmDuel">去踢馆</button></div>
+          <div class="gm-hint">自己摆好一家假的守门店，再去踢它。不限次数，名声不变。</div>
+        </div>
         <div class="account-card highlight">
           <div class="gm-row"><strong>${COIN}金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
           <div class="gm-row"><strong><i class="coin energy"></i>传送能源</strong><button class="pill-btn amber" id="gmEnergy">补满能源</button></div>
           <div class="gm-row"><strong>📦 全部素材</strong><button class="pill-btn amber" id="gmItems">每种 +10</button></div>
-          <div class="gm-hint">素材直接存入仓库，不占收纳箱空间。</div>
+          <div class="gm-hint">素材直接存入仓库，不占收纳箱空间。领过之后，这个存档不再显示在排行榜上。</div>
         </div>` : '';
       if (!enabled) return;
+      $('gmDuel').onclick = () => { closeAccountModal(); window.RIFT_SOCIAL.open('duel'); };
       function bind(id, grant) {
         $(id).onclick = () => {
-          if (localAccount.gmEnabled !== true) return;
+          if (!gmOn()) return;
           cue('loot'); const message = grant(); markPlayed();
           window.RIFT_HONORS.of(state).gm = true;            // such a save stays off the boards
           saveState();
@@ -106,9 +111,10 @@
   function renderAccountModal() {
     const body = $('accountBody');
     if (!body) return;
+    if (activeAccountTab === 'gm' && !gmAccount()) return openAccountModal();      // signed out on that page
     pageTop(body, activeAccountTab);
     if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') return window.BistroAudio.settings(body, activeAccountTab);
-    if (activeAccountTab === 'gm' && GM_ON) return renderGM(body);
+    if (activeAccountTab === 'gm') return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');
     const cloud = window.RiftCloud;

@@ -764,8 +764,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   paintBadges(); paintDock();
 
   window.RIFT_SOCIAL = {
-    card, leave, dropped, renamed, lostForGood,
+    card, code: myCode, open: openView, leave, dropped, renamed, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
       requestFriend, answer, enter, stroll, openCard, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
   };
+  G.paintGM?.();
 })();

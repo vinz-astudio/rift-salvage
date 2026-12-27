@@ -86,7 +86,7 @@
   }
   window.addEventListener('rift-cloud-change', () => {
     const cloud = window.RiftCloud;
-    updateCoverAccountUI();
+    updateCoverAccountUI(); paintGM();
     if (cloud?.user && seenUid !== cloud.user.uid) handlePostGoogleSignIn();
     if ($('accountModal').classList.contains('open') && document.activeElement?.id !== 'accNicknameInput') renderAccountModal();
   });

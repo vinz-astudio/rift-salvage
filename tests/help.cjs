@@ -1,6 +1,6 @@
 // Run from the game root: node tests/help.cjs
 // Every "?" key points to a topic, every topic has a screenshot in both languages, Settings has the tutorial tab,
-// and GM tools stay hidden unless the game was opened with ?gm=1.
+// and nobody but a GM account sees the GM page.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const html = fs.readFileSync('index.html', 'utf8'), css = fs.readFileSync('styles.css', 'utf8'), help = fs.readFileSync('help.js', 'utf8'), app = fs.readFileSync('app.js', 'utf8');
@@ -28,9 +28,13 @@ for (const m of windows.matchAll(/'([a-z]+)'/g)) assert(topics.includes(m[1]), '
 assert(html.includes('data-atab="guide"') && app.includes("activeAccountTab === 'guide'"), 'Settings has the tutorial tab');
 assert(html.indexOf('help.js?v=') > html.indexOf('app.js?v='), 'help.js runs after app.js');
 assert(/'\.\/help\.js\?v=[\d.]+'/.test(fs.readFileSync('sw.js', 'utf8')), 'help.js is cached offline');
-// GM tools: hidden by default.
-assert(/class="subtab-btn gm-only" data-atab="gm"/.test(html) && /class="gm-only"[^>]*>\s*<button[^>]*id="btnDemoSupply"/.test(html), 'GM tab and test buttons carry gm-only');
-assert(css.includes('html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !important}'));
+// GM: the page shows to the accounts in D.GMS, the tools only while the switch is on, and no address opens either.
+assert(/class="subtab-btn gm-tab" data-atab="gm"/.test(html) && /class="gm-only"[^>]*>\s*<button[^>]*id="btnDemoSupply"/.test(html), 'the GM page and the test buttons are marked');
+assert(css.includes('html:not(.gm-account) .gm-tab,html:not(.gm-account) .key-wrap:has(> .gm-tab),html:not(.gm) .gm-only,html:not(.gm) .key-wrap:has(> .gm-only){display:none !important}'));
+for (const f of ['app.js', 'install.js']) assert(!/get\('gm'\)|rift_gm'/.test(fs.readFileSync(f, 'utf8')), f + ': no address opens the GM tools');
+{ const code = app.slice(app.indexOf('  const gmAccount = '), app.indexOf('  function paintGM()'));
+  const gm = (id, on) => new Function('D', 'window', 'localAccount', code + 'return [gmAccount(), gmOn()].join();')({ GMS: ['LZ39ZCVY'] }, { RIFT_SOCIAL: id === null ? undefined : { code: () => id } }, { gmEnabled: on });
+  assert.deepEqual([gm(null, true), gm('', true), gm('ABCD2345', true), gm('LZ39ZCVY', undefined), gm('LZ39ZCVY', true)], ['false,false', 'false,false', 'false,false', 'true,false', 'true,true'], 'GM by account, off until switched on'); }
 assert(!/btnCloudPush|btnCloudPull/.test(app), 'no manual sync keys: the account syncs by itself');
 // Vault and tutorial cards scroll under a swipe: no iPhone touch switch on them.
 const fb = fs.readFileSync('feedback.js', 'utf8');
