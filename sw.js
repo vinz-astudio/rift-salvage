@@ -64,6 +64,7 @@ const PRECACHE_URLS = [
   './art/advfoes.png',
   './art/bosses.webp',
   './art/book.webp',
+  './art/chest.webp',
   './art/rare.webp',
   './art/dishes.webp',
   './art/bosses-event.webp',

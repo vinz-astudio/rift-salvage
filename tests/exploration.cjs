@@ -462,7 +462,7 @@ console.log('Ring boundaries, frozen frame, double press passed');
   assert.equal(start(1,1,2).tInfo.hits,4);assert.equal(start(3,1,2).tInfo.hits,2,'the permit counts on an easy rift');assert.equal(start(1,4,2).tInfo.hits,1,'and the rift on its own');
   assert.equal(D.TIERS[2].hits,4,'the table itself is not changed');
   const again=start(3,1,2);b.game.startCapture(again);assert.equal(b.game.target.tInfo.hits,2,'starting the same find again takes nothing more off');
-  for(const [lv,hits] of [[1,4],[2,3],[3,3],[4,2],[5,1]])assert.equal(start(1,lv,1,{isChest:true,tInfo:{...D.TIERS[1],...D.chestRing(lv)}}).tInfo.hits,hits,'chest Lv.'+lv);
+  for(const [lv,hits] of [[1,3],[2,3],[3,3],[4,3],[5,3]])assert.equal(start(1,lv,1,{isChest:true,tInfo:{...D.TIERS[1],...D.chestRing(lv)}}).tInfo.hits,hits,'chest Lv.'+lv);
   // Straight to the taps: no countdown, a quick and perfect catch, taps pay whole base amounts.
   vm.runInContext('Math.random=()=>.9999',b.c);t.boxes=[[]];t.staging=[];
   const x=start(3,3,0);assert(x.rush&&x.rush.finish&&!x.intro&&b.game.pace()==='fast');b.game.quick();assert.equal(b.game.hits,0,'a press before the taps open does nothing');

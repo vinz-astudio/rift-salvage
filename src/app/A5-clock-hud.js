@@ -44,6 +44,12 @@
       $('arResPill').textContent = res >= 5 ? _t('⚡ 过载就绪 5/5') : _t`⚡ 共鸣 ${pips}`;
       $('arResPill').classList.toggle('ready', res >= 5);
     }
+    if ($('arChestPill')) {
+      const left = D.PORTALS.sure - Math.min(D.PORTALS.sure, state.chestMisses || 0), near = !!state.chestAhead || !left;
+      const pill = D.chestIco + (near ? _t('附近有宝箱') : _t`${left} 次内必有`);
+      if ($('arChestPill').madeOf !== pill) $('arChestPill').innerHTML = $('arChestPill').madeOf = pill;
+      $('arChestPill').classList.toggle('ready', near);
+    }
     if ($('arHotPill')) {
       const hot = state.arHotCat || 'meat';
       const hotName = FILTER_CATS.find(x => x[0] === hot)?.[1] || _t('未知');

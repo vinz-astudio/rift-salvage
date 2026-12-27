@@ -1320,13 +1320,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.max(floor, Math.min(ceiling, tier + (roll < .18 ? -1 : roll > .94 ? 1 : 0)));
   }
   function encounter(level, roll) {
-    if ((state.chestMisses || 0) >= 5 || roll < .20) {
-      state.chestMisses = 0;
-      return 'chest';
-    }
-    state.chestMisses = (state.chestMisses || 0) + 1;
-    if (roll < .30) return 'merchant';
     return roll >= .45 && roll < .45 + D.getExploreLevelDef(level).attack ? 'ambush' : 'item';
+  }
+
+  // A chest is seen before it is chosen: a golden rift of its own. Whether one is there is settled once a trip, so scanning again does not bring one.
+  function chestAhead() {
+    state.chestAhead ??= (state.chestMisses || 0) >= D.PORTALS.sure || Math.random() < D.PORTALS.chest;
+    return state.chestAhead;
+  }
+  function tripDone() {
+    state.chestMisses = state.chestAhead ? 0 : Math.min(D.PORTALS.sure, (state.chestMisses || 0) + 1);
+    state.chestAhead = null;
   }
 
   function scanOdds(level, feat) {
@@ -1597,8 +1601,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       [0.24 + (Math.random() * 0.08 - 0.04), 0.24 + (Math.random() * 0.08 - 0.04), 2.05]
     ];
     const holeCount = isOverdrive ? (4 + (Math.random() < 0.5 ? 1 : 0)) : (3 + (Math.random() < 0.45 ? 1 : 0));
+    const chestAt = !isOverdrive && !lesson && chestAhead() ? holeCount : -1;   // one more rift, in nobody's place
     let hasMerchant = false, hasRuin = false;
-    riftHoles = offsets.slice(0, holeCount).map(([ox, oy, d], idx) => {
+    if (chestAt >= 0) offsets[chestAt] = [Math.random() * .24 - .12, .42 + Math.random() * .05, 1.6];   // above the others, clear of them
+    riftHoles = offsets.slice(0, chestAt < 0 ? holeCount : holeCount + 1).map(([ox, oy, d], idx) => {
       const id = 'hole_' + Date.now() + '_' + idx;
       const worldPos = [
         ar3d.pos[0] + basis.forward[0] * d + basis.right[0] * ox + basis.up[0] * oy,
@@ -1606,10 +1612,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ar3d.pos[2] + basis.forward[2] * d + basis.right[2] * ox + basis.up[2] * oy
       ];
       let portalType = 'rift';
-      if (idx > 0 && !lesson) {
-        const rollP = Math.random();
-        if (!isOverdrive && !hasMerchant && rollP < 0.2) { portalType = 'merchant'; hasMerchant = true; }
-        else if (!hasRuin && rollP < 0.4) { portalType = 'ruin'; hasRuin = true; }
+      if (idx === chestAt) portalType = 'chest';
+      else if (idx > 0 && !lesson) {
+        const rollP = Math.random(), { trader, ruin } = D.PORTALS;
+        if (!isOverdrive && !hasMerchant && rollP < trader) { portalType = 'merchant'; hasMerchant = true; }
+        else if (!hasRuin && (isOverdrive ? rollP < .4 : rollP >= trader && rollP < trader + ruin)) { portalType = 'ruin'; hasRuin = true; }
       }
       const dispCat = sceneCategory(signal, Math.random());
       const rawTier = pickTierFromExplore(effOdds, Math.random() * 100);
@@ -1619,9 +1626,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       picked.add(itemId);
       const def = D.ITEMS[itemId];
       const tInfo = D.TIERS[def.tier];
-      const color = portalType === 'merchant' ? '#f5b841' : portalType === 'ruin' ? '#c96bff' : (isOverdrive ? '#ffc555' : '#76e5f5');
+      const color = portalType === 'chest' ? '#ffd23f' : portalType === 'merchant' ? '#ff9a5c' : portalType === 'ruin' ? '#c96bff' : (isOverdrive ? '#ffc555' : '#76e5f5');
       return {
-        id, worldPos, baseDist: d, sure: lesson, kind: portalType === 'merchant' ? 'merchant' : portalType === 'ruin' ? 'ruin' : 'item', portalType, level, charged: isOverdrive,
+        id, worldPos, baseDist: portalType === 'chest' ? 1.5 : d, sure: lesson, kind: portalType === 'chest' ? 'chest' : portalType === 'merchant' ? 'merchant' : portalType === 'ruin' ? 'ruin' : 'item', portalType, level, charged: isOverdrive,
         cat: def.cat, tierInfo:D.TIERS[dispTier], color,
         itemTarget: { isMerchant: false, level, itemId, tier: def.tier, def, tInfo }
       };
@@ -1634,6 +1641,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     setScanPadVisible(true);
     updateLensHud();
     mountRiftHoles();
+    if (chestAt >= 0) { toast(_t('发现宝箱！转到金色裂隙')); cue('upgrade'); }
     renderHoleReadout(null);
     renderRiftHolesLoop();
   }
@@ -1642,8 +1650,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const layer = $('arHoleLayer');
     if (!layer) return;
     layer.innerHTML = riftHoles.map(h => {
-      const cls = h.portalType === 'merchant' ? ' portal-merchant' : h.portalType === 'ruin' ? ' portal-ruin' : '';
-      const tag = h.portalType === 'merchant' ? _t('🧳 旅商') : h.portalType === 'ruin' ? _t('🏛️ 遗迹') : (h.charged ? '⚡' : '🌀');
+      const cls = h.portalType === 'chest' ? ' portal-chest' : h.portalType === 'merchant' ? ' portal-merchant' : h.portalType === 'ruin' ? ' portal-ruin' : '';
+      const tag = h.portalType === 'chest' ? D.chestIco + _t('宝箱') : h.portalType === 'merchant' ? _t('🧳 旅商') : h.portalType === 'ruin' ? _t('🏛️ 遗迹') : (h.charged ? '⚡' : '🌀');
       return `<div class="rift-hole${cls}" data-hid="${h.id}" style="--hc:${h.color};left:50%;top:46%;">
         <svg class="rift-svg" viewBox="0 0 80 80" aria-hidden="true">
           <defs>
@@ -1663,7 +1671,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <path d="M40 8 L44 21 L52 27 L46 37 L53 49 L43 58 L39 72 L35 56 L27 48 L34 36 L28 24 L37 19 Z" fill="#06040e" stroke="${h.color}" stroke-width="2" stroke-linejoin="round"/>
             <path d="M40 13 L42 25 L48 31 L42 39 L47 49 L40 55 L39 66 M34 28 L39 36 L33 45" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.72" stroke-linecap="round"/>
           </g>
-        </svg>
+        </svg>${h.portalType === 'chest' ? '<i class="chest-rays" aria-hidden="true"></i>' + D.chestPic('shut') : ''}
         <span class="rift-portal-tag">${tag}</span>
       </div>`;
     }).join('');
@@ -1707,20 +1715,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const catIco = sceneIcons[hole.cat] || '❓';
     const distTxt = distMeters != null ? ` · ${distMeters.toFixed(1)}m` : '';
     box.classList.add('ar-bottom-dock');
-    const titleHtml = hole.portalType === 'merchant'
+    const titleHtml = hole.portalType === 'chest'
+      ? D.chestIco + _t`裂隙宝箱 · <span style="color:${hole.color}">撬开锁，一次拿好几样</span>`
+      : hole.portalType === 'merchant'
       ? _t`🧳 次元旅商 · <span style="color:${hole.color}">可直接交易补给或卖货</span>`
       : hole.portalType === 'ruin'
       ? _t`🏛️ 古代遗迹 · <span style="color:${hole.color}">多阶段巡行与首领挑战</span>`
       : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? D.rarityText(_t("共鸣 · IV 级以上 · 仅选一洞")) : _t("未知等级")}</span>`;
     box.innerHTML = _t`
-      <div class="hole-readout${hole.portalType === 'merchant' || hole.portalType === 'ruin' ? ' odd' : ''}" style="--rc:${hole.color}">
+      <div class="hole-readout${hole.portalType !== 'rift' ? ' odd' : ''}" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
         <div style="font-size:16px;font-weight:900;">${titleHtml}</div>
       </div>
     `;
     if (expBtn) {
       expBtn.disabled = false; expBtn.dataset.kind = hole.portalType || '';
-      expBtn.textContent = hole.portalType === 'merchant' ? _t('🧳 进店交易') : hole.portalType === 'ruin' ? _t('🏛️ 进入遗迹') : _t('⚡ 进入裂隙');
+      expBtn.textContent = hole.portalType === 'chest' ? _t('去撬宝箱') : hole.portalType === 'merchant' ? _t('🧳 进店交易') : hole.portalType === 'ruin' ? _t('🏛️ 进入遗迹') : _t('⚡ 进入裂隙');
       expBtn.onclick = () => enterRiftHole(hole.id);
     }
   }
@@ -1768,7 +1778,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   function startChest(level, dispTInfo) {
-    const chestTInfo = { ...(dispTInfo || D.TIERS[1]), name: _t`Lv.${level} 宝箱`, ...D.chestRing(level), color: dispTInfo?.color || '#f0a84b' };
+    const chestTInfo = { ...(dispTInfo || D.TIERS[1]), name: _t`Lv.${level} 宝箱`, ...D.chestRing(level), color: '#ffd23f' };
     startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
@@ -1826,9 +1836,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('stageBox').innerHTML = _t`
       <div class="loot-card" style="--rc:${target.tInfo.color}">
         <div class="loot-head">
-          <div class="loot-title">🧰 ${target.tInfo.name}开启成功！ (+${xpGain} 探索经验 · 收纳箱金币 +${goldGain})</div>
+          <div class="loot-title">${target.tInfo.name}开启成功！ (+${xpGain} 探索经验 · 收纳箱金币 +${goldGain})</div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
+        <div class="chest-won"><i class="chest-rays" aria-hidden="true"></i>${D.chestPic('open')}</div>
         ${foundUR ? _t`<div class="ur-banner">🌟 宝箱发现收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : ''}
         ${drops.map(d => {
           const def = D.ITEMS[d.id];
@@ -1851,9 +1862,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const hole = riftHoles[idx];
     riftHoles = [];
     if (!hole.charged && !hole.sure && hole.portalType === 'rift') {
-      const rolled = encounter(hole.level, Math.random());
-      hole.kind = rolled === 'merchant' ? 'item' : rolled;
+      hole.kind = encounter(hole.level, Math.random());
     }
+    if (!hole.charged && !hole.sure && hole.portalType !== 'merchant') tripDone();   // looking in at a trader is no trip
     saveState();
     lockedHoleId = null;
     cancelAnimationFrame(holeRaf);
@@ -2013,6 +2024,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, ringCombo()) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
+  // The share of the arc, around its middle, that counts as precise.
+  const coreShare = () => activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
   function capturePace() {
     const laps = capLaps + Math.floor(Math.max(0, capTravel - captureSpan()) / 360);
@@ -2097,7 +2110,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // compositor moves, so a turning pointer costs no repaint, however long the player stays on the ring.
   let ringKey = null;
   function paintRing() {
-    const core = activeTarget.battle?.core() || .4, span = captureSpan();  // core: share of the arc that counts as precise
+    const core = coreShare(), span = captureSpan();
     if (!ringKey || ringKey.angle !== capTargetDeg || ringKey.span !== span || ringKey.core !== core) {
       ringKey = { angle: capTargetDeg, span, core };
       $('capCore').setAttribute('d', arcPath(180, 180, 146, capTargetDeg + span * (1 - core) / 2, span * core));
@@ -2601,10 +2614,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The middle of the ring has room for one name: "Iron plate, 2 more". Every skill that fired also lights up in the row above.
   const firedText = names => names.length > 1 ? _t`${names[0]}，另 ${names.length - 1} 招` : names[0] || '';
   // Progress of a catch or a job: one piece of the inner circle per hit still needed, and the count under the picture.
-  function progressHtml(done, all) {
+  function progressHtml(done, all, sharp = []) {
     const at = deg => { const a = (deg - 90) * Math.PI / 180; return (180 + 111 * Math.cos(a)).toFixed(1) + ' ' + (180 + 111 * Math.sin(a)).toFixed(1); };
     const step = 360 / all, gap = all > 1 ? 4 : .1;
-    return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
+    return '<svg viewBox="0 0 360 360" aria-hidden="true">' + Array.from({ length: all }, (_, i) => `<path class="${i < done ? sharp[i] ? 'got sharp' : 'got' : ''}" d="M ${at(i * step + gap)} A 111 111 0 ${step - 2 * gap > 180 ? 1 : 0} 1 ${at((i + 1) * step - gap)}"/>`).join('') + `</svg><b>${done}/${all}</b>`;
   }
   // Both bars at the sides of a battle ring: one piece for each shield and each heart, all of one height. Without a shield there is no silver part.
   function paintVitals(b) {
@@ -2655,10 +2668,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         + (b.mark ? `<span class="skill-state taste-${b.mark}">${ELEMENTS[b.mark].ico} ${ELEMENTS[b.mark].name}</span>` : '')
         + [['guard', _t('挡')], ['parry', _t('弹反')], ['burn', _t('烫')], ['open', _t('破绽')], ['wide', _t('加宽')], ['slow', _t('减速')], ['fever', _t('狂热')], ['vuln', _t('破甲')], ['sureCrit', _t('必爆')], ['lock', _t('锁连')], ['zap', _t('过载')], ['steam', _t('蒸汤')], ['stew', _t('慢煮')]].filter(([key]) => b[key]).map(([key, name]) => `<span class="skill-state">${name} ${b[key]}</span>`).join('')
         + [['boost', _t('反应加倍')], ['last', _t('保命')]].filter(([key]) => b[key]).map(([, name]) => `<span class="skill-state">${name}</span>`).join(''));
-    } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits);
+    } else $('capHitsTxt').innerHTML = progressHtml(capHits, t.hits, activeTarget.turns);
+    if (activeTarget.isChest) paintChest();
     const guard = b?.guard || 0;
     changeHtml($('capLives'), [0, 1, 2].map(i => `<i class="${i < lives ? '' : 'lost'}">♥</i>`).join('') + (guard ? `<b class="cap-guard">🛡️${guard}</b>` : ''));
     $('capLives').setAttribute('aria-label', _t('还可失误 ') + lives + _t(' 次'));
+  }
+  // The lid lifts with the last turn of the lock and stays up through the rapid taps.
+  function paintChest() {
+    const box = $('ringChest'), t = activeTarget.tInfo, look = activeTarget.rush || capHits >= t.hits ? 'ajar' : 'shut';
+    box?.style?.setProperty?.('--glow', (.35 + .65 * (t.hits ? capHits / t.hits : 1)).toFixed(2));
+    if (!box || box.dataset.look === look) return;
+    box.dataset.look = look;
+    const pic = box.querySelector?.('.chest'); if (pic) pic.outerHTML = D.chestPic(look);
+  }
+  const allSharp = target => !target.slipped && target.turns.length >= target.tInfo.hits && target.turns.every(Boolean);
+  function turnLock(sharp) {
+    const t = activeTarget;
+    t.turns.push(sharp); shakeChest(sharp);
+    if (!sharp || t.slipped || !t.turns.every(Boolean)) return;
+    const badge = document.createElement('div');
+    badge.className = 'crit-flash';
+    badge.textContent = allSharp(t) ? _t('三次精准！连点！') : _t`精准 ${t.turns.length}/${t.tInfo.hits}`;
+    $('capName')?.appendChild(badge);
+    setTimeout(() => badge.remove(), 750);
+  }
+  function shakeChest(strong) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const a = strong ? 7 : 4;
+    $('ringChest')?.animate?.([{ transform: 'none' }, { transform: `rotate(-${a}deg) scale(1.06)`, offset: .25 }, { transform: `rotate(${a}deg)`, offset: .6 }, { transform: 'none' }], strong ? 240 : 150);
   }
   // Every ring starts with a countdown, every burst of rapid taps with a short opening. Presses count for nothing until then.
   function showIntro(big, small) {
@@ -2698,6 +2736,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
+    if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
     for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('准备连点');
@@ -2710,6 +2749,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const r = target.rush;
     if (r.intro > 0 || r.left <= 0) return;
     r.taps++;
+    if (target.isChest) shakeChest(r.taps % 4 === 0);
     let hitRes = { dealt: 0, crit: r.taps % 4 === 0 };
     if (target.arena && target.battle && !r.finish) {
       const b = target.battle;
@@ -2889,13 +2929,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     capAngle = Math.random() * 360; capDir = 1; capTargetDeg = Math.random() * 360;
     rollArcZone();
     capHits = 0; capStab = 100; capCombo = 0; capMaxCombo = 0; capHoldUntil = 0;
-    if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
+    if (target.isChest) target.turns = [];                                 // each turn of the lock: was it in the bright middle
+    else if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
     capTravel = 0; capLaps = 0; capMissed = false;
     if (target.boss?.play) { if (!target.boss.endless) target.battle.plates = target.boss.plates; placeArc(); }
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${D.rarity(t.id)}素材 · ${target.def.shape.length} 格`;
-    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : itemArtHtml(target.isChest ? { pic: D.PACK.goods.chest } : target.def);
+    const thing = target.battle ? '<span class="exp-icon">' + target.enemy.icon + '</span>' : target.job ? '<span class="exp-icon">' + target.job.icon + '</span>' : target.isChest ? '<span id="ringChest" class="ring-chest"><i class="chest-rays" aria-hidden="true"></i>' + D.chestPic('shut') + '</span>' : itemArtHtml(target.def);
     const lines = '<div class="cap-line"><span class="cap-lives" id="capLives" role="img"></span><span class="cap-pace" id="capPaceTxt"></span></div>';
     const face = `
           <svg viewBox="0 0 360 360" aria-hidden="true">
@@ -2972,7 +3013,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
     ` : `
       <div class="capture-wrap calm" style="--rc:${t.color}">
-        <div class="cap-stats" id="capName"><span>${what}</span></div>
+        <div class="cap-stats" id="capName"><span>${what}</span>${target.isChest ? `<small>${_t('3 次都按在亮心里，才能连点多拿')}</small>` : ''}</div>
         <div class="ring-stage" id="captureRing">${face}
           <div class="ring-center">${thing}</div><div class="cap-progress" id="capHitsTxt"></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
         </div>
@@ -3036,7 +3077,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           capHoldUntil = 0; lastLaps = 0;
           const b = activeTarget.battle;
           const cleared = b ? b.hp <= 0 : capHits >= t.hits;
-          if ((cleared && !target.boss) ||
+          if ((cleared && !target.boss && !(target.turns && !allSharp(target))) ||
               (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
             beginRush(target, cleared);
@@ -3097,10 +3138,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
+    const sharp = hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * coreShare() / 2;
     if (hit) {
-      const crit = !activeTarget.job && Math.random() < 0.15;
+      const crit = !activeTarget.job && !activeTarget.isChest && Math.random() < 0.15;
       capLaps += Math.floor(Math.max(0, capTravel - captureSpan()) / 360); capTravel = 0;
       capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
+      if (activeTarget.isChest) turnLock(sharp);
       capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
       capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
@@ -3112,12 +3155,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         setTimeout(() => badge.remove(), 750);
         cue('loot'); impact([55, 22, 85], true);
       } else {
-        tapReact(angle, Math.abs(diff - captureSpan() / 2) <= captureSpan() * .2 ? 'sharp' : 'plain');
+        tapReact(angle, sharp ? 'sharp' : 'plain');
         cue('hit'); impact(42);
       }
     } else {
       tapReact(angle, 'miss');
       capMissed = true;
+      if (activeTarget.isChest) activeTarget.slipped = true;
       capCombo = 0;
       capStab = Math.max(0, capStab - 34);
       cue('miss'); impact([60, 30, 60], true);
@@ -6670,8 +6714,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv - 1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack * 100)}</td></tr>`).join('')}</tbody>
         </table></div></details>
       <details class="rule-fold" data-fold="loot"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
-      <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('普通选洞有 20% 遇到宝箱，连续五次未遇，下次必遇。遇到故事的概率为 15%。')}</p></details>
-      <details class="rule-fold" data-fold="taps"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材、开宝箱和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
+      <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('宝箱在金色裂隙里，扫描时就看得见，平均每 100 次探索约 30 个。连续五次没有，下次扫描必有。重新扫描不会换出宝箱。')}</p></details>
+      <details class="rule-fold" data-fold="taps"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('宝箱固定按 3 次。三次都按在亮心里、中途没有按空，才会进入连点；否则直接打开。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
       <details class="rule-fold" data-fold="raid"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
     `));
     pane.querySelectorAll('[data-permit]').forEach(b => { b.onclick = () => { permitLv = Number(b.dataset.permit); renderExploreLicense(); }; });
@@ -6767,7 +6811,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const gift = D.UTENSILS.filter(u => u.gift === f.id).map(u => u.name);
     return [['🔨', _t('制作'), _t('在餐厅右上角的「布置」：') + partList(f.craftCost) + (f.goldCost ? ` ${COIN}${D.money(f.goldCost)}` : '')],
       gift.length && ['🎁', _t('附送'), _t`第一次打造${nameList(gift)}时送 1 个。`],
-      inChests(f) && ['🧰', _t('宝箱'), _t('巡航探索的宝箱里，有时会有成品或图纸。学会图纸后制作不用金币。')],
+      inChests(f) && [D.chestIco, _t('宝箱'), _t('巡航探索的宝箱里，有时会有成品或图纸。学会图纸后制作不用金币。')],
       ['🧳', _t('旅商'), _t`${nameList(D.MERCHANT_TYPES.filter(m => m.sellsFurniture).map(m => m.name))}有时会卖。`]].filter(Boolean);
   }
   const codexFurniture = () => D.FURNITURE.map(f => {
@@ -6805,7 +6849,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const ambush = ['🧭', _t('巡航探索'), _t('进入裂隙时可能遇袭。')], duel = ['🏚️', _t('遗迹'), _t('巡航时走进遗迹，会在「遭遇战」碰到。')], mimic = threats[3];
     const foe = f => { const raid = threats.slice(0, 3).find(t => t.name === f.name);
       return entry(f.icon.join(''), { ico: adventure.icon(f.icon), name: f.name }, _t('野外生物'), ['foe_' + f.name, 'ambush_' + f.name], () => [loot(raid ? [raid.cat, f.cat] : [f.cat])], raid ? [ambush, duel] : [duel]); };
-    return [...A.FOES.map(foe), entry('foes3', { ico: mimic.icon, name: mimic.name }, _t('野外生物'), ['ambush_' + mimic.name], () => [loot([mimic.cat])], [['🧰', _t('宝箱'), _t('打开巡航探索的宝箱时，有时是它假扮的。')]]),
+    return [...A.FOES.map(foe), entry('foes3', { ico: mimic.icon, name: mimic.name }, _t('野外生物'), ['ambush_' + mimic.name], () => [loot([mimic.cat])], [[D.chestIco, _t('宝箱'), _t('打开巡航探索的宝箱时，有时是它假扮的。')]]),
       ...A.BOSSES.map(b => entry(b.key, { ico: adventure.icon(b.icon), name: b.name }, _t('首领'), [b.key], () => [b.trait, b.how, _t('掉落以这一类为主：') + b.kind], [['👑', _t('首领挑战'), _t('在「探险」页面选它挑战，练习不算。')]]))];
   }
   const codexRuins = () => adventure.sites().map(x => { const ok = metBefore('site-' + x.id); return { note: '', id: 'site-' + x.id, ico: x.icon, name: x.name, known: ok, have: ok ? 1 : 0, ways: () => [['🏚️', _t('遗迹'), _t('巡航时走进遗迹，途中会随机碰到。')]], about: () => [x.text] }; });
@@ -6813,7 +6857,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The ultra-rare entries stand in a section of their own on every page. What they are stays hidden until they are found; where, and how rarely, does not.
   const RARE_WAYS = {
     plant: ['🧭', _t('巡航探索'), _t('捕获菌植或调味素材时')], sea: ['🧭', _t('巡航探索'), _t('捕获水产素材时')], meat: ['🧭', _t('巡航探索'), _t('捕获肉类素材时')], junk: ['🧭', _t('巡航探索'), _t('捕获杂物素材时')],
-    chest: ['🧰', _t('宝箱'), _t('打开巡航探索的宝箱时')], fight: ['⚔️', _t('战斗'), _t('击退巡航或遗迹里的敌人时')], boss: ['👑', _t('首领'), _t('打败首领时，练习不算')],
+    chest: [D.chestIco, _t('宝箱'), _t('打开巡航探索的宝箱时')], fight: ['⚔️', _t('战斗'), _t('击退巡航或遗迹里的敌人时')], boss: ['👑', _t('首领'), _t('打败首领时，练习不算')],
     trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')] };
   const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, when] = RARE_WAYS[r.on];
     return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
@@ -7545,6 +7589,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pips = '●'.repeat(res) + '○'.repeat(5 - res);
       $('arResPill').textContent = res >= 5 ? _t('⚡ 过载就绪 5/5') : _t`⚡ 共鸣 ${pips}`;
       $('arResPill').classList.toggle('ready', res >= 5);
+    }
+    if ($('arChestPill')) {
+      const left = D.PORTALS.sure - Math.min(D.PORTALS.sure, state.chestMisses || 0), near = !!state.chestAhead || !left;
+      const pill = D.chestIco + (near ? _t('附近有宝箱') : _t`${left} 次内必有`);
+      if ($('arChestPill').madeOf !== pill) $('arChestPill').innerHTML = $('arChestPill').madeOf = pill;
+      $('arChestPill').classList.toggle('ready', near);
     }
     if ($('arHotPill')) {
       const hot = state.arHotCat || 'meat';
@@ -8563,7 +8613,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState(); updateHUD();
     setMainMode('ar');
     cue('upgrade');
-    toast(_t('已出发巡航！扫描次元洞、旅商或遗迹'));
+    toast(_t('已出发巡航！扫描裂隙，找到金色的宝箱'));
   };
   const isSupply = it => boxDef(it.id)?.kind === 'sup';
   function finishReturnCruise() {
@@ -9181,7 +9231,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Every sheet the diner and its pages are drawn from. The cover stays until they are here, so that nobody sees them come in piece by piece.
   // A slow line is not held up for more than FIRST_WAIT: then the game opens and the rest follows.
   const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
-    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'dishes.webp', 'bosses.webp', 'bosses-event.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
+    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'chest.webp', 'dishes.webp', 'bosses.webp', 'bosses-event.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
   const FIRST_WAIT = 25000, arriving = { done: 0, all: FIRST_ART.length, waiting: false, enter: null, pics: [] };
   function paintArriving() {
     const box = $('coverLoad'), ready = arriving.done >= arriving.all; if (!box) return;
