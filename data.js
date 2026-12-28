@@ -1371,6 +1371,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'away', level: 7, roles: ['waiter'], look: { waiter: 10 }, name: _t('看店老憨'), skill: _t('你不在时，店里能开到四成'), wage: 1.5 },
     { id: 'safe', level: 9, roles: ['chef'], look: { chef: 0 }, name: _t('暗厨阿毒'), skill: _t('他做的黑暗料理不会毒倒普通客人'), wage: 1.4 }
   ];
+  // Special guests: about 1 in 20 guests, one at a time; each opens at a diner level. `look` is the picture (a guest sprite), `sign` the small sign over the head.
+  const SPECIAL_GUESTS = [
+    { id: 'rush', level: 3, look: 10, sign: '⏱️', name: _t('急脚'), wants: _t('点单后 15 秒内上菜'), gives: _t('付 2.5 倍，送 1 点能源（每天最多 2 点）'), catch: _t('等久了就走，名声小减') },
+    { id: 'taste', level: 4, look: 6, sign: '🍃', name: _t('尝味娃'), wants: _t('不带毒、味不重的菜'), gives: _t('告诉你一种食材的隐藏喜好'), catch: _t('只付 4 成') },
+    { id: 'swap', level: 5, look: 12, sign: '🔁', name: _t('换货客'), wants: _t('只用 I 到 III 级食材的菜'), gives: _t('用 3 份更高一级的食材抵账'), catch: _t('不给金币，每天最多 2 次') },
+    { id: 'check', level: 6, look: 3, sign: '🧹', name: _t('巡检'), wants: _t('走时脏桌不超过 1 张'), gives: _t('名声，1 小时客流 +10%'), catch: _t('脏桌 3 张以上，罚金币') },
+    { id: 'elder', level: 7, look: 14, sign: '⭐', name: _t('老舌头'), wants: _t('没吃过的菜，星级比客人期待高 1 星'), gives: _t('两倍的新菜名声'), catch: _t('不满意，名声多扣一倍') },
+    { id: 'convoy', level: 9, look: 2, sign: '👥', name: _t('车队领队'), wants: _t('4 张空桌和 4 份同一道菜'), gives: _t('4 餐多付 3 成'), catch: _t('没有 4 张空桌就走，不扣名声') }
+  ];
+  const SPECIAL_GUEST_RULE = { chance: .05, first: 1200, rushSec: 15, rushFast: 10, rushPay: 2.5, tastePay: .4, convoyPay: 1.3, swapPieces: 3, swapTop: 2, perDay: 2, lure: .1, lureMs: 3600000, fineShare: .05, convoySize: 4 };
   const STAFF_POOL = {
     chefTraits: [
       { tag: _t('火候老道'), skillDelta: 1, staminaDelta: 0, wageMul: 1.15, desc: _t('厨艺更稳，出餐更快') },
@@ -1470,7 +1480,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   global.RIFT_DATA = {
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, SPECIAL_STAFF, talentCap, STAFF_POOL,
+    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, SPECIAL_STAFF, SPECIAL_GUESTS, SPECIAL_GUEST_RULE, talentCap, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], COLLECTION: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,

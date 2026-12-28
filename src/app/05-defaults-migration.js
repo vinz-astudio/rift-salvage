@@ -73,6 +73,7 @@
     queue: [],
     guests: [],             // on their feet inside: walking to a table, or waiting for one
     books: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [], fame: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [] } },   // the diner's gold and reputation, see book()
+    specials: { day: '', energy: 0, swap: 0, due: {}, met: [], ate: [], lure: 0 },   // special guests (D.SPECIAL_GUESTS): today's gifts given, the seconds each kind still waits for its first visit, the kinds met, dishes the elder ate, the end of the inspector's lure
     regulars: {},           // by picture: on how many of the diner's days they ate here, and how the last visit went
     fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
     autoClose: false,       // the player's switch: close while nothing can be cooked

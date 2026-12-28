@@ -342,7 +342,7 @@
           </button>
         </div>
       `;
-    }).join('') + `</div>`).replace(/<\/div>(\s*<button class="craft-btn)/, (m, rest) => (opens ? `<div class="rec-desc next-opens">${opens}</div>` : '') + '</div>' + rest) + (next ? comingFold() : ''));
+    }).join('') + `</div>`).replace(/<\/div>(\s*<button class="craft-btn)/, (m, rest) => (opens ? `<div class="rec-desc next-opens">${opens}</div>` : '') + '</div>' + rest) + guestListHtml() + (next ? comingFold() : ''));
     renderDinerInfo();
 
     $('btnExpand').onclick = () => floorReady(next) && mayUse(next.parts, () => {

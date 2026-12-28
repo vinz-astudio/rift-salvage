@@ -324,12 +324,14 @@
   }
   // The fold on the expansion page: what is still to come, and what opens it. A save with everything open has no such page.
   function comingFold() {
-    const list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id)), staff = allOpen() ? [] : D.SPECIAL_STAFF.filter(k => dinerLevel() < k.level && !state.staff.some(e => e.perk === k.id));
-    return list.length || staff.length ? `<details class="rule-fold coming-fold" data-fold="coming"><summary>${_t('以后还会开放')}</summary><ul>${list.map(f => `<li><span aria-hidden="true">${f.ico}</span> <b>${f.name}</b> <small>${featureNeed(f.id)}</small></li>`).join('')}${staff.map(k => `<li><span aria-hidden="true">${k.roles[0] === 'chef' ? '👨‍🍳' : '🏃'}</span> <b>${k.name}</b> <small>${_t`扩建到 ${k.level} 级开放`}</small></li>`).join('')}</ul></details>` : '';
+    const list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id)), staff = allOpen() ? [] : D.SPECIAL_STAFF.filter(k => dinerLevel() < k.level && !state.staff.some(e => e.perk === k.id)), guests = allOpen() ? [] : D.SPECIAL_GUESTS.filter(k => dinerLevel() < k.level);
+    return list.length || staff.length || guests.length ? `<details class="rule-fold coming-fold" data-fold="coming"><summary>${_t('以后还会开放')}</summary><ul>${list.map(f => `<li><span aria-hidden="true">${f.ico}</span> <b>${f.name}</b> <small>${featureNeed(f.id)}</small></li>`).join('')}${guests.map(k => `<li><span aria-hidden="true">${k.sign}</span> <b>${k.name}</b> <small>${_t`扩建到 ${k.level} 级开放`}</small></li>`).join('')}${staff.map(k => `<li><span aria-hidden="true">${k.roles[0] === 'chef' ? '👨‍🍳' : '🏃'}</span> <b>${k.name}</b> <small>${_t`扩建到 ${k.level} 级开放`}</small></li>`).join('')}</ul></details>` : '';
   }
   // The groups of the card of an expansion, in this order: each is (level, what was given) => { title, count, html } or null. Later features add theirs before the gifts.
   const openGroups = [
     lv => { const list = FEATURES.filter(f => f.level === lv); return list.length && { title: _t('新玩法'), count: list.length, html: featureRows(list) }; },
+    lv => { const list = D.SPECIAL_GUESTS.filter(k => k.level === lv); return list.length && { title: _t('新客人'), count: list.length,
+      html: list.map(k => `<i class="gift"><span class="staff-sprite-thumb" style="background-position:${spriteThumbPos(k.look)};"></span><b>${k.name}<small>${k.wants}</small></b></i>`).join('') }; },
     lv => { const list = D.SPECIAL_STAFF.filter(k => k.level === lv); return list.length && { title: _t('新人才'), count: list.length,
       html: list.map(k => `<i class="gift"><span class="staff-sprite-thumb" style="background-position:${spriteThumbPos(k.look[k.roles[0]])};"></span><b>${k.name}<small>${k.skill}</small></b></i>`).join('') }; },
     lv => { const ids = opensAt(lv).foods; return ids.length && { title: _t('新食材'), count: ids.length, html: ids.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') }; },
@@ -367,8 +369,8 @@
   function nextOpens() {
     const lv = dinerLevel() + 1, o = lv <= D.FLOORS.length && opensAt(lv);
     if (!o) return '';
-    const parts = allOpen() ? [] : [...FEATURES.filter(f => f.level === lv).map(f => f.name), ...D.SPECIAL_STAFF.filter(k => k.level === lv).map(k => _t`人才 ${k.name}`), o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
-    parts.push(o.gifts && _t`送 ${o.gifts} 道`);
+    const parts = allOpen() ? [] : [...FEATURES.filter(f => f.level === lv).map(f => f.name), ...D.SPECIAL_GUESTS.filter(k => k.level === lv).map(k => _t`客人 ${k.name}`), ...D.SPECIAL_STAFF.filter(k => k.level === lv).map(k => _t`人才 ${k.name}`), o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
+    parts.push(o.gifts && _t`送 ${o.gifts} 道菜谱`);
     const list = parts.filter(Boolean);
     return list.length ? _t('下一级开放：') + list.join(' · ') : '';
   }

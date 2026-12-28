@@ -195,7 +195,10 @@
       return false;
     }
     if (!wished.length) slip(s, 'wish');
-    const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
+    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pick[Math.floor(Math.random() * pick.length)];
+    if (sp) s.spOk = sp.ok;
+    if (s.special === 'swap' && s.spOk) { const foods = swapFood(dish); s.swap = foods[Math.floor(Math.random() * foods.length)]; }   // paid in food, not in gold
+    if (s.special === 'rush') s.rushLeft = D.SPECIAL_GUEST_RULE.rushSec;
     (state.market.used ||= {})[dish.id] = (state.market.used[dish.id] || 0) + 1;
     if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
     else s.took = { ...dish.materials };

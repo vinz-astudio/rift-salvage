@@ -135,7 +135,7 @@ assert(g.recipeOpen('ur_33') && !g.recipeOpen('ur_35') && g.recipeOpen('ur_07'),
   assert.equal(json(both.foods), json(['a', 'b', 'c'])); assert.equal(json(both.gifts), json([2, 3, 4])); assert.equal(json(both.part), json({ 5: 1 }), 'a finished level keeps no count'); }
 
 // ---- The expansion line: what the next level opens.
-{ const o = boot(), os = o.state; assert(/下一级开放：/.test(o.nextOpens()) && /种食材/.test(o.nextOpens()) && /件家具/.test(o.nextOpens()) && /道菜谱/.test(o.nextOpens()) && /送 2 道/.test(o.nextOpens()), o.nextOpens());
+{ const o = boot(), os = o.state; assert(/下一级开放：/.test(o.nextOpens()) && /种食材/.test(o.nextOpens()) && /件家具/.test(o.nextOpens()) && /道菜谱/.test(o.nextOpens()) && /送 2 道菜谱/.test(o.nextOpens()), o.nextOpens());
   os.floor = o.D.FLOORS.length - 1; assert.equal(o.nextOpens(), ''); }
 
 // ---- Features that open one at a time: strolling and friends (level 3), boards and claims (4), duels (5), the weekly event (three different bosses beaten),

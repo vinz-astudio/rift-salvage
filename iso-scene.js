@@ -398,6 +398,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           return;
         }
       }
+      if (!st.editMode && drag && !drag.moved) {      // the name tag or sign of a special guest asks for its card
+        const [tx, ty] = pointer(e), tag = tags.find(q => tx > q[0] && tx < q[2] && ty > q[1] && ty < q[3]);
+        if (tag) { global.BistroAudio?.cue?.('tap'); on.special?.(tag[4]); pressed = drag = null; return; }
+      }
       if (!st.editMode && drag && !drag.moved && talkTo(...pointer(e), st) === 'bubble') { pressed = drag = null; return; }
       const tile = pressed && !drag?.moved && locate(e);
       if (tile && tile.join() === pressed.join()) {
@@ -416,7 +420,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let clock = 0;
     // A story waits for the player: each piece stays until it is tapped, also the last one. Any other line goes by itself.
     // Whoever tells it goes on with what they are due to do, and the bubble goes with them. Only out on the street do they stop.
-    const folk = [], WAY = .9, STAND = 20;                // seconds a talker holds up the street; then the others step around
+    const folk = [], tags = [], WAY = .9, STAND = 20;               // seconds a talker holds up the street; then the others step around
     const talking = a => !!a.talk && clock < a.talk.until;
     const telling = a => talking(a) && a.talk.until === Infinity;
     // The player turned to something else (another page, building, another diner): nobody is in the middle of anything.
@@ -909,6 +913,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - w / 2, y - 19, w, 25, 9); c.fill();
       c.fillStyle = '#ffdb8a'; c.fillText(text, x, y);
     }
+    // A special guest: a name tag under the feet and a small sign beside the head. A tap on either asks for the card (on.special).
+    function specialTag(rec, x, y) {
+      if (!rec?.special || rec.mate) return;
+      c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 3;
+      const name = String(rec.custName || ''), w = Math.ceil(c.measureText(name).width) + 22, top = y + 6;
+      c.fillStyle = '#ffe2a8'; c.strokeStyle = '#4a2c22';
+      c.beginPath(); c.roundRect(x - w / 2, top, w, 30, 10); c.fill(); c.stroke();
+      c.fillStyle = '#4a2c22'; c.fillText(name, x, top + 22);
+      c.fillStyle = '#fff6e4';
+      c.beginPath(); c.arc(x + 38, y - 104, 17, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.font = '20px sans-serif'; c.fillStyle = '#4a2c22'; c.fillText(rec.sign || '❔', x + 38, y - 97);
+      tags.push([x - w / 2, top, x + w / 2, top + 30, rec.uid], [x + 20, y - 122, x + 56, y - 86, rec.uid]);
+    }
     function drawMiniPatience(x, y, left, max, rising = false) {
       const pct = Math.max(0, Math.min(1, left / Math.max(1, max)));
       c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - 24, y, 48, 10, 5); c.fill();
@@ -1347,7 +1364,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (document.hidden || !canvas.clientWidth) { previous = -1; return; }
       if (previous >= 0 && time - previous < 30) return;
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
-      previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0;
+      previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0; tags.length = 0;
       slideAlong(dt);
       const st = getState(), objects = [], labels = [], orders = [];
       if (!st.editMode) { told = false; if (zoom !== fit) backToFit(); }
@@ -1815,6 +1832,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           meet(qa, 'queue');
           objects.push({ z: qa.x + qa.y, draw: () => person(qa, !qStill, false, false, false, qStill) });
           labels.push(() => drawMiniPatience(qp.x, qp.y - 120, q.patienceLeft, q.patienceMax, doorAt.size && q.patienceLeft < q.patienceMax));
+          if (q.special) labels.push(() => specialTag(q, qp.x, qp.y));
         });
 
         // A guest from the street: someone of the passing crowd turns to the door, else a new face comes along the pavement.
@@ -1823,7 +1841,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const onDoorStreet = w => talking(w) ? false : dg.side === 'R'
             ? (w.x >= COLS + 1 && w.x < COLS + 4.5 && w.y > 0 && w.y < ROWS + 3)
             : (w.y >= ROWS + 1 && w.y < ROWS + 4.5 && w.x > 0 && w.x < COLS + 3);
-          const pick = !g.isDark && !g.me && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
+          const pick = !g.isDark && !g.me && !g.special && crowd.length && crowd.filter(w => GUESTS.includes(w.id) && onDoorStreet(w)).sort((a,b)=>Number(b.pause>0)-Number(a.pause>0)).find(w=>Math.random() < (w.pause>0 ? .94 : .55)+(st.frontLure || 0));
           if (pick) {
             const way = street(...LANES[pick.lane]), a = { x: pick.x, y: pick.y, fromLeft, id: g.spriteId = pick.id, walk: pick.walk, path: [] };
             Object.assign(pick, way[0], { path: way.slice(1), considered: false, pause: 0 });
@@ -1870,6 +1888,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           a.walk += dt * 13;
           objects.push({ z: a.x + a.y, draw: () => person(a, !still, false, false, false, still) });
           if (g.me) { itsMe(a, g.spriteId); if (still && !tb) a.back = false; }      // waits with the face to us
+          if (g.special) { const sp = px(a.x, a.y); labels.push(() => specialTag(g, sp.x, sp.y)); }
           if (g.waited && g.phase !== 'escort') {
             const gp = px(a.x, a.y);
             labels.push(() => drawMiniPatience(gp.x, gp.y - 122 - (g.me ? SIGN_ROOM : 0), g.patienceLeft, g.patienceMax));
@@ -1917,6 +1936,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (seated) { a.back = tb.seat[2]; a.flip = tb.seat[3]; a.sat = (a.sat || 0) + dt; }
           objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated, false, seated && seat.phase === 'eating') });
           if (seat.me) itsMe(a, seat.spriteId);
+          if (seat.special) { const sp = px(a.x, a.y); labels.push(() => specialTag(seat, sp.x, sp.y)); }
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
             if (seat.me) head.y -= SIGN_ROOM;
@@ -1997,6 +2017,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const cp = px(ca.x, ca.y);
           meet(ca, co.payText ? 'leave' : 'pay', { dish: co.dishName, price: co.price ?? co.pay });
           objects.push({ z: ca.x + ca.y, draw: () => person(ca, !cStill, false, false, false, cStill) });
+          if (co.special) labels.push(() => specialTag(co, cp.x, cp.y));
           labels.push(() => {
             drawMiniPatience(cp.x, cp.y - 122, co.patienceLeft, co.patienceMax);
             c.textAlign = 'center';
