@@ -141,7 +141,7 @@
       ['plant', _t('种下 2 批作物'), _t('点空地，选一样食材。土豆、豆芽、小银鱼和午餐肉只要 15 秒。'), () => n('plant'), 2, () => Q.toSow('rust_potato')],
       ['reap', _t('收获 3 次'), _t('熟了不会枯萎。收获直接进仓库。'), () => n('harvest'), 3, Q.toReap]
     ], [
-      ['swap', _t('完成 1 张交换订单'), _t('用收成换种不出来的零件。'), () => n('swap'), 1, Q.toSwap],
+      ['swap', _t('完成 1 张交换订单'), _t('用养料换种不出来的零件。'), () => n('swap'), 1, Q.toSwap],
       ['tier', _t('种一次 III 级食材'), _t('工厂 Lv.2 开放。要 1 份样本，或 3 份同类的 II 级食材。'), () => n('plant_tier') >= 2 ? 1 : 0, 1, () => S().farmLv > 1 ? farm('.plot.fallow', _t('点空地，选一样 III 级食材'))() : Q.toFarmUp()],
       ['helper', _t('请 1 位帮手'), _t('工厂 Lv.2 开放。帮手自动收获、再种，离开游戏也会做。'), () => S().farmHelpers, 1, () => S().farmLv > 1 ? Q.toHelper() : Q.toFarmUp()]
     ], [

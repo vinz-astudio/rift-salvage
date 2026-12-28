@@ -1261,7 +1261,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { gold: 200000, cost: { j_servo: 4, j_circuit_board: 2, old_battery: 3 } }, { gold: 1500000, cost: { j_servo: 6, j_spark_plug: 4, j_power_cell: 4 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
     make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 240, main: 3, extra: 1, count: 1 }, 5: { minutes: 720, main: 3, extra: 2, count: 1 } },
-    // Swap orders: `base` + factory level on the board, refilled each day. They ask `ask` times the value they give, counted after YIELD.
+    // Swap orders: `base` + factory level on the board, refilled each day. They cost feed worth `ask` times the value they give, counted after YIELD.
+    // The feed itself comes mostly from the kitchen (scrapEvery) and from spare harvests; planting uses little of it, so these orders are where it goes.
     swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1, 1] }
   };
   // Workshop recipes: product: [main ingredient, second ingredient]. Only materials the game already has.

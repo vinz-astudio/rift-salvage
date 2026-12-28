@@ -68,7 +68,7 @@ s.vault.scrap_wire = 99; waits('#plot4', ['#btnFarm'], 'can be repaired');
 const next = F.levels[s.farmLv || 1]; s.gold = next.gold || 0; s.vault = { ...next.cost }; waits('#farmUpgrade', ['#farmUp', '#btnFarm']); s.vault = {}; done('#farmUpgrade');
 s.farm = [{ id: F.free, end: 0 }]; s.farmOrder = { need: { [F.free]: 3 }, got: {} }; const order = `[id^="order-"][id$="-${F.free}"]`, way = tab => ['#orderTab-' + tab, '#farmOrders', '#btnFarm'];
 waits(order, way('rest')); s.farm = [{ id: F.free, end: now + 1e6, n: 9, ms: 1 }, { id: F.free, end: 0 }]; done(order, 'on the way'); s.farmOrder = null;
-s.swaps.list = [{ ask: { rotten_beef: 2 }, get: { scrap_wire: 1 } }]; done('#swap-0'); s.vault.rotten_beef = 2; waits('#swap-0', way('swap'));
+s.vault = {}; s.swaps.list = [{ feed: 2, get: { scrap_wire: 1 } }]; done('#swap-0'); s.vault.rotten_beef = 2; waits('#swap-0', way('swap'));
 { const today = c.window.RIFT_ADVENTURE.dayOf(now); s.swaps.seen = today; done('#swap-0', 'looked at today'); s.swaps.seen = today - 1; waits('#swap-0', way('swap'), 'back the next day'); }
 s.swaps.list[0].done = true; done('#swap-0');
 console.log('Dots passed: diner, exploring, factory');

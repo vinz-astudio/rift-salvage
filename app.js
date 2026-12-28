@@ -375,7 +375,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.farmMissed = whole(save.farmMissed, 1e6);
     save.farmOrder = obj(save.farmOrder) && Object.keys(goods(save.farmOrder.need)).length ? { need: goods(save.farmOrder.need), got: goods(save.farmOrder.got) } : null;
     const swaps = obj(save.swaps) && Array.isArray(save.swaps.list) ? save.swaps : { day: 0, list: [] };
-    save.swaps = { day: Number(swaps.day) || 0, seen: Number(swaps.seen) || 0, list: swaps.list.map(o => ({ ask: goods(o?.ask), get: goods(o?.get), ...(o?.done ? { done: true } : {}) })).filter(o => Object.keys(o.ask).length && Object.keys(o.get).length).map(fairSwap) };
+    // Until v14.01 an order asked for certain foods. Those are dropped, and the board is filled again on the next visit.
+    const paidInFeed = swaps.list.filter(o => o?.feed > 0).map(o => ({ feed: Math.ceil(Number(o.feed)), get: goods(o.get), ...(o.done ? { done: true } : {}) })).filter(o => Object.keys(o.get).length);
+    save.swaps = { day: paidInFeed.length < swaps.list.length ? 0 : Number(swaps.day) || 0, seen: Number(swaps.seen) || 0, list: paidInFeed };
     if (save.labDraft) save.labDraft = cleanDraft(save.labDraft);
     save.cruiseActive = !!save.cruiseActive;
     const g = obj(save.guide) ? save.guide : {};
@@ -6875,7 +6877,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const grow = D.growPlan(id), make = D.makePlan(id), swap = swapLevel(id);
     if (grow) out.push(['🌱', _t('培育'), _t`工厂 Lv.${grow.lv} 起可以种养` + (tier > F.startTier ? _t('，要先有 1 份样本') : '') + _t('。')]);
     if (make) out.push(['⚗️', _t('加工坊'), _t`工厂 Lv.${make.lv} 起可以做` + (known ? _t('：') + partList(make.needs) : '') + _t('。')]);
-    if (swap) out.push(['📋', _t('交换订单'), _t`工厂 Lv.${swap} 起，用收成来换。`]);
+    if (swap) out.push(['📋', _t('交换订单'), _t`工厂 Lv.${swap} 起，用养料来换。`]);
     if (id === F.scrap) out.push(['🍽️', _t('餐厅'), _t`每做 ${F.scrapEvery} 道菜留下 1 份。`]);
     if (tier <= GATHER_TOP) out.push(['🧺', _t('自动采集'), _t('菜单上的菜用到它又缺货时，会自己带回来。')]);
     if (window.RIFT_EVENTS.paid(id)) out.push(['🏆', _t('首领狂想'), tier >= window.RIFT_EVENTS.PICKED ? _t('每周结算的奖励里可以自选，要先见过它。') : _t('每周结算的奖励里会有。')]);
@@ -7882,15 +7884,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Starting and finishing batches
   // Anything a dish on the menu needs is left for the kitchen.
   const menuFood = () => new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {})));
-  const swapFood = () => new Set((state.swaps?.list || []).flatMap(o => o.done ? [] : Object.keys(o.ask)));
-  // Feed is spare grey and cyan food. Kitchen leaves go first, then the largest pile; food a swap order asks for goes last, and robots never take it.
-  function spareFood(except, robot) {
-    const kept = menuFood(), asked = swapFood();
+  // Feed is spare grey and cyan food. Kitchen leaves go first, then the largest pile. It feeds the plots and pays for swap orders.
+  function spareFood(except) {
+    const kept = menuFood();
     return Object.entries(state.vault).filter(([id, n]) => {
       const it = D.ITEMS[id];
-      return n > 0 && it && it.tier <= 1 && ['meat', 'sea', 'plant'].includes(it.cat) && id !== except && !kept.has(id) && !(robot && asked.has(id));
-    }).sort(([a, x], [b, y]) => (b === F.scrap) - (a === F.scrap) || asked.has(a) - asked.has(b) || D.ITEMS[a].tier - D.ITEMS[b].tier || y - x);
+      return n > 0 && it && it.tier <= 1 && ['meat', 'sea', 'plant'].includes(it.cat) && id !== except && !kept.has(id);
+    }).sort(([a, x], [b, y]) => (b === F.scrap) - (a === F.scrap) || D.ITEMS[a].tier - D.ITEMS[b].tier || y - x);
   }
+  const feedStock = () => spareFood().reduce((n, [, c]) => n + c, 0);
   // Takes n pieces from the piles in order, leaving what `used` already holds. Null when there are not enough.
   function takePieces(piles, n, used = {}) {
     const out = {};
@@ -7926,7 +7928,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return { ...needs, lack: 'parents', block: plan.seed ? _t`缺种源：${seeds} 份样本，或 ${parents} 份${from}${kind}` : _t`缺种源：${parents} 份${from}${kind}` };
       }
     }
-    needs.feed = takePieces(spareFood(id, robot), plan.feed * times, needs.parents);
+    needs.feed = takePieces(spareFood(id), plan.feed * times, needs.parents);
     return needs.feed ? needs : { ...needs, lack: 'feed', block: _t`养料不够，需要 ${plan.feed * times} 份` };
   }
   function payNeeds(id, { seed, parents, feed }) {
@@ -8129,58 +8131,67 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Swap orders give what cannot be grown. They never expire; each new day replaces the finished ones.
   const swapDay = () => window.RIFT_ADVENTURE.dayOf();
-  function wantedParts() {
-    const want = {}, lv = state.farmLv || 1;
-    const add = x => { for (const [id, n] of Object.entries(x?.cost || {})) want[id] = (want[id] || 0) + n; };
-    add(F.levels[lv]);
-    if (F.halls[state.farmHalls || 0]?.lv <= lv) add(F.halls[state.farmHalls || 0]);
-    if (F.helper.lv <= lv) add(F.helper.hire[state.farmHelpers || 0]);
-    if (farmPlots().length < F.plots) add({ cost: { scrap_wire: farmCost(farmPlots().length) + 2 } });
-    return Object.keys(want).filter(id => (state.vault[id] || 0) < want[id]);
+  // What parts are for: [what, its cost], the nearest step first. `near`: how many of them are steps the player can take next.
+  function partUses() {
+    const lv = state.farmLv || 1, all = list => list.reduce((sum, cost) => { for (const [id, n] of Object.entries(cost || {})) sum[id] = (sum[id] || 0) + n; return sum; }, {});
+    const hall = F.halls[state.farmHalls || 0], helper = F.helper.hire[state.farmHelpers || 0], floors = D.FLOORS.slice(state.floor + 1), next = [];
+    if (F.levels[lv]) next.push([_t('升级工厂'), F.levels[lv].cost]);
+    if (hall?.lv <= lv) next.push([_t('扩建工厂'), hall.cost]);
+    if (helper && F.helper.lv <= lv) next.push([_t('请帮手'), helper.cost]);
+    if (farmPlots().length < F.plots) next.push([_t('修新地'), { scrap_wire: farmCost(farmPlots().length) + 2 }]);
+    if (floors[0]?.parts) next.push([_t('扩建店面'), floors[0].parts]);
+    const own = id => state.adv?.gearInv?.[id] || state.adv?.equipBag?.some?.(e => e?.baseId === id);
+    return { near: next.length, list: [...next,
+      ...D.UTENSILS.filter(u => !state.unlockedUtensils.includes(u.id)).map(u => [_t('打造厨具'), u.cost]),
+      [_t('以后升级工厂'), all([...F.levels.slice(lv + 1), ...F.halls.slice(state.farmHalls || 0), ...F.helper.hire.slice(state.farmHelpers || 0)].map(x => x.cost))],
+      [_t('以后扩建店面'), all(floors.map(f => f.parts))],
+      ...Object.entries(D.EQUIP_ITEMS).filter(([id, e]) => !e.rare && !own(id)).map(([, e]) => [_t('做装备'), e.craftCost.items]),
+      ...D.FURNITURE.filter(f => f.craftCost).map(f => [_t('做家具'), f.craftCost])] };
   }
+  const partShort = ([, cost], id) => (state.vault[id] || 0) < (cost?.[id] || 0);
   // The factory level from which swap orders bring it, 0 for never.
   const swapLevel = id => D.growPlan(id) || D.ITEMS[id].tier > 4 ? 0 : D.ITEMS[id].tier === 4 ? 5 : Math.max(1, D.ITEMS[id].tier);
   const grown = (o, lv) => Object.fromEntries(Object.entries(o).map(([id, n]) => [id, n * D.pieces(id, lv)]));
+  // The price in feed, set by what really arrives: vessels come one by one at every level, all else grows with it. Round numbers when it is large.
+  function swapPrice(get) {
+    const n = Object.entries(get).reduce((sum, [id, q]) => sum + D.getItemBasePrice(id) * q, 0) * F.swap.ask / D.getItemBasePrice(F.scrap), step = n < 50 ? 1 : n < 200 ? 5 : 10;
+    return Math.max(1, Math.round(n / step) * step);
+  }
+  // Two goods: first what the next steps still lack, then what is needed later or was never seen, and only then anything else.
   function newSwap(others = []) {
-    const lv = state.farmLv || 1, any = list => list[Math.floor(Math.random() * list.length)];
-    const offered = new Set(others.flatMap(o => Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv);
-    const wanted = wantedParts().filter(id => gives.includes(id)), unseen = gives.filter(id => !state.discoveredItems.includes(id) && !offered.has(id));
-    const get = {}, give = lists => {
-      const id = any(lists.map(l => l.filter(k => !get[k])).find(l => l.length) || gives);
+    const lv = state.farmLv || 1, any = list => list[Math.floor(Math.random() * list.length)], get = {};
+    const offered = new Set(others.flatMap(o => o.done ? [] : Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv), { near, list } = partUses();
+    const lacks = uses => gives.filter(id => uses.some(u => partShort(u, id)));
+    const next = lacks(list.slice(0, near)), later = lacks(list.slice(near)), unseen = gives.filter(id => !state.discoveredItems.includes(id));
+    // A thing already on the board comes again only when a next step lacks it.
+    const give = groups => {
+      const open = groups.map(g => g.filter(id => !get[id])), id = any(open.map(g => g.filter(k => !offered.has(k))).find(g => g.length) || open.find(g => g.length) || gives.filter(k => !get[k]));
       get[id] = F.swap.qty[D.ITEMS[id].tier];
     };
-    give(Math.random() < .7 ? [wanted, unseen] : [unseen, wanted]);
-    give(Math.random() < .7 ? [unseen] : []);
-    // The price is set by what really arrives: vessels come one by one at every level, all else grows with it.
-    const gets = grown(get, lv), total = goodsWorth(gets) * F.swap.ask, price = D.getItemBasePrice;
-    // Asks for food of the levels already open, in amounts a few batches can cover: two kinds, half of the price each. The cheaper one settles the rest.
-    const pool = GROW_IDS.filter(id => id !== F.free && D.ITEMS[id].tier <= Math.min(3, Math.max(1, lv - 1)) && price(id) <= total / 2 && total / 2 / price(id) <= 14 * D.pieces(id, lv));
-    const one = any(pool), [dear, cheap] = [one, any(pool.filter(id => id !== one))].sort((a, b) => price(b) - price(a)), n = Math.round(total / 2 / price(dear));
-    return { ask: { [dear]: n, [cheap]: Math.max(1, Math.round((total - n * price(dear)) / price(cheap))) }, get: gets };
+    give(Math.random() < .7 ? [next, later, unseen] : [unseen, later, next]);
+    give(Math.random() < .4 ? [unseen, next, later] : Math.random() < .5 ? [next, later, unseen] : [later, next, unseen]);
+    const gets = grown(get, lv);
+    return { feed: swapPrice(gets), get: gets };
   }
-  function goodsWorth(o) { return Object.entries(o).reduce((n, [id, q]) => n + D.getItemBasePrice(id) * q, 0); }
-  // Orders written up to v14.01 could ask many times the fair price. They keep their goods and ask for less of the same food, never for more.
-  // Runs while the save is loaded, before the constants of this part exist: only D and functions here.
-  function fairSwap(o) {
-    const fair = goodsWorth(o.get) * D.FARM.swap.ask, dear = ask => goodsWorth(ask) > fair * 1.17;
-    if (o.done || !dear(o.ask)) return o;
-    const cut = fair / goodsWorth(o.ask), ask = Object.fromEntries(Object.entries(o.ask).map(([id, n]) => [id, Math.max(1, Math.floor(n * cut))]));
-    if (dear(ask) && Object.keys(ask).length > 1) delete ask[Object.keys(ask).sort((a, b) => D.getItemBasePrice(b) - D.getItemBasePrice(a))[0]];
-    return { ...o, ask };
+  // One line under an order for each thing it gives: what it is for, and how far the stock is.
+  function partNote(id) {
+    const { list } = partUses(), use = list.find(u => partShort(u, id)) || list.find(([, cost]) => cost?.[id]), have = state.vault[id] || 0;
+    return `<small class="swap-use">${D.ITEMS[id].name}${_t('：')}${!use ? _t('暂时用不到') : `${use[0]} ${D.money(have)}/${D.money(use[1][id])}`}</small>`;
   }
   function refreshSwaps() {
     const day = swapDay(), s = state.swaps ||= { day: 0, list: [] };
     if (day <= s.day) return;
     s.day = day;
     s.list = s.list.filter(o => !o.done);
-    // The first order of a new player asks for what the greenhouse has from the start, so it can be done within one harvest.
-    if (!state.guide.done && !state.guide.n.swap && !s.list.length) s.list.push({ ask: { blue_corn: 5, deer_mushroom: 3 }, get: { scrap_wire: 5, rust_plate: 5 } });
+    // The first order of a new player costs no more than one harvest.
+    if (!state.guide.done && !state.guide.n.swap && !s.list.length) s.list.push({ feed: 5, get: { scrap_wire: 5, rust_plate: 5 } });
     while (s.list.length < F.swap.base + (state.farmLv || 1)) s.list.push(newSwap(s.list));
   }
   function doSwap(i) {
     const o = state.swaps.list[i];
-    if (!o || o.done || !stockHas(o.ask)) return;
-    for (const [id, n] of Object.entries(o.ask)) state.vault[id] -= n;
+    const paid = o && !o.done && takePieces(spareFood(), o.feed);
+    if (!paid) return;
+    for (const [id, n] of Object.entries(paid)) state.vault[id] -= n;
     for (const [id, n] of Object.entries(o.get)) deliver(id, n);
     o.done = true; noteGuide('swap');
     toast(Object.entries(o.get).map(([id, n]) => itemIco(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、')) + ' · ' + _t('已入库'), true); cue('loot');
@@ -8317,7 +8328,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const BOT = '<i class="bot-ico" aria-hidden="true"></i>';
   let stockShown = '';
   function paintStock() {
-    const few = n => n > 9999 ? '9999+' : n, html = `${_t`养料 ${few(spareFood().reduce((n, [, c]) => n + c, 0))}`}<span>${itemIco(D.ITEMS.scrap_wire)}${few(state.vault.scrap_wire || 0)}</span>`;
+    const few = n => n > 9999 ? '9999+' : n, html = `${_t`养料 ${few(feedStock())}`}<span>${itemIco(D.ITEMS.scrap_wire)}${few(state.vault.scrap_wire || 0)}</span>`;
     if (html !== stockShown) $('farmStock').innerHTML = stockShown = html;
   }
 
@@ -8384,6 +8395,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     openPicker('m' + i, true);
   }
   // From an order straight to a free plot or machine that can make it. `need`: pieces still missing.
+  // Food that is feed as soon as it is harvested and can be planted right now.
+  const feedCrop = () => { const kept = menuFood(); return [F.free, ...GROW_IDS].find(id => D.ITEMS[id].tier <= 1 && D.ITEMS[id].cat !== 'season' && !D.growPlan(id).quick && !kept.has(id) && !growNeeds(id).block); };
   function startOrder(id, need) {
     const makes = D.makePlan(id) && !state.vault[id];      // the first sample comes from the workshop
     const free = (makes ? farmMakers() : farmPlots()).findIndex(p => !p.end && !p.auto);
@@ -8471,14 +8484,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             (left && D.growPlan(id) ? `<button class="pill-btn" id="order-${k}-${id}">${_t('去培育')}</button>` : '') + '</div>';
         }).join('')).join('') : '<p class="farm-found">' + _t('现在没有订单，厨房材料够用。') + '</p>');
     } else {
-      body = '<p>' + _t('用收成换不能培育的材料，不会过期。点食材去培育。') + '</p>' + (state.swaps?.list || []).map((x, i) => {
-        const side = (o, need) => Object.entries(o).map(([id, n]) => {
-          const grow = need && !x.done && D.growPlan(id), tag = grow ? 'button' : 'span';
-          return `<${tag} ${grow ? `id="ask-${i}-${id}"` : ''} class="${need && !x.done && (state.vault[id] || 0) < n ? 'short' : ''}">${itemIco(D.ITEMS[id])}<b>${D.ITEMS[id].name}</b><em>${need && !x.done ? (state.vault[id] || 0) + '/' + n : '×' + n}${
-            !need && !x.done && !state.discoveredItems.includes(id) ? NEW : ''}${grow ? ' ›' : ''}</em></${tag}>`;
-        }).join('');
-        return `<div class="farm-card ${x.done ? 'done' : ''}"><small>${_t('交出')}</small><div class="farm-parts swap-side">${side(x.ask, true)}</div><small>${_t('换到')}</small><div class="farm-parts swap-side">${side(x.get)}</div>` +
-          (x.done ? '<small class="swap-done">' + _t('已交换，明天补新单') + '</small>' : `<div class="swap-keys">${goKey('swap-' + i, _t('交换'), stockHas(x.ask))}${goKey('reroll-' + i, _t('换一张'), true, 'plain')}</div>`) + '</div>';
+      const have = feedStock(), crop = feedCrop();
+      body = '<p>' + _t('养料就是仓库里多余的 I、II 级食材，先用烂菜叶，菜单在用的不会动。订单不会过期。') + '</p>' + (state.swaps?.list || []).map((x, i) => {
+        const short = !x.done && have < x.feed, tag = short && crop ? 'button' : 'span';
+        const goods = Object.entries(x.get).map(([id, n]) => `<span>${itemIco(D.ITEMS[id])}<b>${D.ITEMS[id].name}</b><em>×${n}${!x.done && !state.discoveredItems.includes(id) ? NEW : ''}</em></span>`).join('');
+        return `<div class="farm-card ${x.done ? 'done' : ''}"><small>${_t('交出')}</small><div class="farm-parts swap-side swap-feed"><${tag} ${tag === 'button' ? `id="ask-${i}"` : ''} class="${short ? 'short' : ''}">${itemIco(D.ITEMS[F.scrap])}<b>${_t('养料')}</b><em>${x.done ? '×' + x.feed : have + '/' + x.feed}${tag === 'button' ? ' · ' + _t('去种') + ' ›' : ''}</em></${tag}></div><small>${_t('换到')}</small><div class="farm-parts swap-side">${goods}</div>` +
+          (x.done ? '<small class="swap-done">' + _t('已交换，明天补新单') + '</small>' : Object.keys(x.get).map(partNote).join('') + `<div class="swap-keys">${goKey('swap-' + i, _t('交换'), !short)}${goKey('reroll-' + i, _t('换一张'), true, 'plain')}</div>`) + '</div>';
       }).join('');
     }
     return farmHead(_t('订单需求')) + farmTabs(tabs, orderTab, 'orderTab-') + (orderTab === 'rest' && o ? farmTabs(ORDER_SORTS, orderSort, 'orderSort-', 'farm-sizes') : '') +
@@ -8554,7 +8565,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         for (const [t] of ORDER_SORTS) on('orderSort-' + t, () => { orderSort = t; drawFarm(); $('farmList').scrollTop = 0; });
       } else state.swaps.list.forEach((x, k) => {
         on('swap-' + k, () => doSwap(k)); on('reroll-' + k, () => changeSwap(k));
-        for (const [id, n] of Object.entries(x.ask)) on(`ask-${k}-${id}`, () => startOrder(id, n - (state.vault[id] || 0)));
+        on('ask-' + k, () => { const crop = feedCrop(); if (crop) startOrder(crop, x.feed - feedStock()); });
       });
       return;
     }
@@ -9492,7 +9503,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if ((freePlot && !growNeeds(id).block) || (freeMaker && D.makePlan(id) && !makeBlock(id))) add(`[id^="order-"][id$="-${id}"]`, '#orderTab-rest', '#farmOrders', FARM);
     }
     // Swapping is a choice, not a duty: one look at the orders puts their dot out for the day.
-    if (state.swaps?.seen !== swapDay()) (state.swaps?.list || []).forEach((o, i) => { if (!o.done && stockHas(o.ask)) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); });
+    if (state.swaps?.seen !== swapDay()) { const feed = feedStock(); (state.swaps?.list || []).forEach((o, i) => { if (!o.done && feed >= o.feed) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); }); }
     return out;
   }
   function paintDots() {

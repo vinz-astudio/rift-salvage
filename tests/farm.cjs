@@ -139,15 +139,14 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.farmOrder = null; g.rest(); assert(!get('farmActions').innerHTML.includes('orderSort-'), 'nothing to sort without an order');
 }
 
-// A food name on a swap order leads to a free plot with that food picked, enough batches for what is missing, and the reason when it cannot start.
+// Too little feed for a swap order: its key leads to a free plot with a crop that is feed once harvested. A food of the diner's list opens the same way, with enough batches and the reason when it cannot start.
 { const g = boot(), s = g.state, get = g.get; g.mode('farm'); s.farmLv = 2; s.dishes = []; s.discoveredItems = ['rotten_beef'];
   s.vault = { rotten_beef: 2, mutant_rat: 50 }; s.farm = [{ id: 'blue_corn', end: now + 1e6 }, { id: 'blue_corn', end: 0, auto: true }, { id: 'blue_corn', end: 0 }];
-  s.swaps.list = [{ ask: { rotten_beef: 26, monster_loin: 3 }, get: { scrap_wire: 5 } }, { ask: { rotten_beef: 1 }, get: { scrap_wire: 5 }, done: true }];
-  g.orders(); const html = get('farmActions').innerHTML; assert.match(html, /<button id="ask-0-rotten_beef"/); assert(!html.includes('ask-1-'), 'a finished order has no way to the plots');
-  get('ask-0-rotten_beef').onclick(); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'rotten_beef', times: 5 }, 'past the busy and the robot plot; 24 missing takes 5 batches of 12');
-  get('farmGo').onclick(); assert.equal(s.farm[2].id, 'rotten_beef'); assert(s.farm[2].end > now); assert.equal(s.vault.mutant_rat, 45);
-  g.orders(); get('ask-0-monster_loin').onclick(); assert.equal(g.sheet().at, 'orders', 'no free plot: the orders stay open'); assert.match(get('toast').textContent, /没有空地/);
-  s.farm[2] = { id: 'blue_corn', end: 0 }; get('ask-0-monster_loin').onclick(); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'monster_loin', times: 1 });
+  s.swaps.list = [{ feed: 100, get: { scrap_wire: 5 } }, { feed: 200, get: { scrap_wire: 5 }, done: true }, { feed: 52, get: { scrap_wire: 5 } }];
+  g.orders(); const html = get('farmActions').innerHTML; assert.match(html, /<button id="ask-0"/); assert(!/id="ask-[12]"/.test(html), 'only where feed is short'); assert.match(html, /52\/100/); assert.match(html, /id="swap-0"[^>]*disabled/); assert(!/id="swap-2"[^>]*disabled/.test(html));
+  get('ask-0').onclick(); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'blue_corn', times: 5 }, 'past the busy and the robot plot; 48 missing takes 5 batches of 12');
+  s.farm[2] = { id: 'blue_corn', end: now + 1e6 }; g.orders(); get('ask-0').onclick(); assert.equal(g.sheet().at, 'orders', 'no free plot: the orders stay open'); assert.match(get('toast').textContent, /没有空地/);
+  s.farm[2] = { id: 'blue_corn', end: 0 }; g.open('monster_loin', 3); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'monster_loin', times: 1 });
   assert.match(get('farmActions').innerHTML, /id="farmGo" disabled>缺种源/); get('farmGo').onclick(); assert.equal(s.farm[2].end, 0, 'nothing starts without a starter');
   s.farmLv = 4; s.vault = {}; g.open('pure_wagyu', 1); assert.match(get('toast').textContent, /加工坊/); s.farmHalls = 1; g.open('pure_wagyu', 1); assert.equal(g.sheet().at, 'm0', 'no sample yet: to the workshop');
   s.vault = { pure_wagyu: 1 }; g.open('pure_wagyu', 2); assert.equal(g.sheet().at, 2); assert.match(get('farmActions').innerHTML, /disabled>养料不够/);
@@ -178,23 +177,28 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   assert(rotten_beef < 2 * full && Math.abs(rotten_beef - 2 * blue_corn) <= 2, 'cut by the same share');
 }
 
-// Swap orders: grown food for what cannot be grown. They stay until done, and can be changed.
-{ const g = boot(), s = g.state; g.mode('farm'); const list = () => s.swaps.list;
+// Swap orders: feed for what cannot be grown. They stay until done, and can be changed.
+{ const g = boot(), s = g.state; g.mode('farm'); const list = () => s.swaps.list, ids = o => Object.keys(o.get);
   assert.equal(list().length, F.swap.base + 1);
-  for (let i = 0; i < 300; i++) { s.farmLv = 1 + i % 5; g.reroll(0); const o = list()[0]; assert(Object.keys(o.ask).every(id => D.growPlan(id)) && Object.keys(o.get).every(id => REST.includes(id)), JSON.stringify(o)); assert(Object.values(o.ask).every(n => n >= 1 && n <= 14 * D.YIELD[s.farmLv - 1])); }
-  // A fair price at every level, vessels too: about F.swap.ask times what comes back, whatever is known already.
-  const worth = o => Object.entries(o).reduce((n, [id, q]) => n + D.getItemBasePrice(id) * q, 0), rate = o => worth(o.ask) / worth(o.get);
-  for (const known of [[], ALL]) { s.discoveredItems = [...known]; for (let i = 0; i < 5000; i++) { s.farmLv = 1 + i % 5; g.reroll(0); const o = J(list()[0]), r = rate(o); assert(Object.keys(o.ask).length === 2 && r > F.swap.ask * .84 && r < F.swap.ask * 1.17, r.toFixed(2) + JSON.stringify(o)); } }
-  // An order of an older version is made cheaper on loading, never dearer; fair and finished ones stay.
-  { const old = { ask: { rotten_beef: 120, monster_loin: 30 }, get: { j_silver_bowl: 1 } }, ok = J(list()[0]), all = { swaps: { day: 5, seen: 7, list: [old, ok, { ...old, done: true }] } }, save = { ...J(s), ...J(all) }; g.normalize(save);
-    const [a, b, d] = J(save.swaps.list); assert(rate(a) <= F.swap.ask * 1.17 && Object.entries(a.ask).every(([id, n]) => n >= 1 && n < old.ask[id]), JSON.stringify(a)); assert.deepEqual(a.get, old.get); assert.deepEqual(b, ok); assert.deepEqual(d.ask, old.ask); assert.equal(save.swaps.seen, 7); const once = J(save.swaps); g.normalize(save); assert.deepEqual(J(save.swaps), once); }
-  // The same while a real save is read, when the constants of the factory do not exist yet.
-  { const text = fs.readFileSync('tests/saves/v13.100-swaps.json', 'utf8'), old = JSON.parse(text), read = boot(text).state; assert.equal(read.farmLv, 5, 'the save is read'); assert.equal(read.swaps.list.length, old.swaps.list.length); assert(old.swaps.list.some(o => !o.done && rate(o) > 2.5));
-    read.swaps.list.forEach((o, i) => { assert.deepEqual(J(o.get), old.swaps.list[i].get); if (!o.done) assert(rate(o) <= F.swap.ask * 1.17 && rate(o) > 1, JSON.stringify(o)); }); }
+  // The price in feed is F.swap.ask times what comes back at every level, vessels too, whatever is known already.
+  const worth = o => ids(o).reduce((n, id) => n + D.getItemBasePrice(id) * o.get[id], 0), rate = o => o.feed * D.getItemBasePrice(F.scrap) / worth(o), day = {};
+  for (const known of [[], ALL]) { s.discoveredItems = [...known]; for (let i = 0; i < 5000; i++) { s.farmLv = 1 + i % 5; g.reroll(0); const o = J(list()[0]); assert(ids(o).length === 2 && ids(o).every(id => REST.includes(id)), JSON.stringify(o)); assert(Math.abs(rate(o) - F.swap.ask) < .08, rate(o).toFixed(2) + JSON.stringify(o)); (day[s.farmLv] ??= []).push(o.feed); } }
+  // A day's board uses up a good part of what a kitchen of that time leaves behind (tests/ledger.cjs: 77 leaves an hour with 3 tables, 684 with 18), and never more.
+  const board = lv => day[lv].reduce((a, b) => a + b, 0) / day[lv].length * (F.swap.base + lv); console.log('feed for a day of swap orders, Lv.1 to 5:', [1, 2, 3, 4, 5].map(lv => Math.round(board(lv))).join(' '));
+  assert(board(1) < 77 * 5 && board(5) > 1000 && board(5) < 684 * 5);
+  // The goods are worth having: with everything seen, every order brings something the player still lacks for a step, while there is one.
+  s.discoveredItems = [...ALL]; s.farmLv = 3; s.vault = {}; for (const id of REST) s.vault[id] = 9999; const lack = Object.keys(F.levels[3].cost).filter(id => it(id).tier <= 3); for (const id of lack) s.vault[id] = 0;
+  for (let i = 0; i < 300; i++) { g.reroll(0); assert(ids(list()[0]).some(id => lack.includes(id)), JSON.stringify(list()[0])); }
+  g.orders(); assert.match(g.get('farmActions').innerHTML, /升级工厂 0\/\d/, 'an order says what its goods are for');
+  // Orders of older versions asked for certain foods: they are dropped while the save is read, and the board is full again on the first visit.
+  { const text = fs.readFileSync('tests/saves/v13.100-swaps.json', 'utf8'), h = boot(text), read = h.state; assert.equal(read.farmLv, 5, 'the save is read'); assert.deepEqual(J([read.swaps.list, read.swaps.day]), [[], 0]); h.mode('farm'); assert.equal(read.swaps.list.length, F.swap.base + 5); assert(read.swaps.list.every(o => o.feed > 0 && !o.done));
+    const save = J(read); h.normalize(save); assert.deepEqual(J(save.swaps), { seen: 0, ...J(read.swaps) }, 'orders in feed stay as they are'); }
   // A look at the orders is noted for the day, a look at the diner's own list is not.
   s.swaps.seen = 0; g.rest(); assert.equal(s.swaps.seen, 0); g.orders(); assert.equal(s.swaps.seen, s.swaps.day); g.mode('rest'); g.mode('farm');
   s.discoveredItems = []; s.farmLv = 1; g.reroll(0); const [first, second] = J(list()); s.vault = {}; g.swap(0); assert(!list()[0].done, 'nothing for nothing');
-  s.vault = { ...first.ask }; g.swap(0); assert(list()[0].done && has(s, first.get)); assert(Object.keys(first.ask).every(id => !s.vault[id])); const got = J(s.vault); g.swap(0); assert.deepEqual(J(s.vault), got, 'once only');
+  // Leaves go first, then other spare grey and cyan food. Food of the menu, seasonings and better food are never taken.
+  s.dishes = [{ id: 1, name: 'x', materials: { rotten_beef: 1 }, steps: 1, methods: ['flame'], reqLevel: 1 }]; s.menu = { 1: { active: true, price: 9 } }; s.vault = { rotten_beef: 999, monster_loin: 999, [F.scrap]: first.feed - 1 }; g.swap(0); assert(!list()[0].done, 'one short');
+  s.vault.mutant_rat = 5; g.swap(0); assert(list()[0].done && has(s, first.get)); assert.deepEqual([s.vault[F.scrap], s.vault.mutant_rat, s.vault.rotten_beef, s.vault.monster_loin], [0, 4, 999, 999]); const got = J(s.vault); g.swap(0); assert.deepEqual(J(s.vault), got, 'once only');
   now += 864e5 * 3; g.swapDay(); assert.equal(list().length, F.swap.base + 1); assert.deepEqual(J(list()[0]), second, 'open orders never expire'); assert(list().every(o => !o.done));
 }
 
@@ -306,7 +310,7 @@ function farmOnly(hours, limit = 150, gold = 3000) {
       ALL.forEach(id => { if (s.discoveredItems.includes(id)) seen[(D.growPlan(id) ? 't' : 'swap') + it(id).tier] ??= day + 1; }); seen['lv' + s.farmLv] ??= day + 1; seen['hall' + s.farmHalls] ??= day + 1;
       seen.food ??= FOOD.every(id => s.discoveredItems.includes(id)) ? day + 1 : undefined;
       if (ALL.every(id => s.discoveredItems.includes(id))) return { days: day + 1, seen };
-      const asks = () => s.swaps.list.filter(o => !o.done && useful(o)).flatMap(o => Object.keys(o.ask).filter(id => stock(id) < o.ask[id]));
+      const asks = () => s.swaps.list.some(o => !o.done && useful(o)) ? [F.free] : [];      // corn is feed
       for (let n = 0; n < 40; n++) {
         const slot = s.farm.findIndex(p => !p.end), plot = slot >= 0 ? slot : s.farm.length < 6 && (s.vault.scrap_wire || 0) >= s.farm.length - 1 ? s.farm.length : -1, maker = s.makers.findIndex(p => !p.end);
         const goals = n % 2 ? [...left(FOOD).sort((a, b) => it(b).tier - it(a).tier), ...asks()] : [...asks(), ...left(FOOD).sort((a, b) => it(b).tier - it(a).tier)];

@@ -67,7 +67,7 @@
       if ((freePlot && !growNeeds(id).block) || (freeMaker && D.makePlan(id) && !makeBlock(id))) add(`[id^="order-"][id$="-${id}"]`, '#orderTab-rest', '#farmOrders', FARM);
     }
     // Swapping is a choice, not a duty: one look at the orders puts their dot out for the day.
-    if (state.swaps?.seen !== swapDay()) (state.swaps?.list || []).forEach((o, i) => { if (!o.done && stockHas(o.ask)) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); });
+    if (state.swaps?.seen !== swapDay()) { const feed = feedStock(); (state.swaps?.list || []).forEach((o, i) => { if (!o.done && feed >= o.feed) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); }); }
     return out;
   }
   function paintDots() {
