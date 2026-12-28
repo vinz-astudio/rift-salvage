@@ -2496,9 +2496,9 @@ button.rank{cursor:pointer}
 /* Weekly event (events.js) */
 .veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){transition:opacity .12s}
 .veiled :is(#capArcEdge,#capArc,#capArcCandy,#capCore){opacity:0}
-.event-card{--ring:#e08a35;--sun:#ffe29a;position:relative;isolation:isolate;flex:none;display:grid;gap:8px;margin-top:46px;padding:12px 12px 0;border:3px solid #c58bff;border-radius:18px;background:radial-gradient(circle at 80% 42%,var(--sun) 0 62px,var(--ring) 63px 104px,transparent 105px),linear-gradient(115deg,#2c1552,#6a2bb0);color:#fff;text-align:left}
+.event-card{--ring:#e08a35;--sun:#ffe29a;position:relative;isolation:isolate;flex:none;display:grid;gap:8px;margin-top:38px;padding:12px 12px 0;border:3px solid #c58bff;border-radius:18px;background:radial-gradient(circle at 80% 42%,var(--sun) 0 62px,var(--ring) 63px 104px,transparent 105px),linear-gradient(115deg,#2c1552,#6a2bb0);color:#fff;text-align:left}
 .event-art{position:absolute;z-index:-1;inset:-48px 0 0;overflow:hidden;border-radius:0 0 15px 15px;line-height:0}   /* open above the card, closed at its other edges */
-.event-art .game-sprite{--icon:min(66 * var(--vw),165px * var(--big));position:absolute;right:calc(var(--cx) - var(--icon) / 2);top:calc(45px - var(--up) - .03 * var(--icon));width:var(--icon);height:var(--icon)}
+.event-art .game-sprite{--icon:inherit;position:absolute;right:calc(var(--cx) - var(--icon) / 2);top:calc(45px - var(--up) - .03 * var(--icon));width:var(--icon);height:var(--icon)}
 .event-art .advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
 html[lang="en"] .event-name b{font-size:min(28px,calc(7 * var(--vw)))}
 .event-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#f3e2ff}
@@ -3231,17 +3231,21 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
    weekly event card moves up and grows, and the boss deck below gets the room. */
 .adv-view:has(> #missions:not([hidden])) > .scene-head { position:absolute; top:0; left:0; right:0; }
 .adv-view > #missions { padding-top:6px; }
-#missions #raidEvent { height:170px; margin-top:62px; }   /* clear of the round keys in the corners */
+#missions #raidEvent { height:170px; margin-top:58px; }   /* clear of the round keys in the corners */
 /* Boss posters: the cards of the deck, the event card (outside) and the event window (inside). A boss is big: its legs go below the edge of the card.
    --cy: its visual middle (face and chest, not the mass of the whole body), as a part of the picture, stands on the middle of the card.
    --big: how large the picture is for a card of 1. --cx: how far its middle is from the right edge; the left half always shows. */
 [data-boss=boss] { --cy:.48; --big:1.16; } [data-boss=boss2] { --cy:.44; --big:1.08; } [data-boss=boss3] { --cy:.42; --big:1.03; } [data-boss=boss4] { --cy:.48; --big:1.16; } [data-boss=boss5] { --cy:.5; --big:1.18; }
-/* The weekly event: the boss breaks out of its card. Its highest point stands --up above the upper edge, in front of the frame; the feet end at the lower rim.
-   --big: size of the picture for a card of 1. --cx: its middle from the right edge, so nothing that stands above the frame is cut at the side. */
-:is(#raidEvent,.event-card) { --up:36px; --cx:80px; } :is(#raidEvent,.event-card)[data-boss=boss] { --big:1.38; --up:42px; } :is(#raidEvent,.event-card)[data-boss=boss2] { --big:1.24; --cx:92px; } :is(#raidEvent,.event-card)[data-boss=boss3] { --big:1.3; } :is(#raidEvent,.event-card)[data-boss=boss4] { --big:1.32; --up:40px; } :is(#raidEvent,.event-card)[data-boss=boss5] { --big:1.36; }
+/* The weekly event, on the page and in the window: the top of the boss stands --up above the frame, face and chest are near the middle of the card, the legs go below its edge,
+   the right side is cut a little and the left side ends where the words do. --big: size of the picture for a card of 1. --cx: its middle from the right edge.
+   --over: what lies further right in the picture stays behind the frame at the top, so nothing is cut off in the air; --round: there it follows the round corner of the card. */
+:is(#raidEvent,.event-card) { --up:32px; --cx:76px; --over:1; --round:0px; --icon:min(170px * var(--big),43.6 * var(--vw) * var(--big)); }
+:is(#raidEvent,.event-card)[data-boss=boss] { --big:1.45; } :is(#raidEvent,.event-card)[data-boss=boss2] { --big:1.47; --over:.695; --round:18px; } :is(#raidEvent,.event-card)[data-boss=boss3] { --big:1.55; --cx:67px; } :is(#raidEvent,.event-card)[data-boss=boss4] { --big:1.43; } :is(#raidEvent,.event-card)[data-boss=boss5] { --big:1.36; --cx:80px; --over:.755; --round:18px; }
+#raidEvent .game-sprite,.event-art .game-sprite { --rim:calc(var(--up) + .03 * var(--icon) + 4px); --edge:calc(var(--icon) / 2 + var(--cx)); --o:min(var(--over) * var(--icon),var(--edge));
+  clip-path:polygon(0 0,var(--o) 0,var(--o) var(--rim),calc(var(--edge) - var(--round)) var(--rim),calc(var(--edge) - .5 * var(--round)) calc(var(--rim) + .134 * var(--round)),calc(var(--edge) - .134 * var(--round)) calc(var(--rim) + .5 * var(--round)),var(--edge) calc(var(--rim) + var(--round)),var(--edge) 100%,0 100%); }
 .route-card.raid .game-sprite { --icon:min(86 * var(--vw),276px * var(--big)); --cx:19%; right:calc(var(--cx) - var(--icon) / 2); bottom:auto; top:calc(50% - var(--cy) * var(--icon)); }
-.route-card#raidEvent .game-sprite { --icon:min(60 * var(--vw),170px * var(--big)); top:calc(-4px - var(--up) - .03 * var(--icon)); width:calc(var(--icon) / 2 + var(--cx)); height:auto; }   /* 4px: the frame; .03: the empty rim of the picture */
-@media (max-width:359px) { #missions #raidEvent { height:152px; } #raidEvent[data-boss] { --up:34px; } }   /* small phones: a lower card, so the smaller boss still reaches its foot */
+.route-card#raidEvent .game-sprite { --icon:inherit; top:calc(-4px - var(--up) - .03 * var(--icon)); width:calc(var(--icon) / 2 + var(--cx)); height:auto; }   /* 4px: the frame; .03: the empty rim of the picture */
+@media (max-width:359px) { #missions #raidEvent { height:152px; } #raidEvent[data-boss] { --up:28px; } }   /* small phones: a lower card, so the smaller boss still reaches its foot */
 .route-card.raid span.slide-loot { max-width:none; width:max-content; }   /* the tiers stay inside their box */
 @media (max-width:350px) { .route-card.raid .slide-loot { gap:5px 6px; padding:6px 7px; } .route-card.raid .slide-stats { gap:6px; font-size:12.5px; } }   /* small phones: the words keep clear of the boss */
 #missions #raidEvent .raid-medals { gap:0; padding-inline:5px; } #missions #raidEvent .raid-medals i { width:21px; } #missions #raidEvent .event-foot { gap:7px; }

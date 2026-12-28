@@ -74,10 +74,10 @@ await game('new player', async (p, press) => {
   for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
   await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');
   await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store', 'make']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');
-  // Explore page: event, cruise, bosses; every event boss stands at least 30 px out of its card; and every boss is big enough for its feet (97% down the picture) to go below its card.
+  // Explore page: event, cruise, bosses; every event boss stands at least 26 px out of its card; and every boss is big enough for its feet (97% down the picture) to go below its card.
   const odd = await p.js(`(async () => { const top = id => document.getElementById(id).getBoundingClientRect().top, bad = top('raidEvent') < top('expedition') && top('expedition') < top('raid') ? [] : ['order of the cards'];
     for (let i = 0; i < 5; i++) { document.querySelector('[data-raid="' + i + '"]').click(); await new Promise(r => setTimeout(r, 300)); const c = document.querySelector('.route-card.raid').getBoundingClientRect(), s = document.querySelector('.route-card.raid .game-sprite').getBoundingClientRect(); if (s.top + s.height * .97 < c.bottom) bad.push('boss ' + i + ' shows its feet'); } const ev = document.getElementById('raidEvent'), pic = ev.querySelector('.game-sprite'), was = ev.dataset.boss, high = () => ev.getBoundingClientRect().top - pic.getBoundingClientRect().top - .03 * parseFloat(getComputedStyle(pic, '::before').height);
-    for (const b of ['boss', 'boss2', 'boss3', 'boss4', 'boss5']) { ev.dataset.boss = b; if (high() < 30) bad.push('event ' + b + ' stands only ' + Math.round(high()) + ' px out of its card'); } ev.dataset.boss = was; return bad.join(', '); })()`);
+    for (const b of ['boss', 'boss2', 'boss3', 'boss4', 'boss5']) { ev.dataset.boss = b; if (high() < 26) bad.push('event ' + b + ' stands only ' + Math.round(high()) + ' px out of its card'); } ev.dataset.boss = was; return bad.join(', '); })()`);
   if (odd !== '') faults.push('explore page: ' + odd);
   await press('[data-raid="0"]'); await press('raidGo', 1500);
   if (!await p.js(`!!document.getElementById('rightPad') && !!__RIFT_TEST__.fight()`)) faults.push('new player: the fight did not open'); await sleep(3000);
