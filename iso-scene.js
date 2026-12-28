@@ -203,6 +203,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
 
     // Camera: zoom in on a small diner, and let the player drag one that is larger than the view.
+    // While building, two fingers (or the mouse wheel) change the zoom between `least` and MOST. `fit` is the zoom of the diner at work.
+    const MOST = 2.6;
+    let fit = 1, least = 1, pinch = null, held = null, told = false;
+    const touches = new Map();                           // the fingers on the picture while building
     let zoom = 1, drag = null, layer = null, glows = [], sizeKey = '', wallKey = '';
     const pan = { x: 0, y: 0 }, limit = { x0: 0, x1: 0, y0: 0, y1: 0 }, edge = { left: 0, right: 0 };
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -217,7 +221,83 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       return tileAt(x, y) || outdoorTileAt(x, y, st.front) || wallAt(x, y) || (st.editMode ? doorHitAt(x, y, st.front) : null);
     }
-    const pointer = e => { const r = canvas.getBoundingClientRect(); return toWorld((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height); };
+    const onView = (x, y) => { const r = canvas.getBoundingClientRect(); return [(x - r.left) * W / r.width, (y - r.top) * H / r.height]; };
+    const pointer = e => toWorld(...onView(e.clientX, e.clientY));
+    // How far the picture may be dragged at a zoom, so that the whole diner can be reached and nothing beyond it.
+    function reach(z) {
+      const left = (TX - ROWS * A - 60 - CX) * z + CX, right = (TX + COLS * A + 60 - CX) * z + CX;
+      const top = (TY - 230 - CY) * z + CY, bottom = (TY + (COLS + ROWS + 10.2) * B - CY) * z + CY;
+      return { x0: Math.min(0, W - right), x1: Math.max(0, -left), y0: Math.min(0, H - bottom), y1: Math.max(0, -top) };
+    }
+    // The part of the world that can come into view at a zoom.
+    function sight(z) {
+      const q = reach(z);
+      return { x0: (-CX - q.x1) / z + CX, x1: (W - CX - q.x0) / z + CX, y0: (-CY - q.y1) / z + CY, y1: (H - CY - q.y0) / z + CY };
+    }
+    function panTo(x, y) { pan.x = clamp(x, limit.x0, limit.x1); pan.y = clamp(y, limit.y0, limit.y1); }
+    // Zoom with one point of the world kept under one point of the view.
+    function zoomTo(z, [vx, vy], [wx, wy]) {
+      zoom = clamp(z, least, MOST);
+      Object.assign(limit, reach(zoom));
+      panTo(vx - CX - (wx - CX) * zoom, vy - CY - (wy - CY) * zoom);
+    }
+    function spread() {
+      const [a, b] = [...touches.values()], at = onView((a.x + b.x) / 2, (a.y + b.y) / 2);
+      return { apart: Math.max(40, Math.hypot(a.x - b.x, a.y - b.y)), at };
+    }
+    // Once each time the player builds: the picture was clearly made larger or smaller.
+    function tellZoom() { if (!told && Math.abs(zoom / fit - 1) > .15) { told = true; on.zoomed?.(); } }
+    // The second finger is down: whatever the first one was about to do is off.
+    function startPinch() {
+      clearTimeout(drag?.timer);
+      if (drag?.hold) { air = held = null; on.putBack?.(drag.start); }
+      pressed = drag = null;
+      const { apart, at } = spread();
+      pinch = { apart, zoom, point: toWorld(...at) };
+    }
+    // One finger of the two is gone: the other one goes on dragging the picture.
+    function endPinch() {
+      pinch = null; tellZoom();
+      for (const [id, p] of touches) drag = { id, x: p.x, y: p.y, px: pan.x, py: pan.y, moved: true, hold: null, at: pointer({ clientX: p.x, clientY: p.y }), own: false };
+    }
+    function wheel(e) {
+      if (!getState().editMode) return;
+      e.preventDefault?.();
+      if (drag || pinch || air) return;
+      const at = onView(e.clientX, e.clientY), step = e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? .01 : .0016);
+      zoomTo(zoom * Math.exp(-clamp(step, -.4, .4)), at, toWorld(...at)); tellZoom();
+    }
+    // The diner at work has one zoom only.
+    function backToFit() {
+      pinch = null; touches.clear();
+      const k = fit / zoom;
+      zoom = fit; Object.assign(limit, reach(zoom)); panTo(pan.x * k, pan.y * k);
+    }
+    // Zoomed in, a piece in the air that is held near an edge moves the picture on, so any place can be reached in one go.
+    // An edge counts once the finger has been away from it, or has moved towards it: lifting a piece there moves nothing.
+    const EDGE = 44;
+    function slideAlong(dt) {
+      if (!held || zoom <= fit * 1.02) return;
+      const r = canvas.getBoundingClientRect(), push = (v, from, lo, hi, axis) => {
+        const near = v < lo + EDGE ? -1 : v > hi - EDGE ? 1 : 0;
+        if (!near) held.free[axis] = true;
+        if (!near || !(held.free[axis] || (v - from) * near > 12)) return 0;
+        return near * Math.min(1, (near < 0 ? lo + EDGE - v : v - hi + EDGE) / EDGE);
+      };
+      const x = push(held.x, held.x0, r.left, r.right, 'x'), y = push(held.y, held.y0, r.top, r.bottom, 'y');
+      if (!x && !y) return;
+      panTo(pan.x - x * 620 * dt, pan.y - y * 620 * dt);
+      carryHeld();
+    }
+    function hold(x, y, dx, dy) {
+      if (held) Object.assign(held, { x, y }); else held = { x, y, x0: x, y0: y, dx, dy, free: {} };
+      carryHeld();
+    }
+    function carryHeld() {
+      const [x, y] = pointer({ clientX: held.x, clientY: held.y });
+      carryTo(x + held.dx, y + held.dy);
+    }
+    const lift = () => LIFT * fit / zoom;                // the same distance above the finger at every zoom
     // Middle of the piece in hand: on its tile, or on its wall section.
     const isFloorDraft = d => d && (d.kind === 'floor' || d.kind === 'post' || d.kind === 'outdoor');
     function draftPoint(d) {
@@ -257,9 +337,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     }
     function grab() {
-      const p = draftPoint(getState().draft);
-      drag.hold = { dx: p.x - drag.from[0], dy: p.y - drag.from[1] - LIFT }; drag.moved = true; pressed = null;
-      carryTo(drag.at[0] + drag.hold.dx, drag.at[1] + drag.hold.dy);
+      const d = getState().draft, p = draftPoint(d);
+      const { front } = getState(); drag.start = d.kind === 'door' ? { side: front.doorSide, door: front.door } : null; drag.hold = true; drag.moved = true; pressed = null; held = null;
+      hold(drag.cx, drag.cy, p.x - drag.from[0], p.y - drag.from[1] - lift());
     }
     function onPiece(d, [x, y]) {
       if (!d) return false;
@@ -267,10 +347,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const p = draftPoint(d), floor = isFloorDraft(d);
       return Math.abs(x - p.x) < 52 && y > p.y - (floor ? 105 : 80) && y < p.y + (floor ? 28 : 80);
     }
-    function down(e) {
-      if (e.isPrimary === false) return;
+    function down(e, beside) {
       const st = getState();
-      drag = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false, hold: null, from: pointer(e), at: pointer(e), own: false };
+      if (e.isPrimary !== false) { touches.clear(); pinch = null; }
+      // A second finger zooms, but not once a piece is well in the air.
+      else if (!st.editMode || touches.size !== 1 || (drag?.hold && Date.now() - drag.since > 260)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.isPrimary === false) { startPinch(); if (e.target === canvas) canvas.setPointerCapture?.(e.pointerId); return; }
+      if (beside) return;
+      drag = { id: e.pointerId, since: Date.now(), cx: e.clientX, cy: e.clientY, x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false, hold: null, from: pointer(e), at: pointer(e), own: false };
       pressed = st.editMode ? locate(e) : null;
       if (st.editMode) {
         drag.own = onPiece(st.draft, drag.at);            // the selected piece can also be dragged right away, by its whole body
@@ -279,22 +364,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       canvas.setPointerCapture?.(e.pointerId);
     }
     function move(e) {
-      if (!drag || e.isPrimary === false) return;
+      const finger = touches.get(e.pointerId);
+      if (finger) { finger.x = e.clientX; finger.y = e.clientY; }
+      if (pinch) {
+        if (finger) { const { apart, at } = spread(); zoomTo(pinch.zoom * apart / pinch.apart, at, pinch.point); }
+        return;
+      }
+      if (!drag || e.pointerId !== drag.id) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y, r = canvas.getBoundingClientRect();
-      drag.at = pointer(e);
-      if (drag.hold) { carryTo(drag.at[0] + drag.hold.dx, drag.at[1] + drag.hold.dy); return; }
+      drag.at = pointer(e); drag.cx = e.clientX; drag.cy = e.clientY;
+      if (drag.hold) { hold(e.clientX, e.clientY); return; }
       if (!drag.moved && Math.hypot(dx, dy) < 8) return;
       clearTimeout(drag.timer);
       if (!drag.moved && drag.own) { grab(); return; }
       drag.moved = true; pressed = null;
-      pan.x = clamp(drag.px + dx * W / r.width, limit.x0, limit.x1);
-      pan.y = clamp(drag.py + dy * H / r.height, limit.y0, limit.y1);
+      panTo(drag.px + dx * W / r.width, drag.py + dy * H / r.height);
     }
     function up(e) {
+      const known = touches.delete(e.pointerId);
+      if (pinch) { if (known) endPinch(); return; }
+      if (drag && e.pointerId !== drag.id) return;
       clearTimeout(drag?.timer);
-      if (drag?.hold) { air = null; drag = null; on.drop(); return; }
+      if (drag?.hold) { air = held = null; drag = null; on.drop(); return; }
       const st = getState();
-      if (st.editMode && st.draft?.kind === 'door' && !drag?.moved && !doorHitAt(drag.at[0], drag.at[1], st.front)) {
+      if (st.editMode && st.draft?.kind === 'door' && drag && !drag.moved && !doorHitAt(drag.at[0], drag.at[1], st.front)) {
         const u = (drag.at[0] - TX) / A, v = (drag.at[1] - TY) / B;
         const gx = (v + u) / 2, gy = (v - u) / 2;
         const nearR = Math.abs(gx - COLS) < 1.35 && gy >= -0.3 && gy <= ROWS + 0.3;
@@ -314,8 +407,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       pressed = drag = null;
     }
-    const cancel = () => { clearTimeout(drag?.timer); if (drag?.hold) { air = null; on.drag(null); on.drop(); } pressed = drag = null; };
-    const listeners = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel };
+    const cancel = e => { const known = touches.delete(e.pointerId); if (pinch) { if (known) endPinch(); return; } if (drag && e.pointerId !== drag.id) return; clearTimeout(drag?.timer); if (drag?.hold) { air = held = null; on.drag(null); on.drop(); } pressed = drag = null; };
+    const listeners = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel, wheel };
     for (const [name, fn] of Object.entries(listeners)) canvas.addEventListener(name, fn);
 
     // ---- Talking (talk.js) ----
@@ -415,17 +508,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     // Road, walls and floor are painted once per floor size, on an exact tile grid.
-    function resize(cols, rows, walls, front, floorStyle) {
+    function resize(cols, rows, walls, front, floorStyle, building) {
       setSize(cols, rows, front);
-      zoom = Math.min(clamp(W / ((cols + rows) * A + 110), 1, 1.3), Math.max(.6, H / (230 + (cols + rows + 6) * B)));
-      const left = (TX - rows * A - 60 - CX) * zoom + CX, right = (TX + cols * A + 60 - CX) * zoom + CX;
-      const top = (TY - 230 - CY) * zoom + CY, bottom = (TY + (cols + rows + 10.2) * B - CY) * zoom + CY;
-      Object.assign(limit, { x0: Math.min(0, W - right), x1: Math.max(0, -left), y0: Math.min(0, H - bottom), y1: Math.max(0, -top) });
-      pan.x = clamp(pan.x, limit.x0, limit.x1); pan.y = clamp(pan.y, limit.y0, limit.y1);
-      const x0 = (-CX - limit.x1) / zoom + CX, x1 = (W - CX - limit.x0) / zoom + CX;
-      const y0 = (-CY - limit.y1) / zoom + CY, y1 = (H - CY - limit.y0) / zoom + CY;
-      edge.left = x0 - 60; edge.right = x1 + 60;
-      const el = document.createElement('canvas'), k = SCALE * zoom;
+      const was = zoom / fit;
+      fit = Math.min(clamp(W / ((cols + rows) * A + 110), 1, 1.3), Math.max(.6, H / (230 + (cols + rows + 6) * B)));
+      least = Math.min(fit, W / ((cols + rows) * A + 120));          // a wide diner can be seen from wall to wall
+      zoom = clamp(fit * was, least, MOST);
+      Object.assign(limit, reach(zoom)); panTo(pan.x, pan.y);
+      const near = sight(fit), far = building ? sight(least) : near;
+      edge.left = near.x0 - 60; edge.right = near.x1 + 60;
+      const x0 = Math.min(near.x0, far.x0), x1 = Math.max(near.x1, far.x1), y0 = Math.min(near.y0, far.y0), y1 = Math.max(near.y1, far.y1);
+      const el = document.createElement('canvas'), k = SCALE * fit;
       el.width = Math.ceil((x1 - x0) * k); el.height = Math.ceil((y1 - y0) * k);
       const g = el.getContext('2d');
       g.imageSmoothingQuality = 'high'; g.lineJoin = 'round';
@@ -1255,7 +1348,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (previous >= 0 && time - previous < 30) return;
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
       previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0;
+      slideAlong(dt);
       const st = getState(), objects = [], labels = [], orders = [];
+      if (!st.editMode) { told = false; if (zoom !== fit) backToFit(); }
       let loud = null, mySign = null;
       const plateOf = x => { const dish = x && st.dishOf?.(x); return dish ? { dish, methods: x.methods } : null; };
       // The picture takes the shape of the space it gets, so nothing is stretched or cut.
@@ -1268,12 +1363,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const front = st.front || null;
       const floorStyle = st.floorStyle || 'checker';
       chef.id = st.bossSprite != null ? st.bossSprite : 8;
-      const flying = air && st.draft, look = flying && st.draft.kind === 'wall' ? { ...st.walls, items: st.walls.items.slice(0, -1) } : st.walls, key = size.cols + 'x' + size.rows, lookKey = [look.base, look.paper, look.color, floorStyle, JSON.stringify(look.items), JSON.stringify(front)].join();
-      if (sizeKey === key && wallKey !== lookKey) resize(size.cols, size.rows, look, front, floorStyle);
+      const flying = air && st.draft, look = flying && st.draft.kind === 'wall' ? { ...st.walls, items: st.walls.items.slice(0, -1) } : st.walls, key = size.cols + 'x' + size.rows, lookKey = [!!st.editMode, look.base, look.paper, look.color, floorStyle, JSON.stringify(look.items), JSON.stringify(front)].join();
+      if (sizeKey === key && wallKey !== lookKey) resize(size.cols, size.rows, look, front, floorStyle, st.editMode);
       wallKey = lookKey;
       if (sizeKey !== key) {
         sizeKey = key;
-        resize(size.cols, size.rows, look, front, floorStyle);
+        resize(size.cols, size.rows, look, front, floorStyle, st.editMode);
         // Tiles keep their place. Only people on the moved street start over.
         for (const [i, a] of actors) if (outside(a)) actors.delete(i);
         for (const [uid, a] of floorActors) if (outside(a)) floorActors.delete(uid);
@@ -2074,14 +2169,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
     }
     ready.then(() => { if (!stopped && !paused && !raf) raf = requestAnimationFrame(frame); });
-    return { active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
+    return { get closeUp() { return zoom > fit * 1.15; }, active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
       if (paused === !on) return;
       paused = !on;
       if (paused) { hush(); cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }
     }, carry(x, y) {              // a piece pulled in from the catalogue
-      if (x === null) { air = null; return; }
-      const [wx, wy] = pointer({ clientX: x, clientY: y });
-      carryTo(wx, wy - LIFT);
+      if (x === null) { air = held = null; return; }
+      hold(x, y, 0, -lift());
+    }, beside(e) {                // a finger on the keys next to the piece can be one of the two that zoom
+      ({ pointerdown: x => down(x, true), pointermove: move, pointerup: up, pointercancel: cancel })[e.type]?.(e);
     }, destroy() {
       stopped = true; cancelAnimationFrame(raf);
       for (const [name, fn] of Object.entries(listeners)) canvas.removeEventListener(name, fn);

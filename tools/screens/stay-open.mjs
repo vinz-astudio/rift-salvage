@@ -57,7 +57,7 @@ try {
   await page('menu:price'); await folds('menu:price', '#tabMenu');
   await check('forget a dish', el('[data-drop-dish]'), seen('.drop-ask')); await check('dish picture', el('[data-zoom-dish]'), `document.querySelector('.dish-view, .dish-pic-view, .plate-view, [class*=zoom]')`); await js(`document.querySelector('.dish-view, .dish-pic-view, .plate-view')?.click()`);
   await page('menu:lab'); await folds('menu:lab', '#tabMenu'); await shut();
-  for (const id of ['kitchen:tools', 'kitchen:market']) { await page(id); await folds(id, '#drawer'); }
+  for (const id of ['kitchen:tools', 'kitchen:stock', 'kitchen:market']) { await page(id); await folds(id, '#drawer'); if (id === 'kitchen:stock') await check('one material of the stock', el('[data-stock]'), seen('#restStockPane .vault-detail')); }
   await check('ordering page', el('[data-order-tab="1"]'), seen('.order-help')); await folds('ordering', '#drawer');
   await js(`${S}.staff = ${S}.staff.filter(m => m.role !== 'chef')`); await js(`document.querySelector('[data-order-tab=""]').click()`); await sleep(1500); await folds('market without a chef', '#drawer'); await shut();
   await check('daily', el('#btnDaily'), seen('#tabDaily')); await folds('daily', '#drawer'); await shut();

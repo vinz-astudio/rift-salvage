@@ -12,7 +12,7 @@ const p = await open({ out, lang, ios: true, width: w, height: h, url, args: ['-
 let no = 0; const shot = k => p.shot('g' + String(++no).padStart(3, '0') + '-' + k.replace(/[^\w-]/g, '').slice(0, 30));
 const mouse = (type, [x, y]) => p.s('Input.dispatchTouchEvent', { type: { mousePressed: 'touchStart', mouseMoved: 'touchMove', mouseReleased: 'touchEnd' }[type], touchPoints: type === 'mouseReleased' ? [] : [{ x, y }] }), tap = async at => { await mouse('mousePressed', at); await sleep(50); await mouse('mouseReleased', at); };
 await p.click('btnEnterGame', 2500); await p.click('confirmBossLook', 700); await sleep(600);
-const sets = [...from].map(Number), KEYS = ['btnModeRest', 'btnModeRest', 'btnModeMap', 'btnFarm'], SIZE = [5, 9, 7, 7];
+const sets = [...from].map(Number), KEYS = ['btnModeRest', 'btnModeRest', 'btnModeMap', 'btnFarm'], SIZE = [5, 10, 7, 7];
 if (sets[0]) await js(`(() => { const s = RIFT_GAME.state; s.guide.at[0] = 5; s.gold = 700; s.vault.blue_corn = 12; s.adv.gearInv.iron_shovel = 1; document.getElementById('guideModal').classList.remove('open'); })()`);
 let set = sets.shift(); if (set) await js(`document.getElementById('${KEYS[set]}').click()`);
 const look = `(() => { const $ = id => document.getElementById(id), S = RIFT_GAME.state, g = S.guide, T = RIFT_GUIDE._test, ch = T.here(), r = $('guideRing'), q = r.getBoundingClientRect(), bar = $('guideBar');
