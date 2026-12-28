@@ -38,6 +38,7 @@
   };
   const bag = (sel, text) => () => G.window === 'bag' ? at(sel, text) : Q.toCruise() || ['#btnBag', _t('点「收纳」')];
   const portal = (kind, text) => () => Q.toCruise() || (has('.portal-' + kind) ? at(has(`#btnExploreHole[data-kind="${kind}"]:not(:disabled)`) ? '#btnExploreHole' : '.portal-' + kind, text) : ['#mainScanPad', _t('点「扫描」。没有出现就再扫一次')]);
+  const toChest = portal('chest', _t('把金色裂隙转到中间，再点进去'));
   const codex = (sel, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'codex' ? toScene('btnCodex', _t('图鉴')) : at(sel, text);
   const hub = (sel, text) => () => { const go = Q.toBoss(); return go[0] === '.raid-keys' ? at(sel, text) : go; };
   const raid = text => hub('.raid-keys', text);
@@ -170,6 +171,14 @@
     ], [
       ['catch2', _t('抓到 20 份素材'), _t('越稀有的素材越难按中。'), () => n('capture'), 20, Q.toHaul],
       ['permit3', _t('探索执照升到 Lv.3'), _t('点 Lv.1 到 Lv.5，可以先看每一级的概率。'), () => S().exploreLv, 3, permit]
+    ]] },
+    { id: 'chest', title: _t('裂隙宝箱'), art: 'chest', pack: { old_battery: 2, titan_bone: 2, velvet_ear: 2 }, levels: [[
+      ['open', _t('打开 1 个宝箱'), _t('金色裂隙里是宝箱，按中 3 次就打开。开出宝箱怪也算。'), () => n('chest_open'), 1, toChest]
+    ], [
+      ['core', _t('一个宝箱按中 2 次亮心'), _t('亮心在目标正中间，很细。指针走得慢，等它转到再按。'), () => n('chest_core'), 2, toChest],
+      ['open2', _t('打开 5 个宝箱'), _t('连续五次没有宝箱，下次扫描必有。'), () => n('chest_open'), 5, toChest]
+    ], [
+      ['sharp', _t('达成 1 次全精准'), _t('三次都按在亮心里，中途没有按空，就能连点多拿素材。'), () => n('chest_sharp'), 1, toChest]
     ]] },
     { id: 'storage', title: _t('收纳与传送'), art: 'home', pack: { broken_glass: 4, scrap_wire: 4 }, levels: [[
       ['send', _t('传送 1 次'), _t('把箱子里的东西全部送回仓库，花 2 点传送能源。'), () => n('teleport'), 1, Q.toHome],

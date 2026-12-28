@@ -250,13 +250,15 @@ const flush = () => new Promise(r => setTimeout(r, 0));
     a.api.renamed(d, 40); d.name = '换了名字'; a.T.receive([forge('uid-renamed', was, 999)]); assert(a.state.gold - had >= 40); d.name = was;
   }
 
-  // The letter about the knife duels: after the opening, for a signed-in player once the save is known, once, and never again when it was thrown away.
+  // The letters about the knife duels and the chests: after the opening, for a signed-in player once the save is known, once, and never again when it was thrown away.
   {
     const letters = () => a.T.S().mail.filter(x => x.id === 'duel-open'), g = a.state.guide; a.T.S().mail = a.T.S().mail.filter(x => x.id !== 'duel-open');
-    a.state.guide = { at: [0, 0, 0, 0] }; a.game.synced = true; a.T.duelLetter(); assert.equal(letters().length, 0, 'not in the opening');
-    a.state.guide = { at: [5, 0, 0, 0] }; a.game.synced = false; a.T.duelLetter(); assert.equal(letters().length, 0, 'not before the save is known');
-    a.game.synced = true; a.T.duelLetter(); a.T.duelLetter(); assert.equal(letters().length, 1); assert(letters()[0].tab === 'official' && letters()[0].go === 'duel' && letters()[0].text.includes('练习'));
-    a.T.removeMail('duel-open'); a.T.duelLetter(); assert.equal(letters().length, 0); a.state.guide = g;
+    a.state.guide = { at: [0, 0, 0, 0] }; a.game.synced = true; a.T.newsLetters(); assert.equal(letters().length, 0, 'not in the opening');
+    a.state.guide = { at: [5, 0, 0, 0] }; a.game.synced = false; a.T.newsLetters(); assert.equal(letters().length, 0, 'not before the save is known');
+    a.game.synced = true; a.T.newsLetters(); a.T.newsLetters(); assert.equal(letters().length, 1); assert(letters()[0].tab === 'official' && letters()[0].go === 'duel' && letters()[0].text.includes('练习'));
+    const chest = () => a.T.S().mail.filter(x => x.id === 'chest-sharp'); assert.equal(chest().length, 1); assert(chest()[0].go === 'cruise' && chest()[0].text.includes('全精准'));
+    a.T.removeMail('chest-sharp'); a.T.newsLetters(); assert.equal(chest().length, 0, 'thrown away stays away');
+    a.T.removeMail('duel-open'); a.T.newsLetters(); assert.equal(letters().length, 0); a.state.guide = g;
   }
 
   // Leaving puts our own diner back.

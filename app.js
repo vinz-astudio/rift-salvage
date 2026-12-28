@@ -1786,6 +1786,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const MIMIC_ODDS = .25;                                                  // a chest that bites
   const inChests = f => f.id !== 'f_counter' && !f.rare;
   function winChest(target, taps = 0) {
+    advanceDailyQuest('chest_open', 1);                                    // one that bites was opened too
     if (target.mimic ?? Math.random() < MIMIC_ODDS) {
       state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
       saveState();
@@ -2688,7 +2689,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function turnLock(sharp) {
     const t = activeTarget;
     t.turns.push(sharp); shakeChest(sharp);
-    if (allSharp(t)) capHoldUntil += 140;                                  // the last one is held a little longer: something is coming
+    noteBest('chest_core', t.turns.filter(Boolean).length);
+    if (allSharp(t)) { capHoldUntil += 140; noteGuide('chest_sharp'); }    // the last one is held a little longer: something is coming
   }
   // Three precise turns: the lock springs and the word is stamped across the ring, then the taps are called while the ring fills up as their clock.
   const SHARP_WORD = .6;                                                   // its share of the show; the call has the rest

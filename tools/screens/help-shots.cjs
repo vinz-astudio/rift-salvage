@@ -60,6 +60,10 @@ const SHOTS = {
   map: { async go({ tap }) { await tap('#btnModeMap', 700); await tap('[data-raid="0"]', 700); } },
   fight: { async go({ tap, js, wait }) { await tap('#btnModeMap', 500); await tap('[data-raid="0"]', 500); await tap('#raidTry', 400); await fightReady({ js }); await wait(500); } },
   ar: { async go({ js, tap, wait }) { await js(() => { RIFT_GAME.state.cruiseActive = true; __UI.setMainMode('ar'); __UI.restoreExploration(); }); await wait(700); await tap('#mainScanPad', 1800); } },
+  chest: { async go({ js, tap, wait }) {
+    await js(() => { Object.assign(RIFT_GAME.state, { cruiseActive: true, chestMisses: 5, chestAhead: null }); __UI.setMainMode('ar'); __UI.restoreExploration(); }); await wait(700); await tap('#mainScanPad', 1800);
+    await js(() => document.querySelector('.portal-chest').onclick()); await wait(700); await tap('#btnExploreHole', 700); await fightReady({ js }); await wait(500);
+  } },
   storage: { async go({ js, tap, wait }) {
     await js(() => { RIFT_GAME.state.cruiseActive = true; __UI.setMainMode('ar'); const I = RIFT_DATA.ITEMS, ids = Object.keys(I).filter(id => I[id].tier <= 3); for (let i = 0; i < 9; i++) __RIFT_TEST__.addLoot(ids[i * 11], 1 + i % 3); }); await wait(500);
     if (!await js(() => document.getElementById('drawer').classList.contains('open'))) await tap('#btnBag');

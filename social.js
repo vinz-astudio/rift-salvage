@@ -133,6 +133,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // ---- Mail: three tabs, kept in the save ----
+  const MAIL_GO = { duel: _t('去踢馆'), cruise: _t('去巡航') };                 // where the button under a letter leads
   let serial = 0;
   function addMail(tab, kind, title, text, extra = {}) {
     const s = S();
@@ -586,7 +587,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('socialBody').innerHTML = list.length ? list.map(m => _t`
       <div class="mail-item ${m.read ? '' : 'unread'} ${m.open ? 'open' : ''}" data-mail="${esc(m.id)}">
         <button class="mail-head" data-mopen="${esc(m.id)}"><span class="mail-dot"></span><span class="mail-title">${m.tab === 'official' ? raw(m.title) : esc(m.title)}</span><small>${when(m.at)}</small></button>
-        ${m.open ? `<div class="mail-text">${((m.kind === 'review' || m.tab === 'official') && m.text ? raw(m.text) : esc(m.text)) || _t('（没有内容）')}</div>${m.go === 'duel' ? `<button class="pill-btn ok mail-go" data-mgo="duel">${_t('去踢馆')}</button>` : ''}` : ''}
+        ${m.open ? `<div class="mail-text">${((m.kind === 'review' || m.tab === 'official') && m.text ? raw(m.text) : esc(m.text)) || _t('（没有内容）')}</div>${MAIL_GO[m.go] ? `<button class="pill-btn ok mail-go" data-mgo="${esc(m.go)}">${MAIL_GO[m.go]}</button>` : ''}` : ''}
         <button class="mail-x" data-mdel="${esc(m.id)}" aria-label="删除">✕</button>
       </div>`).join('') : `<div class="social-empty">${empty}</div>`;
     document.querySelectorAll('[data-mtab2]').forEach(b => b.onclick = () => { mailTab = b.dataset.mtab2; renderMail(); });
@@ -596,7 +597,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const m = S().mail.find(x => x.id === b.dataset.mopen); if (!m) return;
       m.open = !m.open; openMail(m.id); G.save(); renderMail(); paintBadges();
     });
-    document.querySelectorAll('[data-mgo]').forEach(b => b.onclick = () => signedIn() ? openView(b.dataset.mgo) : G.toast(_t('请先登录 Google 游戏账户')));
+    document.querySelectorAll('[data-mgo]').forEach(b => b.onclick = () => b.dataset.mgo === 'cruise' ? (closeModal(), $('btnModeMap').click()) : signedIn() ? openView(b.dataset.mgo) : G.toast(_t('请先登录 Google 游戏账户')));
     document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => { removeMail(b.dataset.mdel); G.save(); renderMail(); paintBadges(); });
   }
 
@@ -733,11 +734,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     G.save();
   }
 
-  // The letter that introduces the knife duels, once for each save. A new player gets it after the opening; a signed-in one once the save is known to be the right one.
-  function duelLetter() {
+  // The letters that introduce something new, once for each save. A new player gets them after the opening; a signed-in one once the save is known to be the right one.
+  function newsLetters() {
     const g = G.state.guide;
     if (signedIn() && !G.synced || !(g?.done || g?.off || g?.at?.[0] >= 5)) return;
-    if (addMail('official', 'notice', _t('🔪 踢馆正式开放，来比刀工吧！'), _t('三回合互切豆腐，切得越接近两半，分越高。总分高的，赢走押上的名声。\n\n· 登录 Google 后，点餐厅左下角的「踢馆」。\n· 先按「练习」，一步步教你，名声不变。\n· 正式踢馆每天 3 次，押多少自己选。\n· 第一次打开「踢馆」后，你的店会自动守门，别人也能来踢，输了会扣名声。想自己来，可以亲手设。\n· 教程任务多了「踢馆」一套，每日任务也会出现，都有奖励。'), { id: 'duel-open', go: 'duel' })) G.save();
+    const duel = addMail('official', 'notice', _t('🔪 踢馆正式开放，来比刀工吧！'), _t('三回合互切豆腐，切得越接近两半，分越高。总分高的，赢走押上的名声。\n\n· 登录 Google 后，点餐厅左下角的「踢馆」。\n· 先按「练习」，一步步教你，名声不变。\n· 正式踢馆每天 3 次，押多少自己选。\n· 第一次打开「踢馆」后，你的店会自动守门，别人也能来踢，输了会扣名声。想自己来，可以亲手设。\n· 教程任务多了「踢馆」一套，每日任务也会出现，都有奖励。'), { id: 'duel-open', go: 'duel' });
+    const chest = addMail('official', 'notice', _t('🎁 裂隙宝箱：打出全精准！'), _t('巡航时看到金色裂隙，里面就是宝箱。\n\n· 按中 3 次，宝箱就打开。指针很慢，看准再按。\n· 目标中间有一条细细的亮心。三次都按在亮心里，就是「全精准」，可以连点多拿素材。\n· 没有全精准，宝箱照样打开。\n· 小心，有的宝箱会咬人。\n· 教程任务多了「裂隙宝箱」一套，每日任务也会出现，都有奖励。'), { id: 'chest-sharp', go: 'cruise' });
+    if (duel || chest) G.save();
   }
 
   $('btnMail').onclick = () => openView('mail');
@@ -765,7 +768,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   setInterval(() => { if (!document.hidden) poll(); }, R.pollSec * 1000);
   setInterval(() => { if (!document.hidden) pollNotices(); }, R.noticeSec * 1000);
   setInterval(() => { if (!document.hidden) duel.rest(); }, R.pollSec * 5000);
-  setInterval(() => { if (!document.hidden) { openCard(); duelLetter(); } }, 4000);
+  setInterval(() => { if (!document.hidden) { openCard(); newsLetters(); } }, 4000);
   setTimeout(pollNotices, 3000);
   // Orders of the last 30 days are still in the book of payments, so those guests count from the start.
   for (const k of Object.keys(S().paid || {})) H.addFan(G.state, codeOf(k.slice(0, k.lastIndexOf(':'))));
@@ -774,7 +777,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, code: myCode, open: openView, leave, dropped, renamed, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, duelLetter, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
+      requestFriend, answer, enter, stroll, openCard, newsLetters, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
   };
   G.paintGM?.();
 })();

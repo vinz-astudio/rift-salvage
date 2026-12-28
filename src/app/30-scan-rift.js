@@ -488,6 +488,7 @@
   const MIMIC_ODDS = .25;                                                  // a chest that bites
   const inChests = f => f.id !== 'f_counter' && !f.rare;
   function winChest(target, taps = 0) {
+    advanceDailyQuest('chest_open', 1);                                    // one that bites was opened too
     if (target.mimic ?? Math.random() < MIMIC_ODDS) {
       state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
       saveState();

@@ -89,6 +89,7 @@ assert.equal(g.encounter(1,.99),'item');assert.equal(g.encounter(1,.46),'ambush'
   run(1900);assert(t.ending&&g.mode==='capture','the lid first');run(800);assert(['loot','ambush'].includes(g.mode));assert.equal(g.mode==='ambush',t.mimic,'what jumped out is what one fights');
   Object.assign(g.D.RING,{rush:0,end:0});
  }
+ {const n=s.lessons.n;n.chest_open=n.chest_core=n.chest_sharp=0;lock(['center','quick','center']);assert.equal(n.chest_open,1);assert.equal(n.chest_core,2);assert(!n.chest_sharp,'two of three are no 全精准');lock(['center','center','center']);assert.equal(n.chest_core,3);assert.equal(n.chest_sharp,1)}
  for(const plan of [['center','quick','center'],['center','miss','center','center'],['quick','quick','quick']]){const t=lock(plan);assert(!t.rush,plan.join());assert(['loot','ambush'].includes(g.mode),'the chest opens: '+g.mode)}
  g.restoreExploration();s.ambush=null;
  assert.equal(s.chestMisses,0);assert.equal(s.chestAhead,null);

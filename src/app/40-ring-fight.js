@@ -297,7 +297,8 @@
   function turnLock(sharp) {
     const t = activeTarget;
     t.turns.push(sharp); shakeChest(sharp);
-    if (allSharp(t)) capHoldUntil += 140;                                  // the last one is held a little longer: something is coming
+    noteBest('chest_core', t.turns.filter(Boolean).length);
+    if (allSharp(t)) { capHoldUntil += 140; noteGuide('chest_sharp'); }    // the last one is held a little longer: something is coming
   }
   // Three precise turns: the lock springs and the word is stamped across the ring, then the taps are called while the ring fills up as their clock.
   const SHARP_WORD = .6;                                                   // its share of the show; the call has the rest

@@ -292,6 +292,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'dq_gold',    type: 'earn_gold',       title: _t('日进斗金'),       desc: _t('餐厅营业累计赚取 200 金币'), target: 200, rewardGold: 140, rewardXp: 40, rewardEnergy: 1 },
     { id: 'dq_furn',    type: 'place_furniture', title: _t('餐厅空间布置'),   desc: _t('制作或摆放 1 件餐厅家具'), target: 1, rewardGold: 140, rewardXp: 35, rewardEnergy: 2 },
     { id: 'dq_fight',   type: 'win_fight',       title: _t('废土清剿行动'),   desc: _t('打赢 2 场战斗，遇袭、遗迹和首领都算'), target: 2, rewardGold: 180, rewardXp: 50, rewardEnergy: 2 },
+    { id: 'dq_chest',   type: 'chest_open',      title: _t('撬开裂隙宝箱'),   desc: _t('巡航时打开 1 个宝箱，宝箱怪也算'), target: 1, rewardGold: 130, rewardXp: 45, rewardEnergy: 2 },
     // needs: only for players who have it. A door of their own comes with the first visit to the duel page.
     { id: 'dq_duel',    type: 'duel_play',       title: _t('刀工切磋'),       desc: _t('踢馆或练习 1 场'), target: 1, rewardGold: 120, rewardXp: 35, rewardEnergy: 1, needs: 'duel' }
   ];
