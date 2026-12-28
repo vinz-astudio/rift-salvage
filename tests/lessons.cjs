@@ -46,8 +46,9 @@ for (const guide of [undefined, { v: 4, at: [4, 9, 7, 7], seen: [], n: {}, done:
   b.L.claim(talk); b.L.claim(talk); assert.equal(b.s.gold, had + talk.gold, 'paid once');
   assert.equal(b.L.current(), null);
   // The last task of a level also pays the level, into the bank when the store is full.
+  b.s.dinerName = '星尘小馆'; b.L.claim(b.L._test.ALL.find(t => t.id === 'diner.name'));
   b.s.energy = 0; b.G.note('serve_customer', 5); b.L.claim(b.L._test.ALL.find(t => t.id === 'diner.serve')); assert.equal(b.s.energy, LEVELS[0].energy);
-  const again = boot(b.db); assert.deepEqual(plain(again.s.lessons.got), ['diner.talk', 'diner.serve'], 'kept in the save'); assert.equal(again.s.lessons.n.serve_customer, 5);
+  const again = boot(b.db); assert.deepEqual(plain(again.s.lessons.got), ['diner.talk', 'diner.name', 'diner.serve'], 'kept in the save'); assert.equal(again.s.dinerName, '星尘小馆'); assert.equal(again.s.lessons.n.serve_customer, 5);
 }
 // One key takes everything that is ready, over all features, once; a topic's key only its own.
 {

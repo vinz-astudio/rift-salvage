@@ -17,7 +17,16 @@
     if (now === meShown) return;
     meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
   }
+  // The sign with the name of the diner, below the time of day. A press gives it another one.
+  let signShown = null;
+  function paintSign() {
+    if (state.dinerName === signShown) return;
+    signShown = state.dinerName; _t.own?.(signShown);
+    $('dinerSignName').textContent = signShown || _t('给餐馆起个名字'); $('dinerSignName').translate = !signShown;
+    $('dinerSign').classList.toggle('bare', !signShown);
+  }
   function updateHUD() {
+    paintSign();
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
     for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
     $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;

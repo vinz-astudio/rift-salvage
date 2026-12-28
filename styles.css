@@ -1058,6 +1058,14 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
   font-size:13px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; }
 .head-tag:empty { display:none; }
 @media (max-width:359px) { .ar-top-strip { gap:4px; } .ar-top-strip .head-tag { padding-inline:5px; font-size:10.5px; } .ar-top-strip .corner-keys { gap:4px; } }
+/* The name of the diner, below that row. */
+.sign-spot { position:absolute; left:8px; top:60px; z-index:3; display:flex; max-width:calc(100% - 16px); }
+.diner-sign { position:relative; min-width:0; min-height:44px; display:flex; align-items:center; gap:7px; padding:0; border:0; background:none; color:#ffe2a4; }
+.diner-sign::before { content:''; position:absolute; inset:5px 0; z-index:-1; border:1px solid #c38450; border-radius:12px; background:#271d2de6; }
+.diner-sign b { min-width:0; padding-left:12px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:15px; font-weight:900; }
+.diner-sign i { padding-right:11px; font-style:normal; font-size:14px; color:#d9a56a; }
+.diner-sign.bare b { font-size:13px; font-weight:800; color:#ffe6b7; }
+.building .sign-spot,.visiting .sign-spot { display:none; }
 /* Keys in the top right corner of a scene. */
 .corner-keys { display:flex; gap:5px; flex:none; margin-left:auto; }
 .corner-key { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; min-width:48px; height:48px; padding:2px 3px 3px; border:1px solid #c38450; border-radius:12px;
@@ -1353,7 +1361,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .top-bar .top-chips{flex-wrap:nowrap}
 @media(max-width:400px){.top-bar{padding-inline:6px;gap:2px}.top-actions{gap:0}#btnMail,#btnAccount{min-width:34px}.top-bar .top-chip{gap:2px;padding-inline:0;--icon:20px}}
 @media(max-width:360px){.me-tabs{gap:4px}#socialBody > .subtabs{gap:4px}#socialBody > .subtabs .subtab-btn{padding-inline:0;font-size:11.5px}.me-tabs .subtab-btn{padding-inline:1px;font-size:12px}}
-.me-keys{display:flex;flex:none;gap:6px}
+.me-keys{display:flex;flex:none;flex-wrap:wrap;gap:6px}
 .me-keys .pill-btn{flex:1;min-height:44px}
 .me-facts{display:grid;flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .me-facts div{display:flex;flex-direction:column;gap:2px;padding:8px 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04);text-align:center}
@@ -1379,6 +1387,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .my-card-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
 .my-card-text b{font-size:18px;color:#ffe7b8}
 .my-card-text small{font-size:12px;color:var(--muted)}
+.my-card-text .my-diner{font-size:14px;font-weight:800;color:#ffcf8a}
 .my-card .medals{gap:10px}
 .frame-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:7px}
 .frame-pick{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 4px 8px;border:2px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04);color:var(--text);cursor:pointer}
@@ -2426,6 +2435,7 @@ button.rank{cursor:pointer}
 .rank-who{flex:1;min-width:0;overflow-wrap:anywhere}
 :is(.rank,.rank-mine) b{display:block;font-size:14px;line-height:1.25}
 :is(.rank,.rank-mine) small{display:block;font-size:12px;line-height:1.35;color:#cdb79f}
+.rank .rank-diner{display:block;color:#ffcf8a}.podium-block b:has(+ .rank-diner){-webkit-line-clamp:1}.podium-block .rank-diner{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;font-weight:800;line-height:1.2}
 .rank small .rank-pic{margin-right:3px;font-size:16px;vertical-align:-3px}
 .rank-score{flex:none;text-align:right}
 .rank-score b{color:#ffe7b8;font-size:16px;font-variant-numeric:tabular-nums}

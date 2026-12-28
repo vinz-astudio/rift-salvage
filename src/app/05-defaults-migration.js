@@ -62,6 +62,7 @@
     ownedFloors: ['checker'],
     bossSprite: 8,
     bossPicked: false,
+    dinerName: '',   // given by the player; '' while the diner has none (D.DINER_NAME)
     staffMarket: { hourIdx: -1, list: [] },
     walls: { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [{ id: 'w_neon', side: 'L', slot: 0 }, { id: 'w_window', side: 'R', slot: 2 }] },
     daily: { date: '', quests: [] },
@@ -355,6 +356,7 @@
     if (!save.ownedFloors.includes(save.floorStyle)) save.ownedFloors.push(save.floorStyle);
     if (!Number.isInteger(save.bossSprite) || save.bossSprite < 0 || save.bossSprite > 15) save.bossSprite = 8;
     if (typeof save.bossPicked !== 'boolean') save.bossPicked = false;
+    save.dinerName = D.DINER_NAME.read(save.dinerName);
     if (!save.staffMarket || typeof save.staffMarket !== 'object' || !Array.isArray(save.staffMarket.list)) {
       save.staffMarket = { hourIdx: -1, list: [] };
     }
