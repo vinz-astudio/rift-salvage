@@ -7074,10 +7074,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const RARE_WAYS = {
     plant: ['🧭', _t('巡航探索'), _t('捕获菌植或调味素材时')], sea: ['🧭', _t('巡航探索'), _t('捕获水产素材时')], meat: ['🧭', _t('巡航探索'), _t('捕获肉类素材时')], junk: ['🧭', _t('巡航探索'), _t('捕获杂物素材时')],
     chest: [D.chestIco, _t('宝箱'), _t('打开巡航探索的宝箱时')], fight: ['⚔️', _t('战斗'), _t('击退巡航或遗迹里的敌人时')], boss: ['👑', _t('首领'), _t('打败首领时，练习不算')],
-    trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')] };
+    trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')],
+    story: ['📖', _t('餐厅故事'), _t('餐厅扩建到 26 级，看故事的结局时得到。')] };
   const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, when] = RARE_WAYS[r.on];
     return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
-      ways: () => [[ico, name, when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。`]] }; };
+      ways: () => [[ico, name, r.p ? when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。` : when]] }; };
   const withRares = (tab, list) => () => { const rows = list(), of = D.RARES.filter(r => r.tab === tab), ids = new Set(of.map(r => r.id));
     return [...rows.filter(e => !ids.has(e.id)), ...of.map(r => rareRow(r, rows.find(e => e.id === r.id)))]; };
   // In English, the same Chinese word is a verb on a key or a kind of foe elsewhere.

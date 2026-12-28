@@ -36,7 +36,7 @@ const scenes = plain(SCENES.map(s => ({ id: s.id, title: s.title, when: s.when, 
 const WHO = plain(first.T._test.WHO), story = read('story.js');
 
 // ---- The script: ids, lines, pictures.
-assert(ids.length >= 20 && new Set(ids).size === ids.length, 'ids are unique');
+assert(ids.length >= 19 && new Set(ids).size === ids.length, 'ids are unique');
 assert.equal(new Set(scenes.map(s => s.title)).size, scenes.length, 'titles are unique');
 const pics = [];
 for (const s of scenes) {
@@ -57,11 +57,11 @@ assert.equal(plain(first.T._test.SET_ID).length, 4);
 for (const id of first.T._test.SET_ID.slice(1)) assert(ids.includes(id), 'no scene for the set ' + id);
 
 // ---- The twist (owner, 2026-12-28): until the recipe of the rice is found, the legend says that the adventurer only passed by. Whose child was
-// left behind is told by the two scenes that come with the recipe, f26 and r_rice, and by nothing before them.
-{ const TOLD = ['f26', 'r_rice'], SECRET = /妈妈|母亲|他娘|小男孩|那个孩子/, all = s => [s.title, s.when, ...s.pics.flatMap(p => p[1].map(l => l[1]))];
+// left behind is told by the scene that gives the recipe, f26, and by nothing before them.
+{ const TOLD = ['f26'], SECRET = /妈妈|母亲|他娘|小男孩|那个孩子/, all = s => [s.title, s.when, ...s.pics.flatMap(p => p[1].map(l => l[1]))];
   for (const s of scenes) if (!TOLD.includes(s.id)) { for (const x of all(s)) assert(!SECRET.test(x), s.id + ' tells the secret: ' + x); for (const [name] of s.pics) assert(!['taken', 'mom'].includes(name), s.id + ' shows the secret: ' + name); }
   for (const s of scenes) if (ids.indexOf(s.id) < ids.indexOf('f23')) for (const x of all(s)) assert(!/儿子|蛋炒饭/.test(x), s.id + ' hints too early: ' + x);
-  for (const id of TOLD) assert(all(scenes.find(s => s.id === id)).some(x => /那个被留下来的孩子|我就是那个孩子/.test(x)), id + ' tells it');
+  for (const id of TOLD) assert(all(scenes.find(s => s.id === id)).some(x => /那个被留下来的孩子/.test(x)), id + ' tells it');
   assert(all(scenes[0]).some(x => x.includes('路过')) && scenes[0].pics[0][0] === 'rumor', 'the opening is the legend');
   const w = { RIFT_DATA: {} }; vm.runInNewContext(read('dish-notes.js'), { window: w, _t: x => x }); const notes = Object.entries(w.RIFT_DATA.DISH_NOTES); assert.equal(notes.length, 103);
   for (const [id, x] of notes) assert(!/妈妈|母亲/.test(x), 'the note of ' + id + ' tells the secret: ' + x); }
@@ -91,7 +91,7 @@ for (const s of scenes) {
 
 // ---- Several wait: one after another, in the order of the script.
 for (const how of ['skip', 'read']) { const b = boot(); rich(b); b.s.story.seen = ['open'];
-  assert.deepEqual(drain(b, how), ids.filter(x => x !== 'open' && x !== 'r_rice'), 'script order (' + how + ')'); assert.deepEqual(drain(b, how), []); }
+  assert.deepEqual(drain(b, how), ids.filter(x => x !== 'open'), 'script order (' + how + ')'); assert.deepEqual(drain(b, how), []); }
 { const b = boot(); rich(b); assert.deepEqual(drain(b)[0], 'open', 'the opening comes first'); }
 
 // ---- Not while something else is in the way.
@@ -116,11 +116,8 @@ for (const how of ['skip', 'read']) { const b = boot(); rich(b); b.s.story.seen 
 { const b = boot(); b.s.floor = lastFloor(b); b.T._test.play('f26'); for (let i = 0; i < 20; i++) b.T._test.next(); assert(!b.T._test.cur); assert(b.s.rares.includes('ur_rice'), 'read to the end: the gift is there'); }
 { const b = boot(); b.s.floor = lastFloor(b); b.s.urUnlocked.push('ur_rice'); b.T._test.play('f26'); b.T._test.close(); assert(!b.s.rares.includes('ur_rice'), 'owned: nothing is given'); assert.equal(b.s.urUnlocked.filter(x => x === 'ur_rice').length, 1); assert(plain(b.s.story.seen).includes('f26')); }
 
-// ---- r_rice: told only to one who has not read f26, and readable again after it was read.
-{ const b = boot(), T = b.T._test, rice = T.SCENES.find(s => s.id === 'r_rice'); b.s.story.seen = ['open']; assert(!rice.reach());
-  b.s.urUnlocked.push('ur_rice'); assert.deepEqual(drain(b), ['r_rice']);
-  b.s.story.seen.push('f26'); assert(rice.reach(), 'readable after it was read, also after f26'); assert(!T.wants(rice), 'but not told again'); assert(plain(b.T.unread()).indexOf('r_rice') < 0); assert(T.play('r_rice')); T.close(); }
-{ const b = boot(), rice = b.T._test.SCENES.find(s => s.id === 'r_rice'); b.s.story.seen = ['open', 'f26']; b.s.urUnlocked.push('ur_rice'); assert(!rice.reach(), 'f26 told the same: this one is not told'); assert.deepEqual(drain(b), []); }
+// ---- Who found the rice by luck in an old version is told nothing early: the end comes at the last floor, without a second gift.
+{ const b = boot(), T = b.T._test; b.s.story.seen = ['open']; b.s.urUnlocked.push('ur_rice'); assert.deepEqual(drain(b), []); assert.equal(b.T.sceneOf('ur_rice'), null); assert(!ids.includes('r_rice')); }
 
 // ---- An old save: the opening plays, what its progress has reached waits in the list.
 { const b = oldSave(a => ({ floor: 10, guide: { ...plain(a.s.guide), at: [99, 99, 99, 99] } })), st = plain(b.s.story);

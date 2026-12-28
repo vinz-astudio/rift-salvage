@@ -108,8 +108,8 @@
         ['k', _t('师傅说过，被带走那天，她把食谱撕成两半，另一半塞进了儿子的手里。')],
         ['a', _t('那么，一直拿着另一半的无名冒险者，就是她的儿子……')]]],
       ['taken', [['', _t('原来大家的传说只说对了一半。那一天，他并不是刚好路过的冒险者。')],
-        ['', _t('他就是那个被留下来的孩子，手里还端着妈妈刚刚炒好的蛋炒饭。')],
-        ['', _t('他长大以后当冒险者，是为了找妈妈。他学做饭，是想再吃一次那碗饭。')],
+        ['', _t('他就是那个被留下来的孩子，手里还端着妈妈刚刚炒好的蛋炒饭。')]]],
+      ['mom', [['', _t('他长大以后当冒险者，是为了找妈妈。他学做饭，是想再吃一次那碗饭。')],
         ['a', _t('他从来没有亲口告诉我。他只说，自己炒的饭，味道总是差一点点。')],
         ['', _t('妈妈那半张的最后写着：「最重要的一步，是炒给你喜欢的人，看着他吃完。」')]]],
       ['full', [['', _t('那天晚上，你照着完整的食谱炒了一大锅蛋炒饭，请所有人一起来吃。')],
@@ -123,12 +123,6 @@
         ['', _t('只有页角留着一行小字：「下一道菜，由找到这本食谱的人来写。」')],
         ['a', _t('我以前看到这一页，还以为他是忘了写。原来他是特意留给你的。')],
         ['a', _t('所以，把你自己想出来的菜写上去吧。以后的人，也会照着你的食谱做菜。')]]]] },
-    // r_rice is told only to one who has not seen f26: that scene already tells the same.
-    { id: 'r_rice', title: _t('差一点点'), when: found, reach: () => seen('r_rice') || learned('ur_rice')() && !seen('f26'), pics: [
-      ['mom', [['', _t('这页食谱只有半张，边上有撕过的痕迹，名字写着「妈妈的蛋炒饭」。')],
-        ['', _t('背面是无名冒险者的字：「那天士兵带走的厨师，是我的妈妈。我就是那个孩子。」')],
-        ['', _t('「大家都以为我只是刚好路过。我没有告诉他们，因为一说起来，我就会很想她。」')],
-        ['', _t('「我已经炒了三百次，味道还是跟小时候吃的不一样。真想再问她，最后放了什么。」')]]]] },
     { id: 'r_lobster', title: _t('宴席的菜单'), when: found, reach: learned('ur_04'), pics: [
       ['menu', [['', _t('这道菜写在一张很旧的菜单背面。菜单是高墙里的贵族办宴席时用的。')],
         ['', _t('听说无名冒险者曾经一个人翻过高墙，在贵族的厨房里到处找人。')],
@@ -277,9 +271,9 @@
     const at = $('guideBody').scrollTop;
     play(id, () => { openPage(); $('guideBody').scrollTop = at; });
   }
-  // The scene that tells of one of the five ultra-rare dishes (the codex has no note for them, only a key). The recipe of the rice is the end of
-  // the story of the floor 26: once that was read, it is the one to read again; before, the short one of the page.
-  const OF_DISH = { ur_rice: () => seen('f26') ? 'f26' : 'r_rice', ur_04: () => 'r_lobster', ur_03: () => 'r_soup', ur_30: () => 'r_cure', ur_cake: () => 'r_cake' };
+  // The scene that tells of one of the five ultra-rare dishes (the codex has no note for them, only a key). The rice is the end of the story:
+  // whoever found it by luck in an old version has no key until the last scene was read, so the end is not given away.
+  const OF_DISH = { ur_rice: () => seen('f26') ? 'f26' : null, ur_04: () => 'r_lobster', ur_03: () => 'r_soup', ur_30: () => 'r_cure', ur_cake: () => 'r_cake' };
   const sceneOf = dish => OF_DISH[dish]?.() || null;
   // From the codex: the scene on a card over it. `back` is called when it is closed. False when there is none, or another is on the card.
   function tell(dish, back) {

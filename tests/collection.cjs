@@ -62,11 +62,11 @@ for (const [id, text] of Object.entries(notes)) {
   const words = en.split(/\s+/).length; assert(words >= 45 && words <= 110, `${id}: ${words} words in English`);
 }
 assert.equal(new Set(Object.values(notes)).size, 103, 'no two notes alike');
+assert.equal(json(['ur_rice', 'ur_04', 'ur_03', 'ur_30', 'ur_cake'].map(T.sceneOf)), '[null,"r_lobster","r_soup","r_cure","r_cake"]');
+b.s.story.seen.push('f26'); assert.equal(T.sceneOf('ur_rice'), 'f26', 'the rice: no key before the end of the story was read');
 for (const r of D.COLLECTION) assert(notes[r.id] || T.sceneOf(r.id), r.id + ' has neither a note nor a scene');
 for (const id of FIVE) { assert(!notes[id], id + ': a scene, no note'); assert(T._test.SCENES.some(x => x.id === T.sceneOf(id)), id); }
 assert.equal(T.sceneOf('ur_01'), null); assert.equal(T.sceneOf('ur_22'), null);
-assert.equal(json(['ur_rice', 'ur_04', 'ur_03', 'ur_30', 'ur_cake'].map(T.sceneOf)), '["r_rice","r_lobster","r_soup","r_cure","r_cake"]');
-b.s.story.seen.push('f26'); assert.equal(T.sceneOf('ur_rice'), 'f26', 'the rice, after the scene of floor 26 was read, opens that one');
 for (const k of ['无名冒险者的笔记', '看故事', '可食星级 {0}/6，暗黑星级 {1}/5']) assert.equal(typeof EN[k], 'string', k);
 // The scene of the story counts the collection, not the retired.
 { const all = T._test.SCENES.find(x => x.id === 'all'); assert(all.when.includes('108') && !all.when.includes('110'));

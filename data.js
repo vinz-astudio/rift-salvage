@@ -882,6 +882,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   EQUIP_ITEMS.star_pan = { id: 'star_pan', slot: 'handR', name: _t('陨铁星空锅'), ico: '🍳', tier: 5, rare: true, dmg: 8.4, arc: 0, crit: .06, guard: 0, lives: 0, comboDmg: .02, petDmg: 0,
     craftCost: { gold: 0, items: { copper_coil: 2, scrap_wire: 2 } }, desc: _t('天上掉下来的一口锅。敲一下，会听到很远的回声。') };
   // The ultra-rare entries of the codex: 1 to 5 in 100 of every page, at least one. p: the chance each time `on` happens, until it is found.
+  // 'story' with 0: never by chance, only the gift of the last scene of the story (owner, 2026-12-28).
   // own: the thing is also a real recipe, piece of furniture or gear with this id; the others are kept in the codex only.
   // Pictures: art/rare.webp, 5 in a row and 4 rows (1000 x 800), in this order (tools/pack-rare.py).
   const RARES = [
@@ -890,7 +891,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['x_dino_egg', 'food', 'meat', .002, _t('围围巾的恐龙蛋'), _t('有人怕它冷，给它织了围巾。蛋里偶尔会传来打呼声。')],
     ['x_gold_screw', 'build', 'junk', .002, _t('全新的螺丝'), _t('没有生锈，没有滑牙。这是整个废土唯一一颗新的。')],
     ['ur_cake', 'recipe', 'boss', .01, '', '', 1],
-    ['ur_rice', 'recipe', 'chest', .005, '', '', 1],
+    ['ur_rice', 'recipe', 'story', 0, '', '', 1],
     ['x_spatula', 'tools', 'fight', .003, _t('会自己翻面的锅铲'), _t('它比任何厨师都早一秒知道该翻面了。它不听指挥，只供收藏。')],
     ['f_starglobe', 'furn', 'chest', .004, '', '', 1],
     ['f_sakura', 'furn', 'harvest', .001, '', '', 1],
