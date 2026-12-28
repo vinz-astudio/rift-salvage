@@ -22,7 +22,7 @@ for (const [tab, , list] of pages) {
   const all = list(), mine = all.filter(e => D.RARES.some(r => r.id === e.id)), share = mine.length / all.length;
   assert(mine.length >= 1 && (mine.length === 1 || share <= .05), tab + ' ' + share); assert(all.length < 60 || share >= .01, tab + ' ' + share);
   assert.equal(new Set(all.map(e => e.id)).size, all.length, tab + ': no entry twice');
-  for (const e of mine) { assert(!e.known && !e.have && (e.id === 'ur_rice' || e.ways()[0][2].includes('%')) && e.ico.includes('kit rare'), e.id); assert(D.RARES.find(r => r.id === e.id).p <= .01, e.id); }
+  for (const e of mine) { assert(!e.known && !e.have && (e.id === 'ur_rice' || e.ways()[0][2].includes('%')) && e.ico.includes(tab === 'recipe' ? 'recipe-page' : 'kit rare'), e.id); assert(D.RARES.find(r => r.id === e.id).p <= .01, e.id); }
 }
 // No ordinary source has them.
 const rare = new Set(D.RARES.map(r => r.id));

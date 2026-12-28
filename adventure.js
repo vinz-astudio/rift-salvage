@@ -1464,6 +1464,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const keys = `<div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
         $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b>${text}${keys}`;
         card.keys.forEach(([, go], i) => { $('advKey' + i).onclick = go; });
+        api.paintPages?.();
         card.wire?.();                                 // after the keys are wired: a card may hold keys of its own
         if (settled && !card.calm) api.guardKeys?.(card.keys.map((_, i) => $('advKey' + i)));
       }

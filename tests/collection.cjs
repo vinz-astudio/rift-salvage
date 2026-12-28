@@ -26,7 +26,7 @@ assert.equal(D.UR_RECIPES.length, 110); assert.equal(D.COLLECTION.length, 108);
 assert.equal(json([0, 1, 2, 3, 4, 5].map(t => D.COLLECTION.filter(r => r.tier === t).length)), '[6,10,14,20,26,32]');
 assert.equal(json(D.UR_RECIPES.filter(r => r.retired).map(r => r.id)), '["ur_22","ur_25"]');
 assert(D.COLLECTION.every(r => !r.retired) && D.COLLECTION.length === D.UR_RECIPES.filter(r => !r.retired).length);
-assert.equal(D.UR_RECIPES.findIndex(r => r.id === 'ur_22'), 21, 'the retired keep their place: dishes.webp goes by the order');
+assert.equal(D.UR_RECIPES.findIndex(r => r.id === 'ur_22'), 21, 'the retired keep their place');
 assert.equal(D.UR_RECIPES.findIndex(r => r.id === 'ur_25'), 24); assert.equal(D.UR_RECIPES.findIndex(r => r.id === 'ur_30'), 29);
 // Six stars: these five, and no poison. The lab stays at five.
 assert.equal(json(D.UR_RECIPES.filter(r => r.edibleStars === 6).map(r => r.id).sort()), json(FIVE));

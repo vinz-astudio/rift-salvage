@@ -944,14 +944,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const CHEST = ['shut', 'ajar', 'open', 'mimic'];
   const chestPic = look => `<span class="game-sprite chest" aria-hidden="true" style="--x:${CHEST.indexOf(look)}"></span>`;
   const chestIco = '<span class="kit chest" aria-hidden="true" style="--x:0"></span>';                             // as big as the font of its place
-  // A collection recipe has its own picture in art/dishes.webp, in the order of UR_RECIPES. An own dish shows what kind of dish it is.
-  const dishPic = dish => {
-    if (rarePic(dish.id)) return rarePic(dish.id);
-    const i = global.RIFT_DATA.UR_RECIPES.findIndex(r => r.id === dish.id);
-    if (i >= 0) return `<span class="kit dish" aria-hidden="true" style="--x:${i % 12};--y:${Math.floor(i / 12)}"></span>`;
-    const ways = dish.methods || [], did = (...ids) => ids.some(id => ways.includes(id));
-    return bookPic(dish.darkStars > dish.edibleStars ? 'd_dark' : did('boil', 'water_bath', 'steam') ? 'd_stew' : did('precision_bake', 'kiln_bake') ? 'd_baked' : did('freeze', 'cryo_blast') ? 'd_cold' : 'd_plate');
-  };
   const EQUIP_PREFIXES = {
     1: [_t('改装'), _t('加固')],
     2: [_t('精工'), _t('高频')],
@@ -1502,7 +1494,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, labTextures, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish

@@ -271,12 +271,23 @@
     }
     return one[key] || null;
   }
+  const small = new Map();
   window.Plating = {
     load, paint, describe, share, mini,
     // <canvas data-plate="dish id"> anywhere in `root` gets its picture; `find` turns the id into the dish.
+    // A page of many (the recipes of the codex) is painted a few at a time, from the top, and small pictures are kept for the next drawing of the page.
     fill(root, find) {
-      const all = [...root.querySelectorAll('canvas[data-plate]')];
-      if (all.length) load().then(() => { for (const cv of all) { const dish = find(cv.dataset.plate); if (dish && cv.isConnected) paint(cv, describe(dish, D()), +cv.dataset.size); } }, () => {});
+      const todo = [];
+      const one = cv => {
+        const dish = find(cv.dataset.plate); if (!dish || !cv.isConnected) return;
+        const S = +cv.dataset.size, d = describe(dish, D()), key = S <= 60 && JSON.stringify([S, d]), old = key && small.get(key);
+        if (old) { cv.width = old.width; cv.height = old.height; cv.getContext('2d').drawImage(old, 0, 0); return; }
+        paint(cv, d, S);
+        if (key) { const copy = document.createElement('canvas'); copy.width = cv.width; copy.height = cv.height; copy.getContext('2d').drawImage(cv, 0, 0); if (small.size > 160) small.delete(small.keys().next().value); small.set(key, copy); }
+      };
+      const go = () => { const end = performance.now() + 12; do one(todo.shift()); while (todo.length && performance.now() < end); if (todo.length) requestAnimationFrame(go); };
+      todo.push(...root.querySelectorAll('canvas[data-plate]'));
+      if (todo.length) { if (sheets) go(); else load().then(go, () => {}); }
     },
     // Another way to lay out the same dish: always the other way round, so every press is seen.
     next(dish) { const now = dish.look ?? hash(String(dish.id)); dish.look = (Math.random() * 2 ** 30 | 0) * 2 + (now & 1 ? 0 : 1); }

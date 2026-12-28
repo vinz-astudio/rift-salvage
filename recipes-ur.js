@@ -284,7 +284,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     desc: _t('材料很普通，火候也不难。可是谁来炒，都差一点点。只有这一份食谱没有差。') });
   D.UR_RECIPES = UR;
   // The collection: 108 recipes with the five ultra-rare ones (32 of tier 5). `retired` ones (ur_22, ur_25) keep their place in UR_RECIPES,
-  // for the pictures of art/dishes.webp and for saves that learned them, but are not drawn, not in the codex and in no count.
+  // for saves that learned them, but are not drawn, not in the codex and in no count.
   D.COLLECTION = UR.filter(r => !r.retired);
   // One roll per discovery. No duplicate recipes. Finished tiers leave the pool.
   const tierWeights = [44, 30, 14, 7, 3.5, 1.5];
