@@ -8835,7 +8835,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('mainScanPad').onclick = () => runScan();
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
-  $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
   // A paused attack of a cruise waits in the cruise, every other fight on the map.
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {

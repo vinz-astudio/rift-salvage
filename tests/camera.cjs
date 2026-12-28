@@ -25,7 +25,7 @@ const c = vm.createContext({
   document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: listen, activeElement: null },
   localStorage: { getItem: noop, setItem: noop }, setTimeout: f => timers.push(f), clearTimeout: noop, setInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop
 });
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure', 'honors', 'boards', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure', 'honors', 'boards', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8').replace(/\}\)\(\);\s*$/, f === 'app' ? 'globalThis.setMode = setMainMode; })();' : '$&'), c, { filename: f + '.js' });
 const flush = async () => { for (let i = 0; i < 8; i++) await null; };
 const pass = async ms => { for (let t = 0; t < ms; t += 40) { now += 40; if (playing && !stalled) video.currentTime += .04; const q = timers; timers = []; q.forEach(f => f()); await flush(); } };
 const surface=get('cameraSurface');
@@ -45,9 +45,9 @@ function assertFilled(){
  assert(Math.abs(x*2+w-video.videoWidth)<1e-5 && Math.abs(y*2+h-video.videoHeight)<1e-5);
  assert(x>=-1e-6 && y>=-1e-6 && Math.min(x,y)<1e-6);
 }
-const go = async id => { get(id).onclick(); await flush(); };
+const go = async id => { get(id).onclick(); await flush(); }, cruise = async () => { c.setMode('ar'); await flush(); };
 (async () => {
-  await go('btnModeAR'); await go('btnDepartCruise'); video.videoWidth = 640; video.videoHeight = 480; await pass(120);
+  await cruise(); await go('btnDepartCruise'); video.videoWidth = 640; video.videoHeight = 480; await pass(120);
   assert(!log.some(x => x.startsWith('show')), 'the small first picture must stay hidden');
   video.videoWidth = 1920; video.videoHeight = 1080; await pass(400);
   assert.deepEqual(log.filter(x => x.startsWith('show')), ['show 1920']);
@@ -56,7 +56,7 @@ const go = async id => { get(id).onclick(); await flush(); };
     assert.equal(track.enabled,false); assert.equal(track.readyState,'ended');
     assert.equal(video.srcObject,null); assert(!pending);
     drawn=null;
-    await go('btnModeAR');
+    await cruise();
     video.videoWidth=331;video.videoHeight=589;
     await pass(400);assert.equal(track.enabled,true);assertFilled();
     surface.clientHeight=680; video.videoWidth=1080;video.videoHeight=1920;
@@ -66,9 +66,9 @@ const go = async id => { get(id).onclick(); await flush(); };
   }
   assert.equal(asked,6,'one stream for each AR visit');
   assert.equal(log.filter(x => x.startsWith('show')).length, 6);
-  await go('btnModeRest'); await go('btnModeAR'); await go('btnModeRest'); await pass(600);   // leaving while it opens
+  await go('btnModeRest'); await cruise(); await go('btnModeRest'); await pass(600);   // leaving while it opens
   assert.equal(track.enabled, false); assert.equal(log.at(-1), 'hide');
-  track.readyState = 'ended'; await go('btnModeAR'); await pass(400); assert.equal(asked,8);
+  track.readyState = 'ended'; await cruise(); await pass(400); assert.equal(asked,8);
   // Both page lifecycle events can fire for a single app switch.
   await visible(false); video.pause(); await visible(true); await pass(500);
   assert(playing && track.enabled && log.at(-1)==='show 1920', 'resume a paused stream');
@@ -83,7 +83,7 @@ const go = async id => { get(id).onclick(); await flush(); };
   await visible(true); await pass(500); assert(playing);
   await go('btnModeRest'); await visible(false); await visible(true); await pass(600);
   assert(!track.enabled);assert.equal(asked,13);
-  await go('btnModeRest'); track.readyState = 'ended'; deny = true; await go('btnModeAR'); await pass(400);
+  await go('btnModeRest'); track.readyState = 'ended'; deny = true; await cruise(); await pass(400);
   assert.equal(els.btnRetryCam.style.display, 'inline-flex');
   deny=false;
   let frame=null;

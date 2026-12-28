@@ -11,7 +11,7 @@ function boot(save) {
   vm.runInContext('{ let seed = 20261; Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647; }', c);   // the same luck in every run
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, importSave };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, importSave, mode: setMainMode };})();');
     if (f === 'feedback') s += ';window.BistroAudio.cue = () => heard();';
     c.heard = () => { sounds++; };
     vm.runInContext(s, c, { filename: f + '.js' });
@@ -22,7 +22,7 @@ const stock = s => { s.upgrades.decor=6; // Keep stock profitable across a week 
   s.vault = { cracked_bowl: 6, rotten_beef: 1e6 }; s.dishes = [{ id: 1, name: 'd', steps: 2, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }]; s.menu = { 1: { active: true, price: 25 } }; s.rep = 60; };
 const g = boot(); stock(g.state); g.tick(2);
 let gold = g.state.gold; g.tick(600); const full = g.state.gold - gold; assert(full > 300, 'runs in the diner'); assert(g.sounds > 0, 'the coins ring in the diner');
-g.get('btnModeAR').onclick(); const quiet = g.sounds; gold = g.state.gold; g.tick(600); const exploring = g.state.gold - gold;
+g.mode('ar'); const quiet = g.sounds; gold = g.state.gold; g.tick(600); const exploring = g.state.gold - gold;
 assert.equal(g.sounds, quiet, 'the diner works without a sound while the player is elsewhere');
 assert(exploring > full * .5 && exploring < full * 2, 'exploring earns the same: ' + exploring + ' / ' + full); assert(g.get('awayCard').hidden);
 // Short switch to another app: full pace, no report.

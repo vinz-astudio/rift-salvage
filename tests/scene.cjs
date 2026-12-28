@@ -296,7 +296,7 @@ if (require.main === module) (async () => {
   assert.equal(row('class="mode-row"', '</div>'), 'btnModeRest,btnModeMap,btnFarm,btnCodex');
   const bars = { restBar: 'btnRest,btnMenu,btnKitchen', exploreBar: 'btnTrip,btnCamp,btnProbTable', farmBar: 'farmOrders,farmHalls,farmHelpers', codexBar: 'btnCodexMat,btnCodexTool,btnCodexWar,btnCodexMore' };
   for (const [id, keys] of Object.entries(bars)) { assert.equal(row(`id="${id}"`, '</div>'), keys); assert.equal(new RegExp(`id="${id}" hidden`).test(html), id !== 'restBar', 'the page starts with the diner keys'); }
-  for (const [mode, bar] of [['btnFarm', 'farmBar'], ['btnModeMap', 'exploreBar'], ['btnModeAR', 'exploreBar'], ['btnCodex', 'codexBar'], ['btnModeRest', 'restBar']]) {
+  for (const [mode, bar] of [['btnFarm', 'farmBar'], ['btnModeMap', 'exploreBar'], ['expedition', 'exploreBar'], ['btnCodex', 'codexBar'], ['btnModeRest', 'restBar']]) {
     u.get(mode).onclick(); assert.equal(Object.keys(bars).filter(id => !u.get(id).hidden).join(), bar, mode);
   }
   // Every tab on the page belongs to a window, and draws its own pane only.
