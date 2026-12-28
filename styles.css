@@ -1132,7 +1132,9 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .tray-card .tray-keys .pill-btn { border: 2px solid #6b4026; background: #ffbd4a; color: #3a2016; opacity: 1; }
 .tray-card .tray-keys .pill-btn.ok { border-color: #1f3f2c; background: #2f6b45; color: #fff; }
 .tray-card .tray-keys .pill-btn:disabled { border-color: #7d7166; background: #8d8173; color: #efe6d8; }
-.build-lift { flex: none; position: relative; height: 18px; margin-bottom: -4px; border: 0; background: none; cursor: pointer; }
+.build-lift { flex: none; position: relative; height: 18px; margin-bottom: -4px; border: 0; background: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.build-panel.dragging .build-lift { cursor: grabbing; }
+.build-panel.dragging .build-sheet, .build-panel.dragging .build-tray { transition: none; }
 .build-lift::before { content: ''; position: absolute; inset: -14px 0 -2px; }
 .build-lift::after { content: ''; position: absolute; left: 50%; top: 7px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: #b98a5c; }
 /* The piece that was picked waits here, apart from the catalogue, until it is dragged into the diner. */

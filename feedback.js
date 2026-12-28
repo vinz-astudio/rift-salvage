@@ -335,7 +335,7 @@ window.BistroAudio = (() => {
   // A sibling switch receives the direct touch and forwards one activation.
   // Things that slide or can be held and dragged have no touch overlay: an iOS switch there would catch the gesture.
   // Cards in long scrolling lists (vault, tutorial) are tapped, not switched, so a swipe on a card still scrolls.
-  const targets = 'button:not(#triggerPad):not(#rightPad):not(#mainScanPad):not(.bag-add):not(.build-card):not(.vault-card):not(.help-card), .cand';
+  const targets = 'button:not(#triggerPad):not(#rightPad):not(#mainScanPad):not(.bag-add):not(.build-card):not(.vault-card):not(.help-card):not(.build-lift), .cand';
   // The same goes for every key inside a list that scrolls: the switch would swallow the swipe and press the key.
   const scrollers = '.drawer-scroll, .merchant-scroll, .build-body, .front-tools, .field-scroll, .farm-list, .drop-list, .slot-strip, .farm-world';
   function attachTap(node) {
