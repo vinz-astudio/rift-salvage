@@ -1246,8 +1246,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { speed: .5, cost: { j_glass_tube: 80, j_lens: 40, j_power_cell: 40, j_crystal_dish: 40 } }
     ],
     scrap: 'p_rotten_leaf', scrapEvery: 3,
-    // One planting may hold several batches: more samples, feed and time, one harvest.
-    // upTo: the best tier that may be planted this way, by factory level (-1: none yet).
+    // One planting may hold several batches: more samples, feed and time, one harvest. A workshop machine may too, with the ingredients of them all.
+    // upTo: the best tier that may be planted or made this way, by factory level (-1: none yet).
     bulk: { sizes: [1, 5, 10], upTo: [-1, 1, 2, 3, 5] },
     // New halls, built in this order. A hall holds four plots or two workshop machines.
     plots: 6, hallPlots: 4, hallMakers: 2,
@@ -1264,7 +1264,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 200000, cost: { j_servo: 4, j_circuit_board: 2, old_battery: 3 } }, { gold: 1500000, cost: { j_servo: 6, j_spark_plug: 4, j_power_cell: 4 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
-    make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 240, main: 3, extra: 1, count: 1 }, 5: { minutes: 720, main: 3, extra: 2, count: 1 } },
+    make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 240, main: 3, extra: 1, count: 2 }, 5: { minutes: 720, main: 3, extra: 2, count: 2 } },
     // Swap orders: `base` + factory level on the board, refilled each day. They cost feed worth `ask` times the value they give, counted after YIELD.
     // The feed itself comes mostly from the kitchen (scrapEvery) and from spare harvests; planting uses little of it, so these orders are where it goes.
     swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1, 1] }
