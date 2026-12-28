@@ -3554,6 +3554,20 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 @keyframes ds-rise{8%{opacity:.95} 60%{opacity:.8} to{opacity:0;transform:translate(18px,-78cqh) scale(.3)}}
 .plain :is(.ds-fire,.ds-embers){display:none} .duel-stage.calm *{animation:none!important}
 
+/* Features that are not open yet: the key keeps its place, quiet, with a lock; it still takes a tap, which says what opens it. */
+:is(#btnStroll, #btnFriends, #btnDuel, #btnRankDiner, #btnRankBoss, #btnRankCodex, .me-tabs .subtab-btn, #raidEvent, .event-card).shut { opacity:.6; filter:grayscale(.85); cursor:default; }
+:is(#btnStroll, #btnFriends, #btnDuel, #btnRankDiner, #btnRankBoss, #btnRankCodex).shut .lock { flex:none; margin-right:2px; font-size:.85em; line-height:1; }
+.me-tabs .subtab-btn.shut { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lesson-lock { display:block; padding:4px 8px; border-radius:99px; background:#0004; color:#cdb79f; font-size:12px; font-weight:700; text-align:center; }
+.lesson-card.shut { opacity:.6; filter:grayscale(.85); border-style:dashed; }
+.lesson-card.shut small { color:#cdb79f; }
+.coming-fold ul { margin:0; padding:0 12px 8px; list-style:none; }
+.coming-fold li { display:grid; grid-template-columns:auto 1fr; column-gap:8px; align-items:baseline; padding:7px 0; border-top:1px dashed #624f49; font-size:14px; line-height:1.4; color:#efe0ce; }
+.coming-fold li small { grid-column:2; font-size:12px; color:#cdb79f; }
+.opens-pics > i.gift b small { display:block; margin-top:1px; font-size:12px; font-weight:600; color:#8a5a3a; }
+.opens-pics > i.gift > span { flex:none; font-size:22px; }
+.opens-pics > i.gift b { min-width:0; overflow-wrap:anywhere; }
+@media (max-width:359px) { .coming-fold li { font-size:13px; } .coming-fold li small { font-size:11.5px; } .lesson-lock { font-size:11px; } }
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
    Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content
@@ -3569,20 +3583,6 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
    browser may count the axes of the screen or of the turned page: there nothing is forbidden, and the clip above does the work. */
 .stage, #app.ar-settling .stage { touch-action:pan-y; }
 html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
-/* Features that are not open yet: the key keeps its place, quiet, with a lock; it still takes a tap, which says what opens it. */
-:is(#btnStroll, #btnFriends, #btnDuel, #btnRankDiner, #btnRankBoss, #btnRankCodex, .me-tabs .subtab-btn, #raidEvent, .event-card).shut { opacity:.6; filter:grayscale(.85); cursor:default; }
-:is(#btnStroll, #btnFriends, #btnDuel, #btnRankDiner, #btnRankBoss, #btnRankCodex).shut .lock { flex:none; margin-right:2px; font-size:.85em; line-height:1; }
-.me-tabs .subtab-btn.shut { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.lesson-lock { display:block; padding:4px 8px; border-radius:99px; background:#0004; color:#cdb79f; font-size:12px; font-weight:700; text-align:center; }
-.lesson-card.shut { opacity:.6; filter:grayscale(.85); border-style:dashed; }
-.lesson-card.shut small { color:#cdb79f; }
-.coming-fold ul { margin:0; padding:0 12px 8px; list-style:none; }
-.coming-fold li { display:grid; grid-template-columns:auto 1fr; column-gap:8px; align-items:baseline; padding:7px 0; border-top:1px dashed #624f49; font-size:14px; line-height:1.4; color:#efe0ce; }
-.coming-fold li small { grid-column:2; font-size:12px; color:#cdb79f; }
-.opens-pics > i.gift b small { display:block; margin-top:1px; font-size:12px; font-weight:600; color:#8a5a3a; }
-.opens-pics > i.gift > span { flex:none; font-size:22px; }
-.opens-pics > i.gift b { min-width:0; overflow-wrap:anywhere; }
-@media (max-width:359px) { .coming-fold li { font-size:13px; } .coming-fold li small { font-size:11.5px; } .lesson-lock { font-size:11px; } }
 
 /* The four keys over the street side by side on the narrowest phones. */
 @media (max-width:359px) { .social-dock { left:6px; gap:4px; } #socialDock .social-btn, #btnEditLayout { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }
