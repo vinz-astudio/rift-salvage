@@ -626,7 +626,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (api.storeLoot) { const items = { ...a.loot }, gold = a.gold; a.loot = {}; a.gold = 0; api.storeLoot(items, gold); return ''; }
       return deliver();
     }
-    // Where that is: on a cruise it lands in the storage box.
+    // Boss fights and quick wins are not part of a cruise: what they pay goes to the warehouse, also while a cruise is open.
+    // win() earns it. The haul of a ruin that is still under way is set aside meanwhile, so it stays with its ruin.
+    function paidHome(win) {
+      const a = adv(), loot = a.loot, gold = a.gold;
+      a.loot = {}; a.gold = 0;
+      const out = win();
+      deliver(); Object.assign(a, { loot, gold }); api.hud?.();
+      return out;
+    }
+    // Where everything else goes: on a cruise it lands in the storage box.
     const stored = () => api.state().cruiseActive ? _t('战利品放进了收纳箱，记得「传送」回家') : _t('战利品已存入仓库');
     function arrive() {                                                   // walking onto the camp or into the diner also sends the haul
       if (!atHome() && !atCamp()) return;
@@ -895,7 +904,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const bp = boss ? bossPay(level, boss, rating.mult) : null, own = boss ? boss.own : 1;
           const extra = boss ? 0 : tapBonus(taps);
           const count = bp ? bp.count : Math.max(1, Math.round(FIGHT_LOOT * rating.mult)) + extra;
-          const text = take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)), boss ? boss.yield : D.FOUND[level - 1]);
+          const pays = boss ? paidHome : win => win();
+          const text = pays(() => take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)), boss ? boss.yield : D.FOUND[level - 1]));
           const gold = foe.gold ? (bp ? bp.gold : Math.round(foe.gold * level * rating.mult)) : 0;
           const bxpGain = bp ? bp.battle : Math.max(1, Math.round(fightXp(level).battle * rating.mult));
           let gearDropHtml = '', late = 0;
@@ -907,7 +917,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉 1 件装备，SS 掉 2 件，SSS 掉 3 件最高品质的')}</small></div>`;
             }
           }
-          const payLines = payOut(trip, gold, bxpGain, bp ? bp.explore : Math.max(2, Math.round(fightXp(level).explore * rating.mult)));
+          const payLines = pays(() => payOut(trip, gold, bxpGain, bp ? bp.explore : Math.max(2, Math.round(fightXp(level).explore * rating.mult))));
           if (!direct) finishCell(x, y);
           cue('loot');
           const timeHtml = `<div class="battle-time">⏱️ ${_t('用时')} <b>${elapsedSec.toFixed(1)}s</b>${isNewRecord ? ' <span class="new-record">✨ NEW RECORD</span>' : ''}</div>`;
@@ -920,7 +930,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             keys: [...(late ? [toTidy()] : []), [_t('继续'), close]]
           };
           if (opened) result.text += '<br>' + _t`🔓「${boss.name}」的${opened.name}难度可以挑战了`;
-          if (!direct || boss) { storeAll(); result.text += '<br>' + stored(); }
+          if (boss) result.text += '<br>' + _t('战利品已存入仓库');
+          else if (!direct) { storeAll(); result.text += '<br>' + stored(); }
           if (help) result.text += '<br>' + (help > 1 ? _t('首领下次会强一点') : _t('首领下次会拿出全力'));
           if (extra) result.text += '<br>' + _t`连点多找到 ${extra} 样`;
           if (direct && !boss) completeEvent(result);
@@ -938,10 +949,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (boss) {
           const share = Math.max(0, 1 - b.hp / b.max), part = share * BOSS_SOLACE, pays = bossXp(level, boss);
           const gold = Math.round(bossGold(level, boss) * part), count = bossSolace(boss, share), own = Math.round(count * boss.own / boss.count), bxp = Math.round(pays.battle * part), xp = Math.round(pays.explore * part);
-          trip.gold += gold; trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
-          const found = count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : EXTRA)), boss.yield) : '';
-          storeAll();
-          solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + stored() : '');
+          trip.bxp = (trip.bxp || 0) + bxp; if (xp) api.xp(xp);
+          const found = paidHome(() => { trip.gold += gold; return count ? take(Array.from({ length: count }, (_, i) => roll(boss.loot, i < own ? [foe.cat] : EXTRA)), boss.yield) : ''; });
+          solace = (names ? '<br>' : '') + _t`打掉了首领 ${Math.round(share * 100)}% 的生命，得到金币 +${gold}、战斗经验 +${bxp}` + (count ? '<br>' + found + '<br>' + _t('战利品已存入仓库') : '');
         }
         // A lost fight ends the route. What is left goes home now, there is no other key for it.
         const rest = direct && !boss && lootCount() > 0;
@@ -1400,7 +1410,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
       });
     }
-    // Pays runs quick wins at once. Everything is changed in memory first and saved in one go by storeAll, so a phone killed at any moment holds
+    // Pays runs quick wins at once. Everything is changed in memory first and saved in one go at the end, so a phone killed at any moment holds
     // either none of it or all of it.
     function sweep(runs = 1) {
       if (!direct || fighting || card || Date.now() - sweptAt < 400) return;   // a double tap pays once, the second one does nothing at all
@@ -1411,14 +1421,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const trip = adv(), pay = sweepPay(api.state().exploreLv, boss, note.rating, n);
       const drops = bossGear(boss, note.rating, pay.gear);
       const late = putGear(drops);
-      const found = take(Array.from({ length: pay.count }, (_, i) => roll(boss.loot, i < pay.own ? [boss.cat] : EXTRA, i < pay.own)), boss.yield);
-      const lines = payOut(trip, pay.gold, pay.battle, pay.explore);
-      storeAll();                                    // the one save that holds all of it
+      const [found, lines] = paidHome(() => [take(Array.from({ length: pay.count }, (_, i) => roll(boss.loot, i < pay.own ? [boss.cat] : EXTRA, i < pay.own)), boss.yield), payOut(trip, pay.gold, pay.battle, pay.explore)]);
+      api.save();                                    // the one save that holds all of it
       const gearHtml = gearBoxes(drops, waitNote(late));
       cue('loot');
       const again = late ? [toTidy()] : api.energy() >= n * SWEEP.energy ? [[_t('再速战') + sweepPill(n), () => { if (Date.now() - sweptAt < 400) return; close(); sweep(n); }]] : [];
       show({ settle: true, title: _t('速战完成'), keys: [...again, [_t('完成'), close]],
-        text: gradeTag(boss) + `<div class="rating-badge grade-${note.rating}">${_t`最高评级 ${note.rating} · 速战 ${n} 次`}</div>` + gearHtml + found + lines + '<br>' + stored() });
+        text: gradeTag(boss) + `<div class="rating-badge grade-${note.rating}">${_t`最高评级 ${note.rating} · 速战 ${n} 次`}</div>` + gearHtml + found + lines + '<br>' + _t('战利品已存入仓库') });
     }
     $('raidGo').onclick = () => challenge(false);
     $('raidTry').onclick = () => challenge(true);

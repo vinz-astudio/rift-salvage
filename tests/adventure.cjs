@@ -593,10 +593,21 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
 { const y = boot(), s = y.g.state, base = y.A.BOSSES[0].grades[0]; s.bestTimes = { boss_d1: 50 }; y.adv.raid = 0; y.adv.raidGrade = 0; y.g.mode('hub'); y.get('raidTry').onclick(); assert.equal(y.g.target.battle.max, base.hp); }
 { const y = boot(), s = y.g.state, base = y.A.BOSSES[0].grades[0]; y.adv.raid = 0; s.cruiseActive = true; const life = [];
   const go = won => { delete y.adv.raidGrade; y.g.mode('hub'); s.energy = 9; y.get('raidGo').onclick(); assert.equal(y.g.target.boss.grade, 0, 'no jump to normal while there is help'); life.push(y.g.target.battle.max / base.hp); y.run(1); y.g.target.finish(won, 'slow'); const text = y.g.adventure.test.card.text; y.get('advKey0').onclick(); return text; };
-  assert(go(true).includes('收纳箱'), 'on a cruise the loot is in the box'); go(false); go(true); go(true);
+  assert(go(true).includes('战利品已存入仓库'), 'also on a cruise'); go(false); go(true); go(true);
   s.guide.done = true; go(true); go(true); go(true); assert.equal(s.guide.ease, 0);
   assert.deepEqual(life.map(x => Math.round(x * 10)), [5, 6, 5, 6, 7, 8, 9]);
   y.adv.raidGrade = 0; y.g.mode('hub'); s.energy = 9; y.get('raidGo').onclick(); assert.equal(y.g.target.battle.max, base.hp); y.run(1); y.g.target.finish(false, 'slow'); assert.equal(s.guide.ease, 0, 'it does not come back'); }
+// A cruise that is still open must not catch what a boss or a quick win pays: the storage box seemed to fill by itself. A ruin under way keeps its haul.
+{ const y = boot(), s = y.g.state, a = y.adv, boss = y.A.BOSSES[0].grades[0], count = () => Object.values(s.vault).reduce((n, v) => n + v, 0);
+  a.raid = 0; a.raidGrade = 0; s.guide.done = true; s.cruiseActive = true; s.vault = {}; a.route = { events: ['duel', 'duel'], index: 1, foe: 0 }; a.loot = { rotten_beef: 3 }; a.gold = 7;
+  const pays = (what, go) => { const had = count(), gold = s.gold; y.g.mode('hub'); s.energy = 9; go(); const { text } = y.g.adventure.test.card;
+    assert(text.includes('战利品已存入仓库') && !text.includes('收纳箱'), what + ': ' + text); assert(count() > had && s.gold > gold, what + ' pays into the warehouse');
+    assert.equal(s.boxes[0].length + s.staging.length, 0, what + ': nothing in the box'); assert.equal(a.gold, 7, what + ': the ruin keeps its gold'); assert(a.route); y.g.adventure.test.card.keys.at(-1)[1](); y.run(12); };
+  const fight = won => () => { y.get('raidGo').onclick(); if (!won) y.g.target.battle.hp = y.g.target.battle.max * .2; y.run(1); y.g.target.finish(won, 'slow'); };
+  pays('win', fight(true)); assert.equal(a.loot.rotten_beef, 3, 'the ruin keeps its finds');
+  s.bestGrades = { [boss.key + '_d1']: 'S' }; pays('quick win', () => { y.get('raidSweep').onclick(); y.get('advKey0').onclick(); }); assert.equal(a.loot.rotten_beef, 3);
+  assert.equal(count(), Object.values(JSON.parse(y.db.rift_bistro_v7).vault).reduce((n, v) => n + v, 0), 'saved');
+  pays('loss', fight(false)); }
 // Five bosses, four grades each: all easy ones are open, each win opens the next grade of the same boss, costs one energy and drops mostly its own kind.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; s.bestTimes = {}; s.guide.done = true;
