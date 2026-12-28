@@ -213,7 +213,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let grab = null, swipe = null, touched = false;
     function drawEdit() {
       const list = slots(n()), x = now(), one = n() === 1;
-      el('socialTitle').textContent = one ? _t('🔪 踢馆') : page === 'test' ? _t('🧪 设置测试店') : _t('🔪 设置守门');
+      el('socialTitle').textContent = one ? _t('🔪 踢馆') : page === 'test' ? _t('🧪 设置测试店') : _t('🔪 设置守馆');
       el('socialTabs').innerHTML = steps(list, one);
       el('socialBody').innerHTML = `<div class="duel-say"><b>${x.k === 'c' ? _t`出刀 ${one ? x.s + 1 : x.i % EACH + 1}` : _t`丢豆腐 ${one ? x.s + 1 : x.i % EACH + 1}`}</b><span id="duelTip"></span></div>${one && target?.drill ? `<div class="duel-coach">${COACH[x.s][x.k === 'c' ? 0 : 1]}</div>` : ''}<div class="duel-pad" id="duelPad"><div class="duel-board">${rival(x.k)}<div id="duelBoard"></div></div></div>`;
       touched = false; paintBoard(); keys();
@@ -289,7 +289,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!same || d.auto) { const v = nextV(d); if (d.set) d.past = [...d.past.filter(x => x.v !== d.set.v), d.set].slice(-KEPT); d.set = { v, ...structuredCopy(kit) }; d.auto = 0; }
       G.note?.('duel_set');
       d.draft = null; keep(); busy = true; keys();
-      try { await hang(); news = _t('✓ 守门已经设好，其他店长可以来踢馆了。'); G.cue('loot'); } catch (e) { news = trouble(e); }
+      try { await hang(); news = _t('✓ 守馆已经设好，其他店长可以来踢馆了。'); G.cue('loot'); } catch (e) { news = trouble(e); }
       busy = false; if (page === 'keep') { page = 'home'; draw(); }
     }
     const trouble = e => shut(e) ? _t('踢馆暂时没有开放，请稍后再试。') : _t('网络不太顺，请稍后再试。');
@@ -317,11 +317,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function drawTarget() {
       el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = '';
       if (!target) { el('socialBody').innerHTML = `<div class="social-empty">${_t('正在打听这家店…')}</div>`; el('socialFoot').innerHTML = ''; return; }
-      const can = offer(), why = target.test ? '' : !left() ? _t`今天的 ${R.perDay} 次用完了，明天再来。` : target.met ? _t('这套守门你已经踢过了，等这位店长换了守门再来。') : !leftAt(target.uid) ? _t`今天已经踢过这家店 ${R.perDiner} 次了。` : target.full || target.room < R.stakes[0] ? _t('这家店今天被踢够了，明天再来。') : !can.length ? _t`双方的名声都要在 ${R.stakes[0] + D.FAME.floor} 以上。` : '';
+      const can = offer(), why = target.test ? '' : !left() ? _t`今天的 ${R.perDay} 次用完了，明天再来。` : target.met ? _t('这套守馆你已经踢过了，等这位店长换了守馆再来。') : !leftAt(target.uid) ? _t`今天已经踢过这家店 ${R.perDiner} 次了。` : target.full || target.room < R.stakes[0] ? _t('这家店今天被踢够了，明天再来。') : !can.length ? _t`双方的名声都要在 ${R.stakes[0] + D.FAME.floor} 以上。` : '';
       el('socialBody').innerHTML = `<div class="friend-card">${H.face(target.look, target.frame, 54)}<div class="friend-who"><b>${raw(target.name)}</b><small>${FAMOUS}${D.money(target.rep)}</small></div></div>
         <div class="social-sub">${_t('押多少名声？')}</div><div class="duel-stakes">${R.stakes.map(v => `<button data-dstake="${v}" aria-pressed="${v === stake}" ${can.includes(v) ? '' : 'disabled'}>${FAMOUS}<b>${v}</b></button>`).join('')}</div>
         <div class="social-note">${_t('输的一方把押的名声送给对方，平分算对方守住。')}</div>
-        <div class="social-note">${target.test ? _t('测试赛：不限次数，名声不会真的变。') : _t`今天还能踢 ${left()} / ${R.perDay} 次，这家店今天还能押 ${Math.max(0, target.room)} 名声。`}</div><div class="social-note">${target.auto || target.test && !testDoor().set ? _t('这家店自动守门，每场现场随机。') : _t('这家店的守门是店长亲手设的，同一套只能踢一次。')}</div>${why ? `<div class="duel-note">${why}</div>` : ''}`;
+        <div class="social-note">${target.test ? _t('测试赛：不限次数，名声不会真的变。') : _t`今天还能踢 ${left()} / ${R.perDay} 次，这家店今天还能押 ${Math.max(0, target.room)} 名声。`}</div><div class="social-note">${target.auto || target.test && !testDoor().set ? _t('这家店自动守馆，每场现场随机。') : _t('这家店的守馆是店长亲手设的，同一套只能踢一次。')}</div>${why ? `<div class="duel-note">${why}</div>` : ''}`;
       el('socialFoot').innerHTML = `<div class="duel-keys"><button class="pill-btn" id="duelLeave">${_t('返回')}</button><button class="pill-btn ok" id="duelGo" ${why ? 'disabled' : ''}>${_t('去出刀和丢豆腐')}</button></div>`;
       el('duelLeave').onclick = back;
       el('duelGo').onclick = () => { G.cue('tap'); edit('fight'); };
@@ -340,12 +340,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         await hang(); await settleOwn();
         const w = who();
         await api().challenge(foe.uid, { from: w.uid, fromName: w.name, fromCode: w.code, look: w.look, frame: w.frame, stake, v: foe.v, auto: foe.auto, set: JSON.stringify([...kit.c, ...kit.t]) }, dayOf(Date.now()));
-      } catch (e) { wrong = shut(e) ? _t('没有踢成：对方刚换了守门，或今天的次数用完了。') : trouble(e); }
+      } catch (e) { wrong = shut(e) ? _t('没有踢成：对方刚换了守馆，或今天的次数用完了。') : trouble(e); }
       // The server may have taken it even when its answer got lost, so its own note decides.
       try { end = await settleOwn(); } catch (e) { wrong ||= _t('踢馆已经送出，结果会放进信箱。'); }
       busy = false; if (G.state !== st) return;
       if (end) { film = { ...end, foe, stake: Math.abs(end.moved) }; page = 'film'; show(); play(); return; }
-      news = wrong || _t('对方刚换了守门，这一场不算。'); page = 'home'; from = ''; load(); draw();
+      news = wrong || _t('对方刚换了守馆，这一场不算。'); page = 'home'; from = ''; load(); draw();
     }
 
     // ---- The show (duel-stage.js), then the card. It is shown once, and the only time the keeper's moves can be seen.
@@ -387,16 +387,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = ''; el('socialFoot').innerHTML = '';
       const line = x => `<div class="friend-card">${H.face(x.look, H.readBadge({ frame: x.frame }).frame, 46)}<div class="friend-who"><b>${raw(String(x.name || '').slice(0, 20) || _t('无名店长'))}</b><small>${x.friend ? _t('好友') : 'ID ' + raw(String(x.code || '').slice(0, 8))}</small></div><button class="pill-btn ok" data-dfoe="${esc(x.uid)}">${_t('踢馆')}</button></div>`;
       // One door: automatic, or set by hand.
-      const gate = (name, id, set, draft, more = '') => `<div class="friend-card duel-door"><div class="friend-who"><b>${name}</b><small>${draft ? _t('还没设完，先用原来的守门') : set ? _t('亲手设的：每回合从你的 3 种里随机出一个，同一个人只能踢一次') : _t('每场现场随机，谁也摸不透')}</small></div>${more}<div class="duel-mode" role="group"><button id="${id}Auto" aria-pressed="${!set}">${_t('自动')}</button><button id="${id}Set" aria-pressed="${!!set}">${set || draft ? _t('亲手设 · 修改') : _t('亲手设')}</button></div></div>`;
+      const gate = (name, id, set, draft, more = '') => `<div class="friend-card duel-door"><div class="friend-who"><b>${name}</b><small>${draft ? _t('还没设完，先用原来的守馆') : set ? _t('亲手设的：每回合从你的 3 种里随机出一个，同一个人只能踢一次') : _t('每场现场随机，谁也摸不透')}</small></div>${more}<div class="duel-mode" role="group"><button id="${id}Auto" aria-pressed="${!set}">${_t('自动')}</button><button id="${id}Set" aria-pressed="${!!set}">${set || draft ? _t('亲手设 · 修改') : _t('亲手设')}</button></div></div>`;
       el('socialBody').innerHTML = `${news ? `<div class="duel-note">${news}</div>` : ''}<div class="social-note">${_t('比刀工：互切三次豆腐，切得越接近对半分越高。总分高的赢走押上的名声。')}</div>
         <div class="friend-card duel-drill ${G.state.lessons?.n.duel_try ? '' : 'first'}"><div class="friend-who"><b>${G.state.lessons?.n.duel_try ? _t('练习') : _t('第一次来？先练一场')}</b><small>${_t('一步步教你，不算次数，名声不变')}</small></div><button class="pill-btn ${G.state.lessons?.n.duel_try ? '' : 'ok'}" id="duelDrill">${_t('练习')}</button></div>
-        ${gate(_t('我的守门'), 'duel', d.auto ? null : d.set, d.draft)}
+        ${gate(_t('我的守馆'), 'duel', d.auto ? null : d.set, d.draft)}
         ${t ? gate(_t('🧪 GM 测试店'), 'duelTest', t.set, t.draft, `<button class="pill-btn ok" id="duelTest">${_t('踢馆')}</button>`) : ''}
         <div class="social-sub event-sub"><span>${_t('可以踢的店')}</span><span>${_t`今天还能踢 ${left()} / ${R.perDay} 次`}</span></div>
         ${!list ? `<div class="social-empty">${_t('正在街上打听…')}</div>` : list.map(line).join('') || `<div class="social-empty">${_t('附近还没有可以踢的店，过一会儿再来看看。')}</div>`}${list?.length ? `<button class="pill-btn" id="duelMore">${_t('换一批')}</button>` : ''}`;
       el('duelDrill').onclick = () => { G.cue('tap'); drill(); };
       el('duelSet').onclick = () => { news = ''; G.cue('tap'); edit('keep'); };
-      el('duelAuto').onclick = () => { if (d.auto) return; news = _t('✓ 改成自动守门了。'); G.cue('tap'); goAuto(); draw(); hang().catch(e => { news = trouble(e); draw(); }); };
+      el('duelAuto').onclick = () => { if (d.auto) return; news = _t('✓ 改成自动守馆了。'); G.cue('tap'); goAuto(); draw(); hang().catch(e => { news = trouble(e); draw(); }); };
       if (t) el('duelTestAuto').onclick = () => { news = ''; G.cue('tap'); t.set = t.draft = null; try { localStorage.setItem(TEST, JSON.stringify({ set: null, draft: null })); } catch {} draw(); };
       if (t) el('duelTestSet').onclick = () => { news = ''; G.cue('tap'); edit('test'); };
       if (t) el('duelTest').onclick = () => { G.cue('tap'); chooseTest(); };

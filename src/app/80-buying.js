@@ -55,8 +55,7 @@
   const batchTicks = () => D.SHOP.batchMin * 60 * (awayLong ? D.AWAY.rate : 1);
   function portionsDue(d, dishes) {
     const m = state.market, rate = m.pace?.[d.id];
-    const guess = Math.min(D.FOOTFALL.perHour(state.rep), tableCount() * 3600 / D.FOOTFALL.visitSec) / 3600 / Math.max(1, dishes);
-    return Math.max((rate ?? guess) * batchTicks(), m.used?.[d.id] || 0);
+    return Math.max((rate ?? guessPace(dishes)) * batchTicks(), m.used?.[d.id] || 0);
   }
   const stockGoal = (d, dishes) => Math.ceil(portionsDue(d, dishes) * D.SHOP.spare) + D.ORDER.ahead(state.rep, dishes);
   // Buys for [dish, portions] pairs, a little of each in turn, so that short money still gives some of everything.
