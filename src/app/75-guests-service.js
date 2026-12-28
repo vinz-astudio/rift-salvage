@@ -445,6 +445,7 @@
       }
       else if (onPage('rest', 'upg')) renderDinerInfo();
       else if (onPage('kitchen', 'market')) renderMaterialMarket();
+      else if (onPage('kitchen', 'stock')) renderStock();
       else if (onPage('menu', 'lab')) refreshLabStock();
       else if (mainMode === 'codex') refreshCodex();
     } else if (!away && onPage('kitchen', 'market') && $('marketCountdown')) {

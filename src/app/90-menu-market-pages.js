@@ -487,7 +487,7 @@
       ${shopBar()}
       ${autoCardHtml}
       <div class="market-lots">${offerRows}</div>
-      <p class="rec-desc">${_t('每小时随机刷新 10–15 种材料，购入后直接入库，可在图鉴查看。')}</p>
+      <p class="rec-desc">${_t('每小时随机刷新 10–15 种材料，购入后直接入库，可在「素材库存」查看。')}</p>
     `);
     bindShopBar();
 
