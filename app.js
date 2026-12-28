@@ -6090,18 +6090,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<span class="crew-cover${short ? ' short' : ''}">${name}${_t`：厨师 ${chefs} · 服务员 ${waiters}`}${short ? _t('（缺人，老板顶上）') : ''}</span>`;
     }).join('');
   }
+  // Every number on a key says how many are listed after pressing it, so each row counts within the choice of the other row.
   function crewBar(v, shown) {
     const chip = (key, val, label, count) => `<button class="${v[key] === val ? 'on' : ''}" aria-pressed="${v[key] === val}" data-crew-${key}="${val}" ${count || v[key] === val ? '' : 'disabled'}>${label} ${count}</button>`;
-    const roleRow = CREW_ROLES.map(([k, n]) => chip('role', k, n, state.staff.filter(e => !k || e.role === k).length)).join('');
+    const roleRow = CREW_ROLES.map(([k, n]) => chip('role', k, n, state.staff.filter(e => (!k || e.role === k) && crewInShift(e, v.shift)).length)).join('');
     const shiftRow = CREW_SHIFTS.map(([k, n]) => chip('shift', k, n, state.staff.filter(e => (!v.role || e.role === v.role) && crewInShift(e, k)).length)).join('');
     const s = CREW_SORTS[v.sort], order = v.dir === 1 ? (s.up || _t('低 → 高')) : (s.down || _t('高 → 低'));
     const sortRow = Object.entries(CREW_SORTS).map(([k, o]) => `<button class="${v.sort === k ? 'on' : ''}" aria-pressed="${v.sort === k}" data-crew-sort="${k}">${o.name}${v.sort === k ? (v.dir === 1 ? ' ↑' : ' ↓') : ''}</button>`).join('');
-    const wages = shown.reduce((sum, e) => sum + (e.wage || 0), 0);
+    // Pay is due once an hour for whoever has a shift, the same for one shift or both. Who is off the rota costs nothing.
+    const pay = list => list.reduce((sum, e) => sum + (e.shiftMorning || e.shiftEvening ? e.wage || 0 : 0), 0), all = state.staff.length;
+    const wages = shown.length < all ? _t`显示 ${shown.length} 人，全店共 ${all} 人 · 每小时薪水：这 ${shown.length} 人 ${COIN}${pay(shown)}，全店 ${COIN}${pay(state.staff)}` : _t`全店共 ${all} 人 · 每小时薪水 ${COIN}${pay(state.staff)}`;
     return `<div class="filter-bar crew-bar">
       <div class="filter-row">${roleRow}</div>
       <div class="filter-row">${shiftRow}</div>
       <div class="filter-row crew-sort"><span>${_t('排序')}</span>${sortRow}</div>
-      <div class="filter-note">${_t`${s.name}：${order}（再点一次反转）`} · ${_t`显示 ${shown.length}/${state.staff.length} 人 · 日薪合计 ${COIN}${wages}/小时`}</div>
+      <div class="filter-note">${_t`${s.name}：${order}（再点一次反转）`} · ${wages}</div>
     </div>`;
   }
   function renderCrewPane() {
@@ -7801,13 +7804,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now === meShown) return;
     meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
   }
-  // The sign with the name of the diner, below the time of day. A press gives it another one.
-  let signShown = null;
+  // The sign with the name of the diner, below the time of day. It is painted like the shop front the player chose (state.front), and says how busy it is. A press gives it another name.
+  let signShown = null, signNews = '', signFront = '';
   function paintSign() {
+    const news = state.shut ? _t('停业中') : _t`店内 ${state.seats.filter(Boolean).length + state.guests.length} · 排队 ${state.queue.length}`, front = state.front.styleId;
+    if (news !== signNews) { $('dinerSignNews').textContent = signNews = news; $('dinerSign').classList.toggle('shut', !!state.shut); }
+    if (front !== signFront) $('dinerSign').dataset.front = signFront = front;
     if (state.dinerName === signShown) return;
     signShown = state.dinerName; _t.own?.(signShown);
     $('dinerSignName').textContent = signShown || _t('给餐馆起个名字'); $('dinerSignName').translate = !signShown;
-    $('dinerSign').classList.toggle('bare', !signShown);
+    $('dinerSign').classList.toggle('bare', !signShown); fitSign($('dinerSign').parentElement || {});
   }
   function updateHUD() {
     paintSign();
@@ -8869,7 +8875,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('mainScanPad').onclick = () => runScan();
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
-  $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
   // A paused attack of a cruise waits in the cruise, every other fight on the map.
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
@@ -9447,6 +9452,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('make'); toast(name ? _t`🏪 「${name}」挂上招牌了` : _t('招牌取下来了'));
   }
   $('dinerSign').onclick = () => nameDiner();
+  // A long name is written smaller, then on two lines, so that all of it can be read. Again when the board appears or the screen changes.
+  function fitSign(box) {
+    const key = box.querySelector?.('.diner-sign'), b = key?.querySelector('b'); if (!b?.clientWidth) return;
+    const fits = () => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight + 1, big = key.classList.contains('big'), sizes = (px, least) => { for (; ; px--) { b.style.fontSize = px + 'px'; if (fits() || px <= least) return; } };
+    key.classList.remove('two'); b.style.fontSize = ''; if (fits()) return;
+    sizes(Math.floor(parseFloat(getComputedStyle(b).fontSize)), big ? 18 : 14); if (fits()) return;
+    key.classList.add('two'); b.style.fontSize = ''; if (big && !fits()) sizes(Math.floor(parseFloat(getComputedStyle(b).fontSize)), 12);
+  }
+  if (window.ResizeObserver) { const all = [document.querySelector('.sign-spot'), $('visitSign')], eye = new ResizeObserver(() => requestAnimationFrame(() => all.forEach(fitSign))); all.forEach(x => x && eye.observe(x)); document.fonts?.ready.then(() => all.forEach(fitSign)); }
 
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
   let visitScene = null, lineAtHome = '';
@@ -9658,7 +9672,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(),
+    openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,

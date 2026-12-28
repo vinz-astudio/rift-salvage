@@ -270,14 +270,14 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   {
     b.state.dinerName = '星尘小馆'; b.publish(); assert.equal(server.shops[b.uid].name, a.T.readShop(server.shops[b.uid]).name, 'the owner keeps the own field');
     const shop = a.T.readShop(server.shops[b.uid]); assert.equal(shop.diner, '星尘小馆');
-    a.T.enter(shop, false); assert(a.el('visitBar').innerHTML.includes('星尘小馆') && a.el('visitBar').innerHTML.includes(shop.name)); assert(a.el('liveTicker').textContent.includes('星尘小馆'));
+    a.T.enter(shop, false); assert(a.el('visitSign').innerHTML.includes('星尘小馆') && a.el('visitSign').innerHTML.includes(`data-front="${shop.front.styleId}"`) && a.el('visitBar').innerHTML.includes(shop.name)); assert(a.el('liveTicker').textContent.includes('星尘小馆'));
     const forged = diner => { const c = JSON.parse(server.shops[b.uid].cardJson); return a.T.readShop({ ...server.shops[b.uid], cardJson: JSON.stringify({ ...c, diner }) }).diner; };
     for (const bad of ['<img src=x onerror=alert(1)>', '很'.repeat(40), '官方客服', { a: 1 }, null, 7]) assert.equal(forged(bad), '', String(bad));
-    b.state.dinerName = ''; b.publish(); a.T.enter(a.T.readShop(server.shops[b.uid]), false); assert(a.el('visitBar').innerHTML.includes('的餐厅'), 'without a name it is the diner of its owner');
+    b.state.dinerName = ''; b.publish(); a.T.enter(a.T.readShop(server.shops[b.uid]), false); assert(a.el('visitSign').innerHTML.includes('的餐厅'), 'without a name it is the diner of its owner');
     const all = a.T.S().mail; a.T.S().mail = []; a.state.guide = { at: [5, 0, 0, 0] }; a.state.lessons = { n: {} }; a.game.synced = true; a.T.sendLetters(); assert(a.T.S().mail.some(m => m.id === 'name-open' && m.go === 'name')); a.T.S().mail = all;
   }
 
   // Leaving puts our own diner back.
-  a.api.leave(); assert.equal(a.log.scene, null); assert.equal(a.el('visitBar').hidden, true); assert.equal(a.el('socialDock').hidden, false);
+  a.api.leave(); assert.equal(a.log.scene, null); assert.equal(a.el('visitBar').hidden, true); assert.equal(a.el('visitSign').hidden, true); assert.equal(a.el('socialDock').hidden, false);
   console.log('Social passed: card, stroll, order, learn, review, friends, mailbox');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -17,13 +17,16 @@
     if (now === meShown) return;
     meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
   }
-  // The sign with the name of the diner, below the time of day. A press gives it another one.
-  let signShown = null;
+  // The sign with the name of the diner, below the time of day. It is painted like the shop front the player chose (state.front), and says how busy it is. A press gives it another name.
+  let signShown = null, signNews = '', signFront = '';
   function paintSign() {
+    const news = state.shut ? _t('停业中') : _t`店内 ${state.seats.filter(Boolean).length + state.guests.length} · 排队 ${state.queue.length}`, front = state.front.styleId;
+    if (news !== signNews) { $('dinerSignNews').textContent = signNews = news; $('dinerSign').classList.toggle('shut', !!state.shut); }
+    if (front !== signFront) $('dinerSign').dataset.front = signFront = front;
     if (state.dinerName === signShown) return;
     signShown = state.dinerName; _t.own?.(signShown);
     $('dinerSignName').textContent = signShown || _t('给餐馆起个名字'); $('dinerSignName').translate = !signShown;
-    $('dinerSign').classList.toggle('bare', !signShown);
+    $('dinerSign').classList.toggle('bare', !signShown); fitSign($('dinerSign').parentElement || {});
   }
   function updateHUD() {
     paintSign();

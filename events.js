@@ -361,8 +361,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el('socialFoot').innerHTML = `<div class="event-keys"><div><button id="eventGo" ${n ? '' : 'disabled'}><b>${_t('挑战')}</b><small>${n ? _t`今天还有 ${n} 次` : _t('今天用完了')}</small></button></div><div><button id="eventTry"><b>${_t('练习')}</b><small>${_t('不限次数')}</small></button></div><div><button id="eventKit"><b>${_t('出战技能')}</b><small class="${dead ? 'bad' : ''}">${dead ? _t`${dead} 个无效` : _t('看限制')}</small></button></div></div>`;
       // The poster: the boss and what it is about.
       const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.icon)}</i>
-        <div class="event-top"><span>${_t`首领狂想 · 第 ${ev.no} 周`}</span><span class="event-time">⏳ ${leftText(ev)}</span></div>
-        <div class="event-name"><b>${ev.boss.name}</b><span>${_t('打不死，比总伤害')}</span></div><p>${_t('2 分钟内尽量多打。撑得越久，战环叠得越多。')}</p></div>`;
+        <div class="event-top"><span>${_t`首领狂想 · 第 ${ev.no} 周`}</span></div>
+        <div class="event-name"><b>${ev.boss.name}</b><span>${_t('打不死，比总伤害')}</span><span class="event-time">⏳ ${leftText(ev)}</span></div><p>${_t('2 分钟内尽量多打。撑得越久，战环叠得越多。')}</p></div>`;
       const rules = `<div class="social-sub event-sub"><span>${_t('本周限制')}</span></div>${limits(ev)}`;
       // The three rings in the order they join. The third is chosen from the three that are left.
       const ring = (r, i) => `<div class="event-ring" style="--rc:${r.color}"><small>${i ? _t`第 ${RUN.joins[i]} 秒` : _t('开场')}</small><b>${r.name}</b><small>${r.text}</small></div>`;
@@ -386,7 +386,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const lines = have?.week === ev.week ? rows() : null;
         list = `<div class="subtabs">${chip('', _t('好友'))}${chip('1', _t('全部'))}</div>` + (lines ? lines.map((x, i) => boards.line(x, i, lines, 'score', i + 1)).join('') || `<div class="social-empty">${_t('本周还没有成绩。')}</div>` : `<div class="social-empty">${failed ? _t('排行榜暂时打不开，请稍后再试。') : _t('正在读取排行榜…')}</div>`);
       }
+      const page = el('socialBody'), cut = () => page.style.setProperty('--cut', Math.min(40, Math.max(0, page.scrollTop)) + 'px'); page.onscroll = cut;   // styles.css, .event-card:first-child
       el('socialBody').innerHTML = prizeBox() + poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + (ev.week > FIRST ? prizeTable(ev) : '') + `<div class="social-sub">${_t('本周成绩')}</div>${list}${user() ? boards.toggle() : ''}`;
+      cut();
       boards.bindToggle(draw);
       if (el('eventSign')) el('eventSign').onclick = signIn;
       el('eventGo').onclick = () => play(true); el('eventTry').onclick = () => play(false);

@@ -366,10 +366,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderVisitBar() {
     const bar = $('visitBar');
     paintDock();
+    renderVisitSign();
     if (!visiting) { bar.hidden = true; return; }
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
-    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">🏪 ${v.diner ? raw(v.diner) + `<small>${_t`店长 ${raw(v.name)}`}</small><br>` : _t`${raw(v.name)} 的餐厅`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
+    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">${_t`店长 ${raw(v.name)}`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
       <div class="visit-news" id="visitNews">${visitNews()}</div>
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
@@ -383,6 +384,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('visitNext')) $('visitNext').onclick = stroll;
     $('visitDuel').onclick = () => duel.choose(v.uid, 'visit');
     $('visitHome').onclick = leave;
+  }
+
+  // The sign over a diner we visit, painted like its shop front: its name, large, and a welcome. A press opens the menu.
+  function renderVisitSign() {
+    const box = $('visitSign'), v = visiting; box.hidden = !v; if (!v) { box.innerHTML = ''; return; }
+    box.innerHTML = `<button class="diner-sign big" id="visitSignKey" data-front="${v.front.styleId}" aria-label="${_t('菜单')}"><span class="sign-text"><b>${v.diner ? raw(v.diner) : _t`${raw(v.name)} 的餐厅`}</b><small>${_t('欢迎光临 · 点开看菜单')}</small></span></button>`;
+    $('visitSignKey').onclick = () => openView('menu'); G.fitSign?.(box);
   }
 
   const tasteKey = (shop, dish) => shop.uid + ':' + dish.id;
