@@ -223,6 +223,7 @@
       const rose = (dish.edibleStars || 0) < recipe.edibleStars, was = rose && D.getDishMaxPrice(dish), at = save.menu?.[dish.id];
       Object.assign(dish, urDish(recipe));
       if (rose && at && at.price === was) at.price = D.getDishMaxPrice(dish);
+      if (at && at.price > D.getDishMaxPrice(dish)) at.price = D.getDishMaxPrice(dish);   // a recipe that got cheaper (new ingredients): never above its new top
     }
     // Three collection recipes became ultra-rare. Whoever learned one has found it: it counts in the codex, and no card tells of it.
     if (!Array.isArray(save.rares)) save.rares = [];
@@ -327,6 +328,7 @@
     save.open = { all: op.all === true, foods: [...new Set((Array.isArray(op.foods) ? op.foods : []).filter(id => typeof id === 'string' && D.OPEN_FOODS[id]))],
       gifts: [...new Set((Array.isArray(op.gifts) ? op.gifts : []).filter(n => Number.isInteger(n) && n > 1 && n <= lastLevel))].sort((a, b) => a - b),
       feats: [...new Set((Array.isArray(op.feats) ? op.feats : []).filter(id => D.FEATURE_IDS.includes(id)))],
+      ...(Array.isArray(op.taken) && op.taken.some(k => /^boss\d?_d[1-4]$/.test(k)) ? { taken: [...new Set(op.taken.filter(k => /^boss\d?_d[1-4]$/.test(k)))] } : {}),   // first-win gifts of the bosses already given (bossKey of the boss and difficulty)
       ...(obj(op.part) && Object.keys(op.part).length ? { part: Object.fromEntries(Object.entries(op.part).map(([lv, n]) => [whole(lv, lastLevel), whole(n, 9)]).filter(([lv, n]) => lv > 1 && n > 0)) } : {}) };
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     save.duel = window.RIFT_DUEL.normalize(save.duel);

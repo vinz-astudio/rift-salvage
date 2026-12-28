@@ -3,7 +3,7 @@
     itemIco, mayUse, pickKey: PICK.key,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
     foodPool: (tier, cats, pure) => foodPool(tier, cats, new Set(), pure), opened: (id, wall) => wall ? lookOpen('item', id) : furnOpen(id),   // what the diner's level has opened
-    feature: featureOpen, featureNeed, bossWon: () => lockIn(true), news: tellFeatures,   // features that wait for boss wins: the card comes after the result page
+    feature: featureOpen, featureNeed, bossWon: bossWin, firstGift: firstGiftLine, news: tellFeatures,   // a win by hand: features that wait for boss wins (the card comes after the result page) and the gifts of the first win
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,

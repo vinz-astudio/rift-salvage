@@ -13,6 +13,11 @@
     return _t`，只在${nameList(on.map(g => g.name))}难度`;
   }
   const waitRow = lv => ['🏗️', _t('扩建'), _t`扩建到 ${lv} 级后才会出现`];
+  // A boss recipe has one way only: the first win at 地狱 against its own boss.
+  function bossRecipeWay(id) {
+    const A = window.RIFT_ADVENTURE, key = Object.keys(D.BOSS_GIFTS).find(k => D.BOSS_GIFTS[k].recipe === id);
+    return key && ['👑', _t('首领'), _t`第一次打赢${A.GRADES[3].name}难度的${A.BOSSES.find(b => b.key === key).name}`];
+  }
   function itemWays(id) {
     const A = window.RIFT_ADVENTURE, it = D.ITEMS[id], { tier, cat } = it, F = D.FARM, out = [], known = state.discoveredItems.includes(id) || state.vault[id] > 0;
     if (foodWait(id)) return [waitRow(foodWait(id))];      // not opened by the diner's level yet: nothing else is true until then
@@ -71,7 +76,7 @@
     const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: `<canvas class="vault-dish" data-plate="${d.id}" data-size="52"></canvas>`, name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
       ways: () => [['🧪', _t('菜品实验'), _t('自己做出来，或在别的餐厅吃会的。')]], about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
     return [...own, ...D.COLLECTION.map(r => { const ok = state.urUnlocked.includes(r.id);
-      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => recipeWait(r.id) ? [waitRow(recipeWait(r.id))] : [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
+      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => bossRecipeWay(r.id) ? [bossRecipeWay(r.id)] : recipeWait(r.id) ? [waitRow(recipeWait(r.id))] : [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
         about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
   }
   const codexTools = () => D.UTENSILS.map(u => { const ok = state.unlockedUtensils.includes(u.id);

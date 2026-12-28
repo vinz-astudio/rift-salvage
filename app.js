@@ -326,6 +326,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const rose = (dish.edibleStars || 0) < recipe.edibleStars, was = rose && D.getDishMaxPrice(dish), at = save.menu?.[dish.id];
       Object.assign(dish, urDish(recipe));
       if (rose && at && at.price === was) at.price = D.getDishMaxPrice(dish);
+      if (at && at.price > D.getDishMaxPrice(dish)) at.price = D.getDishMaxPrice(dish);   // a recipe that got cheaper (new ingredients): never above its new top
     }
     // Three collection recipes became ultra-rare. Whoever learned one has found it: it counts in the codex, and no card tells of it.
     if (!Array.isArray(save.rares)) save.rares = [];
@@ -430,6 +431,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.open = { all: op.all === true, foods: [...new Set((Array.isArray(op.foods) ? op.foods : []).filter(id => typeof id === 'string' && D.OPEN_FOODS[id]))],
       gifts: [...new Set((Array.isArray(op.gifts) ? op.gifts : []).filter(n => Number.isInteger(n) && n > 1 && n <= lastLevel))].sort((a, b) => a - b),
       feats: [...new Set((Array.isArray(op.feats) ? op.feats : []).filter(id => D.FEATURE_IDS.includes(id)))],
+      ...(Array.isArray(op.taken) && op.taken.some(k => /^boss\d?_d[1-4]$/.test(k)) ? { taken: [...new Set(op.taken.filter(k => /^boss\d?_d[1-4]$/.test(k)))] } : {}),   // first-win gifts of the bosses already given (bossKey of the boss and difficulty)
       ...(obj(op.part) && Object.keys(op.part).length ? { part: Object.fromEntries(Object.entries(op.part).map(([lv, n]) => [whole(lv, lastLevel), whole(n, 9)]).filter(([lv, n]) => lv > 1 && n > 0)) } : {}) };
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     save.duel = window.RIFT_DUEL.normalize(save.duel);
@@ -1119,7 +1121,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function mergeOpen(a, b) {
     const join = (x, y) => [...new Set([...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])])], gifts = join(a?.gifts, b?.gifts).sort((p, q) => p - q), part = {};
     for (const lv of join(Object.keys(a?.part || {}), Object.keys(b?.part || {}))) if (!gifts.includes(+lv)) part[lv] = Math.max(a?.part?.[lv] || 0, b?.part?.[lv] || 0);
-    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, feats: join(a?.feats, b?.feats), ...(Object.keys(part).length ? { part } : {}) };
+    const taken = join(a?.taken, b?.taken);
+    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, feats: join(a?.feats, b?.feats), ...(taken.length ? { taken } : {}), ...(Object.keys(part).length ? { part } : {}) };
   }
   // The recipe a gift hands over: a tier gives a random open recipe of it that is not learned yet; an id gives that recipe, or if it is known another open one of its tier. Null: none open.
   function giftRecipe(gift) {
@@ -1196,6 +1199,73 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
     Promise.resolve(ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: _t('新玩法'), text: `<span class="opens"><span class="opens-group"><b>${_t('新玩法')}<em>${list.length}</em></b><span class="opens-pics">${featureRows(list)}</span></span></span>`, yes: _t('好') })).catch(() => {});
   }
+  // ---- What the first win by hand of a boss gives (D.BOSS_GIFTS). state.open.taken keeps what was given: bossKey(boss, difficulty), for 简单, 普通, 困难 and 地狱.
+  // A win at a higher difficulty gives the lower ones not yet given. 简单 and 普通: 3 foods (open for good, 2 pieces of each). 困难: a title, a frame and a medal (honors.js: they wait to be
+  // claimed in the portrait window). 地狱: the same, and the recipe of the boss, once. All five beaten at 困难: the pan. Practice and quick wins never come here.
+  const takenGift = (key, grade) => !!state.open?.taken?.includes(window.RIFT_ADVENTURE.bossKey(key, grade));
+  const noGifts = () => ({ foods: [], recipes: [], marks: [], pan: false });
+  function givePan() {
+    const A = window.RIFT_ADVENTURE;
+    if (state.rares.includes('star_pan') || !A.BOSSES.every(b => A.bossBeaten(state.bestTimes, b.key, 2))) return false;
+    state.rares.push('star_pan'); A.gainGear(state.adv, 'star_pan');
+    if (!state.adv.locked.includes('star_pan')) state.adv.locked.push('star_pan');
+    return true;
+  }
+  function giveBossGifts(key, top) {
+    const o = state.open, got = noGifts(), table = D.BOSS_GIFTS[key];
+    if (!o || !table) return got;
+    for (let g = 0; g <= top; g++) {
+      if (takenGift(key, g)) continue;
+      (o.taken ||= []).push(window.RIFT_ADVENTURE.bossKey(key, g));
+      for (const id of table.foods[g] || []) {
+        if (!D.ITEMS[id]) continue;
+        if (!o.foods.includes(id)) o.foods.push(id);
+        state.vault[id] = (state.vault[id] || 0) + 2; markDiscoveredItem(id); got.foods.push(id);
+      }
+      const r = g === 3 && D.UR_RECIPES.find(x => x.id === table.recipe);
+      if (r && !state.urUnlocked.includes(r.id)) { learnUR(r); got.recipes.push(r); }
+      if (g >= 2 && window.RIFT_HONORS.isOpen(state)) got.marks.push(key + (g === 2 ? '_h' : '_x'));
+    }
+    return got;
+  }
+  // The groups of a card for what was given: [{ title, count, html }].
+  function giftGroups(got) {
+    const H = window.RIFT_HONORS;
+    return [got.foods.length && { title: _t('新食材（各 2 份）'), count: got.foods.length, html: got.foods.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') },
+      giftGroup(0, got.recipes),
+      got.marks.length && { title: _t('称号、头像框和勋章'), count: got.marks.length, html: got.marks.map(id => `<i class="gift">${H.medal(id, 30)}<b>${H.MARKS.find(m => m.id === id).name}<small>${_t('在「头像」里领取')}</small></b></i>`).join('') },
+      got.pan && { title: _t('奇珍'), count: 1, html: `<i class="gift">${D.rarePic('star_pan')}<b>${D.EQUIP_ITEMS.star_pan.name}<small>${_t('已放进装备仓库，并且上了锁。')}</small></b></i>` }].filter(Boolean);
+  }
+  const groupHtml = g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`;
+  // After a win by hand: the gifts of its difficulty, as the block of the result page.
+  function bossWin(key, grade) {
+    lockIn(true);
+    const got = giveBossGifts(key, grade);
+    if (grade >= 2 && givePan()) got.pan = true;
+    const groups = giftGroups(got);
+    return groups.length ? `<div class="first-gifts"><b>${_t('首次打赢奖励')}</b><span class="opens">${groups.map(groupHtml).join('')}</span></div>` : '';
+  }
+  // What a save with wins from before is owed: the gifts of the best win at each boss, and the pan. Gives them (once, open.taken) and says what.
+  function owedBossGifts() {
+    const A = window.RIFT_ADVENTURE, all = noGifts();
+    for (const b of A.BOSSES) {
+      const top = [3, 2, 1, 0].find(g => A.bossBeaten(state.bestTimes, b.key, g));
+      if (top === undefined) continue;
+      const got = giveBossGifts(b.key, top);
+      all.foods.push(...got.foods); all.recipes.push(...got.recipes); all.marks.push(...got.marks);
+    }
+    all.pan = givePan();
+    return all;
+  }
+  // The line on the page of each difficulty: what its first win gives, and whether it was taken.
+  function firstGiftLine(key, grade) {
+    const table = D.BOSS_GIFTS[key];
+    if (!table) return '';
+    const taken = takenGift(key, grade), recipe = D.UR_RECIPES.find(x => x.id === table.recipe);
+    const what = grade < 2 ? `<span class="opens-pics">${table.foods[grade].map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('')}</span>`
+      : grade === 2 ? _t('称号、头像框和勋章') : _t`称号、头像框、勋章和菜谱「${plainName(recipe.name)}」`;
+    return `<span class="first-line${taken ? ' taken' : ''}"><b>${_t('首次打赢')}</b> ${what}${taken ? ' · ' + _t('已拿过') : ''}</span>`;
+  }
   // The fold on the expansion page: what is still to come, and what opens it. A save with everything open has no such page.
   function comingFold() {
     const list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id));
@@ -1212,12 +1282,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     giftGroup
   ];
   // The card after an expansion. lv: the new level, or 0 for gifts that were owed to a save from before (one message for all of them). A save with everything open only hears of its gifts.
-  function showOpens(lv, gifts) {
-    const groups = (lv && !allOpen() ? openGroups : [giftGroup]).map(g => g(lv, gifts)).filter(Boolean);
+  function showOpens(lv, gifts, more = []) {
+    const groups = [...(lv && !allOpen() ? openGroups : [giftGroup]).map(g => g(lv, gifts)).filter(Boolean), ...more];
     if (!groups.length || away) return Promise.resolve(false);
-    const text = `<span class="opens">${groups.map(g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`).join('')}</span>`;
+    const text = `<span class="opens">${groups.map(groupHtml).join('')}</span>`;
     cue('upgrade');
-    return ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: lv ? _t`扩建到 ${lv} 级` : _t('补送的菜谱'), text, yes: _t('好') });
+    return ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: lv ? _t`扩建到 ${lv} 级` : more.length ? _t('补送的奖励') : _t('补送的菜谱'), text, yes: _t('好') });
   }
   // After an expansion to the level now reached: the gifts, then the card.
   function afterExpand() {
@@ -1227,11 +1297,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     showOpens(dinerLevel(), gifts);
   }
   // On load: gifts owed to a save from before, once, as one message.
+  // The first-win gifts of bosses already beaten come in the same message.
   function catchUpGifts() {
-    const gifts = handOutGifts();
-    if (!gifts.length) return;
+    const gifts = handOutGifts(), owed = giftGroups(owedBossGifts());
+    if (!gifts.length && !owed.length) return;
     saveState();
-    showOpens(0, gifts);
+    showOpens(0, gifts, owed);
   }
   setTimeout(catchUpGifts, 1200);
   // One line under the expansion row: what the next level opens. A save with everything open hears only of the gifts.
@@ -6750,9 +6821,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
   function floorDeeds(floor) {
-    const d = floor?.deed || {}, boss = window.RIFT_ADVENTURE.BOSSES.find(b => b.key === d.boss), kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+    const A = window.RIFT_ADVENTURE, d = floor?.deed || {}, kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+    const beaten = d.bosses ? A.BOSSES.filter(b => A.bossBeaten(state.bestTimes, b.key, d.grade)).length : 0, gradeName = d.bosses ? A.GRADES[d.grade].name : '';   // any bosses, at this difficulty or a higher one
     return [d.explore && [_t`探索执照升到 Lv.${d.explore}`, state.exploreLv >= d.explore],
-      boss && [_t`打败${window.RIFT_ADVENTURE.GRADES[d.grade].name}难度的${boss.name}`, window.RIFT_ADVENTURE.bossBeaten(state.bestTimes, boss.key, d.grade)],
+      d.bosses && [d.bosses === 1 ? _t`打败任意一位首领（${gradeName}）` : _t`打败任意 ${d.bosses} 位首领（${gradeName}）（现有 ${beaten}）`, beaten >= d.bosses],
       d.farm && [_t`培育工厂升到 Lv.${d.farm}`, (state.farmLv || 1) >= d.farm],
       d.items && [_t`图鉴收集 ${d.items} 种素材（现有 ${kinds}）`, kinds >= d.items]].filter(Boolean);
   }
@@ -7148,6 +7220,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return _t`，只在${nameList(on.map(g => g.name))}难度`;
   }
   const waitRow = lv => ['🏗️', _t('扩建'), _t`扩建到 ${lv} 级后才会出现`];
+  // A boss recipe has one way only: the first win at 地狱 against its own boss.
+  function bossRecipeWay(id) {
+    const A = window.RIFT_ADVENTURE, key = Object.keys(D.BOSS_GIFTS).find(k => D.BOSS_GIFTS[k].recipe === id);
+    return key && ['👑', _t('首领'), _t`第一次打赢${A.GRADES[3].name}难度的${A.BOSSES.find(b => b.key === key).name}`];
+  }
   function itemWays(id) {
     const A = window.RIFT_ADVENTURE, it = D.ITEMS[id], { tier, cat } = it, F = D.FARM, out = [], known = state.discoveredItems.includes(id) || state.vault[id] > 0;
     if (foodWait(id)) return [waitRow(foodWait(id))];      // not opened by the diner's level yet: nothing else is true until then
@@ -7206,7 +7283,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: `<canvas class="vault-dish" data-plate="${d.id}" data-size="52"></canvas>`, name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
       ways: () => [['🧪', _t('菜品实验'), _t('自己做出来，或在别的餐厅吃会的。')]], about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
     return [...own, ...D.COLLECTION.map(r => { const ok = state.urUnlocked.includes(r.id);
-      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => recipeWait(r.id) ? [waitRow(recipeWait(r.id))] : [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
+      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => bossRecipeWay(r.id) ? [bossRecipeWay(r.id)] : recipeWait(r.id) ? [waitRow(recipeWait(r.id))] : [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
         about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
   }
   const codexTools = () => D.UTENSILS.map(u => { const ok = state.unlockedUtensils.includes(u.id);
@@ -8114,7 +8191,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     itemIco, mayUse, pickKey: PICK.key,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
     foodPool: (tier, cats, pure) => foodPool(tier, cats, new Set(), pure), opened: (id, wall) => wall ? lookOpen('item', id) : furnOpen(id),   // what the diner's level has opened
-    feature: featureOpen, featureNeed, bossWon: () => lockIn(true), news: tellFeatures,   // features that wait for boss wins: the card comes after the result page
+    feature: featureOpen, featureNeed, bossWon: bossWin, firstGift: firstGiftLine, news: tellFeatures,   // a win by hand: features that wait for boss wins (the card comes after the result page) and the gifts of the first win
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,

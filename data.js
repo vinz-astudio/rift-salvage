@@ -111,8 +111,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { j_power_cell: 30, j_servo: 40 }, { j_lens: 30, j_crystal_dish: 2 }, { j_memory_core: 40, j_alloy_plate: 80 }, { j_power_cell: 50, j_gold_platter: 2 }, { j_lens: 50, j_fiber: 100 },
     { j_memory_core: 60, j_silver_bowl: 4 }, { j_power_cell: 70, j_servo: 100 }, { j_star_steel: 5, j_lens: 60 }, { j_star_steel: 10, j_memory_core: 70 }, { j_rift_crystal: 10, j_power_cell: 80 }, { j_star_steel: 15, j_rift_crystal: 15 }];
   // Gold: a diner that cooks what its owner finds earns two to five times more than one that buys all food, and the prices count on that.
-  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,45000],[7,5,150000],[8,5,480000,{ explore: 2, farm: 2 }],[8,6,1100000],[9,6,2400000,{ boss: 'boss', grade: 0, farm: 3 }],
-    [9,7,6000000],[10,7,15000000,{ boss: 'boss2', grade: 1, farm: 4 }],[10,8,21000000],[11,8,29000000,{ boss: 'boss3', grade: 2, farm: 5 }],[12,8,37000000],[12,9,48000000,{ items: 200 }],
+  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,45000],[7,5,150000],[8,5,480000,{ explore: 2, farm: 2 }],[8,6,1100000],[9,6,2400000,{ bosses: 1, grade: 0, farm: 3 }],
+    [9,7,6000000],[10,7,15000000,{ bosses: 1, grade: 1, farm: 4 }],[10,8,21000000],[11,8,29000000,{ bosses: 3, grade: 1, farm: 5 }],[12,8,37000000],[12,9,48000000,{ items: 200 }],
     [13,9,60000000],[13,10,76000000],[14,10,94000000],[14,11,116000000],[15,11,142000000],[15,12,172000000],
     [16,12,208000000],[16,13,250000000],[17,13,302000000],[17,14,364000000],[18,14,438000000]]
     .map(([cols, rows, cost, deed], i) => ({ cols, rows, cost, deed, parts: FLOOR_PARTS[i - 10] }));

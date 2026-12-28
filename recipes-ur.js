@@ -46,7 +46,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('黑曜石板余温滋滋作响，肉汁与酒香完美交融。')
     },
     {
-      id: 'ur_07', name: _t('【UR】蔷薇蜜露水蜜桃冰'), steps: 4, reqLevel: 2,
+      id: 'ur_07', name: _t('【UR】蔷薇蜜露水蜜桃冰'), steps: 6, reqLevel: 3,
       utensils: [_t('旧时代冰柜')],
       materials: { p_peach_pure: 1, z_rose_syrup: 1, z_maple_drop: 1 },
       vesselId: 'j_crystal_dish', vesselName: _t('水晶棱镜碟'), isLiquid: true, edibleStars: 5, darkStars: 0,
@@ -55,7 +55,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     {
       id: 'ur_08', name: _t('【UR】伊比利亚雪灵芝煲'), steps: 7, reqLevel: 3,
       utensils: [_t('拼装煮锅'), _t('腌渍陶罐')],
-      materials: { m_pure_ham: 1, p_ice_mushroom: 1, z_pure_broth: 1 },
+      materials: { m_pure_ham: 1, p_ice_mushroom: 1, z_pure_broth: 1, m_boar_cheek: 1 },
       vesselId: 'cracked_pot', vesselName: _t('裂纹砂锅'), isLiquid: true, edibleStars: 5, darkStars: 0,
       desc: _t('火腿咸鲜吊出雪灵芝清雅甘甜。')
     },
@@ -97,10 +97,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('冰凉爽脆却带着微弱酸蚀感。')
     },
     {
-      id: 'ur_14', name: _t('【UR】火鸟翼蜂蜜焦糖烤'), steps: 6, reqLevel: 3,
+      id: 'ur_14', name: _t('【UR】火鸟翼蜂蜜焦糖烤'), steps: 7, reqLevel: 3,
       utensils: [_t('原始火把'), _t('温控烘烤机')],
-      materials: { m_phoenix_wing: 1, wild_honey: 1, nectar_glaze: 1, z_ghost_chili: 1 },
-      vesselId: 'j_coal_shovel', vesselName: _t('断柄铁煤铲'), isLiquid: false, edibleStars: 4, darkStars: 2,
+      materials: { m_phoenix_wing: 1, wild_honey: 1, nectar_glaze: 1, z_ghost_chili: 1, z_ember_salt: 1 },
+      vesselId: 'j_coal_shovel', vesselName: _t('断柄铁煤铲'), isLiquid: false, edibleStars: 5, darkStars: 0,
       desc: _t('用铁煤铲端上桌的炙热蜜汁烤翅！')
     },
     {
@@ -134,14 +134,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('闪烁蓝绿色电火花的浓稠液体，剧毒鉴赏家的挚爱。')
     },
     {
-      id: 'ur_19', name: _t('【UR】碎玻璃铁钉脆饼'), steps: 5, reqLevel: 2,
+      id: 'ur_19', name: _t('【UR】碎玻璃铁钉脆饼'), steps: 6, reqLevel: 3,
       utensils: [_t('废土油炸桶'), _t('研钵搅拌器')],
       materials: { broken_glass: 1, rust_nail: 1, z_chalk_dust: 1, waste_oil: 1 },
       vesselId: 'oil_drum_lid', vesselName: _t('油桶铁圆盖'), isLiquid: false, edibleStars: 0, darkStars: 5,
       desc: _t('咬下去火花四溅的终极硬核点心。')
     },
     {
-      id: 'ur_20', name: _t('【UR】焦黑轮胎皮卤双臭'), steps: 6, reqLevel: 3,
+      id: 'ur_20', name: _t('【UR】焦黑轮胎皮卤双臭'), steps: 5, reqLevel: 2,
       utensils: [_t('腌渍陶罐'), _t('拼装煮锅')],
       materials: { rubber_tire: 1, rotten_beef: 1, rad_fish: 1, z_fish_sauce_bad: 1 },
       vesselId: 'rotten_boot', vesselName: _t('烂靴子'), isLiquid: true, edibleStars: 1, darkStars: 5,
@@ -220,18 +220,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('一口下去辐射值都感觉降了一半的药膳汤。')
     },
     {
-      id: 'ur_31', name: _t('【UR】星尘草莓千层冰糕'), steps: 6, reqLevel: 3,
+      id: 'ur_31', name: _t('【UR】星尘草莓千层冰糕'), steps: 4, reqLevel: 2,
       utensils: [_t('旧时代冰柜'), _t('研钵搅拌器')],
       materials: { star_berry: 1, p_cherry_pure: 1, stardust_sugar: 1, z_butter_cream: 1 },
       vesselId: 'j_brass_tray', vesselName: _t('铜制天平托盘'), isLiquid: false, edibleStars: 5, darkStars: 0,
       desc: _t('仿佛星河凝结而成的甜点杰作。')
     },
     {
-      id: 'ur_32', name: _t('【UR】渊海利维坦辣味翅汤'), steps: 8, reqLevel: 4,
+      id: 'ur_32', name: _t('【UR】渊海章鱼辣味翅汤'), steps: 8, reqLevel: 4,
       utensils: [_t('拼装煮锅'), _t('腌渍陶罐'), _t('温控烘烤机')],
-      materials: { s_leviathan_fin: 1, s_abyss_pearl: 1, z_pure_broth: 1, z_ghost_chili: 1 },
-      vesselId: 'beast_pelvis', vesselName: _t('巨兽骨盆皿'), isLiquid: true, edibleStars: 4, darkStars: 2,
-      desc: _t('8 步工序铸就的终极海味，满座皆惊。')
+      materials: { s_octopus_ring: 1, s_abyss_pearl: 1, z_pure_broth: 1, z_ghost_chili: 1 },
+      vesselId: 'beast_pelvis', vesselName: _t('巨兽骨盆皿'), isLiquid: true, edibleStars: 5, darkStars: 0,
+      desc: _t('8 步工序煮出的弹牙海味，辣得满座皆惊。')
     }
   ];
 
@@ -378,6 +378,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   // Recipes handed over on reaching a level: a tier (0 to 5) or one recipe. 26 in all.
   D.LEVEL_GIFTS = [[],[0,0],[0,1],[1,1],[1,1],[2,2],[2,2],[2,2],[3,3],[3,3],[3],[3],[4],[4],[4],[4],['ur_27'],['ur_06']];
+  // What the first win by hand of each boss gives. foods[0]: first win at 简单, foods[1]: at 普通 (3 foods each; they are opened for good and 2 pieces of each come along).
+  // recipe: the boss's own recipe, once, at the first win at 地狱; it is in no other source. Hard and hell also give a title, a frame and a medal (honors.js).
+  const foods = line => line.split(' ');
+  D.BOSS_GIFTS = {
+    boss: { foods: [foods('m_ox_tripe p_flame_chili steel_turtle'), foods('m_frost_ribeye m_mutant_rib m_pork_jowl')], recipe: 'ur_19' },
+    boss2: { foods: [foods('s_octopus_ring s_catfish s_sea_bream'), foods('pure_salmon s_tuna_belly s_lobster')], recipe: 'ur_32' },
+    boss3: { foods: [foods('p_iron_yam p_milk_shroom p_night_orchid'), foods('golden_matsutake p_morel p_cloud_ear')], recipe: 'ur_07' },
+    boss4: { foods: [foods('m_hound_neck m_goat_chop m_boar_cheek'), foods('m_pure_tender m_elk_rib m_lamb_saddle')], recipe: 'ur_08' },
+    boss5: { foods: [foods('z_vinegar_rice z_chili_oil z_ghost_chili'), foods('z_pure_broth z_red_wine z_miso_paste')], recipe: 'ur_14' }
+  };
   // The features that wait for a diner level (the others wait for boss wins, see FEATURES in app.js). honors.js reads `rank`, duel.js and social.js ask the game.
   D.FEATURE_LEVEL = { friends: 3, rank: 4, duel: 5 };
   D.FEATURE_IDS = ['friends', 'rank', 'duel', 'event', 'shop', 'sweep'];   // in the order the expansion page lists them

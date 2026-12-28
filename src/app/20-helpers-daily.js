@@ -177,7 +177,8 @@
   function mergeOpen(a, b) {
     const join = (x, y) => [...new Set([...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])])], gifts = join(a?.gifts, b?.gifts).sort((p, q) => p - q), part = {};
     for (const lv of join(Object.keys(a?.part || {}), Object.keys(b?.part || {}))) if (!gifts.includes(+lv)) part[lv] = Math.max(a?.part?.[lv] || 0, b?.part?.[lv] || 0);
-    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, feats: join(a?.feats, b?.feats), ...(Object.keys(part).length ? { part } : {}) };
+    const taken = join(a?.taken, b?.taken);
+    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, feats: join(a?.feats, b?.feats), ...(taken.length ? { taken } : {}), ...(Object.keys(part).length ? { part } : {}) };
   }
   // The recipe a gift hands over: a tier gives a random open recipe of it that is not learned yet; an id gives that recipe, or if it is known another open one of its tier. Null: none open.
   function giftRecipe(gift) {
@@ -254,6 +255,73 @@
     cue('upgrade');
     Promise.resolve(ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: _t('新玩法'), text: `<span class="opens"><span class="opens-group"><b>${_t('新玩法')}<em>${list.length}</em></b><span class="opens-pics">${featureRows(list)}</span></span></span>`, yes: _t('好') })).catch(() => {});
   }
+  // ---- What the first win by hand of a boss gives (D.BOSS_GIFTS). state.open.taken keeps what was given: bossKey(boss, difficulty), for 简单, 普通, 困难 and 地狱.
+  // A win at a higher difficulty gives the lower ones not yet given. 简单 and 普通: 3 foods (open for good, 2 pieces of each). 困难: a title, a frame and a medal (honors.js: they wait to be
+  // claimed in the portrait window). 地狱: the same, and the recipe of the boss, once. All five beaten at 困难: the pan. Practice and quick wins never come here.
+  const takenGift = (key, grade) => !!state.open?.taken?.includes(window.RIFT_ADVENTURE.bossKey(key, grade));
+  const noGifts = () => ({ foods: [], recipes: [], marks: [], pan: false });
+  function givePan() {
+    const A = window.RIFT_ADVENTURE;
+    if (state.rares.includes('star_pan') || !A.BOSSES.every(b => A.bossBeaten(state.bestTimes, b.key, 2))) return false;
+    state.rares.push('star_pan'); A.gainGear(state.adv, 'star_pan');
+    if (!state.adv.locked.includes('star_pan')) state.adv.locked.push('star_pan');
+    return true;
+  }
+  function giveBossGifts(key, top) {
+    const o = state.open, got = noGifts(), table = D.BOSS_GIFTS[key];
+    if (!o || !table) return got;
+    for (let g = 0; g <= top; g++) {
+      if (takenGift(key, g)) continue;
+      (o.taken ||= []).push(window.RIFT_ADVENTURE.bossKey(key, g));
+      for (const id of table.foods[g] || []) {
+        if (!D.ITEMS[id]) continue;
+        if (!o.foods.includes(id)) o.foods.push(id);
+        state.vault[id] = (state.vault[id] || 0) + 2; markDiscoveredItem(id); got.foods.push(id);
+      }
+      const r = g === 3 && D.UR_RECIPES.find(x => x.id === table.recipe);
+      if (r && !state.urUnlocked.includes(r.id)) { learnUR(r); got.recipes.push(r); }
+      if (g >= 2 && window.RIFT_HONORS.isOpen(state)) got.marks.push(key + (g === 2 ? '_h' : '_x'));
+    }
+    return got;
+  }
+  // The groups of a card for what was given: [{ title, count, html }].
+  function giftGroups(got) {
+    const H = window.RIFT_HONORS;
+    return [got.foods.length && { title: _t('新食材（各 2 份）'), count: got.foods.length, html: got.foods.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') },
+      giftGroup(0, got.recipes),
+      got.marks.length && { title: _t('称号、头像框和勋章'), count: got.marks.length, html: got.marks.map(id => `<i class="gift">${H.medal(id, 30)}<b>${H.MARKS.find(m => m.id === id).name}<small>${_t('在「头像」里领取')}</small></b></i>`).join('') },
+      got.pan && { title: _t('奇珍'), count: 1, html: `<i class="gift">${D.rarePic('star_pan')}<b>${D.EQUIP_ITEMS.star_pan.name}<small>${_t('已放进装备仓库，并且上了锁。')}</small></b></i>` }].filter(Boolean);
+  }
+  const groupHtml = g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`;
+  // After a win by hand: the gifts of its difficulty, as the block of the result page.
+  function bossWin(key, grade) {
+    lockIn(true);
+    const got = giveBossGifts(key, grade);
+    if (grade >= 2 && givePan()) got.pan = true;
+    const groups = giftGroups(got);
+    return groups.length ? `<div class="first-gifts"><b>${_t('首次打赢奖励')}</b><span class="opens">${groups.map(groupHtml).join('')}</span></div>` : '';
+  }
+  // What a save with wins from before is owed: the gifts of the best win at each boss, and the pan. Gives them (once, open.taken) and says what.
+  function owedBossGifts() {
+    const A = window.RIFT_ADVENTURE, all = noGifts();
+    for (const b of A.BOSSES) {
+      const top = [3, 2, 1, 0].find(g => A.bossBeaten(state.bestTimes, b.key, g));
+      if (top === undefined) continue;
+      const got = giveBossGifts(b.key, top);
+      all.foods.push(...got.foods); all.recipes.push(...got.recipes); all.marks.push(...got.marks);
+    }
+    all.pan = givePan();
+    return all;
+  }
+  // The line on the page of each difficulty: what its first win gives, and whether it was taken.
+  function firstGiftLine(key, grade) {
+    const table = D.BOSS_GIFTS[key];
+    if (!table) return '';
+    const taken = takenGift(key, grade), recipe = D.UR_RECIPES.find(x => x.id === table.recipe);
+    const what = grade < 2 ? `<span class="opens-pics">${table.foods[grade].map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('')}</span>`
+      : grade === 2 ? _t('称号、头像框和勋章') : _t`称号、头像框、勋章和菜谱「${plainName(recipe.name)}」`;
+    return `<span class="first-line${taken ? ' taken' : ''}"><b>${_t('首次打赢')}</b> ${what}${taken ? ' · ' + _t('已拿过') : ''}</span>`;
+  }
   // The fold on the expansion page: what is still to come, and what opens it. A save with everything open has no such page.
   function comingFold() {
     const list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id));
@@ -270,12 +338,12 @@
     giftGroup
   ];
   // The card after an expansion. lv: the new level, or 0 for gifts that were owed to a save from before (one message for all of them). A save with everything open only hears of its gifts.
-  function showOpens(lv, gifts) {
-    const groups = (lv && !allOpen() ? openGroups : [giftGroup]).map(g => g(lv, gifts)).filter(Boolean);
+  function showOpens(lv, gifts, more = []) {
+    const groups = [...(lv && !allOpen() ? openGroups : [giftGroup]).map(g => g(lv, gifts)).filter(Boolean), ...more];
     if (!groups.length || away) return Promise.resolve(false);
-    const text = `<span class="opens">${groups.map(g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`).join('')}</span>`;
+    const text = `<span class="opens">${groups.map(groupHtml).join('')}</span>`;
     cue('upgrade');
-    return ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: lv ? _t`扩建到 ${lv} 级` : _t('补送的菜谱'), text, yes: _t('好') });
+    return ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: lv ? _t`扩建到 ${lv} 级` : more.length ? _t('补送的奖励') : _t('补送的菜谱'), text, yes: _t('好') });
   }
   // After an expansion to the level now reached: the gifts, then the card.
   function afterExpand() {
@@ -285,11 +353,12 @@
     showOpens(dinerLevel(), gifts);
   }
   // On load: gifts owed to a save from before, once, as one message.
+  // The first-win gifts of bosses already beaten come in the same message.
   function catchUpGifts() {
-    const gifts = handOutGifts();
-    if (!gifts.length) return;
+    const gifts = handOutGifts(), owed = giftGroups(owedBossGifts());
+    if (!gifts.length && !owed.length) return;
     saveState();
-    showOpens(0, gifts);
+    showOpens(0, gifts, owed);
   }
   setTimeout(catchUpGifts, 1200);
   // One line under the expansion row: what the next level opens. A save with everything open hears only of the gifts.

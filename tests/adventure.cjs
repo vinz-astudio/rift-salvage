@@ -373,7 +373,7 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
     for (let i = 0; i < 9; i++) A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, A.VENOM.most); }
 }
 // Drops climb with the grade: each has a best tier no easier one reaches, for materials and gear alike, whatever the licence, and the shares add up.
-A.GRADES.forEach((g, i) => { assert.equal(g.loot.reduce((n, p) => n + p, 0), 100); assert.equal(g.loot.length - 1, i + 2); assert.deepEqual(Array.from(g.gear), [i + 1, i + 2]); });
+A.GRADES.forEach((g, i) => { assert.equal(g.loot.reduce((n, p) => n + p, 0), 100); assert.equal(g.loot.length - 1, i + 2 + (g.id === 'normal' ? 1 : 0), 'normal also drops a little of tier V, so that no food is found only at hard or hell'); assert.deepEqual(Array.from(g.gear), [i + 1, i + 2]); });
 for (const g of A.GRADES) for (const t of g.gear) for (let i = 0; i < 200; i++) assert.equal(x.g.D.rollRandomEquip(5, t, t).tier, t);
 // At hard and hell the game of each boss comes up 30 % more often, easy and normal stay as they were.
 { const of = i => A.BOSSES[i].grades, was = [[8, 'bare'], [1, 'flow'], [.9, 'twin'], [.3, 'hop'], [1, 'bite']];
@@ -603,6 +603,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); };
   for (const [i, base] of y.A.BOSSES.entries()) for (const boss of base.grades) {
     y.rnd(.6); for (let g = boss.grade + 1; g < 4; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }
+    (s.open ||= {}).taken = y.A.BOSSES.flatMap(b => [0, 1, 2, 3].map(g => y.A.bossKey(b.key, g)));   // the first-win gifts are tested in bossgifts.cjs; here only the loot
     pick(i, boss.grade); a.sta = 100; s.energy = 12; a.equipBag = []; const vault = { ...s.vault }, gold = s.gold;
     y.get('raidGo').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100); assert.equal(s.energy, 11, 'one energy, no stamina');
     const b = y.g.target.battle, also = y.g.target.boss.also; assert.equal(!!also, boss.grade === 3, 'only hell mixes'); if (also) assert.notEqual(also.key, boss.key); assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes

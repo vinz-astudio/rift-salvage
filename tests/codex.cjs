@@ -38,7 +38,7 @@ for (const id of ALL) { const { tier, cat } = D.ITEMS[id], text = way[id]['首�
   assert.equal(!!text, on.length > 0, id); if (!text) continue;
   assert(text.includes(A.BOSSES.find(b => b.cat === cat).name), id); assert.equal(text.includes('其他首领'), cat !== 'junk', id);
   assert.equal(on.length < 4, text.includes('难度'), id); if (on.length < 4) assert(text.includes(on[0].name), id); }
-assert(way.ember_heart['首领'].includes('困难以上难度') && ALL.filter(id => D.ITEMS[id].tier === 5).every(id => way[id]['首领'].includes('只在地狱')));
+assert(way.ember_heart['首领'].includes('普通以上难度') && ALL.filter(id => D.ITEMS[id].tier === 5).every(id => way[id]['首领'].includes('只在地狱')));
 // The market, ordering, traders, swap orders and the event.
 { const got = new Set(); for (let h = 1; h < 1500; h++) { state.market.hourIdx = -1; g.market(h * 3600000); state.market.offers.forEach(o => got.add(o.id)); }
   same('食材市场', got); same('订货', ALL.filter(g.canOrder), id => !!way[id]['食材市场']?.includes('指定订货')); }
