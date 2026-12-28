@@ -3490,6 +3490,9 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .ds-tofu i:is([style*="--n:4"],[style*="--n:5"],[style*="--n:6"],[style*="--n:7"]),.ds-splat i{background-position:calc((var(--n) - 4) * 100% / 3) 100%} .ds-tofu.ghost{opacity:.22}
 .ds-tofu em{position:absolute;height:5.5%;border:max(2px,calc(var(--cell) * .014)) solid #4a2c22;border-radius:99px;background:#f3dfba}
 .ds-blade{width:0;height:0} .ds-blade i{position:absolute;height:calc(var(--cell) * .34);top:calc(var(--cell) * -.17);background:url('./art/duel-tofu.webp') 100% 100%/400% 200%;background-size:400% auto}
+.ds-dim{inset:-10%;background:#120a16a6;opacity:0} .ds-blade.slow i{transform-origin:0 50%;transform:scale(0)}
+.ds-cleaver{--k:calc(var(--cell) * .84);width:var(--k);height:var(--k);margin:calc(var(--k) * -.3) 0 0 calc(var(--k) * -.345);transform-origin:34.5% 30%;background:url('./art/duel-knife.webp') 0 0/200% 100% no-repeat;opacity:0;will-change:transform}
+.ds-share{width:80px;margin:-15px -40px;color:#fff3d8;font-size:26px;line-height:30px;font-weight:900;text-align:center;-webkit-text-stroke:6px #2b1720;paint-order:stroke fill}
 .ds-flash{inset:0;background:#fff;opacity:0} .ds-flash.soft{background:#ffd98a66} .ds-flash.milk{background:#fff6e2}
 .ds-splat{inset:0} .ds-splat i{inset:auto;left:calc(50% - 72cqw);top:calc(46% - 72cqw);width:144cqw;height:144cqw;transform-origin:50% 0} .ds-splat .drip{top:52%;left:4%;width:92cqw;height:92cqw}
 .ds-tag{left:50%;top:calc(var(--cy) + var(--r) * 1.23 + 6px);margin-left:-110px;width:220px;padding:7px 12px;border:3px solid #4a2c22;border-radius:14px;background:var(--hue);color:#2b1720;font-size:18px;font-weight:900;line-height:1.15;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
