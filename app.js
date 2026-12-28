@@ -204,6 +204,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
+    story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
@@ -400,6 +401,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now && g.v < 6) { if (sets[1] > 4) sets[1]++; if (sets[1] >= 4) delete seen[1]; }   // up to v13.100 the diner's set had no step for the stock page, now its fifth
     save.guide = { v: 6, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
+    const tale = obj(save.story) ? save.story : {}, scenes = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99);   // the scenes read; those of an older save that are only in the list
+    save.story = { seen: scenes(tale.seen), ...(scenes(tale.held).length ? { held: scenes(tale.held) } : {}), ...(tale.old === true ? { old: true } : {}) };
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -887,6 +890,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV, wageV and waiterV are not in the defaults: an old save still says what it had
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
+      if (!saved.story) parsed.story = { seen: [], old: true };   // a save from before the story: story.js sorts out what it has reached
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -1055,6 +1059,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function rollRare(on) {
     const r = D.RARES.find(x => x.on === on && !state.rares.includes(x.id) && Math.random() < x.p);
     if (!r) return null;
+    foundRare(r);
+    return r;
+  }
+  // The story of the diner (story.js) gives one: just as if it had been found, and nothing at all when the player has it already.
+  function giveRare(id) {
+    const r = D.RARES.find(x => x.id === id);
+    if (!r || state.rares.includes(id) || (r.tab === 'recipe' && state.urUnlocked.includes(id))) return false;
+    foundRare(r);
+    return true;
+  }
+  function foundRare(r) {
     state.rares.push(r.id);
     if (r.tab === 'recipe' && !state.urUnlocked.includes(r.id)) learnUR(D.UR_RECIPES.find(x => x.id === r.id));
     if (r.own && r.tab === 'furn') state.furnitureInv[r.id] = (state.furnitureInv[r.id] || 0) + 1;
@@ -1064,7 +1079,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
     pushEvent(_t`✨ 找到奇珍「${name}」`);
     setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }); }, 700);
-    return r;
   }
   function pushEvent(txt) {
     if (away) return;
@@ -9156,6 +9170,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Puts another save in place and starts the game again with it. note goes into the sync record.
   function switchSave(full, note) {
     const { map, ...next } = full;
+    if (next.story && state.story) next.story = window.RIFT_STORY?.merge(next.story, state.story) || next.story;   // what was read on either side stays read
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
     Object.assign(sync, note); keepSync();
     leaving = true;
@@ -9529,6 +9544,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (window.RIFT_LESSONS?.ready) add('#btnLessons', REST);
+    // A story of the diner that is not read yet: its row on the pages that list the quest, and its place in the list of stories.
+    if (window.RIFT_STORY?.unread().length) {
+      add('#storyRow', '#btnLessons', REST); inWindow('#storyRow', 'daily'); add('#storyRow', '[data-atab="guide"]', '#btnAccount');
+      for (const id of window.RIFT_STORY.unread()) add(`[data-story="${id}"]`);
+    }
     if (floorReady(floor)) inWindow('#btnExpand', 'rest', 'upg');
     for (const [key, u] of Object.entries(D.UPGRADES)) {
       const lv = state.upgrades[key];
@@ -9643,7 +9663,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
     get choosing() { return !!pendingCloudConflict; },      // the player is asked which progress to go on with
     get entered() { return entered(); },
-    giveEnergy,
+    giveEnergy, giveRare,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {

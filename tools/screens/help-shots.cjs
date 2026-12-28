@@ -6,6 +6,9 @@ const [langs = 'zh,en', only = ''] = process.argv.slice(2);
 // The battle and the cruise are private to app.js. Only the copy served to this tool hands them out.
 const HOOK = `window.__UI = { get t() { return activeTarget; }, set angle(v) { capAngle = v; }, set combo(v) { capCombo = v; }, setMainMode, showMerchantPrompt, restoreExploration, renderHoleReadout, renderLab, get lab() { return lab; } };\n`;
 
+// The diner's story (story.js): the card that is open is closed, and every scene counts as read.
+const quiet = () => { const t = window.RIFT_STORY?._test; if (!t) return; if (t.cur) t.close(); t.skipAll(); };
+
 async function newPage(browser, lang, fresh) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'zh-CN' });
   const page = await ctx.newPage(); page.setDefaultTimeout(10000); page.on('dialog', d => d.accept());
@@ -17,6 +20,7 @@ async function newPage(browser, lang, fresh) {
   const js = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms);
   const tap = async (sel, ms = 350) => { await js(s => { const el = document.querySelector(s); if (!el) throw new Error('no ' + s); el.click(); }, sel); await wait(ms); };
   await tap('#btnEnterGame', 1200); await js(() => document.getElementById('closeBossLook')?.click());
+  await js(quiet); await wait(300); await js(quiet);   // the card of the diner's story (story.js) would lie over every picture
   if (!fresh) {
     await js(en => {
       const G = RIFT_GAME, D = G.D, s = G.state;
@@ -31,6 +35,7 @@ async function newPage(browser, lang, fresh) {
       s.bestTimes[RIFT_ADVENTURE.bossKey(RIFT_ADVENTURE.BOSSES[0].key, 0)] = 41.3;
       G.save(); G.hud();
     }, lang === 'en');
+    await js(quiet);   // floor 2 has reached a scene
     await wait(400);
   }
   return { page, js, wait, tap, end: () => ctx.close() };

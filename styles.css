@@ -2668,6 +2668,31 @@ span.rarity {
 .quest-row span { flex:1; min-width:0; display:flex; flex-direction:column; } .quest-row small { font-size:13px; } .quest-row b { font-size:15px; color:#ffcf8a; } .quest-row i { flex:none; font-style:normal; font-weight:900; }
 @media(max-height:620px){ .guide-sheet { --art:80px; height:96%; gap:6px; padding-block:9px; } .guide-sheet h2 { font-size:19px; } .guide-sheet #guideBody { gap:7px; } .guide-sheet .help-lines { font-size:14px; line-height:1.45; } .guide-sheet .help-lines li { margin-bottom:3px; } .guide-gift { padding-block:7px; } .guide-gift ul { margin-top:4px; } }
 .quest-chapter h3 { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; } .quest-chapter h3 .pill-btn { min-height:40px; } .quest-chapter h3 small { font-size:13px; color:#fff0d2; }
+/* The story of the diner (story.js): a card with a picture (3:2, never cropped) and lines told one tap at a time, and the page that lists all stories.
+   The card is equally high for every line; earlier lines of a picture stay above the new one only while they fit. */
+.story-modal { z-index:57; }
+.story-sheet { --warm:linear-gradient(#f4dcae, #e2a96a); max-width:370px; height:min(560px, calc(var(--dvh) * 92)); max-height:none; gap:8px; padding:12px; }
+.story-pic { flex:none; position:relative; box-sizing:border-box; width:100%; aspect-ratio:3 / 2; overflow:hidden; border-radius:10px; border:2px solid #6b4a3a; background:var(--warm); }
+.story-pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity .25s; }
+.story-pic.shown img { opacity:1; }
+.story-text { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.story-past { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; gap:3px; color:#b9a994; font-size:13px; line-height:1.4; }
+.story-past p { margin:0; flex:none; } .story-past b { margin-right:6px; color:#d9b27c; font-weight:800; }
+.story-who { flex:none; height:24px; margin-top:4px; display:flex; align-items:center; }
+.story-who b { padding:1px 10px; border-radius:999px; background:#efad56; color:#3a2012; font-size:12px; font-weight:900; }
+.story-line { flex:none; margin:0; min-height:4.35em; color:#fff0d2; font-size:19px; font-weight:800; line-height:1.45; }
+.story-sheet .craft-btn { flex:none; min-height:48px; font-size:16px; }
+.story-keys { flex:none; justify-content:center; }
+html[lang="en"] .story-line { font-size:18px; }
+@media(max-height:620px){ .story-sheet { gap:6px; padding:10px; } .story-line { font-size:18px; } .story-past { font-size:12px; } html[lang="en"] .story-line { font-size:17px; } }
+.story-row { position:relative; display:flex; align-items:center; gap:10px; width:100%; min-height:62px; padding:6px 10px 6px 6px; border:2px solid #6b4a3a; border-radius:12px; background:#3a2a22; color:#fff0d2; font:inherit; text-align:left; cursor:pointer; }
+.story-row.new { border-color:#efad56; }
+.story-row:disabled { opacity:.6; cursor:default; }
+.story-row > span:not(.story-thumb) { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.story-row b { font-size:15px; color:#ffcf8a; } .story-row small { font-size:12px; color:#d9c4a0; } .story-row em { font-style:normal; font-weight:900; color:#ffb35c; }
+.story-thumb { flex:none; position:relative; width:72px; aspect-ratio:3 / 2; overflow:hidden; border-radius:8px; background:linear-gradient(#f4dcae, #e2a96a); display:grid; place-items:center; color:#7a5a48; font-size:22px; font-weight:900; }
+.story-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.story-row.todo::after, .story-entry.todo::after { top:6px; right:8px; }
 /* Lessons: a page with every feature, and a page for each with its three levels */
 .lesson-intro { font-size:14px; line-height:1.4; } .lesson-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .lesson-card { display:grid; grid-template-columns:42px 1fr; align-items:center; gap:4px 8px; min-height:64px; padding:8px; border:2px solid #7a5746; border-radius:12px; background:#0003; color:#fff0d2; font:inherit; text-align:left; cursor:pointer; }

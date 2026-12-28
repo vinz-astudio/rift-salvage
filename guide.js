@@ -351,7 +351,8 @@
   const active = () => { const g = S().guide; return !g.done && !g.off && !!step(); };
   const reached = s => s.count ? s.count() >= s.goal : !!s.done();
   // Nothing else is open that the player has to answer first.
-  const calm = () => $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && $('awayCard').hidden && $('advCard').hidden && !has('.merchant-modal.open:not(#guideModal)');
+  // A story of the diner (story.js) that is about to play, or is playing, goes first: no card, talk or bar of the quest comes in between.
+  const calm = () => $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && $('awayCard').hidden && $('advCard').hidden && !has('.merchant-modal.open:not(#guideModal)') && !window.RIFT_STORY?.busy();
 
   // ---- What is said the first time the way leads to a thing. aim: the selector of that step. Each line: [what it lights up, '' = the thing itself; the words].
   // '@.x' = the box .x the thing stands in; a * at the end of aim = whatever begins like that. in: only in these steps. Short lines, one idea each. Numbers come from the rules of the game.
@@ -536,7 +537,9 @@
     if (s.pack && !s.ch && here() > 0) g.seen[here()] = 0;   // the closing card has just said where to go: no second card on top of it
     if (CHAPTERS.every((_, ch) => over(ch))) g.done = true;
     G.cue('coin'); G.touch(); G.save(); G.hud();
-    if (g.done) openLast(s.ch); else if (s.pack) openChapter(s.ch); else if (calm() && !reached(step())) openCard();
+    // The story of a finished set is told first, and the closing card follows it (story.js). Without a story to tell, the card comes at once.
+    const closing = g.done ? () => openLast(s.ch) : s.pack ? () => openChapter(s.ch) : null;
+    if (closing) { if (!window.RIFT_STORY?.before(s.ch, closing)) closing(); } else if (calm() && !reached(step())) openCard();
     tick();
   }
   // Burnt everything before a dish was made: a little more to try with.
@@ -552,7 +555,7 @@
   function tick() {
     if (document.hidden) return;
     // show must be a real true or false: it is compared with bar.hidden. A null here kept a stopped bar on screen.
-    const lesson = window.RIFT_LESSONS?.current(), on = active(), show = !!(on || lesson) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting, bar = $('guideBar');
+    const lesson = window.RIFT_LESSONS?.current(), on = active(), show = !!(on || lesson) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && !window.RIFT_STORY?.busy(), bar = $('guideBar');
     $('app').classList.toggle('guide-calm', on && !lesson && here() === 0);
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) { hush(false); hide(); return; }
@@ -717,5 +720,6 @@
   const row = () => S().guide.done && !missed() ? '' : `<button class="quest-row" id="questRow"><span><b>${_t('主线任务')}</b><small>${missed() ? _t('老店也能补做，做过的马上领奖') : step() ? `${CHAPTERS[here()]} · ${step().title}` : _t('别处还有任务')}</small></span><i>${total()}/${STEPS.length} ›</i></button>`;
   // What the lessons (lessons.js) share with the main quest.
   const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toStock, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
-  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
+  // The rows on the pages that list the quest: the quest itself, and the story of the diner beneath it (story.js).
+  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row: () => row() + (window.RIFT_STORY?.row() || ''), over, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

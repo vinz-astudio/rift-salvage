@@ -12,6 +12,7 @@ try {
     s.staff.push(m('c1', 'chef', 0, 0, 6), m('c2', 'chef', 1, 1, 3), m('w1', 'waiter', 2, 2, 3)); s.floor = 10; s.farmLv = 5; s.farmHalls = 2; s.exploreLv = 3;
     [['荧光玉米沙拉', { blue_corn: 1 }], ['炭烤牛肉', { rotten_beef: 1 }], ['霜火莲镜蟹锅', { p_frost_lotus: 1, s_mirror_crab: 1 }]].forEach(([name, materials], i) => { s.dishes.push({ id: i + 1, name: _t.any(name), isUR: false, reqLevel: 1, steps: 1, edibleStars: 3, darkStars: 0, methods: ['flame'], utensils: [], materials }); s.menu[i + 1] = { active: true, price: 60 }; });
     s.dishes.push({ id: 'u1', ...D.UR_RECIPES[0], isUR: true }); for (const id of Object.keys(D.EQUIP_ITEMS).slice(0, 9)) s.adv.gearInv[id] = 1; s.adv.sp = 9; })()`);
+  await p.quiet();   // floor 10 has reached scenes of the diner's story (story.js): none may lie over the pages
   await page('btnRest', 'rest:upg'); await shot('upg'); await page('btnRest', 'rest:hire'); await shot('hire'); await page('btnRest', 'rest:crew'); await shot('crew'); await js(`document.querySelector('#restCrewPane .staff-card')?.click()`); await sleep(400); await shot('crew-one');
   await page('btnMenu', 'menu:price'); await shot('menu'); await page('btnKitchen', 'kitchen:tools'); await shot('tools'); await page('btnKitchen', 'kitchen:market'); await shot('market'); await click('[data-order-tab="1"]', 500); await shot('order'); await click('closeDrawer', 500);
   await sleep(2500); await shot('diner'); await click('btnLessons', 700); await shot('lessons');

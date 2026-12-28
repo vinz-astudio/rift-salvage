@@ -129,6 +129,17 @@
   function rollRare(on) {
     const r = D.RARES.find(x => x.on === on && !state.rares.includes(x.id) && Math.random() < x.p);
     if (!r) return null;
+    foundRare(r);
+    return r;
+  }
+  // The story of the diner (story.js) gives one: just as if it had been found, and nothing at all when the player has it already.
+  function giveRare(id) {
+    const r = D.RARES.find(x => x.id === id);
+    if (!r || state.rares.includes(id) || (r.tab === 'recipe' && state.urUnlocked.includes(id))) return false;
+    foundRare(r);
+    return true;
+  }
+  function foundRare(r) {
     state.rares.push(r.id);
     if (r.tab === 'recipe' && !state.urUnlocked.includes(r.id)) learnUR(D.UR_RECIPES.find(x => x.id === r.id));
     if (r.own && r.tab === 'furn') state.furnitureInv[r.id] = (state.furnitureInv[r.id] || 0) + 1;
@@ -138,7 +149,6 @@
     const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
     pushEvent(_t`✨ 找到奇珍「${name}」`);
     setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }); }, 700);
-    return r;
   }
   function pushEvent(txt) {
     if (away) return;
