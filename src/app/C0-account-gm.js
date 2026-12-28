@@ -71,7 +71,7 @@
       $('gmActions').innerHTML = enabled ? _t`
         <div class="account-card highlight">
           <div class="gm-row"><strong>🔪 踢馆测试店</strong><button class="pill-btn amber" id="gmDuel">去踢馆</button></div>
-          <div class="gm-hint">自己摆好一家假的守门店，再去踢它。不限次数，名声不变。</div>
+          <div class="gm-hint">自己摆好一家假的守馆店，再去踢它。不限次数，名声不变。</div>
         </div>
         <div class="account-card highlight">
           <div class="gm-row"><strong>${COIN}金币</strong><button class="pill-btn amber" id="gmGold">+10,000 金币</button></div>
