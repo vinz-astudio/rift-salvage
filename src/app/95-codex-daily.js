@@ -28,7 +28,7 @@
     const grow = D.growPlan(id), make = D.makePlan(id), swap = swapLevel(id);
     if (grow) out.push(['🌱', _t('培育'), _t`工厂 Lv.${grow.lv} 起可以种养` + (tier > F.startTier ? _t('，要先有 1 份样本') : '') + _t('。')]);
     if (make) out.push(['⚗️', _t('加工坊'), _t`工厂 Lv.${make.lv} 起可以做` + (known ? _t('：') + partList(make.needs) : '') + _t('。')]);
-    if (swap) out.push(['📋', _t('交换订单'), _t`工厂 Lv.${swap} 起，用收成来换。`]);
+    if (swap) out.push(['📋', _t('交换订单'), _t`工厂 Lv.${swap} 起，用养料来换。`]);
     if (id === F.scrap) out.push(['🍽️', _t('餐厅'), _t`每做 ${F.scrapEvery} 道菜留下 1 份。`]);
     if (tier <= GATHER_TOP) out.push(['🧺', _t('自动采集'), _t('菜单上的菜用到它又缺货时，会自己带回来。')]);
     if (window.RIFT_EVENTS.paid(id)) out.push(['🏆', _t('首领狂想'), tier >= window.RIFT_EVENTS.PICKED ? _t('每周结算的奖励里可以自选，要先见过它。') : _t('每周结算的奖励里会有。')]);

@@ -42,8 +42,11 @@ assert(way.ember_heart['首领'].includes('困难以上难度') && ALL.filter(id
 { const got = new Set(); for (let h = 1; h < 1500; h++) { state.market.hourIdx = -1; g.market(h * 3600000); state.market.offers.forEach(o => got.add(o.id)); }
   same('食材市场', got); same('订货', ALL.filter(g.canOrder), id => !!way[id]['食材市场']?.includes('指定订货')); }
 for (const m of D.MERCHANT_TYPES) { const got = new Set(); for (let i = 0; i < 6000; i++) g.offer(m, 1 + i % 5).offer.forEach(o => got.add(o.id)); same(m.name, got, id => !!way[id]['旅商']?.includes(m.name)); }
+// Swap orders bring what the player lacks, so with an empty store everything can come.
+const kept = state.vault; state.vault = {};
 for (let lv = 1; lv <= 5; lv++) { const got = new Set(); state.farmLv = lv; for (let i = 0; i < 6000; i++) Object.keys(g.swap().get).forEach(id => got.add(id));
   same('交换订单 ' + lv, got, id => Number(/Lv\.(\d)/.exec(way[id]['交换订单'])?.[1] || 9) <= lv); }
+state.vault = kept;
 { const got = new Set(); const st = { honors: { got: {} }, discoveredItems: ALL }, offer = t => E.offers(st, t); for (let i = 0; i < 900; i++) { const prize = { week: 9, mark: i % 4 }; st.honors.prizes = [prize]; Object.keys(E.fetchPrize(st, prize, { pick: { item: offer(4)[(i >> 2) % offer(4).length] }, either: { item: offer(5)[(i >> 2) % offer(5).length] } }, c.dice).things).forEach(id => got.add(id)); } same('首领狂想', got); }
 // The factory.
 same('培育', ALL.filter(id => D.growPlan(id))); same('加工坊', ALL.filter(id => D.makePlan(id)));

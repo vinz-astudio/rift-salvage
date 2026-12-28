@@ -39,7 +39,7 @@ for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
   if (s.ok) { await js('guideBar.click()'); await sleep(400); continue; }
   if (s.fight) { same = 0; await js(`(() => { const k = document.querySelector('.adv-card:not([hidden]) button:last-child'); if (k) k.click(); })()`); await js(WIN); await sleep(140); if (++fought > 900) { bad.push('stuck in a fight at ' + s.at); await shot('stuck'); break; } continue; }
   if (['upgrade', 'floor', 'hire', 'pot'].includes(s.at) && !s.ring && s.gold < 1200) { await js(`(() => { RIFT_GAME.state.gold = 1500; RIFT_GAME.hud(); })()`); await sleep(300); continue; }
-  if (s.at === 'swap' && !s.ring) await js(`(() => { const s = RIFT_GAME.state; for (const o of s.swaps?.list || []) for (const [id, n] of Object.entries(o.ask)) s.vault[id] = Math.max(s.vault[id] || 0, n); document.getElementById('closeFarm')?.click(); })()`);
+  if (s.at === 'swap' && !s.ring) await js(`(() => { const s = RIFT_GAME.state; s.vault.p_rotten_leaf = Math.max(s.vault.p_rotten_leaf || 0, ...(s.swaps?.list || []).map(o => o.feed)); document.getElementById('closeFarm')?.click(); })()`);
   if (s.at === 'daily' && !s.ring) await js(`(() => { const q = RIFT_GAME.state.daily.quests[0]; q.prog = q.target; })()`);
   if (s.at === 'guest' && !s.ring) await js(`(() => { for (let k = 0; k < 6; k++) __RIFT_TEST__.stepRestaurantTick(); })()`);   // the wait for guests, in fast motion
   if (s.ring) {
