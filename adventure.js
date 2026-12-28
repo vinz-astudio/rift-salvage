@@ -1248,7 +1248,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <small class="slide-grade">${GRADES.map((_, i) => `<i class="${i <= boss.grade ? 'on' : ''}"></i>`).join('')}${open ? '' : '🔒 '}${boss.gradeName}</small><b>${boss.name}</b>
         <span class="slide-note"><em>${boss.trait}</em>${boss.mixed ? _t('还会另一首领的招式') : boss.tip}</span>
         <span class="slide-loot"><i>${_t`${boss.kind}素材`}</i>${tierSpan(boss.loot.findIndex(p => p), boss.loot.length - 1)}<i>${_t('各类装备')}</i>${tierSpan(...boss.gear)}</span>
-        <span class="slide-stats"><i>♥ ${eased(boss, easeOf(api.state())).hp}</i><i>⏱ ${BOSS_LIMIT / 60}:00</i></span>${api.firstGift?.(boss.key, boss.grade) || ''}</article>`;
+        <span class="slide-stats"><i>♥ ${eased(boss, easeOf(api.state())).hp}</i><i>⏱ ${BOSS_LIMIT / 60}:00</i></span></article>`;
     }
     // What the quick win row says for a grade: open or not, the best rating there (only a known one), and the two lines. The toast of a closed key is the second line.
     function sweepNote(base, boss) {
@@ -1261,6 +1261,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function paintGrade() {
       const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade);
       const quick = sweepNote(base, boss), key = $('raidSweep');
+      $('raidFirst').innerHTML = api.firstGift?.(boss.key, boss.grade) || '';     // what the first win at this difficulty gives, under the cards
       $('raidSweepNote').innerHTML = `<b>${quick.head}</b><small>${quick.small}</small>`;
       key.classList.toggle('shut', !quick.open); key.setAttribute('aria-disabled', String(!quick.open));
       key.innerHTML = quick.open ? _t('速战') : '🔒 ' + _t('速战');           // open: it only opens the picker, so no cost pill
@@ -1306,7 +1307,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('raidHarder').onclick = () => toGrade(picked().grade + 1);
     function paintRaid() {
       paintEvent();
-      const boss = picked(), base = pickedBoss(), look = [boss.key, easeOf(api.state()), ...GRADES.map((_, g) => bossOpen(base, g)), ...GRADES.map((_, g) => api.firstGift?.(base.key, g) || '')].join();
+      const boss = picked(), base = pickedBoss(), look = [boss.key, easeOf(api.state()), ...GRADES.map((_, g) => bossOpen(base, g))].join();
       if (look !== raidShown) {
         raidShown = look;
         $('raid').dataset.boss = boss.key;

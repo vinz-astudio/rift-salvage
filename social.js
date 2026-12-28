@@ -534,7 +534,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     tabs.dataset.page = page;
     // A page that is still closed keeps its tab, quiet and with a lock; a tap says what opens it.
     const shut = id => GATE[id] && !featureOn(GATE[id]);
-    tabs.innerHTML = `<div class="subtabs me-tabs">${Object.entries(PAGES).map(([id, [key, name]]) => `<button class="subtab-btn ${page === id ? 'active' : ''} ${shut(id) ? 'shut' : ''}" id="${key}" aria-pressed="${page === id}" ${shut(id) ? 'aria-disabled="true"' : ''}>${shut(id) ? '🔒 ' : ''}${name}</button>`).join('')}</div>`;
+    tabs.innerHTML = `<div class="subtabs me-tabs">${Object.entries(PAGES).map(([id, [key, name]]) => `<button class="subtab-btn ${page === id ? 'active' : ''} ${shut(id) ? 'shut' : ''}" id="${key}" aria-pressed="${page === id}" ${shut(id) ? 'aria-disabled="true"' : ''}>${shut(id) ? '<span class="lock" aria-hidden="true">🔒</span>' : ''}${name}</button>`).join('')}</div>`;
     for (const [id, [key]] of Object.entries(PAGES)) $(key).onclick = () => { ranks = ''; openView(id); };
   }
   // The boards of one scene, opened by the key in its top right corner. The player's own page has all of them.

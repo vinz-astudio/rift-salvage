@@ -3556,7 +3556,9 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 
 /* Features that are not open yet: the key keeps its place, quiet, with a lock; it still takes a tap, which says what opens it. */
 :is(#btnStroll, #btnFriends, #btnDuel, #btnRankDiner, #btnRankBoss, #btnRankCodex, .me-tabs .subtab-btn, #raidEvent, .event-card).shut { opacity:.6; filter:grayscale(.85); cursor:default; }
-:is(#btnStroll, #btnFriends, #btnDuel, #btnRankDiner, #btnRankBoss, #btnRankCodex).shut .lock { flex:none; margin-right:2px; font-size:.85em; line-height:1; }
+.shut > .lock { position:absolute; top:-1px; right:1px; font-size:11px; line-height:1.3; }
+.opens-card .ask-keys { grid-template-columns:1fr; }
+.opens-card p { -webkit-mask-image:linear-gradient(#000 calc(100% - 22px), #0000); mask-image:linear-gradient(#000 calc(100% - 22px), #0000); padding-bottom:20px; }
 .me-tabs .subtab-btn.shut { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lesson-lock { display:block; padding:4px 8px; border-radius:99px; background:#0004; color:#cdb79f; font-size:12px; font-weight:700; text-align:center; }
 .lesson-card.shut { opacity:.6; filter:grayscale(.85); border-style:dashed; }
@@ -3577,7 +3579,7 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .first-gifts .opens-group > b { color:#ffe9c4; } .first-gifts .opens-group > b em { color:#cdb79f; }
 .first-line .opens-pics { display:inline-flex; margin:0 0 0 4px; vertical-align:middle; --icon:22px; font-size:18px; }
 .first-line .opens-pics > i { min-width:26px; min-height:26px; background:#ffffff1c; }
-.first-line { display:block; margin:6px 0 0; padding:6px 8px; border-radius:8px; background:#0004; font-size:12.5px; line-height:1.45; color:#efe0ce; text-align:left; }
+.first-line { display:block; margin:8px 0 0; padding:6px 8px; border-radius:8px; background:#0004; font-size:12.5px; line-height:1.45; color:#efe0ce; text-align:left; }
 .first-line.taken { opacity:.7; } .first-line b { color:#ffcf8a; }
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).

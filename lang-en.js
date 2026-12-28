@@ -4621,7 +4621,7 @@ window.RIFT_EN = {
   "有新的故事可以看": "There is a new story to read",
   "读过的故事，可以再看一遍": "Read stories can be read again",
   "已读 {0}/{1}": "Read {0}/{1}",
-  "扩建到 {0} 级": "Expand to level {0}",
+  "扩建到 {0} 级": "Expanded to level {0}",
   "收齐 {0} 道菜谱": "Collect all {0} recipes",
   "找到某一道奇珍菜": "Find a Marvel dish",
   "故事的开头": "The beginning",
