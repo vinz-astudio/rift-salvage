@@ -310,7 +310,9 @@
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
     const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next), fee = next && floorReady({ ...next, cost: 0 }) ? `data-fee="${next.cost}"` : '';
-    pane.innerHTML = '<div id="dinerInfo"></div>' + _t`<div class="card-list">
+    // One line under the expansion: what the next level opens.
+    const opens = next && nextOpens();
+    pane.innerHTML = ('<div id="dinerInfo"></div>' + _t`<div class="card-list">
         <div class="card-row ${next ? '' : 'done'}">
           <div class="rec-ico">🏗️</div>
           <div class="rec-info">
@@ -339,7 +341,7 @@
           </button>
         </div>
       `;
-    }).join('') + `</div>`;
+    }).join('') + `</div>`).replace(/<\/div>(\s*<button class="craft-btn)/, (m, rest) => (opens ? `<div class="rec-desc next-opens">${opens}</div>` : '') + '</div>' + rest);
     renderDinerInfo();
 
     $('btnExpand').onclick = () => floorReady(next) && mayUse(next.parts, () => {
@@ -350,6 +352,7 @@
       cue('upgrade');
       saveState(); updateHUD(); renderRestaurantUpgrades();
       toast(_t`店面扩建到 ${next.cols} × ${next.rows}` + (next.cols + next.rows > 14 ? _t('，可拖动画面查看') : ''));
+      afterExpand();   // the gifts of the new level, then the card of what it opens
     });
     pane.querySelectorAll('[data-upg]').forEach(b => {
       b.onclick = () => {

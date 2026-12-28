@@ -95,7 +95,7 @@
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe,
+    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),

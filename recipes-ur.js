@@ -289,10 +289,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One roll per discovery. No duplicate recipes. Finished tiers leave the pool.
   const tierWeights = [44, 30, 14, 7, 3.5, 1.5];
   D.tasteRecipeChance = tier => D.EXPLORE_LEVELS[0].urRate * tierWeights[tier] / 100;
-  D.drawRecipe = (unlocked, chance, random = Math.random) => {
+  // open: the game's own question "may this one come out now?" (the diner's level). With it a recipe that is in no level table (the five boss recipes) is never drawn.
+  D.drawRecipe = (unlocked, chance, random = Math.random, open = null) => {
     if (random() >= chance) return null;
     const known = new Set(unlocked);
-    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !r.rare && !r.retired && !known.has(r.id)));
+    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !r.rare && !r.retired && !known.has(r.id) && (!open || D.OPEN_RECIPES[r.id] && open(r.id))));
     const weights = tierWeights.map((w, i) => pools[i].length ? w : 0);
     let n = random() * weights.reduce((sum, w) => sum + w, 0);
     for (const [i, w] of weights.entries()) {

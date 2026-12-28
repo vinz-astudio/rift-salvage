@@ -13,6 +13,7 @@ function boot(save) {
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, clock: runClock, order: orderIn, crew, shop: stepShopping, goal: stockGoal, ready: floorReady, market: refreshMaterialMarket };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
+  c.game.state.open.all = true;   // the market tests use foods of every tier; what a level opens is tested in unlocks.cjs
   return { ...c.game, get state() { return c.game.state; }, get };
 }
 const g = boot(), s = g.state, { D } = g, gold = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 3), red = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 4);

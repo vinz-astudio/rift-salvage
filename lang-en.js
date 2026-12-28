@@ -4846,5 +4846,21 @@ window.RIFT_EN = {
   "我往汤里滴了黄金焦糖露，它一直沉在锅底不动，我以为它不会化。我想倒掉又舍不得，就把绯日鳍鱼也放进拼装煮锅，一起炖了一个钟头。再打开一看，糖不见了，鱼变得金亮亮的。原来糖不是不化，只是在等鱼来接它。": "I dripped golden caramel syrup into the soup, and it just sat at the bottom, so I thought it would never melt. I wanted to throw it out but couldn't bear to, so I added a sunfin fish and stewed it all in my patched-up pot for an hour. When I opened the lid, the syrup was gone and the fish was shiny gold. It hadn't refused to melt. It had been waiting for the fish.",
   "我的黄金焦糖露罐子没盖好，早上一看爬满了蚂蚁。我很心疼，可是不想浪费，所以先客气地把蚂蚁一只只请出去。剩下的焦糖露我拌上熔岩伞菇，放进铁皮烟熏箱熏。熏好以后香极了，蚂蚁在门口排着队，我只好分了它们一小口。": "I hadn't closed my golden caramel jar properly, and in the morning it was crawling with ants. It hurt, but I didn't want to waste it, so I politely invited the ants out one by one. I mixed the remaining syrup into lava mushrooms and smoked them in my tin smoker. They smelled wonderful, and the ants lined up at the door, so I gave them a tiny taste.",
   "我一直想知道，把双黄变异巨蛋打在赤焰兽心上会怎么样。有一天我真的试了，还把它放进多层铝蒸笼蒸。蒸出来是一层白白的蛋盖，两颗蛋黄各占一半，像一对小太阳。客人问为什么有两个太阳，我说一个给你，一个给我。": "I had always wondered what would happen if I cracked a double-yolk mutant egg over crimson flame beast heart. One day I tried it and steamed it in my tiered steamer. It came out with a white egg blanket and two yolks side by side, like a pair of little suns. A customer asked why there were two suns, and I said, \"One for you, one for me.\"",
-  "客人说，鱼要整条上桌才好看，蛋也要整颗才好看。我听了就把双黄变异巨蛋整颗塞进绯日鳍鱼的肚子里，再放进耐火砖窑炉烤。烤出来的鱼肚子鼓鼓的，像一条吃撑了的鱼。客人笑得拍桌子，说不好意思吃，结果吃得最干净。": "A customer said fish looks best served whole, and an egg looks best whole too. So I stuffed a whole double-yolk mutant egg into a sunfin fish's belly and baked it in the firebrick oven. It came out with a round belly, like a fish that had eaten too much. The customer laughed and pounded the table, said he felt shy about eating it, then cleaned his plate."
+  "客人说，鱼要整条上桌才好看，蛋也要整颗才好看。我听了就把双黄变异巨蛋整颗塞进绯日鳍鱼的肚子里，再放进耐火砖窑炉烤。烤出来的鱼肚子鼓鼓的，像一条吃撑了的鱼。客人笑得拍桌子，说不好意思吃，结果吃得最干净。": "A customer said fish looks best served whole, and an egg looks best whole too. So I stuffed a whole double-yolk mutant egg into a sunfin fish's belly and baked it in the firebrick oven. It came out with a round belly, like a fish that had eaten too much. The customer laughed and pounded the table, said he felt shy about eating it, then cleaned his plate.",
+  "新家具": "New furniture",
+  "新外观": "New looks",
+  "新菜谱可以找到": "New recipes to find",
+  "送你的菜谱": "Recipes for you",
+  "补送的菜谱": "Recipes owed to you",
+  "下一级开放：": "Next level opens: ",
+  "{0} 种食材": "{0} foods",
+  "{0} 件家具": "{0} furniture",
+  "{0} 种外观": "{0} looks",
+  "{0} 道菜谱": "{0} recipes",
+  "送 {0} 道": "{0} as gifts",
+  "扩建到 {0} 级开放": "Opens at level {0}",
+  "还有 {0} 件，扩建后开放": "{0} more open as you expand",
+  "扩建": "Expand",
+  "扩建到 {0} 级后才会出现": "Appears at level {0}",
+  "扩建到 {0} 级才学得会": "Learnable at level {0}"
 };

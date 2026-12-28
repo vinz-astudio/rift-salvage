@@ -205,6 +205,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
+    open: { all: false, foods: [], gifts: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
@@ -424,6 +425,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const f = pick(hid.f, 'f'), t = pick(hid.t, 't'), n = pick(f + t, 'n');
       return f || t ? [[id, { ...(f ? { f } : {}), ...(t ? { t } : {}), ...(n ? { n } : {}) }]] : [];
     }));
+    // What each level opens. Only a save that says `all` stays open: a new game is never made `all` here (loadState does that for a save without `open`).
+    const op = obj(save.open) ? save.open : {}, lastLevel = D.FLOORS.length;
+    save.open = { all: op.all === true, foods: [...new Set((Array.isArray(op.foods) ? op.foods : []).filter(id => typeof id === 'string' && D.OPEN_FOODS[id]))],
+      gifts: [...new Set((Array.isArray(op.gifts) ? op.gifts : []).filter(n => Number.isInteger(n) && n > 1 && n <= lastLevel))].sort((a, b) => a - b),
+      ...(obj(op.part) && Object.keys(op.part).length ? { part: Object.fromEntries(Object.entries(op.part).map(([lv, n]) => [whole(lv, lastLevel), whole(n, 9)]).filter(([lv, n]) => lv > 1 && n > 0)) } : {}) };
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     save.duel = window.RIFT_DUEL.normalize(save.duel);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
@@ -634,10 +640,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let overflowed = false;
     for (let k = 0; k < dropCount; k++) {
       const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
-      let pool = itemsByTier[tier].filter(id => !picked.has(id) && (k === 0 ? D.ITEMS[id].cat === target.enemy.cat : true));
-      if (!pool.length) pool = itemsByTier[tier].filter(id => !picked.has(id));
-      if (!pool.length) pool = itemsByTier[tier];
-      pool = D.drawList(pool, k === 0 && pool.some(id => D.ITEMS[id].cat === target.enemy.cat) ? [target.enemy.cat] : null);
+      const pool = foodPool(tier, k === 0 ? [target.enemy.cat] : null, picked);   // the first drop is of the foe's kind; open foods only
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
       const qty = D.found(id, lv);
@@ -898,6 +901,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!saved.story) parsed.story = { seen: [], old: true };   // a save from before the story: story.js sorts out what it has reached
+      if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [] };   // a save from before the levels opened things locks nothing at all
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -972,7 +976,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (done && o.only) return last.then(() => open(o, field));     // news, such as a rare find by a guest, waits: it must not shut a question or a name being typed
       if (done) done(null);
       if (!box) { box = document.createElement('div'); box.className = 'ask-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); $('app').appendChild(box); }
-      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
+      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}${o.cls ? ' ' + o.cls : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
         + `${o.text ? `<p>${o.html ? o.text : esc(o.text)}</p>` : ''}${field}<div class="ask-keys">${o.only ? '' : `<button class="ask-no" data-ask="no">${esc(o.no || _t('取消'))}</button>`}`
         + `<button class="ask-yes" data-ask="yes">${esc(o.yes || _t('确定'))}</button></div></div>`;
       box.classList.add('open');
@@ -1062,6 +1066,133 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // How many recipes of the collection (D.COLLECTION, 108) are learned. A retired one that was learned long ago is not counted: never above the whole.
   const collectedCount = () => D.COLLECTION.filter(r => state.urUnlocked.includes(r.id)).length;
+
+  // ---- What each diner level opens. The tables (D.OPEN_FOODS, D.OPEN_RECIPES, D.OPEN_FURNITURE, D.OPEN_LOOKS, D.LEVEL_GIFTS) are at the end of recipes-ur.js; level = state.floor + 1.
+  // One helper decides each thing, and every source of food, every build page and every list asks it. With `open.all` nothing is closed (a save from before this).
+  // What the player found, owns, has learned or has in use is always open. Junk is always open, and so is anything that is in no table.
+  const dinerLevel = () => (state.floor || 0) + 1;
+  const allOpen = () => state.open?.all === true;
+  const waitsFor = (table, id) => { const lv = table[id]; return lv && lv > dinerLevel() && !allOpen() ? lv : 0; };   // the level an id waits for, 0 when the level has it open
+  const baseFood = id => String(id).replace(/__up$/, '');                                                           // an evolved find is open when its food is
+  const inStores = id => state.vault?.[id] > 0 || (state.boxes || []).some(b => b.some(it => it.id === id)) || (state.staging || []).some(it => it.id === id);
+  function foodOpen(id) {
+    const base = baseFood(id), def = D.ITEMS[base];
+    if (!def || def.cat === 'junk' || !waitsFor(D.OPEN_FOODS, base)) return true;
+    return !!(state.open?.foods?.includes(base) || state.discoveredItems?.includes(base) || inStores(base));
+  }
+  function furnOpen(id) {
+    if (!waitsFor(D.OPEN_FURNITURE, id)) return true;
+    return (state.furnitureInv?.[id] || 0) > 0 || !!state.plans?.includes(id) || [...(state.layout || []), ...(state.front?.items || [])].some(n => n.id === id) || inStores('furn:' + id) || inStores('plan:' + id);
+  }
+  // kind: base, paper, color, item (wall pieces), front, outdoor or floor. Owned or in use counts.
+  function lookOpen(kind, id) {
+    if (!waitsFor(D.OPEN_LOOKS[kind] || {}, id)) return true;
+    const w = state.walls || {}, f = state.front || {};
+    if (kind === 'floor') return state.floorStyle === id || !!state.ownedFloors?.includes(id);
+    if (kind === 'front') return f.styleId === id || !!f.ownedStyles?.includes(id);
+    if (kind === 'item') return (w.inv?.[id] || 0) > 0 || !!w.items?.some(n => n.id === id);
+    if (kind === 'outdoor') return (f.inv?.[id] || 0) > 0 || !!f.items?.some(n => n.id === id);
+    return w[kind] === id || !!w.owned?.includes(id);
+  }
+  // A recipe the level has not opened. A learned one is open; one that is in no table (boss recipes, ultra-rare ones) is not opened by level.
+  const recipeOpen = id => !waitsFor(D.OPEN_RECIPES, id) || state.urUnlocked.includes(id);
+  // What may be drawn or handed over by level: in the table, open, and (for a draw) not known.
+  const recipeDrawable = id => !!D.OPEN_RECIPES[id] && recipeOpen(id);
+  // The level a thing waits for, 0 when it is open now. For the pages that say so.
+  const foodWait = id => foodOpen(id) ? 0 : D.OPEN_FOODS[baseFood(id)];
+  const furnWait = id => furnOpen(id) ? 0 : D.OPEN_FURNITURE[id];
+  const lookWait = (kind, id) => lookOpen(kind, id) ? 0 : D.OPEN_LOOKS[kind][id];
+  const recipeWait = id => recipeOpen(id) ? 0 : D.OPEN_RECIPES[id];
+  // The foods of one tier a draw may hand out, as the weighted list of D.drawList: open ones only. cats asks for kinds; taken: ids this draw has given already.
+  // When no open food of the kind is left in the tier, the draw goes down a tier in the SAME kind. Only junk, or no kind asked, may take another kind of the same tier.
+  function foodPool(tier, cats = null, taken = new Set(), pure = false) {
+    const loose = !cats || cats.includes('junk'), of = ids => cats ? ids.filter(id => cats.includes(D.ITEMS[id].cat)) : ids, fresh = ids => ids.filter(id => !taken.has(id));
+    for (let t = tier; t >= 0; t--) {
+      const open = itemsByTier[t].filter(foodOpen), own = of(open), left = fresh(own), rest = fresh(open).length ? fresh(open) : open;
+      if (own.length) return pure ? D.drawList(left.length ? left : own, null, true) : D.drawList(rest, cats);   // the tier was promised: with all of the kind taken, a new one of another kind, not one twice
+      if (loose && open.length) return D.drawList(rest, cats);
+    }
+    return D.drawList(itemsByTier[0].filter(foodOpen), null);
+  }
+  // Two saves into one: `all` if either is (a save without `open` is from before this), the lists are unions. part keeps the larger count of each level.
+  function mergeOpen(a, b) {
+    const join = (x, y) => [...new Set([...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])])], gifts = join(a?.gifts, b?.gifts).sort((p, q) => p - q), part = {};
+    for (const lv of join(Object.keys(a?.part || {}), Object.keys(b?.part || {}))) if (!gifts.includes(+lv)) part[lv] = Math.max(a?.part?.[lv] || 0, b?.part?.[lv] || 0);
+    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, ...(Object.keys(part).length ? { part } : {}) };
+  }
+  // The recipe a gift hands over: a tier gives a random open recipe of it that is not learned yet; an id gives that recipe, or if it is known another open one of its tier. Null: none open.
+  function giftRecipe(gift) {
+    const free = r => recipeDrawable(r.id) && !state.urUnlocked.includes(r.id), named = typeof gift === 'string' ? D.UR_RECIPES.find(r => r.id === gift) : null;
+    if (named && free(named)) return named;
+    const list = D.COLLECTION.filter(r => r.tier === (named ? named.tier : gift) && free(r));
+    return list[Math.floor(Math.random() * list.length)] || null;
+  }
+  // Hands over the gifts of every level reached, each one once. `part` keeps how many of a level were given; a level is in `gifts` only when all of it was.
+  // What no open recipe can be given waits for the next try (the next expansion, or the next load). Gives back the recipes handed over now.
+  function handOutGifts() {
+    const o = state.open, given = [];
+    for (let lv = 2; lv <= dinerLevel(); lv++) {
+      const list = D.LEVEL_GIFTS[lv - 1] || [];
+      if (!list.length || o.gifts.includes(lv)) continue;
+      o.part ||= {};
+      for (let i = o.part[lv] || 0; i < list.length; i++) {
+        const r = giftRecipe(list[i]);
+        if (!r) break;
+        learnUR(r); given.push(r); o.part[lv] = i + 1;
+      }
+      if ((o.part[lv] || 0) >= list.length) { o.gifts.push(lv); o.gifts.sort((p, q) => p - q); delete o.part[lv]; }
+    }
+    if (o.part && !Object.keys(o.part).length) delete o.part;
+    return given;
+  }
+  // What reaching a level opens, by the tables: { foods, furn, looks: [[kind, id]], recipes }. Foods best first.
+  function opensAt(lv) {
+    const at = table => Object.keys(table).filter(id => table[id] === lv);
+    return { foods: at(D.OPEN_FOODS).filter(id => D.ITEMS[id]).sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier), furn: at(D.OPEN_FURNITURE), recipes: at(D.OPEN_RECIPES),
+      looks: Object.entries(D.OPEN_LOOKS).flatMap(([kind, table]) => at(table).map(id => [kind, id])), gifts: (D.LEVEL_GIFTS[lv - 1] || []).length };
+  }
+  const looksName = (kind, id) => (kind === 'item' ? D.WALL_ITEMS : kind === 'outdoor' ? D.OUTDOOR_ITEMS : kind === 'front' ? D.FRONT_STYLES : kind === 'floor' ? D.FLOOR_STYLES : kind === 'base' ? D.WALL_BASES : kind === 'paper' ? D.WALL_PAPERS : D.WALL_COLORS).find(x => x.id === id);
+  const giftGroup = (lv, gifts) => gifts.length && { title: _t('送你的菜谱'), count: gifts.length, html: gifts.map(r => `<i class="gift">${D.dishPic(r)}<b>${plainName(r.name.replace(_t('【UR】'), ''))}</b></i>`).join('') };
+  // The groups of the card of an expansion, in this order: each is (level, what was given) => { title, count, html } or null. Later features add theirs before the gifts.
+  const openGroups = [
+    lv => { const ids = opensAt(lv).foods; return ids.length && { title: _t('新食材'), count: ids.length, html: ids.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') }; },
+    lv => { const list = opensAt(lv).furn.map(id => D.FURNITURE.find(f => f.id === id)).filter(Boolean); return list.length && { title: _t('新家具'), count: list.length, html: list.map(f => `<i title="${plainName(f.name)}">${furnitureIcon(f)}</i>`).join('') }; },
+    lv => { const list = opensAt(lv).looks.map(([kind, id]) => [kind, looksName(kind, id)]).filter(x => x[1]); return list.length && { title: _t('新外观'), count: list.length,
+      html: list.map(([kind, x]) => kind === 'item' ? `<i title="${plainName(x.name)}">${wallIcon(x)}</i>` : kind === 'outdoor' ? `<i title="${plainName(x.name)}">${furnitureIcon(x)}</i>` : `<i class="word">${plainName(x.name)}</i>`).join('') }; },
+    lv => { const n = opensAt(lv).recipes.length; return n && { title: _t('新菜谱可以找到'), count: n, html: '' }; },
+    giftGroup
+  ];
+  // The card after an expansion. lv: the new level, or 0 for gifts that were owed to a save from before (one message for all of them). A save with everything open only hears of its gifts.
+  function showOpens(lv, gifts) {
+    const groups = (lv && !allOpen() ? openGroups : [giftGroup]).map(g => g(lv, gifts)).filter(Boolean);
+    if (!groups.length || away) return Promise.resolve(false);
+    const text = `<span class="opens">${groups.map(g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`).join('')}</span>`;
+    cue('upgrade');
+    return ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: lv ? _t`扩建到 ${lv} 级` : _t('补送的菜谱'), text, yes: _t('好') });
+  }
+  // After an expansion to the level now reached: the gifts, then the card.
+  function afterExpand() {
+    const gifts = handOutGifts();
+    saveState();
+    showOpens(dinerLevel(), gifts);
+  }
+  // On load: gifts owed to a save from before, once, as one message.
+  function catchUpGifts() {
+    const gifts = handOutGifts();
+    if (!gifts.length) return;
+    saveState();
+    showOpens(0, gifts);
+  }
+  setTimeout(catchUpGifts, 1200);
+  // One line under the expansion row: what the next level opens. A save with everything open hears only of the gifts.
+  function nextOpens() {
+    const lv = dinerLevel() + 1, o = lv <= D.FLOORS.length && opensAt(lv);
+    if (!o) return '';
+    const parts = allOpen() ? [] : [o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
+    parts.push(o.gifts && _t`送 ${o.gifts} 道`);
+    const list = parts.filter(Boolean);
+    return list.length ? _t('下一级开放：') + list.join(' · ') : '';
+  }
   // Something ultra-rare may turn up each time `on` happens, one at a time, and never the same one twice. A card tells of it once the result is on the screen.
   const rareText = r => { const x = !r.own ? r : r.tab === 'recipe' ? D.UR_RECIPES.find(y => y.id === r.id) : r.tab === 'furn' ? D.FURNITURE.find(y => y.id === r.id) : D.EQUIP_ITEMS[r.id];
     return { name: x.name.replace(_t('【UR】'), ''), desc: x.desc || x.bonusText }; };
@@ -1347,9 +1478,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const itemsByTier = D.TIERS.map(({ id }) =>
     Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier === id));
   function pickItemFromCat(cat, wantTier, seed, picked = new Set()) {
-    let available = itemsByTier[wantTier].filter(k => !picked.has(k));
-    if (!available.length) available = itemsByTier[wantTier];
-    const pool = D.drawList(available, [cat]);
+    const pool = foodPool(wantTier, [cat], picked);   // open foods only; the same kind a tier down when none is left
     return pool[seed % pool.length];
   }
   // Only the highest unlocked tier gains weight. Keep the table in data.js immutable.
@@ -1853,7 +1982,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   const MIMIC_ODDS = .25;                                                  // a chest that bites
-  const inChests = f => f.id !== 'f_counter' && !f.rare;
+  const inChests = f => f.id !== 'f_counter' && !f.rare && furnOpen(f.id);   // only what the diner's level has opened
   function winChest(target, taps = 0) {
     advanceDailyQuest('chest_open', 1);                                    // one that bites was opened too
     if (target.mimic ?? Math.random() < MIMIC_ODDS) {
@@ -1873,9 +2002,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let overflowed = false;
     for (let k = 0; k < matCount; k++) {
       const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
-      let pool = itemsByTier[tier].filter(id => !picked.has(id));
-      if (!pool.length) pool = itemsByTier[tier];
-      pool = D.drawList(pool);
+      const pool = foodPool(tier, null, picked);
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
       const qty = (1 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0)) * D.found(id, target.level);
@@ -3426,7 +3553,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- UR Recipe Roll (Scaled by Explore Level) & Traveling Merchant ----
   function rollURRecipe(level) {
     const lvDef = D.getExploreLevelDef(level);
-    const recipe = D.drawRecipe(state.urUnlocked, lvDef.urRate);
+    const recipe = D.drawRecipe(state.urUnlocked, lvDef.urRate, Math.random, recipeDrawable);   // open recipes only; boss recipes are never drawn
     return recipe ? learnUR(recipe) : null;
   }
   function learnUR(ur) {
@@ -3446,7 +3573,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const lvDef = D.MERCHANT_LEVELS[mLv - 1];
     const count = lvDef.minItems + Math.floor(Math.random() * (lvDef.maxItems - lvDef.minItems + 1));
 
-    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= TRADER_TOP);
+    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= TRADER_TOP && foodOpen(k));
     const specKeys = allKeys.filter(k => tradersOf(k).includes(mType));
     const pool = specKeys.length >= count ? [...specKeys] : [...specKeys, ...allKeys.filter(k => !specKeys.includes(k))];
     for (let i = pool.length - 1; i > 0; i--) {
@@ -3461,7 +3588,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     const furnOffer = [];
     if (mType.sellsFurniture) {
-      const fPool = D.FURNITURE.filter(f => !f.rare);
+      const fPool = D.FURNITURE.filter(f => !f.rare && furnOpen(f.id));
       for (let i = fPool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [fPool[i], fPool[j]] = [fPool[j], fPool[i]];
@@ -3493,9 +3620,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     const pace = capturePace();
     const mainQty = target.quantity ?? captureQuantity(target.itemId, target.level);
-    const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning && comesAlong(k));
+    const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning && comesAlong(k) && foodOpen(k));
     const lowJunkKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].cat === 'junk' && comesAlong(k));
-    const pickJunk = lowJunkKeys.length && Math.random() < 0.45;
+    const pickJunk = lowJunkKeys.length && (!seasKeys.length || Math.random() < 0.45);
     const bonusPool = pickJunk ? lowJunkKeys : seasKeys;
     const bonusId = bonusPool[Math.floor(Math.random() * bonusPool.length)];
     const bonusQty = paceQty(pace, pickJunk ? 1 : 3) * D.found(bonusId, target.level);
@@ -4275,13 +4402,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
     const floors = D.FLOOR_STYLES || [];
     const hasFloor = f => !f.price || (state.ownedFloors || ['checker']).includes(f.id);
-    const floorGroup = floors.length ? _t`<div class="sub-head">地面材质</div><div class="wall-choices">${floors.map(f => `
+    // Looks the diner's level has not opened come after the open ones, greyed and not for sale: those of the next two levels, and one line for all the rest on the page.
+    let later = 0;
+    const seen = (kind, list) => { const wait = x => lookWait(kind, x.id), shutAll = list.filter(wait), near = shutAll.filter(x => wait(x) <= dinerLevel() + 2); later += shutAll.length - near.length; return [...list.filter(x => !wait(x)), ...near]; };
+    const shutKey = (kind, x, inner) => `<button class="shut" disabled aria-disabled="true">${inner}${x.name}<small>${_t`扩建到 ${lookWait(kind, x.id)} 级开放`}</small></button>`;
+    const floorSwatch = f => `<i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>`;
+    const floorGroup = floors.length ? _t`<div class="sub-head">地面材质</div><div class="wall-choices">${seen('floor', floors).map(f => lookWait('floor', f.id) ? shutKey('floor', f, floorSwatch(f)) : `
       <button class="${state.floorStyle === f.id ? 'on' : ''}" aria-pressed="${state.floorStyle === f.id}" data-flrid="${f.id}" ${hasFloor(f) || state.gold >= f.price ? '' : 'disabled'} title="${f.desc}">
-        <i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>${f.name}<small>${state.floorStyle === f.id ? _t('使用中') : hasFloor(f) ? _t('已拥有') : COIN + D.money(f.price)}</small></button>`).join('')}</div>` : '';
-    const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${list.map(x => `
+        ${floorSwatch(f)}${f.name}<small>${state.floorStyle === f.id ? _t('使用中') : hasFloor(f) ? _t('已拥有') : COIN + D.money(f.price)}</small></button>`).join('')}</div>` : '';
+    const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${seen(key, list).map(x => lookWait(key, x.id) ? shutKey(key, x, key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : '') : `
       <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
         ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? _t('使用中') : has(x) ? _t('已拥有') : COIN + D.money(x.cost)}</small></button>`).join('')}</div>`;
-    root.innerHTML = floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS);
+    root.innerHTML = floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS)
+      + (later ? `<p class="build-more">${_t`还有 ${later} 件，扩建后开放`}</p>` : '');
     root.querySelectorAll('[data-flrid]').forEach(b => {
       b.onclick = () => {
         const f = floors.find(v => v.id === b.dataset.flrid);
@@ -5968,7 +6101,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { hourIdx } = getMarketTimeLeft(nowMs);
     if (!state.market) state.market = defaultState().market;
     if (state.market.hourIdx === hourIdx && state.market.offers.length >= 10) return false;
-    const pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= D.AUTO_BUY.maxTier);
+    // Only open foods are offered, and always what a dish on the menu uses.
+    const wanted = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {}))), pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= D.AUTO_BUY.maxTier && (foodOpen(k) || wanted.has(k)));
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -6576,7 +6710,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
     const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next), fee = next && floorReady({ ...next, cost: 0 }) ? `data-fee="${next.cost}"` : '';
-    pane.innerHTML = '<div id="dinerInfo"></div>' + _t`<div class="card-list">
+    // One line under the expansion: what the next level opens.
+    const opens = next && nextOpens();
+    pane.innerHTML = ('<div id="dinerInfo"></div>' + _t`<div class="card-list">
         <div class="card-row ${next ? '' : 'done'}">
           <div class="rec-ico">🏗️</div>
           <div class="rec-info">
@@ -6605,7 +6741,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </button>
         </div>
       `;
-    }).join('') + `</div>`;
+    }).join('') + `</div>`).replace(/<\/div>(\s*<button class="craft-btn)/, (m, rest) => (opens ? `<div class="rec-desc next-opens">${opens}</div>` : '') + '</div>' + rest);
     renderDinerInfo();
 
     $('btnExpand').onclick = () => floorReady(next) && mayUse(next.parts, () => {
@@ -6616,6 +6752,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       cue('upgrade');
       saveState(); updateHUD(); renderRestaurantUpgrades();
       toast(_t`店面扩建到 ${next.cols} × ${next.rows}` + (next.cols + next.rows > 14 ? _t('，可拖动画面查看') : ''));
+      afterExpand();   // the gifts of the new level, then the card of what it opens
     });
     pane.querySelectorAll('[data-upg]').forEach(b => {
       b.onclick = () => {
@@ -6960,8 +7097,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (has(G.at(-1))) return on.length > 1 ? _t`，${on[0].name}以上难度` : _t`，只在${on[0].name}难度`;
     return _t`，只在${nameList(on.map(g => g.name))}难度`;
   }
+  const waitRow = lv => ['🏗️', _t('扩建'), _t`扩建到 ${lv} 级后才会出现`];
   function itemWays(id) {
     const A = window.RIFT_ADVENTURE, it = D.ITEMS[id], { tier, cat } = it, F = D.FARM, out = [], known = state.discoveredItems.includes(id) || state.vault[id] > 0;
+    if (foodWait(id)) return [waitRow(foodWait(id))];      // not opened by the diner's level yet: nothing else is true until then
     const odds = D.EXPLORE_LEVELS.map(l => l.probs[tier]), last = D.EXPLORE_LEVELS.filter(l => l.probs[tier] > 0).at(-1).lv;
     out.push(['🧭', _t('巡航探索'), _t`裂隙、宝箱，还有遗迹的「${adventure.sitesOf(id).join(_t('」「'))}」。`
       + (comesAlong(id) ? _t('抓别的素材时也常附带。') : odds.at(-1) > odds[0] ? _t('扫描等级越高越容易遇到。') : last < odds.length ? _t`主要在扫描 Lv.1 到 Lv.${last}。` : '')]);
@@ -7017,13 +7156,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: `<canvas class="vault-dish" data-plate="${d.id}" data-size="52"></canvas>`, name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
       ways: () => [['🧪', _t('菜品实验'), _t('自己做出来，或在别的餐厅吃会的。')]], about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
     return [...own, ...D.COLLECTION.map(r => { const ok = state.urUnlocked.includes(r.id);
-      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
+      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => recipeWait(r.id) ? [waitRow(recipeWait(r.id))] : [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
         about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
   }
   const codexTools = () => D.UTENSILS.map(u => { const ok = state.unlockedUtensils.includes(u.id);
     return { id: u.id, ico: D.bookPic('u_' + u.id), name: u.name, have: ok ? 1 : 0, note: ok ? '✓' : '', about: () => [u.desc], ways: () => [Object.keys(u.cost || {}).length ? ['🔨', _t('打造'), _t('在「后厨管理」的「厨具管理」：') + partList(u.cost) + (u.goldCost ? ` ${COIN}${D.money(u.goldCost)}` : '')] : ['🎒', _t('自带'), _t('一开始就有。')]] }; });
   function furnitureWays(f) {
     if (f.required) return [['🎒', _t('自带'), _t('一开始就有，也不能收走。')]];
+    if (furnWait(f.id)) return [waitRow(furnWait(f.id))];
     const gift = D.UTENSILS.filter(u => u.gift === f.id).map(u => u.name);
     return [['🔨', _t('制作'), _t('在餐厅右上角的「布置」：') + partList(f.craftCost) + (f.goldCost ? ` ${COIN}${D.money(f.goldCost)}` : '')],
       gift.length && ['🎁', _t('附送'), _t`第一次打造${nameList(gift)}时送 1 个。`],
@@ -7644,7 +7784,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
-      const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices door-choices">${D.FRONT_STYLES.map(s => {
+      // Fronts the diner's level has not opened: after the open ones, greyed, the next two levels only, and one line for the rest.
+      const styleWait = s => lookWait('front', s.id), styleShut = D.FRONT_STYLES.filter(styleWait), styleNear = styleShut.filter(s => styleWait(s) <= dinerLevel() + 2), styleMore = styleShut.length - styleNear.length;
+      const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices door-choices">${[...D.FRONT_STYLES.filter(s => !styleWait(s)), ...styleNear].map(s => {
+        if (styleWait(s)) return `<button class="shut" disabled aria-disabled="true"><i class="door-pic" style="--n:${s.style}"></i><span>${s.name}<small>${_t`扩建到 ${styleWait(s)} 级开放`}</small></span></button>`;
         const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
         return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}><i class="door-pic" style="--n:${s.style}"></i><span>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></span></button>`;
       }).join('')}</div>`;
@@ -7653,7 +7796,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ).join('')}</div>`;
       const doorChoices = _t`<div class="sub-head">门面入口位置（沿外侧两道透明墙自由拖动）</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;"><span style="font-size:12px;color:var(--muted);">当前在：<b>${f.doorSide === 'L' ? _t('左前透明墙') : _t('右前透明墙')}</b> · 点击或按住门框拖动</span><button class="pill-btn ${draft?.kind === 'door' ? 'ok' : 'amber'}" id="btnMoveDoor">${draft?.kind === 'door' ? _t('✓ 拖动入口中') : _t('🚪 拖动门面入口')}</button></div>`;
 
-      body.innerHTML = styleChoices + colorChoices + doorChoices;
+      body.innerHTML = styleChoices + (styleMore ? `<p class="build-more">${_t`还有 ${styleMore} 件，扩建后开放`}</p>` : '') + colorChoices + doorChoices;
       if ($('btnMoveDoor')) {
         $('btnMoveDoor').onclick = () => draft?.kind === 'door' ? select(null) : selectDoor();
       }
@@ -7696,12 +7839,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       info.innerHTML = _t('点卡片放置或选中待命站位，点地面空位或长按拖动调位置，点「转向」调整待命朝向。');
       return;
     }
-    const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
+    const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
+    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near], more = shutAll.length - near.length;
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
-      const n = stockOf(f.id);
+      const n = stockOf(f.id), lv = waits(f);
+      if (lv) return `<button class="build-card shut" disabled aria-disabled="true">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${_t`扩建到 ${lv} 级开放`}</small></button>`;
       return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${more ? `<p class="build-more">${_t`还有 ${more} 件，扩建后开放`}</p>` : ''}`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => {
         draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild();
@@ -7915,6 +8062,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const adventure = window.RIFT_ADVENTURE.create({
     itemIco, mayUse, pickKey: PICK.key,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
+    foodPool: (tier, cats, pure) => foodPool(tier, cats, new Set(), pure), opened: (id, wall) => wall ? lookOpen('item', id) : furnOpen(id),   // what the diner's level has opened
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
@@ -7962,6 +8110,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const F = D.FARM, GROW_IDS = Object.keys(D.ITEMS).filter(id => D.growPlan(id)), MAKE_IDS = Object.keys(D.FARM_RECIPES);
   // What only exploring and swap orders bring: parts, and seasonings nobody should eat.
   const SWAP_IDS = Object.keys(D.ITEMS).filter(id => !D.growPlan(id));
+  // What the factory may grow or make, and what an order may bring: open foods only (a product is hidden while it is closed).
+  const growIds = () => GROW_IDS.filter(foodOpen), makeIds = () => MAKE_IDS.filter(foodOpen);
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
   // farmOpen: the open sheet. A plot number, 'm' + machine number, 'lv', 'halls', 'helpers', 'orders', or -1.
   let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, farmDish = '', farmSort = '', farmShow = '', orderTab = 'rest', orderSort = 'need', farmHeld = false;
@@ -8028,6 +8178,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const bulkSizes = id => !D.growPlan(id)?.quick && D.ITEMS[id]?.tier <= F.bulk.upTo[(state.farmLv || 1) - 1] ? F.bulk.sizes : [1];
   // What a planting would take now: { block, seed, parents, feed }. block says why it cannot start, or is ''.
   function growNeeds(id, times = 1, robot = false) {
+    if (!foodOpen(id)) return { block: _t`扩建到 ${foodWait(id)} 级开放`, lack: 'level', seed: 0, parents: {}, feed: {} };
     const plan = D.growPlan(id), tier = D.ITEMS[id].tier, seeds = plan.seed * times, sample = seeds && state.vault[id] >= seeds;
     // A crop that needs a sample needs one for every batch, so planting many at once saves taps, not samples.
     const parents = F.parents * (seeds || 1);
@@ -8276,7 +8427,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Two goods: first what the next steps still lack, then what is needed later or was never seen, and only then anything else.
   function newSwap(others = []) {
     const lv = state.farmLv || 1, any = list => list[Math.floor(Math.random() * list.length)], get = {};
-    const offered = new Set(others.flatMap(o => o.done ? [] : Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv), { near, list } = partUses();
+    const offered = new Set(others.flatMap(o => o.done ? [] : Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv && foodOpen(id)), { near, list } = partUses();
     const lacks = uses => gives.filter(id => uses.some(u => partShort(u, id)));
     const next = lacks(list.slice(0, near)), later = lacks(list.slice(near)), unseen = gives.filter(id => !state.discoveredItems.includes(id));
     // A thing already on the board comes again only when a next step lacks it.
@@ -8478,7 +8629,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function farmChoices(tab, making, show = farmShow) {
     const dish = pickedDish(), tier = id => D.ITEMS[id].tier, stock = id => state.vault[id] || 0, time = id => growMs(making ? D.makePlan(id) : D.growPlan(id));
-    const ids = (making ? MAKE_IDS : GROW_IDS).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id)).filter(id => !dish || dish.materials[id] > 0);
+    const ids = (making ? makeIds() : growIds()).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id)).filter(id => !dish || dish.materials[id] > 0);
     const row = id => {
       const rank = kitchenUse(id).rank, x = { id, ...(making ? { block: makeBlock(id), lack: D.makePlan(id).lv > (state.farmLv || 1) ? 'level' : 'parts' } : growNeeds(id)), rank, fresh: !known(id), short: dish ? dishShort(dish, id) : rank > 2 };
       return { ...x, group: farmSort ? '' : x.block ? x.lack || 'parents' : !dish ? rank : x.short ? 'short' : 'enough' };
@@ -8512,7 +8663,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // From an order straight to a free plot or machine that can make it. `need`: pieces still missing.
   // Food that is feed as soon as it is harvested and can be planted right now.
-  const feedCrop = () => { const kept = menuFood(); return [F.free, ...GROW_IDS].find(id => D.ITEMS[id].tier <= 1 && D.ITEMS[id].cat !== 'season' && !D.growPlan(id).quick && !kept.has(id) && !growNeeds(id).block); };
+  const feedCrop = () => { const kept = menuFood(); return [F.free, ...growIds()].find(id => D.ITEMS[id].tier <= 1 && D.ITEMS[id].cat !== 'season' && !D.growPlan(id).quick && !kept.has(id) && !growNeeds(id).block); };
   function startOrder(id, need) {
     const makes = D.makePlan(id) && !state.vault[id];      // the first sample comes from the workshop
     const free = (makes ? farmMakers() : farmPlots()).findIndex(p => !p.end && !p.auto);
@@ -8720,7 +8871,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span class="crop-name">${D.rarity(it.tier)} ${it.name} ×${plan.count}${fresh ? NEW : ''}</span><span class="crop-side"><b>${mins(growMs(plan))}</b>${making ? '' : botTag(id)}</span>
         ${dish ? dishNote(id) : `<small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small>`}<small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
     };
-    const all = making ? MAKE_IDS : GROW_IDS, limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
+    const all = making ? makeIds() : growIds(), limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
     const heading = t => `<b class="order-dish">${t}</b>`;
     const rows = list.map((x, k) => (farmSort || x.group === list[k - 1]?.group ? '' : heading((x.block ? making ? _t('还不能做') : _t('还不能种') : making ? _t('现在能做') : _t('现在能种')) + ' · ' + FARM_GROUPS[x.group])) + choice(x)).join('');
     // What the picked dish needs besides: say where it comes from.
@@ -9194,6 +9345,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function switchSave(full, note) {
     const { map, ...next } = full;
     if (next.story && state.story) next.story = window.RIFT_STORY?.merge(next.story, state.story) || next.story;   // what was read on either side stays read
+    if (state.open) next.open = mergeOpen(next.open, state.open);   // what was opened on either side stays open
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
     Object.assign(sync, note); keepSync();
     leaving = true;
@@ -9647,7 +9799,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe,
+    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),

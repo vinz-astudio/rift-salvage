@@ -155,7 +155,8 @@
     const { hourIdx } = getMarketTimeLeft(nowMs);
     if (!state.market) state.market = defaultState().market;
     if (state.market.hourIdx === hourIdx && state.market.offers.length >= 10) return false;
-    const pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= D.AUTO_BUY.maxTier);
+    // Only open foods are offered, and always what a dish on the menu uses.
+    const wanted = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {}))), pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= D.AUTO_BUY.maxTier && (foodOpen(k) || wanted.has(k)));
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];

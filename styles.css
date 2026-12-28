@@ -3251,6 +3251,18 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
 .ask-card.danger .ask-yes { background:#a3352f; }
 @keyframes ask-in { from { transform:scale(.92); opacity:0; } to { transform:none; opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .ask-card { animation:none; } }
+/* The card after an expansion: groups of what is new; a long list scrolls inside the card, so it fits at 320 x 568. */
+.ask-card.opens-card p { max-height:calc(46 * var(--dvh)); text-align:left; }
+.opens { display:grid; gap:10px; } .opens-group { display:block; }
+.opens-group > b { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:14px; color:#4a2620; } .opens-group > b em { font-style:normal; font-size:13px; color:#8a5a3a; }
+.opens-pics { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; --icon:30px; font-size:22px; }
+.opens-pics > i { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:34px; min-height:34px; padding:2px 4px; border-radius:9px; background:#f6d79c; font-style:normal; }
+.opens-pics .item-art { margin:0; font-size:26px; } .opens-pics .kit { font-size:30px; } .opens-pics > i.word { padding:2px 8px; font-size:12px; font-weight:700; }
+.opens-pics > i.gift { flex:1 1 100%; justify-content:flex-start; } .opens-pics > i.gift b { font-size:13px; }
+/* Pieces and looks the level has not opened yet: greyed and not for sale. */
+.build-card.shut, .wall-choices button.shut { opacity:.55; filter:grayscale(1); cursor:default; }
+.build-more { margin:6px 4px 2px; font-size:12px; text-align:center; color:var(--muted); }
+.next-opens { color:var(--amber); }
 /* The lock after a piece's name: lit when locked, dim when not. Salvage stands under 换上. */
 .gear-name { display:flex; align-items:center; gap:4px; min-width:0; } .gear-name b { min-width:0; overflow-wrap:anywhere; }
 .gear-lock { flex:none; display:grid; place-items:center; width:44px; height:44px; margin:-8px -6px -8px 0; padding:0; border:0; background:none; font-size:18px; line-height:1; cursor:pointer; filter:grayscale(1) brightness(.75); opacity:.4; }

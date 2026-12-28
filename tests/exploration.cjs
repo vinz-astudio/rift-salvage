@@ -68,6 +68,7 @@ roll(.99999);
 // The first catch of a new player is food for the first dish; after the opening anything may turn up.
 get('mainScanPad').onclick(); assert(g.candidates.length && g.candidates.every(x=>x.itemId==='deer_mushroom'));
 s.guide.done=true;
+s.open.all=true;   // the tier-5 draw of three different foods is tested with everything open; a level-1 diner has fewer open foods
 get('mainScanPad').onclick();
 assert(g.candidates.every(x=>x.tier===5));
 // Fixed fees never touch materials.

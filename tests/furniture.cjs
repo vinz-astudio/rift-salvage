@@ -5,6 +5,7 @@ const boot = require('./scene.cjs');
   await f.open();
   const st = f.state, all = [...f.D.FURNITURE, ...f.D.OUTDOOR_ITEMS];
   st.floor = 7;
+  st.open.all = true;   // this test is about the drawings and the catalog, not about what a level opens
   st.layout = f.D.FURNITURE.map((d,i)=>({uid:i,id:d.id,x:i%8,y:Math.floor(i/8)}));
   st.front.items = f.D.OUTDOOR_ITEMS.map((d,i)=>({uid:100+i,id:d.id,x:i,y:7}));
   const paired = all.filter(d=>d.pair!=null);

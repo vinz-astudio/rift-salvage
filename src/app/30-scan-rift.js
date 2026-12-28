@@ -10,9 +10,7 @@
   const itemsByTier = D.TIERS.map(({ id }) =>
     Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier === id));
   function pickItemFromCat(cat, wantTier, seed, picked = new Set()) {
-    let available = itemsByTier[wantTier].filter(k => !picked.has(k));
-    if (!available.length) available = itemsByTier[wantTier];
-    const pool = D.drawList(available, [cat]);
+    const pool = foodPool(wantTier, [cat], picked);   // open foods only; the same kind a tier down when none is left
     return pool[seed % pool.length];
   }
   // Only the highest unlocked tier gains weight. Keep the table in data.js immutable.
@@ -516,7 +514,7 @@
   }
 
   const MIMIC_ODDS = .25;                                                  // a chest that bites
-  const inChests = f => f.id !== 'f_counter' && !f.rare;
+  const inChests = f => f.id !== 'f_counter' && !f.rare && furnOpen(f.id);   // only what the diner's level has opened
   function winChest(target, taps = 0) {
     advanceDailyQuest('chest_open', 1);                                    // one that bites was opened too
     if (target.mimic ?? Math.random() < MIMIC_ODDS) {
@@ -536,9 +534,7 @@
     let overflowed = false;
     for (let k = 0; k < matCount; k++) {
       const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
-      let pool = itemsByTier[tier].filter(id => !picked.has(id));
-      if (!pool.length) pool = itemsByTier[tier];
-      pool = D.drawList(pool);
+      const pool = foodPool(tier, null, picked);
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
       const qty = (1 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0)) * D.found(id, target.level);

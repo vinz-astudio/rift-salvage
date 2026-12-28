@@ -2,6 +2,7 @@
   const adventure = window.RIFT_ADVENTURE.create({
     itemIco, mayUse, pickKey: PICK.key,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
+    foodPool: (tier, cats, pure) => foodPool(tier, cats, new Set(), pure), opened: (id, wall) => wall ? lookOpen('item', id) : furnOpen(id),   // what the diner's level has opened
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
@@ -49,6 +50,8 @@
   const F = D.FARM, GROW_IDS = Object.keys(D.ITEMS).filter(id => D.growPlan(id)), MAKE_IDS = Object.keys(D.FARM_RECIPES);
   // What only exploring and swap orders bring: parts, and seasonings nobody should eat.
   const SWAP_IDS = Object.keys(D.ITEMS).filter(id => !D.growPlan(id));
+  // What the factory may grow or make, and what an order may bring: open foods only (a product is hidden while it is closed).
+  const growIds = () => GROW_IDS.filter(foodOpen), makeIds = () => MAKE_IDS.filter(foodOpen);
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
   // farmOpen: the open sheet. A plot number, 'm' + machine number, 'lv', 'halls', 'helpers', 'orders', or -1.
   let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, farmDish = '', farmSort = '', farmShow = '', orderTab = 'rest', orderSort = 'need', farmHeld = false;
@@ -115,6 +118,7 @@
   const bulkSizes = id => !D.growPlan(id)?.quick && D.ITEMS[id]?.tier <= F.bulk.upTo[(state.farmLv || 1) - 1] ? F.bulk.sizes : [1];
   // What a planting would take now: { block, seed, parents, feed }. block says why it cannot start, or is ''.
   function growNeeds(id, times = 1, robot = false) {
+    if (!foodOpen(id)) return { block: _t`扩建到 ${foodWait(id)} 级开放`, lack: 'level', seed: 0, parents: {}, feed: {} };
     const plan = D.growPlan(id), tier = D.ITEMS[id].tier, seeds = plan.seed * times, sample = seeds && state.vault[id] >= seeds;
     // A crop that needs a sample needs one for every batch, so planting many at once saves taps, not samples.
     const parents = F.parents * (seeds || 1);
@@ -363,7 +367,7 @@
   // Two goods: first what the next steps still lack, then what is needed later or was never seen, and only then anything else.
   function newSwap(others = []) {
     const lv = state.farmLv || 1, any = list => list[Math.floor(Math.random() * list.length)], get = {};
-    const offered = new Set(others.flatMap(o => o.done ? [] : Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv), { near, list } = partUses();
+    const offered = new Set(others.flatMap(o => o.done ? [] : Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv && foodOpen(id)), { near, list } = partUses();
     const lacks = uses => gives.filter(id => uses.some(u => partShort(u, id)));
     const next = lacks(list.slice(0, near)), later = lacks(list.slice(near)), unseen = gives.filter(id => !state.discoveredItems.includes(id));
     // A thing already on the board comes again only when a next step lacks it.
@@ -565,7 +569,7 @@
   }
   function farmChoices(tab, making, show = farmShow) {
     const dish = pickedDish(), tier = id => D.ITEMS[id].tier, stock = id => state.vault[id] || 0, time = id => growMs(making ? D.makePlan(id) : D.growPlan(id));
-    const ids = (making ? MAKE_IDS : GROW_IDS).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id)).filter(id => !dish || dish.materials[id] > 0);
+    const ids = (making ? makeIds() : growIds()).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id)).filter(id => !dish || dish.materials[id] > 0);
     const row = id => {
       const rank = kitchenUse(id).rank, x = { id, ...(making ? { block: makeBlock(id), lack: D.makePlan(id).lv > (state.farmLv || 1) ? 'level' : 'parts' } : growNeeds(id)), rank, fresh: !known(id), short: dish ? dishShort(dish, id) : rank > 2 };
       return { ...x, group: farmSort ? '' : x.block ? x.lack || 'parents' : !dish ? rank : x.short ? 'short' : 'enough' };
@@ -599,7 +603,7 @@
   }
   // From an order straight to a free plot or machine that can make it. `need`: pieces still missing.
   // Food that is feed as soon as it is harvested and can be planted right now.
-  const feedCrop = () => { const kept = menuFood(); return [F.free, ...GROW_IDS].find(id => D.ITEMS[id].tier <= 1 && D.ITEMS[id].cat !== 'season' && !D.growPlan(id).quick && !kept.has(id) && !growNeeds(id).block); };
+  const feedCrop = () => { const kept = menuFood(); return [F.free, ...growIds()].find(id => D.ITEMS[id].tier <= 1 && D.ITEMS[id].cat !== 'season' && !D.growPlan(id).quick && !kept.has(id) && !growNeeds(id).block); };
   function startOrder(id, need) {
     const makes = D.makePlan(id) && !state.vault[id];      // the first sample comes from the workshop
     const free = (makes ? farmMakers() : farmPlots()).findIndex(p => !p.end && !p.auto);
@@ -807,7 +811,7 @@
         <span class="crop-name">${D.rarity(it.tier)} ${it.name} ×${plan.count}${fresh ? NEW : ''}</span><span class="crop-side"><b>${mins(growMs(plan))}</b>${making ? '' : botTag(id)}</span>
         ${dish ? dishNote(id) : `<small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small>`}<small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
     };
-    const all = making ? MAKE_IDS : GROW_IDS, limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
+    const all = making ? makeIds() : growIds(), limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
     const heading = t => `<b class="order-dish">${t}</b>`;
     const rows = list.map((x, k) => (farmSort || x.group === list[k - 1]?.group ? '' : heading((x.block ? making ? _t('还不能做') : _t('还不能种') : making ? _t('现在能做') : _t('现在能种')) + ' · ' + FARM_GROUPS[x.group])) + choice(x)).join('');
     // What the picked dish needs besides: say where it comes from.

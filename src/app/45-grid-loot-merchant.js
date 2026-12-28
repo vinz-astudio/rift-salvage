@@ -52,7 +52,7 @@
   // ---- UR Recipe Roll (Scaled by Explore Level) & Traveling Merchant ----
   function rollURRecipe(level) {
     const lvDef = D.getExploreLevelDef(level);
-    const recipe = D.drawRecipe(state.urUnlocked, lvDef.urRate);
+    const recipe = D.drawRecipe(state.urUnlocked, lvDef.urRate, Math.random, recipeDrawable);   // open recipes only; boss recipes are never drawn
     return recipe ? learnUR(recipe) : null;
   }
   function learnUR(ur) {
@@ -72,7 +72,7 @@
     const lvDef = D.MERCHANT_LEVELS[mLv - 1];
     const count = lvDef.minItems + Math.floor(Math.random() * (lvDef.maxItems - lvDef.minItems + 1));
 
-    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= TRADER_TOP);
+    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= TRADER_TOP && foodOpen(k));
     const specKeys = allKeys.filter(k => tradersOf(k).includes(mType));
     const pool = specKeys.length >= count ? [...specKeys] : [...specKeys, ...allKeys.filter(k => !specKeys.includes(k))];
     for (let i = pool.length - 1; i > 0; i--) {
@@ -87,7 +87,7 @@
 
     const furnOffer = [];
     if (mType.sellsFurniture) {
-      const fPool = D.FURNITURE.filter(f => !f.rare);
+      const fPool = D.FURNITURE.filter(f => !f.rare && furnOpen(f.id));
       for (let i = fPool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [fPool[i], fPool[j]] = [fPool[j], fPool[i]];
@@ -119,9 +119,9 @@
 
     const pace = capturePace();
     const mainQty = target.quantity ?? captureQuantity(target.itemId, target.level);
-    const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning && comesAlong(k));
+    const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning && comesAlong(k) && foodOpen(k));
     const lowJunkKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].cat === 'junk' && comesAlong(k));
-    const pickJunk = lowJunkKeys.length && Math.random() < 0.45;
+    const pickJunk = lowJunkKeys.length && (!seasKeys.length || Math.random() < 0.45);
     const bonusPool = pickJunk ? lowJunkKeys : seasKeys;
     const bonusId = bonusPool[Math.floor(Math.random() * bonusPool.length)];
     const bonusQty = paceQty(pace, pickJunk ? 1 : 3) * D.found(bonusId, target.level);

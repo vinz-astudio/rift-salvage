@@ -399,7 +399,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (dish.recipe.isUR && !collection) return null;
     if (collection) {
       const known = G.state.urUnlocked ||= [];
-      if (collection.rare || collection.retired || known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
+      // Not the ultra-rare, not the boss recipes (they are in no level table), and not one the diner's level has not opened.
+      if (collection.rare || collection.retired || !D.OPEN_RECIPES?.[collection.id] || G.recipeWait?.(collection.id) || known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
       known.push(collection.id);
     }
     const mine = collection ? { ...collection, isUR: true, learnedFrom: shop.name }
@@ -709,10 +710,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('reviewSkip').onclick = () => sendReview('');
       return;
     }
-    const left = ordersLeft(shop.uid);
+    const left = ordersLeft(shop.uid), waits = d => D.UR_RECIPES.some(r => r.id === d.id) ? G.recipeWait?.(d.id) || 0 : 0;   // the level a collection recipe waits for
     $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.D.money(G.state.gold)}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map((d, i) => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
-      return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b>${G.starCorner(d.recipe)}<small>已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
+      return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b>${G.starCorner(d.recipe)}<small>已点 ${n} 次${known ? _t(' · 已领悟') : waits(d) ? ' · ' + _t`扩建到 ${waits(d)} 级才学得会` : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
     }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     window.Plating?.fill($('socialBody'), i => { const r = shop.menu[i]?.recipe; return r && { ...r, methods: window.RIFT_VISIT.methodsOf(r) }; });

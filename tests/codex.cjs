@@ -12,6 +12,7 @@ for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', '
   vm.runInContext(s, c, { filename: f + '.js' });
 }
 const g = c.game, { D, state } = g, A = c.window.RIFT_ADVENTURE, E = c.window.RIFT_EVENTS, ALL = Object.keys(D.ITEMS);
+state.open.all = true;   // this test is about where things come from, not about what the diner's level has opened (tests/unlocks.cjs)
 const way = Object.fromEntries(ALL.map(id => [id, Object.fromEntries(g.ways(id).map(([, name, text]) => [name, text]))]));
 // from: what a source gave in many tries. All of it must be claimed, and all that is claimed must have come.
 const same = (name, from, says = id => !!way[id][name]) => assert.deepEqual([...from].sort(), ALL.filter(says).sort(), name);

@@ -35,7 +35,7 @@
       if (done && o.only) return last.then(() => open(o, field));     // news, such as a rare find by a guest, waits: it must not shut a question or a name being typed
       if (done) done(null);
       if (!box) { box = document.createElement('div'); box.className = 'ask-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); $('app').appendChild(box); }
-      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
+      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}${o.cls ? ' ' + o.cls : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
         + `${o.text ? `<p>${o.html ? o.text : esc(o.text)}</p>` : ''}${field}<div class="ask-keys">${o.only ? '' : `<button class="ask-no" data-ask="no">${esc(o.no || _t('取消'))}</button>`}`
         + `<button class="ask-yes" data-ask="yes">${esc(o.yes || _t('确定'))}</button></div></div>`;
       box.classList.add('open');
@@ -125,6 +125,133 @@
   }
   // How many recipes of the collection (D.COLLECTION, 108) are learned. A retired one that was learned long ago is not counted: never above the whole.
   const collectedCount = () => D.COLLECTION.filter(r => state.urUnlocked.includes(r.id)).length;
+
+  // ---- What each diner level opens. The tables (D.OPEN_FOODS, D.OPEN_RECIPES, D.OPEN_FURNITURE, D.OPEN_LOOKS, D.LEVEL_GIFTS) are at the end of recipes-ur.js; level = state.floor + 1.
+  // One helper decides each thing, and every source of food, every build page and every list asks it. With `open.all` nothing is closed (a save from before this).
+  // What the player found, owns, has learned or has in use is always open. Junk is always open, and so is anything that is in no table.
+  const dinerLevel = () => (state.floor || 0) + 1;
+  const allOpen = () => state.open?.all === true;
+  const waitsFor = (table, id) => { const lv = table[id]; return lv && lv > dinerLevel() && !allOpen() ? lv : 0; };   // the level an id waits for, 0 when the level has it open
+  const baseFood = id => String(id).replace(/__up$/, '');                                                           // an evolved find is open when its food is
+  const inStores = id => state.vault?.[id] > 0 || (state.boxes || []).some(b => b.some(it => it.id === id)) || (state.staging || []).some(it => it.id === id);
+  function foodOpen(id) {
+    const base = baseFood(id), def = D.ITEMS[base];
+    if (!def || def.cat === 'junk' || !waitsFor(D.OPEN_FOODS, base)) return true;
+    return !!(state.open?.foods?.includes(base) || state.discoveredItems?.includes(base) || inStores(base));
+  }
+  function furnOpen(id) {
+    if (!waitsFor(D.OPEN_FURNITURE, id)) return true;
+    return (state.furnitureInv?.[id] || 0) > 0 || !!state.plans?.includes(id) || [...(state.layout || []), ...(state.front?.items || [])].some(n => n.id === id) || inStores('furn:' + id) || inStores('plan:' + id);
+  }
+  // kind: base, paper, color, item (wall pieces), front, outdoor or floor. Owned or in use counts.
+  function lookOpen(kind, id) {
+    if (!waitsFor(D.OPEN_LOOKS[kind] || {}, id)) return true;
+    const w = state.walls || {}, f = state.front || {};
+    if (kind === 'floor') return state.floorStyle === id || !!state.ownedFloors?.includes(id);
+    if (kind === 'front') return f.styleId === id || !!f.ownedStyles?.includes(id);
+    if (kind === 'item') return (w.inv?.[id] || 0) > 0 || !!w.items?.some(n => n.id === id);
+    if (kind === 'outdoor') return (f.inv?.[id] || 0) > 0 || !!f.items?.some(n => n.id === id);
+    return w[kind] === id || !!w.owned?.includes(id);
+  }
+  // A recipe the level has not opened. A learned one is open; one that is in no table (boss recipes, ultra-rare ones) is not opened by level.
+  const recipeOpen = id => !waitsFor(D.OPEN_RECIPES, id) || state.urUnlocked.includes(id);
+  // What may be drawn or handed over by level: in the table, open, and (for a draw) not known.
+  const recipeDrawable = id => !!D.OPEN_RECIPES[id] && recipeOpen(id);
+  // The level a thing waits for, 0 when it is open now. For the pages that say so.
+  const foodWait = id => foodOpen(id) ? 0 : D.OPEN_FOODS[baseFood(id)];
+  const furnWait = id => furnOpen(id) ? 0 : D.OPEN_FURNITURE[id];
+  const lookWait = (kind, id) => lookOpen(kind, id) ? 0 : D.OPEN_LOOKS[kind][id];
+  const recipeWait = id => recipeOpen(id) ? 0 : D.OPEN_RECIPES[id];
+  // The foods of one tier a draw may hand out, as the weighted list of D.drawList: open ones only. cats asks for kinds; taken: ids this draw has given already.
+  // When no open food of the kind is left in the tier, the draw goes down a tier in the SAME kind. Only junk, or no kind asked, may take another kind of the same tier.
+  function foodPool(tier, cats = null, taken = new Set(), pure = false) {
+    const loose = !cats || cats.includes('junk'), of = ids => cats ? ids.filter(id => cats.includes(D.ITEMS[id].cat)) : ids, fresh = ids => ids.filter(id => !taken.has(id));
+    for (let t = tier; t >= 0; t--) {
+      const open = itemsByTier[t].filter(foodOpen), own = of(open), left = fresh(own), rest = fresh(open).length ? fresh(open) : open;
+      if (own.length) return pure ? D.drawList(left.length ? left : own, null, true) : D.drawList(rest, cats);   // the tier was promised: with all of the kind taken, a new one of another kind, not one twice
+      if (loose && open.length) return D.drawList(rest, cats);
+    }
+    return D.drawList(itemsByTier[0].filter(foodOpen), null);
+  }
+  // Two saves into one: `all` if either is (a save without `open` is from before this), the lists are unions. part keeps the larger count of each level.
+  function mergeOpen(a, b) {
+    const join = (x, y) => [...new Set([...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])])], gifts = join(a?.gifts, b?.gifts).sort((p, q) => p - q), part = {};
+    for (const lv of join(Object.keys(a?.part || {}), Object.keys(b?.part || {}))) if (!gifts.includes(+lv)) part[lv] = Math.max(a?.part?.[lv] || 0, b?.part?.[lv] || 0);
+    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, ...(Object.keys(part).length ? { part } : {}) };
+  }
+  // The recipe a gift hands over: a tier gives a random open recipe of it that is not learned yet; an id gives that recipe, or if it is known another open one of its tier. Null: none open.
+  function giftRecipe(gift) {
+    const free = r => recipeDrawable(r.id) && !state.urUnlocked.includes(r.id), named = typeof gift === 'string' ? D.UR_RECIPES.find(r => r.id === gift) : null;
+    if (named && free(named)) return named;
+    const list = D.COLLECTION.filter(r => r.tier === (named ? named.tier : gift) && free(r));
+    return list[Math.floor(Math.random() * list.length)] || null;
+  }
+  // Hands over the gifts of every level reached, each one once. `part` keeps how many of a level were given; a level is in `gifts` only when all of it was.
+  // What no open recipe can be given waits for the next try (the next expansion, or the next load). Gives back the recipes handed over now.
+  function handOutGifts() {
+    const o = state.open, given = [];
+    for (let lv = 2; lv <= dinerLevel(); lv++) {
+      const list = D.LEVEL_GIFTS[lv - 1] || [];
+      if (!list.length || o.gifts.includes(lv)) continue;
+      o.part ||= {};
+      for (let i = o.part[lv] || 0; i < list.length; i++) {
+        const r = giftRecipe(list[i]);
+        if (!r) break;
+        learnUR(r); given.push(r); o.part[lv] = i + 1;
+      }
+      if ((o.part[lv] || 0) >= list.length) { o.gifts.push(lv); o.gifts.sort((p, q) => p - q); delete o.part[lv]; }
+    }
+    if (o.part && !Object.keys(o.part).length) delete o.part;
+    return given;
+  }
+  // What reaching a level opens, by the tables: { foods, furn, looks: [[kind, id]], recipes }. Foods best first.
+  function opensAt(lv) {
+    const at = table => Object.keys(table).filter(id => table[id] === lv);
+    return { foods: at(D.OPEN_FOODS).filter(id => D.ITEMS[id]).sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier), furn: at(D.OPEN_FURNITURE), recipes: at(D.OPEN_RECIPES),
+      looks: Object.entries(D.OPEN_LOOKS).flatMap(([kind, table]) => at(table).map(id => [kind, id])), gifts: (D.LEVEL_GIFTS[lv - 1] || []).length };
+  }
+  const looksName = (kind, id) => (kind === 'item' ? D.WALL_ITEMS : kind === 'outdoor' ? D.OUTDOOR_ITEMS : kind === 'front' ? D.FRONT_STYLES : kind === 'floor' ? D.FLOOR_STYLES : kind === 'base' ? D.WALL_BASES : kind === 'paper' ? D.WALL_PAPERS : D.WALL_COLORS).find(x => x.id === id);
+  const giftGroup = (lv, gifts) => gifts.length && { title: _t('送你的菜谱'), count: gifts.length, html: gifts.map(r => `<i class="gift">${D.dishPic(r)}<b>${plainName(r.name.replace(_t('【UR】'), ''))}</b></i>`).join('') };
+  // The groups of the card of an expansion, in this order: each is (level, what was given) => { title, count, html } or null. Later features add theirs before the gifts.
+  const openGroups = [
+    lv => { const ids = opensAt(lv).foods; return ids.length && { title: _t('新食材'), count: ids.length, html: ids.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') }; },
+    lv => { const list = opensAt(lv).furn.map(id => D.FURNITURE.find(f => f.id === id)).filter(Boolean); return list.length && { title: _t('新家具'), count: list.length, html: list.map(f => `<i title="${plainName(f.name)}">${furnitureIcon(f)}</i>`).join('') }; },
+    lv => { const list = opensAt(lv).looks.map(([kind, id]) => [kind, looksName(kind, id)]).filter(x => x[1]); return list.length && { title: _t('新外观'), count: list.length,
+      html: list.map(([kind, x]) => kind === 'item' ? `<i title="${plainName(x.name)}">${wallIcon(x)}</i>` : kind === 'outdoor' ? `<i title="${plainName(x.name)}">${furnitureIcon(x)}</i>` : `<i class="word">${plainName(x.name)}</i>`).join('') }; },
+    lv => { const n = opensAt(lv).recipes.length; return n && { title: _t('新菜谱可以找到'), count: n, html: '' }; },
+    giftGroup
+  ];
+  // The card after an expansion. lv: the new level, or 0 for gifts that were owed to a save from before (one message for all of them). A save with everything open only hears of its gifts.
+  function showOpens(lv, gifts) {
+    const groups = (lv && !allOpen() ? openGroups : [giftGroup]).map(g => g(lv, gifts)).filter(Boolean);
+    if (!groups.length || away) return Promise.resolve(false);
+    const text = `<span class="opens">${groups.map(g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`).join('')}</span>`;
+    cue('upgrade');
+    return ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: lv ? _t`扩建到 ${lv} 级` : _t('补送的菜谱'), text, yes: _t('好') });
+  }
+  // After an expansion to the level now reached: the gifts, then the card.
+  function afterExpand() {
+    const gifts = handOutGifts();
+    saveState();
+    showOpens(dinerLevel(), gifts);
+  }
+  // On load: gifts owed to a save from before, once, as one message.
+  function catchUpGifts() {
+    const gifts = handOutGifts();
+    if (!gifts.length) return;
+    saveState();
+    showOpens(0, gifts);
+  }
+  setTimeout(catchUpGifts, 1200);
+  // One line under the expansion row: what the next level opens. A save with everything open hears only of the gifts.
+  function nextOpens() {
+    const lv = dinerLevel() + 1, o = lv <= D.FLOORS.length && opensAt(lv);
+    if (!o) return '';
+    const parts = allOpen() ? [] : [o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
+    parts.push(o.gifts && _t`送 ${o.gifts} 道`);
+    const list = parts.filter(Boolean);
+    return list.length ? _t('下一级开放：') + list.join(' · ') : '';
+  }
   // Something ultra-rare may turn up each time `on` happens, one at a time, and never the same one twice. A card tells of it once the result is on the screen.
   const rareText = r => { const x = !r.own ? r : r.tab === 'recipe' ? D.UR_RECIPES.find(y => y.id === r.id) : r.tab === 'furn' ? D.FURNITURE.find(y => y.id === r.id) : D.EQUIP_ITEMS[r.id];
     return { name: x.name.replace(_t('【UR】'), ''), desc: x.desc || x.bonusText }; };

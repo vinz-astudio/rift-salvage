@@ -714,6 +714,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const probs = Array.isArray(from) ? from : D.getExploreLevelDef(from).probs;
       let r = Math.random() * 100, tier = 0;
       while (tier < probs.length - 1 && r >= probs[tier]) r -= probs[tier++];
+      if (api.foodPool) return pick(api.foodPool(tier, cats, pure));      // the game gives open foods only, the same kind a tier down when none is left
       const all = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier), own = pure ? all.filter(id => cats.includes(D.ITEMS[id].cat)) : [];
       return pick(own.length ? D.drawList(own, null, true) : D.drawList(all, cats));
     }
@@ -784,7 +785,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const recipe = api.recipe();
       if (recipe) lines.push(D.rarity(recipe.tier) + ' ' + recipe.name);
       else if (r < .5) {
-        const wall = Math.random() < .5, list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => !f.rare && f.goldCost <= 200 + level * 130), f = pick(list);
+        const wall = Math.random() < .5, open = id => !api.opened || api.opened(id, wall), list = (wall ? D.WALL_ITEMS.filter(f => open(f.id)) : D.FURNITURE.filter(f => !f.rare && f.goldCost <= 200 + level * 130 && open(f.id))), f = pick(list);
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
         lines.push((wall ? _t('挂饰：') : _t('家具：')) + f.name + _t('，已送回餐厅'));
       } else { const gold = Math.round((60 + Math.random() * 80) * level * level); adv().gold += gold; lines.push(_t('金币 +') + gold); }

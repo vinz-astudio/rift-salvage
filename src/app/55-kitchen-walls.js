@@ -73,13 +73,19 @@
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
     const floors = D.FLOOR_STYLES || [];
     const hasFloor = f => !f.price || (state.ownedFloors || ['checker']).includes(f.id);
-    const floorGroup = floors.length ? _t`<div class="sub-head">地面材质</div><div class="wall-choices">${floors.map(f => `
+    // Looks the diner's level has not opened come after the open ones, greyed and not for sale: those of the next two levels, and one line for all the rest on the page.
+    let later = 0;
+    const seen = (kind, list) => { const wait = x => lookWait(kind, x.id), shutAll = list.filter(wait), near = shutAll.filter(x => wait(x) <= dinerLevel() + 2); later += shutAll.length - near.length; return [...list.filter(x => !wait(x)), ...near]; };
+    const shutKey = (kind, x, inner) => `<button class="shut" disabled aria-disabled="true">${inner}${x.name}<small>${_t`扩建到 ${lookWait(kind, x.id)} 级开放`}</small></button>`;
+    const floorSwatch = f => `<i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>`;
+    const floorGroup = floors.length ? _t`<div class="sub-head">地面材质</div><div class="wall-choices">${seen('floor', floors).map(f => lookWait('floor', f.id) ? shutKey('floor', f, floorSwatch(f)) : `
       <button class="${state.floorStyle === f.id ? 'on' : ''}" aria-pressed="${state.floorStyle === f.id}" data-flrid="${f.id}" ${hasFloor(f) || state.gold >= f.price ? '' : 'disabled'} title="${f.desc}">
-        <i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>${f.name}<small>${state.floorStyle === f.id ? _t('使用中') : hasFloor(f) ? _t('已拥有') : COIN + D.money(f.price)}</small></button>`).join('')}</div>` : '';
-    const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${list.map(x => `
+        ${floorSwatch(f)}${f.name}<small>${state.floorStyle === f.id ? _t('使用中') : hasFloor(f) ? _t('已拥有') : COIN + D.money(f.price)}</small></button>`).join('')}</div>` : '';
+    const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${seen(key, list).map(x => lookWait(key, x.id) ? shutKey(key, x, key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : '') : `
       <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
         ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? _t('使用中') : has(x) ? _t('已拥有') : COIN + D.money(x.cost)}</small></button>`).join('')}</div>`;
-    root.innerHTML = floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS);
+    root.innerHTML = floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS)
+      + (later ? `<p class="build-more">${_t`还有 ${later} 件，扩建后开放`}</p>` : '');
     root.querySelectorAll('[data-flrid]').forEach(b => {
       b.onclick = () => {
         const f = floors.find(v => v.id === b.dataset.flrid);
