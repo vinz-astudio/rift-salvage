@@ -50,7 +50,7 @@ assert(!D.LEVEL_GIFTS.flat().some(x => Object.values(BOSS_RECIPE).includes(x)), 
 { const o = boot(), s = o.state; s.floor = D.FEATURE_LEVEL.rank - 1; win(o, 1, 3); const html = o.bossWin('boss2', 3);
   for (const list of D.BOSS_GIFTS.boss2.foods) for (const id of list) assert.equal(have(o, id), 2, id);
   assert(s.urUnlocked.includes('ur_32') && s.dishes.some(d => d.id === 'ur_32'), 'the recipe of the boss'); assert.equal(json(s.open.taken), '["boss2_d1","boss2_d2","boss2_d3","boss2_d4"]');
-  assert(html.includes('送你的菜谱') && html.includes('称号、头像框和勋章') && html.includes('退潮者') && html.includes('深渊食客'), 'recipe, hard and hell marks are shown');
+  assert(html.includes('首领招牌菜') && html.includes('称号、头像框和勋章') && html.includes('退潮者') && html.includes('深渊食客'), 'recipe, hard and hell marks are shown');
   const mark = id => H.look(s, W.RIFT_GAME?.codexBook?.(true) || { got: 0, total: 1 }).find(m => m.id === id);
   assert(mark('boss2_h').ready && mark('boss2_x').ready && !mark('boss3_h').ready, 'the marks of this boss are ready to claim; the others are not');
   assert(H.medals.some(m => m.id === 'boss2_x') && H.frames.some(m => m.frame === 'boss2_h'));
@@ -77,7 +77,7 @@ assert(!D.LEVEL_GIFTS.flat().some(x => Object.values(BOSS_RECIPE).includes(x)), 
   const o = boot(JSON.stringify(old)), s = o.state, asked = [], had = s.urUnlocked.length; assert.equal(s.open.all, true);
   o.ask(x => { asked.push(x); return Promise.resolve(true); });
   o.catchUp(); assert.equal(asked.length, 1, 'one message'); const text = String(asked[0].text);
-  assert(text.includes('送你的菜谱') && text.includes('新食材') && text.includes('称号、头像框和勋章'), text); assert(s.urUnlocked.includes('ur_19') && !s.urUnlocked.includes('ur_32'), 'hell only at boss one');
+  assert(text.includes('首领招牌菜') && text.includes('新食材') && text.includes('称号、头像框和勋章'), text); assert(s.urUnlocked.includes('ur_19') && !s.urUnlocked.includes('ur_32'), 'hell only at boss one');
   assert.equal(s.urUnlocked.length - had, 10 + 1, 'the gifts of the levels and one boss recipe');
   assert(D.BOSS_GIFTS.boss2.foods.flat().every(id => have(o, id) === 2) && D.BOSS_GIFTS.boss3.foods[0].every(id => have(o, id) === 2) && D.BOSS_GIFTS.boss3.foods[1].every(id => have(o, id) === 0));
   assert(!s.rares.includes('star_pan'), 'boss three and four are beaten at easy only');
