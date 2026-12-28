@@ -57,7 +57,7 @@ Object.assign(x.adv, { x: 2, y: 0, prev: { x: 1, y: 0 } });
 // Battle on the common ring, on the map's own stage. Losing drops 30 % of the common finds and steps back.
 Object.assign(x.adv.loot, { rotten_beef: 10 }); const gold = Object.keys(x.g.D.ITEMS).find(id => x.g.D.ITEMS[id].tier === 3); x.adv.loot[gold] = 4;
 const food = x.adv.sta, before = s.gold; x.T.tap(3, 0); assert(x.T.card.title.includes('裂齿兽')); assert(!x.get('advCard').cls.has('settle')); near1(x.adv.sta, food, 'touching is free');
-x.get('advKey0').onclick(); assert(x.box.includes('出手')); near1(x.adv.sta, food - A.RULES.cost.fight, 'a fight tires'); assert(x.g.adventure.busy()); x.get('btnModeAR').onclick(); assert.equal(x.get('arView').style.display, 'none', 'cannot leave for AR during a battle');
+x.get('advKey0').onclick(); assert(x.box.includes('出手')); near1(x.adv.sta, food - A.RULES.cost.fight, 'a fight tires'); assert(x.g.adventure.busy()); x.get('expedition').onclick(); assert.equal(x.get('arView').style.display, 'none', 'cannot leave for AR during a battle');
 x.get('btnGoHome').onclick(); assert.equal(x.adv.x, 2); x.get('btnCamp').onclick(); assert(!x.adv.camp.up); for (let i = 0; i < 6 && x.g.cap === 'capture'; i++) { x.g.press(false); x.run(5); }
 // Result cards sit in the middle of the screen. A button level with the attack keys waits, one clear of them does not.
 const at = (id, top) => { x.get(id).getBoundingClientRect = () => ({ top, bottom: top + 48, height: 48 }); };
@@ -943,7 +943,12 @@ console.log('Quick win passed: open by rating and difficulty, two energy, two fi
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.route = null; delete a.route;
   y.g.adventure.startRuinRoute(5); assert.equal(a.route.level, 5); assert(y.get('advCard').innerHTML.includes('Lv.5') && /难度 \d+\/10/.test(y.get('advCard').innerHTML));
-  a.route = { events: ['fish', 'duel', 'gather'], index: 0, foe: 0, level: 5 }; y.g.mode('hub'); y.get('advKey1').onclick();
+  // A fight in a ruin says what a defeat takes. Leaving the ruin in a cruise goes back to the scan.
+  const low = Object.keys(y.g.D.ITEMS).find(id => y.g.D.ITEMS[id].tier === 1), ruin = events => { a.route = { events, index: 0, foe: 0, level: 5 }; y.g.mode('hub'); y.get('expedition').onclick(); return y.get('advCard').innerHTML; };
+  y.get('advKey1').onclick(); assert(!ruin(['duel', 'fish']).includes('打输会丢掉'), 'nothing to lose yet'); y.get('advKey1').onclick();
+  a.loot = { [low]: 10 }; assert(ruin(['duel', 'fish']).includes('打输会丢掉约 3 份普通收获')); s.cruiseActive = true; y.get('advKey1').onclick();
+  assert.equal(y.get('arView').style.display, 'flex', 'back to the scan'); assert.equal(a.route, undefined); s.cruiseActive = false;
+  a.route = { events: ['fish', 'duel', 'gather'], index: 0, foe: 0, level: 5 }; y.g.mode('hub'); y.get('expedition').onclick(); y.get('advKey1').onclick();
   a.route = { events: ['fish', 'duel', 'gather'], index: 0, foe: 0, level: 5 }; y.get('expedition').onclick(); y.get('advKey0').onclick();
   assert.equal(y.g.target.tInfo.arcDeg, y.g.D.jobRing('fish', 5).arcDeg);
   assert.equal(A.normalize({ seed: 5, route: { events: ['fish', 'duel', 'gather'], index: 0, foe: 0, level: 9 } }).route.level, undefined);

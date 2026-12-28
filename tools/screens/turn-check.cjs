@@ -52,7 +52,7 @@ async function phone(browser, part) {
   if (part === 'pages') {
     await same('diner');
     for (const [key, name] of [['#btnRest', 'upgrades'], ['#btnKitchen', 'kitchen'], ['#btnCodex', 'codex'], ['#btnFarm', 'farm'], ['#btnModeMap', 'explore']]) { await click(key); await same(name); }
-    await js(() => { document.getElementById('btnModeAR').click(); }); await wait(500);
+    await js(() => { document.getElementById('expedition').click(); }); await wait(500);
     await js(() => { document.getElementById('btnDepartCruise')?.click(); }); await wait(2500);
     await same('cruise'); await click('#btnBag'); await same('bag');
   } else {
@@ -74,7 +74,7 @@ async function phone(browser, part) {
       await js(() => __RIFT_TEST__.adventure().flee?.()); await page.reload(); await wait(700); await tap('#btnEnterGame'); await wait(600); await js(() => { window.__slow = false; }); await click('#btnModeMap');
     }
     // Looking around and carrying: the same finger does the same thing on every side.
-    await turnTo('upright'); await js(() => { document.getElementById('btnModeAR').click(); }); await wait(300);
+    await turnTo('upright'); await js(() => { document.getElementById('expedition').click(); }); await wait(300);
     await js(() => { document.getElementById('btnDepartCruise')?.click(); }); await wait(1500);
     await click('#mainScanPad'); await wait(2500); await shot('scan');
     const pans = {}, moved = {};

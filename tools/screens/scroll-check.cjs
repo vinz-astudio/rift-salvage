@@ -160,7 +160,7 @@ async ({ page, wait, check, top, tap, swipe, shot, pinned, fresh, stays, seen })
   await fresh('gear to skills', '#tabSkills', '#btnCamp'); await tap('[data-page="skills:slots"]'); await swipe('#tabSkills', 5); await shot('skills');
   await stays('skills', '#tabSkills', () => page.evaluate(() => { document.querySelector('[data-trigger]').click(); document.querySelector('[data-on]').click(); }));
   await fresh('skills to licence', '#tabExplore', '#btnProbTable'); await swipe('#tabExplore'); await fresh('licence to gear', '#tabTrip', '#btnTrip'); await tap('#btnTrip');
-  await page.evaluate(() => { RIFT_GAME.state.cruiseActive = true; }); await tap('#btnModeAR'); await wait(400);
+  await page.evaluate(() => { RIFT_GAME.state.cruiseActive = true; }); await tap('#expedition'); await wait(400);
   await page.evaluate(() => { const D = RIFT_DATA; for (const id of Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier < 2).slice(0, 30)) __RIFT_TEST__.addLoot(id, 1); });
   if (!await page.evaluate(() => document.getElementById('drawer').classList.contains('open'))) await tap('#btnBag');
   await tap('#btnField'); await wait(700); await shot('bag-field');

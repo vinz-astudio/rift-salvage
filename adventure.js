@@ -1197,7 +1197,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function reveal() {
       const r = adv().route;
       if (!r || fighting) return;
-      const id = r.events[r.index], enemy = FOES[(r.foe + r.index) % FOES.length], level = routeLevel(), job = jobs[id] && jobAt(id, level), ring = job || ringFor(enemy, level), presses = job && D.ringHits(job.hits, Math.max(api.state().exploreLv, level));
+      const id = r.events[r.index], enemy = FOES[(r.foe + r.index) % FOES.length], level = routeLevel(), job = jobs[id] && jobAt(id, level), ring = job || ringFor(enemy, level), presses = job && D.ringHits(job.hits, Math.max(api.state().exploreLv, level)), risk = job ? 0 : Math.ceil(lightLoot().length * RULES.lose);
       api.met?.('site-' + id); if (!job) api.met?.(enemy.met || enemy.icon.join('')); const fresh = r.rolled !== r.index; r.rolled = r.index; api.save();
       if (fresh) api.rare?.('ruin');   // once for every event, not each time its card is opened again
       const play = () => {
@@ -1208,7 +1208,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
       show({ icon: job ? job.icon : api.icon(enemy.icon),
         title: (r.index + 1) + ' / ' + r.events.length + ' · ' + (job ? job.name : enemy.name),
-        text: (job ? presses ? _t`按中 ${presses} 次 · 完成后连点抢收` : _t('直接连点抢收') : _t('遭遇战 · 左右都能打，同侧有加成')) +
+        text: (job ? presses ? _t`按中 ${presses} 次 · 完成后连点抢收` : _t('直接连点抢收') : _t('遭遇战 · 左右都能打，同侧有加成') + (risk ? '<br>' + _t`打输会丢掉约 ${risk} 份普通收获` : '')) +
           '<br>' + 'Lv.' + level + ' · ' + hardness(ring),
         keys: [[job ? job.action : _t('迎战'), play], [_t('收队'), retire]] });
     }

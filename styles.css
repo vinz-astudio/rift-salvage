@@ -1752,7 +1752,6 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .field-scroll button { color:#492e26; font-weight:900; background:#ffedc5; border:3px solid #412c28; border-radius:16px; box-shadow:inset 0 -5px #0002,0 3px #17151a80; }
 .field-scroll button:disabled { opacity:.65; }
 .field-scroll > .key-wrap { display:grid; width:100%; }
-#missionHint { font-size:14px; line-height:1.45; margin:10px 0; }
 @media (prefers-reduced-motion:reduce) { .hit-pop { animation:none; } }
 
 /* Two routes, with a separate camera shortcut. */
@@ -1910,8 +1909,6 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .route-card span:not(.game-sprite) { font-size:13px; text-shadow:1px 1px #382324; }
 .route-card strong,.raid-keys button { padding:8px 23px; border-radius:12px; color:#3b2822; background:#ffd477; margin-top:4px; }
 .expedition strong { background:#ffd34f; box-shadow:inset 0 -4px #0002; font-size:16px; padding:8px 20px 10px; } html[lang="en"] .expedition strong { padding-inline:14px; font-size:min(15px,calc(3.8 * var(--vw))); white-space:nowrap; }
-#missions #btnModeAR { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; min-height:54px; font-size:16px; }
-#missionHint { color:#ffdfb4; margin:0 4px; }
 .adv-pic .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 .mission-view:has(.adv-card:not([hidden])) #missions { opacity:.25; }
 .mission-view .adv-card { bottom:50%; transform:translate(-50%,50%); }
