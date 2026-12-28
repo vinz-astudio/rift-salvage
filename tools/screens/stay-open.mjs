@@ -81,8 +81,11 @@ try {
   await check('how many quick wins', el('#raidSweep'), seen('.sweep-pick')); await js(`document.getElementById('advKey1')?.click()`); await sleep(400);
   await check('weekly event', `document.querySelector('#raidEvent button') || document.getElementById('raidEvent')`, `document.querySelector('#socialModal.open, #advCard:not([hidden])')`); await js(`document.getElementById('closeSocial').click()`); await sleep(400);
   await check('boss ranks', el('#btnRankBoss'), seen('#socialModal.open')); await js(`document.getElementById('closeSocial').click()`); await sleep(400);
-  for (const id of ['trip:stats', 'trip:gear', 'trip:store']) { await page(id); await folds(id, '#drawer'); }
-  await check('gear in store', el('.store-tile'), seen('.store-detail')); await shut();
+  for (const id of ['trip:stats', 'trip:gear', 'trip:store', 'trip:make']) { await page(id); await folds(id, '#drawer'); }
+  // Both pages keep their card in the document: each must open its own and shut it with its own key.
+  for (const [id, pane] of [['trip:store', '#tripStorePane'], ['trip:make', '#tripMakePane']]) { await page(id); await check('gear on ' + id, el(pane + ' .store-tile'), seen(pane + ' .store-detail'));
+    if (id === 'trip:make') { count++; await tap(el(pane + ' .store-shut')); await sleep(300); if (await js(seen(pane + ' .store-detail'))) { bad++; console.log('FAIL the card on ' + id + ' does not shut'); } } }
+  await shut();
   await page('skills:tree'); await check('skill', el('.tree-node'), seen('.tree-detail')); await page('skills:slots');
   if (await js(`!!document.querySelector('[data-trigger]:not([disabled])')`)) await check('trigger list', el('[data-trigger]'), seen('.trig-list')); await shut();
   await check('permit', el('#btnProbTable'), seen('#tabExplore')); await folds('permit', '#drawer');

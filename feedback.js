@@ -189,6 +189,10 @@ window.BistroAudio = (() => {
     draw(k) { k.air(0, .3, 1800, 7000, .5, 2.5); k.steel(.2, .75, 2350, .34); },
     throw(k) { k.air(0, .5, 350, 2400, .9, 1.2); k.body(0, .2, 260, 620, .5); },
     cut(k) { k.air(0, .12, 8000, 1400, .9, .8); k.steel(0, .3, 3100, .2); k.body(.02, .1, 420, 90, .75); k.air(.07, .16, 900, 260, .7, 2); },
+    // The slow moment: a long fall into the deep with two heartbeats, the knife stretched out, and a quick rush back up.
+    slow(k) { k.air(0, .75, 4600, 130, 1.1, 1.1); k.body(0, .8, 210, 40, 1); k.body(.3, .16, 78, 44, 1); k.body(.52, .2, 78, 40, 1); k.steel(.04, 1, 1180, .1); },
+    quick(k) { k.air(0, .2, 260, 5600, .7, 1.1); k.body(0, .16, 90, 420, .4); },
+    carve(k) { k.air(0, .42, 900, 2600, .5, 2.2); k.steel(0, .5, 1550, .14); k.body(0, .4, 210, 95, .5); },
     whiff(k) { k.air(0, .2, 5200, 700, .7, 1.2); k.steel(0, .22, 3100, .1); },
     perfect(k) { [1319, 1568, 2093, 2637].forEach((f, i) => k.body(.12 + i * .065, .34, f, f, .5)); },
     splat(k) { k.body(0, .22, 190, 45, 1); k.air(0, .2, 1700, 320, .95, .7); k.air(.1, .3, 700, 180, .7, 3); k.body(.34, .09, 260, 520, .28); k.body(.55, .08, 300, 640, .22); k.body(.8, .08, 280, 560, .16); },

@@ -72,14 +72,14 @@ function boot(save) {
   enter(); g.finish(false, 'slow'); assert.equal(a.route, undefined); assert.equal(lost.prog, 0); assert.equal(s.vault.ember_heart, 6); assert(g.adventure.test.card.text.includes('其余战利品')); x.click('advKey0');
   a.loot = { ember_heart: 3 }; x.click('btnModeRest'); x.click('btnModeMap'); assert.equal(s.vault.ember_heart, 9);
 
-  // The 61st piece of gear: the lowest quality is salvaged, not the oldest, and never a worn one.
+  // Gear that fell into a full store waits; none of what is held goes.
   const piece = (tier, i) => ({ ...g.D.rollRandomEquip(1, 1), uid: 'g' + i, tier });
-  a.equipBag = Array.from({ length: 60 }, (_, i) => piece(i === 0 ? 5 : i === 30 || i === 31 ? 1 : 3, i)); a.equip = { [a.equipBag[30].slot]: 'g30' }; a.sta = 100;
+  a.equipBag = Array.from({ length: 100 }, (_, i) => piece(i === 0 ? 5 : i === 30 || i === 31 ? 1 : 3, i)); a.equip = { [a.equipBag[30].slot]: 'g30' }; a.sta = 100;
   // The daily fight task counts won fights only.
   const hunt = s.daily.quests[0] = { ...g.D.DAILY_QUEST_TEMPLATES.find(q => q.type === 'win_fight'), prog: 0, claimed: false };
   x.click('raidGo'); assert(g.target.boss); g.target.battle.maxCombo = 25; x.random(() => .5); const parts = () => Object.values(s.vault).reduce((n, v) => n + v, 0), before = parts();
-  g.finish(true, 'fast'); assert.equal(hunt.prog, 1); const left = a.equipBag.map(p => p.uid); assert(a.equipBag.length <= 60);
-  if (g.adventure.test.card.text.includes('已拆解')) { assert(left.includes('g0') && left.includes('g30') && !left.includes('g31')); assert(parts() > before); } else assert.fail('no gear dropped: ' + g.adventure.test.card.text); }
+  g.finish(true, 'fast'); assert.equal(hunt.prog, 1); const left = a.equipBag.map(p => p.uid); assert.equal(a.equipBag.length, 100);
+  if (a.gearWait.length) { assert(left.includes('g0') && left.includes('g30') && left.includes('g31') && g.adventure.test.card.text.includes('待整理')); assert(parts() > before); } else assert.fail('no gear dropped: ' + g.adventure.test.card.text); }
 
 // The codex counts kinds of furniture, not pieces. The daily furniture task cannot count past its goal.
 { const { g, s, get } = boot(); g.renderCodex(); const kinds = new Set([...s.layout.map(n => n.id), ...Object.keys(s.furnitureInv)]).size;

@@ -98,8 +98,8 @@
   function codexGear() {
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
     return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: D.kitPic(e.id) || e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
-        have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).filter(x => x.baseId === e.id).length,
-        about: () => [statText(e), e.desc], ways: () => [['🔨', _t('制作'), _t('在「装备属性」的「装备仓库」：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`],
+        have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).concat(a.gearWait || []).filter(x => x.baseId === e.id).length,
+        about: () => [statText(e), e.desc], ways: () => [['🔨', _t('制作'), _t('在「装备属性」的「装备制作」：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`],
           ['👑', _t('首领'), _t('每位首领都可能掉，评级 S 以上才有。难度越高，品质越好。')], window.RIFT_GUIDE?.gifts.includes(e.id) && ['📜', _t('主线任务'), _t('途中会送 1 件。')]].filter(Boolean) }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;

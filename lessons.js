@@ -47,7 +47,7 @@
   const social = (sel, text) => has('#joinGo') ? ['#joinGo', _t('先登录 Google')] : toDiner() || at(sel, text);
   const toDuel = text => () => social('#btnDuel', text);
   const stroll = text => () => G.visiting ? ['', text] : social('#btnStroll', _t('点左下角的「逛街」'));
-  const craft = () => gear('store', _t('装备仓库'), has('[data-craft]:not(:disabled)') ? '[data-craft]:not(:disabled)' : has('.store-tile[data-new]:not(.dim)') ? '.store-tile[data-new]:not(.dim)' : '[data-new]', has('[data-craft]:not(:disabled)') ? _t('点「制作」') : _t('选一件材料够的装备。缺的杂物可以去巡航找，或订货'))();
+  const craft = () => gear('make', _t('装备制作'), has('[data-craft]:not(:disabled)') ? '[data-craft]:not(:disabled)' : has('.store-tile[data-new]:not(.dim)') ? '.store-tile[data-new]:not(.dim)' : '[data-new]', has('[data-craft]:not(:disabled)') ? _t('点「制作」') : _t('选一件材料够的装备。缺的杂物可以去巡航找，或订货'))();
   const wear = () => { const way = Q.toGear(); return /data-(new|craft)/.test(way[0]) ? craft() : way; };
   // Two skills in the slots first, then a fight.
   const els = ids => new Set(ids.map(id => A.SKILLS[id]?.el).filter(Boolean)).size;
@@ -208,7 +208,7 @@
       ['wear', _t('穿上 1 件装备'), _t('点一个部位，选一件，再点「装备」。'), worn, 1, wear],
       ['learn', _t('学会 1 个技能'), _t('战斗每升 1 级给 5 点技能点。学错了可以免费重置。'), learned, 1, Q.toSkill]
     ], [
-      ['craft', _t('制作 1 件装备'), _t('在「装备仓库」用杂物制作。'), () => n('craft'), 1, craft],
+      ['craft', _t('制作 1 件装备'), _t('在「装备制作」用杂物制作。'), () => n('craft'), 1, craft],
       ['trigger', _t('换一次技能的触发条件'), _t('条件越难，技能的威力越大。'), () => n('trigger'), 1, () => slots(has('[data-on]') ? '[data-on]' : '[data-trigger]', _t('点格子上面的条件，选另一个'))()],
       ['salvage', _t('拆解 1 件装备'), _t('用不上的装备拆掉，拿回材料。'), () => n('salvage'), 1, () => gear('store', _t('装备仓库'), has('[data-salvage]') ? '[data-salvage]' : '[data-own]', _t('选一件多余的装备，点「拆解」'))()]
     ], [

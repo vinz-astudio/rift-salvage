@@ -301,7 +301,7 @@ if (require.main === module) (async () => {
   }
   // Every tab on the page belongs to a window, and draws its own pane only.
   const pages = [...html.matchAll(/data-page="(\w+):(\w+)"/g)].map(m => m.slice(1));
-  assert.equal(pages.length, 13);
+  assert.equal(pages.length, 14);
   for (const [win, page] of pages) { u.window(win, page); const shown = u.windows[win].pages.filter(([, pane]) => u.get(pane).style.display !== 'none').map(([id]) => id); assert.deepEqual([...shown], [page]); }
   u.get('closeDrawer').onclick();
   assert(html.indexOf('</main>') < html.indexOf('id="restBar"'), 'an open window must not cover its own key');

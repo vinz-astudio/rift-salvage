@@ -311,10 +311,11 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert.equal(T.salvageGear([['eq_a', 1]]), null, 'a locked piece stays'); assert.equal(T.salvageGear([['pot_vest', 2]]), null);
   assert.deepEqual(J(A.normalize({ ...J(a), locked: ['eq_a', 'eq_a', 'gone', 7, 'pot_vest'] }).locked), ['eq_a', 'pot_vest']);
   const openStore = (pick = '', view = {}) => { y.g.adventure.renderEquip(y.get('tabTrip'), 'store'); T.storePick = pick; Object.assign(T.storeView, view); y.g.adventure.renderEquip(y.get('tabTrip'), 'store', true); return y.get('tabTrip').innerHTML; };
+  const openMake = (pick = '', view = {}) => { y.g.adventure.renderEquip(y.get('tabTrip'), 'make'); T.storePick = pick; Object.assign(T.makeView, view); y.g.adventure.renderEquip(y.get('tabTrip'), 'make', true); return y.get('tabTrip').innerHTML; };
   { const plain = openStore(), order = h => [...h.matchAll(/data-own="(\w+)"/g)].map(m => m[1]);      // nothing is described until it is tapped; the lists can be narrowed and ordered
     assert(!plain.includes('store-detail') && plain.includes('store-hint') && order(plain).length > 2);
-    assert(order(openStore('', { slot: 'body' })).every(id => (T.spareGear(), id === 'pot_vest'))); assert(!openStore('', { tier: '1' }).includes('data-new="plate_coat"'));
-    assert.deepEqual(order(openStore('', { show: 'locked' })).sort(), order(plain).filter(id => T.isLocked(id)).sort()); assert(!/data-new=/.test(openStore('', { show: 'locked' })) && openStore('', { show: 'locked' }).includes('没有符合筛选'));
+    assert(order(openStore('', { slot: 'body' })).every(id => (T.spareGear(), id === 'pot_vest'))); assert(!/data-new=|data-craft=/.test(plain) && !/data-own=/.test(openMake()), 'holding and crafting are two pages'); assert(openMake().includes('data-new="plate_coat"') && !openMake('', { tier: '1' }).includes('data-new="plate_coat"'));
+    assert.deepEqual(order(openStore('', { show: 'locked' })).sort(), order(plain).filter(id => T.isLocked(id)).sort()); assert(openStore('', { slot: 'pet' }).includes('没有符合筛选'));
     const dmg = order(openStore('', { sort: 'dmg' })).map(id => (a.equipBag.find(x => x.uid === id) || D.EQUIP_ITEMS[id]).dmg || 0); assert.deepEqual(dmg, [...dmg].sort((p, q) => q - p)); }
   let lk = openStore('own:eq_a');
   assert(lk.includes('一键拆解 3 件') && lk.includes('tile-lock') && lk.includes('data-lock='), 'one key for all spare pieces, locks on tiles and after the name');
@@ -333,7 +334,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
     N.gainGear(a, 'scrap_helm'); T.salvageGear([['scrap_helm', 1]]); assert.deepEqual(J(a.newGear), []); a.gearInv = {}; }
   sy.vault = { rust_plate: 2 };
   y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); let html = y.get('tabTrip').innerHTML; assert(html.includes('装备栏') && !html.includes('data-buy') && html.includes('data-place="pet"') && !html.includes('data-craft'));
-  html = openStore('new:iron_shovel'); assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
+  html = openMake('new:iron_shovel'); assert(html.includes('拼装铁铲') && html.includes('data-craft') && !html.includes('data-unequip'));
   y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); html = y.get('tabTrip').innerHTML; assert(!html.includes('体力') && html.includes('首领记录') && html.includes('熔炉巨像'));
   assert.equal(y.get('tabTrip').innerHTML.includes('data-node'), false); ad.renderSkillTree(y.get('tabTrip'), 'tree'); html = y.get('tabTrip').innerHTML; assert(html.includes('data-node="torch"') && !html.includes('data-trigger')); ad.renderSkillTree(y.get('tabTrip'), 'slots'); assert(y.get('tabTrip').innerHTML.includes('data-trigger="0"')); }
 // A tap on the upper part of a tall thing means that thing; open ground stays open ground.
@@ -864,24 +865,40 @@ console.log('Boss records passed: the time goes with the best rating');
   { s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'SSS' }; pick(0, 0); s.energy = 1; const was = still(), vault = total(), gold = s.gold, bag = (a.equipBag || []).length; wait(); press();
     assert(!y.T.card && toastOf().includes('需 2') && s.energy === 1 && total() === vault && s.gold === gold && (a.equipBag || []).length === bag && still() === was, 'refused: ' + toastOf());
     s.energy = 3; wait(); press(); y.get('sweepMore').onclick(); assert.equal(y.get('sweepN').textContent, '1 次', 'three energy pay one'); y.get('advKey0').onclick(); assert.equal(s.energy, 1); assert(y.T.card); assert.equal(y.T.card.keys.length, 1); y.get('advKey0').onclick(); assert(!y.T.card); }
-  // A full bag: over 60 is trimmed after the store, the lowest first, the best tier stays; with more than 3 taken apart the text gives the number.
-  { const filler = () => Array.from({ length: 58 }, () => D.rollRandomEquip(1, 1, 1)), boss = at(0, 0); s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'SSS' }; pick(0, 0); s.energy = 20; a.equipBag = filler(); a.locked = []; a.newGear = []; wait(); press(); for (let k = 1; k < 4; k++) y.get('sweepMore').onclick(); wait();
-    const first = a.equipBag.slice(); y.get('advKey0').onclick(); const card = y.T.card;
-    assert.equal(a.equipBag.length, 60, 'trimmed to 60'); assert.equal(a.equipBag.filter(eq => eq.tier === boss.gear[1]).length, 24, 'all of the best tier are kept'); assert(card.text.includes('装备满 60 件，已拆解品质最低的 22 件，得到'), 'the number, not the names: ' + card.text.replace(/<[^>]*>/g, ' '));
-    assert(first.length === 58 && card.text.includes('装备 ×24'));
-    // 1 to 3 taken apart: the names, as before.
-    s.energy = 20; a.equipBag = filler(); a.equipBag.push(D.rollRandomEquip(1, 1, 1)); wait(); y.get('advKey1').onclick(); s.bestGrades = { [key(0, 0)]: 'SS' }; pick(0, 0); wait(); press(); wait(); y.get('advKey0').onclick();
-    assert.equal(a.equipBag.length, 60); assert(/装备满 60 件，已拆解品质最低的 [^0-9]/.test(y.T.card.text.replace(/<[^>]*>/g, '')) && !y.T.card.text.includes('的 1 件'), 'one to three: the names'); y.get('advKey1').onclick(); }
+  // A full store: 99 pieces, made ones counted and worn ones not. What finds no place waits, the best of a haul goes in first, nothing is taken apart.
+  { const C = v => JSON.parse(JSON.stringify(v)), bag = (n, tier = 1) => Array.from({ length: n }, () => D.rollRandomEquip(1, tier, tier)), boss = at(0, 0), T = y.g.adventure.test, plain = () => y.T.card.text.replace(/<[^>]*>/g, '');
+    s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'SSS' }; pick(0, 0); s.energy = 40; a.gearInv = { iron_shovel: 9 }; a.equipBag = bag(80); a.gearWait = []; a.locked = []; a.newGear = []; a.presets = [];
+    a.equip = { [a.equipBag[0].slot]: a.equipBag[0].uid }; assert.equal(T.gearCount(), 88);
+    wait(); press(); for (let k = 1; k < 4; k++) y.get('sweepMore').onclick(); wait(); const parts = a.equipBag.map(e => e.uid); y.get('advKey0').onclick();
+    assert.equal(T.gearCount(), 99); assert.equal(a.gearWait.length, 13, '24 fell, 11 found a place'); assert(parts.every(u => a.equipBag.some(e => e.uid === u)), 'nothing held is taken apart'); assert(a.gearWait.every(e => !a.newGear.includes(e.uid)));
+    assert(plain().includes('有 13 件先放在「待整理」') && y.T.card.keys[0][0] === '去整理' && !y.T.card.keys.some(k => String(k[0]).includes('再速战')));
+    assert.deepEqual(J(A.normalize(C(a)).gearWait), J(a.gearWait), 'they are in the save'); assert.equal(A.normalize({ ...C(a), gearWait: [C(a.equipBag[3]), null, 7, { uid: 'x', baseId: 'gone' }] }).gearWait.length, 0, 'no copies, nothing broken');
+    y.get('advKey1').onclick();
+    // Until it is tidied: no boss and no quick win, but practice. Crafting is off too and takes nothing.
+    { const e = s.energy, n = a.gearWait.length; wait(); press(); assert(!y.T.card && s.energy === e, 'no quick win'); y.get('raidGo').onclick(); assert(!y.g.adventure.busy() && s.energy === e, 'no boss'); assert.equal(a.gearWait.length, n); assert.equal(y.g.adventure.todo().wait, 13); }
+    { const v = { ...s.vault }, it = D.EQUIP_ITEMS.iron_shovel; for (const [m, n] of Object.entries(it.craftCost.items)) s.vault[m] = 99 + n; s.gold += 1e5; const was = J([s.vault, s.gold, a.gearInv]); assert.equal(T.craftEquip('iron_shovel'), false); assert.deepEqual(J([s.vault, s.gold, a.gearInv]), was); s.vault = v; }
+    const [w0, w1] = a.gearWait.map(e => e.uid); assert.equal(T.equipItem(w0), false, 'what waits cannot be worn');
+    assert(T.salvageGear([[w1, 1]])); assert.equal(a.gearWait.length, 12); assert.equal(T.gearCount(), 99, 'one that waits is taken apart, none of the held ones');
+    const at0 = a.gearWait[0].uid; T.salvageGear([[a.equipBag[5].uid, 1]]); assert(a.equipBag.some(e => e.uid === at0) && a.newGear.includes(at0) && a.gearWait.length === 11 && T.gearCount() === 99, 'one goes, the first in the line comes in');
+    T.salvageGear([['iron_shovel', 9]]); assert.equal(a.gearWait.length, 2); T.salvageGear(T.spareGear().slice(0, 5)); assert.equal(a.gearWait.length, 0); assert.equal(T.gearCount(), 96); assert.equal(y.g.adventure.todo().wait, 0);
+    // The weekly prize, and taking a piece off, lose nothing either.
+    a.equipBag.push(...bag(3)); assert(y.g.adventure.giveGear(bag(1)[0]).includes('待整理') && a.gearWait.length === 1); const on = Object.keys(a.equip)[0]; T.unequipSlot(on); assert(T.gearCount() === 100 && a.gearWait.length === 1); assert(a.equipBag.length === 100);
+    a.equipBag = []; a.gearWait = []; a.gearInv = {}; a.equip = {}; }
+  // The bulk keys keep to the filters, and locked and preset pieces cannot be ticked.
+  { const T = y.g.adventure.test, box = y.get('tabTrip'), draw = view => { y.g.adventure.renderEquip(box, 'store'); Object.assign(T.storeView, view); y.g.adventure.renderEquip(box, 'store', true); return box.innerHTML; }, p = (uid, tier) => ({ ...D.rollRandomEquip(1, tier, tier), uid });
+    a.equipBag = [p('eq_1', 1), p('eq_2', 1), p('eq_3', 4), p('eq_4', 1)]; a.locked = ['eq_4'];
+    assert(draw({}).includes('一键拆解 3 件') && draw({ tier: '1' }).includes('拆解筛出的 2 件')); y.get('btnMany').onclick(); assert(box.innerHTML.includes('已选 0 件')); y.get('btnManyAll').onclick(); assert(box.innerHTML.includes('已选 2 件') && box.innerHTML.includes('全不选'));
+    assert(!draw({}).includes('已选'), 'a page opened again starts without'); a.equipBag = []; a.locked = []; }
   // Killed at any moment: every write holds either nothing of it, or all of it paid and received.
-  { const state = () => JSON.parse(db[SAVE]), snap = sv => ({ energy: sv.energy, mat: [sv.vault || {}, sv.adv.loot || {}].flatMap(Object.entries).reduce((n, [id, v]) => n + v / (D.ITEMS[id] ? D.yieldOf(id, at(0, 0).yield) : 1), 0), gold: sv.gold + (sv.adv.gold || 0), bag: (sv.adv.equipBag || []).length, bxp: sv.adv.bxp || 0, xp: sv.exploreXp });
-    for (const bag of [0, 58]) {
-      const boss = at(0, 0), n = 5, r = 'SSS'; s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: r }; pick(0, 0); s.energy = 30; a.equipBag = Array.from({ length: bag }, () => D.rollRandomEquip(1, 1, 1)); a.locked = []; wait(); press(); for (let k = 1; k < n; k++) y.get('sweepMore').onclick(); wait(); y.g.saveState();
+  { const state = () => JSON.parse(db[SAVE]), snap = sv => ({ energy: sv.energy, mat: [sv.vault || {}, sv.adv.loot || {}].flatMap(Object.entries).reduce((n, [id, v]) => n + v / (D.ITEMS[id] ? D.yieldOf(id, at(0, 0).yield) : 1), 0), gold: sv.gold + (sv.adv.gold || 0), bag: (sv.adv.equipBag || []).length + (sv.adv.gearWait || []).length, bxp: sv.adv.bxp || 0, xp: sv.exploreXp });
+    for (const bag of [0, 95]) {
+      const boss = at(0, 0), n = 5, r = 'SSS'; s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: r }; pick(0, 0); s.energy = 30; a.equipBag = Array.from({ length: bag }, () => D.rollRandomEquip(1, 1, 1)); a.gearWait = []; a.locked = []; wait(); press(); for (let k = 1; k < n; k++) y.get('sweepMore').onclick(); wait(); y.g.saveState();
       const before = snap(state()), pay = A.sweepPay(lv, boss, r, n); writes.length = 0; y.get('advKey0').onclick();
       const saves = writes.filter(([k]) => k === SAVE).map(([, v]) => snap(JSON.parse(v)));
       assert(saves.length >= 1, 'it saves'); let paid = 0;
       for (const sv of saves) {
         if (J(sv) === J(before)) continue;
-        paid++; assert.equal(sv.energy, before.energy - 2 * n, 'paid: energy'); assert(sv.gold - before.gold === pay.gold && sv.bxp - before.bxp === pay.battle && sv.xp - before.xp === pay.explore, 'paid: gold and experience'); assert(sv.mat - before.mat >= pay.count, 'received: materials (a trim only adds parts)'); assert(sv.mat - before.mat === pay.count || bag, 'no parts without a trim'); assert(sv.bag >= Math.min(60, before.bag + pay.gear), 'received: the gear'); if (!bag) assert.equal(sv.bag, pay.gear);
+        paid++; assert.equal(sv.energy, before.energy - 2 * n, 'paid: energy'); assert(sv.gold - before.gold === pay.gold && sv.bxp - before.bxp === pay.battle && sv.xp - before.xp === pay.explore, 'paid: gold and experience'); assert(sv.mat - before.mat >= pay.count, 'received: materials'); assert(sv.mat - before.mat === pay.count, 'nothing is taken apart'); assert.equal(sv.bag, before.bag + pay.gear, 'received: the gear, held or waiting');
       }
       assert(paid >= 1 && J(saves[0]) !== J(before), 'the first save already holds all of it'); a.locked = []; y.get('advKey1').onclick();
     } }

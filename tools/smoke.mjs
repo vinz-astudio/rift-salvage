@@ -55,11 +55,16 @@ await game('new player', async (p, press) => {
     for (let i = 0; i < 3; i++) { T.kit = mine; T.pick(2 * i + 1); document.querySelectorAll('[data-dslot]')[2 * i + 1].click(); const b = middle('#duelBoard'), m = document.querySelector('#duelBoard>svg>.duel-tofu').getScreenCTM(); seen.push([(m.e - b[0]) / b[2] * 2460, (m.f - b[1]) / b[2] * 2460, Math.atan2(m.b, m.a) * 1800 / Math.PI]); }
     mine.t.forEach((t, i) => { if (!t.every((v, k) => near(v, seen[i][k], 12))) wrong.push('board ' + i + ': ' + t + ' shown at ' + seen[i].map(Math.round)); });
     const three = l => l.flatMap(x => [x, x, x]); T.testDoor().set = { v: 1, c: three(theirs.c), t: three(theirs.t) }; T.kit = mine;
-    const shown = [], real = Element.prototype.animate; Element.prototype.animate = function (f, o) { const a = real.call(this, f, o); if (this.matches('.ds-tofu:not(.ghost,.bit,.half)') && f.at(-1).transform?.match(/^translate\\(.*rotate/) && !/scale/.test(f.at(-1).transform)) { const m = new DOMMatrix(f.at(-1).transform), k = document.querySelector('.ds-sight svg').clientWidth / 2460; shown.push([m.e / k, m.f / k, (Math.atan2(m.b, m.a) * 1800 / Math.PI + 3600) % 3600]); } return a; };
-    T.fight(); const film = T.film; for (let i = 0; i < 300 && shown.length < 6; i++) await wait(100); await wait(400); Element.prototype.animate = real;
+    const shown = [], shares = [], real = Element.prototype.animate; Element.prototype.animate = function (f, o) { const a = real.call(this, f, o); if (this.matches('.ds-share')) shares.push(parseInt(this.textContent)); if (this.matches('.ds-tofu:not(.ghost,.bit,.half)') && f.at(-1).transform?.match(/^translate\\(.*rotate/) && !/scale\\((?!1\\))/.test(f.at(-1).transform)) { const m = new DOMMatrix(f.at(-1).transform), k = document.querySelector('.ds-sight svg').clientWidth / 2460; shown.push([m.e / k, m.f / k, (Math.atan2(m.b, m.a) * 1800 / Math.PI + 3600) % 3600]);
+      // It turns one way only, from the hand to the place.
+      const long = a.effect.getTiming().duration, turns = Array.from({ length: 25 }, (_, i) => { a.currentTime = long * i / 24.01; const n = new DOMMatrix(getComputedStyle(this).transform); return Math.atan2(n.b, n.a); }), steps = turns.slice(1).map((v, i) => Math.atan2(Math.sin(v - turns[i]), Math.cos(v - turns[i]))); a.currentTime = 0;
+      if (steps.some(v => v > .01) === steps.some(v => v < -.01)) wrong.push('the tofu of throw ' + shown.length + ' turns back on its way'); } return a; };
+    T.fight(); const film = T.film; for (let i = 0; i < 300 && shown.length < 6; i++) await wait(100); await wait(1600); Element.prototype.animate = real;
     [0, 1, 2].forEach(i => { for (const [who, cut, tofu, at, got] of [['player', mine.c[i], theirs.t[i], shown[2 * i], film.end.steps[i][0]], ['keeper', theirs.c[i], mine.t[i], shown[2 * i + 1], film.end.steps[i][1]]]) {
       if (!at || !tofu.every((v, k) => near(v, at[k], 12))) wrong.push(who + ' cuts in round ' + (i + 1) + ': ' + tofu + ' shown at ' + at?.map(Math.round));
       else { const pic = U.points(cut, U.fit(at.map(Math.round))); if (!near(pic, got, 4) || U.points(cut, tofu) !== got) wrong.push(who + ' round ' + (i + 1) + ' scored ' + got + ', the picture says ' + pic); } } });
+    // The shares beside the halves say the same as the score.
+    const hits = film.end.steps.flat().filter(Boolean); if (shares.length !== 2 * hits.length || hits.some((n, i) => shares[2 * i] + shares[2 * i + 1] !== 100 || Math.abs(2 * Math.min(shares[2 * i], shares[2 * i + 1]) - n) > 1)) wrong.push('shares ' + shares + ' for ' + hits);
     return wrong.join('; ') || 'ok ' + film.end.steps.join(' / ');
   })()`;
   await press('duelTestSet'); await press('duelFill'); await press('duelOk', 700); await press('duelTest'); await press('duelGo'); for (let i = 0; i < 6; i++) { await swipe(); await press('duelOk', 700); }
@@ -68,7 +73,7 @@ await game('new player', async (p, press) => {
   await press('btnAccount'); await press('[data-atab=gm]'); await press('gmToggle'); await press('closeAccount'); await press('btnDuel', 500); await want('#duelTestSet', false, 'the switch is off, the test diner is still there'); await press('closeSocial');
   for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
   await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');
-  await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');
+  await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store', 'make']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');
   // Explore page: event, cruise, bosses; and every boss is big enough for its feet (97% down the picture) to go below its card.
   const odd = await p.js(`(async () => { const top = id => document.getElementById(id).getBoundingClientRect().top, bad = top('raidEvent') < top('expedition') && top('expedition') < top('raid') ? [] : ['order of the cards'];
     for (let i = 0; i < 5; i++) { document.querySelector('[data-raid="' + i + '"]').click(); await new Promise(r => setTimeout(r, 300)); const c = document.querySelector('.route-card.raid').getBoundingClientRect(), s = document.querySelector('.route-card.raid .game-sprite').getBoundingClientRect(); if (s.top + s.height * .97 < c.bottom) bad.push('boss ' + i + ' shows its feet'); } return bad.join(', '); })()`);
@@ -78,7 +83,7 @@ await game('new player', async (p, press) => {
   await p.js(`(async () => { for (let i = 0; i < 60; i++) { const k = document.getElementById(i % 2 ? 'rightPad' : 'triggerPad'); if (!k) break; k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, isPrimary: true, button: 0 })); await new Promise(r => setTimeout(r, 130)); } })()`);
   await sleep(2500);
 });
-const worth = `(() => { const s = __RIFT_TEST__.getState(), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0); return JSON.stringify({ gold: s.gold, fame: s.rep, goods: sum(s.vault), dishes: s.dishes.length, staff: s.staff.length, furniture: s.layout.length + sum(s.furnitureInv) }); })()`;
+const worth = `(() => { const s = __RIFT_TEST__.getState(), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0); return JSON.stringify({ gold: s.gold, fame: s.rep, goods: sum(s.vault), dishes: s.dishes.length, staff: s.staff.length, furniture: s.layout.length + sum(s.furnitureInv), gear: [s.adv.equipBag, s.adv.gearWait || []].flat().length + sum(s.adv.gearInv) + Object.values(s.adv.equip).filter(id => RIFT_DATA.EQUIP_ITEMS[id]).length }); })()`;
 for (const file of fs.readdirSync(path.join(root, 'tests/saves')).sort()) {
   const save = JSON.parse(fs.readFileSync(path.join(root, 'tests/saves', file), 'utf8')), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0);
   await game('save ' + file, async p => {
@@ -86,7 +91,7 @@ for (const file of fs.readdirSync(path.join(root, 'tests/saves')).sort()) {
     // Written before any script of the game runs, or the game now open would put its own save back.
     const { identifier } = await p.s('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('rift_bistro_v7', ${JSON.stringify(JSON.stringify(save))})` });
     await p.s('Page.navigate', { url }); await sleep(2500); await p.s('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-    const now = JSON.parse(await p.js(worth)), was = { gold: save.gold, fame: save.rep, goods: sum(save.vault), dishes: save.dishes.length, staff: save.staff?.length || 0, furniture: save.layout.length + sum(save.furnitureInv) };
+    const now = JSON.parse(await p.js(worth)), was = { gold: save.gold, fame: save.rep, goods: sum(save.vault), dishes: save.dishes.length, staff: save.staff?.length || 0, furniture: save.layout.length + sum(save.furnitureInv), gear: (save.adv?.equipBag?.length || 0) + sum(save.adv?.gearInv) };
     for (const k in was) if (!(now[k] >= was[k] * (k === 'goods' ? .95 : k === 'gold' ? .97 : k === 'fame' ? .99 : 1))) faults.push(`save ${file}: ${k} ${was[k]} -> ${now[k]}`);   // the diner is open: wages, a delivery and a meal may come first
     await p.enter(); await sleep(1500);
   });
