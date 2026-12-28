@@ -2835,16 +2835,35 @@ html[lang="en"] .story-line { font-size:18px; }
 }
 #socialBody .uid-row span { flex:1; min-width:0; }
 #socialBody #copyMyId { background:#ffcf80; color:#43291e; border-color:#ffe2a2; }
-#socialBody:has(#friendIdInput) .social-sub { display:flex; gap:9px; align-items:center; color:#ffcf8a; font-size:15px; margin-top:8px; }
-#socialBody:has(#friendIdInput) .social-sub::after { content:""; height:1px; flex:1; background:#604b43; }
-#socialBody .friend-card { background:#352d35; padding:12px; flex-wrap:wrap; overflow-wrap:anywhere; }
-#socialBody .dish-card { flex-wrap:nowrap; padding:8px 12px 8px 8px; } .dish-card .plate-zoom { flex:none; width:76px; } .dish-card canvas { flex:none; width:76px; height:76px; border-radius:10px; background:radial-gradient(circle at 50% 40%, #fff7e5, #f2c97f); } .dish-card > div { flex:1; min-width:0; }
+#socialBody .social-sub { display:flex; gap:9px; align-items:center; color:#ffcf8a; font-size:14px; font-weight:900; margin-top:6px; }
+#socialBody .social-sub::after { content:""; height:1px; flex:1; background:#604b43; }
+#socialBody .social-note { font-size:12px; line-height:1.45; color:#a7968e; padding:2px; }
+#socialBody .friend-card { background:#31232d; border:2px solid #6e4c3d; border-radius:13px; box-shadow:0 3px 0 #140c12; padding:10px 11px; flex-wrap:wrap; overflow-wrap:anywhere; }
+#socialBody .dish-card { flex-wrap:nowrap; padding:8px 10px; gap:10px; } .dish-card .plate-zoom { flex:none; width:76px; } .dish-card canvas { flex:none; width:76px; height:76px; border-radius:10px; background:radial-gradient(circle at 50% 40%, #fff7e5, #f2c97f); } .dish-card > div { flex:1; min-width:0; }
+#socialBody:has(.dish-card) .social-note { padding:6px 10px; border-radius:10px; background:#1a131d; border:1px solid #593e36; color:#dfccb5; font-size:12px; }
+#socialBody .account-card.highlight { background:#f3e3c4; border:3px solid #4a2c22; border-radius:15px; box-shadow:0 4px 0 #4a2c22; color:#4a2c22; }
+#socialBody .account-card.highlight textarea { background:#fff9ec; border:2px solid #8a5b3e; border-radius:10px; color:#4a2c22; }
+#socialBody .friend-add input { background:#171019; border:1.5px solid #6e4c3d; border-radius:10px; color:#ffe7b8; }
 #socialBody .friend-card .friend-keys { margin-left:auto; }
 #socialBody:has(#friendIdInput) .social-empty { border:1px dashed #73584b; border-radius:13px; padding:20px 16px; line-height:1.6; font-size:14px; }
 #socialBody:has(#friendIdInput) .social-empty::before { margin:0 auto 9px; background-position:50% 0; width:54px; height:54px; }
 #socialTabs .mail-tools { align-items:center; padding:8px 0; border-bottom:1px dashed #78594b; }
 #socialTabs .mail-tools::before { margin-right:auto; background-position:0 0; }
-#socialBody .mail-item.unread { background:#44312b; border-left:4px solid #ffc36f; }
+#socialBody .mail-item { background:#2e202a; border:1.5px solid #63463b; border-radius:13px; box-shadow:0 2px 0 #140c12; }
+#socialBody .mail-item.unread { background:#442d27; border:2px solid #f0a84b; border-left:5px solid #ffc36f; box-shadow:0 3px 0 #140c12; }
+#socialBody .mail-text { margin:0 10px 10px; padding:9px 11px; border-radius:9px; background:#19121c; border:1px solid #593e36; color:#e8d8c5; }
+#socialBody .my-card { background:#f3e3c4; border:3px solid #4a2c22; border-radius:16px; box-shadow:0 4px 0 #4a2c22; color:#4a2c22; padding:12px; }
+#socialBody .my-card-text b { color:#4a2c22; }
+#socialBody .my-card-text .my-diner { color:#8a3d12; }
+#socialBody .my-card-text small { color:#6e4532; }
+#socialBody .me-facts div { background:#2c1f28; border:1.5px solid #6e4c3d; border-radius:10px; box-shadow:0 2px 0 #140c12; padding:8px 6px; }
+#socialBody .frame-pick { background:#2c1f28; border:2px solid #5e433a; border-radius:12px; box-shadow:0 2px 0 #140c12; }
+#socialBody .frame-pick.on { border-color:#ffbd60; background:#4d3024; box-shadow:0 2px 0 #140c12, 0 0 10px #ffbd6044; }
+#socialBody .mark { background:#2f212b; border:1.5px solid #63463b; border-radius:13px; box-shadow:0 2px 0 #140c12; padding:9px 10px; }
+#socialBody .mark.ready { background:#f3e3c4; border:2.5px solid #4a2c22; box-shadow:0 3px 0 #4a2c22; color:#4a2c22; }
+#socialBody .mark.ready .mark-text small { color:#6e4532; }
+#socialBody .mark.got { border-color:#8f6347; }
+#socialBody .mark-bar { height:7px; border-radius:99px; background:#140d17; border:1px solid #4a3533; }
 #socialBody .mail-head { min-height:58px; flex-wrap:wrap; gap:4px 8px; padding:10px 46px 10px 12px; }
 #socialBody .mail-title { flex:1 1 75%; white-space:normal; font-weight:800; overflow-wrap:anywhere; }
 #socialBody .mail-head small { margin-left:16px; font-size:12px; }
