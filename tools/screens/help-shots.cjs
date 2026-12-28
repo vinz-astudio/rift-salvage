@@ -69,6 +69,10 @@ const SHOTS = {
   codex: { async go({ tap }) { await tap('#btnCodex', 600); } },
   daily: { async go({ tap }) { await tap('#btnDaily', 500); } },
   social: { async go({ tap, wait }) { await tap('#btnStroll', 2500); await wait(2500); } },
+  duel: { async go({ js, tap, wait }) {
+    await tap('#btnDuel', 700); await tap('#duelDrill', 900);
+    await js(() => { const k = document.getElementById('duelPad'), r = document.getElementById('duelBoard').getBoundingClientRect(); for (const [type, x, y] of [['pointerdown', .1, .1], ['pointermove', .4, .45], ['pointerup', .95, .85]]) k.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, clientX: r.left + r.width * x, clientY: r.top + r.height * y })); }); await wait(700);
+  } },
   event: { async go({ tap, js }) { await tap('#btnModeMap', 700); if (await js(() => !!document.getElementById('raidEvent'))) await tap('#raidEvent', 700); } }
 };
 

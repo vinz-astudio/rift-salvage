@@ -43,6 +43,7 @@
   const raid = text => hub('.raid-keys', text);
   // The street is only there for a player who signed in.
   const social = (sel, text) => toDiner() || ($('socialDock').hidden ? ['#btnAccount', _t('先登录 Google：点右上角的齿轮')] : at(sel, text));
+  const toDuel = text => () => social('#btnDuel', text);
   const stroll = text => () => G.visiting ? ['', text] : social('#btnStroll', _t('点左下角的「逛街」'));
   const craft = () => gear('store', _t('装备仓库'), has('[data-craft]:not(:disabled)') ? '[data-craft]:not(:disabled)' : has('.store-tile[data-new]:not(.dim)') ? '.store-tile[data-new]:not(.dim)' : '[data-new]', has('[data-craft]:not(:disabled)') ? _t('点「制作」') : _t('选一件材料够的装备。缺的杂物可以去巡航找，或订货'))();
   const wear = () => { const way = Q.toGear(); return /data-(new|craft)/.test(way[0]) ? craft() : way; };
@@ -219,6 +220,17 @@
       ['review', _t('写 1 次评价'), _t('点完菜就能写，店主会在「信息」里收到。'), () => n('review'), 1, stroll(_t('点一道菜，再写评价'))]
     ], [
       ['friend', _t('加 1 位好友'), _t('输入对方的 ID，或逛街时向店主申请。'), () => S().social?.friends?.length || 0, 1, () => social('#btnFriends', _t('点左下角的「好友」'))]
+    ]] },
+    // Practice counts for the cuts, so only three of them need another player.
+    { id: 'duel', title: _t('踢馆'), art: 'duel', pack: { crystal_crab: 3, copper_coil: 3 }, levels: [[
+      ['try', _t('练习 1 场踢馆'), _t('一步步教你出刀和丢豆腐。不算次数，名声不变。要先登录 Google。'), () => n('duel_try'), 1, toDuel(_t('点「踢馆」，再点「练习」'))],
+      ['cut', _t('一刀切到 60 分'), _t('越接近切成两半，分越高。练习也算。'), () => n('duel_cut'), 60, toDuel(_t('点「踢馆」，再点「练习」'))]
+    ], [
+      ['go', _t('正式踢馆 1 次'), _t('选一家店，押上名声，每天 3 次。双方的名声都要在 30 以上。'), () => n('duel_go'), 1, toDuel(_t('点「踢馆」，选一家可以踢的店'))],
+      ['set', _t('亲手设一次守门'), _t('9 刀和 9 块豆腐，不想全部自己来，就点「随机补完」。随时可以改回自动。'), () => n('duel_set'), 1, toDuel(_t('点「踢馆」，再点「亲手设」'))]
+    ], [
+      ['cut2', _t('一刀切到 90 分'), _t('自动守门常把豆腐丢在边上，别总是切正中间。练习也算。'), () => n('duel_cut'), 90, toDuel(_t('点「踢馆」，再点「练习」'))],
+      ['win', _t('正式踢馆赢 2 次'), _t('平分算对方守住。'), () => n('duel_win'), 2, toDuel(_t('点「踢馆」，选一家可以踢的店'))]
     ]] },
     { id: 'event', title: _t('每周活动'), art: 'done2', pack: { titan_bone: 2, old_battery: 2 }, levels: [[
       ['try', _t('练习 1 场活动首领'), _t('活动首领打不死，比 2 分钟内的总伤害。练习不限次数。'), () => n('event_try'), 1, hub('#raidEvent', _t('点最上面的活动卡，再点「练习」'))]

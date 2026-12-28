@@ -156,6 +156,7 @@
     const d = ms ? new Date(ms) : new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
+  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || state[t.needs]?.auto || state[t.needs]?.set);
   function ensureDailyQuests() {
     const today = todayKey();
     if (state.daily.date === today && Array.isArray(state.daily.quests) && state.daily.quests.length === 4) {
@@ -164,13 +165,13 @@
       if (!state.daily.quests.some(stale)) return;
       state.daily.quests.forEach((q, i, all) => {
         if (!stale(q)) return;
-        const free = D.DAILY_QUEST_TEMPLATES.filter(t => !all.some(x => x.type === t.type));
+        const free = offeredDaily().filter(t => !all.some(x => x.type === t.type));
         all[i] = { ...free[Math.floor(Math.random() * free.length)], prog: 0, claimed: false };
       });
       saveState();
       return;
     }
-    const pool = [...D.DAILY_QUEST_TEMPLATES];
+    const pool = offeredDaily();
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
