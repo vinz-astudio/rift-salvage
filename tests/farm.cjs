@@ -367,5 +367,9 @@ console.log('Sound names passed');
   s.farmHalls = 1; s.farm = [{ id: 'blue_corn', end: 0 }]; s.vault = { mutant_rat: 99 }; g.work(0, 'rotten_beef', 10); s.makers = [{ end: 0 }, { end: 0 }]; Object.assign(s.vault, needs); g.make(0, id);
   assert(s.farm[0].n > 99 && s.makers[0].n > 9); const kept = J(s); g.normalize(kept); assert.deepEqual([kept.farm[0].n, kept.makers[0].n], [s.farm[0].n, s.makers[0].n]);
   kept.farm[0].n = kept.makers[0].n = 1e6; g.normalize(kept); assert.deepEqual([kept.farm[0].n, kept.makers[0].n], [s.farm[0].n, s.makers[0].n]);
+  // A batch that an old version cut gets its pieces back, once, by the time it takes. A number that was never cut stays.
+  { const vi = Object.keys(D.ITEMS).find(k => D.ITEMS[k].tier === 5 && D.growPlan(k)), old = { ...J(s), farmLv: 5, farm: [{ id: vi, end: 5, n: 99, ms: 7200 * 60000 }, { id: vi, end: 5, n: 99, ms: 4800 * 60000 }, { id: vi, end: 5, n: 30, ms: 720 * 60000 }, { id: vi, end: 5, n: 99, ms: 12345 }], makers: [{ id, end: 5, n: 9, ms }] };
+    for (let k = 0; k < 2; k++) { g.normalize(old); assert.deepEqual([...old.farm.map(p => p.n), old.makers[0].n], [300, 300, 30, 99, n]); }
+    for (const k of Object.keys(D.ITEMS).filter(k => D.growPlan(k))) for (const lv of [1, 2, 3, 4, 5]) for (const b of D.FARM.bulk.sizes) assert.notEqual(D.growPlan(k, lv).count * b, 99, 'no batch holds 99 by itself: ' + k); }
   console.log('Stopping a batch passed');
 })().catch(e => { console.error(e); process.exit(1); });
