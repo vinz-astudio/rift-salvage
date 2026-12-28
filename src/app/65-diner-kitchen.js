@@ -10,6 +10,8 @@
       patienceBonus += f.patienceBonus || 0;
       repBonus += f.repBonus || 0;
     }
+    const door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
+    patienceBonus += door?.patienceBonus || 0; repBonus += door?.repBonus || 0;
     return { tables, speedBonus, patienceBonus, repBonus };
   }
   const stationDefs = new Map(D.FURNITURE.filter(f => f.cat === 'stove').map(f => [f.id, f]));

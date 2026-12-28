@@ -432,11 +432,11 @@
         b.onclick = () => { f.color = b.dataset.fcolor; noteGuide('restyle'); saveState(); renderBuild(); };
       });
 
-      info.innerHTML = _t`<b>街边门面</b> · 总招客加成 <b>+${Math.round(getFrontLureBonus() * 100)}%</b> · 店外装饰摆放在地面，可拖动/转向/收回`;
+      info.innerHTML = furnitureTotals() + '<br>' + _t('店外装饰摆放在地面，可拖动/转向/收回');
       return;
     }
     if (buildTab === 'look') {
-      info.innerHTML = _t('点一下就能在墙上看到效果。');
+      info.innerHTML = _t('点一下就能看到效果。墙面和地面只看喜好，不影响数值。');
       renderWallLooks(body, renderBuild);
       return;
     }
@@ -463,7 +463,7 @@
         setTimeout(() => { const one = body.querySelector?.('.build-card.on'); if (one) body.scrollTop = one.offsetTop - body.offsetTop; }, 300);   // once the list has stopped: the picked card stays in view
       };
     });
-    info.innerHTML = (wall ? '' : furnitureTotals() + '<br>') + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。'));
+    info.innerHTML = (wall ? _t('窗与挂饰只看喜好，不影响数值。') : furnitureTotals()) + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。'));
   }
   function setBuildMode(on) {
     if (on && visitScene) window.RIFT_SOCIAL?.leave();

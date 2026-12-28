@@ -117,7 +117,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     [16,12,208000000],[16,13,250000000],[17,13,302000000],[17,14,364000000],[18,14,438000000]]
     .map(([cols, rows, cost, deed], i) => ({ cols, rows, cost, deed, parts: FLOOR_PARTS[i - 10] }));
 
-  // Wall looks are bought once. Decorations are bought one by one. None of them changes income.
+  // Wall looks are bought once. Decorations are bought one by one. None of them has a value, so nobody has to choose one look, or hang anything at all.
   const WALL_BASES = [
     { id: 'salvage', name: _t('铁皮拼装'), cost: 0 }, { id: 'plaster', name: _t('灰泥'), cost: 1500, color: '#e6d6b8' },
     { id: 'wood', name: _t('木板'), cost: 3000, color: '#b98558' }, { id: 'brick', name: _t('红砖'), cost: 6000, color: '#b8674c' },
@@ -138,12 +138,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1]
   ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
 
+  // Two fronts for each level of `lure`; the one brings reputation, the other patience.
   const FRONT_STYLES = [
     { id: 'wood', name: _t('拼木门面'), cost: 0,    lure: 0,    style: 0, desc: _t('基础木框入口') },
-    { id: 'arch', name: _t('复古拱门'), cost: 800,  lure: 0.06, style: 1, desc: _t('招客 +6%') },
-    { id: 'wide', name: _t('双开宽门'), cost: 1500, lure: 0.10, style: 2, desc: _t('招客 +10%') },
-    { id: 'neon', name: _t('霓虹门楼'), cost: 3200, lure: 0.16, style: 3, desc: _t('招客 +16% · 夜间霓虹') },
-    { id: 'rift', name: _t('星穹牌坊'), cost: 6000, lure: 0.24, style: 4, desc: _t('招客 +24% · 夜间星光') }
+    { id: 'arch', name: _t('复古拱门'), cost: 800,  lure: 0.10, repBonus: 1, style: 1, desc: _t('招客 +10% · 涨名声 +1%') },
+    { id: 'wide', name: _t('双开宽门'), cost: 1000, lure: 0.10, patienceBonus: 0.02, style: 2, desc: _t('招客 +10% · 耐心消耗 -2%') },
+    { id: 'neon', name: _t('霓虹门楼'), cost: 5000, lure: 0.24, repBonus: 3, style: 3, desc: _t('招客 +24% · 涨名声 +3%') },
+    { id: 'rift', name: _t('星穹牌坊'), cost: 5500, lure: 0.24, patienceBonus: 0.06, style: 4, desc: _t('招客 +24% · 耐心消耗 -6%') }
   ];
   const FRONT_COLORS = [
     ['#c9604a', _t('砖红')], ['#378e89', _t('松绿')], ['#6658ac', _t('紫晶')],
