@@ -172,6 +172,7 @@ window.RIFT_EN = {
   "称号、头像框、勋章和菜谱「{0}」": "Title, frame, medal and the recipe \"{0}\"",
   "新食材（各 2 份）": "New foods (2 of each)",
   "在「头像」里领取": "Claim at your portrait",
+  "首领招牌菜": "Boss signature dish",
   "首次打赢奖励": "First-win gifts",
   "首次打赢": "First win",
   "已拿过": "Taken",
