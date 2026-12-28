@@ -20,7 +20,7 @@ async function guest(kind, play) {
     await p.js(`localStorage.setItem('mock_guest', '${kind}')`);
     if (kind === 'old') await p.js(`(() => { const s = JSON.parse(JSON.stringify(__RIFT_TEST__.getState())); Object.assign(s, { gold: 777777, bossPicked: true }); s.guide.off = true; localStorage.setItem('mock_copy', JSON.stringify({ stateJson: JSON.stringify(s), account: { nickname: 'Old' }, updatedAt: 1000, rev: 'x', revAt: 1000, line: 'x', play: 'x', summary: { gold: 777777, rep: 5, exploreLv: 1 } })); })()`);
     await p.s('Page.reload'); await sleep(2500); await p.enter();
-    await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 4321; if (s.social?.mail) s.social.mail = []; s.floor = RIFT_DATA.FLOORS.length - 1; s.rep = 50; document.dispatchEvent(new Event('pointerdown', { bubbles: true })); RIFT_GAME.save(); })()`);
+    await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 4321; s.open.all = true; if (s.social?.mail) s.social.mail = []; s.floor = RIFT_DATA.FLOORS.length - 1; s.rep = 50; document.dispatchEvent(new Event('pointerdown', { bubbles: true })); RIFT_GAME.save(); })()`);
     await p.quiet();   // the last floor has reached every scene of the diner's story: none of them may stand in the way
     await play(p); assert.deepEqual(p.logs, []);
   } finally { p.close(); }

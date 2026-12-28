@@ -20,6 +20,9 @@ const game = async (name, play) => {
 };
 await game('new player', async (p, press) => {
   await p.enter();
+  // Features open one at a time: a closed key says what opens it and opens nothing. Then everything is opened, for the rest of this tour.
+  await press('btnDuel', 500); if (!await p.js(`document.getElementById('btnDuel').classList.contains('shut') && !document.querySelector('#socialModal.open') && document.body.innerText.includes('扩建到 5 级开放')`)) faults.push('new player: the closed duel key did not say what opens it');
+  await p.js(`__RIFT_TEST__.getState().open.all = true`);
   await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 50000; s.rep = 400; document.getElementById('btnDemoSupply').click(); })()`); await sleep(1500);
   await press('btnAccount'); for (const t of ['feedback', 'screen', 'guide']) await press(`[data-atab=${t}]`);
   // The page 「餐厅故事」: every scene listed, one card opens and gives the page back, the page shuts.

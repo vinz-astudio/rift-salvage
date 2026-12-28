@@ -41,7 +41,7 @@ async function folds(name, box) {
 }
 try {
   await p.enter();
-  await js(`(() => { const s = ${S}, D = RIFT_DATA; s.gold = 5e6; s.guide.done = true; s.rep = 900; for (const id in D.ITEMS) if (!id.endsWith('__up')) s.vault[id] = 200; s.discoveredItems = Object.keys(D.ITEMS);
+  await js(`(() => { const s = ${S}, D = RIFT_DATA; s.gold = 5e6; s.open.all = true; s.guide.done = true; s.rep = 900; for (const id in D.ITEMS) if (!id.endsWith('__up')) s.vault[id] = 200; s.discoveredItems = Object.keys(D.ITEMS);
     const m = (uid, role, i, look) => ({ uid, id: uid, role, name: D.STAFF_NAMES[i][0], ico: 'x', spriteId: look, trait: _t('细心周到'), desc: '', skill: 4, staminaMax: 90, stamina: 60, mood: 90, loyalty: 90, wage: 30, hireFee: 1, hired: true, onDuty: true, shiftMorning: true, shiftEvening: true, greetBonus: .4 });
     s.staff.push(m('c1', 'chef', 0, 0), m('c2', 'chef', 1, 1), m('w1', 'waiter', 2, 2)); s.farmLv = 5; s.farmHalls = 2; s.exploreLv = 3;
     [['荧光玉米沙拉', { blue_corn: 1 }], ['炭烤牛肉', { rotten_beef: 1 }]].forEach(([name, materials], i) => { s.dishes.push({ id: i + 1, name: _t.any(name), isUR: false, reqLevel: 1, steps: 1, edibleStars: 3, darkStars: 0, methods: ['flame'], utensils: [], materials }); s.menu[i + 1] = { active: true, price: 60 }; });
