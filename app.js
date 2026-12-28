@@ -9415,10 +9415,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A long name is written smaller, then on two lines, so that all of it can be read. Again when the board appears or the screen changes.
   function fitSign(box) {
     const key = box.querySelector?.('.diner-sign'), b = key?.querySelector('b'); if (!b?.clientWidth) return;
-    const fits = () => b.scrollWidth <= b.clientWidth, sizes = (px, least) => { for (; ; px--) { b.style.fontSize = px + 'px'; if (fits() || px <= least) return; } };
+    const fits = () => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight + 1, big = key.classList.contains('big'), sizes = (px, least) => { for (; ; px--) { b.style.fontSize = px + 'px'; if (fits() || px <= least) return; } };
     key.classList.remove('two'); b.style.fontSize = ''; if (fits()) return;
-    sizes(Math.floor(parseFloat(getComputedStyle(b).fontSize)), 14); if (fits()) return;
-    key.classList.add('two'); b.style.fontSize = '';
+    sizes(Math.floor(parseFloat(getComputedStyle(b).fontSize)), big ? 18 : 14); if (fits()) return;
+    key.classList.add('two'); b.style.fontSize = ''; if (big && !fits()) sizes(Math.floor(parseFloat(getComputedStyle(b).fontSize)), 12);
   }
   if (window.ResizeObserver) { const all = [document.querySelector('.sign-spot'), $('visitSign')], eye = new ResizeObserver(() => requestAnimationFrame(() => all.forEach(fitSign))); all.forEach(x => x && eye.observe(x)); document.fonts?.ready.then(() => all.forEach(fitSign)); }
 

@@ -385,12 +385,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('visitHome').onclick = leave;
   }
 
-  // The sign over a diner we visit, painted like its shop front: the name, and the best dish on its menu. A press opens the menu.
+  // The sign over a diner we visit, painted like its shop front: its name, large, and a welcome. A press opens the menu.
   function renderVisitSign() {
     const box = $('visitSign'), v = visiting; box.hidden = !v; if (!v) { box.innerHTML = ''; return; }
-    const best = [...v.menu].sort((a, b) => b.recipe.edibleStars - a.recipe.edibleStars || b.price - a.price)[0];
-    box.innerHTML = `<button class="diner-sign big" id="visitSignKey" data-front="${v.front.styleId}" aria-label="${_t('菜单')}"><span class="sign-text"><b>${v.diner ? raw(v.diner) : _t`${raw(v.name)} 的餐厅`}</b><small>${best ? _t`招牌菜 ${raw(best.name)}` : _t('欢迎光临')}</small></span>${best ? '<canvas data-plate="0" data-size="76"></canvas>' : ''}</button>`;
-    if (best) window.Plating?.fill(box, () => ({ ...best.recipe, methods: window.RIFT_VISIT.methodsOf(best.recipe) }));
+    box.innerHTML = `<button class="diner-sign big" id="visitSignKey" data-front="${v.front.styleId}" aria-label="${_t('菜单')}"><span class="sign-text"><b>${v.diner ? raw(v.diner) : _t`${raw(v.name)} 的餐厅`}</b><small>${_t('欢迎光临 · 点开看菜单')}</small></span></button>`;
     $('visitSignKey').onclick = () => openView('menu'); G.fitSign?.(box);
   }
 

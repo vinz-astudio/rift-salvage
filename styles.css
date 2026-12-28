@@ -1076,15 +1076,13 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .visit-sign { position:absolute; left:4px; right:4px; top:4px; z-index:3; display:flex; justify-content:center; }
 .visit-sign[hidden] { display:none; }
 .diner-sign.big { --h:clamp(88px,calc(var(--vw) * 28),112px); max-width:100%; }
-.big .sign-text { flex:1; gap:3px; }
-.big .sign-text b { font-size:clamp(17px,calc(var(--vw) * 5.6),23px); }
+.big .sign-text { flex:1; margin-right:6px; gap:3px; text-align:center; }
+.big .sign-text b { color:#fff3cf; font-size:clamp(22px,calc(var(--vw) * 7.4),30px); line-height:1.2; }
 .big .sign-text small { font-size:clamp(12px,calc(var(--vw) * 3.4),14px); color:#ffe0a6; }
-.big canvas { flex:none; margin-right:4px; width:44px; height:44px; }
-/* Too long for one line at 14 px: two lines. The small board has no room for a third, so what is going on in the diner gives way. */
+/* Too long for one line: two lines. The board has no room for a third, so the small line gives way. */
 .two .sign-text b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; font-size:13px; line-height:1.15; }
-.two:not(.big) .sign-text small { display:none; }
-.big.two .sign-text { gap:1px; }
-@media (max-width:359px) { .big canvas { display:none; } }
+.two .sign-text small { display:none; }
+.big.two .sign-text b { font-size:20px; line-height:1.15; }
 .building :is(.sign-spot,.visit-sign),.visiting .sign-spot,.visiting #restaurantView .head-tag { display:none; }
 /* Keys in the top right corner of a scene. */
 .corner-keys { display:flex; gap:5px; flex:none; margin-left:auto; }

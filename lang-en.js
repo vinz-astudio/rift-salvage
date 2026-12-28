@@ -4590,7 +4590,6 @@ window.RIFT_EN = {
   "去看装备仓库": "Open the gear Store",
   "店内 {0} · 排队 {1}": "Inside {0} · Queue {1}",
   "菜单": "Menu",
-  "招牌菜 {0}": "Special: {0}",
-  "欢迎光临": "Welcome",
+  "欢迎光临 · 点开看菜单": "Welcome · Tap for the menu",
   "<div class=\"visit-who\">{0}<div class=\"visit-name\">{1} <small><span class=\"nowrap\"><i class=\"coin rep\"></i>{2}</span> · ID {3}</small></div>{4}</div>\n      <div class=\"visit-news\" id=\"visitNews\">{5}</div>\n      <div class=\"visit-keys\">\n        <button class=\"pill-btn ok\" id=\"visitOrder\">点餐</button>\n        {6}\n        <button class=\"pill-btn\" id=\"visitDuel\" {7}>踢馆</button>\n        {8}\n        <button class=\"pill-btn amber\" id=\"visitHome\">回自己店</button>\n      </div>": "<div class=\"visit-who\">{0}<div class=\"visit-name\">{1} <small><span class=\"nowrap\"><i class=\"coin rep\"></i>{2}</span> · ID {3}</small></div>{4}</div>\n      <div class=\"visit-news\" id=\"visitNews\">{5}</div>\n      <div class=\"visit-keys\">\n        <button class=\"pill-btn ok\" id=\"visitOrder\">Order</button>\n        {6}\n        <button class=\"pill-btn\" id=\"visitDuel\" {7}>Duel</button>\n        {8}\n        <button class=\"pill-btn amber\" id=\"visitHome\">Home</button>\n      </div>",
 };
