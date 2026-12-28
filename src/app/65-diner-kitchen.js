@@ -13,14 +13,25 @@
     return { tables, speedBonus, patienceBonus, repBonus };
   }
   const stationDefs = new Map(D.FURNITURE.filter(f => f.cat === 'stove').map(f => [f.id, f]));
-  function bestStation(method) {
-    let best = null;
+  // The fastest stove for a method. With `load` (stoveLoad) the one that is done first, counting the orders each kind already has:
+  // a kitchen of different stoves uses them all, instead of sending every order to the fastest one.
+  function bestStation(method, load = {}, lb = null) {
+    const pace = D.chefSpeed(state.upgrades.chef) - (lb?.speedBonus || 0), count = {};
+    for (const node of state.layout) if (stationDefs.has(node.id)) count[node.id] = (count[node.id] || 0) + 1;
+    let best = null, least = Infinity, fast = 0;
     for (const node of state.layout) {
       const def = stationDefs.get(node.id);
       if (!def || (method && !def.methods.includes(method))) continue;
-      if (!best || def.speedBonus > stationDefs.get(best.id).speedBonus) best = node;
+      const wait = lb ? Math.max(.2, pace - def.speedBonus) * (1 + (load[node.id] || 0) / count[node.id]) : 1;
+      if (!best || wait < least - 1e-9 || wait < least + 1e-9 && def.speedBonus > fast) { best = node; least = wait; fast = def.speedBonus; }
     }
     return best;
+  }
+  // Orders that each kind of stove still has to cook, by furniture id; `but` is left out.
+  function stoveLoad(but) {
+    const load = {};
+    for (const s of state.seats) if (s && s !== but && s.phase === 'cooking') for (const id of new Set((s.stages || []).filter(x => x.end > s.elapsed).map(x => x.id))) load[id] = (load[id] || 0) + 1;
+    return load;
   }
   // ---- One-off reputation for a new dish (FAME.newDish by stars) or a learned recipe (FAME.recipe by rarity) ----
   // A dish counts when no earlier one had the same foods with the same methods, its foods (seasoning left out) were not rewarded
@@ -76,11 +87,11 @@
     }
     return [...missing];
   }
-  function kitchenPlan(methods, lb) {
+  function kitchenPlan(methods, lb, load) {
     const stages = [];
     let seconds = 0;
     for (const method of methods) {
-      const node = bestStation(method);
+      const node = bestStation(method, load, load && lb);
       const def = stationDefs.get(node?.id);
       const speed = Math.max(.2, D.chefSpeed(state.upgrades.chef) - lb.speedBonus - (def?.speedBonus || 0));
       seconds += D.getCookSeconds(methods.length) * speed / methods.length;
@@ -97,7 +108,7 @@
       if (seat?.phase !== 'cooking' || !seat.methods) continue;
       seat.needsStove = !!missingStations(seat.methods).length;
       if (seat.needsStove) continue;
-      const stages = kitchenPlan(seat.methods, lb);
+      const stages = kitchenPlan(seat.methods, lb, stoveLoad(seat));
       if (JSON.stringify(stages) === JSON.stringify(seat.stages)) continue;
       const duration = stages.at(-1).end;
       seat.elapsed = Math.floor(seat.elapsed / seat.cookDuration * duration);
@@ -199,7 +210,7 @@
     (state.market.used ||= {})[dish.id] = (state.market.used[dish.id] || 0) + 1;
     if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
     else s.took = { ...dish.materials };
-    const methods = dishMethods(dish), stages = kitchenPlan(methods, lb);
+    const methods = dishMethods(dish), stages = kitchenPlan(methods, lb, stoveLoad(s));
     const stove = state.layout.find(n => n.id === stages.at(-1).id) || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
     Object.assign(s, {
       dishId: dish.id, dishName: dish.name, price: priceOf(dish),
