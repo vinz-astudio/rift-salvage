@@ -359,13 +359,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.farmHelpers = whole(save.farmHelpers, F.helper.hire.length);
     const grow = F.halls.slice(0, save.farmHalls).filter(h => h.kind === 'grow').length * F.hallPlots;
     // The most one batch can hold: the best factory level, and for plots the longest row of batches.
-    const top = F.levels.length, mostGrown = id => D.growPlan(id, top).count * Math.max(...F.bulk.sizes), mostMade = id => D.makePlan(id, top).count;
+    const top = F.levels.length, mostGrown = id => D.growPlan(id, top).count * Math.max(...F.bulk.sizes), mostMade = id => D.makePlan(id, top).count * Math.max(...F.bulk.sizes);
     // Up to v13.95 every load cut a plot to 99 pieces and a machine to 9. No batch holds exactly that many by itself, and how long it takes says
-    // which factory level planted it and how many batches it was, so what was cut off comes back. Tier VI took 1440 minutes up to v14.02.
+    // which factory level planted it and how many batches it was, so what was cut off comes back. Tier VI took 1440 minutes up to v14.02;
+    // a machine made half as much of V and VI up to v14.04.
     const uncut = (id, n, ms, cut, plan, sizes) => {
       if (n !== cut) return n;
-      const base = D.growPlan(id), times = plan === D.growPlan && D.ITEMS[id].tier === 5 ? [base.minutes, 1440] : [plan(id).minutes];
-      const fits = F.levels.flatMap((l, i) => sizes.flatMap(k => times.some(t => Math.abs(t * l.speed * k * 60000 - ms) < 1000) ? [plan(id, i + 1).count * k] : [])).filter(x => x > cut);
+      const base = D.growPlan(id), times = plan === D.growPlan && D.ITEMS[id].tier === 5 ? [base.minutes, 1440] : [plan(id).minutes], part = plan === D.makePlan && D.ITEMS[id].tier > 3 ? .5 : 1;
+      const fits = F.levels.flatMap((l, i) => sizes.flatMap(k => times.some(t => Math.abs(t * l.speed * k * 60000 - ms) < 1000) ? [plan(id, i + 1).count * k * part] : [])).filter(x => x > cut);
       return fits.length ? Math.min(...fits) : n;
     };
     if (Array.isArray(save.farm)) save.farm = save.farm.slice(0, F.plots + grow).map(p => {
@@ -8135,10 +8136,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     farmOpen = -1;
     farmChanged(); popPlot((making ? 'make' : 'plot') + i);
   }
-  // How many machines the warehouse can feed with this, up to `most`.
-  const makeFits = (id, most) => makeBlock(id) ? 0 : Math.min(most, ...Object.entries(D.makePlan(id).needs).map(([k, n]) => Math.floor((state.vault[k] || 0) / n)));
+  // How many machines the warehouse can feed with this, up to `most`, each making `times` batches in a row.
+  const makeFits = (id, most, times = 1) => makeBlock(id, times) ? 0 : Math.min(most, ...Object.entries(D.makePlan(id).needs).map(([k, n]) => Math.floor((state.vault[k] || 0) / (n * times))));
   const freeMakers = i => [i, ...farmMakers().flatMap((m, j) => j !== i && !m.end ? [j] : [])];
-  function workMaker(i, id, machines = 1) {
+  function workMaker(i, id, machines = 1, times = 1) {
     const m = farmMakers()[i], now = Date.now();
     let started = [i];
     if (mainMode !== 'farm' || !m) return;
@@ -8146,23 +8147,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (m.end > now || id !== 'collect') return;
       toast(D.ITEMS[m.id].name + ' ×' + harvestMaker(i) + ' · ' + _t('已入库')); cue('loot');
     } else {
-      const block = makeBlock(id);
+      if (!bulkSizes(id).includes(times)) return;
+      const block = makeBlock(id, times);
       if (block) { toast(block); return; }
-      const plan = makePlan(id), ms = growMs(plan);
-      started = freeMakers(i).slice(0, makeFits(id, machines));
+      const plan = makePlan(id), ms = growMs(plan) * times;
+      started = freeMakers(i).slice(0, makeFits(id, machines, times));
       for (const j of started) {
-        for (const [k, n] of Object.entries(plan.needs)) state.vault[k] -= n;
-        state.makers[j] = { id, end: now + ms, n: plan.count, ms }; noteGuide('make');
+        for (const [k, n] of Object.entries(plan.needs)) state.vault[k] -= n * times;
+        state.makers[j] = { id, end: now + ms, n: plan.count * times, ms }; noteGuide('make');
       }
       cue('make');
     }
     farmOpen = -1;
     farmChanged(); started.forEach(j => popPlot('make' + j));
   }
-  function makeBlock(id) {
+  function makeBlock(id, times = 1) {
     const plan = D.makePlan(id);
     if (plan.lv > (state.farmLv || 1)) return _t`工厂 Lv.${plan.lv} 解锁`;
-    return stockHas(plan.needs) ? '' : _t('材料不够');
+    return Object.entries(plan.needs).every(([k, n]) => (state.vault[k] || 0) >= n * times) ? '' : _t('材料不够');
   }
 
   // ---- Orders. Each game day (one real hour) the diner sends what it ran out of and what its chef had to buy.
@@ -8480,9 +8482,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (makes && !farmMakers().length) { toast(_t('先扩建加工坊')); return; }
     if (free < 0) { toast(makes ? _t('机器都在忙') : _t('没有空地，先收获或等一等')); return; }
     openPicker(makes ? 'm' + free : free, !!makes, id);
-    // As many batches as are needed, as far as samples and feed go.
-    const sizes = bulkSizes(id).filter(n => n === 1 || !growNeeds(id, n).block);
-    farmTimes = sizes.find(n => n * growPlan(id).count >= need) || sizes.at(-1);
+    // As many batches as are needed, as far as samples and feed, or ingredients, go.
+    const sizes = bulkSizes(id).filter(n => n === 1 || !(makes ? makeBlock(id, n) : growNeeds(id, n).block)), one = (makes ? makePlan(id) : growPlan(id)).count;
+    farmTimes = sizes.find(n => n * one >= need) || sizes.at(-1);
     drawFarm();
     // What cannot start yet stands far down the list: bring it into view, the key below says what is missing.
     const list = $('farmList'), row = $('grow-' + id);
@@ -8663,17 +8665,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cost = p ? 0 : farmCost(slot), list = farmChoices(farmTab, making), poor = (stock.scrap_wire || 0) < cost;
     // Tapping a row only picks it. The key under the list starts the batch, or says why it cannot (an order may pick a blocked one).
     if (!list.some(x => x.id === farmPick)) farmPick = '';
-    const picked = farmPick && (making ? makePlan(farmPick) : growPlan(farmPick)), sizes = !making && farmPick ? bulkSizes(farmPick) : [1];
+    const picked = farmPick && (making ? makePlan(farmPick) : growPlan(farmPick)), sizes = farmPick ? bulkSizes(farmPick) : [1];
     if (!sizes.includes(farmTimes)) farmTimes = 1;
-    const bulkFrom = !making && farmPick && !picked.quick && sizes.length < 2 && F.bulk.upTo.findIndex(t => t >= D.ITEMS[farmPick].tier) + 1;
+    const bulkFrom = farmPick && !picked.quick && sizes.length < 2 && F.bulk.upTo.findIndex(t => t >= D.ITEMS[farmPick].tier) + 1;
     // Several empty plots at once: farmSlots is the wish, slots what samples and feed allow. The time stays that of one plot.
     // The same for machines: several empty ones may start on one recipe.
     const empty = making ? freeMakers(slot).length : freeSlots(slot).length, room = !making && farmPick ? growSlots(farmPick, farmTimes, empty) : null;
-    const most = room ? room.fits : making && farmPick ? makeFits(farmPick, empty) : empty, slots = Math.max(1, Math.min(farmSlots, most)), total = room && growSlots(farmPick, farmTimes, slots);
-    const short = farmPick && (making ? makeBlock(farmPick) : total.block);
+    const most = room ? room.fits : making && farmPick ? makeFits(farmPick, empty, farmTimes) : empty, slots = Math.max(1, Math.min(farmSlots, most)), total = room && growSlots(farmPick, farmTimes, slots);
+    const short = farmPick && (making ? makeBlock(farmPick, farmTimes) : total.block);
     const choice = row => {
       // The picked row says what all its batches take together, in every plot or machine.
-      const { id, fresh, rank, lack } = row, { block, seed, parents, feed } = id === farmPick && total?.fits ? total : row, times = making && id === farmPick ? slots : 1;
+      const { id, fresh, rank, lack } = row, { block, seed, parents, feed } = id === farmPick && total?.fits ? total : row, times = making && id === farmPick ? slots * farmTimes : 1;
       const it = D.ITEMS[id], plan = making ? makePlan(id) : growPlan(id);
       const uses = making ? Object.entries(plan.needs).map(([k, n]) => `<span class="${(stock[k] || 0) < n * times ? 'lack' : ''}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name} ${stock[k] || 0}/${n * times}</span>`).join(' · ') + (plan.lv > (state.farmLv || 1) ? ' · ' + block : '') :
         block && block + (LACK_TIPS[lack] ? ' · ' + LACK_TIPS[lack] : '') || [seed ? _t`样本 ×${seed}` : '', Object.keys(parents).length ? _t('引种：') + itemList(parents) : '', plan.feed ? _t('养料：') + itemList(feed) : _t('不用养料')].filter(Boolean).join(' · ');
@@ -8697,7 +8699,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       (empty > 1 ? `<p class="slot-note">${making ? _t`一起开几台机器（共 ${empty} 台）` : _t`一起种几个空槽（共 ${empty} 个）`}${limit && ` <b>${limit}</b>`}</p><div class="slot-row"><div class="farm-tabs slot-strip" id="slotStrip">` +
         Array.from({ length: empty }, (_, k) => k + 1).map(n => `<button id="slots-${n}" class="${n === slots ? 'on' : ''}" aria-pressed="${n === slots}" aria-label="${making ? _t`${n} 台` : _t`${n} 槽`}" ${n > Math.max(1, most) ? 'disabled' : ''}>${n}</button>`).join('') + '</div>' +
         (empty > 5 ? `<div class="farm-tabs"><button id="slotsMost" class="${slots === most ? 'on' : ''}" ${most > 1 ? '' : 'disabled'}>${_t`最多 ${Math.max(1, most)}`}</button></div>` : '') + '</div>' : '') +
-      (sizes.length > 1 ? farmTabs(sizes.map(n => [n, slots > 1 ? _t`每槽 ${n} 批` : _t`连种 ${n} 批`]), farmTimes, 'size-', 'farm-sizes') : bulkFrom ? '<p class="farm-found">' + _t`工厂 Lv.${bulkFrom} 起，${D.rarity(D.ITEMS[farmPick].tier)}可以一次连种多批` + '</p>' : '') +
+      (sizes.length > 1 ? farmTabs(sizes.map(n => [n, making ? slots > 1 ? _t`每台 ${n} 批` : _t`连做 ${n} 批` : slots > 1 ? _t`每槽 ${n} 批` : _t`连种 ${n} 批`]), farmTimes, 'size-', 'farm-sizes') : bulkFrom ? '<p class="farm-found">' + (making ? _t`工厂 Lv.${bulkFrom} 起，${D.rarity(D.ITEMS[farmPick].tier)}可以一次连做多批` : _t`工厂 Lv.${bulkFrom} 起，${D.rarity(D.ITEMS[farmPick].tier)}可以一次连种多批`) + '</p>' : '') +
       goKey('farmGo', !picked ? _t('先选一个项目') : short || (making ? _t('加工') + (slots > 1 ? ' ' + _t`${slots} 台` : '') : BEDS[picked.bed].action + (slots > 1 ? ' ' + _t`${slots} 槽` : '')) + ' · ' + D.ITEMS[farmPick].name + ' ×' + picked.count * farmTimes * slots + ' · ' + mins(growMs(picked) * farmTimes), picked && !short) + '</div>', 'pick');
     for (const [t] of FARM_TABS) $('farmTab-' + t).onclick = () => { farmTab = t; farmPick = ''; drawFarm(); $('farmList').scrollTop = 0; };
     const refind = f => e => { f(e.target.value); drawFarm(); $('farmList').scrollTop = 0; };
@@ -8709,7 +8711,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (empty > 1) for (let n = 1; n <= empty; n++) $('slots-' + n).onclick = () => { farmSlots = n; drawFarm(); };
     if (empty > 5) $('slotsMost').onclick = () => { farmSlots = most; drawFarm(); $('slotStrip').scrollLeft = $('slots-' + most).offsetLeft; };
     if (sizes.length > 1) for (const n of sizes) $('size-' + n).onclick = () => { farmTimes = n; drawFarm(); };
-    $('farmGo').onclick = () => { if (farmOpen === i && farmPick) making ? workMaker(slot, farmPick, slots) : workPlot(slot, farmPick, farmTimes, slots); };
+    $('farmGo').onclick = () => { if (farmOpen === i && farmPick) making ? workMaker(slot, farmPick, slots, farmTimes) : workPlot(slot, farmPick, farmTimes, slots); };
   }
 
   // The lowest row picks the scene. The row above it belongs to the scene.

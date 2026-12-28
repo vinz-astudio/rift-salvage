@@ -256,13 +256,14 @@
     save.farmHelpers = whole(save.farmHelpers, F.helper.hire.length);
     const grow = F.halls.slice(0, save.farmHalls).filter(h => h.kind === 'grow').length * F.hallPlots;
     // The most one batch can hold: the best factory level, and for plots the longest row of batches.
-    const top = F.levels.length, mostGrown = id => D.growPlan(id, top).count * Math.max(...F.bulk.sizes), mostMade = id => D.makePlan(id, top).count;
+    const top = F.levels.length, mostGrown = id => D.growPlan(id, top).count * Math.max(...F.bulk.sizes), mostMade = id => D.makePlan(id, top).count * Math.max(...F.bulk.sizes);
     // Up to v13.95 every load cut a plot to 99 pieces and a machine to 9. No batch holds exactly that many by itself, and how long it takes says
-    // which factory level planted it and how many batches it was, so what was cut off comes back. Tier VI took 1440 minutes up to v14.02.
+    // which factory level planted it and how many batches it was, so what was cut off comes back. Tier VI took 1440 minutes up to v14.02;
+    // a machine made half as much of V and VI up to v14.04.
     const uncut = (id, n, ms, cut, plan, sizes) => {
       if (n !== cut) return n;
-      const base = D.growPlan(id), times = plan === D.growPlan && D.ITEMS[id].tier === 5 ? [base.minutes, 1440] : [plan(id).minutes];
-      const fits = F.levels.flatMap((l, i) => sizes.flatMap(k => times.some(t => Math.abs(t * l.speed * k * 60000 - ms) < 1000) ? [plan(id, i + 1).count * k] : [])).filter(x => x > cut);
+      const base = D.growPlan(id), times = plan === D.growPlan && D.ITEMS[id].tier === 5 ? [base.minutes, 1440] : [plan(id).minutes], part = plan === D.makePlan && D.ITEMS[id].tier > 3 ? .5 : 1;
+      const fits = F.levels.flatMap((l, i) => sizes.flatMap(k => times.some(t => Math.abs(t * l.speed * k * 60000 - ms) < 1000) ? [plan(id, i + 1).count * k * part] : [])).filter(x => x > cut);
       return fits.length ? Math.min(...fits) : n;
     };
     if (Array.isArray(save.farm)) save.farm = save.farm.slice(0, F.plots + grow).map(p => {
