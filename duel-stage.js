@@ -3,16 +3,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 // A round is two throws seen through the same sight. First the keeper throws at the player, who cuts. Then the player throws back, and the keeper cuts.
 // A throw that is missed flies on: into the camera, or into the face of the keeper.
 // The keeper's moves are on this screen and nowhere else. It is emptied when the show ends, on purpose.
-// When the tofu arrives, time slows down (slowly): the knife goes along its line, through the tofu or past it, and the halves show how even the cut is.
+// When the knife touches the tofu, time slows down (slowly) until it is through, or past it, and the halves show how even the cut is.
 // Only transform, scale and opacity move, so the phone's compositor does the work. All pictures are painted (art/duel-*.webp).
 (function (global) {
   'use strict';
   const ART = ['duel-stage', 'duel-tofu', 'duel-ring', 'duel-top', 'duel-side', 'duel-low', 'duel-wipe', 'duel-words', 'duel-knife', 'lift'], FACE = { fierce: 0, scared: 1, plain: 2, smug: 3, splat: 4, drips: 5, crumbs: 6, blade: 7 };
   const SIDE = .8;                                          // how much of its cell the tofu fills
   const T = { face: 620, count: 430, go: 430, round: 760, sight: 380, fly: 620, drift: 1100, back: 480, driftBack: 900, wipe: 620, end: 2100 };
-  // The slow moment, in ms: the last bit of the flight, the knife on its way there, in the tofu (or beside it) and out again, the halves opening.
-  const SLOW = { from: .86, land: 230, lead: 150, cut: 420, out: 120, open: 300, rate: .3 };
-  const FLY = 'cubic-bezier(.55,.05,.9,.55)', POP = 'cubic-bezier(.2,.9,.3,1.25)', SOFT = 'cubic-bezier(.12,.75,.3,1)';
+  // In ms: the knife on its way at full speed, slowly through the tofu (or beside it), out again, and the halves opening. near: how far the tofu has come when they touch.
+  const SLOW = { lead: 130, cut: 480, out: 110, open: 260, rate: .3, near: .985 };
+  const POP = 'cubic-bezier(.2,.9,.3,1.25)', SOFT = 'cubic-bezier(.12,.75,.3,1)';
   let pics = null, show = null;
   // Fetched when the player looks at a rival, so that nothing is missing when the show starts.
   const load = () => pics ||= Promise.all([...ART, 'heat', 'tap', 'end-back', 'end-zh', 'end-en', 'shards'].map(n => { const i = new Image(); i.src = `./art/${n}.webp`; return i.decode().catch(() => { pics = null; }); }));
@@ -60,21 +60,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const swing = (ends, slow) => {
       const to = ends && ends[0][0] + ends[1][0] > 0 ? 1 : -1;
       // In the slow moment the knife itself is on the line, so it leaves the hand.
-      if (slow) move(knife, [{ opacity: 1, transform: 'rotate(8deg)' }, { opacity: 0, transform: `rotate(${70 * to}deg) scale(1.15)` }], SLOW.land - SLOW.lead + 60, { easing: 'ease-in' }).finished.then(() => foe.dataset.pose === 'up' && pose(''), () => {});
+      if (slow) move(knife, [{ opacity: 1, transform: 'rotate(8deg)' }, { opacity: 0, transform: `rotate(${70 * to}deg) scale(1.15)` }], SLOW.lead, { easing: 'ease-in' }).finished.then(() => foe.dataset.pose === 'up' && pose(''), () => {});
       else move(knife, [{ opacity: 1, transform: 'rotate(8deg)' }, { opacity: 1, transform: `rotate(${150 * to}deg) scale(1.25)`, offset: .2, easing: 'ease-out' }, { opacity: 1, transform: `rotate(${165 * to}deg) scale(1.2)`, offset: .7 }, { opacity: 0, transform: `rotate(${175 * to}deg) scale(.6)` }], 700).finished.then(() => foe.dataset.pose === 'up' && pose(''), () => {});
-      move(foe, [{ transform: 'none' }, { transform: `translateY(3%) rotate(${5 * to}deg) scale(1.08,.94)`, offset: .3 }, { transform: 'none' }], slow ? 460 / SLOW.rate : 460);
+      return move(foe, [{ transform: 'none' }, { transform: `translateY(3%) rotate(${5 * to}deg) scale(1.08,.94)`, offset: .3 }, { transform: 'none' }], 460);
     };
 
-    // Bullet time on and off: the kitchen darkens and slows down, the view leans in to the tofu, and the music drops with it.
+    // Bullet time on and off: the kitchen darkens and slows down, and the view leans in to the tofu. The tune plays on as it is (the player's wish); only the sounds of the knife are slow.
     let dim = null;
     function slowly(on, spot = [0, 0]) {
       if (on === !!dim) return;
       for (const a of box.getAnimations({ subtree: true })) if (a.animationName) a.playbackRate = on ? .15 : 1;
-      G.slow?.(on);
       if (on) {
-        dim = add(world, '<i class="ds-dim"></i>'); field.before(dim); move(dim, [{ opacity: 0 }, { opacity: 1 }], 160);
+        dim = add(world, '<i class="ds-dim"></i>'); field.before(dim); move(dim, [{ opacity: 0 }, { opacity: 1 }], 90);
         world.style.transformOrigin = `${px(cx + spot[0] * r / 1000)} ${px(cy + spot[1] * r / 1000)}`;
-        if (!plain) move(world, [{ scale: 1 }, { scale: 1.16 }], SLOW.land + SLOW.cut, { easing: SOFT });
+        if (!plain) move(world, [{ scale: 1 }, { scale: 1.16 }], SLOW.cut, { easing: SOFT });
       } else {
         const old = dim; dim = null; move(old, [{ opacity: 1 }, { opacity: 0 }], 160).finished.then(() => old.remove(), () => old.remove());
         if (!plain) move(world, [{ scale: 1.16 }, { scale: 1 }], 180, { easing: 'ease-out' });
@@ -88,10 +87,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (to > from) return [from, to];
       const near = Math.min(.8, Math.max(.2, -(a[0] * d[0] + a[1] * d[1]) / (d[0] * d[0] + d[1] * d[1]))); return [near - .15, near + .15];
     }
-    // The knife goes along its line, edge first, and draws the streak behind it. It reaches the tofu in the moment the tofu lands.
-    function carve(ends, spot, hue, mine, under) {
+    // The knife goes along its line, edge first, and draws the streak behind it. It reaches the tofu when the tofu gets there.
+    function carve(ends, spot, hue, mine, under, delay) {
       const [p, e] = ends, over = .11, dx = e[0] - p[0], dy = e[1] - p[1], long = Math.hypot(dx, dy) * r / 1000 * (1 + 2 * over), turn = Math.atan2(dy, dx) * 180 / Math.PI, [a, b] = within(ends, spot), on = k => [p[0] + dx * k, p[1] + dy * k];
-      const total = SLOW.lead + SLOW.cut + SLOW.out, steps = [[-over, 0], [a, SLOW.lead / total], [b, 1 - SLOW.out / total], [1 + over, 1]], when = { delay: SLOW.land - SLOW.lead };
+      const total = SLOW.lead + SLOW.cut + SLOW.out, steps = [[-over, 0], [a, SLOW.lead / total], [b, 1 - SLOW.out / total], [1 + over, 1]], when = { delay, fill: 'forwards' };
       const streak = add(field, `<div class="ds-blade slow ${hue}" style="transform:${at(on(-over))} rotate(${turn}deg)"><i style="width:${px(long)};background-position:100% ${px(cell * .17 - long * 1.5)}"></i></div>`).firstElementChild;
       move(streak, steps.map(([k, offset]) => ({ transform: `scale(${((k + over) / (1 + 2 * over)).toFixed(4)},.9)`, offset })), total, when);
       // The handle is on the side of the one who cuts: below for the player, above for the keeper.
@@ -116,26 +115,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } else { block.style.opacity = 0; draw(); }
       await wait(T.sight + 160); if (mine) { move(foe, [{ transform: 'translateY(-3%) scale(.97,1.06)' }, { transform: 'none' }], 200); later(140).then(() => pose('')); } else block.style.opacity = 1;
       // The way there: small in the distance, or large at the bottom edge.
-      const home = at(spot), from = mine ? `${away} scale(${held.toFixed(3)}) rotate(0deg)` : `translate(0px,${px(h - cy + cell)}) scale(2.6) rotate(${turn + 260}deg)`, spin = mine ? 360 : 0, there = `${home} rotate(${turn}deg)`, time = mine ? T.fly : T.back;
-      const middle = mine ? `translate(${px(hands.x * .5 + spot[0] * r / 1000 * .4)},${px(hands.y * .6 + spot[1] * r / 1000 * .3 - r * .35)}) scale(${(held * 1.25).toFixed(3)}) rotate(${((turn - 0) * .5 + 180).toFixed(1)}deg)` : null;
-      const path = [{ transform: from }, ...(middle ? [{ transform: middle, offset: .55 }] : []), { transform: `${home} rotate(${turn + spin}deg)` }];
-      if (!plain) for (const late of [50, 100]) move(add(field, `<div class="ds-tofu ghost"><i style="--n:${FACE.plain}"></i></div>`), path, time, { delay: late, easing: mine ? FLY : SOFT }).finished.then(a => a.effect.target.remove(), () => {});
-      G.foley?.('throw'); field.append(block); const flight = move(block, path, time, { easing: mine ? FLY : SOFT });
-      const hit = points > 0 || (cut && !tofu), slow = !!cut && !calm; let fade = null;
+      const home = at(spot), spin = mine ? 360 : 0, there = `${home} scale(1) rotate(${turn}deg)`, time = mine ? T.fly : T.back;
+      // Tofu and knife come at full speed and meet at the place that was set. Time slows down when they touch: the tofu does its last 1.5% while the knife goes through.
+      // One animation holds all of it, so nothing waits. Every step names the same functions in the same order; otherwise the browser takes the shortest way round, and the tofu turns back halfway.
+      const hit = points > 0 || (cut && !tofu), slow = !!cut && !calm, all = time + (slow ? SLOW.cut : 0), goal = spot.slice(0, 2).map(v => v * r / 1000);
+      const start = mine ? [hands.x, hands.y - cell * SIDE * .2, held, 0] : [0, h - cy + cell, 2.6, turn + 260], end = [...goal, 1, turn + spin], bend = mine ? [hands.x * .5 + goal[0] * .3, hands.y * .7 + goal[1] * .1 - r * .7, held * 2 - .5] : [goal[0] * .5, (start[1] + goal[1]) / 2, 1.8];
+      const on = k => { const [x, y, big, ang] = start.map((v, n) => n > 2 ? v + (end[n] - v) * k : v * (1 - k) ** 2 + 2 * bend[n] * k * (1 - k) + end[n] * k * k); return `translate(${px(x)},${px(y)}) scale(${big.toFixed(4)}) rotate(${ang.toFixed(2)}deg)`; };
+      const path = Array.from({ length: 21 }, (_, n) => { const t = n / 20; return { transform: on((mine ? t ** 1.9 : t * (1.5 - .5 * t)) * (slow ? SLOW.near : 1)), offset: t * time / all }; });
+      if (slow) path.push({ transform: `${home} scale(1) rotate(${turn + spin}deg)`, offset: 1 }); else path[20].transform = `${home} scale(1) rotate(${turn + spin}deg)`;
+      if (!plain) for (const late of [50, 100]) move(add(field, `<div class="ds-tofu ghost"><i style="--n:${FACE.plain}"></i></div>`), path, all, { delay: late }).finished.then(a => a.effect.target.remove(), () => {});
+      G.foley?.('throw'); field.append(block); move(block, path, all); let fade = null;
       if (slow) {
-        await wait(time * SLOW.from);
-        flight.playbackRate = time * (1 - SLOW.from) / SLOW.land; slowly(true, spot); G.foley?.('slow'); fade = carve(ends, spot, hue, mine, !hit && block); if (!mine) swing(ends, true);
-        await wait(SLOW.land); flight.finish(); if (hit) { block.firstElementChild.style.setProperty('--n', FACE.scared); G.foley?.('carve'); G.feel(12); }
-        await wait(SLOW.cut);
+        fade = carve(ends, spot, hue, mine, !hit && block, time - SLOW.lead);
+        await wait(time - SLOW.lead); G.foley?.('slash'); const body = mine ? null : swing(ends, true);
+        await wait(SLOW.lead); slowly(true, spot); if (body) body.playbackRate = .12; field.querySelectorAll('.ghost').forEach(g => g.remove());
+        G.foley?.('slow'); if (hit) { block.firstElementChild.style.setProperty('--n', FACE.scared); G.foley?.('carve'); G.feel(12); }
+        await wait(SLOW.cut); if (body) body.playbackRate = 1;
       } else await wait(time);
       block.firstElementChild.style.setProperty('--n', hit ? FACE.scared : mine ? FACE.fierce : FACE.smug);
       if (cut && !slow) blade(ends, hue); if (!mine && !slow) swing(ends);
       G.foley?.(hit ? 'cut' : 'whiff'); if (points >= 95) G.foley?.('perfect'); if (hit) {
         // The halves open slowly, with the share of each, before time runs on.
         const halves = part(block, ends, spot, turn, points); if (!slow) flash();
-        if (slow) { for (const a of halves) a.playbackRate = SLOW.rate; await wait(SLOW.open); for (const a of halves) a.playbackRate = 1; slowly(false); fade(); flash('soft'); }
+        if (slow) { for (const a of halves) a.playbackRate = SLOW.rate; await wait(SLOW.open); for (const a of halves) a.playbackRate = 1; slowly(false); G.foley?.('quick'); fade(); flash('soft'); }
         G.feel(34, true); shake(7);
-      } else { if (slow) { await wait(SLOW.out); slowly(false); fade(); } await miss(block, there, mine); }
+      } else { if (slow) { slowly(false); G.foley?.('quick'); fade(); } await miss(block, there, turn, mine); }
       sight.classList.add('done');
       // The score of this cut jumps out beside the ring.
       const say = points >= 95 ? _t('完美对半！') : points >= 70 ? _t('漂亮！') : points >= 35 ? _t('切到了') : hit ? _t('只削到边') : mine ? _t('没切到！') : _t('对方切空了！');
@@ -178,9 +182,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return moves;
     }
     // Nobody stopped it.
-    async function miss(block, there, mine) {
+    async function miss(block, there, turn, mine) {
       if (mine) {
-        move(block, [{ transform: there }, { transform: `translate(0px,${px(h * .44 - cy)}) scale(${(w / cell * 1.25).toFixed(2)}) rotate(20deg)` }], 170, { easing: 'ease-in' }); await wait(170);
+        move(block, [{ transform: there }, { transform: `translate(0px,${px(h * .44 - cy)}) scale(${(w / cell * 1.25).toFixed(2)}) rotate(${turn + 40}deg)` }], 170, { easing: 'ease-in' }); await wait(170);
         block.remove(); flash('milk'); shake(16, 480); G.foley?.('splat'); G.feel([70, 30, 40], true);
         const splat = add(over, `<div class="ds-splat"><i style="--n:${FACE.splat}"></i><i class="drip" style="--n:${FACE.drips}"></i></div>`);
         move(splat.firstElementChild, [{ transform: 'scale(1.35)' }, { transform: 'scale(.96)', offset: .12 }, { transform: 'scale(1)', offset: .2 }, { transform: 'translateY(3%) scale(1,1.05)' }], 1200);
@@ -249,7 +253,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Takes everything away. Called when the show is over and when its window is closed.
   function close(run = show) {
     if (!run || run !== show) return;
-    show = null; run.gone = true; run.stop?.(); run.next?.(); run.box.onclick = null; run.box.hidden = true; run.box.innerHTML = ''; delete run.box.dataset.round; run.G.stage(false); run.G.slow?.(false); run.G.song?.();
+    show = null; run.gone = true; run.stop?.(); run.next?.(); run.box.onclick = null; run.box.hidden = true; run.box.innerHTML = ''; delete run.box.dataset.round; run.G.stage(false); run.G.song?.();
   }
   global.RIFT_DUEL_STAGE = { load, play, close, skip: () => { if (!show) return false; if (show.next) show.next(); else { show.skip = true; show.stop(); } return true; }, get on() { return !!show; } };
 })(typeof window !== 'undefined' ? window : globalThis);

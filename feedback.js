@@ -72,11 +72,6 @@ window.BistroAudio = (() => {
     if (id) unlock(); else sync();
   }
 
-  // The slow moments of a knife duel: the tune drags and goes deeper, then picks up again.
-  function slow(on) {
-    voice?.source.playbackRate?.setTargetAtTime(on ? .55 : 1, ctx.currentTime, on ? .05 : .03);
-  }
-
   function sync() {
     if (!ctx) return;
     fx.gain.value = prefs.effects ? .18 * prefs.effectsVolume / 50 : 0;
@@ -194,7 +189,9 @@ window.BistroAudio = (() => {
     draw(k) { k.air(0, .3, 1800, 7000, .5, 2.5); k.steel(.2, .75, 2350, .34); },
     throw(k) { k.air(0, .5, 350, 2400, .9, 1.2); k.body(0, .2, 260, 620, .5); },
     cut(k) { k.air(0, .12, 8000, 1400, .9, .8); k.steel(0, .3, 3100, .2); k.body(.02, .1, 420, 90, .75); k.air(.07, .16, 900, 260, .7, 2); },
-    slow(k) { k.air(0, .55, 3800, 160, .8, 1.1); k.body(0, .6, 150, 42, .9); k.steel(.08, .9, 1480, .07); },
+    // The slow moment: a long fall into the deep with two heartbeats, the knife stretched out, and a quick rush back up.
+    slow(k) { k.air(0, .75, 4600, 130, 1.1, 1.1); k.body(0, .8, 210, 40, 1); k.body(.3, .16, 78, 44, 1); k.body(.52, .2, 78, 40, 1); k.steel(.04, 1, 1180, .1); },
+    quick(k) { k.air(0, .2, 260, 5600, .7, 1.1); k.body(0, .16, 90, 420, .4); },
     carve(k) { k.air(0, .42, 900, 2600, .5, 2.2); k.steel(0, .5, 1550, .14); k.body(0, .4, 210, 95, .5); },
     whiff(k) { k.air(0, .2, 5200, 700, .7, 1.2); k.steel(0, .22, 3100, .1); },
     perfect(k) { [1319, 1568, 2093, 2637].forEach((f, i) => k.body(.12 + i * .065, .34, f, f, .5)); },
@@ -488,5 +485,5 @@ window.BistroAudio = (() => {
     if (document.hidden) sync();
     else if (ctx) unlock();
   });
-  return { cue, foley, fx: () => prefs.fx, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, scene, slow, endTry: () => tryTune(''), enter() { entered = true; unlock(); } };
+  return { cue, foley, fx: () => prefs.fx, strike, skillFx, impact, touch, settings, tapPad, nativeToggle, scene, endTry: () => tryTune(''), enter() { entered = true; unlock(); } };
 })();
