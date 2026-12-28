@@ -9014,20 +9014,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <button class="pill-btn" id="btnMoveSave">${_t('以前在浏览器里玩过？带入旧进度')}</button>
       `;
       $('btnMoveSave').onclick = pasteSave;
-      $('btnGoogleSync').onclick = async () => {
-        if (!window.RiftCloud || !window.RiftCloud.ready) {
-          toast(_t('账户模块正在初始化，请稍候再试'));
-          return;
-        }
-        try {
-          const user = await window.RiftCloud.signIn();
-          if (user) { await handlePostGoogleSignIn(); openLangPrompt(); }
-        } catch (err) {
-          if (err?.code !== 'auth/popup-closed-by-user') {
-            toast(_t('Google 登录失败：') + (err?.message || err?.code || _t('请检查弹窗权限')));
-          }
-        }
-      };
+      $('btnGoogleSync').onclick = () => googleSignIn();
     }
     $('btnFit').onclick = () => {
       screenFit.on = !screenFit.on;
@@ -9043,6 +9030,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       saveLocalAccount(); markPlayed(); saveState();
       toast(_t('已更新店长昵称：') + val);
     };
+  }
+
+  // The one way in: from the cover, the settings and the pages that need an account (social.js, which bring the player back and ask no language).
+  // A phone opens the window of Google only straight from a tap, so nothing is awaited before signIn().
+  // Resolves to 'in', to 'away' when the page itself goes to Google and comes back (rift-cloud-redirect-login), or to '' when nobody signed in.
+  async function googleSignIn(askLang = true) {
+    if (!window.RiftCloud?.ready) { toast(_t('账户模块正在初始化，请稍候再试')); return ''; }
+    try {
+      const user = await window.RiftCloud.signIn();
+      if (user) { await handlePostGoogleSignIn(); if (askLang) openLangPrompt(); }
+      return user ? 'in' : 'away';
+    } catch (err) {
+      if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(err?.code)) toast(_t('Google 登录失败：') + (err?.message || err?.code || _t('请检查弹窗权限')));
+      return '';
+    }
   }
 
   // The copies kept on this device (keepBackup) have no page of their own: progress belongs to the account.
@@ -9193,7 +9195,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (cloud?.user && seenUid !== cloud.user.uid) handlePostGoogleSignIn();
     if ($('accountModal').classList.contains('open') && document.activeElement?.id !== 'accNicknameInput') renderAccountModal();
   });
-  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn().then(openLangPrompt));
+  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn().then(() => { if (!window.RIFT_SOCIAL?.returning) openLangPrompt(); }));
   window.addEventListener('online', () => { syncNow().catch(() => null); });
   // Leaving sends the last progress, coming back first looks for a newer copy.
   document.addEventListener('visibilitychange', () => {
@@ -9392,24 +9394,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   $('btnCoverAccount').onclick = () => openAccountModal('feedback');
   if ($('btnCoverGoogle')) {
-    $('btnCoverGoogle').onclick = async () => {
-      if (window.RiftCloud?.user) {
-        openAccountModal('account');
-        return;
-      }
-      if (!window.RiftCloud?.ready) {
-        toast(_t('账户模块正在初始化，请稍候再试'));
-        return;
-      }
-      try {
-        const user = await window.RiftCloud.signIn();
-        if (user) { await handlePostGoogleSignIn(); openLangPrompt(); }
-      } catch (err) {
-        if (err?.code !== 'auth/popup-closed-by-user') {
-          toast(_t('Google 登录失败：') + (err?.message || err?.code || _t('请检查弹窗权限')));
-        }
-      }
-    };
+    $('btnCoverGoogle').onclick = () => { if (window.RiftCloud?.user) openAccountModal('account'); else googleSignIn(); };
   }
 
   // ---- Red dots: things that wait for the player's next step, and every key on the way to them.
@@ -9513,7 +9498,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openAccount: openAccountModal, openLook: openBossLookModal,
+    openStock, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,
@@ -9539,6 +9524,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     hourGold: () => Math.max(0, readBooks().hour.net),
     // False while it is open which progress this device goes on with.
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
+    get choosing() { return !!pendingCloudConflict; },      // the player is asked which progress to go on with
+    get entered() { return entered(); },
     giveEnergy,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },

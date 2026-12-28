@@ -99,7 +99,7 @@
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openAccount: openAccountModal, openLook: openBossLookModal,
+    openStock, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,
@@ -125,6 +125,8 @@
     hourGold: () => Math.max(0, readBooks().hour.net),
     // False while it is open which progress this device goes on with.
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
+    get choosing() { return !!pendingCloudConflict; },      // the player is asked which progress to go on with
+    get entered() { return entered(); },
     giveEnergy,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },

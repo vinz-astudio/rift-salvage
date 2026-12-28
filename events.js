@@ -222,7 +222,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // ---- The page. ctx comes from social.js; list draws the lines (boards.js).
-  function create({ G, user, friends, api, boards, mail, open, close }) {
+  function create({ G, user, friends, api, boards, mail, open, close, signIn }) {
     const FRESH = 300000, el = id => document.getElementById(id), num = n => Math.floor(n).toLocaleString('en-US');
     let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, prize = null, picks = {}, choice = 0, slot = -1, part = 'id', popped = false, back = 0, handed = [];
     const now = () => eventOf(record(G.state).week);
@@ -380,7 +380,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="event-state">${got ? `<span class="done">${_t('✓ 已领取')}</span>` : ready ? `<button class="pill-btn ok" data-eclaim="${g.id}">${_t('领取')}</button>` : e.best ? `<span>${_t`差 ${num(g.need - e.best)}`}</span>` : ''}</div></div>`; };
       const goals = `<div class="social-sub event-sub"><span>${_t('达标奖励')}</span>${e.best ? `<span>${_t`本周最高 ${num(e.best)}`}</span>` : ''}</div><div class="event-goals" style="--met:${ev.goals.filter(g => reached(e, g)).length}">${ev.goals.map(goal).join('')}</div>`;
       let list = '';
-      if (!user()) list = `<div class="social-note">${_t('登录 Google 游戏账户后，可以看本周成绩。')}</div>`;
+      if (!user()) list = `<div class="social-note">${_t('登录 Google 游戏账户后，可以看本周成绩。')}</div><button class="pill-btn ok" id="eventSign">${_t('使用 Google 登录')}</button>`;
       else {
         const have = lists[all ? 'all' : 'friends'], chip = (v, name) => `<button class="subtab-btn ${all === !!v ? 'active' : ''}" data-eall="${v}" aria-pressed="${all === !!v}">${name}</button>`;
         const lines = have?.week === ev.week ? rows() : null;
@@ -388,6 +388,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       el('socialBody').innerHTML = prizeBox() + poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + (ev.week > FIRST ? prizeTable(ev) : '') + `<div class="social-sub">${_t('本周成绩')}</div>${list}${user() ? boards.toggle() : ''}`;
       boards.bindToggle(draw);
+      if (el('eventSign')) el('eventSign').onclick = signIn;
       el('eventGo').onclick = () => play(true); el('eventTry').onclick = () => play(false);
       const openKit = i => { back = el('socialBody').scrollTop; slot = i; part = 'id'; G.cue('tap'); draw(); el('socialBody').scrollTop = 0; };
       el('eventKit').onclick = () => openKit(Math.max(0, kit.findIndex(k => useless(ev, k.id))));      // first the slot that needs another skill

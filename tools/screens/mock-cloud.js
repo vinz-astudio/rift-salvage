@@ -12,7 +12,7 @@ let inbox = [
   { id: 'i3', type: 'friend_req', from: 'uid-dog', fromName: '阿狗', fromCode: 'DOGG2345', at: Date.now() - 300000 }
 ];
 window.RiftCloud = { ready: true, user: { uid: 'uid-me-123', displayName: localStorage.getItem('rift_lang_v1') === 'en' ? 'Test Chef' : '测试店长', email: 't@example.com' }, status: 'synced', lastSyncAt: Date.now(),
-  signIn() {}, signOut() {}, exchange: async () => ({ verdict: 'keep', copy: null }),
+  known: true, signIn() {}, signOut() {}, exchange: async () => ({ verdict: 'keep', copy: null }),
   social: {
     randomShops: async () => [bob], shopByCode: async c => c === bob.code ? bob : null, shop: async id => id === bob.uid ? bob : null,
     send: async (to, m) => { console.log('SEND', to, JSON.stringify(m)); },
@@ -39,4 +39,22 @@ window.RiftCloud.duel = {
   put: async (sign, set) => { door.sign = sign; if (set) door.set = set; }, part: async (uid, id) => keeperSet[id[0]][+id[1]], match: async () => duelMatch, pass: async () => passes.at(-1) || null, gate: async () => null, incoming: async () => [],
   challenge: async (to, match, day) => { duelMatch = match; passes.push({ day, list: [...(passes.at(-1)?.list || []), to], to, v: match.v, at: Date.now() }); }
 };
+// A guest, for guest-check.mjs: localStorage mock_guest is 'new', 'old' (the account holds other progress) or 'no' (gives up at Google). Signing in lasts over a reload.
+const guestKind = localStorage.getItem('mock_guest');
+if (guestKind) {
+  const cloud = window.RiftCloud, who = cloud.user, tell = () => window.dispatchEvent(new CustomEvent('rift-cloud-change'));
+  if (!localStorage.getItem('mock_in')) cloud.user = null;
+  cloud.signIn = async () => {
+    await new Promise(r => setTimeout(r, 200));
+    if (guestKind === 'no') throw Object.assign(new Error('closed'), { code: 'auth/popup-closed-by-user' });
+    localStorage.setItem('mock_in', '1'); cloud.user = who; tell(); return who;
+  };
+  let copy = guestKind === 'old' ? JSON.parse(localStorage.getItem('mock_copy')) : null;
+  cloud.exchange = async (payload, judge) => {
+    await new Promise(r => setTimeout(r, 300));
+    const old = copy, verdict = judge(old); if (verdict !== 'push') return { verdict, copy: old };
+    copy = { stateJson: JSON.stringify(payload.state), account: payload.account, updatedAt: Date.now(), rev: payload.rev, line: payload.rev, play: payload.rev, summary: { gold: payload.state.gold, rep: payload.state.rep, exploreLv: 1 } }; copy.revAt = copy.updatedAt;
+    return { verdict, copy, old, created: !old };
+  };
+}
 window.dispatchEvent(new CustomEvent('rift-cloud-change'));

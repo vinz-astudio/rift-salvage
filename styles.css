@@ -1298,6 +1298,15 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .social-dock{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;gap:6px}
 .social-dock[hidden],.visit-bar[hidden],.badge-num[hidden]{display:none}
 #socialTabs:empty{display:none}
+/* What a feature is, for a guest: a look at it, three lines, and the key that leads to Google and back */
+.join-page{display:flex;flex-direction:column;gap:10px;flex:none;font-size:14px;line-height:1.5}
+.join-page>b{color:#ffe19e;font-size:19px;text-align:center}
+.join-page ul{display:grid;gap:7px;margin:0;padding:0 0 0 20px}
+.join-pic{display:block;width:100%;height:clamp(100px,calc(var(--vh)*44 - 140px),270px);box-sizing:border-box;border:3px solid #4a2c22;border-radius:16px;object-fit:cover;object-position:50% 44%}
+.join-pic.duel{object-position:50% 65%}.join-pic.friends{object-position:50% 58%}
+.join-foot{display:grid;gap:8px;padding-top:8px}
+.join-foot .pill-btn{min-height:48px;font-size:16px;font-weight:900}
+.join-foot small{color:var(--muted);font-size:12px;line-height:1.5;text-align:center}
 .building .social-dock,.building .visit-bar,.visiting #restKeys{display:none !important}
 .visit-bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:14px;background:#271d2df0;border:1px solid #c38450;color:#ffe6b7}
 .visit-name{font-size:14px;font-weight:900;overflow-wrap:anywhere}

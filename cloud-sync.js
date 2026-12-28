@@ -53,6 +53,7 @@ function emit() {
 
 const RiftCloud = {
   ready: true,
+  known: false,     // true once Firebase has said whether somebody is signed in
   user: null,
   lastSyncAt: null,
   status: 'idle',
@@ -266,6 +267,7 @@ getRedirectResult(auth).then(res => {
   }
 }).catch(() => null);
 onAuthStateChanged(auth, u => {
+  RiftCloud.known = true;
   RiftCloud.user = u || null;
   if (!u) {
     RiftCloud.status = 'idle';

@@ -42,8 +42,8 @@
   const codex = (sel, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'codex' ? toScene('btnCodex', _t('图鉴')) : at(sel, text);
   const hub = (sel, text) => () => { const go = Q.toBoss(); return go[0] === '.raid-keys' ? at(sel, text) : go; };
   const raid = text => hub('.raid-keys', text);
-  // The street is only there for a player who signed in.
-  const social = (sel, text) => toDiner() || ($('socialDock').hidden ? ['#btnAccount', _t('先登录 Google：点右上角的齿轮')] : at(sel, text));
+  // The keys are there for everybody. Without an account they open a page that leads to Google and back (social.js).
+  const social = (sel, text) => has('#joinGo') ? ['#joinGo', _t('先登录 Google')] : toDiner() || at(sel, text);
   const toDuel = text => () => social('#btnDuel', text);
   const stroll = text => () => G.visiting ? ['', text] : social('#btnStroll', _t('点左下角的「逛街」'));
   const craft = () => gear('store', _t('装备仓库'), has('[data-craft]:not(:disabled)') ? '[data-craft]:not(:disabled)' : has('.store-tile[data-new]:not(.dim)') ? '.store-tile[data-new]:not(.dim)' : '[data-new]', has('[data-craft]:not(:disabled)') ? _t('点「制作」') : _t('选一件材料够的装备。缺的杂物可以去巡航找，或订货'))();

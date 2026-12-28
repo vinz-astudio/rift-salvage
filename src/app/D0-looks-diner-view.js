@@ -129,23 +129,6 @@
   };
   $('btnCoverAccount').onclick = () => openAccountModal('feedback');
   if ($('btnCoverGoogle')) {
-    $('btnCoverGoogle').onclick = async () => {
-      if (window.RiftCloud?.user) {
-        openAccountModal('account');
-        return;
-      }
-      if (!window.RiftCloud?.ready) {
-        toast(_t('账户模块正在初始化，请稍候再试'));
-        return;
-      }
-      try {
-        const user = await window.RiftCloud.signIn();
-        if (user) { await handlePostGoogleSignIn(); openLangPrompt(); }
-      } catch (err) {
-        if (err?.code !== 'auth/popup-closed-by-user') {
-          toast(_t('Google 登录失败：') + (err?.message || err?.code || _t('请检查弹窗权限')));
-        }
-      }
-    };
+    $('btnCoverGoogle').onclick = () => { if (window.RiftCloud?.user) openAccountModal('account'); else googleSignIn(); };
   }
 
