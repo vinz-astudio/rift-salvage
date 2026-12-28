@@ -1058,13 +1058,31 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .head-tag:empty { display:none; }
 @media (max-width:359px) { .ar-top-strip { gap:4px; } .ar-top-strip .head-tag { padding-inline:5px; font-size:10.5px; } .ar-top-strip .corner-keys { gap:4px; } }
 /* The name of the diner, below that row. */
-.sign-spot { position:absolute; left:8px; top:60px; z-index:3; display:flex; max-width:calc(100% - 16px); }
-.diner-sign { position:relative; min-width:0; min-height:44px; display:flex; align-items:center; gap:7px; padding:0; border:0; background:none; color:#ffe2a4; }
-.diner-sign::before { content:''; position:absolute; inset:5px 0; z-index:-1; border:1px solid #c38450; border-radius:12px; background:#271d2de6; }
-.diner-sign b { min-width:0; padding-left:12px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:15px; font-weight:900; }
-.diner-sign i { padding-right:11px; font-style:normal; font-size:14px; color:#d9a56a; }
-.diner-sign.bare b { font-size:13px; font-weight:800; color:#ffe6b7; }
-.building .sign-spot,.visiting .sign-spot { display:none; }
+/* A painted board (art/sign-*.webp, 768 x 256: 250 px of emblem, a plain part that is stretched to the name, 143 px of end). --h: its height on the screen; the same board hangs large over a diner we visit. */
+.sign-spot { position:absolute; left:4px; top:54px; z-index:3; display:flex; max-width:calc(100% - 8px); }
+.diner-sign { --h:76px; --left:calc(var(--h) * .977); --right:calc(var(--h) * .559); position:relative; min-width:0; box-sizing:border-box; height:var(--h); display:flex; align-items:center; gap:6px; padding:0; border:solid transparent; border-width:0 var(--right) 0 var(--left);
+  border-image:url('./art/sign-wood.webp') 0 143 0 250 fill / 0 var(--right) 0 var(--left) stretch; background:none; border-radius:0; box-shadow:none; color:#fff0c9; text-align:left; }
+.diner-sign[data-front=arch] { border-image-source:url('./art/sign-arch.webp'); }
+.diner-sign[data-front=wide] { border-image-source:url('./art/sign-wide.webp'); }
+.diner-sign[data-front=neon] { border-image-source:url('./art/sign-neon.webp'); }
+.diner-sign[data-front=rift] { border-image-source:url('./art/sign-rift.webp'); }
+.sign-text { min-width:0; display:flex; flex-direction:column; gap:1px; text-shadow:0 1px 2px #1c1016,0 0 4px #1c1016; }
+.sign-text b,.sign-text small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.sign-text b { font-size:17px; font-weight:900; line-height:1.25; }
+.sign-text small { font-size:12px; font-weight:800; line-height:1.25; color:#bff6f8; font-variant-numeric:tabular-nums; }
+.diner-sign.shut small { color:#ffb9a0; }
+.diner-sign i { font-style:normal; font-size:14px; color:#ffcf8a; }
+.diner-sign.bare b { font-size:14px; }
+.visit-sign { position:absolute; left:4px; right:4px; top:4px; z-index:3; display:flex; justify-content:center; }
+.visit-sign[hidden] { display:none; }
+.diner-sign.big { --h:clamp(88px,calc(var(--vw) * 28),112px); max-width:100%; }
+.big .sign-text { flex:1; gap:3px; }
+.big .sign-text b { font-size:clamp(17px,calc(var(--vw) * 5.6),23px); }
+.big.long .sign-text b { font-size:clamp(14px,calc(var(--vw) * 4.4),18px); }
+.big .sign-text small { font-size:clamp(12px,calc(var(--vw) * 3.4),14px); color:#ffe0a6; }
+.big canvas { flex:none; width:44px; height:44px; }
+@media (max-width:359px) { .big canvas { display:none; } }
+.building :is(.sign-spot,.visit-sign),.visiting .sign-spot,.visiting #restaurantView .head-tag { display:none; }
 /* Keys in the top right corner of a scene. */
 .corner-keys { display:flex; gap:5px; flex:none; margin-left:auto; }
 .corner-key { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; min-width:48px; height:48px; padding:2px 3px 3px; border:1px solid #c38450; border-radius:12px;
