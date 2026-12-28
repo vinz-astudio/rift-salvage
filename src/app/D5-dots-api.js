@@ -100,7 +100,7 @@
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openAccount: openAccountModal, openLook: openBossLookModal,
+    openStock, openAccount: openAccountModal, openLook: openBossLookModal, nameDiner: () => nameDiner(),
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,

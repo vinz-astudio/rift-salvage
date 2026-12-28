@@ -32,9 +32,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const atLevel = (ring, lv) => ({ ...ring, accel: .05, widen: 0, arcDeg: ring.arcDeg * (1 - .04 * (lv - 1)), speed: ring.speed * (1 + .05 * (lv - 1)) });
   const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);
   // A chest is a slow pointer on a small target, so it feels like a lock and not like a catch. Always three turns, whatever the level or the permit.
-  // Up to v13.38 the target was 24 degrees at .8 (261 ms at level 1), then 63 at 1.4 (394 ms). Now 40 at 1.0: 348 ms, a small step harder.
-  // coreDeg: the bright middle, as small as the whole target was up to v13.38. All three in it, without a miss, and the rapid taps follow; otherwise the chest just opens.
-  const chestRing = (lv = 1) => ({ ...atLevel({ arcDeg: 40, speed: 1 }, lv), hits: 3, coreDeg: 26 - 2 * lv });
+  // Speed .75: 86 degrees a second at level 1 (115 up to v13.100, 161 up to v13.96). The target went from 40 to 30 degrees with it, so just opening it is as hard as before (348 ms).
+  // coreDeg: the bright middle, a thin line of 14 degrees at level 1 and 10 at level 5 (24 and 16 up to v13.100): 162 and 97 ms.
+  // All three in it, without a miss, and the rapid taps follow; otherwise the chest just opens.
+  // near: how far the next target is from the pointer. Closer than elsewhere, so that a slow pointer does not make for long waits.
+  const chestRing = (lv = 1) => ({ ...atLevel({ arcDeg: 30, speed: .75 }, lv), hits: 3, coreDeg: 15 - lv, near: [75, 155] });
   // What a scan shows besides ordinary rifts. trader, ruin: chance of each rift but the first, one of a kind at most: a trader in 21 % of scans (42 % up to v13.96), a ruin in 47 %.
   // chest: chance that a golden rift with a chest stands there as well; after `sure` trips without one it is certain. That makes 30 chests in 100 trips.
   const PORTALS = { trader: .092, ruin: .233, chest: .25, sure: 5 };
@@ -290,6 +292,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'dq_gold',    type: 'earn_gold',       title: _t('日进斗金'),       desc: _t('餐厅营业累计赚取 200 金币'), target: 200, rewardGold: 140, rewardXp: 40, rewardEnergy: 1 },
     { id: 'dq_furn',    type: 'place_furniture', title: _t('餐厅空间布置'),   desc: _t('制作或摆放 1 件餐厅家具'), target: 1, rewardGold: 140, rewardXp: 35, rewardEnergy: 2 },
     { id: 'dq_fight',   type: 'win_fight',       title: _t('废土清剿行动'),   desc: _t('打赢 2 场战斗，遇袭、遗迹和首领都算'), target: 2, rewardGold: 180, rewardXp: 50, rewardEnergy: 2 },
+    { id: 'dq_chest',   type: 'chest_open',      title: _t('撬开裂隙宝箱'),   desc: _t('巡航时打开 1 个宝箱，宝箱怪也算'), target: 1, rewardGold: 130, rewardXp: 45, rewardEnergy: 2 },
     // needs: only for players who have it. A door of their own comes with the first visit to the duel page.
     { id: 'dq_duel',    type: 'duel_play',       title: _t('刀工切磋'),       desc: _t('踢馆或练习 1 场'), target: 1, rewardGold: 120, rewardXp: 35, rewardEnergy: 1, needs: 'duel' }
   ];
@@ -1401,6 +1404,33 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const GMS = ['LZ39ZCVY'];      // player IDs that see the GM page in Settings (gmAccount in app.js)
   const DUEL = { stakes: [10, 50, 100, 200, 500], most: 500, perDay: 3, perDiner: 2, atKeeper: 3, sumAtKeeper: 500, shown: 8 };
 
+  // The name a player gives the diner (state.dinerName). Other players see it, so what may stand in it is decided here, when it is typed and again when it is read.
+  // room: a Chinese character or an emoji takes 2, anything else 1. The boards and the duels carry it inside the name of the owner, after a line break (seal, open):
+  // the server's rules allow 40 characters there, and an older game simply shows both.
+  const DINER_NAME = (() => {
+    const room = 18, wide = c => /[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]|\p{Extended_Pictographic}/u.test(c);
+    const size = t => Array.from(t).reduce((n, c) => n + (c === '\ufe0f' ? 0 : wide(c) ? 2 : 1), 0);
+    // Letters of the scripts the game can draw, digits, emoji and common marks. No control characters, nothing invisible, nothing that turns the line around.
+    const GOOD = /\p{Extended_Pictographic}\ufe0f?|[\p{Script=Latin}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Greek}\p{Nd}ー ·・•。，、！？：～…—,.!?:~&+\-_#'’()（）「」『』]/gu;
+    const clean = t => (String(t ?? '').slice(0, 200).normalize('NFC').replace(/[\u115f\u1160\u3164\uffa0]/g, '').replace(/\s+/g, ' ').match(GOOD) || []).join('').replace(/ +/g, ' ').trim();
+    // Insults, hate, sex, politics, adverts, and names that pose as the staff of the game. Short words count only when they stand alone, so 'Scunthorpe' passes.
+    const HAN_BAD = /傻[逼比屄叉]|煞笔|操你|肏|屄|草你妈|草泥马|日你妈|你妈[逼的]?死|妈[逼屄]|尼玛|鸡巴|雞巴|婊子|贱人|狗娘养|王八蛋|去死|强奸|強姦|轮奸|卖淫|賣淫|嫖娼|约炮|約炮|裸聊|色情|黄片|毒品|冰毒|海洛因|习近平|習近平|毛泽东|毛澤東|共产党|共產黨|法轮功|法輪功|纳粹|納粹|希特勒|支那|黑鬼|官方|客服|管理员|管理員|加微信|加v信|代充|赌博|賭博|博彩/;
+    const ANY_BAD = /fuck|nigg(er|a)|faggot|motherf|asshole|bitch|porn|hitler|bullshit|https?|www\.|\.(com|net|cn|org)/, WORD_BAD = /^(shit|cunt|fag|nazi|rape|rapist|whore|slut|pussy|penis|sex|admin|gm|official)s?$/;
+    const plain = t => t.normalize('NFKC').toLowerCase().replace(/[0134$5@]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', $: 's', 5: 's', '@': 'a' }[c]));
+    const rude = t => { const p = plain(t), tight = p.replace(/[^\p{L}\p{N}]/gu, ''); return HAN_BAD.test(tight) || ANY_BAD.test(p) || ANY_BAD.test(tight) || p.split(/[^\p{L}\p{N}]+/u).some(w => WORD_BAD.test(w)); };
+    // What a player typed: the name, or why it cannot be used. An empty one takes the name away.
+    function check(typed) {
+      const name = clean(typed), said = String(typed ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+      return size(name) > room ? { why: 'long' } : name !== said ? { why: 'odd', name } : rude(name) ? { why: 'rude' } : { name };
+    }
+    // A name from a save or from the server: '' when it is not one that could have been typed here.
+    const read = t => { const name = typeof t === 'string' ? clean(t) : ''; return name && size(name) <= room && !rude(name) ? name : ''; };
+    // A line for the server without a field of its own for the diner, and back.
+    const seal = ({ diner, ...row }) => { const owner = String(row.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20), shop = read(diner); return { ...row, name: shop ? owner + '\n' + shop : owner }; };
+    const open = text => { const [name, diner] = String(text ?? '').split('\n'); return { name: name.trim().slice(0, 20), diner: read(diner) }; };
+    return { room, check, read, seal, open };
+  })();
+
   // Gold in full, with commas; and short for narrow places (12.3k, 1.23m, 4.5b), rounded down so it never shows more than there is.
   const money = n => (Number(n) || 0).toLocaleString('en-US');
   function shortMoney(n) {
@@ -1412,14 +1442,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // Milliseconds before a ring starts, and before a burst of rapid taps.
-  const RING = { ready: 3000, rush: 500, end: 2100 };   // end: the letters after a fight
+  const RING = { ready: 3000, rush: 500, end: 2100, sharp: 1600, lid: 750 };   // end: the letters after a fight. A chest: sharp: the show after three precise turns; lid: the open chest before its card
 
   global.RIFT_DATA = {
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
-    UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
+    UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,

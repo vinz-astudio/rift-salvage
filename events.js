@@ -231,7 +231,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (boards.hidden()) { e.sent = 0; return; }
       if (sending || !user() || !api() || !G.synced || !e.best || e.sent === e.best) return sending;
       const { week, best } = e;
-      sending = api().eventPut(week, { ...boards.me(), score: best }).then(() => { if (e.week === week) { e.sent = best; lists = {}; G.save(); } }).catch(() => null).finally(() => { sending = null; });
+      sending = api().eventPut(week, { ...D.DINER_NAME.seal(boards.me()), score: best }).then(() => { if (e.week === week) { e.sent = best; lists = {}; G.save(); } }).catch(() => null).finally(() => { sending = null; });
       return sending;
     }
     // Last week's first ten get a prize, the first three also a line engraved. Asked once, after the week is over.
