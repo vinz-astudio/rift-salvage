@@ -144,7 +144,7 @@
   // Returns true when the thrift skill saved the ingredients.
   const GATHER_TOP = 2, GATHER_BELOW = 5;   // the best tier auto-gather brings, and the portions of a dish below which it sets out
   function deductDishMaterials(dish) {
-    const saved = Math.random() < D.thriftChance(state.upgrades.thrift);
+    const saved = Math.random() < thriftNow();
     if (!saved) for (const [id, need] of Object.entries(dish.materials || {})) {
       state.vault[id] = Math.max(0, (state.vault[id] || 0) - need);
     }
@@ -208,7 +208,10 @@
       return false;
     }
     if (!wished.length) slip(s, 'wish');
-    const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
+    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pick[Math.floor(Math.random() * pick.length)];
+    if (sp) s.spOk = sp.ok;
+    if (s.special === 'swap' && s.spOk) { const foods = swapFood(dish); s.swap = foods[Math.floor(Math.random() * foods.length)]; }   // paid in food, not in gold
+    if (s.special === 'rush') s.rushLeft = D.SPECIAL_GUEST_RULE.rushSec;
     (state.market.used ||= {})[dish.id] = (state.market.used[dish.id] || 0) + 1;
     if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
     else s.took = { ...dish.materials };
@@ -259,7 +262,8 @@
   // Once a second: who stands at the door by now, and what that is worth.
   function stepDoor(live) {
     for (const u of Object.keys(idleSec)) idleSec[u]++;
-    atDoor = D.DOOR.work(doorCrew().filter(u => live ? staffAt.door?.has(u) : idleSec[u] >= D.DOOR.rest + D.DOOR.walk).map(skillOf));
+    const out = doorCrew().filter(u => live ? staffAt.door?.has(u) : idleSec[u] >= D.DOOR.rest + D.DOOR.walk);
+    atDoor = D.DOOR.work(out.map(skillOf), out.some(u => state.staff.find(e => String(e.uid) === u)?.perk === 'door') ? specialOf('door').times : 1);   // 迎宾小飞
   }
   const far = (uid, spot) => { const p = staffPos[uid]; return p && spot ? Math.abs(p.x - spot.x) + Math.abs(p.y - spot.y) : 0; };
   // Nearest first: of all free (task, worker) pairs, the closest pair is taken first. Equal distances keep list order.
@@ -343,7 +347,7 @@
       }
       if (!best) continue;
       s.stove = best.node?.uid;
-      s.cook = best.c; s.cookSkill = skillOf(best.c); s.cookWait = 0; cooking.add(best.c); if (best.node) stoves.add(nodeKey(best.node));
+      s.cook = best.c; s.cookSkill = skillOf(best.c); s.safeDark = state.staff.find(e => e.uid === best.c)?.perk === 'safe'; s.cookWait = 0; cooking.add(best.c); if (best.node) stoves.add(nodeKey(best.node));
     }
   }
   // What the boss is doing now: the one job of a boss alone, else the task given to the boss.

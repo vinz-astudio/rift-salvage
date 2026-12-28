@@ -25,7 +25,7 @@ function boot(save, pixelCanvas) {
   });
   const get = id => els[id] ??= {
     classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, clientWidth: 390,
-    querySelectorAll: () => [], querySelector: () => ({classList:{add:noop}}), setAttribute: noop, appendChild: noop, removeEventListener: noop, getContext: () => ctx,
+    querySelectorAll: () => [], querySelector: () => ({classList:{add:noop}, focus: noop}), setAttribute: noop, appendChild: noop, removeEventListener: noop, getContext: () => ctx,
     addEventListener(k, f) { (this.on ??= {})[k] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 585 })
   };
   const c = vm.createContext({
@@ -48,7 +48,8 @@ function boot(save, pixelCanvas) {
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };
 }
 const items = calls => calls.filter(x => x[0] === 'furn.png').map(x => x[2] / 240 * 5 + x[1] / 240);
-const stock = st => { st.upgrades.decor=6; st.bossSprite = 0;   // the painted chef, who has his own cooking pose
+const stock = st => { st.upgrades.decor=6; st.bossSprite = 0; st.open.all = true;   // the build lists are counted with everything open; a level-1 diner shows closed pieces apart (tests/unlocks.cjs)
+   // the painted chef, who has his own cooking pose
   st.vault = { cracked_bowl: 6, rotten_beef: 1e6 };
   st.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 2, darkStars: 0, materials: { rotten_beef: 1 } }];
   st.menu = { 1: { active: true, price: 40 } };

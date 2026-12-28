@@ -113,6 +113,11 @@ const duel = async (p, to, stake, moves, origin = '') => { await p.page.choose(t
     await arm(k, nine(mid, off)); assert(!server.signs.kim.auto && server.signs.kim.v > v && k.state.duel.past.some(x => x.v === v), 'the same moves again get a new version'); }
   { const n = 3000, made = Array.from({ length: n }, (_, i) => U.autoOf(1.8e12 + i)); assert(made.every(x => x.c.every(c => U.readCut(c)) && x.t.every(t => String(U.fit(t)) === String(t)))); same(U.autoOf(1.8e12), made[0]); assert.equal(new Set(made.map(x => JSON.stringify(x))).size, n);
     const lefts = made.flatMap(x => x.t).filter(t => t[0] < 0).length / n / 3; assert(lefts > .45 && lefts < .55); }
+  // A diner that has not opened duels hangs no sign (the rules want duels/{uid} to exist before anybody can challenge), by any road; once open, it does.
+  { const q = player('shy', 5000); let open = false; q.G.featureOpen = () => open; const before = JSON.stringify(server);
+    await q.page.open(); await settle(); await q.page.rest(); await q.T.hang(); await settle();
+    assert.equal(JSON.stringify(server), before, 'nothing published while closed'); assert(!server.signs.shy && !server.parts.shy && !server.passes.shy);
+    open = true; await q.page.open(); await settle(); assert(server.signs.shy, 'open: the sign is hung'); }
   // Offline: the set waits in the save and goes out later.
   server.down = true; await arm(b, nine([400, 2200], off)); assert(b.html().includes('网络不太顺')); const v = b.state.duel.set.v; assert.notEqual(server.signs.bob.v, v); server.down = false; await b.page.rest(); assert.equal(server.signs.bob.v, v);
   console.log('Duel passed');

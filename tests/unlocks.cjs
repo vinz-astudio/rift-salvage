@@ -1,0 +1,184 @@
+// Run from the game root: node tests/unlocks.cjs
+// What each diner level opens (tables at the end of recipes-ur.js): the tables are complete, every source of food gives open foods only,
+// an old save has everything, what was found counts as open, the gifts are given once, saves merge and a new game stays closed.
+const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), noop = () => {};
+const json = x => JSON.stringify(x);
+let now = Date.parse('2026-12-28T12:00:00Z');
+
+function boot(saved) {
+  const els = {}, db = saved ? { rift_bistro_v7: saved } : {};
+  const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, getBoundingClientRect: () => ({ top: 0 }), addEventListener: noop, appendChild: noop };
+  const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
+    localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
+  let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
+    let s = fs.readFileSync(f + '.js', 'utf8');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, foodOpen, furnOpen, lookOpen, recipeOpen, recipeDrawable, foodPool, handOutGifts, mergeOpen, loadState, itemsByTier, rollURRecipe, nextOpens, opensAt, dinerLevel, featureOpen, featureNeed, lockIn, comingFold, tellFeatures, offeredDaily, pick: pickItemFromCat, tierOf: materialTier, offer: generateMerchantOffer, market: refreshMaterialMarket, swap: newSwap, growIds, makeIds, ask: f => { ASK.sure = f; }, catchUp: catchUpGifts, normalize: normalizeExplore, save: () => JSON.stringify(state) };\n})();');
+    vm.runInContext(s, c, { filename: f + '.js' });
+  }
+  return { ...c.game, get state() { return c.game.state; }, c };
+}
+const g = boot(), { D } = g, s = g.state;
+
+// ---- The tables: every id once, nothing missing, nothing extra.
+const src = fs.readFileSync('recipes-ur.js', 'utf8');
+const words = text => [...text.matchAll(/'([^']*)'/g)].flatMap(m => m[1].split(' ').filter(Boolean));
+const lines = name => words(src.match(new RegExp('D\\.' + name + ' = at\\(\\[([\\s\\S]*?)\\]\\);'))[1]);
+const looks = Object.fromEntries([...src.match(/D\.OPEN_LOOKS = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): at\(\[(.*?)\]\)/g)].map(m => [m[1], words(m[2])]));
+const once = (name, got, want) => { assert.equal(new Set(got).size, got.length, name + ': an id twice'); assert.equal(json([...got].sort()), json([...want].sort()), name); };
+const BOSS = ['ur_07', 'ur_08', 'ur_14', 'ur_19', 'ur_32'];
+{ const foods = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].cat !== 'junk');
+  once('foods', lines('OPEN_FOODS'), foods); assert.equal(foods.length, 264);
+  once('furniture', lines('OPEN_FURNITURE'), D.FURNITURE.filter(f => !f.rare).map(f => f.id));
+  const ids = list => list.map(x => x.id);
+  for (const [kind, list] of Object.entries({ base: D.WALL_BASES, paper: D.WALL_PAPERS, color: D.WALL_COLORS, item: D.WALL_ITEMS, front: D.FRONT_STYLES, outdoor: D.OUTDOOR_ITEMS, floor: D.FLOOR_STYLES })) once('looks ' + kind, looks[kind], ids(list));
+  assert.equal(json(Object.keys(looks).sort()), json(Object.keys(D.OPEN_LOOKS).sort()));
+  const recipes = D.COLLECTION.filter(r => !r.rare && !BOSS.includes(r.id)).map(r => r.id);
+  once('recipes', lines('OPEN_RECIPES'), recipes); assert.equal(recipes.length, 98);
+  assert(BOSS.every(id => !D.OPEN_RECIPES[id]) && ['ur_cake', 'ur_rice', 'ur_03', 'ur_04', 'ur_30', 'ur_22', 'ur_25'].every(id => !D.OPEN_RECIPES[id]), 'boss, ultra-rare and retired recipes are in no table');
+  // No recipe opens before its last food.
+  for (const r of D.COLLECTION) if (D.OPEN_RECIPES[r.id]) for (const id of Object.keys(r.materials)) if (D.OPEN_FOODS[id]) assert(D.OPEN_FOODS[id] <= D.OPEN_RECIPES[r.id], r.id + ' opens at ' + D.OPEN_RECIPES[r.id] + ' but ' + id + ' at ' + D.OPEN_FOODS[id]); }
+// 26 gifts, and the recipes open at each level can always supply what has been owed up to it.
+assert.equal(D.LEVEL_GIFTS.flat().length, 26);
+{ const open = (lv, r) => D.OPEN_RECIPES[r.id] && D.OPEN_RECIPES[r.id] <= lv, tierOf = x => typeof x === 'string' ? D.UR_RECIPES.find(r => r.id === x).tier : x;
+  for (let lv = 2; lv <= D.LEVEL_GIFTS.length; lv++) {
+    const demand = {}; for (const x of D.LEVEL_GIFTS.slice(0, lv).flat()) demand[tierOf(x)] = (demand[tierOf(x)] || 0) + 1;
+    for (const [t, n] of Object.entries(demand)) assert(D.COLLECTION.filter(r => r.tier === +t && open(lv, r)).length >= n, 'level ' + lv + ' cannot supply tier ' + t);
+  }
+  D.LEVEL_GIFTS.forEach((list, i) => list.forEach(x => { if (typeof x === 'string') assert(D.OPEN_RECIPES[x] <= i + 1, x + ' is open when it is given'); })); }
+// The floor deed (200 kinds in the collection) stays reachable: by level 14 (the step to 15) more than enough foods are open, and by level 10 already.
+assert(Object.values(D.OPEN_FOODS).filter(lv => lv <= 14).length >= 200 && Object.values(D.OPEN_FOODS).filter(lv => lv <= 10).length >= 200);
+
+// ---- A new game is closed at level 1, and stays closed.
+assert.equal(s.open.all, false); assert.equal(g.dinerLevel(), 1); assert.equal(json(s.open.foods), '[]');
+assert(g.foodOpen('rotten_beef') && !g.foodOpen('rift_steak') && g.foodOpen('rust_nail'), 'junk is always open'); assert(g.foodOpen('rift_steak__up') === false && g.foodOpen('rotten_beef__up'));
+assert(g.furnOpen('f_counter') && !g.furnOpen('f_mosaic')); assert(g.lookOpen('base', 'salvage') && !g.lookOpen('base', 'brick') && !g.lookOpen('floor', 'neon_dark') && g.lookOpen('front', 'wood'));
+assert(g.recipeOpen('ur_33') && !g.recipeOpen('ur_35') && g.recipeOpen('ur_07'), 'a recipe in no table is not closed by level');
+{ const again = boot(g.save()); assert.equal(again.state.open.all, false, 'a reload'); assert.equal(json(again.state.open), json(s.open));
+  const text = g.save(); assert.equal(g.loadState(text).open.all, false, 'loadState of a new game'); assert.equal(g.normalize({ ...JSON.parse(text) }).open?.all ?? false, false);
+  { const n = g.normalize({ ...JSON.parse(text), open: { all: false, foods: ['rift_steak', 'not_a_food'], gifts: [2, 2, 99, 1, 'x'] } }).open;
+    assert.equal(json(n.foods), '["rift_steak"]'); assert.equal(json(n.gifts), '[2]'); assert.equal(n.all, false);
+    assert.equal(g.normalize({ ...JSON.parse(text), open: undefined }).open.all, false, 'normalising never makes a game `all`'); }
+  // Through the cloud and back: the copy of a new game, merged with this one, is closed.
+  const cloud = JSON.parse(text); assert.equal(g.mergeOpen(cloud.open, s.open).all, false); }
+
+// ---- Every source of food gives open foods of the kind that was asked, at level 1, over many draws.
+{ const CATS = ['meat', 'sea', 'plant', 'season'], seen = new Set();
+  for (let tier = 0; tier <= 5; tier++) for (const cat of CATS) for (let i = 0; i < 400; i++) {
+    const asked = g.pick(cat, tier, Math.floor(Math.random() * 1e6), new Set(i % 3 ? [] : g.itemsByTier[tier].slice(0, 3)));       // scan and rift holes
+    assert(g.foodOpen(asked), 'scan ' + asked); assert.equal(D.ITEMS[asked].cat, cat, 'scan kind ' + asked); assert(D.ITEMS[asked].tier <= tier, 'never a higher tier'); seen.add(asked);
+    const ambush = g.foodPool(tier, [cat], new Set()), pure = g.foodPool(tier, [cat], new Set(), true), chest = g.foodPool(tier, null, new Set());       // ambush, boss loot, chests and ruins
+    for (const id of new Set([...ambush, ...pure])) { assert(g.foodOpen(id) && D.ITEMS[id].cat === cat, 'pool ' + id); }
+    for (const id of new Set(chest)) assert(g.foodOpen(id), 'chest ' + id); }
+  assert(seen.size > 30, 'a level 1 diner has plenty to find');
+  // Junk, or no kind asked: another kind of the tier may come, but still only open foods.
+  for (let tier = 0; tier <= 5; tier++) for (const id of g.foodPool(tier, ['junk', 'season'], new Set())) assert(g.foodOpen(id), 'junk ' + id);
+  // Nothing open of a kind in a tier: the same kind a tier down, never another kind.
+  assert(g.foodPool(5, ['meat'], new Set()).every(id => D.ITEMS[id].cat === 'meat' && D.ITEMS[id].tier <= 4)); }
+// Traders and their furniture, the market, orders, the factory.
+{ for (let i = 0; i < 60; i++) { const o = g.offer(null, 1 + i % 5); for (const x of o.offer) assert(g.foodOpen(x.id), 'trader ' + x.id); for (const f of o.furnOffer) assert(g.furnOpen(f.id), 'trader furniture ' + f.id); }
+  const maker = D.MERCHANT_TYPES.find(m => m.sellsFurniture); for (let i = 0; i < 60; i++) for (const f of g.offer(maker, 5).furnOffer) assert(g.furnOpen(f.id), 'furniture trader ' + f.id);
+  for (let h = 0; h < 40; h++) { s.market = { hourIdx: -1, offers: [] }; now += 3600e3; g.market(now); for (const o of s.market.offers) assert(g.foodOpen(o.id), 'market ' + o.id); }
+  s.farmLv = 5; for (let i = 0; i < 80; i++) for (const id of Object.keys(g.swap([]).get)) assert(g.foodOpen(id), 'swap order ' + id);
+  assert(g.growIds().every(g.foodOpen) && g.makeIds().every(g.foodOpen)); s.farmLv = 1; }
+// Recipes: only open ones, never a boss recipe, for nobody.
+{ const got = new Set(); for (let i = 0; i < 3000; i++) { const r = g.rollURRecipe(1); if (r) got.add(r.id); }
+  assert(got.size > 0 && [...got].every(id => D.OPEN_RECIPES[id] === 1), 'level 1 recipes: ' + [...got]);
+  let seed = 11; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647, seen = new Set();
+  for (let i = 0; i < 40000; i++) { const r = D.drawRecipe([], 1, rnd, () => true); assert(r && !BOSS.includes(r.id) && !r.rare && !r.retired, 'drawn ' + r?.id); seen.add(r.id); }
+  assert.equal(seen.size, 98, 'all 98 normal recipes and no boss recipe, even when everything is open'); }
+
+// ---- An old save (no `open`) has everything; a closed one with the same things does not.
+{ const old = JSON.parse(g.save()); delete old.open; const o = boot(JSON.stringify(old)), os = o.state;
+  assert.equal(os.open.all, true); assert(Object.keys(o.D.ITEMS).every(id => o.foodOpen(id)) && o.D.FURNITURE.every(f => o.furnOpen(f.id)) && o.furnOpen('f_mosaic') && o.lookOpen('floor', 'neon_dark') && o.recipeOpen('ur_108'));
+  assert(o.foodPool(5, ['meat'], new Set()).some(id => o.D.ITEMS[id].tier === 5), 'tier VI is there'); assert.equal(o.loadState(JSON.stringify(old)).open.all, true);
+  assert.equal(o.nextOpens().includes('种食材'), false, 'an old save hears only of gifts'); }
+
+// ---- What was found, owned or learned counts as open.
+{ assert(!g.foodOpen('rift_steak')); s.discoveredItems.push('rift_steak'); assert(g.foodOpen('rift_steak') && g.foodOpen('rift_steak__up'));
+  assert(!g.foodOpen('nebula_eel')); s.vault.nebula_eel = 1; assert(g.foodOpen('nebula_eel')); delete s.vault.nebula_eel; assert(!g.foodOpen('nebula_eel'));
+  s.boxes[0].push({ uid: 9001, id: 'nebula_eel', count: 1, x: 0, y: 0, shape: [[0, 0]] }); assert(g.foodOpen('nebula_eel')); s.boxes[0].pop();
+  s.open.foods.push('moon_bloom'); assert(g.foodOpen('moon_bloom'));
+  assert(!g.furnOpen('f_mosaic')); s.furnitureInv.f_mosaic = 1; assert(g.furnOpen('f_mosaic')); delete s.furnitureInv.f_mosaic; s.layout.push({ id: 'f_mosaic', uid: 'u1', x: 0, y: 0, rot: 0 }); assert(g.furnOpen('f_mosaic')); s.layout.pop();
+  assert(!g.lookOpen('base', 'brick')); s.walls.base = 'brick'; assert(g.lookOpen('base', 'brick')); s.walls.base = 'salvage';
+  s.ownedFloors.push('neon_dark'); assert(g.lookOpen('floor', 'neon_dark')); s.ownedFloors.pop();
+  assert(!g.recipeOpen('ur_35')); s.urUnlocked.push('ur_35'); assert(g.recipeOpen('ur_35')); s.urUnlocked.pop();
+  // A level opens things, too.
+  s.floor = 3; assert(g.foodOpen('ruin_truffle') && g.foodOpen('pure_wagyu') && !g.foodOpen('ember_heart') && g.furnOpen('f_spool') && g.recipeOpen('ur_43') && !g.recipeOpen('ur_47')); s.floor = 0; }
+
+// ---- Gifts: given once, a level counts only when all of it was given, and a missing recipe waits.
+{ const o = boot(), os = o.state, D2 = o.D, had = os.urUnlocked.length;
+  for (let level = 2; level <= 23; level++) { os.floor = level - 1; o.handOutGifts(); const owed = D2.LEVEL_GIFTS[level - 1] || []; if (owed.length) assert(os.open.gifts.includes(level), 'level ' + level + ' gifts'); assert(!os.open.part, 'nothing half given at ' + level); }
+  assert.equal(os.urUnlocked.length - had, 26); assert.equal(new Set(os.urUnlocked).size, os.urUnlocked.length); assert.equal(o.handOutGifts().length, 0, 'nothing is given twice'); assert(os.urUnlocked.every(id => D2.OPEN_RECIPES[id]));
+  assert(os.urUnlocked.includes('ur_27') && os.urUnlocked.includes('ur_06'), 'the two named gifts'); }
+{ const o = boot(), os = o.state, D2 = o.D, tier0 = D2.COLLECTION.filter(r => r.tier === 0 && D2.OPEN_RECIPES[r.id] <= 2).map(r => r.id);
+  os.floor = 1; os.urUnlocked.push(...tier0.slice(0, 5));    // level 2 gives two of tier I: only one is left to give
+  const first = o.handOutGifts(); assert.equal(first.length, 1); assert.equal(os.open.part[2], 1); assert(!os.open.gifts.includes(2), 'half given is not done');
+  assert.equal(o.handOutGifts().length, 0, 'it waits');
+  const before = os.urUnlocked.length; os.urUnlocked.splice(os.urUnlocked.indexOf(tier0[0]), 1);
+  const next = o.handOutGifts(); assert.equal(next.length, 1); assert.equal(next[0].id, tier0[0]); assert(os.open.gifts.includes(2) && !os.open.part, 'now the level is done'); assert.equal(os.urUnlocked.length, before);
+  assert.equal(o.handOutGifts().length, 0); }
+// Catching up: a save from before that is at level 6 gets the gifts of levels 2 to 6 once, as one message.
+{ const old = JSON.parse(g.save()); delete old.open; old.floor = 5; const o = boot(JSON.stringify(old)), os = o.state, had = os.urUnlocked.length, asked = [];
+  assert.equal(os.open.all, true); assert.equal(os.floor, 5);
+  o.ask(x => { asked.push(x); return Promise.resolve(true); });
+  o.catchUp(); assert.equal(asked.length, 1, 'one message for all of them'); assert.equal(os.urUnlocked.length - had, 10); assert(asked[0].html && /送你的菜谱/.test(String(asked[0].text)));
+  o.catchUp(); assert.equal(asked.length, 1, 'once'); assert.equal(os.urUnlocked.length - had, 10); }
+
+// ---- Two saves into one.
+{ const m = g.mergeOpen;
+  assert.equal(m(undefined, { all: false, foods: [], gifts: [] }).all, true, 'a save without `open` is from before');
+  assert.equal(m({ all: false, foods: [], gifts: [] }, { all: true, foods: [], gifts: [] }).all, true); assert.equal(m({ all: true, foods: [], gifts: [] }, { all: false, foods: [], gifts: [] }).all, true);
+  assert.equal(m({ all: false, foods: [], gifts: [] }, { all: false, foods: [], gifts: [] }).all, false);
+  const both = m({ all: false, foods: ['a', 'b'], gifts: [3, 2], part: { 4: 1 } }, { all: false, foods: ['b', 'c'], gifts: [4], part: { 4: 2, 5: 1 } });
+  assert.equal(json(both.foods), json(['a', 'b', 'c'])); assert.equal(json(both.gifts), json([2, 3, 4])); assert.equal(json(both.part), json({ 5: 1 }), 'a finished level keeps no count'); }
+
+// ---- The expansion line: what the next level opens.
+{ const o = boot(), os = o.state; assert(/下一级开放：/.test(o.nextOpens()) && /种食材/.test(o.nextOpens()) && /件家具/.test(o.nextOpens()) && /道菜谱/.test(o.nextOpens()) && /送 2 道菜谱/.test(o.nextOpens()), o.nextOpens());
+  os.floor = o.D.FLOORS.length - 1; assert.equal(o.nextOpens(), ''); }
+
+// ---- Features that open one at a time: strolling and friends (level 3), boards and claims (4), duels (5), the weekly event (three different bosses beaten),
+// the workshop (a first win at 普通), quick win (a win by hand at that boss and difficulty).
+{ const L = D.FEATURE_LEVEL, IDS = ['friends', 'rank', 'duel', 'event', 'shop', 'sweep'], all = o => IDS.every(id => o.featureOpen(id)), none = o => IDS.every(id => !o.featureOpen(id));
+  assert.deepEqual([L.friends, L.rank, L.duel], [3, 4, 5]);
+  const A = g.c.window.RIFT_ADVENTURE, B = A.BOSSES, win = (o, i, grade = 0) => { o.state.bestTimes ||= {}; o.state.bestTimes[A.bossKey(B[i].key, grade)] = 60; };
+  // A new game: all closed, and each says what opens it.
+  { const o = boot(); assert(none(o), 'closed for a new game');
+    assert.deepEqual(['friends', 'rank', 'duel', 'event', 'shop', 'sweep'].map(id => o.featureNeed(id)), ['扩建到 3 级开放', '扩建到 4 级开放', '扩建到 5 级开放', '再打败 3 位首领开放', '打赢一位「普通」首领开放', '打赢一位首领开放']);
+    for (const id of IDS) assert.equal(json(o.state.open.feats.includes(id)), 'false'); }
+  // Levels. The level is the floor plus one.
+  { const o = boot(), os = o.state, at = floor => { os.floor = floor; return IDS.filter(id => o.featureOpen(id)).join(); };
+    assert.equal(at(1), ''); assert.equal(at(2), 'friends', 'level 3'); assert.equal(at(3), 'friends,rank', 'level 4'); assert.equal(at(4), 'friends,rank,duel', 'level 5'); }
+  // The weekly event: three different bosses, any difficulty. The same boss at three difficulties is one.
+  { const o = boot(); win(o, 0, 0); win(o, 0, 1); win(o, 0, 3); assert(!o.featureOpen('event')); win(o, 1, 2); assert(!o.featureOpen('event'), 'two bosses'); win(o, 2, 0); assert(o.featureOpen('event'), 'three'); assert(o.featureOpen('sweep')); }
+  // The workshop: a first win at 普通 (or better) against any boss; easy is not enough. Quick win: any win at all.
+  { const o = boot(); win(o, 3, 0); assert(!o.featureOpen('shop') && o.featureOpen('sweep'), 'easy opens quick win only'); win(o, 4, 1); assert(o.featureOpen('shop'), 'normal'); }
+  { const o = boot(); win(o, 0, 3); assert(o.featureOpen('shop'), 'hard and hell count'); }
+  // An old save locks nothing, and has no fold of what is still to come.
+  { const old = JSON.parse(g.save()); delete old.open; const o = boot(JSON.stringify(old)); assert(all(o)); assert.equal(o.comingFold(), ''); assert.equal(json(o.lockIn(true)), '[]'); }
+  // What is in use stays open: a friend, a duel guard, a maker. Nothing is closed again once it opened.
+  { const o = boot(), os = o.state; os.social = { ...(os.social || {}), friends: [{ uid: 'a' }] }; assert(o.featureOpen('friends') && !o.featureOpen('duel'));
+    os.duel = { auto: 1 }; assert(o.featureOpen('duel'), 'a guard in use'); os.duel = undefined; assert(!o.featureOpen('duel'));
+    os.makers = [{ id: 'pure_wagyu' }]; assert(o.featureOpen('shop'), 'a maker in use'); }
+  { const o = boot(), os = o.state; os.floor = 2; o.lockIn(); assert(os.open.feats.includes('friends')); os.floor = 0; assert(o.featureOpen('friends'), 'unlocking never closes again');
+    win(o, 0, 1); o.lockIn(); delete os.bestTimes; assert(o.featureOpen('shop') && o.featureOpen('sweep'), 'a win once is kept'); }
+  // No quest, dot or letter leads into a closed feature.
+  { const o = boot(), os = o.state, W = o.c.window, todo = () => [...W.__RIFT_TEST__.todoList()].map(x => x[0]);
+    assert(!o.offeredDaily().some(t => t.needs === 'duel'), 'no duel quest without a duel guard'); os.duel = { auto: 1 }; assert(o.offeredDaily().some(t => t.needs === 'duel'), 'and one with it'); os.duel = undefined;
+    W.RiftCloud = { user: { uid: 'u' } }; os.social = { ...(os.social || {}), requests: [{ uid: 'a', name: 'a' }] }; assert(!todo().includes('[data-fyes]'), 'no dot to closed friends'); os.floor = 2; assert(todo().includes('[data-fyes]'), 'a dot once open');
+    os.floor = 2; assert(!W.RIFT_HONORS.isOpen(os), 'no claims at level 3'); os.floor = 3; assert(W.RIFT_HONORS.isOpen(os), 'claims at level 4'); }
+  // Telling: a level in the card of the expansion, first; a boss win once, as one card for all it opened. Not for an old save.
+  { const o = boot(); assert(o.nextOpens().startsWith('下一级开放：') && !o.nextOpens().includes('逛街和好友'));
+    o.state.floor = 1; assert(o.nextOpens().startsWith('下一级开放：逛街和好友'), o.nextOpens()); o.state.floor = 3; assert(o.nextOpens().startsWith('下一级开放：踢馆'), o.nextOpens());
+    const old = JSON.parse(g.save()); delete old.open; old.floor = 1; assert(!boot(JSON.stringify(old)).nextOpens().includes('逛街和好友'), 'an old save is told of gifts only'); }
+  { const o = boot(), asked = []; o.ask(x => { asked.push(x); return Promise.resolve(true); }); win(o, 0, 1);
+    const fresh = o.lockIn(true).map(f => f.id); assert.equal(json(fresh), json(['shop', 'sweep']), 'a win opens the workshop and quick win'); o.tellFeatures(); assert.equal(asked.length, 1, 'one card for all of them');
+    assert(asked[0].html && String(asked[0].text).includes('新玩法') && String(asked[0].text).includes('加工坊') && String(asked[0].text).includes('速战'), String(asked[0].text)); o.tellFeatures(); assert.equal(asked.length, 1, 'once'); assert.equal(json(o.lockIn(true)), '[]'); }
+  { const o = boot(), asked = []; o.ask(x => { asked.push(x); return Promise.resolve(true); }); o.state.floor = 2; o.lockIn(true); assert(o.state.open.feats.includes('friends')); o.tellFeatures(); assert.equal(asked.length, 0, 'a level is told by the card of the expansion, not by a boss win card'); }
+  // The fold of what is still to come: a line for each closed feature with its condition, and fewer as they open.
+  { const o = boot(), os = o.state, fold = o.comingFold(); assert(fold.includes('以后还会开放') && fold.includes('data-fold="coming"')); for (const n of ['逛街和好友', '排行和成就', '踢馆', '每周活动', '加工坊', '速战']) assert(fold.includes(n), n);
+    assert(fold.includes('扩建到 3 级开放') && fold.includes('再打败 3 位首领开放')); os.floor = 2; assert(!o.comingFold().includes('逛街和好友') && o.comingFold().includes('排行和成就'));
+    os.floor = 4; for (let i = 0; i < 3; i++) win(o, i, 1); assert(!/逛街和好友|排行和成就|踢馆|每周活动|加工坊|速战/.test(o.comingFold()) && o.comingFold().includes('夜班鬼手'), 'only staff is left to come'); os.floor = 8; assert.equal(o.comingFold(), '', 'nothing is left to come'); } }
+
+console.log('unlocks ok');

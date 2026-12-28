@@ -73,6 +73,7 @@
     queue: [],
     guests: [],             // on their feet inside: walking to a table, or waiting for one
     books: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [], fame: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [] } },   // the diner's gold and reputation, see book()
+    specials: { day: '', energy: 0, swap: 0, due: {}, met: [], ate: [], lure: 0 },   // special guests (D.SPECIAL_GUESTS): today's gifts given, the seconds each kind still waits for its first visit, the kinds met, dishes the elder ate, the end of the inspector's lure
     regulars: {},           // by picture: on how many of the diner's days they ate here, and how the last visit went
     fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
     autoClose: false,       // the player's switch: close while nothing can be cooked
@@ -102,6 +103,7 @@
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
+    open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS)
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
@@ -222,6 +224,7 @@
       const rose = (dish.edibleStars || 0) < recipe.edibleStars, was = rose && D.getDishMaxPrice(dish), at = save.menu?.[dish.id];
       Object.assign(dish, urDish(recipe));
       if (rose && at && at.price === was) at.price = D.getDishMaxPrice(dish);
+      if (at && at.price > D.getDishMaxPrice(dish)) at.price = D.getDishMaxPrice(dish);   // a recipe that got cheaper (new ingredients): never above its new top
     }
     // Three collection recipes became ultra-rare. Whoever learned one has found it: it counts in the codex, and no card tells of it.
     if (!Array.isArray(save.rares)) save.rares = [];
@@ -321,6 +324,13 @@
       const f = pick(hid.f, 'f'), t = pick(hid.t, 't'), n = pick(f + t, 'n');
       return f || t ? [[id, { ...(f ? { f } : {}), ...(t ? { t } : {}), ...(n ? { n } : {}) }]] : [];
     }));
+    // What each level opens. Only a save that says `all` stays open: a new game is never made `all` here (loadState does that for a save without `open`).
+    const op = obj(save.open) ? save.open : {}, lastLevel = D.FLOORS.length;
+    save.open = { all: op.all === true, foods: [...new Set((Array.isArray(op.foods) ? op.foods : []).filter(id => typeof id === 'string' && D.OPEN_FOODS[id]))],
+      gifts: [...new Set((Array.isArray(op.gifts) ? op.gifts : []).filter(n => Number.isInteger(n) && n > 1 && n <= lastLevel))].sort((a, b) => a - b),
+      feats: [...new Set((Array.isArray(op.feats) ? op.feats : []).filter(id => D.FEATURE_IDS.includes(id)))],
+      ...(Array.isArray(op.taken) && op.taken.some(k => /^boss\d?_d[1-4]$/.test(k)) ? { taken: [...new Set(op.taken.filter(k => /^boss\d?_d[1-4]$/.test(k)))] } : {}),   // first-win gifts of the bosses already given (bossKey of the boss and difficulty)
+      ...(obj(op.part) && Object.keys(op.part).length ? { part: Object.fromEntries(Object.entries(op.part).map(([lv, n]) => [whole(lv, lastLevel), whole(n, 9)]).filter(([lv, n]) => lv > 1 && n > 0)) } : {}) };
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     save.duel = window.RIFT_DUEL.normalize(save.duel);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.

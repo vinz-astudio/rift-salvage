@@ -373,7 +373,7 @@ assert.equal(new Set(A.BOSSES.map(b => b.play)).size, 5, 'each boss plays its ow
     for (let i = 0; i < 9; i++) A.foePress(b, foe, { hit: true, zone: 'left', right: true }); assert.equal(b.venom, A.VENOM.most); }
 }
 // Drops climb with the grade: each has a best tier no easier one reaches, for materials and gear alike, whatever the licence, and the shares add up.
-A.GRADES.forEach((g, i) => { assert.equal(g.loot.reduce((n, p) => n + p, 0), 100); assert.equal(g.loot.length - 1, i + 2); assert.deepEqual(Array.from(g.gear), [i + 1, i + 2]); });
+A.GRADES.forEach((g, i) => { assert.equal(g.loot.reduce((n, p) => n + p, 0), 100); assert.equal(g.loot.length - 1, i + 2 + (g.id === 'normal' ? 1 : 0), 'normal also drops a little of tier V, so that no food is found only at hard or hell'); assert.deepEqual(Array.from(g.gear), [i + 1, i + 2]); });
 for (const g of A.GRADES) for (const t of g.gear) for (let i = 0; i < 200; i++) assert.equal(x.g.D.rollRandomEquip(5, t, t).tier, t);
 // At hard and hell the game of each boss comes up 30 % more often, easy and normal stay as they were.
 { const of = i => A.BOSSES[i].grades, was = [[8, 'bare'], [1, 'flow'], [.9, 'twin'], [.3, 'hop'], [1, 'bite']];
@@ -614,6 +614,7 @@ console.log('Adventure passed: shortest hit window', Math.round(least * 1000), '
   const pick = (i, g) => { a.raid = i; a.raidGrade = g; y.g.mode('hub'); };
   for (const [i, base] of y.A.BOSSES.entries()) for (const boss of base.grades) {
     y.rnd(.6); for (let g = boss.grade + 1; g < 4; g++) { pick(i, g); s.energy = 12; y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'locked'); assert.equal(s.energy, 12); assert(y.get('raidTry').hidden); }
+    (s.open ||= {}).taken = y.A.BOSSES.flatMap(b => [0, 1, 2, 3].map(g => y.A.bossKey(b.key, g)));   // the first-win gifts are tested in bossgifts.cjs; here only the loot
     pick(i, boss.grade); a.sta = 100; s.energy = 12; a.equipBag = []; const vault = { ...s.vault }, gold = s.gold;
     y.get('raidGo').onclick(); assert(y.g.adventure.busy(), boss.name + boss.id + ' opens'); near1(a.sta, 100); assert.equal(s.energy, 11, 'one energy, no stamina');
     const b = y.g.target.battle, also = y.g.target.boss.also; assert.equal(!!also, boss.grade === 3, 'only hell mixes'); if (also) assert.notEqual(also.key, boss.key); assert.equal(b.max, boss.hp); assert.equal(b.guard, boss.guard); b.bonus += 90;   // strong enough for the two minutes
@@ -733,18 +734,20 @@ console.log('Boss records passed: the time goes with the best rating');
 {
   const writes = [], SAVE = 'rift_bistro_v7', db = new Proxy({}, { set(t, k, v) { writes.push([k, v]); t[k] = v; return true; } });   // every write to localStorage, in order
   const y = boot(db), a = y.adv, s = y.g.state, A = y.A, B = A.BOSSES, D = y.g.D, lv = 3;
-  const key = (i, g) => A.bossKey(B[i].key, g), at = (i, g) => B[i].grades[g], open = (grades, i, g) => A.sweepOpen(grades, at(i, g));
+  const key = (i, g) => A.bossKey(B[i].key, g), at = (i, g) => B[i].grades[g], open = (st, i, g) => A.sweepOpen(st, at(i, g));
   const J = JSON.stringify;   // values from the game live in another vm context: compare them as text
-  assert.equal(J(A.SWEEP), J({ energy: 2, most: 50, need: ['A', 'A', 'A', 'S'] })); assert.equal(A.SWEEP.energy, 2 * A.BOSS_ENERGY);
+  assert.equal(J(A.SWEEP), J({ energy: 2, most: 50 })); assert.equal(A.SWEEP.need, undefined, 'no rating is asked for any more: one win by hand opens it'); assert.equal(A.SWEEP.energy, 2 * A.BOSS_ENERGY);
   // The rating table is the one rateBattle pays by, and the rating itself is unchanged.
   assert.deepEqual(['SSS', 'SS', 'S', 'A', 'B', 'C'].map(r => A.RATING_MULT[r]), [2.2, 1.8, 1.4, 1, .75, .55]);
   const par = { elapsedSec: 1, maxCombo: 25, hits: 10, boss: true, par: 60 };
   assert.deepEqual([A.rateBattle({ ...par, flawless: true }), A.rateBattle(par), A.rateBattle({ ...par, elapsedSec: 59, misses: 5 }), A.rateBattle({ ...par, elapsedSec: 80, maxCombo: 10 }), A.rateBattle({ ...par, elapsedSec: 80, maxCombo: 0 })].map(r => [r.grade, r.mult]), [['SSS', 2.2], ['SS', 1.8], ['S', 1.4], ['B', .75], ['C', .55]]);
   // Closed or open, from the ratings alone. Unknown or broken values count as none.
   for (const bad of [undefined, null, 5, 'A', [], ['A']]) assert(!open(bad, 0, 0), String(bad));
-  for (const bad of [undefined, null, 5, '', 'a', 'X', ['A'], {}, 'constructor']) assert(!open({ [key(0, 0)]: bad }, 0, 0), String(bad));
-  for (const g of [0, 1, 2, 3]) for (const r of ['C', 'B', 'A', 'S', 'SS', 'SSS']) assert.equal(open({ [key(0, g)]: r }, 0, g), A.RATING_MULT[r] >= A.RATING_MULT[A.SWEEP.need[g]], r + ' on ' + g);
-  for (let i = 0; i < B.length; i++) for (let g = 0; g < 4; g++) for (let j = 0; j < B.length; j++) for (let h = 0; h < 4; h++) assert.equal(open({ [key(i, g)]: 'SSS' }, j, h), i === j && g === h, 'a rating counts for its own boss and difficulty only');
+  for (const bad of [undefined, null, 5, '', 'a', 'X', ['A'], {}, 'constructor']) assert(!open({ bestGrades: { [key(0, 0)]: bad } }, 0, 0), String(bad));
+  // One win by hand opens it, at any rating; an old win (a time, no rating) counts too and pays with the lowest, C.
+  for (const g of [0, 1, 2, 3]) for (const r of ['C', 'B', 'A', 'S', 'SS', 'SSS']) assert.equal(open({ bestGrades: { [key(0, g)]: r } }, 0, g), true, r + ' on ' + g);
+  for (const g of [0, 1, 2, 3]) assert.equal(open({ bestTimes: { [key(0, g)]: 50 } }, 0, g), true, 'an old win on ' + g);
+  for (let i = 0; i < B.length; i++) for (let g = 0; g < 4; g++) for (let j = 0; j < B.length; j++) for (let h = 0; h < 4; h++) assert.equal(open({ bestGrades: { [key(i, g)]: 'SSS' } }, j, h), i === j && g === h, 'a rating counts for its own boss and difficulty only');
   // What it pays: materials, gold and gear pieces of two fights at the best rating, experience of one. Gear from S up only.
   const b0 = at(0, 0), x = A.bossXp(lv, b0);
   assert.equal(J(A.sweepPay(lv, b0, 'A')), J({ count: 2 * b0.count, own: 2 * Math.min(b0.count, b0.own), gold: 2 * Math.round(A.bossGold(lv, b0)), battle: Math.round(x.battle), explore: Math.round(x.explore), gear: 0 }));
@@ -756,7 +759,7 @@ console.log('Boss records passed: the time goes with the best rating');
   assert.equal(J(A.sweepPay(lv, b0, 'S')), J(A.sweepPay(lv, b0, 'S', 1)));
   assert.equal(A.sweepPay(lv, at(3, 3), 'SSS').count, 2 * Math.round(at(3, 3).count * 2.2)); assert.equal(A.sweepPay(lv, at(3, 3), 'S').gold, 2 * Math.round(A.bossGold(lv, at(3, 3)) * 1.4));
   for (let i = 0; i < B.length; i++) for (let g = 0; g < 4; g++) for (const r of ['A', 'S', 'SS', 'SSS']) {
-    if (!open({ [key(i, g)]: r }, i, g)) continue;
+    if (!open({ bestGrades: { [key(i, g)]: r } }, i, g)) continue;
     const p = A.sweepPay(lv, at(i, g), r), h = A.bossPay(lv, at(i, g), A.RATING_MULT[r]);
     assert.equal(p.count, 2 * h.count, 'twice the count'); assert.equal(p.own, 2 * h.own, 'twice the own kind'); assert(p.own <= p.count);
     assert.equal(p.gold, 2 * h.gold, 'twice the gold'); assert.equal(p.gear, 2 * (A.RATING_GEAR[r] || 0), 'twice the gear pieces');
@@ -775,14 +778,15 @@ console.log('Boss records passed: the time goes with the best rating');
   const still = () => JSON.stringify([s.bestTimes, s.bestGrades, s.gradeTimes, s.handWeek, s.daily, s.rares, { ...s.honors, rep: 0 }, s.guide.ease, s.met]);
   const refused = why => { const was = still(), vault = total(), gold = s.gold, bxp = a.bxp || 0, energy = s.energy; wait(); press(); assert(!y.T.card && !y.g.adventure.busy(), 'no card, no fight'); assert(toastOf().includes(why), toastOf()); assert.equal(still(), was); assert.equal(total(), vault); assert.equal(s.gold, gold); assert.equal(a.bxp || 0, bxp); assert.equal(s.energy, energy); };
   s.energy = 12; s.bestTimes = {}; s.bestGrades = {}; pick(0, 0);
-  assert(shut() && note().includes('速战还没开放') && note().includes('亲手打到 A 级就开放') && y.get('raidSweep').innerHTML.startsWith('🔒') && !y.get('raidSweep').innerHTML.includes('coin energy')); refused('亲手打到 A 级就开放');
-  s.bestTimes = { [key(0, 0)]: 50 }; pick(0, 0);   // an old win has a time and no rating
-  assert(shut() && note().includes('还没有评级') && note().includes('再打赢一次，拿到 A 级就开放')); refused('再打赢一次');
-  s.bestGrades = { [key(0, 0)]: 'Z' }; pick(0, 0); assert(shut() && note().includes('还没有评级')); refused('再打赢一次');
-  s.bestGrades = { [key(0, 0)]: 'B' }; pick(0, 0); assert(shut() && note().includes('最高评级 B') && note().includes('亲手打到 A 级就开放')); refused('亲手打到 A 级就开放');
-  s.bestTimes = { [key(3, 3)]: 50 }; s.bestGrades = { [key(3, 3)]: 'A' }; pick(3, 3); assert(shut() && note().includes('最高评级 A') && note().includes('亲手打到 S 级就开放'), 'hell wants S'); refused('亲手打到 S 级就开放');
+  assert(shut() && note().includes('速战还没开放') && note().includes('亲手打赢一次，速战就开放') && y.get('raidSweep').innerHTML.startsWith('🔒') && !y.get('raidSweep').innerHTML.includes('coin energy')); refused('亲手打赢一次，速战就开放');
+  // An old win has a time and no rating: it opens, and pays as the lowest, C. A broken rating is none, so it counts the same.
+  s.bestTimes = { [key(0, 0)]: 50 }; s.handWeek = { [key(0, 0)]: thisWeek() }; pick(0, 0, false);
+  assert(!shut() && note().includes('最高评级 C'));
+  s.bestGrades = { [key(0, 0)]: 'Z' }; pick(0, 0, false); assert(!shut() && note().includes('最高评级 C'));
+  s.bestGrades = { [key(0, 0)]: 'B' }; pick(0, 0); assert(!shut() && note().includes('最高评级 B'), 'any rating opens it');
+  s.bestTimes = { [key(3, 3)]: 50 }; s.bestGrades = { [key(3, 3)]: 'A' }; pick(3, 3); assert(!shut() && note().includes('最高评级 A'), 'hell needs no better rating');
   s.bestGrades = { [key(3, 3)]: 'S' }; pick(3, 3); assert(!shut() && note().includes('最高评级 S') && note().includes('每次 2 点能源，经验只给一场') && y.get('raidSweep').innerHTML === '速战', 'open: no cost pill, it only asks how many');
-  s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'A' }; pick(0, 0); assert(!shut()); pick(0, 1); assert(shut()); pick(1, 0); assert(shut(), 'another boss'); refused('亲手打到 A 级就开放');
+  s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'A' }; pick(0, 0); assert(!shut()); pick(0, 1); assert(shut()); pick(1, 0); assert(shut(), 'another boss'); refused('亲手打赢一次，速战就开放');
   s.bestTimes = {}; s.bestGrades = { [key(0, 1)]: 'S' }; pick(0, 1); assert(!shut()); refused('先打赢简单难度');   // open by the rating, but the grade itself is still locked
 
   // Paid: two energy each, the best rating's pay times the number, nothing written down. The row key opens the picker, advKey0 pays, advKey1 cancels.
@@ -925,8 +929,8 @@ console.log('Boss records passed: the time goes with the best rating');
     for (const week of [thisWeek() - 1, thisWeek() + 1, 'x', null, 1.5]) { s.handWeek = { [key(0, 0)]: week }; pick(0, 0, false); assert(shut(), String(week)); refused('亲手打赢一次'); }
     s.handWeek = { [key(0, 1)]: thisWeek(), [key(1, 0)]: thisWeek() }; pick(0, 0, false); assert(shut(), 'another difficulty or boss does not count'); refused('亲手打赢一次');
     s.handWeek = { [key(0, 0)]: thisWeek() }; pick(0, 0, false); assert(!shut() && note().includes('最高评级 A'));
-    // Too low a rating says so first.
-    rated(0, 0, 'B'); s.handWeek = { [key(0, 0)]: thisWeek() }; pick(0, 0, false); assert(shut() && note().includes('亲手打到 A 级就开放')); refused('亲手打到 A 级就开放');
+    // A low rating opens it too, and pays by that rating.
+    rated(0, 0, 'B'); s.handWeek = { [key(0, 0)]: thisWeek() }; pick(0, 0, false); assert(!shut() && note().includes('最高评级 B'));
     // A quick win writes no week. A window opened this week and confirmed in the next is refused at the paying tap, so is a run of several, so is "Again".
     for (const more of [0, 3]) {
       rated(0, 0); s.handWeek = { [key(0, 0)]: thisWeek() }; s.energy = 30; a.equipBag = []; pick(0, 0, false); wait(); press(); assert(y.T.card && y.T.card.title === '速战几次？');

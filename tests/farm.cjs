@@ -14,6 +14,7 @@ function boot(saved) {
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, stop: stopBatch, openMaker, ask: f => { ASK.sure = f; }, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
+  c.game.state.open.all = true;   // the factory tests use foods of every tier; what a level opens is tested in unlocks.cjs
   return { ...c.game, get state() { return c.game.state; }, get };
 }
 const J = x => JSON.parse(JSON.stringify(x));

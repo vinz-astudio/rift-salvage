@@ -1,6 +1,6 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
 // Avatar frames and medals: what they ask for, what the player has, and how they are drawn. No screen of its own:
-// app.js keeps the record, social.js shows the card. They open with the last floor and never change any number of the game.
+// app.js keeps the record, social.js shows the card. They open at diner level 4 and never change any number of the game.
 (function (global) {
   'use strict';
   const D = global.RIFT_DATA, A = global.RIFT_ADVENTURE;
@@ -9,6 +9,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const bossTime = key => { const b = A.BOSSES.find(x => x.key === key); return Math.round(b.grades[2].par * PACE); };   // at hard
   const boss = (key, ico, name) => ({ id: key, ico, tier: 'silver', frame: key, name, low: true, need: bossTime(key), now: f => f.best[key] || 0,
     how: _t`${bossTime(key)} 秒内击败困难难度的${A.BOSSES.find(x => x.key === key).name}` });
+  // The first win at hard (grade 2) and at hell (grade 3) of one boss: a title (the name), a medal and a frame. A win at hell counts for hard too.
+  const WIN_AT = ['boss', 'boss2', 'boss3', 'boss4', 'boss5'], WIN_ICO = { boss: '🔥', boss2: '🐙', boss3: '🌺', boss4: '🐾', boss5: '🌶️' };
+  const firstWin = (key, grade, name) => { const id = key + (grade === 2 ? '_h' : '_x'); return { id, ico: WIN_ICO[key], tier: grade === 2 ? 'silver' : 'gold', frame: id, name, need: 1, now: f => A.bossBeaten(f.won, key, grade) ? 1 : 0,
+    how: _t`第一次打赢${A.GRADES[grade].name}难度的${A.BOSSES.find(b => b.key === key).name}` }; };
   const codex = (pct, tier, name, frame) => ({ id: 'codex' + pct, ico: '📖', tier, frame: frame && 'codex' + pct, name, need: f => Math.ceil(f.total * pct / 100), now: f => f.codex, how: _t`图鉴收集到 ${pct}%` });
   const wan = n => n.toLocaleString('en-US');
   const fame = (id, need, tier, name, frame) => ({ id, ico: '⭐', tier, frame: frame && id, name, need, now: f => f.rep, how: _t`名声达到 ${wan(need)}` });
@@ -22,6 +26,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     fame('fame1', 100000, 'silver', _t('名声在外')), fame('fame2', 1000000, 'gold', _t('名声远播'), true),
     boss('boss', '🔥', _t('巨像克星')), boss('boss2', '🐙', _t('章皇克星')), boss('boss3', '🌺', _t('魔花克星')), boss('boss4', '🐾', _t('兽王克星')), boss('boss5', '🌶️', _t('魔坛克星')),
     { id: 'bosses', frame: 'bosses', name: _t('五首领'), need: 5, now: f => A.BOSSES.filter(b => f.best[b.key] && f.best[b.key] <= bossTime(b.key)).length, how: _t('五位首领困难难度的时间全部达标') },
+    firstWin('boss', 2, _t('破甲者')), firstWin('boss', 3, _t('熔炉之主')), firstWin('boss2', 2, _t('退潮者')), firstWin('boss2', 3, _t('深渊食客')), firstWin('boss3', 2, _t('识花人')), firstWin('boss3', 3, _t('裂隙园丁')),
+    firstWin('boss4', 2, _t('猎牙人')), firstWin('boss4', 3, _t('驯兽能手')), firstWin('boss5', 2, _t('辨味人')), firstWin('boss5', 3, _t('五味宗师')),
     fans('fans1', 5, 'silver', _t('小有人气')), fans('fans2', 20, 'gold', _t('门庭若市'), true),
     rave('rave1', 'bronze', _t('狂想·铜'), _t('总伤害达到铜档')), rave('rave2', 'silver', _t('狂想·银'), _t('总伤害达到银档')), rave('rave3', 'gold', _t('狂想·金'), _t('总伤害达到金档'), true), rave('rave4', 'gold', _t('狂想·极限'), _t('总伤害达到极限档'), true),
     { id: 'champ', frame: 'champ', name: _t('本周冠军'), event: true, need: 1, now: f => f.times.champ || 0, how: _t('每周活动「首领狂想」：拿到第 1 名，可以戴一周') }
@@ -62,7 +68,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Called with every save, so fame that falls again still counts.
   function note(st) {
     const h = of(st);
-    if (st.floor >= D.FLOORS.length - 1) h.open = true;
+    isOpen(st);
     if (st.rep > h.rep) h.rep = st.rep;
     if (h.got.champ && Date.now() - h.got.champ >= CROWN) { delete h.got.champ; if (h.frame === 'champ') h.frame = h.got[h.before] ? h.before : ''; }
   }
@@ -72,7 +78,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (h.frame !== 'champ') h.before = h.frame;
     h.got.champ = Date.now(); h.times.champ = (h.times.champ || 0) + 1; h.frame = 'champ';
   }
-  const isOpen = st => of(st).open;
+  // Boards and claims open at the diner level D.FEATURE_LEVEL.rank (a save from before the levels had everything open: `open.all`), and stay open.
+  function isOpen(st) {
+    const h = of(st);
+    if (!h.open && (st.open?.all === true || (st.floor || 0) + 1 >= (D.FEATURE_LEVEL?.rank || 4))) h.open = true;
+    return h.open;
+  }
   function bossWon(st, key, sec) {
     note(st);
     const h = of(st);
@@ -83,7 +94,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Array.isArray(s.fans)) s.fans = [];
     if (!s.fans.includes(code) && s.fans.length < FAN_MAX) s.fans.push(code);
   }
-  const facts = (st, book) => { const h = of(st); return { story: h.open, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, fans: st.social?.fans?.length || 0, times: h.times }; };
+  const facts = (st, book) => { const h = of(st); return { story: st.floor >= D.FLOORS.length - 1, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, won: st.bestTimes || {}, fans: st.social?.fans?.length || 0, times: h.times }; };
   function look(st, book) {
     const f = facts(st, book), h = of(st);
     return MARKS.map(m => {
@@ -122,6 +133,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     fame2: ['#ffd86b', '#7b5410', 'leaf', 10, '#ffd86b'], boss: ['#ff8a4c', '#6e1e28', 'spike', 8, '#ff7046'], boss2: ['#a77be0', '#3b2468', 'wave', 7, '#5fd0c6'], boss3: ['#7ccf6b', '#2a5a35', 'petal', 9, '#f08bd0'], boss4: ['#e8746a', '#5c1f22', 'spike', 6, '#fff0d2'], boss5: ['#f2c14e', '#6b3a1a', 'dot', 9, '#e8583e'],
     bosses: ['#e8505b', '#5a1420', 'crown', 6, '#ffd86b'], fans2: ['#ff9fb2', '#7a2c47', 'heart', 8, '#ff6f91'], rave3: ['#c58bff', '#3b2468', 'bolt', 8, '#ffe066'], rave4: ['#ff4f8b', '#4a0f2e', 'crown', 8, '#ffd86b'], champ: ['#ffe58a', '#8a1f2b', 'crown', 10, '#fff3c4']
   };
+  // The frames of the first wins: the ring of the boss, with two more ornaments at hard and a gilded ring with four more at hell.
+  for (const key of WIN_AT) { const [ring, edge, kind, n, fill] = RING[key]; RING[key + '_h'] = [ring, edge, kind, n + 2, fill]; RING[key + '_x'] = ['#ffd86b', edge, kind, n + 4, fill]; }
   const METAL = { gold: ['#ffd86b', '#a5701a'], silver: ['#dfe7f1', '#76859a'], bronze: ['#e0955e', '#7c4322'] };
   function face(sprite, frame, size = 44) {
     const no = Number.isInteger(sprite) && sprite >= 0 && sprite < 16 ? sprite : 8, [ring, edge, kind, n, fill] = RING[frame] || RING[''];

@@ -61,6 +61,144 @@
     return { uid, spriteId: pickGuestSprite(!!cust.isDarkLover, uid), custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
       patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false };
   }
+  // ---- Special guests (D.SPECIAL_GUESTS, D.SPECIAL_GUEST_RULE): about 1 in 20 guests, one at a time, from the level each opens at (every kind in a save with everything open).
+  // They are ordinary guests with a few more fields (special, sign, mate, want, spOk, swap) that every copy of a guest keeps (keepSpecial). Never while the player is away,
+  // on a visit or in the first set of the guide. The first of a kind comes within D.SPECIAL_GUEST_RULE.first seconds of an open diner after it opened.
+  const SG = D.SPECIAL_GUEST_RULE, guestKind = id => D.SPECIAL_GUESTS.find(k => k.id === id);
+  const keepSpecial = x => x.special ? { special: x.special, sign: x.sign, ...(x.mate ? { mate: true } : {}), ...(x.want ? { want: x.want } : {}), ...(x.spOk ? { spOk: true } : {}), ...(x.swap ? { swap: x.swap } : {}) } : {};
+  function guestBook() {
+    const b = state.specials && typeof state.specials === 'object' && !Array.isArray(state.specials) ? state.specials : (state.specials = {}), day = todayKey(dinerNow());
+    if (b.day !== day) { b.day = day; b.energy = 0; b.swap = 0; }
+    b.energy = Number(b.energy) || 0; b.swap = Number(b.swap) || 0; b.lure = Number(b.lure) || 0;
+    if (!b.due || typeof b.due !== 'object' || Array.isArray(b.due)) b.due = {};
+    if (!Array.isArray(b.met)) b.met = [];
+    if (!Array.isArray(b.ate)) b.ate = [];
+    return b;
+  }
+  const guestOpen = k => allOpen() || dinerLevel() >= k.level;
+  const specialHere = () => [state.guests, state.queue, state.seats, state.checkoutQueue].some(l => l.some(x => x?.special));
+  const menuReady = () => getActiveMenuDishes().filter(d => Object.keys(d.materials || {}).length && !missingStations(dishMethods(d)).length);
+  const foodsOf = d => Object.keys(d.materials || {});
+  const dishTier = d => Math.max(0, ...foodsOf(d).map(id => D.ITEMS[id]?.tier || 0));
+  const cleanDish = d => !foodsOf(d).some(id => /[pm]/.test(D.knownTaste(id).traits || ''));
+  // The open foods one tier above the best food of a dish made only of foods I to III.
+  const swapFood = d => dishTier(d) > SG.swapTop ? [] : Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === dishTier(d) + 1 && D.ITEMS[id].cat !== 'junk' && !D.isVessel(id) && !id.endsWith('__up') && foodOpen(id));
+  const freshElder = (d, b) => !b.ate.includes(d.id) && (d.edibleStars || 0) >= D.FAME.expect(state.rep) + 1;
+  const fastestCook = (d, lb = getLayoutBonuses()) => kitchenPlan(dishMethods(d), lb).at(-1).end;
+  const kindFits = (k, dishes, b) => k.id === 'rush' ? dishes.some(d => fastestCook(d) <= SG.rushFast) : k.id === 'taste' ? dishes.some(cleanDish)
+    : k.id === 'swap' ? b.swap < SG.perDay && dishes.some(d => swapFood(d).length) : k.id === 'elder' ? dishes.some(d => freshElder(d, b)) : true;
+  // Once a second of an open diner: each kind that is open and not met yet counts down to its first visit.
+  function specialClock() {
+    if (away) return;
+    const b = guestBook();
+    for (const k of D.SPECIAL_GUESTS) if (guestOpen(k) && !b.met.includes(k.id)) b.due[k.id] = Math.max(0, (b.due[k.id] ?? 1 + Math.floor(Math.random() * SG.first)) - 1);
+  }
+  // The kind that comes with the next new guest, or null.
+  function specialKind() {
+    if (away || visitScene || firstDay() || specialHere()) return null;
+    const b = guestBook(), open = D.SPECIAL_GUESTS.filter(k => guestOpen(k)), dishes = menuReady(), fits = open.filter(k => kindFits(k, dishes, b));
+    const due = fits.find(k => !b.met.includes(k.id) && b.due[k.id] === 0);
+    return due || (fits.length && Math.random() < SG.chance ? fits[Math.floor(Math.random() * fits.length)] : null);
+  }
+  function makeSpecial(k, g, over = {}) {
+    const b = guestBook();
+    if (!b.met.includes(k.id)) b.met.push(k.id);
+    return Object.assign(g, { special: k.id, sign: k.sign, isDark: false, ...over });
+  }
+  // The convoy: four guests who order one dish together, or nobody if there are not four free seats and four portions. Nobody is blamed.
+  function convoyComes(k, seats) {
+    const b = guestBook(), dishes = menuReady().filter(d => portionsOf(d) >= SG.convoySize);
+    if (!b.met.includes(k.id)) b.met.push(k.id);
+    if (seats < SG.convoySize || getTotalVesselsInVault() < SG.convoySize || !dishes.length) { pushEvent(_t`🚌 ${k.name} 的车队没找到合适的座位，开走了`); return; }
+    const dish = dishes[Math.floor(Math.random() * dishes.length)];
+    pushEvent(_t`🚌 ${k.name} 带着车队来了`);
+    for (let i = 0; i < SG.convoySize; i++) {
+      let g = newGuest();
+      while (g.isDark) g = newGuest();
+      admitGuest(makeSpecial(k, g, i ? { mate: true, want: dish.id } : { spriteId: k.look, custName: k.name, want: dish.id }));
+    }
+  }
+  // What a special guest orders: { dish, ok } (ok: the wish is met), or null for a kind that takes what an ordinary guest takes.
+  function specialOrder(s, pool, lb) {
+    const b = guestBook();
+    if (s.special === 'rush') return { dish: pool.slice().sort((x, y) => fastestCook(x, lb) - fastestCook(y, lb))[0], ok: true };
+    const list = s.special === 'taste' ? pool.filter(cleanDish) : s.special === 'swap' ? pool.filter(d => swapFood(d).length) : s.special === 'elder' ? pool.filter(d => freshElder(d, b))
+      : s.special === 'convoy' ? pool.filter(d => d.id === s.want) : null;
+    if (!list) return null;
+    return list.length ? { dish: list[Math.floor(Math.random() * list.length)], ok: true } : { dish: null, ok: false };
+  }
+  // A loss of a little fame within what this minute may still lose, never below the floor. Returns the points lost.
+  function smallFame(cost, why = 'wait') {
+    const n = Math.min(cost, state.fameLoss ? state.fameLoss.left : cost, Math.max(0, state.rep - D.FAME.floor));
+    if (n <= 0) return 0;
+    if (state.fameLoss) state.fameLoss.left -= n;
+    blame(why, n);
+    return n;
+  }
+  // 急脚 waited too long: he goes, as if his patience had run out, and the loss is small.
+  function rushLeaves(i, s) {
+    pushSeatPopup(i, _t('💢 气走了'), '#eb6f7f');
+    const raw = s.phase === 'cooking' && !s.elapsed;
+    if (raw) for (const [id, n] of Object.entries(s.took || {})) state.vault[id] = (state.vault[id] || 0) + n;
+    const lost = smallFame(1);
+    pushEvent(_t`🏃 ${s.custName} 等不及「${s.dishName}」走了` + (lost ? _t`（名声 ${-lost}）` : ''));
+    if (!raw) noteMeal(true);
+    state.seats[i] = null;
+  }
+  const guestPayMul = f => f.special === 'rush' ? SG.rushPay : f.special === 'taste' ? SG.tastePay : f.special === 'convoy' ? SG.convoyPay : 1;
+  // 换货客 pays in food: 3 pieces, no gold.
+  function paySwap(f) {
+    const b = guestBook(), id = f.swap, name = D.ITEMS[id].name, n = SG.swapPieces;
+    b.swap++;
+    state.vault[id] = (state.vault[id] || 0) + n; markDiscoveredItem(id);
+    receipt(f, _t`+${n} ${name}`, '#72cf82');
+    pushEvent(_t`🔁 ${f.custName} 用 ${n} 份「${name}」抵了「${f.dishName}」`);
+  }
+  // What a special guest leaves when the bill is paid: the gift, or the fine.
+  function specialPaid(f, poisoned) {
+    const b = guestBook();
+    if (f.mate || !guestKind(f.special)) return;
+    if (f.special === 'rush' && b.energy < SG.perDay) { b.energy++; giveEnergy(1); pushEvent(_t`⚡ ${f.custName} 送了 1 点能源`); }
+    else if (f.special === 'taste' && f.spOk && !poisoned) {
+      const dish = state.dishes.find(d => d.id === f.dishId);
+      const left = foodsOf(dish || {}).flatMap(id => { const hid = D.hiddenLikes(id), got = D.knownTaste(id).found; return [...hid.f, ...hid.t].filter(l => !got.includes(l)).map(l => [id, l]); });
+      if (left.length) {
+        const pair = left[Math.floor(Math.random() * left.length)], name = D.ITEMS[pair[0]].name;
+        noteFinds([pair]);
+        pushEvent(_t`🍃 ${f.custName} 告诉你「${name}」的一个隐藏喜好`);
+      }
+    } else if (f.special === 'check') {
+      const dirty = state.dirtyTables.length;
+      if (dirty <= 1) {
+        const gain = Math.max(5, Math.round(state.rep * .02));
+        moveFame('up', gain); b.lure = dinerNow() + SG.lureMs;
+        pushEvent(_t`🧹 ${f.custName} 满意店里的干净，名声 +${gain}，一小时内客人更多`);
+      } else if (dirty >= 3) {
+        const fine = Math.min(Math.floor(state.gold * SG.fineShare), Math.max(5, f.price));
+        if (fine > 0) { state.gold -= fine; book('fine', fine); }
+        pushEvent(_t`🧹 ${f.custName} 嫌脏桌太多，罚了 ${fine} 金币`);
+      }
+    } else if (f.special === 'elder') {
+      if (!b.ate.includes(f.dishId)) b.ate.push(f.dishId);
+      if (b.ate.length > 300) b.ate.shift();
+      const gain = f.spOk && f.tasteResult !== 'broken' && !poisoned ? 2 * (D.FAME.newDish[Math.max(0, Math.min(6, f.edibleStars || 0))] || 0) : 0;
+      if (gain) { moveFame('up', gain); pushEvent(_t`⭐ ${f.custName} 吃到了没吃过的好菜，名声 +${gain}`); }
+    }
+  }
+  // The card of a special guest in the live view: who, what they want, what they give, the catch.
+  const guestPic = k => `<span class="staff-sprite-thumb" style="background-position:${spriteThumbPos(k.look)};"></span>`;
+  const guestRow = (title, html) => `<span class="opens-group"><b>${title}</b><span class="opens-pics"><i class="gift">${html}</i></span></span>`;
+  function guestCard(uid) {
+    const rec = [state.guests, state.queue, state.seats, state.checkoutQueue].flatMap(l => l).find(x => x?.uid === uid && x.special), k = rec && guestKind(rec.special);
+    if (!k) return;
+    const text = `<span class="opens">${guestRow(_t('客人'), `${guestPic(k)}<b>${k.name}</b>`) + guestRow(_t('想要'), `<b>${k.wants}</b>`) + guestRow(_t('会给'), `<b>${k.gives}</b>`) + guestRow(_t('要小心'), `<b>${k.catch}</b>`)}</span>`;
+    Promise.resolve(ASK.sure({ only: true, html: true, icon: k.sign, cls: 'opens-card', title: k.name, text, yes: _t('好') })).catch(() => {});
+  }
+  // The small list on the diner page: the special guests that are open, and the level the others wait for.
+  function guestListHtml() {
+    const b = guestBook(), row = (k, line) => `<li><span aria-hidden="true">${k.sign}</span> <b>${k.name}</b> <small>${line}</small></li>`;
+    return `<details class="rule-fold coming-fold" data-fold="guests"><summary>${_t('特殊客人')}</summary><ul>${D.SPECIAL_GUESTS.map(k => row(k, guestOpen(k) || b.met.includes(k.id) ? k.wants : _t`扩建到 ${k.level} 级开放`)).join('')}</ul></details>`;
+  }
   function headForTable(g) {
     // A table is only kept for a guest whom a waiter took to the head of the queue.
     const kept = new Set(state.guests.filter(x => x !== g && x.held).map(x => x.target));
@@ -87,8 +225,8 @@
     if (!tableVacant(i)) { headForTable(g); return; }
     state.guests.splice(state.guests.indexOf(g), 1);
     state.seats[i] = {
-      uid, spriteId: g.spriteId, arrivedSeq: uid, custName: g.custName, custIco: g.custIco, isDark: g.isDark, unhappy: !!g.unhappy, slips: g.slips || [],
-      wish: Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
+      uid, spriteId: g.spriteId, arrivedSeq: uid, custName: g.custName, custIco: g.custIco, isDark: g.isDark, unhappy: !!g.unhappy, slips: g.slips || [], ...keepSpecial(g),
+      wish: !g.special && Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
       phase: 'thinking', arrived: true, elapsed: 0, patienceLeft: 100, patienceMax: 100,
       thinkDuration: Math.random() < D.GUESTS.quick ? 0 : 2 + Math.floor(Math.random() * 5)
     };
@@ -100,7 +238,7 @@
     state.guests.splice(state.guests.indexOf(g), 1);
     // The wait goes on where it was: nobody gets new patience for standing outside.
     const { spriteId, custName, custIco, isDark, patienceMax, patienceLeft, patienceSec, unhappy, slips = [] } = g;
-    state.queue.unshift({ uid, spriteId, custName, custIco, isDark, patienceMax, patienceLeft, patienceSec, unhappy, slips, held: true });
+    state.queue.unshift({ uid, spriteId, custName, custIco, isDark, patienceMax, patienceLeft, patienceSec, unhappy, slips, held: true, ...keepSpecial(g) });
     pushEvent(_t`🙋 服务员带 ${custName} 回到门口，排在队伍最前面`);
   }
   // One second of waiting inside (at the door: D.DOOR.wait). Returns true when patience has run out.
@@ -126,17 +264,22 @@
       } else if (vacantTables().length) headForTable(g);
     }
   }
-  const guestsPerHour = () => D.FOOTFALL.perHour(state.rep) * (1 + getFrontLureBonus() + atDoor.lure);
+  const guestsPerHour = () => D.FOOTFALL.perHour(state.rep) * (1 + getFrontLureBonus() + atDoor.lure + (guestBook().lure > dinerNow() ? SG.lure : 0));   // the inspector's lure: 10% more for an hour
   // `room`: how many more guests may be let in; only limited with the switch for closing on.
   function stepArrivals(room = Infinity) {
+    specialClock();
     const reserved = () => state.guests.filter(g => g.held).length;
     while (state.queue[0]?.held && vacantTables().length > reserved()) admitGuest(state.queue.shift());
     const free = () => vacantTables().length - state.guests.filter(g => g.phase !== 'escort').length;
     while (state.queue.length && free() > 0) admitGuest(state.queue.shift());
     if (room <= 0 || Math.random() >= guestsPerHour() / 3600) return;
+    const g = newGuest(), kind = !g.isDark && specialKind();
+    if (kind?.id === 'convoy') { convoyComes(kind, free()); return; }
     // Passers-by see a full queue and walk on.
-    if (free() > 0 || vacantTables().length && Math.random() < D.FOOTFALL.rival) admitGuest(newGuest());
-    else if (state.queue.length < D.FOOTFALL.queueMax(state.rep, tableCount())) state.queue.push(newGuest());
+    const sits = free() > 0 || vacantTables().length && Math.random() < D.FOOTFALL.rival;
+    if (!sits && state.queue.length >= D.FOOTFALL.queueMax(state.rep, tableCount())) return;
+    if (kind) { makeSpecial(kind, g, { spriteId: kind.look, custName: kind.name }); pushEvent(_t`🌟 ${kind.name} 来了`); }
+    if (sits) admitGuest(g); else state.queue.push(g);
   }
 
   function stepRestaurantTick(catchUp = false) {
@@ -201,6 +344,7 @@
           state.seats[i] = null;
           continue;
         }
+        if (s.special === 'rush' && --s.rushLeft <= 0) { rushLeaves(i, s); continue; }   // 急脚: his dish must be on the table in time
         if (s.phase === 'cooking') {
           // A hired chef cooks once standing at the stove; after 10 s of waiting the work goes on anyway.
           const started = s.elapsed > 0;
@@ -247,7 +391,7 @@
           spriteId: s.spriteId ?? pickGuestSprite(s.isDark, cUid),
           custName: s.custName, custIco: s.custIco, isDark: !!s.isDark,
           dishId: s.dishId, dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
-          unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [],
+          safeDark: !!s.safeDark, unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [], ...keepSpecial(s),
           // Everything right: greeted unless ordering at once, food in good time, a dish at least as good as this diner promises.
           perfect: (s.greeted || !s.thinkDuration) && (s.patienceLeft ?? 100) >= (s.patienceMax || 100) / 2 && (s.edibleStars || 0) >= D.FAME.expect(state.rep),
           patienceMax: 100, patienceLeft: 100, patienceSec: coPatience, elapsed: 0, seatIdx: i
@@ -296,15 +440,16 @@
         state.checkoutQueue.shift();
         advanceDailyQuest('serve_customer', 1); if (state.dinerName) noteGuide('serve_named');
         noteMeal(false);
-        const base = Math.round(front.price * (front.linger ? D.LINGER.pay : 1));
+        const base = Math.round(front.price * (front.linger ? D.LINGER.pay : 1) * guestPayMul(front));
         let poisoned = false;
-        if (front.isDark && front.darkStars >= 1) {
+        if (front.special === 'swap' && front.swap) paySwap(front);
+        else if (front.isDark && front.darkStars >= 1) {
           const pay = base * front.darkStars;
           state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
           pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
-        } else if (!front.isDark && front.darkStars >= 2 && !firstDay() && Math.random() < front.darkStars * 0.10) {
+        } else if (!front.isDark && front.darkStars >= 2 && !front.safeDark && !firstDay() && Math.random() < front.darkStars * 0.10) {
           poisoned = true;
           const penalty = front.price * 2;
           book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);
@@ -324,15 +469,20 @@
         }
         meetAgain(front, poisoned ? 'ill' : front.slips?.at(-1) || (front.perfect ? 'good' : 'fine'), true);
         if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`);
+        if (front.special) specialPaid(front, poisoned);
         if (!poisoned) {
           // A paid bill cheers the staff a little, a content guest more.
           for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
           // Measured against what the reputation promised: better raises it, worse lowers it, about the same changes nothing.
           const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = mealStars(front);
-          const served = D.FAME.served(stars, slips, front.perfect && !slips);
+          let served = D.FAME.served(stars, slips, front.perfect && !slips);
+          // 老舌头 who did not get what he wanted is let down twice as hard.
+          const letDown = front.special === 'elder' && !(front.spOk && front.tasteResult !== 'broken');
+          if (letDown) served = Math.min(served, D.FAME.expect(state.rep) - 1);
           if (served < D.FAME.expect(state.rep) - D.FAME.even) {
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
             displease(why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`, front, blameFor(front.slips, stars), served);
+            if (letDown) judge(served, 'poor');
           } else if (front.tasteResult === 'broken') pushEvent(_t`🤮 ${front.custName} 觉得厨艺不够好，名声没有增加`);
           else {
             const gain = judge(served);

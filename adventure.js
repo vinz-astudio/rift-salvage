@@ -400,7 +400,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ratingOrder = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const GRADES = [
     { id: 'easy', name: _t('简单'), color: '#8fe08a', guard: 3, gold: 300, count: 28, own: 18, yield: 2, loot: [0, 40, 60], gear: [1, 2], xp: 1, step: 6, accel: .14 },
-    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, yield: 3, loot: [0, 10, 50, 40], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
+    { id: 'normal', name: _t('普通'), color: '#ffcf54', guard: 2, gold: 420, count: 32, own: 21, yield: 3, loot: [0, 10, 52, 36, 2], gear: [2, 3], xp: 1.4, step: 6, accel: .14 },
     { id: 'hard', name: _t('困难'), color: '#ff7a5c', guard: 1, gold: 600, count: 36, own: 24, yield: 8, loot: [0, 0, 36, 42, 22], gear: [3, 4], xp: 1.8, step: 5, accel: .13, see: .45, top: 400 },
     { id: 'hell', name: _t('地狱'), color: '#ff4f8b', guard: 0, gold: 800, count: 44, own: 29, yield: 10, loot: [0, 0, 15, 41, 35, 9], gear: [4, 5], xp: 2.3, step: 5, accel: .1, see: .45, top: 400, mixed: true }
   ], EXTRA = ['meat', 'sea', 'plant', 'season'], GEAR_BEST = { S: .25, SS: .5, SSS: 1 };
@@ -464,6 +464,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const own = Object.keys(times || {}).filter(k => k.startsWith(key + '_'));
     return own.some(k => /_d[1-4]$/.test(k) ? +k.at(-1) > grade : FORMER[key] >= grade);
   }
+  // What opens features (app.js, FEATURES): how many of the bosses were beaten at any difficulty, and whether one was beaten at 普通 or above.
+  const bossesBeaten = times => BOSSES.filter(b => bossBeaten(times, b.key, 0)).length, normalBeaten = times => BOSSES.some(b => bossBeaten(times, b.key, 1));
   // One press against a boss, with its own game on top of the ordinary rules. decoy: the press fell on the fake arc. late: nobody pressed for two laps.
   // Returns what battle.press returns, with hit as it counted in the end and note: crack, bare, mend, clash, fake or counter.
   const bossFloor = b => b.hp * 3 > b.max * 2 ? b.max : b.hp * 3 > b.max ? Math.floor(b.max * 2 / 3) : Math.floor(b.max / 3);
@@ -521,13 +523,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // 速战 (quick win): a boss already beaten well is collected without a fight. It costs 2 energy, a fight 1. Per energy it pays the materials of a fight
   // by hand at the best rating (so two fights' worth, same drop table), and so are gold and the gear piece count; experience is that of one fight (half per energy).
   // The rating is always the best one ever won by hand there (bestGrades): the weekly win by hand only keeps it open and changes the rating only when it beats it.
-  // need: the best rating that opens it, for each difficulty. It never touches records, honors, help or finds that come from fights by hand.
+  // It opens with one win by hand at that boss and difficulty, at any rating. A win from before ratings were kept (a time and no rating) counts with the lowest, C.
+  // It never touches records, honors, help or finds that come from fights by hand.
   // most: the most quick wins in one go, so a save with hundreds of energy does not freeze the phone.
-  const SWEEP = { energy: 2, most: 50, need: ['A', 'A', 'A', 'S'] };
-  // boss: one entry of BOSSES[i].grades. An unknown or broken rating counts as none.
-  function sweepOpen(bestGrades, boss) {
-    const have = ratingOrder.indexOf(bestGrades?.[bossKey(boss.key, boss.grade)]), need = ratingOrder.indexOf(SWEEP.need[boss.grade]);
-    return need >= 0 && have >= need;
+  const SWEEP = { energy: 2, most: 50 };
+  // st: the save (bestGrades, bestTimes). boss: one entry of BOSSES[i].grades. An unknown or broken rating counts as none.
+  const rateOf = (st, boss) => { const have = st?.bestGrades?.[bossKey(boss.key, boss.grade)]; return ratingOrder.includes(have) ? have : ''; };
+  function sweepOpen(st, boss) {
+    return !!rateOf(st, boss) || bossBeaten(st?.bestTimes, boss.key, boss.grade);
   }
   // The weekly rule: a quick win also wants a win by hand at that boss and difficulty in the current week (a practice fight or a quick win does not count).
   // handWeeks: state.handWeek, the week number (the weekly event's weekOf, Monday 00:00 UTC+8) of the last win by hand for each boss+grade. Old saves have none: closed until the first win.
@@ -691,7 +694,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // ---- cards
     function show(c) { card = c; paint(); }
-    function close() { card = null; paint(); }
+    function close() { card = null; paint(); api.news?.(); }
     // The result of a weekly event run, from events.js, on the same card as any other fight. null takes it away.
     const settle = c => c ? show({ settle: true, ...c }) : close();
     function tired(need) {
@@ -723,6 +726,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const probs = Array.isArray(from) ? from : D.getExploreLevelDef(from).probs;
       let r = Math.random() * 100, tier = 0;
       while (tier < probs.length - 1 && r >= probs[tier]) r -= probs[tier++];
+      if (api.foodPool) return pick(api.foodPool(tier, cats, pure));      // the game gives open foods only, the same kind a tier down when none is left
       const all = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier), own = pure ? all.filter(id => cats.includes(D.ITEMS[id].cat)) : [];
       return pick(own.length ? D.drawList(own, null, true) : D.drawList(all, cats));
     }
@@ -793,7 +797,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const recipe = api.recipe();
       if (recipe) lines.push(D.rarity(recipe.tier) + ' ' + recipe.name);
       else if (r < .5) {
-        const wall = Math.random() < .5, list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => !f.rare && f.goldCost <= 200 + level * 130), f = pick(list);
+        const wall = Math.random() < .5, open = id => !api.opened || api.opened(id, wall), list = (wall ? D.WALL_ITEMS.filter(f => open(f.id)) : D.FURNITURE.filter(f => !f.rare && f.goldCost <= 200 + level * 130 && open(f.id))), f = pick(list);
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
         lines.push((wall ? _t('挂饰：') : _t('家具：')) + f.name + _t('，已送回餐厅'));
       } else { const gold = Math.round((60 + Math.random() * 80) * level * level); adv().gold += gold; lines.push(_t('金币 +') + gold); }
@@ -886,6 +890,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (help) api.state().guide.ease = won ? help - 1 : Math.min(EASE, help + 1);
         if (won) {
           const elapsedSec = secondsOf(b);
+          let giftHtml = '';
           const bt = api.state().bestTimes || (api.state().bestTimes = {});
           const opened = boss && GRADES[boss.grade + 1] && !bossOpen(boss, boss.grade + 1) ? GRADES[boss.grade + 1] : null;
           let isNewRecord = !bt[foeKey] || elapsedSec < bt[foeKey];
@@ -900,6 +905,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             const times = api.state().gradeTimes ||= {}, step = ratingOrder.indexOf(rating.grade) - ratingOrder.indexOf(grades[foeKey]), had = times[foeKey];
             isNewRecord = step > 0 || (step === 0 && (had ? elapsedSec < had : isNewRecord));
             if (step > 0 || (step === 0 && !(had <= elapsedSec))) { grades[foeKey] = rating.grade; times[foeKey] = elapsedSec; }
+            giftHtml = api.bossWon?.(boss.key, boss.grade) || '';     // a win by hand may open a feature (events, workshop, quick win): the card comes when the result page is closed. The first win of a grade gives its gifts, shown on the result page.
           }
           const bp = boss ? bossPay(level, boss, rating.mult) : null, own = boss ? boss.own : 1;
           const extra = boss ? 0 : tapBonus(taps);
@@ -930,6 +936,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             keys: [...(late ? [toTidy()] : []), [_t('继续'), close]]
           };
           if (opened) result.text += '<br>' + _t`🔓「${boss.name}」的${opened.name}难度可以挑战了`;
+          result.text = giftHtml + result.text;   // first, above the finds
           if (boss) result.text += '<br>' + _t('战利品已存入仓库');
           else if (!direct) { storeAll(); result.text += '<br>' + stored(); }
           if (help) result.text += '<br>' + (help > 1 ? _t('首领下次会强一点') : _t('首领下次会拿出全力'));
@@ -1235,8 +1242,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function paintEvent() {
       const E = global.RIFT_EVENTS, box = $('raidEvent'); box.hidden = !E; if (!E) return;
       const ev = E.eventOf(E.weekOf(Date.now())), met = E.met(api.state());
-      const html = `${api.icon(ev.icon)}<small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b><span>${_t('打不死，比总伤害')}</span>`
+      const shut = api.feature && !api.feature('event');      // closed: the card stays, quiet, and says what opens it (social.js tells it in a toast)
+      const html = `${api.icon(ev.icon)}<small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b><span>${shut ? '🔒 ' + api.featureNeed('event') : _t('打不死，比总伤害')}</span>`
         + `<span class="event-foot"><em>${_t('进入')}</em><span class="raid-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${global.RIFT_HONORS.medal(g.id, 26)}</i>`).join('')}</span></span>`;
+      box.classList.toggle('shut', !!shut); box.setAttribute('aria-disabled', String(!!shut));
       if (html === eventShown) return;
       eventShown = html; box.dataset.boss = ev.boss.key; box.innerHTML = html;
     }
@@ -1253,19 +1262,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // What the quick win row says for a grade: open or not, the best rating there (only a known one), and the two lines. The toast of a closed key is the second line.
     function sweepNote(base, boss) {
-      const state = api.state(), have = state.bestGrades?.[bossKey(boss.key, boss.grade)], rating = ratingOrder.includes(have) ? have : '', rated = sweepOpen(state.bestGrades, boss), need = SWEEP.need[boss.grade];
-      const open = rated && sweepHanded(state.handWeek, boss, weekNow(Date.now()));
-      if (open) return { open, rating, head: _t`最高评级 ${rating}`, small: _t`每次 ${SWEEP.energy} 点能源，经验只给一场` };
-      if (rated) return { open, rating, head: _t('本周还没亲手打赢'), small: _t('亲手打赢一次，速战就开放') };   // rated well, but no win by hand this week
-      const small = _t`亲手打到 ${need} 级就开放`;
-      if (rating) return { open, rating, head: _t`最高评级 ${rating}`, small };
-      // Old wins have a time but no rating: one more fight gives it.
-      return bossBeaten(state.bestTimes, base.key, boss.grade) ? { open, rating, head: _t('还没有评级'), small: _t`再打赢一次，拿到 ${need} 级就开放` } : { open, rating, head: _t('速战还没开放'), small };
+      const state = api.state(), won = sweepOpen(state, boss), rating = won ? rateOf(state, boss) || 'C' : '';   // a win from before ratings were kept pays as C
+      if (!won) return { open: false, rating, head: _t('速战还没开放'), small: _t('亲手打赢一次，速战就开放') };
+      if (!sweepHanded(state.handWeek, boss, weekNow(Date.now()))) return { open: false, rating, head: _t('本周还没亲手打赢'), small: _t('亲手打赢一次，速战就开放') };   // beaten, but not by hand this week
+      return { open: true, rating, head: _t`最高评级 ${rating}`, small: _t`每次 ${SWEEP.energy} 点能源，经验只给一场` };
     }
     // Everything around the cards that goes by the grade. Leaves the cards alone, so it may run in the middle of a swipe.
     function paintGrade() {
       const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade);
       const quick = sweepNote(base, boss), key = $('raidSweep');
+      $('raidFirst').innerHTML = api.firstGift?.(boss.key, boss.grade) || '';     // what the first win at this difficulty gives, under the cards
       $('raidSweepNote').innerHTML = `<b>${quick.head}</b><small>${quick.small}</small>`;
       key.classList.toggle('shut', !quick.open); key.setAttribute('aria-disabled', String(!quick.open));
       key.innerHTML = quick.open ? _t('速战') : '🔒 ' + _t('速战');           // open: it only opens the picker, so no cost pill
@@ -1458,6 +1464,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const keys = `<div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
         $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b>${text}${keys}`;
         card.keys.forEach(([, go], i) => { $('advKey' + i).onclick = go; });
+        api.paintPages?.();
         card.wire?.();                                 // after the keys are wired: a card may hold keys of its own
         if (settled && !card.calm) api.guardKeys?.(card.keys.map((_, i) => $('advKey' + i)));
       }
@@ -2062,5 +2069,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!('tree' in a)) delete n.tree, delete n.free, delete n.bxp;        // grow() builds it from the tools the save owns
     return n;
   }
-  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, PLATE, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
+  global.RIFT_ADVENTURE = { create, world, fog, hash, dayOf, fresh, normalize, gainGear, grow, pointsLeft, combatLevelInfo, xpForCombatLevel, rateBattle, TAP_STEPS, tapBonus, tapLoot, ringFor, FIGHT_LOOT, fightXp, bossGold, bossXp, BOSS_SOLACE, bossSolace, GEAR_BEST, BOSS_EXTRA: EXTRA, BOSS_LIMIT, BOSS_ENERGY, SWEEP, RATING_MULT, RATING_GEAR, sweepOpen, bossesBeaten, normalBeaten,sweepHanded, weekNow, sweepPay, bossPay, GRADES, bossKey, bossBeaten, plays, mixBoss, foePress, foeBreak, venomTick, VENOM, FOES, MIMIC, LANDS, RULES, CAMPS, SKILLS, PLATE, TRIGGERS, ELEMENTS, REACTIONS, SLOT_RULES, SKILL_HIT, ATTACK, attackOf, slotsAt, allChance, TREE, TREE_RULES, BRANCHES, SLOW, battle, rollRoute, BOSSES };
 })(typeof window !== 'undefined' ? window : globalThis);

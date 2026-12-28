@@ -46,7 +46,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('黑曜石板余温滋滋作响，肉汁与酒香完美交融。')
     },
     {
-      id: 'ur_07', name: _t('【UR】蔷薇蜜露水蜜桃冰'), steps: 4, reqLevel: 2,
+      id: 'ur_07', name: _t('【UR】蔷薇蜜露水蜜桃冰'), steps: 6, reqLevel: 3,
       utensils: [_t('旧时代冰柜')],
       materials: { p_peach_pure: 1, z_rose_syrup: 1, z_maple_drop: 1 },
       vesselId: 'j_crystal_dish', vesselName: _t('水晶棱镜碟'), isLiquid: true, edibleStars: 5, darkStars: 0,
@@ -55,7 +55,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     {
       id: 'ur_08', name: _t('【UR】伊比利亚雪灵芝煲'), steps: 7, reqLevel: 3,
       utensils: [_t('拼装煮锅'), _t('腌渍陶罐')],
-      materials: { m_pure_ham: 1, p_ice_mushroom: 1, z_pure_broth: 1 },
+      materials: { m_pure_ham: 1, p_ice_mushroom: 1, z_pure_broth: 1, m_boar_cheek: 1 },
       vesselId: 'cracked_pot', vesselName: _t('裂纹砂锅'), isLiquid: true, edibleStars: 5, darkStars: 0,
       desc: _t('火腿咸鲜吊出雪灵芝清雅甘甜。')
     },
@@ -97,10 +97,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('冰凉爽脆却带着微弱酸蚀感。')
     },
     {
-      id: 'ur_14', name: _t('【UR】火鸟翼蜂蜜焦糖烤'), steps: 6, reqLevel: 3,
+      id: 'ur_14', name: _t('【UR】火鸟翼蜂蜜焦糖烤'), steps: 7, reqLevel: 3,
       utensils: [_t('原始火把'), _t('温控烘烤机')],
-      materials: { m_phoenix_wing: 1, wild_honey: 1, nectar_glaze: 1, z_ghost_chili: 1 },
-      vesselId: 'j_coal_shovel', vesselName: _t('断柄铁煤铲'), isLiquid: false, edibleStars: 4, darkStars: 2,
+      materials: { m_phoenix_wing: 1, wild_honey: 1, nectar_glaze: 1, z_ghost_chili: 1, z_ember_salt: 1 },
+      vesselId: 'j_coal_shovel', vesselName: _t('断柄铁煤铲'), isLiquid: false, edibleStars: 5, darkStars: 0,
       desc: _t('用铁煤铲端上桌的炙热蜜汁烤翅！')
     },
     {
@@ -134,14 +134,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('闪烁蓝绿色电火花的浓稠液体，剧毒鉴赏家的挚爱。')
     },
     {
-      id: 'ur_19', name: _t('【UR】碎玻璃铁钉脆饼'), steps: 5, reqLevel: 2,
+      id: 'ur_19', name: _t('【UR】碎玻璃铁钉脆饼'), steps: 6, reqLevel: 3,
       utensils: [_t('废土油炸桶'), _t('研钵搅拌器')],
       materials: { broken_glass: 1, rust_nail: 1, z_chalk_dust: 1, waste_oil: 1 },
       vesselId: 'oil_drum_lid', vesselName: _t('油桶铁圆盖'), isLiquid: false, edibleStars: 0, darkStars: 5,
       desc: _t('咬下去火花四溅的终极硬核点心。')
     },
     {
-      id: 'ur_20', name: _t('【UR】焦黑轮胎皮卤双臭'), steps: 6, reqLevel: 3,
+      id: 'ur_20', name: _t('【UR】焦黑轮胎皮卤双臭'), steps: 5, reqLevel: 2,
       utensils: [_t('腌渍陶罐'), _t('拼装煮锅')],
       materials: { rubber_tire: 1, rotten_beef: 1, rad_fish: 1, z_fish_sauce_bad: 1 },
       vesselId: 'rotten_boot', vesselName: _t('烂靴子'), isLiquid: true, edibleStars: 1, darkStars: 5,
@@ -220,18 +220,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('一口下去辐射值都感觉降了一半的药膳汤。')
     },
     {
-      id: 'ur_31', name: _t('【UR】星尘草莓千层冰糕'), steps: 6, reqLevel: 3,
+      id: 'ur_31', name: _t('【UR】星尘草莓千层冰糕'), steps: 4, reqLevel: 2,
       utensils: [_t('旧时代冰柜'), _t('研钵搅拌器')],
       materials: { star_berry: 1, p_cherry_pure: 1, stardust_sugar: 1, z_butter_cream: 1 },
       vesselId: 'j_brass_tray', vesselName: _t('铜制天平托盘'), isLiquid: false, edibleStars: 5, darkStars: 0,
       desc: _t('仿佛星河凝结而成的甜点杰作。')
     },
     {
-      id: 'ur_32', name: _t('【UR】渊海利维坦辣味翅汤'), steps: 8, reqLevel: 4,
+      id: 'ur_32', name: _t('【UR】渊海章鱼辣味翅汤'), steps: 8, reqLevel: 4,
       utensils: [_t('拼装煮锅'), _t('腌渍陶罐'), _t('温控烘烤机')],
-      materials: { s_leviathan_fin: 1, s_abyss_pearl: 1, z_pure_broth: 1, z_ghost_chili: 1 },
-      vesselId: 'beast_pelvis', vesselName: _t('巨兽骨盆皿'), isLiquid: true, edibleStars: 4, darkStars: 2,
-      desc: _t('8 步工序铸就的终极海味，满座皆惊。')
+      materials: { s_octopus_ring: 1, s_abyss_pearl: 1, z_pure_broth: 1, z_ghost_chili: 1 },
+      vesselId: 'beast_pelvis', vesselName: _t('巨兽骨盆皿'), isLiquid: true, edibleStars: 5, darkStars: 0,
+      desc: _t('8 步工序煮出的弹牙海味，辣得满座皆惊。')
     }
   ];
 
@@ -284,15 +284,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     desc: _t('材料很普通，火候也不难。可是谁来炒，都差一点点。只有这一份食谱没有差。') });
   D.UR_RECIPES = UR;
   // The collection: 108 recipes with the five ultra-rare ones (32 of tier 5). `retired` ones (ur_22, ur_25) keep their place in UR_RECIPES,
-  // for the pictures of art/dishes.webp and for saves that learned them, but are not drawn, not in the codex and in no count.
+  // for saves that learned them, but are not drawn, not in the codex and in no count.
   D.COLLECTION = UR.filter(r => !r.retired);
   // One roll per discovery. No duplicate recipes. Finished tiers leave the pool.
   const tierWeights = [44, 30, 14, 7, 3.5, 1.5];
   D.tasteRecipeChance = tier => D.EXPLORE_LEVELS[0].urRate * tierWeights[tier] / 100;
-  D.drawRecipe = (unlocked, chance, random = Math.random) => {
+  // open: the game's own question "may this one come out now?" (the diner's level). With it a recipe that is in no level table (the five boss recipes) is never drawn.
+  D.drawRecipe = (unlocked, chance, random = Math.random, open = null) => {
     if (random() >= chance) return null;
     const known = new Set(unlocked);
-    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !r.rare && !r.retired && !known.has(r.id)));
+    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !r.rare && !r.retired && !known.has(r.id) && (!open || D.OPEN_RECIPES[r.id] && open(r.id))));
     const weights = tierWeights.map((w, i) => pools[i].length ? w : 0);
     let n = random() * weights.reduce((sum, w) => sum + w, 0);
     for (const [i, w] of weights.entries()) {
@@ -301,4 +302,93 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     return null;
   };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// What each diner level opens. Level = state.floor + 1. Line 1 is level 1. One place for all of it: change an id's line here and everything follows.
+// Settled with the owner on 2026-12-28. Kept true by tests/unlocks.cjs: every id once, and no recipe before its last food.
+(global => {
+  const D = global.RIFT_DATA, _t = global._t;
+  const at = lines => { const out = {}; lines.forEach((line, i) => line.split(' ').forEach(id => { if (id) out[id] = i + 1; })); return out; };
+  D.OPEN_FOODS = at([
+    'rotten_beef rad_fish acid_rain rust_potato p_ash_sprout s_silver_bait canned_spam smog_onion salt_kelp crow_wing oil_clam deer_mushroom blue_corn ash_salt ash_bamboo neon_eel jerky_beef boar_belly glow_shrimp mud_frog ember_pepper rad_chili mutant_wagyu cyber_bacon crystal_crab glass_prawn velvet_ear old_soy pure_sea_salt m_thunder_drum p_sun_squash p_rift_berry waste_oil rust_powder mold_moss vinegar_dregs mutant_rat rust_loach acid_herb coal_ash roach_skewer dog_rib black_garlic deer_tongue spore_oil wire_octopus sludge_liver smoked_paprika',
+    'p_gold_bamboo frost_venison abyss_scallop acid_jelly rad_turnip rust_brine m_rat_tail rust_snail thorn_cactus chitin_wing cheese_dust sweet_tuber s_sea_cucumber m_scorp_tail rice_wine spore_lotus s_ink_cuttle glow_spore_cap wild_honey',
+    'ruin_truffle s_dusk_clam m_beast_heart mutant_squid s_rad_crab_s p_rotten_leaf z_dirty_water m_lizard_leg s_sludge_carp p_bitter_root m_spider_leg z_rad_pepper p_rad_cabbage s_razor_clam m_pork_rind z_ginger_juice p_ghost_fern crystal_melon monster_broth s_puffer',
+    'rift_steak pure_wagyu phoenix_egg z_boiler_rust m_canned_beef s_rust_oyster p_wild_leek z_smoke_soot m_yak_tongue z_garlic_powder p_moss_rice s_conch m_duck_gizzard z_bean_paste p_honey_fig star_berry wasabi_paste s_eel_fillet monster_loin p_snow_pear',
+    'ember_heart glacier_uni nectar_glaze m_ox_tripe s_octopus_ring p_iron_yam m_hound_neck z_vinegar_rice steel_turtle s_sea_bream m_crow_breast s_dead_shrimp p_rust_melon z_sour_whey m_maggot_cake z_onion_oil truffle_oil p_emerald_pea titan_bone bone_marrow_oil',
+    'm_sky_pigeon amber_caviar stardust_sugar p_flame_chili s_catfish p_milk_shroom m_goat_chop z_chili_oil p_night_orchid m_boar_cheek z_ghost_chili s_mussel_clump p_sour_plum z_bitter_tea m_blood_sausage s_geoduck s_snow_crab p_purple_okra p_ginseng',
+    'nebula_eel z_deep_soy p_saffron_bud s_lamprey p_nettle z_sand_salt m_bat_wing m_deer_shank s_anchovy p_taro_ball z_cumin_seed m_frog_back z_herb_salt s_mantis_shrimp p_amber_ginger m_chimera_chop z_oyster_sauce s_coral_fish s_leviathan_fin m_wagyu_tongue',
+    'm_pure_tender m_frost_ribeye p_black_truffle m_mutant_rib s_tuna_belly p_morel m_elk_rib z_red_wine s_starfish p_acorn z_fish_sauce_bad m_snake_steak s_abalone_s p_pumpkin z_lemon_juice p_chestnut s_gold_pomfret',
+    'sunfin pure_salmon golden_matsutake z_pure_broth m_pork_jowl s_lobster p_cloud_ear m_lamb_saddle z_miso_paste m_worm_jerky s_barnacle m_slime_meat s_mud_crab p_garlic_sprout z_butter_cream',
+    'moon_bloom p_cherry_pure p_ice_mushroom p_sea_buckthorn z_motor_grease z_malt_syrup m_mole_paw s_eel_bone m_amber_ham s_pearl_clam p_red_dates z_curry_block m_frost_liver s_king_oyster z_maple_drop',
+    'lava_cap m_pure_ham s_crystal_squid m_hyena_steak p_lotus_seed z_sesame_paste s_cod_cheek p_white_radish z_coco_milk m_crystal_egg s_ray_wing z_truffle_salt',
+    'z_ember_salt m_titan_marrow s_whale_fat s_river_shrimp m_crab_meat_m s_clam_meat p_frost_apple z_sake_lees m_duck_confit s_halibut p_blood_orange p_wasabi_root z_rose_syrup',
+    'z_void_nectar s_mirror_crab z_vanilla_bean p_kelp_shoot p_taro_stem z_plum_sauce m_bison_hump s_red_snapper p_pine_nut m_dragon_tail s_moon_jelly',
+    'z_saffron_oil p_peach_pure z_caviar_salt z_chalk_dust z_toxic_lime z_mustard_seed m_quail_pair s_salmon_roe',
+    'm_comet_egg p_frost_lotus s_pure_lobster p_kiwi_mutant z_tea_oil m_phoenix_wing s_abyss_pearl'
+  ]);
+  D.OPEN_RECIPES = at([
+    'ur_33 ur_34',
+    'ur_35 ur_36 ur_37 ur_38',
+    'ur_39 ur_40 ur_41 ur_42',
+    'ur_43 ur_44 ur_45 ur_46',
+    'ur_47 ur_48 ur_49 ur_50',
+    'ur_51 ur_52 ur_53 ur_54 ur_55 ur_56',
+    'ur_57 ur_58 ur_59 ur_60',
+    'ur_61 ur_62 ur_63 ur_64',
+    'ur_65 ur_66 ur_67 ur_68 ur_69 ur_70',
+    'ur_23 ur_71 ur_72 ur_73 ur_74 ur_75',
+    'ur_28 ur_76 ur_77 ur_78 ur_79 ur_80',
+    'ur_20 ur_81 ur_82 ur_83 ur_84',
+    'ur_02 ur_85 ur_86 ur_87 ur_88 ur_89',
+    'ur_26 ur_90 ur_91 ur_92 ur_93',
+    'ur_27 ur_94 ur_95 ur_96 ur_97 ur_98',
+    'ur_06 ur_99 ur_100 ur_101',
+    'ur_10 ur_102 ur_103 ur_104',
+    'ur_12 ur_105 ur_106 ur_107',
+    'ur_15 ur_108 ur_01',
+    'ur_17 ur_05 ur_09',
+    'ur_18 ur_11 ur_13',
+    'ur_21 ur_16 ur_24',
+    'ur_31 ur_29'
+  ]);
+  D.OPEN_FURNITURE = at([
+    'f_scrap_table f_crate_table f_barrel_stove f_gas_range f_potted_moss f_tireflower f_counter',
+    'f_tyre f_grill f_neon_sign',
+    'f_spool f_cactus f_carpet_rug',
+    'f_iron_booth f_shroom_lamp f_fan',
+    'f_roadsign f_lampjar f_steamer',
+    'f_heater f_bookshelf f_wok',
+    'f_manhole f_rust_cat f_coffee',
+    'f_bench f_fryer f_fridge_display',
+    'f_hood f_water_fountain f_solar',
+    'f_jukebox f_kiln f_reactor_oven',
+    'f_vending f_trophy_shelf f_robot',
+    'f_holo_menu f_velvet_booth f_arcade',
+    'f_pulse f_aquarium f_piano',
+    'f_mosaic'
+  ]);
+  D.OPEN_LOOKS = {
+    base: at(['salvage', 'plaster', '', 'wood', '', '', 'brick', '', '', 'tile']),
+    paper: at(['none', '', 'stripe', '', 'dot', '', '', 'diamond', '', '', 'star']),
+    color: at(['plain', 'cream', '', 'coral', '', 'teal', '', 'mustard', '', 'sage', '', 'navy']),
+    item: at(['w_chef w_rift', 'w_lamp w_lantern', '', 'w_window w_porthole', '', 'w_clock w_sign', '', 'w_buswindow w_sunset', '', 'w_portrait w_neon']),
+    front: at(['wood', '', 'arch', '', '', 'wide', '', '', 'neon', '', '', 'rift']),
+    outdoor: at(['o_menu', 'o_postbox', 'o_planter', '', 'o_lantern', 'o_clock', '', 'o_sign', '', '', 'o_arrow', '', 'o_holo']),
+    floor: at(['checker', 'wood', '', 'steel', '', 'retro_red', '', 'sandstone', '', 'neon_dark'])
+  };
+  // Recipes handed over on reaching a level: a tier (0 to 5) or one recipe. 26 in all.
+  D.LEVEL_GIFTS = [[],[0,0],[0,1],[1,1],[1,1],[2,2],[2,2],[2,2],[3,3],[3,3],[3],[3],[4],[4],[4],[4],['ur_27'],['ur_06']];
+  // What the first win by hand of each boss gives. foods[0]: first win at 简单, foods[1]: at 普通 (3 foods each; they are opened for good and 2 pieces of each come along).
+  // recipe: the boss's own recipe, once, at the first win at 地狱; it is in no other source. Hard and hell also give a title, a frame and a medal (honors.js).
+  const foods = line => line.split(' ');
+  D.BOSS_GIFTS = {
+    boss: { foods: [foods('m_ox_tripe p_flame_chili steel_turtle'), foods('m_frost_ribeye m_mutant_rib m_pork_jowl')], recipe: 'ur_19' },
+    boss2: { foods: [foods('s_octopus_ring s_catfish s_sea_bream'), foods('pure_salmon s_tuna_belly s_lobster')], recipe: 'ur_32' },
+    boss3: { foods: [foods('p_iron_yam p_milk_shroom p_night_orchid'), foods('golden_matsutake p_morel p_cloud_ear')], recipe: 'ur_07' },
+    boss4: { foods: [foods('m_hound_neck m_goat_chop m_boar_cheek'), foods('m_pure_tender m_elk_rib m_lamb_saddle')], recipe: 'ur_08' },
+    boss5: { foods: [foods('z_vinegar_rice z_chili_oil z_ghost_chili'), foods('z_pure_broth z_red_wine z_miso_paste')], recipe: 'ur_14' }
+  };
+  // The features that wait for a diner level (the others wait for boss wins, see FEATURES in app.js). honors.js reads `rank`, duel.js and social.js ask the game.
+  D.FEATURE_LEVEL = { friends: 3, rank: 4, duel: 5 };
+  D.FEATURE_IDS = ['friends', 'rank', 'duel', 'event', 'shop', 'sweep'];   // in the order the expansion page lists them
 })(typeof window !== 'undefined' ? window : globalThis);

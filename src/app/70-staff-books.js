@@ -10,6 +10,12 @@
   // Someone who is out shopping is not at work in the diner.
   const isOut = uid => !!state.errand?.out && state.errand.who === uid;
   const getOnDutyStaff = role => (state.staff || []).filter(e => e.role === role && e.onDuty && !isOut(e.uid));
+  // Special staff (D.SPECIAL_STAFF): each carries one field, perk, and the game reads it at the one place its number is made. One of a kind at most, so nothing adds up.
+  const specialOf = id => D.SPECIAL_STAFF.find(k => k.id === id);
+  const perkOn = id => (state.staff || []).some(e => e.perk === id && e.onDuty && !isOut(e.uid));
+  const buyMul = () => perkOn('buy') ? specialOf('buy').cut : 1;
+  const thriftNow = () => D.thriftChance(state.upgrades.thrift, perkOn('thrift') ? specialOf('thrift').add : 0);
+  const awayRate = () => (state.staff || []).some(e => e.perk === 'away' && (e.shiftMorning || e.shiftEvening)) ? D.AWAY.keen : D.AWAY.rate;
   // ---- The diner's books: what it takes in and spends, and its reputation, for the last hour and for today ----
   // The last hour is kept by the minute as [minute, in, food, pay, fines]. `big` is what is bought once (floors, upgrades, furniture, hiring):
   // it counts for today only and never against the profit. Exploring, traders on the road and the factory are not the diner's.
@@ -80,7 +86,7 @@
 
   // During long hours away the diner earns at a slower pace, and the pay follows.
   function settleEmployeeWage(emp) {
-    const wage = awayLong ? Math.ceil(emp.wage * D.AWAY.rate) : emp.wage;
+    const wage = awayLong ? Math.ceil(emp.wage * awayRate()) : emp.wage;
     if (state.gold >= wage) {
       state.gold -= wage; book('pay', wage);
       emp.unpaidDebt = false;
@@ -144,7 +150,7 @@
             emp.stamina = 100; emp.mood = 100;
           }
         }
-        if (emp.onDuty && (!awayLong || m % D.AWAY.wear === 0)) {
+        if (emp.onDuty && !(emp.perk === 'night' && shift === 'evening') && (!awayLong || m % D.AWAY.wear === 0)) {   // 夜班鬼手 never tires on the evening shift
           if (emp.stamina > 0) emp.stamina = Math.max(0, emp.stamina - 1);
           else if (emp.mood > 0) emp.mood = Math.max(0, emp.mood - 5);
           else emp.loyalty = Math.max(0, emp.loyalty - 1);

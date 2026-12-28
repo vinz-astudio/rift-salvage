@@ -13,6 +13,7 @@ function boot(save) {
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, clock: runClock, order: orderIn, crew, shop: stepShopping, goal: stockGoal, ready: floorReady, market: refreshMaterialMarket };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
+  c.game.state.open.all = true;   // the market tests use foods of every tier; what a level opens is tested in unlocks.cjs
   return { ...c.game, get state() { return c.game.state; }, get };
 }
 const g = boot(), s = g.state, { D } = g, gold = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 3), red = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 4);
@@ -78,8 +79,8 @@ now += D.AWAY.maxHours * 3600e3; g.clock(); assert(s.gold > 0, 'earned after the
 
 // Big steps ask for one deed out of two, so neither fighters nor farmers are stuck. Gold alone is not enough.
 for (const f of D.FLOORS) { if (!f.deed) continue; assert(Object.keys(f.deed).filter(k => k !== 'grade').length === 2 || f.deed.items); assert(!f.deed.boss || g.ready); }
-const step = D.FLOORS.find(f => f.deed?.boss); Object.assign(s, { gold: 1e9, farmLv: 1, bestTimes: {} }); assert(!g.ready(step));
-s.farmLv = step.deed.farm; assert(g.ready(step)); s.farmLv = 1; s.bestTimes = { [step.deed.boss + '_1']: 9 }; assert(g.ready(step)); s.gold = step.cost - 1; assert(!g.ready(step));
+const step = D.FLOORS.find(f => f.deed?.bosses); Object.assign(s, { gold: 1e9, farmLv: 1, bestTimes: {} }); assert(!g.ready(step));
+s.farmLv = step.deed.farm; assert(g.ready(step)); s.farmLv = 1; s.bestTimes = { boss2_d1: 9 }; assert(g.ready(step), 'any boss counts, not one named boss'); s.gold = step.cost - 1; assert(!g.ready(step));
 for (let i = 2; i < D.FLOORS.length; i++) assert(D.FLOORS[i].cost > D.FLOORS[i - 1].cost * 1.2, 'each step costs clearly more: ' + i);
 // Old saves: nothing bought is taken away, and the new fields appear.
 const old = JSON.parse(JSON.stringify(s)); old.floor = 13; old.gold = 5; old.upgrades.chef = 10; old.staff = [{ ...chef, wage: 90 }]; old.wageV = 0; for (const k of ['ordered', 'gathered', 'chefOrder', 'orderSpent']) delete old.market[k]; delete old.wasted;

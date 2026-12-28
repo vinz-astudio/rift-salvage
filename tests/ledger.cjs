@@ -27,6 +27,7 @@ function hour([tables, rep, tier, per, steps, crew, skill, wskill, chef, thrift,
     if (f === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, tick: stepRestaurantTick, market: refreshMaterialMarket }; })();');
     vm.runInContext(src, c, { filename: f });
   }
+  c.game.state.open.all = true;   // the ledger counts dishes of every tier; what a level opens is tested in unlocks.cjs
   const { D, tick, market } = c.game, s = c.game.state, of = cat => Object.keys(D.ITEMS).filter(i => D.ITEMS[i].tier === tier && D.ITEMS[i].cat === cat && !i.endsWith('__up') && !D.isVessel(i));
   const dishes = ['meat', 'sea', 'plant', 'meat', 'sea', 'plant'].map((cat, k) => {
     const b = of(cat), pair = [b[k * 2 % b.length], b[(k * 2 + 1) % b.length]], materials = {};

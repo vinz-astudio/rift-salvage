@@ -300,9 +300,10 @@
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
   function floorDeeds(floor) {
-    const d = floor?.deed || {}, boss = window.RIFT_ADVENTURE.BOSSES.find(b => b.key === d.boss), kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+    const A = window.RIFT_ADVENTURE, d = floor?.deed || {}, kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+    const beaten = d.bosses ? A.BOSSES.filter(b => A.bossBeaten(state.bestTimes, b.key, d.grade)).length : 0, gradeName = d.bosses ? A.GRADES[d.grade].name : '';   // any bosses, at this difficulty or a higher one
     return [d.explore && [_t`探索执照升到 Lv.${d.explore}`, state.exploreLv >= d.explore],
-      boss && [_t`打败${window.RIFT_ADVENTURE.GRADES[d.grade].name}难度的${boss.name}`, window.RIFT_ADVENTURE.bossBeaten(state.bestTimes, boss.key, d.grade)],
+      d.bosses && [d.bosses === 1 ? _t`打败任意一位首领（${gradeName}）` : _t`打败任意 ${d.bosses} 位首领（${gradeName}）（现有 ${beaten}）`, beaten >= d.bosses],
       d.farm && [_t`培育工厂升到 Lv.${d.farm}`, (state.farmLv || 1) >= d.farm],
       d.items && [_t`图鉴收集 ${d.items} 种素材（现有 ${kinds}）`, kinds >= d.items]].filter(Boolean);
   }
@@ -310,7 +311,9 @@
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
     const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next), fee = next && floorReady({ ...next, cost: 0 }) ? `data-fee="${next.cost}"` : '';
-    pane.innerHTML = '<div id="dinerInfo"></div>' + _t`<div class="card-list">
+    // One line under the expansion: what the next level opens.
+    const opens = next && nextOpens();
+    drawFolds(pane, ('<div id="dinerInfo"></div>' + _t`<div class="card-list">
         <div class="card-row ${next ? '' : 'done'}">
           <div class="rec-ico">🏗️</div>
           <div class="rec-info">
@@ -339,7 +342,7 @@
           </button>
         </div>
       `;
-    }).join('') + `</div>`;
+    }).join('') + `</div>`).replace(/<\/div>(\s*<button class="craft-btn)/, (m, rest) => (opens ? `<div class="rec-desc next-opens">${opens}</div>` : '') + '</div>' + rest) + guestListHtml() + (next ? comingFold() : ''));
     renderDinerInfo();
 
     $('btnExpand').onclick = () => floorReady(next) && mayUse(next.parts, () => {
@@ -350,6 +353,7 @@
       cue('upgrade');
       saveState(); updateHUD(); renderRestaurantUpgrades();
       toast(_t`店面扩建到 ${next.cols} × ${next.rows}` + (next.cols + next.rows > 14 ? _t('，可拖动画面查看') : ''));
+      afterExpand();   // the gifts of the new level, then the card of what it opens
     });
     pane.querySelectorAll('[data-upg]').forEach(b => {
       b.onclick = () => {

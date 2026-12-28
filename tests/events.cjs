@@ -72,8 +72,12 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     assert(c1.battle.lives === 3 && c1.battle.venom > 0 && c1.battle.guard === 0, 'the wrong colour still poisons and leaves no shield');
   }
 
-  // Open to everybody from the first day; only the permanent boards wait for the last floor.
-  assert(!H.isOpen(s) && s.floor < G.D.FLOORS.length - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('eventGo') && page().includes('data-eslot') && !page().includes('再扩建') && !page().includes('data-eclaim'), 'a new player can enter');
+  // The event opens when three different bosses are beaten (any difficulty); the permanent boards wait for level 4 and stay closed here.
+  assert(!H.isOpen(s) && s.floor < G.D.FLOORS.length - 1); assert(!G.featureOpen('event'), 'closed for a new game');
+  s.bestTimes = { [A.bossKey(A.BOSSES[0].key, 0)]: 60, [A.bossKey(A.BOSSES[1].key, 3)]: 60 }; assert(!G.featureOpen('event'), 'two bosses are not enough');
+  RIFT_SOCIAL._test.openView('event'); assert.notEqual(get('socialTabs').dataset.page, 'event', 'a closed event does not open');
+  s.bestTimes[A.bossKey(A.BOSSES[2].key, 1)] = 60; assert(G.featureOpen('event'), 'three different bosses'); assert(!H.isOpen(s));
+  get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('eventGo') && page().includes('data-eslot') && !page().includes('再扩建') && !page().includes('data-eclaim'), 'a new player can enter');
 
   // The kit has its four slots on top. The close key goes back to the event first and leaves only from there.
   RIFT_SOCIAL._test.openView('event'); T.slot = 2; T.draw(); assert.equal([...get('socialTabs').innerHTML.matchAll(/class="kit-tab/g)].filter(m => m).length - 1, 4); assert(page().includes('data-eskill') && !page().includes('data-eon') && !page().includes('eventGo'));

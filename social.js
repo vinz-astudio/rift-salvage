@@ -8,6 +8,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const api = () => window.RiftCloud?.social || null;
   const user = () => window.RiftCloud?.user || null;
   const signedIn = () => !!(user() && api());
+  // Features that open one at a time (app.js, FEATURES): friends, rank, duel, event. A closed key says what opens it, in one toast; true when it was closed.
+  const featureOn = name => G.featureOpen ? G.featureOpen(name) : true;
+  const featureShut = name => { if (featureOn(name)) return false; G.toast(G.featureNeed(name)); return true; };
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // Text a player typed stays as typed in every language.
   const raw = v => `<span translate="no">${esc(v)}</span>`;
@@ -215,7 +218,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (s.friends.some(f => f.uid === who.uid)) continue;
         if (s.sent.includes(who.uid)) { befriend(who, true); continue; }          // both asked: no need to wait
         if (!s.requests.some(r => r.uid === who.uid)) s.requests.push({ ...who, at });
-        addMail('player', 'notice', _t`🤝 ${who.name} 申请加你为好友`, _t('打开「好友」处理申请。'), { at, names });
+        if (featureOn('friends')) addMail('player', 'notice', _t`🤝 ${who.name} 申请加你为好友`, _t('打开「好友」处理申请。'), { at, names });   // a closed friends page gets no letter that leads to it; the request waits
       } else if (m.type === 'friend_ok') {
         befriend(who, false);
         addMail('player', 'notice', _t`🤝 ${who.name} 通过了你的好友申请`, _t`ID ${who.code}，可在「好友」里拜访。`, { at, names });
@@ -288,7 +291,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const strolled = new Set();                              // seen on this walk; nobody comes twice before everyone else had a turn
   let visiting = null, pool = [], life = null;           // life: the diner we stand in, at work (visit.js)
   async function stroll() {
-    if (guest('stroll')) return;
+    if (featureShut('friends') || guest('stroll')) return;
     G.toast(_t('正在街上寻找营业中的餐厅…'));
     try {
       const me = user().uid, fresh = l => l.filter(x => x.uid !== me && !strolled.has(x.uid));
@@ -342,7 +345,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The key for a challenge shows only at a diner that takes them.
   async function askDoor(shop) {
     try { shop.duel = !!await window.RiftCloud?.duel?.sign(shop.uid); } catch { return; }
-    if (visiting === shop && shop.duel && $('visitDuel')) $('visitDuel').hidden = false;
+    if (visiting === shop && shop.duel && featureOn('duel') && $('visitDuel')) $('visitDuel').hidden = false;
   }
   function leave() {
     if (!visiting) return;
@@ -375,14 +378,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
         ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
-        <button class="pill-btn" id="visitDuel" ${v.duel ? '' : 'hidden'}>踢馆</button>
+        <button class="pill-btn" id="visitDuel" ${v.duel && featureOn('duel') ? '' : 'hidden'}>踢馆</button>
         ${v.fromStroll ? _t('<button class="pill-btn" id="visitNext">下一家</button>') : ''}
         <button class="pill-btn amber" id="visitHome">回自己店</button>
       </div>`;
     $('visitOrder').onclick = () => openView('menu');
     if ($('visitAdd')) $('visitAdd').onclick = () => requestFriend(v);
     if ($('visitNext')) $('visitNext').onclick = stroll;
-    $('visitDuel').onclick = () => duel.choose(v.uid, 'visit');
+    $('visitDuel').onclick = () => featureShut('duel') || duel.choose(v.uid, 'visit');
     $('visitHome').onclick = leave;
   }
 
@@ -407,7 +410,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (dish.recipe.isUR && !collection) return null;
     if (collection) {
       const known = G.state.urUnlocked ||= [];
-      if (collection.rare || collection.retired || known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
+      // Not the ultra-rare, not the boss recipes (they are in no level table), and not one the diner's level has not opened.
+      if (collection.rare || collection.retired || !D.OPEN_RECIPES?.[collection.id] || G.recipeWait?.(collection.id) || known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
       known.push(collection.id);
     }
     const mine = collection ? { ...collection, isUR: true, learnedFrom: shop.name }
@@ -536,16 +540,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const tabs = $('socialTabs');
     $('socialTitle').textContent = _t('👤 个人主页');
     tabs.dataset.page = page;
-    tabs.innerHTML = `<div class="subtabs me-tabs">${Object.entries(PAGES).map(([id, [key, name]]) => `<button class="subtab-btn ${page === id ? 'active' : ''}" id="${key}" aria-pressed="${page === id}">${name}</button>`).join('')}</div>`;
+    // A page that is still closed keeps its tab, quiet and with a lock; a tap says what opens it.
+    const shut = id => GATE[id] && !featureOn(GATE[id]);
+    tabs.innerHTML = `<div class="subtabs me-tabs">${Object.entries(PAGES).map(([id, [key, name]]) => `<button class="subtab-btn ${page === id ? 'active' : ''} ${shut(id) ? 'shut' : ''}" id="${key}" aria-pressed="${page === id}" ${shut(id) ? 'aria-disabled="true"' : ''}>${shut(id) ? '<span class="lock" aria-hidden="true">🔒</span>' : ''}${name}</button>`).join('')}</div>`;
     for (const [id, [key]] of Object.entries(PAGES)) $(key).onclick = () => { ranks = ''; openView(id); };
   }
   // The boards of one scene, opened by the key in its top right corner. The player's own page has all of them.
   const RANKS = { diner: [_t('🏆 餐厅排行'), ['fame', 'fans']], boss: [_t('🏆 首领排行'), ['boss']], codex: [_t('🏆 图鉴排行'), ['codex']] };
   let ranks = '';
   function openRanks(scene) { ranks = scene; openView('board'); }
-  // Boards and the claims open with the last floor; the weekly event is open to everybody. Before that, their pages say what is coming.
-  const floorsLeft = () => D.FLOORS.length - 1 - G.state.floor;
-  const closedNote = text => `<div class="account-card me-closed"><b>${_t`🔒 再扩建 ${floorsLeft()} 次开放`}</b><small>${text}</small></div>`;
+  // Boards and the claims open at diner level 4 (D.FEATURE_LEVEL.rank), the weekly event after three bosses, duels at level 5, strolling and friends at level 3.
+  // Before that, a key says what opens it in one toast (featureShut), and the pages say it too.
+  const closedNote = text => `<div class="account-card me-closed"><b>🔒 ${G.featureNeed('rank')}</b><small>${text}</small></div>`;
   let view = null, mailTab = 'official', reviewing = null;
   function openWindow(name) {
     events.leave(); if (view === 'duel' && name !== 'duel') duel.gone();
@@ -554,7 +560,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('socialTabs').dataset.page = view;
     $('socialModal').classList.add('open');
   }
+  // The pages that wait for a feature. openView says what opens it, whoever asks: a key, a letter, a way back after signing in.
+  const GATE = { duel: 'duel', friends: 'friends', board: 'rank', marks: 'rank', event: 'event' };
   function openView(name) {
+    if (GATE[name] && featureShut(GATE[name])) return;
     if (name !== 'menu') reviewing = null;
     if (name === 'duel') return guest('duel') || duel.open();
     openWindow(name);
@@ -627,7 +636,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (view === 'board' && !ranks) meTabs(view);
       else { $('socialTitle').textContent = view === 'event' ? _t('🌀 本周活动') : RANKS[ranks][0]; $('socialTabs').innerHTML = ''; }
       if (view === 'event') events.open();
-      else if (!H.isOpen(G.state)) boards.closed(ranks && RANKS[ranks][1], _t`🔒 再扩建 ${floorsLeft()} 次开放`, _t('和好友、全部玩家比图鉴、名声、首领和人气。'));
+      else if (!H.isOpen(G.state)) boards.closed(ranks && RANKS[ranks][1], '🔒 ' + G.featureNeed('rank'), _t('和好友、全部玩家比图鉴、名声、首领和人气。'));
       else boards.open(ranks && RANKS[ranks][1], ranks === 'boss' && window.RIFT_ADVENTURE.BOSSES[G.state.adv?.raid || 0]?.key);
     }
   }
@@ -717,10 +726,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('reviewSkip').onclick = () => sendReview('');
       return;
     }
-    const left = ordersLeft(shop.uid);
+    const left = ordersLeft(shop.uid), waits = d => D.UR_RECIPES.some(r => r.id === d.id) ? G.recipeWait?.(d.id) || 0 : 0;   // the level a collection recipe waits for
     $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.D.money(G.state.gold)}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map((d, i) => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
-      return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b>${G.starCorner(d.recipe)}<small>已点 ${n} 次${known ? _t(' · 已领悟') : ''}</small></div>
+      return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b>${G.starCorner(d.recipe)}<small>已点 ${n} 次${known ? _t(' · 已领悟') : waits(d) ? ' · ' + _t`扩建到 ${waits(d)} 级才学得会` : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
     }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     window.Plating?.fill($('socialBody'), i => { const r = shop.menu[i]?.recipe; return r && { ...r, methods: window.RIFT_VISIT.methodsOf(r) }; });
@@ -767,7 +776,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<div class="mark ${m.got ? 'got' : m.ready ? 'ready' : ''}">${m.tier ? H.medal(m.id, 34) : faceOf(m.frame, 40)}<div class="mark-text"><b>${m.name}${h.times[m.id] > 1 ? ' ×' + h.times[m.id] : ''}</b><small>${m.how}${m.tier && m.frame ? _t(' · 附头像框') : ''}</small>
         ${m.id === 'rave3' && h.engraved.length ? `<small class="engraved">${h.engraved.slice(-3).map(x => _t`第 ${x.week - window.RIFT_EVENTS.FIRST + 1} 周 第 ${x.place} 名`).join(' · ')}</small>` : ''}${m.got || m.ready || m.event ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
     };
-    $('socialBody').innerHTML = `${h.open ? '' : closedNote(_t('开放后达到目标，就能领取勋章和头像框。首领时间从开放后开始记录。每周活动的勋章现在就能拿。'))}
+    $('socialBody').innerHTML = `${h.open ? '' : closedNote(_t('开放后达到目标，就能领取勋章和头像框。首领时间从开放后开始记录。'))}
       <div class="social-sub">${_t`勋章 ${medals.filter(m => m.got).length} / ${medals.length} · 最多展示 ${H.SHOWN} 枚`}</div>
       ${marks.map(row).join('')}`;
     act('claim', renderMarks, id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(m.tier && m.frame ? _t`🏅 获得勋章和头像框「${m.name}」` : m.tier ? _t`🏅 获得勋章「${m.name}」` : _t`🏅 获得头像框「${m.name}」`); } });
@@ -777,18 +786,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Keys on the live view ----
   function paintBadges() {
-    const n = unread(), m = $('mailBadge'), f = $('friendBadge'), req = signedIn() ? S().requests.length : 0;      // a guest cannot answer them
+    const n = unread(), m = $('mailBadge'), f = $('friendBadge'), req = signedIn() && featureOn('friends') ? S().requests.length : 0;      // a guest cannot answer them, nor can a diner whose friends are closed
     m.hidden = !n; m.textContent = n > 99 ? '99+' : n;
     f.hidden = !req; f.textContent = req;
+    // The keys of features that are still closed stay in their place, quiet, with a lock.
+    for (const [id, name] of [['btnStroll', 'friends'], ['btnFriends', 'friends'], ['btnDuel', 'duel'], ['btnRankDiner', 'rank'], ['btnRankBoss', 'rank'], ['btnRankCodex', 'rank']]) lock($(id), !featureOn(name));
+  }
+  function lock(key, shut) {
+    key?.classList?.toggle?.('shut', shut); key?.setAttribute?.('aria-disabled', String(shut));
+    const had = key?.querySelector?.(':scope > .lock');
+    if (shut && !had) key?.insertAdjacentHTML?.('afterbegin', '<span class="lock" aria-hidden="true">🔒</span>');
+    else if (!shut && had) had.remove();
   }
   function paintDock() { $('socialDock').hidden = !!visiting; }
-  // Boards and claims open with the last floor, as a present for finishing it.
+  // Boards and claims open at diner level 4. A save with everything open (from before the levels) gets no letter about it.
   function openCard() {
+    paintBadges();                      // the keys of features that have just opened lose their lock
     if (!H.isOpen(G.state)) return;
     const h = H.of(G.state);
     if (h.told) return;
     h.told = true;
-    addMail('game', 'notice', _t('🏆 排行和成就开放了'), _t('餐厅完成了最后一次扩建。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；点左上角的头像，可以领取头像框和勋章。'));
+    if (!G.state.open?.all) addMail('game', 'notice', _t('🏆 排行和成就开放了'), _t`餐厅扩建到 ${D.FEATURE_LEVEL.rank} 级了。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；点左上角的头像，可以领取头像框和勋章。`);
     G.save();
   }
 
@@ -815,12 +833,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const g = G.state.guide;
     if (signedIn() && !G.synced || !(g?.done || g?.off || g?.at?.[0] >= 5)) return;
     let any = false;
-    for (const { id, go, known, title, text } of LETTERS) if (!(G.state.lessons?.n[known] > 0) && addMail('official', 'notice', title, text, { id, go })) any = true;
+    for (const { id, go, known, title, text } of LETTERS) if (!(G.state.lessons?.n[known] > 0) && (!GATE[go] || featureOn(GATE[go])) && addMail('official', 'notice', title, text, { id, go })) any = true;
     if (any) G.save();
   }
 
   $('btnMail').onclick = () => openView('mail');
-  $('btnStroll').onclick = stroll;
+  $('btnStroll').onclick = stroll;                                   // stroll and openView say what a closed feature waits for
   $('btnDuel').onclick = () => openView('duel');
   $('btnFriends').onclick = () => openView('friends');
   $('btnMe').onclick = () => openView('me');

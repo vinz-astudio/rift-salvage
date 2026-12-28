@@ -176,6 +176,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     queue: [],
     guests: [],             // on their feet inside: walking to a table, or waiting for one
     books: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [], fame: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [] } },   // the diner's gold and reputation, see book()
+    specials: { day: '', energy: 0, swap: 0, due: {}, met: [], ate: [], lure: 0 },   // special guests (D.SPECIAL_GUESTS): today's gifts given, the seconds each kind still waits for its first visit, the kinds met, dishes the elder ate, the end of the inspector's lure
     regulars: {},           // by picture: on how many of the diner's days they ate here, and how the last visit went
     fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
     autoClose: false,       // the player's switch: close while nothing can be cooked
@@ -205,6 +206,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
+    open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS)
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
@@ -325,6 +327,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const rose = (dish.edibleStars || 0) < recipe.edibleStars, was = rose && D.getDishMaxPrice(dish), at = save.menu?.[dish.id];
       Object.assign(dish, urDish(recipe));
       if (rose && at && at.price === was) at.price = D.getDishMaxPrice(dish);
+      if (at && at.price > D.getDishMaxPrice(dish)) at.price = D.getDishMaxPrice(dish);   // a recipe that got cheaper (new ingredients): never above its new top
     }
     // Three collection recipes became ultra-rare. Whoever learned one has found it: it counts in the codex, and no card tells of it.
     if (!Array.isArray(save.rares)) save.rares = [];
@@ -424,6 +427,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const f = pick(hid.f, 'f'), t = pick(hid.t, 't'), n = pick(f + t, 'n');
       return f || t ? [[id, { ...(f ? { f } : {}), ...(t ? { t } : {}), ...(n ? { n } : {}) }]] : [];
     }));
+    // What each level opens. Only a save that says `all` stays open: a new game is never made `all` here (loadState does that for a save without `open`).
+    const op = obj(save.open) ? save.open : {}, lastLevel = D.FLOORS.length;
+    save.open = { all: op.all === true, foods: [...new Set((Array.isArray(op.foods) ? op.foods : []).filter(id => typeof id === 'string' && D.OPEN_FOODS[id]))],
+      gifts: [...new Set((Array.isArray(op.gifts) ? op.gifts : []).filter(n => Number.isInteger(n) && n > 1 && n <= lastLevel))].sort((a, b) => a - b),
+      feats: [...new Set((Array.isArray(op.feats) ? op.feats : []).filter(id => D.FEATURE_IDS.includes(id)))],
+      ...(Array.isArray(op.taken) && op.taken.some(k => /^boss\d?_d[1-4]$/.test(k)) ? { taken: [...new Set(op.taken.filter(k => /^boss\d?_d[1-4]$/.test(k)))] } : {}),   // first-win gifts of the bosses already given (bossKey of the boss and difficulty)
+      ...(obj(op.part) && Object.keys(op.part).length ? { part: Object.fromEntries(Object.entries(op.part).map(([lv, n]) => [whole(lv, lastLevel), whole(n, 9)]).filter(([lv, n]) => lv > 1 && n > 0)) } : {}) };
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     save.duel = window.RIFT_DUEL.normalize(save.duel);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
@@ -634,10 +644,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let overflowed = false;
     for (let k = 0; k < dropCount; k++) {
       const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
-      let pool = itemsByTier[tier].filter(id => !picked.has(id) && (k === 0 ? D.ITEMS[id].cat === target.enemy.cat : true));
-      if (!pool.length) pool = itemsByTier[tier].filter(id => !picked.has(id));
-      if (!pool.length) pool = itemsByTier[tier];
-      pool = D.drawList(pool, k === 0 && pool.some(id => D.ITEMS[id].cat === target.enemy.cat) ? [target.enemy.cat] : null);
+      const pool = foodPool(tier, k === 0 ? [target.enemy.cat] : null, picked);   // the first drop is of the foe's kind; open foods only
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
       const qty = D.found(id, lv);
@@ -898,6 +905,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!saved.story) parsed.story = { seen: [], old: true };   // a save from before the story: story.js sorts out what it has reached
+      if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -972,7 +980,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (done && o.only) return last.then(() => open(o, field));     // news, such as a rare find by a guest, waits: it must not shut a question or a name being typed
       if (done) done(null);
       if (!box) { box = document.createElement('div'); box.className = 'ask-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); $('app').appendChild(box); }
-      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
+      box.innerHTML = `<div class="ask-card${o.danger ? ' danger' : ''}${o.rare ? ' rare' : ''}${o.cls ? ' ' + o.cls : ''}">${o.icon ? `<div class="ask-icon" aria-hidden="true">${o.icon}</div>` : ''}<h3>${esc(o.title)}</h3>`
         + `${o.text ? `<p>${o.html ? o.text : esc(o.text)}</p>` : ''}${field}<div class="ask-keys">${o.only ? '' : `<button class="ask-no" data-ask="no">${esc(o.no || _t('取消'))}</button>`}`
         + `<button class="ask-yes" data-ask="yes">${esc(o.yes || _t('确定'))}</button></div></div>`;
       box.classList.add('open');
@@ -1062,6 +1070,255 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // How many recipes of the collection (D.COLLECTION, 108) are learned. A retired one that was learned long ago is not counted: never above the whole.
   const collectedCount = () => D.COLLECTION.filter(r => state.urUnlocked.includes(r.id)).length;
+
+  // ---- What each diner level opens. The tables (D.OPEN_FOODS, D.OPEN_RECIPES, D.OPEN_FURNITURE, D.OPEN_LOOKS, D.LEVEL_GIFTS) are at the end of recipes-ur.js; level = state.floor + 1.
+  // One helper decides each thing, and every source of food, every build page and every list asks it. With `open.all` nothing is closed (a save from before this).
+  // What the player found, owns, has learned or has in use is always open. Junk is always open, and so is anything that is in no table.
+  const dinerLevel = () => (state.floor || 0) + 1;
+  const allOpen = () => state.open?.all === true;
+  const waitsFor = (table, id) => { const lv = table[id]; return lv && lv > dinerLevel() && !allOpen() ? lv : 0; };   // the level an id waits for, 0 when the level has it open
+  const baseFood = id => String(id).replace(/__up$/, '');                                                           // an evolved find is open when its food is
+  const inStores = id => state.vault?.[id] > 0 || (state.boxes || []).some(b => b.some(it => it.id === id)) || (state.staging || []).some(it => it.id === id);
+  function foodOpen(id) {
+    const base = baseFood(id), def = D.ITEMS[base];
+    if (!def || def.cat === 'junk' || !waitsFor(D.OPEN_FOODS, base)) return true;
+    return !!(state.open?.foods?.includes(base) || state.discoveredItems?.includes(base) || inStores(base));
+  }
+  function furnOpen(id) {
+    if (!waitsFor(D.OPEN_FURNITURE, id)) return true;
+    return (state.furnitureInv?.[id] || 0) > 0 || !!state.plans?.includes(id) || [...(state.layout || []), ...(state.front?.items || [])].some(n => n.id === id) || inStores('furn:' + id) || inStores('plan:' + id);
+  }
+  // kind: base, paper, color, item (wall pieces), front, outdoor or floor. Owned or in use counts.
+  function lookOpen(kind, id) {
+    if (!waitsFor(D.OPEN_LOOKS[kind] || {}, id)) return true;
+    const w = state.walls || {}, f = state.front || {};
+    if (kind === 'floor') return state.floorStyle === id || !!state.ownedFloors?.includes(id);
+    if (kind === 'front') return f.styleId === id || !!f.ownedStyles?.includes(id);
+    if (kind === 'item') return (w.inv?.[id] || 0) > 0 || !!w.items?.some(n => n.id === id);
+    if (kind === 'outdoor') return (f.inv?.[id] || 0) > 0 || !!f.items?.some(n => n.id === id);
+    return w[kind] === id || !!w.owned?.includes(id);
+  }
+  // A recipe the level has not opened. A learned one is open; one that is in no table (boss recipes, ultra-rare ones) is not opened by level.
+  const recipeOpen = id => !waitsFor(D.OPEN_RECIPES, id) || state.urUnlocked.includes(id);
+  // What may be drawn or handed over by level: in the table, open, and (for a draw) not known.
+  const recipeDrawable = id => !!D.OPEN_RECIPES[id] && recipeOpen(id);
+  // The level a thing waits for, 0 when it is open now. For the pages that say so.
+  const foodWait = id => foodOpen(id) ? 0 : D.OPEN_FOODS[baseFood(id)];
+  const furnWait = id => furnOpen(id) ? 0 : D.OPEN_FURNITURE[id];
+  const lookWait = (kind, id) => lookOpen(kind, id) ? 0 : D.OPEN_LOOKS[kind][id];
+  const recipeWait = id => recipeOpen(id) ? 0 : D.OPEN_RECIPES[id];
+  // The foods of one tier a draw may hand out, as the weighted list of D.drawList: open ones only. cats asks for kinds; taken: ids this draw has given already.
+  // When no open food of the kind is left in the tier, the draw goes down a tier in the SAME kind. Only junk, or no kind asked, may take another kind of the same tier.
+  function foodPool(tier, cats = null, taken = new Set(), pure = false) {
+    const loose = !cats || cats.includes('junk'), of = ids => cats ? ids.filter(id => cats.includes(D.ITEMS[id].cat)) : ids, fresh = ids => ids.filter(id => !taken.has(id));
+    for (let t = tier; t >= 0; t--) {
+      const open = itemsByTier[t].filter(foodOpen), own = of(open), left = fresh(own), rest = fresh(open).length ? fresh(open) : open;
+      if (own.length) return pure ? D.drawList(left.length ? left : own, null, true) : D.drawList(rest, cats);   // the tier was promised: with all of the kind taken, a new one of another kind, not one twice
+      if (loose && open.length) return D.drawList(rest, cats);
+    }
+    return D.drawList(itemsByTier[0].filter(foodOpen), null);
+  }
+  // Two saves into one: `all` if either is (a save without `open` is from before this), the lists are unions. part keeps the larger count of each level.
+  function mergeOpen(a, b) {
+    const join = (x, y) => [...new Set([...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])])], gifts = join(a?.gifts, b?.gifts).sort((p, q) => p - q), part = {};
+    for (const lv of join(Object.keys(a?.part || {}), Object.keys(b?.part || {}))) if (!gifts.includes(+lv)) part[lv] = Math.max(a?.part?.[lv] || 0, b?.part?.[lv] || 0);
+    const taken = join(a?.taken, b?.taken);
+    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, feats: join(a?.feats, b?.feats), ...(taken.length ? { taken } : {}), ...(Object.keys(part).length ? { part } : {}) };
+  }
+  // The recipe a gift hands over: a tier gives a random open recipe of it that is not learned yet; an id gives that recipe, or if it is known another open one of its tier. Null: none open.
+  function giftRecipe(gift) {
+    const free = r => recipeDrawable(r.id) && !state.urUnlocked.includes(r.id), named = typeof gift === 'string' ? D.UR_RECIPES.find(r => r.id === gift) : null;
+    if (named && free(named)) return named;
+    const list = D.COLLECTION.filter(r => r.tier === (named ? named.tier : gift) && free(r));
+    return list[Math.floor(Math.random() * list.length)] || null;
+  }
+  // Hands over the gifts of every level reached, each one once. `part` keeps how many of a level were given; a level is in `gifts` only when all of it was.
+  // What no open recipe can be given waits for the next try (the next expansion, or the next load). Gives back the recipes handed over now.
+  function handOutGifts() {
+    const o = state.open, given = [];
+    for (let lv = 2; lv <= dinerLevel(); lv++) {
+      const list = D.LEVEL_GIFTS[lv - 1] || [];
+      if (!list.length || o.gifts.includes(lv)) continue;
+      o.part ||= {};
+      for (let i = o.part[lv] || 0; i < list.length; i++) {
+        const r = giftRecipe(list[i]);
+        if (!r) break;
+        learnUR(r); given.push(r); o.part[lv] = i + 1;
+      }
+      if ((o.part[lv] || 0) >= list.length) { o.gifts.push(lv); o.gifts.sort((p, q) => p - q); delete o.part[lv]; }
+    }
+    if (o.part && !Object.keys(o.part).length) delete o.part;
+    return given;
+  }
+  // What reaching a level opens, by the tables: { foods, furn, looks: [[kind, id]], recipes }. Foods best first.
+  function opensAt(lv) {
+    const at = table => Object.keys(table).filter(id => table[id] === lv);
+    return { foods: at(D.OPEN_FOODS).filter(id => D.ITEMS[id]).sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier), furn: at(D.OPEN_FURNITURE), recipes: at(D.OPEN_RECIPES),
+      looks: Object.entries(D.OPEN_LOOKS).flatMap(([kind, table]) => at(table).map(id => [kind, id])), gifts: (D.LEVEL_GIFTS[lv - 1] || []).length };
+  }
+  const looksName = (kind, id) => (kind === 'item' ? D.WALL_ITEMS : kind === 'outdoor' ? D.OUTDOOR_ITEMS : kind === 'front' ? D.FRONT_STYLES : kind === 'floor' ? D.FLOOR_STYLES : kind === 'base' ? D.WALL_BASES : kind === 'paper' ? D.WALL_PAPERS : D.WALL_COLORS).find(x => x.id === id);
+  const giftGroup = (lv, gifts) => gifts.length && { title: _t('送你的菜谱'), count: gifts.length, html: gifts.map(r => `<i class="gift">${recipePage(r, 58)}<b>${plainName(r.name.replace(_t('【UR】'), ''))}</b></i>`).join('') };
+  // ---- Features that open one at a time: some at a diner level (D.FEATURE_LEVEL), some with boss wins. featureOpen asks, and every key, page, dot, quest, lesson and letter
+  // that leads into one asks first. What is in use is open; what once opened is kept in state.open.feats, so unlocking never closes again. `open.all` has them all.
+  const winsAt = () => window.RIFT_ADVENTURE.bossesBeaten(state.bestTimes);
+  const FEATURES = [
+    { id: 'friends', ico: '🤝', name: _t('逛街和好友'), about: _t('去别人的店吃饭，加好友，互相拜访。'), level: D.FEATURE_LEVEL.friends, used: () => !!state.social?.friends?.length },
+    { id: 'rank', ico: '🏆', name: _t('排行和成就'), about: _t('和好友、全部玩家比成绩，领头像框和勋章。'), level: D.FEATURE_LEVEL.rank, used: () => false },
+    { id: 'duel', ico: '🔪', name: _t('踢馆'), about: _t('和别的店长比刀工，赢走对方押上的名声。'), level: D.FEATURE_LEVEL.duel, used: () => !!(state.duel?.auto || state.duel?.set) },
+    { id: 'event', ico: '🌀', name: _t('每周活动'), about: _t('每周一位打不死的首领，比总伤害，领奖励。'), bosses: 3,
+      used: () => { const h = window.RIFT_HONORS.of(state); return !!(h.event.best || h.event.used || h.event.sent || h.prizes.length); } },
+    { id: 'shop', ico: '⚗️', name: _t('加工坊'), about: _t('在工厂把 III 级食材做成更高级的。'), win: 'normal',
+      used: () => !!(state.makers?.some(m => m?.id) || D.FARM.halls.slice(0, state.farmHalls || 0).some(h => h.kind === 'make')) },
+    { id: 'sweep', ico: '⚡', name: _t('速战'), about: _t('打赢过的首领，不用再打，直接领奖励。'), win: 'any', used: () => false }
+  ];
+  const featureMet = f => f.level ? dinerLevel() >= f.level : f.bosses ? winsAt() >= f.bosses : f.win === 'normal' ? window.RIFT_ADVENTURE.normalBeaten(state.bestTimes) : winsAt() > 0;
+  const featureOf = id => FEATURES.find(f => f.id === id);
+  const featureOpen = id => { const f = featureOf(id); return !f || allOpen() || !!state.open?.feats?.includes(id) || featureMet(f) || f.used(); };
+  // What opens it, in the words of a closed key's toast.
+  function featureNeed(id) {
+    const f = featureOf(id);
+    return f.level ? _t`扩建到 ${f.level} 级开放` : f.bosses ? _t`再打败 ${Math.max(1, f.bosses - winsAt())} 位首领开放` : f.win === 'normal' ? _t('打赢一位「普通」首领开放') : _t('打赢一位首领开放');
+  }
+  // A closed key says what opens it, once. True when it was closed.
+  const featureShut = id => { if (featureOpen(id)) return false; toast(featureNeed(id)); return true; };
+  // Keeps what is open for good. A boss win (byWin) also puts what it opened on the list for its card.
+  let newFeatures = [];
+  function lockIn(byWin = false) {
+    const o = state.open;
+    if (!o || allOpen()) return [];
+    o.feats ||= [];
+    const fresh = FEATURES.filter(f => !o.feats.includes(f.id) && (featureMet(f) || f.used()));
+    for (const f of fresh) o.feats.push(f.id);
+    if (byWin) newFeatures.push(...fresh.filter(f => !f.level));
+    return fresh;
+  }
+  const featureRows = list => list.map(f => `<i class="gift"><span aria-hidden="true">${f.ico}</span><b>${f.name}<small>${f.about}</small></b></i>`).join('');
+  // The card of a feature a boss win opened, shown once the result page is closed.
+  function tellFeatures() {
+    if (!newFeatures.length || away) return;
+    const list = newFeatures; newFeatures = [];
+    cue('upgrade');
+    Promise.resolve(ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: _t('新玩法'), text: `<span class="opens"><span class="opens-group"><b>${_t('新玩法')}<em>${list.length}</em></b><span class="opens-pics">${featureRows(list)}</span></span></span>`, yes: _t('好') })).catch(() => {});
+  }
+  // ---- What the first win by hand of a boss gives (D.BOSS_GIFTS). state.open.taken keeps what was given: bossKey(boss, difficulty), for 简单, 普通, 困难 and 地狱.
+  // A win at a higher difficulty gives the lower ones not yet given. 简单 and 普通: 3 foods (open for good, 2 pieces of each). 困难: a title, a frame and a medal (honors.js: they wait to be
+  // claimed in the portrait window). 地狱: the same, and the recipe of the boss, once. All five beaten at 困难: the pan. Practice and quick wins never come here.
+  const takenGift = (key, grade) => !!state.open?.taken?.includes(window.RIFT_ADVENTURE.bossKey(key, grade));
+  const noGifts = () => ({ foods: [], recipes: [], marks: [], pan: false });
+  function givePan() {
+    const A = window.RIFT_ADVENTURE;
+    if (state.rares.includes('star_pan') || !A.BOSSES.every(b => A.bossBeaten(state.bestTimes, b.key, 2))) return false;
+    state.rares.push('star_pan'); A.gainGear(state.adv, 'star_pan');
+    if (!state.adv.locked.includes('star_pan')) state.adv.locked.push('star_pan');
+    return true;
+  }
+  function giveBossGifts(key, top) {
+    const o = state.open, got = noGifts(), table = D.BOSS_GIFTS[key];
+    if (!o || !table) return got;
+    for (let g = 0; g <= top; g++) {
+      if (takenGift(key, g)) continue;
+      (o.taken ||= []).push(window.RIFT_ADVENTURE.bossKey(key, g));
+      for (const id of table.foods[g] || []) {
+        if (!D.ITEMS[id]) continue;
+        if (!o.foods.includes(id)) o.foods.push(id);
+        state.vault[id] = (state.vault[id] || 0) + 2; markDiscoveredItem(id); got.foods.push(id);
+      }
+      const r = g === 3 && D.UR_RECIPES.find(x => x.id === table.recipe);
+      if (r && !state.urUnlocked.includes(r.id)) { learnUR(r); got.recipes.push(r); }
+      if (g >= 2 && window.RIFT_HONORS.isOpen(state)) got.marks.push(key + (g === 2 ? '_h' : '_x'));
+    }
+    return got;
+  }
+  // The groups of a card for what was given: [{ title, count, html }].
+  function giftGroups(got) {
+    const H = window.RIFT_HONORS;
+    return [got.foods.length && { title: _t('新食材（各 2 份）'), count: got.foods.length, html: got.foods.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') },
+      got.recipes.length && { ...giftGroup(0, got.recipes), title: _t('首领招牌菜') },
+      got.marks.length && { title: _t('称号、头像框和勋章'), count: got.marks.length, html: got.marks.map(id => `<i class="gift">${H.medal(id, 30)}<b>${H.MARKS.find(m => m.id === id).name}<small>${_t('在「头像」里领取')}</small></b></i>`).join('') },
+      got.pan && { title: _t('奇珍'), count: 1, html: `<i class="gift">${D.rarePic('star_pan')}<b>${D.EQUIP_ITEMS.star_pan.name}<small>${_t('已放进装备仓库，并且上了锁。')}</small></b></i>` }].filter(Boolean);
+  }
+  const groupHtml = g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`;
+  // After a win by hand: the gifts of its difficulty, as the block of the result page.
+  function bossWin(key, grade) {
+    lockIn(true);
+    const got = giveBossGifts(key, grade);
+    if (grade >= 2 && givePan()) got.pan = true;
+    const groups = giftGroups(got);
+    return groups.length ? `<div class="first-gifts"><b>${_t('首次打赢奖励')}</b><span class="opens">${groups.map(groupHtml).join('')}</span></div>` : '';
+  }
+  // What a save with wins from before is owed: the gifts of the best win at each boss, and the pan. Gives them (once, open.taken) and says what.
+  function owedBossGifts() {
+    const A = window.RIFT_ADVENTURE, all = noGifts();
+    for (const b of A.BOSSES) {
+      const top = [3, 2, 1, 0].find(g => A.bossBeaten(state.bestTimes, b.key, g));
+      if (top === undefined) continue;
+      const got = giveBossGifts(b.key, top);
+      all.foods.push(...got.foods); all.recipes.push(...got.recipes); all.marks.push(...got.marks);
+    }
+    all.pan = givePan();
+    return all;
+  }
+  // The line on the page of each difficulty: what its first win gives, and whether it was taken.
+  function firstGiftLine(key, grade) {
+    const table = D.BOSS_GIFTS[key];
+    if (!table) return '';
+    const taken = takenGift(key, grade), recipe = D.UR_RECIPES.find(x => x.id === table.recipe);
+    const what = grade < 2 ? `<span class="opens-pics">${table.foods[grade].map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('')}</span>`
+      : grade === 2 ? _t('称号、头像框和勋章') : _t`称号、头像框、勋章和菜谱「${plainName(recipe.name)}」`;
+    return `<span class="first-line${taken ? ' taken' : ''}"><b>${_t('首次打赢')}</b> ${what}${taken ? ' · ' + _t('已拿过') : ''}</span>`;
+  }
+  // The fold on the expansion page: what is still to come, and what opens it. A save with everything open has no such page.
+  function comingFold() {
+    const list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id)), staff = allOpen() ? [] : D.SPECIAL_STAFF.filter(k => dinerLevel() < k.level && !state.staff.some(e => e.perk === k.id)), guests = allOpen() ? [] : D.SPECIAL_GUESTS.filter(k => dinerLevel() < k.level);
+    return list.length || staff.length || guests.length ? `<details class="rule-fold coming-fold" data-fold="coming"><summary>${_t('以后还会开放')}</summary><ul>${list.map(f => `<li><span aria-hidden="true">${f.ico}</span> <b>${f.name}</b> <small>${featureNeed(f.id)}</small></li>`).join('')}${guests.map(k => `<li><span aria-hidden="true">${k.sign}</span> <b>${k.name}</b> <small>${_t`扩建到 ${k.level} 级开放`}</small></li>`).join('')}${staff.map(k => `<li><span aria-hidden="true">${k.roles[0] === 'chef' ? '👨‍🍳' : '🏃'}</span> <b>${k.name}</b> <small>${_t`扩建到 ${k.level} 级开放`}</small></li>`).join('')}</ul></details>` : '';
+  }
+  // The groups of the card of an expansion, in this order: each is (level, what was given) => { title, count, html } or null. Later features add theirs before the gifts.
+  const openGroups = [
+    lv => { const list = FEATURES.filter(f => f.level === lv); return list.length && { title: _t('新玩法'), count: list.length, html: featureRows(list) }; },
+    lv => { const list = D.SPECIAL_GUESTS.filter(k => k.level === lv); return list.length && { title: _t('新客人'), count: list.length,
+      html: list.map(k => `<i class="gift"><span class="staff-sprite-thumb" style="background-position:${spriteThumbPos(k.look)};"></span><b>${k.name}<small>${k.wants}</small></b></i>`).join('') }; },
+    lv => { const list = D.SPECIAL_STAFF.filter(k => k.level === lv); return list.length && { title: _t('新人才'), count: list.length,
+      html: list.map(k => `<i class="gift"><span class="staff-sprite-thumb" style="background-position:${spriteThumbPos(k.look[k.roles[0]])};"></span><b>${k.name}<small>${k.skill}</small></b></i>`).join('') }; },
+    lv => { const ids = opensAt(lv).foods; return ids.length && { title: _t('新食材'), count: ids.length, html: ids.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') }; },
+    lv => { const list = opensAt(lv).furn.map(id => D.FURNITURE.find(f => f.id === id)).filter(Boolean); return list.length && { title: _t('新家具'), count: list.length, html: list.map(f => `<i title="${plainName(f.name)}">${furnitureIcon(f)}</i>`).join('') }; },
+    lv => { const list = opensAt(lv).looks.map(([kind, id]) => [kind, looksName(kind, id)]).filter(x => x[1]); return list.length && { title: _t('新外观'), count: list.length,
+      html: list.map(([kind, x]) => kind === 'item' ? `<i title="${plainName(x.name)}">${wallIcon(x)}</i>` : kind === 'outdoor' ? `<i title="${plainName(x.name)}">${furnitureIcon(x)}</i>` : `<i class="word">${plainName(x.name)}</i>`).join('') }; },
+    lv => { const n = opensAt(lv).recipes.length; return n && { title: _t('新菜谱可以找到'), count: n, html: '' }; },
+    giftGroup
+  ];
+  // The card after an expansion. lv: the new level, or 0 for gifts that were owed to a save from before (one message for all of them). A save with everything open only hears of its gifts.
+  function showOpens(lv, gifts, more = []) {
+    const groups = [...(lv && !allOpen() ? openGroups : [giftGroup]).map(g => g(lv, gifts)).filter(Boolean), ...more];
+    if (!groups.length || away) return Promise.resolve(false);
+    const text = `<span class="opens">${groups.map(groupHtml).join('')}</span>`;
+    cue('upgrade'); paintPages();
+    return ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: lv ? _t`扩建到 ${lv} 级` : more.length ? _t('补送的奖励') : _t('补送的菜谱'), text, yes: _t('好') });
+  }
+  // After an expansion to the level now reached: the gifts, then the card.
+  function afterExpand() {
+    lockIn();
+    const gifts = handOutGifts();
+    saveState();
+    showOpens(dinerLevel(), gifts);
+  }
+  // On load: gifts owed to a save from before, once, as one message.
+  // The first-win gifts of bosses already beaten come in the same message.
+  function catchUpGifts() {
+    const gifts = handOutGifts(), owed = giftGroups(owedBossGifts());
+    if (!gifts.length && !owed.length) return;
+    saveState();
+    showOpens(0, gifts, owed);
+  }
+  setTimeout(catchUpGifts, 1200);
+  // One line under the expansion row: what the next level opens. A save with everything open hears only of the gifts.
+  function nextOpens() {
+    const lv = dinerLevel() + 1, o = lv <= D.FLOORS.length && opensAt(lv);
+    if (!o) return '';
+    const parts = allOpen() ? [] : [...FEATURES.filter(f => f.level === lv).map(f => f.name), ...D.SPECIAL_GUESTS.filter(k => k.level === lv).map(k => _t`客人 ${k.name}`), ...D.SPECIAL_STAFF.filter(k => k.level === lv).map(k => _t`人才 ${k.name}`), o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
+    parts.push(o.gifts && _t`送 ${o.gifts} 道菜谱`);
+    const list = parts.filter(Boolean);
+    return list.length ? _t('下一级开放：') + list.join(' · ') : '';
+  }
   // Something ultra-rare may turn up each time `on` happens, one at a time, and never the same one twice. A card tells of it once the result is on the screen.
   const rareText = r => { const x = !r.own ? r : r.tab === 'recipe' ? D.UR_RECIPES.find(y => y.id === r.id) : r.tab === 'furn' ? D.FURNITURE.find(y => y.id === r.id) : D.EQUIP_ITEMS[r.id];
     return { name: x.name.replace(_t('【UR】'), ''), desc: x.desc || x.bonusText }; };
@@ -1087,7 +1344,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { name, desc } = rareText(r), page = Object.values(CODEX).flat().find(([tab]) => tab === r.tab)[1];
     const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
     pushEvent(_t`✨ 找到奇珍「${name}」`);
-    setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }); }, 700);
+    setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: r.tab === 'recipe' ? recipePage(D.UR_RECIPES.find(x => x.id === r.id), 104) : D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }); paintPages(); }, 700);
   }
   function pushEvent(txt) {
     if (away) return;
@@ -1105,7 +1362,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const d = ms ? new Date(ms) : new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || state[t.needs]?.auto || state[t.needs]?.set);
+  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || (state[t.needs]?.auto || state[t.needs]?.set) && featureOpen(t.needs));
   function ensureDailyQuests() {
     const today = todayKey();
     if (state.daily.date === today && Array.isArray(state.daily.quests) && state.daily.quests.length === 4) {
@@ -1347,9 +1604,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const itemsByTier = D.TIERS.map(({ id }) =>
     Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier === id));
   function pickItemFromCat(cat, wantTier, seed, picked = new Set()) {
-    let available = itemsByTier[wantTier].filter(k => !picked.has(k));
-    if (!available.length) available = itemsByTier[wantTier];
-    const pool = D.drawList(available, [cat]);
+    const pool = foodPool(wantTier, [cat], picked);   // open foods only; the same kind a tier down when none is left
     return pool[seed % pool.length];
   }
   // Only the highest unlocked tier gains weight. Keep the table in data.js immutable.
@@ -1853,7 +2108,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   const MIMIC_ODDS = .25;                                                  // a chest that bites
-  const inChests = f => f.id !== 'f_counter' && !f.rare;
+  const inChests = f => f.id !== 'f_counter' && !f.rare && furnOpen(f.id);   // only what the diner's level has opened
   function winChest(target, taps = 0) {
     advanceDailyQuest('chest_open', 1);                                    // one that bites was opened too
     if (target.mimic ?? Math.random() < MIMIC_ODDS) {
@@ -1873,9 +2128,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let overflowed = false;
     for (let k = 0; k < matCount; k++) {
       const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
-      let pool = itemsByTier[tier].filter(id => !picked.has(id));
-      if (!pool.length) pool = itemsByTier[tier];
-      pool = D.drawList(pool);
+      const pool = foodPool(tier, null, picked);
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
       const qty = (1 + Math.floor(Math.random() * (2 + Math.floor(target.level / 2))) + (pace === 'fast' ? 1 : 0) + (k < extra ? 1 : 0)) * D.found(id, target.level);
@@ -3426,7 +3679,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- UR Recipe Roll (Scaled by Explore Level) & Traveling Merchant ----
   function rollURRecipe(level) {
     const lvDef = D.getExploreLevelDef(level);
-    const recipe = D.drawRecipe(state.urUnlocked, lvDef.urRate);
+    const recipe = D.drawRecipe(state.urUnlocked, lvDef.urRate, Math.random, recipeDrawable);   // open recipes only; boss recipes are never drawn
     return recipe ? learnUR(recipe) : null;
   }
   function learnUR(ur) {
@@ -3446,7 +3699,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const lvDef = D.MERCHANT_LEVELS[mLv - 1];
     const count = lvDef.minItems + Math.floor(Math.random() * (lvDef.maxItems - lvDef.minItems + 1));
 
-    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= TRADER_TOP);
+    const allKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= TRADER_TOP && foodOpen(k));
     const specKeys = allKeys.filter(k => tradersOf(k).includes(mType));
     const pool = specKeys.length >= count ? [...specKeys] : [...specKeys, ...allKeys.filter(k => !specKeys.includes(k))];
     for (let i = pool.length - 1; i > 0; i--) {
@@ -3461,7 +3714,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     const furnOffer = [];
     if (mType.sellsFurniture) {
-      const fPool = D.FURNITURE.filter(f => !f.rare);
+      const fPool = D.FURNITURE.filter(f => !f.rare && furnOpen(f.id));
       for (let i = fPool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [fPool[i], fPool[j]] = [fPool[j], fPool[i]];
@@ -3493,9 +3746,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     const pace = capturePace();
     const mainQty = target.quantity ?? captureQuantity(target.itemId, target.level);
-    const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning && comesAlong(k));
+    const seasKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].isSeasoning && comesAlong(k) && foodOpen(k));
     const lowJunkKeys = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].cat === 'junk' && comesAlong(k));
-    const pickJunk = lowJunkKeys.length && Math.random() < 0.45;
+    const pickJunk = lowJunkKeys.length && (!seasKeys.length || Math.random() < 0.45);
     const bonusPool = pickJunk ? lowJunkKeys : seasKeys;
     const bonusId = bonusPool[Math.floor(Math.random() * bonusPool.length)];
     const bonusQty = paceQty(pace, pickJunk ? 1 : 3) * D.found(bonusId, target.level);
@@ -4275,13 +4528,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
     const floors = D.FLOOR_STYLES || [];
     const hasFloor = f => !f.price || (state.ownedFloors || ['checker']).includes(f.id);
-    const floorGroup = floors.length ? _t`<div class="sub-head">地面材质</div><div class="wall-choices">${floors.map(f => `
+    // Looks the diner's level has not opened come after the open ones, greyed and not for sale: those of the next two levels, and one line for all the rest on the page.
+    let later = 0;
+    const seen = (kind, list) => { const wait = x => lookWait(kind, x.id), shutAll = list.filter(wait), near = shutAll.filter(x => wait(x) <= dinerLevel() + 2); later += shutAll.length - near.length; return [...list.filter(x => !wait(x)), ...near]; };
+    const shutKey = (kind, x, inner) => `<button class="shut" disabled aria-disabled="true">${inner}${x.name}<small>${_t`扩建到 ${lookWait(kind, x.id)} 级开放`}</small></button>`;
+    const floorSwatch = f => `<i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>`;
+    const floorGroup = floors.length ? _t`<div class="sub-head">地面材质</div><div class="wall-choices">${seen('floor', floors).map(f => lookWait('floor', f.id) ? shutKey('floor', f, floorSwatch(f)) : `
       <button class="${state.floorStyle === f.id ? 'on' : ''}" aria-pressed="${state.floorStyle === f.id}" data-flrid="${f.id}" ${hasFloor(f) || state.gold >= f.price ? '' : 'disabled'} title="${f.desc}">
-        <i class="floor-swatch"><span style="background:${f.a}"></span><span style="background:${f.b}"></span><span style="background:${f.b}"></span><span style="background:${f.a}"></span></i>${f.name}<small>${state.floorStyle === f.id ? _t('使用中') : hasFloor(f) ? _t('已拥有') : COIN + D.money(f.price)}</small></button>`).join('')}</div>` : '';
-    const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${list.map(x => `
+        ${floorSwatch(f)}${f.name}<small>${state.floorStyle === f.id ? _t('使用中') : hasFloor(f) ? _t('已拥有') : COIN + D.money(f.price)}</small></button>`).join('')}</div>` : '';
+    const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${seen(key, list).map(x => lookWait(key, x.id) ? shutKey(key, x, key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : '') : `
       <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
         ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? _t('使用中') : has(x) ? _t('已拥有') : COIN + D.money(x.cost)}</small></button>`).join('')}</div>`;
-    root.innerHTML = floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS);
+    root.innerHTML = floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS)
+      + (later ? `<p class="build-more">${_t`还有 ${later} 件，扩建后开放`}</p>` : '');
     root.querySelectorAll('[data-flrid]').forEach(b => {
       b.onclick = () => {
         const f = floors.find(v => v.id === b.dataset.flrid);
@@ -4704,6 +4963,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cv = `<canvas data-plate="${dish.id}" data-size="${size}" style="width:${size}px;height:${size}px" role="img" aria-label="${dish.name}"></canvas>`;
     return `<div class="plate-pic">${zoom ? `<button class="plate-zoom" data-zoom-dish="${dish.id}" aria-label="${_t('放大看')}">${cv}</button>` : cv}<button class="pill-btn" data-replate="${dish.id}">${_t('换一版摆法')}</button></div>`;
   };
+  // A recipe is a page of paper with the dish drawn on it in coloured pencil: made from the picture of the served dish, so the page and the plate always agree.
+  // size: height of the page. The caller paints it with wirePlates, or paintPages for a card that is about to open.
+  const recipePage = (dish, size) => `<span class="recipe-page" style="--s:${size}px"><canvas class="vault-dish" data-sketch data-plate="${dish.id}" data-size="${Math.round(size * .4)}" aria-hidden="true"></canvas></span>`;
+  const paintPages = () => setTimeout(() => document.querySelectorAll('.opens-card, .ask-modal, .first-gifts').forEach(box => wirePlates(box)), 0);
   // The large view of one dish picture: painted from the plating source at its own size, not a small picture made bigger.
   let dishView = null;
   function closeDishPic() { dishView?.remove(); dishView = null; }
@@ -4728,7 +4991,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     view.querySelector?.('.dish-pic-x')?.focus();
   }
   function wirePlates(root) {
-    const find = id => state.dishes.find(d => String(d.id) === id);
+    const find = id => state.dishes.find(d => String(d.id) === id) || D.UR_RECIPES.find(r => r.id === id);
     const draw = el => window.Plating?.fill(el, id => { const d = find(id); return d && { ...d, methods: dishMethods(d) }; });
     draw(root);
     root.querySelectorAll('[data-replate]').forEach(b => { b.onclick = () => { Plating.next(find(b.dataset.replate)); saveState(); draw(b.parentElement); }; });
@@ -4913,7 +5176,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Returns true when the thrift skill saved the ingredients.
   const GATHER_TOP = 2, GATHER_BELOW = 5;   // the best tier auto-gather brings, and the portions of a dish below which it sets out
   function deductDishMaterials(dish) {
-    const saved = Math.random() < D.thriftChance(state.upgrades.thrift);
+    const saved = Math.random() < thriftNow();
     if (!saved) for (const [id, need] of Object.entries(dish.materials || {})) {
       state.vault[id] = Math.max(0, (state.vault[id] || 0) - need);
     }
@@ -4977,7 +5240,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return false;
     }
     if (!wished.length) slip(s, 'wish');
-    const pick = wished.length ? wished : ready, dish = pick[Math.floor(Math.random() * pick.length)];
+    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pick[Math.floor(Math.random() * pick.length)];
+    if (sp) s.spOk = sp.ok;
+    if (s.special === 'swap' && s.spOk) { const foods = swapFood(dish); s.swap = foods[Math.floor(Math.random() * foods.length)]; }   // paid in food, not in gold
+    if (s.special === 'rush') s.rushLeft = D.SPECIAL_GUEST_RULE.rushSec;
     (state.market.used ||= {})[dish.id] = (state.market.used[dish.id] || 0) + 1;
     if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
     else s.took = { ...dish.materials };
@@ -5028,7 +5294,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Once a second: who stands at the door by now, and what that is worth.
   function stepDoor(live) {
     for (const u of Object.keys(idleSec)) idleSec[u]++;
-    atDoor = D.DOOR.work(doorCrew().filter(u => live ? staffAt.door?.has(u) : idleSec[u] >= D.DOOR.rest + D.DOOR.walk).map(skillOf));
+    const out = doorCrew().filter(u => live ? staffAt.door?.has(u) : idleSec[u] >= D.DOOR.rest + D.DOOR.walk);
+    atDoor = D.DOOR.work(out.map(skillOf), out.some(u => state.staff.find(e => String(e.uid) === u)?.perk === 'door') ? specialOf('door').times : 1);   // 迎宾小飞
   }
   const far = (uid, spot) => { const p = staffPos[uid]; return p && spot ? Math.abs(p.x - spot.x) + Math.abs(p.y - spot.y) : 0; };
   // Nearest first: of all free (task, worker) pairs, the closest pair is taken first. Equal distances keep list order.
@@ -5112,7 +5379,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       if (!best) continue;
       s.stove = best.node?.uid;
-      s.cook = best.c; s.cookSkill = skillOf(best.c); s.cookWait = 0; cooking.add(best.c); if (best.node) stoves.add(nodeKey(best.node));
+      s.cook = best.c; s.cookSkill = skillOf(best.c); s.safeDark = state.staff.find(e => e.uid === best.c)?.perk === 'safe'; s.cookWait = 0; cooking.add(best.c); if (best.node) stoves.add(nodeKey(best.node));
     }
   }
   // What the boss is doing now: the one job of a boss alone, else the task given to the boss.
@@ -5177,6 +5444,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Someone who is out shopping is not at work in the diner.
   const isOut = uid => !!state.errand?.out && state.errand.who === uid;
   const getOnDutyStaff = role => (state.staff || []).filter(e => e.role === role && e.onDuty && !isOut(e.uid));
+  // Special staff (D.SPECIAL_STAFF): each carries one field, perk, and the game reads it at the one place its number is made. One of a kind at most, so nothing adds up.
+  const specialOf = id => D.SPECIAL_STAFF.find(k => k.id === id);
+  const perkOn = id => (state.staff || []).some(e => e.perk === id && e.onDuty && !isOut(e.uid));
+  const buyMul = () => perkOn('buy') ? specialOf('buy').cut : 1;
+  const thriftNow = () => D.thriftChance(state.upgrades.thrift, perkOn('thrift') ? specialOf('thrift').add : 0);
+  const awayRate = () => (state.staff || []).some(e => e.perk === 'away' && (e.shiftMorning || e.shiftEvening)) ? D.AWAY.keen : D.AWAY.rate;
   // ---- The diner's books: what it takes in and spends, and its reputation, for the last hour and for today ----
   // The last hour is kept by the minute as [minute, in, food, pay, fines]. `big` is what is bought once (floors, upgrades, furniture, hiring):
   // it counts for today only and never against the profit. Exploring, traders on the road and the factory are not the diner's.
@@ -5247,7 +5520,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // During long hours away the diner earns at a slower pace, and the pay follows.
   function settleEmployeeWage(emp) {
-    const wage = awayLong ? Math.ceil(emp.wage * D.AWAY.rate) : emp.wage;
+    const wage = awayLong ? Math.ceil(emp.wage * awayRate()) : emp.wage;
     if (state.gold >= wage) {
       state.gold -= wage; book('pay', wage);
       emp.unpaidDebt = false;
@@ -5311,7 +5584,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             emp.stamina = 100; emp.mood = 100;
           }
         }
-        if (emp.onDuty && (!awayLong || m % D.AWAY.wear === 0)) {
+        if (emp.onDuty && !(emp.perk === 'night' && shift === 'evening') && (!awayLong || m % D.AWAY.wear === 0)) {   // 夜班鬼手 never tires on the evening shift
           if (emp.stamina > 0) emp.stamina = Math.max(0, emp.stamina - 1);
           else if (emp.mood > 0) emp.mood = Math.max(0, emp.mood - 5);
           else emp.loyalty = Math.max(0, emp.loyalty - 1);
@@ -5388,6 +5661,144 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { uid, spriteId: pickGuestSprite(!!cust.isDarkLover, uid), custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
       patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false };
   }
+  // ---- Special guests (D.SPECIAL_GUESTS, D.SPECIAL_GUEST_RULE): about 1 in 20 guests, one at a time, from the level each opens at (every kind in a save with everything open).
+  // They are ordinary guests with a few more fields (special, sign, mate, want, spOk, swap) that every copy of a guest keeps (keepSpecial). Never while the player is away,
+  // on a visit or in the first set of the guide. The first of a kind comes within D.SPECIAL_GUEST_RULE.first seconds of an open diner after it opened.
+  const SG = D.SPECIAL_GUEST_RULE, guestKind = id => D.SPECIAL_GUESTS.find(k => k.id === id);
+  const keepSpecial = x => x.special ? { special: x.special, sign: x.sign, ...(x.mate ? { mate: true } : {}), ...(x.want ? { want: x.want } : {}), ...(x.spOk ? { spOk: true } : {}), ...(x.swap ? { swap: x.swap } : {}) } : {};
+  function guestBook() {
+    const b = state.specials && typeof state.specials === 'object' && !Array.isArray(state.specials) ? state.specials : (state.specials = {}), day = todayKey(dinerNow());
+    if (b.day !== day) { b.day = day; b.energy = 0; b.swap = 0; }
+    b.energy = Number(b.energy) || 0; b.swap = Number(b.swap) || 0; b.lure = Number(b.lure) || 0;
+    if (!b.due || typeof b.due !== 'object' || Array.isArray(b.due)) b.due = {};
+    if (!Array.isArray(b.met)) b.met = [];
+    if (!Array.isArray(b.ate)) b.ate = [];
+    return b;
+  }
+  const guestOpen = k => allOpen() || dinerLevel() >= k.level;
+  const specialHere = () => [state.guests, state.queue, state.seats, state.checkoutQueue].some(l => l.some(x => x?.special));
+  const menuReady = () => getActiveMenuDishes().filter(d => Object.keys(d.materials || {}).length && !missingStations(dishMethods(d)).length);
+  const foodsOf = d => Object.keys(d.materials || {});
+  const dishTier = d => Math.max(0, ...foodsOf(d).map(id => D.ITEMS[id]?.tier || 0));
+  const cleanDish = d => !foodsOf(d).some(id => /[pm]/.test(D.knownTaste(id).traits || ''));
+  // The open foods one tier above the best food of a dish made only of foods I to III.
+  const swapFood = d => dishTier(d) > SG.swapTop ? [] : Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === dishTier(d) + 1 && D.ITEMS[id].cat !== 'junk' && !D.isVessel(id) && !id.endsWith('__up') && foodOpen(id));
+  const freshElder = (d, b) => !b.ate.includes(d.id) && (d.edibleStars || 0) >= D.FAME.expect(state.rep) + 1;
+  const fastestCook = (d, lb = getLayoutBonuses()) => kitchenPlan(dishMethods(d), lb).at(-1).end;
+  const kindFits = (k, dishes, b) => k.id === 'rush' ? dishes.some(d => fastestCook(d) <= SG.rushFast) : k.id === 'taste' ? dishes.some(cleanDish)
+    : k.id === 'swap' ? b.swap < SG.perDay && dishes.some(d => swapFood(d).length) : k.id === 'elder' ? dishes.some(d => freshElder(d, b)) : true;
+  // Once a second of an open diner: each kind that is open and not met yet counts down to its first visit.
+  function specialClock() {
+    if (away) return;
+    const b = guestBook();
+    for (const k of D.SPECIAL_GUESTS) if (guestOpen(k) && !b.met.includes(k.id)) b.due[k.id] = Math.max(0, (b.due[k.id] ?? 1 + Math.floor(Math.random() * SG.first)) - 1);
+  }
+  // The kind that comes with the next new guest, or null.
+  function specialKind() {
+    if (away || visitScene || firstDay() || specialHere()) return null;
+    const b = guestBook(), open = D.SPECIAL_GUESTS.filter(k => guestOpen(k)), dishes = menuReady(), fits = open.filter(k => kindFits(k, dishes, b));
+    const due = fits.find(k => !b.met.includes(k.id) && b.due[k.id] === 0);
+    return due || (fits.length && Math.random() < SG.chance ? fits[Math.floor(Math.random() * fits.length)] : null);
+  }
+  function makeSpecial(k, g, over = {}) {
+    const b = guestBook();
+    if (!b.met.includes(k.id)) b.met.push(k.id);
+    return Object.assign(g, { special: k.id, sign: k.sign, isDark: false, ...over });
+  }
+  // The convoy: four guests who order one dish together, or nobody if there are not four free seats and four portions. Nobody is blamed.
+  function convoyComes(k, seats) {
+    const b = guestBook(), dishes = menuReady().filter(d => portionsOf(d) >= SG.convoySize);
+    if (!b.met.includes(k.id)) b.met.push(k.id);
+    if (seats < SG.convoySize || getTotalVesselsInVault() < SG.convoySize || !dishes.length) { pushEvent(_t`🚌 ${k.name} 的车队没找到合适的座位，开走了`); return; }
+    const dish = dishes[Math.floor(Math.random() * dishes.length)];
+    pushEvent(_t`🚌 ${k.name} 带着车队来了`);
+    for (let i = 0; i < SG.convoySize; i++) {
+      let g = newGuest();
+      while (g.isDark) g = newGuest();
+      admitGuest(makeSpecial(k, g, i ? { mate: true, want: dish.id } : { spriteId: k.look, custName: k.name, want: dish.id }));
+    }
+  }
+  // What a special guest orders: { dish, ok } (ok: the wish is met), or null for a kind that takes what an ordinary guest takes.
+  function specialOrder(s, pool, lb) {
+    const b = guestBook();
+    if (s.special === 'rush') return { dish: pool.slice().sort((x, y) => fastestCook(x, lb) - fastestCook(y, lb))[0], ok: true };
+    const list = s.special === 'taste' ? pool.filter(cleanDish) : s.special === 'swap' ? pool.filter(d => swapFood(d).length) : s.special === 'elder' ? pool.filter(d => freshElder(d, b))
+      : s.special === 'convoy' ? pool.filter(d => d.id === s.want) : null;
+    if (!list) return null;
+    return list.length ? { dish: list[Math.floor(Math.random() * list.length)], ok: true } : { dish: null, ok: false };
+  }
+  // A loss of a little fame within what this minute may still lose, never below the floor. Returns the points lost.
+  function smallFame(cost, why = 'wait') {
+    const n = Math.min(cost, state.fameLoss ? state.fameLoss.left : cost, Math.max(0, state.rep - D.FAME.floor));
+    if (n <= 0) return 0;
+    if (state.fameLoss) state.fameLoss.left -= n;
+    blame(why, n);
+    return n;
+  }
+  // 急脚 waited too long: he goes, as if his patience had run out, and the loss is small.
+  function rushLeaves(i, s) {
+    pushSeatPopup(i, _t('💢 气走了'), '#eb6f7f');
+    const raw = s.phase === 'cooking' && !s.elapsed;
+    if (raw) for (const [id, n] of Object.entries(s.took || {})) state.vault[id] = (state.vault[id] || 0) + n;
+    const lost = smallFame(1);
+    pushEvent(_t`🏃 ${s.custName} 等不及「${s.dishName}」走了` + (lost ? _t`（名声 ${-lost}）` : ''));
+    if (!raw) noteMeal(true);
+    state.seats[i] = null;
+  }
+  const guestPayMul = f => f.special === 'rush' ? SG.rushPay : f.special === 'taste' ? SG.tastePay : f.special === 'convoy' ? SG.convoyPay : 1;
+  // 换货客 pays in food: 3 pieces, no gold.
+  function paySwap(f) {
+    const b = guestBook(), id = f.swap, name = D.ITEMS[id].name, n = SG.swapPieces;
+    b.swap++;
+    state.vault[id] = (state.vault[id] || 0) + n; markDiscoveredItem(id);
+    receipt(f, _t`+${n} ${name}`, '#72cf82');
+    pushEvent(_t`🔁 ${f.custName} 用 ${n} 份「${name}」抵了「${f.dishName}」`);
+  }
+  // What a special guest leaves when the bill is paid: the gift, or the fine.
+  function specialPaid(f, poisoned) {
+    const b = guestBook();
+    if (f.mate || !guestKind(f.special)) return;
+    if (f.special === 'rush' && b.energy < SG.perDay) { b.energy++; giveEnergy(1); pushEvent(_t`⚡ ${f.custName} 送了 1 点能源`); }
+    else if (f.special === 'taste' && f.spOk && !poisoned) {
+      const dish = state.dishes.find(d => d.id === f.dishId);
+      const left = foodsOf(dish || {}).flatMap(id => { const hid = D.hiddenLikes(id), got = D.knownTaste(id).found; return [...hid.f, ...hid.t].filter(l => !got.includes(l)).map(l => [id, l]); });
+      if (left.length) {
+        const pair = left[Math.floor(Math.random() * left.length)], name = D.ITEMS[pair[0]].name;
+        noteFinds([pair]);
+        pushEvent(_t`🍃 ${f.custName} 告诉你「${name}」的一个隐藏喜好`);
+      }
+    } else if (f.special === 'check') {
+      const dirty = state.dirtyTables.length;
+      if (dirty <= 1) {
+        const gain = Math.max(5, Math.round(state.rep * .02));
+        moveFame('up', gain); b.lure = dinerNow() + SG.lureMs;
+        pushEvent(_t`🧹 ${f.custName} 满意店里的干净，名声 +${gain}，一小时内客人更多`);
+      } else if (dirty >= 3) {
+        const fine = Math.min(Math.floor(state.gold * SG.fineShare), Math.max(5, f.price));
+        if (fine > 0) { state.gold -= fine; book('fine', fine); }
+        pushEvent(_t`🧹 ${f.custName} 嫌脏桌太多，罚了 ${fine} 金币`);
+      }
+    } else if (f.special === 'elder') {
+      if (!b.ate.includes(f.dishId)) b.ate.push(f.dishId);
+      if (b.ate.length > 300) b.ate.shift();
+      const gain = f.spOk && f.tasteResult !== 'broken' && !poisoned ? 2 * (D.FAME.newDish[Math.max(0, Math.min(6, f.edibleStars || 0))] || 0) : 0;
+      if (gain) { moveFame('up', gain); pushEvent(_t`⭐ ${f.custName} 吃到了没吃过的好菜，名声 +${gain}`); }
+    }
+  }
+  // The card of a special guest in the live view: who, what they want, what they give, the catch.
+  const guestPic = k => `<span class="staff-sprite-thumb" style="background-position:${spriteThumbPos(k.look)};"></span>`;
+  const guestRow = (title, html) => `<span class="opens-group"><b>${title}</b><span class="opens-pics"><i class="gift">${html}</i></span></span>`;
+  function guestCard(uid) {
+    const rec = [state.guests, state.queue, state.seats, state.checkoutQueue].flatMap(l => l).find(x => x?.uid === uid && x.special), k = rec && guestKind(rec.special);
+    if (!k) return;
+    const text = `<span class="opens">${guestRow(_t('客人'), `${guestPic(k)}<b>${k.name}</b>`) + guestRow(_t('想要'), `<b>${k.wants}</b>`) + guestRow(_t('会给'), `<b>${k.gives}</b>`) + guestRow(_t('要小心'), `<b>${k.catch}</b>`)}</span>`;
+    Promise.resolve(ASK.sure({ only: true, html: true, icon: k.sign, cls: 'opens-card', title: k.name, text, yes: _t('好') })).catch(() => {});
+  }
+  // The small list on the diner page: the special guests that are open, and the level the others wait for.
+  function guestListHtml() {
+    const b = guestBook(), row = (k, line) => `<li><span aria-hidden="true">${k.sign}</span> <b>${k.name}</b> <small>${line}</small></li>`;
+    return `<details class="rule-fold coming-fold" data-fold="guests"><summary>${_t('特殊客人')}</summary><ul>${D.SPECIAL_GUESTS.map(k => row(k, guestOpen(k) || b.met.includes(k.id) ? k.wants : _t`扩建到 ${k.level} 级开放`)).join('')}</ul></details>`;
+  }
   function headForTable(g) {
     // A table is only kept for a guest whom a waiter took to the head of the queue.
     const kept = new Set(state.guests.filter(x => x !== g && x.held).map(x => x.target));
@@ -5414,8 +5825,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!tableVacant(i)) { headForTable(g); return; }
     state.guests.splice(state.guests.indexOf(g), 1);
     state.seats[i] = {
-      uid, spriteId: g.spriteId, arrivedSeq: uid, custName: g.custName, custIco: g.custIco, isDark: g.isDark, unhappy: !!g.unhappy, slips: g.slips || [],
-      wish: Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
+      uid, spriteId: g.spriteId, arrivedSeq: uid, custName: g.custName, custIco: g.custIco, isDark: g.isDark, unhappy: !!g.unhappy, slips: g.slips || [], ...keepSpecial(g),
+      wish: !g.special && Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
       phase: 'thinking', arrived: true, elapsed: 0, patienceLeft: 100, patienceMax: 100,
       thinkDuration: Math.random() < D.GUESTS.quick ? 0 : 2 + Math.floor(Math.random() * 5)
     };
@@ -5427,7 +5838,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.guests.splice(state.guests.indexOf(g), 1);
     // The wait goes on where it was: nobody gets new patience for standing outside.
     const { spriteId, custName, custIco, isDark, patienceMax, patienceLeft, patienceSec, unhappy, slips = [] } = g;
-    state.queue.unshift({ uid, spriteId, custName, custIco, isDark, patienceMax, patienceLeft, patienceSec, unhappy, slips, held: true });
+    state.queue.unshift({ uid, spriteId, custName, custIco, isDark, patienceMax, patienceLeft, patienceSec, unhappy, slips, held: true, ...keepSpecial(g) });
     pushEvent(_t`🙋 服务员带 ${custName} 回到门口，排在队伍最前面`);
   }
   // One second of waiting inside (at the door: D.DOOR.wait). Returns true when patience has run out.
@@ -5453,17 +5864,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } else if (vacantTables().length) headForTable(g);
     }
   }
-  const guestsPerHour = () => D.FOOTFALL.perHour(state.rep) * (1 + getFrontLureBonus() + atDoor.lure);
+  const guestsPerHour = () => D.FOOTFALL.perHour(state.rep) * (1 + getFrontLureBonus() + atDoor.lure + (guestBook().lure > dinerNow() ? SG.lure : 0));   // the inspector's lure: 10% more for an hour
   // `room`: how many more guests may be let in; only limited with the switch for closing on.
   function stepArrivals(room = Infinity) {
+    specialClock();
     const reserved = () => state.guests.filter(g => g.held).length;
     while (state.queue[0]?.held && vacantTables().length > reserved()) admitGuest(state.queue.shift());
     const free = () => vacantTables().length - state.guests.filter(g => g.phase !== 'escort').length;
     while (state.queue.length && free() > 0) admitGuest(state.queue.shift());
     if (room <= 0 || Math.random() >= guestsPerHour() / 3600) return;
+    const g = newGuest(), kind = !g.isDark && specialKind();
+    if (kind?.id === 'convoy') { convoyComes(kind, free()); return; }
     // Passers-by see a full queue and walk on.
-    if (free() > 0 || vacantTables().length && Math.random() < D.FOOTFALL.rival) admitGuest(newGuest());
-    else if (state.queue.length < D.FOOTFALL.queueMax(state.rep, tableCount())) state.queue.push(newGuest());
+    const sits = free() > 0 || vacantTables().length && Math.random() < D.FOOTFALL.rival;
+    if (!sits && state.queue.length >= D.FOOTFALL.queueMax(state.rep, tableCount())) return;
+    if (kind) { makeSpecial(kind, g, { spriteId: kind.look, custName: kind.name }); pushEvent(_t`🌟 ${kind.name} 来了`); }
+    if (sits) admitGuest(g); else state.queue.push(g);
   }
 
   function stepRestaurantTick(catchUp = false) {
@@ -5528,6 +5944,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           state.seats[i] = null;
           continue;
         }
+        if (s.special === 'rush' && --s.rushLeft <= 0) { rushLeaves(i, s); continue; }   // 急脚: his dish must be on the table in time
         if (s.phase === 'cooking') {
           // A hired chef cooks once standing at the stove; after 10 s of waiting the work goes on anyway.
           const started = s.elapsed > 0;
@@ -5574,7 +5991,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           spriteId: s.spriteId ?? pickGuestSprite(s.isDark, cUid),
           custName: s.custName, custIco: s.custIco, isDark: !!s.isDark,
           dishId: s.dishId, dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
-          unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [],
+          safeDark: !!s.safeDark, unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [], ...keepSpecial(s),
           // Everything right: greeted unless ordering at once, food in good time, a dish at least as good as this diner promises.
           perfect: (s.greeted || !s.thinkDuration) && (s.patienceLeft ?? 100) >= (s.patienceMax || 100) / 2 && (s.edibleStars || 0) >= D.FAME.expect(state.rep),
           patienceMax: 100, patienceLeft: 100, patienceSec: coPatience, elapsed: 0, seatIdx: i
@@ -5623,15 +6040,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         state.checkoutQueue.shift();
         advanceDailyQuest('serve_customer', 1); if (state.dinerName) noteGuide('serve_named');
         noteMeal(false);
-        const base = Math.round(front.price * (front.linger ? D.LINGER.pay : 1));
+        const base = Math.round(front.price * (front.linger ? D.LINGER.pay : 1) * guestPayMul(front));
         let poisoned = false;
-        if (front.isDark && front.darkStars >= 1) {
+        if (front.special === 'swap' && front.swap) paySwap(front);
+        else if (front.isDark && front.darkStars >= 1) {
           const pay = base * front.darkStars;
           state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
           pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
-        } else if (!front.isDark && front.darkStars >= 2 && !firstDay() && Math.random() < front.darkStars * 0.10) {
+        } else if (!front.isDark && front.darkStars >= 2 && !front.safeDark && !firstDay() && Math.random() < front.darkStars * 0.10) {
           poisoned = true;
           const penalty = front.price * 2;
           book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);
@@ -5651,15 +6069,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         meetAgain(front, poisoned ? 'ill' : front.slips?.at(-1) || (front.perfect ? 'good' : 'fine'), true);
         if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`);
+        if (front.special) specialPaid(front, poisoned);
         if (!poisoned) {
           // A paid bill cheers the staff a little, a content guest more.
           for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
           // Measured against what the reputation promised: better raises it, worse lowers it, about the same changes nothing.
           const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = mealStars(front);
-          const served = D.FAME.served(stars, slips, front.perfect && !slips);
+          let served = D.FAME.served(stars, slips, front.perfect && !slips);
+          // 老舌头 who did not get what he wanted is let down twice as hard.
+          const letDown = front.special === 'elder' && !(front.spOk && front.tasteResult !== 'broken');
+          if (letDown) served = Math.min(served, D.FAME.expect(state.rep) - 1);
           if (served < D.FAME.expect(state.rep) - D.FAME.even) {
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
             displease(why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`, front, blameFor(front.slips, stars), served);
+            if (letDown) judge(served, 'poor');
           } else if (front.tasteResult === 'broken') pushEvent(_t`🤮 ${front.custName} 觉得厨艺不够好，名声没有增加`);
           else {
             const gain = judge(served);
@@ -5831,8 +6254,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function basketCost(list) {
     let all = orderedAll(), sum = 0;
     for (const [id, n] of list) { sum += D.orderCost(id, orderedOf(id), n, all, D.ORDER.size(state.rep)); all += n; }
-    return sum;
+    return buyMul() < 1 ? Math.ceil(sum * buyMul()) : sum;   // 采买老赵
   }
+  const lotCost = (lot, n) => Math.ceil(n * lot.price * buyMul());
   const canOrder = id => D.ITEMS[id]?.tier <= D.ORDER.maxTier && !id.endsWith('__up');
   function orderIn(id, qty) {
     const cost = basketCost([[id, qty]]);
@@ -5860,13 +6284,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const own = canOrder(id), lot = (state.market.offers || []).find(o => o.id === id && o.stock > 0);
       const k = lot && (!own || lot.price <= D.orderPrice(id, orderedOf(id), orderedAll(), D.ORDER.size(state.rep))) ? Math.min(n, lot.stock) : 0;
       if (n > k && !own) return null;
-      if (k) { lots.push([lot, k]); cost += k * lot.price; }
+      if (k) { lots.push([lot, k]); cost += lotCost(lot, k); }
       if (n > k) orders.push([id, n - k]);
     }
     return { cost: cost + basketCost(orders), lots, orders };
   }
   // What the food of one portion may cost at most.
-  const worth = d => priceOf(d) * (learning() ? 1 : 1 - (state.wasted ?? 0)) / (1 - D.thriftChance(state.upgrades.thrift));   // the first dishes must not run out
+  const worth = d => priceOf(d) * (learning() ? 1 : 1 - (state.wasted ?? 0)) / (1 - thriftNow());   // the first dishes must not run out
   function tooDear(d) {
     const q = quote(Object.entries(d.materials || {}));
     return !!q && q.cost > worth(d);
@@ -5878,7 +6302,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return names.length ? `<div class="rec-desc chef-skip">${_t`${names.slice(0, 2).join('') + (names.length > 2 ? '…' : '')}的食材现在订货会亏本，厨师先不订。可以向旅商买，或去种、去抓。`}</div>` : '';
   };
   // Portions of a dish that guests will order until the next delivery: as many as lately, or a guess from the tables and passers-by.
-  const batchTicks = () => D.SHOP.batchMin * 60 * (awayLong ? D.AWAY.rate : 1);
+  const batchTicks = () => D.SHOP.batchMin * 60 * (awayLong ? awayRate() : 1);
   function portionsDue(d, dishes) {
     const m = state.market, rate = m.pace?.[d.id];
     return Math.max((rate ?? guessPace(dishes)) * batchTicks(), m.used?.[d.id] || 0);
@@ -5895,7 +6319,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!q) return false;
       // Prices rise while buying: a lot that is no longer worth it is tried once more as single portions.
       if (q.cost > budget - spent || q.cost > worth(g.d) * Math.max(...lack.map(([id, n]) => n / g.d.materials[id]))) { const less = g.lot > 1; g.lot = 1; return less; }
-      for (const [lot, n] of q.lots) { lot.stock -= n; state.gold -= n * lot.price; book('food', n * lot.price); state.vault[lot.id] = (state.vault[lot.id] || 0) + n; markDiscoveredItem(lot.id); }
+      for (const [lot, n] of q.lots) { lot.stock -= n; state.gold -= lotCost(lot, n); book('food', lotCost(lot, n)); state.vault[lot.id] = (state.vault[lot.id] || 0) + n; markDiscoveredItem(lot.id); }
       for (const [id, n] of q.orders) { orderIn(id, n); (state.farmBought ||= {})[id] = (state.farmBought[id] || 0) + n; }   // the factory is asked for it next hour
       for (const [id, n] of lack) got[id] = (got[id] || 0) + n;
       spent += q.cost; return true;
@@ -5981,7 +6405,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { hourIdx } = getMarketTimeLeft(nowMs);
     if (!state.market) state.market = defaultState().market;
     if (state.market.hourIdx === hourIdx && state.market.offers.length >= 10) return false;
-    const pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= D.AUTO_BUY.maxTier);
+    // Only open foods are offered, and always what a dish on the menu uses.
+    const wanted = new Set(getActiveMenuDishes().flatMap(d => Object.keys(d.materials || {}))), pool = Object.keys(D.ITEMS).filter(k => D.ITEMS[k].tier <= D.AUTO_BUY.maxTier && (foodOpen(k) || wanted.has(k)));
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -6035,28 +6460,36 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     all.forEach((e, i) => { if (!fits(e)) e.name = given[e.id] ??= staffName(e.spriteId, used, i); });   // someone hired is in both lists
   }
 
-  function generateStaffCandidate(role, rep, idx, usedNames) {
+  // The special staff that may be offered now: opened (every kind in a save with everything open) and not employed yet.
+  const specialsOpen = () => D.SPECIAL_STAFF.filter(k => (allOpen() || dinerLevel() >= k.level) && !state.staff.some(e => e.perk === k.id));
+  // The best ability the market rolls: limited by the diner's level, except in a save with everything open.
+  const talentTop = () => allOpen() ? D.CREW_TOP : D.talentCap(dinerLevel());
+  // One line for a special worker's skill, on the market card, the staff page and the card of a hired one.
+  const perkLine = e => { const k = e.perk && specialOf(e.perk); return k ? `<div class="perk-line">${_t('特')} · ${k.skill}</div>` : ''; };
+
+  function generateStaffCandidate(role, rep, idx, usedNames, kind) {
     const pool = D.STAFF_POOL || {};
     const looks = role === 'chef' ? (D.CHEF_LOOKS || [0, 1, 5, 14]) : (D.WAITER_LOOKS || [2, 3, 6, 10, 12]);
     const traits = (role === 'chef' ? pool.chefTraits : pool.waiterTraits) || [{ tag: _t('多面手'), skillDelta: 0, greetDelta: 0, staminaDelta: 0, wageMul: 1, desc: _t('踏实肯干') }];
-    // The picture first, then a name that suits it. Looks whose names are all taken wait.
+    // The picture first, then a name that suits it. Looks whose names are all taken wait. A special worker has a picture and name of his own.
     const free = looks.filter(l => D.STAFF_NAMES[l].some(n => !usedNames.has(n))), from = free.length ? free : looks;
-    const spriteId = from[Math.floor(Math.random() * from.length)], name = staffName(spriteId, usedNames, idx);
-    const trait = traits[Math.floor(Math.random() * traits.length)];
-    // Reputation lifts the whole pool: both jobs reach Lv.10 in a famous diner.
+    const spriteId = kind ? kind.look[role] : from[Math.floor(Math.random() * from.length)], name = kind ? kind.name : staffName(spriteId, usedNames, idx);
+    const trait = kind ? { tag: _t('特'), skillDelta: 0, greetDelta: 0, staminaDelta: 0, wageMul: kind.wage, desc: _t('身怀绝活') } : traits[Math.floor(Math.random() * traits.length)];
+    const perk = kind ? { perk: kind.id } : {}, top = talentTop();
+    // Reputation lifts the whole pool: both jobs reach Lv.10 in a famous diner, as far as the diner's level lets them.
     const repBonus = Math.min(6, Math.floor((rep || 0) / 200));
     const staminaMax = Math.max(45, Math.min(95, 55 + Math.floor(Math.random() * 25) + (trait.staminaDelta || 0)));
     if (role === 'chef') {
-      const skill = Math.max(1, Math.min(D.UPGRADES.chef.max, 1 + repBonus + Math.floor(Math.random() * 3) + (trait.skillDelta || 0)));
+      const skill = Math.max(1, Math.min(D.UPGRADES.chef.max, top, 1 + repBonus + Math.floor(Math.random() * 3) + (trait.skillDelta || 0)));
       const wage = D.staffWage(role, skill, trait.wageMul);
       const hireFee = Math.round(wage * D.WAGE.fee);
-      return { id: `mkt_chef_${Date.now()}_${idx}`, role, name, ico: '👨‍🍳', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 体力上限 ${staminaMax}`, skill, staminaMax, wage, hireFee, hired: false };
+      return { id: `${kind ? 'spc' : 'mkt'}_chef_${Date.now()}_${idx}`, role, name, ico: '👨‍🍳', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 体力上限 ${staminaMax}`, skill, staminaMax, wage, hireFee, hired: false, ...perk };
     }
-    const skill = Math.min(D.CREW_TOP, 1 + repBonus + Math.floor(Math.random() * 6));
+    const skill = Math.min(D.CREW_TOP, top, 1 + repBonus + Math.floor(Math.random() * 6));
     const greetBonus = Math.max(0.2, Math.min(0.9, Number((0.3 + skill * 0.05 + (trait.greetDelta || 0)).toFixed(2))));
     const wage = D.staffWage(role, skill, trait.wageMul);
     const hireFee = Math.round(wage * D.WAGE.fee);
-    return { id: `mkt_waiter_${Date.now()}_${idx}`, role, name, ico: '🏃', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 招待 +${Math.round(greetBonus * 100)}% · 体力 ${staminaMax}`, skill, greetBonus, staminaMax, wage, hireFee, hired: false };
+    return { id: `${kind ? 'spc' : 'mkt'}_waiter_${Date.now()}_${idx}`, role, name, ico: '🏃', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 招待 +${Math.round(greetBonus * 100)}% · 体力 ${staminaMax}`, skill, greetBonus, staminaMax, wage, hireFee, hired: false, ...perk };
   }
 
   function ensureStaffMarket(force = false) {
@@ -6067,6 +6500,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const list = [];
     for (let i = 0; i < 3; i++) list.push(generateStaffCandidate('chef', state.rep, i, used));
     for (let i = 0; i < 3; i++) list.push(generateStaffCandidate('waiter', state.rep, i + 3, used));
+    // At most one special worker an hour (marked 特): of the kinds that are open and not employed.
+    const kinds = specialsOpen(), kind = kinds[Math.floor(Math.random() * kinds.length)];
+    if (kind) list.push(generateStaffCandidate(kind.roles[Math.floor(Math.random() * kind.roles.length)], state.rep, 6, used, kind));
     state.staffMarket = { hourIdx, list };
     saveState();
   }
@@ -6141,7 +6577,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               <div class="staff-sprite-thumb" style="background-position:${spriteThumbPos(sp)};"></div>
               <div>
                 <b>${emp.name} <small style="color:var(--amber);">(${emp.role === 'chef' ? _t('厨师 厨艺') + emp.skill : _t('服务员 Lv.') + emp.skill + ' · ' + luring(emp.skill)})</small></b>
-                <div style="font-size:11px;color:var(--muted);">${emp.trait ? `[${emp.trait}] · ` : ''}日薪 ${COIN}${emp.wage}/小时</div>
+                <div style="font-size:11px;color:var(--muted);">${emp.trait ? `[${emp.trait}] · ` : ''}日薪 ${COIN}${emp.wage}/小时</div>${perkLine(emp)}
               </div>
             </div>
             <span style="flex:none;font-size:12px;color:${emp.onDuty ? '#9ef0aa' : 'var(--muted)'};">${statusTxt}</span>
@@ -6153,7 +6589,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="stat-bar-item">忠诚 ${emp.loyalty}/100<div class="stat-bar-track"><div class="stat-bar-fill" style="width:${emp.loyalty}%;background:#72cf82;"></div></div></div>
           </div>
           <div class="shift-toggles">
-            <button class="pill-btn ${emp.shiftMorning ? 'on' : ''}" aria-pressed="${!!emp.shiftMorning}" data-s-morn="${idx}">☀️ 早班</button>
+            <button class="pill-btn ${emp.shiftMorning ? 'on' : ''}" aria-pressed="${!!emp.shiftMorning}" data-s-morn="${idx}" ${emp.perk === 'night' ? 'disabled' : ''}>☀️ 早班</button>
             <button class="pill-btn ${emp.shiftEvening ? 'on' : ''}" aria-pressed="${!!emp.shiftEvening}" data-s-eve="${idx}">🌙 晚班</button>
             <button class="pill-btn danger" style="margin-left:auto;" data-s-fire="${idx}">解雇</button>
           </div>
@@ -6190,7 +6626,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pane.querySelectorAll('[data-s-morn]').forEach(b => {
       b.onclick = () => {
         const emp = state.staff[Number(b.dataset.sMorn)];
-        if (!emp) return;
+        if (!emp || emp.perk === 'night') return;
         emp.shiftMorning = !emp.shiftMorning; noteGuide('shift');
         stepStaffMinutes(); saveState(); renderCrewPane();
       };
@@ -6228,7 +6664,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="candidate-bio">
             <strong>${tpl.name}</strong> <small>${tpl.trait || _t('普通')}</small>
             <b>${chef ? _t('厨师 · 厨艺 ') : _t('服务员 · Lv.')}${tpl.skill}${chef ? '' : ' · ' + luring(tpl.skill)}</b>
-            <div>${tpl.desc}</div>
+            <div>${tpl.desc}</div>${perkLine(tpl)}
           </div>
           <div class="contract">
             <span>${_t('签约费')}<b>${COIN}${tpl.hireFee}</b></span>
@@ -6271,8 +6707,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           trait: tpl.trait || '', skill: tpl.skill, greetBonus: tpl.greetBonus || 0,
           staminaMax: tpl.staminaMax || 100, wage: tpl.wage, spriteId: tpl.spriteId,
           stamina: 100, mood: 100, loyalty: 100,
-          shiftMorning: cur.shift === 'morning', shiftEvening: cur.shift === 'evening',
-          onDuty: true, restStartMin: null, restNeedMin: 20, unpaidDebt: false, lastPaidDay: cur.dayIdx
+          shiftMorning: cur.shift === 'morning' && tpl.perk !== 'night', shiftEvening: cur.shift === 'evening' || tpl.perk === 'night',
+          onDuty: tpl.perk !== 'night' || cur.shift === 'evening', ...(tpl.perk ? { perk: tpl.perk } : {}), restStartMin: null, restNeedMin: 20, unpaidDebt: false, lastPaidDay: cur.dayIdx
         });
         cue('coin'); saveState(); updateHUD(); renderHirePane();
         toast(_t`成功聘请 ${tpl.name}！`);
@@ -6582,9 +7018,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
   function floorDeeds(floor) {
-    const d = floor?.deed || {}, boss = window.RIFT_ADVENTURE.BOSSES.find(b => b.key === d.boss), kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+    const A = window.RIFT_ADVENTURE, d = floor?.deed || {}, kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+    const beaten = d.bosses ? A.BOSSES.filter(b => A.bossBeaten(state.bestTimes, b.key, d.grade)).length : 0, gradeName = d.bosses ? A.GRADES[d.grade].name : '';   // any bosses, at this difficulty or a higher one
     return [d.explore && [_t`探索执照升到 Lv.${d.explore}`, state.exploreLv >= d.explore],
-      boss && [_t`打败${window.RIFT_ADVENTURE.GRADES[d.grade].name}难度的${boss.name}`, window.RIFT_ADVENTURE.bossBeaten(state.bestTimes, boss.key, d.grade)],
+      d.bosses && [d.bosses === 1 ? _t`打败任意一位首领（${gradeName}）` : _t`打败任意 ${d.bosses} 位首领（${gradeName}）（现有 ${beaten}）`, beaten >= d.bosses],
       d.farm && [_t`培育工厂升到 Lv.${d.farm}`, (state.farmLv || 1) >= d.farm],
       d.items && [_t`图鉴收集 ${d.items} 种素材（现有 ${kinds}）`, kinds >= d.items]].filter(Boolean);
   }
@@ -6592,7 +7029,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');
     const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next), fee = next && floorReady({ ...next, cost: 0 }) ? `data-fee="${next.cost}"` : '';
-    pane.innerHTML = '<div id="dinerInfo"></div>' + _t`<div class="card-list">
+    // One line under the expansion: what the next level opens.
+    const opens = next && nextOpens();
+    drawFolds(pane, ('<div id="dinerInfo"></div>' + _t`<div class="card-list">
         <div class="card-row ${next ? '' : 'done'}">
           <div class="rec-ico">🏗️</div>
           <div class="rec-info">
@@ -6621,7 +7060,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </button>
         </div>
       `;
-    }).join('') + `</div>`;
+    }).join('') + `</div>`).replace(/<\/div>(\s*<button class="craft-btn)/, (m, rest) => (opens ? `<div class="rec-desc next-opens">${opens}</div>` : '') + '</div>' + rest) + guestListHtml() + (next ? comingFold() : ''));
     renderDinerInfo();
 
     $('btnExpand').onclick = () => floorReady(next) && mayUse(next.parts, () => {
@@ -6632,6 +7071,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       cue('upgrade');
       saveState(); updateHUD(); renderRestaurantUpgrades();
       toast(_t`店面扩建到 ${next.cols} × ${next.rows}` + (next.cols + next.rows > 14 ? _t('，可拖动画面查看') : ''));
+      afterExpand();   // the gifts of the new level, then the card of what it opens
     });
     pane.querySelectorAll('[data-upg]').forEach(b => {
       b.onclick = () => {
@@ -6855,7 +7295,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What the menu uses: { id: { hour: pieces an hour, guess: some of it is an estimate, dishes: [names], bought: the chef buys it by himself } }.
   // A dish that sold nothing lately may simply have run out, so it is estimated and not taken for unwanted.
   function menuUse() {
-    const dishes = getActiveMenuDishes().filter(d => !missingStations(dishMethods(d)).length && Object.keys(d.materials || {}).length), out = {}, chef = chefOrders(), keep = 1 - D.thriftChance(state.upgrades.thrift);
+    const dishes = getActiveMenuDishes().filter(d => !missingStations(dishMethods(d)).length && Object.keys(d.materials || {}).length), out = {}, chef = chefOrders(), keep = 1 - thriftNow();
     for (const d of dishes) {
       const sold = state.market.pace?.[d.id], known = sold > 0, hour = (known ? sold : guessPace(dishes.length)) * 3600 * keep, buys = chef && wantsAutoBuy(d) && !tooDear(d);
       for (const [id, k] of Object.entries(d.materials)) {
@@ -6976,8 +7416,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (has(G.at(-1))) return on.length > 1 ? _t`，${on[0].name}以上难度` : _t`，只在${on[0].name}难度`;
     return _t`，只在${nameList(on.map(g => g.name))}难度`;
   }
+  const waitRow = lv => ['🏗️', _t('扩建'), _t`扩建到 ${lv} 级后才会出现`];
+  // A boss recipe has one way only: the first win at 地狱 against its own boss.
+  function bossRecipeWay(id) {
+    const A = window.RIFT_ADVENTURE, key = Object.keys(D.BOSS_GIFTS).find(k => D.BOSS_GIFTS[k].recipe === id);
+    return key && ['👑', _t('首领'), _t`第一次打赢${A.GRADES[3].name}难度的${A.BOSSES.find(b => b.key === key).name}`];
+  }
   function itemWays(id) {
     const A = window.RIFT_ADVENTURE, it = D.ITEMS[id], { tier, cat } = it, F = D.FARM, out = [], known = state.discoveredItems.includes(id) || state.vault[id] > 0;
+    if (foodWait(id)) return [waitRow(foodWait(id))];      // not opened by the diner's level yet: nothing else is true until then
     const odds = D.EXPLORE_LEVELS.map(l => l.probs[tier]), last = D.EXPLORE_LEVELS.filter(l => l.probs[tier] > 0).at(-1).lv;
     out.push(['🧭', _t('巡航探索'), _t`裂隙、宝箱，还有遗迹的「${adventure.sitesOf(id).join(_t('」「'))}」。`
       + (comesAlong(id) ? _t('抓别的素材时也常附带。') : odds.at(-1) > odds[0] ? _t('扫描等级越高越容易遇到。') : last < odds.length ? _t`主要在扫描 Lv.1 到 Lv.${last}。` : '')]);
@@ -7030,16 +7477,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const partList = cost => Object.entries(cost || {}).map(([id, n]) => `${itemIco(D.ITEMS[id])}${D.ITEMS[id].name}×${n}`).join(_t('、'));
   const dishStars = d => `🍊${d.edibleStars} 💀${d.darkStars}`;
   function codexRecipes() {
-    const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: `<canvas class="vault-dish" data-plate="${d.id}" data-size="52"></canvas>`, name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
+    const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: recipePage(d, 78), name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
       ways: () => [['🧪', _t('菜品实验'), _t('自己做出来，或在别的餐厅吃会的。')]], about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
     return [...own, ...D.COLLECTION.map(r => { const ok = state.urUnlocked.includes(r.id);
-      return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
+      return { id: r.id, ico: recipePage(r, 78), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => bossRecipeWay(r.id) ? [bossRecipeWay(r.id)] : recipeWait(r.id) ? [waitRow(recipeWait(r.id))] : [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
         about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
   }
   const codexTools = () => D.UTENSILS.map(u => { const ok = state.unlockedUtensils.includes(u.id);
     return { id: u.id, ico: D.bookPic('u_' + u.id), name: u.name, have: ok ? 1 : 0, note: ok ? '✓' : '', about: () => [u.desc], ways: () => [Object.keys(u.cost || {}).length ? ['🔨', _t('打造'), _t('在「后厨管理」的「厨具管理」：') + partList(u.cost) + (u.goldCost ? ` ${COIN}${D.money(u.goldCost)}` : '')] : ['🎒', _t('自带'), _t('一开始就有。')]] }; });
   function furnitureWays(f) {
     if (f.required) return [['🎒', _t('自带'), _t('一开始就有，也不能收走。')]];
+    if (furnWait(f.id)) return [waitRow(furnWait(f.id))];
     const gift = D.UTENSILS.filter(u => u.gift === f.id).map(u => u.name);
     return [['🔨', _t('制作'), _t('在餐厅右上角的「布置」：') + partList(f.craftCost) + (f.goldCost ? ` ${COIN}${D.money(f.goldCost)}` : '')],
       gift.length && ['🎁', _t('附送'), _t`第一次打造${nameList(gift)}时送 1 个。`],
@@ -7093,7 +7541,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')],
     story: ['📖', _t('餐厅故事'), _t('餐厅扩建到 26 级，看故事的结局时得到。')] };
   const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, when] = RARE_WAYS[r.on];
-    return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
+    return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: r.tab === 'recipe' && row ? row.ico : D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
       ways: () => [[ico, name, r.p ? when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。` : when]] }; };
   const withRares = (tab, list) => () => { const rows = list(), of = D.RARES.filter(r => r.tab === tab), ids = new Set(of.map(r => r.id));
     return [...rows.filter(e => !ids.has(e.id)), ...of.map(r => rareRow(r, rows.find(e => e.id === r.id)))]; };
@@ -7114,6 +7562,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const had = state.had ||= {};
       for (const [tab, list] of goneAgain) for (const e of list()) if (e.have) had[tab + ':' + e.id] = 1;
       window.RIFT_HONORS.note(state);
+      lockIn();
     } catch (err) { console.warn(err); }                       // never in the way of saving
   }
   const hadOnce = (tab, e) => !!(e.have || state.rares.includes(e.id) || state.had?.[tab + ':' + e.id]);
@@ -7205,7 +7654,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const lines = (e.known ? e.about() : []).filter(Boolean).map(x => `<p>${x}</p>`), head = ['trader', 'beast', 'ruin'].includes(v.tab) ? _t('在哪里遇到') : _t('获得方式');
     const cut = v.key === 'btnCodexMat' ? 1 : lines.length;   // a material has a long list of uses: how to get it comes first
     const facts = [tier && D.rarity(tier.id), e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : hadOnce(v.tab, e) ? _t('曾经拥有') : _t('未获得'))].filter(Boolean).join(' · ');
-    box.innerHTML = `<div class="vault-detail-head">${e.known ? `<span class="vault-ico big">${e.ico.replace('data-size="52"', 'data-size="150"')}</span>` : '<span class="vault-ico">❓</span>'}<div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
+    box.innerHTML = `<div class="vault-detail-head">${e.known ? `<span class="vault-ico big">${e.ico.replace('data-size="31"', 'data-size="103"')}</span>` : '<span class="vault-ico">❓</span>'}<div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
       ${lines.slice(0, cut).join('')}${dishPage(e)}<div class="ways"><b>${head}</b>${e.ways().map(([ico, name, text]) => `<p><span>${ico} ${name}</span><span>${text}</span></p>`).join('')}</div>${lines.slice(cut).join('')}`;
     // Right under the row of the card that was tapped, so it is in view.
     const at = body.querySelector(`[data-entry="${e.id}"]`), grid = at?.closest('.vault-grid');
@@ -7666,7 +8115,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
-      const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices door-choices">${D.FRONT_STYLES.map(s => {
+      // Fronts the diner's level has not opened: after the open ones, greyed, the next two levels only, and one line for the rest.
+      const styleWait = s => lookWait('front', s.id), styleShut = D.FRONT_STYLES.filter(styleWait), styleNear = styleShut.filter(s => styleWait(s) <= dinerLevel() + 2), styleMore = styleShut.length - styleNear.length;
+      const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices door-choices">${[...D.FRONT_STYLES.filter(s => !styleWait(s)), ...styleNear].map(s => {
+        if (styleWait(s)) return `<button class="shut" disabled aria-disabled="true"><i class="door-pic" style="--n:${s.style}"></i><span>${s.name}<small>${_t`扩建到 ${styleWait(s)} 级开放`}</small></span></button>`;
         const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
         return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}><i class="door-pic" style="--n:${s.style}"></i><span>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></span></button>`;
       }).join('')}</div>`;
@@ -7675,7 +8127,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ).join('')}</div>`;
       const doorChoices = _t`<div class="sub-head">门面入口位置（沿外侧两道透明墙自由拖动）</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;"><span style="font-size:12px;color:var(--muted);">当前在：<b>${f.doorSide === 'L' ? _t('左前透明墙') : _t('右前透明墙')}</b> · 点击或按住门框拖动</span><button class="pill-btn ${draft?.kind === 'door' ? 'ok' : 'amber'}" id="btnMoveDoor">${draft?.kind === 'door' ? _t('✓ 拖动入口中') : _t('🚪 拖动门面入口')}</button></div>`;
 
-      body.innerHTML = styleChoices + colorChoices + doorChoices;
+      body.innerHTML = styleChoices + (styleMore ? `<p class="build-more">${_t`还有 ${styleMore} 件，扩建后开放`}</p>` : '') + colorChoices + doorChoices;
       if ($('btnMoveDoor')) {
         $('btnMoveDoor').onclick = () => draft?.kind === 'door' ? select(null) : selectDoor();
       }
@@ -7718,12 +8170,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       info.innerHTML = _t('点卡片放置或选中待命站位，点地面空位或长按拖动调位置，点「转向」调整待命朝向。');
       return;
     }
-    const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
+    const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
+    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near], more = shutAll.length - near.length;
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
-      const n = stockOf(f.id);
+      const n = stockOf(f.id), lv = waits(f);
+      if (lv) return `<button class="build-card shut" disabled aria-disabled="true">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${_t`扩建到 ${lv} 级开放`}</small></button>`;
       return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${more ? `<p class="build-more">${_t`还有 ${more} 件，扩建后开放`}</p>` : ''}`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => {
         draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild();
@@ -7893,7 +8349,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     refillEnergy(now); lockDock();
     state.seenAt = gone > 3 ? now : state.seenAt + gone * 1000;
     if (gone <= 3) { stepStaffMinutes(now); if (stepRobots(now)) saveState(); for (let i = 0; i < gone; i++) stepRestaurantTick(gone > 1); return; }
-    const { maxHours, rate, grace } = D.AWAY, long = gone > grace, counted = Math.min(gone, maxHours * 3600);
+    const { maxHours, grace } = D.AWAY, rate = awayRate(), long = gone > grace, counted = Math.min(gone, maxHours * 3600);
     const before = { gold: state.gold, rep: state.rep };
     let served = 0;
     away = true; awayLong = long;
@@ -7940,6 +8396,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const adventure = window.RIFT_ADVENTURE.create({
     itemIco, mayUse, pickKey: PICK.key,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
+    foodPool: (tier, cats, pure) => foodPool(tier, cats, new Set(), pure), opened: (id, wall) => wall ? lookOpen('item', id) : furnOpen(id),   // what the diner's level has opened
+    feature: featureOpen, featureNeed, bossWon: bossWin, paintPages, firstGift: firstGiftLine, news: tellFeatures,   // a win by hand: features that wait for boss wins (the card comes after the result page) and the gifts of the first win
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
@@ -7987,6 +8445,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const F = D.FARM, GROW_IDS = Object.keys(D.ITEMS).filter(id => D.growPlan(id)), MAKE_IDS = Object.keys(D.FARM_RECIPES);
   // What only exploring and swap orders bring: parts, and seasonings nobody should eat.
   const SWAP_IDS = Object.keys(D.ITEMS).filter(id => !D.growPlan(id));
+  // What the factory may grow or make, and what an order may bring: open foods only (a product is hidden while it is closed).
+  const growIds = () => GROW_IDS.filter(foodOpen), makeIds = () => MAKE_IDS.filter(foodOpen);
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
   // farmOpen: the open sheet. A plot number, 'm' + machine number, 'lv', 'halls', 'helpers', 'orders', or -1.
   let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, farmDish = '', farmSort = '', farmShow = '', orderTab = 'rest', orderSort = 'need', farmHeld = false;
@@ -8053,6 +8513,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const bulkSizes = id => !D.growPlan(id)?.quick && D.ITEMS[id]?.tier <= F.bulk.upTo[(state.farmLv || 1) - 1] ? F.bulk.sizes : [1];
   // What a planting would take now: { block, seed, parents, feed }. block says why it cannot start, or is ''.
   function growNeeds(id, times = 1, robot = false) {
+    if (!foodOpen(id)) return { block: _t`扩建到 ${foodWait(id)} 级开放`, lack: 'level', seed: 0, parents: {}, feed: {} };
     const plan = D.growPlan(id), tier = D.ITEMS[id].tier, seeds = plan.seed * times, sample = seeds && state.vault[id] >= seeds;
     // A crop that needs a sample needs one for every batch, so planting many at once saves taps, not samples.
     const parents = F.parents * (seeds || 1);
@@ -8060,7 +8521,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (plan.lv > (state.farmLv || 1)) return { ...needs, lack: 'level', block: _t`工厂 Lv.${plan.lv} 解锁` };
     // Robots only grow on from what is there. Turning other food into a first sample is the player's choice.
     if (robot && seeds && !sample) return { ...needs, block: _t('缺样本') };
-    if (!sample && tier > F.startTier) return { ...needs, block: times > 1 ? _t`样本不够，需要 ${seeds} 份` : _t('缺 1 份样本，先在加工坊做，或去探索') };
+    if (!sample && tier > F.startTier) return { ...needs, block: times > 1 ? _t`样本不够，需要 ${seeds} 份` : featureOpen('shop') ? _t('缺 1 份样本，先在加工坊做，或去探索') : _t('缺 1 份样本，去探索找') };
     if (!sample && (plan.seed || !known(id))) {
       needs.parents = takePieces(parentPiles(id), parents);
       if (!needs.parents) {
@@ -8225,6 +8686,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function makeBlock(id, times = 1) {
     const plan = D.makePlan(id);
+    if (!featureOpen('shop')) return featureNeed('shop');
     if (plan.lv > (state.farmLv || 1)) return _t`工厂 Lv.${plan.lv} 解锁`;
     return Object.entries(plan.needs).every(([k, n]) => (state.vault[k] || 0) >= n * times) ? '' : _t('材料不够');
   }
@@ -8301,7 +8763,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Two goods: first what the next steps still lack, then what is needed later or was never seen, and only then anything else.
   function newSwap(others = []) {
     const lv = state.farmLv || 1, any = list => list[Math.floor(Math.random() * list.length)], get = {};
-    const offered = new Set(others.flatMap(o => o.done ? [] : Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv), { near, list } = partUses();
+    const offered = new Set(others.flatMap(o => o.done ? [] : Object.keys(o.get))), gives = SWAP_IDS.filter(id => swapLevel(id) <= lv && foodOpen(id)), { near, list } = partUses();
     const lacks = uses => gives.filter(id => uses.some(u => partShort(u, id)));
     const next = lacks(list.slice(0, near)), later = lacks(list.slice(near)), unseen = gives.filter(id => !state.discoveredItems.includes(id));
     // A thing already on the board comes again only when a next step lacks it.
@@ -8394,6 +8856,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     farmChanged();
   }
   function hallBlock(h) {
+    if (h.kind === 'make' && !featureOpen('shop')) return featureNeed('shop');      // the workshop waits for the first win at 普通
     if ((state.farmLv || 1) < h.lv) return _t`工厂 Lv.${h.lv} 解锁`;
     return h.kind === 'grow' && farmPlots().length < F.plots ? _t('先修好前 6 块地') : '';
   }
@@ -8503,7 +8966,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function farmChoices(tab, making, show = farmShow) {
     const dish = pickedDish(), tier = id => D.ITEMS[id].tier, stock = id => state.vault[id] || 0, time = id => growMs(making ? D.makePlan(id) : D.growPlan(id));
-    const ids = (making ? MAKE_IDS : GROW_IDS).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id)).filter(id => !dish || dish.materials[id] > 0);
+    const ids = (making ? makeIds() : growIds()).filter(id => tab === 'need' ? kitchenUse(id).rank : D.ITEMS[id].cat === tab).filter(id => making || !farmBotOnly || robotGrows(id)).filter(id => !dish || dish.materials[id] > 0);
     const row = id => {
       const rank = kitchenUse(id).rank, x = { id, ...(making ? { block: makeBlock(id), lack: D.makePlan(id).lv > (state.farmLv || 1) ? 'level' : 'parts' } : growNeeds(id)), rank, fresh: !known(id), short: dish ? dishShort(dish, id) : rank > 2 };
       return { ...x, group: farmSort ? '' : x.block ? x.lack || 'parents' : !dish ? rank : x.short ? 'short' : 'enough' };
@@ -8537,10 +9000,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // From an order straight to a free plot or machine that can make it. `need`: pieces still missing.
   // Food that is feed as soon as it is harvested and can be planted right now.
-  const feedCrop = () => { const kept = menuFood(); return [F.free, ...GROW_IDS].find(id => D.ITEMS[id].tier <= 1 && D.ITEMS[id].cat !== 'season' && !D.growPlan(id).quick && !kept.has(id) && !growNeeds(id).block); };
+  const feedCrop = () => { const kept = menuFood(); return [F.free, ...growIds()].find(id => D.ITEMS[id].tier <= 1 && D.ITEMS[id].cat !== 'season' && !D.growPlan(id).quick && !kept.has(id) && !growNeeds(id).block); };
   function startOrder(id, need) {
     const makes = D.makePlan(id) && !state.vault[id];      // the first sample comes from the workshop
     const free = (makes ? farmMakers() : farmPlots()).findIndex(p => !p.end && !p.auto);
+    if (makes && !featureOpen('shop')) { toast(featureNeed('shop')); return; }
     if (makes && !farmMakers().length) { toast(_t('先扩建加工坊')); return; }
     if (free < 0) { toast(makes ? _t('机器都在忙') : _t('没有空地，先收获或等一等')); return; }
     openPicker(makes ? 'm' + free : free, !!makes, id);
@@ -8745,7 +9209,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span class="crop-name">${D.rarity(it.tier)} ${it.name} ×${plan.count}${fresh ? NEW : ''}</span><span class="crop-side"><b>${mins(growMs(plan))}</b>${making ? '' : botTag(id)}</span>
         ${dish ? dishNote(id) : `<small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small>`}<small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
     };
-    const all = making ? MAKE_IDS : GROW_IDS, limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
+    const all = making ? makeIds() : growIds(), limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
     const heading = t => `<b class="order-dish">${t}</b>`;
     const rows = list.map((x, k) => (farmSort || x.group === list[k - 1]?.group ? '' : heading((x.block ? making ? _t('还不能做') : _t('还不能种') : making ? _t('现在能做') : _t('现在能种')) + ' · ' + FARM_GROUPS[x.group])) + choice(x)).join('');
     // What the picked dish needs besides: say where it comes from.
@@ -9218,6 +9682,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function switchSave(full, note) {
     const { map, ...next } = full;
     if (next.story && state.story) next.story = window.RIFT_STORY?.merge(next.story, state.story) || next.story;   // what was read on either side stays read
+    if (state.open) next.open = mergeOpen(next.open, state.open);   // what was opened on either side stays open
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
     Object.assign(sync, note); keepSync();
     leaving = true;
@@ -9531,7 +9996,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         doorTap: () => draft?.kind === 'door' ? select(null) : selectDoor(),
         doorMove: pos => { if (!doorFree({...state.front,doorSide:pos.side,door:pos.door})) return; state.front.doorSide = pos.side; state.front.door = pos.door; relocateOutdoorBlocked(); cue('make'); saveState(); selectDoor(); },
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
-        touchTable, escortDone,
+        touchTable, escortDone, special: guestCard,
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
       }).map(([k, fn]) => [k, byDiner(k, fn)])));
     }
@@ -9545,7 +10010,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Every sheet the diner and its pages are drawn from. The cover stays until they are here, so that nobody sees them come in piece by piece.
   // A slow line is not held up for more than FIRST_WAIT: then the game opens and the rest follows.
   const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
-    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'chest.webp', 'dishes.webp', 'bosses.webp', 'bosses-event.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
+    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'chest.webp', 'recipe-page.webp', 'pencil.webp', 'bosses.webp', 'bosses-event.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
   const FIRST_WAIT = 25000, arriving = { done: 0, all: FIRST_ART.length, waiting: false, enter: null, pics: [] };
   function paintArriving() {
     const box = $('coverLoad'), ready = arriving.done >= arriving.all; if (!box) return;
@@ -9593,10 +10058,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (online.state === 'old') add('#accountModal [data-version]', '#btnAccount');
     // Diner
     if (dinerTrader) add('#traderYes', REST);
-    if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', '#meTabFriends', '#btnMe', REST);      // the friends key has its own red number
-    if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#meTabMarks', '#btnMe');
-    if (window.RIFT_HONORS.of(state).prizes?.length) add('[data-eprize]', '#raidEvent', TRIP);
-    for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#raidEvent', TRIP);
+    // Nothing leads into a feature that is still closed (featureOpen).
+    if (window.RiftCloud?.user && state.social?.requests?.length && featureOpen('friends')) add('[data-fyes]', '#meTabFriends', '#btnMe', REST);      // the friends key has its own red number
+    if (featureOpen('rank') && window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#meTabMarks', '#btnMe');
+    if (featureOpen('event')) {
+      if (window.RIFT_HONORS.of(state).prizes?.length) add('[data-eprize]', '#raidEvent', TRIP);
+      for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#raidEvent', TRIP);
+    }
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (window.RIFT_LESSONS?.ready) add('#btnLessons', REST);
@@ -9680,7 +10148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe,
+    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),

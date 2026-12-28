@@ -67,10 +67,7 @@
     let overflowed = false;
     for (let k = 0; k < dropCount; k++) {
       const tier = pickTierFromExplore(target.rewards, Math.random() * 100);
-      let pool = itemsByTier[tier].filter(id => !picked.has(id) && (k === 0 ? D.ITEMS[id].cat === target.enemy.cat : true));
-      if (!pool.length) pool = itemsByTier[tier].filter(id => !picked.has(id));
-      if (!pool.length) pool = itemsByTier[tier];
-      pool = D.drawList(pool, k === 0 && pool.some(id => D.ITEMS[id].cat === target.enemy.cat) ? [target.enemy.cat] : null);
+      const pool = foodPool(tier, k === 0 ? [target.enemy.cat] : null, picked);   // the first drop is of the foe's kind; open foods only
       const id = pool[Math.floor(Math.random() * pool.length)];
       picked.add(id);
       const qty = D.found(id, lv);

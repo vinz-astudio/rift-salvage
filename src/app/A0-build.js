@@ -399,7 +399,10 @@
     pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
-      const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices door-choices">${D.FRONT_STYLES.map(s => {
+      // Fronts the diner's level has not opened: after the open ones, greyed, the next two levels only, and one line for the rest.
+      const styleWait = s => lookWait('front', s.id), styleShut = D.FRONT_STYLES.filter(styleWait), styleNear = styleShut.filter(s => styleWait(s) <= dinerLevel() + 2), styleMore = styleShut.length - styleNear.length;
+      const styleChoices = _t`<div class="sub-head">门面款式（特别设计可提升招客）</div><div class="wall-choices door-choices">${[...D.FRONT_STYLES.filter(s => !styleWait(s)), ...styleNear].map(s => {
+        if (styleWait(s)) return `<button class="shut" disabled aria-disabled="true"><i class="door-pic" style="--n:${s.style}"></i><span>${s.name}<small>${_t`扩建到 ${styleWait(s)} 级开放`}</small></span></button>`;
         const owned = !s.cost || f.ownedStyles.includes(s.id), active = f.styleId === s.id;
         return `<button class="${active ? 'on' : ''}" data-fstyle="${s.id}" ${owned || state.gold >= s.cost ? '' : 'disabled'}><i class="door-pic" style="--n:${s.style}"></i><span>${s.name}<small>${active ? _t('使用中') : owned ? (s.desc || _t('已拥有')) : `${COIN}${D.money(s.cost)} · ${s.desc}`}</small></span></button>`;
       }).join('')}</div>`;
@@ -408,7 +411,7 @@
       ).join('')}</div>`;
       const doorChoices = _t`<div class="sub-head">门面入口位置（沿外侧两道透明墙自由拖动）</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;"><span style="font-size:12px;color:var(--muted);">当前在：<b>${f.doorSide === 'L' ? _t('左前透明墙') : _t('右前透明墙')}</b> · 点击或按住门框拖动</span><button class="pill-btn ${draft?.kind === 'door' ? 'ok' : 'amber'}" id="btnMoveDoor">${draft?.kind === 'door' ? _t('✓ 拖动入口中') : _t('🚪 拖动门面入口')}</button></div>`;
 
-      body.innerHTML = styleChoices + colorChoices + doorChoices;
+      body.innerHTML = styleChoices + (styleMore ? `<p class="build-more">${_t`还有 ${styleMore} 件，扩建后开放`}</p>` : '') + colorChoices + doorChoices;
       if ($('btnMoveDoor')) {
         $('btnMoveDoor').onclick = () => draft?.kind === 'door' ? select(null) : selectDoor();
       }
@@ -451,12 +454,16 @@
       info.innerHTML = _t('点卡片放置或选中待命站位，点地面空位或长按拖动调位置，点「转向」调整待命朝向。');
       return;
     }
-    const wall = buildTab === 'wall', list = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
+    const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
+    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near], more = shutAll.length - near.length;
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
-      const n = stockOf(f.id);
+      const n = stockOf(f.id), lv = waits(f);
+      if (lv) return `<button class="build-card shut" disabled aria-disabled="true">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${_t`扩建到 ${lv} 级开放`}</small></button>`;
       return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${more ? `<p class="build-more">${_t`还有 ${more} 件，扩建后开放`}</p>` : ''}`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => {
         draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild();

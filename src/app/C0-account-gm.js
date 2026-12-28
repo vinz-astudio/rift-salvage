@@ -244,6 +244,7 @@
   function switchSave(full, note) {
     const { map, ...next } = full;
     if (next.story && state.story) next.story = window.RIFT_STORY?.merge(next.story, state.story) || next.story;   // what was read on either side stays read
+    if (state.open) next.open = mergeOpen(next.open, state.open);   // what was opened on either side stays open
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
     Object.assign(sync, note); keepSync();
     leaving = true;

@@ -167,6 +167,21 @@
       return d.only === undefined || d.only === i ? { ...at, ...paintOne(cv, { ...d, foods: d.empty ? [] : foods, seed: d.seed + i * 6 }, S, dpr, at) } : at;
     });
   }
+  // The dish as a drawing on a recipe page: no shadows, faded colours, and the paper seen between the strokes of a coloured pencil
+  // (art/pencil.webp: its alpha is the gaps).
+  let pencil = null;
+  const loadPencil = () => pencil ? Promise.resolve() : picture('./art/pencil.webp').then(i => { pencil = i; }, () => {});
+  function sketch(cv, d, S) {
+    paint(cv, { ...d, sketch: true }, S);
+    const c = cv.getContext('2d'), n = cv.width, own = document.createElement('canvas'); own.width = own.height = n; own.getContext('2d').drawImage(cv, 0, 0);
+    const lay = (mix, a, f) => { c.globalCompositeOperation = mix; c.globalAlpha = a; f(); };
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    lay('saturation', .12, () => { c.fillStyle = '#888'; c.fillRect(0, 0, n, n); });
+    lay('source-over', .2, () => { c.fillStyle = '#fbe6bd'; c.fillRect(0, 0, n, n); });
+    lay('destination-in', 1, () => c.drawImage(own, 0, 0));
+    if (pencil) { const z = Math.max(n, 105 * n / S); lay('destination-out', S > 60 ? .5 : .4, () => c.drawImage(pencil, 0, 0, z, z)); }
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; own.width = 0;
+  }
   function paintOne(cv, d, S, dpr, { k, x: left0, y: top0 }) {
     const ground = cv.getContext('2d'), layer = document.createElement('canvas'); layer.width = layer.height = cv.width; let c = ground;
     const v = G.vessel[d.vessel], [, , vw, vh] = v.at, wet = !!(d.broth && (v.wet || v.drop));
@@ -180,13 +195,13 @@
     const pool = (n, x, y, w) => box(() => { c.translate(x, y); c.scale(side, 1); put(n, 0, 0, w); });   // sauce and broth turn with the layout
     const side = d.seed & 1 ? -1 : 1;   // odd looks are laid out the other way round
     // A shadow is the thing's own outline, a little down and right, and falls only on what is there.
-    const under = (n, x, y, w, foot, a = .34, look = '') => box(() => { const h = tall(n, w); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = a; c.drawImage(sprite(n, look.includes('chop') ? 'ink:1,chop:1' : 'ink:1'), x - w / 2 + w * .035, y - h * foot + Math.min(h, w) * .05, w, h); });
+    const under = (n, x, y, w, foot, a = .34, look = '') => d.sketch || box(() => { const h = tall(n, w); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = a; c.drawImage(sprite(n, look.includes('chop') ? 'ink:1,chop:1' : 'ink:1'), x - w / 2 + w * .035, y - h * foot + Math.min(h, w) * .05, w, h); });
 
     // Where a thing touches the floor it stands on.
-    const touch = (n, x, y, w, look) => box(() => { const h = tall(n, w), ink = sprite(n, look.includes('chop') ? 'ink:1,chop:1' : 'ink:1'); c.beginPath(); c.rect(x - w, y - h * .5, w * 2, h); c.clip(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = .2; for (const q of [.02, .045, .07]) c.drawImage(ink, x - w * .5 + w * q * .5, y - h + w * q, w, h); });
+    const touch = (n, x, y, w, look) => d.sketch || box(() => { const h = tall(n, w), ink = sprite(n, look.includes('chop') ? 'ink:1,chop:1' : 'ink:1'); c.beginPath(); c.rect(x - w, y - h * .5, w * 2, h); c.clip(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = .2; for (const q of [.02, .045, .07]) c.drawImage(ink, x - w * .5 + w * q * .5, y - h + w * q, w, h); });
 
     // Ground shadow: starts at the pixels that stand on the ground.
-    box(() => {
+    if (!d.sketch) box(() => {
       c.fillStyle = 'rgba(74,44,34,.3)'; c.beginPath();
       if (v.under) { const u = v.under, dx = vw * .035, dy = vh * .03, e = u.at(-1); c.moveTo(u[0][0] + dx * .3, u[0][1] - vh * .06); u.forEach(p => c.lineTo(p[0] + dx * .4, p[1] + dy)); c.quadraticCurveTo(e[0] + dx * 1.1, e[1], e[0], e[1] - vh * .05); c.closePath(); }
       else { const [x, y, a] = v.foot, b = a * .42; c.ellipse(x + a * .1, y - b * .9, a * 1.26, b * 1.26, 0, 0, TAU); }
@@ -271,12 +286,23 @@
     }
     return one[key] || null;
   }
+  const small = new Map();
   window.Plating = {
     load, paint, describe, share, mini,
     // <canvas data-plate="dish id"> anywhere in `root` gets its picture; `find` turns the id into the dish.
+    // A page of many (the recipes of the codex) is painted a few at a time, from the top, and small pictures are kept for the next drawing of the page.
     fill(root, find) {
-      const all = [...root.querySelectorAll('canvas[data-plate]')];
-      if (all.length) load().then(() => { for (const cv of all) { const dish = find(cv.dataset.plate); if (dish && cv.isConnected) paint(cv, describe(dish, D()), +cv.dataset.size); } }, () => {});
+      const todo = [];
+      const one = cv => {
+        const dish = find(cv.dataset.plate); if (!dish || !cv.isConnected) return;
+        const S = +cv.dataset.size, d = describe(dish, D()), page = 'sketch' in cv.dataset, key = S <= 60 && JSON.stringify([S, page, d]), old = key && small.get(key);
+        if (old) { cv.width = old.width; cv.height = old.height; cv.getContext('2d').drawImage(old, 0, 0); return; }
+        (page ? sketch : paint)(cv, d, S);
+        if (key) { const copy = document.createElement('canvas'); copy.width = cv.width; copy.height = cv.height; copy.getContext('2d').drawImage(cv, 0, 0); if (small.size > 160) small.delete(small.keys().next().value); small.set(key, copy); }
+      };
+      const go = () => { const end = performance.now() + 12; do one(todo.shift()); while (todo.length && performance.now() < end); if (todo.length) requestAnimationFrame(go); };
+      todo.push(...root.querySelectorAll('canvas[data-plate]'));
+      if (todo.length) { const page = todo.some(cv => 'sketch' in cv.dataset); if (sheets && (pencil || !page)) go(); else Promise.all([load(), page && loadPencil()]).then(go, () => {}); }
     },
     // Another way to lay out the same dish: always the other way round, so every press is seen.
     next(dish) { const now = dish.look ?? hash(String(dish.id)); dish.look = (Math.random() * 2 ** 30 | 0) * 2 + (now & 1 ? 0 : 1); }

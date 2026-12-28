@@ -61,7 +61,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   // Chance that an ordered dish uses up none of its ingredients.
-  const thriftChance = lv => (lv || 0) * .02;
+  const thriftChance = (lv, extra = 0) => (lv || 0) * .02 + extra;
   // Auto-gather is free, so it covers a small diner and only part of a big one. Pieces per hour by level of its yield.
   const gatherLimit = lv => 240 + 60 * ((lv || 1) - 1);
   const UPGRADES = {
@@ -111,8 +111,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { j_power_cell: 30, j_servo: 40 }, { j_lens: 30, j_crystal_dish: 2 }, { j_memory_core: 40, j_alloy_plate: 80 }, { j_power_cell: 50, j_gold_platter: 2 }, { j_lens: 50, j_fiber: 100 },
     { j_memory_core: 60, j_silver_bowl: 4 }, { j_power_cell: 70, j_servo: 100 }, { j_star_steel: 5, j_lens: 60 }, { j_star_steel: 10, j_memory_core: 70 }, { j_rift_crystal: 10, j_power_cell: 80 }, { j_star_steel: 15, j_rift_crystal: 15 }];
   // Gold: a diner that cooks what its owner finds earns two to five times more than one that buys all food, and the prices count on that.
-  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,45000],[7,5,150000],[8,5,480000,{ explore: 2, farm: 2 }],[8,6,1100000],[9,6,2400000,{ boss: 'boss', grade: 0, farm: 3 }],
-    [9,7,6000000],[10,7,15000000,{ boss: 'boss2', grade: 1, farm: 4 }],[10,8,21000000],[11,8,29000000,{ boss: 'boss3', grade: 2, farm: 5 }],[12,8,37000000],[12,9,48000000,{ items: 200 }],
+  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,45000],[7,5,150000],[8,5,480000,{ explore: 2, farm: 2 }],[8,6,1100000],[9,6,2400000,{ bosses: 1, grade: 0, farm: 3 }],
+    [9,7,6000000],[10,7,15000000,{ bosses: 1, grade: 1, farm: 4 }],[10,8,21000000],[11,8,29000000,{ bosses: 3, grade: 1, farm: 5 }],[12,8,37000000],[12,9,48000000,{ items: 200 }],
     [13,9,60000000],[13,10,76000000],[14,10,94000000],[14,11,116000000],[15,11,142000000],[15,12,172000000],
     [16,12,208000000],[16,13,250000000],[17,13,302000000],[17,14,364000000],[18,14,438000000]]
     .map(([cols, rows, cost, deed], i) => ({ cols, rows, cost, deed, parts: FLOOR_PARTS[i - 10] }));
@@ -635,7 +635,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const DOOR = {
     max: 2, rest: 2, walk: 3, lure: skill => (4 + Math.max(1, Math.min(CREW_TOP, skill || 1))) / 100, calm: skill => (35 + 7.5 * Math.max(1, Math.min(CREW_TOP, skill || 1))) / 100,
     // What the waiters at the door do together, from their levels, best first.
-    work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm(skill) / (i + 1) }), { lure: 0, calm: 0 }),
+    // times: 2 while 迎宾小飞 stands there (the best a single employee can do).
+    work: (skills, times = 1) => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1) * times, calm: sum.calm + DOOR.calm(skill) / (i + 1) * times }), { lure: 0, calm: 0 }),
     // One second at the door for a guest in the queue. Returns true when patience has run out.
     wait(g, calm) {
       const step = 100 / Math.max(1, g.patienceSec);
@@ -745,7 +746,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
   // While the game is closed or in the background: after a short grace the diner runs at a quarter of its pace, for one night at most.
   // wear: staff on duty tire every so many minutes, so nobody who starts rested quits over a single night away.
-  const AWAY = { maxHours: 8, rate: .25, grace: 60, wear: 3 };
+  const AWAY = { maxHours: 8, rate: .25, keen: .4, grace: 60, wear: 3 };   // keen: the pace with a waiter who minds the diner (看店老憨)
   // Seconds at the stove: one step takes 5, every further step 3 more. Chef level and equipment shorten it, down to 1.
   const cookBase = steps => 2 + 3 * steps;
   function getCookSeconds(steps, speedMult = 1) {
@@ -943,14 +944,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const CHEST = ['shut', 'ajar', 'open', 'mimic'];
   const chestPic = look => `<span class="game-sprite chest" aria-hidden="true" style="--x:${CHEST.indexOf(look)}"></span>`;
   const chestIco = '<span class="kit chest" aria-hidden="true" style="--x:0"></span>';                             // as big as the font of its place
-  // A collection recipe has its own picture in art/dishes.webp, in the order of UR_RECIPES. An own dish shows what kind of dish it is.
-  const dishPic = dish => {
-    if (rarePic(dish.id)) return rarePic(dish.id);
-    const i = global.RIFT_DATA.UR_RECIPES.findIndex(r => r.id === dish.id);
-    if (i >= 0) return `<span class="kit dish" aria-hidden="true" style="--x:${i % 12};--y:${Math.floor(i / 12)}"></span>`;
-    const ways = dish.methods || [], did = (...ids) => ids.some(id => ways.includes(id));
-    return bookPic(dish.darkStars > dish.edibleStars ? 'd_dark' : did('boil', 'water_bath', 'steam') ? 'd_stew' : did('precision_bake', 'kiln_bake') ? 'd_baked' : did('freeze', 'cryo_blast') ? 'd_cold' : 'd_plate');
-  };
   const EQUIP_PREFIXES = {
     1: [_t('改装'), _t('加固')],
     2: [_t('精工'), _t('高频')],
@@ -1373,6 +1366,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     10: [_t('礼貌阿文'), _t('闪送阿明'), _t('快脚阿飞'), _t('急先锋')], // bearded man, turban
     12: [_t('记账小晴'), _t('托盘小乐'), _t('辫子小甜'), _t('蹦跳小雀')], // girl with pigtails
   };
+  // The best ability the talent market can roll: 2 + diner level, at most 10 (not for saves with everything open).
+  const talentCap = lv => Math.min(CREW_TOP, 2 + lv);
+  // Special staff: one may stand in each hour's talent list, marked 特, once its level is reached and while not employed. `perk` is the field on the employee;
+  // the game reads it where the number is made. `look` is the picture per job (a name fits its picture: tests/staff-special.cjs); `wage` multiplies the daily wage.
+  const SPECIAL_STAFF = [
+    { id: 'buy', level: 3, roles: ['chef'], look: { chef: 5 }, name: _t('采买老赵'), skill: _t('当值时，买食材便宜 10%'), wage: 1.3, cut: .9 },
+    { id: 'door', level: 4, roles: ['waiter'], look: { waiter: 6 }, name: _t('迎宾小飞'), skill: _t('招客和安抚，效果翻倍'), wage: 1.3, times: 2 },
+    { id: 'thrift', level: 5, roles: ['chef'], look: { chef: 14 }, name: _t('省料大妈'), skill: _t('当值时，多 6% 的菜不用食材'), wage: 1.4, add: .06 },
+    { id: 'night', level: 6, roles: ['chef', 'waiter'], look: { chef: 1, waiter: 3 }, name: _t('夜班鬼手'), skill: _t('只上晚班，晚班不耗体力'), wage: 1.4 },
+    { id: 'away', level: 7, roles: ['waiter'], look: { waiter: 10 }, name: _t('看店老憨'), skill: _t('你不在时，店里能开到四成'), wage: 1.5 },
+    { id: 'safe', level: 9, roles: ['chef'], look: { chef: 0 }, name: _t('暗厨阿毒'), skill: _t('他做的黑暗料理不会毒倒普通客人'), wage: 1.4 }
+  ];
+  // Special guests: about 1 in 20 guests, one at a time; each opens at a diner level. `look` is the picture (a guest sprite), `sign` the small sign over the head.
+  const SPECIAL_GUESTS = [
+    { id: 'rush', level: 3, look: 10, sign: '⏱️', name: _t('急脚'), wants: _t('点单后 15 秒内上菜'), gives: _t('付 2.5 倍，送 1 点能源（每天最多 2 点）'), catch: _t('等久了就走，名声小减') },
+    { id: 'taste', level: 4, look: 6, sign: '🍃', name: _t('尝味娃'), wants: _t('不带毒、味不重的菜'), gives: _t('告诉你一种食材的隐藏喜好'), catch: _t('只付 4 成') },
+    { id: 'swap', level: 5, look: 12, sign: '🔁', name: _t('换货客'), wants: _t('只用 I 到 III 级食材的菜'), gives: _t('用 3 份更高一级的食材抵账'), catch: _t('不给金币，每天最多 2 次') },
+    { id: 'check', level: 6, look: 3, sign: '🧹', name: _t('巡检'), wants: _t('走时脏桌不超过 1 张'), gives: _t('名声，1 小时客流 +10%'), catch: _t('脏桌 3 张以上，罚金币') },
+    { id: 'elder', level: 7, look: 14, sign: '⭐', name: _t('老舌头'), wants: _t('没吃过的菜，星级比客人期待高 1 星'), gives: _t('两倍的新菜名声'), catch: _t('不满意，名声多扣一倍') },
+    { id: 'convoy', level: 9, look: 2, sign: '👥', name: _t('车队领队'), wants: _t('4 张空桌和 4 份同一道菜'), gives: _t('4 餐多付 3 成'), catch: _t('没有 4 张空桌就走，不扣名声') }
+  ];
+  const SPECIAL_GUEST_RULE = { chance: .05, first: 1200, rushSec: 15, rushFast: 10, rushPay: 2.5, tastePay: .4, convoyPay: 1.3, swapPieces: 3, swapTop: 2, perDay: 2, lure: .1, lureMs: 3600000, fineShare: .05, convoySize: 4 };
   const STAFF_POOL = {
     chefTraits: [
       { tag: _t('火候老道'), skillDelta: 1, staminaDelta: 0, wageMul: 1.15, desc: _t('厨艺更稳，出餐更快') },
@@ -1472,14 +1487,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   global.RIFT_DATA = {
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
+    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, SPECIAL_STAFF, SPECIAL_GUESTS, SPECIAL_GUEST_RULE, talentCap, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], COLLECTION: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, dishPic, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, labTextures, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish

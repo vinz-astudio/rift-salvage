@@ -22,6 +22,8 @@ s.daily.quests[1].prog = s.daily.quests[1].target; waits('[data-dq="1"]', ['#btn
 s.gold = 1e9; for (const k in D.UPGRADES) waits(`[data-upg="${k}"]`, ['[data-page="rest:upg"]', '#btnRest', '#btnModeRest']);
 waits('#btnExpand', ['[data-page="rest:upg"]', '#btnRest', '#btnModeRest']);
 for (const [k, u] of Object.entries(D.UPGRADES)) s.upgrades[k] = u.max; s.floor = D.FLOORS.length - 1; assert(!T.todoList().some(x => /data-upg|btnExpand/.test(x[0])), 'nothing left to upgrade');
+// At the last floor (past the level the boards open at) the medal of the finished diner waits to be claimed, and leaves the list once it is.
+waits('[data-claim="story"]', ['#meTabMarks', '#btnMe']); c.window.RIFT_HONORS.of(s).got.story = now; done('[data-claim="story"]');
 const crew = i => `.staff-card:has([data-s-morn="${i}"])`;
 s.staff = [{ role: 'waiter', shiftMorning: true, onDuty: true, stamina: 50 }, { role: 'waiter', stamina: 50 }, { role: 'waiter', shiftEvening: true, onDuty: true, stamina: 0 }];
 done(crew(0)); for (const i of [1, 2]) waits(crew(i), ['[data-page="rest:crew"]', '#btnRest', '#btnModeRest']); s.staff = [];
