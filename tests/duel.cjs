@@ -79,7 +79,7 @@ const duel = async (p, to, stake, moves, origin = '') => { await p.page.choose(t
   await arm(b, nine(mid, off)); clock += 1000; assert.equal(b.state.duel.past.length, 1);
   await a.page.choose('bob', ''); assert(/data-dstake="100"[^>]*disabled/.test(a.html()) && !/data-dstake="50"[^>]*disabled/.test(a.html()));
   server.lost = true; await duel(a, 'bob', 50, S([350, 1450], [0, 0, 0])); server.lost = false; assert(a.html().includes('踢馆失败'), a.html()); assert.equal(a.state.rep, 1150); await b.page.rest(); assert.equal(b.state.rep, 150);
-  a.page.back(); await a.page.choose('bob', ''); assert(a.html().includes('这套守门你已经踢过了') && /id="duelGo" disabled/.test(a.html()), 'what was seen cannot be used again');
+  a.page.back(); await a.page.choose('bob', ''); assert(a.html().includes('这套守馆你已经踢过了') && /id="duelGo" disabled/.test(a.html()), 'what was seen cannot be used again');
   await arm(b, nine(mid, [0, 0, 10])); await a.page.choose('bob', ''); assert(a.html().includes('今天已经踢过这家店 2 次')); await arm(b, nine(mid, off)); assert(/id="duelGo" disabled/.test(a.html()));
 
   // A tie moves nothing. A keeper who changed the set after a match still settles it with the old one.

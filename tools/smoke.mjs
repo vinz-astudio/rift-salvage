@@ -22,7 +22,7 @@ await game('new player', async (p, press) => {
   await p.enter();
   await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 50000; s.rep = 400; document.getElementById('btnDemoSupply').click(); })()`); await sleep(1500);
   await press('btnAccount'); for (const t of ['feedback', 'screen', 'guide']) await press(`[data-atab=${t}]`); await press('closeAccount');
-  for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market']]]) { await press(key); for (const t of pages) await press(`[data-page="${t}"]`); await press(key); }
+  for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market', 'kitchen:stock']]]) { await press(key); for (const t of pages) await press(`[data-page="${t}"]`); await press(key); }
   await press('btnCodex'); await press('.vault-card'); for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore']) await press(key); await press('btnModeRest', 600);
   await press('btnDaily'); await press('btnDaily');
   // A name for the diner: one that cannot be used is asked for again, a good one stands on the sign and in the save.
@@ -33,7 +33,10 @@ await game('new player', async (p, press) => {
   const sees = sel => p.js(`!!document.querySelector(${JSON.stringify(sel)})?.getClientRects().length`), want = async (sel, yes, what) => { if (await sees(sel) !== yes) faults.push('GM: ' + what); };
   const swipe = async () => { await p.js(`(() => { const k = document.getElementById('duelPad'), r = document.getElementById('duelBoard').getBoundingClientRect(); for (const [type, x] of [['pointerdown', .02], ['pointermove', .3], ['pointermove', .7], ['pointermove', .98], ['pointerup', .98]]) k.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, bubbles: true, clientX: r.left + r.width * x, clientY: r.top + r.height * .4 })); })()`); await sleep(200); };
   // A set for the own door, every piece placed or drawn, then a diner to challenge.
-  await press('btnDuel', 500); await press('duelSet'); await swipe(); await press('duelOk'); await press('duelFill'); await press('duelOk', 700); if (!await p.js('__RIFT_TEST__.getState().duel.set?.t.length === 9')) faults.push('new player: the duel set was not kept'); await press('[data-dfoe]', 700); await press('[data-dstake="50"]'); await press('duelLeave'); await press('closeSocial');
+  await press('btnDuel', 500); await press('duelSet');
+  // Nothing on the page of a door lies over anything else: the raised knife is the highest part of the board.
+  await press('[data-dslot="3"]'); if (!await p.js(`(() => { const t = s => document.querySelector(s).getBoundingClientRect(); return t('.duel-say').bottom <= t('.duel-rival .ds-knife').top + 1 && t('#duelBoard').bottom <= t('#socialFoot').top; })()`)) faults.push('new player: the board of a door lies over the words or the keys'); await press('[data-dslot="0"]');
+  await swipe(); await press('duelOk'); await press('duelFill'); await press('duelOk', 700); if (!await p.js('__RIFT_TEST__.getState().duel.set?.t.length === 9')) faults.push('new player: the duel set was not kept'); await press('[data-dfoe]', 700); await press('[data-dstake="50"]'); await press('duelLeave'); await press('closeSocial');
   // The practice that teaches it, for a player who is no GM: the words of each step, the show, a card without fame.
   await press('btnDuel', 500); await press('duelDrill'); for (let i = 0; i < 3; i++) { if (!await sees('.duel-coach')) faults.push('practice: no words in round ' + (i + 1)); await swipe(); await press('duelOk', 700); await press('duelOk', 700); }
   await sleep(5500); await press('duelSkip', 700); await press('duelStage', 900); if (!await p.js(`document.querySelector('.duel-end')?.textContent.includes('这是练习') && __RIFT_TEST__.getState().lessons.n.duel_try === 1`)) faults.push('practice: no end, or not counted'); await press('duelLeave', 700); await press('closeSocial');

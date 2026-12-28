@@ -18,6 +18,7 @@
   const prices = (sel, text) => page('rest', 'btnMenu', 'menu', 'price', _t('菜单设计'), _t('菜单定价'), sel, text);
   const cook = text => page('rest', 'btnMenu', 'menu', 'lab', _t('菜单设计'), _t('菜品实验'), '', text);
   const tools = (sel, text) => page('rest', 'btnKitchen', 'kitchen', 'tools', _t('后厨管理'), _t('厨具管理'), sel, text);
+  const stock = (sel, text) => page('rest', 'btnKitchen', 'kitchen', 'stock', _t('后厨管理'), _t('素材库存'), sel, text);
   const gear = (tab, name, sel, text) => page('trip', 'btnTrip', 'trip', tab, _t('装备属性'), name, sel, text);
   const slots = (sel, text) => page('trip', 'btnCamp', 'skills', 'slots', _t('技能配置'), _t('技能设定'), sel, text);
   const permit = page('trip', 'btnProbTable', 'explore', '', _t('探索执照'), '', '#btnUpExplore:not(:disabled)', _t('经验和金币都够了就点「升级」'));
@@ -116,12 +117,15 @@
     ]] },
     { id: 'workshop', title: _t('后厨管理'), art: 'pot', pack: { pot_bottom: 3, copper_coil: 3 }, levels: [[
       ['pot', _t('打造 1 样厨具'), _t('每样厨具都带来新手法。点「可打造」只看材料够的。'), pots, 1, tools('[data-make]:not(:disabled)', _t('材料够了就点「打造」，缺的可以在「食材市场」订'))],
-      ['buy', _t('补 1 次食材'), _t('「食材市场」每小时换一批，也可以按菜谱一次买齐。'), () => n('recipe_buy'), 1, Q.toBuy]
+      ['buy', _t('补 1 次食材'), _t('「食材市场」每小时换一批，也可以按菜谱一次买齐。'), () => n('recipe_buy'), 1, Q.toBuy],
+      ['look', _t('查看 1 样素材的库存'), _t('「素材库存」写着每样还有几份、多久会用完。点开就看得到去哪里找。'), () => n('stock_look'), 1, Q.toStock]
     ], [
       ['batch', _t('等厨师进一次货'), _t('有厨师时，每 10 分钟到一批货。中途快没料，厨师会喊出来，自己出门买。'), () => n('shop_batch'), 1, () => S().staff.some(x => x.role === 'chef') ? toPage('rest', 'btnKitchen', 'kitchen', 'market', _t('后厨管理'), _t('食材市场')) || ['', _t('这里写着下次进货的时间')] : Q.toHire()],
       ['order', _t('用一次「指定订货」'), _t('想要什么就订什么。订得越多越贵，每小时恢复原价。'), () => n('order_food'), 1, order],
+      ['find', _t('筛选或排序 1 次库存'), _t('可以按类别、等级筛选，也可以只看快用完的。点上面的分类也算。'), () => n('stock_sort'), 1, stock('[data-stock-cat]', _t('点一个分类，只看那一类'))],
       ['pots', _t('打造 3 样厨具'), _t('厨具也会解锁战斗技能。'), pots, 3, tools('[data-make]:not(:disabled)', _t('材料够了就点「打造」'))]
     ], [
+      ['full', _t('菜单的食材都够用 60 分钟'), _t('每一样都要够。看「素材库存」最缺哪一类，就去收集、培育或订货，再打开这一页看结果。'), () => n('stock_min'), 60, stock('', _t('先补最快用完的那一样，菜单上每样都够 60 分钟就完成'))],
       ['pots2', _t('打造 6 样厨具'), _t('有些手法要先摆出对应的炉灶，才能卖那种菜。'), pots, 6, tools('[data-make]:not(:disabled)', _t('材料够了就点「打造」'))]
     ]] },
     { id: 'decorate', title: _t('布置餐厅'), art: 'table', pack: { char_wood: 6, rust_plate: 4 }, levels: [[
@@ -232,9 +236,9 @@
       ['cut', _t('一刀切到 60 分'), _t('越接近切成两半，分越高。练习也算。'), () => n('duel_cut'), 60, toDuel(_t('点「踢馆」，再点「练习」'))]
     ], [
       ['go', _t('正式踢馆 1 次'), _t('选一家店，押上名声，每天 3 次。双方的名声都要在 30 以上。'), () => n('duel_go'), 1, toDuel(_t('点「踢馆」，选一家可以踢的店'))],
-      ['set', _t('亲手设一次守门'), _t('9 刀和 9 块豆腐，不想全部自己来，就点「随机补完」。随时可以改回自动。'), () => n('duel_set'), 1, toDuel(_t('点「踢馆」，再点「亲手设」'))]
+      ['set', _t('亲手设一次守馆'), _t('9 刀和 9 块豆腐，不想全部自己来，就点「随机补完」。随时可以改回自动。'), () => n('duel_set'), 1, toDuel(_t('点「踢馆」，再点「亲手设」'))]
     ], [
-      ['cut2', _t('一刀切到 90 分'), _t('自动守门常把豆腐丢在边上，别总是切正中间。练习也算。'), () => n('duel_cut'), 90, toDuel(_t('点「踢馆」，再点「练习」'))],
+      ['cut2', _t('一刀切到 90 分'), _t('自动守馆常把豆腐丢在边上，别总是切正中间。练习也算。'), () => n('duel_cut'), 90, toDuel(_t('点「踢馆」，再点「练习」'))],
       ['win', _t('正式踢馆赢 2 次'), _t('平分算对方守住。'), () => n('duel_win'), 2, toDuel(_t('点「踢馆」，选一家可以踢的店'))]
     ]] },
     { id: 'event', title: _t('每周活动'), art: 'done2', pack: { titan_bone: 2, old_battery: 2 }, levels: [[

@@ -190,6 +190,10 @@
     if (!has('[data-order-cat="menu"].on')) return ['[data-order-cat="menu"]', _t('点「菜谱需要」')];
     return has('[data-order-id]:not(:disabled)') ? ['[data-order-id]:not(:disabled)', _t('订一样菜单要用的食材')] : ['', _t('金币不够，等客人结账再来')];
   }
+  function toStock() {
+    const way = toPage('rest', 'btnKitchen', 'kitchen', 'stock', _t('后厨管理'), _t('素材库存'));
+    return way || ['[data-stock]', _t('点一样素材，看它去哪里找')];
+  }
   function toUpgrade() {
     const [key, u] = Object.entries(D.UPGRADES).sort((a, b) => upCost(a) - upCost(b))[0], cost = upCost([key, u]);
     if (S().gold < cost) return ['', short(cost)];
@@ -265,6 +269,9 @@
     { id: 'soup', ch: 1, title: _t('做一道水煮菜'), gold: 120, items: { ash_bamboo: 6, ash_salt: 3 }, done: () => S().dishes.some(d => d.methods?.includes('boil')), next: () => toDish(SOUP, 'boil'), why: [
       _t('菜单越丰富，客人越容易点到喜欢的。'),
       _t('竹笋加盐，手法换成「水煮炖煮」，慢慢加热。')] },
+    { id: 'pantry', ch: 1, title: _t('看看还有多少食材'), gold: 100, items: { ash_bamboo: 6 }, done: () => n('stock_look'), next: toStock, why: [
+      _t('「素材库存」写着每样还有几份、多久会用完。'),
+      _t('先收集最快用完的那一类，就不会断货。')] },
     { id: 'stock', ch: 1, title: _t('补满厨房的食材'), gold: 120, items: { ash_bamboo: 6, ash_salt: 6 }, done: () => n('recipe_buy'), next: toBuy, why: [
       _t('缺料时客人点不到菜，会不高兴地离开，还扣名声。'),
       _t('先看「按菜谱采购」，市场没有的再去订。自己种的不用花钱。')] },
@@ -369,6 +376,7 @@
     { id: 'layout', aim: '#btnEditLayout', pages: [['', _t('「布置」可以摆放、移动和收回家具。')]] },
     { id: 'drag', aim: '#buildTray .ready', pages: [['', _t('按住这张卡片，拖到店里的空格，再放手。')], ['', _t('格子太小，就用双指放大画面。')]] },
     { id: 'way', aim: '#btnLabMethod', in: ['soup'], pages: [['', _t('手法决定口感，也决定熟得多快。')], ['', _t('直火很快，容易焦。水煮比较慢，好控制。')]] },
+    { id: 'pantry', aim: '[data-stock]', pages: [['.stock-sum', _t('这里先说哪一类最缺，点分类就只看那一类。')], ['', _t('右边是现有几份，下面写着多久会用完。')], ['', _t('点开就看得到它去哪里找。')]] },
     { id: 'buy', aim: '#btnBuyOnce:not(:disabled)', pages: [['', _t('照菜单的需要，一次买齐。请了厨师，也会定时自动进货。')]] },
     { id: 'order', aim: '[data-order-tab="1"]', pages: [['', _t('市场每小时换一批，不一定有你要的。')], ['', _t('「指定订货」想要什么都能订，但比较贵。')]] },
     { id: 'upgrade', aim: '[data-upg=*', pages: [['@.card-row', _t('设施升级永久有效，越往上越贵。')]] },
@@ -401,6 +409,7 @@
     range: ['room', ['furn', GAS, 122, 34, -2], ['people', 'me', 92, 66, 3, 1], ['icon', 13, 44, 88, 12]],
     soup: ['room', ['item', 'ash_bamboo', 46, 14, 10], ['furn', GAS, 108, 38, -2], ['book', 'u_boil_pot', 40, 38, 58], ['act', 0, 94, 66, 3, 1], ['furn', BOWL, 70, 88, 0]],
     stock: ['room', ['people', 5, 92, 16, 3], ['item', 'blue_corn', 44, 37, 8], ['item', 'ash_bamboo', 44, 55, 8], ['item', 'ash_salt', 36, 70, 8], ['act', 0, 94, 88, 3, 1]],
+    pantry: ['room', ['furn', PACK, 112, 18, -4], ['item', 'crystal_crab', 44, 40, 8], ['item', 'ash_bamboo', 44, 56, 8], ['item', 'blue_corn', 44, 71, 8], ['people', 'me', 92, 88, 3, 1]],
     upgrade: ['room', ['icon', 13, 56, 16, 14], ['act', 0, 94, 40, 3], ['furn', 11, 100, 64, 0], ['icon', COINS, 52, 87, 8]],
     catch: ['rift', ['people', 'me', 92, 22, 4], ['icon', 15, 50, 45, 12], ['item', 'crystal_crab', 38, 64, 10], ['foe', 0, 66, 87, 6]],
     home: ['rift', ['item', 'mutant_squid', 42, 14, 10], ['furn', PACK, 112, 36, -4], ['icon', ENERGY, 60, 62, 10], ['furn', 7, 112, 86, 0]],
@@ -438,7 +447,7 @@
   const paint = id => { const [place, ...list] = SCENES[id]; $('guideArt').className = 'quest-art ' + place; $('guideArt').innerHTML = list.map(thing).join(''); };
   const mini = id => { const list = SCENES[id].slice(1), one = list[MINI[id] ?? 0]; return `<span class="quest-mini">${thing([one[0], one[1], 100, 50, 0])}</span>`; };
   // Which thing of a scene stands for the step in the list.
-  const MINI = { duel: 2, dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
+  const MINI = { duel: 2, dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, pantry: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
 
   // ---- The card
   // A reward: gold and energy first, then every thing in a row of its own, picture, name, number.
@@ -704,6 +713,6 @@
   // The way in from the daily page, while the quest runs.
   const row = () => S().guide.done && !missed() ? '' : `<button class="quest-row" id="questRow"><span><b>${_t('主线任务')}</b><small>${missed() ? _t('老店也能补做，做过的马上领奖') : step() ? `${CHAPTERS[here()]} · ${step().title}` : _t('别处还有任务')}</small></span><i>${total()}/${STEPS.length} ›</i></button>`;
   // What the lessons (lessons.js) share with the main quest.
-  const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
+  const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toStock, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
   window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

@@ -16,7 +16,7 @@ function player(uid, rep) {
   return players[uid] = { uid, state, page, T: page._test, log, html: () => el('socialBody').innerHTML, card: () => F.setDoc(F.doc(db, 'shops', uid), { uid, code: 'ABCD2345', name: uid, rep: state.rep, cardJson: '{}' }) };
 }
 const until = async (what, f) => { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise(r => setTimeout(r, 20)); } throw new Error('never: ' + what); };
-const arm = async (p, c, t) => { p.T.edit('keep'); p.T.kit = { c: Array(9).fill(c), t: Array(9).fill(t) }; p.T.pick(0); p.T.place(); await until('set stored', () => p.html().includes('守门已经设好')); };
+const arm = async (p, c, t) => { p.T.edit('keep'); p.T.kit = { c: Array(9).fill(c), t: Array(9).fill(t) }; p.T.pick(0); p.T.place(); await until('set stored', () => p.html().includes('守馆已经设好')); };
 const duel = async (p, to, stake, c, t) => { await p.page.choose(to, ''); assert(p.html().includes('押多少名声'), p.html()); p.T.stake = stake; p.T.edit('fight'); p.T.kit = { c: [c, c, c], t: [t, t, t] }; p.T.pick(0); p.T.place(); await until('card', () => p.html().includes('duel-end')); p.page.back(); };
 const mid = [0, 1800], rim = [0, 640, 0], a = player('ann', 1000), b = player('bob', 1000); await a.card(); await b.card();
 await arm(a, mid, rim); await arm(b, mid, [0, 0, 0]);
@@ -24,4 +24,4 @@ await a.T.load(); assert(a.html().includes('data-dfoe="bob"') && !a.html().inclu
 await duel(a, 'bob', 200, mid, rim); assert.equal(a.state.rep, 1200); await b.page.rest(); assert.equal(b.state.rep, 800); assert.equal(b.log.length, 1); await b.page.rest(); await a.page.rest(); assert.deepEqual([a.state.rep, b.state.rep], [1200, 800]);
 await b.card(); await arm(b, mid, rim); await duel(a, 'bob', 100, [350, 1450], [0, 0, 0]); assert.equal(a.state.rep, 1100); await b.page.rest(); assert.equal(b.state.rep, 900);
 await duel(b, 'ann', 200, [350, 1450], [0, 0, 0]); assert.equal(b.state.rep, 700); await a.page.rest(); assert.equal(a.state.rep, 1300);
-await a.page.choose('bob', ''); assert(a.html().includes('这套守门你已经踢过了')); const c = player('cid', 1000); await c.card(); await b.page.rest(); c.T.goAuto(); await c.T.hang(); await b.card(); const all = b.state.rep + c.state.rep; await duel(b, 'cid', 100, mid, rim); await c.page.rest(); assert.equal(c.log.length, 1); assert.equal(b.state.rep + c.state.rep, all, 'an automatic door: both games work out the same'); console.log('Two games passed', a.log, b.log); await env.cleanup(); process.exit(0);
+await a.page.choose('bob', ''); assert(a.html().includes('这套守馆你已经踢过了')); const c = player('cid', 1000); await c.card(); await b.page.rest(); c.T.goAuto(); await c.T.hang(); await b.card(); const all = b.state.rep + c.state.rep; await duel(b, 'cid', 100, mid, rim); await c.page.rest(); assert.equal(c.log.length, 1); assert.equal(b.state.rep + c.state.rep, all, 'an automatic door: both games work out the same'); console.log('Two games passed', a.log, b.log); await env.cleanup(); process.exit(0);
