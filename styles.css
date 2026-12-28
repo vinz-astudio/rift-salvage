@@ -1863,13 +1863,44 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 #missions .raid-sweep button { flex:none; min-height:44px; margin:0; padding-inline:14px; border:0; background:#ffd477; color:#2b1a22; font-size:15px; font-weight:900; white-space:nowrap; }
 #missions .raid-sweep button:not(.shut) { background:#fff3d8; }   /* open: it asks how many, like the cream practice key; no cost pill */
 #missions .raid-sweep button.shut { background:#cfc3b4; font-size:14px; }
-/* The picker card of 速战: − number + max, then what it brings. Fixed sizes, so nothing jumps when the number changes. */
-.sweep-pick { display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 6px; }
-.adv-card .sweep-key { flex:none; min-width:44px; min-height:44px; padding:0 12px; border:3px solid #4a2c22; border-radius:14px; background:#ecd5a8; color:#4a2c22; font:inherit; font-size:22px; font-weight:900; line-height:1; touch-action:manipulation; }
-.adv-card .sweep-key.sweep-max { font-size:15px; }
-.adv-card .sweep-key:disabled { opacity:.4; }
-.sweep-n { flex:0 1 5.5em; min-width:0; text-align:center; font-size:22px; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.sweep-sum { box-sizing:border-box; height:2.9em; overflow:hidden; font-size:14px; line-height:1.45; text-align:center; }
+/* Multi-boss quick-win picker card */
+.adv-view .adv-card.settle.sweep-card:not([hidden]) { width:min(372px,95%); padding:12px 12px 10px; }
+.adv-card.sweep-card .adv-text { margin:6px 0 10px; text-align:left; }
+.sweep-pick { display:flex; flex-direction:column; gap:6px; }
+.sweep-bar { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:6px 8px; border:2px solid #d9be90; border-radius:12px; background:#f3e3c3; }
+.sweep-budget { display:flex; flex-direction:column; gap:1px; font-size:13px; line-height:1.25; font-weight:800; }
+.sweep-budget .coin { width:14px; height:14px; vertical-align:-2px; margin-right:3px; }
+.sweep-budget small { color:#7a5a48; font-size:11px; font-weight:700; }
+.sweep-quick { display:flex; gap:6px; flex:none; }
+.adv-card .sweep-mini { min-height:34px; padding:0 10px; border:2px solid #4a2c22; border-radius:10px; background:#fff3d8; color:#4a2c22; font:inherit; font-size:12px; font-weight:900; white-space:nowrap; touch-action:manipulation; }
+.adv-card .sweep-mini:disabled { opacity:.4; }
+.sweep-list { display:flex; flex-direction:column; gap:6px; }
+.sweep-boss { display:flex; align-items:center; gap:8px; padding:6px 8px; border:2px solid #d9be90; border-radius:12px; background:#faf0d8; }
+.sweep-boss.active { border-color:#c87a24; background:#fff9e8; box-shadow:0 2px 6px #4a2c2218; }
+.sweep-boss.locked { opacity:.58; background:#efe4cc; }
+.sweep-ico { flex:none; width:38px; height:38px; border-radius:10px; overflow:hidden; display:grid; place-items:center; background:#2b1a22; }
+.sweep-ico .game-sprite { --icon:38px; }
+.sweep-info { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.sweep-head { display:flex; align-items:center; gap:5px; min-width:0; }
+.sweep-head b { font-size:14px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sweep-kind { flex:none; padding:1px 5px; border-radius:6px; background:#e8d3aa; color:#5c3a2b; font-size:11px; font-weight:800; line-height:1.25; }
+.sweep-grade-btn { align-self:flex-start; display:inline-flex; align-items:center; gap:4px; max-width:100%; min-height:24px; padding:2px 7px; border:1.5px solid var(--gc,#8c6a4a); border-radius:99px; background:#2b1a22; color:#fff3d8; font:inherit; font-size:11px; font-weight:800; line-height:1.2; touch-action:manipulation; }
+.sweep-grade-btn .dot { width:7px; height:7px; border-radius:50%; background:var(--gc,#ffd477); flex:none; }
+.sweep-grade-btn .sg-swap { color:#ffd477; font-size:11px; }
+.sweep-grade-btn.fixed { cursor:default; }
+.sweep-lock-txt { font-size:11px; color:#7a5a48; font-weight:700; line-height:1.25; }
+.sweep-ctrl { flex:none; display:flex; align-items:center; gap:4px; }
+.adv-card .sweep-step { flex:none; min-width:36px; min-height:36px; padding:0; border:2px solid #4a2c22; border-radius:10px; background:#ecd5a8; color:#4a2c22; font:inherit; font-size:19px; font-weight:900; line-height:1; touch-action:manipulation; }
+.adv-card .sweep-step:disabled { opacity:.38; }
+.sweep-cnt { min-width:24px; text-align:center; font-size:16px; font-weight:900; font-variant-numeric:tabular-nums; }
+.sweep-sum { padding:6px 8px; border-radius:10px; background:#f3e3c3; font-size:12.5px; line-height:1.35; text-align:center; font-weight:700; }
+.sweep-vs-fold { border:1.5px solid #d9c4a0; border-radius:10px; padding:4px 8px; background:#faf0d8; font-size:12px; }
+.sweep-vs-fold summary { cursor:pointer; font-weight:800; color:#6b4a38; list-style:none; display:flex; align-items:center; justify-content:space-between; }
+.sweep-vs-fold summary::after { content:"▾"; font-size:12px; }
+.sweep-vs-fold[open] summary::after { content:"▴"; }
+.sweep-done-list { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; margin:2px 0 8px; }
+.sweep-done-chip { display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border:2px solid var(--gc,#4a2c22); border-radius:99px; background:#2b1a22; color:#fff3d8; font-size:12px; font-weight:800; }
+.adv-card .pill-btn:disabled { opacity:.45; }
 /* What a quick win gives up: it never changes with the number, so the card keeps its height. Fixed columns, labels may wrap (English), nothing reaches past the card. */
 .sweep-vs { width:100%; margin:8px 0 0; table-layout:fixed; border-collapse:collapse; font-size:12px; line-height:1.25; }
 .sweep-vs th, .sweep-vs td { padding:2px 3px; border-top:1px solid #d9c4a0; overflow-wrap:anywhere; vertical-align:middle; font-weight:700; }
@@ -1879,7 +1910,8 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 .sweep-vs .vs-sub th { padding:3px 3px 1px; border-top:0; color:#7a5a48; font-size:11px; text-align:left; }
 .sweep-vs td.less { color:#a8321f; }
 .sweep-vs .coin { width:12px; height:12px; vertical-align:-2px; margin-right:2px; }
-@media (max-height:620px) { .sweep-vs { margin-top:4px; font-size:11px; line-height:1.2; } .sweep-vs th, .sweep-vs td { padding-block:1px; } .sweep-pick { margin:4px 0; } }
+@media (max-height:680px) { .sweep-boss { padding:4px 7px; } .sweep-ico { width:34px; height:34px; } .sweep-ico .game-sprite { --icon:34px; } }
+@media (max-height:620px) { .sweep-vs { margin-top:4px; font-size:11px; line-height:1.2; } .sweep-vs th, .sweep-vs td { padding-block:1px; } .sweep-pick { gap:4px; } }
 /* A run of quick wins with more than 3 pieces of gear: one box, a picture each. */
 .gear-drop-box.gear-list b { display:block; margin-bottom:4px; }
 .gear-pics { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin:2px 0 4px; } .gear-pics > span { display:grid; place-items:center; aspect-ratio:1; border-radius:9px; background:#fff3d8; font-size:30px; line-height:1; }

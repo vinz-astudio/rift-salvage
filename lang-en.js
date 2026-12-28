@@ -4942,5 +4942,20 @@ window.RIFT_EN = {
   "🍃 {0} 告诉你「{1}」的一个隐藏喜好": "🍃 {0} told you a hidden like of {1}",
   "🧹 {0} 满意店里的干净，名声 +{1}，一小时内客人更多": "🧹 {0} likes the clean diner: fame +{1}, more guests for an hour",
   "🧹 {0} 嫌脏桌太多，罚了 {1} 金币": "🧹 {0} fined you {1} gold for dirty tables",
-  "⭐ {0} 吃到了没吃过的好菜，名声 +{1}": "⭐ {0} ate a new fine dish: fame +{1}"
+  "⭐ {0} 吃到了没吃过的好菜，名声 +{1}": "⭐ {0} ate a new fine dish: fame +{1}",
+  "批量速战": "Batch Quick Win",
+  "全部 +1": "+1 Each",
+  "清空": "Clear",
+  "开始速战": "Quick Win",
+  "速战与亲手打的区别": "Quick Win vs. Fighting by Hand",
+  "未开放": "Locked",
+  "本周未手打": "Win by hand this week",
+  "请先选择要速战的首领和次数": "Pick at least one boss to quick-win",
+  "剩余能源 {0}": "Energy left {0}",
+  "已选 {0} / {1} 次": "{0} / {1} runs",
+  "共 {0} 次（{1} 位首领）· {2} 场素材和金币、{3} 场经验": "{0} runs ({1} bosses) · {2} fights' loot & gold, {3} fights' XP",
+  "另有 {0} 位首领可速战": "{0} other bosses ready",
+  "切换 {0} 难度": "Switch {0} difficulty",
+  "{0} 少一次": "One fewer for {0}",
+  "{0} 多一次": "One more for {0}"
 };

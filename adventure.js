@@ -731,17 +731,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return pick(own.length ? D.drawList(own, null, true) : D.drawList(all, cats));
     }
     // times: pieces that come with every find, see YIELD in data.js.
-    function take(ids, times) {
-      const trip = adv(), sorted = [...ids].sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
-      for (const id of sorted) { trip.loot[id] = (trip.loot[id] || 0) + D.yieldOf(id, times); api.discover(id); }
+    // Take materials from one or more roll batches (each with its own yield multiplier) and store them in trip.loot.
+    function takeBatch(batches) {
+      const trip = adv(), got = {};
+      let totalRolls = 0;
+      for (const { ids, times } of batches) {
+        for (const id of ids) {
+          totalRolls++;
+          got[id] = (got[id] || 0) + D.yieldOf(id, times);
+          trip.loot[id] = (trip.loot[id] || 0) + D.yieldOf(id, times);
+          api.discover(id);
+        }
+      }
       const mark = (id, text) => `<span class="loot-line" style="--q:${D.TIERS[D.ITEMS[id].tier].color}">${D.rarity(D.ITEMS[id].tier)}<span>${text}</span></span>`;
-      const byTier = {}, named = (id, n) => D.ITEMS[id].name + (n * D.yieldOf(id, times) > 1 ? ' ×' + n * D.yieldOf(id, times) : '');
-      for (const id of sorted) { const t = byTier[D.ITEMS[id].tier] ||= {}; t[id] = (t[id] || 0) + 1; }
+      const byTier = {}, named = (id, count) => D.ITEMS[id].name + (count > 1 ? ' ×' + count : '');
+      const sortedIds = Object.keys(got).sort((a, b) => (D.ITEMS[b]?.tier || 0) - (D.ITEMS[a]?.tier || 0));
+      for (const id of sortedIds) { const t = byTier[D.ITEMS[id].tier] ||= {}; t[id] = got[id]; }
       const tiers = Object.keys(byTier).sort((a, b) => b - a);
-      if (sorted.length <= 10) return tiers.flatMap(t => Object.entries(byTier[t]).map(([id, n]) => mark(id, named(id, n)))).join('<br>');
-      // A boss drops dozens: one line per quality.
-      return tiers.map(t => mark(Object.keys(byTier[t])[0], Object.entries(byTier[t]).map(([id, n]) => named(id, n)).join(_t('、')))).join('<br>');
+      if (totalRolls <= 10) return tiers.flatMap(t => Object.entries(byTier[t]).map(([id, count]) => mark(id, named(id, count)))).join('<br>');
+      return tiers.map(t => mark(Object.keys(byTier[t])[0], Object.entries(byTier[t]).map(([id, count]) => named(id, count)).join(_t('、')))).join('<br>');
     }
+    const take = (ids, times) => takeBatch([{ ids, times }]);
     // Gear that fell goes into the store, marked new. What a full store cannot take waits (gearWait) until the player makes room: nothing is ever
     // taken apart by itself. Nothing here saves. Returns how many wait.
     function putGear(drops) {
@@ -1267,14 +1277,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!sweepHanded(state.handWeek, boss, weekNow(Date.now()))) return { open: false, rating, head: _t('本周还没亲手打赢'), small: _t('亲手打赢一次，速战就开放') };   // beaten, but not by hand this week
       return { open: true, rating, head: _t`最高评级 ${rating}`, small: _t`每次 ${SWEEP.energy} 点能源，经验只给一场` };
     }
+    const sweepGrades = base => base.grades.map(b => ({ boss: b, note: sweepNote(base, b) })).filter(x => bossOpen(base, x.boss.grade) && x.note.open);
+    const otherSweepOpen = excludeKey => BOSSES.filter(b => b.key !== excludeKey && sweepGrades(b).length > 0).length;
     // Everything around the cards that goes by the grade. Leaves the cards alone, so it may run in the middle of a swipe.
     function paintGrade() {
       const boss = picked(), base = pickedBoss(), open = bossOpen(base, boss.grade);
-      const quick = sweepNote(base, boss), key = $('raidSweep');
+      const quick = sweepNote(base, boss), key = $('raidSweep'), sameOpen = !quick.open && sweepGrades(base).length > 0, otherOpen = quick.open ? 0 : otherSweepOpen(base.key), canOpen = quick.open || sameOpen || otherOpen > 0;
       $('raidFirst').innerHTML = api.firstGift?.(boss.key, boss.grade) || '';     // what the first win at this difficulty gives, under the cards
-      $('raidSweepNote').innerHTML = `<b>${quick.head}</b><small>${quick.small}</small>`;
-      key.classList.toggle('shut', !quick.open); key.setAttribute('aria-disabled', String(!quick.open));
-      key.innerHTML = quick.open ? _t('速战') : '🔒 ' + _t('速战');           // open: it only opens the picker, so no cost pill
+      $('raidSweepNote').innerHTML = quick.open || !otherOpen ? `<b>${quick.head}</b><small>${quick.small}</small>` : `<b>${quick.head}</b><small>${_t`另有 ${otherOpen} 位首领可速战`}</small>`;
+      key.classList.toggle('shut', !canOpen); key.setAttribute('aria-disabled', String(!canOpen));
+      key.innerHTML = canOpen ? _t('速战') : '🔒 ' + _t('速战');           // open: it only opens the picker, so no cost pill
       $('raid').style.setProperty('--gc', boss.gradeColor); $('raid').dataset.level = boss.grade;
       slides.querySelectorAll('[data-level]').forEach(card => card.setAttribute('aria-hidden', Number(card.dataset.level) !== boss.grade));
       $('raidEasier').hidden = !boss.grade; $('raidHarder').hidden = boss.grade === GRADES.length - 1;
@@ -1368,6 +1380,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (most < 1) return void toast(api.shortEnergy(SWEEP.energy));
       return { boss, note, most };
     }
+    function sweepPickerReady() {
+      const state = api.state();
+      const entries = BOSSES.map(base => ({
+        base,
+        open: sweepGrades(base),
+        lockText: base.grades.some(b => sweepOpen(state, b)) ? _t('本周未手打') : _t('未开放')
+      }));
+      if (!entries.some(e => e.open.length)) {
+        const boss = picked(), base = pickedBoss();
+        if (!bossOpen(base, boss.grade)) return void toast(_t`先打赢${GRADES[boss.grade - 1].name}难度`);
+        return void toast(sweepNote(base, boss).small);
+      }
+      if (tidyFirst()) return;
+      const most = Math.min(SWEEP.most, Math.floor(api.energy() / SWEEP.energy));
+      if (most < 1) return void toast(api.shortEnergy(SWEEP.energy));
+      return { entries, most };
+    }
     // What a quick win gives up against a fight by hand, per energy. Every number comes from SWEEP and BOSS_ENERGY; the words are what the code does:
     // materials, gold and the piece count are those of SWEEP.energy / BOSS_ENERGY fights; experience is that of one fight (sweepPay); the gear is rolled the same way (bossGear);
     // the rating is the best one ever won by hand (sweepNote), a fight by hand pays its own;
@@ -1388,33 +1417,177 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         + rows.map(([name, hand, quick, worse]) => name === null ? `<tr class="vs-sub"><th colspan="3" scope="colgroup">${hand}</th></tr>`
           : `<tr><th scope="row">${name}</th><td>${hand}</td><td${worse ? ' class="less"' : ''}>${quick}</td></tr>`).join('') + '</tbody></table>';
     }
-    // The row key: asks how many. The picked number lives here, not in the card, which paint() may rebuild at any time.
+    // Multi-boss quick-win picker: pick which bosses, which unlocked grade per boss, and how many runs for each in one screen.
     function sweepPick() {
       if (!direct || fighting || card) return;
-      const ready = sweepReady();
+      const ready = sweepPickerReady();
       if (!ready) return;
-      const { boss, note, most } = ready, lv = api.state().exploreLv;
-      let runs = 1;
+      const { entries, most } = ready, lv = api.state().exploreLv;
+      const curBase = pickedBoss(), curBoss = picked();
+      let seeded = false;
+      const rows = entries.map(e => {
+        if (!e.open.length) return { base: e.base, open: [], lockText: e.lockText, pickIdx: 0, runs: 0 };
+        let pickIdx = e.open.length - 1, runs = 0;
+        if (e.base.key === curBase.key) {
+          const idx = e.open.findIndex(x => x.boss.grade === curBoss.grade);
+          if (idx >= 0) { pickIdx = idx; runs = 1; seeded = true; }
+        }
+        return { base: e.base, open: e.open, lockText: e.lockText, pickIdx, runs };
+      });
+      if (!seeded) {
+        const first = rows.find(r => r.open.length > 0);
+        if (first) first.runs = 1;
+      }
       const vs = sweepVs();
-      const sum = n => _t`${n * SWEEP.energy / BOSS_ENERGY} 场素材和金币、${n} 场经验` + (sweepPay(lv, boss, note.rating, n).gear === 1 ? _t('、1 件装备') : sweepPay(lv, boss, note.rating, n).gear ? _t`、${sweepPay(lv, boss, note.rating, n).gear} 件装备` : '');
-      const off = on => on ? '' : ' disabled';
+      const totalRuns = () => rows.reduce((n, r) => n + r.runs, 0);
+      const activeRows = () => rows.filter(r => r.open.length && r.runs > 0);
+      const selectedPlan = () => activeRows().map(r => {
+        const pick = r.open[r.pickIdx];
+        return { boss: pick.boss, rating: pick.note.rating, runs: r.runs };
+      });
+      const summaryText = () => {
+        const runs = totalRuns(), active = activeRows();
+        if (!runs) return _t('请先选择要速战的首领和次数');
+        const fights = runs * SWEEP.energy / BOSS_ENERGY;
+        const gear = active.reduce((n, r) => {
+          const pick = r.open[r.pickIdx];
+          return n + sweepPay(lv, pick.boss, pick.note.rating, r.runs).gear;
+        }, 0);
+        return _t`共 ${runs} 次（${active.length} 位首领）· ${fights} 场素材和金币、${runs} 场经验`
+          + (gear === 1 ? _t('、1 件装备') : gear ? _t`、${gear} 件装备` : '');
+      };
       show({
-        settle: true, title: _t('速战几次？'),
+        settle: true, sweep: true, title: _t('批量速战'),
         get text() {
-          return gradeTag(boss) + `<div class="sweep-pick"><button class="sweep-key" id="sweepLess" aria-label="${_t('少一次')}"${off(runs > 1)}>−</button><span class="sweep-n" id="sweepN" aria-live="polite">${_t`${runs} 次`}</span>`
-            + `<button class="sweep-key" id="sweepMore" aria-label="${_t('多一次')}"${off(runs < most)}>+</button><button class="sweep-key sweep-max" id="sweepMax" aria-label="${_t('最多')}"${off(runs < most)}>${_t('最多')}</button></div>`
-            + `<div class="sweep-sum" id="sweepSum">${sum(runs)}</div>` + vs;
+          const runs = totalRuns(), leftEnergy = api.energy() - runs * SWEEP.energy;
+          const rowsHtml = rows.map((r, i) => {
+            if (!r.open.length) {
+              return `<div class="sweep-boss locked" data-idx="${i}">`
+                + `<span class="sweep-ico">${api.icon(r.base.icon)}</span>`
+                + `<div class="sweep-info"><div class="sweep-head"><b>${r.base.name}</b><span class="sweep-kind">${r.base.kind}</span></div>`
+                + `<span class="sweep-lock-txt">🔒 ${r.lockText}</span></div></div>`;
+            }
+            const pick = r.open[r.pickIdx], b = pick.boss, swap = r.open.length > 1;
+            return `<div class="sweep-boss${r.runs ? ' active' : ''}" id="sweepRow${i}" data-idx="${i}">`
+              + `<span class="sweep-ico">${api.icon(r.base.icon)}</span>`
+              + `<div class="sweep-info"><div class="sweep-head"><b>${r.base.name}</b><span class="sweep-kind">${r.base.kind}</span></div>`
+              + `<button type="button" class="sweep-grade-btn${swap ? '' : ' fixed'}" id="sweepGrade${i}" style="--gc:${b.gradeColor}"${swap ? ` aria-label="${_t`切换 ${r.base.name} 难度`}"` : ' disabled'}>`
+              + `<i class="dot"></i><span class="sg-txt" id="sweepGradeTxt${i}">${b.gradeName} · ${pick.note.rating}</span>${swap ? '<span class="sg-swap" aria-hidden="true">⇄</span>' : ''}</button></div>`
+              + `<div class="sweep-ctrl"><button type="button" class="sweep-step" id="sweepLess${i}" aria-label="${_t`${r.base.name} 少一次`}"${r.runs <= 0 ? ' disabled' : ''}>−</button>`
+              + `<span class="sweep-cnt" id="sweepCnt${i}" aria-live="polite">${r.runs}</span>`
+              + `<button type="button" class="sweep-step" id="sweepMore${i}" aria-label="${_t`${r.base.name} 多一次`}"${runs >= most ? ' disabled' : ''}>+</button></div></div>`;
+          }).join('');
+          return `<div class="sweep-pick">`
+            + `<div class="sweep-bar"><div class="sweep-budget"><span id="sweepLeft"><i class="coin energy"></i>${_t`剩余能源 ${leftEnergy}`}</span><small id="sweepTotal">${_t`已选 ${runs} / ${most} 次`}</small></div>`
+            + `<div class="sweep-quick"><button type="button" class="sweep-mini" id="sweepAllPlus"${runs >= most ? ' disabled' : ''}>${_t('全部 +1')}</button>`
+            + `<button type="button" class="sweep-mini" id="sweepClear"${runs <= 0 ? ' disabled' : ''}>${_t('清空')}</button></div></div>`
+            + `<div class="sweep-list">${rowsHtml}</div>`
+            + `<div class="sweep-sum" id="sweepSum">${summaryText()}</div>`
+            + `<details class="sweep-vs-fold"><summary>${_t('速战与亲手打的区别')}</summary>${vs}</details>`
+            + `</div>`;
         },
-        get keys() { return [[_t('速战') + sweepPill(runs), () => { if (Date.now() - sweptAt < 400) return; close(); sweep(runs); }], [_t('取消'), close]]; },
-        // A step changes the number, the line and the pill in place: the finger is still on the key.
+        get keys() {
+          const runs = totalRuns();
+          return [[_t('开始速战') + sweepPill(runs), () => {
+            if (Date.now() - sweptAt < 400 || totalRuns() < 1) return;
+            const plan = selectedPlan();
+            close();
+            sweepBatch(plan);
+          }], [_t('取消'), close]];
+        },
         wire() {
-          const step = n => { runs = Math.max(1, Math.min(most, n));
-            $('sweepN').textContent = _t`${runs} 次`; $('sweepSum').textContent = sum(runs);
-            $('sweepLess').disabled = runs <= 1; $('sweepMore').disabled = $('sweepMax').disabled = runs >= most;
-            const pill = $('advKey0')?.querySelector('em'); if (pill) pill.outerHTML = sweepPill(runs); };
-          $('sweepLess').onclick = () => step(runs - 1); $('sweepMore').onclick = () => step(runs + 1); $('sweepMax').onclick = () => step(most);
+          const syncUI = () => {
+            const runs = totalRuns(), leftEnergy = api.energy() - runs * SWEEP.energy;
+            $('sweepLeft').innerHTML = `<i class="coin energy"></i>${_t`剩余能源 ${leftEnergy}`}`;
+            $('sweepTotal').textContent = _t`已选 ${runs} / ${most} 次`;
+            $('sweepSum').textContent = summaryText();
+            $('sweepAllPlus').disabled = runs >= most;
+            $('sweepClear').disabled = runs <= 0;
+            rows.forEach((r, i) => {
+              if (!r.open.length) return;
+              const pick = r.open[r.pickIdx], b = pick.boss;
+              $('sweepCnt' + i).textContent = String(r.runs);
+              $('sweepLess' + i).disabled = r.runs <= 0;
+              $('sweepMore' + i).disabled = runs >= most;
+              const rowEl = $('sweepRow' + i);
+              if (rowEl) rowEl.classList?.toggle('active', r.runs > 0);
+              const gBtn = $('sweepGrade' + i), gTxt = $('sweepGradeTxt' + i);
+              if (gBtn) gBtn.style?.setProperty?.('--gc', b.gradeColor);
+              if (gTxt) gTxt.textContent = `${b.gradeName} · ${pick.note.rating}`;
+            });
+            const goBtn = $('advKey0');
+            if (goBtn) {
+              goBtn.disabled = runs <= 0;
+              const pill = goBtn.querySelector('em');
+              if (pill) pill.outerHTML = sweepPill(runs);
+            }
+          };
+          rows.forEach((r, i) => {
+            if (!r.open.length) return;
+            $('sweepLess' + i).onclick = () => { if (r.runs > 0) { r.runs--; syncUI(); } };
+            $('sweepMore' + i).onclick = () => { if (totalRuns() < most) { r.runs++; syncUI(); } };
+            if (r.open.length > 1) {
+              $('sweepGrade' + i).onclick = () => { r.pickIdx = (r.pickIdx + 1) % r.open.length; syncUI(); };
+            }
+          });
+          $('sweepAllPlus').onclick = () => {
+            let left = most - totalRuns();
+            for (const r of rows) {
+              if (left <= 0) break;
+              if (r.open.length) { r.runs++; left--; }
+            }
+            syncUI();
+          };
+          $('sweepClear').onclick = () => { rows.forEach(r => { r.runs = 0; }); syncUI(); };
+          syncUI();
         }
       });
+    }
+    // Pays one or more bosses' quick wins at once in a single atomic save.
+    function sweepBatch(plan) {
+      if (!direct || fighting || card || Date.now() - sweptAt < 400) return;
+      const state = api.state(), lv = state.exploreLv;
+      const valid = [];
+      for (const item of plan || []) {
+        const base = BOSSES.find(b => b.key === item?.boss?.key), boss = base?.grades[item?.boss?.grade];
+        const runs = Math.floor(item?.runs || 0);
+        if (!base || !boss || runs < 1) continue;
+        if (!bossOpen(base, boss.grade)) return void toast(_t`先打赢${GRADES[boss.grade - 1].name}难度`);
+        const note = sweepNote(base, boss);
+        if (!note.open) return void toast(note.small);
+        valid.push({ boss, rating: note.rating, runs });
+      }
+      if (!valid.length) return;
+      if (tidyFirst()) return;
+      const totalRuns = Math.min(SWEEP.most, valid.reduce((n, x) => n + x.runs, 0));
+      if (totalRuns < 1) return;
+      if (api.energy() < totalRuns * SWEEP.energy) return void toast(api.shortEnergy(totalRuns * SWEEP.energy));
+      sweptAt = Date.now();
+      api.spendEnergy(totalRuns * SWEEP.energy);
+      const trip = adv(), allDrops = [], batches = [];
+      let totalGold = 0, totalBattle = 0, totalExplore = 0;
+      for (const item of valid) {
+        const pay = sweepPay(lv, item.boss, item.rating, item.runs);
+        allDrops.push(...bossGear(item.boss, item.rating, pay.gear));
+        totalGold += pay.gold;
+        totalBattle += pay.battle;
+        totalExplore += pay.explore;
+        batches.push({
+          ids: Array.from({ length: pay.count }, (_, i) => roll(item.boss.loot, i < pay.own ? [item.boss.cat] : EXTRA, i < pay.own)),
+          times: item.boss.yield
+        });
+      }
+      const late = putGear(allDrops);
+      const [found, lines] = paidHome(() => [takeBatch(batches), payOut(trip, totalGold, totalBattle, totalExplore)]);
+      api.save();
+      const gearHtml = gearBoxes(allDrops, waitNote(late));
+      cue('loot');
+      const header = valid.length === 1
+        ? gradeTag(valid[0].boss) + `<div class="rating-badge grade-${valid[0].rating}">${_t`最高评级 ${valid[0].rating} · 速战 ${valid[0].runs} 次`}</div>`
+        : `<div class="sweep-done-list">${valid.map(x => `<span class="sweep-done-chip" style="--gc:${x.boss.gradeColor}">${x.boss.name} · ${x.boss.gradeName} · ${x.rating} ×${x.runs}</span>`).join('')}</div>`;
+      const again = late ? [toTidy()] : api.energy() >= totalRuns * SWEEP.energy ? [[_t('再速战') + sweepPill(totalRuns), () => { if (Date.now() - sweptAt < 400) return; close(); sweepBatch(valid); }]] : [];
+      show({ settle: true, title: _t('速战完成'), keys: [...again, [_t('完成'), close]],
+        text: header + gearHtml + found + lines + '<br>' + _t('战利品已存入仓库') });
     }
     // Pays runs quick wins at once. Everything is changed in memory first and saved in one go at the end, so a phone killed at any moment holds
     // either none of it or all of it.
@@ -1422,18 +1595,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!direct || fighting || card || Date.now() - sweptAt < 400) return;   // a double tap pays once, the second one does nothing at all
       const ready = sweepReady();
       if (!ready) return;
-      const { boss, note } = ready, n = Math.max(1, Math.min(Math.floor(runs) || 1, ready.most));
-      sweptAt = Date.now(); api.spendEnergy(n * SWEEP.energy);
-      const trip = adv(), pay = sweepPay(api.state().exploreLv, boss, note.rating, n);
-      const drops = bossGear(boss, note.rating, pay.gear);
-      const late = putGear(drops);
-      const [found, lines] = paidHome(() => [take(Array.from({ length: pay.count }, (_, i) => roll(boss.loot, i < pay.own ? [boss.cat] : EXTRA, i < pay.own)), boss.yield), payOut(trip, pay.gold, pay.battle, pay.explore)]);
-      api.save();                                    // the one save that holds all of it
-      const gearHtml = gearBoxes(drops, waitNote(late));
-      cue('loot');
-      const again = late ? [toTidy()] : api.energy() >= n * SWEEP.energy ? [[_t('再速战') + sweepPill(n), () => { if (Date.now() - sweptAt < 400) return; close(); sweep(n); }]] : [];
-      show({ settle: true, title: _t('速战完成'), keys: [...again, [_t('完成'), close]],
-        text: gradeTag(boss) + `<div class="rating-badge grade-${note.rating}">${_t`最高评级 ${note.rating} · 速战 ${n} 次`}</div>` + gearHtml + found + lines + '<br>' + _t('战利品已存入仓库') });
+      const n = Math.max(1, Math.min(Math.floor(runs) || 1, ready.most));
+      sweepBatch([{ boss: ready.boss, rating: ready.note.rating, runs: n }]);
     }
     $('raidGo').onclick = () => challenge(false);
     $('raidTry').onclick = () => challenge(true);
@@ -1457,6 +1620,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('advCard').classList.toggle('lose-card', card?.outcome === 'lose');
       const settled = !!(card?.settle || card?.outcome);
       $('advCard').classList.toggle('settle', settled);
+      $('advCard').classList.toggle('sweep-card', !!card?.sweep);
       $('advCard').classList.toggle('event-card-end', !!card?.event);
       if (card) {
         const banner = card.outcome === 'win' ? `<div class="outcome-banner win">${_t('🏆 战斗胜利')}</div>` : card.outcome === 'lose' ? `<div class="outcome-banner lose">${_t('💀 战斗失利')}</div>` : card.banner || '';
