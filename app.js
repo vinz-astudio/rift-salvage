@@ -4986,7 +4986,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     Object.assign(s, {
       dishId: dish.id, dishName: dish.name, price: priceOf(dish),
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
-      methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef),
+      methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef, state.rep),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
       eatDuration: 4 + Math.floor(Math.random() * 7)
     });
@@ -5513,7 +5513,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (s.phase === 'cooking' || s.phase === 'delivering') {
         // Patience ONLY stops draining when the customer actually receives food (eating).
         s.patienceSeconds ??= s.methods?.length
-          ? D.patienceSeconds(s.methods.length, state.upgrades.chef) : Math.max(1, s.cookDuration || 1);
+          ? D.patienceSeconds(s.methods.length, state.upgrades.chef, state.rep) : Math.max(1, s.cookDuration || 1);
         const max = s.patienceMax || 100;
         const remaining = (s.patienceLeft ?? max) - max * calm / s.patienceSeconds;
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;

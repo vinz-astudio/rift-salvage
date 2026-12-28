@@ -55,6 +55,16 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   tick(); tick(); tick();
   assert.equal(state.guests.length, 0); assert.equal(state.rep, 499); assert.equal(events('等不到座位'), 1);
 }
+{ // Fame makes every wait longer, by one factor: from 1 to 2, never falling as fame rises, and without a jump when a duel moves fame.
+  const reps = [0, 30, 150, 750, 3750, 18750, 93750, 1e6], factor = reps.map(D.FAME.patience);
+  assert.deepEqual(factor.map(x => Math.round(x * 100) / 100), [1, 1, 1.2, 1.4, 1.6, 1.8, 2, 2]);
+  assert.equal(D.getQueuePatienceSec(0), 14); assert.equal(D.getQueuePatienceSec(93750), 148);
+  assert.equal(D.patienceSeconds(3, 5), 16); assert.equal(D.patienceSeconds(3, 5, 93750), 32);
+  assert(D.FAME.patience(8000) - D.FAME.patience(7500) < .02);
+  // The order carries it, and the bill takes it over.
+  const ordered = rep => { setup({ tables: 1, rep }); const g = add(); touch(g.uid); Object.assign(state.seats[0], { wish: null, thinkDuration: 0 }); tick(); return state.seats[0].patienceSeconds; };
+  assert.equal(ordered(20), D.patienceSeconds(1, 5)); assert.equal(ordered(93750), 2 * D.patienceSeconds(1, 5));
+}
 { // With another empty table the loser goes there. A dirty table is not empty.
   setup({ tables: 3 }); state.dirtyTables = [2]; state.seats[1] = eating(1);
   const a = add(), b = add();
