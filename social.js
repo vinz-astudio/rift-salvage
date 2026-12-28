@@ -749,9 +749,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       [_t('探索等级'), 'Lv.' + st.exploreLv], [_t('战斗等级'), 'Lv.' + window.RIFT_ADVENTURE.combatLevelInfo(st.adv?.bxp).lv], [_t('成就'), `${Object.keys(h.got).length} / ${H.MARKS.length}`]];
     meTabs('me');
     $('socialBody').innerHTML = `
-      <div class="account-card my-card">${faceOf(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b>${st.dinerName ? `<small class="my-diner">🏪 ${raw(st.dinerName)}</small>` : ''}${signedIn() ? `<small>ID ${esc(myCode())}</small>` : ''}${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
-      <div class="me-keys"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meDiner">${st.dinerName ? _t('改餐馆名') : _t('起餐馆名')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
-      <div class="me-facts">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+      <div class="me-pass">
+        <div class="me-face">${faceOf(h.frame, 76)}<div class="me-head-text"><b>${raw(myName())}</b>${st.dinerName ? `<span class="me-diner">🏪 ${raw(st.dinerName)}</span>` : ''}${signedIn() ? `<span class="me-id">ID ${esc(myCode())}</span>` : ''}</div></div>
+        <div class="me-paper">
+          <div class="me-medals">${medalRow(h.show, 34) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div>
+          <div class="me-actions"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meDiner">${st.dinerName ? _t('改餐馆名') : _t('起餐馆名')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
+        </div>
+        <div class="me-stats">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+      </div>
       <div class="social-sub">${_t`头像框 ${frames.filter(m => m.got).length} / ${frames.length}`}</div>
       <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${faceOf('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
         `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${faceOf(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>

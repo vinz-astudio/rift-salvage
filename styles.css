@@ -2856,6 +2856,23 @@ html[lang="en"] .story-line { font-size:18px; }
 #socialBody .my-card-text b { color:#4a2c22; }
 #socialBody .my-card-text .my-diner { color:#8a3d12; }
 #socialBody .my-card-text small { color:#6e4532; }
+#socialBody .me-pass { flex:none; border:2.5px solid #5e3929; border-radius:15px; overflow:hidden; box-shadow:0 4px 0 #110f16; background:#ffebc1; color:#482b23; font-variant-numeric:tabular-nums; }
+#socialBody .me-face { display:flex; align-items:center; gap:12px; min-height:92px; padding:11px 12px; color:#fff2d9; border-bottom:2px solid #5e3929; background:linear-gradient(90deg,#342026 0%,#392126ee 48%,#45221a33 82%),url('./art/cover.jpg') right -68px/220px auto no-repeat #342026; }
+#socialBody .me-head-text { flex:1; min-width:0; display:grid; gap:3px; justify-items:start; }
+#socialBody .me-head-text b { font-size:18px; line-height:1.2; color:#fff4dd; text-shadow:0 2px #2a181c; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#socialBody .me-diner { font-size:13px; font-weight:800; color:#ffd98e; }
+#socialBody .me-id { display:inline-block; padding:1px 7px; border-radius:99px; background:#1c1218cc; border:1px solid #8a624a; color:#e8d2b6; font-size:11px; font-family:monospace; letter-spacing:1px; }
+#socialBody .me-paper { background:#ffebc1; color:#482b23; }
+#socialBody .me-medals { display:flex; align-items:center; justify-content:center; min-height:36px; padding:8px 12px; }
+#socialBody .me-medals small { font-size:12px; color:#7a543c; }
+#socialBody .me-actions { position:relative; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; padding:8px 10px; border-top:2px dashed #b9874e; }
+#socialBody .me-actions::before, #socialBody .me-actions::after { content:""; position:absolute; top:-8px; left:-8px; width:14px; height:14px; border-radius:50%; background:#201d25; }
+#socialBody .me-actions::after { left:auto; right:-8px; }
+#socialBody .me-actions .pill-btn { min-height:36px; padding:4px; font-size:12px; background:#4a2c22; border:1.5px solid #2e1a14; color:#ffebc1; box-shadow:0 2px 0 #2e1a14; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[lang="en"] #socialBody .me-actions .pill-btn { font-size:11px; }
+#socialBody .me-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px 4px; padding:9px 10px; background:#39282a; color:#fff2d9; text-align:center; border-top:2px solid #5e3929; }
+#socialBody .me-stats small { display:block; font-size:11px; color:#c7b09d; }
+#socialBody .me-stats b { display:block; font-size:15px; font-weight:900; color:#ffe3a8; }
 #socialBody .me-facts div { background:#2c1f28; border:1.5px solid #6e4c3d; border-radius:10px; box-shadow:0 2px 0 #140c12; padding:8px 6px; }
 #socialBody .frame-pick { background:#2c1f28; border:2px solid #5e433a; border-radius:12px; box-shadow:0 2px 0 #140c12; }
 #socialBody .frame-pick.on { border-color:#ffbd60; background:#4d3024; box-shadow:0 2px 0 #140c12, 0 0 10px #ffbd6044; }
