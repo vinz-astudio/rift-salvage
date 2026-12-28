@@ -43,14 +43,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function plan(recipe) {
       const methods = methodsOf(recipe), stages = [];
       let sec = 0;
+      // As at home: the stove that is done first, counting the orders each kind already has.
+      const load = {}, kinds = {};
+      for (const n of stoves) kinds[n.id] = (kinds[n.id] || 0) + 1;
+      for (const x of s.seats) if (x?.phase === 'cooking') for (const id of new Set((x.stages || []).filter(g => g.end > x.elapsed).map(g => g.id))) load[id] = (load[id] || 0) + 1;
+      const wait = n => Math.max(.2, pace - furniture.get(n.id).speedBonus) * (1 + (load[n.id] || 0) / kinds[n.id]);
       for (const m of methods) {
-        const id = (bestStove(m) || bestStove())?.id;
+        const id = (stoves.filter(n => furniture.get(n.id).methods.includes(m)).sort((a, b) => wait(a) - wait(b) || furniture.get(b.id).speedBonus - furniture.get(a.id).speedBonus)[0] || bestStove())?.id;
         sec += D.getCookSeconds(methods.length) * Math.max(.2, pace - (furniture.get(id)?.speedBonus || 0)) / methods.length;
         const last = stages.at(-1);
         if (last && last.id === id) last.end = Math.max(last.end, Math.round(sec));
         else stages.push({ id, end: Math.max((last?.end || 0) + 1, Math.round(sec)) });
       }
-      return { stages, cookSec: stages.at(-1).end, patienceSec: D.patienceSeconds(methods.length, level) };
+      return { stages, cookSec: stages.at(-1).end, patienceSec: D.patienceSeconds(methods.length, level, rep) };
     }
     const stageOf = x => x.phase === 'cooking' ? x.stages.find(g => g.end > x.elapsed) || x.stages.at(-1) : x.stages?.at(-1);
     function stoveOf(x) {

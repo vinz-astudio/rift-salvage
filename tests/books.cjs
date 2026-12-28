@@ -49,7 +49,9 @@ assert.equal(boot(JSON.parse(JSON.stringify(s))).read().hour.in, 5);
   const real = (what, n = 3600, before = noop) => { const rep = t.rep, was = f.fame().today; for (let i = 0; i < n; i++) { now += 1000; for (const e of t.staff) e.stamina = e.mood = 100; before(); f.clock(); }
     const is = f.fame().today, by = {}; for (const k in all) { by[k] = is[k] - was[k]; all[k] += by[k]; } assert.equal(is.net - was.net, t.rep - rep, what); assert.equal(is.down, is.wait + is.none + is.poor + is.ill); return { ...by, up: is.up - was.up }; };
   now = new Date(2027, 5, 1, 8, 0, 5).getTime(); t.seenAt = now; t.lastStaffMin = Math.floor(now / min); t.rep = 500; t.menu = { 1: { active: true, price: 40 } };
-  t.dishes[0].darkStars = 0; t.dishes[0].edibleStars = 5; assert(real('good dishes').up > 0);
+  // From 320 reputation on guests want a better cook than level 5, and a dish that tastes wrong brings none: the good dishes get a good cook.
+  const cook = t.staff.find(e => e.role === 'chef'), skill = cook.skill; cook.skill = 10;
+  t.dishes[0].darkStars = 0; t.dishes[0].edibleStars = 5; assert(real('good dishes').up > 0); cook.skill = skill;
   t.dishes[0].edibleStars = 1; t.rep = 20000; assert(real('poor dishes').poor > 0);
   const shelf = t.vault; t.vault = {}; real('the last plates are eaten', 1200); t.rep = 20000; const none = real('sold out'); assert(none.none > 0 && !none.poor && !none.ill, JSON.stringify(none));
   t.vault = shelf; const crewWas = t.staff; t.staff = []; t.rep = 20000; assert(real('nobody to cook').wait > 0); t.staff = crewWas;

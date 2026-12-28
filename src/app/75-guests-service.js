@@ -186,7 +186,7 @@
       if (s.phase === 'cooking' || s.phase === 'delivering') {
         // Patience ONLY stops draining when the customer actually receives food (eating).
         s.patienceSeconds ??= s.methods?.length
-          ? D.patienceSeconds(s.methods.length, state.upgrades.chef) : Math.max(1, s.cookDuration || 1);
+          ? D.patienceSeconds(s.methods.length, state.upgrades.chef, state.rep) : Math.max(1, s.cookDuration || 1);
         const max = s.patienceMax || 100;
         const remaining = (s.patienceLeft ?? max) - max * calm / s.patienceSeconds;
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;

@@ -368,6 +368,12 @@
     if (editMode && !!was !== on && !pull?.live) paintTray(pickedPiece());
   }
   const pickedPiece = () => FURNITURE_TABS.includes(buildTab) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter');
+  // What all furniture brings together, and what is full: from there on, looks alone decide.
+  function furnitureTotals() {
+    const lb = getLayoutBonuses(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
+    return _t`全店合计：耐心消耗 -${pct(calm)}%` + top(decor + lb.patienceBonus >= .75 - 1e-9) + _t` · 出餐 +${pct(lb.speedBonus)}%` + top(D.chefSpeed(state.upgrades.chef) - lb.speedBonus <= .2 + 1e-9)
+      + _t` · 涨名声 +${Math.min(20, lb.repBonus)}%` + top(lb.repBonus >= 20) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9);
+  }
   // The picked piece on a card of its own, on top of the raised list: what it does, and the keys to make it and to place it.
   // "Place" lowers the list and the card together, and from there the card is dragged into the diner.
   function paintTray(f) {
@@ -426,11 +432,11 @@
         b.onclick = () => { f.color = b.dataset.fcolor; noteGuide('restyle'); saveState(); renderBuild(); };
       });
 
-      info.innerHTML = _t`<b>街边门面</b> · 总招客加成 <b>+${Math.round(getFrontLureBonus() * 100)}%</b> · 店外装饰摆放在地面，可拖动/转向/收回`;
+      info.innerHTML = furnitureTotals() + '<br>' + _t('店外装饰摆放在地面，可拖动/转向/收回');
       return;
     }
     if (buildTab === 'look') {
-      info.innerHTML = _t('点一下就能在墙上看到效果。');
+      info.innerHTML = _t('点一下就能看到效果。墙面和地面只看喜好，不影响数值。');
       renderWallLooks(body, renderBuild);
       return;
     }
@@ -457,7 +463,7 @@
         setTimeout(() => { const one = body.querySelector?.('.build-card.on'); if (one) body.scrollTop = one.offsetTop - body.offsetTop; }, 300);   // once the list has stopped: the picked card stays in view
       };
     });
-    info.innerHTML = buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。');
+    info.innerHTML = (wall ? _t('窗与挂饰只看喜好，不影响数值。') : furnitureTotals()) + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。'));
   }
   function setBuildMode(on) {
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
