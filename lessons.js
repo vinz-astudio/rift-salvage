@@ -39,6 +39,7 @@
   };
   const bag = (sel, text) => () => G.window === 'bag' ? at(sel, text) : Q.toCruise() || ['#btnBag', _t('点「收纳」')];
   const portal = (kind, text) => () => Q.toCruise() || (has('.portal-' + kind) ? at(has(`#btnExploreHole[data-kind="${kind}"]:not(:disabled)`) ? '#btnExploreHole' : '.portal-' + kind, text) : ['#mainScanPad', _t('点「扫描」。没有出现就再扫一次')]);
+  const toChest = portal('chest', _t('把金色裂隙转到中间，再点进去'));
   const codex = (sel, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'codex' ? toScene('btnCodex', _t('图鉴')) : at(sel, text);
   const hub = (sel, text) => () => { const go = Q.toBoss(); return go[0] === '.raid-keys' ? at(sel, text) : go; };
   const raid = text => hub('.raid-keys', text);
@@ -73,13 +74,16 @@
   const TOPICS = [
     { id: 'diner', title: _t('餐厅'), art: 'guest', pack: { monster_loin: 3, glow_spore_cap: 3 }, levels: [[
       ['talk', _t('和店里的人说话'), _t('点一点客人、员工或街上的路人，他们会回应。'), () => n('talk'), 1, diner(_t('点一个店里或街上的人'))],
-      ['serve', _t('招待 5 位客人'), _t('客人会自己进门、点菜、付钱。菜单上要有做得出的菜。'), () => n('serve_customer'), 5, diner(_t('客人正在过来，看看店里'))]
+      ['serve', _t('招待 5 位客人'), _t('客人会自己进门、点菜、付钱。菜单上要有做得出的菜。'), () => n('serve_customer'), 5, diner(_t('客人正在过来，看看店里'))],
+      ['name', _t('给餐馆起个名字'), _t('点餐厅画面左上方的招牌。逛街、踢馆和排行里，别人都会看到。'), () => S().dinerName ? 1 : 0, 1, () => toDiner() || ['#dinerSign', _t('点招牌，写上名字')]]
     ], [
+      ['named', _t('挂着招牌招待 30 位客人'), _t('先给餐馆起个名字，之后来的客人才算。'), () => n('serve_named'), 30, () => toDiner() || (S().dinerName ? ['', _t('餐厅会自己营业，去忙别的也行')] : ['#dinerSign', _t('点招牌，写上名字')])],
       ['story', _t('听人把话说完'), _t('气泡右下角有「下一步」，就是还没说完。点气泡接着听。'), () => n('talk_next'), 2, diner(_t('点一个人，再点气泡里的「下一步」'))],
       ['perfect', _t('让 1 位客人样样满意'), _t('等得短、菜好吃，又是客人想吃的，名声一次加 3。'), () => n('perfect'), 1, diner(_t('菜的星级越高、等得越短，越容易做到'))]
     ], [
       ['serve2', _t('招待 60 位客人'), _t('多摆桌子、多请人，客人就不用等。'), () => n('serve_customer'), 60, diner(_t('餐厅会自己营业，去忙别的也行'))],
-      ['fame', _t('名声达到 100'), _t('名声越高，客人越多。每件不满意的事扣 1。'), () => S().rep, 100, diner(_t('让菜的星级更高，名声涨得更快'))]
+      ['fame', _t('名声达到 100'), _t('名声越高，客人越多。每件不满意的事扣 1。'), () => S().rep, 100, diner(_t('让菜的星级更高，名声涨得更快'))],
+      ['known', _t('让招牌出名：名声达到 300'), _t('餐馆要有名字才算。'), () => S().dinerName ? S().rep : 0, 300, () => toDiner() || (S().dinerName ? ['', _t('让菜的星级更高，名声涨得更快')] : ['#dinerSign', _t('点招牌，写上名字')])]
     ]] },
     { id: 'manage', title: _t('运作经营'), art: 'hire', pack: { rust_plate: 4, scrap_wire: 4 }, levels: [[
       ['hire', _t('聘请 1 位员工'), _t('厨师做菜，服务员端菜和收拾桌子。先请厨师。'), () => S().staff.length, 1, Q.toHire],
@@ -176,6 +180,14 @@
     ], [
       ['catch2', _t('抓到 20 份素材'), _t('越稀有的素材越难按中。'), () => n('capture'), 20, Q.toHaul],
       ['permit3', _t('探索执照升到 Lv.3'), _t('点 Lv.1 到 Lv.5，可以先看每一级的概率。'), () => S().exploreLv, 3, permit]
+    ]] },
+    { id: 'chest', title: _t('裂隙宝箱'), art: 'chest', pack: { old_battery: 2, titan_bone: 2, velvet_ear: 2 }, levels: [[
+      ['open', _t('打开 1 个宝箱'), _t('金色裂隙里是宝箱，按中 3 次就打开。开出宝箱怪也算。'), () => n('chest_open'), 1, toChest]
+    ], [
+      ['core', _t('一个宝箱按中 2 次亮心'), _t('亮心在目标正中间，很细。指针走得慢，等它转到再按。'), () => n('chest_core'), 2, toChest],
+      ['open2', _t('打开 5 个宝箱'), _t('连续五次没有宝箱，下次扫描必有。'), () => n('chest_open'), 5, toChest]
+    ], [
+      ['sharp', _t('达成 1 次全精准'), _t('三次都按在亮心里，中途没有按空，就能连点多拿素材。'), () => n('chest_sharp'), 1, toChest]
     ]] },
     { id: 'storage', title: _t('收纳与传送'), art: 'home', pack: { broken_glass: 4, scrap_wire: 4 }, levels: [[
       ['send', _t('传送 1 次'), _t('把箱子里的东西全部送回仓库，花 2 点传送能源。'), () => n('teleport'), 1, Q.toHome],

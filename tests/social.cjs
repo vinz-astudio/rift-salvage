@@ -250,14 +250,25 @@ const flush = () => new Promise(r => setTimeout(r, 0));
     a.api.renamed(d, 40); d.name = '换了名字'; a.T.receive([forge('uid-renamed', was, 999)]); assert(a.state.gold - had >= 40); d.name = was;
   }
 
-  // The letter about the knife duels: after the opening, for a signed-in player once the save is known, once, and never again when it was thrown away.
+  // The letters about the knife duels and the chests: after the opening, for a signed-in player once the save is known, once, and never again when it was thrown away.
   {
-    const letters = () => a.T.S().mail.filter(x => x.id === 'duel-open'), zoom = () => a.T.S().mail.filter(x => x.id === 'zoom-open').length + a.T.S().mail.filter(x => x.id === 'stock-open').length, g = a.state.guide; a.T.S().mail = a.T.S().mail.filter(x => x.id !== 'duel-open');
+    const letters = () => a.T.S().mail.filter(x => x.id === 'duel-open'), zoom = () => a.T.S().mail.filter(x => ['zoom-open', 'stock-open', 'chest-sharp'].includes(x.id)).length, g = a.state.guide; a.T.S().mail = a.T.S().mail.filter(x => x.id !== 'duel-open');
     a.state.guide = { at: [0, 0, 0, 0] }; a.game.synced = true; a.T.sendLetters(); assert.equal(letters().length, 0, 'not in the opening');
     a.state.guide = { at: [5, 0, 0, 0] }; a.game.synced = false; a.T.sendLetters(); assert.equal(letters().length, 0, 'not before the save is known');
     a.game.synced = true; a.T.sendLetters(); a.T.sendLetters(); assert.equal(letters().length, 1); assert(letters()[0].tab === 'official' && letters()[0].go === 'duel' && letters()[0].text.includes('练习'));
     a.T.removeMail('duel-open'); a.T.sendLetters(); assert.equal(letters().length, 0);
-    assert.equal(zoom(), 2, 'one letter for each feature'); a.T.S().mail = []; a.state.lessons = { n: { zoom: 1, stock_look: 1 } }; a.T.sendLetters(); assert.equal(zoom(), 0, 'who already does it needs no letter'); a.state.guide = g;
+    assert.equal(zoom(), 3, 'one letter for each feature'); a.T.S().mail = []; a.state.lessons = { n: { zoom: 1, stock_look: 1, chest_sharp: 1 } }; a.T.sendLetters(); assert.equal(zoom(), 0, 'who already does it needs no letter'); a.state.guide = g;
+  }
+
+  // The name of a diner: on the card, in the visit, among the friends. A forged one is not shown.
+  {
+    b.state.dinerName = '星尘小馆'; b.publish(); assert.equal(server.shops[b.uid].name, a.T.readShop(server.shops[b.uid]).name, 'the owner keeps the own field');
+    const shop = a.T.readShop(server.shops[b.uid]); assert.equal(shop.diner, '星尘小馆');
+    a.T.enter(shop, false); assert(a.el('visitBar').innerHTML.includes('星尘小馆') && a.el('visitBar').innerHTML.includes(shop.name)); assert(a.el('liveTicker').textContent.includes('星尘小馆'));
+    const forged = diner => { const c = JSON.parse(server.shops[b.uid].cardJson); return a.T.readShop({ ...server.shops[b.uid], cardJson: JSON.stringify({ ...c, diner }) }).diner; };
+    for (const bad of ['<img src=x onerror=alert(1)>', '很'.repeat(40), '官方客服', { a: 1 }, null, 7]) assert.equal(forged(bad), '', String(bad));
+    b.state.dinerName = ''; b.publish(); a.T.enter(a.T.readShop(server.shops[b.uid]), false); assert(a.el('visitBar').innerHTML.includes('的餐厅'), 'without a name it is the diner of its owner');
+    const all = a.T.S().mail; a.T.S().mail = []; a.state.guide = { at: [5, 0, 0, 0] }; a.state.lessons = { n: {} }; a.game.synced = true; a.T.sendLetters(); assert(a.T.S().mail.some(m => m.id === 'name-open' && m.go === 'name')); a.T.S().mail = all;
   }
 
   // Leaving puts our own diner back.
