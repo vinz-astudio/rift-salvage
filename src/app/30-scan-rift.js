@@ -99,11 +99,42 @@
     return '<small>'+D.rarityText(label)+'</small><div class="signal-odds">'+(level===3?[3,4,5]:[level]).map(odds).join('')+'</div>';
   }
 
+  // The first catch of a new player goes into the first dish (guide.js): every rift holds the same food, and nothing else comes out.
+  const lessonScan = () => firstDay() && state.guide.at[0] < 2 && !state.guide.n.capture;
+  // Why a scan of this view would give two resonance instead of one: 'hot', 'new' or ''.
+  function senseBonus(main) {
+    if (main === (state.arHotCat || 'meat')) return 'hot';
+    return state.arLastCat && main !== state.arLastCat ? 'new' : '';
+  }
+  // Round the crosshair, never on it: what the view in front of the camera would mostly bring, by the shares of sceneCategory().
+  const SENSE_ART = { meat: 'rotten_beef', sea: 'rad_fish', plant: 'deer_mushroom', season: 'ash_salt', junk: 'rust_nail' };
+  let sensed = '';
+  function paintSense() {
+    const box = $('scanSense');
+    box.hidden = !preview || lessonScan();
+    if (box.hidden) return;
+    const [main, other] = preview.cats, why = senseBonus(main), full = (state.arResonance || 0) >= 5;
+    const name = cat => FILTER_CATS.find(x => x[0] === cat)[1], hot = state.arHotCat || 'meat';
+    const note = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上')
+      : why === 'hot' ? _t('📡 命中热点！现在扫描，共鸣 +2')
+      : why === 'new' ? _t('🔄 换了新环境，共鸣 +2')
+      : _t`📡 对准${name(hot)}，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
+    const card = (cls, cat, share) => `<div class="sense-card ${cls}" data-cat="${cat}">${cls === 'main' ? `<small>${_t('多半是')}</small>` : ''}${cat ? itemIco(D.ITEMS[SENSE_ART[cat]]) : ''}<em>${cat ? name(cat) : _t('其他')}</em><b>${share}%</b></div>`;
+    const markup = `<i class="sense-ring" style="--a:var(--${main});--b:var(--${other})"></i>${card('main', main, 55)}${card('second', other, 25)}${card('rest', '', 20)}<p>${note}</p>`;
+    box.classList.toggle('lit', !full && why === 'hot');
+    box.classList.toggle('dim', mode === 'holes');   // open rifts come first
+    if (box.madeOf === markup) return;
+    box.innerHTML = box.madeOf = markup;
+    box.classList.toggle('turned', !!sensed && sensed !== main);   // a new main kind jumps once
+    sensed = main;
+  }
+
   function refreshPreview() {
     if (mainMode !== 'ar' || document.hidden || $('drawer').classList.contains('open') ||
-        (mode !== 'idle' && !(mode === 'pick' && !candidates.length))) return;
+        (mode !== 'idle' && mode !== 'holes' && !(mode === 'pick' && !candidates.length))) return;
     if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
-    const hint=$('stageBox').querySelector?.('.scan-hint');
+    paintSense();
+    const hint=mode !== 'holes' && $('stageBox').querySelector?.('.scan-hint');
     if (hint) {
       hint.classList.add('signal-preview');
       const markup=previewMarkup(preview,state.exploreLv);
@@ -272,17 +303,16 @@
     if (state.boost > 0) { state.boost--; odds = scanOdds(level, { ...signal, bonus: Math.min(100, (odds.bonus || 0) + 40) }); }   // a signal booster from the box
     const isOverdrive = (state.arResonance || 0) >= 5;
     const domCat = signal.cats[0];
-    const isHotMatch = domCat === (state.arHotCat || 'meat');
-    const isNewScene = Boolean(state.arLastCat && domCat !== state.arLastCat);
+    const why = senseBonus(domCat);
     const effOdds = odds;
     if (isOverdrive) {
       state.arResonance = 0;
       toast(_t('⚡ 共鸣爆发！全部 IV 级以上 · 仅选一个'));
     } else {
-      const gain = (isHotMatch || isNewScene) ? 2 : 1;
+      const gain = why ? 2 : 1;
       state.arResonance = Math.min(5, (state.arResonance || 0) + gain);
-      if (isHotMatch) toast(_t`📡 命中热点频段！共鸣 +${gain}`);
-      else if (isNewScene) toast(_t('🔄 切换探索环境 · 共鸣 +2'));
+      if (why === 'hot') toast(_t`📡 命中热点频段！共鸣 +${gain}`);
+      else if (why) toast(_t('🔄 切换探索环境 · 共鸣 +2'));
     }
     state.arLastCat = domCat;
     state.arHotLeft = (state.arHotLeft || 5) - 1;
@@ -292,8 +322,7 @@
       state.arHotLeft = 5;
     }
 
-    // The first catch of a new player goes into the first dish (guide.js): every rift holds the same food, and nothing else comes out.
-    const lesson = firstDay() && state.guide.at[0] < 2 && !state.guide.n.capture;
+    const lesson = lessonScan();
     const picked = new Set();
     // Spawn holes strictly inside the current camera FOV, anchored in 3D world coordinates
     const offsets = [

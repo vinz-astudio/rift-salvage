@@ -50,11 +50,6 @@
       if ($('arChestPill').madeOf !== pill) $('arChestPill').innerHTML = $('arChestPill').madeOf = pill;
       $('arChestPill').classList.toggle('ready', near);
     }
-    if ($('arHotPill')) {
-      const hot = state.arHotCat || 'meat';
-      const hotName = FILTER_CATS.find(x => x[0] === hot)?.[1] || _t('未知');
-      $('arHotPill').textContent = _t`📡 热点: ${sceneIcons[hot] || '❓'} ${hotName} (${state.arHotLeft || 5})`;
-    }
     if ($('expTop')) $('expTop').textContent = `Lv.${state.exploreLv}`;
     if ($('arLvBadge')) {
       const lvDef = D.getExploreLevelDef(state.exploreLv);
@@ -113,7 +108,7 @@
     $('awayCard').hidden = false;
   }
   $('awayClose').onclick = () => { $('awayCard').hidden = true; };
-  setInterval(refreshPreview, 400);
+  setInterval(refreshPreview, 200);
   setInterval(runClock, 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCamera();
