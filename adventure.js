@@ -926,7 +926,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             keys: [...(late ? [toTidy()] : []), [_t('继续'), close]]
           };
           if (opened) result.text += '<br>' + _t`🔓「${boss.name}」的${opened.name}难度可以挑战了`;
-          result.text += giftHtml;
+          result.text = giftHtml + result.text;   // first, above the finds
           if (!direct || boss) { storeAll(); result.text += '<br>' + stored(); }
           if (help) result.text += '<br>' + (help > 1 ? _t('首领下次会强一点') : _t('首领下次会拿出全力'));
           if (extra) result.text += '<br>' + _t`连点多找到 ${extra} 样`;
