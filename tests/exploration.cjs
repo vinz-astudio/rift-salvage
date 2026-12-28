@@ -63,7 +63,7 @@ assert(!get('restExplorePane').innerHTML.includes('btnUpExplore'));
 assert(get('restExplorePane').innerHTML.includes("3.5"));
 assert.equal(get('restExplorePane').innerHTML.match(/<details class="rule-fold" data-fold="/g)?.length, 5);
 assert.equal(get('restExplorePane').innerHTML.match(/data-permit=/g)?.length, 5);
-assert(get('restExplorePane').innerHTML.includes(`<b>${s.urUnlocked.length} / ${g.D.UR_RECIPES.length}</b>`), 'the permit counts the recipes of the game data');
+assert(get('restExplorePane').innerHTML.includes(`<b>${g.D.COLLECTION.filter(r => s.urUnlocked.includes(r.id)).length} / ${g.D.COLLECTION.length}</b>`), 'the permit counts the recipes of the collection');
 roll(.99999);
 // The first catch of a new player is food for the first dish; after the opening anything may turn up.
 get('mainScanPad').onclick(); assert(g.candidates.length && g.candidates.every(x=>x.itemId==='deer_mushroom'));

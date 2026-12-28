@@ -30,6 +30,6 @@ export async function open({ out, lang = 'en', width = 390, height = 844, url = 
   const click = async (sel, ms = 900) => { await js(`(document.getElementById(${JSON.stringify(sel)}) || document.querySelector(${JSON.stringify(sel)}))?.click()`); await sleep(ms); };
   // The card of the diner's story (story.js) would lie over a tool that is not about the story: close it, and mark every scene as read.
   const quiet = () => js(QUIET);
-  const enter = async () => { await click('btnEnterGame', 2500); await quiet(); await click('closeBossLook', 500); await sleep(800); await quiet(); for (const k of ['guideGo', 'guideSkip', 'guideSkip']) await click(k, 900); await quiet(); };   // the opening card, then 'no guide' pressed twice
+  const enter = async () => { for (let i = 0; i < 12 && !await js(`!!document.getElementById('coverScreen')?.classList.contains('hidden')`); i++) await click('btnEnterGame', 2500); await quiet(); await click('closeBossLook', 500); await sleep(800); await quiet(); for (const k of ['guideGo', 'guideSkip', 'guideSkip']) await click(k, 900); await quiet(); };   // the opening card, then 'no guide' pressed twice
   return { s, js, shot, click, enter, quiet, logs, on: f => handlers.push(f), close: () => { try { ws.close(); } catch {} chrome.kill(); } };
 }

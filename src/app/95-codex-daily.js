@@ -68,7 +68,7 @@
   function codexRecipes() {
     const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: `<canvas class="vault-dish" data-plate="${d.id}" data-size="52"></canvas>`, name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
       ways: () => [['🧪', _t('菜品实验'), _t('自己做出来，或在别的餐厅吃会的。')]], about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
-    return [...own, ...D.UR_RECIPES.map(r => { const ok = state.urUnlocked.includes(r.id);
+    return [...own, ...D.COLLECTION.map(r => { const ok = state.urUnlocked.includes(r.id);
       return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
         about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
   }
@@ -153,7 +153,16 @@
   }
   const hadOnce = (tab, e) => !!(e.have || state.rares.includes(e.id) || state.had?.[tab + ':' + e.id]);
   const collected = (tab, e) => ['food', 'build'].includes(tab) ? e.known : hadOnce(tab, e);
-  const inBook = (tab, e) => tab !== 'recipe' || D.UR_RECIPES.some(r => r.id === e.id);
+  const inBook = (tab, e) => tab !== 'recipe' || D.COLLECTION.some(r => r.id === e.id);
+  // What the nameless adventurer wrote beside a learned dish of the collection: a page of the notebook (dish-notes.js). The five ultra-rare dishes
+  // have a scene of the story instead (story.js), behind a key. A dish that is not learned shows nothing of it.
+  const pageText = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function dishPage(e) {
+    if (codexView.tab !== 'recipe' || !e.known || !D.COLLECTION.some(r => r.id === e.id)) return '';
+    const note = D.DISH_NOTES?.[e.id];
+    if (note) return `<section class="dish-note"><h4>${_t('无名冒险者的笔记')}</h4><p>${pageText(note)}</p></section>`;
+    return window.RIFT_STORY?.sceneOf?.(e.id) ? `<div class="dish-tale"><button type="button" class="craft-btn" data-tale="${e.id}">${_t('看故事')}</button></div>` : '';
+  }
   // The whole codex without the player's own dishes, which have no end. Counted again after 5 seconds at the earliest.
   let bookSeen = null;
   function codexBook(fresh = false) {
@@ -232,13 +241,15 @@
     const cut = v.key === 'btnCodexMat' ? 1 : lines.length;   // a material has a long list of uses: how to get it comes first
     const facts = [tier && D.rarity(tier.id), e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : hadOnce(v.tab, e) ? _t('曾经拥有') : _t('未获得'))].filter(Boolean).join(' · ');
     box.innerHTML = `<div class="vault-detail-head">${e.known ? `<span class="vault-ico big">${e.ico.replace('data-size="52"', 'data-size="150"')}</span>` : '<span class="vault-ico">❓</span>'}<div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
-      ${lines.slice(0, cut).join('')}<div class="ways"><b>${head}</b>${e.ways().map(([ico, name, text]) => `<p><span>${ico} ${name}</span><span>${text}</span></p>`).join('')}</div>${lines.slice(cut).join('')}`;
+      ${lines.slice(0, cut).join('')}${dishPage(e)}<div class="ways"><b>${head}</b>${e.ways().map(([ico, name, text]) => `<p><span>${ico} ${name}</span><span>${text}</span></p>`).join('')}</div>${lines.slice(cut).join('')}`;
     // Right under the row of the card that was tapped, so it is in view.
     const at = body.querySelector(`[data-entry="${e.id}"]`), grid = at?.closest('.vault-grid');
     if (!grid) return;
     const row = [...grid.children].filter(x => x.offsetTop === at.offsetTop).pop();
     row.after(box);
     wirePlates(box);
+    // The scene is a card over the codex; when it is closed the codex stands as it was left (the same entry open).
+    box.querySelector('[data-tale]')?.addEventListener('click', ev => window.RIFT_STORY?.tell?.(ev.currentTarget.dataset.tale, () => drawCodex()));
   }
 
   function renderDaily() {

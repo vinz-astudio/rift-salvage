@@ -14,16 +14,15 @@
   const done = ch => () => Q.over(ch), learned = id => () => S().urUnlocked.includes(id), found = _t('找到某一道奇珍菜');
   const SCENES = [
     { id: 'open', title: _t('他没开成的店'), when: _t('故事的开头'), reach: () => true, pics: [
-      ['taken', [['', _t('世界崩坏以后，干净的食物越来越少，会做饭的人变得比黄金还珍贵。')],
+      ['rumor', [['', _t('世界崩坏以后，干净的食物越来越少，会做饭的人变得比黄金还珍贵。')],
         ['', _t('高墙里的贵族派出士兵，把各个村子的厨师都抓走，只准他们给贵族做饭。')],
-        ['', _t('有个小男孩的妈妈也是厨师。士兵来的那天，她刚给他炒好一碗蛋炒饭。')],
-        ['', _t('男孩端着那碗还热的饭，看着妈妈被带走。从那天起，他再也没有见过她。')]]],
-      ['road', [['', _t('为了找妈妈，男孩离开家，当了冒险者。很多年以后，他成了废土上最强的一个。')],
-        ['', _t('没有人知道他叫什么名字，大家就叫他「无名冒险者」。')],
-        ['', _t('他一直找不到妈妈，又很想念那碗蛋炒饭，就决定自己学做饭。')],
-        ['', _t('可是没有人知道废土上的东西哪些能吃。他只好每一样都自己先尝，中了毒就记下来。')]]],
+        ['', _t('听说有一位冒险者路过一个村子，正好看见士兵带走一位厨师，只留下她的孩子。')],
+        ['', _t('大家都说，他就是看了那一幕才下定决心，要让每个人都能吃上一顿好饭。')]]],
+      ['road', [['', _t('这位冒险者是废土上最强的一个。没有人知道他的名字，大家就叫他「无名冒险者」。')],
+        ['', _t('他本来不会做饭，就从头开始学。可是废土上的东西哪些能吃，从来没有人知道。')],
+        ['', _t('他只好每一样都自己先尝。中了毒就记下来，提醒后面的人不要吃。')]]],
       ['pages', [['', _t('他用一辈子的时间，把能吃的做法写成一本食谱，一共一百零八道。')],
-        ['', _t('他还找到一间旧餐厅，想在那里开店，让每个路过的人都能吃上一顿好饭。')],
+        ['', _t('他还找到一间旧餐厅，想在那里开店，让每个路过的人都能坐下来吃饭。')],
         ['', _t('可是他中过太多次毒，身体早就坏了。开张前的一个晚上，他睡着以后，没有再醒来。')],
         ['', _t('消息传开，大家都来抢那本食谱。本子被撕成一页一页，散到废土各处，店也一直没有开。')]]],
       ['offer', [['a', _t('你好，我叫阿禾，是研究种地的。他还在的时候，我答应过帮他种菜。')],
@@ -100,20 +99,25 @@
         ['k', _t('你们寄来的那张菜单，我们贴在厨房墙上，每个人都说，放假一定要来吃一次。')],
         ['k', _t('教我做饭的师傅，也是从墙外被抓来的。她每天晚上收工以后，都会炒一碗蛋炒饭。')],
         ['k', _t('她把饭放在窗边，说是留给儿子的，怕他哪一天找来了，肚子会饿。')],
-        ['a', _t('蛋炒饭……请问，你师傅的那道蛋炒饭，有留下食谱吗？')]]]] },
+        ['a', _t('蛋炒饭？无名冒险者也常常炒，可是总说味道不对。请问，你师傅的食谱还在吗？')]]]] },
     { id: 'f26', title: _t('妈妈的蛋炒饭'), when: upTo(26), reach: floor(26), gift: 'ur_rice', pics: [
       ['halves', [['', _t('餐厅完成了最后一次扩建。那位老厨师又来了，这次带着半张很旧的纸。')],
         ['k', _t('我回去找了很久，才在师傅的围裙里找到这个。可惜只有半张。')],
-        ['a', _t('等一下，他的笔记本里也夹着半张纸！那是他小时候从家里带出来的。')],
-        ['', _t('两张纸拼在一起，刚好是一道完整的食谱，名字叫「妈妈的蛋炒饭」。')],
-        ['a', _t('他照着自己那半张炒了一辈子，总说味道还差一点点，却不知道差在哪里。')],
+        ['a', _t('等一下，无名冒险者的笔记本里，也一直夹着半张纸！')],
+        ['', _t('两张纸拼在一起，边缘完全吻合。这是一道完整的食谱，叫「妈妈的蛋炒饭」。')],
+        ['k', _t('师傅说过，被带走那天，她把食谱撕成两半，另一半塞进了儿子的手里。')],
+        ['a', _t('那么，一直拿着另一半的无名冒险者，就是她的儿子……')]]],
+      ['taken', [['', _t('原来大家的传说只说对了一半。那一天，他并不是刚好路过的冒险者。')],
+        ['', _t('他就是那个被留下来的孩子，手里还端着妈妈刚刚炒好的蛋炒饭。')],
+        ['', _t('他长大以后当冒险者，是为了找妈妈。他学做饭，是想再吃一次那碗饭。')],
+        ['a', _t('他从来没有亲口告诉我。他只说，自己炒的饭，味道总是差一点点。')],
         ['', _t('妈妈那半张的最后写着：「最重要的一步，是炒给你喜欢的人，看着他吃完。」')]]],
       ['full', [['', _t('那天晚上，你照着完整的食谱炒了一大锅蛋炒饭，请所有人一起来吃。')],
         ['', _t('墙里的厨师和士兵，墙外的老人和商人，第一次坐在同一张桌子旁边。')],
         ['a', _t('他以前跟我说过，想开一间谁都可以进来吃饭的店。我想，就是这个样子。')],
         ['a', _t('不过他的食谱还没有找齐呢。明天开始，你还愿意继续找吗？')],
         ['y', _t('当然愿意。明天一早，我们继续开店。')]]]] },
-    { id: 'all', title: _t('空白的一页'), when: _t`收齐 ${D.UR_RECIPES.length} 道菜谱`, reach: () => D.UR_RECIPES.every(r => S().urUnlocked.includes(r.id)), pics: [
+    { id: 'all', title: _t('空白的一页'), when: _t`收齐 ${D.COLLECTION.length} 道菜谱`, reach: () => D.COLLECTION.every(r => S().urUnlocked.includes(r.id)), pics: [
       ['blank', [['a', _t('我数了三遍，真的是一百零八道。他写过的食谱，你全部找齐了！')],
         ['', _t('你把笔记本翻到最后，发现还有第一百零九页，上面什么菜都没有写。')],
         ['', _t('只有页角留着一行小字：「下一道菜，由找到这本食谱的人来写。」')],
@@ -122,13 +126,14 @@
     // r_rice is told only to one who has not seen f26: that scene already tells the same.
     { id: 'r_rice', title: _t('差一点点'), when: found, reach: () => seen('r_rice') || learned('ur_rice')() && !seen('f26'), pics: [
       ['mom', [['', _t('这页食谱只有半张，边上有撕过的痕迹，名字写着「妈妈的蛋炒饭」。')],
-        ['', _t('旁边是无名冒险者的字：「我已经炒了三百次，味道还是跟小时候吃的不一样。」')],
-        ['', _t('「妈妈炒饭的时候，我只顾着等吃，忘了看她最后放了什么。真想再问她一次。」')]]]] },
+        ['', _t('背面是无名冒险者的字：「那天士兵带走的厨师，是我的妈妈。我就是那个孩子。」')],
+        ['', _t('「大家都以为我只是刚好路过。我没有告诉他们，因为一说起来，我就会很想她。」')],
+        ['', _t('「我已经炒了三百次，味道还是跟小时候吃的不一样。真想再问她，最后放了什么。」')]]]] },
     { id: 'r_lobster', title: _t('宴席的菜单'), when: found, reach: learned('ur_04'), pics: [
       ['menu', [['', _t('这道菜写在一张很旧的菜单背面。菜单是高墙里的贵族办宴席时用的。')],
-        ['', _t('无名冒险者曾经翻过高墙去找妈妈。可惜他到的时候，厨房里已经没有人了。')],
-        ['', _t('桌上只剩这张菜单。他一眼就认出来，上面的菜名是妈妈写的字。')],
-        ['', _t('菜单最下面还有一行小字：「如果你看到这个，要记得好好吃饭。」')]]]] },
+        ['', _t('听说无名冒险者曾经一个人翻过高墙，在贵族的厨房里到处找人。')],
+        ['', _t('可惜厨房里已经没有人了。他盯着这张菜单上的字看了很久，把它折好带走了。')],
+        ['', _t('菜单最下面有一行小字：「如果你看到这个，要记得好好吃饭。」不知道是写给谁的。')]]]] },
     { id: 'r_soup', title: _t('没喝到'), when: found, reach: learned('ur_03'), pics: [
       ['snow', [['', _t('有一年冬天下大雪，无名冒险者躲进一间小屋，里面已经挤满了又冷又饿的人。')],
         ['', _t('他把身上所有的食材都放进锅里。那是他第一次煮出一锅完全没有毒的汤。')],
@@ -272,6 +277,15 @@
     const at = $('guideBody').scrollTop;
     play(id, () => { openPage(); $('guideBody').scrollTop = at; });
   }
+  // The scene that tells of one of the five ultra-rare dishes (the codex has no note for them, only a key). The recipe of the rice is the end of
+  // the story of the floor 26: once that was read, it is the one to read again; before, the short one of the page.
+  const OF_DISH = { ur_rice: () => seen('f26') ? 'f26' : 'r_rice', ur_04: () => 'r_lobster', ur_03: () => 'r_soup', ur_30: () => 'r_cure', ur_cake: () => 'r_cake' };
+  const sceneOf = dish => OF_DISH[dish]?.() || null;
+  // From the codex: the scene on a card over it. `back` is called when it is closed. False when there is none, or another is on the card.
+  function tell(dish, back) {
+    const id = sceneOf(dish);
+    return !!id && play(id, back);
+  }
   // The row on the pages of the quest, and in Settings.
   const row = () => `<button class="quest-row story-entry" id="storyRow"><span><b>${_t('餐厅故事')}</b><small>${unread().length ? _t('有新的故事可以看') : _t('读过的故事，可以再看一遍')}</small></span><i>${SCENES.filter(s => seen(s.id)).length}/${SCENES.length} ›</i></button>`;
   document.addEventListener('click', e => {
@@ -282,6 +296,6 @@
 
   settle();
   setInterval(tick, 250);
-  window.RIFT_STORY = { row, busy, before, unread, merge, open: openPage, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
+  window.RIFT_STORY = { row, busy, before, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
     _test: { SCENES, WHO, SET_ID, wants, calm, play, next, close, tick, settle, thens, get cur() { return cur; }, skipAll() { const st = tale(); st.seen = SCENES.map(s => s.id); delete st.held; delete st.old; G.save(); } } };
 })();

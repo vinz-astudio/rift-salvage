@@ -217,8 +217,15 @@
     if (!Array.isArray(save.urUnlocked) || !Array.isArray(save.dishes)) return;
     for (const dish of save.dishes) {
       const recipe = D.UR_RECIPES.find(r => r.id === dish.id);
-      if (recipe) Object.assign(dish, urDish(recipe));
+      if (!recipe) continue;
+      // A dish that gets a star it did not have (the sixth): a price still at the old top is one the player never raised, and goes to the new top.
+      const rose = (dish.edibleStars || 0) < recipe.edibleStars, was = rose && D.getDishMaxPrice(dish), at = save.menu?.[dish.id];
+      Object.assign(dish, urDish(recipe));
+      if (rose && at && at.price === was) at.price = D.getDishMaxPrice(dish);
     }
+    // Three collection recipes became ultra-rare. Whoever learned one has found it: it counts in the codex, and no card tells of it.
+    if (!Array.isArray(save.rares)) save.rares = [];
+    for (const id of ['ur_04', 'ur_03', 'ur_30']) if (save.urUnlocked.includes(id) && !save.rares.includes(id)) save.rares.push(id);
     const lost = D.UR_RECIPES.filter(r => save.urUnlocked.includes(r.id) && !save.dishes.some(d => d.id === r.id));
     if (!lost.length) return;
     save.menu ||= {};

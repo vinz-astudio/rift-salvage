@@ -18,17 +18,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('冰镇后轻煎表皮，鱼子爆浆瞬间令人落泪。')
     },
     {
-      id: 'ur_03', name: _t('【UR】黄金松茸十全清汤'), steps: 7, reqLevel: 3,
+      id: 'ur_03', rare: true, name: _t('【UR】黄金松茸十全清汤'), steps: 7, reqLevel: 3,
       utensils: [_t('拼装煮锅')],
       materials: { golden_matsutake: 1, z_pure_broth: 1, p_gold_bamboo: 1, pure_sea_salt: 1 },
-      vesselId: 'j_silver_bowl', vesselName: _t('旧世银汤碗'), isLiquid: true, edibleStars: 5, darkStars: 0,
+      vesselId: 'j_silver_bowl', vesselName: _t('旧世银汤碗'), isLiquid: true, edibleStars: 6, darkStars: 0,
       desc: _t('一口下去仿佛回到崩塌前的冬夜暖屋。')
     },
     {
-      id: 'ur_04', name: _t('【UR】波士顿水晶龙虾烩'), steps: 6, reqLevel: 3,
+      id: 'ur_04', rare: true, name: _t('【UR】波士顿水晶龙虾烩'), steps: 6, reqLevel: 3,
       utensils: [_t('拼装煮锅'), _t('温控烘烤机')],
       materials: { s_pure_lobster: 1, z_butter_cream: 1, z_truffle_salt: 1, p_saffron_bud: 1 },
-      vesselId: 'j_gold_platter', vesselName: _t('镀金宴会大盘'), isLiquid: true, edibleStars: 5, darkStars: 0,
+      vesselId: 'j_gold_platter', vesselName: _t('镀金宴会大盘'), isLiquid: true, edibleStars: 6, darkStars: 0,
       desc: _t('镀金大盘盛装的纯净龙虾，废土贵族的终极幻想。')
     },
     {
@@ -155,7 +155,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('硅晶与重金属交织的电子浓汤。')
     },
     {
-      id: 'ur_22', name: _t('【UR】黑煤灰裹牛皮革卷'), steps: 4, reqLevel: 2,
+      id: 'ur_22', retired: true, name: _t('【UR】黑煤灰裹牛皮革卷'), steps: 4, reqLevel: 2,
       utensils: [_t('原始火把'), _t('徒手处理')],
       materials: { tough_leather: 1, z_smoke_soot: 1, z_motor_grease: 1, coal_ash: 1 },
       vesselId: 'guitar_case', vesselName: _t('残旧吉他箱'), isLiquid: false, edibleStars: 1, darkStars: 4,
@@ -176,7 +176,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('装在玻璃试管里的翡翠色剧毒果冻。')
     },
     {
-      id: 'ur_25', name: _t('【UR】湿纸板红烧烂肉'), steps: 4, reqLevel: 2,
+      id: 'ur_25', retired: true, name: _t('【UR】湿纸板红烧烂肉'), steps: 4, reqLevel: 2,
       utensils: [_t('拼装煮锅')],
       materials: { cardboard_box: 1, rotten_beef: 1, vinegar_dregs: 1, ash_salt: 1 },
       vesselId: 'tin_lunchbox', vesselName: _t('瘪掉铁饭盒'), isLiquid: true, edibleStars: 1, darkStars: 4,
@@ -213,10 +213,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       desc: _t('小巧椰壳里的清冽鲜虾冷盘。')
     },
     {
-      id: 'ur_30', name: _t('【UR】千年参鸡腿暖胃煲'), steps: 7, reqLevel: 3,
+      id: 'ur_30', rare: true, name: _t('【UR】千年参鸡腿暖胃煲'), steps: 7, reqLevel: 3,
       utensils: [_t('拼装煮锅'), _t('腌渍陶罐')],
       materials: { p_ginseng: 1, m_duck_confit: 1, p_red_dates: 1, z_pure_broth: 1 },
-      vesselId: 'cracked_pot', vesselName: _t('裂纹砂锅'), isLiquid: true, edibleStars: 5, darkStars: 0,
+      vesselId: 'cracked_pot', vesselName: _t('裂纹砂锅'), isLiquid: true, edibleStars: 6, darkStars: 0,
       desc: _t('一口下去辐射值都感觉降了一半的药膳汤。')
     },
     {
@@ -276,19 +276,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   });
   // Ultra-rare (D.RARES): never drawn like the others, and not taught in other diners.
   UR.push({ id: 'ur_cake', rare: true, tier: 5, name: _t('【UR】末日前最后一块蛋糕'), steps: 7, reqLevel: 3, utensils: [_t('研钵搅拌器'), _t('温控烘烤机')],
-    materials: { phoenix_egg: 2, stardust_sugar: 1, z_butter_cream: 2, z_vanilla_bean: 1 }, vesselId: 'porcelain_plate', vesselName: _t('缺角白瓷盘'), isLiquid: false, edibleStars: 5, darkStars: 0,
+    materials: { phoenix_egg: 2, stardust_sugar: 1, z_butter_cream: 2, z_vanilla_bean: 1 }, vesselId: 'porcelain_plate', vesselName: _t('缺角白瓷盘'), isLiquid: false, edibleStars: 6, darkStars: 0,
     desc: _t('蜡烛还没有吹。没有人知道那天是谁的生日，所以每个人都可以许愿。') },
-  { id: 'ur_rice', rare: true, tier: 5, name: _t('【UR】妈妈的蛋炒饭'), steps: 5, reqLevel: 3, utensils: [_t('破铁煎板')],
-    materials: { p_moss_rice: 2, phoenix_egg: 2, z_onion_oil: 1, z_truffle_salt: 1 }, vesselId: 'cracked_bowl', vesselName: D.ITEMS.cracked_bowl.name, isLiquid: false, edibleStars: 5, darkStars: 0,
+  // Plain food, two steps, the lowest cooking level, a fair price for what is in it: that is what makes it special (owner, 2026-12-28).
+  { id: 'ur_rice', rare: true, tier: 5, name: _t('【UR】妈妈的蛋炒饭'), steps: 2, reqLevel: 1, utensils: [_t('破铁煎板')],
+    materials: { p_moss_rice: 1, m_crystal_egg: 1, z_onion_oil: 1, z_sand_salt: 1 }, vesselId: 'cracked_bowl', vesselName: D.ITEMS.cracked_bowl.name, isLiquid: false, edibleStars: 6, darkStars: 0,
     desc: _t('材料很普通，火候也不难。可是谁来炒，都差一点点。只有这一份食谱没有差。') });
   D.UR_RECIPES = UR;
+  // The collection: 108 recipes with the five ultra-rare ones (32 of tier 5). `retired` ones (ur_22, ur_25) keep their place in UR_RECIPES,
+  // for the pictures of art/dishes.webp and for saves that learned them, but are not drawn, not in the codex and in no count.
+  D.COLLECTION = UR.filter(r => !r.retired);
   // One roll per discovery. No duplicate recipes. Finished tiers leave the pool.
   const tierWeights = [44, 30, 14, 7, 3.5, 1.5];
   D.tasteRecipeChance = tier => D.EXPLORE_LEVELS[0].urRate * tierWeights[tier] / 100;
   D.drawRecipe = (unlocked, chance, random = Math.random) => {
     if (random() >= chance) return null;
     const known = new Set(unlocked);
-    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !r.rare && !known.has(r.id)));
+    const pools = D.TIERS.map(t => UR.filter(r => r.tier === t.id && !r.rare && !r.retired && !known.has(r.id)));
     const weights = tierWeights.map((w, i) => pools[i].length ? w : 0);
     let n = random() * weights.reduce((sum, w) => sum + w, 0);
     for (const [i, w] of weights.entries()) {

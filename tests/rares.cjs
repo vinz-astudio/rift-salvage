@@ -13,6 +13,11 @@ for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', '
 }
 const g = c.game, { D, state } = g, pages = Object.values(g.CODEX).flat(), rows = tab => pages.find(p => p[0] === tab)[2]();
 assert.equal(pages.length, 11);
+// Three recipes of the collection joined at the end: the pictures of the first 15 keep their place in art/rare.webp (5 in a row, 4 rows).
+assert.equal(JSON.stringify(D.RARES.map(r => r.id).slice(0, 15)), JSON.stringify('x_carrot x_moonfish x_dino_egg x_gold_screw ur_cake ur_rice x_spatula f_starglobe f_sakura x_hen star_pan x_scroll x_cat x_cloud x_carousel'.split(' ')));
+assert.equal(JSON.stringify(D.RARES.slice(15).map(r => [r.id, r.tab, r.on, r.p, r.own])), JSON.stringify([['ur_04', 'recipe', 'ruin', .004, true], ['ur_03', 'recipe', 'plant', .002, true], ['ur_30', 'recipe', 'fight', .003, true]]));
+assert(D.rarePic('ur_30').includes('--x:2;--y:3') && D.rarePic('ur_cake').includes('--x:4;--y:0'));
+assert.equal(JSON.stringify(D.UR_RECIPES.filter(r => r.rare).map(r => r.id).sort()), JSON.stringify(D.RARES.filter(r => r.tab === 'recipe').map(r => r.id).sort()), 'a recipe is rare and in RARES, or neither');
 for (const [tab, , list] of pages) {
   const all = list(), mine = all.filter(e => D.RARES.some(r => r.id === e.id)), share = mine.length / all.length;
   assert(mine.length >= 1 && (mine.length === 1 || share <= .05), tab + ' ' + share); assert(all.length < 60 || share >= .01, tab + ' ' + share);
@@ -32,6 +37,6 @@ for (const r of D.RARES) { let n = 0; const others = D.RARES.filter(x => x !== r
 state.rares = []; state.dishes = []; state.urUnlocked = []; state.furnitureInv = {}; state.adv.gearInv = {}; state.adv.locked = []; state.had = {};
 vm.runInContext('Math.random = () => 0', c);
 for (const r of D.RARES) assert(g.rollRare(r.on)); assert.equal(new Set(state.rares).size, D.RARES.length); for (const r of D.RARES) assert.equal(g.rollRare(r.on), null);
-assert(['ur_cake', 'ur_rice'].every(id => state.urUnlocked.includes(id) && state.dishes.some(d => d.id === id))); assert(state.furnitureInv.f_sakura === 1 && state.furnitureInv.f_starglobe === 1); assert(state.adv.gearInv.star_pan === 1 && state.adv.locked.includes('star_pan') && state.adv.newGear.includes('star_pan'));
+assert(['ur_cake', 'ur_rice', 'ur_04', 'ur_03', 'ur_30'].every(id => state.urUnlocked.includes(id) && state.dishes.some(d => d.id === id && d.edibleStars === 6 && d.darkStars === 0)), 'five dishes of six stars'); assert(state.furnitureInv.f_sakura === 1 && state.furnitureInv.f_starglobe === 1); assert(state.adv.gearInv.star_pan === 1 && state.adv.locked.includes('star_pan') && state.adv.newGear.includes('star_pan'));
 for (const [tab] of pages) for (const e of rows(tab)) if (rare.has(e.id)) assert(e.known && e.have === 1 && e.about().every(x => typeof x === 'string' && !x.includes('undefined')), e.id);
 console.log('Rares passed: ' + D.RARES.length + ' on 11 pages');

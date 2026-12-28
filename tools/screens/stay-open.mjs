@@ -69,7 +69,7 @@ try {
     if (name === 'settings') for (const t of ['account', 'feedback', 'guide']) { await check('settings ' + t, el(`[data-atab=${t}]`), `document.querySelector('[data-atab=${t}]').classList.contains('active') && ${seen('#accountModal.open')}`); await folds('settings ' + t, '#accountModal'); }
     // The page 「餐厅故事」 and one of its cards: both stay open, the card gives the page back, the page shuts with its key.
     if (name === 'settings') {
-      if (await check('story page', el('#storyRow'), `${seen('#guideModal.open')} && document.querySelectorAll('#guideBody .story-row').length >= 20`)) {
+      if (await check('story page', el('#accountModal #storyRow'), `${seen('#guideModal.open')} && document.querySelectorAll('#guideBody .story-row').length >= 20`)) {
         await check('story card', el('#guideBody [data-story="open"]'), seen('#storyModal.open'));
         count++; await tap(el('#storySkip')); await sleep(500);
         const back = await js(`${seen('#guideModal.open')} && !document.getElementById('storyModal').classList.contains('open')`); if (!back) bad++; console.log(back ? 'ok  ' : 'FAIL', 'story card gives the page back');

@@ -56,6 +56,16 @@ assert(scenes.find(s => s.id === 'f26').gift === 'ur_rice' && first.D.RARES.some
 assert.equal(plain(first.T._test.SET_ID).length, 4);
 for (const id of first.T._test.SET_ID.slice(1)) assert(ids.includes(id), 'no scene for the set ' + id);
 
+// ---- The twist (owner, 2026-12-28): until the recipe of the rice is found, the legend says that the adventurer only passed by. Whose child was
+// left behind is told by the two scenes that come with the recipe, f26 and r_rice, and by nothing before them.
+{ const TOLD = ['f26', 'r_rice'], SECRET = /妈妈|母亲|他娘|小男孩|那个孩子/, all = s => [s.title, s.when, ...s.pics.flatMap(p => p[1].map(l => l[1]))];
+  for (const s of scenes) if (!TOLD.includes(s.id)) { for (const x of all(s)) assert(!SECRET.test(x), s.id + ' tells the secret: ' + x); for (const [name] of s.pics) assert(!['taken', 'mom'].includes(name), s.id + ' shows the secret: ' + name); }
+  for (const s of scenes) if (ids.indexOf(s.id) < ids.indexOf('f23')) for (const x of all(s)) assert(!/儿子|蛋炒饭/.test(x), s.id + ' hints too early: ' + x);
+  for (const id of TOLD) assert(all(scenes.find(s => s.id === id)).some(x => /那个被留下来的孩子|我就是那个孩子/.test(x)), id + ' tells it');
+  assert(all(scenes[0]).some(x => x.includes('路过')) && scenes[0].pics[0][0] === 'rumor', 'the opening is the legend');
+  const w = { RIFT_DATA: {} }; vm.runInNewContext(read('dish-notes.js'), { window: w, _t: x => x }); const notes = Object.entries(w.RIFT_DATA.DISH_NOTES); assert.equal(notes.length, 103);
+  for (const [id, x] of notes) assert(!/妈妈|母亲/.test(x), 'the note of ' + id + ' tells the secret: ' + x); }
+
 // ---- A new game: only the opening waits.
 { const b = boot(); assert.deepEqual(plain(b.s.story), { seen: [] }); assert.deepEqual(plain(b.T.unread()), ['open']); assert(b.T.waiting());
   assert.deepEqual(drain(b), ['open']); assert.deepEqual(plain(b.s.story.seen), ['open']); assert(!b.T.waiting()); assert.deepEqual(drain(b), [], 'once');

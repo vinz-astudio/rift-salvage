@@ -586,12 +586,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.max(1, Math.round(base * mult));
   }
 
-  // What a dish sells for, as a share of what its food costs at a fair price: 110% with one star, 5% more for each further one.
+  // What a dish sells for, as a share of what its food costs at a fair price: 110% with one star, 5% more for each further one (135% with
+  // the sixth, which only the five ultra-rare dishes of the collection have; the dish lab stops at 5).
   // Fine food must be cooked well: every star below what its tier asks for takes 10% off, so spoiled gold food sells at a loss.
   const dishWorth = materials => Object.entries(materials || {}).reduce((sum, [id, qty]) => sum + getItemBasePrice(id) * (qty || 1), 0);
   const STARS_ASKED = [0, 0, 1, 2, 3, 3];
+  const STARS_TOP = 6;
   function dishRate(edibleStars, materials) {
-    const stars = Math.max(0, Math.min(5, edibleStars || 0)), worth = dishWorth(materials);
+    const stars = Math.max(0, Math.min(STARS_TOP, edibleStars || 0)), worth = dishWorth(materials);
     const tier = worth ? Math.round(Object.entries(materials).reduce((sum, [id, qty]) => sum + getItemBasePrice(id) * (qty || 1) * (ITEMS[id]?.tier || 0), 0) / worth) : 0;
     return (stars ? 1.05 + stars * .05 : .8) - Math.max(0, STARS_ASKED[tier] - stars) * .1;
   }
@@ -646,10 +648,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     change: (rep, served) => { const e = FAME.expect(rep), gap = served - e; return Math.abs(gap) < FAME.even ? 0 : gap > 0 ? FAME.up * gap : FAME.down * gap * (1 + e); },
     // Losses in one minute stop at about this much, so one bad spell does not wipe out a diner.
     perMinute: rep => Math.ceil(FOOTFALL.perHour(rep) / 60 * (1 + FAME.expect(rep))),
-    stars: rep => Math.min(5, Math.ceil(FAME.expect(rep) + FAME.even)),     // the fewest dish stars that still raise it, when nothing goes wrong
-    // Once: a new dish of 0 to 5 stars, at most `newDishPerDay` a day; the same foods with the same methods never count twice, the same
+    stars: rep => Math.min(STARS_TOP, Math.ceil(FAME.expect(rep) + FAME.even)),     // the fewest dish stars that still raise it, when nothing goes wrong
+    // Once: a new dish of 0 to 5 stars (6 only for an ultra-rare recipe, which is rewarded by FAME.recipe, never here), at most `newDishPerDay` a
+    // day; the same foods with the same methods never count twice, the same
     // foods (seasoning left out) at most `sameFoods` times. A recipe that is learned: collection recipes by rarity I to VI.
-    newDish: [0, 2, 4, 8, 15, 25], newDishPerDay: 3, sameFoods: 2,
+    newDish: [0, 2, 4, 8, 15, 25, 25], newDishPerDay: 3, sameFoods: 2,
     recipe: [3, 6, 10, 16, 25, 40]
   };
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
@@ -742,6 +745,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What a dish is worth, and the most it sells for: its food and its stars decide (dishRate).
   // What v13.58 suggested. A saved price equal to it was never touched by the player and moves on to the new one.
+  // The rule it follows only knew 0 to 5 stars, so a sixth star counts as the fifth here (the price a v13.58 save could have saved).
   function oldSuggestedPrice(d) {
     const s = Math.max(0, Math.min(5, d.edibleStars || 0));
     return Math.max(12, Math.round(dishWorth(d.materials) * [.45, .65, .95, 1.25, 1.55, 1.9][s]) + s * 16 + s * s * 5 + (d.steps || 1) * 3 + (d.isUR ? 55 : 0));
@@ -879,7 +883,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     craftCost: { gold: 0, items: { copper_coil: 2, scrap_wire: 2 } }, desc: _t('天上掉下来的一口锅。敲一下，会听到很远的回声。') };
   // The ultra-rare entries of the codex: 1 to 5 in 100 of every page, at least one. p: the chance each time `on` happens, until it is found.
   // own: the thing is also a real recipe, piece of furniture or gear with this id; the others are kept in the codex only.
-  // Pictures: art/rare.webp, 5 in a row, in this order.
+  // Pictures: art/rare.webp, 5 in a row and 4 rows (1000 x 800), in this order (tools/pack-rare.py).
   const RARES = [
     ['x_carrot', 'food', 'plant', .002, _t('会唱歌的胡萝卜'), _t('拔起来的时候，它刚好唱到副歌。没有人舍得把它切掉。')],
     ['x_moonfish', 'food', 'sea', .002, _t('吞月鱼'), _t('据说末日那晚的月亮，就是被它吃掉的。它的肚子到现在还在发光。')],
@@ -895,7 +899,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['x_scroll', 'skill', 'fight', .003, _t('失传的第一式'), _t('卷轴上只画了一碗汤。看懂的人说，这一式叫做「先吃饱」。')],
     ['x_cat', 'trader', 'trader', .01, _t('猫掌柜'), _t('它从不讨价还价，只看你一眼。它卖过什么，没有人记得。')],
     ['x_cloud', 'beast', 'fight', .003, _t('云朵兽'), _t('它在战场边上睡着了，从头到尾没有醒。你走的时候，它翻了个身。')],
-    ['x_carousel', 'ruin', 'ruin', .004, _t('还在转的旋转木马'), _t('没有电，也没有人，它却一直在转。你坐了一圈，才继续赶路。')]
+    ['x_carousel', 'ruin', 'ruin', .004, _t('还在转的旋转木马'), _t('没有电，也没有人，它却一直在转。你坐了一圈，才继续赶路。')],
+    // Three recipes of the collection joined later (6 stars, like ur_cake and ur_rice): appended, so the places above keep their index.
+    ['ur_04', 'recipe', 'ruin', .004, '', '', 1],
+    ['ur_03', 'recipe', 'plant', .002, '', '', 1],
+    ['ur_30', 'recipe', 'fight', .003, '', '', 1]
   ].map(([id, tab, on, p, name, desc, own], i) => ({ id, tab, on, p, name, desc, own: !!own, i }));
   const rarePic = id => { const i = RARES.findIndex(r => r.id === id); return i < 0 ? '' : `<span class="kit rare" aria-hidden="true" style="--x:${i % 5};--y:${Math.floor(i / 5)}"></span>`; };
   // Pictures of skills, gear, the quick items of old versions, triggers and stats: art/kit.webp, 8 in a row, in this order.
@@ -1450,7 +1458,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
-    UR_RECIPES: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
+    UR_RECIPES: [], COLLECTION: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
