@@ -81,7 +81,14 @@ assert.equal(g.encounter(1,.99),'item');assert.equal(g.encounter(1,.46),'ambush'
  const chest=g.holes.find(h=>h.portalType==='chest');g.enterRiftHole(chest.id);assert(g.target.isChest);
  // Three turns in the bright middle open the rapid taps; one beside it, or one miss, and the chest just opens.
  const lock=plan=>{g.restoreExploration();s.ambush=null;s.staging=[];s.boxes=[[]];g.startCapture({isChest:true,level:3,rewards:g.ambushProfile(3).rewards,tInfo:{...g.D.TIERS[1],...g.D.chestRing(3)}});const t=g.target;for(const k of plan){assert.equal(t.rush,undefined);g[k]()}return t};
- assert(lock(['center','center','center']).rush,'three sharp');
+ {const t=lock(['center','center','center']);b.c.frame(performance.now()+400);assert(t.rush,'three sharp')}
+ { // The show: the word, then the call, then the taps; a press before that does nothing. After them the lid goes up before the card comes.
+  Object.assign(g.D.RING,{rush:500,end:2100});const t=lock(['center','center','center']);let at=performance.now()+400;const run=ms=>{for(let i=0;i<ms;i+=50){at+=50;b.c.frame(at)}};b.c.frame(at);
+  assert.equal(t.rush.intro,g.D.RING.sharp);run(700);assert(!t.rush.called);g.pressCapture();assert.equal(t.rush.taps,0,'too early');
+  run(500);assert(t.rush.called&&t.rush.intro>0);run(500);assert(t.rush.intro<=0);g.pressCapture();assert.equal(t.rush.taps,1);
+  run(1900);assert(t.ending&&g.mode==='capture','the lid first');run(800);assert(['loot','ambush'].includes(g.mode));assert.equal(g.mode==='ambush',t.mimic,'what jumped out is what one fights');
+  Object.assign(g.D.RING,{rush:0,end:0});
+ }
  for(const plan of [['center','quick','center'],['center','miss','center','center'],['quick','quick','quick']]){const t=lock(plan);assert(!t.rush,plan.join());assert(['loot','ambush'].includes(g.mode),'the chest opens: '+g.mode)}
  g.restoreExploration();s.ambush=null;
  assert.equal(s.chestMisses,0);assert.equal(s.chestAhead,null);

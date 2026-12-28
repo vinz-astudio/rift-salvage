@@ -297,12 +297,38 @@
   function turnLock(sharp) {
     const t = activeTarget;
     t.turns.push(sharp); shakeChest(sharp);
-    if (!sharp || t.slipped || !t.turns.every(Boolean)) return;
-    const badge = document.createElement('div');
-    badge.className = 'crit-flash';
-    badge.textContent = allSharp(t) ? _t('三次精准！连点！') : _t`精准 ${t.turns.length}/${t.tInfo.hits}`;
-    $('capName')?.appendChild(badge);
-    setTimeout(() => badge.remove(), 750);
+    if (allSharp(t)) capHoldUntil += 140;                                  // the last one is held a little longer: something is coming
+  }
+  // Three precise turns: the lock springs and the word is stamped across the ring, then the taps are called while the ring fills up as their clock.
+  const SHARP_WORD = .6;                                                   // its share of the show; the call has the rest
+  function showSharp(target) {
+    const el = document.createElement('div');
+    el.className = 'sharp-show'; el.id = 'sharpShow'; el.setAttribute('role', 'status');
+    el.innerHTML = `<i class="sharp-flash"></i><b>${_t('全精准！')}</b>`;
+    $('captureRing').classList.add('all-sharp'); $('captureRing').appendChild(el);
+    if (!stillness()) $('ringChest')?.animate?.([{ transform: 'none' }, { transform: 'scale(.86,.8)', offset: .1 }, { transform: 'translateY(-12%) scale(1.22)', offset: .3, easing: 'ease-in' }, { transform: 'scale(1.08,.94)', offset: .5 }, { transform: 'scale(1.06)' }], { duration: 700, fill: 'forwards' });
+    cue('loot'); impact([50, 30, 110], true);
+  }
+  function tickSharp(target) {
+    const r = target.rush, gone = 1 - Math.max(0, r.intro) / D.RING.sharp, el = $('sharpShow');
+    $('captureRing').style.setProperty?.('--remaining', Math.max(0, (gone - SHARP_WORD) / (1 - SHARP_WORD) * 100).toFixed(1) + '%');
+    if (gone < SHARP_WORD || r.called) return;
+    r.called = true; cue('tap'); impact(30);
+    if (el) el.innerHTML = `<b class="call">${_t('连点！')}</b>`;
+  }
+  // The lid goes up in the ring, or it bites, and only then comes the card.
+  function openChest(target, taps) {
+    if (!D.RING.end) return winChest(target, taps);
+    target.mimic = Math.random() < MIMIC_ODDS; target.rush = null;
+    target.ending = { left: D.RING.lid, out: true, go: () => winChest(target, taps) };
+    const box = $('ringChest'), ring = $('captureRing').classList;
+    ring.remove('rushing', 'waiting', 'all-sharp'); ring.add('opened'); $('sharpShow')?.remove?.();
+    box?.style?.setProperty?.('--glow', target.mimic ? '0' : '1');
+    const pic = box?.querySelector?.('.chest'); if (pic) pic.outerHTML = D.chestPic(target.mimic ? 'mimic' : 'open');
+    if (!stillness()) box?.animate?.([{ transform: 'scale(.9,.82)' }, { transform: 'translateY(-6%) scale(1.2)', offset: .35 }, { transform: 'scale(1.1)' }], { duration: 380, fill: 'forwards', easing: 'ease-out' });
+    $('triggerPad').disabled = true; $('triggerPad').textContent = ''; $('capPaceTxt').textContent = '';
+    cue(target.mimic ? 'miss' : 'upgrade'); impact(target.mimic ? [40, 40, 60] : [40, 20, 60], true);
+    cancelAnimationFrame(capRaf); capRaf = requestAnimationFrame(target.step);
   }
   function shakeChest(strong) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -329,7 +355,7 @@
   }
   function openRush(target) {
     showIntro('');
-    $('captureRing').classList.remove('waiting');
+    $('captureRing').classList.remove('waiting', 'all-sharp'); $('sharpShow')?.remove?.();
     for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('连点！');
     $('capPaceTxt').textContent = _t('连点！');
     cue('upgrade');
@@ -350,9 +376,12 @@
     if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
+    const show = target.isChest;
+    if (show) { target.rush.intro = D.RING.sharp; $('captureRing').style.setProperty?.('--remaining', '0%'); }
     for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('准备连点');
-    $('capPaceTxt').textContent = _t('准备连点');
+    $('capPaceTxt').textContent = show ? '' : _t('准备连点');
     $('captureRing').classList.add('waiting');
+    if (show) { $('triggerPad').textContent = ''; return showSharp(target); }
     showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
     cue('loot');
   }
@@ -391,7 +420,7 @@
     const taps = target.taps || 0;
     if (target.battle) return endFight(target, true, () => target.finish ? target.finish(true, capturePace(), taps) : winAmbush(target, taps));
     if (target.finish) return target.finish(true, capturePace(), taps);
-    if (target.isChest) return winChest(target, taps);
+    if (target.isChest) return openChest(target, taps);
     catchItem(target, taps);
   }
   // The clock of a battle runs through hit stop and rapid taps, and rests while the fight is out of sight or an opening plays.
@@ -476,7 +505,7 @@
   }
   function tickRush(target, elapsed) {
     const r = target.rush;
-    if (r.intro > 0) { if ((r.intro -= Math.min(250, elapsed)) <= 0) openRush(target); return; }
+    if (r.intro > 0) { if ((r.intro -= Math.min(250, elapsed)) <= 0) openRush(target); else if (target.isChest) tickSharp(target); return; }
     r.left -= elapsed;
     const tenth = Math.max(0, Math.ceil(r.left / 100));
     if (tenth !== r.tenth) {
@@ -624,7 +653,7 @@
       </div>
     ` : `
       <div class="capture-wrap calm" style="--rc:${t.color}">
-        <div class="cap-stats" id="capName"><span>${what}</span>${target.isChest ? `<small>${_t('3 次都按在亮心里，才能连点多拿')}</small>` : ''}</div>
+        <div class="cap-stats" id="capName"><span>${what}</span>${target.isChest ? `<small>${_t('3 次精准可连点')}</small>` : ''}</div>
         <div class="ring-stage" id="captureRing">${face}
           <div class="ring-center">${thing}</div><div class="cap-progress" id="capHitsTxt"></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
         </div>
@@ -756,7 +785,8 @@
       capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
       if (activeTarget.isChest) turnLock(sharp);
       capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
-      capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
+      if (t.near) { const far = t.near[0] + Math.random() * (t.near[1] - t.near[0]); capTargetDeg = (capAngle + (capDir > 0 ? far : 360 - far - captureSpan())) % 360; }
+      else capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
         tapReact(angle, 'crit');
         const badge = document.createElement('div');

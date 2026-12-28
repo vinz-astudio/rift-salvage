@@ -485,9 +485,10 @@
     startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
+  const MIMIC_ODDS = .25;                                                  // a chest that bites
   const inChests = f => f.id !== 'f_counter' && !f.rare;
   function winChest(target, taps = 0) {
-    if (Math.random() < 0.25) {
+    if (target.mimic ?? Math.random() < MIMIC_ODDS) {
       state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
       saveState();
       noteRing();

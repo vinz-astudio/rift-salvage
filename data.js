@@ -32,9 +32,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const atLevel = (ring, lv) => ({ ...ring, accel: .05, widen: 0, arcDeg: ring.arcDeg * (1 - .04 * (lv - 1)), speed: ring.speed * (1 + .05 * (lv - 1)) });
   const jobRing = (id, lv = 1) => atLevel(JOBS[id], lv);
   // A chest is a slow pointer on a small target, so it feels like a lock and not like a catch. Always three turns, whatever the level or the permit.
-  // Up to v13.38 the target was 24 degrees at .8 (261 ms at level 1), then 63 at 1.4 (394 ms). Now 40 at 1.0: 348 ms, a small step harder.
-  // coreDeg: the bright middle, as small as the whole target was up to v13.38. All three in it, without a miss, and the rapid taps follow; otherwise the chest just opens.
-  const chestRing = (lv = 1) => ({ ...atLevel({ arcDeg: 40, speed: 1 }, lv), hits: 3, coreDeg: 26 - 2 * lv });
+  // Speed .75: 86 degrees a second at level 1 (115 up to v13.100, 161 up to v13.96). The target went from 40 to 30 degrees with it, so just opening it is as hard as before (348 ms).
+  // coreDeg: the bright middle, a thin line of 14 degrees at level 1 and 10 at level 5 (24 and 16 up to v13.100): 162 and 97 ms.
+  // All three in it, without a miss, and the rapid taps follow; otherwise the chest just opens.
+  // near: how far the next target is from the pointer. Closer than elsewhere, so that a slow pointer does not make for long waits.
+  const chestRing = (lv = 1) => ({ ...atLevel({ arcDeg: 30, speed: .75 }, lv), hits: 3, coreDeg: 15 - lv, near: [75, 155] });
   // What a scan shows besides ordinary rifts. trader, ruin: chance of each rift but the first, one of a kind at most: a trader in 21 % of scans (42 % up to v13.96), a ruin in 47 %.
   // chest: chance that a golden rift with a chest stands there as well; after `sure` trips without one it is certain. That makes 30 chests in 100 trips.
   const PORTALS = { trader: .092, ruin: .233, chest: .25, sure: 5 };
@@ -1409,7 +1411,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // Milliseconds before a ring starts, and before a burst of rapid taps.
-  const RING = { ready: 3000, rush: 500, end: 2100 };   // end: the letters after a fight
+  const RING = { ready: 3000, rush: 500, end: 2100, sharp: 1600, lid: 750 };   // end: the letters after a fight. A chest: sharp: the show after three precise turns; lid: the open chest before its card
 
   global.RIFT_DATA = {
     money, shortMoney, RING,

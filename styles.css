@@ -2326,6 +2326,19 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .chest-won { position:relative; flex:none; display:grid; place-items:center; height:132px; overflow:hidden; } .chest-won .chest { --icon:128px; position:relative; animation:chest-pop .5s cubic-bezier(.2,1.5,.4,1) both; }
 .chest-won .chest-rays { inset:auto; width:240px; height:240px; }
 .ar-chest-pill { border-color:#c88d4e; color:#ffe2ad; } .ar-streak-strip { flex-wrap:wrap; }
+/* Three precise turns: flash, the word stamped across the ring, then the call for the taps. */
+.sharp-show { position:absolute; inset:0; z-index:6; display:grid; place-items:center; pointer-events:none; }
+.sharp-show b { grid-area:1/1; margin-top:46%; padding:.02em .32em .08em; white-space:nowrap; font-size:calc(var(--ring)*.2); line-height:1.1; font-weight:900; color:#ffe066; -webkit-text-stroke:.16em #4a2c22; paint-order:stroke fill; text-shadow:0 .08em 0 #4a2c22,0 0 .3em #ff9d3b; transform:rotate(-5deg); animation:sharp-stamp .42s cubic-bezier(.2,1.5,.4,1) both; }
+.sharp-show b:lang(en) { font-size:calc(var(--ring)*.15); }
+.sharp-show b.call { color:#fff; transform:none; animation:sharp-call .3s cubic-bezier(.2,1.6,.4,1) both; }
+.sharp-flash { grid-area:1/1; width:100%; height:100%; border-radius:50%; background:radial-gradient(circle,#fff8d0 0,#ffd23fcc 38%,#ffd23f00 72%); animation:sharp-flash .55s ease-out both; }
+.all-sharp .chest-rays { inset:-55%; opacity:1; } .all-sharp .cap-progress b, .opened .cap-progress { visibility:hidden; }
+.opened :is(.cap-hand,#capArcEdge,#capArc,#capArcCandy,#capCore) { visibility:hidden; } .opened .chest-rays { inset:-40%; }
+.trigger-pad:disabled:empty { opacity:.45; }
+@keyframes sharp-stamp { 0% { opacity:0; transform:rotate(-14deg) scale(2.4); } 45% { opacity:1; transform:rotate(-3deg) scale(.9); } 100% { transform:rotate(-5deg); } }
+@keyframes sharp-call { 0% { opacity:0; transform:scale(.4); } 60% { transform:scale(1.15); } 100% { transform:none; } }
+@keyframes sharp-flash { from { opacity:1; transform:scale(.5); } to { opacity:0; transform:scale(1.15); } }
+@media (prefers-reduced-motion:reduce) { .sharp-show b, .sharp-show b.call { animation:none; } .sharp-flash { display:none; } }
 @keyframes chest-bob { 0%,100% { transform:translateY(2px) rotate(-2deg); } 50% { transform:translateY(-4px) rotate(2deg); } }
 @keyframes chest-pop { from { transform:scale(.6); } }
 @media (prefers-reduced-motion:reduce) { .chest-rays,.portal-chest .game-sprite.chest,.chest-won .chest { animation:none !important; } }
