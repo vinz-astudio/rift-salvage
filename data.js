@@ -279,7 +279,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return Math.min(8, 6 + Math.floor((rep - 320) / 250));
   }
   function getQueuePatienceSec(rep) {
-    return Math.round(14 + Math.min(60, (rep || 0) * 0.25));
+    return Math.round((14 + Math.min(60, (rep || 0) * 0.25)) * FAME.patience(rep));
   }
 
   // Only tasks that can be done again every day, for ever: nothing that ends at a top level, such as upgrades.
@@ -644,6 +644,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     floor: 20, slip: .75, best: .5, even: .25, up: 2, down: .75,
     expect: rep => Math.max(0, Math.min(5.5, 1 + Math.log(Math.max(1, rep) / 150) / Math.log(5))),
     served: (stars, slips, perfect) => Math.max(0, (stars || 0) - FAME.slip * (slips || 0) + (perfect ? FAME.best : 0)),
+    // Guests of a famous diner wait longer for everything: a table, their food and the bill. A fifth more per star expected, twice as long at most.
+    patience: rep => 1 + Math.min(1, FAME.expect(rep || 0) / 5),
     // The change for one guest; fractions are rounded by chance where it is used.
     change: (rep, served) => { const e = FAME.expect(rep), gap = served - e; return Math.abs(gap) < FAME.even ? 0 : gap > 0 ? FAME.up * gap : FAME.down * gap * (1 + e); },
     // Losses in one minute stop at about this much, so one bad spell does not wipe out a diner.
@@ -740,8 +742,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function chefSpeed(level) {
     return Math.max(.2, 1 - (level - 1) * .08);
   }
-  function patienceSeconds(steps, level) {
-    return Math.ceil(getCookSeconds(steps, chefSpeed(level)) * 1.5) + 5;    // room to carry the dish over: a meal made without delay is never late
+  function patienceSeconds(steps, level, rep = 0) {
+    return Math.round((Math.ceil(getCookSeconds(steps, chefSpeed(level)) * 1.5) + 5) * FAME.patience(rep));    // room to carry the dish over: a meal made without delay is never late
   }
   // What a dish is worth, and the most it sells for: its food and its stars decide (dishRate).
   // What v13.58 suggested. A saved price equal to it was never touched by the player and moves on to the new one.

@@ -50,7 +50,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (last && last.id === id) last.end = Math.max(last.end, Math.round(sec));
         else stages.push({ id, end: Math.max((last?.end || 0) + 1, Math.round(sec)) });
       }
-      return { stages, cookSec: stages.at(-1).end, patienceSec: D.patienceSeconds(methods.length, level) };
+      return { stages, cookSec: stages.at(-1).end, patienceSec: D.patienceSeconds(methods.length, level, rep) };
     }
     const stageOf = x => x.phase === 'cooking' ? x.stages.find(g => g.end > x.elapsed) || x.stages.at(-1) : x.stages?.at(-1);
     function stoveOf(x) {

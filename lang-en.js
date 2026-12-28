@@ -3700,7 +3700,7 @@ window.RIFT_EN = {
   " 金币（由食材和星级决定）": " gold (set by its food and stars)",
   "见过的 I 到 IV 级素材都能订，直接入仓库。同一种每订 {0} 份涨价一次，所有材料合计每订 {1} 份再一起涨一次。名声越高，能便宜订的份数越多。": "Any I to IV material you have seen can be ordered straight to storage. Each {0} of one kind raises its price, and each {1} of anything raises all prices. More fame means bigger lots before a rise.",
   "{0}的食材现在订货会亏本，厨师先不订。可以向旅商买，或去种、去抓。": "{0}: ordering the food would lose money, so the chef is not ordering it. Buy from traders, grow it or catch it.",
-  "名声越高，客人越多，期待也越高。菜的星级高于期待，名声才会涨；高得越多，涨得越多。": "More fame brings more guests, who also expect more. It only grows when dishes have more stars than they expect; the further above, the more.",
+  "名声越高，客人越多，也越有耐心，期待也越高。菜的星级高于期待，名声才会涨；高得越多，涨得越多。": "More fame brings more guests, who are more patient but also expect more. It only grows when dishes have more stars than they expect; the further above, the more.",
   "厨艺或菜的星级低于客人的期待，客人会 🤮，这一餐不会加名声，星级不够还会扣。等位、上菜、结账太慢也会拉低评价。中毒另扣 10。": "When cooking or dish stars fall short of what guests expect, they go 🤮 and the meal never adds fame; too few stars also cost some. Slow seating, serving or billing hurts too. Poisoning costs 10 more.",
   "卖价由食材和可食星级决定：1 星卖食材公道价的 110%，每多 1 星加 5%。高级食材做坏了会亏本。": "Food and stars set the price: 110% of the fair food price at 1 star, 5% more per star. Fine food cooked badly sells at a loss.",
   "「指定订货」：最方便，但比旅商贵，订得越多越贵，每小时恢复原价。自己种、去探索最省钱。": "\"Order\" is the easy way, but dearer than traders, and dearer the more you order. Prices reset hourly. Growing and exploring save most.",
