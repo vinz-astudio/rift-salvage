@@ -4429,4 +4429,7 @@ window.RIFT_EN = {
   "守门默认自动，每场现场随机。也可以亲手设 9 刀和 9 块豆腐，同一套每人只能踢一次。": "A door is automatic, with new random moves every time. You can also set 9 cuts and 9 tofu by hand; each person can challenge the same set once.",
   "一家店一天最多被踢 3 次，被押的名声合计最多 500。": "One diner can be challenged 3 times a day, for at most 500 Rep in all.",
   "对方的摆法只在动画里出现一次，要自己记。": "The other side's moves are shown once, in the animation. You have to remember them.",
+  "🔍 布置餐厅，可以放大画面了": "🔍 You can zoom in while decorating",
+  "格子太小、摆不准？布置时试试看：\n\n· 双指张开放大，捏合缩小，单指拖动看别的地方。\n· 放大后按住家具拖到画面边上，画面会跟着走。\n· 用电脑时，滚动鼠标滚轮。\n· 点「完成」，画面自动恢复原样。\n\n「布置餐厅」的教程任务多了两项，都有奖励。": "Tiles too small to hit? Try this while decorating:\n\n· Spread two fingers to zoom in, pinch to zoom out, drag with one finger to look around.\n· Hold a piece at the edge of the view and the view moves along.\n· On a computer, use the mouse wheel.\n· Tap \"Done\" and the view goes back.\n\nThe decorating lessons have two new tasks with rewards.",
+  "去布置": "Decorate now",
 };
