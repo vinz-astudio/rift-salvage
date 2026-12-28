@@ -9620,17 +9620,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');
     const cloud = window.RiftCloud;
     const nickRow = `
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div class="acc-nick-row">
           <input type="text" id="accNicknameInput" value="${String(localAccount.nickname || '').replace(/"/g, '&quot;')}" maxlength="20" aria-label="${_t('店长昵称')}" class="type-in" />
           <button class="pill-btn ok" id="btnSaveNickname">${_t('保存昵称')}</button>
         </div>`;
     body.innerHTML = `
-      <div class="account-card" id="cloudSyncCard">
-        <div id="cloudSyncInner" style="display:flex;flex-direction:column;gap:8px;"></div>
-        ${nickRow}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="pill-btn amber" id="btnPickBossLook">${_t('🎭 更换老板造型')}</button>
-          ${cloud?.user ? `<button class="pill-btn danger" id="btnGoogleSignOut">${_t('🚪 退出登录')}</button>` : ''}
+      <div class="acc-pass" id="cloudSyncCard">
+        <div class="acc-pass-top" id="cloudSyncInner"></div>
+        <div class="acc-pass-body">
+          ${nickRow}
+          <div class="acc-actions">
+            <button class="pill-btn amber" id="btnPickBossLook">${_t('🎭 更换老板造型')}</button>
+            ${cloud?.user ? `<button class="pill-btn danger" id="btnGoogleSignOut">${_t('🚪 退出登录')}</button>` : ''}
+          </div>
         </div>
       </div>
       <div class="account-card gm-only">
@@ -9649,16 +9651,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const cTime = pendingCloudConflict.updatedAt ? new Date(pendingCloudConflict.updatedAt).toLocaleString() : _t('未知时间');
       const cloudDevice = DEVICES.includes(pendingCloudConflict.device) ? pendingCloudConflict.device + ' · ' : '';
       cloudBox.innerHTML = `
-        <div style="font-size:13px;color:#ffd49d;">${_t('账户里和这台设备上的进度不一样。请选择要继续玩哪一份：')}</div>
-        <div style="font-size:12px;color:var(--text);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;line-height:1.6;">
+        <div class="acc-conflict-note">${_t('账户里和这台设备上的进度不一样。请选择要继续玩哪一份：')}</div>
+        <div class="acc-conflict-box">
           <div>${_t`☁️ <b>账户里的进度</b>（${cloudDevice}${cTime}）：<i class="coin"></i>${D.money(cSum.gold)} · <i class="coin rep"></i>${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
           <div>${_t`📱 <b>这台设备的进度</b>：<i class="coin"></i>${D.money(state.gold)} · <i class="coin rep"></i>${state.rep || 0} · Lv.${state.exploreLv || 1}`}</div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div class="acc-conflict-keys">
           <button class="pill-btn ok" id="btnUseCloudSave">${_t('☁️ 用账户里的进度')}</button>
           <button class="pill-btn amber" id="btnKeepLocalSave">${_t('📱 用这台设备的进度')}</button>
         </div>
-        <div style="font-size:12px;color:var(--muted);">${_t('没选的那份会被换掉。选好之前，进度只存在这台设备。')}</div>
+        <div class="acc-sync">${_t('没选的那份会被换掉。选好之前，进度只存在这台设备。')}</div>
       `;
       const sure = () => ASK.sure({ icon: '⚠️', title: _t('确定吗？'), text: _t('没选的那份进度会被换掉，不能换回来。'), yes: _t('确定换掉'), danger: true });
       $('btnUseCloudSave').onclick = async () => { if (await sure() && await backupHere('device')) applyCloudState(pendingCloudConflict, true); };
@@ -9678,9 +9680,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const syncTime = cloud.lastSyncAt ? new Date(cloud.lastSyncAt).toLocaleTimeString() : _t('刚刚');
       const statusTxt = cloud.status === 'syncing' ? _t('同步中…') : cloud.status === 'error' ? _t('暂时连不上，稍后会自动重试') : (_t('已自动同步 · ') + syncTime);
       cloudBox.innerHTML = `
-        <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('🎮 Google 游戏账户')}</div>
-        <div style="font-size:13px;color:#bdf2c5;" translate="no">✅ ${String(cloud.user.displayName || 'Google').replace(/</g, '&lt;')} (${String(cloud.user.email || '').replace(/</g, '&lt;')})</div>
-        <div style="font-size:12px;color:var(--muted);">☁️ ${statusTxt}</div>
+        <div class="acc-title">${_t('🎮 Google 游戏账户')}</div>
+        <div class="acc-email" translate="no">✅ ${String(cloud.user.displayName || 'Google').replace(/</g, '&lt;')} (${String(cloud.user.email || '').replace(/</g, '&lt;')})</div>
+        <div class="acc-sync">☁️ ${statusTxt}</div>
       `;
       $('btnGoogleSignOut').onclick = async () => {
         if (sync.played) await syncNow().catch(() => null);
@@ -9697,10 +9699,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
     } else {
       cloudBox.innerHTML = `
-        <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('👤 游客')}</div>
-        <div style="font-size:13px;color:var(--muted);">${_t('进度只保存在这台设备。用 Google 登录后会自动同步，换设备也能继续玩。')}</div>
+        <div class="acc-title">${_t('👤 游客')}</div>
+        <div class="acc-guest-note">${_t('进度只保存在这台设备。用 Google 登录后会自动同步，换设备也能继续玩。')}</div>
         <button class="google-sync-btn" id="btnGoogleSync">G ${cloud?.ready ? _t('使用 Google 登录') : _t('账户服务加载中…')}</button>
-        <button class="pill-btn" id="btnMoveSave">${_t('以前在浏览器里玩过？带入旧进度')}</button>
+        <button class="pill-btn acc-move-btn" id="btnMoveSave">${_t('以前在浏览器里玩过？带入旧进度')}</button>
       `;
       $('btnMoveSave').onclick = pasteSave;
       $('btnGoogleSync').onclick = () => googleSignIn();

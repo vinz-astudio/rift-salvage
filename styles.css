@@ -2880,11 +2880,59 @@ html[lang="en"] #socialBody .me-actions .pill-btn { font-size:11px; }
 #socialBody .me-facts div { background:#2c1f28; border:1.5px solid #6e4c3d; border-radius:10px; box-shadow:0 2px 0 #140c12; padding:8px 6px; }
 #socialBody .frame-pick { background:#2c1f28; border:2px solid #5e433a; border-radius:12px; box-shadow:0 2px 0 #140c12; }
 #socialBody .frame-pick.on { border-color:#ffbd60; background:#4d3024; box-shadow:0 2px 0 #140c12, 0 0 10px #ffbd6044; }
-#socialBody .mark { background:#2f212b; border:1.5px solid #63463b; border-radius:13px; box-shadow:0 2px 0 #140c12; padding:9px 10px; }
-#socialBody .mark.ready { background:#f3e3c4; border:2.5px solid #4a2c22; box-shadow:0 3px 0 #4a2c22; color:#4a2c22; }
+#socialBody .marks-pass { flex:none; border:2.5px solid #5e3929; border-radius:15px; overflow:hidden; box-shadow:0 4px 0 #110f16; background:#342026; }
+#socialBody .marks-pass-top { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 12px; color:#fff2d9; background:linear-gradient(90deg,#342026 0%,#392126ee 54%,#45221a44 100%),url('./art/cover.jpg') right -68px/210px auto no-repeat #342026; }
+#socialBody .marks-pass-info { flex:1; min-width:0; display:grid; gap:6px; }
+#socialBody .marks-pass-info b { font-size:16px; font-weight:900; color:#ffe3a8; text-shadow:0 2px #2a181c; }
+#socialBody .marks-prog { display:block; height:8px; border-radius:99px; background:#140d17; border:1px solid #6e4c3d; overflow:hidden; }
+#socialBody .marks-prog i { display:block; height:100%; background:linear-gradient(90deg,#f0b050,#ffe08a); border-radius:99px; }
+#socialBody .marks-pass-show { flex:none; display:flex; align-items:center; justify-content:flex-end; padding:5px 8px; border-radius:11px; background:#1c1218cc; border:1px solid #8a624a; min-height:42px; }
+#socialBody .marks-pass-show small { font-size:11px; color:#e8d2b6; font-weight:700; white-space:nowrap; }
+#socialBody .mark { background:#2f2428; border:2px solid #5a3c30; border-radius:13px; box-shadow:0 2px 0 #140c12; padding:9px 10px; }
+#socialBody .mark.ready { background:#ffebc1; border:2.5px solid #5e3929; box-shadow:0 3px 0 #4a2c22; color:#3a1e16; }
+#socialBody .mark.ready .mark-text b { color:#3a1e16; }
 #socialBody .mark.ready .mark-text small { color:#6e4532; }
-#socialBody .mark.got { border-color:#8f6347; }
+#socialBody .mark.got { background:#3a2b2d; border-color:#8f6347; border-left:4px solid #f0b050; }
 #socialBody .mark-bar { height:7px; border-radius:99px; background:#140d17; border:1px solid #4a3533; }
+#socialBody .review-pass { flex:none; border:2.5px solid #5e3929; border-radius:15px; overflow:hidden; box-shadow:0 4px 0 #110f16; background:#ffebc1; color:#482b23; }
+#socialBody .review-pass-top { padding:11px 12px; color:#fff2d9; background:linear-gradient(90deg,#342026 0%,#392126ee 58%,#45221a44 100%),url('./art/plate.jpg') right center/cover no-repeat #342026; border-bottom:2px solid #5e3929; display:grid; gap:6px; }
+#socialBody .review-dish { font-size:14px; font-weight:800; color:#ffe3a8; display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+#socialBody .review-learned { padding:6px 9px; border-radius:9px; background:#1c1218cc; border:1px solid #8fd9a5; color:#bdf2c5; font-size:12px; font-weight:800; line-height:1.4; }
+#socialBody .review-pass-body { position:relative; padding:11px 12px; background:#ffebc1; display:grid; gap:8px; border-top:2px dashed #b9874e; }
+#socialBody .review-pass-body::before, #socialBody .review-pass-body::after { content:""; position:absolute; top:-8px; left:-8px; width:14px; height:14px; border-radius:50%; background:#201d25; }
+#socialBody .review-pass-body::after { left:auto; right:-8px; }
+#socialBody .review-pass-body textarea { width:100%; box-sizing:border-box; padding:8px 10px; background:#fff7e6; border:2px solid #8c6348; border-radius:10px; color:#3a1e16; font-size:14px; line-height:1.45; resize:vertical; }
+#socialBody .review-pass-body textarea::placeholder { color:#8c6b53; }
+#socialBody .review-pass-body .review-emoji { margin:0; }
+#socialBody .review-pass-body .review-emoji .pill-btn { background:#4a2c22; border:1.5px solid #2e1a14; box-shadow:0 2px 0 #2e1a14; }
+#socialBody .review-actions { display:flex; gap:8px; }
+#socialBody .review-actions .pill-btn { flex:1; min-height:42px; }
+#socialBody .review-actions #reviewSkip { flex:0 0 auto; min-width:86px; background:#5e3929; border:1.5px solid #3a1e16; color:#ffebc1; }
+
+#accountModal .merchant-sheet { height:auto; max-height:86%; }
+#accountModal .acc-pass { flex:none; border:2.5px solid #5e3929; border-radius:15px; overflow:hidden; box-shadow:0 4px 0 #110f16; background:#ffebc1; color:#482b23; }
+#accountModal .acc-pass-top { padding:11px 12px; color:#fff2d9; border-bottom:2px solid #5e3929; display:flex; flex-direction:column; gap:7px; background:linear-gradient(90deg,#342026 0%,#392126ee 58%,#45221a44 100%),url('./art/plate.jpg') right center/cover no-repeat #342026; }
+#accountModal .acc-title { font-size:16px; font-weight:900; color:#ffe3a8; text-shadow:0 2px #2a181c; }
+#accountModal .acc-email { font-size:13px; font-weight:700; color:#bdf2c5; word-break:break-word; }
+#accountModal .acc-sync, #accountModal .acc-guest-note { font-size:12px; color:#dfccb5; line-height:1.45; }
+#accountModal .acc-conflict-note { font-size:13px; font-weight:700; color:#ffd49d; }
+#accountModal .acc-conflict-box { font-size:12px; color:#fff2d9; background:#1c1218cc; border:1px solid #8a624a; padding:8px 10px; border-radius:10px; line-height:1.6; }
+#accountModal .acc-conflict-keys { display:flex; gap:6px; flex-wrap:wrap; }
+#accountModal .acc-move-btn { align-self:flex-start; background:#4a2c22; border:1.5px solid #8a624a; color:#ffebc1; font-size:12px; min-height:36px; }
+#accountModal .acc-pass-body { position:relative; padding:10px 12px; background:#ffebc1; display:grid; grid-template-columns:minmax(0,1fr); gap:8px; border-top:2px dashed #b9874e; }
+#accountModal .acc-pass-body::before, #accountModal .acc-pass-body::after { content:""; position:absolute; top:-8px; left:-8px; width:14px; height:14px; border-radius:50%; background:#201d25; }
+#accountModal .acc-pass-body::after { left:auto; right:-8px; }
+#accountModal .acc-nick-row { display:flex; gap:6px; align-items:center; width:100%; min-width:0; }
+#accountModal .acc-nick-row .type-in { flex:1 1 0; width:0; min-width:0; background:#fff7e6; border:2px solid #8c6348; border-radius:10px; color:#3a1e16; font-weight:700; }
+#accountModal .acc-nick-row .pill-btn { flex:none; white-space:nowrap; }
+#accountModal .acc-actions { display:flex; gap:6px; flex-wrap:wrap; }
+#accountModal .acc-actions .pill-btn { flex:1; min-height:38px; white-space:nowrap; }
+#accountModal .account-card { background:linear-gradient(180deg,#35292d,#291f23); border:2px solid #5e3929; border-radius:14px; box-shadow:0 3px 0 #140c12; padding:11px 12px; }
+#accountModal .account-card .gm-row { padding:2px 0; }
+#accountModal .account-card .gm-row strong { color:#ffebc1; font-size:14px; }
+#accountModal .account-card .gm-hint { color:#d6bfa8; }
+#accountModal .tune-key { background:#412e2c; border:1.5px solid #755040; color:#ffebc1; }
+#accountModal .tune-key.on { background:#59392b; border-color:#ffbd60; }
 #socialBody .mail-head { min-height:50px; flex-wrap:wrap; gap:3px 8px; padding:8px 42px 8px 11px; }
 #socialBody .mail-title { flex:1 1 75%; white-space:normal; font-weight:800; overflow-wrap:anywhere; }
 #socialBody .mail-head small { margin-left:16px; font-size:12px; }
