@@ -550,6 +550,29 @@ console.log('Last hit and miss hold their frame before settlement');
   console.log('Scene stability: 80 noisy frames, 3-frame switch and 55/25/20 category mix passed');
 }
 
+// The ring round the crosshair says what this view mostly brings, follows the camera, and the scan keeps its word.
+{
+  for (const key of Object.keys(db)) delete db[key];
+  const t=boot(), sense=t.get('scanSense'), lit=[];
+  sense.classList={add:noop,remove:noop,contains:()=>false,toggle:(name,on)=>{if(name==='lit')lit.push(on)}};
+  const look=(r,g,b)=>{t.c.signalFrame={r,g,b,L:120,T:10,D:20,V:10};vm.runInContext('game.previewTest(signalFrame)',t.c)};
+  t.state.guide.done=true;t.state.arHotCat='meat';t.state.arHotLeft=5;t.state.arResonance=0;t.state.arLastCat=null;
+  for(let i=0;i<4;i++)look(20,40,160);
+  assert(!sense.hidden&&/data-cat="sea".*55%.*25%.*20%/.test(sense.innerHTML)&&sense.innerHTML.includes('对准肉类')&&lit.at(-1)===false);
+  for(let i=0;i<3;i++)look(170,50,40);
+  assert(/^[^]*?data-cat="meat"/.test(sense.innerHTML)&&sense.innerHTML.includes('命中热点')&&lit.at(-1)===true);
+  t.roll(.5);t.runScan(1);
+  assert.equal(t.state.arResonance,2,'the hotspot gives two');
+  assert(t.game.holes.every(h=>h.cat==='meat'));
+  look(20,40,160);
+  assert(/^[^]*?data-cat="sea"/.test(sense.innerHTML)&&sense.innerHTML.includes('换了新环境'),'the ring stays live while rifts are open');
+  t.state.arResonance=5;look(20,40,160);
+  assert(sense.innerHTML.includes('共鸣已满')&&lit.at(-1)===false);
+  t.state.guide.done=false;t.state.guide.off=false;t.state.guide.at=[0,0];t.state.guide.n={};look(20,40,160);
+  assert(sense.hidden,'the first catch of a new player is fixed, so the ring makes no claim');
+  console.log('Live ring round the crosshair passed');
+}
+
 // Every occupied and empty position must match the inventory, including gaps in U and L shapes.
 {
   const defs = Object.values(D.ITEMS);
