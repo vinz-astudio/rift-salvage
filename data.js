@@ -111,10 +111,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { j_power_cell: 30, j_servo: 40 }, { j_lens: 30, j_crystal_dish: 2 }, { j_memory_core: 40, j_alloy_plate: 80 }, { j_power_cell: 50, j_gold_platter: 2 }, { j_lens: 50, j_fiber: 100 },
     { j_memory_core: 60, j_silver_bowl: 4 }, { j_power_cell: 70, j_servo: 100 }, { j_star_steel: 5, j_lens: 60 }, { j_star_steel: 10, j_memory_core: 70 }, { j_rift_crystal: 10, j_power_cell: 80 }, { j_star_steel: 15, j_rift_crystal: 15 }];
   // Gold: a diner that cooks what its owner finds earns two to five times more than one that buys all food, and the prices count on that.
-  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,45000],[7,5,150000],[8,5,480000,{ explore: 2, farm: 2 }],[8,6,1100000],[9,6,2400000,{ bosses: 1, grade: 0, farm: 3 }],
-    [9,7,6000000],[10,7,15000000,{ bosses: 1, grade: 1, farm: 4 }],[10,8,21000000],[11,8,29000000,{ bosses: 3, grade: 1, farm: 5 }],[12,8,37000000],[12,9,48000000,{ items: 200 }],
-    [13,9,60000000],[13,10,76000000],[14,10,94000000],[14,11,116000000],[15,11,142000000],[15,12,172000000],
-    [16,12,208000000],[16,13,250000000],[17,13,302000000],[17,14,364000000],[18,14,438000000]]
+  const FLOORS = [[4,3,0],[5,3,800],[5,4,1400],[6,4,2400],[6,5,45000],[7,5,60000],[8,5,90000,{ explore: 2, farm: 2 }],[8,6,160000],[9,6,300000,{ bosses: 1, grade: 0, farm: 3 }],
+    [9,7,540000],[10,7,880000,{ bosses: 1, grade: 1, farm: 4 }],[10,8,1300000],[11,8,1800000,{ bosses: 3, grade: 1, farm: 5 }],[12,8,2500000],[12,9,3400000,{ items: 200 }],
+    [13,9,4400000],[13,10,5600000],[14,10,7200000],[14,11,9200000],[15,11,11800000],[15,12,15000000],
+    [16,12,19000000],[16,13,24000000],[17,13,30500000],[17,14,38500000],[18,14,48500000]]
     .map(([cols, rows, cost, deed], i) => ({ cols, rows, cost, deed, parts: FLOOR_PARTS[i - 10] }));
 
   // Wall looks are bought once. Decorations are bought one by one. None of them has a value, so nobody has to choose one look, or hang anything at all.
@@ -579,7 +579,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function getItemBasePrice(id) {
     const def = ITEMS[id];
     if (!def) return 10;
-    const tierBase = [14, 32, 72, 165, 420, 980][def.tier] || 14;
+    const tierBase = [14, 34, 80, 190, 500, 1200][def.tier] || 14;
     const catMult = def.cat === 'junk' ? 0.85 : (def.cat === 'season' ? 0.9 : 1.1);
     return Math.round(tierBase * catMult);
   }
@@ -621,7 +621,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // Reputation brings guests: this many an hour for the whole diner. Tables only decide how many of them find a seat.
   const FOOTFALL = {
-    visitSec: 45,          // about how long one guest keeps a table, from the door to the wiped table
+    visitSec: 60,          // about how long one guest keeps a table, from the door to the wiped table
     perHour: rep => Math.max(240, 45 * Math.pow(rep || 0, .38)),
     rival: .3,             // share of passers-by who try for an empty table that someone else is already walking to
     // Nobody joins a line that a diner of this size cannot seat in good time.
@@ -647,7 +647,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   };
   // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
-  const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 10, spread: 9, pay: 1.1 };
+  const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 28, spread: 13, pay: 1.1 };
   const POISON_REP = 10;
   // Reputation is how good the diner is known to be. Every guest expects the service such a diner should give (expect: 0 to 5.5, on the scale
   // of dish stars: 150 is 1, 750 is 2, 3750 is 3, 18750 is 4, 93750 is 5) and compares it with what they got (served: the dish's stars, less
@@ -744,6 +744,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Where the cook works: in front of the stove, the side its face shows.
   const stoveTile = node => cashierTile({ ...node, rot: (node.rot || 0) + 2 });
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
+  // Gentle price-elasticity order weights by a dish's highest-tier ingredient: I-IV daily dishes 1.0, V (gold) 0.5, VI (red) 0.3.
+  const ORDER_WEIGHT = [1, 1, 1, 1, .5, .3];
+  function dishOrderWeight(dish) {
+    let top = 0;
+    for (const id of Object.keys(dish?.materials || {})) {
+      const t = ITEMS[id]?.tier || 0;
+      if (t > top) top = t;
+    }
+    return ORDER_WEIGHT[top] ?? 1;
+  }
   // While the game is closed or in the background: after a short grace the diner runs at a quarter of its pace, for one night at most.
   // wear: staff on duty tire every so many minutes, so nobody who starts rested quits over a single night away.
   const AWAY = { maxHours: 8, rate: .25, keen: .4, grace: 60, wear: 3 };   // keen: the pace with a waiter who minds the diner (看店老憨)
@@ -1246,8 +1256,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { minutes: 40, count: 5, seed: 0, feed: 1, lv: 1 },
       { minutes: 60, count: 5, seed: 1, feed: 2, lv: 2 },
       { minutes: 90, count: 3, seed: 1, feed: 3, lv: 3 },
-      { minutes: 400, count: 3, seed: 1, feed: 6, lv: 4 },
-      { minutes: 960, count: 3, seed: 1, feed: 10, lv: 5 }
+      { minutes: 180, count: 3, seed: 1, feed: 6, lv: 4 },
+      { minutes: 480, count: 3, seed: 1, feed: 10, lv: 5 }
     ],
     // A first taste for new players: a few grey foods ripen in 15 seconds at every factory level. One piece, no feed, in `plots` plots at a time, never by robots.
     quick: { ids: ['rust_potato', 'p_ash_sprout', 's_silver_bait', 'canned_spam'], minutes: .25, count: 1, plots: 2 },
@@ -1281,7 +1291,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 200000, cost: { j_servo: 4, j_circuit_board: 2, old_battery: 3 } }, { gold: 1500000, cost: { j_servo: 6, j_spark_plug: 4, j_power_cell: 4 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
-    make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 240, main: 3, extra: 1, count: 2 }, 5: { minutes: 720, main: 3, extra: 2, count: 2 } },
+    make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 120, main: 3, extra: 1, count: 2 }, 5: { minutes: 360, main: 3, extra: 2, count: 2 } },
     // Swap orders: `base` + factory level on the board, refilled each day. They cost feed worth `ask` times the value they give, counted after YIELD.
     // The feed itself comes mostly from the kitchen (scrapEvery) and from spare harvests; planting uses little of it, so these orders are where it goes.
     swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1, 1] }
@@ -1491,7 +1501,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], COLLECTION: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
-    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
+    getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, ORDER_WEIGHT, dishOrderWeight, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,

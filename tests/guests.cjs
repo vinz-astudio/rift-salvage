@@ -264,4 +264,15 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   state.fameNew.day = 'yesterday'; assert.equal(fameForNew(dish([food[3]], ['flame'], 0)), 0, 'an inedible dish is no news'); assert.equal(fameForNew(dish([food[4]], ['flame'], 1)), D.FAME.newDish[1]);
   const ur = D.UR_RECIPES.find(r => r.tier === 5), rep = state.rep; fameForRecipe(ur, { ...dish([food[5]], ['flame']), name: ur.name }); assert.equal(state.rep - rep, D.FAME.recipe[5]);
 }
+{ // Order weights: 1.0 for I-IV, 0.5 for V, 0.3 for VI; solo VI dish still gets ordered 100% of the time.
+  const D = c.game.D, t5 = Object.keys(D.ITEMS).find(k => D.ITEMS[k].tier === 4 && !k.endsWith('__up') && !D.isVessel(k));
+  const t6 = Object.keys(D.ITEMS).find(k => D.ITEMS[k].tier === 5 && !k.endsWith('__up') && !D.isVessel(k));
+  assert.equal(D.dishOrderWeight({ materials: { rotten_beef: 1 } }), 1);
+  assert.equal(D.dishOrderWeight({ materials: { [t5]: 1 } }), .5);
+  assert.equal(D.dishOrderWeight({ materials: { [t6]: 1 } }), .3);
+  setup({ tables: 1, beef: 0 }); state.vault[t6] = 20; state.dishes = [{ id: 9, name: 'top', steps: 1, methods: ['flame'], edibleStars: 5, darkStars: 0, materials: { [t6]: 1 } }];
+  state.menu = { 9: { active: true, price: D.getPriceLimit(state.dishes[0], state.rep) } };
+  state.seats[0] = { uid: 99, spriteId: 1, phase: 'thinking', arrived: true, elapsed: 5, thinkDuration: 0, custName: 'z', slips: [] };
+  tick(); assert.equal(state.seats[0].dishId, 9);
+}
 console.log('Guests passed: first touch, waiting inside, escorts, crowding, empty pantry, bowls, unhappy, poison, long meals, new dishes');

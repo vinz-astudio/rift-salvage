@@ -5224,6 +5224,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const hasFood = (dish, cat) => Object.keys(dish.materials || {}).some(id => D.ITEMS[id]?.cat === cat);
   // The guest decides. A wish that is on the menu is ordered, one that is missing may end the visit. Food is taken only now.
   // Guests cannot see the pantry: they find out here that something is sold out, and leaving hungry costs reputation.
+  function pickWeighted(list) {
+    let total = 0;
+    for (const d of list) total += D.dishOrderWeight(d);
+    let r = Math.random() * total;
+    for (const d of list) { r -= D.dishOrderWeight(d); if (r <= 0) return d; }
+    return list[list.length - 1];
+  }
   function takeOrder(i, dishes, lb, coords) {
     const s = state.seats[i], ready = getTotalVesselsInVault() ? dishes.filter(canCookDishFromVault) : [];
     if (!ready.length) loseOrder(dishes);
@@ -5240,7 +5247,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return false;
     }
     if (!wished.length) slip(s, 'wish');
-    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pick[Math.floor(Math.random() * pick.length)];
+    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pickWeighted(pick);
     if (sp) s.spOk = sp.ok;
     if (s.special === 'swap' && s.spOk) { const foods = swapFood(dish); s.swap = foods[Math.floor(Math.random() * foods.length)]; }   // paid in food, not in gold
     if (s.special === 'rush') s.rushLeft = D.SPECIAL_GUEST_RULE.rushSec;
@@ -5254,7 +5261,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
       methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef, state.rep),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
-      eatDuration: 4 + Math.floor(Math.random() * 7)
+      eatDuration: 18 + Math.floor(Math.random() * 11)
     });
     if (Math.random() < D.LINGER.chance(state.rep)) { s.linger = true; s.eatDuration = D.LINGER.eat + Math.floor(Math.random() * D.LINGER.spread); }
     return true;
@@ -7291,13 +7298,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- The stock page of the kitchen: what is there, how much of it the menu uses in an hour, how long it lasts, and which kind to collect next.
   // Portions a second of a dish, when nothing is known yet: from the tables and the passers-by.
-  const guessPace = dishes => Math.min(D.FOOTFALL.perHour(state.rep), tableCount() * 3600 / D.FOOTFALL.visitSec) / 3600 / Math.max(1, dishes);
+  const guessPace = (dishes, share) => Math.min(D.FOOTFALL.perHour(state.rep), tableCount() * 3600 / D.FOOTFALL.visitSec) / 3600 * (share ?? 1 / Math.max(1, dishes));
   // What the menu uses: { id: { hour: pieces an hour, guess: some of it is an estimate, dishes: [names], bought: the chef buys it by himself } }.
   // A dish that sold nothing lately may simply have run out, so it is estimated and not taken for unwanted.
   function menuUse() {
     const dishes = getActiveMenuDishes().filter(d => !missingStations(dishMethods(d)).length && Object.keys(d.materials || {}).length), out = {}, chef = chefOrders(), keep = 1 - thriftNow();
+    const totalW = dishes.reduce((s, d) => s + D.dishOrderWeight(d), 0) || 1;
     for (const d of dishes) {
-      const sold = state.market.pace?.[d.id], known = sold > 0, hour = (known ? sold : guessPace(dishes.length)) * 3600 * keep, buys = chef && wantsAutoBuy(d) && !tooDear(d);
+      const sold = state.market.pace?.[d.id], known = sold > 0, hour = (known ? sold : guessPace(dishes.length, D.dishOrderWeight(d) / totalW)) * 3600 * keep, buys = chef && wantsAutoBuy(d) && !tooDear(d);
       for (const [id, k] of Object.entries(d.materials)) {
         if (!D.ITEMS[id]) continue;
         const u = out[id] ||= { hour: 0, guess: false, dishes: [], bought: false };
