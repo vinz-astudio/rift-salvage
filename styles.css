@@ -3577,6 +3577,8 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .first-line .opens-pics > i { min-width:26px; min-height:26px; background:#ffffff1c; }
 .first-line { display:block; margin:8px 0 0; padding:6px 8px; border-radius:8px; background:#0004; font-size:12.5px; line-height:1.45; color:#efe0ce; text-align:left; }
 .first-line.taken { opacity:.7; } .first-line b { color:#ffcf8a; }
+.perk-line { margin-top:2px; font-size:12px; font-weight:700; line-height:1.4; color:#ffd98a; overflow-wrap:anywhere; }
+.opens-pics > i.gift > .staff-sprite-thumb { width:40px; height:40px; border-radius:9px; }
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
    Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content

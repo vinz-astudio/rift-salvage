@@ -247,7 +247,7 @@
           spriteId: s.spriteId ?? pickGuestSprite(s.isDark, cUid),
           custName: s.custName, custIco: s.custIco, isDark: !!s.isDark,
           dishId: s.dishId, dishName: s.dishName, price: s.price, edibleStars: s.edibleStars || 0, darkStars: s.darkStars || 0,
-          unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [],
+          safeDark: !!s.safeDark, unhappy: !!s.unhappy, tasteResult: s.tasteResult, linger: !!s.linger, slips: s.slips || [],
           // Everything right: greeted unless ordering at once, food in good time, a dish at least as good as this diner promises.
           perfect: (s.greeted || !s.thinkDuration) && (s.patienceLeft ?? 100) >= (s.patienceMax || 100) / 2 && (s.edibleStars || 0) >= D.FAME.expect(state.rep),
           patienceMax: 100, patienceLeft: 100, patienceSec: coPatience, elapsed: 0, seatIdx: i
@@ -304,7 +304,7 @@
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
           pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
-        } else if (!front.isDark && front.darkStars >= 2 && !firstDay() && Math.random() < front.darkStars * 0.10) {
+        } else if (!front.isDark && front.darkStars >= 2 && !front.safeDark && !firstDay() && Math.random() < front.darkStars * 0.10) {
           poisoned = true;
           const penalty = front.price * 2;
           book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);

@@ -37,28 +37,36 @@
     all.forEach((e, i) => { if (!fits(e)) e.name = given[e.id] ??= staffName(e.spriteId, used, i); });   // someone hired is in both lists
   }
 
-  function generateStaffCandidate(role, rep, idx, usedNames) {
+  // The special staff that may be offered now: opened (every kind in a save with everything open) and not employed yet.
+  const specialsOpen = () => D.SPECIAL_STAFF.filter(k => (allOpen() || dinerLevel() >= k.level) && !state.staff.some(e => e.perk === k.id));
+  // The best ability the market rolls: limited by the diner's level, except in a save with everything open.
+  const talentTop = () => allOpen() ? D.CREW_TOP : D.talentCap(dinerLevel());
+  // One line for a special worker's skill, on the market card, the staff page and the card of a hired one.
+  const perkLine = e => { const k = e.perk && specialOf(e.perk); return k ? `<div class="perk-line">${_t('特')} · ${k.skill}</div>` : ''; };
+
+  function generateStaffCandidate(role, rep, idx, usedNames, kind) {
     const pool = D.STAFF_POOL || {};
     const looks = role === 'chef' ? (D.CHEF_LOOKS || [0, 1, 5, 14]) : (D.WAITER_LOOKS || [2, 3, 6, 10, 12]);
     const traits = (role === 'chef' ? pool.chefTraits : pool.waiterTraits) || [{ tag: _t('多面手'), skillDelta: 0, greetDelta: 0, staminaDelta: 0, wageMul: 1, desc: _t('踏实肯干') }];
-    // The picture first, then a name that suits it. Looks whose names are all taken wait.
+    // The picture first, then a name that suits it. Looks whose names are all taken wait. A special worker has a picture and name of his own.
     const free = looks.filter(l => D.STAFF_NAMES[l].some(n => !usedNames.has(n))), from = free.length ? free : looks;
-    const spriteId = from[Math.floor(Math.random() * from.length)], name = staffName(spriteId, usedNames, idx);
-    const trait = traits[Math.floor(Math.random() * traits.length)];
-    // Reputation lifts the whole pool: both jobs reach Lv.10 in a famous diner.
+    const spriteId = kind ? kind.look[role] : from[Math.floor(Math.random() * from.length)], name = kind ? kind.name : staffName(spriteId, usedNames, idx);
+    const trait = kind ? { tag: _t('特'), skillDelta: 0, greetDelta: 0, staminaDelta: 0, wageMul: kind.wage, desc: _t('身怀绝活') } : traits[Math.floor(Math.random() * traits.length)];
+    const perk = kind ? { perk: kind.id } : {}, top = talentTop();
+    // Reputation lifts the whole pool: both jobs reach Lv.10 in a famous diner, as far as the diner's level lets them.
     const repBonus = Math.min(6, Math.floor((rep || 0) / 200));
     const staminaMax = Math.max(45, Math.min(95, 55 + Math.floor(Math.random() * 25) + (trait.staminaDelta || 0)));
     if (role === 'chef') {
-      const skill = Math.max(1, Math.min(D.UPGRADES.chef.max, 1 + repBonus + Math.floor(Math.random() * 3) + (trait.skillDelta || 0)));
+      const skill = Math.max(1, Math.min(D.UPGRADES.chef.max, top, 1 + repBonus + Math.floor(Math.random() * 3) + (trait.skillDelta || 0)));
       const wage = D.staffWage(role, skill, trait.wageMul);
       const hireFee = Math.round(wage * D.WAGE.fee);
-      return { id: `mkt_chef_${Date.now()}_${idx}`, role, name, ico: '👨‍🍳', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 体力上限 ${staminaMax}`, skill, staminaMax, wage, hireFee, hired: false };
+      return { id: `${kind ? 'spc' : 'mkt'}_chef_${Date.now()}_${idx}`, role, name, ico: '👨‍🍳', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 体力上限 ${staminaMax}`, skill, staminaMax, wage, hireFee, hired: false, ...perk };
     }
-    const skill = Math.min(D.CREW_TOP, 1 + repBonus + Math.floor(Math.random() * 6));
+    const skill = Math.min(D.CREW_TOP, top, 1 + repBonus + Math.floor(Math.random() * 6));
     const greetBonus = Math.max(0.2, Math.min(0.9, Number((0.3 + skill * 0.05 + (trait.greetDelta || 0)).toFixed(2))));
     const wage = D.staffWage(role, skill, trait.wageMul);
     const hireFee = Math.round(wage * D.WAGE.fee);
-    return { id: `mkt_waiter_${Date.now()}_${idx}`, role, name, ico: '🏃', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 招待 +${Math.round(greetBonus * 100)}% · 体力 ${staminaMax}`, skill, greetBonus, staminaMax, wage, hireFee, hired: false };
+    return { id: `${kind ? 'spc' : 'mkt'}_waiter_${Date.now()}_${idx}`, role, name, ico: '🏃', spriteId, trait: trait.tag, desc: _t`${trait.desc} · 招待 +${Math.round(greetBonus * 100)}% · 体力 ${staminaMax}`, skill, greetBonus, staminaMax, wage, hireFee, hired: false, ...perk };
   }
 
   function ensureStaffMarket(force = false) {
@@ -69,6 +77,9 @@
     const list = [];
     for (let i = 0; i < 3; i++) list.push(generateStaffCandidate('chef', state.rep, i, used));
     for (let i = 0; i < 3; i++) list.push(generateStaffCandidate('waiter', state.rep, i + 3, used));
+    // At most one special worker an hour (marked 特): of the kinds that are open and not employed.
+    const kinds = specialsOpen(), kind = kinds[Math.floor(Math.random() * kinds.length)];
+    if (kind) list.push(generateStaffCandidate(kind.roles[Math.floor(Math.random() * kind.roles.length)], state.rep, 6, used, kind));
     state.staffMarket = { hourIdx, list };
     saveState();
   }
@@ -140,7 +151,7 @@
               <div class="staff-sprite-thumb" style="background-position:${spriteThumbPos(sp)};"></div>
               <div>
                 <b>${emp.name} <small style="color:var(--amber);">(${emp.role === 'chef' ? _t('厨师 厨艺') + emp.skill : _t('服务员 Lv.') + emp.skill + ' · ' + luring(emp.skill)})</small></b>
-                <div style="font-size:11px;color:var(--muted);">${emp.trait ? `[${emp.trait}] · ` : ''}日薪 ${COIN}${emp.wage}/小时</div>
+                <div style="font-size:11px;color:var(--muted);">${emp.trait ? `[${emp.trait}] · ` : ''}日薪 ${COIN}${emp.wage}/小时</div>${perkLine(emp)}
               </div>
             </div>
             <span style="flex:none;font-size:12px;color:${emp.onDuty ? '#9ef0aa' : 'var(--muted)'};">${statusTxt}</span>
@@ -152,7 +163,7 @@
             <div class="stat-bar-item">忠诚 ${emp.loyalty}/100<div class="stat-bar-track"><div class="stat-bar-fill" style="width:${emp.loyalty}%;background:#72cf82;"></div></div></div>
           </div>
           <div class="shift-toggles">
-            <button class="pill-btn ${emp.shiftMorning ? 'on' : ''}" aria-pressed="${!!emp.shiftMorning}" data-s-morn="${idx}">☀️ 早班</button>
+            <button class="pill-btn ${emp.shiftMorning ? 'on' : ''}" aria-pressed="${!!emp.shiftMorning}" data-s-morn="${idx}" ${emp.perk === 'night' ? 'disabled' : ''}>☀️ 早班</button>
             <button class="pill-btn ${emp.shiftEvening ? 'on' : ''}" aria-pressed="${!!emp.shiftEvening}" data-s-eve="${idx}">🌙 晚班</button>
             <button class="pill-btn danger" style="margin-left:auto;" data-s-fire="${idx}">解雇</button>
           </div>
@@ -189,7 +200,7 @@
     pane.querySelectorAll('[data-s-morn]').forEach(b => {
       b.onclick = () => {
         const emp = state.staff[Number(b.dataset.sMorn)];
-        if (!emp) return;
+        if (!emp || emp.perk === 'night') return;
         emp.shiftMorning = !emp.shiftMorning; noteGuide('shift');
         stepStaffMinutes(); saveState(); renderCrewPane();
       };
@@ -227,7 +238,7 @@
           <div class="candidate-bio">
             <strong>${tpl.name}</strong> <small>${tpl.trait || _t('普通')}</small>
             <b>${chef ? _t('厨师 · 厨艺 ') : _t('服务员 · Lv.')}${tpl.skill}${chef ? '' : ' · ' + luring(tpl.skill)}</b>
-            <div>${tpl.desc}</div>
+            <div>${tpl.desc}</div>${perkLine(tpl)}
           </div>
           <div class="contract">
             <span>${_t('签约费')}<b>${COIN}${tpl.hireFee}</b></span>
@@ -270,8 +281,8 @@
           trait: tpl.trait || '', skill: tpl.skill, greetBonus: tpl.greetBonus || 0,
           staminaMax: tpl.staminaMax || 100, wage: tpl.wage, spriteId: tpl.spriteId,
           stamina: 100, mood: 100, loyalty: 100,
-          shiftMorning: cur.shift === 'morning', shiftEvening: cur.shift === 'evening',
-          onDuty: true, restStartMin: null, restNeedMin: 20, unpaidDebt: false, lastPaidDay: cur.dayIdx
+          shiftMorning: cur.shift === 'morning' && tpl.perk !== 'night', shiftEvening: cur.shift === 'evening' || tpl.perk === 'night',
+          onDuty: tpl.perk !== 'night' || cur.shift === 'evening', ...(tpl.perk ? { perk: tpl.perk } : {}), restStartMin: null, restNeedMin: 20, unpaidDebt: false, lastPaidDay: cur.dayIdx
         });
         cue('coin'); saveState(); updateHUD(); renderHirePane();
         toast(_t`成功聘请 ${tpl.name}！`);

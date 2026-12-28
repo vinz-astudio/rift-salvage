@@ -107,6 +107,8 @@ for (const rep of [20, 100, 400, 1000, 4000, 20000]) for (const edibleStars of [
   assert.equal(well.tasteResult, edibleStars < g.D.FAME.expect(rep) - g.D.FAME.even ? 'broken' : 'love', 'good cook ' + [rep, edibleStars].join());
 }
 // Talent market: high reputation brings chefs up to the Lv.10 cap; so do waiters.
+// Rule changed in v14.08: the market's best ability is 2 + diner level (tests/staff-special.cjs); this block is about a save with everything open.
+const wasAll = state.open.all; state.open.all = true;
 let top = 0, low = 99, waiterTop = 0;
 for (let i = 0; i < 400; i++) {
   top = Math.max(top, g.market('chef', 2000, i, new Set()).skill);
@@ -114,6 +116,7 @@ for (let i = 0; i < 400; i++) {
   waiterTop = Math.max(waiterTop, g.market('waiter', 2000, i, new Set()).skill);
 }
 assert.equal(top, g.D.UPGRADES.chef.max, 'a famous diner can hire a Lv.10 chef'); assert(low <= 2); assert.equal(waiterTop, g.D.CREW_TOP); assert(g.market('waiter', 0, 1, new Set()).skill <= 6);
+state.open.all = wasAll;
 // Guests never expect more than Lv.9 from the chef.
 assert(g.D.getExpectedChefSkill(1e6) + 1 <= 9);
 console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, posts, market');

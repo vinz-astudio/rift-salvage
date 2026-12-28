@@ -4,7 +4,7 @@
   // What the menu uses: { id: { hour: pieces an hour, guess: some of it is an estimate, dishes: [names], bought: the chef buys it by himself } }.
   // A dish that sold nothing lately may simply have run out, so it is estimated and not taken for unwanted.
   function menuUse() {
-    const dishes = getActiveMenuDishes().filter(d => !missingStations(dishMethods(d)).length && Object.keys(d.materials || {}).length), out = {}, chef = chefOrders(), keep = 1 - D.thriftChance(state.upgrades.thrift);
+    const dishes = getActiveMenuDishes().filter(d => !missingStations(dishMethods(d)).length && Object.keys(d.materials || {}).length), out = {}, chef = chefOrders(), keep = 1 - thriftNow();
     for (const d of dishes) {
       const sold = state.market.pace?.[d.id], known = sold > 0, hour = (known ? sold : guessPace(dishes.length)) * 3600 * keep, buys = chef && wantsAutoBuy(d) && !tooDear(d);
       for (const [id, k] of Object.entries(d.materials)) {

@@ -61,7 +61,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   // Chance that an ordered dish uses up none of its ingredients.
-  const thriftChance = lv => (lv || 0) * .02;
+  const thriftChance = (lv, extra = 0) => (lv || 0) * .02 + extra;
   // Auto-gather is free, so it covers a small diner and only part of a big one. Pieces per hour by level of its yield.
   const gatherLimit = lv => 240 + 60 * ((lv || 1) - 1);
   const UPGRADES = {
@@ -622,7 +622,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const DOOR = {
     max: 2, rest: 2, walk: 3, lure: skill => (4 + Math.max(1, Math.min(CREW_TOP, skill || 1))) / 100, calm: skill => (35 + 7.5 * Math.max(1, Math.min(CREW_TOP, skill || 1))) / 100,
     // What the waiters at the door do together, from their levels, best first.
-    work: skills => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1), calm: sum.calm + DOOR.calm(skill) / (i + 1) }), { lure: 0, calm: 0 }),
+    // times: 2 while 迎宾小飞 stands there (the best a single employee can do).
+    work: (skills, times = 1) => skills.slice().sort((a, b) => b - a).slice(0, DOOR.max).reduce((sum, skill, i) => ({ lure: sum.lure + DOOR.lure(skill) / (i + 1) * times, calm: sum.calm + DOOR.calm(skill) / (i + 1) * times }), { lure: 0, calm: 0 }),
     // One second at the door for a guest in the queue. Returns true when patience has run out.
     wait(g, calm) {
       const step = 100 / Math.max(1, g.patienceSec);
@@ -730,7 +731,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
   // While the game is closed or in the background: after a short grace the diner runs at a quarter of its pace, for one night at most.
   // wear: staff on duty tire every so many minutes, so nobody who starts rested quits over a single night away.
-  const AWAY = { maxHours: 8, rate: .25, grace: 60, wear: 3 };
+  const AWAY = { maxHours: 8, rate: .25, keen: .4, grace: 60, wear: 3 };   // keen: the pace with a waiter who minds the diner (看店老憨)
   // Seconds at the stove: one step takes 5, every further step 3 more. Chef level and equipment shorten it, down to 1.
   const cookBase = steps => 2 + 3 * steps;
   function getCookSeconds(steps, speedMult = 1) {
@@ -1358,6 +1359,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     10: [_t('礼貌阿文'), _t('闪送阿明'), _t('快脚阿飞'), _t('急先锋')], // bearded man, turban
     12: [_t('记账小晴'), _t('托盘小乐'), _t('辫子小甜'), _t('蹦跳小雀')], // girl with pigtails
   };
+  // The best ability the talent market can roll: 2 + diner level, at most 10 (not for saves with everything open).
+  const talentCap = lv => Math.min(CREW_TOP, 2 + lv);
+  // Special staff: one may stand in each hour's talent list, marked 特, once its level is reached and while not employed. `perk` is the field on the employee;
+  // the game reads it where the number is made. `look` is the picture per job (a name fits its picture: tests/staff-special.cjs); `wage` multiplies the daily wage.
+  const SPECIAL_STAFF = [
+    { id: 'buy', level: 3, roles: ['chef'], look: { chef: 5 }, name: _t('采买老赵'), skill: _t('当值时，买食材便宜 10%'), wage: 1.3, cut: .9 },
+    { id: 'door', level: 4, roles: ['waiter'], look: { waiter: 6 }, name: _t('迎宾小飞'), skill: _t('招客和安抚，效果翻倍'), wage: 1.3, times: 2 },
+    { id: 'thrift', level: 5, roles: ['chef'], look: { chef: 14 }, name: _t('省料大妈'), skill: _t('当值时，多 6% 的菜不用食材'), wage: 1.4, add: .06 },
+    { id: 'night', level: 6, roles: ['chef', 'waiter'], look: { chef: 1, waiter: 3 }, name: _t('夜班鬼手'), skill: _t('只上晚班，晚班不耗体力'), wage: 1.4 },
+    { id: 'away', level: 7, roles: ['waiter'], look: { waiter: 10 }, name: _t('看店老憨'), skill: _t('你不在时，店里能开到四成'), wage: 1.5 },
+    { id: 'safe', level: 9, roles: ['chef'], look: { chef: 0 }, name: _t('暗厨阿毒'), skill: _t('他做的黑暗料理不会毒倒普通客人'), wage: 1.4 }
+  ];
   const STAFF_POOL = {
     chefTraits: [
       { tag: _t('火候老道'), skillDelta: 1, staminaDelta: 0, wageMul: 1.15, desc: _t('厨艺更稳，出餐更快') },
@@ -1457,7 +1470,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   global.RIFT_DATA = {
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
-    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, STAFF_POOL,
+    DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, SPECIAL_STAFF, talentCap, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], COLLECTION: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,

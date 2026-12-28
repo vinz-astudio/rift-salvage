@@ -179,6 +179,6 @@ assert(g.recipeOpen('ur_33') && !g.recipeOpen('ur_35') && g.recipeOpen('ur_07'),
   // The fold of what is still to come: a line for each closed feature with its condition, and fewer as they open.
   { const o = boot(), os = o.state, fold = o.comingFold(); assert(fold.includes('以后还会开放') && fold.includes('data-fold="coming"')); for (const n of ['逛街和好友', '排行和成就', '踢馆', '每周活动', '加工坊', '速战']) assert(fold.includes(n), n);
     assert(fold.includes('扩建到 3 级开放') && fold.includes('再打败 3 位首领开放')); os.floor = 2; assert(!o.comingFold().includes('逛街和好友') && o.comingFold().includes('排行和成就'));
-    os.floor = 4; for (let i = 0; i < 3; i++) win(o, i, 1); assert.equal(o.comingFold(), '', 'nothing is left to come'); } }
+    os.floor = 4; for (let i = 0; i < 3; i++) win(o, i, 1); assert(!/逛街和好友|排行和成就|踢馆|每周活动|加工坊|速战/.test(o.comingFold()) && o.comingFold().includes('夜班鬼手'), 'only staff is left to come'); os.floor = 8; assert.equal(o.comingFold(), '', 'nothing is left to come'); } }
 
 console.log('unlocks ok');

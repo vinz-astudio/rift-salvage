@@ -5,8 +5,9 @@
   function basketCost(list) {
     let all = orderedAll(), sum = 0;
     for (const [id, n] of list) { sum += D.orderCost(id, orderedOf(id), n, all, D.ORDER.size(state.rep)); all += n; }
-    return sum;
+    return buyMul() < 1 ? Math.ceil(sum * buyMul()) : sum;   // 采买老赵
   }
+  const lotCost = (lot, n) => Math.ceil(n * lot.price * buyMul());
   const canOrder = id => D.ITEMS[id]?.tier <= D.ORDER.maxTier && !id.endsWith('__up');
   function orderIn(id, qty) {
     const cost = basketCost([[id, qty]]);
@@ -34,13 +35,13 @@
       const own = canOrder(id), lot = (state.market.offers || []).find(o => o.id === id && o.stock > 0);
       const k = lot && (!own || lot.price <= D.orderPrice(id, orderedOf(id), orderedAll(), D.ORDER.size(state.rep))) ? Math.min(n, lot.stock) : 0;
       if (n > k && !own) return null;
-      if (k) { lots.push([lot, k]); cost += k * lot.price; }
+      if (k) { lots.push([lot, k]); cost += lotCost(lot, k); }
       if (n > k) orders.push([id, n - k]);
     }
     return { cost: cost + basketCost(orders), lots, orders };
   }
   // What the food of one portion may cost at most.
-  const worth = d => priceOf(d) * (learning() ? 1 : 1 - (state.wasted ?? 0)) / (1 - D.thriftChance(state.upgrades.thrift));   // the first dishes must not run out
+  const worth = d => priceOf(d) * (learning() ? 1 : 1 - (state.wasted ?? 0)) / (1 - thriftNow());   // the first dishes must not run out
   function tooDear(d) {
     const q = quote(Object.entries(d.materials || {}));
     return !!q && q.cost > worth(d);
@@ -52,7 +53,7 @@
     return names.length ? `<div class="rec-desc chef-skip">${_t`${names.slice(0, 2).join('') + (names.length > 2 ? '…' : '')}的食材现在订货会亏本，厨师先不订。可以向旅商买，或去种、去抓。`}</div>` : '';
   };
   // Portions of a dish that guests will order until the next delivery: as many as lately, or a guess from the tables and passers-by.
-  const batchTicks = () => D.SHOP.batchMin * 60 * (awayLong ? D.AWAY.rate : 1);
+  const batchTicks = () => D.SHOP.batchMin * 60 * (awayLong ? awayRate() : 1);
   function portionsDue(d, dishes) {
     const m = state.market, rate = m.pace?.[d.id];
     return Math.max((rate ?? guessPace(dishes)) * batchTicks(), m.used?.[d.id] || 0);
@@ -69,7 +70,7 @@
       if (!q) return false;
       // Prices rise while buying: a lot that is no longer worth it is tried once more as single portions.
       if (q.cost > budget - spent || q.cost > worth(g.d) * Math.max(...lack.map(([id, n]) => n / g.d.materials[id]))) { const less = g.lot > 1; g.lot = 1; return less; }
-      for (const [lot, n] of q.lots) { lot.stock -= n; state.gold -= n * lot.price; book('food', n * lot.price); state.vault[lot.id] = (state.vault[lot.id] || 0) + n; markDiscoveredItem(lot.id); }
+      for (const [lot, n] of q.lots) { lot.stock -= n; state.gold -= lotCost(lot, n); book('food', lotCost(lot, n)); state.vault[lot.id] = (state.vault[lot.id] || 0) + n; markDiscoveredItem(lot.id); }
       for (const [id, n] of q.orders) { orderIn(id, n); (state.farmBought ||= {})[id] = (state.farmBought[id] || 0) + n; }   // the factory is asked for it next hour
       for (const [id, n] of lack) got[id] = (got[id] || 0) + n;
       spent += q.cost; return true;
