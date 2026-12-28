@@ -675,15 +675,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const s = S();
     meTabs('friends');
     if (!signedIn()) return drawJoin('friends');
-    $('socialBody').innerHTML = _t`
-      <div class="account-card">
-        <div class="uid-row"><span>我的 ID：<b>${esc(myCode())}</b></span><button class="pill-btn" id="copyMyId">复制</button></div>
-        <div class="friend-add"><input id="friendIdInput" maxlength="8" placeholder="输入好友 ID" autocomplete="off" autocapitalize="characters" /><button class="pill-btn ok" id="friendAdd">申请</button></div>
+    $('socialBody').innerHTML = `
+      <div class="friend-pass">
+        <div class="friend-pass-top"><div class="uid-row"><span>${_t('我的 ID：')}<b>${esc(myCode())}</b></span><button class="pill-btn" id="copyMyId">${_t('复制')}</button></div></div>
+        <div class="friend-pass-add"><div class="friend-add"><input id="friendIdInput" maxlength="8" placeholder="${_t('输入好友 ID')}" autocomplete="off" autocapitalize="characters" /><button class="pill-btn ok" id="friendAdd">${_t('申请')}</button></div></div>
       </div>
       ${s.requests.length ? _t`<div class="social-sub">好友申请（${s.requests.length}）</div>` + s.requests.map(r => _t`
         <div class="friend-card"><div><b>${raw(r.name)}</b><small>ID ${esc(r.code)}</small></div>
           <div class="friend-keys"><button class="pill-btn ok" data-fyes="${esc(r.uid)}">同意</button><button class="pill-btn" data-fno="${esc(r.uid)}">拒绝</button></div></div>`).join('') : ''}
-      <div class="social-sub">我的好友（${s.friends.length}）</div>
+      <div class="social-sub">${_t`我的好友（${s.friends.length}）`}</div>
       ${s.friends.length ? s.friends.map(f => _t`
         <div class="friend-card">${H.face(f.look, H.readBadge(f.badge).frame, 46)}<div class="friend-who"><b>${raw(f.name)}</b>${D.DINER_NAME.read(f.diner) ? `<small>🏪 ${raw(D.DINER_NAME.read(f.diner))}</small>` : ''}<small>ID ${esc(f.code)}${f.rep !== undefined ? ` · <span class="nowrap"><i class="coin rep"></i>${f.rep}</span>` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26)}</div>
           <div class="friend-keys"><button class="pill-btn ok" data-fgo="${esc(f.uid)}">拜访餐厅</button><button class="pill-btn danger" data-fdel="${esc(f.uid)}">删除</button></div></div>`).join('')
@@ -727,11 +727,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return;
     }
     const left = ordersLeft(shop.uid), waits = d => D.UR_RECIPES.some(r => r.id === d.id) ? G.recipeWait?.(d.id) || 0 : 0;   // the level a collection recipe waits for
-    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.D.money(G.state.gold)}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map((d, i) => {
+    $('socialBody').innerHTML = shop.menu.length ? `<div class="vmenu-head"><span class="vmenu-bal">${G.COIN}<b>${G.D.money(G.state.gold)}</b></span><span class="vmenu-left">${_t`今日可点 ${left} / ${R.ordersPerDay} 次`}</span></div>` + shop.menu.map((d, i) => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
       return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b>${G.starCorner(d.recipe)}<small>已点 ${n} 次${known ? _t(' · 已领悟') : waits(d) ? ' · ' + _t`扩建到 ${waits(d)} 级才学得会` : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
-    }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
+    }).join('') + `<div class="duel-foot-note">${_t('同一道菜吃得够多，有机会领悟它的菜谱。')}</div>` : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     window.Plating?.fill($('socialBody'), i => { const r = shop.menu[i]?.recipe; return r && { ...r, methods: window.RIFT_VISIT.methodsOf(r) }; });
     document.querySelectorAll('[data-zoom-plate]').forEach(b => b.onclick = () => {
       const d = shop.menu[b.dataset.zoomPlate];
