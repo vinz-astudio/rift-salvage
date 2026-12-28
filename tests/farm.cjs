@@ -2,8 +2,8 @@
 // The factory is the slow and certain way to every material: a player who never explores, fights or buys can still fill the codex.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const noop = () => {}; let now = 1.8e12;
-function boot() {
-  const els = {}, db = {};
+function boot(saved) {
+  const els = {}, db = saved ? { rift_bistro_v7: saved } : {};
   const get = id => els[id] ??= { hidden: false, innerHTML: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, getBoundingClientRect: () => ({ top: 0 }), addEventListener: noop, appendChild: noop };
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
@@ -182,7 +182,18 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
 { const g = boot(), s = g.state; g.mode('farm'); const list = () => s.swaps.list;
   assert.equal(list().length, F.swap.base + 1);
   for (let i = 0; i < 300; i++) { s.farmLv = 1 + i % 5; g.reroll(0); const o = list()[0]; assert(Object.keys(o.ask).every(id => D.growPlan(id)) && Object.keys(o.get).every(id => REST.includes(id)), JSON.stringify(o)); assert(Object.values(o.ask).every(n => n >= 1 && n <= 14 * D.YIELD[s.farmLv - 1])); }
-  s.farmLv = 1; const [first, second] = J(list()); s.vault = {}; g.swap(0); assert(!list()[0].done, 'nothing for nothing');
+  // A fair price at every level, vessels too: about F.swap.ask times what comes back, whatever is known already.
+  const worth = o => Object.entries(o).reduce((n, [id, q]) => n + D.getItemBasePrice(id) * q, 0), rate = o => worth(o.ask) / worth(o.get);
+  for (const known of [[], ALL]) { s.discoveredItems = [...known]; for (let i = 0; i < 5000; i++) { s.farmLv = 1 + i % 5; g.reroll(0); const o = J(list()[0]), r = rate(o); assert(Object.keys(o.ask).length === 2 && r > F.swap.ask * .84 && r < F.swap.ask * 1.17, r.toFixed(2) + JSON.stringify(o)); } }
+  // An order of an older version is made cheaper on loading, never dearer; fair and finished ones stay.
+  { const old = { ask: { rotten_beef: 120, monster_loin: 30 }, get: { j_silver_bowl: 1 } }, ok = J(list()[0]), all = { swaps: { day: 5, seen: 7, list: [old, ok, { ...old, done: true }] } }, save = { ...J(s), ...J(all) }; g.normalize(save);
+    const [a, b, d] = J(save.swaps.list); assert(rate(a) <= F.swap.ask * 1.17 && Object.entries(a.ask).every(([id, n]) => n >= 1 && n < old.ask[id]), JSON.stringify(a)); assert.deepEqual(a.get, old.get); assert.deepEqual(b, ok); assert.deepEqual(d.ask, old.ask); assert.equal(save.swaps.seen, 7); const once = J(save.swaps); g.normalize(save); assert.deepEqual(J(save.swaps), once); }
+  // The same while a real save is read, when the constants of the factory do not exist yet.
+  { const text = fs.readFileSync('tests/saves/v13.100-swaps.json', 'utf8'), old = JSON.parse(text), read = boot(text).state; assert.equal(read.farmLv, 5, 'the save is read'); assert.equal(read.swaps.list.length, old.swaps.list.length); assert(old.swaps.list.some(o => !o.done && rate(o) > 2.5));
+    read.swaps.list.forEach((o, i) => { assert.deepEqual(J(o.get), old.swaps.list[i].get); if (!o.done) assert(rate(o) <= F.swap.ask * 1.17 && rate(o) > 1, JSON.stringify(o)); }); }
+  // A look at the orders is noted for the day, a look at the diner's own list is not.
+  s.swaps.seen = 0; g.rest(); assert.equal(s.swaps.seen, 0); g.orders(); assert.equal(s.swaps.seen, s.swaps.day); g.mode('rest'); g.mode('farm');
+  s.discoveredItems = []; s.farmLv = 1; g.reroll(0); const [first, second] = J(list()); s.vault = {}; g.swap(0); assert(!list()[0].done, 'nothing for nothing');
   s.vault = { ...first.ask }; g.swap(0); assert(list()[0].done && has(s, first.get)); assert(Object.keys(first.ask).every(id => !s.vault[id])); const got = J(s.vault); g.swap(0); assert.deepEqual(J(s.vault), got, 'once only');
   now += 864e5 * 3; g.swapDay(); assert.equal(list().length, F.swap.base + 1); assert.deepEqual(J(list()[0]), second, 'open orders never expire'); assert(list().every(o => !o.done));
 }

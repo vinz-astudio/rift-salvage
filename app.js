@@ -375,7 +375,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.farmMissed = whole(save.farmMissed, 1e6);
     save.farmOrder = obj(save.farmOrder) && Object.keys(goods(save.farmOrder.need)).length ? { need: goods(save.farmOrder.need), got: goods(save.farmOrder.got) } : null;
     const swaps = obj(save.swaps) && Array.isArray(save.swaps.list) ? save.swaps : { day: 0, list: [] };
-    save.swaps = { day: Number(swaps.day) || 0, list: swaps.list.map(o => ({ ask: goods(o?.ask), get: goods(o?.get), ...(o?.done ? { done: true } : {}) })).filter(o => Object.keys(o.ask).length && Object.keys(o.get).length) };
+    save.swaps = { day: Number(swaps.day) || 0, seen: Number(swaps.seen) || 0, list: swaps.list.map(o => ({ ask: goods(o?.ask), get: goods(o?.get), ...(o?.done ? { done: true } : {}) })).filter(o => Object.keys(o.ask).length && Object.keys(o.get).length).map(fairSwap) };
     if (save.labDraft) save.labDraft = cleanDraft(save.labDraft);
     save.cruiseActive = !!save.cruiseActive;
     const g = obj(save.guide) ? save.guide : {};
@@ -8027,12 +8027,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
     give(Math.random() < .7 ? [wanted, unseen] : [unseen, wanted]);
     give(Math.random() < .7 ? [unseen] : []);
-    const value = Object.entries(get).reduce((n, [id, q]) => n + D.getItemBasePrice(id) * q, 0) * F.swap.ask / 2;
-    const pieces = id => Math.max(1, Math.round(value / D.getItemBasePrice(id)));
-    // Asks for food of the levels already open, in amounts a few batches can cover.
-    const pool = GROW_IDS.filter(id => id !== F.free && D.ITEMS[id].tier <= Math.min(3, Math.max(1, lv - 1)) && pieces(id) <= 14), ask = {};
-    for (let n = 0; n < 2; n++) { const id = any(pool.filter(k => !ask[k])); ask[id] = pieces(id); }
-    return { ask: grown(ask, lv), get: grown(get, lv) };
+    // The price is set by what really arrives: vessels come one by one at every level, all else grows with it.
+    const gets = grown(get, lv), total = goodsWorth(gets) * F.swap.ask, price = D.getItemBasePrice;
+    // Asks for food of the levels already open, in amounts a few batches can cover: two kinds, half of the price each. The cheaper one settles the rest.
+    const pool = GROW_IDS.filter(id => id !== F.free && D.ITEMS[id].tier <= Math.min(3, Math.max(1, lv - 1)) && price(id) <= total / 2 && total / 2 / price(id) <= 14 * D.pieces(id, lv));
+    const one = any(pool), [dear, cheap] = [one, any(pool.filter(id => id !== one))].sort((a, b) => price(b) - price(a)), n = Math.round(total / 2 / price(dear));
+    return { ask: { [dear]: n, [cheap]: Math.max(1, Math.round((total - n * price(dear)) / price(cheap))) }, get: gets };
+  }
+  function goodsWorth(o) { return Object.entries(o).reduce((n, [id, q]) => n + D.getItemBasePrice(id) * q, 0); }
+  // Orders written up to v14.01 could ask many times the fair price. They keep their goods and ask for less of the same food, never for more.
+  // Runs while the save is loaded, before the constants of this part exist: only D and functions here.
+  function fairSwap(o) {
+    const fair = goodsWorth(o.get) * D.FARM.swap.ask, dear = ask => goodsWorth(ask) > fair * 1.17;
+    if (o.done || !dear(o.ask)) return o;
+    const cut = fair / goodsWorth(o.ask), ask = Object.fromEntries(Object.entries(o.ask).map(([id, n]) => [id, Math.max(1, Math.floor(n * cut))]));
+    if (dear(ask) && Object.keys(ask).length > 1) delete ask[Object.keys(ask).sort((a, b) => D.getItemBasePrice(b) - D.getItemBasePrice(a))[0]];
+    return { ...o, ask };
   }
   function refreshSwaps() {
     const day = swapDay(), s = state.swaps ||= { day: 0, list: [] };
@@ -8413,6 +8423,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (i === 'helpers') { show(helperSheet()); on('hireHelper', hireHelper); return; }
     if (i === 'orders') {
       show(orderSheet());
+      if (orderTab === 'swap' && state.swaps.seen !== swapDay()) { state.swaps.seen = swapDay(); saveState(); }      // seen today: no red dot until tomorrow
       for (const t of ['rest', 'swap']) $('orderTab-' + t).onclick = () => { orderTab = t; drawFarm(); $('farmList').scrollTop = 0; };
       if (orderTab === 'rest') {
         if (state.farmOrder) orderGroups().forEach((g, k) => { for (const id of g.ids) on(`order-${k}-${id}`, () => startOrder(id, orderLeft(id))); });
@@ -9355,7 +9366,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (orderLeft(id) <= onTheWay(id) || !D.growPlan(id) || robots(id)) continue;
       if ((freePlot && !growNeeds(id).block) || (freeMaker && D.makePlan(id) && !makeBlock(id))) add(`[id^="order-"][id$="-${id}"]`, '#orderTab-rest', '#farmOrders', FARM);
     }
-    (state.swaps?.list || []).forEach((o, i) => { if (!o.done && stockHas(o.ask)) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); });
+    // Swapping is a choice, not a duty: one look at the orders puts their dot out for the day.
+    if (state.swaps?.seen !== swapDay()) (state.swaps?.list || []).forEach((o, i) => { if (!o.done && stockHas(o.ask)) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); });
     return out;
   }
   function paintDots() {
