@@ -71,4 +71,5 @@ waits(order, way('rest')); s.farm = [{ id: F.free, end: now + 1e6, n: 9, ms: 1 }
 s.vault = {}; s.swaps.list = [{ feed: 2, get: { scrap_wire: 1 } }]; done('#swap-0'); s.vault.rotten_beef = 2; waits('#swap-0', way('swap'));
 { const today = c.window.RIFT_ADVENTURE.dayOf(now); s.swaps.seen = today; done('#swap-0', 'looked at today'); s.swaps.seen = today - 1; waits('#swap-0', way('swap'), 'back the next day'); }
 s.swaps.list[0].done = true; done('#swap-0');
+{ s.adv.gearWait = [{ uid: 'late', slot: 'pet' }]; waits('#gearWait', ['[data-page="trip:store"]', '#btnTrip', '#btnModeMap']); s.adv.gearWait = []; done('#gearWait'); }
 console.log('Dots passed: diner, exploring, factory');

@@ -68,7 +68,7 @@ await game('new player', async (p, press) => {
   await press('btnAccount'); await press('[data-atab=gm]'); await press('gmToggle'); await press('closeAccount'); await press('btnDuel', 500); await want('#duelTestSet', false, 'the switch is off, the test diner is still there'); await press('closeSocial');
   for (const key of ['btnMail', 'btnFriends']) { await press(key, 700); await press('closeSocial'); }
   await press('btnModeMap'); await press('btnModeAR', 1500); await press('btnBag'); await press('btnBag'); await press('btnFarm', 600); await press('plot1'); await press('closeFarm');
-  await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');
+  await press('btnModeMap', 600); await press('btnTrip', 600); for (const t of ['gear', 'store', 'make']) await press(`[data-page="trip:${t}"]`); await press('btnTrip');
   // Explore page: event, cruise, bosses; and every boss is big enough for its feet (97% down the picture) to go below its card.
   const odd = await p.js(`(async () => { const top = id => document.getElementById(id).getBoundingClientRect().top, bad = top('raidEvent') < top('expedition') && top('expedition') < top('raid') ? [] : ['order of the cards'];
     for (let i = 0; i < 5; i++) { document.querySelector('[data-raid="' + i + '"]').click(); await new Promise(r => setTimeout(r, 300)); const c = document.querySelector('.route-card.raid').getBoundingClientRect(), s = document.querySelector('.route-card.raid .game-sprite').getBoundingClientRect(); if (s.top + s.height * .97 < c.bottom) bad.push('boss ' + i + ' shows its feet'); } return bad.join(', '); })()`);
@@ -78,7 +78,7 @@ await game('new player', async (p, press) => {
   await p.js(`(async () => { for (let i = 0; i < 60; i++) { const k = document.getElementById(i % 2 ? 'rightPad' : 'triggerPad'); if (!k) break; k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, isPrimary: true, button: 0 })); await new Promise(r => setTimeout(r, 130)); } })()`);
   await sleep(2500);
 });
-const worth = `(() => { const s = __RIFT_TEST__.getState(), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0); return JSON.stringify({ gold: s.gold, fame: s.rep, goods: sum(s.vault), dishes: s.dishes.length, staff: s.staff.length, furniture: s.layout.length + sum(s.furnitureInv) }); })()`;
+const worth = `(() => { const s = __RIFT_TEST__.getState(), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0); return JSON.stringify({ gold: s.gold, fame: s.rep, goods: sum(s.vault), dishes: s.dishes.length, staff: s.staff.length, furniture: s.layout.length + sum(s.furnitureInv), gear: [s.adv.equipBag, s.adv.gearWait || []].flat().length + sum(s.adv.gearInv) + Object.values(s.adv.equip).filter(id => RIFT_DATA.EQUIP_ITEMS[id]).length }); })()`;
 for (const file of fs.readdirSync(path.join(root, 'tests/saves')).sort()) {
   const save = JSON.parse(fs.readFileSync(path.join(root, 'tests/saves', file), 'utf8')), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0);
   await game('save ' + file, async p => {
@@ -86,7 +86,7 @@ for (const file of fs.readdirSync(path.join(root, 'tests/saves')).sort()) {
     // Written before any script of the game runs, or the game now open would put its own save back.
     const { identifier } = await p.s('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('rift_bistro_v7', ${JSON.stringify(JSON.stringify(save))})` });
     await p.s('Page.navigate', { url }); await sleep(2500); await p.s('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-    const now = JSON.parse(await p.js(worth)), was = { gold: save.gold, fame: save.rep, goods: sum(save.vault), dishes: save.dishes.length, staff: save.staff?.length || 0, furniture: save.layout.length + sum(save.furnitureInv) };
+    const now = JSON.parse(await p.js(worth)), was = { gold: save.gold, fame: save.rep, goods: sum(save.vault), dishes: save.dishes.length, staff: save.staff?.length || 0, furniture: save.layout.length + sum(save.furnitureInv), gear: (save.adv?.equipBag?.length || 0) + sum(save.adv?.gearInv) };
     for (const k in was) if (!(now[k] >= was[k] * (k === 'goods' ? .95 : k === 'gold' ? .97 : k === 'fame' ? .99 : 1))) faults.push(`save ${file}: ${k} ${was[k]} -> ${now[k]}`);   // the diner is open: wages, a delivery and a meal may come first
     await p.enter(); await sleep(1500);
   });

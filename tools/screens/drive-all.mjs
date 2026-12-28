@@ -47,7 +47,7 @@ try {
   // Every boss: their names differ most in length.
   for (let i = 0; i < 5; i++) { await click(`[data-raid="${i}"]`, 600); await shot('16-raid-' + i); } await click('[data-raid="0"]', 400);
   await click('btnTrip', 900); await shot('16-trip');
-  for (const t of ['gear', 'store']) { await click(`[data-page="trip:${t}"]`, 400); await shot('16-trip-' + t); if (t === 'store') await sweep('store', '.store-tile', '.store-detail'); } await click('btnTrip', 400); await click('btnCamp', 600); await shot('16-skills'); await sweep('skills', '.tree-node', '.tree-detail'); await click('btnCamp', 400);
+  for (const t of ['gear', 'store', 'make']) { await click(`[data-page="trip:${t}"]`, 400); await shot('16-trip-' + t); if (t !== 'gear') await sweep(t, '.store-tile', '.store-detail'); } await click('btnTrip', 400); await click('btnCamp', 600); await shot('16-skills'); await sweep('skills', '.tree-node', '.tree-detail'); await click('btnCamp', 400);
   await js("__RIFT_TEST__.getState().adv.route={events:['duel','fish','search'],index:0,foe:1}");
   await click('expedition',400); await shot('16-event');
   await click('advKey1',350);

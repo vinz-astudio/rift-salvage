@@ -204,14 +204,14 @@
   // A piece for a place that is still empty.
   const spareGear = () => { const a = S().adv, own = Object.keys(a.gearInv).filter(k => a.gearInv[k] > 0).map(id => [id, D.EQUIP_ITEMS[id].slot]).concat(a.equipBag.map(e => [e.uid, e.slot])); return own.find(([, slot]) => !a.equip[slot]) || null; };
   function toGear() {
-    const one = spareGear(), way = toPage('trip', 'btnTrip', 'trip', one ? 'gear' : 'store', _t('装备属性'), one ? _t('装备配置') : _t('装备仓库'));
+    const one = spareGear(), way = toPage('trip', 'btnTrip', 'trip', one ? 'gear' : 'make', _t('装备属性'), one ? _t('装备配置') : _t('装备制作'));
     if (way) return way;
     if (!one) return has('[data-craft]:not(:disabled)') ? ['[data-craft]', _t('点「制作」')] : ['[data-new]', _t('选一件材料足够的装备来制作')];
     const key = `#gearPick [data-equip="${one[0]}"]`;
     return has(key) ? [key, _t('点「装备」，穿上它')] : [`[data-place="${one[1]}"]`, _t`点「${D.EQUIP_SLOTS.find(x => x.id === one[1]).name}」的格子`];
   }
   function toCraft() {
-    const way = toPage('trip', 'btnTrip', 'trip', 'store', _t('装备属性'), _t('装备仓库'));
+    const way = toPage('trip', 'btnTrip', 'trip', 'make', _t('装备属性'), _t('装备制作'));
     if (way) return way;
     return has('[data-craft]:not(:disabled)') ? ['[data-craft]', _t('点「制作」')] : ['[data-new="lid_shield"]', _t`选「${D.EQUIP_ITEMS.lid_shield.name}」`];
   }

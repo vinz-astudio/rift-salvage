@@ -49,6 +49,7 @@
     for (const id of mine.learn) add(`[data-node="${id}"]`, `[data-branch="${window.RIFT_ADVENTURE.TREE[id].col}"]`, '[data-page="skills:tree"]', '#btnCamp', TRIP);   // data-branch: the tree may show one branch at a time
     for (const i of mine.slots) add(`.skill-slot:has([data-skill="${i}"]), [data-slotpick="${i}"]`, '[data-page="skills:slots"]', '#btnCamp', TRIP);
     for (const { id, place } of mine.wear) add(`[data-own="${id}"], #gearPick [data-equip="${id}"]`, `[data-place="${place}"]`, '[data-page="trip:store"]', '#btnTrip', TRIP);
+    if (mine.wait) add('#gearWait', '[data-page="trip:store"]', '#btnTrip', TRIP);      // gear that found no place, until the store is tidied
     // Factory
     const now = Date.now(), plots = farmPlots(), makers = farmMakers(), ripe = p => p.end && p.end <= now;
     const freePlot = plots.some(p => !p.end && !p.auto), freeMaker = makers.some(m => !m.end);
@@ -100,7 +101,7 @@
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(),
+    openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(),
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,
