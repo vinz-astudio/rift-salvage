@@ -294,7 +294,7 @@
       front.elapsed = (front.elapsed || 0) + 1;
       if (live ? front.arrived : front.elapsed >= 1) {
         state.checkoutQueue.shift();
-        advanceDailyQuest('serve_customer', 1);
+        advanceDailyQuest('serve_customer', 1); if (state.dinerName) noteGuide('serve_named');
         noteMeal(false);
         const base = Math.round(front.price * (front.linger ? D.LINGER.pay : 1));
         let poisoned = false;

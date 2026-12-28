@@ -165,6 +165,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ownedFloors: ['checker'],
     bossSprite: 8,
     bossPicked: false,
+    dinerName: '',   // given by the player; '' while the diner has none (D.DINER_NAME)
     staffMarket: { hourIdx: -1, list: [] },
     walls: { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [{ id: 'w_neon', side: 'L', slot: 0 }, { id: 'w_window', side: 'R', slot: 2 }] },
     daily: { date: '', quests: [] },
@@ -457,6 +458,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!save.ownedFloors.includes(save.floorStyle)) save.ownedFloors.push(save.floorStyle);
     if (!Number.isInteger(save.bossSprite) || save.bossSprite < 0 || save.bossSprite > 15) save.bossSprite = 8;
     if (typeof save.bossPicked !== 'boolean') save.bossPicked = false;
+    save.dinerName = D.DINER_NAME.read(save.dinerName);
     if (!save.staffMarket || typeof save.staffMarket !== 'object' || !Array.isArray(save.staffMarket.list)) {
       save.staffMarket = { hourIdx: -1, list: [] };
     }
@@ -5506,7 +5508,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       front.elapsed = (front.elapsed || 0) + 1;
       if (live ? front.arrived : front.elapsed >= 1) {
         state.checkoutQueue.shift();
-        advanceDailyQuest('serve_customer', 1);
+        advanceDailyQuest('serve_customer', 1); if (state.dinerName) noteGuide('serve_named');
         noteMeal(false);
         const base = Math.round(front.price * (front.linger ? D.LINGER.pay : 1));
         let poisoned = false;
@@ -7574,7 +7576,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now === meShown) return;
     meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
   }
+  // The sign with the name of the diner, below the time of day. A press gives it another one.
+  let signShown = null;
+  function paintSign() {
+    if (state.dinerName === signShown) return;
+    signShown = state.dinerName; _t.own?.(signShown);
+    $('dinerSignName').textContent = signShown || _t('给餐馆起个名字'); $('dinerSignName').translate = !signShown;
+    $('dinerSign').classList.toggle('bare', !signShown);
+  }
   function updateHUD() {
+    paintSign();
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
     for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
     $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;
@@ -9178,6 +9189,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   if ($('bossLookModal')) $('bossLookModal').onclick = e => { if (e.target === $('bossLookModal')) $('closeBossLook').click(); };
 
+  // The name of the diner: asked again until it can be used, or the player gives up. An empty one takes the name down.
+  async function nameDiner(typed = state.dinerName, trouble = '') {
+    const N = D.DINER_NAME;
+    const said = await ASK.text({ title: state.dinerName ? _t('改餐馆名') : _t('给餐馆起个名字'), text: trouble || _t`最多 ${N.room / 2} 个汉字或 ${N.room} 个字母。别的玩家也看得到，随时能改。`, value: typed, max: 60, yes: _t('挂上招牌') });
+    if (said === null) return;
+    const { name, why } = N.check(said);
+    if (why) return nameDiner(why === 'odd' ? name : said, why === 'long' ? _t`太长了，最多 ${N.room / 2} 个汉字或 ${N.room} 个字母。` : why === 'rude' ? _t('这个名字不能用，换一个吧。') : _t('有些字符不能用，已经去掉了。这样可以吗？'));
+    if (name === state.dinerName) return;
+    state.dinerName = name; if (name) noteGuide('name_diner');
+    markPlayed(); saveState(); updateHUD(); window.dispatchEvent(new Event('rift-diner-name'));
+    cue('make'); toast(name ? _t`🏪 「${name}」挂上招牌了` : _t('招牌取下来了'));
+  }
+  $('dinerSign').onclick = () => nameDiner();
+
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
   let visitScene = null, lineAtHome = '';
   // What the view reports goes to the diner it shows.
@@ -9398,7 +9423,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openAccount: openAccountModal, openLook: openBossLookModal,
+    openAccount: openAccountModal, openLook: openBossLookModal, nameDiner: () => nameDiner(),
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,

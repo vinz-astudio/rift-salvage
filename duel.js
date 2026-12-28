@@ -155,7 +155,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (any) { d.seen = d.seen.slice(-60); keep(); G.hud(); }
     }
     // The sign on the server: again when the set, the name or the look changed.
-    const signOf = () => { const w = who(); return { uid: w.uid, code: w.code, name: w.name, look: w.look, frame: w.frame, v: doorNow().v, auto: !!doorNow().auto }; };
+    const signOf = () => { const w = who(); return { uid: w.uid, code: w.code, name: D.DINER_NAME.seal(w).name, look: w.look, frame: w.frame, v: doorNow().v, auto: !!doorNow().auto }; };
     async function hang() {
       const d = S(); if (!doorNow()) return true;
       const sign = signOf(), text = JSON.stringify(sign); if (d.sent === text) return true;
@@ -303,7 +303,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (page !== 'target') return;
         tries = pass;
         if (!card || !sign) { news = _t('这家店现在不接受踢馆。'); page = 'home'; from = ''; if (!list) load(); return draw(); }
-        target = { uid, name: card.name, rep: card.rep, look: card.bossSprite, frame: card.badge?.frame, v: sign.v, auto: !!sign.auto, full: full(gate), met: !!met, room: R.sumAtKeeper - (gate?.day === dayOf(Date.now()) ? gate.sum || 0 : 0) };
+        target = { uid, name: card.name, diner: card.diner, rep: card.rep, look: card.bossSprite, frame: card.badge?.frame, v: sign.v, auto: !!sign.auto, full: full(gate), met: !!met, room: R.sumAtKeeper - (gate?.day === dayOf(Date.now()) ? gate.sum || 0 : 0) };
         const can = offer(); stake = can.includes(stake) ? stake : can[Math.min(1, can.length - 1)] || 0;
       } catch (e) { news = trouble(e); page = 'home'; from = ''; }
       draw();
@@ -318,7 +318,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = '';
       if (!target) { el('socialBody').innerHTML = `<div class="social-empty">${_t('正在打听这家店…')}</div>`; el('socialFoot').innerHTML = ''; return; }
       const can = offer(), why = target.test ? '' : !left() ? _t`今天的 ${R.perDay} 次用完了，明天再来。` : target.met ? _t('这套守门你已经踢过了，等这位店长换了守门再来。') : !leftAt(target.uid) ? _t`今天已经踢过这家店 ${R.perDiner} 次了。` : target.full || target.room < R.stakes[0] ? _t('这家店今天被踢够了，明天再来。') : !can.length ? _t`双方的名声都要在 ${R.stakes[0] + D.FAME.floor} 以上。` : '';
-      el('socialBody').innerHTML = `<div class="friend-card">${H.face(target.look, target.frame, 54)}<div class="friend-who"><b>${raw(target.name)}</b><small>${FAMOUS}${D.money(target.rep)}</small></div></div>
+      el('socialBody').innerHTML = `<div class="friend-card">${H.face(target.look, target.frame, 54)}<div class="friend-who"><b>${raw(target.diner || target.name)}</b>${target.diner ? `<small>${_t`店长 ${raw(target.name)}`}</small>` : ''}<small>${FAMOUS}${D.money(target.rep)}</small></div></div>
         <div class="social-sub">${_t('押多少名声？')}</div><div class="duel-stakes">${R.stakes.map(v => `<button data-dstake="${v}" aria-pressed="${v === stake}" ${can.includes(v) ? '' : 'disabled'}>${FAMOUS}<b>${v}</b></button>`).join('')}</div>
         <div class="social-note">${_t('输的一方把押的名声送给对方，平分算对方守住。')}</div>
         <div class="social-note">${target.test ? _t('测试赛：不限次数，名声不会真的变。') : _t`今天还能踢 ${left()} / ${R.perDay} 次，这家店今天还能押 ${Math.max(0, target.room)} 名声。`}</div><div class="social-note">${target.auto || target.test && !testDoor().set ? _t('这家店自动守门，每场现场随机。') : _t('这家店的守门是店长亲手设的，同一套只能踢一次。')}</div>${why ? `<div class="duel-note">${why}</div>` : ''}`;
@@ -378,14 +378,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', start = Array.from({ length: 8 }, () => letters[Math.floor(Math.random() * 32)]).join('');
         const near = friends().map(f => f.uid).slice(0, 30), [pass, some, known] = await Promise.all([api().pass(), api().some(start, R.shown + 1), near.length ? api().signs(near) : []]), seen = new Set([user().uid]);
         tries = pass; list = [...known.map(x => ({ ...x, friend: true })), ...some].filter(x => x?.uid && !seen.has(x.uid) && seen.add(x.uid)).slice(0, R.shown + known.length);
-        list.forEach(x => _t.own?.(String(x.name || '').slice(0, 20)));
+        list.forEach(x => { Object.assign(x, D.DINER_NAME.open(x.name)); _t.own?.(x.name); _t.own?.(x.diner); });
       } catch (e) { list = []; news = trouble(e); }
       if (page === 'home') draw();
     }
     function drawHome() {
       const d = S(), t = G.gm ? testDoor() : null;
       el('socialTitle').textContent = _t('🔪 踢馆'); el('socialTabs').innerHTML = ''; el('socialFoot').innerHTML = '';
-      const line = x => `<div class="friend-card">${H.face(x.look, H.readBadge({ frame: x.frame }).frame, 46)}<div class="friend-who"><b>${raw(String(x.name || '').slice(0, 20) || _t('无名店长'))}</b><small>${x.friend ? _t('好友') : 'ID ' + raw(String(x.code || '').slice(0, 8))}</small></div><button class="pill-btn ok" data-dfoe="${esc(x.uid)}">${_t('踢馆')}</button></div>`;
+      const line = x => `<div class="friend-card">${H.face(x.look, H.readBadge({ frame: x.frame }).frame, 46)}<div class="friend-who"><b>${raw(x.diner || x.name || _t('无名店长'))}</b>${x.diner ? `<small>${_t`店长 ${raw(x.name || _t('无名店长'))}`}</small>` : ''}<small>${x.friend ? _t('好友') : 'ID ' + raw(String(x.code || '').slice(0, 8))}</small></div><button class="pill-btn ok" data-dfoe="${esc(x.uid)}">${_t('踢馆')}</button></div>`;
       // One door: automatic, or set by hand.
       const gate = (name, id, set, draft, more = '') => `<div class="friend-card duel-door"><div class="friend-who"><b>${name}</b><small>${draft ? _t('还没设完，先用原来的守门') : set ? _t('亲手设的：每回合从你的 3 种里随机出一个，同一个人只能踢一次') : _t('每场现场随机，谁也摸不透')}</small></div>${more}<div class="duel-mode" role="group"><button id="${id}Auto" aria-pressed="${!set}">${_t('自动')}</button><button id="${id}Set" aria-pressed="${!!set}">${set || draft ? _t('亲手设 · 修改') : _t('亲手设')}</button></div></div>`;
       el('socialBody').innerHTML = `${news ? `<div class="duel-note">${news}</div>` : ''}<div class="social-note">${_t('比刀工：互切三次豆腐，切得越接近对半分越高。总分高的赢走押上的名声。')}</div>
