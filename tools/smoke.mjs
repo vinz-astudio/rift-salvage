@@ -22,7 +22,7 @@ await game('new player', async (p, press) => {
   await p.enter();
   await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 50000; s.rep = 400; document.getElementById('btnDemoSupply').click(); })()`); await sleep(1500);
   await press('btnAccount'); for (const t of ['feedback', 'screen', 'guide']) await press(`[data-atab=${t}]`); await press('closeAccount');
-  for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market']]]) { await press(key); for (const t of pages) await press(`[data-page="${t}"]`); await press(key); }
+  for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market', 'kitchen:stock']]]) { await press(key); for (const t of pages) await press(`[data-page="${t}"]`); await press(key); }
   await press('btnCodex'); await press('.vault-card'); for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore']) await press(key); await press('btnModeRest', 600);
   await press('btnDaily'); await press('btnDaily');
   await press('btnEditLayout', 900); await press('btnBuildDone', 700);
