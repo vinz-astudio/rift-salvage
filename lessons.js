@@ -157,7 +157,7 @@
       ['boss', _t('挑战 1 次首领'), _t('花 1 点传送能源。打输也能按打掉的血量拿到一部分。'), () => n('boss'), 1, raid(_t('选「简单」，再点「挑战」'))]
     ], [
       ['easy', _t('打赢一位「简单」首领'), _t('五位首领各掉一类素材，先挑缺的打。'), () => beaten(0), 1, raid(_t('穿好装备，再点「挑战」'))],
-      ['rateA', _t('拿到 A 级评级'), _t('打得快、连击高、少按空，评级就高，掉得也多。A 级后，每周亲手打赢一次，还会开放「速战」。'), () => rated('A'), 1, raid(_t('先练习几次，再点「挑战」'))]
+      ['rateA', _t('拿到 A 级评级'), _t('打得快、连击高、少按空，评级就高，掉得也多。'), () => rated('A'), 1, raid(_t('先练习几次，再点「挑战」'))]
     ], [
       ['normal', _t('打赢一位「普通」首领'), _t('普通最好掉到 IV 级。左右滑动卡片换难度。'), () => beaten(1), 1, raid(_t('左右滑动卡片，换成「普通」'))],
       ['rateS', _t('拿到 S 级评级'), _t('S 级以上才会掉装备。'), () => rated('S'), 1, raid(_t('先练习几次，再点「挑战」'))]
@@ -266,7 +266,11 @@
   }));
   const byId = Object.fromEntries(ALL.map(t => [t.id, t])), topicOf = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 
-  const got = t => S().lessons.got.includes(t.id), reached = t => t.count() >= t.goal, ready = t => !got(t) && reached(t);
+  // A lesson of a feature that is still closed (app.js, featureOpen) waits: it has no key that leads in, nothing to claim and no bar. A topic or one task of it.
+  const FEATURE_OF = { social: 'friends', duel: 'duel', event: 'event', 'farm.make': 'shop' };
+  const featureOf = t => FEATURE_OF[t.id] || FEATURE_OF[t.topic?.id], closed = t => { const f = featureOf(t); return !!f && G.featureOpen?.(f) === false; };
+  const need = t => G.featureNeed(featureOf(t));
+  const got = t => S().lessons.got.includes(t.id), reached = t => t.count() >= t.goal, ready = t => !got(t) && reached(t) && !closed(t);
   const tasks = topic => topic.levels.flat(), full = list => list.every(got), taken = list => list.filter(got).length;
   const current = () => { const t = byId[S().lessons.on]; return t && !got(t) ? t : null; };
 
@@ -305,6 +309,7 @@
     if (was !== undefined && row()) { box.scrollTop += row().getBoundingClientRect().top - was; G.toast('✓ ' + news); }   // the line on top is out of sight
   }
   function start(t) {
+    if (closed(t)) return void G.toast(need(t));
     if (ready(t)) return claim(t);
     S().lessons.on = t.id; G.save();
     $('accountModal').classList.remove('open');
@@ -317,7 +322,7 @@
   function rowOf(t) {
     const done = got(t), ok = ready(t), on = current() === t;
     const part = !done && !ok && t.goal > 1 ? ` <small>${Math.max(0, Math.min(t.goal, Math.floor(t.count())))}/${t.goal}</small>` : '';
-    const key = done ? `<span>✓ ${_t('已领取')}</span>` : `<button class="pill-btn ${ok ? 'ok' : 'amber'}" data-lesson="${t.id}">${ok ? _t('领取') : on ? _t('继续') : _t('去做')}</button>`;
+    const key = done ? `<span>✓ ${_t('已领取')}</span>` : closed(t) ? `<span class="lesson-lock">🔒 ${need(t)}</span>` : `<button class="pill-btn ${ok ? 'ok' : 'amber'}" data-lesson="${t.id}">${ok ? _t('领取') : on ? _t('继续') : _t('去做')}</button>`;
     return `<li class="${done ? 'done' : on ? 'now' : ''}" data-row="${t.id}"><div><b>${t.title}${part}</b><p>${t.how}</p></div><div class="lesson-pay"><em>${COIN}${t.gold}</em>${key}</div></li>`;
   }
   const giftLine = g => (g.energy ? `<b><i class="coin energy"></i>+${g.energy}</b>` : '') + Object.entries(g.items || {}).map(([id, k]) => `<span>${G.itemIco(D.ITEMS[id])}${D.ITEMS[id].name} ×${k}</span>`).join('');
@@ -328,6 +333,7 @@
   function openTopic(id, news = '') {
     const topic = topicOf[id];
     if (!topic) return openHub();
+    if (closed(topic)) return void G.toast(need(topic));
     const list = tasks(topic), many = list.filter(ready).length, on = current(), next = list.find(ready) || (on?.topic === topic ? on : list.find(t => !got(t)));
     Q.sheet(topic.art, _t`教程任务 · 已完成 ${taken(list)}/${list.length}`, topic.title, (news ? `<div class="lesson-news">✓ ${news}</div>` : '')
       + topic.levels.map((tier, lv) => `<section class="lesson-level"><h3><span>${LEVELS[lv].name}</span><small>${taken(tier)}/${tier.length}</small></h3><ul>${tier.map(rowOf).join('')}</ul>${levelLine(topic, lv)}</section>`).join(''),
@@ -335,8 +341,8 @@
     $('guideBody').querySelectorAll('[data-lesson]').forEach(b => { b.onclick = () => start(byId[b.dataset.lesson]); });
   }
   function cardOf(t) {
-    const list = tasks(t), pay = list.some(ready);
-    return `<button class="lesson-card ${full(list) ? 'over' : ''} ${pay ? 'pay' : ''}" data-lessons="${t.id}">${Q.mini(t.art)}<span><b>${t.title}</b><small>${pay ? _t('可以领奖') : full(list) ? _t('全部完成') : `${taken(list)}/${list.length}`}</small></span><i aria-hidden="true">${t.levels.map(x => `<u class="${full(x) ? 'on' : ''}"></u>`).join('')}</i></button>`;
+    const list = tasks(t), pay = list.some(ready), shut = closed(t);
+    return `<button class="lesson-card ${full(list) ? 'over' : ''} ${pay ? 'pay' : ''} ${shut ? 'shut' : ''}" data-lessons="${t.id}">${Q.mini(t.art)}<span><b>${shut ? '🔒 ' : ''}${t.title}</b><small>${shut ? need(t) : pay ? _t('可以领奖') : full(list) ? _t('全部完成') : `${taken(list)}/${list.length}`}</small></span><i aria-hidden="true">${t.levels.map(x => `<u class="${full(x) ? 'on' : ''}"></u>`).join('')}</i></button>`;
   }
   function openHub(news = '') {
     const many = ALL.filter(ready).length, on = current();
@@ -350,6 +356,7 @@
   // For the "?" pages: the tasks of that feature. For the daily page and Settings: a row that is always there.
   function helpKey(id) {
     const t = topicOf[id], list = t ? tasks(t) : ALL;
+    if (t && closed(t)) return { text: '🔒 ' + need(t), pay: false, open: () => G.toast(need(t)) };
     return { text: t ? _t`这个功能的教程任务 ${taken(list)}/${list.length}` : _t`全部教程任务 ${taken(list)}/${list.length}`, pay: list.some(ready), open: () => openTopic(id) };
   }
   const row = () => `<button class="quest-row lesson-row" id="lessonRow"><span><b>${_t('教程任务')}</b><small>${ALL.some(ready) ? _t('有奖励可以领') : _t('每个功能一套，分三级，都有奖励')}</small></span><i>${taken(ALL)}/${ALL.length} ›</i></button>`;

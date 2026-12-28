@@ -205,7 +205,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
-    open: { all: false, foods: [], gifts: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far
+    open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS)
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
@@ -429,6 +429,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const op = obj(save.open) ? save.open : {}, lastLevel = D.FLOORS.length;
     save.open = { all: op.all === true, foods: [...new Set((Array.isArray(op.foods) ? op.foods : []).filter(id => typeof id === 'string' && D.OPEN_FOODS[id]))],
       gifts: [...new Set((Array.isArray(op.gifts) ? op.gifts : []).filter(n => Number.isInteger(n) && n > 1 && n <= lastLevel))].sort((a, b) => a - b),
+      feats: [...new Set((Array.isArray(op.feats) ? op.feats : []).filter(id => D.FEATURE_IDS.includes(id)))],
       ...(obj(op.part) && Object.keys(op.part).length ? { part: Object.fromEntries(Object.entries(op.part).map(([lv, n]) => [whole(lv, lastLevel), whole(n, 9)]).filter(([lv, n]) => lv > 1 && n > 0)) } : {}) };
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     save.duel = window.RIFT_DUEL.normalize(save.duel);
@@ -901,7 +902,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
       if (!saved.story) parsed.story = { seen: [], old: true };   // a save from before the story: story.js sorts out what it has reached
-      if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [] };   // a save from before the levels opened things locks nothing at all
+      if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -1118,7 +1119,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function mergeOpen(a, b) {
     const join = (x, y) => [...new Set([...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])])], gifts = join(a?.gifts, b?.gifts).sort((p, q) => p - q), part = {};
     for (const lv of join(Object.keys(a?.part || {}), Object.keys(b?.part || {}))) if (!gifts.includes(+lv)) part[lv] = Math.max(a?.part?.[lv] || 0, b?.part?.[lv] || 0);
-    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, ...(Object.keys(part).length ? { part } : {}) };
+    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, feats: join(a?.feats, b?.feats), ...(Object.keys(part).length ? { part } : {}) };
   }
   // The recipe a gift hands over: a tier gives a random open recipe of it that is not learned yet; an id gives that recipe, or if it is known another open one of its tier. Null: none open.
   function giftRecipe(gift) {
@@ -1153,8 +1154,56 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const looksName = (kind, id) => (kind === 'item' ? D.WALL_ITEMS : kind === 'outdoor' ? D.OUTDOOR_ITEMS : kind === 'front' ? D.FRONT_STYLES : kind === 'floor' ? D.FLOOR_STYLES : kind === 'base' ? D.WALL_BASES : kind === 'paper' ? D.WALL_PAPERS : D.WALL_COLORS).find(x => x.id === id);
   const giftGroup = (lv, gifts) => gifts.length && { title: _t('送你的菜谱'), count: gifts.length, html: gifts.map(r => `<i class="gift">${D.dishPic(r)}<b>${plainName(r.name.replace(_t('【UR】'), ''))}</b></i>`).join('') };
+  // ---- Features that open one at a time: some at a diner level (D.FEATURE_LEVEL), some with boss wins. featureOpen asks, and every key, page, dot, quest, lesson and letter
+  // that leads into one asks first. What is in use is open; what once opened is kept in state.open.feats, so unlocking never closes again. `open.all` has them all.
+  const winsAt = () => window.RIFT_ADVENTURE.bossesBeaten(state.bestTimes);
+  const FEATURES = [
+    { id: 'friends', ico: '🤝', name: _t('逛街和好友'), about: _t('去别人的店吃饭，加好友，互相拜访。'), level: D.FEATURE_LEVEL.friends, used: () => !!state.social?.friends?.length },
+    { id: 'rank', ico: '🏆', name: _t('排行和成就'), about: _t('和好友、全部玩家比成绩，领头像框和勋章。'), level: D.FEATURE_LEVEL.rank, used: () => false },
+    { id: 'duel', ico: '🔪', name: _t('踢馆'), about: _t('和别的店长比刀工，赢走对方押上的名声。'), level: D.FEATURE_LEVEL.duel, used: () => !!(state.duel?.auto || state.duel?.set) },
+    { id: 'event', ico: '🌀', name: _t('每周活动'), about: _t('每周一位打不死的首领，比总伤害，领奖励。'), bosses: 3,
+      used: () => { const h = window.RIFT_HONORS.of(state); return !!(h.event.best || h.event.used || h.event.sent || h.prizes.length); } },
+    { id: 'shop', ico: '⚗️', name: _t('加工坊'), about: _t('在工厂把 III 级食材做成更高级的。'), win: 'normal',
+      used: () => !!(state.makers?.some(m => m?.id) || D.FARM.halls.slice(0, state.farmHalls || 0).some(h => h.kind === 'make')) },
+    { id: 'sweep', ico: '⚡', name: _t('速战'), about: _t('打赢过的首领，不用再打，直接领奖励。'), win: 'any', used: () => false }
+  ];
+  const featureMet = f => f.level ? dinerLevel() >= f.level : f.bosses ? winsAt() >= f.bosses : f.win === 'normal' ? window.RIFT_ADVENTURE.normalBeaten(state.bestTimes) : winsAt() > 0;
+  const featureOf = id => FEATURES.find(f => f.id === id);
+  const featureOpen = id => { const f = featureOf(id); return !f || allOpen() || !!state.open?.feats?.includes(id) || featureMet(f) || f.used(); };
+  // What opens it, in the words of a closed key's toast.
+  function featureNeed(id) {
+    const f = featureOf(id);
+    return f.level ? _t`扩建到 ${f.level} 级开放` : f.bosses ? _t`再打败 ${Math.max(1, f.bosses - winsAt())} 位首领开放` : f.win === 'normal' ? _t('打赢一位「普通」首领开放') : _t('打赢一位首领开放');
+  }
+  // A closed key says what opens it, once. True when it was closed.
+  const featureShut = id => { if (featureOpen(id)) return false; toast(featureNeed(id)); return true; };
+  // Keeps what is open for good. A boss win (byWin) also puts what it opened on the list for its card.
+  let newFeatures = [];
+  function lockIn(byWin = false) {
+    const o = state.open;
+    if (!o || allOpen()) return [];
+    o.feats ||= [];
+    const fresh = FEATURES.filter(f => !o.feats.includes(f.id) && (featureMet(f) || f.used()));
+    for (const f of fresh) o.feats.push(f.id);
+    if (byWin) newFeatures.push(...fresh.filter(f => !f.level));
+    return fresh;
+  }
+  const featureRows = list => list.map(f => `<i class="gift"><span aria-hidden="true">${f.ico}</span><b>${f.name}<small>${f.about}</small></b></i>`).join('');
+  // The card of a feature a boss win opened, shown once the result page is closed.
+  function tellFeatures() {
+    if (!newFeatures.length || away) return;
+    const list = newFeatures; newFeatures = [];
+    cue('upgrade');
+    Promise.resolve(ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: _t('新玩法'), text: `<span class="opens"><span class="opens-group"><b>${_t('新玩法')}<em>${list.length}</em></b><span class="opens-pics">${featureRows(list)}</span></span></span>`, yes: _t('好') })).catch(() => {});
+  }
+  // The fold on the expansion page: what is still to come, and what opens it. A save with everything open has no such page.
+  function comingFold() {
+    const list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id));
+    return list.length ? `<details class="rule-fold coming-fold" data-fold="coming"><summary>${_t('以后还会开放')}</summary><ul>${list.map(f => `<li><span aria-hidden="true">${f.ico}</span> <b>${f.name}</b> <small>${featureNeed(f.id)}</small></li>`).join('')}</ul></details>` : '';
+  }
   // The groups of the card of an expansion, in this order: each is (level, what was given) => { title, count, html } or null. Later features add theirs before the gifts.
   const openGroups = [
+    lv => { const list = FEATURES.filter(f => f.level === lv); return list.length && { title: _t('新玩法'), count: list.length, html: featureRows(list) }; },
     lv => { const ids = opensAt(lv).foods; return ids.length && { title: _t('新食材'), count: ids.length, html: ids.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') }; },
     lv => { const list = opensAt(lv).furn.map(id => D.FURNITURE.find(f => f.id === id)).filter(Boolean); return list.length && { title: _t('新家具'), count: list.length, html: list.map(f => `<i title="${plainName(f.name)}">${furnitureIcon(f)}</i>`).join('') }; },
     lv => { const list = opensAt(lv).looks.map(([kind, id]) => [kind, looksName(kind, id)]).filter(x => x[1]); return list.length && { title: _t('新外观'), count: list.length,
@@ -1172,6 +1221,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // After an expansion to the level now reached: the gifts, then the card.
   function afterExpand() {
+    lockIn();
     const gifts = handOutGifts();
     saveState();
     showOpens(dinerLevel(), gifts);
@@ -1188,7 +1238,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function nextOpens() {
     const lv = dinerLevel() + 1, o = lv <= D.FLOORS.length && opensAt(lv);
     if (!o) return '';
-    const parts = allOpen() ? [] : [o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
+    const parts = allOpen() ? [] : [...FEATURES.filter(f => f.level === lv).map(f => f.name), o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
     parts.push(o.gifts && _t`送 ${o.gifts} 道`);
     const list = parts.filter(Boolean);
     return list.length ? _t('下一级开放：') + list.join(' · ') : '';
@@ -1236,7 +1286,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const d = ms ? new Date(ms) : new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || state[t.needs]?.auto || state[t.needs]?.set);
+  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || (state[t.needs]?.auto || state[t.needs]?.set) && featureOpen(t.needs));
   function ensureDailyQuests() {
     const today = todayKey();
     if (state.daily.date === today && Array.isArray(state.daily.quests) && state.daily.quests.length === 4) {
@@ -6712,7 +6762,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const now = D.FLOORS[state.floor], next = D.FLOORS[state.floor + 1], deeds = floorDeeds(next), fee = next && floorReady({ ...next, cost: 0 }) ? `data-fee="${next.cost}"` : '';
     // One line under the expansion: what the next level opens.
     const opens = next && nextOpens();
-    pane.innerHTML = ('<div id="dinerInfo"></div>' + _t`<div class="card-list">
+    drawFolds(pane, ('<div id="dinerInfo"></div>' + _t`<div class="card-list">
         <div class="card-row ${next ? '' : 'done'}">
           <div class="rec-ico">🏗️</div>
           <div class="rec-info">
@@ -6741,7 +6791,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           </button>
         </div>
       `;
-    }).join('') + `</div>`).replace(/<\/div>(\s*<button class="craft-btn)/, (m, rest) => (opens ? `<div class="rec-desc next-opens">${opens}</div>` : '') + '</div>' + rest);
+    }).join('') + `</div>`).replace(/<\/div>(\s*<button class="craft-btn)/, (m, rest) => (opens ? `<div class="rec-desc next-opens">${opens}</div>` : '') + '</div>' + rest) + (next ? comingFold() : ''));
     renderDinerInfo();
 
     $('btnExpand').onclick = () => floorReady(next) && mayUse(next.parts, () => {
@@ -7238,6 +7288,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const had = state.had ||= {};
       for (const [tab, list] of goneAgain) for (const e of list()) if (e.have) had[tab + ':' + e.id] = 1;
       window.RIFT_HONORS.note(state);
+      lockIn();
     } catch (err) { console.warn(err); }                       // never in the way of saving
   }
   const hadOnce = (tab, e) => !!(e.have || state.rares.includes(e.id) || state.had?.[tab + ':' + e.id]);
@@ -8063,6 +8114,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     itemIco, mayUse, pickKey: PICK.key,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
     foodPool: (tier, cats, pure) => foodPool(tier, cats, new Set(), pure), opened: (id, wall) => wall ? lookOpen('item', id) : furnOpen(id),   // what the diner's level has opened
+    feature: featureOpen, featureNeed, bossWon: () => lockIn(true), news: tellFeatures,   // features that wait for boss wins: the card comes after the result page
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
@@ -8186,7 +8238,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (plan.lv > (state.farmLv || 1)) return { ...needs, lack: 'level', block: _t`工厂 Lv.${plan.lv} 解锁` };
     // Robots only grow on from what is there. Turning other food into a first sample is the player's choice.
     if (robot && seeds && !sample) return { ...needs, block: _t('缺样本') };
-    if (!sample && tier > F.startTier) return { ...needs, block: times > 1 ? _t`样本不够，需要 ${seeds} 份` : _t('缺 1 份样本，先在加工坊做，或去探索') };
+    if (!sample && tier > F.startTier) return { ...needs, block: times > 1 ? _t`样本不够，需要 ${seeds} 份` : featureOpen('shop') ? _t('缺 1 份样本，先在加工坊做，或去探索') : _t('缺 1 份样本，去探索找') };
     if (!sample && (plan.seed || !known(id))) {
       needs.parents = takePieces(parentPiles(id), parents);
       if (!needs.parents) {
@@ -8351,6 +8403,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function makeBlock(id, times = 1) {
     const plan = D.makePlan(id);
+    if (!featureOpen('shop')) return featureNeed('shop');
     if (plan.lv > (state.farmLv || 1)) return _t`工厂 Lv.${plan.lv} 解锁`;
     return Object.entries(plan.needs).every(([k, n]) => (state.vault[k] || 0) >= n * times) ? '' : _t('材料不够');
   }
@@ -8520,6 +8573,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     farmChanged();
   }
   function hallBlock(h) {
+    if (h.kind === 'make' && !featureOpen('shop')) return featureNeed('shop');      // the workshop waits for the first win at 普通
     if ((state.farmLv || 1) < h.lv) return _t`工厂 Lv.${h.lv} 解锁`;
     return h.kind === 'grow' && farmPlots().length < F.plots ? _t('先修好前 6 块地') : '';
   }
@@ -8667,6 +8721,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function startOrder(id, need) {
     const makes = D.makePlan(id) && !state.vault[id];      // the first sample comes from the workshop
     const free = (makes ? farmMakers() : farmPlots()).findIndex(p => !p.end && !p.auto);
+    if (makes && !featureOpen('shop')) { toast(featureNeed('shop')); return; }
     if (makes && !farmMakers().length) { toast(_t('先扩建加工坊')); return; }
     if (free < 0) { toast(makes ? _t('机器都在忙') : _t('没有空地，先收获或等一等')); return; }
     openPicker(makes ? 'm' + free : free, !!makes, id);
@@ -9712,10 +9767,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (online.state === 'old') add('#accountModal [data-version]', '#btnAccount');
     // Diner
     if (dinerTrader) add('#traderYes', REST);
-    if (window.RiftCloud?.user && state.social?.requests?.length) add('[data-fyes]', '#meTabFriends', '#btnMe', REST);      // the friends key has its own red number
-    if (window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#meTabMarks', '#btnMe');
-    if (window.RIFT_HONORS.of(state).prizes?.length) add('[data-eprize]', '#raidEvent', TRIP);
-    for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#raidEvent', TRIP);
+    // Nothing leads into a feature that is still closed (featureOpen).
+    if (window.RiftCloud?.user && state.social?.requests?.length && featureOpen('friends')) add('[data-fyes]', '#meTabFriends', '#btnMe', REST);      // the friends key has its own red number
+    if (featureOpen('rank') && window.RIFT_HONORS.isOpen(state)) for (const m of window.RIFT_HONORS.look(state, codexBook())) if (m.ready) add(`[data-claim="${m.id}"]`, '#meTabMarks', '#btnMe');
+    if (featureOpen('event')) {
+      if (window.RIFT_HONORS.of(state).prizes?.length) add('[data-eprize]', '#raidEvent', TRIP);
+      for (const id of window.RIFT_EVENTS.waiting(state)) add(`[data-eclaim="${id}"]`, '#raidEvent', TRIP);
+    }
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (window.RIFT_LESSONS?.ready) add('#btnLessons', REST);
@@ -9799,7 +9857,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait,
+    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),

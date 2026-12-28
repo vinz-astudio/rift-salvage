@@ -148,7 +148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const absent = all ? 0 : friends().filter(f => !list.rows.some(r => r.uid === f.uid)).length;
           const why = hidden(st) === 'gm' ? _t('这个存档用过 GM 功能，所以不显示在榜上。达标奖励照样能领。') : hidden(st) ? _t('你关掉了「在排行榜上显示我」。') : banned?.uids.has(uid) ? _t('你的账号已被移出排行榜。') : at < 0 ? _t('你在这张榜上还没有成绩。') : '';
           main = rows.length ? stand(rows, key) : wait(_t('这张榜还没有成绩。'));
-          lines = rows.slice(3, TOP).map((r, i) => lineOf(r, i + 3, rows, key, i + 4)).join('') + (absent ? `<div class="social-note">${_t`还有 ${absent} 位好友没有上榜：完成最后一次扩建后才会出现。`}</div>` : '');
+          lines = rows.slice(3, TOP).map((r, i) => lineOf(r, i + 3, rows, key, i + 4)).join('') + (absent ? `<div class="social-note">${_t`还有 ${absent} 位好友没有上榜：扩建到 ${D.FEATURE_LEVEL.rank} 级后才会出现。`}</div>` : '');
           bar = mineBar(rows, at, key, place, why);
         }
         main += nextMark() + lines + toggle() + bar;
@@ -162,7 +162,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (el('rankMine')) el('rankMine').onclick = () => { G.cue('tap'); body.querySelector('.podium-spot.me, .rank.me')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
       bindToggle(draw);
     }
-    // The switch to stay off the boards. The page of the event has it too: the event is open to everybody, the boards only later.
+    // The switch to stay off the boards. The page of the event has it too: the event opens after three bosses, the boards at diner level 4.
     const toggle = () => hidden(G.state) === 'gm' ? '' : `<label class="gm-switch rank-switch"><span><b>${_t('在排行榜上显示我')}</b><small>${_t('关掉后别人看不到你的成绩，奖励照样能领。')}</small></span><input type="checkbox" role="switch" id="rankOn" ${H.of(G.state).off ? '' : 'checked'}></label>`;
     function bindToggle(redraw) {
       const sw = el('rankOn'), h = H.of(G.state); if (!user() || !sw) return;
@@ -170,7 +170,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // rest: called after every cloud save, so scores also move while nobody looks at the boards.
     return { line: lineOf, bind, toggle, bindToggle, paint, hidden: () => hidden(G.state), banned: listBanned, me: () => { const { uid, code, name, diner, look, frame, medals } = mine(G.state, who(), book()); return { uid, code, name, diner, look, frame, medals }; },
-      // Before the last floor.
+      // Before diner level 4. The boards always open on the friends list; the switch to all players stays.
       closed(list, left, text) { board = list?.[0] || 'codex'; el('socialBody').innerHTML = wait(left, `<small>${text}</small>`); },
       open(list, foe) { only = list || null; if (only && !only.includes(board)) board = only[0]; if (foe) boss = foe; draw(); if (user()) load(); }, rest: () => push(REST_PUSH), _test: { withMe, load, pick(b, a, k) { board = b; all = a; if (k) boss = k; }, forget() { lists = {}; banned = null; sent = 0; } } };
   }

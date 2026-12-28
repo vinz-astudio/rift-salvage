@@ -1,6 +1,6 @@
 var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
 // Avatar frames and medals: what they ask for, what the player has, and how they are drawn. No screen of its own:
-// app.js keeps the record, social.js shows the card. They open with the last floor and never change any number of the game.
+// app.js keeps the record, social.js shows the card. They open at diner level 4 and never change any number of the game.
 (function (global) {
   'use strict';
   const D = global.RIFT_DATA, A = global.RIFT_ADVENTURE;
@@ -62,7 +62,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Called with every save, so fame that falls again still counts.
   function note(st) {
     const h = of(st);
-    if (st.floor >= D.FLOORS.length - 1) h.open = true;
+    isOpen(st);
     if (st.rep > h.rep) h.rep = st.rep;
     if (h.got.champ && Date.now() - h.got.champ >= CROWN) { delete h.got.champ; if (h.frame === 'champ') h.frame = h.got[h.before] ? h.before : ''; }
   }
@@ -72,7 +72,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (h.frame !== 'champ') h.before = h.frame;
     h.got.champ = Date.now(); h.times.champ = (h.times.champ || 0) + 1; h.frame = 'champ';
   }
-  const isOpen = st => of(st).open;
+  // Boards and claims open at the diner level D.FEATURE_LEVEL.rank (a save from before the levels had everything open: `open.all`), and stay open.
+  function isOpen(st) {
+    const h = of(st);
+    if (!h.open && (st.open?.all === true || (st.floor || 0) + 1 >= (D.FEATURE_LEVEL?.rank || 4))) h.open = true;
+    return h.open;
+  }
   function bossWon(st, key, sec) {
     note(st);
     const h = of(st);
@@ -83,7 +88,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Array.isArray(s.fans)) s.fans = [];
     if (!s.fans.includes(code) && s.fans.length < FAN_MAX) s.fans.push(code);
   }
-  const facts = (st, book) => { const h = of(st); return { story: h.open, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, fans: st.social?.fans?.length || 0, times: h.times }; };
+  const facts = (st, book) => { const h = of(st); return { story: st.floor >= D.FLOORS.length - 1, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, fans: st.social?.fans?.length || 0, times: h.times }; };
   function look(st, book) {
     const f = facts(st, book), h = of(st);
     return MARKS.map(m => {

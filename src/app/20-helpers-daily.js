@@ -177,7 +177,7 @@
   function mergeOpen(a, b) {
     const join = (x, y) => [...new Set([...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])])], gifts = join(a?.gifts, b?.gifts).sort((p, q) => p - q), part = {};
     for (const lv of join(Object.keys(a?.part || {}), Object.keys(b?.part || {}))) if (!gifts.includes(+lv)) part[lv] = Math.max(a?.part?.[lv] || 0, b?.part?.[lv] || 0);
-    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, ...(Object.keys(part).length ? { part } : {}) };
+    return { all: !a || a.all === true || b?.all === true, foods: join(a?.foods, b?.foods), gifts, feats: join(a?.feats, b?.feats), ...(Object.keys(part).length ? { part } : {}) };
   }
   // The recipe a gift hands over: a tier gives a random open recipe of it that is not learned yet; an id gives that recipe, or if it is known another open one of its tier. Null: none open.
   function giftRecipe(gift) {
@@ -212,8 +212,56 @@
   }
   const looksName = (kind, id) => (kind === 'item' ? D.WALL_ITEMS : kind === 'outdoor' ? D.OUTDOOR_ITEMS : kind === 'front' ? D.FRONT_STYLES : kind === 'floor' ? D.FLOOR_STYLES : kind === 'base' ? D.WALL_BASES : kind === 'paper' ? D.WALL_PAPERS : D.WALL_COLORS).find(x => x.id === id);
   const giftGroup = (lv, gifts) => gifts.length && { title: _t('送你的菜谱'), count: gifts.length, html: gifts.map(r => `<i class="gift">${D.dishPic(r)}<b>${plainName(r.name.replace(_t('【UR】'), ''))}</b></i>`).join('') };
+  // ---- Features that open one at a time: some at a diner level (D.FEATURE_LEVEL), some with boss wins. featureOpen asks, and every key, page, dot, quest, lesson and letter
+  // that leads into one asks first. What is in use is open; what once opened is kept in state.open.feats, so unlocking never closes again. `open.all` has them all.
+  const winsAt = () => window.RIFT_ADVENTURE.bossesBeaten(state.bestTimes);
+  const FEATURES = [
+    { id: 'friends', ico: '🤝', name: _t('逛街和好友'), about: _t('去别人的店吃饭，加好友，互相拜访。'), level: D.FEATURE_LEVEL.friends, used: () => !!state.social?.friends?.length },
+    { id: 'rank', ico: '🏆', name: _t('排行和成就'), about: _t('和好友、全部玩家比成绩，领头像框和勋章。'), level: D.FEATURE_LEVEL.rank, used: () => false },
+    { id: 'duel', ico: '🔪', name: _t('踢馆'), about: _t('和别的店长比刀工，赢走对方押上的名声。'), level: D.FEATURE_LEVEL.duel, used: () => !!(state.duel?.auto || state.duel?.set) },
+    { id: 'event', ico: '🌀', name: _t('每周活动'), about: _t('每周一位打不死的首领，比总伤害，领奖励。'), bosses: 3,
+      used: () => { const h = window.RIFT_HONORS.of(state); return !!(h.event.best || h.event.used || h.event.sent || h.prizes.length); } },
+    { id: 'shop', ico: '⚗️', name: _t('加工坊'), about: _t('在工厂把 III 级食材做成更高级的。'), win: 'normal',
+      used: () => !!(state.makers?.some(m => m?.id) || D.FARM.halls.slice(0, state.farmHalls || 0).some(h => h.kind === 'make')) },
+    { id: 'sweep', ico: '⚡', name: _t('速战'), about: _t('打赢过的首领，不用再打，直接领奖励。'), win: 'any', used: () => false }
+  ];
+  const featureMet = f => f.level ? dinerLevel() >= f.level : f.bosses ? winsAt() >= f.bosses : f.win === 'normal' ? window.RIFT_ADVENTURE.normalBeaten(state.bestTimes) : winsAt() > 0;
+  const featureOf = id => FEATURES.find(f => f.id === id);
+  const featureOpen = id => { const f = featureOf(id); return !f || allOpen() || !!state.open?.feats?.includes(id) || featureMet(f) || f.used(); };
+  // What opens it, in the words of a closed key's toast.
+  function featureNeed(id) {
+    const f = featureOf(id);
+    return f.level ? _t`扩建到 ${f.level} 级开放` : f.bosses ? _t`再打败 ${Math.max(1, f.bosses - winsAt())} 位首领开放` : f.win === 'normal' ? _t('打赢一位「普通」首领开放') : _t('打赢一位首领开放');
+  }
+  // A closed key says what opens it, once. True when it was closed.
+  const featureShut = id => { if (featureOpen(id)) return false; toast(featureNeed(id)); return true; };
+  // Keeps what is open for good. A boss win (byWin) also puts what it opened on the list for its card.
+  let newFeatures = [];
+  function lockIn(byWin = false) {
+    const o = state.open;
+    if (!o || allOpen()) return [];
+    o.feats ||= [];
+    const fresh = FEATURES.filter(f => !o.feats.includes(f.id) && (featureMet(f) || f.used()));
+    for (const f of fresh) o.feats.push(f.id);
+    if (byWin) newFeatures.push(...fresh.filter(f => !f.level));
+    return fresh;
+  }
+  const featureRows = list => list.map(f => `<i class="gift"><span aria-hidden="true">${f.ico}</span><b>${f.name}<small>${f.about}</small></b></i>`).join('');
+  // The card of a feature a boss win opened, shown once the result page is closed.
+  function tellFeatures() {
+    if (!newFeatures.length || away) return;
+    const list = newFeatures; newFeatures = [];
+    cue('upgrade');
+    Promise.resolve(ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: _t('新玩法'), text: `<span class="opens"><span class="opens-group"><b>${_t('新玩法')}<em>${list.length}</em></b><span class="opens-pics">${featureRows(list)}</span></span></span>`, yes: _t('好') })).catch(() => {});
+  }
+  // The fold on the expansion page: what is still to come, and what opens it. A save with everything open has no such page.
+  function comingFold() {
+    const list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id));
+    return list.length ? `<details class="rule-fold coming-fold" data-fold="coming"><summary>${_t('以后还会开放')}</summary><ul>${list.map(f => `<li><span aria-hidden="true">${f.ico}</span> <b>${f.name}</b> <small>${featureNeed(f.id)}</small></li>`).join('')}</ul></details>` : '';
+  }
   // The groups of the card of an expansion, in this order: each is (level, what was given) => { title, count, html } or null. Later features add theirs before the gifts.
   const openGroups = [
+    lv => { const list = FEATURES.filter(f => f.level === lv); return list.length && { title: _t('新玩法'), count: list.length, html: featureRows(list) }; },
     lv => { const ids = opensAt(lv).foods; return ids.length && { title: _t('新食材'), count: ids.length, html: ids.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') }; },
     lv => { const list = opensAt(lv).furn.map(id => D.FURNITURE.find(f => f.id === id)).filter(Boolean); return list.length && { title: _t('新家具'), count: list.length, html: list.map(f => `<i title="${plainName(f.name)}">${furnitureIcon(f)}</i>`).join('') }; },
     lv => { const list = opensAt(lv).looks.map(([kind, id]) => [kind, looksName(kind, id)]).filter(x => x[1]); return list.length && { title: _t('新外观'), count: list.length,
@@ -231,6 +279,7 @@
   }
   // After an expansion to the level now reached: the gifts, then the card.
   function afterExpand() {
+    lockIn();
     const gifts = handOutGifts();
     saveState();
     showOpens(dinerLevel(), gifts);
@@ -247,7 +296,7 @@
   function nextOpens() {
     const lv = dinerLevel() + 1, o = lv <= D.FLOORS.length && opensAt(lv);
     if (!o) return '';
-    const parts = allOpen() ? [] : [o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
+    const parts = allOpen() ? [] : [...FEATURES.filter(f => f.level === lv).map(f => f.name), o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
     parts.push(o.gifts && _t`送 ${o.gifts} 道`);
     const list = parts.filter(Boolean);
     return list.length ? _t('下一级开放：') + list.join(' · ') : '';
@@ -295,7 +344,7 @@
     const d = ms ? new Date(ms) : new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || state[t.needs]?.auto || state[t.needs]?.set);
+  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || (state[t.needs]?.auto || state[t.needs]?.set) && featureOpen(t.needs));
   function ensureDailyQuests() {
     const today = todayKey();
     if (state.daily.date === today && Array.isArray(state.daily.quests) && state.daily.quests.length === 4) {

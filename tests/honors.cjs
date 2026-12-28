@@ -20,11 +20,15 @@ for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
 // The player's pages are there from the start; boards say how far away they are, and nothing can be claimed.
 const page = () => get('socialBody').innerHTML, visit = v => { get('btnMe').onclick(); assert.equal(get('socialTabs').dataset.page, 'me'); social.openView(v); assert.equal(get('socialTabs').dataset.page, v); return page(); };
 assert(get('btnMe').innerHTML.includes('class="face"'), 'the face is drawn with the numbers on top');
-visit('event'); assert(get('socialFoot').innerHTML.includes('eventGo'), 'the event is open to everybody');
-for (const v of ['marks', 'board']) assert(visit(v).includes(`再扩建 ${D.FLOORS.length - 1 - s.floor} 次开放`), v);
-assert(!visit('marks').includes('data-claim') && page().includes('data-goevent')); assert(visit('me').includes('id="meLook"')); assert(visit('friends').includes('join-page'), 'friends need an account');
+// A page that is closed does not open: its key says what opens it in one toast and the player stays on the card.
+const shutView = (v, need) => { get('btnMe').onclick(); get('toast').textContent = ''; social.openView(v); assert.equal(get('socialTabs').dataset.page, 'me', v + ' stays closed'); assert(get('toast').textContent.includes(need), v + ': ' + get('toast').textContent); };
+shutView('event', '再打败 3 位首领开放'); shutView('friends', `扩建到 ${D.FEATURE_LEVEL.friends} 级开放`);
+for (const v of ['marks', 'board']) shutView(v, `扩建到 ${D.FEATURE_LEVEL.rank} 级开放`);
+assert(visit('me').includes('id="meLook"'), 'the card, sign-in and settings are always open');
+s.floor = D.FEATURE_LEVEL.friends - 1; assert(visit('friends').includes('join-page'), 'friends open at level ' + D.FEATURE_LEVEL.friends + ' and need an account');
 G.save(); assert(!H.isOpen(s)); assert.equal(waits().length, 0); social.openCard(); assert.equal(s.social?.mail?.length || 0, 0);
 s.rep = 150000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
+s.floor = D.FEATURE_LEVEL.rank - 1; G.save(); assert(H.isOpen(s), 'boards open at level ' + D.FEATURE_LEVEL.rank); assert(!waits().includes('[data-claim="story"]'), 'the finished diner is not done yet');
 s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('socialDock').hidden, false, 'guests see strolling, friends and duels too');
 
 // Fame that fell again still counts. A claim gives medal and frame once.
@@ -60,7 +64,8 @@ assert.equal(json(H.readBadge({ frame: '"><img>', medals: ['bosses', 'story', 's
 
 // The card draws every state.
 for (const x of ['data-claim="fans1"', 'data-show="boss"', '展示中']) assert(visit('marks').includes(x), x);
-assert(visit('me').includes('data-frame="fame2"')); assert(!visit('board').includes('次开放')); assert(!visit('event').includes('次开放'));
+assert(visit('me').includes('data-frame="fame2"')); assert(!visit('board').includes('次开放'));
+for (const b of A.BOSSES.slice(0, 3)) s.bestTimes[A.bossKey(b.key, 0)] = 60; assert(!visit('event').includes('次开放'), 'three bosses beaten: the event is open');
 { G.hud(); const drawn = get('btnMe').innerHTML; H.wear(s, ''); G.hud(); assert.notEqual(get('btnMe').innerHTML, drawn, 'the frame worn shows on the top bar'); s.bossSprite = 3; const bare = get('btnMe').innerHTML; G.hud(); assert.notEqual(get('btnMe').innerHTML, bare, 'and the look'); }
 console.log('Honors passed: opening, marks, codex record, claims, card, other players');
 { // Old boss times: a medal reached under the rules of its day is given, then all times start again, once.

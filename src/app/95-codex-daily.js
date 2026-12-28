@@ -153,6 +153,7 @@
       const had = state.had ||= {};
       for (const [tab, list] of goneAgain) for (const e of list()) if (e.have) had[tab + ':' + e.id] = 1;
       window.RIFT_HONORS.note(state);
+      lockIn();
     } catch (err) { console.warn(err); }                       // never in the way of saving
   }
   const hadOnce = (tab, e) => !!(e.have || state.rares.includes(e.id) || state.had?.[tab + ':' + e.id]);

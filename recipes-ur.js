@@ -378,4 +378,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   // Recipes handed over on reaching a level: a tier (0 to 5) or one recipe. 26 in all.
   D.LEVEL_GIFTS = [[],[0,0],[0,1],[1,1],[1,1],[2,2],[2,2],[2,2],[3,3],[3,3],[3],[3],[4],[4],[4],[4],['ur_27'],['ur_06']];
+  // The features that wait for a diner level (the others wait for boss wins, see FEATURES in app.js). honors.js reads `rank`, duel.js and social.js ask the game.
+  D.FEATURE_LEVEL = { friends: 3, rank: 4, duel: 5 };
+  D.FEATURE_IDS = ['friends', 'rank', 'duel', 'event', 'shop', 'sweep'];   // in the order the expansion page lists them
 })(typeof window !== 'undefined' ? window : globalThis);

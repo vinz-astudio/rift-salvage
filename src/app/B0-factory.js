@@ -3,6 +3,7 @@
     itemIco, mayUse, pickKey: PICK.key,
     D, $, toast, cue, hud: updateHUD, save: saveState, discover: markDiscoveredItem,
     foodPool: (tier, cats, pure) => foodPool(tier, cats, new Set(), pure), opened: (id, wall) => wall ? lookOpen('item', id) : furnOpen(id),   // what the diner's level has opened
+    feature: featureOpen, featureNeed, bossWon: () => lockIn(true), news: tellFeatures,   // features that wait for boss wins: the card comes after the result page
     state: () => state, gear: () => state.gear || { weapon: 0, armor: 0 }, xp: n => { state.exploreXp += n; }, recipe: () => rollURRecipe(1),
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
@@ -126,7 +127,7 @@
     if (plan.lv > (state.farmLv || 1)) return { ...needs, lack: 'level', block: _t`工厂 Lv.${plan.lv} 解锁` };
     // Robots only grow on from what is there. Turning other food into a first sample is the player's choice.
     if (robot && seeds && !sample) return { ...needs, block: _t('缺样本') };
-    if (!sample && tier > F.startTier) return { ...needs, block: times > 1 ? _t`样本不够，需要 ${seeds} 份` : _t('缺 1 份样本，先在加工坊做，或去探索') };
+    if (!sample && tier > F.startTier) return { ...needs, block: times > 1 ? _t`样本不够，需要 ${seeds} 份` : featureOpen('shop') ? _t('缺 1 份样本，先在加工坊做，或去探索') : _t('缺 1 份样本，去探索找') };
     if (!sample && (plan.seed || !known(id))) {
       needs.parents = takePieces(parentPiles(id), parents);
       if (!needs.parents) {
@@ -291,6 +292,7 @@
   }
   function makeBlock(id, times = 1) {
     const plan = D.makePlan(id);
+    if (!featureOpen('shop')) return featureNeed('shop');
     if (plan.lv > (state.farmLv || 1)) return _t`工厂 Lv.${plan.lv} 解锁`;
     return Object.entries(plan.needs).every(([k, n]) => (state.vault[k] || 0) >= n * times) ? '' : _t('材料不够');
   }
@@ -460,6 +462,7 @@
     farmChanged();
   }
   function hallBlock(h) {
+    if (h.kind === 'make' && !featureOpen('shop')) return featureNeed('shop');      // the workshop waits for the first win at 普通
     if ((state.farmLv || 1) < h.lv) return _t`工厂 Lv.${h.lv} 解锁`;
     return h.kind === 'grow' && farmPlots().length < F.plots ? _t('先修好前 6 块地') : '';
   }
@@ -607,6 +610,7 @@
   function startOrder(id, need) {
     const makes = D.makePlan(id) && !state.vault[id];      // the first sample comes from the workshop
     const free = (makes ? farmMakers() : farmPlots()).findIndex(p => !p.end && !p.auto);
+    if (makes && !featureOpen('shop')) { toast(featureNeed('shop')); return; }
     if (makes && !farmMakers().length) { toast(_t('先扩建加工坊')); return; }
     if (free < 0) { toast(makes ? _t('机器都在忙') : _t('没有空地，先收获或等一等')); return; }
     openPicker(makes ? 'm' + free : free, !!makes, id);

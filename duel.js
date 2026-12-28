@@ -156,8 +156,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // The sign on the server: again when the set, the name or the look changed.
     const signOf = () => { const w = who(); return { uid: w.uid, code: w.code, name: D.DINER_NAME.seal(w).name, look: w.look, frame: w.frame, v: doorNow().v, auto: !!doorNow().auto }; };
+    // Duels open at diner level 5 (app.js, FEATURES): a diner that has not opened them hangs no sign, so nobody can challenge it.
+    const notYet = () => G.featureOpen?.('duel') === false;
     async function hang() {
-      const d = S(); if (!doorNow()) return true;
+      const d = S(); if (notYet() || !doorNow()) return true;
       const sign = signOf(), text = JSON.stringify(sign); if (d.sent === text) return true;
       const old = d.sent && JSON.parse(d.sent);
       await api().put(sign, sign.auto || old && old.v === sign.v && old.uid === sign.uid ? null : d.set);
@@ -167,7 +169,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let resting = false;
     // Now and then, once the save is known to be the right one.
     async function rest() {
-      if (resting || busy || film || !user() || !api() || !G.synced) return;
+      if (notYet() || resting || busy || film || !user() || !api() || !G.synced) return;
       resting = true;
       try {
         await hang();
@@ -371,7 +373,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // ---- The first page: own door, own tries, and diners that take challenges.
     async function load() {
-      if (!user() || !api()) return;
+      if (notYet() || !user() || !api()) return;
       if (G.synced && !doorNow()) goAuto();
       if (G.synced) hang().catch(() => {});
       try {
