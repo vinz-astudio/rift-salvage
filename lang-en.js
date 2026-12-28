@@ -2180,7 +2180,7 @@ window.RIFT_EN = {
   "道具不足": "Out of item",
   "安全撤离，未损失任何战利品！": "Safely retreated with all loot intact!",
   "💥 暴击！": "💥 CRIT!",
-  "打输会丢掉约 {0} 份普通收获": "Defeat drops ~{0} common loot items",
+  "打输会丢掉约 {0} 份普通收获": "Defeat drops ~{0} common loot",
   "交替左右 3 次": "Alternate L/R 3 times",
   "累计暴击 2 次": "Land 2 Crits total",
   "蓄能必爆": "Surge Crit",
