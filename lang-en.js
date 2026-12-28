@@ -2998,7 +2998,7 @@ window.RIFT_EN = {
   "差 {0}": "{0} to go",
   "登录 Google 游戏账户后，可以看本周成绩。": "Sign in with Google to see this week's results.",
   "本周还没有成绩。": "No results this week yet.",
-  "首领狂想 · 第 {0} 周": "Boss Frenzy · week {0}",
+  "首领狂想 · 第 {0} 周": "Boss Frenzy #{0}",
   "还剩 {0} 天": "{0} days left",
   "还剩 {0} 小时": "{0} h left",
   "今天还有 {0} 次": "{0} left today",
