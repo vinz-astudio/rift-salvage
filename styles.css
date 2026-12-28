@@ -3510,43 +3510,43 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 /* Knife duels between diners (duel.js). The board is one SVG of 2460 units; everything on it takes its colours from here. */
 #btnDuel::before{content:"";flex:none;width:var(--icon,24px);height:var(--icon,24px);background:url('./art/kit.webp') 14.2857% 100%/800% 1100% no-repeat}
 .pill-btn[hidden]{display:none}
-.merchant-sheet:has(#socialTabs[data-page="duel"]){height:min(720px,88%);max-height:none} .merchant-sheet:has(#socialTabs[data-page="duel"])>*{flex-shrink:0} .merchant-sheet:has(#socialTabs[data-page="duel"]) .merchant-scroll{flex:1;min-height:0;max-height:none}
-.duel-hero{position:relative;flex:none;overflow:hidden;padding:11px 76px 11px 13px;border:2px solid #af7142;border-radius:14px;background:linear-gradient(135deg,#3c2229,#22151f);box-shadow:0 3px 0 #140c12,inset 0 1px 0 #ffcf8a44;color:#f7e6c8;font-size:13px;line-height:1.45}
-.duel-hero::before{content:"";position:absolute;right:34px;top:50%;width:42px;height:42px;margin-top:-21px;background:url('./art/duel-tofu.webp') 0 0/400% 200% no-repeat;opacity:.45;pointer-events:none}
-.duel-hero::after{content:"";position:absolute;right:6px;top:50%;width:46px;height:46px;margin-top:-23px;background:url('./art/duel-knife.webp') 0 0/200% 100% no-repeat;transform:rotate(-18deg);opacity:.82;pointer-events:none}
-.duel-drill{flex-wrap:nowrap !important;align-items:center;gap:10px;border:2px solid #7d5642 !important;border-radius:14px;background:#2f212b !important;box-shadow:0 3px 0 #140c12}
-.duel-drill-ico{flex:none;width:38px;height:38px;border-radius:10px;background:#1c121b url('./art/duel-knife.webp') 0 0/200% 100% no-repeat;border:1.5px solid #7d5642}
-.duel-drill.first{border:2.5px solid #4a2c22 !important;background:#f3e3c4 !important;box-shadow:0 4px 0 #4a2c22;color:#4a2c22}
+.merchant-sheet:has(#socialTabs[data-page="duel"]:not(:empty)){height:min(720px,88%);max-height:none} .merchant-sheet:has(#socialTabs[data-page="duel"]:not(:empty))>*{flex-shrink:0} .merchant-sheet:has(#socialTabs[data-page="duel"]:not(:empty)) .merchant-scroll{flex:1;min-height:0;max-height:none}
+.duel-drill{flex-wrap:nowrap !important;align-items:center;gap:8px;padding:8px 10px !important;border:2px solid #7d5642 !important;border-radius:12px;background:#2f212b !important;box-shadow:0 3px 0 #140c12}
+.duel-drill-ico{flex:none;width:32px;height:32px;border-radius:8px;background:#1c121b url('./art/duel-knife.webp') 0 0/200% 100% no-repeat;border:1.5px solid #7d5642}
+.duel-drill.first{border:2.5px solid #4a2c22 !important;background:#f3e3c4 !important;box-shadow:0 3px 0 #4a2c22;color:#4a2c22}
 .duel-drill.first .duel-drill-ico{background-color:#4a2c22;border-color:#6b4026}
-.duel-drill.first small{color:#6e4532}
-.duel-door{flex-wrap:wrap;background:#2b1e26 !important;border:2px solid #6e4c3d !important;border-radius:14px;box-shadow:0 3px 0 #140c12}
-.duel-mode{flex:1 0 100%;display:flex;gap:4px;padding:4px;border-radius:14px;background:#120e17;box-shadow:inset 0 2px 4px #0008} .duel-mode button{flex:1;min-height:44px;border:0;border-radius:11px;background:none;color:var(--muted);font:inherit;font-weight:900;cursor:pointer} .duel-mode [aria-pressed="true"]{background:linear-gradient(180deg,#6e422e,#4d2b1d);color:#ffe7b8;box-shadow:inset 0 0 0 2px #ffbd60}
-.duel-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 2px;font-size:14px;font-weight:900;color:#ffcf8a}
-.duel-quota{padding:3px 9px;border-radius:99px;background:#2d1f29;border:1.5px solid #8a5b3e;color:#ffe3a8;font-size:12px;white-space:nowrap}
-.duel-foe-card{flex-wrap:nowrap !important;align-items:center;gap:10px;padding:10px 11px !important;background:#31232d !important;border:2px solid #6e4c3d !important;border-radius:14px;box-shadow:0 3px 0 #140c12}
+.duel-drill-row{display:flex;justify-content:flex-end} .duel-drill-btn{min-height:36px;padding:4px 14px;font-size:12.5px}
+.duel-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border:1.5px solid #593e36;border-radius:12px;background:#261b23}
+.duel-bar>b{font-size:13.5px;color:#ffe7b8;min-width:0} .duel-bar>b small{font-weight:600;color:var(--muted)}
+.duel-door{flex-wrap:wrap}
+.duel-mode{flex:none;display:flex;gap:3px;padding:3px;border-radius:10px;background:#120e17;box-shadow:inset 0 1px 3px #0008} .duel-mode button{min-height:36px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap} .duel-mode [aria-pressed="true"]{background:linear-gradient(180deg,#6e422e,#4d2b1d);color:#ffe7b8;box-shadow:inset 0 0 0 1.5px #ffbd60}
+.duel-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0;font-size:14px;font-weight:900;color:#ffcf8a}
+.duel-sec-r{display:flex;align-items:center;gap:6px}
+.duel-quota{padding:3px 9px;border-radius:99px;background:#2d1f29;border:1px solid #8a5b3e;color:#ffe3a8;font-size:12px;white-space:nowrap}
+.duel-refresh{min-height:32px;padding:3px 10px;border:1px solid #7d5642;border-radius:99px;background:#2d1f29;color:#ffe7b8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.duel-foe-card{flex-wrap:nowrap !important;align-items:center;gap:10px;padding:8px 10px !important;background:#31232d !important;border:2px solid #6e4c3d !important;border-radius:13px;box-shadow:0 3px 0 #140c12}
 .duel-foe-card .friend-who{flex:1;min-width:0;display:grid;gap:2px}
-.duel-foe-card .friend-who b,.duel-foe-card .friend-who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.duel-tag{justify-self:start;display:inline-block;padding:1px 7px;border-radius:99px;background:#1c131b;border:1px solid #6e4c3d;color:#d9c2a3;font-size:11px;font-weight:700}
-.duel-go-btn{flex:none;min-width:72px} .key-wrap:has(> .duel-go-btn){flex:none}
-.duel-more-wrap{display:flex;justify-content:center;padding-top:2px} .duel-more-wrap .pill-btn{min-width:140px}
-.duel-vs-card{flex:none;display:grid;gap:10px;padding:12px;border:3px solid #4a2c22;border-radius:16px;background:#f3e3c4;box-shadow:0 4px 0 #4a2c22;color:#4a2c22}
-.duel-vs-top{display:flex;align-items:center;gap:12px;min-width:0}
+.duel-foe-card .friend-who b,.duel-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel-sub{color:#c7b29c;font-size:12px}
+.duel-go-btn{flex:none;min-width:68px} .key-wrap:has(> .duel-go-btn){flex:none}
+.duel-vs-card{flex:none;display:grid;gap:8px;padding:10px 12px;border:3px solid #4a2c22;border-radius:15px;background:#f3e3c4;box-shadow:0 4px 0 #4a2c22;color:#4a2c22}
+.duel-vs-top{display:flex;align-items:center;gap:11px;min-width:0}
 .duel-vs-face{flex:none}
-.duel-vs-info{flex:1;min-width:0;display:grid;gap:3px;justify-items:start}
-.duel-vs-info b{font-size:17px;line-height:1.25;color:#4a2c22;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel-vs-info{flex:1;min-width:0;display:grid;gap:2px;justify-items:start}
+.duel-vs-info b{font-size:16px;line-height:1.25;color:#4a2c22;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .duel-vs-info small{font-size:12px;color:#6e4532}
 .duel-rep-pill{display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:2px 9px;border-radius:99px;background:#4a2c22;color:#ffe3a8;font-size:13px;font-weight:900}
-.duel-vs-me{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:10px;background:#e3cea8;border:1.5px solid #c4a474;font-size:13px;font-weight:700;color:#4a2c22}
+.duel-vs-me{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;border-radius:9px;background:#e3cea8;border:1.5px solid #c4a474;font-size:13px;font-weight:700;color:#4a2c22}
 .duel-vs-me b{font-size:15px;font-variant-numeric:tabular-nums}
 .duel-keys{display:flex;gap:7px;padding-top:10px;border-top:2px solid #6b4a3a} .duel-keys .pill-btn{flex:1;min-height:48px;padding-inline:6px} .duel-keys .ok{flex:1.6}
 .duel-coach{flex:none;padding:8px 11px;border-radius:10px;background:#120e17;color:#ffe7b8;font-size:13px;line-height:1.45} .mail-go{margin:0 12px 12px 26px}
-.duel-note{flex:none;padding:9px 12px;border:1px solid #f0a84b88;border-radius:10px;background:#f0a84b1f;color:#ffe7b8;font-size:13px;line-height:1.45}
+.duel-note{flex:none;padding:8px 11px;border:1px solid #f0a84b88;border-radius:10px;background:#f0a84b1f;color:#ffe7b8;font-size:12.5px;line-height:1.4}
 .duel-stakes{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.duel-stakes button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:64px;padding:6px 2px;border:2px solid #6e4c3d;border-radius:13px;background:linear-gradient(180deg,#362732,#251a22);box-shadow:0 3px 0 #140c12;color:#ffe7b8;font:inherit;cursor:pointer;transition:transform .12s ease}
+.duel-stakes button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:60px;padding:6px 2px;border:2px solid #6e4c3d;border-radius:13px;background:linear-gradient(180deg,#362732,#251a22);box-shadow:0 3px 0 #140c12;color:#ffe7b8;font:inherit;cursor:pointer;transition:transform .12s ease}
 .duel-stakes b{font-size:16px;font-variant-numeric:tabular-nums} .duel-stakes button[aria-pressed="true"]{border-color:#4a2c22;background:linear-gradient(180deg,#ffe39e,#f2b44b);color:#4a2c22;box-shadow:0 3px 0 #6e3b16,0 0 12px #ffbd6055;transform:translateY(-2px)} .duel-stakes button:disabled{opacity:.34;box-shadow:none;cursor:default}
-.duel-brief{flex:none;display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:#19121c;border:1.5px solid #593e36;color:#d8c7b8;font-size:12.5px;line-height:1.45}
-.duel-brief-row{position:relative;padding-left:12px}
-.duel-brief-row::before{content:"";position:absolute;left:0;top:.52em;width:5px;height:5px;border-radius:50%;background:#e39b48}
+.duel-meta{flex:none;display:flex;flex-wrap:wrap;gap:6px}
+.duel-chip{padding:4px 9px;border-radius:8px;background:#1a131d;border:1px solid #593e36;color:#e2cfb6;font-size:12px}
+.duel-foot-note{flex:none;padding:0 2px;color:#9c8a82;font-size:11.5px;line-height:1.4}
 /* The moves on top: small boards on three trays, one for each round, under its painted number. */
 .duel-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:13px} .duel-steps.wide{grid-template-columns:minmax(0,1fr);padding-top:0}
 .duel-steps>div{position:relative;display:flex;justify-content:center;gap:3px;align-items:center;min-height:54px;padding:9px 5px 6px;border-radius:18px;background:#120e17}
@@ -3576,7 +3576,7 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .duel-line i{position:relative;height:12px;border-radius:99px;background:#4a2c2226;overflow:hidden} .duel-line i::after{content:'';position:absolute;inset:0;border-radius:99px;background:#2c8f92;transform-origin:right;transform:scaleX(var(--w));animation:end-grow .7s .25s ease-out backwards} .duel-line .foe::after{background:#d4523f;transform-origin:left}
 .duel-fame{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;padding:7px 12px;border-radius:12px;background:#ead9b4;font-size:15px;font-weight:800} .duel-fame .coin{--icon:26px} .duel-fame strong{font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums} .duel-fame.up{background:#d8efc9;color:#234018} .duel-fame.down{background:#f3cdbf;color:#7a2118} .duel-test{margin-top:5px;font-size:12px;opacity:.75}
 .ds-room{inset:0;z-index:13;display:grid;place-items:center;padding:12px} .ds-room .adv-card.settle{position:relative;left:auto;bottom:auto;transform:none;width:min(360px,100%);max-height:100%;padding:14px 12px 12px;display:flex;flex-direction:column;align-items:center;overflow:hidden} .merchant-scroll .duel-end{position:relative;left:auto;bottom:auto;transform:none;width:100%;max-height:none}
-@media (max-height:760px){.merchant-sheet:has(#socialTabs[data-page="duel"]){height:96%;padding-block:8px;gap:7px}}
+@media (max-height:760px){.merchant-sheet:has(#socialTabs[data-page="duel"]:not(:empty)){height:96%;padding-block:8px;gap:7px}}
 @media (prefers-reduced-motion:reduce){.duel-cut.go,.duel-steps i{animation:none!important}}
 /* The show of a knife duel (duel-stage.js) over the whole game. --r: 1000 units of the board, --cy: the middle of the sight, --feet, --tall: the keeper, --cell: one cell of the tofu. */
 .duel-stage{position:absolute;inset:0;z-index:58;overflow:hidden;container-type:size;background:#1d1424;touch-action:none;user-select:none;-webkit-user-select:none} .duel-stage[hidden]{display:none}
