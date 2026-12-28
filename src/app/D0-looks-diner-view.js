@@ -30,6 +30,20 @@
   };
   if ($('bossLookModal')) $('bossLookModal').onclick = e => { if (e.target === $('bossLookModal')) $('closeBossLook').click(); };
 
+  // The name of the diner: asked again until it can be used, or the player gives up. An empty one takes the name down.
+  async function nameDiner(typed = state.dinerName, trouble = '') {
+    const N = D.DINER_NAME;
+    const said = await ASK.text({ title: state.dinerName ? _t('改餐馆名') : _t('给餐馆起个名字'), text: trouble || _t`最多 ${N.room / 2} 个汉字或 ${N.room} 个字母。别的玩家也看得到，随时能改。`, value: typed, max: 60, yes: _t('挂上招牌') });
+    if (said === null) return;
+    const { name, why } = N.check(said);
+    if (why) return nameDiner(why === 'odd' ? name : said, why === 'long' ? _t`太长了，最多 ${N.room / 2} 个汉字或 ${N.room} 个字母。` : why === 'rude' ? _t('这个名字不能用，换一个吧。') : _t('有些字符不能用，已经去掉了。这样可以吗？'));
+    if (name === state.dinerName) return;
+    state.dinerName = name; if (name) noteGuide('name_diner');
+    markPlayed(); saveState(); updateHUD(); window.dispatchEvent(new Event('rift-diner-name'));
+    cue('make'); toast(name ? _t`🏪 「${name}」挂上招牌了` : _t('招牌取下来了'));
+  }
+  $('dinerSign').onclick = () => nameDiner();
+
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
   let visitScene = null, lineAtHome = '';
   // What the view reports goes to the diner it shows.

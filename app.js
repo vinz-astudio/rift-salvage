@@ -165,6 +165,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ownedFloors: ['checker'],
     bossSprite: 8,
     bossPicked: false,
+    dinerName: '',   // given by the player; '' while the diner has none (D.DINER_NAME)
     staffMarket: { hourIdx: -1, list: [] },
     walls: { base: 'salvage', paper: 'none', color: 'plain', owned: [], inv: {}, items: [{ id: 'w_neon', side: 'L', slot: 0 }, { id: 'w_window', side: 'R', slot: 2 }] },
     daily: { date: '', quests: [] },
@@ -458,6 +459,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!save.ownedFloors.includes(save.floorStyle)) save.ownedFloors.push(save.floorStyle);
     if (!Number.isInteger(save.bossSprite) || save.bossSprite < 0 || save.bossSprite > 15) save.bossSprite = 8;
     if (typeof save.bossPicked !== 'boolean') save.bossPicked = false;
+    save.dinerName = D.DINER_NAME.read(save.dinerName);
     if (!save.staffMarket || typeof save.staffMarket !== 'object' || !Array.isArray(save.staffMarket.list)) {
       save.staffMarket = { hourIdx: -1, list: [] };
     }
@@ -1398,11 +1400,42 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return '<small>'+D.rarityText(label)+'</small><div class="signal-odds">'+(level===3?[3,4,5]:[level]).map(odds).join('')+'</div>';
   }
 
+  // The first catch of a new player goes into the first dish (guide.js): every rift holds the same food, and nothing else comes out.
+  const lessonScan = () => firstDay() && state.guide.at[0] < 2 && !state.guide.n.capture;
+  // Why a scan of this view would give two resonance instead of one: 'hot', 'new' or ''.
+  function senseBonus(main) {
+    if (main === (state.arHotCat || 'meat')) return 'hot';
+    return state.arLastCat && main !== state.arLastCat ? 'new' : '';
+  }
+  // Round the crosshair, never on it: what the view in front of the camera would mostly bring, by the shares of sceneCategory().
+  const SENSE_ART = { meat: 'rotten_beef', sea: 'rad_fish', plant: 'deer_mushroom', season: 'ash_salt', junk: 'rust_nail' };
+  let sensed = '';
+  function paintSense() {
+    const box = $('scanSense');
+    box.hidden = !preview || lessonScan();
+    if (box.hidden) return;
+    const [main, other] = preview.cats, why = senseBonus(main), full = (state.arResonance || 0) >= 5;
+    const name = cat => FILTER_CATS.find(x => x[0] === cat)[1], hot = state.arHotCat || 'meat';
+    const note = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上')
+      : why === 'hot' ? _t('📡 命中热点！现在扫描，共鸣 +2')
+      : why === 'new' ? _t('🔄 换了新环境，共鸣 +2')
+      : _t`📡 对准${name(hot)}，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
+    const card = (cls, cat, share) => `<div class="sense-card ${cls}" data-cat="${cat}">${cls === 'main' ? `<small>${_t('多半是')}</small>` : ''}${cat ? itemIco(D.ITEMS[SENSE_ART[cat]]) : ''}<em>${cat ? name(cat) : _t('其他')}</em><b>${share}%</b></div>`;
+    const markup = `<i class="sense-ring" style="--a:var(--${main});--b:var(--${other})"></i>${card('main', main, 55)}${card('second', other, 25)}${card('rest', '', 20)}<p>${note}</p>`;
+    box.classList.toggle('lit', !full && why === 'hot');
+    box.classList.toggle('dim', mode === 'holes');   // open rifts come first
+    if (box.madeOf === markup) return;
+    box.innerHTML = box.madeOf = markup;
+    box.classList.toggle('turned', !!sensed && sensed !== main);   // a new main kind jumps once
+    sensed = main;
+  }
+
   function refreshPreview() {
     if (mainMode !== 'ar' || document.hidden || $('drawer').classList.contains('open') ||
-        (mode !== 'idle' && !(mode === 'pick' && !candidates.length))) return;
+        (mode !== 'idle' && mode !== 'holes' && !(mode === 'pick' && !candidates.length))) return;
     if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
-    const hint=$('stageBox').querySelector?.('.scan-hint');
+    paintSense();
+    const hint=mode !== 'holes' && $('stageBox').querySelector?.('.scan-hint');
     if (hint) {
       hint.classList.add('signal-preview');
       const markup=previewMarkup(preview,state.exploreLv);
@@ -1571,17 +1604,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (state.boost > 0) { state.boost--; odds = scanOdds(level, { ...signal, bonus: Math.min(100, (odds.bonus || 0) + 40) }); }   // a signal booster from the box
     const isOverdrive = (state.arResonance || 0) >= 5;
     const domCat = signal.cats[0];
-    const isHotMatch = domCat === (state.arHotCat || 'meat');
-    const isNewScene = Boolean(state.arLastCat && domCat !== state.arLastCat);
+    const why = senseBonus(domCat);
     const effOdds = odds;
     if (isOverdrive) {
       state.arResonance = 0;
       toast(_t('⚡ 共鸣爆发！全部 IV 级以上 · 仅选一个'));
     } else {
-      const gain = (isHotMatch || isNewScene) ? 2 : 1;
+      const gain = why ? 2 : 1;
       state.arResonance = Math.min(5, (state.arResonance || 0) + gain);
-      if (isHotMatch) toast(_t`📡 命中热点频段！共鸣 +${gain}`);
-      else if (isNewScene) toast(_t('🔄 切换探索环境 · 共鸣 +2'));
+      if (why === 'hot') toast(_t`📡 命中热点频段！共鸣 +${gain}`);
+      else if (why) toast(_t('🔄 切换探索环境 · 共鸣 +2'));
     }
     state.arLastCat = domCat;
     state.arHotLeft = (state.arHotLeft || 5) - 1;
@@ -1591,8 +1623,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       state.arHotLeft = 5;
     }
 
-    // The first catch of a new player goes into the first dish (guide.js): every rift holds the same food, and nothing else comes out.
-    const lesson = firstDay() && state.guide.at[0] < 2 && !state.guide.n.capture;
+    const lesson = lessonScan();
     const picked = new Set();
     // Spawn holes strictly inside the current camera FOV, anchored in 3D world coordinates
     const offsets = [
@@ -1784,9 +1815,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
+  const MIMIC_ODDS = .25;                                                  // a chest that bites
   const inChests = f => f.id !== 'f_counter' && !f.rare;
   function winChest(target, taps = 0) {
-    if (Math.random() < 0.25) {
+    advanceDailyQuest('chest_open', 1);                                    // one that bites was opened too
+    if (target.mimic ?? Math.random() < MIMIC_ODDS) {
       state.ambush = { level: target.level, enemy: 3, elite:target.tInfo.id>=3 };
       saveState();
       noteRing();
@@ -2688,12 +2721,39 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function turnLock(sharp) {
     const t = activeTarget;
     t.turns.push(sharp); shakeChest(sharp);
-    if (!sharp || t.slipped || !t.turns.every(Boolean)) return;
-    const badge = document.createElement('div');
-    badge.className = 'crit-flash';
-    badge.textContent = allSharp(t) ? _t('三次精准！连点！') : _t`精准 ${t.turns.length}/${t.tInfo.hits}`;
-    $('capName')?.appendChild(badge);
-    setTimeout(() => badge.remove(), 750);
+    noteBest('chest_core', t.turns.filter(Boolean).length);
+    if (allSharp(t)) { capHoldUntil += 140; noteGuide('chest_sharp'); }    // the last one is held a little longer: something is coming
+  }
+  // Three precise turns: the lock springs and the word is stamped across the ring, then the taps are called while the ring fills up as their clock.
+  const SHARP_WORD = .6;                                                   // its share of the show; the call has the rest
+  function showSharp(target) {
+    const el = document.createElement('div');
+    el.className = 'sharp-show'; el.id = 'sharpShow'; el.setAttribute('role', 'status');
+    el.innerHTML = `<i class="sharp-flash"></i><b>${_t('全精准！')}</b>`;
+    $('captureRing').classList.add('all-sharp'); $('captureRing').appendChild(el);
+    if (!stillness()) $('ringChest')?.animate?.([{ transform: 'none' }, { transform: 'scale(.86,.8)', offset: .1 }, { transform: 'translateY(-12%) scale(1.22)', offset: .3, easing: 'ease-in' }, { transform: 'scale(1.08,.94)', offset: .5 }, { transform: 'scale(1.06)' }], { duration: 700, fill: 'forwards' });
+    cue('loot'); impact([50, 30, 110], true);
+  }
+  function tickSharp(target) {
+    const r = target.rush, gone = 1 - Math.max(0, r.intro) / D.RING.sharp, el = $('sharpShow');
+    $('captureRing').style.setProperty?.('--remaining', Math.max(0, (gone - SHARP_WORD) / (1 - SHARP_WORD) * 100).toFixed(1) + '%');
+    if (gone < SHARP_WORD || r.called) return;
+    r.called = true; cue('tap'); impact(30);
+    if (el) el.innerHTML = `<b class="call">${_t('连点！')}</b>`;
+  }
+  // The lid goes up in the ring, or it bites, and only then comes the card.
+  function openChest(target, taps) {
+    if (!D.RING.end) return winChest(target, taps);
+    target.mimic = Math.random() < MIMIC_ODDS; target.rush = null;
+    target.ending = { left: D.RING.lid, out: true, go: () => winChest(target, taps) };
+    const box = $('ringChest'), ring = $('captureRing').classList;
+    ring.remove('rushing', 'waiting', 'all-sharp'); ring.add('opened'); $('sharpShow')?.remove?.();
+    box?.style?.setProperty?.('--glow', target.mimic ? '0' : '1');
+    const pic = box?.querySelector?.('.chest'); if (pic) pic.outerHTML = D.chestPic(target.mimic ? 'mimic' : 'open');
+    if (!stillness()) box?.animate?.([{ transform: 'scale(.9,.82)' }, { transform: 'translateY(-6%) scale(1.2)', offset: .35 }, { transform: 'scale(1.1)' }], { duration: 380, fill: 'forwards', easing: 'ease-out' });
+    $('triggerPad').disabled = true; $('triggerPad').textContent = ''; $('capPaceTxt').textContent = '';
+    cue(target.mimic ? 'miss' : 'upgrade'); impact(target.mimic ? [40, 40, 60] : [40, 20, 60], true);
+    cancelAnimationFrame(capRaf); capRaf = requestAnimationFrame(target.step);
   }
   function shakeChest(strong) {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -2720,7 +2780,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function openRush(target) {
     showIntro('');
-    $('captureRing').classList.remove('waiting');
+    $('captureRing').classList.remove('waiting', 'all-sharp'); $('sharpShow')?.remove?.();
     for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('连点！');
     $('capPaceTxt').textContent = _t('连点！');
     cue('upgrade');
@@ -2741,9 +2801,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
+    const show = target.isChest;
+    if (show) { target.rush.intro = D.RING.sharp; $('captureRing').style.setProperty?.('--remaining', '0%'); }
     for (const id of target.arena ? ['triggerPad', 'rightPad'] : ['triggerPad']) $(id).textContent = _t('准备连点');
-    $('capPaceTxt').textContent = _t('准备连点');
+    $('capPaceTxt').textContent = show ? '' : _t('准备连点');
     $('captureRing').classList.add('waiting');
+    if (show) { $('triggerPad').textContent = ''; return showSharp(target); }
     showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
     cue('loot');
   }
@@ -2782,7 +2845,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const taps = target.taps || 0;
     if (target.battle) return endFight(target, true, () => target.finish ? target.finish(true, capturePace(), taps) : winAmbush(target, taps));
     if (target.finish) return target.finish(true, capturePace(), taps);
-    if (target.isChest) return winChest(target, taps);
+    if (target.isChest) return openChest(target, taps);
     catchItem(target, taps);
   }
   // The clock of a battle runs through hit stop and rapid taps, and rests while the fight is out of sight or an opening plays.
@@ -2867,7 +2930,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function tickRush(target, elapsed) {
     const r = target.rush;
-    if (r.intro > 0) { if ((r.intro -= Math.min(250, elapsed)) <= 0) openRush(target); return; }
+    if (r.intro > 0) { if ((r.intro -= Math.min(250, elapsed)) <= 0) openRush(target); else if (target.isChest) tickSharp(target); return; }
     r.left -= elapsed;
     const tenth = Math.max(0, Math.ceil(r.left / 100));
     if (tenth !== r.tenth) {
@@ -3015,7 +3078,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>
     ` : `
       <div class="capture-wrap calm" style="--rc:${t.color}">
-        <div class="cap-stats" id="capName"><span>${what}</span>${target.isChest ? `<small>${_t('3 次都按在亮心里，才能连点多拿')}</small>` : ''}</div>
+        <div class="cap-stats" id="capName"><span>${what}</span>${target.isChest ? `<small>${_t('3 次精准可连点')}</small>` : ''}</div>
         <div class="ring-stage" id="captureRing">${face}
           <div class="ring-center">${thing}</div><div class="cap-progress" id="capHitsTxt"></div>${hands}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
         </div>
@@ -3147,7 +3210,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       capHits = Math.min(t.hits, capHits + (crit ? 2 : 1));
       if (activeTarget.isChest) turnLock(sharp);
       capCombo++; capMaxCombo = Math.max(capMaxCombo, capCombo); capDir *= -1;
-      capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
+      if (t.near) { const far = t.near[0] + Math.random() * (t.near[1] - t.near[0]); capTargetDeg = (capAngle + (capDir > 0 ? far : 360 - far - captureSpan())) % 360; }
+      else capTargetDeg = (capAngle + 95 + Math.random() * 140) % 360;
       if (crit) {
         tapReact(angle, 'crit');
         const badge = document.createElement('div');
@@ -5507,7 +5571,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       front.elapsed = (front.elapsed || 0) + 1;
       if (live ? front.arrived : front.elapsed >= 1) {
         state.checkoutQueue.shift();
-        advanceDailyQuest('serve_customer', 1);
+        advanceDailyQuest('serve_customer', 1); if (state.dinerName) noteGuide('serve_named');
         noteMeal(false);
         const base = Math.round(front.price * (front.linger ? D.LINGER.pay : 1));
         let poisoned = false;
@@ -7688,7 +7752,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now === meShown) return;
     meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
   }
+  // The sign with the name of the diner, below the time of day. A press gives it another one.
+  let signShown = null;
+  function paintSign() {
+    if (state.dinerName === signShown) return;
+    signShown = state.dinerName; _t.own?.(signShown);
+    $('dinerSignName').textContent = signShown || _t('给餐馆起个名字'); $('dinerSignName').translate = !signShown;
+    $('dinerSign').classList.toggle('bare', !signShown);
+  }
   function updateHUD() {
+    paintSign();
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
     for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
     $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;
@@ -7720,11 +7793,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pill = D.chestIco + (near ? _t('附近有宝箱') : _t`${left} 次内必有`);
       if ($('arChestPill').madeOf !== pill) $('arChestPill').innerHTML = $('arChestPill').madeOf = pill;
       $('arChestPill').classList.toggle('ready', near);
-    }
-    if ($('arHotPill')) {
-      const hot = state.arHotCat || 'meat';
-      const hotName = FILTER_CATS.find(x => x[0] === hot)?.[1] || _t('未知');
-      $('arHotPill').textContent = _t`📡 热点: ${sceneIcons[hot] || '❓'} ${hotName} (${state.arHotLeft || 5})`;
     }
     if ($('expTop')) $('expTop').textContent = `Lv.${state.exploreLv}`;
     if ($('arLvBadge')) {
@@ -7784,7 +7852,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('awayCard').hidden = false;
   }
   $('awayClose').onclick = () => { $('awayCard').hidden = true; };
-  setInterval(refreshPreview, 400);
+  setInterval(refreshPreview, 200);
   setInterval(runClock, 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCamera();
@@ -9295,6 +9363,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   if ($('bossLookModal')) $('bossLookModal').onclick = e => { if (e.target === $('bossLookModal')) $('closeBossLook').click(); };
 
+  // The name of the diner: asked again until it can be used, or the player gives up. An empty one takes the name down.
+  async function nameDiner(typed = state.dinerName, trouble = '') {
+    const N = D.DINER_NAME;
+    const said = await ASK.text({ title: state.dinerName ? _t('改餐馆名') : _t('给餐馆起个名字'), text: trouble || _t`最多 ${N.room / 2} 个汉字或 ${N.room} 个字母。别的玩家也看得到，随时能改。`, value: typed, max: 60, yes: _t('挂上招牌') });
+    if (said === null) return;
+    const { name, why } = N.check(said);
+    if (why) return nameDiner(why === 'odd' ? name : said, why === 'long' ? _t`太长了，最多 ${N.room / 2} 个汉字或 ${N.room} 个字母。` : why === 'rude' ? _t('这个名字不能用，换一个吧。') : _t('有些字符不能用，已经去掉了。这样可以吗？'));
+    if (name === state.dinerName) return;
+    state.dinerName = name; if (name) noteGuide('name_diner');
+    markPlayed(); saveState(); updateHUD(); window.dispatchEvent(new Event('rift-diner-name'));
+    cue('make'); toast(name ? _t`🏪 「${name}」挂上招牌了` : _t('招牌取下来了'));
+  }
+  $('dinerSign').onclick = () => nameDiner();
+
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
   let visitScene = null, lineAtHome = '';
   // What the view reports goes to the diner it shows.
@@ -9498,7 +9580,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal,
+    openStock, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(),
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,

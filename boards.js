@@ -37,7 +37,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const time = t => Number(t?.toMillis ? t.toMillis() : t) || 0;
   function read(d, total) {
     if (!d || typeof d !== 'object' || !(d.uid || d.id)) return null;
-    const row = { uid: String(d.uid || d.id), code: String(d.code || '').slice(0, 8), name: String(d.name || '').trim().slice(0, 20) || _t('无名店长'), look: Number.isInteger(d.look) ? d.look : 8, ...H.readBadge(d), at: {} };
+    const owner = D.DINER_NAME.open(d.name), row = { uid: String(d.uid || d.id), code: String(d.code || '').slice(0, 8), name: owner.name || _t('无名店长'), diner: owner.diner, look: Number.isInteger(d.look) ? d.look : 8, ...H.readBadge(d), at: {} };
     for (const k of [...KEYS, 'score']) if (Number.isFinite(d[k]) && d[k] > 0 && !(low(k) && d[k] < LEAST[k])) { row[k] = k === 'codex' ? Math.min(total, Math.floor(d[k])) : low(k) ? d[k] : Math.floor(d[k]); row.at[k] = time(d[k + 'At']); }
     return row;
   }
@@ -58,7 +58,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (sending && !wait) return sending.then(() => push(0));      // the switch was turned again meanwhile
       if (!user() || !api() || !G.synced || !(H.isOpen(st) || !wait && hidden(st)) || sending || Date.now() - sent < wait) return sending;
       sent = Date.now();
-      sending = (hidden(st) ? Promise.all([api().put(null), api().eventPut(global.RIFT_EVENTS.weekOf(Date.now()), null)]) : api().put(mine(st, who(), book()))).catch(() => null).finally(() => { sending = null; });
+      sending = (hidden(st) ? Promise.all([api().put(null), api().eventPut(global.RIFT_EVENTS.weekOf(Date.now()), null)]) : api().put(D.DINER_NAME.seal(mine(st, who(), book())))).catch(() => null).finally(() => { sending = null; });
       return sending;
     }
     async function listBanned() {
@@ -104,7 +104,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // One line of a list, here and on the event page. The event has no bar of its own for the player, so their line says how far the next one is.
     function lineOf(r, i, rows, key, place) {
       const me = r.uid === user().uid, tag = me ? 'div' : 'button', sub = (me && key === 'score' && chase(rows, i, key, place)) || under(r, key);
-      return `<${tag} class="rank ${me ? 'me' : ''}" ${me ? '' : `data-rgo="${esc(r.uid)}"`}><span class="rank-no n${place}">${place}</span>${H.face(r.look, r.frame, 42)}<span class="rank-who"><b>${raw(r.name)}</b><small>${sub}</small></span><span class="rank-score"><b>${show(key, r[key])}</b>${me ? '' : `<small>${_t('拜访')} ›</small>`}</span></${tag}>`;
+      return `<${tag} class="rank ${me ? 'me' : ''}" ${me ? '' : `data-rgo="${esc(r.uid)}"`}><span class="rank-no n${place}">${place}</span>${H.face(r.look, r.frame, 42)}<span class="rank-who"><b>${raw(r.name)}</b>${r.diner ? `<small class="rank-diner">🏪 ${raw(r.diner)}</small>` : ''}<small>${sub}</small></span><span class="rank-score"><b>${show(key, r[key])}</b>${me ? '' : `<small>${_t('拜访')} ›</small>`}</span></${tag}>`;
     }
     // The first three stand on the podium, in front of the frame they wear. Written in order, styles.css puts the first in the middle.
     function spotOf(r, i, key) {
@@ -112,7 +112,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!r) return `<div class="podium-spot p${no} bare"><span class="podium-block"><i>${no}</i><small>${_t('空位')}</small></span></div>`;
       const me = r.uid === user().uid, tag = me ? 'div' : 'button', look = r.look >= 0 && r.look < 16 ? r.look : 8;
       return `<${tag} class="podium-spot p${no} ${me ? 'me' : ''}" ${me ? '' : `data-rgo="${esc(r.uid)}"`}><span class="podium-stand">${H.face(look, r.frame, 80)}<i class="podium-man" style="--c:${look % 8};--r:${look < 8 ? 0 : 2}" aria-hidden="true"></i></span>
-        <span class="podium-block"><span class="rank-no n${no}">${no}</span><b>${raw(r.name)}</b><em>${show(key, r[key])}</em></span></${tag}>`;
+        <span class="podium-block"><span class="rank-no n${no}">${no}</span><b>${raw(r.name)}</b>${r.diner ? `<small class="rank-diner">${raw(r.diner)}</small>` : ''}<em>${show(key, r[key])}</em></span></${tag}>`;
     }
     const podium = inside => `<div class="podium" data-board="${board}" ${board === 'boss' ? `data-boss="${boss}"` : ''}><p>${note[board]}</p>${inside}</div>`;
     const stand = (rows, key) => podium(`<div class="podium-row">${[0, 1, 2].map(i => spotOf(rows[i], i, key)).join('')}</div>`);
@@ -169,7 +169,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       global.BistroAudio?.nativeToggle?.(sw); sw.onchange = () => { h.off = !sw.checked; h.event.sent = 0; sent = 0; G.touch(); G.save(); redraw(); push(0); };
     }
     // rest: called after every cloud save, so scores also move while nobody looks at the boards.
-    return { line: lineOf, bind, toggle, bindToggle, paint, hidden: () => hidden(G.state), banned: listBanned, me: () => { const { uid, code, name, look, frame, medals } = mine(G.state, who(), book()); return { uid, code, name, look, frame, medals }; },
+    return { line: lineOf, bind, toggle, bindToggle, paint, hidden: () => hidden(G.state), banned: listBanned, me: () => { const { uid, code, name, diner, look, frame, medals } = mine(G.state, who(), book()); return { uid, code, name, diner, look, frame, medals }; },
       // Before the last floor.
       closed(list, left, text) { board = list?.[0] || 'codex'; el('socialBody').innerHTML = wait(left, `<small>${text}</small>`); },
       open(list, foe) { only = list || null; if (only && !only.includes(board)) board = only[0]; if (foe) boss = foe; draw(); if (user()) load(); }, rest: () => push(REST_PUSH), _test: { withMe, load, pick(b, a, k) { board = b; all = a; if (k) boss = k; }, forget() { lists = {}; banned = null; sent = 0; } } };

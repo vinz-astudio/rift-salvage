@@ -49,7 +49,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       walls: { base: w.base, paper: w.paper, color: w.color, items: w.items },
       front: { door: f.door, doorSide: f.doorSide === 'L' ? 'L' : 'R', style: f.style, styleId: f.styleId, color: f.color, items: f.items },
       staff: (st.staff || []).map(e => ({ uid: e.uid, role: e.role, onDuty: !!e.onDuty, am: e.shiftMorning, pm: e.shiftEvening, spriteId: e.spriteId })),
-      menu
+      menu, diner: st.dinerName || ''
     };
     return { code: codeOf(u.uid), name: myName(), rep: st.rep || 0, cardJson: JSON.stringify(body) };
   }
@@ -93,10 +93,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }).filter(Boolean);
     const uid = String(doc.uid || doc.id || '');
     if (!uid) return null;
-    [clip(doc.name, 20), ...menu.filter(d => !d.recipe.isUR).map(d => d.name)].forEach(n => _t.own?.(n));
+    const diner = D.DINER_NAME.read(body.diner);
+    [clip(doc.name, 20), diner, ...menu.filter(d => !d.recipe.isUR).map(d => d.name)].forEach(n => _t.own?.(n));
     const floorStyle = D.FLOOR_STYLES?.some(f => f.id === body.floorStyle) ? body.floorStyle : 'checker';
     const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
-    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
+    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), diner, rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -313,7 +314,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       closeModal(); enter(shop, false);
     } catch (err) { G.toast(_t('拜访失败：') + (err?.message || _t('请稍后重试'))); }
   }
-  function seenFriend(f, shop) { f.name = shop.name; f.rep = shop.rep; f.look = shop.bossSprite; f.badge = shop.badge; }
+  // What a diner is called: its own name, or that of its owner.
+  const called = shop => shop.diner || _t`${shop.name} 的餐厅`;
+  function seenFriend(f, shop) { f.name = shop.name; f.diner = shop.diner; f.rep = shop.rep; f.look = shop.bossSprite; f.badge = shop.badge; }
   // Friends never visited have no face yet. Each is asked for once per session, a few at a time.
   const asked = new Set();
   async function meetFriends() {
@@ -333,7 +336,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     G.visit(sceneOf(visiting)); G.note?.('visit');
     G.cue('tap');
     renderVisitBar(); askDoor(visiting);
-    ticker(life.info().open ? _t`🏪 你走进了 ${visiting.name} 的餐厅` : _t`🔒 ${visiting.name} 的餐厅现在没有开门`);
+    ticker(life.info().open ? _t`🏪 你走进了 ${called(visiting)}` : _t`🔒 ${called(visiting)}现在没有开门`);
   }
   // The key for a challenge shows only at a diner that takes them.
   async function askDoor(shop) {
@@ -365,7 +368,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!visiting) { bar.hidden = true; return; }
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
-    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">🏪 ${raw(v.name)} 的餐厅 <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
+    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">🏪 ${v.diner ? raw(v.diner) + `<small>${_t`店长 ${raw(v.name)}`}</small><br>` : _t`${raw(v.name)} 的餐厅`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
       <div class="visit-news" id="visitNews">${visitNews()}</div>
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
@@ -409,7 +412,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t('收藏菜谱已收录，可在菜单定价中上架。'));
       return mine;
     }
-    addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${shop.name} 的餐厅吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
+    addMail('game', 'notice', _t`💡 领悟了菜谱「${mine.name}」`, _t`在 ${called(shop)}吃了 ${s.tastes[key]} 次，学会了这道菜。已加入你的菜单，备齐食材即可出售。`);
     return mine;
   }
   // The player's own look, as set in the game. A guest in another diner and the player's card both use it.
@@ -513,10 +516,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- One window for the menu, mail and the player's own pages ----
   const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
-    who: () => ({ uid: user().uid, code: myCode(), name: myName() }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks'), signIn: () => connect(ranks ? 'board:' + ranks : 'board') });
+    who: () => ({ uid: user().uid, code: myCode(), name: myName(), diner: G.state.dinerName || '' }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks'), signIn: () => connect(ranks ? 'board:' + ranks : 'board') });
   const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal(), signIn: () => connect('event') });
   const duel = window.RIFT_DUEL.create({ G, H, user, raw, esc, api: () => window.RiftCloud?.duel, friends: () => S().friends, shop: async uid => readShop(await api().shop(uid)),
-    who: () => ({ uid: user().uid, code: myCode(), name: myName(), look: myLook(), frame: H.badge(G.state).frame }), mail: (title, text, extra) => addMail('player', 'record', title, text, extra),
+    who: () => ({ uid: user().uid, code: myCode(), name: myName(), diner: G.state.dinerName || '', look: myLook(), frame: H.badge(G.state).frame }), mail: (title, text, extra) => addMail('player', 'record', title, text, extra),
     show: () => openWindow('duel'), leave: () => closeModal() });
   // The player's own pages share one window, opened by the face in the top left corner.
   const PAGES = { me: ['meTabCard', _t('名片')], marks: ['meTabMarks', _t('成就')], board: ['meTabBoard', _t('排行')], friends: ['meTabFriends', _t('好友')] };
@@ -664,7 +667,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="friend-keys"><button class="pill-btn ok" data-fyes="${esc(r.uid)}">同意</button><button class="pill-btn" data-fno="${esc(r.uid)}">拒绝</button></div></div>`).join('') : ''}
       <div class="social-sub">我的好友（${s.friends.length}）</div>
       ${s.friends.length ? s.friends.map(f => _t`
-        <div class="friend-card">${H.face(f.look, H.readBadge(f.badge).frame, 46)}<div class="friend-who"><b>${raw(f.name)}</b><small>ID ${esc(f.code)}${f.rep !== undefined ? ` · <span class="nowrap"><i class="coin rep"></i>${f.rep}</span>` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26)}</div>
+        <div class="friend-card">${H.face(f.look, H.readBadge(f.badge).frame, 46)}<div class="friend-who"><b>${raw(f.name)}</b>${D.DINER_NAME.read(f.diner) ? `<small>🏪 ${raw(D.DINER_NAME.read(f.diner))}</small>` : ''}<small>ID ${esc(f.code)}${f.rep !== undefined ? ` · <span class="nowrap"><i class="coin rep"></i>${f.rep}</span>` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26)}</div>
           <div class="friend-keys"><button class="pill-btn ok" data-fgo="${esc(f.uid)}">拜访餐厅</button><button class="pill-btn danger" data-fdel="${esc(f.uid)}">删除</button></div></div>`).join('')
         : _t('<div class="social-empty">还没有好友。输入 ID 申请，或在逛街时向店主申请。</div>')}
       ${s.sent.length ? _t`<div class="social-note">已送出 ${s.sent.length} 个申请，等待对方同意。</div>` : ''}`;
@@ -684,7 +687,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const shop = visiting;
     if (!shop) { closeModal(); return; }
     const s = S();
-    $('socialTitle').textContent = _t`🍽️ ${shop.name} 的菜单`;
+    $('socialTitle').textContent = _t`🍽️ ${shop.diner || shop.name} 的菜单`;
     G.pageTop($('socialBody'), reviewing ? 'review' : 'menu');
     $('socialTabs').innerHTML = '';
     if (reviewing) {
@@ -728,14 +731,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       [_t('探索等级'), 'Lv.' + st.exploreLv], [_t('战斗等级'), 'Lv.' + window.RIFT_ADVENTURE.combatLevelInfo(st.adv?.bxp).lv], [_t('成就'), `${Object.keys(h.got).length} / ${H.MARKS.length}`]];
     meTabs('me');
     $('socialBody').innerHTML = `
-      <div class="account-card my-card">${faceOf(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b>${signedIn() ? `<small>ID ${esc(myCode())}</small>` : ''}${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
-      <div class="me-keys"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
+      <div class="account-card my-card">${faceOf(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b>${st.dinerName ? `<small class="my-diner">🏪 ${raw(st.dinerName)}</small>` : ''}${signedIn() ? `<small>ID ${esc(myCode())}</small>` : ''}${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
+      <div class="me-keys"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meDiner">${st.dinerName ? _t('改餐馆名') : _t('起餐馆名')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
       <div class="me-facts">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
       <div class="social-sub">${_t`头像框 ${frames.filter(m => m.got).length} / ${frames.length}`}</div>
       <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${faceOf('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
         `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${faceOf(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>
       <div class="social-note">${_t('好友列表、排行和来访的玩家会看到这张名片。头像就是老板造型。头像框和勋章不影响任何数值，得到后永久保留。')}</div>`;
     $('meLook').onclick = () => { closeModal(); G.openLook(); };
+    $('meDiner').onclick = () => G.nameDiner();
     $('meAccount').onclick = () => { closeModal(); G.openAccount('account'); };
     act('frame', renderMe, id => { if (id && !h.got[id]) { G.toast(H.MARKS.find(m => m.id === id).how); return; } H.wear(st, id); G.cue('tap'); });
   }
@@ -783,12 +787,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const LETTERS = [
     { id: 'duel-open', go: 'duel', title: _t('🔪 踢馆正式开放，来比刀工吧！'), text: _t('三回合互切豆腐，切得越接近两半，分越高。总分高的，赢走押上的名声。\n\n· 登录 Google 后，点餐厅左下角的「踢馆」。\n· 先按「练习」，一步步教你，名声不变。\n· 正式踢馆每天 3 次，押多少自己选。\n· 第一次打开「踢馆」后，你的店会自动守馆，别人也能来踢，输了会扣名声。想自己来，可以亲手设。\n· 教程任务多了「踢馆」一套，每日任务也会出现，都有奖励。') },
     { id: 'stock-open', go: 'stock', known: 'stock_look', title: _t('📦 后厨多了一页「素材库存」'), text: _t('不知道该收集什么？打开「后厨管理」的「素材库存」：\n\n· 每样素材还剩多少、菜单每小时用多少、还能撑多久，一眼看完。\n· 最上面的卡片写着哪一类最先用完，点一下就只看那一类。\n· 点一样素材，看哪些菜要用、去哪里找。\n· 标着「厨师会补」的，厨师会自己进货，不用操心。\n\n「后厨管理」的教程任务多了三项，都有奖励。') },
-    { id: 'zoom-open', go: 'build', known: 'zoom', title: _t('🔍 布置餐厅，可以放大画面了'), text: _t('格子太小、摆不准？布置时试试看：\n\n· 双指张开放大，捏合缩小，单指拖动看别的地方。\n· 放大后按住家具拖到画面边上，画面会跟着走。\n· 用电脑时，滚动鼠标滚轮。\n· 点「完成」，画面自动恢复原样。\n\n「布置餐厅」的教程任务多了两项，都有奖励。') }
+    { id: 'zoom-open', go: 'build', known: 'zoom', title: _t('🔍 布置餐厅，可以放大画面了'), text: _t('格子太小、摆不准？布置时试试看：\n\n· 双指张开放大，捏合缩小，单指拖动看别的地方。\n· 放大后按住家具拖到画面边上，画面会跟着走。\n· 用电脑时，滚动鼠标滚轮。\n· 点「完成」，画面自动恢复原样。\n\n「布置餐厅」的教程任务多了两项，都有奖励。') },
+    { id: 'chest-sharp', go: 'cruise', known: 'chest_sharp', title: _t('🎁 裂隙宝箱：打出全精准！'), text: _t('巡航时看到金色裂隙，里面就是宝箱。\n\n· 按中 3 次，宝箱就打开。指针很慢，看准再按。\n· 目标中间有一条细细的亮心。三次都按在亮心里，就是「全精准」，可以连点多拿素材。\n· 没有全精准，宝箱照样打开。\n· 小心，有的宝箱会咬人。\n· 另外，准星外圈现在会实时显示这里多半是哪一类素材。\n· 教程任务多了「裂隙宝箱」一套，每日任务也会出现，都有奖励。') },
+    { id: 'name-open', go: 'name', known: 'name_diner', title: _t('🏪 给你的餐馆起个名字吧！'), text: _t('从现在起，餐馆可以有自己的名字了。\n\n· 点餐厅画面左上方的招牌，写上名字。\n· 最多 9 个汉字或 18 个字母，免费，随时能改。\n· 逛街、踢馆、好友和排行里，别人都会看到。\n\n「餐厅」的教程任务多了三项，入门、进阶、精通各一项，都有奖励。') }
   ];
   const LEAD = {
     duel: [_t('去踢馆'), () => openView('duel')],
     stock: [_t('去看库存'), () => { closeModal(); G.openStock(); }],
-    build: [_t('去布置'), () => { closeModal(); G.toRest(); $('btnEditLayout').click(); }]
+    build: [_t('去布置'), () => { closeModal(); G.toRest(); $('btnEditLayout').click(); }],
+    cruise: [_t('去巡航'), () => { closeModal(); $('btnModeMap').click(); }],
+    name: [_t('去起名'), () => { closeModal(); G.toRest(); G.nameDiner(); }]
   };
   // A new player gets them after the opening; a signed-in one once the save is known to be the right one.
   function sendLetters() {
@@ -812,6 +820,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('closeSocial').onclick = stepBack;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) stepBack(); };
 
+  window.addEventListener('rift-diner-name', () => { if (view === 'me') render(); });
   let wasIn = false;
   window.addEventListener('rift-cloud-change', () => {
     const now = signedIn();

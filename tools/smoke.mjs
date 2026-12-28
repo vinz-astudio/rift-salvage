@@ -25,6 +25,9 @@ await game('new player', async (p, press) => {
   for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market', 'kitchen:stock']]]) { await press(key); for (const t of pages) await press(`[data-page="${t}"]`); await press(key); }
   await press('btnCodex'); await press('.vault-card'); for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore']) await press(key); await press('btnModeRest', 600);
   await press('btnDaily'); await press('btnDaily');
+  // A name for the diner: one that cannot be used is asked for again, a good one stands on the sign and in the save.
+  const write = async t => { await p.js(`document.querySelector('.ask-field').value = ${JSON.stringify(t)}`); await press('.ask-yes'); };
+  await press('dinerSign'); await write('傻逼餐厅'); await write('星尘小馆'); if (await p.js(`document.getElementById('dinerSign').textContent.includes('星尘小馆') && JSON.parse(localStorage.getItem('rift_bistro_v7')).dinerName`) !== '星尘小馆') faults.push('new player: the diner got no name');
   await press('btnEditLayout', 900); await press('btnBuildDone', 700);
   // A finger across the board: a cut on a cut's page, a harmless drag on a tofu's page.
   const sees = sel => p.js(`!!document.querySelector(${JSON.stringify(sel)})?.getClientRects().length`), want = async (sel, yes, what) => { if (await sees(sel) !== yes) faults.push('GM: ' + what); };
