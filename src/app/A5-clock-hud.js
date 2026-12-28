@@ -26,7 +26,7 @@
     if (state.dinerName === signShown) return;
     signShown = state.dinerName; _t.own?.(signShown);
     $('dinerSignName').textContent = signShown || _t('给餐馆起个名字'); $('dinerSignName').translate = !signShown;
-    $('dinerSign').classList.toggle('bare', !signShown);
+    $('dinerSign').classList.toggle('bare', !signShown); fitSign($('dinerSign').parentElement || {});
   }
   function updateHUD() {
     paintSign();

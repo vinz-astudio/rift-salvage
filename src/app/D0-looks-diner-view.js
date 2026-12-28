@@ -43,6 +43,15 @@
     cue('make'); toast(name ? _t`🏪 「${name}」挂上招牌了` : _t('招牌取下来了'));
   }
   $('dinerSign').onclick = () => nameDiner();
+  // A long name is written smaller, then on two lines, so that all of it can be read. Again when the board appears or the screen changes.
+  function fitSign(box) {
+    const key = box.querySelector?.('.diner-sign'), b = key?.querySelector('b'); if (!b?.clientWidth) return;
+    const fits = () => b.scrollWidth <= b.clientWidth, sizes = (px, least) => { for (; ; px--) { b.style.fontSize = px + 'px'; if (fits() || px <= least) return; } };
+    key.classList.remove('two'); b.style.fontSize = ''; if (fits()) return;
+    sizes(Math.floor(parseFloat(getComputedStyle(b).fontSize)), 14); if (fits()) return;
+    key.classList.add('two'); b.style.fontSize = '';
+  }
+  if (window.ResizeObserver) { const all = [document.querySelector('.sign-spot'), $('visitSign')], eye = new ResizeObserver(() => requestAnimationFrame(() => all.forEach(fitSign))); all.forEach(x => x && eye.observe(x)); document.fonts?.ready.then(() => all.forEach(fitSign)); }
 
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
   let visitScene = null, lineAtHome = '';

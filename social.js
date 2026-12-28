@@ -389,9 +389,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderVisitSign() {
     const box = $('visitSign'), v = visiting; box.hidden = !v; if (!v) { box.innerHTML = ''; return; }
     const best = [...v.menu].sort((a, b) => b.recipe.edibleStars - a.recipe.edibleStars || b.price - a.price)[0];
-    box.innerHTML = `<button class="diner-sign big ${v.diner ? '' : 'long'}" id="visitSignKey" data-front="${v.front.styleId}" aria-label="${_t('菜单')}"><span class="sign-text"><b>${v.diner ? raw(v.diner) : _t`${raw(v.name)} 的餐厅`}</b><small>${best ? _t`招牌菜 ${raw(best.name)}` : _t('欢迎光临')}</small></span>${best ? '<canvas data-plate="0" data-size="76"></canvas>' : ''}</button>`;
+    box.innerHTML = `<button class="diner-sign big" id="visitSignKey" data-front="${v.front.styleId}" aria-label="${_t('菜单')}"><span class="sign-text"><b>${v.diner ? raw(v.diner) : _t`${raw(v.name)} 的餐厅`}</b><small>${best ? _t`招牌菜 ${raw(best.name)}` : _t('欢迎光临')}</small></span>${best ? '<canvas data-plate="0" data-size="76"></canvas>' : ''}</button>`;
     if (best) window.Plating?.fill(box, () => ({ ...best.recipe, methods: window.RIFT_VISIT.methodsOf(best.recipe) }));
-    $('visitSignKey').onclick = () => openView('menu');
+    $('visitSignKey').onclick = () => openView('menu'); G.fitSign?.(box);
   }
 
   const tasteKey = (shop, dish) => shop.uid + ':' + dish.id;
