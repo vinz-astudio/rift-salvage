@@ -66,7 +66,8 @@
       if (orderLeft(id) <= onTheWay(id) || !D.growPlan(id) || robots(id)) continue;
       if ((freePlot && !growNeeds(id).block) || (freeMaker && D.makePlan(id) && !makeBlock(id))) add(`[id^="order-"][id$="-${id}"]`, '#orderTab-rest', '#farmOrders', FARM);
     }
-    (state.swaps?.list || []).forEach((o, i) => { if (!o.done && stockHas(o.ask)) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); });
+    // Swapping is a choice, not a duty: one look at the orders puts their dot out for the day.
+    if (state.swaps?.seen !== swapDay()) { const feed = feedStock(); (state.swaps?.list || []).forEach((o, i) => { if (!o.done && feed >= o.feed) add('#swap-' + i, '#orderTab-swap', '#farmOrders', FARM); }); }
     return out;
   }
   function paintDots() {
@@ -99,7 +100,7 @@
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openAccount: openAccountModal, openLook: openBossLookModal, nameDiner: () => nameDiner(),
+    openStock, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(),
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,
@@ -125,6 +126,8 @@
     hourGold: () => Math.max(0, readBooks().hour.net),
     // False while it is open which progress this device goes on with.
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
+    get choosing() { return !!pendingCloudConflict; },      // the player is asked which progress to go on with
+    get entered() { return entered(); },
     giveEnergy,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },

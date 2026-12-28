@@ -22,10 +22,10 @@ const page = () => get('socialBody').innerHTML, visit = v => { get('btnMe').oncl
 assert(get('btnMe').innerHTML.includes('class="face"'), 'the face is drawn with the numbers on top');
 visit('event'); assert(get('socialFoot').innerHTML.includes('eventGo'), 'the event is open to everybody');
 for (const v of ['marks', 'board']) assert(visit(v).includes(`再扩建 ${D.FLOORS.length - 1 - s.floor} 次开放`), v);
-assert(!visit('marks').includes('data-claim') && page().includes('data-goevent')); assert(visit('me').includes('id="meLook"')); assert(visit('friends').includes('id="meSignIn"'), 'friends need an account');
+assert(!visit('marks').includes('data-claim') && page().includes('data-goevent')); assert(visit('me').includes('id="meLook"')); assert(visit('friends').includes('join-page'), 'friends need an account');
 G.save(); assert(!H.isOpen(s)); assert.equal(waits().length, 0); social.openCard(); assert.equal(s.social?.mail?.length || 0, 0);
 s.rep = 150000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
-s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('socialDock').hidden, true, 'strolling and friends need an account');
+s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('socialDock').hidden, false, 'guests see strolling, friends and duels too');
 
 // Fame that fell again still counts. A claim gives medal and frame once.
 assert(mark('fame1').ready); assert.deepEqual(waits(), ['[data-claim="story"]', '[data-claim="fame1"]']);

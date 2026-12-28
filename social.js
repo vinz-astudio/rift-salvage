@@ -240,7 +240,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
     if (safe.length) api()?.dropInbox(safe).catch(() => null);
     if (!wasSynced) { wasSynced = true; poll(); checkGuests(); }
-    boards.rest(); events.rest(); duel.rest();
+    boards.rest(); events.rest(); duel.rest(); goBack();
   });
   // The popularity board counts guests who finished the main line. Their diner tells: it has the last floor.
   const guestSeen = new Set();
@@ -287,7 +287,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const strolled = new Set();                              // seen on this walk; nobody comes twice before everyone else had a turn
   let visiting = null, pool = [], life = null;           // life: the diner we stand in, at work (visit.js)
   async function stroll() {
-    if (!signedIn()) { G.toast(_t('请先登录 Google 游戏账户')); return; }
+    if (guest('stroll')) return;
     G.toast(_t('正在街上寻找营业中的餐厅…'));
     try {
       const me = user().uid, fresh = l => l.filter(x => x.uid !== me && !strolled.has(x.uid));
@@ -516,8 +516,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- One window for the menu, mail and the player's own pages ----
   const boards = window.RIFT_BOARDS.create({ G, user, raw, esc, api: () => window.RiftCloud?.ranks, visit: uid => visitFriend(uid),
-    who: () => ({ uid: user().uid, code: myCode(), name: myName(), diner: G.state.dinerName || '' }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks'), signIn: () => { closeModal(); G.openAccount('account'); } });
-  const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal() });
+    who: () => ({ uid: user().uid, code: myCode(), name: myName(), diner: G.state.dinerName || '' }), friends: () => S().friends, paint: () => G.hud(), claims: () => openView('marks'), signIn: () => connect(ranks ? 'board:' + ranks : 'board') });
+  const events = window.RIFT_EVENTS.create({ G, user, boards, api: () => window.RiftCloud?.ranks, friends: () => S().friends, mail: (title, text) => addMail('game', 'notice', title, text), open: () => openView('event'), close: () => closeModal(), signIn: () => connect('event') });
   const duel = window.RIFT_DUEL.create({ G, H, user, raw, esc, api: () => window.RiftCloud?.duel, friends: () => S().friends, shop: async uid => readShop(await api().shop(uid)),
     who: () => ({ uid: user().uid, code: myCode(), name: myName(), diner: G.state.dinerName || '', look: myLook(), frame: H.badge(G.state).frame }), mail: (title, text, extra) => addMail('player', 'record', title, text, extra),
     show: () => openWindow('duel'), leave: () => closeModal() });
@@ -547,7 +547,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function openView(name) {
     if (name !== 'menu') reviewing = null;
-    if (name === 'duel') return duel.open();
+    if (name === 'duel') return guest('duel') || duel.open();
     openWindow(name);
     G.cue('tap');
     renderView();
@@ -556,10 +556,59 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (name === 'mail' || name === 'friends') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
   }
   function closeModal() { G.closeDishPic?.(); duel.gone(); $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
+
+  // ---- Features that need an account. Guests see their keys too: a page shows what is behind, leads to Google and brings them back.
+  // The way back is kept outside the save: signing in may load the page again, or put another save in place.
+  const WAY = 'rift_way_back', WAY_KEEP = 900000;
+  const JOIN = {
+    stroll: { title: _t('🏪 逛街'), pic: 'social', head: _t('去别人的餐厅吃一顿'), go: _t('登录，去逛街'), lines: [_t('走进其他玩家的店，看看他们怎么布置。'), _t('同一道菜吃得够多，有机会学会它。'), _t('你的店也会有真人来吃饭，付你金币。')] },
+    friends: { title: _t('🤝 好友'), pic: '', head: _t('和朋友一起开店'), go: _t('登录，去加好友'), lines: [_t('输入 ID 加好友，随时拜访对方的餐厅。'), _t('和好友比图鉴、名声、首领和人气。'), _t('逛街时遇到喜欢的店，也能向店主申请。')] },
+    duel: { title: _t('🔪 踢馆'), pic: 'duel', head: _t('和别的店长比刀工'), go: _t('登录，去踢馆'), lines: [_t('三回合互切豆腐，切得越接近两半，分越高。'), _t('赢了，拿走对方押上的名声。'), _t('第一次来可以先练习，一步步教你，名声不变。')] }
+  };
+  let back = null, joinTo = '', tries = 0;
+  try { const kept = JSON.parse(localStorage.getItem(WAY)); if (kept && typeof kept.to === 'string') back = kept; } catch {}
+  function setBack(to) {
+    if (!to && !back) return;
+    back = to ? { to, at: Date.now() } : null;
+    try { if (back) localStorage.setItem(WAY, JSON.stringify(back)); else localStorage.removeItem(WAY); } catch {}
+  }
+  // True when the player has to sign in first; the page that says so is open then.
+  function guest(to) {
+    if (signedIn()) return false;
+    if (G.account().googleLinked && !window.RiftCloud?.known) G.toast(_t('正在连接游戏账户，请稍后再点'));      // signed in last time, and the answer is still on its way
+    else { joinTo = to; openWindow('join'); G.cue('tap'); renderView(); G.pageTop($('socialBody')); }
+    return true;
+  }
+  // Straight from the tap to Google, see googleSignIn in app.js. Whoever gives up there stays on the page.
+  async function connect(to) {
+    const mine = ++tries;
+    setBack(to);
+    if (!await G.signIn(false) && mine === tries) setBack(null);
+    goBack();
+  }
+  // Once it is settled which progress goes on, and never into a fight.
+  function goBack() {
+    if (!back) return;
+    if (!(Math.abs(Date.now() - back.at) < WAY_KEEP)) return setBack(null);
+    if (!signedIn() || !G.synced || !G.entered || G.fighting) return;
+    const [to, scene] = back.to.split(':');
+    setBack(null); G.closeAccount();
+    if (to === 'stroll') { closeModal(); stroll(); }
+    else if (to === 'board') { ranks = Object.hasOwn(RANKS, scene || '') ? scene : ''; openView('board'); }
+    else if (['friends', 'duel', 'event', 'mail'].includes(to)) { openView(to); if (to === 'mail') { mailTab = 'player'; renderMail(); } }
+  }
+  function drawJoin(to) {
+    const j = JOIN[to], src = j.pic ? `./art/help/${window.RIFT_I18N?.lang === 'en' ? 'en' : 'zh'}/${j.pic}.jpg` : './art/cover.jpg', wait = signedIn();
+    $('socialBody').innerHTML = `<div class="join-page"><img class="join-pic ${to}" src="${src}" alt=""><b>${j.head}</b><ul>${j.lines.map(l => `<li>${l}</li>`).join('')}</ul></div>`;
+    $('socialFoot').innerHTML = `<div class="join-foot"><button class="pill-btn ok" id="joinGo" ${wait && !G.choosing ? 'disabled' : ''}>${!wait ? 'G ' + j.go : G.choosing ? _t('选择要玩哪份进度') : _t('正在读取账户进度…')}</button>
+      <small>${_t('用 Google 账户登录，完成后直接回到这里。现在的进度会保留；如果账户里已有别的进度，会先让你选。')}</small></div>`;
+    $('joinGo').onclick = () => signedIn() ? G.openAccount('account') : connect(to);
+  }
   const render = () => { if ($('socialModal').classList.contains('open')) renderView(); };
   function renderView() {
     $('socialTabs').dataset.page = view; $('socialFoot').innerHTML = '';
-    if (view === 'mail') renderMail();
+    if (view === 'join') { $('socialTitle').textContent = JOIN[joinTo].title; $('socialTabs').innerHTML = ''; drawJoin(joinTo); }
+    else if (view === 'mail') renderMail();
     else if (view === 'friends') renderFriends();
     else if (view === 'menu') renderMenu();
     else if (view === 'duel') duel.draw();
@@ -591,7 +640,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <button class="mail-head" data-mopen="${esc(m.id)}"><span class="mail-dot"></span><span class="mail-title">${m.tab === 'official' ? raw(m.title) : esc(m.title)}</span><small>${when(m.at)}</small></button>
         ${m.open ? `<div class="mail-text">${((m.kind === 'review' || m.tab === 'official') && m.text ? raw(m.text) : esc(m.text)) || _t('（没有内容）')}</div>${LEAD[m.go] ? `<button class="pill-btn ok mail-go" data-mgo="${m.go}">${LEAD[m.go][0]}</button>` : ''}` : ''}
         <button class="mail-x" data-mdel="${esc(m.id)}" aria-label="删除">✕</button>
-      </div>`).join('') : `<div class="social-empty">${empty}</div>`;
+      </div>`).join('') : `<div class="social-empty">${empty}</div>${mailTab === 'player' && !signedIn() ? `<button class="pill-btn ok" id="mailSign">${_t('使用 Google 登录')}</button>` : ''}`;
+    if ($('mailSign')) $('mailSign').onclick = () => connect('mail');
     document.querySelectorAll('[data-mtab2]').forEach(b => b.onclick = () => { mailTab = b.dataset.mtab2; renderMail(); });
     $('mailOpenAll').onclick = () => { openAll(mailTab); S().mail.forEach(m => { if (m.tab === mailTab) m.open = true; }); G.save(); renderMail(); paintBadges(); };
     $('mailClear').onclick = async () => { if (!list.length || !await window.RIFT_ASK.sure({ icon: '🗑️', title: _t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`, yes: _t('清空'), danger: true })) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
@@ -606,11 +656,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderFriends() {
     const s = S();
     meTabs('friends');
-    if (!signedIn()) {
-      $('socialBody').innerHTML = `<div class="social-empty">${_t('登录 Google 游戏账户后，可以加好友、逛别人的餐厅。')}</div><button class="pill-btn ok" id="meSignIn">${_t('去登录')}</button>`;
-      $('meSignIn').onclick = () => { closeModal(); G.openAccount('account'); };
-      return;
-    }
+    if (!signedIn()) return drawJoin('friends');
     $('socialBody').innerHTML = _t`
       <div class="account-card">
         <div class="uid-row"><span>我的 ID：<b>${esc(myCode())}</b></span><button class="pill-btn" id="copyMyId">复制</button></div>
@@ -722,11 +768,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Keys on the live view ----
   function paintBadges() {
-    const n = unread(), m = $('mailBadge'), f = $('friendBadge'), req = S().requests.length;
+    const n = unread(), m = $('mailBadge'), f = $('friendBadge'), req = signedIn() ? S().requests.length : 0;      // a guest cannot answer them
     m.hidden = !n; m.textContent = n > 99 ? '99+' : n;
     f.hidden = !req; f.textContent = req;
   }
-  function paintDock() { $('socialDock').hidden = !!visiting || !signedIn(); }
+  function paintDock() { $('socialDock').hidden = !!visiting; }
   // Boards and claims open with the last floor, as a present for finishing it.
   function openCard() {
     if (!H.isOpen(G.state)) return;
@@ -746,7 +792,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'name-open', go: 'name', known: 'name_diner', title: _t('🏪 给你的餐馆起个名字吧！'), text: _t('从现在起，餐馆可以有自己的名字了。\n\n· 点餐厅画面左上方的招牌，写上名字。\n· 最多 9 个汉字或 18 个字母，免费，随时能改。\n· 逛街、踢馆、好友和排行里，别人都会看到。\n\n「餐厅」的教程任务多了三项，入门、进阶、精通各一项，都有奖励。') }
   ];
   const LEAD = {
-    duel: [_t('去踢馆'), () => signedIn() ? openView('duel') : G.toast(_t('请先登录 Google 游戏账户'))],
+    duel: [_t('去踢馆'), () => openView('duel')],
     stock: [_t('去看库存'), () => { closeModal(); G.openStock(); }],
     build: [_t('去布置'), () => { closeModal(); G.toRest(); $('btnEditLayout').click(); }],
     cruise: [_t('去巡航'), () => { closeModal(); $('btnModeMap').click(); }],
@@ -764,13 +810,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnMail').onclick = () => openView('mail');
   $('btnStroll').onclick = stroll;
   $('btnDuel').onclick = () => openView('duel');
-  $('btnFriends').onclick = () => signedIn() ? openView('friends') : G.toast(_t('请先登录 Google 游戏账户'));
+  $('btnFriends').onclick = () => openView('friends');
   $('btnMe').onclick = () => openView('me');
   $('btnRankDiner').onclick = () => openRanks('diner');
   $('btnRankBoss').onclick = () => openRanks('boss');
   $('btnRankCodex').onclick = () => openRanks('codex');
   $('raidEvent').onclick = () => openView('event');
-  const stepBack = () => { if (view === 'event' ? !events.back() : view === 'duel' ? !duel.back() : true) closeModal(); };
+  const stepBack = () => { if (view === 'event' ? !events.back() : view === 'duel' ? !duel.back() : true) { setBack(null); closeModal(); } };      // closed by hand: nobody is pulled back later
   $('closeSocial').onclick = stepBack;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) stepBack(); };
 
@@ -778,8 +824,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let wasIn = false;
   window.addEventListener('rift-cloud-change', () => {
     const now = signedIn();
-    paintDock();
+    paintDock(); paintBadges();
     if (now && !wasIn) { pool = []; poll(); pollNotices(); }
+    if (view === 'join' && now && !back) setBack(joinTo);        // the account of last time answered only now
+    if (view === 'join' || now !== wasIn && ['friends', 'board', 'event', 'mail'].includes(view)) render();
     if (!now && visiting) leave();
     if (!now) { wasSynced = false; waiting.clear(); }
     wasIn = now;
@@ -788,15 +836,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   setInterval(() => { if (!document.hidden) pollNotices(); }, R.noticeSec * 1000);
   setInterval(() => { if (!document.hidden) duel.rest(); }, R.pollSec * 5000);
   setInterval(() => { if (!document.hidden) { openCard(); sendLetters(); } }, 4000);
+  setInterval(goBack, 700);              // after the page was loaded again: as soon as the player is inside
   setTimeout(pollNotices, 3000);
   // Orders of the last 30 days are still in the book of payments, so those guests count from the start.
   for (const k of Object.keys(S().paid || {})) H.addFan(G.state, codeOf(k.slice(0, k.lastIndexOf(':'))));
   paintBadges(); paintDock();
 
   window.RIFT_SOCIAL = {
-    card, code: myCode, open: openView, leave, dropped, renamed, lostForGood,
+    card, code: myCode, open: openView, get returning() { return !!back; }, leave, dropped, renamed, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
+      requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, connect, goBack, get visiting() { return visiting; }, get life() { return life; } }
   };
   G.paintGM?.();
 })();

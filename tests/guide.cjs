@@ -40,6 +40,9 @@ assert(SETS[0].length <= 5, 'the opening stays short'); assert(SETS.slice(1).eve
 // Whatever is counted is really reported by the game.
 const guide = read('guide.js'), app = read('app.js'), html = read('index.html'), all = app + html + read('adventure.js') + read('events.js') + read('iso-scene.js');
 for (const [, type] of guide.matchAll(/\bn\('([a-z_]+)'\)/g)) assert(new RegExp(`(noteGuide|advanceDailyQuest|note\\?\\.)\\([^)]*'${type}'`).test(app + read('adventure.js')), 'nothing reports ' + type);
+// A recipe found before the first cooking counts as a dish only once it is sold (v14.02: the quest went on without a dish, and no guest came).
+const cookedNow = (dishes, menu) => vm.runInNewContext('(' + guide.match(/const cooked = (.*);/)[1] + ')()', { S: () => ({ dishes, menu }) });
+assert.deepEqual([cookedNow([], {}), cookedNow([{ id: 'u', isUR: true }], { u: { active: false } }), cookedNow([{ id: 'u', isUR: true }], { u: { active: true } }), cookedNow([{ id: 1 }], {})], [false, false, true, true]);
 // Whatever is pointed at exists.
 const steps = guide.slice(guide.indexOf('function toPage'), guide.indexOf('// ---- The steps'));
 const ids = new Set([...steps.matchAll(/'[^'\n]*?#([A-Za-z][\w-]*)/g)].map(m => m[1]));

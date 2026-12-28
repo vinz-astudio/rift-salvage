@@ -90,7 +90,7 @@
     if (cloud?.user && seenUid !== cloud.user.uid) handlePostGoogleSignIn();
     if ($('accountModal').classList.contains('open') && document.activeElement?.id !== 'accNicknameInput') renderAccountModal();
   });
-  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn().then(openLangPrompt));
+  window.addEventListener('rift-cloud-redirect-login', () => handlePostGoogleSignIn().then(() => { if (!window.RIFT_SOCIAL?.returning) openLangPrompt(); }));
   window.addEventListener('online', () => { syncNow().catch(() => null); });
   // Leaving sends the last progress, coming back first looks for a newer copy.
   document.addEventListener('visibilitychange', () => {

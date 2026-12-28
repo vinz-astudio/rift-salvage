@@ -24,7 +24,8 @@
     return null;
   }
   const leaveWindow = () => G.editMode ? ['#btnBuildDone', _t('先点「完成」，收起布置')] : G.window ? ['#closeDrawer', _t('先关上这个窗口')] : null;
-  const cooked = () => S().dishes.length > 0;
+  // A recipe found in a rift is no meal yet: it is off the menu, and with nothing on the menu no guest ever comes.
+  const cooked = () => S().dishes.some(d => !d.isUR || S().menu[d.id]?.active);
   const short = cost => _t`还差 ${D.money(Math.max(0, cost - Math.floor(S().gold)))} 金币，客人结账就有`;
 
   // foods: what to put in; way: the technique to use.
@@ -92,7 +93,7 @@
     const way = toSheet('#orderTab-swap', '#farmOrders', _t('点「订单需求」'));
     if (way) return way;
     if (!has('#orderTab-swap.on')) return ['#orderTab-swap', _t('点「交换订单」')];
-    return ready ? ['[id^="swap-"]:not(:disabled)', _t('材料齐了，点「交换」')] : ['', _t('点缺的食材去培育，凑齐就能换')];
+    return ready ? ['[id^="swap-"]:not(:disabled)', _t('养料够了，点「交换」')] : ['', _t('养料不够，点「养料」去种，或等厨房做菜')];
   }
   function toHire() {
     const way = toPage('rest', 'btnRest', 'rest', 'hire', _t('运作经营'), _t('人才招聘'));
@@ -156,6 +157,7 @@
   }
   // Guests come by themselves, also while the player is in the factory: the empty plot fills the wait.
   function toGuests() {
+    if (!cooked()) return toDish();
     if (n('serve_customer') < 1 && !n('plant') && plots().some(p => !p.end)) return toSow(CORN);
     if (G.mainMode === 'farm' && !$('farmSheet').hidden) return ['#closeFarm', _t('先关上这个窗口')];
     if (G.editMode) return leaveWindow();
@@ -327,7 +329,7 @@
       _t('帮手会自动收获，再种上。'),
       _t('关掉游戏，他也会继续干活。')] },
     { id: 'swap', ch: 3, title: _t('完成一张交换订单'), gold: 300, done: () => n('swap'), next: toSwap, why: [
-      _t('用收成换种不出来的零件。'),
+      _t('用养料换种不出来的零件。'),
       _t('不想做的订单，可以换一张。')], pack: { gold: 400, energy: 4, items: { old_battery: 3, copper_coil: 3, scrap_wire: 4 } } }
   ];
   const LAST = [
@@ -391,7 +393,7 @@
     { id: 'level', aim: '#farmUpgrade', pages: [['', _t('工厂升级后，能种更高级的食材，每批也收得更多。')]] },
     { id: 'helper', aim: '#hireHelper', pages: [['', _t('帮手会替你收获，再种上，离线也会做。')]] },
     { id: 'robot', aim: '#robotKey', pages: [['', _t('交给帮手以后，这块地会自动收、自动种。')]] },
-    { id: 'swap', aim: '[id^="swap-"]*', pages: [['', _t('用收成换零件，零件可以修地和升级工厂。')], ['', _t('交换订单不会过期，可以慢慢凑。')]] }
+    { id: 'swap', aim: '[id^="swap-"]*', pages: [['', _t('用养料换零件，订单下面写着零件的用途。')], ['', _t('做菜会留下烂菜叶，多余的低级食材也算养料。')]] }
   ];
 
   // ---- Pictures: small scenes put together from the game's own art, so nothing here can look different from the game.
@@ -539,7 +541,7 @@
   }
   // Burnt everything before a dish was made: a little more to try with.
   function refill() {
-    const foods = step().id === 'dish' && !cooked() ? FIRST : step().id === 'soup' ? SOUP : null;
+    const foods = ['dish', 'guest'].includes(step().id) && !cooked() ? FIRST : step().id === 'soup' ? SOUP : null;
     if (!foods || S().labDraft?.pot?.length || Object.keys(S().vault).some(id => S().vault[id] > 0 && D.ITEMS[id] && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk')) return;
     G.gift(Object.fromEntries(foods.map((id, i) => [id, i ? 1 : 2]))); G.save();
     G.toast(_t`又找到一些「${name(foods[0])}」，再试一次`);
