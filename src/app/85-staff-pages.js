@@ -105,18 +105,21 @@
       return `<span class="crew-cover${short ? ' short' : ''}">${name}${_t`：厨师 ${chefs} · 服务员 ${waiters}`}${short ? _t('（缺人，老板顶上）') : ''}</span>`;
     }).join('');
   }
+  // Every number on a key says how many are listed after pressing it, so each row counts within the choice of the other row.
   function crewBar(v, shown) {
     const chip = (key, val, label, count) => `<button class="${v[key] === val ? 'on' : ''}" aria-pressed="${v[key] === val}" data-crew-${key}="${val}" ${count || v[key] === val ? '' : 'disabled'}>${label} ${count}</button>`;
-    const roleRow = CREW_ROLES.map(([k, n]) => chip('role', k, n, state.staff.filter(e => !k || e.role === k).length)).join('');
+    const roleRow = CREW_ROLES.map(([k, n]) => chip('role', k, n, state.staff.filter(e => (!k || e.role === k) && crewInShift(e, v.shift)).length)).join('');
     const shiftRow = CREW_SHIFTS.map(([k, n]) => chip('shift', k, n, state.staff.filter(e => (!v.role || e.role === v.role) && crewInShift(e, k)).length)).join('');
     const s = CREW_SORTS[v.sort], order = v.dir === 1 ? (s.up || _t('低 → 高')) : (s.down || _t('高 → 低'));
     const sortRow = Object.entries(CREW_SORTS).map(([k, o]) => `<button class="${v.sort === k ? 'on' : ''}" aria-pressed="${v.sort === k}" data-crew-sort="${k}">${o.name}${v.sort === k ? (v.dir === 1 ? ' ↑' : ' ↓') : ''}</button>`).join('');
-    const wages = shown.reduce((sum, e) => sum + (e.wage || 0), 0);
+    // Pay is due once an hour for whoever has a shift, the same for one shift or both. Who is off the rota costs nothing.
+    const pay = list => list.reduce((sum, e) => sum + (e.shiftMorning || e.shiftEvening ? e.wage || 0 : 0), 0), all = state.staff.length;
+    const wages = shown.length < all ? _t`显示 ${shown.length} 人，全店共 ${all} 人 · 每小时薪水：这 ${shown.length} 人 ${COIN}${pay(shown)}，全店 ${COIN}${pay(state.staff)}` : _t`全店共 ${all} 人 · 每小时薪水 ${COIN}${pay(state.staff)}`;
     return `<div class="filter-bar crew-bar">
       <div class="filter-row">${roleRow}</div>
       <div class="filter-row">${shiftRow}</div>
       <div class="filter-row crew-sort"><span>${_t('排序')}</span>${sortRow}</div>
-      <div class="filter-note">${_t`${s.name}：${order}（再点一次反转）`} · ${_t`显示 ${shown.length}/${state.staff.length} 人 · 日薪合计 ${COIN}${wages}/小时`}</div>
+      <div class="filter-note">${_t`${s.name}：${order}（再点一次反转）`} · ${wages}</div>
     </div>`;
   }
   function renderCrewPane() {
