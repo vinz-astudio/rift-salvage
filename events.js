@@ -386,7 +386,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const lines = have?.week === ev.week ? rows() : null;
         list = `<div class="subtabs">${chip('', _t('好友'))}${chip('1', _t('全部'))}</div>` + (lines ? lines.map((x, i) => boards.line(x, i, lines, 'score', i + 1)).join('') || `<div class="social-empty">${_t('本周还没有成绩。')}</div>` : `<div class="social-empty">${failed ? _t('排行榜暂时打不开，请稍后再试。') : _t('正在读取排行榜…')}</div>`);
       }
+      const page = el('socialBody'), cut = () => page.style.setProperty('--cut', Math.min(40, Math.max(0, page.scrollTop)) + 'px'); page.onscroll = cut;   // styles.css, .event-card:first-child
       el('socialBody').innerHTML = prizeBox() + poster + (last ? `<div class="event-last">${last}</div>` : '') + rules + rings + kitBox + goals + (ev.week > FIRST ? prizeTable(ev) : '') + `<div class="social-sub">${_t('本周成绩')}</div>${list}${user() ? boards.toggle() : ''}`;
+      cut();
       boards.bindToggle(draw);
       if (el('eventSign')) el('eventSign').onclick = signIn;
       el('eventGo').onclick = () => play(true); el('eventTry').onclick = () => play(false);

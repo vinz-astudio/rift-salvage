@@ -2503,6 +2503,8 @@ button.rank{cursor:pointer}
 html[lang="en"] .event-name b{font-size:min(28px,calc(7 * var(--vw)))}
 .event-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#f3e2ff}
 .event-name .event-time{width:max-content;margin-top:7px;font-size:12px;padding:2px 9px;border-radius:99px;background:#1c0f33;color:#ffe58a}
+/* The poster at the top of the window: the head reaches into the row with the close key, which stays in front. The page goes up behind that row, and --cut (events.js) takes the room back as it is scrolled. */
+.event-card:first-child{margin-top:0} .merchant-scroll:has(> .event-card:first-child){position:relative;margin-top:-40px;padding-top:40px;clip-path:inset(var(--cut,0px) 0 0)} .merchant-sheet:has(.event-card) > :first-child{position:relative;z-index:1}
 .event-name{max-width:58%;padding-bottom:4px}
 .event-name b{display:block;font-size:min(32px,calc(8.2 * var(--vw)));line-height:1.1;font-weight:900;text-shadow:0 3px #1c0f33}
 .event-name span{display:block;margin-top:4px;font-size:15px;font-weight:800;color:#ffe7b8}
