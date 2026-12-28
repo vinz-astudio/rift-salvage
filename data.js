@@ -1230,7 +1230,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { minutes: 60, count: 5, seed: 1, feed: 2, lv: 2 },
       { minutes: 90, count: 3, seed: 1, feed: 3, lv: 3 },
       { minutes: 400, count: 3, seed: 1, feed: 6, lv: 4 },
-      { minutes: 1440, count: 3, seed: 1, feed: 10, lv: 5 }
+      { minutes: 960, count: 3, seed: 1, feed: 10, lv: 5 }
     ],
     // A first taste for new players: a few grey foods ripen in 15 seconds at every factory level. One piece, no feed, in `plots` plots at a time, never by robots.
     quick: { ids: ['rust_potato', 'p_ash_sprout', 's_silver_bait', 'canned_spam'], minutes: .25, count: 1, plots: 2 },

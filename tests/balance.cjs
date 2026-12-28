@@ -40,6 +40,8 @@ for (const [name, lv, grade, scan, cols, farmLv, plots] of [['new', 1, 0, 1, 8, 
 // Rare food: a day of a full factory and a day of bosses in hell bring about as much, so a player who only farms gets there too.
 const best = A.GRADES[3], share = t => best.loot[t] / 100, rare = [4, 5].map(t => { const p = F.byTier[t]; return [(p.count - p.seed) * 18 * Math.floor(1440 / (p.minutes * F.levels[4].speed)), share(t) * best.count * 4 * D.ENERGY.add]; });
 for (const [farm, bosses] of rare) assert(farm > .5 * bosses && farm < 2.5 * bosses, [farm, bosses].join(' / '));
+// Red food at the top factory level ripens in one night. At 12 hours a plot of it never earned more than the same plot of purple or gold.
+assert.equal(F.byTier[5].minutes * F.levels.at(-1).speed, 480);
 // Better food waits longer, and beyond the first taste nothing is ready in a few minutes.
 for (let t = 1; t < F.byTier.length; t++) assert(F.byTier[t].minutes > F.byTier[t - 1].minutes); assert(F.byTier[0].minutes * F.levels.at(-1).speed >= 10);
 assert(F.quick.ids.length <= 5 && F.quick.minutes * 60 === 15 && F.quick.plots * F.quick.count * 4 * grey < .3 * cruise(1, 8).perMin, 'the quick crops never replace playing');
