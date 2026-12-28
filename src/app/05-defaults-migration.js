@@ -101,6 +101,7 @@
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
+    story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
@@ -216,8 +217,15 @@
     if (!Array.isArray(save.urUnlocked) || !Array.isArray(save.dishes)) return;
     for (const dish of save.dishes) {
       const recipe = D.UR_RECIPES.find(r => r.id === dish.id);
-      if (recipe) Object.assign(dish, urDish(recipe));
+      if (!recipe) continue;
+      // A dish that gets a star it did not have (the sixth): a price still at the old top is one the player never raised, and goes to the new top.
+      const rose = (dish.edibleStars || 0) < recipe.edibleStars, was = rose && D.getDishMaxPrice(dish), at = save.menu?.[dish.id];
+      Object.assign(dish, urDish(recipe));
+      if (rose && at && at.price === was) at.price = D.getDishMaxPrice(dish);
     }
+    // Three collection recipes became ultra-rare. Whoever learned one has found it: it counts in the codex, and no card tells of it.
+    if (!Array.isArray(save.rares)) save.rares = [];
+    for (const id of ['ur_04', 'ur_03', 'ur_30']) if (save.urUnlocked.includes(id) && !save.rares.includes(id)) save.rares.push(id);
     const lost = D.UR_RECIPES.filter(r => save.urUnlocked.includes(r.id) && !save.dishes.some(d => d.id === r.id));
     if (!lost.length) return;
     save.menu ||= {};
@@ -297,6 +305,8 @@
     if (now && g.v < 6) { if (sets[1] > 4) sets[1]++; if (sets[1] >= 4) delete seen[1]; }   // up to v13.100 the diner's set had no step for the stock page, now its fifth
     save.guide = { v: 6, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
+    const tale = obj(save.story) ? save.story : {}, scenes = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99);   // the scenes read; those of an older save that are only in the list
+    save.story = { seen: scenes(tale.seen), ...(scenes(tale.held).length ? { held: scenes(tale.held) } : {}), ...(tale.old === true ? { old: true } : {}) };
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.

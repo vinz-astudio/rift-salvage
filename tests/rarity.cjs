@@ -23,14 +23,20 @@ assert.equal(D.RING.rush, 500);
 
 require('../items-extra.js');
 require('../recipes-ur.js');
-const recipes = D.UR_RECIPES.filter(r => !r.rare);
-assert.equal(new Set(recipes.map(r => r.id)).size, 108);
-assert.equal(new Set(recipes.map(r => r.name)).size, 108);
+// The collection has 108 recipes: the five ultra-rare ones (never drawn) and 103 that are. ur_22 and ur_25 are retired: still in UR_RECIPES
+// (pictures, old saves) and in no count.
+assert.equal(D.UR_RECIPES.length, 110); assert.equal(D.COLLECTION.length, 108);
+assert.equal(JSON.stringify(D.UR_RECIPES.filter(r => r.retired).map(r => r.id)), '["ur_22","ur_25"]');
+assert.equal(JSON.stringify(D.COLLECTION.filter(r => r.rare).map(r => r.id).sort()), JSON.stringify(['ur_03', 'ur_04', 'ur_30', 'ur_cake', 'ur_rice']));
+const recipes = D.COLLECTION.filter(r => !r.rare);
+assert.equal(recipes.length, 103);
+assert.equal(new Set(D.COLLECTION.map(r => r.id)).size, 108);
+assert.equal(new Set(D.COLLECTION.map(r => r.name)).size, 108);
 assert.equal(D.rarityText(D.rarity(4)), D.rarity(4));
 let lastMax = 0;
 for (const [tier, count] of [6,10,14,20,26,32].entries()) {
+  assert.equal(D.COLLECTION.filter(r => r.tier === tier).length, count);
   const group = recipes.filter(r => r.tier === tier);
-  assert.equal(group.length, count);
   const costs = group.map(r => {
     assert(D.ITEMS[r.vesselId]);
     assert(r.utensils.every(name => D.UTENSILS.some(u => u.name === name)));
@@ -40,7 +46,7 @@ for (const [tier, count] of [6,10,14,20,26,32].entries()) {
   lastMax = Math.max(...costs);
 }
 const known = [];
-for(let i=0; i<108; i++) {
+for(let i=0; i<103; i++) {
   const found = D.drawRecipe(known, .012, () => 0);
   assert(found && !known.includes(found.id));
   known.push(found.id);

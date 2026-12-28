@@ -21,6 +21,7 @@ async function guest(kind, play) {
     if (kind === 'old') await p.js(`(() => { const s = JSON.parse(JSON.stringify(__RIFT_TEST__.getState())); Object.assign(s, { gold: 777777, bossPicked: true }); s.guide.off = true; localStorage.setItem('mock_copy', JSON.stringify({ stateJson: JSON.stringify(s), account: { nickname: 'Old' }, updatedAt: 1000, rev: 'x', revAt: 1000, line: 'x', play: 'x', summary: { gold: 777777, rep: 5, exploreLv: 1 } })); })()`);
     await p.s('Page.reload'); await sleep(2500); await p.enter();
     await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 4321; if (s.social?.mail) s.social.mail = []; s.floor = RIFT_DATA.FLOORS.length - 1; s.rep = 50; document.dispatchEvent(new Event('pointerdown', { bubbles: true })); RIFT_GAME.save(); })()`);
+    await p.quiet();   // the last floor has reached every scene of the diner's story: none of them may stand in the way
     await play(p); assert.deepEqual(p.logs, []);
   } finally { p.close(); }
 }
@@ -48,7 +49,7 @@ const jobs = [
     await into(p, PLACES.duel); await tap(p, '#joinGo'); await until(p, seen('#btnUseCloudSave'), 'no question which progress'); await p.shot('choose');
     assert(!await p.js(seen('#duelDrill')), 'the feature opened before the choice');
     await tap(p, '#btnUseCloudSave'); await tap(p, '[data-ask=yes]', 3500);
-    await until(p, seen('#btnEnterGame'), 'the page did not load again'); await tap(p, '#btnEnterGame', 1500); await until(p, PLACES.duel.there, 'not brought back after the reload');
+    await until(p, seen('#btnEnterGame'), 'the page did not load again'); await tap(p, '#btnEnterGame', 1500); await p.quiet(); await until(p, PLACES.duel.there, 'not brought back after the reload');
     assert(await p.js('__RIFT_TEST__.getState().gold >= 777777'), 'the progress of the account');
   }),
   () => guest('old', async p => {

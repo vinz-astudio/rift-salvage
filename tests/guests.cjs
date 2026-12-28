@@ -160,10 +160,10 @@ const events = word => state.events.filter(e => e.includes(word)).length;
 }
 { // However many guests leave unhappy, a diner loses only so much per minute, and nothing below 20.
   Object.assign(D.FOOTFALL, flow); assert.deepEqual([0, 500, 3000, 1e5].map(D.FAME.perMinute), [4, 22, 61, 360]);
-  // What each reputation promises, in dish stars, and the fewest stars that still raise it. Past 5.5 nothing can.
+  // What each reputation promises, in dish stars, and the fewest stars that still raise it. Past 5.5 only a sixth star can (the five ultra-rare dishes).
   assert.deepEqual([20, 150, 750, 3750, 18750, 93750, 1e6].map(r => +D.FAME.expect(r).toFixed(2)), [0, 1, 2, 3, 4, 5, 5.5]);
-  assert.deepEqual([20, 150, 800, 4000, 20000, 1e6].map(D.FAME.stars), [1, 2, 3, 4, 5, 5]);
-  assert.equal(D.FAME.change(1e6, D.FAME.served(5, 0, true)), 0);
+  assert.deepEqual([20, 150, 800, 4000, 20000, 1e6].map(D.FAME.stars), [1, 2, 3, 4, 5, 6]);
+  assert.equal(D.FAME.change(1e6, D.FAME.served(5, 0, true)), 0); assert(D.FAME.change(1e6, D.FAME.served(6, 0, true)) > 0, 'a sixth star still raises it');
   for (const rep of [20, 150, 800, 4000, 20000]) assert(D.FAME.change(rep, 5.5) > D.FAME.change(rep * 5, 5.5), 'harder to raise higher up: ' + rep);
   const empty = (rep, sec) => {
     setup({ tables: 4, beef: 0, rep }); state.autoGatherSec = -1e9; Object.assign(D.FOOTFALL, flow); let left = 0;

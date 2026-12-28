@@ -42,7 +42,7 @@
   const MENU_SORTS = [['', _t('默认顺序')], ['edible-down', _t('可食高→低')], ['edible-up', _t('可食低→高')], ['dark-down', _t('污染高→低')], ['dark-up', _t('污染低→高')]];
   function lineStars(dish) {
     const good = dish.edibleStars || 0, dark = dish.darkStars || 0, part = (icon, n) => `<i${n ? '' : ' class="none"'}><i>${icon}</i>×${n}</i>`;
-    return { html: part('🍊', good) + part(SKULL_SVG, dark), words: _t`可食星级 ${good}/5，暗黑星级 ${dark}/5` };
+    return { html: part('🍊', good) + part(SKULL_SVG, dark), words: good > 5 ? _t`可食星级 ${good}/6，暗黑星级 ${dark}/5` : _t`可食星级 ${good}/5，暗黑星级 ${dark}/5` };
   }
   // Opens the price page on one dish. A search or filter that hides it is cleared; the order of the list stays.
   function openMenuDish(id) {
@@ -544,7 +544,7 @@
         ${D.TIERS.map((t, i) => `<div class="permit-bar">${D.rarity(t.id)}<div class="permit-track"><i style="width:${chances[i]}%;background:${t.color}"></i></div><b>${chances[i] ? chances[i] + '%' : '—'}</b><small>${taps(t.hits) ? _t`按 ${taps(t.hits)} 次` : _t('直接连点')}</small></div>`).join('')}
         <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
       </section>
-      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / ${D.UR_RECIPES.length}</b></div>
+      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${collectedCount()} / ${D.COLLECTION.length}</b></div>
       <details class="rule-fold" data-fold="levels"><summary>${_t('全部等级对比')} (%)</summary>
         <div class="exp-table"><table class="prob-table">
           <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>

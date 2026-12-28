@@ -204,6 +204,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
+    story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
@@ -319,8 +320,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Array.isArray(save.urUnlocked) || !Array.isArray(save.dishes)) return;
     for (const dish of save.dishes) {
       const recipe = D.UR_RECIPES.find(r => r.id === dish.id);
-      if (recipe) Object.assign(dish, urDish(recipe));
+      if (!recipe) continue;
+      // A dish that gets a star it did not have (the sixth): a price still at the old top is one the player never raised, and goes to the new top.
+      const rose = (dish.edibleStars || 0) < recipe.edibleStars, was = rose && D.getDishMaxPrice(dish), at = save.menu?.[dish.id];
+      Object.assign(dish, urDish(recipe));
+      if (rose && at && at.price === was) at.price = D.getDishMaxPrice(dish);
     }
+    // Three collection recipes became ultra-rare. Whoever learned one has found it: it counts in the codex, and no card tells of it.
+    if (!Array.isArray(save.rares)) save.rares = [];
+    for (const id of ['ur_04', 'ur_03', 'ur_30']) if (save.urUnlocked.includes(id) && !save.rares.includes(id)) save.rares.push(id);
     const lost = D.UR_RECIPES.filter(r => save.urUnlocked.includes(r.id) && !save.dishes.some(d => d.id === r.id));
     if (!lost.length) return;
     save.menu ||= {};
@@ -400,6 +408,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now && g.v < 6) { if (sets[1] > 4) sets[1]++; if (sets[1] >= 4) delete seen[1]; }   // up to v13.100 the diner's set had no step for the stock page, now its fifth
     save.guide = { v: 6, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
+    const tale = obj(save.story) ? save.story : {}, scenes = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99);   // the scenes read; those of an older save that are only in the list
+    save.story = { seen: scenes(tale.seen), ...(scenes(tale.held).length ? { held: scenes(tale.held) } : {}), ...(tale.old === true ? { old: true } : {}) };
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -887,6 +897,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV, wageV and waiterV are not in the defaults: an old save still says what it had
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
+      if (!saved.story) parsed.story = { seen: [], old: true };   // a save from before the story: story.js sorts out what it has reached
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -1049,12 +1060,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     toast(text);
     return false;
   }
+  // How many recipes of the collection (D.COLLECTION, 108) are learned. A retired one that was learned long ago is not counted: never above the whole.
+  const collectedCount = () => D.COLLECTION.filter(r => state.urUnlocked.includes(r.id)).length;
   // Something ultra-rare may turn up each time `on` happens, one at a time, and never the same one twice. A card tells of it once the result is on the screen.
   const rareText = r => { const x = !r.own ? r : r.tab === 'recipe' ? D.UR_RECIPES.find(y => y.id === r.id) : r.tab === 'furn' ? D.FURNITURE.find(y => y.id === r.id) : D.EQUIP_ITEMS[r.id];
     return { name: x.name.replace(_t('【UR】'), ''), desc: x.desc || x.bonusText }; };
   function rollRare(on) {
     const r = D.RARES.find(x => x.on === on && !state.rares.includes(x.id) && Math.random() < x.p);
     if (!r) return null;
+    foundRare(r);
+    return r;
+  }
+  // The story of the diner (story.js) gives one: just as if it had been found, and nothing at all when the player has it already.
+  function giveRare(id) {
+    const r = D.RARES.find(x => x.id === id);
+    if (!r || state.rares.includes(id) || (r.tab === 'recipe' && state.urUnlocked.includes(id))) return false;
+    foundRare(r);
+    return true;
+  }
+  function foundRare(r) {
     state.rares.push(r.id);
     if (r.tab === 'recipe' && !state.urUnlocked.includes(r.id)) learnUR(D.UR_RECIPES.find(x => x.id === r.id));
     if (r.own && r.tab === 'furn') state.furnitureInv[r.id] = (state.furnitureInv[r.id] || 0) + 1;
@@ -1064,7 +1088,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
     pushEvent(_t`✨ 找到奇珍「${name}」`);
     setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }); }, 700);
-    return r;
   }
   function pushEvent(txt) {
     if (away) return;
@@ -1140,10 +1163,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Colored Star Badges (Orange Tangerines & Green Skulls) ----
   const SKULL_SVG = `<svg class="skull-svg" viewBox="0 0 24 24" fill="#3ee864" aria-hidden="true"><path d="M12 2C7.03 2 3 5.8 3 10.5c0 2.77 1.4 5.23 3.57 6.76V20c0 1.1.9 2 2 2h6.86c1.1 0 2-.9 2-2v-2.74C19.6 15.73 21 13.27 21 10.5 21 5.8 16.97 2 12 2zm-3.2 10.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm6.4 0a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm-4.2 5.5v-2h2v2h-2z"/></svg>`;
   // The two ratings of a dish for the top right corner of its card: five oranges over five skulls, lit up to the rating.
+  // The five ultra-rare dishes have six oranges, in a row of six.
   function starCorner(dish) {
-    const row = (kind, icon, n) => `<i class="${kind}">${Array.from({ length: 5 }, (_, k) => `<i${k < n ? '' : ' class="off"'}>${icon}</i>`).join('')}</i>`;
-    const good = dish.edibleStars || 0, dark = dish.darkStars || 0;
-    return `<i class="star-corner" role="img" aria-label="${_t`可食星级 ${good}/5，暗黑星级 ${dark}/5`}">${row('edible', '🍊', good)}${row('dark', SKULL_SVG, dark)}</i>`;
+    const row = (kind, icon, n, top = 5) => `<i class="${kind}">${Array.from({ length: top }, (_, k) => `<i${k < n ? '' : ' class="off"'}>${icon}</i>`).join('')}</i>`;
+    const good = dish.edibleStars || 0, dark = dish.darkStars || 0, six = good > 5;
+    const words = six ? _t`可食星级 ${good}/6，暗黑星级 ${dark}/5` : _t`可食星级 ${good}/5，暗黑星级 ${dark}/5`;
+    return `<i class="star-corner" role="img" aria-label="${words}">${row('edible', '🍊', good, six ? 6 : 5)}${row('dark', SKULL_SVG, dark)}</i>`;
   }
 
   // ---- Pure AR Camera & Mathematical Explore ----
@@ -4672,7 +4697,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     saveState(); updateHUD(); renderLab();
   }
   // What the stars mean, in words.
-  const dishWord = d => [_t('正常客人吃不下，换个火候再试'), _t('勉强能吃，还能更好'), _t('味道还行，再调一调'), _t('不错，客人会喜欢'), _t('很拿手的一道菜'), _t('完美！招牌菜就是它')][d.edibleStars] + (d.darkStars > 2 ? _t('。暗黑食客会喜欢') : '');
+  const dishWord = d => [_t('正常客人吃不下，换个火候再试'), _t('勉强能吃，还能更好'), _t('味道还行，再调一调'), _t('不错，客人会喜欢'), _t('很拿手的一道菜'), _t('完美！招牌菜就是它')][Math.max(0, Math.min(5, d.edibleStars || 0))] + (d.darkStars > 2 ? _t('。暗黑食客会喜欢') : '');
   // The finished dish as it is served, with a key for another way to lay it out (plating.js). The chosen way is kept with the dish.
   // zoom: the picture is a key that shows it large (price page).
   const plateHtml = (dish, size, zoom = false) => {
@@ -4784,7 +4809,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (f.seen.includes(key)) return 0;
     f.seen.push(key);
     if (f.seen.length > 400) f.seen.shift();
-    const gain = D.FAME.newDish[Math.max(0, Math.min(5, d.edibleStars || 0))] || 0;
+    const gain = D.FAME.newDish[Math.max(0, Math.min(6, d.edibleStars || 0))] || 0;
     if (!gain || (f.foods[foods] || 0) >= D.FAME.sameFoods || f.n >= D.FAME.newDishPerDay) { f.foods[foods] = (f.foods[foods] || 0) + 1; return 0; }
     f.foods[foods] = (f.foods[foods] || 0) + 1; f.n++;
     moveFame('up', gain);
@@ -6283,7 +6308,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const MENU_SORTS = [['', _t('默认顺序')], ['edible-down', _t('可食高→低')], ['edible-up', _t('可食低→高')], ['dark-down', _t('污染高→低')], ['dark-up', _t('污染低→高')]];
   function lineStars(dish) {
     const good = dish.edibleStars || 0, dark = dish.darkStars || 0, part = (icon, n) => `<i${n ? '' : ' class="none"'}><i>${icon}</i>×${n}</i>`;
-    return { html: part('🍊', good) + part(SKULL_SVG, dark), words: _t`可食星级 ${good}/5，暗黑星级 ${dark}/5` };
+    return { html: part('🍊', good) + part(SKULL_SVG, dark), words: good > 5 ? _t`可食星级 ${good}/6，暗黑星级 ${dark}/5` : _t`可食星级 ${good}/5，暗黑星级 ${dark}/5` };
   }
   // Opens the price page on one dish. A search or filter that hides it is cleared; the order of the list stays.
   function openMenuDish(id) {
@@ -6785,7 +6810,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ${D.TIERS.map((t, i) => `<div class="permit-bar">${D.rarity(t.id)}<div class="permit-track"><i style="width:${chances[i]}%;background:${t.color}"></i></div><b>${chances[i] ? chances[i] + '%' : '—'}</b><small>${taps(t.hits) ? _t`按 ${taps(t.hits)} 次` : _t('直接连点')}</small></div>`).join('')}
         <div class="permit-row foot"><span>${_t`领悟收藏菜谱 <b>${(shown.urRate * 100).toFixed(1)}%</b>`}</span><span>${terms}</span></div>
       </section>
-      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${state.urUnlocked.length} / ${D.UR_RECIPES.length}</b></div>
+      <div class="permit-row owned"><span>${_t('已收藏菜谱')}</span><b>${collectedCount()} / ${D.COLLECTION.length}</b></div>
       <details class="rule-fold" data-fold="levels"><summary>${_t('全部等级对比')} (%)</summary>
         <div class="exp-table"><table class="prob-table">
           <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>
@@ -6991,7 +7016,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function codexRecipes() {
     const own = state.dishes.filter(d => !d.isUR).map(d => ({ id: 'dish' + d.id, ico: `<canvas class="vault-dish" data-plate="${d.id}" data-size="52"></canvas>`, name: d.name, sec: _t('自己研发'), have: 1, note: dishStars(d),
       ways: () => [['🧪', _t('菜品实验'), _t('自己做出来，或在别的餐厅吃会的。')]], about: () => [_t`需要厨艺 Lv.${d.reqLevel}`, partList(Object.fromEntries(Object.entries(d.materials || {}).filter(([k]) => D.ITEMS[k])))] }));
-    return [...own, ...D.UR_RECIPES.map(r => { const ok = state.urUnlocked.includes(r.id);
+    return [...own, ...D.COLLECTION.map(r => { const ok = state.urUnlocked.includes(r.id);
       return { id: r.id, ico: D.dishPic(r), tier: r.tier, name: r.name.replace(_t('【UR】'), ''), sec: _t('收藏菜谱'), known: ok, have: ok ? 1 : 0, note: dishStars(r), ways: () => [['🧭', _t('巡航探索'), _t('抓到素材或打开宝箱时，有机会领悟。扫描等级越高机会越大。')], ['🚶', _t('逛街'), _t('别的餐厅有卖时，同一道多点几次，有机会学会。')]],
         about: () => [r.desc, _t`${r.steps} 步 · 需要厨艺 Lv.${r.reqLevel}`, _t('厨具：') + r.utensils.join(_t('、')), _t('材料：') + partList(r.materials), _t('器皿：') + r.vesselName] }; })];
   }
@@ -7049,10 +7074,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const RARE_WAYS = {
     plant: ['🧭', _t('巡航探索'), _t('捕获菌植或调味素材时')], sea: ['🧭', _t('巡航探索'), _t('捕获水产素材时')], meat: ['🧭', _t('巡航探索'), _t('捕获肉类素材时')], junk: ['🧭', _t('巡航探索'), _t('捕获杂物素材时')],
     chest: [D.chestIco, _t('宝箱'), _t('打开巡航探索的宝箱时')], fight: ['⚔️', _t('战斗'), _t('击退巡航或遗迹里的敌人时')], boss: ['👑', _t('首领'), _t('打败首领时，练习不算')],
-    trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')] };
+    trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')],
+    story: ['📖', _t('餐厅故事'), _t('餐厅扩建到 26 级，看故事的结局时得到。')] };
   const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, when] = RARE_WAYS[r.on];
     return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
-      ways: () => [[ico, name, when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。`]] }; };
+      ways: () => [[ico, name, r.p ? when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。` : when]] }; };
   const withRares = (tab, list) => () => { const rows = list(), of = D.RARES.filter(r => r.tab === tab), ids = new Set(of.map(r => r.id));
     return [...rows.filter(e => !ids.has(e.id)), ...of.map(r => rareRow(r, rows.find(e => e.id === r.id)))]; };
   // In English, the same Chinese word is a verb on a key or a kind of foe elsewhere.
@@ -7076,7 +7102,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const hadOnce = (tab, e) => !!(e.have || state.rares.includes(e.id) || state.had?.[tab + ':' + e.id]);
   const collected = (tab, e) => ['food', 'build'].includes(tab) ? e.known : hadOnce(tab, e);
-  const inBook = (tab, e) => tab !== 'recipe' || D.UR_RECIPES.some(r => r.id === e.id);
+  const inBook = (tab, e) => tab !== 'recipe' || D.COLLECTION.some(r => r.id === e.id);
+  // What the nameless adventurer wrote beside a learned dish of the collection: a page of the notebook (dish-notes.js). The five ultra-rare dishes
+  // have a scene of the story instead (story.js), behind a key. A dish that is not learned shows nothing of it.
+  const pageText = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function dishPage(e) {
+    if (codexView.tab !== 'recipe' || !e.known || !D.COLLECTION.some(r => r.id === e.id)) return '';
+    const note = D.DISH_NOTES?.[e.id];
+    if (note) return `<section class="dish-note"><h4>${_t('无名冒险者的笔记')}</h4><p>${pageText(note)}</p></section>`;
+    return window.RIFT_STORY?.sceneOf?.(e.id) ? `<div class="dish-tale"><button type="button" class="craft-btn" data-tale="${e.id}">${_t('看故事')}</button></div>` : '';
+  }
   // The whole codex without the player's own dishes, which have no end. Counted again after 5 seconds at the earliest.
   let bookSeen = null;
   function codexBook(fresh = false) {
@@ -7155,13 +7190,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cut = v.key === 'btnCodexMat' ? 1 : lines.length;   // a material has a long list of uses: how to get it comes first
     const facts = [tier && D.rarity(tier.id), e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : hadOnce(v.tab, e) ? _t('曾经拥有') : _t('未获得'))].filter(Boolean).join(' · ');
     box.innerHTML = `<div class="vault-detail-head">${e.known ? `<span class="vault-ico big">${e.ico.replace('data-size="52"', 'data-size="150"')}</span>` : '<span class="vault-ico">❓</span>'}<div><b>${e.known ? e.name : _t('未发现')}</b><br><small>${facts}</small></div></div>
-      ${lines.slice(0, cut).join('')}<div class="ways"><b>${head}</b>${e.ways().map(([ico, name, text]) => `<p><span>${ico} ${name}</span><span>${text}</span></p>`).join('')}</div>${lines.slice(cut).join('')}`;
+      ${lines.slice(0, cut).join('')}${dishPage(e)}<div class="ways"><b>${head}</b>${e.ways().map(([ico, name, text]) => `<p><span>${ico} ${name}</span><span>${text}</span></p>`).join('')}</div>${lines.slice(cut).join('')}`;
     // Right under the row of the card that was tapped, so it is in view.
     const at = body.querySelector(`[data-entry="${e.id}"]`), grid = at?.closest('.vault-grid');
     if (!grid) return;
     const row = [...grid.children].filter(x => x.offsetTop === at.offsetTop).pop();
     row.after(box);
     wirePlates(box);
+    // The scene is a card over the codex; when it is closed the codex stands as it was left (the same entry open).
+    box.querySelector('[data-tale]')?.addEventListener('click', ev => window.RIFT_STORY?.tell?.(ev.currentTarget.dataset.tale, () => drawCodex()));
   }
 
   function renderDaily() {
@@ -9158,6 +9195,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Puts another save in place and starts the game again with it. note goes into the sync record.
   function switchSave(full, note) {
     const { map, ...next } = full;
+    if (next.story && state.story) next.story = window.RIFT_STORY?.merge(next.story, state.story) || next.story;   // what was read on either side stays read
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
     Object.assign(sync, note); keepSync();
     leaving = true;
@@ -9540,6 +9578,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (window.RIFT_LESSONS?.ready) add('#btnLessons', REST);
+    // A story of the diner that is not read yet: its row on the pages that list the quest, and its place in the list of stories.
+    if (window.RIFT_STORY?.unread().length) {
+      add('#storyRow', '#btnLessons', REST); inWindow('#storyRow', 'daily'); add('#storyRow', '[data-atab="guide"]', '#btnAccount');
+      for (const id of window.RIFT_STORY.unread()) add(`[data-story="${id}"]`);
+    }
     if (floorReady(floor)) inWindow('#btnExpand', 'rest', 'upg');
     for (const [key, u] of Object.entries(D.UPGRADES)) {
       const lv = state.upgrades[key];
@@ -9654,7 +9697,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
     get choosing() { return !!pendingCloudConflict; },      // the player is asked which progress to go on with
     get entered() { return entered(); },
-    giveEnergy,
+    giveEnergy, giveRare,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {

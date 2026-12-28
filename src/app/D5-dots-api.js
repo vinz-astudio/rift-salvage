@@ -15,6 +15,11 @@
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
     if (window.RIFT_LESSONS?.ready) add('#btnLessons', REST);
+    // A story of the diner that is not read yet: its row on the pages that list the quest, and its place in the list of stories.
+    if (window.RIFT_STORY?.unread().length) {
+      add('#storyRow', '#btnLessons', REST); inWindow('#storyRow', 'daily'); add('#storyRow', '[data-atab="guide"]', '#btnAccount');
+      for (const id of window.RIFT_STORY.unread()) add(`[data-story="${id}"]`);
+    }
     if (floorReady(floor)) inWindow('#btnExpand', 'rest', 'upg');
     for (const [key, u] of Object.entries(D.UPGRADES)) {
       const lv = state.upgrades[key];
@@ -129,7 +134,7 @@
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
     get choosing() { return !!pendingCloudConflict; },      // the player is asked which progress to go on with
     get entered() { return entered(); },
-    giveEnergy,
+    giveEnergy, giveRare,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {

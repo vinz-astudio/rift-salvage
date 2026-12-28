@@ -42,7 +42,7 @@
     { "file": "duel-words.webp", "size": [1200, 600], "source": "OpenAI image generation (Codex), 2026-12-27" },
     { "file": "duel-wipe.webp", "cols": 3, "rows": 1, "cell": 600, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-27" },
     { "file": "duel-knife.webp", "cols": 2, "rows": 1, "cell": 480, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-27" },
-    { "file": "rare.webp", "cols": 5, "rows": 3, "cell": 200, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-25" },
+    { "file": "rare.webp", "cols": 5, "rows": 4, "cell": 200, "filled": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-25; row 4 2026-12-28" },
     { "file": "dishes.webp", "cols": 12, "rows": 9, "cell": 88, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "bosses-event.webp", "cols": 5, "rows": 1, "cell": 400, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-24" },
     { "file": "advcamp.png", "cols": 4, "rows": 1, "cell": 300, "key": "magenta" },

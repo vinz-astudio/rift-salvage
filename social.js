@@ -114,7 +114,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       utensils: (Array.isArray(r.utensils) ? r.utensils : []).filter(x => names.has(x)).slice(0, 12),
       methods: (Array.isArray(r.methods) ? r.methods : []).filter(x => methods.has(x)).slice(0, 32),
       materials, vesselId: Object.hasOwn(D.ITEMS, r.vesselId ?? '') ? r.vesselId : undefined, vesselName: clip(r.vesselName, 20),
-      isLiquid: !!r.isLiquid, edibleStars: int(r.edibleStars, 0, 5), darkStars: int(r.darkStars, 0, 5),
+      // The sixth star belongs to the five ultra-rare dishes of the collection and to nobody else: the game says which they are, not the card.
+      isLiquid: !!r.isLiquid, edibleStars: int(r.edibleStars, 0, r.isUR && D.UR_RECIPES.some(x => x.id === r.id && x.edibleStars > 5) ? 6 : 5), darkStars: int(r.darkStars, 0, 5),
       // Only for the picture (plating.js).
       cooked: (Array.isArray(r.cooked) ? r.cooked : []).filter(c => c && materials[c.id]).slice(0, 40).map(c => ({ id: c.id, s: (Array.isArray(c.s) ? c.s : []).slice(0, 32).map(i => int(i, 0, 31)), c: int(c.c, 0, 100) }))
     };
@@ -406,7 +407,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (dish.recipe.isUR && !collection) return null;
     if (collection) {
       const known = G.state.urUnlocked ||= [];
-      if (collection.rare || known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
+      if (collection.rare || collection.retired || known.includes(collection.id) || roll >= D.tasteRecipeChance(collection.tier)) return null;
       known.push(collection.id);
     }
     const mine = collection ? { ...collection, isUR: true, learnedFrom: shop.name }

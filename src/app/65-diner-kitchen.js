@@ -40,7 +40,7 @@
     if (f.seen.includes(key)) return 0;
     f.seen.push(key);
     if (f.seen.length > 400) f.seen.shift();
-    const gain = D.FAME.newDish[Math.max(0, Math.min(5, d.edibleStars || 0))] || 0;
+    const gain = D.FAME.newDish[Math.max(0, Math.min(6, d.edibleStars || 0))] || 0;
     if (!gain || (f.foods[foods] || 0) >= D.FAME.sameFoods || f.n >= D.FAME.newDishPerDay) { f.foods[foods] = (f.foods[foods] || 0) + 1; return 0; }
     f.foods[foods] = (f.foods[foods] || 0) + 1; f.n++;
     moveFame('up', gain);

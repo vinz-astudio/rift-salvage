@@ -48,6 +48,7 @@ try {
     for (const id of Object.keys(D.EQUIP_ITEMS).slice(0, 9)) s.adv.gearInv[id] = 1; s.adv.sp = 9;
     for (const id of ['crystal_crab', 'neon_eel', 'rotten_beef']) __RIFT_TEST__.addLoot(id, 1);
     window.busy = setInterval(() => { s.autoGatherSec = 1; }, 200); })()`);   // something changes every second, as in a diner full of guests
+  await p.quiet();   // no card of the diner's story (story.js) may come in between
   await sleep(3000);
   await js(`void window.RIFT_ASK.text({ title: 'name', value: 'abc' }); setTimeout(() => window.RIFT_ASK.sure({ only: true, title: 'news' }), 600)`); await sleep(1500); count++;
   { const kept = await js(`document.querySelector('.ask-field')?.value`) === 'abc'; await js(`document.querySelector('.ask-modal [data-ask="no"]')?.click()`); await sleep(300); const then = await js(`document.querySelector('.ask-modal.open h3')?.textContent`) === 'news'; await js(`document.querySelector('.ask-modal [data-ask="yes"]')?.click()`); if (!kept || !then) bad++; console.log(kept && then ? 'ok  ' : 'FAIL', 'news waits for an open question'); }
@@ -66,6 +67,15 @@ try {
     await check(name, el(key), seen(box + '.open'));
     if (name === 'mail') { await js(`document.querySelector('[data-mtab2="official"]')?.click()`); await sleep(300); if (await js(`!!document.querySelector('[data-mopen]')`)) await check('one mail', el('[data-mopen]'), seen('.mail-text')); }
     if (name === 'settings') for (const t of ['account', 'feedback', 'guide']) { await check('settings ' + t, el(`[data-atab=${t}]`), `document.querySelector('[data-atab=${t}]').classList.contains('active') && ${seen('#accountModal.open')}`); await folds('settings ' + t, '#accountModal'); }
+    // The page 「餐厅故事」 and one of its cards: both stay open, the card gives the page back, the page shuts with its key.
+    if (name === 'settings') {
+      if (await check('story page', el('#accountModal #storyRow'), `${seen('#guideModal.open')} && document.querySelectorAll('#guideBody .story-row').length >= 19`)) {
+        await check('story card', el('#guideBody [data-story="open"]'), seen('#storyModal.open'));
+        count++; await tap(el('#storySkip')); await sleep(500);
+        const back = await js(`${seen('#guideModal.open')} && !document.getElementById('storyModal').classList.contains('open')`); if (!back) bad++; console.log(back ? 'ok  ' : 'FAIL', 'story card gives the page back');
+        await js(`document.getElementById('guideGo').click()`); await sleep(400);
+      }
+    }
     await js(`document.getElementById(${q(x)})?.click()`); await sleep(400);
   }
   await check('decorate', el('#btnEditLayout'), seen('#buildPanel')); await check('furniture list', el('#buildLift'), `document.getElementById('buildPanel').classList.contains('up')`); await js(`document.getElementById('btnBuildDone').click()`); await sleep(900);

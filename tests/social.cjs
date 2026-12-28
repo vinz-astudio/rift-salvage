@@ -90,6 +90,10 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   assert.equal(a.T.readRecipe({ materials: { not_an_item: 1 } }), null);
   // How each food was cooked travels with the recipe. Entries of food that is not in it are dropped, numbers are kept in range.
   { const id = 'rust_potato', r = a.T.readRecipe({ id: 1, name: 'x', materials: { [id]: 1 }, methods: ['flame'], cooked: [{ id, s: [0, 99], c: 500 }, { id: 'nope', s: [0], c: 1 }, null] }); same(r.cooked, [{ id, s: [0, 31], c: 100 }]); }
+  // The sixth star belongs to the five ultra-rare dishes of the collection: a card cannot give it to any other dish.
+  { const mats = { rust_potato: 1 }, stars = r => a.T.readRecipe({ materials: mats, ...r }).edibleStars;
+    assert.equal(stars({ id: 'ur_cake', isUR: true, edibleStars: 6 }), 6); assert.equal(stars({ id: 'ur_cake', isUR: true, edibleStars: 9 }), 6);
+    assert.equal(stars({ id: 'ur_01', isUR: true, edibleStars: 6 }), 5); assert.equal(stars({ id: 'mine', edibleStars: 6 }), 5); assert.equal(stars({ id: 'ur_cake', edibleStars: 6 }), 5); }
 
   // Strolling finds other players only, and the live view shows their diner.
   await a.T.stroll();
@@ -164,6 +168,8 @@ const flush = () => new Promise(r => setTimeout(r, 0));
     assert.equal(t.state.menu[recipe.id].active, false);
     t.T.S().tastes['other:' + recipe.id] = 99;
     assert.equal(t.T.tryLearn({ uid: 'other' }, special, 0), null);
+    // Never taught in another diner: the five ultra-rare dishes and the two retired ones, however often they were ordered.
+    for (const id of ['ur_cake', 'ur_03', 'ur_04', 'ur_30', 'ur_22', 'ur_25']) { t.T.S().tastes['shop:' + id] = 99; assert.equal(t.T.tryLearn(shop, { id, recipe: { isUR: true } }, 0), null, id); }
   }
   // From the fifth order of the same dish the recipe can be learned, once.
   assert.equal(a.T.learnChance(5), 0.05); assert(a.T.learnChance(6) > 0.05); assert.equal(a.T.learnChance(99), 0.15);
