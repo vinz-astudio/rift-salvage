@@ -291,7 +291,7 @@ function timedOrder(decor = 0) {
   const s=untilSeated();s.wish=null;s.thinkDuration=0;
   tick();
   assert.equal(s.phase,'cooking');assert.equal(s.patienceLeft,100);
-  assert.equal(s.cookDuration,3);assert.equal(s.patienceSeconds,13);
+  assert.equal(s.cookDuration,3);assert.equal(s.patienceSeconds,14);
   s.patienceSeconds=8;                 // the counts below are for eight seconds
   return s;
 }
@@ -330,7 +330,7 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   const s=timedOrder();
   delete s.patienceSeconds;
   s.drain=4.5; s.patienceLeft=80; s.elapsed=1; // old in-progress order
-  tick(); assert(Math.abs(s.patienceLeft-(80-100/13))<1e-9); assert.equal(s.patienceSeconds,13);
+  tick(); assert(Math.abs(s.patienceLeft-(80-100/14))<1e-9); assert.equal(s.patienceSeconds,14);
   tick(); assert.equal(s.phase,'delivering');
 }
 {

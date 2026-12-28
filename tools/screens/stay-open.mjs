@@ -100,7 +100,7 @@ try {
   if (await js(`!!document.querySelector('[data-trigger]:not([disabled])')`)) await check('trigger list', el('[data-trigger]'), seen('.trig-list')); await shut();
   await check('permit', el('#btnProbTable'), seen('#tabExplore')); await folds('permit', '#drawer');
   await tap(el('[data-permit="2"]')); await sleep(500); { const [all, on] = await js(`[document.querySelectorAll('#restExplorePane details').length, document.querySelectorAll('#restExplorePane details[open]').length]`); count++; const fine = all === on; if (!fine) bad++; console.log(fine ? 'ok  ' : 'FAIL', 'permit: another level keeps the folds', on + '/' + all); } await shut();
-  await js(`document.getElementById('btnModeAR').click()`); await sleep(1500);
+  await js(`document.getElementById('expedition').click()`); await sleep(1500);
   await check('storage box', el('#btnBag'), seen('#tabBag')); await check('field making', el('#btnField'), `document.getElementById('btnField').classList.contains('on')`); await tap(el('#btnField')); await sleep(300);
   if (await js(`!!document.querySelector('#tabBag [data-uid]')`)) await check('menu of a thing in the box', el('#tabBag [data-uid]'), seen('#itemMenu'));
 } catch (e) { bad++; console.log('ERR', e.stack); }

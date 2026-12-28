@@ -297,7 +297,7 @@ if (require.main === module) (async () => {
   assert.equal(row('class="mode-row"', '</div>'), 'btnModeRest,btnModeMap,btnFarm,btnCodex');
   const bars = { restBar: 'btnRest,btnMenu,btnKitchen', exploreBar: 'btnTrip,btnCamp,btnProbTable', farmBar: 'farmOrders,farmHalls,farmHelpers', codexBar: 'btnCodexMat,btnCodexTool,btnCodexWar,btnCodexMore' };
   for (const [id, keys] of Object.entries(bars)) { assert.equal(row(`id="${id}"`, '</div>'), keys); assert.equal(new RegExp(`id="${id}" hidden`).test(html), id !== 'restBar', 'the page starts with the diner keys'); }
-  for (const [mode, bar] of [['btnFarm', 'farmBar'], ['btnModeMap', 'exploreBar'], ['btnModeAR', 'exploreBar'], ['btnCodex', 'codexBar'], ['btnModeRest', 'restBar']]) {
+  for (const [mode, bar] of [['btnFarm', 'farmBar'], ['btnModeMap', 'exploreBar'], ['expedition', 'exploreBar'], ['btnCodex', 'codexBar'], ['btnModeRest', 'restBar']]) {
     u.get(mode).onclick(); assert.equal(Object.keys(bars).filter(id => !u.get(id).hidden).join(), bar, mode);
   }
   // Every tab on the page belongs to a window, and draws its own pane only.
@@ -397,6 +397,13 @@ if (require.main === module) (async () => {
   assert.equal(kitchen.plan(['boil'])[0].id,'f_gas_range');
   assert.equal(kitchen.plan(['steam'])[0].id,'f_reactor_oven');
   assert.equal(kitchen.plan(['grind'])[0].id,undefined);
+  // One fast stove among slower ones: the orders are shared out, they do not all wait for the fast one.
+  const mixed = boot({ layout: [['f_kiln', 0, 0], ['f_gas_range', 2, 0], ['f_gas_range', 4, 0], ['f_counter', 6, 0], ...[0, 2, 4, 6].map(x => ['f_scrap_table', x, 3])].map(([id, x, y], uid) => ({ uid, id, x, y })), floor: 5 });
+  const [vessel] = Object.keys(mixed.D.ITEMS).filter(mixed.D.isVessel), meal = { id: 1, name: 'a', reqLevel: 1, steps: 2, methods: ['flame', 'flame'], edibleStars: 3, darkStars: 0, materials: { rotten_beef: 1 } };
+  Object.assign(mixed.state, { dishes: [meal], menu: { 1: { active: true, price: 5 } }, vault: { [vessel]: 9, rotten_beef: 99 }, seats: Array(8).fill(null), guests: [], queue: [], autoClose: false });
+  for (let i = 0; i < 3; i++) mixed.state.seats[i] = { ...seat('thinking'), dishName: undefined, stages: undefined, methods: undefined, wish: null, elapsed: 9, thinkDuration: 0 };
+  mixed.tick();
+  assert.equal(mixed.state.seats.slice(0, 3).map(s => s?.stages?.[0].id).sort().join(), 'f_gas_range,f_gas_range,f_kiln', 'mixed stoves share the orders');
   console.log('Three stations, arrival timing, handoff and idle return passed');
   // The cook works in front of the stove, whichever way it faces, also when another side is nearer. A covered front: the nearest free side.
   for (const [rot, x, y] of [[0, 3, 2], [1, 2, 3], [2, 1, 2], [3, 2, 1]]) for (const shut of [false, true]) {

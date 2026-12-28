@@ -218,6 +218,15 @@ console.log('Staff passed: split orders, stoves, carrying, cleaning, greeting, p
   Object.assign(state.crewView, { sort: 'hire', dir: 1, role: 'chef' }); g.crew();
   same(names(), ['Ann', 'Cy'], 'chefs only');
   Object.assign(state.crewView, { role: '', shift: 'evening' }); g.crew(); same(names(), ['Bo', 'Cy'], 'evening shift');
+  // Each key says how many it would list next to the choice in the other row; the pay leaves out who has no shift.
+  const keys = kind => [...pane.innerHTML.matchAll(new RegExp(`data-crew-${kind}="\\w*" [^>]*>[^<]*?(\\d+)</button>`, 'g'))].map(m => +m[1]), note = () => pane.innerHTML.match(/filter-note">(.*?)<\/div>/)[1].replace(/<[^>]*>/g, '');
+  same(keys('role'), [2, 1, 1], 'jobs are counted within the evening shift'); same(keys('shift'), [4, 2, 2, 1, 1], 'shifts are counted within all jobs');
+  assert(/显示 2 人，全店共 4 人.*这 2 人 3400，全店 3600$/.test(note()), 'pay of those listed and of the whole crew, without Di who is off: ' + note());
+  Object.assign(state.crewView, { role: 'chef', shift: '' }); g.crew(); same(keys('role'), [4, 2, 2]); same(keys('shift'), [2, 2, 1, 1, 0], 'shifts are counted within the chefs');
+  Object.assign(state.crewView, { role: '', shift: '' }); g.crew(); assert(/全店共 4 人 · 每小时薪水 3600$/.test(note()), note());
+  // What the bar says is what the till pays in one hour: once for one shift, once for both, nothing off the rota.
+  { const was = state.staff, gold = state.gold, last = state.lastStaffMin, H = 500000 * 60; state.staff = was.map(e => ({ ...e, stamina: 1e4 })); state.gold = 1e6; state.lastStaffMin = H - 1;
+    g.minutes((H + 180) * 60000); const before = state.gold; g.minutes((H + 240) * 60000); assert.equal(before - state.gold, 3600, 'the bar and the till agree'); Object.assign(state, { staff: was, gold, lastStaffMin: last }); }
   state.crewView.shift = 'both'; g.crew(); same(names(), ['Cy'], 'both shifts');
   state.crewView.shift = 'none'; g.crew(); same(names(), ['Di'], 'off the rota');
   assert(/data-s-fire="3"/.test(pane.innerHTML), 'keys still point at the place in the staff list, not the place on screen');

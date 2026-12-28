@@ -369,10 +369,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderVisitBar() {
     const bar = $('visitBar');
     paintDock();
+    renderVisitSign();
     if (!visiting) { bar.hidden = true; return; }
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
-    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">🏪 ${v.diner ? raw(v.diner) + `<small>${_t`店长 ${raw(v.name)}`}</small><br>` : _t`${raw(v.name)} 的餐厅`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
+    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">${_t`店长 ${raw(v.name)}`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
       <div class="visit-news" id="visitNews">${visitNews()}</div>
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
@@ -386,6 +387,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('visitNext')) $('visitNext').onclick = stroll;
     $('visitDuel').onclick = () => featureShut('duel') || duel.choose(v.uid, 'visit');
     $('visitHome').onclick = leave;
+  }
+
+  // The sign over a diner we visit, painted like its shop front: its name, large, and a welcome. A press opens the menu.
+  function renderVisitSign() {
+    const box = $('visitSign'), v = visiting; box.hidden = !v; if (!v) { box.innerHTML = ''; return; }
+    box.innerHTML = `<button class="diner-sign big" id="visitSignKey" data-front="${v.front.styleId}" aria-label="${_t('菜单')}"><span class="sign-text"><b>${v.diner ? raw(v.diner) : _t`${raw(v.name)} 的餐厅`}</b><small>${_t('欢迎光临 · 点开看菜单')}</small></span></button>`;
+    $('visitSignKey').onclick = () => openView('menu'); G.fitSign?.(box);
   }
 
   const tasteKey = (shop, dish) => shop.uid + ':' + dish.id;
@@ -809,7 +817,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'zoom-open', go: 'build', known: 'zoom', title: _t('🔍 布置餐厅，可以放大画面了'), text: _t('格子太小、摆不准？布置时试试看：\n\n· 双指张开放大，捏合缩小，单指拖动看别的地方。\n· 放大后按住家具拖到画面边上，画面会跟着走。\n· 用电脑时，滚动鼠标滚轮。\n· 点「完成」，画面自动恢复原样。\n\n「布置餐厅」的教程任务多了两项，都有奖励。') },
     { id: 'chest-sharp', go: 'cruise', known: 'chest_sharp', title: _t('🎁 裂隙宝箱：打出全精准！'), text: _t('巡航时看到金色裂隙，里面就是宝箱。\n\n· 按中 3 次，宝箱就打开。指针很慢，看准再按。\n· 目标中间有一条细细的亮心。三次都按在亮心里，就是「全精准」，可以连点多拿素材。\n· 没有全精准，宝箱照样打开。\n· 小心，有的宝箱会咬人。\n· 另外，准星外圈现在会实时显示这里多半是哪一类素材。\n· 教程任务多了「裂隙宝箱」一套，每日任务也会出现，都有奖励。') },
     { id: 'name-open', go: 'name', known: 'name_diner', title: _t('🏪 给你的餐馆起个名字吧！'), text: _t('从现在起，餐馆可以有自己的名字了。\n\n· 点餐厅画面左上方的招牌，写上名字。\n· 最多 9 个汉字或 18 个字母，免费，随时能改。\n· 逛街、踢馆、好友和排行里，别人都会看到。\n\n「餐厅」的教程任务多了三项，入门、进阶、精通各一项，都有奖励。') },
-    { id: 'gear-room', go: 'gear', title: _t('🛡️ 装备仓库变大了，制作搬到新的一页'), text: _t('「装备属性」现在有四页：\n\n· 「装备仓库」最多放 99 件，身上穿的不算。\n· 「装备制作」是新的一页，做装备到这里。\n· 仓库满了，不会再自动拆掉你的装备。新掉的先放在「待整理」，整理好才能继续打首领。\n· 想清得快：先筛选，再点「拆解筛出的」；或者点「多选」，一次挑好几件。') }
+    { id: 'gear-room', go: 'gear', title: _t('🛡️ 装备仓库变大了，制作搬到新的一页'), text: _t('「装备属性」现在有四页：\n\n· 「装备仓库」最多放 99 件，身上穿的不算。\n· 「装备制作」是新的一页，做装备到这里。\n· 仓库满了，不会再自动拆掉你的装备。新掉的先放在「待整理」，整理好才能继续打首领。\n· 想清得快：先筛选，再点「拆解筛出的」；或者点「多选」，一次挑好几件。') },
+    { id: 'furn-values', go: 'build', title: _t('🛋️ 家具重新调整：喜欢哪件就摆哪件'), text: _t('同一级的家具，现在有 2 到 3 件可以选，主要数值一样，各有各的特点。\n\n· 你已有的家具，数值只升不降。\n· 桌子、炉灶、摆设都可以混着摆。订单会自动分给空着的炉灶。\n· 门面也一样，同样招客的有两种。墙面、地面和挂饰不影响数值，随你喜欢。\n· 打开「布置」，下面写着全店合计。看到「已到顶」，剩下的就照你喜欢的样子摆。') }
   ];
   const LEAD = {
     duel: [_t('去踢馆'), () => openView('duel')],

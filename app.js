@@ -5038,17 +5038,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       patienceBonus += f.patienceBonus || 0;
       repBonus += f.repBonus || 0;
     }
+    const door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
+    patienceBonus += door?.patienceBonus || 0; repBonus += door?.repBonus || 0;
     return { tables, speedBonus, patienceBonus, repBonus };
   }
   const stationDefs = new Map(D.FURNITURE.filter(f => f.cat === 'stove').map(f => [f.id, f]));
-  function bestStation(method) {
-    let best = null;
+  // The fastest stove for a method. With `load` (stoveLoad) the one that is done first, counting the orders each kind already has:
+  // a kitchen of different stoves uses them all, instead of sending every order to the fastest one.
+  function bestStation(method, load = {}, lb = null) {
+    const pace = D.chefSpeed(state.upgrades.chef) - (lb?.speedBonus || 0), count = {};
+    for (const node of state.layout) if (stationDefs.has(node.id)) count[node.id] = (count[node.id] || 0) + 1;
+    let best = null, least = Infinity, fast = 0;
     for (const node of state.layout) {
       const def = stationDefs.get(node.id);
       if (!def || (method && !def.methods.includes(method))) continue;
-      if (!best || def.speedBonus > stationDefs.get(best.id).speedBonus) best = node;
+      const wait = lb ? Math.max(.2, pace - def.speedBonus) * (1 + (load[node.id] || 0) / count[node.id]) : 1;
+      if (!best || wait < least - 1e-9 || wait < least + 1e-9 && def.speedBonus > fast) { best = node; least = wait; fast = def.speedBonus; }
     }
     return best;
+  }
+  // Orders that each kind of stove still has to cook, by furniture id; `but` is left out.
+  function stoveLoad(but) {
+    const load = {};
+    for (const s of state.seats) if (s && s !== but && s.phase === 'cooking') for (const id of new Set((s.stages || []).filter(x => x.end > s.elapsed).map(x => x.id))) load[id] = (load[id] || 0) + 1;
+    return load;
   }
   // ---- One-off reputation for a new dish (FAME.newDish by stars) or a learned recipe (FAME.recipe by rarity) ----
   // A dish counts when no earlier one had the same foods with the same methods, its foods (seasoning left out) were not rewarded
@@ -5104,11 +5117,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     return [...missing];
   }
-  function kitchenPlan(methods, lb) {
+  function kitchenPlan(methods, lb, load) {
     const stages = [];
     let seconds = 0;
     for (const method of methods) {
-      const node = bestStation(method);
+      const node = bestStation(method, load, load && lb);
       const def = stationDefs.get(node?.id);
       const speed = Math.max(.2, D.chefSpeed(state.upgrades.chef) - lb.speedBonus - (def?.speedBonus || 0));
       seconds += D.getCookSeconds(methods.length) * speed / methods.length;
@@ -5125,7 +5138,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (seat?.phase !== 'cooking' || !seat.methods) continue;
       seat.needsStove = !!missingStations(seat.methods).length;
       if (seat.needsStove) continue;
-      const stages = kitchenPlan(seat.methods, lb);
+      const stages = kitchenPlan(seat.methods, lb, stoveLoad(seat));
       if (JSON.stringify(stages) === JSON.stringify(seat.stages)) continue;
       const duration = stages.at(-1).end;
       seat.elapsed = Math.floor(seat.elapsed / seat.cookDuration * duration);
@@ -5230,12 +5243,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     (state.market.used ||= {})[dish.id] = (state.market.used[dish.id] || 0) + 1;
     if (deductDishMaterials(dish)) pushSeatPopup(i, _t('♻️ 省下食材'), '#72cf82');
     else s.took = { ...dish.materials };
-    const methods = dishMethods(dish), stages = kitchenPlan(methods, lb);
+    const methods = dishMethods(dish), stages = kitchenPlan(methods, lb, stoveLoad(s));
     const stove = state.layout.find(n => n.id === stages.at(-1).id) || { x: 3, y: 1 }, table = coords.tables[i] || { x: 2 + (i % 4), y: 3 };
     Object.assign(s, {
       dishId: dish.id, dishName: dish.name, price: priceOf(dish),
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
-      methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef),
+      methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef, state.rep),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
       eatDuration: 4 + Math.floor(Math.random() * 7)
     });
@@ -5912,7 +5925,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (s.phase === 'cooking' || s.phase === 'delivering') {
         // Patience ONLY stops draining when the customer actually receives food (eating).
         s.patienceSeconds ??= s.methods?.length
-          ? D.patienceSeconds(s.methods.length, state.upgrades.chef) : Math.max(1, s.cookDuration || 1);
+          ? D.patienceSeconds(s.methods.length, state.upgrades.chef, state.rep) : Math.max(1, s.cookDuration || 1);
         const max = s.patienceMax || 100;
         const remaining = (s.patienceLeft ?? max) - max * calm / s.patienceSeconds;
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;
@@ -6522,18 +6535,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return `<span class="crew-cover${short ? ' short' : ''}">${name}${_t`：厨师 ${chefs} · 服务员 ${waiters}`}${short ? _t('（缺人，老板顶上）') : ''}</span>`;
     }).join('');
   }
+  // Every number on a key says how many are listed after pressing it, so each row counts within the choice of the other row.
   function crewBar(v, shown) {
     const chip = (key, val, label, count) => `<button class="${v[key] === val ? 'on' : ''}" aria-pressed="${v[key] === val}" data-crew-${key}="${val}" ${count || v[key] === val ? '' : 'disabled'}>${label} ${count}</button>`;
-    const roleRow = CREW_ROLES.map(([k, n]) => chip('role', k, n, state.staff.filter(e => !k || e.role === k).length)).join('');
+    const roleRow = CREW_ROLES.map(([k, n]) => chip('role', k, n, state.staff.filter(e => (!k || e.role === k) && crewInShift(e, v.shift)).length)).join('');
     const shiftRow = CREW_SHIFTS.map(([k, n]) => chip('shift', k, n, state.staff.filter(e => (!v.role || e.role === v.role) && crewInShift(e, k)).length)).join('');
     const s = CREW_SORTS[v.sort], order = v.dir === 1 ? (s.up || _t('低 → 高')) : (s.down || _t('高 → 低'));
     const sortRow = Object.entries(CREW_SORTS).map(([k, o]) => `<button class="${v.sort === k ? 'on' : ''}" aria-pressed="${v.sort === k}" data-crew-sort="${k}">${o.name}${v.sort === k ? (v.dir === 1 ? ' ↑' : ' ↓') : ''}</button>`).join('');
-    const wages = shown.reduce((sum, e) => sum + (e.wage || 0), 0);
+    // Pay is due once an hour for whoever has a shift, the same for one shift or both. Who is off the rota costs nothing.
+    const pay = list => list.reduce((sum, e) => sum + (e.shiftMorning || e.shiftEvening ? e.wage || 0 : 0), 0), all = state.staff.length;
+    const wages = shown.length < all ? _t`显示 ${shown.length} 人，全店共 ${all} 人 · 每小时薪水：这 ${shown.length} 人 ${COIN}${pay(shown)}，全店 ${COIN}${pay(state.staff)}` : _t`全店共 ${all} 人 · 每小时薪水 ${COIN}${pay(state.staff)}`;
     return `<div class="filter-bar crew-bar">
       <div class="filter-row">${roleRow}</div>
       <div class="filter-row">${shiftRow}</div>
       <div class="filter-row crew-sort"><span>${_t('排序')}</span>${sortRow}</div>
-      <div class="filter-note">${_t`${s.name}：${order}（再点一次反转）`} · ${_t`显示 ${shown.length}/${state.staff.length} 人 · 日薪合计 ${COIN}${wages}/小时`}</div>
+      <div class="filter-note">${_t`${s.name}：${order}（再点一次反转）`} · ${wages}</div>
     </div>`;
   }
   function renderCrewPane() {
@@ -8064,6 +8080,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (editMode && !!was !== on && !pull?.live) paintTray(pickedPiece());
   }
   const pickedPiece = () => FURNITURE_TABS.includes(buildTab) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter');
+  // What all furniture brings together, and what is full: from there on, looks alone decide.
+  function furnitureTotals() {
+    const lb = getLayoutBonuses(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
+    return _t`全店合计：耐心消耗 -${pct(calm)}%` + top(decor + lb.patienceBonus >= .75 - 1e-9) + _t` · 出餐 +${pct(lb.speedBonus)}%` + top(D.chefSpeed(state.upgrades.chef) - lb.speedBonus <= .2 + 1e-9)
+      + _t` · 涨名声 +${Math.min(20, lb.repBonus)}%` + top(lb.repBonus >= 20) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9);
+  }
   // The picked piece on a card of its own, on top of the raised list: what it does, and the keys to make it and to place it.
   // "Place" lowers the list and the card together, and from there the card is dragged into the diner.
   function paintTray(f) {
@@ -8125,11 +8147,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         b.onclick = () => { f.color = b.dataset.fcolor; noteGuide('restyle'); saveState(); renderBuild(); };
       });
 
-      info.innerHTML = _t`<b>街边门面</b> · 总招客加成 <b>+${Math.round(getFrontLureBonus() * 100)}%</b> · 店外装饰摆放在地面，可拖动/转向/收回`;
+      info.innerHTML = furnitureTotals() + '<br>' + _t('店外装饰摆放在地面，可拖动/转向/收回');
       return;
     }
     if (buildTab === 'look') {
-      info.innerHTML = _t('点一下就能在墙上看到效果。');
+      info.innerHTML = _t('点一下就能看到效果。墙面和地面只看喜好，不影响数值。');
       renderWallLooks(body, renderBuild);
       return;
     }
@@ -8160,7 +8182,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         setTimeout(() => { const one = body.querySelector?.('.build-card.on'); if (one) body.scrollTop = one.offsetTop - body.offsetTop; }, 300);   // once the list has stopped: the picked card stays in view
       };
     });
-    info.innerHTML = buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。');
+    info.innerHTML = (wall ? _t('窗与挂饰只看喜好，不影响数值。') : furnitureTotals()) + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。'));
   }
   function setBuildMode(on) {
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
@@ -8253,13 +8275,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now === meShown) return;
     meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
   }
-  // The sign with the name of the diner, below the time of day. A press gives it another one.
-  let signShown = null;
+  // The sign with the name of the diner, below the time of day. It is painted like the shop front the player chose (state.front), and says how busy it is. A press gives it another name.
+  let signShown = null, signNews = '', signFront = '';
   function paintSign() {
+    const news = state.shut ? _t('停业中') : _t`店内 ${state.seats.filter(Boolean).length + state.guests.length} · 排队 ${state.queue.length}`, front = state.front.styleId;
+    if (news !== signNews) { $('dinerSignNews').textContent = signNews = news; $('dinerSign').classList.toggle('shut', !!state.shut); }
+    if (front !== signFront) $('dinerSign').dataset.front = signFront = front;
     if (state.dinerName === signShown) return;
     signShown = state.dinerName; _t.own?.(signShown);
     $('dinerSignName').textContent = signShown || _t('给餐馆起个名字'); $('dinerSignName').translate = !signShown;
-    $('dinerSign').classList.toggle('bare', !signShown);
+    $('dinerSign').classList.toggle('bare', !signShown); fitSign($('dinerSign').parentElement || {});
   }
   function updateHUD() {
     paintSign();
@@ -9329,7 +9354,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('mainScanPad').onclick = () => runScan();
   window.BistroAudio.tapPad($('mainScanPad'), () => runScan());
   $('btnModeRest').onclick = () => { closeDrawer(false); setMainMode('rest'); };
-  $('btnModeAR').onclick = () => { if (adventure.busy()) { toast(_t('先完成这一场')); return; } closeDrawer(); setMainMode('ar'); };
   // A paused attack of a cruise waits in the cruise, every other fight on the map.
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
@@ -9908,6 +9932,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('make'); toast(name ? _t`🏪 「${name}」挂上招牌了` : _t('招牌取下来了'));
   }
   $('dinerSign').onclick = () => nameDiner();
+  // A long name is written smaller, then on two lines, so that all of it can be read. Again when the board appears or the screen changes.
+  function fitSign(box) {
+    const key = box.querySelector?.('.diner-sign'), b = key?.querySelector('b'); if (!b?.clientWidth) return;
+    const fits = () => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight + 1, big = key.classList.contains('big'), sizes = (px, least) => { for (; ; px--) { b.style.fontSize = px + 'px'; if (fits() || px <= least) return; } };
+    key.classList.remove('two'); b.style.fontSize = ''; if (fits()) return;
+    sizes(Math.floor(parseFloat(getComputedStyle(b).fontSize)), big ? 18 : 14); if (fits()) return;
+    key.classList.add('two'); b.style.fontSize = ''; if (big && !fits()) sizes(Math.floor(parseFloat(getComputedStyle(b).fontSize)), 12);
+  }
+  if (window.ResizeObserver) { const all = [document.querySelector('.sign-spot'), $('visitSign')], eye = new ResizeObserver(() => requestAnimationFrame(() => all.forEach(fitSign))); all.forEach(x => x && eye.observe(x)); document.fonts?.ready.then(() => all.forEach(fitSign)); }
 
   // While strolling, the live view shows another player's diner. Ours keeps running by the clock.
   let visitScene = null, lineAtHome = '';
@@ -10122,7 +10155,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(),
+    openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,
