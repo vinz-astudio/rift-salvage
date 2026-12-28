@@ -24,7 +24,8 @@
     return null;
   }
   const leaveWindow = () => G.editMode ? ['#btnBuildDone', _t('先点「完成」，收起布置')] : G.window ? ['#closeDrawer', _t('先关上这个窗口')] : null;
-  const cooked = () => S().dishes.length > 0;
+  // A recipe found in a rift is no meal yet: it is off the menu, and with nothing on the menu no guest ever comes.
+  const cooked = () => S().dishes.some(d => !d.isUR || S().menu[d.id]?.active);
   const short = cost => _t`还差 ${D.money(Math.max(0, cost - Math.floor(S().gold)))} 金币，客人结账就有`;
 
   // foods: what to put in; way: the technique to use.
@@ -156,6 +157,7 @@
   }
   // Guests come by themselves, also while the player is in the factory: the empty plot fills the wait.
   function toGuests() {
+    if (!cooked()) return toDish();
     if (n('serve_customer') < 1 && !n('plant') && plots().some(p => !p.end)) return toSow(CORN);
     if (G.mainMode === 'farm' && !$('farmSheet').hidden) return ['#closeFarm', _t('先关上这个窗口')];
     if (G.editMode) return leaveWindow();
@@ -539,7 +541,7 @@
   }
   // Burnt everything before a dish was made: a little more to try with.
   function refill() {
-    const foods = step().id === 'dish' && !cooked() ? FIRST : step().id === 'soup' ? SOUP : null;
+    const foods = ['dish', 'guest'].includes(step().id) && !cooked() ? FIRST : step().id === 'soup' ? SOUP : null;
     if (!foods || S().labDraft?.pot?.length || Object.keys(S().vault).some(id => S().vault[id] > 0 && D.ITEMS[id] && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk')) return;
     G.gift(Object.fromEntries(foods.map((id, i) => [id, i ? 1 : 2]))); G.save();
     G.toast(_t`又找到一些「${name(foods[0])}」，再试一次`);
