@@ -586,7 +586,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('socialBody').innerHTML = list.length ? list.map(m => _t`
       <div class="mail-item ${m.read ? '' : 'unread'} ${m.open ? 'open' : ''}" data-mail="${esc(m.id)}">
         <button class="mail-head" data-mopen="${esc(m.id)}"><span class="mail-dot"></span><span class="mail-title">${m.tab === 'official' ? raw(m.title) : esc(m.title)}</span><small>${when(m.at)}</small></button>
-        ${m.open ? `<div class="mail-text">${((m.kind === 'review' || m.tab === 'official') && m.text ? raw(m.text) : esc(m.text)) || _t('（没有内容）')}</div>${m.go === 'duel' ? `<button class="pill-btn ok mail-go" data-mgo="duel">${_t('去踢馆')}</button>` : ''}` : ''}
+        ${m.open ? `<div class="mail-text">${((m.kind === 'review' || m.tab === 'official') && m.text ? raw(m.text) : esc(m.text)) || _t('（没有内容）')}</div>${LEAD[m.go] ? `<button class="pill-btn ok mail-go" data-mgo="${m.go}">${LEAD[m.go][0]}</button>` : ''}` : ''}
         <button class="mail-x" data-mdel="${esc(m.id)}" aria-label="删除">✕</button>
       </div>`).join('') : `<div class="social-empty">${empty}</div>`;
     document.querySelectorAll('[data-mtab2]').forEach(b => b.onclick = () => { mailTab = b.dataset.mtab2; renderMail(); });
@@ -596,7 +596,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const m = S().mail.find(x => x.id === b.dataset.mopen); if (!m) return;
       m.open = !m.open; openMail(m.id); G.save(); renderMail(); paintBadges();
     });
-    document.querySelectorAll('[data-mgo]').forEach(b => b.onclick = () => signedIn() ? openView(b.dataset.mgo) : G.toast(_t('请先登录 Google 游戏账户')));
+    document.querySelectorAll('[data-mgo]').forEach(b => b.onclick = () => LEAD[b.dataset.mgo][1]());
     document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => { removeMail(b.dataset.mdel); G.save(); renderMail(); paintBadges(); });
   }
 
@@ -733,11 +733,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     G.save();
   }
 
-  // The letter that introduces the knife duels, once for each save. A new player gets it after the opening; a signed-in one once the save is known to be the right one.
-  function duelLetter() {
+  // Letters that introduce a new feature, once for each save. go: where the key in the letter leads (LEAD). known: whoever has already done it, such as a new player in the guide, needs no letter.
+  const LETTERS = [
+    { id: 'duel-open', go: 'duel', title: _t('🔪 踢馆正式开放，来比刀工吧！'), text: _t('三回合互切豆腐，切得越接近两半，分越高。总分高的，赢走押上的名声。\n\n· 登录 Google 后，点餐厅左下角的「踢馆」。\n· 先按「练习」，一步步教你，名声不变。\n· 正式踢馆每天 3 次，押多少自己选。\n· 第一次打开「踢馆」后，你的店会自动守馆，别人也能来踢，输了会扣名声。想自己来，可以亲手设。\n· 教程任务多了「踢馆」一套，每日任务也会出现，都有奖励。') },
+    { id: 'stock-open', go: 'stock', known: 'stock_look', title: _t('📦 后厨多了一页「素材库存」'), text: _t('不知道该收集什么？打开「后厨管理」的「素材库存」：\n\n· 每样素材还剩多少、菜单每小时用多少、还能撑多久，一眼看完。\n· 最上面的卡片写着哪一类最先用完，点一下就只看那一类。\n· 点一样素材，看哪些菜要用、去哪里找。\n· 标着「厨师会补」的，厨师会自己进货，不用操心。\n\n「后厨管理」的教程任务多了三项，都有奖励。') },
+    { id: 'zoom-open', go: 'build', known: 'zoom', title: _t('🔍 布置餐厅，可以放大画面了'), text: _t('格子太小、摆不准？布置时试试看：\n\n· 双指张开放大，捏合缩小，单指拖动看别的地方。\n· 放大后按住家具拖到画面边上，画面会跟着走。\n· 用电脑时，滚动鼠标滚轮。\n· 点「完成」，画面自动恢复原样。\n\n「布置餐厅」的教程任务多了两项，都有奖励。') }
+  ];
+  const LEAD = {
+    duel: [_t('去踢馆'), () => signedIn() ? openView('duel') : G.toast(_t('请先登录 Google 游戏账户'))],
+    stock: [_t('去看库存'), () => { closeModal(); G.openStock(); }],
+    build: [_t('去布置'), () => { closeModal(); G.toRest(); $('btnEditLayout').click(); }]
+  };
+  // A new player gets them after the opening; a signed-in one once the save is known to be the right one.
+  function sendLetters() {
     const g = G.state.guide;
     if (signedIn() && !G.synced || !(g?.done || g?.off || g?.at?.[0] >= 5)) return;
-    if (addMail('official', 'notice', _t('🔪 踢馆正式开放，来比刀工吧！'), _t('三回合互切豆腐，切得越接近两半，分越高。总分高的，赢走押上的名声。\n\n· 登录 Google 后，点餐厅左下角的「踢馆」。\n· 先按「练习」，一步步教你，名声不变。\n· 正式踢馆每天 3 次，押多少自己选。\n· 第一次打开「踢馆」后，你的店会自动守门，别人也能来踢，输了会扣名声。想自己来，可以亲手设。\n· 教程任务多了「踢馆」一套，每日任务也会出现，都有奖励。'), { id: 'duel-open', go: 'duel' })) G.save();
+    let any = false;
+    for (const { id, go, known, title, text } of LETTERS) if (!(G.state.lessons?.n[known] > 0) && addMail('official', 'notice', title, text, { id, go })) any = true;
+    if (any) G.save();
   }
 
   $('btnMail').onclick = () => openView('mail');
@@ -765,7 +778,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   setInterval(() => { if (!document.hidden) poll(); }, R.pollSec * 1000);
   setInterval(() => { if (!document.hidden) pollNotices(); }, R.noticeSec * 1000);
   setInterval(() => { if (!document.hidden) duel.rest(); }, R.pollSec * 5000);
-  setInterval(() => { if (!document.hidden) { openCard(); duelLetter(); } }, 4000);
+  setInterval(() => { if (!document.hidden) { openCard(); sendLetters(); } }, 4000);
   setTimeout(pollNotices, 3000);
   // Orders of the last 30 days are still in the book of payments, so those guests count from the start.
   for (const k of Object.keys(S().paid || {})) H.addFan(G.state, codeOf(k.slice(0, k.lastIndexOf(':'))));
@@ -774,7 +787,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, code: myCode, open: openView, leave, dropped, renamed, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, duelLetter, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
+      requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, get visiting() { return visiting; }, get life() { return life; } }
   };
   G.paintGM?.();
 })();

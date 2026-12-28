@@ -19,7 +19,7 @@
 | `45` `50` `55` | box grid, loot and trader; bag and field crafting; kitchen tools and walls |
 | `60` | dish lab |
 | `65` `70` `75` `80` | kitchen and orders; shifts, wages and books; guests and the diner's clock; buying food |
-| `85` `90` `95` | staff pages; menu, info, upgrades and market pages; codex and daily page |
+| `85` `90` `92` `95` | staff pages; menu, info, upgrades and market pages; stock page; codex and daily page |
 | `A0` `A5` `B0` | layout mode; clock and top bar; factory |
 | `B5` `C0` `C5` `D0` `D5` | modes and windows; account and GM; cloud sync; looks and the live view; red dots and the interface for the other files |
 

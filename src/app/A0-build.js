@@ -206,10 +206,17 @@
         }
       }
       Object.assign(from, (kind === 'floor' || kind === 'outdoor') ? { x, y, rot: draft.rot || 0 } : { side, slot });
+      if (restRenderer?.closeUp) noteGuide('zoom_move');
       if (fresh) { if (kind === 'floor') advanceDailyQuest('place_furniture', 1); else noteGuide(kind === 'outdoor' ? 'outdoor' : 'hang'); }
       cue('make'); saveState(); select(from); }
     else if (fresh) { storeDraft(); toast(_t('没有放下，已收回')); }
     else { select(from); toast(_t('放不下，已放回原位')); }
+  }
+  // The piece was picked up by a finger that turned out to be one of two: back to its place, as if nothing had happened.
+  function putBack(start) {
+    if (draft?.kind === 'door') { dragDraft(start); selectDoor(); }
+    else if (draft?.kind === 'post') selectPost(draft.role);
+    else if (draft) select(draft.from);
   }
   function storeDraft() {
     if (draft.kind === 'post') {
@@ -450,7 +457,7 @@
         setTimeout(() => { const one = body.querySelector?.('.build-card.on'); if (one) body.scrollTop = one.offsetTop - body.offsetTop; }, 300);   // once the list has stopped: the picked card stays in view
       };
     });
-    info.innerHTML = buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。');
+    info.innerHTML = buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。');
   }
   function setBuildMode(on) {
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
@@ -482,6 +489,9 @@
   };
   $('draftStore').onclick = storeDraft;
   $('btnBuildDone').onclick = () => setBuildMode(false);
+  for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('draftBar').addEventListener?.(name, e => restRenderer?.beside(e));
+  // While building, two fingers zoom the diner, never the page (Safari asks here).
+  document.addEventListener('gesturestart', e => { if (editMode) e.preventDefault(); });
   // The card of the tray is dragged into the diner. A piece that is let go where it does not fit is on the card again.
   const tray = $('buildTray');
   tray.onpointerdown = e => {

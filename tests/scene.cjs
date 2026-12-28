@@ -231,6 +231,34 @@ if (require.main === module) (async () => {
   for (const [tab, n] of [['table', 10], ['stove', 10], ['decor', 31], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
   press('btnBuildDone'); assert.equal(r.get('buildPanel').hidden, true);
 
+  // Two fingers zoom while building. The place under the fingers stays there, and lifting, dragging and tapping meet the right tile at any zoom.
+  {
+    const q = boot(); stock(q.state); q.state.layout[0].x = 0; await q.open(); q.frames(1);
+    const g = q.get('restCanvas').on, piece = q.state.layout[2], at = () => [piece.x, piece.y].join(), M = [195, 330];
+    const UP = 34 * 1.3 * 585 / 1152, below = e => ({ ...e, clientY: e.clientY + UP });   // a piece hangs this far above the finger, at every zoom
+    const pt = (x, y, f = 1, up = 0) => { const p = q.S.px(x + .5, y + .5), X = ((p.x - 384) * 1.3 + 384) * 390 / 768, Y = ((p.y - up - 680) * 1.3 + 680) * 585 / 1152; return { clientX: M[0] + (X - M[0]) * f, clientY: M[1] + (Y - M[1]) * f }; };
+    const one = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, isPrimary: true }), two = (x, y) => ({ clientX: x, clientY: y, pointerId: 2, isPrimary: false });
+    const pinch = (from, to, leave = true) => { g.pointerdown(one(M[0] - from, M[1])); g.pointerdown(two(M[0] + from, M[1])); g.pointermove(one(M[0] - to, M[1])); g.pointermove(two(M[0] + to, M[1])); q.frames(1); if (leave) { g.pointerup(one(M[0] - to, M[1])); g.pointerup(two(M[0] + to, M[1])); } };
+    const lifts = f => { g.pointerdown(pt(2, 2, f)); q.wait(); const got = q.hand()?.from; g.pointermove(below(pt(2, 2, f))); g.pointerup(below(pt(2, 2, f))); q.frames(1); if (q.hand()) q.get('draftPut').onclick(); return got === piece; };
+    pinch(60, 90); q.get('btnEditLayout').onclick(); q.frames(1); assert(lifts(1), 'no zoom outside build mode'); assert.equal(at(), '2,2');
+    pinch(60, 90); assert.equal(q.hand(), null, 'two fingers lift nothing'); assert(lifts(1.5), 'zoomed in, the piece is where it is seen'); assert.equal(at(), '2,2');
+    g.pointerdown(pt(2, 2, 1.5)); q.wait(); g.pointermove(below(pt(3, 0, 1.5))); q.frames(1); assert.equal([q.hand().x, q.hand().y].join(), '3,0', 'and goes where the finger goes');
+    q.away(1); g.pointerdown(two(300, 300)); g.pointermove(two(200, 200)); assert.equal([q.hand().x, q.hand().y].join(), '3,0', 'the second finger moves nothing');
+    g.pointerup(two(200, 200)); assert.equal(at(), '2,2', 'a second finger does not drop it'); g.pointermove(below(pt(2, 2, 1.5))); g.pointerup(below(pt(2, 2, 1.5))); q.get('draftPut').onclick();
+    assert.equal(q.state.lessons.n.zoom, 1, 'the lesson counts it once'); assert(q.state.lessons.n.zoom_move > 0, 'and a piece set down up close');
+    pinch(90, 60); assert(lifts(1), 'back to the whole diner'); assert.equal(at(), '2,2');
+    // The selected piece is under one of the two fingers: it does not come along.
+    g.pointerdown(pt(2, 2)); g.pointerup(pt(2, 2)); assert.equal(q.hand().from, piece); const a = pt(2, 2, 1, 30);
+    g.pointerdown({ ...a, pointerId: 1, isPrimary: true }); g.pointermove({ clientX: a.clientX - 12, clientY: a.clientY, pointerId: 1 }); g.pointerdown(two(300, 200)); g.pointerup(two(300, 200)); g.pointerup({ ...a, pointerId: 1 });
+    assert.equal(at(), '2,2'); assert.equal(q.hand().x, 2); q.get('draftPut').onclick();
+    // One finger of the two stays down: it drags the picture, no piece.
+    pinch(60, 90, false); g.pointerup(one(105, 330)); g.pointermove(two(205, 330)); q.frames(1); g.pointerup(two(205, 330)); assert.equal(q.hand(), null); assert(!lifts(1.5), 'the picture has moved');
+    q.get('btnBuildDone').onclick(); q.frames(1); q.get('btnEditLayout').onclick(); q.frames(1);
+    g.wheel({ clientX: M[0], clientY: M[1], deltaY: -200 }); q.frames(1); assert.equal(q.state.lessons.n.zoom, 2, 'the mouse wheel zooms too'); g.wheel({ clientX: M[0], clientY: M[1], deltaY: 200 });
+    pinch(60, 30); pinch(60, 30); assert(lifts(1), 'a small diner does not get smaller than it is');
+    q.get('btnBuildDone').onclick();
+  }
+
   // The picture follows the shape of its space: no stretching, floor and road in view, taps still exact.
   for (const [cw, ch] of [[440, 640], [440, 500], [375, 330], [820, 900]]) for (const floor of [0, 7, 14, 25]) {
     const q = boot(); q.state.floor = floor; await q.open(); const cv = q.get('restCanvas');
@@ -273,7 +301,7 @@ if (require.main === module) (async () => {
   }
   // Every tab on the page belongs to a window, and draws its own pane only.
   const pages = [...html.matchAll(/data-page="(\w+):(\w+)"/g)].map(m => m.slice(1));
-  assert.equal(pages.length, 12);
+  assert.equal(pages.length, 13);
   for (const [win, page] of pages) { u.window(win, page); const shown = u.windows[win].pages.filter(([, pane]) => u.get(pane).style.display !== 'none').map(([id]) => id); assert.deepEqual([...shown], [page]); }
   u.get('closeDrawer').onclick();
   assert(html.indexOf('</main>') < html.indexOf('id="restBar"'), 'an open window must not cover its own key');
