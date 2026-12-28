@@ -29,6 +29,9 @@ for (let n = 0; n < 30; n++) {
 assert.equal(load({ ...old, prog: 1, claimed: false })[1].type, 'upgrade_any', 'a finished one can still be claimed');
 assert.equal(load({ ...old, prog: 1, claimed: true })[1].claimed, true);
 
+// The duel task: only for a player who has a door of their own.
+for (const auto of [0, 5]) { let seen = 0; for (let n = 0; n < 40; n++) { const save = JSON.parse(JSON.stringify(s)); save.duel = { auto }; save.daily = { date: '', quests: [] }; const q = boot({ ...db, [KEY]: JSON.stringify(save) }).s.daily.quests; assert.equal(q.length, 4); seen += q.some(x => x.type === 'duel_play'); } assert.equal(seen > 0, !!auto); }
+
 // Gold: in full below 100,000, then short and never rounded up.
 for (const [n, text] of [[0, '0'], [950, '950'], [1234, '1,234'], [99999, '99,999'], [100000, '100k'], [123456, '123k'], [999999, '999k'], [1000000, '1m'], [1239999, '1.23m'], [12345678, '12.3m'], [999999999, '999m'], [1050000000, '1.05b'], [2.5e12, '2,500b']]) assert.equal(D.shortMoney(n), text);
 assert.equal(D.money(1234567), '1,234,567'); assert.equal(D.money(undefined), '0');

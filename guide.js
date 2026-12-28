@@ -388,7 +388,7 @@
 
   // ---- Pictures: small scenes put together from the game's own art, so nothing here can look different from the game.
   // SHEETS: file, columns, rows. A scene is [backdrop, ...things], a thing [sheet, cell, size, centre in %, foot in %, turned]. The size is in hundredths of the scene's height.
-  const SHEETS = { people: ['people.png', 8, 4], act: ['act.png', 6, 2], furn: ['furn.png', 5, 4], icon: ['icons.png', 4, 4], foe: ['foes.png', 4, 1], grow: ['growth.webp', 3, 3], prop: ['advprops.png', 4, 3], camp: ['advcamp.png', 4, 1], boss: ['bosses.webp', 5, 1] };
+  const SHEETS = { people: ['people.png', 8, 4], act: ['act.png', 6, 2], furn: ['furn.png', 5, 4], icon: ['icons.png', 4, 4], foe: ['foes.png', 4, 1], grow: ['growth.webp', 3, 3], prop: ['advprops.png', 4, 3], camp: ['advcamp.png', 4, 1], boss: ['bosses.webp', 5, 1], tofu: ['duel-tofu.webp', 4, 2], knife: ['duel-knife.webp', 2, 1] };
   const me = () => { const n = S().bossSprite ?? 8; return n < 8 ? n : n + 8; };   // front views stand in rows 1 and 3
   const TABLE_AT = 0, STOVE = 4, GAS = 5, BOWL = 18, PACK = 19, COINS = 8, MEDAL = 9, ENERGY = 11;
   const SCENES = {
@@ -425,6 +425,7 @@
     done1: ['room', ['furn', GAS, 106, 18, -2], ['act', 0, 92, 42, 3], ['icon', MEDAL, 60, 64, 14], ['furn', BOWL, 90, 86, -4]],
     done2: ['rift', ['boss', 2, 92, 16, 4], ['people', 'me', 100, 46, 3], ['icon', MEDAL, 60, 68, 14], ['foe', 1, 70, 89, 12]],
     done3: ['green', ['grow', 2, 90, 16, 2], ['people', 'me', 96, 42, 3], ['icon', MEDAL, 60, 64, 14], ['people', 19, 88, 88, 3, 1]],
+    duel: ['room', ['people', 'me', 92, 16, 4], ['knife', 0, 62, 36, 22], ['tofu', 3, 66, 56, 16], ['people', 1, 92, 84, 4, 1]],
     last: ['cover']
   };
   const cell = (n, of) => of > 1 ? n * 100 / (of - 1) + '%' : '0%';
@@ -437,7 +438,7 @@
   const paint = id => { const [place, ...list] = SCENES[id]; $('guideArt').className = 'quest-art ' + place; $('guideArt').innerHTML = list.map(thing).join(''); };
   const mini = id => { const list = SCENES[id].slice(1), one = list[MINI[id] ?? 0]; return `<span class="quest-mini">${thing([one[0], one[1], 100, 50, 0])}</span>`; };
   // Which thing of a scene stands for the step in the list.
-  const MINI = { dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
+  const MINI = { duel: 2, dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
 
   // ---- The card
   // A reward: gold and energy first, then every thing in a row of its own, picture, name, number.

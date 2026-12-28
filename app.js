@@ -1068,6 +1068,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const d = ms ? new Date(ms) : new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
+  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || state[t.needs]?.auto || state[t.needs]?.set);
   function ensureDailyQuests() {
     const today = todayKey();
     if (state.daily.date === today && Array.isArray(state.daily.quests) && state.daily.quests.length === 4) {
@@ -1076,13 +1077,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!state.daily.quests.some(stale)) return;
       state.daily.quests.forEach((q, i, all) => {
         if (!stale(q)) return;
-        const free = D.DAILY_QUEST_TEMPLATES.filter(t => !all.some(x => x.type === t.type));
+        const free = offeredDaily().filter(t => !all.some(x => x.type === t.type));
         all[i] = { ...free[Math.floor(Math.random() * free.length)], prog: 0, claimed: false };
       });
       saveState();
       return;
     }
-    const pool = [...D.DAILY_QUEST_TEMPLATES];
+    const pool = offeredDaily();
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -9389,7 +9390,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
     openAccount: openAccountModal, openLook: openBossLookModal,
     activeDishes: getActiveMenuDishes,
-    save: saveState, note: noteGuide,
+    save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,
     // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.
     ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); window.BistroAudio.foley?.(won ? 'win' : 'lose'); }, feel: impact, foley: name => window.BistroAudio.foley?.(name),
