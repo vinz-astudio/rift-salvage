@@ -1071,7 +1071,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .sign-text b { font-size:17px; font-weight:900; line-height:1.25; }
 .sign-text small { font-size:12px; font-weight:800; line-height:1.25; color:#bff6f8; font-variant-numeric:tabular-nums; }
 .diner-sign.shut small { color:#ffb9a0; }
-.diner-sign i { font-style:normal; font-size:14px; color:#ffcf8a; }
+.diner-sign i { margin-right:5px; font-style:normal; font-size:14px; color:#ffcf8a; }
 .diner-sign.bare b { font-size:14px; }
 .visit-sign { position:absolute; left:4px; right:4px; top:4px; z-index:3; display:flex; justify-content:center; }
 .visit-sign[hidden] { display:none; }
@@ -1079,7 +1079,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .big .sign-text { flex:1; gap:3px; }
 .big .sign-text b { font-size:clamp(17px,calc(var(--vw) * 5.6),23px); }
 .big .sign-text small { font-size:clamp(12px,calc(var(--vw) * 3.4),14px); color:#ffe0a6; }
-.big canvas { flex:none; width:44px; height:44px; }
+.big canvas { flex:none; margin-right:4px; width:44px; height:44px; }
 /* Too long for one line at 14 px: two lines. The small board has no room for a third, so what is going on in the diner gives way. */
 .two .sign-text b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; font-size:13px; line-height:1.15; }
 .two:not(.big) .sign-text small { display:none; }
