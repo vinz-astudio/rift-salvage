@@ -367,7 +367,7 @@
     { id: 'hire', aim: '[data-hire=*', pages: [['@.candidate', _t('厨师做菜，服务员端菜和收桌子。')], ['@.candidate', _t('签约费只付一次，日薪每小时付一次。')], ['@.candidate', _t('付不出日薪，忠诚会下降，降到零就离职。')]] },
     { id: 'tools', aim: '[data-make=*', pages: [['@.card-row', _t('每件厨具都带来新的手法，能做出新的菜。')], ['@.card-row', _t('下面是要用的材料：绿色够了，红色还缺。')]] },
     { id: 'layout', aim: '#btnEditLayout', pages: [['', _t('「布置」可以摆放、移动和收回家具。')]] },
-    { id: 'drag', aim: '#buildTray .ready', pages: [['', _t('按住这张卡片，拖到店里的空格，再放手。')]] },
+    { id: 'drag', aim: '#buildTray .ready', pages: [['', _t('按住这张卡片，拖到店里的空格，再放手。')], ['', _t('格子太小，就用双指放大画面。')]] },
     { id: 'way', aim: '#btnLabMethod', in: ['soup'], pages: [['', _t('手法决定口感，也决定熟得多快。')], ['', _t('直火很快，容易焦。水煮比较慢，好控制。')]] },
     { id: 'buy', aim: '#btnBuyOnce:not(:disabled)', pages: [['', _t('照菜单的需要，一次买齐。请了厨师，也会定时自动进货。')]] },
     { id: 'order', aim: '[data-order-tab="1"]', pages: [['', _t('市场每小时换一批，不一定有你要的。')], ['', _t('「指定订货」想要什么都能订，但比较贵。')]] },

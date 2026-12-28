@@ -76,7 +76,7 @@
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
       }), Object.fromEntries(Object.entries({
-        kitchenFrame, serveDish, staffFrame, floor: tapPiece, outdoor: tapOutdoor, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), follow: followDraft,
+        kitchenFrame, serveDish, staffFrame, floor: tapPiece, outdoor: tapOutdoor, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), putBack, zoomed: () => { noteGuide('zoom'); saveState(); }, follow: followDraft,
         doorTap: () => draft?.kind === 'door' ? select(null) : selectDoor(),
         doorMove: pos => { if (!doorFree({...state.front,doorSide:pos.side,door:pos.door})) return; state.front.doorSide = pos.side; state.front.door = pos.door; relocateOutdoorBlocked(); cue('make'); saveState(); selectDoor(); },
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
