@@ -27,11 +27,14 @@ await game('new player', async (p, press) => {
   await press('btnDaily'); await press('btnDaily');
   await press('btnEditLayout', 900); await press('btnBuildDone', 700);
   // A finger across the board: a cut on a cut's page, a harmless drag on a tofu's page.
+  const sees = sel => p.js(`!!document.querySelector(${JSON.stringify(sel)})?.getClientRects().length`), want = async (sel, yes, what) => { if (await sees(sel) !== yes) faults.push('GM: ' + what); };
   const swipe = async () => { await p.js(`(() => { const k = document.getElementById('duelPad'), r = document.getElementById('duelBoard').getBoundingClientRect(); for (const [type, x] of [['pointerdown', .02], ['pointermove', .3], ['pointermove', .7], ['pointermove', .98], ['pointerup', .98]]) k.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, bubbles: true, clientX: r.left + r.width * x, clientY: r.top + r.height * .4 })); })()`); await sleep(200); };
   // A set for the own door, every piece placed or drawn, then a diner to challenge.
   await press('btnDuel', 500); await press('duelSet'); await swipe(); await press('duelOk'); await press('duelFill'); await press('duelOk', 700); if (!await p.js('__RIFT_TEST__.getState().duel.set?.t.length === 9')) faults.push('new player: the duel set was not kept'); await press('[data-dfoe]', 700); await press('[data-dstake="50"]'); await press('duelLeave'); await press('closeSocial');
+  // The practice that teaches it, for a player who is no GM: the words of each step, the show, a card without fame.
+  await press('btnDuel', 500); await press('duelDrill'); for (let i = 0; i < 3; i++) { if (!await sees('.duel-coach')) faults.push('practice: no words in round ' + (i + 1)); await swipe(); await press('duelOk', 700); await press('duelOk', 700); }
+  await sleep(5500); await press('duelSkip', 700); await press('duelStage', 900); if (!await p.js(`document.querySelector('.duel-end')?.textContent.includes('这是练习') && __RIFT_TEST__.getState().lessons.n.duel_try === 1`)) faults.push('practice: no end, or not counted'); await press('duelLeave', 700); await press('closeSocial');
   // GM: an ordinary account sees no trace. A GM account gets the page, and with its switch on a test diner to challenge.
-  const sees = sel => p.js(`!!document.querySelector(${JSON.stringify(sel)})?.getClientRects().length`), want = async (sel, yes, what) => { if (await sees(sel) !== yes) faults.push('GM: ' + what); };
   await press('btnAccount'); await want('[data-atab=gm]', false, 'an ordinary account sees the page');
   await p.js(`RIFT_DATA.GMS.push(RIFT_SOCIAL.code()); dispatchEvent(new CustomEvent('rift-cloud-change'))`); await want('[data-atab=gm]', true, 'the GM account does not see the page');
   await press('[data-atab=gm]'); await want('#gmGold', false, 'the switch is not off at first'); await press('gmToggle'); await want('#gmGold', true, 'the switch opens no tools'); await press('gmDuel', 700);

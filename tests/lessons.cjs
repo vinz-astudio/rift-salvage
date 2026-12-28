@@ -13,7 +13,7 @@ function boot(db = {}) {
   return { s: c.window.__RIFT_TEST__.getState(), D: c.window.RIFT_DATA, G: c.window.RIFT_GAME, L: c.window.RIFT_LESSONS, els, db };
 }
 const plain = x => JSON.parse(JSON.stringify(x)), a = boot(), { TOPICS, ALL, LEVELS, start } = a.L._test;
-const help = read('help.js'), all = ['app', 'adventure', 'social', 'events', 'iso-scene'].map(f => read(f + '.js')).join('\n'), html = read('index.html'), src = read('lessons.js');
+const help = read('help.js'), all = ['app', 'adventure', 'social', 'events', 'duel', 'iso-scene'].map(f => read(f + '.js')).join('\n'), html = read('index.html'), src = read('lessons.js');
 
 // One set per feature: every topic of the tutorial but the first steps, three levels each, each level with a task.
 const topics = [...help.matchAll(/\{ id: '([a-z]+)', ico:/g)].map(m => m[1]).filter(id => id !== 'start');
@@ -21,7 +21,7 @@ assert.deepEqual(plain(TOPICS.map(t => t.id)).sort(), topics.sort(), 'each featu
 for (const t of TOPICS) { assert.equal(t.levels.length, LEVELS.length); assert(t.levels.every(x => x.length), t.id + ' has an empty level'); }
 assert.equal(new Set(ALL.map(t => t.id)).size, ALL.length, 'ids are unique');
 // Whatever is counted is really reported.
-for (const [, type] of src.matchAll(/\bn\('([a-z_]+)'\)/g)) assert(new RegExp(`(noteGuide|noteBest|advanceDailyQuest|note|note\\?\\.)\\([^)\\n]*'${type}'`).test(all), 'nothing reports ' + type);
+for (const [, type] of src.matchAll(/\bn\('([a-z_]+)'\)/g)) assert(new RegExp(`(noteGuide|noteBest|advanceDailyQuest|note)(\\?\\.)?\\([^)\\n]*'${type}'`).test(all), 'nothing reports ' + type);
 // Whatever is pointed at exists.
 for (const [, id] of src.matchAll(/#([A-Za-z][\w-]+)/g)) assert((html + all).includes(`id="${id}"`) || all.includes(`saveId: '${id}'`), 'no key #' + id);
 for (const [, attr] of src.matchAll(/\[(data-[a-z-]+)/g)) assert((html + all).includes(attr) || src.includes(attr + '="'), 'no key ' + attr);
