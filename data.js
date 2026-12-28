@@ -1237,12 +1237,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     parents: 3, startTier: 2,
     // Always known, and corn needs no feed, so a new or empty warehouse can start from it.
     staples: ['blue_corn', 'deer_mushroom', 'neon_eel'], free: 'blue_corn',
+    // Set by how long it takes with swap orders paid in feed: with a kitchen that leaves enough of it, levels 3, 4 and 5 come after about 8, 14 and 20 days.
     levels: [
       { speed: 1, cost: {} },
       { speed: .8, cost: { rust_plate: 6, scrap_wire: 4, broken_glass: 3 } },
-      { speed: .65, cost: { rust_plate: 10, copper_coil: 6, old_battery: 4 } },
-      { speed: .55, cost: { j_circuit_board: 12, j_memory_core: 4, old_battery: 10, j_silver_bowl: 6 } },
-      { speed: .5, cost: { j_glass_tube: 16, j_lens: 8, j_power_cell: 8, j_crystal_dish: 8 } }
+      { speed: .65, cost: { rust_plate: 60, copper_coil: 36, old_battery: 24 } },
+      { speed: .55, cost: { j_circuit_board: 60, j_memory_core: 20, old_battery: 50, j_silver_bowl: 30 } },
+      { speed: .5, cost: { j_glass_tube: 80, j_lens: 40, j_power_cell: 40, j_crystal_dish: 40 } }
     ],
     scrap: 'p_rotten_leaf', scrapEvery: 3,
     // One planting may hold several batches: more samples, feed and time, one harvest.

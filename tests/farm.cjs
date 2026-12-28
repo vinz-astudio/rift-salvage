@@ -327,6 +327,7 @@ const casual = farmOnly([8, 13, 19, 23]), keen = farmOnly([8, 9, 10, 11, 12, 13,
 console.log('farm only, 4 visits a day:', JSON.stringify(casual)); console.log('farm only, 16 visits a day:', JSON.stringify(keen));
 assert(casual.days && keen.days, 'every material can be collected without leaving the factory');
 assert(keen.days >= 7, 'the factory stays slow: ' + keen.days);
+for (const run of [casual, keen]) assert(run.seen.lv3 >= 6 && run.seen.lv5 >= 17 && run.seen.lv5 <= 24, 'swap orders in feed do not speed up the levels: ' + JSON.stringify(run.seen));
 console.log(`farm: all ${ALL.length} materials, ${FOOD.length} grown and ${REST.length} by swap orders`);
 
 // Every sound the game asks for exists. A missing one stopped the swap key half way.
