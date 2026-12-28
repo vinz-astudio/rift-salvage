@@ -1579,8 +1579,8 @@ html:not(.gm-account) .gm-tab,html:not(.gm-account) .key-wrap:has(> .gm-tab),htm
 .vault-ico.big .item-art{font-size:128px} .vault-ico.big .kit{font-size:144px} .vault-ico.big .game-sprite{--icon:150px}
 .vault-dish{display:block}
 .vault-ico:not(.big) .recipe-page{margin:8px auto -2px}
-.vault-ico:not(.big) .game-sprite{--icon:40px} .vault-ico.big .recipe-page{--s:134px!important}
-@media(max-height:700px){.vault-ico.big{height:118px} .vault-ico.big .item-art,.vault-ico.big .kit{font-size:102px} .vault-ico.big .game-sprite{--icon:106px} .vault-ico.big .recipe-page{--s:92px!important}}
+.vault-ico:not(.big) .game-sprite{--icon:40px} .vault-ico.big:has(.recipe-page){height:274px} .vault-ico.big .recipe-page{--s:258px!important}
+@media(max-height:700px){.vault-ico.big{height:118px} .vault-ico.big .item-art,.vault-ico.big .kit{font-size:102px} .vault-ico.big .game-sprite{--icon:106px} .vault-ico.big:has(.recipe-page){height:152px} .vault-ico.big .recipe-page{--s:142px!important}}
 .vault-ico .game-sprite.advfoe{background-image:url('./art/advfoes.png');background-size:400% 200%}
 /* The codex is a scene, not a window: head, tabs, search and filters stay, the cards scroll. */
 .codex-view{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:0 12px 6px;background:#201d25}
@@ -1762,9 +1762,9 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 .ask-card.rare { border-color:#a86a12; background:#fff0c2; }
 .ask-card.rare .ask-icon { width:132px; height:132px; margin-top:-74px; border-color:#a86a12; background:#fff9e6; font-size:112px; }
 .ask-card.rare .ask-keys { grid-template-columns:1fr; }
-/* A recipe: a page of the notebook with the dish on it (recipePage in app.js). --s: size of the dish; the page is a little larger. */
-.recipe-page { display:inline-grid; place-items:center; flex:none; box-sizing:border-box; width:calc(var(--s) * 1.16); height:calc(var(--s) * 1.24); background:url('./art/recipe-page.webp') center / contain no-repeat; line-height:0; }
-.recipe-page > canvas.vault-dish { width:var(--s); height:var(--s); margin:0; }
+/* A recipe: a page of notes with a small pencil drawing of the dish in the middle (recipePage in app.js). --s: height of the page. */
+.recipe-page { position:relative; display:inline-block; flex:none; width:calc(var(--s) * .82); height:var(--s); background:url('./art/recipe-page.webp') center / auto 100% no-repeat; line-height:0; }
+.recipe-page > canvas.vault-dish { position:absolute; left:50%; top:43.5%; width:calc(var(--s) * .4); height:calc(var(--s) * .4); margin:0; transform:translate(-50%,-50%); mix-blend-mode:multiply; }
 :is(.adv-pic,.ring-center,.exp-icon,.field-scroll,.boss-record) .game-sprite.book { background-image:url('./art/book.webp'); background-size:800% 600%; }
 .rec-ico .kit { font-size:36px; } #btnField .kit { margin:-4px 3px -2px 0; font-size:24px; } .toast .kit { margin-right:4px; font-size:26px; } .toast .game-sprite { margin:-12px 0 -10px; vertical-align:middle; } .exp-icon .kit,.sil-box .kit { font-size:74px; } .trader-ico .kit { font-size:46px; } .merchant-title:has(.kit) { display:flex; align-items:center; gap:5px; } .merchant-title .kit { font-size:30px; }
 .game-sprite.undying,.field-scroll .game-sprite.undying,.exp-icon .game-sprite.undying { background-image:url('./art/bosses-event.webp'); background-size:500% 100%; }

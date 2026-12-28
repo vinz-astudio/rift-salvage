@@ -393,9 +393,9 @@
     const cv = `<canvas data-plate="${dish.id}" data-size="${size}" style="width:${size}px;height:${size}px" role="img" aria-label="${dish.name}"></canvas>`;
     return `<div class="plate-pic">${zoom ? `<button class="plate-zoom" data-zoom-dish="${dish.id}" aria-label="${_t('放大看')}">${cv}</button>` : cv}<button class="pill-btn" data-replate="${dish.id}">${_t('换一版摆法')}</button></div>`;
   };
-  // A recipe is a page of paper with the dish laid on it: the same picture as the served dish, so the page and the plate always agree.
-  // The caller paints it with wirePlates, or paintPages for a card that is about to open.
-  const recipePage = (dish, size) => `<span class="recipe-page" style="--s:${size}px"><canvas class="vault-dish" data-plate="${dish.id}" data-size="${size}" aria-hidden="true"></canvas></span>`;
+  // A recipe is a page of paper with the dish drawn on it in coloured pencil: made from the picture of the served dish, so the page and the plate always agree.
+  // size: height of the page. The caller paints it with wirePlates, or paintPages for a card that is about to open.
+  const recipePage = (dish, size) => `<span class="recipe-page" style="--s:${size}px"><canvas class="vault-dish" data-sketch data-plate="${dish.id}" data-size="${Math.round(size * .4)}" aria-hidden="true"></canvas></span>`;
   const paintPages = () => setTimeout(() => document.querySelectorAll('.opens-card, .ask-modal, .first-gifts').forEach(box => wirePlates(box)), 0);
   // The large view of one dish picture: painted from the plating source at its own size, not a small picture made bigger.
   let dishView = null;
