@@ -1420,8 +1420,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       : why === 'hot' ? _t('📡 命中热点！现在扫描，共鸣 +2')
       : why === 'new' ? _t('🔄 换了新环境，共鸣 +2')
       : _t`📡 对准${name(hot)}，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
-    const card = (cls, cat, share) => `<div class="sense-card ${cls}" data-cat="${cat}">${cls === 'main' ? `<small>${_t('多半是')}</small>` : ''}${cat ? itemIco(D.ITEMS[SENSE_ART[cat]]) : ''}<em>${cat ? name(cat) : _t('其他')}</em><b>${share}%</b></div>`;
-    const markup = `<i class="sense-ring" style="--a:var(--${main});--b:var(--${other})"></i>${card('main', main, 55)}${card('second', other, 25)}${card('rest', '', 20)}<p>${note}</p>`;
+    const part = (cat, share) => `<div data-cat="${cat}">${cat ? itemIco(D.ITEMS[SENSE_ART[cat]]) : ''}<em>${cat ? name(cat) : _t('其他')}</em><b>${share}%</b></div>`;
+    // Two cards of one size, left and right of the ring: the main kind, and the rest behind one dividing line.
+    const markup = `<i class="sense-ring" style="--a:var(--${main});--b:var(--${other})"></i><div class="sense-card main" style="--edge:var(--${main})"><small>${_t('多半是')}</small>${part(main, 55)}</div><div class="sense-card side" style="--edge:var(--${other})">${part(other, 25)}${part('', 20)}</div><p>${note}</p>`;
     box.classList.toggle('lit', !full && why === 'hot');
     box.classList.toggle('dim', mode === 'holes');   // open rifts come first
     if (box.madeOf === markup) return;
