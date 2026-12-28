@@ -123,12 +123,25 @@
     toast(text);
     return false;
   }
+  // How many recipes of the collection (D.COLLECTION, 108) are learned. A retired one that was learned long ago is not counted: never above the whole.
+  const collectedCount = () => D.COLLECTION.filter(r => state.urUnlocked.includes(r.id)).length;
   // Something ultra-rare may turn up each time `on` happens, one at a time, and never the same one twice. A card tells of it once the result is on the screen.
   const rareText = r => { const x = !r.own ? r : r.tab === 'recipe' ? D.UR_RECIPES.find(y => y.id === r.id) : r.tab === 'furn' ? D.FURNITURE.find(y => y.id === r.id) : D.EQUIP_ITEMS[r.id];
     return { name: x.name.replace(_t('【UR】'), ''), desc: x.desc || x.bonusText }; };
   function rollRare(on) {
     const r = D.RARES.find(x => x.on === on && !state.rares.includes(x.id) && Math.random() < x.p);
     if (!r) return null;
+    foundRare(r);
+    return r;
+  }
+  // The story of the diner (story.js) gives one: just as if it had been found, and nothing at all when the player has it already.
+  function giveRare(id) {
+    const r = D.RARES.find(x => x.id === id);
+    if (!r || state.rares.includes(id) || (r.tab === 'recipe' && state.urUnlocked.includes(id))) return false;
+    foundRare(r);
+    return true;
+  }
+  function foundRare(r) {
     state.rares.push(r.id);
     if (r.tab === 'recipe' && !state.urUnlocked.includes(r.id)) learnUR(D.UR_RECIPES.find(x => x.id === r.id));
     if (r.own && r.tab === 'furn') state.furnitureInv[r.id] = (state.furnitureInv[r.id] || 0) + 1;
@@ -138,7 +151,6 @@
     const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
     pushEvent(_t`✨ 找到奇珍「${name}」`);
     setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }); }, 700);
-    return r;
   }
   function pushEvent(txt) {
     if (away) return;
@@ -214,9 +226,11 @@
   // ---- Colored Star Badges (Orange Tangerines & Green Skulls) ----
   const SKULL_SVG = `<svg class="skull-svg" viewBox="0 0 24 24" fill="#3ee864" aria-hidden="true"><path d="M12 2C7.03 2 3 5.8 3 10.5c0 2.77 1.4 5.23 3.57 6.76V20c0 1.1.9 2 2 2h6.86c1.1 0 2-.9 2-2v-2.74C19.6 15.73 21 13.27 21 10.5 21 5.8 16.97 2 12 2zm-3.2 10.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm6.4 0a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zm-4.2 5.5v-2h2v2h-2z"/></svg>`;
   // The two ratings of a dish for the top right corner of its card: five oranges over five skulls, lit up to the rating.
+  // The five ultra-rare dishes have six oranges, in a row of six.
   function starCorner(dish) {
-    const row = (kind, icon, n) => `<i class="${kind}">${Array.from({ length: 5 }, (_, k) => `<i${k < n ? '' : ' class="off"'}>${icon}</i>`).join('')}</i>`;
-    const good = dish.edibleStars || 0, dark = dish.darkStars || 0;
-    return `<i class="star-corner" role="img" aria-label="${_t`可食星级 ${good}/5，暗黑星级 ${dark}/5`}">${row('edible', '🍊', good)}${row('dark', SKULL_SVG, dark)}</i>`;
+    const row = (kind, icon, n, top = 5) => `<i class="${kind}">${Array.from({ length: top }, (_, k) => `<i${k < n ? '' : ' class="off"'}>${icon}</i>`).join('')}</i>`;
+    const good = dish.edibleStars || 0, dark = dish.darkStars || 0, six = good > 5;
+    const words = six ? _t`可食星级 ${good}/6，暗黑星级 ${dark}/5` : _t`可食星级 ${good}/5，暗黑星级 ${dark}/5`;
+    return `<i class="star-corner" role="img" aria-label="${words}">${row('edible', '🍊', good, six ? 6 : 5)}${row('dark', SKULL_SVG, dark)}</i>`;
   }
 

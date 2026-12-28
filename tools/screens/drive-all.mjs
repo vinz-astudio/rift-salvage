@@ -23,6 +23,12 @@ try {
   await click('btnAccount'); await shot('03-set-account');
   for (const t of ['feedback', 'screen', 'guide']) { await click(`[data-atab=${t}]`, 500); await shot('03-set-' + t); }
   await click('closeAccount', 400);
+  // The diner's story (story.js): enter() has marked every scene as read, so each card here is played on purpose. First and last line of the opening, a late line of one long scene, the page.
+  const press = (id, n) => js(`(() => { for (let i = 0; i < ${n}; i++) document.getElementById(${JSON.stringify(id)}).click(); })()`);
+  await js(`RIFT_STORY._test.play('open')`); await sleep(1200); await shot('04-story-open-first');
+  await press('storyNext', 9); await sleep(300); await shot('04-story-open-last'); await click('storySkip', 500);
+  await js(`RIFT_STORY._test.play('f26')`); await sleep(1200); await press('storyNext', 5); await sleep(300); await shot('04-story-long'); await click('storySkip', 500);
+  await js(`__RIFT_TEST__.getState().floor = 12`); await click('btnAccount', 600); await click('[data-atab=guide]', 500); await click('storyRow', 900); await shot('04-story-page'); await click('guideGo', 500); await js(`__RIFT_TEST__.getState().floor = 0`);
   for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market']]]) { await click(key); for (const t of pages) { await click(`[data-page="${t}"]`, 600); await shot('05-' + t.replace(':', '-')); } await click(key, 400); }
   await click('btnCodex'); await shot('07-codex'); await click('.vault-card', 600); await shot('07-codex-pick'); await sweep('codex', '.vault-card', '.vault-detail');
   for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore']) { await click(key, 600); await shot('07-codex-' + key); } await click('btnModeRest', 600);

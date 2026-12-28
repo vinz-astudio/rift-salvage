@@ -21,7 +21,12 @@ const game = async (name, play) => {
 await game('new player', async (p, press) => {
   await p.enter();
   await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 50000; s.rep = 400; document.getElementById('btnDemoSupply').click(); })()`); await sleep(1500);
-  await press('btnAccount'); for (const t of ['feedback', 'screen', 'guide']) await press(`[data-atab=${t}]`); await press('closeAccount');
+  await press('btnAccount'); for (const t of ['feedback', 'screen', 'guide']) await press(`[data-atab=${t}]`);
+  // The page 「餐厅故事」: every scene listed, one card opens and gives the page back, the page shuts.
+  await press('storyRow', 600); if (!await p.js(`document.getElementById('guideModal').classList.contains('open') && document.querySelectorAll('#guideBody .story-row').length >= 19`)) faults.push('new player: no page of the diner story');
+  await press('#guideBody [data-story="open"]', 600); if (!await p.js(`document.getElementById('storyModal').classList.contains('open')`)) faults.push('new player: a story card did not open');
+  await press('storySkip', 600); if (!await p.js(`document.getElementById('guideModal').classList.contains('open') && !document.getElementById('storyModal').classList.contains('open')`)) faults.push('new player: the story card did not give the page back');
+  await press('guideGo', 500); await press('closeAccount');
   for (const [key, pages] of [['btnRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', ['menu:price', 'menu:lab']], ['btnKitchen', ['kitchen:tools', 'kitchen:market', 'kitchen:stock']]]) { await press(key); for (const t of pages) await press(`[data-page="${t}"]`); await press(key); }
   await press('btnCodex'); await press('.vault-card'); for (const key of ['btnCodexTool', 'btnCodexWar', 'btnCodexMore']) await press(key); await press('btnModeRest', 600);
   await press('btnDaily'); await press('btnDaily');

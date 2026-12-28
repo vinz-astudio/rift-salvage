@@ -243,6 +243,7 @@
   // Puts another save in place and starts the game again with it. note goes into the sync record.
   function switchSave(full, note) {
     const { map, ...next } = full;
+    if (next.story && state.story) next.story = window.RIFT_STORY?.merge(next.story, state.story) || next.story;   // what was read on either side stays read
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
     Object.assign(sync, note); keepSync();
     leaving = true;

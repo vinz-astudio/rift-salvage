@@ -54,6 +54,7 @@ async function part(browser, size, name, run) {
   try {
     if (name === 'cover') await look('cover');
     await tap('#btnEnterGame', 1200); await js(() => document.getElementById('closeBossLook')?.click());
+    await js(() => { const t = window.RIFT_STORY?._test; if (t) { if (t.cur) t.close(); t.skipAll(); } });   // no card of the diner's story (story.js) over the screens
     if (name !== 'guide') await js(() => { RIFT_GAME.state.guide.done = true; document.getElementById('guideModal').classList.remove('open'); });   // the quest card would cover every screen
     await js(() => {
       // Countdowns are off, except inside __open.
@@ -116,6 +117,10 @@ const PARTS = {
     for (const at of [[1, 0, 0, 0], [5, 3, 1, 0]]) { await js(at => { const g = RIFT_GAME.state.guide; g.at = at; g.seen = at.slice(); RIFT_GUIDE.openList(); }, at); await scan('guide-list-' + at[0], '#guideBody'); await close(); }
     await tap('#btnDaily'); await look('daily-quest'); await tap('#closeDrawer');
     await js(() => RIFT_GUIDE._test.openLast()); await scan('guide-last', '#guideBody'); await tap('#guideGo');
+    // The diner's story (story.js): a card with the lines it has gathered, and the page of all scenes.
+    await js(() => RIFT_STORY._test.play('f26')); await wait(400); await look('story-card');
+    await js(() => { for (let i = 0; i < 5; i++) document.getElementById('storyNext').click(); }); await wait(200); await look('story-card-long'); await tap('#storySkip');
+    await js(() => { RIFT_GAME.state.floor = RIFT_DATA.FLOORS.length - 1; RIFT_STORY.open(); }); await wait(300); await scan('story-page', '#guideBody'); await tap('#guideGo');
   },
   async manage({ tap, scan, js, look }) {
     for (const [key, box, pages] of [['btnRest', 'tabRest', ['rest:upg', 'rest:hire', 'rest:crew']], ['btnMenu', 'tabMenu', ['menu:price']], ['btnKitchen', 'tabKitchen', ['kitchen:tools', 'kitchen:market']]]) { await tap('#' + key); for (const p of pages) { await tap(`[data-page="${p}"]`); await scan(p.replace(':', '-'), '#' + box); } }

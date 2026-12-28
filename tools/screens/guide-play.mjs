@@ -18,12 +18,14 @@ let set = sets.shift(); if (set) await js(`document.getElementById('${KEYS[set]}
 const look = `(() => { const $ = id => document.getElementById(id), S = RIFT_GAME.state, g = S.guide, T = RIFT_GUIDE._test, ch = T.here(), r = $('guideRing'), q = r.getBoundingClientRect(), bar = $('guideBar');
   for (const f of S.farm || []) if (f.end > Date.now() + 5000 && !f.auto && g.at[3] !== 5) f.end = Date.now() + 3000;
   const el = T.aim && !r.hidden && T.find(T.aim), b = el && el.getBoundingClientRect(), mid = [q.x + q.width / 2, q.y + q.height / 2], hit = el && document.elementsFromPoint(...mid).find(x => !x.closest('#guideVeil, #guideRing, #guideTalk, #guideCatch, #toast'));
-  return { at: ch < 0 ? '-' : T.SETS[ch][g.at[ch]].id, sets: g.at, done: g.done, card: $('guideModal').classList.contains('open'), news: !!document.querySelector('.ask-modal.open'), ok: bar.classList.contains('ok') && !bar.hidden, bar: bar.hidden ? '' : bar.innerText.replace(/\\s+/g, ' '), ring: r.hidden ? null : mid,
+  return { story: $('storyModal').classList.contains('open'), at: ch < 0 ? '-' : T.SETS[ch][g.at[ch]].id, sets: g.at, done: g.done, card: $('guideModal').classList.contains('open'), news: !!document.querySelector('.ask-modal.open'), ok: bar.classList.contains('ok') && !bar.hidden, bar: bar.hidden ? '' : bar.innerText.replace(/\\s+/g, ' '), ring: r.hidden ? null : mid,
     dark: !$('guideVeil').hidden, cut: b ? Math.round(Math.max(q.top + 4 - b.top, b.bottom - q.bottom + 4, 0)) : 0, high: b ? Math.round(b.height) : 0, miss: el && hit && !el.contains(hit) && !hit.contains(el) && !hit.closest('.key-wrap, .tap-pad')?.contains(el) ? hit.id || hit.className : '', fight: RIFT_GAME.fighting, aim: T.aim, gold: S.gold, talk: T.talk && { id: T.talk.id, i: T.talk.i, n: T.talk.pages.length, text: $('guideTalk').querySelector('p').textContent } }; })()`;
 const WIN = `window.__WIN?.()`;   // serve.mjs puts it into app.js
-let last = '', same = 0, fought = 0; const seen = new Set(), t0 = Date.now();
+let last = '', same = 0, fought = 0, told = 0; const seen = new Set(), t0 = Date.now();
 for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
   const s = await js(look); if (!s) { bad.push('no answer from the page'); break; }
+  // A card of the diner's story (story.js) comes in between: this is the quest, so it is skipped, as a player in a hurry would.
+  if (s.story) { await js(`document.getElementById('storySkip').click()`); await sleep(300); told++; same = 0; continue; }
   if (!s.card && !s.talk && s.sets[set] >= SIZE[set]) {
     if (!sets.length) break;
     set = sets.shift(); console.log('--- set ' + set); await js(`(() => { if (RIFT_GAME.editMode) btnBuildDone.click(); if (RIFT_GAME.window) closeDrawer.click(); })()`); await sleep(300); await js(`document.getElementById('${KEYS[set]}').click()`); await sleep(500); continue;
@@ -53,5 +55,5 @@ for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
   await sleep(450);
   if (same > (s.at === 'guest' || s.at === 'daily' ? 200 : 25)) { bad.push('stuck at ' + line); await shot('stuck'); break; }
 }
-console.log(await js('JSON.stringify(RIFT_GAME.state.guide)')); bad.push(...p.logs.map(l => l.slice(0, 300))); p.close();
+console.log(await js('JSON.stringify(RIFT_GAME.state.guide)'), told + ' story cards skipped'); bad.push(...p.logs.map(l => l.slice(0, 300))); p.close();
 console.log(bad.length ? 'FAULTS\n' + bad.join('\n') : 'guide played through, no faults'); process.exit(bad.length ? 1 : 0);
