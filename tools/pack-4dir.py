@@ -47,7 +47,8 @@ def logo_of(rgb, mask):
 
 
 def same_logo(views):
-    """One logo for every direction: taken from the front-right board, never flipped, leaning with each board."""
+    """One logo for every direction, taken from the front-right board and leaning with each board. The two front
+    views show it as it is; the two back views show it mirrored, as a see-through board seen from behind."""
     src = np.asarray(views['FR']).astype(np.float32)
     board = board_of(src)
     ink = np.where(logo_of(src, board), np.clip((src[..., 0] - 40) / 200, 0, 1), 0)
@@ -66,6 +67,8 @@ def same_logo(views):
         yy, xx = np.mgrid[:im.shape[0], :im.shape[1]].astype(np.float32)
         u = xx - tx
         v = yy - ty - slope * u
+        if d in ('BR', 'BL'):
+            u, slope = -u, -slope                     # read the drawing from the other side
         lean = own if slope < 0 else DRAWN_SLANT      # a board leaning the same way gets the drawing as it is
         a = nd.map_coordinates(ink, [cy + v + lean * u, cx + u], order=1)[..., None]
         im = im * (1 - a) + np.array([244, 255, 255]) * a
@@ -123,7 +126,7 @@ def common(ims):
 
 # the counter is a paint-over of its Blender base in tools/furniture-base/; the stove sheet holds the cute front drawings
 # with the back views painted over the base; the menu board is the earlier drawing with one logo
-counter = {d: cut(i) for d, i in quarters('codex_counter_blender_v1.png').items()}
+counter = {d: cut(i) for d, i in quarters('codex_counter_blender_v2.png').items()}
 holo = {d: cut(i, glow=True) for d, i in same_logo(quarters('codex_holo_menu_4dir_v3.png')).items()}
 pieces = {'f_counter': common(counter), 'f_gas_range': common({d: cut(i) for d, i in quarters('codex_gas_range_back_v2.png').items()}), 'f_holo_menu': common(holo)}
 

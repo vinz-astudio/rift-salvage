@@ -7,7 +7,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from base import *
 
 WOOD, TOP, DEEP, METAL, TAN, KEY, DARK = "96604a", "b47a5c", "6e4433", "b9ada2", "d9a982", "f0d2a8", "4a2c22"
-L, D, H = 1.7, 0.66, 0.74
+L, D, H = 1.75, 0.76, 0.72      # two floor cells
 f, b = -D / 2, D / 2
 
 box((0, 0, H + 0.045), (L + 0.08, D + 0.08, 0.09), TOP, 0.018)
@@ -36,19 +36,22 @@ for z in (0.3, 0.57):
     cyl((-0.44, b - 0.012, z), 0.085, 0.025, KEY, "Y")
     box((-0.44, b - 0.01, z + 0.05), (0.19, 0.03, 0.08), WOOD, 0)
 
-# cash register at the -X end, keys towards the cashier (+Y)
+# big chubby cash register near the -X end, keys towards the cashier (+Y)
 T = H + 0.09
-x = -0.55
-box((x, 0, T + 0.035), (0.46, 0.46, 0.07), TAN, 0.012)
-box((x, -0.08, T + 0.2), (0.38, 0.22, 0.28), TAN, 0.08)
-o = box((x, 0.09, T + 0.14), (0.36, 0.24, 0.1), TAN, 0.015)
-o.rotation_euler = (math.radians(-22), 0, 0)
-for i in range(4):
+x = -0.42
+box((x, 0, T + 0.05), (0.72, 0.68, 0.1), TAN, 0.035)                       # drawer
+box((x, -0.11, T + 0.31), (0.6, 0.36, 0.44), TAN, 0.16)                    # round back
+o = box((x, 0.14, T + 0.19), (0.58, 0.36, 0.16), TAN, 0.05)                # sloping key bed
+o.rotation_euler = (math.radians(-24), 0, 0)
+for i in range(3):
     for j in range(3):
-        cyl((x - 0.12 + i * 0.08, 0.015 + j * 0.065, T + 0.225 - j * 0.027), 0.028, 0.035, KEY)
-box((x - 0.07, -0.1, T + 0.39), (0.04, 0.04, 0.12), TAN, 0.008)
-box((x - 0.07, -0.1, T + 0.5), (0.22, 0.07, 0.14), TAN, 0.02)
+        cyl((x - 0.17 + i * 0.17, 0.035 + j * 0.1, T + 0.33 - j * 0.044), 0.062, 0.06, KEY, bevel=0.02)
+box((x - 0.08, -0.14, T + 0.58), (0.08, 0.08, 0.14), TAN, 0.02)
+box((x - 0.08, -0.14, T + 0.74), (0.42, 0.13, 0.26), TAN, 0.06)            # display
 for sy in (-1, 1):
-    box((x - 0.07, -0.1 + sy * 0.037, T + 0.5), (0.16, 0.006, 0.085), DARK, 0.004)
+    box((x - 0.08, -0.14 + sy * 0.068, T + 0.74), (0.3, 0.008, 0.15), DARK, 0.004)
+cyl((x + 0.33, -0.1, T + 0.3), 0.035, 0.1, METAL, "X")                     # crank
+cyl((x + 0.39, -0.1, T + 0.36), 0.03, 0.16, METAL)
+cyl((x + 0.39, -0.1, T + 0.45), 0.05, 0.05, KEY, bevel=0.02)
 
-render("counter", 2.3, 0.6)
+render("counter", 2.4, 0.7)

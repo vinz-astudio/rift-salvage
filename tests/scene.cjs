@@ -200,7 +200,7 @@ if (require.main === module) (async () => {
   await bad.open(); bad.run(3);
 
   // Build mode: hold to lift, the piece follows the finger, the tile below lights up, letting go puts it there. A tap opens the keys.
-  const r = boot(); stock(r.state); r.state.layout[0].x=0; // free the drag target beside the stove
+  const r = boot(); stock(r.state); Object.assign(r.state.layout[0], { x: 0, y: 1, rot: 1 }); // the two-cell desk leaves the back row free for dragging
  await r.open(); r.frames(1);
   const spot = (x, y, up = 0) => { const p = r.S.px(x + .5, y + .5), z = 1.3; return { clientX: ((p.x - 384) * z + 384) * 390 / 768, clientY: ((p.y - up - 680) * z + 680) * 585 / 1152 }; };
   const v = r.get('restCanvas'), tapTile = (x, y) => { v.on.pointerdown(spot(x, y)); v.on.pointerup(spot(x, y)); };

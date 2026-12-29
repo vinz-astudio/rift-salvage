@@ -52,7 +52,7 @@
     finds: {},   // likes the player found by cooking, only for foods that have some: { food: { f: flavours, t: textures, n: ones the codex entry has not shown yet } }
     furnitureInv: { f_scrap_table: 1 },
     layout: [
-      { uid: 100, id: 'f_counter', x: 3, y: 0, rot: 0 },
+      { uid: 100, id: 'f_counter', x: 2, y: 0, rot: 3 },
       { uid: 101, id: 'f_scrap_table', x: 0, y: 2 },
       { uid: 102, id: 'f_scrap_table', x: 2, y: 2 },
       { uid: 103, id: 'f_barrel_stove', x: 1, y: 0, rot: 1 }
@@ -185,7 +185,7 @@
     if (!ct) return;
     const { cols, rows } = D.FLOORS[save.floor] || D.FLOORS[0];
     const inside = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
-    const free = (x, y) => inside(x, y) && !save.layout.some(n => n !== ct && n.x === x && n.y === y);
+    const free = (x, y) => inside(x, y) && !save.layout.some(n => n !== ct && D.covers(n, x, y));
     const ok = (x, y, rot) => { const t = D.cashierTile({ x, y, rot }); return free(t.x, t.y); };
     const turn = (x, y) => [0, 1, 2, 3].map(k => ((ct.rot || 0) + k) % 4).find(r => ok(x, y, r));
     let rot = turn(ct.x, ct.y);
@@ -452,7 +452,7 @@
       const { cols, rows } = D.FLOORS[save.floor];
       let spot = null;
       for (let y = 0; y < rows && !spot; y++) for (let x = cols - 1; x >= 0 && !spot; x--) {
-        if (!save.layout.some(n => n.x === x && n.y === y)) spot = { x, y };
+        if (!save.layout.some(n => D.covers(n, x, y))) spot = { x, y };
       }
       spot ||= { x: cols - 1, y: 0 };
       save.layout.unshift({ uid: save.nextUid++, id: 'f_counter', x: spot.x, y: spot.y, rot: 0 });

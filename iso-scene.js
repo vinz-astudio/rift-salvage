@@ -1563,9 +1563,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       function customerCounterTiles(ct) {
         const bIdx = ((ct.rot || 0) % 4 + 4) % 4;
-        const list = COUNTER_BACK
-          .filter((_, idx) => idx !== bIdx)
-          .map(([dx, dy]) => [ct.x + dx, ct.y + dy])
+        const list = floorCells(ct)
+          .flatMap(([cx, cy]) => COUNTER_BACK.filter((_, idx) => idx !== bIdx).map(([dx, dy]) => [cx + dx, cy + dy]))
           .filter(([x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !blocked.has(y * COLS + x));
         return list.length ? list : [bossCounterTile(ct)];
       }

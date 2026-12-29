@@ -674,7 +674,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The cashier always stands on the tile right behind the counter: rot 0 faces +x, so its back is -x.
   // Room geometry is independent of the packed shape in the exploration box.
   // x,y is always the minimum corner. The long rail runs along +y at rotation 0.
-  const LONG = new Set(['f_aquarium', 'f_trophy_shelf', 'f_bench', 'f_piano']);
+  const LONG = new Set(['f_counter', 'f_aquarium', 'f_trophy_shelf', 'f_bench', 'f_piano']);
   function footprint({id, rot = 0}) {
     if (id === 'f_carpet_rug') return [2, 2];
     if (LONG.has(id)) return rot % 2 ? [2, 1] : [1, 2];
@@ -706,13 +706,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       !(solid && Object.values(posts || {}).some(p => p && p.x === x && p.y === y)) &&
       !layout.some(a => a !== except && covers(a,x,y)));
   }
+  // The cash desk is always out and needs the cell behind it too. It took one cell before, so an old diner may have to
+  // shift it: to the nearest place that sends the fewest pieces back to stock, almost always none.
+  function seatCounter(ct, fl, fixed, posts, front, inventory, stored) {
+    const dist = p => Math.abs(p.x-ct.x)+Math.abs(p.y-ct.y);
+    const spots = Array.from({length: fl.cols*fl.rows}, (_,i) => ({x:i%fl.cols,y:Math.floor(i/fl.cols)}));
+    spots.sort((a,b) => dist(a)-dist(b));
+    let best;
+    for (const p of spots) for (let turn = 0; turn < 4; turn++) {
+      const c = {...ct,...p,rot: ((ct.rot || 0)+turn)%4}, t = cashierTile(c);
+      if (!roomFits(c,fl,[],posts,front) || t.x < 0 || t.y < 0 || t.x >= fl.cols || t.y >= fl.rows) continue;
+      const blockers = fixed.filter(a => covers(a,t.x,t.y) || floorCells(c).some(([x,y]) => covers(a,x,y)));
+      if (!best || blockers.length < best.blockers.length) best = { c, t, blockers };
+    }
+    if (!best) { fixed.push(ct); return false; }
+    for (const out of best.blockers) {
+      fixed.splice(fixed.indexOf(out),1);
+      stored.add(out);
+      if (inventory) inventory[out.id] = (inventory[out.id] || 0)+1;
+    }
+    for (const r of Object.keys(posts || {})) if (posts[r]?.x === best.t.x && posts[r]?.y === best.t.y) posts[r] = null;
+    const moved = best.c.x !== ct.x || best.c.y !== ct.y || best.c.rot !== (ct.rot || 0);
+    if (moved) Object.assign(ct,best.c);
+    fixed.push(ct);
+    return moved;
+  }
   // Reserve valid placements before finding a home for displaced pieces.
   // Preserve ordering: table indices are referenced by open tickets.
   function fitLargePieces(layout, fl, posts, front, inventory) {
     const fixed = layout.filter(n => footprint(n).every(v => v === 1));
     const pending = [], stored = new Set();
+    const ct = layout.find(n => n.id === 'f_counter');
+    const shifted = ct && seatCounter(ct, fl, fixed, posts, front, inventory, stored) ? 1 : 0;
     for (const n of layout) {
-      if (fixed.includes(n)) continue;
+      if (fixed.includes(n) || stored.has(n) || n === ct) continue;
       if (roomFits(n,fl,fixed,posts,front)) fixed.push(n);
       else pending.push(n);
     }
@@ -737,7 +764,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (inventory) inventory[n.id] = (inventory[n.id] || 0)+1;
       }
     }
-    return { layout:layout.filter(n => !stored.has(n)), moved:pending.length-stored.size, stored:stored.size };
+    return { layout:layout.filter(n => !stored.has(n)), moved:fixed.filter(n => pending.includes(n)).length+shifted, stored:stored.size };
   }
   const COUNTER_BACK = [[-1, 0], [0, -1], [1, 0], [0, 1]];
   const cashierTile = node => { const [dx, dy] = COUNTER_BACK[((node.rot || 0) % 4 + 4) % 4]; return { x: node.x + dx, y: node.y + dy }; };
