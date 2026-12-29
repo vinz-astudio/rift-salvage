@@ -555,7 +555,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function create(api) {
     const { D, $, toast, cue } = api, MAP_KEY = 'rift_map_v1';
     const adv = () => api.state().adv;
-    let direct = false, statusClock = null;
+    let direct = false, statusClock = null, cruiseRuin = false;    // cruiseRuin: the ruin on screen was found in a cruise; it ends back in the scan
     let w = null, lit = null, seedNow = null, dirty = 0, left = false;
     let path = [], step = null, pan = { x: 0, y: 0 }, drag = null, card = null, fighting = false, raf = 0, shown = false, facing = { back: false, flip: false }, t = 0, last = 0, infoAt = 0;
 
@@ -974,7 +974,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const rest = direct && !boss && lootCount() > 0;
         if (direct && !boss) { delete trip.route; storeAll(); }
         api.save(); cue('miss');
-        show({ outcome: 'lose', title: b.timeUp ? _t('时间到') : _t('打输了'), text: (b.timeUp ? _t`${BOSS_LIMIT / 60} 分钟内没有打倒它` + '<br>' : '') + (names ? _t('丢掉了：') + names : boss ? '' : _t('没有东西可丢')) + solace + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), close]] });
+        show({ outcome: 'lose', title: b.timeUp ? _t('时间到') : _t('打输了'), text: (b.timeUp ? _t`${BOSS_LIMIT / 60} 分钟内没有打倒它` + '<br>' : '') + (names ? _t('丢掉了：') + names : boss ? '' : _t('没有东西可丢')) + solace + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), direct && !boss && cruiseRuin ? () => { close(); api.openCruise?.(); } : close]] });
       });
       if (!started) return;
       if (cost) spend(cost);
@@ -1347,13 +1347,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('btnGoHome').hidden = true;
       if (clockOnly) return;
       $('routeAction').textContent = a.route ? _t('继续遗迹') + ' ' + (a.route.index + 1) + '/' + a.route.events.length : api.state().cruiseActive ? _t('继续巡航') : _t('出发');
-      $('missions').hidden = fighting;
+      // A ruin of a cruise is not the Explore page: that page stays away until the ruin is left.
+      const inRuin = cruiseRuin && !!(card || fighting);
+      $('advView').classList.toggle('cruise-ruin', inRuin);
+      $('missions').hidden = fighting || inRuin;
       $('missions').inert = !!card;
       paintRaid();          // after the page shows, as the cards need their width
     }
     // level: that of the rift the ruin was found through. A route under way keeps its own.
     function startRuinRoute(level = api.state().exploreLv) {
       if (fighting || card) return;
+      cruiseRuin = !!api.state().cruiseActive;
       if (!adv().route) { adv().route = { ...rollRoute(), level }; api.save(); }
       reveal();
     }
@@ -2148,6 +2152,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       open(hub = false) {
         if (statusClock != null) { clearInterval(statusClock); statusClock = null; }
         direct = hub;
+        cruiseRuin = cruiseRuin && !!(card || fighting);      // another page was opened and closed: a ruin that still runs keeps its place
         $('advCanvas').hidden = hub;
         $('missions').hidden = !hub;
         $('advView').classList.toggle('mission-view', hub);

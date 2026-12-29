@@ -1004,7 +1004,16 @@ console.log('Quick win passed: open by rating and difficulty, two energy, two fi
 // The ruin keeps the level of the rift it was found through: its rings, its beasts and its finds follow it.
 {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); s.exploreLv = 3; a.route = null; delete a.route;
-  y.g.adventure.startRuinRoute(5); assert.equal(a.route.level, 5); assert(y.get('advCard').innerHTML.includes('Lv.5') && /难度 \d+\/10/.test(y.get('advCard').innerHTML));
+  // Found in a cruise, the ruin never shows the Explore page: not behind a card, not after another page, not after a lost fight.
+  s.cruiseActive = true; a.route = { events: ['duel', 'fish'], index: 0, foe: 0, level: 5 }; y.g.adventure.startRuinRoute(5);
+  assert(y.get('missions').hidden && y.get('advView').cls.has('cruise-ruin'), 'no Explore page behind the card');
+  y.g.mode('farm'); y.g.mode('hub'); assert(y.get('missions').hidden, 'nor after another page');
+  y.get('advKey1').onclick(); assert.equal(y.get('arView').style.display, 'flex'); y.g.mode('hub'); assert(!y.get('missions').hidden && !y.get('advView').cls.has('cruise-ruin'), 'the Explore page itself is as before');
+  a.route = { events: ['duel', 'fish'], index: 0, foe: 0, level: 5 }; a.sta = 100; y.get('expedition').onclick(); y.g.adventure.startRuinRoute(5); y.get('advKey0').onclick(); assert(y.get('missions').hidden);
+  y.g.target.battle.guard = 0; y.g.target.battle.lives = 1; for (let n = 0; n < 4000 && y.g.adventure.busy(); n++) { y.g.press(false); y.run(5); }
+  assert(y.get('advCard').innerHTML.includes('打输了') && y.get('missions').hidden, 'nor behind a lost fight'); y.get('advKey0').onclick(); assert.equal(y.get('arView').style.display, 'flex', 'a lost ruin goes back to the scan'); y.g.mode('hub');
+  s.cruiseActive = false; delete a.route;
+  y.g.adventure.startRuinRoute(5); assert(!y.get('missions').hidden); assert.equal(a.route.level, 5); assert(y.get('advCard').innerHTML.includes('Lv.5') && /难度 \d+\/10/.test(y.get('advCard').innerHTML));
   // A fight in a ruin says what a defeat takes. Leaving the ruin in a cruise goes back to the scan.
   const low = Object.keys(y.g.D.ITEMS).find(id => y.g.D.ITEMS[id].tier === 1), ruin = events => { a.route = { events, index: 0, foe: 0, level: 5 }; y.g.mode('hub'); y.get('expedition').onclick(); return y.get('advCard').innerHTML; };
   y.get('advKey1').onclick(); assert(!ruin(['duel', 'fish']).includes('打输会丢掉'), 'nothing to lose yet'); y.get('advKey1').onclick();

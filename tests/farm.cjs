@@ -1,6 +1,8 @@
 // Run from the game root: node tests/farm.cjs
 // The factory is the slow and certain way to every material: a player who never explores, fights or buys can still fill the codex.
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+// The factory scrolls, but never bounces off its own floor; behind the land lies the greenhouse.
+{ const world = fs.readFileSync('styles.css', 'utf8').match(/\.farm-world \{([^}]+)\}/)[1]; assert(/overflow-y:auto/.test(world) && /overscroll-behavior:none/.test(world) && /greenhouse\.webp/.test(world)); }
 const noop = () => {}; let now = 1.8e12;
 function boot(saved) {
   const els = {}, db = saved ? { rift_bistro_v7: saved } : {};
