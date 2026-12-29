@@ -1139,29 +1139,29 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .build-lift::before { content: ''; position: absolute; inset: -14px 0 -2px; }
 .build-lift::after { content: ''; position: absolute; left: 50%; top: 7px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: #b98a5c; }
 /* The piece that was picked waits here, apart from the catalogue, until it is dragged into the diner. */
-.build-tray { --tray-h: 84px; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); max-width: 420px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr) 34px; align-items: center; padding: 6px 2px 6px 6px; border: 2px solid #c98a4e; border-radius: 14px; background: #201d25f2; box-shadow: 0 6px 16px #0008; transition: bottom .26s cubic-bezier(.2,.8,.3,1); }
+.build-tray { --tray-h: 95px; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); max-width: 420px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr) 34px; align-items: center; padding: 6px 2px 6px 6px; border: 2px solid #c98a4e; border-radius: 14px; background: #201d25f2; box-shadow: 0 6px 16px #0008; transition: bottom .26s cubic-bezier(.2,.8,.3,1); }
 .build-tray[hidden], .build-info[hidden] { display: none !important; }
 .build-panel.pulling .build-tray { opacity: 0; }
 /* The info card, the drag card and the small card of a post or the door are one height, in both languages. */
 .tray-card { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--tray-h); overflow: hidden; padding: 4px 8px; border-radius: 10px; background: #f3e3c4; color: #4a2c22; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .tray-card:not(.ready, .note) { display: grid; grid-template: "pic text keys" minmax(0, 1fr) / 48px minmax(0, 1fr) 64px; gap: 3px 6px; padding: 3px 6px; }
-.tray-card.mats { grid-template: "pic text keys" minmax(0, 1fr) "cost cost keys" 20px / 48px minmax(0, 1fr) 64px !important; }
+.tray-card.mats { grid-template: "pic text keys" minmax(0, 1fr) "cost cost keys" auto / 48px minmax(0, 1fr) 64px !important; }
 .tray-pic { grid-area: pic; display: flex; align-items: center; justify-content: center; min-width: 0; height: 100%; overflow: hidden; } .tray-pic > * { flex: none; } .tray-pic.small > * { scale: .72; }
 .tray-pic .item-pic { margin: 0; }
 .tray-text { grid-area: text; flex: 1; min-width: 0; max-height: 100%; overflow: hidden; }
 .tray-card b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; line-height: 16px; }
 .tray-card .tray-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 10.5px; line-height: 12px; }
 .tray-card .tray-desc.long { -webkit-line-clamp: 3; line-clamp: 3; font-size: 9px; line-height: 10px; }
-.tray-card:has(.tray-desc.long) b { font-size: 12.5px; line-height: 14px; } .tray-card:has(.tray-desc.long) small { display: none; }
+.tray-card:has(.tray-desc.long) b { font-size: 12.5px; line-height: 14px; }
 .tray-card small { display: block; font-size: 9.5px; line-height: 12px; font-weight: 800; opacity: .75; }
-.tray-card .tray-cost { grid-area: cost; display: flex; align-items: center; justify-content: space-evenly; min-width: 0; height: 20px; overflow: hidden; border-radius: 6px; background: #2a2329; color: #9ef0aa; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
-.tray-cost > span { display: inline-flex; align-items: center; gap: 1px; } .tray-cost .short { color: #ff9da8; }
-.tray-card .tray-cost .item-art { display: inline-grid; place-items: center; width: 1em; height: 1em; margin: 0; font-size: 16px; }
+.tray-card .tray-cost { grid-area: cost; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 6px; min-width: 0; padding: 2px 6px; overflow: hidden; border-radius: 6px; background: #2a2329; color: #9ef0aa; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
+.tray-cost > span { display: flex; align-items: center; gap: 2px; min-width: 0; min-height: 15px; white-space: normal; } .tray-cost > span > span:not(.item-art) { min-width: 0; overflow-wrap: anywhere; line-height: 10px; color: #f3e3c4; font-weight: 700; } .tray-card .tray-cost b { flex: none; margin-left: auto; font-size: inherit; line-height: inherit; overflow: visible; } .tray-cost .short { color: #ff9da8; }
+.tray-card .tray-cost .item-art { display: inline-grid; place-items: center; flex: none; width: 1em; height: 1em; margin: 0; font-size: 14px; }
 .tray-card .tray-keys { grid-area: keys; align-self: center; }
 .tray-card .tray-keys .pill-btn { width: 64px; min-width: 0; min-height: 0; height: 36px; padding: 0 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; line-height: 15px; white-space: nowrap; gap: 0; }
 .tray-card .tray-keys .key-cost { display: flex; align-items: center; gap: 2px; font-size: 11px; line-height: 13px; font-weight: 800; } .tray-card .key-cost .coin { width: 13px; height: 13px; margin: 0; }
 .tray-card.note { padding-inline: 14px; } .tray-card.note .tray-text { font-size: 12px; line-height: 17px; } .tray-card.note b { font-size: 15px; line-height: 20px; margin-bottom: 3px; }
-@media (max-width: 369px) { .tray-card:not(.ready, .note) { grid-template: "text keys" minmax(0, 1fr) / minmax(0, 1fr) 64px; } .tray-card.mats { grid-template: "text keys" minmax(0, 1fr) "cost keys" 20px / minmax(0, 1fr) 64px !important; } .tray-card:not(.ready, .note) .tray-pic { display: none; } .tray-card b { font-size: 13px; } }
+@media (max-width: 369px) { .tray-card:not(.ready, .note) { grid-template: "text keys" minmax(0, 1fr) / minmax(0, 1fr) 64px; } .tray-card.mats { grid-template: "text keys" minmax(0, 1fr) "cost keys" auto / minmax(0, 1fr) 56px !important; } .tray-card:not(.ready, .note) .tray-pic { display: none; } .tray-card b { font-size: 13px; } .tray-card .tray-keys .pill-btn { width: 56px; } .tray-card .tray-cost { column-gap: 3px; padding-inline: 3px; font-size: 9px; } .tray-card .tray-cost .item-art { font-size: 12px; } }
 .tray-card.ready { background: #f3e3c4; outline: 2px dashed #c9742e; outline-offset: -5px; cursor: grab; touch-action: none; }
 .tray-card .game-sprite { --icon: 68px; flex: none; }
 .tray-card.ready > :first-child { animation: tray-nudge 1.8s ease-in-out infinite; }
@@ -3553,7 +3553,7 @@ html[lang="en"] #merchantBody .rec-title { min-height:2.5em; line-height:1.25; }
 html[lang="en"] #merchantBody .rec-desc { white-space:nowrap; }
 html[lang="en"] .vault-name { min-height:2.4em; display:grid; align-content:center; }
 html[lang="en"] .batch-choice :is(.crop-name,.farm-uses) { font-stretch:75%; letter-spacing:-.2px; }
-html[lang="en"] .tray-card { font-stretch:78%; } html[lang="en"] .build-tray { --tray-h: 90px; }
+html[lang="en"] .tray-card { font-stretch:78%; } html[lang="en"] .build-tray { --tray-h: 103px; }
 html[lang="en"] .candidate { min-height:168px; }
 html[lang="en"] #guideBody li { min-height:95px; }
 html[lang="en"] .order-key, html[lang="en"] #restMarketPane .card-row .rec-info .rec-desc { white-space:nowrap; }
