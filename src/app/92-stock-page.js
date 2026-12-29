@@ -27,7 +27,7 @@
   // One line of the list: { id, it, have, use, left: hours, low }. Things never owned that no dish asks for stay in the codex.
   function stockRows() {
     const use = menuUse();
-    return Object.keys(D.ITEMS).filter(id => state.vault[id] > 0 || use[id]).map(id => {
+    return [...Object.keys(D.ITEMS), ...D.CURIOS].filter(id => state.vault[id] > 0 || use[id]).map(id => {      // copies of curio foods are not among the keys
       const have = state.vault[id] || 0, u = use[id], left = u ? have / u.hour : Infinity;
       return { id, it: D.ITEMS[id], have, use: u, left, low: !!u && !u.bought && left < STOCK_LOW };
     });

@@ -18,8 +18,16 @@
     const A = window.RIFT_ADVENTURE, key = Object.keys(D.BOSS_GIFTS).find(k => D.BOSS_GIFTS[k].recipe === id);
     return key && ['👑', _t('首领'), _t`第一次打赢${A.GRADES[3].name}难度的${A.BOSSES.find(b => b.key === key).name}`];
   }
+  // A copy of a curio food (D.CURIOS): copied in the workshop, or dropped, once its original was found. The codex entry of the original says the same once it is found.
+  function curioWays(id) {
+    const C = D.CURIO_DROP, make = D.makePlan(id), pct = p => +(p * 100).toFixed(2) + '%';
+    return [['⚗️', _t('加工坊'), _t`找到原版以后，工厂 Lv.${make.lv} 起可以复制：` + partList(make.needs) + _t`，每批 ${make.count} 份。`],
+      ['🧭', _t('巡航探索'), _t`扫描 Lv.${C.cruiseLevel} 每次捕获，有 ${pct(C.cruise)} 的机会掉 ${C.count} 份复制品，从找到过的奇珍里随机一种。`],
+      ['👑', _t('首领'), _t`${window.RIFT_ADVENTURE.GRADES.at(-1).name}难度亲手打出 SSS 评级，有 ${pct(C.boss)} 的机会掉 ${C.count} 份复制品，从找到过的奇珍里随机一种。练习和速战不算。`]];
+  }
   function itemWays(id) {
     const A = window.RIFT_ADVENTURE, it = D.ITEMS[id], { tier, cat } = it, F = D.FARM, out = [], known = state.discoveredItems.includes(id) || state.vault[id] > 0;
+    if (it.curio) return curioWays(id);
     if (foodWait(id)) return [waitRow(foodWait(id))];      // not opened by the diner's level yet: nothing else is true until then
     const odds = D.EXPLORE_LEVELS.map(l => l.probs[tier]), last = D.EXPLORE_LEVELS.filter(l => l.probs[tier] > 0).at(-1).lv;
     out.push(['🧭', _t('巡航探索'), _t`裂隙、宝箱，还有遗迹的「${adventure.sitesOf(id).join(_t('」「'))}」。`
@@ -138,7 +146,8 @@
     trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')],
     story: ['📖', _t('餐厅故事'), _t('餐厅扩建到 26 级，看故事的结局时得到。')] };
   const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, at] = RARE_WAYS[r.on], when = D.RARE_LEVEL[r.id] ? _t`店面 ${D.RARE_LEVEL[r.id]} 级起，` + at : at;
-    return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: r.tab === 'recipe' && row ? row.ico : D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
+    const copy = D.CURIOS.find(c => D.ITEMS[c].curio === r.id), copies = () => [_t`可以复制成能下锅的「${D.ITEMS[copy].name}」。`, ...curioWays(copy).map(([i, where, text]) => `${i} ${where}${_t('：')}${text}`)];
+    return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc, ...(known && copy ? copies() : [])], ...row, ico: r.tab === 'recipe' && row ? row.ico : D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
       ways: () => [[ico, name, r.p ? when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。` : when]] }; };
   const withRares = (tab, list) => () => { const rows = list(), of = D.RARES.filter(r => r.tab === tab), ids = new Set(of.map(r => r.id));
     return [...rows.filter(e => !ids.has(e.id)), ...of.map(r => rareRow(r, rows.find(e => e.id === r.id)))]; };

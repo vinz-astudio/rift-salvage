@@ -300,7 +300,7 @@
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
   function floorDeeds(floor) {
-    const A = window.RIFT_ADVENTURE, d = floor?.deed || {}, kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+    const A = window.RIFT_ADVENTURE, d = floor?.deed || {}, kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up') && !D.ITEMS[id].curio).length;   // a copied curio food is no kind of its own
     const beaten = d.bosses ? A.BOSSES.filter(b => A.bossBeaten(state.bestTimes, b.key, d.grade)).length : 0, gradeName = d.bosses ? A.GRADES[d.grade].name : '';   // any bosses, at this difficulty or a higher one
     return [d.explore && [_t`探索执照升到 Lv.${d.explore}`, state.exploreLv >= d.explore],
       d.bosses && [d.bosses === 1 ? _t`打败任意一位首领（${gradeName}）` : _t`打败任意 ${d.bosses} 位首领（${gradeName}）（现有 ${beaten}）`, beaten >= d.bosses],

@@ -8,7 +8,7 @@
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
     openCruise: () => { closeDrawer(); setMainMode('ar'); },
-    rare: rollRare, storeLoot: (lootMap, gold = 0) => {
+    rare: rollRare, curio: on => curioDrop(on), storeLoot: (lootMap, gold = 0) => {
       if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
       if (gold) state.gold += gold;
       for (const [id, n] of Object.entries(lootMap || {})) if (n > 0) {
@@ -51,8 +51,8 @@
   const F = D.FARM, GROW_IDS = Object.keys(D.ITEMS).filter(id => D.growPlan(id)), MAKE_IDS = Object.keys(D.FARM_RECIPES);
   // What only exploring and swap orders bring: parts, and seasonings nobody should eat.
   const SWAP_IDS = Object.keys(D.ITEMS).filter(id => !D.growPlan(id));
-  // What the factory may grow or make, and what an order may bring: open foods only (a product is hidden while it is closed).
-  const growIds = () => GROW_IDS.filter(foodOpen), makeIds = () => MAKE_IDS.filter(foodOpen);
+  // What the factory may grow or make, and what an order may bring: open foods only (a product is hidden while it is closed). A curio food is copied once its original was found.
+  const growIds = () => GROW_IDS.filter(foodOpen), makeIds = () => [...MAKE_IDS.filter(foodOpen), ...curiosFound()];
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
   // farmOpen: the open sheet. A plot number, 'm' + machine number, 'lv', 'halls', 'helpers', 'orders', or -1.
   let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, farmDish = '', farmSort = '', farmShow = '', orderTab = 'rest', orderSort = 'need', farmHeld = false;
@@ -292,6 +292,7 @@
   }
   function makeBlock(id, times = 1) {
     const plan = D.makePlan(id);
+    if (plan.curio && !curiosFound().includes(id)) return _t('还没找到这件奇珍，不能复制');
     if (!featureOpen('shop')) return featureNeed('shop');
     if (plan.lv > (state.farmLv || 1)) return _t`工厂 Lv.${plan.lv} 解锁`;
     return Object.entries(plan.needs).every(([k, n]) => (state.vault[k] || 0) >= n * times) ? '' : _t('材料不够');
@@ -307,7 +308,7 @@
     if (!short.length) return;
     state.farmMissed = (state.farmMissed || 0) + 1;
     const lost = state.farmLost ||= {}, dish = pickWeighted(short);
-    for (const [id, n] of Object.entries(dish.materials)) if ((state.vault[id] || 0) < n) lost[id] = (lost[id] || 0) + n;
+    for (const [id, n] of Object.entries(dish.materials)) if ((state.vault[id] || 0) < n && !D.ITEMS[id]?.curio) lost[id] = (lost[id] || 0) + n;   // a copied curio food is never ordered
   }
   // Pieces one plot can bring within the hour, 0 for what cannot be grown yet or takes longer.
   function hourPieces(id) {
@@ -651,7 +652,7 @@
     const grows = l => D.rarity(l), cut = l => '-' + Math.round((1 - F.levels[l - 1].speed) * 100) + '%', none = _t('还不行');
     const bulk = l => F.bulk.upTo[l - 1] < 0 ? none : D.rarity(F.bulk.upTo[l - 1]), bots = l => l < F.helper.lv ? none : D.rarity(F.helper.upTo[l - 1]);
     const row = (name, f) => [name, f(lv), at(to, f)];
-    return farmHead(_t`培育工厂 Lv.${lv}` + (next ? ` <i>→</i> Lv.${to}` : '')) + gains([row(_t('最高能种'), grows), row(_t('每批收成'), l => '×' + D.YIELD[l - 1]), row(_t('培育时间'), cut), row(_t('一次连种多批，最高'), bulk), row(_t('帮手能种，最高'), bots)]) +
+    return farmHead(_t`培育工厂 Lv.${lv}` + (next ? ` <i>→</i> Lv.${to}` : '')) + gains([row(_t('最高能种'), grows), row(_t('加工机能做，最高'), l => l < 2 ? none : D.rarity(Math.min(l + 1, 5))), row(_t('每批收成'), l => '×' + D.YIELD[l - 1]), row(_t('培育时间'), cut), row(_t('一次连种多批，最高'), bulk), row(_t('帮手能种，最高'), bots)]) +
       (next ? partChips(next) + goKey('farmUpgrade', _t('升级工厂'), canPay(next)) + '<p>' + _t('零件用「交换订单」换，探索、战斗和食材市场也有。') + '</p>' : '<p>' + _t('已经是最高等级。') + '</p>');
   }
   function hallSheet() {
@@ -815,19 +816,20 @@
         <span class="crop-name">${D.rarity(it.tier)} ${it.name} ×${plan.count}${fresh ? NEW : ''}</span><span class="crop-side"><b>${mins(growMs(plan))}</b>${making ? '' : botTag(id)}</span>
         ${dish ? dishNote(id) : `<small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small>`}<small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
     };
-    const all = making ? makeIds() : growIds(), limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
+    const all = making ? makeIds() : growIds(), kinds = all.filter(id => !D.ITEMS[id].curio), limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
     const heading = t => `<b class="order-dish">${t}</b>`;
     const rows = list.map((x, k) => (farmSort || x.group === list[k - 1]?.group ? '' : heading((x.block ? making ? _t('还不能做') : _t('还不能种') : making ? _t('现在能做') : _t('现在能种')) + ' · ' + FARM_GROUPS[x.group])) + choice(x)).join('');
     // What the picked dish needs besides: say where it comes from.
     const others = dish && farmTab === 'need' && !farmShow && (making || !farmBotOnly) ? Object.keys(dish.materials).filter(id => !all.includes(id)) : [];
-    const rest = others.length ? heading(_t('这里没有的食材')) + others.map(id => `<div class="farm-card farm-other">${farmPic(id)}<b>${D.rarity(D.ITEMS[id].tier)} ${D.ITEMS[id].name}</b>${dishNote(id)}<small>${D.growPlan(id) ? _t('去地里种') : _t('靠探索、市场或交换')}</small></div>`).join('') : '';
+    const rest = others.length ? heading(_t('这里没有的食材')) + others.map(id => `<div class="farm-card farm-other">${farmPic(id)}<b>${D.rarity(D.ITEMS[id].tier)} ${D.ITEMS[id].name}</b>${dishNote(id)}<small>${D.growPlan(id) ? _t('去地里种') : D.ITEMS[id].curio ? _t('找到原版后，在加工坊复制') : _t('靠探索、市场或交换')}</small></div>`).join('') : '';
     const finds = `<div class="filter-bar farm-find">${PICK.key({ list: farmDishes(), value: farmDish, name: _t('按菜谱找食材'), attr: 'id="farmDishKey"' })}${PICK.key({ list: FARM_SORTS, value: farmSort, name: _t('排序'), attr: 'id="farmSortKey"' })}${
       PICK.key({ list: [['', _t('全部')], ['ready', making ? _t('现在能做') : _t('现在能种')], ['short', _t('正缺的')], ['new', _t('新食材')]], value: farmShow, name: _t('显示范围'), attr: 'id="farmShowKey"' })}</div>`;
     const botKey = making ? '' : `<button class="bot-only ${farmBotOnly ? 'on' : ''}" id="farmBotOnly" aria-pressed="${farmBotOnly}">${BOT}${_t('帮手能种')}</button>`;
     show(farmHead(making ? _t('选择加工项目') : cost ? _t('修复并开工') + ` <span class="${poor ? 'short' : ''}">${itemIco(D.ITEMS.scrap_wire)}×${cost}</span>` : _t('选择生产项目'),
       poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? D.rarityText(_t('做出 1 份 IV 级以上的食材，就能拿去地里种。')) : _t('收获后直接进仓库，供厨师做菜。'), botKey) + farmTabs(FARM_TABS, farmTab, 'farmTab-') + finds +
       '<div class="farm-list" id="farmList">' + (rows + rest || '<p class="farm-found">' + (dish || farmShow ? _t('没有符合条件的食材。换个分类，或把筛选改回「全部」。') : farmBotOnly && !making ? _t('这一类没有帮手能种的食材。') : _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。')) + '</p>') +
-      '<p class="farm-found">' + _t`图鉴已收录 ${all.filter(id => state.discoveredItems.includes(id)).length}/${all.length} 种` + '</p></div><div class="farm-dock">' +
+      (making && (state.farmLv || 1) >= F.curio.lv ? '<p class="farm-found">' + _t('找到过的奇珍食材，可以在这里复制，复制品能下锅。') + '</p>' : '') +
+      '<p class="farm-found">' + _t`图鉴已收录 ${kinds.filter(id => state.discoveredItems.includes(id)).length}/${kinds.length} 种` + '</p></div><div class="farm-dock">' +
       (empty > 1 ? `<p class="slot-note">${making ? _t`一起开几台机器（共 ${empty} 台）` : _t`一起种几个空槽（共 ${empty} 个）`}${limit && ` <b>${limit}</b>`}</p><div class="slot-row"><div class="farm-tabs slot-strip" id="slotStrip">` +
         Array.from({ length: empty }, (_, k) => k + 1).map(n => `<button id="slots-${n}" class="${n === slots ? 'on' : ''}" aria-pressed="${n === slots}" aria-label="${making ? _t`${n} 台` : _t`${n} 槽`}" ${n > Math.max(1, most) ? 'disabled' : ''}>${n}</button>`).join('') + '</div>' +
         (empty > 5 ? `<div class="farm-tabs"><button id="slotsMost" class="${slots === most ? 'on' : ''}" ${most > 1 ? '' : 'disabled'}>${_t`最多 ${Math.max(1, most)}`}</button></div>` : '') + '</div>' : '') +

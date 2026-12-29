@@ -69,7 +69,7 @@
   };
   const foods = d => Object.keys(d.materials || {}).filter(id => D.ITEMS[id] && !D.isSpice(id)).length;
   const tables = () => S().layout.filter(f => D.FURNITURE.find(x => x.id === f.id)?.cat === 'table').length;
-  const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+  const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up') && !D.ITEMS[id].curio).length;
   const pots = () => S().unlockedUtensils.filter(id => D.UTENSILS.some(u => u.id === id && !u.starter)).length;
   const GRADES = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const rated = grade => Object.values(S().bestGrades || {}).some(g => GRADES.indexOf(g) >= GRADES.indexOf(grade)) ? 1 : 0;

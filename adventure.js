@@ -921,7 +921,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const extra = boss ? 0 : tapBonus(taps);
           const count = bp ? bp.count : Math.max(1, Math.round(FIGHT_LOOT * rating.mult)) + extra;
           const pays = boss ? paidHome : win => win();
-          const text = pays(() => take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)), boss ? boss.yield : D.FOUND[level - 1]));
+          // 地狱 won by hand at SSS: sometimes a copy of a curio food that was found already (api.curio decides). Practice returned above; quick wins never come here.
+          const curio = boss && boss.grade === GRADES.length - 1 && rating.grade === 'SSS' && api.curio?.('boss');
+          const text = pays(() => take(Array.from({ length: count }, (_, i) => roll(boss ? boss.loot : level, i < own ? [foe.cat] : EXTRA, !!boss && i < own)), boss ? boss.yield : D.FOUND[level - 1]) + (curio ? '<br>' + take([curio], D.CURIO_DROP.count) : ''));
           const gold = foe.gold ? (bp ? bp.gold : Math.round(foe.gold * level * rating.mult)) : 0;
           const bxpGain = bp ? bp.battle : Math.max(1, Math.round(fightXp(level).battle * rating.mult));
           let gearDropHtml = '', late = 0;
