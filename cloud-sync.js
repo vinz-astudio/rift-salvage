@@ -225,7 +225,7 @@ RiftCloud.ranks = {
 };
 
 // Knife duels (duel.js). duels/{uid}: the sign on the door, with parts (the keeper's secret set) and matches below it.
-// passes/{uid}: the challenges a player made today, gates/{uid}: how often a diner was challenged today. firestore.rules checks all of it.
+// passes/{uid}: the challenges a player made today, gates/{uid}: how often a diner was challenged today and the fame won from it. firestore.rules checks all of it.
 const D_ = (...path) => doc(db, 'duels', ...path), read = async ref => { const snap = await getDoc(ref); return snap.exists() ? snap.data() : null; };
 const inMs = x => x && { ...x, at: x.at?.toMillis?.() || 0 };
 RiftCloud.duel = {
@@ -247,12 +247,24 @@ RiftCloud.duel = {
   gate: uid => read(doc(db, 'gates', uid)),
   async incoming(uid, since) { return rows(await getDocs(query(collection(db, 'duels', uid, 'matches'), where('at', '>', Timestamp.fromMillis(since)), orderBy('at'), limit(30)))).map(inMs); },
   // The match, the pass and the gate in one write. The moves are on the server before anything of the keeper can be read.
+  // base: the keeper's fame at the first challenge of the day, read in the same write, as the rules compare it with the diner card. A gate from before has none yet.
   async challenge(to, match, day) {
     const u = me(), pass = doc(db, 'passes', u.uid), gate = doc(db, 'gates', to), at = serverTimestamp();
     await runTransaction(db, async tx => {
-      const [p, g] = [(await tx.get(pass)).data(), (await tx.get(gate)).data()], list = [...(p?.day === day ? p.list : []), to];
+      const [p, g, s] = [(await tx.get(pass)).data(), (await tx.get(gate)).data(), (await tx.get(doc(db, 'shops', to))).data()], list = [...(p?.day === day ? p.list : []), to], now = g?.day === day;
       tx.set(D_(to, 'matches', match.auto ? `${u.uid}_${day}_${list.length}` : `${u.uid}_v${match.v}`), { ...match, at });
-      tx.set(pass, { day, list, to, v: match.v, auto: match.auto, at }); tx.set(gate, { day, n: (g?.day === day ? g.n : 0) + 1, sum: (g?.day === day ? g.sum || 0 : 0) + match.stake, at });
+      tx.set(pass, { day, list, to, v: match.v, auto: match.auto, at });
+      tx.set(gate, { day, n: (now ? g.n : 0) + 1, base: now && 'base' in g ? g.base : s?.rep, lost: now ? g.lost || 0 : 0, at });
+    });
+  },
+  // A won challenge: the own pass says told, and the keeper's gate counts the stake as lost today. Only for the last challenge (at: its time), once.
+  async tell(to, stake, at) {
+    const u = me(), pass = doc(db, 'passes', u.uid), gate = doc(db, 'gates', to);
+    await runTransaction(db, async tx => {
+      const [p, g, s] = [(await tx.get(pass)).data(), (await tx.get(gate)).data(), (await tx.get(doc(db, 'shops', to))).data()];
+      if (!p || p.told || p.to !== to || p.at?.toMillis?.() !== at || !g || g.day !== p.day) return;
+      tx.update(pass, { told: true });
+      tx.set(gate, { day: g.day, n: g.n, base: 'base' in g ? g.base : s?.rep, lost: (g.lost || 0) + stake, at: g.at });
     });
   }
 };

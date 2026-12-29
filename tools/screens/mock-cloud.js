@@ -37,7 +37,8 @@ let duelMatch = null;
 window.RiftCloud.duel = {
   sign: async uid => signs.find(x => x.uid === uid) || door.sign || null, signs: async uids => signs.filter(x => uids.includes(x.uid)), some: async () => signs,
   put: async (sign, set) => { door.sign = sign; if (set) door.set = set; }, part: async (uid, id) => keeperSet[id[0]][+id[1]], match: async () => duelMatch, pass: async () => passes.at(-1) || null, gate: async () => null, incoming: async () => [],
-  challenge: async (to, match, day) => { duelMatch = match; passes.push({ day, list: [...(passes.at(-1)?.list || []), to], to, v: match.v, at: Date.now() }); }
+  challenge: async (to, match, day) => { duelMatch = match; passes.push({ day, list: [...(passes.at(-1)?.list || []), to], to, v: match.v, at: Date.now() }); },
+  tell: async () => { const p = passes.at(-1); if (p) p.told = true; }
 };
 // A guest, for guest-check.mjs: localStorage mock_guest is 'new', 'old' (the account holds other progress) or 'no' (gives up at Google). Signing in lasts over a reload.
 const guestKind = localStorage.getItem('mock_guest');

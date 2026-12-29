@@ -177,28 +177,56 @@ service cloud.firestore {
       }
     }
     // The challenges a player made today: at most 3, and at most 2 of them at one diner.
+    // told: the challenger won the last one and has counted its stake against the keeper's gate (lost). Once, on the same day, in the same write as the gate.
     match /passes/{uid} {
       allow read: if isOwner(uid);
-      allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['day', 'list', 'to', 'v', 'auto', 'at'])
-        && request.resource.data.at == request.time && request.resource.data.day == today()
-        && request.resource.data.to is string && request.resource.data.v is int
-        && request.resource.data.list == (resource != null && resource.data.day == today() ? resource.data.list : []).concat([request.resource.data.to])
-        && request.resource.data.list.size() <= 3
-        && !(request.resource.data.list.size() == 3 && request.resource.data.list[0] == request.resource.data.list[1] && request.resource.data.list[1] == request.resource.data.list[2])
-        && getAfter(/databases/$(database)/documents/duels/$(request.resource.data.to)/matches/$(matchId(request.resource.data))).data.at == request.time;
+      allow create, update: if isOwner(uid) && (dares() || tells());
+      function dares() {
+        return request.resource.data.keys().hasOnly(['day', 'list', 'to', 'v', 'auto', 'at'])
+          && request.resource.data.at == request.time && request.resource.data.day == today()
+          && request.resource.data.to is string && request.resource.data.v is int
+          && request.resource.data.list == (resource != null && resource.data.day == today() ? resource.data.list : []).concat([request.resource.data.to])
+          && request.resource.data.list.size() <= 3
+          && !(request.resource.data.list.size() == 3 && request.resource.data.list[0] == request.resource.data.list[1] && request.resource.data.list[1] == request.resource.data.list[2])
+          && getAfter(/databases/$(database)/documents/duels/$(request.resource.data.to)/matches/$(matchId(request.resource.data))).data.at == request.time;
+      }
+      function tells() {
+        return resource != null && resource.data.day == today() && resource.data.get('told', false) == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['told']) && request.resource.data.told == true
+          && getAfter(/databases/$(database)/documents/gates/$(resource.data.to)).data.lost
+            == get(/databases/$(database)/documents/gates/$(resource.data.to)).data.get('lost', 0)
+              + get(/databases/$(database)/documents/duels/$(resource.data.to)/matches/$(matchId(resource.data))).data.stake;
+      }
     }
-    // How often a diner was challenged today, at most 3, and the fame staked against it today, at most 500 in all. Only a challenge that is really made moves it.
+    // A diner's day: n challenges, at most 6. base: its fame at the first challenge of the day. lost: the stakes challengers won from it that day (told on their pass).
+    // Once lost reaches a tenth of base, nobody can challenge it until tomorrow; before that, a stake may be at most what is left, though 10 always is.
+    // A hold or a tie is never told. Gates written before have sum and neither base nor lost: lost counts as 0, base as the fame now.
     match /gates/{to} {
+      function kept(k, none) { return resource != null && resource.data.day == today() ? resource.data.get(k, none) : none; }
+      function base(diner) { return resource != null && resource.data.day == today() && 'base' in resource.data ? resource.data.base : get(/databases/$(database)/documents/shops/$(diner)).data.rep; }
+      function cap(diner) { return int(math.floor(base(diner) / 10.0)); }
+      function passAfter() { return getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data; }
+      function stakeAfter(diner, pass) { return getAfter(/databases/$(database)/documents/duels/$(diner)/matches/$(matchId(pass))).data.stake; }
       allow read: if signedIn();
       allow create, update: if signedIn()
-        && request.resource.data.keys().hasOnly(['day', 'n', 'sum', 'at'])
-        && request.resource.data.at == request.time && request.resource.data.day == today()
-        && request.resource.data.n == (resource != null && resource.data.day == today() ? resource.data.n : 0) + 1 && request.resource.data.n <= 3
-        && request.resource.data.sum == (resource != null && resource.data.day == today() ? resource.data.get('sum', 0) : 0)
-          + getAfter(/databases/$(database)/documents/duels/$(to)/matches/$(matchId(getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data))).data.stake && request.resource.data.sum <= 500
-        && getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data.at == request.time
-        && getAfter(/databases/$(database)/documents/passes/$(request.auth.uid)).data.to == to;
+        && request.resource.data.keys().hasOnly(['day', 'n', 'base', 'lost', 'at'])
+        && request.resource.data.day == today() && request.resource.data.base == base(to) && passAfter().to == to
+        && (dared(to) || told(to));
+      // Only a challenge that is really made moves n.
+      function dared(diner) {
+        return request.resource.data.at == request.time && passAfter().at == request.time
+          && request.resource.data.n == kept('n', 0) + 1 && request.resource.data.n <= 6
+          && request.resource.data.lost == kept('lost', 0) && kept('lost', 0) < cap(diner)
+          && (stakeAfter(diner, passAfter()) <= 10 || stakeAfter(diner, passAfter()) <= cap(diner) - kept('lost', 0));
+      }
+      // The challenger's own last match, its stake, once: the pass says told now and did not before.
+      function told(diner) {
+        let pass = get(/databases/$(database)/documents/passes/$(request.auth.uid)).data;
+        return resource != null && resource.data.day == today() && pass.day == today() && pass.to == diner
+          && request.resource.data.n == resource.data.n && request.resource.data.at == resource.data.at
+          && request.resource.data.lost == kept('lost', 0) + stakeAfter(diner, pass)
+          && pass.get('told', false) == false && passAfter().get('told', false) == true && passAfter().at == pass.at;
+      }
     }
 
     match /notices/{id} {

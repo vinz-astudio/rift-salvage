@@ -1440,9 +1440,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // Knife duels between diners (duel.js). stakes: fame the challenger can put up; most and the daily limits are checked by the server too (firestore.rules).
   // perDay: challenges a player makes, perDiner: at the same diner, atKeeper: how often one diner can be challenged. shown: diners offered at once.
+  // part: a diner loses at most 1/part of the fame it had at the first challenge of the day; once the won stakes reach that, nobody can challenge it until tomorrow.
   // showMs: how long both sets can be seen; stepMs: one step of the cutting.
   const GMS = ['LZ39ZCVY'];      // player IDs that see the GM page in Settings (gmAccount in app.js)
-  const DUEL = { stakes: [10, 50, 100, 200, 500], most: 500, perDay: 3, perDiner: 2, atKeeper: 3, sumAtKeeper: 500, shown: 8 };
+  const DUEL = { stakes: [10, 50, 100, 200, 500], most: 500, perDay: 3, perDiner: 2, atKeeper: 6, part: 10, shown: 8 };
 
   // The name a player gives the diner (state.dinerName). Other players see it, so what may stand in it is decided here, when it is typed and again when it is read.
   // room: a Chinese character or an emoji takes 2, anything else 1. The boards and the duels carry it inside the name of the owner, after a line break (seal, open):
