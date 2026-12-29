@@ -615,11 +615,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // What a dish sells for, as a share of what its food costs at a fair price: 110% with one star, 5% more for each further one (135% with
-  // the sixth, which only the five ultra-rare dishes of the collection have; the dish lab stops at 5).
+  // the sixth: the five ultra-rare dishes of the collection, and the rare lab dish that earns it).
   // Fine food must be cooked well: every star below what its tier asks for takes 10% off, so spoiled gold food sells at a loss.
   const dishWorth = materials => Object.entries(materials || {}).reduce((sum, [id, qty]) => sum + getItemBasePrice(id) * (qty || 1), 0);
   const STARS_ASKED = [0, 0, 1, 2, 3, 3];
-  const STARS_TOP = 6;
+  const STARS_TOP = 6, SIX_PRICE = 4590;
   function dishRate(edibleStars, materials) {
     const stars = Math.max(0, Math.min(STARS_TOP, edibleStars || 0)), worth = dishWorth(materials);
     const tier = worth ? Math.round(Object.entries(materials).reduce((sum, [id, qty]) => sum + getItemBasePrice(id) * (qty || 1) * (ITEMS[id]?.tier || 0), 0) / worth) : 0;
@@ -627,7 +627,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function calcSuggestedPrice(edibleStars, steps, isUR, materials) {
     const worth = dishWorth(materials);
-    return Math.max(1, Math.round(worth ? worth * dishRate(edibleStars, materials) : 12 + (edibleStars || 0) * 20));
+    const price = stars => Math.max(1, Math.round(worth ? worth * dishRate(stars, materials) : 12 + (stars || 0) * 20));
+    // The sixth star of a lab dish never lifts it above the dearest ultra-rare dish, nor puts it below its own price at 5 stars.
+    return edibleStars > 5 && !isUR ? Math.max(price(5), Math.min(price(6), SIX_PRICE)) : price(edibleStars);
   }
 
   function getMaxAcceptablePrice(rep) {
@@ -703,7 +705,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     // Guests of a famous diner wait longer for everything: a table, their food and the bill. Twice as long at a score of 100.
     patience: rep => 1 + FAME.score(rep || 0) / 100,
-    // Once: a new dish of 0 to 5 stars (6 only for an ultra-rare recipe, which is rewarded by FAME.recipe, never here), at most `newDishPerDay` a
+    // Once: a new dish of 0 to 6 stars, at most `newDishPerDay` a
     // day; the same foods with the same methods never count twice, the same
     // foods (seasoning left out) at most `sameFoods` times. A recipe that is learned: collection recipes by rarity I to VI.
     newDish: [0, 2, 4, 8, 15, 25, 25], newDishPerDay: 3, sameFoods: 2,
@@ -1203,7 +1205,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     tex: 20, wrong: .5,                 // a liked texture, unless the technique has its own `widen`; a wrong one narrows by half
     smell: 15, least: 5,                // a strong smell narrows all other food; the range keeps this much around the best char
     burnt: .86,                         // share of the char limit from which food looks burnt
-    noPoison: .15, noSmell: .35         // pollution left of an item once its poison or smell was cancelled
+    noPoison: .15, noSmell: .35,        // pollution left of an item once its poison or smell was cancelled
+    six: { kinds: 3, tier: 3, near: .95, dirt: 8, ways: 3 }   // see labSix
   };
   const FLAVORS = { S: _t('酸'), W: _t('甜'), B: _t('苦'), H: _t('辣'), T: _t('咸'), O: _t('油'), N: _t('麻') };
   const TEXTURES = { c: _t('焦'), h: _t('硬'), r: _t('脆'), d: _t('干'), e: _t('弹'), g: _t('糯'), s: _t('软'), w: _t('湿') };
@@ -1326,17 +1329,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     out.hi = Math.round(Math.max(Math.min(hi + wide, Math.max(hi, def.charLimit)), Math.min(hi, best + LAB.least)));
     return out;
   }
+  // How close an item is to its best char: 1 at the best, .25 at least inside its range, 0 outside.
+  function labNear(it, { lo, hi }) {
+    const h = Math.round(it.h / it.k), half = Math.max(10, (hi - lo) / 2);
+    return h < lo || h > hi ? 0 : Math.max(.25, 1 - Math.abs(h - ITEMS[it.id].ediblePeak) / (half * 1.4));
+  }
   // Edible points of one item: none outside its range, more the closer to its best char and the more of its likes are met.
   function ediblePoints(it, air = labAir([it])) {
-    const def = ITEMS[it.id], { lo, hi, good, bad } = labRange(it, air), h = Math.round(it.h / it.k);
-    if (h < lo || h > hi) return 0;
-    const half = Math.max(10, (hi - lo) / 2), ratio = Math.max(.25, 1 - Math.abs(h - def.ediblePeak) / (half * 1.4));
+    const def = ITEMS[it.id], range = labRange(it, air), { good, bad } = range, ratio = labNear(it, range);
+    if (!ratio) return 0;
     const fit = tasteOf(it.id) === NO_TASTE ? 1 : Math.max(.3, Math.min(1, LAB.plain + LAB.match * good - LAB.clash * bad));
     return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : def.tier ? LAB.food : LAB.poor) * ratio * fit);
   }
   const labPollution = it => ITEMS[it.id].pollution * it.p * it.n + it.a;
+  // The sixth star (Vinz, 2026-12-29): no luck in it, and the game never says what it takes. How many of its terms a 5-star pot misses.
+  function labSix(pot, steps, air, pollution) {
+    const six = LAB.six, food = pot.filter(it => !isSpice(it.id));
+    if (!food.length || food.some(it => ITEMS[it.id].cat === 'junk')) return 9;
+    const at = food.map(it => ({ it, taste: tasteOf(it.id), range: labRange(it, air) }));
+    return [
+      new Set(food.filter(it => ITEMS[it.id].tier >= six.tier).map(it => it.id)).size >= six.kinds,
+      at.every(({ taste, range }) => taste !== NO_TASTE && !range.bad && range.good === taste.flav.length + taste.tex.length),
+      at.every(({ it, range }) => labNear(it, range) >= six.near),
+      pollution <= six.dirt,
+      new Set(steps).size >= six.ways
+    ].filter(ok => !ok).length;
+  }
+  // `steps`: the techniques the dish went through; without them it stops at 5 stars. `almost`: one term short of the sixth.
   // Every piece of food counts, however many steps there were. A pot of nothing but seasonings is judged by the seasonings.
-  function evaluateDish(pot) {
+  function evaluateDish(pot, steps = []) {
     const air = labAir(pot), food = pot.some(it => !isSpice(it.id)) ? pot.filter(it => !isSpice(it.id)) : pot;
     const pieces = food.reduce((n, it) => n + it.n, 0), edible = food.reduce((sum, it) => sum + ediblePoints(it, air) * it.n, 0) / (pieces || 1);
     const pollution = Math.round(pot.reduce((sum, it) => sum + labPollution(it), 0)), fit = { good: 0, secret: 0, bad: 0 };
@@ -1345,7 +1366,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const it of food) { const r = labRange(it, air); for (const k in fit) fit[k] += r[k]; for (const l of r.finds) finds.set(it.id + l, [it.id, l]); }
     fit.finds = [...finds.values()]; fit.secret = fit.finds.length;
     const stars = v => Math.max(0, Math.min(5, Math.round(v)));
-    return { edible, pollution, fit, edibleStars: stars(edible / LAB.star), darkStars: stars(pollution / LAB.dark) };
+    const edibleStars = stars(edible / LAB.star), short = edibleStars === 5 ? labSix(pot, steps, air, pollution) : 9;
+    return { edible, pollution, fit, edibleStars: short ? edibleStars : 6, almost: short === 1, darkStars: stars(pollution / LAB.dark) };
   }
 
   // ---- Factory: the slow and certain way to the materials of the map. Three ways to get one:

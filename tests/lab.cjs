@@ -140,4 +140,22 @@ assert(cook([[['titan_bone'], 350], [['glacier_uni'], 80]]) > cook([[['titan_bon
   rec = { [id]: { f: l + l + 'Z', n: 'Z' } }; D.useFinds(() => rec); assert.equal(D.knownTaste(id).flav.split(l).length - 1, 1, 'a letter is never doubled'); assert.equal(D.knownTaste(id).fresh, '');
   D.useFinds(() => null);
 }
+// The sixth star: sure when every term is met, gone (but almost) when any one is missed, and never without the steps.
+{
+  const Q = 'quantum_cook', ids = ['s_leviathan_fin', 'p_gold_bamboo', 'p_sun_squash'];
+  const make = ({ spice = ['z_truffle_salt', 'z_void_nectar'], off = 0, food = ids, more = [] } = {}) => {
+    const pot = food.map(id => D.labItem(id)), by = id => pot.filter(x => x.id === id), steps = [], step = (m, on, h) => { D.labApply(on, m); steps.push(m); for (const x of on) D.labHeat(x, h); };
+    for (const h of [500, 500, 275]) step(Q, pot, h); step('boil', by(ids[0]), 1152); step('precision_bake', by(ids[2]), 495);
+    pot[0].h += off * D.labLimit(pot[0]); pot.push(...[...spice, ...more].map(id => D.labItem(id))); return { pot, steps };
+  }, judge = ({ pot, steps }, s = steps) => { const r = D.evaluateDish(pot, s); return [r.edibleStars, r.almost].join(); };
+  for (let i = 0; i < 3; i++) assert.equal(judge(make()), '6,false');
+  assert.equal(judge(make(), []), '5,true'); assert.equal(judge(make(), [Q, Q, 'boil']), '5,true', 'techniques');
+  assert.equal(judge(make({ off: .05 })), '5,true', 'char'); assert.equal(judge(make({ food: ids.slice(0, 2) })), '5,true', 'kinds');
+  assert.equal(judge(make({ spice: ['z_truffle_salt', 'z_maple_drop'] })), '5,true', 'a like is missing');
+  { const p = make(); p.pot[0].a += 6; assert.equal(judge(p), '5,true', 'pollution'); p.pot[0].h += .05 * D.labLimit(p.pot[0]); assert.equal(judge(p), '5,false', 'two short'); }
+  assert(!judge(make({ food: [...ids, 'broken_glass'] })).startsWith('6'), 'building material');
+  // Its price: above 5 stars, never above the dearest ultra-rare dish, never below the same dish with 5.
+  const top = Math.max(...D.UR_RECIPES.filter(r => r.edibleStars > 5).map(r => D.getDishMaxPrice(r))), at = (s, n, ur = false) => D.calcSuggestedPrice(s, 5, ur, Object.fromEntries(ids.map(id => [id, n])));
+  assert.equal(top, 4590); assert(at(6, 1) > at(5, 1) && at(6, 1) === at(6, 1, true)); assert(at(6, 2) <= top || at(6, 2) === at(5, 2)); assert.equal(at(6, 5), at(5, 5));
+}
 console.log('Hidden edible rules passed');
