@@ -69,6 +69,8 @@
   };
   const foods = d => Object.keys(d.materials || {}).filter(id => D.ITEMS[id] && !D.isSpice(id)).length;
   const tables = () => S().layout.filter(f => D.FURNITURE.find(x => x.id === f.id)?.cat === 'table').length;
+  // A piece that stands on a rug now (rugs are the floor's bottom layer, D.isRug).
+  const onRug = () => S().layout.some(n => !D.isRug(n) && S().layout.some(r => D.isRug(r) && D.floorCells(n).some(([x, y]) => D.covers(r, x, y)))) ? 1 : 0;
   const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
   const pots = () => S().unlockedUtensils.filter(id => D.UTENSILS.some(u => u.id === id && !u.starter)).length;
   const GRADES = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
@@ -145,7 +147,9 @@
     ], [
       ['closeup', _t('放大后摆好一件家具'), _t('放大了，格子更好对准。拖到画面边上，画面会跟着走。'), () => n('zoom_move'), 1, build('', '', '', _t('先放大画面，再长按一件家具，拖到别的格子'))],
       ['place', _t('添 1 件新家具'), _t('选一件家具，在它的卡片上点「制作」，再点「摆放」。然后按住卡片，拖进餐厅。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
-      ['style', _t('换一次墙面、地面或门面'), _t('「墙与地」和「门面」里有免费的颜色可以换。'), () => n('restyle'), 1, build('front', _t('门面'), '[data-fcolor]:not(.on)', _t('点一个颜色，换掉大门的漆'))]
+      ['style', _t('换一次墙面、地面或门面'), _t('「墙与地」和「门面」里有免费的颜色可以换。'), () => n('restyle'), 1, build('front', _t('门面'), '[data-fcolor]:not(.on)', _t('点一个颜色，换掉大门的漆'))],
+      ['rug', _t('在地毯上摆 1 件家具'), _t('「地毯」里的地毯铺在地上，桌子、炉灶和摆设都能压在上面。'), onRug, 1, () => (S().layout.some(D.isRug)
+        ? build('', '', '', _t('长按一件家具，拖到地毯上')) : build('rug', _t('地毯'), '#buildBody [data-card]:not(:disabled)', _t('选一张材料够的地毯，铺进餐厅')))()]
     ], [
       ['tables', _t('店里摆 5 张餐桌'), _t('桌子越多，同时用餐的客人越多。要留走道。'), tables, 5, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('摆桌子，放不下时先扩建店面'))],
       ['hang', _t('摆 1 件挂饰或店外摆设'), _t('挂饰在「窗与挂饰」，店外摆设在「摆设」。店外摆设能招来更多客人。'), () => n('hang') + n('outdoor'), 1, () => build(has('[data-build="wall"].active') ? 'wall' : 'decor', _t('摆设'), has('[data-build="wall"].active') ? '#buildBody [data-card]:not(:disabled)' : D.OUTDOOR_ITEMS.map(x => `#buildBody [data-card="${x.id}"]:not(:disabled)`).join(), _t('选一件挂饰，或标着「招客」的店外摆设'))()]

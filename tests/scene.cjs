@@ -200,7 +200,7 @@ if (require.main === module) (async () => {
   await bad.open(); bad.run(3);
 
   // Build mode: hold to lift, the piece follows the finger, the tile below lights up, letting go puts it there. A tap opens the keys.
-  const r = boot(); stock(r.state); r.state.layout[0].x=0; // free the drag target beside the stove
+  const r = boot(); stock(r.state); Object.assign(r.state.layout[0], { x: 0, y: 1, rot: 1 }); // the two-cell desk leaves the back row free for dragging
  await r.open(); r.frames(1);
   const spot = (x, y, up = 0) => { const p = r.S.px(x + .5, y + .5), z = 1.3; return { clientX: ((p.x - 384) * z + 384) * 390 / 768, clientY: ((p.y - up - 680) * z + 680) * 585 / 1152 }; };
   const v = r.get('restCanvas'), tapTile = (x, y) => { v.on.pointerdown(spot(x, y)); v.on.pointerup(spot(x, y)); };
@@ -229,7 +229,7 @@ if (require.main === module) (async () => {
   pullTo(2, 1); assert.equal(r.state.layout.length, count - 1, 'dropped on furniture it goes back to the card'); assert.equal(r.state.furnitureInv.f_barrel_stove, 1); assert(tray.innerHTML.includes('tray-card ready'));
   r.state.gold = 0; assert(!r.craft(r.D.FURNITURE[0])); r.state.gold = 1e5; Object.keys(r.D.FURNITURE[0].craftCost).forEach(k => { r.state.vault[k] = 9; });
   const had = r.state.furnitureInv.f_scrap_table; assert(r.craft(r.D.FURNITURE[0])); assert.equal(r.state.furnitureInv.f_scrap_table, had + 1);
-  for (const [tab, n] of [['table', 10], ['stove', 10], ['decor', 31], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
+  for (const [tab, n] of [['table', 10], ['stove', 10], ['decor', 30], ['rug', 10], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
   // Handle drag up/down and tap toggle on #buildLift, plus Room/Front auto-lift and re-lift on collapsed tap.
   const liftBtn = r.get('buildLift'), bodyEl = r.get('buildBody');
   sheet.classList.toggle('up', false);
@@ -335,7 +335,7 @@ if (require.main === module) (async () => {
   f.state.floor = 7;
   f.state.layout = f.D.FURNITURE.map((d, i) => ({ uid: i, id: d.id, x: i % 8, y: Math.floor(i / 8) }));
   f.frames(2);
-  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter' && f.pair == null).length);
+  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter' && f.pair == null && f.rug == null).length);   // rugs of rugs.webp: tests/rugs.cjs
   f.state.layout = []; f.state.furnitureInv = { f_scrap_table: 48 };
   f.get('btnEditLayout').onclick(); f.frames(1);
   const view = f.get('restCanvas');

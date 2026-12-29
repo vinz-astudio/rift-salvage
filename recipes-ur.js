@@ -352,14 +352,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     'ur_31 ur_29'
   ]);
   D.OPEN_FURNITURE = at([
-    'f_scrap_table f_crate_table f_barrel_stove f_gas_range f_potted_moss f_tireflower f_counter',
-    'f_tyre f_grill f_neon_sign',
-    'f_spool f_cactus f_carpet_rug',
-    'f_iron_booth f_shroom_lamp f_fan',
-    'f_roadsign f_lampjar f_steamer',
-    'f_heater f_wok',
-    'f_manhole f_rust_cat',
-    'f_bench f_fryer',
+    'f_scrap_table f_crate_table f_barrel_stove f_gas_range f_potted_moss f_tireflower f_counter f_rug_sack f_rug_tyre',
+    'f_tyre f_grill f_neon_sign f_rug_flour',
+    'f_spool f_cactus f_carpet_rug f_rug_road',
+    'f_iron_booth f_shroom_lamp f_fan f_rug_flower',
+    'f_roadsign f_lampjar f_steamer f_rug_army',
+    'f_heater f_wok f_rug_red',
+    'f_manhole f_rust_cat f_rug_hide',
+    'f_bench f_fryer f_rug_grand',
     'f_hood f_solar',
     'f_jukebox f_kiln f_reactor_oven',
     'f_vending f_robot',

@@ -6,10 +6,16 @@ export const QUIET = `(() => { const t = window.RIFT_STORY?._test; if (!t) retur
 let portSeq = 9400 + Math.floor(Math.random() * 300);
 export async function open({ out, lang = 'en', width = 390, height = 844, url = 'http://127.0.0.1:8765/', fresh = true, ios = false, args = [] }) {
   const port = portSeq++; fs.mkdirSync(out, { recursive: true });
-  const chrome = spawn(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [...(process.env.CHROME ? ['--no-sandbox'] : []), '--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/prof-' + lang + '-' + port, '--mute-audio', '--no-first-run', '--hide-scrollbars', ...args, 'about:blank'], { stdio: 'ignore' });
   let ws, id = 0; const waits = new Map(); const logs = [], handlers = [];
   const send = (method, params = {}, sessionId) => { const n = ++id; ws.send(JSON.stringify({ id: n, method, params, sessionId })); return new Promise(r => waits.set(n, r)); };
-  let ver; for (let i = 0; i < 300; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch { await sleep(200); } }
+  // On a busy CI machine Chrome sometimes never opens its debug port: start it again instead of failing the check.
+  let chrome, ver;
+  for (let n = 0; n < 3 && !ver; n++) {
+    chrome?.kill();
+    chrome = spawn(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [...(process.env.CHROME ? ['--no-sandbox'] : []), '--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/prof-' + lang + '-' + port + '-' + n, '--mute-audio', '--no-first-run', '--hide-scrollbars', ...args, 'about:blank'], { stdio: 'ignore' });
+    for (let i = 0; i < 100 && !ver; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(200); } }
+  }
+  if (!ver) throw new Error('Chrome did not open its debug port in three starts');
   ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && waits.has(m.id)) { waits.get(m.id)(m.result || m.error); waits.delete(m.id); } if (m.method) handlers.forEach(f => f(m)); if (m.method === 'Runtime.exceptionThrown') logs.push('EXC ' + JSON.stringify(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); };
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
