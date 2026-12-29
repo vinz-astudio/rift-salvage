@@ -1883,8 +1883,8 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 .sweep-ico { flex:none; width:38px; height:38px; border-radius:10px; overflow:hidden; display:grid; place-items:center; background:#2b1a22; }
 .sweep-ico .game-sprite { --icon:38px; }
 .sweep-info { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:3px; }
-.sweep-head { display:flex; align-items:center; gap:5px; min-width:0; }
-.sweep-head b { font-size:14px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sweep-head { display:flex; flex-wrap:wrap; align-items:center; gap:1px 5px; min-width:0; }
+.sweep-head b { font-size:14px; line-height:1.2; }
 .sweep-kind { flex:none; padding:1px 5px; border-radius:6px; background:#e8d3aa; color:#5c3a2b; font-size:11px; font-weight:800; line-height:1.25; }
 .sweep-grade-btn { align-self:flex-start; display:inline-flex; align-items:center; gap:4px; max-width:100%; min-height:24px; padding:2px 7px; border:1.5px solid var(--gc,#8c6a4a); border-radius:99px; background:#2b1a22; color:#fff3d8; font:inherit; font-size:11px; font-weight:800; line-height:1.2; touch-action:manipulation; }
 .sweep-grade-btn .dot { width:7px; height:7px; border-radius:50%; background:var(--gc,#ffd477); flex:none; }
@@ -3640,7 +3640,7 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .duel-bar>b{font-size:13.5px;color:#ffe7b8;min-width:0} .duel-bar>b small{font-weight:600;color:var(--muted)}
 .duel-door{flex-wrap:wrap}
 .duel-mode{flex:none;display:flex;gap:3px;padding:3px;border-radius:10px;background:#120e17;box-shadow:inset 0 1px 3px #0008} .duel-mode button{min-height:36px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap} .duel-mode [aria-pressed="true"]{background:linear-gradient(180deg,#6e422e,#4d2b1d);color:#ffe7b8;box-shadow:inset 0 0 0 1.5px #ffbd60}
-.duel-sec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0;font-size:14px;font-weight:900;color:#ffcf8a}
+.duel-sec{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:2px 0;font-size:14px;font-weight:900;color:#ffcf8a}
 .duel-sec-r{display:flex;align-items:center;gap:6px}
 .duel-quota{padding:3px 9px;border-radius:99px;background:#2d1f29;border:1px solid #8a5b3e;color:#ffe3a8;font-size:12px;white-space:nowrap}
 .duel-refresh{min-height:32px;padding:3px 10px;border:1px solid #7d5642;border-radius:99px;background:#2d1f29;color:#ffe7b8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
@@ -3658,7 +3658,7 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .duel-rep-pill{display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:2px 9px;border-radius:99px;background:#4a2c22;color:#ffe3a8;font-size:13px;font-weight:900}
 .duel-vs-me{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;border-radius:9px;background:#e3cea8;border:1.5px solid #c4a474;font-size:13px;font-weight:700;color:#4a2c22}
 .duel-vs-me b{font-size:15px;font-variant-numeric:tabular-nums}
-.duel-keys{display:flex;gap:7px;padding-top:10px;border-top:2px solid #6b4a3a} .duel-keys .pill-btn{flex:1;min-height:48px;padding-inline:6px} .duel-keys .ok{flex:1.6}
+.duel-keys{display:flex;gap:7px;padding-top:10px;border-top:2px solid #6b4a3a} .duel-keys .pill-btn{flex:1;min-width:0;min-height:48px;padding-inline:6px;white-space:normal} .duel-keys .ok{flex:1.6}
 .duel-coach{flex:none;padding:8px 11px;border-radius:10px;background:#120e17;color:#ffe7b8;font-size:13px;line-height:1.45} .mail-go{margin:0 12px 12px 26px}
 .duel-note{flex:none;padding:8px 11px;border:1px solid #f0a84b88;border-radius:10px;background:#f0a84b1f;color:#ffe7b8;font-size:12.5px;line-height:1.4}
 .duel-stakes{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}

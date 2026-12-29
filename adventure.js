@@ -1559,8 +1559,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       if (!valid.length) return;
       if (tidyFirst()) return;
-      const totalRuns = Math.min(SWEEP.most, valid.reduce((n, x) => n + x.runs, 0));
-      if (totalRuns < 1) return;
+      const totalRuns = valid.reduce((n, x) => n + x.runs, 0);
+      if (totalRuns > SWEEP.most) return;      // the picker never asks for more; a cut here would pay for runs that cost nothing
       if (api.energy() < totalRuns * SWEEP.energy) return void toast(api.shortEnergy(totalRuns * SWEEP.energy));
       sweptAt = Date.now();
       api.spendEnergy(totalRuns * SWEEP.energy);

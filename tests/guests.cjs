@@ -270,6 +270,8 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   assert.equal(D.dishOrderWeight({ materials: { rotten_beef: 1 } }), 1);
   assert.equal(D.dishOrderWeight({ materials: { [t5]: 1 } }), .5);
   assert.equal(D.dishOrderWeight({ materials: { [t6]: 1 } }), .3);
+  // Every place where a guest picks a dish goes by the weight, and so does the list of what the diner ran out of.
+  for (const f of ['src/app/65-diner-kitchen.js', 'src/app/75-guests-service.js', 'src/app/B0-factory.js']) assert(!/(dishes|pick|short|dish: list)\[Math\.floor\(Math\.random\(\) \* \w+\.length\)\]/.test(fs.readFileSync(f, 'utf8')), f + ': a dish picked without its weight');
   setup({ tables: 1, beef: 0 }); state.vault[t6] = 20; state.dishes = [{ id: 9, name: 'top', steps: 1, methods: ['flame'], edibleStars: 5, darkStars: 0, materials: { [t6]: 1 } }];
   state.menu = { 9: { active: true, price: D.getPriceLimit(state.dishes[0], state.rep) } };
   state.seats[0] = { uid: 99, spriteId: 1, phase: 'thinking', arrived: true, elapsed: 5, thinkDuration: 0, custName: 'z', slips: [] };

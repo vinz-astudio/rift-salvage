@@ -555,7 +555,7 @@
   }, true);
   // The top handle can be dragged up or down to raise or lower the sheet, and tapped to toggle.
   const liftBtn = $('buildLift');
-  let sheetDrag = null, liftFromPointer = false;
+  let sheetDrag = null, liftedAt = 0;
   function sheetRange() {
     const panel = $('buildPanel'), baseH = panel.getBoundingClientRect?.().height || 260;
     const trayOpen = !$('buildTray').hidden;
@@ -595,8 +595,7 @@
     if (sheet?.style) sheet.style.height = '';
     if ($('buildTray').style) $('buildTray').style.bottom = '';
     if (e?.type === 'pointercancel') { liftSheet(d.startUp); return; }
-    liftFromPointer = true;
-    setTimeout(() => { liftFromPointer = false; }, 0);
+    liftedAt = Date.now();      // an iPhone sends the click of the same tap a little later: it must not turn the sheet round again
     if (!d.moved) { liftSheet(!d.startUp); return; }
     const dy = (e.clientY ?? d.lastY) - d.y;
     const curH = Math.max(d.baseH, Math.min(d.maxH, d.startH - dy));
@@ -604,6 +603,6 @@
     liftSheet(wantUp);
   };
   liftBtn.onpointerup = liftBtn.onpointercancel = endLiftDrag;
-  liftBtn.onclick = () => { if (liftFromPointer) { liftFromPointer = false; return; } liftSheet(!$('buildPanel').classList.contains('up')); };
+  liftBtn.onclick = () => { if (Date.now() - liftedAt < 500) return; liftSheet(!$('buildPanel').classList.contains('up')); };
   document.addEventListener('pointerdown', e => { if (editMode && !e.target?.closest?.('#buildPanel, #guideTalk, #guideCatch')) liftSheet(false); });
 

@@ -373,10 +373,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const top = F.levels.length, mostGrown = id => D.growPlan(id, top).count * Math.max(...F.bulk.sizes), mostMade = id => D.makePlan(id, top).count * Math.max(...F.bulk.sizes);
     // Up to v13.95 every load cut a plot to 99 pieces and a machine to 9. No batch holds exactly that many by itself, and how long it takes says
     // which factory level planted it and how many batches it was, so what was cut off comes back. Tier VI took 1440 minutes up to v14.02;
-    // a machine made half as much of V and VI up to v14.04.
+    // a machine made half as much of V and VI up to v14.04. The minutes are those of that time, not of today: data.js made V and VI quicker in v14.12.
+    const cutTimes = { grow: { 4: [400], 5: [960, 1440] }, make: { 4: [240], 5: [720] } };
     const uncut = (id, n, ms, cut, plan, sizes) => {
       if (n !== cut) return n;
-      const base = D.growPlan(id), times = plan === D.growPlan && D.ITEMS[id].tier === 5 ? [base.minutes, 1440] : [plan(id).minutes], part = plan === D.makePlan && D.ITEMS[id].tier > 3 ? .5 : 1;
+      const times = cutTimes[plan === D.growPlan ? 'grow' : 'make'][D.ITEMS[id].tier] || [plan(id).minutes], part = plan === D.makePlan && D.ITEMS[id].tier > 3 ? .5 : 1;
       const fits = F.levels.flatMap((l, i) => sizes.flatMap(k => times.some(t => Math.abs(t * l.speed * k * 60000 - ms) < 1000) ? [plan(id, i + 1).count * k * part] : [])).filter(x => x > cut);
       return fits.length ? Math.min(...fits) : n;
     };
@@ -5717,7 +5718,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = guestBook(), dishes = menuReady().filter(d => portionsOf(d) >= SG.convoySize);
     if (!b.met.includes(k.id)) b.met.push(k.id);
     if (seats < SG.convoySize || getTotalVesselsInVault() < SG.convoySize || !dishes.length) { pushEvent(_t`🚌 ${k.name} 的车队没找到合适的座位，开走了`); return; }
-    const dish = dishes[Math.floor(Math.random() * dishes.length)];
+    const dish = pickWeighted(dishes);
     pushEvent(_t`🚌 ${k.name} 带着车队来了`);
     for (let i = 0; i < SG.convoySize; i++) {
       let g = newGuest();
@@ -5732,7 +5733,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const list = s.special === 'taste' ? pool.filter(cleanDish) : s.special === 'swap' ? pool.filter(d => swapFood(d).length) : s.special === 'elder' ? pool.filter(d => freshElder(d, b))
       : s.special === 'convoy' ? pool.filter(d => d.id === s.want) : null;
     if (!list) return null;
-    return list.length ? { dish: list[Math.floor(Math.random() * list.length)], ok: true } : { dish: null, ok: false };
+    return list.length ? { dish: pickWeighted(list), ok: true } : { dish: null, ok: false };
   }
   // A loss of a little fame within what this minute may still lose, never below the floor. Returns the points lost.
   function smallFame(cost, why = 'wait') {
@@ -8279,7 +8280,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }, true);
   // The top handle can be dragged up or down to raise or lower the sheet, and tapped to toggle.
   const liftBtn = $('buildLift');
-  let sheetDrag = null, liftFromPointer = false;
+  let sheetDrag = null, liftedAt = 0;
   function sheetRange() {
     const panel = $('buildPanel'), baseH = panel.getBoundingClientRect?.().height || 260;
     const trayOpen = !$('buildTray').hidden;
@@ -8319,8 +8320,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (sheet?.style) sheet.style.height = '';
     if ($('buildTray').style) $('buildTray').style.bottom = '';
     if (e?.type === 'pointercancel') { liftSheet(d.startUp); return; }
-    liftFromPointer = true;
-    setTimeout(() => { liftFromPointer = false; }, 0);
+    liftedAt = Date.now();      // an iPhone sends the click of the same tap a little later: it must not turn the sheet round again
     if (!d.moved) { liftSheet(!d.startUp); return; }
     const dy = (e.clientY ?? d.lastY) - d.y;
     const curH = Math.max(d.baseH, Math.min(d.maxH, d.startH - dy));
@@ -8328,7 +8328,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     liftSheet(wantUp);
   };
   liftBtn.onpointerup = liftBtn.onpointercancel = endLiftDrag;
-  liftBtn.onclick = () => { if (liftFromPointer) { liftFromPointer = false; return; } liftSheet(!$('buildPanel').classList.contains('up')); };
+  liftBtn.onclick = () => { if (Date.now() - liftedAt < 500) return; liftSheet(!$('buildPanel').classList.contains('up')); };
   document.addEventListener('pointerdown', e => { if (editMode && !e.target?.closest?.('#buildPanel, #guideTalk, #guideCatch')) liftSheet(false); });
 
   // ---- Global Timers & HUD ----
@@ -8771,7 +8771,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const short = dishes.filter(d => Object.keys(d.materials || {}).length && !canCookDishFromVault(d));
     if (!short.length) return;
     state.farmMissed = (state.farmMissed || 0) + 1;
-    const lost = state.farmLost ||= {}, dish = short[Math.floor(Math.random() * short.length)];
+    const lost = state.farmLost ||= {}, dish = pickWeighted(short);
     for (const [id, n] of Object.entries(dish.materials)) if ((state.vault[id] || 0) < n) lost[id] = (lost[id] || 0) + n;
   }
   // Pieces one plot can bring within the hour, 0 for what cannot be grown yet or takes longer.

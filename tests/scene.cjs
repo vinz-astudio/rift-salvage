@@ -239,6 +239,7 @@ if (require.main === module) (async () => {
   assert(!sheet.classList.contains('up'), 'dragging the handle down lowers the sheet');
   liftBtn.onpointerdown({ clientY: 500, pointerId: 1 }); liftBtn.onpointerup({ clientY: 501, pointerId: 1 });
   assert(sheet.classList.contains('up'), 'tapping the handle toggles the sheet');
+  await new Promise(done => setTimeout(done, 20)); liftBtn.onclick(); assert(sheet.classList.contains('up'), 'the late click of the same tap does not turn it round again');
   sheet.classList.toggle('up', false); r.tab('look');
   let stopped = false, prevented = false;
   bodyEl.on.click({ target: { closest: () => null }, stopPropagation: () => { stopped = true; }, preventDefault: () => { prevented = true; } });
