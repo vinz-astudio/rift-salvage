@@ -260,6 +260,20 @@ for sheet, names in (('agy_tables.png', ('f_scrap_table', 'f_crate_table', 'f_ir
         im = common({name: cut(q)})[name]
         furn(name, lower(name, im) if name in LOWER else im)
 
+# the ultra-rare last cherry tree (cell 74): design "D" of its own 2x2 sheet, one view for all four sides
+rgb = np.asarray(Image.open('docs/art/source/sakura/agy.png').convert('RGB'))
+rgb = rgb[rgb.shape[0] // 2:, rgb.shape[1] // 2:]
+label, _ = __import__('scipy.ndimage').ndimage.label(rgb.min(2) > 236)
+edge = set(label[0]) | set(label[-1]) | set(label[:, 0]) | set(label[:, -1])
+tree = Image.fromarray(np.dstack([rgb, np.where(np.isin(label, [n for n in edge if n]), 0, 255).astype(np.uint8)]), 'RGBA')
+tree = tree.crop(tree.getbbox())
+k = 236 / max(tree.size)
+tree = tree.convert('RGBa').resize((round(tree.width * k), round(tree.height * k)), Image.LANCZOS).convert('RGBA')
+cell = Image.new('RGBA', (240, 240))
+cell.paste(tree, ((240 - tree.width) // 2, 238 - tree.height))
+put('details.webp', 74, cell)
+print('cherry tree card box', [int(v / 2.4) for v in cell.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox()])
+
 for name, a in atlases.items():
     path = pathlib.Path('art') / name
     if name.endswith('.png'):
