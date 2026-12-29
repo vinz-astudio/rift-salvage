@@ -98,14 +98,13 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   assert(get('advCard').innerHTML.includes('本场没有造成伤害。') && !get('advCard').innerHTML.includes('endRank'));
   E.record(s).used = 0;
   T.play(true); assert.equal(E.left(s), 2); assert(fight.spec.boss.endless && fight.spec.battle.total === 0); run(need[0] - 1); assert.equal(E.record(s).best, need[0] - 1); get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('撑了 71 秒，到第 3 环')); assert.equal(page().match(/class="event-goal /g).length, 4); assert.equal(E.met(s).length, 0);
-  // Start over from the pause menu: the run so far counts as when quitting, only a higher one replaces it, and no further try is used.
-  { const e = E.record(s), was = [e.used, e.best], over = damage => fight.spec.again({ damage, seconds: 30, rings: 2 });
-    T.play(true); const left = E.left(s), first = fight.spec.battle; assert(fight.spec.note.includes('重来不再扣次数'));
-    over(e.best + 10); assert.equal(e.best, was[1] + 10); assert(fight.spec.battle !== first && fight.spec.battle.total === 0); assert.equal(E.left(s), left);
-    over(3); assert.equal(e.best, was[1] + 10); assert.equal(E.left(s), left);
-    run(0); e.used = E.TRIES - 1;
-    T.play(true); const last = fight.spec.battle; over(1); assert(fight.spec.battle !== last && E.left(s) === 0, 'the last try of the day can start over'); run(0);
-    T.play(false); assert.equal(fight.spec.note, ''); const drill = fight.spec.battle; over(999999); assert(fight.spec.battle !== drill); assert.equal(e.best, was[1] + 10, 'practice writes nothing down'); run(0);
+  // Start over from the pause menu: the run given up is not kept, and no further try is used.
+  { const e = E.record(s), was = [e.used, e.best], over = () => fight.spec.again();
+    T.play(true); const left = E.left(s), first = fight.spec.battle; assert(fight.spec.note.includes('这一场不算成绩'));
+    first.total = 999999; over(); assert.equal(e.best, was[1]); assert(fight.spec.battle !== first && fight.spec.battle.total === 0); assert.equal(E.left(s), left);
+    run(was[1] + 10); assert.equal(e.best, was[1] + 10, 'the run that ends counts');
+    e.used = E.TRIES - 1; T.play(true); const last = fight.spec.battle; over(); assert(fight.spec.battle !== last && E.left(s) === 0, 'the last try of the day can start over'); run(0);
+    T.play(false); assert.equal(fight.spec.note, ''); const drill = fight.spec.battle; over(); assert(fight.spec.battle !== drill); assert.equal(e.best, was[1] + 10); run(0);
     e.used = was[0]; e.best = was[1]; }
   assert(page().includes('护盾、弹反和回心每场合计只能救 2 次') && !page().includes('弹反架势在活动里禁用'), 'week 1 tells its cap');
   T.play(true); run(need[1] + 7); assert.equal(E.record(s).best, need[1] + 7); assert.equal(JSON.stringify(E.waiting(s)), '["rave1","rave2"]'); assert.equal(E.met(s).join(), 'rave1,rave2');

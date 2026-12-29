@@ -452,9 +452,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const st = G.state, ev = now();
       if (real && !redo && !left(st)) return draw();
       const third = thirdOf(st, ev), kit = kitOf(st, ev), run = setUp(ev, third, kit), had = record(st).best;
-      // Starting over ends this run as quitting does: its damage counts, and only a higher one replaces it.
-      const again = so => { playing = false; if (G.state !== st) return; if (real && finish(st, ev.week, so.damage)) { G.touch(); G.save(); } play(real, real); };
-      const note = real ? _t('退出或重来，已经打出的伤害照算。用掉的次数不退还，重来不再扣次数。') : '';
+      // Starting over throws this run away: nothing of it is kept, and the new run takes its try.
+      const again = () => { playing = false; if (G.state === st) play(real, real); };
+      const note = real ? _t('退出：伤害照算，次数不退还。重来：这一场不算成绩，不再扣次数。') : '';
       if (!G.frenzy({ ...run, title: ev.boss.name, again, note }, ({ damage, seconds, rings }) => {
         playing = false;
         if (G.state !== st) return;                          // another save was loaded meanwhile
