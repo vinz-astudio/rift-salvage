@@ -145,7 +145,9 @@
   }
   const areaLabel = f => f.id.startsWith('o_') ? _t('仅室外') : f.outdoor ? _t('室内外皆可') : _t('仅室内');
   const outdoorIcons = { f_counter: 0, o_lantern: 6, o_planter: 8, o_holo: 12 };
-  const furnitureIcon = f => f?.pair != null
+  // A rug of art/rugs.webp shows its ready-made picture: rows 2 and 3, cell 10 + rug.
+  const rugIcon = k => `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/rugs.webp');background-size:500% 400%;--pos:${(10 + k) % 5 * 25}% ${Math.floor((10 + k) / 5) * 100 / 3}%"></span>`;
+  const furnitureIcon = f => f?.rug != null ? rugIcon(f.rug) : f?.pair != null
     ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
     : f && f.id in outdoorIcons
       ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
@@ -190,7 +192,7 @@
     if (!ct) return;
     const { cols, rows } = D.FLOORS[save.floor] || D.FLOORS[0];
     const inside = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
-    const free = (x, y) => inside(x, y) && !save.layout.some(n => n !== ct && D.covers(n, x, y));
+    const free = (x, y) => inside(x, y) && !save.layout.some(n => n !== ct && !D.isRug(n) && D.covers(n, x, y));
     const ok = (x, y, rot) => { const t = D.cashierTile({ x, y, rot }); return free(t.x, t.y); };
     const turn = (x, y) => [0, 1, 2, 3].map(k => ((ct.rot || 0) + k) % 4).find(r => ok(x, y, r));
     let rot = turn(ct.x, ct.y);
@@ -475,7 +477,7 @@
       const { cols, rows } = D.FLOORS[save.floor];
       let spot = null;
       for (let y = 0; y < rows && !spot; y++) for (let x = cols - 1; x >= 0 && !spot; x--) {
-        if (!save.layout.some(n => D.covers(n, x, y))) spot = { x, y };
+        if (!save.layout.some(n => !D.isRug(n) && D.covers(n, x, y))) spot = { x, y };
       }
       spot ||= { x: cols - 1, y: 0 };
       save.layout.unshift({ uid: save.nextUid++, id: 'f_counter', x: spot.x, y: spot.y, rot: 0 });

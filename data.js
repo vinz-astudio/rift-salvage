@@ -224,7 +224,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_aquarium', pair: 4,      name: _t('荧光水母生态缸'), ico: '🪼', cat: 'decor', goldCost: 580, craftCost: { broken_glass: 3, acid_jelly: 1, old_battery: 1 }, patienceBonus: 0.15, speedBonus: 0.01, repBonus: 3, color: '#4b5ec7' },
     { id: 'f_trophy_shelf', pair: 6,  name: _t('料理奖杯陈列架'), ico: '🏆', cat: 'decor', goldCost: 440, craftCost: { j_wood_plank: 2, porcelain_plate: 1, beast_pelvis: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 5, color: '#c7973e' },
     { id: 'f_holo_menu', pair: 14,     name: _t('全息投影菜单牌'), ico: '📽️', cat: 'decor', outdoor: true, lure: 0.14, goldCost: 450, craftCost: { scrap_wire: 2, old_battery: 2 }, patienceBonus: 0.08, speedBonus: 0.06, repBonus: 2, color: '#4bc7b5' },
-    { id: 'f_carpet_rug',    name: _t('拼布防尘地毯'), ico: '🧶', cat: 'decor', goldCost: 240,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.1, speedBonus: 0,    repBonus: 1, color: '#8f4754' },
+    { id: 'f_carpet_rug',    name: _t('拼布防尘地毯'), ico: '🧶', cat: 'rug', size: [2, 2], goldCost: 240,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.1, speedBonus: 0,    repBonus: 1, color: '#8f4754' },
     { id: 'f_counter',       name: _t('收银柜台'),     ico: '🧾', cat: 'counter', required: true, goldCost: 0, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, color: '#9c6b45', bonusText: _t('自带必放家具 · 结账与发薪柜台（不可收回）') },
     { id: 'f_coffee', name: _t('薄荷咖啡机'), pair: 16, ico: '☕', cat: 'decor', goldCost: 400, craftCost: { copper_coil: 1, scrap_wire: 1, j_iron_kettle: 1 }, patienceBonus: 0.06, speedBonus: 0.06, repBonus: 3, color: '#68a892' },
     { id: 'f_cactus', name: _t('日轮仙人掌'), pair: 18, ico: '🌵', cat: 'decor', outdoor: true, lure: 0.06, goldCost: 150, craftCost: { wet_mud: 2, cracked_bowl: 1 }, patienceBonus: 0.06, speedBonus: 0, repBonus: 0, color: '#89a552' },
@@ -254,7 +254,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Ultra-rare (RARES): never made or sold. One drawing for all four sides.
     { id: 'f_starglobe', name: _t('星空玻璃球'), rare: true, pair: 72, ico: '🔮', cat: 'decor', goldCost: 3000, craftCost: {}, patienceBonus: 0.15, speedBonus: 0.01, repBonus: 3, color: '#4c4a8c' },
     { id: 'f_sakura', name: _t('末日最后一棵樱花'), rare: true, pair: 74, ico: '🌸', cat: 'decor', outdoor: true, lure: 0.14, goldCost: 3000, craftCost: {}, patienceBonus: 0.12, speedBonus: 0, repBonus: 5, color: '#e88f86' },
+    // Rugs lie under other furniture (isRug, roomFits), so they cost no floor and bring little: each design counts once (getLayoutBonuses).
+    // size: [cells along x, cells along y] at rot 0; an odd rot swaps them. rug: the cell in art/rugs.webp (k: flat texture, 10 + k: the picture for cards).
+    { id: 'f_rug_sack', name: _t('麻袋门垫'), ico: '🟫', cat: 'rug', size: [1, 1], rug: 0, goldCost: 60, craftCost: { old_cloth: 1, j_rope_coil: 1 }, patienceBonus: 0.02, speedBonus: 0, repBonus: 0, color: '#a8875a' },
+    { id: 'f_rug_tyre', name: _t('轮胎编圆垫'), ico: '⚫', cat: 'rug', size: [1, 1], rug: 1, goldCost: 90, craftCost: { j_tire_chunk: 1, j_rope_coil: 1 }, patienceBonus: 0.03, speedBonus: 0, repBonus: 0, color: '#4a4440' },
+    { id: 'f_rug_flour', name: _t('面粉袋长条毯'), ico: '🌾', cat: 'rug', size: [1, 2], rug: 2, goldCost: 130, craftCost: { old_cloth: 2, j_newspaper: 1 }, patienceBonus: 0.04, speedBonus: 0, repBonus: 0, color: '#d8c9a3' },
+    { id: 'f_rug_road', name: _t('旧路标走道毯'), ico: '🚧', cat: 'rug', size: [1, 3], rug: 3, goldCost: 220, craftCost: { rust_plate: 1, j_canvas_tarp: 1, rust_nail: 1 }, patienceBonus: 0.03, speedBonus: 0.01, repBonus: 0, color: '#e0a53a' },
+    { id: 'f_rug_flower', name: _t('花布圆毯'), ico: '🌺', cat: 'rug', size: [2, 2], rug: 4, goldCost: 280, craftCost: { old_cloth: 3, j_rope_coil: 1 }, patienceBonus: 0.04, speedBonus: 0, repBonus: 1, color: '#d9705a' },
+    { id: 'f_rug_army', name: _t('军绿行军毯'), ico: '🪖', cat: 'rug', size: [2, 3], rug: 5, goldCost: 340, craftCost: { j_canvas_tarp: 2, old_cloth: 1, rust_nail: 1 }, patienceBonus: 0.05, speedBonus: 0.01, repBonus: 0, color: '#6b7a45' },
+    { id: 'f_rug_red', name: _t('旧世红毯'), ico: '🟥', cat: 'rug', size: [1, 4], rug: 6, goldCost: 420, craftCost: { old_cloth: 3, tough_leather: 1, j_rope_coil: 1 }, patienceBonus: 0.04, speedBonus: 0, repBonus: 2, color: '#a8333a' },
+    { id: 'f_rug_hide', name: _t('变异兽毛毯'), ico: '🐾', cat: 'rug', size: [2, 2], rug: 7, goldCost: 480, craftCost: { tough_leather: 2, j_rope_coil: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#9c7a5a' },
+    { id: 'f_rug_grand', name: _t('旧世大花毯'), ico: '🏵️', cat: 'rug', size: [3, 3], rug: 8, goldCost: 800, craftCost: { old_cloth: 4, tough_leather: 2, copper_coil: 1 }, patienceBonus: 0.08, speedBonus: 0, repBonus: 2, color: '#8f3f4c' },
   ];
+  const RUGS = new Map(FURNITURE.filter(f => f.cat === 'rug').map(f => [f.id, f]));
+  // A rug is the bottom layer of the floor: other pieces stand on it, it never blocks a path, a seat, the door, a post or the cashier.
+  const isRug = x => RUGS.has(typeof x === 'string' ? x : x?.id);
 
   // What a piece does, in words, always from its numbers.
   for (const f of FURNITURE) f.bonusText ??= [
@@ -262,7 +276,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f.speedBonus && (f.cat === 'stove' ? _t`本炉速度 +${Math.round(f.speedBonus * 100)}%` : _t`出餐 +${Math.round(f.speedBonus * 100)}%`),
     f.patienceBonus && _t`耐心消耗 -${Math.round(f.patienceBonus * 100)}%`,
     f.repBonus && _t`涨名声 +${f.repBonus}%`,
-    f.lure && _t`可放店外（招客 +${Math.round(f.lure * 100)}%）`
+    f.lure && _t`可放店外（招客 +${Math.round(f.lure * 100)}%）`,
+    f.cat === 'rug' && _t('上面还能摆家具 · 同款只算一次')
   ].filter(Boolean).join(' · ');
 
   const STAFF_TEMPLATES = [
@@ -676,7 +691,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // x,y is always the minimum corner. The long rail runs along +y at rotation 0.
   const LONG = new Set(['f_counter', 'f_aquarium', 'f_trophy_shelf', 'f_bench', 'f_piano']);
   function footprint({id, rot = 0}) {
-    if (id === 'f_carpet_rug') return [2, 2];
+    const rug = RUGS.get(id);
+    if (rug) return rot % 2 ? [rug.size[1], rug.size[0]] : [rug.size[0], rug.size[1]];
     if (LONG.has(id)) return rot % 2 ? [2, 1] : [1, 2];
     return [1, 1];
   }
@@ -694,21 +710,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const pos = Math.floor(margin + Math.max(0,Math.min(1,front?.door ?? .5)) * (len-2*margin));
     return left ? [pos,fl.rows-1] : [fl.cols-1,pos];
   }
+  // Two layers: rugs on the floor, everything else on top. A piece only meets pieces of its own layer; a rug may also lie
+  // on the door cell, a post or the cashier's cell.
   function roomFits(n, fl, layout, posts, front, except) {
     const ct = layout.find(a => a.id === 'f_counter' && a !== except);
     const cash = ct && cashierTile(ct);
     const [doorX,doorY] = roomDoor(fl, front);
-    const solid = n.id !== 'f_carpet_rug';
+    const solid = !isRug(n);
     return floorCells(n).every(([x,y]) =>
       Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < fl.cols && y < fl.rows &&
-      !(cash && cash.x === x && cash.y === y) &&
+      !(solid && cash && cash.x === x && cash.y === y) &&
       !(solid && x === doorX && y === doorY) &&
       !(solid && Object.values(posts || {}).some(p => p && p.x === x && p.y === y)) &&
-      !layout.some(a => a !== except && covers(a,x,y)));
+      !layout.some(a => a !== except && isRug(a) !== solid && covers(a,x,y)));
   }
   // How many pieces (and the cashier's cell) nobody can walk up to from the door.
   function cutOff(layout, fl, front) {
-    const solid = layout.filter(n => n.id !== 'f_carpet_rug'), taken = new Set(solid.flatMap(n => floorCells(n).map(c => c.join())));
+    const solid = layout.filter(n => !isRug(n)), taken = new Set(solid.flatMap(n => floorCells(n).map(c => c.join())));
     const around = ([x,y]) => [[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
     const door = roomDoor(fl,front), seen = new Set([door.join()]), todo = [door];
     while (todo.length) for (const c of around(todo.pop())) {
@@ -731,7 +749,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (let turn = 0; turn < 4; turn++) {
         const c = {...ct,...p,rot: ((ct.rot || 0)+turn)%4}, t = cashierTile(c);
         if (!roomFits(c,fl,[],posts,front) || t.x < 0 || t.y < 0 || t.x >= fl.cols || t.y >= fl.rows) continue;
-        const under = others.filter(a => covers(a,t.x,t.y) || floorCells(c).some(([x,y]) => covers(a,x,y)));
+        const under = others.filter(a => !isRug(a) && (covers(a,t.x,t.y) || floorCells(c).some(([x,y]) => covers(a,x,y))));   // the desk and its cashier stand on rugs
         const room = [c, ...others.filter(a => !under.includes(a))], aside = [], lost = [];
         for (const n of under) {
           const before = fresh ? cutOff(room,fl,front) : 0;
@@ -899,7 +917,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // from materials alone, without gold, at the diner or in the field.
   // Cells by outline: tables and the rug lie, tall pieces stand, lamps and signs are narrow, small pieces are square. Nothing takes more than 8 cells.
   const FURN_CELLS = { f_carpet_rug: [3, 2], f_neon_sign: [1, 2], f_shroom_lamp: [1, 2], f_cactus: [1, 2], f_fan: [1, 2], f_lampjar: [1, 2], f_starglobe: [1, 2], f_sakura: [2, 2],
-    f_potted_moss: [2, 2], f_rust_cat: [2, 2], f_coffee: [2, 2], f_spool: [2, 2], f_tireflower: [2, 2] };
+    f_potted_moss: [2, 2], f_rust_cat: [2, 2], f_coffee: [2, 2], f_spool: [2, 2], f_tireflower: [2, 2],
+    // Rugs travel rolled up: the longer the rug, the longer the roll.
+    f_rug_sack: [2, 1], f_rug_tyre: [2, 2], f_rug_flour: [3, 1], f_rug_road: [3, 1], f_rug_flower: [3, 2], f_rug_army: [3, 2], f_rug_red: [4, 1], f_rug_hide: [3, 2], f_rug_grand: [4, 2] };
   const furnSize = f => FURN_CELLS[f.id] || (f.cat === 'table' ? [3, 2] : [2, 3]);
   const rect = ([w, h]) => Array.from({ length: w * h }, (_, i) => [i % w, Math.floor(i / w)]);
   const costTier = gold => gold < 100 ? 0 : gold < 250 ? 1 : gold < 500 ? 2 : 3;
@@ -1564,7 +1584,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     UR_RECIPES: [], COLLECTION: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, ORDER_WEIGHT, dishOrderWeight, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
-    getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, footprint, covers, floorCells, roomFits, roomDoor, fitLargePieces,
+    getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, isRug, footprint, covers, floorCells, roomFits, roomDoor, cutOff, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,

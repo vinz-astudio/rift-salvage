@@ -2,9 +2,11 @@
   function getLayoutBonuses() {
     const furnMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
     let tables = 0, speedBonus = 0, patienceBonus = 0, repBonus = 0;
+    const rugs = new Set();      // a rug costs no floor, so each design counts once: two of one rug bring what one brings
     for (const node of state.layout) {
       const f = furnMap[node.id];
       if (!f) continue;
+      if (D.isRug(f)) { if (rugs.has(f.id)) continue; rugs.add(f.id); }
       if (f.cat === 'table') tables++;
       if (f.cat !== 'stove') speedBonus += f.speedBonus || 0;
       patienceBonus += f.patienceBonus || 0;

@@ -1,6 +1,6 @@
   // ---- Layout Edit Mode ----
   // A catalogue below, one piece in hand on the floor or wall, and its keys right beside it.
-  const BUILD_TABS = [['table', _t('餐桌')], ['stove', _t('炉灶')], ['decor', _t('摆设')], ['post', _t('站位')], ['wall', _t('窗与挂饰')], ['look', _t('墙与地')], ['front',_t('门面')]];
+  const BUILD_TABS = [['table', _t('餐桌')], ['stove', _t('炉灶')], ['decor', _t('摆设')], ['rug', _t('地毯')], ['post', _t('站位')], ['wall', _t('窗与挂饰')], ['look', _t('墙与地')], ['front',_t('门面')]];
   const POST_ROLES = [
     { id: 'boss', name: _t('老板站位'), ico: '👑', color: '#f0a84b', spriteId: 0 },
     { id: 'chef', name: _t('厨师站位'), ico: '👨‍🍳', color: '#ff8a5c', spriteId: 5 },
@@ -26,13 +26,15 @@
   const onCashier = (x, y, except) => { const ct = state.layout.find(n => n.id === 'f_counter'); if (!ct || ct === except) return false; const t = D.cashierTile(ct); return t.x === x && t.y === y; };
   const roomFree = (n, except) => D.roomFits(n, D.FLOORS[state.floor], state.layout, state.posts, state.front, except);
   const floorFree = (x,y,except) => roomFree({x,y},except);
+  // The piece standing on a cell, never a rug under it.
+  const solidAt = (x, y) => state.layout.find(n => !D.isRug(n) && D.covers(n, x, y));
   const doorFree = front => {
     const [x,y] = D.roomDoor(D.FLOORS[state.floor],front);
-    return !state.layout.some(n => n.id !== 'f_carpet_rug' && D.covers(n,x,y));
+    return !solidAt(x, y);
   };
-  const cashierOk = (x, y, rot, self) => { const t = D.cashierTile({ x, y, rot }); return t.x >= 0 && t.y >= 0 && t.x < D.FLOORS[state.floor].cols && t.y < D.FLOORS[state.floor].rows && !Object.values(state.posts || {}).some(p => p && p.x === t.x && p.y === t.y) && !state.layout.some(n => n !== self && D.covers(n, t.x, t.y)); };
+  const cashierOk = (x, y, rot, self) => { const t = D.cashierTile({ x, y, rot }); return t.x >= 0 && t.y >= 0 && t.x < D.FLOORS[state.floor].cols && t.y < D.FLOORS[state.floor].rows && !Object.values(state.posts || {}).some(p => p && p.x === t.x && p.y === t.y) && !state.layout.some(n => n !== self && !D.isRug(n) && D.covers(n, t.x, t.y)); };
   const postFree = (x, y, role) => x >= 0 && y >= 0 && x < D.FLOORS[state.floor].cols && y < D.FLOORS[state.floor].rows && !onCashier(x, y)
-    && !state.layout.some(n => n.id !== 'f_carpet_rug' && D.covers(n,x,y))
+    && !solidAt(x, y)
     && !Object.entries(visiblePosts()).some(([r, p]) => r !== role && p && p.x === x && p.y === y);
   const postAt = at => typeof at[0] === 'number' ? Object.entries(visiblePosts()).find(([, p]) => p && p.x === at[0] && p.y === at[1]) : null;
   const wallFree = (side, slot, id, except) => slot >= 0 && slot + wideOf(id) <= wallLength(side)
@@ -238,7 +240,11 @@
     if (stationDefs.has(id)) refitOrders();
     saveState(); select(null);
   }
-  const pieceAt = at => typeof at[0] === 'string' ? state.walls.items.find(n => n.side === at[0] && at[1] >= n.slot && at[1] < n.slot + wideOf(n.id)) : state.layout.find(n => D.covers(n,at[0],at[1]));
+  // A cell with a piece on a rug gives the piece; the rug is taken from a cell where nothing stands on it.
+  const pieceAt = at => typeof at[0] === 'string' ? state.walls.items.find(n => n.side === at[0] && at[1] >= n.slot && at[1] < n.slot + wideOf(n.id))
+    : solidAt(at[0], at[1]) || state.layout.find(n => D.isRug(n) && D.covers(n,at[0],at[1]));
+  // A post on a rug is picked before the rug, except while the rugs are being laid.
+  const postFirst = at => buildTab === 'post' || !pieceAt(at) || (D.isRug(pieceAt(at)) && buildTab !== 'rug');
   function tapOutdoor(x, y) {
     if (!editMode) return;
     if (draft?.kind === 'floor' && isOutdoorFurn(draft.id) && outdoorFree(x, y)) {
@@ -259,13 +265,13 @@
       dragDraft(at, 'floor'); dropDraft(); return;
     }
     const pHit = postAt(at);
-    if (pHit && (buildTab === 'post' || !pieceAt(at))) {
+    if (pHit && postFirst(at)) {
       const [role] = pHit;
       if (draft?.kind === 'post' && draft.role === role) select(null);
       else selectPost(role);
       return;
     }
-    if (draft?.kind === 'post' && typeof at[0] === 'number' && !pieceAt(at) && postFree(at[0], at[1], draft.role)) {
+    if (draft?.kind === 'post' && typeof at[0] === 'number' && !solidAt(at[0], at[1]) && postFree(at[0], at[1], draft.role)) {
       draft.from.x = at[0]; draft.from.y = at[1];
       cue('make'); saveState(); selectPost(draft.role);
       return;
@@ -288,7 +294,7 @@
       return true;
     }
     const pHit = postAt(at);
-    if (pHit && (buildTab === 'post' || !pieceAt(at))) {
+    if (pHit && postFirst(at)) {
       if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
       cue('tap'); selectPost(pHit[0]);
       return true;
@@ -359,7 +365,7 @@
   }).join(' · ') + (planned(f) ? ' · ' + planPic() + _t('已有图纸，不用金币') : ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${D.money(f.goldCost)}</span>`);
 
   // The catalogue rises while the player looks through it, and goes down again as soon as the diner is needed.
-  const FURNITURE_TABS = ['table', 'stove', 'decor', 'wall'];
+  const FURNITURE_TABS = ['table', 'stove', 'decor', 'rug', 'wall'];
   const LOOK_TABS = ['look', 'front'];
   const SHEET_TABS = [...FURNITURE_TABS, ...LOOK_TABS];
   const buildPic = f => FURN_BOX[f.id] ? `<span class="build-pic">${furnPicHtml(f.id, 76, 62, '1px')}</span>` : f.id.startsWith('w_') ? wallIcon(f) : furnitureIcon(f);
@@ -475,7 +481,8 @@
         setTimeout(() => { const one = body.querySelector?.('.build-card.on'); if (one) body.scrollTop = one.offsetTop - body.offsetTop; }, 300);   // once the list has stopped: the picked card stays in view
       };
     });
-    info.innerHTML = (wall ? _t('窗与挂饰只看喜好，不影响数值。') : furnitureTotals()) + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。'));
+    info.innerHTML = (wall ? _t('窗与挂饰只看喜好，不影响数值。') : furnitureTotals()) + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。')
+      : buildTab === 'rug' ? _t('地毯铺在地上，桌子、炉灶和摆设都能压在上面。地毯之间不能叠。同一款摆几张，加成只算一次。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。'));
   }
   function setBuildMode(on) {
     if (on && visitScene) window.RIFT_SOCIAL?.leave();

@@ -9,7 +9,9 @@ for(const {id} of D.FURNITURE) for(let rot=0;rot<4;rot++){
   s.layout=[n];
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
     assert.equal(g.pieceAt([x,y]),n);
-    assert(!D.roomFits({id:'f_cactus',x,y},fl,[n]));
+    // A rug is the bottom layer: a piece on top meets nothing there, another rug does (tests/rugs.cjs).
+    if(D.isRug(n)){ assert.equal(D.roomFits({id:'f_cactus',x,y},fl,[n]),D.roomFits({id:'f_cactus',x,y},fl,[])); assert(!D.roomFits({id:'f_rug_sack',x,y},fl,[n])); }
+    else assert(!D.roomFits({id:'f_cactus',x,y},fl,[n]));
   }
   assert(!D.roomFits({...n,x:fl.cols-w+1},fl,[]));
   assert(!D.roomFits({...n,y:fl.rows-h+1},fl,[]));
