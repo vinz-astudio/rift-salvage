@@ -56,16 +56,19 @@
   }
   // Where a piece of furniture sits in its picture, in hundredths: left, top, right, bottom.
   const FURN_BOX = { f_scrap_table: [3, 12, 97, 86], f_crate_table: [3, 8, 97, 91], f_iron_booth: [3, 8, 96, 92], f_velvet_booth: [3, 12, 97, 88], f_barrel_stove: [27, 3, 73, 97], f_shroom_lamp: [25, 3, 74, 97],
-    f_potted_moss: [14, 3, 86, 97], f_water_fountain: [14, 3, 85, 97], f_holo_menu: [26, 42, 73, 99], f_carpet_rug: [3, 28, 96, 76], f_gas_range: [23, 32, 77, 99], f_reactor_oven: [23, 32, 77, 99], f_neon_sign: [27, 15, 72, 99],
-    f_rust_cat: [29, 43, 71, 99], f_jukebox: [25, 21, 75, 99], f_fridge_display: [27, 24, 73, 99], f_aquarium: [20, 19, 80, 98], f_trophy_shelf: [23, 26, 77, 99], f_coffee: [25, 25, 75, 99], f_cactus: [28, 31, 72, 99],
+    f_potted_moss: [14, 3, 86, 97], f_water_fountain: [14, 3, 85, 97], f_holo_menu: [15, 25, 86, 96], f_carpet_rug: [3, 25, 97, 74], f_gas_range: [17, 6, 83, 96], f_reactor_oven: [14, 5, 86, 96], f_neon_sign: [27, 15, 72, 99],
+    f_rust_cat: [29, 43, 71, 99], f_jukebox: [20, 8, 79, 96], f_fridge_display: [27, 24, 73, 99], f_aquarium: [20, 19, 80, 98], f_trophy_shelf: [17, 7, 83, 96], f_coffee: [25, 25, 75, 99], f_cactus: [28, 31, 72, 99],
     f_spool: [23, 52, 77, 98], f_hood: [21, 47, 79, 99], f_vending: [28, 24, 72, 99], f_arcade: [28, 24, 72, 99], f_bookshelf: [27, 28, 73, 99], f_fan: [31, 29, 69, 99], f_heater: [31, 43, 69, 99], f_robot: [31, 29, 69, 99],
     f_tireflower: [23, 52, 77, 99], f_kiln: [22, 35, 78, 99], f_lampjar: [35, 24, 65, 99], f_bench: [21, 36, 79, 99], f_piano: [18, 24, 82, 99],
     f_manhole: [23, 52, 77, 98], f_tyre: [22, 53, 78, 98], f_mosaic: [21, 52, 79, 99], f_roadsign: [21, 51, 79, 99], f_wok: [23, 33, 77, 99], f_steamer: [26, 27, 74, 99],
-    f_starglobe: [25, 25, 75, 99], f_sakura: [23, 32, 77, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99] };
+    f_starglobe: [25, 25, 75, 99], f_sakura: [10, 0, 90, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99],
+    // The rugs of rugs.webp (rows 2 and 3): a flat lozenge across the cell. Measure again once the picture is in.
+    ...Object.fromEntries(D.FURNITURE.filter(f => f.rug != null).map(f => [f.id, [3, 22, 97, 80]])) };
   function furnPicHtml(id, w, h, unit) {
-    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, n = paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? D.PAIR_ROWS : 4;
-    const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), sx = Math.min(w * .94 / (r - l), k * 1.22), sy = Math.min(h * .94 / (b - t), k * 1.22), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
-    return `<span class="item-pic furn" style="--u:${unit};width:${u(sx * (r - l))};height:${u(sy * (b - t))};background-image:url('./art/${paired ? 'details.webp' : 'furn-icons.png'}');background-size:${u(cols * sx)} ${u(rows * sy)};background-position:${u(-(n % cols + l) * sx)} ${u(-(Math.floor(n / cols) + t) * sy)}" aria-hidden="true"></span>`;
+    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, rug = f.rug != null;
+    const n = rug ? 10 + f.rug : paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? D.PAIR_ROWS : 4, sheet = rug ? 'rugs.webp' : paired ? 'details.webp' : 'furn-icons.png';
+    const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
+    return `<span class="item-pic furn" style="--u:${unit};width:${u(k * (r - l))};height:${u(k * (b - t))};background-image:url('./art/${sheet}');background-size:${u(cols * k)} ${u(rows * k)};background-position:${u(-(n % cols + l) * k)} ${u(-(Math.floor(n / cols) + t) * k)}" aria-hidden="true"></span>`;
   }
   // The same picture in a square of 1em.
   function itemArtHtml(def) {

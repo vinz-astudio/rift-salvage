@@ -48,23 +48,25 @@
     b.min.at(-1)[k + 1] += n;
   }
   function book(kind, gold) { if (gold > 0) enter(state.books, BOOK_KEYS.indexOf(kind), gold, 5); }
-  // Every change of the reputation goes through here: up, or down for a reason of FAME_KEYS. Never below zero.
-  // Returns the points really moved. A loss is one counted event unless `silent` (blame() counts once per reason itself).
+  // Every change of the reputation goes through here: up, or down for a reason of FAME_KEYS. Never below zero, never raised above D.FAME.top
+  // (a save that is above keeps what it has). Returns the points really moved. A loss is one counted event unless `silent` (rateGuest() counts itself).
   function moveFame(kind, n, silent) {
-    n = kind === 'up' ? n : Math.min(n, state.rep);
+    n = kind === 'up' ? Math.min(n, D.FAME.top - state.rep) : Math.min(n, state.rep);
     if (!(n > 0)) return 0;
     state.rep += kind === 'up' ? n : -n;
     enter(state.books.fame, FAME_KEYS.indexOf(kind), n, FAME_WIDTH);
     if (kind !== 'up' && !silent) countFame(kind);
     return n;
   }
-  // Fame won or lost in a knife duel (duel.js), never below the floor. The rows by reason are about guests; today's sum of the duels stands beside them (RIFT_DUEL.netToday). Returns the points really moved.
+  // Fame won or lost in a knife duel (duel.js), never below the floor nor raised above the top. The rows by reason are about guests; today's sum of the duels stands beside them (RIFT_DUEL.netToday). Returns the points really moved.
+  // It is outside today's allowance: afterwards the rating (rateGuest) brings lost points back and takes won ones off again.
   function stakeFame(n) {
-    const moved = Math.max(n, Math.min(0, D.FAME.floor - state.rep));
+    const moved = Math.min(Math.max(n, Math.min(0, D.FAME.floor - state.rep)), Math.max(0, D.FAME.top - state.rep));
     if (moved) { state.rep += moved; pushEvent(moved > 0 ? _t`🔪 踢馆赢了，名声 +${moved}` : _t`🔪 踢馆输了，名声 −${-moved}`); }
     return moved;
   }
-  function countFame(kind) { const k = FAME_KEYS.indexOf(kind); if (k > 0) state.books.fame.min.at(-1)[5 + k]++; }
+  // One event for a reason of a loss, also when it took no point (then the minute is opened with nothing in it).
+  function countFame(kind) { const k = FAME_KEYS.indexOf(kind); if (k > 0) { enter(state.books.fame, k, 0, FAME_WIDTH); state.books.fame.min.at(-1)[5 + k]++; } }
   // { mins: minutes covered, up to 60; hour and today: { in, food, pay, fine, out, net }; big: spent once today }
   function readBooks() {
     const { b, mins, hour } = openBook(state.books), sums = a => { const out = a[1] + a[2] + a[3]; return { in: a[0], food: a[1], pay: a[2], fine: a[3], out, net: a[0] - out }; };
