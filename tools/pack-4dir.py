@@ -11,6 +11,68 @@ SRC = pathlib.Path(sys.argv[1])          # folder holding the sheets
 S, FOOT_Y, MAX_W, MAX_H = 240, 228, 224, 214
 
 
+def board_of(rgb):
+    """The hologram board: the largest solid cyan area, logo included."""
+    r, g, b = rgb[..., 0].astype(int), rgb[..., 1].astype(int), rgb[..., 2].astype(int)
+    lab, _ = nd.label((r < 90) & (g > 185) & (b > 185))
+    n = np.bincount(lab.ravel())
+    n[0] = 0
+    return nd.binary_fill_holes(nd.binary_closing(lab == n.argmax(), iterations=2))
+
+
+def edges(mask):
+    """A board stands upright: left x, right x, the slanted top edge (slope, offset) and the height."""
+    xs = np.where(mask.any(axis=0))[0]
+    mid = np.arange(int(np.percentile(xs, 15)), int(np.percentile(xs, 85)))
+    top = mask[:, mid].argmax(axis=0)
+    height = np.median(mask[:, mid].sum(axis=0))
+    return xs[0], xs[-1], np.polyfit(mid, top, 1), height
+
+
+DRAWN_SLANT = -.31     # how much the bowl of the front-right drawing already leans (screen rise per pixel)
+
+
+def logo_of(rgb, mask):
+    """The white picture on a board: every light shape inside the frame except the four corner marks."""
+    x0, x1, top, h = edges(mask)
+    lab, n = nd.label(nd.binary_erosion(mask, iterations=13) & (rgb[..., 0] > 45))
+    keep = np.zeros_like(mask)
+    for i in range(1, n + 1):
+        ys, xs = np.where(lab == i)
+        u, v = (xs.mean() - x0) / (x1 - x0), (ys.mean() - np.polyval(top, xs.mean())) / h
+        frame = xs.max() - xs.min() > .7 * (x1 - x0) or ys.max() - ys.min() > .7 * h
+        if not frame and not (abs(u - .5) > .28 and abs(v - .5) > .28):
+            keep[ys, xs] = True
+    return nd.binary_dilation(keep, iterations=3)
+
+
+def same_logo(views):
+    """One logo for every direction: taken from the front-right board, never flipped, leaning with each board."""
+    src = np.asarray(views['FR']).astype(np.float32)
+    board = board_of(src)
+    ink = np.where(logo_of(src, board), np.clip((src[..., 0] - 40) / 200, 0, 1), 0)
+    cy, cx = [np.mean(i) for i in np.where(board)]
+    own = edges(board)[2][0]
+    for d in ('FL', 'BR', 'BL'):       # the front-right board is the original and stays untouched
+        im = np.asarray(views[d]).astype(np.float32)
+        mask = board_of(im)
+        old = logo_of(im, mask)
+        near = nd.distance_transform_edt(old, return_distances=False, return_indices=True)
+        filled = im[near[0], near[1]]
+        filled = nd.gaussian_filter(filled, (5, 5, 0))
+        im = np.where(old[..., None], filled, im)
+        slope = edges(mask)[2][0]
+        ty, tx = [np.mean(i) for i in np.where(mask)]
+        yy, xx = np.mgrid[:im.shape[0], :im.shape[1]].astype(np.float32)
+        u = xx - tx
+        v = yy - ty - slope * u
+        lean = own if slope < 0 else DRAWN_SLANT      # a board leaning the same way gets the drawing as it is
+        a = nd.map_coordinates(ink, [cy + v + lean * u, cx + u], order=1)[..., None]
+        im = im * (1 - a) + np.array([244, 255, 255]) * a
+        views[d] = Image.fromarray(im.round().astype(np.uint8), 'RGB')
+    return views
+
+
 def cut(im, glow=False):
     rgb = np.asarray(im.convert('RGB')).astype(np.float32)
     dist = np.linalg.norm(255 - rgb, axis=2)
@@ -25,7 +87,8 @@ def cut(im, glow=False):
     out[band] = np.clip((rgb[band] - 255 * (1 - a)) / a, 0, 255)
     if glow:   # the light beam was painted over white: give it back its transparency
         r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-        beam = (g > 225) & (b > 225) & (r > 60) & (r < 235) & ~bg
+        board = nd.binary_dilation(board_of(rgb), iterations=3)   # the board itself stays solid
+        beam = (g > 225) & (b > 225) & (r > 60) & (r < 235) & ~bg & ~board
         t = np.clip((255 - r[beam]) / 215, .12, 1)
         out[beam] = np.clip((rgb[beam] - 255 * (1 - t[:, None])) / t[:, None], 0, 255)
         alpha[beam] = t
@@ -58,11 +121,11 @@ def common(ims):
     return {d: cell(i, k) for d, i in ims.items()}
 
 
-# each sheet is a paint-over of the matching Blender base in tools/furniture-base/: front views on top, backs below
-SHEETS = {'f_counter': 'codex_counter_blender_v1.png', 'f_gas_range': 'codex_gas_range_blender_v1.png',
-          'f_holo_menu': 'codex_holo_menu_blender_v1.png'}
-pieces = {piece: common({d: cut(i, glow=piece == 'f_holo_menu') for d, i in quarters(name).items()})
-          for piece, name in SHEETS.items()}
+# the counter is a paint-over of its Blender base in tools/furniture-base/; the stove sheet holds the cute front drawings
+# with the back views painted over the base; the menu board is the earlier drawing with one logo
+counter = {d: cut(i) for d, i in quarters('codex_counter_blender_v1.png').items()}
+holo = {d: cut(i, glow=True) for d, i in same_logo(quarters('codex_holo_menu_4dir_v3.png')).items()}
+pieces = {'f_counter': common(counter), 'f_gas_range': common({d: cut(i) for d, i in quarters('codex_gas_range_back_v2.png').items()}), 'f_holo_menu': common(holo)}
 
 # direction -> (atlas, cell). Native pictures of each direction: see drawFurn4 in iso-scene.js.
 WHERE = {
