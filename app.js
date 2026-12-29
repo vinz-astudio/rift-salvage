@@ -5224,6 +5224,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const hasFood = (dish, cat) => Object.keys(dish.materials || {}).some(id => D.ITEMS[id]?.cat === cat);
   // The guest decides. A wish that is on the menu is ordered, one that is missing may end the visit. Food is taken only now.
   // Guests cannot see the pantry: they find out here that something is sold out, and leaving hungry costs reputation.
+  function pickWeighted(list) {
+    let total = 0;
+    for (const d of list) total += D.dishOrderWeight(d);
+    let r = Math.random() * total;
+    for (const d of list) { r -= D.dishOrderWeight(d); if (r <= 0) return d; }
+    return list[list.length - 1];
+  }
   function takeOrder(i, dishes, lb, coords) {
     const s = state.seats[i], ready = getTotalVesselsInVault() ? dishes.filter(canCookDishFromVault) : [];
     if (!ready.length) loseOrder(dishes);
@@ -5240,7 +5247,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return false;
     }
     if (!wished.length) slip(s, 'wish');
-    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pick[Math.floor(Math.random() * pick.length)];
+    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pickWeighted(pick);
     if (sp) s.spOk = sp.ok;
     if (s.special === 'swap' && s.spOk) { const foods = swapFood(dish); s.swap = foods[Math.floor(Math.random() * foods.length)]; }   // paid in food, not in gold
     if (s.special === 'rush') s.rushLeft = D.SPECIAL_GUEST_RULE.rushSec;
@@ -5254,7 +5261,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
       methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef, state.rep),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
-      eatDuration: 4 + Math.floor(Math.random() * 7)
+      eatDuration: 18 + Math.floor(Math.random() * 11)
     });
     if (Math.random() < D.LINGER.chance(state.rep)) { s.linger = true; s.eatDuration = D.LINGER.eat + Math.floor(Math.random() * D.LINGER.spread); }
     return true;
@@ -7291,13 +7298,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- The stock page of the kitchen: what is there, how much of it the menu uses in an hour, how long it lasts, and which kind to collect next.
   // Portions a second of a dish, when nothing is known yet: from the tables and the passers-by.
-  const guessPace = dishes => Math.min(D.FOOTFALL.perHour(state.rep), tableCount() * 3600 / D.FOOTFALL.visitSec) / 3600 / Math.max(1, dishes);
+  const guessPace = (dishes, share) => Math.min(D.FOOTFALL.perHour(state.rep), tableCount() * 3600 / D.FOOTFALL.visitSec) / 3600 * (share ?? 1 / Math.max(1, dishes));
   // What the menu uses: { id: { hour: pieces an hour, guess: some of it is an estimate, dishes: [names], bought: the chef buys it by himself } }.
   // A dish that sold nothing lately may simply have run out, so it is estimated and not taken for unwanted.
   function menuUse() {
     const dishes = getActiveMenuDishes().filter(d => !missingStations(dishMethods(d)).length && Object.keys(d.materials || {}).length), out = {}, chef = chefOrders(), keep = 1 - thriftNow();
+    const totalW = dishes.reduce((s, d) => s + D.dishOrderWeight(d), 0) || 1;
     for (const d of dishes) {
-      const sold = state.market.pace?.[d.id], known = sold > 0, hour = (known ? sold : guessPace(dishes.length)) * 3600 * keep, buys = chef && wantsAutoBuy(d) && !tooDear(d);
+      const sold = state.market.pace?.[d.id], known = sold > 0, hour = (known ? sold : guessPace(dishes.length, D.dishOrderWeight(d) / totalW)) * 3600 * keep, buys = chef && wantsAutoBuy(d) && !tooDear(d);
       for (const [id, k] of Object.entries(d.materials)) {
         if (!D.ITEMS[id]) continue;
         const u = out[id] ||= { hour: 0, guess: false, dishes: [], bought: false };
@@ -8076,6 +8084,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // The catalogue rises while the player looks through it, and goes down again as soon as the diner is needed.
   const FURNITURE_TABS = ['table', 'stove', 'decor', 'wall'];
+  const LOOK_TABS = ['look', 'front'];
+  const SHEET_TABS = [...FURNITURE_TABS, ...LOOK_TABS];
   const buildPic = f => FURN_BOX[f.id] ? `<span class="build-pic">${furnPicHtml(f.id, 76, 62, '1px')}</span>` : f.id.startsWith('w_') ? wallIcon(f) : furnitureIcon(f);
   function liftSheet(on) {
     const was = $('buildPanel').classList.contains('up');
@@ -8109,7 +8119,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintDraftBar();
     if (!editMode || pull?.live) return;      // redrawing the card under the finger would end the touch on iPhone
     $('buildTabs').innerHTML = BUILD_TABS.map(([id, name]) => `<button class="subtab-btn ${buildTab === id ? 'active' : ''}" data-build="${id}">${name}</button>`).join('');
-    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; liftSheet(FURNITURE_TABS.includes(buildTab)); renderBuild(); }; });
+    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; liftSheet(SHEET_TABS.includes(buildTab)); renderBuild(); }; });
     const body = $('buildBody'), info = $('buildInfo');
     paintTray(pickedPiece());
     pageTop(body, buildTab);
@@ -8129,7 +8139,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
       body.innerHTML = styleChoices + (styleMore ? `<p class="build-more">${_t`还有 ${styleMore} 件，扩建后开放`}</p>` : '') + colorChoices + doorChoices;
       if ($('btnMoveDoor')) {
-        $('btnMoveDoor').onclick = () => draft?.kind === 'door' ? select(null) : selectDoor();
+        $('btnMoveDoor').onclick = () => {
+          if (draft?.kind === 'door') select(null);
+          else { liftSheet(false); selectDoor(); }
+        };
       }
       body.querySelectorAll('[data-fstyle]').forEach(b => {
         b.onclick = () => {
@@ -8144,11 +8157,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           f.styleId = s.id; f.style = s.style; noteGuide('restyle');
           relocateOutdoorBlocked();
-          saveState(); updateHUD(); renderBuild();
+          saveState(); updateHUD(); liftSheet(false); renderBuild();
         };
       });
       body.querySelectorAll('[data-fcolor]').forEach(b => {
-        b.onclick = () => { f.color = b.dataset.fcolor; noteGuide('restyle'); saveState(); renderBuild(); };
+        b.onclick = () => { f.color = b.dataset.fcolor; noteGuide('restyle'); saveState(); liftSheet(false); renderBuild(); };
       });
 
       info.innerHTML = furnitureTotals() + '<br>' + _t('店外装饰摆放在地面，可拖动/转向/收回');
@@ -8156,7 +8169,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (buildTab === 'look') {
       info.innerHTML = _t('点一下就能看到效果。墙面和地面只看喜好，不影响数值。');
-      renderWallLooks(body, renderBuild);
+      renderWallLooks(body, () => { liftSheet(false); renderBuild(); });
       return;
     }
     if (buildTab === 'post') {
@@ -8256,8 +8269,66 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let browsing = 0;
   $('buildBody').onpointerdown = () => { browsing = Date.now(); };
   $('buildBody').onwheel = () => { browsing = Date.now(); };
-  $('buildBody').onscroll = () => { if (Date.now() - browsing < 1500 && FURNITURE_TABS.includes(buildTab)) { browsing = 0; liftSheet(true); } };
-  $('buildLift').onclick = () => liftSheet(!$('buildPanel').classList.contains('up'));
+  $('buildBody').onscroll = () => { if (Date.now() - browsing < 1500 && SHEET_TABS.includes(buildTab)) { browsing = 0; liftSheet(true); } };
+  $('buildBody').addEventListener?.('click', e => {
+    if (!editMode || !LOOK_TABS.includes(buildTab) || $('buildPanel').classList.contains('up')) return;
+    if (e.target?.closest?.('#btnMoveDoor')) return;
+    e.stopPropagation();
+    e.preventDefault();
+    liftSheet(true);
+  }, true);
+  // The top handle can be dragged up or down to raise or lower the sheet, and tapped to toggle.
+  const liftBtn = $('buildLift');
+  let sheetDrag = null, liftFromPointer = false;
+  function sheetRange() {
+    const panel = $('buildPanel'), baseH = panel.getBoundingClientRect?.().height || 260;
+    const trayOpen = !$('buildTray').hidden;
+    const factor = trayOpen ? ((window.innerHeight || 800) <= 600 ? 1.12 : 1.72) : 2.08;
+    return { baseH, maxH: baseH * factor };
+  }
+  liftBtn.onpointerdown = e => {
+    if (e.isPrimary === false) return;
+    const panel = $('buildPanel'), startUp = panel.classList.contains('up');
+    const { baseH, maxH } = sheetRange();
+    sheetDrag = { y: e.clientY, lastY: e.clientY, lastT: Date.now(), vel: 0, startUp, moved: false, baseH, maxH, startH: startUp ? maxH : baseH };
+    liftBtn.setPointerCapture?.(e.pointerId);
+  };
+  liftBtn.onpointermove = e => {
+    if (!sheetDrag) return;
+    const dy = e.clientY - sheetDrag.y;
+    const panel = $('buildPanel');
+    if (!sheetDrag.moved && Math.abs(dy) >= 6) {
+      sheetDrag.moved = true;
+      panel.classList.toggle('dragging', true);
+    }
+    if (sheetDrag.moved) {
+      const h = Math.max(sheetDrag.baseH, Math.min(sheetDrag.maxH, sheetDrag.startH - dy));
+      const sheet = panel.querySelector?.('.build-sheet');
+      if (sheet?.style) sheet.style.height = h + 'px';
+      if (!$('buildTray').hidden && $('buildTray').style) $('buildTray').style.bottom = (h + 8) + 'px';
+    }
+    const now = Date.now(), dt = now - sheetDrag.lastT;
+    if (dt > 0) sheetDrag.vel = (e.clientY - sheetDrag.lastY) / dt;
+    sheetDrag.lastY = e.clientY; sheetDrag.lastT = now;
+  };
+  const endLiftDrag = e => {
+    const d = sheetDrag; sheetDrag = null;
+    if (!d) return;
+    const panel = $('buildPanel'), sheet = panel.querySelector?.('.build-sheet');
+    panel.classList.toggle('dragging', false);
+    if (sheet?.style) sheet.style.height = '';
+    if ($('buildTray').style) $('buildTray').style.bottom = '';
+    if (e?.type === 'pointercancel') { liftSheet(d.startUp); return; }
+    liftFromPointer = true;
+    setTimeout(() => { liftFromPointer = false; }, 0);
+    if (!d.moved) { liftSheet(!d.startUp); return; }
+    const dy = (e.clientY ?? d.lastY) - d.y;
+    const curH = Math.max(d.baseH, Math.min(d.maxH, d.startH - dy));
+    const wantUp = d.vel < -0.35 ? true : d.vel > 0.35 ? false : (d.startUp ? dy < 30 && curH > (d.baseH + d.maxH) / 2 : dy <= -30 || curH > (d.baseH + d.maxH) / 2);
+    liftSheet(wantUp);
+  };
+  liftBtn.onpointerup = liftBtn.onpointercancel = endLiftDrag;
+  liftBtn.onclick = () => { if (liftFromPointer) { liftFromPointer = false; return; } liftSheet(!$('buildPanel').classList.contains('up')); };
   document.addEventListener('pointerdown', e => { if (editMode && !e.target?.closest?.('#buildPanel, #guideTalk, #guideCatch')) liftSheet(false); });
 
   // ---- Global Timers & HUD ----
@@ -9557,17 +9628,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');
     const cloud = window.RiftCloud;
     const nickRow = `
-        <div style="display:flex;gap:6px;align-items:center;">
+        <div class="acc-nick-row">
           <input type="text" id="accNicknameInput" value="${String(localAccount.nickname || '').replace(/"/g, '&quot;')}" maxlength="20" aria-label="${_t('店长昵称')}" class="type-in" />
           <button class="pill-btn ok" id="btnSaveNickname">${_t('保存昵称')}</button>
         </div>`;
     body.innerHTML = `
-      <div class="account-card" id="cloudSyncCard">
-        <div id="cloudSyncInner" style="display:flex;flex-direction:column;gap:8px;"></div>
-        ${nickRow}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="pill-btn amber" id="btnPickBossLook">${_t('🎭 更换老板造型')}</button>
-          ${cloud?.user ? `<button class="pill-btn danger" id="btnGoogleSignOut">${_t('🚪 退出登录')}</button>` : ''}
+      <div class="acc-pass" id="cloudSyncCard">
+        <div class="acc-pass-top" id="cloudSyncInner"></div>
+        <div class="acc-pass-body">
+          ${nickRow}
+          <div class="acc-actions">
+            <button class="pill-btn amber" id="btnPickBossLook">${_t('🎭 更换老板造型')}</button>
+            ${cloud?.user ? `<button class="pill-btn danger" id="btnGoogleSignOut">${_t('🚪 退出登录')}</button>` : ''}
+          </div>
         </div>
       </div>
       <div class="account-card gm-only">
@@ -9586,16 +9659,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const cTime = pendingCloudConflict.updatedAt ? new Date(pendingCloudConflict.updatedAt).toLocaleString() : _t('未知时间');
       const cloudDevice = DEVICES.includes(pendingCloudConflict.device) ? pendingCloudConflict.device + ' · ' : '';
       cloudBox.innerHTML = `
-        <div style="font-size:13px;color:#ffd49d;">${_t('账户里和这台设备上的进度不一样。请选择要继续玩哪一份：')}</div>
-        <div style="font-size:12px;color:var(--text);background:rgba(0,0,0,0.28);padding:8px 10px;border-radius:10px;line-height:1.6;">
+        <div class="acc-conflict-note">${_t('账户里和这台设备上的进度不一样。请选择要继续玩哪一份：')}</div>
+        <div class="acc-conflict-box">
           <div>${_t`☁️ <b>账户里的进度</b>（${cloudDevice}${cTime}）：<i class="coin"></i>${D.money(cSum.gold)} · <i class="coin rep"></i>${cSum.rep ?? 0} · Lv.${cSum.exploreLv ?? 1}`}</div>
           <div>${_t`📱 <b>这台设备的进度</b>：<i class="coin"></i>${D.money(state.gold)} · <i class="coin rep"></i>${state.rep || 0} · Lv.${state.exploreLv || 1}`}</div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div class="acc-conflict-keys">
           <button class="pill-btn ok" id="btnUseCloudSave">${_t('☁️ 用账户里的进度')}</button>
           <button class="pill-btn amber" id="btnKeepLocalSave">${_t('📱 用这台设备的进度')}</button>
         </div>
-        <div style="font-size:12px;color:var(--muted);">${_t('没选的那份会被换掉。选好之前，进度只存在这台设备。')}</div>
+        <div class="acc-sync">${_t('没选的那份会被换掉。选好之前，进度只存在这台设备。')}</div>
       `;
       const sure = () => ASK.sure({ icon: '⚠️', title: _t('确定吗？'), text: _t('没选的那份进度会被换掉，不能换回来。'), yes: _t('确定换掉'), danger: true });
       $('btnUseCloudSave').onclick = async () => { if (await sure() && await backupHere('device')) applyCloudState(pendingCloudConflict, true); };
@@ -9615,9 +9688,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const syncTime = cloud.lastSyncAt ? new Date(cloud.lastSyncAt).toLocaleTimeString() : _t('刚刚');
       const statusTxt = cloud.status === 'syncing' ? _t('同步中…') : cloud.status === 'error' ? _t('暂时连不上，稍后会自动重试') : (_t('已自动同步 · ') + syncTime);
       cloudBox.innerHTML = `
-        <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('🎮 Google 游戏账户')}</div>
-        <div style="font-size:13px;color:#bdf2c5;" translate="no">✅ ${String(cloud.user.displayName || 'Google').replace(/</g, '&lt;')} (${String(cloud.user.email || '').replace(/</g, '&lt;')})</div>
-        <div style="font-size:12px;color:var(--muted);">☁️ ${statusTxt}</div>
+        <div class="acc-title">${_t('🎮 Google 游戏账户')}</div>
+        <div class="acc-email" translate="no">✅ ${String(cloud.user.displayName || 'Google').replace(/</g, '&lt;')} (${String(cloud.user.email || '').replace(/</g, '&lt;')})</div>
+        <div class="acc-sync">☁️ ${statusTxt}</div>
       `;
       $('btnGoogleSignOut').onclick = async () => {
         if (sync.played) await syncNow().catch(() => null);
@@ -9634,10 +9707,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
     } else {
       cloudBox.innerHTML = `
-        <div style="font-size:15px;font-weight:900;color:#bff6f8;">${_t('👤 游客')}</div>
-        <div style="font-size:13px;color:var(--muted);">${_t('进度只保存在这台设备。用 Google 登录后会自动同步，换设备也能继续玩。')}</div>
+        <div class="acc-title">${_t('👤 游客')}</div>
+        <div class="acc-guest-note">${_t('进度只保存在这台设备。用 Google 登录后会自动同步，换设备也能继续玩。')}</div>
         <button class="google-sync-btn" id="btnGoogleSync">G ${cloud?.ready ? _t('使用 Google 登录') : _t('账户服务加载中…')}</button>
-        <button class="pill-btn" id="btnMoveSave">${_t('以前在浏览器里玩过？带入旧进度')}</button>
+        <button class="pill-btn acc-move-btn" id="btnMoveSave">${_t('以前在浏览器里玩过？带入旧进度')}</button>
       `;
       $('btnMoveSave').onclick = pasteSave;
       $('btnGoogleSync').onclick = () => googleSignIn();

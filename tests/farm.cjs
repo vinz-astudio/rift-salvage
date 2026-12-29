@@ -61,8 +61,8 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.vault = { mutant_rat: 3 }; assert(g.needs('jerky_beef').block, 'one piece is never used twice'); s.vault.mutant_rat = 4; assert.equal(g.needs('jerky_beef').block, '');
   s.vault = { mutant_rat: 9, pure_wagyu: 9 }; assert(g.needs('ember_heart').block, 'red starts from a sample only');
   s.vault.ember_heart = 1; assert.deepEqual(J(g.needs('ember_heart')), { block: '', seed: 1, parents: {}, feed: { mutant_rat: 6 } });
-  g.work(1, 'ember_heart'); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 200 * 60000);
-  assert.match(g.get('farmPlots').innerHTML, /3:20:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 30, 'a level 5 factory brings ten times the pieces for the same sample');
+  g.work(1, 'ember_heart'); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 90 * 60000);
+  assert.match(g.get('farmPlots').innerHTML, /1:30:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 30, 'a level 5 factory brings ten times the pieces for the same sample');
   // Food of the menu is not used as a starter.
   s.vault = { jerky_beef: 9, mutant_rat: 9 }; assert.equal(g.needs('monster_loin').block, '');
   s.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { jerky_beef: 1 } }]; s.menu = { 1: { active: true, price: 9 } }; assert(g.needs('monster_loin').block); s.dishes = [];
@@ -369,7 +369,7 @@ console.log('Sound names passed');
   assert(s.farm[0].n > 99 && s.makers[0].n > 9); const kept = J(s); g.normalize(kept); assert.deepEqual([kept.farm[0].n, kept.makers[0].n], [s.farm[0].n, s.makers[0].n]);
   kept.farm[0].n = kept.makers[0].n = 1e6; g.normalize(kept); assert.deepEqual([kept.farm[0].n, kept.makers[0].n], [s.farm[0].n, s.makers[0].n * 10]);   // ten batches in a row at most
   // A batch that an old version cut gets its pieces back, once, by the time it takes. A number that was never cut stays.
-  { const vi = Object.keys(D.ITEMS).find(k => D.ITEMS[k].tier === 5 && D.growPlan(k)), old = { ...J(s), farmLv: 5, farm: [{ id: vi, end: 5, n: 99, ms: 7200 * 60000 }, { id: vi, end: 5, n: 99, ms: 4800 * 60000 }, { id: vi, end: 5, n: 30, ms: 720 * 60000 }, { id: vi, end: 5, n: 99, ms: 12345 }], makers: [{ id, end: 5, n: 9, ms }] };
+  { const vi = Object.keys(D.ITEMS).find(k => D.ITEMS[k].tier === 5 && D.growPlan(k)), old = { ...J(s), farmLv: 5, farm: [{ id: vi, end: 5, n: 99, ms: 7200 * 60000 }, { id: vi, end: 5, n: 99, ms: 2400 * 60000 }, { id: vi, end: 5, n: 30, ms: 720 * 60000 }, { id: vi, end: 5, n: 99, ms: 12345 }], makers: [{ id, end: 5, n: 9, ms }] };
     for (let k = 0; k < 2; k++) { g.normalize(old); assert.deepEqual([...old.farm.map(p => p.n), old.makers[0].n], [300, 300, 30, 99, n]); }
     for (const k of Object.keys(D.ITEMS).filter(k => D.growPlan(k))) for (const lv of [1, 2, 3, 4, 5]) for (const b of D.FARM.bulk.sizes) assert.notEqual(D.growPlan(k, lv).count * b, 99, 'no batch holds 99 by itself: ' + k); }
   // A machine makes several batches in a row like a plot: the ingredients of them all, their time and their pieces, whole after a load.

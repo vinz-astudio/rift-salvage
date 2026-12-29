@@ -192,6 +192,13 @@
   const hasFood = (dish, cat) => Object.keys(dish.materials || {}).some(id => D.ITEMS[id]?.cat === cat);
   // The guest decides. A wish that is on the menu is ordered, one that is missing may end the visit. Food is taken only now.
   // Guests cannot see the pantry: they find out here that something is sold out, and leaving hungry costs reputation.
+  function pickWeighted(list) {
+    let total = 0;
+    for (const d of list) total += D.dishOrderWeight(d);
+    let r = Math.random() * total;
+    for (const d of list) { r -= D.dishOrderWeight(d); if (r <= 0) return d; }
+    return list[list.length - 1];
+  }
   function takeOrder(i, dishes, lb, coords) {
     const s = state.seats[i], ready = getTotalVesselsInVault() ? dishes.filter(canCookDishFromVault) : [];
     if (!ready.length) loseOrder(dishes);
@@ -208,7 +215,7 @@
       return false;
     }
     if (!wished.length) slip(s, 'wish');
-    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pick[Math.floor(Math.random() * pick.length)];
+    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pickWeighted(pick);
     if (sp) s.spOk = sp.ok;
     if (s.special === 'swap' && s.spOk) { const foods = swapFood(dish); s.swap = foods[Math.floor(Math.random() * foods.length)]; }   // paid in food, not in gold
     if (s.special === 'rush') s.rushLeft = D.SPECIAL_GUEST_RULE.rushSec;
@@ -222,7 +229,7 @@
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
       methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef, state.rep),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
-      eatDuration: 4 + Math.floor(Math.random() * 7)
+      eatDuration: 18 + Math.floor(Math.random() * 11)
     });
     if (Math.random() < D.LINGER.chance(state.rep)) { s.linger = true; s.eatDuration = D.LINGER.eat + Math.floor(Math.random() * D.LINGER.spread); }
     return true;
