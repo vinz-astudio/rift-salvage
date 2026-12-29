@@ -96,6 +96,8 @@
       if (!saved.story) parsed.story = { seen: [], v: 2, old: true };   // a save from before the story: story.js sorts out what it has reached
       if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Number.isInteger(saved.keptAt)) delete parsed.keptAt;   // written before v14.14: normalizeExplore sorts it at its level, once
+      if (!('news' in saved)) delete parsed.news;   // a player from before this release: tellNews writes to the game mail
+      if (!('ratings' in saved)) delete parsed.ratings;   // written before the rating: normalizeExplore lets it collect its first guests
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];

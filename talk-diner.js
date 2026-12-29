@@ -414,6 +414,33 @@
     f_carpet_rug: `
 那块地毯是拼布的吧？我好像看到我以前的裤子。 | That rug's a patchwork, isn't it? I think I see my old trousers.
 踩到地毯上那一下，脚趾头都笑了。 | The second I stepped on that rug, all my toes smiled.`,
+    f_rug_sack: `
+麻袋垫子也能当门垫，这店真会过日子。 | A sack for a doormat. This place really wastes nothing.
+我在那块麻袋上蹭了三遍鞋，心里踏实了。 | I wiped my boots on that sack three times. Feels right.`,
+    f_rug_tyre: `
+轮胎还能编成垫子？我那辆破车有救了。 | You can braid tyres into a mat? My old wreck has a future.
+圆圆的那块垫子，我转着圈看了好一会儿。 | I kept tracing circles on that round mat for ages.`,
+    f_rug_flour: `
+那条毯子是面粉袋缝的，闻着好像有饼香。 | That runner is sewn from flour sacks. I swear it smells of flatbread.
+踩着面粉袋毯子走，脚步都轻了。 | Walking on the flour-sack runner makes my steps light.`,
+    f_rug_road: `
+旧路标铺在地上，我差点照着箭头走出去。 | Old road signs on the floor. I nearly followed the arrow out.
+这条走道毯好认路，喝醉了也不怕。 | You can't get lost on that runner, even after a drink.`,
+    f_rug_flower: `
+那块花布圆毯真热闹，像我奶奶的被面。 | That round flower rug is so lively, like my gran's quilt.
+花开在地上不用浇水，这个主意好。 | Flowers on the floor that need no water. Good idea.`,
+    f_rug_army: `
+军绿毯子一铺，我坐得都直了。 | One look at that army blanket and I sit up straight.
+那条行军毯以前肯定走过很远的路。 | That field blanket has surely marched a long way.`,
+    f_rug_red: `
+红地毯！我今天是什么大人物吗？ | A red carpet! Am I somebody important today?
+我沿着红毯走进来，自己给自己鼓了掌。 | I walked in along the red carpet and clapped for myself.`,
+    f_rug_hide: `
+那块毛毯软得很，我想躺上去睡一觉。 | That fur rug is so soft, I could nap on it.
+毛毯刚才好像动了一下，是我眼花吧？ | Did the fur rug just move? My eyes, surely.`,
+    f_rug_grand: `
+这么大的花毯，旧世的大户人家才有吧。 | A rug that big? Only grand houses had those in the old world.
+花纹我数到一半就饿了，先点菜。 | I got hungry halfway through counting the patterns. Ordering first.`,
     f_coffee: `
 那台咖啡机冒的气有薄荷味，我鼻子通了三天。 | The steam from that coffee machine is minty. My nose has been clear for three days.
 闻一下咖啡就醒了，喝下去就开始想人生了。 | One sniff of the coffee wakes me up. One sip and I'm rethinking my life.`,

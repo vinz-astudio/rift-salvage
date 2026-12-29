@@ -28,7 +28,7 @@ const game = require('./tests/scene.cjs')(undefined,canvas);
   const {state:s, D, S} = game, results = [];
   const sprites = new Set(['furn.png','furn-back.webp','outdoor.png','details.webp','trophies-left.webp','asym-left.webp']);
   for (const outside of [false,true]) {
-    const defs = outside ? [...D.OUTDOOR_ITEMS,...D.FURNITURE.filter(f=>f.outdoor)] : D.FURNITURE;
+    const defs = outside ? [...D.OUTDOOR_ITEMS,...D.FURNITURE.filter(f=>f.outdoor)] : D.FURNITURE.filter(f=>f.rug==null);   // rugs of rugs.webp are flat textures, not sprites (tests/rugs.cjs)
     for (const {id} of defs) for (let rot=0;rot<4;rot++) {
       const n={uid:123,id,rot,...(outside ? game.slots()[0] : {x:1,y:1})};
       s.layout=outside?[]:[n];

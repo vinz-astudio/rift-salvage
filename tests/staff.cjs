@@ -99,12 +99,12 @@ state.posts = { boss: null, chef: null, waiter: null, chef2: { x: 1, y: 1, rot: 
 same(Object.keys(g.visiblePosts()), ['boss', 'chef', 'chef2', 'waiter', 'waiter2', 'waiter3'], 'posts beyond the hired count stay hidden');
 assert.equal(g.visiblePosts().chef2.x, 1);
 
-// Cooking or stars below what the guest expects: a sick face, and the meal never raises the reputation (guests.cjs).
+// Cooking or stars below what the guest expects: a sick face. Only weak cooking is a slip; the stars count in the rating by themselves (rating.cjs).
 for (const rep of [20, 100, 400, 1000, 4000, 20000]) for (const edibleStars of [0, 1, 2, 3, 4, 5]) {
   state.rep = rep; const seat = { uid: 1, phase: 'delivering', carrier: 'w', cookSkill: 0, edibleStars, darkStars: 0, isDark: false }; g.serve(seat);
   assert.equal(seat.tasteResult, 'broken', [rep, edibleStars].join()); same(seat.slips, ['taste']);
   const well = { uid: 2, phase: 'delivering', carrier: 'w', cookSkill: 10, edibleStars, darkStars: 0, isDark: false }; g.serve(well);
-  assert.equal(well.tasteResult, edibleStars < g.D.FAME.expect(rep) - g.D.FAME.even ? 'broken' : 'love', 'good cook ' + [rep, edibleStars].join());
+  assert.equal(well.tasteResult, edibleStars < g.D.FAME.expect(rep) - .25 ? 'broken' : 'love', 'good cook ' + [rep, edibleStars].join()); assert.equal((well.slips || []).length, 0, 'the face is no slip');
 }
 // Talent market: high reputation brings chefs up to the Lv.10 cap; so do waiters.
 // Rule changed in v14.08: the market's best ability is 2 + diner level (tests/staff-special.cjs); this block is about a save with everything open.

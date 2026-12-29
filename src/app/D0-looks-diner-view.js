@@ -101,8 +101,7 @@
         popups: seatPopups
       }), Object.fromEntries(Object.entries({
         kitchenFrame, serveDish, staffFrame, floor: tapPiece, outdoor: tapOutdoor, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), putBack, zoomed: () => { noteGuide('zoom'); saveState(); }, follow: followDraft,
-        doorTap: () => draft?.kind === 'door' ? select(null) : selectDoor(),
-        doorMove: pos => { if (!doorFree({...state.front,doorSide:pos.side,door:pos.door})) return; state.front.doorSide = pos.side; state.front.door = pos.door; relocateOutdoorBlocked(); cue('make'); saveState(); selectDoor(); },
+        doorTap: () => draft?.kind === 'door' ? deselect() : selectDoor(), blank: blankTap,
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
         touchTable, escortDone, special: guestCard,
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
@@ -117,7 +116,7 @@
   }
   // Every sheet the diner and its pages are drawn from. The cover stays until they are here, so that nobody sees them come in piece by piece.
   // A slow line is not held up for more than FIRST_WAIT: then the game opens and the rest follows.
-  const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'puffer-wall.webp', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
+  const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'puffer-wall.webp', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'rugs.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
     'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'chest.webp', 'recipe-page.webp', 'pencil.webp', 'bosses.webp', 'bosses-event.webp', 'fun-bosses.webp', 'fun-dial.webp', 'fun-tubes.webp', 'excuse-cards.webp', 'excuse-ribbon.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
   const FIRST_WAIT = 25000, arriving = { done: 0, all: FIRST_ART.length, waiting: false, enter: null, pics: [] };
   function paintArriving() {

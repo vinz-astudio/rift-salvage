@@ -217,14 +217,23 @@
   // While the kitchen runs, only the cards change. Replacing the search field would close the phone keyboard and drop the typed text.
   let codexDrawn = '';
   const codexStock = () => JSON.stringify([state.vault, state.discoveredItems.length]);
-  function refreshCodex() { if (codexView.key === 'btnCodexMat' && codexStock() !== codexDrawn) drawCodex(); }
-  function drawCodex() {
+  function refreshCodex() { if (codexView.key === 'btnCodexMat' && codexStock() !== codexDrawn) drawCodex(true); }
+  // how: true when the page draws itself again (the kitchen's clock), the id of a card when that card was pressed.
+  function drawCodex(how) {
     const body = $('codexBody'), v = codexView, q = v.q.trim().toLowerCase();
     // New finds of a food stay marked while its entry is open, and are taken as looked at once the player moves on.
     if (v.looked && v.looked !== v.open) { const r = state.finds?.[v.looked]; if (r?.n) { delete r.n; saveState(); } v.looked = null; }
     const all = codexList();
     codexDrawn = codexStock();
     pageTop($('codexScroll'), [v.tab, v.cat, v.tier, v.sort, v.show, v.q].join());
+    // Drawing again must not move what the player looks at: the pressed card, or else the open entry. An open card above goes
+    // away, and the cards go in before the detail card does (a short page, such as a search, is pulled to the top right then).
+    // So the place is put back at the end.
+    const scroll = $('codexScroll'), keep = scroll.scrollTop, view = how && scroll.getBoundingClientRect?.(), held = how === true ? v.open : how;
+    const topOf = sel => body.querySelector?.(sel)?.getBoundingClientRect?.();
+    const anchor = held && view && [`[data-entry="${held}"]`, `.vault-detail[data-of="${held}"]`].find(sel => { const r = topOf(sel); return r && r.bottom > view.top && r.top < view.bottom; });
+    const was = anchor && topOf(anchor).top;
+    const hold = () => { scroll.scrollTop = keep; const now = anchor && topOf(anchor); if (now) scroll.scrollTop += now.top - was; };
     // How much of this page is collected. The player's own dishes have no end, so they are left out, as in codexBook.
     const goal = all.filter(e => inBook(v.tab, e)), got = goal.filter(e => collected(v.tab, e)).length, stock = all.reduce((n, e) => n + e.have, 0);
     const pct = got ? Math.max(1, Math.floor(got * 100 / goal.length)) : 0, fill = $('codexFill');   // 100 only when nothing is missing
@@ -234,20 +243,22 @@
     // What is there comes first, then what is known, then the unknown.
     const rank = e => e.have ? 0 : e.known ? 1 : 2;
     const by = { tier: (a, b) => (b.tier ?? 0) - (a.tier ?? 0), count: (a, b) => b.have - a.have, name: () => 0 }[v.sort];
-    const list = all.filter(e => passes(v, e) && (!q || e.known && e.name.toLowerCase().includes(q)) && (!v.show || (v.show === 'have') === !!e.have));
+    const list = all.filter(e => passes(v, e) && (!q || e.known && e.name.toLowerCase().includes(q)) && (!v.show || (v.show === 'have') === !!e.have || how === true && e.id === v.open));   // what is being read stays, also when it just ran out
     list.sort((a, b) => rank(a) - rank(b) || by(a, b) || (v.sort === 'name' || a.tier !== undefined ? a.name.localeCompare(b.name) : 0));
     if (!list.length) { body.innerHTML = `<div class="vault-empty">${_t('没有符合条件的条目。')}</div>`; return; }
     const card = e => `<button class="vault-card ${v.open === e.id ? 'on' : ''} ${e.known ? e.have ? '' : 'none' : 'locked'}" style="--tc:${e.tier !== undefined ? D.TIERS[e.tier].color : '#8a7263'}" data-entry="${e.id}">
         ${D.rarity(e.tier)}<span class="vault-ico">${e.known ? e.ico : '❓'}</span><span class="vault-name">${e.known ? e.name : _t('未发现')}</span>${e.known && e.note ? `<span class="vault-n">${e.note}</span>` : ''}${e.known && e.tag ? `<span class="vault-tag">${e.tag}</span>` : ''}${e.known && e.fresh ? `<i class="new-tag">${_t('新')}</i>` : ''}</button>`;
     const secs = [...new Set(all.map(e => e.sec))].map(sec => [sec, list.filter(e => e.sec === sec)]).filter(([, l]) => l.length);
     body.innerHTML = secs.map(([sec, l]) => `<div class="vault-sec">${sec ? `<div class="sub-head">${sec} <small>${l.length}</small></div>` : ''}<div class="vault-grid">${l.map(card).join('')}</div></div>`).join('');
-    body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; noteGuide('codex_open'); drawCodex(); body.querySelector('.vault-detail-head')?.scrollIntoView?.({ block: 'nearest' }); }; });
+    body.querySelectorAll('[data-entry]').forEach(b => { b.onclick = () => { v.open = v.open === b.dataset.entry ? null : b.dataset.entry; noteGuide('codex_open'); drawCodex(b.dataset.entry); body.querySelector('.vault-detail-head')?.scrollIntoView?.({ block: 'nearest' }); }; });
     wirePlates(body);   // own dishes show the picture put together from their recipe
+    hold();
     const e = list.find(x => x.id === v.open);
     if (!e) return;
     if (e.fresh && e.known) v.looked = e.id;
     const box = document.createElement('div'), tier = e.tier !== undefined ? D.TIERS[e.tier] : null;
     box.className = 'vault-detail';
+    box.dataset.of = e.id;
     const lines = (e.known ? e.about() : []).filter(Boolean).map(x => `<p>${x}</p>`), head = ['trader', 'beast', 'ruin'].includes(v.tab) ? _t('在哪里遇到') : _t('获得方式');
     const cut = v.key === 'btnCodexMat' ? 1 : lines.length;   // a material has a long list of uses: how to get it comes first
     const facts = [tier && D.rarity(tier.id), e.sec, e.known && (e.have ? (counted() ? '×' + e.have : e.note) : hadOnce(v.tab, e) ? _t('曾经拥有') : _t('未获得'))].filter(Boolean).join(' · ');
@@ -259,6 +270,7 @@
     const row = [...grid.children].filter(x => x.offsetTop === at.offsetTop).pop();
     row.after(box);
     wirePlates(box);
+    hold();
     // The scene is a card over the codex; when it is closed the codex stands as it was left (the same entry open).
     box.querySelector('[data-tale]')?.addEventListener('click', ev => window.RIFT_STORY?.tell?.(ev.currentTarget.dataset.tale, () => drawCodex()));
   }

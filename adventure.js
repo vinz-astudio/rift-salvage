@@ -987,12 +987,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const secondsOf = b => Math.max(.1, (b.spent || 0) / 1000);   // counted by the ring, without countdowns
 
     // The weekly event: every run ends when the time is up or the hearts are gone. Nothing is paid here; events.js keeps the result.
-    function frenzy({ boss, battle: b, title, again }, done) {
+    function frenzy({ boss, battle: b, title, again, note }, done) {
       if (fighting || card || !direct) return false;
       const tInfo = { name: title, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 };
       // The fun week (fun.js): quitting in the pause leaves without a result, and what the run did is handed on as `fun`.
       const quit = boss.fun ? () => { fighting = false; paint(); done({ quit: true }); } : undefined;
-      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true, menu: { restart: again && (() => { fighting = false; again(); }), quit, note: again || boss.fun ? '' : _t('现在退出，已经打出的伤害照算，用掉的次数不退还。') } }, won => {
+      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true, menu: { restart: () => { fighting = false; again(); }, quit, note } }, won => {
         fighting = false; paint(); cue('loot');
         done({ damage: b.total, seconds: secondsOf(b), rings: b.phase, ...(boss.fun ? { fun: { won: !!won, hits: b.funHits || 0, last: b.funLast || 0, presses: b.funPresses || 0 } } : {}) });
       })) return false;

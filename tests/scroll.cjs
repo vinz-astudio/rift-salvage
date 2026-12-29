@@ -29,9 +29,25 @@ assert.equal(after('tabRest', g.drawWindow), 300, 'hiring stays');
 assert.equal(after('tabRest', () => g.openDrawer('rest')), 0, 'a window opened again starts at the top');
 assert.equal(after('tabRest', g.drawWindow), 300);
 g.openCodex('btnCodexMat');
+// Putting the cards in pulls a short page to the top, as the browser does with a search, and a card below the open one
+// moves up by the height of the detail card that is gone. Neither may move what the player looks at.
+let cards = '', cardAt = 700;
+const list = get('codexScroll'), body = get('codexBody');
+list.getBoundingClientRect = () => ({ top: 0, bottom: 800 });
+body.querySelector = () => ({ getBoundingClientRect: () => ({ top: cardAt - list.scrollTop, bottom: cardAt - list.scrollTop + 100 }) });
+Object.defineProperty(body, 'innerHTML', { configurable: true, get: () => cards, set(v) { cards = v; list.scrollTop = 0; } });
+assert.equal(after('codexScroll', () => g.drawCodex('glow_spore_cap')), 300, 'a press keeps the place');
+assert.equal(after('codexScroll', () => { Object.defineProperty(body, 'innerHTML', { configurable: true, set(v) { list.scrollTop = 0; cardAt = 450; } }); g.drawCodex('glow_spore_cap'); }), 50, 'the pressed card stays put when the card above goes');
 assert.equal(after('codexScroll', g.drawCodex), 300, 'a kitchen tick leaves the codex alone');
 assert.equal(after('codexScroll', () => { g.codexView.tier = 2; g.drawCodex(); }), 0, 'another filter starts at the top');
 assert.equal(after('codexScroll', () => g.openCodex('btnCodexTool', 'furn')), 0, 'another tab starts at the top');
+// The stock page: pressing a line under an open one must not push the pressed line up.
+let looks = 0;   // where the line stands before the list is drawn again, and after
+const shelf = get('tabKitchen'), pane = get('restStockPane');
+g.openDrawer('kitchen', 'stock');
+const line = { dataset: { stock: 'glow_spore_cap' }, parentElement: {}, getBoundingClientRect: () => ({ top: (looks++ ? 380 : 500) - shelf.scrollTop }) };
+pane.querySelector = () => ({ innerHTML: '', querySelector: () => null, insertAdjacentHTML: () => {} });
+assert.equal(after('tabKitchen', () => pane.onclick({ target: { closest: sel => sel === '[data-stock]' ? line : null } })), 180, 'the pressed line stays put');
 g.openDrawer('menu', 'lab');
 assert.equal(after('tabMenu', g.renderLab), 300, 'picking ingredients stays');
 assert.equal(after('tabMenu', () => { g.lab().view = 'pick'; g.renderLab(); }), 0, 'another step of the lab starts at the top');

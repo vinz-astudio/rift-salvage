@@ -30,7 +30,6 @@ const SG = D.SPECIAL_GUEST_RULE, KINDS = D.SPECIAL_GUESTS.map(k => k.id), perHou
 function setup({ tables = 4, beef = 99, bowls = 9, level = 10 } = {}) {
   Object.assign(D.FOOTFALL, { perHour: () => 1e-9, rival: 0 });
   Object.assign(SG, { chance: .05 });
-  D.FAME.perMinute = () => 99;
   const liked = Object.keys(D.ITEMS).find(id => { const h = D.hiddenLikes(id); return h.f + h.t && !/[pm]/.test(D.knownTaste(id).traits || '') && !D.isVessel(id) && D.ITEMS[id].cat !== 'junk'; });
   Object.assign(state, { floor: level - 1, rep: 500, gold: 1000, energy: 0, finds: {}, specials: { day: '', energy: 0, swap: 0, due: {}, met: [], ate: [], lure: 0 },
     layout: [{ uid: 1, id: 'f_counter', x: 5, y: 0 }, { uid: 2, id: 'f_barrel_stove', x: 0, y: 0 }, ...Array.from({ length: tables }, (_, i) => ({ uid: 10 + i, id: 'f_scrap_table', x: i * 2, y: 2 }))],
@@ -38,7 +37,7 @@ function setup({ tables = 4, beef = 99, bowls = 9, level = 10 } = {}) {
     dishes: [{ id: 1, name: 'd', steps: 1, methods: ['flame'], edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } },
       { id: 2, name: 'e', steps: 1, methods: ['flame'], edibleStars: 3, darkStars: 0, materials: { [liked]: 1 } }],
     menu: { 1: { active: true, price: 5 }, 2: { active: true, price: 5 } },
-    seats: Array(8).fill(null), queue: [], guests: [], checkoutQueue: [], dirtyTables: [], cleanWork: {}, cleaners: {}, events: [], fameLoss: null, staff: [], returnTrip: 0 });
+    seats: Array(8).fill(null), queue: [], guests: [], checkoutQueue: [], dirtyTables: [], cleanWork: {}, cleaners: {}, events: [], ratings: '', rateHold: 0, fameDay: null, staff: [], returnTrip: 0 });
   state.books = c.game.defaults().books; state.guide.done = true; state.open = { all: true, foods: [], gifts: [], feats: [] };
   Object.assign(state.upgrades, { thrift: 0, decor: 0, chef: 5 });
   see({ cook: new Set(), clean: new Set(), pos: {}, guests: {} });
@@ -77,7 +76,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   SG.chance = .05;
 }
 { // A kind that has nothing to ask the menu for does not come (but the inspector and the convoy do). 急脚 needs a fast dish, 老舌头 a good one he has not eaten, 换货客 two a day.
-  setup(); const b = guestBook(), all = menuReady();
+  setup(); state.rep = 4000; const b = guestBook(), all = menuReady();   // 4000 is a rating of 60: guests expect 1 star
   assert.equal(all.length, 2);
   assert(kindFits(guestKind('elder'), all, b), 'the 3-star dish is new to him');
   b.ate.push(2); assert(!kindFits(guestKind('elder'), all, b), 'he has eaten it'); b.ate = [];
@@ -85,13 +84,14 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   assert(kindFits(guestKind('swap'), all, b)); b.swap = SG.perDay; assert(!kindFits(guestKind('swap'), all, b), 'two a day'); b.swap = 0;
   assert(kindFits(guestKind('check'), [], b) && kindFits(guestKind('convoy'), [], b));
 }
-{ // 急脚: the dish on the table in 15 s, else he goes and a little fame goes with him; in time he pays 2.5 times and gives 1 energy, 2 a day.
+{ // 急脚: the dish on the table in 15 s, else he goes and a little fame goes with him (1, on top of a guest who left: rating 0 pulls 500 down by 3.4); in time he pays 2.5 times and gives 1 energy, 2 a day.
   setup({ tables: 2 });
   const k = guestKind('rush'), g = makeSpecial(k, fresh(), { spriteId: k.look, custName: k.name }); admit(g); touch(g.uid);
   const at = state.seats.findIndex(x => x?.uid === g.uid), s = state.seats[at]; assert.equal(s.special, 'rush'); s.thinkDuration = 0; tick();
   assert.equal(s.phase, 'cooking'); assert.equal(s.rushLeft, SG.rushSec);
   s.rushLeft = 2; const rep = state.rep; tick(); tick();
-  assert.equal(state.seats[at], null, 'he left'); assert.equal(state.rep, rep - 1, 'a small loss'); assert.equal(events('走了'), 1);
+  assert.equal(state.seats[at], null, 'he left'); assert(rep - state.rep >= 4 && rep - state.rep <= 5, 'a small loss: ' + (rep - state.rep)); assert.equal(events('走了'), 1);
+  assert.equal(state.ratings, D.FAME.mark(null, 0), 'counted as a guest who left without eating');
   assert.equal(bill('rush'), 250); assert.equal(state.energy, 1);
   assert.equal(bill('rush'), 250); assert.equal(state.energy, 2);
   assert.equal(bill('rush'), 250); assert.equal(state.energy, 2, 'at most 2 energy a day');
@@ -117,13 +117,14 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   setup(); state.dirtyTables = [0, 1, 2]; state.gold = 40; assert.equal(bill('check'), 100 - 7, '5 % of 140 is 7');
   setup(); state.dirtyTables = [0, 1]; state.gold = 1000; assert.equal(bill('check'), 100, 'two dirty tables: neither');
 }
-{ // 老舌头: a new, good dish brings twice the fame of a new dish; one he does not like costs twice the usual loss.
+{ // 老舌头: a new, good dish brings twice the fame of a new dish; one he does not like counts twice in the rating, not satisfied.
   setup(); const rep = state.rep;
   bill('elder', { dishId: 2, edibleStars: 3, spOk: true });
-  same(guestBook().ate, [2]); assert(state.rep >= rep + 2 * D.FAME.newDish[3] - 1, 'twice the fame of a new dish');
-  setup(); let r0 = state.rep; bill('elder', { edibleStars: 1, tasteResult: 'meh', spOk: false }); const letDown = r0 - state.rep;
-  setup(); r0 = state.rep; bill('x', { special: undefined, edibleStars: 1, tasteResult: 'meh' }); const usual = r0 - state.rep;
-  assert(letDown >= 2 * Math.max(0, usual - 1) && letDown > usual, 'twice the usual loss: ' + letDown + ' against ' + usual);
+  same(guestBook().ate, [2]); assert(state.rep >= rep + 2 * D.FAME.newDish[3] - 1, 'twice the fame of a new dish'); assert.equal(state.ratings, D.FAME.mark(3, 1));
+  setup(); const r0 = state.rep; bill('elder', { edibleStars: 1, tasteResult: 'meh', spOk: false });
+  assert.equal(state.ratings, D.FAME.mark(1, 0).repeat(2), 'counted twice, not satisfied'); assert(state.rep < r0, 'the diner loses');
+  setup(); bill('x', { special: undefined, edibleStars: 1, tasteResult: 'meh' }); assert.equal(state.ratings, D.FAME.mark(1, 1), 'an ordinary guest counts once');
+  assert.equal(guestKind('elder').catch, '不满意，评价算两次');
 }
 { // 车队领队: 4 guests who order one dish and pay 30 % more; without 4 free seats nobody comes and nothing is lost.
   setup({ tables: 4 }); const k = guestKind('convoy'), rep = state.rep;

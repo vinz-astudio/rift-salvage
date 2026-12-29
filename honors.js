@@ -26,7 +26,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'story', ico: '🏗️', tier: 'gold', frame: 'story', name: _t('店成之日'), need: 1, now: f => +f.story, how: _t('完成餐厅的最后一次扩建') },
     grown(10, '🧱', 'bronze', _t('四分之一')), grown(17, '🏘️', 'silver', _t('过半')), grown(23, '🏙️', 'gold', _t('只差三排')),
     codex(50, 'bronze', _t('半部图鉴'), true), codex(75, 'silver', _t('博闻强识')), codex(90, 'gold', _t('只差几页')), codex(100, 'gold', _t('全部图鉴'), true),
-    fame('fame1', 100000, 'silver', _t('名声在外')), fame('fame2', 1000000, 'gold', _t('名声远播'), true),
+    fame('fame1', 20000, 'silver', _t('名声在外')), fame('fame2', 60000, 'gold', _t('名声远播'), true),
     boss('boss', '🔥', _t('巨像克星')), boss('boss2', '🐙', _t('章皇克星')), boss('boss3', '🌺', _t('魔花克星')), boss('boss4', '🐾', _t('兽王克星')), boss('boss5', '🌶️', _t('魔坛克星')),
     { id: 'bosses', frame: 'bosses', name: _t('五首领'), need: 5, now: f => A.BOSSES.filter(b => f.best[b.key] && f.best[b.key] <= bossTime(b.key)).length, how: _t('五位首领困难难度的时间全部达标') },
     firstWin('boss', 2, _t('破甲者')), firstWin('boss', 3, _t('熔炉之主')), firstWin('boss2', 2, _t('退潮者')), firstWin('boss2', 3, _t('深渊食客')), firstWin('boss3', 2, _t('识花人')), firstWin('boss3', 3, _t('裂隙园丁')),

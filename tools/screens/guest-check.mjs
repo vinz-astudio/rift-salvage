@@ -12,14 +12,16 @@ const tap = async (p, sel, ms = 500) => {
   const hit = await p.js(`(() => { const k = document.querySelector(${JSON.stringify(sel)}); if (!k) return 'missing'; k.scrollIntoView({ block: 'nearest' }); const r = k.getBoundingClientRect(), top = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find(e => !e.closest('.key-touch')); if (!k.contains(top)) return 'covered by ' + (top?.id || top?.className); top.click(); return ''; })()`);
   assert.equal(hit, '', sel + ' ' + hit); await sleep(ms);
 };
-const until = async (p, expr, what) => { for (let i = 0; i < 60; i++) { if (await p.js(expr)) return; await sleep(150); } await p.shot('failed'); assert.fail(what); };
+const until = async (p, expr, what) => { for (let i = 0; i < 200; i++) { if (await p.js(expr)) return; await sleep(150); } await p.shot('failed'); assert.fail(what); };
 // kind: see mock-cloud.js. copyGold: gold in the progress that the account already holds.
 async function guest(kind, play) {
   const p = await open({ out, lang, ios: true, width: +width, height: +height, url });
+  const ready = () => until(p, `!window.__BEFORE_RELOAD && document.readyState === 'complete' && !!window.__RIFT_TEST__`, 'the game did not load');
   try {
+    await ready();
     await p.js(`localStorage.setItem('mock_guest', '${kind}')`);
     if (kind === 'old') await p.js(`(() => { const s = JSON.parse(JSON.stringify(__RIFT_TEST__.getState())); Object.assign(s, { gold: 777777, bossPicked: true }); s.guide.off = true; localStorage.setItem('mock_copy', JSON.stringify({ stateJson: JSON.stringify(s), account: { nickname: 'Old' }, updatedAt: 1000, rev: 'x', revAt: 1000, line: 'x', play: 'x', summary: { gold: 777777, rep: 5, exploreLv: 1 } })); })()`);
-    await p.s('Page.reload'); await sleep(2500); await p.enter();
+    await p.js('window.__BEFORE_RELOAD = true'); await p.s('Page.reload'); await sleep(2500); await ready(); await p.enter();
     await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 4321; s.open.all = true; if (s.social?.mail) s.social.mail = []; s.floor = RIFT_DATA.FLOORS.length - 1; s.rep = 50; document.dispatchEvent(new Event('pointerdown', { bubbles: true })); RIFT_GAME.save(); })()`);
     await p.quiet();   // the last floor has reached every scene of the diner's story: none of them may stand in the way
     await play(p); assert.deepEqual(p.logs, []);
