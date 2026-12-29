@@ -14,7 +14,7 @@ function boot(saved) {
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, foodOpen, furnOpen, lookOpen, recipeOpen, recipeDrawable, foodPool, handOutGifts, mergeOpen, loadState, itemsByTier, rollURRecipe, nextOpens, opensAt, dinerLevel, featureOpen, featureNeed, lockIn, comingFold, tellFeatures, offeredDaily, pick: pickItemFromCat, tierOf: materialTier, offer: generateMerchantOffer, market: refreshMaterialMarket, swap: newSwap, growIds, makeIds, ask: f => { ASK.sure = f; }, catchUp: catchUpGifts, normalize: normalizeExplore, save: () => JSON.stringify(state) };\n})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, foodOpen, furnOpen, lookOpen, recipeOpen, recipeDrawable, foodPool, handOutGifts, handOutThings, afterExpand, mergeOpen, loadState, itemsByTier, rollURRecipe, nextOpens, opensAt, dinerLevel, featureOpen, featureNeed, lockIn, comingFold, tellFeatures, offeredDaily, pick: pickItemFromCat, tierOf: materialTier, offer: generateMerchantOffer, market: refreshMaterialMarket, swap: newSwap, growIds, makeIds, ask: f => { ASK.sure = f; }, catchUp: catchUpGifts, normalize: normalizeExplore, save: () => JSON.stringify(state) };\n})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, c };
@@ -125,6 +125,59 @@ assert(g.recipeOpen('ur_33') && !g.recipeOpen('ur_35') && g.recipeOpen('ur_07'),
   o.ask(x => { asked.push(x); return Promise.resolve(true); });
   o.catchUp(); assert.equal(asked.length, 1, 'one message for all of them'); assert.equal(os.urUnlocked.length - had, 10); assert(asked[0].html && /送你的菜谱/.test(String(asked[0].text)));
   o.catchUp(); assert.equal(asked.length, 1, 'once'); assert.equal(os.urUnlocked.length - had, 10); }
+
+// ---- v14.14 moved pieces to higher levels, and each of 14 levels gives one real thing.
+const MOVED = { furn: { f_bookshelf: [6, 18], f_coffee: [7, 17], f_fridge_display: [8, 15], f_water_fountain: [9, 20], f_velvet_booth: [12, 21], f_piano: [13, 22], f_trophy_shelf: [11, 26] },
+  item: { w_clock: [6, 19], w_sunset: [8, 23], w_neon: [10, 25] }, front: { rift: [12, 24] }, outdoor: { o_holo: [13, 16] } };
+const movedList = Object.entries(MOVED).flatMap(([kind, t]) => Object.entries(t).map(([id, [was, now]]) => ({ kind, id, was, now })));
+const isOpen = (o, x) => x.kind === 'furn' ? o.furnOpen(x.id) : o.lookOpen(x.kind, x.id);
+const things = { 7: 'furn:f_rust_cat', 9: 'furn:f_hood', 15: 'furn:f_fridge_display', 16: 'outdoor:o_holo', 17: 'furn:f_coffee', 18: 'furn:f_bookshelf', 19: 'item:w_clock', 20: 'furn:f_water_fountain',
+  21: 'furn:f_velvet_booth', 22: 'furn:f_piano', 23: 'item:w_sunset', 24: 'front:rift', 25: 'item:w_neon', 26: 'furn:f_trophy_shelf' };
+{ for (const x of movedList) assert.equal((x.kind === 'furn' ? D.OPEN_FURNITURE : D.OPEN_LOOKS[x.kind])[x.id], x.now, x.id + ' opens at ' + x.now);
+  assert.equal(json(D.LEVEL_THINGS), json(things));
+  for (const key of Object.values(D.LEVEL_THINGS)) { const [kind, id] = key.split(':'); assert(kind === 'furn' ? D.FURNITURE.some(f => f.id === id && !f.rare) : { item: D.WALL_ITEMS, outdoor: D.OUTDOOR_ITEMS, front: D.FRONT_STYLES }[kind].some(x => x.id === id), key); } }
+// A new game: closed below the new levels, also after reloads at a high level (it is sorted once, at level 1, and never again).
+{ const o = boot(), os = o.state; assert.equal(os.keptAt, 0);
+  os.floor = 13; const again = boot(o.save()); assert.equal(again.state.keptAt, 0); assert.equal(again.state.open.keep, undefined, 'a new game keeps nothing of the old levels');
+  again.state.walls.items = [];   // the noodle neon hangs in a new diner from the start, and what is in use is open
+  for (const x of movedList) { again.state.floor = x.now - 2; assert(!isOpen(again, x), x.id + ' closed at ' + (x.now - 1)); again.state.floor = x.now - 1; assert(isOpen(again, x), x.id + ' open at ' + x.now); } }
+// The save written by v14.13 at level 13: every moved piece that was open at its level then stays open, and the things of levels 7 and 9 come once, in the catch-up card.
+{ const text = fs.readFileSync('tests/saves/v14.13.json', 'utf8'), o = boot(text), os = o.state, asked = [];
+  assert.equal(os.floor, 12); assert.equal(os.open.all, false); assert.equal(os.keptAt, 13);
+  for (const x of movedList) assert.equal(isOpen(o, x), x.was <= 13, x.id + ' (was ' + x.was + ')');
+  assert(o.furnOpen('f_piano') && o.lookOpen('front', 'rift') && o.furnOpen('f_bookshelf') && o.lookOpen('outdoor', 'o_holo'), 'the piano, the arch, the bookshelf and the holo pillar can be bought');
+  assert(!o.furnOpen('f_mosaic'), 'what never stood that low stays closed');
+  const cat = os.furnitureInv.f_rust_cat || 0, hood = os.furnitureInv.f_hood || 0;
+  o.ask(x => { asked.push(x); return Promise.resolve(true); }); o.catchUp();
+  assert.equal(asked.length, 1, 'one card'); assert(/送你的东西/.test(String(asked[0].text)) && /送你的菜谱/.test(String(asked[0].text)), String(asked[0].text)); assert.equal(asked[0].title, '补送的奖励');
+  assert.equal(os.furnitureInv.f_rust_cat, cat + 1); assert.equal(os.furnitureInv.f_hood, hood + 1); assert.equal(json(os.levelThings), '[7,9]');
+  o.catchUp(); assert.equal(asked.length, 1, 'once'); assert.equal(os.furnitureInv.f_rust_cat, cat + 1);
+  // Reloaded, and at a higher level: sorted once, nothing given twice.
+  os.floor = 19; const r = boot(o.save()); assert.equal(r.state.keptAt, 13); assert(r.furnOpen('f_piano') && r.lookOpen('front', 'rift'));
+  assert.equal(r.handOutThings().join(), 'furn:f_fridge_display,outdoor:o_holo,furn:f_coffee,furn:f_bookshelf,item:w_clock,furn:f_water_fountain'); assert.equal(r.state.furnitureInv.f_rust_cat, cat + 1);
+  // A version before v14.14 tidies `open` and drops keep, but leaves keptAt: keep comes back from it, and levelThings is still there.
+  const back = JSON.parse(o.save()); delete back.open.keep; const b = boot(JSON.stringify(back)); assert(b.furnOpen('f_piano') && b.lookOpen('item', 'w_clock')); assert.equal(json(b.state.levelThings), '[7,9]');
+  // The cloud copy of v14.13 comes to a device with a new game of v14.14: switchSave joins `open`, the copy has no keptAt, so it is sorted at its own level when it loads.
+  const fresh = boot(), cloud = JSON.parse(text); cloud.open = fresh.mergeOpen(cloud.open, fresh.state.open); const c = boot(JSON.stringify(cloud));
+  assert(c.furnOpen('f_piano') && c.lookOpen('front', 'rift')); assert.equal(c.state.keptAt, 13);
+  // And the other way: a new game copy of v14.14 comes to the device of the old save. What was open on either side stays open.
+  const mine = JSON.parse(boot(text).save()), theirs = JSON.parse(fresh.save()); theirs.open = fresh.mergeOpen(theirs.open, mine.open); const d = boot(JSON.stringify(theirs));
+  assert.equal(d.state.keptAt, 0); assert(d.furnOpen('f_piano'), 'kept from this device'); }
+// A new game gives each thing once on the way up, into the right stock; a front style already owned is not given again.
+{ const o = boot(), os = o.state, given = [];
+  for (let level = 2; level <= 26; level++) { os.floor = level - 1; given.push(...o.handOutThings()); if (level === 20) os.front.ownedStyles.push('rift'); }
+  assert.equal(given.join(), Object.values(things).filter(k => k !== 'front:rift').join()); assert.equal(o.handOutThings().length, 0);
+  assert.equal(json(os.levelThings), json(Object.keys(things).map(Number)));
+  assert(os.furnitureInv.f_piano === 1 && os.furnitureInv.f_trophy_shelf === 1 && os.walls.inv.w_clock === 1 && os.walls.inv.w_sunset === 1 && os.walls.inv.w_neon === 1 && os.front.inv.o_holo === 1);
+  assert.equal(os.front.ownedStyles.filter(id => id === 'rift').length, 1);
+  const p = boot(); p.state.floor = 23; assert.equal(p.handOutThings().filter(k => k === 'front:rift').length, 1); assert(p.state.front.ownedStyles.includes('rift') && p.lookOpen('front', 'rift')); }
+// The expansion card and the line under the expansion row tell of the thing.
+{ const o = boot(), os = o.state, asked = []; o.ask(x => { asked.push(x); return Promise.resolve(true); });
+  os.floor = 5; assert(o.nextOpens().includes('送「机械招财猫」'), o.nextOpens()); os.floor = 9; assert(!o.nextOpens().includes('送「'), o.nextOpens());
+  os.floor = 6; o.afterExpand(); assert.equal(asked.length, 1); assert.equal(asked[0].title, '扩建到 7 级'); assert(/送你的东西/.test(String(asked[0].text)) && String(asked[0].text).includes('机械招财猫'), String(asked[0].text));
+  assert.equal(os.furnitureInv.f_rust_cat, 1); os.floor = 7; o.afterExpand(); assert(!/送你的东西/.test(String(asked[1].text)), 'level 8 gives no thing'); }
+// Saves with everything open get the things too.
+{ const old = JSON.parse(g.save()); delete old.open; old.floor = 8; const o = boot(JSON.stringify(old)); assert.equal(o.state.open.all, true); assert.equal(o.handOutThings().join(), 'furn:f_rust_cat,furn:f_hood'); }
 
 // ---- Two saves into one.
 { const m = g.mergeOpen;

@@ -357,27 +357,46 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     'f_spool f_cactus f_carpet_rug',
     'f_iron_booth f_shroom_lamp f_fan',
     'f_roadsign f_lampjar f_steamer',
-    'f_heater f_bookshelf f_wok',
-    'f_manhole f_rust_cat f_coffee',
-    'f_bench f_fryer f_fridge_display',
-    'f_hood f_water_fountain f_solar',
+    'f_heater f_wok',
+    'f_manhole f_rust_cat',
+    'f_bench f_fryer',
+    'f_hood f_solar',
     'f_jukebox f_kiln f_reactor_oven',
-    'f_vending f_trophy_shelf f_robot',
-    'f_holo_menu f_velvet_booth f_arcade',
-    'f_pulse f_aquarium f_piano',
-    'f_mosaic'
+    'f_vending f_robot',
+    'f_holo_menu f_arcade',
+    'f_pulse f_aquarium',
+    'f_mosaic',
+    'f_fridge_display',
+    '',
+    'f_coffee',
+    'f_bookshelf',
+    '',
+    'f_water_fountain',
+    'f_velvet_booth',
+    'f_piano',
+    '',
+    '',
+    '',
+    'f_trophy_shelf'
   ]);
+  // Since v14.14 the pieces of the upper levels stand there (they stood lower before; a save of then keeps them open: OPEN_BEFORE in app.js, state.open.keep).
   D.OPEN_LOOKS = {
     base: at(['salvage', 'plaster', '', 'wood', '', '', 'brick', '', '', 'tile']),
     paper: at(['none', '', 'stripe', '', 'dot', '', '', 'diamond', '', '', 'star']),
     color: at(['plain', 'cream', '', 'coral', '', 'teal', '', 'mustard', '', 'sage', '', 'navy']),
-    item: at(['w_chef w_rift', 'w_lamp w_lantern', '', 'w_window w_porthole', '', 'w_clock w_sign', '', 'w_buswindow w_sunset', '', 'w_portrait w_neon']),
-    front: at(['wood', '', 'arch', '', '', 'wide', '', '', 'neon', '', '', 'rift']),
-    outdoor: at(['o_menu', 'o_postbox', 'o_planter', '', 'o_lantern', 'o_clock', '', 'o_sign', '', '', 'o_arrow', '', 'o_holo']),
+    item: at(['w_chef w_rift', 'w_lamp w_lantern', '', 'w_window w_porthole', '', 'w_sign', '', 'w_buswindow', '', 'w_portrait', '', '', '', '', '', '', '', '', 'w_clock', '', '', '', 'w_sunset', '', 'w_neon']),
+    front: at(['wood', '', 'arch', '', '', 'wide', '', '', 'neon', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'rift']),
+    outdoor: at(['o_menu', 'o_postbox', 'o_planter', '', 'o_lantern', 'o_clock', '', 'o_sign', '', '', 'o_arrow', '', '', '', '', 'o_holo']),
     floor: at(['checker', 'wood', '', 'steel', '', 'retro_red', '', 'sandstone', '', 'neon_dark'])
   };
   // Recipes handed over on reaching a level: a tier (0 to 5) or one recipe. 26 in all.
   D.LEVEL_GIFTS = [[],[0,0],[0,1],[1,1],[1,1],[2,2],[2,2],[2,2],[3,3],[3,3],[3],[3],[4],[4],[4],[4],['ur_27'],['ur_06']];
+  // One real thing handed over on reaching a level, once (state.levelThings keeps the levels): 'kind:id', kind furn (furnitureInv), item (a wall piece), outdoor (an outdoor piece)
+  // or front (a front style, owned from then on).
+  D.LEVEL_THINGS = { 7: 'furn:f_rust_cat', 9: 'furn:f_hood', 15: 'furn:f_fridge_display', 16: 'outdoor:o_holo', 17: 'furn:f_coffee', 18: 'furn:f_bookshelf', 19: 'item:w_clock', 20: 'furn:f_water_fountain',
+    21: 'furn:f_velvet_booth', 22: 'furn:f_piano', 23: 'item:w_sunset', 24: 'front:rift', 25: 'item:w_neon', 26: 'furn:f_trophy_shelf' };
+  // Ultra-rare finds (D.RARES) that turn up only from a diner level on. The chance stays that of RARES; one found already is kept.
+  D.RARE_LEVEL = { x_moonfish: 16, x_hen: 19, x_carousel: 23, x_carrot: 25 };
   // What the first win by hand of each boss gives. foods[0]: first win at 简单, foods[1]: at 普通 (3 foods each; they are opened for good and 2 pieces of each come along).
   // recipe: the boss's own recipe, once, at the first win at 地狱; it is in no other source. Hard and hell also give a title, a frame and a medal (honors.js).
   const foods = line => line.split(' ');

@@ -12,7 +12,7 @@ const book = () => G.codexBook(true), mark = id => H.look(s, book()).find(m => m
 const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[2] === '#btnMe').map(x => x[0]);
 
 // Every mark can be drawn and each frame looks different.
-assert.equal(H.medals.length, 28); assert.equal(H.frames.length, 24); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
+assert.equal(H.medals.length, 31); assert.equal(H.frames.length, 24); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
 assert.equal(new Set(H.frames.map(m => H.face(8, m.frame, 40))).size, 24); for (const m of H.frames) { assert.equal(m.frame, m.id, 'a frame is named after its mark'); assert.notEqual(H.face(8, m.id, 40), H.face(8, '', 40)); }
 for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
 
@@ -32,8 +32,14 @@ s.floor = D.FEATURE_LEVEL.rank - 1; G.save(); assert(H.isOpen(s), 'boards open a
 s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('socialDock').hidden, false, 'guests see strolling, friends and duels too');
 
 // Fame that fell again still counts. A claim gives medal and frame once.
-assert(mark('fame1').ready); assert.deepEqual(waits(), ['[data-claim="story"]', '[data-claim="fame1"]']);
-assert(H.claim(s, 'story', book())); assert.equal(H.claim(s, 'story', book()), null); assert.equal(s.honors.frame, 'story'); assert.equal(json(s.honors.show), '["story"]'); assert.deepEqual(waits(), ['[data-claim="fame1"]']);
+const LEVELS = ['[data-claim="level10"]', '[data-claim="level17"]', '[data-claim="level23"]'];
+assert(mark('fame1').ready); assert.deepEqual(waits(), ['[data-claim="story"]', ...LEVELS, '[data-claim="fame1"]']);
+assert(H.claim(s, 'story', book())); assert.equal(H.claim(s, 'story', book()), null); assert.equal(s.honors.frame, 'story'); assert.equal(json(s.honors.show), '["story"]'); assert.deepEqual(waits(), [...LEVELS, '[data-claim="fame1"]']);
+// The level medals: a medal each and no frame, for the level the diner has now (a save that is there already claims at once), and the how says the level.
+for (const [id, lv] of [['level10', 10], ['level17', 17], ['level23', 23]]) { const m = mark(id); assert(m.tier && !m.frame && m.need === lv && m.how.includes('扩建到 ' + lv + ' 级') && m.ready, id); }
+{ const was = s.floor; s.floor = 15; assert(mark('level10').ready && !mark('level17').ready && !mark('level23').ready); assert(mark('level17').share < 1); s.floor = was; }
+assert(H.claim(s, 'level10', book())); assert.deepEqual(waits(), ['[data-claim="level17"]', '[data-claim="level23"]', '[data-claim="fame1"]']); s.honors.show = ['story']; delete s.honors.got.level10;
+assert(H.readBadge({ medals: ['level23'] }).medals.includes('level23'), 'other players see it');
 
 // Bosses: the highest level only, the fastest time stays, and the time needed is the full-speed time of the rating.
 for (const b of A.BOSSES) { const t = H.bossTime(b.key); assert(A.rateBattle({ elapsedSec: t - 1, boss: true, level: 3, par: b.grades[2].par }).score > A.rateBattle({ elapsedSec: t + 1, boss: true, level: 3, par: b.grades[2].par }).score); }
