@@ -4149,8 +4149,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_starglobe: [25, 25, 75, 99], f_sakura: [23, 32, 77, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99] };
   function furnPicHtml(id, w, h, unit) {
     const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, n = paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? D.PAIR_ROWS : 4;
-    const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), sx = Math.min(w * .94 / (r - l), k * 1.22), sy = Math.min(h * .94 / (b - t), k * 1.22), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
-    return `<span class="item-pic furn" style="--u:${unit};width:${u(sx * (r - l))};height:${u(sy * (b - t))};background-image:url('./art/${paired ? 'details.webp' : 'furn-icons.png'}');background-size:${u(cols * sx)} ${u(rows * sy)};background-position:${u(-(n % cols + l) * sx)} ${u(-(Math.floor(n / cols) + t) * sy)}" aria-hidden="true"></span>`;
+    const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
+    return `<span class="item-pic furn" style="--u:${unit};width:${u(k * (r - l))};height:${u(k * (b - t))};background-image:url('./art/${paired ? 'details.webp' : 'furn-icons.png'}');background-size:${u(cols * k)} ${u(rows * k)};background-position:${u(-(n % cols + l) * k)} ${u(-(Math.floor(n / cols) + t) * k)}" aria-hidden="true"></span>`;
   }
   // The same picture in a square of 1em.
   function itemArtHtml(def) {
@@ -8243,7 +8243,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Two rows: the picture and the words, then the materials: picture, name and count. The keys stand on the right.
     const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}<span>${D.ITEMS[k].name}</span><b>${state.vault[k] || 0}/${need}</b></span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
     const count = `<small class="tray-count">${n ? `<span>${_t`可放 ${n}`}</span>` : ''}<span>${_t`已放 ${placed}`}</span></small>`;
-    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, 48, 46, '1px') : buildPic(f);
+    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
     tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${count}</div><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${
       ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
