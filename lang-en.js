@@ -5165,5 +5165,5 @@ window.RIFT_EN = {
   "{0} 少一次": "One fewer for {0}",
   "{0} 多一次": "One more for {0}",
   "🎉 v14.15 更新啦": "🎉 v14.15 is here",
-  "🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。": "🟥 Rugs are here: lay them on the floor, and put tables and decorations on top.\n🏆 Reputation is now a restaurant rating, from your recent guests' dishes, their satisfaction and your decor. Your reputation stays as it is until 300 more guests are served.\n⭐ A dish of your own can now reach 6 stars."
+  "🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。": "🟥 Rugs are here: lay them on the floor, and put tables and decorations on top.\n🏆 Reputation is now a restaurant rating, from your recent guests' dishes, their satisfaction and your decor. Your reputation stays as it is until 300 more guests are served.\n⭐ A dish of your own now has a chance of reaching 6 stars."
 };
