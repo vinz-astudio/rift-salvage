@@ -8,8 +8,8 @@ const STARS = [1, 2, 3, 5];
 const DINERS = [[3, 60, 0, 2, 1, 1, 3, 4, 2, 1, 0], [5, 300, 1, 3, 2, 1, 6, 6, 4, 2, 2], [7, 800, 1, 3, 2, 2, 8, 8, 6, 3, 3], [9, 1500, 2, 4, 3, 3, 9, 8, 7, 3, 3],
   [10, 3000, 2, 4, 3, 3, 9, 10, 8, 4, 4], [12, 6000, 2, 4, 3, 4, 10, 10, 9, 4, 5], [15, 12000, 3, 5, 3, 6, 10, 10, 10, 5, 6], [18, 20000, 3, 5, 3, 8, 10, 10, 10, 5, 6]];
 
-// One hour of a small diner swings by a tenth with the luck of the guests, so those are the average of a few hours with different luck.
-const SEEDS = [20261, 777, 4242, 91919], luck = d => d[0] < 6 ? SEEDS : SEEDS.slice(0, 1);
+// One hour of a small diner swings by a tenth with the luck of the guests, so those are the average of a few hours with different luck; up to 12 tables of two (10 tables: 50 to 60 thousand).
+const SEEDS = [20261, 777, 4242, 91919], luck = d => d[0] < 6 ? SEEDS : SEEDS.slice(0, d[0] < 13 ? 2 : 1);
 function books(diner, stars) {
   const all = luck(diner).map(seed => hour(diner, stars, seed));
   return { net: Math.round(all.reduce((n, r) => n + r.net, 0) / all.length), pay: all[0].pay };
@@ -43,8 +43,8 @@ function hour([tables, rep, tier, per, steps, crew, skill, wskill, chef, thrift,
   Object.assign(s.upgrades, { chef, thrift, decor }); market();
   const worth = () => s.gold + Object.entries(s.vault).reduce((n, [i, q]) => D.isVessel(i) ? n : n + q * D.getItemBasePrice(i), 0);
   let from = 0;
-  // Reputation is held where it is: these are the books of a diner at that reputation. Since v13.61 a menu below what the reputation
-  // promises loses reputation fast (FAME.expect); how it moves is checked in tests/guests.cjs.
+  // Reputation is held where it is: these are the books of a diner at that reputation. It moves towards the rating of the last guests
+  // (D.FAME); how it moves is checked in tests/rating.cjs and tests/guests.cjs.
   for (let i = 0; i < 7200; i++) { if (i === 3600) from = worth(); now += 1000; for (const e of staff) e.stamina = e.mood = 100; s.rep = rep; tick(); }
   const pay = staff.reduce((n, e) => n + e.wage, 0);
   return { net: Math.round(worth() - from - pay), pay };

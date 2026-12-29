@@ -181,7 +181,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     books: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [], fame: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [] } },   // the diner's gold and reputation, see book()
     specials: { day: '', energy: 0, swap: 0, due: {}, met: [], ate: [], lure: 0 },   // special guests (D.SPECIAL_GUESTS): today's gifts given, the seconds each kind still waits for its first visit, the kinds met, dishes the elder ate, the end of the inspector's lure
     regulars: {},           // by picture: on how many of the diner's days they ate here, and how the last visit went
-    fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
+    ratings: '',            // the last D.FAME.guests guests, one mark each (D.FAME.mark): the rating the reputation moves towards
+    rateHold: 0,            // guests still to collect before the rating moves the reputation (a save from before the rating: loadState)
+    fameDay: { day: '', base: 0, lost: 0 },   // today, the reputation it began with, and what the rating has taken off today (at most D.FAME.dayShare of it)
     autoClose: false,       // the player's switch: close while nothing can be cooked
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
@@ -596,6 +598,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // New-dish reputation remembers what it rewarded. An old save counts the dishes it already has, without paying for them.
     const fn = save.fameNew;
     if (!fn || !Array.isArray(fn.seen) || !fn.foods || typeof fn.foods !== 'object') save.fameNew = seedFameNew(save.dishes);
+    // The rating (D.FAME). A save from before it has no ratings: it collects its first guests before its reputation moves, so nothing falls on the first day.
+    // Marks that are not marks are dropped. The reputation itself is never cut, not even above D.FAME.top.
+    if (typeof save.ratings !== 'string') { save.ratings = ''; save.rateHold = D.FAME.guests; }
+    save.ratings = [...save.ratings].filter(ch => D.FAME.marks.includes(ch)).join('').slice(-D.FAME.guests);
+    save.rateHold = whole(save.rateHold, D.FAME.guests);
+    const fd = obj(save.fameDay) ? save.fameDay : {};
+    save.fameDay = { day: typeof fd.day === 'string' ? fd.day : '', base: Math.max(0, Number(fd.base) || 0), lost: Math.max(0, Number(fd.lost) || 0) };
+    delete save.fameLoss;
     return save;
   }
 
@@ -931,6 +941,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!saved.story) parsed.story = { seen: [], v: 2, old: true };   // a save from before the story: story.js sorts out what it has reached
       if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Number.isInteger(saved.keptAt)) delete parsed.keptAt;   // written before v14.14: normalizeExplore sorts it at its level, once
+      if (!('ratings' in saved)) delete parsed.ratings;   // written before the rating: normalizeExplore lets it collect its first guests
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
       if (!Array.isArray(parsed.staging)) parsed.staging = [];
@@ -5088,18 +5099,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Restaurant Simulation (Furniture Layout, Slower Rep, Patience, Tips, Poison, Dark Gourmands) ----
   function getLayoutBonuses() {
     const furnMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
-    let tables = 0, speedBonus = 0, patienceBonus = 0, repBonus = 0;
+    let tables = 0, speedBonus = 0, patienceBonus = 0;
     for (const node of state.layout) {
       const f = furnMap[node.id];
       if (!f) continue;
       if (f.cat === 'table') tables++;
       if (f.cat !== 'stove') speedBonus += f.speedBonus || 0;
       patienceBonus += f.patienceBonus || 0;
-      repBonus += f.repBonus || 0;
     }
     const door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
-    patienceBonus += door?.patienceBonus || 0; repBonus += door?.repBonus || 0;
-    return { tables, speedBonus, patienceBonus, repBonus };
+    patienceBonus += door?.patienceBonus || 0;
+    return { tables, speedBonus, patienceBonus };
+  }
+  // The decor of the rating (D.FAME): each kind of furniture standing in the diner once, however many there are, and the front.
+  function decorSum() {
+    const ids = new Set(state.layout.map(n => n.id)), door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
+    return D.FURNITURE.reduce((sum, f) => sum + (ids.has(f.id) ? f.repBonus || 0 : 0), 0) + (door?.repBonus || 0);
   }
   const stationDefs = new Map(D.FURNITURE.filter(f => f.cat === 'stove').map(f => [f.id, f]));
   // The fastest stove for a method. With `load` (stoveLoad) the one that is done first, counting the orders each kind already has:
@@ -5143,17 +5158,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const gain = D.FAME.newDish[Math.max(0, Math.min(6, d.edibleStars || 0))] || 0;
     if (!gain || (f.foods[foods] || 0) >= D.FAME.sameFoods || f.n >= D.FAME.newDishPerDay) { f.foods[foods] = (f.foods[foods] || 0) + 1; return 0; }
     f.foods[foods] = (f.foods[foods] || 0) + 1; f.n++;
-    moveFame('up', gain);
-    pushEvent(_t`🌟 ${why}「${d.name}」让这家店更有名了（名声 +${gain}）`);
-    return gain;
+    const moved = moveFame('up', gain);   // nothing above D.FAME.top
+    if (moved) pushEvent(_t`🌟 ${why}「${d.name}」让这家店更有名了（名声 +${moved}）`);
+    return moved;
   }
   function fameForRecipe(ur, dish) {
     const f = state.fameNew ||= seedFameNew(state.dishes);
     f.seen.push(dishKey(dish)); f.foods[foodsKey(dish)] = (f.foods[foodsKey(dish)] || 0) + 1;
-    const gain = D.FAME.recipe[Math.max(0, Math.min(5, ur.tier || 0))];
-    moveFame('up', gain);
-    pushEvent(_t`🌟 学会收藏菜谱「${dish.name}」（名声 +${gain}）`);
-    return gain;
+    const moved = moveFame('up', D.FAME.recipe[Math.max(0, Math.min(5, ur.tier || 0))]);
+    if (moved) pushEvent(_t`🌟 学会收藏菜谱「${dish.name}」（名声 +${moved}）`);
+    return moved;
   }
   function dishMethods(dish) {
     if (dish.methods?.length) return dish.methods;
@@ -5478,10 +5492,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const baseExp = D.getExpectedChefSkill(state.rep);
     // Now and then a guest is pickier.
     const expected = Math.max(1, baseExp + (!firstDay() && Math.random() < 0.35 ? 1 : 0));
-    const weak = (seat.cookSkill ?? getActiveChefSkill()) < expected, plain = mealStars(seat) < D.FAME.expect(state.rep) - D.FAME.even;
+    const weak = (seat.cookSkill ?? getActiveChefSkill()) < expected, plain = mealStars(seat) < D.FAME.expect(state.rep) - .25;
     if (weak) { seat.unhappy = true; slip(seat, 'taste'); }
-    // One rule for the face and the reputation (Vinz): cooking or stars below what the guest expects make a sick face, and such a meal never raises
-    // the reputation. Good food after a slip of the service gets a plain face.
+    // Cooking or stars below what the guest expects make a sick face; only weak cooking is a slip (the stars count in the rating by themselves).
+    // Good food after a slip of the service gets a plain face.
     seat.tasteResult = weak || plain ? 'broken' : seat.unhappy || seat.slips?.length ? 'meh' : 'love';
     if (byBoss) { chefReady = false; state.returnTrip = 1; }
   }
@@ -5544,23 +5558,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     b.min.at(-1)[k + 1] += n;
   }
   function book(kind, gold) { if (gold > 0) enter(state.books, BOOK_KEYS.indexOf(kind), gold, 5); }
-  // Every change of the reputation goes through here: up, or down for a reason of FAME_KEYS. Never below zero.
-  // Returns the points really moved. A loss is one counted event unless `silent` (blame() counts once per reason itself).
+  // Every change of the reputation goes through here: up, or down for a reason of FAME_KEYS. Never below zero, never raised above D.FAME.top
+  // (a save that is above keeps what it has). Returns the points really moved. A loss is one counted event unless `silent` (rateGuest() counts itself).
   function moveFame(kind, n, silent) {
-    n = kind === 'up' ? n : Math.min(n, state.rep);
+    n = kind === 'up' ? Math.min(n, D.FAME.top - state.rep) : Math.min(n, state.rep);
     if (!(n > 0)) return 0;
     state.rep += kind === 'up' ? n : -n;
     enter(state.books.fame, FAME_KEYS.indexOf(kind), n, FAME_WIDTH);
     if (kind !== 'up' && !silent) countFame(kind);
     return n;
   }
-  // Fame won or lost in a knife duel (duel.js), never below the floor. The rows by reason are about guests; today's sum of the duels stands beside them (RIFT_DUEL.netToday). Returns the points really moved.
+  // Fame won or lost in a knife duel (duel.js), never below the floor nor raised above the top. The rows by reason are about guests; today's sum of the duels stands beside them (RIFT_DUEL.netToday). Returns the points really moved.
+  // It is outside today's allowance: afterwards the rating (rateGuest) brings lost points back and takes won ones off again.
   function stakeFame(n) {
-    const moved = Math.max(n, Math.min(0, D.FAME.floor - state.rep));
+    const moved = Math.min(Math.max(n, Math.min(0, D.FAME.floor - state.rep)), Math.max(0, D.FAME.top - state.rep));
     if (moved) { state.rep += moved; pushEvent(moved > 0 ? _t`🔪 踢馆赢了，名声 +${moved}` : _t`🔪 踢馆输了，名声 −${-moved}`); }
     return moved;
   }
-  function countFame(kind) { const k = FAME_KEYS.indexOf(kind); if (k > 0) state.books.fame.min.at(-1)[5 + k]++; }
+  // One event for a reason of a loss, also when it took no point (then the minute is opened with nothing in it).
+  function countFame(kind) { const k = FAME_KEYS.indexOf(kind); if (k > 0) { enter(state.books.fame, k, 0, FAME_WIDTH); state.books.fame.min.at(-1)[5 + k]++; } }
   // { mins: minutes covered, up to 60; hour and today: { in, food, pay, fine, out, net }; big: spent once today }
   function readBooks() {
     const { b, mins, hour } = openBook(state.books), sums = a => { const out = a[1] + a[2] + a[3]; return { in: a[0], food: a[1], pay: a[2], fine: a[3], out, net: a[0] - out }; };
@@ -5664,9 +5680,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Nobody books a table. Guests walk to one that is empty now, and whoever touches it first sits down.
   // The others turn to another empty table, or wait where they stand while their patience runs.
   let guestPos = {};      // floor tiles, as the live view last saw them
-  // Small things that went wrong for one guest, each counted once. They are settled when the guest pays or walks out.
+  // Small things that went wrong for one guest, each counted once. They are settled when the guest pays or walks out: no slip is a satisfied
+  // guest, one slip half satisfied, two or more not at all (D.FAME.content), and that goes into the rating.
   function slip(g, what) { if (!(g.slips ||= []).includes(what)) g.slips.push(what); }
-  // Every slip costs one reputation, and leaving angry one more. Only so much is lost per minute, and never below what a new diner starts with.
   // The people remember this diner: on how many of its days they ate here, and how the last visit went (talk.js).
   // last: a key of SLIPS, 'ill', 'good' (everything right) or 'fine'.
   function meetAgain(g, last, ate) {
@@ -5677,36 +5693,38 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // A fraction becomes the whole number below or above it, by chance.
   const byChance = x => Math.floor(x) + (Math.random() < x - Math.floor(x) ? 1 : 0);
-  // What one guest makes of the diner: served (FAME.served) against what its reputation promised. Returns the change, already applied:
-  // losses within what this minute may still lose and never below the floor, gains a little more with good decor.
-  // Books `cost` lost points. why: a key of FAME_KEYS, or { key: weight, ... }: the points are shared out by weight, the heaviest first.
-  function blame(why, cost) {
-    if (typeof why === 'string') { moveFame(why, cost); return; }
-    const all = Object.values(why).reduce((a, b) => a + b, 0) || 1, due = Object.entries(why).map(([k, w]) => [k, w / all * cost]);
-    const took = new Set();
-    for (let i = 0; i < cost; i++) { const top = due.reduce((a, b) => b[1] > a[1] + 1e-9 ? b : a); top[1]--; if (moveFame(top[0], 1, true)) took.add(top[0]); }
-    took.forEach(countFame);   // one guest, one event per reason that took points
+  // ---- The rating (D.FAME) ----
+  // What may still be lost today: state.fameDay is { day, base: the reputation the day began with, lost: what the rating and smallFame took today }.
+  function fameDay() {
+    const day = todayKey(dinerNow()), f = state.fameDay;
+    if (!f || typeof f !== 'object' || f.day !== day) state.fameDay = { day, base: state.rep, lost: 0 };
+    return state.fameDay;
   }
-  // `why` is the reason of a loss, see blame().
-  function judge(served, why = 'poor') {
-    const change = D.FAME.change(state.rep, served);
-    if (change > 0) { const gain = byChance(change * (1 + Math.min(.2, getLayoutBonuses().repBonus * .01))); moveFame('up', gain); return gain; }
-    const cost = Math.min(byChance(-change), state.fameLoss.left, Math.max(0, state.rep - D.FAME.floor));
-    state.fameLoss.left -= cost;
-    blame(why, cost);
-    return -cost;
+  const fameLeft = () => { const f = fameDay(); return Math.max(0, Math.floor(f.base * D.FAME.dayShare) - f.lost); };
+  const readRating = () => D.FAME.rate(state.ratings, decorSum());
+  // One guest goes into the rating: the stars eaten (null: nothing eaten) and how satisfied (1, .5 or 0, D.FAME.content). `why`: the reasons of an
+  // unhappy guest (FAME_KEYS), each counted once in the books even when no point moves. Then the reputation moves towards what the rating deserves,
+  // never past it, falling only within today's allowance; an old save first collects `rateHold` guests. Returns the points moved: up +, down −.
+  // Lost points go under the reason the rating lacks most: dishes or decor 'poor', satisfaction 'wait'.
+  function rateGuest(stars, happy, why = []) {
+    state.ratings = (typeof state.ratings === 'string' ? state.ratings : '') + D.FAME.mark(stars, happy);
+    if (state.ratings.length > D.FAME.guests) state.ratings = state.ratings.slice(-D.FAME.guests);
+    for (const k of new Set(why)) countFame(k);
+    if (state.rateHold > 0) { state.rateHold--; return 0; }
+    const r = readRating(), goal = D.FAME.deserved(r.score), change = D.FAME.pull(state.rep, r.score);
+    if (change > 0) return moveFame('up', Math.min(byChance(change), Math.max(0, goal - state.rep)));
+    const cost = Math.min(byChance(-change), Math.max(0, state.rep - goal), fameLeft());
+    if (cost <= 0) return 0;
+    const lost = moveFame(D.FAME.weakest(r) === 'happy' ? 'wait' : 'poor', cost, true);
+    fameDay().lost += lost;
+    return -lost;
   }
-  // A guest who leaves without a meal got nothing (served 0). One who gives up at the door never came in: one star short of the promise.
-  // A guest who ate and is not pleased: every slip weighs what it took off the stars, the dish what it lacks on its own.
-  function blameFor(slips, stars) {
-    const why = { wait: 0, none: 0, poor: Math.max(0, D.FAME.expect(state.rep) - stars) };
-    for (const k of slips || []) why[SLIP_WHY[k]] += D.FAME.slip;
-    return why;
-  }
-  function displease(text, g, why, served = 0) {
+  // A guest who leaves unhappy: not satisfied, with what was eaten (null: nothing). Returns the points moved.
+  function displease(text, g, why, stars = null) {
     if (g?.phase === 'thinking' || g?.slips?.length) meetAgain(g, g.phase === 'thinking' ? 'wish' : g.slips.at(-1), false);
-    const change = judge(served, why);
+    const change = rateGuest(stars, 0, [why]);
     pushEvent(text + (change < 0 ? _t`（名声 ${change}）` : ''));
+    return change;
   }
   const tableCount = () => getLayoutBonuses().tables;
   const tableVacant = i => Number.isInteger(i) && i < tableCount() && !state.seats[i] && !state.dirtyTables.includes(i);
@@ -5789,21 +5807,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!list) return null;
     return list.length ? { dish: pickWeighted(list), ok: true } : { dish: null, ok: false };
   }
-  // A loss of a little fame within what this minute may still lose, never below the floor. Returns the points lost.
+  // A loss of a little fame within what today may still lose (fameLeft), never below the floor. Returns the points lost; the guest's event is counted by rateGuest.
   function smallFame(cost, why = 'wait') {
-    const n = Math.min(cost, state.fameLoss ? state.fameLoss.left : cost, Math.max(0, state.rep - D.FAME.floor));
+    const n = Math.min(cost, fameLeft(), Math.max(0, state.rep - D.FAME.floor));
     if (n <= 0) return 0;
-    if (state.fameLoss) state.fameLoss.left -= n;
-    blame(why, n);
-    return n;
+    const lost = moveFame(why, n, true);
+    fameDay().lost += lost;
+    return lost;
   }
-  // 急脚 waited too long: he goes, as if his patience had run out, and the loss is small.
+  // 急脚 waited too long: he goes, as if his patience had run out, and loses the diner a little fame on top.
   function rushLeaves(i, s) {
     pushSeatPopup(i, _t('💢 气走了'), '#eb6f7f');
     const raw = s.phase === 'cooking' && !s.elapsed;
     if (raw) for (const [id, n] of Object.entries(s.took || {})) state.vault[id] = (state.vault[id] || 0) + n;
-    const lost = smallFame(1);
-    pushEvent(_t`🏃 ${s.custName} 等不及「${s.dishName}」走了` + (lost ? _t`（名声 ${-lost}）` : ''));
+    const lost = smallFame(1) - rateGuest(null, 0, ['wait']);
+    pushEvent(_t`🏃 ${s.custName} 等不及「${s.dishName}」走了` + (lost > 0 ? _t`（名声 ${-lost}）` : ''));
     if (!raw) noteMeal(true);
     state.seats[i] = null;
   }
@@ -5832,8 +5850,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     } else if (f.special === 'check') {
       const dirty = state.dirtyTables.length;
       if (dirty <= 1) {
-        const gain = Math.max(5, Math.round(state.rep * .02));
-        moveFame('up', gain); b.lure = dinerNow() + SG.lureMs;
+        const gain = moveFame('up', Math.max(5, Math.round(state.rep * .02))); b.lure = dinerNow() + SG.lureMs;
         pushEvent(_t`🧹 ${f.custName} 满意店里的干净，名声 +${gain}，一小时内客人更多`);
       } else if (dirty >= 3) {
         const fine = Math.min(Math.floor(state.gold * SG.fineShare), Math.max(5, f.price));
@@ -5844,7 +5861,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!b.ate.includes(f.dishId)) b.ate.push(f.dishId);
       if (b.ate.length > 300) b.ate.shift();
       const gain = f.spOk && f.tasteResult !== 'broken' && !poisoned ? 2 * (D.FAME.newDish[Math.max(0, Math.min(6, f.edibleStars || 0))] || 0) : 0;
-      if (gain) { moveFame('up', gain); pushEvent(_t`⭐ ${f.custName} 吃到了没吃过的好菜，名声 +${gain}`); }
+      const moved = gain && moveFame('up', gain);
+      if (moved) pushEvent(_t`⭐ ${f.custName} 吃到了没吃过的好菜，名声 +${moved}`);
     }
   }
   // The card of a special guest in the live view: who, what they want, what they give, the catch.
@@ -5946,11 +5964,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (sits) admitGuest(g); else state.queue.push(g);
   }
 
+  let wasteSec = 0;
   function stepRestaurantTick(catchUp = false) {
     let changed = false;
-    if (!state.fameLoss || ++state.fameLoss.sec >= 60) {
-      state.fameLoss = { sec: 0, left: D.FAME.perMinute(state.rep) };
-      state.wasted = (state.wasted ?? 0) * .95;     // a diner that cooks nothing gets another try
+    fameDay();   // a new day sets what the rating may take off today
+    if (++wasteSec >= 60) {
+      wasteSec = 0;
+      state.wasted = (state.wasted ?? 0) * .95;     // once a minute: a diner that cooks nothing gets another try
     }
     const activeDishes = getActiveMenuDishes();
     const equipped = d => !missingStations(dishMethods(d)).length;
@@ -6090,7 +6110,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm / Math.max(1, c.patienceSec)));
       if (c.patienceLeft <= c.patienceMax / 3) { c.unhappy = true; slip(c, 'bill'); }
       if (c.patienceLeft <= 0) {
-        displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`, c, 'wait', D.FAME.served(c.edibleStars, (c.slips || []).length + 1, false));
+        displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`, c, 'wait', mealStars(c));
         noteMeal(true);
         state.checkoutQueue.splice(k, 1);
         changed = true;
@@ -6134,27 +6154,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         meetAgain(front, poisoned ? 'ill' : front.slips?.at(-1) || (front.perfect ? 'good' : 'fine'), true);
         if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`);
         if (front.special) specialPaid(front, poisoned);
-        if (!poisoned) {
+        // Into the rating: the stars eaten, and how satisfied. A poisoned guest ate and is not satisfied (the 10 points were taken above).
+        if (poisoned) rateGuest(mealStars(front), 0);
+        else {
           // A paid bill cheers the staff a little, a content guest more.
           for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
-          // Measured against what the reputation promised: better raises it, worse lowers it, about the same changes nothing.
-          const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = mealStars(front);
-          let served = D.FAME.served(stars, slips, front.perfect && !slips);
-          // 老舌头 who did not get what he wanted is let down twice as hard.
-          const letDown = front.special === 'elder' && !(front.spOk && front.tasteResult !== 'broken');
-          if (letDown) served = Math.min(served, D.FAME.expect(state.rep) - 1);
-          if (served < D.FAME.expect(state.rep) - D.FAME.even) {
-            const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、'));
-            displease(why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`, front, blameFor(front.slips, stars), served);
-            if (letDown) judge(served, 'poor');
-          } else if (front.tasteResult === 'broken') pushEvent(_t`🤮 ${front.custName} 觉得厨艺不够好，名声没有增加`);
-          else {
-            const gain = judge(served);
-            if (front.perfect && !slips) noteGuide('perfect');
-            if (gain > 0) {
-              if (!away && receipts.length) receipts.at(-1).payText += ` ⭐+${gain}`;
-              pushEvent(front.perfect && !slips ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${gain}）` : _t`🙂 ${front.custName} 吃得比预想的好（名声 +${gain}）`);
-            }
+          const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = mealStars(front), sick = front.tasteResult === 'broken';
+          // 老舌头 who did not get what he wanted counts twice, not satisfied.
+          const letDown = front.special === 'elder' && !(front.spOk && !sick);
+          if (slips || letDown) {
+            const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、')), reasons = [...(front.slips || []).map(k => SLIP_WHY[k]), ...(letDown || sick ? ['poor'] : [])];
+            let moved = rateGuest(stars, letDown ? 0 : D.FAME.content(slips), reasons.length ? reasons : ['wait']);
+            if (letDown) moved += rateGuest(stars, 0);
+            pushEvent((why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`) + (moved < 0 ? _t`（名声 ${moved}）` : ''));
+          } else {
+            const moved = rateGuest(stars, 1, sick ? ['poor'] : []);
+            if (front.perfect) noteGuide('perfect');
+            if (moved > 0 && !away && receipts.length) receipts.at(-1).payText += ` ⭐+${moved}`;
+            if (sick) pushEvent(_t`🤮 ${front.custName} 觉得菜配不上这家店的名声` + (moved < 0 ? _t`（名声 ${moved}）` : ''));
+            else if (moved > 0) pushEvent(front.perfect ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${moved}）` : _t`🙂 ${front.custName} 吃得满意（名声 +${moved}）`);
           }
         }
         changed = true;
@@ -6167,7 +6185,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const gone = D.DOOR.wait(w, atDoor.calm);
       if (w.unhappy) slip(w, 'seat'); else if (w.slips) w.slips = w.slips.filter(x => x !== 'seat');
       if (gone) {
-        displease(_t`🚶 ${w.custName} 在门外排队等太久离开了`, w, 'wait', Math.max(0, D.FAME.expect(state.rep) - 1));
+        displease(_t`🚶 ${w.custName} 在门外排队等太久离开了`, w, 'wait');
         state.queue.splice(q, 1);
         changed = true;
       }
@@ -7058,6 +7076,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // A lost reason: how many times and how many points; only the points when part of the hour was saved without counts.
     const loss = (kind, name) => { const n = fame.hour.times[kind], p = fame.hour[kind]; return `<span class="${kind}">${name} <b>${n == null ? '−' + short(p) : _t`${n} 次 · ${p ? '−' + short(p) : '0'}`}</b></span>`; };
     const warn = vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
+    // The rating (D.FAME): its score in three parts, what it deserves, and which way the reputation goes. Always the same rows, so the height stays.
+    const r = readRating(), goal = D.FAME.deserved(r.score), drift = D.FAME.pull(state.rep, r.score), weak = D.FAME.weakest(r);
+    const part = (name, n, most) => `<div class="rating-row"><span>${name}</span><div class="books-bar" aria-hidden="true"><i class="left" style="width:${100 * n / most}%"></i></div><b>${Math.round(n)}/${most}</b></div>`;
+    const way = state.rateHold > 0 ? _t`再接待 ${state.rateHold} 位客人后开始评分` : drift > 0 && state.rep < goal ? _t('名声在上升，慢慢升到应得名声') : drift < 0 && state.rep > goal ? _t('名声在下降，最多每天 5%') : _t('名声稳定');
+    const tip = weak === 'dish' ? _t('评分里最弱的是菜：做星级更高的菜') : weak === 'happy' ? _t('评分里最弱的是满意度：别让客人等太久') : _t('评分里最弱的是装潢：摆上不同种类的家具');
     $('dinerInfo').innerHTML = `
       <section class="diner-card">
         <div class="diner-face">${H.face(state.bossSprite, H.of(state).frame, 60)}
@@ -7073,11 +7096,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <h4>${_t('名声')} · ${span(fame.mins)}</h4>
           ${sums(_t('增加'), _t('减少'), fame.hour.net < 0 ? _t('净减') : _t('净增'), '<i class="coin rep"></i>', [fame.hour.up, fame.hour.down])}
           ${bar(Math.max(fame.hour.up, fame.hour.down), [['wait', fame.hour.wait], ['none', fame.hour.none], ['poor', fame.hour.poor], ['ill', fame.hour.ill], ['left', Math.max(0, fame.hour.net)]])}
-          <div class="books-keys">${loss('wait', _t('等太久')) + loss('none', _t('没菜吃')) + loss('poor', _t('菜不够好')) + loss('ill', _t('中毒'))}</div>
+          <div class="books-keys">${loss('wait', _t('等太久')) + loss('none', _t('没菜吃')) + loss('poor', _t('菜或装潢不够好')) + loss('ill', _t('中毒'))}</div>
+        </div>
+        <div class="diner-rating">
+          <div class="rating-head"><span>${_t('评分')} <b>${Math.round(r.score)}</b> / 100</span><span>${_t('应得名声')} <b>${state.rateHold > 0 ? '—' : D.money(goal)}</b></span></div>
+          ${part(_t('菜'), r.dish, 50) + part(_t('满意度'), r.happy, 30) + part(_t('装潢'), r.decor, 20)}
+          <p class="rating-way">${way}</p>
         </div>
         <div class="books-day"><span>${fame.today.net < 0 ? _t('今天净减') : _t('今天净增')} <b class="${sign(fame.today.net)}">${net(fame.today.net)}</b></span><span>${_t('增加')} <b>${short(fame.today.up)}</b> &nbsp;${_t('减少')} <b>${short(fame.today.down)}</b></span>${duels ? `<span>${_t('踢馆')} <b class="${sign(duels)}">${net(duels)}</b></span>` : ''}</div>
         <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
-        <p class="diner-tip${warn ? ' warn' : ''}">${warn || (out ? _t`服务员在门口招客，客流 +${out}%` : D.FAME.expect(state.rep) < .5 ? _t('新店的客人不挑剔，招待好就涨名声') : _t`客人期待 ${D.FAME.expect(state.rep).toFixed(1)} 星，做得更好才涨名声`)}</p>
+        <p class="diner-tip${warn ? ' warn' : ''}">${warn || (out ? _t`服务员在门口招客，客流 +${out}%` : tip)}</p>
       </section>`;
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
@@ -8155,7 +8183,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function furnitureTotals() {
     const lb = getLayoutBonuses(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
     return _t`全店合计：耐心消耗 -${pct(calm)}%` + top(decor + lb.patienceBonus >= .75 - 1e-9) + _t` · 出餐 +${pct(lb.speedBonus)}%` + top(D.chefSpeed(state.upgrades.chef) - lb.speedBonus <= .2 + 1e-9)
-      + _t` · 涨名声 +${Math.min(20, lb.repBonus)}%` + top(lb.repBonus >= 20) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9);
+      + _t` · 装潢 ${Math.min(40, decorSum())}/40` + top(decorSum() >= 40) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9);
   }
   // The picked piece on a card of its own, on top of the raised list: what it does, and the keys to make it and to place it.
   // "Place" lowers the list and the card together, and from there the card is dragged into the diner.

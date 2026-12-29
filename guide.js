@@ -275,7 +275,7 @@
       _t('「素材库存」写着每样还有几份、多久会用完。'),
       _t('先收集最快用完的那一类，就不会断货。')] },
     { id: 'stock', ch: 1, title: _t('补满厨房的食材'), gold: 120, items: { ash_bamboo: 6, ash_salt: 6 }, done: () => n('recipe_buy'), next: toBuy, why: [
-      _t('缺料时客人点不到菜，会不高兴地离开，还扣名声。'),
+      _t('缺料时客人点不到菜，会不高兴地离开，评分就会降。'),
       _t('先看「按菜谱采购」，市场没有的再去订。自己种的不用花钱。')] },
     { id: 'upgrade', ch: 1, title: _t('升级一次餐厅设施'), gold: 150, done: () => Object.entries(D.UPGRADES).some(([key]) => S().upgrades[key] > (key === 'decor' ? 0 : 1)), next: toUpgrade, why: [
       _t('出菜更快、客人更耐心、更省食材，选一项来升。'),
@@ -372,7 +372,7 @@
     { id: 'serve', aim: '#btnServeDish', in: ['dish'], pages: [['', _t('出菜以后就写进菜单，客人来了就能点。')]] },
     { id: 'quick', aim: '#grow-*', in: ['sow'], pages: [['', _t('速生作物 15 秒就熟，急用时种它。')]] },
     { id: 'sow', aim: '#grow-*', in: ['guest', 'fix'], pages: [['', _t('这里写着能收几份、要种多久、用什么养料。')], ['', _t('关掉游戏，它也会继续长。')]] },
-    { id: 'guest', aim: '', in: ['guest'], when: () => G.mainMode === 'rest' && !G.window, pages: [['#goldTop', _t('客人吃完会付金币，加在这里。')], ['#repTop', _t('吃得满意会加名声。名声越高，客人越多。')], ['', _t('关掉游戏，餐厅也会继续营业，只是比较慢。')]] },
+    { id: 'guest', aim: '', in: ['guest'], when: () => G.mainMode === 'rest' && !G.window, pages: [['#goldTop', _t('客人吃完会付金币，加在这里。')], ['#repTop', _t('客人满意，评分就高，名声跟着涨。名声越高，客人越多。')], ['', _t('关掉游戏，餐厅也会继续营业，只是比较慢。')]] },
     { id: 'box', aim: '#btnAddCol', pages: [['', _t`箱子越宽，一次带回家的越多，一样只用 ${D.BOX_TELEPORT_COST} 点能源。`]] },
     { id: 'hire', aim: '[data-hire=*', pages: [['@.candidate', _t('厨师做菜，服务员端菜和收桌子。')], ['@.candidate', _t('签约费只付一次，日薪每小时付一次。')], ['@.candidate', _t('付不出日薪，忠诚会下降，降到零就离职。')]] },
     { id: 'tools', aim: '[data-make=*', pages: [['@.card-row', _t('每件厨具都带来新的手法，能做出新的菜。')], ['@.card-row', _t('下面是要用的材料：绿色够了，红色还缺。')]] },

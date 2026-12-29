@@ -78,7 +78,9 @@
     books: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [], fame: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [] } },   // the diner's gold and reputation, see book()
     specials: { day: '', energy: 0, swap: 0, due: {}, met: [], ate: [], lure: 0 },   // special guests (D.SPECIAL_GUESTS): today's gifts given, the seconds each kind still waits for its first visit, the kinds met, dishes the elder ate, the end of the inspector's lure
     regulars: {},           // by picture: on how many of the diner's days they ate here, and how the last visit went
-    fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
+    ratings: '',            // the last D.FAME.guests guests, one mark each (D.FAME.mark): the rating the reputation moves towards
+    rateHold: 0,            // guests still to collect before the rating moves the reputation (a save from before the rating: loadState)
+    fameDay: { day: '', base: 0, lost: 0 },   // today, the reputation it began with, and what the rating has taken off today (at most D.FAME.dayShare of it)
     autoClose: false,       // the player's switch: close while nothing can be cooked
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
@@ -493,6 +495,14 @@
     // New-dish reputation remembers what it rewarded. An old save counts the dishes it already has, without paying for them.
     const fn = save.fameNew;
     if (!fn || !Array.isArray(fn.seen) || !fn.foods || typeof fn.foods !== 'object') save.fameNew = seedFameNew(save.dishes);
+    // The rating (D.FAME). A save from before it has no ratings: it collects its first guests before its reputation moves, so nothing falls on the first day.
+    // Marks that are not marks are dropped. The reputation itself is never cut, not even above D.FAME.top.
+    if (typeof save.ratings !== 'string') { save.ratings = ''; save.rateHold = D.FAME.guests; }
+    save.ratings = [...save.ratings].filter(ch => D.FAME.marks.includes(ch)).join('').slice(-D.FAME.guests);
+    save.rateHold = whole(save.rateHold, D.FAME.guests);
+    const fd = obj(save.fameDay) ? save.fameDay : {};
+    save.fameDay = { day: typeof fd.day === 'string' ? fd.day : '', base: Math.max(0, Number(fd.base) || 0), lost: Math.max(0, Number(fd.lost) || 0) };
+    delete save.fameLoss;
     return save;
   }
 
