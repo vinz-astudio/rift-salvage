@@ -20,6 +20,50 @@
   const POST_DIRS = [_t('前右 ↘'), _t('前左 ↙'), _t('后左 ↖'), _t('后右 ↗')];
   let pull = null;                                     // the card of the tray under the finger
   let buildTab = 'table', buildPick = null, draft = null;   // draft: { kind, id, x, y, rot | side, slot, from }
+  // Undo: every change of the places keeps what it touched, as it was before. Buying and crafting never go in, and clear the list.
+  // The list belongs to one build session and one save: it is dropped when the state is replaced, and when the diner grows.
+  let undoList = [], undoOf = null, undoOnly = false;       // undoOnly: right after "store" the undo key stays alone, until the next tap on the diner
+  const UNDO_MAX = 60, snapOf = v => JSON.parse(JSON.stringify(v ?? null));
+  const clearUndo = () => { undoList = []; undoOnly = false; };
+  function undoReady() {
+    if (undoOf !== state || undoList.at(-1)?.floor !== state.floor) { undoList = []; undoOf = state; }
+    return undoList.length > 0;
+  }
+  // groups: F floor pieces, street pieces and their stock; W wall pieces and their stock; P posts; D the door.
+  // pick: the piece to select again afterwards: { uid } | { wall: [id, side, slot] } | { role } | { door: true }
+  function takeUndo(groups, pick, door) {
+    const has = g => groups.includes(g), f = state.front;
+    return { floor: state.floor, pick, data: {
+      ...(has('F') && { layout: snapOf(state.layout), frontItems: snapOf(f.items), frontInv: snapOf(f.inv), stock: snapOf(state.furnitureInv) }),
+      ...(has('W') && { wallItems: snapOf(state.walls.items), wallInv: snapOf(state.walls.inv) }),
+      ...(has('P') && { posts: snapOf(state.posts) }),
+      ...(has('D') && { doorSide: door ? door.side : f.doorSide, door: door ? door.door : f.door })
+    } };
+  }
+  function pushUndo(entry) {
+    undoReady(); undoList.push(entry);
+    if (undoList.length > UNDO_MAX) undoList.shift();
+    paintBuildKeys();
+  }
+  const pickOf = node => !node ? null : node.side ? { wall: [node.id, node.side, node.slot] } : { uid: node.uid };
+  function undoPlace() {
+    if (!editMode || !undoReady()) return;
+    const { data: d, pick } = undoList.pop(), f = state.front;
+    if (d.layout) {
+      // A piece that still stands keeps its own object: seats, selections and tests may hold it.
+      const by = new Map([...state.layout, ...f.items].map(n => [n.uid, n])), keep = s => { const n = by.get(s.uid); if (!n) return s; for (const k of Object.keys(n)) delete n[k]; return Object.assign(n, s); };
+      state.layout = d.layout.map(keep); f.items = d.frontItems.map(keep); f.inv = d.frontInv; state.furnitureInv = d.stock; refitOrders();
+    }
+    if (d.wallItems) { state.walls.items = d.wallItems; state.walls.inv = d.wallInv; }
+    if (d.posts) state.posts = d.posts;
+    if ('door' in d) { f.doorSide = d.doorSide; f.door = d.door; }
+    cue('make'); saveState();
+    const node = pick?.uid != null ? [...state.layout, ...f.items].find(n => n.uid === pick.uid) : pick?.wall ? state.walls.items.find(n => n.id === pick.wall[0] && n.side === pick.wall[1] && n.slot === pick.wall[2]) : null;
+    if (pick?.door) selectDoor();
+    else if (pick?.role && state.posts[pick.role]) selectPost(pick.role);
+    else if (node) select(node);
+    else select(null);
+  }
   const wideOf = id => D.WALL_ITEMS.find(x => x.id === id).wide;
   const wallLength = side => side === 'R' ? D.FLOORS[state.floor].cols : D.FLOORS[state.floor].rows;
   // The tile behind the counter belongs to the cashier: nothing else may stand there.
@@ -111,7 +155,9 @@
     : draft.kind === 'floor' ? roomFree(draft, draft.from) && (draft.id !== 'f_counter' || cashierOk(draft.x, draft.y, draft.rot || 0, draft.from))
     : wallFree(draft.side, draft.slot, draft.id, draft.from);
   function selectDoor() {
+    undoOnly = false;
     draft = { kind: 'door', id: 'front_door', side: state.front?.doorSide === 'L' ? 'L' : 'R', door: state.front?.door ?? 0.5 };
+    draft.start = { side: state.front?.doorSide, door: state.front?.door };    // where it stood when it was picked: what undo goes back to
     buildTab = 'front';
     buildPick = null;
     renderBuild();
@@ -119,19 +165,22 @@
   const stockOf = id => (id.startsWith('o_') ? (state.front?.inv || {}) : id.startsWith('w_') ? state.walls.inv : state.furnitureInv)[id] || 0;
 
   function selectPost(role) {
+    undoOnly = false;
     const p = state.posts[role];
     draft = p ? { kind: 'post', role, id: 'post_' + role, x: p.x, y: p.y, rot: p.rot || 0, from: p } : null;
     buildTab = 'post';
     buildPick = 'post_' + role;
-    renderBuild();
+    renderBuild(); showPicked();
   }
   function startPostDraft(role) {
-    if (state.posts[role]) return selectPost(role);
+    if (state.posts[role]) { selectPost(role); return true; }
     const { cols, rows } = D.FLOORS[state.floor], far = p => Math.abs(p.x + .5 - cols / 2) + Math.abs(p.y + .5 - rows / 2);
     const spot = Array.from({ length: cols * rows }, (_, i) => ({ x: i % cols, y: Math.floor(i / cols) })).filter(p => postFree(p.x, p.y, role)).sort((a, b) => far(a) - far(b))[0];
-    if (!spot) { toast(_t('地面没有空位可以设站位')); return; }
+    if (!spot) { toast(_t('地面没有空位可以设站位')); return false; }
+    pushUndo(takeUndo('P', { role }));
     state.posts[role] = { x: spot.x, y: spot.y, rot: 0 };
     cue('make'); saveState(); selectPost(role);
+    return true;
   }
 
   // The piece stands in the diner at once and stays selected. Later changes are kept as soon as they fit.
@@ -153,6 +202,7 @@
     if (!spot && !out && isOutdoorFurn(id)) return startDraft(id, true);
     if (!spot) { toast(out ? _t('店外地面没有空位，先收回一件') : wall ? _t('墙上没有空位，先收回一件') : _t('地面没有空位，先收回家具或扩建')); return false; }
     let node;
+    pushUndo(takeUndo(wall ? 'W' : 'F', null));      // a piece out of stock: undo puts it back
     if (out) {
       const fl = D.FLOORS[state.floor];
       const initRot = (spot.y === fl.rows && spot.x < fl.cols) ? 1 : 0;
@@ -167,6 +217,7 @@
     return true;
   }
   function select(node) {
+    undoOnly = false;
     const isOutNode = !!node && (node.id?.startsWith('o_') || (state.front?.items || []).includes(node));
     draft = node && (isOutNode ? { kind: 'outdoor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node }
       : node.side ? { kind: 'wall', id: node.id, side: node.side, slot: node.slot, from: node }
@@ -176,20 +227,38 @@
       buildTab = cat === 'counter' ? 'decor' : (cat || 'table');
       buildPick = node.id;
     }
-    renderBuild();
+    renderBuild(); showPicked();
   }
-  const placeDraft = () => { select(null); return true; };
+  // Nothing in hand and no card: the keys and the card go away. The piece itself stays where it is.
+  const deselect = () => { buildPick = null; select(null); };
+  // A tap on nothing (empty floor, wall or street, or outside the diner) never moves anything.
+  function blankTap() {
+    undoOnly = false;
+    if (draft) deselect(); else paintBuildKeys();
+  }
+  // The card of the picked piece in the list comes into view, once the list has stopped moving.
+  function showPicked() {
+    if (pull?.live) return;
+    setTimeout(() => { const one = $('buildBody').querySelector?.('.build-card.on'); if (one) $('buildBody').scrollTop = one.offsetTop - $('buildBody').offsetTop; }, 300);
+  }
   // Let go: keep the new place, or go back where it came from. A piece just pulled from the catalogue goes back there.
   function dropDraft(fresh = false) {
     if (!draft) return;
     if (!fresh) noteGuide('move');
     if (draft.kind === 'door') {
+      const was = draft.start;
+      const side = s => s === 'L' ? 'L' : 'R';
+      if (was && (side(was.side) !== side(state.front.doorSide) || (was.door ?? .5) !== (state.front.door ?? .5))) pushUndo(takeUndo('FD', { door: true }, was));
       relocateOutdoorBlocked();
       cue('make'); saveState(); selectDoor();
       return;
     }
     if (draft.kind === 'post') {
-      if (draftFits()) { Object.assign(draft.from, { x: draft.x, y: draft.y }); cue('make'); saveState(); selectPost(draft.role); }
+      if (draftFits()) {
+        if (!fresh && (draft.x !== draft.from.x || draft.y !== draft.from.y)) pushUndo(takeUndo('P', { role: draft.role }));
+        Object.assign(draft.from, { x: draft.x, y: draft.y }); cue('make'); saveState(); selectPost(draft.role);
+      }
+      else if (fresh) { cancelFresh(); toast(_t('该格无法设为站位，已放回原位')); }
       else { selectPost(draft.role); toast(_t('该格无法设为站位，已放回原位')); }
       return;
     }
@@ -199,6 +268,9 @@
     }
     const { kind, x, y, side, slot, from } = draft;
     if (draftFits()) {
+      const crosses = isOutdoorFurn(draft.id) && (kind === 'outdoor') !== state.front.items.includes(from);
+      const changed = crosses || ((kind === 'floor' || kind === 'outdoor') ? x !== from.x || y !== from.y || (draft.rot || 0) !== (from.rot || 0) : side !== from.side || slot !== from.slot);
+      if (!fresh && changed) pushUndo(takeUndo(kind === 'wall' ? 'W' : 'F', pickOf(from)));
       if (isOutdoorFurn(draft.id)) {
         const target = kind === 'outdoor' ? state.front.items : state.layout;
         const source = kind === 'outdoor' ? state.layout : state.front.items;
@@ -211,8 +283,15 @@
       if (restRenderer?.closeUp) noteGuide('zoom_move');
       if (fresh) { if (kind === 'floor') advanceDailyQuest('place_furniture', 1); else noteGuide(kind === 'outdoor' ? 'outdoor' : 'hang'); }
       cue('make'); saveState(); select(from); }
-    else if (fresh) { storeDraft(); toast(_t('没有放下，已收回')); }
+    else if (fresh) { cancelFresh(); toast(_t('没有放下，已收回')); }
     else { select(from); toast(_t('放不下，已放回原位')); }
+  }
+  // A piece taken out of stock that was not put down: back in stock, and the step that took it is not kept.
+  function cancelFresh() {
+    if (!draft) return;
+    if (draft.kind === 'post') { state.posts[draft.role] = null; saveState(); select(null); undoList.pop(); paintBuildKeys(); return; }
+    undoList.pop();
+    storeDraft(true);
   }
   // The piece was picked up by a finger that turned out to be one of two: back to its place, as if nothing had happened.
   function putBack(start) {
@@ -220,16 +299,21 @@
     else if (draft?.kind === 'post') selectPost(draft.role);
     else if (draft) select(draft.from);
   }
-  function storeDraft() {
+  // quiet: a piece that was never put down goes back without a step of its own to undo.
+  function storeDraft(quiet = false) {
+    if (!draft) return;
     if (draft.kind === 'post') {
+      if (!quiet) pushUndo(takeUndo('P', { role: draft.role }));
       state.posts[draft.role] = null;
       saveState(); select(null);
       toast(_t('已恢复为自动站位'));
+      undoOnly = !quiet; paintBuildKeys();
       return;
     }
     const { id, from } = draft;
     const kind = isOutdoorFurn(id) ? (state.front.items.includes(from) ? 'outdoor' : 'floor') : draft.kind;
     if (id === 'f_counter') { toast(_t('收银柜台是必放家具，不可收回')); return; }
+    if (!quiet) pushUndo(takeUndo(kind === 'wall' ? 'W' : 'F', pickOf(from)));
     if (kind === 'outdoor') {
       state.front.items = state.front.items.filter(n => n !== from);
       if (isOutdoorFurn(id)) state.furnitureInv[id] = stockOf(id) + 1;
@@ -239,45 +323,34 @@
     else { state.walls.items = state.walls.items.filter(n => n !== from); state.walls.inv[id] = stockOf(id) + 1; }
     if (stationDefs.has(id)) refitOrders();
     saveState(); select(null);
+    undoOnly = !quiet; paintBuildKeys();
   }
   // A cell with a piece on a rug gives the piece; the rug is taken from a cell where nothing stands on it.
   const pieceAt = at => typeof at[0] === 'string' ? state.walls.items.find(n => n.side === at[0] && at[1] >= n.slot && at[1] < n.slot + wideOf(n.id))
     : solidAt(at[0], at[1]) || state.layout.find(n => D.isRug(n) && D.covers(n,at[0],at[1]));
   // A post on a rug is picked before the rug, except while the rugs are being laid.
   const postFirst = at => buildTab === 'post' || !pieceAt(at) || (D.isRug(pieceAt(at)) && buildTab !== 'rug');
+  // A tap selects, or lets go of what is selected. It never moves anything: pieces move by holding and dragging.
   function tapOutdoor(x, y) {
     if (!editMode) return;
-    if (draft?.kind === 'floor' && isOutdoorFurn(draft.id) && outdoorFree(x, y)) {
-      dragDraft([x, y], 'outdoor'); dropDraft(); return;
-    }
-    if (draft?.kind === 'outdoor' && !outdoorAt(x, y) && outdoorFree(x, y)) {
-      draft.from.x = x; draft.from.y = y;
-      cue('make'); saveState(); select(draft.from);
-      return;
-    }
     const here = outdoorAt(x, y);
-    select(here && here !== draft?.from ? here : null);
+    if (!here) blankTap();
+    else if (here === draft?.from) deselect();
+    else select(here);
   }
-  // A tap selects or lets go. Holding lifts.
   function tapPiece(...at) {
     if (!editMode) return;
-    if (draft?.kind === 'outdoor' && isOutdoorFurn(draft.id) && typeof at[0] === 'number' && floorFree(...at)) {
-      dragDraft(at, 'floor'); dropDraft(); return;
-    }
     const pHit = postAt(at);
     if (pHit && postFirst(at)) {
       const [role] = pHit;
-      if (draft?.kind === 'post' && draft.role === role) select(null);
+      if (draft?.kind === 'post' && draft.role === role) deselect();
       else selectPost(role);
       return;
     }
-    if (draft?.kind === 'post' && typeof at[0] === 'number' && !solidAt(at[0], at[1]) && postFree(at[0], at[1], draft.role)) {
-      draft.from.x = at[0]; draft.from.y = at[1];
-      cue('make'); saveState(); selectPost(draft.role);
-      return;
-    }
     const here = pieceAt(at);
-    select(here && here !== draft?.from ? here : null);
+    if (!here) blankTap();
+    else if (here === draft?.from) deselect();
+    else select(here);
   }
   function liftPiece(at) {
     if (!editMode || !at) return false;
@@ -319,31 +392,30 @@
     else if (draft.kind === 'floor' || draft.kind === 'post' || draft.kind === 'outdoor') { draft.x = at[0]; draft.y = at[1]; }
     else { draft.side = at[0]; draft.slot = Math.min(at[1], wallLength(at[0]) - wideOf(draft.id)); }
   }
-  function paintDraftBar() {
-    const bar = $('draftBar');
-    bar.hidden = !draft;
-    if (draft) {
-      $('draftTurn').hidden = draft.kind === 'wall' || draft.kind === 'door';
-      $('draftStore').hidden = draft.id === 'f_counter' || draft.kind === 'door';
-    }
+  // The keys of the piece in hand stand in the top right corner. Turn and store only where they apply; undo is there while anything can be undone.
+  function paintBuildKeys() {
+    const keys = $('buildKeys'), can = undoReady();
+    keys.hidden = !editMode || !(draft || (undoOnly && can));
+    keys.style.visibility = ''; $('buildTray').style.opacity = '';
+    $('draftTurn').hidden = !draft || draft.kind === 'wall' || draft.kind === 'door';
+    $('draftStore').hidden = !draft || draft.id === 'f_counter' || draft.kind === 'door';
+    $('draftUndo').disabled = !can;
   }
-  // The renderer reports where the piece is, as a share of the picture. The keys step aside while it is in the air.
+  // The renderer reports whether the piece is in the air under a finger: the keys and the card step aside, so the piece can be seen.
   function followDraft(u, v, air) {
-    const bar = $('draftBar'), view = $('restCanvas');
-    bar.style.visibility = air ? 'hidden' : 'visible';
-    const half = bar.offsetWidth / 2 + 6, x = Math.min(view.clientWidth - half, Math.max(half, u * view.clientWidth)), y = Math.min(view.clientHeight - 58 - ($('buildTray').hidden ? 0 : $('buildTray').offsetHeight + 8), Math.max(6, v * view.clientHeight));
-    bar.style.transform = `translate(${x}px, ${y}px) translateX(-50%)`;
+    $('buildKeys').style.visibility = air ? 'hidden' : 'visible';
+    $('buildTray').style.opacity = air ? '0' : '';
   }
 
   function buyOutdoorItem(f) {
     if (state.gold < f.cost) { toast(_t('金币不足')); return false; }
-    state.gold -= f.cost; book('big', f.cost); state.front.inv[f.id] = stockOf(f.id) + 1;
+    state.gold -= f.cost; book('big', f.cost); state.front.inv[f.id] = stockOf(f.id) + 1; clearUndo();
     cue('make'); saveState(); updateHUD();
     return true;
   }
   function buyWallItem(f) {
     if (state.gold < f.cost) { toast(_t('金币不足')); return false; }
-    state.gold -= f.cost; book('big', f.cost); state.walls.inv[f.id] = stockOf(f.id) + 1;
+    state.gold -= f.cost; book('big', f.cost); state.walls.inv[f.id] = stockOf(f.id) + 1; clearUndo();
     cue('make'); saveState(); updateHUD();
     return true;
   }
@@ -354,15 +426,15 @@
     if (!canCraft(f)) { toast(_t('金币或材料不足')); return false; }
     Object.entries(f.craftCost).forEach(([k, n]) => { state.vault[k] -= n; });
     state.gold -= craftGold(f); book('big', craftGold(f)); state.furnitureInv[f.id] = stockOf(f.id) + 1;
-    advanceDailyQuest('place_furniture', 1);
+    advanceDailyQuest('place_furniture', 1); clearUndo();
     cue('make'); saveState(); updateHUD();
     return true;
   }
   const planPic = () => itemArtHtml({ pic: D.PACK.goods.plan });
   const craftText = f => Object.entries(f.craftCost).map(([k, n]) => {
     const have = state.vault[k] || 0;
-    return `<span style="color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name} ${have}/${n}</span>`;
-  }).join(' · ') + (planned(f) ? ' · ' + planPic() + _t('已有图纸，不用金币') : ` · <span style="color:${state.gold >= f.goldCost ? '#ffe2ad' : '#ff9da8'}">${COIN}${D.money(f.goldCost)}</span>`);
+    return `<span title="${D.ITEMS[k].name}" style="white-space:nowrap;color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${itemIco(D.ITEMS[k])}<span class="mat-name">${D.ITEMS[k].name} </span>${have}/${n}</span>`;
+  }).join(' · ') + (planned(f) ? ' · ' + planPic() + _t('已有图纸，不用金币') : '');   // the gold is on the key
 
   // The catalogue rises while the player looks through it, and goes down again as soon as the diner is needed.
   const FURNITURE_TABS = ['table', 'stove', 'decor', 'rug', 'wall'];
@@ -373,7 +445,7 @@
     const was = $('buildPanel').classList.contains('up');
     $('buildPanel').classList.toggle('up', on);
     $('buildLift').setAttribute?.('aria-expanded', String(on));
-    if (editMode && !!was !== on && !pull?.live) paintTray(pickedPiece());
+    if (editMode && !!was !== on && !pull?.live) paintCard();
   }
   const pickedPiece = () => FURNITURE_TABS.includes(buildTab) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter');
   // What all furniture brings together, and what is full: from there on, looks alone decide.
@@ -388,22 +460,42 @@
     const tray = $('buildTray'), info = $('buildInfo');
     tray.hidden = !f; info.hidden = !!f;
     if (!f) { tray.innerHTML = ''; return; }
-    const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), n = stockOf(f.id), ok = wall || out ? state.gold >= f.cost : canCraft(f);
+    const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), buy = wall || out, n = stockOf(f.id), ok = buy ? state.gold >= f.cost : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
-    const pull = n && !$('buildPanel').classList.contains('up'), price = f.rare ? '' : `<span class="tray-cost">${wall || out ? COIN + D.money(f.cost) : craftText(f)}</span>`;
-    tray.innerHTML = `<div class="tray-card ${pull ? 'ready' : ''}" data-tray="${f.id}">${buildPic(f)}<div><b>${f.name}</b><br>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`} · ${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}${
-      pull ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : price}</div>${pull ? '' : `<div class="tray-keys">${f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall || out ? _t('购买') : _t('制作')}</button>`}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
-    if (!pull) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
-    if (!pull && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (out || wall || !canCraft(f)) get(); else mayUse(f.craftCost, get); };
-    $('trayClose').onclick = () => { buildPick = null; select(null); };
+    // The gold is on the key; the card keeps the materials, with what is there and what is needed.
+    const ready = n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = f.rare || buy ? '' : `<span class="tray-cost">${craftText(f)}</span>`;
+    const getKey = f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}><span>${buy ? _t('购买') : _t('制作')}</span>${fee ? `<span class="key-cost">${COIN}${D.money(fee)}</span>` : ''}</button>`;
+    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : ''}" data-tray="${f.id}">${buildPic(f)}<div><div class="tray-name"><b>${f.name}</b><small>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`}</small></div><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${
+      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : mats}</div>${ready ? '' : `<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+    if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
+    if (!ready && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (out || wall || !canCraft(f)) get(); else mayUse(f.craftCost, get); };
+    $('trayClose').onclick = deselect;
+    // Names that do not fit the card give way: the picture and the count stay, and the name shows on hover.
+    const cost = tray.querySelector?.('.tray-cost');
+    if (cost && cost.scrollHeight > cost.clientHeight + 1) cost.classList.add('brief');
+  }
+  // A post, the door or the counter: a small card of the same size, with its name and one line of what to do.
+  function paintNote(note) {
+    const tray = $('buildTray'), info = $('buildInfo');
+    tray.hidden = !note; info.hidden = !!note;
+    if (!note) { tray.innerHTML = ''; return; }
+    tray.innerHTML = `<div class="tray-card note"><div><b>${note[0]}</b><br>${note[1]}</div></div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+    $('trayClose').onclick = deselect;
+  }
+  function paintCard() {
+    const f = pickedPiece();
+    if (f) return paintTray(f);
+    paintNote(draft && (draft.kind === 'post' ? [postRoles().find(r => r.id === draft.role)?.name || '', _t('按住拖动换位置，点「转向」改朝向')]
+      : draft.kind === 'door' ? [_t('门面入口'), _t('按住门框，沿外侧透明墙拖动')]
+      : draft.id === 'f_counter' ? [D.FURNITURE.find(x => x.id === 'f_counter').name, _t('按住拖动换位置，点「转向」改朝向')] : null));
   }
   function renderBuild() {
-    paintDraftBar();
+    paintBuildKeys();
     if (!editMode || pull?.live) return;      // redrawing the card under the finger would end the touch on iPhone
     $('buildTabs').innerHTML = BUILD_TABS.map(([id, name]) => `<button class="subtab-btn ${buildTab === id ? 'active' : ''}" data-build="${id}">${name}</button>`).join('');
     $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; liftSheet(SHEET_TABS.includes(buildTab)); renderBuild(); }; });
     const body = $('buildBody'), info = $('buildInfo');
-    paintTray(pickedPiece());
+    paintCard();
     pageTop(body, buildTab);
     if (buildTab === 'front') {
       const f = state.front;
@@ -417,12 +509,12 @@
       const colorChoices = _t`<div class="sub-head">门面涂装</div><div class="wall-choices">${D.FRONT_COLORS.map(c =>
         `<button class="${f.color === c.color ? 'on' : ''}" data-fcolor="${c.color}"><i class="wall-swatch" style="background:${c.color}"></i>${c.name}<small>${f.color === c.color ? _t('使用中') : _t('免费')}</small></button>`
       ).join('')}</div>`;
-      const doorChoices = _t`<div class="sub-head">门面入口位置（沿外侧两道透明墙自由拖动）</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;"><span style="font-size:12px;color:var(--muted);">当前在：<b>${f.doorSide === 'L' ? _t('左前透明墙') : _t('右前透明墙')}</b> · 点击或按住门框拖动</span><button class="pill-btn ${draft?.kind === 'door' ? 'ok' : 'amber'}" id="btnMoveDoor">${draft?.kind === 'door' ? _t('✓ 拖动入口中') : _t('🚪 拖动门面入口')}</button></div>`;
+      const doorChoices = _t`<div class="sub-head">门面入口位置（沿外侧两道透明墙自由拖动）</div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 4px;"><span style="font-size:12px;color:var(--muted);">当前在：<b>${f.doorSide === 'L' ? _t('左前透明墙') : _t('右前透明墙')}</b> · 按住门框拖动</span><button class="pill-btn ${draft?.kind === 'door' ? 'ok' : 'amber'}" id="btnMoveDoor">${draft?.kind === 'door' ? _t('✓ 拖动入口中') : _t('🚪 拖动门面入口')}</button></div>`;
 
       body.innerHTML = styleChoices + (styleMore ? `<p class="build-more">${_t`还有 ${styleMore} 件，扩建后开放`}</p>` : '') + colorChoices + doorChoices;
       if ($('btnMoveDoor')) {
         $('btnMoveDoor').onclick = () => {
-          if (draft?.kind === 'door') select(null);
+          if (draft?.kind === 'door') deselect();
           else { liftSheet(false); selectDoor(); }
         };
       }
@@ -437,7 +529,7 @@
             f.ownedStyles.push(s.id);
             cue('make');
           }
-          f.styleId = s.id; f.style = s.style; noteGuide('restyle');
+          f.styleId = s.id; f.style = s.style; noteGuide('restyle'); clearUndo();
           relocateOutdoorBlocked();
           saveState(); updateHUD(); liftSheet(false); renderBuild();
         };
@@ -462,7 +554,7 @@
       body.querySelectorAll('[data-post]').forEach(b => {
         b.onclick = () => startPostDraft(b.dataset.post);
       });
-      info.innerHTML = _t('点卡片放置或选中待命站位，点地面空位或长按拖动调位置，点「转向」调整待命朝向。');
+      info.innerHTML = _t('点卡片放置或选中站位，按住站位或卡片拖到想要的格子，点「转向」调整待命朝向。');
       return;
     }
     const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
@@ -476,17 +568,14 @@
       return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
     }).join('')}</div>${more ? `<p class="build-more">${_t`还有 ${more} 件，扩建后开放`}</p>` : ''}`;
     body.querySelectorAll('[data-card]').forEach(b => {
-      b.onclick = () => {
-        draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild();
-        setTimeout(() => { const one = body.querySelector?.('.build-card.on'); if (one) body.scrollTop = one.offsetTop - body.offsetTop; }, 300);   // once the list has stopped: the picked card stays in view
-      };
+      b.onclick = () => { draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild(); showPicked(); };
     });
-    info.innerHTML = (wall ? _t('窗与挂饰只看喜好，不影响数值。') : furnitureTotals()) + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边。')
-      : buildTab === 'rug' ? _t('地毯铺在地上，桌子、炉灶和摆设都能压在上面。地毯之间不能叠。同一款摆几张，加成只算一次。') : _t('选一件家具，点「摆放」，再把卡片拖进餐厅。餐厅里的家具：长按移动，点一下转向或收回。双指放大缩小画面。'));
+    info.innerHTML = (wall ? _t('窗与挂饰只看喜好，不影响数值。') : furnitureTotals()) + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边；也可以直接按住卡片拖进去。')
+      : buildTab === 'rug' ? _t('地毯铺在地上，桌子、炉灶和摆设都能压在上面。地毯之间不能叠。同一款摆几张，加成只算一次。') : _t('按住卡片拖进餐厅，或点「摆放」再拖。餐厅里的家具：按住拖动，点一下选中，再点转向或收回。双指放大缩小画面。'));
   }
   function setBuildMode(on) {
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
-    draft = null;
+    draft = null; clearUndo();
     if (on && openWindow) closeDrawer();
     editMode = on; buildPick = null; buildTab = BUILD_TABS[0][0];
     $('app').classList.toggle('building', on);
@@ -494,12 +583,13 @@
     renderBuild();
     pageTop($('buildBody'));
   }
-  $('draftPut').onclick = placeDraft;
   $('draftTurn').onclick = () => {
+    if (!draft) return;
+    const mark = () => pushUndo(takeUndo(draft.kind === 'post' ? 'P' : 'F', draft.kind === 'post' ? { role: draft.role } : pickOf(draft.from)));
     if (draft.id === 'f_counter' && draft.x >= 0) {
       const r = [1, 2, 3].map(k => ((draft.rot || 0) + k) % 4).find(r => cashierOk(draft.x, draft.y, r, draft.from));
       if (r === undefined) { toast(_t('柜台后方要留一格收银位，其他方向都被挡住了')); return; }
-      draft.rot = draft.from.rot = r; noteGuide('turn');
+      mark(); draft.rot = draft.from.rot = r; noteGuide('turn');
       saveState();
       return;
     }
@@ -508,13 +598,14 @@
       toast(_t('转向后空间不足，请先移动家具'));
       return;
     }
-    draft.rot = draft.from.rot = rot; noteGuide('turn');
+    mark(); draft.rot = draft.from.rot = rot; noteGuide('turn');
     saveState();
     if (draft.kind === 'post') renderBuild();
   };
-  $('draftStore').onclick = storeDraft;
+  $('draftStore').onclick = () => storeDraft();
+  $('draftUndo').onclick = undoPlace;
   $('btnBuildDone').onclick = () => setBuildMode(false);
-  for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('draftBar').addEventListener?.(name, e => restRenderer?.beside(e));
+  for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('buildKeys').addEventListener?.(name, e => restRenderer?.beside(e));
   // While building, two fingers zoom the diner, never the page (Safari asks here).
   document.addEventListener('gesturestart', e => { if (editMode) e.preventDefault(); });
   // The card of the tray is dragged into the diner. A piece that is let go where it does not fit is on the card again.
@@ -526,7 +617,7 @@
     tray.setPointerCapture?.(e.pointerId);
   };
   tray.onpointermove = e => {
-    if (!pull) return;
+    if (!pull || pull.list) return;
     if (!pull.live) {
       if (Math.hypot(e.clientX - pull.x, e.clientY - pull.y) < 8) return;
       pull.live = true;                       // first, so that the card under the finger is not drawn anew
@@ -537,6 +628,7 @@
     restRenderer.carry(e.clientX, e.clientY);
   };
   const endPull = e => {
+    if (pull?.list) return;
     const was = pull; pull = null;
     if (!was) return;
     if (!was.live) { if (e?.type !== 'pointercancel') toast(_t('按住这张卡片，拖进餐厅')); return; }
@@ -552,8 +644,61 @@
   let browsing = 0;
   $('buildBody').onpointerdown = () => { browsing = Date.now(); };
   $('buildBody').onwheel = () => { browsing = Date.now(); };
-  $('buildBody').onscroll = () => { if (Date.now() - browsing < 1500 && SHEET_TABS.includes(buildTab)) { browsing = 0; liftSheet(true); } };
-  $('buildBody').addEventListener?.('click', e => {
+  $('buildBody').onscroll = () => { if (!pull?.live && Date.now() - browsing < 1500 && SHEET_TABS.includes(buildTab)) { browsing = 0; liftSheet(true); } };
+  // Holding a card of the list (about 350 ms, finger still) takes one piece out of stock and puts it under the finger, selected.
+  // Letting go over the diner drops it, as when it is dragged from the info card; over the panel it goes back. A finger that moves, scrolls or is
+  // taken over by the browser is a scroll, not a hold. Once the hold is on, the list neither scrolls nor is drawn anew (iPhone would end the touch).
+  const LONG_MS = 350, listBody = $('buildBody');
+  let cardPress = null, ignoreClick = false;
+  const endPress = () => { clearTimeout(cardPress?.timer); cardPress = null; };
+  function holdCard() {
+    const p = cardPress; cardPress = null;
+    if (!p || !editMode || pull) return;
+    ignoreClick = true;                                 // the click that follows this press is not a pick
+    if (!p.post && !stockOf(p.id)) {                    // nothing in stock: nothing is spent, the card opens
+      draft = null; buildPick = p.id; liftSheet(true); renderBuild(); showPicked();
+      toast(_t('库存里没有，先制作或购买'));
+      return;
+    }
+    const made = p.post && !state.posts[p.id];
+    pull = { id: p.id, live: true, list: true, post: p.post, fresh: !p.post || made, pid: p.pid, x: p.x, y: p.y };   // first, so that the list is not drawn anew
+    if (!(p.post ? startPostDraft(p.id) : startDraft(p.id))) { pull = null; return; }
+    liftSheet(false);
+    $('buildPanel').classList.toggle('pulling', true);
+    listBody.setPointerCapture?.(p.pid);
+    if (navigator.vibrate) { try { navigator.vibrate(18); } catch {} }
+    restRenderer.carry(p.cx, p.cy);
+  }
+  function endHold(e) {
+    const was = pull; pull = null;
+    $('buildPanel').classList.toggle('pulling', false);
+    restRenderer.carry(null);
+    const back = e.type === 'pointercancel' || e.clientY > $('buildPanel').getBoundingClientRect().top;
+    if (back) { if (was.fresh) cancelFresh(); else putBack(); }
+    else dropDraft(was.fresh);
+    if (!draft && !was.post) buildPick = was.id;
+    renderBuild();
+  }
+  listBody.addEventListener?.('pointerdown', e => {
+    ignoreClick = false;
+    if (!editMode || pull || e.isPrimary === false || e.button > 0) return;
+    const card = e.target?.closest?.('[data-card],[data-post]');
+    if (!card) return;
+    endPress();
+    cardPress = { id: card.dataset.card || card.dataset.post, post: !!card.dataset.post, pid: e.pointerId, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, timer: setTimeout(holdCard, LONG_MS) };
+  });
+  listBody.addEventListener?.('pointermove', e => {
+    if (cardPress && e.pointerId === cardPress.pid) { if (Math.hypot(e.clientX - cardPress.x, e.clientY - cardPress.y) > 8) endPress(); else Object.assign(cardPress, { cx: e.clientX, cy: e.clientY }); return; }
+    if (pull?.list && e.pointerId === pull.pid) restRenderer.carry(e.clientX, e.clientY);
+  });
+  for (const name of ['pointerup', 'pointercancel']) listBody.addEventListener?.(name, e => {
+    if (pull?.list && e.pointerId === pull.pid) endHold(e); else endPress();
+  });
+  listBody.addEventListener?.('scroll', endPress);
+  listBody.addEventListener?.('touchmove', e => { if (pull?.list) e.preventDefault(); }, { passive: false });
+  listBody.addEventListener?.('contextmenu', e => { if (cardPress || pull?.list) e.preventDefault(); });
+  listBody.addEventListener?.('click', e => {
+    if (ignoreClick) { ignoreClick = false; e.stopPropagation(); e.preventDefault(); return; }
     if (!editMode || !LOOK_TABS.includes(buildTab) || $('buildPanel').classList.contains('up')) return;
     if (e.target?.closest?.('#btnMoveDoor')) return;
     e.stopPropagation();

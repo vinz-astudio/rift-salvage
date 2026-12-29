@@ -24,11 +24,12 @@
   const permit = page('trip', 'btnProbTable', 'explore', '', _t('探索执照'), '', '#btnUpExplore:not(:disabled)', _t('经验和金币都够了就点「升级」'));
   const toDiner = () => G.editMode ? leaveWindow() : G.mainMode !== 'rest' ? toScene('btnModeRest', DINER) : leaveWindow();
   const diner = text => () => toDiner() || ['', text];
-  // A piece in hand is put down, and one that was picked but not owned is made or bought, before the next card is asked for.
+  // A piece stays selected after a drop and shows its own card; only a ready card of stock is dragged, and the list card is pressed otherwise.
+  // One that was picked but not owned is made or bought, before the next card is asked for.
   const build = (tab, name, sel, text) => () => {
     if (!G.editMode) return toDiner() || ['#btnEditLayout', _t('点右下角的「布置」')];
     return tab && !has(`[data-build="${tab}"].active`) ? [`[data-build="${tab}"]`, _t`点「${name}」`] : !tab ? at(sel, text)
-      : has('#draftBar:not([hidden])') ? ['#draftPut', _t('拖到合适的位置，点「完成」放下')] : has('#buildTray .ready') ? ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')] : has('#buildPlace:not(:disabled)') ? ['#buildPlace', _t('点「摆放」')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
+      : has('#buildTray .ready') ? ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')] : has('#buildPlace:not(:disabled)') ? ['#buildPlace', _t('点「摆放」')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
   };
   const farm = (key, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'farm' ? toScene('btnFarm', FARM) : at($('farmSheet').hidden ? key : '', text);
   const order = () => {
@@ -142,11 +143,11 @@
     ]] },
     { id: 'decorate', title: _t('布置餐厅'), art: 'table', pack: { char_wood: 6, rust_plate: 4 }, levels: [[
       ['move', _t('移动一件家具'), _t('长按店里的家具就能拖动。'), () => n('move'), 1, build('', '', '', _t('长按一件家具，拖到别的格子'))],
-      ['turn', _t('把一件家具转向'), _t('点一下家具，再点「转向」。'), () => n('turn'), 1, build('', '', '#draftBar:not([hidden]) #draftTurn', _t('点一件家具，再点「转向」'))],
+      ['turn', _t('把一件家具转向'), _t('点一下家具，再点「转向」。'), () => n('turn'), 1, build('', '', '#buildKeys:not([hidden]) #draftTurn:not([hidden])', _t('点一件家具，再点「转向」'))],
       ['zoom', _t('放大或缩小一次画面'), _t('布置时，双指张开或捏合。用电脑时滚动鼠标滚轮。'), () => n('zoom'), 1, build('', '', '', _t('在餐厅画面上张开双指，或滚动滚轮'))]
     ], [
       ['closeup', _t('放大后摆好一件家具'), _t('放大了，格子更好对准。拖到画面边上，画面会跟着走。'), () => n('zoom_move'), 1, build('', '', '', _t('先放大画面，再长按一件家具，拖到别的格子'))],
-      ['place', _t('添 1 件新家具'), _t('选一件家具，在它的卡片上点「制作」，再点「摆放」。然后按住卡片，拖进餐厅。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
+      ['place', _t('添 1 件新家具'), _t('选一件家具，点「制作」，再点「摆放」，把卡片拖进餐厅。有库存的，直接按住列表里的卡片拖进去。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
       ['style', _t('换一次墙面、地面或门面'), _t('「墙与地」和「门面」里有免费的颜色可以换。'), () => n('restyle'), 1, build('front', _t('门面'), '[data-fcolor]:not(.on)', _t('点一个颜色，换掉大门的漆'))],
       ['rug', _t('在地毯上摆 1 件家具'), _t('「地毯」里的地毯铺在地上，桌子、炉灶和摆设都能压在上面。'), onRug, 1, () => (S().layout.some(D.isRug)
         ? build('', '', '', _t('长按一件家具，拖到地毯上')) : build('rug', _t('地毯'), '#buildBody [data-card]:not(:disabled)', _t('选一张材料够的地毯，铺进餐厅')))()]
