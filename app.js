@@ -8208,7 +8208,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const planPic = () => itemArtHtml({ pic: D.PACK.goods.plan });
   const craftText = f => Object.entries(f.craftCost).map(([k, n]) => {
     const have = state.vault[k] || 0;
-    return `<span title="${D.ITEMS[k].name}" style="white-space:nowrap;color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${itemIco(D.ITEMS[k])}<span class="mat-name">${D.ITEMS[k].name} </span>${have}/${n}</span>`;
+    return `<span title="${D.ITEMS[k].name}" style="white-space:nowrap;color:${have >= n ? '#9ef0aa' : '#ff9da8'}">${itemIco(D.ITEMS[k])}${D.ITEMS[k].name} ${have}/${n}</span>`;
   }).join(' · ') + (planned(f) ? ' · ' + planPic() + _t('已有图纸，不用金币') : '');   // the gold is on the key
 
   // The catalogue rises while the player looks through it, and goes down again as soon as the diner is needed.
@@ -8238,23 +8238,26 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), buy = wall || out, n = stockOf(f.id), ok = buy ? state.gold >= f.cost : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
     // The gold is on the key; the card keeps the materials, with what is there and what is needed.
-    const ready = n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = f.rare || buy ? '' : `<span class="tray-cost">${craftText(f)}</span>`;
+    const ready = n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = !f.rare && !buy;
     const getKey = f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}><span>${buy ? _t('购买') : _t('制作')}</span>${fee ? `<span class="key-cost">${COIN}${D.money(fee)}</span>` : ''}</button>`;
-    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : ''}" data-tray="${f.id}">${buildPic(f)}<div><div class="tray-name"><b>${f.name}</b><small>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`}</small></div><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${
-      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : mats}</div>${ready ? '' : `<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+    // Two rows: the picture and the words, then the materials as picture and count (the name shows on hover). The keys stand on the right.
+    const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}${state.vault[k] || 0}/${need}</span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
+    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, 48, 46, '1px') : buildPic(f);
+    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><b>${f.name}</b><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span><small>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`}</small>${
+      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
     if (!ready && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (out || wall || !canCraft(f)) get(); else mayUse(f.craftCost, get); };
     $('trayClose').onclick = deselect;
-    // Names that do not fit the card give way: the picture and the count stay, and the name shows on hover.
-    const cost = tray.querySelector?.('.tray-cost');
-    if (cost && cost.scrollHeight > cost.clientHeight + 1) cost.classList.add('brief');
+    // A long description takes smaller print, so no word of it is cut.
+    const desc = tray.querySelector?.('.tray-desc');
+    if (desc && desc.scrollHeight > desc.clientHeight + 1) desc.classList.add('long');
   }
   // A post, the door or the counter: a small card of the same size, with its name and one line of what to do.
   function paintNote(note) {
     const tray = $('buildTray'), info = $('buildInfo');
     tray.hidden = !note; info.hidden = !!note;
     if (!note) { tray.innerHTML = ''; return; }
-    tray.innerHTML = `<div class="tray-card note"><div><b>${note[0]}</b><br>${note[1]}</div></div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+    tray.innerHTML = `<div class="tray-card note"><div class="tray-text"><b>${note[0]}</b><span>${note[1]}</span></div></div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     $('trayClose').onclick = deselect;
   }
   function paintCard() {
