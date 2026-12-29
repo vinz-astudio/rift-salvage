@@ -579,7 +579,7 @@ html[lang="en"] .filter-row.cat-row:has(> :nth-child(7)) > * { flex: 1 1 auto !i
 .tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .tags > span:not(:first-child):not(.pot-likes), .pot-likes > span:not(:first-child) { margin-left: 5px; } .pot-likes { display: contents; }
 .tag { padding: 0 5px; border: 1px solid var(--line); border-radius: 7px; font-style: normal; line-height: 1.45; color: var(--text); }
-.tag.yes { border-color: var(--green); background: #72cf8238; color: #c9f5d1; } .tag.flav { border-color: var(--amber); color: #ffe7bc; }
+.tag.yes { border-color: var(--green); background: #72cf8238; color: #c9f5d1; } .tag.flav { border-color: var(--amber); color: #ffe7bc; } .tag .got { color: #8fe39d; }
 .tag.bad { border-color: var(--rose); color: #ffb9c2; } .tag.fix { border-color: #57d8dc; color: #bff1f3; } .tag.gone { text-decoration: line-through; opacity: .6; }
 .tag.secret { border-style: dashed; color: #d9b9ff; border-color: #a583c9; }
 /* A picture on a plate in the colour of its rarity. */
