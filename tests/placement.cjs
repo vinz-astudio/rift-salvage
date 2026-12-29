@@ -34,4 +34,15 @@ const packed=boot(s).state;
 assert.equal(packed.furnitureInv.f_aquarium,4);
 assert.equal(boot(packed).state.furnitureInv.f_aquarium,4);
 assert(!packed.layout.some(n=>n.uid===501));
+// An old diner whose desk would grow into a wall across the room: it moves so the table and stove stay reachable.
+{
+  const old=[{uid:1,id:'f_counter',x:2,y:0,rot:2},{uid:2,id:'f_scrap_table',x:1,y:0},{uid:3,id:'f_barrel_stove',x:2,y:2}];
+  const front={door:.5,doorSide:'R',style:0}, inv={}, fit=D.fitLargePieces(old,D.FLOORS[0],{},front,inv);
+  assert.equal(fit.stored,0); assert.deepEqual(inv,{});
+  const taken=new Set(old.flatMap(n=>D.floorCells(n).map(c=>c.join()))), door=D.roomDoor(D.FLOORS[0],front), seen=new Set([door.join()]), todo=[door];
+  const around=([x,y])=>[[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
+  while(todo.length)for(const c of around(todo.pop()))if(c[0]>=0&&c[1]>=0&&c[0]<4&&c[1]<3&&!taken.has(c.join())&&!seen.has(c.join())){seen.add(c.join());todo.push(c);}
+  for(const n of old) assert(D.floorCells(n).some(c=>around(c).some(a=>seen.has(a.join()))),n.id+' reachable');
+  const again=JSON.stringify(old); D.fitLargePieces(old,D.FLOORS[0],{},front,inv); assert.equal(JSON.stringify(old),again,'a second load moves nothing');
+}
 console.log('Placement passed: 84 indoor rotations, hit cells, boundaries, reserved tiles, save migration and repeat loads');

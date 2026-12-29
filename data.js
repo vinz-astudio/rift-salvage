@@ -706,40 +706,74 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       !(solid && Object.values(posts || {}).some(p => p && p.x === x && p.y === y)) &&
       !layout.some(a => a !== except && covers(a,x,y)));
   }
-  // The cash desk is always out and needs the cell behind it too. It took one cell before, so an old diner may have to
-  // shift it: to the nearest place that sends the fewest pieces back to stock, almost always none.
-  function seatCounter(ct, fl, fixed, posts, front, inventory, stored) {
-    const dist = p => Math.abs(p.x-ct.x)+Math.abs(p.y-ct.y);
-    const spots = Array.from({length: fl.cols*fl.rows}, (_,i) => ({x:i%fl.cols,y:Math.floor(i/fl.cols)}));
-    spots.sort((a,b) => dist(a)-dist(b));
-    let best;
-    for (const p of spots) for (let turn = 0; turn < 4; turn++) {
-      const c = {...ct,...p,rot: ((ct.rot || 0)+turn)%4}, t = cashierTile(c);
-      if (!roomFits(c,fl,[],posts,front) || t.x < 0 || t.y < 0 || t.x >= fl.cols || t.y >= fl.rows) continue;
-      const blockers = fixed.filter(a => covers(a,t.x,t.y) || floorCells(c).some(([x,y]) => covers(a,x,y)));
-      if (!best || blockers.length < best.blockers.length) best = { c, t, blockers };
+  // How many pieces (and the cashier's cell) nobody can walk up to from the door.
+  function cutOff(layout, fl, front) {
+    const solid = layout.filter(n => n.id !== 'f_carpet_rug'), taken = new Set(solid.flatMap(n => floorCells(n).map(c => c.join())));
+    const around = ([x,y]) => [[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
+    const door = roomDoor(fl,front), seen = new Set([door.join()]), todo = [door];
+    while (todo.length) for (const c of around(todo.pop())) {
+      const k = c.join();
+      if (c[0] >= 0 && c[1] >= 0 && c[0] < fl.cols && c[1] < fl.rows && !taken.has(k) && !seen.has(k)) { seen.add(k); todo.push(c); }
     }
-    if (!best) { fixed.push(ct); return false; }
-    for (const out of best.blockers) {
-      fixed.splice(fixed.indexOf(out),1);
+    const till = cashierTile(layout.find(n => n.id === 'f_counter'));
+    return solid.filter(n => !floorCells(n).some(c => around(c).some(a => seen.has(a.join())))).length + (seen.has(till.x+','+till.y) ? 0 : 1);
+  }
+  // The cash desk is always out and needs the cell behind it too. It took one cell before. The first time an old diner
+  // loads with the wider desk, it moves to the nearest place that keeps every piece in the room and reachable; a piece
+  // under it moves aside, and goes back to stock only when there is no room. After that only an overlap moves it.
+  function seatCounter(ct, fl, layout, posts, front, inventory, stored) {
+    const fresh = !ct.wide, others = layout.filter(n => n !== ct);
+    ct.wide = 1;
+    const cells = Array.from({length: fl.cols*fl.rows}, (_,i) => ({x:i%fl.cols,y:Math.floor(i/fl.cols)}));
+    const nearest = n => { const dist = p => Math.abs(p.x-n.x)+Math.abs(p.y-n.y); return [...cells].sort((a,b) => dist(a)-dist(b)); };
+    let best;
+    for (const p of nearest(ct)) {
+      for (let turn = 0; turn < 4; turn++) {
+        const c = {...ct,...p,rot: ((ct.rot || 0)+turn)%4}, t = cashierTile(c);
+        if (!roomFits(c,fl,[],posts,front) || t.x < 0 || t.y < 0 || t.x >= fl.cols || t.y >= fl.rows) continue;
+        const under = others.filter(a => covers(a,t.x,t.y) || floorCells(c).some(([x,y]) => covers(a,x,y)));
+        const room = [c, ...others.filter(a => !under.includes(a))], aside = [], lost = [];
+        for (const n of under) {
+          const before = fresh ? cutOff(room,fl,front) : 0;
+          let spot, any;
+          for (const q of nearest(n)) {
+            for (const r of [0,1]) {
+              const m = {...n,...q,rot: ((n.rot || 0)+r)%4};
+              if (!roomFits(m,fl,room,posts,front)) continue;
+              any ||= m;
+              if (!fresh || cutOff([...room,m],fl,front) <= before) spot = m;
+              if (spot) break;
+            }
+            if (spot) break;
+          }
+          spot ||= any;
+          if (spot) { room.push(spot); aside.push([n,spot]); } else lost.push(n);
+        }
+        const score = [lost.length + (fresh ? cutOff(room,fl,front) : 0), lost.length, under.length];
+        if (!best || (score[0]-best.score[0] || score[1]-best.score[1] || score[2]-best.score[2]) < 0) best = { c, t, aside, lost, score };
+      }
+      if (best && !best.score.some(Boolean)) break;
+    }
+    if (!best) return 0;
+    for (const out of best.lost) {
       stored.add(out);
       if (inventory) inventory[out.id] = (inventory[out.id] || 0)+1;
     }
+    for (const [n,m] of best.aside) Object.assign(n,m);
     for (const r of Object.keys(posts || {})) if (posts[r]?.x === best.t.x && posts[r]?.y === best.t.y) posts[r] = null;
     const moved = best.c.x !== ct.x || best.c.y !== ct.y || best.c.rot !== (ct.rot || 0);
     if (moved) Object.assign(ct,best.c);
-    fixed.push(ct);
-    return moved;
+    return best.aside.length + (moved ? 1 : 0);
   }
   // Reserve valid placements before finding a home for displaced pieces.
   // Preserve ordering: table indices are referenced by open tickets.
   function fitLargePieces(layout, fl, posts, front, inventory) {
-    const fixed = layout.filter(n => footprint(n).every(v => v === 1));
     const pending = [], stored = new Set();
     const ct = layout.find(n => n.id === 'f_counter');
-    const shifted = ct && seatCounter(ct, fl, fixed, posts, front, inventory, stored) ? 1 : 0;
+    const shifted = ct ? seatCounter(ct, fl, layout, posts, front, inventory, stored) : 0;
+    const fixed = layout.filter(n => !stored.has(n) && (n === ct || footprint(n).every(v => v === 1)));
     for (const n of layout) {
-      if (fixed.includes(n) || stored.has(n) || n === ct) continue;
+      if (fixed.includes(n) || stored.has(n)) continue;
       if (roomFits(n,fl,fixed,posts,front)) fixed.push(n);
       else pending.push(n);
     }
