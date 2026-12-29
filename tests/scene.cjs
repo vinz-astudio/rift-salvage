@@ -230,6 +230,24 @@ if (require.main === module) (async () => {
   r.state.gold = 0; assert(!r.craft(r.D.FURNITURE[0])); r.state.gold = 1e5; Object.keys(r.D.FURNITURE[0].craftCost).forEach(k => { r.state.vault[k] = 9; });
   const had = r.state.furnitureInv.f_scrap_table; assert(r.craft(r.D.FURNITURE[0])); assert.equal(r.state.furnitureInv.f_scrap_table, had + 1);
   for (const [tab, n] of [['table', 10], ['stove', 10], ['decor', 31], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
+  // Handle drag up/down and tap toggle on #buildLift, plus Room/Front auto-lift and re-lift on collapsed tap.
+  const liftBtn = r.get('buildLift'), bodyEl = r.get('buildBody');
+  sheet.classList.toggle('up', false);
+  liftBtn.onpointerdown({ clientY: 500, pointerId: 1 }); liftBtn.onpointermove({ clientY: 420, pointerId: 1 }); liftBtn.onpointerup({ clientY: 420, pointerId: 1 });
+  assert(sheet.classList.contains('up'), 'dragging the handle up raises the sheet');
+  liftBtn.onpointerdown({ clientY: 420, pointerId: 1 }); liftBtn.onpointermove({ clientY: 500, pointerId: 1 }); liftBtn.onpointerup({ clientY: 500, pointerId: 1 });
+  assert(!sheet.classList.contains('up'), 'dragging the handle down lowers the sheet');
+  liftBtn.onpointerdown({ clientY: 500, pointerId: 1 }); liftBtn.onpointerup({ clientY: 501, pointerId: 1 });
+  assert(sheet.classList.contains('up'), 'tapping the handle toggles the sheet');
+  await new Promise(done => setTimeout(done, 20)); liftBtn.onclick(); assert(sheet.classList.contains('up'), 'the late click of the same tap does not turn it round again');
+  sheet.classList.toggle('up', false); r.tab('look');
+  let stopped = false, prevented = false;
+  bodyEl.on.click({ target: { closest: () => null }, stopPropagation: () => { stopped = true; }, preventDefault: () => { prevented = true; } });
+  assert(sheet.classList.contains('up') && stopped && prevented, 'tapping collapsed Room list re-lifts it without firing option');
+  sheet.classList.toggle('up', false); r.tab('front');
+  stopped = false; prevented = false;
+  bodyEl.on.click({ target: { closest: () => null }, stopPropagation: () => { stopped = true; }, preventDefault: () => { prevented = true; } });
+  assert(sheet.classList.contains('up') && stopped && prevented, 'tapping collapsed Front list re-lifts it without firing option');
   press('btnBuildDone'); assert.equal(r.get('buildPanel').hidden, true);
 
   // Two fingers zoom while building. The place under the fingers stays there, and lifting, dragging and tapping meet the right tile at any zoom.

@@ -61,8 +61,8 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.vault = { mutant_rat: 3 }; assert(g.needs('jerky_beef').block, 'one piece is never used twice'); s.vault.mutant_rat = 4; assert.equal(g.needs('jerky_beef').block, '');
   s.vault = { mutant_rat: 9, pure_wagyu: 9 }; assert(g.needs('ember_heart').block, 'red starts from a sample only');
   s.vault.ember_heart = 1; assert.deepEqual(J(g.needs('ember_heart')), { block: '', seed: 1, parents: {}, feed: { mutant_rat: 6 } });
-  g.work(1, 'ember_heart'); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 200 * 60000);
-  assert.match(g.get('farmPlots').innerHTML, /3:20:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 30, 'a level 5 factory brings ten times the pieces for the same sample');
+  g.work(1, 'ember_heart'); assert.equal(s.vault.mutant_rat, 3); assert.equal(s.farm[1].end - now, 90 * 60000);
+  assert.match(g.get('farmPlots').innerHTML, /1:30:00/); now += 241 * 60000; g.work(1, 'collect'); assert.equal(s.vault.ember_heart, 30, 'a level 5 factory brings ten times the pieces for the same sample');
   // Food of the menu is not used as a starter.
   s.vault = { jerky_beef: 9, mutant_rat: 9 }; assert.equal(g.needs('monster_loin').block, '');
   s.dishes = [{ id: 1, name: 'd', steps: 1, reqLevel: 1, edibleStars: 1, darkStars: 0, materials: { jerky_beef: 1 } }]; s.menu = { 1: { active: true, price: 9 } }; assert(g.needs('monster_loin').block); s.dishes = [];
@@ -372,6 +372,9 @@ console.log('Sound names passed');
   { const vi = Object.keys(D.ITEMS).find(k => D.ITEMS[k].tier === 5 && D.growPlan(k)), old = { ...J(s), farmLv: 5, farm: [{ id: vi, end: 5, n: 99, ms: 7200 * 60000 }, { id: vi, end: 5, n: 99, ms: 4800 * 60000 }, { id: vi, end: 5, n: 30, ms: 720 * 60000 }, { id: vi, end: 5, n: 99, ms: 12345 }], makers: [{ id, end: 5, n: 9, ms }] };
     for (let k = 0; k < 2; k++) { g.normalize(old); assert.deepEqual([...old.farm.map(p => p.n), old.makers[0].n], [300, 300, 30, 99, n]); }
     for (const k of Object.keys(D.ITEMS).filter(k => D.growPlan(k))) for (const lv of [1, 2, 3, 4, 5]) for (const b of D.FARM.bulk.sizes) assert.notEqual(D.growPlan(k, lv).count * b, 99, 'no batch holds 99 by itself: ' + k); }
+  // Tier V took 400 minutes then, in the plots, and 240 in a machine. Today's quicker times are no sign of an old cut.
+  { const v = Object.keys(D.ITEMS).find(k => D.ITEMS[k].tier === 4 && D.growPlan(k)), old = { ...J(s), farmLv: 5, farm: [{ id: v, end: 5, n: 99, ms: 2000 * 60000 }], makers: [{ id: Object.keys(D.FARM_RECIPES).find(k => D.ITEMS[k].tier === 4), end: 5, n: 9, ms: 120 * 60000 }] };
+    g.normalize(old); assert.deepEqual([old.farm[0].n, old.makers[0].n], [300, 10]); }
   // A machine makes several batches in a row like a plot: the ingredients of them all, their time and their pieces, whole after a load.
   { s.farmLv = 5; const vi = Object.keys(D.FARM_RECIPES).find(k => D.ITEMS[k].tier === 5), plan = D.makePlan(vi, 5), hour = plan.minutes * F.levels[4].speed * 60000, fill = k => { s.makers = [{ end: 0 }, { end: 0 }]; s.vault = Object.fromEntries(Object.entries(plan.needs).map(([i, n]) => [i, n * k])); };
     fill(10); g.make(0, vi, 1, 10); assert.deepEqual([s.makers[0].n, s.makers[0].ms], [200, hour * 10]); for (const k in plan.needs) assert.equal(s.vault[k], 0); const all = J(s); g.normalize(all); assert.equal(all.makers[0].n, 200);
@@ -380,7 +383,7 @@ console.log('Sound names passed');
     fill(9); g.make(0, vi, 2, 5); assert.deepEqual(J(s.makers.map(m => m.n || 0)), [100, 0]);
     fill(1); s.farmLv = 4; const v = Object.keys(D.FARM_RECIPES).find(k => D.ITEMS[k].tier === 4); s.vault = Object.fromEntries(Object.entries(D.makePlan(v).needs).map(([i, n]) => [i, n * 10])); g.make(0, v, 1, 5); assert(!s.makers[0].end, 'V in a row needs factory level 5'); g.make(0, v); assert(s.makers[0].end); s.farmLv = 5;
     // Up to v14.04 a machine made 10 of tier VI, cut to 9 up to v13.95: 10 comes back, not today's 20.
-    const was = { ...J(s), farmLv: 5, makers: [{ id: vi, end: 5, n: 9, ms: hour }, { id: vi, end: 5, n: 10, ms: hour }] }; g.normalize(was); assert.deepEqual(J(was.makers.map(m => m.n)), [10, 10]);
+    const was = { ...J(s), farmLv: 5, makers: [720, 720].map((min, i) => ({ id: vi, end: 5, n: 9 + i, ms: min * F.levels[4].speed * 60000 })) }; g.normalize(was); assert.deepEqual(J(was.makers.map(m => m.n)), [10, 10]);
     fill(20); g.openMaker(0); g.get('farmTab-' + D.ITEMS[vi].cat).onclick(); g.get('grow-' + vi).onclick(); assert.match(g.get('farmActions').innerHTML, /连做 10 批/); g.get('size-10').onclick(); g.get('slots-2').onclick(); assert.match(g.get('farmGo').innerHTML + g.get('farmActions').innerHTML, /每台 10 批/); g.get('farmGo').onclick(); assert(s.makers.every(m => m.n === 200)); }
   console.log('Stopping a batch passed');
 })().catch(e => { console.error(e); process.exit(1); });

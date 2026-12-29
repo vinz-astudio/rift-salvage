@@ -1,12 +1,13 @@
   // ---- The stock page of the kitchen: what is there, how much of it the menu uses in an hour, how long it lasts, and which kind to collect next.
   // Portions a second of a dish, when nothing is known yet: from the tables and the passers-by.
-  const guessPace = dishes => Math.min(D.FOOTFALL.perHour(state.rep), tableCount() * 3600 / D.FOOTFALL.visitSec) / 3600 / Math.max(1, dishes);
+  const guessPace = (dishes, share) => Math.min(D.FOOTFALL.perHour(state.rep), tableCount() * 3600 / D.FOOTFALL.visitSec) / 3600 * (share ?? 1 / Math.max(1, dishes));
   // What the menu uses: { id: { hour: pieces an hour, guess: some of it is an estimate, dishes: [names], bought: the chef buys it by himself } }.
   // A dish that sold nothing lately may simply have run out, so it is estimated and not taken for unwanted.
   function menuUse() {
     const dishes = getActiveMenuDishes().filter(d => !missingStations(dishMethods(d)).length && Object.keys(d.materials || {}).length), out = {}, chef = chefOrders(), keep = 1 - thriftNow();
+    const totalW = dishes.reduce((s, d) => s + D.dishOrderWeight(d), 0) || 1;
     for (const d of dishes) {
-      const sold = state.market.pace?.[d.id], known = sold > 0, hour = (known ? sold : guessPace(dishes.length)) * 3600 * keep, buys = chef && wantsAutoBuy(d) && !tooDear(d);
+      const sold = state.market.pace?.[d.id], known = sold > 0, hour = (known ? sold : guessPace(dishes.length, D.dishOrderWeight(d) / totalW)) * 3600 * keep, buys = chef && wantsAutoBuy(d) && !tooDear(d);
       for (const [id, k] of Object.entries(d.materials)) {
         if (!D.ITEMS[id]) continue;
         const u = out[id] ||= { hour: 0, guess: false, dishes: [], bought: false };

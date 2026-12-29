@@ -675,15 +675,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const s = S();
     meTabs('friends');
     if (!signedIn()) return drawJoin('friends');
-    $('socialBody').innerHTML = _t`
-      <div class="account-card">
-        <div class="uid-row"><span>我的 ID：<b>${esc(myCode())}</b></span><button class="pill-btn" id="copyMyId">复制</button></div>
-        <div class="friend-add"><input id="friendIdInput" maxlength="8" placeholder="输入好友 ID" autocomplete="off" autocapitalize="characters" /><button class="pill-btn ok" id="friendAdd">申请</button></div>
+    $('socialBody').innerHTML = `
+      <div class="friend-pass">
+        <div class="friend-pass-top"><div class="uid-row"><span>${_t('我的 ID：')}<b>${esc(myCode())}</b></span><button class="pill-btn" id="copyMyId">${_t('复制')}</button></div></div>
+        <div class="friend-pass-add"><div class="friend-add"><input id="friendIdInput" maxlength="8" placeholder="${_t('输入好友 ID')}" autocomplete="off" autocapitalize="characters" /><button class="pill-btn ok" id="friendAdd">${_t('申请')}</button></div></div>
       </div>
       ${s.requests.length ? _t`<div class="social-sub">好友申请（${s.requests.length}）</div>` + s.requests.map(r => _t`
         <div class="friend-card"><div><b>${raw(r.name)}</b><small>ID ${esc(r.code)}</small></div>
           <div class="friend-keys"><button class="pill-btn ok" data-fyes="${esc(r.uid)}">同意</button><button class="pill-btn" data-fno="${esc(r.uid)}">拒绝</button></div></div>`).join('') : ''}
-      <div class="social-sub">我的好友（${s.friends.length}）</div>
+      <div class="social-sub">${_t`我的好友（${s.friends.length}）`}</div>
       ${s.friends.length ? s.friends.map(f => _t`
         <div class="friend-card">${H.face(f.look, H.readBadge(f.badge).frame, 46)}<div class="friend-who"><b>${raw(f.name)}</b>${D.DINER_NAME.read(f.diner) ? `<small>🏪 ${raw(D.DINER_NAME.read(f.diner))}</small>` : ''}<small>ID ${esc(f.code)}${f.rep !== undefined ? ` · <span class="nowrap"><i class="coin rep"></i>${f.rep}</span>` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26)}</div>
           <div class="friend-keys"><button class="pill-btn ok" data-fgo="${esc(f.uid)}">拜访餐厅</button><button class="pill-btn danger" data-fdel="${esc(f.uid)}">删除</button></div></div>`).join('')
@@ -710,13 +710,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('socialTabs').innerHTML = '';
     if (reviewing) {
       const r = reviewing;
-      $('socialBody').innerHTML = _t`
-        <div class="account-card highlight">
-          <div>你吃了「${esc(r.dish.name)}」，支付 ${G.COIN}${r.dish.price}。</div>
-          ${r.learned?.isUR ? _t('收藏菜谱已收录，可在菜单定价中上架。') : r.learned ? _t`<div class="learned">💡 你领悟了这道菜的菜谱！已加入你的菜单。</div>` : ''}
-          <textarea id="reviewText" maxlength="${R.reviewMax}" rows="3" placeholder="写一句评价给店主（最多 ${R.reviewMax} 字）"></textarea>
-          <div class="review-emoji" role="group" aria-label="表情">${REVIEW_EMOJI.map(e => `<button type="button" class="pill-btn" data-emoji="${e}">${e}</button>`).join('')}</div>
-          <div class="friend-keys"><button class="pill-btn ok" id="reviewSend">送出评价</button><button class="pill-btn" id="reviewSkip">不写了</button></div>
+      $('socialBody').innerHTML = `
+        <div class="review-pass">
+          <div class="review-pass-top">
+            <div class="review-dish">${_t`你吃了「${esc(r.dish.name)}」，支付 ${G.COIN}${r.dish.price}。`}</div>
+            ${r.learned?.isUR ? `<div class="review-learned">${_t('收藏菜谱已收录，可在菜单定价中上架。')}</div>` : r.learned ? `<div class="review-learned">${_t('💡 你领悟了这道菜的菜谱！已加入你的菜单。')}</div>` : ''}
+          </div>
+          <div class="review-pass-body">
+            <textarea id="reviewText" maxlength="${R.reviewMax}" rows="3" placeholder="${_t`写一句评价给店主（最多 ${R.reviewMax} 字）`}"></textarea>
+            <div class="review-emoji" role="group" aria-label="${_t('表情')}">${REVIEW_EMOJI.map(e => `<button type="button" class="pill-btn" data-emoji="${e}">${e}</button>`).join('')}</div>
+            <div class="review-actions"><button class="pill-btn ok" id="reviewSend">${_t('送出评价')}</button><button class="pill-btn" id="reviewSkip">${_t('不写了')}</button></div>
+          </div>
         </div>`;
       document.querySelectorAll('[data-emoji]').forEach(b => {
         b.onpointerdown = e => e.preventDefault();          // the text box keeps its cursor, and a phone's keyboard stays as it is
@@ -727,11 +731,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return;
     }
     const left = ordersLeft(shop.uid), waits = d => D.UR_RECIPES.some(r => r.id === d.id) ? G.recipeWait?.(d.id) || 0 : 0;   // the level a collection recipe waits for
-    $('socialBody').innerHTML = shop.menu.length ? _t`<div class="social-note">你有 ${G.COIN}${G.D.money(G.state.gold)}。同一道菜吃得够多，有机会领悟它的菜谱。</div><div class="social-note">今天在这家店还能点 ${left} / ${R.ordersPerDay} 次，只按菜单价付款。</div>` + shop.menu.map((d, i) => {
+    $('socialBody').innerHTML = shop.menu.length ? `<div class="vmenu-head"><span class="vmenu-bal">${G.COIN}<b>${G.D.money(G.state.gold)}</b></span><span class="vmenu-left">${_t`今日可点 ${left} / ${R.ordersPerDay} 次`}</span></div>` + shop.menu.map((d, i) => {
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
       return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b>${G.starCorner(d.recipe)}<small>已点 ${n} 次${known ? _t(' · 已领悟') : waits(d) ? ' · ' + _t`扩建到 ${waits(d)} 级才学得会` : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
-    }).join('') : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
+    }).join('') + `<div class="duel-foot-note">${_t('同一道菜吃得够多，有机会领悟它的菜谱。')}</div>` : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     window.Plating?.fill($('socialBody'), i => { const r = shop.menu[i]?.recipe; return r && { ...r, methods: window.RIFT_VISIT.methodsOf(r) }; });
     document.querySelectorAll('[data-zoom-plate]').forEach(b => b.onclick = () => {
       const d = shop.menu[b.dataset.zoomPlate];
@@ -749,9 +753,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       [_t('探索等级'), 'Lv.' + st.exploreLv], [_t('战斗等级'), 'Lv.' + window.RIFT_ADVENTURE.combatLevelInfo(st.adv?.bxp).lv], [_t('成就'), `${Object.keys(h.got).length} / ${H.MARKS.length}`]];
     meTabs('me');
     $('socialBody').innerHTML = `
-      <div class="account-card my-card">${faceOf(h.frame, 84)}<div class="my-card-text"><b>${raw(myName())}</b>${st.dinerName ? `<small class="my-diner">🏪 ${raw(st.dinerName)}</small>` : ''}${signedIn() ? `<small>ID ${esc(myCode())}</small>` : ''}${medalRow(h.show, 38) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div></div>
-      <div class="me-keys"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meDiner">${st.dinerName ? _t('改餐馆名') : _t('起餐馆名')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
-      <div class="me-facts">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+      <div class="me-pass">
+        <div class="me-face">${faceOf(h.frame, 76)}<div class="me-head-text"><b>${raw(myName())}</b>${st.dinerName ? `<span class="me-diner">🏪 ${raw(st.dinerName)}</span>` : ''}${signedIn() ? `<span class="me-id">ID ${esc(myCode())}</span>` : ''}</div></div>
+        <div class="me-paper">
+          <div class="me-medals">${medalRow(h.show, 34) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div>
+          <div class="me-actions"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meDiner">${st.dinerName ? _t('改餐馆名') : _t('起餐馆名')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
+        </div>
+        <div class="me-stats">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+      </div>
       <div class="social-sub">${_t`头像框 ${frames.filter(m => m.got).length} / ${frames.length}`}</div>
       <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${faceOf('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
         `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${faceOf(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>
@@ -766,6 +775,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Everything there is to achieve ----
   function renderMarks() {
     const st = G.state, marks = H.look(st, G.codexBook(true)), h = H.of(st), medals = marks.filter(m => m.tier);
+    const gotCount = medals.filter(m => m.got).length, totalCount = medals.length, pct = totalCount ? Math.round(gotCount * 100 / totalCount) : 0;
     meTabs('marks');
     // One line per mark. A mark with a frame and a medal gives both at once; the last boss frame has no medal of its own.
     const row = m => {
@@ -777,7 +787,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ${m.id === 'rave3' && h.engraved.length ? `<small class="engraved">${h.engraved.slice(-3).map(x => _t`第 ${x.week - window.RIFT_EVENTS.FIRST + 1} 周 第 ${x.place} 名`).join(' · ')}</small>` : ''}${m.got || m.ready || m.event ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
     };
     $('socialBody').innerHTML = `${h.open ? '' : closedNote(_t('开放后达到目标，就能领取勋章和头像框。首领时间从开放后开始记录。'))}
-      <div class="social-sub">${_t`勋章 ${medals.filter(m => m.got).length} / ${medals.length} · 最多展示 ${H.SHOWN} 枚`}</div>
+      <div class="marks-pass">
+        <div class="marks-pass-top">
+          <div class="marks-pass-info">
+            <b>${_t`勋章 ${gotCount} / ${totalCount}`}</b>
+            <span class="marks-prog"><i style="width:${pct}%"></i></span>
+          </div>
+          <div class="marks-pass-show">${medalRow(h.show, 30) || `<small>${_t`最多展示 ${H.SHOWN} 枚`}</small>`}</div>
+        </div>
+      </div>
       ${marks.map(row).join('')}`;
     act('claim', renderMarks, id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(m.tier && m.frame ? _t`🏅 获得勋章和头像框「${m.name}」` : m.tier ? _t`🏅 获得勋章「${m.name}」` : _t`🏅 获得头像框「${m.name}」`); } });
     act('show', renderMarks, id => { H.show(st, id); G.cue('tap'); });
