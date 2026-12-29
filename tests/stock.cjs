@@ -13,7 +13,7 @@ for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', '
 const { g } = c, { state: s, D } = g, near = (a, b) => assert(Math.abs(a - b) < 1e-6, a + ' is not ' + b), pane = () => get('restStockPane').innerHTML;
 const ids = () => [...pane().matchAll(/data-stock="(\w+)"/g)].map(m => m[1]), head = () => pane().match(/<h3>(.*?)<\/h3>/)[1];
 const dish = (id, materials) => ({ id, name: 'd' + id, steps: 1, reqLevel: 1, edibleStars: 5, darkStars: 0, methods: ['flame'], materials });
-const set = (vault, over = {}) => { Object.assign(s, { rep: 100, gold: 1e6, staff: [], vault, dishes: [dish(1, { crystal_crab: 2, ash_salt: 1 }), dish(2, { pure_wagyu: 1, ash_salt: 1 })], menu: { 1: { active: true, price: 500 }, 2: { active: true, price: 500 } } }, over);
+const set = (vault, over = {}) => { Object.assign(s, { rep: 300, gold: 1e6, staff: [], vault, dishes: [dish(1, { crystal_crab: 2, ash_salt: 1 }), dish(2, { pure_wagyu: 1, ash_salt: 1 })], menu: { 1: { active: true, price: 500 }, 2: { active: true, price: 500 } } }, over);
   s.upgrades.thrift = 0; Object.assign(s.market, { pace: { 1: .01, 2: .005 }, chefOrder: true, offers: [], ordered: {} }); g.freshStock(); };
 
 // Use: portions sold a second, times the pieces in a portion, over all dishes; less with the thrift upgrade.
@@ -46,4 +46,18 @@ assert.deepEqual(find({ sort: 'few' })[0], 'rust_plate'); assert.deepEqual(find(
 // Nothing on sale: said plainly, and the stock is still listed.
 set({ rust_plate: 7 }, { dishes: [], menu: {} }); g.renderStock(); assert.equal(head(), '菜单上还没有在卖的菜'); assert.deepEqual(ids(), ['rust_plate']);
 assert.deepEqual([0, .5, 2.04, 30, 500].map(g.lasts), ['用完了', '约 30 分钟', '约 2 小时', '约 1 天', '10 天以上']);
+// Gentle price-elasticity order weights: I-IV 1.0, V 0.5, VI 0.3; solo VI takes 100% pace.
+const t5Id = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 4 && !id.endsWith('__up') && !D.isVessel(id));
+const t6Id = Object.keys(D.ITEMS).find(id => D.ITEMS[id].tier === 5 && !id.endsWith('__up') && !D.isVessel(id));
+set({ crystal_crab: 10, [t5Id]: 10, [t6Id]: 10 }, {
+  dishes: [dish(1, { crystal_crab: 1 }), dish(2, { [t5Id]: 1 }), dish(3, { [t6Id]: 1 })],
+  menu: { 1: { active: true, price: 500 }, 2: { active: true, price: 1500 }, 3: { active: true, price: 3000 } }
+});
+s.market.pace = {};
+use = g.menuUse();
+near(use[t5Id].hour / use.crystal_crab.hour, 0.5);
+near(use[t6Id].hour / use.crystal_crab.hour, 0.3);
+set({ [t6Id]: 10 }, { dishes: [dish(3, { [t6Id]: 1 })], menu: { 3: { active: true, price: 3000 } } });
+s.market.pace = {};
+near(g.menuUse()[t6Id].hour, g.guessPace(1, 1) * 3600);
 console.log('Stock page passed: use, order, chef, filters, card');

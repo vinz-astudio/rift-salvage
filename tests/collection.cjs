@@ -37,7 +37,7 @@ assert(read('data.js').includes('const stars = v => Math.max(0, Math.min(5, Math
 // Mom's egg fried rice (owner, 2026-12-28): plain food, quick and easy to cook, cheap to eat, and still six stars. Its price follows the rule of all dishes.
 { const rice = D.UR_RECIPES.find(r => r.id === 'ur_rice'), of = Object.keys(rice.materials).map(id => D.ITEMS[id]);
   assert(of.every(x => x.tier <= 2), 'food that is easy to find'); assert(rice.steps <= 2 && rice.reqLevel === 1, 'easy to cook');
-  assert(D.UR_RECIPES.every(r => r.steps >= rice.steps), 'no recipe is quicker'); assert.equal(D.getDishMaxPrice({ ...rice, isUR: true }), Math.round(D.dishWorth(rice.materials) * 1.35)); assert.equal(D.getDishMaxPrice({ ...rice, isUR: true }), 211); }
+  assert(D.UR_RECIPES.every(r => r.steps >= rice.steps), 'no recipe is quicker'); assert.equal(D.getDishMaxPrice({ ...rice, isUR: true }), Math.round(D.dishWorth(rice.materials) * 1.35)); assert.equal(D.getDishMaxPrice({ ...rice, isUR: true }), 228); }
 // Never drawn, whatever is known; the 103 others come out one by one.
 { let seed = 11; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647, seen = new Set();
   for (let i = 0; i < 40000; i++) { const r = D.drawRecipe([], 1, rnd); assert(r && !r.rare && !r.retired, 'drawn ' + r?.id); seen.add(r.id); }

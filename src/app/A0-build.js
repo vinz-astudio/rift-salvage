@@ -360,6 +360,8 @@
 
   // The catalogue rises while the player looks through it, and goes down again as soon as the diner is needed.
   const FURNITURE_TABS = ['table', 'stove', 'decor', 'wall'];
+  const LOOK_TABS = ['look', 'front'];
+  const SHEET_TABS = [...FURNITURE_TABS, ...LOOK_TABS];
   const buildPic = f => FURN_BOX[f.id] ? `<span class="build-pic">${furnPicHtml(f.id, 76, 62, '1px')}</span>` : f.id.startsWith('w_') ? wallIcon(f) : furnitureIcon(f);
   function liftSheet(on) {
     const was = $('buildPanel').classList.contains('up');
@@ -393,7 +395,7 @@
     paintDraftBar();
     if (!editMode || pull?.live) return;      // redrawing the card under the finger would end the touch on iPhone
     $('buildTabs').innerHTML = BUILD_TABS.map(([id, name]) => `<button class="subtab-btn ${buildTab === id ? 'active' : ''}" data-build="${id}">${name}</button>`).join('');
-    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; liftSheet(FURNITURE_TABS.includes(buildTab)); renderBuild(); }; });
+    $('buildTabs').querySelectorAll('[data-build]').forEach(b => { b.onclick = () => { buildTab = b.dataset.build; buildPick = null; liftSheet(SHEET_TABS.includes(buildTab)); renderBuild(); }; });
     const body = $('buildBody'), info = $('buildInfo');
     paintTray(pickedPiece());
     pageTop(body, buildTab);
@@ -413,7 +415,10 @@
 
       body.innerHTML = styleChoices + (styleMore ? `<p class="build-more">${_t`还有 ${styleMore} 件，扩建后开放`}</p>` : '') + colorChoices + doorChoices;
       if ($('btnMoveDoor')) {
-        $('btnMoveDoor').onclick = () => draft?.kind === 'door' ? select(null) : selectDoor();
+        $('btnMoveDoor').onclick = () => {
+          if (draft?.kind === 'door') select(null);
+          else { liftSheet(false); selectDoor(); }
+        };
       }
       body.querySelectorAll('[data-fstyle]').forEach(b => {
         b.onclick = () => {
@@ -428,11 +433,11 @@
           }
           f.styleId = s.id; f.style = s.style; noteGuide('restyle');
           relocateOutdoorBlocked();
-          saveState(); updateHUD(); renderBuild();
+          saveState(); updateHUD(); liftSheet(false); renderBuild();
         };
       });
       body.querySelectorAll('[data-fcolor]').forEach(b => {
-        b.onclick = () => { f.color = b.dataset.fcolor; noteGuide('restyle'); saveState(); renderBuild(); };
+        b.onclick = () => { f.color = b.dataset.fcolor; noteGuide('restyle'); saveState(); liftSheet(false); renderBuild(); };
       });
 
       info.innerHTML = furnitureTotals() + '<br>' + _t('店外装饰摆放在地面，可拖动/转向/收回');
@@ -440,7 +445,7 @@
     }
     if (buildTab === 'look') {
       info.innerHTML = _t('点一下就能看到效果。墙面和地面只看喜好，不影响数值。');
-      renderWallLooks(body, renderBuild);
+      renderWallLooks(body, () => { liftSheet(false); renderBuild(); });
       return;
     }
     if (buildTab === 'post') {
@@ -540,7 +545,64 @@
   let browsing = 0;
   $('buildBody').onpointerdown = () => { browsing = Date.now(); };
   $('buildBody').onwheel = () => { browsing = Date.now(); };
-  $('buildBody').onscroll = () => { if (Date.now() - browsing < 1500 && FURNITURE_TABS.includes(buildTab)) { browsing = 0; liftSheet(true); } };
-  $('buildLift').onclick = () => liftSheet(!$('buildPanel').classList.contains('up'));
+  $('buildBody').onscroll = () => { if (Date.now() - browsing < 1500 && SHEET_TABS.includes(buildTab)) { browsing = 0; liftSheet(true); } };
+  $('buildBody').addEventListener?.('click', e => {
+    if (!editMode || !LOOK_TABS.includes(buildTab) || $('buildPanel').classList.contains('up')) return;
+    if (e.target?.closest?.('#btnMoveDoor')) return;
+    e.stopPropagation();
+    e.preventDefault();
+    liftSheet(true);
+  }, true);
+  // The top handle can be dragged up or down to raise or lower the sheet, and tapped to toggle.
+  const liftBtn = $('buildLift');
+  let sheetDrag = null, liftedAt = 0;
+  function sheetRange() {
+    const panel = $('buildPanel'), baseH = panel.getBoundingClientRect?.().height || 260;
+    const trayOpen = !$('buildTray').hidden;
+    const factor = trayOpen ? ((window.innerHeight || 800) <= 600 ? 1.12 : 1.72) : 2.08;
+    return { baseH, maxH: baseH * factor };
+  }
+  liftBtn.onpointerdown = e => {
+    if (e.isPrimary === false) return;
+    const panel = $('buildPanel'), startUp = panel.classList.contains('up');
+    const { baseH, maxH } = sheetRange();
+    sheetDrag = { y: e.clientY, lastY: e.clientY, lastT: Date.now(), vel: 0, startUp, moved: false, baseH, maxH, startH: startUp ? maxH : baseH };
+    liftBtn.setPointerCapture?.(e.pointerId);
+  };
+  liftBtn.onpointermove = e => {
+    if (!sheetDrag) return;
+    const dy = e.clientY - sheetDrag.y;
+    const panel = $('buildPanel');
+    if (!sheetDrag.moved && Math.abs(dy) >= 6) {
+      sheetDrag.moved = true;
+      panel.classList.toggle('dragging', true);
+    }
+    if (sheetDrag.moved) {
+      const h = Math.max(sheetDrag.baseH, Math.min(sheetDrag.maxH, sheetDrag.startH - dy));
+      const sheet = panel.querySelector?.('.build-sheet');
+      if (sheet?.style) sheet.style.height = h + 'px';
+      if (!$('buildTray').hidden && $('buildTray').style) $('buildTray').style.bottom = (h + 8) + 'px';
+    }
+    const now = Date.now(), dt = now - sheetDrag.lastT;
+    if (dt > 0) sheetDrag.vel = (e.clientY - sheetDrag.lastY) / dt;
+    sheetDrag.lastY = e.clientY; sheetDrag.lastT = now;
+  };
+  const endLiftDrag = e => {
+    const d = sheetDrag; sheetDrag = null;
+    if (!d) return;
+    const panel = $('buildPanel'), sheet = panel.querySelector?.('.build-sheet');
+    panel.classList.toggle('dragging', false);
+    if (sheet?.style) sheet.style.height = '';
+    if ($('buildTray').style) $('buildTray').style.bottom = '';
+    if (e?.type === 'pointercancel') { liftSheet(d.startUp); return; }
+    liftedAt = Date.now();      // an iPhone sends the click of the same tap a little later: it must not turn the sheet round again
+    if (!d.moved) { liftSheet(!d.startUp); return; }
+    const dy = (e.clientY ?? d.lastY) - d.y;
+    const curH = Math.max(d.baseH, Math.min(d.maxH, d.startH - dy));
+    const wantUp = d.vel < -0.35 ? true : d.vel > 0.35 ? false : (d.startUp ? dy < 30 && curH > (d.baseH + d.maxH) / 2 : dy <= -30 || curH > (d.baseH + d.maxH) / 2);
+    liftSheet(wantUp);
+  };
+  liftBtn.onpointerup = liftBtn.onpointercancel = endLiftDrag;
+  liftBtn.onclick = () => { if (Date.now() - liftedAt < 500) return; liftSheet(!$('buildPanel').classList.contains('up')); };
   document.addEventListener('pointerdown', e => { if (editMode && !e.target?.closest?.('#buildPanel, #guideTalk, #guideCatch')) liftSheet(false); });
 

@@ -110,7 +110,7 @@
     const b = guestBook(), dishes = menuReady().filter(d => portionsOf(d) >= SG.convoySize);
     if (!b.met.includes(k.id)) b.met.push(k.id);
     if (seats < SG.convoySize || getTotalVesselsInVault() < SG.convoySize || !dishes.length) { pushEvent(_t`🚌 ${k.name} 的车队没找到合适的座位，开走了`); return; }
-    const dish = dishes[Math.floor(Math.random() * dishes.length)];
+    const dish = pickWeighted(dishes);
     pushEvent(_t`🚌 ${k.name} 带着车队来了`);
     for (let i = 0; i < SG.convoySize; i++) {
       let g = newGuest();
@@ -125,7 +125,7 @@
     const list = s.special === 'taste' ? pool.filter(cleanDish) : s.special === 'swap' ? pool.filter(d => swapFood(d).length) : s.special === 'elder' ? pool.filter(d => freshElder(d, b))
       : s.special === 'convoy' ? pool.filter(d => d.id === s.want) : null;
     if (!list) return null;
-    return list.length ? { dish: list[Math.floor(Math.random() * list.length)], ok: true } : { dish: null, ok: false };
+    return list.length ? { dish: pickWeighted(list), ok: true } : { dish: null, ok: false };
   }
   // A loss of a little fame within what this minute may still lose, never below the floor. Returns the points lost.
   function smallFame(cost, why = 'wait') {

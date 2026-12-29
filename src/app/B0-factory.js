@@ -306,7 +306,7 @@
     const short = dishes.filter(d => Object.keys(d.materials || {}).length && !canCookDishFromVault(d));
     if (!short.length) return;
     state.farmMissed = (state.farmMissed || 0) + 1;
-    const lost = state.farmLost ||= {}, dish = short[Math.floor(Math.random() * short.length)];
+    const lost = state.farmLost ||= {}, dish = pickWeighted(short);
     for (const [id, n] of Object.entries(dish.materials)) if ((state.vault[id] || 0) < n) lost[id] = (lost[id] || 0) + n;
   }
   // Pieces one plot can bring within the hour, 0 for what cannot be grown yet or takes longer.
