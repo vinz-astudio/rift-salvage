@@ -100,8 +100,7 @@
         popups: seatPopups
       }), Object.fromEntries(Object.entries({
         kitchenFrame, serveDish, staffFrame, floor: tapPiece, outdoor: tapOutdoor, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), putBack, zoomed: () => { noteGuide('zoom'); saveState(); }, follow: followDraft,
-        doorTap: () => draft?.kind === 'door' ? select(null) : selectDoor(),
-        doorMove: pos => { if (!doorFree({...state.front,doorSide:pos.side,door:pos.door})) return; state.front.doorSide = pos.side; state.front.door = pos.door; relocateOutdoorBlocked(); cue('make'); saveState(); selectDoor(); },
+        doorTap: () => draft?.kind === 'door' ? deselect() : selectDoor(), blank: blankTap,
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
         touchTable, escortDone, special: guestCard,
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }

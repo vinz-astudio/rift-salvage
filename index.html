@@ -86,6 +86,11 @@
               <button class="corner-key win-btn" id="btnDaily">每日</button>
               <button class="corner-key rank-key" id="btnRankDiner">排行</button>
             </div>
+            <div class="corner-keys" id="buildKeys" hidden>
+              <button class="corner-key" id="draftTurn">转向</button>
+              <button class="corner-key" id="draftStore">收回</button>
+              <button class="corner-key" id="draftUndo" disabled>撤销</button>
+            </div>
           </div>
           <div class="sign-spot"><button class="diner-sign bare" id="dinerSign" aria-label="餐馆名"><span class="sign-text"><b id="dinerSignName">给餐馆起个名字</b><small id="dinerSignNews"></small></span><i aria-hidden="true">✎</i></button></div>
           <div class="visit-sign" id="visitSign" hidden></div>
@@ -97,9 +102,6 @@
           </div>
           <div class="visit-bar" id="visitBar" hidden></div>
           <div class="trader-call" id="traderCall" hidden></div>
-          <div class="draft-bar" id="draftBar" hidden>
-            <button class="pill-btn amber" id="draftTurn">↻ 转向</button><button class="pill-btn" id="draftStore">收回</button><button class="pill-btn ok" id="draftPut">✓ 完成</button>
-          </div>
         </div>
         <div class="live-ticker" id="liveTicker">欢迎光临废土餐厅，等待首位次元旅人…</div>
       </section>

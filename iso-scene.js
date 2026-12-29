@@ -387,17 +387,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       clearTimeout(drag?.timer);
       if (drag?.hold) { air = held = null; drag = null; on.drop(); return; }
       const st = getState();
-      if (st.editMode && st.draft?.kind === 'door' && drag && !drag.moved && !doorHitAt(drag.at[0], drag.at[1], st.front)) {
-        const u = (drag.at[0] - TX) / A, v = (drag.at[1] - TY) / B;
-        const gx = (v + u) / 2, gy = (v - u) / 2;
-        const nearR = Math.abs(gx - COLS) < 1.35 && gy >= -0.3 && gy <= ROWS + 0.3;
-        const nearL = Math.abs(gy - ROWS) < 1.35 && gx >= -0.3 && gx <= COLS + 0.3;
-        if (nearR || nearL) {
-          on.doorMove?.(projectToDoorTrack(drag.at[0], drag.at[1], st.front));
-          pressed = drag = null;
-          return;
-        }
-      }
       if (!st.editMode && drag && !drag.moved) {      // the name tag or sign of a special guest asks for its card
         const [tx, ty] = pointer(e), tag = tags.find(q => tx > q[0] && tx < q[2] && ty > q[1] && ty < q[3]);
         if (tag) { global.BistroAudio?.cue?.('tap'); on.special?.(tag[4]); pressed = drag = null; return; }
@@ -408,7 +397,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (tile[0] === 'D') on.doorTap?.();
         else if (tile[0] === 'O') (on.outdoor || on.floor)(tile[1], tile[2]);
         else (typeof tile[0] === 'string' ? on.wall : on.floor)(...tile);
-      }
+      } else if (st.editMode && drag && !drag.moved && !drag.own && !pressed) on.blank?.();      // a tap on nothing: nothing moves, the piece in hand is let go
       pressed = drag = null;
     }
     const cancel = e => { const known = touches.delete(e.pointerId); if (pinch) { if (known) endPinch(); return; } if (drag && e.pointerId !== drag.id) return; clearTimeout(drag?.timer); if (drag?.hold) { air = held = null; on.drag(null); on.drop(); } pressed = drag = null; };

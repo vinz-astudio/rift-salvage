@@ -39,7 +39,7 @@ function boot(save, pixelCanvas) {
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, where: () => staffPos, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; liftSheet(true); renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, where: () => staffPos, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, undo: undoPlace, deselect, undoes: () => undoList.length, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; liftSheet(true); renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
@@ -160,7 +160,7 @@ if (require.main === module) (async () => {
     canvas.on.pointerdown(at(x, p.y * 585 / 1152)); canvas.on.pointerup(at(x, p.y * 585 / 1152));
     assert.equal(e.state.layout.length, count + 1);
     e.state.layout.at(-1).x = tile[0]; e.state.layout.at(-1).y = tile[1]; canvas.on.pointerdown(at(x, p.y * 585 / 1152)); canvas.on.pointerup(at(x, p.y * 585 / 1152));
-    assert.equal(e.hand().from, e.state.layout.at(-1), 'taps still match after dragging the view'); e.get('draftPut').onclick();
+    assert.equal(e.hand().from, e.state.layout.at(-1), 'taps still match after dragging the view'); e.deselect();
   }
 
   // Walls: every look paints on every floor size, decorations hang, block and return through real taps.
@@ -190,10 +190,10 @@ if (require.main === module) (async () => {
   }, low = e => ({ ...e, clientY: e.clientY + 34 * 1.3 * 585 / 1152 });   // the finger stays below the lifted piece
   const carry = (from, to) => { view2.on.pointerdown(wallAt(...from)); w.wait(); view2.on.pointermove(low(wallAt(...to))); w.frames(1); view2.on.pointerup(low(wallAt(...to))); w.frames(1); };
   w.get('btnEditLayout').onclick(); w.hold('w_window'); assert.equal(hung(), 'w_windowR0', 'it hangs at once');
-  w.get('draftPut').onclick(); carry(['R', 0], ['R', 3]); assert.equal(hung(), 'w_windowR2');   // a wide window slides back to fit
-  w.hold('w_lamp'); w.get('draftPut').onclick(); assert.equal(hung(), 'w_windowR2,w_lampR0');
-  carry(['R', 0], ['L', 2]); assert.equal(hung(), 'w_windowR2,w_lampL2'); w.get('draftPut').onclick();
-  carry(['L', 2], ['R', 2]); assert.equal(hung(), 'w_windowR2,w_lampL2', 'an occupied place sends it back'); w.get('draftPut').onclick();
+  w.deselect(); carry(['R', 0], ['R', 3]); assert.equal(hung(), 'w_windowR2'); assert.equal(w.hand().id, 'w_window', 'it stays selected after the drop');   // a wide window slides back to fit
+  w.hold('w_lamp'); w.deselect(); assert.equal(hung(), 'w_windowR2,w_lampR0');
+  carry(['R', 0], ['L', 2]); assert.equal(hung(), 'w_windowR2,w_lampL2'); w.deselect();
+  carry(['L', 2], ['R', 2]); assert.equal(hung(), 'w_windowR2,w_lampL2', 'an occupied place sends it back'); w.deselect();
   wall('R', 2); assert.equal(w.hand().id, 'w_window'); w.get('draftStore').onclick(); assert.equal(hung(), 'w_lampL2'); assert.equal(w.state.walls.inv.w_window, 1);
   const bad = boot({ walls: { base: 'x', items: [{ id: 'nope', side: 'R', slot: 0 }], inv: null } });
   assert.equal(bad.state.walls.base, 'salvage'); assert.equal(bad.state.walls.items.length, 0);
@@ -209,14 +209,42 @@ if (require.main === module) (async () => {
   lift(2, 2); assert.equal(r.hand(), null, 'nothing lifts outside build mode'); drop(2, 2);
   press('btnEditLayout'); assert.equal(r.get('buildPanel').hidden, false);
   lift(2, 2); assert.equal(r.hand().from, table); over(3, 1); over(3, 0); assert.equal([r.hand().x, r.hand().y].join(), '3,0'); assert.equal(where(), '2,2', 'still in the air');
-  assert.equal(r.get('draftBar').style.visibility, 'hidden'); drop(3, 0); assert.equal(where(), '3,0'); assert.equal(r.get('draftBar').style.visibility, 'visible'); press('draftPut');
-  lift(3, 0); over(1, 0); drop(1, 0); assert.equal(where(), '3,0', 'an occupied tile sends it back'); press('draftPut');
-  lift(3, 0); v.on.pointermove({ clientX: 5, clientY: 5 }); r.frames(1); v.on.pointerup({ clientX: 5, clientY: 5 }); assert.equal(where(), '3,0', 'so does the street'); press('draftPut');
-  lift(3, 0); over(2, 1); v.on.pointercancel({}); r.frames(1); assert.equal(where(), '3,0', 'so does an interrupted touch'); press('draftPut');
+  assert.equal(r.get('buildKeys').style.visibility, 'hidden', 'the keys and the card step aside while it is in the air'); assert.equal(r.get('buildTray').style.opacity, '0');
+  drop(3, 0); assert.equal(where(), '3,0'); assert.equal(r.get('buildKeys').style.visibility, 'visible'); assert.equal(r.get('buildTray').style.opacity, ''); assert.equal(r.hand().from, table, 'the piece stays selected after the drop'); assert.equal(r.get('buildKeys').hidden, false);
+  assert.equal(r.get('draftUndo').disabled, false, 'the move can be undone'); r.deselect();
+  lift(3, 0); over(1, 0); drop(1, 0); assert.equal(where(), '3,0', 'an occupied tile sends it back'); r.deselect();
+  lift(3, 0); v.on.pointermove({ clientX: 5, clientY: 5 }); r.frames(1); v.on.pointerup({ clientX: 5, clientY: 5 }); assert.equal(where(), '3,0', 'so does the street'); r.deselect();
+  lift(3, 0); over(2, 1); v.on.pointercancel({}); r.frames(1); assert.equal(where(), '3,0', 'so does an interrupted touch'); r.deselect();
   v.on.pointerdown(spot(3, 0)); v.on.pointermove(spot(2, 1)); r.wait(); v.on.pointerup(spot(2, 1)); assert.equal(where(), '3,0', 'a quick swipe is not a lift'); assert.equal(r.hand(), null);
   tapTile(3, 0); v.on.pointerdown(spot(3, 0, 60)); v.on.pointermove(spot(2, 1, 60 - 34)); r.frames(1); v.on.pointerup(spot(2, 1, 60 - 34)); assert.equal(where(), '2,1', 'a selected piece can be dragged at once by its body');
-  for (const want of [1, 2, 3, 0]) { press('draftTurn'); assert.equal(table.rot, want); r.frames(1); } press('draftTurn'); press('draftPut'); assert.equal(table.rot, 1);
+  for (const want of [1, 2, 3, 0]) { press('draftTurn'); assert.equal(table.rot, want); r.frames(1); } press('draftTurn'); assert.equal(table.rot, 1);
+  // Undo: a turn, a move and a store each go back by one step, and the piece is selected again.
+  press('draftUndo'); assert.equal(table.rot, 0, 'undo of a turn'); assert.equal(r.hand().from, table, 'and the piece is selected again');
+  press('draftUndo'); assert.equal(table.rot, 3, 'one more step back'); press('draftTurn'); press('draftTurn'); assert.equal(table.rot, 1);
+  r.deselect(); for (let i = 0; i < 40 && !r.get('draftUndo').disabled; i++) r.undo();      // back to where the build session began
+  assert.equal(where(), '2,2', 'undo of a move'); assert.equal(table.rot, 0); assert.equal(r.get('draftUndo').disabled, true, 'nothing left to undo');
+  assert.equal(r.state.layout.length, count); assert.equal(r.get('buildKeys').hidden, true, 'no keys while nothing is selected');
+  tapTile(2, 2); assert.equal(r.hand().from, table); drop(2, 2);
+  lift(2, 2); over(3, 0); drop(3, 0); assert.equal(where(), '3,0'); press('draftUndo'); assert.equal(where(), '2,2', 'undo of one move'); assert.equal(r.hand().from, table);
+  lift(2, 2); over(3, 0); drop(3, 0); press('draftTurn'); press('draftUndo'); press('draftUndo'); assert.equal(where(), '2,2'); r.deselect();
+  lift(2, 2); over(3, 0); drop(3, 0); r.deselect();
+  // Tapping nothing lets go of the piece and moves nothing: empty floor, the street, and outside the picture.
+  tapTile(3, 0); assert.equal(r.hand().from, table); const was = JSON.stringify(r.state);
+  tapTile(0, 2); assert.equal(r.hand(), null, 'a tap on empty floor lets go'); assert.equal(where(), '3,0', 'and moves nothing'); assert.equal(JSON.stringify(r.state), was, 'nor changes anything else'); assert.equal(r.get('buildKeys').hidden, true); assert.equal(r.get('buildTray').hidden, true, 'the card closes');
+  tapTile(3, 0); v.on.pointerdown({ clientX: 2, clientY: 2 }); v.on.pointerup({ clientX: 2, clientY: 2 }); assert.equal(r.hand(), null, 'a tap outside the floor lets go too'); assert.equal(where(), '3,0');
+  tapTile(3, 0); v.on.pointerdown({ clientX: 2, clientY: 300 }); v.on.pointermove({ clientX: 60, clientY: 300 }); v.on.pointerup({ clientX: 60, clientY: 300 }); assert.equal(r.hand().from, table, 'dragging the picture does not let go'); r.deselect();
+  // Selecting shows the card of the piece at once.
+  tapTile(3, 0); assert.equal(r.get('buildTray').hidden, false, 'a tap opens the card'); assert(r.get('buildTray').innerHTML.includes('data-tray="f_scrap_table"')); r.deselect();
+  assert.equal(r.undoes() > 0, true);
   tapTile(1, 0); assert.equal(r.hand().from, oven); tapTile(1, 0); assert.equal(r.hand(), null, 'a second tap closes the keys'); tapTile(1, 0); press('draftStore');
+  assert.equal(r.state.layout.length, count - 1); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
+  assert.equal(r.get('buildKeys').hidden, false, 'right after store the undo key stays'); assert.equal(r.get('draftTurn').hidden, true); assert.equal(r.get('draftStore').hidden, true);
+  press('draftUndo'); assert.equal(r.state.layout.length, count, 'undo of a store'); assert.equal(r.state.furnitureInv.f_barrel_stove || 0, 0, 'no duplicate'); assert.equal(r.hand().from.id, 'f_barrel_stove', 'the piece is selected again'); assert.equal(r.hand().from, oven);
+  tapTile(1, 0); press('draftStore'); tapTile(0, 2); assert.equal(r.get('buildKeys').hidden, true, 'the next tap on the diner takes the lone undo key away');
+  press('btnBuildDone'); assert.equal(r.undoes(), 0, 'the list does not outlive the build session'); press('btnEditLayout');
+  tapTile(1, 0); assert.equal(r.hand(), null); r.hold('f_barrel_stove'); r.deselect();
+  assert.equal(r.state.layout.length, count); assert.equal(r.state.furnitureInv.f_barrel_stove, 0);
+  tapTile(1, 0); assert.equal(r.hand().from.id, 'f_barrel_stove'); press('draftStore');
   assert.equal(r.state.layout.length, count - 1); assert.equal(r.state.furnitureInv.f_barrel_stove, 1);
   // A card of the catalogue puts the piece on the tray, not in the diner. From there it is dragged in.
   r.tab('stove'); const tray = r.get('buildTray'), sheet = r.get('buildPanel'), up = new Set(); sheet.classList = { contains: k => up.has(k), add: k => up.add(k), remove: k => up.delete(k), toggle: (k, v) => v ? up.add(k) : up.delete(k) };
