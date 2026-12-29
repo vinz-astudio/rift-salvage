@@ -137,7 +137,7 @@
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
     get choosing() { return !!pendingCloudConflict; },      // the player is asked which progress to go on with
     get entered() { return entered(); },
-    giveEnergy, giveRare,
+    giveEnergy, giveRare, tidyStory,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {

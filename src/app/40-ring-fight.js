@@ -106,6 +106,7 @@
       foe.animate?.([{ opacity: .45 }, { opacity: 1 }], 220);     // no class that restarts: that lays out the whole page in the middle of a press; the squash is in recoil
     }
   }
+  const FOE_HIT = [{ opacity: 1, easing: 'ease' }, { opacity: .65, offset: .42 }, { opacity: .65 }];   // dims in 80 ms, stays, then is back at once
   function triggerArenaVfx(kind = 'atk') {
     const vfx = $('arenaVfx');
     if (vfx && vfx.appendChild) {
@@ -132,10 +133,7 @@
     }
     const foe = $('arenaFoe');
     if (foe && kind !== 'buff' && kind !== 'heal' && kind !== 'shield') {
-      foe.classList?.remove?.('foe-hit');
-      void foe.offsetWidth;
-      foe.classList?.add?.('foe-hit');
-      setTimeout(() => foe.classList?.remove?.('foe-hit'), 190);
+      rerun(foe, FOE_HIT, 190);      // a script animation starts over by itself: a class would have to lay out the whole page first, in the middle of a press
     }
     window.BistroAudio.skillFx?.(kind);
   }

@@ -13,7 +13,10 @@
     });
   }
 
-  const BOOK_KEYS = ['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'], FAME_WIDTH = 14;   // order of `today` in the books; stands here because loading a save needs it
+  // The levels of the pieces v14.14 moved higher, as they were before (recipes-ur.js has the new ones): 'kind:id' as in state.open.keep.
+  const OPEN_BEFORE = { 'furn:f_bookshelf': 6, 'furn:f_coffee': 7, 'furn:f_fridge_display': 8, 'furn:f_water_fountain': 9, 'furn:f_trophy_shelf': 11, 'furn:f_velvet_booth': 12, 'furn:f_piano': 13,
+    'item:w_clock': 6, 'item:w_sunset': 8, 'item:w_neon': 10, 'front:rift': 12, 'outdoor:o_holo': 13 };
+  const BOOK_KEYS =['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'], FAME_WIDTH = 14;   // order of `today` in the books; stands here because loading a save needs it
   const defaultState = () => ({
     nextUid: 1,
     boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
@@ -102,8 +105,10 @@
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
-    story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
-    open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS)
+    story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
+    open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
+    keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
+    levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
 
@@ -251,6 +256,18 @@
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
+  // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
+  // (f9 is f8 now, f23 is f17). Such a save gets fill: story.js puts the scenes of the levels it has reached in the list, once, so they do not all play.
+  // plan: it read the opening of then, which had no plan in it, and is shown the short card of the plan once. old: a save from before the story (loadState).
+  // A v2 list that an older version tidied has lost its v: an id that only v2 has tells it. story.js merges two lists with this too (RIFT_GAME.tidyStory).
+  const STORY_MOVED = { f9: 'f8', f23: 'f17' }, STORY_NEW = ['plan', 'f2', 'f4', 'f6', 'f8', 'f10', 'f12', 'f14', 'f16', 'f17', 'f18', 'f20', 'f21', 'f22', 'f24', 'f25'];
+  function tidyStory(raw) {
+    const tale = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, ids = list => (Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && x.length < 20);
+    const two = tale.v === 2 || [...ids(tale.seen), ...ids(tale.held)].some(id => STORY_NEW.includes(id)), before = tale.old === true, late = !two && !before;
+    const scenes = list => [...new Set(ids(list).map(id => two ? id : STORY_MOVED[id] || id))].slice(0, 99), read = scenes(tale.seen), wait = scenes(tale.held).filter(id => !read.includes(id));
+    return { v: 2, seen: read, ...(wait.length ? { held: wait } : {}), ...(before ? { old: true } : {}), ...(late || tale.fill === true ? { fill: true } : {}),
+      ...((late && read.includes('open')) || tale.plan === true ? { plan: true } : {}) };
+  }
   function normalizeExplore(save) {
     rescueUR(save);
     for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) { d.name = plainName(d.name) || _t('无名料理'); if (!d.isUR) _t.own?.(d.name); }
@@ -309,8 +326,7 @@
     if (now && g.v < 6) { if (sets[1] > 4) sets[1]++; if (sets[1] >= 4) delete seen[1]; }   // up to v13.100 the diner's set had no step for the stock page, now its fifth
     save.guide = { v: 6, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
-    const tale = obj(save.story) ? save.story : {}, scenes = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99);   // the scenes read; those of an older save that are only in the list
-    save.story = { seen: scenes(tale.seen), ...(scenes(tale.held).length ? { held: scenes(tale.held) } : {}), ...(tale.old === true ? { old: true } : {}) };
+    save.story = tidyStory(save.story);
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -332,6 +348,13 @@
       feats: [...new Set((Array.isArray(op.feats) ? op.feats : []).filter(id => D.FEATURE_IDS.includes(id)))],
       ...(Array.isArray(op.taken) && op.taken.some(k => /^boss\d?_d[1-4]$/.test(k)) ? { taken: [...new Set(op.taken.filter(k => /^boss\d?_d[1-4]$/.test(k)))] } : {}),   // first-win gifts of the bosses already given (bossKey of the boss and difficulty)
       ...(obj(op.part) && Object.keys(op.part).length ? { part: Object.fromEntries(Object.entries(op.part).map(([lv, n]) => [whole(lv, lastLevel), whole(n, 9)]).filter(([lv, n]) => lv > 1 && n > 0)) } : {}) };
+    // v14.14 moved pieces to higher levels. Sorted once: a save without keptAt (written before v14.14; loadState drops the default) is sorted at its level now, a new game has 0.
+    // keptAt is outside `open`, so a version before v14.14 that tidies `open` leaves it alone, and keep is worked out from it again every time. A cloud copy of an older version has no
+    // keptAt and is sorted at its own level when it comes in; switchSave first joins the keep of this device (mergeOpen).
+    save.keptAt = Number.isInteger(save.keptAt) ? whole(save.keptAt, lastLevel) : Math.min(lastLevel, whole(save.floor, lastLevel - 1) + 1);
+    const keep = [...new Set([...(Array.isArray(op.keep) ? op.keep : []).filter(k => Object.hasOwn(OPEN_BEFORE, k)), ...Object.keys(OPEN_BEFORE).filter(k => OPEN_BEFORE[k] <= save.keptAt)])];
+    if (keep.length) save.open.keep = keep;
+    save.levelThings = [...new Set((Array.isArray(save.levelThings) ? save.levelThings : []).filter(n => Number.isInteger(n) && D.LEVEL_THINGS[n]))].sort((a, b) => a - b);
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     save.duel = window.RIFT_DUEL.normalize(save.duel);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.

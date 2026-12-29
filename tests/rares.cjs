@@ -32,6 +32,20 @@ for (const known of [[], D.UR_RECIPES.filter(r => !r.rare).map(r => r.id)]) for 
 // The rice is never found by chance: it is the gift of the last scene of the story, and the codex says so (owner, 2026-12-28).
 assert.equal(JSON.stringify(D.RARES.filter(r => !r.p).map(r => [r.id, r.on])), '[["ur_rice","story"]]');
 { const way = rows('recipe').find(e => e.id === 'ur_rice').ways()[0]; assert(way[2].includes('26') && !way[2].includes('%'), way[2]); assert(!['rollRare(\'story\')', 'rollRare("story")'].some(x => fs.readFileSync('app.js', 'utf8').includes(x))); }
+// Four of them wait for a diner level: never before it, with their own chance from it on, and the codex says from which level. A save with everything open has them.
+assert.equal(JSON.stringify(D.RARE_LEVEL), JSON.stringify({ x_moonfish: 16, x_hen: 19, x_carousel: 23, x_carrot: 25 }));
+assert.equal(JSON.stringify(D.RARES.filter(r => D.RARE_LEVEL[r.id]).map(r => [r.id, r.p])), JSON.stringify([['x_carrot', .002], ['x_moonfish', .002], ['x_hen', .005], ['x_carousel', .004]]), 'the chances stay');
+vm.runInContext('Math.random = () => 0', c);
+for (const [id, lv] of Object.entries(D.RARE_LEVEL)) {
+  const r = D.RARES.find(x => x.id === id); state.rares = D.RARES.filter(x => x !== r).map(x => x.id);
+  assert(rows(r.tab).find(e => e.id === id).ways()[0][2].includes('店面 ' + lv + ' 级起'), id + ' in the codex');
+  state.floor = lv - 2; assert.equal(g.rollRare(r.on), null, id + ' before level ' + lv);
+  state.open.all = true; assert.equal(g.rollRare(r.on)?.id, id, id + ' with everything open'); state.open.all = false; state.rares = state.rares.filter(x => x !== id);
+  state.floor = lv - 1; assert.equal(g.rollRare(r.on)?.id, id, id + ' at level ' + lv);
+}
+assert(!rows('recipe').find(e => e.id === 'ur_03').ways()[0][2].includes('级起'), 'the others say no level');
+state.rares = []; state.floor = D.FLOORS.length - 1;
+vm.runInContext('Math.random = () => dice()', c);
 // Every one of them turns up about as often as its page says, once only.
 const { got: before } = g.codexBook(true);
 for (const r of D.RARES.filter(r => r.p)) { let n = 0; const others = D.RARES.filter(x => x !== r).map(x => x.id);

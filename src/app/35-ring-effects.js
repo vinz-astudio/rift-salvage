@@ -367,9 +367,9 @@
   function plateFx(note) {
     const box = $('plateFx'), part = k => box?.querySelector?.('.plate.' + k), still = stillness(), mid = 'translate(-50%,-50%)';
     if (!part('whole')?.animate) return;
-    box.querySelectorAll('.plate').forEach(el => el.getAnimations().forEach(x => x.cancel()));
-    if (still) return void part('whole').animate(seen([{ opacity: .9 }, { opacity: 0 }]), 500);
-    const show = (k, frames, duration, more) => part(k).animate(seen(frames), { duration, ...more });
+    box.querySelectorAll('.plate').forEach(el => el.run?.cancel?.());        // not getAnimations(), see rerun
+    if (still) return void rerun(part('whole'), seen([{ opacity: .9 }, { opacity: 0 }]), 500);
+    const show = (k, frames, duration, more) => rerun(part(k), seen(frames), { duration, ...more });
     if (note === 'mend') return void [['left', -1], ['right', 1]].forEach(([k, d]) => show(k, [{ opacity: 0, transform: `${mid} translateX(${d * 70}px) rotate(${d * 14}deg)` }, { opacity: 1, transform: mid, offset: .45, easing: 'ease-out' }, { opacity: 1, transform: mid + ' scale(1.06)', offset: .55 }, { opacity: 0, transform: mid }], 620));
     const hit = [{ opacity: 0, transform: mid + ' scale(1.25)' }, { opacity: 1, transform: mid + ' scale(.94)', offset: .25 }, { opacity: 1, transform: mid + ' translateX(-5px)', offset: .4 }, { opacity: 1, transform: mid + ' translateX(5px)', offset: .55 }];
     if (note === 'crack') { show('whole', [...hit, { opacity: 1, transform: mid, offset: .7 }, { opacity: 0, transform: mid + ' scale(.97)' }], 460); return throwChips(box, 'iron', 4, { far: 62 }); }
