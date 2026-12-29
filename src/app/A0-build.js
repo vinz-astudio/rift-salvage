@@ -407,24 +407,28 @@
     $('buildTray').style.opacity = air ? '0' : '';
   }
 
+  // Wall pieces and street pieces take their gold and a few plain materials.
+  const hasMats = cost => Object.entries(cost).every(([k, n]) => (state.vault[k] || 0) >= n);
+  const takeMats = f => Object.entries(f.craftCost).forEach(([k, n]) => { state.vault[k] -= n; });
+  const canBuy = f => state.gold >= f.cost && hasMats(f.craftCost);
   function buyOutdoorItem(f) {
-    if (state.gold < f.cost) { toast(_t('金币不足')); return false; }
-    state.gold -= f.cost; book('big', f.cost); state.front.inv[f.id] = stockOf(f.id) + 1; clearUndo();
+    if (!canBuy(f)) { toast(_t('金币或材料不足')); return false; }
+    takeMats(f); state.gold -= f.cost; book('big', f.cost); state.front.inv[f.id] = stockOf(f.id) + 1; clearUndo();
     cue('make'); saveState(); updateHUD();
     return true;
   }
   function buyWallItem(f) {
-    if (state.gold < f.cost) { toast(_t('金币不足')); return false; }
-    state.gold -= f.cost; book('big', f.cost); state.walls.inv[f.id] = stockOf(f.id) + 1; clearUndo();
+    if (!canBuy(f)) { toast(_t('金币或材料不足')); return false; }
+    takeMats(f); state.gold -= f.cost; book('big', f.cost); state.walls.inv[f.id] = stockOf(f.id) + 1; clearUndo();
     cue('make'); saveState(); updateHUD();
     return true;
   }
   const planned = f => state.plans?.includes(f.id);
   const craftGold = f => planned(f) ? 0 : f.goldCost;                  // a learned blueprint: materials only
-  const canCraft = f => !f.rare && state.gold >= craftGold(f) && Object.entries(f.craftCost).every(([k, n]) => (state.vault[k] || 0) >= n);
+  const canCraft = f => !f.rare && state.gold >= craftGold(f) && hasMats(f.craftCost);
   function craftFurniture(f) {
     if (!canCraft(f)) { toast(_t('金币或材料不足')); return false; }
-    Object.entries(f.craftCost).forEach(([k, n]) => { state.vault[k] -= n; });
+    takeMats(f);
     state.gold -= craftGold(f); book('big', craftGold(f)); state.furnitureInv[f.id] = stockOf(f.id) + 1;
     advanceDailyQuest('place_furniture', 1); clearUndo();
     cue('make'); saveState(); updateHUD();
@@ -460,18 +464,19 @@
     const tray = $('buildTray'), info = $('buildInfo');
     tray.hidden = !f; info.hidden = !!f;
     if (!f) { tray.innerHTML = ''; return; }
-    const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), buy = wall || out, n = stockOf(f.id), ok = buy ? state.gold >= f.cost : canCraft(f);
+    const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), buy = wall || out, n = stockOf(f.id), ok = buy ? canBuy(f) : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
     // The gold is on the key; the card keeps the materials, with what is there and what is needed.
-    const ready = n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = !f.rare && !buy;
-    const getKey = f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}><span>${buy ? _t('购买') : _t('制作')}</span>${fee ? `<span class="key-cost">${COIN}${D.money(fee)}</span>` : ''}</button>`;
-    // Two rows: the picture and the words, then the materials as picture and count (the name shows on hover). The keys stand on the right.
-    const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}${state.vault[k] || 0}/${need}</span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
-    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, 48, 46, '1px') : buildPic(f);
-    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><b>${f.name}</b><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span><small>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`}</small>${
+    const ready = n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = !f.rare;
+    const getKey = f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}><span>${_t('制作')}</span>${fee ? `<span class="key-cost">${COIN}${D.money(fee)}</span>` : ''}</button>`;
+    // Two rows: the picture and the words, then the materials: picture, name and count. The keys stand on the right.
+    const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}<span>${D.ITEMS[k].name}</span><b>${state.vault[k] || 0}/${need}</b></span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
+    const count = `<small class="tray-count">${_t`已放 ${placed}`}</small>`;
+    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
+    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${
       ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
-    if (!ready && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (out || wall || !canCraft(f)) get(); else mayUse(f.craftCost, get); };
+    if (!ready && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (!ok) get(); else mayUse(f.craftCost, get); };
     $('trayClose').onclick = deselect;
     // A long description takes smaller print, so no word of it is cut.
     const desc = tray.querySelector?.('.tray-desc');

@@ -318,7 +318,7 @@
 
   // ---- The card. One scene is on it at a time: cur = { s: scene, p: picture, i: line, then: what comes after }.
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const url = name => `./art/story/${name}.webp`;
+  const url = name => `./art/story/${name}.webp`, thumb = name => `./art/story/thumb/${name}.webp`;   // thumb: the list's small copy (tools/story-thumbs.py), kept on the phone by sw.js
   let cur = null;
   const thens = {};   // a closing card of the quest that waits for a scene to be told first
   const box = document.createElement('div');
@@ -426,7 +426,7 @@
   function rowOf(s) {
     if (!s.reach()) return `<button class="story-row locked" disabled><span class="story-thumb" aria-hidden="true">${_t('？')}</span><span><b>${_t('？')}</b><small>${s.when}</small></span></button>`;
     const fresh = !seen(s.id);
-    return `<button class="story-row${fresh ? ' new' : ''}" data-story="${s.id}"><span class="story-thumb" aria-hidden="true"><img src="${url(s.pics[0][0])}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`
+    return `<button class="story-row${fresh ? ' new' : ''}" data-story="${s.id}"><span class="story-thumb" aria-hidden="true"><img src="${thumb(s.pics[0][0])}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`
       + `<span><b>${s.title}</b><small>${fresh ? `<em>${_t('新')}</em> ` : ''}${s.when}</small></span></button>`;
   }
   const readOf = () => { const list = shown(); return [list.filter(s => seen(s.id)).length, list.length]; };

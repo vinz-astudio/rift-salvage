@@ -138,6 +138,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1]
   ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
 
+  // Every piece that is bought also takes a few of the plainest materials (grey ones, found from the first area on).
+  const DECOR_MATS = {
+    w_window: { broken_glass: 2, rust_plate: 1 }, w_porthole: { broken_glass: 1, rust_plate: 1 }, w_buswindow: { broken_glass: 2, rust_plate: 2 }, w_lamp: { broken_glass: 1, rust_nail: 1 },
+    w_lantern: { old_cloth: 1, char_wood: 1 }, w_sunset: { char_wood: 1, old_cloth: 1 }, w_portrait: { char_wood: 2, cardboard_box: 1 }, w_neon: { broken_glass: 2, rust_plate: 1 },
+    w_sign: { char_wood: 2, rust_nail: 1 }, w_chef: { cardboard_box: 1, rust_nail: 1 }, w_rift: { cardboard_box: 1, waste_oil: 1 }, w_clock: { rust_plate: 1, rust_nail: 1 },
+    o_postbox: { rust_plate: 2, rust_nail: 1 }, o_clock: { rust_plate: 1, broken_glass: 1 }, o_menu: { char_wood: 2, cardboard_box: 1 }, o_sign: { char_wood: 2, rust_nail: 2 },
+    o_lantern: { old_cloth: 1, char_wood: 1 }, o_planter: { rubber_tire: 1, wet_mud: 2 }, o_arrow: { rust_plate: 2, rust_nail: 1 }, o_holo: { broken_glass: 2, rust_plate: 2 }
+  };
+  for (const x of WALL_ITEMS) x.craftCost = DECOR_MATS[x.id];
+
   // Two fronts for each level of `lure`; the one brings decor (the rating, FAME), the other patience.
   const FRONT_STYLES = [
     { id: 'wood', name: _t('拼木门面'), cost: 0,    lure: 0,    style: 0, desc: _t('基础木框入口') },
@@ -160,6 +170,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'o_arrow', pair: 30,   name: _t('发光指引路标'), ico: '🚦', cost: 700,  lure: 0.10, glow: '#ff8a5c', desc: _t('招客 +10% · 引导行人') },
     { id: 'o_holo',    name: _t('全息招客柱'),   ico: '✨', cost: 2200, lure: 0.14, glow: '#a97bff', desc: _t('招客 +14% · 高阶招徕') }
   ];
+  for (const x of OUTDOOR_ITEMS) x.craftCost = DECOR_MATS[x.id];
 
   const EXPLORE_LEVELS = [
     { lv: 1, xpNeed: 0, licenseCost: 0, probs: [66,23,8,2.74,.26,0], urRate: .004, attack: .05 },
