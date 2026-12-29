@@ -175,6 +175,7 @@ if (require.main === module) (async () => {
   look('base', 'wood'); assert.equal(w.state.gold, purse -= 3000); assert.equal(w.state.walls.base, 'wood');
   look('base', 'salvage'); look('base', 'wood'); assert.equal(w.state.gold, purse);   // owned looks switch for free
   look('paper', 'star'); assert.equal(w.state.walls.paper, 'none'); assert.equal(w.state.gold, purse);
+  for (const x of w.D.WALL_ITEMS) for (const k in x.craftCost) w.state.vault[k] = 9;   // wall pieces take gold and plain materials
   for (const id of ['w_window', 'w_lamp']) assert(w.buyWall(w.D.WALL_ITEMS.find(x => x.id === id))); assert.equal(w.state.gold, purse - 1000);
   w.state.floor = 0; w.frames(1);
   const view2 = w.get('restCanvas'), wall = (side, slot) => {

@@ -29,7 +29,7 @@ run(1800); const mid = s.gold, at = g.read().today.net; run(1800);
 { const { mins, hour, today } = g.read(); assert.equal(mins, 60); assert.equal(today.net, s.gold - start); assert.equal(today.net - at, s.gold - mid); assert(hour.in < today.in * .7, 'only the last hour'); assert.equal(hour.pay, 400, 'one hour of pay for everybody'); assert(s.books.min.length <= 60); }
 
 // Things bought once count for today only, never against the profit.
-{ const before = g.read(), item = D.WALL_ITEMS.find(x => x.cost > 0); assert(g.buy(item)); const after = g.read(); assert.equal(after.big, before.big + item.cost); assert.deepEqual(after.hour, before.hour); assert.equal(after.today.net, before.today.net); }
+{ const before = g.read(), item = D.WALL_ITEMS.find(x => x.cost > 0); for (const k in item.craftCost) g.state.vault[k] = item.craftCost[k]; assert(g.buy(item)); const after = g.read(); assert.equal(after.big, before.big + item.cost); assert.deepEqual(after.hour, before.hour); assert.equal(after.today.net, before.today.net); }
 
 // Hours away go to the hours they happened in: after five hours, the last hour holds a part of them only.
 { const gold = s.gold, net = g.read().today.net; now += 5 * 3600e3; g.clock(); const { hour, today } = g.read(); assert.equal(today.net - net, s.gold - gold); assert(hour.in > 0 && hour.in < (today.in) / 3); }
